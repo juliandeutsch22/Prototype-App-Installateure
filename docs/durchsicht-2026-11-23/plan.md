@@ -3815,6 +3815,7 @@ wartet (E-B3, K-10).
 **Ziel:** Verkaufspreise folgen dem Einkauf; offene Verbrauchsentscheidungen gehen nicht unter;
 die Bestellung ist ein Beleg; die Einkaufsliste wird einmal umgebaut.
 **Punkte:** M-5, M-6, M-7, M-9, D3-C6, D3-C10, D3-T16, D3-P8, D3-P9. **Dazu Teile von:** D3-16 (überfälliger Liefertermin in der Einkaufsliste).
+**Dazu aus der Umsetzung (29.11.2026):** eine frei getippte Anforderung in anderer Einheit als der gleichnamige Artikel, die direkt aus dem Regal abgeholt wird, fragt beim Abholen die Menge in der Einheit des Artikels (Nachtrag zu Paket 6, `umsetzung/paket-6.md` — dort bis dahin wie vorher, nicht schlechter).
 **Voraussetzung:** Paket 6 (M-3 vor M-5), Pakete 8 bis 11 für die Einkaufsliste. Verdacht M-6
 (nach Abschnitt 4.9 schon vor Paket 15 zu klären; dort jetzt ebenfalls als Voraussetzung geführt).
 Entscheidungen E-M7 (gilt), E-P, E-W1.
