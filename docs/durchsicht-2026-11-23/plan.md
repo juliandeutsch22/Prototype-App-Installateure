@@ -1738,8 +1738,8 @@ aus 4.10 — Prüfung mit Gegenprobe und ‚bleibt gleich‘“ (Bericht 13, Auf
 einer Zeile aus Abschnitt 10.5 hängen, sind als „wartet auf E-B…“ gekennzeichnet und werden bis
 zur Entscheidung nicht gebaut; der Rest des Pakets wartet nicht.
 
-**Stand der Umsetzung (29.11.2026).** Gebaut sind das Vorab, die Stufe A und aus Stufe B die
-Pakete 8 und 12; was je Paket gebaut, geprüft und offen ist, steht in der Datei unter
+**Stand der Umsetzung (29.11.2026).** Gebaut sind das Vorab, die Stufe A, aus Stufe B die
+Pakete 8 und 12 und, aus den Paketen 18 und 22 vorgezogen, die Annahme per Link nach K-4/K-8; was je Paket gebaut, geprüft und offen ist, steht in der Datei unter
 `umsetzung/`, zusammengefasst in `docs/stand-2026-10-03.md` §120. Die Spalte „Paket“ in den
 Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist diese Tabelle.
 
@@ -1750,12 +1750,12 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 2 Bau bei jedem PR, Leistungsbudget | gebaut, im Branch, PR folgt | `paket-2.md` |
 | 3 Geld | gebaut, im Branch, PR folgt | `paket-3.md` |
 | 4 Kassakonto (G-4) | gebaut, im Branch, PR folgt (K-1 a; K-1 b–d nicht, siehe Datei) | `paket-4.md` |
-| 5 Ohne Netz, stille Fehlschläge | gebaut, im Branch, PR folgt (K-6, K-7 in Arbeit) | `paket-5.md` |
+| 5 Ohne Netz, stille Fehlschläge | gebaut, im Branch, PR folgt (mit Nachzug S-5 und K-7/K-6; P-8 in Paket 23) | `paket-5.md` |
 | 6 Material: Bestand | gebaut, im Branch, PR folgt | `paket-6.md` |
 | 8 Vorschau, Bildwerkzeug, Inventar | gebaut, im Branch, PR folgt (Schritt 7 nicht) | `paket-8.md` |
 | 12 WebKit für Büro und Tablet (L-11) | gebaut, im Branch, PR folgt | `paket-12.md` |
-
-Die Recherche zu den Kanzleifragen K-1 bis K-10 steht in `umsetzung/kanzlei-recherche.md`.
+| Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | gebaut, im Branch, PR folgt (Wortlaut der Muster gegen die RIS-Fassung ab 1.10.2026 abgleichen) | `paket-annahme-recht.md` |
+| Kanzleifragen K-1 bis K-10 (Entscheidung 29.11.2026) | recherchiert; gebaut K-1 a (Paket 4), K-4/K-8 (Annahme), K-6 teilweise und K-7 (Paket 5); folgen K-1 b–d, K-2, K-10 (Paket 24), K-3, K-5, K-9 (Paket 21), K-6 P-8 (Paket 23) | `kanzlei-recherche.md` |
 
 ### 9.1 Reihenfolge und Abhängigkeiten
 

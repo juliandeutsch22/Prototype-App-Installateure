@@ -1091,17 +1091,52 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
   `wochenplan_abwesend` antwortet höchstens für 62 Tage und meldet darüber einen Fehler** (P-2).
   Grund: Last der Datenbank (Skalierung); die App fragt nie länger.
 - **Ohne Empfang Vorgemerktes, Zeit-Entwürfe und nicht angekommene Scheine samt Unterschriften
-  bleiben nach dem Abmelden auf dem Gerät; die App fragt vor dem Abmelden** (`plan.md` 4.10
-  Nr. 48, ergänzt um P-1). Grund: liegt beim Gerät — ohne Netz gibt es keinen anderen Ort, und
-  ein Abmelden darf keine Eingabe vernichten. Gelesen wird je Konto, erst nach erneuter Anmeldung
-  auf diesem Gerät (Datenschutz).
+  bleiben nach dem Abmelden auf dem Gerät; die App fragt vor dem Abmelden und bietet „Zuerst
+  als PDF ausgeben“** (`plan.md` 4.10 Nr. 48, ergänzt um P-1). Grund: liegt beim Gerät — ohne
+  Netz gibt es keinen anderen Ort, und ein Abmelden darf keine Eingabe vernichten. Gelesen wird
+  je Konto, erst nach erneuter Anmeldung auf diesem Gerät (Datenschutz). Ein nicht angekommener
+  Schein verlässt das Gerät, sobald er im Klärfach des Betriebs liegt; eine Kopie nur auf dem
+  Gerät erinnert ab Tag 7 und geht nach 30 Tagen nur, wenn sie als PDF ausgegeben wurde (K-6).
+- **Ein nicht angekommener Schein ohne Prüfsumme vom Gerät (vor dem 30.11.2026) lässt sich
+  nicht unverändert erneut senden** (K-7). Grund: Altdaten — ohne Prüfsumme kein Beleg der
+  Unverändertheit; ansehen, PDF und neu unterschreiben lassen bleiben.
+- **Ein ohne Netz vorgemerktes „Unverändert erneut senden“ lässt den Fall im Klärfach offen,
+  bis es ankommt** (K-7). Grund fachlich: erst die Datenbank bestätigt die Ankunft und schließt
+  den Fall dann selbst.
+- **Schon hochgeladene Anhänge einer abgelehnten Nachricht gibt es nur sieben Tage** (S-5).
+  Grund: Datenschutz — verwaiste, nicht gesendete Dateien räumt der Nachtlauf
+  `nachrichten-aufraeumen` nach sieben Tagen ab; Meldung und Eingabe sagen „bis zu sieben Tage“.
 - **Ein deaktiviertes Konto sieht seine nicht angekommenen Scheine erst nach erneuter Anmeldung
   auf diesem Gerät** (P-1). Grund Datenschutz: die Sicherung ist je Konto lesbar. Mit N-P-3
   bleibt der Vorgang eines deaktivierten Kontos ohnehin im Fach liegen, statt aufgegeben zu
   werden.
-- Nicht als Grenze geführt, sondern als offene Frage in §120.6: „Krankmeldung geändert“ nur bei
-  Selbständerung (Z-4) und Anhänge einer abgelehnten Nachricht (S-5, der Text kommt zurück, die
-  Meldung sagt „Anhänge bitte neu anhängen“) — gebaut ist jeweils die naheliegende Fassung.
+- Nicht als Grenze geführt, sondern als offene Fragen in §120.6 (gebaut ist jeweils die
+  naheliegende Fassung): „Krankmeldung geändert“ nur bei Selbständerung (Z-4); wer einen
+  Klärfall gemeldet hat, liest ihn selbst; Senden und Wiederaufnehmen nur durch den Melder.
+- Mit dem Nachzug nach K-7/K-6 nicht mehr nötig und deshalb nicht geführt: „vor der Antwort der
+  Kanzlei nicht unverändert erneut senden“ und „Aufbewahrung des gesicherten Scheins nicht
+  begrenzt“ — beides ist gebaut (unverändert erneut senden mit Prüfsumme; Klärfach,
+  Erinnerung ab Tag 7, 30 Tage mit PDF).
+
+### Annahme per Link rechtssicher (K-4, K-8)
+
+- **Den Inhalt der Geschäftsbedingungen schreibt Senklot nicht vor und liefert keinen
+  Mustertext.** Grund: liegt beim Betrieb (Vertragsgestaltung, KSchG); Senklot stellt Platz,
+  Nachweis (Prüfsumme) und den Hinweis auf die Muster der Bundesinnung.
+- **Alte Annahme-Links (vor dem 30.11.2026) zeigen keine Rechtstexte und keinen Widerruf**,
+  auch wenn ein Verbraucher sie danach annimmt. Grund: Altdaten — der Stand ist von der
+  Prüfsumme gedeckt und wird nicht umgeschrieben; an jedem offenen alten Link sagt die
+  Angebotsakte, ihn für einen Privatkunden zu widerrufen und neu zu erzeugen.
+- **Die Bestätigung nach Annahme oder Widerruf geht nur mit eingerichtetem Mailversand und
+  Antwortadresse hinaus.** Grund: liegt beim Betrieb bzw. Betreiber (Einrichtung, keine neuen
+  Geheimnisse); das Angebot zeigt „nicht hinausgegangen“ mit „Erneut senden“, die Einstellung
+  warnt.
+- **Ob eine Ausnahme vom Rücktrittsrecht greift (erhebliche Umbaumaßnahme, dringende Reparatur,
+  § 18 FAGG), prüft Senklot nicht.** Grund: rechtlich, Einzelfall; Senklot zeigt Verbrauchern die
+  Belehrung im Zweifel an.
+- Nicht als Grenze geführt, sondern offen im Stand (§120.10): der Wortlaut der
+  Muster-Rücktrittsbelehrung ist die Fassung bis 30.09.2026 und gegen die RIS-Fassung ab
+  1.10.2026 abzugleichen.
 
 ### Paket 6: Material
 
@@ -1148,3 +1183,5 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
   Übersicht) — entfallen mit M-12: „Weitere anzeigen“ holt die älteren, „Protokoll als CSV“ alle.
 - **Ein vorgemerkter, inzwischen verworfener Schein ging samt Unterschriften verloren** —
   entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).
+- **Anhänge einer abgelehnten Nachricht gingen verloren** (stand nie in dieser Übersicht) —
+  entfallen mit dem Nachzug zu S-5; es bleibt die Sieben-Tage-Grenze oben.
