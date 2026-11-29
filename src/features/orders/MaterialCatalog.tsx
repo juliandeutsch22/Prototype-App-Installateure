@@ -13,9 +13,12 @@ import {
   deleteMaterial,
   artikelVerwendung,
   artikelAuslaufen,
+  artikelEinheitAendern,
   LOW_STOCK_THRESHOLD,
   type ArtikelVerwendung,
+  type EinheitWechsel,
 } from '@/lib/db/materials';
+import { einheitNorm } from '@/lib/einheit';
 import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import { einkaufspreise } from '@/lib/db/kosten';
 import type { WithId } from '@/lib/db/core';
@@ -189,6 +192,15 @@ export default function MaterialCatalog({
   */
   const [offenesMaterial, setOffenesMaterial] = useState<WithId<Material> | null>(null);
   const [saving, setSaving] = useState(false);
+  /*
+    DIE RÜCKFRAGE ZUR EINHEIT (M-3, E-F15): steht noch etwas in der alten
+    Einheit — Bestand, Anforderungen, Rüstlisten —, nennt die Datenbank die
+    Zahlen, und erst nach „Einheit ändern“ ändert sie. `daten`: was danach
+    gespeichert wird (die übrigen Felder des Formulars).
+  */
+  const [einheitFrage, setEinheitFrage] = useState<{
+    id: string; frage: Extract<EinheitWechsel, { ergebnis: 'rueckfrage' }>; daten: Partial<Material>;
+  } | null>(null);
   const [search, setSearch] = useState(suche ?? '');
   const [toDelete, setToDelete] = useState<WithId<Material> | null>(null);
   /*
@@ -436,6 +448,19 @@ export default function MaterialCatalog({
           jede mit Eintrag im Bewegungsprotokoll. Vorher liess er sich hier
           ohne Grund überschreiben.
         */
+        /*
+          DIE EINHEIT ZUERST, MIT RÜCKFRAGE (M-3): direkt geschrieben weist
+          die Datenbank sie ab, solange etwas in der alten steht. Ein Artikel
+          ohne Einheit bekommt eine wie bisher mit dem übrigen Formular.
+        */
+        const alt = offenesMaterial?.unit?.trim();
+        if (alt && einheitNorm(alt) !== einheitNorm(data.unit)) {
+          const antwort = await artikelEinheitAendern(editId, data.unit);
+          if (antwort.ergebnis === 'rueckfrage') {
+            setEinheitFrage({ id: editId, frage: antwort, daten: data });
+            return;
+          }
+        }
         await updateMaterial(editId, data);
       } else {
         await createMaterial(user.companyId, { ...data, stock: form.lagerartikel ? bestand : 0 });
@@ -777,6 +802,54 @@ export default function MaterialCatalog({
             </div>
           )}
       </BottomSheet>
+
+      <ConfirmDialog
+        open={!!einheitFrage}
+        title={einheitFrage ? `Einheit von „${einheitFrage.frage.alt}“ auf „${einheitFrage.frage.neu}“ ändern?` : ''}
+        message={einheitFrage && einheitFrage.frage.gruende.length > 0
+          ? `In „${einheitFrage.frage.alt}“ steht noch:`
+          : ''}
+        confirmLabel="Einheit ändern"
+        confirmTone="primary"
+        onCancel={() => setEinheitFrage(null)}
+        onConfirm={async () => {
+          const f = einheitFrage;
+          if (!f) return;
+          const antwort = await artikelEinheitAendern(f.id, f.frage.neu, f.frage.stand);
+          if (antwort.ergebnis === 'rueckfrage') {
+            // Inzwischen hat sich eine Zahl bewegt: dieselbe Frage mit den neuen Zahlen.
+            setEinheitFrage({ ...f, frage: antwort });
+            toast.info('Inzwischen hat sich etwas geändert — bitte die neuen Zahlen prüfen.');
+            return;
+          }
+          await updateMaterial(f.id, f.daten);
+          setEinheitFrage(null);
+          toast.success('Material gespeichert');
+          reset();
+        }}
+      >
+        {einheitFrage && (
+          <div className="space-y-3">
+            {einheitFrage.frage.gruende.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-fliess text-ink">
+                {einheitFrage.frage.gruende.map((g) => <li key={g}>{g}</li>)}
+              </ul>
+            )}
+            {einheitFrage.frage.hinweise.length > 0 && (
+              <>
+                <p className="text-fliess text-ink">Diese Zahlen bleiben stehen und gelten danach je {einheitFrage.frage.neu}:</p>
+                <ul className="list-disc space-y-1 pl-5 text-fliess text-ink">
+                  {einheitFrage.frage.hinweise.map((h) => <li key={h}>{h}</li>)}
+                </ul>
+              </>
+            )}
+            <p className="text-meta text-ink-muted">
+              Nichts wird umgerechnet — die Zahlen bleiben, nur die Einheit wechselt. Stimmt eine Zahl in
+              der neuen Einheit nicht, danach im Lager zählen (Inventur).
+            </p>
+          </div>
+        )}
+      </ConfirmDialog>
 
       <Rueckfrage
         artikel={toDelete}

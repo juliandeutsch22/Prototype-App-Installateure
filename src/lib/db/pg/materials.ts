@@ -255,6 +255,34 @@ export async function adjustStock(materialId: string, delta: number) {
   if (error) throw new Error(error.message);
 }
 
+/** Die Antwort von `artikel_einheit_aendern` (M-3). */
+export type EinheitWechsel =
+  | { ergebnis: 'geaendert' | 'unveraendert'; einheit: string }
+  | { ergebnis: 'rueckfrage'; alt: string; neu: string; gruende: string[]; hinweise: string[]; stand: string };
+
+/**
+ * DIE EINHEIT EINES ARTIKELS ÄNDERN — MIT RÜCKFRAGE (M-3, E-F15). Steht
+ * etwas in der alten Einheit (Bestand, Anforderungen, Rüstlisten …), ändert
+ * der erste Aufruf nichts und gibt die Zahlen zurück; erst der zweite mit
+ * dem `stand` dieser Rückfrage ändert. Hat sich inzwischen etwas bewegt,
+ * kommt eine neue Rückfrage. Der direkte Weg über `updateMaterial` wird in
+ * diesem Fall von der Datenbank abgewiesen.
+ */
+export async function artikelEinheitAendern(materialId: string, einheit: string, stand?: string): Promise<EinheitWechsel> {
+  const { data, error } = await derClient().rpc('artikel_einheit_aendern', {
+    p_material: materialId, p_einheit: einheit, ...(stand ? { p_stand: stand } : {}),
+  });
+  if (error) throw new Error(error.message);
+  const d = data as Record<string, unknown>;
+  if (d.ergebnis === 'rueckfrage') {
+    return {
+      ergebnis: 'rueckfrage', alt: String(d.alt ?? ''), neu: String(d.neu ?? ''),
+      gruende: (d.gruende ?? []) as string[], hinweise: (d.hinweise ?? []) as string[], stand: String(d.stand ?? ''),
+    };
+  }
+  return { ergebnis: d.ergebnis === 'unveraendert' ? 'unveraendert' : 'geaendert', einheit: String(d.einheit ?? einheit) };
+}
+
 /**
  * Wareneingang mit Lieferant, Lieferschein und Bezug (Testbericht 30.09.2026,
  * M29). Zurück kommt der neue Bestand.

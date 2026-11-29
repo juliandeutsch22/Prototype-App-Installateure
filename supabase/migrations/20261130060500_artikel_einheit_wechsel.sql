@@ -270,13 +270,16 @@ begin$a$,
           $b$  offen      integer;
   -- M-3: Artikel, deren Einheit dieser Block stehen ließ — ihr Einkaufspreis bleibt ebenfalls.
   einheit_nicht integer := 0;
+  -- Die ersten zwanzig Namen, damit das Büro weiß, wo es nachsehen muss.
+  einheit_namen jsonb := '[]';
   zurueck    uuid[] := '{}';
   bleibt     boolean;
 begin$b$],
     -- Zwischenstand über die Blöcke
     array[$a$  spruenge  := coalesce((stand ->> 'preisspruenge')::integer, 0);$a$,
           $b$  spruenge  := coalesce((stand ->> 'preisspruenge')::integer, 0);
-  einheit_nicht := coalesce((stand ->> 'einheitNichtUebernommen')::integer, 0);$b$],
+  einheit_nicht := coalesce((stand ->> 'einheitNichtUebernommen')::integer, 0);
+  einheit_namen := coalesce(stand -> 'einheitNichtUebernommenArtikel', '[]');$b$],
     -- 3. Stammartikel: steht etwas in der alten Einheit, bleibt sie
     array[$a$                      where a.material_id = la.material_id and a.supplier_id <> la.supplier_id) then
         update public.materials m set
@@ -287,6 +290,10 @@ begin$b$],
         if bleibt then
           einheit_nicht := einheit_nicht + 1;
           zurueck := zurueck || la.material_id;
+          if jsonb_array_length(einheit_namen) < 20 then
+            einheit_namen := einheit_namen || jsonb_build_array(
+              (select x.name from public.materials x where x.id = la.material_id));
+          end if;
         end if;
         update public.materials m set
           name = case when z.name = '' then m.name else z.name end,
@@ -301,7 +308,8 @@ begin$b$],
     -- Laufbericht
     array[$a$    'preisspruenge', spruenge,$a$,
           $b$    'preisspruenge', spruenge,
-    'einheitNichtUebernommen', einheit_nicht,$b$]
+    'einheitNichtUebernommen', einheit_nicht,
+    'einheitNichtUebernommenArtikel', einheit_namen,$b$]
   ];
   i integer;
 begin

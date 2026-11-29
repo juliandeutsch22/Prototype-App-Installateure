@@ -75,6 +75,13 @@ export function deleteMaterial(id: string): Promise<void> {
   return pg.deleteMaterial(id);
 }
 
+export type { EinheitWechsel } from './pg/materials';
+
+/** Die Einheit eines Artikels ändern, mit Rückfrage und den Zahlen (M-3) — siehe `pg.artikelEinheitAendern`. */
+export function artikelEinheitAendern(materialId: string, einheit: string, stand?: string): Promise<pg.EinheitWechsel> {
+  return pg.artikelEinheitAendern(materialId, einheit, stand);
+}
+
 export type { ArtikelVerwendung } from './pg/materials';
 
 /** Was einem Löschen im Weg stünde, in Worten der Datenbank (M1). */

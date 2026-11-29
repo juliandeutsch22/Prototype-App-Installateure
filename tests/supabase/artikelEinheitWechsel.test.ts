@@ -166,7 +166,7 @@ describe('M-3: der Import lässt die Einheit stehen, wenn etwas in der alten ste
       zeile({ artikelnummer: 'EW-LEER', name: 'Bogen 28', einheit: 'Set', preis: 5 }),
       zeile({ artikelnummer: 'EW-NEU', name: 'T-Stück 28', einheit: 'stk', preis: 4 }),
     ]);
-    expect(bericht).toMatchObject({ angelegt: 1, einheitNichtUebernommen: 1 });
+    expect(bericht).toMatchObject({ angelegt: 1, einheitNichtUebernommen: 1, einheitNichtUebernommenArtikel: ['Rohr 28'] });
     // Mit Bestand: Einheit und Einkaufspreis bleiben; der Lieferantenartikel kennt die neue Einheit.
     expect(await stamm('EW-ROHR')).toEqual({ unit: 'Stg', stock: 15, ek: 40 });
     const { data: la } = await admin.from('lieferantenartikel').select('einheit').eq('company_id', A).eq('lieferanten_nr', 'EW-ROHR').single();
