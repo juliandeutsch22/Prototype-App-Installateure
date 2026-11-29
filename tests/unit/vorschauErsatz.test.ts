@@ -163,4 +163,127 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(ziel).not.toContain('tools/vorschau');
     expect(modul('customers')).toContain("import * as D from '../daten';");
   });
+
+  /*
+    PAKET 8 (Durchsicht 23.11.2026, D3-C0, N-D-2): Formen, ohne die ein
+    Bildschirm in der Vorschau nur einen Ladefehler oder die Fehlertafel
+    zeigte. Der Wächter erzwingt eine neue Form nicht von selbst — jede steht
+    hier von Hand (Plan, Paket 8, Prüfungen).
+  */
+  it('„Rechnung stellen“, Kontoauszug und Einkaufsliste: die acht Formen (D3-C0)', () => {
+    expect(modul('materialOrders')).toContain('export const ausgegebenesMaterial = () => A(D.ausgaben);');
+    expect(modul('wartungen')).toContain('export const wartungenDerBaustelle = () => A([]);');
+    expect(modul('kontoauszug')).toContain('export const rechnungsKoepfeNachNummer = () => A([]);');
+    expect(modul('kontoauszug')).toContain('export const rechnungsKoepfeMitGuthaben = () => A([]);');
+    expect(modul('kontoauszug')).toContain('export const kontoauszugSchonVerbucht = () => A(new Map());');
+    expect(modul('einkauf')).toContain('export const katalogFuer = () => A(new Map(D.materialien.map(');
+    expect(modul('einkauf')).toContain('export const lieferantVorschlag = () => A(D.grosshaendler[0]?.id ?? null);');
+    expect(modul('einkauf')).toContain('export const lieferantenNummern = () => A(new Map());');
+    expect(modul('lieferantenartikel')).toContain('export const lieferantenNummern = () => A(new Map());');
+    // Ein Großhändler und die zwei Zeilen der Einkaufsliste.
+    expect(modul('einkauf')).toContain('export const listGrosshaendler = () => A(D.grosshaendler);');
+    expect(modul('materialOrders')).toContain('export const subscribeOffeneAnforderungen = SUB([...D.bestellungen, ...D.einkaufszeilen]);');
+    // Auch im Unterordner, den einzelne Ansichten direkt einbinden.
+    expect(modul('pg/einkauf')).toContain('export const katalogFuer = () => A(new Map(');
+  });
+
+  it('Zählliste, Liegenschaftsakte und Auftragseingang haben ihre Form (stürzten ab bzw. standen leer)', () => {
+    expect(modul('inventur')).toContain('export const inventurLaden = () => A(D.zaehlliste);');
+    expect(modul('inventur')).toContain('export const inventurVorschau = () => A(D.inventurVorschau);');
+    expect(modul('liegenschaften')).toContain('export const listLiegenschaften = () => A({ zeilen: D.liegenschaften, weiter: null });');
+    expect(modul('liegenschaften')).toContain('export const getLiegenschaft = (_firma: string, id: string) => A(D.liegenschaften.find(');
+    expect(modul('liegenschaften')).toContain('export const listTops = () => A(D.tops);');
+    expect(modul('liegenschaften')).toContain('export const listBeteiligte = () => A(D.beteiligte);');
+    expect(modul('auftragseingaenge')).toContain('export const listEingaenge = (_firma: string, o: { stand: string }) => A({ zeilen: D.eingaenge.filter(');
+    expect(modul('auftragseingaenge')).toContain('export const getEingang = (_firma: string, id: string) => A(D.eingaenge.find(');
+    expect(modul('auftragseingaenge')).toMatch(/export const zaehleOffeneEingaenge = \(\) => \{ const offen = D\.eingaenge\.filter/);
+  });
+
+  it('die falschen Attrappen aus N-D-2 sind gerichtet', () => {
+    // Die Akte einer fremden Person zeigt diese Person, nicht immer die eigene.
+    expect(modul('users')).toContain('export const getUserByUid = (_firma: string, uid: string) => A(D.benutzer.find((b) => b.uid === uid) ?? null);');
+    expect(modul('users')).not.toContain('getUserByUid = () => A(D.benutzer[0])');
+    // Der Saldo der Zeiterfassung (D1-T4), der Materialstand der Akte, die Zahlen der Kundenliste, das Gespräch am Einsatz.
+    expect(modul('zeitkonto')).toContain('export const zeitkontoSaldo = () => A({ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 });');
+    expect(modul('projects')).toContain('export const baustelleMaterialstand = () => A({ angefordert: 3,');
+    expect(modul('customers')).toContain('export const kundenZuPruefenAnzahl = () => A({ adressePruefen: ');
+    expect(modul('nachrichten')).toContain("export const kanalBaustelle = () => A('k-bau');");
+    // Nebenbei gefunden: die Materialbereitschaft der Einsatzplanung stand als Ladefehler da.
+    expect(modul('materialdeckung')).toContain('export const materialdeckung = () => A({ heute: D.HEUTE, listen: [],');
+  });
+
+  it('Fahrzeuglager, Papierkorb, Supportzugang und Annahmeseite haben ihre Form', () => {
+    expect(modul('lagerorte')).toContain('export const listFahrzeuge = () => A(D.fahrzeuge);');
+    expect(modul('lagerorte')).toContain('export const bestandAmOrt = () => A(D.fahrzeugBestand);');
+    // Ein Abo gibt eine Aufräumfunktion zurück, kein Versprechen.
+    expect(modul('lagerorte')).toContain('export const bestandBeobachten = () => () => {};');
+    expect(modul('workSheets')).toContain('export const listVerworfeneScheine = () => A(D.verworfeneScheine);');
+    expect(modul('quotes')).toContain('export const listVerworfeneAngebote = () => A(D.verworfeneAngebote);');
+    expect(modul('support')).toContain('export const freigaben = () => A(D.supportFreigaben);');
+    expect(modul('support')).toContain('export const istOffen = (f: { widerrufenAm?: number | null; giltBis: number }, jetzt = Date.now()) => !f.widerrufenAm && f.giltBis > jetzt;');
+    expect(modul('angebotAnnahme')).toContain('export const annahmeAnfrage = () => A(D.annahmeAntwort());');
+  });
+
+  it('die Fehlertafel entsteht nur mit `?fall=fehlertafel` (die reine Rechnung wirft dann)', () => {
+    expect(modul('zeitkonto')).toContain("if (D.FALL.has('fehlertafel')) throw new Error(");
+    expect(modul('zeitkonto')).toMatch(/export const abschlussStand = [^\n]*\n {2}fehlertafel\(\);/);
+  });
+
+  it('bleibt gleich: Kalender, Rüstliste und Bestellvorschläge haben die Form wie vorher', () => {
+    expect(modul('assignments')).toContain('export const beobachteEinsatzTage = SUB(new Map<string, number>());');
+    expect(modul('einsatzMaterial')).toContain('export const getEinsatzMaterial = () => A(D.ruestlisten[0]);');
+    expect(modul('materialdeckung')).toContain('export const bestellvorschlaege = () => A([]);');
+    expect(modul('inventur')).toContain('export const inventurListen = () => A([]);');
+  });
+});
+
+/*
+  DIE FÄLLE DER VORSCHAU (Paket 8, `tools/vorschau/faelle.ts`): jeder Name
+  steht in der README und wirkt irgendwo — sonst wäre die Liste eine
+  Behauptung. Und die Beispieldaten tragen die Felder, die die Ansichten lesen.
+*/
+describe('Fälle und Beispieldaten der Vorschau (Paket 8)', () => {
+  const quellen = ['tools/vorschau/AuthStub.tsx', 'tools/vorschau/sitzung.ts', 'tools/vorschau/main.tsx', 'tools/vorschau/daten.ts', 'tools/vorschau/stubs-erzeugen.mjs']
+    .map((d) => readFileSync(d, 'utf8')).join('\n');
+  const readme = readFileSync('tools/vorschau/README.md', 'utf8');
+
+  it('jeder Fall steht in der README und wird ausgewertet', async () => {
+    const { FAELLE } = await import('../../tools/vorschau/faelle');
+    expect(FAELLE.length).toBeGreaterThanOrEqual(12);
+    for (const f of FAELLE) {
+      expect(readme, `README nennt ${f}`).toContain(`\`${f}\``);
+      expect(quellen.includes(`fall('${f}')`) || quellen.includes(`FALL.has('${f}')`), `${f} wirkt`).toBe(true);
+    }
+  });
+
+  it('Gegenprobe: ein erfundener Fall wirkt nirgends', () => {
+    expect(quellen.includes("fall('gibt-es-nicht')")).toBe(false);
+  });
+
+  it('der Schein trägt den Namen unter `mitarbeiter`, wie die Ansicht ihn liest (D1-A18)', async () => {
+    const { scheine } = await import('../../tools/vorschau/daten');
+    const zeit = scheine[0].zeiten[0] as Record<string, unknown>;
+    expect(zeit.mitarbeiter).toBe('Max Mustermann');
+    expect(zeit).not.toHaveProperty('mitarbeiterName');
+  });
+
+  it('bleibt gleich: ohne Abfrageparameter bleiben Bestand und Betrieb wie bisher', async () => {
+    const { firma, kunden, baustellen, benutzer, rechnungen } = await import('../../tools/vorschau/daten');
+    expect([kunden.length, baustellen.length, benutzer.length, rechnungen.length]).toEqual([3, 3, 7, 3]);
+    expect(firma).toMatchObject({ name: 'Perl Installationen GmbH', iban: 'AT12 3456 7890 1234 5678', wochenplanFuerAlle: true });
+    expect(firma).not.toHaveProperty('rechnungsarten');
+  });
+
+  it('Papierkorb und Supportfreigabe sind ohne Fall leer — wie ein Betrieb, der nichts verworfen hat', async () => {
+    const d = (await import('../../tools/vorschau/daten')) as Record<string, unknown>;
+    expect(d.verworfeneScheine).toEqual([]);
+    expect(d.verworfeneAngebote).toEqual([]);
+    expect(d.supportFreigaben).toEqual([]);
+  });
+
+  it('die Beispieldatei des Kontoauszugs nennt die offenen Beispielrechnungen', () => {
+    const csv = readFileSync('tools/vorschau/beispiele/kontoauszug.csv', 'utf8');
+    expect(csv).toContain('2026-0232');
+    expect(csv).toContain('2026-0231');
+  });
 });

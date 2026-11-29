@@ -25,20 +25,24 @@ const DATEN = {
     betriebUebergabe: "{ zeilen: 180, dateien: 12, datenLink: 'https://beispiel.invalid/daten', datenLinks: ['https://beispiel.invalid/teil-1', 'https://beispiel.invalid/teil-2'], dateienLink: 'https://beispiel.invalid/dateien', gueltigBis: '2026-10-29T10:00:00Z' }",
     notzugangPasswort: "'DEMO-KEIN-PASSWORT'",
   },
-  support: { offeneFreigaben: 'D.plattformFreigaben' },
+  // Die Freigaben des Betriebs: leer, mit `?fall=supportband` eine offene (Paket 8). Als NOOP lief das Band ins Leere.
+  support: { offeneFreigaben: 'D.plattformFreigaben', freigaben: 'D.supportFreigaben' },
   fehlerprotokoll: { plattformFehler: 'D.plattformFehler' },
   basiszins: { listBasiszinssaetze: '[]' },
   // Rechtstexte (E45): die öffentlichen Seiten und der Hinweis in der App brauchen eine Antwort, die Plattform eine leere Liste.
   rechtstexte: { rechtstexteAktuell: 'D.rechtstexte', rechtstextVerlauf: '[]', verarbeiterAenderungen: '[]' },
-  users: { listUsers: 'D.benutzer', getUserByUid: 'D.benutzer[0]' },
+  // `getUserByUid` steht in FEST: die Akte einer fremden Person zeigte sonst immer die eigene (N-D-2).
+  users: { listUsers: 'D.benutzer' },
   // Buchungstage je Person (Start, „Die Mannschaft“): eine Liste; als NOOP stand „Nicht geladen“ (14.11.2026).
   // Die eigenen Buchungen sind im gewachsenen Bestand weiter die der Beispiele (L11): die Attrappe kennt die Person nicht.
   timeEntries: { '*': 'D.zeiten', listOwnEntriesSince: 'D.zeitenEigene', listOwnEntriesInRange: 'D.zeitenEigene', subscribeOwnEntriesInRange: 'D.zeitenEigene', arbeitszeitVorlauf: '[]', listUrlaubstage: '[]', beobachteUrlaubstage: '[]', stundenDerBaustellen: '[]', buchungstage: '[]',
     // E98: unverrechnete Regie-Stunden, damit „Nicht verrechnete Leistung“ neben dem Mahnlauf zu sehen ist.
-    unverrechneteStunden: "[{ projectNumber: 'B-2026-0147', kunde: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118', minuten: 1622, aeltester: '2026-09-15', juengster: '2026-11-12' }]" },
+    unverrechneteStunden: 'D.unverrechnet' },
   // Auftragseingang: eine Seite und die Zählung — als NOOP stand dort nur ein Ladefehler (14.11.2026).
-  auftragseingaenge: { listEingaenge: '{ zeilen: [], weiter: null }', zaehleOffeneEingaenge: '{ offen: 0, dringend: 0, notfall: 0 }' },
-  projects: { '*': 'D.baustellen' },
+  // Seit Paket 8 mit Beispielen: Liste, Akte und Zählung stehen in FEST (je Stand, je Kennung).
+  auftragseingaenge: { listEingaengeDesKunden: '[]' },
+  // Der Materialstand der Akte (E84) ist ein Objekt: als NOOP stand „das Material konnte nicht geladen werden“ (N-D-2).
+  projects: { '*': 'D.baustellen', baustelleMaterialstand: '{ angefordert: 3, abholbereit: 1, abgeholt: 2, zurueck: 1, zuletzt: D.HEUTE, scheineMitMaterial: 1, positionen: 4 }' },
   customers: {
     listCustomers: 'D.kunden', listCustomersByIds: 'D.kunden', searchCustomers: 'D.kunden',
     kundenNachNamen: 'D.kunden',
@@ -47,6 +51,8 @@ const DATEN = {
     // Die Segmente „Ohne Kundenart“ und „Anschrift prüfen“ (K4, 13.10.2026): ohne Liste stürzte die Ansicht ab.
     kundenOhneKundenart: 'D.kunden.filter((k) => !k.kundenart)',
     kundenAdressePruefen: 'D.kunden.filter((k) => k.adressePruefen)',
+    // Die Zahlen an den Segmenten zählt der Server — als NOOP fehlten sie in der Vorschau (N-D-2).
+    kundenZuPruefenAnzahl: '{ adressePruefen: D.kunden.filter((k) => k.adressePruefen).length, ohneKundenart: D.kunden.filter((k) => !k.kundenart).length }',
   },
   company: { getCompany: 'D.firma', auszug: 'D.firma' },
   // Änderungsprotokoll der Zeitbuchungen: zwei Einträge, damit „ausblenden“ zu sehen ist (14.11.2026).
@@ -54,7 +60,8 @@ const DATEN = {
   // Verlauf einer Akte (M01b): eine leere Seite — als NOOP stürzte die Akte beim Aufklappen ab (E97, 17.11.2026).
   objektVerlauf: { listObjektVerlauf: '{ zeilen: [], weiter: null }' },
   // Bestellvorschläge über der Einkaufsliste: eine Liste — als NOOP stürzte „Einkauf“ ab (14.11.2026).
-  materialdeckung: { bestellvorschlaege: '[]' },
+  // Die Materialbereitschaft der Einsatzplanung (Paket 8): als NOOP stand dort ein Ladefehler, den es in der App nicht gibt.
+  materialdeckung: { bestellvorschlaege: '[]', materialdeckung: '{ heute: D.HEUTE, listen: [], lagerartikel: new Map(), zulauf: new Map(), fuer: null }' },
   // Firmendaten eines Belegs (Ausstellerstand): die heutigen — als NOOP brach jedes Beleg-PDF mit „konnte nicht erzeugt werden“ ab (14.11.2026).
   aussteller: { belegFirma: 'D.firma', ausstellerStaende: 'new Map()' },
   materialOrders: {
@@ -66,6 +73,10 @@ const DATEN = {
     eigeneAbgeholt: '[]',
     // Die Nachkalkulation rechnet mit dem ausgegebenen Material je Baustelle (eine Map) — als NOOP stand ein Ladefehler.
     ausgegebenesMaterialGesamt: 'new Map()',
+    // „Rechnung stellen“ fragt, was das Lager für die Baustelle ausgegeben hat (D3-C0). Als NOOP: „Die Positionen konnten nicht geladen werden.“
+    ausgegebenesMaterial: 'D.ausgaben',
+    // Die offenen Anforderungen samt den zwei Zeilen der Einkaufsliste (D3-C0) — sonst blieb „Einkauf“ leer.
+    subscribeOffeneAnforderungen: '[...D.bestellungen, ...D.einkaufszeilen]',
   },
   /*
     Die Nummernsuche (M03a) liefert eine Map je Artikel; als Liste geraten
@@ -74,9 +85,36 @@ const DATEN = {
   // Lagerbewegungen sind keine Artikel: mit `*` stand „undefined NaN Stk“ im Artikelfenster (13.11.2026).
   materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: '[]', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
   // Kennzeichen-Vorschläge der Fahrzeuge: eine Liste; als NOOP brach /settings/fahrzeuge ab (13.11.2026).
-  lagerorte: { kennzeichenAusBuchungen: '[]' },
+  lagerorte: {
+    kennzeichenAusBuchungen: '[]',
+    // „Mein Fahrzeug“ (Paket 8): ein Fahrzeuglager mit Bestand — als NOOP blieb die Karte stumm.
+    listLagerorte: 'D.lagerorte', listFahrzeuge: 'D.fahrzeuge', bestandAmOrt: 'D.fahrzeugBestand', bestandDesArtikels: 'D.fahrzeugBestand',
+  },
   // Die Zähllisten der Inventur (F14): eine leere Liste — der Reiter „Inventur“ zeigt dann „Keine offene Zählliste“.
-  inventur: { inventurListen: '[]' },
+  // Die Zählliste selbst (Paket 8): als Liste geraten, stürzte `/lager/inventur/:id` ab („reading 'zustand'“).
+  inventur: { inventurListen: '[]', inventurLaden: 'D.zaehlliste', inventurVorschau: 'D.inventurVorschau' },
+  /*
+    LIEGENSCHAFTEN (Paket 8): eine Seite, die Akte, ihre Tops und Beteiligten.
+    Als Liste geraten, stürzte die Akte ab („reading 'replace'“ im Seitenkopf).
+  */
+  liegenschaften: {
+    listLiegenschaften: '{ zeilen: D.liegenschaften, weiter: null }', listLiegenschaftenByIds: 'D.liegenschaften',
+    listTops: 'D.tops', listBeteiligte: 'D.beteiligte',
+  },
+  /*
+    EINKAUF (D3-C0): die Einkaufsliste fragt Katalog, Nummern und Vorschlag
+    als Map bzw. Kennung. Als NOOP stand „genannt is not iterable“.
+  */
+  einkauf: {
+    listGrosshaendler: 'D.grosshaendler',
+    katalogFuer: 'new Map(D.materialien.map((m) => [m.id, { articleNumber: m.articleNumber, unit: m.unit }]))',
+    lieferantenNummern: 'new Map()',
+    lieferantVorschlag: "D.grosshaendler[0]?.id ?? null",
+    lieferantVorschlagGrund: 'null',
+  },
+  lieferantenartikel: { lieferantenNummern: 'new Map()' },
+  // Der Abgleich des Kontoauszugs (D3-C0): Köpfe als Liste, schon Verbuchtes als Map.
+  kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()' },
   /*
     Der Arbeitstag (B7, 15.11.2026): ein gesendeter Schritt gilt als vorgemerkt —
     sonst holte die Karte gleich danach den leeren Stand und stand wieder auf
@@ -86,9 +124,13 @@ const DATEN = {
   zeitsitzungen: { timerSenden: "'queued'" },
   // Korrekturanträge (M06): eine Liste; als NOOP blieb die Zeiterfassung mit einer Fehlerseite stehen (09.11.2026).
   zeitkorrekturen: { zeitkorrekturenLaden: '[]' },
+  // Die Annahmeseite des Kunden (Paket 8): je `?annahme=…` ein Stand; als NOOP blieb sie beim Laden stehen.
+  angebotAnnahme: { annahmeAnfrage: 'D.annahmeAntwort()' },
   // Der Stand des Baustellen-Threads (E64) ist ein Objekt; als NOOP stürzte die Baustellenakte ab (09.11.2026).
   nachrichten: {
     baustelleStand: '{ kanal: null, anzahl: 0, zuletzt: null, ungelesen: 0, folgt: false }',
+    // „Nachricht“ am Einsatz öffnet das Gespräch der Baustelle (N-D-2): als NOOP führte er nach `/nachrichten/undefined`.
+    kanalBaustelle: "'k-bau'",
     // Ein Posteingang und ein Gespräch zum Ansehen (09.11.2026); vorher stand dort nur „konnte nicht geladen werden“.
     postfach: '{ zeilen: D.postfach, weiter: null }',
     kanalKopf: 'D.chatKopf',
@@ -109,7 +151,8 @@ const DATEN = {
   */
   workSheets: {
     '*': 'D.scheine', getWorkSheet: 'D.scheine[0]',
-    listVerworfeneScheine: '[]', listAbgelaufeneScheine: '[]', zaehleVerworfeneScheine: '0',
+    // Mit `?fall=papierkorb` liegt ein verworfener Schein darin (Paket 8).
+    listVerworfeneScheine: 'D.verworfeneScheine', listAbgelaufeneScheine: '[]', zaehleVerworfeneScheine: 'D.verworfeneScheine.length',
     // Vorgemerkte Scheine ohne Netz (§46): leer; als NOOP stürzte die Scheinliste ab (09.11.2026).
     wartendeScheine: '[]',
     // „Neu eingegangen“ (V9): eine Liste; als NOOP stand in der Scheinliste ein Ladefehler.
@@ -129,7 +172,7 @@ const DATEN = {
   einsatzMaterial: { '*': 'D.ruestlisten', getEinsatzMaterial: 'D.ruestlisten[0]' },
   quotes: {
     '*': 'D.angebote', getQuote: 'D.angebote[0]', acceptQuote: "'B-2026-0042'",
-    listVerworfeneAngebote: '[]', zaehleVerworfeneAngebote: '0', deleteAbgelaufeneAngebote: '0',
+    listVerworfeneAngebote: 'D.verworfeneAngebote', zaehleVerworfeneAngebote: 'D.verworfeneAngebote.length', deleteAbgelaufeneAngebote: '0',
     /*
       A6 (Welle 2): die Liste „Offen“ zählt aus der Datenbank. Mit `*` kam die
       Liste selbst als Zahl zurück — der Leerzustand „Dein erstes Angebot.“
@@ -144,14 +187,16 @@ const DATEN = {
     überfällig und die ersten — als Liste geraten, stürzte die Startseite ab.
   */
   wartungen: {
-    '*': 'D.wartungen', wartungEinplanen: "'B-2026-0042'", listAusfuehrungen: '[]',
+    // „Rechnung stellen“ fragt die Wartungen der Baustelle (D3-C0): eine Liste.
+    '*': 'D.wartungen', wartungEinplanen: "'B-2026-0042'", listAusfuehrungen: '[]', wartungenDerBaustelle: '[]',
     wartungenFaelligStand: "((h) => { const f = D.wartungen.filter((w) => w.aktiv !== false && w.faelligAm); const teil = (xs) => ({ anzahl: xs.length, ueberfaellig: xs.filter((w) => w.faelligAm < h).length, zeilen: [...xs].sort((a, b) => a.faelligAm.localeCompare(b.faelligAm)).slice(0, 3) }); return { ohne: teil(f.filter((w) => !w.offeneBaustelle)), eingeplant: teil(f.filter((w) => w.offeneBaustelle)) }; })(new Date().toISOString().slice(0, 10))",
   },
-  offenePosten: { ladeOffenePosten: '{ urlaub: 1, anforderungen: 2, mahnungen: 1 }' },
+  offenePosten: { ladeOffenePosten: 'D.offenePosten' },
   laeufe: { ladeLauf: 'null' },
   monatsbilanzen: { bilanzMarker: 'null' },
   // Monatsabschluss (Z6): eine leere Liste — als NOOP blieben Zeiterfassung und Mitarbeiterübersicht weiß (15.11.2026).
-  zeitkonto: { listMonatsabschluesse: '[]' },
+  // Der Saldo der Zeiterfassung (N-D-2, D1-T4): ohne ihn stand „Dein Stammdatenblatt konnte nicht geladen werden“.
+  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
   // Freie Zeitfelder: ein leerer Feldsatz statt `undefined` (React Query verweigert `undefined`).
   zeitfelder: { feldsatzLaden: '{ fassung: null, definitionen: [] }' },
   // Vorgemerkte Buchungen ohne Netz (Z4): keine — als NOOP stürzte „Noch nicht gesendet“ ab (15.11.2026).
@@ -166,12 +211,21 @@ const FEST = {
     Mitarbeiterübersicht stürzte in der Vorschau ab (Linkprüfung).
   */
   zeitkonto:
+    /*
+      DIE FEHLERTAFEL (`?fall=fehlertafel`, Paket 8): diese reine Rechnung
+      läuft beim Zeichnen von Zeiterfassung und Mitarbeiterübersicht. Wirft
+      sie, zeigt die Seite die echte Tafel der Fehlergrenze im Layout — der
+      einzige Weg, sie ohne Eingriff in die App zu sehen.
+    */
+    "const fehlertafel = () => { if (D.FALL.has('fehlertafel')) throw new Error('Vorschau: gewollter Absturz (?fall=fehlertafel)'); };\n" +
     'export const abschlussStand = (verlauf: readonly { monat: string; am: string }[]) => {\n' +
+    '  fehlertafel();\n' +
     '  const stand = new Map();\n' +
     '  for (const e of [...verlauf].sort((a, b) => (a.am < b.am ? 1 : a.am > b.am ? -1 : 0))) if (!stand.has(e.monat)) stand.set(e.monat, e);\n' +
     '  return stand;\n' +
     '};\n' +
     'export const abgeschlosseneMonate = (verlauf: readonly { monat: string; am: string; aktion: string }[], an: boolean) => {\n' +
+    '  fehlertafel();\n' +
     "  return an ? new Set([...abschlussStand(verlauf).values()].filter((e) => e.aktion === 'abgeschlossen').map((e) => e.monat)) : new Set();\n" +
     '};\n',
   benutzerVorgaben:
@@ -232,6 +286,23 @@ const FEST = {
     "import { forderungsStand } from '@shared/forderungen';\n" +
     "export const startseiteForderungen = (heute: string) => A(forderungsStand((D.rechnungen as never[]).filter((r: { paymentStatus?: string }) => ['Offen', 'Überfällig', 'Teilbezahlt'].includes(r.paymentStatus ?? '')), heute, undefined, 3));\n",
   quelle: 'export const nutztPostgres = () => false;\n',
+  // Die Akte einer fremden Person (N-D-2): gesucht wird nach der Kennung aus der Adresse.
+  users: 'export const getUserByUid = (_firma: string, uid: string) => A(D.benutzer.find((b) => b.uid === uid) ?? null);\n',
+  // Eine reine Prüfung, kein Abruf: als NOOP war jede Freigabe „offen“.
+  support: 'export const istOffen = (f: { widerrufenAm?: number | null; giltBis: number }, jetzt = Date.now()) => !f.widerrufenAm && f.giltBis > jetzt;\n',
+  // Ein Abo gibt eine Aufräumfunktion zurück: als NOOP warnte React bei „Mein Fahrzeug“ (Paket 8).
+  lagerorte: 'export const bestandBeobachten = () => () => {};\n',
+  liegenschaften: 'export const getLiegenschaft = (_firma: string, id: string) => A(D.liegenschaften.find((l) => l.id === id) ?? null);\n',
+  /*
+    DER AUFTRAGSEINGANG (Paket 8): je Stand eine Seite, die Akte nach
+    Kennung, die Zählung aus denselben Zeilen. Vorher stand die Liste leer
+    und die Akte zeigte nur „nicht angegeben“.
+  */
+  auftragseingaenge:
+    'export const listEingaenge = (_firma: string, o: { stand: string }) => A({ zeilen: D.eingaenge.filter((e) => e.stand === o.stand), weiter: null });\n' +
+    'export const getEingang = (_firma: string, id: string) => A(D.eingaenge.find((e) => e.id === id) ?? null);\n' +
+    'export const getEingangZu = () => A(null);\n' +
+    "export const zaehleOffeneEingaenge = () => { const offen = D.eingaenge.filter((e) => e.stand === 'offen'); return A({ offen: offen.length, dringend: offen.filter((e) => e.dringlichkeit === 'dringend').length, notfall: offen.filter((e) => e.dringlichkeit === 'notfall').length }); };\n",
   monatsbilanzen: "export const monatVon = (d: string) => d.slice(0, 7);\n",
   zeitfelder: 'export const gemerkterFeldsatz = () => null;\n',
   // Ohne Wartende der Stand vom Server — gefiltert wie im Vorbild, sonst zeigte die Zeiterfassung die Buchungen aller.
