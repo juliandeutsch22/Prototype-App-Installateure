@@ -97,7 +97,38 @@ export function linkZustandText(l: AngebotLink): string {
       return 'Gilt nicht mehr — das Angebot wurde nach dem Erzeugen geändert';
     case 'neuere_fassung':
       return `Gilt nicht mehr — es gibt die neuere Fassung ${l.neuereFassung ?? ''}; der Kunde sieht das unter dem Link`.replace(' ;', ';');
+    case 'zurueckgenommen':
+      // N-A-1: der Kunde liest nicht mehr „angenommen“; der Nachweis bleibt.
+      return `Angenommen von ${l.angenommenName ?? ''} am ${l.angenommenAm ? zeitpunkt(l.angenommenAm) : '–'}, seit ${l.zurueckgenommenAm ? datumAT(new Date(Date.parse(l.zurueckgenommenAm)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })) : '–'} zurückgenommen — der Kunde liest „Nicht mehr beauftragt“`;
+    case 'vertrag_widerrufen':
+      return `Vom Kunden widerrufen am ${l.vertragWiderrufenAm ? zeitpunkt(l.vertragWiderrufenAm) : '–'}${l.widerrufName ? ` (${l.widerrufName}${l.widerrufEmail ? `, ${l.widerrufEmail}` : ''})` : ''} — über „Vertrag widerrufen“ (§ 13a FAGG)`;
   }
+}
+
+/**
+ * Was der Kunde zu den Rechtstexten angegeben hat (K-4) — eine Zeile für das
+ * Büro. Leer bei einem Link ohne Rechtstexte oder ohne Annahme.
+ */
+export function rechtText(l: AngebotLink): string {
+  if ((l.fassung ?? 1) < 2 || !l.angenommenAm) return '';
+  const teile = [l.verbraucher ? 'Verbraucher' : 'Unternehmer'];
+  if (l.rechtstexteGelesen === true) teile.push(l.mitAgb && l.verbraucher ? 'AGB und Belehrung gelesen' : l.mitAgb ? 'AGB gelesen' : 'Belehrung gelesen');
+  if (l.verbraucher) {
+    teile.push(l.vorzeitigVerlangt === true
+      ? 'Beginn vor Fristende verlangt (§ 10 FAGG)'
+      : 'kein Beginn vor Fristende verlangt');
+    if (l.fristEnde) teile.push(`Rücktrittsfrist bis ${datumAT(l.fristEnde)}`);
+  }
+  return teile.join(' · ');
+}
+
+/** Ob die (Eingangs-)Bestätigung hinausging — in Worten fürs Büro. */
+export function bestaetigungText(stand: AngebotLink['bestaetigung'], an: string | null | undefined, was: string): string {
+  if (!an) return `${was}: keine E-Mail-Adresse — bitte selbst senden`;
+  if (!stand) return `${was} an ${an}: nicht hinausgegangen — Versand nicht eingerichtet oder keine Antwortadresse`;
+  if (stand.zustand === 'versendet') return `${was} an ${an} versendet${stand.am ? ` am ${zeitpunkt(Date.parse(stand.am))}` : ''}`;
+  if (stand.zustand === 'laeuft') return `${was} an ${an}: wird gesendet`;
+  return `${was} an ${an}: nicht hinausgegangen${stand.fehler ? ` (${stand.fehler})` : ''}`;
 }
 
 /** „Vom Kunden geöffnet …“ — erstes und letztes Mal, wie oft. */

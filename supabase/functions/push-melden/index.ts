@@ -335,7 +335,7 @@ async function auftraegeAbwesenheit(ereignis: Ereignis): Promise<Auftrag[] | nul
 
 /**
  * Angebote (M02a): der Kunde hat über den Annahme-Link angenommen oder
- * abgelehnt. `push_angebot_link` gibt den Link genau einmal heraus — ein
+ * abgelehnt — oder (K-4) über „Vertrag widerrufen“ widerrufen. `push_angebot_link` gibt den Link genau einmal heraus — ein
  * zweiter Anstoß für dieselbe Entscheidung bekommt `null` und meldet nichts.
  */
 async function auftraegeZeit(ereignis: Ereignis): Promise<Auftrag[] | null> {
@@ -360,7 +360,7 @@ async function auftraegeAngebot(ereignis: Ereignis): Promise<Auftrag[] | null> {
   const d = r.ok ? await r.json().catch(() => null) : null;
   if (!d) return [];
   const e = d as {
-    angebot: string; nummer: string; entscheidung: 'angenommen' | 'abgelehnt'; name?: string;
+    angebot: string; nummer: string; entscheidung: 'angenommen' | 'abgelehnt' | 'widerrufen'; name?: string;
     belegschaft?: Belegschaftsmitglied[];
   };
   return [{

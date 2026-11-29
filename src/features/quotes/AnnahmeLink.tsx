@@ -18,7 +18,8 @@ import { datumAT } from '@/lib/datum';
 import type { Abrechnungsart } from '@/types';
 import Schalter from '@/components/Schalter';
 import {
-  annahmeAdresse, annahmeMail, linkZustandText, oeffnenText, spaetestensGueltigBis, vorgabeGueltigBis, zeitpunkt,
+  annahmeAdresse, annahmeMail, bestaetigungText, linkZustandText, oeffnenText, rechtText, spaetestensGueltigBis,
+  vorgabeGueltigBis, zeitpunkt,
 } from './annahmeLink';
 
 /**
@@ -40,6 +41,9 @@ const STAND_JE_ZUSTAND: Record<AngebotLinkZustand, Stand> = {
   // Jemand hat das versendete Angebot an der App vorbei geändert — ansehen.
   geaendert: 'achtung',
   neuere_fassung: 'storniert',
+  zurueckgenommen: 'storniert',
+  // Der Kunde hat widerrufen — bis die Annahme zurückgenommen ist, ist etwas zu tun.
+  vertrag_widerrufen: 'achtung',
 };
 
 const ZUSTAND_WORT: Record<AngebotLinkZustand, string> = {
@@ -51,7 +55,12 @@ const ZUSTAND_WORT: Record<AngebotLinkZustand, string> = {
   gegenstandslos: 'Gilt nicht mehr',
   geaendert: 'Gilt nicht mehr',
   neuere_fassung: 'Gilt nicht mehr',
+  zurueckgenommen: 'Zurückgenommen',
+  vertrag_widerrufen: 'Vom Kunden widerrufen',
 };
+
+/** Zustände, in denen die Annahme des Kunden als Nachweis steht. */
+const MIT_ANNAHME: readonly AngebotLinkZustand[] = ['angenommen', 'zurueckgenommen', 'vertrag_widerrufen'];
 
 export function AnnahmeLinkDialog({
   open,
@@ -288,6 +297,7 @@ export function AnnahmeLinkAbschnitt({
   neuMoeglich,
   onNeu,
   onWiderrufen,
+  onBestaetigungErneut,
 }: {
   /** Der jüngste zuerst. */
   links: AngebotLink[];
@@ -297,10 +307,27 @@ export function AnnahmeLinkAbschnitt({
   neuMoeglich: boolean;
   onNeu: () => void;
   onWiderrufen: (link: AngebotLink) => Promise<void>;
+  /** K-4: eine gescheiterte Bestätigung noch einmal senden — fehlt, wo es nicht geht. */
+  onBestaetigungErneut?: (link: AngebotLink, art: 'annahme' | 'widerruf') => Promise<void>;
 }) {
   const [frage, setFrage] = useState<AngebotLink | null>(null);
+  const [sendet, setSendet] = useState<'annahme' | 'widerruf' | null>(null);
+  const [sendeFehler, setSendeFehler] = useState<string | null>(null);
   const [jetzt, ...frueher] = links;
   if (!jetzt) return null;
+
+  async function erneut(art: 'annahme' | 'widerruf') {
+    if (!onBestaetigungErneut) return;
+    setSendet(art);
+    setSendeFehler(null);
+    try {
+      await onBestaetigungErneut(jetzt, art);
+    } catch (e) {
+      setSendeFehler(grundAus(e, 'Die Bestätigung ließ sich nicht senden.'));
+    } finally {
+      setSendet(null);
+    }
+  }
 
   return (
     <Card
@@ -337,7 +364,27 @@ export function AnnahmeLinkAbschnitt({
           </p>
         </div>
 
-        {jetzt.zustand === 'angenommen' && jetzt.angenommenUnterschrift && (
+        {/* K-4: was der Kunde zu den Rechtstexten angab, und ob die Bestätigungen hinausgingen. */}
+        {rechtText(jetzt) && <p className="text-meta text-ink-muted">{rechtText(jetzt)}</p>}
+        {MIT_ANNAHME.includes(jetzt.zustand) && (jetzt.fassung ?? 1) >= 2 && jetzt.verbraucher && (
+          <BestaetigungZeile
+            text={bestaetigungText(jetzt.bestaetigung, jetzt.angenommenEmail, 'Bestätigung der Annahme')}
+            nochmal={!!jetzt.angenommenEmail && jetzt.bestaetigung?.zustand !== 'versendet' && !!onBestaetigungErneut}
+            laeuft={sendet === 'annahme'}
+            onNochmal={() => void erneut('annahme')}
+          />
+        )}
+        {jetzt.zustand === 'vertrag_widerrufen' && (
+          <BestaetigungZeile
+            text={bestaetigungText(jetzt.widerrufBestaetigung, jetzt.widerrufEmail, 'Eingangsbestätigung des Widerrufs')}
+            nochmal={!!jetzt.widerrufEmail && jetzt.widerrufBestaetigung?.zustand !== 'versendet' && !!onBestaetigungErneut}
+            laeuft={sendet === 'widerruf'}
+            onNochmal={() => void erneut('widerruf')}
+          />
+        )}
+        {sendeFehler && <p role="alert" className="text-meta text-danger">{sendeFehler}</p>}
+
+        {MIT_ANNAHME.includes(jetzt.zustand) && jetzt.angenommenUnterschrift && (
           <figure className="space-y-1">
             <img
               src={jetzt.angenommenUnterschrift}
@@ -398,5 +445,17 @@ export function AnnahmeLinkAbschnitt({
         }}
       />
     </Card>
+  );
+}
+
+/** Eine Zeile „Bestätigung … versendet / nicht hinausgegangen“ — mit „Erneut senden“, wo es geht. */
+function BestaetigungZeile({ text, nochmal, laeuft, onNochmal }: { text: string; nochmal: boolean; laeuft: boolean; onNochmal: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="text-meta text-ink-muted">{text}</p>
+      {nochmal && (
+        <Button variant="ghost" loading={laeuft} onClick={onNochmal}>Erneut senden</Button>
+      )}
+    </div>
   );
 }

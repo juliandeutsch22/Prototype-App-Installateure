@@ -86,8 +86,10 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'anforderungen_laufend',
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
+  'angebot_widerrufe_offen',
   // N-P-3 (Durchsicht 23.11.2026): fragt nur, ob die Sitzung angemeldet ist.
   'angemeldet_pruefen',
+  'annahme_agb_datei',
   'arbeitszeit_vorlauf',
   'artikel_vergleich',
   'artikel_verwendung',
@@ -98,6 +100,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'auszug_teil',
   'baustelle_abschluss_lage',
   'baustelle_materialstand',
+  'baustelle_ruecktrittsfrist',
   'baustelle_verwendung',
   'baustellen_budget_lage',
   'baustellen_einsatzlage',

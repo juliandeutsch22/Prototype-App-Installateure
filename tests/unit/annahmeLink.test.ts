@@ -118,9 +118,10 @@ describe('Den Stand lesen', () => {
 
 /* A4: die Edge Function lässt nur Zustände durch, für die die Seite einen Text hat. */
 describe('Zustände für die Seite des Kunden (shared/angebotLink.ts)', () => {
-  it('kennt offen, entschieden und neuere Fassung — sonst nichts', async () => {
+  it('kennt offen, entschieden, neuere Fassung, zurückgenommen und widerrufen — sonst nichts', async () => {
     const { istKundenZustand, KUNDEN_ZUSTAENDE } = await import('@shared/angebotLink');
-    expect([...KUNDEN_ZUSTAENDE]).toEqual(['offen', 'angenommen', 'abgelehnt', 'neuere_fassung']);
+    // Seit „Annahme per Link rechtssicher“ dazu Rücknahme (N-A-1) und Widerruf (§ 13a FAGG).
+    expect([...KUNDEN_ZUSTAENDE]).toEqual(['offen', 'angenommen', 'abgelehnt', 'neuere_fassung', 'zurueckgenommen', 'vertrag_widerrufen']);
     for (const z of KUNDEN_ZUSTAENDE) expect(istKundenZustand(z)).toBe(true);
     for (const z of ['widerrufen', 'gegenstandslos', 'geaendert', 'abgelaufen', '', null, 3]) expect(istKundenZustand(z)).toBe(false);
   });

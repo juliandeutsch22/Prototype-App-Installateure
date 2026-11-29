@@ -5,6 +5,8 @@ import { einsatzFolgetage, einsatzFolgetageEntfernen, saveAssignments } from '@/
 import { FOLGETAGE_HOECHSTENS, entferntBericht, folgeBericht, folgetageGueltig, tagDanach, tageEinschliesslich, type FolgetageStand } from './folgetage';
 import FolgetageWahl from './FolgetageWahl';
 import { saveEinsatzMaterial } from '@/lib/db/einsatzMaterial';
+import { baustelleRuecktrittsfrist, type Ruecktrittsfrist } from '@/lib/db/angebotLinks';
+import { datumAT } from '@/lib/datum';
 import { PaarGeaendert, type EinteilungsZeile, type ListenZeile, type PaarGrundlage } from '@/lib/db/paarFassung';
 import { entferntText, RuestlisteFrage, type RuestlisteErgebnis, type RuestlisteWahl as Wahl } from '@/lib/db/ruestlisteFrage';
 import RuestlisteWahl from './RuestlisteWahl';
@@ -274,6 +276,33 @@ export default function EinsatzFormular({
   const [folgeZeilen, setFolgeZeilen] = useState<string[] | null>(null);
   // Ein anderer Tag oder eine andere Baustelle: der Bericht gehört zum vorigen Speichern.
   useEffect(() => { setFolgeZeilen(null); }, [date, projectNumber]);
+
+  /*
+    DIE RÜCKTRITTSFRIST (K-4 Nr. 3): hat ein Verbraucher das Angebot über den
+    Link angenommen, ohne den Beginn vor Fristende zu verlangen, ist der Tag
+    nach der Frist der früheste sichere Arbeitsbeginn — tritt er zurück, zahlt
+    er für schon Erbrachtes nichts (§ 16 FAGG). Die Planung kann darüber, sie
+    sieht nur die Warnung. Dazu ein Widerruf, solange die Annahme steht. Ohne
+    das Recht, Angebote zu lesen, oder ohne Netz kommt eine leere Liste — die
+    Warnung fehlt dann, das Planen geht wie bisher.
+  */
+  const [fristen, setFristen] = useState<Ruecktrittsfrist[]>([]);
+  useEffect(() => {
+    let weg = false;
+    setFristen([]);
+    if (!projectNumber) return;
+    void (async () => {
+      try {
+        const f = await baustelleRuecktrittsfrist(projectNumber);
+        if (!weg) setFristen(f);
+      } catch {
+        // Nur ein Hinweis — ein Fehler hier hält das Einplanen nicht auf.
+      }
+    })();
+    return () => { weg = true; };
+  }, [projectNumber]);
+  const fristZuFrueh = fristen.find((f) => !f.widerrufenAm && !f.verlangt && date < f.fruehesterBeginn);
+  const fristWiderrufen = fristen.find((f) => f.widerrufenAm);
 
   /*
     Die Rüstliste. Sie hängt am Paar aus Tag und Baustelle, nicht an der
@@ -993,6 +1022,30 @@ export default function EinsatzFormular({
             <p>
               {holiday ? `${holiday} — gesetzlicher Feiertag.` : 'Wochenende.'} Einsatz ist
               trotzdem planbar.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
+
+      {projectNumber && fristWiderrufen && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn" role="alert">
+            <p>
+              <strong>Vom Kunden widerrufen:</strong> Angebot {fristWiderrufen.angebot} wurde am{' '}
+              {datumAT(new Date(Date.parse(fristWiderrufen.widerrufenAm!)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' }))} über den Annahme-Link widerrufen. Die Annahme ist
+              noch nicht zurückgenommen. Einplanen geht trotzdem.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
+      {projectNumber && !fristWiderrufen && fristZuFrueh && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn">
+            <p>
+              <strong>Frühester Arbeitsbeginn: {datumAT(fristZuFrueh.fruehesterBeginn)}.</strong> Angebot{' '}
+              {fristZuFrueh.angebot} hat ein Verbraucher über den Annahme-Link angenommen, ohne den Beginn vor Ablauf
+              der Rücktrittsfrist zu verlangen. Tritt er bis {datumAT(fristZuFrueh.fristEnde)} zurück, zahlt er für
+              schon erbrachte Arbeit nichts. Einplanen geht trotzdem.
             </p>
           </Hinweiszeile>
         </div>
