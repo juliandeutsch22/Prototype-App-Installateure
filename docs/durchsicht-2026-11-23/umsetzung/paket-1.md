@@ -77,19 +77,17 @@ Weitere „bleibt gleich“-Läufe (alle grün): Schritt 3 — `baustelleUmnumme
   unterschriebenen Scheins sind eingefroren — eine Verschiebung zwischen zwei Seiten bräuchte einen
   zwischendurch unterschriebenen Schein mit kleinerer Kennung). Eine zusätzliche Spalte hätte die
   Rückgabe geändert (Regel 14) und war nicht nötig.
-- **Neue Befunde des Wächters Support-Einblick — nicht gebaut** (nicht in Paket 1, Grundsatz 2 /
-  Regel 8; je mit „Offen“ im Grund des Eintrags, damit sie nicht als gewollt gelten). Für eine
-  Entscheidung vorzulegen, ob der Support sie im Einblick sehen soll:
-  - `baustelle_materialstand` (Materialstand der Baustellenakte): die Rollenprüfung schließt
-    „ansehen“ aus und antwortet leer, obwohl der Support die Anforderungen über die Tabelle sieht.
-  - `bestellvorschlaege`: 42501 für „ansehen“ (Verwaltung und Leitung), obwohl der Support die
-    Einkaufsliste sieht (K7b).
-  - `ruest_angefordert`: nimmt den Betrieb nur aus dem Token — im Einblick leer; die Rüstliste
-    zeigt dem Support dann keine angeforderten Mengen.
-  - `offene_lieferantenartikel`, `befehl_stand`, `schlussrechnungen_ohne_abzug`: Betrieb nur aus
-    dem Token — im Einblick abgewiesen bzw. leer; mit „mitarbeiten“ nicht geprüft.
-  Wie S-1 könnten sie ein still gebrochener Teil der Zusage „sieht den Betrieb wie ein
-  Administrator“ sein; ob die Zusage sie meint, ist fachlich zu entscheiden.
+- **Neue Befunde des Wächters Support-Einblick — entschieden und gebaut beim Zusammenführen
+  (29.11.2026, Migration `20261130015000_support_einblick_nachtrag.sql`).** Maßstab wie im Lesen
+  sonst: was der Support über die Tabellen sehen darf, liefert ihm auch die Funktion.
+  - Geöffnet: `baustelle_materialstand` (Rollenprüfung um `app.support_liest(p_company)`),
+    `ruest_angefordert` (Betrieb auch aus dem laufenden Einblick). Beide stehen jetzt unter „läuft
+    im Einblick“; Gegenprobe: mit dem alten Funktionstext rot (gesehen). Der Wächter bekam dafür
+    eine Anforderung aus der Rüstliste im Aufbau.
+  - Verschlossen mit Grund: `bestellvorschlaege` (bewusst, `materialbereitschaft.test.ts` „der
+    Support sieht weder Deckung noch Vorschläge“), `offene_lieferantenartikel` (Arbeitsliste beim
+    Einspielen eines Katalogs — Schreibvorgang), `befehl_stand` (eigener Schreibbefehl),
+    `schlussrechnungen_ohne_abzug` (Prüfliste beim Rechnungsschreiben).
 - Die Einteilung „verschlossen“ der übrigen Funktionen folgt dem heutigen Verhalten und der
   Zusage (Zeit/Urlaub/Krankenstand, Angebote, Rechnungen schreiben, Nachrichten, Datenschutz,
   Vorschau einer Handlung, Schreiben); keine davon wurde geöffnet oder geschlossen.

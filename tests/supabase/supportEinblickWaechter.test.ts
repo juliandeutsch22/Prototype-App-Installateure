@@ -160,6 +160,8 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
   'katalog_nach_namen', 'katalog_suchen', 'katalog_nummern_suche', 'artikel_vergleich', 'liegenschaften_suche',
   'naechste_kundennummer', 'rechnungen_des_kunden', 'support_bereiche', 'preisspruenge',
+  // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
+  'baustelle_materialstand', 'ruest_angefordert',
   // Die Suche der Listen.
   'suche_auftragseingaenge', 'suche_customers', 'suche_invoices', 'suche_material_orders', 'suche_projects',
   'suche_wartungen', 'suche_work_sheets',
@@ -186,7 +188,7 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   ausgegebenes_material: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6)' },
   ausgegebenes_material_gesamt: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — wie `ausgegebenes_material`' },
   kontoauszug_schon_verbucht: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Kontoauszug verbuchen' },
-  schlussrechnungen_ohne_abzug: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Prüfliste beim Rechnungsschreiben; nimmt den Betrieb aus dem Token — Offen: nicht in Paket 1, siehe Paketdatei' },
+  schlussrechnungen_ohne_abzug: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Prüfliste beim Rechnungsschreiben (entschieden 29.11.2026, 20261130015000)' },
   baustelle_abschluss_lage: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Abschließen); mit „mitarbeiten“ geht sie (N-S-2)' },
   baustelle_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen einer Baustelle)' },
   artikel_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen/Auslaufen eines Artikels)' },
@@ -198,7 +200,7 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   retoure_rahmen: { grund: 'Gehört zum Schreiben (Fenster vor `retoure_anlegen`): mit „mitarbeiten“ geht er (S-13), mit „ansehen“ nicht' },
   naechste_nummern: { grund: 'Gehört zum Schreiben (Nummern ziehen): mit „mitarbeiten“ geht es (`supportArbeitetMit`), mit „ansehen“ leer' },
   naechste_nummern_vorschau: { grund: 'Gehört zum Schreiben (Nummernkreise einstellen) — Einstellungen des Betriebs' },
-  befehl_stand: { grund: 'Stand eines eigenen Schreibbefehls — mit „ansehen“ schreibt der Support keinen; nimmt den Betrieb aus dem Token — Offen: nicht in Paket 1, siehe Paketdatei' },
+  befehl_stand: { grund: 'Stand eines eigenen Schreibbefehls — mit „ansehen“ schreibt der Support keinen; mit „mitarbeiten“ läuft er über `app.arbeitsbetrieb()` (entschieden 29.11.2026)' },
   materialdeckung: { grund: 'Im Code begründet: die Startseite fragt im Einblick nicht (`DashboardView`, `!einblick`)' },
   kollegen: { grund: 'Ausweg für Konten, denen `users` nur die eigene Zeile zeigt; der Support liest die Belegschaft über die Tabelle (Bericht 6, V-6)' },
   offene_posten: { grund: 'Zähler der Startseite je Rolle, mit Urlaubsanträgen — für den Support ohne Urlaub (Zusage); Gleichstand mit dem Administrator nicht gewollt' },
@@ -220,10 +222,8 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   preisverlauf: { grund: 'Einkaufspreise sieht nur, wer Einkauf sehen darf (Spitze, Verwaltung mit Freigabe) — für „ansehen“ nicht' },
   lieferant_vorschlag: { grund: 'Vorschlag beim Bestellen (Einkauf führen Verwaltung und Führung) — Schreiben' },
   lieferant_vorschlag_grund: { grund: 'Vorschlag beim Bestellen, mit Einkaufspreisen — Schreiben' },
-  offene_lieferantenartikel: { grund: 'Arbeitsliste der Katalogpflege (Zuordnung bestätigen); nimmt den Betrieb aus dem Token — Offen: nicht in Paket 1, siehe Paketdatei' },
-  baustelle_materialstand: { grund: 'Rollenprüfung schließt „ansehen“ aus, obwohl der Support die Anforderungen über die Tabelle sieht — Offen: nicht in Paket 1, siehe Paketdatei' },
-  bestellvorschlaege: { grund: 'Rollenprüfung (Verwaltung und Leitung) schließt „ansehen“ aus, obwohl der Support die Einkaufsliste sieht — Offen: nicht in Paket 1, siehe Paketdatei' },
-  ruest_angefordert: { grund: 'Nimmt den Betrieb aus dem Token — im Einblick leer; die Rüstliste zeigt dem Support dann keine Anforderungsmengen — Offen: nicht in Paket 1, siehe Paketdatei' },
+  offene_lieferantenartikel: { grund: 'Arbeitsliste beim Einspielen eines Katalogs (Zuordnung bestätigen) — ein Schreibvorgang, nur wer Kataloge einspielt (entschieden 29.11.2026)' },
+  bestellvorschlaege: { grund: 'Bewusst: „der Support sieht weder Deckung noch Vorschläge“ (`materialbereitschaft.test.ts`); Bestellvorschläge sind ein Vorschlag zum Einkauf, kein Bestand (entschieden 29.11.2026)' },
   mein_zustand: { grund: 'betrifft das eigene Konto oder die Plattform, nicht den Betrieb (Zustand der eigenen Anmeldung)', eigenes: true },
   mein_zweiter_faktor: { grund: 'betrifft das eigene Konto oder die Plattform, nicht den Betrieb (eigener zweiter Faktor)', eigenes: true },
   rechtstexte_aktuell: { grund: 'betrifft das eigene Konto oder die Plattform, nicht den Betrieb (Rechtstexte der Plattform, für alle gleich)', eigenes: true },
@@ -301,6 +301,12 @@ beforeAll(async () => {
   }).select('id').single()) as { id: string }).id;
   await pflicht(admin.from('einsatz_material_positionen').insert({
     company_id: W, einsatz_material_id: ruestliste, position: 0, name: 'Wächter Fitting', menge: 4, einheit: 'Stk', material_id: artikel,
+  }));
+  // Eine Anforderung aus der Rüstliste — sonst sähe auch der Administrator bei `ruest_angefordert` nichts.
+  await pflicht(admin.from('material_orders').insert({
+    id: crypto.randomUUID(), company_id: W, material_id: artikel, material_name: 'Wächter Fitting', quantity: 3,
+    user_id: monteur.uid, user_name: 'Monteur', status: 'Offen', transaction_type: 'order', project_number: nummer, project_id: projekt,
+    ruestliste_id: ruestliste, ruest_position: 'p-waechter',
   }));
   await pflicht(admin.from('time_entries').insert({
     id: crypto.randomUUID(), company_id: W, user_id: monteur.uid, user_name: 'Monteur', date: tag(-2), status: 'Anwesend',
