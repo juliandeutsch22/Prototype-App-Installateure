@@ -199,14 +199,54 @@ Datei vermerkt).
 - **N-P-2**: kein Bau (Vorgabe).
 - **Offen (naheliegende Fassung gebaut):** (1) Z-4: die Meldung „Krankmeldung geändert“ geht
   nur, wenn die Person selbst ändert — ändert das Büro, meldet es sich nicht selbst. (2) S-5:
-  Anhänge einer abgelehnten Nachricht kommen nicht zurück (der Text schon); die Meldung sagt
-  „Anhänge bitte neu anhängen“. (3) N-P-3: Erkennung über die Nachfrage beim Server statt
+  ~~Anhänge kommen nicht zurück~~ — erledigt im Nachzug (Abschnitt „S-5 Nachzug“). (3) N-P-3: Erkennung über die Nachfrage beim Server statt
   eines Vergleichs der Meldung — deckt aal1, beendete Sitzung, deaktiviertes Konto, ruhenden
   Betrieb gleich ab. Der direkte Schreibweg meldet in diesen Fällen „vorgemerkt“ statt eines
   Fehlers (der Vorgang ist sicher; S-6 meldet die Abmeldung). (4) N-P-1: auch für Anlegen
   und Ändern, nicht nur Aufrufe. (5) Späte Ablehnung (`begrenzt`): nimmt jetzt wie der
   Nachsendelauf auch die Nachfolger derselben Zeile mit (vorher nur den einen Vorgang, der
   Nachfolger scheiterte danach einzeln und überschrieb den Zeitentwurf).
+
+## S-5 Nachzug (29.11.2026): Anhänge einer abgelehnten Nachricht kommen mit zurück
+
+Lehnt der Server eine ohne Empfang vorgemerkte Nachricht ab, kommen Text **und** Anhänge
+zurück ins Eingabefeld des Gesprächs; „Senden“ schickt sie wieder mit.
+
+- **Anhang noch auf dem Gerät** (der Server lehnte schon das Hochladen ab): die Bytes aus dem
+  abgelehnten Vorgang, samt Vorschaubild, liegen in einem eigenen IndexedDB-Merker
+  (`senklot-nachricht-anhaenge`, `features/nachrichten/zurueckgelegt.ts`; localStorage fasst
+  keine Fotos). Sie gelten als schon verkleinert (L4), werden also nicht ein zweites Mal
+  verkleinert.
+- **Anhang schon hochgeladen** (der Server lehnte erst die Nachricht ab — meist geschlossenes
+  Gespräch): wiederverwendbar. Lesen darf die Datei ihr Hochlader, solange er in das Gespräch
+  schreiben darf (`app.nachrichten_datei_schreibbar`) — genau dann, wenn auch das Senden
+  wieder ginge. Der Merker hält den Verweis; das Gespräch holt die Datei
+  (`anhangZurueckholen`, Storage-Download) beim Öffnen, bei Wiederverbindung und wenn die
+  Sperre fällt. Bis dahin steht in der Eingabe „… liegt schon hochgeladen beim Betrieb und
+  kommt hierher, sobald Verbindung da ist“ mit „Nicht mehr mitschicken“. Den Ort trägt jeder
+  neue Sende-Vorgang neben den Parametern (`daten.anhaenge`, der Server sieht ihn nicht);
+  für Vorgänge von vorher leitet das Gespräch ihn aus Betrieb, Gespräch und Kennung ab.
+- **Nichts geht still verloren:** der Merker räumt erst, wenn der Anhang gesendet oder
+  vorgemerkt (dann liegen die Bytes im Ausgangsfach) oder bewusst entfernt ist („×“, „Nicht
+  mehr mitschicken“). Wer die App vorher schließt, findet ihn beim nächsten Öffnen wieder.
+  Ein Hochladen ohne Bytes und ohne Eintrag (praktisch nie) nennt die Meldung: „Ein Anhang
+  ließ sich nicht zurückholen — bitte neu anhängen“. Kann das Gerät die Anhänge nicht ablegen
+  (Speicher voll/gesperrt), sagt es eine zweite Meldung.
+- Beim Abmelden geht der Merker mit, wie der Text (`benutzerSpurenLoeschen`).
+- **Grenze (Datenschutz):** schon hochgeladene, nicht gesendete Dateien räumt der Nachtlauf
+  `nachrichten-aufraeumen` nach sieben Tagen ab. Ist das Gespräch länger geschlossen, gibt es
+  die Datei danach nicht mehr; Meldung und Eingabe sagen „bis zu sieben Tage“. Die Frist zu
+  verlängern hieße, verwaiste Dateien länger zu halten — nicht geändert.
+- Prüfungen (Gegenprobe gesehen: mit dem Stand vorher jeweils rot): `nachrichtAnhaengeZurueck`
+  (8: Bytes + Vorschau, Verweis mit Ort, Altvorgang ohne Ort, verloren gezählt, bleibt gleich
+  ohne Anhang, Merker je Konto/Gespräch, Abmelden), `VerloreneBuchung` (+2, Meldungstext des
+  ersten Falls angepasst), `Nachrichten` (+5: vom Gerät ins Feld und mit „Senden“ hinaus,
+  hochgeladen geholt mit abgeleitetem Ort, nicht zu holen → Hinweis und nichts verloren, „×“
+  räumt, bleibt gleich: fremdes Gespräch), `chatbilder` (+1: Ort neben den Parametern; die
+  Parameter selbst halten die bestehenden Fälle fest).
+- Handbuch (Nachzug, Abschnitt Nachrichten): „Lehnt der Server eine ohne Empfang vorgemerkte
+  Nachricht ab, liegen Text und Anhänge wieder im Eingabefeld. Schon hochgeladene Anhänge
+  kommen dazu, sobald das Gespräch wieder offen ist — bis zu sieben Tage.“
 
 ## Für das Zusammenführen
 
