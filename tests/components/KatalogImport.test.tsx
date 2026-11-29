@@ -347,6 +347,34 @@ describe('Nach der Übernahme', () => {
     expect(screen.getByText(/4 Artikel stehen mit Listenpreis/)).toBeInTheDocument();
   });
 
+  /*
+    M-3 (Durchsicht 23.11.2026, Paket 6): ließ der Import eine Einheit
+    stehen, weil noch Bestand in der alten liegt, sagt der Bericht es — mit
+    Namen. Gegenprobe: am Stand davor stand davon nichts im Bericht (rot).
+  */
+  it('M-3: nennt die Artikel, deren Einheit stehen blieb', async () => {
+    uebernehmen.mockResolvedValue({
+      angelegt: 0, geaendert: 2, ausgelaufen: 0, loeschungOhneArtikel: 0, preise: 2, ohneRabattsatz: 0,
+      einheitNichtUebernommen: 1, einheitNichtUebernommenArtikel: ['Kupferrohr 22'],
+    });
+    await einlesen(SAUBER);
+    await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
+    await screen.findByText('Übernommen');
+    expect(kennzahl('Einheit nicht übernommen')).toBe('1');
+    expect(screen.getByText(/Bei einem Artikel bringt der Katalog eine andere Einheit/)).toBeInTheDocument();
+    expect(screen.getByText('Kupferrohr 22')).toBeInTheDocument();
+  });
+
+  it('Gleichbleiben: ohne solche Artikel steht davon nichts im Bericht', async () => {
+    uebernehmen.mockResolvedValue({
+      angelegt: 3, geaendert: 2, ausgelaufen: 1, loeschungOhneArtikel: 0, preise: 5, ohneRabattsatz: 0,
+    });
+    await einlesen(SAUBER);
+    await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
+    await screen.findByText('Übernommen');
+    expect(screen.queryByText('Einheit nicht übernommen')).toBeNull();
+  });
+
   it('Runde 6, G25: zeigt eine doppelte Artikelnummer im Probelauf und schickt sie nicht', async () => {
     await einlesen([SAUBER, 'A;N;A2;0;Kugelhahn doppelt;;1;0;Stk;100;10;0'].join('\n'));
     expect(kennzahl('Artikel erkannt')).toBe('4');

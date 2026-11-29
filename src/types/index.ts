@@ -296,6 +296,12 @@ export interface Company {
    * (M03a, E03). Vorgabe 180; schreibt die Spitze.
    */
   katalogVeraltetTage?: number;
+  /**
+   * „Knapp ohne Mindestmenge“ (M-15): ein Lagerartikel ohne Mindestmenge
+   * gilt als knapp, wenn höchstens so viel frei ist. Vorgabe 5; `null` =
+   * aus (dann warnt nur die Mindestmenge). Schreibt die Spitze.
+   */
+  lagerKnappGrenze?: number | null;
   /** Vorschlag für den Grund der Steuerbefreiung auf Rechnungen mit 0 % (A2). */
   steuerbefreiungVorgabe?: string;
   /**

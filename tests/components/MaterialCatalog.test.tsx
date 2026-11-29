@@ -68,7 +68,11 @@ vi.mock('@/lib/db/materials', () => ({
   deleteMaterial: vi.fn(),
   artikelVerwendung: (...a: unknown[]) => verwendung(...a),
   artikelAuslaufen: (...a: unknown[]) => auslaufen(...a),
+  artikelEinheitAendern: (...a: unknown[]) => einheitAendern(...a),
 }));
+
+/** M-3: die Einheit ändert die Datenbank mit Rückfrage. */
+const einheitAendern = vi.fn();
 
 /*
   WAS AM ARTIKEL HÄNGT (M1) fragt die Ansicht die Datenbank; die Sätze kommen
@@ -140,6 +144,8 @@ beforeEach(() => {
   verwendung.mockResolvedValue({ imWeg: [], ausgelaufen: false, vonHand: false });
   auslaufen.mockReset();
   auslaufen.mockResolvedValue(undefined);
+  einheitAendern.mockReset();
+  einheitAendern.mockResolvedValue({ ergebnis: 'geaendert', einheit: 'm' });
   preisLaden = async () => new Map();
 });
 
@@ -856,5 +862,63 @@ describe('V10 Katalog — Fehler ist nicht leer', () => {
     zeige();
     expect(await screen.findByText('Noch kein Material im Katalog')).toBeInTheDocument();
     expect(handlung({ name: 'Erstes Material anlegen' })).toBeInTheDocument();
+  });
+});
+
+/*
+  M-3 (Durchsicht 23.11.2026, Paket 6; E-F15): die Einheit eines Artikels,
+  in deren alter Einheit noch etwas steht, ändert sich nur nach einer
+  Rückfrage mit den Zahlen. Gegenprobe: am Stand davor schrieb „Speichern“
+  die neue Einheit direkt (rot: keine Rückfrage, `artikelEinheitAendern`
+  nie gerufen).
+*/
+describe('Die Einheit ändern (M-3)', () => {
+  const ROHR = { id: 'm1', companyId: 'perl', name: 'Kupferrohr 22', unit: 'Stk', stock: 20, lagerartikel: true } as WithId<Material>;
+  const FRAGE = {
+    ergebnis: 'rueckfrage', alt: 'Stk', neu: 'm', stand: 'abc',
+    gruende: ['20 Stk im Lager', '1 offene Anforderung über 2 Stk'], hinweise: ['Mindestmenge 5 Stk'],
+  };
+
+  it('nennt die Zahlen, ändert erst nach „Einheit ändern“ — mit dem Stand der Rückfrage', async () => {
+    materialien = [ROHR];
+    einheitAendern.mockResolvedValueOnce(FRAGE).mockResolvedValueOnce({ ergebnis: 'geaendert', einheit: 'm' });
+    const nutzer = userEvent.setup();
+    zeige();
+    await ersterArtikel(nutzer);
+    await nutzer.selectOptions(screen.getByLabelText('Einheit'), 'm');
+    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Einheit von „Stk“ auf „m“ ändern?' }));
+    expect(d.getByText('20 Stk im Lager')).toBeInTheDocument();
+    expect(d.getByText('Mindestmenge 5 Stk')).toBeInTheDocument();
+    expect(einheitAendern).toHaveBeenCalledWith('m1', 'm');
+    expect(aendern).not.toHaveBeenCalled();
+    await nutzer.click(d.getByRole('button', { name: 'Einheit ändern' }));
+    await waitFor(() => expect(einheitAendern).toHaveBeenLastCalledWith('m1', 'm', 'abc'));
+    await waitFor(() => expect(aendern).toHaveBeenCalledWith('m1', expect.objectContaining({ unit: 'm' })));
+  });
+
+  it('abgebrochen: nichts geändert', async () => {
+    materialien = [ROHR];
+    einheitAendern.mockResolvedValueOnce(FRAGE);
+    const nutzer = userEvent.setup();
+    zeige();
+    await ersterArtikel(nutzer);
+    await nutzer.selectOptions(screen.getByLabelText('Einheit'), 'm');
+    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    const d = within(await screen.findByRole('dialog', { name: /Einheit von/ }));
+    await nutzer.click(d.getByRole('button', { name: 'Abbrechen' }));
+    expect(aendern).not.toHaveBeenCalled();
+    expect(einheitAendern).toHaveBeenCalledTimes(1);
+  });
+
+  it('Gleichbleiben: ohne Einheitswechsel speichert das Formular wie bisher, ohne Rückfrage', async () => {
+    materialien = [ROHR];
+    const nutzer = userEvent.setup();
+    zeige();
+    await ersterArtikel(nutzer);
+    await nutzer.type(screen.getByLabelText(/Kategorie/), 'Rohre');
+    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await waitFor(() => expect(aendern).toHaveBeenCalledWith('m1', expect.objectContaining({ unit: 'Stk', category: 'Rohre' })));
+    expect(einheitAendern).not.toHaveBeenCalled();
   });
 });

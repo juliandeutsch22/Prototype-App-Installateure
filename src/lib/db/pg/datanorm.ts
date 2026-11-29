@@ -80,6 +80,15 @@ export interface UebernahmeBericht {
   preisspruenge?: number;
   /** Die Schwelle in Prozent, mit der der Lauf übernommen wurde. */
   schwelle?: number;
+  /**
+   * Artikel, deren Einheit die Datei ändern wollte, während noch etwas in
+   * der alten steht (Bestand, Anforderungen, Rüstlisten …; M-3). Ihre
+   * Einheit und ihr Einkaufspreis blieben stehen. Läufe vor dem 30.11.2026
+   * kennen die Zahl nicht.
+   */
+  einheitNichtUebernommen?: number;
+  /** Die ersten zwanzig davon mit Namen. */
+  einheitNichtUebernommenArtikel?: string[];
 }
 
 /** Ein Preissprung eines Laufs (E04) — alt, neu und die Änderung in Prozent. */

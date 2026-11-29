@@ -75,19 +75,24 @@ export async function katalogAnzahl(companyId: string): Promise<number> {
  * neu angefordert, wie bei den übrigen Erfassungen. AUSSER es liegt noch im
  * Lager: diesen Rest aufzubrauchen ist gerade erwünscht. Der Katalog und
  * das Lager zeigen ausgelaufene Artikel weiter (mit Kennzeichen).
+ *
+ * `fuerEingang` (M-8, Durchsicht 23.11.2026): die Wahl des Wareneingangs —
+ * jeder Katalogartikel (ein Eingang führt ihn danach im Lager), ausgenommen
+ * ausgelaufene, die das Lager nicht führt. Ausgelaufene Lagerartikel bleiben
+ * wählbar: die Restlieferung einer alten Bestellung muss sich buchen lassen.
  */
 export async function katalogSeite(
   companyId: string,
   begriff: string,
   anzahl: number,
-  wie: { nurAnforderbar?: boolean } = {},
+  wie: { nurAnforderbar?: boolean; fuerEingang?: boolean } = {},
 ): Promise<{ zeilen: MitNummer<WithId<Material>>[]; gesamt: number }> {
   void companyId;
   // M03a: auch über die Nummer eines Großhändlers und die EAN (`nummernSuche.ts`).
   const nummern = await nummernTreffer(begriff);
   const { zeilen, gesamt } = await katalogSuchen(begriff, Math.max(1, anzahl), {
     ids: [...nummern.keys()],
-    filter: wie.nurAnforderbar ? 'anforderbar' : 'alle',
+    filter: wie.fuerEingang ? 'eingang' : wie.nurAnforderbar ? 'anforderbar' : 'alle',
     zaehlen: true,
   });
   return { zeilen: mitNummern(zeilen, nummern), gesamt: gesamt ?? zeilen.length };
@@ -108,7 +113,7 @@ export async function katalogSeite(
 async function katalogSuchen(
   begriff: string,
   anzahl: number,
-  wie: { ids?: string[]; filter?: 'alle' | 'anforderbar' | 'aktiv'; kategorie?: boolean; zaehlen?: boolean } = {},
+  wie: { ids?: string[]; filter?: 'alle' | 'anforderbar' | 'aktiv' | 'eingang'; kategorie?: boolean; zaehlen?: boolean } = {},
 ): Promise<{ zeilen: WithId<Material>[]; gesamt: number | null }> {
   const { data, error } = await derClient().rpc('katalog_suchen', {
     p_begriff: begriff,
@@ -255,6 +260,34 @@ export async function adjustStock(materialId: string, delta: number) {
   if (error) throw new Error(error.message);
 }
 
+/** Die Antwort von `artikel_einheit_aendern` (M-3). */
+export type EinheitWechsel =
+  | { ergebnis: 'geaendert' | 'unveraendert'; einheit: string }
+  | { ergebnis: 'rueckfrage'; alt: string; neu: string; gruende: string[]; hinweise: string[]; stand: string };
+
+/**
+ * DIE EINHEIT EINES ARTIKELS ÄNDERN — MIT RÜCKFRAGE (M-3, E-F15). Steht
+ * etwas in der alten Einheit (Bestand, Anforderungen, Rüstlisten …), ändert
+ * der erste Aufruf nichts und gibt die Zahlen zurück; erst der zweite mit
+ * dem `stand` dieser Rückfrage ändert. Hat sich inzwischen etwas bewegt,
+ * kommt eine neue Rückfrage. Der direkte Weg über `updateMaterial` wird in
+ * diesem Fall von der Datenbank abgewiesen.
+ */
+export async function artikelEinheitAendern(materialId: string, einheit: string, stand?: string): Promise<EinheitWechsel> {
+  const { data, error } = await derClient().rpc('artikel_einheit_aendern', {
+    p_material: materialId, p_einheit: einheit, ...(stand ? { p_stand: stand } : {}),
+  });
+  if (error) throw new Error(error.message);
+  const d = data as Record<string, unknown>;
+  if (d.ergebnis === 'rueckfrage') {
+    return {
+      ergebnis: 'rueckfrage', alt: String(d.alt ?? ''), neu: String(d.neu ?? ''),
+      gruende: (d.gruende ?? []) as string[], hinweise: (d.hinweise ?? []) as string[], stand: String(d.stand ?? ''),
+    };
+  }
+  return { ergebnis: d.ergebnis === 'unveraendert' ? 'unveraendert' : 'geaendert', einheit: String(d.einheit ?? einheit) };
+}
+
 /**
  * Wareneingang mit Lieferant, Lieferschein und Bezug (Testbericht 30.09.2026,
  * M29). Zurück kommt der neue Bestand.
@@ -319,16 +352,38 @@ export async function lagerInventur(materialId: string, bestand: number, grund: 
   return Number(data);
 }
 
-/** Das Bewegungsprotokoll eines Artikels, jüngste zuerst (M28). */
-export async function listLagerbewegungen(materialId: string, max = 200): Promise<Lagerbewegung[]> {
+/**
+ * Das Bewegungsprotokoll eines Artikels, jüngste zuerst (M28).
+ *
+ * SEITENWEISE (M-12, Durchsicht 23.11.2026): bis hierher endete es ohne
+ * Hinweis bei den jüngsten 200 — der Wareneingang von Dezember, mit dem sich
+ * eine Abweichung im März klären ließe, war nicht mehr zu sehen. `ab`
+ * überspringt so viele; die Kennung ordnet Bewegungen desselben Augenblicks
+ * (eine Umlagerung schreibt zwei), damit an der Seitengrenze keine doppelt
+ * kommt oder fehlt.
+ */
+export async function listLagerbewegungen(materialId: string, max = 200, ab = 0): Promise<Lagerbewegung[]> {
   const { data, error } = await derClient()
     .from('lagerbewegungen')
     .select('*')
     .eq('material_id', materialId)
     .order('created_at', { ascending: false })
-    .limit(max);
+    .order('id', { ascending: false })
+    // `limit` hält die Grenze sichtbar (Wächter `abfragegrenzen`); `range` setzt dieselbe und den Anfang.
+    .limit(max)
+    .range(ab, ab + max - 1);
   if (error) throw new Error(error.message);
   return (data ?? []).map((z) => zeileAlsObjekt<WithId<Lagerbewegung>>('lagerbewegungen', z));
+}
+
+/** Das ganze Protokoll eines Artikels, Seite für Seite — für die CSV-Datei (M-12). */
+export async function alleLagerbewegungen(materialId: string, seite = SEITE): Promise<Lagerbewegung[]> {
+  const alle: Lagerbewegung[] = [];
+  for (let ab = 0; ; ab += seite) {
+    const teil = await listLagerbewegungen(materialId, seite, ab);
+    alle.push(...teil);
+    if (teil.length < seite) return alle;
+  }
 }
 
 /** Was je Artikel frei ist (Testbericht 30.09.2026, M32, G19). */
@@ -475,7 +530,8 @@ function eindeutig(zeilen: WithId<Material>[]): WithId<Material>[] {
  * Seitenweise, weil auch die Antwort einer Funktion bei 1.000 Zeilen endet.
  */
 export async function lagerKnapp(
-  grenze: number,
+  /** Knapp ohne Mindestmenge ab höchstens so viel frei; `null`: aus (M-15). */
+  grenze: number | null,
   seite = SEITE,
 ): Promise<{ id: string; name: string; unit?: string; mindestmenge: number | null; frei: number }[]> {
   type Zeile = { id: string; name: string; unit: string | null; mindestmenge: number | string | null; frei: number | string };
@@ -518,7 +574,14 @@ export interface LagerListe {
   /** Knapp nach dem reinen Bestand (ohne Reserviertes) — für den Kopf des Katalogs. */
   knappBestand: number;
   fehlt: number;
+  /** Die Summe des Reservierten über alle Einheiten — nur noch für ältere Stände (M-13). */
   reserviert: number;
+  /**
+   * Wie viele Artikel etwas reserviert haben (M-13): Meter, Stück und Kilo
+   * lassen sich nicht zusammenzählen. `null`: die Datenbank kennt die Zahl
+   * noch nicht (ausgeliefert vor der Migration).
+   */
+  reserviertArtikel: number | null;
   warengruppen: string[];
 }
 
@@ -526,10 +589,11 @@ export interface LagerListeFrage {
   begriff?: string;
   /** Kennungen, die die Suche über Nummern der Großhändler und die EAN fand. */
   treffer?: readonly string[];
-  filter?: 'alle' | 'knapp' | 'fehlt';
+  filter?: 'alle' | 'knapp' | 'fehlt' | 'reserviert';
   reihenfolge?: 'frei' | 'name';
   anzahl: number;
-  grenze: number;
+  /** Knapp ohne Mindestmenge ab höchstens so viel frei; `null`: aus (M-15). */
+  grenze: number | null;
   ort?: string | null;
   nur?: readonly string[] | null;
 }
@@ -572,6 +636,7 @@ export async function lagerListe(f: LagerListeFrage): Promise<LagerListe> {
     knappBestand: Number(d.knapp_bestand ?? 0),
     fehlt: Number(d.fehlt ?? 0),
     reserviert: Number(d.reserviert ?? 0),
+    reserviertArtikel: d.reserviert_artikel == null ? null : Number(d.reserviert_artikel),
     warengruppen: (d.warengruppen ?? []) as string[],
   };
 }
