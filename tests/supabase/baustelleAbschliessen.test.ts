@@ -130,7 +130,7 @@ describe('Der Abschluss zählt wie die Rechnungsansicht (A-1, P-10, E-B2)', () =
 
   async function schein(b: { id: string; nummer: string }, extra: Record<string, unknown> = {}, material = false) {
     const id = crypto.randomUUID();
-    const kopf = {
+    const kopf: Record<string, unknown> = {
       id, company_id: A, project_id: b.id, project_number: b.nummer, customer_name: 'Familie Ende',
       datum: tagPlus(-10), status: 'Unterschrieben', abrechnung: 'Regie', erstellt_von_uid: monteur.uid,
       erstellt_von_name: 'M', unterschrieben_am: new Date().toISOString(), ...extra,
