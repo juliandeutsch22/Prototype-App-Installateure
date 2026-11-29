@@ -175,14 +175,15 @@ Grundlage: Kanzleirecherche K-4 und K-8, Plan A-9, D2-C13, N-A-1 / E-F20.
 - **Zahlungsbedingungen, Ausführungszeitraum in den Angaben** (K-8 Nr. 2) — stehen nicht im
   Schnappschuss; das bringt A-8 (Paket 22: Texte und Bedingungen je Betrieb). Grund: liegt bei
   einem anderen Punkt, der den Schnappschuss um diese Felder erweitert; hier nichts erfunden.
-- **„Widerrufen“ in der Angebotsliste** — nicht gebaut; sichtbar im Angebot (Marke, Hinweis),
-  auf der Startseite (bis zur Rücknahme) und per Push. Offen: ob die Liste einen eigenen
-  Zustand braucht (Paket 18, Seite Angebote).
+- **„Widerrufen“ in der Angebotsliste** — sichtbar im Angebot (Marke, Hinweis), auf der
+  Startseite (bis zur Rücknahme) und per Push; in der Liste kommt der Zustand mit dem einen Umbau
+  der Seite Angebote in Paket 18 (Regel 6: jede Seite genau einmal) — dort als Schritt eingetragen.
 - **Alte Links (`fassung: 1`)** zeigen keine Rechtstexte und keinen Widerruf — auch nicht, wenn
   sie nach dem 1.10.2026 von einem Verbraucher angenommen werden. Grund: Altdaten (der Stand ist
   von der Prüfsumme gedeckt und wird nicht umgeschrieben). Abhilfe im Büro: einen neuen Link
-  erzeugen. Offen: ob das Büro bei einem offenen alten Link einen Hinweis „neu erzeugen“ sehen
-  soll.
+  erzeugen. **Beim Zusammenführen gebaut (29.11.2026):** an jedem offenen alten Link steht in der
+  Angebotsakte der Hinweis, ihn für einen Privatkunden zu widerrufen und neu zu erzeugen
+  (`AnnahmeLink.tsx`; `AngebotLink.test.tsx` „Alter Link ohne Rechtstexte“, Gegenprobe rot).
 - **Ohne Mailversand (SMTP) oder ohne Antwortadresse** geht keine Bestätigung automatisch
   hinaus; das Angebot zeigt „nicht hinausgegangen“ mit „Erneut senden“, die Einstellung warnt.
   Grund: liegt beim Betrieb bzw. Betreiber (Einrichtung), keine neuen Geheimnisse.

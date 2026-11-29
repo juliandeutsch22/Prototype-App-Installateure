@@ -351,6 +351,23 @@ export function AnnahmeLinkAbschnitt({
             </p>
           </Hinweiszeile>
         )}
+        {/*
+          ALTE LINKS OHNE RECHTSTEXTE (29.11.2026, K-4). Ein Link aus der Zeit vor
+          den Rechtstexten (`fassung` 1) zeigt dem Kunden weder Geschäftsbedingungen
+          noch Rücktrittsbelehrung noch „Vertrag widerrufen“ — sein Stand ist von der
+          Prüfsumme gedeckt und wird nicht umgeschrieben. Nimmt ein Privatkunde so an,
+          verlängert sich die Rücktrittsfrist um zwölf Monate (FAGG). Ob der Kunde
+          Verbraucher ist, steht im alten Stand nicht; deshalb der Hinweis an jedem
+          offenen alten Link, mit dem Weg, den es schon gibt: widerrufen, neu erzeugen.
+        */}
+        {jetzt.zustand === 'offen' && (jetzt.fassung ?? 1) < 2 && (
+          <Hinweiszeile stufe="warn">
+            <p>
+              Dieser Link ist vor den Rechtstexten entstanden: der Kunde sieht dort weder Geschäftsbedingungen noch
+              Rücktrittsbelehrung. Für einen Privatkunden den Link widerrufen und einen neuen erzeugen.
+            </p>
+          </Hinweiszeile>
+        )}
         <div className="space-y-1">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Zustand stand={STAND_JE_ZUSTAND[jetzt.zustand]}>{ZUSTAND_WORT[jetzt.zustand]}</Zustand>

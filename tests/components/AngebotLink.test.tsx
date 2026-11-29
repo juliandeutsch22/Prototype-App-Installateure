@@ -443,3 +443,28 @@ describe('Rechtstexte, Bestätigung, Rücknahme und Widerruf (K-4)', () => {
     expect(within(dialog).getByLabelText(/Grund/)).toHaveValue('Widerruf des Kunden über den Annahme-Link am 08.11.2026, 10:30 (Maria Kundin)');
   });
 });
+
+/*
+  ALTE LINKS OHNE RECHTSTEXTE (29.11.2026, K-4): ein offener Link aus der Zeit
+  vor den Rechtstexten (`fassung` 1) bekommt einen Hinweis, ihn für einen
+  Privatkunden neu zu erzeugen. Gegenprobe: ohne den Hinweis rot.
+*/
+describe('Alter Link ohne Rechtstexte', () => {
+  it('offen und vor den Rechtstexten: der Hinweis nennt den Weg — widerrufen, neu erzeugen', async () => {
+    links = [{ ...LINK, fassung: 1 }];
+    zeige();
+    expect(await screen.findByText(/vor den Rechtstexten entstanden/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: ein Link mit Rechtstexten und ein angenommener alter Link tragen ihn nicht', async () => {
+    links = [{ ...LINK, fassung: 2, verbraucher: true }];
+    const { unmount } = zeige();
+    await screen.findByText(/Carla Chefin/);
+    expect(screen.queryByText(/vor den Rechtstexten entstanden/)).not.toBeInTheDocument();
+    unmount();
+    links = [{ ...LINK, fassung: 1, zustand: 'angenommen', angenommenName: 'Maria Huber', angenommenAm: Date.UTC(2026, 10, 3) }];
+    zeige();
+    await screen.findByText(/Maria Huber/);
+    expect(screen.queryByText(/vor den Rechtstexten entstanden/)).not.toBeInTheDocument();
+  });
+});

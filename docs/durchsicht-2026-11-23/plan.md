@@ -3189,7 +3189,7 @@ dem Finger prüfen. **Aufwand:** 8–10 Tage.
 kürzer, der nächste Schritt steht in der Meldung.
 **Punkte:** A-12, V-12, D1-T15, D1-P14, D2-A4, D2-A7, D2-A8, D2-A10, D2-A11, D2-A12, D2-A13, D2-A15, D2-A17, D2-A18, D2-A19, D2-A20, D2-B1, D2-B2, D2-B7, D2-B8, D2-B9, D2-B11, D2-C1, D2-C2, D2-C3, D2-C4, D2-C5, D2-C6, D2-C9, D2-C10, D2-C13, D2-C14, D2-I2, D2-I3, D2-I4, D2-I5, D2-I7, D2-I9, D2-I10, D2-I11, D2-I13, D2-T2, D2-T3, D2-T4, D2-T6, D2-T8, D2-T9, D2-T10, D2-T11, D2-T12, D2-T14, D2-T17, D2-T18, D2-T19, D2-P1, D2-P4, D2-P5, D2-P6, D2-P7, D2-P8, D2-P9. **Dazu Teile von:** D1-P4 (Stelle Scheinliste); V-11 („Notiz“ in „Kunde bearbeiten“).
 **Voraussetzung:** Pakete 8 bis 11. Entscheidungen E-P, E-T, E-R1, E-R3, E-R4, E-R13, E-F24,
-E-F25, E-F29, E-W1. D2-C13 wartet auf die Kanzlei (K-8).
+E-F25, E-F29, E-W1. D2-C13 ist mit dem vorgezogenen Rechtspaket gebaut (`umsetzung/paket-annahme-recht.md`). **Dazu aus der Umsetzung (29.11.2026):** die Angebotsliste zeigt den Zustand „vom Kunden widerrufen“ (§ 13a FAGG) wie die Akte.
 **Schritte:**
 
 - **Aus Paket 9 nachzuziehen** (Abschnitt 9.3): die Fenster „Neuer Kunde“, „Neue Baustelle“,
