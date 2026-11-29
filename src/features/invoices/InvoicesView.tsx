@@ -146,7 +146,7 @@ import {
   type RechnungsFilter,
 } from './RechnungsListe';
 import ZahlFeld, { ZahlWertFeld, ZahlZelle } from '@/components/ZahlFeld';
-import { leseZahl, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
+import { leseZahl, preisAlsText, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { letzteMahnforderung, mahnkostenVorschlag } from './mahnung';
 import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
@@ -749,19 +749,42 @@ export default function InvoicesView() {
   */
   const betriebSaetze = useMemo(() => betriebsKonditionen(company?.rates), [company]);
   const konditionenZuruecksetzen = () => setRates(betriebSaetze);
+  /*
+    ALLES, WAS ZUR RECHNUNG GEHÖRT, DIE GERADE ENTSTEHT (Durchsicht
+    23.11.2026, G-2 und N-G-5): Sätze, Rabatt, „Bauleistung“, UID,
+    Bestellnummer, Rücklass, Art, Abzüge, Steuerbefreiung und
+    „Leistungsnachweis anhängen“. Vorher setzten Baustellenwechsel und
+    Verwerfen nur die Sätze zurück — „Bauleistung“, Rücklass und Rabatt des
+    Bauträgers landeten still auf der Rechnung des Privatkunden. Die
+    Steuerbefreiung kehrt zur Vorgabe des Betriebs zurück, nicht zu leer: ein
+    Kleinunternehmer braucht sie auf jeder Rechnung.
+  */
+  const rechnungsangabenZuruecksetzen = () => {
+    konditionenZuruecksetzen();
+    setDiscount({ mode: 'percent', value: '', label: '' });
+    setReverseCharge(false);
+    setKundenUid('');
+    setUidInKunden(false);
+    setBestellnummer('');
+    setRuecklassAn(false);
+    setRuecklassProzent(null);
+    setRuecklassBis('');
+    setArtWahl('einzel');
+    setAbzugsfaehig([]);
+    setGewaehlteAbzuege([]);
+    setSteuerbefreiung(company?.steuerbefreiungVorgabe ?? '');
+    setAppendDetail(true);
+    ersatzBeenden();
+  };
   /** Eine andere Baustelle ist eine andere Rechnung; die erste Wahl gehört noch zu dieser. */
   const baustelleWaehlen = (nr: string) => {
-    if (projectNumber && nr !== projectNumber) {
-      konditionenZuruecksetzen();
-      ersatzBeenden();
-    }
+    if (projectNumber && nr !== projectNumber) rechnungsangabenZuruecksetzen();
     setProjectNumber(nr);
   };
   /** Verwerfen beendet die Rechnung, die gerade entsteht — angelegt ist bis dahin nichts. */
   const vorschauVerwerfen = () => {
     setPreview(null);
-    konditionenZuruecksetzen();
-    ersatzBeenden();
+    rechnungsangabenZuruecksetzen();
   };
   /** Die neue Rechnung ersetzt keine mehr — die alte bleibt, wie sie ist (V6). */
   const ersatzBeenden = () => {
@@ -1292,7 +1315,8 @@ export default function InvoicesView() {
     */
     if (guthaben > 0) {
       setZRichtung('rueckzahlung');
-      setZBetrag(zahlAlsText(guthaben));
+      // Wie jedes Betragsfeld: Komma, zwei Stellen, kein Tausenderpunkt (D3-6).
+      setZBetrag(preisAlsText(cent(guthaben)));
       setZHinweis('Rückzahlung des Guthabens');
     } else {
       setZRichtung('eingang');
@@ -1303,7 +1327,13 @@ export default function InvoicesView() {
       */
       const ruecklass = offenerRuecklass(inv);
       const vorschlag = ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
-      setZBetrag(vorschlag > 0 ? String(vorschlag) : '');
+      /*
+        KOMMA UND ZWEI STELLEN, OHNE TAUSENDERPUNKT (Durchsicht 23.11.2026,
+        D3-6): vorher stand „22104.6“ im Feld. Ein Tausenderpunkt wäre die
+        Falle bei der Teilzahlung — aus „22.104,60“ wird beim Kürzen
+        „22.104“, und das liest das Feld als „nicht eindeutig“.
+      */
+      setZBetrag(vorschlag > 0 ? preisAlsText(cent(vorschlag)) : '');
     }
     try {
       setZahlungen(await listZahlungen(inv.companyId, inv.id));
@@ -2097,20 +2127,8 @@ export default function InvoicesView() {
   function nachDemAusstellen() {
     setPreview(null);
     setProjectNumber('');
-    // Die nächste Rechnung beginnt mit den Sätzen des Betriebs (G1).
-    konditionenZuruecksetzen();
-    setDiscount({ mode: 'percent', value: '', label: '' });
-    setReverseCharge(false);
-    setKundenUid('');
-    setUidInKunden(false);
-    setBestellnummer('');
-    setRuecklassAn(false);
-    setRuecklassProzent(null);
-    setRuecklassBis('');
-    setArtWahl('einzel');
-    setAbzugsfaehig([]);
-    setGewaehlteAbzuege([]);
-    ersatzBeenden();
+    // Die nächste Rechnung beginnt mit den Sätzen und Vorgaben des Betriebs (G1, G-2).
+    rechnungsangabenZuruecksetzen();
     setStundenStand((n) => n + 1);
   }
 
@@ -6193,7 +6211,7 @@ export default function InvoicesView() {
                 setZRichtung(neu);
                 setZSkonto(false);
                 setZFehler(null);
-                if (neu === 'rueckzahlung') setZBetrag(zahlAlsText(zGuthaben));
+                if (neu === 'rueckzahlung') setZBetrag(preisAlsText(cent(zGuthaben)));
               }}
             >
               <option value="eingang">Zahlungseingang vom Kunden</option>
@@ -6338,7 +6356,7 @@ export default function InvoicesView() {
                     onChange={(e) => {
                       setUmbuchungZiel(e.target.value);
                       const ziel = ziele.find((r) => r.id === e.target.value);
-                      setUmbuchungBetrag(ziel ? zahlAlsText(Math.min(guthaben, zahlstand(ziel).rest)) : '');
+                      setUmbuchungBetrag(ziel ? preisAlsText(cent(Math.min(guthaben, zahlstand(ziel).rest))) : '');
                     }}
                   >
                     <option value="">Rechnung wählen …</option>
