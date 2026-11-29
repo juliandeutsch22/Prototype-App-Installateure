@@ -31,9 +31,10 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   aenderungsjournal: { am: 'zeitpunkt' },
   angebot_links: {
     abgelehnt_am: 'zeitpunkt', anfragen_fenster_ab: 'zeitpunkt', angenommen_am: 'zeitpunkt', erzeugt_am: 'zeitpunkt',
-    gemeldet_am: 'zeitpunkt', gesehen_am: 'zeitpunkt',
+    gemeldet_am: 'zeitpunkt', gesehen_am: 'zeitpunkt', vertrag_widerrufen_am: 'zeitpunkt', widerruf_gemeldet_am: 'zeitpunkt',
     widerrufen_am: 'zeitpunkt', zuerst_geoeffnet_am: 'zeitpunkt', zuletzt_geoeffnet_am: 'zeitpunkt',
   },
+  annahme_agb_dateien: { angelegt_am: 'zeitpunkt' },
   assignments: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt', zeit_von: 'uhrzeit', zeit_bis: 'uhrzeit' },
   auftragseingaenge: {
     abgelehnt_am: 'zeitpunkt', bearbeitet_am: 'zeitpunkt', created_at: 'zeitpunkt', eingegangen_am: 'zeitpunkt',

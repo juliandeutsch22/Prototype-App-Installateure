@@ -154,6 +154,11 @@ export interface Nachricht {
   betreff: string;
   text: string;
   anhang?: { name: string; mime: string; inhalt: Uint8Array };
+  /**
+   * Weitere Anhänge nach `anhang` — die Bestätigung einer Annahme trägt neben
+   * ihrem PDF die Geschäftsbedingungen des Betriebs als eigene Datei.
+   */
+  weitere?: Array<{ name: string; mime: string; inhalt: Uint8Array }>;
   /** Für die Message-ID: die Domain des Absenders. */
   datum: Date;
   kennung: string;
@@ -187,7 +192,17 @@ export function mimeNachricht(n: Nachricht): string {
   if (!n.anhang) {
     return [...kopf, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', text].join('\r\n');
   }
-  const name = n.anhang.name.replace(/[^A-Za-z0-9._-]/g, '_');
+  const teile = [n.anhang, ...(n.weitere ?? [])].flatMap((a) => {
+    const name = a.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    return [
+      `--${grenze}`,
+      `Content-Type: ${a.mime}; name="${name}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${name}"`,
+      '',
+      zeilen76(base64(a.inhalt)),
+    ];
+  });
   return [
     ...kopf,
     `Content-Type: multipart/mixed; boundary="${grenze}"`,
@@ -198,12 +213,7 @@ export function mimeNachricht(n: Nachricht): string {
     'Content-Transfer-Encoding: base64',
     '',
     text,
-    `--${grenze}`,
-    `Content-Type: ${n.anhang.mime}; name="${name}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${name}"`,
-    '',
-    zeilen76(base64(n.anhang.inhalt)),
+    ...teile,
     `--${grenze}--`,
     '',
   ].join('\r\n');
