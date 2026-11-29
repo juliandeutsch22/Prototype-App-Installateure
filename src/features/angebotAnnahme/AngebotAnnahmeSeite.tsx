@@ -490,7 +490,7 @@ function Antwort({
           /* Unmittelbar vor der Erklärung, hervorgehoben (§ 8 Abs 1 FAGG, K-8 Nr. 5). */
           <div role="group" aria-label="Zusammenfassung">
             <p className="section-label">Sie nehmen an</p>
-            <p className="mt-1 text-lg font-medium text-ink-deep">{zusammenfassung(q)}</p>
+            <p className="mt-1 text-lg text-ink-deep">{zusammenfassung(q)}</p>
           </div>
         )}
         <InputField

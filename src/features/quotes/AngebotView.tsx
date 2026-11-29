@@ -824,11 +824,19 @@ export default function AngebotView() {
       {fehler && <ErrorState message={fehler} />}
 
       {widerruf && (
-        <Hinweiszeile stufe="warn" role="alert">
+        <Hinweiszeile
+          stufe="warn"
+          role="alert"
+          einzelheiten={
+            <p>
+              Über „Vertrag widerrufen“ auf der Annahmeseite (§ 13a FAGG). Die Eingangsbestätigung steht unter „Annahme
+              per Link“.{q.projectNumber ? ` Die Baustelle ${q.projectNumber} steht noch.` : ''}
+            </p>
+          }
+        >
           <p>
-            <b>Vom Kunden widerrufen</b> — {widerrufText.replace('Widerruf des Kunden über den Annahme-Link ', '')}, über
-            „Vertrag widerrufen“ auf der Annahmeseite. Die Eingangsbestätigung steht unter „Annahme per Link“.
-            {q.projectNumber ? ` Die Baustelle ${q.projectNumber} steht noch.` : ''} Bitte die Annahme zurücknehmen.
+            <b>Vom Kunden widerrufen</b> — {widerrufText.replace('Widerruf des Kunden über den Annahme-Link ', '')}. Bitte die
+            Annahme zurücknehmen.
           </p>
           {darfAendern && !einblick && (
             <button

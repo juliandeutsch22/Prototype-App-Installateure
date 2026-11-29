@@ -154,6 +154,9 @@ Grundlage: Kanzleirecherche K-4 und K-8, Plan A-9, D2-C13, N-A-1 / E-F20.
   `recht`; Annahme mit E-Mail und „gelesen“ (der Testkunde ohne Kundensatz ist Verbraucher),
   `link_id` geht nicht hinaus; neu: 422 ohne E-Mail/„gelesen“, Widerruf über HTTP, 409 bei
   offenem Link, `agb` ohne Datei 404, `bestaetigung_erneut` ohne Anmeldung 401.
+- Einheitslauf ganz: 9.368 bestanden, 4 rot (Startseiten-Katalog `einrichtung.ts` ohne das neue
+  Thema „widerrufe“, `font-medium` auf der Kundenseite, ein langer Warntext im Angebot) — alle
+  vier behoben und die betroffenen Dateien danach grün nachgelaufen (159/159).
 - Läufe: `tsc` grün, `lint` grün; Datenbank (unter der Sperre) grün: annahmeRecht, angebotLink,
   annahmeZuruecknehmen, annahmeLinkNeuereFassung, annahmeNurMitPositionen, nachtrag,
   pushAngebotLink, belegMail, datenauskunft, angebotVersandPruefen, ruecklauf, liegenschaften,
