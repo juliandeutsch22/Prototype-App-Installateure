@@ -3,7 +3,7 @@
 Stand 29.11.2026. Plan: `plan.md`, Abschnitt 9, „Paket 6“; Quellen `analyse/5-material.md`,
 `pruefung/5-material.md`, `pruefung/13-bestaetigung-fassung-2-funktion.md` (Abschnitt 5).
 Entschieden angewandt: E-F15 (M-3: von Hand Rückfrage mit den Zahlen, hart abgewiesen nur der
-stille Weg). Migrationen im Bereich 20261130060000–20261130079999.
+stille Weg). Migrationen im Bereich 20261130060000–20261130079999 (Nachtrag 20261130075000).
 
 ## Gebaut (je Kürzel: was, wo, Migration)
 
@@ -65,13 +65,28 @@ beide behoben, die Dateien danach grün. `tsc`, `lint` grün.
 ## Nicht gebaut / offen (je Kürzel mit Grund)
 
 - Alle elf Kürzel sind gebaut.
-- **Offen (neuer Befund, nicht im Paket, am Code gelesen, nicht nachgestellt):** dieselbe Lücke wie
-  N-M-1 bei **Anforderungen**: eine frei getippte Anforderung „3 Pkg“ ohne Katalogartikel, deren
-  Name genau einem Lagerartikel in Stk entspricht, bucht `einkauf_geliefert` über
-  `app.katalogeintrag_passend` roh (+3 Stk; die Prüfung dort fragt nur, ob die Zahl zur Einheit
-  passt), und `app.anforderung_einheit` schreibt die Zeile danach auf „3 Stk“ um. Nicht gebaut
-  (Auftrag: nur, was das Paket nennt); Vorschlag für ein späteres Paket: wie bei den Posten
-  abweichende Einheit erkennen und die Menge in der Einheit des Artikels fragen.
+- **Neuer Befund (N-M-1 bei Anforderungen) — nachgestellt und gebaut** (Auftrag des Koordinators,
+  29.11.2026): `tests/supabase/anforderungEinheitFrei.test.ts` (6 Fälle). Am Stand davor rot:
+  „3 Pkg Pressfitting 15“ (frei, Lagerartikel in Stk) → „Geliefert“ Bestand +3, Zeile danach
+  „3 Stk“ mit Artikel; ebenso Abholung und „beim Händler abgeholt“. Migration
+  `20261130075000_anforderung_einheit_frei.sql`: `app.anforderung_katalog(a)` ersetzt
+  `app.katalogeintrag_passend(…)` (Textersatz) in `einkauf_geliefert` und
+  `app.anforderung_abschliessen_ganz`. **Gewählte Fassung „nicht verknüpfen“:** über die
+  Einkaufsliste bestellt und in anderer Einheit getippt, bleibt die Anforderung frei, kommt als
+  Kommissionsware (nicht in den Bestand), die Abholung bucht nichts, „3 Pkg“ bleibt. Endstand im
+  Bestand wie vorher nach Lieferung + Abholung (±0), ohne falsche Zwischenzahl und ohne
+  umgeschriebene Zeile. Nicht „Menge erfragen“: die Abholung bucht die Zahl der Anforderung
+  wieder ab, die Ware geht ohnehin auf die Baustelle. Bleibt gleich (grün am Stand davor und
+  danach): gleiche Einheit bzw. ohne Einheit verknüpft und gebucht wie bisher; direkt aus dem
+  Regal abgeholt bucht wie bisher. Altdaten (schon verknüpfte Zeilen) unverändert. Mitgelaufen
+  unter der Sperre: 15 Dateien, 331 Fälle grün (u. a. `regeln`, `einkauf`, `teilmengen`,
+  `lagerfuehrungAmArtikel`, `abgeholtHerkunft`, `lagerorte`, `materialKleineLuecken`).
+- **Offen (Grenze, benannt):** eine freie Anforderung in anderer Einheit, die direkt aus dem Regal
+  abgeholt wird (`beschaffung` „lager“ oder offen), bucht weiter die Zahl der Anforderung vom
+  Artikel gleichen Namens ab und wird verknüpft (wie bisher, nicht verschlechtert). Richtig wäre
+  eine Frage nach der Menge in der Einheit des Artikels beim Abholen (Monteur und Büro) — eine
+  Änderung an den Abholwegen, nicht in diesem Auftrag. Für das Grenzen-Dokument: Grund „liegt bei
+  einer eigenen Entscheidung über die Abholfrage“ — bitte als Punkt für ein Folgepaket führen.
 - **Offen (Frage):** M-4 — für die Teillieferung eines Altpostens fragt der Dialog zwei Zahlen (den
   Teil des Postens in seiner Einheit, die Menge ins Lager in der des Artikels). Eine Umrechnung über
   die Verpackungseinheit wäre eine Annahme (VE ist am Artikel freiwillig und nicht je Großhändler);
@@ -90,7 +105,9 @@ beide behoben, die Dateien danach grün. `tsc`, `lint` grün.
   zusammen laufen lassen.
 - **Weitere Textersätze am Endstand** (falls ein anderes Paket dieselben Funktionen neu schreibt,
   muss es danach laufen und die Änderung mitnehmen): `inventur_anlegen` (060300), `lager_eingang`
-  (060400), `datanorm_uebernehmen` (060500), `katalog_suchen` (060700).
+  (060400), `datanorm_uebernehmen` (060500), `katalog_suchen` (060700), `einkauf_geliefert` und
+  `app.anforderung_abschliessen_ganz` (075000; neue interne Funktion `app.anforderung_katalog`,
+  `grant` an `authenticated`, weil `einkauf_geliefert` mit den Rechten des Aufrufers läuft).
 - **Signaturen:** `einkauf_geliefert(uuid[], uuid, text, jsonb)` und
   `einkauf_teillieferung(uuid, numeric, text, uuid, numeric)` ersetzen die alten Fassungen (`drop` +
   `create`, Rechte `authenticated` wie vorher). Kein späteres Paket darf die alte Fassung mit drei
