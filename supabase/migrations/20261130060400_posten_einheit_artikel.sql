@@ -209,7 +209,7 @@ begin
       menge := case when jsonb_typeof(p_mengen -> p.id::text) = 'number'
                     then (p_mengen ->> p.id::text)::numeric end;
       if menge is null then
-        raise exception 'Bestellt war „% % %“, der Artikel zählt in % — wie viele % kamen? (Menge in der Einheit des Artikels angeben.)',
+        raise exception 'Bestellt war „% % %“, der Artikel zählt in % — wie viele % kamen? Die Menge in der Einheit des Artikels angeben; fragt die App nicht danach, sie neu laden.',
           trim_scale(p.menge), btrim(p.einheit), p.material_name, artikel_einheit, artikel_einheit
           using errcode = '22023';
       end if;
@@ -303,7 +303,7 @@ begin
   select x.abweichend, x.einheit into abweichend, artikel_einheit
     from app.posten_artikel(p) x where x.katalog is not null;
   if coalesce(abweichend, false) and p_menge_artikel is null then
-    raise exception 'Bestellt war „% % %“, der Artikel zählt in % — wie viele % kamen? (Menge in der Einheit des Artikels angeben.)',
+    raise exception 'Bestellt war „% % %“, der Artikel zählt in % — wie viele % kamen? Die Menge in der Einheit des Artikels angeben; fragt die App nicht danach, sie neu laden.',
       trim_scale(p.menge), btrim(p.einheit), p.material_name, artikel_einheit, artikel_einheit
       using errcode = '22023';
   end if;

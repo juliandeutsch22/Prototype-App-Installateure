@@ -470,6 +470,32 @@ export default function StockView() {
 
   if (!user) return null;
 
+  const wahlZeilen = wahlTreffer.map((m) => (
+    <li key={m.id}>
+      <button
+        type="button"
+        className="wahl-zeile"
+        onClick={() => {
+          const w = wahl;
+          setWahl(null);
+          if (w === 'inventur') void mitOrten(m, setInventur);
+          else if (w === 'umlagern') void mitOrten(m, setUmlagern, true);
+          else setEingang(m);
+        }}
+      >
+        <span className="min-w-0">
+          {m.name}
+          {gefundenUeberText(m) && <span className="block text-meta text-ink-muted">{gefundenUeberText(m)}</span>}
+        </span>
+        <span className="wahl-zeile-info">
+          {m.lagerartikel === false
+            ? 'noch nicht im Lager — wird mit dem Eingang geführt'
+            : `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
+        </span>
+      </button>
+    </li>
+  ));
+
   const wahlOeffnen = (w: 'eingang' | 'inventur' | 'umlagern') => {
     setWahlSuche('');
     setWahlGezeigt(JE_SEITE);
@@ -959,33 +985,12 @@ export default function StockView() {
                   : 'Kein Lagerartikel passt zur Suche.'}
             </p>
           ) : (
-            <ul className="wahl-liste" aria-label={wahl === 'eingang' ? 'Artikel' : 'Lagerartikel'}>
-              {wahlTreffer.map((m) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    className="wahl-zeile"
-                    onClick={() => {
-                      const w = wahl;
-                      setWahl(null);
-                      if (w === 'inventur') void mitOrten(m, setInventur);
-                      else if (w === 'umlagern') void mitOrten(m, setUmlagern, true);
-                      else setEingang(m);
-                    }}
-                  >
-                    <span className="min-w-0">
-                      {m.name}
-                      {gefundenUeberText(m) && <span className="block text-meta text-ink-muted">{gefundenUeberText(m)}</span>}
-                    </span>
-                    <span className="wahl-zeile-info">
-                      {m.lagerartikel === false
-                        ? 'noch nicht im Lager — wird mit dem Eingang geführt'
-                        : `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            // Der Wareneingang wählt aus dem ganzen Katalog (M-8), Inventur und Umlagern aus dem Lager.
+            wahl === 'eingang' ? (
+              <ul className="wahl-liste" aria-label="Artikel">{wahlZeilen}</ul>
+            ) : (
+              <ul className="wahl-liste" aria-label="Lagerartikel">{wahlZeilen}</ul>
+            )
           )}
           <MehrAnzeigen
             anzahl={Math.max(0, (wahlListe?.treffer ?? 0) - wahlTreffer.length)}

@@ -190,7 +190,7 @@ begin
   end if;
   weg := app.einheit_im_weg(old.id);
   if jsonb_array_length(weg -> 'gruende') > 0 then
-    raise exception 'Die Einheit von „%“ steht noch in %: %. Geändert wird sie im Katalog — dort mit Rückfrage und den Zahlen.',
+    raise exception 'Die Einheit von „%“ steht noch in %: %. Geändert wird sie im Katalog mit einer Rückfrage zu diesen Zahlen — erscheint keine, die App neu laden.',
       old.name, btrim(old.unit),
       (select string_agg(g, '; ') from jsonb_array_elements_text(weg -> 'gruende') g)
       using errcode = '23514';

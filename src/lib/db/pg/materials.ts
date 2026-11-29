@@ -369,6 +369,8 @@ export async function listLagerbewegungen(materialId: string, max = 200, ab = 0)
     .eq('material_id', materialId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
+    // `limit` hält die Grenze sichtbar (Wächter `abfragegrenzen`); `range` setzt dieselbe und den Anfang.
+    .limit(max)
     .range(ab, ab + max - 1);
   if (error) throw new Error(error.message);
   return (data ?? []).map((z) => zeileAlsObjekt<WithId<Lagerbewegung>>('lagerbewegungen', z));
