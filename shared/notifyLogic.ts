@@ -503,10 +503,15 @@ export function textFreistellungEntscheidung(a: AbwesenheitDoc, id: string): Mel
 /**
  * Die Krankmeldung ans Büro. Der Titel sagt nur „Krankmeldung" — keine
  * Anmerkung, nichts, was auf einem fremden Sperrbildschirm mehr verriete.
+ *
+ * `geaendert` (Z-4, Durchsicht 23.11.2026): die Person hat den Zeitraum
+ * einer Meldung selbst geändert. Bisher erfuhr das Büro davon nichts. Der
+ * Titel sagt es, der Rumpf nennt den neuen Zeitraum; dasselbe Kennzeichen
+ * der Meldung — sie ersetzt auf dem Gerät die vorige.
  */
-export function textKrankmeldung(a: AbwesenheitDoc, id: string): Meldung {
+export function textKrankmeldung(a: AbwesenheitDoc, id: string, geaendert = false): Meldung {
   return {
-    title: 'Krankmeldung',
+    title: geaendert ? 'Krankmeldung geändert' : 'Krankmeldung',
     body: `${a.userName ?? 'Ein Mitarbeiter'}: ${zeitraumKurz(a)}`,
     link: '/vacations',
     tag: `krank-${id}`,

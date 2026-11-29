@@ -30,7 +30,8 @@ const UMZUG: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** Was einem Nutzer gehört und beim Abmelden geht. */
-const JE_NUTZER_LOKAL = ['senklot.sitzung.', 'senklot.letzteFirma.', 'senklot.warenkorb:'];
+// Seit S-5 (Durchsicht 23.11.2026) dazu der Text einer abgelehnten Nachricht (`nachrichten/zurueckgelegt.ts`).
+const JE_NUTZER_LOKAL = ['senklot.sitzung.', 'senklot.letzteFirma.', 'senklot.warenkorb:', 'senklot.nachrichtZurueck.'];
 const JE_NUTZER_SITZUNG = ['senklot.einblick'];
 
 function speicher(art: 'local' | 'session'): Storage | null {

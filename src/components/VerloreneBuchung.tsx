@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { beiVormerkungFehlgeschlagen } from '@/lib/sync/ausgangsfach';
 import { useToast } from '@/components/Toast';
+import { warenkorbErgaenzen } from '@/features/orders/warenkorb';
+import { nachrichtZuruecklegen } from '@/features/nachrichten/zurueckgelegt';
 import { FOTO_TABELLE, SCHEIN_TABELLE } from '@/features/worksheets/vorgemerkt';
 import { NACHRICHT_TABELLE } from '@/lib/db/nachrichten';
 import { datumAT } from '@/lib/datum';
@@ -31,6 +34,7 @@ import { datumAT } from '@/lib/datum';
  */
 export default function VerloreneBuchung() {
   const toast = useToast();
+  const navigate = useNavigate();
 
   useEffect(() => {
     /*
@@ -40,8 +44,9 @@ export default function VerloreneBuchung() {
       wurde — das steht im Grund des Servers, und ohne ihn wüsste niemand,
       welcher Stand jetzt gilt.
     */
-    const melden = ({ tabelle, grund: roh, vorgaenge, gesichert }: {
-      tabelle: string; grund: string; vorgaenge?: readonly { daten: Record<string, unknown> }[]; gesichert?: boolean;
+    const melden = ({ tabelle, grund: roh, vorgaenge, gesichert, behalten }: {
+      tabelle: string; grund: string; gesichert?: boolean; behalten?: boolean;
+      vorgaenge?: readonly { daten: Record<string, unknown>; art?: string; uid?: string }[];
     }) => {
       const grund = /[.!?]$/.test(roh.trim()) ? roh.trim() : `${roh.trim()}.`;
       /*
@@ -59,19 +64,89 @@ export default function VerloreneBuchung() {
         );
         return;
       }
+      /*
+        DER SCHEIN LIEGT GESICHERT (P-1, Durchsicht 23.11.2026): samt
+        Unterschriften unter „Nicht angekommen“ — dort lässt er sich ansehen,
+        als PDF ausgeben und wieder aufnehmen. Ließ er sich nicht sichern
+        (Gerät voll), bleibt er im Fach und wird weiter versucht.
+      */
+      if (tabelle === SCHEIN_TABELLE && (gesichert || behalten)) {
+        toast.wichtig(
+          `Ein vorgemerkter Handwerksschein wurde nicht angenommen: ${grund} ` +
+            (gesichert
+              ? 'Er liegt samt Unterschriften unter Handwerksscheine, „Nicht angekommen“ — dort ansehen, als PDF ausgeben oder wieder aufnehmen.'
+              : 'Er ließ sich auf diesem Gerät nicht sichern und bleibt deshalb unter „Noch nicht gesendet“ liegen — bitte Speicherplatz freigeben.'),
+          { label: 'Zu den Scheinen', onClick: () => navigate('/worksheets') },
+        );
+        return;
+      }
+      /*
+        DIE ANFORDERUNG MIT INHALT UND GRUND (S-5): bisher „eine vorgemerkte
+        Buchung“ — welcher Artikel, welche Baustelle, warum, stand nirgends,
+        und in der Übersicht fehlte die Position einfach. „Erneut anfordern“
+        legt sie wieder in den Warenkorb.
+      */
+      const anforderung = tabelle === 'material_orders' ? vorgaenge?.[0]?.daten : undefined;
+      if (anforderung) {
+        const name = String(anforderung.material_name ?? 'Material');
+        const menge = Number(anforderung.quantity ?? 0);
+        const einheit = typeof anforderung.einheit === 'string' && anforderung.einheit ? anforderung.einheit : '';
+        const baustelle = typeof anforderung.project_number === 'string' ? anforderung.project_number : '';
+        const firma = typeof anforderung.company_id === 'string' ? anforderung.company_id : '';
+        const uid = typeof anforderung.user_id === 'string' ? anforderung.user_id : vorgaenge?.[0]?.uid ?? '';
+        toast.wichtig(
+          `Die vorgemerkte Anforderung „${name}“ (${new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 }).format(menge)}${einheit ? ` ${einheit}` : ''}` +
+            `${baustelle ? `, Baustelle ${baustelle}` : ''}) wurde nicht angenommen: ${grund}`,
+          firma && uid
+            ? {
+              label: 'Erneut anfordern',
+              onClick: () => {
+                warenkorbErgaenzen(firma, uid, {
+                  materialId: typeof anforderung.material_id === 'string' ? anforderung.material_id : '',
+                  materialName: name,
+                  quantity: menge,
+                  projectNumber: baustelle,
+                  ...(anforderung.is_urgent === true ? { isUrgent: true } : {}),
+                  ...(einheit ? { einheit } : {}),
+                });
+                navigate('/material');
+              },
+            }
+            : undefined,
+        );
+        return;
+      }
+      /*
+        DIE NACHRICHT KOMMT ZURÜCK INS EINGABEFELD (S-5): ihr Text liegt im
+        Merker des Gesprächs, die Meldung springt hin.
+      */
+      if (tabelle === NACHRICHT_TABELLE) {
+        const aufruf = vorgaenge?.find((v) => v.art === 'aufruf')?.daten as
+          { parameter?: { p_kanal?: string; p_text?: string } } | undefined;
+        const kanal = aufruf?.parameter?.p_kanal;
+        const uid = vorgaenge?.find((v) => v.uid)?.uid;
+        const zurueck = !!kanal && !!uid && nachrichtZuruecklegen(uid, kanal, String(aufruf?.parameter?.p_text ?? ''));
+        const anhaenge = vorgaenge?.some((v) => v.art === 'hochladen');
+        toast.wichtig(
+          `Eine vorgemerkte Nachricht konnte nicht gesendet werden: ${grund} ` +
+            (zurueck
+              ? `Der Text liegt wieder im Eingabefeld des Gesprächs${anhaenge ? ' (Anhänge bitte neu anhängen)' : ''}.`
+              : 'Bitte im Gespräch nachsehen und neu schreiben.'),
+          zurueck ? { label: 'Zum Gespräch', onClick: () => navigate(`/nachrichten/${kanal}`) } : undefined,
+        );
+        return;
+      }
       toast.wichtig(
         tabelle === SCHEIN_TABELLE
           ? `Ein vorgemerkter Handwerksschein konnte nicht gesendet werden: ${grund} Bitte unter Handwerksscheine nachsehen.`
           : tabelle === FOTO_TABELLE
             ? `Ein vorgemerktes Foto konnte nicht hochgeladen werden: ${grund} Der Schein verzeichnet es, die Datei fehlt.`
-            : tabelle === NACHRICHT_TABELLE
-              ? `Eine vorgemerkte Nachricht konnte nicht gesendet werden: ${grund} Bitte im Gespräch nachsehen und neu schreiben.`
-              : 'Eine vorgemerkte Buchung konnte nicht gesendet werden. Bitte in der Übersicht nachsehen und gegebenenfalls neu erfassen.',
+            : 'Eine vorgemerkte Buchung konnte nicht gesendet werden. Bitte in der Übersicht nachsehen und gegebenenfalls neu erfassen.',
       );
     };
     beiVormerkungFehlgeschlagen(melden);
     return () => beiVormerkungFehlgeschlagen(null);
-  }, [toast]);
+  }, [toast, navigate]);
 
   return null;
 }

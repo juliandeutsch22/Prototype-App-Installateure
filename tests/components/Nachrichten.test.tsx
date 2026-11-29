@@ -672,3 +672,28 @@ describe('Neue Nachricht (E65)', () => {
     expect(await screen.findByText('Alles gelesen')).toBeInTheDocument();
   });
 });
+
+/*
+  S-5 (Durchsicht 23.11.2026): der Text einer vorgemerkten Nachricht, die der
+  Server später ablehnte, liegt im Merker des Gesprächs
+  (`nachrichten/zurueckgelegt.ts`, geschrieben von der Meldung). Das Gespräch
+  holt ihn ins Eingabefeld — einmal. GEGENPROBE (gesehen): ohne den Effekt in
+  `Gespraech.tsx` bleibt das Feld leer.
+*/
+describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('kommt beim Öffnen ins Eingabefeld zurück, und der Merker ist danach leer', async () => {
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toHaveValue('Bin um 10 dort');
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k1')).toBeNull();
+  });
+
+  it('bleibt gleich: ein fremdes Gespräch bekommt den Text nicht', async () => {
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k9', 'für ein anderes Gespräch');
+    zeige();
+    expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toHaveValue('');
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k9')).toBe('für ein anderes Gespräch');
+  });
+});

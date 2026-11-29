@@ -224,10 +224,16 @@ async function aufrufSenden(client: SupabaseClient, v: Sendung, signal: AbortSig
   if (!funktion || !parameter || !(AUFRUFE_OHNE_EMPFANG as readonly string[]).includes(funktion)) {
     return { art: 'abgelehnt', grund: `Der Aufruf „${funktion ?? '?'}“ wird nicht nachgesendet.` };
   }
-  const { data, error, status } = await client.rpc(funktion, parameter).abortSignal(signal);
+  const aufruf = standMerken(client.rpc(funktion, parameter).abortSignal(signal));
+  const { data, error, status } = await aufruf.baustein;
   const timerAbschluss = funktion === 'zeit_timer_buchen' || funktion === 'zeit_timer_zeitraum_buchen' || funktion === 'zeit_timer_abschnitt_verwerfen';
-  if (!error) { if (timerAbschluss) timerAuftragErgebnis(v.uid, v.daten.timer, data); return { art: 'ok' }; }
-  const ergebnis = einordnen(error, status);
+  if (!error) {
+    const zweifel = keineEchteBestaetigung(aufruf.stand());
+    if (zweifel) return zweifel;
+    if (timerAbschluss) timerAuftragErgebnis(v.uid, v.daten.timer, data);
+    return { art: 'ok' };
+  }
+  const ergebnis = await anmeldungBedenken(client, einordnen(error, status), error.code, signal);
   if (timerAbschluss && (ergebnis.art === 'abgelehnt' || ergebnis.art === 'unklar')) timerAuftragErgebnis(v.uid, v.daten.timer, null, ergebnis.grund);
   if (funktion === 'schein_unterschreiben' && ergebnis.art === 'abgelehnt') {
     const schon = await schonUnterschrieben(
@@ -326,6 +332,76 @@ function eimerMitSignal(client: SupabaseClient, name: string, signal: AbortSigna
   return eimer;
 }
 
+/**
+ * DER STAND, DEN DER SERVER WIRKLICH GESCHICKT HAT (Durchsicht 23.11.2026,
+ * N-P-1).
+ *
+ * postgrest-js macht aus einer 404-Antwort OHNE Inhalt „204, kein Fehler“
+ * (eine Umgehung für einen alten Fehler der Bibliothek), aus einer 404 mit
+ * einer leeren Liste „200“. Der Sender meldete dann `ok`, und das Fach räumte
+ * den Vorgang weg — ohne jede Meldung. PostgREST selbst antwortet nie so:
+ * eine fehlende Funktion oder Tabelle kommt mit Inhalt und Code (PGRST2xx).
+ * Eine solche Antwort stammt von einem Vorbau vor dem Server und sagt nichts
+ * darüber, ob der Vorgang angekommen ist. Deshalb merkt sich der Sender den
+ * Stand der echten Antwort — über das `fetch` des Bausteins, wie
+ * `eimerMitSignal` — und nimmt nur einen 2xx-Stand als Bestätigung.
+ * `tests/unit/ausgangsfachLeereAntwort.test.ts` prüft das gegen die echte
+ * Bibliothek; ändert eine neue Fassung das Innere, wird die Prüfung rot.
+ */
+function standMerken<B>(baustein: B): { baustein: B; stand: () => number | undefined } {
+  let stand: number | undefined;
+  const zugang = baustein as unknown as { fetch?: typeof fetch };
+  const basis = zugang.fetch;
+  if (basis) {
+    zugang.fetch = async (eingabe, init) => {
+      const antwort = await basis(eingabe, init);
+      stand = antwort.status;
+      return antwort;
+    };
+  }
+  return { baustein, stand: () => stand };
+}
+
+/** Kam die Antwort ohne Fehler, aber nicht mit 2xx vom Server selbst? */
+function keineEchteBestaetigung(stand: number | undefined): Sendeergebnis | null {
+  if (stand === undefined || (stand >= 200 && stand < 300)) return null;
+  return { art: 'unklar', grund: `Eine Antwort ohne Inhalt (Stand ${stand}) — nicht vom Server, ob der Vorgang ankam, ist offen.` };
+}
+
+/**
+ * IST DIESE SITZUNG ÜBERHAUPT ANGEMELDET? (Durchsicht 23.11.2026, N-P-3).
+ *
+ * 42501 heißt sonst „endgültig abgelehnt“. Mit einer Sitzung nur mit Passwort
+ * (aal1) bei eingerichtetem zweitem Faktor — die Anmeldung steht noch vor der
+ * Code-Eingabe, der Nachsender läuft schon —, mit einer anderswo beendeten
+ * Sitzung oder einem inzwischen deaktivierten Konto weist der Server JEDEN
+ * Vorgang so ab. Das sagt nichts über den Vorgang: er ist einwandfrei und
+ * geht durch, sobald die Anmeldung gilt. Nach einer Abweisung mit 42501 fragt
+ * der Sender deshalb einmal nach (`angemeldet_pruefen`); nur ein klares
+ * „nein“ lässt den Vorgang liegen. Kennt die Datenbank die Frage noch nicht
+ * (ältere Fassung) oder bleibt die Antwort aus, bleibt es bei der Ablehnung
+ * wie bisher.
+ */
+async function nichtAngemeldet(client: SupabaseClient, signal: AbortSignal): Promise<boolean> {
+  try {
+    const { data, error } = await client.rpc('angemeldet_pruefen').abortSignal(signal);
+    return !error && data === false;
+  } catch {
+    return false;
+  }
+}
+
+/** Eine Abweisung mit 42501 ohne gültige Anmeldung bleibt liegen — sonst bleibt das Ergebnis. */
+async function anmeldungBedenken(
+  client: SupabaseClient,
+  ergebnis: Sendeergebnis,
+  code: string | undefined,
+  signal: AbortSignal,
+): Promise<Sendeergebnis> {
+  if (ergebnis.art !== 'abgelehnt' || code !== '42501') return ergebnis;
+  return (await nichtAngemeldet(client, signal)) ? { art: 'kein-netz' } : ergebnis;
+}
+
 export function supabaseSender(client: SupabaseClient): Sender {
   return async (v: Sendung): Promise<Sendeergebnis> => {
     const steuer = new AbortController();
@@ -350,15 +426,22 @@ async function senden(client: SupabaseClient, v: Sendung, signal: AbortSignal): 
     }
     if (v.art === 'aufruf') return await aufrufSenden(client, v, signal);
     if (v.art === 'hochladen' || v.art === 'entfernen') return await dateiSenden(client, v, signal);
-    const { error, status, count } =
+    const schreiben = standMerken(
       v.art === 'anlegen'
         ? // Wiederholte Anlagen dürfen spätere Änderungen nicht überschreiben.
-          await client
+          client
             .from(v.tabelle)
             .upsert({ ...v.daten, id: v.zeile }, { onConflict: 'id', ignoreDuplicates: true })
             .abortSignal(signal)
         : // Mit Trefferzahl — siehe unten.
-          await client.from(v.tabelle).update(v.daten, { count: 'exact' }).eq('id', v.zeile).abortSignal(signal);
+          client.from(v.tabelle).update(v.daten, { count: 'exact' }).eq('id', v.zeile).abortSignal(signal),
+    );
+    const { error, status, count } = await schreiben.baustein;
+    if (!error) {
+      // Ohne 2xx vom Server selbst ist nichts bestätigt (N-P-1).
+      const zweifel = keineEchteBestaetigung(schreiben.stand());
+      if (zweifel) return zweifel;
+    }
 
     /*
       EIN „ÄNDERN" OHNE TREFFER IST KEINE BESTÄTIGUNG (Prüflauf 25.09.2026,
@@ -379,7 +462,7 @@ async function senden(client: SupabaseClient, v: Sendung, signal: AbortSignal): 
       eigeneAenderung(v.tabelle);
       return { art: 'ok' };
     }
-    return einordnen(error, status);
+    return await anmeldungBedenken(client, einordnen(error, status), error.code, signal);
   } catch (e) {
     // Wirft der Client selbst, ist praktisch immer das Netz schuld.
     const f = e as { code?: string; message?: string };
