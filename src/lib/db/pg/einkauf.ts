@@ -198,14 +198,21 @@ export function alsBestelltMarkieren(orderIds: string[]): Promise<string[]> {
  *
  * Als EIN Aufruf (`einkauf_geliefert`): zweimal gedrückt bucht nicht zweimal
  * ein, und Bestand und Status laufen nie auseinander.
+ *
+ * `mengen` (M-4, N-M-1): je eigenem Posten, dessen Einheit von der seines
+ * Artikels abweicht, die gekommene Menge in der Einheit des Artikels. Nur
+ * mitgeschickt, wenn es solche gibt — sonst bleibt der Aufruf, wie er war.
  */
-export async function geliefert(orderIds: string[], ortId?: string, lieferschein?: string): Promise<number> {
+export async function geliefert(
+  orderIds: string[], ortId?: string, lieferschein?: string, mengen?: Readonly<Record<string, number>>,
+): Promise<number> {
   if (orderIds.length === 0) return 0;
   // Der Zielort (M04a) nur, wenn einer gewählt ist — ins Hauptlager der Aufruf wie bisher.
   const { data, error } = await derClient().rpc('einkauf_geliefert', {
     p_ids: orderIds,
     ...(ortId ? { p_ort: ortId } : {}),
     ...(lieferschein?.trim() ? { p_lieferschein: lieferschein.trim() } : {}),
+    ...(mengen && Object.keys(mengen).length > 0 ? { p_mengen: mengen } : {}),
   });
   if (error) throw new Error(error.message);
   return Number(data ?? 0);
@@ -216,15 +223,20 @@ export async function geliefert(orderIds: string[], ortId?: string, lieferschein
  * der Teil wird gebucht, der Rest bleibt bestellt (`einkauf_teillieferung`).
  * Mit der ganzen Menge wie „Geliefert“. `false`: inzwischen schon geliefert
  * oder nicht mehr bestellt.
+ *
+ * `mengeArtikel` (M-4, N-M-1): bei einem Posten, dessen Einheit von der
+ * seines Artikels abweicht, was davon in der Einheit des Artikels in den
+ * Bestand geht; `menge` teilt dann den Posten in seiner eigenen Einheit.
  */
 export async function teillieferung(
-  id: string, menge: number, lieferschein?: string, ortId?: string,
+  id: string, menge: number, lieferschein?: string, ortId?: string, mengeArtikel?: number,
 ): Promise<boolean> {
   const { data, error } = await derClient().rpc('einkauf_teillieferung', {
     p_id: id,
     p_menge: menge,
     ...(lieferschein?.trim() ? { p_lieferschein: lieferschein.trim() } : {}),
     ...(ortId ? { p_ort: ortId } : {}),
+    ...(mengeArtikel != null ? { p_menge_artikel: mengeArtikel } : {}),
   });
   if (error) throw new Error(error.message);
   return (data as { ergebnis?: string } | null)?.ergebnis === 'geliefert';

@@ -224,3 +224,73 @@ describe('Wareneingang und offene Bestellungen', () => {
     expect(eingangVerteilen(0.3, [b('x', 0.1), b('y', 0.2)]).frei).toBe(0);
   });
 });
+
+/*
+  PAKET 6 (Durchsicht 23.11.2026).
+  M-10: die Einheit einer frei getippten Anforderung ging auf der Bestellung
+  und unter „Bestellt — noch nicht da“ verloren („30 × Kupferrohr 18“).
+  M-14: eine verbuchte, zurückgesetzte Zeile hing unter „Bestellt — noch nicht da“.
+  M-4/N-M-1: ein bestellter Posten, dessen Einheit von der seines Artikels
+  abweicht, trägt die Einheit des Artikels mit — der Dialog „Geliefert“
+  fragt die Menge darin.
+  Gegenprobe: am Stand davor fehlen `einheit` bzw. `artikelEinheit`, und die
+  verbuchte Zeile steht auf der Liste (rot).
+*/
+describe('Paket 6: Einheit und verbuchte Zeilen', () => {
+  it('M-10: eine freie Anforderung behält ihre Einheit auf der Bestellung und unter „bestellt“', () => {
+    const [g] = einkaufsliste(
+      [a({ materialName: 'Kupferrohr 18', quantity: 30, einheit: 'm' }),
+        a({ materialName: 'Hanf', quantity: 2, einheit: 'Rolle', bestelltAm: 5 })],
+      new Map(),
+    );
+    expect(g.zuBestellen[0]).toMatchObject({ bezeichnung: 'Kupferrohr 18', menge: 30, einheit: 'm' });
+    expect(g.unterwegs[0]).toMatchObject({ bezeichnung: 'Hanf', einheit: 'Rolle' });
+  });
+
+  it('M-10: freie Zeilen gleichen Namens in verschiedenen Einheiten werden nicht zusammengezählt', () => {
+    const [g] = einkaufsliste(
+      [a({ materialName: 'Hanf', quantity: 2, einheit: 'Rolle' }), a({ materialName: 'hanf ', quantity: 3, einheit: 'rolle' }),
+        a({ materialName: 'Hanf', quantity: 30, einheit: 'm' })],
+      new Map(),
+    );
+    expect(g.zuBestellen.map((z) => `${z.menge} ${z.einheit}`).sort()).toEqual(['30 m', '5 Rolle']);
+  });
+
+  it('Gleichbleiben: ein Katalogartikel nimmt die Einheit des Artikels', () => {
+    const [g] = einkaufsliste([a({ materialId: 'm1', einheit: 'Pkg' })], KATALOG);
+    expect(g.zuBestellen[0].einheit).toBe('Stk');
+  });
+
+  it('M-10: unter „bestellt“ steht auch beim Katalogartikel dessen Einheit', () => {
+    const [g] = einkaufsliste([a({ materialId: 'm1', quantity: 2, einheit: 'Pkg', bestelltAm: 5 })], KATALOG);
+    expect(g.unterwegs[0].einheit).toBe('Stk');
+  });
+
+  it('M-14: eine verbuchte Zeile steht weder unter „zu bestellen“ noch unter „bestellt“', () => {
+    const gruppen = einkaufsliste(
+      [a({ materialName: 'verbucht', processed: true }), a({ materialName: 'verbucht bestellt', processed: true, bestelltAm: 3 }),
+        a({ materialName: 'bleibt' })],
+      new Map(),
+    );
+    expect(gruppen.flatMap((g) => [...g.zuBestellen.map((z) => z.bezeichnung), ...g.unterwegs.map((u) => u.bezeichnung)]))
+      .toEqual(['bleibt']);
+  });
+
+  it('M-4: ein bestellter Altposten in Pkg am Artikel in Stk trägt die Einheit des Artikels mit', () => {
+    const p = (rest: Partial<EinkaufPosten> & { id: string }) => ({
+      companyId: 'perl', materialName: 'Eckventil 1/2', menge: 2, supplierId: 'holter', bestelltAm: 7, ...rest,
+    }) as WithId<EinkaufPosten>;
+    const [g] = einkaufsliste([], KATALOG, [
+      p({ id: 'alt', materialId: 'm1', einheit: 'Pkg' }),
+      p({ id: 'gleich', materialId: 'm1', einheit: 'stk' }),
+      p({ id: 'frei', materialId: null, materialName: 'Pressfitting 15', einheit: 'Pkg' }),
+      p({ id: 'ohne', materialId: null, materialName: 'Silikon', einheit: 'Pkg' }),
+    ], new Map(), new Map([['pressfitting 15', { unit: 'Stk' }]]));
+    const nach = new Map(g.unterwegs.map((u) => [u.id, u]));
+    expect(nach.get('alt')).toMatchObject({ einheit: 'Pkg', artikelEinheit: 'Stk' });
+    expect(nach.get('gleich')?.artikelEinheit).toBeUndefined();
+    // N-M-1: der freie Posten mit dem Namen eines Artikels ebenso.
+    expect(nach.get('frei')).toMatchObject({ einheit: 'Pkg', artikelEinheit: 'Stk' });
+    expect(nach.get('ohne')?.artikelEinheit).toBeUndefined();
+  });
+});
