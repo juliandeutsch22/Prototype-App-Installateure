@@ -31,6 +31,11 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     warum: 'Arbeitstage zum Datum (Z3, 20261116020000; nach dem Rückfall Z-2 wieder in 20261130010000)',
   },
   {
+    funktion: 'public.krankmeldung_speichern(uuid,uuid,date,date,text,text,boolean)',
+    merkmale: ['app.urlaubstage_person('],
+    warum: 'Arbeitstage zum Datum beim Anrechnen auf den Urlaub (Textersatz 20261116020000) — Neufassung in Paket 5 (Z-4, N-Z-2, 20261130050000)',
+  },
+  {
     funktion: 'public.urlaub_kuerzen(uuid,date,date,date[],text,text)',
     merkmale: ['app.urlaubstage_person('],
     warum: 'Arbeitstage zum Datum beim Kürzen (Z-2, 20261130010000)',
