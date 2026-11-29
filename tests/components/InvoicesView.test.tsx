@@ -3277,7 +3277,8 @@ describe('Zahlungen erfassen', () => {
       überschreibt ihn.
     */
     const betrag = await screen.findByLabelText(/^Betrag/);
-    expect((betrag as HTMLInputElement).value).toBe('1200');
+    // D3-6: Komma und zwei Stellen wie jedes Betragsfeld, ohne Tausenderpunkt.
+    expect((betrag as HTMLInputElement).value).toBe('1200,00');
 
     await userEvent.clear(betrag);
     await userEvent.type(betrag, '400');
@@ -6840,5 +6841,49 @@ describe('Zahlungsdialog: Betrag mit Komma und zwei Stellen (D3-6)', () => {
     await userEvent.click(handlung({ name: 'Zahlung eintragen' }));
     await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
     expect(erfassteZahlungen[0]).toMatchObject({ invoiceId: 'g', betrag: 1000.5 });
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, N-G-4: die Positionen nehmen nicht mehr
+  Nachkommastellen an, als die Spalten speichern (Menge drei, Preis vier).
+  Vorher stand 0,3333 × 68,00 = 22,66 € auf dem Beleg und 0,333 in der Zeile.
+*/
+describe('Menge und Preis auf die Stellen der Spalten (N-G-4)', () => {
+  it('0,3333 als Menge: gemeldet, und die Rechnung geht so nicht hinaus', async () => {
+    const knopf = await bisZurVorschau();
+    const menge = screen.getByLabelText('Menge Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(menge, { target: { value: '0,3333' } });
+    fireEvent.blur(menge);
+    expect(await screen.findByText(/höchstens 3 möglich/)).toBeInTheDocument();
+    await userEvent.click(knopf);
+    expect(await screen.findByText(/Menge Position 1: .*höchstens 3/)).toBeInTheDocument();
+    expect(lege).not.toHaveBeenCalled();
+  });
+
+  it('ein Preis mit fünf Stellen ebenso', async () => {
+    const knopf = await bisZurVorschau();
+    const preis = screen.getByLabelText('Einzelpreis Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(preis, { target: { value: '68,12345' } });
+    await userEvent.click(knopf);
+    expect(await screen.findByText(/Einzelpreis Position 1: .*höchstens 4/)).toBeInTheDocument();
+    expect(lege).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: drei bzw. vier Stellen gehen durch, die Zeile rechnet damit', async () => {
+    const knopf = await bisZurVorschau();
+    const menge = screen.getByLabelText('Menge Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(menge, { target: { value: '0,333' } });
+    const preis = screen.getByLabelText('Einzelpreis Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(preis, { target: { value: '68,0001' } });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const zeile = (lege.mock.calls[0][0] as Invoice).positions?.[0];
+    expect(zeile).toMatchObject({ qty: 0.333, unitPrice: 68.0001, netto: 22.64 });
   });
 });

@@ -79,3 +79,26 @@ describe('preisAlsText', () => {
     expect(preisAlsText(Number.NaN)).toBe('');
   });
 });
+
+/*
+  DURCHSICHT 23.11.2026, N-G-4: Menge und Preis einer Rechnungszeile werden
+  mit drei bzw. vier Nachkommastellen gespeichert. 0,3333 × 68,00 = 22,66 €
+  stand auf dem Beleg, gespeichert wurde 0,333 — die Zeile ging nicht mehr
+  auf. Die Eingabe nimmt deshalb nicht mehr Stellen an, als die Spalte hat.
+*/
+describe('leseZahl mit Stellen (N-G-4)', () => {
+  it('mehr Nachkommastellen als die Spalte: gemeldet, keine Zahl', () => {
+    expect(leseZahl('0,3333', { stellen: 3 })).toMatchObject({ wert: null, fehler: expect.stringMatching(/höchstens 3/) });
+    expect(leseZahl('1,23456', { stellen: 4 }).wert).toBeNull();
+    expect(leseZahl('5000.12345', { stellen: 4 }).fehler).toMatch(/Nachkommastellen/);
+  });
+
+  it('bleibt gleich: genug Stellen, Nullen am Ende, Tausenderpunkte und ohne Angabe', () => {
+    expect(leseZahl('0,333', { stellen: 3 }).wert).toBe(0.333);
+    expect(leseZahl('1,1250', { stellen: 3 }).wert).toBe(1.125);
+    expect(leseZahl('7.500,5', { stellen: 3 }).wert).toBe(7500.5);
+    expect(leseZahl('7.500.000', { stellen: 3 }).wert).toBe(7500000);
+    expect(leseZahl('68,0000', { stellen: 4 }).wert).toBe(68);
+    expect(leseZahl('0,3333').wert).toBe(0.3333);
+  });
+});

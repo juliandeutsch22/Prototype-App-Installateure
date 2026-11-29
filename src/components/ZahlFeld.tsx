@@ -73,15 +73,18 @@ export function ZahlEingabe({
   value,
   onChange,
   negativ,
+  stellen,
   className = '',
   ...rest
 }: Basis & {
   value: string | number;
   onChange: (text: string) => void;
   negativ?: boolean;
+  /** Höchstens so viele Nachkommastellen, wie die Spalte speichert (N-G-4). */
+  stellen?: number;
 }) {
   const [verlassen, setVerlassen] = useState(false);
-  const fehler = verlassen ? leseZahl(String(value ?? ''), { negativ }).fehler : null;
+  const fehler = verlassen ? leseZahl(String(value ?? ''), { negativ, stellen }).fehler : null;
   return (
     <>
       <input
@@ -90,6 +93,7 @@ export function ZahlEingabe({
         autoComplete="off"
         value={String(value ?? '')}
         data-zahl={negativ ? 'negativ' : ''}
+        data-stellen={stellen}
         aria-invalid={fehler ? true : undefined}
         title={fehler ?? undefined}
         className={`${className} ${fehler ? 'border-danger' : ''}`}
@@ -115,25 +119,29 @@ export function ZahlZelle({
   wert,
   onWert,
   negativ,
+  stellen,
   ...rest
 }: Basis & {
   wert: number;
   onWert: (n: number) => void;
   negativ?: boolean;
+  /** Höchstens so viele Nachkommastellen, wie die Spalte speichert (N-G-4). */
+  stellen?: number;
 }) {
   const [text, setText] = useState(zahlAlsText(wert));
   useEffect(() => {
-    if (leseZahl(text, { negativ }).wert !== wert) setText(zahlAlsText(wert));
+    if (leseZahl(text, { negativ, stellen }).wert !== wert) setText(zahlAlsText(wert));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wert]);
   return (
     <ZahlEingabe
       {...rest}
       negativ={negativ}
+      stellen={stellen}
       value={text}
       onChange={(t) => {
         setText(t);
-        const g = leseZahl(t, { negativ });
+        const g = leseZahl(t, { negativ, stellen });
         if (g.fehler === null) onWert(g.wert ?? 0);
       }}
     />

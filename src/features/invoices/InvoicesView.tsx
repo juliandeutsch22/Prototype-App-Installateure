@@ -4659,9 +4659,11 @@ export default function InvoicesView() {
                     </td>
                     <td className="py-2 pr-3 text-right">
                       {/* Über die zentrale Zahlenlesung (M15): „7.500,50“ ist keine 0 mehr. */}
+                      {/* Drei bzw. vier Nachkommastellen — so viele speichern die Spalten (N-G-4). */}
                       <ZahlZelle
                         aria-label={`Menge Position ${i + 1}`}
                         className="position-menge"
+                        stellen={3}
                         wert={p.qty}
                         onWert={(n) => setPos(i, { qty: n })}
                       />
@@ -4689,6 +4691,7 @@ export default function InvoicesView() {
                           noch eine Entscheidung fehlt.
                         */
                         className={p.unitPrice === 0 ? 'position-preis-fehlt' : 'position-preis'}
+                        stellen={4}
                         wert={p.unitPrice}
                         onWert={(n) => setPos(i, { unitPrice: n })}
                       />
