@@ -6,11 +6,12 @@
  * Trigger in der Datenbank (`app.zahlstand_setzen`), und er ist die einzige
  * Stelle, die es darf. Zwei Wege zu derselben Zahl wären zwei Wahrheiten.
  */
-import type { Zahlungseingang } from '@/types';
+import type { Zahlungseingang, Zahlungsweg } from '@/types';
 import { abfragen, anlegen, aendern, loeschen, derClient, type WithId } from './kern';
 import { objektAlsZeile } from './felder';
 
 const ZAHLUNGEN = 'zahlungseingaenge';
+const ZAHLUNGSWEGE: readonly Zahlungsweg[] = ['Überweisung', 'Bar', 'Karte', 'Sonstiges'];
 
 /**
  * Die Eingänge EINER Rechnung, ältester zuerst.
@@ -81,10 +82,16 @@ export function createZahlungMitSkonto(
 export async function createZahlungAufgeteilt(
   companyId: string, z: NeueZahlung, teile: { skonto?: number; mahnkosten?: number },
 ): Promise<void> {
+  /*
+    DER MAHNKOSTEN-ANTEIL BEHÄLT DEN GELDWEG des Eingangs (Durchsicht G-4):
+    seine Art wird „Mahnkosten“, und ohne `geldweg` buchte der
+    Zahlungsstapel bar mitbezahlte Spesen und Zinsen auf die Bank.
+  */
+  const geldweg = ZAHLUNGSWEGE.find((w) => w === z.art) ?? null;
   const zeilen: NeueZahlung[] = [
     ...(z.betrag !== 0 ? [z] : []),
     ...(teile.skonto ? [{ ...z, betrag: teile.skonto, art: 'Skonto' as const, hinweis: undefined }] : []),
-    ...(teile.mahnkosten ? [{ ...z, betrag: teile.mahnkosten, art: 'Mahnkosten' as const }] : []),
+    ...(teile.mahnkosten ? [{ ...z, betrag: teile.mahnkosten, art: 'Mahnkosten' as const, geldweg }] : []),
   ];
   if (zeilen.length === 0) throw new Error('Ein Betrag von null ist kein Zahlungseingang.');
   const { error } = await derClient().from(ZAHLUNGEN)

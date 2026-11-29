@@ -281,6 +281,65 @@ describe('Erhaltene Anzahlungen je Steuerbehandlung', () => {
   });
 });
 
+/*
+  DURCHSICHT 23.11.2026, G-4 (Kanzleirecherche K-1 a): Bar, Karte und
+  „Sonstiges“ haben je ein eigenes Geldkonto im Zahlungsstapel. Gegenprobe:
+  ohne die Felder gibt es die Beschriftungen nicht, und gespeichert wird
+  nichts davon.
+*/
+describe('Geldkonten für Bar, Karte und „Sonstiges“', () => {
+  const KASSA = 'Kassa (Barzahlungen)';
+  const KARTE = 'Verrechnungskonto Kartenzahlungen';
+  const SONSTIGE = 'Verrechnungskonto sonstige Zahlungseingänge (Scheck, Gegenverrechnung)';
+
+  it('legt die drei Konten an, wenn sie eingetragen sind', async () => {
+    zeige();
+    await userEvent.type(await screen.findByLabelText(KASSA), '2700');
+    await userEvent.type(screen.getByLabelText(KARTE), '2790');
+    await userEvent.type(screen.getByLabelText(SONSTIGE), '2795');
+    await userEvent.click(speichern());
+    await waitFor(() => expect(gespeichert.length).toBe(3));
+    expect(gespeichert).toContainEqual({ art: 'anlegen', zweck: 'kassa', ustSatz: null, konto: '2700', steuercode: null });
+    expect(gespeichert).toContainEqual({ art: 'anlegen', zweck: 'karte', ustSatz: null, konto: '2790', steuercode: null });
+    expect(gespeichert).toContainEqual({
+      art: 'anlegen', zweck: 'zahlung_sonstige', ustSatz: null, konto: '2795', steuercode: null,
+    });
+  });
+
+  it('zeigt hinterlegte Konten in ihren Feldern', async () => {
+    geladen = [
+      { id: 'k', companyId: 'perl', zweck: 'kassa', ustSatz: null, konto: '2700' },
+      { id: 'c', companyId: 'perl', zweck: 'karte', ustSatz: null, konto: '2791' },
+      { id: 's', companyId: 'perl', zweck: 'zahlung_sonstige', ustSatz: null, konto: '2796' },
+    ];
+    zeige();
+    expect(((await screen.findByLabelText(KASSA)) as HTMLInputElement).value).toBe('2700');
+    expect((screen.getByLabelText(KARTE) as HTMLInputElement).value).toBe('2791');
+    expect((screen.getByLabelText(SONSTIGE) as HTMLInputElement).value).toBe('2796');
+  });
+
+  it('der Vorschlag setzt Kassa 2700 und Karte 2790 ein — für „Sonstiges“ keinen', async () => {
+    /*
+      KEIN VORSCHLAG FÜR „SONSTIGES“: kein Konto des Einheitskontenrahmens
+      passt für Scheck und Gegenverrechnung zugleich (K-1). Ein Vorschlag sähe
+      aus wie eine Auskunft.
+    */
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag einsetzen' }));
+    expect((screen.getByLabelText(KASSA) as HTMLInputElement).value).toBe('2700');
+    expect((screen.getByLabelText(KARTE) as HTMLInputElement).value).toBe('2790');
+    expect((screen.getByLabelText(SONSTIGE) as HTMLInputElement).value).toBe('');
+    expect(gespeichert).toEqual([]);
+  });
+
+  it('Gleichbleiben: der Vorschlag lässt ein schon eingetragenes Konto für „Sonstiges“ stehen', async () => {
+    geladen = [{ id: 's', companyId: 'perl', zweck: 'zahlung_sonstige', ustSatz: null, konto: '2796' }];
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag einsetzen' }));
+    expect((screen.getByLabelText(SONSTIGE) as HTMLInputElement).value).toBe('2796');
+  });
+});
+
 // Durchsicht 09.11.2026: bezahlte Mahnspesen und Verzugszinsen haben ein eigenes Konto im Zahlungsstapel.
 describe('Mahnspesen und Verzugszinsen', () => {
   it('legt das Konto an, wenn es eingetragen ist', async () => {
