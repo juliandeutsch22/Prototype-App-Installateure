@@ -3,7 +3,7 @@ import type { Lagerbewegung, Lagerort, Material } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { alleLagerbewegungen, lagerEingang, lagerInventur, listLagerbewegungen } from '@/lib/db/materials';
 import { downloadCsv } from '@/features/accounting/export';
-import { csvZelle } from '@/lib/csvZelle';
+import { BEWEGUNGSART as ART, bewegungenCsv } from './bewegungsprotokoll';
 import Button from '@/components/Button';
 import { umlagern } from '@/lib/db/lagerorte';
 import { GELIEFERT_ZURUECK_TAGE, listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
@@ -424,38 +424,12 @@ export function InventurDialog({
   );
 }
 
-const ART: Record<Lagerbewegung['art'], string> = {
-  anfangsbestand: 'Anfangsbestand',
-  eingang: 'Wareneingang',
-  entnahme: 'Entnahme',
-  retoure: 'Retoure',
-  // Keine Rückgabe von der Baustelle, sondern ein zurückgenommener Haken (G15).
-  einladen_zurueck: 'Einladen zurückgenommen',
-  inventur: 'Inventur',
-  zugang: 'Zugang',
-  abgang: 'Abgang',
-  umlagerung: 'Umlagerung',
-};
 
 /** Wie viele Bewegungen zuerst stehen (Regel 4: Gruppen höchstens 20 Zeilen). */
 const BEWEGUNGEN_ZUERST = 20;
 /** So viele holt eine Anfrage — die ersten wie bisher, die älteren auf Wunsch (M-12). */
 const BEWEGUNGEN_JE_ANFRAGE = 200;
 
-/** Das Protokoll als CSV (M-12): je Bewegung eine Zeile, Excel im deutschen Sprachraum. */
-export function bewegungenCsv(
-  zeilen: readonly Lagerbewegung[], einheit: string, orte: readonly Lagerort[],
-): string {
-  const kopf = ['Datum', 'Uhrzeit', 'Art', 'Menge', 'Einheit', 'Bestand danach',
-    ...(orte.length > 0 ? ['Ort', 'Von/nach'] : []), 'Erfasst von', 'Lieferant', 'Lieferschein', 'Bezug', 'Grund'];
-  const zahl = (n: number) => String(n).replace('.', ',');
-  const zeit = (ms?: number) => (ms == null ? '' : new Date(ms).toLocaleTimeString('de-AT', { timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit' }));
-  return [kopf, ...zeilen.map((b) => [
-    datumAusMs(b.createdAt), zeit(b.createdAt), ART[b.art], zahl(b.menge), einheit, zahl(b.bestandNachher),
-    ...(orte.length > 0 ? [ortNameVon(orte, b.lagerortId), b.gegenortId ? ortNameVon(orte, b.gegenortId) : ''] : []),
-    b.erfasstVonName ?? '', b.lieferant ?? '', b.lieferschein ?? '', b.bezug ?? '', b.grund ?? '',
-  ])].map((z) => z.map(csvZelle).join(';')).join('\r\n');
-}
 
 /**
  * Das Bewegungsprotokoll eines Artikels (M28) — als Lot im Seitenfenster
