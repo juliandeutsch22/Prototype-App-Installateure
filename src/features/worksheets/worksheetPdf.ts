@@ -247,6 +247,30 @@ export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb, ger
       doc.setFontSize(10);
     }
     y += 45;
+    /*
+      K-7: UNVERÄNDERT ERNEUT GESENDET. Die Zeit unter der Unterschrift ist die
+      des Geräts vor dem Kunden; angekommen ist der Schein später. Beides steht
+      getrennt da, dazu der erste Versuch und warum er abgelehnt wurde — so
+      lässt sich der Ablauf nachvollziehen. Nur bei solchen Scheinen: jedes
+      andere PDF bleibt, wie es war.
+    */
+    const erneut = schein.erneutGesendet;
+    if (erneut) {
+      const zeit = (ms?: number | string | null) => (ms ? new Date(ms).toLocaleString('de-AT') : '—');
+      const vorOrt = u?.kunde?.geraetZeit ?? u?.monteur?.geraetZeit;
+      const zeilen = doc.splitTextToSize(
+        `Unterschrieben am ${zeit(vorOrt)} (Gerätezeit) · beim Betrieb eingegangen am ${zeit(schein.unterschriebenAm ?? erneut.am)}. `
+          + `Unverändert erneut gesendet — erster Versuch ${zeit(erneut.erster_versuch)}`
+          + `${erneut.abgelehnt_wegen ? `, abgelehnt wegen: ${erneut.abgelehnt_wegen}` : ''}. `
+          + 'Die Prüfsumme vom Gerät stimmte mit dem Inhalt überein.',
+        180,
+      ) as string[];
+      platz(zeilen.length * 4 + 2);
+      doc.setFontSize(9).setTextColor(...GRAU);
+      doc.text(zeilen, rand, y);
+      doc.setFontSize(10).setTextColor(...TINTE);
+      y += zeilen.length * 4 + 2;
+    }
   }
 
   /*

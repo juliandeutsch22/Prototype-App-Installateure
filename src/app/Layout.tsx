@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigationType } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
 import {
@@ -122,6 +122,7 @@ function mehrBloeckeBilden(eintraege: NavItem[]): { titel?: string; items: NavIt
 /** App-Shell: Desktop-Sidebar; mobil Top-Bar + Icon-Tab-Bar (4 + „Mehr"-Drawer). */
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, company, signOut, einblick } = useAuth();
+  const navigate = useNavigate();
   const [moreOpen, setMoreOpen] = useState(false);
   const [profilOpen, setProfilOpen] = useState(false);
   const [sucheOffen, setSucheOffen] = useState(false);
@@ -833,7 +834,17 @@ export default function Layout({ children }: { children: ReactNode }) {
           setUngesendet(null);
         }}
         onCancel={() => setUngesendet(null)}
-      />
+      >
+        {/*
+          K-6: der sichere Weg zuerst — wer das Gerät abgibt, gibt den Stand
+          vorher als PDF aus. „Nicht angekommen“ steht in den Handwerksscheinen.
+        */}
+        {ungesendet?.gesichert ? (
+          <Button variant="secondary" onClick={() => { setUngesendet(null); navigate('/worksheets'); }}>
+            Zuerst als PDF ausgeben
+          </Button>
+        ) : null}
+      </ConfirmDialog>
     </div>
     </KopfTitelKontext.Provider>
     </ZeitsitzungAnbieter>

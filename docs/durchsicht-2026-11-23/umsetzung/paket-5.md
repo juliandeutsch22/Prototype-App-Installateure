@@ -189,10 +189,8 @@ Datei vermerkt).
 
 ## Nicht gebaut / offen
 
-- **P-1 „unverändert erneut senden“**: wartet auf K-7 (10.4) — nicht gebaut.
-- **P-1 Aufbewahrungsdauer der Sicherung**: K-6. Bis dahin bleibt ein gesicherter Schein,
-  bis er wieder aufgenommen oder „vom Gerät gelöscht“ wird (Handgriff aus dem Papier,
-  „Verwerfen mit Rückfrage“). Eine automatische Frist ist nicht gebaut (Entscheidung K-6).
+- ~~P-1 „unverändert erneut senden“~~ und ~~Aufbewahrungsdauer der Sicherung~~: gebaut im
+  Nachzug nach K-7/K-6 (Abschnitt „K-7 und K-6 Nachzug“).
 - **P-1 deaktiviertes Konto**: ansehen/PDF geht nur nach erneuter Anmeldung auf diesem Gerät
   (je Konto lesbar — Datenschutz). Mit N-P-3 bleibt der Vorgang eines deaktivierten Kontos
   ohnehin im Fach liegen, statt aufgegeben zu werden.
@@ -247,6 +245,140 @@ zurück ins Eingabefeld des Gesprächs; „Senden“ schickt sie wieder mit.
 - Handbuch (Nachzug, Abschnitt Nachrichten): „Lehnt der Server eine ohne Empfang vorgemerkte
   Nachricht ab, liegen Text und Anhänge wieder im Eingabefeld. Schon hochgeladene Anhänge
   kommen dazu, sobald das Gespräch wieder offen ist — bis zu sieben Tage.“
+
+## K-7 und K-6 Nachzug (29.11.2026): unverändert erneut senden, Klärfach, Push ohne Kundennamen
+
+Nach `kanzlei-recherche.md`. P-8 nicht gebaut (Paket 23).
+
+**K-7 „Unverändert erneut senden“** (`NichtAngekommen.tsx`, `lib/db/pg/scheinErneut.ts`):
+- Beim Unterschreiben rechnet das Gerät SHA-256 über den unterschriebenen Inhalt samt beiden
+  Unterschriften (`lib/scheinPruefsumme.ts`, Formel `shared/scheinHash.ts` = `app.schein_hash`).
+  Sie liegt im Unterschreiben-Vorgang **neben** den Parametern (`daten.geraetPruefsumme`); das
+  gewöhnliche Unterschreiben schickt die Datenbank also unverändert drei Parameter (Regel 14).
+- „Unverändert erneut senden“ (Hauptknopf im Fenster, nur eigene Fälle, nur wer Scheine
+  schreibt): nur lesend — die gesicherten `schein_speichern`-Vorgänge Wort für Wort, dann
+  `schein_unterschreiben` mit `p_geraet_pruefsumme` und `p_erneut {erster_versuch,
+  abgelehnt_wegen}`. Die Datenbank rechnet nach dem Schreiben `app.schein_hash` und weist bei
+  Abweichung ab („Der Schein wurde seit der Unterschrift verändert — bitte neu unterschreiben
+  lassen“, 22023). Die Gerätezeit der Unterschrift bleibt; „eingegangen am“ ist das
+  bestehende `unterschrieben_am` (Server), dazu `work_sheets.erneut_gesendet {am,
+  erster_versuch, abgelehnt_wegen}` und `geraet_pruefsumme`.
+- Vorher: Stand am Server holen. Anderswo unterschrieben → nicht überschrieben (E49); mit
+  genau diesen Unterschriften → „schon angekommen“ (der Fall wird abgelegt). Storniert →
+  nein. Verworfen → zurückgeholt. Wartet der Schein schon im Ausgangsfach → nein (sonst
+  doppelt). Ohne Netz für die Nachfrage → „bitte mit Empfang“.
+- **Altdaten:** Sicherungen ohne Prüfsumme (vor dem 30.11.2026) → kein Knopf; das Fenster
+  sagt „Unverändert erneut senden geht hier nicht. Beim Unterschreiben hat dieses Gerät noch
+  keine Prüfsumme festgehalten (Schein von vor dem 30.11.2026). Ohne sie lässt sich nicht
+  belegen, dass nichts verändert wurde — ansehen, als PDF ausgeben oder neu unterschreiben
+  lassen.“ „Entwurf wieder aufnehmen“ steht dann als Hauptknopf, sonst im Menü.
+- PDF eines erneut gesendeten Scheins: unter den Unterschriften „Unterschrieben am …
+  (Gerätezeit) · beim Betrieb eingegangen am … Unverändert erneut gesendet — erster Versuch
+  …, abgelehnt wegen: … Die Prüfsumme vom Gerät stimmte mit dem Inhalt überein.“ Jedes
+  andere PDF bleibt unverändert.
+
+**K-6 gesicherter Schein: Klärfach, Aufbewahrung, nie still löschen**
+- Migration `20261130054000_klaerfach_und_erneut_senden.sql`: Tabelle
+  `public.schein_klaerfaelle` (Betrieb, Schein, wer meldete, Kopf, Grund, Vorgänge samt
+  Unterschriften, Prüfsumme, erster Versuch, gemeldet/aktualisiert/erledigt, `erledigt_wie`
+  ∈ erneut_gesendet | wieder_aufgenommen | abgelegt). Zeilenschutz: lesen nur im eigenen
+  Betrieb (`(select app.lesebetrieb())`), Buchhaltung/Spitze, Führung oder wer meldete;
+  schreiben nur über `schein_klaerfall_melden` (jedes Betriebsmitglied, nur eigene Vorgänge
+  dieses Scheins, 1–50, ≤ 4 MB; ergänzt einen offenen Fall) und
+  `schein_klaerfall_erledigen` (Melder, Buchhaltung/Spitze, Führung). Gelöscht wird nie.
+  `support_niemals`, `betrieb_unveraenderlich`, nur `select` für `authenticated`. In
+  Datenauskunft (Mitarbeiter: eigene Meldungen; Kunde: Fälle samt Unterschrift) und Löschung
+  (Mitarbeiter: Name → „Gelöschtes Konto“; Kunde: aufbewahrt, Art. 17 Abs 3 lit e DSGVO),
+  in `kundenbezug_tabellen` und `kunden_zusammenfuehren`.
+- Gerät: nach dem Sichern und bei jedem Nachsendelauf geht die eigene Kopie ins Klärfach
+  (`klaerfaelleHochladen`); **erst nach der Bestätigung** vom Gerät. Scheitert es (kein Netz,
+  alte Datenbank), bleibt sie.
+- „Nicht angekommen“ zeigt Kopien auf diesem Gerät und die offenen Fälle, die die Anmeldung
+  lesen darf (gleicher Schein an beiden Orten: einmal, als Fall). Bei fremden Fällen „gemeldet
+  von …“; ansehen, PDF, „Als erledigt ablegen“ (Rückfrage: „Gelöscht wird er nicht …“).
+  „Entwurf wieder aufnehmen“ öffnet einen eigenen Fall auch auf einem anderen Gerät
+  (`eigenerKlaerfall`); nach dem Speichern wird er `wieder_aufgenommen` abgelegt.
+- Aufbewahrung am Gerät (`aufraeumenUndErinnern`, `SicherungErinnerung` neben der Hülle in
+  `App`): ab Tag 7 einmal am Tag eine stehende Meldung mit „Ansehen“; nach 30 Tagen geht eine
+  Kopie **nur**, wenn sie als PDF ausgegeben wurde (`pdfAusgegebenAm`, gesetzt beim PDF) —
+  mit Meldung. Ohne PDF bleibt sie. Abmelden: „Zuerst als PDF ausgeben“ im Dialog.
+
+**K-6 Push am Sperrbildschirm** (Migration `20261130055000_push_ohne_kundenname.sql`):
+`companies.push_kundenname` (Vorgabe aus — jeder Betrieb steht danach auf „aus“, die
+Empfehlung); `push_einsatz` gibt `kundenname`, je Einsatz/Termin `ort` (Teil nach dem letzten
+Komma ohne PLZ, `app.ort_aus_adresse`; ohne Komma kein Ort, sonst stünde die Straße da) und
+beim Termin `nr`. `textEinsatzplan` (`shared/notifyLogic.ts`, `edge-shared-uebernehmen`
+gelaufen; Kommentar in `push-melden`): ohne Einstellung „07:00 2026-014 in Graz“; Name nur
+bei `kundenname === true` (fehlt das Feld — alte Datenbank —, bleibt der Name weg).
+Einstellungen → Einsatzplan: Schalter „Kundennamen in Push-Meldungen zeigen“, Satz „Der Name
+steht dann auch auf dem gesperrten Bildschirm.“, Empfehlung in der Hilfe der Karte.
+
+**Prüfungen** (Gegenprobe jeweils gesehen, mit dem Stand vorher bzw. ohne die Zeile rot):
+- DB: `scheinKlaerfach` (K-7 angenommen/abgewiesen/ohne Prüfsumme, bleibt gleich drei
+  Parameter; Klärfach melden, ergänzen, nur eigene Vorgänge, Leserechte, kein direktes
+  Schreiben, erledigen, Erneut-Senden schließt; Datenauskunft/Löschung Mitarbeiter und
+  Kunde), `einsatzMeldung` (+Ort und Einstellung; genaue Erwartung um `kundenname: false`,
+  `ort: null` erweitert), `mandantenTrennung` (Klärfach in den Leselisten),
+  `personLoeschen` (`scheine_nicht_angekommen: 0`).
+- Einheit: `scheinKlaerfachGeraet` (16: Prüfsumme = sha256(kanonisch), erneutSendbar,
+  unveraendertErneutSenden je Fall, Fristen 7/30 nur mit PDF, bleibt gleich fremdes Konto,
+  Klärfach hochladen/abgelehnt/fremd), `scheinPdfZustand` (+2), `einsatzMehrtage` (+3, die
+  Fälle mit Namen tragen jetzt `kundenname: true`).
+- Komponenten: `NichtAngekommen` (+8: Altdaten-Grund, Senden, Abweisung, Menü, Büroansicht
+  mit Ablegen, eigener Fall auf anderem Gerät, schon da → abgelegt, Gerät+Fach einmal, PDF
+  vermerkt), `WorkSheetView` (Prüfsumme an `signWorkSheet` = sha256 des Belegs; Fall aus dem
+  Klärfach wieder aufnehmen und ablegen; bleibt gleich ohne `gesichert=1`),
+  `SicherungErinnerung` (3), `AbmeldenUngesendet` (+2), `SettingsView` (+2; vier bestehende
+  Erwartungen um `pushKundenname: false` erweitert).
+
+- Wächter nachgezogen: `datenschichtVertrag.txt` (`signWorkSheet` mit optionalem vierten
+  Parameter — verträglich), `auskunftDatei.ts` (Name für `scheine_nicht_angekommen` im
+  Löschdialog), `spaltentypen.ts` (`schein_klaerfaelle`).
+- Läufe am Ende: tsc, lint, alle Einheits-/Komponentenprüfungen (596 Dateien, 9 355 Fälle)
+  grün. DB (unter der Sperre): scheinKlaerfach, einsatzMeldung, schema, personLoeschen,
+  datenauskunft, kundenZusammenfuehren, scheinListen, scheinOhneEmpfang,
+  scheinNichtAngekommen, leseregelnGleichwertig, push, nachrichten grün. Rot und **nicht von
+  diesem Paket**: `mandantenTrennung` (Füllen von `annahme_agb_dateien`, Prüfbedingung
+  `bytes`) und `spaltentypen` (`angebot_links.vertrag_widerrufen_am`,
+  `…widerruf_gemeldet_am`, `annahme_agb_dateien.angelegt_am`) — Tabellen eines anderen
+  Pakets im geteilten Stapel; die Klärfach-Einträge beider Wächter sind drin.
+
+**Offen (naheliegende Fassung gebaut):** (1) Wer einen Fall gemeldet hat, liest ihn selbst
+(auch ohne Büro-Rolle) — nötig, damit „Nicht angekommen“ auf einem anderen Gerät und nach dem
+Hochladen weiter funktioniert; K-6 nennt nur Büro/Führung. (2) Senden und Wiederaufnehmen
+nur durch den Melder: die Vorgänge tragen sein Konto; das Büro legt ab oder gibt als PDF aus.
+(3) Ein Termin-Ort (`ort_name`) wird als Ort gezeigt — er ist ein Ortsname, kein Kunde.
+
+**Grenzen (mit Grund):** Altdaten ohne Prüfsumme lassen sich nicht unverändert erneut senden
+(Altdaten; Beweiswert). Ein ohne Netz vorgemerktes Erneut-Senden lässt den Fall im Klärfach
+offen, bis es ankommt (dann schließt ihn die Datenbank).
+
+**Für das Zusammenführen:** Migrationen 054000 → 055000 (nach 050000–053000), eingespielt.
+`schein_unterschreiben` neu mit fünf Parametern (drop + create, Grants authenticated und
+service_role) — ein späteres Paket baut darauf auf (Regel 13). Edge Function `push-melden`
+und `shared/notifyLogic.ts` geändert: **`tests/supabase/push.test.ts`** beim Zusammenführen
+mit `supabase functions serve` laufen lassen. `NichtAngekommen` liest jetzt auch das Klärfach
+(Tabellen-Select, keine neue lesende Funktion). Browserwege: „Nicht angekommen“ mit
+„Unverändert erneut senden“, Büroansicht mit „Als erledigt ablegen“, Einstellungen → Schalter.
+
+**Nachzug-Texte:**
+- Handbuch, Handwerksscheine „Ohne Empfang“: „Ein Schein, der vor Ort unterschrieben wurde
+  und nicht angekommen ist, lässt sich mit ‚Unverändert erneut senden‘ genau so senden, wie er
+  unterschrieben wurde; die Datenbank prüft das an einer Prüfsumme vom Gerät. Die Zeit der
+  Unterschrift bleibt, der Eingang beim Betrieb steht getrennt daneben, auch im PDF. Sobald
+  Netz da ist, liegt der Schein im Klärfach des Betriebs; Buchhaltung und Führung sehen ihn
+  dort und können ihn als erledigt ablegen. Eine Kopie, die nur auf dem Gerät liegt, erinnert
+  ab dem siebten Tag; nach 30 Tagen geht sie nur, wenn sie als PDF ausgegeben wurde.“
+- Handbuch, Einstellungen → Einsatzplan: „Die Meldung ‚Dein Einsatzplan hat sich geändert‘
+  nennt Uhrzeit, Baustellennummer und Ort. Den Kundennamen nur, wenn ‚Kundennamen in
+  Push-Meldungen zeigen‘ eingeschaltet ist — er steht dann auch auf dem gesperrten
+  Bildschirm.“
+- Stand: K-7 und K-6 (Aufbewahrung, Klärfach, Push) erledigt; P-8 bleibt Paket 23.
+- Grenzen-Dokument: die beiden neuen Zeilen zu K-7/K-6 unter „Nachzug“ oben **ersetzen**
+  durch: „Ein nicht angekommener Schein ohne Prüfsumme vom Gerät (vor dem 30.11.2026) lässt
+  sich nicht unverändert erneut senden — Grund: Altdaten, ohne Prüfsumme kein Beleg der
+  Unverändertheit.“ und „Schon hochgeladene Anhänge einer abgelehnten Nachricht gibt es nur
+  sieben Tage — Grund: Datenschutz (verwaiste Dateien räumt der Nachtlauf).“
 
 ## Für das Zusammenführen
 

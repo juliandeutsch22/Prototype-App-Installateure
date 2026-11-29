@@ -193,3 +193,40 @@ describe('Kopie vom Gerät (nicht angekommen)', () => {
     expect(s).not.toContain('NICHT ANGEKOMMEN');
   });
 });
+
+/*
+  K-7 (29.11.2026): ein unverändert erneut gesendeter Schein trägt unter den
+  Unterschriften beide Zeiten getrennt — vor Ort (Gerätezeit) und beim
+  Betrieb eingegangen — samt erstem Versuch und Ablehnungsgrund. GEGENPROBE
+  (gesehen): ohne den Block in `buildWorkSheetPdf` fehlt die Zeile — rot.
+*/
+describe('Unverändert erneut gesendet (K-7)', () => {
+  const vorOrt: WorkSheet = {
+    ...basis,
+    status: 'Unterschrieben',
+    inhaltHash: 'abc',
+    unterschriebenAm: Date.UTC(2026, 10, 30, 9, 0),
+    unterschriften: {
+      monteur: { name: 'Max Mustermann', bild: 'data:kaputt', geraetZeit: Date.UTC(2026, 10, 20, 8, 0) },
+      kunde: { name: 'Frau Huber', bild: 'data:kaputt', geraetZeit: Date.UTC(2026, 10, 20, 8, 0) },
+    },
+  };
+
+  it('nennt Gerätezeit, Eingang beim Betrieb, ersten Versuch und Grund', async () => {
+    const s = await text({
+      ...vorOrt,
+      erneutGesendet: { am: '2026-11-30T09:00:00Z', erster_versuch: '2026-11-20T08:05:00Z', abgelehnt_wegen: 'Verworfen' },
+    });
+    expect(s).toContain('Gerätezeit');
+    expect(s).toContain(new Date(Date.UTC(2026, 10, 20, 8, 0)).toLocaleString('de-AT'));
+    expect(s).toContain(new Date(Date.UTC(2026, 10, 30, 9, 0)).toLocaleString('de-AT'));
+    expect(s).toContain('erneut gesendet');
+    expect(s).toContain('abgelehnt wegen: Verworfen');
+  });
+
+  it('bleibt gleich: ohne „erneut gesendet“ keine solche Zeile', async () => {
+    const s = await text(vorOrt);
+    expect(s).not.toContain('Gerätezeit');
+    expect(s).not.toContain('erneut gesendet');
+  });
+});

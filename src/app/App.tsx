@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import MarkenBand from '@/components/MarkenBand';
 import EinblickProtokoll from '@/components/EinblickProtokoll';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import SicherungErinnerung from '@/components/SicherungErinnerung';
 import { AuthProvider, useAuth } from './AuthContext';
 import { beiPasswortRuecksetzung, startpasswortOffen } from '@/lib/auth/sitzung';
 import { istBenutzerkonto } from '@shared/benutzername';
@@ -340,6 +341,8 @@ function AppInhalt() {
           path="/*"
           element={
             <RequireAuth>
+              {/* K-6: nicht angekommene Scheine nur auf diesem Gerät — Erinnerung und Aufräumen nach Frist. */}
+              <SicherungErinnerung />
               <Layout>
                 {/* Fehlergrenze INNERHALB des Layouts: schlägt eine Ansicht
                     fehl, bleibt die Navigation bedienbar — und ein Tipp auf

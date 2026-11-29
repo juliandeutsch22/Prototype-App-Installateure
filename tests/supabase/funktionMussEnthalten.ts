@@ -53,6 +53,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   {
     funktion: 'public.person_auskunft(text,uuid,integer)',
     merkmale: [
+      'schein_klaerfaelle',       // 20261130054000 Klärfach (K-6)
       'belege_per_mail',          // 20261117041000 Belegversand
       'kontoauszug_verbucht',     // 20261117040000 Kontoauszug
       'inventur_gezaehlt',        // 20261117032000 Inventur
@@ -65,6 +66,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   {
     funktion: 'public.person_loeschen(text,uuid,boolean)',
     merkmale: [
+      'schein_klaerfaelle',            // 20261130054000 Klärfach (K-6)
       'mailversand_adressen',          // 20261117041000 Belegversand
       'bank_buchungen',                // 20261117040000 Kontoauszug
       'inventur_zeilen',               // 20261117032000 Inventur

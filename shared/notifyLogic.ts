@@ -643,13 +643,19 @@ export interface EinsatzImPlan {
   kunde: string;
   /** 'HH:MM' oder leer: der ganze Tag. */
   von?: string | null;
+  /** K-6: der Ort der Baustelle ohne Straße (`app.ort_aus_adresse`). Ältere Antworten tragen ihn nicht. */
+  ort?: string | null;
 }
 
 /** Ein Termin im Plan der Person (V8): Art, Ort oder Baustelle, Uhrzeit. */
 export interface TerminImPlan {
   art: string;
+  /** Ortsname, sonst Kunde, sonst Baustellennummer — so nur mit Kundennamen gezeigt. */
   wo: string;
   von?: string | null;
+  /** K-6: Baustellennummer und Ort ohne Straße — die Meldung ohne Kundennamen. */
+  nr?: string | null;
+  ort?: string | null;
 }
 
 export interface EinsatzEreignis {
@@ -659,6 +665,12 @@ export interface EinsatzEreignis {
   /** Seit V8 (15.11.2026): die Termine, an denen die Person teilnimmt. Ältere Antworten tragen sie nicht. */
   termine_heute?: TerminImPlan[];
   termine_morgen?: TerminImPlan[];
+  /**
+   * K-6 (29.11.2026): die Einstellung des Betriebs „Kundennamen in
+   * Push-Meldungen zeigen“. Nur `true` zeigt den Namen — fehlt sie (ältere
+   * Datenbank), bleibt er weg: die Voreinstellung schützt.
+   */
+  kundenname?: boolean;
 }
 
 /**
@@ -670,12 +682,25 @@ export interface EinsatzEreignis {
  * SEIT V8 MIT DEN TERMINEN: ein Termin ist für den Monteur ein Planeintrag
  * wie ein Einsatz („Besichtigung 08:00 Huber“). Ein Tag ohne beides heißt
  * „kein Einsatz“ wie bisher.
+ *
+ * SEIT K-6 OHNE KUNDENNAMEN (Kanzlei-Recherche 29.11.2026): die Meldung
+ * steht auf dem gesperrten Bildschirm, für jeden lesbar. Vorgabe ist darum
+ * „07:00 2026-014 in Graz“ — Uhrzeit, Baustellennummer, Ort ohne Straße, wie
+ * die Notfall-Meldung (Grenze 28). Den Namen zeigt sie nur, wenn der Betrieb
+ * „Kundennamen in Push-Meldungen zeigen“ einschaltet (Art. 25 DSGVO:
+ * datenschutzfreundliche Voreinstellung).
  */
 export function textEinsatzplan(e: EinsatzEreignis): Meldung {
+  const mitName = e.kundenname === true;
+  const ortTeil = (ort?: string | null) => (ort ? `in ${ort}` : null);
   const tag = (einsaetze: EinsatzImPlan[], termine: TerminImPlan[] = []) => {
     const teile = [
-      ...einsaetze.map((x) => `${x.von ? `${x.von} ` : ''}${x.kunde || x.nr}`),
-      ...termine.map((t) => [terminArtName(t.art), t.von, t.wo].filter(Boolean).join(' ')),
+      ...einsaetze.map((x) => (mitName
+        ? `${x.von ? `${x.von} ` : ''}${x.kunde || x.nr}`
+        : [x.von, x.nr, ortTeil(x.ort)].filter(Boolean).join(' '))),
+      ...termine.map((t) => (mitName
+        ? [terminArtName(t.art), t.von, t.wo].filter(Boolean).join(' ')
+        : [terminArtName(t.art), t.von, t.nr, ortTeil(t.ort)].filter(Boolean).join(' '))),
     ];
     return teile.length === 0 ? 'kein Einsatz' : teile.join(', ');
   };

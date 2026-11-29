@@ -261,6 +261,11 @@ export interface Company {
    */
   kalenderAboErlaubt?: boolean;
   /**
+   * K-6 (Kanzlei-Recherche 29.11.2026): Kundennamen in der Einsatzplan-Meldung
+   * zeigen. Vorgabe aus — die Meldung steht auf dem gesperrten Bildschirm.
+   */
+  pushKundenname?: boolean;
+  /**
    * Zwei-Faktor-Anmeldung für Administrator, Geschäftsführung und
    * Buchhaltung Pflicht (Runde 3, H1; Buchhaltung seit 11.10.2026).
    * Einschalten nur mit eigenem zweiten Faktor.
@@ -851,8 +856,16 @@ export interface WorkSheet {
    * noch nicht oben ist, statt es still fallen zu lassen.
    */
   fotos?: WorkSheetFoto[];
-  /** Zeitpunkt des Einfrierens, vom SERVER. */
+  /** Zeitpunkt des Einfrierens, vom SERVER — „beim Betrieb eingegangen am“. */
   unterschriebenAm?: number;
+  /**
+   * K-7 (Kanzlei-Recherche 29.11.2026): die Prüfsumme, die das Gerät beim
+   * Unterschreiben gerechnet hat — gesetzt nur, wenn der Schein unverändert
+   * erneut gesendet wurde (die Datenbank hat sie dabei nachgerechnet).
+   */
+  geraetPruefsumme?: string;
+  /** K-7: der Schein kam erst mit einem erneuten Senden an — wann, erster Versuch, warum abgelehnt. */
+  erneutGesendet?: { am?: string; erster_versuch?: string | null; abgelehnt_wegen?: string | null };
   stornoGrund?: string;
   storniertVonName?: string;
   /** Wer den Entwurf aufgegeben hat — ohne Grund: er war nie beim Kunden. */

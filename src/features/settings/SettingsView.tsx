@@ -144,6 +144,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   /** Geschäftsführung und Administrator im Einsatzplan (V12, E2). */
   const [leitungImPlan, setLeitungImPlan] = useState(false);
   const [kalenderAbo, setKalenderAbo] = useState(false);
+  const [pushKundenname, setPushKundenname] = useState(false);
   const [wochenplanSpeichert, setWochenplanSpeichert] = useState(false);
   const [dezemberHalbtage, setDezemberHalbtage] = useState(true);
   const [dezemberSpeichert, setDezemberSpeichert] = useState(false);
@@ -192,12 +193,14 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       pl: company?.projektleitungImEinsatzplan === true,
       leitung: company?.leitungImEinsatzplan === true,
       abo: company?.kalenderAboErlaubt === true,
+      kundenname: company?.pushKundenname === true,
     },
     (w) => {
       setWochenplanFuerAlle(w.alle);
       setPlImPlan(w.pl);
       setLeitungImPlan(w.leitung);
       setKalenderAbo(w.abo);
+      setPushKundenname(w.kundenname);
     },
   );
   useInhaltUebernehmen(company?.dezemberHalbtage !== false, setDezemberHalbtage);
@@ -345,7 +348,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     try {
       await updateCompany(user.companyId, {
         wochenplanFuerAlle, projektleitungImEinsatzplan: plImPlan, leitungImEinsatzplan: leitungImPlan,
-        kalenderAboErlaubt: kalenderAbo,
+        kalenderAboErlaubt: kalenderAbo, pushKundenname,
       });
       await reloadCompany();
       toast.success('Einstellungen zum Einsatzplan gespeichert');
@@ -606,13 +609,18 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     pl: company?.projektleitungImEinsatzplan === true,
     leitung: company?.leitungImEinsatzplan === true,
     abo: company?.kalenderAboErlaubt === true,
+    kundenname: company?.pushKundenname === true,
   };
-  const wochenplanGeaendert = !gleich({ alle: wochenplanFuerAlle, pl: plImPlan, leitung: leitungImPlan, abo: kalenderAbo }, wochenplanGespeichert);
+  const wochenplanGeaendert = !gleich(
+    { alle: wochenplanFuerAlle, pl: plImPlan, leitung: leitungImPlan, abo: kalenderAbo, kundenname: pushKundenname },
+    wochenplanGespeichert,
+  );
   const wochenplanVerwerfen = () => {
     setWochenplanFuerAlle(wochenplanGespeichert.alle);
     setPlImPlan(wochenplanGespeichert.pl);
     setLeitungImPlan(wochenplanGespeichert.leitung);
     setKalenderAbo(wochenplanGespeichert.abo);
+    setPushKundenname(wochenplanGespeichert.kundenname);
   };
   const dezemberGespeichert = company?.dezemberHalbtage !== false;
   const urlaubsjahrGespeichert = {
@@ -1362,7 +1370,10 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             Betrieb fährt der Chef mit. Mit dem Kalender-Abo holt sich jede Person unter „Mein
             Einsatzplan“ einen geheimen Link für Google, Apple oder Outlook; dort stehen dann
             Kundenname, Adresse und Ansprechpartner der Einsätze — beim Kalenderdienst der
-            Person. Ausschalten beendet alle Abos sofort.
+            Person. Ausschalten beendet alle Abos sofort. Die Meldung „Dein Einsatzplan hat sich
+            geändert“ nennt Uhrzeit, Baustellennummer und Ort; den Kundennamen nur, wenn er hier
+            eingeschaltet ist — er steht dann auch auf dem gesperrten Bildschirm. Empfehlung: aus,
+            oder am Telefon „Inhalte auf dem Sperrbildschirm verbergen“ einstellen.
           </>
         }
       >
@@ -1392,6 +1403,13 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           label="Mitarbeiter dürfen ihren Einsatzplan als Kalender abonnieren"
           an={kalenderAbo}
           onChange={(wert) => setKalenderAbo(wert)}
+        />
+        <Schalter
+          id="pushKundenname"
+          label="Kundennamen in Push-Meldungen zeigen"
+          beschreibung="Der Name steht dann auch auf dem gesperrten Bildschirm."
+          an={pushKundenname}
+          onChange={(wert) => setPushKundenname(wert)}
         />
         </div>
         {fehlerBei('wochenplan')}
