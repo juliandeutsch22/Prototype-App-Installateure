@@ -51,8 +51,8 @@ const betrieb = { name: 'Perl Installationen GmbH' };
  * Der Textstrom des PDFs. jsPDF schreibt die Zeichenbefehle unkomprimiert;
  * jedes gezeichnete Wort steht als eigener Befehl darin.
  */
-async function text(schein: WorkSheet): Promise<string> {
-  const blob = await buildWorkSheetPdf(schein, betrieb);
+async function text(schein: WorkSheet, geraeteKopie?: { grund: string }): Promise<string> {
+  const blob = await buildWorkSheetPdf(schein, betrieb, geraeteKopie);
   // jsdom kennt `Blob.arrayBuffer()` in dieser Fassung noch nicht; der
   // FileReader ist der Weg, den auch der Browser dieser Baujahre geht.
   return await new Promise<string>((fertig, fehler) => {
@@ -158,5 +158,38 @@ describe('Unterschrift ohne Bild (aus einer Liste)', () => {
 
   it('mit Bild wie bisher', async () => {
     await expect(buildWorkSheetPdf(unterschrieben('data:image/png;base64,iVBORw0KGgo='), betrieb)).resolves.toBeInstanceOf(Blob);
+  });
+});
+
+/*
+  P-1 (Durchsicht 23.11.2026): ein Schein, der beim Server nicht angekommen
+  ist, lässt sich als PDF ausgeben — als Kopie vom Gerät, deutlich so
+  gekennzeichnet, mit dem Grund. GEGENPROBE: ohne `geraeteKopie` in
+  `buildWorkSheetPdf` stünde „Elektronisch unterschrieben“ im Fuss.
+*/
+describe('Kopie vom Gerät (nicht angekommen)', () => {
+  const vorOrt: WorkSheet = {
+    ...basis,
+    status: 'Unterschrieben',
+    unterschriften: {
+      monteur: { name: 'Max Mustermann', bild: 'data:kaputt', geraetZeit: 1 },
+      kunde: { name: 'Frau Huber', bild: 'data:kaputt', geraetZeit: 1 },
+    },
+  };
+
+  it('sagt, was sie ist, nennt den Grund und behauptet keine elektronische Unterschrift', async () => {
+    const s = await text(vorOrt, { grund: 'Ein Schein im Zustand Verworfen' });
+    expect(s).toContain('NICHT ANGEKOMMEN');
+    expect(s).toContain('Ein Schein im Zustand Verworfen');
+    expect(s).not.toContain('Elektronisch unterschrieben');
+    expect(s).not.toContain('Prüfsumme wird nach der Übertragung');
+    // Die Unterschriften vor Ort stehen darauf.
+    expect(s).toContain('Kunde: Frau Huber');
+  });
+
+  it('bleibt gleich: ohne Kopie-Angabe trägt der unterschriebene Schein seinen gewohnten Fuss', async () => {
+    const s = await text(vorOrt);
+    expect(s).toContain('Elektronisch unterschrieben');
+    expect(s).not.toContain('NICHT ANGEKOMMEN');
   });
 });

@@ -460,7 +460,8 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
 function leitungHeute(d: StartDaten, u: Umfeld): HeuteArt {
   if (!u.darf(ZIEL.tag(u.heute))) return null;
   const da = (d.heuteBetrieb ?? []).some((b) => !b.unbesetzt);
-  return da || (d.abwesendHeute ?? []).length ? { art: 'leitung' } : null;
+  // Kamen die Abwesenheiten nicht, sagt die Karte es — auch an einem Tag ohne Einsatz (P-5).
+  return da || (d.abwesendHeute ?? []).length || d.abwesenheitUnklar ? { art: 'leitung' } : null;
 }
 
 function baustellenKennzahlen(d: StartDaten, u: Umfeld, mitAuslastung: boolean): Kennzahl[] {

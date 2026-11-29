@@ -5,6 +5,7 @@ export const beiAenderung = () => () => {};
 export const anmelden = async () => {};
 export const abmelden = async () => {};
 export const sitzungAnderswoBeendet = async () => false;
+export const sitzungBeendetGrund = async () => null;
 export const passwortZuruecksetzen = async () => {};
 export const passwortHilfeAnfragen = async () => {};
 export const passwortSetzen = async () => {};

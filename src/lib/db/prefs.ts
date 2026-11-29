@@ -44,3 +44,8 @@ export function addPushToken(
 export function removePushToken(uid: string, token: string): Promise<void> {
   return pg.removePushToken(uid, token);
 }
+
+/** Siehe `pg.pushAndereGeraeteAbmelden` (S-2). */
+export function pushAndereGeraeteAbmelden(behalten: string | null): Promise<void> {
+  return pg.pushAndereGeraeteAbmelden(behalten);
+}

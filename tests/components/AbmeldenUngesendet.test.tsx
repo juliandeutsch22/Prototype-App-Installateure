@@ -36,6 +36,15 @@ vi.mock('@/lib/db/pg/ohneEmpfang', () => ({
   offeneVormerkungen: (uid?: string) => offeneVormerkungen(uid),
 }));
 
+/*
+  P-1 (Durchsicht 23.11.2026): nicht angekommene Scheine samt Unterschriften
+  bleiben nach dem Abmelden auf dem Gerät — dieselbe Nachfrage wie fürs Fach.
+*/
+const gesichertAnzahl = vi.fn<(a0: string) => Promise<number>>(async () => 0);
+vi.mock('@/lib/scheinSicherung', () => ({
+  gesichertAnzahl: (uid: string) => gesichertAnzahl(uid),
+}));
+
 const { default: Layout } = await import('@/app/Layout');
 
 function zeige() {
@@ -55,6 +64,7 @@ function seitenleiste() {
 beforeEach(() => {
   signOut.mockClear();
   offeneVormerkungen.mockReset().mockResolvedValue(0);
+  gesichertAnzahl.mockReset().mockResolvedValue(0);
 });
 
 describe('Abmelden mit ungesendeten Buchungen', () => {
@@ -87,5 +97,36 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trotzdem abmelden' }),
     );
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+});
+
+/*
+  GEGENPROBE (gesehen): ohne `gesichertAnzahl` in `Layout.abmelden` meldet
+  der Knopf sofort ab — der erste Fall unten ist dann rot.
+*/
+describe('Abmelden mit nicht angekommenen Scheinen (P-1)', () => {
+  it('fragt nach, solange ein gesicherter Schein dieses Kontos auf dem Gerät liegt', async () => {
+    gesichertAnzahl.mockResolvedValue(1);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Ein Handwerksschein, den der Server nicht angenommen hat, liegt samt Unterschriften auf diesem Gerät');
+    expect(dialog).not.toHaveTextContent('ungesendet');
+    expect(signOut).not.toHaveBeenCalled();
+    expect(gesichertAnzahl).toHaveBeenCalledWith('m1');
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Trotzdem abmelden' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it('nennt beides, wenn auch Vorgänge im Fach liegen', async () => {
+    offeneVormerkungen.mockResolvedValue(1);
+    gesichertAnzahl.mockResolvedValue(2);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Ein Vorgang liegt noch ungesendet');
+    expect(dialog).toHaveTextContent('2 Handwerksscheine, die der Server nicht angenommen hat, liegen');
   });
 });

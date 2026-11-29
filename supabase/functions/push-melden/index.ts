@@ -170,6 +170,8 @@ interface Ereignis {
   zeile?: Record<string, unknown>;
   /** Wer es ausgelöst hat — beim nachträglichen „eilig“ und beim Notfall (V8). */
   von?: string | null;
+  /** Eine Krankmeldung, deren Zeitraum die Person selbst geändert hat (Z-4). */
+  geaendert?: boolean;
 }
 
 /** Materialanforderungen: neu, abholbereit, Eilzustellung, storniert. */
@@ -324,7 +326,8 @@ async function auftraegeAbwesenheit(ereignis: Ereignis): Promise<Auftrag[] | nul
   }
   if (ereignis.art === 'krank') {
     return [{
-      art: 'notifyAbwesenheit', uids: empfaengerKrankmeldung(leute, a.userId), meldung: textKrankmeldung(a, kennung),
+      art: 'notifyAbwesenheit', uids: empfaengerKrankmeldung(leute, a.userId),
+      meldung: textKrankmeldung(a, kennung, ereignis.geaendert === true),
     }];
   }
   return null;

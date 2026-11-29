@@ -307,6 +307,8 @@ export default function DashboardView() {
           heute={heute}
           abwesend={data.abwesendHeute ?? []}
           tag={data.heuteBetrieb ?? []}
+          abwesenheitUnklar={!!data.abwesenheitUnklar}
+          onErneut={() => void abfrage.refetch()}
           vorschau={user ? {
             betrieb: user.companyId,
             projekte: data.projekte ?? [],

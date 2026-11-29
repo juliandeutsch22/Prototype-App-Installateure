@@ -194,6 +194,19 @@ vi.mock('@/features/time/zeitsitzungStand', () => ({
   useZeitsitzung: () => ({ laeuft: laufenderTag }),
 }));
 
+/*
+  P-1 (Durchsicht 23.11.2026): ein Schein aus „Nicht angekommen“, gesichert
+  auf dem Gerät. Ab Werk keiner — dann ändert sich an den übrigen Fällen nichts.
+*/
+let gesichertWert: import('@/lib/scheinSicherung').GesicherterSchein | undefined;
+const gesichertEntfernen = vi.fn(async () => undefined);
+vi.mock('@/lib/scheinSicherung', async (original) => ({
+  ...(await original<typeof import('@/lib/scheinSicherung')>()),
+  gesicherterSchein: async (uid: string, kennung: string) =>
+    (gesichertWert && gesichertWert.uid === uid && gesichertWert.kennung === kennung ? gesichertWert : undefined),
+  gesichertEntfernen: () => gesichertEntfernen(),
+}));
+
 const { default: WorkSheetView } = await import('@/features/worksheets/WorkSheetView');
 
 /** Beide Unterschriften setzen — der Doppelgänger oben macht daraus einen Klick. */
@@ -244,6 +257,8 @@ beforeEach(() => {
   getWorkSheet.mockReset().mockImplementation(async () => entwurf);
   scheinWartet.mockReset().mockResolvedValue(undefined);
   entwurf = undefined;
+  gesichertWert = undefined;
+  gesichertEntfernen.mockClear();
   bestehendeScheine = [];
   listWorkSheetsForProject.mockClear();
   felderEingehaengt = 0;
@@ -2408,5 +2423,80 @@ describe('Zweiter Schein am selben Tag (P5)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
     await waitFor(() => expect(updateWorkSheetDraft).toHaveBeenCalled());
     expect(updateWorkSheetDraft.mock.calls[0][1].zeiten).toEqual([nachmittag, spaeter]);
+  });
+});
+
+/*
+  P-1 (Durchsicht 23.11.2026): „Entwurf wieder aufnehmen“ aus „Nicht
+  angekommen“ öffnet den Schein unter der alten Kennung mit dem Inhalt vom
+  Gerät; die Unterschriften gehen nicht mit — es wird neu unterschrieben.
+  Die Sicherung geht erst vom Gerät, wenn wieder gespeichert ist.
+  GEGENPROBE (gesehen): ohne das Laden der Sicherung in `WorkSheetView`
+  stehen Material und Notiz des Servers da, kein Hinweis, und die Sicherung
+  bleibt — alle drei Fälle rot.
+*/
+describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
+  const amServer = {
+    id: 'g1', companyId: 'perl', projectNumber: 'B-001', customerId: 'k1', customerName: 'Familie Huber',
+    address: 'Hauptstraße 12', datum: heute, status: 'Entwurf', abrechnung: 'Regie',
+    zeiten: [{ datum: heute, mitarbeiter: 'Max Mustermann', minuten: 300 }],
+    material: [], notizen: 'alt vom Server', erstelltVonUid: 'm1', erstelltVonName: 'Max Mustermann',
+  } as unknown as WorkSheet & { id: string };
+  const sicherung = () => ({
+    schluessel: 'm1|g1', kennung: 'g1', uid: 'm1', grund: 'Ein Schein im Zustand Verworfen lässt sich nicht mehr ändern',
+    gesichertAm: Date.now(),
+    vorgaenge: [
+      {
+        folge: 1, zeile: 'g1', tabelle: 'work_sheets', art: 'aufruf' as const, versuche: 0, angelegt: 1, uid: 'm1',
+        daten: { funktion: 'schein_speichern', parameter: {
+          p_id: 'g1', p_kopf: { project_number: 'B-001', customer_name: 'Familie Huber', datum: heute, notizen: 'im Keller nachgetragen' },
+          p_zeiten: [{ datum: heute, mitarbeiter: 'Max Mustermann', minuten: 300 }],
+          p_material: [{ name: 'Eckventil 1/2 Zoll', menge: 3, einheit: 'Stk' }], p_fotos: null,
+        } },
+      },
+      {
+        folge: 2, zeile: 'g1', tabelle: 'work_sheets', art: 'aufruf' as const, versuche: 0, angelegt: 2, uid: 'm1',
+        daten: { funktion: 'schein_unterschreiben', parameter: {
+          p_id: 'g1', p_monteur: { name: 'Max', bild: 'data:x', geraetZeit: 1 }, p_kunde: { name: 'Frau Huber', bild: 'data:y', geraetZeit: 1 },
+        } },
+      },
+    ],
+  });
+
+  it('trägt den Inhalt vom Gerät und sagt, dass neu unterschrieben wird', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    expect(await screen.findByDisplayValue('im Keller nachgetragen')).toBeInTheDocument();
+    expect(screen.getByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Aus „Nicht angekommen“ wieder aufgenommen — bitte neu unterschreiben lassen/)).toBeInTheDocument();
+    // Die Unterschriften vom Gerät gehen nicht mit: der Abschluss braucht neue.
+    expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toBeDisabled();
+  });
+
+  it('nach dem Speichern unter der alten Kennung geht die Sicherung vom Gerät', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    expect(gesichertEntfernen).not.toHaveBeenCalled();
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(gesichertEntfernen).toHaveBeenCalledTimes(1));
+    expect(updateWorkSheetDraft.mock.calls[0][0]).toBe('g1');
+    expect(createWorkSheet).not.toHaveBeenCalled();
+  });
+
+  it('scheitert das Speichern, bleibt die Sicherung', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    updateWorkSheetDraft.mockRejectedValueOnce(new Error('Ein Schein im Zustand Verworfen lässt sich nicht mehr ändern'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    // Der Grund steht einmal im Hinweis, einmal als Fehler des Speicherns.
+    await waitFor(() => expect(screen.getAllByText(/Verworfen lässt sich nicht mehr ändern/).length).toBeGreaterThan(1));
+    expect(gesichertEntfernen).not.toHaveBeenCalled();
   });
 });

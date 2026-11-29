@@ -86,6 +86,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'anforderungen_laufend',
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
+  // N-P-3 (Durchsicht 23.11.2026): fragt nur, ob die Sitzung angemeldet ist.
+  'angemeldet_pruefen',
   'arbeitszeit_vorlauf',
   'artikel_vergleich',
   'artikel_verwendung',
@@ -126,6 +128,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'materialdeckung',
   'mein_zustand',
   'mein_zweiter_faktor',
+  // P-2 (Durchsicht 23.11.2026): die eigene Abwesenheit, ohne Schalter, bis 400 Tage.
+  'meine_abwesenheit',
   'monatsbilanzen_alle',
   'nachricht_meldung_erreicht_jemanden',
   'nachricht_meldungen',
