@@ -72,4 +72,22 @@ describe('Die Auslieferung', () => {
     expect(auftrag(lies('supabase-migrationen.yml'), 'app')).toMatch(bedingung);
     expect(auftrag(lies('deploy.yml'), 'deploy')).toMatch(bedingung);
   });
+
+  /*
+    JEDER PULL REQUEST WIRD GEBAUT, BEVOR ER NACH MAIN DARF (L-9, Durchsicht
+    23.11.2026). Der Bau ist mehr als ein Typlauf: an ihm hängen der
+    Leistungswächter, die Prüfung der eingebetteten Skripte und die der
+    Start-Bausteine. Gebaut wurde aber nur im Auftrag `deploy` — also erst auf
+    main, nachdem die Migrationen schon eingespielt waren. Ein Pull Request,
+    der nur `tailwind.config.js` ändert, war grün und brach danach die
+    Auslieferung ab. Auf main baut der Auftrag `deploy` selbst (mit den
+    Geheimnissen); deshalb hier nur bei Pull Requests, sonst baut main doppelt.
+  */
+  it('baut im Prüfauftrag jeden Pull Request, aber nicht noch einmal auf main', () => {
+    const test = auftrag(lies('deploy.yml'), 'test');
+    const schritt = test.match(/- name: Bauen[^\n]*\n(?:\s{8}.*\n?)+/);
+    expect(schritt, 'Im Auftrag `test` fehlt der Schritt „Bauen“').not.toBeNull();
+    expect(schritt![0]).toMatch(/^\s+if: github\.event_name == 'pull_request'\s*$/m);
+    expect(schritt![0]).toMatch(/^\s+run: npx vite build --config vite\.config\.ts\s*$/m);
+  });
 });

@@ -1,5 +1,5 @@
 {
-  "_warum": "Grenzen des Leistungswächters (vite.config.ts, leistungswaechter), gzip, gemessen nach Vites Nacharbeit. Stand 17.11.2026 nach L7: vor dem ersten Bild 264,7 KB in 5 Dateien, Einstieg 7,2 KB, größter eigener Baustein (gemeinsam) 90,7 KB, 234 Bausteine, schwerste Ansicht 123,5 KB in 63 Dateien; kein Baustein bindet den Einstieg ein — sonst benennt jede Änderung an einer Ansicht die halbe App um. Etwa 10 % Luft. Wer eine Grenze anhebt, nennt den Grund im Commit.",
+  "_warum": "Grenzen des Leistungswächters (vite.config.ts, leistungswaechter), gzip, gemessen nach Vites Nacharbeit. Stand 29.11.2026 (Durchsicht 23.11.2026, L-4; gemessen mit `npx vite build`): vor dem ersten Bild 274,9 KB in 5 Dateien, Einstieg 7,7 KB, größter eigener Baustein (gemeinsam) 97,6 KB, 254 Bausteine, schwerste Ansicht InvoicesView 131,0 KB in 63 Dateien, meiste Dateien je Ansicht 69 (DashboardView, BaustellenakteView); kein Baustein bindet den Einstieg ein — sonst benennt jede Änderung an einer Ansicht die halbe App um. Die Luft ist knapp: 6 Bausteine, 2,4 KB beim größten Baustein, 4 KB und 1 Datei je Ansicht. Die Grenzen sind bewusst NICHT angehoben; wer eine anhebt, nennt den Grund im Commit — sonst gilt sie für alle Ansichten.",
   "vorErstemBildKB": 290,
   "einstiegKB": 15,
   "bausteine": 260,
