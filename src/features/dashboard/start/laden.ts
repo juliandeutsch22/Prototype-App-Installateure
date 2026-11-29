@@ -32,7 +32,8 @@ import { listOpenOrders, listOwnOpenOrders } from '@/lib/db/materialOrders';
 import { listLagerPosten } from '@/lib/db/einkauf';
 import { materialdeckung } from '@/lib/db/materialdeckung';
 import { deckungJeEinsatz } from '@/features/assignments/materialDeckung';
-import { lagerListe, LOW_STOCK_THRESHOLD } from '@/lib/db/materials';
+import { lagerListe } from '@/lib/db/materials';
+import { knappGrenze } from '@/features/orders/lagerartikel';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { listGarantienEndenIn, listInvoicesByIds, scheineUnverrechnetStand, type GarantieRechnung } from '@/lib/db/invoices';
@@ -490,12 +491,12 @@ export async function lager(
   const [orders, posten, bestand] = await Promise.all([
     listOpenOrders(user.companyId),
     was.posten ? still(() => listLagerPosten(user.companyId), [] as EinkaufPosten[]) : Promise.resolve([]),
-    was.bestand ? knappeArtikel() : Promise.resolve(undefined),
+    was.bestand ? knappeArtikel(knappGrenze(k.company)) : Promise.resolve(undefined),
   ]);
   return { orders, lagerPosten: posten, knapp: bestand };
 }
 
-async function knappeArtikel(): Promise<KnappStand> {
+async function knappeArtikel(grenze: number | null): Promise<KnappStand> {
   /*
     Gerechnet in der Datenbank (Ladezeit 19.10.2026): dieselbe Regel wie die
     Lagerliste (`istKnapp` — unter der Mindestmenge, ohne Mindestmenge ab der
@@ -508,8 +509,9 @@ async function knappeArtikel(): Promise<KnappStand> {
     (`lager_knapp`, gewachsener Bestand: 192).
   */
   const [dringend, nachName] = await Promise.all([
-    lagerListe({ filter: 'knapp', reihenfolge: 'frei', anzahl: JE_ABSCHNITT, grenze: LOW_STOCK_THRESHOLD }),
-    lagerListe({ filter: 'knapp', reihenfolge: 'name', anzahl: 1, grenze: LOW_STOCK_THRESHOLD }),
+    // „Knapp ohne Mindestmenge“ des Betriebs (M-15) — dieselbe Zahl wie im Lager.
+    lagerListe({ filter: 'knapp', reihenfolge: 'frei', anzahl: JE_ABSCHNITT, grenze }),
+    lagerListe({ filter: 'knapp', reihenfolge: 'name', anzahl: 1, grenze }),
   ]);
   return {
     anzahl: dringend.treffer,

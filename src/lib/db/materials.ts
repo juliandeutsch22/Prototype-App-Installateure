@@ -20,7 +20,12 @@ export { KATALOG_GRENZE, katalogAbgeschnitten } from '@/lib/listengrenzen';
 export type NewMaterial = Pick<Material, 'name' | 'category' | 'stock' | 'articleNumber' | 'unit'>
   & Partial<Pick<Material, 'lagerartikel' | 'mindestmenge' | 'warengruppe' | 'verkaufspreis' | 'einkaufspreis'>>;
 
-/** Ab diesem Bestand gilt Material als knapp (Legacy markiert das rot). */
+/**
+ * Die Vorgabe für „knapp ohne Mindestmenge“: höchstens so viel frei. Seit
+ * M-15 (Durchsicht 23.11.2026) stellt jeder Betrieb die Zahl selbst ein
+ * (`companies.lager_knapp_grenze`, gelesen über `knappGrenze`); diese Zahl
+ * gilt nur, solange der Betrieb noch nicht geladen ist.
+ */
 export const LOW_STOCK_THRESHOLD = 5;
 
 export function subscribeMaterials(
@@ -173,6 +178,6 @@ export function lagerBeobachten(companyId: string, beiAenderung: () => void): ()
 }
 
 /** Die knappen Lagerartikel samt Freiem, aus der Datenbank — siehe `pg.lagerKnapp`. */
-export function lagerKnapp(grenze: number) {
+export function lagerKnapp(grenze: number | null) {
   return pg.lagerKnapp(grenze);
 }

@@ -1167,3 +1167,75 @@ describe('Lager — Reiter „Inventur“ (F14)', () => {
     expect(screen.getByRole('menuitem', { name: 'Inventur …' })).toBeInTheDocument();
   });
 });
+
+/*
+  M-13 (Durchsicht 23.11.2026, Paket 6): „Reserviert“ im Seitenkopf zählte
+  Meter, Stück und Kilo zu einer Zahl zusammen. Jetzt die Zahl der Artikel
+  mit Reserviertem, mit Sprung auf genau diese (Filter „reserviert“).
+  M-15: „knapp ohne Mindestmenge“ liest die Einstellung des Betriebs statt
+  der festen 5; „aus“ (leer) heißt: nur die Mindestmenge warnt.
+  Gegenprobe: am Stand davor stand „Reserviert 17“ ohne Sprung, und jede
+  Frage an `lager_liste` trug die Grenze 5 (rot).
+*/
+describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', () => {
+  function bestand() {
+    materialien = [
+      material({ id: 'a', name: 'Rohr', unit: 'm', stock: 50 }),
+      material({ id: 'b', name: 'Fitting', unit: 'Stk', stock: 10 }),
+      material({ id: 'c', name: 'Unberührt', unit: 'Stk', stock: 3 }),
+    ];
+    anforderungen = [
+      anforderung({ id: 'o1', materialId: 'a', quantity: 12.5 }),
+      anforderung({ id: 'o2', materialId: 'b', quantity: 4 }),
+    ];
+  }
+
+  it('zeigt die Zahl der Artikel und springt auf den Filter „reserviert“', async () => {
+    bestand();
+    zeige();
+    await screen.findByText('Unberührt');
+    const kachel = screen.getByText('Reserviert').closest('a, div')!;
+    expect(kachel).toHaveTextContent('2');
+    expect(kachel).not.toHaveTextContent('16,5');
+    await userEvent.click(screen.getByRole('link', { name: /Reserviert/ }));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?filter=reserviert');
+    expect(await screen.findByRole('button', { name: /^reserviert( \d+)?$/ })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.queryByText('Unberührt')).toBeNull());
+    expect(screen.getByText('Rohr')).toBeInTheDocument();
+    expect(screen.getByText('Fitting')).toBeInTheDocument();
+    expect(listeFragen.at(-1)?.filter).toBe('reserviert');
+  });
+
+  it('Gleichbleiben: ohne gewählten Filter steht „reserviert“ nicht unter den Segmenten', async () => {
+    bestand();
+    zeige();
+    await screen.findByText('Unberührt');
+    expect(screen.queryByRole('button', { name: /^reserviert/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^knapp/ })).toBeInTheDocument();
+  });
+
+  it('M-15: fragt mit der Grenze des Betriebs — „aus“ als leer, ohne Einstellung die Vorgabe 5', async () => {
+    bestand();
+    authWert = { ...VERWALTUNG, company: { ...VERWALTUNG.company, lagerKnappGrenze: 2 } as typeof VERWALTUNG.company };
+    const { unmount } = zeige();
+    await screen.findByText('Unberührt');
+    expect(listeFragen.every((f) => f.grenze === 2)).toBe(true);
+    unmount();
+
+    listeFragen.length = 0;
+    authWert = { ...VERWALTUNG, company: { ...VERWALTUNG.company, lagerKnappGrenze: null } as typeof VERWALTUNG.company };
+    const zweite = zeige();
+    await screen.findByText('Unberührt');
+    expect(listeFragen.every((f) => f.grenze === null)).toBe(true);
+    // „Unberührt“ (3 frei, ohne Mindestmenge) ist mit „aus“ nicht knapp.
+    expect(within(screen.getByText('Unberührt').closest('li')!).queryByText('knapp')).toBeNull();
+    zweite.unmount();
+
+    listeFragen.length = 0;
+    authWert = VERWALTUNG;
+    zeige();
+    await screen.findByText('Unberührt');
+    expect(listeFragen.every((f) => f.grenze === 5)).toBe(true);
+    expect(within(screen.getByText('Unberührt').closest('li')!).getByText('knapp')).toBeInTheDocument();
+  });
+});

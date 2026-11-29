@@ -36,5 +36,36 @@ begin
     end if;
     execute replace(quelle, alt_teil, neu_teil);
   end if;
+
+  -- 2. M-13: lager_liste — Zahl der Artikel mit Reserviertem und Filter „reserviert“.
+  quelle := pg_get_functiondef('public.lager_liste(text, uuid[], text, text, integer, numeric, uuid, uuid[])'::regprocedure);
+  if position('reserviert_artikel' in quelle) = 0 then
+    neu := quelle;
+    alt_teil := $t$if p_filter not in ('alle', 'knapp', 'fehlt') or$t$;
+    neu_teil := $t$if p_filter not in ('alle', 'knapp', 'fehlt', 'reserviert') or$t$;
+    if position(alt_teil in neu) = 0 then
+      raise exception 'lager_liste: Stelle der erlaubten Filter (M-13) fehlt';
+    end if;
+    neu := replace(neu, alt_teil, neu_teil);
+
+    alt_teil := $t$            or (p_filter = 'fehlt' and s.frei < 0))$t$;
+    neu_teil := $t$            or (p_filter = 'fehlt' and s.frei < 0)
+            -- M-13: was Anforderungen zugesagt ist oder auf Rüstlisten steht.
+            or (p_filter = 'reserviert' and s.zugesagt + s.geplant > 0))$t$;
+    if position(alt_teil in neu) = 0 then
+      raise exception 'lager_liste: Stelle der Filter (M-13) fehlt';
+    end if;
+    neu := replace(neu, alt_teil, neu_teil);
+
+    alt_teil := $t$    'reserviert', (select coalesce(sum(zugesagt + geplant), 0) from stand),$t$;
+    neu_teil := $t$    'reserviert', (select coalesce(sum(zugesagt + geplant), 0) from stand),
+    -- M-13: Meter, Stück und Kilo lassen sich nicht zusammenzählen — die Artikel schon.
+    'reserviert_artikel', (select count(*) from stand where zugesagt + geplant > 0),$t$;
+    if position(alt_teil in neu) = 0 then
+      raise exception 'lager_liste: Stelle der Zahlen (M-13) fehlt';
+    end if;
+    neu := replace(neu, alt_teil, neu_teil);
+    execute neu;
+  end if;
 end;
 $migration$;

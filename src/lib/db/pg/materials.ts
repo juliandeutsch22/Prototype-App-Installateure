@@ -503,7 +503,8 @@ function eindeutig(zeilen: WithId<Material>[]): WithId<Material>[] {
  * Seitenweise, weil auch die Antwort einer Funktion bei 1.000 Zeilen endet.
  */
 export async function lagerKnapp(
-  grenze: number,
+  /** Knapp ohne Mindestmenge ab höchstens so viel frei; `null`: aus (M-15). */
+  grenze: number | null,
   seite = SEITE,
 ): Promise<{ id: string; name: string; unit?: string; mindestmenge: number | null; frei: number }[]> {
   type Zeile = { id: string; name: string; unit: string | null; mindestmenge: number | string | null; frei: number | string };
@@ -546,7 +547,14 @@ export interface LagerListe {
   /** Knapp nach dem reinen Bestand (ohne Reserviertes) — für den Kopf des Katalogs. */
   knappBestand: number;
   fehlt: number;
+  /** Die Summe des Reservierten über alle Einheiten — nur noch für ältere Stände (M-13). */
   reserviert: number;
+  /**
+   * Wie viele Artikel etwas reserviert haben (M-13): Meter, Stück und Kilo
+   * lassen sich nicht zusammenzählen. `null`: die Datenbank kennt die Zahl
+   * noch nicht (ausgeliefert vor der Migration).
+   */
+  reserviertArtikel: number | null;
   warengruppen: string[];
 }
 
@@ -554,10 +562,11 @@ export interface LagerListeFrage {
   begriff?: string;
   /** Kennungen, die die Suche über Nummern der Großhändler und die EAN fand. */
   treffer?: readonly string[];
-  filter?: 'alle' | 'knapp' | 'fehlt';
+  filter?: 'alle' | 'knapp' | 'fehlt' | 'reserviert';
   reihenfolge?: 'frei' | 'name';
   anzahl: number;
-  grenze: number;
+  /** Knapp ohne Mindestmenge ab höchstens so viel frei; `null`: aus (M-15). */
+  grenze: number | null;
   ort?: string | null;
   nur?: readonly string[] | null;
 }
@@ -600,6 +609,7 @@ export async function lagerListe(f: LagerListeFrage): Promise<LagerListe> {
     knappBestand: Number(d.knapp_bestand ?? 0),
     fehlt: Number(d.fehlt ?? 0),
     reserviert: Number(d.reserviert ?? 0),
+    reserviertArtikel: d.reserviert_artikel == null ? null : Number(d.reserviert_artikel),
     warengruppen: (d.warengruppen ?? []) as string[],
   };
 }

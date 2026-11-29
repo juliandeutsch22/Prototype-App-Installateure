@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
-import { imLager, istKnapp } from './lagerartikel';
+import { imLager, istKnapp, knappGrenze } from './lagerartikel';
 import { aufschlagFuer, verkaufspreisVorschlag } from '@/lib/aufschlag';
 import { useAuth } from '@/app/AuthContext';
 import { darfEinkaufSehen, darfKatalogEinspielen } from '@/lib/permissions';
@@ -14,7 +14,6 @@ import {
   artikelVerwendung,
   artikelAuslaufen,
   artikelEinheitAendern,
-  LOW_STOCK_THRESHOLD,
   type ArtikelVerwendung,
   type EinheitWechsel,
 } from '@/lib/db/materials';
@@ -553,7 +552,7 @@ export default function MaterialCatalog({
             <List>
               {visible.map((m) => {
                 const lager = imLager(m);
-                const low = lager && istKnapp(m.stock ?? 0, m, LOW_STOCK_THRESHOLD);
+                const low = lager && istKnapp(m.stock ?? 0, m, knappGrenze(company));
                 return (
                   <ListRow
                     key={m.id}

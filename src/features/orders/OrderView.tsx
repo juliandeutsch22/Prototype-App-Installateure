@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import Adressfilter from '@/components/Adressfilter';
-import { katalogSeite, katalogBeobachten, katalogNachIds, LOW_STOCK_THRESHOLD, lagerFrei, type LagerStand } from '@/lib/db/materials';
+import { katalogSeite, katalogBeobachten, katalogNachIds, lagerFrei, type LagerStand } from '@/lib/db/materials';
 import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import { Bereit, Wert } from '@/components/Wert';
-import { imLager, istKnapp } from './lagerartikel';
+import { imLager, istKnapp, knappGrenze } from './lagerartikel';
 import {
   createMaterialOrderOhneEmpfang,
   subscribeOwnOrders,
@@ -95,7 +95,9 @@ function cartKey(companyId: string, uid: string) {
 const EIGENE_ANFORDERUNGEN = 100;
 
 export default function OrderView() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
+  /** „Knapp ohne Mindestmenge“ des Betriebs (M-15); `null`: aus. */
+  const grenze = knappGrenze(company);
   const toast = useToast();
   /*
     STAND AUS DER ADRESSE (Startseite, Nachtest 01.10.2026): „Material
@@ -673,7 +675,7 @@ export default function OrderView() {
                 const verfuegbar = frei?.get(m.id)?.frei ?? m.stock ?? 0;
                 // Nur im Katalog (M30): kein Regalbestand — das Büro bestellt ihn.
                 const lager = imLager(m);
-                const low = lager && istKnapp(verfuegbar, m, LOW_STOCK_THRESHOLD);
+                const low = lager && istKnapp(verfuegbar, m, grenze);
                 const inListe = cart.reduce((s, l) => (l.materialId === m.id ? s + l.quantity : s), 0);
                 const imKorb = cart.find((l) => passtZurZeile(l, m.id))?.quantity ?? 0;
                 return (
