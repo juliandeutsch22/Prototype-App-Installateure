@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import type { TimeEntry } from '@/types';
 
 
@@ -99,8 +100,8 @@ describe('Durchstich 3: vom Angebot bis zur Nachkalkulation', () => {
 
     // 4. Die Buchhaltung verrechnet.
     clientEinreichen(buch.client);
-    await rechnungenDb.createInvoice(BETRIEB, {
-      invoiceNumber: 'RE-2026-0001',
+    // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+    await rechnungAnlegen(BETRIEB, {
       projectNumber: BAUSTELLE,
       customerName: 'Familie Huber',
       address: 'Hauptplatz 1, 8200 Gleisdorf',

@@ -85,7 +85,7 @@ import { geltenderSatz, pruefeReverseCharge } from './reverseCharge';
 import { istUnternehmerKunde, uidFehler, uidNormalisieren } from '@/lib/uid';
 import { pruefeEmpfaengerUid } from './empfaengerUid';
 import {
-  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, INVOICE_DEFAULTS,
+  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten, INVOICE_DEFAULTS,
   type AssembledInvoice,
 } from './assemble';
 import {
@@ -101,7 +101,7 @@ import {
 import { anschriftZerlegen } from './ebinterface';
 import { wartungenDerBaustelle } from '@/lib/db/wartungen';
 import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler, anzahlungVorschau } from './anzahlung';
-import { listQuotesForProject } from '@/lib/db/quotes';
+import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
 import { todayStr, localDateStr, fmtDauer, tageWort } from '@/lib/time';
@@ -1728,7 +1728,8 @@ export default function InvoicesView() {
           Arten. Die Datenbank weist den Fall ebenso ab.
         */
         const [angebote, derBaustelle] = await Promise.all([
-          baustelle?.id ? listQuotesForProject(user.companyId, baustelle.id) : Promise.resolve([]),
+          // Nur die angenommenen, aber alle (A-4): sie tragen den Betrag der Anzahlung.
+          baustelle?.id ? listAngenommeneFuerProjekt(user.companyId, baustelle.id) : Promise.resolve([]),
           listInvoicesForProject(user.companyId, projectNumber).catch(() => null),
         ]);
         if (!derBaustelle) {
@@ -1910,7 +1911,8 @@ export default function InvoicesView() {
       if (nachAngebot) {
         const einheitspreis = baustelle.billingMode === 'Einheitspreis';
         const angebote = baustelle.id
-          ? await listQuotesForProject(user.companyId, baustelle.id)
+          // Alle angenommenen (A-4): vorher höchstens 20 Angebote, ein Nachtrag konnte still fehlen.
+          ? await listAngenommeneFuerProjekt(user.companyId, baustelle.id)
           : [];
         const schon = art === 'teil' ? null : pauschaleVerrechnetMit(derBaustelle, projectNumber);
         if (schon) {
@@ -2509,7 +2511,15 @@ export default function InvoicesView() {
             praefix: vorsaetze.rechnung,
             desired: vonHand ? typedSeq : undefined,
             versuch: versuchDiesesAusstellens.kennung,
-          });
+          },
+          /*
+            G-5: die Minuten je Zeitbuchung, wie diese Vorschau sie sah. Hat
+            jemand eine Buchung inzwischen geändert, weist die Datenbank ab,
+            statt die alte Dauer zu verrechnen und die neue zu sperren. Beim
+            Ersatz (oben) nicht nötig: die Buchungen der alten Rechnung sind
+            bis zu ihrem Storno gesperrt.
+          */
+          zeitbuchungenMinuten(preview.linkedEntries, preview.entries));
       const ersetzt = ersatz?.alt;
 
       // Ab jetzt steht die Rechnung. PDF-Ausgabe ist ein unabhängiger Folgeschritt.
@@ -3036,7 +3046,10 @@ export default function InvoicesView() {
     angeboten. Ein schon gesetzter Haken fällt mit heraus, wenn jemand
     „Bauleistung" danach umstellt.
   */
-  const steuer = useMemo(() => nachSteuer(abzugsfaehig, reverseCharge), [abzugsfaehig, reverseCharge]);
+  const steuer = useMemo(
+    () => nachSteuer(abzugsfaehig, reverseCharge, { dieser: satz, ohneAngabe: betriebSaetze.vatRate }),
+    [abzugsfaehig, reverseCharge, satz, betriebSaetze],
+  );
   /*
     BEI DER SCHLUSSRECHNUNG KEIN HÄKCHEN, SONDERN PFLICHT (Testbericht
     30.09.2026, K2). Anzahlungen und Teilrechnungen werden abgezogen, ohne
@@ -5066,6 +5079,17 @@ export default function InvoicesView() {
                   ausgestellt: {steuer.andere.map((r) => r.invoiceNumber).join(', ')}. Anzahlung und
                   Schlussrechnung brauchen dieselbe Steuerbehandlung — sonst stimmt die abgezogene
                   Umsatzsteuer nicht. Das gehört mit der Kanzlei berichtigt.
+                </p>
+              )}
+              {!abzugFehler && steuer.andererSatz.length > 0 && (
+                <p className="mt-3 text-meta text-warning" role="status">
+                  Nicht abziehbar, weil mit anderem Steuersatz ausgestellt:{' '}
+                  {steuer.andererSatz
+                    .map((r) => `${r.invoiceNumber} (${Math.round((r.vatRate ?? betriebSaetze.vatRate) * 100)} %)`)
+                    .join(', ')}
+                  ; diese Rechnung {Math.round(satz * 100)} %. Anzahlung und Schlussrechnung brauchen denselben
+                  Steuersatz — sonst stimmt die abgezogene Umsatzsteuer nicht. Das gehört mit der Kanzlei
+                  berichtigt.
                 </p>
               )}
               {summen?.gutschrift && (

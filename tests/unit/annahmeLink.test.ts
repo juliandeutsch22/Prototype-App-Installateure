@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  ANNAHME_PFAD, annahmeAdresse, annahmeMail, spaetestensGueltigBis, vorgabeGueltigBis,
+  ANNAHME_PFAD, annahmeAdresse, annahmeMail, linkZustandText, spaetestensGueltigBis, vorgabeGueltigBis,
 } from '@/features/quotes/annahmeLink';
+import type { AngebotLink } from '@/lib/db/pg/angebotLinks';
 import {
   NAME_MAX, SCHLUESSEL_FORM, UNTERSCHRIFT_MAX, ablehnungFehler, annahmeFehler, zeichen,
 } from '@shared/angebotLink';
@@ -122,5 +123,26 @@ describe('Zustände für die Seite des Kunden (shared/angebotLink.ts)', () => {
     expect([...KUNDEN_ZUSTAENDE]).toEqual(['offen', 'angenommen', 'abgelehnt', 'neuere_fassung']);
     for (const z of KUNDEN_ZUSTAENDE) expect(istKundenZustand(z)).toBe(true);
     for (const z of ['widerrufen', 'gegenstandslos', 'geaendert', 'abgelaufen', '', null, 3]) expect(istKundenZustand(z)).toBe(false);
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, A-3: gilt ein Link nicht mehr, weil das Angebot der
+  Baustelle eines anderen Kunden zugeordnet ist, steht der Grund in der Akte.
+*/
+describe('Der Zustand fürs Büro (A-3)', () => {
+  const link = (teil: Partial<AngebotLink>): AngebotLink => ({
+    id: 'l', quoteId: 'q', abrechnung: 'Regie', praefix: 'PR', gueltigBis: '2026-12-01', schnappschussHash: 'x',
+    erzeugtAm: 0, geoeffnetAnzahl: 0, zustand: 'gegenstandslos', ...teil,
+  });
+
+  it('nennt die Baustelle des anderen Kunden und den Weg', () => {
+    expect(linkZustandText(link({ fremdeBaustelle: { nummer: 'PR-2026-0001', kunde: 'Hausverwaltung Nord' } })))
+      .toMatch(/Baustelle PR-2026-0001 von Hausverwaltung Nord zugeordnet, einem anderen Kunden\. Die Zuordnung im Entwurf lösen/);
+  });
+
+  it('bleibt gleich: ohne diesen Grund der bisherige Satz', () => {
+    expect(linkZustandText(link({}))).toBe('Gilt nicht mehr — das Angebot ist nicht mehr versendet oder eine andere Fassung ist angenommen');
+    expect(linkZustandText(link({ fremdeBaustelle: null }))).toMatch(/nicht mehr versendet/);
   });
 });

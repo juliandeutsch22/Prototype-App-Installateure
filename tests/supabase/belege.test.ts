@@ -251,9 +251,10 @@ describe('Die Rechnung', () => {
       `invoice_lines` — genau der Weg, auf dem eine verschickte Rechnung
       nachträglich eine Zeile dazubekam. Er ist jetzt zu.
     */
-    const { data: id, error: angelegt } = await buch.client.rpc('rechnung_anlegen', {
+    // Seit N-G-1 über `rechnung_ausstellen` — eine frei gewählte Nummer nimmt `rechnung_anlegen` nicht mehr an.
+    const { data: ergebnis, error: angelegt } = await buch.client.rpc('rechnung_ausstellen', {
       p_kopf: {
-        invoice_number: 'RE-2026-0013', project_number: '2026-100',
+        project_number: '2026-100',
         address: 'Hauptplatz 1, 8200 Gleisdorf',
         customer_name: 'Familie Berger', invoice_date: '2026-04-10', leistung_von: '2026-04-10', leistung_bis: '2026-04-10', due_date: '2026-05-10',
         total_netto: 600, total_vat: 120, total_brutto: 720, vat_rate: 0.2,
@@ -261,8 +262,11 @@ describe('Die Rechnung', () => {
       },
       p_positionen: [{ label: 'Facharbeit', qty: 8, unit: 'Std', unit_price: 75, netto: 600 }],
       p_belege: {},
+      p_praefix: 'RE',
+      p_datum_ausdruecklich: true,
     });
     expect(angelegt).toBeNull();
+    const id = (ergebnis as { id: string }).id;
 
     const dazu = await buch.client.from('invoice_lines').insert({
       company_id: 'belege', invoice_id: id, position: 1,

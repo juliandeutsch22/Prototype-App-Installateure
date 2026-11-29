@@ -56,6 +56,12 @@ export interface AngebotLink {
   zustand: AngebotLinkZustand;
   /** Die Fassung, die nach dem Link entstand und ihn überholt (A4) — sonst leer. */
   neuereFassung?: string | null;
+  /**
+   * Die Baustelle eines anderen Kunden, der das Angebot zugeordnet ist
+   * (Durchsicht 23.11.2026, A-3) — dann gilt der Link nicht mehr, und die
+   * Akte sagt warum. Sonst leer.
+   */
+  fremdeBaustelle?: { nummer: string; kunde: string } | null;
 }
 
 /** Was beim Erzeugen zurückkommt — der Schlüssel im Klartext, das einzige Mal. */

@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAusgestellt } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
@@ -27,7 +28,8 @@ beforeAll(async () => {
 afterAll(() => clientEinreichen(null));
 afterEach(() => clientEinreichen(buch.client));
 
-let lfd = 7000;
+/** Die zuletzt gezogene Nummer — seit N-G-1 vergibt sie die Datenbank. */
+let letzte = '';
 let baustellenNr = 700;
 let baustelle = 'B-700';
 beforeEach(() => {
@@ -37,9 +39,7 @@ beforeEach(() => {
 
 /** Eine Rechnung über 1.200 € brutto, ohne Abzüge — die Baustelle hat keine Vorrechnung. */
 async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  const r = await rechnungAusgestellt(BETRIEB, {
     projectNumber: baustelle,
     customerName: 'Familie Huber',
     address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -53,6 +53,8 @@ async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<stri
     positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000, netto: 1000 }],
     ...extra,
   });
+  letzte = r.invoiceNumber;
+  return r.id;
 }
 
 const stornieren = (id: string) =>
@@ -61,7 +63,7 @@ const stornieren = (id: string) =>
 describe('Eine Schlussrechnung je Baustelle (M7)', () => {
   it('weist eine zweite gültige Schlussrechnung ab und nennt die erste', async () => {
     await anlegen({ art: 'schluss' });
-    const erste = `RE-${JAHR}-${lfd}`;
+    const erste = letzte;
     await expect(anlegen({ art: 'schluss' })).rejects.toThrow(new RegExp(`schon die Schlussrechnung ${erste}`));
   });
 

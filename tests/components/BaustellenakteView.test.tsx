@@ -161,8 +161,20 @@ vi.mock('@/lib/db/invoices', () => ({
   listInvoicesForProject: () => listInvoicesForProject(),
 }));
 
+/*
+  DIE ANGENOMMENEN VOLLSTÄNDIG (A-4): ohne eigene Liste die angenommenen aus
+  `angebote` — wie die Datenbank sie fände; `nurAngenommene` stellt den Fall
+  nach, dass das Hauptangebot nicht unter den jüngsten der Karte steht.
+*/
+let nurAngenommene: typeof angebote | null = null;
+const listAngenommeneFuerProjekt = vi.fn(async (_c: string, _p: string) => {
+  if (angeboteScheitern) throw new Error('kaputt');
+  return nurAngenommene ?? angebote.filter((q) => q.status === 'Angenommen');
+});
 vi.mock('@/lib/db/quotes', () => ({
+  ANGEBOTE_JE_BAUSTELLE: 20,
   listQuotesForProject: (c: string, p: string) => listQuotesForProject(c, p),
+  listAngenommeneFuerProjekt: (c: string, p: string) => listAngenommeneFuerProjekt(c, p),
 }));
 
 /* Der Auftragseingang, aus dem die Baustelle entstand (M02b) — ab Werk keiner. */
@@ -271,6 +283,8 @@ beforeEach(() => {
   hochgeladen.length = 0;
   geloescht.length = 0;
   listQuotesForProject.mockClear();
+  listAngenommeneFuerProjekt.mockClear();
+  nurAngenommene = null;
   ausEingang = null;
   ausEingangUeberAngebot = null;
   firma = undefined;
@@ -752,6 +766,35 @@ describe('Das Angebot hinter der Baustelle', () => {
     await bearbeite();
     await userEvent.selectOptions(await screen.findByLabelText(/Abrechnung/), 'Pauschal');
     expect(await within(screen.getByRole('dialog', { name: 'Baustelle bearbeiten' })).findByText(/legt das angenommene Angebot AN-2026-0007 fest/)).toBeInTheDocument();
+  });
+
+  /*
+    DURCHSICHT 23.11.2026, A-4: die Liste der Karte zeigt die jüngsten 20;
+    das Hauptangebot (das älteste) steht dann nicht darin. Pauschalhinweis
+    und Herkunft rechnen trotzdem mit ihm — aus der vollständigen Liste der
+    angenommenen —, und die Karte sagt, wo die älteren stehen.
+  */
+  it('Pauschalhinweis aus allen angenommenen, auch wenn das Hauptangebot nicht unter den jüngsten 20 steht (A-4)', async () => {
+    angebote = Array.from({ length: 20 }, (_, i) => ({
+      id: `n${i}`, quoteNumber: `AN-2026-${String(100 + i).padStart(4, '0')}`, status: 'Abgelehnt', totalNetto: 10, quoteDate: '2026-10-01',
+    }));
+    nurAngenommene = [{ id: 'q1', quoteNumber: 'AN-2026-0001', status: 'Angenommen', totalNetto: 7500, quoteDate: '2026-01-10' }];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Angebote' })).closest('section.karte') as HTMLElement;
+    expect(await within(karte).findByText(/Die jüngsten 20 — ältere findet die Suche in den Angeboten\./)).toBeInTheDocument();
+    expect(within(karte).queryByText(/AN-2026-0001/)).toBeNull();
+    await bearbeite();
+    await userEvent.selectOptions(await screen.findByLabelText(/Abrechnung/), 'Pauschal');
+    expect(await within(screen.getByRole('dialog', { name: 'Baustelle bearbeiten' })).findByText(/legt das angenommene Angebot AN-2026-0001 fest/)).toBeInTheDocument();
+    expect(listAngenommeneFuerProjekt).toHaveBeenCalledWith('perl', BAUSTELLE.id);
+  });
+
+  it('Gegenprobe: unter 20 Angeboten kein Satz zur Grenze', async () => {
+    angebote = [{ id: 'q7', quoteNumber: 'AN-2026-0007', status: 'Angenommen', totalNetto: 100 }];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Angebote' })).closest('section.karte') as HTMLElement;
+    await within(karte).findByText(/AN-2026-0007/);
+    expect(within(karte).queryByText(/Die jüngsten/)).toBeNull();
   });
 
   it('ohne angenommenes Angebot: sagt, dass der Preis in der Rechnung eingetragen wird (M14)', async () => {

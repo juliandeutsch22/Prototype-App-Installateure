@@ -709,7 +709,10 @@ function leerAlsNull(wert: string | undefined): string | null | undefined {
  * Ausstellen mit gezogener. Zwei Fassungen desselben Umbaus liefen beim
  * nächsten neuen Feld auseinander, und eine Rechnung verlöre es still.
  */
-function anlegeDaten(inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string }) {
+function anlegeDaten(
+  inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string },
+  zeitStand?: Record<string, number>,
+) {
   const {
     positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen, ...roh
   } = inv;
@@ -740,6 +743,13 @@ function anlegeDaten(inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: 
       discount_mode: discount?.mode ?? null,
       discount_value: discount?.value ?? null,
       discount_label: discount?.label ?? null,
+      /*
+        G-5: die Minuten je Zeitbuchung, wie die Vorschau sie sah — ein
+        eigener Schlüssel im Kopf, nie in `p_belege` (dort liest die
+        Datenbank jeden Schlüssel als Liste von Belegen; eine ältere
+        Datenbank übergeht ihn hier, statt abzubrechen).
+      */
+      ...(zeitStand && Object.keys(zeitStand).length > 0 ? { zeitbuchungen_minuten: zeitStand } : {}),
     },
     p_positionen: (positions ?? []).map((p) => objektAlsZeile(POSITIONEN, p)),
     p_belege: belege,
@@ -782,10 +792,12 @@ export async function rechnungAusstellen(
   companyId: string,
   inv: Omit<NewInvoice, 'invoiceNumber'>,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
+  /** G-5: Minuten je Zeitbuchung aus der Vorschau (`zeitbuchungenMinuten`) — die Datenbank vergleicht sie. */
+  zeitStand?: Record<string, number>,
 ): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
   void companyId;
   return ausstellenAufruf('rechnung_ausstellen', {
-    ...anlegeDaten(inv),
+    ...anlegeDaten(inv, zeitStand),
     p_praefix: nummer.praefix ?? PRAEFIX_VORGABE.rechnung,
     p_wunsch: nummer.desired ?? null,
     ...(nummer.datumAusdruecklich ? { p_datum_ausdruecklich: true } : {}),

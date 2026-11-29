@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { admin, betriebAnlegen, buchung, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice, Vorrechnung } from '@/types';
 
@@ -54,8 +55,8 @@ async function anlegen(
   betrieb = BETRIEB,
 ): Promise<string> {
   lfd += 1;
-  return rechnungen.createInvoice(betrieb, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(betrieb, {
     projectNumber: baustelle,
     customerName: 'Familie Huber',
     address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -115,6 +116,8 @@ async function schluss(
   return anlegen({
     art: 'schluss',
     vorrechnungen: abzuege,
+    // Die Positionen tragen die ganze Leistung — die Datenbank rechnet die Gesamtleistung daraus nach (G-16).
+    positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: g.netto, netto: g.netto }],
     totalNetto: REST.netto,
     totalVat: REST.vat,
     totalBrutto: REST.brutto,
@@ -390,6 +393,7 @@ describe('Die Rechnung muss aufgehen', () => {
         vorrechnungen: [abzug(anzahlung, nummer)],
         totalNetto: -200, totalVat: -40, totalBrutto: -240,
         gesamtNetto: 800, gesamtVat: 160, gesamtBrutto: 960,
+        positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 800, netto: 800 }],
       }),
     ).rejects.toThrow(/Gutschrift/);
   });
@@ -438,6 +442,7 @@ describe('Abzug nur von einer gültigen Rechnung mit derselben Steuer', () => {
         vorrechnungen: [abzug(anzahlung, nummer)],
         totalNetto: 1000, totalVat: -200, totalBrutto: 800,
         gesamtNetto: 2000, gesamtVat: 0, gesamtBrutto: 2000,
+        positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 2000, netto: 2000 }],
       }),
     ).rejects.toThrow(/dieselbe Steuerbehandlung/);
   });
@@ -457,6 +462,7 @@ describe('Abzug nur von einer gültigen Rechnung mit derselben Steuer', () => {
       vorrechnungen: [{ ...abzug(anzahlung, nummer), vat: 0, brutto: 1000 }],
       totalNetto: 1000, totalVat: 0, totalBrutto: 1000,
       gesamtNetto: 2000, gesamtVat: 0, gesamtBrutto: 2000,
+      positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 2000, netto: 2000 }],
     });
     expect((await lesen(id)).vorrechnungen).toHaveLength(1);
   });

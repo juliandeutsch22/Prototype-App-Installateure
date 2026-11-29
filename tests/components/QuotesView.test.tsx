@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -1635,5 +1635,69 @@ describe('Der nächste Schritt nach der Annahme (V4)', () => {
     await annehmenBestaetigt(nutzer);
     expect(await screen.findByText('Baustelle B-2026-0012 angelegt')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Einsatz planen' })).toBeInTheDocument();
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, A-3: ein Nachtrag behielt seine Baustelle, wenn im
+  Formular der Kunde gewechselt wurde, und die Suche bot Baustellen jedes
+  Kunden an. Über den Annahme-Link landete das Angebot dann an der Baustelle
+  eines anderen Kunden. Jetzt löst der Kundenwechsel den Nachtrag (mit einem
+  Satz), und eine fremde Baustelle lässt sich nicht wählen.
+*/
+describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
+  function zeichneMitBaustelle() {
+    return render(
+      <MemoryRouter initialEntries={['/quotes?baustelle=p9']}>
+        <ToastProvider>
+          <QuotesView />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+  }
+  beforeEach(() => {
+    kunden.push({ id: 'k2', companyId: 'perl', name: 'Familie Berger', address: 'Lindenweg 4' });
+  });
+  afterEach(() => {
+    kunden.splice(1);
+  });
+
+  it('Kundenwechsel löst den Nachtrag — mit einem Satz — und gespeichert wird ohne Baustelle', async () => {
+    const nutzer = userEvent.setup();
+    zeichneMitBaustelle();
+    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    expect(await screen.findByText('Nachtrag gelöst — PR-2026-0009 gehört zu Gemeinde Neudorf.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nachtrag zu PR-2026-0009/)).toBeNull();
+    await nutzer.type(screen.getAllByLabelText('Bezeichnung')[0], 'Heizkörper');
+    await nutzer.type(screen.getAllByLabelText('Menge')[0], '1');
+    await nutzer.type(screen.getAllByLabelText('Einzelpreis netto')[0], '480');
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(createQuote).toHaveBeenCalled());
+    const gespeichert = createQuote.mock.calls[createQuote.mock.calls.length - 1]?.[1] as Record<string, unknown>;
+    expect(gespeichert).toMatchObject({ customerId: 'k2' });
+    expect(gespeichert.projectNumber ?? null).toBeNull();
+  });
+
+  it('eine Baustelle eines anderen Kunden lässt sich nicht als Nachtrag wählen', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    await nutzer.click(screen.getByText(/^Weitere Angaben/));
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Nachtrag zu Baustelle (optional)' }), 'PR-2026');
+    await nutzer.click(await screen.findByText('Gemeinde Neudorf (PR-2026-0009)'));
+    expect(await screen.findByText('PR-2026-0009 gehört zu Gemeinde Neudorf — ein Nachtrag geht nur an eine Baustelle desselben Kunden.'))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Nachtrag zu PR-2026-0009/)).toBeNull();
+  });
+
+  it('bleibt gleich: derselbe Kunde behält den Nachtrag', async () => {
+    const nutzer = userEvent.setup();
+    zeichneMitBaustelle();
+    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nachtrag gelöst/)).toBeNull();
   });
 });
