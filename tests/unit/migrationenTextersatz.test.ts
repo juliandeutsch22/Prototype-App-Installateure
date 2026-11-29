@@ -52,6 +52,14 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       + 'Die Migration bleibt (Produktion wird nicht umgeschrieben); behoben in '
       + '20261130010000_urlaub_tage_nach_verlauf.sql. funktionMussEnthalten.ts hält urlaubstage_person fest.',
   },
+  {
+    funktion: 'public.rechnung_anlegen',
+    migration: '20261130030000_rechnung_haertung.sql',
+    grund:
+      'Paket 3 (G-5, G-6, G-16, N-G-1, N-G-2, N-G-4): Neufassung vom Endstand (pg_get_functiondef) nach dem Textersatz aus '
+      + '20261116060000; die Migration prüft am Ende selbst, dass ruest_position, material_je_ausgabe, erstellungsversuch und '
+      + 'leistungsnachweis erhalten sind, und funktionMussEnthalten.ts hält ruest_position und material_je_ausgabe fest.',
+  },
 ];
 
 interface Ereignis {
