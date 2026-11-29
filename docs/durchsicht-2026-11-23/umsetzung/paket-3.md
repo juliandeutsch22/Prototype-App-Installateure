@@ -126,7 +126,12 @@ Einspielen der Migration.
   Gesamtleistung, Satz als Anteil). Eine Erwartung in `rechnungsarten` („Betrag anders als
   auf der abgezogenen Rechnung“) mit in sich stimmigem, aber falschem Abzug, damit weiter der
   Auslöser antwortet.
-- Läufe: siehe Antwort; `abonnements.test.ts` „der Zeilenschutz, nicht der Kanalfilter“
+- Läufe (29.11.2026): `tsc` und `lint` grün; Einheitslauf 580 Dateien, 9.166 Prüfungen grün;
+  Datenbank: 84 Dateien (alle, die Rechnungen oder Angebote anlegen, samt `schema`) nach
+  beiden Migrationen 1.138 grün, 2 rot, beide nicht Paket 3: `abonnements.test.ts`
+  „der Zeilenschutz, nicht der Kanalfilter“ (Materialkanal) und `regeln.test.ts` „die
+  Verwaltung pflegt den Katalog vollständig“ (Einheitensperre eines anderen Pakets im
+  geteilten Stapel). `abonnements.test.ts` „der Zeilenschutz, nicht der Kanalfilter“
   (Materialkanal) war schon vor meiner Migration rot (Messlauf) — nicht Paket 3.
 
 ## Nicht gebaut / offen
