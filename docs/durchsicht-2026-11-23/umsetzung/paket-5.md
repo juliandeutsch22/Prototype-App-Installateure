@@ -174,6 +174,12 @@ Datei vermerkt).
   `freistellungen`, `urlaubKuerzen`, `arztbesuch`, `lehrlinge`, `sonderurlaubKontingent`,
   `einsatzUmplanen`, `einsatzFolgetage`, `einsatzFolgetageAendern`, `einsatzFassung`,
   `feiertageAlsMenge`, `kundenZusammenfuehren`.
+- **Letzter Datenbanklauf (44 Dateien, 29.11. abends): 541 grün, 3 rot — nicht aus diesem
+  Paket:** `wocheImZeitraffer` (2 Fälle: „Die Summen passen nicht zu den Positionen“ aus
+  `rechnung_anlegen` — im geteilten Stapel inzwischen von einem anderen Paket geändert; im
+  Lauf davor mit denselben Migrationen dieses Pakets grün) und `nachrichten` („das Abo
+  hört“: Echtzeit auf `nachrichten_teilnehmer`; dieses Paket ändert weder Tabelle, Regel
+  noch Veröffentlichung). Beim Zusammenführen auf dem vereinten Stand erneut laufen lassen.
 - **Bewusst angepasste Prüfmechanik (Erwartung unverändert):**
   `AuthZweiFaktorPflicht.test.tsx` ruft jetzt jeden 60-s-Takt (S-6 bringt einen zweiten);
   festgehalten bleibt: Pflichtrollen werden jede Minute nach dem Faktor gefragt, ein Monteur
