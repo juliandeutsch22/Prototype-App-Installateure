@@ -6,13 +6,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { createZahlung } from '@/lib/db/pg/zahlungen';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'ruecklass-a';
-const JAHR = new Date().getFullYear();
 let buch: Konto;
-let lfd = 7000;
 
 beforeAll(async () => {
   await betriebAnlegen(BETRIEB);
@@ -24,9 +23,8 @@ afterAll(() => clientEinreichen(null));
 
 /** 12.000 € brutto, Zahlungsziel am 31.08.2026 — lange vorbei. */
 async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-RL',
     customerName: 'Bauträger Nord',
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',

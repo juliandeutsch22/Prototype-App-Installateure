@@ -756,16 +756,13 @@ function anlegeDaten(
   };
 }
 
-/**
- * Eine Rechnung mit einer schon feststehenden Nummer anlegen — für
- * Übernahmen und Prüfungen. Die Ansicht stellt über `rechnungAusstellen` aus.
- */
-export async function createInvoice(companyId: string, inv: NewInvoice): Promise<string> {
-  void companyId;
-  const { data, error } = await derClient().rpc('rechnung_anlegen', anlegeDaten(inv));
-  if (error) throw new Error(error.message);
-  return String(data);
-}
+/*
+  `createInvoice` (eine Rechnung mit frei gewählter Nummer über
+  `rechnung_anlegen`) gibt es seit der Durchsicht vom 23.11.2026 (N-G-1)
+  nicht mehr: die Datenbank nimmt eine Nummer nur noch aus
+  `rechnung_ausstellen` an. Die App hatte den Weg nie benutzt; Prüfungen
+  stellen über `tests/supabase/rechnungFuerPruefung.ts` aus.
+*/
 
 /**
  * Eine Rechnung AUSSTELLEN: Nummer ziehen, Belege sperren, anlegen — in EINER

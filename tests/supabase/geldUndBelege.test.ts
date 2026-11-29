@@ -85,6 +85,8 @@ function schluss(abzuege: Vorrechnung[], extra: Partial<rechnungen.NewInvoice> =
     gesamtNetto: abzuege.length ? g.netto : undefined,
     gesamtVat: abzuege.length ? g.vat : undefined,
     gesamtBrutto: abzuege.length ? g.brutto : undefined,
+    // Die Positionen tragen die ganze Leistung (G-16).
+    positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: g.netto, netto: g.netto }],
     ...extra,
   });
 }
@@ -144,6 +146,7 @@ describe('K2 — die Schlussrechnung zieht ab, was auf der Baustelle schon verre
     const a = await abzugVon(anz);
     const teil = await anlegen({
       art: 'teil', vorrechnungen: [a], gesamtNetto: 1000 + a.netto, gesamtVat: 200 + a.vat, gesamtBrutto: 1200 + a.brutto,
+      positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000 + a.netto, netto: 1000 + a.netto }],
     });
     await expect(schluss([await abzugVon(teil)])).resolves.toBeTruthy();
   });

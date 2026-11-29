@@ -33,7 +33,6 @@ beforeAll(async () => {
 afterAll(() => clientEinreichen(null));
 afterEach(() => clientEinreichen(buch.client));
 
-let lfd = 2000;
 
 /*
   JEDER TEST AUF SEINER EIGENEN BAUSTELLE. Seit dem Testbericht vom 30.09.2026
@@ -54,7 +53,6 @@ async function anlegen(
   extra: Partial<rechnungen.NewInvoice> = {},
   betrieb = BETRIEB,
 ): Promise<string> {
-  lfd += 1;
   // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
   return rechnungAnlegen(betrieb, {
     projectNumber: baustelle,
@@ -345,8 +343,9 @@ describe('Der Abzug auf der Schlussrechnung', () => {
       Zahlendreher hier wäre einer für immer — und zwar einer, der genau um
       den vertippten Betrag zu wenig fordert.
     */
+    // In sich stimmig (100 + 20 = 120), aber nicht der Betrag der Anzahlung — sonst wiese schon G-16 ab.
     await expect(
-      schluss([{ ...abzug(anzahlung, nummer), netto: 100 }]),
+      schluss([{ ...abzug(anzahlung, nummer), netto: 100, vat: 20, brutto: 120 }]),
     ).rejects.toThrow(/stimmt nicht mit der abgezogenen Rechnung/);
   });
 });

@@ -116,3 +116,68 @@ describe('Ablehnung zurücknehmen', () => {
     expect((await setze(alt, 'Versendet')).error?.message).toMatch(/inzwischen die Fassung .* angenommen/);
   });
 });
+
+/*
+  DURCHSICHT 23.11.2026, A-14: stand die Angebotsseite noch auf „Versendet“,
+  während der Kunde über den Link annahm, setzte „Als abgelehnt markieren“
+  oder „Zurück in den Entwurf“ das angenommene Angebot zurück — die
+  Baustelle blieb mit Budget stehen, ohne Grund im Verlauf. Und die
+  Baustelle eines angenommenen Angebots ließ sich umhängen. Gegenprobe: ohne
+  `20261130031000_angebot_kunde_annahme.sql` gehen beide Fälle durch.
+*/
+describe('„Angenommen“ verlässt nur die Rücknahme (A-14)', () => {
+  async function angenommen(): Promise<{ id: string; baustelle: string }> {
+    const id = await angebot();
+    await setze(id, 'Versendet');
+    const { data, error } = await chefin.client.rpc('angebot_annehmen', { p_angebot: id, p_praefix: 'VS', p_abrechnung: 'Regie' });
+    if (error) throw new Error(error.message);
+    return { id, baustelle: String(data) };
+  }
+
+  it('„Als abgelehnt markieren“ und „Zurück in den Entwurf“ auf einem angenommenen Angebot: abgewiesen', async () => {
+    const { id, baustelle } = await angenommen();
+    for (const status of ['Abgelehnt', 'Entwurf', 'Versendet']) {
+      const { error } = await setze(id, status);
+      expect(error?.code, status).toBe('55000');
+      expect(error?.message).toMatch(/ist angenommen — das nimmt nur „Annahme zurücknehmen“ zurück/);
+    }
+    // Auch an der Tabelle vorbei (alte App, direkter Zugriff) nicht.
+    const direkt = await chefin.client.from('quotes').update({ status: 'Abgelehnt' }).eq('id', id);
+    expect(direkt.error?.message).toMatch(/ist angenommen/);
+    expect(await zeile(id)).toMatchObject({ status: 'Angenommen', project_number: baustelle });
+  });
+
+  it('die Baustelle eines angenommenen Angebots lässt sich nicht umhängen — mit Meldung', async () => {
+    const { id, baustelle } = await angenommen();
+    const { error } = await chefin.client.rpc('angebot_speichern', {
+      p_id: id, p_kopf: { project_number: 'VS-ANDERE' }, p_positionen: null,
+    });
+    expect(error?.code).toBe('55000');
+    expect(error?.message).toMatch(/ist angenommen und gehört zur Baustelle .* umhängen geht nicht/);
+    expect((await zeile(id)).project_number).toBe(baustelle);
+  });
+
+  it('bleibt gleich: die Rücknahme, der Dienstschlüssel und das Umhängen eines versendeten Angebots', async () => {
+    const { id } = await angenommen();
+    const r = await chefin.client.rpc('angebot_annahme_zuruecknehmen', { p_angebot: id, p_grund: 'Kunde hat storniert' });
+    expect(r.error).toBeNull();
+    expect((await zeile(id)).status).toBe('Versendet');
+    // Ein versendetes Angebot umhängen bleibt (das tut auch `angebot_annehmen_mit_ziel`).
+    expect((await chefin.client.rpc('angebot_speichern', { p_id: id, p_kopf: { project_number: null }, p_positionen: null })).error)
+      .toBeNull();
+
+    const zwei = await angenommen();
+    const { error } = await admin.from('quotes').update({ status: 'Abgelehnt' }).eq('id', zwei.id);
+    expect(error).toBeNull();
+  });
+
+  it('bleibt gleich: „Ablehnung zurücknehmen“ und „Wiederherstellen“ aus dem Papierkorb', async () => {
+    const abgelehnt = await angebot();
+    await setze(abgelehnt, 'Versendet');
+    await setze(abgelehnt, 'Abgelehnt');
+    expect((await setze(abgelehnt, 'Versendet')).error).toBeNull();
+    const verworfen = await angebot();
+    expect((await setze(verworfen, 'Verworfen')).error).toBeNull();
+    expect((await setze(verworfen, 'Entwurf')).error).toBeNull();
+  });
+});

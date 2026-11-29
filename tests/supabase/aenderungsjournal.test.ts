@@ -82,7 +82,11 @@ async function rechnungMitNummer(): Promise<{ id: string; invoiceNumber: string 
     positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 100, netto: 100 }],
   });
 }
-const rechnung = async (_wofuer: string): Promise<string> => (await rechnungMitNummer()).id;
+/** Nur die Kennung; der Name nennt den Fall, die Nummer zieht die Datenbank. */
+const rechnung = async (wofuer: string): Promise<string> => {
+  void wofuer;
+  return (await rechnungMitNummer()).id;
+};
 
 const kundeNeu = (name: string, rest: Record<string, unknown> = {}) => ({
   company_id: A, name, strasse: 'Weg 1', plz: '1010', ort: 'Wien', kundenart: 'privat', ...rest,

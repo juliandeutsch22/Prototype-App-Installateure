@@ -27,7 +27,8 @@ let chefin: Konto;
 let kunde = '';
 
 /** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank; `_marke` nennt nur den Fall. */
-async function rechnung(_marke: string): Promise<string> {
+async function rechnung(marke: string): Promise<string> {
+  void marke;
   clientEinreichen(buch.client);
   return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-1', customerName: 'Familie Gruber', ...{ customerId: kunde },

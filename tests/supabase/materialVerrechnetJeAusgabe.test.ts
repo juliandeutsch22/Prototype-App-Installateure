@@ -104,6 +104,8 @@ afterAll(() => clientEinreichen(null));
 describe('M2: verrechnet je Ausgabe', () => {
   let erste: string;
   let spaet: string;
+  /** Die Nummer der ersten Rechnung — seit N-G-1 zieht sie die Datenbank. */
+  let ersteRechnung = '';
 
   it('die neue Rechnung verknüpft, was ihre Vorschau zeigte — danach ist es weg und gesperrt', async () => {
     erste = await abholung(10);
@@ -111,11 +113,11 @@ describe('M2: verrechnet je Ausgabe', () => {
     clientEinreichen(buch.client);
     const liste = await anforderungen.ausgegebenesMaterial(NR);
     expect(liste.map((a) => a.art).sort()).toEqual(['anforderung', 'ruestliste']);
-    await rechnung('RE-M2-1', belegeAus(liste), true);
+    ersteRechnung = await rechnung('RE-M2-1', belegeAus(liste), true);
     expect(await vorschlag()).toEqual([]);
 
     const { data: o } = await admin.from('material_orders').select('is_billed, invoice_number').eq('id', erste).single();
-    expect(o).toEqual({ is_billed: true, invoice_number: 'RE-M2-1' });
+    expect(o).toEqual({ is_billed: true, invoice_number: ersteRechnung });
   });
 
   it('Fall a und b: am selben Tag später abgeholt, spät abgehakte Rüstliste — beides steht im nächsten Vorschlag', async () => {
@@ -131,7 +133,7 @@ describe('M2: verrechnet je Ausgabe', () => {
     expect(frei.error).toBeNull();
     expect((frei.data as { ergebnis: string }).ergebnis).toBe('moeglich');
     const gesperrt = await verw.client.rpc('anforderung_loeschen', { p_id: erste });
-    expect(gesperrt.data).toMatchObject({ ergebnis: 'abgewiesen', grund: expect.stringMatching(/Steht schon auf einer Rechnung \(RE-M2-1\)/) });
+    expect(gesperrt.data).toMatchObject({ ergebnis: 'abgewiesen', grund: expect.stringContaining(`Steht schon auf einer Rechnung (${ersteRechnung})`) });
   });
 
   it('eine Rüstlistenposition steht höchstens auf einer gültigen Rechnung', async () => {
@@ -144,7 +146,7 @@ describe('M2: verrechnet je Ausgabe', () => {
 
   it('ein Storno gibt die verknüpften Ausgaben wieder frei', async () => {
     clientEinreichen(buch.client);
-    const { data: r } = await admin.from('invoices').select('id').eq('company_id', A).eq('invoice_number', 'RE-M2-1').single();
+    const { data: r } = await admin.from('invoices').select('id').eq('company_id', A).eq('invoice_number', ersteRechnung).single();
     const { error } = await buch.client.rpc('rechnung_stornieren', { p_id: r!.id, p_grund: 'Prüfung' });
     expect(error).toBeNull();
     expect(await vorschlag()).toEqual([

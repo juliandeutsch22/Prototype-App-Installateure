@@ -167,7 +167,7 @@ vi.mock('@/lib/db/invoices', () => ({
   nach, dass das Hauptangebot nicht unter den jüngsten der Karte steht.
 */
 let nurAngenommene: typeof angebote | null = null;
-const listAngenommeneFuerProjekt = vi.fn(async (_c: string, _p: string) => {
+const listAngenommeneFuerProjekt = vi.fn<(a0: string, a1: string) => Promise<typeof angebote>>(async () => {
   if (angeboteScheitern) throw new Error('kaputt');
   return nurAngenommene ?? angebote.filter((q) => q.status === 'Angenommen');
 });
