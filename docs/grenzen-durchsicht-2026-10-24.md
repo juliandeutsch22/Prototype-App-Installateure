@@ -45,7 +45,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Zeit teilen: verrechnete Buchungen nicht teilbar; Pause bleibt als Zahl am längeren Teil (Stand 15.6, 15.10) | Verrechnet ist ein Beleg; die Pause hat keine Uhrzeit in den Daten |
 | Teilen und Einfügen nur mit Verbindung (Stand 15.6, 15.10) | Beide ändern mehrere Buchungen in einem Zug; offline könnte ein zweites Gerät dazwischen schreiben |
 | Handwerksschein ohne jedes Netz neu beginnen (E49, Stand 46) | Datenschutz: Baustelle, Kunde und Adresse kommen vom Server; ein Vorrat aller Baustellen und Kunden im Browser läge auf geteilten Tablets unverschlüsselt. Mit Netz geöffnet, wird der Schein danach ohne Netz geschrieben und unterschrieben |
-| Ein vorgemerkter Schein, der anderswo inzwischen unterschrieben oder verworfen wurde, kommt nicht mehr an (E49) | Fachlich und rechtlich: ein unterschriebener Schein ist ein eingefrorener Beleg; die App meldet es mit dem Grund des Servers |
+| Ein vorgemerkter Schein, der anderswo inzwischen UNTERSCHRIEBEN wurde, überschreibt ihn nicht (E49; eingeengt am 29.11.2026, P-1, plan.md 4.10 Nr. 22). Die Eingabe geht dabei nicht verloren: sie liegt samt Unterschriften unter „Nicht angekommen“. Ein inzwischen verworfener Entwurf lässt sich von dort wieder aufnehmen | Fachlich und rechtlich: ein unterschriebener Schein ist ein eingefrorener Beleg; die App meldet es mit dem Grund des Servers |
 | Änderungsprotokoll der Zeitbuchungen erst ab 05.11.2026 (E50, Stand 47) | Altdaten: was davor geändert wurde, ist nirgends festgehalten; die erste Änderung einer älteren Buchung zeigt den Stand davor als alten Wert |
 | Änderungen mit dem Dienstschlüssel stehen nicht im Änderungsprotokoll (E50, Stand 47) | Fachlich: mit ihm laufen nur der Rücklauf einer Sicherung (bringt das Protokoll mit, sonst stünde alles doppelt), das Löschen eines ganzen Betriebs und die Prüfungen; kein Ablauf der App ändert Buchungen mit ihm. Sicherheit: wer den Schlüssel hat, umgeht ohnehin jeden Zeilenschutz — er liegt nur bei den Edge Functions |
 | Im privaten Fenster des Browsers kein Vormerken (E49) | Gerät: dort gibt es keinen dauerhaften Speicher; der Schein geht nur mit Netz, ein Foto ohne Upload lässt sich weglassen |
@@ -997,10 +997,16 @@ Aus den vier Befunden der Nacharbeit (Stand §111).
 - **Eine schon liegende `vite.config.js`** (Altbestand): sie entsteht nicht
   mehr, wird aber nicht automatisch gelöscht — einmal
   `rm -f vite.config.js vite.config.d.ts`.
-- **WebKit nur in der CI** (Gerät/Umgebung): die Entwicklungsumgebung hat
+- ~~**WebKit nur in der CI** (Gerät/Umgebung): die Entwicklungsumgebung hat
   nur Chromium. Die Handy-Ansicht prüft dort `telefon-chromium` (dieselben
   Wege bei 390 px mit Finger); Eigenheiten von Safari selbst sieht erst die
-  CI mit `webkit-telefon`.
+  CI mit `webkit-telefon`.~~ — **gilt nicht mehr ganz (29.11.2026, Paket 12
+  der Durchsicht vom 23.11.):** in der Entwicklungsumgebung lässt sich WebKit
+  installieren (`npx playwright install webkit` und `install-deps webkit`);
+  damit liefen `webkit-buero` und `webkit-tablet` lokal. Wo es nicht
+  installiert ist, bleibt `telefon-chromium` der Ersatz und die CI der
+  Nachweis. Die Bewegungen Bild für Bild bleiben Chromium-only (nächster
+  Punkt, Grund unverändert).
 - **Bewegungen Bild für Bild nur in Chromium** (Gerät): WebKit setzt den
   Start einer Animation beim Anlegen, nicht beim ersten gemalten Bild; wie
   weit eine Bewegung beim ersten Bild schon ist, hängt dort vom Rechner ab
@@ -1024,3 +1030,121 @@ Aus den vier Befunden der Nacharbeit (Stand §111).
   hinzugefügt wird.
 - **Belege und Exporte unverändert** (rechtlich): sie waren immer Petrol
   (`belegReferenz`), daran ändert E95 nichts.
+
+## Durchsicht vom 23.11.2026, Stufe A — begründete Grenzen (29.11.2026)
+
+Gesammelt aus den Berichten unter `docs/durchsicht-2026-11-23/umsetzung/` (Stand §120). Vorab
+S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Zeile E49
+(eingeengt auf „unterschrieben“), und „WebKit nur in der CI“ (Welle 4, gilt nicht mehr ganz).
+
+### Paket 1: Wächter und Rückfälle
+
+- **Der Wert der Zeilengrenze („Max rows“) im gehosteten Projekt steht nicht im Repository**
+  (N-L-2). Grund: liegt beim Betreiber (Zugang zum Projekt); `docs/DEPLOYMENT.md` sagt, wo er
+  steht. Der Code verlässt sich auf keinen Wert, er verlangt nur mindestens 500 (`SEITE`).
+- **Abweichend gebuchte Urlaubstage zwischen 16.11. und Paket 1 werden nicht umgeschrieben**
+  (Z-2). Grund: Altdaten; der Betreiber liest sie mit `urlaub_abweichungen_seit_z2()` aus und
+  nennt sie dem Betrieb, der über „Kürzen“/„Zurücknehmen“ berichtigt.
+- **Lage und Abschluss einer Baustelle sind mit Support „Ansehen“ abgewiesen**, ebenso
+  `baustelle_verwendung` und `artikel_verwendung`. Grund fachlich: es sind Vorschauen einer
+  Handlung; mit „Mitarbeiten“ geht der Abschluss.
+
+### Paket 3: Geld
+
+- **Eine Rechnung trägt genau einen Steuersatz; eine Anzahlung mit anderem Satz wird nicht
+  abgezogen, sondern genannt und mit der Kanzlei berichtigt** (G-14). Grund fachlich: kein
+  belegter Bedarf an mehreren Sätzen auf einer Rechnung; die abgezogene Umsatzsteuer muss zur
+  Anzahlung passen (§ 11 Abs 12 UStG).
+- **Eine App-Fassung vor N-G-4 kann bis zum Neuladen mehr Nachkommastellen senden;
+  gespeichert wird gerundet.** Grund: liegt beim Gerät (ältere App, Regel 14); die
+  Summenprüfung (G-16) nimmt die übergebenen Werte im Cent-Spielraum an.
+- **Die Karte Angebote der Baustellenakte zeigt die jüngsten 20; ältere findet die Suche**
+  (A-4). Grund fachlich: die Karte ist ein Überblick wie in der Kundenakte, der Satz darunter
+  nennt die Grenze und den Weg; Rechnung und Pauschalhinweis lesen die angenommenen Angebote
+  vollständig.
+- **Beim Betrieb ohne Buchstaben-Vorsatz ist jede Teilzahlung im Kontoauszug „Bitte prüfen“**
+  (G-1; Folge aus `plan.md` 10.7, umgesetzt wie benannt). Grund fachlich: eine Nummer ohne
+  Vorsatz ist ohne passenden Betrag nicht von einer zufälligen Zahl im Zweck zu unterscheiden;
+  eine falsche Vorwahl verbuchte Geld auf die falsche Rechnung.
+- **Beim Ersatz („Stornieren und neu ausstellen“) wird kein Stand der Zeitbuchungen
+  verglichen** (G-5). Grund fachlich: die Buchungen der alten Rechnung sind bis zu ihrem Storno
+  in derselben Transaktion gesperrt.
+
+### Paket 4: Kassakonto im Zahlungsstapel
+
+- **Mahnspesen und Zinsen, die vor dem 30.11.2026 erfasst wurden, buchen im Zahlungsstapel als
+  Überweisung, auch wenn sie bar kamen** (G-4). Grund: Altdaten — der Geldweg wurde nicht
+  festgehalten; nichts wird umgeschrieben.
+- **Auszahlung und Spesen des Kartenanbieters sowie die Weiterbuchung von den
+  Verrechnungskonten (Karte, Sonstiges; bei Gegenverrechnung Verbindlichkeit an Forderung)
+  bucht die Kanzlei.** Grund: liegt bei jemand anderem — die Abrechnung des Anbieters und den
+  Kreditor kennt Senklot nicht.
+- **Die Kontonummern für Kassa (2700) und Karte (2790) sind Vorschläge, eingesetzt nur auf
+  Anforderung; für „Sonstiges“ gibt es keinen.** Grund: liegt bei jemand anderem (Kontenplan der
+  Kanzlei); kein EKR-Konto passt für Scheck und Aufrechnung zugleich.
+- Die Grenze „BMD-Stapel vorgebaut bis zum Importtest“ (Abschnitt X) bleibt — Grund: liegt bei
+  der Kanzlei (BMD-Mandant und Importdefinition).
+
+### Paket 5: Ohne Netz und stille Fehlschläge
+
+- **Die eigene Abwesenheit fragt „Mein Einsatzplan“ in Stücken von 400 Tagen;
+  `wochenplan_abwesend` antwortet höchstens für 62 Tage und meldet darüber einen Fehler** (P-2).
+  Grund: Last der Datenbank (Skalierung); die App fragt nie länger.
+- **Ohne Empfang Vorgemerktes, Zeit-Entwürfe und nicht angekommene Scheine samt Unterschriften
+  bleiben nach dem Abmelden auf dem Gerät; die App fragt vor dem Abmelden** (`plan.md` 4.10
+  Nr. 48, ergänzt um P-1). Grund: liegt beim Gerät — ohne Netz gibt es keinen anderen Ort, und
+  ein Abmelden darf keine Eingabe vernichten. Gelesen wird je Konto, erst nach erneuter Anmeldung
+  auf diesem Gerät (Datenschutz).
+- **Ein deaktiviertes Konto sieht seine nicht angekommenen Scheine erst nach erneuter Anmeldung
+  auf diesem Gerät** (P-1). Grund Datenschutz: die Sicherung ist je Konto lesbar. Mit N-P-3
+  bleibt der Vorgang eines deaktivierten Kontos ohnehin im Fach liegen, statt aufgegeben zu
+  werden.
+- Nicht als Grenze geführt, sondern als offene Frage in §120.6: „Krankmeldung geändert“ nur bei
+  Selbständerung (Z-4) und Anhänge einer abgelehnten Nachricht (S-5, der Text kommt zurück, die
+  Meldung sagt „Anhänge bitte neu anhängen“) — gebaut ist jeweils die naheliegende Fassung.
+
+### Paket 6: Material
+
+- **Ein Einheitswechsel rechnet Bestand, Mengen und Preise nicht um** (M-3). Grund fachlich: das
+  Verhältnis zweier Einheiten (Stange zu Meter) kennt die App nicht verlässlich; die Rückfrage
+  nennt alle Zahlen, die Inventur berichtigt den Bestand.
+- **Altposten der Einkaufsliste mit anderer Einheit als ihr Artikel bleiben so stehen** (M-4).
+  Grund: Altdaten — sie werden nicht umgeschrieben; „Geliefert“ fragt die Menge in der Einheit
+  des Artikels.
+- **Der Bericht einer Katalogübernahme nennt von den Artikeln mit stehen gebliebener Einheit die
+  ersten 20 mit Namen, die Zahl vollständig** (M-3). Grund fachlich: der Bericht wird mit dem
+  Lauf gespeichert und bleibt lesbar; jeder dieser Artikel zeigt die Abweichung beim Ändern der
+  Einheit mit allen Zahlen.
+- **„Knapp ohne Mindestmenge“ ist eine Zahl je Betrieb, nicht je Einheit oder Warengruppe**
+  (M-15). Grund fachlich: wo eine Einheit oder Warengruppe eine eigene Schwelle braucht, ist die
+  Mindestmenge am Artikel die genauere Angabe (entschieden mit M-15, Vorgabe 5).
+- **Offen, kein Grund nach Grundsatz 6 — Punkt für ein Folgepaket:** eine frei getippte
+  Anforderung in anderer Einheit, die direkt aus dem Regal abgeholt wird, bucht weiter die Zahl
+  der Anforderung vom Artikel gleichen Namens ab und wird verknüpft (wie bisher, nicht
+  verschlechtert). Richtig wäre eine Frage nach der Menge in der Einheit des Artikels beim
+  Abholen; das ändert die Abholwege und braucht eine eigene Entscheidung über diese Frage.
+
+### Paket 8: Vorschau, Bildwerkzeug, Messskripte, Inventar
+
+- **Bilder des Bildwerkzeugs liegen nicht im Repository.** Grund: Größe, jederzeit aus Repository
+  und Aufruf neu erzeugbar; eine dauerhafte Ablage je PR liegt bei der CI bzw. beim
+  Auftraggeber.
+- **Die Belege der Durchsicht vom 23.11.2026 (Skripte, Rohdaten, Bilder) sind verloren.** Grund:
+  Neustart der Umgebung, sie lagen nicht im Repository; Ersatz sind die Skripte im Repository,
+  die Zahlen stehen in Papieren und Berichten.
+- **Das Funktionsinventar liest den Quelltext, nicht die Erreichbarkeit.** Grund fachlich: ein
+  Knopf im dritten Fenster gilt als „da“; die Erreichbarkeit zeigen Browserwege und
+  Bildwerkzeug.
+- **Die Tastflächen-Messung prüft die Mittellinien, nicht jede Fläche.** Grund: Messmethode —
+  die Fläche um die Mitte ist, was ein Finger trifft; Ecken eines Ziels bleiben ungemessen.
+- **PDF-Ausgaben, Gerätedialoge (Anhang, Foto, Push-Anmeldung), WebKit, echte Geräte und
+  Sicherheitszonen zeigt die Vorschau nicht.** Grund: liegt beim Gerät bzw. Browser — ein
+  Herunterladen ist kein Bildschirm, Gerätedialoge lassen sich in einer Seite nicht darstellen,
+  die Vorschau läuft in Chromium (`umsetzung/paket-8.md`, Abschnitt 12.2).
+
+### Mit Stufe A entfallen
+
+- **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser
+  Übersicht) — entfallen mit M-12: „Weitere anzeigen“ holt die älteren, „Protokoll als CSV“ alle.
+- **Ein vorgemerkter, inzwischen verworfener Schein ging samt Unterschriften verloren** —
+  entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).

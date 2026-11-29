@@ -1738,6 +1738,25 @@ aus 4.10 — Prüfung mit Gegenprobe und ‚bleibt gleich‘“ (Bericht 13, Auf
 einer Zeile aus Abschnitt 10.5 hängen, sind als „wartet auf E-B…“ gekennzeichnet und werden bis
 zur Entscheidung nicht gebaut; der Rest des Pakets wartet nicht.
 
+**Stand der Umsetzung (29.11.2026).** Gebaut sind das Vorab, die Stufe A und aus Stufe B die
+Pakete 8 und 12; was je Paket gebaut, geprüft und offen ist, steht in der Datei unter
+`umsetzung/`, zusammengefasst in `docs/stand-2026-10-03.md` §120. Die Spalte „Paket“ in den
+Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist diese Tabelle.
+
+| Paket | Stand | Datei unter `umsetzung/` |
+|---|---|---|
+| Vorab: Verdacht S-4 | gebaut, im Branch, PR folgt | `vorab-s4.md` |
+| 1 Wächter und Rückfälle | gebaut, im Branch, PR folgt | `paket-1.md` |
+| 2 Bau bei jedem PR, Leistungsbudget | gebaut, im Branch, PR folgt | `paket-2.md` |
+| 3 Geld | gebaut, im Branch, PR folgt | `paket-3.md` |
+| 4 Kassakonto (G-4) | gebaut, im Branch, PR folgt (K-1 a; K-1 b–d nicht, siehe Datei) | `paket-4.md` |
+| 5 Ohne Netz, stille Fehlschläge | gebaut, im Branch, PR folgt (K-6, K-7 in Arbeit) | `paket-5.md` |
+| 6 Material: Bestand | gebaut, im Branch, PR folgt | `paket-6.md` |
+| 8 Vorschau, Bildwerkzeug, Inventar | gebaut, im Branch, PR folgt (Schritt 7 nicht) | `paket-8.md` |
+| 12 WebKit für Büro und Tablet (L-11) | gebaut, im Branch, PR folgt | `paket-12.md` |
+
+Die Recherche zu den Kanzleifragen K-1 bis K-10 steht in `umsetzung/kanzlei-recherche.md`.
+
 ### 9.1 Reihenfolge und Abhängigkeiten
 
 | Schritt | Paket | Braucht vorher | Warum an dieser Stelle |
