@@ -1203,7 +1203,7 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     await waitFor(() => expect(screen.queryByText('Unberührt')).toBeNull());
     expect(screen.getByText('Rohr')).toBeInTheDocument();
     expect(screen.getByText('Fitting')).toBeInTheDocument();
-    expect(listeFragen.at(-1)?.filter).toBe('reserviert');
+    expect(listeFragen[listeFragen.length - 1]?.filter).toBe('reserviert');
   });
 
   it('Gleichbleiben: ohne gewählten Filter steht „reserviert“ nicht unter den Segmenten', async () => {

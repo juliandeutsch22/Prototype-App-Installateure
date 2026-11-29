@@ -129,9 +129,14 @@ export function lagerInventur(materialId: string, bestand: number, grund: string
   return pg.lagerInventur(materialId, bestand, grund, ortId);
 }
 
-/** Das Bewegungsprotokoll eines Artikels (M28). */
-export function listLagerbewegungen(materialId: string, max = 200): Promise<Lagerbewegung[]> {
-  return pg.listLagerbewegungen(materialId, max);
+/** Das Bewegungsprotokoll eines Artikels (M28); `ab` überspringt so viele (M-12). */
+export function listLagerbewegungen(materialId: string, max = 200, ab = 0): Promise<Lagerbewegung[]> {
+  return pg.listLagerbewegungen(materialId, max, ab);
+}
+
+/** Das ganze Bewegungsprotokoll eines Artikels, seitenweise gelesen — für die CSV-Datei (M-12). */
+export function alleLagerbewegungen(materialId: string): Promise<Lagerbewegung[]> {
+  return pg.alleLagerbewegungen(materialId);
 }
 
 export type { LagerStand } from './pg/materials';

@@ -347,16 +347,36 @@ export async function lagerInventur(materialId: string, bestand: number, grund: 
   return Number(data);
 }
 
-/** Das Bewegungsprotokoll eines Artikels, jüngste zuerst (M28). */
-export async function listLagerbewegungen(materialId: string, max = 200): Promise<Lagerbewegung[]> {
+/**
+ * Das Bewegungsprotokoll eines Artikels, jüngste zuerst (M28).
+ *
+ * SEITENWEISE (M-12, Durchsicht 23.11.2026): bis hierher endete es ohne
+ * Hinweis bei den jüngsten 200 — der Wareneingang von Dezember, mit dem sich
+ * eine Abweichung im März klären ließe, war nicht mehr zu sehen. `ab`
+ * überspringt so viele; die Kennung ordnet Bewegungen desselben Augenblicks
+ * (eine Umlagerung schreibt zwei), damit an der Seitengrenze keine doppelt
+ * kommt oder fehlt.
+ */
+export async function listLagerbewegungen(materialId: string, max = 200, ab = 0): Promise<Lagerbewegung[]> {
   const { data, error } = await derClient()
     .from('lagerbewegungen')
     .select('*')
     .eq('material_id', materialId)
     .order('created_at', { ascending: false })
-    .limit(max);
+    .order('id', { ascending: false })
+    .range(ab, ab + max - 1);
   if (error) throw new Error(error.message);
   return (data ?? []).map((z) => zeileAlsObjekt<WithId<Lagerbewegung>>('lagerbewegungen', z));
+}
+
+/** Das ganze Protokoll eines Artikels, Seite für Seite — für die CSV-Datei (M-12). */
+export async function alleLagerbewegungen(materialId: string, seite = SEITE): Promise<Lagerbewegung[]> {
+  const alle: Lagerbewegung[] = [];
+  for (let ab = 0; ; ab += seite) {
+    const teil = await listLagerbewegungen(materialId, seite, ab);
+    alle.push(...teil);
+    if (teil.length < seite) return alle;
+  }
 }
 
 /** Was je Artikel frei ist (Testbericht 30.09.2026, M32, G19). */
