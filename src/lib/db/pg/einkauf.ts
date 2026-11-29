@@ -139,8 +139,12 @@ export async function ausLagerTeil(
  * dieselbe Bedingung wie „Aus Lager“.
  *
  * `von: 'lager'`: schon aus dem Lager zugesagt, aber das Regal gibt es doch
- * nicht her. Dann nur, solange nichts abgeholt ist — die Zusage fällt mit
- * dem Wechsel auf „einkauf“ weg (`lager_zugesagt` zählt sie nicht mehr).
+ * nicht her. Die Zusage fällt mit dem Wechsel auf „einkauf“ weg
+ * (`lager_zugesagt` zählt sie nicht mehr).
+ *
+ * Immer nur, solange nichts abgeholt und verbucht ist (M-14): eine
+ * zurückgesetzte, schon abgeholte Zeile würde sonst ein zweites Mal
+ * bestellt, und „Geliefert“ wie „Stornieren“ übersprängen sie danach.
  */
 export async function aufEinkaufsliste(
   orderId: string,
@@ -151,7 +155,7 @@ export async function aufEinkaufsliste(
   const geaendert = await schreiben(
     [orderId],
     { beschaffung: 'einkauf', supplier_id: supplierId, status: 'In Bearbeitung' },
-    { beschaffung: von, status, nurUnverbucht: von === 'lager' },
+    { beschaffung: von, status, nurUnverbucht: true },
   );
   return geaendert.length > 0;
 }
