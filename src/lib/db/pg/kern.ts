@@ -327,6 +327,38 @@ function bloecke(werte: readonly unknown[]): unknown[][] {
 export const SEITE = 500;
 
 /**
+ * Eine Datenbankfunktion mit Zeilenmenge GANZ holen — seitenweise zu `SEITE`,
+ * bis eine Seite nicht voll ist (L-1, Durchsicht 23.11.2026).
+ *
+ * Dieselbe stille Grenze wie oben gilt auch für `rpc`: die Nachkalkulation
+ * verlor so Materialkosten, sobald 25 Baustellen mehr als 1.000 Ausgabezeilen
+ * hatten. Wie hoch die Grenze im gehosteten Projekt ist, steht in
+ * `DEPLOYMENT.md` — verlassen darf sich der Code auf keinen Wert, darum
+ * blättert er.
+ *
+ * DIE FUNKTION MUSS EINDEUTIG ORDNEN (bis zu einer Kennung je Zeile), sonst
+ * kommen Zeilen an der Seitengrenze doppelt oder gar nicht. Zwischen zwei
+ * Seiten kann sich der Bestand ändern; wer eine Kennung hat, entdoppelt
+ * darüber (`ausgegebenesMaterial`). Ob ein Aufruf blättern muss, hält
+ * `tests/unit/funktionsgrenzen.test.ts` fest.
+ */
+export async function rpcAlle<T>(
+  name: string,
+  argumente: Record<string, unknown> = {},
+  client?: SupabaseClient,
+): Promise<T[]> {
+  const c = derClient(client);
+  const alle: T[] = [];
+  for (let von = 0; ; von += SEITE) {
+    const { data, error } = await c.rpc(name, argumente).range(von, von + SEITE - 1);
+    if (error) throw new Error(error.message);
+    const teil = (data ?? []) as T[];
+    alle.push(...teil);
+    if (teil.length < SEITE) return alle;
+  }
+}
+
+/**
  * Wie viele Zeilen eines Mandanten zu einer Bedingung passen — gezählt, nicht
  * geholt.
  *

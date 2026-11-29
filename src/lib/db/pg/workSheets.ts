@@ -17,7 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   WorkSheet, WorkSheetFoto, WorkSheetMaterial, WorkSheetUnterschrift, WorkSheetZeit,
 } from '@/types';
-import { abfragen, aendern, derClient, zaehlen, type Bedingung, type WithId } from './kern';
+import { abfragen, aendern, derClient, rpcAlle, zaehlen, type Bedingung, type WithId } from './kern';
 import { ohneZeitpunktUeberFrist } from '@/lib/papierkorb';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { vorgangOhneEmpfang, wartendeVorgaenge } from './ohneEmpfang';
@@ -878,10 +878,11 @@ export async function scheinEinkaufspreise(scheinIds: readonly string[]): Promis
   const raus = new Map<string, number>();
   const ids = [...new Set(scheinIds.filter(Boolean))];
   if (ids.length === 0) return raus;
-  const { data, error } = await derClient().rpc('schein_einkaufspreise', { p_scheine: ids });
-  if (error) throw new Error(error.message);
+  // Seitenweise (L-1): eine Zeile je Materialzeile aller Scheine einer Nachkalkulation — über 1.000 fiel der Rest still auf den Stammpreis zurück.
+  type Zeile = { work_sheet_id: string; material_id: string; menge: number; einkaufspreis: number };
+  const zeilen = await rpcAlle<Zeile>('schein_einkaufspreise', { p_scheine: ids });
   const summe = new Map<string, { menge: number; betrag: number }>();
-  for (const z of (data ?? []) as Array<{ work_sheet_id: string; material_id: string; menge: number; einkaufspreis: number }>) {
+  for (const z of zeilen) {
     const k = `${z.work_sheet_id}|${z.material_id}`;
     const s = summe.get(k) ?? { menge: 0, betrag: 0 };
     s.menge += Number(z.menge) || 0;
