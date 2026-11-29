@@ -143,7 +143,8 @@ describe('abonnieren: kein doppeltes Laden nach dem ersten Bild', () => {
     const kanalVorher = (g.client as unknown as { channel: () => unknown }).channel;
     (g.client as unknown as { channel: () => unknown }).channel = () => {
       const kanal = kanalVorher() as { on: (e: unknown, o: unknown, cb: (n: unknown) => void) => unknown };
-      kanal.on = (_e, _o, cb) => { melde = cb; return kanal; };
+      // Nur der Meldeweg der Tabelle, nicht `system` (seit 29.11.2026 hört `kanalHalten` auch dort).
+      kanal.on = (e, _o, cb) => { if (e === 'postgres_changes') melde = cb; return kanal; };
       return kanal;
     };
     return { ...g, melde: (n: unknown) => melde!(n) };
@@ -293,7 +294,8 @@ describe('abonnieren: viele Meldungen auf einmal (Analyse 09.10.2026, Maßnahme 
     const client = {
       channel: () => {
         const kanal = {
-          on: (_e: string, _o: unknown, cb: (n: unknown) => void) => { melde = cb; return kanal; },
+          // Nur der Meldeweg der Tabelle — `kanalHalten` hört seit 29.11.2026 auch auf `system` (Abweisung eines Abos).
+          on: (e: string, _o: unknown, cb: (n: unknown) => void) => { if (e === 'postgres_changes') melde = cb; return kanal; },
           subscribe: (cb: (s: string) => void) => { status.push(cb); return kanal; },
         };
         return kanal;

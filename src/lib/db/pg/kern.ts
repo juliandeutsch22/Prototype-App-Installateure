@@ -699,73 +699,103 @@ export function kanalHalten(a: KanalAuftrag): () => void {
     ist jeder Aufbau ein neuer Kanal.
   */
   let aufbau = 0;
+  let abweisungen = 0;
   const anmelden = () => {
     if (beendet) return;
     aufbau += 1;
+    const meinAufbau = aufbau;
     kanal = a.client
       .channel(`${a.tabelle}-${schluessel}-${aufbau}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: a.tabelle, filter: a.filter },
-        (n) => a.beiAenderung(n as unknown as {
-          eventType: string;
-          new: Record<string, unknown>;
-          old: Record<string, unknown>;
-        }),
+        (n) => {
+          // Eine Meldung kam an: das Abo trägt, frühere Abweisungen zählen nicht mehr.
+          abweisungen = 0;
+          a.beiAenderung(n as unknown as {
+            eventType: string;
+            new: Record<string, unknown>;
+            old: Record<string, unknown>;
+          });
+        },
       )
-      .subscribe((status) => {
-        if (beendet) return;
+      /*
+        EIN ABGEWIESENES ABO IST EINE STÖRUNG, KEIN „VERBUNDEN“ (Verdacht S-4,
+        Durchsicht 23.11.2026). Realtime meldet zuerst `SUBSCRIBED` — das
+        heißt nur, dass der Kanal steht — und schickt danach eine
+        Systemmeldung, wenn die Datenbank das Abo selbst nicht annimmt (seit
+        `20261130000000` etwa eines, das nicht auf den eigenen Betrieb
+        gefiltert ist). Ohne diese Zeile hielte die Ansicht einen Kanal für
+        live, über den nie etwas kommt: ein stiller Fehlschlag. So läuft die
+        Abweisung durch denselben Wiederaufbau wie ein Abriss und endet,
+        wenn sie bleibt, im Vorbehalt von `liveVerbindung`.
 
-        if (status === 'SUBSCRIBED') {
-          versuch = 0;
-          wartet = false;
-          meldeVerbindung(schluessel, true);
-          a.beiBereit();
-          return;
-        }
+        EIGENE ZÄHLUNG: jeder neue Anlauf meldet wieder `SUBSCRIBED`, und das
+        setzt `versuch` zurück. Ohne `abweisungen` liefe eine bleibende
+        Abweisung jede Sekunde neu an und käme nie beim Vorbehalt an.
+      */
+      .on('system', {}, (m: { status?: string; extension?: string }) => {
+        if (beendet || meinAufbau !== aufbau) return;
+        if (m?.status !== 'error' || m?.extension !== 'postgres_changes') return;
+        abweisungen += 1;
+        versuch = Math.min(abweisungen - 1, ABSTAENDE_MS.length);
+        beiStatus('CHANNEL_ERROR');
+      })
+      .subscribe((status) => beiStatus(status));
+  };
 
-        /*
-          `CLOSED` kommt auch beim eigenen Abmelden — dann steht `beendet`
-          schon, und wir sind oben heraus. Bleibt der Fall, in dem die
-          Verbindung von aussen wegbricht.
-        */
-        if (status !== 'CHANNEL_ERROR' && status !== 'TIMED_OUT' && status !== 'CLOSED') return;
+  const beiStatus = (status: string) => {
+    if (beendet) return;
 
-        /*
-          IM HINTERGRUND: NICHTS TUN, NICHTS ZÄHLEN, NICHTS MELDEN. Der
-          Wiederaufbau beginnt bei `wiederDa` — und der läuft, sobald jemand
-          wieder hinsieht.
-        */
-        if (!sichtbar()) return;
+    if (status === 'SUBSCRIBED') {
+      versuch = 0;
+      wartet = false;
+      meldeVerbindung(schluessel, true);
+      a.beiBereit();
+      return;
+    }
 
-        // Der zweite Ruf desselben sterbenden Kanals ist keine zweite
-        // Störung — siehe `wartet` oben.
-        if (wartet) return;
+    /*
+      `CLOSED` kommt auch beim eigenen Abmelden — dann steht `beendet`
+      schon, und wir sind oben heraus. Bleibt der Fall, in dem die
+      Verbindung von aussen wegbricht.
+    */
+    if (status !== 'CHANNEL_ERROR' && status !== 'TIMED_OUT' && status !== 'CLOSED') return;
 
-        if (versuch >= ABSTAENDE_MS.length) {
-          meldeVerbindung(schluessel, false);
-          return;
-        }
-        /*
-          DIE SPERRE ZUERST, DANN DAS AUFRÄUMEN — und diese Reihenfolge ist
-          das ganze Kunststück.
+    /*
+      IM HINTERGRUND: NICHTS TUN, NICHTS ZÄHLEN, NICHTS MELDEN. Der
+      Wiederaufbau beginnt bei `wiederDa` — und der läuft, sobald jemand
+      wieder hinsieht.
+    */
+    if (!sichtbar()) return;
 
-          `removeChannel` meldet den Kanal ab, und das ruft DIESEN Rückruf
-          synchron noch einmal auf, mit `CLOSED`. Stünde `wartet = true`
-          dahinter, liefe der Rückruf in sich selbst: fünf Ebenen tief, und
-          die unterste meldete den Vorbehalt — alles im selben Atemzug. Die
-          Leiter von dreissig Sekunden wäre nach zwei Zehntelsekunden abgelaufen.
+    // Der zweite Ruf desselben sterbenden Kanals ist keine zweite
+    // Störung — siehe `wartet` oben.
+    if (wartet) return;
 
-          Im echten Browser nachgemessen, und es ist die Ursache der Meldung
-          aus dem Betrieb: „kurz den Tab gewechselt, sofort die Meldung".
-        */
-        const wartezeit = ABSTAENDE_MS[versuch];
-        versuch += 1;
-        wartet = true;
-        if (kanal) void a.client.removeChannel(kanal);
-        kanal = null;
-        neuAufbau = setTimeout(() => { wartet = false; anmelden(); }, wartezeit);
-      });
+    if (versuch >= ABSTAENDE_MS.length) {
+      meldeVerbindung(schluessel, false);
+      return;
+    }
+    /*
+      DIE SPERRE ZUERST, DANN DAS AUFRÄUMEN — und diese Reihenfolge ist
+      das ganze Kunststück.
+
+      `removeChannel` meldet den Kanal ab, und das ruft DIESEN Rückruf
+      synchron noch einmal auf, mit `CLOSED`. Stünde `wartet = true`
+      dahinter, liefe der Rückruf in sich selbst: fünf Ebenen tief, und
+      die unterste meldete den Vorbehalt — alles im selben Atemzug. Die
+      Leiter von dreissig Sekunden wäre nach zwei Zehntelsekunden abgelaufen.
+
+      Im echten Browser nachgemessen, und es ist die Ursache der Meldung
+      aus dem Betrieb: „kurz den Tab gewechselt, sofort die Meldung".
+    */
+    const wartezeit = ABSTAENDE_MS[versuch];
+    versuch += 1;
+    wartet = true;
+    if (kanal) void a.client.removeChannel(kanal);
+    kanal = null;
+    neuAufbau = setTimeout(() => { wartet = false; anmelden(); }, wartezeit);
   };
 
   /*
@@ -779,6 +809,7 @@ export function kanalHalten(a: KanalAuftrag): () => void {
     if (beendet) return;
     if (!sichtbar()) return;
     versuch = 0;
+    abweisungen = 0;
     wartet = false;
     if (neuAufbau) { clearTimeout(neuAufbau); neuAufbau = undefined; }
     if (kanal) { void a.client.removeChannel(kanal); kanal = null; }
