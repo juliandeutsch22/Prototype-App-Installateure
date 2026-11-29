@@ -28,7 +28,7 @@
  * die vier Listen, `lager_frei`, `lager_knapp` und `schein_verrechnung` hier
  * rot (42501 bzw. leer statt des Ergebnisses des Administrators).
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { LESENDE_FUNKTIONEN } from '@/lib/netzFrist';
 import { admin, betriebAnlegen, einblickBeginnen, konto, plattformkonto, type Konto } from './helfer';
 
@@ -151,6 +151,8 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   zeitkonto_salden: (f) => ({ p_user: f.monteur }),
   zwei_faktor_ohne_faktor: () => ({}),
   zweiter_faktor_von: (f) => ({ p_uid: f.admin }),
+  angemeldet_pruefen: () => ({}),
+  meine_abwesenheit: () => ({ p_von: tag(-7), p_bis: tag(7) }),
 };
 
 /** Mit „ansehen“: dasselbe Ergebnis wie der Administrator, mit angelegten Zeilen. */
@@ -206,6 +208,9 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   retoure_rahmen: { grund: 'Gehört zum Schreiben (Fenster vor `retoure_anlegen`): mit „mitarbeiten“ geht er (S-13), mit „ansehen“ nicht' },
   naechste_nummern: { grund: 'Gehört zum Schreiben (Nummern ziehen): mit „mitarbeiten“ geht es (`supportArbeitetMit`), mit „ansehen“ leer' },
   naechste_nummern_vorschau: { grund: 'Gehört zum Schreiben (Nummernkreise einstellen) — Einstellungen des Betriebs' },
+  // Paket 5 (29.11.2026): beide betreffen das eigene Konto, keinen Blick in den Betrieb.
+  angemeldet_pruefen: { grund: 'Prüft, ob die eigene Anmeldung noch gilt (Ausgangsfach, N-P-3) — das eigene Konto', eigenes: true },
+  meine_abwesenheit: { grund: 'Zeitbuchungen, Urlaube und Krankenstände sind dem Support verschlossen (Zusage, beide Stufen) — die eigene Abwesenheit eines Kontos (P-2)', eigenes: true },
   befehl_stand: { grund: 'Stand eines eigenen Schreibbefehls — mit „ansehen“ schreibt der Support keinen; mit „mitarbeiten“ läuft er über `app.arbeitsbetrieb()` (entschieden 29.11.2026)' },
   materialdeckung: { grund: 'Im Code begründet: die Startseite fragt im Einblick nicht (`DashboardView`, `!einblick`)' },
   kollegen: { grund: 'Ausweg für Konten, denen `users` nur die eigene Zeile zeigt; der Support liest die Belegschaft über die Tabelle (Bericht 6, V-6)' },
@@ -375,12 +380,23 @@ beforeAll(async () => {
     ruestliste, angebot, lagerort, inventur, vorgang, kanal, nachricht, verrechnet, lauf,
   };
 
-  const freigabe = (await pflicht(administrator.client.from('support_freigaben').insert({
+  freigabe = (await pflicht(administrator.client.from('support_freigaben').insert({
     company_id: W, gewaehrt_von: administrator.uid, grund: 'Wächter', stufe: 'ansehen',
     gilt_bis: new Date(Date.now() + 4 * 3600_000).toISOString(),
   }).select('id').single()) as { id: string }).id;
   await einblickBeginnen(plattform, W, freigabe);
 }, 240_000);
+
+/*
+  DIE FREIGABE WIEDER ZURÜCKNEHMEN. Eine offene Freigabe dieses Wächters stand
+  sonst noch in `support_freigaben_offen` der nächsten Prüfdatei
+  (`supportzugang.test.ts` — dort zählt jede offene Freigabe; im vollen Lauf
+  vom 29.11.2026 rot gesehen).
+*/
+let freigabe = '';
+afterAll(async () => {
+  if (freigabe) await admin.from('support_freigaben').update({ widerrufen_am: new Date().toISOString() }).eq('id', freigabe);
+});
 
 async function ergebnis(k: Konto, name: string) {
   const { data, error } = await k.client.rpc(name, AUFRUFE[name](fx));

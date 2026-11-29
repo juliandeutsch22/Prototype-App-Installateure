@@ -189,17 +189,30 @@ describe('Monatsabschluss und Verrechnung (Z-1, N-Z-1)', () => {
 
   afterAll(async () => { await db?.end(); });
 
-  const rechnungAnlegen = (nummer: string, belege: string[], von: string, bis: string) =>
-    buch.client.rpc('rechnung_anlegen', {
+  /*
+    ÜBER „RECHNUNG AUSSTELLEN“, DEN WEG DER APP (29.11.2026). Eine Rechnung mit
+    selbst gewählter Nummer über `rechnung_anlegen` nimmt die Datenbank seit
+    Paket 3 nicht mehr an (N-G-1); die Nummer zieht `rechnung_ausstellen`.
+    Geprüft wird hier die Monatssperre, nicht die Nummer — deshalb wird gegen
+    die gezogene Nummer verglichen.
+  */
+  const rechnungAnlegen = async (belege: string[], von: string, bis: string) => {
+    const { data, error } = await buch.client.rpc('rechnung_ausstellen', {
       p_kopf: {
-        invoice_number: nummer, project_number: 'MV-1', customer_name: 'Familie Huber',
+        project_number: 'MV-1', customer_name: 'Familie Huber',
         address: 'Hauptplatz 1, 8200 Gleisdorf', invoice_date: '2026-11-10', due_date: '2026-11-24',
         leistung_von: von, leistung_bis: bis,
-        total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 20, payment_status: 'Offen',
+        subtotal_netto: 100, total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2, payment_status: 'Offen',
       },
       p_positionen: [{ label: 'Arbeit', qty: 1, unit: 'h', unit_price: 100, netto: 100 }],
       p_belege: { time_entry: belege },
+      p_praefix: 'MV',
+      p_datum_ausdruecklich: true,
     });
+    const r = data as { id: string; invoice_number: string } | null;
+    return { id: r?.id, nummer: r?.invoice_number, error };
+  };
+  let nummerR1 = '';
 
   it('eine Rechnung über einen abgeschlossenen Monat geht — und lässt jede andere Spalte unverändert, auch wenn Nachtzeit und Einstufung inzwischen geändert wurden', async () => {
     // Nach dem Abschluss: Nachtzeit ab 20 Uhr (die Abendbuchung fiele jetzt
@@ -208,13 +221,14 @@ describe('Monatsabschluss und Verrechnung (Z-1, N-Z-1)', () => {
     await admin.from('users').update({ einstufung: 'obermonteur' }).eq('id', monteur.uid);
     const vorher = { abend: await zeile(ids.abend), tag: await zeile(ids.tag) };
 
-    const { data, error } = await rechnungAnlegen('MV-R1', [ids.abend, ids.tag], '2026-10-16', '2026-10-20');
+    const { id, nummer, error } = await rechnungAnlegen([ids.abend, ids.tag], '2026-10-16', '2026-10-20');
     expect(error).toBeNull();
-    rechnung = String(data);
+    rechnung = String(id);
+    nummerR1 = String(nummer);
     for (const k of ['abend', 'tag'] as const) {
       const nachher = await zeile(ids[k]);
       expect(nachher.is_billed).toBe(true);
-      expect(nachher.invoice_number).toBe('MV-R1');
+      expect(nachher.invoice_number).toBe(nummerR1);
       expect(ohne(nachher, 'is_billed', 'invoice_number', 'updated_at'))
         .toEqual(ohne(vorher[k], 'is_billed', 'invoice_number', 'updated_at'));
     }
@@ -306,7 +320,7 @@ describe('Monatsabschluss und Verrechnung (Z-1, N-Z-1)', () => {
     const { error } = await buch.client.from('time_entries').insert({
       id: randomUUID(), company_id: B, user_id: monteur.uid, user_name: 'Person', date: '2026-10-27',
       status: 'Anwesend', start_time: '07:00', end_time: '12:00', break_duration: 0,
-      is_billed: true, invoice_number: 'MV-R1',
+      is_billed: true, invoice_number: nummerR1 || 'MV-2026-0001',
     });
     expect(error?.code).toBe('23514');
   });
@@ -323,7 +337,7 @@ describe('Monatsabschluss und Verrechnung (Z-1, N-Z-1)', () => {
     expect(e1).toBeNull();
     expect((await zeile(ids.november)).is_night_work).toBe(false);
     await admin.from('companies').update({ nacht_von: '20:00' }).eq('id', B);
-    const { error } = await rechnungAnlegen('MV-R2', [ids.november], NOVEMBER, NOVEMBER);
+    const { error } = await rechnungAnlegen([ids.november], NOVEMBER, NOVEMBER);
     expect(error).toBeNull();
     const nachher = await zeile(ids.november);
     expect(nachher.is_billed).toBe(true);

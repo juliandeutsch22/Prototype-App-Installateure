@@ -85,7 +85,10 @@ describe('Termine im Plan der Person', () => {
     const { data, error } = await admin.rpc('push_einsatz', { p_user: monteur.uid });
     expect(error).toBeNull();
     expect((data as { termine_heute: unknown[]; termine_morgen: unknown[] }).termine_heute).toEqual([]);
-    expect((data as { termine_morgen: unknown[] }).termine_morgen).toEqual([{ art: 'Besichtigung', wo: 'Familie Huber', von: '08:00' }]);
+    // K-6 (29.11.2026): dazu `nr` und `ort`, damit die Meldung ohne Kundennamen auskommt; `wo` bleibt für ältere Fassungen.
+    expect((data as { termine_morgen: unknown[] }).termine_morgen).toEqual([
+      { art: 'Besichtigung', wo: 'Familie Huber', nr: '', ort: 'Familie Huber', von: '08:00' },
+    ]);
   });
 
   it('push_einsatz gibt nur der Dienst heraus', async () => {

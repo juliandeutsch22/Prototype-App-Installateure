@@ -150,5 +150,7 @@ describe('Realtime: Löschereignisse bleiben im Betrieb', () => {
     expect((await hoeren(plattform, 'materials', `company_id=eq.${BETRIEB}`)).abgewiesen).toBe(false);
     expect((await hoeren(plattform, 'materials', `company_id=eq.${FREMD}`)).abgewiesen).toBe(true);
     expect((await hoeren(plattform, 'materials')).abgewiesen).toBe(true);
+    // Zurücknehmen: eine offene Freigabe stünde sonst in den Prüfungen danach (`supportzugang.test.ts`).
+    await admin.from('support_freigaben').update({ widerrufen_am: new Date().toISOString() }).eq('id', (data as { id: string }).id);
   }, 60_000);
 });
