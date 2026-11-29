@@ -536,7 +536,8 @@ export interface AngebotLinkEntscheidung {
   /** Kennung des Angebots — für den Weg dorthin. */
   angebot: string;
   nummer: string;
-  entscheidung: 'angenommen' | 'abgelehnt';
+  /** `widerrufen`: der Kunde hat über „Vertrag widerrufen“ widerrufen (§ 13a FAGG, K-4). */
+  entscheidung: 'angenommen' | 'abgelehnt' | 'widerrufen';
   /** Der Name, den der Kunde angegeben hat. */
   name?: string;
 }
@@ -545,14 +546,16 @@ export interface AngebotLinkEntscheidung {
  * „Angebot AN-2026-0042 angenommen“ — von wem, über den Link. KEIN Betrag,
  * KEINE Unterschrift, KEIN Grund einer Ablehnung: der Sperrbildschirm ist
  * öffentlich, und keine andere Meldung der App nennt Beträge oder Notizen.
- * Dieselbe Kennung für Annahme und Ablehnung desselben Links.
+ * Dieselbe Kennung für Annahme und Ablehnung desselben Links; ein Widerruf
+ * bekommt eine eigene.
  */
 export function textAngebotLink(e: AngebotLinkEntscheidung, linkId: string): Meldung {
   return {
     title: `Angebot ${e.nummer} ${e.entscheidung}`,
     body: `${e.name?.trim() ? `von ${e.name.trim()} ` : ''}über den Annahme-Link`,
     link: `/quotes/${e.angebot}`,
-    tag: `angebot-link-${linkId}`,
+    // Ein Widerruf ersetzt die Meldung der Annahme nicht still — er ist eine eigene.
+    tag: `angebot-link-${linkId}${e.entscheidung === 'widerrufen' ? '-widerruf' : ''}`,
   };
 }
 

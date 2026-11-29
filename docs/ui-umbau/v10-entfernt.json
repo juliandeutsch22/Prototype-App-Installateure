@@ -711,5 +711,12 @@
     "text": "{…} · Zur Kundenakte",
     "ziel": "/customers/{…}",
     "grund": "E99 (18.11.2026): derselbe Verweis zur Kundenakte, beschriftet nur mit dem Namen des Kunden wie in der Angebotsakte; „· Zur Kundenakte“ wiederholte, wohin er führt (src/features/projects/BaustellenakteView.tsx)"
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "knopf",
+    "text": "Verbindlich annehmen",
+    "seit": "2026-11-29",
+    "grund": "Paket „Annahme per Link rechtssicher“ (D2-C13, Kanzleirecherche K-8): der Knopf heißt jetzt „Zahlungspflichtig annehmen“ — § 8 Abs 2 FAGG verlangt eine Beschriftung, die auf die Zahlungspflicht hinweist; allein der Wortlaut des Knopfs zählt (EuGH C-249/21). Derselbe Knopf, dieselbe Handlung."
   }
 ]

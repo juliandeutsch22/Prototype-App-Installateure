@@ -312,6 +312,15 @@ export interface Company {
   belegMailAntwort?: string | null;
   /** Betreff und Text je Belegart; leer heißt Standardvorlage (`shared/belegMail.ts`). */
   belegMailVorlagen?: import('@shared/belegMail').MailVorlagen | null;
+  /**
+   * Annahme per Link (K-4): die Geschäftsbedingungen des Betriebs als Text
+   * und/oder PDF (SHA-256 in `annahme_agb_dateien`) — kein Mustertext von
+   * Senklot; die Rücktrittsbelehrung als Vorlage mit `{unternehmer}`, leer =
+   * Muster nach Anhang I FAGG. Sie gehen in den Schnappschuss neuer Links.
+   */
+  annahmeAgbText?: string | null;
+  annahmeAgbPdf?: string | null;
+  annahmeBelehrung?: string | null;
   urlaubUebertrag?: 'verjaehrung' | 'stichtag';
   /**
    * Wie der Vorschlag für das angebrochene erste Urlaubsjahr rechnet:

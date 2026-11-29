@@ -22,7 +22,7 @@ export { ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustel
 
 export { istAbholbereitAlt, istLieferungUeberfaellig };
 import { ZIEL } from './ziele';
-import type { UeberLinkAngenommen } from '@/lib/db/angebotLinks';
+import type { OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
 import type { OffeneEingaenge } from './laden';
 
@@ -1009,6 +1009,45 @@ export function ueberLinkAngenommenThema(liste: UeberLinkAngenommen[]): { ziel: 
     detail: liste.length === 1
       ? `${liste[0].nummer} · ${linkDetail(liste[0])}`
       : `seit ${tagKurzMs(aeltestes)} · ${kunden.length <= 2 ? kunden.join(', ') : `${kunden.slice(0, 2).join(', ')} und ${kunden.length - 2} weitere`}`,
+  };
+}
+
+/*
+  VOM KUNDEN WIDERRUFEN (§ 13a FAGG, K-4): der Kunde hat über „Vertrag
+  widerrufen“ widerrufen, das Angebot ist noch „Angenommen“ und die Baustelle
+  steht. Die Zeile bleibt, bis die Führung die Annahme zurücknimmt — dann
+  liefert der Server sie nicht mehr. Wer früher arbeitet, bekommt nichts
+  bezahlt; deshalb „warn“ und unter „Heute“.
+*/
+function widerrufDetail(w: OffenerWiderruf): string {
+  return [
+    `${w.name ? `von ${w.name} ` : ''}am ${tagKurzMs(w.widerrufenAm)}`,
+    w.baustelle ? `Baustelle ${w.baustelle} steht noch` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+export function offeneWiderrufe(liste: OffenerWiderruf[]): Abschnitt | null {
+  const zeilen: Zeile[] = [...liste]
+    .sort((a, b) => b.widerrufenAm - a.widerrufenAm)
+    .map((w) => ({
+      key: `widerruf-${w.link}`,
+      titel: `${w.nummer} · ${w.kunde}`,
+      detail: widerrufDetail(w),
+      status: { text: 'Annahme zurücknehmen', ton: 'warn' },
+      to: ZIEL.angebot(w.angebot),
+    }));
+  return abschnitt('widerrufe', 'Vom Kunden widerrufen', zeilen, ZIEL.angebote);
+}
+
+/** Für Geschäftsführung und Administration: ein Thema unter „Heute“. */
+export function offeneWiderrufeThema(liste: OffenerWiderruf[]): { ziel: string; titel: string; detail: string } | null {
+  if (liste.length === 0) return null;
+  return {
+    ziel: liste.length === 1 ? ZIEL.angebot(liste[0].angebot) : ZIEL.angebote,
+    titel: `Vom Kunden widerrufen: ${liste.length} ${liste.length === 1 ? 'Angebot' : 'Angebote'}`,
+    detail: liste.length === 1
+      ? `${liste[0].nummer} · ${widerrufDetail(liste[0])}`
+      : liste.map((w) => w.nummer).slice(0, 3).join(', ') + (liste.length > 3 ? ` und ${liste.length - 3} weitere` : ''),
   };
 }
 

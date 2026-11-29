@@ -2,8 +2,10 @@ import TimerEinstellungen from './TimerEinstellungen';
 import MonatsabschlussEinstellung from './MonatsabschlussEinstellung';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
+import { useModul } from '@/lib/useModule';
 import { updateCompany, naechsteNummernImJahr, rechnungsvorgabenSpeichern, type NaechsteNummernImJahr } from '@/lib/db/company';
 import BelegMailEinstellungen from './BelegMailEinstellungen';
+import AnnahmeRechtstexte from './AnnahmeRechtstexte';
 import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
@@ -88,6 +90,7 @@ const KOPF: Record<EinstellungsTeil, { titel: string; unter: string }> = {
 
 export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsTeil }) {
   const { user, company, reloadCompany } = useAuth();
+  const onlineAnnahme = useModul('angebote.online_annahme');
   const toast = useToast();
   const [rates, setRates] = useState<InvoiceRates>(INVOICE_DEFAULTS);
   const [zuruecksetzenFragen, setZuruecksetzenFragen] = useState(false);
@@ -774,6 +777,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
 
       {/* F16: Antwortadresse und Vorlagen für Rechnungen, Mahnungen und Angebote per Mail — die Leitung pflegt sie. */}
       {teil === 'rechnung' && <BelegMailEinstellungen bearbeiten={darfGenehmigerSetzen} />}
+
+      {/* K-4: Geschäftsbedingungen und Rücktrittsbelehrung der Annahme per Link — nur, wenn das Modul an ist. */}
+      {teil === 'rechnung' && onlineAnnahme && <AnnahmeRechtstexte bearbeiten={darfGenehmigerSetzen} />}
 
       {teil === 'saetze' && (
       <form onSubmit={submit} className="space-y-6">

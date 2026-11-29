@@ -873,10 +873,15 @@ create or replace function public.annahme_mail_daten(p_link uuid, p_art text) re
   set search_path = ''
 as $$
 declare
-  l public.angebot_links := app.annahme_mail_link(p_link);
+  l public.angebot_links;
   c public.companies;
   agb public.annahme_agb_dateien;
 begin
+  -- Die Edge Function nach einer Entscheidung des Kunden, sonst nur die Führung (Prüfung auch in `app.annahme_mail_link`).
+  if not app.ist_dienst() and app.hat_rolle(array['Projektleiter', 'Geschäftsführung', 'Administrator']) is not true then
+    raise exception 'Die Bestätigung sendet die Führung erneut' using errcode = '42501';
+  end if;
+  l := app.annahme_mail_link(p_link);
   if p_art is null or p_art not in ('annahme', 'widerruf') then
     raise exception 'Unbekannte Art: annahme oder widerruf' using errcode = '22023';
   end if;
