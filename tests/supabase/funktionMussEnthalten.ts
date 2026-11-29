@@ -1,0 +1,84 @@
+/**
+ * FUNKTION → MUSS ENTHALTEN (Z-15, Durchsicht 23.11.2026).
+ *
+ * Lohn- und geldrelevante Datenbankfunktionen, die mehrfach per Textersatz
+ * (`pg_get_functiondef` + `replace`) gewachsen sind. Wer eine davon vom
+ * Endstand neu schreibt, darf keinen der früheren Ersätze verlieren — genau
+ * das ist bei Z-2 geschehen (`urlaub_entscheiden` verlor `urlaubstage_person`).
+ *
+ * Geprüft wird gegen die Datenbank in `tests/supabase/schema.test.ts`.
+ * `tests/unit/migrationenTextersatz.test.ts` verlangt, dass jede bewusst
+ * erlaubte Neufassung nach einem Textersatz hier eine Zeile hat — damit eine
+ * Ausnahme im Wächter nie ohne diesen Nachweis steht.
+ *
+ * Ein Merkmal ist ein Stück Text, das ein Ersatz eingefügt hat und das nur
+ * mit ihm in der Funktion steht (meist der Name einer Tabelle oder Hilfs-
+ * funktion). Je Funktion stehen die Merkmale der jüngsten Ersätze; ein neuer
+ * Ersatz an einer dieser Funktionen trägt sein Merkmal hier nach.
+ */
+export interface MussEnthalten {
+  /** Mit Schema und Argumenttypen, wie `::regprocedure` sie liest. */
+  funktion: string;
+  merkmale: string[];
+  /** Warum gerade diese Merkmale — und woher sie kommen. */
+  warum: string;
+}
+
+export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
+  {
+    funktion: 'public.urlaub_entscheiden(uuid,text,text,text)',
+    merkmale: ['app.urlaubstage_person('],
+    warum: 'Arbeitstage zum Datum (Z3, 20261116020000; nach dem Rückfall Z-2 wieder in 20261130010000)',
+  },
+  {
+    funktion: 'public.urlaub_kuerzen(uuid,date,date,date[],text,text)',
+    merkmale: ['app.urlaubstage_person('],
+    warum: 'Arbeitstage zum Datum beim Kürzen (Z-2, 20261130010000)',
+  },
+  {
+    funktion: 'app.baustelle_abschluss_zaehlen(public.projects)',
+    merkmale: ['app.scheine_verrechnet_kern('],
+    warum: 'Der Abschluss zählt „nicht verrechnet“ wie die Rechnungsansicht (A-1, P-10, 20261130014000)',
+  },
+  {
+    funktion: 'public.rechnung_anlegen(jsonb,jsonb,jsonb)',
+    merkmale: ['ruest_position', 'material_je_ausgabe'],
+    warum: 'Rüstlistenpositionen und Material je Ausgabe (Textersatz 20261116060000) — der Verlust, vor dem Paket 3 warnt',
+  },
+  {
+    funktion: 'public.person_auskunft(text,uuid,integer)',
+    merkmale: [
+      'belege_per_mail',          // 20261117041000 Belegversand
+      'kontoauszug_verbucht',     // 20261117040000 Kontoauszug
+      'inventur_gezaehlt',        // 20261117032000 Inventur
+      'zeitkonto_monatsstaende',  // 20261117012000 Zwischenstände
+      'zeit_monatsabschluesse',   // 20261116022000 Monatsabschluss
+      'passwort_anfragen',        // 20261116075000 Passworthilfe
+    ],
+    warum: 'Datenauskunft: die Tabellen der jüngsten Textersätze',
+  },
+  {
+    funktion: 'public.person_loeschen(text,uuid,boolean)',
+    merkmale: [
+      'mailversand_adressen',          // 20261117041000 Belegversand
+      'bank_buchungen',                // 20261117040000 Kontoauszug
+      'inventur_zeilen',               // 20261117032000 Inventur
+      'Bewegungsprotokoll des Lagers', // 20261117033000 Lagerbewegungen
+      'app.zeitkonto_monatsstand',     // 20261117012000 Zwischenstände
+      'zeit_monatsabschluesse',        // 20261116022000 Monatsabschluss
+      'konto_umstellungen',            // 20261116077000 Kontoumstellungen
+      'passwort_anfragen',             // 20261116075000 Passworthilfe
+    ],
+    warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
+  },
+  {
+    funktion: 'public.zeit_korrektur_entscheiden(uuid,text,text,jsonb,timestamptz)',
+    merkmale: ['app.monatsabschluss_korrektur'],
+    warum: 'Merker des Monatsabschlusses (Textersatz 20261116022000)',
+  },
+  {
+    funktion: 'public.zeitkonto_salden(uuid)',
+    merkmale: ['app.zeitkonto_monate_gemerkt('],
+    warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000)',
+  },
+];
