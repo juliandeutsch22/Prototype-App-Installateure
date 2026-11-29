@@ -395,7 +395,9 @@ async function auftraegeNachricht(ereignis: Ereignis): Promise<Auftrag[] | null>
  * Einsatzplan (B6, E85): der Plan der Person für heute und morgen hat sich
  * geändert. Die Datenbank sammelt je Person und stößt erst nach zwei Minuten
  * Ruhe an; der Anstoß trägt nur die Kennung, der Plan kommt von
- * `push_einsatz` — wie er jetzt ist.
+ * `push_einsatz` — wie er jetzt ist. Seit K-6 (29.11.2026) samt der
+ * Einstellung des Betriebs `kundenname` und dem Ort ohne Straße: ohne sie
+ * nennt die Meldung keinen Kunden (sie steht auf dem gesperrten Bildschirm).
  */
 async function auftraegeEinsatz(ereignis: Ereignis): Promise<Auftrag[] | null> {
   const uid = String(ereignis.zeile?.user_id ?? '');

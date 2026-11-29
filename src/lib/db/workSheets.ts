@@ -126,9 +126,9 @@ export function fotosAmEntwurf(id: string, fotos: WorkSheetFoto[]): Promise<void
 }
 
 export function signWorkSheet(
-  id: string, monteur: WorkSheetUnterschrift, kunde: WorkSheetUnterschrift,
+  id: string, monteur: WorkSheetUnterschrift, kunde: WorkSheetUnterschrift, geraetPruefsumme?: string,
 ): Promise<void> {
-  return pg.signWorkSheet(id, monteur, kunde);
+  return pg.signWorkSheet(id, monteur, kunde, geraetPruefsumme);
 }
 
 /** Was von diesem Schein noch im Gerät auf Verbindung wartet (E49) — siehe `pg.scheinWartet`. */

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { NACHRICHT_ZURUECKGELEGT, zurueckgelegteNachricht } from './zurueckgelegt';
+import {
+  NACHRICHT_ZURUECKGELEGT, anhangZurueckgenommen, zurueckgelegteAnhaenge, zurueckgelegteNachricht,
+  type ZurueckgelegterAnhang,
+} from './zurueckgelegt';
 import { useAuth } from '@/app/AuthContext';
 import {
+  anhangZurueckholen, dateiPfad, eimerFuer,
   gelesen, nachrichtReagieren, nachrichtSenden, verlauf, wartendeNachrichten,
   type KanalKopf, type Nachricht, type NeueDatei, type Reaktionszeichen, type VerlaufZeiger, type VorgemerkteNachricht,
 } from '@/lib/db/nachrichten';
@@ -149,6 +153,10 @@ export default function Gespraech({
   const [text, setText] = useState('');
   const [dateien, setDateien] = useState<NeueDatei[]>([]);
   const [dateiFehler, setDateiFehler] = useState<string | null>(null);
+  /** S-5: Anhänge einer abgelehnten Nachricht, die nur noch hochgeladen liegen und (noch) nicht zu holen waren. */
+  const [nochAufDemServer, setNochAufDemServer] = useState<ZurueckgelegterAnhang[]>([]);
+  /** S-5: welcher Anhang im Eingabefeld aus welchem Merker kam — er geht erst, wenn er gesendet oder entfernt ist. */
+  const ausDemMerker = useRef(new Map<string, string>());
   const [auftrag, setAuftrag] = useState<Auftrag | null>(null);
   const [leiste, setLeiste] = useState<Leiste | null>(null);
   /** Die schwebende Leiste nach langem Drücken (`finger`) oder mit der Eingabetaste (E79). */
@@ -227,6 +235,8 @@ export default function Gespraech({
     setUnterwegs([]);
     setText('');
     setDateien([]);
+    // Mit dem Eingabefeld leert sich auch, was darin aus dem Merker kam — der Merker selbst bleibt (S-5).
+    ausDemMerker.current.clear();
     void laden(false);
     void wartendeLaden();
   }, [laden, wartendeLaden, versuch]);
@@ -249,6 +259,81 @@ export default function Gespraech({
     window.addEventListener(NACHRICHT_ZURUECKGELEGT, holen);
     return () => window.removeEventListener(NACHRICHT_ZURUECKGELEGT, holen);
   }, [user, kanal]);
+
+  /*
+    UND SEINE ANHÄNGE (S-5, Nachzug 29.11.2026). Die vom Gerät kommen mit
+    ihren Bytes ins Eingabefeld; die schon hochgeladenen holt das Gespräch
+    aus dem Speicher — das geht, sobald es wieder offen ist und Netz da ist,
+    darum noch einmal bei Wiederverbindung und wenn die Sperre fällt. Der
+    Merker räumt erst, wenn der Anhang gesendet (oder vorgemerkt) oder
+    bewusst entfernt ist: schließt jemand vorher die App, kommt er beim
+    nächsten Öffnen wieder.
+  */
+  const gesperrt = !!kopf.sperre;
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return undefined;
+    let weg = false;
+    const merker = ausDemMerker.current;
+    const holen = async () => {
+      const liste = await zurueckgelegteAnhaenge(uid, kanal).catch(() => [] as ZurueckgelegterAnhang[]);
+      const neu: NeueDatei[] = [];
+      const bleiben: ZurueckgelegterAnhang[] = [];
+      for (const a of liste) {
+        if ([...merker.values()].includes(a.schluessel)) continue;
+        if (a.inhalt) {
+          neu.push({
+            id: a.id,
+            name: a.name,
+            inhalt: new Blob([a.inhalt], { type: a.inhaltsart }),
+            // Schon verkleinert, bevor er das erste Mal hinausging (L4).
+            vorbereitet: true,
+            ...(a.vorschau ? { vorschau: { id: a.vorschau.id, inhalt: new Blob([a.vorschau.inhalt], { type: a.vorschau.inhaltsart }) } } : {}),
+          });
+          merker.set(a.id, a.schluessel);
+          continue;
+        }
+        if (gesperrt) { bleiben.push(a); continue; }
+        const eimer = a.hochgeladen?.eimer ?? eimerFuer(privat);
+        try {
+          const inhalt = await anhangZurueckholen(eimer, a.hochgeladen?.pfad ?? dateiPfad(companyId, kanal, a.nachricht, a.id));
+          let vorschau: NeueDatei['vorschau'];
+          if (a.hochgeladen?.vorschauPfad) {
+            vorschau = await anhangZurueckholen(eimer, a.hochgeladen.vorschauPfad)
+              .then((b) => ({ id: crypto.randomUUID(), inhalt: b }), () => undefined);
+          }
+          const id = crypto.randomUUID();
+          neu.push({ id, name: a.name, inhalt, vorbereitet: true, ...(vorschau ? { vorschau } : {}) });
+          merker.set(id, a.schluessel);
+        } catch {
+          bleiben.push(a);
+        }
+      }
+      if (weg) return;
+      if (neu.length) setDateien((alt) => [...alt, ...neu]);
+      setNochAufDemServer(bleiben);
+    };
+    void holen();
+    const anstoss = () => { void holen(); };
+    window.addEventListener(NACHRICHT_ZURUECKGELEGT, anstoss);
+    window.addEventListener('online', anstoss);
+    return () => {
+      weg = true;
+      window.removeEventListener(NACHRICHT_ZURUECKGELEGT, anstoss);
+      window.removeEventListener('online', anstoss);
+    };
+  // `versuch`: das Neuladen leert das Eingabefeld — dann kommen die Anhänge noch einmal.
+  }, [uid, kanal, gesperrt, privat, companyId, versuch]);
+
+  /** Die Merker der Anhänge räumen, die jetzt anderswo sicher sind (gesendet, vorgemerkt) oder bewusst entfernt wurden. */
+  function merkerRaeumen(ids: readonly string[]) {
+    for (const id of ids) {
+      const schluessel = ausDemMerker.current.get(id);
+      if (!schluessel) continue;
+      ausDemMerker.current.delete(id);
+      void anhangZurueckgenommen(schluessel).catch(() => undefined);
+    }
+  }
 
   // Neues in diesem Gespräch (Live) oder nach dem Nachsenden aus dem Ausgangsfach.
   useEffect(() => {
@@ -562,6 +647,8 @@ export default function Gespraech({
       const stand = await nachrichtSenden({
         id: u.id, kanal, privat, companyId, text: u.text, dateien: u.dateien, erwaehnt: u.erwaehnt,
       });
+      // Angekommen oder mit den Bytes im Ausgangsfach — der Merker der abgelehnten Nachricht ist erledigt (S-5).
+      merkerRaeumen(gewaehlt.dateien.map((d) => d.id));
       if (stand === 'queued') {
         // Erst wenn das Fach sie zeigt, geht die eigene Fassung weg — nie eine Lücke.
         await wartendeLaden();
@@ -914,7 +1001,7 @@ export default function Gespraech({
                       : <Icon name="file" size={18} aria-hidden="true" />}
                     <span className="nachricht-datei-name">{d.name}</span>
                     <span className="nachricht-datei-groesse">{groesseText(d.inhalt.size)}</span>
-                    <button type="button" className="chat-rund chat-rund-klein" aria-label={`${d.name} entfernen`} title="Entfernen" onClick={() => setDateien((alt) => alt.filter((x) => x.id !== d.id))}>
+                    <button type="button" className="chat-rund chat-rund-klein" aria-label={`${d.name} entfernen`} title="Entfernen" onClick={() => { merkerRaeumen([d.id]); setDateien((alt) => alt.filter((x) => x.id !== d.id)); }}>
                       <span aria-hidden="true">×</span>
                     </button>
                   </span>
@@ -922,6 +1009,25 @@ export default function Gespraech({
               </div>
             )}
             {dateiFehler && <p className="text-meta text-danger" role="alert">{dateiFehler}</p>}
+            {nochAufDemServer.length > 0 && (
+              <p className="text-meta text-ink-muted">
+                {nochAufDemServer.length === 1
+                  ? '1 Anhang der abgelehnten Nachricht liegt schon hochgeladen beim Betrieb'
+                  : `${nochAufDemServer.length} Anhänge der abgelehnten Nachricht liegen schon hochgeladen beim Betrieb`}
+                {' '}und {nochAufDemServer.length === 1 ? 'kommt' : 'kommen'} hierher, sobald Verbindung da ist. Nach sieben Tagen
+                räumt der Server nicht gesendete Dateien ab.{' '}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    for (const a of nochAufDemServer) void anhangZurueckgenommen(a.schluessel).catch(() => undefined);
+                    setNochAufDemServer([]);
+                  }}
+                >
+                  Nicht mehr mitschicken
+                </button>
+              </p>
+            )}
             <div className="eingabe-zeile">
               <input
                 ref={dateiWahl}

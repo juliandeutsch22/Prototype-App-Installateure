@@ -321,7 +321,7 @@ describe('Wochenplan für alle', () => {
     // Seit 30.09.2026 schreibt die Karte auch den Schalter für die Projektleitung (M38), seit
     // 02.10.2026 den fürs Kalender-Abo — beide unverändert aus.
     expect(updateCompany.mock.calls[0]).toEqual(['perl', {
-      wochenplanFuerAlle: true, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, kalenderAboErlaubt: false,
+      wochenplanFuerAlle: true, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, kalenderAboErlaubt: false, pushKundenname: false,
     }]);
     expect(reloadCompany).toHaveBeenCalled();
   });
@@ -334,7 +334,7 @@ describe('Wochenplan für alle', () => {
     await nutzer.click(schalter);
     await nutzer.click(within(schalter.closest('section')!).getByRole('button', { name: 'Speichern' }));
     expect(updateCompany.mock.calls[0]).toEqual(['perl', {
-      wochenplanFuerAlle: false, projektleitungImEinsatzplan: true, leitungImEinsatzplan: false, kalenderAboErlaubt: false,
+      wochenplanFuerAlle: false, projektleitungImEinsatzplan: true, leitungImEinsatzplan: false, kalenderAboErlaubt: false, pushKundenname: false,
     }]);
   });
 
@@ -351,7 +351,7 @@ describe('Wochenplan für alle', () => {
     await nutzer.click(schalter);
     await nutzer.click(within(schalter.closest('section')!).getByRole('button', { name: 'Speichern' }));
     expect(updateCompany.mock.calls[0]).toEqual(['perl', {
-      wochenplanFuerAlle: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: true, kalenderAboErlaubt: false,
+      wochenplanFuerAlle: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: true, kalenderAboErlaubt: false, pushKundenname: false,
     }]);
   });
 
@@ -363,7 +363,7 @@ describe('Wochenplan für alle', () => {
     await nutzer.click(schalter);
     await nutzer.click(within(schalter.closest('section')!).getByRole('button', { name: 'Speichern' }));
     expect(updateCompany.mock.calls[0]).toEqual(['perl', {
-      wochenplanFuerAlle: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, kalenderAboErlaubt: true,
+      wochenplanFuerAlle: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, kalenderAboErlaubt: true, pushKundenname: false,
     }]);
   });
 
@@ -377,6 +377,31 @@ describe('Wochenplan für alle', () => {
     firma = { id: 'perl', name: 'Perl Installationen', wochenplanFuerAlle: true };
     zeige('personal');
     expect(feld('Alle Mitarbeiter sehen den Wochenplan (nur lesen)')).toBeChecked();
+  });
+
+  /*
+    K-6 (Kanzlei-Recherche 29.11.2026): der Kundenname in der Einsatzplan-
+    Meldung — ab Werk aus, einschaltbar, mit dem Satz zum Sperrbildschirm.
+    GEGENPROBE (gesehen): ohne den Schalter in `SettingsView` sind beide
+    Fälle rot.
+  */
+  it('K-6: „Kundennamen in Push-Meldungen zeigen“ ist ab Werk aus und lässt sich einschalten', async () => {
+    const nutzer = userEvent.setup();
+    zeige('personal');
+    const schalter = screen.getByRole('switch', { name: /^Kundennamen in Push-Meldungen zeigen/ });
+    expect(schalter).not.toBeChecked();
+    expect(schalter).toHaveAccessibleName(/Der Name steht dann auch auf dem gesperrten Bildschirm\./);
+    await nutzer.click(schalter);
+    await nutzer.click(within(schalter.closest('section')!).getByRole('button', { name: 'Speichern' }));
+    expect(updateCompany.mock.calls[0]).toEqual(['perl', {
+      wochenplanFuerAlle: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, kalenderAboErlaubt: false, pushKundenname: true,
+    }]);
+  });
+
+  it('K-6: zeigt die eingeschaltete Einstellung des Betriebs', async () => {
+    firma = { id: 'perl', name: 'Perl Installationen', pushKundenname: true };
+    zeige('personal');
+    expect(screen.getByRole('switch', { name: /^Kundennamen in Push-Meldungen zeigen/ })).toBeChecked();
   });
 });
 

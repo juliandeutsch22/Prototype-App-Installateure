@@ -1,5 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { zurueckgelegteAnhaenge } from '@/features/nachrichten/zurueckgelegt';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import VerloreneBuchung from '@/components/VerloreneBuchung';
@@ -47,7 +50,10 @@ function zeige() {
   );
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  globalThis.indexedDB = new IDBFactory();
+});
 
 describe('Anforderung (S-5)', () => {
   const abgelehnt = {
@@ -93,8 +99,61 @@ describe('Nachricht (S-5)', () => {
         { art: 'aufruf', uid: 'm1', daten: { funktion: 'nachricht_senden', parameter: { p_kanal: 'k-9', p_text: 'Bin um 10 dort' } } },
       ],
     }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Der Text liegt wieder im Eingabefeld des Gesprächs (Anhänge bitte neu anhängen).');
+    /*
+      Ein Hochladen ohne Bytes und ohne Eintrag in der Nachricht lässt sich
+      nicht zurückholen — das sagt die Meldung (früher: „Anhänge bitte neu
+      anhängen“ für jeden Anhang, auch die, die jetzt mitkommen).
+    */
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Der Text liegt wieder im Eingabefeld des Gesprächs. Ein Anhang ließ sich nicht zurückholen — bitte neu anhängen.',
+    );
     expect(localStorage.getItem('senklot.nachrichtZurueck.m1.k-9')).toBe('Bin um 10 dort');
+    fireEvent.click(screen.getByRole('button', { name: 'Zum Gespräch' }));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/nachrichten/k-9');
+  });
+
+  /*
+    S-5, NACHZUG 29.11.2026: die Anhänge kommen mit. GEGENPROBE (gesehen):
+    mit der Meldung von vorher bleibt der Merker der Anhänge leer und der Text
+    sagt „Anhänge bitte neu anhängen“ — beide Fälle rot (und der erste, dessen
+    Meldung jetzt den nicht zurückholbaren Anhang nennt).
+  */
+  it('Anhänge vom Gerät kommen mit ihren Bytes zurück, schon hochgeladene als Verweis', async () => {
+    zeige();
+    act(() => vormerkung.melden?.({
+      zeile: 'n1', tabelle: 'nachrichten', grund: 'Dieses Gespräch ist geschlossen',
+      vorgaenge: [
+        { art: 'hochladen', uid: 'm1', zeile: 'n1', daten: { eimer: 'nachrichten', pfad: 'nachrichten/b/k-9/n1/a1', inhalt: new Uint8Array(4).buffer, inhaltsart: 'image/jpeg', name: 'schaden.jpg' } },
+        { art: 'aufruf', uid: 'm1', zeile: 'n1', daten: {
+          funktion: 'nachricht_senden',
+          parameter: { p_kanal: 'k-9', p_text: 'Siehe Foto', p_anhaenge: [{ id: 'a1', name: 'schaden.jpg' }, { id: 'a2', name: 'plan.pdf' }] },
+          anhaenge: [{ id: 'a2', eimer: 'nachrichten', pfad: 'nachrichten/b/k-9/n1/a2' }],
+        } },
+      ],
+    }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Text und Anhänge liegen wieder im Eingabefeld des Gesprächs. Schon hochgeladene Anhänge kommen dazu, sobald das Gespräch wieder offen ist (bis zu sieben Tage).',
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent('neu anhängen');
+    await waitFor(async () => expect(await zurueckgelegteAnhaenge('m1', 'k-9')).toHaveLength(2));
+    const [a1, a2] = await zurueckgelegteAnhaenge('m1', 'k-9');
+    expect(a1).toMatchObject({ id: 'a1', name: 'schaden.jpg', inhaltsart: 'image/jpeg' });
+    expect(a1.inhalt?.byteLength).toBe(4);
+    expect(a2).toMatchObject({ id: 'a2', name: 'plan.pdf', hochgeladen: { eimer: 'nachrichten', pfad: 'nachrichten/b/k-9/n1/a2' } });
+  });
+
+  it('nur Anhänge, kein Text: die Meldung springt trotzdem zum Gespräch', async () => {
+    zeige();
+    act(() => vormerkung.melden?.({
+      zeile: 'n2', tabelle: 'nachrichten', grund: 'Dieses Gespräch ist geschlossen',
+      vorgaenge: [
+        { art: 'hochladen', uid: 'm1', zeile: 'n2', daten: { pfad: 'nachrichten/b/k-9/n2/a1', inhalt: new Uint8Array(4).buffer, inhaltsart: 'application/pdf', name: 'plan.pdf' } },
+        { art: 'aufruf', uid: 'm1', zeile: 'n2', daten: { funktion: 'nachricht_senden', parameter: { p_kanal: 'k-9', p_text: '', p_anhaenge: [{ id: 'a1', name: 'plan.pdf' }] } } },
+      ],
+    }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Der Anhang liegt wieder im Eingabefeld des Gesprächs.');
+    expect(localStorage.getItem('senklot.nachrichtZurueck.m1.k-9')).toBeNull();
+    await waitFor(async () => expect(await zurueckgelegteAnhaenge('m1', 'k-9')).toHaveLength(1));
     fireEvent.click(screen.getByRole('button', { name: 'Zum Gespräch' }));
     expect(screen.getByTestId('ort')).toHaveTextContent('/nachrichten/k-9');
   });

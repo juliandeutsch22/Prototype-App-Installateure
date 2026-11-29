@@ -9,6 +9,7 @@ import type { Assignment, Material, Project, WorkSheet, WorkSheetZeit } from '@/
 import { todayStr } from '@/lib/time';
 import type { NewWorkSheet } from '@/lib/db/workSheets';
 import { kanonischerInhalt } from '@shared/scheinHash';
+import { createHash } from 'node:crypto';
 
 /**
  * Der Handwerksschein war ein Formular ohne Anschluss: er stand in einem
@@ -81,7 +82,7 @@ const updateWorkSheetDraft = vi.fn<(a0: string, a1: Partial<NewWorkSheet>) => Pr
   async () => undefined,
 );
 type Unterschrift = { name: string; bild: string; geraetZeit: number };
-const signWorkSheet = vi.fn<(a0: string, a1: Unterschrift, a2: Unterschrift) => Promise<void>>(
+const signWorkSheet = vi.fn<(a0: string, a1: Unterschrift, a2: Unterschrift, a3?: string) => Promise<void>>(
   async () => undefined,
 );
 let entwurf: (WorkSheet & { id: string }) | undefined;
@@ -102,7 +103,7 @@ vi.mock('@/lib/db/workSheets', () => ({
   updateWorkSheetDraft: (id: string, data: Partial<NewWorkSheet>) =>
     updateWorkSheetDraft(id, data),
   getWorkSheet: () => getWorkSheet(),
-  signWorkSheet: (id: string, m: Unterschrift, k: Unterschrift) => signWorkSheet(id, m, k),
+  signWorkSheet: (id: string, m: Unterschrift, k: Unterschrift, p?: string) => signWorkSheet(id, m, k, p),
   listWorkSheetsForProject: () => listWorkSheetsForProject(),
   fotosAmEntwurf: (...a: unknown[]) => fotosFestgeschrieben(...(a as [])),
   vorbereiten: () => callScheinVorbereiten(),
@@ -200,6 +201,16 @@ vi.mock('@/features/time/zeitsitzungStand', () => ({
 */
 let gesichertWert: import('@/lib/scheinSicherung').GesicherterSchein | undefined;
 const gesichertEntfernen = vi.fn(async () => undefined);
+/*
+  K-6: liegt der Stand schon im Klärfach des Betriebs (die Kopie ging vom
+  Gerät dorthin), holt ihn das Wiederaufnehmen von dort.
+*/
+let klaerfallWert: import('@/lib/scheinSicherung').GesicherterSchein | undefined;
+const klaerfallErledigen = vi.fn(async (...a: unknown[]) => { void a; });
+vi.mock('@/lib/db/pg/scheinKlaerfach', () => ({
+  eigenerKlaerfall: async () => klaerfallWert,
+  klaerfallErledigen: (...a: unknown[]) => klaerfallErledigen(...a),
+}));
 vi.mock('@/lib/scheinSicherung', async (original) => ({
   ...(await original<typeof import('@/lib/scheinSicherung')>()),
   gesicherterSchein: async (uid: string, kennung: string) =>
@@ -259,6 +270,8 @@ beforeEach(() => {
   entwurf = undefined;
   gesichertWert = undefined;
   gesichertEntfernen.mockClear();
+  klaerfallWert = undefined;
+  klaerfallErledigen.mockClear();
   bestehendeScheine = [];
   listWorkSheetsForProject.mockClear();
   felderEingehaengt = 0;
@@ -1708,13 +1721,21 @@ describe('Schrittfolge', () => {
       await waitFor(() => expect(signWorkSheet).toHaveBeenCalledTimes(1));
 
       const inhalt = [...createWorkSheet.mock.calls, ...updateWorkSheetDraft.mock.calls].pop()![1];
-      const [id, monteur, kunde] = signWorkSheet.mock.calls[0];
+      const [id, monteur, kunde, pruefsumme] = signWorkSheet.mock.calls[0];
       expect(id).toBe('s1');
       ansicht.unmount();
-      return kanonischerInhalt({
+      const kanonisch = kanonischerInhalt({
         ...(inhalt as NewWorkSheet),
         unterschriften: { monteur, kunde },
       });
+      /*
+        K-7: das Gerät rechnet beim Unterschreiben die Prüfsumme über genau
+        diesen Inhalt samt beiden Unterschriften — dieselbe Formel wie die
+        Datenbank (SHA-256 über den kanonischen Text). GEGENPROBE (gesehen):
+        ohne die Prüfsumme in `WorkSheetView` ist das vierte Argument leer — rot.
+      */
+      expect(pruefsumme).toBe(createHash('sha256').update(kanonisch, 'utf8').digest('hex'));
+      return kanonisch;
     }
 
     it('ergibt in Schritten und auf einer Seite denselben Beleg', async () => {
@@ -2485,6 +2506,30 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     await waitFor(() => expect(gesichertEntfernen).toHaveBeenCalledTimes(1));
     expect(updateWorkSheetDraft.mock.calls[0][0]).toBe('g1');
     expect(createWorkSheet).not.toHaveBeenCalled();
+  });
+
+  /*
+    K-6: die Kopie ging schon ins Klärfach. GEGENPROBE (gesehen): ohne den
+    Rückgriff auf `eigenerKlaerfall` stehen die Notiz des Servers und kein
+    Hinweis da; ohne `klaerfallErledigen` bleibt der Fall offen — rot.
+  */
+  it('liegt der Stand im Klärfach, kommt er von dort — nach dem Speichern wird der Fall abgelegt, nicht gelöscht', async () => {
+    entwurf = amServer;
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    expect(await screen.findByDisplayValue('im Keller nachgetragen')).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'wieder_aufgenommen'));
+    expect(gesichertEntfernen).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: ohne „gesichert=1“ fragt das Öffnen eines Entwurfs nicht beim Klärfach', async () => {
+    entwurf = amServer;
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    zeichne('/worksheet?entwurf=g1');
+    expect(await screen.findByDisplayValue('alt vom Server')).toBeInTheDocument();
+    expect(screen.queryByText(/Aus „Nicht angekommen“ wieder aufgenommen/)).toBeNull();
   });
 
   it('scheitert das Speichern, bleibt die Sicherung', async () => {

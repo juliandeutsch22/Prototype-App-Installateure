@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { beiVormerkungFehlgeschlagen } from '@/lib/sync/ausgangsfach';
 import { useToast } from '@/components/Toast';
 import { warenkorbErgaenzen } from '@/features/orders/warenkorb';
-import { nachrichtZuruecklegen } from '@/features/nachrichten/zurueckgelegt';
+import { anhaengeAusVorgaengen, anhaengeZuruecklegen, nachrichtZuruecklegen } from '@/features/nachrichten/zurueckgelegt';
 import { FOTO_TABELLE, SCHEIN_TABELLE } from '@/features/worksheets/vorgemerkt';
 import { NACHRICHT_TABELLE } from '@/lib/db/nachrichten';
 import { datumAT } from '@/lib/datum';
@@ -46,7 +46,7 @@ export default function VerloreneBuchung() {
     */
     const melden = ({ tabelle, grund: roh, vorgaenge, gesichert, behalten }: {
       tabelle: string; grund: string; gesichert?: boolean; behalten?: boolean;
-      vorgaenge?: readonly { daten: Record<string, unknown>; art?: string; uid?: string }[];
+      vorgaenge?: readonly { daten: Record<string, unknown>; art?: string; uid?: string; zeile?: string }[];
     }) => {
       const grund = /[.!?]$/.test(roh.trim()) ? roh.trim() : `${roh.trim()}.`;
       /*
@@ -118,19 +118,37 @@ export default function VerloreneBuchung() {
       }
       /*
         DIE NACHRICHT KOMMT ZURÜCK INS EINGABEFELD (S-5): ihr Text liegt im
-        Merker des Gesprächs, die Meldung springt hin.
+        Merker des Gesprächs, ihre Anhänge daneben (`zurueckgelegt.ts`) — die
+        auf dem Gerät mit ihren Bytes, die schon hochgeladenen als Verweis.
+        Die Meldung springt hin.
       */
       if (tabelle === NACHRICHT_TABELLE) {
         const aufruf = vorgaenge?.find((v) => v.art === 'aufruf')?.daten as
           { parameter?: { p_kanal?: string; p_text?: string } } | undefined;
         const kanal = aufruf?.parameter?.p_kanal;
         const uid = vorgaenge?.find((v) => v.uid)?.uid;
-        const zurueck = !!kanal && !!uid && nachrichtZuruecklegen(uid, kanal, String(aufruf?.parameter?.p_text ?? ''));
-        const anhaenge = vorgaenge?.some((v) => v.art === 'hochladen');
+        const textZurueck = !!kanal && !!uid && nachrichtZuruecklegen(uid, kanal, String(aufruf?.parameter?.p_text ?? ''));
+        const { anhaenge, verloren } = anhaengeAusVorgaengen(vorgaenge ?? []);
+        const anhaengeZurueck = !!kanal && !!uid && anhaenge.length > 0;
+        if (anhaengeZurueck) {
+          void anhaengeZuruecklegen(uid, kanal, anhaenge).catch(() => {
+            toast.wichtig('Die Anhänge der abgelehnten Nachricht ließen sich auf diesem Gerät nicht zurücklegen (Speicher voll oder gesperrt) — bitte neu anhängen.');
+          });
+        }
+        const zurueck = textZurueck || anhaengeZurueck;
+        const wasZurueck = textZurueck && anhaengeZurueck
+          ? 'Text und Anhänge liegen'
+          : anhaengeZurueck ? (anhaenge.length === 1 ? 'Der Anhang liegt' : 'Die Anhänge liegen') : 'Der Text liegt';
+        const spaeter = anhaengeZurueck && anhaenge.some((a) => !a.inhalt)
+          ? ' Schon hochgeladene Anhänge kommen dazu, sobald das Gespräch wieder offen ist (bis zu sieben Tage).'
+          : '';
+        const fehlt = verloren > 0
+          ? ` ${verloren === 1 ? 'Ein Anhang ließ' : `${verloren} Anhänge ließen`} sich nicht zurückholen — bitte neu anhängen.`
+          : '';
         toast.wichtig(
           `Eine vorgemerkte Nachricht konnte nicht gesendet werden: ${grund} ` +
             (zurueck
-              ? `Der Text liegt wieder im Eingabefeld des Gesprächs${anhaenge ? ' (Anhänge bitte neu anhängen)' : ''}.`
+              ? `${wasZurueck} wieder im Eingabefeld des Gesprächs.${spaeter}${fehlt}`
               : 'Bitte im Gespräch nachsehen und neu schreiben.'),
           zurueck ? { label: 'Zum Gespräch', onClick: () => navigate(`/nachrichten/${kanal}`) } : undefined,
         );
