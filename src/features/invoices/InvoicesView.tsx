@@ -5881,7 +5881,8 @@ export default function InvoicesView() {
                             Zahlungen und Skonto für BMD
                           </Button>
                           <InfoHint about="der Zahlungsstapel">
-                            Zahlungseingänge (Bank an Debitoren), Rückzahlungen (Debitoren an Bank) und
+                            Zahlungseingänge (Geldkonto an Debitoren — Bank, Kassa oder Verrechnungskonto,
+                            je nach Zahlungsart), Rückzahlungen (Debitoren an das Geldkonto) und
                             gewährte Skonti (Erlösschmälerung an Debitoren, mit dem Steuercode der
                             Rechnung) im gewählten Zeitraum, als eigene Datei. <strong>Nur weitergeben,
                             wenn die Kanzlei die Zahlungen nicht selbst aus dem Kontoauszug bucht</strong> —
@@ -5902,6 +5903,20 @@ export default function InvoicesView() {
                           <Hinweiszeile stufe="warn">
                             <p>
                               <strong>Für den Zahlungsstapel fehlt:</strong> {zs.fehlend.join('; ')}.
+                              {/*
+                                WO DAS KONTO HINGEHÖRT (Durchsicht G-4): seit Bar, Karte und
+                                „Sonstiges“ ihr eigenes Geldkonto brauchen, trifft die Sperre
+                                auch Betriebe, die bisher einen Stapel bekamen. Der Satz sagt,
+                                wo es einzutragen ist — der Link nur für die, die es dürfen.
+                              */}
+                              {' '}Einzutragen in den Einstellungen
+                              {user && (isTopLevel(user.role) || user.role === 'Buchhaltung') ? (
+                                <>
+                                  {' '}unter{' '}
+                                  <Link to="/settings/konten" className="link-hinweis-weiter">Kontenrahmen</Link>
+                                </>
+                              ) : ' unter „Kontenrahmen“'}
+                              ; bis dahin entsteht keine Datei.
                             </p>
                           </Hinweiszeile>
                         </div>
@@ -6405,7 +6420,10 @@ export default function InvoicesView() {
                   title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
                   subtitle={
                     <span>
-                      {datumAT(z.datum)} · {z.art === 'Mahnkosten' ? 'Mahnspesen und Zinsen' : z.art}
+                      {/* Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher. */}
+                      {datumAT(z.datum)} · {z.art === 'Mahnkosten'
+                        ? `Mahnspesen und Zinsen${z.geldweg === 'Bar' ? ', bar' : z.geldweg === 'Karte' ? ', mit Karte' : z.geldweg === 'Sonstiges' ? ', „Sonstiges“' : ''}`
+                        : z.art}
                       {z.art === 'Umbuchung' ? ' (Löschen nimmt beide Seiten zurück)' : ''}
                       {z.hinweis ? ` · ${z.hinweis}` : ''}
                       {z.erfasstVonName ? ` · erfasst von ${z.erfasstVonName}` : ''}

@@ -2779,6 +2779,48 @@ describe('Der Buchhaltungs-Export', () => {
     }
   });
 
+  /*
+    DURCHSICHT 23.11.2026, G-4: eine Barzahlung ging bisher still auf die
+    Bank. Jetzt sperrt das fehlende Kassakonto den Zahlungsstapel, und die
+    Meldung sagt, welches Konto in den Einstellungen fehlt — mit dem Weg
+    dorthin. Gegenprobe: vorher war der Knopf frei und die Datei buchte
+    „Bank an Debitoren“.
+  */
+  it('sperrt den Zahlungsstapel bei einer Barzahlung ohne Kassakonto und nennt das Konto samt Weg in die Einstellungen', async () => {
+    konten = [...KONTEN, { zweck: 'bank', konto: '2800' }];
+    imZeitraum = [journal('0001', '2026-09-01')];
+    zahlungenImMonat.mockResolvedValue([
+      { id: 'z1', invoiceId: imZeitraum[0].id, datum: '2026-09-10', betrag: 120, art: 'Bar' },
+    ]);
+    try {
+      zeige();
+      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD' }))).toBeDisabled();
+      const satz = screen.getByText(/Für den Zahlungsstapel fehlt:/).closest('p')!;
+      expect(satz).toHaveTextContent(/Kassakonto \(für Barzahlungen/);
+      expect(satz).toHaveTextContent(/in den Einstellungen/);
+      expect(within(satz).getByRole('link', { name: 'Kontenrahmen' })).toHaveAttribute('href', '/settings/konten');
+    } finally {
+      zahlungenImMonat.mockResolvedValue([]);
+    }
+  });
+
+  it('Gegenprobe: mit Kassakonto ist der Zahlungsstapel frei', async () => {
+    konten = [...KONTEN, { zweck: 'bank', konto: '2800' }, { zweck: 'kassa', konto: '2700' }];
+    imZeitraum = [journal('0001', '2026-09-01')];
+    zahlungenImMonat.mockResolvedValue([
+      { id: 'z1', invoiceId: imZeitraum[0].id, datum: '2026-09-10', betrag: 120, art: 'Bar' },
+    ]);
+    try {
+      zeige();
+      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD' }))).toBeEnabled();
+      expect(screen.queryByText(/Für den Zahlungsstapel fehlt:/)).toBeNull();
+    } finally {
+      zahlungenImMonat.mockResolvedValue([]);
+    }
+  });
+
   it('nennt vor dem Export ausgestellte Schlussrechnungen ohne Abzug (K2)', async () => {
     imZeitraum = [journal('0001', '2026-09-01')];
     ohneAbzug = [{ invoiceNumber: 'RE-2026-1502', fehlend: 'RE-2026-1501' }];
@@ -5140,6 +5182,18 @@ describe('Paket 5a — die Rechnungsliste', () => {
       // Die schon bezahlten Mahnkosten zählen nicht auf die Rechnung und stehen als solche da.
       expect(within(d).getByText(/· Mahnspesen und Zinsen/)).toBeInTheDocument();
       expect(within(d).getByText(/· offen € 1\D?200,00/)).toBeInTheDocument();
+    });
+
+    // Durchsicht G-4: der Geldweg bar mitbezahlter Mahnkosten steht in der Liste, Überweisung wie bisher ohne Zusatz.
+    it('nennt in der Liste, wenn Mahnspesen und Zinsen bar kamen', async () => {
+      mahnungMit({ zinsen: 3.16 });
+      bisherigeZahlungen = [
+        { id: 'z1', invoiceId: 'g', datum: '2026-08-25', betrag: 10, art: 'Mahnkosten', geldweg: 'Bar' },
+        { id: 'z2', invoiceId: 'g', datum: '2026-08-26', betrag: 1, art: 'Mahnkosten' },
+      ];
+      const d = await dialog();
+      expect(await within(d).findByText(/· Mahnspesen und Zinsen, bar/)).toBeInTheDocument();
+      expect(within(d).getAllByText(/· Mahnspesen und Zinsen/)).toHaveLength(2);
     });
 
     it('ältere Mahnung: die Zinsen aus der Zeile des Zahlenblocks', async () => {

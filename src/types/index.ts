@@ -2530,6 +2530,9 @@ export interface Mahnung {
   angelegtAm?: number;
 }
 
+/** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */
+export type Zahlungsweg = 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges';
+
 export interface Zahlungseingang {
   id: string;
   companyId: string;
@@ -2553,6 +2556,13 @@ export interface Zahlungseingang {
    * der anderen, verbunden über `umbuchung`. Kein Geld hat sich bewegt.
    */
   art: 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges' | 'Skonto' | 'Mahnkosten' | 'Umbuchung';
+  /**
+   * Nur bei „Mahnkosten“ (seit 30.11.2026, Durchsicht G-4): wie das Geld
+   * gekommen ist. Die Art ist dort schon „Mahnkosten“; ohne dieses Feld ginge
+   * bar mitbezahlte Mahnspesen im Zahlungsstapel auf die Bank. Fehlt es
+   * (Altbestand, Kontoauszug), gilt Überweisung.
+   */
+  geldweg?: Zahlungsweg | null;
   /** Die gemeinsame Kennung beider Hälften einer Umbuchung (V7). */
   umbuchung?: string | null;
   /** Freitext: „Skonto gezogen", „Teilzahlung laut Vereinbarung". */

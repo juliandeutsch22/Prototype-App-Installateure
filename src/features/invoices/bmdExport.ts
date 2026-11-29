@@ -1,5 +1,5 @@
 import { stornoBelegTag } from './stornoBelegTag';
-import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang } from '@/types';
+import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang, Zahlungsweg } from '@/types';
 import { csvZelle as cell } from '@/lib/csvZelle';
 
 /**
@@ -29,9 +29,16 @@ import { csvZelle as cell } from '@/lib/csvZelle';
   `anzahlung_rc` ist das Anzahlungskonto für Bauleistungen mit Übergang der
   Steuerschuld — siehe `anzahlungskonto` in `buildBmdCsv`. `mahnkosten` nimmt
   bezahlte Mahnspesen und Verzugszinsen auf (Zahlungsstapel).
+
+  `kassa`, `karte` und `zahlung_sonstige` (seit 30.11.2026, Durchsicht G-4,
+  Kanzleirecherche K-1 a) sind die Geldkonten der übrigen Zahlungsarten:
+  Bargeld liegt in der Kassa, eine Kartenzahlung ist bis zur Auszahlung des
+  Anbieters eine Forderung gegen ihn, Scheck und Gegenverrechnung sind auch
+  kein Bankgeld. Siehe `GELDKONTO` in `buildBmdZahlungenCsv`.
 */
 export type Kontozweck =
-  | 'erloes' | 'reverse_charge' | 'anzahlung' | 'anzahlung_rc' | 'debitoren' | 'bank' | 'skonto' | 'mahnkosten';
+  | 'erloes' | 'reverse_charge' | 'anzahlung' | 'anzahlung_rc' | 'debitoren' | 'bank' | 'skonto' | 'mahnkosten'
+  | 'kassa' | 'karte' | 'zahlung_sonstige';
 
 export interface Buchungskonto {
   zweck: Kontozweck;
@@ -414,6 +421,26 @@ export function buildBmdCsv(
   return { csv: alsCsv(zeilen), zeilen, fehlend };
 }
 
+/*
+  DAS GELDKONTO JE ZAHLUNGSART (Durchsicht G-4, Kanzleirecherche K-1 a).
+  Bargeld liegt in der Kassa, nicht auf der Bank; eine Kartenzahlung ist bis
+  zur Auszahlung des Anbieters eine Forderung gegen ihn (Verrechnungskonto —
+  die Spesen und die Weiterbuchung bucht die Kanzlei aus der Abrechnung des
+  Anbieters, die Senklot nicht kennt); Scheck und Gegenverrechnung gehen auf
+  ein eigenes Verrechnungskonto, weil kein Konto des Einheitskontenrahmens für
+  beide zugleich passt. Die Sätze stehen wörtlich in der Meldung „Für den
+  Zahlungsstapel fehlt“ — sie nennen das Feld im Kontenrahmen.
+*/
+const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
+  Überweisung: { zweck: 'bank', fehlt: 'Bankkonto (für Zahlungseingänge und Rückzahlungen)' },
+  Bar: { zweck: 'kassa', fehlt: 'Kassakonto (für Barzahlungen und Rückzahlungen in bar)' },
+  Karte: { zweck: 'karte', fehlt: 'Verrechnungskonto für Kartenzahlungen (Bankomat- und Kreditkarte)' },
+  Sonstiges: {
+    zweck: 'zahlung_sonstige',
+    fehlt: 'Verrechnungskonto für sonstige Zahlungseingänge (Zahlungsart „Sonstiges“: Scheck, Gegenverrechnung)',
+  },
+};
+
 /**
  * Zahlungen, Rückzahlungen und Skonto als EIGENER Stapel (Testbericht
  * 30.09.2026, H7 vorgebaut).
@@ -423,25 +450,32 @@ export function buildBmdCsv(
  * Deshalb ein eigener Knopf und eine eigene Datei, die der Betrieb nur auf
  * Wunsch der Kanzlei weitergibt.
  *
- * - Eingang: Bank an Debitoren.
- * - Rückzahlung (negativer Betrag): Debitoren an Bank, mit dem Betrag ohne
- *   Vorzeichen — wie die Stornobuchung mit vertauschten Konten.
+ * - Eingang: Geldkonto an Debitoren. Das Geldkonto folgt der Zahlungsart
+ *   (seit 30.11.2026, G-4): Überweisung → Bank, Bar → Kassa, Karte →
+ *   Verrechnungskonto Kartenzahlungen, Sonstiges → Verrechnungskonto
+ *   sonstige Zahlungseingänge.
+ * - Rückzahlung (negativer Betrag): Debitoren an das Geldkonto, mit dem
+ *   Betrag ohne Vorzeichen — wie die Stornobuchung mit vertauschten Konten.
  * - Skonto: Erlösschmälerung an Debitoren, mit dem Steuercode des
  *   Erlöskontos der Rechnung; so berichtigt BMD die Umsatzsteuer im Satz
  *   der Rechnung.
  * - Mahnspesen und Verzugszinsen (Eingang „Mahnkosten“, seit 09.11.2026):
- *   Bank an das Konto dafür, ohne Debitoren — sie sind keine Forderung aus
- *   der Rechnung, sondern ein eigener Ertrag, und tragen keine Umsatzsteuer
- *   (Schadenersatz, kein Entgelt). Zurückgebucht mit vertauschten Konten.
+ *   Geldkonto an das Konto dafür, ohne Debitoren — sie sind keine Forderung
+ *   aus der Rechnung, sondern ein eigener Ertrag, und tragen keine
+ *   Umsatzsteuer (Schadenersatz, kein Entgelt). Zurückgebucht mit
+ *   vertauschten Konten. Das Geldkonto folgt `geldweg`; ohne ihn (Altbestand,
+ *   Kontoauszug) die Bank.
  * - Umbuchung eines Guthabens (V7, 15.11.2026): EINE Zeile Debitoren an
  *   Debitoren, Beleg die Zielrechnung, der Text nennt beide Rechnungen. Es
  *   hat sich kein Geld bewegt — zwei Bankzeilen buchten eine Rückzahlung und
  *   einen Eingang, die es nie gab. Die negative Hälfte schreibt keine Zeile.
  *
- * Wie beim Rechnungsstapel: fehlt ein Konto, entsteht keine Datei.
+ * Wie beim Rechnungsstapel: fehlt ein Konto, entsteht keine Datei — auch das
+ * Geldkonto einer Zahlungsart, die im Zeitraum vorkommt. Die Bank springt
+ * nicht ein: genau das war der Fehler (G-4).
  */
 export function buildBmdZahlungenCsv(
-  zahlungen: Pick<Zahlungseingang, 'invoiceId' | 'datum' | 'betrag' | 'art' | 'hinweis' | 'umbuchung'>[],
+  zahlungen: Pick<Zahlungseingang, 'invoiceId' | 'datum' | 'betrag' | 'art' | 'hinweis' | 'umbuchung' | 'geldweg'>[],
   rechnungen: (Invoice & { id: string })[],
   konten: Buchungskonto[],
   von: string,
@@ -450,7 +484,6 @@ export function buildBmdZahlungenCsv(
 ): BmdErgebnis {
   const zweck = (z: Kontozweck) => konten.find((k) => k.zweck === z);
   const erloes = new Map(konten.filter((k) => k.zweck === 'erloes').map((k) => [satzSchluessel(k.ustSatz), k]));
-  const bank = zweck('bank');
   const skonto = zweck('skonto');
   const mahnkosten = zweck('mahnkosten');
   const debitoren = zweck('debitoren');
@@ -461,6 +494,14 @@ export function buildBmdZahlungenCsv(
   const vermisst = (satz: string) => {
     if (!fehlend.includes(satz)) fehlend.push(satz);
   };
+
+  /** Das Geldkonto einer Zahlungsart — `undefined` und benannt, wenn es nicht hinterlegt ist. */
+  function geldkonto(weg: Zahlungsweg): Buchungskonto | undefined {
+    const g = GELDKONTO[weg];
+    const k = zweck(g.zweck);
+    if (!k) vermisst(g.fehlt);
+    return k;
+  }
 
   const imZeitraum = zahlungen
     .filter((z) => z.datum >= von && z.datum <= bis)
@@ -505,10 +546,13 @@ export function buildBmdZahlungenCsv(
       });
       continue;
     }
-    if (!bank) {
-      vermisst('Bankkonto (für Zahlungseingänge und Rückzahlungen)');
-      continue;
-    }
+    /*
+      MAHNKOSTEN TRAGEN IHREN GELDWEG EIGENS (seit 30.11.2026): ihre Art ist
+      schon „Mahnkosten“. Ohne ihn — Altbestand, Kontoauszug — kam das Geld
+      über die Bank, und so bucht es der Stapel wie bisher.
+    */
+    const geld = geldkonto(z.art === 'Mahnkosten' ? (z.geldweg ?? 'Überweisung') : z.art);
+    if (!geld) continue;
     if (z.art === 'Mahnkosten') {
       if (!mahnkosten) {
         vermisst('Konto für bezahlte Mahnspesen und Verzugszinsen (Ertrag)');
@@ -516,8 +560,8 @@ export function buildBmdZahlungenCsv(
       }
       const zurueck = z.betrag < 0;
       zeilen.push({
-        soll: zurueck ? mahnkosten.konto : bank.konto,
-        haben: zurueck ? bank.konto : mahnkosten.konto,
+        soll: zurueck ? mahnkosten.konto : geld.konto,
+        haben: zurueck ? geld.konto : mahnkosten.konto,
         belegdatum: datum(z.datum),
         belegnummer: r.invoiceNumber,
         buchungstext: `${zurueck ? 'Rückbuchung Mahnspesen und Zinsen' : 'Mahnspesen und Zinsen'} ${r.invoiceNumber} ${text}`,
@@ -530,8 +574,8 @@ export function buildBmdZahlungenCsv(
     if (!debitoren) continue;
     const rueck = z.betrag < 0;
     zeilen.push({
-      soll: rueck ? debitoren.konto : bank.konto,
-      haben: rueck ? bank.konto : debitoren.konto,
+      soll: rueck ? debitoren.konto : geld.konto,
+      haben: rueck ? geld.konto : debitoren.konto,
       belegdatum: datum(z.datum),
       belegnummer: r.invoiceNumber,
       buchungstext: `${rueck ? 'Rückzahlung' : 'Zahlung'} ${r.invoiceNumber} ${text}`,
