@@ -127,10 +127,6 @@ export function rechnungsnummernVorZeitraum(companyId: string, von: string): Pro
   return pg.rechnungsnummernVorZeitraum(companyId, von);
 }
 
-export function createInvoice(companyId: string, inv: NewInvoice): Promise<string> {
-  return pg.createInvoice(companyId, inv);
-}
-
 /**
  * Nummer ziehen, Belege sperren und anlegen — in einer Transaktion. Der Weg
  * der Ansicht; siehe `pg/invoices.ts`.
@@ -139,8 +135,9 @@ export function rechnungAusstellen(
   companyId: string,
   inv: Omit<NewInvoice, 'invoiceNumber'>,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
+  zeitStand?: Record<string, number>,
 ): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
-  return pg.rechnungAusstellen(companyId, inv, nummer);
+  return pg.rechnungAusstellen(companyId, inv, nummer, zeitStand);
 }
 
 export type { VersuchGeklaert } from './pg/invoices';

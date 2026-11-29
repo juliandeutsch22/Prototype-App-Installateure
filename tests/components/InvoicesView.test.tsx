@@ -92,6 +92,8 @@ let ausstellungWartet: Promise<{ id: string; invoiceNumber: string }> | null = n
 
 const reserve = vi.fn();
 const lege = vi.fn();
+/** G-5: die Minuten je Zeitbuchung, die beim Ausstellen mitgehen. */
+const zeitStandBeimAusstellen = vi.fn();
 /** Die Nummern desselben Jahres vor dem Exportzeitraum (G8). */
 let nummernVorDemZeitraum: string[] = [];
 /** Stornieren und neu ausstellen in einem Zug (V6): was die Transaktion bekäme. */
@@ -240,9 +242,11 @@ vi.mock('@/lib/db/invoices', async () => {
       c: string,
       inv: Invoice,
       nummer: { praefix?: string; desired?: number },
+      zeitStand?: Record<string, number>,
     ) => {
       reihenfolge.push('ausstellen');
       reserve(c, nummer);
+      zeitStandBeimAusstellen(zeitStand);
       if (reservierungWirft) return Promise.reject(reservierungWirft);
       lege(inv);
       return ausstellungWartet ?? Promise.resolve({ id: 'neu', invoiceNumber: reservierteNummer });
@@ -374,7 +378,14 @@ vi.mock('@/lib/db/materials', () => ({
 }));
 /** Die Angebote der Baustelle — für die Pauschale (Launch-Check, K3). */
 let angebote: Array<Record<string, unknown>> = [];
-vi.mock('@/lib/db/quotes', () => ({ listQuotesForProject: vi.fn(async () => angebote) }));
+// Die Ansicht holt die angenommenen vollständig (A-4); die Attrappe filtert wie die Datenbank.
+const angenommeneAbgefragt = vi.fn();
+vi.mock('@/lib/db/quotes', () => ({
+  listAngenommeneFuerProjekt: vi.fn(async (...a: unknown[]) => {
+    angenommeneAbgefragt(...a);
+    return angebote.filter((q) => q.status === 'Angenommen');
+  }),
+}));
 /** Die Wartungen der Baustelle — für ihren vereinbarten Preis (Testbericht Runde 6, M9). */
 let wartungenListe: Array<Record<string, unknown>> = [];
 const wartungenAbfrage = vi.fn<(c: string, nr: string) => Promise<typeof wartungenListe>>(async () => wartungenListe);
@@ -3277,7 +3288,8 @@ describe('Zahlungen erfassen', () => {
       überschreibt ihn.
     */
     const betrag = await screen.findByLabelText(/^Betrag/);
-    expect((betrag as HTMLInputElement).value).toBe('1200');
+    // D3-6: Komma und zwei Stellen wie jedes Betragsfeld, ohne Tausenderpunkt.
+    expect((betrag as HTMLInputElement).value).toBe('1200,00');
 
     await userEvent.clear(betrag);
     await userEvent.type(betrag, '400');
@@ -3757,6 +3769,30 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
     await userEvent.click(bestaetigen);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect((lege.mock.calls[0][0] as Invoice).vorrechnungen).toBeUndefined();
+  });
+
+  /*
+    DURCHSICHT 23.11.2026, G-14: eine Anzahlung mit anderem Steuersatz wird
+    wie eine mit anderer Steuerbehandlung benannt statt angeboten — und ist
+    keine Pflicht; sonst verlangte die eine Stelle den Abzug, die andere
+    verböte ihn.
+  */
+  it('bietet eine Anzahlung mit anderem Steuersatz nicht an, sondern nennt sie — die Schlussrechnung geht ohne sie', async () => {
+    derBaustelle = [{ ...ANZAHLUNG, vatRate: 0, totalVat: 0, totalBrutto: 1000 }];
+    const bestaetigen = await bisZurVorschau('schluss');
+    expect(await screen.findByText(/Nicht abziehbar, weil mit anderem Steuersatz/)).toHaveTextContent('RE-2026-1001 (0 %)');
+    expect(screen.queryByRole('checkbox', { name: /RE-2026-1001/ })).toBeNull();
+    await waitFor(() => expect(bestaetigen).toBeEnabled());
+    await userEvent.click(bestaetigen);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect((lege.mock.calls[0][0] as Invoice).vorrechnungen).toBeUndefined();
+  });
+
+  it('bleibt gleich: eine Anzahlung ohne gespeicherten Satz zählt mit dem Satz des Betriebs und wird abgezogen', async () => {
+    derBaustelle = [{ ...ANZAHLUNG, vatRate: undefined }];
+    await bisZurVorschau('schluss');
+    expect(await screen.findByRole('checkbox', { name: /RE-2026-1001/ })).toBeChecked();
+    expect(screen.queryByText(/anderem Steuersatz/)).toBeNull();
   });
 
   it('eine schon gewählte Anzahlung fällt heraus, wenn danach Reverse Charge angehakt wird', async () => {
@@ -5034,7 +5070,8 @@ describe('Paket 5a — die Rechnungsliste', () => {
     await rechnungOeffnen('RE-2026-1500');
     await userEvent.click(await waitFor(() => handlung({ name: 'Guthaben zurückzahlen …' })));
     expect(await screen.findByLabelText('Richtung')).toHaveValue('rueckzahlung');
-    expect(screen.getByLabelText(/^Zurückgezahlt/)).toHaveValue('200');
+    // D3-6: Komma und zwei Stellen, wie jedes Betragsfeld.
+    expect(screen.getByLabelText(/^Zurückgezahlt/)).toHaveValue('200,00');
     expect(screen.queryByText(/Eine Zahlung hierauf wird zum Guthaben/)).toBeNull();
     await userEvent.click(handlung({ name: 'Rückzahlung buchen' }));
     await waitFor(() => expect(createZahlung).toHaveBeenCalled());
@@ -5535,7 +5572,7 @@ describe('Runde 6, Paket 2', () => {
       zeige();
       await rechnungOeffnen('RE-2026-1005');
       await userEvent.click(await waitFor(() => handlung({ name: 'Zahlung erfassen' })));
-      expect(await screen.findByLabelText(/^Betrag/)).toHaveValue('100');
+      expect(await screen.findByLabelText(/^Betrag/)).toHaveValue('100,00');
       await userEvent.click(handlung({ name: 'Zahlung eintragen' }));
       await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
       expect(screen.queryByText(/mehr als offen/)).toBeNull();
@@ -6523,7 +6560,7 @@ describe('Guthaben umbuchen (V7)', () => {
     await rechnungOeffnen('RE-2026-1500');
     await userEvent.click(await waitFor(() => handlung({ name: 'Guthaben zurückzahlen …' })));
     await userEvent.selectOptions(await screen.findByLabelText('Auf Rechnung'), 'o');
-    expect(screen.getByLabelText('Betrag')).toHaveValue('200');
+    expect(screen.getByLabelText('Betrag')).toHaveValue('200,00');
     await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
     await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('s', 'o', 200));
     expect(createZahlung).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ betrag: -200 }));
@@ -6688,5 +6725,216 @@ describe('E98: Nicht verrechnet und Mahnlauf beginnen zugeklappt', () => {
     await knopf(/^Mahnlauf/);
     // Die Rechnungsliste selbst bleibt eine gewöhnliche Karte.
     expect(document.querySelectorAll('.karte-klappe-knopf')).toHaveLength(1);
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, G-2 und N-G-5: Rabatt, „Bauleistung“, Rücklass,
+  Steuerbefreiung, Art und „Leistungsnachweis anhängen“ blieben beim Wechsel
+  der Baustelle, beim Verwerfen und nach dem Ausstellen stehen — die nächste
+  Rechnung trug still die Angaben der vorigen. Gleich bleibt: die erste Wahl
+  der Baustelle setzt nichts zurück, und neu zusammenstellen derselben
+  Baustelle behält, was eingetragen ist.
+*/
+describe('Die Angaben einer Rechnung gelten nur für diese (G-2, N-G-5)', () => {
+  const firma = authWert.company as typeof authWert.company & { steuerbefreiungVorgabe?: string };
+  afterEach(() => {
+    firma.steuerbefreiungVorgabe = undefined;
+  });
+
+  async function angabenSetzen() {
+    await userEvent.type(screen.getByLabelText('Rabatt %'), '10');
+    await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    await userEvent.click(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' }));
+    await userEvent.click(screen.getByRole('switch', { name: /Bauleistung/ }));
+  }
+  async function zusammenstellenUndAnlegen() {
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    const knopf = await waitFor(() => handlung({ name: /Rechnung erstellen/ }));
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    return lege.mock.calls[lege.mock.calls.length - 1][0] as Invoice;
+  }
+  function ohneAngabenDerVorigen(r: Invoice) {
+    expect(r.discount ?? null).toBeNull();
+    expect(r.reverseCharge).toBe(false);
+    expect(r.totalVat).toBeGreaterThan(0);
+    expect(r.ruecklassArt ?? null).toBeNull();
+    expect(r.leistungsnachweis?.length ?? 0).toBeGreaterThan(0);
+  }
+
+  it('eine andere Baustelle: Rabatt, Bauleistung, Rücklass und Haken des Nachweises sind zurückgesetzt', async () => {
+    const projekte = await import('@/lib/db/projects');
+    const ZWEITE = { ...PROJEKT, id: 'p2', projectNumber: '2026-043', customerName: 'Familie Gruber' };
+    vi.mocked(projekte.listActiveProjects).mockImplementation(async () => [PROJEKT, ZWEITE]);
+    try {
+      await bisZurVorschau();
+      await angabenSetzen();
+      await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-043');
+      expect(screen.queryByLabelText('Rücklass (%)')).toBeNull();
+      // Zurück zur ersten ist wieder ein Wechsel — die Zeiten der Attrappe gehören zu ihr.
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: /Baustelle/ }), '2026-042');
+      ohneAngabenDerVorigen(await zusammenstellenUndAnlegen());
+    } finally {
+      vi.mocked(projekte.listActiveProjects).mockImplementation(async () => [PROJEKT]);
+    }
+  });
+
+  it('Verwerfen: die nächste Vorschau beginnt ohne die Angaben der verworfenen', async () => {
+    await bisZurVorschau();
+    await angabenSetzen();
+    await userEvent.click(handlung({ name: 'Verwerfen' }));
+    ohneAngabenDerVorigen(await zusammenstellenUndAnlegen());
+  });
+
+  it('die Steuerbefreiung kehrt zur Vorgabe des Betriebs zurück — beim Verwerfen und nach dem Ausstellen', async () => {
+    firma.steuerbefreiungVorgabe = 'Kleinunternehmer, § 6 Abs 1 Z 27 UStG';
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.selectOptions(screen.getByLabelText('USt-Satz'), '0');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    const feld = await screen.findByLabelText(/Grund der Steuerbefreiung/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Ausfuhr');
+    await userEvent.click(handlung({ name: 'Verwerfen' }));
+    await userEvent.selectOptions(screen.getByLabelText('USt-Satz'), '0');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    expect(await screen.findByLabelText(/Grund der Steuerbefreiung/)).toHaveValue('Kleinunternehmer, § 6 Abs 1 Z 27 UStG');
+
+    // Nach dem Ausstellen ebenso (N-G-5).
+    const nochmal = await screen.findByLabelText(/Grund der Steuerbefreiung/);
+    await userEvent.clear(nochmal);
+    await userEvent.type(nochmal, 'Ausfuhr');
+    await userEvent.click(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' }));
+    const knopf = await waitFor(() => handlung({ name: /Rechnung erstellen/ }));
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(1));
+    expect(lege.mock.calls[0][0]).toMatchObject({ steuerbefreiung: 'Ausfuhr' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Rechnung erstellen/ })).toBeNull());
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.selectOptions(screen.getByLabelText('USt-Satz'), '0');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    expect(await screen.findByLabelText(/Grund der Steuerbefreiung/)).toHaveValue('Kleinunternehmer, § 6 Abs 1 Z 27 UStG');
+    expect(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' })).toBeChecked();
+  });
+
+  it('bleibt gleich: neu zusammenstellen derselben Baustelle behält Rabatt, Bauleistung, Rücklass und den Haken', async () => {
+    await bisZurVorschau();
+    await angabenSetzen();
+    await userEvent.type(screen.getByLabelText(/UID-Nummer des Kunden/), 'ATU11112222');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await waitFor(() => handlung({ name: /Rechnung erstellen/ }));
+    expect(screen.getByLabelText('Rabatt %')).toHaveValue('10');
+    expect(screen.getByRole('switch', { name: /Bauleistung/ })).toBeChecked();
+    expect(screen.getByLabelText('Haftrücklass einbehalten')).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' })).not.toBeChecked();
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, D3-6: der Zahlungsdialog belegte den Betrag als
+  „22104.6“ vor. Jetzt wie jedes Betragsfeld mit Komma und zwei Stellen,
+  ohne Tausenderpunkt — „22.104“ läse das Feld beim Kürzen als „nicht
+  eindeutig“. Gleich bleibt: der Wert und dass das Feld Komma und Punkt liest.
+*/
+describe('Zahlungsdialog: Betrag mit Komma und zwei Stellen (D3-6)', () => {
+  const offen = {
+    id: 'g', companyId: 'perl', invoiceNumber: 'RE-2026-1010', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-08-25', dueDate: '2026-09-08', paymentStatus: 'Offen', art: 'einzel',
+    totalNetto: 18420.5, totalVat: 3684.1, totalBrutto: 22104.6,
+  } as unknown as Invoice & { id: string };
+  beforeEach(() => {
+    createZahlung.mockClear();
+    erfassteZahlungen = [];
+    bisherigeZahlungen = [];
+  });
+
+  it('belegt „22104,60“ vor — ohne Tausenderpunkt — und bucht den Wert', async () => {
+    rechnungen = [offen];
+    zeige();
+    await rechnungOeffnen('RE-2026-1010');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Zahlung erfassen' })));
+    const feld = await screen.findByLabelText(/^Betrag/);
+    expect(feld).toHaveValue('22104,60');
+    await userEvent.click(handlung({ name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(erfassteZahlungen[0]).toMatchObject({ invoiceId: 'g', betrag: 22104.6 });
+  });
+
+  it('bleibt gleich: das Feld liest auch den Punkt', async () => {
+    rechnungen = [offen];
+    zeige();
+    await rechnungOeffnen('RE-2026-1010');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Zahlung erfassen' })));
+    const feld = await screen.findByLabelText(/^Betrag/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '1000.50');
+    await userEvent.click(handlung({ name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(erfassteZahlungen[0]).toMatchObject({ invoiceId: 'g', betrag: 1000.5 });
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, N-G-4: die Positionen nehmen nicht mehr
+  Nachkommastellen an, als die Spalten speichern (Menge drei, Preis vier).
+  Vorher stand 0,3333 × 68,00 = 22,66 € auf dem Beleg und 0,333 in der Zeile.
+*/
+describe('Menge und Preis auf die Stellen der Spalten (N-G-4)', () => {
+  it('0,3333 als Menge: gemeldet, und die Rechnung geht so nicht hinaus', async () => {
+    const knopf = await bisZurVorschau();
+    const menge = screen.getByLabelText('Menge Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(menge, { target: { value: '0,3333' } });
+    fireEvent.blur(menge);
+    expect(await screen.findByText(/höchstens 3 möglich/)).toBeInTheDocument();
+    await userEvent.click(knopf);
+    expect(await screen.findByText(/Menge Position 1: .*höchstens 3/)).toBeInTheDocument();
+    expect(lege).not.toHaveBeenCalled();
+  });
+
+  it('ein Preis mit fünf Stellen ebenso', async () => {
+    const knopf = await bisZurVorschau();
+    const preis = screen.getByLabelText('Einzelpreis Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(preis, { target: { value: '68,12345' } });
+    await userEvent.click(knopf);
+    expect(await screen.findByText(/Einzelpreis Position 1: .*höchstens 4/)).toBeInTheDocument();
+    expect(lege).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: drei bzw. vier Stellen gehen durch, die Zeile rechnet damit', async () => {
+    const knopf = await bisZurVorschau();
+    const menge = screen.getByLabelText('Menge Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(menge, { target: { value: '0,333' } });
+    const preis = screen.getByLabelText('Einzelpreis Position 1');
+    // Ersetzen statt löschen und tippen: ein geleertes Feld springt auf „0“ zurück.
+    fireEvent.change(preis, { target: { value: '68,0001' } });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const zeile = (lege.mock.calls[0][0] as Invoice).positions?.[0];
+    expect(zeile).toMatchObject({ qty: 0.333, unitPrice: 68.0001, netto: 22.64 });
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, G-5: beim Ausstellen gehen die Minuten je
+  Zeitbuchung mit, wie die Vorschau sie sah — die Datenbank vergleicht sie
+  und weist eine inzwischen geänderte Buchung ab.
+*/
+describe('Stand der Zeitbuchungen beim Ausstellen (G-5)', () => {
+  it('schickt die Minuten je verknüpfter Buchung aus der Vorschau mit', async () => {
+    zeitStandBeimAusstellen.mockClear();
+    const knopf = await bisZurVorschau();
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect(zeitStandBeimAusstellen).toHaveBeenCalledWith({ z1: 480 });
+    expect((lege.mock.calls[0][0] as Invoice).linkedEntries).toEqual(['z1']);
   });
 });

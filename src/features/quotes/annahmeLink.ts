@@ -89,7 +89,10 @@ export function linkZustandText(l: AngebotLink): string {
     case 'abgelaufen':
       return `Abgelaufen am ${datumAT(l.gueltigBis)}`;
     case 'gegenstandslos':
-      return 'Gilt nicht mehr — das Angebot ist nicht mehr versendet oder eine andere Fassung ist angenommen';
+      // A-3: der Grund, wenn er feststeht — sonst bliebe das Büro ratlos vor „gilt nicht mehr“.
+      return l.fremdeBaustelle
+        ? `Gilt nicht mehr — das Angebot ist der Baustelle ${l.fremdeBaustelle.nummer} von ${l.fremdeBaustelle.kunde} zugeordnet, einem anderen Kunden. Die Zuordnung im Entwurf lösen oder eine neue Fassung anlegen, dann einen neuen Link erzeugen`
+        : 'Gilt nicht mehr — das Angebot ist nicht mehr versendet oder eine andere Fassung ist angenommen';
     case 'geaendert':
       return 'Gilt nicht mehr — das Angebot wurde nach dem Erzeugen geändert';
     case 'neuere_fassung':

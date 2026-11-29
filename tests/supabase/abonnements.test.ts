@@ -27,6 +27,7 @@ import * as baustellen from '@/lib/db/pg/projects';
 import * as einsaetze from '@/lib/db/pg/assignments';
 import * as ruest from '@/lib/db/pg/einsatzMaterial';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as einstellungen from '@/lib/db/pg/prefs';
 
 const BETRIEB = 'abo-a';
@@ -293,11 +294,11 @@ describe('Jede Änderung, die dazugehört, kommt an', () => {
   it('die jüngsten Rechnungen als Köpfe (L6)', async () => {
     const buch = await konto(BETRIEB, 'Buchhaltung', 'buch-koepfe');
     clientEinreichen(buch.client);
-    const jahr = new Date().getFullYear();
     const ergebnis = await meldetDurch<WithId<unknown>[]>(
       (melde, fehler) => rechnungen.subscribeRecentInvoiceKoepfe(BETRIEB, 50, melde, fehler),
-      async () => { await rechnungen.createInvoice(BETRIEB, {
-        invoiceNumber: `RE-${jahr}-7778`, projectNumber: 'B-700', customerName: 'Huber',
+      // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+      async () => { await rechnungAnlegen(BETRIEB, {
+        projectNumber: 'B-700', customerName: 'Huber',
         address: 'Hauptplatz 1, 8200 Gleisdorf',
         invoiceDate: '2026-05-31', leistungVon: '2026-05-31', leistungBis: '2026-05-31', dueDate: '2026-06-14',
         totalNetto: 100, totalVat: 20, totalBrutto: 120, paymentStatus: 'Offen',
@@ -305,8 +306,8 @@ describe('Jede Änderung, die dazugehört, kommt an', () => {
       }); },
       // Der Kopf kommt — ohne Positionen und ohne Leistungsnachweis.
       (rows) => rows.some((r) => {
-        const k = r as { invoiceNumber?: string; positions?: unknown; leistungsnachweis?: unknown };
-        return k.invoiceNumber === `RE-${jahr}-7778` && k.positions === undefined && k.leistungsnachweis === undefined;
+        const k = r as { projectNumber?: string; positions?: unknown; leistungsnachweis?: unknown };
+        return k.projectNumber === 'B-700' && k.positions === undefined && k.leistungsnachweis === undefined;
       }),
     );
     expect(ergebnis.ok).toBe(true);

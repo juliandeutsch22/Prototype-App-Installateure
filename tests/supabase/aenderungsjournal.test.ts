@@ -29,6 +29,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Client } from 'pg';
 import { admin, betriebAnlegen, deaktivieren, einblickBeginnen, konto, mahnInhalt, plattformkonto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen, rechnungAusgestellt } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { listObjektVerlauf, VERLAUF_SEITE } from '@/lib/db/pg/objektVerlauf';
 import { VERLAUF_FELDER } from '@/features/verlauf/objektVerlaufText';
@@ -70,16 +71,22 @@ async function aendern(k: Konto, tabelle: string, id: string, werte: Record<stri
   expect(data, `${tabelle} geändert`).toHaveLength(1);
 }
 
-async function rechnung(nummer: string): Promise<string> {
+/** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank. */
+async function rechnungMitNummer(): Promise<{ id: string; invoiceNumber: string }> {
   clientEinreichen(buch.client);
-  return rechnungen.createInvoice(A, {
-    invoiceNumber: nummer, projectNumber: 'B-J-1', customerName: 'Familie Gruber', ...{ customerId: rechnungskunde },
+  return rechnungAusgestellt(A, {
+    projectNumber: 'B-J-1', customerName: 'Familie Gruber', ...{ customerId: rechnungskunde },
     address: 'Hauptplatz 3, 8010 Graz',
     invoiceDate: '2026-11-02', leistungVon: '2026-11-02', leistungBis: '2026-11-02', dueDate: '2026-11-16',
     subtotalNetto: 100, totalNetto: 100, totalVat: 20, totalBrutto: 120, vatRate: 0.2, paymentStatus: 'Offen',
     positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 100, netto: 100 }],
   });
 }
+/** Nur die Kennung; der Name nennt den Fall, die Nummer zieht die Datenbank. */
+const rechnung = async (wofuer: string): Promise<string> => {
+  void wofuer;
+  return (await rechnungMitNummer()).id;
+};
 
 const kundeNeu = (name: string, rest: Record<string, unknown> = {}) => ({
   company_id: A, name, strasse: 'Weg 1', plz: '1010', ort: 'Wien', kundenart: 'privat', ...rest,
@@ -179,13 +186,13 @@ describe('Das Journal schreibt mit', () => {
   }, 60_000);
 
   it('Rechnung und Zahlung: die Zahlung im Verlauf der Rechnung, vor dem Stand, den sie bewirkt; Mahnen nicht doppelt', async () => {
-    const id = await rechnung('RE-J-1');
+    const { id, invoiceNumber: nummer } = await rechnungMitNummer();
     const zahlung = await einfuegen(buch, 'zahlungseingaenge', {
       company_id: A, invoice_id: id, datum: '2026-11-05', betrag: 50, art: 'Überweisung',
     });
     clientEinreichen(buch.client);
     await rechnungen.mahnungFesthalten(id, {
-      datumAusdruecklich: true, stufe: 1, gemahntAm: '2026-11-20', frist: '2026-11-27', spesen: 0, inhalt: mahnInhalt(1, '2026-11-20', '2026-11-27', 'RE-J-1'),
+      datumAusdruecklich: true, stufe: 1, gemahntAm: '2026-11-20', frist: '2026-11-27', spesen: 0, inhalt: mahnInhalt(1, '2026-11-20', '2026-11-27', nummer),
     });
     expect((await buch.client.from('zahlungseingaenge').delete().eq('id', zahlung)).error).toBeNull();
 
@@ -195,7 +202,7 @@ describe('Das Journal schreibt mit', () => {
       'rechnung:angelegt', 'zahlung:angelegt', 'rechnung:geaendert', 'zahlung:geloescht', 'rechnung:geaendert',
     ]);
     const [angelegt, bezahlt, teil, weg, offen] = zeilen;
-    expect(angelegt).toMatchObject({ bezeichnung: 'RE-J-1', kunde_id: rechnungskunde, von_uid: buch.uid });
+    expect(angelegt).toMatchObject({ bezeichnung: nummer, kunde_id: rechnungskunde, von_uid: buch.uid });
     expect(bezahlt).toMatchObject({ objekt_id: zahlung, bezug_id: id, kunde_id: rechnungskunde, von_name: 'Berta Büro' });
     expect(bezahlt.bezeichnung).toBe('€ 50,00 vom 05.11.2026 · Überweisung');
     // Der Stand, nicht die Summe der Zahlungen (die stehen selbst da) und nicht der Mahnstand (steht in der Mahnung).
@@ -509,8 +516,8 @@ describe('Datenschutz', () => {
     });
     // Ein Beleg hält den Kunden fest: er bleibt, nur Kontaktdaten und Wartungen gehen.
     clientEinreichen(buch.client);
-    await rechnungen.createInvoice(A, {
-      invoiceNumber: 'RE-J-BEHALTEN', projectNumber: 'B-J-BEHALTEN', customerName: 'Familie Behalten-Neu', ...{ customerId: k },
+    await rechnungAnlegen(A, {
+      projectNumber: 'B-J-BEHALTEN', customerName: 'Familie Behalten-Neu', ...{ customerId: k },
       address: 'Weg 1, 1010 Wien', invoiceDate: '2026-11-02', leistungVon: '2026-11-02', leistungBis: '2026-11-02',
       dueDate: '2026-11-16', subtotalNetto: 100, totalNetto: 100, totalVat: 20, totalBrutto: 120, vatRate: 0.2, paymentStatus: 'Offen',
       positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 100, netto: 100 }],

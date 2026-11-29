@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, buchung, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
@@ -163,14 +164,10 @@ describe('Ein Schein steht auf höchstens einer gültigen Rechnung (P2-03)', () 
   it('weist denselben Schein auf einer zweiten Rechnung ab', async () => {
     await leeren();
     const schein = await neuerSchein();
-    await rechnungen.createInvoice(BETRIEB, {
-      ...entwurf({ linkedWorkSheets: [schein] }), invoiceNumber: `RE-${JAHR}-1001`,
-    });
+    await rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [schein] })) /* gezogen: RE-JJJJ-1001 */;
 
     await expect(
-      rechnungen.createInvoice(BETRIEB, {
-        ...entwurf({ linkedWorkSheets: [schein] }), invoiceNumber: `RE-${JAHR}-1002`,
-      }),
+      rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [schein] })) /* gezogen: RE-JJJJ-1002 */,
     ).rejects.toThrow(new RegExp(`schon auf der Rechnung RE-${JAHR}-1001`));
     expect(await rechnungen.listUnpaidInvoices(BETRIEB)).toHaveLength(1);
   });
@@ -178,14 +175,10 @@ describe('Ein Schein steht auf höchstens einer gültigen Rechnung (P2-03)', () 
   it('nach einem Storno ist der Schein wieder frei', async () => {
     await leeren();
     const schein = await neuerSchein();
-    const erste = await rechnungen.createInvoice(BETRIEB, {
-      ...entwurf({ linkedWorkSheets: [schein] }), invoiceNumber: `RE-${JAHR}-1001`,
-    });
+    const erste = await rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [schein] })) /* gezogen: RE-JJJJ-1001 */;
     await rechnungen.cancelInvoice({ id: erste } as WithId<Invoice>, 'Falscher Kunde');
 
-    await rechnungen.createInvoice(BETRIEB, {
-      ...entwurf({ linkedWorkSheets: [schein] }), invoiceNumber: `RE-${JAHR}-1002`,
-    });
+    await rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [schein] })) /* gezogen: RE-JJJJ-1002 */;
     const offen = await rechnungen.listUnpaidInvoices(BETRIEB);
     expect(offen.map((r) => r.invoiceNumber)).toEqual([`RE-${JAHR}-1002`]);
   });
@@ -195,12 +188,8 @@ describe('Ein Schein steht auf höchstens einer gültigen Rechnung (P2-03)', () 
     const gueltig = await neuerSchein();
     const storniert = await neuerSchein();
     const frei = crypto.randomUUID();
-    await rechnungen.createInvoice(BETRIEB, {
-      ...entwurf({ linkedWorkSheets: [gueltig] }), invoiceNumber: `RE-${JAHR}-1001`,
-    });
-    const weg = await rechnungen.createInvoice(BETRIEB, {
-      ...entwurf({ linkedWorkSheets: [storniert] }), invoiceNumber: `RE-${JAHR}-1002`,
-    });
+    await rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [gueltig] })) /* gezogen: RE-JJJJ-1001 */;
+    const weg = await rechnungAnlegen(BETRIEB, entwurf({ linkedWorkSheets: [storniert] })) /* gezogen: RE-JJJJ-1002 */;
     await rechnungen.cancelInvoice({ id: weg } as WithId<Invoice>, 'Irrtum');
 
     expect(await rechnungen.scheineAufRechnung(BETRIEB, [gueltig, storniert, frei]))

@@ -69,6 +69,13 @@ export function listQuotesForProject(companyId: string, projectId: string): Prom
   return pg.listQuotesForProject(companyId, projectId);
 }
 
+export { ANGEBOTE_JE_BAUSTELLE } from './pg/quotes';
+
+/** Die angenommenen Angebote einer Baustelle, vollständig — siehe `pg.listAngenommeneFuerProjekt` (A-4). */
+export function listAngenommeneFuerProjekt(companyId: string, projectId: string): Promise<WithId<Quote>[]> {
+  return pg.listAngenommeneFuerProjekt(companyId, projectId);
+}
+
 /** Die Angebote mehrerer Baustellen in einem Zug — siehe `pg.listQuotesForProjects`. */
 export function listQuotesForProjects(companyId: string, projectIds: readonly string[]): Promise<WithId<Quote>[]> {
   return pg.listQuotesForProjects(companyId, projectIds);

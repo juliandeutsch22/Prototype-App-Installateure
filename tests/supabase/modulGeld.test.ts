@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, buchung, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen, rechnungAusgestellt } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import * as angebote from '@/lib/db/pg/quotes';
 import { clientEinreichen, NACHFASSEN_MS, type WithId } from '@/lib/db/pg/kern';
@@ -42,8 +43,8 @@ async function leeren(): Promise<void> {
   await admin.from('time_entries').delete().eq('company_id', BETRIEB);
 }
 
+// Ohne Nummer: seit N-G-1 zieht sie die Datenbank (`rechnung_ausstellen`).
 const rechnung = (rest: Record<string, unknown> = {}) => ({
-  invoiceNumber: `RE-${JAHR}-1001`,
   projectNumber: 'B-100',
   customerName: 'Familie Huber',
   address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -84,10 +85,9 @@ const angebot = (rest: Record<string, unknown> = {}) => ({
   Kreis deshalb über das Ausstellen — jede Nummer hier ist eine Rechnung.
 */
 async function ziehen(o: { desired?: number } = {}): Promise<string> {
-  const { invoiceNumber: _nr, ...ohneNummer } = rechnung({
+  const ohneNummer = rechnung({
     invoiceDate: `${JAHR}-04-30`, leistungVon: `${JAHR}-04-30`, leistungBis: `${JAHR}-04-30`, dueDate: `${JAHR}-05-14`,
   });
-  void _nr;
   const r = await rechnungen.rechnungAusstellen(BETRIEB, ohneNummer, {
     praefix: 'RE', desired: o.desired, datumAusdruecklich: true,
   });
@@ -116,7 +116,17 @@ describe('Rechnungsnummern', () => {
       seinen Wert mit; der wird nicht mehr gelesen.
     */
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung({ invoiceNumber: `RE-${JAHR}-0500` }));
+    /*
+      DER ALTBESTAND KOMMT ÜBER DEN RÜCKLAUF (Dienstschlüssel), nicht über
+      `rechnung_anlegen` — eine frei gewählte Nummer nimmt die Funktion seit
+      N-G-1 nicht mehr an.
+    */
+    const { error } = await admin.from('invoices').insert({
+      company_id: BETRIEB, invoice_number: `RE-${JAHR}-0500`, project_number: 'B-100', customer_name: 'Familie Huber',
+      address: 'Hauptplatz 1, 8200 Gleisdorf', invoice_date: `${JAHR}-01-10`, due_date: `${JAHR}-01-24`,
+      total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2, payment_status: 'Offen',
+    });
+    expect(error).toBeNull();
     expect(await ziehen())
       .toBe(`RE-${JAHR}-0501`);
     // Danach ist der Zähler die Wahrheit.
@@ -141,7 +151,7 @@ describe('Rechnungsnummern', () => {
 
   it('kein Sprung, sobald es eine Rechnung gibt — auch in einem neuen Zähler', async () => {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung({ invoiceNumber: `RE-${JAHR}-1001` }));
+    expect(await ziehen()).toBe(`RE-${JAHR}-1001`);
     await expect(ziehen({ desired: 1500 }))
       .rejects.toThrow(/lückenlos — die nächste ist 1002/);
   });
@@ -190,7 +200,7 @@ describe('Rechnung anlegen', () => {
     const { data: b } = await admin.from('time_entries')
       .insert(buchung({ ...anton, betrieb: BETRIEB } as Konto, '2026-04-13')).select('id').single();
 
-    const id = await rechnungen.createInvoice(BETRIEB, rechnung({
+    const id = await rechnungAnlegen(BETRIEB, rechnung({
       linkedEntries: [b!.id as string],
       linkedWorkSheets: [],
     }));
@@ -212,12 +222,15 @@ describe('Rechnung anlegen', () => {
 
   it('trägt Rabatt, Reverse Charge und Leistungszeitraum mit', async () => {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung({
+    await rechnungAnlegen(BETRIEB, rechnung({
       discount: { mode: 'percent', value: 5, label: 'Stammkundenrabatt' },
       discountAmount: 50,
       reverseCharge: true,
       vatRate: 0,
+      // 5 % von 1.000 € — die Summen gehen auf (G-16).
+      totalNetto: 950,
       totalVat: 0,
+      totalBrutto: 950,
       customerVatId: 'ATU12345678',
       leistungVon: '2026-04-01',
       leistungBis: '2026-04-30',
@@ -233,22 +246,28 @@ describe('Rechnung anlegen', () => {
 
   it('ohne Rabatt steht auch kein leerer Rabatt da', async () => {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung());
+    await rechnungAnlegen(BETRIEB, rechnung());
     const [r] = await rechnungen.listUnpaidInvoices(BETRIEB);
     expect(r.discount).toBeUndefined();
   });
 
   it('dieselbe Nummer gibt es im Betrieb nur einmal', async () => {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung());
-    await expect(rechnungen.createInvoice(BETRIEB, rechnung())).rejects.toThrow();
+    const nummer = await ziehen();
+    // Ein Rücklauf mit derselben Nummer — der einzige Weg, eine Nummer selbst zu wählen.
+    const { error } = await admin.from('invoices').insert({
+      company_id: BETRIEB, invoice_number: nummer, project_number: 'B-100', customer_name: 'Familie Huber',
+      address: 'Hauptplatz 1, 8200 Gleisdorf', invoice_date: `${JAHR}-04-30`, due_date: `${JAHR}-05-14`,
+      total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2, payment_status: 'Offen',
+    });
+    expect(error?.message).toMatch(/invoices_nummer_je_betrieb|duplicate key/);
   });
 
   it('ein Monteur legt keine Rechnung an und sieht keine', async () => {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung());
+    await rechnungAnlegen(BETRIEB, rechnung());
     clientEinreichen(anton.client);
-    await expect(rechnungen.createInvoice(BETRIEB, rechnung({ invoiceNumber: 'RE-X' })))
+    await expect(rechnungAnlegen(BETRIEB, rechnung()))
       .rejects.toThrow();
     expect(await rechnungen.listUnpaidInvoices(BETRIEB)).toEqual([]);
   });
@@ -259,7 +278,7 @@ describe('Eine ausgestellte Rechnung ist zu', () => {
 
   async function eine(): Promise<WithId<Invoice>> {
     await leeren();
-    await rechnungen.createInvoice(BETRIEB, rechnung());
+    await rechnungAnlegen(BETRIEB, rechnung());
     const [r] = await rechnungen.listUnpaidInvoices(BETRIEB);
     return r;
   }
@@ -362,7 +381,7 @@ describe('Storno und Storno-Aufhebung', () => {
       `markBilled` davor — genau die getrennte Reihenfolge, die ein Abbruch
       dazwischen halb stehen liess.
     */
-    await rechnungen.createInvoice(BETRIEB, rechnung({ linkedEntries: [beleg] }));
+    await rechnungAnlegen(BETRIEB, rechnung({ linkedEntries: [beleg] }));
     const [r] = await rechnungen.listUnpaidInvoices(BETRIEB);
     return { r, beleg };
   }
@@ -421,11 +440,10 @@ describe('Storno und Storno-Aufhebung', () => {
     const { r, beleg } = await mitBelegen();
     await rechnungen.cancelInvoice(r, 'Falscher Kunde');
     // Dieselbe Stunde, neu verrechnet — auf dem einzigen Weg, den es dafür gibt.
-    await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1002`, linkedEntries: [beleg],
-    }));
-    await expect(rechnungen.reactivateInvoice(r)).rejects.toThrow(new RegExp(`inzwischen auf RE-${JAHR}-1002`));
-    expect(await verrechnungsstand(beleg)).toEqual({ is_billed: true, invoice_number: `RE-${JAHR}-1002` });
+    const { invoiceNumber: neue } = await rechnungAusgestellt(BETRIEB, rechnung({ linkedEntries: [beleg] }));
+    expect(neue).toBe(`RE-${JAHR}-1002`);
+    await expect(rechnungen.reactivateInvoice(r)).rejects.toThrow(new RegExp(`inzwischen auf ${neue}`));
+    expect(await verrechnungsstand(beleg)).toEqual({ is_billed: true, invoice_number: neue });
   });
 
   it('holt die betroffenen Belege aus der Abdeckung, nicht aus dem Aufruf', async () => {
@@ -461,14 +479,17 @@ describe('Rechnungen lesen', () => {
   beforeAll(async () => {
     await leeren();
     clientEinreichen(buch.client);
-    await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1001`, invoiceDate: '2026-01-15',
+    await rechnungAnlegen(BETRIEB, rechnung({
+      // Gezogen wird RE-JJJJ-1001 — der Zähler beginnt nach `leeren()` wieder bei 1001.
+      invoiceDate: '2026-01-15',
     }));
-    await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1002`, invoiceDate: '2026-02-15',
+    await rechnungAnlegen(BETRIEB, rechnung({
+      // Gezogen wird RE-JJJJ-1002 — der Zähler beginnt nach `leeren()` wieder bei 1001.
+      invoiceDate: '2026-02-15',
     }));
-    const bezahlt = await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1003`, invoiceDate: '2026-03-15',
+    const bezahlt = await rechnungAnlegen(BETRIEB, rechnung({
+      // Gezogen wird RE-JJJJ-1003 — der Zähler beginnt nach `leeren()` wieder bei 1001.
+      invoiceDate: '2026-03-15',
     }));
     /* Voll bezahlt — und damit fällt sie aus den offenen Forderungen. */
     await zahlungen.createZahlung(BETRIEB, {
@@ -504,8 +525,9 @@ describe('Rechnungen lesen', () => {
     try {
       await warte(NACHFASSEN_MS + 1800);
       const vorher = staende.length;
-      await rechnungen.createInvoice(BETRIEB, rechnung({
-        invoiceNumber: `RE-${JAHR}-1004`, invoiceDate: '2026-04-15',
+      await rechnungAnlegen(BETRIEB, rechnung({
+        // Gezogen wird RE-JJJJ-1004 — nach den dreien aus `beforeAll`.
+        invoiceDate: '2026-04-15',
       }));
 
       for (let i = 0; i < 40 && staende.length === vorher; i += 1) await warte(100);
@@ -527,11 +549,13 @@ describe('Rechnungen lesen', () => {
     davor nach (hier die beiden neuen Rechnungen).
   */
   it('meldet auch die Änderung an einer Rechnung, die nicht in der Liste steht', async () => {
-    const alt = await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1005`, invoiceDate: '2026-04-16',
+    const alt = await rechnungAnlegen(BETRIEB, rechnung({
+      // Gezogen wird RE-JJJJ-1005 — der Zähler beginnt nach `leeren()` wieder bei 1001.
+      invoiceDate: '2026-04-16',
     }));
-    await rechnungen.createInvoice(BETRIEB, rechnung({
-      invoiceNumber: `RE-${JAHR}-1006`, invoiceDate: '2026-04-17',
+    await rechnungAnlegen(BETRIEB, rechnung({
+      // Gezogen wird RE-JJJJ-1006 — der Zähler beginnt nach `leeren()` wieder bei 1001.
+      invoiceDate: '2026-04-17',
     }));
     let meldungen = 0;
     let liste: WithId<RechnungsKopf>[] = [];
