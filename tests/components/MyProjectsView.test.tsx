@@ -30,7 +30,11 @@ vi.mock('@/lib/db/assignments', () => ({
   listUpcomingAssignments: vi.fn(async () => einsaetze),
 }));
 let abwesend: { userId: string; von: string; bis: string; grund: string | null; zeiten: string | null }[] = [];
-vi.mock('@/lib/db/vacations', () => ({ listAbwesendInRange: vi.fn(async () => abwesend) }));
+// Seit P-2 (Durchsicht 23.11.2026) die eigene Abwesenheit — wie die Datenbank nur die Zeilen des Aufrufers.
+vi.mock('@/lib/db/vacations', () => ({
+  listAbwesendInRange: vi.fn(async () => abwesend),
+  meineAbwesenheit: vi.fn(async () => abwesend.filter((a) => a.userId === 'm1')),
+}));
 vi.mock('@/lib/time', async () => {
   const echt = await vi.importActual<typeof import('@/lib/time')>('@/lib/time');
   return { ...echt, todayStr: () => '2026-09-24' };

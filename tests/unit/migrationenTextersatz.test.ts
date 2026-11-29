@@ -60,6 +60,13 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       + '20261116060000; die Migration prüft am Ende selbst, dass ruest_position, material_je_ausgabe, erstellungsversuch und '
       + 'leistungsnachweis erhalten sind, und funktionMussEnthalten.ts hält ruest_position und material_je_ausgabe fest.',
   },
+  {
+    funktion: 'public.krankmeldung_speichern',
+    migration: '20261130050000_krank_ende_und_sperre.sql',
+    grund:
+      'Paket 5 (Z-4, N-Z-2): Neufassung vom Endstand nach dem Textersatz aus 20261116020000 (Arbeitstage zum Datum); '
+      + 'beim Zusammenführen nachgesehen: sie rechnet weiter über app.urlaubstage_person, funktionMussEnthalten.ts hält das fest.',
+  },
 ];
 
 interface Ereignis {

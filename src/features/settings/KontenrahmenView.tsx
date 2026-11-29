@@ -64,6 +64,14 @@ const VORSCHLAG = {
   reverse: { konto: '4005', steuercode: 'M00' },
   anzahlungRc: { konto: '3505', steuercode: 'M00' },
   bank: { konto: '2800', steuercode: '' },
+  /*
+    KASSA 2700 (EKR 270) UND KARTE 2790 — aus der Kanzleirecherche K-1: für
+    Kartenumsätze führt die Praxis ein Verrechnungskonto auf Basis 2790. Für
+    „Sonstiges“ (Scheck, Gegenverrechnung) gibt es bewusst keinen Vorschlag:
+    kein Konto des Einheitskontenrahmens passt für beides zugleich.
+  */
+  kassa: { konto: '2700', steuercode: '' },
+  karte: { konto: '2790', steuercode: '' },
   skonto: { konto: '4420', steuercode: '' },
   mahnkosten: { konto: '4880', steuercode: '' },
   saetze: [
@@ -139,6 +147,14 @@ export default function KontenrahmenView() {
   const [anzahlungen, setAnzahlungen] = useState<Satzzeile[]>([]);
   /** Für den Zahlungsstapel (Testbericht 30.09.2026, H7 vorgebaut). */
   const [bank, setBank] = useState<Zeile>(LEER);
+  /*
+    DIE GELDKONTEN DER ÜBRIGEN ZAHLUNGSARTEN (Durchsicht G-4): Bargeld liegt
+    in der Kassa, eine Kartenzahlung ist bis zur Auszahlung eine Forderung
+    gegen den Anbieter, Scheck und Gegenverrechnung sind auch kein Bankgeld.
+  */
+  const [kassa, setKassa] = useState<Zeile>(LEER);
+  const [karte, setKarte] = useState<Zeile>(LEER);
+  const [sonstige, setSonstige] = useState<Zeile>(LEER);
   const [skonto, setSkonto] = useState<Zeile>(LEER);
   /** Bezahlte Mahnspesen und Verzugszinsen — ein Ertrag, keine Zahlung auf die Rechnung (09.11.2026). */
   const [mahnkosten, setMahnkosten] = useState<Zeile>(LEER);
@@ -152,7 +168,8 @@ export default function KontenrahmenView() {
     };
     return {
       debitoren: eines('debitoren'), reverse: eines('reverse_charge'), anzahlungRc: eines('anzahlung_rc'),
-      anzahlungen: nachSatz(rows, 'anzahlung'), bank: eines('bank'), skonto: eines('skonto'),
+      anzahlungen: nachSatz(rows, 'anzahlung'), bank: eines('bank'), kassa: eines('kassa'), karte: eines('karte'),
+      sonstige: eines('zahlung_sonstige'), skonto: eines('skonto'),
       mahnkosten: eines('mahnkosten'), saetze: nachSatz(rows, 'erloes'),
     };
   };
@@ -163,6 +180,9 @@ export default function KontenrahmenView() {
     setAnzahlungRc(f.anzahlungRc);
     setAnzahlungen(f.anzahlungen);
     setBank(f.bank);
+    setKassa(f.kassa);
+    setKarte(f.karte);
+    setSonstige(f.sonstige);
     setSkonto(f.skonto);
     setMahnkosten(f.mahnkosten);
     setSaetze(f.saetze);
@@ -210,6 +230,9 @@ export default function KontenrahmenView() {
       nimm(reverse, 'reverse_charge');
       nimm(anzahlungRc, 'anzahlung_rc');
       nimm(bank, 'bank');
+      nimm(kassa, 'kassa');
+      nimm(karte, 'karte');
+      nimm(sonstige, 'zahlung_sonstige');
       nimm(skonto, 'skonto');
       nimm(mahnkosten, 'mahnkosten');
       const jeSatz = (zeilen: Satzzeile[], zweck: Buchungskonto['zweck']) => {
@@ -257,6 +280,8 @@ export default function KontenrahmenView() {
     setReverse((z) => ({ ...z, ...VORSCHLAG.reverse }));
     setAnzahlungRc((z) => ({ ...z, ...VORSCHLAG.anzahlungRc }));
     setBank((z) => ({ ...z, ...VORSCHLAG.bank }));
+    setKassa((z) => ({ ...z, ...VORSCHLAG.kassa }));
+    setKarte((z) => ({ ...z, ...VORSCHLAG.karte }));
     setSkonto((z) => ({ ...z, ...VORSCHLAG.skonto }));
     setMahnkosten((z) => ({ ...z, ...VORSCHLAG.mahnkosten }));
     const mitIds = (vorschlag: Omit<Satzzeile, 'id'>[]) => (alt: Satzzeile[]) =>
@@ -475,6 +500,55 @@ export default function KontenrahmenView() {
           <div className="flex flex-wrap items-end gap-x-2">
             <div className="min-w-[10rem] grow">
               <InputField
+                id="k-kassa"
+                label="Kassa (Barzahlungen)"
+                placeholder="z. B. 2700"
+                value={kassa.konto}
+                onChange={(e) => setKassa({ ...kassa, konto: e.target.value })}
+              />
+            </div>
+            <InfoHint about="das Geldkonto je Zahlungsart">
+              Jede Zahlung geht auf das Konto ihrer Art: Überweisung auf die Bank, Bar auf die
+              Kassa, Karte und „Sonstiges“ auf ihr Verrechnungskonto. <strong>Kommt eine Art im
+              Zeitraum vor, deren Konto hier fehlt, entsteht kein Zahlungsstapel</strong> — bis das
+              Kassakonto eingetragen ist, also keiner für einen Zeitraum mit Barzahlungen. Die
+              Bank springt nicht ein: dort stünde eine Bewegung, die es nie gab.
+            </InfoHint>
+          </div>
+          <div className="flex flex-wrap items-end gap-x-2">
+            <div className="min-w-[10rem] grow">
+              <InputField
+                id="k-karte"
+                label="Verrechnungskonto Kartenzahlungen"
+                placeholder="z. B. 2790"
+                value={karte.konto}
+                onChange={(e) => setKarte({ ...karte, konto: e.target.value })}
+              />
+            </div>
+            <InfoHint about="das Verrechnungskonto für Kartenzahlungen">
+              Eine Bankomat- oder Kreditkartenzahlung ist bis zur Auszahlung des Anbieters eine
+              Forderung gegen ihn, kein Geld auf der Bank. Die Auszahlung und die Spesen des
+              Anbieters bucht deine Kanzlei aus seiner Abrechnung — die kennt Senklot nicht.
+            </InfoHint>
+          </div>
+          <div className="flex flex-wrap items-end gap-x-2">
+            <div className="min-w-[10rem] grow">
+              <InputField
+                id="k-sonstige"
+                label="Verrechnungskonto sonstige Zahlungseingänge (Scheck, Gegenverrechnung)"
+                value={sonstige.konto}
+                onChange={(e) => setSonstige({ ...sonstige, konto: e.target.value })}
+              />
+            </div>
+            <InfoHint about="das Konto für sonstige Zahlungseingänge">
+              Für die Zahlungsart „Sonstiges“. Der Vorschlag lässt dieses Feld leer: kein Konto
+              des Einheitskontenrahmens passt für Scheck und Gegenverrechnung zugleich. Welches
+              Konto es sein soll, sagt deine Kanzlei.
+            </InfoHint>
+          </div>
+          <div className="flex flex-wrap items-end gap-x-2">
+            <div className="min-w-[10rem] grow">
+              <InputField
                 id="k-skonto"
                 label="Gewährte Skonti (Erlösschmälerung)"
                 placeholder="z. B. 4420"
@@ -582,7 +656,7 @@ export default function KontenrahmenView() {
 
       {/* Die Speicherleiste erscheint erst bei einer Änderung (U1). */}
       <Speicherleiste
-        geaendert={JSON.stringify({ debitoren, reverse, anzahlungRc, anzahlungen, bank, skonto, mahnkosten, saetze }) !== JSON.stringify(ausKonten(geladen))}
+        geaendert={JSON.stringify({ debitoren, reverse, anzahlungRc, anzahlungen, bank, kassa, karte, sonstige, skonto, mahnkosten, saetze }) !== JSON.stringify(ausKonten(geladen))}
         speichert={speichert}
         gesperrt={!!einwand}
         onVerwerfen={() => { setFehler(null); setVorschlagDrin(false); uebernehmen(geladen); }}

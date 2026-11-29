@@ -23,7 +23,7 @@
  */
 import { AuthUnknownError, isAuthRetryableFetchError, isAuthSessionMissingError } from '@supabase/supabase-js';
 import type { Company, CurrentUser, Role } from '@/types';
-import { supabaseClient, merkenSetzen, pruefClient } from '@/lib/supabase';
+import { supabaseClient, merkenSetzen, pruefClient, clientMitToken } from '@/lib/supabase';
 import { AnmeldeFehler, InactiveUserError, type AnmeldeAblehnung, type Angemeldet } from '../kern';
 import { anmeldeAdresse, istBenutzerkonto, KEIN_MAILKONTO } from '@shared/benutzername';
 import { ruecksprungAdresse } from '@shared/plattform';
@@ -134,20 +134,46 @@ export async function abmelden(ueberall = false): Promise<void> {
  * nicht abgemeldet, weil der Empfang fehlt.
  */
 export async function sitzungAnderswoBeendet(): Promise<boolean> {
+  return (await sitzungBeendetGrund()) !== null;
+}
+
+/**
+ * Wie `sitzungAnderswoBeendet` — und WARUM (S-6, Durchsicht 23.11.2026):
+ * `deaktiviert`, wenn das Konto deaktiviert wurde, sonst `beendet` (anderes
+ * Gerät oder geänderte Rolle; beides beendet die Sitzungen). `null`: die
+ * Sitzung lebt, oder es ist nichts festzustellen (kein Netz).
+ *
+ * Gefragt wird mit dem Token, das die Sitzung eben noch trug
+ * (`clientMitToken`): supabase-js räumt eine beendete Sitzung schon in
+ * `getUser` weg, danach ginge die Frage ohne Anmeldung hinaus. Bisher stand
+ * immer „auf einem anderen Gerät beendet“ da — beim Rollenwechsel und beim
+ * Deaktivieren der falsche Grund.
+ */
+export async function sitzungBeendetGrund(): Promise<'deaktiviert' | 'beendet' | null> {
   const c = supabaseClient();
   const { data } = await c.auth.getSession();
-  if (!data.session) return false;
+  if (!data.session) return null;
+  // Gemerkt, bevor `getUser` die beendete Sitzung örtlich wegräumt (siehe unten).
+  const token = data.session.access_token;
   const { error } = await c.auth.getUser();
-  if (!error) return false;
+  if (!error) return null;
   /*
     Eine beendete Sitzung meldet supabase-js als „Auth session missing“
     (der Dienst antwortet `session_not_found`); ein gelöschtes Konto als
     `user_not_found`. Alles andere — kein Netz, Zeitüberschreitung — ist
     keine Auskunft über die Sitzung.
   */
-  if (!isAuthSessionMissingError(error) && error.code !== 'user_not_found') return false;
+  if (!isAuthSessionMissingError(error) && error.code !== 'user_not_found') return null;
+  let grund: 'deaktiviert' | 'beendet' = 'beendet';
+  try {
+    const { data: zustand } = await clientMitToken(token).rpc('mein_zustand');
+    const z = zustand as { vorhanden?: boolean; aktiv?: boolean } | null;
+    if (z?.vorhanden && z.aktiv === false) grund = 'deaktiviert';
+  } catch {
+    // Ohne Antwort bleibt es beim allgemeinen Grund — er stimmt in jedem Fall.
+  }
   await c.auth.signOut({ scope: 'local' }).catch(() => undefined);
-  return true;
+  return grund;
 }
 
 /**

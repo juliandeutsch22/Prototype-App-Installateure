@@ -46,6 +46,7 @@ const AUSNAHMEN: Record<string, Ausnahme> = {
   zeitkonto_salden: { grund: 'Eine Zeile je Person (oder genau eine mit `p_user`)' },
   zeitkonto_monate: { grund: 'Eine Zeile je Person und Monat im gefragten Zeitraum; der Aufrufer fragt höchstens ein Jahr' },
   einsatz_tage: { grund: 'Eine Zeile je Tag des gefragten Zeitraums (Monatsansicht)' },
+  meine_abwesenheit: { grund: 'Die eigenen Abwesenheiten eines Kontos; die Funktion weist mehr als 400 Tage je Aufruf ab (P-2), längere Zeiträume fragt `meineAbwesenheit` in Stücken — höchstens eine Zeile je Abwesenheit und Tag einer Person' },
   wochenplan_abwesend: { grund: 'Abwesenheiten im gefragten Zeitraum (eine Woche oder ein Monat) — je Person und Abwesenheit eine Zeile' },
   baustelle_materialstand: { grund: 'Genau eine Zeile (Summen einer Baustelle)' },
   offene_posten: { grund: 'Genau eine Zeile (Zähler)' },

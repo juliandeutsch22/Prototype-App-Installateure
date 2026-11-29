@@ -43,6 +43,8 @@ import { lagerImBrowser, lagerVerfuegbar } from '@/lib/sync/lagerIndexedDB';
 import { supabaseSender } from '@/lib/sync/supabaseSender';
 import { nachsenden, FACH_GELEERT, beiVormerkungGesichert, zurueckholen } from '@/lib/sync/ausgangsfach';
 import { zeitEntwurfAus, zeitEntwurfMerken } from '@/lib/zeitEntwuerfe';
+import { scheinSichern } from '@/lib/scheinSicherung';
+import { SCHEIN_TABELLE } from '@/features/worksheets/vorgemerkt';
 import { derClient } from './kern';
 import { objektAlsZeile } from './felder';
 import { eigeneAenderung } from '../eigeneAenderung';
@@ -70,9 +72,17 @@ function lager(): Lager | null {
   EINE AUFGEGEBENE ZEITBUCHUNG WIRD ZUM ENTWURF (Z4). Hier angemeldet, in der
   Datenschicht, nicht in einer Ansicht: die Sicherung muss auch greifen, wenn
   gerade keine Seite mit Zeiten offen ist.
+
+  EIN AUFGEGEBENER HANDWERKSSCHEIN WIRD GESICHERT (P-1, Durchsicht
+  23.11.2026) — samt Unterschriften, in IndexedDB, bevor das Fach räumt.
+  Nur nach einer Ablehnung des Servers (`endgueltig`): nach einem Fehler auf
+  dem Gerät liegt der Vorgang womöglich noch im Fach, und eine Sicherung
+  daneben stünde später als „nicht angekommen“ da, obwohl er ankam.
 */
-beiVormerkungGesichert((vorgaenge, grund) => {
-  if (vorgaenge[0]?.tabelle !== 'time_entries') return false;
+beiVormerkungGesichert((vorgaenge, grund, endgueltig) => {
+  const tabelle = vorgaenge[0]?.tabelle;
+  if (tabelle === SCHEIN_TABELLE) return endgueltig ? scheinSichern(vorgaenge, grund) : false;
+  if (tabelle !== 'time_entries') return false;
   const e = zeitEntwurfAus(vorgaenge, grund, 'abgelehnt');
   return !!e && zeitEntwurfMerken(e);
 });

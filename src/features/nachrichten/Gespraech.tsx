@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { NACHRICHT_ZURUECKGELEGT, zurueckgelegteNachricht } from './zurueckgelegt';
 import { useAuth } from '@/app/AuthContext';
 import {
   gelesen, nachrichtReagieren, nachrichtSenden, verlauf, wartendeNachrichten,
@@ -229,6 +230,25 @@ export default function Gespraech({
     void laden(false);
     void wartendeLaden();
   }, [laden, wartendeLaden, versuch]);
+
+  /*
+    EINE ABGELEHNTE NACHRICHT KOMMT ZURÜCK (S-5, Durchsicht 23.11.2026): hat
+    der Server eine vorgemerkte Nachricht dieses Gesprächs nicht angenommen,
+    liegt ihr Text im Merker (`zurueckgelegt.ts`). Beim Öffnen — und sofort,
+    wenn das Gespräch gerade offen ist — kommt er ins Eingabefeld; was dort
+    schon steht, bleibt davor. Nach dem Effekt darüber, der beim Wechsel
+    des Gesprächs das Feld leert — sonst leerte er den Text gleich wieder.
+  */
+  useEffect(() => {
+    if (!user) return undefined;
+    const holen = () => {
+      const zurueck = zurueckgelegteNachricht(user.uid, kanal);
+      if (zurueck) setText((jetzt) => (jetzt.trim() ? `${jetzt}\n\n${zurueck}` : zurueck));
+    };
+    holen();
+    window.addEventListener(NACHRICHT_ZURUECKGELEGT, holen);
+    return () => window.removeEventListener(NACHRICHT_ZURUECKGELEGT, holen);
+  }, [user, kanal]);
 
   // Neues in diesem Gespräch (Live) oder nach dem Nachsenden aus dem Ausgangsfach.
   useEffect(() => {

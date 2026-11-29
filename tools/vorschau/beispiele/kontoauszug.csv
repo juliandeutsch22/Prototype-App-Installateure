@@ -1,0 +1,5 @@
+Buchungsdatum;Valutadatum;Partnername;Partner IBAN;Betrag;Währung;Buchungstext;Zahlungsreferenz
+20.11.2026;20.11.2026;Gemeinde Neudorf bei Wiener Neustadt;AT02 2050 3021 0102 3600;7.488,00;EUR;Überweisung;Rechnung 2026-0232
+21.11.2026;21.11.2026;Hausverwaltung Mayrhofer GmbH im Auftrag der Wohnungseigentümergemeinschaft Hauptstraße 112-118;AT61 1904 3002 3457 3201;10.000,00;EUR;Überweisung;Teilzahlung 2026-0231
+24.11.2026;24.11.2026;Huber Josef;;1.416,00;EUR;Gutschrift;Danke fuer die rasche Hilfe
+25.11.2026;25.11.2026;Stadtwerke Wiener Neustadt;AT11 1100 0000 1234 5678;-120,00;EUR;Lastschrift;Strom Oktober

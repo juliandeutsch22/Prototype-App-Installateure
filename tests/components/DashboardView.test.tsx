@@ -157,6 +157,8 @@ vi.mock('@/lib/db/freistellungen', () => ({ listOffeneFreistellungen: vi.fn(asyn
 vi.mock('@/lib/db/zeitkorrekturen', () => ({ zeitkorrekturenLaden: vi.fn(async () => []) }));
 vi.mock('@/lib/db/vacations', () => ({
   listAbwesendInRange: vi.fn(async () => abwesend.wert),
+  // Seit P-2 (Durchsicht 23.11.2026) fragt der Monteur seine eigene Abwesenheit — wie die Datenbank nur seine Zeilen.
+  meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
   listOwnVacations: vi.fn(async () => []),
 }));
@@ -574,6 +576,24 @@ describe('Startseite — Geschäftsführung', () => {
     expect(thema).toHaveTextContent(/Anton Berger krank/);
     const weg = await screen.findByRole('region', { name: 'Abwesend' });
     expect(within(weg).getByText('Anton Berger')).toBeInTheDocument();
+  });
+
+  /*
+    P-5 (Durchsicht 23.11.2026): kommen die Abwesenheiten nicht, steht in
+    „Die Mannschaft heute“ der Satz mit „Erneut versuchen“ statt still
+    „niemand fehlt“; „unbesetzt“ wird nicht behauptet. GEGENPROBE (gesehen):
+    ohne `abwesenheitUnklar` fehlt der Satz.
+  */
+  it('sagt es, wenn die Abwesenheiten nicht geladen wurden — und lädt auf Wunsch neu', async () => {
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    abwesend.wert = [{ userId: 'm1', von: HEUTE, bis: HEUTE, grund: 'Krank', zeiten: null }];
+    zeichne();
+    const karte = (await screen.findByText('Die Abwesenheiten konnte nicht geladen werden.', { exact: false })).closest('section')!;
+    expect(karte).toHaveTextContent('Die Mannschaft heute');
+    expect(screen.queryByRole('link', { name: /Einsätze unbesetzt/ })).toBeNull();
+    await userEvent.click(within(karte).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('link', { name: /2 Einsätze unbesetzt/ })).toBeInTheDocument();
   });
 
   /*
