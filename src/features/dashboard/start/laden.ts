@@ -538,7 +538,7 @@ export async function buchhaltung(
       const monatsErster = `${heute.slice(0, 7)}-01`;
       const [forderungen, [zahlungen, rechnungen], garantien] = await Promise.all([
         // Zahlen und die ersten je Abschnitt statt aller offenen Köpfe (B3) — dieselben Regeln, auf dem Server.
-        startseiteForderungen(heute),
+        startseiteForderungen(heute, user.companyId),
         // Die Rechnungen hinter den Zahlungen — für Namen, Nummer und den Stand —, sobald die Zahlungen da sind.
         still(() => listZahlungenImZeitraum(user.companyId, monatsErster, heute), []).then(async (zahlungen) => {
           const ids = [...new Set(zahlungen.map((z) => z.invoiceId))];

@@ -246,3 +246,124 @@ describe('Und sonst bleibt es beim Nein', () => {
     expect((await naechsteNummern(JAHR)).angebot).toBe(2);
   });
 });
+
+/*
+  DAS LAGER IM EINBLICK (S-13 — Durchsicht 23.11.2026).
+
+  Vier Wege des Lagers prüften den Betrieb nur über das Token
+  (`app.lesebetrieb()`/`app.betriebsmitglied`) und schlossen damit auch
+  „mitarbeiten“ aus: Anforderung aus dem Lager ausgeben, zurückziehen, Rückgabe
+  annehmen (je `{"ergebnis": "veraltet"}`, obwohl die Zeile da ist), die
+  Lagerführung umstellen (42501) und der Rahmen vor einer Rückgabe („Nicht
+  angemeldet“). Vor M5/M7 ging das als Schreiben an der Tabelle, deren Regel
+  den Support kennt.
+
+  Mit „ansehen“ ändert keiner dieser Aufrufe eine Zeile — geprüft mit echten
+  Zeilen, nicht mit leeren Angaben (N-S-4: eine Rollenprüfung, die für
+  „ansehen“ NULL ergibt, ließe sonst durch).
+
+  GEGENPROBE: ohne `20261130012000_support_einblick_listen.sql` sind die
+  Fälle „mit mitarbeiten“ rot; „mit ansehen bleibt alles, wie es ist“ ist in
+  beiden Fassungen grün.
+*/
+describe('Das Lager im Einblick (S-13)', () => {
+  let artikel: string;
+  let kommission: string;
+  const anforderung = crypto.randomUUID();
+  const zurueck = crypto.randomUUID();
+  const retoure = crypto.randomUUID();
+
+  async function pflicht(p: PromiseLike<{ error: { message: string } | null }>) {
+    const { error } = await p;
+    if (error) throw new Error(error.message);
+  }
+
+  beforeAll(async () => {
+    const m = await admin.from('materials').insert([
+      { company_id: BETRIEB, name: 'Lager Eckventil', lagerartikel: true, stock: 20, unit: 'Stk' },
+      { company_id: BETRIEB, name: 'Kommission Heizkörper', lagerartikel: true, stock: 0, unit: 'Stk' },
+    ]).select('id, name');
+    if (m.error) throw new Error(m.error.message);
+    artikel = m.data!.find((x) => x.name === 'Lager Eckventil')!.id;
+    kommission = m.data!.find((x) => x.name === 'Kommission Heizkörper')!.id;
+    const bestellt = crypto.randomUUID();
+    await pflicht(admin.from('material_orders').insert([
+      { id: anforderung, company_id: BETRIEB, material_id: artikel, material_name: 'Lager Eckventil', quantity: 2,
+        user_id: monteur.uid, user_name: 'Monteur', status: 'Offen', transaction_type: 'order', project_number: BAU },
+      { id: zurueck, company_id: BETRIEB, material_id: artikel, material_name: 'Lager Eckventil', quantity: 1,
+        user_id: monteur.uid, user_name: 'Monteur', status: 'Offen', transaction_type: 'order', project_number: BAU },
+      { id: retoure, company_id: BETRIEB, material_id: artikel, material_name: 'Lager Eckventil', quantity: 1,
+        user_id: monteur.uid, user_name: 'Monteur', status: 'Offen', transaction_type: 'return', condition: 'neu',
+        project_number: BAU },
+      { id: bestellt, company_id: BETRIEB, material_id: kommission, material_name: 'Kommission Heizkörper', quantity: 1,
+        user_id: monteur.uid, user_name: 'Monteur', status: 'Erledigt', transaction_type: 'order', project_number: BAU },
+    ]));
+    // Ein Eingang aus einer Lieferung für eine Anforderung, sonst nichts: ein Kommissionsartikel.
+    await pflicht(admin.from('lagerbewegungen').insert({
+      company_id: BETRIEB, material_id: kommission, art: 'eingang', menge: 1, bestand_nachher: 1, material_order_id: bestellt,
+    }));
+  }, 60_000);
+
+  const zeilen = async () => {
+    const { data: o } = await admin.from('material_orders').select('id, status, processed, beschaffung, quantity')
+      .in('id', [anforderung, zurueck, retoure]).order('id');
+    const { data: m } = await admin.from('materials').select('id, stock, lagerartikel').in('id', [artikel, kommission]).order('id');
+    return JSON.stringify([o, m]);
+  };
+
+  it('mit „ansehen“ bleibt alles, wie es ist — jeder Weg weist ab', async () => {
+    await einblick('ansehen');
+    const vorher = await zeilen();
+    const ausgeben = await plattform.client.rpc('anforderung_aus_lager', { p_id: anforderung, p_status: 'Offen' });
+    expect(ausgeben.error?.code === '42501' || (ausgeben.data as { ergebnis: string })?.ergebnis === 'veraltet').toBe(true);
+    const ziehen = await plattform.client.rpc('anforderung_zurueckziehen', { p_id: zurueck });
+    expect(ziehen.error?.code === '42501' || (ziehen.data as { ergebnis: string })?.ergebnis === 'veraltet').toBe(true);
+    const annehmen = await plattform.client.rpc('retoure_annehmen', { p_id: retoure });
+    expect(annehmen.error?.code === '42501' || (annehmen.data as { ergebnis: string })?.ergebnis === 'veraltet').toBe(true);
+    const umstellen = await plattform.client.rpc('kommissionsartikel_im_lager', { p_ausfuehren: true, p_ids: [kommission] });
+    expect(umstellen.error?.code).toBe('42501');
+    const rahmen = await plattform.client.rpc('retoure_rahmen', { p_baustelle: BAU, p_material: artikel, p_name: 'Lager Eckventil' });
+    expect(rahmen.error?.code).toBe('42501');
+    expect(await zeilen()).toBe(vorher);
+  });
+
+  it('mit „mitarbeiten“: der Rahmen vor einer Rückgabe wie für den Betrieb', async () => {
+    await einblick('mitarbeiten');
+    const args = { p_baustelle: BAU, p_material: artikel, p_name: 'Lager Eckventil' };
+    const { data, error } = await plattform.client.rpc('retoure_rahmen', args);
+    expect(error).toBeNull();
+    expect(data).toEqual((await chef.client.rpc('retoure_rahmen', args)).data);
+  });
+
+  it('mit „mitarbeiten“: Anforderung aus dem Lager ausgeben', async () => {
+    const { data, error } = await plattform.client.rpc('anforderung_aus_lager', { p_id: anforderung, p_status: 'Offen' });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ ergebnis: 'geaendert' });
+    const { data: z } = await admin.from('material_orders').select('status, beschaffung').eq('id', anforderung).single();
+    expect(z).toEqual({ status: 'Abholbereit', beschaffung: 'lager' });
+  });
+
+  it('mit „mitarbeiten“: eine Anforderung zurückziehen', async () => {
+    const { data, error } = await plattform.client.rpc('anforderung_zurueckziehen', { p_id: zurueck });
+    expect(error).toBeNull();
+    expect(data).toEqual({ ergebnis: 'zurueckgezogen' });
+  });
+
+  it('mit „mitarbeiten“: eine Rückgabe annehmen — der Bestand steigt', async () => {
+    const { data, error } = await plattform.client.rpc('retoure_annehmen', { p_id: retoure });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ ergebnis: 'angenommen', gutgeschrieben: 1 });
+    const { data: m } = await admin.from('materials').select('stock').eq('id', artikel).single();
+    expect(Number((m as { stock: number }).stock)).toBe(21);
+  });
+
+  it('mit „mitarbeiten“: die Lagerführung umstellen — Rückfrage und Ausführen', async () => {
+    const probe = await plattform.client.rpc('kommissionsartikel_im_lager', {});
+    expect(probe.error).toBeNull();
+    expect(probe.data).toEqual([{ id: kommission, name: 'Kommission Heizkörper' }]);
+    const { error } = await plattform.client.rpc('kommissionsartikel_im_lager', { p_ausfuehren: true, p_ids: [kommission] });
+    expect(error).toBeNull();
+    const { data: m } = await admin.from('materials').select('lagerartikel').eq('id', kommission).single();
+    expect(m).toEqual({ lagerartikel: false });
+  });
+});

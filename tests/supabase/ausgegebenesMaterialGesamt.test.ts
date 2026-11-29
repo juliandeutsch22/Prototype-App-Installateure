@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as anforderungen from '@/lib/db/pg/materialOrders';
 import { clientEinreichen } from '@/lib/db/pg/kern';
+import { scheinEinkaufspreise } from '@/lib/db/pg/workSheets';
 
 const A = 'ausg-ges-a';
 const B = 'ausg-ges-b';
@@ -95,5 +96,89 @@ describe('ausgegebenes_material_gesamt', () => {
     clientEinreichen(gf.client);
     expect((await anforderungen.ausgegebenesMaterialGesamt([])).size).toBe(0);
     expect((await anforderungen.ausgegebenesMaterialGesamt(['  '])).size).toBe(0);
+  });
+});
+
+/*
+  ÜBER 1.000 ZEILEN (L-1, M-2, N-L-1 — Durchsicht 23.11.2026).
+
+  PostgREST gibt je Antwort höchstens `db-max-rows` Zeilen zurück, auch für
+  eine Funktion — ohne Fehler. Die Nachkalkulation fragte bis zu 25 Baustellen
+  in EINER Anfrage (`ausgegebenes_material_gesamt`) und die festgehaltenen
+  Einkaufspreise aller Scheine (`schein_einkaufspreise`); die Rechnungsvorschau
+  das Material einer Baustelle (`ausgegebenes_material`). Darüber fehlten
+  Kosten bzw. Ausgaben still.
+
+  GEGENPROBE: der rohe Aufruf (so, wie die App bis 20261130 rief) liefert hier
+  genau 1.000 — die Prüfungen über die Datenschicht sind mit dem alten Aufruf
+  rot (1.000 statt 1.200 bzw. 1.100), mit `rpcAlle` grün.
+*/
+describe('Mehr als 1.000 Zeilen (L-1, M-2, N-L-1)', () => {
+  const C = `ausg-ges-gross-${crypto.randomUUID().slice(0, 6)}`;
+  let chef: Konto;
+  let monteur: Konto;
+  const schein = crypto.randomUUID();
+  const artikel = crypto.randomUUID();
+
+  async function inPortionen(tabelle: string, zeilen: Record<string, unknown>[]) {
+    for (let i = 0; i < zeilen.length; i += 500) {
+      const { error } = await admin.from(tabelle).insert(zeilen.slice(i, i + 500));
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  beforeAll(async () => {
+    await betriebAnlegen(C);
+    chef = await konto(C, 'Geschäftsführung', 'ausgges-gross-gf');
+    monteur = await konto(C, 'Mitarbeiter', 'ausgges-gross-max');
+    const ausgabe = (nr: string, i: number) => ({
+      id: crypto.randomUUID(), company_id: C, material_name: `Fitting ${String(i).padStart(4, '0')}`, quantity: 1,
+      status: 'Erledigt', transaction_type: 'order', user_id: monteur.uid, user_name: 'Max', project_number: nr,
+      // Viele gleiche Tage und Namen: erst die Kennung macht die Reihenfolge eindeutig.
+      erledigt_am: `2026-10-${String(1 + (i % 3)).padStart(2, '0')}T08:00:00Z`,
+    });
+    await inPortionen('material_orders', [
+      ...Array.from({ length: 1100 }, (_, i) => ausgabe('L1-A', i % 50)),
+      ...Array.from({ length: 100 }, (_, i) => ausgabe('L1-B', i % 10)),
+    ]);
+    const { error: e1 } = await admin.from('materials').insert({ id: artikel, company_id: C, name: 'Pressfitting' });
+    if (e1) throw new Error(e1.message);
+    const { error: e2 } = await admin.from('work_sheets').insert({
+      id: schein, company_id: C, project_number: 'L1-A', customer_name: 'Wohnanlage', datum: '2026-10-02',
+      status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: monteur.uid, erstellt_von_name: 'Max',
+    });
+    if (e2) throw new Error(e2.message);
+    const zeilen = Array.from({ length: 1100 }, (_, i) => ({
+      id: crypto.randomUUID(), company_id: C, work_sheet_id: schein, position: i, name: 'Pressfitting', menge: 1,
+      material_id: artikel,
+    }));
+    await inPortionen('work_sheet_material', zeilen);
+    await inPortionen('einkaufspreis_festgehalten', zeilen.map((z, i) => ({
+      company_id: C, beleg_art: 'schein', beleg_id: z.id, material_id: artikel, einkaufspreis: i < 1000 ? 2 : 4,
+    })));
+    clientEinreichen(chef.client);
+  }, 240_000);
+
+  it('Gegenprobe: der rohe Aufruf endet bei 1.000 Zeilen', async () => {
+    const { data } = await chef.client.rpc('ausgegebenes_material_gesamt', { p_baustellen: ['L1-A', 'L1-B'] });
+    expect(data).toHaveLength(1000);
+  });
+
+  it('die Nachkalkulation bekommt alle 1.200 Ausgaben — je Baustelle vollständig, keine doppelt', async () => {
+    const je = await anforderungen.ausgegebenesMaterialGesamt(['L1-A', 'L1-B']);
+    expect(je.get('l1-a')?.length ?? je.get('L1-A')?.length).toBe(1100);
+    expect(je.get('l1-b')?.length ?? je.get('L1-B')?.length).toBe(100);
+  });
+
+  it('die Rechnungsvorschau bekommt alle 1.100 Ausgaben der großen Baustelle', async () => {
+    const liste = await anforderungen.ausgegebenesMaterial('L1-A');
+    expect(liste).toHaveLength(1100);
+    expect(new Set(liste.map((a) => a.belegId)).size).toBe(1100);
+  });
+
+  it('die festgehaltenen Einkaufspreise aller 1.100 Zeilen eines Scheins zählen', async () => {
+    const preise = await scheinEinkaufspreise([schein]);
+    // Gewichtet: 1.000 Zeilen zu 2 €, 100 zu 4 € — mit nur 1.000 Zeilen stünde hier 2.
+    expect(preise.get(`${schein}|${artikel}`)).toBeCloseTo((1000 * 2 + 100 * 4) / 1100, 6);
   });
 });

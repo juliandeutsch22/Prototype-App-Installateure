@@ -326,6 +326,14 @@ export interface AbschlussLage {
   unverrechneteMinuten: number | null;
   unverrechnetesMaterial: number | null;
   offeneRechnungen: number | null;
+  /**
+   * Pauschal- oder Einheitspreisbaustelle mit Schlussrechnung (E-B2,
+   * Durchsicht 23.11.2026): was NACH der jüngsten Schlussrechnung dazukam —
+   * unterschriebene Scheine und Arbeitszeit. Rechnerisch steckt es in der
+   * Pauschale (darum nicht unter „nicht verrechnet“); war es Zusatzarbeit,
+   * ist der Abschluss die letzte Stelle, an der es auffällt. Sonst `null`.
+   */
+  nachSchlussrechnung: { scheine: number; minuten: number } | null;
 }
 
 function lageLesen(d: Record<string, unknown>): AbschlussLage {
@@ -341,7 +349,15 @@ function lageLesen(d: Record<string, unknown>): AbschlussLage {
     unverrechneteMinuten: vielleicht('unverrechnete_minuten'),
     unverrechnetesMaterial: vielleicht('unverrechnetes_material'),
     offeneRechnungen: vielleicht('offene_rechnungen'),
+    nachSchlussrechnung: nachSchluss(d.nach_schlussrechnung),
   };
+}
+
+/** Fehlt der Schlüssel (ältere Datenbank) oder ist er leer, gibt es nichts zu nennen. */
+function nachSchluss(w: unknown): AbschlussLage['nachSchlussrechnung'] {
+  if (!w || typeof w !== 'object') return null;
+  const z = w as { scheine?: unknown; minuten?: unknown };
+  return { scheine: Number(z.scheine) || 0, minuten: Number(z.minuten) || 0 };
 }
 
 export async function baustelleAbschlussLage(id: string): Promise<AbschlussLage> {
