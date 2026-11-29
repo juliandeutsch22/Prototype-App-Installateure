@@ -11,7 +11,11 @@ eingearbeitet; was dabei geändert wurde, steht im Änderungsprotokoll, Abschnit
 
 **Was gilt:**
 
-- **Gebaut ist nichts, und es gibt kein Startsignal** (Grundsatz 5 in `CLAUDE.md`). Der
+- **Startsignal am 29.11.2026:** „starte mit der umsetzung, auch gerne parallel mit den Paketen
+  durch subagenten … Alle Entscheidungen wie von dir empfohlen. Setze alles um, am ende merge und
+  deploy“. Damit gelten auch die Zeilen aus 10.5 (dort im Einzelnen). Was auf die Kanzlei
+  wartet (10.4), bleibt offen. Der Fortschritt steht je Paket unter `umsetzung/`.
+- **Bis zum 29.11.2026 war nichts gebaut und es gab kein Startsignal** (Grundsatz 5 in `CLAUDE.md`). Der
   Auftraggeber hat am 23.11.2026 zu den fünfzehn Entscheidungen der Fassung 1 gesagt: „alles wie
   von dir empfohlen, aber noch nicht mit der umsetzung starten“, und eine unabhängige
   Gegenprüfung verlangt.
@@ -4227,9 +4231,16 @@ Empfehlung „bleibt, wie es ist“; bis zur Entscheidung wird nichts verlegt. D
 | Z-11 | Fundstelle und Verfall beim Arbeitsjahr je Person (die Entscheidung E-Z11 gilt; der Bau beginnt nach der Auskunft — sie kann die Entscheidung noch ändern) | K-9 |
 | G-10, Teil 2 | Rechnungskorrektur als eigener Beleg: Form des Belegs, Buchungssatz im Stapel, E-Rechnung (nicht entschieden: E-B3; nach der Bestätigung, Bericht 13, Auflage 2) | K-10 |
 
-### 10.5 Nach der Bestätigung neu vorzulegen — nicht entschieden
+### 10.5 Nach der Bestätigung neu vorzulegen — entschieden am 29.11.2026
 
-**Diese Zeilen sind von der Erklärung des Auftraggebers vom 23.11.2026 nicht gedeckt.** Sie
+**Entschieden am 29.11.2026, zusammen mit dem Startsignal.** Wortlaut des Auftraggebers: „starte
+mit der umsetzung … Alle Entscheidungen wie von dir empfohlen. Setze alles um, am ende merge und
+deploy“. Damit gilt je Zeile die Spalte „Empfehlung“. Wo die Empfehlung selbst „am Bild
+entscheiden“ (E-B17) oder „ohne Empfehlung“ (E-B10) lautet, ist keine Bauentscheidung gefallen:
+E-B17 wird im Bild vorgelegt und bleibt bis dahin, wie es ist; bei E-B10 bleibt der Stand. Was auf
+die Kanzlei wartet (10.4), bleibt davon unberührt.
+
+**Ursprünglicher Vermerk:** Diese Zeilen waren von der Erklärung des Auftraggebers vom 23.11.2026 nicht gedeckt. Sie
 stammen aus den Berichten 13 und 14: Empfehlungen, die sich inhaltlich geändert haben, und Fragen,
 die neu sind. Die Spalte „Empfehlung“ ist ein Vorschlag, keine Entscheidung. Was an einer Zeile
 hängt, wird bis zur Entscheidung nicht gebaut; die Spalte „Was bis zur Entscheidung gilt“ sagt,
