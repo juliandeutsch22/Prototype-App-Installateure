@@ -4214,7 +4214,13 @@ Empfehlung „bleibt, wie es ist“; bis zur Entscheidung wird nichts verlegt. D
 (Einstellungen gegliedert): am Handy führt der Wechsel zwischen zwei Einstellungsseiten danach
 über die Übersicht — die Tippzahl gehört in den PR (Abschnitt 10.6).
 
-### 10.4 Was auf die Kanzlei wartet — gilt nicht als entschieden
+### 10.4 Was auf die Kanzlei wartet — entschieden am 29.11.2026: nach Recherche bauen
+
+**Entschieden am 29.11.2026.** Wortlaut des Auftraggebers: „baue die kanzleipunkte so wie du es
+nach einer recherche empfehlen würdest“. Die Recherche je Frage K-1 bis K-10 mit Quellen und
+baubarer Empfehlung steht in `umsetzung/kanzlei-recherche.md`; gebaut wird diese Empfehlung im
+Paket des jeweiligen Punkts. Die Tabelle unten bleibt als Verzeichnis, was wovon abhängt.
+
 
 | Punkt | Was wartet | Frage |
 |---|---|---|
