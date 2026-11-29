@@ -607,8 +607,10 @@ function Entschieden({ seite, schluessel, onSeite }: { seite: MitStand; schluess
   }
 
   if (seite.zustand === 'zurueckgenommen') {
-    const seit = seite.zurueckgenommenAm ? datumAT(seite.zurueckgenommenAm.slice(0, 10)) : '';
-    const tag = seite.entschiedenAm ? datumAT(new Date(Date.parse(seite.entschiedenAm)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })) : '';
+    // Der Tag in Wien — ein Zeitpunkt kurz nach Mitternacht gehört zum neuen Tag, nicht zum UTC-Tag davor.
+    const tagInWien = (iso?: string) => (iso ? datumAT(new Date(Date.parse(iso)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })) : '');
+    const seit = tagInWien(seite.zurueckgenommenAm);
+    const tag = tagInWien(seite.entschiedenAm);
     return (
       <Card title="Nicht mehr beauftragt" className="recht-blatt">
         <div role="status" className="space-y-2 pt-1 text-fliess text-ink">

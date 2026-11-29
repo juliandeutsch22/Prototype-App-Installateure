@@ -99,7 +99,7 @@ export function linkZustandText(l: AngebotLink): string {
       return `Gilt nicht mehr — es gibt die neuere Fassung ${l.neuereFassung ?? ''}; der Kunde sieht das unter dem Link`.replace(' ;', ';');
     case 'zurueckgenommen':
       // N-A-1: der Kunde liest nicht mehr „angenommen“; der Nachweis bleibt.
-      return `Angenommen von ${l.angenommenName ?? ''} am ${l.angenommenAm ? zeitpunkt(l.angenommenAm) : '–'}, seit ${l.zurueckgenommenAm ? datumAT(l.zurueckgenommenAm.slice(0, 10)) : '–'} zurückgenommen — der Kunde liest „Nicht mehr beauftragt“`;
+      return `Angenommen von ${l.angenommenName ?? ''} am ${l.angenommenAm ? zeitpunkt(l.angenommenAm) : '–'}, seit ${l.zurueckgenommenAm ? datumAT(new Date(Date.parse(l.zurueckgenommenAm)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })) : '–'} zurückgenommen — der Kunde liest „Nicht mehr beauftragt“`;
     case 'vertrag_widerrufen':
       return `Vom Kunden widerrufen am ${l.vertragWiderrufenAm ? zeitpunkt(l.vertragWiderrufenAm) : '–'}${l.widerrufName ? ` (${l.widerrufName}${l.widerrufEmail ? `, ${l.widerrufEmail}` : ''})` : ''} — über „Vertrag widerrufen“ (§ 13a FAGG)`;
   }
