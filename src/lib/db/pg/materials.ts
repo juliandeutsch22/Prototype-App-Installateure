@@ -75,19 +75,24 @@ export async function katalogAnzahl(companyId: string): Promise<number> {
  * neu angefordert, wie bei den übrigen Erfassungen. AUSSER es liegt noch im
  * Lager: diesen Rest aufzubrauchen ist gerade erwünscht. Der Katalog und
  * das Lager zeigen ausgelaufene Artikel weiter (mit Kennzeichen).
+ *
+ * `fuerEingang` (M-8, Durchsicht 23.11.2026): die Wahl des Wareneingangs —
+ * jeder Katalogartikel (ein Eingang führt ihn danach im Lager), ausgenommen
+ * ausgelaufene, die das Lager nicht führt. Ausgelaufene Lagerartikel bleiben
+ * wählbar: die Restlieferung einer alten Bestellung muss sich buchen lassen.
  */
 export async function katalogSeite(
   companyId: string,
   begriff: string,
   anzahl: number,
-  wie: { nurAnforderbar?: boolean } = {},
+  wie: { nurAnforderbar?: boolean; fuerEingang?: boolean } = {},
 ): Promise<{ zeilen: MitNummer<WithId<Material>>[]; gesamt: number }> {
   void companyId;
   // M03a: auch über die Nummer eines Großhändlers und die EAN (`nummernSuche.ts`).
   const nummern = await nummernTreffer(begriff);
   const { zeilen, gesamt } = await katalogSuchen(begriff, Math.max(1, anzahl), {
     ids: [...nummern.keys()],
-    filter: wie.nurAnforderbar ? 'anforderbar' : 'alle',
+    filter: wie.fuerEingang ? 'eingang' : wie.nurAnforderbar ? 'anforderbar' : 'alle',
     zaehlen: true,
   });
   return { zeilen: mitNummern(zeilen, nummern), gesamt: gesamt ?? zeilen.length };
@@ -108,7 +113,7 @@ export async function katalogSeite(
 async function katalogSuchen(
   begriff: string,
   anzahl: number,
-  wie: { ids?: string[]; filter?: 'alle' | 'anforderbar' | 'aktiv'; kategorie?: boolean; zaehlen?: boolean } = {},
+  wie: { ids?: string[]; filter?: 'alle' | 'anforderbar' | 'aktiv' | 'eingang'; kategorie?: boolean; zaehlen?: boolean } = {},
 ): Promise<{ zeilen: WithId<Material>[]; gesamt: number | null }> {
   const { data, error } = await derClient().rpc('katalog_suchen', {
     p_begriff: begriff,

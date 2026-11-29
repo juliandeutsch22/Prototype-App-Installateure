@@ -9,6 +9,7 @@ import { useModul } from '@/lib/useModule';
 import {
   katalogAnzahl,
   katalogBeobachten,
+  katalogSeite,
   lagerListe,
   lagerBeobachten,
   nummernTreffer,
@@ -23,6 +24,7 @@ import { fmtMenge } from '@/lib/belegLayout';
 import { bestandBeobachten, bestandDesArtikels } from '@/lib/db/lagerorte';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
+import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { Warnung } from '@/components/Badge';
@@ -423,21 +425,41 @@ export default function StockView() {
     }
   };
   /*
-    DIE ARTIKELWAHL fragt ihre eigene Seite: nach Namen, gesucht wie die
-    Liste, so viele wie gezeigt — erst, wenn sie offen ist.
+    DIE ARTIKELWAHL fragt ihre eigene Seite: nach Namen, so viele wie
+    gezeigt — erst, wenn sie offen ist.
+
+    DER WARENEINGANG SUCHT IM GANZEN KATALOG (M-8, Durchsicht 23.11.2026):
+    die erste Lieferung eines neuen Lagerartikels fand ihn bis hierher
+    nicht, und die Nummer vom Lieferschein (eines Großhändlers, die EAN)
+    traf nichts. Jetzt jeder Katalogartikel außer ausgelaufenen, die das
+    Lager nicht führt; einer, der noch nicht im Lager steht, ist
+    gekennzeichnet — der Eingang führt ihn danach dort. Inventur und
+    Umlagern wählen weiter nur Lagerartikel, finden sie aber ebenso über die
+    Nummer eines Großhändlers.
   */
-  const [wahlListe, setWahlListe] = useState<LagerListe | null>(null);
+  const [wahlListe, setWahlListe] = useState<{ zeilen: MitNummer<WithId<Material>>[]; treffer: number; imLager: number | null } | null>(null);
   useEffect(() => {
     if (!user || !wahl) {
       setWahlListe(null);
       return;
     }
     let weg = false;
+    const q = wahlSuche.trim();
     const t = setTimeout(() => {
-      lagerListe({ begriff: wahlSuche.trim(), reihenfolge: 'name', anzahl: wahlGezeigt, grenze })
+      const holen = wahl === 'eingang'
+        ? katalogSeite(user.companyId, q, wahlGezeigt, { fuerEingang: true })
+          .then((k) => ({ zeilen: k.zeilen, treffer: k.gesamt, imLager: null }))
+        : (q.length >= NUMMER_AB ? nummernTreffer(q).catch(() => new Map()) : Promise.resolve(new Map()))
+          .then(async (nummern) => {
+            const l = await lagerListe({ begriff: q, treffer: [...nummern.keys()], reihenfolge: 'name', anzahl: wahlGezeigt, grenze });
+            // Über eine Nummer gefunden: sie steht dabei, wie im Katalog.
+            const zeilen: MitNummer<WithId<Material>>[] = l.zeilen.map((z) => (nummern.has(z.id) ? { ...z, gefundenUeber: nummern.get(z.id) } : z));
+            return { zeilen, treffer: l.treffer, imLager: l.imLager };
+          });
+      holen
         .then((l) => { if (!weg) setWahlListe(l); })
-        .catch((e: Error) => { if (!weg) toast.error(grundAus(e, 'Die Lagerartikel konnten nicht geladen werden.')); });
-    }, wahlSuche.trim() ? 200 : 0);
+        .catch((e: Error) => { if (!weg) toast.error(grundAus(e, wahl === 'eingang' ? 'Der Katalog konnte nicht geladen werden.' : 'Die Lagerartikel konnten nicht geladen werden.')); });
+    }, q ? 200 : 0);
     return () => {
       weg = true;
       clearTimeout(t);
@@ -921,7 +943,7 @@ export default function StockView() {
             id="lager-wahl-suche"
             label="Artikel suchen"
             type="search"
-            placeholder="Name, Kategorie oder Art.-Nr."
+            placeholder={wahl === 'eingang' ? 'Name, Art.-Nr., Nummer des Großhändlers oder EAN' : 'Name, Kategorie oder Art.-Nr.'}
             value={wahlSuche}
             onChange={(e) => {
               setWahlSuche(e.target.value);
@@ -930,12 +952,14 @@ export default function StockView() {
           />
           {wahlTreffer.length === 0 ? (
             <p className="text-fliess text-ink-muted">
-              {wahlListe?.imLager === 0
-                ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
-                : 'Kein Lagerartikel passt zur Suche.'}
+              {wahl === 'eingang'
+                ? 'Kein Artikel im Katalog passt zur Suche. Neue Artikel legt der Bereich „Katalog“ an.'
+                : wahlListe?.imLager === 0
+                  ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
+                  : 'Kein Lagerartikel passt zur Suche.'}
             </p>
           ) : (
-            <ul className="wahl-liste" aria-label="Lagerartikel">
+            <ul className="wahl-liste" aria-label={wahl === 'eingang' ? 'Artikel' : 'Lagerartikel'}>
               {wahlTreffer.map((m) => (
                 <li key={m.id}>
                   <button
@@ -949,9 +973,14 @@ export default function StockView() {
                       else setEingang(m);
                     }}
                   >
-                    <span className="min-w-0">{m.name}</span>
+                    <span className="min-w-0">
+                      {m.name}
+                      {gefundenUeberText(m) && <span className="block text-meta text-ink-muted">{gefundenUeberText(m)}</span>}
+                    </span>
                     <span className="wahl-zeile-info">
-                      {fmtMenge(m.stock ?? 0)} {m.unit ?? 'Stk'}
+                      {m.lagerartikel === false
+                        ? 'noch nicht im Lager — wird mit dem Eingang geführt'
+                        : `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
                     </span>
                   </button>
                 </li>

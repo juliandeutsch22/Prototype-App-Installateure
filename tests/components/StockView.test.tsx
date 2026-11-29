@@ -48,6 +48,8 @@ let katalogGeaendert: () => void = () => undefined;
 let lagerGeaendert: () => void = () => undefined;
 
 const bestandAendern = vi.fn();
+/** M-8: was die Wahl des Wareneingangs im Katalog gefragt hat. */
+const katalogFragen: Array<{ begriff: string; wie?: { fuerEingang?: boolean } }> = [];
 
 vi.mock('@/lib/db/materials', () => ({
   LOW_STOCK_THRESHOLD: 5,
@@ -67,6 +69,22 @@ vi.mock('@/lib/db/materials', () => ({
     return () => undefined;
   },
   katalogAnzahl: async () => materialien.length,
+  /*
+    M-8: die Wahl des Wareneingangs sucht im ganzen Katalog (`katalog_suchen`,
+    Filter „eingang“) — nachgebildet: Name, Art.-Nr., Kategorie oder über
+    eine Nummer gefunden; ohne ausgelaufene, die das Lager nicht führt.
+  */
+  katalogSeite: async (_c: string, begriff: string, anzahl: number, wie?: { fuerEingang?: boolean }) => {
+    katalogFragen.push({ begriff, wie });
+    const nummern = begriff.trim().length >= 3 ? await nummernSuche(begriff.trim()) : new Map();
+    const q = begriff.trim().toLowerCase();
+    const treffer = materialien
+      .filter((m) => !wie?.fuerEingang || !m.ausgelaufen || m.lagerartikel !== false)
+      .filter((m) => !q || [m.name, m.articleNumber, m.category].some((v) => v?.toLowerCase().includes(q)) || nummern.has(m.id))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+      .map((m) => (nummern.has(m.id) ? { ...m, gefundenUeber: nummern.get(m.id) } : m));
+    return { zeilen: treffer.slice(0, anzahl), gesamt: treffer.length };
+  },
   katalogBeobachten: (_c: string, melde: () => void) => {
     katalogGeaendert = melde;
     return () => undefined;
@@ -1237,5 +1255,84 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     await screen.findByText('Unberührt');
     expect(listeFragen.every((f) => f.grenze === 5)).toBe(true);
     expect(within(screen.getByText('Unberührt').closest('li')!).getByText('knapp')).toBeInTheDocument();
+  });
+});
+
+/*
+  M-8 (Durchsicht 23.11.2026, Paket 6): der Wareneingang findet jeden
+  Katalogartikel, auch über die Nummer eines Großhändlers; einer, der noch
+  nicht im Lager steht, ist gekennzeichnet, und der Dialog sagt es vorher.
+  Inventur und Umlagern wählen weiter nur Lagerartikel — auch sie über die
+  Nummer. Gegenprobe: am Stand davor stand „Kein Lagerartikel passt zur
+  Suche.“ (rot).
+*/
+describe('Lager — der Wareneingang findet jeden Katalogartikel (M-8)', () => {
+  function bestand() {
+    materialien = [
+      material({ id: 'm1', name: 'Kupferrohr 15mm', stock: 20 }),
+      material({ id: 'k1', name: 'Absperrventil 25', unit: 'Stk', stock: 0, lagerartikel: false, articleNumber: 'AV25' }),
+      material({ id: 'k2', name: 'Absperrventil alt', unit: 'Stk', stock: 0, lagerartikel: false, ausgelaufen: true }),
+    ];
+  }
+
+  it('ein Katalogartikel, der noch nicht im Lager steht — gekennzeichnet, der Dialog sagt es', async () => {
+    bestand();
+    katalogFragen.length = 0;
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Wareneingang' }));
+    const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
+    await userEvent.type(within(wahl).getByRole('searchbox', { name: 'Artikel suchen' }), 'Absperr');
+    const zeile = await within(wahl).findByRole('button', { name: /Absperrventil 25/ });
+    expect(zeile).toHaveTextContent('noch nicht im Lager — wird mit dem Eingang geführt');
+    // Ausgelaufen und nicht im Lager: nicht wählbar.
+    expect(within(wahl).queryByRole('button', { name: /Absperrventil alt/ })).toBeNull();
+    await waitFor(() => expect(katalogFragen[katalogFragen.length - 1]).toMatchObject({ begriff: 'Absperr', wie: { fuerEingang: true } }));
+    await userEvent.click(zeile);
+    const dialog = await screen.findByRole('dialog', { name: 'Wareneingang: Absperrventil 25' });
+    expect(within(dialog).getByText(/wird noch nicht im Lager geführt — mit diesem Eingang wird er es/)).toBeInTheDocument();
+  });
+
+  it('über die Nummer eines Großhändlers vom Lieferschein', async () => {
+    bestand();
+    nummernSuche.mockImplementation(async (q: string) =>
+      (q === 'HO-4711' ? new Map([['k1', { art: 'lieferant', nummer: 'HO-4711', lieferant: 'Holter' }]]) : new Map()));
+    try {
+      zeige();
+      await userEvent.click(await screen.findByRole('button', { name: 'Wareneingang' }));
+      const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
+      await userEvent.type(within(wahl).getByRole('searchbox', { name: 'Artikel suchen' }), 'HO-4711');
+      await waitFor(() => expect(within(wahl).getByRole('button', { name: /Absperrventil 25/ })).toHaveTextContent('Nr. HO-4711 bei Holter'));
+      expect(within(wahl).queryByRole('button', { name: /Kupferrohr/ })).toBeNull();
+    } finally {
+      nummernSuche.mockImplementation(async () => new Map());
+    }
+  });
+
+  it('Gleichbleiben: die Inventur wählt nur Lagerartikel', async () => {
+    bestand();
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Lager' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventur …' }));
+    const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
+    await within(wahl).findByRole('button', { name: /Kupferrohr/ });
+    expect(within(wahl).queryByRole('button', { name: /Absperrventil/ })).toBeNull();
+  });
+
+  it('die Inventur findet ihre Lagerartikel auch über die Nummer eines Großhändlers', async () => {
+    bestand();
+    nummernSuche.mockImplementation(async (q: string) =>
+      (q === 'HO-15' ? new Map([['m1', { art: 'lieferant', nummer: 'HO-15', lieferant: 'Holter' }]]) : new Map()));
+    try {
+      zeige();
+      await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Lager' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventur …' }));
+      const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
+      await within(wahl).findByRole('button', { name: /Kupferrohr/ });
+      expect(within(wahl).queryByRole('button', { name: /Absperrventil/ })).toBeNull();
+      await userEvent.type(within(wahl).getByRole('searchbox', { name: 'Artikel suchen' }), 'HO-15');
+      await waitFor(() => expect(within(wahl).getByRole('button', { name: /Kupferrohr/ })).toHaveTextContent('Nr. HO-15 bei Holter'));
+    } finally {
+      nummernSuche.mockImplementation(async () => new Map());
+    }
   });
 });

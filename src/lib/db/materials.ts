@@ -57,8 +57,11 @@ export function katalogSeite(
   companyId: string,
   begriff: string,
   anzahl: number,
-  /** `nurAnforderbar`: ohne ausgelaufene Artikel, außer sie liegen noch im Lager — für „Material anfordern“. */
-  wie?: { nurAnforderbar?: boolean },
+  /**
+   * `nurAnforderbar`: ohne ausgelaufene Artikel, außer sie liegen noch im Lager — für „Material anfordern“.
+   * `fuerEingang`: jeder Katalogartikel außer ausgelaufenen, die das Lager nicht führt — für den Wareneingang (M-8).
+   */
+  wie?: { nurAnforderbar?: boolean; fuerEingang?: boolean },
 ): Promise<{ zeilen: MitNummer<WithId<Material>>[]; gesamt: number }> {
   return pg.katalogSeite(companyId, begriff, anzahl, wie);
 }

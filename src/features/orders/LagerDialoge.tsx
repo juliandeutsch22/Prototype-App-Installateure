@@ -234,9 +234,11 @@ export function WareneingangDialog({
     <ConfirmDialog
       open
       title={`Wareneingang: ${artikel.name}`}
-      message={bestellungen.length > 0
+      message={`${bestellungen.length > 0
         ? 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll. Gewählte Bestellungen sind damit geliefert — auf der Einkaufsliste ist nichts mehr abzuhaken.'
-        : 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll.'}
+        : 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll.'}${
+        // M-8: ein Katalogartikel aus der Wahl des Wareneingangs — vorher gesagt, nicht erst danach bemerkt.
+        artikel.lagerartikel === false ? ' Der Artikel wird noch nicht im Lager geführt — mit diesem Eingang wird er es.' : ''}`}
       confirmLabel="Einbuchen"
       confirmTone="primary"
       onConfirm={buchen}
