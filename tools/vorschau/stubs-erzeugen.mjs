@@ -83,7 +83,8 @@ const DATEN = {
     brach das Lager beim Tippen ab (`treffer.keys`, 09.11.2026).
   */
   // Lagerbewegungen sind keine Artikel: mit `*` stand „undefined NaN Stk“ im Artikelfenster (13.11.2026).
-  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: '[]', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
+  // `alleLagerbewegungen` (M-12, CSV des Protokolls) ist eine Liste — als NOOP brach der Download ab (29.11.2026).
+  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: '[]', alleLagerbewegungen: '[]', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
   // Kennzeichen-Vorschläge der Fahrzeuge: eine Liste; als NOOP brach /settings/fahrzeuge ab (13.11.2026).
   lagerorte: {
     kennzeichenAusBuchungen: '[]',
@@ -163,7 +164,17 @@ const DATEN = {
     listOpenVacations: 'D.urlaube.filter((v) => v.status === "Beantragt")',
     listApprovedVacationsInRange: 'D.urlaube',
     listAbwesendInRange: 'D.abwesend',
+    // Die eigene Abwesenheit in „Mein Einsatzplan“ (P-2): eine Liste — als NOOP stand dort ein Ladefehler (29.11.2026).
+    meineAbwesenheit: 'D.abwesend',
   },
+  /*
+    Das Klärfach (K-6, 29.11.2026): die offenen Fälle sind eine Liste, der eigene
+    Fall eines Scheins ist leer — als NOOP stürzte die Scheinliste beim Lesen
+    ab („reading 'map'“, gefunden von `tests/links/leistung.spec.ts`).
+  */
+  scheinKlaerfach: { offeneKlaerfaelle: '[]', eigenerKlaerfall: 'null' },
+  // Annahme per Link (K-4): die Rücktrittsfristen einer Baustelle sind eine Liste, der Kopf der AGB-Datei ist leer.
+  angebotLinks: { baustelleRuecktrittsfrist: '[]', annahmeAgbKopf: 'null' },
   // Runde 4: Termine im Wochenplan, Monat und Tag planen.
   termine: { listTermineImZeitraum: 'D.termine', listTermineDerBaustelle: 'D.termine', listTermineDesKunden: 'D.termine' },
   // Die Einsätze einer Baustelle sind geteilt (V10, 13.11.2026): als NOOP stürzte die Baustellenakte ab.
