@@ -6,8 +6,9 @@ import { datumAT } from '@/lib/datum';
  * verschickt.
  */
 
-/** Die öffentliche Seite; der Schlüssel steht im Fragment (siehe `AngebotAnnahmeSeite`). */
-export const ANNAHME_PFAD = '/angebot/annehmen';
+import { ANNAHME_PFAD } from './annahmePfad';
+
+export { ANNAHME_PFAD };
 
 /**
  * Die Adresse für den Kunden. Der Schlüssel steht hinter `#`: das Fragment
