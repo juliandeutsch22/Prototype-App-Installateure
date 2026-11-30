@@ -700,7 +700,9 @@ describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
   it('kommt beim Öffnen ins Eingabefeld zurück, und der Merker ist danach leer', async () => {
     localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
     zeige();
-    expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toHaveValue('Bin um 10 dort');
+    // Warten statt einmal schauen: das Feld steht im DOM, bevor der Effekt es füllt — auf der CI sah der Test es einmal leer.
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    await waitFor(() => expect(feld).toHaveValue('Bin um 10 dort'));
     expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k1')).toBeNull();
   });
 
