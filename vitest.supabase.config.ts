@@ -43,6 +43,8 @@ export default defineConfig({
     },
     // Leert die lokale Datenbank vor dem Lauf — siehe tests/supabase/aufraeumen.ts.
     globalSetup: ['tests/supabase/aufraeumen.ts'],
+    // Keine Verbindung zweimal — warum: `tests/supabase/verbindung.ts`.
+    setupFiles: ['tests/supabase/verbindung.ts'],
     environment: 'node',
     /*
       DIE ANMELDUNG BRAUCHT EINEN BROWSER. Sie legt die Sitzung im
