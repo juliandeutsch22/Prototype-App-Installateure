@@ -11,6 +11,8 @@ import {
   eilanforderungen,
   ueberLinkAngenommen,
   ueberLinkAngenommenThema,
+  offeneWiderrufe,
+  offeneWiderrufeThema,
   offeneEingaenge,
   eingaengeZeile,
   endeUeberschritten,
@@ -351,6 +353,8 @@ function buchhaltung(d: StartDaten, u: Umfeld): Startseite {
     d.forderungen ? erlaubt(ruecklassWirdFaellig(d.forderungen.ruecklassBald), u) : null,
     d.garantien ? erlaubt(garantieEndet(d.garantien, u.heute), u) : null,
     nichtVerrechnet(d, u),
+    // K-4: ein Widerruf über den Link — die Buchhaltung rechnet nichts ab, was nicht mehr gilt.
+    erlaubt(offeneWiderrufe(d.offeneWiderrufe ?? []), u),
     /*
       DIE EIGENE PERSON NUR EINMAL (Analyse 03.10.2026, Paket 1): ihre Tage
       stehen schon oben unter „Deine Tage ohne Buchung“. Bei der Leitung
@@ -446,6 +450,8 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     // A9: eingeplante Wartungen bleiben stehen, bis jemand „Erledigt“ einträgt.
     erlaubt(wartungenEingeplant(d.wartungen?.eingeplant ?? { anzahl: 0, ueberfaellig: 0, zeilen: [] }, d.wartungVorschlaege ?? [], u.heute), u),
     erlaubt(eilanforderungen(d.orders ?? []), u),
+    // K-4: vom Kunden widerrufen — bis die Annahme zurückgenommen ist.
+    erlaubt(offeneWiderrufe(d.offeneWiderrufe ?? []), u),
     // Über den Annahme-Link angenommen (M02a): bis jemand aus der Führung das Angebot öffnet.
     erlaubt(ueberLinkAngenommen(d.ueberLinkAngenommen ?? []), u),
     erlaubt(endeUeberschritten(d.projekte ?? [], u.heute), u),
@@ -460,7 +466,8 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
 function leitungHeute(d: StartDaten, u: Umfeld): HeuteArt {
   if (!u.darf(ZIEL.tag(u.heute))) return null;
   const da = (d.heuteBetrieb ?? []).some((b) => !b.unbesetzt);
-  return da || (d.abwesendHeute ?? []).length ? { art: 'leitung' } : null;
+  // Kamen die Abwesenheiten nicht, sagt die Karte es — auch an einem Tag ohne Einsatz (P-5).
+  return da || (d.abwesendHeute ?? []).length || d.abwesenheitUnklar ? { art: 'leitung' } : null;
 }
 
 function baustellenKennzahlen(d: StartDaten, u: Umfeld, mitAuslastung: boolean): Kennzahl[] {
@@ -508,6 +515,16 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
   */
   for (const z of [meldungenZeile(d.meldungenOffen), nachrichtenZeile(d.ungeleseneNachrichten)]) {
     if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'heute', titel: z.titel, detail: z.detail, status: z.status }));
+  }
+
+  const widerrufe = offeneWiderrufeThema(d.offeneWiderrufe ?? []);
+  if (widerrufe) {
+    themen.push(wenn(widerrufe.ziel, {
+      key: 'widerrufe', wann: 'heute',
+      titel: widerrufe.titel,
+      detail: widerrufe.detail,
+      status: { text: 'Annahme zurücknehmen', ton: 'warn' },
+    }));
   }
 
   const ueberLink = ueberLinkAngenommenThema(d.ueberLinkAngenommen ?? []);

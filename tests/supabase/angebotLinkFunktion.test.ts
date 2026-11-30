@@ -139,7 +139,9 @@ describe('Abruf, Annahme, Ablehnung', () => {
     const d = JSON.parse(a.text);
     expect(Object.keys(d).sort()).toEqual(['gueltig_bis', 'pruefsumme', 'schnappschuss', 'zustand']);
     expect(d.zustand).toBe('offen');
-    expect(Object.keys(d.schnappschuss).sort()).toEqual(['angebot', 'aussteller', 'fassung', 'kunde']);
+    // Seit „Annahme per Link rechtssicher“ (K-4) trägt ein neuer Stand die Rechtstexte (`fassung: 2`, `recht`).
+    expect(Object.keys(d.schnappschuss).sort()).toEqual(['angebot', 'aussteller', 'fassung', 'kunde', 'recht']);
+    expect(d.schnappschuss.fassung).toBe(2);
     expect(a.text).not.toMatch(new RegExp(sha(l.schluessel)));
     expect(a.text).not.toMatch(/erzeugt_von|fn-chefin/);
   });
@@ -160,10 +162,20 @@ describe('Abruf, Annahme, Ablehnung', () => {
 
   it('annehmen, dann noch einmal: einmal entschieden, danach „bereits angenommen“', async () => {
     const l = await link();
-    const erst = await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: '  Max Muster ', bestaetigt: true, unterschrift: BILD });
+    // Ohne Kunden gilt der Empfänger als Verbraucher (K-4): E-Mail und „gelesen“ gehören dazu.
+    const erst = await rufen({
+      aktion: 'annehmen', schluessel: l.schluessel, name: '  Max Muster ', bestaetigt: true, unterschrift: BILD,
+      email: 'max@example.at', gelesen: true,
+    });
     expect(erst.status).toBe(200);
-    expect(JSON.parse(erst.text)).toMatchObject({ zustand: 'angenommen', name: 'Max Muster', neu: true });
-    const noch = await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: 'Wer Anderer', bestaetigt: true, unterschrift: BILD });
+    expect(JSON.parse(erst.text)).toMatchObject({ zustand: 'angenommen', name: 'Max Muster', neu: true, email: 'max@example.at' });
+    // Die Kennung des Links bleibt in der Function; ob die Bestätigung hinausging, steht da.
+    expect(JSON.parse(erst.text)).not.toHaveProperty('link_id');
+    expect(['versendet', 'gescheitert']).toContain(JSON.parse(erst.text).bestaetigung);
+    const noch = await rufen({
+      aktion: 'annehmen', schluessel: l.schluessel, name: 'Wer Anderer', bestaetigt: true, unterschrift: BILD,
+      email: 'wer@example.at', gelesen: true,
+    });
     expect(JSON.parse(noch.text)).toMatchObject({ zustand: 'angenommen', name: 'Max Muster', neu: false });
     expect(JSON.parse(noch.text).entschieden_am).toBe(JSON.parse(erst.text).entschieden_am);
     const abruf = await rufen({ aktion: 'abruf', schluessel: l.schluessel });
@@ -243,5 +255,47 @@ describe('Der Link einer überholten Fassung (A4)', () => {
     expect((await admin.from('quotes').select('status').eq('id', l.angebot).single()).data).toEqual({ status: 'Versendet' });
     // Die Datenschicht der Seite liest es als eigenen Zustand.
     expect(await annahmeAnfrage({ aktion: 'abruf', schluessel: l.schluessel })).toMatchObject({ zustand: 'neuere_fassung' });
+  });
+});
+
+/*
+  ANNAHME PER LINK RECHTSSICHER (K-4, K-8): E-Mail und „gelesen“ prüft die
+  Datenbank (422 mit ihrem Satz), der Widerruf über die Seite, die AGB-Datei
+  über den Schlüssel, „erneut senden“ nur mit Anmeldung.
+*/
+describe('Rechtstexte, Widerruf, AGB (K-4)', () => {
+  it('ohne E-Mail oder „gelesen“ 422 mit dem Grund der Datenbank — nichts angenommen', async () => {
+    const l = await link();
+    const ohne = await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: 'Max Muster', bestaetigt: true, unterschrift: BILD, gelesen: true });
+    expect(ohne.status).toBe(422);
+    expect(JSON.parse(ohne.text).grund).toMatch(/E-Mail-Adresse/);
+    const ungelesen = await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: 'Max Muster', bestaetigt: true, unterschrift: BILD, email: 'max@example.at' });
+    expect(ungelesen.status).toBe(422);
+    expect(JSON.parse(ungelesen.text).grund).toMatch(/gelesen/);
+    const falsch = await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: 'Max Muster', bestaetigt: true, unterschrift: BILD, email: 'kein-at', gelesen: true });
+    expect(falsch.status).toBe(422);
+    expect((await admin.from('angebot_links').select('angenommen_am').eq('id', l.id).single()).data).toEqual({ angenommen_am: null });
+  });
+
+  it('„Vertrag widerrufen“: angenommen, dann widerrufen — die Seite liest „vertrag_widerrufen“', async () => {
+    const l = await link();
+    await rufen({ aktion: 'annehmen', schluessel: l.schluessel, name: 'Max Muster', bestaetigt: true, unterschrift: BILD, email: 'max@example.at', gelesen: true });
+    expect((await rufen({ aktion: 'widerrufen', schluessel: l.schluessel, name: 'M', email: 'max@example.at' })).status).toBe(422);
+    const w = await rufen({ aktion: 'widerrufen', schluessel: l.schluessel, name: 'Max Muster', email: 'max@example.at' });
+    expect(w.status).toBe(200);
+    const d = JSON.parse(w.text);
+    expect(d).toMatchObject({ zustand: 'vertrag_widerrufen', neu: true, widerruf_name: 'Max Muster' });
+    expect(d).not.toHaveProperty('link_id');
+    expect(['versendet', 'gescheitert']).toContain(d.widerruf_bestaetigung);
+    expect(await annahmeAnfrage({ aktion: 'abruf', schluessel: l.schluessel })).toMatchObject({ zustand: 'vertrag_widerrufen' });
+    // Ein offener Link lässt sich nicht widerrufen — 409 mit Grund.
+    const offen = await link();
+    expect((await rufen({ aktion: 'widerrufen', schluessel: offen.schluessel, name: 'Max Muster', email: 'max@example.at' })).status).toBe(409);
+  });
+
+  it('ohne AGB-Datei antwortet „agb“ wie ein unbekannter Link; „erneut senden“ ohne Anmeldung 401', async () => {
+    const l = await link();
+    expect((await rufen({ aktion: 'agb', schluessel: l.schluessel })).status).toBe(404);
+    expect((await rufen({ aktion: 'bestaetigung_erneut', link: l.id, art: 'annahme' })).status).toBe(401);
   });
 });

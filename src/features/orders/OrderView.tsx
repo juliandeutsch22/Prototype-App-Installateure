@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import Adressfilter from '@/components/Adressfilter';
-import { katalogSeite, katalogBeobachten, katalogNachIds, LOW_STOCK_THRESHOLD, lagerFrei, type LagerStand } from '@/lib/db/materials';
+import { katalogSeite, katalogBeobachten, katalogNachIds, lagerFrei, type LagerStand } from '@/lib/db/materials';
 import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import { Bereit, Wert } from '@/components/Wert';
-import { imLager, istKnapp } from './lagerartikel';
+import { imLager, istKnapp, knappGrenze } from './lagerartikel';
 import {
   createMaterialOrderOhneEmpfang,
   subscribeOwnOrders,
@@ -38,6 +38,7 @@ import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { useAdressSuche } from '@/lib/useAdressSuche';
 import { vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
+import { WARENKORB_ERGAENZT, warenkorbSchluessel, type CartLine } from './warenkorb';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAusMs } from '@/lib/datum';
@@ -62,40 +63,17 @@ const HERKUNFT = [
   ['haendler', 'Beim Händler mitgenommen', 'der Lagerbestand bleibt'],
 ] as const;
 
-interface CartLine {
-  materialId: string;
-  materialName: string;
-  quantity: number;
-  /** Baustelle je Position — sonst landen Kosten auf der falschen Rechnung. */
-  projectNumber: string;
-  /**
-   * Nur noch in Körben, die vor dem Umbau gespeichert wurden. Die Notiz gilt
-   * für die ganze Anforderung und wird beim Absenden genommen (siehe
-   * `submitCart`); an der Position ging sie verloren.
-   */
-  note?: string;
-  /** Eilzustellung — nur mit gewählter Baustelle möglich. */
-  isUrgent?: boolean;
-  /** Die Einheit der freien Zeile (M8); beim Katalogartikel setzt sie die Datenbank. */
-  einheit?: string;
-}
-
-/**
- * Warenkorb-Schlüssel je Mandant UND Nutzer. Mit einem festen Schlüssel sah
- * auf einem geteilten Baustellen-Tablet der nächste Angemeldete den Korb
- * seines Vorgängers — und bestellte ihn unter seinem Namen auf dessen
- * Baustelle.
- */
-function cartKey(companyId: string, uid: string) {
-  return `senklot.warenkorb:${companyId}:${uid}`;
-}
+/** Der Korb je Betrieb und Konto — Form und Schlüssel in `warenkorb.ts` (S-5). */
+const cartKey = warenkorbSchluessel;
 
 /** Material anfordern, eigene Anforderungen verfolgen, Retouren erfassen. */
 /** Wie viele eigene Anforderungen geladen werden — angesehen wird das Laufende. */
 const EIGENE_ANFORDERUNGEN = 100;
 
 export default function OrderView() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
+  /** „Knapp ohne Mindestmenge“ des Betriebs (M-15); `null`: aus. */
+  const grenze = knappGrenze(company);
   const toast = useToast();
   /*
     STAND AUS DER ADRESSE (Startseite, Nachtest 01.10.2026): „Material
@@ -292,12 +270,22 @@ export default function OrderView() {
   // Korb des angemeldeten Nutzers laden, sobald er feststeht.
   useEffect(() => {
     if (!user) return;
-    try {
-      const raw = localStorage.getItem(cartKey(user.companyId, user.uid));
-      setCart(raw ? (JSON.parse(raw) as CartLine[]) : []);
-    } catch {
-      setCart([]);
-    }
+    const lesen = () => {
+      try {
+        const raw = localStorage.getItem(cartKey(user.companyId, user.uid));
+        setCart(raw ? (JSON.parse(raw) as CartLine[]) : []);
+      } catch {
+        setCart([]);
+      }
+    };
+    lesen();
+    /*
+      „ERNEUT ANFORDERN“ AUS DER MELDUNG (S-5): eine abgelehnte, vorgemerkte
+      Anforderung kommt zurück in den Korb, auch während diese Seite offen
+      ist — dann liest sie ihn neu, statt ihn mit ihrem Stand zu überschreiben.
+    */
+    window.addEventListener(WARENKORB_ERGAENZT, lesen);
+    return () => window.removeEventListener(WARENKORB_ERGAENZT, lesen);
   }, [user]);
 
   useEffect(() => {
@@ -673,7 +661,7 @@ export default function OrderView() {
                 const verfuegbar = frei?.get(m.id)?.frei ?? m.stock ?? 0;
                 // Nur im Katalog (M30): kein Regalbestand — das Büro bestellt ihn.
                 const lager = imLager(m);
-                const low = lager && istKnapp(verfuegbar, m, LOW_STOCK_THRESHOLD);
+                const low = lager && istKnapp(verfuegbar, m, grenze);
                 const inListe = cart.reduce((s, l) => (l.materialId === m.id ? s + l.quantity : s), 0);
                 const imKorb = cart.find((l) => passtZurZeile(l, m.id))?.quantity ?? 0;
                 return (

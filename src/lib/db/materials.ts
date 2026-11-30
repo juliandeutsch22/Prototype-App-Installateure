@@ -20,7 +20,12 @@ export { KATALOG_GRENZE, katalogAbgeschnitten } from '@/lib/listengrenzen';
 export type NewMaterial = Pick<Material, 'name' | 'category' | 'stock' | 'articleNumber' | 'unit'>
   & Partial<Pick<Material, 'lagerartikel' | 'mindestmenge' | 'warengruppe' | 'verkaufspreis' | 'einkaufspreis'>>;
 
-/** Ab diesem Bestand gilt Material als knapp (Legacy markiert das rot). */
+/**
+ * Die Vorgabe für „knapp ohne Mindestmenge“: höchstens so viel frei. Seit
+ * M-15 (Durchsicht 23.11.2026) stellt jeder Betrieb die Zahl selbst ein
+ * (`companies.lager_knapp_grenze`, gelesen über `knappGrenze`); diese Zahl
+ * gilt nur, solange der Betrieb noch nicht geladen ist.
+ */
 export const LOW_STOCK_THRESHOLD = 5;
 
 export function subscribeMaterials(
@@ -52,8 +57,11 @@ export function katalogSeite(
   companyId: string,
   begriff: string,
   anzahl: number,
-  /** `nurAnforderbar`: ohne ausgelaufene Artikel, außer sie liegen noch im Lager — für „Material anfordern“. */
-  wie?: { nurAnforderbar?: boolean },
+  /**
+   * `nurAnforderbar`: ohne ausgelaufene Artikel, außer sie liegen noch im Lager — für „Material anfordern“.
+   * `fuerEingang`: jeder Katalogartikel außer ausgelaufenen, die das Lager nicht führt — für den Wareneingang (M-8).
+   */
+  wie?: { nurAnforderbar?: boolean; fuerEingang?: boolean },
 ): Promise<{ zeilen: MitNummer<WithId<Material>>[]; gesamt: number }> {
   return pg.katalogSeite(companyId, begriff, anzahl, wie);
 }
@@ -73,6 +81,13 @@ export function updateMaterial(id: string, data: Partial<Material>): Promise<voi
 
 export function deleteMaterial(id: string): Promise<void> {
   return pg.deleteMaterial(id);
+}
+
+export type { EinheitWechsel } from './pg/materials';
+
+/** Die Einheit eines Artikels ändern, mit Rückfrage und den Zahlen (M-3) — siehe `pg.artikelEinheitAendern`. */
+export function artikelEinheitAendern(materialId: string, einheit: string, stand?: string): Promise<pg.EinheitWechsel> {
+  return pg.artikelEinheitAendern(materialId, einheit, stand);
 }
 
 export type { ArtikelVerwendung } from './pg/materials';
@@ -117,9 +132,14 @@ export function lagerInventur(materialId: string, bestand: number, grund: string
   return pg.lagerInventur(materialId, bestand, grund, ortId);
 }
 
-/** Das Bewegungsprotokoll eines Artikels (M28). */
-export function listLagerbewegungen(materialId: string, max = 200): Promise<Lagerbewegung[]> {
-  return pg.listLagerbewegungen(materialId, max);
+/** Das Bewegungsprotokoll eines Artikels (M28); `ab` überspringt so viele (M-12). */
+export function listLagerbewegungen(materialId: string, max = 200, ab = 0): Promise<Lagerbewegung[]> {
+  return pg.listLagerbewegungen(materialId, max, ab);
+}
+
+/** Das ganze Bewegungsprotokoll eines Artikels, seitenweise gelesen — für die CSV-Datei (M-12). */
+export function alleLagerbewegungen(materialId: string): Promise<Lagerbewegung[]> {
+  return pg.alleLagerbewegungen(materialId);
 }
 
 export type { LagerStand } from './pg/materials';
@@ -166,6 +186,6 @@ export function lagerBeobachten(companyId: string, beiAenderung: () => void): ()
 }
 
 /** Die knappen Lagerartikel samt Freiem, aus der Datenbank — siehe `pg.lagerKnapp`. */
-export function lagerKnapp(grenze: number) {
+export function lagerKnapp(grenze: number | null) {
   return pg.lagerKnapp(grenze);
 }

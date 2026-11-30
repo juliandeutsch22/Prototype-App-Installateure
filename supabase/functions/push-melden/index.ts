@@ -170,6 +170,8 @@ interface Ereignis {
   zeile?: Record<string, unknown>;
   /** Wer es ausgelöst hat — beim nachträglichen „eilig“ und beim Notfall (V8). */
   von?: string | null;
+  /** Eine Krankmeldung, deren Zeitraum die Person selbst geändert hat (Z-4). */
+  geaendert?: boolean;
 }
 
 /** Materialanforderungen: neu, abholbereit, Eilzustellung, storniert. */
@@ -324,7 +326,8 @@ async function auftraegeAbwesenheit(ereignis: Ereignis): Promise<Auftrag[] | nul
   }
   if (ereignis.art === 'krank') {
     return [{
-      art: 'notifyAbwesenheit', uids: empfaengerKrankmeldung(leute, a.userId), meldung: textKrankmeldung(a, kennung),
+      art: 'notifyAbwesenheit', uids: empfaengerKrankmeldung(leute, a.userId),
+      meldung: textKrankmeldung(a, kennung, ereignis.geaendert === true),
     }];
   }
   return null;
@@ -332,7 +335,7 @@ async function auftraegeAbwesenheit(ereignis: Ereignis): Promise<Auftrag[] | nul
 
 /**
  * Angebote (M02a): der Kunde hat über den Annahme-Link angenommen oder
- * abgelehnt. `push_angebot_link` gibt den Link genau einmal heraus — ein
+ * abgelehnt — oder (K-4) über „Vertrag widerrufen“ widerrufen. `push_angebot_link` gibt den Link genau einmal heraus — ein
  * zweiter Anstoß für dieselbe Entscheidung bekommt `null` und meldet nichts.
  */
 async function auftraegeZeit(ereignis: Ereignis): Promise<Auftrag[] | null> {
@@ -357,7 +360,7 @@ async function auftraegeAngebot(ereignis: Ereignis): Promise<Auftrag[] | null> {
   const d = r.ok ? await r.json().catch(() => null) : null;
   if (!d) return [];
   const e = d as {
-    angebot: string; nummer: string; entscheidung: 'angenommen' | 'abgelehnt'; name?: string;
+    angebot: string; nummer: string; entscheidung: 'angenommen' | 'abgelehnt' | 'widerrufen'; name?: string;
     belegschaft?: Belegschaftsmitglied[];
   };
   return [{
@@ -392,7 +395,9 @@ async function auftraegeNachricht(ereignis: Ereignis): Promise<Auftrag[] | null>
  * Einsatzplan (B6, E85): der Plan der Person für heute und morgen hat sich
  * geändert. Die Datenbank sammelt je Person und stößt erst nach zwei Minuten
  * Ruhe an; der Anstoß trägt nur die Kennung, der Plan kommt von
- * `push_einsatz` — wie er jetzt ist.
+ * `push_einsatz` — wie er jetzt ist. Seit K-6 (29.11.2026) samt der
+ * Einstellung des Betriebs `kundenname` und dem Ort ohne Straße: ohne sie
+ * nennt die Meldung keinen Kunden (sie steht auf dem gesperrten Bildschirm).
  */
 async function auftraegeEinsatz(ereignis: Ereignis): Promise<Auftrag[] | null> {
   const uid = String(ereignis.zeile?.user_id ?? '');

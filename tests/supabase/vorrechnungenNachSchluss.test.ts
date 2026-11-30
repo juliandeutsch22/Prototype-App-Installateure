@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAusgestellt } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice, Vorrechnung } from '@/types';
 
@@ -31,7 +32,6 @@ beforeAll(async () => {
 afterAll(() => clientEinreichen(null));
 afterEach(() => clientEinreichen(buch.client));
 
-let lfd = 8000;
 let baustellenNr = 800;
 let baustelle = 'B-800';
 // Jeder Test auf seiner eigenen Baustelle — sonst prüfte er die Reihenfolge der Tests.
@@ -40,13 +40,13 @@ beforeEach(() => {
   baustelle = `B-${baustellenNr}`;
 });
 
-const nummer = () => `RE-${JAHR}-${lfd}`;
+/** Die zuletzt gezogene Nummer — seit N-G-1 vergibt sie die Datenbank (`rechnung_ausstellen`). */
+let letzte = '';
+const nummer = () => letzte;
 
 /** Eine Rechnung über 1.200 € brutto. */
 async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: nummer(),
+  const r = await rechnungAusgestellt(BETRIEB, {
     projectNumber: baustelle,
     customerName: 'Familie Huber',
     address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -60,6 +60,8 @@ async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<stri
     positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000, netto: 1000 }],
     ...extra,
   });
+  letzte = r.invoiceNumber;
+  return r.id;
 }
 
 const abzug = (id: string, nr: string): Vorrechnung => ({
@@ -75,7 +77,11 @@ function schluss(abzuege: Vorrechnung[] = []): Promise<string> {
   return anlegen({
     art: 'schluss',
     ...(abzuege.length > 0
-      ? { vorrechnungen: abzuege, gesamtNetto: g.netto, gesamtVat: g.vat, gesamtBrutto: g.brutto }
+      ? {
+          vorrechnungen: abzuege, gesamtNetto: g.netto, gesamtVat: g.vat, gesamtBrutto: g.brutto,
+          // Die Positionen tragen die ganze Leistung (G-16).
+          positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: g.netto, netto: g.netto }],
+        }
       : {}),
   });
 }

@@ -23,7 +23,7 @@ import { InputField, SelectField, FormGrid } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { ergebnisText, fmtTag, zeitraumText } from './abwesenheitText';
+import { eigenesEnde, ergebnisText, fmtTag, zeitraumText } from './abwesenheitText';
 import { ImFensterContext } from '@/components/imFenster';
 import { grundAus } from '@/lib/fehlerGrund';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
@@ -135,6 +135,17 @@ export function KrankmeldungListe({
   const [loeschen, setLoeschen] = useState<WithId<Krankmeldung> | null>(null);
   const [angebot, setAngebot] = useState<UrlaubAngebot | null>(null);
   const heute = todayStr();
+  /*
+    DIE 14-TAGE-GRENZE AUCH AM ENDE (Z-4): das Büro ändert ohne Grenze; die
+    Person selbst nur Tage ab „heute − 14“. Das Feld lässt kein früheres Ende
+    zu, und eine Meldung, deren Ende schon davor liegt, bietet „Ende ändern“
+    gar nicht erst an — die Datenbank wiese es ab.
+  */
+  const ende = (k: Krankmeldung) => eigenesEnde(heute, k);
+  const fruehestes = (k: Krankmeldung) => (buero ? k.von : ende(k).fruehestesEnde);
+  const grenzSatz = buero
+    ? null
+    : `Selbst ändern geht für Tage ab ${fmtTag(eigenesEnde(heute, { von: heute, bis: heute }).grenze)} — davor ändert das Büro.`;
 
   async function endeSpeichern(k: WithId<Krankmeldung>) {
     // Im Seitenfenster steht die Meldung dort, sonst über der Liste wie bisher.
@@ -201,14 +212,17 @@ export function KrankmeldungListe({
                   label="Krank bis"
                   type="date"
                   value={neuesEnde}
-                  min={k.von}
+                  min={fruehestes(k)}
                   onChange={(e) => setNeuesEnde(e.target.value)}
                 />
+                {grenzSatz && <span className="w-full text-meta text-ink-muted">{grenzSatz}</span>}
                 <Button loading={laeuft === k.id} onClick={() => void endeSpeichern(k)}>Speichern</Button>
                 <Button variant="ghost" onClick={() => setBearbeitet(null)}>Abbrechen</Button>
               </span>
             ) : !buero && vomBuero(k) ? (
               <span className="text-meta text-ink-muted">Vom Büro erfasst — ändert das Büro</span>
+            ) : !buero && ende(k).zuAlt ? (
+              <span className="text-meta text-ink-muted">Älter als 14 Tage — das Ende ändert das Büro</span>
             ) : (
               <>
                 <Button
@@ -255,9 +269,10 @@ export function KrankmeldungListe({
                 label="Krank bis"
                 type="date"
                 value={neuesEnde}
-                min={zuAendern.von}
+                min={fruehestes(zuAendern)}
                 onChange={(e) => setNeuesEnde(e.target.value)}
               />
+              {grenzSatz && <p className="text-meta text-ink-muted">{grenzSatz}</p>}
               <p className="text-meta text-ink-muted">
                 Die Krank-Tage im Zeitkonto werden nachgerechnet.
               </p>

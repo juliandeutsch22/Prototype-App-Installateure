@@ -5,7 +5,7 @@ import { useToast } from '@/components/Toast';
 import { baustelleAbschliessen, baustelleAbschlussLage, type AbschlussLage } from '@/lib/db/projects';
 import { datumAT } from '@/lib/datum';
 import { ZIEL } from '@/features/dashboard/start/ziele';
-import { abschlussPunkte } from './abschlussPunkte';
+import { abschlussPunkte, nachSchlussText } from './abschlussPunkte';
 
 /**
  * BAUSTELLE GEFÜHRT ABSCHLIESSEN (Durchsicht 15.11.2026, A11 / F1 / V2).
@@ -51,6 +51,7 @@ export default function BaustelleAbschliessen({
   const l = lage && typeof lage === 'object' && projekt && lage.id === projekt.id ? lage.lage : null;
   const punkte = l && projekt ? abschlussPunkte(l) : [];
   const einsaetze = l?.kommendeEinsaetze ?? 0;
+  const nachSchluss = l ? nachSchlussText(l) : null;
 
   return (
     <ConfirmDialog
@@ -100,6 +101,14 @@ export default function BaustelleAbschliessen({
             </li>
           ))}
         </ul>
+      )}
+      {nachSchluss && projekt && (
+        // E-B2: ein Hinweis ohne Sperre — Zusatzarbeit nach der Schlussrechnung soll nicht unbemerkt mit abgeschlossen werden.
+        <p className="mt-2 text-fliess text-ink">
+          {nachSchluss}
+          {' War es Zusatzarbeit: '}
+          <Link to={ZIEL.rechnungFuer(projekt.projectNumber)} className="link">Rechnung stellen</Link>
+        </p>
       )}
       {l && l.unverrechneteMinuten === null && (
         <p className="mt-2 text-meta text-ink-muted">Ob noch Leistung unverrechnet ist, sieht, wer die Rechnungen dieser Baustelle liest.</p>

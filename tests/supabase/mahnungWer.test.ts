@@ -18,6 +18,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'mahn-wer';
@@ -25,10 +26,12 @@ let buch: Konto;
 let chefin: Konto;
 let kunde = '';
 
-async function rechnung(nummer: string): Promise<string> {
+/** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank; `_marke` nennt nur den Fall. */
+async function rechnung(marke: string): Promise<string> {
+  void marke;
   clientEinreichen(buch.client);
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: nummer, projectNumber: 'B-1', customerName: 'Familie Gruber', ...{ customerId: kunde },
+  return rechnungAnlegen(BETRIEB, {
+    projectNumber: 'B-1', customerName: 'Familie Gruber', ...{ customerId: kunde },
     address: 'Hauptplatz 3, 8010 Graz',
     invoiceDate: '2026-01-02', leistungVon: '2026-01-02', leistungBis: '2026-01-02', dueDate: '2026-01-16', subtotalNetto: 100, totalNetto: 100, totalVat: 20, totalBrutto: 120,
     vatRate: 0.2, paymentStatus: 'Offen',

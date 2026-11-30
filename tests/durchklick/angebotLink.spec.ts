@@ -97,7 +97,8 @@ test('Büro erzeugt den Link, der Kunde nimmt am Handy an, das Büro sieht die B
     const kunde = await handy.newPage();
     await kunde.goto(adresse);
     await expect(kunde.getByRole('heading', { level: 1, name: 'Angebot' })).toBeVisible({ timeout: 20_000 });
-    await expect(kunde.getByText('Gastherme')).toBeVisible();
+    // Die Position steht in der Tabelle (die Zusammenfassung vor der Erklärung nennt sie noch einmal, K-8).
+    await expect(kunde.getByRole('cell', { name: /Gastherme/ })).toBeVisible();
     await expect(kunde.getByText(NUMMER).first()).toBeVisible();
     await kunde.waitForLoadState('networkidle');
     // Am Handy nichts breiter als der Bildschirm.
@@ -107,21 +108,48 @@ test('Büro erzeugt den Link, der Kunde nimmt am Handy an, das Büro sieht die B
     // Das Angebot als PDF, ohne Anmeldung (14.11.2026: PDF-Abläufe im echten Browser).
     const [datei] = await Promise.all([
       kunde.waitForEvent('download', { timeout: 30_000 }),
-      kunde.getByRole('button', { name: 'Als PDF' }).click(),
+      kunde.getByRole('button', { name: 'Als PDF', exact: true }).click(),
     ]);
     expect(datei.suggestedFilename()).toBe(`Angebot_${NUMMER}.pdf`);
     const pdf = Buffer.concat(await (await datei.createReadStream()).toArray()).toString('latin1');
     expect(pdf.startsWith('%PDF-')).toBe(true);
     expect(pdf).toContain('Gastherme');
     await expect(kunde.getByText('Das PDF konnte nicht erzeugt werden', { exact: false })).toHaveCount(0);
+    // Die Rechtstexte lassen sich speichern (§ 11 ECG, K-4).
+    const [texte] = await Promise.all([
+      kunde.waitForEvent('download', { timeout: 30_000 }),
+      kunde.getByRole('button', { name: 'Als PDF speichern' }).click(),
+    ]);
+    const textePdf = Buffer.concat(await (await texte.createReadStream()).toArray()).toString('latin1');
+    expect(textePdf.startsWith('%PDF-')).toBe(true);
+
+    /*
+      K-4/K-8 (29.11.2026): ein Kunde ohne Kundenstamm gilt als Verbraucher —
+      die Belehrung über das Rücktrittsrecht steht VOR der Erklärung, das
+      Kästchen „gelesen“ und die E-Mail-Adresse (für die Bestätigung) sind
+      Pflicht, der Knopf sagt „Zahlungspflichtig annehmen“ (§ 8 FAGG).
+    */
+    const knopf = kunde.getByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    const belehrung = kunde.getByText(/Belehrung über das Rücktrittsrecht|Widerrufsbelehrung|Widerrufsrecht/).first();
+    await expect(belehrung).toBeVisible();
+    expect(await belehrung.evaluate((b, k) => !!(b.compareDocumentPosition(k as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await knopf.elementHandle())).toBe(true);
+    await expect(kunde.getByRole('button', { name: 'Verbindlich annehmen' })).toHaveCount(0);
 
     // Ohne Unterschrift geht es nicht.
     await kunde.getByLabel(/Ihr Name/).fill('Maria Linkprobe');
     await kunde.getByLabel('Ich nehme dieses Angebot verbindlich an.').check();
-    await kunde.getByRole('button', { name: 'Verbindlich annehmen' }).click();
+    await knopf.click();
     await expect(kunde.getByRole('alert')).toContainText('Bitte im Feld unterschreiben.');
     await unterschreiben(kunde.locator('canvas'));
-    await kunde.getByRole('button', { name: 'Verbindlich annehmen' }).click();
+    // Ohne „gelesen“ und ohne E-Mail-Adresse auch nicht.
+    await knopf.click();
+    await expect(kunde.getByRole('alert')).toContainText('Bitte bestätigen, dass Sie die Belehrung über das Rücktrittsrecht gelesen haben.');
+    await kunde.getByLabel('Ich habe die Belehrung über das Rücktrittsrecht gelesen.').check();
+    await knopf.click();
+    await expect(kunde.getByRole('alert')).toContainText('Bitte Ihre E-Mail-Adresse angeben');
+    await kunde.getByLabel('Ihre E-Mail-Adresse').fill('maria.linkprobe@kunde.test');
+    await knopf.click();
     await expect(kunde.getByText(/Vielen Dank\. Sie haben das Angebot am .* verbindlich angenommen \(Maria Linkprobe\)\./)).toBeVisible({ timeout: 20_000 });
     expect(await befunde(kunde, 'Annahme-Link (angenommen)')).toEqual([]);
 
@@ -142,7 +170,7 @@ test('Büro erzeugt den Link, der Kunde nimmt am Handy an, das Büro sieht die B
     await kunde.goto('about:blank');
     await kunde.goto(adresse);
     await expect(kunde.getByText(/Bereits angenommen am .* von Maria Linkprobe\./)).toBeVisible({ timeout: 20_000 });
-    await expect(kunde.getByRole('button', { name: 'Verbindlich annehmen' })).toHaveCount(0);
+    await expect(kunde.getByRole('button', { name: 'Zahlungspflichtig annehmen' })).toHaveCount(0);
   } finally {
     await handy.close();
   }

@@ -74,9 +74,16 @@ export async function konto(
     — das trägt noch den alten Anspruch — sondern daran, dass `app.aktiv()`
     die Belegschaft fragt und nicht das Token.
   */
-  await admin.from('users').upsert({
+  /*
+    DER FEHLER ZÄHLT (30.11.2026). Ging dieser Aufruf verloren — in der CI
+    einmal an einer abgebrochenen Verbindung —, fehlte die Zeile in `users`,
+    `app.aktiv()` sah ein Konto ohne Belegschaft, und jede Prüfung der Datei
+    scheiterte mit „Nicht angemeldet“, weit weg von der Ursache.
+  */
+  const zeile = await admin.from('users').upsert({
     id: uid, company_id: betrieb, name: email, email, role: rolle, active: true,
   });
+  if (zeile.error) throw new Error(`Konto ${email}: users nicht angelegt — ${zeile.error.message}`);
 
   const client = createClient(API, ANON, { auth: { persistSession: false } });
   const an = await client.auth.signInWithPassword({ email, password: PASSWORT });

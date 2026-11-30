@@ -215,11 +215,34 @@ describe('push_einsatz', () => {
     expect(error).toBeNull();
     expect(data).toEqual({
       uid: monteur.uid,
-      heute: [{ nr: BAU, kunde: 'Familie Huber', von: '07:30' }],
+      // K-6 (29.11.2026): die Einstellung des Betriebs (Vorgabe aus) und der Ort — hier ohne Adresse keiner.
+      kundenname: false,
+      heute: [{ nr: BAU, kunde: 'Familie Huber', ort: null, von: '07:30' }],
       morgen: [],
       // V8 (Welle 2): Termine stehen mit in der Meldung — hier keine.
       termine_heute: [], termine_morgen: [],
     });
+  });
+
+  /*
+    K-6 (Kanzlei-Recherche 29.11.2026): der Ort der Baustelle ohne Straße und
+    die Einstellung „Kundennamen in Push-Meldungen zeigen“. GEGENPROBE: ohne
+    `20261130055000_push_ohne_kundenname.sql` fehlen `ort` und `kundenname`.
+  */
+  it('nennt den Ort ohne Straße und die Einstellung des Betriebs', async () => {
+    await admin.from('projects').update({ address: 'Hauptstraße 12, 8010 Graz' }).eq('company_id', BETRIEB).eq('project_number', BAU);
+    await einplanen(planer, monteur, heute, { zeit_von: '08:00' });
+    try {
+      const { data: aus } = await admin.rpc('push_einsatz', { p_user: monteur.uid });
+      expect(aus).toMatchObject({ kundenname: false, heute: [{ nr: BAU, ort: 'Graz' }] });
+      expect(JSON.stringify(aus)).not.toContain('Hauptstraße');
+      await admin.from('companies').update({ push_kundenname: true }).eq('id', BETRIEB);
+      const { data: an } = await admin.rpc('push_einsatz', { p_user: monteur.uid });
+      expect(an).toMatchObject({ kundenname: true, heute: [{ nr: BAU, kunde: 'Familie Huber' }] });
+    } finally {
+      await admin.from('companies').update({ push_kundenname: false }).eq('id', BETRIEB);
+      await admin.from('projects').update({ address: null }).eq('company_id', BETRIEB).eq('project_number', BAU);
+    }
   });
 
   it('nur für den Dienst — auch nicht für die Person selbst', async () => {

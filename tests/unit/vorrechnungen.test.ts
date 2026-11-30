@@ -277,3 +277,36 @@ describe('Schlussrechnung und Storno (Runde 6)', () => {
     expect(teilrechnungenText([r('1508', 'anzahlung')], '2026-0194')).toBeNull();
   });
 });
+
+/*
+  DURCHSICHT 23.11.2026, G-14: eine Anzahlung mit 0 % (Kleinunternehmer) auf
+  einer Schlussrechnung mit 20 % zog 0 € Steuer ab. Angeboten — und zur
+  Pflicht — wird nur, was denselben Satz trägt; eine Rechnung ohne
+  gespeicherten Satz zählt mit dem Satz des Betriebs.
+*/
+describe('Abzug nur mit demselben Steuersatz (G-14)', () => {
+  const zwanzig = rechnung({ id: 'z', invoiceNumber: 'RE-2026-1001', vatRate: 0.2 });
+  const null0 = rechnung({ id: 'k', invoiceNumber: 'RE-2026-1002', vatRate: 0, totalVat: 0, totalBrutto: 1000 });
+  const ohneSatz = rechnung({ id: 'a', invoiceNumber: 'RE-2026-1003', vatRate: undefined });
+
+  it('trennt nach Satz und benennt die mit anderem Satz', () => {
+    const t = nachSteuer([zwanzig, null0, ohneSatz], false, { dieser: 0.2, ohneAngabe: 0.2 });
+    expect(t.passend.map((r) => r.id)).toEqual(['z', 'a']);
+    expect(t.andererSatz.map((r) => r.id)).toEqual(['k']);
+    expect(t.andere).toEqual([]);
+  });
+
+  it('ohne gespeicherten Satz gilt der Satz des Betriebs', () => {
+    const t = nachSteuer([ohneSatz], false, { dieser: 0.2, ohneAngabe: 0.1 });
+    expect(t.andererSatz.map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('bleibt gleich: derselbe Satz geht durch; beim Übergang der Steuerschuld zählt der Satz nicht', () => {
+    expect(nachSteuer([zwanzig], false, { dieser: 0.2, ohneAngabe: 0.2 }).passend).toHaveLength(1);
+    const rc = rechnung({ id: 'r', reverseCharge: true, vatRate: 0, totalVat: 0, totalBrutto: 1000 });
+    const t = nachSteuer([rc], true, { dieser: 0, ohneAngabe: 0.2 });
+    expect(t.passend.map((r) => r.id)).toEqual(['r']);
+    // Ohne Angabe des Satzes wie bisher nur nach Steuerbehandlung.
+    expect(nachSteuer([zwanzig, null0], false).passend).toHaveLength(2);
+  });
+});

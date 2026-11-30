@@ -346,7 +346,15 @@ export default function QuotesView() {
     hängt es dort an, statt eine zweite Baustelle für denselben Auftrag
     anzulegen.
   */
-  const [nachtragZu, setNachtragZu] = useState<{ id: string; nummer: string } | null>(null);
+  /*
+    DIE BAUSTELLE DES NACHTRAGS — mit ihrem Kunden, sobald er bekannt ist
+    (Durchsicht 23.11.2026, A-3): ein Nachtrag geht nur an eine Baustelle
+    desselben Kunden. Beim Bearbeiten ist er noch nicht geladen
+    (`kundeId` fehlt); dann fragt der Kundenwechsel die Baustelle nach.
+  */
+  const [nachtragZu, setNachtragZu] = useState<{ id: string; nummer: string; kundeId?: string | null; kunde?: string } | null>(null);
+  /** Warum die Baustelle des Nachtrags nicht (mehr) gilt — ein Satz an der Stelle, wo es geschah (A-3). */
+  const [nachtragHinweis, setNachtragHinweis] = useState<{ text: string; wo: 'kunde' | 'baustelle' } | null>(null);
   /*
     ARBEITSANGABEN AUS DEM EINGANG (A8): wer vor Ort aufmacht, wie eilig,
     wann gewünscht. Sie stehen nicht auf dem Angebot beim Kunden; die Annahme
@@ -597,6 +605,7 @@ export default function QuotesView() {
     setAddress('');
     setOrt({ liegenschaftId: '', topId: '' });
     setNachtragZu(null);
+    setNachtragHinweis(null);
     setVorOrt(LEER_VOR_ORT);
     setNotes('');
     setZeilen([{ ...LEERE_ZEILE }]);
@@ -647,6 +656,37 @@ export default function QuotesView() {
     setError(null);
     setFormOffen(true);
     window.scrollTo?.({ top: 0 });
+  }
+
+  /*
+    KUNDENWECHSEL LÖST DEN NACHTRAG (Durchsicht 23.11.2026, A-3), wenn die
+    Baustelle nicht dem neuen Kunden gehört — mit einem Satz, statt still.
+    Vorher blieb sie stehen: über den Annahme-Link landete das Angebot von
+    Familie Berger an der Baustelle der Hausverwaltung. Ist der Kunde der
+    Baustelle noch nicht bekannt (Entwurf zum Bearbeiten geöffnet), wird sie
+    nachgefragt. Ohne Kunden an einer Seite (Altdaten) bleibt sie.
+  */
+  function nachtragZumKunden(neuerKunde: string) {
+    const n = nachtragZu;
+    if (!n || !neuerKunde) return;
+    const loesen = (kundeId: string | null | undefined, kunde: string | undefined) => {
+      if (!kundeId || kundeId === neuerKunde) return;
+      setNachtragZu((jetzt) => (jetzt?.id === n.id ? null : jetzt));
+      setNachtragHinweis({ text: `Nachtrag gelöst — ${n.nummer} gehört zu ${kunde ?? 'einem anderen Kunden'}.`, wo: 'kunde' });
+    };
+    if (n.kundeId !== undefined) {
+      loesen(n.kundeId, n.kunde);
+      return;
+    }
+    if (!user) return;
+    listProjectsByIds(user.companyId, [n.id])
+      .then(([p]) => {
+        if (!p) return;
+        setNachtragZu((jetzt) => (jetzt?.id === n.id ? { ...jetzt, kundeId: p.customerId ?? null, kunde: p.customerName } : jetzt));
+        loesen(p.customerId ?? null, p.customerName);
+      })
+      // Scheitert das Nachladen, bleibt die Zuordnung — die Annahme prüft den Kunden selbst (`app.angebot_annehmen_kern`).
+      .catch(() => undefined);
   }
 
   /** Einen Entwurf ins Formular holen. */
@@ -790,7 +830,7 @@ export default function QuotesView() {
           setCustomerId(p.customerId ?? '');
           setAddress(p.address ?? '');
           setOrt({ liegenschaftId: p.liegenschaftId ?? '', topId: p.topId ?? '' });
-          setNachtragZu({ id: p.id, nummer: p.projectNumber });
+          setNachtragZu({ id: p.id, nummer: p.projectNumber, kundeId: p.customerId ?? null, kunde: p.customerName });
           setValidUntil(standardGueltigkeit());
           setFormOffen(true);
         }
@@ -1177,6 +1217,7 @@ export default function QuotesView() {
                 const vorher = kunde?.address;
                 setCustomerId(id);
                 setKunde(k);
+                nachtragZumKunden(id);
                 // Vorschlag, nicht Überschreiben: nur ein leeres Feld oder der
                 // unveränderte Vorschlag des vorigen Kunden wird ersetzt (G3).
                 if (!address || address === vorher) setAddress(k?.address ?? '');
@@ -1184,6 +1225,7 @@ export default function QuotesView() {
               pflicht
               required
             />
+            {nachtragHinweis?.wo === 'kunde' && <Hinweiszeile role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
             {liegenschaftenAn && user && (
               <LiegenschaftAuswahl
                 companyId={user.companyId}
@@ -1251,8 +1293,25 @@ export default function QuotesView() {
                 value={nachtragZu?.id ?? ''}
                 kundeId={customerId || undefined}
                 hinweisAbgeschlossen="abgeschlossen — wird mit dem Nachtrag wieder aktiv"
-                onChange={(id, p) => setNachtragZu(id && p ? { id, nummer: p.projectNumber } : null)}
+                onChange={(id, p) => {
+                  /*
+                    DIE SUCHE GEHT ÜBER DEN GANZEN BETRIEB (A-3): eine
+                    Baustelle eines anderen Kunden lässt sich finden, aber
+                    nicht als Nachtrag wählen — angenommen landete das
+                    Angebot sonst in Budget und Rechnung des fremden Kunden.
+                  */
+                  if (id && p && customerId && p.customerId && p.customerId !== customerId) {
+                    setNachtragHinweis({
+                      text: `${p.projectNumber} gehört zu ${p.customerName} — ein Nachtrag geht nur an eine Baustelle desselben Kunden.`,
+                      wo: 'baustelle',
+                    });
+                    return;
+                  }
+                  setNachtragHinweis(null);
+                  setNachtragZu(id && p ? { id, nummer: p.projectNumber, kundeId: p.customerId ?? null, kunde: p.customerName } : null);
+                }}
               />
+              {nachtragHinweis?.wo === 'baustelle' && <Hinweiszeile stufe="warn" role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
               {nachtragZu && (
                 <Button type="button" variant="ghost" groesse="klein" onClick={() => setNachtragZu(null)}>
                   Kein Nachtrag — beim Annehmen eine neue Baustelle

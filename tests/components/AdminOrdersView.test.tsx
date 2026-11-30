@@ -1132,6 +1132,26 @@ describe('Anforderungen — Lager oder Einkauf', () => {
     expect(handlungDa({ name: 'Nicht auf Lager – auf die Einkaufsliste' }, fenster)).toBe(false);
   });
 
+  /*
+    M-14 (Durchsicht 23.11.2026, Paket 6): direkt abgeholt, danach von Hand
+    auf „Offen“ zurückgesetzt — der Bestand ist abgezogen. „Nicht auf Lager“
+    bestellte sie ein zweites Mal, und sie hing danach unter „bestellt“.
+    Gegenprobe: am Stand davor bot das Fenster es an (rot).
+  */
+  it('M-14: eine verbuchte, zurückgesetzte Anforderung bietet „Nicht auf Lager“ nicht an', async () => {
+    anforderungen = [anforderung({ id: 'o1', status: 'Offen', beschaffung: null, processed: true })];
+    zeige();
+    const fenster = await oeffnen();
+    expect(handlungDa({ name: 'Nicht auf Lager – auf die Einkaufsliste' }, fenster)).toBe(false);
+  });
+
+  it('Gleichbleiben: eine unverbuchte offene Anforderung bietet es an', async () => {
+    anforderungen = [anforderung({ id: 'o1', status: 'Offen', beschaffung: null, processed: false })];
+    zeige();
+    const fenster = await oeffnen();
+    expect(handlungDa({ name: 'Nicht auf Lager – auf die Einkaufsliste' }, fenster)).toBe(true);
+  });
+
   it('zählt im Reiter „Einkauf“, was noch zu bestellen ist', async () => {
     anforderungen = [
       anforderung({ id: 'o1', status: 'In Bearbeitung', beschaffung: 'einkauf', supplierId: 'gh1' }),

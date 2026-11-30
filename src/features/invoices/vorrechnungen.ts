@@ -114,14 +114,33 @@ export function pflichtAbzug(r: Pick<Invoice, 'art'>): boolean {
  * Getrennt von `abziehbar`, weil sich der Haken „Bauleistung" erst in der
  * Vorschau setzen lässt, nachdem die Rechnungen der Baustelle geladen sind.
  */
-export function nachSteuer<T extends Pick<Invoice, 'reverseCharge'>>(
+export function nachSteuer<T extends Pick<Invoice, 'reverseCharge' | 'vatRate'>>(
   kandidaten: T[],
   reverseCharge: boolean,
-): { passend: T[]; andere: T[] } {
+  satz?: { dieser: number; ohneAngabe: number },
+): { passend: T[]; andere: T[]; andererSatz: T[] } {
   const passend: T[] = [];
   const andere: T[] = [];
-  for (const r of kandidaten) (!!r.reverseCharge === reverseCharge ? passend : andere).push(r);
-  return { passend, andere };
+  const andererSatz: T[] = [];
+  for (const r of kandidaten) {
+    if (!!r.reverseCharge !== reverseCharge) andere.push(r);
+    else if (!reverseCharge && satz && !gleicherSatz(r.vatRate ?? satz.ohneAngabe, satz.dieser)) andererSatz.push(r);
+    else passend.push(r);
+  }
+  return { passend, andere, andererSatz };
+}
+
+/*
+  DERSELBE STEUERSATZ (Durchsicht 23.11.2026, G-14). Eine Anzahlung mit 0 %
+  (Kleinunternehmer) von einer Schlussrechnung mit 20 % abgezogen: 0 €
+  Steuer abgezogen, die Restforderung wies 20 % der ganzen Leistung auf
+  70 % des Netto aus. Wie bei der Steuerbehandlung wird so eine Rechnung
+  benannt statt angeboten — und nicht zur Pflicht. Eine Rechnung ohne
+  gespeicherten Satz (Altdaten) zählt mit dem Satz des Betriebs, wie in
+  `app.vorrechnungen_pruefen`, das dieselbe Regel an beiden Stellen trägt.
+*/
+function gleicherSatz(a: number, b: number): boolean {
+  return Math.abs(a - b) < 1e-9;
 }
 
 /**

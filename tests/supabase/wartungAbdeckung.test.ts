@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as wartungen from '@/lib/db/pg/wartungen';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
@@ -62,7 +63,6 @@ afterAll(async () => {
 });
 afterEach(() => clientEinreichen(buch.client));
 
-let lfd = 4000;
 
 /** Eine Wartung mit Preis — eingeplant auf `offen`, wenn angegeben. */
 async function wartung(offen: string | null, betrieb = BETRIEB): Promise<string> {
@@ -109,9 +109,8 @@ async function eingeplant(w: string, baustelle: string): Promise<void> {
 async function verrechnen(
   baustelle: string, wartungen: string[], extra: Partial<rechnungen.NewInvoice> = {},
 ): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: baustelle,
     customerName: 'Familie Huber',
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',
@@ -157,16 +156,17 @@ describe('Ein Durchgang steht auf höchstens einer gültigen Rechnung', () => {
     const w = await wartung('W-2');
     const erste = await verrechnen('W-2', [w]);
 
-    lfd += 1;
-    const { data, error } = await buch.client.rpc('rechnung_anlegen', {
+    const { data, error } = await buch.client.rpc('rechnung_ausstellen', {
       p_kopf: {
-        invoice_number: `RE-${JAHR}-${lfd}`, project_number: 'pr-W-2', customer_name: 'Familie Huber',
+        project_number: 'pr-W-2', customer_name: 'Familie Huber',
         address: 'Hauptstraße 1, 2700 Wiener Neustadt',
         invoice_date: '2026-05-02', leistung_von: '2026-05-02', leistung_bis: '2026-05-02', due_date: '2026-05-16',
         subtotal_netto: 200, total_netto: 200, total_vat: 40, total_brutto: 240, vat_rate: 0.2, payment_status: 'Offen',
       },
       p_positionen: [{ label: 'Kesselservice Heizraum', qty: 1, unit: 'Pauschale', unit_price: 200, netto: 200 }],
       p_belege: { wartung: [w] },
+      p_praefix: 'RE',
+      p_datum_ausdruecklich: true,
     });
     expect(data).toBeNull();
     expect(error?.code).toBe('23505');

@@ -32,18 +32,19 @@ import { listOpenOrders, listOwnOpenOrders } from '@/lib/db/materialOrders';
 import { listLagerPosten } from '@/lib/db/einkauf';
 import { materialdeckung } from '@/lib/db/materialdeckung';
 import { deckungJeEinsatz } from '@/features/assignments/materialDeckung';
-import { lagerListe, LOW_STOCK_THRESHOLD } from '@/lib/db/materials';
+import { lagerListe } from '@/lib/db/materials';
+import { knappGrenze } from '@/features/orders/lagerartikel';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { listGarantienEndenIn, listInvoicesByIds, scheineUnverrechnetStand, type GarantieRechnung } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
 import { listOwnWorkSheetsSince, scheineNeu, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
-import { listUeberLinkAngenommen, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
+import { listOffeneWiderrufe, listUeberLinkAngenommen, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
 import { meldungenOffen, ungeleseneZahl } from '@/lib/db/nachrichten';
 import { fristStichtag } from '@/lib/papierkorb';
-import { listAbwesendInRange, listOpenVacations, type Abwesenheit } from '@/lib/db/vacations';
+import { listAbwesendInRange, listOpenVacations, meineAbwesenheit, type Abwesenheit } from '@/lib/db/vacations';
 import { listOffeneFreistellungen } from '@/lib/db/freistellungen';
 import { zeitkorrekturenLaden, type Zeitkorrektur } from '@/lib/db/zeitkorrekturen';
 import { listTermineImZeitraum } from '@/lib/db/termine';
@@ -210,6 +211,8 @@ export interface StartDaten {
   /** Einsätze mit ganztags Fehlenden, heute (teilweise) und morgen (V1). */
   eingeteiltFehlen?: FehlenZeile[];
   abwesendHeute?: Abwesend[];
+  /** Die Abwesenheiten kamen nicht (P-5): dann fehlen „Unbesetzt“, „Eingeteilte fehlen“, „Abwesend“ und die Auslastung. */
+  abwesenheitUnklar?: boolean;
   auslastung?: number | null;
   hatVerwaltung?: boolean;
   // Einstellungen
@@ -225,6 +228,8 @@ export interface StartDaten {
   // Angebote (M02a)
   /** Über den Annahme-Link angenommen, von der Führung noch nicht geöffnet — höchstens 7 Tage. */
   ueberLinkAngenommen?: UeberLinkAngenommen[];
+  /** K-4: Widerrufe über den Link, deren Annahme noch steht. */
+  offeneWiderrufe?: OffenerWiderruf[];
   // Auftragseingang (M02b)
   /** Offene Eingänge, davon dringend und Notfall — gezählt auf dem Server. */
   offeneEingaenge?: OffeneEingaenge;
@@ -286,7 +291,13 @@ export async function termineHeute(k: Kontext): Promise<Partial<StartDaten>> {
  * Angebot geöffnet hat, höchstens sieben Tage (`angebot_links_neu_angenommen`).
  */
 export async function annahmenUeberLink(): Promise<Partial<StartDaten>> {
-  return { ueberLinkAngenommen: await listUeberLinkAngenommen() };
+  const [ueberLinkAngenommen, offeneWiderrufe] = await Promise.all([listUeberLinkAngenommen(), listOffeneWiderrufe()]);
+  return { ueberLinkAngenommen, offeneWiderrufe };
+}
+
+/** Für die Buchhaltung: nur die Widerrufe (K-4) — die neuen Annahmen sind Sache der Führung. */
+export async function widerrufeUeberLink(): Promise<Partial<StartDaten>> {
+  return { offeneWiderrufe: await listOffeneWiderrufe() };
 }
 
 // ──────────────────────────────────────────────────────── Auftragseingang ──
@@ -385,9 +396,10 @@ export async function persoenlich(
     : null;
 
   teile.push((async () => {
-    // Wer heute ganztags weg ist, hat heute keinen Einsatz (M33).
+    // Wer heute ganztags weg ist, hat heute keinen Einsatz (M33) — die EIGENE
+    // Abwesenheit, auch ohne „Wochenplan für alle“ (P-2, Durchsicht 23.11.2026).
     const eigeneAbwesenheit = einsaetze.some((a) => a.date === heute)
-      ? await still(() => listAbwesendInRange(heute, heute), [] as Abwesenheit[])
+      ? await still(() => meineAbwesenheit(heute, heute), [] as Abwesenheit[])
       : [];
     const heuteWeg = !!ganztagsWeg(eigeneAbwesenheit, user.uid, heute);
     const heutige = heuteWeg ? [] : einsaetze.filter((a) => a.date === heute);
@@ -490,12 +502,12 @@ export async function lager(
   const [orders, posten, bestand] = await Promise.all([
     listOpenOrders(user.companyId),
     was.posten ? still(() => listLagerPosten(user.companyId), [] as EinkaufPosten[]) : Promise.resolve([]),
-    was.bestand ? knappeArtikel() : Promise.resolve(undefined),
+    was.bestand ? knappeArtikel(knappGrenze(k.company)) : Promise.resolve(undefined),
   ]);
   return { orders, lagerPosten: posten, knapp: bestand };
 }
 
-async function knappeArtikel(): Promise<KnappStand> {
+async function knappeArtikel(grenze: number | null): Promise<KnappStand> {
   /*
     Gerechnet in der Datenbank (Ladezeit 19.10.2026): dieselbe Regel wie die
     Lagerliste (`istKnapp` — unter der Mindestmenge, ohne Mindestmenge ab der
@@ -508,8 +520,9 @@ async function knappeArtikel(): Promise<KnappStand> {
     (`lager_knapp`, gewachsener Bestand: 192).
   */
   const [dringend, nachName] = await Promise.all([
-    lagerListe({ filter: 'knapp', reihenfolge: 'frei', anzahl: JE_ABSCHNITT, grenze: LOW_STOCK_THRESHOLD }),
-    lagerListe({ filter: 'knapp', reihenfolge: 'name', anzahl: 1, grenze: LOW_STOCK_THRESHOLD }),
+    // „Knapp ohne Mindestmenge“ des Betriebs (M-15) — dieselbe Zahl wie im Lager.
+    lagerListe({ filter: 'knapp', reihenfolge: 'frei', anzahl: JE_ABSCHNITT, grenze }),
+    lagerListe({ filter: 'knapp', reihenfolge: 'name', anzahl: 1, grenze }),
   ]);
   return {
     anzahl: dringend.treffer,
@@ -538,7 +551,7 @@ export async function buchhaltung(
       const monatsErster = `${heute.slice(0, 7)}-01`;
       const [forderungen, [zahlungen, rechnungen], garantien] = await Promise.all([
         // Zahlen und die ersten je Abschnitt statt aller offenen Köpfe (B3) — dieselben Regeln, auf dem Server.
-        startseiteForderungen(heute),
+        startseiteForderungen(heute, user.companyId),
         // Die Rechnungen hinter den Zahlungen — für Namen, Nummer und den Stand —, sobald die Zahlungen da sind.
         still(() => listZahlungenImZeitraum(user.companyId, monatsErster, heute), []).then(async (zahlungen) => {
           const ids = [...new Set(zahlungen.map((z) => z.invoiceId))];
@@ -713,8 +726,14 @@ export async function leitung(
     projekteZusage,
     belegschaftVon(k),
     was.einsatzplanung ? listAssignmentsForDate(user.companyId, heute) : Promise.resolve([]),
+    /*
+      `null`: NICHT GELADEN (P-5, Durchsicht 23.11.2026). Bisher still eine
+      leere Liste — dann hieß es „niemand fehlt“, und „Unbesetzt“,
+      „Eingeteilte fehlen“, „Abwesend heute“ und die Auslastung sagten etwas,
+      das niemand wusste. Jetzt fehlen sie, und die Karte sagt es.
+    */
     was.einsatzplanung
-      ? still(() => listAbwesendInRange(woche[0] < heute ? woche[0] : heute, woche[6] > morgen ? woche[6] : morgen), [] as Abwesenheit[])
+      ? still<Abwesenheit[] | null>(() => listAbwesendInRange(woche[0] < heute ? woche[0] : heute, woche[6] > morgen ? woche[6] : morgen), null)
       : Promise.resolve([] as Abwesenheit[]),
     was.einsatzplanung
       ? still(async () => {
@@ -742,6 +761,8 @@ export async function leitung(
   ]);
   out.projekte = projekte;
   out.hatVerwaltung = alle.some((u) => u.role === 'Verwaltung' && u.active !== false);
+  const abwesendUnklar = abwesend === null;
+  const abwesendBekannt = abwesend ?? [];
   const nameVon = new Map(alle.map((u) => [u.uid, u.name]));
 
   if (was.einsatzplanung) {
@@ -755,7 +776,7 @@ export async function leitung(
     out.heuteBetrieb = [...nachBaustelle.entries()]
       .map(([pn, rows]) => {
         const pr = projekte.find((x) => x.projectNumber === pn);
-        const lage = besetzung(rows, abwesend, heute);
+        const lage = besetzung(rows, abwesendBekannt, heute);
         return {
           projectNumber: pn,
           customerName: pr ? baustellenTitel(pr) : `Baustelle ${pn}`,
@@ -775,7 +796,7 @@ export async function leitung(
       const je = new Map<string, typeof einsaetzeHeute>();
       for (const a of rows) je.set(a.projectNumber, [...(je.get(a.projectNumber) ?? []), a]);
       return [...je.entries()].flatMap(([pn, eingeteilt]) => {
-        const lage = besetzung(eingeteilt, abwesend, tag);
+        const lage = besetzung(eingeteilt, abwesendBekannt, tag);
         if (lage.fehlen.length === 0 || (lage.unbesetzt && !auchUnbesetzt)) return [];
         const pr = projekte.find((x) => x.projectNumber === pn);
         return [{
@@ -784,16 +805,20 @@ export async function leitung(
         }];
       }).sort((a, b) => a.customerName.localeCompare(b.customerName, 'de'));
     };
-    out.eingeteiltFehlen = [...fehlenAm(heute, einsaetzeHeute, false), ...fehlenAm(morgen, einsaetzeMorgen, true)];
+    out.eingeteiltFehlen = abwesendUnklar
+      ? []
+      : [...fehlenAm(heute, einsaetzeHeute, false), ...fehlenAm(morgen, einsaetzeMorgen, true)];
+    if (abwesendUnklar) out.abwesenheitUnklar = true;
 
-    out.abwesendHeute = abwesend
+    out.abwesendHeute = abwesendBekannt
       .filter((a) => a.von <= heute && a.bis >= heute && nameVon.has(a.userId))
       .map((a) => ({ uid: a.userId, name: nameVon.get(a.userId)!, grund: a.grund, bis: a.bis, zeiten: a.zeiten }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
     if (plan.ohne) out.ohneEinsatz = plan.ohne;
     // Ohne Betriebsurlaube (nicht geladen) keine Zahl: sonst zählte eine Woche zu als verfügbar.
-    out.auslastung = plan.zu ? auslastung(alle, company, plan.woche, abwesend, woche, plan.zu) : null;
+    // Ohne Abwesenheiten ebenso keine Zahl: sonst zählte, wer frei hat, als verfügbar (P-5).
+    out.auslastung = plan.zu && !abwesendUnklar ? auslastung(alle, company, plan.woche, abwesendBekannt, woche, plan.zu) : null;
   }
 
   if (budget) out.budget = await budget;

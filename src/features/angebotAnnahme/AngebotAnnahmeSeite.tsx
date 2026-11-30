@@ -9,14 +9,19 @@ import Metric, { MetricRow } from '@/components/Metric';
 import { CheckboxField, InputField, TextareaField } from '@/components/Field';
 import { ErrorState, LoadingState } from '@/components/States';
 import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
+import { Kurzzeile } from '@/components/LotBausteine';
 import { Zustand } from '@/components/Badge';
 import { taktHalten } from '@/lib/takt';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import { mitAussteller } from '@/lib/aussteller';
 import { istZeichenbar } from '@/lib/pdfBriefkopf';
-import { annahmeAnfrage, type AnnahmeAntwort, type AnnahmeStand } from '@/lib/db/angebotAnnahme';
+import { annahmeAgb, annahmeAnfrage, type AnnahmeAntwort, type AnnahmeStand } from '@/lib/db/angebotAnnahme';
 import { GRUND_MAX, NAME_MAX, SCHLUESSEL_FORM, ablehnungFehler, annahmeFehler } from '@shared/angebotLink';
+import {
+  brauchtGelesen, gelesenText, rechtFehler, rechtstexteBloecke, verlangenText, widerrufFehler, zusammenfassung, type Recht,
+} from '@shared/annahmeRecht';
+import { textPdf } from '@shared/textPdf';
 import PositionenTabelle from '@/features/quotes/PositionenTabelle';
 import { zeitpunkt } from '@/features/quotes/annahmeLink';
 import { downloadAngebotPdf } from '@/features/quotes/angebotPdf';
@@ -31,13 +36,23 @@ import type { Company } from '@/types';
  * `index.html`) noch im `Referer` einer anderen Seite. Die Seite liest es
  * selbst und schickt den Schlüssel im Rumpf an die Edge Function — die
  * liegt auf der Supabase-Adresse, die die Inhaltsregel ohnehin erlaubt.
+ * Deshalb springt „Zur Annahme ↓“ mit `scrollIntoView` und nicht mit `#…`:
+ * ein anderes Fragment wäre ein anderer Schlüssel.
  *
  * WIE IMPRESSUM UND DATENSCHUTZ: ohne Hülle der App, das Raster als
  * Zeichentisch, das Angebot als Blatt darauf (E44). Handy zuerst — so wird
  * ein Link aus einer Mail meistens geöffnet.
  *
- * NICHTS IM SPEICHER DES BROWSERS: kein `localStorage`, kein Cookie. Name
- * und Unterschrift leben nur im Formular, bis sie abgeschickt sind.
+ * LESEN VOR UNTERSCHREIBEN (D2-C13, K-8 — für alle Kunden): Kopf mit
+ * Kennwerten, Angaben, Positionen, Rechtstexte, unmittelbar vor der
+ * Erklärung die Zusammenfassung (§ 8 Abs 1 FAGG), dann das Annahme-Blatt mit
+ * „Zahlungspflichtig annehmen“ (§ 8 Abs 2: allein der Wortlaut des Knopfs
+ * zählt). Rechtstexte, Kästchen, E-Mail und „Vertrag widerrufen“ stehen nur,
+ * wenn der Stand sie trägt (`recht`, ab `fassung: 2`); ein alter Link zeigt
+ * sich ohne sie.
+ *
+ * NICHTS IM SPEICHER DES BROWSERS: kein `localStorage`, kein Cookie. Name,
+ * E-Mail und Unterschrift leben nur im Formular, bis sie abgeschickt sind.
  */
 
 type Seite =
@@ -48,7 +63,7 @@ type Seite =
   | { zustand: 'fehler'; grund: string }
   | MitStand;
 
-/** Eine Antwort mit dem Stand des Angebots: offen, angenommen oder abgelehnt. */
+/** Eine Antwort mit dem Stand des Angebots: offen oder entschieden. */
 type MitStand = Extract<AnnahmeAntwort, { stand: AnnahmeStand }>;
 
 function schluesselAusAdresse(): string {
@@ -58,6 +73,18 @@ function schluesselAusAdresse(): string {
 /** Die Firmendaten des Angebots für das PDF — nur die des Versands, nichts von heute. */
 function firmaAus(stand: AnnahmeStand): Company {
   return mitAussteller({ id: '', name: stand.aussteller.name ?? '' }, stand.aussteller);
+}
+
+/** Eine erzeugte Datei im Browser speichern. */
+function dateiSpeichern(inhalt: Uint8Array<ArrayBuffer>, name: string) {
+  const url = URL.createObjectURL(new Blob([inhalt], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export default function AngebotAnnahmeSeite() {
@@ -156,6 +183,22 @@ export default function AngebotAnnahmeSeite() {
   );
 }
 
+/** Die Zustandsmarke im Kopf — „Nicht mehr beauftragt“ nach einer Rücknahme (K-8). */
+function Marke({ zustand }: { zustand: MitStand['zustand'] }) {
+  switch (zustand) {
+    case 'angenommen':
+      return <Zustand stand="erledigt">Angenommen</Zustand>;
+    case 'abgelehnt':
+      return <Zustand stand="storniert">Abgelehnt</Zustand>;
+    case 'zurueckgenommen':
+      return <Zustand stand="storniert">Nicht mehr beauftragt</Zustand>;
+    case 'vertrag_widerrufen':
+      return <Zustand stand="storniert">Widerrufen</Zustand>;
+    default:
+      return null;
+  }
+}
+
 function AngebotMitAntwort({
   seite,
   schluessel,
@@ -170,6 +213,7 @@ function AngebotMitAntwort({
   const firma = stand.aussteller.name ?? '';
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
   const [pdfFehler, setPdfFehler] = useState<string | null>(null);
+  const annahmeBlatt = useRef<HTMLDivElement>(null);
 
   async function pdf() {
     setPdfLaeuft(true);
@@ -189,6 +233,8 @@ function AngebotMitAntwort({
 
   const anschrift = stand.kunde?.address?.trim() || q.address;
   const logo = istZeichenbar(stand.aussteller.logoUrl ?? undefined) ? stand.aussteller.logoUrl! : null;
+  const offen = seite.zustand === 'offen';
+  const recht = stand.recht;
 
   return (
     <>
@@ -210,8 +256,16 @@ function AngebotMitAntwort({
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{q.customerName}</span>
-            {seite.zustand === 'angenommen' && <Zustand stand="erledigt">Angenommen</Zustand>}
-            {seite.zustand === 'abgelehnt' && <Zustand stand="storniert">Abgelehnt</Zustand>}
+            <Marke zustand={seite.zustand} />
+            {offen && (
+              <button
+                type="button"
+                className="link-hinweis min-h-touch"
+                onClick={() => annahmeBlatt.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                Zur Annahme ↓
+              </button>
+            )}
           </span>
         }
         stand={
@@ -229,14 +283,17 @@ function AngebotMitAntwort({
       />
       {pdfFehler && <ErrorState message={pdfFehler} />}
 
-      {seite.zustand === 'offen' ? (
-        <Antwort seite={seite} schluessel={schluessel} onSeite={onSeite} />
-      ) : (
-        <Entschieden seite={seite} />
-      )}
+      {/* Entschieden: was jetzt gilt, oben — dort steht auch „Vertrag widerrufen“ gut sichtbar (§ 13a). */}
+      {!offen && <Entschieden seite={seite} schluessel={schluessel} onSeite={onSeite} />}
 
       <Card title="Angaben" className="recht-blatt">
         <dl className="beleg-angaben grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+          <Angabe wort="Von">
+            {firma}
+            {[stand.aussteller.addressLine, stand.aussteller.contactLine].filter(Boolean).map((z) => (
+              <span key={z} className="block text-ink-muted">{z}</span>
+            ))}
+          </Angabe>
           <Angabe wort="Für">
             {stand.kunde?.name || q.customerName}
             {anschrift && <span className="block text-ink-muted">{anschrift}</span>}
@@ -260,10 +317,90 @@ function AngebotMitAntwort({
         </Card>
       )}
 
+      {recht && (recht.agb || (recht.verbraucher && recht.belehrung)) && (
+        <Rechtstexte recht={recht} firma={firma} nummer={q.quoteNumber} schluessel={schluessel} />
+      )}
+
+      {offen && (
+        <div ref={annahmeBlatt} className="scroll-mt-4">
+          <Antwort seite={seite} schluessel={schluessel} onSeite={onSeite} />
+        </div>
+      )}
+
       <p className="text-meta text-ink-muted">
         Prüfsumme dieses Stands: <span className="break-all font-mono">{seite.pruefsumme}</span>
       </p>
     </>
+  );
+}
+
+/**
+ * DIE RECHTSTEXTE (K-4 Nr. 1): vor der Erklärung, aufklappbar, speicherbar
+ * (§ 11 ECG) — so, wie sie im Stand des Links stehen und von der Prüfsumme
+ * gedeckt sind.
+ */
+function Rechtstexte({ recht, firma, nummer, schluessel }: { recht: Recht; firma: string; nummer: string; schluessel: string }) {
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laedt, setLaedt] = useState(false);
+  const belehrung = recht.verbraucher && recht.belehrung;
+
+  function alsPdf() {
+    setFehler(null);
+    try {
+      const bloecke = [{ art: 'titel' as const, text: `Rechtstexte zu Angebot ${nummer}` }, ...rechtstexteBloecke(recht, firma)];
+      dateiSpeichern(textPdf(bloecke, { fuss: `Angebot ${nummer}`, titel: `Rechtstexte zu Angebot ${nummer}` }),
+        `Rechtstexte_${nummer.replace(/[^A-Za-z0-9._-]/g, '_')}.pdf`);
+    } catch {
+      setFehler('Das PDF konnte nicht erzeugt werden. Bitte erneut versuchen.');
+    }
+  }
+
+  async function agbPdf() {
+    setFehler(null);
+    setLaedt(true);
+    try {
+      const d = await annahmeAgb(schluessel);
+      if (!d) throw new Error();
+      dateiSpeichern(d.pdf, d.name);
+    } catch {
+      setFehler('Die Geschäftsbedingungen ließen sich nicht laden. Bitte erneut versuchen.');
+    } finally {
+      setLaedt(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Rechtstexte"
+      className="recht-blatt"
+      action={<Button variant="ghost" onClick={alsPdf}>Als PDF speichern</Button>}
+    >
+      <div className="space-y-1">
+        {recht.agb && (
+          <Kurzzeile name={`Geschäftsbedingungen von ${firma || 'dem Betrieb'}`}>
+            {recht.agb.text && <p className="whitespace-pre-line text-fliess text-ink">{recht.agb.text}</p>}
+            {recht.agb.pdf && (
+              <div className="mt-2">
+                <Button variant="secondary" loading={laedt} onClick={() => void agbPdf()}>
+                  {`„${recht.agb.pdf.name}“ öffnen`}
+                </Button>
+              </div>
+            )}
+          </Kurzzeile>
+        )}
+        {belehrung && (
+          <Kurzzeile name="Belehrung über das Rücktrittsrecht">
+            <p className="whitespace-pre-line text-fliess text-ink">{recht.belehrung}</p>
+          </Kurzzeile>
+        )}
+        {belehrung && recht.formular && (
+          <Kurzzeile name="Muster-Widerrufsformular">
+            <p className="whitespace-pre-line text-fliess text-ink">{recht.formular}</p>
+          </Kurzzeile>
+        )}
+      </div>
+      {fehler && <ErrorState message={fehler} />}
+    </Card>
   );
 }
 
@@ -279,6 +416,9 @@ function Antwort({
 }) {
   const [art, setArt] = useState<'annehmen' | 'ablehnen'>('annehmen');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [gelesen, setGelesen] = useState(false);
+  const [verlangt, setVerlangt] = useState(false);
   const [bestaetigt, setBestaetigt] = useState(false);
   const [unterschrieben, setUnterschrieben] = useState(false);
   const [grund, setGrund] = useState('');
@@ -286,18 +426,24 @@ function Antwort({
   const [fehler, setFehler] = useState<string | null>(null);
   const feld = useRef<SignaturePadHandle>(null);
   const firma = seite.stand.aussteller.name || 'der Betrieb';
+  const recht = seite.stand.recht;
+  const q = seite.stand.angebot;
 
   async function senden() {
     setFehler(null);
     let anfrage;
     if (art === 'annehmen') {
       const unterschrift = unterschrieben ? feld.current?.bildLesen() ?? null : null;
-      const grundFehlt = annahmeFehler({ name, bestaetigt, unterschrift });
+      const grundFehlt = annahmeFehler({ name, bestaetigt, unterschrift }) ?? rechtFehler(recht, { email, gelesen });
       if (grundFehlt) {
         setFehler(grundFehlt);
         return;
       }
-      anfrage = { aktion: 'annehmen' as const, schluessel, name: name.trim(), bestaetigt, unterschrift: unterschrift! };
+      anfrage = {
+        aktion: 'annehmen' as const, schluessel, name: name.trim(), bestaetigt, unterschrift: unterschrift!,
+        // Ein alter Link ohne Rechtstexte schickt genau, was er immer schickte.
+        ...(recht ? { email: email.trim(), gelesen, verlangt: recht.verbraucher && verlangt } : {}),
+      };
     } else {
       const grundFehlt = ablehnungFehler({ name, grund });
       if (grundFehlt) {
@@ -324,10 +470,11 @@ function Antwort({
       className="recht-blatt"
       hint={
         <>
-          Mit „Verbindlich annehmen“ nehmen Sie dieses Angebot von {firma} in dem Stand an, den diese Seite zeigt
-          (Prüfsumme unten). Gespeichert werden Ihr Name, Ihre Unterschrift und der Zeitpunkt — bei {firma}, als
-          Nachweis Ihrer Annahme bzw. Ablehnung. Vom Öffnen dieses Links werden nur Zeitpunkt und Anzahl
-          festgehalten, keine IP-Adresse und kein Gerät. Der Link gilt bis {datumAT(seite.gueltigBis)}.
+          Mit „Zahlungspflichtig annehmen“ nehmen Sie dieses Angebot von {firma} in dem Stand an, den diese Seite zeigt
+          (Prüfsumme unten), und verpflichten sich zur Zahlung des Gesamtpreises. Gespeichert werden Ihr Name, Ihre
+          Unterschrift{recht?.verbraucher ? ', Ihre E-Mail-Adresse' : ''} und der Zeitpunkt — bei {firma}, als Nachweis
+          Ihrer Annahme bzw. Ablehnung. Vom Öffnen dieses Links werden nur Zeitpunkt und Anzahl festgehalten, keine
+          IP-Adresse und kein Gerät. Der Link gilt bis {datumAT(seite.gueltigBis)}.
         </>
       }
     >
@@ -339,6 +486,13 @@ function Antwort({
           void senden();
         }}
       >
+        {art === 'annehmen' && (
+          /* Unmittelbar vor der Erklärung, hervorgehoben (§ 8 Abs 1 FAGG, K-8 Nr. 5). */
+          <div role="group" aria-label="Zusammenfassung">
+            <p className="section-label">Sie nehmen an</p>
+            <p className="mt-1 text-lg text-ink-deep">{zusammenfassung(q)}</p>
+          </div>
+        )}
         <InputField
           id="annahme-name"
           label="Ihr Name"
@@ -351,6 +505,36 @@ function Antwort({
         />
         {art === 'annehmen' ? (
           <>
+            {recht?.verbraucher && (
+              <div>
+                <InputField
+                  id="annahme-email"
+                  type="email"
+                  label="Ihre E-Mail-Adresse"
+                  pflicht
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  aria-describedby="annahme-email-hinweis"
+                />
+                <p id="annahme-email-hinweis" className="mt-1 text-meta text-ink-muted">
+                  Dorthin geht die Bestätigung Ihrer Annahme mit den Rechtstexten.
+                </p>
+              </div>
+            )}
+            {brauchtGelesen(recht) && recht && (
+              <CheckboxField id="annahme-gelesen" label={gelesenText(recht)} checked={gelesen} onChange={(e) => setGelesen(e.target.checked)} />
+            )}
+            {recht?.verbraucher && (
+              <CheckboxField
+                id="annahme-verlangt"
+                label={<span>{verlangenText(firma)} <span className="text-ink-muted">(freiwillig)</span></span>}
+                checked={verlangt}
+                onChange={(e) => setVerlangt(e.target.checked)}
+              />
+            )}
             <CheckboxField
               id="annahme-bestaetigt"
               label="Ich nehme dieses Angebot verbindlich an."
@@ -369,8 +553,8 @@ function Antwort({
           />
         )}
         <p className="text-meta text-ink-muted">
-          Gespeichert werden Name{art === 'annehmen' ? ', Unterschrift' : ', Grund'} und Zeitpunkt — keine IP-Adresse,
-          kein Gerät.
+          Gespeichert werden Name{art === 'annehmen' ? `, Unterschrift${recht?.verbraucher ? ', E-Mail' : ''}` : ', Grund'} und
+          Zeitpunkt — keine IP-Adresse, kein Gerät.
         </p>
         {fehler && (
           <Hinweiszeile stufe="fehl" role="alert">
@@ -384,7 +568,7 @@ function Antwort({
               <Button type="button" variant="ghost" onClick={() => { setArt('ablehnen'); setFehler(null); }}>
                 Ablehnen …
               </Button>
-              <Button type="submit" loading={laeuft}>Verbindlich annehmen</Button>
+              <Button type="submit" loading={laeuft}>Zahlungspflichtig annehmen</Button>
             </>
           ) : (
             <>
@@ -400,9 +584,47 @@ function Antwort({
   );
 }
 
-/** Schon entschieden — durch diese Anfrage oder eine frühere. */
-function Entschieden({ seite }: { seite: MitStand }) {
+/** Schon entschieden — durch diese Anfrage oder eine frühere; dazu Rücknahme und Widerruf (K-8). */
+function Entschieden({ seite, schluessel, onSeite }: { seite: MitStand; schluessel: string; onSeite: (s: Seite) => void }) {
   const am = seite.entschiedenAm ? zeitpunkt(Date.parse(seite.entschiedenAm)) : '';
+  const firma = seite.stand.aussteller.name || 'der Betrieb';
+  const kontakt = seite.stand.aussteller.contactLine?.trim();
+
+  if (seite.zustand === 'vertrag_widerrufen') {
+    const wann = seite.widerrufenAm ? zeitpunkt(Date.parse(seite.widerrufenAm)) : '';
+    return (
+      <Card title="Widerrufen" className="recht-blatt">
+        <div role="status" className="space-y-2 pt-1 text-fliess text-ink">
+          <p>
+            {seite.widerrufBestaetigung === 'versendet' || !seite.widerrufBestaetigung
+              ? `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung wurde an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} gesendet.`
+              : `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`}
+          </p>
+          {kontakt && <p className="text-meta text-ink-muted">Fragen dazu beantwortet {firma}: {kontakt}</p>}
+        </div>
+      </Card>
+    );
+  }
+
+  if (seite.zustand === 'zurueckgenommen') {
+    // Der Tag in Wien — ein Zeitpunkt kurz nach Mitternacht gehört zum neuen Tag, nicht zum UTC-Tag davor.
+    const tagInWien = (iso?: string) => (iso ? datumAT(new Date(Date.parse(iso)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })) : '');
+    const seit = tagInWien(seite.zurueckgenommenAm);
+    const tag = tagInWien(seite.entschiedenAm);
+    return (
+      <Card title="Nicht mehr beauftragt" className="recht-blatt">
+        <div role="status" className="space-y-2 pt-1 text-fliess text-ink">
+          <p>
+            Sie haben dieses Angebot am {tag} angenommen. {firma} führt es seit {seit} nicht mehr als Auftrag. Ihr
+            Nachweis der Annahme (Name, Unterschrift, Zeitpunkt) bleibt bei {firma} gespeichert.
+            {kontakt ? ` Fragen dazu beantwortet ${firma}: ${kontakt}.` : ` Fragen dazu beantwortet ${firma}.`}
+          </p>
+          {seite.widerrufBis && <Widerruf seite={seite} schluessel={schluessel} onSeite={onSeite} />}
+        </div>
+      </Card>
+    );
+  }
+
   const angenommen = seite.zustand === 'angenommen';
   return (
     <Card title={angenommen ? 'Angenommen' : 'Abgelehnt'} className="recht-blatt">
@@ -419,13 +641,114 @@ function Entschieden({ seite }: { seite: MitStand }) {
             {seite.name ? ` von ${seite.name}` : ''}.
           </p>
         )}
+        {angenommen && seite.email && (
+          <p>
+            {seite.bestaetigung === 'versendet'
+              ? `Die Bestätigung mit den Rechtstexten wurde an ${seite.email} gesendet.`
+              : seite.bestaetigung === 'gescheitert'
+                ? `Die Bestätigung an ${seite.email} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`
+                : `Die Bestätigung mit den Rechtstexten geht an ${seite.email}.`}
+          </p>
+        )}
         <p className="text-meta text-ink-muted">
           {angenommen
             ? 'Bitte bewahren Sie das Angebot als PDF auf. Der Betrieb hat Ihre Annahme erhalten.'
             : 'Der Betrieb hat Ihre Antwort erhalten.'}
         </p>
+        {angenommen && seite.widerrufBis && <Widerruf seite={seite} schluessel={schluessel} onSeite={onSeite} />}
       </div>
     </Card>
+  );
+}
+
+/**
+ * DIE RÜCKTRITTSFUNKTION (§ 13a FAGG, K-4 Nr. 6): gut sichtbar, ohne
+ * Anmeldung, solange die Frist läuft. „Vertrag widerrufen“ → Name, Angebot,
+ * E-Mail → „Widerruf bestätigen“.
+ */
+function Widerruf({ seite, schluessel, onSeite }: { seite: MitStand; schluessel: string; onSeite: (s: Seite) => void }) {
+  const [offen, setOffen] = useState(false);
+  const [name, setName] = useState(seite.name ?? '');
+  const [email, setEmail] = useState(seite.email ?? '');
+  const [laeuft, setLaeuft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  async function bestaetigen() {
+    setFehler(null);
+    const f = widerrufFehler({ name, email });
+    if (f) {
+      setFehler(f);
+      return;
+    }
+    setLaeuft(true);
+    try {
+      const a = await annahmeAnfrage({ aktion: 'widerrufen', schluessel, name: name.trim(), email: email.trim() });
+      if (a.zustand === 'fehler') setFehler(a.grund);
+      else onSeite(a);
+    } catch (e) {
+      setFehler(`Das hat nicht geklappt — bitte erneut versuchen. ${e instanceof Error ? e.message : ''}`.trim());
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  if (!offen) {
+    return (
+      <div className="space-y-2 border-t border-line pt-3">
+        <p className="text-meta text-ink-muted">
+          Sie können den Vertrag bis {datumAT(seite.widerrufBis)} ohne Angabe von Gründen widerrufen.
+        </p>
+        <Button variant="secondary" onClick={() => setOffen(true)}>Vertrag widerrufen</Button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="formular space-y-4 border-t border-line pt-3"
+      noValidate
+      aria-label="Vertrag widerrufen"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void bestaetigen();
+      }}
+    >
+      <p className="section-label">Vertrag widerrufen</p>
+      <InputField id="widerruf-angebot" label="Angebot" value={seite.stand.angebot.quoteNumber} readOnly />
+      <InputField
+        id="widerruf-name"
+        label="Ihr Name"
+        pflicht
+        required
+        autoComplete="name"
+        maxLength={NAME_MAX}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <div>
+        <InputField
+          id="widerruf-email"
+          type="email"
+          label="Ihre E-Mail-Adresse"
+          pflicht
+          required
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-describedby="widerruf-email-hinweis"
+        />
+        <p id="widerruf-email-hinweis" className="mt-1 text-meta text-ink-muted">Dorthin geht sofort die Eingangsbestätigung.</p>
+      </div>
+      {fehler && (
+        <Hinweiszeile stufe="fehl" role="alert">
+          <p>{fehler}</p>
+        </Hinweiszeile>
+      )}
+      <div className="fuss-aktionen">
+        <Button type="button" variant="ghost" onClick={() => { setOffen(false); setFehler(null); }}>Abbrechen</Button>
+        <Button type="submit" variant="danger" loading={laeuft}>Widerruf bestätigen</Button>
+      </div>
+    </form>
   );
 }
 

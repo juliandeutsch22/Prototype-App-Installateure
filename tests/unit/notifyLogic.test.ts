@@ -410,6 +410,19 @@ describe('Abwesenheiten', () => {
     expect(JSON.stringify(m)).not.toContain('Grippe');
   });
 
+  /*
+    Z-4 (Durchsicht 23.11.2026): ein selbst geänderter Zeitraum erreicht das
+    Büro als „Krankmeldung geändert“. Gegenprobe (gesehen): vorher gab es nur
+    „Krankmeldung“. Gleich bleibt: ohne den Zusatz der gewohnte Titel.
+  */
+  it('ein geänderter Zeitraum heißt „Krankmeldung geändert“ — ebenso knapp, dasselbe Kennzeichen', () => {
+    const k = abwesenheitAusZeile({ company_id: 'perl', user_id: 'mo', user_name: 'Max', von: '2026-10-27', bis: '2026-11-05', notiz: 'Grippe' })!;
+    const m = textKrankmeldung(k, 'k1', true);
+    expect(m).toMatchObject({ title: 'Krankmeldung geändert', body: 'Max: 27.10.–05.11.', tag: 'krank-k1' });
+    expect(JSON.stringify(m)).not.toContain('Grippe');
+    expect(textKrankmeldung(k, 'k1').title).toBe('Krankmeldung');
+  });
+
   it('wer „Abwesenheiten“ abschaltet, bekommt sie nicht', () => {
     expect(willMeldung({ notifyAbwesenheit: false }, 'notifyAbwesenheit')).toBe(false);
     expect(willMeldung({ notifyNewOrder: false }, 'notifyAbwesenheit')).toBe(true);

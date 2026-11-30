@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice, Vorrechnung } from '@/types';
@@ -40,8 +41,8 @@ beforeEach(() => {
 /** Eine Rechnung über 1.200 € brutto auf der Baustelle dieses Tests. */
 async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
   lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: baustelle,
     customerName: 'Familie Huber',
     address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -84,6 +85,8 @@ function schluss(abzuege: Vorrechnung[], extra: Partial<rechnungen.NewInvoice> =
     gesamtNetto: abzuege.length ? g.netto : undefined,
     gesamtVat: abzuege.length ? g.vat : undefined,
     gesamtBrutto: abzuege.length ? g.brutto : undefined,
+    // Die Positionen tragen die ganze Leistung (G-16).
+    positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: g.netto, netto: g.netto }],
     ...extra,
   });
 }
@@ -143,6 +146,7 @@ describe('K2 — die Schlussrechnung zieht ab, was auf der Baustelle schon verre
     const a = await abzugVon(anz);
     const teil = await anlegen({
       art: 'teil', vorrechnungen: [a], gesamtNetto: 1000 + a.netto, gesamtVat: 200 + a.vat, gesamtBrutto: 1200 + a.brutto,
+      positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000 + a.netto, netto: 1000 + a.netto }],
     });
     await expect(schluss([await abzugVon(teil)])).resolves.toBeTruthy();
   });
@@ -227,7 +231,7 @@ describe('H5 — „Überfällig“ hängt am Zahlungsziel', () => {
 
 describe('H6 — die Stornorechnung zählt im Jahr ihrer Ausstellung', () => {
   it('ihre Nummer trägt das Jahr der Ausstellung, auch wenn der Storno im Vorjahr lag', async () => {
-    const id = await anlegen({ invoiceNumber: `RE-${JAHR - 1}-${++lfd}`, invoiceDate: `${JAHR - 1}-12-10`, dueDate: `${JAHR - 1}-12-24` });
+    const id = await anlegen({ invoiceDate: `${JAHR - 1}-12-10`, dueDate: `${JAHR - 1}-12-24` });
     const zweiJahre = () => rechnungen.listInvoicesInRange(BETRIEB, `${JAHR - 1}-01-01`, `${JAHR}-12-31`);
     await rechnungen.cancelInvoice((await zweiJahre()).find((r) => r.id === id)!, 'Doppelt verrechnet');
     // Der Storno fand im Dezember des Vorjahrs statt.

@@ -17,7 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   WorkSheet, WorkSheetFoto, WorkSheetMaterial, WorkSheetUnterschrift, WorkSheetZeit,
 } from '@/types';
-import { abfragen, aendern, derClient, zaehlen, type Bedingung, type WithId } from './kern';
+import { abfragen, aendern, derClient, rpcAlle, zaehlen, type Bedingung, type WithId } from './kern';
 import { ohneZeitpunktUeberFrist } from '@/lib/papierkorb';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { vorgangOhneEmpfang, wartendeVorgaenge } from './ohneEmpfang';
@@ -61,6 +61,8 @@ export const LISTENSPALTEN = [
   'datum', 'status', 'abrechnung', 'notizen', 'erstellt_von_uid', 'erstellt_von_name',
   'inhalt_hash', 'unterschrieben_am', 'storno_grund', 'storniert_von_name', 'verworfen_von_name',
   'created_at', 'updated_at', 'aussteller_stand', 'verworfen_am', 'ersetzt',
+  // K-7 (29.11.2026): Prüfsumme vom Gerät und „erneut gesendet“ — nur beim unverändert erneut gesendeten Schein.
+  'geraet_pruefsumme', 'erneut_gesendet',
 ] as const;
 const LISTENKOPF = [
   ...LISTENSPALTEN,
@@ -607,12 +609,24 @@ export async function signWorkSheet(
   id: string,
   monteur: WorkSheetUnterschrift,
   kunde: WorkSheetUnterschrift,
+  /**
+   * K-7: die Prüfsumme des unterschriebenen Inhalts vom Gerät. Sie liegt NEBEN
+   * den Parametern (`daten.geraetPruefsumme`), nicht darin: das gewöhnliche
+   * Unterschreiben bleibt, wie es war — auch gegen eine Datenbank von vorher.
+   * Gebraucht wird sie erst, wenn der Schein nicht ankommt und unverändert
+   * erneut gesendet wird.
+   */
+  geraetPruefsumme?: string,
 ): Promise<void> {
   await vorgangOhneEmpfang({
     tabelle: SCHEIN_TABELLE,
     art: 'aufruf',
     zeile: id,
-    daten: { funktion: 'schein_unterschreiben', parameter: { p_id: id, p_monteur: monteur, p_kunde: kunde } },
+    daten: {
+      funktion: 'schein_unterschreiben',
+      parameter: { p_id: id, p_monteur: monteur, p_kunde: kunde },
+      ...(geraetPruefsumme ? { geraetPruefsumme } : {}),
+    },
   });
 }
 
@@ -878,10 +892,11 @@ export async function scheinEinkaufspreise(scheinIds: readonly string[]): Promis
   const raus = new Map<string, number>();
   const ids = [...new Set(scheinIds.filter(Boolean))];
   if (ids.length === 0) return raus;
-  const { data, error } = await derClient().rpc('schein_einkaufspreise', { p_scheine: ids });
-  if (error) throw new Error(error.message);
+  // Seitenweise (L-1): eine Zeile je Materialzeile aller Scheine einer Nachkalkulation — über 1.000 fiel der Rest still auf den Stammpreis zurück.
+  type Zeile = { work_sheet_id: string; material_id: string; menge: number; einkaufspreis: number };
+  const zeilen = await rpcAlle<Zeile>('schein_einkaufspreise', { p_scheine: ids });
   const summe = new Map<string, { menge: number; betrag: number }>();
-  for (const z of (data ?? []) as Array<{ work_sheet_id: string; material_id: string; menge: number; einkaufspreis: number }>) {
+  for (const z of zeilen) {
     const k = `${z.work_sheet_id}|${z.material_id}`;
     const s = summe.get(k) ?? { menge: 0, betrag: 0 };
     s.menge += Number(z.menge) || 0;

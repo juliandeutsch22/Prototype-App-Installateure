@@ -157,6 +157,8 @@ vi.mock('@/lib/db/freistellungen', () => ({ listOffeneFreistellungen: vi.fn(asyn
 vi.mock('@/lib/db/zeitkorrekturen', () => ({ zeitkorrekturenLaden: vi.fn(async () => []) }));
 vi.mock('@/lib/db/vacations', () => ({
   listAbwesendInRange: vi.fn(async () => abwesend.wert),
+  // Seit P-2 (Durchsicht 23.11.2026) fragt der Monteur seine eigene Abwesenheit — wie die Datenbank nur seine Zeilen.
+  meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
   listOwnVacations: vi.fn(async () => []),
 }));
@@ -277,7 +279,12 @@ vi.mock('@/lib/db/einsatzMaterial', () => ({
 
 /* Über den Annahme-Link angenommen (M02a) — eigener Fall unten; sonst keine. */
 const ueberLink: { wert: unknown[] } = { wert: [] };
-vi.mock('@/lib/db/angebotLinks', () => ({ listUeberLinkAngenommen: vi.fn(async () => ueberLink.wert) }));
+/* Widerrufe über den Link (K-4) — eigener Fall unten; sonst keine. */
+const widerrufe: { wert: unknown[] } = { wert: [] };
+vi.mock('@/lib/db/angebotLinks', () => ({
+  listUeberLinkAngenommen: vi.fn(async () => ueberLink.wert),
+  listOffeneWiderrufe: vi.fn(async () => widerrufe.wert),
+}));
 
 /* Offene Auftragseingänge (M02b) — eigener Fall unten; sonst keine. */
 const eingaenge = { wert: { offen: 0, dringend: 0, notfall: 0 } };
@@ -574,6 +581,24 @@ describe('Startseite — Geschäftsführung', () => {
     expect(thema).toHaveTextContent(/Anton Berger krank/);
     const weg = await screen.findByRole('region', { name: 'Abwesend' });
     expect(within(weg).getByText('Anton Berger')).toBeInTheDocument();
+  });
+
+  /*
+    P-5 (Durchsicht 23.11.2026): kommen die Abwesenheiten nicht, steht in
+    „Die Mannschaft heute“ der Satz mit „Erneut versuchen“ statt still
+    „niemand fehlt“; „unbesetzt“ wird nicht behauptet. GEGENPROBE (gesehen):
+    ohne `abwesenheitUnklar` fehlt der Satz.
+  */
+  it('sagt es, wenn die Abwesenheiten nicht geladen wurden — und lädt auf Wunsch neu', async () => {
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    abwesend.wert = [{ userId: 'm1', von: HEUTE, bis: HEUTE, grund: 'Krank', zeiten: null }];
+    zeichne();
+    const karte = (await screen.findByText('Die Abwesenheiten konnte nicht geladen werden.', { exact: false })).closest('section')!;
+    expect(karte).toHaveTextContent('Die Mannschaft heute');
+    expect(screen.queryByRole('link', { name: /Einsätze unbesetzt/ })).toBeNull();
+    await userEvent.click(within(karte).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('link', { name: /2 Einsätze unbesetzt/ })).toBeInTheDocument();
   });
 
   /*
@@ -1221,6 +1246,43 @@ describe('Startseite — über den Annahme-Link angenommen (M02a)', () => {
       z.unmount();
     }
     expect(listUeberLinkAngenommen).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  VOM KUNDEN WIDERRUFEN (§ 13a FAGG, K-4): bis die Führung die Annahme
+  zurücknimmt — Geschäftsführung als Thema unter „Heute“, Projektleitung und
+  Buchhaltung als Abschnitt. Gegenprobe (gesehen): vor dem Paket lud die
+  Startseite keine Widerrufe — die Fälle hier waren rot.
+*/
+describe('Startseite — vom Kunden widerrufen (K-4)', () => {
+  const W = {
+    link: 'l9', angebot: 'q9', nummer: 'AN-2026-0050', kunde: 'Familie Berger', baustelle: 'B-2026-0011', baustelleId: 'p11',
+    widerrufenAm: new Date(2026, 10, 8, 10, 30).getTime(), name: 'Eva Berger',
+  };
+
+  it('Geschäftsführung: ein Thema unter „Heute“, zum Angebot', async () => {
+    rolle.wert = 'Geschäftsführung';
+    widerrufe.wert = [W];
+    zeichne();
+    const zeile = await screen.findByRole('link', { name: /Vom Kunden widerrufen: 1 Angebot/ });
+    expect(zeile).toHaveAttribute('href', '/quotes/q9');
+    expect(zeile).toHaveTextContent('AN-2026-0050 · von Eva Berger am 08.11. · Baustelle B-2026-0011 steht noch');
+    widerrufe.wert = [];
+  });
+
+  it('Projektleitung und Buchhaltung: eine Zeile je Angebot — „Annahme zurücknehmen“', async () => {
+    for (const r of ['Projektleiter', 'Buchhaltung']) {
+      rolle.wert = r;
+      widerrufe.wert = [W];
+      const z = zeichne();
+      const abschnitt = await screen.findByRole('region', { name: 'Vom Kunden widerrufen' });
+      const [zeile] = within(abschnitt).getAllByRole('link');
+      expect(zeile).toHaveAttribute('href', '/quotes/q9');
+      expect(zeile).toHaveTextContent('Annahme zurücknehmen');
+      z.unmount();
+    }
+    widerrufe.wert = [];
   });
 });
 

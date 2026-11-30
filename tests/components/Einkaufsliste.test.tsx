@@ -55,6 +55,11 @@ vi.mock('@/lib/db/einkauf', () => ({
   lieferantenNummern: (...a: unknown[]) => nummern(...a),
   lieferantVorschlagGrund: (...a: unknown[]) => vorschlagGrund(...a),
 }));
+/** N-M-1: freie Posten mit dem Namen eines Artikels — die Liste schlägt den Namen nach. */
+const nachNamen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+vi.mock('@/lib/db/materials', () => ({
+  katalogNachNamen: (...a: unknown[]) => nachNamen(...a),
+}));
 vi.mock('@/features/orders/bestellungPdf', () => ({
   downloadBestellungPdf: (...a: unknown[]) => pdf(...a),
 }));
@@ -577,5 +582,81 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
     await waitFor(() => expect(screen.getByLabelText('Großhändler')).toHaveValue('gh2'));
     expect(screen.queryByTestId('vorschlag-grund')).toBeNull();
     expect(vorschlagGrund).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  M-4 und N-M-1 (Durchsicht 23.11.2026, Paket 6): ein Posten mit
+  Katalogartikel trägt dessen Einheit; trägt ein Altposten (oder ein freier
+  Posten mit dem Namen eines Artikels) eine andere, fragt „Geliefert“ die
+  Menge in der Einheit des Artikels. Gegenprobe: am Stand davor ist das
+  Feld „Einheit“ frei wählbar, und „Geliefert“ bucht ohne Frage (rot).
+*/
+describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
+  const MIT_VE = { id: 'm1', companyId: 'perl', name: 'Eckventil 1/2', articleNumber: 'EV-12', unit: 'Stk', stock: 0, verpackungseinheit: 10 };
+
+  it('mit Katalogartikel ist die Einheit gesperrt — darunter die Packungen', async () => {
+    suchen.mockResolvedValue([MIT_VE]);
+    zeige([]);
+    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
+    await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
+    const feld = await screen.findByLabelText('Einheit');
+    expect(feld).toHaveValue('Stk');
+    expect(feld).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText(/^Menge/));
+    await userEvent.type(screen.getByLabelText(/^Menge/), '20');
+    expect(screen.getByText('= 2 Packungen zu 10 Stk')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ menge: 20, einheit: 'Stk' })));
+  });
+
+  it('Gleichbleiben: ohne Katalogartikel bleibt die Einheit frei wählbar', async () => {
+    zeige([]);
+    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.type(screen.getByLabelText(/^Artikel/), 'Sonderteil');
+    expect(screen.getByLabelText('Einheit')).not.toBeDisabled();
+  });
+
+  it('Altposten „2 Pkg“ am Artikel in Stk: „Geliefert“ fragt die Stück und schickt sie mit', async () => {
+    zeige([], undefined, [posten({ id: 'p1', menge: 2, einheit: 'Pkg', bestelltAm: Date.now() as never })]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Geliefert …' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
+    expect(d.getByText(/der Artikel zählt in Stk/)).toBeInTheDocument();
+    expect(d.getByRole('button', { name: 'Geliefert' })).toBeDisabled();
+    await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '2,5');
+    expect(d.getByRole('button', { name: 'Geliefert' })).toBeDisabled();
+    await userEvent.clear(d.getByLabelText('Ins Lager in Stk'));
+    await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '20');
+    await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 2, '', undefined, 20));
+  });
+
+  it('„Alles geliefert“ fragt die Stück je abweichendem Posten', async () => {
+    const jetzt = Date.now() as never;
+    zeige([anf({ id: 'a', bestelltAm: jetzt })], undefined, [posten({ id: 'p1', menge: 2, einheit: 'Pkg', bestelltAm: jetzt })]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Alles geliefert …' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Alles geliefert?' }));
+    expect(d.getByRole('button', { name: 'Alles geliefert' })).toBeDisabled();
+    await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '20');
+    await userEvent.click(d.getByRole('button', { name: 'Alles geliefert' }));
+    await waitFor(() => expect(geliefert).toHaveBeenLastCalledWith(['a', 'p1'], undefined, '', { p1: 20 }));
+  });
+
+  it('N-M-1: ein freier Posten „3 Pkg Pressfitting 15“ — der Name gehört einem Artikel in Stk', async () => {
+    nachNamen.mockResolvedValueOnce([{ id: 'm9', name: 'Pressfitting 15', unit: 'Stk' }]);
+    zeige([], undefined, [posten({ id: 'p2', materialId: null, materialName: 'Pressfitting 15', menge: 3, einheit: 'Pkg', bestelltAm: Date.now() as never })]);
+    await waitFor(() => expect(nachNamen).toHaveBeenCalledWith('perl', ['Pressfitting 15']));
+    await userEvent.click(await screen.findByRole('button', { name: 'Geliefert …' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
+    await userEvent.type(await d.findByLabelText('Ins Lager in Stk'), '30');
+    await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p2', 3, '', undefined, 30));
+  });
+
+  it('Gleichbleiben: derselbe Posten in der Einheit des Artikels bucht ohne Frage', async () => {
+    zeige([], undefined, [posten({ id: 'p3', menge: 4, einheit: 'Stk', bestelltAm: Date.now() as never })]);
+    await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, '', undefined));
   });
 });

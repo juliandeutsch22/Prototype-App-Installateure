@@ -24,6 +24,22 @@ export const INVOICE_DEFAULTS: InvoiceRates = {
   dueDays: 14,
 };
 
+/**
+ * DER STAND DER ZEITBUCHUNGEN, WIE DIE VORSCHAU SIE SAH (Durchsicht
+ * 23.11.2026, G-5): Minuten je Buchungskennung, mit derselben Rechnung wie
+ * die Positionen (`calcWorkMin`). Die Datenbank vergleicht sie beim
+ * Ausstellen und weist ab, was inzwischen geändert wurde — sonst verrechnete
+ * die Rechnung die alte Dauer und sperrte die neue.
+ */
+export function zeitbuchungenMinuten(
+  ids: readonly string[], entries: readonly TimeEntry[],
+): Record<string, number> {
+  const gesucht = new Set(ids);
+  const stand: Record<string, number> = {};
+  for (const e of entries) if (gesucht.has(e.id)) stand[e.id] = calcWorkMin(e);
+  return stand;
+}
+
 export interface AssembledInvoice {
   positions: InvoicePosition[];
   /** Summe der Positionen vor Rabatt. */

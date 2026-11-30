@@ -85,7 +85,7 @@ import { geltenderSatz, pruefeReverseCharge } from './reverseCharge';
 import { istUnternehmerKunde, uidFehler, uidNormalisieren } from '@/lib/uid';
 import { pruefeEmpfaengerUid } from './empfaengerUid';
 import {
-  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, INVOICE_DEFAULTS,
+  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten, INVOICE_DEFAULTS,
   type AssembledInvoice,
 } from './assemble';
 import {
@@ -101,7 +101,7 @@ import {
 import { anschriftZerlegen } from './ebinterface';
 import { wartungenDerBaustelle } from '@/lib/db/wartungen';
 import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler, anzahlungVorschau } from './anzahlung';
-import { listQuotesForProject } from '@/lib/db/quotes';
+import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
 import { todayStr, localDateStr, fmtDauer, tageWort } from '@/lib/time';
@@ -146,7 +146,7 @@ import {
   type RechnungsFilter,
 } from './RechnungsListe';
 import ZahlFeld, { ZahlWertFeld, ZahlZelle } from '@/components/ZahlFeld';
-import { leseZahl, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
+import { leseZahl, preisAlsText, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { letzteMahnforderung, mahnkostenVorschlag } from './mahnung';
 import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
@@ -749,19 +749,42 @@ export default function InvoicesView() {
   */
   const betriebSaetze = useMemo(() => betriebsKonditionen(company?.rates), [company]);
   const konditionenZuruecksetzen = () => setRates(betriebSaetze);
+  /*
+    ALLES, WAS ZUR RECHNUNG GEHÖRT, DIE GERADE ENTSTEHT (Durchsicht
+    23.11.2026, G-2 und N-G-5): Sätze, Rabatt, „Bauleistung“, UID,
+    Bestellnummer, Rücklass, Art, Abzüge, Steuerbefreiung und
+    „Leistungsnachweis anhängen“. Vorher setzten Baustellenwechsel und
+    Verwerfen nur die Sätze zurück — „Bauleistung“, Rücklass und Rabatt des
+    Bauträgers landeten still auf der Rechnung des Privatkunden. Die
+    Steuerbefreiung kehrt zur Vorgabe des Betriebs zurück, nicht zu leer: ein
+    Kleinunternehmer braucht sie auf jeder Rechnung.
+  */
+  const rechnungsangabenZuruecksetzen = () => {
+    konditionenZuruecksetzen();
+    setDiscount({ mode: 'percent', value: '', label: '' });
+    setReverseCharge(false);
+    setKundenUid('');
+    setUidInKunden(false);
+    setBestellnummer('');
+    setRuecklassAn(false);
+    setRuecklassProzent(null);
+    setRuecklassBis('');
+    setArtWahl('einzel');
+    setAbzugsfaehig([]);
+    setGewaehlteAbzuege([]);
+    setSteuerbefreiung(company?.steuerbefreiungVorgabe ?? '');
+    setAppendDetail(true);
+    ersatzBeenden();
+  };
   /** Eine andere Baustelle ist eine andere Rechnung; die erste Wahl gehört noch zu dieser. */
   const baustelleWaehlen = (nr: string) => {
-    if (projectNumber && nr !== projectNumber) {
-      konditionenZuruecksetzen();
-      ersatzBeenden();
-    }
+    if (projectNumber && nr !== projectNumber) rechnungsangabenZuruecksetzen();
     setProjectNumber(nr);
   };
   /** Verwerfen beendet die Rechnung, die gerade entsteht — angelegt ist bis dahin nichts. */
   const vorschauVerwerfen = () => {
     setPreview(null);
-    konditionenZuruecksetzen();
-    ersatzBeenden();
+    rechnungsangabenZuruecksetzen();
   };
   /** Die neue Rechnung ersetzt keine mehr — die alte bleibt, wie sie ist (V6). */
   const ersatzBeenden = () => {
@@ -1292,7 +1315,8 @@ export default function InvoicesView() {
     */
     if (guthaben > 0) {
       setZRichtung('rueckzahlung');
-      setZBetrag(zahlAlsText(guthaben));
+      // Wie jedes Betragsfeld: Komma, zwei Stellen, kein Tausenderpunkt (D3-6).
+      setZBetrag(preisAlsText(cent(guthaben)));
       setZHinweis('Rückzahlung des Guthabens');
     } else {
       setZRichtung('eingang');
@@ -1303,7 +1327,13 @@ export default function InvoicesView() {
       */
       const ruecklass = offenerRuecklass(inv);
       const vorschlag = ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
-      setZBetrag(vorschlag > 0 ? String(vorschlag) : '');
+      /*
+        KOMMA UND ZWEI STELLEN, OHNE TAUSENDERPUNKT (Durchsicht 23.11.2026,
+        D3-6): vorher stand „22104.6“ im Feld. Ein Tausenderpunkt wäre die
+        Falle bei der Teilzahlung — aus „22.104,60“ wird beim Kürzen
+        „22.104“, und das liest das Feld als „nicht eindeutig“.
+      */
+      setZBetrag(vorschlag > 0 ? preisAlsText(cent(vorschlag)) : '');
     }
     try {
       setZahlungen(await listZahlungen(inv.companyId, inv.id));
@@ -1698,7 +1728,8 @@ export default function InvoicesView() {
           Arten. Die Datenbank weist den Fall ebenso ab.
         */
         const [angebote, derBaustelle] = await Promise.all([
-          baustelle?.id ? listQuotesForProject(user.companyId, baustelle.id) : Promise.resolve([]),
+          // Nur die angenommenen, aber alle (A-4): sie tragen den Betrag der Anzahlung.
+          baustelle?.id ? listAngenommeneFuerProjekt(user.companyId, baustelle.id) : Promise.resolve([]),
           listInvoicesForProject(user.companyId, projectNumber).catch(() => null),
         ]);
         if (!derBaustelle) {
@@ -1880,7 +1911,8 @@ export default function InvoicesView() {
       if (nachAngebot) {
         const einheitspreis = baustelle.billingMode === 'Einheitspreis';
         const angebote = baustelle.id
-          ? await listQuotesForProject(user.companyId, baustelle.id)
+          // Alle angenommenen (A-4): vorher höchstens 20 Angebote, ein Nachtrag konnte still fehlen.
+          ? await listAngenommeneFuerProjekt(user.companyId, baustelle.id)
           : [];
         const schon = art === 'teil' ? null : pauschaleVerrechnetMit(derBaustelle, projectNumber);
         if (schon) {
@@ -2097,20 +2129,8 @@ export default function InvoicesView() {
   function nachDemAusstellen() {
     setPreview(null);
     setProjectNumber('');
-    // Die nächste Rechnung beginnt mit den Sätzen des Betriebs (G1).
-    konditionenZuruecksetzen();
-    setDiscount({ mode: 'percent', value: '', label: '' });
-    setReverseCharge(false);
-    setKundenUid('');
-    setUidInKunden(false);
-    setBestellnummer('');
-    setRuecklassAn(false);
-    setRuecklassProzent(null);
-    setRuecklassBis('');
-    setArtWahl('einzel');
-    setAbzugsfaehig([]);
-    setGewaehlteAbzuege([]);
-    ersatzBeenden();
+    // Die nächste Rechnung beginnt mit den Sätzen und Vorgaben des Betriebs (G1, G-2).
+    rechnungsangabenZuruecksetzen();
     setStundenStand((n) => n + 1);
   }
 
@@ -2491,7 +2511,15 @@ export default function InvoicesView() {
             praefix: vorsaetze.rechnung,
             desired: vonHand ? typedSeq : undefined,
             versuch: versuchDiesesAusstellens.kennung,
-          });
+          },
+          /*
+            G-5: die Minuten je Zeitbuchung, wie diese Vorschau sie sah. Hat
+            jemand eine Buchung inzwischen geändert, weist die Datenbank ab,
+            statt die alte Dauer zu verrechnen und die neue zu sperren. Beim
+            Ersatz (oben) nicht nötig: die Buchungen der alten Rechnung sind
+            bis zu ihrem Storno gesperrt.
+          */
+          zeitbuchungenMinuten(preview.linkedEntries, preview.entries));
       const ersetzt = ersatz?.alt;
 
       // Ab jetzt steht die Rechnung. PDF-Ausgabe ist ein unabhängiger Folgeschritt.
@@ -3018,7 +3046,10 @@ export default function InvoicesView() {
     angeboten. Ein schon gesetzter Haken fällt mit heraus, wenn jemand
     „Bauleistung" danach umstellt.
   */
-  const steuer = useMemo(() => nachSteuer(abzugsfaehig, reverseCharge), [abzugsfaehig, reverseCharge]);
+  const steuer = useMemo(
+    () => nachSteuer(abzugsfaehig, reverseCharge, { dieser: satz, ohneAngabe: betriebSaetze.vatRate }),
+    [abzugsfaehig, reverseCharge, satz, betriebSaetze],
+  );
   /*
     BEI DER SCHLUSSRECHNUNG KEIN HÄKCHEN, SONDERN PFLICHT (Testbericht
     30.09.2026, K2). Anzahlungen und Teilrechnungen werden abgezogen, ohne
@@ -4641,9 +4672,11 @@ export default function InvoicesView() {
                     </td>
                     <td className="py-2 pr-3 text-right">
                       {/* Über die zentrale Zahlenlesung (M15): „7.500,50“ ist keine 0 mehr. */}
+                      {/* Drei bzw. vier Nachkommastellen — so viele speichern die Spalten (N-G-4). */}
                       <ZahlZelle
                         aria-label={`Menge Position ${i + 1}`}
                         className="position-menge"
+                        stellen={3}
                         wert={p.qty}
                         onWert={(n) => setPos(i, { qty: n })}
                       />
@@ -4671,6 +4704,7 @@ export default function InvoicesView() {
                           noch eine Entscheidung fehlt.
                         */
                         className={p.unitPrice === 0 ? 'position-preis-fehlt' : 'position-preis'}
+                        stellen={4}
                         wert={p.unitPrice}
                         onWert={(n) => setPos(i, { unitPrice: n })}
                       />
@@ -5045,6 +5079,17 @@ export default function InvoicesView() {
                   ausgestellt: {steuer.andere.map((r) => r.invoiceNumber).join(', ')}. Anzahlung und
                   Schlussrechnung brauchen dieselbe Steuerbehandlung — sonst stimmt die abgezogene
                   Umsatzsteuer nicht. Das gehört mit der Kanzlei berichtigt.
+                </p>
+              )}
+              {!abzugFehler && steuer.andererSatz.length > 0 && (
+                <p className="mt-3 text-meta text-warning" role="status">
+                  Nicht abziehbar, weil mit anderem Steuersatz ausgestellt:{' '}
+                  {steuer.andererSatz
+                    .map((r) => `${r.invoiceNumber} (${Math.round((r.vatRate ?? betriebSaetze.vatRate) * 100)} %)`)
+                    .join(', ')}
+                  ; diese Rechnung {Math.round(satz * 100)} %. Anzahlung und Schlussrechnung brauchen denselben
+                  Steuersatz — sonst stimmt die abgezogene Umsatzsteuer nicht. Das gehört mit der Kanzlei
+                  berichtigt.
                 </p>
               )}
               {summen?.gutschrift && (
@@ -5881,7 +5926,8 @@ export default function InvoicesView() {
                             Zahlungen und Skonto für BMD
                           </Button>
                           <InfoHint about="der Zahlungsstapel">
-                            Zahlungseingänge (Bank an Debitoren), Rückzahlungen (Debitoren an Bank) und
+                            Zahlungseingänge (Geldkonto an Debitoren — Bank, Kassa oder Verrechnungskonto,
+                            je nach Zahlungsart), Rückzahlungen (Debitoren an das Geldkonto) und
                             gewährte Skonti (Erlösschmälerung an Debitoren, mit dem Steuercode der
                             Rechnung) im gewählten Zeitraum, als eigene Datei. <strong>Nur weitergeben,
                             wenn die Kanzlei die Zahlungen nicht selbst aus dem Kontoauszug bucht</strong> —
@@ -5902,6 +5948,20 @@ export default function InvoicesView() {
                           <Hinweiszeile stufe="warn">
                             <p>
                               <strong>Für den Zahlungsstapel fehlt:</strong> {zs.fehlend.join('; ')}.
+                              {/*
+                                WO DAS KONTO HINGEHÖRT (Durchsicht G-4): seit Bar, Karte und
+                                „Sonstiges“ ihr eigenes Geldkonto brauchen, trifft die Sperre
+                                auch Betriebe, die bisher einen Stapel bekamen. Der Satz sagt,
+                                wo es einzutragen ist — der Link nur für die, die es dürfen.
+                              */}
+                              {' '}Einzutragen in den Einstellungen
+                              {user && (isTopLevel(user.role) || user.role === 'Buchhaltung') ? (
+                                <>
+                                  {' '}unter{' '}
+                                  <Link to="/settings/konten" className="link-hinweis-weiter">Kontenrahmen</Link>
+                                </>
+                              ) : ' unter „Kontenrahmen“'}
+                              ; bis dahin entsteht keine Datei.
                             </p>
                           </Hinweiszeile>
                         </div>
@@ -6193,7 +6253,7 @@ export default function InvoicesView() {
                 setZRichtung(neu);
                 setZSkonto(false);
                 setZFehler(null);
-                if (neu === 'rueckzahlung') setZBetrag(zahlAlsText(zGuthaben));
+                if (neu === 'rueckzahlung') setZBetrag(preisAlsText(cent(zGuthaben)));
               }}
             >
               <option value="eingang">Zahlungseingang vom Kunden</option>
@@ -6338,7 +6398,7 @@ export default function InvoicesView() {
                     onChange={(e) => {
                       setUmbuchungZiel(e.target.value);
                       const ziel = ziele.find((r) => r.id === e.target.value);
-                      setUmbuchungBetrag(ziel ? zahlAlsText(Math.min(guthaben, zahlstand(ziel).rest)) : '');
+                      setUmbuchungBetrag(ziel ? preisAlsText(cent(Math.min(guthaben, zahlstand(ziel).rest))) : '');
                     }}
                   >
                     <option value="">Rechnung wählen …</option>
@@ -6405,7 +6465,10 @@ export default function InvoicesView() {
                   title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
                   subtitle={
                     <span>
-                      {datumAT(z.datum)} · {z.art === 'Mahnkosten' ? 'Mahnspesen und Zinsen' : z.art}
+                      {/* Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher. */}
+                      {datumAT(z.datum)} · {z.art === 'Mahnkosten'
+                        ? `Mahnspesen und Zinsen${z.geldweg === 'Bar' ? ', bar' : z.geldweg === 'Karte' ? ', mit Karte' : z.geldweg === 'Sonstiges' ? ', „Sonstiges“' : ''}`
+                        : z.art}
                       {z.art === 'Umbuchung' ? ' (Löschen nimmt beide Seiten zurück)' : ''}
                       {z.hinweis ? ` · ${z.hinweis}` : ''}
                       {z.erfasstVonName ? ` · erfasst von ${z.erfasstVonName}` : ''}

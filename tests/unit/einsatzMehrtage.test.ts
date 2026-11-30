@@ -83,11 +83,12 @@ describe('Bericht nach dem Speichern über mehrere Tage', () => {
 });
 
 describe('Push bei geändertem Einsatzplan', () => {
-  it('zeigt den Plan für heute und morgen, wie er jetzt ist', () => {
+  it('zeigt den Plan für heute und morgen, wie er jetzt ist — mit Kundennamen, wenn der Betrieb es einschaltet', () => {
     const m = textEinsatzplan({
       uid: 'u1',
       heute: [{ nr: '2026-014', kunde: 'Huber', von: '07:00' }, { nr: '2026-015', kunde: 'Maier', von: null }],
       morgen: [],
+      kundenname: true,
     });
     expect(m.title).toBe('Dein Einsatzplan hat sich geändert');
     expect(m.body).toBe('Heute: 07:00 Huber, Maier · Morgen: kein Einsatz');
@@ -97,8 +98,37 @@ describe('Push bei geändertem Einsatzplan', () => {
   });
 
   it('ohne Kundennamen steht die Baustellennummer', () => {
-    const m = textEinsatzplan({ uid: 'u1', heute: [], morgen: [{ nr: '2026-020', kunde: '' }] });
+    const m = textEinsatzplan({ uid: 'u1', heute: [], morgen: [{ nr: '2026-020', kunde: '' }], kundenname: true });
     expect(m.body).toBe('Heute: kein Einsatz · Morgen: 2026-020');
+  });
+
+  /*
+    K-6 (Kanzlei-Recherche 29.11.2026): die Meldung steht auf dem gesperrten
+    Bildschirm. GEGENPROBE (gesehen): mit `textEinsatzplan` von vorher stehen
+    „Huber“ und „Gruber“ im Text — die ersten beiden Fälle rot.
+  */
+  it('K-6: ab Werk ohne Kundennamen — Uhrzeit, Baustellennummer, Ort ohne Straße', () => {
+    const m = textEinsatzplan({
+      uid: 'u1',
+      heute: [{ nr: '2026-014', kunde: 'Huber', von: '07:00', ort: 'Graz' }, { nr: '2026-015', kunde: 'Maier', von: null, ort: null }],
+      morgen: [],
+      termine_morgen: [{ art: 'Besichtigung', wo: 'Gruber', von: '14:00', nr: '2026-016', ort: 'Leoben' }],
+      kundenname: false,
+    });
+    expect(m.body).toBe('Heute: 07:00 2026-014 in Graz, 2026-015 · Morgen: Besichtigung 14:00 2026-016 in Leoben');
+    expect(m.body).not.toMatch(/Huber|Maier|Gruber/);
+  });
+
+  it('K-6: fehlt die Einstellung (ältere Datenbank), bleibt der Name ebenso weg', () => {
+    const m = textEinsatzplan({ uid: 'u1', heute: [{ nr: '2026-014', kunde: 'Huber', von: '07:00' }], morgen: [] });
+    expect(m.body).toBe('Heute: 07:00 2026-014 · Morgen: kein Einsatz');
+  });
+
+  it('bleibt gleich: Titel, Ziel und Kennung hängen nicht an der Einstellung', () => {
+    const ohne = textEinsatzplan({ uid: 'u1', heute: [], morgen: [] });
+    const mit = textEinsatzplan({ uid: 'u1', heute: [], morgen: [], kundenname: true });
+    expect({ ...ohne, body: '' }).toEqual({ ...mit, body: '' });
+    expect(ohne.body).toBe(mit.body);
   });
 
   it('abschaltbar je Person, ab Werk an', () => {
@@ -145,6 +175,7 @@ describe('Meldungen für Termine und Notfälle (V8)', () => {
       uid: 'u1', heute: [], morgen: [{ nr: '2026-014', kunde: 'Huber', von: '07:00' }],
       termine_heute: [{ art: 'Besichtigung', wo: 'Gruber', von: '14:00' }],
       termine_morgen: [{ art: 'Lieferung', wo: 'Huber', von: null }],
+      kundenname: true,
     });
     expect(m.body).toBe('Heute: Besichtigung 14:00 Gruber · Morgen: 07:00 Huber, Lieferung (Aviso) Huber');
   });

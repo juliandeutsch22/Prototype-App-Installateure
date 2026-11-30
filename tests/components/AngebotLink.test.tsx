@@ -71,7 +71,9 @@ type Erzeugen = (id: string, o: { abrechnung: string; praefix: string; gueltigBi
 const angebotLinkErzeugen = vi.fn<Erzeugen>(async () => ({ id: 'l-neu', schluessel: 'S'.repeat(43), gueltigBis: '2026-12-31' }));
 const angebotLinkWiderrufen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const angebotLinkGesehen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
+const bestaetigungErneut = vi.fn<(id: string, art: string) => Promise<void>>(async () => undefined);
 vi.mock('@/lib/db/angebotLinks', () => ({
+  bestaetigungErneut: (id: string, art: string) => bestaetigungErneut(id, art),
   listAngebotLinks: (id: string) => listAngebotLinks(id),
   angebotLinkErzeugen: (id: string, o: { abrechnung: string; praefix: string; gueltigBis?: string | null }) => angebotLinkErzeugen(id, o),
   angebotLinkWiderrufen: (id: string) => angebotLinkWiderrufen(id),
@@ -375,5 +377,94 @@ describe('Überholt durch eine neuere Fassung (A4)', () => {
     await nutzer.click(await waitFor(() => handlung({ name: 'Widerrufen' })));
     await nutzer.click(handlung({ name: 'Widerrufen' }, await screen.findByRole('dialog')));
     await waitFor(() => expect(angebotLinkWiderrufen).toHaveBeenCalledWith('l1'));
+  });
+});
+
+/*
+  ANNAHME PER LINK RECHTSSICHER (K-4, K-8, N-A-1): was der Kunde zu den
+  Rechtstexten angab, ob die Bestätigungen hinausgingen („Erneut senden“),
+  die Rücknahme und der Widerruf. Gegenprobe (gesehen): vor dem Paket kannte
+  das Büro diese Zustände nicht — die Fälle hier waren rot.
+*/
+describe('Rechtstexte, Bestätigung, Rücknahme und Widerruf (K-4)', () => {
+  const ANGENOMMEN: AngebotLink = {
+    ...LINK, zustand: 'angenommen', angenommenAm: Date.UTC(2026, 10, 5, 13, 5), angenommenName: 'Maria Kundin',
+    angenommenUnterschrift: 'data:image/png;base64,AAAA', fassung: 2, verbraucher: true, mitAgb: true,
+    angenommenEmail: 'maria@example.at', rechtstexteGelesen: true, vorzeitigVerlangt: false, fristEnde: '2026-11-19',
+  };
+
+  it('angenommen von einem Verbraucher: Rechtstexte, Frist und die versendete Bestätigung — kein „Erneut senden“', async () => {
+    angebot = { ...ANGEBOT, status: 'Angenommen', projectNumber: 'PB-2026-0001' };
+    links = [{ ...ANGENOMMEN, bestaetigung: { zustand: 'versendet', am: '2026-11-05T13:06:00Z' } }];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Annahme per Link' })).closest('section')!;
+    expect(within(karte).getByText('Verbraucher · AGB und Belehrung gelesen · kein Beginn vor Fristende verlangt · Rücktrittsfrist bis 19.11.2026'))
+      .toBeInTheDocument();
+    expect(within(karte).getByText('Bestätigung der Annahme an maria@example.at versendet am 05.11.2026, 14:06')).toBeInTheDocument();
+    expect(within(karte).queryByRole('button', { name: 'Erneut senden' })).toBeNull();
+  });
+
+  it('gescheiterte Bestätigung: „Erneut senden“ sendet über die Function — nur die Führung', async () => {
+    const nutzer = userEvent.setup();
+    angebot = { ...ANGEBOT, status: 'Angenommen', projectNumber: 'PB-2026-0001' };
+    links = [{ ...ANGENOMMEN, bestaetigung: { zustand: 'gescheitert', fehler: '550 Postfach unbekannt' } }];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Annahme per Link' })).closest('section')!;
+    expect(within(karte).getByText('Bestätigung der Annahme an maria@example.at: nicht hinausgegangen (550 Postfach unbekannt)')).toBeInTheDocument();
+    await nutzer.click(within(karte).getByRole('button', { name: 'Erneut senden' }));
+    await waitFor(() => expect(bestaetigungErneut).toHaveBeenCalledWith('l1', 'annahme'));
+  });
+
+  it('nach der Rücknahme: „Zurückgenommen“, der Nachweis bleibt sichtbar', async () => {
+    links = [{ ...ANGENOMMEN, zustand: 'zurueckgenommen', zurueckgenommenAm: '2026-11-09T10:00:00Z' }];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Annahme per Link' })).closest('section')!;
+    expect(within(karte).getByText('Zurückgenommen')).toBeInTheDocument();
+    expect(within(karte).getByText(/seit 09\.11\.2026 zurückgenommen — der Kunde liest „Nicht mehr beauftragt“/)).toBeInTheDocument();
+    expect(within(karte).getByRole('img', { name: 'Unterschrift von Maria Kundin' })).toBeInTheDocument();
+  });
+
+  it('vom Kunden widerrufen: Hinweis oben, „Annahme zurücknehmen …“ mit dem Grund vorbelegt — nichts wird still gelöscht', async () => {
+    const nutzer = userEvent.setup();
+    angebot = { ...ANGEBOT, status: 'Angenommen', projectNumber: 'PB-2026-0001' };
+    links = [{
+      ...ANGENOMMEN, zustand: 'vertrag_widerrufen', vertragWiderrufenAm: Date.UTC(2026, 10, 8, 9, 30), widerrufName: 'Maria Kundin',
+      widerrufEmail: 'maria@example.at', widerrufBestaetigung: { zustand: 'gescheitert' }, bestaetigung: { zustand: 'versendet' },
+    }];
+    zeige();
+    const hinweis = await screen.findByRole('alert');
+    expect(hinweis).toHaveTextContent(/Vom Kunden widerrufen — am 08\.11\.2026, 10:30 \(Maria Kundin\)/);
+    expect(hinweis).toHaveTextContent(/Die Baustelle PB-2026-0001 steht noch/);
+    const karte = screen.getByRole('heading', { name: 'Annahme per Link' }).closest('section')!;
+    expect(within(karte).getByText(/Vom Kunden widerrufen am 08\.11\.2026, 10:30 \(Maria Kundin, maria@example\.at\)/)).toBeInTheDocument();
+    expect(within(karte).getByText('Eingangsbestätigung des Widerrufs an maria@example.at: nicht hinausgegangen')).toBeInTheDocument();
+    await nutzer.click(within(hinweis).getByRole('button', { name: 'Annahme zurücknehmen …' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Grund/)).toHaveValue('Widerruf des Kunden über den Annahme-Link am 08.11.2026, 10:30 (Maria Kundin)');
+  });
+});
+
+/*
+  ALTE LINKS OHNE RECHTSTEXTE (29.11.2026, K-4): ein offener Link aus der Zeit
+  vor den Rechtstexten (`fassung` 1) bekommt einen Hinweis, ihn für einen
+  Privatkunden neu zu erzeugen. Gegenprobe: ohne den Hinweis rot.
+*/
+describe('Alter Link ohne Rechtstexte', () => {
+  it('offen und vor den Rechtstexten: der Hinweis nennt den Weg — widerrufen, neu erzeugen', async () => {
+    links = [{ ...LINK, fassung: 1 }];
+    zeige();
+    expect(await screen.findByText(/vor den Rechtstexten entstanden/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: ein Link mit Rechtstexten und ein angenommener alter Link tragen ihn nicht', async () => {
+    links = [{ ...LINK, fassung: 2, verbraucher: true }];
+    const { unmount } = zeige();
+    await screen.findByText(/Carla Chefin/);
+    expect(screen.queryByText(/vor den Rechtstexten entstanden/)).not.toBeInTheDocument();
+    unmount();
+    links = [{ ...LINK, fassung: 1, zustand: 'angenommen', angenommenName: 'Maria Huber', angenommenAm: Date.UTC(2026, 10, 3) }];
+    zeige();
+    await screen.findByText(/Maria Huber/);
+    expect(screen.queryByText(/vor den Rechtstexten entstanden/)).not.toBeInTheDocument();
   });
 });

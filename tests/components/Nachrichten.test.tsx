@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { KanalKopf, Nachricht, PostfachZeile } from '@/lib/db/nachrichten';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { anhaengeZuruecklegen, zurueckgelegteAnhaenge } from '@/features/nachrichten/zurueckgelegt';
 
 /**
  * DIE NACHRICHTEN (M10/B09) in der Oberfläche.
@@ -47,7 +50,8 @@ const melden = vi.fn(async () => 'm1');
 let erreichtWert: boolean | Error = true;
 const erreicht = vi.fn(async () => { if (erreichtWert instanceof Error) throw erreichtWert; return erreichtWert; });
 let rolle = 'Mitarbeiter';
-const senden = vi.fn(async () => {
+const senden = vi.fn(async (...a: unknown[]) => {
+  void a;
   if (sendenErgebnis instanceof Error) throw sendenErgebnis;
   return sendenErgebnis;
 });
@@ -64,6 +68,13 @@ const reagieren = vi.fn(async (...args: unknown[]) => {
   if (reagierenErgebnis) throw reagierenErgebnis;
 });
 const zurueckhalten = () => { warten = new Promise((r) => { freigeben = r; }); };
+/** S-5: eine schon hochgeladene Datei aus dem Speicher zurückholen — oder nicht (Gespräch noch zu, kein Netz). */
+let zurueckholenErgebnis: Blob | Error = new Blob(['%PDF'], { type: 'application/pdf' });
+const zurueckholen = vi.fn(async (...a: unknown[]) => {
+  void a;
+  if (zurueckholenErgebnis instanceof Error) throw zurueckholenErgebnis;
+  return zurueckholenErgebnis;
+});
 
 vi.mock('@/lib/db/nachrichten', () => ({
   kanalKopf: vi.fn(async () => { if (kopfWert instanceof Error) throw kopfWert; return kopfWert; }),
@@ -72,7 +83,10 @@ vi.mock('@/lib/db/nachrichten', () => ({
   gelesen: () => gelesen(),
   anhangAdressen: vi.fn(async () => new Map()),
   ANHANG_ADRESSE_GUELTIG_S: 600,
-  nachrichtSenden: () => senden(),
+  nachrichtSenden: (...a: unknown[]) => senden(...a),
+  anhangZurueckholen: (...a: unknown[]) => zurueckholen(...a),
+  eimerFuer: (privat: boolean) => (privat ? 'nachrichten-privat' : 'nachrichten'),
+  dateiPfad: (b: string, k: string, n: string, a: string) => `nachrichten/${b}/${k}/${n}/${a}`,
   nachrichtMelden: () => melden(),
   meldungErreichtJemanden: () => erreicht(),
   nachrichtBearbeiten: vi.fn(async () => undefined),
@@ -670,5 +684,98 @@ describe('Neue Nachricht (E65)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ungelesen' }));
     await waitFor(() => expect(vi.mocked(postfach).mock.calls.some((c) => c[0] === 'ungelesen')).toBe(true));
     expect(await screen.findByText('Alles gelesen')).toBeInTheDocument();
+  });
+});
+
+/*
+  S-5 (Durchsicht 23.11.2026): der Text einer vorgemerkten Nachricht, die der
+  Server später ablehnte, liegt im Merker des Gesprächs
+  (`nachrichten/zurueckgelegt.ts`, geschrieben von der Meldung). Das Gespräch
+  holt ihn ins Eingabefeld — einmal. GEGENPROBE (gesehen): ohne den Effekt in
+  `Gespraech.tsx` bleibt das Feld leer.
+*/
+describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('kommt beim Öffnen ins Eingabefeld zurück, und der Merker ist danach leer', async () => {
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    // Warten statt einmal schauen: das Feld steht im DOM, bevor der Effekt es füllt — auf der CI sah der Test es einmal leer.
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    await waitFor(() => expect(feld).toHaveValue('Bin um 10 dort'));
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k1')).toBeNull();
+  });
+
+  it('bleibt gleich: ein fremdes Gespräch bekommt den Text nicht', async () => {
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k9', 'für ein anderes Gespräch');
+    zeige();
+    expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toHaveValue('');
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k9')).toBe('für ein anderes Gespräch');
+  });
+});
+
+/*
+  S-5, NACHZUG 29.11.2026: die Anhänge der abgelehnten Nachricht kommen mit
+  ins Eingabefeld, „Senden“ schickt sie wieder mit. Der Merker räumt erst,
+  wenn sie gesendet (oder vorgemerkt) oder bewusst entfernt sind.
+  GEGENPROBE (gesehen): ohne den Effekt in `Gespraech.tsx` bleibt das
+  Eingabefeld ohne Anhang — alle Fälle außer „fremdes Gespräch“ rot.
+*/
+describe('Die Anhänge einer abgelehnten Nachricht (S-5)', () => {
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory();
+    zurueckholenErgebnis = new Blob(['%PDF'], { type: 'application/pdf' });
+    zurueckholen.mockClear();
+  });
+
+  it('vom Gerät: kommt ins Eingabefeld, geht mit „Senden“ hinaus, danach ist der Merker leer', async () => {
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a1', name: 'schaden.pdf', inhalt: new Uint8Array(7).buffer, inhaltsart: 'application/pdf' }]);
+    zeige();
+    const leiste = await screen.findByLabelText('Anhänge');
+    expect(leiste).toHaveTextContent('schaden.pdf');
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    await waitFor(() => expect(senden).toHaveBeenCalled());
+    const gesendet = senden.mock.calls[0][0] as { dateien: { name: string; inhalt: Blob; vorbereitet?: boolean }[] };
+    expect(gesendet.dateien.map((d) => d.name)).toEqual(['schaden.pdf']);
+    expect(gesendet.dateien[0].inhalt.size).toBe(7);
+    expect(gesendet.dateien[0].vorbereitet).toBe(true);
+    await waitFor(async () => expect(await zurueckgelegteAnhaenge('ich', 'k1')).toEqual([]));
+  });
+
+  it('schon hochgeladen: das Gespräch holt die Datei aus dem Speicher — Ort abgeleitet, wo der Vorgang keinen trug', async () => {
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a2', name: 'plan.pdf', hochgeladen: {} }]);
+    zeige();
+    expect(await screen.findByLabelText('Anhänge')).toHaveTextContent('plan.pdf');
+    expect(zurueckholen).toHaveBeenCalledWith('nachrichten-privat', 'nachrichten/perl/k1/n0/a2');
+    // Noch nicht gesendet: der Merker bleibt, bis gesendet oder entfernt ist.
+    expect(await zurueckgelegteAnhaenge('ich', 'k1')).toHaveLength(1);
+  });
+
+  it('nicht zu holen (Gespräch noch zu, kein Netz): die Eingabe sagt es, nichts geht verloren', async () => {
+    zurueckholenErgebnis = new Error('Object not found');
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a2', name: 'plan.pdf', hochgeladen: { eimer: 'nachrichten-privat', pfad: 'nachrichten/perl/k1/n0/a2' } }]);
+    zeige();
+    expect(await screen.findByText(/1 Anhang der abgelehnten Nachricht liegt schon hochgeladen beim Betrieb/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Anhänge')).not.toBeInTheDocument();
+    expect(await zurueckgelegteAnhaenge('ich', 'k1')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Nicht mehr mitschicken' }));
+    await waitFor(async () => expect(await zurueckgelegteAnhaenge('ich', 'k1')).toEqual([]));
+  });
+
+  it('entfernt mit „×“: der Merker geht mit', async () => {
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a1', name: 'schaden.pdf', inhalt: new Uint8Array(7).buffer, inhaltsart: 'application/pdf' }]);
+    zeige();
+    await screen.findByLabelText('Anhänge');
+    await userEvent.click(screen.getByRole('button', { name: 'schaden.pdf entfernen' }));
+    await waitFor(async () => expect(await zurueckgelegteAnhaenge('ich', 'k1')).toEqual([]));
+    expect(senden).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: ein fremdes Gespräch bekommt die Anhänge nicht', async () => {
+    await anhaengeZuruecklegen('ich', 'k9', [{ nachricht: 'n0', id: 'a1', name: 'schaden.pdf', inhalt: new Uint8Array(7).buffer, inhaltsart: 'application/pdf' }]);
+    zeige();
+    await screen.findByRole('textbox', { name: 'Nachricht' });
+    expect(screen.queryByLabelText('Anhänge')).not.toBeInTheDocument();
+    expect(await zurueckgelegteAnhaenge('ich', 'k9')).toHaveLength(1);
   });
 });

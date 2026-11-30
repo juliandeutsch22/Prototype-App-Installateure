@@ -74,6 +74,18 @@ jobs:
       - name: Unit-Tests
         run: npm test
 
+      # JEDER PULL REQUEST WIRD GEBAUT (L-9, Durchsicht 23.11.2026). Am Bau
+      # hängen der Leistungswächter, die Prüfung der eingebetteten Skripte und
+      # die der Start-Bausteine (vite.config.ts). Gebaut wurde bis hier nur im
+      # Auftrag `deploy`, also erst auf main — nach dem Einspielen der
+      # Migrationen. Ein Pull Request, der nur `tailwind.config.js` ändert,
+      # war grün und brach danach die Auslieferung ab. Ohne Geheimnisse: der
+      # Bau kommt ohne Supabase-Adresse aus. Auf main baut `deploy` selbst,
+      # mit den Geheimnissen — deshalb hier nur bei Pull Requests.
+      - name: Bauen (Pull Request)
+        if: github.event_name == 'pull_request'
+        run: npx vite build --config vite.config.ts
+
       # DIESELBEN ZWEI FRAGEN STELLT JETZT DER MIGRATIONS-WORKFLOW.
       #
       # Hier lief bis zum 19.09.2026 ein Firestore-Emulator gegen

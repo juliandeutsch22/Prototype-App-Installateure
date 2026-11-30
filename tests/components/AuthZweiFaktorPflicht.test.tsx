@@ -30,6 +30,7 @@ vi.mock('@/lib/auth/sitzung', async () => {
     istPlattformAdmin: () => Promise.resolve(false),
     abmelden: vi.fn(async () => undefined),
     sitzungAnderswoBeendet: () => Promise.resolve(false),
+    sitzungBeendetGrund: () => Promise.resolve(null),
     anmelden: vi.fn(),
     passwortZuruecksetzen: vi.fn(),
     profilSchnell: () => Promise.resolve(profil()),
@@ -82,11 +83,18 @@ describe('Die Pflicht mitten in der Sitzung', () => {
     expect(await screen.findByText('Zweiter Faktor: einrichten')).toBeInTheDocument();
   });
 
+  /*
+    Seit S-6 (Durchsicht 23.11.2026) gibt es für jedes Konto einen zweiten
+    Minutentakt (lebt die Sitzung noch?). Die Prüfung ruft deshalb jeden
+    Minutentakt, statt den einen zu greifen; was sie festhält, bleibt: für die
+    Rollen der Pflicht wird jede Minute nach dem Faktor gefragt, für einen
+    Monteur nicht.
+  */
   it('jede Minute, solange die App sichtbar ist — auch ohne dass jemand wegschaut', async () => {
     await angemeldet();
-    await waitFor(() => expect(takte).toHaveLength(1));
+    await waitFor(() => expect(takte).toHaveLength(2));
     bedarf.mockResolvedValue('einrichten');
-    await act(async () => { takte[0](); });
+    await act(async () => { for (const t of takte) t(); });
     expect(await screen.findByText('Zweiter Faktor: einrichten')).toBeInTheDocument();
   });
 
@@ -104,6 +112,8 @@ describe('Die Pflicht mitten in der Sitzung', () => {
     const nachAnmeldung = bedarf.mock.calls.length;
     await act(async () => { window.dispatchEvent(new Event('focus')); });
     expect(bedarf.mock.calls.length).toBe(nachAnmeldung);
-    expect(takte).toHaveLength(0);
+    // Der Minutentakt aus S-6 läuft auch für ihn — nach dem Faktor fragt er nicht.
+    await act(async () => { for (const t of takte) t(); });
+    expect(bedarf.mock.calls.length).toBe(nachAnmeldung);
   });
 });

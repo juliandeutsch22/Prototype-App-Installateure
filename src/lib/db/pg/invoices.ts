@@ -709,7 +709,10 @@ function leerAlsNull(wert: string | undefined): string | null | undefined {
  * Ausstellen mit gezogener. Zwei Fassungen desselben Umbaus liefen beim
  * nächsten neuen Feld auseinander, und eine Rechnung verlöre es still.
  */
-function anlegeDaten(inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string }) {
+function anlegeDaten(
+  inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string },
+  zeitStand?: Record<string, number>,
+) {
   const {
     positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen, ...roh
   } = inv;
@@ -740,22 +743,26 @@ function anlegeDaten(inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: 
       discount_mode: discount?.mode ?? null,
       discount_value: discount?.value ?? null,
       discount_label: discount?.label ?? null,
+      /*
+        G-5: die Minuten je Zeitbuchung, wie die Vorschau sie sah — ein
+        eigener Schlüssel im Kopf, nie in `p_belege` (dort liest die
+        Datenbank jeden Schlüssel als Liste von Belegen; eine ältere
+        Datenbank übergeht ihn hier, statt abzubrechen).
+      */
+      ...(zeitStand && Object.keys(zeitStand).length > 0 ? { zeitbuchungen_minuten: zeitStand } : {}),
     },
     p_positionen: (positions ?? []).map((p) => objektAlsZeile(POSITIONEN, p)),
     p_belege: belege,
   };
 }
 
-/**
- * Eine Rechnung mit einer schon feststehenden Nummer anlegen — für
- * Übernahmen und Prüfungen. Die Ansicht stellt über `rechnungAusstellen` aus.
- */
-export async function createInvoice(companyId: string, inv: NewInvoice): Promise<string> {
-  void companyId;
-  const { data, error } = await derClient().rpc('rechnung_anlegen', anlegeDaten(inv));
-  if (error) throw new Error(error.message);
-  return String(data);
-}
+/*
+  `createInvoice` (eine Rechnung mit frei gewählter Nummer über
+  `rechnung_anlegen`) gibt es seit der Durchsicht vom 23.11.2026 (N-G-1)
+  nicht mehr: die Datenbank nimmt eine Nummer nur noch aus
+  `rechnung_ausstellen` an. Die App hatte den Weg nie benutzt; Prüfungen
+  stellen über `tests/supabase/rechnungFuerPruefung.ts` aus.
+*/
 
 /**
  * Eine Rechnung AUSSTELLEN: Nummer ziehen, Belege sperren, anlegen — in EINER
@@ -782,10 +789,12 @@ export async function rechnungAusstellen(
   companyId: string,
   inv: Omit<NewInvoice, 'invoiceNumber'>,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
+  /** G-5: Minuten je Zeitbuchung aus der Vorschau (`zeitbuchungenMinuten`) — die Datenbank vergleicht sie. */
+  zeitStand?: Record<string, number>,
 ): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
   void companyId;
   return ausstellenAufruf('rechnung_ausstellen', {
-    ...anlegeDaten(inv),
+    ...anlegeDaten(inv, zeitStand),
     p_praefix: nummer.praefix ?? PRAEFIX_VORGABE.rechnung,
     p_wunsch: nummer.desired ?? null,
     ...(nummer.datumAusdruecklich ? { p_datum_ausdruecklich: true } : {}),

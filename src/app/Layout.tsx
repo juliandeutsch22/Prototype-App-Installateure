@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigationType } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
 import {
@@ -47,6 +47,7 @@ import { beiAktualisieren } from '@/lib/aktualisieren';
 import { abfrageSpeicher } from '@/lib/zwischenspeicher';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { offeneVormerkungen } from '@/lib/db/pg/ohneEmpfang';
+import { gesichertAnzahl } from '@/lib/scheinSicherung';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 
 /**
@@ -121,6 +122,7 @@ function mehrBloeckeBilden(eintraege: NavItem[]): { titel?: string; items: NavIt
 /** App-Shell: Desktop-Sidebar; mobil Top-Bar + Icon-Tab-Bar (4 + „Mehr"-Drawer). */
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, company, signOut, einblick } = useAuth();
+  const navigate = useNavigate();
   const [moreOpen, setMoreOpen] = useState(false);
   const [profilOpen, setProfilOpen] = useState(false);
   const [sucheOffen, setSucheOffen] = useState(false);
@@ -134,7 +136,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   const posten = useOffenePosten();
   const angemeldet = !!user;
   /** Wie viele eigene Buchungen noch im Fach liegen, wenn abgemeldet werden soll. */
-  const [ungesendet, setUngesendet] = useState(0);
+  /** Was beim Abmelden auf dem Gerät bleibt: ungesendete Vorgänge, nicht angekommene Scheine (P-1). */
+  const [ungesendet, setUngesendet] = useState<{ offen: number; gesichert: number } | null>(null);
   const reiterleiste = useRef<HTMLElement>(null);
   const timerLeiste = useRef<HTMLDivElement>(null);
   const kopfzeile = useRef<HTMLElement>(null);
@@ -257,8 +260,14 @@ export default function Layout({ children }: { children: ReactNode }) {
     wie bisher.
   */
   async function abmelden() {
-    const offen = user ? await offeneVormerkungen(user.uid).catch(() => 0) : 0;
-    if (offen > 0) setUngesendet(offen);
+    const [offen, gesichert] = user
+      ? await Promise.all([
+        offeneVormerkungen(user.uid).catch(() => 0),
+        // Nicht angekommene Scheine samt Unterschriften: dieselbe Schutzregel (P-1).
+        gesichertAnzahl(user.uid).catch(() => 0),
+      ])
+      : [0, 0];
+    if (offen > 0 || gesichert > 0) setUngesendet({ offen, gesichert });
     else await signOut();
   }
 
@@ -802,23 +811,40 @@ export default function Layout({ children }: { children: ReactNode }) {
       <Suchfenster offen={sucheOffen} onSchliessen={() => setSucheOffen(false)} />
 
       <ConfirmDialog
-        open={ungesendet > 0}
+        open={!!ungesendet}
         title="Noch nicht gesendet"
-        message={
+        message={[
           // „Vorgänge“, nicht „Buchungen“: seit E49 liegen hier auch Handwerksscheine und ihre Fotos.
-          `${ungesendet === 1 ? 'Ein Vorgang liegt' : `${ungesendet} Vorgänge liegen`} noch ` +
-          'ungesendet auf diesem Gerät (Zeitbuchung, Anforderung oder Handwerksschein) — sie wurden ' +
-          'ohne Empfang gespeichert. Nach dem Abmelden ' +
-          'gehen sie erst hinaus, wenn du dich auf DIESEM Gerät wieder anmeldest. Besser: erst ' +
-          'Empfang abwarten, dann abmelden.'
-        }
+          ungesendet?.offen
+            ? `${ungesendet.offen === 1 ? 'Ein Vorgang liegt' : `${ungesendet.offen} Vorgänge liegen`} noch ` +
+              'ungesendet auf diesem Gerät (Zeitbuchung, Anforderung oder Handwerksschein) — sie wurden ' +
+              'ohne Empfang gespeichert. Nach dem Abmelden ' +
+              'gehen sie erst hinaus, wenn du dich auf DIESEM Gerät wieder anmeldest. Besser: erst ' +
+              'Empfang abwarten, dann abmelden.'
+            : '',
+          ungesendet?.gesichert
+            ? `${ungesendet.gesichert === 1 ? 'Ein Handwerksschein, den der Server nicht angenommen hat, liegt' : `${ungesendet.gesichert} Handwerksscheine, die der Server nicht angenommen hat, liegen`} ` +
+              'samt Unterschriften auf diesem Gerät (Handwerksscheine, „Nicht angekommen“). Nach dem Abmelden ' +
+              'bleiben sie hier, sichtbar nur, wenn du dich auf DIESEM Gerät wieder anmeldest.'
+            : '',
+        ].filter(Boolean).join(' ')}
         confirmLabel="Trotzdem abmelden"
         onConfirm={async () => {
           await signOut();
-          setUngesendet(0);
+          setUngesendet(null);
         }}
-        onCancel={() => setUngesendet(0)}
-      />
+        onCancel={() => setUngesendet(null)}
+      >
+        {/*
+          K-6: der sichere Weg zuerst — wer das Gerät abgibt, gibt den Stand
+          vorher als PDF aus. „Nicht angekommen“ steht in den Handwerksscheinen.
+        */}
+        {ungesendet?.gesichert ? (
+          <Button variant="secondary" onClick={() => { setUngesendet(null); navigate('/worksheets'); }}>
+            Zuerst als PDF ausgeben
+          </Button>
+        ) : null}
+      </ConfirmDialog>
     </div>
     </KopfTitelKontext.Provider>
     </ZeitsitzungAnbieter>

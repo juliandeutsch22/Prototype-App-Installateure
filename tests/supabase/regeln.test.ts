@@ -992,8 +992,22 @@ describe('Materialstamm — den Bestand bewegen Abholung und Retoure, gepflegt w
 
   it('die Verwaltung pflegt den Katalog vollständig', async () => {
     const { error } = await aVerwaltung.client.from('materials')
-      .update({ name: 'Kupferrohr 15 mm', unit: 'lfm', verkaufspreis: 10.5 }).eq('id', artikel);
+      .update({ name: 'Kupferrohr 15 mm', verkaufspreis: 10.5 }).eq('id', artikel);
     expect(error).toBeNull();
+    /*
+      DIE EINHEIT EINES ARTIKELS MIT BESTAND (M-3, E-F15, 30.11.2026): bis
+      hierher schrieb diese Prüfung „lfm“ direkt an einen Artikel mit 95 m
+      im Lager — genau der stille Wechsel, den M-3 abweist. Die Verwaltung
+      darf ihn weiter, aber über die Rückfrage mit den Zahlen.
+    */
+    const frage = await aVerwaltung.client.rpc('artikel_einheit_aendern', { p_material: artikel, p_einheit: 'lfm' });
+    expect(frage.error).toBeNull();
+    expect((frage.data as { ergebnis: string }).ergebnis).toBe('rueckfrage');
+    const { data, error: bestaetigt } = await aVerwaltung.client.rpc('artikel_einheit_aendern', {
+      p_material: artikel, p_einheit: 'lfm', p_stand: (frage.data as { stand: string }).stand,
+    });
+    expect(bestaetigt).toBeNull();
+    expect((data as { ergebnis: string }).ergebnis).toBe('geaendert');
   });
 
   it('die Verwaltung setzt den Einkaufspreis NICHT', async () => {

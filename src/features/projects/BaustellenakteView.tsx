@@ -21,7 +21,7 @@ import BaustellenScheine, { ScheinZeilen, type AktenScheineStand } from './Baust
 import { listUsers } from '@/lib/db/users';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';
-import { listQuotesForProject } from '@/lib/db/quotes';
+import { ANGEBOTE_JE_BAUSTELLE, listAngenommeneFuerProjekt, listQuotesForProject } from '@/lib/db/quotes';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
 import { angeboteDerBaustelle, pauschalAngebot } from '@/features/invoices/pauschale';
 import { ABRECHNUNGSARTEN, abrechnungKurz } from '@/lib/abrechnung';
@@ -113,6 +113,13 @@ export default function BaustellenakteView() {
   */
   const angeboteSichtbar = user ? canAccess(user.role, '/quotes', company?.modules) : false;
   const [angebote, setAngebote] = useState<WithId<Quote>[]>([]);
+  /*
+    DIE ANGENOMMENEN VOLLSTÄNDIG (Durchsicht 23.11.2026, A-4): Hauptangebot,
+    Herkunft und Pauschalhinweis brauchen alle — in der Liste der Karte
+    (die jüngsten zuerst) fiele gerade das älteste, das Hauptangebot, zuerst
+    heraus.
+  */
+  const [angenommene, setAngenommene] = useState<WithId<Quote>[]>([]);
   // Für die Karte „Angebote“ (E99): lädt, geladen oder nicht geladen — nie dasselbe wie „keines“.
   const [angeboteStand, setAngeboteStand] = useState<'laedt' | 'bereit' | 'fehler'>('laedt');
   // Die Rechnung, deren Fenster offen ist (E99) — wie in der Kundenakte.
@@ -294,8 +301,11 @@ export default function BaustellenakteView() {
     setAngeboteStand('laedt');
     void (async () => {
       try {
-        const q = await listQuotesForProject(companyId, baustellenId);
-        if (!weg) { setAngebote(q); setAngeboteStand('bereit'); }
+        const [q, a] = await Promise.all([
+          listQuotesForProject(companyId, baustellenId),
+          listAngenommeneFuerProjekt(companyId, baustellenId),
+        ]);
+        if (!weg) { setAngebote(q); setAngenommene(a); setAngeboteStand('bereit'); }
       } catch {
         // In der Karte „Angebote“ (E99); oben nicht noch einmal.
         if (!weg) setAngeboteStand('fehler');
@@ -323,7 +333,7 @@ export default function BaustellenakteView() {
       waren das zwei Sprünge. Gefragt wird das Angebot, das die Baustelle
       angelegt hat (kein Nachtrag).
     */
-    const hauptangebot = angebote.find((q) => q.status === 'Angenommen' && !q.nachtrag);
+    const hauptangebot = angenommene.find((q) => !q.nachtrag);
     getEingangZu(companyId, { projectId: baustellenId })
       .then(async (e) => e ?? (hauptangebot ? getEingangZu(companyId, { quoteId: hauptangebot.id }) : null))
       .then((e) => { if (!weg) setAusEingang(e); })
@@ -331,7 +341,7 @@ export default function BaustellenakteView() {
     return () => {
       weg = true;
     };
-  }, [companyId, baustellenId, eingaengeSichtbar, angebote]);
+  }, [companyId, baustellenId, eingaengeSichtbar, angenommene]);
 
   /*
     Der Entwurf folgt der geladenen Baustelle — aber NUR, wenn diese sich
@@ -528,7 +538,7 @@ export default function BaustellenakteView() {
         {ausEingang && <AktenAngabe wort="Herkunft"><Link to={`/eingaenge/${ausEingang.id}`} className="link inline-flex min-h-touch items-center">Aus Eingang {ausEingang.nummer}</Link></AktenAngabe>}
       </AktenAngaben>
       {(b.billingMode === 'Pauschal' || b.billingMode === 'Einheitspreis') &&
-        <PauschalHinweis angebote={angebote} sichtbar={angeboteSichtbar} art={b.billingMode} baustelleId={darfAendern ? b.id : undefined} />}
+        <PauschalHinweis angebote={angenommene} sichtbar={angeboteSichtbar} art={b.billingMode} baustelleId={darfAendern ? b.id : undefined} />}
       {user && <Suspense fallback={<p className="text-fliess text-ink-muted">Stunden werden geladen …</p>}>
         <BaustellenUebersicht companyId={user.companyId} projekt={b} kompakt />
       </Suspense>}
@@ -565,6 +575,10 @@ export default function BaustellenakteView() {
         : <ul className="akten-belege">{angebote.map((q) => <AktenBelegZeile key={q.id} art={q.nachtrag ? 'Nachtrag' : 'Angebot'}
           datum={q.quoteDate} nummer={q.quoteNumber} stand={q.status ? <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand> : null}
           betrag={q.totalNetto} einheit="netto" to={`/quotes/${q.id}`} />)}</ul>}
+      {/* Wie in der Kundenakte (A12): an der Grenze sagt die Karte, wo die älteren stehen (A-4). */}
+      {angeboteStand === 'bereit' && angebote.length >= ANGEBOTE_JE_BAUSTELLE && (
+        <p className="mt-2 text-meta text-ink-muted">Die jüngsten {ANGEBOTE_JE_BAUSTELLE} — ältere findet die Suche in den Angeboten.</p>
+      )}
     </Card>
   ) : null;
   const kundeOrt = <Card title="Kunde und Ort" id="b-daten">
@@ -759,7 +773,7 @@ export default function BaustellenakteView() {
         geaendert={geaendert} speichert={speichert} onSchliessen={() => setBearbeitet(false)} onVerwerfen={() => { setEntwurf(alsEntwurf(b)); setSpeicherFehler(null); }}>
         <StammdatenFormular liegenschaftenAn={liegenschaftenAn} entwurf={entwurf} setEntwurf={setEntwurf} staff={staff} leads={leads} namenDa={namenDa}
           geaendert={geaendert} speichert={speichert} fehler={speicherFehler} onSpeichern={() => void stammdatenSpeichern()}
-          onVerwerfen={() => setEntwurf(alsEntwurf(b))} angebote={angebote} angeboteSichtbar={angeboteSichtbar} />
+          onVerwerfen={() => setEntwurf(alsEntwurf(b))} angebote={angenommene} angeboteSichtbar={angeboteSichtbar} />
       </AktenBearbeiten>}
 
       {nachweisOffen && (
@@ -888,7 +902,7 @@ interface FormularProps {
   fehler: string | null;
   onSpeichern: () => void;
   onVerwerfen: () => void;
-  /** Für den Hinweis, woher der Pauschalpreis kommt (M14). */
+  /** Für den Hinweis, woher der Pauschalpreis kommt (M14) — die angenommenen, vollständig (A-4). */
   angebote: Quote[];
   angeboteSichtbar: boolean;
 }

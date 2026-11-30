@@ -55,6 +55,8 @@ export default function PasswortAendern({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [fertig, setFertig] = useState(false);
+  /** Die Push-Anmeldungen der anderen Geräte ließen sich nicht abmelden (S-2) — dann sagt es die Maske. */
+  const [pushRest, setPushRest] = useState(false);
 
   /*
     ACHT ZEICHEN — dieselbe Untergrenze, die Supabase Auth serverseitig
@@ -79,6 +81,21 @@ export default function PasswortAendern({
     setFehler(null);
     try {
       await passwortSetzen(neu, erstmalig ? undefined : aktuell);
+      /*
+        DIE ANDEREN GERÄTE BEKOMMEN KEINE MELDUNGEN MEHR (S-2, Durchsicht
+        23.11.2026). Der Anmeldedienst beendet ihre Sitzungen; ihre
+        Push-Anmeldungen blieben stehen — das verlorene Telefon zeigte weiter
+        Nachrichten am Sperrbildschirm. Nachgeladen, weil der Push-Teil
+        Firebase mitbringt. Scheitert es, bleibt das Passwort geändert, und
+        die Maske sagt, was zu tun ist.
+      */
+      let rest = false;
+      try {
+        await (await import('@/lib/push')).nachPasswortwechsel();
+      } catch {
+        rest = true;
+      }
+      setPushRest(rest);
       setAktuell('');
       setNeu('');
       setWieder('');
@@ -171,6 +188,7 @@ export default function PasswortAendern({
         {fertig && (
           <p className="text-fliess font-normal text-ink" role="status">
             Das Passwort ist gesetzt.
+            {pushRest && ' Meldungen auf anderen Geräten ließen sich nicht abmelden — bitte „Auf allen Geräten abmelden“ verwenden.'}
           </p>
         )}
 

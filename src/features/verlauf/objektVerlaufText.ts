@@ -206,6 +206,8 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['datum', 'Datum', datum],
     ['betrag', 'Betrag', geld],
     ['art', 'Art', text],
+    // Paket 4 (G-4): bei Mahnkosten, wie das Geld kam (Bar, Karte …) — bestimmt das Geldkonto im Zahlungsstapel.
+    ['geldweg', 'Bezahlt per', text],
     ['hinweis', 'Hinweis', text],
   ],
   wartung: [

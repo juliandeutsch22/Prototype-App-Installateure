@@ -204,6 +204,37 @@ export interface Abwesenheit {
   zeiten: string | null;
 }
 
+/** Wie weit `meine_abwesenheit` auf einmal antwortet — darüber ein Fehler (P-2). */
+const EIGENE_TAGE_JE_ABFRAGE = 400;
+
+/**
+ * DIE EIGENE ABWESENHEIT — unabhängig von „Wochenplan für alle“, mit Grund
+ * und über den ganzen gezeigten Zeitraum (Durchsicht 23.11.2026, P-2).
+ *
+ * „Mein Einsatzplan“ fragte dafür `wochenplan_abwesend`: ohne den Schalter
+ * bekam der Monteur nichts, und über 62 Tage eine leere Menge — die Liste
+ * zeigte dann Einsätze an genehmigten Urlaubstagen. `meine_abwesenheit`
+ * antwortet bis 400 Tage; ein längerer Zeitraum wird in Stücken gefragt,
+ * damit auch ein Einsatz in 14 Monaten seine Abwesenheit sieht.
+ */
+export async function meineAbwesenheit(vonIso: string, bisIso: string): Promise<Abwesenheit[]> {
+  const tag = (iso: string, plus: number) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + plus);
+    return d.toISOString().slice(0, 10);
+  };
+  const raus: Abwesenheit[] = [];
+  for (let von = vonIso; von <= bisIso; von = tag(von, EIGENE_TAGE_JE_ABFRAGE + 1)) {
+    const bis = tag(von, EIGENE_TAGE_JE_ABFRAGE) < bisIso ? tag(von, EIGENE_TAGE_JE_ABFRAGE) : bisIso;
+    const { data, error } = await derClient().rpc('meine_abwesenheit', { p_von: von, p_bis: bis });
+    if (error) throw new Error(error.message);
+    for (const z of (data ?? []) as { user_id: string; von: string; bis: string; grund: string | null; zeiten: string | null }[]) {
+      raus.push({ userId: z.user_id, von: z.von, bis: z.bis, grund: z.grund ?? null, zeiten: z.zeiten ?? null });
+    }
+  }
+  return raus;
+}
+
 /**
  * Wer in diesem Zeitraum abwesend ist — für den Wochenplan.
  *

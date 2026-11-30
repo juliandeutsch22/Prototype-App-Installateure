@@ -83,6 +83,10 @@ const ZUSATZ: Record<string, (betrieb: string) => Record<string, unknown>> = {
   // F13: die Kennung einer Bankbewegung ist eine Prüfsumme (64 Hex), je Betrieb eindeutig.
   // F16: ein bis drei Empfänger und die Prüfsumme des Anhangs haben eine Form; gelesen wie die Rechnung.
   beleg_versand: () => ({ art: 'rechnung', an: '{kunde@mt.test}', anhang_sha256: 'a'.repeat(64) }),
+  // K-4: die AGB-Datei hat eine Prüfsumme (je Betrieb eindeutig) und eine Größe von mindestens fünf Bytes.
+  annahme_agb_dateien: (b) => ({ sha256: (b === A ? 'c' : 'd').repeat(64), bytes: 9, inhalt: '\\x255044462d312e34' }),
+  // K-6: die Vorgänge eines Klärfalls sind eine Liste.
+  schein_klaerfaelle: () => ({ vorgaenge: '[]' }),
   bank_buchungen: () => ({ kennung: Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, '0')).join('') }),
 };
 
@@ -162,19 +166,28 @@ const SPITZE = ['betrieb_kostensaetze', 'datanorm_laeufe', 'datanorm_zeilen', 'k
 */
 const EINKAUF = ['einkauf_posten', 'lieferantenartikel'];
 
+/*
+  K-6 (Kanzlei-Recherche 29.11.2026): das Klärfach nicht angekommener Scheine
+  liest, wer Scheine verrechnet (Buchhaltung) und wer jeden Schein schreiben
+  darf (Führung); den eigenen Fall auch, wer ihn gemeldet hat
+  (`scheinKlaerfach.test.ts`).
+*/
+const KLAERFACH = ['schein_klaerfaelle'];
+
 const LESBAR: Record<string, string[]> = {
   Mitarbeiter: [...FUER_ALLE].sort(),
   Verwaltung: [...FUER_ALLE, ...BUERO, ...EINKAUF, 'termine'].sort(),
   /*
     Die Annahme-Links (M02a) liest, wer die Angebote liest (`angebot_links_lesen`
-    wie `quotes_lesen`, ohne den Support).
+    wie `quotes_lesen`, ohne den Support) — ebenso die AGB-Dateien dazu (K-4,
+    ohne den Inhalt, der geht nur über `annahme_agb_datei`).
   */
-  Buchhaltung: [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, 'angebot_links', 'quote_lines', 'quotes'].sort(),
+  Buchhaltung: [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, ...KLAERFACH, 'angebot_links', 'annahme_agb_dateien', 'quote_lines', 'quotes'].sort(),
   // Wie die Leitung, aber ohne Lohn, Zeiten anderer und Rechnungen; Urlaub und
   // Anfangsstände der Zeitkonten für die Planung.
-  Projektleiter: [...FUER_ALLE, ...BUERO, ...EINKAUF, 'angebot_links', 'quote_lines', 'quotes', 'termine', 'vacations', 'zeitkonto_anfang'].sort(),
-  'Geschäftsführung': [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, ...SPITZE, ...EINKAUF, 'angebot_links', 'quote_lines', 'quotes', 'termine'].sort(),
-  Administrator: [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, ...SPITZE, ...EINKAUF, 'angebot_links', 'quote_lines', 'quotes', 'termine'].sort(),
+  Projektleiter: [...FUER_ALLE, ...BUERO, ...EINKAUF, ...KLAERFACH, 'angebot_links', 'annahme_agb_dateien', 'quote_lines', 'quotes', 'termine', 'vacations', 'zeitkonto_anfang'].sort(),
+  'Geschäftsführung': [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, ...SPITZE, ...EINKAUF, ...KLAERFACH, 'angebot_links', 'annahme_agb_dateien', 'quote_lines', 'quotes', 'termine'].sort(),
+  Administrator: [...FUER_ALLE, ...BUERO, ...LOHN_UND_RECHNUNG, ...SPITZE, ...EINKAUF, ...KLAERFACH, 'angebot_links', 'annahme_agb_dateien', 'quote_lines', 'quotes', 'termine'].sort(),
 };
 
 /** Tabellen, die Betrieb B nicht über `company_id` tragen, sondern anders zugeordnet sind. */

@@ -3,7 +3,7 @@ import { useAktualisierungsRunde } from '@/lib/aktualisieren';
 import { useAuth } from '@/app/AuthContext';
 import { listProjectsByNumbers, listProjectsForEmployee } from '@/lib/db/projects';
 import { listUpcomingAssignments } from '@/lib/db/assignments';
-import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
+import { meineAbwesenheit, type Abwesenheit } from '@/lib/db/vacations';
 import { ganztagsWeg } from '@/features/assignments/besetzung';
 import { todayStr, fmtStunden } from '@/lib/time';
 import type { Project } from '@/types';
@@ -27,12 +27,6 @@ function fmt(d?: string): string {
     month: '2-digit',
     year: 'numeric',
   });
-}
-
-/** Ein ISO-Datum n Tage später. */
-function tageSpaeter(iso: string, n: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n, 12)).toISOString().slice(0, 10);
 }
 
 /**
@@ -75,13 +69,21 @@ export default function MyProjectsView() {
     const heute = todayStr();
     Promise.all([
       listProjectsForEmployee(user.companyId, user.uid),
-      listUpcomingAssignments(user.companyId, user.uid, heute, 200),
-      // Wie im Einsatzplan: höchstens 62 Tage voraus; ohne Abwesenheiten bleibt alles, wie es war.
-      Promise.resolve()
-        .then(() => listAbwesendInRange(heute, tageSpaeter(heute, 62)))
-        .catch(() => [] as Abwesenheit[]),
+      /*
+        Wie im Einsatzplan: die EIGENE Abwesenheit bis zum spätesten Einsatz
+        (P-2, Durchsicht 23.11.2026) — bisher höchstens 62 Tage über den
+        Wochenplan, und ohne „Wochenplan für alle“ gar nicht. Ohne
+        Abwesenheiten bleibt alles, wie es war.
+      */
+      listUpcomingAssignments(user.companyId, user.uid, heute, 200).then(async (einsaetze) => {
+        const bis = einsaetze.reduce((m, a) => (a.date > m ? a.date : m), heute);
+        const abwesend = await Promise.resolve()
+          .then(() => meineAbwesenheit(heute, bis))
+          .catch(() => [] as Abwesenheit[]);
+        return [einsaetze, abwesend] as const;
+      }),
     ])
-      .then(async ([team, einsaetze, abwesend]) => {
+      .then(async ([team, [einsaetze, abwesend]]) => {
         const naechster = new Map<string, string>();
         const weg = new Map<string, string>();
         for (const a of [...einsaetze].sort((x, y) => x.date.localeCompare(y.date))) {

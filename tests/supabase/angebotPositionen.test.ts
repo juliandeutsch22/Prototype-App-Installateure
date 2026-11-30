@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as angebote from '@/lib/db/pg/quotes';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import type { Quote } from '@/types';
 
@@ -93,20 +94,19 @@ describe('Angebot speichern und lesen', () => {
 });
 
 describe('Rechnung mit Titel, Text und Rabatt', () => {
-  let nummer = 8000;
-  const kopf = (positions: NonNullable<Parameters<typeof rechnungen.createInvoice>[1]['positions']>) => {
-    nummer += 1;
+  // Ohne Nummer: seit N-G-1 zieht sie die Datenbank (`rechnung_ausstellen`).
+  const kopf = (positions: NonNullable<rechnungen.NewInvoice['positions']>) => {
     return {
-      invoiceNumber: `RE-${JAHR}-${nummer}`, projectNumber: 'B-900', customerName: 'Familie Huber',
+      projectNumber: 'B-900', customerName: 'Familie Huber',
       address: 'Hauptplatz 1, 8200 Gleisdorf',
       invoiceDate: `${JAHR}-04-30`, leistungVon: `${JAHR}-04-30`, leistungBis: `${JAHR}-04-30`, dueDate: `${JAHR}-05-14`,
       totalNetto: 180, totalVat: 36, totalBrutto: 216, vatRate: 0.2, paymentStatus: 'Offen' as const,
       positions,
-    } as Parameters<typeof rechnungen.createInvoice>[1];
+    } as Omit<rechnungen.NewInvoice, 'invoiceNumber'>;
   };
 
   it('speichert und liest Art und Rabatt wie das Angebot', async () => {
-    const id = await rechnungen.createInvoice(A, kopf([
+    const id = await rechnungAnlegen(A, kopf([
       { art: 'titel', label: 'Bad', qty: 0, unit: '', unitPrice: 0, netto: 0 },
       { label: 'Waschtisch', qty: 2, unit: 'Stk', unitPrice: 100, netto: 180, rabattProzent: 10 },
       { art: 'text', label: 'Fliesen bauseits', qty: 0, unit: '', unitPrice: 0, netto: 0 },
@@ -121,7 +121,7 @@ describe('Rechnung mit Titel, Text und Rabatt', () => {
 
   it('Gegenprobe: ein Text mit Betrag wird abgewiesen, und es entsteht keine Rechnung', async () => {
     const vorher = (await rechnungen.listInvoicesInRange(A, `${JAHR}-01-01`, `${JAHR}-12-31`)).length;
-    await expect(rechnungen.createInvoice(A, kopf([
+    await expect(rechnungAnlegen(A, kopf([
       { label: 'Waschtisch', qty: 2, unit: 'Stk', unitPrice: 90, netto: 180 },
       { art: 'text', label: 'Hinweis', qty: 1, unit: '', unitPrice: 5, netto: 5 },
     ]))).rejects.toThrow(/invoice_lines_ohne_preis/);

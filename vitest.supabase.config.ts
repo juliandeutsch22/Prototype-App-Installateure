@@ -7,6 +7,17 @@ import path from 'node:path';
  * einen, der von der Umgebung abhängt — und dann schaltet ihn irgendwann
  * jemand ab.
  */
+/*
+  WIENER ZEIT AUCH HIER (29.11.2026). Die Datenbank rechnet „heute“ in
+  Europe/Vienna, die Prüfungen mit der Zeitzone des Rechners. Zwischen 23 und
+  24 Uhr UTC lagen die beiden einen Tag auseinander, und eine Prüfung wie
+  `zeitkontoSaldo` „ein Eintrag ab heute“ wurde rot, ohne dass etwas kaputt
+  war (in der Durchsicht vom 23.11.2026 um 0:10 Uhr gesehen). `npm test` setzt
+  die Zeitzone im Skript; hier steht sie in der Konfiguration, damit der
+  Aufruf aus `CLAUDE.md` und der in der CI dieselbe Zeit haben.
+*/
+process.env.TZ = 'Europe/Vienna';
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -32,6 +43,8 @@ export default defineConfig({
     },
     // Leert die lokale Datenbank vor dem Lauf — siehe tests/supabase/aufraeumen.ts.
     globalSetup: ['tests/supabase/aufraeumen.ts'],
+    // Keine Verbindung zweimal — warum: `tests/supabase/verbindung.ts`.
+    setupFiles: ['tests/supabase/verbindung.ts'],
     environment: 'node',
     /*
       DIE ANMELDUNG BRAUCHT EINEN BROWSER. Sie legt die Sitzung im

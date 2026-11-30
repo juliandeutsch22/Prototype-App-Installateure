@@ -275,3 +275,138 @@ describe('Abbuchungen', () => {
     expect(zuordnungFehler({ betrag: 40 }, [{ rechnungId: 'r1', betrag: 0, skonto: 0, mahnkosten: 0, rueckzahlung: 10 }])).toMatch(/Abbuchung/);
   });
 });
+
+/*
+  G-1 (Durchsicht 23.11.2026): ein Datum oder eine fremde Kennung aus Jahr und
+  vierstelliger Zahl im Zweck („20261015-000123“, „AN-2026-1112“) sah aus wie
+  eine Rechnungsnummer ohne Vorsatz und wählte die Rechnung eines fremden
+  Kunden vor. Hauptregel: ein Treffer ohne Buchstaben-Vorsatz ist nur
+  vorgewählt, wenn der Betrag passt; die achtstellige Folge ohne Trenner,
+  die ein gültiges Datum ist, zählt nicht als Nummer.
+*/
+describe('G-1: Nummer ohne Vorsatz, Datum und fremde Kennung im Zweck', () => {
+  const huber = rechnung(15, { id: 'huber', invoiceNumber: 'RE-2026-1015', customerName: 'Huber GmbH', totalBrutto: 1200 });
+  const maier = rechnung(20, { id: 'maier', invoiceNumber: 'RE-2026-1100', customerName: 'Maier Anna', totalBrutto: 480 });
+
+  it('Datum als Referenz der Banksoftware: nicht vorgewählt auf die fremde Rechnung, sondern Betrag und Name zum Prüfen', () => {
+    const [v] = abgleichen([buchung(480, 'Rechnung Bad 20261015-000123', { name: 'Anna Maier' })], [huber, maier]);
+    expect(v.stufe).toBe('pruefen');
+    expect(v.teile).toEqual([{ rechnungId: 'maier', betrag: 480, skonto: 0, mahnkosten: 0 }]);
+  });
+
+  it('der Fall des Prüfers: „Heizungsservice 20261112-004711“ geht zum Prüfen an Steiner, nicht vorgewählt an Gruber', () => {
+    const gruber = rechnung(1, { id: 'gruber', invoiceNumber: 'RE-2026-1112', customerName: 'Gruber', totalBrutto: 3600 });
+    const steiner = rechnung(2, { id: 'steiner', invoiceNumber: 'RE-2026-1140', customerName: 'Steiner', totalBrutto: 750 });
+    const [v] = abgleichen([buchung(750, 'Heizungsservice 20261112-004711', { name: 'Petra Steiner' })], [gruber, steiner]);
+    expect(v).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'steiner', betrag: 750 }] });
+  });
+
+  it('eine Angebotsnummer mit Teilbetrag wählt nichts vor', () => {
+    const gruber = rechnung(1, { id: 'gruber', invoiceNumber: 'RE-2026-1112', customerName: 'Gruber', totalBrutto: 3600 });
+    const [v] = abgleichen([buchung(500, 'Anzahlung laut AN-2026-1112', { name: 'Unbekannt' })], [gruber]);
+    expect(v.stufe).toBe('pruefen');
+    expect(v.teile).toEqual([{ rechnungId: 'gruber', betrag: 500, skonto: 0, mahnkosten: 0 }]);
+    expect(v.hinweise.join(' ')).toMatch(/ohne Vorsatz/);
+  });
+
+  it('eine Angebotsnummer, deren Betrag zu einer anderen Rechnung passt: diese zum Prüfen', () => {
+    const gruber = rechnung(1, { id: 'gruber', invoiceNumber: 'RE-2026-1112', customerName: 'Gruber', totalBrutto: 3600 });
+    const steiner = rechnung(2, { id: 'steiner', invoiceNumber: 'RE-2026-1140', customerName: 'Steiner', totalBrutto: 750 });
+    const [v] = abgleichen([buchung(750, 'Anzahlung laut AN-2026-1112', { name: 'Petra Steiner' })], [gruber, steiner]);
+    expect(v).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'steiner', betrag: 750 }] });
+  });
+
+  it('40 € Mahnkosten mit fremder Kennung auf eine fremde, bezahlte Rechnung: nicht vorgewählt', () => {
+    const bezahlt = rechnung(1, {
+      id: 'b', invoiceNumber: 'RE-2026-1112', bezahltBetrag: 120, paymentStatus: 'Bezahlt', mahnstufe: 1, mahnforderung: 40,
+    });
+    const [v] = abgleichen([buchung(40, 'Auftrag AN-2026-1112')], [bezahlt]);
+    expect(v.stufe).toBe('pruefen');
+  });
+
+  it('dasselbe mit Datum-Referenz: kein Treffer über die Nummer mehr', () => {
+    const bezahlt = rechnung(1, {
+      id: 'b', invoiceNumber: 'RE-2026-1112', bezahltBetrag: 120, paymentStatus: 'Bezahlt', mahnstufe: 1, mahnforderung: 40,
+    });
+    const [v] = abgleichen([buchung(40, 'Heizungsservice 20261112-004711')], [bezahlt]);
+    expect(v.stufe).toBe('offen');
+  });
+
+  it('bleibt gleich: 40 € Mahnkosten mit der Nummer samt Vorsatz auf die bezahlte Rechnung — vorgewählt', () => {
+    const bezahlt = rechnung(1, {
+      id: 'b', invoiceNumber: 'RE-2026-1112', bezahltBetrag: 120, paymentStatus: 'Bezahlt', mahnstufe: 1, mahnforderung: 40,
+    });
+    const [v] = abgleichen([buchung(40, 'Mahnung RE-2026-1112')], [bezahlt]);
+    expect(v).toMatchObject({ stufe: 'passt', teile: [{ rechnungId: 'b', betrag: 0, mahnkosten: 40 }] });
+  });
+
+  it('Datum als achtstellige Folge ohne Trenner ist keine Nummer; mit Trenner oder ohne gültiges Datum schon', () => {
+    expect(nummerImText('RE-2026-1112', 'Heizungsservice 20261112-004711')).toBe(0);
+    expect(nummerImText('RE-2026-1112', 'Zahlung vom 20261112')).toBe(0);
+    expect(nummerImText('2026-1112', 'Heizungsservice 20261112-004711')).toBe(0);
+    // Gleich bleibt: mit Trenner, mit Vorsatz, kein Kalendertag.
+    expect(nummerImText('2026-1112', 'Rechnung 2026-1112')).toBe(2);
+    expect(nummerImText('RE-2026-1112', 'Rechnung 2026-1112')).toBe(1);
+    expect(nummerImText('RE-2026-1112', 'RE20261112')).toBe(2);
+    expect(nummerImText('RE-2026-1312', 'Zahlung 20261312')).toBe(1);
+    expect(nummerImText('RE-2026-1131', 'Zahlung 20261131')).toBe(1);
+    expect(nummerImText('RE-2026-1112', 'Ref 20261112-1 und 2026 1112')).toBe(1);
+  });
+
+  it('bleibt gleich: Betrieb ohne Vorsatz, Zweck wie am Beleg, passender Betrag — vorgewählt', () => {
+    const r = rechnung(1, { invoiceNumber: '2026-1112' });
+    const [a] = abgleichen([buchung(120, 'Verwendungszweck: 2026-1112 / B-2026-0007')], [r]);
+    expect(a).toMatchObject({ stufe: 'passt', teile: [{ rechnungId: 'r1', betrag: 120 }] });
+  });
+
+  it('bleibt gleich: Betrieb mit Vorsatz, „2026-1015“ mit Trenner und passendem Betrag — vorgewählt', () => {
+    const [v] = abgleichen([buchung(1200, 'Rechnung 2026-1015')], [huber, maier]);
+    expect(v).toMatchObject({ stufe: 'passt', teile: [{ rechnungId: 'huber', betrag: 1200 }] });
+  });
+
+  it('bleibt gleich: ohne Vorsatz mit Skonto, ohne Rücklass oder samt Mahnkosten — vorgewählt', () => {
+    const skonto = rechnung(1, { skontoProzent: 2, skontoBis: '2026-11-14' });
+    const ruecklass = rechnung(2, { totalBrutto: 1000, ruecklassBetrag: 50 });
+    const gemahnt = rechnung(3, { mahnstufe: 2, mahnforderung: 13.16, paymentStatus: 'Überfällig' });
+    const [a, b, c] = abgleichen(
+      [buchung(117.6, 'Zahlung 2026 1001'), buchung(950, '2026/1002'), buchung(133.16, '2026-1003')],
+      [skonto, ruecklass, gemahnt],
+    );
+    expect(a).toMatchObject({ stufe: 'passt', teile: [{ betrag: 117.6, skonto: 2.4 }] });
+    expect(b).toMatchObject({ stufe: 'passt', teile: [{ betrag: 950 }] });
+    expect(c).toMatchObject({ stufe: 'passt', teile: [{ betrag: 120, mahnkosten: 13.16 }] });
+  });
+
+  it('bleibt gleich: mit Vorsatz bleibt die Teilzahlung vorgewählt', () => {
+    const [v] = abgleichen([buchung(50, 'RE-2026-1015')], [huber]);
+    expect(v.stufe).toBe('passt');
+  });
+
+  it('benannte Folge: ohne Vorsatz ist eine Teilzahlung nicht mehr vorgewählt — auch beim Betrieb ohne Vorsatz', () => {
+    const [a] = abgleichen([buchung(50, 'Rechnung 2026-1015')], [huber]);
+    expect(a).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'huber', betrag: 50 }] });
+    const [b] = abgleichen([buchung(50, '2026-1112')], [rechnung(1, { invoiceNumber: '2026-1112' })]);
+    expect(b).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'r1', betrag: 50 }] });
+  });
+
+  it('benannte Folge: „20261015“ ohne Trenner fällt von vorgewählt auf „bitte prüfen“', () => {
+    const [v] = abgleichen([buchung(1200, 'Rechnung 20261015', { name: 'Huber GmbH' })], [huber, maier]);
+    expect(v).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'huber', betrag: 1200 }] });
+  });
+
+  it('Abbuchung an einen Lieferanten mit Datum-Referenz ist „fremd“, nicht „offen“', () => {
+    const [v] = abgleichen(
+      [buchung(830, 'Lieferung 20261001-121500', { ausgang: true, name: 'Großhandel' })],
+      [rechnung(1, { invoiceNumber: 'RE-2026-1001' })],
+    );
+    expect(v.stufe).toBe('fremd');
+  });
+
+  it('Teil eines Guthabens über die Nummer ohne Vorsatz: prüfen; das ganze Guthaben: vorgewählt', () => {
+    const r = rechnung(1, { bezahltBetrag: 150, paymentStatus: 'Überzahlt' });
+    const [a] = abgleichen([buchung(10, 'Rückzahlung 2026-1001', { ausgang: true })], [r]);
+    expect(a.stufe).toBe('pruefen');
+    const [b] = abgleichen([buchung(30, 'Rückzahlung 2026-1001', { ausgang: true })], [r]);
+    expect(b.stufe).toBe('passt');
+  });
+});

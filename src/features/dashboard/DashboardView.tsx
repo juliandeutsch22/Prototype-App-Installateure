@@ -43,6 +43,7 @@ import { BEREICH_ARBEITSTAG, BEREICH_TAG, angeboteneThemen, ausgeblendet, gelten
 import { grundpfad, ZIEL } from './start/ziele';
 import {
   annahmenUeberLink,
+  widerrufeUeberLink,
   buchhaltung,
   eingaenge,
   nachrichtenStart,
@@ -191,6 +192,9 @@ export default function DashboardView() {
       }
       if (isGF(user.role) && onlineAnnahmeAn) {
         bloecke.push(['Angebote über den Annahme-Link', () => annahmenUeberLink()]);
+      } else if (user.role === 'Buchhaltung' && onlineAnnahmeAn) {
+        // K-4: Widerrufe sieht auch, wer Angebote liest und abrechnet.
+        bloecke.push(['Widerrufe über den Annahme-Link', () => widerrufeUeberLink()]);
       }
       /*
         V9: wer keine Rechnungen schreibt, aber Scheine prüft und ablegt
@@ -307,6 +311,8 @@ export default function DashboardView() {
           heute={heute}
           abwesend={data.abwesendHeute ?? []}
           tag={data.heuteBetrieb ?? []}
+          abwesenheitUnklar={!!data.abwesenheitUnklar}
+          onErneut={() => void abfrage.refetch()}
           vorschau={user ? {
             betrieb: user.companyId,
             projekte: data.projekte ?? [],
