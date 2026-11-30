@@ -170,3 +170,22 @@ export function werktageVoraus(wochenVoraus: number): { mo: string; di: string; 
     montag.setDate(montag.getDate() + 7);
   }
 }
+
+/**
+ * DER MONAT MIT HEUTE (30.11.2026). „Monat“ zeigt den Monat, in dem der
+ * Donnerstag der gezeigten Woche liegt — wie die KW (`zeitraumWechseln` in
+ * `Einsatzplanung.tsx`). An den letzten oder ersten Tagen eines Monats ist das
+ * der Nachbarmonat, und „heute“ fehlt im Raster (am Mo 30.11.2026: Dezember).
+ * Ein Weg, der „heute“ im Monat braucht, rechnet deshalb selbst aus, ob das so
+ * ist, und geht dann über „Zurück zu diesem Monat“ — ohne zu raten, ob der
+ * Knopf schon gezeichnet ist (vorher fragte `termine.spec` sofort danach und
+ * fand ihn an solchen Tagen nicht).
+ */
+export async function monatMitHeute(page: Page, jetzt = new Date()): Promise<void> {
+  const heute = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(jetzt);
+  const d = new Date(`${heute}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3); // Donnerstag dieser Woche
+  if (d.toISOString().slice(0, 7) !== heute.slice(0, 7)) {
+    await page.getByRole('button', { name: 'Zurück zu diesem Monat' }).click({ timeout: 15_000 });
+  }
+}
