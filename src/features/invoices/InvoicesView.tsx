@@ -65,9 +65,6 @@ import {
   TEXTE,
   FRIST_TAGE,
   verzugszinsen,
-  zinssatzText,
-  mahnforderungRechnen,
-  mahnkosten,
   type Mahnstufe,
 } from './mahnung';
 import { postenNeuLaden } from '@/app/offenePosten';
@@ -115,6 +112,7 @@ import IconButton from '@/components/IconButton';
 import WachsendesTextfeld from '@/components/WachsendesTextfeld';
 import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
+import { MahnenFenster, MahnlaufKarte } from './Mahnen';
 import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
 import { mitBeleg } from './mitBeleg';
 /*
@@ -3911,116 +3909,14 @@ export default function InvoicesView() {
       )}
 
       {zeigtMahnlauf && (
-        <Card
-          id="mahnlauf"
-          title={`Mahnlauf (${lauf.zeilen.length})`}
-          hint={
-            'Was heute gemahnt werden kann — die weit fortgeschrittenen Forderungen oben, denn ' +
-            'eine Rechnung vor der letzten Mahnung ist dringender als eine, die gerade erst die ' +
-            'Frist überschritten hat. Verschickt wird einzeln: jede Mahnung erzeugt ihren Beleg ' +
-            'und wird an der Rechnung festgehalten. Ab der ersten Mahnung nach der Erinnerung ' +
-            'stehen Verzugszinsen und Spesen je Kundenart auf dem Beleg; an Unternehmer nur mit ' +
-            'dem Basiszinssatz des laufenden Halbjahres — fehlt er, sagt es der Dialog.'
-          }
-          buendig
-          klappe={{
-            offen: arbeitOffen.mahnlauf,
-            onUmschalten: () => arbeitUmschalten('mahnlauf'),
-            /*
-              Zugeklappt bleibt stehen, was zählt: wie viel offen ist — und
-              dass Forderungen nach der dritten Mahnung eine Entscheidung
-              brauchen. Die dürfen nicht unsichtbar werden (siehe unten).
-            */
-            kurz: (
-              <p className={arbeitOffen.mahnlauf ? 'rechnungen-summe' : 'rechnungen-summe rechnungen-summe-allein'}>
-                {lauf.zeilen.length > 0 ? (
-                  <>
-                    <strong>{euro(lauf.summeOffen)}</strong> offen
-                    {lauf.summeSpesen > 0 ? ` · ${euro(lauf.summeSpesen)} Mahnspesen` : ''}
-                  </>
-                ) : 'Heute ist nichts zu mahnen.'}
-                {!arbeitOffen.mahnlauf && lauf.ausgereizt.length > 0 && (
-                  <>
-                    {' · '}
-                    <Warnung stufe="achtung">
-                      {lauf.ausgereizt.length}{' '}
-                      {lauf.ausgereizt.length === 1 ? 'Forderung braucht' : 'Forderungen brauchen'} eine Entscheidung
-                    </Warnung>
-                  </>
-                )}
-              </p>
-            ),
-          }}
-        >
-          {lauf.zeilen.length > 0 && (
-            <>
-              <GekuerzteListe
-                eintraege={lauf.zeilen}
-                zeile={(z) => (
-                  <ListRow
-                    key={z.rechnung.id}
-                    title={
-                      <>
-                        {/* Das Leerzeichen trennt Name und Stufe: im Knopf der
-                            antippbaren Zeile greift der Abstand der Titelzeile nicht. */}
-                        <span>{z.rechnung.customerName}</span>{' '}
-                        {/* Die dritte Mahnung ist die letzte, die die App
-                            schreibt — danach braucht es eine Entscheidung. */}
-                        <Warnung stufe={z.stufe === 3 ? 'dringend' : 'achtung'}>
-                          {TEXTE[z.stufe].titel}
-                        </Warnung>
-                      </>
-                    }
-                    subtitle={
-                      <span>
-                        {z.rechnung.invoiceNumber} · {euro(z.offen)}
-                        {/* Teilzahlungen sichtbar machen: „600 von 1.000" sagt,
-                            warum hier eine andere Zahl steht als in der Liste. */}
-                        {z.offen !== z.rechnung.totalBrutto
-                          ? ` von ${euro(z.rechnung.totalBrutto)}`
-                          : ''}{' '}
-                        · {z.tageUeberfaellig} Tage überfällig
-                        {z.spesen > 0 ? ` · ${euro(z.spesen)} Spesen` : ''}
-                        {/* Runde 3, M10: schon im Lauf sichtbar, was das Mahnen aufhält. */}
-                        {kundenartFehlt(kundeDerRechnung(z.rechnung), z.rechnung.customerVatId)
-                          ? ' · Kundenart fehlt'
-                          : ''}
-                      </span>
-                    }
-                    /* Die Zeile öffnet die Rechnung wie in der Liste — wer mahnt, will oft vorher sehen, was drauf steht. */
-                    onOeffnen={() => setDetailFuer(z.rechnung as WithId<Invoice>)}
-                  >
-                    <Button variant="secondary" onClick={() => mahnenOeffnen(z.rechnung as WithId<Invoice>)}>
-                      Mahnen
-                    </Button>
-                  </ListRow>
-                )}
-              />
-            </>
-          )}
-
-          {/*
-            NACH DER DRITTEN MAHNUNG HÖRT DIE APP AUF. Was folgt — Anwalt,
-            Inkasso oder abschreiben — entscheidet ein Mensch. Fielen diese
-            Rechnungen stillschweigend aus dem Lauf, wären ausgerechnet die
-            ältesten Forderungen die unsichtbarsten.
-          */}
-          {lauf.ausgereizt.length > 0 && (
-            <div className="rechnungen-fuss">
-              <Hinweiszeile stufe="warn">
-                <p>
-                  <strong>
-                    {lauf.ausgereizt.length}{' '}
-                    {lauf.ausgereizt.length === 1 ? 'Forderung' : 'Forderungen'} braucht eine
-                    Entscheidung:
-                  </strong>{' '}
-                  {lauf.ausgereizt.map((i) => `${i.invoiceNumber} (${i.customerName})`).join(', ')}. Die
-                  dritte Mahnung ist verschickt — was jetzt folgt, entscheidet der Betrieb.
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-        </Card>
+        <MahnlaufKarte
+          lauf={lauf}
+          arbeitOffen={arbeitOffen}
+          arbeitUmschalten={arbeitUmschalten}
+          kundeDerRechnung={kundeDerRechnung}
+          setDetailFuer={setDetailFuer}
+          mahnenOeffnen={mahnenOeffnen}
+        />
       )}
       </div>}
       </>)}
@@ -6527,104 +6423,18 @@ export default function InvoicesView() {
         </div>
       </ConfirmDialog>
 
-      {/*
-        DIE MAHNUNG MIT ÄNDERBARER FRIST.
-
-        Eine Woche ist der Vorschlag, nicht die Regel: bei einem Stammkunden
-        vor dem Urlaub sind zwei angemessen, bei der dritten Stufe vielleicht
-        drei Tage. Wer die Frist nicht setzen kann, schreibt sie danach von
-        Hand ins Begleitmail — und dann steht auf dem Beleg etwas anderes als
-        im Text.
-
-        NICHT ROT: eine Zahlungserinnerung ist ein normaler Arbeitsschritt und
-        kein Löschen. Wer sich an Rot dafür gewöhnt, übersieht es beim Storno.
-      */}
-      <ConfirmDialog
-        open={!!mahnFuer}
-        title={
-          mahnFuer && naechsteStufe(mahnFuer)
-            ? `${TEXTE[naechsteStufe(mahnFuer)!].titel} — ${mahnFuer.customerName}`
-            : 'Mahnen'
-        }
-        message={
-          mahnFuer
-            ? `${mahnFuer.invoiceNumber} über ${euro(mahnFuer.totalBrutto)}, fällig war ` +
-              `${datumAT(mahnFuer.dueDate)}. Der Beleg wird als PDF erzeugt und heruntergeladen; ` +
-              'versendet wird er von dir.'
-            : undefined
-        }
-        confirmLabel="Erzeugen"
-        confirmTone="primary"
-        onCancel={() => setMahnFuer(null)}
-        onConfirm={async () => {
-          if (mahnFuer) await mahnen(mahnFuer, mahnFrist);
-        }}
-      >
-        {mahnFuer && kundenartFehlt(kundeDerRechnung(mahnFuer), mahnFuer.customerVatId) && (
-          <p className="mb-3 text-meta text-danger" role="alert">
-            Für {kundeDerRechnung(mahnFuer)!.name} ist keine Kundenart hinterlegt. Sie entscheidet über
-            Verzugszinsen und Mahnspesen — bitte zuerst{' '}
-            <Link to={`/customers/${kundeDerRechnung(mahnFuer)!.id}`} className="link-hinweis-weiter">
-              in der Kundenakte festlegen
-            </Link>
-            .
-          </p>
-        )}
-        <InputField
-          id="mahnfrist"
-          label="Neue Frist"
-          type="date"
-          value={mahnFrist}
-          onChange={(e) => setMahnFrist(e.target.value)}
-        />
-        {mahnFuer && naechsteStufe(mahnFuer) && (() => {
-          const grundlage = mahnGrundlage?.fuer === mahnFuer.id ? mahnGrundlage : null;
-          const stufe = naechsteStufe(mahnFuer)!;
-          const z = zinsenFuer(mahnFuer, stufe, todayStr(), grundlage?.zahlungen);
-          /*
-            DIE MAHNKOSTEN WIE AUF DEM SCHREIBEN (G3): frühere Schreiben, diese
-            Stufe, Zinsen — und was davon schon bezahlt ist.
-          */
-          const k = mahnkosten(stufe, company?.rates, istUnternehmer(mahnFuer));
-          const mk = grundlage ? mahnforderungRechnen({
-            kosten: k.spesen + k.pauschale,
-            frueher: grundlage.frueher,
-            zinsen: z.art === 'berechnet' ? z.betrag : 0,
-            bezahlt: grundlage.zahlungen.filter((x) => x.art === 'Mahnkosten').reduce((s, x) => s + x.betrag, 0),
-          }) : null;
-          const kostenZeile = mk && (mk.kostenFrueher > 0 || mk.bezahlt > 0) && (
-            <p className="mt-3 text-meta text-ink-muted">
-              Mahnkosten bis heute {euro(mk.forderung)}
-              {mk.kostenFrueher > 0 ? `, davon ${euro(mk.kostenFrueher)} aus früheren Schreiben` : ''}
-              {mk.bezahlt > 0 ? `; bezahlt sind ${euro(mk.bezahlt)}` : ''} — das Schreiben fordert
-              noch {euro(mk.offen)}.
-            </p>
-          );
-          if (z.art === 'berechnet') {
-            return (
-              <>
-                <p className="mt-3 text-meta text-ink-muted">
-                  Verzugszinsen {euro(z.betrag)} ({zinssatzText(z, datumAT)}, {z.tage} Tage
-                  {z.ab ? ` ab ${datumAT(z.ab)}` : ''}, {z.grundlage}) stehen auf dem
-                  Beleg.{z.ab ? ' Für die Zeit davor ist kein Basiszinssatz eingetragen.' : ''}
-                </p>
-                {kostenZeile}
-              </>
-            );
-          }
-          if (z.art === 'fehlt') {
-            // Kein stiller Wegfall: wer mahnt, soll wissen, dass die Zinsen fehlen und warum.
-            return (
-              <p className="mt-3 text-meta text-warning">
-                Der Kunde ist Unternehmer — für Verzugszinsen unter Unternehmern fehlt der
-                Basiszinssatz des laufenden Halbjahres (Einstellungen → Rechnungsvorgaben, für die Leitung unter Sätze und Kosten). Die Mahnung
-                geht ohne Zinsen hinaus.
-              </p>
-            );
-          }
-          return kostenZeile || null;
-        })()}
-      </ConfirmDialog>
+      <MahnenFenster
+        mahnFuer={mahnFuer}
+        setMahnFuer={setMahnFuer}
+        mahnFrist={mahnFrist}
+        setMahnFrist={setMahnFrist}
+        mahnGrundlage={mahnGrundlage}
+        mahnen={mahnen}
+        kundeDerRechnung={kundeDerRechnung}
+        istUnternehmer={istUnternehmer}
+        zinsenFuer={zinsenFuer}
+        company={company}
+      />
     </div>
   );
 }

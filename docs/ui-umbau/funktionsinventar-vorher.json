@@ -3465,7 +3465,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "beschriftung",
   "text": "Neue Frist",
   "ziel": "InputField"
@@ -3595,7 +3595,7 @@
   "text": "Buchhaltungs-Export"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "blatt",
   "text": "Mahnlauf ({…})"
  },
@@ -3665,7 +3665,7 @@
   "text": "Stornorechnung als E-Rechnung …"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "hinweis",
   "text": "{…} — {…}|Mahnen",
   "ziel": "ConfirmDialog"
@@ -3771,7 +3771,7 @@
   "text": "Jetzt prüfen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "knopf",
   "text": "Mahnen"
  },
@@ -3918,7 +3918,7 @@
   "ziel": "/settings/firma"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "verweis",
   "text": "in der Kundenakte festlegen",
   "ziel": "/customers/{…}"
