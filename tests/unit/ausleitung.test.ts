@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import {
   abgelaufeneStaende,
   ausleitungsPfad,
@@ -45,6 +45,39 @@ describe('Pfade der Ausleitung', () => {
   it('trennt die Mandanten', () => {
     expect(ausleitungsPraefix('firmaA')).not.toBe(ausleitungsPraefix('firmaB'));
     expect(ausleitungsPfad('firmaA', heute).startsWith(ausleitungsPraefix('firmaA'))).toBe(true);
+  });
+
+  /*
+    DER SERVER LÄUFT IN UTC (24.12.2026). Die Prüfungen laufen in Wiener Zeit,
+    der Fall darunter konnte den Fehler deshalb nie sehen: in der CI fiel er
+    auf, als ein Lauf in die Stunde nach Mitternacht traf. Hier steht die Uhr
+    des Servers. GEGENPROBE (gesehen): mit den lokalen Datumsteilen rot.
+  */
+  describe('auf der Uhr des Servers (UTC)', () => {
+    const vorher = process.env.TZ;
+    beforeAll(() => { process.env.TZ = 'UTC'; });
+    afterAll(() => { process.env.TZ = vorher; });
+
+    it('kurz nach Mitternacht in Wien trägt der Stand den neuen Tag', () => {
+      expect(new Date('2026-12-23T23:30:00Z').getDate(), 'die Prüfung läuft wirklich in UTC').toBe(23);
+      expect(ausleitungsPfad('firmaA', new Date('2026-12-23T23:30:00Z'))).toBe('ausleitung/firmaA/2026-12-24.jsonl');
+      expect(ausleitungsPfad('firmaA', new Date('2026-07-14T22:30:00Z'))).toBe('ausleitung/firmaA/2026-07-15.jsonl');
+    });
+
+    it('bleibt gleich: der Nachtlauf (01:30 UTC) heißt wie bisher', () => {
+      expect(ausleitungsPfad('firmaA', new Date('2026-12-24T01:30:00Z'))).toBe('ausleitung/firmaA/2026-12-24.jsonl');
+      expect(ausleitungsPfad('firmaA', new Date('2026-07-15T01:30:00Z'))).toBe('ausleitung/firmaA/2026-07-15.jsonl');
+    });
+
+    it('die Frist zählt Kalendertage, auch über die Zeitumstellung', () => {
+      // 30 Tage vor dem 10. November; am 25. Oktober endet die Sommerzeit.
+      const grenztag = 'ausleitung/firmaA/2026-10-11.jsonl';
+      const davor = 'ausleitung/firmaA/2026-10-10.jsonl';
+      const jetzt = 'ausleitung/firmaA/2026-11-10.jsonl';
+      for (const uhr of ['2026-11-09T23:30:00Z', '2026-11-10T12:00:00Z', '2026-11-10T22:30:00Z']) {
+        expect(abgelaufeneStaende([davor, grenztag, jetzt], new Date(uhr), 30), uhr).toEqual([davor]);
+      }
+    });
   });
 
   it('nimmt das lokale Datum, nicht UTC', () => {

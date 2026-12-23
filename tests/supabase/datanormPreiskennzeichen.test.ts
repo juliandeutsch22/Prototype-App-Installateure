@@ -94,6 +94,17 @@ describe('Die Migration rechnet die Einkaufspreise nach', () => {
   it('nachher: mit Rabattsatz gerechnet, ohne geleert, von Hand und aus „0" unberührt', async () => {
     await db.query('begin');
     try {
+      /*
+        Die Migration ist vom 29.09.2026 und in der Produktion gelaufen; sie
+        verglich mit Tagen in UTC, und die Preise von damals trugen den
+        UTC-Tag. Neue tragen den Wiener Tag (20261224000000) — zwischen
+        Mitternacht und 1 Uhr ein anderer. Hier stehen sie wie damals.
+      */
+      await db.query(
+        `update public.material_prices p set gueltig_ab = (select max(l.created_at)::date
+           from public.datanorm_laeufe l where l.supplier_id = p.supplier_id) where p.company_id = $1`,
+        [BETRIEB],
+      );
       await db.query(MIGRATION);
       expect(await einkauf('K-MIT-SATZ')).toBe(60); // 100 − 40 %
       expect(await einkauf('K-OHNE-SATZ')).toBeNull();
