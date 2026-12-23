@@ -154,9 +154,12 @@ fremden Kundendaten.
 
 ## Deployment
 
-`.github/workflows/deploy.yml` prüft jeden Pull Request und veröffentlicht
-jeden Push auf `main` auf Firebase Hosting. Der Deploy hängt am Prüf-Job: ist
-Typprüfung, Lint oder ein Test rot, geht nichts live.
+`.github/workflows/deploy.yml` prüft jeden Pull Request und veröffentlicht den
+Stand von `main` auf Firebase Hosting — aufgerufen vom Ablauf darunter, sobald
+Schema und Functions eingespielt sind. Der Deploy hängt am Prüf-Job: ist
+Typprüfung, Lint oder ein Test rot, geht nichts live. Danach sieht er nach, ob
+die neue Fassung wirklich live ist. Zugangsdaten, Rücksprung und Zeiten:
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 `.github/workflows/supabase-migrationen.yml` spielt Schema und Edge Functions
 ein — auf jedem Pull Request gegen eine **frische** Datenbank, auf `main` ins

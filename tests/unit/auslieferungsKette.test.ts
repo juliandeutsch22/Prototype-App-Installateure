@@ -147,7 +147,7 @@ describe('Die Auslieferung', () => {
   */
   it('prüft die Reihenfolge der Migrationen im Pull Request und vor dem Einspielen', () => {
     const datei = lies('supabase-migrationen.yml');
-    const mitVerlauf = /uses: actions\/checkout@[^\n]*\n\s+with:\n\s+fetch-depth: 0\n/;
+    const mitVerlauf = /uses: actions\/checkout@[^\n]*\n\s+with:\n\s+fetch-depth: 0\n\s+filter: blob:none\n/;
 
     const pruefen = auftrag(datei, 'pruefen');
     expect(pruefen).toMatch(mitVerlauf);
@@ -171,14 +171,14 @@ describe('Die Auslieferung', () => {
     const einspielen = auftrag(datei, 'einspielen');
     expect(einspielen).toMatch(/^\s+needs: pruefen\s*$/m);
     const stellen = [
-      'supabase link',
-      'supabase db diff --linked',
+      /run: supabase link /,
+      /run: supabase db diff --linked/,
       // Ohne `--include-all` bliebe nach einem übersprungenen Lauf etwas liegen.
-      'supabase db push --include-all',
+      /run: supabase db push --include-all/,
       // Die Functions brauchen die Kopie aus `shared/`, sonst gehen sie ohne hinaus.
-      'node scripts/edge-shared-uebernehmen.mjs',
-      'supabase functions deploy',
-    ].map((befehl) => einspielen.indexOf(`run: ${befehl}`));
+      /run: (?:npm run gemeinsames|node scripts\/edge-shared-uebernehmen\.mjs)/,
+      /run: supabase functions deploy /,
+    ].map((befehl) => einspielen.search(befehl));
     expect(stellen.every((s) => s >= 0)).toBe(true);
     expect(stellen).toEqual([...stellen].sort((a, b) => a - b));
     // Kein Pfadfilter auf main: die App geht nur über diesen Ablauf live.
