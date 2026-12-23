@@ -202,7 +202,7 @@ export function punkteMessen({ ab = 2 } = {}) {
   }
   const raus = [];
   for (const [block, z] of zeilen) for (const { anzahl } of z) {
-    if (anzahl >= ab) raus.push({ punkte: anzahl, text: (block.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 90) });
+    if (anzahl >= ab) raus.push({ punkte: anzahl, text: (block.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 200) });
   }
   return raus;
 }
