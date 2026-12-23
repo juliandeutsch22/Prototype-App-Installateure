@@ -94,6 +94,14 @@ Requests 472 bei b402235 plus dieses Skript):
 
 Im Zweig sind die 27 nicht der Reihe nach entstanden; das stört in keiner der beiden Formen.
 
+**`fassung-live.mjs` gegen den echten Bau** (`vite build`, `vite preview`): die richtige Kennung sofort
+grün, eine falsche nach zehn Versuchen in 54 s rot. Gegen Firebase selbst läuft der Schritt zum ersten
+Mal mit der nächsten Auslieferung.
+
+**Läufe:** Typprüfung und Lint grün; ganzer Einheitslauf 602 Dateien, 9.472 Prüfungen, alle grün (Node
+22); `vite build` grün; die drei Abläufe mit `js-yaml` geladen. Keine Datenbankprüfung: weder Migration
+noch Function geändert.
+
 ## Nicht gebaut, mit Grund
 
 - **Den Rücksprung einmal durchführen.** Liegt bei jemand anderem: es braucht den Zugang zum
@@ -105,7 +113,7 @@ Im Zweig sind die 27 nicht der Reihe nach entstanden; das stört in keiner der b
   Versionsverlauf) ist nicht nachgelesen — beim Durchführen vergleichen.
 - **„Rebase and merge“** erkennt der Wächter nicht als eine Lieferung. Fachlich: wo eine Lieferung
   aufhört, steht dann nicht im Verlauf. Folge: Migrationen, die im Zweig nicht der Reihe nach
-  entstanden sind, hielten die Auslieferung an. Bisher wurde immer gequetscht zusammengeführt.
+  entstanden sind, hielten die Auslieferung an. Die letzten fünfzig Merges waren alle gequetscht.
 - **Firebase-Dienstkonto getrennt von npm.** Sicherheit, Begründung in `DEPLOYMENT.md` §2: das
   Werkzeug, das den Schlüssel braucht, ist selbst ein npm-Paket.
 
