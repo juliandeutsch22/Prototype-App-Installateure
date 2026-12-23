@@ -50,6 +50,13 @@ const ARTIKEL = { id: 'm1', companyId: 'perl', name: 'Pressfitting 15', unit: 'S
 /** Die Einträge des Verlaufs — der Titel jeder Bewegung. */
 const eintraege = () => screen.getAllByText(/^(Wareneingang|Entnahme) [+-]?\d/);
 
+/**
+ * Blättern im Geladenen. Gesucht wird über den Text: die Suche nach der Rolle
+ * rechnet für jede Zeile die Bedienbarkeit aus — 23-mal über bis zu 450
+ * Zeilen riss das unter Last die Frist von 5 s (24.12.2026).
+ */
+const MEHR = /^und \d+ weitere anzeigen$/;
+
 beforeEach(() => {
   laden.mockClear();
   alleLaden.mockClear();
@@ -67,20 +74,22 @@ describe('Bewegungsprotokoll — ältere Bewegungen (M-12)', () => {
   });
 
   it('nach den ersten 200 holt „Weitere anzeigen“ die älteren — bis zur ältesten', async () => {
+    const nutzer = userEvent.setup({ delay: null });
     render(<Bewegungsverlauf artikel={ARTIKEL} />);
-    for (let i = 0; i < 9; i += 1) await userEvent.click(await screen.findByRole('button', { name: /^und \d+ weitere anzeigen$/ }));
+    await screen.findByText(MEHR);
+    // Der Knopf hat seine Rolle — danach genügt sein Text (warum: bei `MEHR`).
+    expect(screen.getByRole('button', { name: MEHR })).toBe(screen.getByText(MEHR).closest('button'));
+    for (let i = 0; i < 9; i += 1) await nutzer.click(screen.getByText(MEHR));
     expect(eintraege()).toHaveLength(200);
     expect(laden).toHaveBeenCalledWith('m1', 200, undefined);
-    await userEvent.click(screen.getByRole('button', { name: 'Weitere anzeigen' }));
+    await nutzer.click(screen.getByText('Weitere anzeigen'));
     await waitFor(() => expect(laden).toHaveBeenLastCalledWith('m1', 200, 200));
     await waitFor(() => expect(eintraege()).toHaveLength(220));
-    for (let i = 0; i < 9; i += 1) await userEvent.click(await screen.findByRole('button', { name: /^und \d+ weitere anzeigen$/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Weitere anzeigen' }));
+    for (let i = 0; i < 9; i += 1) await nutzer.click(screen.getByText(MEHR));
+    await nutzer.click(screen.getByText('Weitere anzeigen'));
     await waitFor(() => expect(laden).toHaveBeenLastCalledWith('m1', 200, 400));
-    for (let i = 0; i < 3; i += 1) {
-      const knopf = await screen.findByRole('button', { name: /^und \d+ weitere anzeigen$/ }).catch(() => null);
-      if (knopf) await userEvent.click(knopf);
-    }
+    await waitFor(() => expect(eintraege()).toHaveLength(420));
+    for (let i = 0; i < 2; i += 1) await nutzer.click(screen.getByText(MEHR));
     await waitFor(() => expect(eintraege()).toHaveLength(450));
     // Die älteste steht da, und ein weiterer Knopf nicht mehr.
     expect(screen.queryByRole('button', { name: /weitere anzeigen/i })).toBeNull();
