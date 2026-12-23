@@ -48,17 +48,27 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# FREMDE ACTIONS STEHEN AUF DER COMMIT-KENNUNG, nicht auf der Marke `v4`
+# (S-9, Durchsicht 23.11.2026). Eine Marke lässt sich verschieben; was gestern
+# geprüft war, liefe morgen mit unseren Zugangsdaten als etwas anderes. Das
+# gilt für alle drei Abläufe. Neue Fassung: `git ls-remote --tags
+# https://github.com/<eigentümer>/<action>`, Kennung und Marke zusammen ändern.
+# `tests/unit/workflowHaertung.test.ts` hält es fest.
+
+# Dieselbe Fassung wie in den anderen Abläufen und in `.nvmrc`. Bis zum
+# 23.12.2026 stand hier 20 — seit 30.04.2026 ohne Pflege, und einige Pakete
+# verlangen inzwischen 22 (`EBADENGINE` im Protokoll).
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
 
 jobs:
   test:
     name: Typen, Lint und Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -111,11 +121,13 @@ jobs:
     # Hand auf main. Ein Pull Request erreicht diesen Auftrag nie.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # Der Zugriff auf Firebase gehört an diese Umgebung, nicht an das ganze
+    # Repository — wie, steht in `docs/DEPLOYMENT.md`, Abschnitt 2.
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -147,9 +159,10 @@ jobs:
           [ -n "$SUPABASE_URL" ]    || missing="$missing VITE_SUPABASE_URL"
           [ -n "$SUPABASE_ANON" ]   || missing="$missing VITE_SUPABASE_ANON_KEY"
           if [ -n "$missing" ]; then
-            echo "::error::Diese Repository-Secrets fehlen:$missing"
-            echo "Anzulegen unter: Settings > Secrets and variables > Actions > New repository secret."
-            echo "Siehe README, Abschnitt 'Deployment'."
+            echo "::error::Diese Secrets fehlen:$missing"
+            echo "Anzulegen unter: Settings > Environments > production > Environment secrets"
+            echo "(oder für das ganze Repository unter Settings > Secrets and variables > Actions)."
+            echo "Siehe docs/DEPLOYMENT.md, Abschnitt 2."
             exit 1
           fi
 
@@ -205,6 +218,12 @@ jobs:
       # Die Meldung trägt den Stand, der wirklich ausgeliefert wird — beim
       # Aufruf aus den Migrationen ist `github.sha` der Commit, der sie
       # ausgelöst hat.
+      #
+      # EINE GENAUE FASSUNG, nicht `@15`: das hiesse „die neueste 15er“, also
+      # ein ungeprüftes Werkzeug mit Schreibrecht auf das Hosting. 15.37.0 ist
+      # die, mit der zuletzt ausgeliefert wurde (27.11.2026). Am Aufruf und
+      # nicht als `devDependency`: dort zöge sie mehrere hundert Pakete in
+      # jedes `npm ci` aller Abläufe.
       - name: Deploy
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
@@ -212,7 +231,7 @@ jobs:
           STAND: ${{ github.sha }}
           WER: ${{ github.actor }}
         run: |
-          npx --yes firebase-tools@15 deploy \
+          npx --yes firebase-tools@15.37.0 deploy \
             --only hosting \
             --project "$PROJECT_ID" \
             --non-interactive \
@@ -221,3 +240,14 @@ jobs:
       - name: Schlüssel entfernen
         if: always()
         run: rm -f "$RUNNER_TEMP/service-account.json"
+
+      # „DEPLOY ERFOLGREICH“ HEISST NICHT „LIVE“ (L-8). Der letzte Schritt holt
+      # `/fassung.txt` von der ausgelieferten Seite und vergleicht mit dem
+      # Commit. Er steht HINTER dem Entfernen des Schlüssels: gebraucht wird er
+      # dafür nicht. Wird er rot, ist die Auslieferung nicht rückgängig — was
+      # dann zu tun ist, steht in `docs/DEPLOYMENT.md`, Abschnitt 8.
+      - name: Ist die neue Fassung live?
+        env:
+          PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          STAND: ${{ github.sha }}
+        run: node scripts/fassung-live.mjs "https://${PROJECT_ID}.web.app" "$STAND"

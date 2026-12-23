@@ -67,19 +67,33 @@ jobs:
       # hintereinander auf `main` (Lauf 43490981238), ohne dass eine Prüfung lief.
       - name: Ports des Stapels reservieren
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-      - uses: actions/checkout@v4
+      # Mit ganzem Verlauf und allen Zweigen: der Wächter für die Reihenfolge
+      # vergleicht mit der Spitze des Zielzweigs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+
+      # Von null an läuft alles nach Zeitstempel, im Projekt in der Folge der
+      # Merges (`--include-all` unten). Eine Migration, die sich vor eine schon
+      # vorhandene schiebt, fällt sonst nirgends auf (L-15). Vor `npm ci`: die
+      # Antwort braucht keine Pakete und soll nicht zwanzig Minuten warten.
+      - name: Neue Migrationen stehen hinter denen des Zielzweigs
+        if: github.event_name == 'pull_request'
+        env:
+          ZIEL: ${{ github.base_ref }}
+        run: node scripts/migrationen-reihenfolge.mjs --gegen "origin/$ZIEL"
 
       - run: npm ci
 
       # Feste Fassung statt `latest`: `latest` fragt die GitHub-API ohne
       # Schlüssel, und deren Ratenlimit liess am 18.10.2026 das Einspielen
       # zweimal scheitern, bevor es begann. Dieselbe Fassung wie lokal.
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.119.0
 
@@ -107,13 +121,39 @@ jobs:
     needs: pruefen
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # DIE STÄRKSTEN ZUGANGSDATEN DES REPOSITORYS LIEGEN IN DIESEM AUFTRAG (S-9,
+    # Durchsicht 23.11.2026): mit dem Datenbankpasswort ist man `postgres`, mit
+    # dem Zugangstoken kommt man an jeden Schlüssel des Projekts. Deshalb:
+    #
+    #  1. KEIN NPM. `npm ci` führt die Installationsskripte aller Abhängigkeiten
+    #     aus; eine davon hätte `supabase` austauschen können, bevor es mit dem
+    #     Token läuft. Gebraucht werden hier nur zwei Skripte aus diesem
+    #     Repository, die allein Node voraussetzen.
+    #  2. EINE EIGENE UMGEBUNG, nicht `production`: dort läuft der Auftrag
+    #     `deploy` mit `npm ci`, und er soll diese beiden nie sehen. Gibt es sie
+    #     noch nicht, legt GitHub sie beim ersten Lauf ohne Schutzregeln an, und
+    #     die Secrets kommen weiter vom Repository. Dicht wird es mit den
+    #     Schritten in `docs/DEPLOYMENT.md`, Abschnitt 2.
+    environment: supabase-produktion
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # NOCH EINMAL, UND ZWAR HIER: zwei Pull Requests können beide grün sein
+      # und in der falschen Folge zusammengeführt werden. Vor `db push` ist die
+      # letzte Stelle, an der Umbenennen noch geht.
+      - name: Keine Migration schiebt sich vor eine eingespielte
+        run: node scripts/migrationen-reihenfolge.mjs --verlauf
 
       # Feste Fassung statt `latest`: `latest` fragt die GitHub-API ohne
       # Schlüssel, und deren Ratenlimit liess am 18.10.2026 das Einspielen
       # zweimal scheitern, bevor es begann. Dieselbe Fassung wie lokal.
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.119.0
 
@@ -143,15 +183,8 @@ jobs:
       # `public.betrieb_anlegen` auf; stünde sie vor ihrer eigenen
       # Datenbankfunktion im Projekt, wäre das Zeitfenster dazwischen eine
       # Function, die bei jedem Aufruf scheitert.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - run: npm ci
-
       - name: Gemeinsame Regeln übernehmen
-        run: npm run gemeinsames
+        run: node scripts/edge-shared-uebernehmen.mjs
 
       - name: Edge Functions ausliefern
         env:

@@ -16,7 +16,7 @@
  * als eigenen Auftrag auf, nach dem Einspielen, aus demselben Commit.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ORDNER = resolve(process.cwd(), '.github/workflows');
@@ -42,6 +42,12 @@ function auftrag(inhalt: string, name: string): string {
   const rest = inhalt.slice(von + name.length + 3);
   const bis = rest.search(/^ {2}[a-z_-]+:\s*$/m);
   return rest.slice(0, bis < 0 ? undefined : bis);
+}
+
+/** Die Schritte eines Auftrags, jeder von `- ` bis zum nächsten, ohne Kommentare. */
+function schritte(auftragstext: string): string[] {
+  const ohneKommentare = auftragstext.split('\n').filter((z) => !z.trim().startsWith('#')).join('\n');
+  return ohneKommentare.split(/^ {6}(?=- )/m).slice(1);
 }
 
 describe('Die Auslieferung', () => {
@@ -89,5 +95,93 @@ describe('Die Auslieferung', () => {
     expect(schritt, 'Im Auftrag `test` fehlt der Schritt „Bauen“').not.toBeNull();
     expect(schritt![0]).toMatch(/^\s+if: github\.event_name == 'pull_request'\s*$/m);
     expect(schritt![0]).toMatch(/^\s+run: npx vite build --config vite\.config\.ts\s*$/m);
+  });
+
+  /*
+    „DEPLOY ERFOLGREICH“ HEISST NICHT „LIVE“ (L-8, Durchsicht 23.11.2026). Bis
+    hier endete der Auftrag mit der Meldung von Firebase; ob unter der Adresse
+    die neue Fassung steht, sah nur, wer von Hand nachsah.
+  */
+  it('sieht nach dem Deploy nach, ob die neue Fassung live ist', () => {
+    const namen = schritte(auftrag(lies('deploy.yml'), 'deploy'));
+    const nachsehen = namen.findIndex((s) => s.startsWith('- name: Ist die neue Fassung live?'));
+    expect(nachsehen, 'Der Schritt fehlt').toBeGreaterThan(namen.findIndex((s) => /^- name: Deploy\n/.test(s)));
+    const schritt = namen[nachsehen];
+    expect(schritt).toMatch(/run: node scripts\/fassung-live\.mjs "https:\/\/\$\{PROJECT_ID\}\.web\.app" "\$STAND"/);
+    // Der ausgelieferte Commit, nicht irgendeiner.
+    expect(schritt).toMatch(/STAND: \$\{\{ github\.sha \}\}/);
+    expect(schritt).not.toMatch(/continue-on-error|^\s+if:/m);
+  });
+
+  // Bis zum 23.12.2026 baute die Auslieferung mit Node 20, geprüft wurde mit
+  // 22 (L-10). Was sich dazwischen unterscheidet, zeigte sich erst auf main.
+  it('nennt überall dieselbe Node-Fassung', () => {
+    const fassungen = readdirSync(ORDNER).map((datei) => {
+      const inhalt = lies(datei);
+      const nennungen = [...inhalt.matchAll(/^\s+node-version: (.*)$/gm)].map((t) => t[1]);
+      // Nur über die eine Angabe oben, sonst zählt sie nicht.
+      expect(nennungen.filter((n) => n !== '${{ env.NODE_VERSION }}'), datei).toEqual([]);
+      return [datei, inhalt.match(/^ {2}NODE_VERSION: '(\d+)'$/m)?.[1]];
+    });
+    const nvmrc = readFileSync(resolve(process.cwd(), '.nvmrc'), 'utf8').trim();
+    expect(fassungen.filter(([, f]) => f !== nvmrc)).toEqual([]);
+    const paket = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8'));
+    expect(paket.engines?.node).toBe(`>=${nvmrc}`);
+  });
+
+  it('ruft jedes Werkzeug in genau einer Fassung', () => {
+    const alle = readdirSync(ORDNER).map(lies).join('\n');
+    const geholt = [...alle.matchAll(/npx --yes (\S+)/g)].map((t) => t[1]);
+    expect(geholt).toHaveLength(1);
+    expect(geholt[0]).toMatch(/^firebase-tools@\d+\.\d+\.\d+$/);
+    const cli = [...alle.matchAll(/uses: supabase\/setup-cli@[^\n]*\n\s+with:\n\s+version: (\S+)/g)].map((t) => t[1]);
+    expect(cli.length).toBe([...alle.matchAll(/uses: supabase\/setup-cli@/g)].length);
+    expect(new Set(cli).size).toBe(1);
+    expect(cli[0]).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  /*
+    IM PROJEKT DIESELBE REIHENFOLGE WIE IN DER PRÜFUNG (L-15). Was das Skript
+    kann, prüft `migrationenReihenfolge.test.ts`; hier steht, dass es an
+    beiden Stellen auch läuft — und mit dem Verlauf, den es braucht.
+  */
+  it('prüft die Reihenfolge der Migrationen im Pull Request und vor dem Einspielen', () => {
+    const datei = lies('supabase-migrationen.yml');
+    const mitVerlauf = /uses: actions\/checkout@[^\n]*\n\s+with:\n\s+fetch-depth: 0\n/;
+
+    const pruefen = auftrag(datei, 'pruefen');
+    expect(pruefen).toMatch(mitVerlauf);
+    const imPr = schritte(pruefen).find((s) => s.includes('migrationen-reihenfolge.mjs'));
+    expect(imPr, 'Im Pull Request fehlt der Wächter').toBeDefined();
+    expect(imPr).toMatch(/^\s+if: github\.event_name == 'pull_request'$/m);
+    expect(imPr).toMatch(/^\s+ZIEL: \$\{\{ github\.base_ref \}\}$/m);
+    expect(imPr).toMatch(/run: node scripts\/migrationen-reihenfolge\.mjs --gegen "origin\/\$ZIEL"/);
+
+    const einspielen = auftrag(datei, 'einspielen');
+    expect(einspielen).toMatch(mitVerlauf);
+    const folge = schritte(einspielen);
+    const waechter = folge.findIndex((s) => s.includes('run: node scripts/migrationen-reihenfolge.mjs --verlauf'));
+    expect(waechter, 'Vor dem Einspielen fehlt der Wächter').toBeGreaterThanOrEqual(0);
+    expect(waechter).toBeLessThan(folge.findIndex((s) => s.includes('supabase db push')));
+    expect(folge[waechter]).not.toMatch(/continue-on-error|^\s+if:/m);
+  });
+
+  it('spielt weiter in derselben Folge ein und lässt nichts liegen', () => {
+    const datei = lies('supabase-migrationen.yml');
+    const einspielen = auftrag(datei, 'einspielen');
+    expect(einspielen).toMatch(/^\s+needs: pruefen\s*$/m);
+    const stellen = [
+      'supabase link',
+      'supabase db diff --linked',
+      // Ohne `--include-all` bliebe nach einem übersprungenen Lauf etwas liegen.
+      'supabase db push --include-all',
+      // Die Functions brauchen die Kopie aus `shared/`, sonst gehen sie ohne hinaus.
+      'node scripts/edge-shared-uebernehmen.mjs',
+      'supabase functions deploy',
+    ].map((befehl) => einspielen.indexOf(`run: ${befehl}`));
+    expect(stellen.every((s) => s >= 0)).toBe(true);
+    expect(stellen).toEqual([...stellen].sort((a, b) => a - b));
+    // Kein Pfadfilter auf main: die App geht nur über diesen Ablauf live.
+    expect(ausloeser(datei)).toMatch(/^ {2}push:\n {4}branches: \[main\]\n {2}pull_request:/m);
   });
 });
