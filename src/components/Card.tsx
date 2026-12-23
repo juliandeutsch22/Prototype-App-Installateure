@@ -7,6 +7,13 @@ interface CardProps {
   children: ReactNode;
   className?: string;
   title?: string;
+  /**
+   * WIE VIELE ES SIND — steht in Klammern am Titel, „Zu erledigen (10)“ (E-F1):
+   * eine Form für jeden Kartenkopf. Rechts im Kopf stehen Verweis, „i“ und der
+   * Neu-Knopf, dort konkurrierte die Zahl mit ihnen. `null`, solange geladen
+   * wird: „(0)“ hieße, es gäbe nichts.
+   */
+  anzahl?: number | null;
   action?: ReactNode; // optionale Aktion rechts neben dem Titel
   /**
    * Stehende Erklärung zur ganzen Karte — erscheint als „i" neben dem Titel
@@ -50,6 +57,7 @@ export default function Card({
   children,
   className = '',
   title,
+  anzahl,
   action,
   hint,
   footer,
@@ -62,6 +70,8 @@ export default function Card({
   const koerperId = useId();
   /* Auf einer Seite wandert die Erklärung in „Hilfe zu dieser Seite“ (Regel 11). */
   const inSeitenhilfe = useSeitenHilfe(title ?? '', title ? hint : undefined);
+  /* Die Hilfe kennt die Karte ohne Zahl — die gehört zum Stand, nicht zur Erklärung. */
+  const kopfText = title && anzahl != null ? `${title} (${anzahl})` : title;
   const eigenesI = !!hint && !inSeitenhilfe;
 
   /*
@@ -105,10 +115,10 @@ export default function Card({
                   aria-controls={koerperId}
                   onClick={klappe.onUmschalten}
                 >
-                  <span className="min-w-0">{title}</span>
+                  <span className="min-w-0">{kopfText}</span>
                   <Icon name="chevron" size={16} className={`shrink-0 text-ink-placeholder transition-transform ${klappe.offen ? 'rotate-180' : ''}`} />
                 </button>
-              ) : title}
+              ) : kopfText}
               {eigenesI && (
                 <InfoButton
                   about={title}

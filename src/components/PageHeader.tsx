@@ -38,6 +38,26 @@ const SKIZZE_JE_SEITE: Record<string, SkizzenMotiv> = {
   '/settings': 'einstellungen',
 };
 
+/*
+  BESCHREIBUNG ODER AUSKUNFT (Textregel 1, `style.md` „Text und Punkte“). Eine
+  Zeile unter dem Titel, nicht zwei: der Kopf hat drei feste Zeilen (E31).
+*/
+type Unterzeile =
+  | {
+    /** Beschreibt die Seite (bloßer Text) oder trägt die Angaben einer Akte (Bausteine). */
+    subtitle?: ReactNode;
+    auskunft?: never;
+  }
+  | {
+    subtitle?: never;
+    /**
+     * Eine Angabe, die sich ändert — Datum, Dateiname, Zahl. Bleibt auf jeder
+     * Breite stehen und steht nie in der Hilfe: als bloßer `subtitle` gälte
+     * derselbe Text als Beschreibung und verschwände am Handy.
+     */
+    auskunft?: ReactNode;
+  };
+
 /**
  * DER SEITENKOPF DER LINIE „LOT“ (Regel 2): überall gleich gebaut.
  *
@@ -73,6 +93,7 @@ const SKIZZE_JE_SEITE: Record<string, SkizzenMotiv> = {
 export default function PageHeader({
   title,
   subtitle,
+  auskunft,
   ort,
   action,
   mehr,
@@ -83,9 +104,8 @@ export default function PageHeader({
   skizze,
   nebenAktion,
   zurueck,
-}: {
+}: Unterzeile & {
   title: string;
-  subtitle?: ReactNode;
   /** Ortszeile über dem Titel. */
   ort?: ReactNode;
   /**
@@ -129,7 +149,8 @@ export default function PageHeader({
     beschreibt die Seite („Anfordern, Lieferung verfolgen, zurückgeben“) —
     am Handy steht er in der Hilfe, damit der Inhalt früher beginnt. Ein
     Untertitel aus Bausteinen trägt Angaben (Adresse, Datum, Stand) und
-    bleibt überall stehen.
+    bleibt überall stehen. Für eine Auskunft, die nur Text ist, gibt es
+    `auskunft`.
   */
   const beschreibung = typeof subtitle === 'string' ? subtitle : undefined;
   const h1 = useRef<HTMLHeadingElement>(null);
@@ -179,6 +200,7 @@ export default function PageHeader({
             )}
           </div>
         </div>
+        {auskunft && <div className="seitenkopf-meta">{auskunft}</div>}
         {subtitle && <div className={beschreibung ? 'seitenkopf-meta seitenkopf-meta-beschreibung' : 'seitenkopf-meta'}>{subtitle}</div>}
       </div>
       {stand && (

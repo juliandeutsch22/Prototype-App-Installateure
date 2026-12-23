@@ -172,8 +172,13 @@ export function fluchtMessen() {
   return raus;
 }
 
-/** Trennpunkte je sichtbarer Textzeile — im Browser. Gemeldet ab `ab` Punkten in einer Zeile. */
-export function punkteMessen({ ab = 3 } = {}) {
+/**
+ * Trennpunkte je sichtbarer Textzeile — im Browser. Gemeldet ab `ab` Punkten
+ * in einer Zeile; die Regel erlaubt einen (`style.md`, „Text und Punkte“).
+ * Eine Zeile ist, was auf derselben Höhe steht (bis 6 px): DM Sans und Plex
+ * Mono liegen in einer Zeile um einen Pixel versetzt.
+ */
+export function punkteMessen({ ab = 2 } = {}) {
   const zeilen = new Map();
   const lauf = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
   for (let n = lauf.nextNode(); n; n = lauf.nextNode()) {
@@ -188,14 +193,15 @@ export function punkteMessen({ ab = 3 } = {}) {
       r.setStart(n, i); r.setEnd(n, i + 1);
       const q = r.getBoundingClientRect();
       if (!q.width || !q.height) continue;
-      const k = `${Math.round(q.top / 4)}`;
       let z = zeilen.get(block);
-      if (!z) { z = new Map(); zeilen.set(block, z); }
-      z.set(k, (z.get(k) ?? 0) + 1);
+      if (!z) { z = []; zeilen.set(block, z); }
+      const mitte = (q.top + q.bottom) / 2;
+      const da = z.find((x) => Math.abs(x.mitte - mitte) < 6);
+      if (da) da.anzahl++; else z.push({ mitte, anzahl: 1 });
     }
   }
   const raus = [];
-  for (const [block, z] of zeilen) for (const anzahl of z.values()) {
+  for (const [block, z] of zeilen) for (const { anzahl } of z) {
     if (anzahl >= ab) raus.push({ punkte: anzahl, text: (block.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 90) });
   }
   return raus;
