@@ -147,6 +147,61 @@ describe('Fehlergrenze', () => {
   });
 });
 
+/*
+  WER DIE SEITE VERLÄSST, BEKOMMT KEIN NEULADEN HINTERHER (30.11.2026). Safari
+  bricht beim Verlassen den laufenden Import einer Ansicht ab („Importing a
+  module script failed“); das Neuladen der alten Seite schnitt dann dem
+  gewollten Wechsel den Weg ab (in WebKit nachgestellt). GEGENPROBE (gesehen):
+  ohne `nachladefehlerHeilen` lädt die Fehlergrenze sofort neu — der erste
+  und der dritte Fall rot.
+*/
+describe('Ladefehler, während die Seite verlassen wird', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    // Die Seite „kommt zurück“: der Merker des Verlassens gilt nicht für die nächsten Fälle.
+    window.dispatchEvent(new Event('pageshow'));
+  });
+
+  it('die Fehlergrenze lädt nicht sofort neu — erst, wenn die Seite nach der Frist noch da ist', async () => {
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('beforeunload'));
+    render(
+      <ErrorBoundary>
+        <Wirft fehler={new TypeError('Importing a module script failed.')} />
+      </ErrorBoundary>,
+    );
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(reload).not.toHaveBeenCalled();
+    // Ruhiges Bild statt Alarmtafel, auch während gewartet wird.
+    expect(screen.queryByText(/schiefgelaufen/i)).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('bleibt gleich: ohne Verlassen lädt sie sofort neu', async () => {
+    render(
+      <ErrorBoundary>
+        <Wirft fehler={new TypeError('Importing a module script failed.')} />
+      </ErrorBoundary>,
+    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('auch Vites eigene Meldung (vite:preloadError) wartet, solange die Seite geht', async () => {
+    const { nachladefehlerBeobachten } = await import('@/lib/nachladen');
+    nachladefehlerBeobachten();
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('beforeunload'));
+    window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe('Welche Fassung laeuft', () => {
   it('nennt die Fassung in den technischen Details', async () => {
     /**

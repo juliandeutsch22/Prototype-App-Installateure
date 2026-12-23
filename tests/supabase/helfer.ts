@@ -42,7 +42,10 @@ export interface Konto {
 const PASSWORT = 'stufe-eins-2026';
 
 export async function betriebAnlegen(id: string, name = id): Promise<void> {
-  await admin.from('companies').upsert({ id, name });
+  // Der Fehler zählt wie in konto(): ohne Betrieb scheiterte erst das nächste
+  // Anlegen — mit einer Meldung, die nichts mit der Ursache zu tun hat.
+  const { error } = await admin.from('companies').upsert({ id, name });
+  if (error) throw new Error(`Betrieb ${id} nicht angelegt — ${error.message}${error.details ? ` (${error.details})` : ''}`);
 }
 
 export async function konto(
@@ -75,10 +78,11 @@ export async function konto(
     die Belegschaft fragt und nicht das Token.
   */
   /*
-    DER FEHLER ZÄHLT (30.11.2026). Ging dieser Aufruf verloren — in der CI
-    einmal an einer abgebrochenen Verbindung —, fehlte die Zeile in `users`,
-    `app.aktiv()` sah ein Konto ohne Belegschaft, und jede Prüfung der Datei
-    scheiterte mit „Nicht angemeldet“, weit weg von der Ursache.
+    DER FEHLER ZÄHLT (30.11.2026). Ging dieser Aufruf verloren — in der CI,
+    als Kong im Prüfstapel überlief (siehe `ausgegebenesMaterialGesamt`) —,
+    fehlte die Zeile in `users`, `app.aktiv()` sah ein Konto ohne
+    Belegschaft, und jede Prüfung der Datei scheiterte mit „Nicht
+    angemeldet“, weit weg von der Ursache.
   */
   const zeile = await admin.from('users').upsert({
     id: uid, company_id: betrieb, name: email, email, role: rolle, active: true,

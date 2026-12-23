@@ -24,6 +24,41 @@ const NEULADE_MERKER = 'senklot:nachladefehler';
  */
 const NEULADE_SPERRE_MS = 10_000;
 
+/*
+  WER DIE SEITE VERLÄSST, BEKOMMT KEIN NEULADEN HINTERHER (30.11.2026).
+
+  Verlässt man die Seite, während sie noch eine Ansicht nachlädt (Abmelden
+  mit Weiterleitung, ein Link, eine eingetippte Adresse), bricht Safari den
+  laufenden Import ab: „Importing a module script failed“. Das sah aus wie
+  ein fehlender Baustein nach einer Auslieferung — die App lud die ALTE Seite
+  neu, und dieses Neuladen schnitt dem gewollten Seitenwechsel den Weg ab
+  (in WebKit nachgestellt: 3 von 10 Wechseln landeten wieder auf der alten
+  Seite). Während die Seite geht, wartet die Heilung deshalb eine Frist: ist
+  die Seite danach weg, war es der Abbruch; ist sie noch da (Wechsel doch
+  nicht erfolgt), heilt sie wie bisher.
+
+  `beforeunload`, nicht `pagehide`: in WebKit ist der Import schon
+  abgebrochen, bevor `pagehide` kommt (nachgestellt: mit `pagehide` weiter
+  unterbrochen). Den Zurück-Speicher (bfcache) sperrt nur `unload`; laut
+  web.dev auch in Firefox nicht `beforeunload` — eine W3C-Notiz von 2023
+  meint, Firefox tue es doch (unbestätigt).
+*/
+const VERLASSEN_FRIST_MS = 3_000;
+let verlassenSeit = 0;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => { verlassenSeit = Date.now(); });
+  window.addEventListener('pageshow', () => { verlassenSeit = 0; });
+}
+
+/** Einen Nachladefehler heilen — es sei denn, die Seite wird gerade verlassen (dann erst nach der Frist, falls sie noch da ist). */
+export function nachladefehlerHeilen(heilen: () => void): void {
+  if (verlassenSeit && Date.now() - verlassenSeit < VERLASSEN_FRIST_MS) {
+    window.setTimeout(heilen, VERLASSEN_FRIST_MS);
+    return;
+  }
+  heilen();
+}
+
 export function darfNeuLaden(): boolean {
   try {
     const zuletzt = Number(sessionStorage.getItem(NEULADE_MERKER) ?? 0);
@@ -113,7 +148,7 @@ export function nachladefehlerBeobachten(): void {
     // Nur das Vorladen betroffen: neu geladen wird erst, wenn jemand die
     // Ansicht wirklich öffnet (siehe `lib/ansichten.ts`).
     if (nurHintergrundLaedt()) return;
-    if (darfNeuLaden()) void huelleErneuernUndNeuLaden();
+    nachladefehlerHeilen(() => { if (darfNeuLaden()) void huelleErneuernUndNeuLaden(); });
   });
 }
 

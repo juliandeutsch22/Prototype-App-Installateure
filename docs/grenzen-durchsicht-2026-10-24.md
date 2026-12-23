@@ -1013,6 +1013,12 @@ Aus den vier Befunden der Nacharbeit (Stand §111).
   (gemessen 30 ms lokal, bis 200 ms in der CI). Code und CSS der Bewegungen
   sind in beiden Maschinen dieselben; WebKit prüft Endbild und reduzierte
   Bewegung.
+- **Lokales WebKit: Netzwerkprozess stürzt bei schnellen Seitenwechseln
+  gelegentlich ab** (Gerät/Browser, 30.11.2026): „WebKit encountered an
+  internal error“, auch ohne Zutun der App (in der Nachstellung schon vor
+  jeder Änderung gesehen). Die App-seitige Ursache unterbrochener Wechsel —
+  das Neuladen nach einem abgebrochenen Import — ist behoben (Stand §120.12);
+  in der CI mit dem offiziellen WebKit ist der Absturz nicht aufgetreten.
 
 ## E95 — Petrol, Schalter, gleitende Auswahl (17.11.2026) — begründete Grenzen
 
