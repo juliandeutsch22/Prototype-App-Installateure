@@ -33,12 +33,12 @@ import {
 import { offenenVersuchLesen, offenenVersuchMerken, offenenVersuchVergessen, type OffenerVersuch } from './offenerVersuch';
 import { leistungsnachweisZeilen } from './leistungsnachweis';
 import {
-  listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto, deleteZahlung,
+  listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto,
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
-import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlstand } from './zahlstand';
+import { istUeberfaellig, mahnbar, offenerRuecklass, zahlstand } from './zahlstand';
 import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
-import { skontoZumAusgleich, zugesagterSkonto } from './skonto';
+import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
@@ -113,6 +113,7 @@ import WachsendesTextfeld from '@/components/WachsendesTextfeld';
 import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
+import ZahlungFenster from './ZahlungFenster';
 import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
 import { mitBeleg } from './mitBeleg';
 /*
@@ -172,7 +173,6 @@ import { firmenbuchFehlt } from '@/lib/firmenbuch';
 import { firmaSperrtRechnung } from './firmaSperre';
 import Adressfilter from '@/components/Adressfilter';
 import { RECHNUNGS_SICHTEN, bekannt, type RechnungsSicht } from '@/features/dashboard/start/ziele';
-import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import Schalter from '@/components/Schalter';
 import { arbeitOffenLesen, arbeitOffenMerken, zeigeAusAdresse, type ArbeitsKarte } from './arbeitKlappe';
 
@@ -6002,13 +6002,6 @@ export default function InvoicesView() {
       </ConfirmDialog>
 
       {/*
-        ZAHLUNGSEINGÄNGE — ERFASSEN UND NACHSEHEN IN EINEM FENSTER.
-
-        Getrennt wäre es zwei Wege für eine Frage: wer eine Zahlung einträgt,
-        will im selben Moment sehen, was schon da war — sonst bucht er die
-        Überweisung vom Dienstag ein zweites Mal ein.
-      */}
-      {/*
         DAS SEITENFENSTER ZEIGT DEN STAND VON JETZT, nicht den vom Antippen:
         nach einer Zahlung oder einem Storno stünden sonst die alten
         Handlungen da. Gesucht wird in allem, was die Seite gerade kennt.
@@ -6101,327 +6094,48 @@ export default function InvoicesView() {
         />
       )}
       </Suspense>
-      <ConfirmDialog
-        open={!!zahlungFuer}
-        title={zahlungFuer ? `Zahlungen — ${zahlungFuer.invoiceNumber}` : 'Zahlungen'}
-        message={
-          zahlungFuer
-            ? `${zahlungFuer.customerName} · Rechnungsbetrag ${euro(zahlungFuer.totalBrutto)}`
-              + (zahlstand(zahlungsStand!).guthaben > 0
-                ? ` · Guthaben ${euro(zahlstand(zahlungsStand!).guthaben)}`
-                : ` · offen ${euro(zahlstand(zahlungsStand!).rest)}`)
-            : ''
-        }
-        confirmLabel={zRichtung === 'rueckzahlung'
-          ? 'Rückzahlung buchen'
-          : zUeberschuss?.betrag === zBetrag ? 'Als Guthaben buchen' : 'Zahlung eintragen'}
-        confirmTone="primary"
-        onCancel={() => setZahlungFuer(null)}
-        onConfirm={zahlungSpeichern}
-      >
-        {/*
-          „SCHON BEZAHLT“ AUS DEM STAND IM DIALOG (Testbericht Runde 6, G22),
-          nicht aus dem vom Öffnen: nach dem Löschen von Skonto und Zahlung
-          stand der Satz weiter über „offen € 2.729,94“.
-        */}
-        {zahlungFuer && zahlungsStand && zRichtung === 'eingang' && (zahlungFuer.paymentStatus === 'Storniert'
-          || zahlstand(zahlungsStand).rest <= 0) && (
-          <div className="mb-3">
-            <Hinweiszeile stufe="warn">
-              <p>
-                {zahlungFuer.paymentStatus === 'Storniert'
-                  ? 'Diese Rechnung ist storniert. Eine Zahlung hierauf wird zum Guthaben des Kunden.'
-                  : mahnkostenOffen > 0
-                    ? `Diese Rechnung ist schon bezahlt. Eine weitere Zahlung gilt bis ${euro(mahnkostenOffen)} als Mahnspesen und Zinsen der letzten Mahnung, darüber als Guthaben des Kunden.`
-                    : 'Diese Rechnung ist schon bezahlt. Eine weitere Zahlung wird zum Guthaben des Kunden.'}
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {(zGuthaben > 0 || zRichtung === 'rueckzahlung') && (
-          <div className="mb-3">
-            <SelectField
-              id="z-richtung"
-              label="Richtung"
-              value={zRichtung}
-              onChange={(e) => {
-                const neu = e.target.value as 'eingang' | 'rueckzahlung';
-                setZRichtung(neu);
-                setZSkonto(false);
-                setZFehler(null);
-                if (neu === 'rueckzahlung') setZBetrag(preisAlsText(cent(zGuthaben)));
-              }}
-            >
-              <option value="eingang">Zahlungseingang vom Kunden</option>
-              <option value="rueckzahlung">Rückzahlung an den Kunden (Zahlungsausgang)</option>
-            </SelectField>
-          </div>
-        )}
-        <FormGrid cols={2}>
-          <InputField
-            id="z-datum"
-            label="Datum"
-            type="date"
-            value={zDatum}
-            onChange={(e) => setZDatum(e.target.value)}
-            required
-            pflicht
-          />
-          <ZahlFeld
-            id="z-betrag"
-            label={zRichtung === 'rueckzahlung' ? 'Zurückgezahlt (€)' : 'Betrag (€)'}
-            negativ={zRichtung === 'eingang'}
-            value={zBetrag}
-            onChange={(text) => setZBetrag(text)}
-            required
-            pflicht
-          />
-          <SelectField
-            id="z-art"
-            label="Art"
-            value={zArt}
-            onChange={(e) => setZArt(e.target.value as Zahlungseingang['art'])}
-          >
-            {(['Überweisung', 'Bar', 'Karte', 'Sonstiges'] as const).map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </SelectField>
-          <InputField
-            id="z-hinweis"
-            label="Hinweis"
-            value={zHinweis}
-            onChange={(e) => setZHinweis(e.target.value)}
-            placeholder="z. B. Kontoauszug 14"
-          />
-        </FormGrid>
-        {/*
-          SENKLOT IST KEINE REGISTRIERKASSE. Bar und Karte sind Barumsätze
-          (§ 131b BAO); den Beleg dafür erteilt die Kasse des Betriebs. Ohne
-          den Satz läge der Schluss nahe, mit dem Eintrag hier sei die
-          Belegerteilungspflicht erfüllt.
-        */}
-        {zRichtung === 'eingang' && (zArt === 'Bar' || zArt === 'Karte') && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Den Beleg für Bar- und Kartenzahlungen erteilt die Registrierkasse des Betriebs.
-            Senklot vermerkt nur die Zahlung.
-          </p>
-        )}
-        {zahlungFuer && zRichtung === 'eingang' && offenerRuecklass(zahlungFuer) > 0 && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Davon {zahlungFuer.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
-            {euro(offenerRuecklass(zahlungFuer))}, fällig am {datumAT(ruecklassFaelligAm(zahlungFuer) ?? '')}.
-          </p>
-        )}
-        {zahlungFuer?.skontoProzent && zahlungFuer.skontoBis && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Zugesagt: {zahlungFuer.skontoProzent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %
-            Skonto ({euro(zugesagterSkonto(zahlungFuer))}) bei Zahlung bis {datumAT(zahlungFuer.skontoBis)}.
-          </p>
-        )}
-        {skontoAngebot != null && (
-          <div className="mt-2">
-            <Schalter
-              id="z-skonto"
-              label={`Den Rest von ${euro(skontoAngebot)} als Skonto ausgleichen`}
-              an={zSkonto}
-              onChange={(wert) => setZSkonto(wert)}
-            />
-          </div>
-        )}
-        {zMahnFeld && (
-          <div className="mt-3">
-            <ZahlFeld
-              id="z-mahnkosten"
-              label="Davon Mahnspesen und Zinsen (€)"
-              negativ
-              value={zMahnText}
-              onChange={(text) => setZMahnTeil(text)}
-            />
-            <p className="mt-1 text-meta text-ink-muted">
-              Die letzte Mahnung forderte {euro(zMahnforderung)} an Mahnspesen und Zinsen
-              {mahnkostenBezahlt > 0 ? `, davon sind ${euro(mahnkostenBezahlt)} eingegangen` : ''}.
-              Dieser Anteil zählt nicht auf die Rechnung, sondern als eigener Ertrag.
-            </p>
-          </div>
-        )}
-        <InfoHint about="der Betrag">
-          Vorausgefüllt steht der offene Rest, weil er fast immer stimmt. Bei einer Teilzahlung
-          wird er überschrieben. Ein Guthaben des Kunden wird als Rückzahlung gebucht; ein
-          negativer Eingang ist eine Rücklastschrift. Nach einer Mahnung teilt der Dialog auf:
-          der Rest auf die Rechnung, was darüber hinausgeht bis zu dem, was die letzte Mahnung an
-          Mahnspesen und Zinsen gefordert hat, als „Mahnspesen und Zinsen“ — erst was dann noch
-          bleibt, ist ein Guthaben.
-        </InfoHint>
-
-        {zUeberschuss && zUeberschuss.betrag === zBetrag && zRichtung === 'eingang' && (
-          <div className="mt-3">
-            <Hinweiszeile stufe="warn" role="alert">
-              <p>
-                Das sind {euro(zUeberschuss.mehr)} mehr als offen — als Guthaben des Kunden buchen? Sonst den
-                Betrag berichtigen.
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {zFehler && <p className="mt-3 text-meta text-danger">{zFehler}</p>}
-
-        {/*
-          GUTHABEN MIT EINER NEUEN RECHNUNG VERRECHNEN (V7) — die Zusage der
-          Stornorechnung. Ein Vorgang statt Rückzahlung hier und Eingang dort;
-          im Zahlungsstapel eine Umbuchung, keine zwei Bankzeilen.
-        */}
-        {zahlungsStand && zahlungen && zahlstand(zahlungsStand).guthaben > 0 && (() => {
-          const guthaben = zahlstand(zahlungsStand).guthaben;
-          const kunde = zahlungsStand.customerName.trim().toLowerCase();
-          const ziele = [...new Map([...offeneRechnungen, ...invoices].map((r) => [r.id, r])).values()]
-            .filter((r) => r.id !== zahlungsStand.id && r.paymentStatus !== 'Storniert'
-              && r.customerName.trim().toLowerCase() === kunde && zahlstand(r).rest > 0)
-            .sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
-          return (
-            <div className="mt-4">
-              <p className="section-label">Mit einer offenen Rechnung verrechnen</p>
-              {ziele.length === 0 ? (
-                <p className="text-meta text-ink-muted">
-                  {zahlungsStand.customerName} hat keine offene Rechnung. Das Guthaben von {euro(guthaben)} lässt sich
-                  zurückzahlen oder später mit der nächsten Rechnung verrechnen.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  <SelectField
-                    id="umbuchung-ziel"
-                    label="Auf Rechnung"
-                    value={umbuchungZiel}
-                    onChange={(e) => {
-                      setUmbuchungZiel(e.target.value);
-                      const ziel = ziele.find((r) => r.id === e.target.value);
-                      setUmbuchungBetrag(ziel ? preisAlsText(cent(Math.min(guthaben, zahlstand(ziel).rest))) : '');
-                    }}
-                  >
-                    <option value="">Rechnung wählen …</option>
-                    {ziele.map((r) => (
-                      <option key={r.id} value={r.id}>{`${r.invoiceNumber} · offen ${euro(zahlstand(r).rest)}`}</option>
-                    ))}
-                  </SelectField>
-                  <InputField
-                    id="umbuchung-betrag"
-                    label="Betrag"
-                    inputMode="decimal"
-                    value={umbuchungBetrag}
-                    onChange={(e) => setUmbuchungBetrag(e.target.value)}
-                  />
-                  <Button
-                    variant="secondary"
-                    loading={umbuchungLaeuft}
-                    disabled={!umbuchungZiel || !(zahlOder(umbuchungBetrag, 0) > 0)}
-                    onClick={async () => {
-                      if (umbuchungLaeuft) return;
-                      const ziel = ziele.find((r) => r.id === umbuchungZiel);
-                      if (!ziel) return;
-                      setUmbuchungLaeuft(true);
-                      setZFehler(null);
-                      try {
-                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)));
-                      } catch (e) {
-                        setZFehler(grundAus(e, 'Das Guthaben konnte nicht umgebucht werden.'));
-                        setUmbuchungLaeuft(false);
-                        return;
-                      }
-                      setUmbuchungLaeuft(false);
-                      setUmbuchungZiel('');
-                      setUmbuchungBetrag('');
-                      toast.success(`Guthaben auf ${ziel.invoiceNumber} umgebucht`);
-                      offeneNeuLaden();
-                      void postenNeuLaden();
-                      try {
-                        setZahlungen(await listZahlungen(zahlungsStand.companyId, zahlungsStand.id));
-                      } catch {
-                        setZFehler('Umgebucht — die Liste konnte aber nicht neu geladen werden.');
-                      }
-                    }}
-                  >
-                    Guthaben umbuchen
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        <div className="mt-4">
-          <p className="section-label">Bisher eingegangen</p>
-          {zahlungen === null ? (
-            <p className="text-fliess text-ink-muted">Wird geladen …</p>
-          ) : zahlungen.length === 0 ? (
-            <p className="text-fliess text-ink-muted">Auf diese Rechnung ist noch nichts eingegangen.</p>
-          ) : (
-            <List>
-              {zahlungen.map((z) => (
-                <ListRow
-                  key={z.id}
-                  title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
-                  subtitle={
-                    <span>
-                      {/* Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher. */}
-                      {datumAT(z.datum)} · {z.art === 'Mahnkosten'
-                        ? `Mahnspesen und Zinsen${z.geldweg === 'Bar' ? ', bar' : z.geldweg === 'Karte' ? ', mit Karte' : z.geldweg === 'Sonstiges' ? ', „Sonstiges“' : ''}`
-                        : z.art}
-                      {z.art === 'Umbuchung' ? ' (Löschen nimmt beide Seiten zurück)' : ''}
-                      {z.hinweis ? ` · ${z.hinweis}` : ''}
-                      {z.erfasstVonName ? ` · erfasst von ${z.erfasstVonName}` : ''}
-                    </span>
-                  }
-                >
-                  {/*
-                    ZWEI SCHRITTE STATT EINES NESTED DIALOGS. Ein Fenster im
-                    Fenster ist auf dem Telefon nicht zu bedienen; eine
-                    Rückfrage braucht es trotzdem, denn hier verschwindet
-                    Geld aus der Buchhaltung.
-                  */}
-                  {zLoeschen === z.id ? (
-                    <>
-                      <Button
-                        variant="danger"
-                        onClick={async () => {
-                          setZFehler(null);
-                          try {
-                            await deleteZahlung(z.id);
-                          } catch (e) {
-                            // Ohne Meldung stand die Zeile einfach weiter da (Durchsicht 09.11.2026).
-                            setZFehler(grundAus(e, 'Die Zahlung konnte nicht gelöscht werden.'));
-                            return;
-                          }
-                          setZLoeschen(null);
-                          toast.success('Zahlung gelöscht');
-                          /*
-                            GELÖSCHT IST GELÖSCHT, auch wenn das Neuladen danach
-                            scheitert: dann fällt die Zeile hier heraus, statt als
-                            Zahlung stehen zu bleiben, die es nicht mehr gibt.
-                          */
-                          setZahlungen((alt) => alt?.filter((x) => x.id !== z.id) ?? alt);
-                          if (zahlungFuer) {
-                            try {
-                              setZahlungen(await listZahlungen(zahlungFuer.companyId, zahlungFuer.id));
-                            } catch {
-                              setZFehler('Die Zahlung ist gelöscht, die Liste konnte aber nicht neu geladen werden.');
-                            }
-                          }
-                        }}
-                      >
-                        Ja, löschen
-                      </Button>
-                      <Button variant="secondary" onClick={() => setZLoeschen(null)}>
-                        Abbrechen
-                      </Button>
-                    </>
-                  ) : (
-                    <LoeschenKnopf label={`Zahlung vom ${datumAT(z.datum)} löschen`} onClick={() => setZLoeschen(z.id)} />
-                  )}
-                </ListRow>
-              ))}
-            </List>
-          )}
-        </div>
-      </ConfirmDialog>
+      <ZahlungFenster
+        zahlungFuer={zahlungFuer}
+        setZahlungFuer={setZahlungFuer}
+        zahlungsStand={zahlungsStand}
+        zahlungen={zahlungen}
+        setZahlungen={setZahlungen}
+        zahlungSpeichern={zahlungSpeichern}
+        zRichtung={zRichtung}
+        setZRichtung={setZRichtung}
+        zDatum={zDatum}
+        setZDatum={setZDatum}
+        zBetrag={zBetrag}
+        setZBetrag={setZBetrag}
+        zArt={zArt}
+        setZArt={setZArt}
+        zHinweis={zHinweis}
+        setZHinweis={setZHinweis}
+        zSkonto={zSkonto}
+        setZSkonto={setZSkonto}
+        skontoAngebot={skontoAngebot}
+        zMahnFeld={zMahnFeld}
+        zMahnText={zMahnText}
+        setZMahnTeil={setZMahnTeil}
+        zMahnforderung={zMahnforderung}
+        mahnkostenOffen={mahnkostenOffen}
+        mahnkostenBezahlt={mahnkostenBezahlt}
+        zGuthaben={zGuthaben}
+        zUeberschuss={zUeberschuss}
+        zFehler={zFehler}
+        setZFehler={setZFehler}
+        zLoeschen={zLoeschen}
+        setZLoeschen={setZLoeschen}
+        invoices={invoices}
+        offeneRechnungen={offeneRechnungen}
+        offeneNeuLaden={offeneNeuLaden}
+        umbuchungZiel={umbuchungZiel}
+        setUmbuchungZiel={setUmbuchungZiel}
+        umbuchungBetrag={umbuchungBetrag}
+        setUmbuchungBetrag={setUmbuchungBetrag}
+        umbuchungLaeuft={umbuchungLaeuft}
+        setUmbuchungLaeuft={setUmbuchungLaeuft}
+      />
 
       <MahnenFenster
         mahnFuer={mahnFuer}

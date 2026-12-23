@@ -3321,7 +3321,7 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Art",
   "ziel": "SelectField"
@@ -3333,7 +3333,7 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Auf Rechnung",
   "ziel": "SelectField"
@@ -3351,7 +3351,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Betrag",
   "ziel": "InputField"
@@ -3381,19 +3381,19 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Datum",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Davon Mahnspesen und Zinsen (€)",
   "ziel": "ZahlFeld"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Den Rest von {…} als Skonto ausgleichen",
   "ziel": "Schalter"
@@ -3435,7 +3435,7 @@
   "ziel": "ZahlWertFeld"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Hinweis",
   "ziel": "InputField"
@@ -3507,7 +3507,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Richtung",
   "ziel": "SelectField"
@@ -3567,7 +3567,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Zahlung vom {…} löschen",
   "ziel": "LoeschenKnopf"
@@ -3579,7 +3579,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Zurückgezahlt (€)|Betrag (€)",
   "ziel": "ZahlFeld"
@@ -3695,13 +3695,13 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "hinweis",
   "text": "Zahlungen — {…}|Zahlungen",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },
@@ -3756,12 +3756,12 @@
   "text": "Erneut laden"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Guthaben umbuchen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Ja, löschen"
  },

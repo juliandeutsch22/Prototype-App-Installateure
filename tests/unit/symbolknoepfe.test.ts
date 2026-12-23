@@ -90,7 +90,7 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       ['src/features/vacations/ArztbesuchFormular.tsx', 'LoeschenKnopf', />Entfernen<\/Button>/],
       ['src/features/vacations/FreistellungFormular.tsx', 'LoeschenKnopf', />Entfernen<\/Button>/],
       ['src/features/users/UrlaubsanspruchKarte.tsx', 'LoeschenKnopf', /setEntfernen\(a\); \}\}>\s*Entfernen/],
-      ['src/features/invoices/InvoicesView.tsx', 'LoeschenKnopf', /onClick=\{\(\) => setZLoeschen\(z\.id\)\}>\s*Löschen/],
+      ['src/features/invoices/ZahlungFenster.tsx', 'LoeschenKnopf', /onClick=\{\(\) => setZLoeschen\(z\.id\)\}>\s*Löschen/],
       ['src/features/orders/Einkaufsliste.tsx', 'BearbeitenKnopf', /onClick=\{\(\) => oeffnen\(h\)\}>Bearbeiten/],
       ['src/features/settings/ZeitfelderView.tsx', 'LoeschenKnopf', /entwurf\.optionen\.filter[^\n]*\n\s*>\s*Entfernen/],
       ['src/features/settings/BasiszinsVerlauf.tsx', 'LoeschenKnopf', />\s*Entfernen\s*<\/Button>/],
