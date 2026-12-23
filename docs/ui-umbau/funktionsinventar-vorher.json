@@ -3375,7 +3375,7 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "beschriftung",
   "text": "Bis",
   "ziel": "InputField"
@@ -3561,7 +3561,7 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "beschriftung",
   "text": "Von",
   "ziel": "InputField"
@@ -3590,7 +3590,7 @@
   "text": "{…} ({…})"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "blatt",
   "text": "Buchhaltungs-Export"
  },
@@ -3706,7 +3706,7 @@
   "text": "Abbrechen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Als CSV herunterladen"
  },
@@ -3746,7 +3746,7 @@
   "text": "Bis {…} neu zusammenstellen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Buchungsstapel für BMD"
  },
@@ -3831,12 +3831,12 @@
   "text": "Verwerfen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Zahlungen und Skonto für BMD"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Zeitraum zusammenstellen"
  },
