@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   anmeldeAdresse, benutzernameAus, benutzernameFehler, BENUTZER_DOMAIN,
-  istBenutzerkonto, kontoAnzeige, kunstadresse,
+  benutzernameKandidaten, benutzernameVonName, istBenutzerkonto, kontoAnzeige, kunstadresse,
 } from '@shared/benutzername';
 
 describe('Die Kunstadresse', () => {
@@ -91,5 +91,23 @@ describe('Startpasswort ohne festes Muster (Testbericht 30.09.2026, G12)', () =>
       // Keine verwechselbaren Zeichen — es wird am Telefon durchgegeben.
       expect(p).not.toMatch(/[01lIO]/);
     }
+  });
+});
+
+describe('Ein Vorschlag, wenn der Name nicht geht (S-8)', () => {
+  it('aus dem Namen der Person — Umlaute, Akzente und Leerzeichen aufgelöst', () => {
+    expect(benutzernameVonName('Thomas Müller')).toBe('thomas.mueller');
+    expect(benutzernameVonName('  Zoë  Groß-Šimić ')).toBe('zoe.gross.simic');
+    expect(benutzernameVonName('Li')).toBeNull();
+    expect(benutzernameVonName('王伟')).toBeNull();
+    expect(benutzernameFehler(benutzernameVonName('Maximilian Alexander Freiherr von Hohenstein')!)).toBeNull();
+  });
+
+  it('zuerst der Name selbst, dann mit Ziffer — jeder besteht dieselbe Prüfung', () => {
+    const k = benutzernameKandidaten('thomas.mueller');
+    expect(k.slice(0, 3)).toEqual(['thomas.mueller', 'thomas.mueller2', 'thomas.mueller3']);
+    const lang = benutzernameKandidaten('a'.repeat(40));
+    expect(lang).toHaveLength(99);
+    expect(lang.every((n) => benutzernameFehler(n) === null)).toBe(true);
   });
 });

@@ -125,3 +125,27 @@ export function mailAdresseFehler(email: string): string | null {
     ? null
     : 'Bitte eine vollständige E-Mail-Adresse angeben, etwa petra@perl.at.';
 }
+
+/** „Thomas Müller“ → „thomas.mueller“ — oder `null`, wenn daraus kein gültiger Benutzername wird. */
+export function benutzernameVonName(name: string): string | null {
+  const roh = name.trim().toLowerCase()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '.')
+    .slice(0, BENUTZERNAME_MAX)
+    .replace(/^\.+|\.+$/g, '');
+  return benutzernameFehler(roh) ? null : roh;
+}
+
+/**
+ * Was statt eines nicht vergebbaren Namens in Frage kommt, der Reihe nach
+ * (S-8): der Name selbst, dann mit Ziffer („thomas.mueller2“ …). Welcher
+ * davon frei ist, weiß nur der Server.
+ */
+export function benutzernameKandidaten(basis: string): string[] {
+  const mitZiffer = Array.from({ length: 98 }, (_, i) => {
+    const ziffer = String(i + 2);
+    return basis.slice(0, BENUTZERNAME_MAX - ziffer.length) + ziffer;
+  });
+  return [basis, ...mitZiffer].filter((n) => !benutzernameFehler(n));
+}

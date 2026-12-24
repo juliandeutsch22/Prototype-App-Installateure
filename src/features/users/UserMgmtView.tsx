@@ -143,6 +143,8 @@ export default function UserMgmtView() {
   */
   const [anmeldung, setAnmeldung] = useState<'email' | 'benutzername'>('email');
   const [benutzername, setBenutzername] = useState('');
+  /** Ein freier Benutzername, wenn sich Adresse oder Name nicht vergeben ließen (S-8). */
+  const [vorschlagName, setVorschlagName] = useState<string | null>(null);
 
   async function reload() {
     if (!user) return;
@@ -213,6 +215,7 @@ export default function UserMgmtView() {
     if (!user) return;
     setSaving(true);
     setError(null);
+    setVorschlagName(null);
     /*
       Die Umrechnung steht in `benutzerEntwurf.ts` und nicht hier. Die Akte
       schreibt dieselben Felder; zwei Auslegungen von „leer" wären zwei
@@ -303,6 +306,7 @@ export default function UserMgmtView() {
       await reload();
     } catch (err) {
       setError(anlegeFehler(err, false));
+      setVorschlagName((err as { vorschlag?: string }).vorschlag ?? null);
     } finally {
       setSaving(false);
     }
@@ -316,6 +320,7 @@ export default function UserMgmtView() {
     setForm(leererEntwurf());
     setAnmeldung('email');
     setBenutzername('');
+    setVorschlagName(null);
   }
 
   return (
@@ -399,8 +404,11 @@ export default function UserMgmtView() {
         Liste bliebe leer und niemand erführe, warum.
 
         Gefunden hat das `UserMgmtView.test.tsx`, nicht das Nachdenken.
+
+        Bei offenem Formular steht er dagegen dort, über den Knöpfen: am Handy
+        ist es ein Blatt, und die Meldung lag dahinter (24.12.2026).
       */}
-      {error && <ErrorState message={error} />}
+      {error && !formOffen && <ErrorState message={error} />}
 
       {/*
         „BENUTZER ANLEGEN“ AM HANDY ALS BLATT VON UNTEN (U2, Durchsicht
@@ -444,7 +452,8 @@ export default function UserMgmtView() {
                     alle Betriebe in Senklot; ist er schon vergeben, einfach einen anderen
                     wählen. Ein vergessenes Passwort lässt sich nicht per Mail zurücksetzen:
                     Geschäftsführung oder Administrator vergeben in der Benutzerakte ein
-                    neues Startpasswort. Nachträglich auf E-Mail umstellen geht nicht.
+                    neues Startpasswort. Auf eine E-Mail-Adresse umstellen lässt sich das Konto
+                    später in der Akte.
                   </InfoHint>
                 </p>
               </div>
@@ -733,6 +742,22 @@ export default function UserMgmtView() {
             </div>
           )}
 
+          {error && <ErrorState message={error} />}
+          {/*
+            DER AUSWEG, WENN ADRESSE ODER NAME NICHT GEHEN (S-8): beides gilt
+            über alle Betriebe, weil der Anmeldedienst es einmal führt. Der
+            Knopf belegt nur vor — angelegt wird erst mit „Benutzer anlegen“.
+          */}
+          {vorschlagName && (
+            <Button type="button" variant="secondary" onClick={() => {
+              setAnmeldung('benutzername');
+              setBenutzername(vorschlagName);
+              setVorschlagName(null);
+              setError(null);
+            }}>
+              {anmeldung === 'email' ? `Stattdessen mit Benutzername „${vorschlagName}“` : `„${vorschlagName}“ verwenden`}
+            </Button>
+          )}
           <Pflichthinweis />
           {/*
             AM HANDY KLEBT DER FUSS AM BLATT (D1-B3): das Formular ist mehrere

@@ -410,9 +410,9 @@ export async function kontoAnlegen(email: string, passwort: string, vorgang?: st
   return (await kontoAnlage(email, passwort, vorgang)).uid;
 }
 
-export async function kontoAnlage(email: string, passwort: string, vorgang?: string): Promise<{ uid: string; startpasswortNoetig: boolean }> {
+export async function kontoAnlage(email: string, passwort: string, vorgang?: string, name?: string): Promise<{ uid: string; startpasswortNoetig: boolean }> {
   const { data, error } = await supabaseClient().functions.invoke('mitarbeiter-anlegen', {
-    body: { email, passwort, vorgang },
+    body: { email, passwort, vorgang, name },
   });
   /*
     DIE MELDUNG DER FUNCTION DURCHREICHEN, nicht den nackten Status — wie bei
@@ -423,7 +423,8 @@ export async function kontoAnlage(email: string, passwort: string, vorgang?: str
   if (error) {
     const rumpf = await (error as { context?: Response }).context?.json?.()
       .catch(() => undefined);
-    throw new Error(rumpf?.error ?? error.message);
+    // `vorschlag`: ein freier Benutzername, wenn Adresse oder Name nicht gehen (S-8).
+    throw Object.assign(new Error(rumpf?.error ?? error.message), { vorschlag: rumpf?.vorschlag });
   }
   const uid = (data as { uid?: unknown } | null)?.uid;
   if (typeof uid !== 'string' || !uid) throw new Error('Das Konto wurde nicht angelegt.');
