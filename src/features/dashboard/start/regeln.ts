@@ -462,6 +462,24 @@ export function stundenZeile(alle: OffeneStundenZeile[], altAb: number): Zeile |
   };
 }
 
+/**
+ * SCHEINE MIT STUNDEN OHNE BUCHUNG (P-9) — über alle unterschriebenen
+ * Scheine ab zwei Tagen. Die Stunde steht beim Kunden unterschrieben und in
+ * keiner Zeiterfassung; verrechnet wird sie nie. Wer es auf der Startseite
+ * nicht sieht, müsste die Scheinliste von sich aus durchsehen.
+ */
+export function ohneBuchungZeile({ anzahl, minuten }: { anzahl: number; minuten: number }): Zeile | null {
+  if (anzahl === 0) return null;
+  return {
+    key: 'ohne-buchung',
+    titel: `${anzahl} ${anzahl === 1 ? 'Schein' : 'Scheine'} mit Stunden ohne Buchung`,
+    // Ohne Minuten hängt nur die Baustelle falsch — aufgezeichnet ist die Zeit dann.
+    detail: minuten > 0 ? `${fmtDauer(minuten)} in keiner Zeiterfassung` : 'auf einer anderen Baustelle gebucht',
+    schritt: 'Prüfen',
+    to: ZIEL.scheine('ohne-buchung'),
+  };
+}
+
 export interface TeamLuecke {
   uid: string;
   name: string;

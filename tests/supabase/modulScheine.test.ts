@@ -393,11 +393,6 @@ describe('Listen', () => {
     expect(rows.map((s) => s.datum)).toEqual(['2026-02-16', '2026-02-09']);
   });
 
-  it('nur unterschriebene im Zeitraum — der Entwurf zählt nicht', async () => {
-    const rows = await scheine.listSignedWorkSheetsInRange(BETRIEB, '2026-01-01', '2026-03-31');
-    expect(rows.map((s) => s.datum)).toEqual(['2026-02-09', '2026-01-12']);
-  });
-
   it('die Suche über den Zeitraum nimmt jeden Zustand', async () => {
     const rows = await scheine.listWorkSheetsInRange(BETRIEB, '2026-01-01', '2026-03-31');
     expect(rows).toHaveLength(4);

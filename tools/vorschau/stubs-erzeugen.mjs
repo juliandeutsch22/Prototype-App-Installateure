@@ -158,6 +158,8 @@ const DATEN = {
     wartendeScheine: '[]',
     // „Neu eingegangen“ (V9): eine Liste; als NOOP stand in der Scheinliste ein Ladefehler.
     scheineNeu: '[]',
+    // „Stunden ohne Buchung“ (P-9): ein Schein mit einer Zeile, die niemand gebucht hat.
+    scheineOhneBuchung: "{ anzahl: 1, minuten: 240, zuJung: 1, seite: [{ id: D.scheine[0].id, projectNumber: D.scheine[0].projectNumber, customerName: D.scheine[0].customerName, datum: D.scheine[0].datum, tage: 12, zeilen: [{ name: 'Franz Gruber', minuten: 240, art: 'keine' }] }] }",
   },
   // Mit `?fall=abwesenheiten` (Paket 19) wartet Sonderurlaub und Arztbesuch; sonst leer.
   freistellungen: {

@@ -27,6 +27,7 @@ import {
   ohneProjektleitung,
   scheineZeile,
   stundenZeile,
+  ohneBuchungZeile,
   scheinOhneZeit,
   stundenOhneBuchung,
   basiszinsFehlt,
@@ -341,6 +342,7 @@ function nichtVerrechnet(d: StartDaten, u: Umfeld): Abschnitt | null {
   const zeilen = [
     d.unverrechnet ? scheineZeile(d.unverrechnet) : null,
     d.offeneStunden ? stundenZeile(d.offeneStunden, AUFFAELLIG_AB_TAGEN) : null,
+    d.ohneBuchung ? ohneBuchungZeile(d.ohneBuchung) : null,
   ].filter((z): z is Zeile => !!z && (!z.to || u.darf(z.to)));
   return abschnitt('verrechnen', 'Nicht verrechnet', zeilen, ZIEL.scheine('nicht-verrechnet'));
 }
@@ -812,6 +814,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
   for (const z of [
     d.unverrechnet ? scheineZeile(d.unverrechnet) : null,
     d.offeneStunden ? stundenZeile(d.offeneStunden, AUFFAELLIG_AB_TAGEN) : null,
+    d.ohneBuchung ? ohneBuchungZeile(d.ohneBuchung) : null,
   ]) {
     if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'woche', titel: z.titel, detail: z.detail, status: z.status, schritt: z.schritt }));
   }

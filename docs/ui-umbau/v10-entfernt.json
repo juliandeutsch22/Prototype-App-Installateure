@@ -1317,5 +1317,12 @@
     "text": "Neue Zählliste",
     "seit": "2026-11-29",
     "grund": "V11, dritte Runde (24.12.2026): der Knopf ist da, als Hauptaktion im Seitenkopf der Inventur (`StockView.tsx`)."
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+    "art": "knopf",
+    "text": "1 Jahr|{…} Tage",
+    "seit": "2026-11-29",
+    "grund": "P-9 (24.12.2026): „Weiter zurück prüfen“ entfällt — die Karte „Stunden ohne Buchung“ prüft in der Datenbank alle unterschriebenen Scheine (`scheine_ohne_buchung`) statt höchstens 150; „weitere anzeigen“ blättert."
   }
 ]

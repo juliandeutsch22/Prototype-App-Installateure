@@ -183,7 +183,11 @@ export default function DashboardView() {
         })]);
       }
       if (canInvoice(user.role) && (rechnungenAn || scheineAn)) {
-        bloecke.push(['Rechnungen und Scheine', () => buchhaltung(k, { rechnungen: rechnungenAn, scheine: scheineAn })]);
+        bloecke.push(['Rechnungen und Scheine', () => buchhaltung(k, {
+          rechnungen: rechnungenAn, scheine: scheineAn,
+          // Zeitbuchungen sind dem Support verschlossen — im Einblick wird nicht gefragt (P-9).
+          ohneBuchung: scheineAn && canEditTime(user.role) && !einblick,
+        })]);
       }
       if (canEditTime(user.role) || urlaubEntscheiden) {
         bloecke.push(['Die Mannschaft', () => team(k, {

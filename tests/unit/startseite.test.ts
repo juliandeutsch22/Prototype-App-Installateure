@@ -963,6 +963,43 @@ describe('Unverrechnete Stunden auf der Startseite', () => {
     expect(zeilen.map((z) => z.key)).toEqual(['scheine']);
   });
 
+  /*
+    P-9 (Durchsicht 23.11.2026): eine Stunde, die nur auf dem Schein steht,
+    wird nie verrechnet — und wer das nicht auf der Startseite sah, musste die
+    Scheinliste von sich aus durchsehen. Gegenprobe: ohne die Zeile rot.
+  */
+  it('Buchhaltung: Scheine mit Stunden ohne Buchung stehen als dritte Zeile, mit Ziel auf die gefilterte Liste (P-9)', () => {
+    const s = startseite({
+      unverrechnet: { anzahl: 2, alt: 0 }, offeneStunden: [stunden('2026-042', 3)], ohneBuchung: { anzahl: 3, minuten: 750 },
+    }, buch());
+    const zeilen = s.abschnitte.find((x) => x.key === 'verrechnen')!.zeilen;
+    expect(zeilen.map((z) => z.key)).toEqual(['scheine', 'stunden', 'ohne-buchung']);
+    expect(zeilen[2]).toEqual({
+      key: 'ohne-buchung', titel: '3 Scheine mit Stunden ohne Buchung', detail: '12:30 Std in keiner Zeiterfassung',
+      schritt: 'Prüfen', to: '/worksheets?filter=ohne-buchung',
+    });
+  });
+
+  it('Leitung: dasselbe als ein Thema unter „Diese Woche“; Einzahl, und ohne Minuten steht, dass nur die Baustelle nicht stimmt (P-9)', () => {
+    const s = startseite({ ohneBuchung: { anzahl: 1, minuten: 0 } }, leitung());
+    const a = s.abschnitte.find((x) => x.zeilen.some((z) => z.key === 'ohne-buchung'))!;
+    expect(a.titel).toBe('Diese Woche');
+    expect(a.zeilen.find((z) => z.key === 'ohne-buchung')).toMatchObject({
+      titel: '1 Schein mit Stunden ohne Buchung', detail: 'auf einer anderen Baustelle gebucht',
+      schritt: 'Prüfen', to: ZIEL.scheine('ohne-buchung'),
+    });
+  });
+
+  it('Gegenprobe: nichts offen, nicht gefragt oder ohne Zugang zu den Scheinen — keine Zeile (P-9)', () => {
+    for (const rolle of [buch, leitung]) {
+      for (const ohneBuchung of [undefined, { anzahl: 0, minuten: 0 }]) {
+        expect(alleZeilen(startseite({ ohneBuchung }, rolle())).some((z) => z.key === 'ohne-buchung')).toBe(false);
+      }
+      const zu = rolle({ darf: (z) => !z.startsWith('/worksheets') });
+      expect(alleZeilen(startseite({ ohneBuchung: { anzahl: 2, minuten: 60 } }, zu)).filter((z) => z.key === 'ohne-buchung' && z.to)).toEqual([]);
+    }
+  });
+
   it('Leitung: ein Thema unter „Diese Woche“ — bei einer Baustelle direkt zu ihrer Rechnung', () => {
     const eine = alleZeilen(startseite({ offeneStunden: [stunden('2026-042', 40)] }, leitung()));
     expect(eine.find((z) => z.key === 'stunden')).toMatchObject({

@@ -43,12 +43,6 @@ export function listOwnWorkSheetsSince(
   return pg.listOwnWorkSheetsSince(companyId, uid, abDatum, max);
 }
 
-export function listSignedWorkSheetsInRange(
-  companyId: string, von: string, bis: string, max = 150,
-): Promise<WithId<WorkSheet>[]> {
-  return pg.listSignedWorkSheetsInRange(companyId, von, bis, max);
-}
-
 /** Ohne `max` alle — siehe `pg.listWorkSheetsForProject`. */
 export function listWorkSheetsForProject(
   companyId: string, projectNumber: string, max?: number,
@@ -80,7 +74,7 @@ export function listBelegScheineInRange(companyId: string, von: string, bis: str
   return pg.listBelegScheineInRange(companyId, von, bis);
 }
 
-export type { ScheinVerrechnung, NeuerSchein } from './pg/workSheets';
+export type { ScheinVerrechnung, NeuerSchein, OhneBuchungStand, ScheinOhneBuchung } from './pg/workSheets';
 
 /** Die seit dem letzten Ansehen unterschriebenen Scheine — siehe `pg.scheineNeu` (V9). */
 export function scheineNeu() {
@@ -90,6 +84,11 @@ export function scheineNeu() {
 /** Die neuen Scheine als angesehen merken — siehe `pg.scheineGesehen` (V9). */
 export function scheineGesehen() {
   return pg.scheineGesehen();
+}
+
+/** Stunden ohne Buchung über alle unterschriebenen Scheine — siehe `pg.scheineOhneBuchung` (P-9). */
+export function scheineOhneBuchung(heute: string, ab: number, anzahl: number) {
+  return pg.scheineOhneBuchung(heute, ab, anzahl);
 }
 
 /** Ob und wo ein Schein verrechnet ist — vor dem Storno (P4); siehe `pg.scheinVerrechnung`. */

@@ -11,6 +11,8 @@ import { todayStr } from '@/lib/time';
 import { buildWorkSheetPdf } from '@/features/worksheets/worksheetPdf';
 import { zurueckhalten } from './zurueckhalten';
 import { aktualisierenAusloesen } from '@/lib/aktualisieren';
+import type { OhneBuchungStand } from '@/lib/db/workSheets';
+import { ohneBuchungAntwort, type Buchung } from '../faelle/ohneBuchung';
 
 /**
  * Der Weg zurück in einen Entwurf.
@@ -88,9 +90,15 @@ const stornieren = vi.fn(async () => undefined);
 const zurueckholen = vi.fn(async () => undefined);
 const loeschen = vi.fn<(c: string, id: string, pfade: readonly string[]) => Promise<void>>(async () => undefined);
 
-/* Die tiefe Prüfung holt sich ihre Scheine selbst — auf Anforderung. */
-let tiefGeladen: (WorkSheet & { id: string })[] = [];
-const tiefeAbfrage = vi.fn(async () => tiefGeladen);
+/*
+  „STUNDEN OHNE BUCHUNG“ RECHNET DIE DATENBANK (P-9), über alle Scheine. Hier
+  antwortet die Vergleichsrechnung aus `tests/faelle/ohneBuchung.ts` — dieselbe,
+  gegen die `scheineOhneBuchung.test.ts` die Datenbank prüft.
+*/
+let buchungen: Buchung[] = [];
+const ohneBuchungDB = async (heute: string, ab: number, anzahl: number): Promise<OhneBuchungStand> =>
+  ohneBuchungAntwort([...geladen, ...nurInDerDatenbank], buchungen, heute, ab, anzahl);
+const ohneBuchungGefragt = vi.fn(ohneBuchungDB);
 
 /* Die serverseitige Suche — je Weg eine eigene Abfrage. */
 let serverTreffer: (WorkSheet & { id: string })[] = [];
@@ -116,7 +124,7 @@ vi.mock('@/lib/db/workSheets', () => ({
   listRecentWorkSheets: vi.fn(async () => geladen),
   listWorkSheetsByIds: vi.fn(async (_c: string, ids: readonly string[]) =>
     [...geladen, ...nurInDerDatenbank].filter((x) => ids.includes(x.id))),
-  listSignedWorkSheetsInRange: (...a: unknown[]) => tiefeAbfrage(...(a as [])),
+  scheineOhneBuchung: (heute: string, ab: number, anzahl: number) => ohneBuchungGefragt(heute, ab, anzahl),
   listWorkSheetsInRange: (...a: unknown[]) => zeitraumSuche(...(a as [])),
   listWorkSheetsForProject: (...a: unknown[]) => baustellenSuche(...(a as [])),
   searchWorkSheets: (...a: unknown[]) => textSuche(...(a as [])),
@@ -141,18 +149,6 @@ const verbrauchBuchen = vi.fn<(...a: unknown[]) => Promise<boolean>>(async () =>
 const fotoAdresse = vi.fn<(a0: string) => Promise<string>>(async (p) => `https://x/${p}`);
 vi.mock('@/lib/db/scheinFotos', () => ({
   fotoAdresse: (p: string) => fotoAdresse(p),
-}));
-
-/*
-  Die Zeiteinträge der KOLLEGEN — nur das Büro bekommt sie zu sehen.
-
-  Der Mock ist auch dann nötig, wenn keine Buchung geprüft wird: ohne ihn
-  zöge die Ansicht das echte Firebase-Modul in den Testlauf.
-*/
-let buchungen: Array<Record<string, unknown>> = [];
-const zeitenGeholt = vi.fn(async () => buchungen);
-vi.mock('@/lib/db/timeEntries', () => ({
-  listEntriesInRange: (...a: unknown[]) => zeitenGeholt(...(a as [])),
 }));
 
 /*
@@ -217,7 +213,8 @@ const authWert = {
     companyId: 'perl',
     docId: 'm1',
   },
-  company: { id: 'perl', name: 'Perl Installationen' },
+  company: { id: 'perl', name: 'Perl Installationen' } as { id: string; name: string; modules?: Record<string, boolean> },
+  einblick: undefined as unknown,
   loading: false,
   error: null,
   signIn: vi.fn(),
@@ -264,8 +261,6 @@ beforeEach(() => {
   stornieren.mockClear();
   geladen = scheine;
   buchungen = [];
-  tiefGeladen = [];
-  tiefeAbfrage.mockClear();
   serverTreffer = [];
   zeitraumSuche.mockClear();
   baustellenSuche.mockClear();
@@ -274,8 +269,9 @@ beforeEach(() => {
   zurueckholen.mockClear();
   loeschen.mockClear();
   // Zurücksetzen statt nur leeren: ein nicht verbrauchtes „Once“ liefe sonst in den nächsten Test.
-  zeitenGeholt.mockReset();
-  zeitenGeholt.mockImplementation(async () => buchungen);
+  ohneBuchungGefragt.mockReset().mockImplementation(ohneBuchungDB);
+  authWert.einblick = undefined;
+  authWert.company = { id: 'perl', name: 'Perl Installationen' };
 });
 
 describe('Liste der Handwerksscheine', () => {
@@ -825,24 +821,23 @@ describe('Stunden ohne Buchung', () => {
     }) as WorkSheet & { id: string };
 
   /*
-    ERST MIT DEN BUCHUNGEN DIESES ZEITRAUMS (Analyse 10.10.2026): vorher
-    prüfte die Karte gegen die noch leere Liste — „49 Scheine ohne Buchung“,
-    Sekunden später 31 —, und scheiterte die Abfrage, blieb der falsche
-    Vorwurf stehen.
+    ERST MIT DER ANTWORT (Analyse 10.10.2026): vorher prüfte die Karte gegen
+    die noch leere Liste der Buchungen — „49 Scheine ohne Buchung“, Sekunden
+    später 31 —, und scheiterte die Abfrage, blieb der falsche Vorwurf stehen.
   */
-  it('wirft niemandem etwas vor, solange die Buchungen noch laden', async () => {
+  it('wirft niemandem etwas vor, solange die Prüfung noch lädt', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = [offenerSchein()];
-    const zeiten = zurueckhalten<Array<Record<string, unknown>>>();
-    zeitenGeholt.mockImplementationOnce(zeiten.antwort);
+    const pruefung = zurueckhalten<OhneBuchungStand>();
+    ohneBuchungGefragt.mockImplementationOnce(pruefung.antwort);
     zeichne();
-    await waitFor(() => expect(zeiten.gefragt).toBe(true));
+    await waitFor(() => expect(pruefung.gefragt).toBe(true));
     expect(screen.getByText('Stunden ohne Buchung')).toBeInTheDocument();
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
     expect(screen.queryByText(/stehen unterschrieben beim Kunden/)).not.toBeInTheDocument();
 
-    // Die Buchung ist da — dann gibt es auch keinen Befund.
-    await act(async () => zeiten.liefern([{ date: vorTagen(10), status: 'Anwesend', projectNumber: 'B-009', userName: 'Franz Huber' }]));
+    // Alles gebucht — dann gibt es auch keinen Befund.
+    await act(async () => pruefung.liefern({ anzahl: 0, minuten: 0, zuJung: 0, seite: [] }));
     expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
   });
@@ -850,26 +845,25 @@ describe('Stunden ohne Buchung', () => {
   it('die Liste darunter wartet beim ersten Öffnen auf die Prüfung — und bleibt danach stehen', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = [offenerSchein()];
-    const zeiten = zurueckhalten<Array<Record<string, unknown>>>();
-    zeitenGeholt.mockImplementationOnce(zeiten.antwort);
+    const pruefung = zurueckhalten<OhneBuchungStand>();
+    ohneBuchungGefragt.mockImplementationOnce(pruefung.antwort);
     zeichne();
-    await waitFor(() => expect(zeiten.gefragt).toBe(true));
+    await waitFor(() => expect(pruefung.gefragt).toBe(true));
     expect(screen.queryByLabelText('Scheine durchsuchen')).not.toBeInTheDocument();
-    await act(async () => zeiten.liefern([]));
+    await act(async () => pruefung.liefern(await ohneBuchungDB(todayStr(), 0, 20)));
     expect(await screen.findByLabelText('Scheine durchsuchen')).toBeInTheDocument();
-    // „Weiter zurück prüfen“: die Liste bleibt, während die tiefere Prüfung lädt.
-    tiefGeladen = [offenerSchein({ id: 'alt', datum: vorTagen(80) })];
-    zeitenGeholt.mockImplementationOnce(() => new Promise(() => undefined));
-    await userEvent.click(handlung({ name: '90 Tage' }));
-    await waitFor(() => expect(zeitenGeholt).toHaveBeenCalledTimes(2));
-    expect(screen.getByText('Stunden ohne Buchung')).toBeInTheDocument();
+    // Beim Neuladen bleiben Karte und Liste stehen, bis die nächste Antwort da ist.
+    ohneBuchungGefragt.mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => { aktualisierenAusloesen(); await Promise.resolve(); });
+    await waitFor(() => expect(ohneBuchungGefragt).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('heading', { name: 'Stunden ohne Buchung (1)' })).toBeInTheDocument();
     expect(screen.getByLabelText('Scheine durchsuchen')).toBeInTheDocument();
   });
 
   /*
     V11: „nichts offen“ steht unter den Scheinen, ein Befund darüber — und
-    der Platz bleibt, wenn „Weiter zurück prüfen“ etwas findet (sonst spränge
-    die Karte unter dem Finger weg). Gegenprobe: mit dem Stand davor rot.
+    der Platz bleibt, wenn das Neuladen etwas findet (sonst spränge die Karte
+    unter dem Finger weg). Gegenprobe: mit dem Stand davor rot.
   */
   it('steht mit Befund über der Liste, ohne Befund darunter — und springt nicht', async () => {
     authWert.user.role = 'Buchhaltung';
@@ -881,12 +875,12 @@ describe('Stunden ohne Buchung', () => {
     expect(darueber()).toBe(true);
     mitBefund.unmount();
 
-    zeitenGeholt.mockImplementationOnce(async () => [{ date: vorTagen(10), status: 'Anwesend', projectNumber: 'B-009', userName: 'Franz Huber' }]);
+    buchungen = [{ date: vorTagen(10), status: 'Anwesend', projectNumber: 'B-009', userName: 'Franz Huber' }];
     zeichne();
     await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
     expect(darueber()).toBe(false);
-    tiefGeladen = [offenerSchein({ id: 'alt', datum: vorTagen(80) })];
-    await userEvent.click(handlung({ name: '90 Tage' }));
+    nurInDerDatenbank = [offenerSchein({ id: 'alt', datum: vorTagen(80) })];
+    await act(async () => { aktualisierenAusloesen(); await Promise.resolve(); });
     await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' });
     expect(darueber()).toBe(false);
   });
@@ -906,7 +900,7 @@ describe('Stunden ohne Buchung', () => {
     const { listRecentWorkSheets } = await import('@/lib/db/workSheets');
     const vorher = vi.mocked(listRecentWorkSheets).mock.calls.length;
     vi.mocked(listRecentWorkSheets).mockImplementationOnce(() => new Promise(() => undefined) as never);
-    zeitenGeholt.mockImplementationOnce(() => new Promise(() => undefined));
+    ohneBuchungGefragt.mockImplementationOnce(() => new Promise(() => undefined));
     zeichne();
     expect(screen.getByRole('heading', { name: /Stunden ohne Buchung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Scheine durchsuchen')).toBeInTheDocument();
@@ -929,13 +923,16 @@ describe('Stunden ohne Buchung', () => {
     await waitFor(() => expect(screen.queryAllByText(/Familie Wagner/)).toHaveLength(0));
   });
 
-  it('sagt es, wenn die Buchungen nicht kamen — statt jeden Schein als ungebucht zu melden', async () => {
+  it('sagt es, wenn nicht geprüft werden konnte — statt „alle Stunden gebucht“', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = [offenerSchein()];
-    zeitenGeholt.mockRejectedValueOnce(new Error('kein Netz'));
+    ohneBuchungGefragt.mockRejectedValueOnce(new Error('kein Netz'));
     zeichne();
-    expect(await screen.findByText(/Die Zeitbuchungen dieses Zeitraums konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(await screen.findByText('Die Stunden ohne Buchung konnten nicht geprüft werden.')).toBeInTheDocument();
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Alle Stunden gebucht.')).not.toBeInTheDocument();
+    // Die Scheine darunter stehen trotzdem da.
+    expect(screen.getByLabelText('Scheine durchsuchen')).toBeInTheDocument();
   });
 
   it('nennt dem Büro die Zeile, die niemand gebucht hat', async () => {
@@ -951,20 +948,29 @@ describe('Stunden ohne Buchung', () => {
   });
 
   /*
-    DER MONTEUR BEKOMMT DIESE KARTE NICHT — und holt die Daten auch gar nicht
-    erst. Fremde Zeiteinträge darf er nach den Firestore-Regeln nicht lesen;
-    die Abfrage bliebe an ihnen hängen und hinterliesse nichts als einen
-    Fehler in einer Ansicht, die er sonst benutzen kann.
+    WER FREMDE ZEITEN NICHT BEARBEITEN DARF, bekommt die Karte nicht — und
+    fragt auch nicht: die Datenbank wiese ihn ab, übrig bliebe ein Fehler in
+    einer Ansicht, die er sonst benutzen kann. Dasselbe gilt ohne die
+    Zeiterfassung (jeder Schein stünde als ungebucht da) und im Einblick des
+    Supports (Zeitbuchungen sind ihm verschlossen).
   */
-  it('lädt für den Monteur keine fremden Zeiteinträge', async () => {
-    authWert.user.role = 'Mitarbeiter';
+  it.each([
+    ['für den Monteur', () => { authWert.user.role = 'Mitarbeiter'; }],
+    ['für die Projektleitung', () => { authWert.user.role = 'Projektleiter'; }],
+    ['für die Verwaltung', () => { authWert.user.role = 'Verwaltung'; }],
+    ['ohne die Zeiterfassung', () => { authWert.company = { id: 'perl', name: 'Perl', modules: { zeiterfassung: false } }; }],
+    ['im Einblick des Supports', () => { authWert.user.role = 'Administrator'; authWert.einblick = { betrieb: 'perl' }; }],
+  ])('%s keine Karte und keine Frage — auch nicht über den Filter', async (_, einrichten) => {
+    authWert.user.role = 'Buchhaltung';
+    einrichten();
     geladen = [offenerSchein()];
-    zeichne();
-
-    await alle();
+    zeichne('/worksheets?filter=ohne-buchung&ansicht=alle');
+    // Der Filter gilt dann nicht: die gewöhnliche Liste steht da.
     await screen.findByText(/Familie Wagner/);
-    expect(zeitenGeholt).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Stunden ohne Buchung/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Scheine durchsuchen')).toBeInTheDocument();
+    expect(screen.queryByText(/Gefiltert:/)).not.toBeInTheDocument();
+    expect(ohneBuchungGefragt).not.toHaveBeenCalled();
+    expect(screen.queryByText(/[Oo]hne Buchung/)).not.toBeInTheDocument();
   });
 
   it('meldet nichts mehr, sobald die Zeit gebucht ist', async () => {
@@ -976,7 +982,6 @@ describe('Stunden ohne Buchung', () => {
     zeichne();
 
     await screen.findByText(/Familie Wagner/);
-    await waitFor(() => expect(zeitenGeholt).toHaveBeenCalled());
     expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(screen.getByText('Alle Stunden gebucht.')).toBeInTheDocument();
   });
@@ -1002,114 +1007,129 @@ describe('Stunden ohne Buchung', () => {
 
   /*
     KNAPP, WENN NICHTS OFFEN IST (Auftrag 04.11.2026: „das Fenster erscheint
-    so unnötig groß“): das Ergebnis als Satz in der Kopfzeile der Karte,
-    daneben „Weiter zurück prüfen“ — kein eigener Leerzustand mehr.
+    so unnötig groß“): das Ergebnis und worauf es sich stützt — kein
+    Leerzustand und seit P-9 auch kein „Weiter zurück prüfen“.
   */
-  it('ohne Befund: ein Satz mit Prüfbasis und „Weiter zurück prüfen“ in einer Zeile, kein Leerzustand', async () => {
+  it('ohne Befund: ein Satz und die Prüfbasis, kein Leerzustand, kein Knopf', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = [offenerSchein()];
     buchungen = [{ date: vorTagen(10), userName: 'Franz Huber', projectNumber: 'B-009', status: 'Anwesend' }];
     zeichne();
-    // Eine Zeile bei null (D5, E86): was geprüft wird, steht in der Hilfe der Seite.
     const satz = await screen.findByText('Alle Stunden gebucht.');
     const kopf = satz.closest('.ohne-buchung-kopf') as HTMLElement;
-    expect(kopf).not.toBeNull();
-    // Ein Schein geladen: Einzahl (E82) — vorher „über die 1 geladenen Scheine“.
-    expect(kopf).toHaveTextContent('Geprüft über den einen geladenen Schein dieser Liste.');
-    expect(within(kopf.querySelector('.ohne-buchung-weiter') as HTMLElement).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['30 Tage', '90 Tage', '1 Jahr']);
+    expect(kopf).toHaveTextContent('Geprüft über alle unterschriebenen Scheine.');
     const karte = kopf.closest('section') as HTMLElement;
+    expect(within(kopf).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByText(/Weiter zurück prüfen/)).not.toBeInTheDocument();
     expect(karte.querySelector('.leer, [data-leer]')).toBeNull();
     expect(karte.querySelectorAll('li')).toHaveLength(0);
   });
 
-  /*
-    Der Zeitraum der Abfrage kommt aus den geladenen Scheinen, nicht aus dem
-    Kalender: ein fester Monat holte entweder zu wenig oder viel zu viel.
-  */
-  it('holt die Zeiteinträge über den Zeitraum der geladenen Scheine', async () => {
+  it('sagt dazu, was noch zu jung für die Prüfung ist (H2)', async () => {
     authWert.user.role = 'Buchhaltung';
-    geladen = [offenerSchein(), offenerSchein({ id: 'o2', datum: vorTagen(40) })];
+    geladen = [offenerSchein({ datum: vorTagen(1) })];
     zeichne();
-
-    await waitFor(() => expect(zeitenGeholt).toHaveBeenCalled());
-    expect(zeitenGeholt.mock.calls[0]).toEqual(['perl', vorTagen(40), vorTagen(10)]);
+    expect(await screen.findByText(/Ein Schein der letzten 2 Tage ist noch nicht dabei/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
   });
 
   /*
-    OHNE BEFUND BLEIBT DIE KARTE STEHEN — und das ist eine Abkehr von der
-    ersten Fassung. Damals war sie ein reiner Befund, und ein leerer Kasten
-    wäre Rauschen gewesen. Jetzt trägt sie eine HANDLUNG: weiter zurück
-    prüfen. Verschwände sie bei null Befunden, gäbe es keinen Weg mehr zu der
-    Prüfung, die den alten — und damit teuren — Schein überhaupt erst findet.
+    DER ALTE SCHEIN IST DER TEURE (P-9). Geladen sind fünfzig; was vor
+    Monaten liegt, stand außerhalb und bucht niemand mehr von selbst nach.
+    Jetzt steht er ohne Zutun da. Gegenprobe: mit dem Stand davor rot — die
+    Karte prüfte nur die geladenen und meldete „Alle Stunden gebucht“.
   */
-  it('bleibt ohne Befund stehen, weil sie die tiefe Prüfung trägt', async () => {
+  it('nennt den alten Schein, den die Liste nicht geladen hat — und fragt einmal, mit dem Tag von heute', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = scheine;
+    nurInDerDatenbank = [offenerSchein({ id: 'alt', customerName: 'Familie Alt', datum: vorTagen(200) })];
     zeichne();
-
-    await screen.findByText(/Familie Berger/);
-    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
-    expect(handlung({ name: '1 Jahr' })).toBeInTheDocument();
-  });
-
-  /*
-    DER ALTE SCHEIN IST DER TEURE. Die Anzeigeliste reicht fünfzig Scheine
-    weit; was vier Monate zurückliegt, lag ausserhalb — und bucht niemand
-    mehr von selbst nach.
-  */
-  it('findet auf Anforderung den Schein außerhalb der Liste', async () => {
-    authWert.user.role = 'Buchhaltung';
-    geladen = scheine;
-    tiefGeladen = [offenerSchein({ id: 'alt', datum: vorTagen(200) })];
-    const nutzer = userEvent.setup();
-    zeichne();
-
-    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
-    await nutzer.click(handlung({ name: '1 Jahr' }));
-
     expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' })).toBeInTheDocument();
-    // Mandant, Von, Bis, Obergrenze — in dieser Reihenfolge. Die Grenze
-    // gehört mitgegeben: ohne sie holte die Abfrage ein ganzes Jahr
-    // unterschriebener Scheine samt ihrer Unterschriftsbilder.
-    expect(tiefeAbfrage.mock.calls[0]).toEqual(['perl', vorTagen(365), vorTagen(0), 150]);
+    expect(screen.getAllByText('Familie Alt').length).toBeGreaterThan(0);
+    expect(screen.getByText('200 Tage')).toBeInTheDocument();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(ohneBuchungGefragt.mock.calls).toEqual([[todayStr(), 0, 20]]);
+  });
+
+  /* Ältester zuerst: F00 … F24. */
+  const fuenfundzwanzig = () => Array.from({ length: 25 }, (_, i) =>
+    offenerSchein({ id: `f${i}`, customerName: `Familie F${String(i).padStart(2, '0')}`, datum: vorTagen(60 - i) }));
+
+  it('zeigt die ältesten zwanzig, nennt die Zahl über alle, und „weitere“ holt nach', async () => {
+    authWert.user.role = 'Buchhaltung';
+    geladen = [scheine[0]];
+    nurInDerDatenbank = fuenfundzwanzig();
+    aufRechnung = nurInDerDatenbank.map((x) => x.id); // Sonst stünden sie ein zweites Mal unter „Nicht verrechnet“.
+    zeichne();
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (25)' })).toBeInTheDocument();
+    // Die Summe gilt für alle, nicht für die zwanzig: 25 × 8 Stunden.
+    expect(screen.getByText('200:00 Std')).toBeInTheDocument();
+    expect(screen.getByText('Familie F19')).toBeInTheDocument();
+    expect(screen.queryByText('Familie F20')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'und 5 weitere anzeigen' }));
+    expect(await screen.findByText('Familie F24')).toBeInTheDocument();
+    expect(ohneBuchungGefragt.mock.calls.map((c) => c.slice(1))).toEqual([[0, 20], [20, 50]]);
+    expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).not.toBeInTheDocument();
+  });
+
+  it('kommen die weiteren nicht, bleibt die Karte stehen und der Grund steht da', async () => {
+    authWert.user.role = 'Buchhaltung';
+    geladen = [scheine[0]];
+    nurInDerDatenbank = fuenfundzwanzig();
+    zeichne('/worksheets?filter=ohne-buchung');
+    const knopf = await screen.findByRole('button', { name: 'und 5 weitere anzeigen' });
+    ohneBuchungGefragt.mockRejectedValueOnce(new Error('Netz weg'));
+    await userEvent.click(knopf);
+    expect(await screen.findByText('Netz weg')).toBeInTheDocument();
+    expect(screen.getByText('Familie F19')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'und 5 weitere anzeigen' })).toBeEnabled();
+  });
+
+  it('nach dem Storno wird neu gefragt, so weit wie schon geholt — der stornierte Schein fällt heraus', async () => {
+    authWert.user.role = 'Geschäftsführung';
+    geladen = [scheine[0], ...fuenfundzwanzig()];
+    zeichne('/worksheets?filter=ohne-buchung');
+    await userEvent.click(await screen.findByRole('button', { name: 'und 5 weitere anzeigen' }));
+    await screen.findByText('Familie F24');
+    ohneBuchungGefragt.mockClear();
+    stornieren.mockImplementationOnce(async () => {
+      geladen = geladen.map((x) => (x.id === 'f3' ? ({ ...x, status: 'Storniert' } as typeof x) : x));
+    });
+    const fenster = await oeffne(/Familie F03/);
+    await userEvent.click(handlung({ name: 'Stornieren' }, fenster));
+    await userEvent.type(within(fenster).getByLabelText(/Grund/), 'Falscher Tag');
+    await userEvent.click(handlung({ name: 'Storno bestätigen' }, fenster));
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (24)' })).toBeInTheDocument();
+    expect(ohneBuchungGefragt.mock.calls).toEqual([[todayStr(), 0, 25]]);
+    expect(screen.getByText('Familie F24')).toBeInTheDocument();
   });
 
   /*
-    WORAUF SICH DAS ERGEBNIS STÜTZT, muss dastehen: sonst hiesse „nichts
-    offen" mal „im letzten Monat" und mal „im letzten Jahr", ohne dass es
-    jemand unterscheiden könnte.
+    VON DER STARTSEITE (P-9): `?filter=ohne-buchung` zeigt nur diese Karte.
+    Gegenprobe: ohne den Wert in `SCHEIN_FILTER` fiel die Adresse auf die
+    gewöhnliche Liste zurück.
   */
-  it('sagt, worüber gerade geprüft wurde', async () => {
+  it('mit dem Filter aus der Adresse steht nur die Prüfung da — „Alle zeigen“ führt zur Liste', async () => {
     authWert.user.role = 'Buchhaltung';
-    geladen = scheine;
-    tiefGeladen = [];
-    const nutzer = userEvent.setup();
-    zeichne();
+    geladen = [scheine[0], offenerSchein()];
+    zeichne('/worksheets?filter=ohne-buchung');
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Gefiltert:').parentElement).toHaveTextContent('Gefiltert: Stunden ohne Buchung');
+    expect(screen.queryByLabelText('Scheine durchsuchen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Familie Huber')).not.toBeInTheDocument();
+    // Einmal, nicht noch einmal unter den Scheinen.
+    expect(screen.getAllByRole('heading', { name: /Stunden ohne Buchung/ })).toHaveLength(1);
 
-    // Gegenprobe zur Einzahl: mehrere Scheine, Mehrzahl mit Zahl.
-    expect(await screen.findByText(`Geprüft über die ${scheine.length} geladenen Scheine dieser Liste.`)).toBeInTheDocument();
-    expect(scheine.length).toBeGreaterThan(1);
-    await nutzer.click(handlung({ name: '30 Tage' }));
-    expect(await screen.findByText(/über die letzten 30 Tage/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Alle zeigen' }));
+    expect(await screen.findByLabelText('Scheine durchsuchen')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Stunden ohne Buchung (1)' })).toBeInTheDocument();
+    expect(screen.queryByText('Gefiltert:')).not.toBeInTheDocument();
   });
 
-  /*
-    Und die Obergrenze schneidet nicht still ab. Wird sie erreicht, kann die
-    Antwort „nichts offen" schlicht falsch sein — das gehört dazugesagt.
-  */
-  it('nennt die erreichte Obergrenze', async () => {
+  it('mit dem Filter und ohne Befund: „Alle Stunden gebucht.“', async () => {
     authWert.user.role = 'Buchhaltung';
-    geladen = scheine;
-    tiefGeladen = Array.from({ length: 150 }, (_, i) =>
-      offenerSchein({ id: `s${i}`, datum: vorTagen(1) }),
-    );
-    const nutzer = userEvent.setup();
-    zeichne();
-
-    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
-    await nutzer.click(handlung({ name: '90 Tage' }));
-    expect(await screen.findByText(/Grenze von 150 Scheinen ist erreicht/)).toBeInTheDocument();
+    zeichne('/worksheets?filter=ohne-buchung');
+    expect(await screen.findByText('Alle Stunden gebucht.')).toBeInTheDocument();
   });
 
   /*
@@ -1132,23 +1152,20 @@ describe('Stunden ohne Buchung', () => {
     expect(within(fenster).getByText(/^Franz Huber/, { selector: 'li' })).toHaveTextContent('Franz Huber 07:00–15:30 08:00 Std');
   });
 
-  /*
-    Und auch den ALTEN Schein aus der tiefen Prüfung, der nicht unter den
-    geladenen steht. Vorher klappte „Schein ansehen“ bei ihm gar nichts auf —
-    er stand ja nicht in der Liste.
-  */
-  it('öffnet auch den Schein aus der tiefen Prüfung', async () => {
+  /* Und auch den ALTEN Schein, der nicht unter den geladenen steht: er wird nachgeschlagen. */
+  it('öffnet auch den alten Schein, den die Liste nicht geladen hat', async () => {
     authWert.user.role = 'Buchhaltung';
     geladen = scheine;
-    tiefGeladen = [offenerSchein({ id: 'alt', customerName: 'Familie Alt', datum: vorTagen(200) })];
-    const nutzer = userEvent.setup();
+    const alt = offenerSchein({ id: 'alt', customerName: 'Familie Alt', datum: vorTagen(200) });
+    nurInDerDatenbank = [alt];
+    aufRechnung = ['alt'];
+    einzeln.mockResolvedValueOnce(alt);
     zeichne();
 
-    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
-    await nutzer.click(handlung({ name: '1 Jahr' }));
-    await nutzer.click(await waitFor(() => handlung({ name: /Familie Alt/ })));
+    await userEvent.click(await waitFor(() => handlung({ name: /Familie Alt/ })));
     const fenster = await screen.findByRole('dialog', { name: 'Handwerksschein' });
     expect(within(fenster).getByRole('heading', { name: 'Familie Alt' })).toBeInTheDocument();
+    expect(einzeln).toHaveBeenCalledWith('alt');
   });
 });
 

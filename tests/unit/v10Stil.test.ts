@@ -419,11 +419,6 @@ describe('V10 Aufträge', () => {
     expect(ws).toContain('className="schein-entwurf-leise"');
     expect(ws).not.toMatch(/variant="ghost"\s+onClick=\{alsEntwurfSichern\}/);
     expect(aRegel(SCHEINE, '.schein-entwurf-leise')).toMatch(/min-height: 3rem;[^]*border: 0; background: none;/);
-    // „Weiter zurück prüfen“: der gewählte Zeitraum ist Auswahl, kein gefüllter Hauptknopf.
-    const liste = aDatei('src/features/worksheets/WorkSheetsListView.tsx');
-    expect(liste).not.toContain("variant={tiefePruefung === tage ? 'primary' : 'secondary'}");
-    expect(liste).toContain('aria-pressed={tiefePruefung === tage}');
-    expect(aRegel(SCHEINE, ".pruef-zeitraum[aria-pressed='true']")).toContain('background: var(--auswahl);');
     // Gegenprobe: der alte Knopf fiele auf.
     expect(/variant="ghost"\s+onClick=\{alsEntwurfSichern\}/.test('<Button\n  variant="ghost"\n  onClick={alsEntwurfSichern}')).toBe(true);
   });

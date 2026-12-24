@@ -237,12 +237,15 @@ vi.mock('@/lib/db/invoices', () => ({
   scheineUnverrechnetStand: vi.fn(async () => ({ anzahl: 0, alt: 0, aeltester: null })),
 }));
 vi.mock('@/lib/db/zahlungen', () => ({ listZahlungenImZeitraum: vi.fn(async () => []) }));
+/** Scheine mit Stunden ohne Buchung (P-9) — im Normalfall keiner. */
+const ohneBuchungGefragt = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ anzahl: 0, minuten: 0, zuJung: 0, seite: [] }));
 vi.mock('@/lib/db/workSheets', () => ({
   listRecentWorkSheets: vi.fn(async () => []),
   listRecentWorkSheetKoepfe: vi.fn(async () => []),
   listOwnWorkSheetsSince: vi.fn(async () => []),
   scheineNeu: vi.fn(async () => []),
   scheineGesehen: vi.fn(async () => undefined),
+  scheineOhneBuchung: (...a: unknown[]) => ohneBuchungGefragt(...a),
 }));
 vi.mock('@/lib/db/wartungen', () => ({ listFaelligeWartungen: vi.fn(async () => []) }));
 vi.mock('@/lib/db/konten', () => ({ buchungskonten: vi.fn(async () => [{ zweck: 'erloes', konto: '4000' }]) }));
@@ -1595,6 +1598,57 @@ describe('Startseite — wer entscheidet, sieht es', () => {
     await waitFor(() => expect(document.querySelector('[data-geladen="ja"]')).not.toBeNull());
     expect(korrekturen.zeitkorrekturenLaden).not.toHaveBeenCalled();
     expect(screen.queryByText('Korrekturanträge')).toBeNull();
+  });
+});
+
+/*
+  SCHEINE MIT STUNDEN OHNE BUCHUNG (P-9, Durchsicht 23.11.2026). Gegenprobe:
+  mit dem Stand davor fragt die Startseite nicht danach, und die Zeile fehlt.
+*/
+describe('Startseite — Scheine mit Stunden ohne Buchung (P-9)', () => {
+  beforeEach(() => {
+    ohneBuchungGefragt.mockReset().mockResolvedValue({ anzahl: 3, minuten: 750, zuJung: 0, seite: [] });
+  });
+  afterEach(() => {
+    ohneBuchungGefragt.mockReset().mockResolvedValue({ anzahl: 0, minuten: 0, zuJung: 0, seite: [] });
+  });
+  const fertig = () => waitFor(() => expect(document.querySelector('[data-geladen="ja"]')).not.toBeNull());
+
+  it.each(['Buchhaltung', 'Geschäftsführung', 'Administrator'] as const)('%s: eine Zeile, die auf die gefilterte Scheinliste führt', async (r) => {
+    rolle.wert = r;
+    zeichne();
+    await fertig();
+    // Bei der Leitung stehen Themen dieser Woche hinter „2 weitere, die warten können“, solange etwas dringend ist.
+    for (const mehr of screen.queryAllByRole('button', { name: /\d+ weitere/ })) await userEvent.click(mehr);
+    expect(await screen.findByRole('link', { name: /3 Scheine mit Stunden ohne Buchung/ })).toHaveAttribute('href', '/worksheets?filter=ohne-buchung');
+    expect(ohneBuchungGefragt.mock.calls).toEqual([[HEUTE, 0, 0]]);
+  });
+
+  it.each(['Mitarbeiter', 'Projektleiter', 'Verwaltung'] as const)('Gegenprobe: %s wird nicht gefragt — die Datenbank wiese ab', async (r) => {
+    rolle.wert = r;
+    zeichne();
+    await fertig();
+    expect(ohneBuchungGefragt).not.toHaveBeenCalled();
+  });
+
+  it('Gegenprobe: ohne Scheine, ohne Zeiterfassung und im Einblick des Supports keine Frage', async () => {
+    rolle.wert = 'Geschäftsführung';
+    for (const modules of [{ scheine: false }, { zeiterfassung: false }] as Record<string, boolean>[]) {
+      authWert.company = { id: 'perl', name: 'Perl Installationen', modules };
+      const { unmount } = zeichne();
+      await fertig();
+      unmount();
+    }
+    authWert.company = { id: 'perl', name: 'Perl Installationen' };
+    const wert = authWert as { einblick?: unknown };
+    wert.einblick = { stufe: 'mitarbeiten' };
+    try {
+      zeichne();
+      await fertig();
+    } finally {
+      delete wert.einblick;
+    }
+    expect(ohneBuchungGefragt).not.toHaveBeenCalled();
   });
 });
 

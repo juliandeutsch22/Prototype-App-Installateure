@@ -58,7 +58,6 @@ describe('Scheinlisten', () => {
   const listen: [string, () => Promise<WorkSheet[]>][] = [
     ['jüngste', () => scheine.listRecentWorkSheets(BETRIEB, 10)],
     ['eigene seit', () => scheine.listOwnWorkSheetsSince(BETRIEB, anton.uid, '2026-01-01')],
-    ['unterschriebene im Zeitraum', () => scheine.listSignedWorkSheetsInRange(BETRIEB, '2026-04-01', '2026-04-30')],
     ['der Baustelle', () => scheine.listWorkSheetsForProject(BETRIEB, 'B-77')],
     ['im Zeitraum', () => scheine.listWorkSheetsInRange(BETRIEB, '2026-04-01', '2026-04-30')],
     ['Suche', () => scheine.searchWorkSheets(BETRIEB, 'Huber')],

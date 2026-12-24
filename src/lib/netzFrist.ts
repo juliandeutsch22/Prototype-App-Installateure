@@ -166,6 +166,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'schein_verbrauch_vorschlag',
   'schein_verrechnung',
   'scheine_neu',
+  'scheine_ohne_buchung',
   'scheine_unverrechnet',
   'scheine_unverrechnet_baustellen',
   'scheine_unverrechnet_stand',

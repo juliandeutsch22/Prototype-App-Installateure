@@ -173,6 +173,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'budget', name: 'Baustellen am Budgetlimit' },
     { key: 'scheine', name: 'Scheine nicht verrechnet' },
     { key: 'stunden', name: 'Stunden nicht verrechnet' },
+    { key: 'ohne-buchung', name: 'Scheine mit Stunden ohne Buchung' },
     { key: 'ohne-einsatz', name: 'Baustellen ohne Einsatz' },
     { key: 'luecken', name: 'Personen mit Tagen ohne Buchung' },
     { key: 'wartung-bald', name: 'Wartungen demnächst fällig' },
