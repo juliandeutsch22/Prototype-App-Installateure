@@ -130,8 +130,16 @@ test.describe('Suche am Handy als Blatt von oben (D1-C8)', () => {
       .toEqual([insel!.x, insel!.y, insel!.width].map(Math.round));
     expect(await fenster.evaluate((f) => getComputedStyle(f).borderTopLeftRadius)).toBe('24px');
     await expect(fenster.locator('.such-lupe')).toBeVisible();
-    // Neben „Abbrechen“ passt der Platzhalter nicht ganz — er endet in „…“, nicht mitten im Buchstaben.
-    await expect(fenster.locator('.suchfeld')).toHaveCSS('text-overflow', 'ellipsis');
+    // Neben „Abbrechen“ steht der Platzhalter ganz da, auch auf dem schmalsten Handy.
+    await page.setViewportSize({ width: 360, height: 780 });
+    const platz = await fenster.locator('.suchfeld').evaluate((f: HTMLInputElement) => {
+      const st = getComputedStyle(f);
+      const stift = document.createElement('canvas').getContext('2d')!;
+      stift.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      return f.clientWidth - stift.measureText(f.placeholder).width;
+    });
+    expect(platz).toBeGreaterThanOrEqual(0);
+    await page.setViewportSize({ width: 390, height: 844 });
     // Die Liste endet über dem unteren Rand; mit offener Tastatur (`--sicht-hoehe`) über ihr.
     await fenster.evaluate((f) => f.style.setProperty('--sicht-hoehe', '430px'));
     const unten = await fenster.evaluate((f) => f.getBoundingClientRect().bottom);

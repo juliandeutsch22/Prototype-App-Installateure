@@ -8,6 +8,7 @@ import Angaben, { Nummer } from '@/components/Angaben';
 import Icon from '@/components/Icon';
 import { useHintergrundSperre } from '@/components/hintergrundSperre';
 import { listUsers } from '@/lib/db/users';
+import { useAmHandy } from '@/lib/breiten';
 import { datumAT } from '@/lib/datum';
 import { TASTATUR } from '@/lib/tastatur';
 import { kontoAnzeige } from '@shared/benutzername';
@@ -75,6 +76,7 @@ function passt(text: string, begriff: string): boolean {
 export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; onSchliessen: () => void }) {
   const { user, company } = useAuth();
   const navigate = useNavigate();
+  const amHandy = useAmHandy();
   const [begriff, setBegriff] = useState('');
   const [daten, setDaten] = useState<Treffer[]>([]);
   const [laedt, setLaedt] = useState(false);
@@ -350,7 +352,8 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
                 setAn(0);
               }}
               onKeyDown={taste}
-              placeholder="Seite, Kunde, Baustelle oder Nummer …"
+              // Neben „Abbrechen“ ist am Handy nicht Platz für alles; abgeschnitten endete es mitten im Wort.
+              placeholder={amHandy ? 'Seite, Kunde, Baustelle …' : 'Seite, Kunde, Baustelle oder Nummer …'}
               aria-label="Suchen oder springen"
               role="combobox"
               aria-expanded="true"
