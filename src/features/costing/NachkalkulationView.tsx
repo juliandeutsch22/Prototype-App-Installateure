@@ -5,7 +5,7 @@ import { listRecentProjects } from '@/lib/db/projects';
 import { margenTon } from './nachkalkulation';
 import { rechneBaustellen, type NachkalkulationZeile } from './nachkalkulationLaden';
 import NachkalkulationDetail from './NachkalkulationDetail';
-import { erloesHerkunft, fmtProzent, lueckenKurz, zeichenVon } from './nachkalkulationText';
+import { erloesHerkunft, marge, lueckenKurz, zeichenVon } from './nachkalkulationText';
 import { kostensaetze, type Kostensaetze } from '@/lib/db/kosten';
 import type { Project } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -21,6 +21,7 @@ import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import InfoHint from '@/components/InfoHint';
 import KnopfLink from '@/components/KnopfLink';
 import { euro } from '@/lib/betrag';
+import { grundAus } from '@/lib/fehlerGrund';
 import { abfrageSpeicher, schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
 
 /** Wie viele Baustellen gleichzeitig gerechnet werden. */
@@ -129,7 +130,7 @@ export default function NachkalkulationView() {
     [auswahl.length, ergebnis.data],
   );
   const fehler = grund.isError
-    ? grund.error.message
+    ? grundAus(grund.error, 'Baustellen oder Kostensätze konnten nicht geladen werden.')
     : ergebnis.isError
       ? 'Zeiten, Rechnungen, Angebote oder Materialpreise der Baustellen konnten nicht geladen werden.'
       : null;
@@ -242,8 +243,8 @@ export default function NachkalkulationView() {
               kostet</strong> — Lohn, Lohnnebenkosten und anteilige Gemeinkosten. Das ist eine
               andere Zahl als der Verrechnungssatz, der den Erlös bestimmt. Würde man den
               Verrechnungssatz als Kosten ansetzen, ergäbe jede Baustelle eine Marge von null —
-              und das sähe aus wie ein Ergebnis. Eingetragen werden sie unter Einstellungen →
-              Sätze und Kosten → Interne Kostensätze.
+              und das sähe aus wie ein Ergebnis. Eingetragen werden sie unter Einstellungen ›
+              Sätze und Kosten › Interne Kostensätze.
             </InfoHint>
             <div className="mt-3">
               <KnopfLink to="/settings/saetze">Kostensätze eintragen</KnopfLink>
@@ -296,6 +297,12 @@ export default function NachkalkulationView() {
               <EmptyState>Keine Baustelle in dieser Auswahl.</EmptyState>
             ) : (
               <>
+                {/*
+                  DAS WORT EINMAL ÜBER DER SPALTE (D3-T19), nicht unter jedem
+                  Betrag. Für Vorlesehilfen bleibt es an der Zahl — sie lesen
+                  die Zeile, nicht die Spalte.
+                */}
+                <p className="nachkalk-spaltenkopf" aria-hidden="true"><span>Deckungsbeitrag</span></p>
                 <List>
                   {ergebnisse.map((k) => {
                     /*
@@ -314,6 +321,7 @@ export default function NachkalkulationView() {
                       sind; ein Tipp öffnet die Aufstellung.
                     */
                     const summe = k.personalkosten + k.materialkosten;
+                    const herkunft = erloesHerkunft(k);
                     return (
                       <ListRow
                         key={k.projectNumber}
@@ -323,17 +331,17 @@ export default function NachkalkulationView() {
                         ausgewaehlt={offen === k.projectNumber}
                         pfeil
                         gestapelt
-                        subtitle={
+                        subtitle={(herkunft || k.materialLuecken.length > 0) && (
                           <span className="nachkalk-meta">
-                            <span>{erloesHerkunft(k)}</span>
+                            {herkunft && <span>{herkunft}</span>}
                             {k.materialLuecken.length > 0 && (
                               <span className="text-warning">{lueckenKurz(k.materialLuecken.length)}</span>
                             )}
                           </span>
-                        }
+                        )}
                         zustand={
                           <Zustand stand={zeichenVon(margenTon(k))}>
-                            {k.margeProzent === null ? 'keine Aussage' : fmtProzent(k.margeProzent)}
+                            {k.margeProzent === null ? 'Keine Aussage' : marge(k.margeProzent)}
                           </Zustand>
                         }
                         wert={
@@ -352,7 +360,7 @@ export default function NachkalkulationView() {
                             )}
                             <span className="zeile-zahlen-betrag">
                               {euro(k.deckungsbeitrag)}
-                              <small>Deckungsbeitrag</small>
+                              <span className="sr-only"> Deckungsbeitrag</span>
                             </span>
                           </span>
                         }
@@ -362,28 +370,19 @@ export default function NachkalkulationView() {
                 </List>
 
                 {/*
-                  Die Einschraenkung gehoert unter die Zahlen, nicht ins
-                  Kleingedruckte: „Deckungsbeitrag" als „Gewinn" zu lesen ist
-                  der naheliegende Fehler, und darauf trifft jemand
-                  Entscheidungen. Mit dem Rand des Blatts, auf der Flucht des
-                  Kartentitels (14.11.2026; mit `px-4` 8 px daneben).
+                  „Deckungsbeitrag“ als „Gewinn“ zu lesen ist der naheliegende
+                  Fehler, und darauf trifft jemand Entscheidungen. Der Satz
+                  steht im Fenster bei der Zahl und hier in der Hilfe — unter
+                  der Liste stand er ein zweites Mal (D3-T19).
                 */}
-                <div className="flex flex-wrap items-center border-t border-line px-[var(--blatt-rand)] py-3 text-meta text-ink-muted [&_strong]:text-ink-deep">
-                  <strong>Deckungsbeitrag, nicht Gewinn.</strong>
-                  {/*
-                    Die Warnung selbst bleibt stehen — sie ist die Aussage.
-                    Was NICHT enthalten ist, war der lange Teil und ist beim
-                    zweiten Blick bekannt; das steht jetzt im „i".
-                  */}
-                  <InfoHint about="Deckungsbeitrag">
-                    Material zählt mit, soweit im Materialstamm ein <strong>Einkaufspreis</strong>
-                    {' '}hinterlegt ist — gezählt wird, was auf den unterschriebenen
-                    Handwerksscheinen steht. Artikel ohne Preis werden beim Namen genannt und
-                    nicht geschätzt; solange dort etwas steht, ist der Deckungsbeitrag zu hoch.
-                    Nicht enthalten sind Gemeinkosten, soweit sie nicht schon im Stundenkostensatz
-                    stecken.
-                  </InfoHint>
-                </div>
+                <InfoHint about="Deckungsbeitrag">
+                  <strong>Deckungsbeitrag, nicht Gewinn:</strong> Gemeinkosten sind nicht
+                  abgezogen, soweit sie nicht schon im Stundenkostensatz stecken.
+                  Material zählt mit, soweit im Materialstamm ein <strong>Einkaufspreis</strong>
+                  {' '}hinterlegt ist — gezählt wird, was auf den unterschriebenen
+                  Handwerksscheinen steht. Artikel ohne Preis werden beim Namen genannt und
+                  nicht geschätzt; solange dort etwas steht, ist der Deckungsbeitrag zu hoch.
+                </InfoHint>
               </>
             )}
           </Card>

@@ -73,6 +73,8 @@ export interface PositionsDeckung {
   ausZulauf: number;
   /** Von niemandem gedeckt — das fordert das Formular an. */
   fehlt: number;
+  /** Womit gerechnet wurde: so viel bringen Anforderungen schon. */
+  angefordert: number;
   /** Ein Katalogartikel, der nicht im Lager geführt wird. */
   nichtGefuehrt: boolean;
   /** Der späteste Liefertermin dessen, was rechtzeitig kommt (JJJJ-MM-TT). */
@@ -138,7 +140,7 @@ export function deckeListe(positionen: readonly DeckungsEingang[], umfeld: Decku
   };
 
   return positionen.map((p) => {
-    const leer = { freiDavor: 0, imLagerFehlt: 0, ausRegal: 0, ausZulauf: 0, fehlt: 0, nichtGefuehrt: false, termin: null, terminUnbekannt: false };
+    const leer = { freiDavor: 0, imLagerFehlt: 0, ausRegal: 0, ausZulauf: 0, fehlt: 0, angefordert: 0, nichtGefuehrt: false, termin: null, terminUnbekannt: false };
     if (!p.materialId) {
       return { id: p.id, ...leer, zustand: 'unbekannt' as const, text: 'Bestand unbekannt' };
     }
@@ -205,6 +207,7 @@ export function deckeListe(positionen: readonly DeckungsEingang[], umfeld: Decku
       ausRegal,
       ausZulauf,
       fehlt,
+      angefordert,
       nichtGefuehrt: !gefuehrt,
       termin: termine.length > 0 ? termine[termine.length - 1] : null,
       terminUnbekannt: rechtzeitig.some((t) => t.termin === null),

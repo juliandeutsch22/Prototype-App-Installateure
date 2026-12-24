@@ -23,6 +23,7 @@
  */
 
 import { zurueckgelegteAnhaengeLoeschen } from '@/features/nachrichten/zurueckgelegt';
+import { warenkorbVergessen } from '@/features/orders/warenkorb';
 
 /** Der alte Anfang → der neue. Die längste Übereinstimmung steht zuerst. */
 const UMZUG: ReadonlyArray<readonly [string, string]> = [
@@ -34,8 +35,10 @@ const UMZUG: ReadonlyArray<readonly [string, string]> = [
 /** Was einem Nutzer gehört und beim Abmelden geht. */
 // Seit S-5 (Durchsicht 23.11.2026) dazu der Text einer abgelehnten Nachricht (`nachrichten/zurueckgelegt.ts`).
 // Seit K-6 (29.11.2026) dazu der Tag der letzten Erinnerung an nicht angekommene Scheine (`SicherungErinnerung`).
+// Seit der Durchsicht Dezember 2026 dazu der begonnene Handwerksschein (`worksheets/begonnen.ts`).
 const JE_NUTZER_LOKAL = [
   'senklot.sitzung.', 'senklot.letzteFirma.', 'senklot.warenkorb:', 'senklot.nachrichtZurueck.', 'senklot.sicherungErinnert.',
+  'senklot.scheinBegonnen.',
 ];
 const JE_NUTZER_SITZUNG = ['senklot.einblick'];
 
@@ -79,6 +82,7 @@ export function schluesselUmziehen(): void {
 export function benutzerSpurenLoeschen(): void {
   // Die Anhänge einer abgelehnten Nachricht liegen in IndexedDB, nicht im localStorage (S-5).
   zurueckgelegteAnhaengeLoeschen();
+  warenkorbVergessen();
   for (const [art, anfaenge] of [['local', JE_NUTZER_LOKAL], ['session', JE_NUTZER_SITZUNG]] as const) {
     const s = speicher(art);
     if (!s) continue;

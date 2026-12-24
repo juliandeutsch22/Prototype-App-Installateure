@@ -148,7 +148,8 @@ const MATERIAL_HINWEIS = (
     ab, was im Bus ist; der Haken bucht es vom Lager ab. Ab dem Einsatztag ist die Menge für diese
     Liste reserviert. Fehlt etwas im Lager, wird auf Wunsch eine Anforderung über die Fehlmenge
     mit dem Einsatz gespeichert — diesen Teil holt der Monteur über die Anforderung ab, der Haken
-    bucht nur den Rest aus dem Regal.
+    bucht nur den Rest aus dem Regal. Was schon eingeladen ist, steht fest; mehr davon kommt als eigene
+    Zeile dazu, und was übrig bleibt, geht über die Retoure zurück.
   </>
 );
 
@@ -315,9 +316,9 @@ export default function EinsatzFormular({
    * Rüstpositionen, deren Fehlmenge beim Speichern angefordert wird (Runde 6,
    * M5) — mit der Menge, die beim Tipp dastand. Gespeichert wird die dann
    * aktuelle; die gemerkte gilt nur, wenn sich der Artikel nicht mehr
-   * nachschlagen lässt.
+   * nachschlagen lässt. `schon`: was da schon angefordert war.
    */
-  const [vorgemerkt, setVorgemerkt] = useState<Map<string, number>>(new Map());
+  const [vorgemerkt, setVorgemerkt] = useState<Map<string, { menge: number; schon: number }>>(new Map());
   /**
    * Die Eingaben der Deckungsrechnung für diese Liste (M04b; vorher nur
    * `lager_frei`, M32) — `null`, solange unbekannt oder nicht erreichbar.
@@ -534,6 +535,23 @@ export default function EinsatzFormular({
     abgleich, paar, bereit, bearbeitet, listeHier, einteilungUebernehmen, listeUebernehmen,
     liveEinteilung, liveListe, liveAnforderungen,
   ]);
+
+  /*
+    EINGELADENES STEHT FEST (Prüfung 24.12.2026). Lädt jemand ein, während
+    hier geändert wird, gilt für diese Zeile wieder der gespeicherte Stand —
+    die eigene Änderung daran wiese die Datenbank ab, und in der gesperrten
+    Zeile ließe sie sich nicht mehr richten.
+  */
+  const eingeladen = useMemo(() => new Set(Object.keys(listeHier?.geladen ?? {})), [listeHier]);
+  useEffect(() => {
+    const fest = (listeHier?.positionen ?? []).filter((p) => eingeladen.has(p.id));
+    if (fest.length === 0) return;
+    setRuestliste((alt) => {
+      const neu = alt.map((p) => fest.find((f) => f.id === p.id) ?? p);
+      const fehlt = fest.filter((f) => !alt.some((p) => p.id === f.id));
+      return fehlt.length === 0 && listenSchluessel(neu) === listenSchluessel(alt) ? alt : [...neu, ...fehlt];
+    });
+  }, [listeHier, eingeladen]);
 
   /*
     WAS FÜR DIESE RÜSTLISTE FREI IST (Testbericht 30.09.2026, M32; seit
@@ -825,12 +843,14 @@ export default function EinsatzFormular({
           */
           const bekannt = !!p.materialId
             && (materials.some((m) => m.id === p.materialId) || !!deckung?.fuer?.freiVor.has(p.materialId));
-          const menge = gemerkt === undefined ? 0 : bekannt ? (jetzt.get(p.id)?.fehlt ?? 0) : gemerkt;
+          const gerechnet = bekannt ? jetzt.get(p.id) : undefined;
+          const menge = gemerkt === undefined ? 0 : bekannt ? (gerechnet?.fehlt ?? 0) : gemerkt.menge;
           return menge > 0
             ? {
                 ...p,
                 anfordern: {
                   menge,
+                  schon: gerechnet?.angefordert ?? gemerkt?.schon ?? 0,
                   userId: abholer.uid,
                   userName: abholer.name,
                   note:
@@ -894,9 +914,10 @@ export default function EinsatzFormular({
             setError('Der Einsatz ist gespeichert, die Rüstliste nicht: sie wurde inzwischen anderswo geändert.');
             return;
           }
-          setError(
-            'Der Einsatz ist gespeichert, die Rüstliste nicht. Bitte noch einmal speichern.',
-          );
+          // Nennt die Datenbank einen Grund (etwa: schon eingeladen), hilft ein zweiter Versuch nicht.
+          const nochmal = 'Bitte noch einmal speichern.';
+          const grund = grundAus(err, nochmal);
+          setError(`Der Einsatz ist gespeichert, die Rüstliste nicht${grund.startsWith(nochmal) ? '.' : ':'} ${grund}`);
           return;
         }
         setVorgemerkt(new Map());
@@ -1342,7 +1363,7 @@ export default function EinsatzFormular({
             listeGetippt();
             setVorgemerkt((alt) => {
               const neu = new Map(alt);
-              if (menge != null) neu.set(id, menge);
+              if (menge != null) neu.set(id, { menge, schon: ruestliste.find((p) => p.id === id)?.angefordert ?? 0 });
               else neu.delete(id);
               return neu;
             });
@@ -1352,6 +1373,7 @@ export default function EinsatzFormular({
           datum={date}
           deckung={deckung}
           zustaende={bereitschaftAn}
+          eingeladen={eingeladen}
         />
       </>
     ) : null;

@@ -56,8 +56,8 @@ test('Lehrling trägt Berufsschule mit Unterricht und Weg ein — beides steht a
   await page.getByLabel('Status').selectOption('Berufsschule');
   await page.getByLabel('Datum').fill(tag);
   await page.getByLabel('Berufsschule bis').fill(tag);
-  await page.getByLabel('Unterricht je Schultag (Std., optional)').fill('6');
-  await page.getByLabel('Weg Schule–Betrieb je Schultag (Std., optional)').fill('0:45');
+  await page.getByLabel('Unterricht je Schultag (Std., freiwillig)').fill('6');
+  await page.getByLabel('Weg Schule–Betrieb je Schultag (Std., freiwillig)').fill('0:45');
   await page.getByRole('button', { name: 'Berufsschule eintragen' }).click();
 
   await expect(async () => {

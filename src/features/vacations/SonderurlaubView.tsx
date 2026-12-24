@@ -41,6 +41,8 @@ export default function SonderurlaubView() {
   const [eigene, setEigene] = useState<Freistellung[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const buero = !!user && canEditTime(user.role);
+  /** Wartet etwas, ist „Bestätigen“ die eine gefüllte Hauptaktion der Seite (D4-B16). */
+  const [wartend, setWartend] = useState(0);
 
   const laden = useCallback(async () => {
     if (!user) return;
@@ -80,10 +82,10 @@ export default function SonderurlaubView() {
       <PageHeader
         title="Sonderurlaub"
         subtitle="Sonderurlaub, Arztbesuch, Pflegefreistellung und unbezahlter Urlaub"
-        action={amHandy && eigene !== null && !fehler ? <Button onClick={() => setNeuOffen(true)}>Antrag stellen</Button> : undefined}
+        action={amHandy && eigene !== null && !fehler ? <Button variant={wartend ? 'secondary' : 'primary'} onClick={() => setNeuOffen(true)}>Antrag stellen</Button> : undefined}
       />
 
-      {buero && <FreistellungenBestaetigen user={user} company={company} />}
+      {buero && <FreistellungenBestaetigen user={user} company={company} onWartend={setWartend} />}
 
       {fehler ? (
         <ErrorState message={fehler} onRetry={() => void laden()} />
@@ -106,7 +108,7 @@ export default function SonderurlaubView() {
               </SelectField>
             </div>
             {art === 'arztbesuch' ? (
-              <ArztbesuchFormular user={user} company={company} eigene={eigene} onGestellt={eigeneNeu} />
+              <ArztbesuchFormular user={user} company={company} eigene={eigene} onGestellt={eigeneNeu} leise={wartend > 0 && !amHandy} />
             ) : (
               <FreistellungFormular
                 // Eigener Schlüssel je Art: der Wechsel beginnt mit leeren Feldern (G16).
@@ -117,6 +119,7 @@ export default function SonderurlaubView() {
                 company={company}
                 eigene={eigene}
                 onGestellt={eigeneNeu}
+                leise={wartend > 0 && !amHandy}
               />
             )}
           </NeuFormular>

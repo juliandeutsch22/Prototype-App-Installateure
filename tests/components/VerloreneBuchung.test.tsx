@@ -82,10 +82,24 @@ describe('Anforderung (S-5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut anfordern' }));
     const korb = JSON.parse(localStorage.getItem('senklot.warenkorb:perl:m1') ?? '[]');
     expect(korb).toEqual([
-      { materialId: 'x', materialName: 'Schon da', quantity: 1, projectNumber: 'B-1' },
-      { materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm' },
+      { id: expect.any(String), materialId: 'x', materialName: 'Schon da', quantity: 1, projectNumber: 'B-1' },
+      { id: expect.any(String), materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm' },
     ]);
     expect(screen.getByTestId('ort')).toHaveTextContent('/material');
+  });
+
+  // D1-C3. GEGENPROBE (gesehen): vorher kamen Datum und Notiz nicht mit zurück in den Korb.
+  it('„Bis wann“ und die Notiz kommen mit zurück in den Korb', () => {
+    zeige();
+    act(() => vormerkung.melden?.({
+      ...abgelehnt,
+      vorgaenge: [{ ...abgelehnt.vorgaenge[0], daten: { ...abgelehnt.vorgaenge[0].daten, note: 'Kiste im Keller', gebraucht_bis: '2026-12-29' } }],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut anfordern' }));
+    const korb = JSON.parse(localStorage.getItem('senklot.warenkorb:perl:m1') ?? '[]');
+    expect(korb).toEqual([
+      { id: expect.any(String), materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm', note: 'Kiste im Keller', gebrauchtBis: '2026-12-29' },
+    ]);
   });
 });
 
@@ -105,7 +119,7 @@ describe('Nachricht (S-5)', () => {
       anhängen“ für jeden Anhang, auch die, die jetzt mitkommen).
     */
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Der Text liegt wieder im Eingabefeld des Gesprächs. Ein Anhang ließ sich nicht zurückholen — bitte neu anhängen.',
+      'Der Text liegt wieder im Gespräch. Ein Anhang ließ sich nicht zurückholen — bitte neu anhängen.',
     );
     expect(localStorage.getItem('senklot.nachrichtZurueck.m1.k-9')).toBe('Bin um 10 dort');
     fireEvent.click(screen.getByRole('button', { name: 'Zum Gespräch' }));
@@ -132,7 +146,7 @@ describe('Nachricht (S-5)', () => {
       ],
     }));
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Text und Anhänge liegen wieder im Eingabefeld des Gesprächs. Schon hochgeladene Anhänge kommen dazu, sobald das Gespräch wieder offen ist (bis zu sieben Tage).',
+      'Text und Anhänge liegen wieder im Gespräch. Schon hochgeladene Anhänge kommen dazu, sobald das Gespräch wieder offen ist (bis zu sieben Tage).',
     );
     expect(screen.getByRole('alert')).not.toHaveTextContent('neu anhängen');
     await waitFor(async () => expect(await zurueckgelegteAnhaenge('m1', 'k-9')).toHaveLength(2));
@@ -151,7 +165,7 @@ describe('Nachricht (S-5)', () => {
         { art: 'aufruf', uid: 'm1', zeile: 'n2', daten: { funktion: 'nachricht_senden', parameter: { p_kanal: 'k-9', p_text: '', p_anhaenge: [{ id: 'a1', name: 'plan.pdf' }] } } },
       ],
     }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Der Anhang liegt wieder im Eingabefeld des Gesprächs.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Der Anhang liegt wieder im Gespräch.');
     expect(localStorage.getItem('senklot.nachrichtZurueck.m1.k-9')).toBeNull();
     await waitFor(async () => expect(await zurueckgelegteAnhaenge('m1', 'k-9')).toHaveLength(1));
     fireEvent.click(screen.getByRole('button', { name: 'Zum Gespräch' }));

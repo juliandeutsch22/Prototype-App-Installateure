@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import { MemoryRouter } from 'react-router-dom';
@@ -70,7 +70,13 @@ describe('Rüstliste abhaken', () => {
   });
 
   it('erklärt den Haken', () => {
+    /*
+      Auf der Seite steht der Satz in „Hilfe zu dieser Seite“ (D1-T3); ohne sie
+      — wie hier — hinter dem „i“. Offen unter jeder Liste steht er nicht mehr.
+    */
     render(<RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} />);
+    expect(screen.queryByText(/Der Haken bucht/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Was bedeutet der Haken?' }));
     expect(screen.getByText(/Der Haken bucht Lagermaterial vom Bestand ab/)).toBeInTheDocument();
   });
 
@@ -99,6 +105,32 @@ describe('Rüstliste abhaken', () => {
     expect(await screen.findByText('Einladen zurückgenommen — 10 m wieder im Lager')).toBeInTheDocument();
   });
 
+  // D1-I16: ein Fehlgriff ist mit einem Tipp zurück — über dieselbe Buchung wie der zweite Tipp auf die Zeile.
+  it('„Rückgängig“ in der Meldung nimmt den Haken zurück', async () => {
+    umschalten.mockResolvedValueOnce(4).mockResolvedValueOnce(4);
+    render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(umschalten).toHaveBeenLastCalledWith('perl', '2026-10-01', 'PR-1', 'b', false, 'Max');
+    expect(await screen.findByText('Einladen zurückgenommen — 4 Stk wieder im Lager')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Pressfitting/)).not.toBeChecked();
+  });
+
+  it('„Rückgängig“ nach einem zweiten Tipp bucht nicht noch einmal', async () => {
+    // Eingeladen von heute: sonst sperrt das Kästchen („nur am selben Tag“).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-01T06:12:00'));
+    umschalten.mockResolvedValueOnce(4).mockResolvedValueOnce(4);
+    render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    const knopf = await screen.findByRole('button', { name: 'Rückgängig' });
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    await screen.findByText(/Einladen zurückgenommen/);
+    if (knopf.isConnected) await userEvent.click(knopf);
+    expect(umschalten).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('meldet bei einem Fehlschlag nichts als erledigt', async () => {
     umschalten.mockRejectedValueOnce(new Error('Abhaken darf nur, wer für diesen Einsatz eingeteilt ist'));
     render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
@@ -123,7 +155,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
           geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /Übriges zurückgeben/ }))
+    expect(screen.getByRole('link', { name: /Übriges zurück ans Lager/ }))
       .toHaveAttribute('href', '/material?retoure=1&baustelle=PR-1%2FA');
   });
 
@@ -133,7 +165,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     unmount();
     const zweite = render(
       <MemoryRouter>
@@ -141,12 +173,12 @@ describe('Rüstliste — Übriges zurückgeben', () => {
           geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     zweite.unmount();
     // Eine Einzelansicht ohne Router (wie die übrigen Prüfungen hier) bricht nicht.
     render(<RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS}
       geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />);
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
   });
 
   /*
@@ -162,7 +194,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     erste.unmount();
     rolle = 'Verwaltung';
     module = { material: false };
@@ -171,7 +203,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     zweite.unmount();
     module = undefined;
     render(
@@ -179,6 +211,65 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /Übriges zurückgeben/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Übriges zurück ans Lager/ })).toBeInTheDocument();
+  });
+});
+
+/*
+  HAKEN VON ANDEREN (Prüfung 24.12.2026, Material, Fund 8). Die Liste nahm den
+  Stand nur beim ersten Anzeigen; mit dem gemerkten Plan war das der vom
+  letzten Besuch.
+  GEGENPROBE (gesehen, am Code von vorher): „noch 2 von 2“, obwohl abgehakt.
+*/
+describe('Rüstliste abhaken — der Stand kommt nach', () => {
+  const jetzt = new Date('2026-10-01T06:12:00').getTime();
+  const VON_TOM = { a: { von: 'Tom', am: jetzt, gebucht: 10, material: 'k1' } };
+  const bild = (geladen: Record<string, { von: string; am: number }>) => (
+    <ToastProvider>
+      <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
+    </ToastProvider>
+  );
+
+  it('zeigt einen Haken, den inzwischen jemand gesetzt oder zurückgenommen hat', () => {
+    const { rerender } = render(bild({}));
+    expect(screen.getByText('noch 2 von 2')).toBeInTheDocument();
+    rerender(bild(VON_TOM));
+    expect(screen.getByText(/eingeladen von Tom/)).toBeInTheDocument();
+    expect(screen.getByText('noch 1 von 2')).toBeInTheDocument();
+    rerender(bild({}));
+    expect(screen.getByText('noch 2 von 2')).toBeInTheDocument();
+  });
+
+  it('der eigene Haken springt nicht zurück: weder während er gesendet wird noch danach', async () => {
+    let fertig: (n: number) => void = () => undefined;
+    umschalten.mockImplementationOnce(() => new Promise<number>((r) => { fertig = r; }));
+    const { rerender } = render(bild({}));
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    // Eine Meldung von vor dem Haken — sie kennt nur Toms Position.
+    rerender(bild(VON_TOM));
+    expect(screen.getByLabelText(/Pressfitting/)).toBeChecked();
+    expect(screen.getByLabelText(/Kupferrohr 15/)).toBeChecked();
+    await act(async () => fertig(4));
+    expect(screen.getByLabelText(/Pressfitting/)).toBeChecked();
+    expect(screen.getByText('Alles eingeladen')).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: dieselben Daten noch einmal gezeichnet ändern am eigenen Haken nichts', async () => {
+    const { rerender } = render(bild({}));
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    rerender(bild({}));
+    expect(screen.getByLabelText(/Pressfitting/)).toBeChecked();
+  });
+
+  it('abgelehnt springt nur der eigene Haken zurück, der fremde bleibt', async () => {
+    let ab: (e: Error) => void = () => undefined;
+    umschalten.mockImplementationOnce(() => new Promise<number>((_r, j) => { ab = j; }));
+    const { rerender } = render(bild({}));
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    rerender(bild(VON_TOM));
+    await act(async () => ab(new Error('Failed to fetch')));
+    expect(screen.getByLabelText(/Pressfitting/)).not.toBeChecked();
+    expect(screen.getByLabelText(/Kupferrohr 15/)).toBeChecked();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

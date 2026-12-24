@@ -1,4 +1,5 @@
 import type { StartRolle } from './laden';
+import { BEREICH_ARBEITSTAG, BEREICH_TAG, type StartWahl } from './bereiche';
 import { ZIEL } from './ziele';
 
 /**
@@ -15,12 +16,6 @@ import { ZIEL } from './ziele';
  * Ohne eigene Wahl gilt die Vorgabe der Rolle — genau die Startseite von
  * vorher.
  */
-
-/** Die gespeicherte Wahl (`startseite_wahl.wahl`). Fehlt `kennzahlen`, gilt die Vorgabe der Rolle. */
-export interface StartWahl {
-  kennzahlen?: string[];
-  aus?: string[];
-}
 
 /** Höchstens vier Kennzahlen (E16, E22) — auch selbst gewählt. */
 export const HOECHSTENS_KENNZAHLEN = 4;
@@ -80,12 +75,7 @@ export function geltendeKennzahlen(rolle: StartRolle, wahl: StartWahl | null | u
   return [...new Set(wahl.kennzahlen.filter((k) => k in KENNZAHL_NAMEN))].slice(0, HOECHSTENS_KENNZAHLEN);
 }
 
-/*
-  DIE BEREICHE AUSSER „ZU ERLEDIGEN“. Der Schlüssel steht wie die Themen in
-  `aus`; das Vorzeichen `bereich-` hält beide auseinander.
-*/
-export const BEREICH_ARBEITSTAG = 'bereich-arbeitstag';
-export const BEREICH_TAG = 'bereich-tag';
+/** Die Namen der Bereiche im Bogen. */
 export const BEREICH_NAMEN: Record<string, string> = {
   [BEREICH_ARBEITSTAG]: 'Arbeitstag (Start/Stopp)',
   [BEREICH_TAG]: 'Tagesüberblick: Einsatz, Termine, heute',
@@ -211,11 +201,6 @@ export function angeboteneThemen(
   r: { urlaubEntscheiden: boolean; korrekturen: boolean },
 ): { key: string; name: string }[] {
   return THEMEN[rolle].filter((t) => (t.key !== 'urlaub' || r.urlaubEntscheiden) && (t.key !== 'korrektur' || r.korrekturen));
-}
-
-/** Ist der Bereich oder das Thema ausgeblendet? */
-export function ausgeblendet(wahl: StartWahl | null | undefined, key: string): boolean {
-  return !!wahl?.aus?.includes(key);
 }
 
 /** „Ausgeblendet: 2 Themen mit 5 Einträgen“ — bei der Leitung ist jedes Thema eine Zeile. */

@@ -78,7 +78,7 @@ export function pruefeEmpfaengerUid(args: {
     pflicht,
     fehlt: true,
     text:
-      'Über 10.000 € brutto gehört die UID-Nummer des Kunden auf die Rechnung ' +
+      'Über € 10.000 brutto gehört die UID-Nummer des Kunden auf die Rechnung ' +
       '(§ 11 Abs 1 Z 2 UStG) — sonst fehlt ihm der Vorsteuerabzug. Bei einer ' +
       'Privatperson kann das Feld leer bleiben.',
   };

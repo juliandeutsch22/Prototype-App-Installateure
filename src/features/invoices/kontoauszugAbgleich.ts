@@ -348,13 +348,13 @@ function anrechnen(stand: Map<string, Stand>, teile: Teil[]): void {
  *
  * @param rechnungen offene Rechnungen und die, deren Nummer im Text steht
  * @param erfasst die schon erfassten Eingänge im Zeitraum (doppelte erkennen)
- * @param verbucht Kennungen, die schon verbucht sind (dieselbe Bewegung)
+ * @param verbucht Kennungen, die schon verbucht sind (dieselbe Bewegung) — mit dem Rest, der dabei ohne Rechnung blieb
  */
 export function abgleichen(
   eingaenge: { buchung: BankBuchung; kennung: string }[],
   rechnungen: AbgleichRechnung[],
   erfasst: ErfassterEingang[] = [],
-  verbucht: ReadonlySet<string> = new Set(),
+  verbucht: ReadonlyMap<string, { rest?: number }> = new Map(),
 ): Vorschlag[] {
   const stand = new Map(rechnungen.map((r) => [r.id, { ...r }]));
   const reihenfolge = eingaenge
@@ -368,8 +368,24 @@ export function abgleichen(
       if (v.stufe !== 'erledigt') anrechnen(stand, v.teile);
     };
 
-    if (verbucht.has(kennung)) {
-      fertig({ stufe: 'erledigt', teile: [], grund: 'Diese Bewegung ist schon verbucht.', hinweise: [] });
+    const schon = verbucht.get(kennung);
+    if (schon) {
+      /*
+        DER REST BLEIBT SICHTBAR (Dezember 2026, G6): von 1.000 € nur 600 €
+        zugeordnet, und die übrigen 400 € standen nirgends mehr. Verbucht wird
+        die Bewegung nicht noch einmal; den Rest erfasst man an der Rechnung.
+        Steht dort schon ein Eingang über genau den Rest vom selben Tag, ist
+        nichts mehr zu tun.
+      */
+      const rest = schon.rest ?? 0;
+      const vonHand = erfasst.some((z) => z.datum === b.buchungstag && cent(z.betrag) === cent(b.ausgang ? -rest : rest));
+      fertig({
+        stufe: 'erledigt', teile: [],
+        grund: rest > 0 && !vonHand
+          ? `Verbucht sind ${euro(cent(b.betrag - rest))}; ${euro(rest)} sind keiner Rechnung zugeordnet — bei Bedarf an der Rechnung von Hand erfassen.`
+          : 'Diese Bewegung ist schon verbucht.',
+        hinweise: [],
+      });
       continue;
     }
 
@@ -432,10 +448,12 @@ export function abgleichen(
           });
           continue;
         }
-        fertig({
-          stufe: 'pruefen', teile: [a.teil], grund: a.grund,
-          hinweise: [...a.hinweise, 'Die Nummer steht ohne Vorsatz im Zweck und der Betrag bestätigt sie nicht — bitte prüfen, ob die Rechnung gemeint ist.'],
-        });
+        const zweifel = 'Die Nummer steht ohne Vorsatz im Zweck und der Betrag bestätigt sie nicht — bitte prüfen, ob die Rechnung gemeint ist.';
+        // Als Grund steht, WESHALB zu prüfen ist — er allein steht an der Zeile (D3-T11). „Teilzahlung auf …“ wäre keiner;
+        // storniert, schon bezahlt oder zu viel gezahlt wiegt schwerer als der fehlende Vorsatz.
+        fertig(a.stufe === 'passt'
+          ? { stufe: 'pruefen', teile: [a.teil], grund: zweifel, hinweise: [a.grund, ...a.hinweise] }
+          : { stufe: 'pruefen', teile: [a.teil], grund: a.grund, hinweise: [...a.hinweise, zweifel] });
         continue;
       }
       fertig({ stufe: a.stufe, teile: [a.teil], grund: a.grund, hinweise: a.hinweise });

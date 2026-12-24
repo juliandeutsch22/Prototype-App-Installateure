@@ -222,7 +222,15 @@ describe('Mein Einsatzplan — beim Laden', () => {
     const { listAssignmentsForUserInRange } = await import('@/lib/db/assignments');
     vi.mocked(listAssignmentsForUserInRange).mockImplementationOnce(() => new Promise(() => undefined) as never);
     await nutzer.click(screen.getByRole('button', { name: 'Nächster Monat' }));
-    await waitFor(() => expect(screen.queryByText(/Einsätze am/)).not.toBeInTheDocument());
+    /*
+      Seit D1-C6 bleibt der Kalender stehen — vorher verschwand er samt Pfeil
+      unter dem Finger. Die Karte des Tages lädt sichtbar: weder der alte
+      Einsatz noch „Kein Einsatz“, solange der Monat nicht da ist.
+    */
+    const karte = (await screen.findByText('Einsätze am Donnerstag, 15.10.')).closest('section')!;
+    expect(within(karte).getByText('Wird geladen …')).toBeInTheDocument();
+    expect(within(karte).queryByText(/Bad|Kein Einsatz/)).toBeNull();
+    expect(screen.getByText('Oktober 2026')).toBeInTheDocument();
   });
 });
 
@@ -445,7 +453,7 @@ describe('Mein Einsatzplan — Termine (Plan 10.4)', () => {
     ];
     zeichne();
     const amTag = await screen.findByRole('region', { name: 'Termine an diesem Tag' });
-    expect(within(amTag).getByText('Lieferung (Aviso) · 08:00–10:00')).toBeInTheDocument();
+    expect(within(amTag).getByText('08:00–10:00')).toBeInTheDocument();
     expect(within(amTag).getByText('Besichtigung')).toBeInTheDocument();
     // Kunden liest der Monteur nicht — Name und Adresse stehen am Termin.
     expect(within(amTag).getByText('Hausverwaltung Nord (ohne Baustelle)')).toBeInTheDocument();
@@ -525,15 +533,31 @@ describe('Mein Einsatzplan — Blättern im Monat', () => {
   it('der gewählte Tag wandert mit — der Einsatz am selben Tag des neuen Monats steht da', async () => {
     const { listAssignmentsForUserInRange } = await import('@/lib/db/assignments');
     vi.mocked(listAssignmentsForUserInRange).mockImplementation(async (_c, _u, von) =>
-      von.startsWith('2026-10') ? [OKTOBER] : EINSAETZE,
+      von.startsWith('2026-09-2') ? [OKTOBER] : EINSAETZE,
     );
     zeichne();
     await within((await screen.findByText(/Einsätze am/)).closest('section')!).findByText('Bad');
     await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }));
 
-    expect(await screen.findByText('Einsätze am Do., 15.10.2026')).toBeInTheDocument();
+    expect(await screen.findByText('Einsätze am Donnerstag, 15.10.')).toBeInTheDocument();
     expect(within(karte()).getByText('Keller')).toBeInTheDocument();
     expect(within(karte()).queryByText(/Kein Einsatz an diesem Tag/)).toBeNull();
+  });
+
+  it('ohne Netz: der andere Monat sagt es an seiner Stelle — zurück geht es weiter (Gegenprobe: Fehler nicht zurückgesetzt)', async () => {
+    const { listAssignmentsForUserInRange } = await import('@/lib/db/assignments');
+    vi.mocked(listAssignmentsForUserInRange).mockImplementation(async (_c, _u, von) => {
+      if (von.startsWith('2026-09-2')) throw new TypeError('Failed to fetch');
+      return EINSAETZE;
+    });
+    zeichne();
+    await within((await screen.findByText(/Einsätze am/)).closest('section')!).findByText('Bad');
+    await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }));
+    expect(await within(karte()).findByRole('alert')).toHaveTextContent('Das hat nicht geklappt');
+    expect(within(karte()).getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
+    expect(await within(karte()).findByText('Bad')).toBeInTheDocument();
+    expect(within(karte()).queryByRole('alert')).toBeNull();
   });
 
   it('eine späte Antwort des vorigen Monats ersetzt den angezeigten nicht', async () => {
@@ -547,7 +571,7 @@ describe('Mein Einsatzplan — Blättern im Monat', () => {
     const september = zurueckhalten<Assignment[]>();
     const oktober = zurueckhalten<Assignment[]>();
     vi.mocked(listAssignmentsForUserInRange).mockImplementation((_c, _u, von) =>
-      (von.startsWith('2026-10') ? oktober.antwort() : september.antwort()) as never,
+      (von.startsWith('2026-09-2') ? oktober.antwort() : september.antwort()) as never,
     );
     zeichne();
     await waitFor(() => expect(september.gefragt).toBe(true));
@@ -557,7 +581,66 @@ describe('Mein Einsatzplan — Blättern im Monat', () => {
     await act(async () => oktober.liefern([OKTOBER]));
     await act(async () => september.liefern(EINSAETZE));
 
-    expect(await screen.findByText('Einsätze am Do., 15.10.2026')).toBeInTheDocument();
+    expect(await screen.findByText('Einsätze am Donnerstag, 15.10.')).toBeInTheDocument();
     expect(within(karte()).getByText('Keller')).toBeInTheDocument();
+  });
+});
+
+/*
+  AM HANDY KLAPPT DER MONAT ZUR WOCHE EIN (D1-C6). jsdom hat kein `matchMedia`;
+  ohne es gilt die Breite als Handy. Dass die Liste danach im Bild steht, misst
+  der Browser (`tests/links/monteurWege.spec.ts`).
+*/
+describe('Mein Einsatzplan — am Handy', () => {
+  const tage = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') !== null);
+
+  it('erst der Monat; nach dem Tipp die Woche, mit „Ganzer Monat“ wieder auf', async () => {
+    zeichne();
+    await screen.findByText(/Einsätze am/);
+    expect(tage()).toHaveLength(30);
+    await userEvent.click(screen.getByRole('button', { name: /^Mittwoch, 16\. September/ }));
+    expect(tage()).toHaveLength(7);
+    expect(screen.getByText('Einsätze am Mittwoch, 16.09.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    expect(await screen.findByText('Einsätze am Mittwoch, 23.09.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ganzer Monat' }));
+    expect(tage()).toHaveLength(30);
+    expect(screen.getByText('Einsätze am Mittwoch, 23.09.')).toBeInTheDocument();
+  });
+
+  it('eine Woche über den Monatswechsel kennt auch die Zahlen des Nachbarmonats', async () => {
+    const { listAssignmentsForUserInRange } = await import('@/lib/db/assignments');
+    zeichne();
+    await screen.findByText(/Einsätze am/);
+    // September 2026 beginnt am Dienstag und endet am Mittwoch.
+    expect(vi.mocked(listAssignmentsForUserInRange).mock.lastCall?.slice(2)).toEqual(['2026-08-31', '2026-10-04']);
+  });
+
+  it('mit `?tag=` steht der Tag gleich da, eine unsinnige Angabe zählt nicht', async () => {
+    const auf = (adresse: string) => render(
+      <MemoryRouter initialEntries={[adresse]}><ToastProvider><MyScheduleView /></ToastProvider></MemoryRouter>,
+    );
+    const { unmount } = auf('/my-schedule/mein?tag=2026-09-16');
+    expect(await screen.findByText('Einsätze am Mittwoch, 16.09.')).toBeInTheDocument();
+    expect(tage()).toHaveLength(7);
+    unmount();
+    auf('/my-schedule/mein?tag=2026-02-31');
+    expect(await screen.findByText('Einsätze am Dienstag, 15.09.')).toBeInTheDocument();
+    expect(tage()).toHaveLength(30);
+  });
+
+  it('ein Feiertag heißt in der Karte des Tages mit Namen (D1-T20)', async () => {
+    vi.setSystemTime(new Date(2026, 9, 26, 8));
+    zeichne();
+    expect(await screen.findByText('Feiertag: Nationalfeiertag')).toBeInTheDocument();
+  });
+
+  it('„und N weitere“ zählt den heutigen Einsatz nicht mit', async () => {
+    const am = (n: number): Assignment => ({ ...EINSAETZE[1], id: `n${n}`, date: `2026-09-${String(15 + n).padStart(2, '0')}` });
+    kommend.wert = [EINSAETZE[0], ...Array.from({ length: 15 }, (_, i) => am(i + 1))];
+    zeichne();
+    await screen.findByText('Nächste Einsätze');
+    // Heute steht oben; darunter genau fünfzehn — vorher hieß es „und 1 weitere“.
+    expect(screen.queryByText(/weitere — im Kalender/)).toBeNull();
   });
 });

@@ -189,18 +189,46 @@ export async function gesichertAnzahl(uid: string): Promise<number> {
   return (await gesicherteScheine(uid)).length;
 }
 
-/** Vom Gerät nehmen — nach dem Wiederaufnehmen oder auf ausdrücklichen Wunsch. */
-export async function gesichertEntfernen(g: Pick<GesicherterSchein, 'schluessel'>): Promise<void> {
-  if (!verfuegbar()) return;
+/**
+ * Stehen alle Vorgänge von `teil` auch in `ganzes`? Die Folge zählt je Gerät
+ * ab 1; erst mit dem Zeitpunkt des Vormerkens ist ein Vorgang eindeutig.
+ */
+export function enthaeltAlles(
+  ganzes: Pick<GesicherterSchein, 'vorgaenge'>, teil: Pick<GesicherterSchein, 'vorgaenge'>,
+): boolean {
+  return teil.vorgaenge.every((v) => ganzes.vorgaenge.some((x) => x.folge === v.folge && x.angelegt === v.angelegt));
+}
+
+/**
+ * Vom Gerät nehmen — nach dem Hochladen, dem Wiederaufnehmen oder auf
+ * ausdrücklichen Wunsch. NUR DEN STAND, DEN DER AUFRUFER KENNT (Durchsicht
+ * Dezember 2026, Fund 6): kam inzwischen ein Vorgang dazu, etwa das abgelehnte
+ * Unterschreiben, während das Speichern gerade hochging, bleibt die Kopie —
+ * sonst wäre die Unterschrift nirgends mehr. Nachsehen und Löschen stehen in
+ * EINER Transaktion, damit dazwischen nichts dazukommt.
+ *
+ * `true`: es liegt nichts mehr da. `false`: die Kopie ist inzwischen mehr und bleibt.
+ */
+export async function gesichertEntfernen(g: Pick<GesicherterSchein, 'schluessel' | 'vorgaenge'>): Promise<boolean> {
+  if (!verfuegbar()) return true;
+  let weg = true;
   const db = await oeffnen();
   try {
     const tx = db.transaction(SPEICHER, 'readwrite');
-    tx.objectStore(SPEICHER).delete(g.schluessel);
-    await abgeschlossen(tx);
+    const speicher = tx.objectStore(SPEICHER);
+    const fertig = abgeschlossen(tx);
+    fertig.catch(() => undefined);
+    const jetzt = await alsVersprechen(speicher.get(g.schluessel) as IDBRequest<GesicherterSchein | undefined>);
+    if (jetzt) {
+      weg = enthaeltAlles(g, jetzt);
+      if (weg) speicher.delete(g.schluessel);
+    }
+    await fertig;
   } finally {
     db.close();
   }
   melden();
+  return weg;
 }
 
 /**

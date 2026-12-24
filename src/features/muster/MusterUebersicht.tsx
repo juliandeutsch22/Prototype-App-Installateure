@@ -69,17 +69,17 @@ const grenze: Partial<Tageswert> & { zustand: TagesZustand } = {
 
 const MONAT: UebersichtZeile[] = [
   {
-    user: PERSONEN[0], status: '2 Tage ohne Buchung', achtung: true, offen: 2,
+    user: PERSONEN[0], einstufung: 'Buchhaltung', zustand: { stand: 'achtung', wort: '2 Tage ohne Buchung' }, offen: 2,
     werte: monat({ '2026-10-01': { zustand: 'fehlt', eintraege: [], istMin: 0, zeiten: null }, '2026-10-07': { zustand: 'fehlt', eintraege: [], istMin: 0, zeiten: null } }),
     gebucht: '64:00', soll: '80:00', saldo: '-16:00',
   },
   {
-    user: PERSONEN[1], status: 'Obermonteur · vollständig', achtung: false, offen: 0,
+    user: PERSONEN[1], einstufung: 'Obermonteur', zustand: { stand: 'erledigt', wort: 'Vollständig' }, offen: 0,
     werte: monat({ '2026-10-08': krank, '2026-10-09': krank }),
     gebucht: '64:00', soll: '64:00', saldo: '00:00',
   },
   {
-    user: PERSONEN[2], status: 'Lehrling, 2. Lehrjahr · heute offen', achtung: false, offen: 0,
+    user: PERSONEN[2], einstufung: 'Lehrling, 2. Lehrjahr', zustand: { stand: 'offen', wort: 'Heute offen' }, offen: 0,
     werte: monat({ '2026-10-06': { ...grenze, tag: '2026-10-06' }, '2026-10-12': schule }),
     gebucht: '74:45', soll: '72:00', saldo: '+02:45',
   },
@@ -88,12 +88,11 @@ const MONAT: UebersichtZeile[] = [
 const WOCHE_TAGE = tageDerWoche('2026-10-12');
 const WOCHE: UebersichtZeile[] = MONAT.map((z) => {
   const werte = z.werte.filter((t) => WOCHE_TAGE.includes(t.tag));
-  return { ...z, werte, offen: 0, status: z.status.replace(/ ·.*$/, '') };
+  return { ...z, werte, offen: 0, zustand: null };
 });
 WOCHE[0] = {
   ...WOCHE[0],
-  status: '1 Tag fehlt',
-  achtung: true,
+  zustand: { stand: 'achtung', wort: '1 Tag fehlt' },
   offen: 1,
   werte: WOCHE[0].werte.map((t) => (t.tag === '2026-10-13' ? wert(t.tag, 'fehlt', { eintraege: [], istMin: 0, zeiten: null }) : t)),
 };

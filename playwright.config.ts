@@ -50,12 +50,12 @@ const ORT = 'http://127.0.0.1:5173';
   zuerst“): in Chromium am Schreibtisch wie alle anderen, in WebKit — der
   Maschine von Safari auf jedem iPhone — bei 390 px, und auf dem Tablet bei
   834 px hochkant und seit N3 (24.10.2026) bei 1194 px quer. Zeit buchen, Material anfordern, Schein mit Unterschrift und Foto,
-  und jede seiner Seiten einmal. Seit Runde 3: die Leiste der Zeiterfassung
+  und jede seiner Seiten einmal; seit der Durchsicht 23.11.2026 alle sieben Wege (`monteurWege.spec.ts`). Seit Runde 3: die Leiste der Zeiterfassung
   am Handy (G22) und der Nachweis zum Sonderurlaub (G26).
 */
 // Die Plattformabläufe und die Nachrichten (M10/B09) laufen ebenfalls auf Telefon und Tablet.
 // Ebenso die Kontur unter freien Leisten (S1, 15.11.2026): gemeldet am iPhone, also auch in WebKit geprüft.
-const MONTEUR_WEGE = /(startseiteEinrichten|arbeitstag|handyPaket7|m06Zeit|zeitBuchen|materialAnfordern|scheinUnterschreiben|monteurSeiten|fokusRahmen|aktionsleisteTelefon|sonderurlaubNachweis|akten|plattform|nachrichten|blattKontur)\.spec\.ts$/;
+const MONTEUR_WEGE = /(startseiteEinrichten|monteurWege|arbeitstag|handyPaket7|m06Zeit|zeitBuchen|materialAnfordern|scheinUnterschreiben|monteurSeiten|fokusRahmen|aktionsleisteTelefon|sonderurlaubNachweis|akten|plattform|nachrichten|blattKontur)\.spec\.ts$/;
 /*
   DIE GELDWEGE DES BÜROS AUCH IN SAFARI (L-11, Durchsicht 23.11.2026). Bis
   hierher liefen die Wege des Büros nur in Chromium am Schreibtisch — ein

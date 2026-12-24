@@ -246,6 +246,7 @@ export default function AdminProjectsView() {
     void (async () => {
       const v = await neuFuerLaden(user.companyId, neuFuer);
       if (weg) return;
+      naechste.current = { kennung: crypto.randomUUID(), nummer: null };
       setForm({
         ...empty,
         customerId: v.kunde?.id ?? '',
@@ -390,7 +391,15 @@ export default function AdminProjectsView() {
     sprang „Bearbeiten" hierher nach oben, und wer fertig war, suchte die
     Baustelle in der Liste wieder.
   */
+  /**
+   * Die Kennung der nächsten Baustelle und die Nummer, die der Zähler für sie
+   * vergeben hat. Ein zweiter Versuch nach verlorener Antwort nimmt beide
+   * wieder — sonst stünde dieselbe Baustelle mit der nächsten Nummer noch
+   * einmal da.
+   */
+  const naechste = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
   function reset() {
+    naechste.current = { kennung: crypto.randomUUID(), nummer: null };
     setForm(empty);
     setAssigned([]);
     setManagers([]);
@@ -433,18 +442,20 @@ export default function AdminProjectsView() {
         nähme ihnen das weg. Der Zähler wird dann gar nicht erst angefasst.
       */
       if (nummer === nummernVorschlag) {
-        const vergeben = await reserveProjectNumber(user.companyId, {
+        const vergeben = naechste.current.nummer ?? await reserveProjectNumber(user.companyId, {
           seedFrom: 0, // Den Anfangsstand liest die Datenbank selbst.
           praefix: vorsaetze.baustelle,
         });
         // `null` heisst „kein Zähler verfügbar" — dann gilt der Vorschlag.
-        if (vergeben) data.projectNumber = versucht = vergeben;
+        naechste.current.nummer = data.projectNumber = versucht = vergeben ?? nummer;
       }
-      await createProject(user.companyId, data);
+      await createProject(user.companyId, data, naechste.current.kennung);
       reset();
       setFormOffen(false);
       toast.success('Baustelle angelegt');
     } catch (err) {
+      // Schon vergeben: der nächste Versuch holt eine neue Nummer.
+      if (/duplicate key/i.test((err as Error).message)) naechste.current.nummer = null;
       setError(
         grundAus(err, 'Die Baustelle konnte nicht gespeichert werden.', {
           doppelt: `Die Nummer ${versucht} ist schon vergeben — bitte eine andere eintragen.`,

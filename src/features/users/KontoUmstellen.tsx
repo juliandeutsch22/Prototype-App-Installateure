@@ -4,6 +4,7 @@ import { kontoUmstellen } from '@/lib/auth/sitzung';
 import { resendPasswordReset } from '@/lib/auth/provisionUser';
 import { listKontoUmstellungen } from '@/lib/db/users';
 import { benutzernameFehler, istBenutzerkonto, mailAdresseFehler } from '@shared/benutzername';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import { InputField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
@@ -158,9 +159,11 @@ export default function KontoUmstellen({
           <ul className="mt-1 space-y-1 text-meta text-ink-muted">
             {protokoll!.map((u) => (
               <li key={u.id}>
-                {datumAT(localDateStr(new Date(u.am)))} · auf {u.nach === 'mail' ? 'E-Mail' : 'Benutzername'}
-                {u.durchName ? ` · durch ${u.durchName}` : ''}
-                {u.grund ? ` · ${u.grund}` : ''}
+                <Angaben teile={[
+                  `${datumAT(localDateStr(new Date(u.am)))} auf ${u.nach === 'mail' ? 'E-Mail' : 'Benutzername'}`,
+                  u.durchName && `durch ${u.durchName}`,
+                  u.grund,
+                ]} />
               </li>
             ))}
           </ul>

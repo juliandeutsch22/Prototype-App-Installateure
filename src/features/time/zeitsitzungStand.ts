@@ -143,7 +143,7 @@ export function useZeitsitzungStand(aktiv = true): ZeitsitzungStand {
       neu = timerFortschreiben(s ?? null, b, firma, uid);
     } catch (e) {
       // Der angezeigte Stand passt nicht mehr zur Sitzung: nichts senden, neu holen.
-      setFehler(grundAus(e, 'Der Timer-Schritt konnte nicht übernommen werden.'));
+      setFehler(grundAus(e, 'Das konnte nicht übernommen werden.'));
       void laden();
       return false;
     }
@@ -167,14 +167,14 @@ export function useZeitsitzungStand(aktiv = true): ZeitsitzungStand {
             timerMerken(firma, uid, alt);
             return alt;
           });
-          if (!vorgemerktGemeldet.current) toast?.info('Timer-Schritt auf diesem Gerät vorgemerkt. Er wird bei Verbindung gesendet.');
+          if (!vorgemerktGemeldet.current) toast?.info('Vorgemerkt — wird gesendet, sobald Netz da ist.');
           vorgemerktGemeldet.current = true;
         } else {
           bestaetigt = true;
         }
       } catch (e) {
         setSitzungen(vorher);
-        setFehler(grundAus(e, 'Der Timer-Schritt konnte nicht übernommen werden.'));
+        setFehler(grundAus(e, 'Das konnte nicht übernommen werden.'));
         bestaetigt = true;
       } finally {
         unterwegsRef.current = false;

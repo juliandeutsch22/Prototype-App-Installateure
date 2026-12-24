@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TERMIN_ARTEN, type AppUser, type Termin, type TerminArt } from '@/types';
 import { terminAendern, terminAnlegen } from '@/lib/db/termine';
 import KundenAuswahl from '@/components/KundenAuswahl';
@@ -77,6 +77,8 @@ export default function TerminFormular({
   const [teilnehmer, setTeilnehmer] = useState<string[]>(termin?.teilnehmer ?? []);
   const [notiz, setNotiz] = useState(termin?.notiz ?? vorbelegt?.notiz ?? '');
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Die Kennung des neuen Termins: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
 
   const leute = useMemo(
@@ -112,7 +114,10 @@ export default function TerminFormular({
     try {
       let id = termin?.id ?? '';
       if (termin) await terminAendern(termin.id, eingabe);
-      else id = await terminAnlegen(companyId, eingabe);
+      else {
+        id = await terminAnlegen(companyId, eingabe, kennung.current);
+        kennung.current = crypto.randomUUID();
+      }
       toast.success(termin ? 'Termin geändert' : 'Termin angelegt');
       onGespeichert(id);
     } catch (err) {

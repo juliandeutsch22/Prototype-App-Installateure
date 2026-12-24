@@ -88,7 +88,8 @@
   .akte-griffe:empty { display: none; }
 
   /* ── Meine Baustellen (Monteur) ───────────────────────────────────────── */
-  .mb-meta { font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); }
+  .mb-angaben { display: flex; flex-wrap: wrap; column-gap: 1.25rem; font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); }
+  .mb-angaben b { font-weight: 400; color: var(--text); }
   .mb-vorort { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 }
 

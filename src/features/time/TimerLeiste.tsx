@@ -8,7 +8,7 @@ import { dauerText, timerBaustelle, timerDauer } from '@/lib/zeitsitzung';
 import { useZeitsitzung } from './zeitsitzungStand';
 import { useZustandswechsel } from '@/lib/useZustandswechsel';
 import { useStartWahl } from '@/features/dashboard/start/useStartWahl';
-import { BEREICH_ARBEITSTAG, ausgeblendet } from '@/features/dashboard/start/einrichtung';
+import { BEREICH_ARBEITSTAG, ausgeblendet } from '@/features/dashboard/start/bereiche';
 
 /**
  * DIE TIMER-LEISTE (08.11.2026) — solange ein Arbeitstag läuft, auf jeder

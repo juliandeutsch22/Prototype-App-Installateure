@@ -50,8 +50,13 @@ test('Kontoauszug: Datei einlesen, Vorschlag verbuchen, dieselbe Datei kein zwei
 
   await page.locator('#kontoauszug-datei').setInputFiles(datei);
   await expect(page.getByRole('heading', { name: 'Zugeordnet (1)' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(`Gleicht ${NUMMER} aus.`)).toBeVisible();
-  await expect(page.getByText(/1 Eingang, 1 Abbuchung — davon 1 nicht Rechnungen betreffend/)).toBeVisible();
+  // Die Zeile nennt Nummer und Kunde; der Satz dazu steht im Fenster „Zuordnung“ (Paket 15, D3-T3).
+  await page.getByRole('button', { name: new RegExp(NUMMER) }).first().click();
+  const zuordnung = page.getByRole('dialog', { name: 'Zuordnung' });
+  await expect(zuordnung.getByText(`Gleicht ${NUMMER} aus.`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(zuordnung).toHaveCount(0);
+  await expect(page.getByText('1 Eingang, 1 Abbuchung', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '1 Bewegung verbuchen' }).click();
   const frage = page.getByRole('dialog');

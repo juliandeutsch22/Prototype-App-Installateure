@@ -294,14 +294,14 @@ describe('Zeiterfassung — verrechnete Einträge', () => {
     ];
     zeige();
 
-    const gesperrt = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
-    expect(within(gesperrt).getByText('verrechnet')).toBeInTheDocument();
+    const gesperrt = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
+    expect(within(gesperrt).getByText('Verrechnet')).toBeInTheDocument();
     expect(within(gesperrt).queryByRole('button', { name: BEARBEITEN })).toBeNull();
     expect(within(gesperrt).queryByRole('button', { name: / löschen$/ })).toBeNull();
 
     // Der offene daneben bleibt bearbeitbar — sonst prüfte der Test nur, dass
     // es überhaupt keine Knöpfe gibt.
-    const offen = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const offen = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(within(offen).getByRole('button', { name: BEARBEITEN })).toBeInTheDocument();
   });
 
@@ -311,10 +311,10 @@ describe('Zeiterfassung — verrechnete Einträge', () => {
       eintrag({ id: 'offen', date: '2026-08-31' }),
     ];
     zeige();
-    const gesperrt = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
-    expect(within(gesperrt).getByText('verrechnet')).toHaveClass('stand', 'stand-erledigt');
+    const gesperrt = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
+    expect(within(gesperrt).getByText('Verrechnet')).toHaveClass('stand', 'stand-erledigt');
     // Gegenprobe in derselben Liste: der offene Eintrag trägt kein Zeichen.
-    const offen = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const offen = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(offen.querySelector('.stand-erledigt')).toBeNull();
   });
 });
@@ -326,10 +326,10 @@ describe('Zeiterfassung — Abwesenheit schraffiert (Planlinie B11)', () => {
       eintrag({ id: 'a', date: '2026-08-31' }),
     ];
     zeige();
-    const urlaub = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
+    const urlaub = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
     expect(urlaub.querySelector('.zeit-schraffur.schraffur')).not.toBeNull();
     expect(urlaub).toHaveTextContent('Urlaub');
-    const arbeit = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const arbeit = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(arbeit.querySelector('.zeit-schraffur')).toBeNull();
   });
 });
@@ -441,12 +441,12 @@ describe('Zeiterfassung — der Saldo erst mit seinen Buchungen', () => {
     await waitFor(() => expect(within(kachel()).queryAllByRole('status')).toHaveLength(0));
   });
 
-  it('Gegenprobe: ohne Startdatum steht gleich „Kein Startdatum konfiguriert“, kein Platzhalter', async () => {
+  it('Gegenprobe: ohne Startdatum steht gleich „Zeitkonto noch nicht eingerichtet“, kein Platzhalter', async () => {
     rolle = 'Mitarbeiter';
     const { getUserByUid } = await import('@/lib/db/users');
     vi.mocked(getUserByUid).mockResolvedValueOnce({ ...MONTEUR, appStartDate: undefined } as never);
     zeige();
-    expect(await screen.findByText('Kein Startdatum konfiguriert')).toBeInTheDocument();
+    expect(await screen.findByText('Zeitkonto noch nicht eingerichtet')).toBeInTheDocument();
     expect(within(kachel()).queryAllByRole('status')).toHaveLength(0);
   });
 });
@@ -501,6 +501,9 @@ describe('Zeiterfassung — wenn etwas nicht lädt', () => {
 
     const hinweis = await screen.findByRole('alert');
     expect(hinweis).toHaveTextContent('Dein Stammdatenblatt konnte nicht geladen werden.');
+    // Ob das Zeitkonto eingerichtet ist, weiß die Seite dann nicht — sie behauptet es auch nicht (D1-T4, N-D1-1).
+    expect(await screen.findByText('Saldo')).toBeInTheDocument();
+    expect(screen.queryByText(/nicht eingerichtet|konfiguriert/)).toBeNull();
   });
 });
 
@@ -670,7 +673,7 @@ describe('Offene Nachtragungen', () => {
     ).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Anzeigen' }));
     expect(screen.getByText(/Familie Huber/)).toBeInTheDocument();
-    expect(screen.getByText(/03:00 Std beim Kunden/)).toBeInTheDocument();
+    expect(screen.getByText(/beim Kunden/).closest('li')).toHaveTextContent('03:00 Std beim Kunden');
   });
 
   it('schweigt, sobald die Zeit gebucht ist', async () => {
@@ -827,8 +830,16 @@ describe('Zuschlagsstunden', () => {
     ];
     zeige();
 
-    expect(await screen.findByText('Zuschlag')).toBeInTheDocument();
-    expect(screen.getByText(/Nacht 08:00 · Notdienst 08:00/)).toBeInTheDocument();
+    expect(await screen.findByText('Zuschlag, 3 Monate')).toBeInTheDocument();
+    expect((await screen.findByText('Zuschlag, 3 Monate')).parentElement).toHaveTextContent('Nacht 08:00 · Notdienst 08:00');
+  });
+
+  it('nennt nur Arten mit Stunden — keine „Nacht 00:00“ (D1-T5, D4-A13)', async () => {
+    eintraege = [eintrag({ id: 'n2', date: '2026-09-02', isEmergency: true })];
+    zeige();
+    const kachel = (await screen.findByText('Zuschlag, 3 Monate')).parentElement;
+    expect(kachel).toHaveTextContent('Notdienst 08:00');
+    expect(kachel).not.toHaveTextContent(/Nacht|beides|24\./);
   });
 
   /*
@@ -841,11 +852,11 @@ describe('Zuschlagsstunden', () => {
     eintraege = [eintrag({ id: 'n1', isNightWork: true, isEmergency: true, startTime: '22:00', endTime: '06:00' })];
     zeige();
 
-    const kachel = (await screen.findByText('Zuschlag')).parentElement;
+    const kachel = (await screen.findByText('Zuschlag, 3 Monate')).parentElement;
     // 8 h, nicht 16 h — die Stunde trägt beide Kennzeichen, ist aber eine.
     expect(kachel).toHaveTextContent('08:00');
     expect(kachel).not.toHaveTextContent('16:00');
-    expect(screen.getByText(/08:00 beides/)).toBeInTheDocument();
+    expect(kachel).toHaveTextContent('davon beides 08:00');
   });
 
   /*
@@ -858,7 +869,7 @@ describe('Zuschlagsstunden', () => {
     zeige();
 
     await screen.findByText('Diese Woche');
-    expect(screen.queryByText('Zuschlag')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Zuschlag/)).not.toBeInTheDocument();
   });
 
   it('zählt Urlaub und Krankenstand nicht mit', async () => {
@@ -868,7 +879,7 @@ describe('Zuschlagsstunden', () => {
     zeige();
 
     await screen.findByText('Diese Woche');
-    expect(screen.queryByText('Zuschlag')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Zuschlag/)).not.toBeInTheDocument();
   });
 });
 
@@ -928,12 +939,12 @@ describe('Zeiterfassung — vom Büro gebuchter Zeitausgleich (Prüflauf 25.09.2
     ];
     zeige();
 
-    const za = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
+    const za = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
     expect(within(za).getByText('vom Büro gebucht')).toBeInTheDocument();
     expect(within(za).queryByRole('button', { name: BEARBEITEN })).toBeNull();
     expect(within(za).queryByRole('button', { name: / löschen$/ })).toBeNull();
 
-    const offen = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const offen = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(within(offen).getByRole('button', { name: BEARBEITEN })).toBeInTheDocument();
   });
 
@@ -945,7 +956,7 @@ describe('Zeiterfassung — vom Büro gebuchter Zeitausgleich (Prüflauf 25.09.2
     ];
     zeige();
 
-    const za = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
+    const za = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
     expect(within(za).getByRole('button', { name: BEARBEITEN })).toBeInTheDocument();
     expect(within(za).getByRole('button', { name: / löschen$/ })).toBeInTheDocument();
   });
@@ -965,10 +976,10 @@ describe('Zeiterfassung — die Zeile öffnet den Eintrag (Linie „Lot“)', ()
     try {
       eintraege = [eintrag({ id: 'offen', date: '2026-08-31' })];
       const { container } = zeige();
-      await screen.findByText('31.08.2026');
+      await screen.findByText('Mo 31.08.');
       expect(screen.getByTestId('zeitformular')).toHaveTextContent('leer');
 
-      await userEvent.click(within(zeileVom('31.08.2026')).getByRole('button', { name: BEARBEITEN }));
+      await userEvent.click(within(zeileVom('Mo 31.08.')).getByRole('button', { name: BEARBEITEN }));
 
       expect(screen.getByTestId('zeitformular')).toHaveTextContent('bearbeitet: offen');
       expect(screen.getByRole('heading', { name: 'Eintrag bearbeiten' })).toBeInTheDocument();
@@ -983,8 +994,8 @@ describe('Zeiterfassung — die Zeile öffnet den Eintrag (Linie „Lot“)', ()
   it('Gegenprobe: Löschen bleibt ein eigenes Ziel — mit Rückfrage, ohne das Formular zu öffnen', async () => {
     eintraege = [eintrag({ id: 'offen', date: '2026-08-31' })];
     zeige();
-    await screen.findByText('31.08.2026');
-    await userEvent.click(within(zeileVom('31.08.2026')).getByRole('button', { name: / löschen$/ }));
+    await screen.findByText('Mo 31.08.');
+    await userEvent.click(within(zeileVom('Mo 31.08.')).getByRole('button', { name: / löschen$/ }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Eintrag löschen?');
     expect(screen.getByTestId('zeitformular')).toHaveTextContent('leer');
   });
@@ -1044,8 +1055,8 @@ describe('Zeiterfassung — Wochen zum Aufklappen', () => {
     ];
     zeige();
 
-    expect(await screen.findByText('01.09.2026')).toBeInTheDocument();
-    expect(screen.queryByText('18.08.2026')).toBeNull();
+    expect(await screen.findByText('Di 01.09.')).toBeInTheDocument();
+    expect(screen.queryByText('Di 18.08.')).toBeNull();
 
     const knoepfe = screen.getAllByRole('button', { expanded: false });
     // Die Zahl der Einträge steht im Achskreis vor der Woche (Planlinie B5).
@@ -1055,11 +1066,11 @@ describe('Zeiterfassung — Wochen zum Aufklappen', () => {
 
     await userEvent.click(alteWoche);
     expect(alteWoche).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('18.08.2026')).toBeInTheDocument();
+    expect(screen.getByText('Di 18.08.')).toBeInTheDocument();
 
     // Und wieder zu — die eigene Wahl gilt vor der Voreinstellung.
     await userEvent.click(alteWoche);
-    expect(screen.queryByText('18.08.2026')).toBeNull();
+    expect(screen.queryByText('Di 18.08.')).toBeNull();
   });
 
   it('öffnet eine ältere Woche von selbst, wenn darin doppelt gebucht ist', async () => {
@@ -1070,7 +1081,7 @@ describe('Zeiterfassung — Wochen zum Aufklappen', () => {
     ];
     zeige();
 
-    expect(await screen.findAllByText('18.08.2026')).toHaveLength(2);
+    expect(await screen.findAllByText('Di 18.08.')).toHaveLength(2);
   });
 });
 
@@ -1094,10 +1105,10 @@ describe('Zeiterfassung — kommende Wochen', () => {
     ];
     zeige();
 
-    expect(await screen.findByText('01.09.2026')).toBeInTheDocument();
-    expect(screen.getByText('04.09.2026')).toBeInTheDocument();
-    expect(screen.queryByText('05.10.2026')).toBeNull();
-    expect(screen.queryByText('04.01.2027')).toBeNull();
+    expect(await screen.findByText('Di 01.09.')).toBeInTheDocument();
+    expect(screen.getByText('Fr 04.09.')).toBeInTheDocument();
+    expect(screen.queryByText('Mo 05.10.')).toBeNull();
+    expect(screen.queryByText('Mo 04.01.2027')).toBeNull();
 
     const kopf = screen.getByRole('button', { name: /Kommende Wochen/ });
     expect(kopf).toHaveAttribute('aria-expanded', 'false');
@@ -1112,22 +1123,22 @@ describe('Zeiterfassung — kommende Wochen', () => {
 
     // Aufgeklappt: der nächste Tag zuerst.
     await userEvent.click(kopf);
-    const oktober = screen.getByText('05.10.2026');
-    const jaenner = screen.getByText('04.01.2027');
+    const oktober = screen.getByText('Mo 05.10.');
+    const jaenner = screen.getByText('Mo 04.01.2027');
     expect(oktober.compareDocumentPosition(jaenner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('ohne Kommendes gibt es den Abschnitt nicht', async () => {
     eintraege = [eintrag({ id: 'heute', date: '2026-09-01', startTime: '07:00', endTime: '15:00' })];
     zeige();
-    expect(await screen.findByText('01.09.2026')).toBeInTheDocument();
+    expect(await screen.findByText('Di 01.09.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kommende Wochen/ })).toBeNull();
   });
 
   it('steht nur Kommendes da, ist es offen', async () => {
     eintraege = [urlaub('okt', '2026-10-05')];
     zeige();
-    expect(await screen.findByText('05.10.2026')).toBeInTheDocument();
+    expect(await screen.findByText('Mo 05.10.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kommende Wochen/ })).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -1138,7 +1149,7 @@ describe('Zeiterfassung — kommende Wochen', () => {
       eintrag({ id: 'd2', date: '2026-10-05', startTime: '07:00', endTime: '15:00' }),
     ];
     zeige();
-    expect(await screen.findAllByText('05.10.2026')).toHaveLength(2);
+    expect(await screen.findAllByText('Mo 05.10.')).toHaveLength(2);
   });
 });
 
@@ -1157,13 +1168,13 @@ describe('Zeiterfassung — vom Büro gebucht, über der Grenze für Jugendliche
       buero({ id: 'frueh', date: '2026-08-31', startTime: '05:00', endTime: '10:00' }),
     ];
     zeige();
-    await screen.findByText('01.09.2026');
+    await screen.findByText('Di 01.09.');
     // Neu gesucht: kommt das Geburtsdatum, baut die Zeile sich ohne Knopf neu auf.
-    await waitFor(() => expect(within(zeileVom('01.09.2026')).getByText('vom Büro gebucht')).toBeInTheDocument());
-    const lang = zeileVom('01.09.2026');
+    await waitFor(() => expect(within(zeileVom('Di 01.09.')).getByText('vom Büro gebucht')).toBeInTheDocument());
+    const lang = zeileVom('Di 01.09.');
     expect(within(lang).queryByRole('button', { name: BEARBEITEN })).toBeNull();
     expect(within(lang).queryByRole('button', { name: / löschen$/ })).toBeNull();
-    const frueh = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const frueh = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(within(frueh).getByText('vom Büro gebucht')).toBeInTheDocument();
 
     await userEvent.setup({ advanceTimers: () => undefined }).click(
@@ -1179,12 +1190,12 @@ describe('Zeiterfassung — vom Büro gebucht, über der Grenze für Jugendliche
       buero({ id: 'kurz', date: '2026-08-31', startTime: '07:00', endTime: '15:00' }),
     ];
     zeige();
-    await screen.findByText('01.09.2026');
+    await screen.findByText('Di 01.09.');
     // Erst wenn das Geburtsdatum da ist, könnte etwas verschwinden — also darauf warten.
     await act(async () => { await Promise.resolve(); });
-    const selbst = zeileVom('01.09.2026');
+    const selbst = zeileVom('Di 01.09.');
     expect(within(selbst).getByRole('button', { name: BEARBEITEN })).toBeInTheDocument();
-    const kurz = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const kurz = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(within(kurz).getByRole('button', { name: / löschen$/ })).toBeInTheDocument();
   });
 
@@ -1192,9 +1203,9 @@ describe('Zeiterfassung — vom Büro gebucht, über der Grenze für Jugendliche
     geburtsdatum = '1990-01-01';
     eintraege = [buero({ id: 'lang', date: '2026-09-01', startTime: '07:00', endTime: '17:00' })];
     zeige();
-    await screen.findByText('01.09.2026');
+    await screen.findByText('Di 01.09.');
     await act(async () => { await Promise.resolve(); });
-    const lang = zeileVom('01.09.2026');
+    const lang = zeileVom('Di 01.09.');
     expect(within(lang).getByRole('button', { name: BEARBEITEN })).toBeInTheDocument();
     expect(within(lang).queryByText('vom Büro gebucht')).toBeNull();
   });
@@ -1202,7 +1213,7 @@ describe('Zeiterfassung — vom Büro gebucht, über der Grenze für Jugendliche
   it('der Berufsschultag nennt seine Unterrichtszeit (M1)', async () => {
     eintraege = [eintrag({ id: 's1', date: '2026-09-01', status: 'Berufsschule', startTime: undefined, endTime: undefined, unterrichtMin: 450 })];
     zeige();
-    expect(await screen.findByText(/Berufsschule · Unterricht 07:30 Std/)).toBeInTheDocument();
+    expect((await screen.findByText('Di 01.09.')).closest('li')).toHaveTextContent('Berufsschule · Unterricht 07:30 Std');
   });
 
   it('der Berufsschultag nennt seine Wegzeit (A9) — mit und ohne Unterrichtszeit', async () => {
@@ -1211,8 +1222,8 @@ describe('Zeiterfassung — vom Büro gebucht, über der Grenze für Jugendliche
       eintrag({ id: 's2', date: '2026-09-02', status: 'Berufsschule', startTime: undefined, endTime: undefined, wegzeitMin: 30 }),
     ];
     zeige();
-    expect((await screen.findAllByText(/Berufsschule · Unterricht 07:30 Std · Weg 00:45 Std/)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Berufsschule · Weg 00:30 Std/).length).toBeGreaterThan(0);
+    expect((await screen.findByText('Di 01.09.')).closest('li')).toHaveTextContent('Berufsschule · Unterricht 07:30 Std Weg 00:45 Std');
+    expect(screen.getByText('Mi 02.09.').closest('li')).toHaveTextContent('Berufsschule · Weg 00:30 Std');
   });
 });
 
@@ -1239,7 +1250,7 @@ describe('Zeiterfassung — Testbericht Runde 6 (G3, G12)', () => {
   it('Gegenprobe: ohne Baustelle keine leere Nummer', async () => {
     eintraege = [eintrag({ id: 'a', date: '2026-09-01', customerName: undefined, projectNumber: undefined })];
     const { container } = zeige();
-    await screen.findByText('01.09.2026');
+    await screen.findByText('Di 01.09.');
     expect(container.querySelector('.zeile-nr')).toBeNull();
   });
 
@@ -1249,8 +1260,9 @@ describe('Zeiterfassung — Testbericht Runde 6 (G3, G12)', () => {
       unterrichtMin: 360, wegzeitMin: 60, comment: 'Berufsschule',
     })];
     zeige();
-    const zeile = await screen.findAllByText(/Berufsschule · Unterricht 06:00 Std · Weg 01:00 Std/);
-    expect(zeile[0].textContent).toBe('Berufsschule · Unterricht 06:00 Std · Weg 01:00 Std');
+    const zeile = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
+    expect(zeile).toHaveTextContent('Berufsschule · Unterricht 06:00 Std Weg 01:00 Std');
+    expect(zeile.querySelector('.zeile-meta')?.textContent?.match(/Berufsschule/g)).toHaveLength(1);
   });
 
   it('Gegenprobe: eine eigene Notiz steht weiter da', async () => {
@@ -1259,7 +1271,7 @@ describe('Zeiterfassung — Testbericht Runde 6 (G3, G12)', () => {
       unterrichtMin: 360, comment: 'Blocklehrgang Wien',
     })];
     zeige();
-    expect((await screen.findAllByText(/Berufsschule · Unterricht 06:00 Std · Blocklehrgang Wien/)).length).toBeGreaterThan(0);
+    expect((await screen.findByText('Di 01.09.')).closest('li')).toHaveTextContent(/Berufsschule · Unterricht 06:00 Std Blocklehrgang Wien/);
   });
 });
 
@@ -1285,9 +1297,9 @@ describe('Zeiterfassung — freie Zeitfelder (M06b)', () => {
       eintrag({ id: 'ohne', date: '2026-08-31', zeitfeldFassung: 5 }),
     ];
     zeige();
-    const mit = (await screen.findByText('01.09.2026')).closest('li') as HTMLElement;
+    const mit = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
     expect(await within(mit).findByText('Kostenstelle: Wien')).toBeInTheDocument();
-    const ohne = screen.getByText('31.08.2026').closest('li') as HTMLElement;
+    const ohne = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
     expect(within(ohne).getByText('Nachpflege: Kostenstelle')).toBeInTheDocument();
   });
 });
@@ -1441,7 +1453,7 @@ describe('Abgelehnte Buchung als Entwurf (Z4)', () => {
     zeige();
     expect(await screen.findByText('Nicht angenommen: Überschneidet sich mit 07:00–12:00')).toBeInTheDocument();
     expect(screen.getByText('Noch nicht beim Server')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /02\.09\.2026 · 11:00–16:00 – Entwurf öffnen/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Mi 02\.09\. 11:00–16:00 – Entwurf öffnen/ }));
     const formular = await screen.findByTestId('zeitformular');
     expect(formular).toHaveTextContent('"date":"2026-09-02"');
     expect(formular).toHaveTextContent('"startTime":"11:00"');
@@ -1469,18 +1481,18 @@ describe('Zeiterfassung — abgeschlossener Monat (Durchsicht 15.11.2026, Z6)', 
     } as never;
     august();
     zeige();
-    await waitFor(() => expect(within(zeile('31.08.2026')).getByText('Monat abgeschlossen')).toBeInTheDocument());
-    expect(within(zeile('31.08.2026')).queryByRole('button', { name: /löschen/ })).toBeNull();
-    expect(within(zeile('31.08.2026')).getByRole('button', { name: /Korrektur/ })).toBeInTheDocument();
+    await waitFor(() => expect(within(zeile('Mo 31.08.')).getByText('Monat abgeschlossen')).toBeInTheDocument());
+    expect(within(zeile('Mo 31.08.')).queryByRole('button', { name: /löschen/ })).toBeNull();
+    expect(within(zeile('Mo 31.08.')).getByRole('button', { name: /Korrektur/ })).toBeInTheDocument();
     // Der laufende Monat bleibt, wie er ist (dieselbe Woche, ein anderer Monat).
-    expect(within(zeile('01.09.2026')).getByRole('button', { name: /löschen/ })).toBeInTheDocument();
+    expect(within(zeile('Di 01.09.')).getByRole('button', { name: /löschen/ })).toBeInTheDocument();
   });
 
   it('bleibt gleich: ohne Monatsabschluss des Betriebs zählt ein Eintrag im Verlauf nicht', async () => {
     august();
     zeige();
-    await waitFor(() => expect(within(zeile('31.08.2026')).getByRole('button', { name: /löschen/ })).toBeInTheDocument());
-    expect(within(zeile('31.08.2026')).queryByText('Monat abgeschlossen')).toBeNull();
+    await waitFor(() => expect(within(zeile('Mo 31.08.')).getByRole('button', { name: /löschen/ })).toBeInTheDocument());
+    expect(within(zeile('Mo 31.08.')).queryByText('Monat abgeschlossen')).toBeNull();
   });
 
   it('wieder geöffnet: der jüngste Eintrag gilt', async () => {
@@ -1488,7 +1500,7 @@ describe('Zeiterfassung — abgeschlossener Monat (Durchsicht 15.11.2026, Z6)', 
     august();
     abschluesse = [...abschluesse, { monat: '2026-08', aktion: 'geoeffnet', grund: 'Nachtrag', vonName: 'Büro', am: '2026-09-01T08:00:00Z' }];
     zeige();
-    await waitFor(() => expect(within(zeile('31.08.2026')).getByRole('button', { name: /löschen/ })).toBeInTheDocument());
+    await waitFor(() => expect(within(zeile('Mo 31.08.')).getByRole('button', { name: /löschen/ })).toBeInTheDocument());
   });
 });
 
@@ -1507,6 +1519,6 @@ describe('Zeiterfassung — nach einem Ladefehler (Z10)', () => {
     expect(await screen.findByText('Das hat nicht geklappt')).toBeInTheDocument();
     act(() => schnappschussSenden!(eintraege));
     await waitFor(() => expect(screen.queryByText('Das hat nicht geklappt')).toBeNull());
-    expect(await screen.findByText('31.08.2026')).toBeInTheDocument();
+    expect(await screen.findByText('Mo 31.08.')).toBeInTheDocument();
   });
 });

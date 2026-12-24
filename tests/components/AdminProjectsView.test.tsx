@@ -68,6 +68,8 @@ const abgeschlossen = vi.fn();
 let spaet = false;
 let liefern: () => void = () => undefined;
 let anlegeFehler: string | null = null;
+/** Mit welcher Kennung angelegt wurde — der Reihe nach. */
+let kennungen: (string | undefined)[] = [];
 const reserviere = vi.fn<(a0: string, a1: unknown) => Promise<string | null>>(async () => null);
 
 /* Mit welcher Grenze zuletzt abonniert wurde — der Nachladeknopf hebt sie an. */
@@ -147,8 +149,9 @@ vi.mock('@/lib/db/projects', () => ({
     const b = aktive.length ? budgetStand(aktive, await stundenLagerung(aktive.map((p) => p.projectNumber))) : [];
     return { ueber: b.filter((x) => x.pct > 100).length, nah: b.filter((x) => x.pct >= ab && x.pct <= 100).length, nummern: b.filter((x) => x.pct >= ab).map((x) => x.projectNumber) };
   },
-  createProject: (c: string, data: unknown) => {
+  createProject: (c: string, data: unknown, kennung?: string) => {
     lege(c, data);
+    kennungen.push(kennung);
     return anlegeFehler ? Promise.reject(new Error(anlegeFehler)) : Promise.resolve('neu');
   },
   reserveProjectNumber: (c: string, opts: unknown) => reserviere(c, opts),
@@ -249,6 +252,7 @@ beforeEach(() => {
   spaet = false;
   anlegeFehler = null;
   reserviere.mockReset();
+  kennungen = [];
   reserviere.mockResolvedValue(null);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 8, 1, 9, 0, 0));
@@ -1634,5 +1638,66 @@ describe('Nummernvorschlag mit dem Jahr vom Server', () => {
     const feld = (await screen.findByLabelText('Projektnummer')) as HTMLInputElement;
     await waitFor(() => expect(feld.value).toBe('B-2026-0005'));
     expect(screen.getByText(/Beispiel ohne Verbindung zum Server \(Jahr vom Gerät\)/)).toBeInTheDocument();
+  });
+});
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Neue Baustelle — die Kennung', () => {
+  const ausfuellen = async (nummer?: string) => {
+    await formOeffnen();
+    if (nummer) await userEvent.type(screen.getByLabelText('Projektnummer'), nummer);
+    await kundeWaehlen(userEvent.setup(), KUNDE.name);
+    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+  };
+
+  it('zweiter Versuch: dieselbe Kennung und dieselbe Nummer, der Zähler vergibt keine zweite', async () => {
+    reserviere.mockResolvedValueOnce('B-2026-0007').mockResolvedValue('B-2026-0008');
+    anlegeFehler = 'Failed to fetch';
+    zeige();
+    await ausfuellen();
+    await screen.findByText(/Keine Verbindung/);
+    anlegeFehler = null;
+    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
+    expect(lege.mock.calls.map((c) => (c[1] as { projectNumber: string }).projectNumber)).toEqual(['B-2026-0007', 'B-2026-0007']);
+    expect(kennungen[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen[1]).toBe(kennungen[0]);
+
+    // Die nächste Baustelle ist eine neue.
+    await waitFor(() => expect(screen.queryByLabelText('Projektnummer')).toBeNull());
+    await ausfuellen('BT-78');
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(3));
+    expect((lege.mock.calls[2][1] as { projectNumber: string }).projectNumber).toBe('BT-78');
+    expect(kennungen[2]).not.toBe(kennungen[0]);
+  });
+
+  it('bleibt gleich: war die Nummer schon vergeben, holt der nächste Versuch eine neue', async () => {
+    reserviere.mockResolvedValueOnce('B-2026-0007').mockResolvedValue('B-2026-0008');
+    anlegeFehler = 'duplicate key value violates unique constraint "projects_nummer_je_betrieb"';
+    zeige();
+    await ausfuellen();
+    await screen.findByText(/B-2026-0007 ist schon vergeben/);
+    anlegeFehler = null;
+    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
+    expect((lege.mock.calls[1][1] as { projectNumber: string }).projectNumber).toBe('B-2026-0008');
+  });
+
+  it('nach „Abbrechen“ überschreibt die nächste Baustelle die vorige nicht', async () => {
+    reserviere.mockResolvedValueOnce('B-2026-0007').mockResolvedValue('B-2026-0008');
+    anlegeFehler = 'Failed to fetch';
+    zeige();
+    await ausfuellen();
+    await screen.findByText(/Keine Verbindung/);
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    anlegeFehler = null;
+    await ausfuellen('BT-78');
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
+    expect(kennungen[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen[1]).not.toBe(kennungen[0]);
   });
 });

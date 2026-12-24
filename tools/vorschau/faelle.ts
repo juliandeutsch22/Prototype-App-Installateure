@@ -30,6 +30,7 @@ export const FAELLE = [
   'fehlertafel',
   'papierkorb',
   'rechnungenLesen',
+  'abwesenheiten',
 ] as const;
 export type Fall = (typeof FAELLE)[number];
 

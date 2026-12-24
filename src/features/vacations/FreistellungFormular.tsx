@@ -13,6 +13,7 @@ import {
   type FreistellungArt,
 } from '@shared/freistellung';
 import { arbeitszeitAm, fmtDauer, todayStr, urlaubsTage } from '@/lib/time';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
 import { InputField, SelectField, FormGrid } from '@/components/Field';
@@ -39,6 +40,7 @@ export default function FreistellungFormular({
   company,
   eigene,
   onGestellt,
+  leise = false,
 }: {
   art: FreistellungArt;
   user: { uid: string; companyId: string };
@@ -46,6 +48,8 @@ export default function FreistellungFormular({
   company: Company | null | undefined;
   eigene: Freistellung[];
   onGestellt: () => void;
+  /** Auf der Seite wartet eine Entscheidung: dann ist sie die eine gefüllte Hauptaktion, nicht dieses Formular. */
+  leise?: boolean;
 }) {
   const toast = useToast();
   const heute = todayStr();
@@ -293,12 +297,12 @@ export default function FreistellungFormular({
 
       {fehler && <ErrorState message={fehler} />}
 
-      {/* Die Fusszeile der Linie, wie beim Urlaubsantrag daneben. */}
-      <div className="fuss-aktionen">
-        <Button type="submit" className="w-full sm:w-auto" loading={sendet}>
-          Antrag einreichen
-        </Button>
-      </div>
+      {/* Am Handy klebt der Fuß am Blatt: „Antrag einreichen“ ist beim Öffnen zu sehen. */}
+      <Fensteraktionen
+        fest
+        about="Antrag stellen"
+        haupt={<Button type="submit" variant={leise ? 'secondary' : 'primary'} loading={sendet}>Antrag einreichen</Button>}
+      />
     </form>
   );
 }

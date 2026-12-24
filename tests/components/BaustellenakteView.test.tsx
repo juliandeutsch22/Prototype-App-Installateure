@@ -77,6 +77,8 @@ const baustelleMaterialstand = vi.fn(async () => {
 vi.mock('@/lib/db/projects', () => ({
   baustelleMaterialstand: () => baustelleMaterialstand(),
   listProjectsByIds: () => listProjectsByIds(),
+  // Das Rechnungsfenster schlägt Baustelle und Kunde nach (D3-C13).
+  listProjectsByNumbers: async () => [],
   updateProject: (...a: unknown[]) => updateProject(...(a as [])),
   baustelleUmnummern: (id: string, neu: string) => baustelleUmnummern(id, neu),
   // A11: der geführte Abschluss.

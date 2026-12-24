@@ -1129,7 +1129,7 @@ test.describe('U7 Zeiterfassung am Handy', () => {
     const erste = page.locator('#meine-eintraege li.zeile').first();
     await expect(erste).toBeVisible();
     await expect(erste.getByRole('button', { name: /löschen$/ })).toHaveCount(1);
-    await expect(erste).toContainText(/\d{2}\.\d{2}\.\d{4} · /);
+    await expect(erste).toContainText(/^(Mo|Di|Mi|Do|Fr|Sa|So) \d{2}\.\d{2}\./);
   });
 });
 

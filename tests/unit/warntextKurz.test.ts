@@ -196,7 +196,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['MITARBEITEN in … — deine Änderungen treffen echt', 'bleibt: der Support arbeitet in echten Daten eines Betriebs'],
   ],
   'src/features/accounting/AccountingView.tsx': [
-    ['Kein Konto erscheint in dieser Auswertung. Hier', 'Paket 19: Leersatz mit Anleitung'],
+    ['Kein Konto erscheint in dieser Auswertung. Hier', 'bleibt: der einzige Text der leeren Seite — ohne die Begründung las der Betrieb, es gebe keine Mitarbeiter (gemeldet)'],
   ],
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': [
     ['Zu diesem Angebot (…) hat der Betrieb inzwischen', 'bleibt: der Kunde hat keine Hilfe — der Text ist die ganze Seite'],
@@ -212,24 +212,14 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/auth/ZweiFaktorSeite.tsx': [
     ['Weder Telefon noch Code? Die Geschäftsführung od', 'bleibt: der einzige Ausweg, wenn beides fehlt; dort gibt es keine Hilfe'],
   ],
-  'src/features/invoices/BuchhaltungsExport.tsx': [
-    ['In diesem Zeitraum wurde keine Rechnung geschrie', 'Paket 15: Leersatz des Exports'],
-    ['Beide BMD-Stapel sind vorgebaut: Das endgültige', 'Paket 15: Erklärung des Formats'],
-  ],
   'src/features/invoices/InvoicesView.tsx': [
     ['Auf … sind … schon bezahlt. Nach dem Storno ist', 'bleibt: trägt die Entscheidung, ob das Guthaben umgebucht wird'],
     ['Ersetzt … . Beim Erstellen wird … storniert (Gru', 'bleibt: sagt vor dem Erstellen, dass die alte Rechnung storniert wird'],
-    ['Eine Anzahlung verrechnet noch keine Leistung: s', 'Paket 15: Erklärung der Rechnungsart'],
-    ['Einheitspreisbaustelle: Positionen und Einheitsp', 'Paket 15: die Bitte um das Aufmaß bleibt, der Rest gehört in die Hilfe'],
     ['Die bisherigen Rechnungen dieser Baustelle konnt', 'bleibt: begründet die Sperre — sonst wäre die Schlussrechnung falsch'],
     ['Nicht abziehbar, weil mit Übergang der Steuersch', 'bleibt: begründet die Sperre des Abzugs'],
     ['Nicht abziehbar, weil mit anderem Steuersatz aus', 'bleibt: begründet die Sperre des Abzugs'],
     ['Die Abzüge übersteigen die Gesamtleistung um … .', 'bleibt: begründet, warum sich die Rechnung nicht anlegen lässt'],
-    ['In den Firmendaten fehlt … — bei einer GmbH, KG,', 'bleibt: Pflichtangabe nach § 14 UGB, steht nur, wenn sie fehlt'],
     ['Die Anschrift „ … “ lässt sich nicht in Straße,', 'bleibt: schützt vor einer abgewiesenen E-Rechnung, steht nur im Fehlerfall'],
-  ],
-  'src/features/invoices/KontoauszugView.tsx': [
-    ['Noch keine Datei gewählt. Senklot liest camt.053', 'Paket 15: Leersatz als Anleitung — die Formate in die Hilfe'],
   ],
   'src/features/materials/KatalogImport.tsx': [
     ['Bei einem Artikel bringt der Katalog eine andere', 'Paket 16: Ergebnis des Einspielens mit dem Weg zur Lösung'],
@@ -277,12 +267,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/settings/SupportzugangView.tsx': [
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
     ['Er kann auch ändern — wie ein Administrator. Zei', 'bleibt: Grundlage der Wahl „Mitarbeiten“ (Plan 6.4)'],
-  ],
-  'src/features/time/ZeitsitzungPanel.tsx': [
-    ['Die Sitzung liegt noch nicht auf dem Server. Mod', 'Paket 14: Bürosprache beim Monteur (Plan, Muster 5)'],
-  ],
-  'src/features/users/EinstufungFelder.tsx': [
-    ['Heute im … . Lehrjahr · Lehrzeit bis … . Die Ein', 'Paket 19: die erste Hälfte ist Auskunft, die zweite gehört als `hint` ans Feld'],
   ],
   'src/features/users/KontoUmstellen.tsx': [
     ['… wird überall abgemeldet und meldet sich danach', 'bleibt: Folge des Umstellens, steht erst nach „… umstellen“ da, vor dem Bestätigen'],

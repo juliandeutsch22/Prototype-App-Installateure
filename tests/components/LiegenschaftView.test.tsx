@@ -35,6 +35,8 @@ const listBaustellen = vi.fn(async (_c: string, _l: string, top: string | null) 
 const beteiligterEntfernen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const beteiligterZuKunde = vi.fn<(id: string) => Promise<string>>(async () => 'neuer-kunde');
 const beteiligterAendern = vi.fn<(id: string, d: unknown) => Promise<void>>(async () => undefined);
+const beteiligterAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'b-neu');
+const topAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 't-neu');
 vi.mock('@/lib/db/liegenschaften', () => ({
   AKTE_GRENZE: 100,
   getLiegenschaft: vi.fn(async () => L),
@@ -45,10 +47,10 @@ vi.mock('@/lib/db/liegenschaften', () => ({
   beteiligterEntfernen: (id: string) => beteiligterEntfernen(id),
   beteiligterZuKunde: (id: string) => beteiligterZuKunde(id),
   beteiligterAendern: (id: string, d: unknown) => beteiligterAendern(id, d),
-  beteiligterAnlegen: vi.fn(async () => 'b-neu'),
+  beteiligterAnlegen: (...a: unknown[]) => beteiligterAnlegen(...a),
   liegenschaftLoeschen: vi.fn(async () => undefined),
   liegenschaftAendern: vi.fn(async () => undefined),
-  topAnlegen: vi.fn(async () => 't-neu'),
+  topAnlegen: (...a: unknown[]) => topAnlegen(...a),
   topAendern: vi.fn(async () => undefined),
   topLoeschen: vi.fn(async () => undefined),
 }));
@@ -96,6 +98,43 @@ beforeEach(() => {
 });
 
 describe('Tops und Beteiligte', () => {
+  /*
+    PRÜFUNG 24.12.2026: kam nur die Antwort nicht an, entstand der Beteiligte
+    ein zweites Mal, und beim Top hieß es „gibt es schon“. Der zweite Versuch
+    trägt dieselbe Kennung, das nächste Fenster eine neue.
+  */
+  it.each([
+    ['Top anlegen', topAnlegen, async (ev: ReturnType<typeof userEvent.setup>, f: HTMLElement) => {
+      await ev.type(within(f).getByLabelText(/^Bezeichnung/), 'Top 9');
+    }],
+    ['Beteiligten eintragen', beteiligterAnlegen, async (ev: ReturnType<typeof userEvent.setup>, f: HTMLElement) => {
+      await ev.selectOptions(within(f).getByLabelText(/^Rolle/), 'nutzer');
+      await ev.click(within(f).getByRole('button', { name: 'Freie Angaben' }));
+      await ev.type(within(f).getByLabelText(/^Name/), 'Neu Mieter');
+    }],
+  ] as const)('%s: ein zweiter Versuch trägt dieselbe Kennung, das nächste Fenster eine neue', async (name, anlegen, ausfuellen) => {
+    const ev = userEvent.setup();
+    anlegen.mockClear();
+    anlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    for (const versuche of [2, 1]) {
+      await ev.click(await waitFor(() => handlung({ name })));
+      const form = await screen.findByRole('form', { name });
+      await ausfuellen(ev, form);
+      for (let i = 0; i < versuche; i += 1) {
+        const bisher = anlegen.mock.calls.length;
+        await ev.click(form.querySelector<HTMLButtonElement>('button[type="submit"]')!);
+        await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(bisher + 1));
+        if (i < versuche - 1) expect(await within(form).findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+      }
+      await waitFor(() => expect(screen.queryByRole('form', { name })).toBeNull());
+    }
+    const [eins, zwei, drei] = anlegen.mock.calls.map((c) => c[3]);
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
+    expect(drei).not.toBe(eins);
+  });
+
   it('zeigt Tops mit Lage und Beteiligte mit Rolle; wer nicht mehr gilt, steht unter „Früher“', async () => {
     zeige();
     expect(await screen.findByRole('heading', { name: 'WHA Hauptstraße 12' })).toBeInTheDocument();

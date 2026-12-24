@@ -61,7 +61,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/orders/MaterialCatalog.tsx': 1,
       'src/features/quotes/QuotesView.tsx': 1,
       'src/features/termine/TerminFormular.tsx': 1,
-      'src/features/time/TimeForm.tsx': 1,
     },
     falsch: ['Änderung speichern', 'Änderungen speichern'],
     richtig: ['Speichern', 'Sperrfrist speichern'],
@@ -74,7 +73,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/materials/OffeneLieferantenartikel.tsx': 1,
       'src/features/projects/AdminProjectsView.tsx': 1,
-      'src/features/vacations/BetriebsurlaubReiter.tsx': 1,
     },
     falsch: ['Anlegen', 'Eingang erfassen'],
     richtig: ['Baustelle anlegen', 'Neue Baustelle'],
@@ -94,7 +92,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/^(PDF|PDF herunterladen|Als PDF|Als PDF speichern)$/),
     heute: {
       'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 2,
-      'src/features/invoices/RechnungDetail.tsx': 1,
       'src/features/orders/Einkaufsliste.tsx': 1,
       'src/features/quotes/AngebotView.tsx': 1,
       'src/features/worksheets/NichtAngekommen.tsx': 1,
@@ -111,7 +108,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/Bestellung/, /orders\/(AdminOrdersView|OrderView)\.tsx$|^neu/),
     heute: {
       'src/features/orders/AdminOrdersView.tsx': 5,
-      'src/features/orders/OrderView.tsx': 1,
     },
     bleibt: {
       'src/features/orders/AdminOrdersView.tsx': [1, '„Bestellung storniert“ im Verlauf: die Bestellung beim Großhändler (M4)'],
@@ -156,21 +152,15 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„(freiwillig)“',
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
-      'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 1,
       'src/features/assignments/EinsatzFormular.tsx': 2,
-      'src/features/invoices/InvoicesView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/LagerorteFenster.tsx': 1,
-      'src/features/orders/OrderView.tsx': 1,
-      'src/features/orders/RetoureFenster.tsx': 1,
       'src/features/orders/ZaehllisteView.tsx': 1,
       'src/features/orders/Zaehllisten.tsx': 3,
       'src/features/quotes/QuotesView.tsx': 1,
       'src/features/settings/FahrzeugeView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 3,
-      'src/features/time/TimeForm.tsx': 4,
-      'src/features/worksheets/LeistungszeitErfassen.tsx': 2,
     },
     falsch: ['Notiz (optional)', 'optional', 'Pause (Minuten, optional)'],
     richtig: ['Notiz (freiwillig)'],
@@ -179,7 +169,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Mahnung erzeugen“',
     trifft: muster(/^Erzeugen$/),
     heute: {
-      'src/features/invoices/Mahnen.tsx': 1,
     },
     falsch: ['Erzeugen'],
     richtig: ['Mahnung erzeugen', 'Link erzeugen'],
@@ -188,7 +177,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Einstellungen › Firmendaten“',
     trifft: muster(/Einstellungen [›→] Betrieb/),
     heute: {
-      'src/features/invoices/ebinterface.ts': 4,
     },
     falsch: ['Sie fehlt (Einstellungen › Betrieb).'],
     richtig: ['Sie fehlt (Einstellungen › Firmendaten).'],
@@ -206,15 +194,10 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„›“ — an einem Verweis über `.link-weiter`, in einem Pfad als Zeichen',
     trifft: muster(/→/),
     heute: {
-      'src/features/assignments/KalenderAboKarte.tsx': 1,
-      'src/features/assignments/RuestlisteAbhaken.tsx': 1,
-      'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenImport.tsx': 1,
-      'src/features/invoices/Mahnen.tsx': 1,
       'src/features/plattform/PlattformView.tsx': 1,
       'src/features/quotes/AnnahmeLink.tsx': 1,
       'src/features/settings/MonatsabschlussEinstellung.tsx': 1,
-      'src/features/users/BenutzerakteView.tsx': 1,
     },
     bleibt: {
       'src/features/customers/KundenImport.tsx': [1, 'welche Spalte zu welchem Feld wird („Firma → Name“), kein Verweis'],
@@ -235,19 +218,14 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/accounting/ImDienst.tsx': 1,
-      'src/features/costing/NachkalkulationDetail.tsx': 1,
-      'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenZusammenfuehren.tsx': 2,
       'src/features/customers/KundenakteView.tsx': 3,
       'src/features/customers/UidVies.tsx': 2,
-      'src/features/invoices/KontoauszugView.tsx': 6,
       'src/features/liegenschaften/LiegenschaftView.tsx': 4,
       'src/features/liegenschaften/LiegenschaftenView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 2,
       'src/features/materials/Lieferantenvergleich.tsx': 3,
       'src/features/materials/OffeneLieferantenartikel.tsx': 2,
-      'src/features/nachrichten/Gespraech.tsx': 1,
       'src/features/nachrichten/NachrichtenEinstellungen.tsx': 2,
       'src/features/orders/LagerorteFenster.tsx': 2,
       'src/features/orders/StockView.tsx': 3,
@@ -260,12 +238,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/settings/FahrzeugeView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 1,
       'src/features/settings/einrichtungZusatz.ts': 8,
-      'src/features/time/NochNichtGesendet.tsx': 1,
-      'src/features/time/TimeView.tsx': 1,
-      'src/features/time/ZeitfeldAngaben.tsx': 1,
-      'src/features/users/BenutzerakteView.tsx': 3,
-      'src/features/users/UserMgmtView.tsx': 1,
-      'src/features/vacations/VacationsView.tsx': 2,
     },
     falsch: [],
     richtig: [],
@@ -358,7 +330,6 @@ const anKunden = (datei: string) => AN_DEN_KUNDEN.some((p) => datei.startsWith(p
 
 /** „Sie“ in der Bedienoberfläche, das mit seiner Seite berichtigt wird. */
 const SIE_HEUTE: Record<string, number> = {
-  'src/features/orders/MeinFahrzeug.tsx': 1,
   'src/features/orders/ZaehllisteView.tsx': 1,
 };
 const SIE_BLEIBT: Bleibt = {

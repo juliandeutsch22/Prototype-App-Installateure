@@ -8,7 +8,8 @@
  * Nachbildung könnte das bestätigen, ohne dass es stimmt.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
-import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+import { createClient } from '@supabase/supabase-js';
+import { ANON, API, admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
 import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
@@ -36,7 +37,7 @@ afterEach(() => clientEinreichen(buch.client));
 
 
 /** Eine frische Rechnung über 1.000 €, fällig in der Vergangenheit. */
-async function rechnung(brutto = 1000): Promise<string> {
+async function rechnung(brutto = 1000, extra: Partial<Invoice> = {}): Promise<string> {
   // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
   return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-100',
@@ -56,6 +57,7 @@ async function rechnung(brutto = 1000): Promise<string> {
       unitPrice: Math.round((brutto / 1.2) * 100) / 100,
       netto: Math.round((brutto / 1.2) * 100) / 100,
     }],
+    ...extra,
   });
 }
 
@@ -283,5 +285,94 @@ describe('Rückzahlung eines Guthabens', () => {
       invoiceId: id, datum: '2026-05-12', betrag: -1000, art: 'Sonstiges', hinweis: 'Rücklastschrift',
     });
     expect(await stand(id)).toEqual({ status: 'Offen', bezahlt: 0 });
+  }, 60_000);
+});
+
+/*
+  DEZEMBER 2026, G1 — die Antwort geht verloren, der Eingang ist trotzdem
+  gebucht. Der zweite Versuch trägt dieselbe Kennung vom Gerät und bucht
+  nichts mehr; eine zweite echte Zahlung (neue Kennung) schon.
+*/
+describe('Zahlung: der zweite Versuch nach einer verlorenen Antwort (G1)', () => {
+  const versuch = () => [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  /** Schreibt wirklich, verliert aber die Antwort auf den ERSTEN Schreibvorgang. */
+  const ohneErsteAntwort = () => {
+    let verloren = false;
+    clientEinreichen(createClient(API, ANON, {
+      auth: { persistSession: false },
+      global: {
+        headers: { Authorization: `Bearer ${buch.token}` },
+        fetch: async (ziel, init) => {
+          const antwort = await fetch(ziel, init);
+          if (init?.method === 'POST' && !verloren) {
+            verloren = true;
+            throw new TypeError('Failed to fetch');
+          }
+          return antwort;
+        },
+      },
+    }));
+  };
+  const eintraege = async (id: string) => {
+    const { data } = await admin.from('zahlungseingaenge').select('art, betrag').eq('invoice_id', id).order('betrag');
+    return (data ?? []).map((z) => [z.art, Number(z.betrag)]);
+  };
+
+  it('bucht die Zahlung einmal, auch wenn die erste Antwort verloren geht', async () => {
+    const id = await rechnung();
+    ohneErsteAntwort();
+    const zahlung = { invoiceId: id, datum: '2026-05-10', betrag: 400, art: 'Überweisung' as const, versuch: versuch() };
+    await zahlungen.createZahlung(BETRIEB, zahlung).catch(() => undefined);
+    await zahlungen.createZahlung(BETRIEB, zahlung);
+    expect(await eintraege(id)).toEqual([['Überweisung', 400]]);
+    expect(await stand(id)).toEqual({ status: 'Teilbezahlt', bezahlt: 400 });
+  }, 60_000);
+
+  it('auch eine Rückzahlung, die beim zweiten Mal über dem Eingegangenen läge', async () => {
+    const id = await rechnung();
+    await rechnungen.cancelInvoice(nurKennung(id), 'Storno');
+    await zahlungen.createZahlung(BETRIEB, { invoiceId: id, datum: '2026-05-25', betrag: 200, art: 'Überweisung' });
+    ohneErsteAntwort();
+    const zurueck = { invoiceId: id, datum: '2026-05-28', betrag: -200, art: 'Überweisung' as const, versuch: versuch() };
+    await zahlungen.createZahlung(BETRIEB, zurueck).catch(() => undefined);
+    await zahlungen.createZahlung(BETRIEB, zurueck);
+    expect(await eintraege(id)).toEqual([['Überweisung', -200], ['Überweisung', 200]]);
+  }, 60_000);
+
+  it('Zahlung mit Skonto: beide Zeilen einmal', async () => {
+    const id = await rechnung(1000, { skontoProzent: 2, skontoBis: '2026-05-14' });
+    ohneErsteAntwort();
+    const zahlung = { invoiceId: id, datum: '2026-05-10', betrag: 980, art: 'Überweisung' as const, versuch: versuch() };
+    await zahlungen.createZahlungMitSkonto(BETRIEB, zahlung, 20).catch(() => undefined);
+    await zahlungen.createZahlungMitSkonto(BETRIEB, zahlung, 20);
+    expect(await eintraege(id)).toEqual([['Skonto', 20], ['Überweisung', 980]]);
+  }, 60_000);
+
+  it('dieselbe Kennung mit anderem Betrag bucht nichts und sagt, was schon da ist', async () => {
+    const id = await rechnung();
+    const kennungen = versuch();
+    const zahlung = { invoiceId: id, datum: '2026-05-10', art: 'Überweisung' as const, versuch: kennungen };
+    await zahlungen.createZahlung(BETRIEB, { ...zahlung, betrag: 400 });
+    await expect(zahlungen.createZahlung(BETRIEB, { ...zahlung, betrag: 300 }))
+      .rejects.toMatchObject({ code: 'SL409', message: expect.stringMatching(/400,00/) });
+    expect(await eintraege(id)).toEqual([['Überweisung', 400]]);
+  }, 60_000);
+
+  it('gleich geblieben: zwei echte Zahlungen gleicher Höhe am selben Tag gehen beide durch', async () => {
+    const id = await rechnung();
+    const zahlung = { invoiceId: id, datum: '2026-05-10', betrag: 300, art: 'Überweisung' as const };
+    await zahlungen.createZahlung(BETRIEB, { ...zahlung, versuch: versuch() });
+    await zahlungen.createZahlung(BETRIEB, { ...zahlung, versuch: versuch() });
+    // Und ohne Kennung, wie eine ältere App-Version schreibt.
+    await zahlungen.createZahlung(BETRIEB, zahlung);
+    expect(await eintraege(id)).toEqual([['Überweisung', 300], ['Überweisung', 300], ['Überweisung', 300]]);
+  }, 60_000);
+
+  it('gleich geblieben: weist die Datenbank ab, kommt ihr Grund und nichts ist gebucht', async () => {
+    const id = await rechnung();
+    await expect(zahlungen.createZahlung(BETRIEB, {
+      invoiceId: id, datum: '2026-05-10', betrag: -50, art: 'Überweisung', versuch: versuch(),
+    })).rejects.toThrow(/höchstens, was eingegangen ist/);
+    expect(await eintraege(id)).toEqual([]);
   }, 60_000);
 });

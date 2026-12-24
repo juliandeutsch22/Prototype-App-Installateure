@@ -76,7 +76,8 @@ export function MahnlaufKarte({
             ) : 'Heute ist nichts zu mahnen.'}
             {!arbeitOffen.mahnlauf && lauf.ausgereizt.length > 0 && (
               <>
-                {' · '}
+                {/* Abstand statt Punkt: eine Warnung ist kein Glied der grauen Zeile (Punktregel). */}
+                <span className="angaben-abstand"> </span>
                 <Warnung stufe="achtung">
                   {lauf.ausgereizt.length}{' '}
                   {lauf.ausgereizt.length === 1 ? 'Forderung braucht' : 'Forderungen brauchen'} eine Entscheidung
@@ -104,6 +105,10 @@ export function MahnlaufKarte({
                     <Warnung stufe={z.stufe === 3 ? 'dringend' : 'achtung'}>
                       {TEXTE[z.stufe].titel}
                     </Warnung>
+                    {/* Runde 3, M10: schon im Lauf sichtbar, was das Mahnen aufhält — als Zustand, nicht am Ende der grauen Zeile (D3-T8). */}
+                    {kundenartFehlt(kundeDerRechnung(z.rechnung), z.rechnung.customerVatId) && (
+                      <>{' '}<Warnung>Kundenart fehlt</Warnung></>
+                    )}
                   </>
                 }
                 subtitle={
@@ -116,10 +121,6 @@ export function MahnlaufKarte({
                       : ''}{' '}
                     · {z.tageUeberfaellig} Tage überfällig
                     {z.spesen > 0 ? ` · ${euro(z.spesen)} Spesen` : ''}
-                    {/* Runde 3, M10: schon im Lauf sichtbar, was das Mahnen aufhält. */}
-                    {kundenartFehlt(kundeDerRechnung(z.rechnung), z.rechnung.customerVatId)
-                      ? ' · Kundenart fehlt'
-                      : ''}
                   </span>
                 }
                 /* Die Zeile öffnet die Rechnung wie in der Liste — wer mahnt, will oft vorher sehen, was drauf steht. */
@@ -146,7 +147,7 @@ export function MahnlaufKarte({
             <p>
               <strong>
                 {lauf.ausgereizt.length}{' '}
-                {lauf.ausgereizt.length === 1 ? 'Forderung' : 'Forderungen'} braucht eine
+                {lauf.ausgereizt.length === 1 ? 'Forderung braucht' : 'Forderungen brauchen'} eine
                 Entscheidung:
               </strong>{' '}
               {lauf.ausgereizt.map((i) => `${i.invoiceNumber} (${i.customerName})`).join(', ')}. Die
@@ -207,11 +208,10 @@ export function MahnenFenster({
         message={
           mahnFuer
             ? `${mahnFuer.invoiceNumber} über ${euro(mahnFuer.totalBrutto)}, fällig war ` +
-              `${datumAT(mahnFuer.dueDate)}. Der Beleg wird als PDF erzeugt und heruntergeladen; ` +
-              'versendet wird er von dir.'
+              `${datumAT(mahnFuer.dueDate)}. Versendet wird der Beleg von dir.`
             : undefined
         }
-        confirmLabel="Erzeugen"
+        confirmLabel="Mahnung erzeugen"
         confirmTone="primary"
         onCancel={() => setMahnFuer(null)}
         onConfirm={async () => {
@@ -275,7 +275,7 @@ export function MahnenFenster({
             return (
               <p className="mt-3 text-meta text-warning">
                 Der Kunde ist Unternehmer — für Verzugszinsen unter Unternehmern fehlt der
-                Basiszinssatz des laufenden Halbjahres (Einstellungen → Rechnungsvorgaben, für die Leitung unter Sätze und Kosten). Die Mahnung
+                Basiszinssatz des laufenden Halbjahres (Einstellungen › Rechnungsvorgaben, für die Leitung unter Sätze und Kosten). Die Mahnung
                 geht ohne Zinsen hinaus.
               </p>
             );

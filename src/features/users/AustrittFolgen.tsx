@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { austrittFolgen, zeitsitzungBeendenFuer, type AustrittFolgen as Folgen } from '@/lib/db/zeitkonto';
 import { tagesStatusName } from '@/lib/time';
+import { timerOrtszeit } from '@/lib/zeitsitzung';
+import Angaben from '@/components/Angaben';
 import type { TimeEntry } from '@/types';
 import Button from '@/components/Button';
 import { List, ListRow } from '@/components/ListRow';
@@ -12,6 +14,12 @@ import { grundAus } from '@/lib/fehlerGrund';
 
 const zeitraum = (von?: string | null, bis?: string | null) =>
   !von ? '' : von === bis || !bis ? datumAT(von) : `${datumAT(von)} – ${datumAT(bis)}`;
+
+/** „seit 23.11.2026, 07:15“ — ohne Sekunden, in der Zeit des Betriebs. */
+function seitText(zeit: string): string {
+  const { date, time } = timerOrtszeit(zeit);
+  return `seit ${datumAT(date)}, ${time}`;
+}
 
 /**
  * AUSTRITT IN EINEM ZUG (Durchsicht 15.11.2026, Z2): was nach dem
@@ -88,7 +96,7 @@ export default function AustrittFolgen({
           <ListRow
             key={b.status}
             title={`${b.anzahl} × ${tagesStatusName(b.status as TimeEntry['status'])} gebucht`}
-            subtitle={`${zeitraum(b.von, b.bis)} · zählt nicht mehr im Saldo`}
+            subtitle={<Angaben teile={[zeitraum(b.von, b.bis), 'zählt nicht mehr im Saldo']} />}
           />
         ))}
         {genehmigt.map((u) => (
@@ -120,7 +128,7 @@ export default function AustrittFolgen({
           </ListRow>
         )}
         {folgen.sitzung && !beendet && (
-          <ListRow title="Zeitsitzung läuft noch" subtitle={folgen.sitzung.seit ? `seit ${new Date(folgen.sitzung.seit).toLocaleString('de-AT')} · daraus ist nichts gebucht` : 'daraus ist nichts gebucht'}>
+          <ListRow title="Zeitsitzung läuft noch" subtitle={<Angaben teile={[folgen.sitzung.seit && seitText(folgen.sitzung.seit), 'daraus ist nichts gebucht']} />}>
             {beenden && <Button variant="secondary" onClick={() => void sitzungBeenden()}>Sitzung beenden</Button>}
           </ListRow>
         )}

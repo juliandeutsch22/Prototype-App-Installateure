@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import type { AppUser, Company, Freistellung } from '@/types';
 import {
@@ -29,6 +29,7 @@ import { darfUnbezahltEntscheiden, darfUrlaubEntscheiden } from '@/lib/permissio
 import { DEFAULT_VACATION_DAYS as DEFAULT_URLAUBSTAGE } from '@/lib/db/benutzerVorgaben';
 import { arbeitszeitAm, fmtDauer, fmtMin, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsJahrVon, urlaubsTage, tageZahl } from '@/lib/time';
 import { leseZahl } from '@/lib/zahl';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -43,6 +44,9 @@ import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { anrechnungVermerk, freistellungWas, freistellungZeitraum, leseDauer, nachweisVermerk, terminMinuten, ueberVermerk } from './freistellungText';
 import type { ArztbesuchVorschlag } from '@/lib/db/freistellungen';
 import { eintraegeUmDenTag } from '@/lib/db/timeEntries';
+import { useAmHandy } from '@/lib/breiten';
+import { AntragMass } from './AntragZeile';
+import { zeitraumText } from './abwesenheitText';
 import { ueberschneidungen, type Ueberschneidung } from './freistellungUeberschneidung';
 import Schalter from '@/components/Schalter';
 
@@ -57,6 +61,10 @@ function ergebnis(e: { angelegt: number; uebersprungen: number; entfernt: number
   if (e.uebersprungen) teile.push(`${e.uebersprungen} übersprungen (dort war schon gebucht)`);
   return teile.join(', ');
 }
+
+const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+
+const alsRegel = (x: Freistellung): FreistellungFuerRegeln => ({ ...x });
 
 interface Kuerzungszeile {
   urlaubsjahr: number;
@@ -78,9 +86,12 @@ interface Kuerzungszeile {
 export default function FreistellungenBestaetigen({
   user,
   company,
+  onWartend,
 }: {
   user: { uid: string; companyId: string; role: AppUser['role'] };
   company: Company | null | undefined;
+  /** Über wie viele Anträge diese Person jetzt entscheiden kann — danach wählt die Seite ihre Hauptaktion. */
+  onWartend?: (anzahl: number) => void;
 }) {
   const toast = useToast();
   /*
@@ -133,6 +144,7 @@ export default function FreistellungenBestaetigen({
   // Ab Werk verlangt; nur ein ausdrückliches Nein des Betriebs schaltet es ab.
   const nachweisVerlangt = company?.arztbesuchNachweis !== false;
 
+  const amHandy = useAmHandy();
   const anlaesse = useMemo(() => anlaesseDesBetriebs(company?.freistellungAnlaesse), [company?.freistellungAnlaesse]);
   const spitze = darfUnbezahltEntscheiden(user.role);
   // Tage als Urlaub buchen darf nur, wer über Urlaub entscheidet — wie in der Datenbank.
@@ -202,6 +214,22 @@ export default function FreistellungenBestaetigen({
       && (f.art === 'unbezahlt'
         ? u.role === 'Geschäftsführung' || u.role === 'Administrator'
         : u.role === 'Buchhaltung' || u.role === 'Geschäftsführung' || u.role === 'Administrator'));
+
+  /** Warum diese Person über den Antrag nicht entscheidet — sonst `null`. */
+  function sperreVon(f: Freistellung): string | null {
+    if (f.userId === user.uid && andereEntscheiden(f)) return 'Über den eigenen Antrag entscheidet jemand anderer.';
+    if (spitze) return null;
+    if (f.art === 'unbezahlt') return 'Über unbezahlten Urlaub entscheiden Geschäftsführung oder Administration.';
+    const andere = verlauf.filter((x) => x.userId === f.userId && x.id !== f.id).map(alsRegel);
+    return f.art === 'dienstverhinderung' && istTeilung(alsRegel(f), andere) && !anlassVon(f.anlass, anlaesse)?.todesfall
+      ? 'Geteilt — das bestätigen Geschäftsführung oder Administration.'
+      : null;
+  }
+
+  const wartend = Array.isArray(offene) ? offene.filter((f) => !sperreVon(f)).length : null;
+  useEffect(() => {
+    if (wartend !== null) onWartend?.(wartend);
+  }, [wartend, onWartend]);
 
   /** Der Vorschlag zur Kürzung — einmal je Antrag gerechnet, danach änderbar. */
   function vorschlag(f: Freistellung): Kuerzungszeile[] {
@@ -370,8 +398,6 @@ export default function FreistellungenBestaetigen({
     }
   }
 
-  const alsRegel = (x: Freistellung): FreistellungFuerRegeln => ({ ...x });
-
   function ueberschneidungZeilen(liste: ReadonlyArray<{ status: string; von: string; bis: string }>, zusatz = '') {
     return liste.map((u) => (
       <span key={`${u.status}-${u.von}`} className="flex flex-wrap items-center gap-2">
@@ -420,7 +446,8 @@ export default function FreistellungenBestaetigen({
           <InputField
             id={`angerechnet-${f.id}`}
             label="Angerechnet (Std:Min)"
-            inputMode="numeric"
+            // „1:30“: die Zifferntastatur des iPhones hat keinen Doppelpunkt.
+            tastatur="vorzeichen"
             value={text}
             onChange={(e) => setAngerechnet({ ...angerechnet, [f.id]: e.target.value })}
           />
@@ -438,6 +465,33 @@ export default function FreistellungenBestaetigen({
     );
   }
 
+  /*
+    NAME UND ZEITRAUM. Am Handy steht der Name allein in der ersten Zeile und
+    der Zeitraum darunter beim Umfang; ab dem Tablet stehen beide nebeneinander
+    wie bisher. Der Umfang steht in jeder Zeile am selben rechten Rand.
+  */
+  const titel = (f: Freistellung) => (
+    <span>
+      {f.userName}
+      {!amHandy && <>{' '}<span className="ml-2 text-ink-muted">{freistellungZeitraum(f)}</span></>}
+    </span>
+  );
+  function angaben(f: Freistellung, wert?: ReactNode) {
+    const was = freistellungWas(f, company?.freistellungAnlaesse);
+    if (!amHandy) return <AntragMass wert={wert}>{was}</AntragMass>;
+    return (
+      <span className="block">
+        <AntragMass wert={wert}>
+          <Angaben teile={[
+            zeitraumText(f.von, f.bis),
+            f.zeitVon && f.zeitBis && <Nummer>{f.zeitVon.slice(0, 5)}–{f.zeitBis.slice(0, 5)}</Nummer>,
+          ]} />
+        </AntragMass>
+        <span className="block">{was}</span>
+      </span>
+    );
+  }
+
   function zeile(f: Freistellung) {
     const p = person(f.userId);
     const andere = verlauf.filter((x) => x.userId === f.userId && x.id !== f.id).map(alsRegel);
@@ -448,15 +502,7 @@ export default function FreistellungenBestaetigen({
       const stand = pflegeStand(andere, arbeitszeitAm(p, f.von).weeklyTargetHours, p.eintritt ?? p.appStartDate, f.von);
       hinweise.push(`Pflegefreistellung in diesem Arbeitsjahr noch offen: ${fmtDauer(stand.ersteWocheRestMin)}.`);
     }
-    const teilungOhneTod = f.art === 'dienstverhinderung' && istTeilung(alsRegel(f), andere) && !anlassVon(f.anlass, anlaesse)?.todesfall;
-    const eigener = f.userId === user.uid && andereEntscheiden(f);
-    const sperre = eigener
-      ? 'Über den eigenen Antrag entscheidet jemand anderer.'
-      : f.art === 'unbezahlt' && !spitze
-        ? 'Über unbezahlten Urlaub entscheiden Geschäftsführung oder Administration.'
-        : teilungOhneTod && !spitze
-          ? 'Geteilt — das bestätigen Geschäftsführung oder Administration.'
-          : null;
+    const sperre = sperreVon(f);
     const kz = kuerzung[f.id];
     const ueber = tageUeberKontingent(alsRegel(f), andere, anlaesse, tageVon);
     const wahl = ueberWahl[f.id];
@@ -464,16 +510,14 @@ export default function FreistellungenBestaetigen({
     return (
       <ListRow
         key={f.id}
-        title={<span>{f.userName} · {freistellungZeitraum(f)}</span>}
+        title={titel(f)}
         subtitle={
           <span className="flex flex-col gap-1">
-            <span>
-              {freistellungWas(f, company?.freistellungAnlaesse)}
-              {istArztbesuch(f)
-                ? ` · Termin ${fmtDauer(terminMinuten(f))}`
-                : p && f.art !== 'unbezahlt' ? ` · ${urlaubsTage(p, f.von, f.bis).length} Arbeitstage` : ''}
-              {f.art === 'unbezahlt' ? ` · ${kalendertage(f.von, f.bis)} Kalendertage` : ''}
-            </span>
+            {angaben(f, istArztbesuch(f)
+              ? <>Termin <Nummer>{fmtDauer(terminMinuten(f))}</Nummer></>
+              : f.art === 'unbezahlt'
+                ? <Nummer>{anzahl(kalendertage(f.von, f.bis), 'Kalendertag', 'Kalendertage')}</Nummer>
+                : p && <Nummer>{anzahl(urlaubsTage(p, f.von, f.bis).length, 'Arbeitstag', 'Arbeitstage')}</Nummer>)}
             {f.notiz && <span className="text-ink">„{f.notiz}“</span>}
             {hinweise.map((h) => (
               <span key={h} className="flex flex-wrap items-center gap-2"><Warnung>Hinweis</Warnung>{h}</span>
@@ -525,7 +569,7 @@ export default function FreistellungenBestaetigen({
                     <InputField
                       id={`kz-tage-${f.id}-${z.urlaubsjahr}`}
                       label="um Tage"
-                      inputMode="decimal"
+                      tastatur="komma"
                       value={z.tage}
                       disabled={!z.an}
                       onChange={(e) => setKuerzung({ ...kuerzung, [f.id]: kz.map((x, j) => (j === i ? { ...x, tage: e.target.value } : x)) })}
@@ -631,10 +675,10 @@ export default function FreistellungenBestaetigen({
                   return (
                     <ListRow
                       key={f.id}
-                      title={<span>{f.userName} · {freistellungZeitraum(f)}</span>}
+                      title={titel(f)}
                       subtitle={
                         <>
-                          <span className="block">{freistellungWas(f, company?.freistellungAnlaesse)}</span>
+                          {angaben(f)}
                           {vermerk && <span className="mt-1 block text-meta text-ink-muted">{vermerk}</span>}
                           {anrechnungVermerk(f) && <span className="mt-1 block text-meta text-ink-muted">{anrechnungVermerk(f)}</span>}
                           {ueberText && <span className="mt-1 block text-meta text-ink-muted">{ueberText}</span>}

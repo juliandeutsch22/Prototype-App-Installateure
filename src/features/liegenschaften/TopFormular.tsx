@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { topAendern, topAnlegen } from '@/lib/db/liegenschaften';
 import type { LiegenschaftTop } from '@/types';
 import Button from '@/components/Button';
@@ -43,6 +43,8 @@ export default function TopFormular({
   });
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
+  const kennung = useRef(crypto.randomUUID());
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
@@ -57,7 +59,7 @@ export default function TopFormular({
         await topAendern(top.id, f);
         toast.success(`${f.bezeichnung.trim()} gespeichert`);
       } else {
-        await topAnlegen(companyId, liegenschaftId, f);
+        await topAnlegen(companyId, liegenschaftId, f, kennung.current);
         toast.success(`${f.bezeichnung.trim()} angelegt`);
       }
       onGespeichert();

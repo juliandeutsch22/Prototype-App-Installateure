@@ -452,6 +452,8 @@ export default function WartungenView() {
   const anstehendGesamt = wartungen.length < grenze ? wartungen.filter(stehtAn).length : undefined;
   const ansichten = ANSICHTEN.map((a) => (a.wert === 'anstehend' ? { ...a, anzahl: anstehendGesamt } : a));
 
+  /** Die Kennung der nächsten Wartung: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef('');
   const formOeffnen = (w?: WithId<Wartung>) => {
     if (w) {
       setBearbeitet(w);
@@ -479,6 +481,7 @@ export default function WartungenView() {
     } else {
       setBearbeitet(null);
       setForm(LEER());
+      kennung.current = crypto.randomUUID();
     }
     /*
       BEIM ÄNDERN OFFEN: „Bearbeiten“ liegt seit der Linie „Lot“ einen Klick
@@ -596,7 +599,7 @@ export default function WartungenView() {
         await updateWartung(bearbeitet.id, daten);
         toast.success('Wartung geändert.');
       } else {
-        await createWartung(companyId, daten);
+        await createWartung(companyId, daten, kennung.current);
         toast.success('Wartung angelegt.');
       }
       setFormOffen(false);

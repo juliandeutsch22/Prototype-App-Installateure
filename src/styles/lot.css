@@ -268,7 +268,9 @@
   .lot-inhalt { flex: 1 1 auto; min-width: 0; }
   .lot-aktion { flex: none; margin: -0.75rem -0.75rem 0 0; }
   /* Was im Protokoll ausgeblendet ist, steht als leise Zeile darüber — nie still (wie „Zu erledigen“ auf der Startseite). */
-  .protokoll-ausgeblendet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  .protokoll-ausgeblendet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-bottom: 0.25rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  /* Eigene Knöpfe, kein Fließtext: jeder 44 px hoch (V-5) — untereinander ohne sich zu überlappen. */
+  .protokoll-ausgeblendet .link { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
   /* ── Sprungleiste (Akten) ─────────────────────────────────────────────── */
   /*

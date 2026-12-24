@@ -10,7 +10,7 @@ src/lib/db/benutzerVorgaben.ts#DEFAULT_WORK_DAYS: number[]
 src/lib/db/company.ts#getCompany: (companyId: string) => Promise<Company | null>
 src/lib/db/company.ts#updateCompany: (companyId: string, data: Partial<Omit<Company, "id">>) => Promise<void>
 src/lib/db/customers.ts#assignProjectToCustomer: (projectId: string, customerId: string, customerName: string) => Promise<void>
-src/lib/db/customers.ts#createCustomer: (companyId: string, c: NewCustomer) => Promise<string>
+src/lib/db/customers.ts#createCustomer: (companyId: string, c: NewCustomer, kennung?: string) => Promise<string>
 src/lib/db/customers.ts#deleteCustomer: (companyId: string, id: string) => Promise<void>
 src/lib/db/customers.ts#listCustomers: (companyId: string, max?: number) => Promise<WithId<Customer>[]>
 src/lib/db/customers.ts#listCustomersByIds: (companyId: string, ids: string[]) => Promise<WithId<Customer>[]>
@@ -42,7 +42,7 @@ src/lib/db/materialOrders.ts#ANFORDERUNG_TREFFER: 100
 src/lib/db/materialOrders.ts#ORDER_STATUS_FLOW: ("Offen" | "In Bearbeitung" | "Abholbereit" | "Erledigt")[]
 src/lib/db/materialOrders.ts#anforderungEiligSetzen: (orderId: string, eilig: boolean) => Promise<void>
 src/lib/db/materialOrders.ts#createMaterialOrder: (companyId: string, order: NewMaterialOrder) => Promise<string>
-src/lib/db/materialOrders.ts#createMaterialOrderOhneEmpfang: (companyId: string, order: NewMaterialOrder) => Promise<WriteOutcome>
+src/lib/db/materialOrders.ts#createMaterialOrderOhneEmpfang: (companyId: string, order: NewMaterialOrder, kennung?: string) => Promise<WriteOutcome>
 src/lib/db/materialOrders.ts#createReturn: (companyId: string, ret: Omit<NewMaterialOrder, "status" | "transactionType"> & { condition: string; }, kennung?: string) => Promise<string>
 src/lib/db/materialOrders.ts#deleteOrder: (orderId: string) => Promise<void>
 src/lib/db/materialOrders.ts#listOpenOrders: (companyId: string) => Promise<WithId<MaterialOrder>[]>
@@ -72,7 +72,7 @@ src/lib/db/prefs.ts#getPrefs: (uid: string) => Promise<UserPrefs | null>
 src/lib/db/prefs.ts#removePushToken: (uid: string, token: string) => Promise<void>
 src/lib/db/prefs.ts#savePrefs: (companyId: string, uid: string, prefs: NotifyPrefs) => Promise<void>
 src/lib/db/prefs.ts#subscribePrefs: (uid: string, cb: (p: UserPrefs | null) => void, onError?: (e: Error) => void) => () => void
-src/lib/db/projects.ts#createProject: (companyId: string, p: NewProject) => Promise<string>
+src/lib/db/projects.ts#createProject: (companyId: string, p: NewProject, kennung?: string) => Promise<string>
 src/lib/db/projects.ts#deleteProject: (id: string) => Promise<void>
 src/lib/db/projects.ts#listActiveProjects: (companyId: string, max?: number) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsByIds: (companyId: string, ids: string[]) => Promise<WithId<Project>[]>
@@ -84,7 +84,7 @@ src/lib/db/projects.ts#searchProjects: (companyId: string, begriff: string, max?
 src/lib/db/projects.ts#subscribeRecentProjects: (companyId: string, max: number, cb: (rows: WithId<Project>[]) => void, onError: (e: Error) => void) => () => void
 src/lib/db/projects.ts#updateProject: (id: string, data: ProjektAenderung) => Promise<void>
 src/lib/db/quotes.ts#ANGEBOT_TREFFER: 100
-src/lib/db/quotes.ts#createQuote: (companyId: string, q: NewQuote) => Promise<string>
+src/lib/db/quotes.ts#createQuote: (companyId: string, q: NewQuote, kennung?: string) => Promise<string>
 src/lib/db/quotes.ts#deleteQuote: (id: string) => Promise<void>
 src/lib/db/quotes.ts#listQuotesForCustomer: (companyId: string, customerId: string, max?: number) => Promise<WithId<Quote>[]>
 src/lib/db/quotes.ts#listRecentQuotes: (companyId: string, max?: number) => Promise<WithId<Quote>[]>
@@ -114,13 +114,13 @@ src/lib/db/users.ts#createUserDoc: (companyId: string, uid: string, p: UserProfi
 src/lib/db/users.ts#getUserByUid: (companyId: string, uid: string) => Promise<AppUser | null>
 src/lib/db/users.ts#listUsers: (companyId: string) => Promise<AppUser[]>
 src/lib/db/users.ts#updateUserProfile: (uid: string, p: Partial<UserProfileInput>) => Promise<void>
-src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation) => Promise<string>
+src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation, kennung?: string) => Promise<string>
 src/lib/db/vacations.ts#deleteVacation: (id: string) => Promise<void>
 src/lib/db/vacations.ts#entscheiden: (daten: { vacationId: string; entscheidung: "Genehmigt" | "Abgelehnt" | "Storniert"; grund?: string; entscheiderName?: string; }) => Promise<UrlaubsEntscheidung>
 src/lib/db/vacations.ts#listApprovedVacationsInRange: (companyId: string, vonIso: string, bisIso: string, max?: number) => Promise<WithId<Vacation>[]>
 src/lib/db/vacations.ts#listOpenVacations: (companyId: string, max?: number) => Promise<WithId<Vacation>[]>
 src/lib/db/vacations.ts#listOwnVacations: (companyId: string, uid: string, max?: number) => Promise<WithId<Vacation>[]>
-src/lib/db/wartungen.ts#createWartung: (companyId: string, w: NewWartung) => Promise<string>
+src/lib/db/wartungen.ts#createWartung: (companyId: string, w: NewWartung, kennung?: string) => Promise<string>
 src/lib/db/wartungen.ts#deleteWartung: (id: string) => Promise<void>
 src/lib/db/wartungen.ts#listAusfuehrungen: (companyId: string, wartungId: string) => Promise<WithId<WartungAusfuehrung>[]>
 src/lib/db/wartungen.ts#listFaelligeWartungen: (companyId: string, bis: string, max?: number) => Promise<WithId<Wartung>[]>

@@ -136,7 +136,7 @@
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) :is(.blatt-einzug, .ohne-buchung-kopf, .tl-kopf, .tl-gruppe, .tl-achse, .tl-termin, .tl-person) { padding-inline: var(--blatt-rand); }
   /* Gestapelte Zeilen (mehrzeilig, mit Maßlinie) mit einer halben Zelle mehr Luft oben und unten (Auftrag 04.11.2026). */
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) .zeile-gestapelt { padding-block: 18px 17px; }
-  .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) .karte-koerper .zeile { padding-inline: 0; }
+  .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) :is(.karte-koerper, .plan-block) .zeile { padding-inline: 0; }
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) .mehr-laden { padding-inline: var(--blatt-rand); background: transparent; }
   /*
     DER FORMULARFUSS IM BLATT (09.11.2026): die Linie über den Knöpfen reicht
@@ -175,6 +175,13 @@
       */
       border-radius: var(--radius-lg); outline: 0; box-shadow: inset 0 0 0 1px var(--border);
     }
+  }
+  /*
+    8 px LUFT ZUR FUSSINSEL (D1-A6): zwei gerundete Leisten stießen am Handy
+    Kante an Kante, die Timer-Leiste und der Warenkorb halten 8 px.
+  */
+  @media (max-width: 759px) {
+    .inhalt .aktionsleiste:not(:is(.karte, .fenster, .fenster-breit, .blatt, [role='dialog'], .akten-editor) .aktionsleiste) { bottom: max(0.5rem, var(--reiter-hoehe, 0px) + 0.5rem); }
   }
   /* Ein Verweis in der Zeile trägt seine Tastfläche, ohne die Zeile höher zu machen. */
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) .zeile .link-kontakt { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; vertical-align: top; }

@@ -72,9 +72,11 @@ test('Such- und Eingabefelder zeigen den Fokus als eine Linie, auch nach einem T
 test('Eine Zeile zeigt den Fokus nur mit der Tastatur, 2 px außen, nicht über dem Text', async ({ page, browserName }) => {
   const { data: person } = await admin.from('users').select('id').eq('company_id', BETRIEB).eq('email', MONTEUR.email).single();
   const id = crypto.randomUUID();
-  await admin.from('time_entries').insert({ id, company_id: BETRIEB, user_id: person!.id, user_name: MONTEUR.name,
+  // Offen ist in der Liste nur die neueste Woche: eine jüngere Buchung aus einem früheren Weg klappte die der Probe zu.
+  await admin.from('time_entries').delete().eq('company_id', BETRIEB).eq('user_id', person!.id);
+  expect((await admin.from('time_entries').insert({ id, company_id: BETRIEB, user_id: person!.id, user_name: MONTEUR.name,
     date: '2026-11-03', status: 'Anwesend', start_time: '07:00', end_time: '09:00', break_duration: 0,
-    comment: 'Fokusprobe', project_number: BAUSTELLE.nummer, customer_name: BAUSTELLE.kunde });
+    comment: 'Fokusprobe', project_number: BAUSTELLE.nummer, customer_name: BAUSTELLE.kunde })).error).toBeNull();
   try {
     await anmelden(page, MONTEUR.email);
     await page.goto('/time');

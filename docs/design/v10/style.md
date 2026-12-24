@@ -383,3 +383,34 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Laufender Arbeitstag im dunklen Satz:** Kontur `--auswahl-kontur`, die Fläche bleibt.
 - **Leiste „Neue Fassung“ am Handy:** 8 px über der Fußinsel, mit deren Rand und Rundung.
 - Wächter: `tests/links/huelle.spec.ts`, `tests/links/start.spec.ts`.
+
+## Die Seiten des Monteurs · Paket 14 (24.12.2026)
+
+- **Einsatz und Baustelle, dieselben Wege:** Am Handy trägt jeder Einsatz im Einsatzplan und jede Karte in „Meine Baustellen“ unten die dreigeteilte Leiste der Startseite („Anfordern | Nachricht | Schein“), Linie bis an den Blattrand. „Zeit erfassen“ bleibt im Einsatzplan ein eigener Knopf darüber. Ab dem Tablet stehen dieselben Wege als Knopf und Verweise.
+- **Kalender:** Ein Kopf für Monat und Woche: Pfeil, Titel, Pfeil in fester Reihe links; „Zurück zu heute“ rechts, nur wenn heute nicht im Bild ist. Am Handy klappt der Monat nach dem Tipp auf einen Tag auf dessen Woche ein, die Liste des Tages steht im Bild. Die Legende steht in der Hilfe; den Namen eines Feiertags zeigt der gewählte Tag.
+- **Zeitzeile:** Stunden aller Zeilen enden auf einer Kante, auch neben einem Papierkorb. Tag in DM Sans, Uhrzeit in Plex Mono, dazwischen Abstand.
+- **Korb:** Solange etwas in der Liste liegt, bleibt „Anforderung (n) abschicken“ im Bild — am Handy als schwebende Insel mit 8 px Luft über der Fußinsel (Radius 24 px), darunter liegt die Liste mit „Bis wann?“ und der Notiz.
+- **Gesperrte Hauptaktion:** Der Knopf nennt darüber, was fehlt („Es fehlt: …“); jeder Punkt ist ein Verweis, der das Feld ins Bild holt. Jede Bedingung, die sperrt, wird genannt (`abschlussSperre.ts`).
+- **Klebende Leiste neben schmalen Blättern:** Sie endet mit den Blättern darüber, nicht mit der Seite.
+- **Postfach:** Der Name ist der Titel und wird nicht abgeschnitten; die Baustellennummer steht in Plex Mono vor der Vorschau. Zeit kurz: heute die Uhrzeit, dann „gestern“, der Wochentag, der Tag; Vorlesehilfen hören das volle Datum.
+- **Offene Tastatur im Gespräch:** Die Fußinsel weicht, die Eingabe steht über der Tastatur.
+- Wächter: `tests/links/monteurWege.spec.ts`, `tests/durchklick/monteurWege.spec.ts`, `tests/unit/abschlussSperre.test.ts`.
+
+## Rechnungen, Kontoauszug, Nachkalkulation · Paket 15 (24.12.2026)
+
+- **Positionen einer Rechnung:** bis 1.199 px gestapelt — Bezeichnung über die ganze Breite, darunter Menge, Einheit und Preis mit ihrem Namen über dem Feld, der Betrag an der rechten Kante; ab 1.200 px eine Tabelle. Zeilen, Summen und Zahlbetrag enden an derselben Kante, vor dem Papierkorb (`--pos-rand`). Beträge in Plex Mono, Felder in 16 px. Wächter: `tests/links/rechnungStellen.spec.ts`.
+- **Fälligkeit als Spalte:** am Schreibtisch vor dem Zustand; trägt die Zeile eine Maßlinie (Teilzahlung), bleibt sie im Text neben dem Rechnungsdatum — für beides ist die Zeile bei 1.200 px zu schmal.
+- **Fenster eines Belegs oder einer Zahlung:** jede Zahl einmal. Betrag, Offen und Stand sind Kennwerte im Kopf; „Offen“ fehlt, wo es der Betrag ist (Zahlungsdialog), und was der Kopf sagt, wiederholt die Liste darunter nicht.
+- **Wertpaare statt Fließzeile:** was eine Datei oder ein Zeitraum hergibt (Kontoauszug, Export), steht als Beschriftung links und Wert rechts, nicht als Kette mit Punkten.
+- **Kontoauszug:** die Rechnungsnummer ist der Stempel, Datum und Betrag sind es nicht. Das Kästchen „verbuchen“ und sein leerer Platz sind gleich breit, damit Zustand und Betrag über alle Gruppen fluchten. Den Grund nennt die Zeile nur, wo etwas zu prüfen ist.
+- **Eine Bezeichnung, die für die ganze Spalte gilt,** steht einmal über der Spalte (Nachkalkulation: „Deckungsbeitrag“); die Zeile trägt sie für die Vorlesehilfe.
+- **Tastatur am Schreibtisch:** Enter in einer Position legt die nächste an, Strg+Enter drückt die Hauptaktion mit all ihren Sperren. Ein Dialog, dessen Felder genau eine Aktion füllen, bestätigt mit Enter (`ConfirmDialog.mitEnter`).
+
+## Team: Übersicht, Benutzer, Urlaub · Paket 19 (24.12.2026)
+
+- **Mitarbeiterübersicht:** Die Personenzeile bleibt nach U13. Einstufung und Zustand stehen in zwei Tinten statt mit Punkt; der Stand der Auswertung steht einmal. Tabellen nutzen den gemeinsamen Baustein. Ein Tag ohne Buchung ist als ganze Zeile der Weg zum Formular, das Soll steht einmal im Kopf der Liste.
+- **Benutzerakte:** Ein Zusatz zur Beschriftung steht als Hinweis unter dem Feld (`Field hint`), nie in Klammern dahinter: nebeneinander liegende Felder stehen sonst nicht auf einer Linie. Was ab einem Tag gilt (Wochenstunden, Arbeitstage, Urlaub), steht nur im Blatt mit diesem Tag. Ein Datum, das selten gebraucht wird und zur Person gehört (Geburtsdatum), ist eine Zeile „hinterlegt“ oder „nicht hinterlegt“ und öffnet auf Wunsch.
+- **Urlaub, Reihenfolge:** Was auf eine Entscheidung wartet, steht zusammen oben — Urlaub, Sonderurlaub, Arztbesuch —, danach Kalender und Genehmigtes, dann das Eigene. Wartet nichts, steht das Eigene oben und „Kein Antrag wartet“ unten.
+- **Eine gefüllte Hauptaktion:** Hat jemand etwas zu entscheiden, sind „Genehmigen“ und „Bestätigen“ gefüllt, der Weg zum eigenen Antrag ist gerahmt. Im Blatt am Handy bleibt „Antrag einreichen“ gefüllt, es ist eine eigene Fläche.
+- **Ein Antrag in der Zeile** (`AntragZeile.tsx`): Der Wert („10 Tage“, „16:00 Std“) steht in Plex Mono am rechten Rand, in allen Zeilen einer Liste an derselben Stelle. Ist der Zeitraum der Titel (eigene Anträge), steht er in Mono und der Stand unter dem Wert; ist der Name der Titel, steht der Zeitraum als Datum einer Meta-Zeile in DM Sans (E-V3). Die Anmerkung hat ihre eigene Zeile.
+- **Was beim Absenden schiefgeht,** steht im Formular über seinem Knopf, nicht über der Seite: am Handy läge es hinter dem Blatt.

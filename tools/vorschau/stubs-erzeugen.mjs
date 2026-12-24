@@ -159,10 +159,22 @@ const DATEN = {
     // „Neu eingegangen“ (V9): eine Liste; als NOOP stand in der Scheinliste ein Ladefehler.
     scheineNeu: '[]',
   },
+  // Mit `?fall=abwesenheiten` (Paket 19) wartet Sonderurlaub und Arztbesuch; sonst leer.
+  freistellungen: {
+    listOffeneFreistellungen: 'D.freistellungen', listFreistellungenVon: 'D.freistellungen', listEigeneFreistellungen: 'D.freistellungen',
+    listBestaetigteFreistellungenAb: "D.freistellungen.slice(0, 1).map((f) => ({ ...f, id: 'frb', status: 'Bestätigt', nachweisGeprueftVonName: 'Michaela Wagner', nachweisGeprueftAm: Date.now() }))",
+    arztbesuchVorschlag: "{ termin: 120, soll: 480, gearbeitet: 375, vorschlag: 105, arbeitstag: true, ueberschneidung: [] }",
+  },
+  abwesenheiten: {
+    listEigeneKrankmeldungen: 'D.krankmeldungen', listKrankmeldungenAb: 'D.krankmeldungen',
+    listBetriebsurlaubeAb: 'D.betriebsurlaube', listBetriebsurlaubeImZeitraum: 'D.betriebsurlaube',
+  },
   vacations: {
     listOwnVacations: 'D.urlaube',
     listOpenVacations: 'D.urlaube.filter((v) => v.status === "Beantragt")',
     listApprovedVacationsInRange: 'D.urlaube',
+    // „Genehmigt, noch nicht vorbei“ (Z1): was heute noch läuft oder kommt.
+    listGenehmigtNochNichtVorbei: 'D.urlaube.filter((v) => v.status === "Genehmigt" && v.bis >= D.HEUTE)',
     listAbwesendInRange: 'D.abwesend',
     // Die eigene Abwesenheit in „Mein Einsatzplan“ (P-2): eine Liste — als NOOP stand dort ein Ladefehler (29.11.2026).
     meineAbwesenheit: 'D.abwesend',
@@ -207,7 +219,8 @@ const DATEN = {
   monatsbilanzen: { bilanzMarker: 'null' },
   // Monatsabschluss (Z6): eine leere Liste — als NOOP blieben Zeiterfassung und Mitarbeiterübersicht weiß (15.11.2026).
   // Der Saldo der Zeiterfassung (N-D-2, D1-T4): ohne ihn stand „Dein Stammdatenblatt konnte nicht geladen werden“.
-  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
+  // Der Gesamtsaldo je Person (Durchsicht 23.11.2026, Paket 19): als NOOP stand in jeder Zeile der Mitarbeiterübersicht „—“ und darunter „konnte nicht geladen werden“.
+  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSalden: 'new Map(D.benutzer.map((u: { uid: string }, i: number) => [u.uid, { saldoH: [12.5, -7.75, 0, 134.25, -0.5, 24][i % 6], hasConfig: true, daysWithoutEntry: 0 }]))', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
   // Freie Zeitfelder: ein leerer Feldsatz statt `undefined` (React Query verweigert `undefined`).
   zeitfelder: { feldsatzLaden: '{ fassung: null, definitionen: [] }' },
   // Vorgemerkte Buchungen ohne Netz (Z4): keine — als NOOP stürzte „Noch nicht gesendet“ ab (15.11.2026).
@@ -362,7 +375,9 @@ const FEST = {
     'export const timerMerken = () => {};\n',
   // Die Grenzprüfung liest die Geburtsdaten als Map je Person; ein Feld liess
   // die Karte „Arbeitszeitgrenzen“ in der Vorschau mit einem Fehler stehen.
-  arbeitszeitGrenzen: 'export const listGeburtsdaten = () => A(new Map<string, string>());\n',
+  arbeitszeitGrenzen: 'export const listGeburtsdaten = () => A(new Map<string, string>());\n' +
+    // Einer Person ist eines hinterlegt: `lade…`/`get…` gäbe sonst eine leere Liste, und die Akte zeigte weder das eine noch das andere.
+    "export const getGeburtsdatum = (_firma: string, uid: string) => A(uid === 'u1' ? '1990-05-04' : null);\n",
   // Das Kalender-Abo (02.10.2026): eingerichtet, damit die Karte ihren Normalfall zeigt.
   assignments:
     'export const kalenderAboStand = () => A(D.kalenderAbo);\n' +

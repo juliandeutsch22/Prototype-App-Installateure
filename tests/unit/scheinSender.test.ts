@@ -23,7 +23,7 @@ function client({
   upload = { error: null },
   remove = { error: null },
 }: {
-  rpc?: { error: Fehler; status?: number };
+  rpc?: { data?: unknown; error: Fehler; status?: number };
   stand?: { data: unknown; error: Fehler };
   upload?: { error: unknown };
   remove?: { error: unknown };
@@ -139,12 +139,49 @@ describe('Dateien', () => {
     expect(await art({ message: 'x', status: 401 })).toBe('kein-netz');
     expect(await art({ message: 'new row violates row-level security policy', status: 400, statusCode: '403' })).toBe('abgelehnt');
     expect(await art({ message: 'Payload too large', status: 413 })).toBe('abgelehnt');
-    expect(await art({ message: 'Bad gateway', status: 502 })).toBe('unklar');
+    // Seit 24.12.2026 wie bei der Datenbank (Z4): eine Störung wartet ohne Obergrenze.
+    expect(await art({ message: 'Bad gateway', status: 502 })).toBe('stoerung');
     expect(await art({ message: 'irgendwas' })).toBe('unklar');
   });
 
   it('ein Bild, das sich nicht entfernen lässt, ist kein Verlust — ohne Netz bleibt es liegen', async () => {
     expect((await supabaseSender(client({ remove: { error: { message: 'x', status: 400, statusCode: '403' } } }).c)(entfernen)).art).toBe('ok');
     expect((await supabaseSender(client({ remove: { error: { message: 'Failed to fetch' } } }).c)(entfernen)).art).toBe('kein-netz');
+  });
+
+  /*
+    Durchsicht Dezember 2026, Fund 5: der Speicher meldet eine Störung oft nur
+    im Inhalt — die Zeile darüber lautet dann „400“. GEGENPROBE (gesehen): am
+    alten Stand sind alle vier Fälle dieses Blocks bis auf „bleibt gleich“ rot.
+  */
+  it('eine Störung des Speichers wartet ohne Obergrenze, auch wenn sie nur im Inhalt der Antwort steht', async () => {
+    const art = async (error: unknown) => (await supabaseSender(client({ upload: { error } }).c)(hochladen)).art;
+    for (const status of [500, 502, 503, 504, 544, 408, 429]) {
+      expect(await art({ message: 'Service Unavailable', status }), String(status)).toBe('stoerung');
+    }
+    expect(await art({ message: 'acquiring lock timeout', status: 400, statusCode: '503' })).toBe('stoerung');
+  });
+
+  const regel = { message: 'new row violates row-level security policy', status: 400, statusCode: '403' };
+
+  it('Abweisung bei halber Anmeldung (zweiter Faktor fehlt): das Foto bleibt liegen', async () => {
+    const { c, aufrufe } = client({ upload: { error: regel }, rpc: { data: false, error: null } });
+    expect(await supabaseSender(c)(hochladen)).toEqual({ art: 'kein-netz' });
+    expect(aufrufe.rpc).toHaveBeenCalledWith('angemeldet_pruefen');
+  });
+
+  it('abgelaufene Anmeldung: der Speicher sagt es ohne das Wort „jwt“, die Nachfrage kommt mit 401 zurück', async () => {
+    const abgelaufen = { message: '"exp" claim timestamp check failed', status: 400, statusCode: '403' };
+    const { c } = client({ upload: { error: abgelaufen }, rpc: { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 } });
+    expect(await supabaseSender(c)(hochladen)).toEqual({ art: 'kein-netz' });
+  });
+
+  it('bleibt gleich: eine echte Abweisung bleibt endgültig — auch wenn die Nachfrage ohne Antwort bleibt', async () => {
+    const art = async (rpc: { data?: unknown; error: Fehler; status?: number }, error: unknown = regel) =>
+      (await supabaseSender(client({ upload: { error }, rpc }).c)(hochladen)).art;
+    expect(await art({ data: true, error: null })).toBe('abgelehnt');
+    expect(await art({ error: { code: 'PGRST202', message: 'kennt die Funktion nicht' }, status: 404 })).toBe('abgelehnt');
+    // Zu groß ist zu groß: dafür wird nicht einmal gefragt.
+    expect(await art({ data: false, error: null }, { message: 'Payload too large', status: 400, statusCode: '413' })).toBe('abgelehnt');
   });
 });

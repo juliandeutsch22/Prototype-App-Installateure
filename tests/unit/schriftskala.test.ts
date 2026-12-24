@@ -86,7 +86,7 @@ describe('E97 Schriftskala', () => {
   it('Felder stehen ausdrücklich bei 16 px, auch wo sie erben — sonst zoomte iOS mit der Grundschrift von 15 px beim Antippen', () => {
     expect(ohneKommentare(INDEX)).toMatch(/\ninput,\nselect,\ntextarea \{\s*font-size:\s*var\(--groesse-feld\);\s*\}/);
     // Jede Regel für ein Eingabefeld im Stil nimmt die Feldgröße — auch die Suchfelder (Nachrichten stand bei 15 px).
-    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld)\b/.test(g.selektor));
+    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld|position-(bezeichnung|titel|textzeile|menge|einheit|preis))\b/.test(g.selektor));
     // Sieben Regeln, seit die Suchfelder einen Baustein teilen (Paket 9).
     expect(felder.length).toBeGreaterThan(6);
     for (const g of felder) expect(g.wert, `${g.datei} ${g.selektor}`).toBe('var(--groesse-feld)');
@@ -98,7 +98,7 @@ describe('E97 Schriftskala', () => {
   });
 
   it('die Ausnahmen sind wirklich größer als der Inhalt oder Navigation — keine Zwischenstufe versteckt sich dort', () => {
-    const rem = (w: string) => (w.endsWith('rem') ? parseFloat(w) : NaN);
+    const rem = (w: string) => (/^[\d.]+rem(\s*!important)?$/.test(w) ? parseFloat(w) : NaN);
     for (const g of schriftgroessen().filter((x) => !x.wert.startsWith('var(--groesse-'))) {
       const grund = Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1];
       if (grund === 'Navigation' || grund === 'Kürzel' || grund === 'Zeichen') continue;

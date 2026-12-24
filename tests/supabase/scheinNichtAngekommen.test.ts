@@ -27,6 +27,7 @@
  * „bleibt gleich“ sind in beiden Fassungen grün.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createHmac } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { admin, ANON, API, betriebAnlegen, konto, zweitenFaktorEinrichten, type Konto } from './helfer';
 import { totp } from '../totp';
@@ -209,6 +210,56 @@ describe('N-P-3: Sitzung nur mit Passwort, zweiter Faktor eingerichtet', () => {
     expect(await supabaseSender(monteur.client)(speichern(id, kopf('SNA-7', k)))).toEqual({ art: 'ok' });
     const ergebnis = await supabaseSender(verwaltung.client)(speichern(id, { notizen: 'x' }, false));
     // Ohne Listen trifft das Ändern nur den Kopf — abgelehnt, nicht liegen gelassen.
+    expect(ergebnis.art).toBe('abgelehnt');
+  });
+
+  /*
+    Durchsicht Dezember 2026, Fund 5 b: das Scheinfoto liegt VOR dem Schein im
+    Fach und ging bei halber Anmeldung verloren, während der Schein wartete —
+    unterschrieben verwies er samt Prüfsumme auf eine Datei, die es nie gab.
+    GEGENPROBE (gesehen): am alten Stand sind die ersten beiden Fälle rot
+    („abgelehnt“); der dritte ist in beiden Fassungen grün.
+  */
+  const foto = (schein: string, uid?: string): Sendung => {
+    const pfad = `scheine/${BETRIEB}/${schein}/${crypto.randomUUID()}.jpg`;
+    return {
+      tabelle: 'scheinfotos', art: 'hochladen', zeile: pfad, versuche: 0, angelegt: Date.now(), uid,
+      daten: { eimer: 'scheinfotos', pfad, inhalt: new TextEncoder().encode(`bild-${pfad}`).buffer as ArrayBuffer, inhaltsart: 'image/jpeg', schein },
+    };
+  };
+
+  it('ein Scheinfoto wartet auf den zweiten Faktor und kommt danach an', async () => {
+    const passwort = `neu-${crypto.randomUUID()}`;
+    const { data: u } = await admin.auth.admin.updateUserById(chef.uid, { password: passwort });
+    const halb = createClient(API, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    const an = await halb.auth.signInWithPassword({ email: u.user!.email!, password: passwort });
+    if (an.error) throw an.error;
+    const bild = foto(crypto.randomUUID(), chef.uid);
+    expect(await supabaseSender(halb)(bild)).toEqual({ art: 'kein-netz' });
+
+    const { data: f } = await halb.auth.mfa.listFactors();
+    const { error } = await halb.auth.mfa.challengeAndVerify({ factorId: f!.totp[0].id, code: totp(geheimnis) });
+    expect(error).toBeNull();
+    expect(await supabaseSender(halb)(bild)).toEqual({ art: 'ok' });
+  }, 60_000);
+
+  it('mit abgelaufener Anmeldung bleibt es liegen — der Speicher nennt das nicht „jwt“', async () => {
+    const teil = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const jetzt = Math.floor(Date.now() / 1000);
+    const rumpf = `${teil({ alg: 'HS256', typ: 'JWT' })}.${teil({ sub: monteur.uid, role: 'authenticated', aud: 'authenticated', iat: jetzt - 7200, exp: jetzt - 3600 })}`;
+    // Der öffentliche Entwicklungsschlüssel der Supabase-CLI — wie ANON in `helfer.ts` kein Geheimnis.
+    const siegel = createHmac('sha256', process.env.SUPABASE_JWT_SECRET ?? 'super-secret-jwt-token-with-at-least-32-characters-long').update(rumpf).digest('base64url');
+    const abgelaufen = createClient(API, ANON, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${rumpf}.${siegel}` } },
+    });
+    expect(await supabaseSender(abgelaufen)(foto(crypto.randomUUID()))).toEqual({ art: 'kein-netz' });
+  });
+
+  it('bleibt gleich: ein Foto in einen fremden Betrieb ist mit gültiger Sitzung endgültig abgelehnt', async () => {
+    const f = foto(crypto.randomUUID());
+    const pfad = f.zeile.replace(BETRIEB, 'fremder-betrieb');
+    const ergebnis = await supabaseSender(monteur.client)({ ...f, zeile: pfad, daten: { ...f.daten, pfad } });
     expect(ergebnis.art).toBe('abgelehnt');
   });
 });

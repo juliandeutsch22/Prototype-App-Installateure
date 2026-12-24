@@ -30,6 +30,7 @@ import StatusBadge from '@/components/StatusBadge';
 import PageHeader from '@/components/PageHeader';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { List, ListRow } from '@/components/ListRow';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import { useBaustelleVorbelegung } from '@/features/projects/useBaustelleVorbelegung';
@@ -38,15 +39,17 @@ import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { useAdressSuche } from '@/lib/useAdressSuche';
 import { vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
-import { WARENKORB_ERGAENZT, warenkorbSchluessel, type CartLine } from './warenkorb';
+import { WARENKORB_ERGAENZT, warenkorbAendern, warenkorbLesen, type CartLine } from './warenkorb';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { datumAusMs } from '@/lib/datum';
-import { abschlussText, herkunftFragen, mengeText } from './abschlussText';
+import { datumKurz, tagKurz } from '@/lib/datum';
+import { todayStr } from '@/lib/time';
+import { menge as mengeAnzeige } from '@/lib/menge';
+import { abschlussText, herkunftFragen } from './abschlussText';
 import EinheitFeld from '@/components/EinheitFeld';
 import AnforderungFenster from './AnforderungFenster';
 import { zuletztAngefordert, ZULETZT_TAGE } from './zuletztAngefordert';
-import { beschaffungStand } from './anforderungStand';
+import { beschaffungStand, wienerTag } from './anforderungStand';
 import RetoureFenster, { type RetoureVorbelegt } from './RetoureFenster';
 import MeinFahrzeug from './MeinFahrzeug';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
@@ -62,9 +65,6 @@ const HERKUNFT = [
   ['lager', 'Aus dem Lager genommen', 'bucht vom Lagerbestand ab'],
   ['haendler', 'Beim Händler mitgenommen', 'der Lagerbestand bleibt'],
 ] as const;
-
-/** Der Korb je Betrieb und Konto — Form und Schlüssel in `warenkorb.ts` (S-5). */
-const cartKey = warenkorbSchluessel;
 
 /** Material anfordern, eigene Anforderungen verfolgen, Retouren erfassen. */
 /** Wie viele eigene Anforderungen geladen werden — angesehen wird das Laufende. */
@@ -162,6 +162,7 @@ export default function OrderView() {
 
   // Warenkorb übersteht einen Reload — auf der Baustelle geht die Verbindung
   // oder die App schon mal verloren, bevor abgeschickt wurde.
+  // Hier steht nur, was gezeigt wird; geändert wird der Korb auf dem Gerät (`korbAendern`).
   const [cart, setCart] = useState<CartLine[]>([]);
   /*
     DIE BAUSTELLE KOMMT MIT (B2/B3, E83). Vom Einsatz aus steht sie in der
@@ -174,6 +175,8 @@ export default function OrderView() {
   const [vorbelegt, setVorbelegt] = useState<VorbelegGrund | null>(null);
   const [baustelleBeruehrt, setBaustelleBeruehrt] = useState(!!projektAusAdresse);
   const [note, setNote] = useState('');
+  /** Bis wann gebraucht (D1-C3) — wie die Notiz für den ganzen Korb, freiwillig. */
+  const [bisWann, setBisWann] = useState('');
   const [urgent, setUrgent] = useState(false);
   /*
     DER ARTIKEL AUS „SUCHEN ODER SPRINGEN“ (E91) steht als `?suche=` in der
@@ -262,40 +265,32 @@ export default function OrderView() {
         setSeite(s);
         setKatalogFehler(null);
       })
-      .catch((e: Error) => { if (!weg) setKatalogFehler(e.message); })
+      .catch((e) => { if (!weg) setKatalogFehler(grundAus(e, 'Der Katalog konnte nicht geladen werden.')); })
       .finally(() => { if (!weg) setLoading(false); });
     return () => { weg = true; };
   }, [user, begriff, artikelGezeigt, katalogStand]);
 
-  // Korb des angemeldeten Nutzers laden, sobald er feststeht.
+  // Korb des angemeldeten Nutzers laden, sobald er feststeht — und nach jeder Änderung.
   useEffect(() => {
     if (!user) return;
-    const lesen = () => {
-      try {
-        const raw = localStorage.getItem(cartKey(user.companyId, user.uid));
-        setCart(raw ? (JSON.parse(raw) as CartLine[]) : []);
-      } catch {
-        setCart([]);
-      }
-    };
+    const lesen = () => setCart(warenkorbLesen(user.companyId, user.uid));
     lesen();
     /*
-      „ERNEUT ANFORDERN“ AUS DER MELDUNG (S-5): eine abgelehnte, vorgemerkte
-      Anforderung kommt zurück in den Korb, auch während diese Seite offen
-      ist — dann liest sie ihn neu, statt ihn mit ihrem Stand zu überschreiben.
+      AUCH VON AUSSEN: „Erneut anfordern“ aus der Meldung (S-5), ein Senden,
+      das noch läuft, nachdem man die Seite verlassen hatte — und ein zweiter
+      Tab (`storage`).
     */
     window.addEventListener(WARENKORB_ERGAENZT, lesen);
-    return () => window.removeEventListener(WARENKORB_ERGAENZT, lesen);
+    window.addEventListener('storage', lesen);
+    return () => {
+      window.removeEventListener(WARENKORB_ERGAENZT, lesen);
+      window.removeEventListener('storage', lesen);
+    };
   }, [user]);
 
-  useEffect(() => {
-    if (!user) return;
-    try {
-      localStorage.setItem(cartKey(user.companyId, user.uid), JSON.stringify(cart));
-    } catch {
-      // Privater Modus o. Ä. — der Korb lebt dann nur im Speicher weiter.
-    }
-  }, [cart, user]);
+  function korbAendern(aendern: (korb: CartLine[]) => CartLine[]) {
+    if (user) warenkorbAendern(user.companyId, user.uid, aendern);
+  }
 
   /**
    * Hat die gewaehlte Baustelle ueberhaupt jemanden, den eine Eilmeldung
@@ -364,10 +359,10 @@ export default function OrderView() {
     const name = freiName.trim();
     const menge = zahlOder(freiMenge, NaN);
     if (!name || !(menge > 0)) return;
-    setCart((prev) => [
+    korbAendern((prev) => [
       ...prev,
       {
-        materialId: '', materialName: name, quantity: menge, projectNumber, isUrgent: urgent && !!projectNumber,
+        id: crypto.randomUUID(), materialId: '', materialName: name, quantity: menge, projectNumber, isUrgent: urgent && !!projectNumber,
         ...(freiEinheit ? { einheit: freiEinheit } : {}),
       },
     ]);
@@ -378,7 +373,7 @@ export default function OrderView() {
 
   /** Die Zeile der Liste für diesen Artikel, die gewählte Baustelle und den Eil-Haken. */
   function passtZurZeile(l: CartLine, materialId: string) {
-    return l.materialId === materialId && l.projectNumber === projectNumber && !!l.isUrgent === (urgent && !!projectNumber);
+    return !l.unterwegs && l.materialId === materialId && l.projectNumber === projectNumber && !!l.isUrgent === (urgent && !!projectNumber);
   }
 
   /**
@@ -387,7 +382,7 @@ export default function OrderView() {
    * sonst stünden drei Zeilen „×1“ in der Anforderung.
    */
   function mengeImKorb(m: WithId<Material>, menge: number) {
-    setCart((prev) => {
+    korbAendern((prev) => {
       const i = prev.findIndex((l) => passtZurZeile(l, m.id));
       if (menge <= 0) return i >= 0 ? prev.filter((_, x) => x !== i) : prev;
       if (i >= 0) {
@@ -398,6 +393,7 @@ export default function OrderView() {
       return [
         ...prev,
         {
+          id: crypto.randomUUID(),
           materialId: m.id,
           materialName: m.name,
           quantity: menge,
@@ -412,12 +408,25 @@ export default function OrderView() {
 
   async function submitCart() {
     if (!user || cart.length === 0) return;
+    // Getippt lässt sich auch ein vergangener Tag (`min` gilt nur in der Auswahl).
+    if (bisWann && bisWann < todayStr()) {
+      setKorbFehler('„Bis wann“ liegt in der Vergangenheit — bitte den Tag ändern oder leeren.');
+      return;
+    }
     setSaving(true);
     setKorbFehler(null);
-    // Positionsweise absenden und nur die erfolgreichen entfernen — bei
-    // Promise.all bliebe nach einem Teilfehler unklar, was schon geschrieben ist,
-    // und ein zweiter Versuch erzeugte Duplikate.
-    const failed: CartLine[] = [];
+    /*
+      ZEILE FÜR ZEILE, und jede verlässt den Korb AUF DEM GERÄT, sobald sie
+      angekommen oder vorgemerkt ist (Prüfung 24.12.2026). Bis dahin wurde er
+      erst am Ende ersetzt: wer währenddessen die Seite verließ, fand alles
+      noch einmal vor und schickte es doppelt; was währenddessen dazukam,
+      verschwand ungesendet. Gesendet wird, was beim Tipp im Korb lag, in der
+      Fassung von jetzt — was inzwischen herausgenommen wurde, nicht mehr.
+    */
+    const { companyId, uid } = user;
+    let versucht = 0;
+    let gescheitert = 0;
+    let letzteBaustelle: string | undefined;
     /*
       DER GRUND JE POSITION (M8): vorher verwarf die Schleife den Fehler und
       meldete nur die Zahl. Ein alter Korb mit inzwischen gelöschtem Artikel
@@ -429,9 +438,13 @@ export default function OrderView() {
     // lokalen Zwischenspeicher und geht später raus. Das muss der Monteur
     // erfahren, sonst tippt er sie im Keller ein zweites Mal.
     let vorgemerkt = false;
-    for (const line of cart) {
+    for (const id of warenkorbLesen(companyId, uid).map((l) => l.id)) {
+      let line: CartLine | undefined;
+      warenkorbAendern(companyId, uid, (korb) => korb.map((l) => (l.id === id ? (line = { ...l, unterwegs: true }) : l)));
+      if (!line) continue;
+      versucht += 1;
       try {
-        const stand = await createMaterialOrderOhneEmpfang(user.companyId, {
+        const stand = await createMaterialOrderOhneEmpfang(companyId, {
           // Leer heisst „frei getippt" — in der Datenbank ist das kein Artikel.
           materialId: line.materialId || null,
           materialName: line.materialName,
@@ -443,33 +456,42 @@ export default function OrderView() {
           // leer, und was danach getippt wurde, ging beim Absenden still
           // verloren. Gefunden beim Probelauf.
           note: note.trim() || line.note || '',
+          ...(bisWann || line.gebrauchtBis ? { gebrauchtBis: bisWann || line.gebrauchtBis } : {}),
           projectNumber: line.projectNumber,
           isUrgent: !!line.isUrgent,
           status: 'Offen',
           transactionType: 'order',
-          userId: user.uid,
+          userId: uid,
           userName: user.name,
           source: 'manual',
-        });
+        }, id);
         if (stand === 'queued') vorgemerkt = true;
+        letzteBaustelle = line.projectNumber;
+        warenkorbAendern(companyId, uid, (korb) => korb.filter((l) => l.id !== id));
       } catch (err) {
-        failed.push(line);
+        gescheitert += 1;
         gruende.push(`${line.materialName}: ${grundAus(err, 'nicht gesendet')}`);
+        // Abgelehnt, nichts ist angekommen: die Zeile lässt sich wieder ändern.
+        warenkorbAendern(companyId, uid, (korb) => korb.map((l) => (l.id === id ? { ...l, unterwegs: undefined } : l)));
       }
     }
-    setCart(failed);
     setSaving(false);
-    if (failed.length === 0) {
+    if (versucht === 0) return;
+    if (gescheitert === 0) {
       setNote('');
-      zuletztMerken(user.companyId, user.uid, cart[cart.length - 1]?.projectNumber);
+      setBisWann('');
+      zuletztMerken(companyId, uid, letzteBaustelle);
       if (vorgemerkt) toast.info(vorgemerktMeldung('Anforderung abgeschickt'));
       else toast.success('Anforderung abgeschickt');
       // Zur Verfolgung: dort steht die Anforderung jetzt mit ihrem Stand.
       zuMeinenSpringen();
     } else {
       setKorbFehler(
-        `${failed.length} von ${failed.length + (cart.length - failed.length)} Positionen konnten nicht gesendet werden. Sie bleiben im Warenkorb. `
-          + gruende.join(' · '),
+        // Je Position eine Zeile (`.korb-fehler` bricht an Zeilenenden um).
+        [
+          `${gescheitert} von ${versucht} Positionen konnten nicht gesendet werden. Sie bleiben im Warenkorb.`,
+          ...gruende,
+        ].join('\n'),
       );
     }
   }
@@ -493,8 +515,12 @@ export default function OrderView() {
         ? `für ${projects.find((p) => p.projectNumber === korbBaustellen[0])?.customerName ?? korbBaustellen[0]}`
         : 'ohne Baustelle';
 
+  /** Die Einheit einer Korbzeile — der Korb merkt sie nur bei frei Getipptem. */
+  const einheitVon = (l: CartLine) =>
+    l.einheit ?? materials.find((m) => m.id === l.materialId)?.unit ?? zuletztDazu.get(l.materialId)?.unit;
+
   return (
-    <div className="space-y-3 lg:space-y-5">
+    <div className="material-seite space-y-3 lg:space-y-5">
       <PageHeader
         title="Material anfordern"
         subtitle="Anfordern, Lieferung verfolgen, zurückgeben"
@@ -588,10 +614,16 @@ export default function OrderView() {
       */}
       {/* Nur ohne Suche: wer tippt, sucht etwas Bestimmtes, und die Zeilen schöben die Treffer nach unten. */}
       {meineGeladen && search.trim() === '' && zuletztZeilen.length > 0 && (
-        <Card title="Zuletzt angefordert" buendig>
-          <p className="blatt-einzug pb-2 text-meta text-ink-muted">
-            {zuletzt.fuerBaustelle ? 'Für diese Baustelle' : `In den letzten ${ZULETZT_TAGE / 7} Wochen`}
-          </p>
+        <Card
+          title="Zuletzt angefordert"
+          // Der Zusatz steht im Kartenkopf (D1-A10): als eigener Satz klebte er 1 px unter der Kopflinie.
+          action={
+            <span className="text-meta text-ink-muted">
+              {zuletzt.fuerBaustelle ? 'diese Baustelle' : `letzte ${ZULETZT_TAGE / 7} Wochen`}
+            </span>
+          }
+          buendig
+        >
           <List>
             {zuletztZeilen.map(({ m, menge, am }) => {
               const inListe = cart.reduce((s, l) => (l.materialId === m.id ? s + l.quantity : s), 0);
@@ -600,7 +632,7 @@ export default function OrderView() {
                 <ListRow
                   key={m.id}
                   title={m.name}
-                  subtitle={[`zuletzt ${fmtMenge(menge)} ${m.unit ?? 'Stk'}`, datumAusMs(am)].filter(Boolean).join(' · ')}
+                  subtitle={<Angaben teile={['zuletzt', <Nummer key="m">{mengeAnzeige(menge, m.unit ?? 'Stk')}</Nummer>, am ? datumKurz(wienerTag(am)) : null]} />}
                 >
                   <KorbMenge material={m} imKorb={imKorb} insgesamt={inListe} onMenge={mengeImKorb} />
                 </ListRow>
@@ -633,7 +665,7 @@ export default function OrderView() {
           {katalogFehler && (
             <div className="blatt-einzug pb-4">
               <ErrorState
-                message={`Der Katalog konnte nicht geladen werden. (${katalogFehler})`}
+                message={katalogFehler}
                 onRetry={() => setKatalogStand((n) => n + 1)}
               />
             </div>
@@ -669,30 +701,29 @@ export default function OrderView() {
                     key={m.id}
                     title={m.name}
                     subtitle={
-                      <>
-                        {/* Ohne Kategorie steht nichts davor — „ohne
-                            Kategorie" unter jedem Artikel eines Katalogs,
-                            der keine pflegt, war nur Rauschen (D16). */}
-                        {m.category && `${m.category} · `}
-                        {/* Knapp: Punkt in Warnfarbe, Wort in Grau — keine farbige
-                            Schrift im Fliesstext (Designlinie „Fassung 3"). */}
-                        {lager && !freiFertig ? (
-                          <Wert bereit={false} muster="00 Stk frei">{null}</Wert>
-                        ) : (
-                        <span className={low ? 'stand stand-warn h-auto' : undefined}>
-                          {!lager
-                            ? 'wird bestellt'
-                            : frei?.has(m.id)
-                            ? verfuegbar > 0
-                              ? `${fmtMenge(verfuegbar)} ${m.unit ?? 'Stk'} frei`
-                              : 'nichts frei'
-                            : `Lager: ${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
-                          {low && verfuegbar > 0 && ' (knapp)'}
-                        </span>
-                        )}
-                        {/* M03a: über die Nummer eines Großhändlers gefunden. */}
-                        {gefundenUeberText(m) && ` · ${gefundenUeberText(m)}`}
-                      </>
+                      // Ohne Kategorie steht nichts davor — „ohne Kategorie“ unter jedem
+                      // Artikel eines Katalogs, der keine pflegt, war nur Rauschen (D16).
+                      <Angaben
+                        teile={[
+                          m.category,
+                          lager && !freiFertig ? (
+                            <Wert key="frei" bereit={false} muster="00 Stk frei">{null}</Wert>
+                          ) : (
+                            // Knapp: Punkt in Warnfarbe, Wort in Grau — keine farbige
+                            // Schrift im Fliesstext (Designlinie „Fassung 3").
+                            <span key="frei" className={low ? 'stand stand-warn h-auto' : undefined}>
+                              {!lager ? 'wird bestellt' : frei?.has(m.id) ? (
+                                verfuegbar > 0 ? <span><Nummer>{mengeAnzeige(verfuegbar, m.unit ?? 'Stk')}</Nummer> frei</span> : 'nichts frei'
+                              ) : (
+                                <span>Lager: <Nummer>{mengeAnzeige(m.stock ?? 0, m.unit ?? 'Stk')}</Nummer></span>
+                              )}
+                              {low && verfuegbar > 0 && ' (knapp)'}
+                            </span>
+                          ),
+                          // M03a: über die Nummer eines Großhändlers gefunden.
+                          gefundenUeberText(m),
+                        ]}
+                      />
                     }
                   >
                     <KorbMenge material={m} imKorb={imKorb} insgesamt={inListe} onMenge={mengeImKorb} />
@@ -716,23 +747,29 @@ export default function OrderView() {
         {!loading && (
         <div className="blatt-einzug border-t border-line pb-6 pt-4">
           <p className="section-label">Nicht im Katalog?</p>
+          {/* AM HANDY DIE BEZEICHNUNG IN EIGENER ZEILE (D1-A9): neben Menge und
+              Einheit blieben ihr 79 bis 94 px, nach elf Zeichen war der Name
+              nicht mehr zu lesen. Der Kreis bleibt in der Reihe mit Menge und
+              Einheit, in der Flucht der Kreise des Katalogs. */}
           {/* `minmax(0,1fr)` statt `1fr`: sonst gibt die Spalte nicht unter
               die Eigenbreite des Eingabefelds nach, und bei 390 px liefen
               Menge und „Hinzufügen" 90–106 px aus der Karte, wo sie
               abgeschnitten wurden (Prüflauf 25.09.2026, P4-02). */}
           {/* Derselbe Kreis wie beim Artikel aus dem Katalog (E74, V10): in jeder Breite in einer Reihe mit den Feldern. */}
-          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_7rem_auto]">
-            <InputField
-              id="frei-name"
-              label="Bezeichnung"
-              placeholder="z. B. Eckventil ½″ verchromt"
-              value={freiName}
-              onChange={(e) => setFreiName(e.target.value)}
-            />
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 md:grid-cols-[minmax(0,1fr)_6rem_7rem_auto]">
+            <div className="col-span-3 md:col-span-1">
+              <InputField
+                id="frei-name"
+                label="Bezeichnung"
+                placeholder="z. B. Eckventil ½″ verchromt"
+                value={freiName}
+                onChange={(e) => setFreiName(e.target.value)}
+              />
+            </div>
             <InputField
               id="frei-menge"
               label="Menge"
-              inputMode="decimal"
+              tastatur="komma"
               value={freiMenge}
               onChange={(e) => setFreiMenge(e.target.value)}
             />
@@ -751,10 +788,11 @@ export default function OrderView() {
         DER WARENKORB IM DAUMENBEREICH (Linie „Lot“, E5). Seit der Analyse
         vom 03.10.2026 (Paket 2) klebte „Anforderung abschicken“ am Telefon
         über der Reiterleiste; jetzt sagt die Leiste auch, wie viel für wen
-        darin liegt, und klebt an jeder Breite unten, solange Katalog oder
-        Korb im Bild sind. Sie KLEBT, statt fest zu stehen, und steht VOR der
-        Korbkarte: ist man beim Korb angekommen, ruht sie an ihrem Platz
-        darüber und verdeckt weder die Notiz noch eine Zeile des Korbs.
+        darin liegt, und klebt an jeder Breite unten. Sie KLEBT, statt fest
+        zu stehen: bis 11/2026 nur neben Katalog und Korb, seither auf der
+        ganzen Seite (D1-C3) — gezeichnet wird sie an deren Ende (`order`,
+        lot-material.css), dort ruht sie und deckt weder die Notiz noch eine
+        Zeile zu.
       */}
       {cart.length > 0 && (
         <div className="korb" role="region" aria-label="Warenkorb">
@@ -772,7 +810,7 @@ export default function OrderView() {
               die Leiste trägt eine eigene Zeichenebene (lot-material.css).
             */}
             <a key={`${cart.length}|${korbZiel}`} href="#anforderung-korb" className="korb-titel">
-              {cart.length} Artikel {korbZiel}
+              <span>{cart.length} Artikel</span> <span className="korb-ziel">{korbZiel}</span>
             </a>
             {/* Ein Zustand der Linie („offen“), mit seinem Zeichen wie in den Listen (E47). */}
             <span className="korb-info stand stand-offen">noch nicht abgeschickt</span>
@@ -792,13 +830,15 @@ export default function OrderView() {
                 /*
                   RÜCKGÄNGIG IN DER MELDUNG (F15): die Liste liegt nur auf
                   diesem Gerät, nichts ist gesendet — sie kommt genau so
-                  zurück. Was inzwischen neu dazukam, bleibt dahinter stehen.
+                  zurück. Was inzwischen neu dazukam, bleibt dahinter stehen
+                  — verglichen wird die Zeile, nicht der Artikel: frei
+                  Getipptes trägt keinen und fiel sonst weg (24.12.2026).
                 */
                 const vorher = cart;
-                setCart([]);
+                korbAendern(() => []);
                 toast.info(vorher.length === 1 ? 'Liste geleert — 1 Artikel' : `Liste geleert — ${vorher.length} Artikel`, {
                   label: 'Rückgängig',
-                  onClick: () => setCart((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.materialId === z.materialId && v.projectNumber === z.projectNumber))]),
+                  onClick: () => korbAendern((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.id === z.id))]),
                 });
               }}
             >
@@ -828,50 +868,47 @@ export default function OrderView() {
       {cart.length > 0 && (
         <Card
           id="anforderung-korb"
-          title={`Anforderung (${cart.length}) — noch nicht abgeschickt`}
+          title="Anforderung"
+          anzahl={cart.length}
+          action={<span className="stand stand-offen text-meta">noch nicht abgeschickt</span>}
           className="border-brand-fixed"
         >
-          <div className="mb-4">
-            <InputField id="onote" label="Notiz für die Projektleitung (optional)"
-              placeholder="z. B. dringend, bis Freitag"
+          <div className="mb-4 grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
+            <InputField id="obis" label="Bis wann? (freiwillig)" type="date" min={todayStr()}
+              value={bisWann} onChange={(e) => setBisWann(e.target.value)} />
+            <InputField id="onote" label="Notiz für die Projektleitung (freiwillig)"
+              placeholder="z. B. Zufahrt nur bis 10 Uhr"
               value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <List>
-            {cart.map((line, i) => (
+            {cart.map((line) => (
               <ListRow
-                key={`${line.materialId}-${i}`}
-                title={
-                  <span>
-                    {line.materialName}{' '}
-                    <span className="text-ink-muted">×{fmtMenge(line.quantity)}{line.einheit ? ` ${line.einheit}` : ''}</span>
-                  </span>
-                }
+                key={line.id}
+                title={<NameUndMenge name={line.materialName} menge={line.quantity} einheit={einheitVon(line)} />}
                 subtitle={
-                  [
-                    line.projectNumber
-                      ? projects.find((p) => p.projectNumber === line.projectNumber)
-                          ?.customerName ?? line.projectNumber
-                      : 'ohne Baustelle',
-                    line.note,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
+                  <Angaben
+                    teile={[
+                      line.projectNumber
+                        ? projects.find((p) => p.projectNumber === line.projectNumber)?.customerName
+                          ?? <Nummer key="nr">{line.projectNumber}</Nummer>
+                        : 'ohne Baustelle',
+                      line.gebrauchtBis && bisText(line.gebrauchtBis),
+                      line.note,
+                    ]}
+                  />
                 }
               >
                 {line.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
                 <IconButton
                   label={`${line.materialName} entfernen`}
                   tone="danger"
-                  onClick={() => setCart((prev) => prev.filter((_, x) => x !== i))}
+                  onClick={() => korbAendern((prev) => prev.filter((l) => l.id !== line.id))}
                 >
                   <Icon name="papierkorb" size={22} />
                 </IconButton>
               </ListRow>
             ))}
           </List>
-          <p className="mt-4 text-meta text-ink-muted">
-            Erst mit „Anforderung abschicken“ geht sie an die Verwaltung.
-          </p>
         </Card>
       )}
       {/*
@@ -890,7 +927,7 @@ export default function OrderView() {
         <List>
           <ListRow
             title="Material zurückgeben"
-            subtitle="Übrig von der Baustelle? Zurück ans Lager — Neues wird gutgeschrieben."
+            subtitle="Übriges zurück ans Lager"
             onOeffnen={() => setRetoureOffen(true)}
             pfeil
           />
@@ -906,7 +943,7 @@ export default function OrderView() {
             Solange er lädt, auch kein Platzhalter — den schöbe die lange Liste ebenso weg (Messung
             11.10.2026: 0,29 am Handy); dass geladen wird, sagt der Katalog selbst. */}
         <Bereit wenn={meineGeladen && !loading} platzhalter={loading ? <></> : undefined} className="space-y-3 lg:space-y-5">
-        <Card title={`${nurAbholbereit ? 'Meine Anforderungen: abholbereit' : 'Meine Anforderungen'}${meineFehler ? '' : ` (${activeOrders.length})`}`} buendig>
+        <Card title={nurAbholbereit ? 'Meine Anforderungen: abholbereit' : 'Meine Anforderungen'} anzahl={meineFehler ? null : activeOrders.length} buendig>
           {meineFehler ? (
             <div className="blatt-einzug pb-4">
               <ErrorState
@@ -916,18 +953,14 @@ export default function OrderView() {
             </div>
           ) : activeOrders.length === 0 ? (
             /* Mit dem Filter aus der Adresse ist „nichts abholbereit“ keine Auskunft über alle (V10: Filterleere ≠ Leere). */
-            <EmptyState>{nurAbholbereit ? 'Gerade ist nichts abholbereit.' : 'Keine offenen Bestellungen.'}</EmptyState>
+            <EmptyState>{nurAbholbereit ? 'Gerade ist nichts abholbereit.' : 'Keine offenen Anforderungen.'}</EmptyState>
           ) : (
             <List>
               {activeOrders.slice(0, meineGezeigt).map((o) => (
                 <ListRow
                   key={o.id}
-                  title={
-                    <span>
-                      {o.materialName} <span className="text-ink-muted">×{mengeText(o)}</span>
-                    </span>
-                  }
-                  subtitle={[o.projectNumber, o.note, beschaffungStand(o)].filter(Boolean).join(' · ')}
+                  title={<NameUndMenge name={o.materialName} menge={o.quantity} einheit={o.einheit} />}
+                  subtitle={<AnforderungZeile nummer={o.projectNumber} tag={o.gebrauchtBis ? bisText(o.gebrauchtBis) : ''} stand={beschaffungStand(o)} notiz={o.note} />}
                   // STAND ZUERST (C7, E89): die ganze Zeile öffnet die Anforderung — dort steht „Eilig“.
                   onOeffnen={() => setFenster(o)}
                   ausgewaehlt={fenster?.id === o.id}
@@ -958,7 +991,7 @@ export default function OrderView() {
 
         {/* Ohne geladene Anforderungen gäbe es hier nur eine zweite Fehlermeldung — die erste reicht. */}
         {!meineFehler && (
-        <Card title={`Erledigt (${doneOrders.length})`} buendig>
+        <Card title="Erledigt" anzahl={doneOrders.length} buendig>
           {doneOrders.length === 0 ? (
             <EmptyState>Noch nichts erledigt.</EmptyState>
           ) : (
@@ -966,21 +999,21 @@ export default function OrderView() {
               {doneOrders.slice(0, erledigtGezeigt).map((o) => (
                 <ListRow
                   key={o.id}
-                  title={
-                    <span>
-                      {o.materialName} <span className="text-ink-muted">×{mengeText(o)}</span>
-                    </span>
+                  title={<NameUndMenge name={o.materialName} menge={o.quantity} einheit={o.einheit} />}
+                  subtitle={
+                    <AnforderungZeile
+                      nummer={o.projectNumber || 'ohne Baustelle'}
+                      // Wann es erledigt wurde — die letzte Änderung ist der Abschluss.
+                      tag={o.updatedAt ? datumKurz(wienerTag(o.updatedAt)) : ''}
+                      stand={
+                        // M7: die Retoure ist gemeldet, gutgeschrieben wird bei der Annahme im Lager.
+                        o.transactionType === 'return' && o.processed === false ? 'wartet auf Annahme im Lager'
+                          // Warum der Lagerbestand gleich blieb (C7, E89).
+                          : o.abgeholtHerkunft === 'haendler' ? 'beim Händler mitgenommen' : ''
+                      }
+                      notiz={o.note}
+                    />
                   }
-                  subtitle={[
-                    o.projectNumber || 'ohne Baustelle',
-                    // Wann es erledigt wurde — die letzte Änderung ist der Abschluss.
-                    o.updatedAt ? datumAusMs(o.updatedAt) : '',
-                    o.note,
-                    // Warum der Lagerbestand gleich blieb (C7, E89).
-                    o.abgeholtHerkunft === 'haendler' ? 'beim Händler mitgenommen' : '',
-                    // M7: die Retoure ist gemeldet, gutgeschrieben wird bei der Annahme im Lager.
-                    o.transactionType === 'return' && o.processed === false ? 'wartet auf Annahme im Lager' : '',
-                  ].filter(Boolean).join(' · ')}
                 >
                   {o.transactionType === 'return' ? (
                     <Marke>Retoure</Marke>
@@ -1054,7 +1087,7 @@ export default function OrderView() {
               const r = await updateOrderStatus(toPickUp.id, 'Erledigt', {
                 von: toPickUp.status,
                 ...(herkunftFragen(toPickUp) ? { herkunft } : {}),
-                ...(teil.art === 'teil' ? { menge: teil.menge } : {}),
+                ...(teil.art === 'teil' ? { menge: teil.menge, erwartet: toPickUp.quantity } : {}),
               });
               if (r.art === 'geaendert') {
                 toast.success(teil.art === 'teil'
@@ -1169,6 +1202,37 @@ export default function OrderView() {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Der Artikel und wie viel davon — die Menge gemessen, mit Einheit (D3-B4).
+ * Ohne Einheit (frei Getipptes, ältere Anforderungen) bleibt das „×“ davor:
+ * „Heizkörperventil DN15 24“ läse sich als Teil des Namens.
+ */
+function NameUndMenge({ name, menge, einheit }: { name: string; menge: number; einheit?: string | null }) {
+  return (
+    <span>
+      {name} <span className="text-ink-muted"><Nummer>{einheit ? '' : '×'}{mengeAnzeige(menge, einheit)}</Nummer></span>
+    </span>
+  );
+}
+
+/** „bis Fr 27.12.“ — bis wann gebraucht. */
+const bisText = (tag: string) => `bis ${tagKurz(tag)}`;
+
+/**
+ * DIE ZWEITE ZEILE EINER EIGENEN ANFORDERUNG (D1-P11): Nummer, Tag und Stand
+ * nebeneinander, die Notiz als eigener Satz darunter — „B-2026-0147 · Wird
+ * morgen früh gebraucht“ las sich, als gehörte beides zusammen.
+ */
+function AnforderungZeile({ nummer, tag, stand, notiz }: { nummer?: string; tag?: string; stand?: string; notiz?: string }) {
+  const istNummer = !!nummer && nummer !== 'ohne Baustelle';
+  return (
+    <>
+      <Angaben teile={[istNummer ? <Nummer key="nr">{nummer}</Nummer> : nummer, tag, stand]} />
+      {notiz && <span className="block">{notiz}</span>}
+    </>
   );
 }
 

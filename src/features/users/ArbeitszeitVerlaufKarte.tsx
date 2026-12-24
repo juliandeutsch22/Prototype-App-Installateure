@@ -3,7 +3,8 @@ import type { AppUser } from '@/types';
 import {
   arbeitszeitAendern, arbeitszeitAenderungEntfernen, urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
 } from '@/lib/db/zeitkonto';
-import { arbeitszeitAm, localDateStr, todayStr, wochenstundenVon, urlaubsanspruchIm, urlaubsJahrVon, type Arbeitszeit } from '@/lib/time';
+import { arbeitszeitAm, fmtStunden, localDateStr, tageWort, todayStr, wochenstundenVon, urlaubsanspruchIm, urlaubsJahrVon, type Arbeitszeit } from '@/lib/time';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -21,18 +22,28 @@ import {
   alsEntwurf, alsProfil, jugendschutzHinweise, tagessollAusEntwurf, tagessollNachTagen, WEEKDAYS, type BenutzerEntwurf,
 } from './benutzerEntwurf';
 
-/** Eine Zeile Arbeitszeit, wie man sie liest: „30 Std · Mo, Di, Mi, Do · Fr 4,5 Std“. */
-function arbeitszeitText(az: Arbeitszeit): string {
+/** Was eine Arbeitszeit ausmacht, in Worten — für die Zeile und für den Satz dieselben Teile. */
+function arbeitszeitTeile(az: Arbeitszeit) {
   const tage = az.workDays && az.workDays.length ? az.workDays : [1, 2, 3, 4, 5];
-  const teile = [
-    `${String(wochenstundenVon(az.weeklyTargetHours)).replace('.', ',')} Std`,
-    WEEKDAYS.filter((d) => tage.includes(d.value)).map((d) => d.label).join(', '),
-  ];
-  if (az.tagessoll && Object.keys(az.tagessoll).length > 0) {
-    teile.push(WEEKDAYS.filter((d) => az.tagessoll?.[String(d.value)] != null)
-      .map((d) => `${d.label} ${String(az.tagessoll![String(d.value)]).replace('.', ',')}`).join(' · '));
-  }
-  return teile.join(' · ');
+  return {
+    woche: `${fmtStunden(wochenstundenVon(az.weeklyTargetHours))} Std`,
+    tage: WEEKDAYS.filter((d) => tage.includes(d.value)).map((d) => d.label).join(', '),
+    /** Nur mit eigenem Tagessoll: „Fr 4,5“. */
+    soll: WEEKDAYS.filter((d) => az.tagessoll?.[String(d.value)] != null)
+      .map((d) => `${d.label} ${fmtStunden(az.tagessoll![String(d.value)])}`),
+  };
+}
+
+/** Die Zeile: „30 Std  Mo, Di, Mi, Do, Fr  Mo 6,5  … Fr 4“. */
+function ArbeitszeitZeile({ az }: { az: Arbeitszeit }) {
+  const { woche, tage, soll } = arbeitszeitTeile(az);
+  return <span><Angaben teile={[<Nummer key="w">{woche}</Nummer>, tage, ...soll.map((s) => <Nummer key={s}>{s}</Nummer>)]} /></span>;
+}
+
+/** Dieselbe Angabe im Satz: „30 Std (Mo, Di, Mi, Do, Fr)“. */
+function arbeitszeitSatz(az: Arbeitszeit): string {
+  const { woche, tage, soll } = arbeitszeitTeile(az);
+  return `${woche} (${soll.length ? soll.join('; ') : tage})`;
 }
 
 /**
@@ -207,6 +218,13 @@ export default function ArbeitszeitVerlaufKarte({
 
   const rueckwirkend = ab && ab < heute;
   const vonAnfang = ab && (verlauf.length > 0 ? ab <= verlauf[0].ab : !person.appStartDate || ab <= person.appStartDate);
+  /*
+    WELCHE ZEILE GILT (D4-T8, Paket 19): dieses Blatt ist die geltende Angabe,
+    die Wochenstunden stehen sonst nirgends mehr. Bei mehreren Zeilen sagt die
+    betroffene es — die Regel wie `arbeitszeitAm` und `urlaubsanspruchIm`.
+  */
+  const giltAb = (verlauf.filter((e) => e.ab <= heute).slice(-1)[0] ?? verlauf[0])?.ab;
+  const giltJahr = (anspruchVerlauf.filter((e) => e.jahr <= laufendesJahr).slice(-1)[0] ?? anspruchVerlauf[0])?.jahr;
   const jahre = Array.from({ length: Math.max(1, laufendesJahr + 3 - startJahr) }, (_, i) => startJahr + i);
 
   return (
@@ -218,12 +236,15 @@ export default function ArbeitszeitVerlaufKarte({
       <h3 className="text-meta font-normal text-ink-muted">Arbeitszeit</h3>
       <List>
         {verlauf.length === 0 ? (
-          <ListRow title={arbeitszeitText(person)} subtitle="seit dem Saldo-Start" />
+          <ListRow title={<ArbeitszeitZeile az={person} />} subtitle="seit dem Saldo-Start" />
         ) : verlauf.map((e, i) => (
           <ListRow
             key={e.ab}
-            title={arbeitszeitText(arbeitszeitAm(person, e.ab))}
-            subtitle={`${i === 0 ? 'von Anfang an' : `ab ${datumAT(e.ab)}`}${e.ab > heute ? ' · kommt noch' : ''}${verlauf[i + 1] ? ` · bis ${datumAT(vortag(verlauf[i + 1].ab))}` : ''}`}
+            title={<ArbeitszeitZeile az={arbeitszeitAm(person, e.ab)} />}
+            subtitle={<Angaben teile={[
+              `${i === 0 ? 'von Anfang an' : `ab ${datumAT(e.ab)}`}${verlauf[i + 1] ? ` bis ${datumAT(vortag(verlauf[i + 1].ab))}` : ''}`,
+              e.ab === giltAb ? verlauf.length > 1 && 'gilt jetzt' : e.ab > heute && 'kommt noch',
+            ]} />}
           >
             {darfAendern && i > 0 && (
               <LoeschenKnopf label={`Arbeitszeit ab ${datumAT(e.ab)} zurücknehmen`} onClick={() => setEntfernen({ art: 'arbeitszeit', ab: e.ab })} />
@@ -235,12 +256,15 @@ export default function ArbeitszeitVerlaufKarte({
       <h3 className="mt-4 text-meta font-normal text-ink-muted">Urlaubstage pro Jahr</h3>
       <List>
         {anspruchVerlauf.length === 0 ? (
-          <ListRow title={`${urlaubsanspruchIm(person, laufendesJahr)} Tage`} subtitle="für jedes Urlaubsjahr" />
+          <ListRow title={<span><Nummer>{tageWort(urlaubsanspruchIm(person, laufendesJahr))}</Nummer></span>} subtitle="für jedes Urlaubsjahr" />
         ) : anspruchVerlauf.map((e, i) => (
           <ListRow
             key={e.jahr}
-            title={`${e.tage} Tage`}
-            subtitle={i === 0 ? 'von Anfang an' : `ab dem Urlaubsjahr ${e.jahr}`}
+            title={<span><Nummer>{tageWort(e.tage)}</Nummer></span>}
+            subtitle={<Angaben teile={[
+              i === 0 ? 'von Anfang an' : `ab dem Urlaubsjahr ${e.jahr}`,
+              e.jahr === giltJahr ? anspruchVerlauf.length > 1 && 'gilt jetzt' : e.jahr > laufendesJahr && 'kommt noch',
+            ]} />}
           >
             {darfAendern && i > 0 && (
               <LoeschenKnopf label={`Anspruch ab ${e.jahr} zurücknehmen`} onClick={() => setEntfernen({ art: 'urlaub', jahr: e.jahr })} />
@@ -286,7 +310,7 @@ export default function ArbeitszeitVerlaufKarte({
               ? 'Berichtigt den Anfang: gilt für alles bis zur nächsten Änderung, auch für Monate, die schon gerechnet sind.'
               : rueckwirkend
                 ? `Rückwirkend: Soll und Saldo ab dem ${datumAT(ab)} rechnen mit der neuen Arbeitszeit.`
-                : `Bis zum ${datumAT(vortag(ab))} bleibt es bei ${arbeitszeitText(arbeitszeitAm(person, vortag(ab)))}.`}
+                : `Bis zum ${datumAT(vortag(ab))} bleibt es bei ${arbeitszeitSatz(arbeitszeitAm(person, vortag(ab)))}.`}
           </p>
           {fehler && <ErrorState message={fehler} />}
           <div className="flex flex-wrap gap-3">
@@ -306,7 +330,7 @@ export default function ArbeitszeitVerlaufKarte({
               {jahre.map((j) => <option key={j} value={String(j)}>{j}</option>)}
             </SelectField>
             <InputField
-              id="ua-tage" label="Urlaubstage pro Jahr" inputMode="numeric" pflicht
+              id="ua-tage" label="Urlaubstage pro Jahr" tastatur="ganz" pflicht
               value={tage} onChange={(e) => setTage(e.target.value)}
             />
           </FormGrid>

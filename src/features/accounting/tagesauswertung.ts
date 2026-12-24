@@ -1,6 +1,7 @@
 import type { AppUser, TimeEntry } from '@/types';
 import {
   calcWorkMin,
+  fmtDauer,
   fmtMin,
   getAustrianHolidayName,
   istGanztagsGutschrift,
@@ -109,9 +110,14 @@ export function tageDerWoche(montag: string): string[] {
   return Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
 }
 
+/** In einem Feld von 40 px zählt jede Ziffer: „8:00“ statt „08:00“. */
+function ohneFuehrendeNull(zeit: string): string {
+  return zeit.replace(/^(-?)0(\d:)/, '$1$2');
+}
+
 /** „8:00“ statt „08:00“ — in einem Feld oder Tooltip zählt jedes Zeichen (wie im Raster). */
 export function kurzeZeit(min: number): string {
-  return fmtMin(min).replace(/^(-?)0(\d:)/, '$1$2');
+  return ohneFuehrendeNull(fmtMin(min));
 }
 
 /**
@@ -237,24 +243,36 @@ export function tagesauswertung({
   });
 }
 
+/** Ein Teil des Tipps; `gemessen` steht sichtbar in Plex Mono (`Nummer`). */
+export interface TippTeil {
+  text: string;
+  gemessen?: boolean;
+}
+
 /**
- * Was beim Darüberfahren steht — und als `aria-label` am Feld (Auftrag
- * 3.3.1): „Mi 07.10. · 07:00–11:30, 12:00–15:30 · 8:00 Std. · Soll 8:00“,
- * bei einem Grenzfall dessen Text dahinter.
+ * Was beim Darüberfahren steht (Auftrag 3.3.1), Teil für Teil: der Tag, seine
+ * Zeiten, die Dauer, das Soll, bei einem Grenzfall dessen Text. Der sichtbare
+ * Tipp setzt daraus Zeilen mit höchstens einem Punkt (`Angaben`), der Name des
+ * Feldes für die Vorlesehilfe eine Zeichenkette (`tippText`).
  */
+export function tippTeile(t: Tageswert): TippTeil[] {
+  const teile: TippTeil[] = [{ text: t.kurz }];
+  if (t.feiertag) teile.push({ text: t.feiertag });
+  if (t.zustand === 'fehlt') teile.push({ text: 'keine Buchung' });
+  if (t.zustand === 'zukunft' && !t.frei) teile.push({ text: t.offen ? 'noch nichts gebucht' : 'keine Buchung' });
+  if (t.zustand === 'frei' && !t.feiertag) teile.push({ text: 'frei' });
+  if (t.zeiten) teile.push({ text: t.zeiten, gemessen: true });
+  else if (t.eintraege.length > 1 && t.istMin > 0) teile.push({ text: `${t.eintraege.length} Buchungen` });
+  if (t.istMin > 0) teile.push({ text: ohneFuehrendeNull(fmtDauer(t.istMin)), gemessen: true });
+  for (const e of t.eintraege) if (e.status !== 'Anwesend') teile.push({ text: artWort(e.status, e.comment) });
+  if (t.sollMin !== null) teile.push({ text: `Soll ${kurzeZeit(t.sollMin)}` });
+  for (const f of t.grenzen) teile.push({ text: grenzText(f).titel });
+  return teile.filter((teil) => teil.text);
+}
+
+/** Dieselben Teile als `aria-label` am Feld: „Mi 07.10. · 07:00–11:30, 12:00–15:30 · 8:00 Std · Soll 8:00“. */
 export function tippText(t: Tageswert): string {
-  const teile: string[] = [t.kurz];
-  if (t.feiertag) teile.push(t.feiertag);
-  if (t.zustand === 'fehlt') teile.push('keine Buchung');
-  if (t.zustand === 'zukunft' && !t.frei) teile.push(t.offen ? 'noch nichts gebucht' : 'keine Buchung');
-  if (t.zustand === 'frei' && !t.feiertag) teile.push('frei');
-  if (t.zeiten) teile.push(t.zeiten);
-  else if (t.eintraege.length > 1 && t.istMin > 0) teile.push(`${t.eintraege.length} Buchungen`);
-  if (t.istMin > 0) teile.push(`${kurzeZeit(t.istMin)} Std.`);
-  for (const e of t.eintraege) if (e.status !== 'Anwesend') teile.push(artWort(e.status, e.comment));
-  if (t.sollMin !== null) teile.push(`Soll ${kurzeZeit(t.sollMin)}`);
-  for (const f of t.grenzen) teile.push(grenzText(f).titel);
-  return teile.filter(Boolean).join(' · ');
+  return tippTeile(t).map((teil) => teil.text).join(' · ');
 }
 
 /** Die Summen über einige Tage (Woche): Gebucht, Soll bisher, Saldo — aus denselben Tageswerten. */

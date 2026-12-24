@@ -75,6 +75,13 @@ const fmtDatum = (iso?: string) =>
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
 const LAEDT = { zustand: 'laedt' } as const;
 
+/** Was der Kunde vom Angebot liest, samt Stand — daran sieht der Mailversand, ob sich etwas geändert hat (G2). */
+const belegInhalt = (q: Quote) => JSON.stringify([
+  q.status, q.quoteNumber, q.customerId, q.customerName, q.address, q.quoteDate, q.validUntil, q.positions,
+  q.discount, q.discountAmount, q.subtotalNetto, q.totalNetto, q.totalVat, q.totalBrutto, q.vatRate, q.notes,
+]);
+const GEAENDERT = 'Das Angebot wurde inzwischen geändert oder versendet. Mit diesem Klick ging nichts hinaus; Betreff und Text sind neu ausgefüllt — bitte prüfen und dann senden.';
+
 export default function AngebotView() {
   const { id } = useParams<{ id: string }>();
   const { user, company, einblick } = useAuth();
@@ -130,7 +137,7 @@ export default function AngebotView() {
    * Schlüssel steht nur in diesem Moment im Klartext da). `nachLink`: der Link
    * hat den Entwurf schon versendet und das Datum geregelt.
    */
-  const [mail, setMail] = useState<{ link?: string; nachLink?: boolean } | null>(null);
+  const [mail, setMail] = useState<{ link?: string; nachLink?: boolean; geaendert?: number } | null>(null);
   /** A12 auch beim Mailversand: ein zurückliegendes Angebotsdatum auf heute (vorgewählt). */
   const [mailDatumHeute, setMailDatumHeute] = useState(true);
   const onlineAnnahme = useModul('angebote.online_annahme');
@@ -896,7 +903,10 @@ export default function AngebotView() {
             if (erzeugt) setVersuch((v) => v + 1);
           }}
           // F16: gleich mit dem Link per Mail — neu geladen wird erst, wenn auch das Mailfenster zu ist.
-          onMailSenden={kunde.zustand === 'bereit' ? (adresse) => {
+          onMailSenden={kunde.zustand === 'bereit' ? async (adresse) => {
+            // Der Link kann Datum und Bindefrist gesetzt haben: Mailtext und PDF nehmen den gespeicherten Stand (G2).
+            const frisch = await getQuote(q.companyId, q.id).catch(() => null);
+            if (frisch) setAngebot({ zustand: 'bereit', daten: frisch });
             setLinkDialog(false);
             setMail({ link: adresse, nachLink: true });
           } : undefined}
@@ -908,7 +918,7 @@ export default function AngebotView() {
         const gilt = neuesDatum ? { ...q, ...neuesDatum } : q;
         return (
           <BelegMailDialog
-            key={q.id}
+            key={`${q.id}-${mail.geaendert ?? 0}`}
             open
             art="angebot"
             belegId={q.id}
@@ -921,19 +931,42 @@ export default function AngebotView() {
               link: mail.link,
             }}
             pdfErzeugen={async () => {
-              if (neuesDatum) await updateQuote(q.id, neuesDatum);
+              /*
+                HINAUS GEHT, WAS GESPEICHERT IST (Dezember 2026, G2). Vorher
+                druckte die Mail den Stand vom Öffnen der Seite; hatte
+                inzwischen jemand Preise geändert, bekam der Kunde ein
+                anderes Angebot als das, das er annimmt. Weicht es ab, geht
+                nichts hinaus: das Fenster füllt sich neu, und der Mensch
+                prüft Betrag und Text.
+              */
+              const frisch = await getQuote(q.companyId, q.id);
+              if (!frisch) throw new Error('Dieses Angebot gibt es nicht mehr.');
+              if (belegInhalt(frisch) !== belegInhalt(q)) {
+                setAngebot({ zustand: 'bereit', daten: frisch });
+                setMail({ ...mail, geaendert: (mail.geaendert ?? 0) + 1 });
+                throw new Error(GEAENDERT);
+              }
+              const quote = neuesDatum ? { ...frisch, ...neuesDatum } : frisch;
+              if (neuesDatum) {
+                await updateQuote(q.id, { ...neuesDatum, stand: frisch.updatedAt });
+                // Scheitert das Senden danach, ist das neue Datum trotzdem gespeichert.
+                setAngebot({ zustand: 'bereit', daten: quote });
+              }
               // Ein Entwurf mit den heutigen Firmendaten — der Versand hält genau diese fest.
-              return angebotPdfBlob({ company: await belegFirma(company, gilt.ausstellerStand), quote: gilt, kunde: kunde.daten });
+              return angebotPdfBlob({ company: await belegFirma(company, quote.ausstellerStand), quote, kunde: kunde.daten });
             }}
             pdfLaden={() => void pdf(gilt)}
-            zusatz={!mail.nachLink && q.status === 'Entwurf' && q.quoteDate && datumAufHeute(q, todayStr()) ? (
-              <Schalter
-                id="angebot-mail-datum-heute"
-                label={<>Angebotsdatum auf heute setzen (statt {datumAT(q.quoteDate)}) — die Bindefrist rückt mit</>}
-                an={mailDatumHeute}
-                onChange={setMailDatumHeute}
-              />
-            ) : undefined}
+            zusatz={<>
+              {mail.geaendert && <Hinweiszeile stufe="warn" role="alert"><p>{GEAENDERT}</p></Hinweiszeile>}
+              {!mail.nachLink && q.status === 'Entwurf' && q.quoteDate && datumAufHeute(q, todayStr()) && (
+                <Schalter
+                  id="angebot-mail-datum-heute"
+                  label={<>Angebotsdatum auf heute setzen (statt {datumAT(q.quoteDate)}) — die Bindefrist rückt mit</>}
+                  an={mailDatumHeute}
+                  onChange={setMailDatumHeute}
+                />
+              )}
+            </>}
             onClose={(gesendet) => {
               setMail(null);
               if (gesendet || mail.nachLink) {

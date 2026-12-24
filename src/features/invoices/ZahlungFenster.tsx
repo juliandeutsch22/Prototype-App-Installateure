@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
 import { deleteZahlung, guthabenUmbuchen, listZahlungen } from '@/lib/db/zahlungen';
 import type { WithId } from '@/lib/db/core';
@@ -12,10 +12,12 @@ import { List, ListRow } from '@/components/ListRow';
 import Schalter from '@/components/Schalter';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import { useToast } from '@/components/Toast';
+import Angaben from '@/components/Angaben';
 import ZahlFeld from '@/components/ZahlFeld';
 import { cent, euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
+import { prozent } from '@/lib/menge';
 import { preisAlsText, zahlOder } from '@/lib/zahl';
 import { zugesagterSkonto } from './skonto';
 import { offenerRuecklass, ruecklassFaelligAm, zahlstand } from './zahlstand';
@@ -63,6 +65,8 @@ export default function ZahlungFenster({
   invoices,
   offeneRechnungen,
   offeneNeuLaden,
+  zahlungsVersuch,
+  neuerZahlungsVersuch,
   umbuchungZiel,
   setUmbuchungZiel,
   umbuchungBetrag,
@@ -91,7 +95,7 @@ export default function ZahlungFenster({
   skontoAngebot: number | null;
   zMahnFeld: boolean;
   zMahnText: string;
-  setZMahnTeil: (text: string) => void;
+  setZMahnTeil: (text: string | null) => void;
   zMahnforderung: number;
   mahnkostenOffen: number;
   mahnkostenBezahlt: number;
@@ -104,6 +108,9 @@ export default function ZahlungFenster({
   invoices: WithId<RechnungsKopf>[];
   offeneRechnungen: WithId<RechnungsKopf>[];
   offeneNeuLaden: () => void;
+  /** Die Kennungen dieser Eingabe — der zweite Versuch bucht damit nicht doppelt (G1, V1). */
+  zahlungsVersuch: MutableRefObject<{ kennungen: string[] }>;
+  neuerZahlungsVersuch: (rechnung: string) => void;
   umbuchungZiel: string;
   setUmbuchungZiel: (id: string) => void;
   umbuchungBetrag: string;
@@ -112,6 +119,33 @@ export default function ZahlungFenster({
   setUmbuchungLaeuft: (laeuft: boolean) => void;
 }) {
   const toast = useToast();
+  /** Trägt der Betrag ein Minus, ist es eine Rücklastschrift — auch von Hand getippt. */
+  const istRueckbuchung = zRichtung === 'eingang' && zBetrag.trim().startsWith('-');
+  /*
+    DIE LETZTE ZAHLUNG ÜBER DIE BANK, mit dem Anteil, der dabei auf Mahnspesen
+    und Zinsen ging — die Bank holt die ganze Überweisung zurück. Skonto,
+    Umbuchung und Bargeld kann sie nicht zurückholen.
+  */
+  const letzterEingang = (() => {
+    const ueberBank = (zahlungen ?? []).filter((z) => z.betrag > 0 && (z.art === 'Mahnkosten'
+      ? z.geldweg !== 'Bar'
+      : z.art === 'Überweisung' || z.art === 'Karte' || z.art === 'Sonstiges'));
+    const tag = ueberBank.reduce((spaet, z) => (z.datum > spaet ? z.datum : spaet), '');
+    const amTag = ueberBank.filter((z) => z.datum === tag);
+    const rechnung = amTag.find((z) => z.art !== 'Mahnkosten')?.betrag ?? 0;
+    const mahnkosten = amTag.find((z) => z.art === 'Mahnkosten')?.betrag ?? 0;
+    return tag ? { betrag: cent(rechnung + mahnkosten), mahnkosten } : null;
+  })();
+  /*
+    DER SKONTO ÜBERLEBT DIE RÜCKLASTSCHRIFT (Dezember 2026, G5). Ob er dann
+    zurückgenommen gehört und in welchem Monat, entscheidet der Betrieb mit
+    seiner Steuerberatung — Senklot löscht ihn nicht. Es sagt nur, dass er
+    noch abgezogen ist; sonst mahnt der Betrieb den kleineren Betrag, ohne es
+    zu merken.
+  */
+  const skontoGebucht = cent((zahlungen ?? []).reduce((summe, z) => summe + (z.art === 'Skonto' ? z.betrag : 0), 0));
+  const skontoTrotzRueckbuchung = skontoGebucht > 0 && (istRueckbuchung || (!!zahlungsStand && zahlstand(zahlungsStand).rest > 0
+    && (zahlungen ?? []).some((z) => z.betrag < 0 && !z.umbuchung && z.art !== 'Mahnkosten')));
   return (
     <>
       {/*
@@ -124,14 +158,9 @@ export default function ZahlungFenster({
       <ConfirmDialog
         open={!!zahlungFuer}
         title={zahlungFuer ? `Zahlungen — ${zahlungFuer.invoiceNumber}` : 'Zahlungen'}
-        message={
-          zahlungFuer
-            ? `${zahlungFuer.customerName} · Rechnungsbetrag ${euro(zahlungFuer.totalBrutto)}`
-              + (zahlstand(zahlungsStand!).guthaben > 0
-                ? ` · Guthaben ${euro(zahlstand(zahlungsStand!).guthaben)}`
-                : ` · offen ${euro(zahlstand(zahlungsStand!).rest)}`)
-            : ''
-        }
+        message={zahlungFuer?.customerName ?? ''}
+        // Die Rückfrage „mehr als offen“ beantwortet kein zweites Enter — dort wird bewusst gedrückt.
+        mitEnter={zUeberschuss?.betrag !== zBetrag}
         confirmLabel={zRichtung === 'rueckzahlung'
           ? 'Rückzahlung buchen'
           : zUeberschuss?.betrag === zBetrag ? 'Als Guthaben buchen' : 'Zahlung eintragen'}
@@ -139,6 +168,29 @@ export default function ZahlungFenster({
         onCancel={() => setZahlungFuer(null)}
         onConfirm={zahlungSpeichern}
       >
+        {/*
+          WORUM ES GEHT, ALS KENNWERTE wie im Rechnungsfenster (D3-P4). „Offen“
+          steht nur da, wenn es vom Rechnungsbetrag abweicht (D3-T7): solange
+          nichts eingegangen ist, sagt das der Satz unter „Bisher eingegangen“ —
+          derselbe Betrag zweimal nebeneinander sagte es nicht.
+        */}
+        {zahlungFuer && zahlungsStand && (() => {
+          const { rest, guthaben } = zahlstand(zahlungsStand);
+          return (
+            <dl className="rechnung-stand mb-3" aria-label="Stand der Rechnung">
+              <div className="rechnung-stand-punkt">
+                <dt className="rechnung-stand-name">Rechnungsbetrag</dt>
+                <dd className="rechnung-stand-betrag">{euro(zahlungFuer.totalBrutto)}</dd>
+              </div>
+              {(guthaben > 0 || rest !== zahlungFuer.totalBrutto) && (
+                <div className="rechnung-stand-punkt">
+                  <dt className="rechnung-stand-name">{guthaben > 0 ? 'Guthaben' : 'Offen'}</dt>
+                  <dd className="rechnung-stand-betrag">{euro(guthaben > 0 ? guthaben : rest)}</dd>
+                </div>
+              )}
+            </dl>
+          );
+        })()}
         {/*
           „SCHON BEZAHLT“ AUS DEM STAND IM DIALOG (Testbericht Runde 6, G22),
           nicht aus dem vom Öffnen: nach dem Löschen von Skonto und Zahlung
@@ -217,6 +269,35 @@ export default function ZahlungFenster({
           />
         </FormGrid>
         {/*
+          DIE RÜCKLASTSCHRIFT OHNE MINUSTASTE (Durchsicht 23.11.2026, aus Paket
+          10). Sie ist ein Eingang mit Minus — und die Zifferntastatur des
+          iPhones hat keines. Der Schalter setzt es; vorgeschlagen ist die
+          letzte Zahlung, denn die Bank bucht sie ganz zurück. Er steht nur da,
+          wo etwas eingegangen ist, das zurückgehen kann.
+        */}
+        {zRichtung === 'eingang' && (letzterEingang || istRueckbuchung) && (
+          <div className="mt-2">
+            <Schalter
+              id="z-rueckbuchung"
+              label="Rücklastschrift: die Bank hat eine Zahlung zurückgeholt"
+              an={istRueckbuchung}
+              onChange={(an) => {
+                setZSkonto(false);
+                setZFehler(null);
+                const rest = zahlungsStand ? zahlstand(zahlungsStand).rest : 0;
+                const zurueck = an && letzterEingang;
+                setZBetrag(zurueck ? `-${preisAlsText(zurueck.betrag)}` : rest > 0 ? preisAlsText(cent(rest)) : '');
+                setZMahnTeil(zurueck && zurueck.mahnkosten > 0 ? `-${preisAlsText(zurueck.mahnkosten)}` : null);
+              }}
+            />
+          </div>
+        )}
+        {zRichtung === 'eingang' && skontoTrotzRueckbuchung && (
+          <p className="mt-2 text-meta text-ink-muted">
+            Der Skonto von {euro(skontoGebucht)} bleibt abgezogen, bis sein Eintrag unten gelöscht wird.
+          </p>
+        )}
+        {/*
           SENKLOT IST KEINE REGISTRIERKASSE. Bar und Karte sind Barumsätze
           (§ 131b BAO); den Beleg dafür erteilt die Kasse des Betriebs. Ohne
           den Satz läge der Schluss nahe, mit dem Eintrag hier sei die
@@ -228,15 +309,16 @@ export default function ZahlungFenster({
             Senklot vermerkt nur die Zahlung.
           </p>
         )}
-        {zahlungFuer && zRichtung === 'eingang' && offenerRuecklass(zahlungFuer) > 0 && (
+        {/* Aus dem Stand im Fenster wie „Offen“ darüber (Dezember 2026, V2) — nicht aus dem vom Öffnen. */}
+        {zahlungsStand && zRichtung === 'eingang' && offenerRuecklass(zahlungsStand) > 0 && (
           <p className="mt-2 text-meta text-ink-muted">
-            Davon {zahlungFuer.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
-            {euro(offenerRuecklass(zahlungFuer))}, fällig am {datumAT(ruecklassFaelligAm(zahlungFuer) ?? '')}.
+            Davon {zahlungsStand.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
+            {euro(offenerRuecklass(zahlungsStand))}, fällig am {datumAT(ruecklassFaelligAm(zahlungsStand) ?? '')}.
           </p>
         )}
         {zahlungFuer?.skontoProzent && zahlungFuer.skontoBis && (
           <p className="mt-2 text-meta text-ink-muted">
-            Zugesagt: {zahlungFuer.skontoProzent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %
+            Zugesagt: {prozent(zahlungFuer.skontoProzent)}{' '}
             Skonto ({euro(zugesagterSkonto(zahlungFuer))}) bei Zahlung bis {datumAT(zahlungFuer.skontoBis)}.
           </p>
         )}
@@ -256,7 +338,8 @@ export default function ZahlungFenster({
               id="z-mahnkosten"
               label="Davon Mahnspesen und Zinsen (€)"
               negativ
-              tastatur="komma"
+              // Zurückgeholte Mahnspesen tragen ein Minus: dann die volle Tastatur, sonst die Ziffern.
+              tastatur={istRueckbuchung ? 'vorzeichen' : 'komma'}
               value={zMahnText}
               onChange={(text) => setZMahnTeil(text)}
             />
@@ -269,8 +352,8 @@ export default function ZahlungFenster({
         )}
         <InfoHint about="der Betrag">
           Vorausgefüllt steht der offene Rest, weil er fast immer stimmt. Bei einer Teilzahlung
-          wird er überschrieben. Ein Guthaben des Kunden wird als Rückzahlung gebucht; ein
-          negativer Eingang ist eine Rücklastschrift. Nach einer Mahnung teilt der Dialog auf:
+          wird er überschrieben. Ein Guthaben des Kunden wird als Rückzahlung gebucht; eine
+          Rücklastschrift ist ein Eingang mit Minus — sie öffnet den Betrag wieder. Nach einer Mahnung teilt der Dialog auf:
           der Rest auf die Rechnung, was darüber hinausgeht bis zu dem, was die letzte Mahnung an
           Mahnspesen und Zinsen gefordert hat, als „Mahnspesen und Zinsen“ — erst was dann noch
           bleibt, ist ein Guthaben.
@@ -301,7 +384,8 @@ export default function ZahlungFenster({
               && r.customerName.trim().toLowerCase() === kunde && zahlstand(r).rest > 0)
             .sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
           return (
-            <div className="mt-4">
+            // Ein eigener Vorgang mit eigenem Knopf: Enter hier trägt nicht die Zahlung darüber ein.
+            <div className="mt-4" onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}>
               <p className="section-label">Mit einer offenen Rechnung verrechnen</p>
               {ziele.length === 0 ? (
                 <p className="text-meta text-ink-muted">
@@ -328,7 +412,7 @@ export default function ZahlungFenster({
                   <InputField
                     id="umbuchung-betrag"
                     label="Betrag"
-                    inputMode="decimal"
+                    tastatur="komma"
                     value={umbuchungBetrag}
                     onChange={(e) => setUmbuchungBetrag(e.target.value)}
                   />
@@ -343,12 +427,21 @@ export default function ZahlungFenster({
                       setUmbuchungLaeuft(true);
                       setZFehler(null);
                       try {
-                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)));
+                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)),
+                          zahlungsVersuch.current.kennungen[0]);
                       } catch (e) {
+                        // Der vorige Versuch ist doch angekommen, mit anderen Angaben: zeigen, bevor neu umgebucht wird.
+                        if ((e as { code?: string }).code === 'SL409') {
+                          await listZahlungen(zahlungsStand.companyId, zahlungsStand.id).then((liste) => {
+                            setZahlungen(liste);
+                            neuerZahlungsVersuch(zahlungsStand.id);
+                          }, () => undefined);
+                        }
                         setZFehler(grundAus(e, 'Das Guthaben konnte nicht umgebucht werden.'));
                         setUmbuchungLaeuft(false);
                         return;
                       }
+                      neuerZahlungsVersuch(zahlungsStand.id);
                       setUmbuchungLaeuft(false);
                       setUmbuchungZiel('');
                       setUmbuchungBetrag('');
@@ -383,15 +476,15 @@ export default function ZahlungFenster({
                   key={z.id}
                   title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
                   subtitle={
-                    <span>
-                      {/* Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher. */}
-                      {datumAT(z.datum)} · {z.art === 'Mahnkosten'
+                    <Angaben teile={[
+                      datumAT(z.datum),
+                      // Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher.
+                      z.art === 'Mahnkosten'
                         ? `Mahnspesen und Zinsen${z.geldweg === 'Bar' ? ', bar' : z.geldweg === 'Karte' ? ', mit Karte' : z.geldweg === 'Sonstiges' ? ', „Sonstiges“' : ''}`
-                        : z.art}
-                      {z.art === 'Umbuchung' ? ' (Löschen nimmt beide Seiten zurück)' : ''}
-                      {z.hinweis ? ` · ${z.hinweis}` : ''}
-                      {z.erfasstVonName ? ` · erfasst von ${z.erfasstVonName}` : ''}
-                    </span>
+                        : z.art === 'Umbuchung' ? 'Umbuchung (Löschen nimmt beide Seiten zurück)' : z.art,
+                      z.hinweis,
+                      z.erfasstVonName ? `erfasst von ${z.erfasstVonName}` : null,
+                    ]} />
                   }
                 >
                   {/*

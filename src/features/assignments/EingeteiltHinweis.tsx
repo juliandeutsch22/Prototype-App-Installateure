@@ -39,14 +39,11 @@ export default function EingeteiltHinweis({ companyId, an, darfPlanen, uid, von,
   if (!an || !tage || tage.length === 0) return null;
   const text = eingeteiltText(tage);
   return (
-    <span className="mt-1 block text-meta text-warning">
-      {vorne ? `${vorne}${text.replace(/^An/, 'an')}` : text}
-      {darfPlanen && (
-        <>
-          {' · '}
-          <Link className="link" to={planAdresse(tage[0])}>Im Plan ansehen</Link>
-        </>
-      )}
+    <span className="mt-1 block text-meta">
+      <span className="pr-2 text-warning">{vorne ? `${vorne}${text.replace(/^An/, 'an')}` : text}</span>
+      {/* 44 px für den Finger über Polster und Gegenrand — die Zeile bleibt so hoch wie ihr Text (V-5). */}
+      {darfPlanen && ' '}
+      {darfPlanen && <Link className="link -my-3 inline-block py-3" to={planAdresse(tage[0])}>Im Plan ansehen</Link>}
     </span>
   );
 }

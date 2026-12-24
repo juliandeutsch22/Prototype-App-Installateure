@@ -40,6 +40,8 @@ export async function grosshaendlerSpeichern(
   companyId: string,
   id: string | null,
   daten: GrosshaendlerDaten,
+  /** Nur beim Anlegen: je geöffnetem Formular eine (siehe `anlegen`). */
+  kennung?: string,
 ): Promise<string> {
   // Leere Felder als NULL: „keine Kundennummer" ist nicht die Kundennummer „".
   const sauber: Record<string, unknown> = {
@@ -52,7 +54,7 @@ export async function grosshaendlerSpeichern(
     await aendern('suppliers', id, sauber);
     return id;
   }
-  return anlegen('suppliers', companyId, { ...sauber, active: true });
+  return anlegen('suppliers', companyId, { ...sauber, active: true }, undefined, kennung);
 }
 
 /**
@@ -126,9 +128,11 @@ export async function ausLagerTeil(
   menge: number,
   rest: 'offen' | 'einkauf',
   supplierId: string | null,
+  /** Die angeforderte Menge, wie die Ansicht sie zeigt — steht dort inzwischen eine andere, wird nichts gebucht. */
+  erwartet: number,
 ): Promise<boolean> {
   const { data, error } = await derClient().rpc('anforderung_aus_lager', {
-    p_id: orderId, p_status: status, p_menge: menge, p_rest: rest, p_supplier: supplierId,
+    p_id: orderId, p_status: status, p_menge: menge, p_rest: rest, p_supplier: supplierId, p_erwartet: erwartet,
   });
   if (error) throw new Error(error.message);
   return (data as { ergebnis?: string } | null)?.ergebnis === 'geaendert';
@@ -221,19 +225,24 @@ export async function geliefert(
 /**
  * TEILLIEFERUNG (M4, 16.11.2026): `menge` einer bestellten Zeile ist da —
  * der Teil wird gebucht, der Rest bleibt bestellt (`einkauf_teillieferung`).
- * Mit der ganzen Menge wie „Geliefert“. `false`: inzwischen schon geliefert
- * oder nicht mehr bestellt.
+ * Mit der ganzen Menge wie „Geliefert“. `false`: inzwischen schon geliefert,
+ * nicht mehr bestellt — oder die Zeile steht nicht mehr auf `erwartet`.
+ *
+ * `erwartet` (Prüfung 24.12.2026): die bestellte Menge, wie die Ansicht sie
+ * zeigt. Eine Teilbuchung ändert nur die Menge der Zeile; ohne diesen
+ * Vergleich buchte ein zweiter Versuch nach verlorener Antwort noch einmal.
  *
  * `mengeArtikel` (M-4, N-M-1): bei einem Posten, dessen Einheit von der
  * seines Artikels abweicht, was davon in der Einheit des Artikels in den
  * Bestand geht; `menge` teilt dann den Posten in seiner eigenen Einheit.
  */
 export async function teillieferung(
-  id: string, menge: number, lieferschein?: string, ortId?: string, mengeArtikel?: number,
+  id: string, menge: number, erwartet: number, lieferschein?: string, ortId?: string, mengeArtikel?: number,
 ): Promise<boolean> {
   const { data, error } = await derClient().rpc('einkauf_teillieferung', {
     p_id: id,
     p_menge: menge,
+    p_erwartet: erwartet,
     ...(lieferschein?.trim() ? { p_lieferschein: lieferschein.trim() } : {}),
     ...(ortId ? { p_ort: ortId } : {}),
     ...(mengeArtikel != null ? { p_menge_artikel: mengeArtikel } : {}),
@@ -415,7 +424,8 @@ export type NeuerLagerPosten = Pick<
   'materialId' | 'materialName' | 'menge' | 'einheit' | 'supplierId' | 'notiz'
 > & { angelegtVonUid: string; angelegtVonName: string };
 
-export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten): Promise<string> {
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten, kennung?: string): Promise<string> {
   return anlegen(POSTEN, companyId, {
     materialId: p.materialId || null,
     materialName: p.materialName.trim(),
@@ -425,7 +435,7 @@ export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten): Prom
     notiz: p.notiz?.trim() || null,
     angelegtVonUid: p.angelegtVonUid,
     angelegtVonName: p.angelegtVonName,
-  });
+  }, undefined, kennung);
 }
 
 /**

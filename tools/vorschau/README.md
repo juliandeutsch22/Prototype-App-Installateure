@@ -98,6 +98,7 @@ Aufnahmen zu ändern; mehrere mit Komma.
 | `fehlertafel` | Fehlertafel im Layout (`/time`, `/accounting`) | eine reine Rechnung der Attrappe wirft beim Zeichnen |
 | `papierkorb` | Papierkorb mit Inhalt (`/settings/papierkorb`) | je ein verworfener Schein und ein Angebot |
 | `rechnungenLesen` | Projektleitung mit „Rechnungen lesen“ (`/invoices`, `rolle=Projektleiter`) | die Freigabe steht am eigenen Konto |
+| `abwesenheiten` | Urlaub und Sonderurlaub mit allem, was warten kann (`/vacations`, `/sonderurlaub`): lange Namen, Zeitausgleich in Tagen und Stunden, Sonderurlaub, Arztbesuch, unbezahlter Urlaub; dazu Krankenstände und ein Betriebsurlaub | `urlaube`, `freistellungen`, `krankmeldungen`, `betriebsurlaube` in `daten.ts` |
 
 Dazu:
 

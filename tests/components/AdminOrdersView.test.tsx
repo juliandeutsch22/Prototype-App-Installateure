@@ -729,6 +729,20 @@ describe('Anforderungen — die Notiz des Monteurs', () => {
     expect(notiz.className).toMatch(/\bblock\b/);
   });
 
+  // D1-C3. GEGENPROBE (gesehen): ohne die Zeile sieht das Lager das Datum nirgends.
+  it('zeigt „Gebraucht bis“ in der Zeile und im Fenster — und ohne Angabe nichts', async () => {
+    anforderungen = [
+      anforderung({ id: 'o1', gebrauchtBis: '2026-12-25', projectNumber: 'B-2026-0001' }),
+      anforderung({ id: 'o2', materialName: 'Dichtung', projectNumber: 'B-2026-0001' }),
+    ];
+    zeige();
+    expect(await screen.findAllByText('Gebraucht bis Fr 25.12.')).toHaveLength(1);
+    await userEvent.click(await screen.findByText(/Kupferrohr 15mm/));
+    const fenster = await screen.findByRole('dialog');
+    expect(within(fenster).getByText('Gebraucht bis')).toBeInTheDocument();
+    expect(within(fenster).getByText('Fr 25.12.')).toBeInTheDocument();
+  });
+
   it('lässt die Zeile weg, wenn es keine Notiz gibt', async () => {
     anforderungen = [anforderung({ id: 'o1' })];
     zeige();
@@ -1016,7 +1030,7 @@ describe('Teilmengen (M5)', () => {
     expect(within(dialog).getByText(/Der Rest — 4 — geht auf die Einkaufsliste/)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText('Großhändler'), 'gh1');
     await userEvent.click(handlung({ name: 'Aus dem Lager' }, dialog));
-    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 6, 'einkauf', 'gh1'));
+    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 6, 'einkauf', 'gh1', 10));
   });
 
   it('auch ohne Abweisung aus dem Fenster der Anforderung — der Rest bleibt offen, wenn gewählt', async () => {
@@ -1032,7 +1046,7 @@ describe('Teilmengen (M5)', () => {
     await userEvent.type(within(dialog).getByLabelText('Aus dem Lager'), '3');
     await userEvent.selectOptions(within(dialog).getByLabelText('Der Rest'), 'offen');
     await userEvent.click(handlung({ name: 'Aus dem Lager' }, dialog));
-    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 3, 'offen', null));
+    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 3, 'offen', null, 10));
   });
 
   it('„Abgeholt“ mit weniger: nur dieser Teil wird gebucht', async () => {
@@ -1048,7 +1062,7 @@ describe('Teilmengen (M5)', () => {
     await userEvent.type(feld, '6');
     expect(within(dialog).getByText(/×6 wird als erledigt gebucht/)).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
-    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', expect.objectContaining({ von: 'Abholbereit', menge: 6 })));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', expect.objectContaining({ von: 'Abholbereit', menge: 6, erwartet: 10 })));
   });
 
   it('Gleichbleiben: die ganze Menge abgeholt — der Aufruf wie bisher, ohne Menge', async () => {

@@ -1,7 +1,7 @@
 import Zeitkorrekturen, { KorrekturAnfordern } from './Zeitkorrekturen';
 import ZeitsitzungPanel from './ZeitsitzungPanel';
 import ArbeitstagKarte from './ArbeitstagKarte';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData } from '@tanstack/react-query';
 import { schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
@@ -18,7 +18,6 @@ import {
   calcWorkMin,
   fmtMin,
   fmtDauer,
-  schultagAngaben,
   calcOverallSaldo,
   dezemberHalbtage,
   getISOWeek,
@@ -62,12 +61,13 @@ import { useModul } from '@/lib/useModule';
 import { KrankmeldungFenster } from '@/features/vacations/Krankmeldungen';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import AntragKnopf, { FreistellungKnopf } from '@/features/time/AntragKnopf';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagKurz, tagLang } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { offeneAngaben } from '@/lib/zeitfelder';
 import { useFeldsatz, useFeldwerte } from './useZeitfelder';
 import ZeitfeldAngaben from './ZeitfeldAngaben';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
-import { datumKurz } from '@/features/termine/terminText';
 import NochNichtGesendet from './NochNichtGesendet';
 import { entwurfAlsEintrag, zeitEntwurfEntfernen, type ZeitEntwurf } from '@/lib/zeitEntwuerfe';
 
@@ -85,6 +85,19 @@ function wochenende(heute: Date): string {
   const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
   d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
   return localDateStr(d);
+}
+
+/** „Unterricht 06:00 Std  Weg 01:00 Std“ — eine Angabe, damit sie neben dem Status in einer Zeile bleibt. */
+function schultag(e: TimeEntry): ReactNode {
+  const teile = [['Unterricht', e.unterrichtMin], ['Weg', e.wegzeitMin]] as const;
+  const da = teile.filter(([, minuten]) => minuten);
+  if (da.length === 0) return null;
+  return da.map(([wort, minuten], i) => (
+    <Fragment key={wort}>
+      {i > 0 && <span className="angaben-abstand"> </span>}
+      {wort} <Nummer>{fmtDauer(minuten!)}</Nummer>
+    </Fragment>
+  ));
 }
 
 /** Schlüssel des Abschnitts „Kommende Wochen" beim Auf- und Zuklappen — keine KW. */
@@ -252,7 +265,7 @@ export default function TimeView() {
         setLoading(false);
       },
       (e) => {
-        setError(e.message);
+        setError(grundAus(e, 'Deine Einträge konnten nicht geladen werden.'));
         setLoading(false);
       },
     );
@@ -622,24 +635,20 @@ export default function TimeView() {
   /** Eine Buchung als Zeile — in den Wochen wie unter „Kommende Wochen". */
   const zeile = (e: WithId<TimeEntry>) => {
     // Sprach-/Stundeneinträge haben keine Start-/Endzeit -> nicht "undefined–undefined" zeigen.
-    const timeLabel =
+    const spanne = e.startTime && e.endTime ? <Nummer>{e.startTime}–{e.endTime}</Nummer> : null;
+    const status = tagesStatusName(e.status, e.comment);
+    const zeitTeile: ReactNode[] =
       e.status === 'Anwesend'
-        ? e.startTime && e.endTime
-          ? `${e.startTime}–${e.endTime}`
-          : null
-        : (e.status === 'Zeitausgleich' || e.status === 'Dienstverhinderung' || e.status === 'Pflegefreistellung')
-            && e.startTime && e.endTime
-          ? `${tagesStatusName(e.status, e.comment)} ${e.startTime}–${e.endTime}`
-          : e.status === 'Berufsschule' && (e.unterrichtMin || e.wegzeitMin)
-            ? [tagesStatusName(e.status, e.comment), ...schultagAngaben(e)].join(' · ')
-            : tagesStatusName(e.status, e.comment);
+        ? [spanne]
+        : e.status === 'Zeitausgleich' || e.status === 'Dienstverhinderung' || e.status === 'Pflegefreistellung'
+          ? [status, spanne]
+          : [status, e.status === 'Berufsschule' && schultag(e)];
     /*
       DER KOMMENTAR NICHT NOCH EINMAL ALS STATUS (Runde 6, G12): ohne Notiz
       trägt die Datenbank „Berufsschule“ als Kommentar ein — die Zeile lautete
       „Berufsschule · Unterricht 06:00 Std · Weg 01:00 Std · Berufsschule“.
     */
-    const kommentar = e.comment?.trim() && e.comment.trim() !== tagesStatusName(e.status, e.comment) ? e.comment : null;
-    const subtitle = [timeLabel, kommentar].filter(Boolean).join(' · ');
+    const kommentar = e.comment?.trim() && e.comment.trim() !== status ? e.comment : null;
     const vomBueroGesperrt = !canEditTime(user.role) && buerobuchungGesperrt(e, entries, geburtsdatum);
     /*
       Bearbeitbar ist genau, was vorher den Knopf „Bearbeiten“ trug: nicht
@@ -670,11 +679,11 @@ export default function TimeView() {
             von“ stehen im Fenster, das ein Tipp auf die Zeile öffnet.
           */
           <>
-            <span>{datumKurz(e.date)}{timeLabel && ` · ${timeLabel}`}</span>
+            <span><Angaben teile={[tagKurz(e.date), ...zeitTeile]} /></span>
             {/*
               KUNDE UND BAUSTELLE IM NAMEN DER ZEILE, wie ab dem Tablet (G3):
               sichtbar stehen sie darunter, ausserhalb des Knopfs — die
-              Vorlesehilfe hörte am Handy nur „Mo, 16.11. · 07:00–16:00
+              Vorlesehilfe hörte am Handy nur „Mo 16.11. 07:00–16:00
               bearbeiten“ und konnte drei Buchungen eines Tages nicht
               unterscheiden. Die sichtbare Zeile darunter ist dafür stumm.
             */}
@@ -686,7 +695,7 @@ export default function TimeView() {
         ) : (
           <>
             <span>
-              {datumAT(e.date)}
+              {tagKurz(e.date)}
               {e.customerName && ` · ${e.customerName}`}
             </span>
             {/*
@@ -722,7 +731,7 @@ export default function TimeView() {
               nichts, was nicht dort steht.
             */}
             {e.status !== 'Anwesend' && <span className="zeit-schraffur schraffur" aria-hidden="true" />}
-            {subtitle}
+            <Angaben teile={[...zeitTeile, kommentar]} />
             {feldsatz.an && (
               <ZeitfeldAngaben
                 definitionen={feldsatz.definitionen}
@@ -759,7 +768,7 @@ export default function TimeView() {
           <Zustand stand="erledigt">Monat abgeschlossen</Zustand>
         ) : e.isBilled ? (
           /* Verrechnet ist abgeschlossen: das Zeichen „erledigt“ mit dem Wort (Planlinie B3). */
-          <Zustand stand="erledigt">verrechnet</Zustand>
+          <Zustand stand="erledigt">Verrechnet</Zustand>
         ) : e.krankmeldungId ? (
           // Ein Tag einer Krankmeldung wird nur über sie
           // geändert — Ende ändern oder löschen.
@@ -877,8 +886,13 @@ export default function TimeView() {
                   : '—'
               }
               hint={
+                /*
+                  NUR SAGEN, WAS BEKANNT IST (D1-T4, N-D1-1): lädt das
+                  Stammdatenblatt nicht, weiß die Seite nicht, ob das Zeitkonto
+                  eingerichtet ist — den Grund nennt dann die Fehlerzeile.
+                */
                 !saldo?.hasConfig
-                  ? 'Kein Startdatum konfiguriert'
+                  ? profilFehler ? undefined : 'Zeitkonto noch nicht eingerichtet'
                   : saldo.daysWithoutEntry > 0
                     ? `${tageWort(saldo.daysWithoutEntry)} ohne Buchung — unvollständig`
                     : 'seit Eintritt'
@@ -899,13 +913,16 @@ export default function TimeView() {
             */}
             {hatZuschlaege(zuschlag) && (
               <Metric
-                label="Zuschlag"
+                // Der Zeitraum am Namen: er sagt, was die Zahl ist (D1-T5) — die Arten darunter, nur die mit Stunden.
+                label={`Zuschlag, ${monate} Monate`}
                 value={fmtMin(zuschlag.gesamtMin)}
                 hint={
-                  `Nacht ${fmtMin(zuschlag.nachtMin)} · Notdienst ${fmtMin(zuschlag.notdienstMin)}` +
-                  (zuschlag.beidesMin > 0 ? ` · ${fmtMin(zuschlag.beidesMin)} beides` : '') +
-                  (zuschlag.dezemberMin > 0 ? ` · 24./31.12. ab 12 Uhr ${fmtMin(zuschlag.dezemberMin)}` : '') +
-                  ` · letzte ${monate} Monate`
+                  <Angaben teile={([
+                    ['Nacht', zuschlag.nachtMin],
+                    ['Notdienst', zuschlag.notdienstMin],
+                    ['davon beides', zuschlag.beidesMin],
+                    ['24./31.12. ab 12 Uhr', zuschlag.dezemberMin],
+                  ] as const).map(([art, minuten]) => minuten > 0 && <>{art} <Nummer>{fmtMin(minuten)}</Nummer></>)} />
                 }
               />
             )}
@@ -1013,7 +1030,7 @@ export default function TimeView() {
             </InfoHint>
             <button
               type="button"
-              className="link text-fliess"
+              className="link -my-3 inline-flex min-h-touch items-center text-fliess"
               aria-expanded={nachtraegeOffen}
               aria-controls="offene-nachtraege"
               onClick={() => setNachtraegeOffen((o) => !o)}
@@ -1026,8 +1043,10 @@ export default function TimeView() {
             {nachtraege.map((n) => (
               <li key={n.schein.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-ink">
-                  {datumAT(n.schein.datum)} · {n.schein.customerName} · Baustelle{' '}
-                  {n.schein.projectNumber} · {fmtDauer(n.minuten)} beim Kunden
+                  <Angaben teile={[
+                    tagKurz(n.schein.datum), n.schein.customerName, <Nummer>{n.schein.projectNumber}</Nummer>,
+                    <><Nummer>{fmtDauer(n.minuten)}</Nummer> beim Kunden</>,
+                  ]} />
                 </span>
                 <Button
                   variant="secondary"
@@ -1066,7 +1085,7 @@ export default function TimeView() {
               {fehlendeTage.map((tag) => (
                 <ListRow
                   key={tag}
-                  title={`${new Date(`${tag}T00:00:00`).toLocaleDateString('de-AT', { weekday: 'long' })}, ${datumAT(tag)}`}
+                  title={tagLang(tag)}
                 >
                   <Button
                     variant="secondary"

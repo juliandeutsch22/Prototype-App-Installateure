@@ -3,6 +3,7 @@ import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import type { AppUser, UrlaubsanspruchAnpassung } from '@/types';
 import { anpassungEntfernen, anspruchAnpassen, listAnpassungen } from '@/lib/db/urlaubsanspruch';
 import { localDateStr, todayStr, urlaubsJahrVon, vorzeichenTage } from '@/lib/time';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -133,14 +134,14 @@ export default function UrlaubsanspruchKarte({
           onRetry={() => setVersuch((v) => v + 1)}
         />
       ) : liste.length === 0 ? (
-        <p className="text-fliess text-ink-muted">Keine Anpassung — es gilt der Jahresanspruch aus den Stammdaten.</p>
+        <p className="text-fliess text-ink-muted">Keine Anpassung — es gelten die Urlaubstage pro Jahr.</p>
       ) : (
         <List>
           {liste.map((a) => (
             <ListRow
               key={a.id}
               title={`Urlaubsjahr ${a.urlaubsjahr}: ${vorzeichenTage(a.tage)}`}
-              subtitle={`${a.grund}${a.angelegtVonName ? ` · ${a.angelegtVonName}` : ''}${a.createdAt ? `, ${datumAT(localDateStr(new Date(a.createdAt)))}` : ''}`}
+              subtitle={<Angaben teile={[a.grund, [a.angelegtVonName, a.createdAt && datumAT(localDateStr(new Date(a.createdAt)))].filter(Boolean).join(', ')]} />}
             >
               <LoeschenKnopf
                 label={`Anpassung für das Urlaubsjahr ${a.urlaubsjahr} entfernen`}
@@ -155,11 +156,11 @@ export default function UrlaubsanspruchKarte({
         <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
           <FormGrid>
             <InputField
-              id="anp-jahr" label="Urlaubsjahr" inputMode="numeric" pflicht
+              id="anp-jahr" label="Urlaubsjahr" tastatur="ganz" pflicht
               value={jahr} onChange={(e) => setJahr(e.target.value)}
             />
             <InputField
-              id="anp-tage" label="Tage (weniger mit Minus)" inputMode="decimal" pflicht
+              id="anp-tage" label="Tage (weniger mit Minus)" tastatur="vorzeichen" pflicht
               placeholder="−6,25" value={tage} onChange={(e) => setTage(e.target.value)}
             />
           </FormGrid>

@@ -43,8 +43,8 @@ export function wartungenDerBaustelle(companyId: string, projectNumber: string):
   return pg.wartungenDerBaustelle(companyId, projectNumber);
 }
 
-export function createWartung(companyId: string, w: NewWartung): Promise<string> {
-  return pg.createWartung(companyId, w);
+export function createWartung(companyId: string, w: NewWartung, kennung?: string): Promise<string> {
+  return pg.createWartung(companyId, w, kennung);
 }
 
 export function updateWartung(id: string, data: Partial<NewWartung>): Promise<void> {

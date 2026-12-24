@@ -109,6 +109,9 @@ export default function VerloreneBuchung() {
                   projectNumber: baustelle,
                   ...(anforderung.is_urgent === true ? { isUrgent: true } : {}),
                   ...(einheit ? { einheit } : {}),
+                  // Notiz und Datum hingen an der Anforderung — ohne sie käme sie ärmer zurück, als sie war.
+                  ...(typeof anforderung.note === 'string' && anforderung.note ? { note: anforderung.note } : {}),
+                  ...(typeof anforderung.gebraucht_bis === 'string' ? { gebrauchtBis: anforderung.gebraucht_bis } : {}),
                 });
                 navigate('/material');
               },
@@ -149,7 +152,8 @@ export default function VerloreneBuchung() {
         toast.wichtig(
           `Eine vorgemerkte Nachricht konnte nicht gesendet werden: ${grund} ` +
             (zurueck
-              ? `${wasZurueck} wieder im Eingabefeld des Gesprächs.${spaeter}${fehlt}`
+              // Nicht „im Eingabefeld“: ist das Gespräch geschlossen, gibt es keines.
+              ? `${wasZurueck} wieder im Gespräch.${spaeter}${fehlt}`
               : 'Bitte im Gespräch nachsehen und neu schreiben.'),
           zurueck ? { label: 'Zum Gespräch', onClick: () => navigate(`/nachrichten/${kanal}`) } : undefined,
         );

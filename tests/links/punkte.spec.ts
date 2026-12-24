@@ -38,15 +38,9 @@ const pfad = (route: string, rolle: string) => `./?pfad=${encodeURIComponent(rou
 
 type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
 /** Termin in Kürze: „Fr, 25.12. · Lieferung (Aviso) · 07:00–09:00“. */
-const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 14, 17, 18)', jeNachTag: true };
-const WIE_ZULETZT: Ausnahme = { muster: /Wie zuletzt buchen\d\d:\d\d–\d\d:\d\d · \d+ min Pause · /, was: 'Knopf „Wie zuletzt buchen“ (Paket 14)' };
+const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 17, 18)', jeNachTag: true };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/': [WIE_ZULETZT],
-  // Bis zu vier Punkte: am 24. und 31.12. kommt „24./31.12. ab 12 Uhr“ dazu, bei Überschneidung „beides“.
-  '/time': [{ muster: /Nacht \d\d:\d\d · Notdienst \d\d:\d\d · .*letzte 3 Monate/, was: 'Zusatz der Kennzahl „Zuschlag“ (Paket 14)' }],
-  '/my-schedule/mein': [TERMIN],
-  '/my-projects': [{ muster: /^B-[\d-]+ · \d\d\.\d\d\.\d{4} · \d+ h kalkuliert/, was: 'Meta-Zeile der Baustelle (Paket 14)' }],
   '/quotes': [{ muster: /^\d\d\.\d\d\.\d{4} · gültig bis \d\d\.\d\d\.\d{4} · /, was: 'Untertitel der Angebotszeile (Paket 18, D2-P5)' }],
   '/eingaenge': [{ muster: / · (Telefon|E-Mail|Hausverwaltung|Versicherung|Persönlich|Sonstige)/, was: 'Untertitel des Eingangs: Ort, Anliegen, Quelle (Paket 18, D2-T3)' }],
   '/wartungen': [{ muster: / · alle \d+ Monate · Termin /, was: 'Untertitel der Wartung mit fünf Angaben (Paket 18, D2-T2)' }],
@@ -56,7 +50,6 @@ const HEUTE: Record<string, Ausnahme[]> = {
   ],
   '/admin-projects/p1': [TERMIN],
   '/_muster': [
-    { muster: /Kostenstelle: [^·]+ · Kilometer Firmenauto/, was: 'freie Zeitfelder, Baustein der Zeitliste (Paket 14)' },
     { muster: /^M-\d+ · \d\d\.\d\d\. – \d\d\.\d\d\. · \d+ Einsatztage?/, was: 'Vorschau des Monats, Baustein der Planung (Paket 17)', jeNachTag: true },
   ],
 };
@@ -138,9 +131,9 @@ test.describe('Punktregel: höchstens ein „·“ je sichtbarer Textzeile', () 
     }
   });
 
-  /* D3-T1: der Dateiname ist eine Auskunft in bloßem Text — ab dem Tablet muss er dastehen. */
-  test('Kontoauszug: der Name der gelesenen Datei steht ab dem Tablet im Seitenkopf', async ({ page }) => {
-    for (const breite of [834, 1440]) {
+  /* D3-T1: der Dateiname ist eine Auskunft — er steht auch am Handy da (Paket 15). */
+  test('Kontoauszug: der Name der gelesenen Datei steht im Seitenkopf, auch am Handy', async ({ page }) => {
+    for (const breite of [375, 834, 1440]) {
       await oeffnen(page, '/invoices/kontoauszug', A, breite);
       await page.locator('input[type=file]').first().setInputFiles('tools/vorschau/beispiele/kontoauszug.csv');
       await expect(page.locator('.seitenkopf-meta')).toHaveText('kontoauszug.csv');

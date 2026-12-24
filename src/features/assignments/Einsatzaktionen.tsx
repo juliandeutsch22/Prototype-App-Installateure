@@ -4,9 +4,12 @@ import KnopfLink from '@/components/KnopfLink';
 import Icon from '@/components/Icon';
 import { AdresseLink, TelefonLink } from '@/components/Kontakt';
 import { useToastWennDa } from '@/components/Toast';
+import { useAuth } from '@/app/AuthContext';
+import { canAccess, zusatzrechte } from '@/app/navigation';
 import { kanalBaustelle } from '@/lib/db/nachrichten';
 import { grundAus } from '@/lib/fehlerGrund';
-import { calcWorkMin, fmtMin } from '@/lib/time';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { calcWorkMin, fmtDauer } from '@/lib/time';
 
 /**
  * WAS MAN AN EINEM EINSATZ TUT — überall in derselben Gestalt (E72, 09.11.2026).
@@ -88,10 +91,12 @@ export function EinsatzKnoepfe({
           }}
           className={`einsatz-wie-zuletzt ${nb(zeitNurBreit)}`}
         >
-          <span className="flex flex-col items-center">
-            <span>Wie zuletzt buchen</span>
-            <span className="text-xs tabular-nums text-ink-muted">
-              {zuletzt.startTime}–{zuletzt.endTime} · {zuletzt.breakDuration} min Pause · {fmtMin(minuten)} Std
+          {/* Von wann bis wann links, was dabei herauskommt rechts (D1-P7) — statt dreier Angaben in einer Punktkette. */}
+          <span className="flex w-full flex-col items-stretch">
+            <span className="text-center">Wie zuletzt buchen</span>
+            <span className="flex justify-between gap-4 text-xs text-ink-muted">
+              <span><Angaben teile={[<Nummer>{zuletzt.startTime}–{zuletzt.endTime}</Nummer>, `${zuletzt.breakDuration} min Pause`]} /></span>
+              <Nummer>{fmtDauer(minuten)}</Nummer>
             </span>
           </span>
         </KnopfLink>
@@ -232,6 +237,19 @@ export function EinsatzWegeleiste({
 export interface EinsatzWege {
   material: boolean;
   nachricht: boolean;
+}
+
+/** Material und Nachricht am Einsatz (E83): dieselbe Prüfung wie die Navigation. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useEinsatzWege(): EinsatzWege {
+  const { user, company, einblick } = useAuth();
+  if (!user) return { material: false, nachricht: false };
+  const zusatz = zusatzrechte(user, company);
+  return {
+    material: canAccess(user.role, '/material', company?.modules, zusatz),
+    // Im Einblick des Supports kein Thread — wie in der Baustellenakte.
+    nachricht: !einblick && canAccess(user.role, '/nachrichten', company?.modules, zusatz),
+  };
 }
 
 /**

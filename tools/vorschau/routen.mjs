@@ -99,6 +99,8 @@ const ZUSATZ = [
   { pfad: '/time', rollen: ['Mitarbeiter'], abfrage: { fall: 'fehlertafel' } },
   { pfad: '/settings/papierkorb', basis: '/settings', rollen: ['Administrator'], abfrage: { fall: 'papierkorb' } },
   { pfad: '/invoices', rollen: ['Projektleiter'], abfrage: { fall: 'rechnungenLesen' } },
+  { pfad: '/vacations', rollen: ['Administrator'], abfrage: { fall: 'abwesenheiten' } },
+  { pfad: '/sonderurlaub', rollen: ['Administrator'], abfrage: { fall: 'abwesenheiten' } },
   { pfad: '/accounting', rollen: ['Administrator'], abfrage: { firma: 'zeitMonatsabschluss' } },
   { pfad: '/invoices', rollen: ['Buchhaltung'], abfrage: { firma: 'rechnungsarten' } },
   { pfad: '/', rollen: ['Administrator'], abfrage: { bestand: 'leer' } },

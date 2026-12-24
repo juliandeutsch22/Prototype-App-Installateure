@@ -66,8 +66,8 @@ export async function reserveProjectNumber(
   }
 }
 
-export function createProject(companyId: string, p: NewProject): Promise<string> {
-  return pg.createProject(companyId, p);
+export function createProject(companyId: string, p: NewProject, kennung?: string): Promise<string> {
+  return pg.createProject(companyId, p, kennung);
 }
 
 /** Was beim Ändern mitgeht — `null` leert Abrechnungsart und Stundenbudget (siehe `pg/projects.ts`). */

@@ -779,5 +779,380 @@
     "ziel": "InputField",
     "seit": "2026-11-29",
     "grund": "Zusammenführen der Pakete 9 und 10: das Feld zeigt ein Auswahlfeld im Formular und heißt jetzt „Baustelle wählen“; das Suchfeld einer Seite zeigt MusterSuche.tsx."
+  },
+  {
+    "datei": "src/features/time/ArbeitstagKarte.tsx",
+    "art": "beschriftung",
+    "text": "Zeitsitzung verwerfen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T7): heißt jetzt „Arbeitstag verwerfen“, dasselbe Blatt."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Anmerkung (freiwillig, keine Diagnose)|Kommentar / Tätigkeiten (wird am Schein vorgeschlagen)|Kommentar / Tätigkeiten",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8): das Feld heißt „Kommentar / Tätigkeiten“; „Wird am Schein vorgeschlagen.“ steht als Satz darunter."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Name des Helfers (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8, D3-B9): dasselbe Feld „Name des Helfers“; freiwillig sind hier alle Felder unter „Weitere Angaben (freiwillig)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Unterricht je Schultag (Std., optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, „(freiwillig)“ statt „(optional)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Weg Schule–Betrieb je Schultag (Std., optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, „(freiwillig)“ statt „(optional)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Zeit einfügen|Krank melden|Urlaub eintragen|Berufsschule eintragen|Zeit buchen",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D2-B4): derselbe Knopf heißt beim Bearbeiten „Speichern“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "knopf",
+    "text": "Wie zuletzt: {…} – {…} · {…} |",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-P7, E-B18): derselbe Knopf; zwischen Zeit und Kunde steht ein Abstand statt des Punkts."
+  },
+  {
+    "datei": "src/features/time/TimeView.tsx",
+    "art": "beschriftung",
+    "text": "Zuschlag",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T5): dieselbe Kennzahl heißt „Zuschlag, 3 Monate“ — der Zeitraum steht am Namen."
+  },
+  {
+    "datei": "src/features/time/TimeView.tsx",
+    "art": "hinweis",
+    "text": "{…}, {…}",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (Paket 10, Datum aus einer Quelle): dieselbe Zeile „Tage ohne Buchung“, der Tag kommt aus `tagLang`."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Einsatz als Helfer (zählt nicht zum Projekt-Budget)",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8): derselbe Schalter „Einsatz als Helfer“; „Zählt nicht zum Projekt-Budget.“ steht als Satz darunter."
+  },
+  {
+    "datei": "src/features/assignments/Einsatzaktionen.tsx",
+    "art": "verweis",
+    "text": "Wie zuletzt buchen {…} – {…} · {…} min Pause · {…} Std",
+    "ziel": "/time",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-P7): derselbe Knopf mit demselben Ziel; Zeiten und Pause stehen links, die Stunden rechts statt einer Punktkette."
+  },
+  {
+    "datei": "src/features/assignments/RuestlisteAbhaken.tsx",
+    "art": "verweis",
+    "text": "Übriges zurückgeben",
+    "ziel": "/material?retoure=1&baustelle={…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T10): derselbe Verweis heißt „Übriges zurück ans Lager“."
+  },
+  {
+    "datei": "src/features/assignments/RuestlisteAbhaken.tsx",
+    "art": "knopf",
+    "text": "weniger anzeigen|und {…} weitere →",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-A15): derselbe Knopf ohne „→“ — er klappt an Ort und Stelle auf."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "beschriftung",
+    "text": "Notiz für die Projektleitung (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, die Beschriftung sagt „(freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "Anforderung ({…}) — noch nicht abgeschickt",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T11): dasselbe Blatt „Anforderung (N)“; „noch nicht abgeschickt“ steht als Zustand rechts im Kopf."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "Erledigt ({…})",
+    "seit": "2026-11-29",
+    "grund": "Paket 14: dasselbe Blatt; die Zahl kommt aus `anzahl` der Karte (E-F1)."
+  },
+  {
+    "datei": "src/features/orders/RetoureFenster.tsx",
+    "art": "beschriftung",
+    "text": "Von welcher Baustelle? (optional)",
+    "ziel": "BaustellenSelect",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, die Beschriftung sagt „(freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "{…}{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 14: dasselbe Blatt „Meine Anforderungen (N)“; die Zahl kommt aus `anzahl` der Karte (E-F1)."
+  },
+  {
+    "datei": "src/features/nachrichten/NeueNachricht.tsx",
+    "art": "knopf",
+    "text": "{…} · {…} |",
+    "seit": "2026-11-29",
+    "grund": "Nummer und Adresse der Baustelle stehen weiter in der Zeile — die Nummer gemessen gesetzt, mit Abstand statt Punkt (D1-A12, E-B18)"
+  },
+  {
+    "datei": "src/features/worksheets/LeistungszeitErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Pause (Minuten, optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Pause (Min.)“ wie in der Zeiterfassung; das Feld ist dasselbe (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/LeistungszeitErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Tätigkeit (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Tätigkeit (freiwillig)“, ein Wort für freiwillige Felder in der ganzen App (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetView.tsx",
+    "art": "blatt",
+    "text": "Zeiten am {…} · {…}",
+    "seit": "2026-11-29",
+    "grund": "heißt „Zeiten“; der Tag steht im Feld darüber, die Summe rechts im Kopf der Karte (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/MaterialErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Freie Zeile (nicht im Lager geführt)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Freie Zeile“; das Feld ist dasselbe, der Platzhalter zeigt, was hineingehört (D1-T13)"
+  },
+  {
+    "datei": "src/features/worksheets/Schrittfolge.tsx",
+    "art": "beschriftung",
+    "text": "{…} ändern",
+    "ziel": "BearbeitenKnopf",
+    "seit": "2026-11-29",
+    "grund": "die ganze Zeile der Zusammenfassung führt in den Schritt; der Vorlesename „… ändern“ ist geblieben (D1-A14)"
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "knopf",
+    "text": "Als CSV herunterladen",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Rechnungsausgangsbuch laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/invoices/BuchhaltungsExport.tsx",
+    "art": "knopf",
+    "text": "Als CSV herunterladen",
+    "seit": "2026-11-29",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Rechnungsausgangsbuch laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "knopf",
+    "text": "Buchungsstapel für BMD",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Buchungsstapel für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/invoices/BuchhaltungsExport.tsx",
+    "art": "knopf",
+    "text": "Buchungsstapel für BMD",
+    "seit": "2026-11-29",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Buchungsstapel für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "knopf",
+    "text": "Zahlungen und Skonto für BMD",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Zahlungen und Skonto für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/invoices/BuchhaltungsExport.tsx",
+    "art": "knopf",
+    "text": "Zahlungen und Skonto für BMD",
+    "seit": "2026-11-29",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Zahlungen und Skonto für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
+    "datei": "src/features/accounting/ArbeitszeitGrenzenKarte.tsx",
+    "art": "beschriftung",
+    "text": "Notiz (optional)|Begründung",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D3-B9): heißt jetzt „Notiz (freiwillig)“ — ein Wort je Sache (woerter.md). Dasselbe Feld."
+  },
+  {
+    "datei": "src/features/accounting/ImDienst.tsx",
+    "art": "blatt",
+    "text": "Heute im Dienst{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dasselbe Blatt; die Zahl dahinter kommt aus `Card.anzahl` und liest sich gleich („Heute im Dienst (3)“)."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Austrittsdatum (letzter Arbeitstag)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum (im Betrieb seit)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Saldo-Startdatum (ab hier rechnet das Zeitkonto)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "blatt",
+    "text": "Arbeitszeit und Urlaub",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-T8): die Werte standen an drei Stellen. Wochenstunden, Arbeitstage und Urlaubstage stehen jetzt einmal im Reiter „Arbeitszeit und Urlaub“, Blatt „Arbeitszeit und Anspruch ab einem Tag“."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "blatt",
+    "text": "Startwerte des Zeitkontos",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-T8): die Werte standen an drei Stellen. Saldo-Startdatum, Start-Saldo und Resturlaub stehen weiter im Reiter „Arbeitszeit und Urlaub“, Blatt „Zeitkonto-Einstellungen“."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "verweis",
+    "text": "Mitarbeiterübersicht öffnen →",
+    "ziel": "/accounting",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: derselbe Verweis; den Pfeil zeichnet der Baustein statt eines Zeichens im Text (woerter.md)."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "blatt",
+    "text": "Geburtsdatum",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "knopf",
+    "text": "Geburtsdatum bearbeiten",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx. Der Name für die Vorlesehilfe ist gleich geblieben."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "knopf",
+    "text": "Speichern",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "beschriftung",
+    "text": "Geburtsdatum",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum (im Betrieb seit)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum|Saldo-Startdatum (ab hier rechnet das Zeitkonto)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Geburtsdatum|Geburtsdatum (für den Jugendschutz)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "blatt",
+    "text": "Benutzer|Benutzer ({…})",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dasselbe Blatt; die Zahl dahinter kommt aus `Card.anzahl` und liest sich gleich („Benutzer (12)“)."
+  },
+  {
+    "datei": "src/features/users/ArbeitszeitVerlaufKarte.tsx",
+    "art": "hinweis",
+    "text": "{…} Tage",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dieselbe Angabe über `tageWort` in Plex Mono („25 Tage“)."
+  },
+  {
+    "datei": "src/features/users/ArbeitszeitVerlaufKarte.tsx",
+    "art": "hinweis",
+    "text": "{…} Tage",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dieselbe Angabe über `tageWort` in Plex Mono („25 Tage“) — die zweite Stelle (Verlauf je Urlaubsjahr)."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "hinweis",
+    "text": "Noch nicht gesendet",
+    "ziel": "ConfirmDialog",
+    "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "hinweis",
+    "text": "Noch nicht gesendet",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
   }
 ]

@@ -350,3 +350,34 @@ describe('Mahnspesen und Verzugszinsen', () => {
     expect(gespeichert).toEqual([{ art: 'anlegen', zweck: 'mahnkosten', ustSatz: null, konto: '4881', steuercode: null }]);
   });
 });
+
+/*
+  PRÜFUNG 24.12.2026: kam nur die Antwort nicht an, stand das Konto schon — und
+  jeder weitere Versuch endete mit „duplicate key value …“. Dieselbe Kennung
+  trifft die Zeile vom ersten Versuch.
+*/
+describe('Speichern noch einmal versuchen', () => {
+  const bank = async () => {
+    zeige();
+    await userEvent.type(await screen.findByLabelText('Mahnspesen und Verzugszinsen (Ertrag)'), '4881');
+  };
+  it('trägt dieselbe Kennung und nennt das fehlende Netz verständlich', async () => {
+    anlegen.mockClear();
+    anlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await bank();
+    await userEvent.click(speichern());
+    expect(await screen.findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(speichern());
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    const [eins, zwei] = anlegen.mock.calls.map((c: unknown[]) => c[3]);
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
+  });
+  it('hat inzwischen jemand anderer das Konto angelegt, steht das da — kein „duplicate key“', async () => {
+    anlegen.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint "buchungskonten_je_zweck"'));
+    await bank();
+    await userEvent.click(speichern());
+    expect(await screen.findByText(/inzwischen schon ein Konto hinterlegt/)).toBeInTheDocument();
+    expect(screen.queryByText(/duplicate key/)).toBeNull();
+  });
+});

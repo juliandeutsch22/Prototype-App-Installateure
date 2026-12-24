@@ -99,4 +99,55 @@ describe('Guthaben umbuchen (V7)', () => {
     const { error } = await anton.client.rpc('guthaben_umbuchen', { p_von: alt, p_auf: neu, p_betrag: 100 });
     expect(error?.code).toBe('42501');
   });
+
+  /*
+    DEZEMBER 2026, V1 — die Antwort geht verloren, umgebucht ist trotzdem.
+    Ohne `20261224017000_guthaben_umbuchen_versuch.sql` bucht der zweite Klick
+    einen Teilbetrag noch einmal.
+  */
+  describe('der zweite Versuch nach einer verlorenen Antwort (V1)', () => {
+    const umbuchungenAuf = async (id: string) => {
+      const { data } = await admin.from('zahlungseingaenge').select('betrag').eq('invoice_id', id).eq('art', 'Umbuchung');
+      return (data ?? []).map((z) => Number(z.betrag));
+    };
+
+    it('bucht einen Teilbetrag mit derselben Kennung nur einmal um', async () => {
+      const alt = await guthaben();
+      const neu = await rechnung();
+      const versuch = crypto.randomUUID();
+      const erste = await guthabenUmbuchen(alt, neu, 300, versuch);
+      expect(await guthabenUmbuchen(alt, neu, 300, versuch)).toBe(erste);
+      expect(await umbuchungenAuf(neu)).toEqual([300]);
+      expect(await stand(alt)).toEqual({ status: 'Storniert', bezahlt: 900 });
+    });
+
+    it('der volle Betrag: Bestätigung statt „0,00 € Guthaben“', async () => {
+      const alt = await guthaben();
+      const neu = await rechnung();
+      const versuch = crypto.randomUUID();
+      await guthabenUmbuchen(alt, neu, 1200, versuch);
+      await expect(guthabenUmbuchen(alt, neu, 1200, versuch)).resolves.toBe(versuch);
+      expect(await stand(neu)).toEqual({ status: 'Bezahlt', bezahlt: 1200 });
+    });
+
+    it('mit anderem Betrag bucht dieselbe Kennung nichts und sagt, was angekommen ist', async () => {
+      const alt = await guthaben();
+      const neu = await rechnung();
+      const versuch = crypto.randomUUID();
+      await guthabenUmbuchen(alt, neu, 300, versuch);
+      await expect(guthabenUmbuchen(alt, neu, 200, versuch))
+        .rejects.toMatchObject({ code: 'SL409', message: expect.stringMatching(/doch angekommen: 300,00 € auf RE-/) });
+      expect(await umbuchungenAuf(neu)).toEqual([300]);
+    });
+
+    it('gleich geblieben: zwei echte Umbuchungen gleicher Höhe, und der Aufruf ohne Kennung', async () => {
+      const alt = await guthaben();
+      const neu = await rechnung();
+      await guthabenUmbuchen(alt, neu, 300, crypto.randomUUID());
+      await guthabenUmbuchen(alt, neu, 300, crypto.randomUUID());
+      const { error } = await buch.client.rpc('guthaben_umbuchen', { p_von: alt, p_auf: neu, p_betrag: 300 });
+      expect(error).toBeNull();
+      expect(await umbuchungenAuf(neu)).toEqual([300, 300, 300]);
+    });
+  });
 });

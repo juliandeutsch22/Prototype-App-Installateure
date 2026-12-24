@@ -1028,3 +1028,36 @@ describe('Der nächste Schritt nach „Baustelle anlegen“ (V4)', () => {
     expect(await waitFor(() => handlung({ name: 'Einsatz planen' }))).toBeInTheDocument();
   });
 });
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Neue Wartung — die Kennung', () => {
+  it('bleibt beim zweiten Versuch und ist nach „Abbrechen“ oder Erfolg eine neue', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    const ausfuellen = async (anlage: string) => {
+      await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+      await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+      await nutzer.type(screen.getByLabelText('Anlage'), anlage);
+      await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
+      await nutzer.click(handlung({ name: 'Speichern' }));
+    };
+    createWartung.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await ausfuellen('Therme');
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(handlung({ name: 'Speichern' })).toBeEnabled());
+    await nutzer.click(handlung({ name: 'Speichern' }));
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByLabelText('Anlage')).toBeNull());
+    await ausfuellen('Boiler');
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(3));
+    const [a, b, c] = createWartung.mock.calls.map((x) => (x as unknown[])[2] as string);
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+  });
+});

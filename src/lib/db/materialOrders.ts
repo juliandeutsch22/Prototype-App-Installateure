@@ -61,8 +61,10 @@ export function createMaterialOrder(
  */
 export async function createMaterialOrderOhneEmpfang(
   companyId: string, order: NewMaterialOrder,
+  /** Die Kennung der Korbzeile — ein zweiter Anlauf legt damit nichts Zweites an. */
+  kennung?: string,
 ): Promise<WriteOutcome> {
-  const { stand } = await pg.createMaterialOrderOhneEmpfang(companyId, order);
+  const { stand } = await pg.createMaterialOrderOhneEmpfang(companyId, order, kennung);
   return stand;
 }
 

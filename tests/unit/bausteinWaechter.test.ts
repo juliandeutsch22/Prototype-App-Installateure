@@ -26,8 +26,7 @@ const soll = (l: Liste) => Object.keys(l).sort();
 const TABELLE = /<table\b(?![^>]*className="tabelle[\s"])[^>]*>/g;
 const TABELLEN: Liste = {
   'src/features/assignments/WochenRaster.tsx ×2': GEWOLLT('Planungsraster mit eigener Klasse, Köpfe 13 px (E97: dichte Raster)'),
-  'src/features/accounting/ProjectSummary.tsx ×1': OFFEN(19, 'V-8'),
-  'src/features/invoices/InvoicesView.tsx ×1': OFFEN(15, 'V-8, D3-3: Positionstabelle mit eigenen Spaltenregeln, G2'),
+  'src/features/invoices/InvoicesView.tsx ×1': GEWOLLT('Positionen einer Rechnung: Eingabefelder in den Zellen, bis 1.199 px gestapelt; Kopf und Beträge in der Rolle, das Polster von `.tabelle` verschöbe die Felder gegen den Kopf (G2)'),
   'src/features/settings/SettingsView.tsx ×1': OFFEN(20, 'V-8: Beispielrechnung'),
 };
 
@@ -35,12 +34,10 @@ const TABELLEN: Liste = {
 const ETIKETT = /<label\b[^>]*className="[^"]*\btext-meta\b[^"]*"/g;
 const ETIKETTEN: Liste = {
   'src/components/Field.tsx ×1': GEWOLLT('der Baustein selbst'),
-  'src/features/invoices/KontoauszugView.tsx ×1': GEWOLLT('Etikett eines Kästchens in der Zeile'),
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
-  'src/features/customers/KundenakteView.tsx ×1': OFFEN(14, 'V-11: „Notiz“'),
-  'src/features/materials/KatalogImport.tsx ×1': OFFEN(14, 'V-11'),
-  'src/features/time/TimeForm.tsx ×1': OFFEN(14, 'V-11, D1-A4: Kennzeichen'),
+  'src/features/customers/KundenakteView.tsx ×1': OFFEN(18, 'V-11: „Notiz“'),
+  'src/features/materials/KatalogImport.tsx ×1': OFFEN(16, 'V-11'),
 };
 
 /* Freie Tailwind-Stufen über der Skala (V-7, V-12): Titel haben Klassen (`titel-karte`, `fenster-titel`, Seitenkopf). */

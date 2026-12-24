@@ -7,6 +7,12 @@
  * gestrichelten Linien. Farben nur aus den Grundwerten (var(--…)).
  */
 @layer components {
+  /*
+    EIN EINSATZ IM BLATT DES TAGES (D1-B1): das Blatt ist bündig, damit die
+    Leiste „Anfordern | Nachricht | Schein“ von Kante zu Kante reicht — der
+    Rest steht mit dem Rand jedes Blatts.
+  */
+  .plan-block { padding: 1rem var(--blatt-rand); }
   /* ── Steuerung über dem Plan: Zeitraum, Titel, Umschalter ─────────────── */
   .planung-steuerung { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
   /*

@@ -65,7 +65,7 @@ describe('Nichts Klebendes deckt die Linie eines Blatts zu (E76)', () => {
 describe('Kalender in ganzen Zellen (E76)', () => {
   it('der Monatskalender: Kopf 48, Wochentage 24, jede Woche 72 px — ohne Linie an Sonntag und letzter Woche', () => {
     const k = q('src/components/MonthCalendar.tsx');
-    expect(k).toContain('className="flex h-12 items-center justify-between border-b border-line px-2"');
+    expect(k).toContain('className="flex h-12 items-center border-b border-line px-1"');
     expect(k).toContain('className="grid h-6 grid-cols-7 border-b border-line bg-surface-2"');
     expect(k).toContain('className="h-[4.5rem] bg-surface-2"');
     expect(k).toContain("relative flex h-[4.5rem] flex-col items-center gap-0.5 border-line pb-2 pt-3 transition-colors ${i % 7 === 6 ? '' : 'border-r'} ${i >= cells.length - 7 ? '' : 'border-b'}");
@@ -167,7 +167,7 @@ describe('Kein Wort über den Rand (E76)', () => {
   });
 
   it('die Baustellennummer im Termin bricht nicht um', () => {
-    expect(q('src/features/termine/TerminListe.tsx')).toContain('{t.ortName} · <span className="nr">{t.projectNumber}</span>');
+    expect(q('src/features/termine/TerminListe.tsx')).toContain('<Nummer>{t.projectNumber}</Nummer>');
   });
 });
 

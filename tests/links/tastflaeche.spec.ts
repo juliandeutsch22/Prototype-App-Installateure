@@ -11,7 +11,7 @@ import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mj
  * ein Tipp trifft (`messungen.mjs`, geprüft in `messskripte.spec.ts`): `label`
  * und Zeile zählen mit, Verdecktes und Abgeschnittenes nicht.
  *
- * Gegenprobe: ohne die Liste rot an „alle ausblenden“, „Im Plan ansehen“ und
+ * Gegenprobe: ohne die Liste rot an „Im Plan ansehen“ und
  * den Kontaktzeilen; am Stand davor zusätzlich am Suchfeld der Listenleiste
  * (40 px, 13 Routen) und am Rückweg der Akten (38 px).
  */
@@ -25,11 +25,8 @@ const GEWOLLT: [RegExp, string][] = [
 ];
 /** Offen — das Paket der Seite berichtigt sie und streicht den Eintrag. */
 const OFFEN: { pfad: string; el: RegExp; paket: string }[] = [ // `pfad` samt Zustand der Vorschau (`?fall=…`)
-  { pfad: '/time', el: /^button\.link "alle ausblenden"/, paket: '14 (V-5): 20 px hoch' },
-  { pfad: '/vacations', el: /^a\.link "Im Plan ansehen"/, paket: '19 (V-5): Muster -my-3 py-3, keine Ausnahme „Fließtext“' },
   { pfad: '/customers', el: /^a\.inline-flex\.min-h-touch/, paket: '18: Kontaktdaten der Zeile, von der Zeilenkürzung abgeschnitten (25 bis 37 px)' },
   { pfad: '/admin-projects', el: /^a\.inline-flex\.min-h-touch/, paket: '18: dieselbe Stelle' },
-  { pfad: '/my-schedule/mein', el: /^a\.inline-flex\.min-h-touch/, paket: '14: Adresse über Telefon, die Flächen überlappen (36 px)' },
   { pfad: '/?fall=faktor-einrichten', el: /^button\.-mx-2\.-my-3.*Authenticator/, paket: '20: „i“ bei der Zwei-Faktor-Einrichtung' },
 ];
 

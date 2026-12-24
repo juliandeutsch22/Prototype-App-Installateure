@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Company, EinkaufPosten, Lagerort, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import {
@@ -43,6 +43,7 @@ import {
   bestellText,
   anmerkungText,
   einkaufsliste,
+  gebrauchtBisText,
   lieferterminText,
   namensSchluessel,
   nichtAlleGetroffen,
@@ -345,7 +346,7 @@ export default function Einkaufsliste({
                         }
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', anmerkungText(z),
+                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
                             ...(z.stornos ?? [])]
                             .filter(Boolean).join(' · ') || undefined
@@ -505,6 +506,7 @@ export default function Einkaufsliste({
                           o.art === 'lager' ? 'fürs Lager' : o.wer,
                           o.art === 'lager' ? o.notiz : o.kommission,
                           o.bestelltAm ? `bestellt ${fmtTag(o.bestelltAm)}` : '',
+                          gebrauchtBisText(o.gebrauchtBis),
                           lieferterminText(o.liefertermin),
                         ].filter(Boolean).join(' · ')}
                       >
@@ -630,10 +632,10 @@ export default function Einkaufsliste({
           await tun(
             f.o.id,
             async () => ((await (f.o.artikelEinheit
-              ? teillieferung(f.o.id, menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
-              : teillieferung(f.o.id, menge, f.schein, ort)))
+              ? teillieferung(f.o.id, menge, f.o.menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
+              : teillieferung(f.o.id, menge, f.o.menge, f.schein, ort)))
               ? undefined
-              : 'Inzwischen von jemand anderem als geliefert gebucht oder storniert'),
+              : 'Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.'),
             w.art === 'teil'
               ? `${fmtMenge(menge)} × ${f.o.bezeichnung} geliefert — der Rest bleibt bestellt`
               : f.o.art === 'lager'
@@ -905,7 +907,11 @@ function LagerPostenFormular({
     };
   }, [companyId, suche, gewaehlt, offen]);
 
+  /** Die Kennung des nächsten Postens: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef(crypto.randomUUID());
+
   function leeren() {
+    kennung.current = crypto.randomUUID();
     setSuche('');
     setTreffer([]);
     setGewaehlt(null);
@@ -967,7 +973,7 @@ function LagerPostenFormular({
         notiz,
         angelegtVonUid: meinUid,
         angelegtVonName: meinName,
-      });
+      }, kennung.current);
       toast.success(`${fmtMenge(zahl)}${einheit.trim() ? ` ${einheit.trim()}` : ''} × ${name} auf der Einkaufsliste`);
       leeren();
       setOffen(false);
@@ -1111,6 +1117,8 @@ function GrosshaendlerPflege({
   const leer = { name: '', customerNumber: '', bestellEmail: '', contactLine: '' };
   const [bearbeitet, setBearbeitet] = useState<string | 'neu' | null>(null);
   const [entwurf, setEntwurf] = useState(leer);
+  /** Trifft beim zweiten Versuch den Eintrag des ersten; jedes Öffnen beginnt neu. */
+  const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -1127,6 +1135,7 @@ function GrosshaendlerPflege({
     );
     setFehler(null);
     setBearbeitet(h ? h.id : 'neu');
+    kennung.current = crypto.randomUUID();
   }
 
   async function speichern() {
@@ -1141,7 +1150,7 @@ function GrosshaendlerPflege({
     setSpeichert(true);
     setFehler(null);
     try {
-      await grosshaendlerSpeichern(companyId, bearbeitet === 'neu' ? null : bearbeitet, entwurf);
+      await grosshaendlerSpeichern(companyId, bearbeitet === 'neu' ? null : bearbeitet, entwurf, kennung.current);
       toast.success('Großhändler gespeichert');
       setBearbeitet(null);
       onGeaendert();

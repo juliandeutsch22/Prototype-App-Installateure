@@ -87,8 +87,8 @@ describe('Für diese Baustelle abgeholt (C2, E89)', () => {
     // Je Artikel eine Zeile, zusammengezählt; der zuletzt abgeholte zuerst.
     const z = b.getAllByRole('listitem').map((x) => x.textContent ?? '');
     expect(z).toHaveLength(2);
-    expect(z[0]).toMatch(/Pressfitting 22.*3 Stk abgeholt.*13\.11\.2026.*beim Händler mitgenommen/);
-    expect(z[1]).toMatch(/Kupferrohr 15mm.*10 m abgeholt.*zuletzt 12\.11\.2026/);
+    expect(z[0]).toMatch(/Pressfitting 22.*3\sStk zuletzt abgeholt Fr 13\.11\..*beim Händler mitgenommen/);
+    expect(z[1]).toMatch(/Kupferrohr 15mm.*10\sm zuletzt abgeholt Do 12\.11\./);
     expect(zeilen()).toBe('');
     await userEvent.click(b.getByRole('button', { name: 'Kupferrohr 15mm auf den Schein' }));
     expect(zeilen()).toBe('10×Kupferrohr 15mm m');
@@ -158,7 +158,7 @@ describe('Für diesen Einsatz eingeladen (V5)', () => {
     ruestlisten = [liste('PR-2026-042')];
     render(<Schein />);
     const b = within((await screen.findByText('Für diesen Einsatz eingeladen')).parentElement as HTMLElement);
-    expect(b.getByText('8 Stk eingeladen · von Tom')).toBeInTheDocument();
+    expect(b.getByText('8 Stk').closest('p')).toHaveTextContent('8 Stk eingeladen von Tom');
     expect(b.queryByText('Kupferrohr 15mm')).toBeNull();
     expect(tagLaden).toHaveBeenCalledWith('perl', '2026-11-13');
     await userEvent.click(b.getByRole('button', { name: 'Pressfitting 22 aus der Rüstliste auf den Schein' }));

@@ -14,3 +14,12 @@ export function menge(n: number, einheit?: string | null): string {
   const e = einheit?.trim();
   return `${BIS_DREI.format(n)}${e ? `\u00a0${e}` : ''}`;
 }
+
+/**
+ * „3 %“, „2,5 %“ — ein Prozentsatz in der Ansicht, höchstens so viele
+ * Nachkommastellen wie angegeben. Ein Rücklass oder Skonto trägt zwei, der
+ * Deckungsbeitrag eine: mehr täuschte eine Genauigkeit vor, die er nicht hat.
+ */
+export function prozent(n: number, stellen = 2): string {
+  return `${new Intl.NumberFormat('de-AT', { maximumFractionDigits: stellen }).format(n)} %`;
+}

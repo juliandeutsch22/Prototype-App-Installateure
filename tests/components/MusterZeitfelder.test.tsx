@@ -23,8 +23,10 @@ describe('Musterseite — freie Zeitfelder', () => {
 
   it('zeigt die Angaben als Text mit „fehlt“ und „Nachpflege“', () => {
     render(<MusterZeitfelder />);
-    expect(screen.getByText('Kostenstelle: Wien · Kilometer Firmenauto: 12,5 km · Material vom Kunden gestellt: Ja')).toBeInTheDocument();
-    expect(screen.getByText('fehlt: Auftragsnummer Hausverwaltung')).toBeInTheDocument();
+    // Zwei Angaben je Zeile, die dritte beginnt eine neue (Punktregel, E-V3).
+    expect(screen.getByText('Kostenstelle: Wien · Kilometer Firmenauto: 12,5 km')).toBeInTheDocument();
+    expect(screen.getByText('Material vom Kunden gestellt: Ja')).toBeInTheDocument();
+    expect(screen.getByText('Fehlt: Auftragsnummer Hausverwaltung')).toBeInTheDocument();
     expect(screen.getByText('Nachpflege: Kostenstelle')).toBeInTheDocument();
   });
 });

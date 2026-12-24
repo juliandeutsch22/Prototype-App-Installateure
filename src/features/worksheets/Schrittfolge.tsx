@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { List, ListRow } from '@/components/ListRow';
 import { SCHRITTE, type Schritt } from './schritte';
-import { BearbeitenKnopf } from '@/components/Symbolknoepfe';
 
 /**
  * Der Handwerksschein als Schrittfolge — Zeiten, Material, Fotos, Unterschrift.
@@ -83,7 +82,7 @@ export interface ZusammenfassungsZeile {
  * Was gleich unterschrieben wird, auf einen Blick — über den Unterschriften.
  *
  * ZUSAMMENGEFASST, NICHT WEGGELASSEN. Die Einzelheiten stehen in ihren
- * Schritten; „Ändern" führt dorthin. Gezeigt wird, was der Kunde vor dem
+ * Schritten; ein Tipp auf die Zeile führt dorthin. Gezeigt wird, was der Kunde vor dem
  * Unterschreiben wissen will: wie viele Stunden, wie viel Material.
  */
 export function Zusammenfassung({
@@ -99,7 +98,11 @@ export function Zusammenfassung({
       {zeilen.map((z) => (
         <ListRow
           key={z.name}
-          title={z.name}
+          // Die ganze Zeile führt hin (D1-A14); vorgelesen bleibt „Zeiten ändern“.
+          title={<>{z.name}<span className="sr-only"> ändern</span></>}
+          onOeffnen={() => onAendern(z.schritt, z.name)}
+          pfeil
+          wert={z.wert}
           subtitle={
             z.unter || z.warnung ? (
               <>
@@ -108,11 +111,7 @@ export function Zusammenfassung({
               </>
             ) : undefined
           }
-        >
-          {z.wert && <span className="font-normal text-ink">{z.wert}</span>}
-          {/* Der Stift wie in jeder Zeile (E74); der Name sagt, welcher Schritt. */}
-          <BearbeitenKnopf label={`${z.name} ändern`} onClick={() => onAendern(z.schritt, z.name)} />
-        </ListRow>
+        />
       ))}
     </List>
   );

@@ -65,14 +65,7 @@ const BELEG = 'Beleg oder Datei für die Kanzlei — die Form ist festgehalten u
 const ANSICHTEN = () => quelldateien('src/app', 'src/components', 'src/features');
 
 const ZAHL_HEUTE: Record<string, number> = {
-  'src/features/costing/nachkalkulationText.ts': 1,
-  'src/features/invoices/InvoicesView.tsx': 2,
-  'src/features/invoices/RechnungDetail.tsx': 2,
-  'src/features/invoices/ZahlungFenster.tsx': 1,
-  'src/features/invoices/ebinterface.ts': 9,
-  'src/features/invoices/konditionen.ts': 1,
   'src/features/materials/datanorm.ts': 1,
-  'src/features/nachrichten/text.ts': 1,
   'src/features/orders/MaterialCatalog.tsx': 3,
   'src/features/orders/lagerartikel.ts': 1,
   'src/features/plattform/BasiszinsZentral.tsx': 1,
@@ -86,13 +79,7 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/settings/LohnregelnKarte.tsx': 4,
   'src/features/settings/SettingsView.tsx': 3,
   'src/features/settings/SicherungView.tsx': 1,
-  'src/features/users/ArbeitszeitVerlaufKarte.tsx': 2,
-  'src/features/users/BenutzerakteView.tsx': 2,
-  'src/features/users/TagessollFelder.tsx': 2,
-  'src/features/users/benutzerEntwurf.ts': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
   'src/features/verlauf/objektVerlaufText.ts': 1,
-  'src/features/worksheets/fotos.ts': 1,
 };
 const ZAHL_BLEIBT: Bleibt = {
   'src/features/accounting/export.ts': [1, BELEG],
@@ -110,9 +97,7 @@ const ZAHL_BLEIBT: Bleibt = {
   'src/features/orders/inventur.ts': [1, 'das Protokoll der Zählung als CSV — Export, die Form bleibt'],
 };
 const TAG_HEUTE: Record<string, number> = {
-  'src/features/accounting/ProjectSummary.tsx': 1,
   'src/features/assignments/MonatsKalender.tsx': 1,
-  'src/features/assignments/MyScheduleView.tsx': 1,
   'src/features/assignments/TagFenster.tsx': 4,
   'src/features/assignments/WochenEintraege.tsx': 1,
   'src/features/assignments/eingeteilt.ts': 2,
@@ -121,19 +106,14 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/planTypen.ts': 2,
   'src/features/assignments/planungKopf.ts': 2,
   'src/features/assignments/wochenTermine.ts': 2,
-  'src/features/nachrichten/text.ts': 3,
   'src/features/orders/Einkaufsliste.tsx': 2,
   'src/features/plattform/PlattformView.tsx': 1,
   'src/features/projects/AkteUeberblick.tsx': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/projects/BetriebsurlaubHinweis.tsx': 1,
-  'src/features/projects/MyProjectsView.tsx': 1,
   'src/features/settings/FirmendatenView.tsx': 1,
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
-  'src/features/time/TimeView.tsx': 1,
-  'src/features/vacations/VacationsView.tsx': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
 };
 const TAG_BLEIBT: Bleibt = {
   'src/components/MonthCalendar.tsx': [1, 'Vorlesename eines Kalendertags, mit ausgeschriebenem Monat („Montag, 23. November“)'],
@@ -147,13 +127,8 @@ const TAG_BLEIBT: Bleibt = {
   'src/features/quotes/angebotPdf.ts': [1, BELEG],
 };
 const DAUER_HEUTE: Record<string, number> = {
-  'src/features/accounting/tagesauswertung.ts': 1,
-  'src/features/assignments/Einsatzaktionen.tsx': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,
   'src/features/projects/abschlussPunkte.ts': 2,
-  'src/features/time/AufteilenDialog.tsx': 1,
-  'src/features/time/TimeForm.tsx': 6,
-  'src/features/vacations/VacationsView.tsx': 6,
 };
 const DAUER_BLEIBT: Bleibt = {
   'src/features/costing/NachkalkulationDetail.tsx': [3, 'Nachkalkulation: Stunden mal Satz, in Dezimalstunden wie die Kalkulation (E-F3)'],
@@ -161,9 +136,6 @@ const DAUER_BLEIBT: Bleibt = {
   'src/features/projects/BaustellenUebersicht.tsx': [3, '„verbleibend“ und „über Budget“: der Abstand zum Budget, in Dezimalstunden wie das Budget (E-F3)'],
 };
 const EURO_HEUTE: Record<string, number> = {
-  'src/features/invoices/InvoicesView.tsx': 3,
-  'src/features/invoices/ebinterface.ts': 2,
-  'src/features/invoices/empfaengerUid.ts': 1,
   'src/features/materials/datanorm.ts': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/settings/KontenrahmenView.tsx': 1,
@@ -178,7 +150,6 @@ const EURO_BLEIBT: Bleibt = {
 const MENGE_HEUTE: Record<string, number> = {
   'src/features/orders/AdminOrdersView.tsx': 7,
   'src/features/orders/Einkaufsliste.tsx': 8,
-  'src/features/orders/OrderView.tsx': 3,
   'src/features/orders/abschlussText.ts': 1,
   'src/features/worksheets/NichtAngekommen.tsx': 1,
   'src/features/worksheets/WorkSheetsListView.tsx': 1,
@@ -188,6 +159,7 @@ const MENGE_BLEIBT: Bleibt = {
   'src/features/invoices/ebinterface.ts': [1, 'eine Rechnung im Satz: „Menge × Einzelpreis ergibt …“'],
   'src/features/materials/datanorm.ts': [1, 'die Zeichentabelle der Großhändler-Datei (CP850), kein Text'],
   'src/features/nachrichten/Gespraech.tsx': [1, 'das Zeichen am Knopf „Anhang entfernen“, keine Menge'],
+  'src/features/orders/OrderView.tsx': [1, 'nur ohne Einheit (frei Getipptes, ältere Anforderungen): „DN15 24“ läse sich als Teil des Namens'],
   'src/features/orders/einkauf.ts': [1, 'die Bestellmail an den Großhändler — wie die Bestellung als PDF'],
   'src/features/plattform/FehlerListe.tsx': [1, 'wie oft ein Fehler auftrat („5×“), keine Menge mit Einheit'],
   'src/features/quotes/PositionenTabelle.tsx': [1, 'eine Rechnung in der Zeile: „2 Stk × € 10,00“'],

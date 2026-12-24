@@ -10,12 +10,39 @@ import Card from '@/components/Card';
 import { FormGrid, InputField } from '@/components/Field';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import InfoHint from '@/components/InfoHint';
+import { ListRow } from '@/components/ListRow';
+import { Segmente } from '@/components/LotBausteine';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { euro } from '@/lib/betrag';
+import { todayStr } from '@/lib/time';
 import { isTopLevel } from '@/lib/permissions';
-import { bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, type Abgezogene } from './bmdExport';
-import { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
+import type { Abgezogene } from './bmdExport';
+import { exportZeitraum, type ExportWahl } from './exportZeitraum';
+
+/** Die Funktionen, die aus dem Zeitraum die Dateien machen — nachgeladen, siehe `exportDateien.ts`. */
+export type ExportBau = typeof import('./exportDateien');
+
+const ZEITRAEUME: readonly { wert: ExportWahl; text: string }[] = [
+  { wert: 'vormonat', text: 'Vormonat' },
+  { wert: 'monat', text: 'Dieser Monat' },
+  { wert: 'quartal', text: 'Quartal' },
+];
+
+/** Eine Datei der Zusammenstellung: wofür sie ist, wie sie heißt, und der Weg dorthin. */
+function DateiZeile({ name, datei, gesperrt, onLaden, zusatz }: {
+  name: string;
+  datei: string;
+  gesperrt: boolean;
+  onLaden: () => void;
+  zusatz?: string;
+}) {
+  return (
+    <ListRow title={name} subtitle={<><span className="export-datei">{datei}</span>{zusatz && <span className="block">{zusatz}</span>}</>}>
+      <Button variant="secondary" disabled={gesperrt} onClick={onLaden} aria-label={`${name} laden`}>Laden</Button>
+    </ListRow>
+  );
+}
 
 /**
  * Das Blatt „Buchhaltungs-Export“, aus der Rechnungsansicht herausgelöst
@@ -35,6 +62,7 @@ export default function BuchhaltungsExport({
   setExportLaeuft,
   exportFehler,
   setExportFehler,
+  exportBau,
   exportZeilen,
   setExportZeilen,
   exportZahlungen,
@@ -57,6 +85,7 @@ export default function BuchhaltungsExport({
   setExportLaeuft: (laeuft: boolean) => void;
   exportFehler: string | null;
   setExportFehler: (fehler: null) => void;
+  exportBau: ExportBau | null;
   exportZeilen: WithId<Invoice>[] | null;
   setExportZeilen: (zeilen: null) => void;
   exportZahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
@@ -70,6 +99,23 @@ export default function BuchhaltungsExport({
   user: CurrentUser | null;
 }) {
   const toast = useToast();
+  const heute = todayStr();
+  /** Die Wahl, deren Tage gerade in den Feldern stehen; bei eigenen Daten keine. */
+  const gewaehlt = ZEITRAEUME.find(({ wert }) => {
+    const { von, bis } = exportZeitraum(wert, heute);
+    return von === exportVon && bis === exportBis;
+  })?.wert ?? '';
+  const zeitraumSetzen = (von: string, bis: string) => {
+    ++exportAnfrage.current;
+    setExportLaeuft(false);
+    setExportFehler(null);
+    setExportVon(von);
+    setExportBis(bis);
+    // Eine Zusammenstellung, die zu einem anderen Zeitraum gehört als der
+    // im Feld, ist die gefährlichste Anzeige von allen.
+    setExportZeilen(null);
+    setExportZahlungen(null);
+  };
   return (
     <Card
       title="Buchhaltungs-Export"
@@ -86,40 +132,17 @@ export default function BuchhaltungsExport({
         'bekommt darunter zusätzlich den fertigen Buchungsstapel für BMD.'
       }
     >
-      <FormGrid>
-        <InputField
-          id="expvon"
-          label="Von"
-          type="date"
-          value={exportVon}
-          onChange={(e) => {
-            ++exportAnfrage.current;
-            setExportLaeuft(false);
-            setExportFehler(null);
-            setExportVon(e.target.value);
-            // Eine Zusammenstellung, die zu einem anderen Zeitraum gehört als der
-            // im Feld, ist die gefährlichste Anzeige von allen.
-            setExportZeilen(null);
-            setExportZahlungen(null);
-          }}
-        />
-        <InputField
-          id="expbis"
-          label="Bis"
-          type="date"
-          value={exportBis}
-          onChange={(e) => {
-            ++exportAnfrage.current;
-            setExportLaeuft(false);
-            setExportFehler(null);
-            setExportBis(e.target.value);
-            // Eine Zusammenstellung, die zu einem anderen Zeitraum gehört als der
-            // im Feld, ist die gefährlichste Anzeige von allen.
-            setExportZeilen(null);
-            setExportZahlungen(null);
-          }}
-        />
-      </FormGrid>
+      <div className="space-y-4">
+        <Segmente name="Zeitraum" werte={ZEITRAEUME} wert={gewaehlt} onChange={(wahl) => {
+          if (!wahl) return;
+          const { von, bis } = exportZeitraum(wahl, heute);
+          zeitraumSetzen(von, bis);
+        }} />
+        <FormGrid>
+          <InputField id="expvon" label="Von" type="date" value={exportVon} onChange={(e) => zeitraumSetzen(e.target.value, exportBis)} />
+          <InputField id="expbis" label="Bis" type="date" value={exportBis} onChange={(e) => zeitraumSetzen(exportVon, e.target.value)} />
+        </FormGrid>
+      </div>
       {/*
         DER ZEITRAUM WIRD GEHOLT, NICHT GEFILTERT.
 
@@ -151,26 +174,31 @@ export default function BuchhaltungsExport({
         )}
       </div>
       {exportFehler && <div className="mt-3"><ErrorState message={exportFehler} /></div>}
-      {exportZeilen !== null && (() => {
+      {exportZeilen !== null && exportBau && (() => {
+        const {
+          bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, buildInvoiceCsv, invoiceCsvFilename,
+        } = exportBau;
         const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher);
         return (
           <>
-            <p className="mt-3 text-fliess text-ink">
-              {e.anzahl} {e.anzahl === 1 ? 'Rechnung' : 'Rechnungen'} · Netto{' '}
-              {euro(e.summeNetto)} · Brutto {euro(e.summeBrutto)}
-            </p>
+            {/* Drei Kennwerte statt einer Punktzeile (D3-P5) — verglichen wird mit dem, was die Kanzlei meldet. */}
+            <dl className="export-zahlen" aria-label="Summen des Zeitraums">
+              <div><dt>{e.anzahl === 1 ? 'Rechnung' : 'Rechnungen'}</dt><dd>{e.anzahl}</dd></div>
+              <div><dt>Netto</dt><dd>{euro(e.summeNetto)}</dd></div>
+              <div><dt>Brutto</dt><dd>{euro(e.summeBrutto)}</dd></div>
+            </dl>
             {/*
               NULL RECHNUNGEN IST EINE AUSSAGE, keine Panne — aber nur, wenn
               dabeisteht, dass wirklich nachgesehen wurde. Genau daran fehlte
               es vorher: eine leere Ausgabe sah aus wie ein leerer Monat.
             */}
             {e.anzahl === 0 && (
-              <p className="mt-1 text-meta text-ink-muted">
-                In diesem Zeitraum wurde keine Rechnung geschrieben. Nachgesehen wurde im
-                gesamten Bestand, nicht nur in der Liste unten.
-                {e.gegenbuchungen > 0 &&
-                  ` Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}
-              </p>
+              <div className="mt-1 text-meta text-ink-muted">
+                <p>Keine Rechnung im Zeitraum — nachgesehen im gesamten Bestand.</p>
+                {e.gegenbuchungen > 0 && (
+                  <p>{`Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}</p>
+                )}
+              </div>
             )}
             {/*
               Eine Luecke im Nummernkreis ist bei jeder Pruefung ein Befund:
@@ -214,17 +242,16 @@ export default function BuchhaltungsExport({
                 </Hinweiszeile>
               </div>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                disabled={e.anzahl === 0 && e.gegenbuchungen === 0}
-                onClick={() => {
+            <ul className="export-dateien">
+              <DateiZeile
+                name="Rechnungsausgangsbuch"
+                datei={invoiceCsvFilename(exportVon, exportBis)}
+                gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0}
+                onLaden={() => {
                   downloadCsv(e.csv, invoiceCsvFilename(exportVon, exportBis));
                   toast.success('Rechnungsausgangsbuch erzeugt');
                 }}
-              >
-                Als CSV herunterladen
-              </Button>
+              />
               {/*
                 DER BUCHUNGSSTAPEL STEHT NEBEN DEM JOURNAL, nicht an seiner
                 Stelle. Beide beantworten verschiedene Fragen, und ein
@@ -251,19 +278,18 @@ export default function BuchhaltungsExport({
                   : null;
                 return (
                   <>
-                    <Button
-                      variant="secondary"
+                    <DateiZeile
+                      name="Buchungsstapel für BMD"
+                      datei={bmdCsvFilename(exportVon, exportBis)}
                       /* `fehlend` ist heute schon an den leeren Zeilen ablesbar —
                          die Bedingung steht trotzdem da, weil sie die Absicht
                          benennt und nicht auf eine Zusicherung von anderswo baut. */
-                      disabled={b.fehlend.length > 0 || b.zeilen.length === 0}
-                      onClick={() => {
+                      gesperrt={b.fehlend.length > 0 || b.zeilen.length === 0}
+                      onLaden={() => {
                         downloadCsv(b.csv, bmdCsvFilename(exportVon, exportBis));
                         toast.success(`Buchungsstapel erzeugt — ${b.zeilen.length} Zeilen`);
                       }}
-                    >
-                      Buchungsstapel für BMD
-                    </Button>
+                    />
                     <InfoHint about="der Buchungsstapel">
                       Soll- und Habenkonto je Vorgang, brutto mit Steuercode — so, wie BMD es
                       einliest. Anzahlungen gehen auf das Konto der erhaltenen Anzahlungen ihrer
@@ -274,16 +300,16 @@ export default function BuchhaltungsExport({
                     </InfoHint>
                     {zs && (
                       <>
-                        <Button
-                          variant="secondary"
-                          disabled={zs.fehlend.length > 0 || zs.zeilen.length === 0}
-                          onClick={() => {
+                        <DateiZeile
+                          name="Zahlungen und Skonto für BMD"
+                          datei={bmdZahlungenFilename(exportVon, exportBis)}
+                          zusatz={zs.fehlend.length === 0 && zs.zeilen.length === 0 ? 'Im Zeitraum gibt es keine Zahlungen.' : undefined}
+                          gesperrt={zs.fehlend.length > 0 || zs.zeilen.length === 0}
+                          onLaden={() => {
                             downloadCsv(zs.csv, bmdZahlungenFilename(exportVon, exportBis));
                             toast.success(`Zahlungsstapel erzeugt — ${zs.zeilen.length} Zeilen`);
                           }}
-                        >
-                          Zahlungen und Skonto für BMD
-                        </Button>
+                        />
                         <InfoHint about="der Zahlungsstapel">
                           Zahlungseingänge (Geldkonto an Debitoren — Bank, Kassa oder Verrechnungskonto,
                           je nach Zahlungsart), Rückzahlungen (Debitoren an das Geldkonto) und
@@ -292,18 +318,15 @@ export default function BuchhaltungsExport({
                           wenn die Kanzlei die Zahlungen nicht selbst aus dem Kontoauszug bucht</strong> —
                           sonst stehen sie doppelt in den Büchern.
                         </InfoHint>
-                        {zs.fehlend.length === 0 && zs.zeilen.length === 0 && (
-                          <span className="basis-full text-meta text-ink-muted">Im Zeitraum gibt es keine Zahlungen.</span>
-                        )}
                       </>
                     )}
-                    <p className="basis-full text-meta text-ink-muted">
-                      Beide BMD-Stapel sind vorgebaut: Das endgültige Format legt die Kanzlei nach ihrem
+                    <InfoHint about="die BMD-Stapel">
+                      Beide Stapel sind vorgebaut: Das endgültige Format legt die Kanzlei nach ihrem
                       Importtest fest. Die letzte Spalte trägt die Kundennummer, ohne sie das
                       Sammelkonto der Debitoren.
-                    </p>
+                    </InfoHint>
                     {zs && zs.fehlend.length > 0 && (
-                      <div className="mt-2 basis-full">
+                      <li className="export-hinweis">
                         <Hinweiszeile stufe="warn">
                           <p>
                             <strong>Für den Zahlungsstapel fehlt:</strong> {zs.fehlend.join('; ')}.
@@ -323,10 +346,10 @@ export default function BuchhaltungsExport({
                             ; bis dahin entsteht keine Datei.
                           </p>
                         </Hinweiszeile>
-                      </div>
+                      </li>
                     )}
                     {b.fehlend.length > 0 && (
-                      <div className="mt-2 basis-full">
+                      <li className="export-hinweis">
                         <Hinweiszeile stufe="warn">
                           <p>
                             <strong>Im Kontenrahmen fehlt:</strong> {b.fehlend.join('; ')}. Bis
@@ -334,12 +357,12 @@ export default function BuchhaltungsExport({
                             sich fehlerfrei und bucht einen zu niedrigen Umsatz.
                           </p>
                         </Hinweiszeile>
-                      </div>
+                      </li>
                     )}
                   </>
                 );
               })()}
-            </div>
+            </ul>
           </>
         );
       })()}

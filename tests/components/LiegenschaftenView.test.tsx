@@ -118,8 +118,23 @@ describe('Anlegen', () => {
     await nutzerEv.click(screen.getByRole('button', { name: 'Liegenschaft anlegen' }));
     await waitFor(() => expect(liegenschaftAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({
       bezeichnung: 'WHA Hauptstraße 12', strasse: 'Hauptstraße 12', land: 'AT',
-    })));
+    }), expect.any(String)));
     expect(await screen.findByTestId('adresse')).toHaveTextContent('/liegenschaften/neu-id');
+  });
+
+  it('kam die Antwort nicht an, trägt der zweite Versuch dieselbe Kennung (24.12.2026)', async () => {
+    const nutzerEv = userEvent.setup();
+    liegenschaftAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    await nutzerEv.click(await screen.findByRole('button', { name: 'Neue Liegenschaft' }));
+    await nutzerEv.type(screen.getByLabelText(/^Bezeichnung/), 'WHA');
+    await nutzerEv.click(screen.getByRole('button', { name: 'Liegenschaft anlegen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+    await nutzerEv.click(screen.getByRole('button', { name: 'Liegenschaft anlegen' }));
+    await waitFor(() => expect(liegenschaftAnlegen).toHaveBeenCalledTimes(2));
+    const [eins, zwei] = (liegenschaftAnlegen.mock.calls as unknown[][]).map((c) => c[2]);
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
   });
 
   it('ohne das Recht „Kunden pflegen“ und im Supporteinblick kein Knopf', async () => {

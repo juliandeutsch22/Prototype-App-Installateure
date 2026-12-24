@@ -1200,9 +1200,6 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 - **Welche Tastatur ein Feld öffnet und ob nach dem Tippen eine Fläche stehen bleibt, prüft hier nur
   der Quelltext.** Grund: Gerät — die Tastatur und das Verhalten nach der Berührung zeigen erst iPhone
   und iPad.
-- **Eine Rücklastschrift lässt sich am iPhone im Zahlungsdialog nicht als Minusbetrag eintippen.**
-  Bestand schon vorher. Grund: Entscheidung steht an — die volle Tastatur kostete einen Tipp mehr bei
-  jeder Zahlung; Paket 15 baut den Dialog und löst es dort.
 
 ### Neu mit der Prüfung vom 24.12.2026 und Paket 13
 
@@ -1211,6 +1208,42 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 - **Bestehende Anträge mit falschem Namen oder falschen Tagen werden nicht berichtigt.** Grund: Altdaten.
 - **Ziehen zum Aktualisieren gibt es nicht in Fenstern mit Eingabefeld und nicht in Blättern am
   Handy.** Grund: Datenverlust; am Handy schließt derselbe Zug das Blatt.
+
+### Neu mit den Paketen 14, 15 und 19 und den Funden zu Schein, Material und Geld (24.12.2026)
+
+- **Unterschriften und der Name des Unterzeichners überstehen das Schließen der App nicht.** Grund:
+  rechtlich, Datenschutz — eine Unterschrift gilt dem Inhalt, der beim Zeichnen dastand, und gehört
+  nicht unverschlüsselt in den lokalen Speicher.
+- **Ein begonnener, nicht gespeicherter Schein geht beim Abmelden verloren**, auch wenn der Betrieb oder
+  ein anderes Gerät die Anmeldung beendet; dort gibt es keine Rückfrage. Grund: Datenschutz — auf dem
+  geteilten Tablet darf ihn niemand anderer finden.
+- **Die Zurück-Taste des Browsers fragt am begonnenen Schein nicht nach.** Grund: Gerät — abfangen
+  lassen sich nur Links und das Schließen. Notiz, Material und Zeiten sind trotzdem noch da.
+- **Ein Foto, das der Speicher dauerhaft mit einer Störung beantwortet, hält das Fach auf.** Grund:
+  fachlich — lieber warten als verwerfen, wie bei Buchungen.
+- **Eine eingeladene Position der Rüstliste lässt sich nicht ändern oder wegnehmen.** Grund: fachlich —
+  das Material ist abgebucht und zählt für Rechnung und Retoure; zurück geht es über den Haken am
+  selben Tag oder über die Retoure.
+- **Material, das vor dem 24.12.2026 beim Ändern oder Auflösen einer Rüstliste verschwunden ist, stellt
+  Senklot nicht wieder her.** Grund: Altdaten.
+- **Bricht das Hochladen eines Baustellendokuments ohne Antwort ab und versucht es niemand noch einmal,
+  kann eine Datei ohne Eintrag im Speicher bleiben.** Grund: technisch bei jemand anderem — ohne Antwort
+  des Servers lässt sich nicht sagen, ob der Eintrag steht; löschte die App die Datei, ließe sich ein
+  gespeicherter Plan nicht mehr öffnen.
+- **„Bis wann?“ ist eine Angabe, keine Zusage: die App mahnt nicht, wenn der Tag verstreicht.** Grund:
+  fachlich — was das Lager zuerst holt, entscheidet der Betrieb.
+- **Nach einer Rücklastschrift nimmt Senklot einen gebuchten Skonto nicht selbst zurück; es sagt, dass
+  er noch abgezogen ist.** Grund: liegt bei der Steuerberatung (Monat und Berichtigung der Umsatzsteuer).
+- **Eine uneinbringliche Forderung lässt sich nicht ausbuchen.** Grund: liegt bei Steuerberatung und
+  Kanzlei (Beleg, Zeitpunkt, Umsatzsteuer).
+- **Ändert jemand ein Angebot in den Sekunden zwischen der letzten Prüfung und dem Versand der Mail,
+  geht der eben geprüfte Stand hinaus.** Grund: technisch bei jemand anderem — der Mailserver lässt sich
+  nicht mit der Datenbank in einem Zug abschließen.
+- **Ob das Startpasswort weitergegeben ist, zeigt die Benutzerakte nicht.** Grund: liegt bei der
+  Anmeldeverwaltung — eine Behauptung darüber wäre geraten.
+
+**Entfallen:** „Eine Rücklastschrift lässt sich am iPhone nicht als Minusbetrag eintippen“ — Paket 15 hat
+dafür den Schalter.
 
 ### Mit Stufe A entfallen
 

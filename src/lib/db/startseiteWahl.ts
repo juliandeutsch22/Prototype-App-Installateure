@@ -1,5 +1,5 @@
 import { derClient } from './pg/kern';
-import type { StartWahl } from '@/features/dashboard/start/einrichtung';
+import type { StartWahl } from '@/features/dashboard/start/bereiche';
 
 /**
  * Die eigene Einrichtung der Startseite (E68) — `startseite_wahl`, nur die

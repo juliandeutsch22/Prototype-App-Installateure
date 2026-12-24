@@ -3,6 +3,8 @@
  * es sich prüfen lässt.
  */
 import type { KanalArt } from '@/lib/db/nachrichten';
+import { datumAT, datumKurz, tagKurz, tagLang } from '@/lib/datum';
+import { menge } from '@/lib/menge';
 
 const WIEN = 'Europe/Vienna';
 
@@ -10,23 +12,34 @@ function tag(d: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: WIEN }).format(d);
 }
 
+/** Wie viele Kalendertage der Tag `t` in Wien zurückliegt — 0 heute, 1 gestern. */
+function tageSeit(t: string, jetzt: Date): number {
+  return (Date.parse(`${tag(jetzt)}T00:00:00Z`) - Date.parse(`${t}T00:00:00Z`)) / 86_400_000;
+}
+
 /**
  * „09:41“ heute, „gestern 18:02“, „Mo 07:15“ in dieser Woche, sonst
  * „05.11.2026 07:15“ — in Wiener Zeit, wie überall in der App.
  */
 export function zeitText(iso: string, jetzt: Date = new Date()): string {
-  const d = new Date(iso);
-  const uhr = d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: WIEN });
-  const heute = tag(jetzt);
-  const gestern = tag(new Date(jetzt.getTime() - 86_400_000));
-  const t = tag(d);
-  if (t === heute) return uhr;
-  if (t === gestern) return `gestern ${uhr}`;
-  const tage = (Date.parse(`${heute}T00:00:00Z`) - Date.parse(`${t}T00:00:00Z`)) / 86_400_000;
-  if (tage > 0 && tage < 7) {
-    return `${d.toLocaleDateString('de-AT', { weekday: 'short', timeZone: WIEN }).replace('.', '')} ${uhr}`;
-  }
-  return `${d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: WIEN })} ${uhr}`;
+  const t = tagVon(iso);
+  const tage = tageSeit(t, jetzt);
+  const vorsatz = tage === 0 ? '' : tage === 1 ? 'gestern ' : tage > 1 && tage < 7 ? `${tagKurz(t).slice(0, 2)} ` : `${datumAT(t)} `;
+  return `${vorsatz}${uhrText(iso)}`;
+}
+
+/**
+ * KURZ IM POSTFACH (D1-I14, D1-T21, Durchsicht 23.11.2026): „13:42“ heute,
+ * „gestern“, „Mo“ in dieser Woche, sonst „09.11.“. Mit „09.11.2026 13:42“
+ * blieb dem Namen des Gesprächs am Handy weniger als die halbe Zeile.
+ * Vorgelesen wird weiter alles (`zeitText`); im Gespräch steht der volle Tag.
+ */
+export function zeitKurz(iso: string, jetzt: Date = new Date()): string {
+  const t = tagVon(iso);
+  const tage = tageSeit(t, jetzt);
+  if (tage === 0) return uhrText(iso);
+  if (tage === 1) return 'gestern';
+  return tage > 1 && tage < 7 ? tagKurz(t).slice(0, 2) : datumKurz(t, jetzt.getTime());
 }
 
 /** „09:41“ — die Uhrzeit an der Nachricht; den Tag nennt der Trenner darüber. */
@@ -39,19 +52,21 @@ export function tagVon(iso: string): string {
   return tag(new Date(iso));
 }
 
-/**
- * Der Trenner im Verlauf: „Heute“, „Gestern“, sonst „Mittwoch, 5. November“
- * — mit Jahr, wenn es nicht das laufende ist.
- */
+/** Der Trenner im Verlauf: „Heute“, „Gestern“, sonst „Mittwoch, 05.11.“ — mit Jahr, wenn es nicht das laufende ist. */
 export function tagText(iso: string, jetzt: Date = new Date()): string {
-  const d = new Date(iso);
-  const t = tag(d);
-  if (t === tag(jetzt)) return 'Heute';
-  if (t === tag(new Date(jetzt.getTime() - 86_400_000))) return 'Gestern';
-  const mitJahr = t.slice(0, 4) !== tag(jetzt).slice(0, 4);
-  return d.toLocaleDateString('de-AT', {
-    weekday: 'long', day: 'numeric', month: 'long', ...(mitJahr ? { year: 'numeric' } : {}), timeZone: WIEN,
-  });
+  const t = tagVon(iso);
+  const tage = tageSeit(t, jetzt);
+  return tage === 0 ? 'Heute' : tage === 1 ? 'Gestern' : tagLang(t, jetzt.getTime());
+}
+
+/**
+ * NUMMER UND NAME EINES BAUSTELLEN-GESPRÄCHS (D1-P13). Der Server schickt
+ * „Nummer · Bezeichnung · Kunde“ als einen Text. In Zeile und Kopf ist der
+ * Name der Titel; die Nummer steht klein darunter.
+ */
+export function titelTeile(k: { art: KanalArt; titel: string }): { nummer: string | null; name: string } {
+  const punkt = k.art === 'baustelle' ? k.titel.indexOf(' · ') : -1;
+  return punkt < 0 ? { nummer: null, name: k.titel } : { nummer: k.titel.slice(0, punkt), name: k.titel.slice(punkt + 3) };
 }
 
 /**
@@ -73,7 +88,7 @@ export function kuerzel(name: string): string {
 /** „830 KB“, „2,4 MB“ */
 export function groesseText(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  return `${menge(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MB`;
 }
 
 export const ART_TEXT: Record<KanalArt, string> = {

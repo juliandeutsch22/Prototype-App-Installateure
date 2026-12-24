@@ -119,10 +119,10 @@ test('Ein Tipp auf den Kreis legt eines hinein, danach steht die Menge an dersel
   ein schwebender, gerundeter Kasten mit Petrol-Rahmen neben dem Raster.
   Jetzt eckig, mit der Linie der Blätter, denselben Kanten wie der Katalog
   darüber, Text eine Zelle vom Rand, ganze Zellen hoch und in Ruhe mit
-  beiden Kanten auf Rasterlinien. Am Handy ein Balken mit Linie oben wie die
-  Aktionsleiste der Formulare.
+  beiden Kanten auf Rasterlinien. Am Handy seit der Durchsicht 23.11.2026
+  (D1-A5) eine Insel wie die Navigation darunter, 8 px darüber.
 */
-test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Balken', async ({ page }) => {
+test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Insel über der Navigation', async ({ page }) => {
   await anmelden(page, MONTEUR.email);
   await menue(page, 'Material anfordern', 'Material');
   await page.getByRole('button', { name: `${ARTIKEL.name} in die Liste`, exact: true }).click();
@@ -149,14 +149,14 @@ test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Balken',
       probe.remove();
       const aufLinie = (y: number) => Math.min(((y - ursprung) % 24 + 24) % 24, 24 - (((y - ursprung) % 24 + 24) % 24));
       return {
-        links: k.left - b.left, rechts: k.right - b.right, hoehe: k.height, breiteFenster: window.innerWidth,
+        links: k.left - b.left, rechts: k.right - b.right, hoehe: k.height,
         linksAbs: k.left, rechtsAbs: k.right,
         oben: aufLinie(k.top), unten: aufLinie(k.bottom),
         rund: s.borderTopLeftRadius, polster: s.paddingLeft,
         linie: s.boxShadow,
         vorher: getComputedStyle(korb, '::before').borderTopColor + ' ' + getComputedStyle(korb, '::before').borderLeftWidth,
         vorherBlatt: getComputedStyle(katalog, '::before').borderTopColor + ' ' + getComputedStyle(katalog, '::before').borderLeftWidth,
-        obenLinie: s.borderTopWidth + ' ' + s.borderTopColor, umriss: s.outlineWidth + ' ' + s.outlineColor, linieDerLeisten,
+        umriss: s.outlineWidth + ' ' + s.outlineColor, linieDerLeisten,
       };
     });
   const ruhig = async () => {
@@ -196,10 +196,13 @@ test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Balken',
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => window.scrollTo(0, 0));
   const handy = await ruhig();
-  expect(handy.linksAbs, 'Handy: von Rand zu Rand').toBeLessThanOrEqual(0.5);
-  expect(handy.breiteFenster - handy.rechtsAbs, 'Handy: von Rand zu Rand').toBeLessThanOrEqual(0.5);
-  expect(handy.rund, 'Handy: eckig').toBe('0px');
-  expect(handy.obenLinie, 'Handy: Linie oben wie die Aktionsleiste').toBe(`1px ${handy.linieDerLeisten}`);
+  // Dieselben Kanten wie die Fußinsel, 8 px darüber.
+  const insel = (await page.locator('.unten').boundingBox())!;
+  const korb = (await leiste.boundingBox())!;
+  expect(handy.linksAbs, 'Handy: linke Kante der Insel').toBeCloseTo(insel.x, 0);
+  expect(handy.rechtsAbs, 'Handy: rechte Kante der Insel').toBeCloseTo(insel.x + insel.width, 0);
+  expect(insel.y - (korb.y + korb.height), 'Handy: 8 px Luft').toBeCloseTo(8, 0);
+  expect(handy.rund, 'Handy: Radius der Inseln').toBe('24px');
   await keineFehlermeldung(page);
 });
 

@@ -486,7 +486,8 @@ test('Ausgegebenes Material ohne Schein wird übernommen und kommt nicht zweimal
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
 
   await expect(page.getByText('Ausgegeben, nicht auf einem Schein')).toBeVisible();
-  await expect(page.getByText(/ausgegeben 10 m · zurück 3 · €\s4,20 je m/)).toBeVisible();
+  // Zwischen Zahl und Einheit und vor dem Punkt steht ein geschütztes Leerzeichen (`menge`, `Angaben`) — ein Muster gleicht das nicht aus.
+  await expect(page.getByText(/ausgegeben 10\sm, zurück 3\s· €\s4,20 je m/)).toBeVisible();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByText('übernommen', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Rechnung erstellen/ }).click();

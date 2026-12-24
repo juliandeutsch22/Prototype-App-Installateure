@@ -317,12 +317,16 @@ export type NewQuote = Omit<Quote, 'id' | 'companyId' | 'createdAt' | 'projectId
 /**
  * Was beim Ändern mitgeschickt wird. Die Baustelle eines Nachtrags (A3)
  * lässt sich ausdrücklich lösen (`null`); weggelassen bleibt sie.
+ *
+ * `stand` ist das `updatedAt`, auf dem die Eingabe beruht (Dezember 2026,
+ * G3): hat inzwischen jemand anderer gespeichert, lehnt die Datenbank mit
+ * `SL409` ab. Ohne ihn — ein bloßer Statuswechsel — wird nicht verglichen.
  */
-export type AngebotAenderung = Partial<Omit<NewQuote, 'projectNumber'>> & { projectNumber?: string | null };
+export type AngebotAenderung = Partial<Omit<NewQuote, 'projectNumber'>> & { projectNumber?: string | null; stand?: number };
 
 /** Der Aufruf der Datenbankfunktion — eine Stelle für Anlegen und Ändern. */
-async function speichern(id: string | null, daten: AngebotAenderung): Promise<string> {
-  const { positions, discount, ...kopf } = daten;
+async function speichern(id: string | null, daten: AngebotAenderung, neu = false): Promise<string> {
+  const { positions, discount, stand, ...kopf } = daten;
   const zeile: Record<string, unknown> = objektAlsZeile(ANGEBOTE, kopf);
   /*
     Der Rabatt geht nur mit, wenn er auch mitgeschickt wurde. `discount: null`
@@ -340,14 +344,21 @@ async function speichern(id: string | null, daten: AngebotAenderung): Promise<st
     p_id: id,
     p_kopf: zeile,
     p_positionen: positions ? positions.map((p) => objektAlsZeile(POSITIONEN, p)) : null,
+    ...(stand ? { p_stand: new Date(stand).toISOString() } : {}),
+    ...(neu ? { p_neu: true } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return String(data);
 }
 
-export function createQuote(companyId: string, q: NewQuote): Promise<string> {
+/**
+ * Mit `kennung` trifft ein zweiter Versuch das Angebot des ersten (Prüfung
+ * 24.12.2026) — es sei denn, jemand hat es inzwischen geändert oder
+ * versendet: dann `SL409`, und nichts wird überschrieben.
+ */
+export function createQuote(companyId: string, q: NewQuote, kennung?: string): Promise<string> {
   void companyId;
-  return speichern(null, q);
+  return speichern(kennung ?? null, q, !!kennung);
 }
 
 export async function updateQuote(id: string, data: AngebotAenderung): Promise<void> {

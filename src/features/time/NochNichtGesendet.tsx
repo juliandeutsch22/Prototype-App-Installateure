@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { TimeEntry } from '@/types';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Zustand } from '@/components/Badge';
 import { List, ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
-import { datumAT } from '@/lib/datum';
+import { tagKurz } from '@/lib/datum';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
 import { wartendeZeitbuchungen, type WartendeBuchung } from '@/lib/db/wartendeZeiten';
 import { zeitbuchungZurueckholen } from '@/lib/db/pg/ohneEmpfang';
@@ -14,11 +15,15 @@ import {
   ZEIT_ENTWURF_EREIGNIS, entwurfAlsEintrag, zeitEntwuerfeLesen, zeitEntwurfEntfernen, type ZeitEntwurf,
 } from '@/lib/zeitEntwuerfe';
 
-/** „Mo 12.11. · 07:00–12:00 · PR-14 Huber“ — was die Zeile über eine Buchung sagt. */
-function beschreibung(e: Partial<TimeEntry>): { titel: string; zusatz: string } {
-  const zeit = e.startTime && e.endTime ? `${e.startTime}–${e.endTime}` : e.status && e.status !== 'Anwesend' ? e.status : '';
+/** „Mo 12.11.  07:00–12:00“, darunter „PR-14 Huber“ — was die Zeile über eine Buchung sagt. */
+function beschreibung(e: Partial<TimeEntry>): { titel: ReactNode; text: string; zusatz: string } {
+  const tag = e.date ? tagKurz(e.date) : 'Änderung';
+  const spanne = e.startTime && e.endTime ? `${e.startTime}–${e.endTime}` : '';
+  const status = !spanne && e.status && e.status !== 'Anwesend' ? e.status : '';
   return {
-    titel: [e.date ? datumAT(e.date) : 'Änderung', zeit].filter(Boolean).join(' · '),
+    titel: <Angaben teile={[tag, spanne && <Nummer>{spanne}</Nummer>, status]} />,
+    // Als Satzteil der Rückfrage: eine Zeichenkette.
+    text: [tag, spanne || status].filter(Boolean).join(' '),
     zusatz: [e.projectNumber, e.customerName].filter(Boolean).join(' '),
   };
 }
@@ -97,7 +102,7 @@ export default function NochNichtGesendet({
               title={b.titel}
               subtitle={w.art === 'aendern' ? `Änderung${b.zusatz ? ` · ${b.zusatz}` : ''}` : b.zusatz || undefined}
             >
-              <Zustand stand="offen">wartet auf Verbindung</Zustand>
+              <Zustand stand="offen">Wartet auf Verbindung</Zustand>
               <Button variant="ghost" loading={holt === w.eintrag.id} onClick={() => void nichtSenden(w.eintrag.id)}>
                 Nicht senden
               </Button>
@@ -132,7 +137,7 @@ export default function NochNichtGesendet({
       <ConfirmDialog
         open={!!verwerfen}
         title="Entwurf verwerfen?"
-        message={verwerfen ? `${beschreibung(entwurfAlsEintrag(verwerfen)).titel} — die Eingabe ist danach weg.` : ''}
+        message={verwerfen ? `${beschreibung(entwurfAlsEintrag(verwerfen)).text} — die Eingabe ist danach weg.` : ''}
         confirmLabel="Verwerfen"
         onConfirm={() => {
           if (verwerfen) zeitEntwurfEntfernen(verwerfen);

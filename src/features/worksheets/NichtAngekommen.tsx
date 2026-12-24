@@ -12,7 +12,7 @@ import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { getWorkSheet, restoreWorkSheetDraft } from '@/lib/db/workSheets';
 import {
-  SCHEIN_GESICHERT, alsSchein, ausKlaerfall, erneutSendbar, gesicherteScheine, gesicherterSchein, gesichertEntfernen,
+  SCHEIN_GESICHERT, alsSchein, ausKlaerfall, enthaeltAlles, erneutSendbar, gesicherteScheine, gesicherterSchein, gesichertEntfernen,
   gesichertPdfVermerken, inhaltAus, unterschriftenAus, type GesicherterSchein,
 } from '@/lib/scheinSicherung';
 import { klaerfallErledigen, offeneKlaerfaelle, type Klaerfall } from '@/lib/db/pg/scheinKlaerfach';
@@ -87,7 +87,9 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
     ändert (`SCHEIN_GESICHERT`, auch nach dem Hochladen ins Klärfach) und bei
     „jetzt aktualisieren“ — wie jede Liste. Ohne Netz (oder gegen eine
     Datenbank ohne Klärfach) bleibt es bei den Kopien auf dem Gerät. Liegt
-    derselbe Schein an beiden Orten, gilt der Fall im Klärfach.
+    derselbe STAND an beiden Orten, gilt der Fall im Klärfach — eine Kopie,
+    die mehr trägt als der Fall (eine Unterschrift vom Gerät, während der Fall
+    von einer anderen Person stammt), steht daneben, statt verdeckt zu sein.
   */
   const [runde, setRunde] = useState(0);
   useBeiAktualisieren(() => setRunde((n) => n + 1));
@@ -99,9 +101,9 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
         offeneKlaerfaelle().catch(() => [] as Klaerfall[]),
       ]).then(([amGeraet, ausDemFach]) => {
         if (weg) return;
-        const imFach = new Set(ausDemFach.map((f) => f.scheinId));
         setFaelle(new Map(ausDemFach.map((f) => [f.id, f])));
-        setListe([...amGeraet.filter((g) => !imFach.has(g.kennung)), ...ausDemFach.map(ausKlaerfall)]);
+        const imFach = ausDemFach.map(ausKlaerfall);
+        setListe([...amGeraet.filter((g) => !imFach.some((f) => f.kennung === g.kennung && enthaeltAlles(f, g))), ...imFach]);
       });
     };
     laden();
@@ -132,14 +134,14 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
     };
   };
 
-  /** Nach dem Erledigen: dieselbe Kennung auch vom Gerät, falls dort noch eine Kopie lag. */
+  /** Nach dem Erledigen: derselbe Stand auch vom Gerät, falls dort noch eine Kopie lag — nie mehr als der Fall trug. */
   async function auchVomGeraet(g: GesicherterSchein) {
     if (!g.klaerfallId) {
       await gesichertEntfernen(g);
       return;
     }
     const kopie = await gesicherterSchein(uid, g.kennung).catch(() => undefined);
-    if (kopie) await gesichertEntfernen(kopie);
+    if (kopie && enthaeltAlles(g, kopie)) await gesichertEntfernen(kopie);
   }
 
   async function erneutSenden(g: GesicherterSchein) {
@@ -225,7 +227,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
         throw new Error('Vom Schein liegt auf diesem Gerät nur die Unterschrift, auf dem Server gibt es ihn nicht. Er lässt sich nur ansehen.');
       }
       if (server?.status === 'Verworfen') await restoreWorkSheetDraft(g.kennung);
-      navigate(`/worksheet?entwurf=${g.kennung}&gesichert=1`);
+      navigate(`/worksheet?entwurf=${g.kennung}&gesichert=1${g.klaerfallId ? `&fall=${g.klaerfallId}` : ''}`);
     } catch (err) {
       setFehler(grundAus(err, 'Der Entwurf ließ sich nicht wieder aufnehmen.'));
     } finally {

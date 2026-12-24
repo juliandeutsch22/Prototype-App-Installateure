@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { ladenUmschalten, ladenUmschaltenAusOrt } from '@/lib/db/einsatzMaterial';
@@ -8,6 +8,8 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { localDateStr, todayStr } from '@/lib/time';
 import { fmtMenge } from '@/lib/belegLayout';
 import { useToastWennDa } from '@/components/Toast';
+import InfoHint from '@/components/InfoHint';
+import { useSeitenHilfe } from '@/components/SeitenHilfe';
 import { canAccess } from '@/app/navigation';
 import { SelectField } from '@/components/Field';
 import { useLagerorte } from '@/features/orders/useLagerorte';
@@ -30,11 +32,15 @@ import { abhakOrte, HAUPTLAGER, ortName, ortNameVon } from '@/features/orders/la
  * Fehlgriff des eigenen Fingers.
  */
 
+const HAKEN_REGEL = 'Der Haken bucht Lagermaterial vom Bestand ab. Zurücknehmen geht nur heute; was übrig bleibt, kommt über die Retoure zurück.';
+
+type Geladen = NonNullable<EinsatzMaterial['geladen']>;
+
 interface Props {
   date: string;
   projectNumber: string;
   positionen: RuestPosition[];
-  geladen: NonNullable<EinsatzMaterial['geladen']>;
+  geladen: Geladen;
   /** Darf hier abgehakt werden? Sonst nur anzeigen. */
   abhakbar?: boolean;
   /**
@@ -63,8 +69,33 @@ export default function RuestlisteAbhaken({
   // Ohne Meldungsträger (etwa in einer Einzelprüfung) bleibt es beim Haken.
   const toast = useToastWennDa();
   const [alle, setAlle] = useState(false);
-  const [oertlich, setOertlich] = useState<NonNullable<EinsatzMaterial['geladen']>>(geladen);
+  /*
+    ES GILT DER GELADENE STAND, DARÜBER NUR DIE EIGENEN TIPPS (Prüfung
+    24.12.2026). Vorher galt der Stand vom ersten Anzeigen, und der war beim
+    zweiten Besuch der gemerkte: Haken der Kollegen fehlten. Ein eigener Tipp
+    (`null`: zurückgenommen) bleibt, bis ihn der geladene Stand zeigt — eine
+    Antwort, die vor dem Tipp losging, nähme den Haken sonst wieder weg.
+  */
+  const [eigene, setEigene] = useState<Record<string, Geladen[string] | null>>({});
+  useEffect(() => {
+    setEigene((alt) => {
+      const offen = Object.entries(alt).filter(([id, e]) => !!e !== !!geladen[id]);
+      return offen.length === Object.keys(alt).length ? alt : Object.fromEntries(offen);
+    });
+  }, [geladen]);
+  const oertlich = useMemo(() => {
+    const next: Geladen = { ...geladen };
+    for (const [id, e] of Object.entries(eigene)) {
+      if (!e) delete next[id];
+      else next[id] ??= e;
+    }
+    return next;
+  }, [geladen, eigene]);
+  const stand = useRef({ oertlich, eigene });
+  stand.current = { oertlich, eigene };
   const [fehler, setFehler] = useState<string | null>(null);
+  // Vorher stand der Satz offen unter jeder Rüstliste (D1-T3) — eine feste Regel, keine Auskunft über den Stand.
+  const inHilfe = useSeitenHilfe('Material einladen', abhakbar && positionen.length > 0 ? HAKEN_REGEL : undefined);
   const mitRouter = useInRouterContext();
   /*
     Wohin der Verweis führt, muss die Rolle auch betreten dürfen — dieselbe
@@ -98,16 +129,20 @@ export default function RuestlisteAbhaken({
   const heute = todayStr();
   const vonHeute = (am: number) => localDateStr(new Date(am)) === heute;
 
-  async function umschalten(p: RuestPosition) {
+  /*
+    ZURÜCK MIT EINEM TIPP (D1-I16, D1-T3): wer sich vertippt, nimmt den Haken
+    aus der Meldung zurück — gebucht wird dann genauso zurück wie mit einem
+    zweiten Tipp auf die Zeile. Die Meldung steht nur Sekunden; „nur am selben
+    Tag“ (oben) bleibt.
+  */
+  const zurueck = (p: RuestPosition) => ({ label: 'Rückgängig', onClick: () => void setzen(p, false) });
+
+  async function setzen(p: RuestPosition, an: boolean) {
     if (!user || !abhakbar) return;
-    const an = !oertlich[p.id];
-    const vorher = oertlich;
-    setOertlich((c) => {
-      const next = { ...c };
-      if (an) next[p.id] = { von: user.name, am: Date.now() };
-      else delete next[p.id];
-      return next;
-    });
+    // Aus der Meldung heraus gilt der Stand von jetzt, nicht der beim Abhaken.
+    const { oertlich: vorher, eigene: eigeneVorher } = stand.current;
+    if (!!vorher[p.id] === an) return;
+    setEigene((c) => ({ ...c, [p.id]: an ? { von: user.name, am: Date.now() } : null }));
     setFehler(null);
     try {
       // Nur beim Einladen zählt der Ort; das Zurücknehmen bucht dorthin zurück, woher es kam.
@@ -124,10 +159,13 @@ export default function RuestlisteAbhaken({
       const n = typeof gebucht === 'number' ? gebucht : 0;
       const einheit = p.einheit || 'Stk';
       if (an && n > 0) {
-        setOertlich((c) => (c[p.id] ? { ...c, [p.id]: { ...c[p.id], gebucht: n, ...(ausOrt ? { ort: ausOrt } : {}) } } : c));
-        toast?.success(ausOrt ? `${fmtMenge(n)} ${einheit} abgebucht — ${ortNameVon(lo.orte, ausOrt)}` : `${fmtMenge(n)} ${einheit} abgebucht`);
+        setEigene((c) => {
+          const e = c[p.id];
+          return e ? { ...c, [p.id]: { ...e, gebucht: n, ...(ausOrt ? { ort: ausOrt } : {}) } } : c;
+        });
+        toast?.success(ausOrt ? `${fmtMenge(n)} ${einheit} abgebucht — ${ortNameVon(lo.orte, ausOrt)}` : `${fmtMenge(n)} ${einheit} abgebucht`, zurueck(p));
       } else if (an) {
-        toast?.success(ausOrt ? `Eingeladen — in ${ortNameVon(lo.orte, ausOrt)} lag davon nichts` : 'Eingeladen — nichts vom Lager abgebucht');
+        toast?.success(ausOrt ? `Eingeladen — in ${ortNameVon(lo.orte, ausOrt)} lag davon nichts` : 'Eingeladen — nichts vom Lager abgebucht', zurueck(p));
       } else if (n > 0) {
         toast?.success(vorher[p.id]?.ort
           ? `Einladen zurückgenommen — ${fmtMenge(n)} ${einheit} wieder in ${ortNameVon(lo.orte, vorher[p.id]?.ort)}`
@@ -136,7 +174,13 @@ export default function RuestlisteAbhaken({
         toast?.success('Einladen zurückgenommen');
       }
     } catch (err) {
-      setOertlich(vorher);
+      // Nur diesen Tipp zurück — was inzwischen von anderen dazukam, bleibt.
+      setEigene((c) => {
+        const next = { ...c };
+        if (p.id in eigeneVorher) next[p.id] = eigeneVorher[p.id];
+        else delete next[p.id];
+        return next;
+      });
       setFehler(grundAus(err, 'Das konnte nicht gespeichert werden. Bitte noch einmal antippen.'));
     }
   }
@@ -145,9 +189,12 @@ export default function RuestlisteAbhaken({
     // Zeilen mit Linien statt eines Kastens im Einsatz (Designlinie „Fassung 3").
     <div className="mt-3">
       <p className="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <span className="section-label">Material</span>
+        <span className="flex items-center">
+          <span className="section-label">Material</span>
+          {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
+        </span>
         <span className="text-meta text-ink-muted">
-          {offen === 0 ? 'alles eingeladen' : `noch ${offen} von ${positionen.length}`}
+          {offen === 0 ? 'Alles eingeladen' : `noch ${offen} von ${positionen.length}`}
         </span>
       </p>
       {abhakbar && quellen.orte.length > 0 && (
@@ -183,7 +230,7 @@ export default function RuestlisteAbhaken({
                   title={eintrag && !vonHeute(eintrag.am)
                     ? 'Eingeladen lässt sich nur am selben Tag zurücknehmen — was übrig bleibt, geht über die Retoure zurück.'
                     : undefined}
-                  onChange={() => void umschalten(p)}
+                  onChange={() => void setzen(p, !eintrag)}
                   className="checkbox"
                 />
                 <span className="min-w-0 flex-1">
@@ -224,20 +271,12 @@ export default function RuestlisteAbhaken({
           onClick={() => setAlle((a) => !a)}
           className="flex min-h-touch w-full items-center border-b border-line text-left text-fliess font-semibold text-ink-deep"
         >
-          {alle ? 'weniger anzeigen' : `und ${positionen.length - max} weitere →`}
+          {alle ? 'weniger anzeigen' : `und ${positionen.length - max} weitere`}
         </button>
       )}
-      {abhakbar && (
-        <p className="pt-2 text-meta text-ink-muted">
-          Der Haken bucht Lagermaterial vom Bestand ab. Zurücknehmen geht nur heute; was übrig
-          bleibt, kommt über die Retoure zurück.
-        </p>
-      )}
       {/*
-        DER SATZ FÜHRT HIN (23.10.2026): er sagte „über die Retoure“, und die
-        lag im „⋯“ einer anderen Seite. Jetzt öffnet der Verweis die Rückgabe
-        mit dieser Baustelle — sobald etwas eingeladen ist, kann etwas übrig
-        sein.
+        DER WEG ZUR RETOURE (23.10.2026): der Verweis öffnet die Rückgabe mit
+        dieser Baustelle — sobald etwas eingeladen ist, kann etwas übrig sein.
       */}
       {abhakbar && mitRouter && darfZurueckgeben && Object.keys(oertlich).length > 0 && (
         <p className="pt-1 text-fliess">
@@ -246,7 +285,7 @@ export default function RuestlisteAbhaken({
             className="link-weiter inline-flex min-h-touch items-center"
           >
             {/* Ohne eigenen Pfeil: `link-weiter` setzt das „›“ selbst (Runde 6, G9 — es stand „→ ›“). */}
-            Übriges zurückgeben
+            Übriges zurück ans Lager
           </Link>
         </p>
       )}

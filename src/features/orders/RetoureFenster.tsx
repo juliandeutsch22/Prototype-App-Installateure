@@ -12,6 +12,8 @@ import { OrtWahl } from './LagerDialoge';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
 import Button from '@/components/Button';
+import Angaben, { Nummer } from '@/components/Angaben';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import BottomSheet from '@/components/BottomSheet';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import InfoHint from '@/components/InfoHint';
@@ -283,8 +285,11 @@ export default function RetoureFenster({
   return (
     <BottomSheet open={offen} onClose={schliessen} label="Material zurückgeben" auchBreit titel="Material zurückgeben">
       <div className="formular space-y-4">
+        {/* Der Satz gibt nach, damit das „i“ neben ihm bleibt — am Handy stand es allein in einer dritten Zeile. */}
         <p className="flex flex-wrap items-center gap-1 text-meta text-ink-muted">
-          {lagerErfasst ? 'Nur Neues wird dem Lager gutgeschrieben.' : 'Nur Neues wird gutgeschrieben — ins Lager, sobald es dort angenommen ist.'}
+          <span className="max-w-[calc(100%-2.5rem)]">
+            {lagerErfasst ? 'Nur Neues wird dem Lager gutgeschrieben.' : 'Nur Neues wird gutgeschrieben — ins Lager, sobald es dort angenommen ist.'}
+          </span>
           <InfoHint about="die Retoure">
             Nur unbenutztes Material in Originalverpackung wird dem Lagerbestand wieder
             gutgeschrieben. Gebrauchtes und defektes Material wird nur erfasst. Was ins Lager
@@ -301,7 +306,7 @@ export default function RetoureFenster({
               <span className="block text-meta text-ink-muted">
                 {istFrei
                   ? 'Nicht im Katalog — wird erfasst, aber keinem Bestand gutgeschrieben.'
-                  : [gewaehlt.category, gewaehlt.articleNumber].filter(Boolean).join(' · ')}
+                  : <Angaben teile={[gewaehlt.category, gewaehlt.articleNumber && <Nummer key="nr">{gewaehlt.articleNumber}</Nummer>]} />}
               </span>
             </div>
             <Button
@@ -320,6 +325,7 @@ export default function RetoureFenster({
               id="retmat"
               label="Material"
               type="search"
+              tastatur="suche"
               placeholder="Name, Kategorie oder Art.-Nr."
               value={suche}
               onChange={(e) => setSuche(e.target.value)}
@@ -345,7 +351,9 @@ export default function RetoureFenster({
                       <ListRow
                         key={m.id}
                         title={m.name}
-                        subtitle={[m.category, m.articleNumber, gefundenUeberText(m)].filter(Boolean).join(' · ') || undefined}
+                        subtitle={m.category || m.articleNumber || gefundenUeberText(m)
+                          ? <Angaben teile={[m.category, m.articleNumber && <Nummer key="nr">{m.articleNumber}</Nummer>, gefundenUeberText(m)]} />
+                          : undefined}
                       >
                         <Button
                           variant="secondary"
@@ -392,7 +400,7 @@ export default function RetoureFenster({
         )}
         <BaustellenSelect
           id="retproj"
-          label="Von welcher Baustelle? (optional)"
+          label="Von welcher Baustelle? (freiwillig)"
           companyId={companyId}
           value={projekt}
           onChange={(nr) => setProjekt(nr)}
@@ -411,15 +419,13 @@ export default function RetoureFenster({
           onChange={(e) => setGrund(e.target.value)} />
         {/* Der Fehler steht im Fenster, wo er entstand. */}
         {fehler && <ErrorState message={fehler} />}
-        <div className="fuss-aktionen">
-          <Button variant="ghost" onClick={schliessen}>
-            Abbrechen
-          </Button>
-          <Button onClick={erfassen} loading={speichert} disabled={!gewaehlt || !person}>
-            Retoure erfassen
-          </Button>
-        </div>
       </div>
+      <Fensteraktionen
+        fest
+        about="die Retoure"
+        zweit={<Button variant="ghost" onClick={schliessen}>Abbrechen</Button>}
+        haupt={<Button onClick={erfassen} loading={speichert} disabled={!gewaehlt || !person}>Retoure erfassen</Button>}
+      />
     </BottomSheet>
   );
 }

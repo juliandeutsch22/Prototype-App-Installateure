@@ -25,6 +25,7 @@ export default function Aktionsleiste({
   linksSymbol = false,
   erstNachDemRollen = false,
   ruht = false,
+  hinweis,
 }: {
   summe?: { name: ReactNode; wert: ReactNode };
   links?: ReactNode;
@@ -61,6 +62,8 @@ export default function Aktionsleiste({
    * Setzen erst nach der Antwort des Servers — nie als Vermutung.
    */
   ruht?: boolean;
+  /** Eine Zeile über den Knöpfen: was dem gesperrten Hauptknopf noch fehlt (D1-C4). */
+  hinweis?: ReactNode;
 }) {
   const leiste = useRef<HTMLDivElement>(null);
   const imFenster = useContext(ImFensterContext);
@@ -107,6 +110,7 @@ export default function Aktionsleiste({
           <b>{summe.wert}</b>
         </p>
       )}
+      {hinweis}
       <div className={linksSymbol ? 'aktionsleiste-knoepfe aktionsleiste-knoepfe-symbol' : 'aktionsleiste-knoepfe'}>
         {links}
         {rechts}

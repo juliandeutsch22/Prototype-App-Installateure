@@ -35,7 +35,7 @@ const monteur: AppUser = {
  * Mit Parametern TYPISIERT, nicht benannt: sonst leitet TypeScript ein leeres
  * Tupel ab und der Zugriff auf `mock.calls[0][0]` scheitert im Build.
  */
-const createVacation = vi.fn<(a0: string, a1: unknown) => Promise<string>>(async () => 'v-neu');
+const createVacation = vi.fn<(a0: string, a1: unknown, a2?: string) => Promise<string>>(async () => 'v-neu');
 
 /**
  * Entschieden wird SERVERSEITIG. Der Browser schickt nur, welcher Antrag wie
@@ -70,7 +70,7 @@ vi.mock('@/lib/db/vacations', () => ({
   listOwnVacations: vi.fn(async (_b: string, uid: string) => antraege.filter((v) => v.userId === uid)),
   mitGebuchtenTeilen: vi.fn(async (liste: Vacation[]) => liste),
   listOpenVacations: vi.fn(async () => antraege.filter((v) => v.status === 'Beantragt')),
-  createVacation: (c: string, v: unknown) => createVacation(c, v),
+  createVacation: (c: string, v: unknown, k?: string) => createVacation(c, v, k),
   deleteVacation: (id: string) => deleteVacation(id),
   /*
     DAS ENTSCHEIDEN LAG BIS ZUM 19.09. IN `lib/functions.ts`, weil es unter
@@ -959,7 +959,7 @@ describe('Zeitausgleich beantragen', () => {
     const nutzer = await zaWaehlen();
     await nutzer.click(screen.getByLabelText(/Nur einige Stunden/));
     await datum('Tag', '2026-10-27');
-    expect(await screen.findByText('ausreichend Zeitguthaben')).toBeInTheDocument();
+    expect(await screen.findByText('Ausreichend Zeitguthaben')).toBeInTheDocument();
     expect(screen.getByText('04:00 Std')).toBeInTheDocument();
 
     await nutzer.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
@@ -985,7 +985,7 @@ describe('Zeitausgleich beantragen', () => {
     await datum('Von', '2026-10-27');
     await datum('Bis (einschließlich)', '2026-10-27');
     expect(await screen.findByText(/reicht nicht/)).toBeInTheDocument();
-    expect(screen.queryByText('ausreichend Zeitguthaben')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ausreichend Zeitguthaben')).not.toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
     expect(createVacation).toHaveBeenCalledTimes(1);
   });
@@ -999,7 +999,8 @@ describe('Zeitausgleich beantragen', () => {
     );
     zeichne();
     expect(await screen.findByRole('img', { name: /genehmigt: 1 von/ })).toBeInTheDocument();
-    expect(screen.getByText(/ZA – 2 Tage \(16:00 Std\)/)).toBeInTheDocument();
+    // Art, Tage und Stunden stehen weiter da — die Stunden jetzt rechts.
+    expect(screen.getByRole('button', { name: /02\.03\.2026 – 03\.03\.2026/ }).closest('li')).toHaveTextContent(/Zeitausgleich, 2 Tage.*16:00 Std/);
   });
 
   it('zeigt dem Genehmigenden die Stunden und das Guthaben beim Antrag', async () => {
@@ -1010,7 +1011,7 @@ describe('Zeitausgleich beantragen', () => {
       zaVon: '13:00', zaBis: '17:00', zaStunden: 4, saldoBeiAntrag: 2.5,
     });
     zeichne();
-    expect(await screen.findByText(/ZA – 04:00 Std \(13:00–17:00\)/)).toBeInTheDocument();
+    expect((await screen.findByRole('button', { name: 'Genehmigen' })).closest('li')).toHaveTextContent(/27\.10\.2026 · ZA 13:00–17:00.*04:00 Std/);
     expect(screen.getByText(/Zeitguthaben beim Antrag: \+02:30 Std — reicht nicht/)).toBeInTheDocument();
   });
 });
@@ -2100,3 +2101,226 @@ describe('Genehmigt, noch nicht vorbei (Z1)', () => {
   });
 });
 
+
+/*
+  WARTENDES ZUERST, EINE HAUPTAKTION, HINWEISE AN IHREM PLATZ (Durchsicht
+  23.11.2026, Paket 19: D4-C5, D4-B16, D4-P8, D1-P12, D1-T16, D1-T17). Am Stand davor sind die
+  Fälle rot; die mit „bleibt gleich“ sind auf beiden Ständen grün.
+*/
+describe('Urlaubsseite nach Paket 19', () => {
+  const chef = () => {
+    rolle = { ...rolle, uid: 'chef', name: 'Julian Deutsch', role: 'Geschäftsführung', docId: 'chef' };
+    belegschaft = [monteur, { ...monteur, id: 'chef', uid: 'chef', name: 'Julian Deutsch', role: 'Geschäftsführung' }, { ...monteur, id: 'gf2', uid: 'gf2', name: 'Berta Büro', role: 'Buchhaltung' }];
+  };
+  const offen = (mehr: Partial<Vacation> = {}) => antraege.push({
+    id: 'w1', companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', von: '2026-11-02', bis: '2026-11-06', tage: 5, status: 'Beantragt', ...mehr,
+  });
+  const frei = { id: 'f1', companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', art: 'dienstverhinderung', anlass: 'geburt', von: '2026-11-10', bis: '2026-11-11', status: 'Beantragt' };
+  const vor = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const gefuellt = () => screen.getAllByRole('button').filter((b) => /(^| )bg-brand( |$)|knopf-primaer/.test(b.className)).map((b) => b.textContent);
+
+  it('Sonderurlaub wartet gleich unter dem Urlaub: vor Kalender, Genehmigtem und dem eigenen Formular', async () => {
+    chef();
+    offen();
+    freistellungen = [frei];
+    zeichne();
+    const bestaetigen = await screen.findByRole('button', { name: 'Bestätigen' });
+    expect(vor(screen.getByRole('button', { name: 'Genehmigen' }), bestaetigen)).toBe(true);
+    for (const danach of ['Urlaub im Monat', /^Genehmigt, noch nicht vorbei/, 'Antrag stellen', 'Meine Anträge']) {
+      expect(vor(bestaetigen, screen.getByText(danach))).toBe(true);
+    }
+  });
+
+  it('wartet nur Sonderurlaub, führt der Sprung der Startseite dorthin — nicht zu „Kein Antrag wartet“', async () => {
+    chef();
+    freistellungen = [frei];
+    const ziele: string[] = [];
+    const vorher = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { ziele.push(this.textContent ?? ''); };
+    try {
+      zeichne('/vacations?reiter=antraege');
+      const bestaetigen = await screen.findByRole('button', { name: 'Bestätigen' });
+      expect(vor(bestaetigen, screen.getByText('Antrag stellen'))).toBe(true);
+      expect(vor(screen.getByText('Antrag stellen'), screen.getByText('Kein Antrag wartet auf eine Entscheidung.'))).toBe(true);
+      expect(ziele).toHaveLength(1);
+      expect(ziele[0]).toContain('Sonderurlaub und Arztbesuche bestätigen');
+    } finally {
+      Element.prototype.scrollIntoView = vorher;
+    }
+  });
+
+  it('nur die Entscheidung ist gefüllt; „Antrag einreichen“ bleibt gerahmt, solange etwas wartet', async () => {
+    chef();
+    offen();
+    zeichne();
+    await screen.findByRole('button', { name: 'Genehmigen' });
+    expect(gefuellt()).toEqual(['Genehmigen']);
+    expect(screen.getByRole('button', { name: 'Antrag einreichen' })).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: wartet nichts, ist „Antrag einreichen“ die gefüllte Hauptaktion', async () => {
+    chef();
+    zeichne();
+    await screen.findByRole('button', { name: 'Antrag einreichen' });
+    expect(gefuellt()).toEqual(['Antrag einreichen']);
+  });
+
+  it('bleibt gleich: wartet nur der eigene Antrag auf jemand anderen, ist das Einreichen gefüllt — und es gibt kein „Genehmigen“', async () => {
+    chef();
+    offen({ userId: 'chef', userName: 'Julian Deutsch' });
+    zeichne();
+    await screen.findByText('Entscheidet jemand anderer');
+    expect(screen.queryByRole('button', { name: 'Genehmigen' })).toBeNull();
+    expect(gefuellt()).toEqual(['Antrag einreichen']);
+  });
+
+  it('„Offene Anträge“: der Zeitraum links, der Wert für sich in Mono, kein Punkt dazwischen', async () => {
+    chef();
+    offen({ userName: 'Maximilian Hinterholzer-Schwarzenegger' });
+    zeichne();
+    const zeile = (await screen.findByRole('button', { name: 'Genehmigen' })).closest('li')!;
+    expect(zeile.querySelector('.antrag-mass')).toHaveTextContent('02.11.2026 – 06.11.2026');
+    expect(zeile.querySelector('.antrag-mass-wert .nummer')).toHaveTextContent(/^5 Tage$/);
+    expect(zeile.querySelector('.antrag-mass')!.textContent).not.toContain('·');
+  });
+
+  it('„Meine Anträge“: Wert und Stand rechts, die Anmerkung in ihrer eigenen Zeile', async () => {
+    offen({ notiz: 'Herbsturlaub mit der Familie' });
+    zeichne();
+    const zeile = (await screen.findByRole('button', { name: /02\.11\.2026 – 06\.11\.2026/ })).closest('li')!;
+    expect(zeile.querySelector('.antrag-stand')).toHaveTextContent(/^5 Tage\s*Beantragt$/);
+    expect(within(zeile).getByText('Herbsturlaub mit der Familie')).toBeInTheDocument();
+    expect(zeile.textContent).not.toContain('·');
+  });
+
+  it('„bitte noch nichts fix buchen“ steht nach dem Einreichen in der Meldung, nicht in jeder Zeile', async () => {
+    const nutzer = userEvent.setup();
+    offen({ von: '2026-12-01', bis: '2026-12-02', tage: 2 });
+    zeichne();
+    await screen.findByLabelText('Von');
+    expect(screen.queryByText(/noch nichts fix buchen/)).toBeNull();
+    await datum('Von', '2026-11-02');
+    await datum('Bis (einschließlich)', '2026-11-06');
+    await nutzer.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
+    expect(await screen.findByText(/Antrag eingereicht — bitte noch nichts fix buchen/)).toBeInTheDocument();
+  });
+
+  it('… und weiter im geöffneten Antrag (bleibt gleich)', async () => {
+    const nutzer = userEvent.setup();
+    offen();
+    zeichne();
+    await nutzer.click(await screen.findByRole('button', { name: /02\.11\.2026 – 06\.11\.2026/ }));
+    expect(within(await screen.findByRole('dialog', { name: 'Urlaubsantrag' })).getByText(/bitte noch nichts fix buchen/)).toBeInTheDocument();
+  });
+
+  it('ein abgelehntes Einreichen steht im Formular beim Knopf, nicht über der Seite', async () => {
+    const nutzer = userEvent.setup();
+    createVacation.mockRejectedValueOnce(new Error('kein Netz'));
+    zeichne();
+    await screen.findByLabelText('Von');
+    await datum('Von', '2026-11-02');
+    await datum('Bis (einschließlich)', '2026-11-06');
+    await nutzer.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
+    const meldung = await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Antrag einreichen' }).closest('form')).toContainElement(meldung);
+  });
+
+  /*
+    PRÜFUNG 24.12.2026: kam nur die Antwort nicht an, stand der Antrag nach dem
+    zweiten Versuch doppelt beim Büro. Die Datenbank erkennt ihn an der Kennung
+    (`neuanlageKennung.test.ts`).
+  */
+  describe('ein zweiter Versuch', () => {
+    const einreichen = () => userEvent.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
+
+    it('trägt dieselbe Kennung, der nächste Antrag eine neue', async () => {
+      createVacation.mockRejectedValueOnce(new Error('Failed to fetch'));
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2026-11-02');
+      await datum('Bis (einschließlich)', '2026-11-06');
+      await einreichen();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByLabelText('Von')).not.toHaveValue('2026-11-02'));
+      await datum('Von', '2026-11-09');
+      await datum('Bis (einschließlich)', '2026-11-10');
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(3));
+      const [eins, zwei, drei] = createVacation.mock.calls.map((c) => c[2]);
+      expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+      expect(zwei).toBe(eins);
+      expect(drei).not.toBe(eins);
+    });
+
+    it('mit anderem Zeitraum: nennt den schon eingereichten, holt ihn in die Liste und reicht dann den neuen ein', async () => {
+      createVacation.mockRejectedValueOnce(new Error('Failed to fetch'));
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2026-11-02');
+      await datum('Bis (einschließlich)', '2026-11-06');
+      await einreichen();
+      await screen.findByRole('alert');
+      // Der erste kam doch an, die Seite weiß es noch nicht.
+      antraege.push({ id: createVacation.mock.calls[0][2], companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', von: '2026-11-02', bis: '2026-11-06', tage: 5, status: 'Beantragt' } as never);
+      createVacation.mockRejectedValueOnce(Object.assign(new Error('Der Antrag vom 02.11. – 06.11. (Urlaub) ist vom ersten Versuch schon eingereicht.'), { code: 'SL409' }));
+      await datum('Bis (einschließlich)', '2026-11-13');
+      await datum('Von', '2026-11-09');
+      await einreichen();
+      expect(await screen.findByText(/ist vom ersten Versuch schon eingereicht/)).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /02\.11\.2026 – 06\.11\.2026/ })).toBeInTheDocument();
+      // Das Getippte steht noch da; der nächste Tipp ist ein eigener Antrag.
+      expect(screen.getByLabelText('Von')).toHaveValue('2026-11-09');
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(3));
+      const [eins, zwei, drei] = createVacation.mock.calls.map((c) => c[2]);
+      expect(zwei).toBe(eins);
+      expect(drei).not.toBe(eins);
+    });
+  });
+
+  it('bleibt gleich: Resturlaub, Beantragt und „nach Genehmigung“ rechnen wie bisher — auch mit Zeitausgleich daneben', async () => {
+    chef();
+    offen();
+    antraege.push(
+      { id: 'g1', companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', von: '2026-03-02', bis: '2026-03-04', tage: 3, status: 'Genehmigt' },
+      { id: 'z1', companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', von: '2026-03-05', bis: '2026-03-05', tage: 1, status: 'Genehmigt', art: 'Zeitausgleich', zaStunden: 8 },
+    );
+    zeichne();
+    expect(await screen.findByText(/Resturlaub: 22 Tage — nach Genehmigung 17 Tage/)).toBeInTheDocument();
+  });
+
+  it('im Umstiegsjahr heißt die Marke „Restanspruch“, der Satz dazu steht in der Hilfe daneben', async () => {
+    eigenesProfil = { ...monteur, appStartDate: '2026-05-01', initialVacationDays: 20 };
+    const nutzer = userEvent.setup();
+    zeichne();
+    expect(await screen.findByText('Restanspruch 20')).toBeInTheDocument();
+    expect(screen.queryByText(/ist der Restanspruch beim Umstieg/)).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: /Was bedeutet Restanspruch/ }));
+    expect(screen.getByText('Der Anspruch ist der Restanspruch beim Umstieg.')).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: ohne Umstieg steht „Anspruch 25“ und keine Hilfe dazu', async () => {
+    zeichne();
+    expect(await screen.findByText('Anspruch 25')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Restanspruch/ })).toBeNull();
+  });
+
+  it('„Angerechnet“ öffnet am iPhone eine Tastatur mit Doppelpunkt', async () => {
+    chef();
+    freistellungen = [{ ...frei, anlass: 'arztbesuch', bis: '2026-11-10', zeitVon: '08:00', zeitBis: '10:00' }];
+    zeichne();
+    expect(await screen.findByLabelText(/^Angerechnet/)).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('bleibt gleich: Genehmigen geht mit denselben Angaben an die Datenbank', async () => {
+    chef();
+    offen();
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    await waitFor(() => expect(callUrlaubEntscheiden).toHaveBeenCalledTimes(1));
+    expect(callUrlaubEntscheiden.mock.calls[0][0]).toMatchObject({ vacationId: 'w1', entscheidung: 'Genehmigt' });
+  });
+});

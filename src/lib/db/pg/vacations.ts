@@ -9,8 +9,9 @@
  * bekommen soll.
  */
 import type { Vacation } from '@/types';
+import { datumKurz } from '@/lib/datum';
 import { reichtUeberAbschnitt, type UebertragRegel } from '@/lib/time';
-import { abfragen, anlegen, loeschen, derClient } from './kern';
+import { abfragen, aendern, anlegen, derClient, einfuegenFallsNeu, loeschen } from './kern';
 
 const URLAUB = 'vacations';
 
@@ -161,8 +162,29 @@ export async function kuerzen(daten: {
 
 export type NewVacation = Omit<Vacation, 'id' | 'companyId' | 'createdAt'>;
 
-export function createVacation(companyId: string, v: NewVacation) {
-  return anlegen(URLAUB, companyId, v);
+/**
+ * Mit `kennung` wird aus einem zweiten Versuch kein zweiter Antrag (Prüfung
+ * 24.12.2026). Zeitraum und Umfang sind nach dem Einreichen fest
+ * (`urlaub_antrag_fest`); steht der erste Versuch schon da, wird er deshalb
+ * nicht geändert, sondern erkannt. Steht inzwischen ein anderer Zeitraum im
+ * Formular, sagt der Fehler, was schon eingereicht ist — zurückziehen oder
+ * dazu beantragen entscheidet der Mensch.
+ */
+export async function createVacation(companyId: string, v: NewVacation, kennung?: string): Promise<string> {
+  if (!kennung) return anlegen(URLAUB, companyId, v);
+  if (await einfuegenFallsNeu(URLAUB, companyId, v, kennung)) return kennung;
+  const da = await getVacation(companyId, kennung);
+  if (!da) throw new Error('Der Antrag konnte nicht eingereicht werden — bitte die Seite neu laden.');
+  const umfang = (x: NewVacation) => [x.von, x.bis, x.art ?? 'Urlaub', x.zaVon?.slice(0, 5) ?? '', x.zaBis?.slice(0, 5) ?? ''].join('|');
+  if (umfang(da) !== umfang(v)) {
+    const tage = da.von === da.bis ? datumKurz(da.von) : `${datumKurz(da.von)} – ${datumKurz(da.bis)}`;
+    throw Object.assign(
+      new Error(`Der Antrag vom ${tage} (${da.art ?? 'Urlaub'}) ist vom ersten Versuch schon eingereicht. Er steht unter „Meine Anträge“ und lässt sich dort zurückziehen.`),
+      { code: 'SL409' },
+    );
+  }
+  if ((da.notiz ?? '') !== (v.notiz ?? '')) await aendern(URLAUB, kennung, { notiz: v.notiz });
+  return kennung;
 }
 
 /**

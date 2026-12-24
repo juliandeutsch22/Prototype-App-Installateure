@@ -86,8 +86,8 @@ export function listFassungen(companyId: string, vorgaengerId: string): Promise<
   return pg.listFassungen(companyId, vorgaengerId);
 }
 
-export function createQuote(companyId: string, q: NewQuote): Promise<string> {
-  return pg.createQuote(companyId, q);
+export function createQuote(companyId: string, q: NewQuote, kennung?: string): Promise<string> {
+  return pg.createQuote(companyId, q, kennung);
 }
 
 export type { AngebotAenderung } from './pg/quotes';

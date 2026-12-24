@@ -1426,6 +1426,8 @@ export interface MaterialOrder {
   bestelltAm?: number | null;
   /** Wann die Ware eingetroffen ist — ab da liegt sie im Lager. */
   geliefertAm?: number | null;
+  /** Bis wann das Material gebraucht wird ('YYYY-MM-DD') — freiwillig, vom Besteller im Korb (D1-C3). */
+  gebrauchtBis?: string | null;
   /** Erwarteter Liefertermin ('YYYY-MM-DD') — nur an bestellten Zeilen, vom Lager gesetzt. */
   liefertermin?: string | null;
   /**
@@ -1496,7 +1498,18 @@ export interface RuestPosition {
    * Nur beim Speichern: die Anforderung über die Fehlmenge, die im selben
    * Zug angelegt und mit der Position verknüpft wird (M5).
    */
-  anfordern?: { menge: number; userId: string; userName: string; note: string };
+  anfordern?: {
+    menge: number;
+    userId: string;
+    userName: string;
+    note: string;
+    /**
+     * Was das Formular für diese Position als schon angefordert kannte. Kam
+     * seither etwas dazu — der erste Anlauf, eine zweite Person —, zieht die
+     * Datenbank es ab (Prüfung 24.12.2026).
+     */
+    schon: number;
+  };
 }
 
 /**

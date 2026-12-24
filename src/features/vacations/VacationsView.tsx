@@ -37,7 +37,6 @@ import {
   uebertragsRegel,
   urlaubsJahrVon,
   JAHRESBEGINN_VORGABE,
-  fmtMin,
   fmtDauer,
   dezemberHalbtage,
   tageGewicht,
@@ -51,9 +50,11 @@ import type { AppUser, Betriebsurlaub, Freistellung, Krankmeldung, Urlaubsanspru
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';
 import type { WithId } from '@/lib/db/core';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import InfoHint from '@/components/InfoHint';
 import Metric, { MetricRow } from '@/components/Metric';
 import { Masslinie, MasslinieZeile } from '@/components/Planlinie';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import NeuFormular from '@/components/NeuFormular';
 import { useAmHandy } from '@/lib/breiten';
@@ -70,7 +71,9 @@ import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, SkeletonMetrics, TeilFehler } from '@/components/States';
 import { zeitguthabenLaden } from './zeitguthaben';
 import { KrankmeldungListe, KrankenstaendeReiter } from './Krankmeldungen';
-import { ergebnisText, tageText } from './abwesenheitText';
+import { datumAT } from '@/lib/datum';
+import { ergebnisText, tageText, zeitraumText } from './abwesenheitText';
+import { AntragArt, AntragKnoepfe, AntragMass, AntragStand, AntragWert, AntragZeitraum } from './AntragZeile';
 import BetriebsurlaubReiter from './BetriebsurlaubReiter';
 import { UrlaubsantragFenster } from './AntragFenster';
 import { grundAus } from '@/lib/fehlerGrund';
@@ -83,18 +86,8 @@ import Schalter from '@/components/Schalter';
 /** Wie viele genehmigte Anträge „Genehmigt, noch nicht vorbei“ auf einmal lädt. */
 const GENEHMIGT_JE_SEITE = 100;
 
-/** 'YYYY-MM-DD' -> '15.06.2026'. */
-function fmt(iso: string): string {
-  if (!iso) return '—';
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
 function zeitraum(v: Pick<Vacation, 'von' | 'bis'>): string {
-  return v.von === v.bis ? fmt(v.von) : `${fmt(v.von)} – ${fmt(v.bis)}`;
+  return zeitraumText(v.von, v.bis);
 }
 
 const istZa = (v: Pick<Vacation, 'art'>) => v.art === 'Zeitausgleich';
@@ -103,7 +96,7 @@ const istZa = (v: Pick<Vacation, 'art'>) => v.art === 'Zeitausgleich';
 const hhmm = (t?: string | null) => (t ?? '').slice(0, 5);
 
 /**
- * Was ein ZA-Antrag kostet, in Worten — für die Listen.
+ * Was ein Antrag kostet, in Worten — für das Fenster des Antrags.
  *
  * „ZA – 04:00 Std (13:00–17:00)" oder „ZA – 2 Tage (16:00 Std)". Beim Urlaub
  * die Urlaubstage, die er verbraucht — „4,5 Urlaubstage", wenn der 24. oder
@@ -129,8 +122,8 @@ function spanne(von: string, bis: string): number {
   return h2 * 60 + m2 - (h1 * 60 + m1);
 }
 
-/** Saldo in Stunden → „+12:30" / „−3:30". */
-const vorzeichen = (min: number) => (min >= 0 ? `+${fmtMin(min)}` : `−${fmtMin(-min)}`);
+/** Ein Zeitguthaben mit Vorzeichen: „+12:30 Std", „−03:30 Std". */
+const guthabenText = (min: number) => `${min >= 0 ? '+' : '−'}${fmtDauer(Math.abs(min))}`;
 
 /** `arztbesuch`: eine Dienstverhinderung mit Uhrzeit, eigenes Formular (E35). */
 type Art = 'Urlaub' | 'Zeitausgleich' | 'Krank' | 'arztbesuch' | FreistellungArt;
@@ -273,6 +266,8 @@ export default function VacationsView() {
     offenen Anträge schoben sich darüber (Messung 11.10.2026: 0,16).
   */
   const kartenBereit = (!darfEntscheiden || offeneGeladen) && (!buero || offeneFreiGeladen);
+  /** Wartet hier jemand auf eine Entscheidung? Dann steht sie oben, und nur sie ist gefüllt (D4-C5, D4-B16). */
+  const wartet = kartenBereit && ((darfEntscheiden && offene.length > 0) || (buero && offeneFrei > 0));
   /**
    * Ob im Betrieb noch jemand ANDERER über Urlaub entscheiden darf — dann
    * entscheidet über den eigenen Antrag nicht man selbst (Launch-Check, K4;
@@ -291,6 +286,12 @@ export default function VacationsView() {
   */
   const [ersterStand, setErsterStand] = useState(() => anfang?.eigene !== undefined);
   const [error, setError] = useState<string | null>(null);
+  /*
+    WAS BEIM EINREICHEN SCHIEFGING, STEHT IM FORMULAR. Die Meldung stand oben
+    auf der Seite: am Handy lag sie hinter dem Blatt mit dem Formular, am
+    Schreibtisch über den wartenden Anträgen — der Knopf schien nichts zu tun.
+  */
+  const [formFehler, setFormFehler] = useState<string | null>(null);
   const [arbeitet, setArbeitet] = useState<string | null>(null);
   /** Welcher eigene Antrag zurückgezogen werden soll — null heisst: keiner. */
   const [zurueckzuziehen, setZurueckzuziehen] = useState<WithId<Vacation> | null>(null);
@@ -329,6 +330,16 @@ export default function VacationsView() {
   */
   const [zeitraumGewaehlt, setZeitraumGewaehlt] = useState(false);
   const [notiz, setNotiz] = useState('');
+  /**
+   * Die Kennung des Antrags im Formular. Kam nur die Antwort nicht an, erkennt
+   * der Server den zweiten Versuch daran (`createVacation`). Steht der Antrag
+   * schon in der eigenen Liste, ist der nächste ein neuer.
+   */
+  const kennung = useRef(crypto.randomUUID());
+  function antragKennung(): string {
+    if (eigene.some((v) => v.id === kennung.current)) kennung.current = crypto.randomUUID();
+    return kennung.current;
+  }
   const [sendet, setSendet] = useState(false);
 
   /** Urlaub, Zeitausgleich oder Krankmeldung. */
@@ -487,10 +498,16 @@ export default function VacationsView() {
   }
 
   useEffect(() => {
-    if (laden || !zuDenOffenen.current || !darfEntscheiden) return;
+    if (laden || !zuDenOffenen.current || !(darfEntscheiden || buero) || !kartenBereit) return;
     zuDenOffenen.current = false;
-    document.getElementById('offene-antraege')?.scrollIntoView?.({ block: 'start' });
-  }, [laden, darfEntscheiden]);
+    /*
+      ZU DEM, WAS WARTET. Auch „1 Antrag auf Sonderurlaub“ der Startseite führt
+      hierher; wartete kein Urlaub, sprang die Seite zu „Kein Antrag wartet“
+      ganz unten — am wartenden Sonderurlaub vorbei.
+    */
+    (document.getElementById('wartende-antraege') ?? document.getElementById('offene-antraege'))
+      ?.scrollIntoView?.({ block: 'start' });
+  }, [laden, darfEntscheiden, buero, kartenBereit]);
 
   /** Die Arbeitstage im gewählten Zeitraum — die Zahl, die zählt. */
   const tage = useMemo(
@@ -760,6 +777,17 @@ export default function VacationsView() {
   const amHandy = useAmHandy();
   const [neuOffen, setNeuOffen] = useState(false);
   const [betriebNeuOffen, setBetriebNeuOffen] = useState(false);
+  /*
+    EINE GEFÜLLTE HAUPTAKTION (D4-B16): hat man selbst zu entscheiden, ist es
+    „Genehmigen“ bzw. „Bestätigen“ — der Weg zum eigenen Antrag bleibt
+    gerahmt. Wartet nur der eigene Antrag auf jemand anderen, gibt es hier
+    nichts zu entscheiden. Am Handy ist das Formular ein Blatt für sich, mit
+    seiner eigenen Hauptaktion.
+  */
+  const [freiZuEntscheiden, setFreiZuEntscheiden] = useState<number | null>(null);
+  const zuEntscheiden = wartet && ((buero && (freiZuEntscheiden ?? offeneFrei) > 0)
+    || (darfEntscheiden && offene.some((v) => v.userId !== user?.uid || !andereEntscheiden)));
+  const leise = zuEntscheiden && !amHandy;
   function nachEinreichen() {
     formularLeeren();
     setNeuOffen(false);
@@ -770,6 +798,13 @@ export default function VacationsView() {
     setVon(todayStr());
     setBis(todayStr());
     setZeitraumGewaehlt(false);
+    kennung.current = crypto.randomUUID();
+  }
+
+  function antragGescheitert(err: unknown) {
+    setFormFehler(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+    // Ein früherer Versuch kam doch an, mit anderem Zeitraum: die Liste zeigt ihn gleich.
+    if ((err as { code?: string }).code === 'SL409') void laden_();
   }
 
   async function beantragen(e: FormEvent) {
@@ -784,7 +819,7 @@ export default function VacationsView() {
       return;
     }
     if (tage.length === 0) {
-      setError(
+      setFormFehler(
         bis < von
           ? 'Das Ende liegt vor dem Beginn.'
           : 'In diesem Zeitraum liegt kein Arbeitstag — da braucht es keinen Urlaub.',
@@ -795,11 +830,11 @@ export default function VacationsView() {
     // immer ein Versehen. Sie hier abzufangen ist freundlicher, als sie den
     // Genehmigenden finden zu lassen.
     if (ueberschneidung) {
-      setError(ueberschneidung);
+      setFormFehler(ueberschneidung);
       return;
     }
     setSendet(true);
-    setError(null);
+    setFormFehler(null);
     try {
       await createVacation(user.companyId, {
         userId: user.uid,
@@ -810,12 +845,12 @@ export default function VacationsView() {
         status: 'Beantragt',
         art: 'Urlaub',
         notiz: notiz.trim(),
-      });
-      toast.success('Antrag eingereicht');
+      }, antragKennung());
+      toast.success('Antrag eingereicht — bitte noch nichts fix buchen, bis er entschieden ist');
       nachEinreichen();
       await laden_();
     } catch (err) {
-      setError(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+      antragGescheitert(err);
     } finally {
       setSendet(false);
     }
@@ -832,7 +867,7 @@ export default function VacationsView() {
     if (!user || !profil) return;
     const bisTag = zaStundenweise ? von : bis;
     if (zaTage.length === 0) {
-      setError(
+      setFormFehler(
         bisTag < von
           ? 'Das Ende liegt vor dem Beginn.'
           : 'In diesem Zeitraum liegt kein Arbeitstag — da braucht es keinen Zeitausgleich.',
@@ -840,15 +875,15 @@ export default function VacationsView() {
       return;
     }
     if (zaStundenweise && spanne(zaVon, zaBis) <= 0) {
-      setError('„Frei bis“ muss nach „Frei von“ liegen.');
+      setFormFehler('„Frei bis“ muss nach „Frei von“ liegen.');
       return;
     }
     if (ueberschneidung) {
-      setError(ueberschneidung);
+      setFormFehler(ueberschneidung);
       return;
     }
     setSendet(true);
-    setError(null);
+    setFormFehler(null);
     try {
       await createVacation(user.companyId, {
         userId: user.uid,
@@ -864,12 +899,12 @@ export default function VacationsView() {
         saldoBeiAntrag:
           guthaben && typeof guthaben === 'object' && guthaben.hasConfig ? guthaben.saldoH : null,
         notiz: notiz.trim(),
-      });
-      toast.success('Antrag auf Zeitausgleich eingereicht');
+      }, antragKennung());
+      toast.success('Antrag auf Zeitausgleich eingereicht — bitte noch nichts fix buchen, bis er entschieden ist');
       nachEinreichen();
       await laden_();
     } catch (err) {
-      setError(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+      antragGescheitert(err);
     } finally {
       setSendet(false);
     }
@@ -884,18 +919,18 @@ export default function VacationsView() {
   async function krankMelden() {
     if (!user) return;
     if (bis < von) {
-      setError('Das Ende liegt vor dem Beginn.');
+      setFormFehler('Das Ende liegt vor dem Beginn.');
       return;
     }
     setSendet(true);
-    setError(null);
+    setFormFehler(null);
     try {
       const r = await krankmeldungSpeichern({ von, bis, notiz: notiz.trim(), melderName: user.name });
       toast.success(`Krankmeldung eingetragen — ${ergebnisText(r)}. Gute Besserung!`);
       nachEinreichen();
       setEigeneKrank(await listEigeneKrankmeldungen(user.companyId, user.uid).catch(() => eigeneKrank));
     } catch (err) {
-      setError(grundAus(err, 'Die Krankmeldung konnte nicht eingetragen werden.'));
+      setFormFehler(grundAus(err, 'Die Krankmeldung konnte nicht eingetragen werden.'));
     } finally {
       setSendet(false);
     }
@@ -1059,9 +1094,9 @@ export default function VacationsView() {
     if (jetzt > 0 && danach >= 0) {
       return (
         <span className="mt-1 flex flex-wrap items-center gap-2 text-meta">
-          <Zustand stand="gut">ausreichend Zeitguthaben</Zustand>
+          <Zustand stand="gut">Ausreichend Zeitguthaben</Zustand>
           <span>
-            {vorzeichen(jetzt)} Std, danach {vorzeichen(danach)} Std
+            {guthabenText(jetzt)}, danach {guthabenText(danach)}
           </span>
         </span>
       );
@@ -1069,8 +1104,8 @@ export default function VacationsView() {
     return (
       <span className="mt-1 block text-meta font-normal text-warning" role="alert">
         {jetzt <= 0
-          ? `Kein Zeitguthaben (${vorzeichen(jetzt)} Std) — der Zeitausgleich ginge ins Minus.`
-          : `Das Zeitguthaben (${vorzeichen(jetzt)} Std) reicht nicht — danach stünden ${vorzeichen(danach)} Std.`}{' '}
+          ? `Kein Zeitguthaben (${guthabenText(jetzt)}) — der Zeitausgleich ginge ins Minus.`
+          : `Das Zeitguthaben (${guthabenText(jetzt)}) reicht nicht — danach stünden ${guthabenText(danach)}.`}{' '}
         Beantragen geht trotzdem; entschieden wird bei der Genehmigung.
       </span>
     );
@@ -1119,9 +1154,9 @@ export default function VacationsView() {
                 title={v.userName}
                 subtitle={
                   <>
-                    <span className="block">
-                      {zeitraum(v)} · {istZa(v) ? umfang(v) : tageText(Number(v.tage))}
-                    </span>
+                    <AntragMass wert={<AntragWert v={v} />}>
+                      {istZa(v) ? <AntragArt v={v} zeitraum={zeitraum(v)} /> : zeitraum(v)}
+                    </AntragMass>
                     {v.notiz && <span className="mt-1 block">{v.notiz}</span>}
                     {!istZa(v) && restZeile(v)}
                     {/* V1: ist die Person im Zeitraum eingeteilt? Stundenweiser ZA lässt den Einsatz stehen. */}
@@ -1138,7 +1173,7 @@ export default function VacationsView() {
                           saldoMin - kostet < 0 ? 'font-normal text-warning' : 'text-ink-muted'
                         }`}
                       >
-                        Zeitguthaben beim Antrag: {vorzeichen(saldoMin)} Std
+                        Zeitguthaben beim Antrag: {guthabenText(saldoMin)}
                         {saldoMin - kostet < 0 ? ' — reicht nicht' : ''}
                       </span>
                     )}
@@ -1285,7 +1320,9 @@ export default function VacationsView() {
       ) : (
         <>
           <List>
-            {genehmigt.map((v) => (
+            {genehmigt.map((v) => {
+              const laeuft = v.von <= heute && <Zustand stand="gut">Läuft</Zustand>;
+              return (
               <ListRow
                 key={v.id}
                 title={<><span>{v.userName}</span><span className="sr-only"> – Antrag öffnen</span></>}
@@ -1293,16 +1330,21 @@ export default function VacationsView() {
                 ausgewaehlt={offenerAntragId === v.id}
                 subtitle={
                   <>
-                    <span className="block">{zeitraum(v)} · {umfang(v)}</span>
+                    <AntragMass wert={amHandy && <AntragWert v={v} />}>
+                      <AntragArt v={v} zeitraum={zeitraum(v)} />
+                    </AntragMass>
+                    {/* Am Handy steht „Läuft“ unter dem Namen: daneben brach er um, und die Zahl darunter rückte vom Rand. */}
+                    {amHandy && laeuft && <span className="block">{laeuft}</span>}
                     {(v.aenderungen?.length ?? 0) > 0 && (
                       <span className="mt-1 block text-meta text-ink-muted">gekürzt</span>
                     )}
                   </>
                 }
               >
-                {v.von <= heute && <Zustand stand="gut">läuft</Zustand>}
+                {!amHandy && <AntragStand wert={<AntragWert v={v} />}>{laeuft}</AntragStand>}
               </ListRow>
-            ))}
+              );
+            })}
           </List>
           {genehmigt.length >= genehmigtGrenze && (
             <button type="button" className="mehr-laden" onClick={() => setGenehmigtGrenze((n) => n + GENEHMIGT_JE_SEITE)}>
@@ -1331,9 +1373,9 @@ export default function VacationsView() {
       <PageHeader
         title="Urlaub"
         subtitle="Urlaub, Zeitausgleich, Sonderurlaub und Krankmeldung"
-        hilfe="„Beantragt“ zählt die Tage aus deinen Anträgen, über die noch nicht entschieden ist."
+        hilfe="„Beantragt“ zählt die Tage aus deinen Anträgen, über die noch nicht entschieden ist. Bitte nichts fix buchen, bis ein Antrag genehmigt ist."
         action={amHandy && ersterStand && (!buero || reiter === 'antraege') ? (
-          <Button onClick={() => setNeuOffen(true)}>Antrag stellen</Button>
+          <Button variant={zuEntscheiden ? 'secondary' : 'primary'} onClick={() => setNeuOffen(true)}>Antrag stellen</Button>
         ) : amHandy && buero && reiter === 'betrieb' ? (
           <Button onClick={() => setBetriebNeuOffen(true)}>Betriebsurlaub anlegen</Button>
         ) : undefined}
@@ -1413,16 +1455,25 @@ export default function VacationsView() {
         Erst nach dem Laden gezeigt: sonst sprang die Karte von unten nach
         oben, sobald die Anträge da waren.
       */}
-      {darfEntscheiden && kartenBereit && offene.length > 0 && (
+      {/*
+        ALLES WARTENDE ZUSAMMEN (D4-C5, Paket 19): Urlaub, Sonderurlaub und
+        Arztbesuch untereinander, daneben (am Handy danach) der Kalender und
+        das Genehmigte.
+        Vorher stand der Sonderurlaub erst nach Kalender und Genehmigtem.
+      */}
+      {wartet && (
         <div className="zeit-raster">
-          {offeneKarte}
-          <UrlaubMonat companyId={user.companyId} ersterTag={offene[0]?.von} className="zeit-liste" />
+          <div id="wartende-antraege" className="zeit-spalte zeit-spalte-wartend">
+            {darfEntscheiden && offene.length > 0 && offeneKarte}
+            {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} />}
+          </div>
+          {darfEntscheiden && (
+            <div className="zeit-spalte">
+              <UrlaubMonat companyId={user.companyId} ersterTag={offene[0]?.von} />
+              {genehmigtKarte}
+            </div>
+          )}
         </div>
-      )}
-      {darfEntscheiden && kartenBereit && offene.length > 0 && genehmigtKarte}
-      {/* Dasselbe für den Sonderurlaub: wartet einer, steht die Karte oben. */}
-      {buero && kartenBereit && offeneFrei > 0 && (
-        <FreistellungenBestaetigen user={user} company={company} />
       )}
 
       {/*
@@ -1431,7 +1482,7 @@ export default function VacationsView() {
         gleich neben dem Formular. Am Handy und Tablet untereinander.
       */}
       <div className="zeit-raster">
-      <NeuFormular className="zeit-formularkarte" titel={art === 'Krank' ? 'Krank melden' : 'Antrag stellen'} offen={neuOffen} onSchliessen={() => setNeuOffen(false)}>
+      <NeuFormular className="zeit-formularkarte" titel={art === 'Krank' ? 'Krank melden' : 'Antrag stellen'} offen={neuOffen} onSchliessen={() => { setNeuOffen(false); setFormFehler(null); }}>
         {/*
           DIE ART STEHT VOR DEM FORMULAR: Sonderurlaub, Pflegefreistellung und
           unbezahlter Urlaub haben ein eigenes (`FreistellungFormular`), mit
@@ -1444,7 +1495,7 @@ export default function VacationsView() {
             value={art}
             onChange={(e) => {
               setArt(e.target.value as Art);
-              setError(null);
+              setFormFehler(null);
               /*
                 NEUE ART, LEERE DATEN (Runde 3, G16). Die Tage eines
                 Urlaubsantrags passen selten zu einer Krankmeldung oder
@@ -1492,6 +1543,7 @@ export default function VacationsView() {
             user={user}
             company={company}
             eigene={eigeneFrei}
+            leise={leise}
             onGestellt={() => {
               setNeuOffen(false);
               void listEigeneFreistellungen(user.companyId, user.uid).then(setEigeneFrei).catch(() => undefined);
@@ -1506,6 +1558,7 @@ export default function VacationsView() {
             profil={profil}
             company={company}
             eigene={eigeneFrei}
+            leise={leise}
             onGestellt={() => {
               setNeuOffen(false);
               void listEigeneFreistellungen(user.companyId, user.uid).then(setEigeneFrei).catch(() => undefined);
@@ -1643,12 +1696,15 @@ export default function VacationsView() {
                 keine Linie — dann bleibt der Satz.
               */}
               {anspruch > 0 ? (
-                <MasslinieZeile name={jahresName}>
+                <MasslinieZeile name={stand.ausAnfangsbestand
+                  ? <>{jahresName} <InfoHint about="Restanspruch">Der Anspruch ist der Restanspruch beim Umstieg.</InfoHint></>
+                  : jahresName}>
                   <Masslinie
                     ist={genommen}
                     soll={anspruch}
                     istText={`${tageText(genommen)} genehmigt`}
-                    sollText={`Anspruch ${tageZahl(anspruch)}`}
+                    // Im Umstiegsjahr sind es die mitgebrachten Tage, nicht der Jahresanspruch — das sagt schon die Marke.
+                    sollText={`${stand.ausAnfangsbestand ? 'Restanspruch' : 'Anspruch'} ${tageZahl(anspruch)}`}
                     ueberText={`+${tageZahl(genommen - anspruch)}`}
                     name={`${jahresName} genehmigt: ${tageZahl(genommen)} von ${tageZahl(anspruch)} Tagen`}
                   />
@@ -1662,13 +1718,14 @@ export default function VacationsView() {
               {/* Eine richtige Zahl mit falscher Erklärung ist auch eine
                   falsche Auskunft: „von 25" stimmt weder im Umstiegsjahr
                   (dort sind es die mitgebrachten Tage) noch dort, wo ein
-                  Übertrag aus dem Vorjahr dabei ist. Unter der Linie steht
-                  es als eigener Satz, am Satz als Nachsatz. */}
+                  Übertrag aus dem Vorjahr dabei ist. Im Umstiegsjahr sagt es
+                  die Marke der Linie („Restanspruch 20“), ein Übertrag steht
+                  als eigener Satz darunter, ohne Linie als Nachsatz. */}
               {stand.ausAnfangsbestand
-                ? anspruch > 0 ? 'Der Anspruch ist der Restanspruch beim Umstieg.' : ' (Restanspruch beim Umstieg).'
+                ? anspruch > 0 ? null : ' (Restanspruch beim Umstieg).'
                 : stand.uebertrag > 0
                   ? `${anspruch > 0 ? 'Davon' : ', davon'} ${tageZahl(stand.uebertrag)} aus dem vorigen Urlaubsjahr${
-                      stand.uebertragBis ? `, zu nehmen bis ${fmt(stand.uebertragBis)}` : ''}.`
+                      stand.uebertragBis ? `, zu nehmen bis ${datumAT(stand.uebertragBis)}` : ''}.`
                   : anspruch > 0 ? null : '.'}
               {/* Verfallene Tage werden GENANNT. Sie lautlos abzuziehen wäre
                   genau die Sorte Zahl, über die sich jemand später beschwert
@@ -1687,7 +1744,7 @@ export default function VacationsView() {
                     {meineAnpassungen
                       .filter((x) => x.urlaubsjahr === jahr)
                       .map((x) => `${vorzeichenTage(x.tage)}: ${x.grund}`)
-                      .join(' · ')}
+                      .join('; ')}
                   </InfoHint>
                 </span>
               )}
@@ -1736,18 +1793,24 @@ export default function VacationsView() {
 
           <Pflichthinweis />
 
-          <div className="fuss-aktionen">
-            <Button
-              type="submit"
-              className="w-full sm:w-auto"
-              loading={sendet}
-              disabled={
-                art === 'Urlaub' ? tage.length === 0 : art === 'Zeitausgleich' ? zaTage.length === 0 : false
-              }
-            >
-              {art === 'Krank' ? 'Krank melden' : 'Antrag einreichen'}
-            </Button>
-          </div>
+          {formFehler && <ErrorState message={formFehler} />}
+
+          <Fensteraktionen
+            fest
+            about="Antrag stellen"
+            haupt={
+              <Button
+                type="submit"
+                variant={leise ? 'secondary' : 'primary'}
+                loading={sendet}
+                disabled={
+                  art === 'Urlaub' ? tage.length === 0 : art === 'Zeitausgleich' ? zaTage.length === 0 : false
+                }
+              >
+                {art === 'Krank' ? 'Krank melden' : 'Antrag einreichen'}
+              </Button>
+            }
+          />
         </form>
         )}
       </NeuFormular>
@@ -1765,7 +1828,7 @@ export default function VacationsView() {
                 key={v.id}
                 title={
                   <>
-                    <span>{zeitraum(v)}</span>
+                    <AntragZeitraum>{zeitraum(v)}</AntragZeitraum>
                     {/* Die Zeile öffnet den Antrag mit seinem Verlauf (Seitenfenster). */}
                     <span className="sr-only"> – Verlauf anzeigen</span>
                   </>
@@ -1774,17 +1837,15 @@ export default function VacationsView() {
                 ausgewaehlt={offenerAntragId === v.id}
                 subtitle={
                   <>
-                    <span className="block">
-                      {umfang(v)}
-                      {v.notiz ? ` · ${v.notiz}` : ''}
-                    </span>
+                    <span className="block"><AntragArt v={v} /></span>
+                    {v.notiz && <span className="block">{v.notiz}</span>}
                     {/*
                       Wer entschieden hat und warum. „Abgelehnt" allein ist
                       keine Auskunft, sondern eine Kränkung.
                     */}
                     {v.betriebsurlaubId && v.status === 'Genehmigt' ? (
                       <span className="mt-1 block text-meta text-ink-muted">
-                        Betriebsurlaub{v.entschiedenVonName ? ` · eingetragen von ${v.entschiedenVonName}` : ''}
+                        <Angaben teile={['Betriebsurlaub', v.entschiedenVonName && `eingetragen von ${v.entschiedenVonName}`]} />
                       </span>
                     ) : (
                       v.entschiedenVonName && (
@@ -1794,16 +1855,11 @@ export default function VacationsView() {
                         </span>
                       )
                     )}
-                    {v.status === 'Beantragt' && (
-                      <span className="mt-1 block text-meta text-ink-muted">
-                        Noch nicht entschieden — bitte noch nichts fix buchen.
-                      </span>
-                    )}
                   </>
                 }
               >
-                <Zustand stand={STAND[v.status]}>{v.status}</Zustand>
-                {antragsKnoepfe(v, false)}
+                <AntragKnoepfe>{antragsKnoepfe(v, false)}</AntragKnoepfe>
+                <AntragStand wert={<AntragWert v={v} />}><Zustand stand={STAND[v.status]}>{v.status}</Zustand></AntragStand>
               </ListRow>
             ))}
           </List>
@@ -1849,13 +1905,13 @@ export default function VacationsView() {
         zwischen Formular und „Meine Anträge“; neben dem Formular gehört aber,
         was man selbst gerade beantragt hat. Wartet etwas, stehen sie oben.
       */}
-      {darfEntscheiden && kartenBereit && offene.length === 0 && (
+      {darfEntscheiden && kartenBereit && offene.length === 0 && (wartet ? offeneKarte : (
         <div className="zeit-raster">
           {offeneKarte}
-          <UrlaubMonat companyId={user.companyId} ersterTag={offene[0]?.von} className="zeit-liste" />
+          <UrlaubMonat companyId={user.companyId} className="zeit-liste" />
         </div>
-      )}
-      {darfEntscheiden && kartenBereit && offene.length === 0 && genehmigtKarte}
+      ))}
+      {kartenBereit && !wartet && genehmigtKarte}
       {buero && kartenBereit && offeneFrei === 0 && (
         <FreistellungenBestaetigen user={user} company={company} />
       )}
@@ -1863,7 +1919,7 @@ export default function VacationsView() {
       <UrlaubsantragFenster
         antrag={offenerAntrag}
         // Die Anmerkung steht im Verlauf beim Antrag, nicht doppelt im Kopf.
-        umfang={offenerAntrag ? `${fremderOffen ? `${offenerAntrag.userName} · ` : ''}${umfang(offenerAntrag)}` : ''}
+        umfang={offenerAntrag && <Angaben teile={[fremderOffen && offenerAntrag.userName, umfang(offenerAntrag)]} />}
         stand={offenerAntrag && <Zustand stand={STAND[offenerAntrag.status]}>{offenerAntrag.status}</Zustand>}
         onClose={() => setOffenerAntragId(null)}
       >

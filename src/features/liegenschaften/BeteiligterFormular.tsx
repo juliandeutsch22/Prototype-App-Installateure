@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { beteiligterAendern, beteiligterAnlegen, type BeteiligterEingabe } from '@/lib/db/liegenschaften';
 import { BETEILIGTEN_ROLLEN, type BeteiligtenRolle, type LiegenschaftBeteiligter, type LiegenschaftTop } from '@/types';
 import KundenAuswahl from '@/components/KundenAuswahl';
@@ -63,6 +63,8 @@ export default function BeteiligterFormular({
   });
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
+  const kennung = useRef(crypto.randomUUID());
   const setze = <K extends keyof typeof f>(k: K, w: (typeof f)[K]) => setF((alt) => ({ ...alt, [k]: w }));
 
   async function speichern(e: FormEvent) {
@@ -89,7 +91,7 @@ export default function BeteiligterFormular({
         await beteiligterAendern(beteiligter.id, daten);
         toast.success('Beteiligter gespeichert');
       } else {
-        await beteiligterAnlegen(companyId, liegenschaftId, daten);
+        await beteiligterAnlegen(companyId, liegenschaftId, daten, kennung.current);
         toast.success('Beteiligter eingetragen');
       }
       onGespeichert();

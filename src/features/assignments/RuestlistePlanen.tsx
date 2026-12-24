@@ -68,7 +68,7 @@ interface Props {
    */
   onVormerken?: (positionId: string, menge: number | null) => void;
   /** Positionen, deren Fehlmenge beim Speichern angefordert wird — mit der Menge beim Tipp. */
-  vorgemerkt?: Map<string, number>;
+  vorgemerkt?: ReadonlyMap<string, unknown>;
   /**
    * Meldet eine eingetippte, aber noch nicht hinzugefügte freie Zeile oder
    * `null` — dieselbe Naht wie am Handwerksschein (`MaterialErfassen`).
@@ -85,6 +85,11 @@ interface Props {
   deckung?: DeckungsDaten | null;
   /** Den Zustand je Position zeigen (Modul „Materialbereitschaft“). */
   zustaende?: boolean;
+  /**
+   * Schon eingeladene Positionen: vom Lager abgebucht und für Rechnung und
+   * Retoure gezählt. Sie stehen fest, die Datenbank weist eine Änderung ab.
+   */
+  eingeladen?: ReadonlySet<string>;
 }
 
 
@@ -99,6 +104,7 @@ export default function RuestlistePlanen({
   datum = '',
   deckung = null,
   zustaende = false,
+  eingeladen,
 }: Props) {
   const [suche, setSuche] = useState('');
   const [freierName, setFreierName] = useState('');
@@ -152,7 +158,8 @@ export default function RuestlistePlanen({
     () => formularDeckung(datum, positionen, deckung, (id) => nachId.get(id)),
     [datum, positionen, deckung, nachId],
   );
-  const drin = new Set(positionen.map((p) => p.materialId).filter(Boolean));
+  // Mehr von etwas schon Eingeladenem kommt als eigene Zeile dazu.
+  const drin = new Set(positionen.filter((p) => !eingeladen?.has(p.id)).map((p) => p.materialId).filter(Boolean));
   const treffer = suchStand.treffer
     // Was der Grosshändler nicht mehr führt, packt heute niemand mehr auf
     // den Wagen. Im Katalog bleibt der Artikel, hier verschwindet er.
@@ -195,22 +202,27 @@ export default function RuestlistePlanen({
           {positionen.map((p) => {
             const artikel = p.materialId ? nachId.get(p.materialId) : undefined;
             // Fehlmenge nur bei einem Katalogartikel; eine freie Zeile hat keinen Bestand.
-            const d = artikel ? deckungJe.get(p.id) : undefined;
+            const fest = !!eingeladen?.has(p.id);
+            const d = artikel && !fest ? deckungJe.get(p.id) : undefined;
             const da = d?.freiDavor ?? 0;
             const fehlt = d?.imLagerFehlt ?? 0;
             const offen = d?.fehlt ?? 0;
-            const zustand = zustaende ? deckungJe.get(p.id) : undefined;
+            const zustand = zustaende && !fest ? deckungJe.get(p.id) : undefined;
             return (
               <li key={p.id} className="py-3">
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="w-24 shrink-0">
-                    <ZahlWertFeld
-                      id={`rmenge-${p.id}`}
-                      label="Menge"
-                      wert={p.menge}
-                      leerAls={0}
-                      onWert={(n) => mengeSetzen(p.id, n)}
-                    />
+                    {fest ? (
+                      <span className="text-ink">{fmtMenge(p.menge)}</span>
+                    ) : (
+                      <ZahlWertFeld
+                        id={`rmenge-${p.id}`}
+                        label="Menge"
+                        wert={p.menge}
+                        leerAls={0}
+                        onWert={(n) => mengeSetzen(p.id, n)}
+                      />
+                    )}
                   </div>
                   {/* Je Einheit (M27): „2,5 Stk“ fällt auf; null heisst „tippe noch“. */}
                   {p.menge > 0 && mengeFehler(p.menge, p.einheit ?? artikel?.unit) && (
@@ -236,14 +248,17 @@ export default function RuestlistePlanen({
                         {artikel.category ? ` · ${artikel.category}` : ''}
                       </p>
                     )}
+                    {fest && <p className="text-meta text-ink-muted">Schon eingeladen, steht fest</p>}
                   </div>
-                  <IconButton
-                    label={`${p.name} von der Rüstliste nehmen`}
-                    tone="danger"
-                    onClick={() => onChange(positionen.filter((x) => x.id !== p.id))}
-                  >
-                    <Icon name="papierkorb" size={22} />
-                  </IconButton>
+                  {!fest && (
+                    <IconButton
+                      label={`${p.name} von der Rüstliste nehmen`}
+                      tone="danger"
+                      onClick={() => onChange(positionen.filter((x) => x.id !== p.id))}
+                    >
+                      <Icon name="papierkorb" size={22} />
+                    </IconButton>
+                  )}
                 </div>
 
                 {/*

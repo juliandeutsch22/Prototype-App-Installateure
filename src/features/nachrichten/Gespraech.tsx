@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  NACHRICHT_ZURUECKGELEGT, anhangZurueckgenommen, zurueckgelegteAnhaenge, zurueckgelegteNachricht,
+  NACHRICHT_ZURUECKGELEGT, anhangZurueckgenommen, liegendeNachricht, zurueckgelegteAnhaenge, zurueckgelegteNachricht,
   type ZurueckgelegterAnhang,
 } from './zurueckgelegt';
 import { useAuth } from '@/app/AuthContext';
@@ -32,6 +32,7 @@ import AnhangBild from './AnhangBild';
 import PersonWahl from './PersonWahl';
 import { useLangDruck } from './langDruck';
 import { alsKasten, leistenPlatz, type Kasten } from './leistenPlatz';
+import { useTastaturOffen } from './useTastaturOffen';
 import { irgendwas, moeglichkeiten, textKopieren, type Handlung } from './moeglichkeiten';
 import { mitReaktion } from './reaktionen';
 
@@ -123,7 +124,7 @@ type Eintrag = { id: string; eigene: boolean; von: string; zeit: string } & (
  *
  * DIE FÜNF ZUSTÄNDE mit Text, nicht mit Farbe:
  *   - „wird gesendet“ (läuft), solange der Server noch nicht geantwortet hat;
- *   - „auf diesem Gerät vorgemerkt, wird gesendet“ (offen) — im
+ *   - „Auf diesem Gerät vorgemerkt, wird gesendet“ (offen) — im
  *     Ausgangsfach, auch nach einem Neustart der App;
  *   - „Nicht gesendet: …“ (Fehler) mit „Erneut senden“;
  *   - „bearbeitet“ und „Nachricht gelöscht“.
@@ -151,6 +152,8 @@ export default function Gespraech({
   const [unterwegs, setUnterwegs] = useState<Unterwegs[]>([]);
   const [vorschau, setVorschau] = useState<Map<string, string>>(new Map());
   const [text, setText] = useState('');
+  /** S-5: der Text einer abgelehnten Nachricht, solange das Gespräch geschlossen ist — er bleibt im Merker. */
+  const [liegend, setLiegend] = useState('');
   const [dateien, setDateien] = useState<NeueDatei[]>([]);
   const [dateiFehler, setDateiFehler] = useState<string | null>(null);
   /** S-5: Anhänge einer abgelehnten Nachricht, die nur noch hochgeladen liegen und (noch) nicht zu holen waren. */
@@ -231,12 +234,19 @@ export default function Gespraech({
     [kanal],
   );
 
+  /*
+    NUR DER WECHSEL DES GESPRÄCHS LEERT DAS EINGABEFELD, nicht „Erneut
+    versuchen“: das holt den Verlauf neu, und ein zurückgeholter Text (S-5)
+    liegt dann nirgends sonst mehr (Durchsicht Dezember 2026).
+  */
   useEffect(() => {
-    setUnterwegs([]);
     setText('');
     setDateien([]);
     // Mit dem Eingabefeld leert sich auch, was darin aus dem Merker kam — der Merker selbst bleibt (S-5).
     ausDemMerker.current.clear();
+  }, [kanal]);
+  useEffect(() => {
+    setUnterwegs([]);
     void laden(false);
     void wartendeLaden();
   }, [laden, wartendeLaden, versuch]);
@@ -246,19 +256,28 @@ export default function Gespraech({
     der Server eine vorgemerkte Nachricht dieses Gesprächs nicht angenommen,
     liegt ihr Text im Merker (`zurueckgelegt.ts`). Beim Öffnen — und sofort,
     wenn das Gespräch gerade offen ist — kommt er ins Eingabefeld; was dort
-    schon steht, bleibt davor. Nach dem Effekt darüber, der beim Wechsel
+    schon steht, bleibt davor. Nach dem Effekt oben, der beim Wechsel
     des Gesprächs das Feld leert — sonst leerte er den Text gleich wieder.
+
+    IST DAS GESPRÄCH GESCHLOSSEN (oft der Grund der Ablehnung), gibt es kein
+    Eingabefeld: der Text steht dann unter dem Sperrgrund zum Kopieren, und
+    der Merker bleibt, bis das Gespräch wieder offen ist.
   */
+  const gesperrt = !!kopf.sperre;
   useEffect(() => {
     if (!user) return undefined;
     const holen = () => {
+      setLiegend(gesperrt ? liegendeNachricht(user.uid, kanal) : '');
+      if (gesperrt) return;
       const zurueck = zurueckgelegteNachricht(user.uid, kanal);
       if (zurueck) setText((jetzt) => (jetzt.trim() ? `${jetzt}\n\n${zurueck}` : zurueck));
     };
     holen();
     window.addEventListener(NACHRICHT_ZURUECKGELEGT, holen);
     return () => window.removeEventListener(NACHRICHT_ZURUECKGELEGT, holen);
-  }, [user, kanal]);
+  }, [user, kanal, gesperrt]);
+  /** Was in einem geschlossenen Gespräch ungesendet ist — auch, was im Feld stand, als es geschlossen wurde. */
+  const ungesendet = gesperrt ? [text, liegend].filter((t) => t.trim()).join('\n\n') : '';
 
   /*
     UND SEINE ANHÄNGE (S-5, Nachzug 29.11.2026). Die vom Gerät kommen mit
@@ -269,17 +288,19 @@ export default function Gespraech({
     bewusst entfernt ist: schließt jemand vorher die App, kommt er beim
     nächsten Öffnen wieder.
   */
-  const gesperrt = !!kopf.sperre;
   const uid = user?.uid;
   useEffect(() => {
     if (!uid) return undefined;
     let weg = false;
     const merker = ausDemMerker.current;
+    /** Schon vergeben, aber noch nicht im Eingabefeld — bricht der Lauf ab, muss der nächste sie holen dürfen. */
+    const unfertig = new Set<string>();
     const holen = async () => {
       const liste = await zurueckgelegteAnhaenge(uid, kanal).catch(() => [] as ZurueckgelegterAnhang[]);
       const neu: NeueDatei[] = [];
       const bleiben: ZurueckgelegterAnhang[] = [];
       for (const a of liste) {
+        if (weg) return;
         if ([...merker.values()].includes(a.schluessel)) continue;
         if (a.inhalt) {
           neu.push({
@@ -291,6 +312,7 @@ export default function Gespraech({
             ...(a.vorschau ? { vorschau: { id: a.vorschau.id, inhalt: new Blob([a.vorschau.inhalt], { type: a.vorschau.inhaltsart }) } } : {}),
           });
           merker.set(a.id, a.schluessel);
+          unfertig.add(a.id);
           continue;
         }
         if (gesperrt) { bleiben.push(a); continue; }
@@ -302,14 +324,17 @@ export default function Gespraech({
             vorschau = await anhangZurueckholen(eimer, a.hochgeladen.vorschauPfad)
               .then((b) => ({ id: crypto.randomUUID(), inhalt: b }), () => undefined);
           }
+          if (weg) return;
           const id = crypto.randomUUID();
           neu.push({ id, name: a.name, inhalt, vorbereitet: true, ...(vorschau ? { vorschau } : {}) });
           merker.set(id, a.schluessel);
+          unfertig.add(id);
         } catch {
           bleiben.push(a);
         }
       }
       if (weg) return;
+      for (const d of neu) unfertig.delete(d.id);
       if (neu.length) setDateien((alt) => [...alt, ...neu]);
       setNochAufDemServer(bleiben);
     };
@@ -319,10 +344,11 @@ export default function Gespraech({
     window.addEventListener('online', anstoss);
     return () => {
       weg = true;
+      for (const id of unfertig) merker.delete(id);
       window.removeEventListener(NACHRICHT_ZURUECKGELEGT, anstoss);
       window.removeEventListener('online', anstoss);
     };
-  // `versuch`: das Neuladen leert das Eingabefeld — dann kommen die Anhänge noch einmal.
+  // `versuch`: was beim ersten Mal nicht zu holen war, bekommt mit „Erneut versuchen“ einen zweiten Anlauf.
   }, [uid, kanal, gesperrt, privat, companyId, versuch]);
 
   /** Die Merker der Anhänge räumen, die jetzt anderswo sicher sind (gesendet, vorgemerkt) oder bewusst entfernt wurden. */
@@ -420,6 +446,8 @@ export default function Gespraech({
   }, [anzahl, kanal, nachrichten, ansEnde]);
   // Ein Bild, das nachlädt, schiebt den Verlauf — wer unten war, bleibt unten.
   const bildGeladen = useCallback(() => { if (untenRef.current) ansEnde(false); }, [ansEnde]);
+
+  useTastaturOffen(eingabe);
 
   // Wie hoch die Eingabe gerade ist — am Telefon hält der Verlauf unten so viel frei (sie steht dort fest).
   const chatRef = useRef<HTMLElement>(null);
@@ -898,7 +926,7 @@ export default function Gespraech({
             <div className="nachricht-ziel">
               <span className="sr-only">Du: </span>
               {e.w.text && <span className="nachricht-text">{e.w.text}</span>}
-              <span className="nachricht-meta"><Zustand stand="offen">auf diesem Gerät vorgemerkt, wird gesendet</Zustand></span>
+              <span className="nachricht-meta"><Zustand stand="offen">Auf diesem Gerät vorgemerkt, wird gesendet</Zustand></span>
             </div>
           </div>
         )}
@@ -989,7 +1017,32 @@ export default function Gespraech({
         </div>
 
         {kopf.sperre ? (
-          <p className="eingabe eingabe-gesperrt" ref={(el) => { eingabeRef.current = el; }}>{kopf.sperre}</p>
+          <div className="eingabe eingabe-gesperrt" ref={(el) => { eingabeRef.current = el; }}>
+            <p>{kopf.sperre}</p>
+            {ungesendet && (
+              <>
+                <p className="text-meta">Nicht gesendet:</p>
+                <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-ink">{ungesendet}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      if (await textKopieren(ungesendet)) toast.success('Text kopiert');
+                      else toast.error('Der Text ließ sich nicht kopieren — bitte von Hand markieren.');
+                    }}
+                  >
+                    Text kopieren
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => { if (user) zurueckgelegteNachricht(user.uid, kanal); setLiegend(''); setText(''); }}
+                  >
+                    Verwerfen
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <form className="eingabe" ref={(el) => { eingabeRef.current = el; }} onSubmit={(ev) => { ev.preventDefault(); senden(); }}>
             {dateien.length > 0 && (

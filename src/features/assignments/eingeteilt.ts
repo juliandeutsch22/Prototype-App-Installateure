@@ -13,7 +13,7 @@ function tagKurz(iso: string): string {
  */
 export function eingeteiltText(tage: readonly string[]): string {
   const n = tage.length;
-  const liste = n > 4 ? `${tage.slice(0, 3).map(tagKurz).join(', ')} …` : tage.map(tagKurz).join(', ');
+  const liste = n > 4 ? `${tage.slice(0, 3).map(tagKurz).join(', ')}\u00a0…` : tage.map(tagKurz).join(', ');
   return `${n === 1 ? 'An einem Tag' : `An ${n} Tagen`} eingeteilt: ${liste}`;
 }
 

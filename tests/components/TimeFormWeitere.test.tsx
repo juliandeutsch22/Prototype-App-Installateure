@@ -108,7 +108,7 @@ describe('Weitere Angaben', () => {
     await nutzer.click(zeile());
 
     expect(screen.getByLabelText('Fahrzeug (Kennzeichen)')).not.toBeVisible();
-    expect(zeile()).toHaveTextContent('Fahrzeug WZ-123AB · Notdienst');
+    expect(zeile()).toHaveTextContent('Fahrzeug WZ-123AB, Notdienst');
 
     await nutzer.click(screen.getByRole('button', { name: 'Zeit buchen' }));
     const daten = createTimeEntryOhneEmpfang.mock.calls[0][1];

@@ -56,6 +56,8 @@ export interface Kontoauszug {
   format: AuszugFormat;
   /** Was über die Form gesagt werden kann — bei CSV die erkannten Spalten. */
   beschreibung: string;
+  /** Bei CSV: welche Spalten als was gelesen wurden — die einzige Kontrolle der Zuordnung. */
+  erkannt?: string;
   /** Die eigene IBAN, wenn die Datei sie trägt. */
   konto?: string;
   von?: string;
@@ -545,7 +547,8 @@ function csvMitKopf(zeilen: string[][], kopfIndex: number): Kontoauszug {
   const erkannt = [...spalten.keys()].filter((f) => f !== 'iban' || ibanSpalten.length > 0).map((f) => WORT[f]);
   return {
     format: 'csv',
-    beschreibung: `CSV mit Kopfzeile — erkannt: ${erkannt.join(', ')}`,
+    beschreibung: 'CSV mit Kopfzeile',
+    erkannt: erkannt.join(', '),
     konto,
     ...zeitraum(eingaenge, ausgaenge),
     eingaenge,
@@ -632,7 +635,8 @@ function csvOhneKopf(zeilen: string[][]): Kontoauszug {
     ...(waehrungSpalte >= 0 ? ['Währung'] : []), ...(zweckSpalte >= 0 ? ['Text'] : [])];
   return {
     format: 'csv',
-    beschreibung: `CSV ohne Kopfzeile — erkannt am Inhalt: ${erkannt.join(', ')}`,
+    beschreibung: 'CSV ohne Kopfzeile',
+    erkannt: `am Inhalt: ${erkannt.join(', ')}`,
     konto: kontoSpalte >= 0 ? ibanSauber(zeilen[0][kontoSpalte]) : undefined,
     ...zeitraum(eingaenge, ausgaenge),
     eingaenge,

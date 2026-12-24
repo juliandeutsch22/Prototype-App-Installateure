@@ -68,6 +68,22 @@ describe('Der Schnitt in Bausteine', () => {
     expect(bausteinSchnitt(join(W, 'src/lib/db/pg/quotes.ts'), meta)).toBeUndefined();
   });
 
+  it('Begleitzeile und Tablet-Frage liegen bei „gemeinsam“ — sonst holte die Startseite 71 statt 70 Dateien (Paket 14)', () => {
+    expect(bausteinSchnitt(join(W, 'src/components/Angaben.tsx'), meta)).toBe('gemeinsam');
+    expect(bausteinSchnitt(join(W, 'src/lib/useAbTablet.ts'), meta)).toBe('gemeinsam');
+    // Gleich geblieben: andere Bausteine der Oberfläche teilt weiter Rollup.
+    expect(bausteinSchnitt(join(W, 'src/components/MonthCalendar.tsx'), meta)).toBeUndefined();
+  });
+
+  it('die Adressen der gefilterten Listen bleiben beim Start, die Texte des Bogens „Startseite anpassen“ nicht (Lieferung 3)', () => {
+    expect(bausteinSchnitt(join(W, 'src/features/dashboard/start/ziele.ts'), meta)).toBe('gemeinsam');
+    expect(bausteinSchnitt(join(W, 'src/features/dashboard/start/einrichtung.ts'), meta)).toBeUndefined();
+    // Was auf jeder Seite steht, darf die Themen und Namen nicht wieder mitziehen: 101 statt höchstens 100 KB.
+    for (const d of ['src/features/time/TimerLeiste.tsx', 'src/features/dashboard/start/useStartWahl.ts', 'src/lib/db/startseiteWahl.ts', 'src/features/dashboard/start/bereiche.ts']) {
+      expect(readFileSync(join(W, d), 'utf8'), d).not.toMatch(/from '[^']*\/einrichtung'/);
+    }
+  });
+
   it('was nur Ansichten brauchen, teilt Rollup nach den Ansichten', () => {
     expect(bausteinSchnitt(ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(NUR_ANSICHT, meta)).toBeUndefined();
