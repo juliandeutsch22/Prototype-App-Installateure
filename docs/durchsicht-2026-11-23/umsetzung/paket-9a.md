@@ -87,6 +87,20 @@ Sprunglink und Kopf des heutigen Tags in der Wochenplanung 1,1 : 1, laufender Ar
 Nachher überall mindestens 3 : 1, in beiden Sätzen. Der Tageskopf füllt seine Zelle ganz; sein Ring
 steht deshalb innen (Versatz −3 px), alle übrigen Breiten und Versätze sind unverändert.
 
+**Kästchen und Auswahlpunkte hatten gar keinen Ring.** `input:focus { outline: none }` war für
+Textfelder gedacht (E75) und nahm ihn auch ihnen; ihr Rand ist gewählt ohnehin petrol, der Fokus war
+also nicht zu sehen. Die Regel gilt jetzt nur noch für Felder, mit derselben Stärke wie vorher.
+Aufgefallen ist es an einer roten Linkprüfung in der CI: Einen Auswahlpunkt zeichnet der Browser, und
+Chrome 153 (CI) meldet dort 0 px Rundung, Chrome 159 (Container) 50 %. Die Rundung wird an diesen
+Punkten deshalb nicht mehr verglichen, der Ring schon.
+
+**Der Rollstand ging beim Überblenden des Platzhalters verloren.** War der Ladeplatzhalter länger
+als 200 ms zu sehen, versteckt `platzhalter.ts` den neuen Inhalt kurz zum Messen. Die Seite wird dabei
+kürzer, der Browser zieht den Rollstand auf 0: ein Gespräch, das eben ans Ende gesprungen war, stand
+wieder oben. Der Stand wird jetzt gemerkt und danach zurückgegeben (Seite und eigener Rahmen).
+`kopfTitel.spec.ts` hatte das unter Last gezeigt; der Test wartet nun auf das Ende des Ladens, und
+zwei Prüfungen in `bewegungen.spec.ts` (B8) halten den Rollstand fest (vorher 224 → 0 und 302 → 0).
+
 ## Nicht gebaut, mit Grund
 
 - **Die Fenster und Blattköpfe selbst** — Seitenpakete (Plan 9.3).

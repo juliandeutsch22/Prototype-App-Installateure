@@ -452,9 +452,19 @@ select {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: none;
   border-color: var(--brand-fixed);
   box-shadow: none;
+}
+/*
+ * KÄSTCHEN UND PUNKT BEHALTEN DEN RING (24.12.2026). Bei ihnen ist der Rand
+ * schon petrol, sobald sie gewählt sind, und den Punkt zeichnet der Browser —
+ * ohne Ring war der Fokus mit der Tastatur nicht zu sehen. `:where()`, damit
+ * die Regel so stark bleibt wie vorher und kein Feld mit eigener Linie kippt.
+ */
+input:where(:not([type='checkbox'], [type='radio'])):focus,
+select:focus,
+textarea:focus {
+  outline: none;
 }
 
 /*

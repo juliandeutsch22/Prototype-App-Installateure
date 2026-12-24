@@ -30,7 +30,7 @@ const ringeMessen = (page: Page, bereich: string): Promise<Ring[]> => page.evalu
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const raus: Ring[] = [];
-  for (const el of document.querySelectorAll<HTMLElement>(`${wo} :is(button, a[href], [tabindex="0"]):not(:disabled)`)) {
+  for (const el of document.querySelectorAll<HTMLElement>(`${wo} :is(button, a[href], [tabindex="0"], input[type="checkbox"], input[type="radio"]):not(:disabled)`)) {
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     el.scrollIntoView({ block: 'center', inline: 'center' });
     el.focus({ focusVisible: true } as FocusOptions);
@@ -73,6 +73,7 @@ for (const satz of ['light', 'dark'] as const) {
       ['/', 'Administrator'], ['/time', 'Mitarbeiter'], ['/material', 'Mitarbeiter'], ['/nachrichten', 'Mitarbeiter'],
       ['/assignments', 'Administrator'], ['/assignments/monat', 'Administrator'], ['/uebersicht', 'Administrator'],
       ['/invoices', 'Administrator'], ['/lager', 'Administrator'], ['/settings/module', 'Administrator'],
+      ['/settings/personal', 'Administrator'],
     ] as const) {
       test(`Der Ring hebt sich überall ab: ${pfad}`, async ({ page }) => {
         await oeffnen(page, pfad, rolle);

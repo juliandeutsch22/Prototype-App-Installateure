@@ -21,7 +21,7 @@ const oeffnen = async (page: Page, pfad: string, rolle = 'Administrator') => {
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
 };
 
-type Fokus = { el: string; vorher: string; mit: string; ring: string; breite: string; versatz: string; huelle: boolean };
+type Fokus = { el: string; vorher: string; mit: string; ring: string; breite: string; versatz: string; huelle: boolean; kaestchen: boolean; vomBrowser: boolean };
 
 /** Merkt die Rundung jedes Elements ohne Fokus — als Eigenschaft am Element. */
 const rundungenMerken = (page: Page) => page.evaluate(() => {
@@ -38,6 +38,10 @@ const fokusLesen = (page: Page): Promise<Fokus | null> => page.evaluate(() => {
     el: `${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).slice(0, 3).join('.')} „${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}“`,
     vorher, mit: s.borderRadius, ring: s.outlineStyle, breite: s.outlineWidth, versatz: s.outlineOffset,
     huelle: el.id === 'inhalt',
+    kaestchen: el.matches('input[type="checkbox"], input[type="radio"]'),
+    // Einen Auswahlpunkt ohne eigenes `appearance` zeichnet der Browser und übergeht jeden Radius aus dem Stil:
+    // Chrome 153 meldet dort 0 px, Chrome 159 die Hälfte, gleich was im Stil steht.
+    vomBrowser: el.matches('input[type="radio"], input[type="checkbox"]') && s.appearance !== 'none',
   };
 });
 
@@ -59,7 +63,12 @@ for (const [pfad, rolle] of [
     }
     expect(ziele.length).toBeGreaterThan(20);
     // Eigene Rundung bleibt; ohne eigene bekommt der Ring 8 px (Verweise, Gruppenköpfe).
-    expect(ziele.filter((z) => z.mit !== (z.vorher === '0px' ? '8px' : z.vorher)).map((z) => `${z.el}: ${z.vorher} → ${z.mit}`)).toEqual([]);
+    expect(ziele.filter((z) => !z.vomBrowser && z.mit !== (z.vorher === '0px' ? '8px' : z.vorher)).map((z) => `${z.el}: ${z.vorher} → ${z.mit}`)).toEqual([]);
+    // Kästchen und Auswahlpunkte haben den Ring: ihr Rand ist gewählt ohnehin petrol und zeigt keinen Fokus.
+    expect(ziele.filter((z) => z.kaestchen && z.ring !== 'solid').map((z) => z.el)).toEqual([]);
+    if (pfad === '/settings/personal') expect(ziele.filter((z) => z.kaestchen).length, 'Punkte und Kästchen auf der Seite').toBeGreaterThan(1);
+    // Ein Textfeld bleibt bei seiner Linie, ohne Ring darum (E75).
+    expect(ziele.filter((z) => !z.kaestchen && z.el.startsWith('input') && z.ring !== 'none').map((z) => z.el)).toEqual([]);
     // Es gibt beides — sonst prüfte der Vergleich nur eine Hälfte.
     expect(ziele.some((z) => z.vorher === '12px')).toBe(true);
   });

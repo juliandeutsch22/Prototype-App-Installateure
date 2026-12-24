@@ -24,11 +24,16 @@ const meldungenSammeln = (page: Page) => page.addInitScript(() => {
   };
 });
 
+/** Erst wenn geladen ist: bis dahin heißt ein Gespräch „Gespräch“, und eine Seite ist zu kurz zum Rollen. */
+const geladen = (page: Page) => page.waitForFunction(() => !!document.querySelector('h1') && !document.querySelector('[aria-busy="true"]'));
+
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 test('ein Gespräch, das am Ende öffnet, zeigt in der Kopfinsel, mit wem man schreibt', async ({ page }) => {
   await meldungenSammeln(page);
   await page.goto('./?pfad=%2Fnachrichten%2Fk-direkt&rolle=Mitarbeiter', { waitUntil: 'networkidle' });
+  await geladen(page);
+  await expect(page.locator('h1')).not.toHaveText('Gespräch');
   const titel = await page.locator('h1').innerText();
   // Voraussetzung: die Seite steht wirklich gerollt, der große Titel über dem Bild.
   await expect.poll(() => page.locator('h1').evaluate((h) => h.getBoundingClientRect().bottom)).toBeLessThan(0);
@@ -42,8 +47,10 @@ test('ein Gespräch, das am Ende öffnet, zeigt in der Kopfinsel, mit wem man sc
 test('bleibt gleich: eine Seite, die oben beginnt, zeigt den Betrieb', async ({ page }) => {
   await meldungenSammeln(page);
   await page.goto('./?pfad=%2Ftime&rolle=Mitarbeiter', { waitUntil: 'networkidle' });
+  await geladen(page);
   await page.waitForTimeout(900);
   await expect(page.locator('.kopfzeile-titel')).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo(0, 600));
+  // Voraussetzung wie oben: der große Titel ist wirklich aus dem Bild gerollt.
+  await expect.poll(() => page.evaluate(() => { window.scrollTo(0, 600); return document.querySelector('h1')!.getBoundingClientRect().bottom; })).toBeLessThan(0);
   await expect(page.locator('.kopfzeile-titel')).toHaveText('Zeiterfassung');
 });
