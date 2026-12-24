@@ -434,7 +434,9 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
     // Seit E98 zugeklappt: der Titel öffnet die Karte, die Zeile mit dem Alter steht schon.
     await expect(page.getByText('davon 1 über 4 Wochen')).toBeVisible();
     await page.getByRole('button', { name: /^Zu verrechnen \(1\)/ }).click();
-    await expect(page.getByText(/Schein vom 01\.09\.2026 · 08:30 Std gebucht seit 01\.09\.2026 · Regie/)).toBeVisible();
+    // Zwei Zeilen zu je höchstens zwei Angaben (E-V3): der Schein, darunter Stunden und Abrechnung.
+    await expect(page.getByText(/Schein vom 01\.09\.2026$/)).toBeVisible();
+    await expect(page.getByText(/^08:30\sStd gebucht seit 01\.09\.2026\s· Regie$/)).toBeVisible();
     await page.getByRole('button', { name: 'Baustelle wählen' }).click();
     await expect(page.locator('#invproj')).toHaveValue(BAUSTELLE.nummer);
     await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();

@@ -97,6 +97,8 @@ test('Fahrzeug anlegen, umlagern, aus dem Fahrzeug abhaken, Bestand je Ort, Reto
   const monteurSeite = await (await browser.newContext()).newPage();
   await anmelden(monteurSeite, MONTEUR.email);
   await monteurSeite.goto('/');
+  // Seit V11 steht das Material als eine Zeile mit seinem Stand da und öffnet sich zum Beladen.
+  await monteurSeite.locator('.ruestliste-kopf').click();
   const quelle = monteurSeite.getByLabel('Abbuchen aus');
   await expect(quelle).toHaveValue(ort);
   await monteurSeite.getByLabel(new RegExp(ARTIKEL.name)).check();

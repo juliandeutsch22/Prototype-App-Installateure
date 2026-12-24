@@ -123,7 +123,7 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await expect(beteiligt).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await admin.from('liegenschaft_beteiligte').select('rolle, customer_id').eq('liegenschaft_id', haus!.id)).data)
     .toEqual([{ rolle: 'hausverwaltung', customer_id: expect.any(String) }]);
-  await expect(chefin.getByText('Hausverwaltung · ganze Liegenschaft · Kunde')).toBeVisible({ timeout: 20_000 });
+  await expect(chefin.getByText('Hausverwaltung · ganze Liegenschaft Kunde')).toBeVisible({ timeout: 20_000 });
   await keineFehlermeldung(chefin);
 
   // 3. Eine Baustelle für Top 2 — der Kunde kommt als Vorschlag aus der Hausverwaltung.
@@ -160,7 +160,9 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await baustellen.getByLabel('Top').selectOption({ label: 'Top 2 (1. OG)' });
   await expect(chefin).toHaveURL(new RegExp(`top=${top2!.id}`));
   await expect(baustellen.getByText(String(bau!.project_number))).toBeVisible({ timeout: 20_000 });
-  await expect(baustellen.getByText(/Top 2 · /)).toBeVisible();
+  // Der Zustand steht seit V11 als Zeichen neben der Zeile, nicht mehr hinter dem Top.
+  await expect(baustellen.locator('li').getByText('Top 2', { exact: true })).toBeVisible();
+  await expect(baustellen.locator('li').getByText('Aktiv', { exact: true })).toBeVisible();
   await baustellen.getByLabel('Top').selectOption({ label: 'Top 1 (EG)' });
   await expect(baustellen.getByText('Für dieses Top noch keine Baustelle.')).toBeVisible({ timeout: 20_000 });
   await expect(baustellen.getByText(String(bau!.project_number))).toHaveCount(0);

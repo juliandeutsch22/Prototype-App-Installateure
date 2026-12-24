@@ -102,7 +102,7 @@
     und Lot liegt hinter allen Zeilen; die Balken stehen in Prozent darauf.
   */
   .tagesleiste { position: relative; margin-inline: var(--blatt-rand); padding: 2rem 0 0.75rem; }
-  .tagesleiste-feld { position: absolute; top: 0; bottom: 0.75rem; left: 11rem; right: 0; pointer-events: none; }
+  .tagesleiste-feld { position: absolute; top: 0; bottom: 0.75rem; left: 11rem; right: 0.5rem; pointer-events: none; }
   .tagesleiste-stunde { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--border); }
   .tagesleiste-ziffer { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
   .tagesleiste-lot { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--accent-deep); }
@@ -110,7 +110,8 @@
   .tagesleiste-jetzt { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--accent-deep); white-space: nowrap; }
   .tagesleiste-person { display: grid; grid-template-columns: 10rem minmax(0, 1fr); column-gap: 1rem; align-items: center; border-top: 1px solid var(--border); }
   .tagesleiste-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-block: 0.375rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text); overflow-wrap: anywhere; }
-  .tagesleiste-reihen { padding-block: 0.375rem; display: flex; flex-direction: column; gap: 0.25rem; }
+  /* Rechts so viel Luft wie im Feld der Stunden: die letzte Uhrzeit steht mittig auf ihrer Linie und käme sonst an den Rand des Blatts. */
+  .tagesleiste-reihen { margin-right: 0.5rem; padding-block: 0.375rem; display: flex; flex-direction: column; gap: 0.25rem; }
   .tagesleiste-reihe { position: relative; height: 2.75rem; }
   .tagesleiste-balken { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; min-width: 2.75rem; padding: 0 0.625rem; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text); text-align: left; }
   .tagesleiste-begonnen { background: var(--auswahl); }
