@@ -36,7 +36,6 @@
   }
   @media (max-width: 759px) {
     .rechnungen-offen-rot { display: block; }
-    .rechnungen-offen-alles { color: var(--danger); }
     .rechnungen-offen-rest { display: none; }
     .schriftfeld .lage-punkt:has(.rechnungen-offen) > .lage-eintrag { display: block; padding: 0.75rem 1rem; }
     .schriftfeld .lage-punkt:has(.rechnungen-offen) .lage-name { font-size: var(--groesse-klein); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }

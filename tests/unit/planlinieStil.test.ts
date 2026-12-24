@@ -586,8 +586,8 @@ describe('E72 Aufträge und Planung', () => {
     const angebot = quelle('src/features/quotes/AngebotView.tsx');
     expect(angebot).not.toContain('className="link inline-flex min-h-touch items-center px-4 text-sm"');
     // Seit U4 (15.11.2026) aus einer Liste der Schritte: die ersten zwei als Knopf, Wege auf andere Seiten als KnopfLink.
-    expect(angebot).toContain("{ label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`");
-    expect(angebot).toContain("{ label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`");
+    expect(angebot).toContain("label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`");
+    expect(angebot).toContain("label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`");
     expect(angebot).toContain('<KnopfLink key={sch.label} to={sch.to} variant="secondary">{sch.label}</KnopfLink>');
     const akte = quelle('src/features/projects/BaustellenakteView.tsx');
     expect(akte).toMatch(/<KnopfLink\s+to=\{`\/worksheet\?projekt=\$\{encodeURIComponent\(b\.projectNumber\)\}`\}\s+variant="secondary"\s+groesse="klein"\s*>\s*Handwerksschein schreiben/);

@@ -1354,7 +1354,7 @@ textarea {
     Der Wächter steht in `tests/unit/warnzeichen.test.ts`.
   */
   :is(p, span, div, strong, small, dd, li, label):is(.text-warning, .text-danger):not(:has(svg)):not([aria-hidden='true']):not([role='menuitem'])::before,
-  :is(.korb-fehler, .zaehl-zeile-fehler, .tag-fehlt, .grenz-verstoss, .lage-wert-warn, .lage-wert-rot, .v-hinweis):not(:has(svg))::before {
+  :is(.korb-fehler, .zaehl-zeile-fehler, .tag-fehlt, .grenz-verstoss, .lage-wert-warn, .lage-wert-rot, .rechnungen-offen-rot, .v-hinweis):not(:has(svg))::before {
     content: '';
     display: inline-block;
     flex: none;

@@ -3853,9 +3853,10 @@ export default function InvoicesView() {
                   hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : (
                     <span className="rechnungen-offen">
                       {stats.ueberfaellig > 0 && <Messlatte ist={stats.ueberfaellig} soll={stats.gesamt} name={null} stufe="rot" />}
-                      {stats.ueberfaellig > 0 && (stats.offen > 0
-                        ? <><span className="rechnungen-offen-rot">{euro(stats.ueberfaellig)} überfällig</span><span className="rechnungen-offen-rest">{euro(stats.offen)} noch nicht fällig</span></>
-                        : <span className="rechnungen-offen-alles">alles überfällig</span>)}
+                      {stats.ueberfaellig > 0 && <>
+                        <span className="rechnungen-offen-rot">{stats.offen > 0 ? `${euro(stats.ueberfaellig)} überfällig` : 'alles überfällig'}</span>
+                        <span className="rechnungen-offen-rest">{stats.offen > 0 ? `${euro(stats.offen)} noch nicht fällig` : 'alles überfällig'}</span>
+                      </>}
                       <span className="rechnungen-offen-anzahl">{rechnungenWort(stats.offenAnzahl)}</span>
                     </span>
                   )} />
