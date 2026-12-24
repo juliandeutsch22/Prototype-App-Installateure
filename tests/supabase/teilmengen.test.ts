@@ -117,6 +117,30 @@ describe('M5: Zurückziehen und Ändern, solange „Offen“', () => {
     expect((await admin.from('material_orders').select('id').eq('id', id)).data).toEqual([]);
   });
 
+  /*
+    „BIS WANN“ (D1-C3, 20261224010000). GEGENPROBE (gesehen): ohne den
+    Textersatz an `app.anforderung_abspalten` steht am abgespaltenen Teil null.
+  */
+  it('„bis wann“ steht an beiden Teilen, der Besteller ändert es nur, solange das Lager nicht entschieden hat', async () => {
+    await admin.from('materials').update({ stock: 5 }).eq('id', fitting);
+    const id = await anforderung(3, max, { gebraucht_bis: '2027-01-08', project_number: '2026-251' });
+    // Ohne Angabe bleibt es leer: so legt eine ältere App-Fassung an.
+    const ohne = await anforderung(1, max, { project_number: '2026-252' });
+    expect((await max.client.from('material_orders').select('gebraucht_bis').eq('id', ohne).single()).data).toEqual({ gebraucht_bis: null });
+
+    const vorher = await max.client.from('material_orders').update({ gebraucht_bis: '2027-01-11' }).eq('id', id).select('gebraucht_bis');
+    expect(vorher.error).toBeNull();
+    const aus = await lager.client.rpc('anforderung_aus_lager', { p_id: id, p_status: 'Offen', p_menge: 1 });
+    expect(aus.data).toMatchObject({ ergebnis: 'geaendert' });
+    const teile = await lager.client.from('material_orders').select('quantity, gebraucht_bis').eq('company_id', A)
+      .eq('project_number', '2026-251').order('quantity');
+    expect(teile.data?.map((t) => [Number(t.quantity), t.gebraucht_bis])).toEqual([[1, '2027-01-11'], [2, '2027-01-11']]);
+    const abholbereit = await admin.from('material_orders').select('id').eq('company_id', A).eq('project_number', '2026-251')
+      .eq('status', 'Abholbereit').single();
+    const spaet = await max.client.from('material_orders').update({ gebraucht_bis: '2027-02-01' }).eq('id', abholbereit.data!.id);
+    expect(spaet.error?.message).toMatch(/Das Lager hat die Anforderung schon in Arbeit/);
+  });
+
   it('nicht mehr, sobald das Lager entschieden hat — und nicht die Anforderung eines Kollegen', async () => {
     await admin.from('materials').update({ stock: 5 }).eq('id', fitting);
     const id = await anforderung(1);

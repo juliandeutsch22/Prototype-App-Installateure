@@ -1426,6 +1426,8 @@ export interface MaterialOrder {
   bestelltAm?: number | null;
   /** Wann die Ware eingetroffen ist — ab da liegt sie im Lager. */
   geliefertAm?: number | null;
+  /** Bis wann das Material gebraucht wird ('YYYY-MM-DD') — freiwillig, vom Besteller im Korb (D1-C3). */
+  gebrauchtBis?: string | null;
   /** Erwarteter Liefertermin ('YYYY-MM-DD') — nur an bestellten Zeilen, vom Lager gesetzt. */
   liefertermin?: string | null;
   /**

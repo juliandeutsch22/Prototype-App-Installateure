@@ -17,11 +17,13 @@ export interface CartLine {
   /** Baustelle je Position — sonst landen Kosten auf der falschen Rechnung. */
   projectNumber: string;
   /**
-   * Nur noch in Körben, die vor dem Umbau gespeichert wurden. Die Notiz gilt
-   * für die ganze Anforderung und wird beim Absenden genommen (siehe
-   * `submitCart`); an der Position ging sie verloren.
+   * Nur in Körben von vor dem Umbau und nach „Erneut anfordern“. Die Notiz
+   * gilt sonst für die ganze Anforderung und wird beim Absenden genommen
+   * (siehe `submitCart`); an der Position ging sie verloren.
    */
   note?: string;
+  /** Bis wann gebraucht ('YYYY-MM-DD') — nur nach „Erneut anfordern“, sonst wie die Notiz fürs Ganze. */
+  gebrauchtBis?: string;
   /** Eilzustellung — nur mit gewählter Baustelle möglich. */
   isUrgent?: boolean;
   /** Die Einheit der freien Zeile (M8); beim Katalogartikel setzt sie die Datenbank. */

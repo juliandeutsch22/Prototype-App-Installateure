@@ -14,6 +14,7 @@ import { anforderungAenderbar } from './anforderungStand';
 import { menge as mengeAnzeige } from '@/lib/menge';
 import { Nummer } from '@/components/Angaben';
 import { grundAus } from '@/lib/fehlerGrund';
+import { tagKurz } from '@/lib/datum';
 
 /**
  * EINE ANFORDERUNG IM SEITENFENSTER (C7, E89): die Zeile unter „Meine
@@ -69,6 +70,7 @@ export default function AnforderungFenster({
   const angaben: [string, ReactNode][] = [
     ['Menge', <Nummer key="m">{mengeAnzeige(o.quantity, o.einheit)}</Nummer>],
     ['Baustelle', o.projectNumber ? <Nummer key="b">{o.projectNumber}</Nummer> : 'ohne Baustelle'],
+    ...(o.gebrauchtBis ? [['Gebraucht bis', tagKurz(o.gebrauchtBis)] as [string, ReactNode]] : []),
     ...(o.note ? [['Notiz', o.note] as [string, ReactNode]] : []),
     ...(wasLaeuft ? [['Beschaffung', wasLaeuft] as [string, ReactNode]] : []),
   ];

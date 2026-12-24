@@ -109,6 +109,9 @@ export default function VerloreneBuchung() {
                   projectNumber: baustelle,
                   ...(anforderung.is_urgent === true ? { isUrgent: true } : {}),
                   ...(einheit ? { einheit } : {}),
+                  // Notiz und Datum hingen an der Anforderung — ohne sie käme sie ärmer zurück, als sie war.
+                  ...(typeof anforderung.note === 'string' && anforderung.note ? { note: anforderung.note } : {}),
+                  ...(typeof anforderung.gebraucht_bis === 'string' ? { gebrauchtBis: anforderung.gebraucht_bis } : {}),
                 });
                 navigate('/material');
               },

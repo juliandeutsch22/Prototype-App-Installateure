@@ -10,7 +10,7 @@ import type { EinkaufPosten, MaterialOrder } from '@/types';
 import { bestellTabelle } from '@/features/orders/bestellungPdf';
 import type { WithId } from '@/lib/db/core';
 import {
-  bestellMail, bestellText, einkaufsliste, eingangsBestellungen, eingangVerteilen, MAILTO_GRENZE,
+  bestellMail, bestellText, einkaufsliste, gebrauchtBisText, eingangsBestellungen, eingangVerteilen, MAILTO_GRENZE,
 } from '@/features/orders/einkauf';
 
 let n = 0;
@@ -41,6 +41,23 @@ describe('Zusammenfassen', () => {
       menge: 7, artikelnummer: 'EV-12', einheit: 'Stk', kommissionen: ['B-1', 'B-2'],
     });
     expect(g.zuBestellen[0].anforderungen).toHaveLength(3);
+  });
+
+  it('nennt den frühesten Tag, bis zu dem es jemand braucht (D1-C3) — nicht für den Großhändler', () => {
+    const [g] = einkaufsliste(
+      [
+        a({ materialId: 'm1', gebrauchtBis: '2026-12-29' }),
+        a({ materialId: 'm1' }),
+        a({ materialId: 'm1', gebrauchtBis: '2026-12-25' }),
+        a({ materialId: 'm1', gebrauchtBis: '2026-12-30', bestelltAm: 1 }),
+      ],
+      KATALOG,
+    );
+    expect(g.zuBestellen[0].gebrauchtBis).toBe('2026-12-25');
+    expect(g.unterwegs[0].gebrauchtBis).toBe('2026-12-30');
+    expect(gebrauchtBisText(g.zuBestellen[0].gebrauchtBis)).toBe('gebraucht bis Fr 25.12.');
+    expect(gebrauchtBisText(undefined)).toBe('');
+    expect(bestellText({ company: { name: 'Perl' }, zeilen: g.zuBestellen, datum: '27.10.2026' })).not.toMatch(/25\.12|gebraucht/);
   });
 
   it('fasst freie Anforderungen ohne Katalog über den Namen zusammen', () => {

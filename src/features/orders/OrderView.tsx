@@ -42,7 +42,8 @@ import { vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
 import { WARENKORB_ERGAENZT, warenkorbSchluessel, type CartLine } from './warenkorb';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { datumKurz } from '@/lib/datum';
+import { datumKurz, tagKurz } from '@/lib/datum';
+import { todayStr } from '@/lib/time';
 import { menge as mengeAnzeige } from '@/lib/menge';
 import { abschlussText, herkunftFragen } from './abschlussText';
 import EinheitFeld from '@/components/EinheitFeld';
@@ -176,6 +177,8 @@ export default function OrderView() {
   const [vorbelegt, setVorbelegt] = useState<VorbelegGrund | null>(null);
   const [baustelleBeruehrt, setBaustelleBeruehrt] = useState(!!projektAusAdresse);
   const [note, setNote] = useState('');
+  /** Bis wann gebraucht (D1-C3) — wie die Notiz für den ganzen Korb, freiwillig. */
+  const [bisWann, setBisWann] = useState('');
   const [urgent, setUrgent] = useState(false);
   /*
     DER ARTIKEL AUS „SUCHEN ODER SPRINGEN“ (E91) steht als `?suche=` in der
@@ -414,6 +417,11 @@ export default function OrderView() {
 
   async function submitCart() {
     if (!user || cart.length === 0) return;
+    // Getippt lässt sich auch ein vergangener Tag (`min` gilt nur in der Auswahl).
+    if (bisWann && bisWann < todayStr()) {
+      setKorbFehler('„Bis wann“ liegt in der Vergangenheit — bitte den Tag ändern oder leeren.');
+      return;
+    }
     setSaving(true);
     setKorbFehler(null);
     // Positionsweise absenden und nur die erfolgreichen entfernen — bei
@@ -445,6 +453,7 @@ export default function OrderView() {
           // leer, und was danach getippt wurde, ging beim Absenden still
           // verloren. Gefunden beim Probelauf.
           note: note.trim() || line.note || '',
+          ...(bisWann || line.gebrauchtBis ? { gebrauchtBis: bisWann || line.gebrauchtBis } : {}),
           projectNumber: line.projectNumber,
           isUrgent: !!line.isUrgent,
           status: 'Offen',
@@ -463,6 +472,7 @@ export default function OrderView() {
     setSaving(false);
     if (failed.length === 0) {
       setNote('');
+      setBisWann('');
       zuletztMerken(user.companyId, user.uid, cart[cart.length - 1]?.projectNumber);
       if (vorgemerkt) toast.info(vorgemerktMeldung('Anforderung abgeschickt'));
       else toast.success('Anforderung abgeschickt');
@@ -854,9 +864,11 @@ export default function OrderView() {
           action={<span className="stand stand-offen text-meta">noch nicht abgeschickt</span>}
           className="border-brand-fixed"
         >
-          <div className="mb-4">
+          <div className="mb-4 grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
+            <InputField id="obis" label="Bis wann? (freiwillig)" type="date" min={todayStr()}
+              value={bisWann} onChange={(e) => setBisWann(e.target.value)} />
             <InputField id="onote" label="Notiz für die Projektleitung (freiwillig)"
-              placeholder="z. B. dringend, bis Freitag"
+              placeholder="z. B. Zufahrt nur bis 10 Uhr"
               value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <List>
@@ -871,6 +883,7 @@ export default function OrderView() {
                         ? projects.find((p) => p.projectNumber === line.projectNumber)?.customerName
                           ?? <Nummer key="nr">{line.projectNumber}</Nummer>
                         : 'ohne Baustelle',
+                      line.gebrauchtBis && bisText(line.gebrauchtBis),
                       line.note,
                     ]}
                   />
@@ -938,7 +951,7 @@ export default function OrderView() {
                 <ListRow
                   key={o.id}
                   title={<NameUndMenge name={o.materialName} menge={o.quantity} einheit={o.einheit} />}
-                  subtitle={<AnforderungZeile nummer={o.projectNumber} stand={beschaffungStand(o)} notiz={o.note} />}
+                  subtitle={<AnforderungZeile nummer={o.projectNumber} tag={o.gebrauchtBis ? bisText(o.gebrauchtBis) : ''} stand={beschaffungStand(o)} notiz={o.note} />}
                   // STAND ZUERST (C7, E89): die ganze Zeile öffnet die Anforderung — dort steht „Eilig“.
                   onOeffnen={() => setFenster(o)}
                   ausgewaehlt={fenster?.id === o.id}
@@ -1195,6 +1208,9 @@ function NameUndMenge({ name, menge, einheit }: { name: string; menge: number; e
     </span>
   );
 }
+
+/** „bis Fr 27.12.“ — bis wann gebraucht. */
+const bisText = (tag: string) => `bis ${tagKurz(tag)}`;
 
 /**
  * DIE ZWEITE ZEILE EINER EIGENEN ANFORDERUNG (D1-P11): Nummer, Tag und Stand

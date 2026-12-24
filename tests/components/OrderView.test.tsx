@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handlung, handlungDa } from './handlung';
 import { MemoryRouter } from 'react-router-dom';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Material, MaterialOrder, Project } from '@/types';
@@ -365,6 +365,39 @@ describe('Material anfordern — der Warenkorb', () => {
       'Bitte bis Donnerstag',
       'Bitte bis Donnerstag',
     ]);
+  });
+
+  /*
+    „BIS WANN“ (D1-C3, Durchsicht 23.11.2026): ein eigenes, freiwilliges Datum
+    an der Anforderung statt „bis Freitag“ in der Notiz.
+    GEGENPROBE (gesehen): ohne das Feld fehlt „Bis wann?“ im Korb.
+  */
+  it('schickt „Bis wann?“ mit jeder Position mit und leert das Feld danach', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: /Dichtung .* in die Liste/ }));
+    fireEvent.change(screen.getByLabelText('Bis wann? (freiwillig)'), { target: { value: '2199-05-03' } });
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    expect(anlegen.mock.calls.map((c) => (c[1] as { gebrauchtBis?: string }).gebrauchtBis)).toEqual(['2199-05-03', '2199-05-03']);
+  });
+
+  it('bleibt gleich: ohne „Bis wann?“ geht die Anforderung mit einem Tipp hinaus, ohne das Feld', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+    expect(anlegen.mock.calls[0][1]).not.toHaveProperty('gebrauchtBis');
+  });
+
+  it('ein vergangener Tag geht nicht hinaus', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    fireEvent.change(screen.getByLabelText('Bis wann? (freiwillig)'), { target: { value: '2020-01-02' } });
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+    expect(await screen.findByText(/„Bis wann“ liegt in der Vergangenheit/)).toBeInTheDocument();
+    expect(anlegen).not.toHaveBeenCalled();
   });
 
   it('nimmt eine frei eingetippte Menge', async () => {

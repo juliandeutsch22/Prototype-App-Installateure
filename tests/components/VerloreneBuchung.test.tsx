@@ -87,6 +87,20 @@ describe('Anforderung (S-5)', () => {
     ]);
     expect(screen.getByTestId('ort')).toHaveTextContent('/material');
   });
+
+  // D1-C3. GEGENPROBE (gesehen): vorher kamen Datum und Notiz nicht mit zurück in den Korb.
+  it('„Bis wann“ und die Notiz kommen mit zurück in den Korb', () => {
+    zeige();
+    act(() => vormerkung.melden?.({
+      ...abgelehnt,
+      vorgaenge: [{ ...abgelehnt.vorgaenge[0], daten: { ...abgelehnt.vorgaenge[0].daten, note: 'Kiste im Keller', gebraucht_bis: '2026-12-29' } }],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut anfordern' }));
+    const korb = JSON.parse(localStorage.getItem('senklot.warenkorb:perl:m1') ?? '[]');
+    expect(korb).toEqual([
+      { materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm', note: 'Kiste im Keller', gebrauchtBis: '2026-12-29' },
+    ]);
+  });
 });
 
 describe('Nachricht (S-5)', () => {
