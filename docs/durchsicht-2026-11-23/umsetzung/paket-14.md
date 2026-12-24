@@ -55,7 +55,7 @@ Blattkante; in „Meine Baustellen“ stehen Schein, Anfordern und Nachricht am 
 (Nebenbefund aus 9b); „Konnte nicht geöffnet werden“ ist Auskunft und steht auch am Handy
 (Nebenbefund aus 11).
 
-## Prüfungen und Gegenproben (selbst gesehen)
+## Prüfungen und Gegenproben
 
 Neue Fälle am Ausgangsstand (`2f46d8e`) gefahren:
 - Schein, Nachrichten, Unterschrift, verlorene Buchung, Einkauf: 27 rot, 212 grün.
@@ -72,7 +72,25 @@ Neue Fälle am Ausgangsstand (`2f46d8e`) gefahren:
 Kein Eintrag mit „Paket 14“ steht mehr in einer Wächterliste. V-11 für „Problem melden“, Kunde und
 Katalogimport trägt jetzt die Pakete 13, 18 und 16, wie der Plan es sagt.
 
-LAUFZAHLEN
+### Läufe am 24.12.2026
+
+- `tsc`: 0 Fehler. `lint`: ganz grün am Stand `623ec30`, danach nur geänderte Dateien.
+- Einheitslauf ganz, einmal: 9.680 grün, 13 rot. Drei waren Zeitüberschreitungen unter Last (am
+  Ausgangsstand dauern sie ebenso lange), zehn kamen aus diesem Paket. Alle zehn sind behoben und in
+  ihren Dateien grün (353/353). Der ganze Lauf ist seither nicht wiederholt.
+- Datenbank: 145/145; `teilmengen` ohne die neue Funktion 1 rot, danach 8/8.
+- Bau mit Budget: grün. Vor dem ersten Bild 279,3 KB, 258 von 260 Bausteinen, Rechnungen 134 KB in
+  63 Dateien, Startseite 112,8 KB in 70 von 70, Baustellenakte 99,9 KB in 69. Der erste Bau war rot
+  (Startseite 71): `Angaben` und `useAbTablet` liegen seither im gemeinsamen Baustein.
+- Links, Chrome 153: 385/387. Rot waren eine überholte Erwartung (Datum in „Meine Einträge“,
+  nachgezogen) und E95 „zweimal schnell getippt“ (untere Leiste, unter Last; einzeln grün).
+  `monteurWege` zehnmal: 210/210. WebKit abgebrochen: 28 grün, 53 nicht gelaufen.
+- Durchklick, neue Wege: 24/24 über alle sechs Projekte, einschließlich WebKit. Am Ausgangsstand
+  sind Weg 3 und 7 rot; Weg 5 und 6 waren dort schon grün und sichern Bestehendes.
+- Durchklick, übrige Dateien: Telefon 25 grün, 1 rot; Schreibtisch und Tablet 50 grün, 1 rot, 20
+  nicht gelaufen. Beide roten sind überholte Texte (Meldung „Vorgemerkt“, Abstand statt Punkt im
+  Termin) und nachgezogen; `termine` und `m06Zeit` am Telefon sind seither nicht wiederholt.
+- Nicht gelaufen: Inhaltsregel, neue Durchklick-Wege zehnmal, übrige Durchklick-Dateien in WebKit.
 
 ## Nicht gebaut
 

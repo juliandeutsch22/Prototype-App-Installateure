@@ -83,7 +83,7 @@ test('Timer: Arbeit, Pause, offline weiter, Stopp und bestätigte normale Buchun
   await context.setOffline(true);
   await page.clock.setFixedTime(new Date('2026-11-05T09:30:00+01:00'));
   await page.getByRole('button', { name: 'Weiterarbeiten' }).click();
-  await expect(page.getByText(/Timer-Schritt auf diesem Gerät vorgemerkt/)).toBeVisible();
+  await expect(page.getByText('Vorgemerkt — wird gesendet, sobald Netz da ist.')).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-11-05T12:00:00+01:00'));
   // Erst wenn der Schritt davor bestätigt ist, geht der nächste hinaus (C4, E90).
   await expect(page.getByRole('region', { name: /Arbeitstag/ })).not.toHaveAttribute('aria-busy', 'true');
