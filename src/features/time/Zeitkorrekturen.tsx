@@ -14,6 +14,7 @@ import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import BottomSheet from '@/components/BottomSheet';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { List, ListRow } from '@/components/ListRow';
 import { InputField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
@@ -73,6 +74,7 @@ export default function Zeitkorrekturen() {
   const [auchErledigte, setAuchErledigte] = useState(false); const [auswahl, setAuswahl] = useState<Zeitkorrektur | null>(null);
   const [besitzer, setBesitzer] = useState<AppUser | null>(null);
   const [buchung, setBuchung] = useState<KorrekturBuchung | null>(null); const [grund, setGrund] = useState(''); const [speichert, setSpeichert] = useState(false);
+  const [loeschenFragen, setLoeschenFragen] = useState(false);
   const [params, setParams] = useSearchParams();
   const ausUrl = params.get('korrektur');
   const firma = user?.companyId;
@@ -146,11 +148,18 @@ export default function Zeitkorrekturen() {
                 <TimeForm ownerRole={besitzer.role} besitzerProfil={besitzer} key={buchung.id} entry={buchung} speichernMit={(werte) => entscheiden('umgesetzt', werte)} onSaved={() => undefined} onCancel={schliessen} /> :
                 <p className="my-3 text-meta text-ink-muted">Die Buchung ist gesperrt, stammt aus einer Abwesenheit oder wurde bereits entfernt. Eine protokollierte Entfernung lässt sich als durchgeführte Korrektur bestätigen. Sonst zuerst den ursprünglichen Vorgang prüfen: <Link className="link" to="/invoices">Rechnungen</Link> · <Link className="link" to="/vacations">Abwesenheiten</Link>. Danach den Antrag erneut öffnen.</p>}
             </>}
-            <div className="mt-3 flex flex-wrap gap-2">{auswahl.art === 'loeschen' && buchung && loeschbar(buchung) && <Button variant="danger" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt', 'loeschen').catch(() => undefined)}>Buchung löschen</Button>}<Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button><Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
+            {/* Steht die Buchung noch da, gibt es nichts Durchgeführtes zu bestätigen: dann steht hier das Löschen, mit Rückfrage. */}
+            <div className="mt-3 flex flex-wrap gap-2">{auswahl.art === 'loeschen' && buchung && loeschbar(buchung) ? <Button disabled={!grund.trim() || speichert} onClick={() => setLoeschenFragen(true)}>Buchung löschen …</Button> : <Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button>}<Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
           </>}
           {auswahl.userId === user.uid && <Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('zurueckgezogen').catch(() => undefined)}>Antrag zurückziehen</Button>}
         </>}
       </>}
     </BottomSheet>, document.body)}
+    <ConfirmDialog
+      open={loeschenFragen && !!auswahl} title="Buchung löschen?" confirmLabel="Löschen"
+      message={buchung ? `${auswahl ? datumAT(auswahl.datum) : ''}, ${spanne(buchung)} — der Antrag gilt damit als umgesetzt.` : undefined}
+      onCancel={() => setLoeschenFragen(false)}
+      onConfirm={async () => { await entscheiden('umgesetzt', 'loeschen'); setLoeschenFragen(false); }}
+    />
   </Card>;
 }

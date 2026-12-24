@@ -1,6 +1,6 @@
 import type { Vacation } from '@/types';
 import { kuerzen } from '@/lib/db/vacations';
-import { tageGewicht, urlaubsTage } from '@/lib/time';
+import { tageGewicht, tageZahl, urlaubsTage } from '@/lib/time';
 import { zeitraumText } from './abwesenheitText';
 
 /**
@@ -67,7 +67,7 @@ export function kuerzenFehler(
 }
 
 /** „1 Arbeitstag“, „4,5 Arbeitstage“. */
-const arbeitstage = (n: number) => `${n.toLocaleString('de-AT')} ${n === 1 ? 'Arbeitstag' : 'Arbeitstage'}`;
+const arbeitstage = (n: number) => `${tageZahl(n)} ${n === 1 ? 'Arbeitstag' : 'Arbeitstage'}`;
 
 /**
  * Was nach dem Kürzen bleibt, in einem Satz — oder warum es nicht geht.

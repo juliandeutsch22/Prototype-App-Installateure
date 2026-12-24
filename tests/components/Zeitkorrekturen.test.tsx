@@ -140,15 +140,19 @@ it('ein Nachtrag öffnet die Maske mit seinen Zeiten, für die Person des Antrag
   await act(async () => { await p.speichernMit({ date: '2026-10-15' }); });
   expect(vi.mocked(zeitkorrekturEntscheiden).mock.lastCall!.slice(0, 4)).toEqual(['a1', 'umgesetzt', '', { date: '2026-10-15' }]);
 });
-it('ein Löschantrag zeigt die Buchung und den Knopf zum Löschen — keine Maske', async () => {
+it('ein Löschantrag zeigt die Buchung und den Knopf zum Löschen, mit Rückfrage — keine Maske', async () => {
   const { zeitkorrekturEntscheiden } = await import('@/lib/db/zeitkorrekturen');
   await oeffnen({ ...antrag('a1', 'Doppelt gebucht', 'offen'), art: 'loeschen' },
     { id: 'e', date: '2026-11-05', status: 'Anwesend', startTime: '07:00', endTime: '15:30', korrekturStand: 'x' });
-  const knopf = await screen.findByRole('button', { name: 'Buchung löschen' });
+  const knopf = await screen.findByRole('button', { name: 'Buchung löschen …' });
   expect(knopf).toBeDisabled();
+  // Solange die Buchung da ist, gibt es keine „durchgeführte Korrektur“ zu bestätigen.
+  expect(screen.queryByRole('button', { name: 'Bereits durchgeführte Korrektur bestätigen' })).toBeNull();
   expect(screen.getByRole('dialog')).toHaveTextContent('07:00–15:30');
   fireEvent.change(screen.getByLabelText(/Begründung der Entscheidung/), { target: { value: 'stimmt' } });
-  await act(async () => { fireEvent.click(knopf); });
+  fireEvent.click(knopf);
+  expect(zeitkorrekturEntscheiden).not.toHaveBeenCalledWith('a1', 'umgesetzt', 'stimmt', 'loeschen', 'x');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Löschen' })); });
   expect(zeitkorrekturEntscheiden).toHaveBeenLastCalledWith('a1', 'umgesetzt', 'stimmt', 'loeschen', 'x');
   expect(maske).not.toHaveBeenCalled();
 });
