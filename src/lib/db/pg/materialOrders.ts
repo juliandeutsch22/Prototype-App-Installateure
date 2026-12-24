@@ -129,8 +129,8 @@ export function createMaterialOrder(companyId: string, order: NewMaterialOrder) 
 }
 
 /** Dasselbe, mit dem Ausgangsfach dahinter — für die Anforderung von der Baustelle. */
-export function createMaterialOrderOhneEmpfang(companyId: string, order: NewMaterialOrder) {
-  return fachAnlegen(ANFORDERUNGEN, companyId, order as unknown as Record<string, unknown>);
+export function createMaterialOrderOhneEmpfang(companyId: string, order: NewMaterialOrder, kennung?: string) {
+  return fachAnlegen(ANFORDERUNGEN, companyId, order as unknown as Record<string, unknown>, undefined, kennung);
 }
 
 /** Was im Regal liegt und was davon schon jemandem gehört — im Augenblick der Prüfung. */
