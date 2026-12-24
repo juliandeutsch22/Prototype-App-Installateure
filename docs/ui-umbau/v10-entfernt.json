@@ -826,5 +826,28 @@
     "ziel": "Schalter",
     "seit": "2026-11-29",
     "grund": "Paket 14 (D1-T8): derselbe Schalter „Einsatz als Helfer“; „Zählt nicht zum Projekt-Budget.“ steht als Satz darunter."
+  },
+  {
+    "datei": "src/features/assignments/Einsatzaktionen.tsx",
+    "art": "verweis",
+    "text": "Wie zuletzt buchen {…} – {…} · {…} min Pause · {…} Std",
+    "ziel": "/time",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-P7): derselbe Knopf mit demselben Ziel; Zeiten und Pause stehen links, die Stunden rechts statt einer Punktkette."
+  },
+  {
+    "datei": "src/features/assignments/RuestlisteAbhaken.tsx",
+    "art": "verweis",
+    "text": "Übriges zurückgeben",
+    "ziel": "/material?retoure=1&baustelle={…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T10): derselbe Verweis heißt „Übriges zurück ans Lager“."
+  },
+  {
+    "datei": "src/features/assignments/RuestlisteAbhaken.tsx",
+    "art": "knopf",
+    "text": "weniger anzeigen|und {…} weitere →",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-A15): derselbe Knopf ohne „→“ — er klappt an Ort und Stelle auf."
   }
 ]

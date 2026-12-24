@@ -80,7 +80,9 @@ describe('Einsatzaktionen auf der Startseite (E72, H1)', () => {
     zeichne();
     const knopf = screen.getByRole('link', { name: /Wie zuletzt buchen/ });
     istZweitknopf(knopf);
-    expect(knopf).toHaveTextContent('07:00–16:30 · 30 min Pause · 09:00 Std');
+    expect(knopf).toHaveTextContent('07:00–16:30 30 min Pause09:00 Std');
+    // Gemessenes in Mono, ohne Punktkette (D1-P7).
+    expect(within(knopf).getByText('09:00 Std')).toHaveClass('nummer');
     expect(knopf).toHaveAttribute('href', '/time');
   });
 

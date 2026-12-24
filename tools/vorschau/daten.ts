@@ -373,7 +373,7 @@ export const fahrzeuge = alsLeer([
   { id: 'f1', companyId: 'perl', kennzeichen: 'WN-123XY', bezeichnung: 'VW Crafter, Kastenwagen', standardfahrerUid: 'u1', aktiv: true },
 ]);
 export const lagerorte = alsLeer([
-  { id: 'lo1', companyId: 'perl', art: 'fahrzeug', bezeichnung: 'Fahrzeug WN-123XY', fahrzeugId: 'f1', aktiv: true },
+  { id: 'lo1', companyId: 'perl', art: 'fahrzeug', bezeichnung: 'WN-123XY', fahrzeugId: 'f1', aktiv: true },
 ]);
 export const fahrzeugBestand = alsLeer([
   { lagerortId: 'lo1', materialId: 'm1', companyId: 'perl', menge: 4, revision: 1 },

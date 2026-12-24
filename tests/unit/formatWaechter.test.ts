@@ -112,7 +112,6 @@ const ZAHL_BLEIBT: Bleibt = {
 const TAG_HEUTE: Record<string, number> = {
   'src/features/accounting/ProjectSummary.tsx': 1,
   'src/features/assignments/MonatsKalender.tsx': 1,
-  'src/features/assignments/MyScheduleView.tsx': 1,
   'src/features/assignments/TagFenster.tsx': 4,
   'src/features/assignments/WochenEintraege.tsx': 1,
   'src/features/assignments/eingeteilt.ts': 2,
@@ -129,7 +128,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/projects/AkteUeberblick.tsx': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/projects/BetriebsurlaubHinweis.tsx': 1,
-  'src/features/projects/MyProjectsView.tsx': 1,
   'src/features/settings/FirmendatenView.tsx': 1,
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
@@ -149,7 +147,6 @@ const TAG_BLEIBT: Bleibt = {
 };
 const DAUER_HEUTE: Record<string, number> = {
   'src/features/accounting/tagesauswertung.ts': 1,
-  'src/features/assignments/Einsatzaktionen.tsx': 1,
   'src/features/dashboard/start/aufbau.ts': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,
   'src/features/projects/abschlussPunkte.ts': 2,

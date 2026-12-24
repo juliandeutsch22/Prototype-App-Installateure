@@ -204,8 +204,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„›“ — an einem Verweis über `.link-weiter`, in einem Pfad als Zeichen',
     trifft: muster(/→/),
     heute: {
-      'src/features/assignments/KalenderAboKarte.tsx': 1,
-      'src/features/assignments/RuestlisteAbhaken.tsx': 1,
       'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenImport.tsx': 1,
       'src/features/dashboard/start/Handlungsbedarf.tsx': 2,

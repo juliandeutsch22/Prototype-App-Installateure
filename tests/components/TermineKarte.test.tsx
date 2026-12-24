@@ -88,10 +88,10 @@ describe('Die Liste', () => {
   it('zeigt Art, Zeitfenster, Baustelle, Teilnehmer und Notiz', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' }, 'Termine am Di, 02.06.');
-    expect(await screen.findByText('Lieferung (Aviso) · 08:00–10:00')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.className === 'zeile-titel flex flex-wrap items-center gap-x-2' && el.textContent === 'Lieferung (Aviso) 08:00–10:00')).toBeInTheDocument();
     // Die Nummer steht seit E76 in einem eigenen Span, damit sie nicht umbricht.
-    const bezug = await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.classList.contains('block') && el.textContent === 'Familie Huber · 2026-042');
-    expect(bezug.querySelector('.nr')).toHaveTextContent('2026-042');
+    const bezug = await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.classList.contains('block') && el.textContent === 'Familie Huber 2026-042');
+    expect(bezug.querySelector('.nummer')).toHaveTextContent('2026-042');
     expect(await screen.findByText('Teilnehmer: Anna Monteurin')).toBeInTheDocument();
     expect(screen.getByText('Wannen, 2 Paletten')).toBeInTheDocument();
   });
@@ -239,7 +239,7 @@ describe('Im Seitenfenster (Linie „Lot“, Regel 8)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Termin anlegen' });
     expect(within(dialog).getByLabelText('Art')).toBeInTheDocument();
     // Die Liste bleibt stehen — sie steht ausserhalb des Fensters.
-    expect(within(karte()).getByText('Lieferung (Aviso) · 08:00–10:00').closest('[role="dialog"]')).toBeNull();
+    expect(within(karte()).getByText('08:00–10:00').closest('[role="dialog"]')).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

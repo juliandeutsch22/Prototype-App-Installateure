@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAktualisierungsRunde } from '@/lib/aktualisieren';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
   listAssignmentsForUserInRange,
@@ -20,11 +20,15 @@ import PlaeneListe from '@/features/projects/PlaeneListe';
 import { planeVon, usePlaene } from '@/features/projects/usePlaene';
 import type { AppUser, Assignment, Project, Vacation, EinsatzMaterial, Termin } from '@/types';
 import type { WithId } from '@/lib/db/core';
-import { localDateStr, tageWort, todayStr } from '@/lib/time';
+import { getAustrianHolidayName, localDateStr, tageWort, todayStr } from '@/lib/time';
+import { tagKurz, tagLang } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
+import { useAbTablet } from '@/lib/useAbTablet';
 import Card from '@/components/Card';
 import Hinweiszeile from '@/components/Hinweiszeile';
-import { EinsatzKnoepfe, EinsatzKontakt } from './Einsatzaktionen';
-import { canAccess, zusatzrechte } from '@/app/navigation';
+import { EinsatzKnoepfe, EinsatzKontakt, EinsatzWegeleiste, useEinsatzWege } from './Einsatzaktionen';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { useSeitenHilfe } from '@/components/SeitenHilfe';
 import { Marke, Zustand } from '@/components/Badge';
 import PageHeader from '@/components/PageHeader';
 import { List, ListRow } from '@/components/ListRow';
@@ -52,14 +56,24 @@ interface EinsatzplanStand {
   personen: AppUser[];
 }
 
-/** 'YYYY-MM-DD' -> 'Mo., 15.06.2026'. */
-function fmtDay(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+/** Der Tag aus der Adresse (`?tag=2026-11-23`, etwa aus „Meine Baustellen“) — oder `null`. */
+function tagAusAdresse(tag: string | null): string | null {
+  return tag && /^\d{4}-\d{2}-\d{2}$/.test(tag) && localDateStr(new Date(`${tag}T00:00:00`)) === tag ? tag : null;
+}
+
+/** Der Montag vor dem Monatsersten bis zum Sonntag nach dem Monatsletzten — was eine eingeklappte Woche zeigen kann. */
+function rasterVon(jahr: number, monat: number): [string, string] {
+  const erster = new Date(jahr, monat, 1);
+  const letzter = new Date(jahr, monat + 1, 0);
+  return [
+    localDateStr(new Date(jahr, monat, 1 - ((erster.getDay() + 6) % 7))),
+    localDateStr(new Date(jahr, monat + 1, (7 - letzter.getDay()) % 7)),
+  ];
+}
+
+function tageWeiter(tag: string, tage: number): string {
+  const d = new Date(`${tag}T00:00:00`);
+  return localDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + tage));
 }
 
 /**
@@ -71,16 +85,7 @@ function fmtDay(iso: string): string {
  */
 export default function MyScheduleView() {
   const { user, company, einblick } = useAuth();
-  // Material und Nachricht am Einsatz (E83): dieselbe Prüfung wie die Navigation.
-  const wege = (() => {
-    if (!user) return { material: false, nachricht: false };
-    const zusatz = zusatzrechte(user, company);
-    return {
-      material: canAccess(user.role, '/material', company?.modules, zusatz),
-      // Im Einblick des Supports kein Thread — wie in der Baustellenakte.
-      nachricht: !einblick && canAccess(user.role, '/nachrichten', company?.modules, zusatz),
-    };
-  })();
+  const wege = useEinsatzWege();
   // Querverweise nur zeigen, wenn ihr Ziel ueberhaupt existiert — ein Link in
   // die Meldung „ist ausgeschaltet" ist eine Sackgasse.
   const zeitAn = useModul('zeiterfassung');
@@ -104,9 +109,32 @@ export default function MyScheduleView() {
   /** Für welchen Monat `rows` geladen sind — ein anderer lädt sichtbar. */
   const monatFuer = useRef<string | null>(monatGemerkt?.fuer ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [versuch, setVersuch] = useState(0);
   /** Ein Nebenladevorgang ist ausgefallen — der Kalender steht trotzdem. */
   const [nebenFehler, setNebenFehler] = useState<string | null>(null);
-  const [selected, setSelected] = useState(todayStr());
+  const [suche] = useSearchParams();
+  const tagVorgabe = tagAusAdresse(suche.get('tag'));
+  const [selected, setSelected] = useState(tagVorgabe ?? todayStr());
+  /*
+    AM HANDY KLAPPT DER MONAT NACH DEM TIPP ZUR WOCHE EIN (D1-C6): die Liste
+    des Tages stand unter dem Monat, auf 375 px unter dem Bildrand — der Tipp
+    änderte sichtbar nichts. Der Monat bleibt die erste Ansicht und ist einen
+    Tipp entfernt; wer mit einem Tag herkommt (`?tag=`), will ihn gleich sehen.
+  */
+  const breit = useAbTablet();
+  const [eineWoche, setEineWoche] = useState(tagVorgabe !== null);
+  const kalender = useRef<HTMLDivElement>(null);
+  const [getippt, setGetippt] = useState(0);
+  const tagWaehlen = (tag: string) => {
+    setSelected(tag);
+    if (breit) return;
+    setEineWoche(true);
+    setGetippt((n) => n + 1);
+  };
+  // Erst nach dem Einklappen: der Kalender ist dann kürzer, und seine Woche soll unter der Kopfinsel stehen.
+  useLayoutEffect(() => {
+    if (getippt) kalender.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [getippt]);
   /*
     DER ANGEZEIGTE MONAT IST DER DES GEWÄHLTEN TAGES — aus ihm gerechnet,
     nicht daneben gehalten. Getrennt gehalten blieb der Tag beim Blättern im
@@ -162,27 +190,24 @@ export default function MyScheduleView() {
     if (!user) return;
     // Steht der Monat schon da (gemerkt), bleibt er stehen; ein anderer lädt sichtbar.
     if (monatFuer.current !== prefix) setLoading(true);
+    // Der Fehler gehört zu seinem Monat — ohne Netz kam man sonst nicht mehr zurück in den, der schon da war.
+    setError(null);
     /*
       WER SCHNELL BLÄTTERT, BEKOMMT DEN LETZTEN MONAT, nicht die letzte
       Antwort. Ohne den Merker konnte die Antwort eines übersprungenen
       Monats nach der des angezeigten ankommen und dessen Liste ersetzen.
     */
     let weg = false;
-    const letzter = new Date(cursor.year, cursor.month + 1, 0).getDate();
-    listAssignmentsForUserInRange(
-      user.companyId,
-      user.uid,
-      `${prefix}-01`,
-      `${prefix}-${String(letzter).padStart(2, '0')}`,
-    )
+    // Bis an die Ränder der ersten und letzten Woche: eingeklappt zeigt der Kalender auch die Tage daneben.
+    listAssignmentsForUserInRange(user.companyId, user.uid, ...rasterVon(cursor.year, cursor.month))
       .then((r) => {
         if (weg) return;
         setRows(r);
         monatFuer.current = prefix;
         if (prefix === heuteMonat) merken({ monat: { fuer: prefix, rows: r } });
       })
-      .catch((e: Error) => {
-        if (!weg) setError(e.message);
+      .catch((e: unknown) => {
+        if (!weg) setError(grundAus(e, 'Deine Einsätze konnten nicht geladen werden.'));
       })
       .finally(() => {
         if (!weg) setLoading(false);
@@ -190,7 +215,7 @@ export default function MyScheduleView() {
     return () => {
       weg = true;
     };
-  }, [user, prefix, cursor.year, cursor.month, heuteMonat, merken, runde]);
+  }, [user, prefix, cursor.year, cursor.month, heuteMonat, merken, runde, versuch]);
 
   /**
    * Die anstehenden Einsätze ab heute — die Frage „wo muss ich als Nächstes
@@ -308,11 +333,10 @@ export default function MyScheduleView() {
   const marks = useMemo(() => {
     const m = new Map<string, number>();
     for (const a of rows) {
-      if (!a.date.startsWith(prefix)) continue;
       m.set(a.date, (m.get(a.date) ?? 0) + 1);
     }
     return m;
-  }, [rows, prefix]);
+  }, [rows]);
 
   const visible = useMemo(
     () => rows.filter((a) => a.date === selected),
@@ -442,6 +466,19 @@ export default function MyScheduleView() {
   }, [urlaube]);
 
   const today = todayStr();
+  /*
+    NUR BEIM ERSTEN MAL STEHT DIE GANZE SEITE STILL. Beim Blättern bleibt der
+    Kalender stehen, und nur die Karte des Tages lädt: vorher verschwand er
+    samt Pfeil unter dem Finger, und ohne Netz blieb statt seiner die
+    Fehlermeldung.
+  */
+  const tagLaedt = loading || (nummern.length > 0 && projekteFuer !== nummernSchluessel);
+  const stand = useRef(false);
+  if (!tagLaedt && naechsteGeladen && urlaubeGeladen) stand.current = true;
+  const feiertag = getAustrianHolidayName(new Date(`${selected}T00:00:00`));
+  // Die Legende hilft beim ersten Mal (D1-T20) — sie steht in der Hilfe der Seite.
+  const legende = <KalenderLegende anzahl="Einsätze geplant" />;
+  const legendeInHilfe = useSeitenHilfe('Kalender', legende);
 
   return (
     // Abstände der Designlinie „Fassung 3": 12 px am Telefon, 20 px am Schreibtisch.
@@ -461,10 +498,8 @@ export default function MyScheduleView() {
         </Hinweiszeile>
       )}
 
-      {loading || !naechsteGeladen || !urlaubeGeladen || (nummern.length > 0 && projekteFuer !== nummernSchluessel) ? (
+      {!stand.current ? (
         <LoadingState />
-      ) : error ? (
-        <ErrorState message={error} />
       ) : (
         /*
           SPALTEN IN GANZEN ZELLEN (E72, 09.11.2026): der Kalender 18 Zellen
@@ -473,62 +508,76 @@ export default function MyScheduleView() {
           Kalender (439 px) und Liste (669 px) neben den Rasterlinien.
         */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[27rem_minmax(0,1fr)]">
-          <div className="space-y-3">
+          <div ref={kalender} className="space-y-3">
             <MonthCalendar
               year={cursor.year}
               month={cursor.month}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={tagWaehlen}
               onShiftMonth={(delta) => setSelected((d) => gleicherTagImMonat(d, delta))}
               marks={marks}
               markLabel={(n) => `${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}`}
+              woche={eineWoche && !breit ? {
+                onBlaettern: (delta) => setSelected((d) => tageWeiter(d, 7 * delta)),
+                onGanzerMonat: () => setEineWoche(false),
+              } : undefined}
             />
-            <KalenderLegende anzahl="Einsätze geplant" />
+            {!legendeInHilfe && legende}
           </div>
 
           <div>
-            <Card title={`Einsätze am ${fmtDay(selected)}`}>
-              {/*
-                Der Urlaub steht ÜBER den Einsätzen: fällt beides auf denselben
-                Tag, ist das der Widerspruch, den man sofort sehen muss.
-              */}
-              {urlaubAmTag && (
-                <div className="mb-3">
-                  <Hinweiszeile stufe={urlaubAmTag.status === 'Genehmigt' ? undefined : 'warn'}>
-                    <p>
-                      {urlaubAmTag.status === 'Genehmigt' ? (
-                        <>
-                          <strong>Urlaub</strong> — genehmigt
-                          {urlaubAmTag.entschiedenVonName ? ` von ${urlaubAmTag.entschiedenVonName}` : ''}.
-                        </>
-                      ) : (
-                        <>
-                          <strong>Urlaub beantragt</strong> — noch nicht entschieden. Bitte noch nichts
-                          fix buchen.
-                        </>
-                      )}
-                    </p>
-                  </Hinweiszeile>
-                </div>
-              )}
-              {meineAmTag.length > 0 && (
-                <section aria-label="Termine an diesem Tag" className="mb-3 border-b border-line pb-3">
-                  <h3 className="section-label">Termine</h3>
-                  <TerminListe termine={meineAmTag} personen={personen} mitAdresse />
-                </section>
-              )}
-              {visible.length === 0 ? (
-                <EmptyState>
-                  Kein Einsatz an diesem Tag. Die Zahlen im Kalender zeigen, an welchen
-                  Tagen du eingeplant bist.
-                </EmptyState>
-              ) : (
-                // Mehrere Einsätze am Tag: durch Linien getrennt, nicht als Kästen in der Karte.
-                <div className="divide-y divide-line">
-                  {visible.map((a) => {
-                    const proj = projects.find((p) => p.projectNumber === a.projectNumber);
-                    return (
-                      <div key={a.id} className="py-3 first:pt-0 last:pb-0">
+            <Card title={`Einsätze am ${tagLang(selected)}`} buendig>
+              <div className="divide-y divide-line">
+                {/*
+                  Der Urlaub steht ÜBER den Einsätzen: fällt beides auf denselben
+                  Tag, ist das der Widerspruch, den man sofort sehen muss. Der
+                  Feiertag trägt im Kalender nur eine Tönung — hier heißt er.
+                */}
+                {(feiertag || urlaubAmTag) && (
+                  <div className="plan-block space-y-3">
+                    {feiertag && <p className="text-meta text-ink-muted">Feiertag: {feiertag}</p>}
+                    {urlaubAmTag && (
+                      <Hinweiszeile stufe={urlaubAmTag.status === 'Genehmigt' ? undefined : 'warn'}>
+                        <p>
+                          {urlaubAmTag.status === 'Genehmigt' ? (
+                            <>
+                              <strong>Urlaub</strong> — genehmigt
+                              {urlaubAmTag.entschiedenVonName ? ` von ${urlaubAmTag.entschiedenVonName}` : ''}.
+                            </>
+                          ) : (
+                            <>
+                              <strong>Urlaub beantragt</strong> — noch nicht entschieden. Bitte noch nichts
+                              fix buchen.
+                            </>
+                          )}
+                        </p>
+                      </Hinweiszeile>
+                    )}
+                  </div>
+                )}
+                {meineAmTag.length > 0 && (
+                  <section aria-label="Termine an diesem Tag" className="plan-block">
+                    <h3 className="section-label">Termine</h3>
+                    <TerminListe termine={meineAmTag} personen={personen} mitAdresse />
+                  </section>
+                )}
+                {error ? (
+                  <div className="plan-block"><ErrorState message={error} onRetry={() => setVersuch((n) => n + 1)} /></div>
+                ) : tagLaedt ? (
+                  <LoadingState />
+                ) : visible.length === 0 ? (
+                  <EmptyState>
+                    Kein Einsatz an diesem Tag. Die Zahlen im Kalender zeigen, an welchen
+                    Tagen du eingeplant bist.
+                  </EmptyState>
+                ) : visible.map((a) => {
+                  const proj = projects.find((p) => p.projectNumber === a.projectNumber);
+                  const liste = ruestlisten.find((l) => l.projectNumber === a.projectNumber);
+                  const eigenePlaene = planeVon(plaene, proj?.id);
+                  return (
+                    // Mehrere Einsätze am Tag: durch Linien getrennt, nicht als Kästen in der Karte.
+                    <div key={a.id}>
+                      <div className="plan-block">
                         {/*
                           ZUSTAND AN FESTER STELLE (E72, R11): „Heute“, Zeit
                           und Rolle standen rechts neben dem Namen — oder,
@@ -536,18 +585,18 @@ export default function MyScheduleView() {
                           Zeile unter dem Namen.
                         */}
                         <span className="block font-semibold text-ink">
-                            {proj?.customerName ?? a.projectNumber}
-                            {/* Nummer nur zusätzlich zeigen, wenn ein Kundenname
-                                da ist — sonst stünde sie doppelt. */}
-                            {/* Ein echtes Leerzeichen, nicht nur Abstand per
-                                Klasse: kopiert, vorgelesen oder ohne Stil stand
-                                „Max Musterkunde(PR-187)“ (Runde 3, G4). */}
-                            {proj?.customerName && (
-                              <>
-                                {' '}
-                                <span className="zeile-nr">{a.projectNumber}</span>
-                              </>
-                            )}
+                          {proj?.customerName ?? a.projectNumber}
+                          {/* Nummer nur zusätzlich zeigen, wenn ein Kundenname
+                              da ist — sonst stünde sie doppelt. */}
+                          {/* Ein echtes Leerzeichen, nicht nur Abstand per
+                              Klasse: kopiert, vorgelesen oder ohne Stil stand
+                              „Max Musterkunde(PR-187)“ (Runde 3, G4). */}
+                          {proj?.customerName && (
+                            <>
+                              {' '}
+                              <span className="zeile-nr">{a.projectNumber}</span>
+                            </>
+                          )}
                         </span>
                         <p className="mt-1 flex flex-wrap items-center gap-2">
                           {/* „Heute" war rot. Es ist kein Ausfall, sondern der
@@ -561,40 +610,30 @@ export default function MyScheduleView() {
                         {a.comment && <p className="mt-1 text-meta text-ink-muted">{a.comment}</p>}
 
                         {/* Was mitzunehmen ist — abhakbar, auch am Vorabend. */}
-                        {(() => {
-                          const liste = ruestlisten.find(
-                            (l) => l.projectNumber === a.projectNumber,
-                          );
-                          if (!materialAn || !liste?.positionen?.length) return null;
-                          return (
-                            <RuestlisteAbhaken
-                              date={a.date}
-                              projectNumber={a.projectNumber}
-                              positionen={liste.positionen}
-                              geladen={liste.geladen ?? {}}
-                              eingeteilt={liste.uids}
-                            />
-                          );
-                        })()}
+                        {materialAn && !!liste?.positionen?.length && (
+                          <RuestlisteAbhaken
+                            date={a.date}
+                            projectNumber={a.projectNumber}
+                            positionen={liste.positionen}
+                            geladen={liste.geladen ?? {}}
+                            eingeteilt={liste.uids}
+                          />
+                        )}
 
-
-                        {(() => {
-                          const eigene = planeVon(plaene, proj?.id);
-                          if (plaene.zustand !== 'bereit' || eigene.length === 0) return null;
-                          return (
-                            <div className="mt-3">
-                              <p className="section-label">Pläne und Dokumente</p>
-                              <PlaeneListe dokumente={eigene} />
-                            </div>
-                          );
-                        })()}
+                        {plaene.zustand === 'bereit' && eigenePlaene.length > 0 && (
+                          <div className="mt-3">
+                            <p className="section-label">Pläne und Dokumente</p>
+                            <PlaeneListe dokumente={eigenePlaene} />
+                          </div>
+                        )}
 
                         {/*
                           Übernimmt Baustelle und Helfer-Rolle ins Zeitformular
                           — ein vergessener Helfer-Haken kostet den falschen
                           Satz. Der Schein gehört an den Einsatz, nicht in
                           einen eigenen Bereich; Datum und Baustelle wandern
-                          mit. Gestalt wie auf der Startseite (Einsatzaktionen).
+                          mit. Am Handy wie auf der Startseite (D1-B1):
+                          Material, Nachricht und Schein in der Leiste darunter.
                         */}
                         <EinsatzKnoepfe
                           projectNumber={a.projectNumber}
@@ -602,14 +641,16 @@ export default function MyScheduleView() {
                           datum={a.date}
                           zeit={zeitAn}
                           schein={scheineAn}
+                          scheinNurBreit
                           className="mt-3"
                         />
-                        <EinsatzKontakt adresse={proj?.address} nummer={proj?.contactPhone} name={proj?.contactName} projectNumber={a.projectNumber} projectId={proj?.id} wege={wege} className="mt-1" />
+                        <EinsatzKontakt adresse={proj?.address} nummer={proj?.contactPhone} name={proj?.contactName} projectNumber={a.projectNumber} projectId={proj?.id} wege={wege} wegeNurBreit className="mt-1" />
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      <EinsatzWegeleiste projectNumber={a.projectNumber} projectId={proj?.id} wege={wege} schein={scheineAn} datum={a.date} />
+                    </div>
+                  );
+                })}
+              </div>
             </Card>
 
             {/*
@@ -633,7 +674,7 @@ export default function MyScheduleView() {
                       <ListRow
                         key={a.id}
                         title={proj?.customerName ?? a.projectNumber}
-                        subtitle={`${fmtDay(a.date)}${einsatzZeit(a) ? ` · ${einsatzZeit(a)}` : ''}`}
+                        subtitle={<Angaben teile={[tagKurz(a.date), einsatzZeit(a) && <Nummer>{einsatzZeit(a)}</Nummer>]} />}
                         zustand={
                           <>
                             {a.date === today && <Zustand stand="laeuft">Heute</Zustand>}
@@ -645,9 +686,9 @@ export default function MyScheduleView() {
                   })}
                 </List>
               )}
-              {anstehend.length > 15 && (
+              {kommende.length > 15 && (
                 <p className="blatt-einzug border-t border-line px-4 py-3 text-meta text-ink-muted">
-                  und {anstehend.length - 15} weitere — im Kalender nachschlagen.
+                  und {kommende.length - 15} weitere — im Kalender nachschlagen.
                 </p>
               )}
               {ausgeblendet > 0 && (
@@ -693,7 +734,7 @@ export default function MyScheduleView() {
                   {kommendeUrlaube.map((v) => (
                     <ListRow
                       key={v.id}
-                      title={v.von === v.bis ? fmtDay(v.von) : `${fmtDay(v.von)} – ${fmtDay(v.bis)}`}
+                      title={v.von === v.bis ? tagKurz(v.von) : `${tagKurz(v.von)} – ${tagKurz(v.bis)}`}
                       zustand={<Zustand stand={v.status === 'Genehmigt' ? 'erledigt' : 'achtung'}>{v.status}</Zustand>}
                       wert={<span className="text-meta text-ink-muted">{tageWort(Number(v.tage))}</span>}
                     />

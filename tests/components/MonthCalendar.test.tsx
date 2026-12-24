@@ -108,7 +108,7 @@ describe('Monatskalender', () => {
       die Kästchen runden nicht selbst mit.
     */
     aufbauen({ selected: '2026-08-31' });
-    const rahmen = screen.getByText('August 2026').closest('div')!.parentElement!;
+    const rahmen = document.querySelector('.monatskalender')!;
     expect(rahmen).toHaveClass('rounded-lg', 'overflow-hidden');
     expect(screen.getByRole('button', { name: /31\. August/ }).className).toMatch(/ring-1 ring-inset/);
     expect(screen.getByRole('button', { name: /31\. August/ }).className).not.toMatch(/rounded/);
@@ -128,15 +128,14 @@ describe('Monatskalender', () => {
 describe('Monatskalender in einer Karte', () => {
   it('ohne eigenen Rahmen und ohne gerundete Ecken', () => {
     aufbauen({ ohneRahmen: true });
-    const rahmen = screen.getByText('August 2026').closest('div')!.parentElement!;
-    expect(rahmen).not.toHaveClass('panel');
+    expect(screen.getByText('August 2026')).toBeInTheDocument();
+    expect(document.querySelector('.panel')).toBeNull();
     expect(document.querySelector('[class*="rounded-bl-"], [class*="rounded-br-"]')).toBeNull();
   });
 
   it('gleich geblieben: ohne den Schalter mit Rahmen', () => {
     aufbauen();
-    const rahmen = screen.getByText('August 2026').closest('div')!.parentElement!;
-    expect(rahmen).toHaveClass('panel');
+    expect(document.querySelector('.monatskalender')).toHaveClass('panel');
   });
 });
 
@@ -203,5 +202,57 @@ describe('Monatskalender — die Kästchen runden nicht selbst (V10: die Hülle 
     // Die Hülle selbst (`rounded-lg`) ausgenommen — gesucht sind Kästchen, die eine eigene Ecke runden.
     const gerundet = [...container.querySelectorAll('[class*="rounded-b"], [class*="rounded-t"], [class*="rounded-l"], [class*="rounded-r"]')].filter((e) => e !== rahmen);
     expect(gerundet.map((e) => e.className)).toEqual([]);
+  });
+});
+
+/*
+  EIN KOPF FÜR MONAT UND WOCHE (D1-B7): zurück zu heute stand nur in der
+  Team-Woche; im Monat blätterte man einzeln zurück. Gegenprobe: ohne
+  `onHeute` im Kalender ist der erste Fall rot, immer gezeigt der zweite.
+*/
+describe('Monatskalender — zurück zu heute', () => {
+  const am = (jahr: number, monat: number, tag: number, tun: () => void) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(jahr, monat, tag, 9));
+    try { tun(); } finally { vi.useRealTimers(); }
+  };
+
+  it('in einem anderen Monat wählt der Knopf den heutigen Tag', () => {
+    am(2026, 9, 2, () => {
+      const { onSelect } = aufbauen();
+      screen.getByRole('button', { name: 'Zurück zu heute' }).click();
+      expect(onSelect).toHaveBeenCalledWith('2026-10-02');
+    });
+  });
+
+  it('bleibt gleich: im laufenden Monat steht er nicht da', () => {
+    am(2026, 7, 12, () => {
+      aufbauen();
+      expect(screen.queryByRole('button', { name: 'Zurück zu heute' })).toBeNull();
+    });
+  });
+});
+
+/* AM HANDY EINGEKLAPPT (D1-C6): die Woche des gewählten Tages, auch über den Monatswechsel. */
+describe('Monatskalender — nur die Woche des gewählten Tages', () => {
+  const tage = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') !== null);
+
+  it('zeigt sieben Tage von Montag bis Sonntag, blättert Wochen und klappt wieder auf', async () => {
+    const woche = { onBlaettern: vi.fn(), onGanzerMonat: vi.fn() };
+    const { onShiftMonth } = aufbauen({ selected: '2026-08-01', woche });
+    expect(tage()).toHaveLength(7);
+    expect(tage()[0]).toHaveAccessibleName(/^Montag, 27\. Juli/);
+    expect(tage()[6]).toHaveAccessibleName(/^Sonntag, 2\. August/);
+    await userEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    expect(woche.onBlaettern).toHaveBeenCalledWith(1);
+    expect(onShiftMonth).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Ganzer Monat' }));
+    expect(woche.onGanzerMonat).toHaveBeenCalledTimes(1);
+  });
+
+  it('bleibt gleich: ohne die Angabe der ganze Monat, ohne den Knopf darunter', () => {
+    aufbauen({ selected: '2026-08-01' });
+    expect(tage()).toHaveLength(31);
+    expect(screen.queryByRole('button', { name: 'Ganzer Monat' })).toBeNull();
   });
 });

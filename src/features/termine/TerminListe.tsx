@@ -1,7 +1,9 @@
 import type { AppUser, Termin } from '@/types';
 import { AdresseLink } from '@/components/Kontakt';
 import { List, ListRow } from '@/components/ListRow';
-import { bezugText, datumKurz, terminKopf } from './terminText';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { tagKurz } from '@/lib/datum';
+import { artName, bezugText, terminKopf, terminZeit } from './terminText';
 import { BearbeitenKnopf, LoeschenKnopf } from '@/components/Symbolknoepfe';
 
 /**
@@ -48,16 +50,19 @@ export default function TerminListe({
             key={t.id}
             title={
               <span>
-                {mitDatum && <span className="nr">{datumKurz(t.datum)} · </span>}
-                {terminKopf(t)}
+                <Angaben teile={[
+                  mitDatum && <span className="nr">{tagKurz(t.datum)}</span>,
+                  artName(t.art),
+                  terminZeit(t) && <Nummer>{terminZeit(t)}</Nummer>,
+                ]} />
               </span>
             }
             subtitle={
               unten ? (
                 <>
                   {/* Die Baustellennummer bricht nicht um (E76): am Handy stand „B-“ am Zeilenende und „2026-0147“ darunter. */}
-                  {bezug && <span className="block">{t.projectNumber && t.ortName ? <>{t.ortName} · <span className="nr">{t.projectNumber}</span></> : bezug}</span>}
-                  {adresse && <AdresseLink adresse={t.ortAdresse} className="text-fliess" />}
+                  {bezug && <span className="block">{t.projectNumber ? <Angaben teile={[t.ortName, <Nummer>{t.projectNumber}</Nummer>]} /> : bezug}</span>}
+                  {adresse && <AdresseLink adresse={t.ortAdresse} className="relative z-[1] text-fliess" />}
                   {namen.length > 0 && <span className="block">Teilnehmer: {namen.join(', ')}</span>}
                   {t.notiz && <span className="block whitespace-pre-line text-ink">{t.notiz}</span>}
                 </>
@@ -65,8 +70,8 @@ export default function TerminListe({
             }
           >
             {/* Stift und Papierkorb wie in jeder Zeile (E74); die Rückfrage vor dem Löschen bleibt beim Aufrufer. */}
-            {onAendern && <BearbeitenKnopf label={`${terminKopf(t)} am ${datumKurz(t.datum)} ändern`} onClick={() => onAendern(t)} />}
-            {onLoeschen && <LoeschenKnopf label={`${terminKopf(t)} am ${datumKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />}
+            {onAendern && <BearbeitenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} ändern`} onClick={() => onAendern(t)} />}
+            {onLoeschen && <LoeschenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />}
           </ListRow>
         );
       })}

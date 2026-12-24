@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { Project } from '@/types';
 
 /**
@@ -60,9 +61,12 @@ const NUTZER = {
   companyId: 'perl',
   docId: 'm1',
 };
-vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: NUTZER }) }));
+const module: { wert: Record<string, boolean> | undefined } = { wert: undefined };
+vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: NUTZER, company: { modules: module.wert } }) }));
 
 const { default: MyProjectsView } = await import('@/features/projects/MyProjectsView');
+
+const zeichne = () => render(<MemoryRouter><MyProjectsView /></MemoryRouter>);
 
 const baustelle = (over: Partial<Project> = {}): Project =>
   ({
@@ -78,15 +82,23 @@ const baustelle = (over: Partial<Project> = {}): Project =>
   }) as Project;
 
 beforeEach(() => {
+  // Das Jahr steht nur da, wenn es nicht das laufende ist — die Uhr gehört deshalb zur Prüfung.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 8, 24, 8));
   baustellen = [];
   perNummer = [];
   einsaetze = [];
   abwesend = [];
   listProjectsByNumbers.mockClear();
   faellt = false;
+  module.wert = undefined;
   plaene.wert = [];
   plaeneScheitern = false;
   listProjectsForEmployee.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('Meine Baustellen', () => {
@@ -97,7 +109,7 @@ describe('Meine Baustellen', () => {
       im Auto.
     */
     baustellen = [baustelle()];
-    render(<MyProjectsView />);
+    zeichne();
 
     const route = await screen.findByRole('link', { name: /in Google Maps öffnen/ });
     expect(route.getAttribute('href')).toContain('Hauptstra');
@@ -108,7 +120,7 @@ describe('Meine Baustellen', () => {
 
   it('mahnt einen fehlenden Ansprechpartner an, statt eine leere Zeile zu zeigen', async () => {
     baustellen = [baustelle({ contactName: undefined, contactPhone: undefined })];
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Kein Ansprechpartner hinterlegt.')).toBeInTheDocument();
   });
 
@@ -123,7 +135,7 @@ describe('Meine Baustellen', () => {
         status: 'Abgeschlossen',
       }),
     ];
-    render(<MyProjectsView />);
+    zeichne();
 
     expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
     expect(screen.queryByText('Bäckerei Stein')).not.toBeInTheDocument();
@@ -132,12 +144,12 @@ describe('Meine Baustellen', () => {
   it('zeigt eine pausierte Baustelle sehr wohl', async () => {
     // Pausiert heisst „kommt wieder", nicht „vorbei".
     baustellen = [baustelle({ status: 'Pausiert' })];
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
   });
 
   it('sagt bei leerer Liste auch, wer einteilt', async () => {
-    render(<MyProjectsView />);
+    zeichne();
     expect(
       await screen.findByText(/Die Einteilung macht die Projektleitung/),
     ).toBeInTheDocument();
@@ -149,7 +161,7 @@ describe('Meine Baustellen', () => {
       Störung als Aussage liest, fährt nirgendwo hin.
     */
     faellt = true;
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText(/kein Netz/)).toBeInTheDocument();
     expect(screen.queryByText(/keinem laufenden Baustelle|auf keiner laufenden Baustelle/)).not.toBeInTheDocument();
   });
@@ -158,19 +170,27 @@ describe('Meine Baustellen', () => {
     baustellen = [
       baustelle({ startDate: '2026-08-03', endDate: '2026-08-21', estimatedHours: 40 }),
     ];
-    render(<MyProjectsView />);
+    zeichne();
     const karte = (await screen.findByText('Familie Huber')).closest('section');
     const bereich = within(karte as HTMLElement);
-    expect(bereich.getByText('2026-001')).toBeInTheDocument();
-    expect(bereich.getByText('03.08.2026 – 21.08.2026')).toBeInTheDocument();
-    expect(bereich.getByText('40 h kalkuliert')).toBeInTheDocument();
+    expect(bereich.getByText('2026-001')).toHaveClass('zeile-nr');
+    // Mit Beschriftung (D1-T9): „03.08.2026 · 40 h kalkuliert“ sagte nicht, was an dem Tag ist.
+    expect(bereich.getByText('Zeitraum')).toHaveTextContent('Zeitraum 03.08. – 21.08.');
+    expect(bereich.getByText('Kalkuliert')).toHaveTextContent('Kalkuliert 40 Std');
+  });
+
+  it('nur der Beginn heißt „Beginn“, ohne beides steht nichts da', async () => {
+    baustellen = [baustelle({ startDate: '2026-08-03' }), baustelle({ id: 'p2', projectNumber: '2026-002', customerName: 'Gemeinde' })];
+    zeichne();
+    expect(await screen.findByText('Beginn')).toHaveTextContent('Beginn 03.08.');
+    expect(within(screen.getByText('Gemeinde').closest('section')!).queryByText(/Beginn|Zeitraum|Kalkuliert/)).toBeNull();
   });
 });
 
 describe('Der Auftragsumfang', () => {
   it('behält seine Zeilen — aus dem Angebot kommt oft eine Liste', async () => {
     baustellen = [baustelle({ description: 'Bad erneuern:\n- WC tauschen\n\nAus Angebot AN-2026-0001' })];
-    render(<MyProjectsView />);
+    zeichne();
     const text = await screen.findByText(/Bad erneuern:/);
     expect(text.textContent).toBe('Bad erneuern:\n- WC tauschen\n\nAus Angebot AN-2026-0001');
     // Ohne diese Klasse fasst der Browser die Umbrüche zu Leerzeichen zusammen.
@@ -185,7 +205,7 @@ describe('Die Pläne der Baustelle', () => {
       { id: 'd1', projectId: 'p1', pfad: 'baustellen/perl/p1/a.pdf', dateiname: 'Grundriss EG.pdf', mime: 'application/pdf', bytes: 2_500_000 },
       { id: 'd2', projectId: 'p1', pfad: 'baustellen/perl/p1/b.jpg', dateiname: 'Foto Schacht.jpg', mime: 'image/jpeg', bytes: 300_000 },
     ];
-    render(<MyProjectsView />);
+    zeichne();
     const link = await screen.findByRole('button', { name: 'Grundriss EG.pdf' });
     const karte = link.closest('section')!;
     expect(within(karte).getByText(/Familie Huber/)).toBeInTheDocument();
@@ -198,7 +218,7 @@ describe('Die Pläne der Baustelle', () => {
   it('sagt es, wenn die Pläne nicht geladen werden konnten', async () => {
     baustellen = [baustelle()];
     plaeneScheitern = true;
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText(/Die Pläne konnte nicht geladen werden/)).toBeInTheDocument();
   });
 });
@@ -214,21 +234,21 @@ describe('Meine Baustellen — auch aus der Einteilung', () => {
       { projectNumber: '2026-042', date: '2026-10-02' },
       { projectNumber: '2026-042', date: '2026-09-28' },
     ];
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Gemeinde Neudorf')).toBeInTheDocument();
-    expect(screen.getByText('nächster Einsatz 28.09.2026')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nächster Einsatz Mo 28.09.' })).toHaveAttribute('href', '/my-schedule/mein?tag=2026-09-28');
   });
 
   it('zeigt eine Baustelle aus Team UND Einteilung nur einmal — und fragt sie nicht doppelt ab', async () => {
     baustellen = [baustelle()];
     einsaetze = [{ projectNumber: '2026-001', date: '2026-09-25' }];
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findAllByText('Familie Huber')).toHaveLength(1);
     expect(listProjectsByNumbers).not.toHaveBeenCalled();
   });
 
   it('sagt ehrlich, wenn es weder noch gibt', async () => {
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText(/auf keiner laufenden Baustelle und hast keinen kommenden Einsatz/)).toBeInTheDocument();
   });
 });
@@ -246,19 +266,19 @@ describe('Meine Baustellen bei Abwesenheit', () => {
       { projectNumber: 'PR-2026-0189', date: '2026-10-08' },
     ];
     abwesend = [{ userId: 'm1', von: '2026-09-30', bis: '2026-10-02', grund: null, zeiten: null }];
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Familie Gruber')).toBeInTheDocument();
     expect(screen.queryByText('nächster Einsatz 01.10.2026')).toBeNull();
-    expect(screen.getByText('nächster Einsatz 08.10.2026')).toBeInTheDocument();
-    expect(screen.getByText(/am 01\.10\.2026 liegt an einem Tag, an dem du\s+abwesend bist — das Büro plant ihn neu/)).toBeInTheDocument();
+    expect(screen.getByText('Nächster Einsatz Do 08.10.')).toBeInTheDocument();
+    expect(screen.getByText(/am Do 01\.10\. liegt an einem Tag, an dem du\s+abwesend bist — das Büro plant ihn neu/)).toBeInTheDocument();
   });
 
   it('die Abwesenheit eines Kollegen ändert nichts', async () => {
     perNummer = [baustelle({ id: 'p9', projectNumber: 'PR-2026-0189', customerName: 'Familie Gruber' })];
     einsaetze = [{ projectNumber: 'PR-2026-0189', date: '2026-10-01' }];
     abwesend = [{ userId: 'jemand', von: '2026-10-01', bis: '2026-10-01', grund: null, zeiten: null }];
-    render(<MyProjectsView />);
-    expect(await screen.findByText('nächster Einsatz 01.10.2026')).toBeInTheDocument();
+    zeichne();
+    expect(await screen.findByText('Nächster Einsatz Do 01.10.')).toBeInTheDocument();
   });
 });
 
@@ -273,7 +293,7 @@ describe('Meine Baustellen in der Linie „Lot“', () => {
 
   it('zeigt höchstens 20 Baustellen und dann „und N weitere anzeigen“', async () => {
     baustellen = viele(22);
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Kunde 0')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /in Google Maps öffnen/ })).toHaveLength(20);
     (await screen.findByRole('button', { name: 'und 2 weitere anzeigen' })).click();
@@ -282,14 +302,14 @@ describe('Meine Baustellen in der Linie „Lot“', () => {
 
   it('Gegenprobe: bei 20 Baustellen kein „weitere“', async () => {
     baustellen = viele(20);
-    render(<MyProjectsView />);
+    zeichne();
     expect(await screen.findByText('Kunde 19')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).toBeNull();
   });
 
   it('stellt die Route vor den Auftragsumfang', async () => {
     baustellen = [baustelle({ description: 'Bad erneuern' })];
-    render(<MyProjectsView />);
+    zeichne();
     const route = await screen.findByRole('link', { name: /in Google Maps öffnen/ });
     const umfang = screen.getByText('Bad erneuern');
     expect(route.compareDocumentPosition(umfang) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -304,7 +324,7 @@ describe('Meine Baustellen in der Linie „Lot“', () => {
 describe('Meine Baustellen — Adresse und Zustand (E72)', () => {
   it('die Adresse ist ein `.link-kontakt` mit Symbol, kein gefüllter Knopf', async () => {
     baustellen = [baustelle()];
-    render(<MyProjectsView />);
+    zeichne();
     const adresse = await screen.findByRole('link', { name: /in Google Maps öffnen/ });
     expect(adresse.className).toContain('link-kontakt');
     expect(adresse.className).not.toContain('mb-route');
@@ -314,9 +334,44 @@ describe('Meine Baustellen — Adresse und Zustand (E72)', () => {
 
   it('der Zustand steht im Körper der Karte, nicht im Kopf', async () => {
     baustellen = [baustelle({ customerName: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118' })];
-    render(<MyProjectsView />);
+    zeichne();
     const stand = await screen.findByText('Aktiv');
     expect(stand.closest('.karte-kopf')).toBeNull();
     expect(stand.closest('.karte')).not.toBeNull();
+  });
+});
+
+/*
+  DIE WEGE AN DER BAUSTELLE (D1-C5): Material, Nachricht und Schein gab es nur
+  am Einsatz — von der Karte aus führte keiner weiter. jsdom kennt die Breiten
+  nicht, darum stehen beide Formen da: die Leiste (Handy) und Knopf und Links.
+*/
+describe('Die Wege an der Baustelle', () => {
+  it('Leiste am Fuß jeder Karte: Anfordern, Nachricht, Schein — mit dieser Baustelle', async () => {
+    baustellen = [baustelle()];
+    zeichne();
+    const karte = (await screen.findByText('Familie Huber')).closest('section')!;
+    const leiste = within(karte.querySelector<HTMLElement>('.einsatz-wegeleiste')!);
+    expect(leiste.getByRole('link', { name: 'Material anfordern' })).toHaveAttribute('href', '/material?projekt=2026-001');
+    expect(leiste.getByRole('button', { name: 'Nachricht zur Baustelle' })).toBeInTheDocument();
+    expect(leiste.getByRole('link', { name: 'Schein schreiben' })).toHaveAttribute('href', '/worksheet?projekt=2026-001');
+  });
+
+  it('was der Betrieb ausgeschaltet hat, wird nicht angeboten (Gegenprobe: oben)', async () => {
+    baustellen = [baustelle()];
+    module.wert = { material: false, scheine: false, nachrichten: false };
+    zeichne();
+    await screen.findByText('Familie Huber');
+    expect(screen.queryByRole('link', { name: /Material anfordern|Schein schreiben/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nachricht zur Baustelle' })).toBeNull();
+  });
+
+  it('ohne Einsatzplan ist der nächste Einsatz Text, kein Verweis ins Leere', async () => {
+    perNummer = [baustelle()];
+    einsaetze = [{ projectNumber: '2026-001', date: '2026-09-28' }];
+    module.wert = { einsatzplanung: false };
+    zeichne();
+    expect(await screen.findByText('Nächster Einsatz Mo 28.09.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Nächster Einsatz/ })).toBeNull();
   });
 });

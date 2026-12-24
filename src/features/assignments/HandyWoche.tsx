@@ -138,10 +138,10 @@ export default function HandyWoche({
 
       <div className="tl-kopf">
         <div>
-          {/* „· heute“ bleibt am Stück: am Handy brach es als „heu-te“ um (Auftrag 25.10.2026). */}
+          {/* „heute“ zeigt das Lot im Streifen darüber (D1-P16); die Vorlesehilfe hört es hier weiter. */}
           <p className="tl-tag">
             {tagLang(gewaehlt)}
-            {gewaehlt === heute && <span className="whitespace-nowrap"> · heute</span>}
+            {gewaehlt === heute && <span className="sr-only">, heute</span>}
           </p>
           {info && <p className="tl-info">{info}</p>}
           {unklar && (
