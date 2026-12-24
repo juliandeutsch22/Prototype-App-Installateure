@@ -5,6 +5,7 @@
  * im Sperrbildschirm sieht — beides muss stimmen, ohne dass jemand die
  * Datenbank fragt.
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { entferntBericht, folgeBericht, naechsterWerktag, tagDanach, tageEinschliesslich, FOLGETAGE_HOECHSTENS } from '@/features/assignments/folgetage';
 import type { FolgeTag } from '@/lib/db/assignments';
@@ -25,8 +26,11 @@ describe('Kalendertage', () => {
     expect(tageEinschliesslich('2027-03-27', '2027-04-02')).toBe(7);
   });
 
-  it('das Fenster der Abwesenheitsprüfung ist die Grenze je Speichern', () => {
-    expect(FOLGETAGE_HOECHSTENS).toBe(62);
+  // Weicht das Formular von der Datenbank ab, weist sie ab, was das Formular eben noch anbot (Grenze 23).
+  it('das Formular lässt so viele Tage zu wie die Datenbank', () => {
+    const sql = readFileSync('supabase/migrations/20261226030000_einsatz_folgetage_ein_jahr.sql', 'utf8');
+    expect(sql).toContain(`Der Zeitraum geht über höchstens ${FOLGETAGE_HOECHSTENS} Tage'],`);
+    expect(FOLGETAGE_HOECHSTENS).toBe(366);
   });
 });
 
