@@ -200,9 +200,9 @@ export default function KalenderAboKarte({
 
   const fenster = (
       <div className="space-y-3">
-        {/* Im Fenster bleibt die Erklärung hinter dem „i“ an ihrem Platz (Regel 11). */}
+        {/* Im Fenster bleibt die Erklärung hinter dem „i“ an ihrem Platz (Regel 11) — am Handy bricht der Satz um, nicht das „i“. */}
         <div className="flex flex-wrap items-center gap-2 text-meta text-ink-muted">
-          <span>Was der Kalender zeigt und wer den Link sehen darf</span>
+          <span className="max-w-[calc(100%-2.5rem)]">Was der Kalender zeigt und wer den Link sehen darf</span>
           <InfoHint about="das Kalender-Abo">{texte.hinweis}</InfoHint>
         </div>
         {inhalt}
