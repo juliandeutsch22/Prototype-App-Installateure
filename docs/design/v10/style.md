@@ -55,7 +55,7 @@ Die terrakottafarbenen V10-Zielwerte gelten nicht mehr.
 | Inaktive mobile Icons (`--inaktiv-symbol`) | `#5F7176` | passive Docksteuerung (4,7 : 1 auf der Insel) |
 | Auswahl (`--auswahl`) | `#E4EEF0` | ausgewählte Zeilen, Optionen und aktive mobile Navigation |
 | Auswahlkontur (`--auswahl-kontur`) | `#A9C8CE` | feine Auswahl |
-| Fokusring (`--focus-ring`) | `#2D7383` | sichtbarer, ruhiger Fokus |
+| Fokusring (`--focus-ring`) | `#0F4552`, auf dunklen Flächen Weiß | sichtbarer, ruhiger Fokus — eine Farbe für alle Formen (E95, E-B22); mindestens 3 : 1 gegen die Fläche darunter, gemessen in `tests/links/fokusFarbe.spec.ts` |
 | Konturen (`--border`, `--insel-kontur`) | `#DFE7E9` | Arbeitsblätter, Felder, mobile Inseln |
 | Kräftige Linie (`--border-strong`) | `#C2D2D5` | Feldränder, sinnvolle Trennung |
 | Pausierter Arbeitstag (`--pause-flaeche`) | `#E9EEEF` | neutraler Pausenzustand |

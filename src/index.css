@@ -110,7 +110,8 @@
   --border: #dfe7e9;
   --border-strong: #c2d2d5;
   /* Deckend statt halbtransparent (Protokoll 0.2). */
-  --focus-ring: #2d7383;
+  /* Petrol wie jede andere Auszeichnung (E95, E-B22) — auf dunklen Flächen Weiß, siehe `lot-feinschliff.css`. */
+  --focus-ring: #0f4552;
 
   --success: #0f4552;
   --success-bg: #ffffff;

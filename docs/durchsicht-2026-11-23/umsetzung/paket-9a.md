@@ -78,22 +78,17 @@ geht es um jedes Element vieler Seiten, und die Vorschau zeigt sie ohne Datenban
 Routen hell im Grundzustand. Außer der Musterseite unterscheiden sich die Seiten nur in Uhrzeiten und
 im Einblenden der Reiter beim Aufnehmen.
 
+## Nachtrag im Hauptlauf (24.12.2026): eine Farbe für den Fokusring (E-B22)
+
+Zuerst nur als Bild vorgelegt, danach gebaut — die Entscheidung steht seit 29.11.2026 („wie
+empfohlen“: es gilt E95, Petrol). `--focus-ring` ist im hellen Satz `#0F4552`; auf dunklen Flächen
+steht der Ring weiß. Gemessen am Stand davor (`tests/links/fokusFarbe.spec.ts`, 12 von 22 rot):
+Sprunglink und Kopf des heutigen Tags in der Wochenplanung 1,1 : 1, laufender Arbeitstag 2,2 : 1.
+Nachher überall mindestens 3 : 1, in beiden Sätzen. Der Tageskopf füllt seine Zelle ganz; sein Ring
+steht deshalb innen (Versatz −3 px), alle übrigen Breiten und Versätze sind unverändert.
+
 ## Nicht gebaut, mit Grund
 
-- **Farbe des Fokusrings (E-B22):** als Bild vorgelegt (Regel 8, Abschnitt 10.6), nicht gebaut; auch
-  `style.md` nennt weiter `--focus-ring`. Kontrast des Rings:
-
-  | Grund | heute `#2D7383` | Petrol `#0F4552` |
-  |---|---|---|
-  | Blatt, weiß | 5,4 | 10,5 |
-  | Auswahl `#E4EEF0` | 4,6 | 8,9 |
-  | Petrolfläche `#0F4552` | 2,0 | 1,0 |
-  | dunkle Karte des laufenden Arbeitstags `#0F3C47` | 2,2 | 1,1 |
-
-  Heute gibt es im hellen Satz zwei Farben, im dunklen schon eine (`#7CC4D2`: 8,0 auf dem Blatt, 3,1
-  auf der Petrolfläche). Umfang: eine Zeile (`--focus-ring: #0f4552` im hellen Satz) — und dazu ein
-  weißer Ring auf der Karte des laufenden Arbeitstags, wie in der Navigation. Ohne diese zweite
-  Zeile wäre er dort unsichtbar; schon heute liegt er unter 3 : 1.
 - **Die Fenster und Blattköpfe selbst** — Seitenpakete (Plan 9.3).
 
 ## Beim Bau gefunden, nicht in diesem Bereich

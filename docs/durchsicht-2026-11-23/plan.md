@@ -1755,6 +1755,7 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 8 Vorschau, Bildwerkzeug, Inventar | ausgeliefert 24.12.2026 (Schritt 7 nicht) | `paket-8.md` |
 | 12 WebKit für Büro und Tablet (L-11) | ausgeliefert 24.12.2026 | `paket-12.md` |
 | 7 Rechnungsfenster herausgelöst | gebaut, PR folgt | `paket-7.md` |
+| 9 Bausteine und Wächter | erste Hälfte gebaut, PR folgt; zweite in Arbeit | `paket-9a.md` |
 | 11 Zeilen- und Textregel | gebaut, PR folgt (E-B17 wartet auf das Bild) | `paket-11.md` |
 | 27 Auslieferung | gebaut, PR folgt | `paket-27.md` |
 | Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026 (Wortlaut der Muster gegen die RIS-Fassung ab 1.10.2026 abgleichen) | `paket-annahme-recht.md` |
