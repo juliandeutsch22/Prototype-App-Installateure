@@ -78,6 +78,8 @@ async function angemeldet() {
 describe('Die Pflicht mitten in der Sitzung', () => {
   it('beim Zurückkommen in den Vordergrund: fehlt der Faktor jetzt, steht die Einrichtung da', async () => {
     await angemeldet();
+    // Der Name steht einen Augenblick früher da, als die App zuhört; Takt und Zuhören setzt sie im selben Schritt.
+    await waitFor(() => expect(takte).toHaveLength(2));
     bedarf.mockResolvedValue('einrichten');
     await act(async () => { window.dispatchEvent(new Event('focus')); });
     expect(await screen.findByText('Zweiter Faktor: einrichten')).toBeInTheDocument();
@@ -100,6 +102,7 @@ describe('Die Pflicht mitten in der Sitzung', () => {
 
   it('bleibt gleich, solange kein Faktor fehlt: die App läuft weiter', async () => {
     await angemeldet();
+    await waitFor(() => expect(takte).toHaveLength(2));
     await act(async () => { window.dispatchEvent(new Event('focus')); });
     await act(async () => { await Promise.resolve(); });
     expect(screen.getByText('angemeldet als Eva Buch')).toBeInTheDocument();
