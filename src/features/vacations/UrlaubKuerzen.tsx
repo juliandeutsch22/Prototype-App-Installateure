@@ -1,16 +1,19 @@
-import { useState } from 'react';
-import type { Vacation } from '@/types';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/app/AuthContext';
+import type { AppUser, Vacation } from '@/types';
+import { getUserByUid } from '@/lib/db/users';
+import { dezemberHalbtage } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { FormGrid, InputField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
 import { zeitraumText } from './abwesenheitText';
-import { kuerzenAnfang, kuerzenFehler, kuerzenSenden, kuerzenTeile, teileText, type KuerzenStand } from './kuerzenVorschau';
+import { kuerzenAnfang, kuerzenSenden, kuerzenVorschau, type KuerzenStand } from './kuerzenVorschau';
 
 /**
  * Die Felder zum Kürzen (Z1): neuer Beginn, neues Ende, ein Tag zum Streichen
- * — und darunter, was bleibt. Ein Tag mitten im Urlaub teilt den Antrag;
- * die Zeile sagt es vorher.
+ * — und darunter, was bleibt, in Arbeitstagen der Person. Ein Tag mitten im
+ * Urlaub teilt den Antrag; die Zeile sagt es vorher.
  */
 export function KuerzenFelder({
   antrag,
@@ -18,14 +21,22 @@ export function KuerzenFelder({
   onChange,
   kennung,
 }: {
-  antrag: Pick<Vacation, 'von' | 'bis'>;
+  antrag: Pick<Vacation, 'companyId' | 'userId' | 'von' | 'bis' | 'art'>;
   stand: KuerzenStand;
   onChange: (s: KuerzenStand) => void;
   kennung: string;
 }) {
-  const streichen = stand.streichen ? [stand.streichen] : [];
-  const fehler = kuerzenFehler(antrag, stand.von, stand.bis, streichen);
-  const teile = fehler ? [] : kuerzenTeile(stand.von, stand.bis, streichen);
+  const { company } = useAuth();
+  const [person, setPerson] = useState<AppUser | null>(null);
+  useEffect(() => {
+    let weg = false;
+    // Scheitert es, bleibt die Vorschau bei den Zeiträumen — gekürzt wird in der Datenbank.
+    getUserByUid(antrag.companyId, antrag.userId)
+      .then((p) => { if (!weg) setPerson(p); })
+      .catch(() => undefined);
+    return () => { weg = true; };
+  }, [antrag.companyId, antrag.userId]);
+  const { fehler, text } = kuerzenVorschau(antrag, stand, person, dezemberHalbtage(company));
   return (
     <div className="space-y-3">
       <FormGrid>
@@ -38,7 +49,7 @@ export function KuerzenFelder({
         min={stand.von} max={stand.bis} value={stand.streichen}
         onChange={(e) => onChange({ ...stand, streichen: e.target.value })} />
       <p className="text-fliess text-ink" role={fehler ? 'alert' : undefined}>
-        {fehler ?? `Bleibt: ${teileText(teile)}${teile.length > 1 ? ' — der Antrag wird in zwei Teile geteilt.' : '.'}`}
+        {fehler ?? text}
       </p>
     </div>
   );

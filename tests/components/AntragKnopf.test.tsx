@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import AntragKnopf, { FreistellungKnopf } from '@/features/time/AntragKnopf';
 import { Routes, Route } from 'react-router-dom';
-import type { Role, Vacation } from '@/types';
+import type { AppUser, Role, Vacation } from '@/types';
 
 /**
  * Der Tag aus einem Antrag, wenn der Betrieb das Modul Urlaub ausgeschaltet
@@ -35,6 +35,10 @@ vi.mock('@/lib/db/vacations', () => ({
   kuerzen: (d: unknown) => kuerzen(d),
 }));
 
+/** Die Arbeitszeit der Person für die Vorschau beim Kürzen — `null`: nicht lesbar (ein Monteur entscheidet). */
+let person: Partial<AppUser> | null = null;
+vi.mock('@/lib/db/users', () => ({ getUserByUid: async () => person }));
+
 function zeige(status: 'Urlaub' | 'Zeitausgleich' = 'Urlaub') {
   return render(
     <MemoryRouter>
@@ -47,6 +51,7 @@ function zeige(status: 'Urlaub' | 'Zeitausgleich' = 'Urlaub') {
 
 beforeEach(() => {
   modulAn = false;
+  person = null;
   authWert.user.role = 'Buchhaltung';
   authWert.company.vacationApprovers = undefined;
   antrag = {
@@ -213,6 +218,15 @@ describe('Der Sprung vom Tag und das Kürzen (Z1)', () => {
     });
     expect(entscheiden).not.toHaveBeenCalled();
     expect(await screen.findByText(/Gekürzt — 1 Tag aus dem Zeitkonto entfernt, in 2 Anträge geteilt/)).toBeInTheDocument();
+  });
+
+  // Grenze 5 (Paket 21). GEGENPROBE: mit der Vorschau in Kalendertagen rot.
+  it('die Vorschau zählt die Arbeitstage der Person — sie arbeitet Montag und Dienstag', async () => {
+    person = { workDays: [1, 2] };
+    render(<MemoryRouter><ToastProvider><AntragKnopf eintrag={{ status: 'Urlaub', vacationId: 'v1', date: '2026-10-06' }} /></ToastProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Kürzen' }));
+    // Mi 07.10. ist für sie kein Arbeitstag: der Antrag wird nicht geteilt.
+    expect(await screen.findByText('Bleibt: 05.10.2026 (1 Arbeitstag).')).toBeInTheDocument();
   });
 
   it('ein Tag allein wird nicht gekürzt, sondern ganz zurückgenommen', async () => {

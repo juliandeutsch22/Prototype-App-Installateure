@@ -578,10 +578,10 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   stundenweiser Zeitausgleich** (Z1). Grund fachlich: sie ändern sich über
   ihren eigenen Weg (Betriebsurlaub, Sonderurlaub) bzw. werden ganz
   zurückgenommen.
-- **Die Vorschau beim Kürzen rechnet in Kalendertagen** (Z1); einen Teil
-  ohne Arbeitstag lässt erst die Datenbank fallen. Grund fachlich: welche
-  Tage zählen, entscheidet die Datenbank mit Arbeitszeit, Feiertagen und
-  Verlauf; die Vorschau rechnet das nicht ein zweites Mal.
+- **Kürzt ein Monteur mit dem Recht, Urlaub zu entscheiden, zeigt die Vorschau nur
+  die Zeiträume, keine Arbeitstage** (Z1; für alle anderen erledigt mit Paket 21).
+  Grund Datenschutz: er liest die Arbeitszeit der Kollegen nicht, und eine Zahl aus
+  Mo–Fr wäre bei Teilzeit falsch.
 
 ### Paket 5: Auftragskette
 
