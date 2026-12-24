@@ -596,9 +596,16 @@ function Entschieden({ seite, schluessel, onSeite }: { seite: MitStand; schluess
       <Card title="Widerrufen" className="recht-blatt">
         <div role="status" className="space-y-2 pt-1 text-fliess text-ink">
           <p>
-            {seite.widerrufBestaetigung === 'versendet' || !seite.widerrufBestaetigung
+            {/*
+              „Gesendet“ steht nur, was gesendet ist (24.12.2026). Ohne Mailversand
+              oder Antwortadresse gibt es gar keinen Versandstand — die Seite las
+              das als versendet, sobald jemand sie neu lud.
+            */}
+            {seite.widerrufBestaetigung === 'versendet'
               ? `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung wurde an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} gesendet.`
-              : `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`}
+              : seite.widerrufBestaetigung === 'laeuft'
+                ? `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung wird an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} gesendet.`
+                : `Sie haben den Vertrag am ${wann} widerrufen. Die Eingangsbestätigung an ${seite.widerrufEmail ?? 'Ihre E-Mail-Adresse'} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`}
           </p>
           {kontakt && <p className="text-meta text-ink-muted">Fragen dazu beantwortet {firma}: {kontakt}</p>}
         </div>
@@ -645,9 +652,9 @@ function Entschieden({ seite, schluessel, onSeite }: { seite: MitStand; schluess
           <p>
             {seite.bestaetigung === 'versendet'
               ? `Die Bestätigung mit den Rechtstexten wurde an ${seite.email} gesendet.`
-              : seite.bestaetigung === 'gescheitert'
-                ? `Die Bestätigung an ${seite.email} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`
-                : `Die Bestätigung mit den Rechtstexten geht an ${seite.email}.`}
+              : seite.bestaetigung === 'laeuft'
+                ? `Die Bestätigung mit den Rechtstexten wird an ${seite.email} gesendet.`
+                : `Die Bestätigung an ${seite.email} ließ sich nicht sofort senden — ${firma} sendet sie Ihnen nach.`}
           </p>
         )}
         <p className="text-meta text-ink-muted">

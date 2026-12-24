@@ -1140,9 +1140,9 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 - **Ob eine Ausnahme vom Rücktrittsrecht greift (erhebliche Umbaumaßnahme, dringende Reparatur,
   § 18 FAGG), prüft Senklot nicht.** Grund: rechtlich, Einzelfall; Senklot zeigt Verbrauchern die
   Belehrung im Zweifel an.
-- Nicht als Grenze geführt, sondern offen im Stand (§120.10): der Wortlaut der
-  Muster-Rücktrittsbelehrung ist die Fassung bis 30.09.2026 und gegen die RIS-Fassung ab
-  1.10.2026 abzugleichen.
+- **Ein schon erzeugter Annahme-Link behält die Rücktrittsbelehrung vom Tag, an dem er entstand** —
+  auch die bis 30.09.2026. Grund rechtlich: der Stand ist von der Prüfsumme gedeckt, der Kunde muss
+  sehen, was ihm geschickt wurde. Die Akte weist an einem offenen Link darauf hin.
 
 ### Paket 6: Material
 

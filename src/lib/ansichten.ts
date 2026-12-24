@@ -54,6 +54,25 @@ function melden() {
 }
 
 /**
+ * EIN BAUSTEIN, DER NEBENBEI LÄUFT und nichts zeichnet — er darf die App nie
+ * mitreißen (24.12.2026). Lädt er nicht, etwa beim ersten Start ohne Netz
+ * nach einer Auslieferung, entfällt er für diese Sitzung. Vorher warf `lazy`
+ * den Fehler neben der Hülle, wo keine Fehlergrenze steht: Navigation und
+ * Inhalt verschwanden, die Seite blieb weiß.
+ *
+ * Leer heißt gescheitert, wie in `ansicht`: `nachladefehlerBeobachten` fängt
+ * Vites Meldung ab, dann kommt das Modul als `undefined` an. Gezählt wird er
+ * als Hintergrundladen — seinetwegen lädt niemand die App neu.
+ */
+export function nebenbei(laden: () => Promise<Modul<ComponentType>>): Promise<Modul<ComponentType>> {
+  const ohne: Modul<ComponentType> = { default: () => null };
+  hintergrund += 1;
+  return laden()
+    .then((m) => m ?? ohne, () => ohne)
+    .finally(() => { hintergrund -= 1; });
+}
+
+/**
  * Wie `lazy`, dazu angemeldet unter dem Menüpfad, über den man die Ansicht
  * erreicht (bei Akten der Pfad ihrer Liste).
  *

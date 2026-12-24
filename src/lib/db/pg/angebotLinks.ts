@@ -76,6 +76,8 @@ export interface AngebotLink {
   fassung?: number;
   /** Galt der Kunde beim Erzeugen als Verbraucher? */
   verbraucher?: boolean;
+  /** Beruht die Belehrung im Link noch auf dem Muster bis 30.09.2026? Der Link behält sie (Prüfsumme). */
+  belehrungVeraltet?: boolean | null;
   mitAgb?: boolean;
   angenommenEmail?: string | null;
   rechtstexteGelesen?: boolean | null;

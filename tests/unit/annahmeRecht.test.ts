@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MUSTER_BELEHRUNG, MUSTER_FORMULAR, brauchtGelesen, gelesenText, kurzbeschreibung, mailFehler, mailInhalt, rechtFehler,
+  MUSTER_BELEHRUNG, MUSTER_FASSUNG, MUSTER_FORMULAR, belehrungVeraltet, brauchtGelesen, gelesenText, kurzbeschreibung, mailFehler, mailInhalt, mitTelefon, rechtFehler,
   rechtLesen, rechtstexteBloecke, textFuellen, unternehmerAngabe, verlangenText, widerrufFehler, zusammenfassung,
   type MailDaten, type Recht,
 } from '@shared/annahmeRecht';
@@ -85,6 +85,35 @@ describe('Texte und Regeln', () => {
     expect(unternehmerAngabe({ name: 'B', strasse: 'W 2', plz: '2340', ort: 'Mödling' }, 'b@b.at')).toBe('B, W 2, 2340 Mödling, E-Mail: b@b.at');
     expect(MUSTER_BELEHRUNG).toContain('{unternehmer}');
     expect(textFuellen(MUSTER_FORMULAR, 'X')).toContain('– An X:');
+  });
+
+  /*
+    DER WORTLAUT SELBST (24.12.2026): Anhang I FAGG in der Fassung BGBl. I
+    Nr. 59/2026, abgeschrieben aus dem RIS — hier ein zweites Mal, damit eine
+    versehentliche Änderung am Muster auffällt. Gegenprobe (gesehen): am
+    alten Wortlaut (Telefax, Satz über das Formular auf der Webseite) rot.
+  */
+  it('das Muster ist der Wortlaut ab 1.10.2026', () => {
+    expect(MUSTER_BELEHRUNG).toContain(
+      'mittels einer eindeutigen Erklärung (z. B. mit der Post versandter Brief oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren.');
+    expect(MUSTER_BELEHRUNG).toContain(
+      'Sie können Ihr Widerrufsrecht auch online unter „Vertrag widerrufen“ auf der Seite dieses Angebots ausüben. Wenn Sie diese '
+      + 'Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine '
+      + 'Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.');
+    expect(MUSTER_BELEHRUNG).not.toMatch(/Telefax|auf unserer Webseite/);
+    expect(MUSTER_FASSUNG).toContain('BGBl. I Nr. 59/2026');
+  });
+
+  it('eine Belehrung ohne den Pflichtsatz gilt als veraltet — Umbrüche ändern daran nichts', () => {
+    expect(belehrungVeraltet(MUSTER_BELEHRUNG)).toBe(false);
+    expect(belehrungVeraltet(`${MUSTER_BELEHRUNG}\n\nErgänzung.`)).toBe(false);
+    expect(belehrungVeraltet(MUSTER_BELEHRUNG.replace('Widerrufsrecht auch online', 'Widerrufsrecht\n auch  online'))).toBe(false);
+    expect(belehrungVeraltet('Sie können das Muster-Widerrufsformular auch auf unserer Webseite ausfüllen.')).toBe(true);
+  });
+
+  it('eine Telefonnummer in der Kontaktzeile wird erkannt, eine Adresse allein nicht', () => {
+    for (const k of ['02622 12345 · office@betrieb.at', '+43 (0)1 234 56 78', 'Tel. 01/2345-67']) expect(mitTelefon(k), k).toBe(true);
+    for (const k of ['office@betrieb.at', 'www.betrieb24.at', '', null, undefined]) expect(mitTelefon(k), String(k)).toBe(false);
   });
 
   it('ein alter Stand hat keine Rechtstexte; ein neuer liest sich ganz', () => {
