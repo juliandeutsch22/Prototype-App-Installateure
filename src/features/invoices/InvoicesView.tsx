@@ -15,7 +15,6 @@ import {
   invoiceSeqOf,
   rechnungAusstellen,
   listInvoicesForProject,
-  updateInvoiceStatus,
   stornorechnungAusstellen,
   schlussrechnungenOhneAbzug,
   type SchlussOhneAbzug,
@@ -322,8 +321,8 @@ export default function InvoicesView() {
     stehen. Jetzt lädt die Liste nach, sobald sich an einer Rechnung etwas
     tut — hier oder auf einem anderen Gerät.
 
-    ZUSAMMENGEFASST, NICHT GESTAPELT: beim Öffnen stellt die Seite selbst
-    überfällige Rechnungen um, und jede Umstellung ist eine Meldung. Es läuft
+    ZUSAMMENGEFASST, NICHT GESTAPELT: der Kontoauszug verbucht viele
+    Rechnungen in einem Zug, und jede ist eine Meldung. Es läuft
     höchstens eine Nachladung, dazu eine danach für alles, was währenddessen
     kam. Es gilt die zuletzt GESTARTETE Abfrage, die geantwortet hat — käme
     das erste Laden nach einer Nachladung zurück, stünde sonst der ältere
@@ -911,22 +910,6 @@ export default function InvoicesView() {
     );
     return unsub;
   }, [user, grenze, offeneNeuLaden]);
-
-  // Mahnwesen: offene Rechnungen mit überschrittener Frist automatisch auf
-  // "Überfällig" setzen. Ohne das blieb der Status ungenutzt und der Betrieb
-  // sah nie, welche Rechnung angemahnt gehört.
-  useEffect(() => {
-    // Den Status stellt, wer schreiben darf — beim Lesen liefe es nur ins Leere.
-    if (nurLesen) return;
-    const today = todayStr();
-    invoices
-      // Über `istUeberfaellig`: ein Rücklass, der noch nicht fällig ist, ist kein Verzug.
-      .filter((i) => i.paymentStatus === 'Offen' && istUeberfaellig(i, today))
-      // Hier ist Stille richtig: die Umstellung ist eine Nebenleistung, sie
-      // laeuft bei jedem Laden erneut und heilt sich damit selbst. Ein Hinweis
-      // je Rechnung waere Laerm ohne Handlungsmoeglichkeit.
-      .forEach((i) => void updateInvoiceStatus(i.id, 'Überfällig').catch(() => undefined));
-  }, [invoices, nurLesen]);
 
   /*
     NUR FÜRS BÜRO. Der Monteur kommt hier gar nicht her; die Abfrage lädt die
@@ -5608,8 +5591,7 @@ export default function InvoicesView() {
           'Zuerst steht, was noch offen ist: überfällig, Guthaben zum Zurückzahlen, ' +
           'dann nach Fälligkeit; „Erledigt“ und „Alle“ zeigen den Rest, die Auswahl daneben ' +
           'einen einzelnen Stand. Eine Zeile öffnet die Rechnung mit allen Handlungen. ' +
-          'Der Status „Überfällig“ wird beim Öffnen dieser Ansicht automatisch gesetzt, ' +
-          'sobald das Zahlungsziel überschritten ist. „Teilbezahlt“ und „Bezahlt“ ergeben ' +
+          '„Überfällig“ ist eine Rechnung ab dem Tag nach ihrem Zahlungsziel. „Teilbezahlt“ und „Bezahlt“ ergeben ' +
           'sich aus den erfassten Zahlungen („Zahlung erfassen“ in der Rechnung). ' +
           'Gelöscht wird keine Rechnung — sie bleibt sieben Jahre in den Büchern. Die ' +
           'Korrektur ist der Storno: er behält die Rechnungsnummer (sie darf in der Reihe ' +

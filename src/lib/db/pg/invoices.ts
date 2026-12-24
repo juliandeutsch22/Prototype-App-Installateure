@@ -19,6 +19,8 @@ import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
 import { PRAEFIX_VORGABE } from '@/lib/praefixe';
 import { RechnungsAntwortUnklar } from '@/lib/rechnungsAntwort';
+import { standHeute } from '@shared/forderungen';
+import { todayStr } from '@/lib/time';
 
 const RECHNUNGEN = 'invoices';
 const POSITIONEN = 'invoice_lines';
@@ -69,9 +71,19 @@ interface Abdeckungszeile {
  * holt sonst je Rechnung zwei — und der Buchhaltungs-Export läuft über
  * Hunderte.
  */
+/**
+ * „ÜBERFÄLLIG“ ENTSTEHT BEIM LESEN (E-B7, N-G-6), hier für jede Rechnung, die
+ * in die App kommt — Listen, Akten, Suche, Kontoauszug, Exporte und Archiv.
+ * Gespeichert steht oft noch „Offen“; darauf verlässt sich keine Stelle
+ * dahinter. `rechnungLesestellen.test.ts` hält jede Abfrage hierauf fest.
+ */
+export function mitStandHeute<T extends Parameters<typeof standHeute>[0]>(kopf: T): T {
+  return { ...kopf, paymentStatus: standHeute(kopf, todayStr()) };
+}
+
 /** Der Kopf als Rechnung, ohne Positionen und Abdeckung. */
 function kopfAlsRechnung(k: WithId<KopfZeile>): WithId<RechnungsKopf> {
-  const { discountMode, discountValue, discountLabel, ...rest } = k;
+  const { discountMode, discountValue, discountLabel, ...rest } = mitStandHeute(k);
   const kopf = rest as WithId<RechnungsKopf>;
   /*
     Drei Spalten, ein Feld. Ein Rabatt ist entweder ein Anteil oder ein
@@ -294,21 +306,25 @@ export type GemahnteRechnung = Pick<
   'id' | 'invoiceNumber' | 'customerName' | 'projectNumber' | 'totalBrutto' | 'paymentStatus' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist' | 'mahnspesen'
 >;
 
+/** Woraus sich der Zahlstand zum Tag des Exports ergibt (`standHeute`). */
+const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am';
+
 /**
  * Die Rechnungen, deren LETZTE Mahnung in einen Zeitraum fällt — nur der
  * Kopf, ohne Grenze. Nach dem Tag der Mahnung, nicht der Rechnung: eine
  * Rechnung vom Dezember, im Januar gemahnt, gehört mit der Mahnung ins neue
  * Jahr.
  */
-export function listGemahntInRange(companyId: string, von: string, bis: string) {
-  return abfragen<GemahnteRechnung>(RECHNUNGEN, companyId, {
-    spalten: 'id,invoice_number,customer_name,project_number,total_brutto,payment_status,mahnstufe,gemahnt_am,mahnfrist,mahnspesen',
+export async function listGemahntInRange(companyId: string, von: string, bis: string) {
+  const zeilen = await abfragen<GemahnteRechnung & Pick<Invoice, 'dueDate'>>(RECHNUNGEN, companyId, {
+    spalten: `id,invoice_number,customer_name,project_number,total_brutto,mahnstufe,gemahnt_am,mahnfrist,mahnspesen,${STAND_SPALTEN}`,
     wo: [
       { art: 'ab', feld: 'gemahntAm', wert: von },
       { art: 'bis', feld: 'gemahntAm', wert: bis },
     ],
     sortiere: { feld: 'gemahntAm' },
   });
+  return zeilen.map(mitStandHeute);
 }
 
 /** Was die Startseite von einer Rechnung mit Bankgarantie braucht. */
@@ -895,17 +911,6 @@ export async function rechnungVersuchKlaeren(versuch: string): Promise<VersuchGe
   throw new RechnungsAntwortUnklar();
 }
 
-/**
- * Den Fälligkeitsstand setzen — und NUR den.
- *
- * „Bezahlt", „Teilbezahlt" und „Überzahlt" stehen hier bewusst nicht zur
- * Auswahl: sie ergeben sich aus den Zahlungseingängen, und die Datenbank
- * weist einen Schreibversuch von Hand ab (`app.rechnung_eingefroren`). Ein
- * Aufruf, der dort scheitert, gehört gar nicht erst in den Typ — sonst sieht
- * die Ansicht eine Möglichkeit, die es nicht gibt.
- */
-export type SetzbarerStand = Extract<Invoice['paymentStatus'], 'Offen' | 'Überfällig'>;
-
 /** Die Ablöse eines Rücklasses durch Bankgarantie — oder `null`, um sie zurückzunehmen. */
 export interface Bankgarantie {
   am: string;
@@ -921,13 +926,6 @@ export function bankgarantieSetzen(id: string, g: Bankgarantie | null): Promise<
     ruecklassGarantieNr: g?.nummer?.trim() || null,
     ruecklassGarantieBis: g?.bis || null,
   });
-}
-
-export function updateInvoiceStatus(
-  id: string,
-  paymentStatus: SetzbarerStand,
-): Promise<void> {
-  return aendern(RECHNUNGEN, id, { paymentStatus });
 }
 
 /**
@@ -1008,9 +1006,9 @@ export async function schlussrechnungenOhneAbzug(): Promise<SchlussOhneAbzug[]> 
  * als gemahnt da, ohne dass je ein Schreiben entstanden wäre, und die
  * nächste Stufe begänne bei zwei.
  *
- * „Überfällig“ setzt die Datenbank nur aus „Offen“: bei einer angezahlten
- * Rechnung sagt „Teilbezahlt“ mehr, und den Stand bestimmen dort die
- * Zahlungseingänge.
+ * „Überfällig“ schreibt die Datenbank dabei nur aus „Offen“ — für ältere
+ * App-Fassungen; gelesen wird der Stand aus Fälligkeit und Rest
+ * (`mitStandHeute`).
  */
 export async function mahnungFesthalten(
   id: string,

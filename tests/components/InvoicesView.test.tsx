@@ -10,7 +10,7 @@ import { ToastProvider } from '@/components/Toast';
 import { invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
 import type { Invoice, Material, Project, TimeEntry, WorkSheet } from '@/types';
 import InvoicesView from '@/features/invoices/InvoicesView';
-import { bankgarantieSetzen, cancelInvoice, updateInvoiceStatus } from '@/lib/db/invoices';
+import { bankgarantieSetzen, cancelInvoice } from '@/lib/db/invoices';
 import { updateCustomer } from '@/lib/db/customers';
 import { zurueckhalten } from './zurueckhalten';
 
@@ -269,7 +269,6 @@ vi.mock('@/lib/db/invoices', async () => {
       return sucheWirft ? Promise.reject(new Error('weg')) : Promise.resolve(suchTreffer);
     },
     RECHNUNG_TREFFER: 100,
-    updateInvoiceStatus: vi.fn(async () => undefined),
     bankgarantieSetzen: vi.fn(async () => undefined),
     mahnungFesthalten: (...a: unknown[]) => {
       mahnFolge.push('vermerk');
@@ -4964,18 +4963,17 @@ describe('Rücklass in der Liste', () => {
     expect(kachel('Offen gesamt')).toHaveTextContent('alles überfällig');
   });
 
-  it('eine Rechnung, die ganz Rücklass ist, wird nicht auf „Überfällig“ gestellt — eine ohne schon', async () => {
-    vi.mocked(updateInvoiceStatus).mockClear();
+  it('eine Rechnung, die ganz Rücklass ist, zählt nicht als überfällig — eine ohne schon', async () => {
     // Schlussrechnung, deren Rest ganz einbehalten wird.
     rechnungen = [
       mitRuecklass({ paymentStatus: 'Offen', bezahltBetrag: 0, totalBrutto: 60, totalNetto: 50, totalVat: 10 }),
-      mitRuecklass({ id: 'ohne', invoiceNumber: 'RE-2026-1101', paymentStatus: 'Offen', bezahltBetrag: 0,
+      mitRuecklass({ id: 'ohne', invoiceNumber: 'RE-2026-1101', paymentStatus: 'Offen', bezahltBetrag: 0, totalBrutto: 1200,
         ruecklassArt: null, ruecklassProzent: null, ruecklassBetrag: null, ruecklassBis: null }),
     ];
     zeige();
     await screen.findByText(/RE-2026-1101/);
-    await waitFor(() => expect(updateInvoiceStatus).toHaveBeenCalledWith('ohne', 'Überfällig'));
-    expect(updateInvoiceStatus).not.toHaveBeenCalledWith('rl', 'Überfällig');
+    expect(kachel('Überfällig')).toHaveTextContent(/€ 1.200,00/);
+    expect(kachel('Offen gesamt')).toHaveTextContent(/€ 1.260,00/);
   });
 
   /*
@@ -5361,7 +5359,6 @@ describe('Die Projektleitung liest nur', () => {
 
   beforeEach(() => {
     (authWert.user as { role: string }).role = 'Projektleiter';
-    vi.mocked(updateInvoiceStatus).mockClear();
   });
   afterEach(() => {
     (authWert.user as { role: string }).role = 'Buchhaltung';
@@ -5380,9 +5377,8 @@ describe('Die Projektleitung liest nur', () => {
     expect(screen.queryByText('Neue Rechnung aus Baustelle')).toBeNull();
     expect(screen.queryByText('Buchhaltungs-Export')).toBeNull();
     expect(screen.queryByText(/^Zu mahnen/)).toBeNull();
-    // Was sie nicht lesen darf, wird gar nicht erst gefragt — und kein Status von hier aus gesetzt.
+    // Was sie nicht lesen darf, wird gar nicht erst gefragt.
     expect(scheineUnverrechnet).not.toHaveBeenCalled();
-    expect(updateInvoiceStatus).not.toHaveBeenCalled();
   });
 
   it('Gegenprobe: die Buchhaltung bekommt alles', async () => {

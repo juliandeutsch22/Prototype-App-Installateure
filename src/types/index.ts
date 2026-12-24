@@ -2365,8 +2365,8 @@ export interface Invoice {
    * ein Schreibversuch von Hand wird abgewiesen.
    *
    * Die einzigen beiden Ausnahmen sind kein Widerspruch: „Überfällig" hängt
-   * am Datum und nicht am Geld, und „Storniert" ist eine Entscheidung des
-   * Betriebs. Beide darf die Ansicht weiterhin setzen.
+   * am Datum und nicht am Geld — es wird beim Lesen gerechnet (`standHeute`,
+   * E-B7) —, und „Storniert" ist eine Entscheidung des Betriebs.
    */
   paymentStatus:
     | 'Offen'
@@ -2466,8 +2466,7 @@ export interface Invoice {
   /**
    * MAHNWESEN — wie oft und wann gemahnt wurde.
    *
-   * Vorher gab es nur den Status „Überfällig". Er wurde beim Öffnen der Liste
-   * gesetzt und angezeigt; das Mahnen selbst führte der Betrieb im Kopf. Ab
+   * Vorher gab es nur den Status „Überfällig"; das Mahnen selbst führte der Betrieb im Kopf. Ab
    * der dritten Stufe geht es hier nicht weiter — was dann folgt, entscheidet
    * ein Mensch mit einem Anwalt oder einem Inkassobüro.
    *

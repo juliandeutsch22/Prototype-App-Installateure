@@ -35,7 +35,6 @@ src/lib/db/invoices.ts#mahnungFesthalten: (id: string, daten: { stufe: number; g
 src/lib/db/invoices.ts#nextInvoiceNumber: (existing: (Pick<Invoice, "invoiceNumber"> & Partial<Pick<Invoice, "stornoNummer">>)[], praefix?: string) => string
 src/lib/db/invoices.ts#reactivateInvoice: (inv: WithId<Invoice>) => Promise<void>
 src/lib/db/invoices.ts#schlussrechnungenOhneAbzug: () => Promise<SchlussOhneAbzug[]>
-src/lib/db/invoices.ts#updateInvoiceStatus: (id: string, paymentStatus: pg.SetzbarerStand) => Promise<void>
 src/lib/db/laeufe.ts#ausleitungJetzt: () => Promise<pg.AusleitungsBilanz>
 src/lib/db/laeufe.ts#ladeLauf: <A extends LaufArt>(companyId: string, art: A) => Promise<Lauf<A> | undefined>
 src/lib/db/materialOrders.ts#ANFORDERUNG_TREFFER: 100

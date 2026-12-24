@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, buchung, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
-import { rechnungAnlegen, rechnungAusgestellt } from './rechnungFuerPruefung';
+import { rechnungAnlegen, rechnungAusgestellt, standWieAlteApp } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import * as angebote from '@/lib/db/pg/quotes';
 import { clientEinreichen, NACHFASSEN_MS, type WithId } from '@/lib/db/pg/kern';
@@ -415,7 +415,8 @@ describe('Storno und Storno-Aufhebung', () => {
     await rechnungen.reactivateInvoice(r);
 
     const [wieder] = await rechnungen.listUnpaidInvoices(BETRIEB);
-    expect(wieder.paymentStatus).toBe('Offen');
+    // Gespeichert „Offen“; gelesen je nach Tag „Überfällig“ (E-B7).
+    expect((await admin.from('invoices').select('payment_status').eq('id', r.id).single()).data).toEqual({ payment_status: 'Offen' });
     expect(wieder.cancellationNote).toBeUndefined();
     expect(wieder.cancelledAt).toBeUndefined();
     expect(await verrechnungsstand(beleg))
@@ -567,7 +568,7 @@ describe('Rechnungen lesen', () => {
       meldungen = 0;
       expect(liste.map((r) => r.id)).not.toContain(alt);
 
-      await rechnungen.updateInvoiceStatus(alt, 'Überfällig');
+      await standWieAlteApp(alt, 'Überfällig');
       for (let i = 0; i < 40 && meldungen === 0; i += 1) await warte(100);
       expect(meldungen).toBeGreaterThan(0);
     } finally {

@@ -157,18 +157,10 @@ export function rechnungVersuchKlaeren(versuch: string): Promise<pg.VersuchGekla
   return pg.rechnungVersuchKlaeren(versuch);
 }
 
-export type { SetzbarerStand } from './pg/invoices';
-
 export type { Bankgarantie } from './pg/invoices';
 
 export function bankgarantieSetzen(id: string, g: pg.Bankgarantie | null): Promise<void> {
   return pg.bankgarantieSetzen(id, g);
-}
-
-export function updateInvoiceStatus(
-  id: string, paymentStatus: pg.SetzbarerStand,
-): Promise<void> {
-  return pg.updateInvoiceStatus(id, paymentStatus);
 }
 
 export function cancelInvoice(inv: WithId<Invoice>, note: string): Promise<void> {
