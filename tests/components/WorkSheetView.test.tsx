@@ -2889,3 +2889,147 @@ describe('Der begonnene Schein bleibt auf dem Gerät', () => {
     expect(screen.queryByText(/Nicht gespeicherte Eingaben/)).toBeNull();
   });
 });
+
+/*
+  Durchsicht Dezember 2026, Nachschlag: Baustelle oder Tag eines gespeicherten
+  Entwurfs gewechselt, und die Zeiten des neuen laden nicht (oder noch nicht).
+  GEGENPROBE (gesehen): am alten Stand sind alle Fälle außer „bleibt gleich“ rot.
+*/
+describe('Entwurf auf einen anderen Tag gestellt: keine Stunden vom alten', () => {
+  const ANDERER_TAG = '2026-01-05';
+  const zeile: WorkSheetZeit = { datum: heute, mitarbeiter: 'Anna Berger', von: '08:00', bis: '10:00', minuten: 120 };
+  const imEntwurf = {
+    id: 'g1', companyId: 'perl', projectNumber: 'B-001', customerId: 'k1', customerName: 'Familie Huber',
+    address: 'Hauptstraße 12', datum: heute, status: 'Entwurf', abrechnung: 'Regie', zeiten: [zeile], fotos: [],
+    material: [], notizen: 'vom Server', erstelltVonUid: 'm1', erstelltVonName: 'Max Mustermann',
+  } as unknown as WorkSheet & { id: string };
+  const tagStellen = (tag: string) => fireEvent.change(screen.getByLabelText('Leistungsdatum'), { target: { value: tag } });
+  const speichern = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(updateWorkSheetDraft).toHaveBeenCalledTimes(1));
+    return updateWorkSheetDraft.mock.calls[0][1];
+  };
+  const aufrufe = (n: number) => waitFor(() => expect(callScheinVorbereiten).toHaveBeenCalledTimes(n));
+
+  it('gebuchte Zeiten des alten Tages gehen nicht mit, und die Seite sagt, dass die neuen fehlen', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [zeile] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Anna Berger');
+    tagStellen(ANDERER_TAG);
+    expect(await screen.findByText(/Die Zeiten konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.getByText(/Ohne Stunden\./)).toBeInTheDocument();
+    expect(await speichern(nutzer)).toMatchObject({ datum: ANDERER_TAG, zeiten: [], notizen: 'vom Server' });
+  });
+
+  it('auch solange die neuen noch laden, stehen die alten nicht auf dem Schein', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [zeile] }).mockReturnValue(new Promise(() => undefined));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Anna Berger');
+    tagStellen(ANDERER_TAG);
+    await aufrufe(2);
+    expect((await speichern(nutzer)).zeiten).toEqual([]);
+  });
+
+  it('war noch nicht klar, ob eine Zeile gebucht oder getippt ist, steht sie daneben — und kommt nur bewusst mit', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    const daneben = within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' }));
+    expect(daneben.getByText('Anna Berger')).toBeInTheDocument();
+    expect(daneben.getByText(/vor dem Wechsel/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Zeiten' }).closest('.karte-kopf')).not.toHaveTextContent('02:00');
+    await nutzer.click(daneben.getByRole('button', { name: 'Übernehmen' }));
+    // Bewusst übernommen heißt wie selbst getippt: auch ein neuer Anlauf nimmt sie nicht wieder weg.
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [] });
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText('Anna Berger')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten).toEqual([{ ...zeile, datum: ANDERER_TAG }]);
+  });
+
+  it('dasselbe, wenn die neuen Zeiten laden: eine getippte Zeile des Entwurfs verschwindet nicht still', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValueOnce(new Error('kein Netz'))
+      .mockResolvedValue({ zeiten: [{ ...zeile, datum: ANDERER_TAG, mitarbeiter: 'Paul Neu' }] });
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText('Paul Neu');
+    expect(within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' })).getByText('Anna Berger')).toBeInTheDocument();
+    // Auch nicht, wenn man die Seite zwischendurch verlässt.
+    ansicht.unmount();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Paul Neu');
+    expect(within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' })).getByText('Anna Berger')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten!.map((z) => z.mitarbeiter)).toEqual(['Paul Neu']);
+  });
+
+  it('auch nach dem Abgleich: eine Entwurfszeile ohne Buchung kann eine korrigierte sein und geht nicht von selbst mit', async () => {
+    entwurf = imEntwurf;
+    const korrigiert = { ...zeile, bis: '11:00', minuten: 180 };
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [korrigiert] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await waitFor(() => expect(screen.getAllByText('Anna Berger')).toHaveLength(2));
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    const daneben = within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' }));
+    expect(daneben.getAllByText('Anna Berger')).toHaveLength(1);
+    expect(daneben.getByText('08:00–10:00')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten).toEqual([]);
+  });
+
+  it('verlassen und ohne Netz wieder geöffnet: die Zeile steht noch daneben', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    ansicht.unmount();
+    zeichne('/worksheet?entwurf=g1');
+    const daneben = await screen.findByRole('region', { name: 'Nicht auf diesem Schein' });
+    expect(within(daneben).getByText('Anna Berger')).toBeInTheDocument();
+  });
+
+  it('zurück auf den alten Tag stehen seine Zeiten wieder da, einmal', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/nicht geladen werden/);
+    await nutzer.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    tagStellen(heute);
+    await screen.findByText(/nicht aufgefrischt/);
+    expect(screen.queryByRole('region', { name: 'Nicht auf diesem Schein' })).toBeNull();
+    expect((await speichern(nutzer)).zeiten).toEqual([zeile]);
+  });
+
+  it('bleibt gleich: eine hier getippte Zeile geht mit und trägt den neuen Tag', async () => {
+    entwurf = { ...imEntwurf, zeiten: [] };
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/Noch keine Zeit/);
+    await nutzer.clear(screen.getByLabelText('Von'));
+    await nutzer.type(screen.getByLabelText('Von'), '07:00');
+    await nutzer.clear(screen.getByLabelText('Bis'));
+    await nutzer.type(screen.getByLabelText('Bis'), '09:00');
+    await nutzer.click(screen.getByRole('button', { name: 'Zeile hinzufügen' }));
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht/);
+    const { zeiten } = await speichern(nutzer);
+    expect(zeiten).toHaveLength(1);
+    expect(zeiten![0]).toMatchObject({ datum: ANDERER_TAG, minuten: 120, mitarbeiter: 'Max Mustermann' });
+  });
+});

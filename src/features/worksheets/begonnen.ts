@@ -39,6 +39,8 @@ export interface BegonnenerSchein {
   selbst: number[];
   /** Gebuchte Zeilen, die hier weggenommen wurden. */
   weg: WorkSheetZeit[];
+  /** Zeilen des Entwurfs von vor einem Wechsel der Baustelle oder des Tages, die niemand zuordnen konnte. */
+  vorher?: WorkSheetZeit[];
   /** Ist der gespeicherte Entwurf schon mit den gebuchten Zeiten abgeglichen? Sonst steht das beim Öffnen noch aus. */
   abgeglichen: boolean;
 }

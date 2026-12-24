@@ -273,9 +273,19 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
     sichtbar da und lässt sich mit einem Tipp doch übernehmen — Beleg und
     Buchung laufen damit nicht still auseinander.
   */
-  const [nichtHier, setNichtHier] = useState<{ zeile: WorkSheetZeit; grund: 'schon' | 'weg' }[]>([]);
+  const [nichtHier, setNichtHier] = useState<{ zeile: WorkSheetZeit; grund: 'schon' | 'weg' | 'vorher' }[]>([]);
   /** Dieselbe Liste der weggenommenen als Ref — die Vorausfüllung filtert danach, ohne an ihr zu hängen. */
   const weggenommenRef = useRef<WorkSheetZeit[]>(neuBegonnen?.weg ?? []);
+  /** Die Zeiten, wie sie im gespeicherten Entwurf standen, samt dessen Baustelle und Tag. */
+  const imEntwurfRef = useRef<{ schluessel: string; zeilen: WorkSheetZeit[] } | null>(null);
+  /**
+   * Zeilen des Entwurfs, zu denen es beim Wechsel von Baustelle oder Tag
+   * keine bekannte Buchung gab (Durchsicht Dezember 2026). Ob sie getippt
+   * oder eine alte Buchung sind, weiß dann niemand: auf den neuen Schein
+   * dürfen sie nicht von selbst, still verschwinden auch nicht — sie stehen
+   * daneben.
+   */
+  const vorherRef = useRef<WorkSheetZeit[]>(neuBegonnen?.vorher ?? []);
   /*
     Dieselbe Menge als Ref. Der Vorausfüll-Effekt braucht sie beim Eintreffen
     der Antwort, darf aber nicht an ihr HÄNGEN — sonst liefe er bei jeder
@@ -323,11 +333,13 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
   /**
    * Die im Entwurf gespeicherten Zeiten — der Rückfall, wenn das Auffrischen
    * scheitert. Ohne ihn stünde der wieder geöffnete Schein ohne Stunden da,
-   * obwohl sie im Entwurf sauber gespeichert sind.
+   * obwohl sie im Entwurf sauber gespeichert sind. Er gilt nur für die
+   * Baustelle und den Tag, zu denen die Zeiten gehören.
    */
-  const entwurfZeiten = useRef<WorkSheetZeit[] | null>(
-    neuBegonnen?.zeiten.filter((_, i) => !neuBegonnen.selbst.includes(i)) ?? null,
-  );
+  const entwurfZeiten = useRef<{ schluessel: string; zeilen: WorkSheetZeit[] } | null>(neuBegonnen ? {
+    schluessel: `${projectNumber}|${datum}`,
+    zeilen: neuBegonnen.zeiten.filter((_, i) => !neuBegonnen.selbst.includes(i)),
+  } : null);
   /**
    * Die Zeilen des Entwurfs, die mit der ersten gelungenen Vorausfüllung
    * noch abzugleichen sind — samt Baustelle und Tag, zu denen sie gehören.
@@ -450,18 +462,33 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
   useEffect(() => {
     const jetzt = `${projectNumber}|${datum}`;
     if (materialGehoertZu.current === jetzt) return;
+    const alt = materialGehoertZu.current;
+    const ausEntwurf = (z: WorkSheetZeit) =>
+      imEntwurfRef.current?.schluessel === alt && imEntwurfRef.current.zeilen.some((e) => gleicheZeile(e, z));
+    const gebucht = gebuchtRef.current?.schluessel === alt ? gebuchtRef.current.zeilen : [];
+    if (imEntwurfRef.current?.schluessel === alt) {
+      vorherRef.current = zeiten.filter((z) => ausEntwurf(z) && !gebucht.some((g) => gleicheZeile(g, z)));
+    }
+    const eigene = zeiten.filter((z, i) => selbstErfasstRef.current.has(i) && !ausEntwurf(z));
     materialGehoertZu.current = jetzt;
     setMaterial([]);
-    // Die Zeiten eines wieder aufgenommenen Scheins gelten nur für dessen Baustelle und Tag.
-    if (!entwurfId) entwurfZeiten.current = null;
+    setNichtHier(vorherRef.current.map((zeile) => ({ zeile, grund: 'vorher' as const })));
     /*
+      DIE GEBUCHTEN STUNDEN BLEIBEN BEIM ALTEN SCHEIN, und zwar sofort: lädt
+      die Vorausfüllung langsam oder gar nicht, stünden sie sonst auf einem
+      Beleg über einen anderen Tag oder Kunden.
+
       Die vor Ort getippten Zeiten bleiben stehen (die Vorausfüllung lässt
       sie ausdrücklich leben), trugen aber noch den ALTEN Tag — ein Schein
       über den 12. mit einer Zeile vom 11. (Prüflauf 25.09.2026, P1-20). Ein
       Schein geht über genau einen Tag; seine Zeilen tragen diesen.
     */
-    setZeiten((z) => (z.some((r) => r.datum !== datum) ? z.map((r) => ({ ...r, datum })) : z));
-  }, [projectNumber, datum, entwurfId]);
+    selbstErfasstRef.current = new Set(eigene.map((_, i) => i));
+    setSelbstErfasst(selbstErfasstRef.current);
+    setZeiten(eigene.map((r) => ({ ...r, datum })));
+    // `zeiten` ist der Stand beim Wechsel; an jeder Zeile hängen darf der Effekt nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectNumber, datum]);
 
   /*
     DER ERSATZSCHEIN (P4): Material und Notizen des stornierten Scheins als
@@ -593,7 +620,8 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           return;
         }
         materialGehoertZu.current = `${schein.projectNumber}|${schein.datum}`;
-        entwurfZeiten.current = schein.zeiten;
+        imEntwurfRef.current = { schluessel: materialGehoertZu.current, zeilen: schein.zeiten };
+        entwurfZeiten.current = imEntwurfRef.current;
         entwurfAbgleich.current = {
           schluessel: `${schein.projectNumber}|${schein.datum}`,
           zeilen: schein.zeiten,
@@ -610,7 +638,11 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           materialGehoertZu.current = `${begonnen.projectNumber}|${begonnen.datum}`;
           selbstErfasstRef.current = new Set(begonnen.selbst);
           weggenommenRef.current = begonnen.weg;
-          entwurfZeiten.current = begonnen.zeiten.filter((_, i) => !begonnen.selbst.includes(i));
+          vorherRef.current = begonnen.vorher ?? [];
+          entwurfZeiten.current = {
+            schluessel: materialGehoertZu.current,
+            zeilen: begonnen.zeiten.filter((_, i) => !begonnen.selbst.includes(i)),
+          };
           if (begonnen.abgeglichen) entwurfAbgleich.current = null;
           setNeuerGespeichert(((schein as { updatedAt?: number }).updatedAt ?? 0) > begonnen.zeit);
         }
@@ -768,11 +800,14 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           ...(passend ? [] : weggenommenRef.current.filter((w) => data.zeiten.some((g) => gleicheZeile(g, w)))),
           ...ausDemEntwurfWeg,
         ];
+        // Zurück beim Entwurf stehen seine Zeilen wieder im Schein; was auch hier gebucht ist, braucht keinen Hinweis.
+        vorherRef.current = passend ? [] : vorherRef.current.filter((v) => !data.zeiten.some((g) => gleicheZeile(g, v)));
         gebuchtRef.current = { schluessel: `${projectNumber}|${datum}`, zeilen: data.zeiten };
         const gebucht = data.zeiten.filter((g) => !weggenommenRef.current.some((w) => gleicheZeile(g, w)));
         setNichtHier([
           ...(data.aufSchein ?? []).map((zeile) => ({ zeile, grund: 'schon' as const })),
           ...weggenommenRef.current.map((zeile) => ({ zeile, grund: 'weg' as const })),
+          ...vorherRef.current.map((zeile) => ({ zeile, grund: 'vorher' as const })),
         ]);
         /*
           DIE VOR ORT GETIPPTEN ZEILEN ÜBERLEBEN DIE VORAUSFÜLLUNG.
@@ -787,10 +822,9 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           Merkliste wird entsprechend verschoben.
         */
         setZeiten((bisher) => {
-          const eigene = [
-            ...ausEntwurf,
-            ...bisher.filter((_, i) => selbstErfasstRef.current.has(i)),
-          ];
+          const getippt = bisher.filter((_, i) => selbstErfasstRef.current.has(i));
+          // Bewusst mitgenommen und hierher zurückgekehrt: dieselbe Zeile steht einmal da.
+          const eigene = [...ausEntwurf.filter((z) => !getippt.some((g) => gleicheZeile(g, z))), ...getippt];
           selbstErfasstRef.current = new Set(
             eigene.map((_, i) => gebucht.length + i),
           );
@@ -815,9 +849,12 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           eingetragen, und genau jetzt seine Eingabe zu verwerfen wäre die
           schlechteste aller Antworten.
         */
+        const ausEntwurf = entwurfZeiten.current?.schluessel === `${projectNumber}|${datum}` ? entwurfZeiten.current.zeilen : null;
+        const daneben = vorherRef.current.filter((v) => !ausEntwurf?.some((z) => gleicheZeile(z, v)));
+        setNichtHier((n) => [...n.filter((x) => x.grund !== 'vorher'), ...daneben.map((zeile) => ({ zeile, grund: 'vorher' as const }))]);
         setZeiten((bisher) => {
           const eigene = bisher.filter((_, i) => selbstErfasstRef.current.has(i));
-          const gebucht = entwurfZeiten.current ?? [];
+          const gebucht = (ausEntwurf ?? []).filter((z) => !eigene.some((e) => gleicheZeile(e, z)));
           selbstErfasstRef.current = new Set(eigene.map((_, i) => gebucht.length + i));
           setSelbstErfasst(selbstErfasstRef.current);
           return [...gebucht, ...eigene];
@@ -831,7 +868,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           fehlgeschlagenen Abfrage zu löschen.
         */
         setVorfuellFehler(
-          entwurfZeiten.current
+          ausEntwurf
             ? 'Die Zeiten konnten nicht aufgefrischt werden. Es stehen die Zeiten aus dem Entwurf.'
             : 'Die Zeiten konnten nicht geladen werden. Der Schein lässt sich trotzdem schreiben und unterschreiben.',
         );
@@ -885,6 +922,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
     const selbst = zeiten.flatMap((z, i) =>
       selbstErfasstRef.current.has(i) || (gebucht && !gebucht.some((g) => gleicheZeile(g, z))) ? [i] : []);
     const weg = weggenommenRef.current;
+    const vorher = vorherRef.current;
     if (!scheinId && !notizen.trim() && material.length === 0 && selbst.length === 0 && weg.length === 0) {
       begonnenVergessen(user.companyId, user.uid, ablageId);
       setNichtAblegbar(false);
@@ -892,7 +930,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
     }
     setNichtAblegbar(!begonnenMerken(user.companyId, user.uid, {
       id: ablageId, zeit: Date.now(), scheinId, fall: fallId, ersetzt: ersetztId,
-      projectNumber, datum, notizen, material: ohneKennung(material), zeiten, selbst, weg,
+      projectNumber, datum, notizen, material: ohneKennung(material), zeiten, selbst, weg, vorher,
       abgeglichen: entwurfAbgleich.current === null,
     }));
   }, [user, geaendert, entwurfLaedt, entwurfFehler, scheinId, projectNumber, datum, notizen, material, zeiten, nichtHier,
@@ -1106,9 +1144,26 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
     setSelbstErfasst(nachgezogen);
   }
 
-  /** Eine Zeile aus „Nicht auf diesem Schein“ doch übernehmen — sie steht dann wie gebucht vorne. */
-  function dochUebernehmen(eintrag: { zeile: WorkSheetZeit; grund: 'schon' | 'weg' }) {
+  /** Eine selbst erfasste Zeile ans Ende — sie trägt den Tag dieses Scheins. */
+  function zeileAnfuegen(zeile: WorkSheetZeit) {
     setGeaendert(true);
+    setZeiten((z) => {
+      selbstErfasstRef.current = new Set(selbstErfasstRef.current).add(z.length);
+      setSelbstErfasst(selbstErfasstRef.current);
+      return [...z, { ...zeile, datum }];
+    });
+  }
+
+  /** Eine Zeile aus „Nicht auf diesem Schein“ doch übernehmen — sie steht dann wie gebucht vorne. */
+  function dochUebernehmen(eintrag: { zeile: WorkSheetZeit; grund: 'schon' | 'weg' | 'vorher' }) {
+    setGeaendert(true);
+    if (eintrag.grund === 'vorher') {
+      // Keine Buchung dieses Tages: sie zählt wie selbst getippt, sonst nähme die Vorausfüllung sie wieder weg.
+      vorherRef.current = vorherRef.current.filter((v) => v !== eintrag.zeile);
+      setNichtHier((n) => n.filter((x) => x !== eintrag));
+      zeileAnfuegen(eintrag.zeile);
+      return;
+    }
     weggenommenRef.current = weggenommenRef.current.filter((w) => w !== eintrag.zeile);
     setNichtHier((n) => n.filter((x) => x !== eintrag));
     setZeiten((z) => {
@@ -1785,7 +1840,9 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
 
               {nichtHier.length > 0 && (
                 <section className="mt-4" aria-label="Nicht auf diesem Schein">
-                  <h3 className="planung-abschnitt">Gebucht, nicht auf diesem Schein</h3>
+                  <h3 className="planung-abschnitt">
+                    {nichtHier.some((n) => n.grund === 'vorher') ? 'Nicht auf diesem Schein' : 'Gebucht, nicht auf diesem Schein'}
+                  </h3>
                   <List>
                     {nichtHier.map((n, i) => (
                       <ListRow
@@ -1796,7 +1853,9 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                             <Nummer>{n.zeile.von && n.zeile.bis ? `${n.zeile.von}–${n.zeile.bis}` : '—'}</Nummer>,
                             n.grund === 'schon'
                               ? 'steht schon auf einem unterschriebenen Schein dieses Tages'
-                              : 'hier weggenommen',
+                              : n.grund === 'vorher'
+                                ? 'stand vor dem Wechsel von Baustelle oder Tag im Entwurf'
+                                : 'hier weggenommen',
                           ]} />
                         }
                         wert={fmtMin(n.zeile.minuten)}
@@ -1820,14 +1879,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                 <LeistungszeitErfassen
                   eigenerName={user?.name ?? ''}
                   datum={datum}
-                  onHinzufuegen={(zeile) => {
-                    setGeaendert(true);
-                    setZeiten((z) => {
-                      selbstErfasstRef.current = new Set(selbstErfasstRef.current).add(z.length);
-                      setSelbstErfasst(selbstErfasstRef.current);
-                      return [...z, { ...zeile, datum }];
-                    });
-                  }}
+                  onHinzufuegen={zeileAnfuegen}
                   onOffen={setOffeneZeit}
                 />
               </div>
