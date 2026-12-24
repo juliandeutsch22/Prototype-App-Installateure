@@ -705,6 +705,55 @@
     </div>
   </header>
 
+  <section id="haertung">
+    <div class="abschnittskopf">
+      <h2>24. Dezember: Support, Konten und Löschen genauer geregelt</h2>
+      <p class="frage">Der Betrieb erfährt von einem Notzugang, auch wenn gerade niemand in der App war. Der Bericht nach dem Löschen einer Person ist vollständig. Und wo eine Adresse schon vergeben ist, zeigt Senklot einen Weg weiter.</p>
+    </div>
+    <div class="bereiche">
+      <div class="bereich">
+        <h3>Notzugang des Supports: die Leitung erfährt davon<span class="neu">neu</span></h3>
+        <p>Öffnet der Senklot-Support einen Notzugang, geht eine Meldung an Geschäftsführung und Administration. Sie nennt keinen Grund, weil sie am Sperrbildschirm steht. Unter „Heute“ steht der Zugang mit Grund, Frist und Zahl der Zugriffe, auch noch nach seinem Ende, bis ihn jemand aus der Leitung unter Einstellungen → Supportzugang mit „Zur Kenntnis genommen“ abhakt. Frühere Notzugänge, die noch niemand abgehakt hat, erscheinen dabei einmal. <strong>Benannte Grenze:</strong> die Meldung kommt nur auf ein Gerät, auf dem Meldungen eingeschaltet sind; die Zeile unter „Heute“ hängt davon nicht ab.</p>
+        <p class="wer">Geschäftsführung, Administration · Heute, Einstellungen</p>
+      </div>
+      <div class="bereich">
+        <h3>Was der Support mit „Mitarbeiten“ nicht kann<span class="neu">geändert</span></h3>
+        <p>Er schreibt keine Rechnungen und keine Scheine, bearbeitet keine Auftragseingänge, plant keine Einsätze um, legt keine Benutzer an und macht niemanden zum Administrator. Scheine und die Rolle Administrator wies bisher nur die Oberfläche ab; jetzt tut es die Datenbank. „Benutzer anlegen“ und die Rolle Administrator bietet ihm die Seite nicht mehr an.</p>
+        <p class="wer">Einstellungen → Supportzugang</p>
+      </div>
+      <div class="bereich">
+        <h3>Adresse oder Benutzername schon vergeben: ein Ausweg<span class="neu">neu</span></h3>
+        <p>Beides gilt über alle Betriebe in Senklot. Ist eine E-Mail-Adresse schon vergeben, bietet das Formular „Stattdessen mit Benutzername …“ mit einem freien Vorschlag an; ist es der Benutzername, einen anderen. Der Knopf füllt nur aus, angelegt wird erst mit „Benutzer anlegen“. In welchem Betrieb die Adresse vergeben ist, sagt Senklot nicht. Die Meldung steht jetzt im Formular; am Handy lag sie dahinter.</p>
+        <p class="wer">Geschäftsführung, Administration · Team › Personen</p>
+      </div>
+      <div class="bereich">
+        <h3>Person löschen: der Bericht nennt alles<span class="neu">behoben</span></h3>
+        <p>Der Bericht nennt jetzt auch Handwerksscheine mit ihrer Unterschrift, Stunden auf Scheinen, Mahnungen, Angebote mit ihren Annahme-Links, Auftragseingänge und Vermerke als Bearbeiter, jeweils mit Frist oder Grund. Ihr Name an hochgeladenen Plänen, an zugeordneten Katalogartikeln und an eigenen Zeitfeldern geht sofort. Was aufbewahrt werden muss, bleibt wie bisher.</p>
+        <p class="wer">Geschäftsführung, Administration · Benutzerakte › Datenschutz</p>
+      </div>
+      <div class="bereich">
+        <h3>Scheinfotos folgen dem Schein<span class="neu">behoben</span></h3>
+        <p>Fotos an einem Entwurf legt ab, ersetzt und löscht nur, wer den Schein bearbeiten darf. In einen unterschriebenen Schein kommt nur noch ein Foto, das er selbst verzeichnet, etwa eines, das ohne Empfang auf dem Telefon gewartet hat.</p>
+        <p class="wer">alle, die Scheine schreiben</p>
+      </div>
+      <div class="bereich">
+        <h3>UID-Prüfung und „Passwort vergessen“: Grenzen je Betrieb<span class="neu">geändert</span></h3>
+        <p>Eine UID prüft eine Person höchstens 30-mal je Stunde, ein Betrieb 100-mal je Stunde und 400-mal am Tag; danach sagt die Kundenakte, dass es später weitergeht. So sperrt VIES nicht alle wegen eines einzelnen Betriebs. Bitten um ein neues Passwort zählen jetzt ebenfalls je Betrieb. Bisher galt eine Grenze für alle zusammen, und ein überhäufter Betrieb hätte den anderen die Hilfe genommen.</p>
+        <p class="wer">Büro, Leitung · Kundenakte; alle mit Benutzernamen · Anmeldung</p>
+      </div>
+      <div class="bereich">
+        <h3>Betrieb gelöscht, Anmeldekonten übrig<span class="neu">behoben</span></h3>
+        <p>Antwortet der Anmeldedienst beim Löschen eines Betriebs nicht für jedes Konto, steht das unter „Gelöschte Betriebe“, und „Entfernen fortsetzen“ holt es nach. Bisher blieben solche Konten gesperrt liegen.</p>
+        <p class="wer">Globaler Administrator</p>
+      </div>
+      <div class="bereich">
+        <h3>Verbindungen nur zur eigenen Datenbank<span class="neu">geändert</span></h3>
+        <p>Der Browser lässt die App nur noch mit ihrer eigenen Datenbank sprechen, nicht mehr mit jedem Projekt desselben Anbieters.</p>
+        <p class="wer">alle · nichts zu tun</p>
+      </div>
+    </div>
+  </section>
+
   <section id="v11">
     <div class="abschnittskopf">
       <h2>24. Dezember: Der Plan mit dem Lot</h2>
@@ -5154,7 +5203,7 @@
       </div>
       <div class="bereich">
         <h3>UID bei VIES prüfen<span class="neu">neu</span></h3>
-        <p>In der Übersicht der Kundenakte steht „Prüfung bei VIES“; während des Bearbeitens steht die Prüfung bei den Eingaben. Geprüft wird die gespeicherte UID-Nummer — wer sie ändert, speichert zuerst. Senklot fragt das Abfragesystem der EU-Kommission mit der eigenen UID aus den Firmendaten; dann gibt es eine <strong>Abfrage-ID</strong>, die belegt, dass der Betrieb zu diesem Zeitpunkt gefragt hat. Festgehalten werden Ergebnis, Zeitpunkt laut VIES, Name und Anschrift, wie VIES sie liefert, und wer gefragt hat; frühere Abfragen stehen eingeklappt darunter. Fehlt die eigene UID oder erkennt VIES sie nicht an, kommt das Ergebnis ohne Abfrage-ID, und die Akte sagt warum. Ist VIES oder der Dienst eines Landes gerade nicht erreichbar, wird nichts festgehalten — später noch einmal prüfen. UID-Nummern außerhalb der EU (Schweiz, Norwegen, Vereinigtes Königreich) kennt VIES nicht.</p>
+        <p>In der Übersicht der Kundenakte steht „Prüfung bei VIES“; während des Bearbeitens steht die Prüfung bei den Eingaben. Geprüft wird die gespeicherte UID-Nummer — wer sie ändert, speichert zuerst. Senklot fragt das Abfragesystem der EU-Kommission mit der eigenen UID aus den Firmendaten; dann gibt es eine <strong>Abfrage-ID</strong>, die belegt, dass der Betrieb zu diesem Zeitpunkt gefragt hat. Festgehalten werden Ergebnis, Zeitpunkt laut VIES, Name und Anschrift, wie VIES sie liefert, und wer gefragt hat; frühere Abfragen stehen eingeklappt darunter. Fehlt die eigene UID oder erkennt VIES sie nicht an, kommt das Ergebnis ohne Abfrage-ID, und die Akte sagt warum. Ist VIES oder der Dienst eines Landes gerade nicht erreichbar, wird nichts festgehalten — später noch einmal prüfen. Je Person sind 30 Prüfungen in der Stunde möglich, je Betrieb 100 in der Stunde und 400 am Tag. UID-Nummern außerhalb der EU (Schweiz, Norwegen, Vereinigtes Königreich) kennt VIES nicht.</p>
         <p class="wer">Büro, Leitung · nicht Monteure</p>
       </div>
       <div class="bereich">
@@ -5253,7 +5302,7 @@
       </div>
       <div class="bereich">
         <h3>Betriebe löschen<span class="neu">neu</span></h3>
-        <p>Nie sofort, nie mit einem Klick: nur aus „deaktiviert“, nach der <strong>Übergabe</strong> an den Betrieb (alle Daten als ein Stand und ein Verzeichnis aller Fotos und Pläne, eine Woche abrufbar), mit einer Frist von mindestens 7 Tagen (vorgeschlagen 30), in der sich alles abbrechen lässt, und am Ende mit eingetippter Kennung. Dann sind Daten, Dateien, Anmeldekonten und Push-Geräte weg. Es bleibt ein Löschprotokoll ohne Inhalte, und die Kennung wird nie wieder vergeben. Ein <strong>Testbetrieb</strong> — beim Anlegen oder später so gekennzeichnet — lässt sich ohne Übergabe und ohne Frist löschen. Seit 06.10. geht das spätere Kennzeichnen nur noch ohne echte Daten (siehe „Seit dem 6. Oktober“). Ältere Stände in der Sicherung außer Haus laufen über deren Ablaufregel aus (empfohlen 90 Tage).</p>
+        <p>Nie sofort, nie mit einem Klick: nur aus „deaktiviert“, nach der <strong>Übergabe</strong> an den Betrieb (alle Daten als ein Stand und ein Verzeichnis aller Fotos und Pläne, eine Woche abrufbar), mit einer Frist von mindestens 7 Tagen (vorgeschlagen 30), in der sich alles abbrechen lässt, und am Ende mit eingetippter Kennung. Dann sind Daten, Dateien, Anmeldekonten und Push-Geräte weg; bleibt ein Anmeldekonto übrig, holt „Entfernen fortsetzen“ es nach. Es bleibt ein Löschprotokoll ohne Inhalte, und die Kennung wird nie wieder vergeben. Ein <strong>Testbetrieb</strong> — beim Anlegen oder später so gekennzeichnet — lässt sich ohne Übergabe und ohne Frist löschen. Seit 06.10. geht das spätere Kennzeichnen nur noch ohne echte Daten (siehe „Seit dem 6. Oktober“). Ältere Stände in der Sicherung außer Haus laufen über deren Ablaufregel aus (empfohlen 90 Tage).</p>
         <p class="wer">Globaler Administrator</p>
       </div>
       <div class="bereich">
@@ -5950,7 +5999,7 @@
         Anmeldedienst kennt nur Adressen; intern bekommt das Konto eine, die
         auf <code>.invalid</code> endet und nie zugestellt wird. Die App zeigt
         überall nur den Namen. Er gilt über alle Betriebe in Senklot — ist er
-        vergeben, einfach einen anderen wählen.
+        vergeben, schlägt das Formular einen freien vor.
       </p>
       <p>
         <strong>Der Preis: kein „Passwort vergessen“ per Mail.</strong> Die
@@ -6423,7 +6472,7 @@
       </div>
       <div class="bereich">
         <h3>Ansehen — oder einen Tag mitarbeiten</h3>
-        <p><strong>Ab Werk heißt ein Zugang „Ansehen“: lesen, und sonst nichts.</strong> „Mitarbeiten“ muss der Betrieb eigens wählen; dann kann der Support für höchstens einen Tag ändern wie ein Administrator, jede Änderung trägt seine Kennung, und das Band über der App ist rot statt gelb. Bis zum 25.09. stand hier nur „lesen“ — das war seit dem 21.09. nur noch die halbe Wahrheit. Das Lesen gilt nicht in der Oberfläche, sondern als Riegel vor <em>jeder</em> Tabelle, die einen Betrieb trägt. Die meisten Schreibregeln verlangen ohnehin eine Rolle, und ein Plattformkonto hat keine — aber „die meisten“ ist keine Zusage: eine einzige Regel, die zum Schreiben nur den Betrieb prüft, machte aus dem Lesezugang einen Schreibzugang. Ein Schema-Wächter prüft, dass keine Tabelle den Riegel verliert.</p>
+        <p><strong>Ab Werk heißt ein Zugang „Ansehen“: lesen, und sonst nichts.</strong> „Mitarbeiten“ muss der Betrieb eigens wählen; dann kann der Support für höchstens einen Tag fast alles ändern, was ein Administrator ändern kann (<a href="#haertung">was nicht</a>), jede Änderung trägt seine Kennung, und das Band über der App ist rot statt gelb. Bis zum 25.09. stand hier nur „lesen“ — das war seit dem 21.09. nur noch die halbe Wahrheit. Das Lesen gilt nicht in der Oberfläche, sondern als Riegel vor <em>jeder</em> Tabelle, die einen Betrieb trägt. Die meisten Schreibregeln verlangen ohnehin eine Rolle, und ein Plattformkonto hat keine — aber „die meisten“ ist keine Zusage: eine einzige Regel, die zum Schreiben nur den Betrieb prüft, machte aus dem Lesezugang einen Schreibzugang. Ein Schema-Wächter prüft, dass keine Tabelle den Riegel verliert.</p>
         <p class="wer">Geprüft, indem der Riegel einzeln kaputtgemacht wird · seit 29.09.: ein Betrieb zur Zeit, und „Mitarbeiten“ reicht auch für Einsatz, Rüstliste, Angebot und Übernahmen</p>
       </div>
       <div class="bereich">
@@ -6441,7 +6490,7 @@
         freigeben.</em> Der Notzugang läuft deshalb ohne Zustimmung — aber
         nicht heimlich. Er ist als solcher gekennzeichnet, gilt höchstens 24
         Stunden, steht im Protokoll des Betriebs, erzeugt dasselbe Band in
-        seiner App und lässt sich von ihm jederzeit beenden. Schreiben kann er
+        seiner App, wird der Leitung gemeldet (<a href="#haertung">seit 24.12.</a>) und lässt sich von ihm jederzeit beenden. Schreiben kann er
         nicht — „Mitarbeiten“ gibt es nur mit Zustimmung.
       </p>
       <p>
