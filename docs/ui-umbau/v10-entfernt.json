@@ -1324,5 +1324,13 @@
     "text": "1 Jahr|{…} Tage",
     "seit": "2026-11-29",
     "grund": "P-9 (24.12.2026): „Weiter zurück prüfen“ entfällt — die Karte „Stunden ohne Buchung“ prüft in der Datenbank alle unterschriebenen Scheine (`scheine_ohne_buchung`) statt höchstens 150; „weitere anzeigen“ blättert."
+  },
+  {
+    "datei": "src/features/accounting/AccountingView.tsx",
+    "art": "hinweis",
+    "text": "{…} abschließen?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Z-7 (24.12.2026): die Rückfrage ist da, mit der Liste des Offenen in `MonatAbschliessen.tsx`; geöffnet wird sie weiter aus dem ⋯, dazu aus Kennzahl und Hinweiszeile."
   }
 ]

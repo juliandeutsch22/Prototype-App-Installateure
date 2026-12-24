@@ -690,7 +690,8 @@
   .lage-zeile { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin: 0; padding: 0; list-style: none; }
   .lage-punkt { min-width: 0; }
   .lage-eintrag { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; padding-block: 0.125rem; color: inherit; text-decoration: none; }
-  a.lage-eintrag:hover .lage-wert { color: var(--accent-deep); }
+  button.lage-eintrag { width: 100%; text-align: left; }
+  :is(a, button).lage-eintrag:hover .lage-wert { color: var(--accent-deep); }
   .lage-name { font-size: var(--groesse-begleit); line-height: 1.375rem; color: var(--text-muted); }
   .lage-wert { font-size: var(--groesse-inhalt); line-height: 1.375rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .lage-wert-rot { color: var(--danger); }

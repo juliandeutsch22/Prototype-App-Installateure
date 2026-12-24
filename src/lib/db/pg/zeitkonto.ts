@@ -145,6 +145,20 @@ export async function listMonatsabschluesse(companyId: string): Promise<Monatsab
     .map((z) => ({ monat: z.monat.slice(0, 7), aktion: z.aktion, grund: z.grund, vonName: z.von_name, am: z.am }));
 }
 
+/** Was vor dem Abschluss eines Monats offen ist, je Person und Art — nur eine Zahl, kein Anlass (Z-7). */
+export interface MonatOffen {
+  art: 'korrektur' | 'urlaub' | 'zeitausgleich' | 'freistellung' | 'arbeitstag';
+  userId: string;
+  name: string;
+  anzahl: number;
+}
+
+export async function monatStand(monat: string): Promise<MonatOffen[]> {
+  const { data, error } = await derClient().rpc('zeit_monat_stand', { p_monat: `${monat}-01` });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MonatOffen[];
+}
+
 export async function monatAbschliessen(monat: string): Promise<void> {
   const { error } = await derClient().rpc('zeit_monat_abschliessen', { p_monat: `${monat}-01` });
   if (error) throw new Error(error.message);

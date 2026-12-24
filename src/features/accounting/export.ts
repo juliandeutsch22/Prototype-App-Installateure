@@ -209,8 +209,13 @@ export function buildMonthCsv(
   projektEintraege?: TimeEntry[],
   /** Die freien Zeitfelder (M06b) — hinten angehängt. */
   zeitfelder?: ExportZeitfelder,
+  /**
+   * Der Monatsabschluss, wenn der Monat zu ist (Z-7) — als eigene erste
+   * Zeile, damit die Lohnverrechnung sieht, welchen Stand sie hat. Ohne Abschluss ist die Datei zeichengleich wie bisher.
+   */
+  abschluss?: string,
 ): string {
-  const lines: string[] = [];
+  const lines: string[] = abschluss ? [row([abschluss])] : [];
   const felder = feldSpalten(zeitfelder, rows.flatMap((r) => r.monthEntries));
 
   lines.push(

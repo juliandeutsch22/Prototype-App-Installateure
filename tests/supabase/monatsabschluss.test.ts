@@ -643,3 +643,113 @@ describe('Korrekturantrag: nachtragen und löschen (Z-6)', () => {
     await admin.from('companies').update({ modules: { 'zeiterfassung.korrekturantraege': true } }).eq('id', B);
   });
 });
+
+/*
+  WAS VOR DEM ABSCHLUSS OFFEN IST (Z-7, D4-C4) — je Zähler eine Prüfung, jede
+  mit einem Gegenstück, das nicht zählen darf (anderer Monat, entschieden,
+  schon gebucht). GEGENPROBE: ohne `20261228020000_zeit_monat_stand.sql` rot.
+*/
+describe('Monat fertig machen: was noch offen ist (Z-7)', () => {
+  const B = `abschluss-stand-${randomUUID().slice(0, 6)}`;
+  let buch: Konto;
+  let anna: Konto;
+  let max: Konto;
+  let fremd: Konto;
+  type Zeile = { art: string; userId: string; name: string; anzahl: number };
+  const stand = async (k: Konto = buch, monat = '2026-10-01') => k.client.rpc('zeit_monat_stand', { p_monat: monat });
+  const zeilen = async (art: string) => {
+    const { data, error } = await stand();
+    if (error) throw new Error(error.message);
+    return (data as Zeile[]).filter((z) => z.art === art).map((z) => [z.userId, z.anzahl]);
+  };
+  const legen = async (tabelle: string, zeile: Record<string, unknown> | Record<string, unknown>[]) => {
+    const { error } = await admin.from(tabelle).insert(zeile as never);
+    if (error) throw new Error(`${tabelle}: ${error.message}`);
+  };
+
+  beforeAll(async () => {
+    await betriebAnlegen(B);
+    buch = await konto(B, 'Buchhaltung', 'st-buch');
+    anna = await konto(B, 'Mitarbeiter', 'st-anna');
+    max = await konto(B, 'Mitarbeiter', 'st-max');
+    const andererBetrieb = `${B}-x`;
+    await betriebAnlegen(andererBetrieb);
+    fremd = await konto(andererBetrieb, 'Mitarbeiter', 'st-fremd');
+    await legen('vacations', { company_id: andererBetrieb, user_id: fremd.uid, user_name: 'Fremd', art: 'Urlaub', von: '2026-10-05', bis: '2026-10-06', tage: 2, status: 'Beantragt' });
+  }, 60_000);
+
+  it('ein Monat ohne Offenes ist leer — auch wenn der Nachbarbetrieb Offenes hat', async () => {
+    const { data, error } = await stand();
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it('Urlaub und Zeitausgleich: beantragt und mit einem Tag im Monat', async () => {
+    const urlaub = (o: Record<string, unknown>) => ({ company_id: B, user_id: anna.uid, user_name: 'Anna', art: 'Urlaub', tage: 1, status: 'Beantragt', ...o });
+    await legen('vacations', [
+      // Reicht vom Oktober in den November — die Oktobertage hingen fest.
+      urlaub({ von: '2026-10-30', bis: '2026-11-03' }),
+      urlaub({ von: '2026-11-10', bis: '2026-11-11' }),
+      urlaub({ von: '2026-10-12', bis: '2026-10-12', status: 'Genehmigt' }),
+      urlaub({ user_id: max.uid, user_name: 'Max', art: 'Zeitausgleich', von: '2026-10-30', bis: '2026-10-30' }),
+      urlaub({ user_id: max.uid, user_name: 'Max', art: 'Zeitausgleich', von: '2026-10-29', bis: '2026-10-29' }),
+    ]);
+    expect(await zeilen('urlaub')).toEqual([[anna.uid, 1]]);
+    expect(await zeilen('zeitausgleich')).toEqual([[max.uid, 2]]);
+  });
+
+  it('Freistellungen: gezählt, ohne Art und Anlass zu nennen', async () => {
+    const frei = (o: Record<string, unknown>) => ({ company_id: B, user_id: anna.uid, user_name: 'Anna', art: 'pflegefreistellung', von: '2026-10-20', bis: '2026-10-20', status: 'Beantragt', ...o });
+    await legen('freistellungen', [
+      frei({}),
+      frei({ von: '2026-10-21', bis: '2026-10-21', status: 'Abgelehnt', grund: 'nein' }),
+      frei({ von: '2026-11-02', bis: '2026-11-02' }),
+    ]);
+    expect(await zeilen('freistellung')).toEqual([[anna.uid, 1]]);
+    expect(JSON.stringify((await stand()).data)).not.toMatch(/pflege/i);
+  });
+
+  it('Korrekturanträge: offen und zu einem Tag des Monats', async () => {
+    await admin.from('companies').update({ modules: { 'zeiterfassung.korrekturantraege': true } }).eq('id', B);
+    const buchung = async (date: string) => {
+      const id = randomUUID();
+      await legen('time_entries', { id, company_id: B, user_id: max.uid, user_name: 'Max', date, status: 'Anwesend', start_time: '07:00', end_time: '15:30', break_duration: 30 });
+      return id;
+    };
+    const antrag = async (eintrag: string) => {
+      const id = randomUUID();
+      const { error } = await max.client.rpc('zeit_korrektur_beantragen', { p_id: id, p_eintrag: eintrag, p_wunsch: 'Ende 16:00' });
+      if (error) throw new Error(error.message);
+      return id;
+    };
+    await antrag(await buchung('2026-10-05'));
+    const erledigt = await antrag(await buchung('2026-10-06'));
+    expect((await buch.client.rpc('zeit_korrektur_entscheiden', { p_id: erledigt, p_stand: 'abgelehnt', p_grund: 'passt so', p_eintrag: null })).error).toBeNull();
+    await antrag(await buchung('2026-09-07'));
+    expect(await zeilen('korrektur')).toEqual([[max.uid, 1]]);
+  });
+
+  it('Arbeitstage aus Start/Stopp: mit einem nicht gebuchten Abschnitt im Monat', async () => {
+    const abschnitt = (von: string, o: Record<string, unknown> = {}) => ({ id: randomUUID(), art: 'arbeit', von, bis: von, baustelle: '', ...o });
+    const sitzung = (segmente: unknown[], o: Record<string, unknown> = {}) => ({ id: randomUUID(), company_id: B, user_id: anna.uid, stand: 'beendet', segmente, ...o });
+    await legen('zeitsitzungen', [
+      sitzung([abschnitt('2026-10-29T05:00:00Z')]),
+      // 31.10., 23:30 UTC ist in Wien schon der 1. November.
+      sitzung([abschnitt('2026-10-31T23:30:00Z')]),
+      sitzung([abschnitt('2026-10-28T05:00:00Z', { buchung: randomUUID() })]),
+      sitzung([abschnitt('2026-10-27T05:00:00Z')], { stand: 'verworfen' }),
+    ]);
+    // Das vergessene „Stopp“ zählt mit — der Tag ist gearbeitet und nicht gebucht.
+    await legen('zeitsitzungen', sitzung([abschnitt('2026-10-26T05:00:00Z')], { user_id: max.uid, stand: 'laeuft' }));
+    expect(new Map(await zeilen('arbeitstag') as Array<[string, number]>)).toEqual(new Map([[anna.uid, 1], [max.uid, 1]]));
+  });
+
+  it('wer nicht abschließen darf, sieht die Liste nicht', async () => {
+    expect((await stand(anna)).error?.code).toBe('42501');
+  });
+
+  it('bleibt gleich: abschließen geht trotz Offenem', async () => {
+    await admin.from('companies').update({ zeit_monatsabschluss: true }).eq('id', B);
+    expect((await buch.client.rpc('zeit_monat_abschliessen', { p_monat: '2026-10-01' })).error).toBeNull();
+  });
+});

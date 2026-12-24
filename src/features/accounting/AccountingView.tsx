@@ -68,8 +68,9 @@ import { wochenTitel } from '@/features/assignments/planungKopf';
 import TimeForm from '@/features/time/TimeForm';
 import { KrankmeldungKarte } from '@/features/vacations/Krankmeldungen';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import MonatAbschliessen from './MonatAbschliessen';
 import { InputField, SelectField } from '@/components/Field';
-import { abgeschlosseneMonate, abschlussStand, listMonatsabschluesse, monatAbschliessen, monatOeffnen, type Monatsabschluss } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, abschlussStand, listMonatsabschluesse, monatOeffnen, type Monatsabschluss } from '@/lib/db/zeitkonto';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
@@ -93,6 +94,11 @@ const MONTHS = [
 
 /** Wie viele Jahre die Auswahl zurückreicht — wie bisher: das laufende und vier davor. */
 const JAHRE_ZURUECK = 4;
+
+/** „abgeschlossen am 03.08.2026 von Petra Perl“ — in der Kennzahl und als erste Zeile der Monats-CSV. */
+function abschlussText(a: Pick<Monatsabschluss, 'aktion' | 'am' | 'vonName'>): string {
+  return `${a.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(localDateStr(new Date(a.am)))}${a.vonName ? ` von ${a.vonName}` : ''}`;
+}
 
 /** Was im Seitenfenster gerade steht, wenn es nicht die Person ist. */
 type Aufgabe =
@@ -137,6 +143,7 @@ export default function AccountingView() {
   const { user, company, einblick } = useAuth();
   const zeitAn = useModul('zeiterfassung');
   const timerAn = useModul('zeiterfassung.timer');
+  const urlaubAn = useModul('urlaub');
   /*
     IM SUPPORTZUGANG SIND ZEITBUCHUNGEN VERSCHLOSSEN (Art. 9 DSGVO, in jeder
     Stufe). Gerechnet ergäbe das „11 Tage fehlen, −88:00“ für jeden — ein
@@ -233,6 +240,8 @@ export default function AccountingView() {
   */
   const abschlussAn = company?.zeitMonatsabschluss === true;
   const [abschluesse, setAbschluesse] = useState<Monatsabschluss[]>([]);
+  /** Der Verlauf ist da — vorher ist „noch offen“ keine Aussage. */
+  const [abschlussGeladen, setAbschlussGeladen] = useState(false);
   const [abschlussVersuch, setAbschlussVersuch] = useState(0);
   const [abschlussFrage, setAbschlussFrage] = useState<'abschliessen' | 'oeffnen' | null>(null);
   const [oeffnenGrund, setOeffnenGrund] = useState('');
@@ -240,7 +249,7 @@ export default function AccountingView() {
     if (!user || !abschlussAn) return;
     let weg = false;
     listMonatsabschluesse(user.companyId)
-      .then((rows) => { if (!weg) setAbschluesse(rows); })
+      .then((rows) => { if (!weg) { setAbschluesse(rows); setAbschlussGeladen(true); } })
       .catch(() => { if (!weg) setNebenFehler('Der Stand des Monatsabschlusses'); });
     return () => { weg = true; };
   }, [user, abschlussAn, abschlussVersuch]);
@@ -927,11 +936,12 @@ export default function AccountingView() {
     return true;
   }
 
-  function exportMonthCsv() {
+  /** `abschluss`: gleich nach dem Abschließen übergeben, denn der Verlauf lädt dann noch. */
+  function exportMonthCsv(abschluss = monatAbgeschlossen && abschlussDesMonats ? abschlussText(abschlussDesMonats) : undefined) {
     if (urlaubFehltFuerCsv()) return;
     // Bewusst alleRows: der Monatsexport ist ein Abschluss und darf nicht
     // davon abhaengen, was gerade im Suchfeld steht.
-    downloadCsv(buildMonthCsv(alleRows, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport), monthCsvFilename(year, month));
+    downloadCsv(buildMonthCsv(alleRows, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport, abschluss), monthCsvFilename(year, month));
     toast.success('Monats-CSV heruntergeladen');
   }
 
@@ -1086,7 +1096,7 @@ export default function AccountingView() {
         mehr={
           (rows.length > 0 || (abschlussAn && monatVergangen)) && !imSupport ? (
             <RowMenu about="Mitarbeiterübersicht" items={[
-              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: exportMonthCsv }] : []),
+              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: () => exportMonthCsv() }] : []),
               ...(abschlussAn && monatVergangen && darfAbschliessen
                 ? [monatAbgeschlossen
                   ? { label: 'Monat wieder öffnen', onSelect: () => { setOeffnenGrund(''); setAbschlussFrage('oeffnen'); } }
@@ -1113,8 +1123,9 @@ export default function AccountingView() {
                   label="Abschluss"
                   value={monatAbgeschlossen ? 'abgeschlossen' : 'offen'}
                   hint={abschlussDesMonats
-                    ? `${abschlussDesMonats.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(abschlussDesMonats.am.slice(0, 10))}${abschlussDesMonats.vonName ? ` von ${abschlussDesMonats.vonName}` : ''}${abschlussDesMonats.grund ? ` — ${abschlussDesMonats.grund}` : ''}`
+                    ? `${abschlussText(abschlussDesMonats)}${abschlussDesMonats.grund ? ` — ${abschlussDesMonats.grund}` : ''}`
                     : 'noch nicht abgeschlossen'}
+                  onOeffnen={darfAbschliessen && !monatAbgeschlossen ? () => setAbschlussFrage('abschliessen') : undefined}
                 />
               )}
               <Metric
@@ -1255,6 +1266,19 @@ export default function AccountingView() {
           <p>
             Im Supportzugang sind Zeitbuchungen, Urlaube und Krankenstände nicht einsehbar.
             Soll, Ist, Salden und fehlende Tage stehen deshalb nicht da.
+          </p>
+        </Hinweiszeile>
+      )}
+
+      {/*
+        DER ABSCHLUSS STAND NUR IM ⋯ (D4-C4): wer den Oktober prüfte, sah
+        „offen“ in der Kennzahl und keinen Weg weiter.
+      */}
+      {abschlussAn && abschlussGeladen && monatVergangen && !monatAbgeschlossen && darfAbschliessen && (
+        <Hinweiszeile>
+          <p>
+            {monatsName} ist noch offen.{' '}
+            <button type="button" className="link" onClick={() => setAbschlussFrage('abschliessen')}>Monat abschließen</button>
           </p>
         </Hinweiszeile>
       )}
@@ -1477,22 +1501,26 @@ export default function AccountingView() {
         }}
       />
 
-      <ConfirmDialog
+      <MonatAbschliessen
         open={abschlussFrage === 'abschliessen'}
-        title={`${monatsName} abschließen?`}
-        confirmLabel="Abschließen"
-        confirmTone="primary"
-        message="Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen — auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer noch eine Arbeitszeit ändern, nachtragen oder löschen muss, stellt einen Korrekturantrag. Der Monat lässt sich mit Grund wieder öffnen."
+        monat={monthPrefix}
+        monatsName={monatsName}
+        tageOhneBuchung={bereit && !error ? { tage: offeneTage, personen: luecken } : null}
+        grenzenOhneGrund={grenzDaten.zaehlung.offen}
+        urlaubAn={urlaubAn}
+        onTage={() => { setAbschlussFrage(null); if (!nurLuecken) filterUmschalten(); }}
+        onGrenzen={() => {
+          setAbschlussFrage(null);
+          // Erst nach dem Schließen: solange der Dialog offen ist, steht die Seite dahinter still.
+          window.setTimeout(() => document.getElementById('arbeitszeitgrenzen')?.scrollIntoView({ block: 'start' }), 0);
+        }}
+        onPerson={(uid) => { setAbschlussFrage(null); setPerson({ uid, tag: null }); }}
         onCancel={() => setAbschlussFrage(null)}
-        onConfirm={async () => {
-          try {
-            await monatAbschliessen(monthPrefix);
-          } catch (e) {
-            throw new Error(grundAus(e, 'Der Monat konnte nicht abgeschlossen werden.'));
-          }
+        onFertig={() => {
           setAbschlussFrage(null);
           setAbschlussVersuch((v) => v + 1);
-          toast.success(`${monatsName} abgeschlossen`);
+          const abschluss = abschlussText({ aktion: 'abgeschlossen', am: new Date().toISOString(), vonName: user.name });
+          toast.success(`${monatsName} abgeschlossen`, rows.length > 0 ? { label: 'Monats-CSV herunterladen', onClick: () => exportMonthCsv(abschluss) } : undefined);
         }}
       />
 

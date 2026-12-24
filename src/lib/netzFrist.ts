@@ -188,6 +188,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'wartung_erledigt_vorschlaege',
   'wartungen_faellig_stand',
   'wochenplan_abwesend',
+  'zeit_monat_stand',
   'zeitkonto_monate',
   'zeitkonto_salden',
   'zwei_faktor_ohne_faktor',

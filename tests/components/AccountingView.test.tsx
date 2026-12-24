@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import userEvent from '@testing-library/user-event';
 import type { AppUser, Project, TimeEntry } from '@/types';
+import type { MonatOffen } from '@/lib/db/zeitkonto';
 import AccountingView from '@/features/accounting/AccountingView';
 import { saldoMassstab } from '@/features/accounting/saldoMassstab';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
@@ -182,12 +183,15 @@ vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 /* Der Monatsabschluss (Z6) — die Funktionen der Datenbank als Attrappe, die Rechnung echt. */
 const abschliessen = vi.fn(async (monat: string) => { void monat; });
 const oeffnen = vi.fn(async (monat: string, grund: string) => { void monat; void grund; });
+/** Was die Datenbank vor dem Abschluss als offen meldet (Z-7). */
+const standLaden = vi.fn(async (monat: string): Promise<MonatOffen[]> => { void monat; return []; });
 let abschlussVerlauf: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
   return {
     ...echt,
     listMonatsabschluesse: async () => abschlussVerlauf,
+    monatStand: (m: string) => standLaden(m),
     monatAbschliessen: (m: string) => abschliessen(m),
     monatOeffnen: (m: string, g: string) => oeffnen(m, g),
   };
@@ -2017,12 +2021,108 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     await waitFor(() => expect(oeffnen).toHaveBeenCalledWith('2026-07', 'Nachtrag Krankenstand'));
   });
 
+  /*
+    MONAT FERTIG MACHEN (Z-7, D4-C4). GEGENPROBE: mit der alten Rückfrage
+    (fester Text, Kennzahl ohne Weg, CSV ohne Vermerk) sind die nächsten
+    fünf Fälle rot.
+  */
+  const mitAbschluss = () => { authWert.company = { id: 'perl', name: 'Perl Installationen GmbH', zeitMonatsabschluss: true } as never; };
+
+  it('der offene Monat sagt es und führt hin — ebenso die Kennzahl', async () => {
+    mitAbschluss();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Juli 2026 abschließen?' });
+    await nutzer.click(handlung({ name: 'Abbrechen' }, dialog));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await nutzer.click(handlung({ name: /^Abschluss offen/ }));
+    expect(await screen.findByRole('dialog', { name: 'Juli 2026 abschließen?' })).toBeInTheDocument();
+  });
+
+  it('die Rückfrage nennt, was offen ist, je Zeile mit dem Weg dorthin', async () => {
+    mitAbschluss();
+    // Ab Mo 27.07. angestellt und im Juli nichts gebucht: fünf Tage.
+    benutzer = [{ ...monteur, appStartDate: '2026-07-27' }];
+    standLaden.mockResolvedValueOnce([
+      { art: 'zeitausgleich', userId: 'a', name: 'Anna Huber', anzahl: 2 },
+      { art: 'zeitausgleich', userId: 'b', name: 'Max Moser', anzahl: 1 },
+      { art: 'korrektur', userId: 'b', name: 'Max Moser', anzahl: 1 },
+      { art: 'freistellung', userId: 'a', name: 'Anna Huber', anzahl: 1 },
+      { art: 'arbeitstag', userId: 'b', name: 'Max Moser', anzahl: 1 },
+    ]);
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    expect(standLaden).toHaveBeenCalledWith('2026-07');
+    const za = await within(dialog).findByRole('link', { name: '3 Anträge auf Zeitausgleich offen' });
+    expect(za).toHaveAttribute('href', '/vacations?reiter=antraege');
+    expect(within(dialog).getByText('Anna Huber (2), Max Moser')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '1 Korrekturantrag offen' })).toHaveAttribute('href', '/time');
+    expect(within(dialog).getByRole('link', { name: '1 Antrag auf Sonderurlaub offen' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '1 Arbeitstag nicht gebucht' })).toBeInTheDocument();
+    // Die Tage ohne Buchung kommen aus der Seite — dieselbe Zahl wie in der Kennzahl; der Weg ist ihr Filter.
+    await nutzer.click(within(dialog).getByRole('button', { name: '5 Tage ohne Buchung' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('switch', { name: /Nur Tage ohne Buchung/ })).toBeChecked();
+    expect(abschliessen).not.toHaveBeenCalled();
+  });
+
+  it('abschließen geht trotz Offenem — auch wenn die Liste nicht lädt', async () => {
+    mitAbschluss();
+    standLaden.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    expect(await within(dialog).findByText(/Offene Anträge und Arbeitstage/)).toBeInTheDocument();
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    await waitFor(() => expect(abschliessen).toHaveBeenCalledWith('2026-07'));
+  });
+
+  it('nach dem Abschluss gleich die Monats-CSV — mit dem Vermerk in der ersten Zeile', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    await nutzer.click(handlung({ name: 'Abschließen' }, await screen.findByRole('dialog', { name: /abschließen/ })));
+    await nutzer.click(await screen.findByRole('button', { name: 'Monats-CSV herunterladen' }));
+    const zeilen = String(csvGeladen.mock.calls[0][0]).split('\n');
+    expect(zeilen[0]).toMatch(/^"?abgeschlossen am \d{2}\.\d{2}\.\d{4} von /);
+    expect(zeilen[1]).toMatch(/Mitarbeiter/);
+  });
+
+  it('die CSV des abgeschlossenen Monats trägt den Vermerk — der Rest ist zeichengleich mit der offenen', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    const laden = async () => {
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await personKnopf('Neu Eingestellt');
+      await screen.findByText(/abgeschlossen am|noch nicht abgeschlossen/);
+      await waitFor(() => expect(screen.queryByText('wird geladen')).toBeNull());
+      await menue(nutzer);
+      await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+      await waitFor(() => expect(csvGeladen).toHaveBeenCalled());
+      const inhalt = String(csvGeladen.mock.calls[0][0]);
+      csvGeladen.mockClear();
+      cleanup();
+      return inhalt;
+    };
+    const offen = await laden();
+    abschlussVerlauf = [{ monat: '2026-07', aktion: 'abgeschlossen', grund: null, vonName: 'Petra Perl', am: '2026-08-03T08:00:00Z' }];
+    const zu = await laden();
+    expect(offen).not.toMatch(/abgeschlossen/);
+    expect(zu.slice(zu.indexOf('\n') + 1)).toBe(offen);
+    expect(zu.split('\n')[0]).toContain('abgeschlossen am 03.08.2026 von Petra Perl');
+  });
+
   it('bleibt gleich: ohne Monatsabschluss des Betriebs weder Stand noch Menüpunkt', async () => {
     const nutzer = zeichneSeite('/accounting?monat=2026-07');
     await personKnopf('Neu Eingestellt').catch(() => undefined);
     await menue(nutzer);
     expect(screen.queryByRole('menuitem', { name: /Monat abschließen/ })).toBeNull();
     expect(screen.queryByText('noch nicht abgeschlossen')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Monat abschließen' })).toBeNull();
   });
 
   it('der laufende Monat lässt sich nicht abschließen', async () => {
