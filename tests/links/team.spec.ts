@@ -73,8 +73,9 @@ test.describe('Mitarbeiterübersicht', () => {
       await expect(page.locator('.pf-fehltage-soll')).toHaveText(/^Soll( je)? \d+:\d\d$/);
       // Auch der Rand der Zeile trifft: rechts am Pfeil getippt, öffnet das Formular.
       const erste = liste.getByRole('button', { name: /^Zeit erfassen für / }).first();
+      // `click` mit Lage statt gemessener Seitenkoordinaten: es wartet, bis das hereinfahrende Fenster steht.
       const k = (await erste.boundingBox())!;
-      await page.mouse.click(k.x + k.width - 4, k.y + k.height / 2);
+      await erste.click({ position: { x: k.width - 4, y: k.height / 2 } });
       await expect(page.getByRole('dialog', { name: 'Zeit erfassen' })).toBeVisible();
     });
   }
