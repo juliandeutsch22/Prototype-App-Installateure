@@ -86,8 +86,8 @@ async function seiten(): Promise<string[]> {
 }
 
 /*
-  BEIDE ARBEITSKARTEN DER RECHNUNGEN (Bericht 14, Auflage 12 c): „Nicht
-  verrechnete Leistung“ und „Mahnlauf“ stehen nur nebeneinander, wenn es beide
+  BEIDE ARBEITSKARTEN DER RECHNUNGEN (Bericht 14, Auflage 12 c): „Zu
+  mahnen“ und „Zu verrechnen“ stehen nur nebeneinander, wenn es beide
   gibt. Der Durchklick hatte keine überfällige Rechnung und keine offene
   Stunde — so blieb V-3 auf dieser Seite unsichtbar.
 */

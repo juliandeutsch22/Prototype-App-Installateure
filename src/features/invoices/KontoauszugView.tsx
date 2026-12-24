@@ -193,6 +193,7 @@ export default function KontoauszugView() {
     else if (dateien[0]) void dateiLesen(dateien[0]);
   }
 
+  const dateiWaehlen = () => feld.current?.click();
   const rechnungNach = useMemo(() => new Map((daten?.rechnungen ?? []).map((r) => [r.id, r])), [daten]);
   const zuVerbuchen = (daten?.vorschlaege ?? []).filter((v) => auswahl.has(v.kennung) && v.stufe !== 'erledigt' && v.teile.length > 0);
   const summe = cent(zuVerbuchen.filter((v) => !v.buchung.ausgang)
@@ -262,9 +263,10 @@ export default function KontoauszugView() {
             fremde Währungen werden genannt, aber nicht abgeglichen.
           </>
         }
+        // „Datei wählen“ steht an genau einer Stelle (V11): im leeren Blatt, danach als „Andere Datei wählen“ am Blatt der Datei. Hier nur, wenn die Datei nicht zu lesen war.
         action={daten && zuVerbuchen.length > 0
           ? <Button onClick={() => setFragen(true)}>{`${bewegungenText(zuVerbuchen.length)} verbuchen`}</Button>
-          : <Button variant={daten ? 'secondary' : 'primary'} onClick={() => feld.current?.click()} loading={laedt}>Datei wählen</Button>}
+          : !daten && !laedt && fehler ? <Button onClick={dateiWaehlen}>Datei wählen</Button> : undefined}
         stand={daten ? (
           <MetricRow>
             <Metric label="Bewegungen" value={daten.vorschlaege.length} />
@@ -295,14 +297,14 @@ export default function KontoauszugView() {
 
       {!daten && !laedt && !fehler && (
         <Card>
-          <EmptyState action={<Button variant="secondary" onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
-            Noch keine Datei gewählt. Verbucht wird erst nach deiner Bestätigung.
+          <EmptyState zeichnung="beleg" titel="Auszug der Bank einlesen" action={<Button onClick={dateiWaehlen}>Datei wählen</Button>}>
+            XML, MT940 oder CSV aus dem Online-Banking<span className="auszug-ziehen"> — auch hierher gezogen</span>. Verbucht wird erst nach deiner Bestätigung.
           </EmptyState>
         </Card>
       )}
 
       {daten && auszug && nicht && (
-        <Card title="Datei" action={<Button variant="ghost" onClick={() => feld.current?.click()} disabled={laedt}>Andere Datei wählen</Button>}>
+        <Card title="Datei" action={<Button variant="ghost" onClick={dateiWaehlen} disabled={laedt}>Andere Datei wählen</Button>}>
           {/* Wie viele keine Rechnung betreffen, sagt die Gruppe dazu — hier stand es ein zweites Mal (D3-T10). */}
           <dl className="text-fliess">
             {auszug.konto && <Wertpaar wort="Konto" gemessen>{auszug.konto}</Wertpaar>}

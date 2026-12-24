@@ -381,11 +381,12 @@ test('Ein Zustand im Rahmen einer bündigen Karte steht auf der Flucht des Titel
   E98 (18.11.2026): „Nicht verrechnet und Mahnlauf … nehmen extrem viel
   Platz weg. Auf dem Desktop könnten sie nebeneinander stehen.“ Zugeklappt
   je eine Kopf- und eine Summenzeile; am Schreibtisch nebeneinander, gleich
-  hoch und auf derselben Linie, ab dem Tablet abwärts untereinander. Eine
-  aufgeklappte zieht die andere nicht mit.
+  hoch und auf derselben Linie, am Tablet untereinander. Am Handy sind es
+  seit V11 (24.12.2026) zwei Felder nebeneinander. Eine aufgeklappte zieht
+  die andere nicht mit.
   Gegenprobe: vor E98 standen beide offen untereinander, ohne Knopf im Titel.
 */
-test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, darunter untereinander', async ({ page }) => {
+test('Zu mahnen und Zu verrechnen: zugeklappt, am Schreibtisch und Handy nebeneinander, am Tablet untereinander', async ({ page }) => {
   for (const breite of [1440, 834, 390]) {
     await page.setViewportSize({ width: breite, height: 1000 });
     await page.goto(`./?pfad=${encodeURIComponent('/invoices')}&rolle=Buchhaltung`);
@@ -418,7 +419,7 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
       return JSON.parse(vorher) as Awaited<ReturnType<typeof lage>>;
     };
     const [a, b] = await ruhig();
-    if (breite >= 1200) {
+    if (breite >= 1200 || breite < 760) {
       expect(a.top, `${breite}: auf einer Linie`).toBe(b.top);
       expect(b.left, `${breite}: nebeneinander`).toBeGreaterThan(a.left + a.breite - 1);
       expect(a.hoehe).toBe(b.hoehe);
@@ -429,7 +430,7 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
     // Zugeklappt höchstens so hoch wie Kopf, Summe und eine Zelle Takt.
     expect(a.hoehe, `${breite}: zugeklappt`).toBeLessThanOrEqual(168);
     // Aufgeklappt: die Zeilen erscheinen, die andere Karte bleibt, wie sie war.
-    // Der Mahnlauf steht seit V11 vorn (fälliges Geld vor nicht verrechneter Leistung).
+    // „Zu mahnen“ steht seit V11 vorn (fälliges Geld vor nicht verrechneter Leistung).
     await knoepfe.nth(0).click();
     await expect(mahnen.first()).toBeVisible();
     const [, b2] = await ruhig();

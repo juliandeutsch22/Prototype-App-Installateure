@@ -119,7 +119,9 @@ export default function LiegenschaftenView() {
       />
 
       <Card
-        title={auswahl === 'aktiv' ? 'Aktive Liegenschaften' : 'Alle Liegenschaften'}
+        // Welche gezeigt werden, sagt der Umschalter darunter — der Kopf wiederholte ihn.
+        className="liegenschaften-liste"
+        title="Liegenschaften"
         hint={
           <>
             Eine Liegenschaft ist ein Haus oder eine Anlage mit Anschrift, darin die Tops (Wohnungen

@@ -608,7 +608,9 @@ describe('E72 Aufträge und Planung', () => {
     // Gegenprobe: `.akten-kontext svg, .akten-mobil-kontakt svg { display: none; }` und `text-decoration: none`.
     expect(AKTEN).not.toMatch(/\.akten-(kontext|mobil-kontakt) svg[^{]*\{ display: none; \}/);
     expect(AKTEN).not.toMatch(/\.link-kontakt \{ text-decoration: none; \}/);
-    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('<a className="link-weiter akten-verweis" href="#kunde-kontext">Kontakt</a>');
+    // Seit V11 stehen beim Kunden am Handy Anrufen, Mail und Route als Knöpfe; der Sprung zu den Kontaktdaten liegt im ⋯.
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('kontakt={<AktenHandgriffe telefon=');
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("href: '#kunde-kontext'");
     expect(quelle('src/features/projects/BaustellenakteView.tsx')).toContain('<a className="link-weiter akten-verweis" href="#baustelle-kontext">Adresse und Kontakt</a>');
     // 44 px für „Wartungen öffnen“ im Kopf der Kontextspalte (vorher 40).
     expect(AKTEN).toContain('.akten-kontext .karte-kopf .akten-verweis { font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }');

@@ -43,6 +43,10 @@ import { uidSperrt } from '@/lib/uid';
 import { grundAus } from '@/lib/fehlerGrund';
 import { angabenZuPruefen, mailFehler, plzFehler } from '@/lib/adresse';
 import { gleichnamigeKunden, rueckfrageText, schluessel } from './gleichnamig';
+import { kundenOrt } from './kundenOrt';
+import Icon from '@/components/Icon';
+import { useAmHandy } from '@/lib/breiten';
+import { telUrl } from '@/lib/kontakt';
 import { akteVorbereiten } from '@/lib/akteVorbereiten';
 
 const LEER: NewCustomer = {
@@ -99,6 +103,7 @@ interface KundenStand {
 
 export default function CustomersView() {
   const { user } = useAuth();
+  const amHandy = useAmHandy();
   const toast = useToast();
   /*
     SUCHE, AUSWAHL UND GEMERKTER STAND (L8, 17.11.2026) — das Muster der
@@ -665,15 +670,21 @@ export default function CustomersView() {
                         </>
                       ) : undefined
                     }
-                    subtitle={
+                    subtitle={amHandy ? kundenOrt(k) : (
                       /* Über der Fläche der Zeile: anrufen und hinfahren bleiben ein Tipp. */
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                         <span className="zeile-griff"><AdresseLink adresse={k.address} /></span>
                         <span className="zeile-griff"><TelefonLink nummer={k.contactPhone} name={k.contactName} /></span>
                         {k.contactName && <span>{k.contactName}</span>}
                       </span>
-                    }
+                    )}
                   >
+                    {/* AM HANDY NAME UND ORT (V11): fünf Zeilen je Kunde waren drei Kunden je Bildschirm. Der Anruf bleibt ein Tipp, Route und Ansprechpartner stehen in der Akte. */}
+                    {amHandy && k.contactPhone?.trim() && (
+                      <a href={telUrl(k.contactPhone)} data-icon="" className="kundenliste-anruf">
+                        <Icon name="phone" size={20} aria-hidden /><span className="sr-only">{k.name} anrufen</span>
+                      </a>
+                    )}
                     {/*
                       DIESELBEN ZEILENAKTIONEN WIE BEI DEN BAUSTELLEN: das Seltene
                       im „⋯“ (Launch-Check 25.09.2026). Das Löschen gehört nicht

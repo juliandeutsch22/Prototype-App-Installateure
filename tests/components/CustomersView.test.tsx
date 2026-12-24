@@ -872,6 +872,22 @@ describe('Kundenliste in der Linie „Lot“', () => {
     expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).toBeNull();
   });
 
+  it('am Handy (V11): Name und Ort in der Zeile, der Anruf als eigenes Zeichen — Straße und Nummer stehen in der Akte', async () => {
+    // Gegenprobe: vorher standen auch am Handy Anschrift, Nummer und Ansprechpartner ausgeschrieben in der Zeile.
+    const vorher = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      zeichne();
+      const zeile = (await screen.findByText('Hausverwaltung Nord')).closest('li')!;
+      const anruf = within(zeile).getByRole('link', { name: 'Hausverwaltung Nord anrufen' });
+      expect(anruf.getAttribute('href')).toMatch(/^tel:\+43/);
+      expect(within(zeile).queryByRole('link', { name: /Google Maps/ })).toBeNull();
+      expect(zeile.querySelector('.zeile-meta')!.textContent).not.toMatch(/\d/);
+    } finally {
+      window.matchMedia = vorher;
+    }
+  });
+
   it('hebt Adresse und Telefon über die Zeilenfläche — anrufen bleibt ein Tipp', async () => {
     zeichne();
     const tel = await screen.findByRole('link', { name: /0664 1234567/ });

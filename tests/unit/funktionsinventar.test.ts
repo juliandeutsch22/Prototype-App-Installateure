@@ -51,7 +51,7 @@ describe('Funktionsinventar V10', () => {
     // Ein Titel mit Namen darin bleibt, wie er ist; ein Knopf auch.
     expect(ohneZahlImTitel([karte('Rechnung {…}')])[0].text).toBe('Rechnung {…}');
     expect(ohneZahlImTitel([{ datei: 'x', art: 'knopf', text: 'Buchen ({…})' }])[0].text).toBe('Buchen ({…})');
-    expect(jetzt.has(kern(karte('Mahnlauf')))).toBe(true);
+    expect(jetzt.has(kern(karte('Zu mahnen')))).toBe(true);
     expect(jetzt.has(kern(karte('Diese Karte gibt es nicht')))).toBe(false);
   });
 

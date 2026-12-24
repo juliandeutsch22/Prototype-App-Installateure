@@ -386,7 +386,7 @@ test('Alte, nicht verrechnete Stunden führen von der Startseite zur Rechnung', 
   }).toPass({ timeout: 25_000 });
 
   // Die Karte holt die Stunden nach dem Anlegen neu — die Baustelle ist weg.
-  await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+  await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
   await page.goto('/');
   /*
     Die Geldzahlen kommen aus demselben Block wie die Stunden — erst dann ist
@@ -404,7 +404,7 @@ test('Alte, nicht verrechnete Stunden führen von der Startseite zur Rechnung', 
  *
  * Nachgestellt in der laufenden App: Schein ohne Material unterschrieben,
  * Rechnung über alle Stunden erstellt — der Schein stand danach weiter unter
- * „Nicht verrechnete Leistung“, weil die Rechnung nur Scheine mit Material
+ * „Zu verrechnen“, weil die Rechnung nur Scheine mit Material
  * verknüpfte. Und vorher stand dieselbe Baustelle dort zweimal: als Schein
  * und als Stunden. Jetzt einmal, und nach der Rechnung gar nicht mehr.
  */
@@ -430,10 +430,10 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
     await anmelden(page, BUERO.email);
     await menue(page, 'Rechnungen');
     // A2: Schein und Stunden derselben Baustelle als eine Zeile.
-    await expect(page.getByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Zu verrechnen \(1\)/ })).toBeVisible();
     // Seit E98 zugeklappt: der Titel öffnet die Karte, die Zeile mit dem Alter steht schon.
     await expect(page.getByText('davon 1 über 4 Wochen')).toBeVisible();
-    await page.getByRole('button', { name: /^Nicht verrechnete Leistung \(1\)/ }).click();
+    await page.getByRole('button', { name: /^Zu verrechnen \(1\)/ }).click();
     await expect(page.getByText(/Schein vom 01\.09\.2026 · 08:30 Std gebucht seit 01\.09\.2026 · Regie/)).toBeVisible();
     await page.getByRole('button', { name: 'Baustelle wählen' }).click();
     await expect(page.locator('#invproj')).toHaveValue(BAUSTELLE.nummer);
@@ -447,11 +447,11 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
       expect((data ?? []).map((d) => d.ziel_id)).toEqual([schein]);
     }).toPass({ timeout: 25_000 });
     // … und danach steht nichts mehr offen — auch nicht nach dem Neuladen.
-    await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+    await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Rechnungen', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: /RE-/ }).first()).toBeVisible();
-    await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+    await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
     await keineFehlermeldung(page);
   } finally {
     await admin.from('invoices').delete().eq('company_id', BETRIEB);

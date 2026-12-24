@@ -32,12 +32,11 @@ const zeilenmenue = (eintrag: string): Weg => async (page) => {
 };
 /**
  * Bearbeiten einer Akte: die Speicherleiste kommt mit der ersten Änderung.
- * Beim Kunden ist „Bearbeiten“ die Hauptaktion und steht in jeder Breite als
- * Knopf da; bei der Baustelle tritt es am Telefon hinter die Hauptaktion und
- * liegt unter ⋯.
+ * Bei Kunde, Liegenschaft und Baustelle tritt „Bearbeiten“ am Telefon hinter
+ * den nächsten Schritt und liegt unter ⋯; ab dem Tablet ist es ein Knopf.
  */
-const akteAendern = (unterMehr: boolean): Weg => async (page, breite) => {
-  if (unterMehr && breite < 760) {
+const akteAendern: Weg = async (page, breite) => {
+  if (breite < 760) {
     await page.locator('.seitenkopf-rechts button[aria-haspopup="menu"], .plankopf button[aria-haspopup="menu"]').first().click();
     await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
   } else await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
@@ -50,8 +49,8 @@ const FAELLE: Fall[] = [
   { fenster: 'Neuer Eintrag', pfad: '/time', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Zeit buchen', nur: 390 },
   { fenster: 'Eintrag bearbeiten', pfad: '/time', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Speichern', nur: 390 },
   { fenster: 'Zeit erfassen', pfad: '/accounting', weg: async (page) => { await page.getByRole('button', { name: 'Zeit erfassen', exact: true }).first().click(); }, haupt: 'Zeit buchen' },
-  { fenster: 'Kunde bearbeiten (Akte)', pfad: '/customers/k1', weg: akteAendern(false), haupt: 'Speichern' },
-  { fenster: 'Baustelle bearbeiten (Akte)', pfad: '/admin-projects/p1', weg: akteAendern(true), haupt: 'Speichern' },
+  { fenster: 'Kunde bearbeiten (Akte)', pfad: '/customers/k1', weg: akteAendern, haupt: 'Speichern' },
+  { fenster: 'Baustelle bearbeiten (Akte)', pfad: '/admin-projects/p1', weg: akteAendern, haupt: 'Speichern' },
   { fenster: 'Rechnung', pfad: '/invoices', weg: 'zeile', haupt: 'Zahlung erfassen' },
   { fenster: 'Artikel', pfad: '/lager', weg: 'zeile', haupt: 'Wareneingang' },
   { fenster: 'Handwerksschein', pfad: '/worksheets', weg: 'zeile', haupt: 'Weiterbearbeiten' },
@@ -127,7 +126,7 @@ test.describe('Fuß bis an die Kante', () => {
   for (const [breite, hoehe] of [[834, 1112], [1440, 900]] as const) for (const pfad of ['/customers/k1', '/admin-projects/p1']) {
     test(`Speicherleiste im Akten-Fenster deckt bis zur Kante: ${pfad}, ${breite}`, async ({ page }) => {
       await page.setViewportSize({ width: breite, height: hoehe });
-      const fenster = await oeffnen(page, { pfad, weg: akteAendern(pfad.startsWith('/admin-projects')) }, breite);
+      const fenster = await oeffnen(page, { pfad, weg: akteAendern }, breite);
       for (const anteil of [0, 0.5, 1]) {
         const m = await fenster.evaluate((el, a) => {
           const rollt = el.querySelector('.fenster-inhalt')!;

@@ -16,6 +16,7 @@ import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import { BEREICHE, imArbeitsstand, rechnungsGruppen, RechnungsGruppe, type Bereich } from './RechnungsListe';
+import { zahlstandWort } from './zahlstand';
 
 /**
  * DIE RECHNUNGEN DER EIGENEN BAUSTELLEN, NUR LESEN (Testbericht 30.09.2026,
@@ -99,7 +100,7 @@ export default function RechnungenLesen() {
             ]}
           />
         }
-        zustand={<StatusBadge status={r.paymentStatus} />}
+        zustand={<StatusBadge status={zahlstandWort(r, todayStr())} />}
         wert={euro(r.totalBrutto ?? 0)}
       />
     );

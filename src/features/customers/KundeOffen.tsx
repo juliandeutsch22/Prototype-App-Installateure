@@ -8,7 +8,7 @@ import { Messlatte } from '@/components/Lotwege';
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { AktenBelegZeile } from '@/features/projects/AkteUeberblick';
 import { imArbeitsstand, rechnungsGruppen } from '@/features/invoices/RechnungsListe';
-import { istUeberfaellig, mahnbar, zahlstand } from '@/features/invoices/zahlstand';
+import { istUeberfaellig, mahnbar, zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
 import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { anstehende, beurteile } from '@/features/maintenance/wartungsplan';
 import { cent, euro } from '@/lib/betrag';
@@ -78,8 +78,7 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
       return <AktenBelegZeile key={`r-${r.id}`} art={guthaben ? 'Rechnung' : 'Rechnung, fällig'} datum={guthaben ? r.invoiceDate : r.dueDate}
         nummer={r.invoiceNumber} betrag={guthaben ? stand.guthaben : stand.rest} einheit="brutto" onOeffnen={() => onRechnung(r.id)}
         stand={guthaben ? <Warnung>Guthaben zurückzahlen</Warnung> : <>
-          {/* Der Stand wird erst beim Öffnen der Rechnungen nachgezogen — überfällig ist sie nach dem Ziel. */}
-          <StatusBadge status={r.paymentStatus === 'Offen' && istUeberfaellig(r, heute) ? 'Überfällig' : r.paymentStatus} />
+          <StatusBadge status={zahlstandWort(r, heute)} />
           {/* Rechts steht der Rest: wovon, sagt die Zeile dazu. */}
           {stand.bezahlt > 0 && <span className="block">Rest von {euro(cent(stand.bezahlt + stand.rest))}</span>}
         </>} />;

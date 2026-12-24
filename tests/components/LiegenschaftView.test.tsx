@@ -211,6 +211,17 @@ describe('Tops und Beteiligte', () => {
     expect(beteiligterZuKunde).not.toHaveBeenCalled();
   });
 
+  it('der nächste Schritt ist die Hauptaktion, „Bearbeiten“ steht ruhig daneben (V11)', async () => {
+    // Gegenprobe: vorher war „Bearbeiten“ gefüllt und „Neue Baustelle“ lag im ⋯.
+    const ev = userEvent.setup();
+    zeige();
+    const neu = await screen.findByRole('button', { name: 'Neue Baustelle' });
+    expect(neu).toHaveClass('bg-brand');
+    expect(within(neu.closest('.seitenkopf') as HTMLElement).getByRole('button', { name: 'Bearbeiten' })).not.toHaveClass('bg-brand');
+    await ev.click(screen.getByRole('button', { name: /^Weitere Aktionen für Liegenschaft/ }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Neuer Eingang', 'Neues Angebot', 'Neue Wartung', 'Liegenschaft löschen']);
+  });
+
   it('wer nicht Kunden pflegen darf, liest nur — keine Knöpfe zum Anlegen, Entfernen oder Bearbeiten', async () => {
     nutzer = { uid: 'b', companyId: 'perl', role: 'Buchhaltung', name: 'Berta', kundenPflegen: false };
     zeige();
