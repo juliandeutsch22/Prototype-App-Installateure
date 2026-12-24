@@ -84,7 +84,12 @@ test('Handy: der Schein mit der Baustelle einmal und dem Entwurf in der Leiste',
   await page.goto(`/worksheet?projekt=${encodeURIComponent(BAUSTELLE.nummer)}`);
   const aendern = page.getByRole('button', { name: 'Baustelle ändern' });
   await expect(aendern).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(BAUSTELLE.nummer, { exact: true })).toBeVisible();
+  /*
+    EINMAL ZU SEHEN, nicht einmal im Dokument: die Zusammenfassung des vierten
+    Schritts trägt die Nummer auch (seit Paket 14 als eigenes `Nummer`-Element
+    statt im Text mit dem Tag), ist in Schritt 1 aber verborgen.
+  */
+  await expect(page.getByText(BAUSTELLE.nummer, { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByLabel('Baustelle', { exact: true })).toHaveCount(0);
   const entwurf = page.locator('.aktionsleiste').getByRole('button', { name: 'Als Entwurf speichern' });
   await expect(entwurf).toBeVisible();

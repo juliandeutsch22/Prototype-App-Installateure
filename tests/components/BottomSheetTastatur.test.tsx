@@ -10,8 +10,9 @@
  * Fenster stehen, gibt es keinen Halt mehr als vorher — auf „Schließen“
  * folgt das erste Feld. Und lädt der Inhalt erst nach, wird neu entschieden.
  */
-import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BottomSheet from '@/components/BottomSheet';
 
@@ -60,5 +61,23 @@ describe('Fenster mit der Tastatur', () => {
       </BottomSheet>,
     );
     await waitFor(() => expect(inhalt).not.toHaveAttribute('tabindex'));
+  });
+
+  /*
+    ESCAPE GILT AB DEM ERSTEN BILD (24.12.2026). Steht das Fenster schon beim
+    Laden der Seite offen („Zeit von Hand eintragen“ → Zeiterfassung), zeichnet
+    React es und richtet seine Effekte erst danach ein — ein Escape dazwischen
+    ging verloren, das Blatt blieb stehen (Durchklick `handyPaket7`). Der
+    Effekt des Inhalts läuft genau in dieser Lücke: vor dem des Fensters.
+    Gegenprobe: hört das Fenster erst in `useEffect`, ist das rot.
+  */
+  it('Escape schließt, sobald das Fenster zu sehen ist — auch bevor seine Effekte laufen', () => {
+    const zu = vi.fn();
+    function SofortEscape() {
+      useEffect(() => { fireEvent.keyDown(document.body, { key: 'Escape' }); }, []);
+      return <p>Inhalt</p>;
+    }
+    render(<BottomSheet open onClose={zu} label="Neuer Eintrag"><SofortEscape /></BottomSheet>);
+    expect(zu).toHaveBeenCalledTimes(1);
   });
 });

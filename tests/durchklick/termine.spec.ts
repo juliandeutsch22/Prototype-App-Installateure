@@ -43,6 +43,12 @@ test('Lieferung in der Tagesplanung — der Eingeteilte sieht sie in seinem Plan
   await fenster.getByRole('combobox', { name: /Baustelle/ }).selectOption(BAUSTELLE.nummer);
   await fenster.getByLabel('Notiz').fill('Wannen, zwei Paletten');
   await fenster.getByRole('button', { name: 'Termin anlegen' }).click();
+  /*
+    ERST DAS FENSTER ZU, DANN DIE LISTE: das Seitenfenster liegt im Abschnitt
+    der Karte, und seine Teilnehmer sind selbst Listenzeilen. Danach ist die
+    Lieferung die einzige Zeile — ein zweiter Termin fiele auf.
+  */
+  await expect(fenster).toBeHidden({ timeout: 15_000 });
   // Vor Gemessenem steht ein Abstand statt des Punkts (E-B18).
   await expect(karte.getByRole('listitem')).toContainText(/Lieferung \(Aviso\)\s*08:00–10:00/, { timeout: 15_000 });
   await expect(karte.getByRole('listitem')).toContainText(new RegExp(`${BAUSTELLE.kunde}\\s*${BAUSTELLE.nummer}`));
