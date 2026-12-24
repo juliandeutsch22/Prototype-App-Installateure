@@ -15,4 +15,15 @@
   /* Der Tageswechsel auf einer Linie über die ganze Breite — im langen Verlauf beim Blättern sofort zu sehen. */
   .verlauf .verlauf-tag { align-self: stretch; align-items: center; gap: 0.75rem; }
   .verlauf .verlauf-tag::before, .verlauf .verlauf-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Anmeldung ────────────────────────────────────────────────────────── */
+  /* Raster hinter dem Blatt am Handy und Tablet; am Schreibtisch trägt es die Bühne, das Formular steht ruhig daneben. */
+  .anmelde-buehne .lot-zeichnung-buehne { width: 36rem; margin-inline: auto; translate: none; }
+  .anmelde-buehne .anmelde-buehne-satz { max-width: none; margin-top: 0; }
+  .anmelde-buehne .anmelde-buehne-fuss { margin-top: 0.25rem; font-size: var(--groesse-inhalt); }
+  @media (min-width: 1200px) { .anmelde-spalte { background: var(--bg); } }
+  /* Eine Seite vor der App, schmal und mittig: die linke Kante in ganzen Zellen wie `.recht-inhalt`. */
+  .konto-tor { max-width: 36rem; margin-inline: auto; margin-left: max(0px, round(down, (100% - 36rem) / 2, 24px)); padding-bottom: 3rem; }
+  /* 22 Zellen Inhalt neben dem breiteren Polster des Schreibtischs. */
+  @media (min-width: 1200px) { .konto-tor { max-width: 38rem; margin-left: max(0px, round(down, (100% - 38rem) / 2, 24px)); } }
 }

@@ -144,24 +144,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="anmelde-seite">
+    <div className="anmelde-seite hauptflaeche">
       {/*
         DIE BÜHNE AM SCHREIBTISCH (29.10.2026): links eine ruhige Fläche mit
         Marke und der technischen Zeichnung der Linie, rechts das Formular wie
         bisher. Vorher stand die schmale Karte allein auf einer großen weißen
         Fläche. Am Handy und Tablet bleibt es bei der Karte — dort zählt, dass
-        das Formular ohne Umweg oben steht.
+        das Formular ohne Umweg oben steht, auf demselben Raster (V11).
       */}
       <aside className="anmelde-buehne">
         <div>
           <ProduktMarke hoehe={40} className="text-accent-deep" />
           <p className="anmelde-buehne-ort">Mitarbeiter-Portal</p>
         </div>
+        <LotZeichnung motiv="bau" art="buehne" />
         <div>
-          <LotZeichnung motiv="bau" art="buehne" />
-          <p className="anmelde-buehne-satz">Baustellen, Zeiten und Belege deines Betriebs — an einem Ort.</p>
+          <p className="anmelde-buehne-satz font-titel text-3xl font-normal">Vom Anruf bis zur Rechnung.</p>
+          <p className="anmelde-buehne-fuss">Alles im Lot, auf der Baustelle und im Büro.</p>
         </div>
-        <p className="anmelde-buehne-fuss">Für Installationsbetriebe in Österreich</p>
       </aside>
       <div className="anmelde-spalte">
         {/* Linie „Lot“: eine Fläche mit Rand, ohne Schatten. */}
