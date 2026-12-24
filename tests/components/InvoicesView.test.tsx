@@ -514,7 +514,6 @@ async function rechnungOeffnen(nummer: string) {
 async function bisZurVorschau(art?: string) {
   zeige();
   await neueRechnung();
-  await neueRechnung();
   const auswahl = await screen.findByRole("combobox", { name: /Baustelle/ });
   await userEvent.selectOptions(auswahl, '2026-042');
   if (art) {
@@ -716,7 +715,7 @@ describe('Rechnungen — der Weg von Zeiten zu einer Rechnung', () => {
     rechnungen = [{ id: 'alt', invoiceNumber: 'RE-2026-1001' } as Invoice & { id: string }];
     const bestaetigen = await bisZurVorschau();
     expect(screen.queryByLabelText(/Rechnungsnummer/)).toBeNull();
-    expect(screen.getByText(/vergibt sie beim Erstellen, lückenlos/)).toBeInTheDocument();
+    expect(screen.getByText(/vergeben beim Erstellen/)).toHaveTextContent('Rechnungsnummer RE-2026-1002, vergeben beim Erstellen');
     await userEvent.click(bestaetigen);
     await waitFor(() => expect(reserve).toHaveBeenCalled());
     expect(reserve.mock.calls[0][1].desired).toBeUndefined();
@@ -2317,7 +2316,7 @@ describe('Ausgegebenes Material ohne Schein', () => {
     expect(ausgabenAbfrage).toHaveBeenCalledWith('2026-042');
     expect(screen.getByText('Ausgegeben, nicht auf einem Schein')).toBeInTheDocument();
     // 9 ausgegeben − 1 zurück − 2 auf dem Schein = 6.
-    expect(screen.getByText(/ausgegeben 9 Stk · zurück 1 · auf Scheinen 2 · € 8,50 je Stk/)).toBeInTheDocument();
+    expect(screen.getByText(/ausgegeben 9\s?Stk, zurück 1, auf Scheinen 2\s· € 8,50 je Stk/)).toBeInTheDocument();
     expect(screen.getByText('6 Stk')).toBeInTheDocument();
 
     await userEvent.click(handlung({ name: 'Übernehmen' }));
@@ -2420,7 +2419,7 @@ describe('Ausgegebenes Material ohne Schein', () => {
     ausgabenListe = [ausgabe(-2, { art: 'retoure', belegId: 'x' })];
     await bisZurVorschau();
     expect(screen.getByText(/Zurückgegeben, aber schon verrechnet/)).toBeInTheDocument();
-    expect(screen.getByText(/2 Stk · € 17,00/)).toBeInTheDocument();
+    expect(screen.getByText('€ 17,00')).toBeInTheDocument();
     await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     // Mit dem Anlegen verknüpft (M2) — gesagt wird es beim Zusammenstellen.
@@ -2497,7 +2496,7 @@ describe('Hinweise zum Material der Scheine', () => {
     await userEvent.click(within(zeile).getByRole('button', { name: 'Anzeigen' }));
     expect(within(zeile).getByText(/Sein Material \(Eckventil 1\/2 Zoll\) ist vom Ausgegebenen/)).toBeVisible();
     // 6 ausgegeben − 2 auf dem Schein − 3 auf dem Entwurf = 1.
-    expect(screen.getByText(/ausgegeben 6 Stk · auf Scheinen 5/)).toBeInTheDocument();
+    expect(screen.getByText(/ausgegeben 6\sStk, auf Scheinen 5/)).toBeInTheDocument();
   });
 
   it('Gleichbleiben: ohne früheren Zeitraum und ohne Entwürfe steht keiner der beiden Hinweise da', async () => {
@@ -3114,7 +3113,7 @@ describe('Rechnung gegen Schein', () => {
     await bisZurVorschau();
 
     expect(screen.getByText(/aber nicht jede unterschriebene Stunde steht darauf/)).toBeInTheDocument();
-    expect(screen.getByText(/21\.08\. · Manfred Monteur · Facharbeiter: unterschrieben/)).toBeInTheDocument();
+    expect(screen.getByText(/21\.08\. Manfred Monteur, Facharbeiter: unterschrieben/)).toBeInTheDocument();
     expect(screen.queryByText(/mehr, als der Kunde unterschrieben hat/)).not.toBeInTheDocument();
   });
 
@@ -3141,7 +3140,7 @@ describe('Rechnung gegen Schein', () => {
     */
     expect(screen.queryByText(/Schein bestätigt|Scheine bestätigen/)).not.toBeInTheDocument();
     expect(screen.getByText(/Gebucht, aber ohne unterschriebenen Schein/)).toBeInTheDocument();
-    expect(screen.getByText(/20\.08\. · Max · Facharbeiter/)).toBeInTheDocument();
+    expect(screen.getByText(/20\.08\. Max, Facharbeiter/)).toBeInTheDocument();
   });
 
   /*
@@ -4371,14 +4370,15 @@ describe('„Positionen zusammenstellen“ bricht nicht um (Prüflauf 25.09.2026
 
       Seit der Linie „Lot“ stehen Auswahl und Knopf nicht mehr in einer Reihe
       nebeneinander, sondern untereinander im einspaltigen Formular
-      (`formular`, höchstens 560 px) — der Knopf hat die Breite für sich.
+      (`rechnung-formular`, seit D3-B19 so breit wie das Blatt) — der Knopf
+      hat die Breite für sich.
     */
     zeige();
     await neueRechnung();
     const knopf = await waitFor(() => handlung({ name: 'Positionen zusammenstellen' }));
     expect(knopf.className).toMatch(/\bwhitespace-nowrap\b/);
     expect(knopf.className).toMatch(/\bshrink-0\b/);
-    const formular = knopf.closest('.formular') as HTMLElement | null;
+    const formular = knopf.closest('.rechnung-formular') as HTMLElement | null;
     expect(formular).not.toBeNull();
     expect(within(formular!).getByRole('combobox', { name: /Baustelle/ })).toBeInTheDocument();
   });
@@ -5854,8 +5854,8 @@ describe('Runde 6, Paket 2', () => {
       zeiten = [{ ...ZEIT, id: 'zl', userName: 'Test Lehrling', satz: 'lj2' } as TimeEntry & { id: string }];
       alleScheine = scheine = [{ ...offenerSchein, zeiten: [{ datum: '2026-08-21', mitarbeiter: 'Max', minuten: 60 }] }];
       await bisZurVorschau();
-      expect(screen.getByText(/20\.08\. · Test Lehrling · Lehrling, 2\. Lehrjahr:/)).toBeInTheDocument();
-      expect(screen.queryByText(/Test Lehrling · Facharbeiter/)).toBeNull();
+      expect(screen.getByText(/20\.08\. Test Lehrling, Lehrling, 2\. Lehrjahr:/)).toBeInTheDocument();
+      expect(screen.queryByText(/Test Lehrling, Facharbeiter/)).toBeNull();
     });
   });
 
@@ -5874,7 +5874,7 @@ describe('Runde 6, Paket 2', () => {
       expect(await screen.findByText(/Nicht vorgeschlagen, weil es ein späterer Schein dieser Baustelle trägt/)).toBeInTheDocument();
       expect(screen.getByText(/Eckventil 1\/2 Zoll 5 Stk \(Schein vom 28\.08\.2026: 5 Stk\)/)).toBeInTheDocument();
       // 6 ausgegeben, 5 kommen mit dem Schein vom 28.08. — vorgeschlagen 1, nicht 6.
-      expect(screen.getByText(/ausgegeben 6 Stk · auf späteren Scheinen 5/)).toBeInTheDocument();
+      expect(screen.getByText(/ausgegeben 6\sStk, auf späteren Scheinen 5/)).toBeInTheDocument();
       expect(screen.getByText('1 Stk')).toBeInTheDocument();
     });
 
@@ -6119,12 +6119,16 @@ describe('Runde 6: Spalten der Vorschau (G2)', () => {
     await bisZurVorschau();
     const kopf = (name: string) => screen.getByRole('columnheader', { name });
     for (const name of ['Position', 'Menge', 'Einheit', 'EP', 'Netto']) {
-      expect(kopf(name).className).toContain('whitespace-nowrap');
+      expect(kopf(name).closest('table')!.className).toBe('rechnung-positionen');
     }
-    expect(kopf('Menge').className).toContain('text-right');
-    expect(kopf('EP').className).toContain('text-right');
-    expect(screen.getByLabelText('Menge Position 1').closest('td')!.className).toContain('text-right');
-    expect(screen.getByLabelText('Einzelpreis Position 1').closest('td')!.className).toContain('text-right');
+    // Umbruch und Kante stehen im Stil; gemessen wird im Browser (`rechnungStellen.spec.ts`).
+    const stil = readFileSync('src/styles/lot-rechnungen.css', 'utf8');
+    expect(stil).toMatch(/\.rechnung-positionen th \{[^}]*white-space: nowrap/);
+    expect(stil).toMatch(/\.pos-menge, \.rechnung-positionen \.pos-preis \{ text-align: right/);
+    expect(kopf('Menge').className).toBe('r');
+    expect(kopf('EP').className).toBe('r');
+    expect(screen.getByLabelText('Menge Position 1').closest('td')!.className).toBe('pos-menge');
+    expect(screen.getByLabelText('Einzelpreis Position 1').closest('td')!.className).toBe('pos-preis');
   });
 
   it('lange Bezeichnungen stehen in einem Textfeld, das umbricht — ohne Zeilenwechsel im Text', async () => {
@@ -6990,5 +6994,105 @@ describe('Stand der Zeitbuchungen beim Ausstellen (G-5)', () => {
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(zeitStandBeimAusstellen).toHaveBeenCalledWith({ z1: 480 });
     expect((lege.mock.calls[0][0] as Invoice).linkedEntries).toEqual(['z1']);
+  });
+});
+
+/*
+  PAKET 15 DER DURCHSICHT VOM 23.11.2026 — „Rechnung stellen“. Die Beträge,
+  Sperren und der Beleg bleiben, wie sie waren; was hier geprüft wird, ist
+  der Weg dorthin.
+*/
+describe('Rechnung stellen (Paket 15)', () => {
+  const feld = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+
+  it('D3-13: solange das Formular offen ist, bietet der Kopf keine zweite „Neue Rechnung“ an — danach wieder', async () => {
+    // Mit einer Rechnung in der Liste: sonst böte auch der Leerzustand den Knopf an.
+    rechnungen = [{ id: 'alt', invoiceNumber: 'RE-2026-1001', customerName: 'Familie Huber', paymentStatus: 'Offen', totalBrutto: 120, invoiceDate: '2026-08-25', dueDate: '2026-09-08' } as Invoice & { id: string }];
+    zeige();
+    await screen.findByText('RE-2026-1001');
+    expect(screen.getAllByRole('button', { name: 'Neue Rechnung' })).toHaveLength(1);
+    await neueRechnung();
+    expect(screen.queryAllByRole('button', { name: 'Neue Rechnung' })).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(screen.getAllByRole('button', { name: 'Neue Rechnung' })).toHaveLength(1);
+  });
+
+  it('D3-13: eine gefüllte Hauptaktion — „Positionen zusammenstellen“ ist es nur, bis die Vorschau steht', async () => {
+    zeige();
+    await neueRechnung();
+    const gefuellt = () => within(screen.getByRole('group', { name: 'Rechnung erstellen' }))
+      .getAllByRole('button').filter((b) => /\bbg-brand\b/.test(b.className)).map((b) => b.textContent);
+    expect(gefuellt()).toEqual(['Positionen zusammenstellen']);
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await waitFor(() => handlung({ name: /Rechnung erstellen/ }));
+    expect(gefuellt()).toEqual(['Rechnung erstellen & PDF']);
+  });
+
+  it('D3-C11: Enter im Preis der letzten Zeile legt die nächste an und steht in ihrer Bezeichnung', async () => {
+    await bisZurVorschau();
+    await userEvent.type(feld('Einzelpreis Position 1'), '{Enter}');
+    expect(await screen.findByLabelText('Bezeichnung Position 2')).toHaveFocus();
+    // Die neue ist noch leer: Enter legt keine zweite leere dazu.
+    await userEvent.type(feld('Einzelpreis Position 2'), '{Enter}');
+    expect(screen.queryByLabelText('Bezeichnung Position 3')).toBeNull();
+    // Und nur in der letzten: in der ersten tut Enter nichts.
+    await userEvent.type(feld('Menge Position 1'), '{Enter}');
+    expect(screen.queryByLabelText('Bezeichnung Position 3')).toBeNull();
+  });
+
+  it('gleich geblieben: Enter in der Bezeichnung legt nichts an und fügt keinen Zeilenwechsel ein', async () => {
+    await bisZurVorschau();
+    const vorher = feld('Bezeichnung Position 1').value;
+    await userEvent.type(feld('Bezeichnung Position 1'), '{Enter}');
+    expect(feld('Bezeichnung Position 1').value).toBe(vorher);
+    expect(screen.queryByLabelText('Bezeichnung Position 2')).toBeNull();
+  });
+
+  it('eine leer gebliebene letzte Zeile kommt nicht auf den Beleg; eine mit Text ohne Preis schon', async () => {
+    const bestaetigen = await bisZurVorschau();
+    await userEvent.type(feld('Einzelpreis Position 1'), '{Enter}');
+    await userEvent.type(await screen.findByLabelText('Bezeichnung Position 2'), 'Kulanz');
+    await userEvent.type(feld('Menge Position 2'), '{Enter}');
+    await screen.findByLabelText('Bezeichnung Position 3');
+    await userEvent.click(bestaetigen);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const positionen = lege.mock.calls[0][0].positions as Array<{ label: string; netto: number }>;
+    expect(positionen.map((p) => p.label)).toEqual([expect.stringMatching(/^Facharbeiterstunden/), 'Kulanz']);
+    expect((pdfAusgabe.mock.calls[0][0] as { assembled: { positions: unknown[] } }).assembled.positions).toHaveLength(2);
+  });
+
+  it('D3-C11: Strg+Enter im Formular drückt „Rechnung erstellen“ — genau einmal', async () => {
+    await bisZurVorschau();
+    await userEvent.type(feld('Menge Position 1'), '{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(1));
+  });
+
+  it('D3-C11: gesperrt bleibt gesperrt, und außerhalb des Formulars tut Strg+Enter nichts', async () => {
+    await bisZurVorschau();
+    // Außerhalb: die Suche der Rechnungsliste.
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true });
+    fireEvent.change(screen.getByLabelText('Leistung bis'), { target: { value: '' } });
+    expect(handlung({ name: /Rechnung erstellen/ })).toBeDisabled();
+    await userEvent.type(feld('Menge Position 1'), '{Control>}{Enter}{/Control}');
+    expect(lege).not.toHaveBeenCalled();
+  });
+
+  it('D3-1: über gestapelten Feldern steht ihr Name — dieselbe Reihenfolge beim Tabben', async () => {
+    await bisZurVorschau();
+    const zeile = feld('Menge Position 1').closest('tr')!;
+    expect([...zeile.querySelectorAll('[data-spalte]')].map((z) => z.getAttribute('data-spalte'))).toEqual(['Menge', 'Einheit', 'EP']);
+    feld('Bezeichnung Position 1').focus();
+    const folge: string[] = [];
+    for (let i = 0; i < 4; i += 1) { await userEvent.tab(); folge.push(document.activeElement!.getAttribute('aria-label')!); }
+    expect(folge).toEqual(['Menge Position 1', 'Einheit Position 1', 'Einzelpreis Position 1', 'Position 1 entfernen']);
+  });
+
+  it('gleich geblieben: ein Preis von null trägt seine eigene Markierung, ein gesetzter nicht', async () => {
+    await bisZurVorschau();
+    expect(feld('Einzelpreis Position 1').className).toMatch(/\bposition-preis\b(?!-fehlt)/);
+    await userEvent.clear(feld('Einzelpreis Position 1'));
+    await userEvent.type(feld('Einzelpreis Position 1'), '0');
+    expect(feld('Einzelpreis Position 1').className).toMatch(/\bposition-preis-fehlt\b/);
   });
 });

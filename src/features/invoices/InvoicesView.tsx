@@ -1,6 +1,8 @@
 import { istAn } from '@/lib/module';
 import { RechnungsAntwortUnklar } from '@/lib/rechnungsAntwort';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { nachtzeitVon } from '@/lib/lohnregeln';
@@ -152,6 +154,7 @@ import { praefixeVon } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
 import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { Listenleiste, Segmente, WeitereAngaben } from '@/components/LotBausteine';
 import { InputField, SelectField, CheckboxField, FormGrid } from '@/components/Field';
 import BaustellenSelect from '@/components/BaustellenSelect';
@@ -160,9 +163,9 @@ import { useToast } from '@/components/Toast';
 import { useAdressSuche } from '@/lib/useAdressSuche';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { datumAT } from '@/lib/datum';
+import { datumAT, datumKurz } from '@/lib/datum';
 import { cent, euro } from '@/lib/betrag';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge, prozent } from '@/lib/menge';
 import { ibanFehler } from '@shared/iban';
 import { stornoBelegTag } from './stornoBelegTag';
 import { empfaengerFehler, kundenartFehlt } from './empfaenger';
@@ -192,6 +195,12 @@ const LISTEN_TITEL: Record<string, string> = {
 };
 
 /** „A“, „A und B“, „A, B und C“ — `Intl.ListFormat` steht nicht in der Zielfassung ES2020. */
+/** Eine angelegte, aber nicht ausgefüllte Zeile: kein Text, kein Betrag. */
+const istLeereZeile = (p: InvoicePosition) => istPreiszeile(p) && !p.label.trim() && p.netto === 0 && p.unitPrice === 0;
+
+/** Der Katalogpreis eines Vorschlags — oder dass keiner gepflegt ist. */
+const jeEinheit = (v: MaterialVorschlag) => (v.preis > 0 ? `${euro(v.preis)} je ${v.einheit}` : 'kein Preis im Katalog');
+
 function aufzaehlung(teile: string[]): string {
   return teile.length < 2 ? teile.join('') : `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;
 }
@@ -1665,6 +1674,44 @@ export default function InvoicesView() {
     );
   }
 
+  /*
+    ENTER IN DER LETZTEN ZEILE LEGT DIE NÄCHSTE AN (D3-C11, Durchsicht
+    23.11.2026) — wer eine Rechnung von Hand schreibt, bleibt auf der
+    Tastatur. Aus Menge, Einheit und Preis: in der Bezeichnung tut Enter
+    weiter nichts, dort fehlt der Zeile noch alles andere. Und nur, wenn die
+    Zeile schon etwas trägt — sonst legte jedes Enter noch eine leere an.
+  */
+  const positionenRef = useRef<HTMLTableSectionElement>(null);
+  const neueZeileFokus = useRef(false);
+  function naechstePosition(e: ReactKeyboardEvent<HTMLTableSectionElement>) {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.nativeEvent.isComposing || !preview) return;
+    const feld = e.target as HTMLElement;
+    const letzte = preview.positions[preview.positions.length - 1];
+    if (!feld.matches('input') || !e.currentTarget.lastElementChild?.contains(feld) || istLeereZeile(letzte)) return;
+    e.preventDefault();
+    neueZeileFokus.current = true;
+    neuePos();
+  }
+  const zeilenZahl = preview?.positions.length ?? 0;
+  useEffect(() => {
+    if (!neueZeileFokus.current) return;
+    neueZeileFokus.current = false;
+    positionenRef.current?.lastElementChild?.querySelector('textarea')?.focus();
+  }, [zeilenZahl]);
+
+  /*
+    STRG + ENTER DRÜCKT DIE HAUPTAKTION (D3-C11) — denselben Knopf, nicht die
+    Funktion dahinter: gesperrt bleibt gesperrt, und eine Sperre, die später
+    dazukommt, gilt hier von selbst. Es hört nur, wer im Formular steht: das
+    Ausstellen ist nicht zurückzunehmen.
+  */
+  function hauptaktionPerTaste(e: ReactKeyboardEvent<HTMLFieldSetElement>) {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.repeat || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const knoepfe = e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-hauptaktion]');
+    knoepfe[knoepfe.length - 1]?.click();
+  }
+
   /**
    * Positionen zusammenstellen und zur Kontrolle anzeigen — noch nichts schreiben.
    *
@@ -2302,6 +2349,8 @@ export default function InvoicesView() {
 
   async function confirmInvoice() {
     if (erstellungUnklar || ausstellungLaeuft.current || !user || !company || !preview || !summen || !invoiceNumber || numberTaken || leer) return;
+    // Eine Zeile ohne Bezeichnung und ohne Betrag — das letzte Enter legt sie an — kommt nicht auf den Beleg.
+    const beleg = { ...preview, positions: preview.positions.filter((x) => !istLeereZeile(x)) };
     // Eine UID in falscher Form kommt nicht auf den Beleg (M10); die
     // Datenbank weist sie ebenso ab.
     const uidFalsch = uidFehler(kundenUid);
@@ -2424,7 +2473,7 @@ export default function InvoicesView() {
         Buchung später ändert. Ohne Haken oder ohne Buchungen: keiner.
       */
       // Beim Ersatz der festgehaltene Nachweis der alten Rechnung (V6), sonst aus den Buchungen.
-      const nachweis = appendDetail ? (ersatz && ersatzNachweis ? ersatzNachweis : leistungsnachweisZeilen(preview)) : [];
+      const nachweis = appendDetail ? (ersatz && ersatzNachweis ? ersatzNachweis : leistungsnachweisZeilen(beleg)) : [];
       const leistungsnachweis = nachweis.length > 0 ? nachweis : null;
       const neueRechnung = {
         projectNumber,
@@ -2434,7 +2483,7 @@ export default function InvoicesView() {
         invoiceDate,
         dueDate,
         // Die Kennung der Wartung gehört in die Abdeckung, nicht auf die Zeile.
-        positions: ohneWartungskennung(preview.positions),
+        positions: ohneWartungskennung(beleg.positions),
         vatRate: satz,
         reverseCharge,
         // Leerstring statt undefined: ein fehlendes Feld und ein leeres sind
@@ -2453,11 +2502,11 @@ export default function InvoicesView() {
         ruecklassProzent: ruecklass?.prozent ?? null,
         ruecklassBetrag: ruecklass?.betrag ?? null,
         ruecklassBis: ruecklass?.bis || null,
-        subtotalNetto: preview.subtotalNetto,
+        subtotalNetto: beleg.subtotalNetto,
         // null statt undefined: „kein Rabatt" soll als bewusster Wert in der
         // Zeile stehen, nicht als fehlendes Feld.
         discount: rabatt,
-        discountAmount: preview.discountAmount,
+        discountAmount: beleg.discountAmount,
         /*
           DIE FORDERUNG IST DER REST, nicht die volle Leistung. Daran hängen
           offene Posten, Mahnlauf und Zahlungsstand: sie dürfen nicht
@@ -2483,14 +2532,14 @@ export default function InvoicesView() {
         // „nicht angegeben".
         leistungVon,
         leistungBis,
-        linkedEntries: preview.linkedEntries,
-        linkedOrders: preview.linkedOrders,
-        linkedRuestPositionen: preview.linkedRuestPositionen,
+        linkedEntries: beleg.linkedEntries,
+        linkedOrders: beleg.linkedOrders,
+        linkedRuestPositionen: beleg.linkedRuestPositionen,
         // Die Scheine, deren Material eingeflossen ist. Sie sind damit
         // verbraucht — bis diese Rechnung storniert wird.
-        linkedWorkSheets: preview.linkedWorkSheets,
+        linkedWorkSheets: beleg.linkedWorkSheets,
         // Die Wartungen, deren Zeile noch in der Vorschau steht (M01e) — beim Ersatz die der alten (V6).
-        linkedWartungen: ersatz ? (ersatz.alt.linkedWartungen ?? []) : wartungenDerPositionen(preview.positions),
+        linkedWartungen: ersatz ? (ersatz.alt.linkedWartungen ?? []) : wartungenDerPositionen(beleg.positions),
         leistungsnachweis,
       } satisfies Parameters<typeof rechnungAusstellen>[1];
       /*
@@ -2514,7 +2563,7 @@ export default function InvoicesView() {
             Ersatz (oben) nicht nötig: die Buchungen der alten Rechnung sind
             bis zu ihrem Storno gesperrt.
           */
-          zeitbuchungenMinuten(preview.linkedEntries, preview.entries));
+          zeitbuchungenMinuten(beleg.linkedEntries, beleg.entries));
       const ersetzt = ersatz?.alt;
 
       // Ab jetzt steht die Rechnung. PDF-Ausgabe ist ein unabhängiger Folgeschritt.
@@ -2536,7 +2585,7 @@ export default function InvoicesView() {
           // Der GEÄNDERTE Zeitraum, nicht der abgeleitete: auf dem Beleg steht,
           // was im Feld steht.
           assembled: {
-            ...preview,
+            ...beleg,
             leistung: leistungVon && leistungBis ? { von: leistungVon, bis: leistungBis } : null,
           },
           appendDetail,
@@ -3668,7 +3717,7 @@ export default function InvoicesView() {
         hilfe={nurLesen
           ? 'Eine Zeile antippen öffnet die Rechnung mit Positionen, Summen und Zahlstand. „Bezahlt im Monat“ zählt die Zahlungseingänge seit dem Monatsersten, ohne Skonto.'
           : 'Eine Zeile antippen öffnet die Rechnung — dort stehen Zahlung erfassen, Mahnen, PDF und Storno. „Bezahlt im Monat“ zählt die Zahlungseingänge seit dem Monatsersten, ohne Skonto.'}
-        action={nurLesen ? undefined : <Button onClick={erstellenOeffnen}>Neue Rechnung</Button>}
+        action={nurLesen || erstellen ? undefined : <Button onClick={erstellenOeffnen}>Neue Rechnung</Button>}
         /*
           DER KONTOAUSZUG (F13) im ⋯ der Seite: eine seltene Seitenaktion (einmal
           je Auszug), nicht die Hauptaktion. Die Projektleitung liest nur.
@@ -3987,14 +4036,14 @@ export default function InvoicesView() {
 
       {!nurLesen && erstellen && (
       <div ref={erstellenRef}>
-      <fieldset disabled={busy && ausstellungLaeuft.current} aria-label="Rechnung erstellen" className="m-0 min-w-0 space-y-3 border-0 p-0 lg:space-y-5">
+      <fieldset disabled={busy && ausstellungLaeuft.current} aria-label="Rechnung erstellen" onKeyDown={hauptaktionPerTaste} className="m-0 min-w-0 space-y-3 border-0 p-0 lg:space-y-5">
       <Card
         title="Neue Rechnung aus Baustelle"
         hint="Zusammengestellt wird, was auf dieser Baustelle als „Anwesend“ gebucht und noch NICHT verrechnet ist — dazu das ausgegebene Material. Eine Position kann deshalb nie zweimal auf eine Rechnung geraten. Gesperrt werden die Belege aber erst beim Anlegen, nicht schon beim Zusammenstellen: bis dahin lässt sich alles gefahrlos ansehen und wieder verwerfen."
         // Das ✕ wie in jedem Fensterkopf (E74, E76): die Karte steht hier an der Stelle eines Fensters.
         action={<IconButton label="Schließen" onClick={erstellenSchliessen}><Icon name="schliessen" size={22} /></IconButton>}
       >
-        <div className="formular space-y-4">
+        <div className="rechnung-formular">
           {ersatz && (
             <Hinweiszeile>
               <p><b>Ersetzt {ersatz.alt.invoiceNumber}.</b></p>
@@ -4107,24 +4156,24 @@ export default function InvoicesView() {
               <ZahlWertFeld id="r-helper" label="Helfer €/h"
                 wert={rates.helper}
                 onWert={(n) => setRates({ ...rates, helper: n ?? 0 })} />
-              <InputField id="r-night" label="Nachtzuschlag %" type="number" min="0" step="5"
+              <InputField id="r-night" label="Nachtzuschlag %" type="number" tastatur="ganz" min="0" step="5"
                 value={String(Math.round(rates.nightSurcharge * 100))}
                 onChange={(e) =>
                   setRates({ ...rates, nightSurcharge: (Number(e.target.value) || 0) / 100 })
                 } />
-              <InputField id="r-emergency" label="Notdienstzuschlag %" type="number" min="0" step="5"
+              <InputField id="r-emergency" label="Notdienstzuschlag %" type="number" tastatur="ganz" min="0" step="5"
                 value={String(Math.round(rates.emergencySurcharge * 100))}
                 onChange={(e) =>
                   setRates({ ...rates, emergencySurcharge: (Number(e.target.value) || 0) / 100 })
                 } />
-              <InputField id="r-due" label="Zahlungsziel (Tage)" type="number" min="0"
+              <InputField id="r-due" label="Zahlungsziel (Tage)" type="number" tastatur="ganz" min="0"
                 value={String(rates.dueDays)}
                 onChange={(e) => setRates({ ...rates, dueDays: Number(e.target.value) || 0 })} />
               <ZahlWertFeld id="r-skonto" label="Skonto %"
                 placeholder="leer = keines"
                 wert={rates.skontoProzent || null}
                 onWert={(n) => setRates({ ...rates, skontoProzent: n || undefined })} />
-              <InputField id="r-skonto-tage" label="Skontofrist (Tage)" type="number" min="0"
+              <InputField id="r-skonto-tage" label="Skontofrist (Tage)" type="number" tastatur="ganz" min="0"
                 placeholder="leer = keines"
                 value={rates.skontoTage ? String(rates.skontoTage) : ''}
                 onChange={(e) => setRates({ ...rates, skontoTage: Number(e.target.value) || undefined })} />
@@ -4160,6 +4209,9 @@ export default function InvoicesView() {
               Formulars für sich. */}
           <div>
             <Button
+              // Eine gefüllte Hauptaktion (D3-13): steht die Vorschau, ist es „Rechnung erstellen“.
+              variant={preview ? 'secondary' : 'primary'}
+              data-hauptaktion
               onClick={() => buildPreview()}
               loading={busy && !preview}
               disabled={!projectNumber}
@@ -4187,8 +4239,9 @@ export default function InvoicesView() {
             'Hier ist noch nichts geschrieben. Positionen lassen sich ändern, löschen und ' +
             'ergänzen — auch das vorbereitete Material — denn eine Rechnung ist selten genau ' +
             'das, was Zeiterfassung und Scheine hergeben. Verbindlich wird alles erst mit ' +
-            '„Rechnung anlegen“: dann zieht sie ihre Nummer, die Belege werden gesperrt, und ' +
-            'beides ist nur noch über einen Storno rückgängig zu machen. Bei Regie ist „Leistung ' +
+            '„Rechnung erstellen & PDF“: dann zieht sie ihre Nummer, die Belege werden gesperrt, und ' +
+            'beides ist nur noch über einen Storno rückgängig zu machen. Die Nummern vergibt die App lückenlos; ' +
+            'stellt gleichzeitig jemand anderer eine Rechnung aus, kann es die nächste werden. Bei Regie ist „Leistung ' +
             'bis“ zugleich der Stichtag: wer ihn früher setzt, kann bis dahin neu zusammenstellen — ' +
             'spätere Stunden und Scheine bleiben für die nächste Rechnung offen. Darunter steht, was ' +
             'das Lager für die Baustelle ausgegeben hat und auf keinem Schein steht; „Übernehmen“ ' +
@@ -4210,7 +4263,7 @@ export default function InvoicesView() {
             soll den Zeitraum nicht verschieben, den der Betrieb dem Kunden
             gegenüber nennen will.
           */}
-          <div className="formular mb-4">
+          <div className="mb-4">
             <FormGrid>
             <InputField
               id="leistung-von"
@@ -4365,8 +4418,7 @@ export default function InvoicesView() {
                     <span className="mt-1 block">
                       {abgleich.fehlend.map((f) => (
                         <span key={`${f.datum}|${f.name}|${f.helfer}`} className="block">
-                          {f.datum.slice(8, 10)}.{f.datum.slice(5, 7)}. · {f.name} ·{' '}
-                          {satzName(f.satz)}: unterschrieben{' '}
+                          {datumKurz(f.datum)} {f.name}, {satzName(f.satz)}: unterschrieben{' '}
                           <strong>{fmtDauer(f.bestaetigtMin)}</strong>, verrechnet{' '}
                           <strong>{fmtDauer(f.verrechnetMin)}</strong>
                           {f.andererSatzMin > 0 &&
@@ -4391,9 +4443,8 @@ export default function InvoicesView() {
                       Gebucht, aber ohne unterschriebenen Schein:
                       {abgleich.ohneSchein.map((o) => (
                         <span key={`${o.datum}|${o.name}|${o.helfer}`} className="block">
-                          {o.datum.slice(8, 10)}.{o.datum.slice(5, 7)}. · {o.name} ·{' '}
                           {/* Die Einstufung der Buchung, beim Lehrling mit Lehrjahr (G16). */}
-                          {satzName(o.satz)}: <strong>{fmtDauer(o.verrechnetMin)}</strong>
+                          {datumKurz(o.datum)} {o.name}, {satzName(o.satz)}: <strong>{fmtDauer(o.verrechnetMin)}</strong>
                         </span>
                       ))}
                     </span>
@@ -4456,9 +4507,9 @@ export default function InvoicesView() {
           {schonOhneSchein.map((n) => (
             <div key={`${n.scheinId}|${n.rechnung}`} className="mb-3">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
-                Er bringt {n.artikel.map((a) => `${a.name} ${fmtMenge(a.aufSchein)} ${a.einheit}`.trim()).join(', ')} —{' '}
+                Er bringt {n.artikel.map((a) => `${a.name} ${menge(a.aufSchein, a.einheit)}`).join(', ')} —{' '}
                 {n.rechnung} trägt davon schon{' '}
-                {n.artikel.map((a) => `${fmtMenge(a.aufRechnung)} ${a.einheit}`.trim()).join(', ')} ohne Schein
+                {n.artikel.map((a) => menge(a.aufRechnung, a.einheit)).join(', ')} ohne Schein
                 (aus dem Lager übernommen oder von Hand eingesetzt). Bitte prüfen, ob es hier ein zweites Mal
                 hingehört — sonst die Zeile anpassen oder entfernen.
               </p>}>
@@ -4483,12 +4534,6 @@ export default function InvoicesView() {
               hier tun kann, tut es danach von Hand in Word — und dann stimmt
               die Rechnung im System nicht mehr mit der ueberein, die der
               Kunde bekommen hat. */}
-          {/* `relative`: sonst entkommt die unsichtbare Spaltenbeschriftung
-              („Entfernen“, absolut gesetzt) dem Rollbereich, und die ganze
-              Seite liess sich am Handy um 216 px seitwärts schieben.
-              Die Beträge stehen `whitespace-nowrap`: am Handy war die
-              Spalte „Netto“ 24 px schmal, „€ 1 404,00“ brach Zeichen für
-              Zeichen, und jede Zeile wurde 200 px hoch. */}
           {ohneBelege && (
             <div className="mb-3">
               <Hinweiszeile>
@@ -4499,34 +4544,34 @@ export default function InvoicesView() {
               </Hinweiszeile>
             </div>
           )}
-          <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-fliess">
+          {/*
+            BIS 1.199 PX GESTAPELT (D3-1, Durchsicht 23.11.2026): die sechs
+            Spalten brauchen 675 px — am Handy und am Tablet lagen Preis,
+            Betrag und alle Summen rechts außerhalb des Blatts. Dieselbe
+            Tabelle, dieselbe Reihenfolge beim Tabben; nur der Stil
+            (`.rechnung-positionen`) stellt die Bezeichnung über die Felder.
+            Über den Feldern steht dann ihr Name (`data-spalte`), weil der
+            Kopf der Tabelle dort fehlt.
+          */}
+          <table className="rechnung-positionen">
               <thead>
-                {/*
-                  KOPF UND FELD BÜNDIG (Testbericht Runde 6, G2): „Menge“ und
-                  „EP“ stehen rechts, also stehen ihre Felder rechts in der
-                  Zelle — vorher links, und „EP“ hing rund 70 px neben seinem
-                  Feld. Kein Kopf bricht um.
-                */}
-                <tr className="border-b border-line text-left text-ink-muted">
-                  <th className="whitespace-nowrap py-1 pr-3 font-normal">Position</th>
-                  <th className="whitespace-nowrap py-1 pr-3 text-right font-normal">Menge</th>
-                  <th className="whitespace-nowrap py-1 pr-3 font-normal">Einheit</th>
-                  <th className="whitespace-nowrap py-1 pr-3 text-right font-normal">EP</th>
-                  <th className="whitespace-nowrap py-1 pr-3 text-right font-normal">Netto</th>
-                  <th className="py-1 text-right font-normal">
-                    <span className="sr-only">Entfernen</span>
-                  </th>
+                <tr>
+                  <th>Position</th>
+                  <th className="r">Menge</th>
+                  <th>Einheit</th>
+                  <th className="r">EP</th>
+                  <th className="r">Netto</th>
+                  <th><span className="sr-only">Entfernen</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={positionenRef} onKeyDown={naechstePosition}>
                 {preview.positions.map((p, i) => !istPreiszeile(p) ? (
                   /*
                     TITEL UND TEXT AUS DEM ANGEBOT (M18): nur die Bezeichnung,
                     keine Menge und kein Preis — sie zählen nie zur Summe.
                   */
-                  <tr key={i} className="border-b border-line align-top">
-                    <td colSpan={5} className="py-2 pr-3">
+                  <tr key={i} className="pos-zeile-text">
+                    <td colSpan={5}>
                       <WachsendesTextfeld
                         aria-label={`${p.art === 'titel' ? 'Titel' : 'Text'} ${i + 1}`}
                         className={p.art === 'titel' ? 'position-titel' : 'position-textzeile'}
@@ -4534,7 +4579,7 @@ export default function InvoicesView() {
                         onWert={(label) => setPos(i, { label })}
                       />
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="pos-weg">
                       <IconButton
                         label={`${p.art === 'titel' ? 'Titel' : 'Text'} ${i + 1} entfernen`}
                         tone="danger"
@@ -4551,8 +4596,8 @@ export default function InvoicesView() {
                     steht oben bündig, damit Menge und Preis neben dem Anfang
                     der Bezeichnung bleiben.
                   */
-                  <tr key={i} className="border-b border-line align-top">
-                    <td className="py-2 pr-3">
+                  <tr key={i}>
+                    <td className="pos-name">
                       <WachsendesTextfeld
                         aria-label={`Bezeichnung Position ${i + 1}`}
                         className="position-bezeichnung"
@@ -4563,7 +4608,7 @@ export default function InvoicesView() {
                         <span className="mt-1 block text-meta text-ink-muted">{positionsRabattText(p.rabattProzent)} (aus dem Angebot)</span>
                       )}
                     </td>
-                    <td className="py-2 pr-3 text-right">
+                    <td className="pos-menge" data-spalte="Menge">
                       {/* Über die zentrale Zahlenlesung (M15): „7.500,50“ ist keine 0 mehr. */}
                       {/* Drei bzw. vier Nachkommastellen — so viele speichern die Spalten (N-G-4). */}
                       <ZahlZelle
@@ -4574,7 +4619,7 @@ export default function InvoicesView() {
                         onWert={(n) => setPos(i, { qty: n })}
                       />
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="pos-einheit" data-spalte="Einheit">
                       <input
                         aria-label={`Einheit Position ${i + 1}`}
                         className="position-einheit"
@@ -4584,7 +4629,7 @@ export default function InvoicesView() {
                         onChange={(e) => setPos(i, { unit: e.target.value })}
                       />
                     </td>
-                    <td className="py-2 pr-3 text-right">
+                    <td className="pos-preis" data-spalte="EP">
                       <ZahlZelle
                         aria-label={`Einzelpreis Position ${i + 1}`}
                         /*
@@ -4602,10 +4647,8 @@ export default function InvoicesView() {
                         onWert={(n) => setPos(i, { unitPrice: n })}
                       />
                     </td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-right font-normal">
-                      <span className="position-betrag">{euro(p.netto)}</span>
-                    </td>
-                    <td className="py-2 text-right">
+                    <td className="pos-betrag">{euro(p.netto)}</td>
+                    <td className="pos-weg">
                       <IconButton
                         label={`Position ${i + 1} entfernen`}
                         tone="danger"
@@ -4619,37 +4662,33 @@ export default function InvoicesView() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4} className="pt-2 pr-3 text-right">
+                  <td colSpan={4}>
                     {preview.discountAmount > 0 ? 'Zwischensumme' : 'Netto'}
                   </td>
-                  <td className="whitespace-nowrap pt-2 pr-3 text-right">{euro(preview.subtotalNetto)}</td>
-                  <td />
+                  <td className="pos-summe">{euro(preview.subtotalNetto)}</td>
                 </tr>
                 {preview.discountAmount > 0 && preview.discount && (
                   <>
                     <tr className="text-danger">
-                      <td colSpan={4} className="pr-3 text-right">{discountLabel(preview.discount)}</td>
-                      <td className="whitespace-nowrap pr-3 text-right">−{euro(preview.discountAmount)}</td>
-                      <td />
+                      <td colSpan={4}>{discountLabel(preview.discount)}</td>
+                      <td className="pos-summe">−{euro(preview.discountAmount)}</td>
                     </tr>
                     <tr>
-                      <td colSpan={4} className="pr-3 text-right">Netto</td>
-                      <td className="whitespace-nowrap pr-3 text-right">{euro(preview.totalNetto)}</td>
-                      <td />
+                      <td colSpan={4}>Netto</td>
+                      <td className="pos-summe">{euro(preview.totalNetto)}</td>
                     </tr>
                   </>
                 )}
                 <tr>
-                  <td colSpan={4} className="pr-3 text-right">
+                  <td colSpan={4}>
                     {reverseCharge ? 'Umsatzsteuer' : `USt. ${Math.round(satz * 100)} %`}
                   </td>
-                  <td className="whitespace-nowrap pr-3 text-right">
+                  <td className={reverseCharge ? 'pos-wort' : 'pos-summe'}>
                     {reverseCharge ? 'Übergang der Steuerschuld' : euro(preview.totalVat)}
                   </td>
-                  <td />
                 </tr>
-                <tr className={abzuege.length > 0 ? '' : 'font-semibold'}>
-                  <td colSpan={4} className="pr-3 text-right">
+                <tr className={abzuege.length > 0 ? undefined : 'pos-gesamt'}>
+                  <td colSpan={4}>
                     {/* Wo abgezogen wird, ist diese Zeile nicht der
                         Rechnungsbetrag, sondern die volle Leistung. */}
                     {abzuege.length > 0
@@ -4658,29 +4697,25 @@ export default function InvoicesView() {
                         ? 'Rechnungsbetrag'
                         : 'Brutto'}
                   </td>
-                  <td className="whitespace-nowrap pr-3 text-right">{euro(preview.totalBrutto)}</td>
-                  <td />
+                  <td className="pos-summe">{euro(preview.totalBrutto)}</td>
                 </tr>
                 {abzuege.map((v) => (
                   <tr key={v.invoiceId} className="text-danger">
-                    <td colSpan={4} className="pr-3 text-right">
+                    <td colSpan={4}>
                       abzüglich {v.invoiceNumber} vom {datumAT(v.invoiceDate)} (netto {euro(v.netto)} +
                       USt {euro(v.vat)})
                     </td>
-                    <td className="whitespace-nowrap pr-3 text-right">−{euro(v.brutto)}</td>
-                    <td />
+                    <td className="pos-summe">−{euro(v.brutto)}</td>
                   </tr>
                 ))}
                 {abzuege.length > 0 && summen && (
-                  <tr className="font-semibold">
-                    <td colSpan={4} className="pr-3 text-right">Restforderung brutto</td>
-                    <td className="whitespace-nowrap pr-3 text-right">{euro(summen.totalBrutto)}</td>
-                    <td />
+                  <tr className="pos-gesamt">
+                    <td colSpan={4}>Restforderung brutto</td>
+                    <td className="pos-summe">{euro(summen.totalBrutto)}</td>
                   </tr>
                 )}
               </tfoot>
             </table>
-          </div>
 
           {/*
             DIE ZAHLUNG, WIE SIE AUF DEN BELEG KOMMT (Durchsicht 15.11.2026, G1).
@@ -4689,7 +4724,7 @@ export default function InvoicesView() {
             Zeichen da — keine Farbfläche (V10).
           */}
           {zahlungsAngaben && (
-            <section className="rechnung-abschnitt mt-4" aria-label="Zahlung">
+            <section className="rechnung-abschnitt rechnung-zahlung mt-4" aria-label="Zahlung">
               <span className="section-label">Zahlung</span>
               <dl className="divide-y divide-line text-fliess">
                 <div className="rechnung-detail-zeile">
@@ -4702,7 +4737,7 @@ export default function InvoicesView() {
                   <dt className="shrink-0 text-ink-muted">Skonto</dt>
                   <dd className="text-right text-ink">
                     {zahlungsAngaben.skonto
-                      ? `${zahlungsAngaben.skonto.skontoProzent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} % bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}`
+                      ? `${prozent(zahlungsAngaben.skonto.skontoProzent)} bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}`
                       : zahlungsAngaben.skontoNichtFuerArt
                         ? 'keines — Skonto gibt es nur auf Rechnung und Schlussrechnung'
                         : 'keines'}
@@ -4713,7 +4748,7 @@ export default function InvoicesView() {
                     <dt className="shrink-0 text-ink-muted">Rücklass</dt>
                     <dd className="text-right text-ink">
                       {ruecklass
-                        ? `${RUECKLASS_NAME[ruecklass.art]} ${ruecklass.prozent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
+                        ? `${RUECKLASS_NAME[ruecklass.art]} ${prozent(ruecklass.prozent)}: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
                         : 'keiner'}
                     </dd>
                   </div>
@@ -4731,7 +4766,7 @@ export default function InvoicesView() {
               {konditionenAbweichend.length > 0 && (
                 <p className="text-fliess text-ink">
                   <Warnung>Abweichend vom Betrieb</Warnung>{' '}
-                  {konditionenAbweichend.join(' · ')}
+                  {aufzaehlung(konditionenAbweichend)}
                 </p>
               )}
             </section>
@@ -4765,10 +4800,10 @@ export default function InvoicesView() {
                   <ListRow
                     key={v.schluessel}
                     title={v.label}
-                    subtitle={[
+                    subtitle={<Angaben teile={[
                       'Preis je Wartung laut Vereinbarung',
                       v.am ? `gewartet am ${datumAT(v.am)}` : 'noch nicht als erledigt eingetragen',
-                    ].join(' · ')}
+                    ]} />}
                     wert={euro(v.preis)}
                   >
                     {v.schonAuf ? (
@@ -4838,8 +4873,8 @@ export default function InvoicesView() {
                   Nicht vorgeschlagen, weil es ein späterer Schein dieser Baustelle trägt und mit ihm auf die
                   nächste Rechnung kommt:{' '}
                   {spaeterGetragen.map((v) =>
-                    `${v.name} ${fmtMenge(v.spaeterAbgezogen ?? 0)} ${v.einheit} (Schein vom ${(v.spaetereScheine ?? [])
-                      .map((x) => `${datumAT(x.datum)}: ${fmtMenge(x.menge)} ${v.einheit}`).join(', ')})`).join('; ')}.
+                    `${v.name} ${menge(v.spaeterAbgezogen ?? 0, v.einheit)} (Schein vom ${(v.spaetereScheine ?? [])
+                      .map((x) => `${datumAT(x.datum)}: ${menge(x.menge, v.einheit)}`).join(', ')})`).join('; ')}.
                 </p>
               </Hinweiszeile>
             </div>
@@ -4856,14 +4891,16 @@ export default function InvoicesView() {
                     <ListRow
                       key={v.schluessel}
                       title={v.name}
-                      subtitle={[
-                        `ausgegeben ${fmtMenge(v.ausgegeben)} ${v.einheit}`,
-                        v.zurueck > 0 ? `zurück ${fmtMenge(v.zurueck)}` : '',
-                        v.aufScheinen > 0 ? `auf Scheinen ${fmtMenge(v.aufScheinen)}` : '',
-                        v.spaeterAbgezogen ? `auf späteren Scheinen ${fmtMenge(v.spaeterAbgezogen)}` : '',
-                        v.preis > 0 ? `${euro(v.preis)} je ${v.einheit}` : 'kein Preis im Katalog',
-                      ].filter(Boolean).join(' · ')}
-                      wert={`${fmtMenge(v.offen)} ${v.einheit}`}
+                      subtitle={<Angaben teile={[
+                        [
+                          `ausgegeben ${menge(v.ausgegeben, v.einheit)}`,
+                          v.zurueck > 0 ? `zurück ${menge(v.zurueck)}` : '',
+                          v.aufScheinen > 0 ? `auf Scheinen ${menge(v.aufScheinen)}` : '',
+                          v.spaeterAbgezogen ? `auf späteren Scheinen ${menge(v.spaeterAbgezogen)}` : '',
+                        ].filter(Boolean).join(', '),
+                        jeEinheit(v),
+                      ]} />}
+                      wert={menge(v.offen, v.einheit)}
                     >
                       {schon ? (
                         <span className="text-meta text-ink-muted">übernommen</span>
@@ -4902,11 +4939,11 @@ export default function InvoicesView() {
                   <ListRow
                     key={v.schluessel}
                     title={v.name}
-                    subtitle={[
-                      `zurück ${fmtMenge(v.zurueck)} ${v.einheit}`,
-                      v.preis > 0 ? `${euro(v.preis)} je ${v.einheit}` : 'kein Preis im Katalog',
-                    ].join(' · ')}
-                    wert={`${fmtMenge(v.offen)} ${v.einheit}${v.preis > 0 ? ` · ${euro(v.offen * v.preis)}` : ''}`}
+                    subtitle={<Angaben teile={[`zurück ${menge(v.zurueck, v.einheit)}`, jeEinheit(v)]} />}
+                    wert={<Angaben teile={[
+                      <Nummer key="m">{menge(v.offen, v.einheit)}</Nummer>,
+                      v.preis > 0 && <Nummer key="b">{euro(v.offen * v.preis)}</Nummer>,
+                    ]} />}
                   />
                 ))}
               </List>
@@ -4995,7 +5032,8 @@ export default function InvoicesView() {
             </div>
           )}
 
-          <div className="formular mt-4 space-y-4 border-t border-line pt-4">
+          <div className="rechnung-abschluss">
+            <div className="rechnung-abschluss-spalte">
             {/*
               LÜCKENLOS (Launch-Check, K8). RE-2026-1500 statt 1002 ging vorher
               ohne Warnung durch, und die 498 Nummern dazwischen fehlen für
@@ -5017,8 +5055,7 @@ export default function InvoicesView() {
               </div>
             ) : (
               <p className="text-meta text-ink-muted">
-                Rechnungsnummer <strong className="text-ink">{invoiceNumber}</strong> — die App
-                vergibt sie beim Erstellen, lückenlos.
+                Rechnungsnummer <strong className="text-ink">{invoiceNumber}</strong>, vergeben beim Erstellen
               </p>
             )}
             {numberTaken && (
@@ -5094,6 +5131,7 @@ export default function InvoicesView() {
               <InputField
                 id="rc-uid"
                 label="UID-Nummer des Kunden"
+                tastatur="kennung"
                 placeholder="z. B. ATU…"
                 value={kundenUid}
                 onChange={(e) => setKundenUid(e.target.value)}
@@ -5152,7 +5190,8 @@ export default function InvoicesView() {
               Rechnung“); zugeklappt lägen diese Felder zwei Klicks weiter als
               vorher — mehr, als der Umbau einem Element zumuten darf.
             */}
-            <div className="rechnung-abschnitt">
+            </div>
+            <div className="rechnung-abschluss-spalte">
               {/* Rabatt auf das Netto, nicht auf das Brutto: die Umsatzsteuer
                   bemisst sich am tatsaechlich vereinbarten Entgelt. */}
               <div className="flex flex-wrap items-center gap-2">
@@ -5192,11 +5231,12 @@ export default function InvoicesView() {
               <InputField
                 id="bestellnummer"
                 label="Bestellnummer des Kunden"
-                placeholder="optional"
+                placeholder="freiwillig"
                 maxLength={60}
                 value={bestellnummer}
                 onChange={(e) => setBestellnummer(e.target.value)}
-              />              {ruecklassArt && (
+              />
+              {ruecklassArt && (
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Schalter
@@ -5243,6 +5283,7 @@ export default function InvoicesView() {
               )}
             </div>
 
+            <div className="rechnung-abschluss-fuss">
             <p className="text-meta text-ink-muted">
               {preview.linkedEntries.length}{' '}
               {preview.linkedEntries.length === 1 ? 'Zeiteintrag wird' : 'Zeiteinträge werden'} als
@@ -5296,8 +5337,7 @@ export default function InvoicesView() {
             */}
             {ibanFehler(company?.iban) && (
               <p className="text-meta text-danger" role="alert">
-                Die IBAN in den Firmendaten ist ungültig: {ibanFehler(company?.iban)} Eine Rechnung lässt sich
-                erst erstellen, wenn sie berichtigt ist.
+                Die IBAN in den Firmendaten ist ungültig: {ibanFehler(company?.iban)}
                 {user && isTopLevel(user.role) ? (
                   <>
                     {' '}
@@ -5305,7 +5345,7 @@ export default function InvoicesView() {
                       Zu den Firmendaten
                     </Link>
                   </>
-                ) : ' Das macht die Geschäftsführung unter Einstellungen › Firmendaten.'}
+                ) : ' Berichtigt wird sie von der Geschäftsführung.'}
               </p>
             )}
             {empfaengerBefund && (
@@ -5329,8 +5369,8 @@ export default function InvoicesView() {
             */}
             {firmenbuchFehlt(company).length > 0 && (
               <p className="text-meta text-warning">
-                In den Firmendaten fehlt {firmenbuchFehlt(company).join(' und ')} — bei einer GmbH, KG, OG oder
-                einem eingetragenen Unternehmen gehört beides in den Fuß jeder Rechnung (§ 14 UGB).
+                In den Firmendaten fehlt {firmenbuchFehlt(company).join(' und ')} — Pflicht auf der Rechnung, wenn der
+                Betrieb im Firmenbuch steht (§ 14 UGB).
                 {user && isTopLevel(user.role) && (
                   <>
                     {' '}
@@ -5413,6 +5453,7 @@ export default function InvoicesView() {
                 Verwerfen
               </Button>
               <Button
+                data-hauptaktion
                 onClick={confirmInvoice}
                 loading={busy}
                 disabled={
@@ -5428,6 +5469,7 @@ export default function InvoicesView() {
               >
                 Rechnung erstellen &amp; PDF
               </Button>
+            </div>
             </div>
           </div>
         </Card>
@@ -5539,7 +5581,7 @@ export default function InvoicesView() {
             action={
               suchbegriff
                 ? serverTreffer || suchFehler ? <Button variant="secondary" onClick={() => sucheAendern('')}>Suche zurücksetzen</Button> : undefined
-                : invoices.length === 0 && !nurLesen
+                : invoices.length === 0 && !nurLesen && !erstellen
                   ? <Button onClick={erstellenOeffnen}>Neue Rechnung</Button>
                   : undefined
             }

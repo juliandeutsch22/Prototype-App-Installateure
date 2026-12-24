@@ -33,7 +33,7 @@ export function empfaengerFehler(
       return { text: `Die Anschrift von ${kunde.name} ist als „Adresse prüfen“ markiert. Bitte zuerst in der Kundenakte berichtigen.`, kundeId: kunde.id };
     }
     if (!kunde.plz?.trim() || !kunde.ort?.trim()) {
-      return { text: `Zur Anschrift von ${kunde.name} fehlen PLZ und Ort. Bitte zuerst in der Kundenakte ergänzen.`, kundeId: kunde.id };
+      return { text: `Zur Anschrift von ${kunde.name} fehlen PLZ und Ort.`, kundeId: kunde.id };
     }
     if (kundenartFehlt(kunde, uidAufBeleg)) {
       return { text: `Für ${kunde.name} ist keine Kundenart hinterlegt (Privatperson oder Unternehmen). Sie entscheidet über Zinsen und Mahnspesen — bitte in der Kundenakte festlegen.`, kundeId: kunde.id };
