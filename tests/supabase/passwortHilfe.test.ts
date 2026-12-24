@@ -126,6 +126,27 @@ describe('Die Bitte aus der Anmeldemaske', () => {
     expect(data).toEqual({ erledigt_wie: 'startpasswort', erledigt_von: chefin.uid });
   }, 120_000);
 
+  /*
+    Grenze 51 (Durchsicht 23.11.2026): die 200 je Stunde galten über alle
+    Betriebe zusammen — ein überhäufter Betrieb nahm allen anderen die Hilfe.
+  */
+  it('200 je Stunde und Betrieb — ein anderer Betrieb bekommt seine Hilfe trotzdem', async () => {
+    const hier = await benutzerkonto();
+    const dort = await benutzerkonto(FREMD);
+    const { error } = await admin.from('passwort_anfragen').insert(Array.from({ length: 200 }, () => ({
+      company_id: BETRIEB, user_id: monteur.uid, erledigt_am: new Date(Date.now() - 1_800_000).toISOString(),
+      erledigt_wie: 'verworfen',
+    })));
+    expect(error).toBeNull();
+    try {
+      for (const k of [hier, dort]) await anon.rpc('passwort_hilfe_anfragen', { p_anmeldung: k.email });
+      expect(await offene(hier.uid)).toHaveLength(0);
+      expect(await offene(dort.uid)).toHaveLength(1);
+    } finally {
+      await admin.from('passwort_anfragen').delete().eq('user_id', monteur.uid);
+    }
+  }, 60_000);
+
   it('niemand schreibt direkt in die Tabelle', async () => {
     const { error } = await chefin.client.from('passwort_anfragen').insert({ company_id: BETRIEB, user_id: monteur.uid });
     expect(error).not.toBeNull();
