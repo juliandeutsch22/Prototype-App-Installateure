@@ -47,13 +47,12 @@
     so lesen sich die vier Teile als ein Block statt als lose Stücke.
   */
   .lot-erstnutzung { display: flex; flex-direction: column; align-items: center; max-width: 34rem; margin: 0 auto; padding: 3.5rem 1rem 4rem; text-align: center; }
-  .lot-erstnutzung h2 { font-size: 1.375rem; line-height: 1.875rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
+  .lot-erstnutzung h2 { font-size: 1.25rem; line-height: 1.75rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
   .lot-erstnutzung p { max-width: 40ch; margin-top: .5rem; font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text-muted); text-wrap: pretty; hyphens: manual; }
   .lot-erstnutzung .lot-naechster-schritt { margin-top: 1.5rem; }
   .lot-naechster-schritt { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
   @media (max-width: 759px) {
     .lot-erstnutzung { padding: 2.5rem .5rem 3rem; }
-    .lot-erstnutzung h2 { font-size: 1.1875rem; line-height: 1.625rem; }
     .lot-erstnutzung p { font-size: var(--groesse-inhalt); line-height: 1.375rem; }
     .lot-naechster-schritt-breit { display: none; }
   }

@@ -69,6 +69,16 @@ describe('Der Bereich steht im Protokoll, bevor er lädt', () => {
     expect(zugriffMelden.mock.calls.map((c) => c[2])).toEqual(['Rechnungen', 'Kunden']);
   });
 
+  // D3-17: vorher stand hier „… bleibt er zu. Failed to fetch“. Der deutsche Grund der Datenbank bleibt wörtlich.
+  it('zeigt keinen Maschinentext, aber den Grund der Datenbank', async () => {
+    zugriffMelden.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new Error('Der Supportzugang ist abgelaufen.'));
+    zeige();
+    expect(await screen.findByText(/bleibt er zu\. Die Meldung kam nicht an\. Keine Verbindung zum Server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText(/bleibt er zu\. Der Supportzugang ist abgelaufen\./)).toBeInTheDocument();
+  });
+
   it('lässt den Bereich zu, wenn die Meldung scheitert — und versucht es auf Wunsch neu', async () => {
     zugriffMelden.mockRejectedValueOnce(new Error('Keine Verbindung.')).mockResolvedValue(undefined);
     zeige();

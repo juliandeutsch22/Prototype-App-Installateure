@@ -191,6 +191,8 @@ export default function ZahlungFenster({
             id="z-betrag"
             label={zRichtung === 'rueckzahlung' ? 'Zurückgezahlt (€)' : 'Betrag (€)'}
             negativ={zRichtung === 'eingang'}
+            // Fast immer ein positiver Betrag: die Zifferntastatur bleibt (D1-A22, Regel 11 — sonst ein Tipp mehr je Zahlung).
+            tastatur="komma"
             value={zBetrag}
             onChange={(text) => setZBetrag(text)}
             required
@@ -254,6 +256,7 @@ export default function ZahlungFenster({
               id="z-mahnkosten"
               label="Davon Mahnspesen und Zinsen (€)"
               negativ
+              tastatur="komma"
               value={zMahnText}
               onChange={(text) => setZMahnTeil(text)}
             />

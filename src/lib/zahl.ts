@@ -12,7 +12,9 @@
  *  - „7.500.000“: mehrere gleiche Trenner sind Tausenderpunkte.
  *  - „7.500“ oder „7,500“: ein einzelner Trenner vor genau drei Ziffern ist
  *    UNEINDEUTIG — 7500 oder 7,5? Das wird gemeldet, nicht geraten.
- *  - Leerzeichen und Apostrophe als Tausendertrenner werden überlesen.
+ *  - Leerzeichen und Apostrophe als Tausendertrenner werden überlesen — so
+ *    trennt auch die Anzeige („€ 22 104,60“). Die Meldungen sprechen deshalb
+ *    von der Tausendertrennung, nicht vom Punkt (D3-B3).
  *
  * Leer ist keine Zahl und kein Fehler: `{ wert: null, fehler: null }` — was
  * leer bedeutet, entscheidet das Feld.
@@ -68,7 +70,7 @@ export function leseZahl(
     const vorne = t.slice(0, letzter);
     if (vorne.includes(dez)) return { wert: null, fehler: `„${eingabe}“ ist keine eindeutige Zahl.` };
     const g = tausender(vorne, andere);
-    if (g === null) return { wert: null, fehler: `„${eingabe}“: die Tausenderpunkte stehen nicht in Dreiergruppen.` };
+    if (g === null) return { wert: null, fehler: `„${eingabe}“: die Tausendertrennung steht nicht in Dreiergruppen.` };
     ganz = g;
     dezimal = t.slice(letzter + 1);
   } else if (punkte + kommas === 0) {
@@ -85,7 +87,7 @@ export function leseZahl(
       if (hinten.length === 3 && vorne.length >= 1 && vorne.length <= 3 && vorne !== '0') {
         return {
           wert: null,
-          fehler: `„${eingabe}“ ist nicht eindeutig: ${vorne}${hinten} oder ${vorne},${hinten}? Bitte ohne Tausenderpunkt schreiben, etwa ${vorne}${hinten} oder ${vorne},${hinten}.`,
+          fehler: `„${eingabe}“ ist nicht eindeutig: ${vorne}${hinten} oder ${vorne},${hinten}? Bitte ohne Tausendertrennung schreiben, etwa ${vorne}${hinten} oder ${vorne},${hinten}.`,
         };
       }
       ganz = vorne === '' ? '0' : vorne;

@@ -5340,7 +5340,7 @@ describe('Die Projektleitung liest nur', () => {
     rechnungen = [offeneRechnung];
     offene = [offeneRechnung];
     zeige();
-    expect(await screen.findByText('Die Rechnungen Ihrer Baustellen — zum Lesen')).toBeInTheDocument();
+    expect(await screen.findByText('Die Rechnungen deiner Baustellen — zum Lesen')).toBeInTheDocument();
     // „Ansehen“ ist das Seitenfenster selbst; darin nur „PDF laden“ — keine Handlung, die schreibt.
     const fenster = await rechnungOeffnen('RE-2026-0042');
     const knoepfe = within(fenster).getAllByRole('button').map((e) => e.getAttribute('aria-label') ?? e.textContent);

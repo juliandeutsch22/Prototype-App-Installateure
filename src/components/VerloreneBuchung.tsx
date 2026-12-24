@@ -7,6 +7,7 @@ import { anhaengeAusVorgaengen, anhaengeZuruecklegen, nachrichtZuruecklegen } fr
 import { FOTO_TABELLE, SCHEIN_TABELLE } from '@/features/worksheets/vorgemerkt';
 import { NACHRICHT_TABELLE } from '@/lib/db/nachrichten';
 import { datumAT } from '@/lib/datum';
+import { menge } from '@/lib/menge';
 
 /**
  * Sagt Bescheid, wenn eine vorgemerkte Buchung doch nicht durchgekommen ist.
@@ -89,13 +90,13 @@ export default function VerloreneBuchung() {
       const anforderung = tabelle === 'material_orders' ? vorgaenge?.[0]?.daten : undefined;
       if (anforderung) {
         const name = String(anforderung.material_name ?? 'Material');
-        const menge = Number(anforderung.quantity ?? 0);
+        const anzahl = Number(anforderung.quantity ?? 0);
         const einheit = typeof anforderung.einheit === 'string' && anforderung.einheit ? anforderung.einheit : '';
         const baustelle = typeof anforderung.project_number === 'string' ? anforderung.project_number : '';
         const firma = typeof anforderung.company_id === 'string' ? anforderung.company_id : '';
         const uid = typeof anforderung.user_id === 'string' ? anforderung.user_id : vorgaenge?.[0]?.uid ?? '';
         toast.wichtig(
-          `Die vorgemerkte Anforderung „${name}“ (${new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 }).format(menge)}${einheit ? ` ${einheit}` : ''}` +
+          `Die vorgemerkte Anforderung „${name}“ (${menge(anzahl, einheit)}` +
             `${baustelle ? `, Baustelle ${baustelle}` : ''}) wurde nicht angenommen: ${grund}`,
           firma && uid
             ? {
@@ -104,7 +105,7 @@ export default function VerloreneBuchung() {
                 warenkorbErgaenzen(firma, uid, {
                   materialId: typeof anforderung.material_id === 'string' ? anforderung.material_id : '',
                   materialName: name,
-                  quantity: menge,
+                  quantity: anzahl,
                   projectNumber: baustelle,
                   ...(anforderung.is_urgent === true ? { isUrgent: true } : {}),
                   ...(einheit ? { einheit } : {}),

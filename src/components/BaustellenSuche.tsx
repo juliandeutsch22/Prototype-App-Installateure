@@ -126,6 +126,7 @@ export default function BaustellenSuche({
         id={id}
         label={label}
         type="search"
+        tastatur="suche"
         placeholder="Nummer, Kunde, Bezeichnung oder Adresse"
         value={begriff}
         onChange={(e) => setBegriff(e.target.value)}
@@ -136,7 +137,6 @@ export default function BaustellenSuche({
         pflicht={pflicht}
         required={required}
         disabled={disabled}
-        autoComplete="off"
       />
       {value && gewaehlt && (
         <div className="mt-1">

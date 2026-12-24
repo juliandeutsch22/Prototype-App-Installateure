@@ -81,8 +81,10 @@ export default {
       meta: ['var(--groesse-begleit)', { lineHeight: '1.125rem' }],
       fliess: ['var(--groesse-inhalt)', { lineHeight: '1.375rem' }],
       base: ['var(--groesse-feld)', { lineHeight: '1.5rem' }],
+      // Titel nach Rollen (E-V2, style.md „Titelskala“): `lg` Blatt, `xl` Fenster und
+      // Sperrseite, `2xl`/`3xl` Seite am Handy und ab dem Tablet.
       lg: ['1.125rem', { lineHeight: '1.6rem' }],
-      xl: ['1.375rem', { lineHeight: '1.8rem' }],
+      xl: ['1.25rem', { lineHeight: '1.75rem' }],
       '2xl': ['1.75rem', { lineHeight: '2.1rem' }],
       '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
     },

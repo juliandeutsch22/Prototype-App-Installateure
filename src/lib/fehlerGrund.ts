@@ -32,9 +32,10 @@ const EINBLICK = 'Im Einblick wird nur gelesen — ändern kann das der Betrieb 
 
 // Wörter, die in unseren deutschen Gründen nicht vorkommen, in den
 // technischen Meldungen von Postgres, PostgREST und dem Browser aber fast
-// immer.
+// immer. „is not“, „iterable“ und „properties“ kommen aus Programmfehlern
+// („genannt is not iterable“, „Cannot read properties of …“; D3-17).
 const TECHNISCH =
-  /\b(the|of|for|violates|does not|failed|error|invalid|column|relation|function|constraint|null value|row|policy|request|fetch|timeout|unexpected|undefined|cannot)\b/i;
+  /\b(the|of|for|violates|does not|is not|iterable|properties|failed|error|invalid|column|relation|function|constraint|null value|row|policy|request|fetch|timeout|unexpected|undefined|cannot)\b/i;
 
 export interface Zusatz {
   /** Was bei einem doppelten Wert gesagt wird — die Maske weiss, welcher es war. */

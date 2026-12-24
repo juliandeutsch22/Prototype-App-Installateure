@@ -718,5 +718,19 @@
     "text": "Verbindlich annehmen",
     "seit": "2026-11-29",
     "grund": "Paket „Annahme per Link rechtssicher“ (D2-C13, Kanzleirecherche K-8): der Knopf heißt jetzt „Zahlungspflichtig annehmen“ — § 8 Abs 2 FAGG verlangt eine Beschriftung, die auf die Zahlungspflicht hinweist; allein der Wortlaut des Knopfs zählt (EuGH C-249/21). Derselbe Knopf, dieselbe Handlung."
+  },
+  {
+    "datei": "src/features/muster/MusterBedienung.tsx",
+    "art": "knopf",
+    "text": "Anlegen",
+    "seit": "2026-11-29",
+    "grund": "Paket 10 (D2-B6): heißt jetzt „Eintrag anlegen“ — der Knopf nennt die Sache (Musterseite, woerter.md)."
+  },
+  {
+    "datei": "src/features/muster/MusterBedienung.tsx",
+    "art": "knopf",
+    "text": "PDF",
+    "seit": "2026-11-29",
+    "grund": "Paket 10 (D2-B5): heißt jetzt „PDF laden“ (Musterseite, woerter.md)."
   }
 ]

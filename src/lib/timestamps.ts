@@ -1,3 +1,5 @@
+import { tagKurz } from './datum';
+
 /**
  * Zeitstempel in Millisekunden.
  *
@@ -40,13 +42,7 @@ export function dayKey(v: unknown): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** 'Mo., 31.08.2026' — Überschrift einer Tagesgruppe. */
+/** „Mo 31.08.“ — Überschrift einer Tagesgruppe in einer Liste, in der einen Schreibweise (`tagKurz`). */
 export function dayHeading(iso: string): string {
-  if (!iso) return 'Ohne Datum';
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  return iso ? tagKurz(iso) : 'Ohne Datum';
 }

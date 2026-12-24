@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import Icon from './Icon';
 import { useWischen, WischAktionen, type WischAktion } from './useWischen';
+import { TASTATUR } from '@/lib/tastatur';
 
 /**
  * Kleine Bausteine der Linie „Lot“ (Protokoll Abschnitt 4), die es vor dem
@@ -111,6 +112,7 @@ export function Listenleiste({
               <input
                 id={suche.id}
                 type="search"
+                {...TASTATUR.suche}
                 aria-label={suche.name ?? 'Suche'}
                 placeholder={suche.platzhalter}
                 value={suche.wert}

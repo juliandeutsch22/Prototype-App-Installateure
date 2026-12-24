@@ -38,6 +38,7 @@ export default function KundenartUidFelder({
         <InputField
           id={`${idPrefix}-uid`}
           label="UID-Nummer"
+          tastatur="kennung"
           placeholder={art === 'privat' ? 'bei Privatpersonen leer' : 'z. B. ATU12345678'}
           value={vatId ?? ''}
           aria-invalid={fehler ? true : undefined}
