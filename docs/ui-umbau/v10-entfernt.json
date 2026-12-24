@@ -1235,5 +1235,13 @@
     "text": "Treffer|Alle Einstellungen",
     "seit": "2026-11-29",
     "grund": "V11 (24.12.2026): die Einstellungen stehen in vier benannten Gruppen statt in einer Liste; bei der Suche heißt das Blatt weiter „Treffer“."
+  },
+  {
+    "datei": "src/features/assignments/Einsatzaktionen.tsx",
+    "art": "verweis",
+    "text": "Andere Zeit",
+    "ziel": "/time",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): der Verweis war nie zu sehen – die einzige Stelle übergab andereZeit={false}. Der Weg zu anderen Zeiten ist „Zeit erfassen“."
   }
 ]
