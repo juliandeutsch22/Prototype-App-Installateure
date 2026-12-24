@@ -287,9 +287,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/time/ZeitsitzungPanel.tsx': [
     ['Die Sitzung liegt noch nicht auf dem Server. Mod', 'Paket 14: Bürosprache beim Monteur (Plan, Muster 5)'],
   ],
-  'src/features/users/EinstufungFelder.tsx': [
-    ['Heute im … . Lehrjahr · Lehrzeit bis … . Die Ein', 'Paket 19: die erste Hälfte ist Auskunft, die zweite gehört als `hint` ans Feld'],
-  ],
   'src/features/users/KontoUmstellen.tsx': [
     ['… wird überall abgemeldet und meldet sich danach', 'bleibt: Folge des Umstellens, steht erst nach „… umstellen“ da, vor dem Bestätigen'],
     ['Danach meldet sich dein Konto mit dieser Adresse', 'bleibt: Folge des Umstellens, steht erst nach „… umstellen“ da, vor dem Bestätigen'],

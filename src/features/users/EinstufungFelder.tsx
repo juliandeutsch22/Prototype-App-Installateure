@@ -88,6 +88,7 @@ export default function EinstufungFelder({
               label="Lehrbeginn"
               type="date"
               pflicht
+              hint={vollstaendig ? `Heute im ${lehrjahr(form.lehrbeginn, monate, heute)}. Lehrjahr, Lehrzeit bis ${fmtDatum(lehrzeitEnde(form.lehrbeginn, monate))}` : undefined}
               value={form.lehrbeginn}
               onChange={(e) => setForm({ ...form, lehrbeginn: e.target.value })}
             />
@@ -138,16 +139,10 @@ export default function EinstufungFelder({
         </div>
       )}
       <p className="text-meta text-ink-muted">
-        {vollstaendig ? (
-          <>
-            Heute im <strong>{lehrjahr(form.lehrbeginn, monate, heute)}. Lehrjahr</strong>
-            {' · '}Lehrzeit bis {fmtDatum(lehrzeitEnde(form.lehrbeginn, monate))}.{' '}
-          </>
-        ) : null}
-        Die Einstufung bestimmt den Stundensatz auf Rechnung und Nachkalkulation, nicht die Rechte.
-        Jede Stunde zählt zum Satz ihres Tages.
-        <InfoHint about="Umstufung">
-          Eine Umstufung gilt ab dem Tag, an dem sie gespeichert wird. Stunden davor behalten den
+        Bestimmt den Stundensatz, nicht die Rechte.
+        <InfoHint about="Einstufung">
+          Die Einstufung bestimmt den Stundensatz auf Rechnung und Nachkalkulation, nicht die
+          Rechte. Jede Stunde zählt zum Satz ihres Tages. Eine Umstufung gilt ab dem Tag, an dem sie gespeichert wird. Stunden davor behalten den
           Satz der bisherigen Stufe, auch wenn sie noch nicht verrechnet sind — wird ein Lehrling
           nach der Lehrabschlussprüfung Facharbeiter, bleiben seine Lehrlingsstunden beim
           Lehrlingssatz. Ausnahme: Bekommt jemand zum ersten Mal eine Einstufung, gilt sie für

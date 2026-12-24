@@ -36,7 +36,7 @@ test.describe('Mitarbeiterübersicht', () => {
       for (const z of await zeilen.all()) {
         // Eine Zeile Schrift: „+134:15“ bricht neben dem Pfeil nicht um.
         expect(await z.locator('.ue-gesamtsaldo').evaluate((el) => {
-          const zahl = [...el.children].at(-1)!;
+          const zahl = el.lastElementChild!;
           return zahl.getBoundingClientRect().height / parseFloat(getComputedStyle(zahl).lineHeight);
         })).toBeLessThan(1.6);
         await expect(z.locator('.zeile-pfeil')).toBeVisible();

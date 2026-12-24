@@ -54,8 +54,6 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/SupportzugangView.tsx': 3,
   'src/features/settings/ZweiFaktorKarte.tsx': 2,
   'src/features/time/TimeView.tsx': 1,
-  'src/features/users/GeburtsdatumKarte.tsx': 1,
-  'src/features/users/UserMgmtView.tsx': 1,
   'src/features/worksheets/WorkSheetsListView.tsx': 3,
 };
 

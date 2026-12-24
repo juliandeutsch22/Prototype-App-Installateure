@@ -361,7 +361,9 @@ const FEST = {
     'export const timerMerken = () => {};\n',
   // Die Grenzprüfung liest die Geburtsdaten als Map je Person; ein Feld liess
   // die Karte „Arbeitszeitgrenzen“ in der Vorschau mit einem Fehler stehen.
-  arbeitszeitGrenzen: 'export const listGeburtsdaten = () => A(new Map<string, string>());\n',
+  arbeitszeitGrenzen: 'export const listGeburtsdaten = () => A(new Map<string, string>());\n' +
+    // Einer Person ist eines hinterlegt: `lade…`/`get…` gäbe sonst eine leere Liste, und die Akte zeigte weder das eine noch das andere.
+    "export const getGeburtsdatum = (_firma: string, uid: string) => A(uid === 'u1' ? '1990-05-04' : null);\n",
   // Das Kalender-Abo (02.10.2026): eingerichtet, damit die Karte ihren Normalfall zeigt.
   assignments:
     'export const kalenderAboStand = () => A(D.kalenderAbo);\n' +

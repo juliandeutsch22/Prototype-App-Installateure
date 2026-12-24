@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import NeuFormular from '@/components/NeuFormular';
 import { useAmHandy } from '@/lib/breiten';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { useAuth } from '@/app/AuthContext';
 import { listUsers } from '@/lib/db/users';
@@ -33,6 +33,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { DEFAULT_VACATION_DAYS } from '@/lib/db/benutzerVorgaben';
 import { JAHRESBEGINN_VORGABE, tageZahl, todayStr } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
 import { zahlAlsText } from '@/lib/zahl';
 import { benutzernameFehler, kontoAnzeige, kunstadresse, mailAdresseFehler } from '@shared/benutzername';
 import ZahlFeld from '@/components/ZahlFeld';
@@ -43,6 +44,7 @@ import { akteVorbereiten } from '@/lib/akteVorbereiten';
 export default function UserMgmtView() {
   const { user, company } = useAuth();
   const toast = useToast();
+  const navigate = useNavigate();
   /*
     DIE BELEGSCHAFT, GEMERKT (L8, 17.11.2026) — derselbe Stand, den die
     Baustellen sich merken: zurück aus einer Akte steht die Liste sofort da
@@ -152,7 +154,7 @@ export default function UserMgmtView() {
     if (!user) return;
     listUsers(user.companyId)
       .then(setUsers)
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(grundAus(e, 'Die Benutzer konnten nicht geladen werden.')))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `setUsers` merkt nur mit; geladen wird je Benutzer einmal
   }, [user]);
@@ -277,10 +279,12 @@ export default function UserMgmtView() {
         offenen Zeitkonto-Feldern statt eines zweiten Aufklappens.
       */
       const res = await provisionUser(user.companyId, profile, geburtsdatum || null);
+      // Weiter geht es in der Akte (D4-C3); wer in der Liste bleibt, legt gleich die nächste Person an.
+      const zurAkte = { label: 'Akte öffnen', onClick: () => navigate(`/user-mgmt/${res.uid}`) };
       if (res.mailSent) {
-        toast.success(`${form.name} angelegt — Passwort-Mail versendet`);
+        toast.success(`${form.name} angelegt — Passwort-Mail versendet`, zurAkte);
       } else {
-        toast.success(`${form.name} angelegt`);
+        toast.success(`${form.name} angelegt`, zurAkte);
         setHandoverPassword({
           name: form.name,
           pw: res.tempPassword,
@@ -472,7 +476,8 @@ export default function UserMgmtView() {
           <FormGrid>
             <InputField
               id="ugeburtsdatum" type="date"
-              label={form.einstufung === 'lehrling' ? 'Geburtsdatum' : 'Geburtsdatum (für den Jugendschutz)'}
+              label="Geburtsdatum"
+              hint="für den Jugendschutz"
               value={geburtsdatum} onChange={(e) => setGeburtsdatumFeld(e.target.value)}
               pflicht={form.einstufung === 'lehrling'}
             />
@@ -627,7 +632,8 @@ export default function UserMgmtView() {
                 {eintritt === 'bestand' && (
                   <InputField
                     id="ueintritt"
-                    label="Eintrittsdatum (im Betrieb seit)"
+                    label="Eintrittsdatum"
+                    hint="im Betrieb seit"
                     type="date"
                     value={form.eintritt}
                     max={form.appStartDate || undefined}
@@ -636,7 +642,8 @@ export default function UserMgmtView() {
                 )}
                 <InputField
                   id="ustart"
-                  label={eintritt === 'neu' ? 'Eintrittsdatum' : 'Saldo-Startdatum (ab hier rechnet das Zeitkonto)'}
+                  label={eintritt === 'neu' ? 'Eintrittsdatum' : 'Saldo-Startdatum'}
+                  hint={eintritt === 'neu' ? undefined : 'ab hier rechnet das Zeitkonto'}
                   type="date"
                   value={form.appStartDate}
                   onChange={(e) => {
@@ -750,7 +757,7 @@ export default function UserMgmtView() {
       )}
 
       {/* Die Zahl erst mit der Liste — vorher stand „Benutzer (0)“ (Analyse 10.10.2026). */}
-      <Card title={loading ? 'Benutzer' : `Benutzer (${gefiltert.length})`} buendig>
+      <Card title="Benutzer" anzahl={loading ? undefined : gefiltert.length} buendig>
         {/*
           SUCHE UND FILTER ÜBER DER LISTE (Linie „Lot“): jede Liste hat eine
           Suche, der Filter steht als Segmente statt als Auswahlliste — drei
@@ -821,7 +828,7 @@ export default function UserMgmtView() {
                             {/* Die Rolle steht bereits in der Gruppenueberschrift —
                                 sie an jeder Zeile zu wiederholen ist Laerm. */}
                             {/* Deaktiviert mit dem Zeichen „storniert“ (Planlinie B3): gilt nicht mehr, das Wort daneben. */}
-                            {u.active === false && <Zustand stand="storniert">deaktiviert</Zustand>}
+                            {u.active === false && <Zustand stand="storniert">Deaktiviert</Zustand>}
                           </span>
                         }
                         subtitle={kontoAnzeige(u.email)}

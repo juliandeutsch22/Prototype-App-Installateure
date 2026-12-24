@@ -375,7 +375,7 @@ describe('Benutzerverwaltung — die Liste', () => {
     expect(within(filter).getByRole('button', { name: 'Deaktivierte 1' })).toBeInTheDocument();
     await userEvent.click(within(filter).getByRole('button', { name: 'Alle' }));
     expect(await screen.findByText('Ausgeschieden')).toBeInTheDocument();
-    expect(screen.getByText('deaktiviert')).toBeInTheDocument();
+    expect(screen.getByText('Deaktiviert')).toBeInTheDocument();
     expect(screen.queryByText(/inaktiv/i)).not.toBeInTheDocument();
   });
 
@@ -387,7 +387,7 @@ describe('Benutzerverwaltung — die Liste', () => {
     zeige();
     const filter = await screen.findByRole('group', { name: 'Benutzer nach Status filtern' });
     await userEvent.click(within(filter).getByRole('button', { name: 'Alle' }));
-    expect(await screen.findByText('deaktiviert')).toHaveClass('stand', 'stand-storniert');
+    expect(await screen.findByText('Deaktiviert')).toHaveClass('stand', 'stand-storniert');
     // Gegenprobe: an der aktiven Zeile steht kein Zeichen — „aktiv“ ist der Normalfall und kein Wort wert.
     const erna = screen.getByText('Erna Beispiel').closest('li, a') as HTMLElement;
     expect(erna.querySelector('.stand')).toBeNull();
@@ -804,5 +804,59 @@ describe('Benutzerverwaltung — Hilfe zu dieser Seite', () => {
     const fenster = await screen.findByRole('dialog', { name: 'Hilfe zu Benutzerverwaltung' });
     expect(within(fenster).getByText(/Gelöscht wird kein Konto/)).toBeInTheDocument();
     expect(within(fenster).getByText(/Eine Zeile öffnet die Akte/)).toBeInTheDocument();
+  });
+});
+
+/*
+  PAKET 19 DER DURCHSICHT VOM 23.11.2026 (D4-A7, D4-C3). GEGENPROBE (gesehen):
+  am Stand davor sind alle Fälle rot, die nicht mit „bleibt gleich“ beginnen.
+*/
+describe('Nach dem Anlegen geht es weiter (D4-C3)', () => {
+  async function anlegenMitMail() {
+    zeige();
+    await formOeffnen();
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Neu Person');
+    await userEvent.type(screen.getByRole('textbox', { name: /Mail/ }), 'neu@perl.at');
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer anlegen' }));
+  }
+
+  it('die Meldung führt mit „Akte öffnen“ in die neue Akte', async () => {
+    await anlegenMitMail();
+    expect(await screen.findByText('Neu Person angelegt — Passwort-Mail versendet')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Akte öffnen' }));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/user-mgmt/angefangen');
+  });
+
+  it('auch ohne Mail — das Startpasswort steht bis dahin weiter in der Liste', async () => {
+    mailGeht = false;
+    await anlegenMitMail();
+    expect(await screen.findByRole('button', { name: 'Akte öffnen' })).toBeInTheDocument();
+    expect(screen.getByTestId('startpasswort')).toHaveTextContent('Kupfer-7742-Rohr');
+  });
+
+  it('bleibt gleich: nach dem Anlegen steht die Liste da, das Formular ist zu', async () => {
+    await anlegenMitMail();
+    await screen.findByText('Neu Person angelegt — Passwort-Mail versendet');
+    expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/user-mgmt$/);
+    expect(screen.queryByRole('textbox', { name: /^Name/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+  });
+});
+
+describe('Anlegen: Zusätze unter dem Feld (D4-A7)', () => {
+  it('Geburtsdatum, Eintritt und Saldo-Start heißen kurz und tragen den Zusatz als Beschreibung', async () => {
+    zeige();
+    await formOeffnen();
+    await userEvent.click(screen.getByRole('button', { name: /Zeitkonto-Einstellungen/ }));
+    expect(screen.getByLabelText('Geburtsdatum')).toHaveAccessibleDescription('für den Jugendschutz');
+    expect(screen.getByLabelText('Eintrittsdatum')).toHaveAccessibleDescription('im Betrieb seit');
+    expect(screen.getByLabelText('Saldo-Startdatum')).toHaveAccessibleDescription('ab hier rechnet das Zeitkonto');
+  });
+
+  it('sagt beim Laden den Grund in Worten statt der Meldung des Browsers', async () => {
+    ladefehler = 'Failed to fetch';
+    zeige();
+    expect(await screen.findByText(/Die Benutzer konnten nicht geladen werden\. Keine Verbindung zum Server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
   });
 });

@@ -215,7 +215,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/plattform/PlattformView.tsx': 1,
       'src/features/quotes/AnnahmeLink.tsx': 1,
       'src/features/settings/MonatsabschlussEinstellung.tsx': 1,
-      'src/features/users/BenutzerakteView.tsx': 1,
     },
     bleibt: {
       'src/features/customers/KundenImport.tsx': [1, 'welche Spalte zu welchem Feld wird („Firma → Name“), kein Verweis'],
@@ -263,8 +262,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/time/NochNichtGesendet.tsx': 1,
       'src/features/time/TimeView.tsx': 1,
       'src/features/time/ZeitfeldAngaben.tsx': 1,
-      'src/features/users/BenutzerakteView.tsx': 3,
-      'src/features/users/UserMgmtView.tsx': 1,
       'src/features/vacations/VacationsView.tsx': 2,
     },
     falsch: [],

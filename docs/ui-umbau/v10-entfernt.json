@@ -763,5 +763,127 @@
     "text": "Heute im Dienst{…}",
     "seit": "2026-11-29",
     "grund": "Paket 19: dasselbe Blatt; die Zahl dahinter kommt aus `Card.anzahl` und liest sich gleich („Heute im Dienst (3)“)."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Austrittsdatum (letzter Arbeitstag)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum (im Betrieb seit)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "beschriftung",
+    "text": "Saldo-Startdatum (ab hier rechnet das Zeitkonto)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "blatt",
+    "text": "Arbeitszeit und Urlaub",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-T8): die Werte standen an drei Stellen. Wochenstunden, Arbeitstage und Urlaubstage stehen jetzt einmal im Reiter „Arbeitszeit und Urlaub“, Blatt „Arbeitszeit und Anspruch ab einem Tag“."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "blatt",
+    "text": "Startwerte des Zeitkontos",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-T8): die Werte standen an drei Stellen. Saldo-Startdatum, Start-Saldo und Resturlaub stehen weiter im Reiter „Arbeitszeit und Urlaub“, Blatt „Zeitkonto-Einstellungen“."
+  },
+  {
+    "datei": "src/features/users/BenutzerakteView.tsx",
+    "art": "verweis",
+    "text": "Mitarbeiterübersicht öffnen →",
+    "ziel": "/accounting",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: derselbe Verweis; den Pfeil zeichnet der Baustein statt eines Zeichens im Text (woerter.md)."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "blatt",
+    "text": "Geburtsdatum",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "knopf",
+    "text": "Geburtsdatum bearbeiten",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx. Der Name für die Vorlesehilfe ist gleich geblieben."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "knopf",
+    "text": "Speichern",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/GeburtsdatumKarte.tsx",
+    "art": "beschriftung",
+    "text": "Geburtsdatum",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-I11): Zeile im Blatt „Beschäftigung“ statt eines eigenen Blatts; dieselbe Bedienung steht in GeburtsdatumZeile.tsx."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum (im Betrieb seit)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Eintrittsdatum|Saldo-Startdatum (ab hier rechnet das Zeitkonto)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "beschriftung",
+    "text": "Geburtsdatum|Geburtsdatum (für den Jugendschutz)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D4-A7): dasselbe Feld; der Zusatz in Klammern steht jetzt als Hinweis darunter, damit zwei Felder nebeneinander auf einer Linie stehen."
+  },
+  {
+    "datei": "src/features/users/UserMgmtView.tsx",
+    "art": "blatt",
+    "text": "Benutzer|Benutzer ({…})",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dasselbe Blatt; die Zahl dahinter kommt aus `Card.anzahl` und liest sich gleich („Benutzer (12)“)."
+  },
+  {
+    "datei": "src/features/users/ArbeitszeitVerlaufKarte.tsx",
+    "art": "hinweis",
+    "text": "{…} Tage",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dieselbe Angabe über `tageWort` in Plex Mono („25 Tage“)."
+  },
+  {
+    "datei": "src/features/users/ArbeitszeitVerlaufKarte.tsx",
+    "art": "hinweis",
+    "text": "{…} Tage",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dieselbe Angabe über `tageWort` in Plex Mono („25 Tage“) — die zweite Stelle (Verlauf je Urlaubsjahr)."
   }
 ]

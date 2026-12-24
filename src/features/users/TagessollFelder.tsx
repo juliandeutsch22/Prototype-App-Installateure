@@ -1,6 +1,7 @@
 import { InputField } from '@/components/Field';
 import { WEEKDAYS, zahlOderVorgabe, type BenutzerEntwurf } from './benutzerEntwurf';
-import { zahlOder } from '@/lib/zahl';
+import { zahlAlsText, zahlOder } from '@/lib/zahl';
+import { fmtStunden } from '@/lib/time';
 import { DEFAULT_WEEKLY_HOURS } from '@/lib/db/benutzerVorgaben';
 import Schalter from '@/components/Schalter';
 
@@ -24,7 +25,7 @@ export default function TagessollFelder({
   const gleichmaessig = () => {
     const woche = zahlOderVorgabe(form.weeklyTargetHours, DEFAULT_WEEKLY_HOURS);
     const je = tage.length ? Math.round((woche / tage.length) * 100) / 100 : 0;
-    return String(je).replace('.', ',');
+    return zahlAlsText(je);
   };
   const summe = tage.reduce(
     (s, d) => s + zahlOder(form.tagessoll[String(d.value)] ?? '', 0),
@@ -54,7 +55,7 @@ export default function TagessollFelder({
                 key={d.value}
                 id={`tagessoll-${d.value}`}
                 label={`${d.label} (Std.)`}
-                inputMode="decimal"
+                tastatur="komma"
                 value={form.tagessoll[String(d.value)] ?? ''}
                 onChange={(e) =>
                   setForm({
@@ -66,7 +67,7 @@ export default function TagessollFelder({
             ))}
           </div>
           <p className="mt-1 text-meta text-ink-muted">
-            Wochenstunden aus der Summe: {String(Math.round(summe * 100) / 100).replace('.', ',')} Std.
+            Wochenstunden aus der Summe: {fmtStunden(summe)} Std.
           </p>
         </>
       )}
