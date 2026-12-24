@@ -76,7 +76,7 @@ describe('Rüstliste abhaken', () => {
     */
     render(<RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} />);
     expect(screen.queryByText(/Der Haken bucht/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Was bedeutet den Haken?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Was bedeutet der Haken?' }));
     expect(screen.getByText(/Der Haken bucht Lagermaterial vom Bestand ab/)).toBeInTheDocument();
   });
 

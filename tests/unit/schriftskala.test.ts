@@ -98,7 +98,7 @@ describe('E97 Schriftskala', () => {
   });
 
   it('die Ausnahmen sind wirklich größer als der Inhalt oder Navigation — keine Zwischenstufe versteckt sich dort', () => {
-    const rem = (w: string) => (w.endsWith('rem') ? parseFloat(w) : NaN);
+    const rem = (w: string) => (/^[\d.]+rem(\s*!important)?$/.test(w) ? parseFloat(w) : NaN);
     for (const g of schriftgroessen().filter((x) => !x.wert.startsWith('var(--groesse-'))) {
       const grund = Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1];
       if (grund === 'Navigation' || grund === 'Kürzel' || grund === 'Zeichen') continue;

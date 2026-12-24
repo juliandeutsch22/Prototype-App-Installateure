@@ -37,7 +37,6 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
     for (const datei of [
       'src/components/MonthCalendar.tsx',
       'src/features/assignments/Einsatzplanung.tsx',
-      'src/features/assignments/TeamWoche.tsx',
       'src/features/assignments/MonatsVorschau.tsx',
       'src/features/accounting/AccountingView.tsx',
     ]) {
@@ -46,10 +45,15 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       expect(q, datei).toContain('<Icon name="weiter" size={22} />');
       expect(q, datei).not.toMatch(/^\s*[‹›]\s*$/m);
     }
+    // Die Team-Woche nimmt denselben Kopf wie der Kalender (Paket 14) — ihre Pfeile stehen dort.
+    expect(quelle('src/features/assignments/TeamWoche.tsx')).toMatch(/<KalenderKopf\s/);
+    expect(quelle('src/features/assignments/TeamWoche.tsx')).not.toMatch(/^\s*[‹›]\s*$/m);
   });
 
   it('zurück zu heute ist der Petrol-Kreis mit dem Kalender, in Planung und Team-Woche gleich', () => {
-    for (const datei of ['src/features/assignments/Einsatzplanung.tsx', 'src/features/assignments/TeamWoche.tsx']) {
+    // Team-Woche und Einsatzplan haben ihn aus `KalenderKopf` (Paket 14).
+    expect(quelle('src/features/assignments/TeamWoche.tsx')).toMatch(/onHeute=\{/);
+    for (const datei of ['src/features/assignments/Einsatzplanung.tsx', 'src/components/MonthCalendar.tsx']) {
       const q = quelle(datei);
       expect(q, datei).toMatch(/<IconButton\s+rund\s+className="planung-heute"/);
       expect(q, datei).toContain('<Icon name="heute" size={20} />');
@@ -96,7 +100,6 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       ['src/features/settings/BasiszinsVerlauf.tsx', 'LoeschenKnopf', />\s*Entfernen\s*<\/Button>/],
       ['src/features/plattform/BasiszinsZentral.tsx', 'LoeschenKnopf', />\s*Entfernen\s*<\/Button>/],
       ['src/features/accounting/ArbeitszeitGrenzenKarte.tsx', 'BearbeitenKnopf', />\s*Ändern\s*<\/button>/],
-      ['src/features/worksheets/Schrittfolge.tsx', 'BearbeitenKnopf', />\s*Ändern\s*<\/Button>/],
       ['src/components/DokumentAblage.tsx', 'LoeschenKnopf', />\s*Entfernen\s*<\/Button>/],
       ['src/features/time/ArbeitstagKarte.tsx', 'LoeschenKnopf', />Verwerfen …<\/Button>/],
     ];
@@ -105,6 +108,10 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       expect(q, `${datei}: ${knopf}`).toContain(`<${knopf}`);
       expect(q, `${datei}: alter Wortknopf`).not.toMatch(alt);
     }
+    // Die Zusammenfassung des Scheins braucht gar keinen Knopf mehr: die ganze Zeile führt hin (D1-A14).
+    const schein = quelle('src/features/worksheets/Schrittfolge.tsx');
+    expect(schein).toContain('onOeffnen={() => onAendern(z.schritt, z.name)}');
+    expect(schein).not.toMatch(/<(Button|BearbeitenKnopf)\b/);
   });
 
   it('gleich geblieben: das Wort bleibt, wo eine Entscheidung Folgen hat oder es die Hauptaktion ist', () => {

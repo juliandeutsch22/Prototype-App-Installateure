@@ -1692,7 +1692,7 @@ describe('Mitarbeiteruebersicht — freie Zeitfelder (M06b)', () => {
     const f = fenster();
     expect(within(f).getByTestId('zeitfelder-offen')).toHaveTextContent('Freie Angaben: 1 fehlt');
     expect(within(f).getByText('Auftragsnummer HV: HV-4711')).toBeInTheDocument();
-    expect(within(f).getByText('fehlt: Auftragsnummer HV')).toBeInTheDocument();
+    expect(within(f).getByText('Fehlt: Auftragsnummer HV')).toBeInTheDocument();
     const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     csvGeladen.mockClear();
     await nutzer.click(handlung({ name: 'Monat als CSV' }, f));

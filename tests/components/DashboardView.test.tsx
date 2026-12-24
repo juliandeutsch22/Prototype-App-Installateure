@@ -457,7 +457,7 @@ describe('Startseite — Monteur', () => {
     zeichne();
     const knopf = await screen.findByRole('link', { name: /Wie zuletzt buchen/ });
     expect(knopf).toHaveAttribute('href', '/time');
-    expect(knopf).toHaveTextContent('07:00–16:00 · 30 min Pause · 08:30 Std');
+    expect(knopf).toHaveTextContent('07:00–16:00 30 min Pause08:30 Std');
   });
 
   /*
@@ -908,7 +908,7 @@ describe('Startseite — was der Monteur heute mitnehmen soll', () => {
     zeichne();
     await screen.findByText('Teil 0');
     expect(screen.queryByText('Teil 3')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'und 2 weitere →' }));
+    await userEvent.click(screen.getByRole('button', { name: 'und 2 weitere' }));
     expect(screen.getByText('Teil 3')).toBeInTheDocument();
   });
 

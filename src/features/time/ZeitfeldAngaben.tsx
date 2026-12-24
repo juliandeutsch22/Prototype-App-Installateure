@@ -4,8 +4,8 @@ import { angabenText, type ZeitfeldAnzeige, type ZeitfeldWert } from '@/lib/zeit
 
 /**
  * DIE FREIEN ANGABEN EINER BUCHUNG ALS TEXT (M06b) — in „Meine Einträge“ und
- * im Tagesnachweis der Mitarbeiterübersicht: „Kostenstelle: Wien ·
- * Kilometer: 12 km“, dazu was offen ist. „Nachpflege“ (Pflicht beim Buchen,
+ * im Tagesnachweis der Mitarbeiterübersicht: zwei Angaben je Zeile, dazu was
+ * offen ist. „Nachpflege“ (Pflicht beim Buchen,
  * ohne Wert — eine vorgemerkte Buchung mit älterer Fassung) ist eine
  * Warnung; „Fehlt“ (ergänzt das Büro) ist offen, kein Fehler.
  */

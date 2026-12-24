@@ -164,7 +164,7 @@ export default function RuestlisteAbhaken({
       <p className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <span className="flex items-center">
           <span className="section-label">Material</span>
-          {abhakbar && !inHilfe && <InfoHint about="den Haken">{HAKEN_REGEL}</InfoHint>}
+          {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
         </span>
         <span className="text-meta text-ink-muted">
           {offen === 0 ? 'Alles eingeladen' : `noch ${offen} von ${positionen.length}`}

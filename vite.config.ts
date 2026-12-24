@@ -664,6 +664,12 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     fast jede Ansicht liest Personen, und als eigene Datei holte jede eine mehr.
   */
   if (/\/src\/lib\/db\/(pg\/)?users\.ts$/.test(id)) return 'gemeinsam';
+  /*
+    DIE BEGLEITZEILE UND DIE TABLET-FRAGE EBENSO (Paket 14): wenige Zeilen, die
+    fast jede Ansicht einbindet. Als eigene Dateien holte die Startseite eine
+    mehr, als das Budget erlaubt.
+  */
+  if (/\/src\/(components\/Angaben\.tsx|lib\/useAbTablet\.ts)$/.test(id)) return 'gemeinsam';
   return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
 }
 
