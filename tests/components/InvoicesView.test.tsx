@@ -4154,6 +4154,19 @@ describe('Pauschalbaustelle', () => {
     expect(screen.queryByDisplayValue(/Facharbeiter/)).toBeNull();
   });
 
+  it.each(['Pauschal', 'Einheitspreis'] as const)('%s schon verrechnet: der Hinweis nennt nur Wege, die es gibt', async (art) => {
+    PROJEKT.billingMode = art;
+    angebote = [ANGEBOT];
+    derBaustelle = [{ id: 'r1', invoiceNumber: 'RE-2026-1002', projectNumber: '2026-042', paymentStatus: 'Offen' } as Invoice & { id: string }];
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    const satz = await screen.findByText(/ist mit RE-2026-1002 bereits verrechnet/);
+    expect(satz).toHaveTextContent('wer die Baustelle in der Akte auf „Regie“ stellt — oder RE-2026-1002 stornieren und neu ausstellen.');
+    expect(satz).not.toHaveTextContent('nach Vereinbarung');
+  });
+
   it('bietet die Pauschale nicht ein zweites Mal an', async () => {
     PROJEKT.billingMode = 'Pauschal';
     angebote = [ANGEBOT];
@@ -6585,7 +6598,7 @@ describe('Stornieren und neu ausstellen (V6/F4)', () => {
     await screen.findByText('Ersetzt RE-2026-0040.');
     await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
     await userEvent.click(await waitFor(() => handlung({ name: 'Auf RE-2026-1099 umbuchen' })));
-    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
   });
 
   // Bleibt gleich: verworfen, ist die neue Rechnung kein Ersatz mehr — die alte bleibt.
@@ -6631,8 +6644,33 @@ describe('Guthaben umbuchen (V7)', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Auf Rechnung'), 'o');
     expect(screen.getByLabelText('Betrag')).toHaveValue('200,00');
     await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
-    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('s', 'o', 200));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('s', 'o', 200, expect.any(String)));
     expect(createZahlung).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ betrag: -200 }));
+  });
+
+  it('V1: nach einer verlorenen Antwort trägt der zweite Klick dieselbe Kennung — die nächste Umbuchung eine neue', async () => {
+    rechnungen = [STORNIERT, OFFENE];
+    offene = [OFFENE];
+    zeige();
+    await rechnungOeffnen('RE-2026-1500');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Guthaben zurückzahlen …' })));
+    const umbuchenKlick = async () => {
+      await userEvent.selectOptions(await screen.findByLabelText('Auf Rechnung'), 'o');
+      await userEvent.clear(screen.getByLabelText('Betrag'));
+      await userEvent.type(screen.getByLabelText('Betrag'), '50');
+      await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
+    };
+    umbuchen.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await umbuchenKlick();
+    expect(await screen.findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
+    await waitFor(() => expect(screen.getByLabelText('Auf Rechnung')).toHaveValue(''));
+    await umbuchenKlick();
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledTimes(3));
+    const [erste, zweite, dritte] = umbuchen.mock.calls.map((a) => a[3]);
+    expect(erste).toEqual(expect.any(String));
+    expect(zweite).toBe(erste);
+    expect(dritte).not.toBe(erste);
   });
 
   it('ohne offene Rechnung des Kunden: sagt es, statt eine fremde anzubieten', async () => {
@@ -7137,6 +7175,65 @@ describe('Zahlungsdialog (Paket 15)', () => {
     expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: 1200, invoiceId: 'g', art: 'Überweisung' });
   });
 
+  const versuche = () => createZahlung.mock.calls.map((a) => (a[1] as { versuch?: string[] }).versuch);
+
+  it('G1: ging die Antwort verloren, schickt der zweite Klick dieselbe Kennung — die nächste Zahlung eine neue', async () => {
+    const d = await oeffnen();
+    createZahlung.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(within(d).getByLabelText(/^Betrag/)).toHaveValue(''));
+    // Eine zweite echte Zahlung gleicher Höhe am selben Tag.
+    await userEvent.type(within(d).getByLabelText(/^Betrag/), '1200');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(3));
+    const [erster, zweiter, dritter] = versuche();
+    expect(erster).toHaveLength(3);
+    expect(zweiter).toEqual(erster);
+    expect(dritter!.some((k) => erster!.includes(k))).toBe(false);
+  });
+
+  it('G1: ist gebucht, aber die Liste lädt nicht, bleibt die Kennung für den nächsten Klick', async () => {
+    const d = await oeffnen();
+    await within(d).findByText(/noch nichts eingegangen/);
+    listZahlungen.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(2));
+    expect(versuche()[0]).toHaveLength(3);
+    expect(versuche()[1]).toEqual(versuche()[0]);
+  });
+
+  it('G1: kam der vorige Versuch mit anderem Betrag an, steht er in der Liste — erst der nächste Klick bucht neu', async () => {
+    const d = await oeffnen();
+    createZahlung.mockRejectedValueOnce(Object.assign(new Error('Die vorige Eingabe ist doch angekommen: € 700,00'), { code: 'SL409' }));
+    bisherigeZahlungen = [eingang(700)];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/doch angekommen: € 700,00/)).toBeInTheDocument();
+    expect(await within(d).findByText('€ 700,00')).toBeInTheDocument();
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '500');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(2));
+    expect(versuche()[1]![0]).not.toBe(versuche()[0]![0]);
+  });
+
+  it('V2: der offene Haftrücklass folgt den Eingängen im Fenster, nicht dem Stand beim Öffnen', async () => {
+    const d = await oeffnen({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2029-08-01' });
+    const satz = () => within(d).queryByText(/^Davon Haftrücklass/);
+    // Gleich geblieben: solange nichts eingegangen ist, steht der ganze Rücklass da.
+    expect(satz()).toHaveTextContent('Davon Haftrücklass € 60,00, fällig am 01.08.2029.');
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '1170');
+    bisherigeZahlungen = [eingang(1170)];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(satz()).toHaveTextContent('Davon Haftrücklass € 30,00'));
+  });
+
   it('die Rückfrage „mehr als offen“ beantwortet kein zweites Enter', async () => {
     const d = await oeffnen();
     const betrag = within(d).getByLabelText(/^Betrag/);
@@ -7174,6 +7271,25 @@ describe('Zahlungsdialog (Paket 15)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
     await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
     expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -300 });
+  });
+
+  it('G5: nach einer Rücklastschrift sagt das Fenster, dass der Skonto noch abgezogen ist — gebucht wird dafür nichts', async () => {
+    const satz = (d: HTMLElement) => within(d).queryByText(/Der Skonto von € 24,00 bleibt abgezogen/);
+    const skonto = eingang(24, { id: 's', art: 'Skonto' });
+    bisherigeZahlungen = [eingang(1176), skonto];
+    // Die Liste zeigt nur Offenes; der Skonto kam nach ihrem Laden dazu — im Fenster gelten die Einträge.
+    const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 1176 });
+    const schalter = await within(d).findByRole('switch', { name: /Rücklastschrift/ });
+    // Gleich geblieben: bezahlt mit Skonto, nichts zurückgeholt — kein Satz.
+    expect(satz(d)).toBeNull();
+    await userEvent.click(schalter);
+    expect(satz(d)).toBeInTheDocument();
+    bisherigeZahlungen = [eingang(1176), skonto, eingang(-1176, { id: 'r' })];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -1176 });
+    await waitFor(() => expect(within(d).getByText('Offen').parentElement).toHaveTextContent(/1\s176,00/));
+    expect(satz(d)).toBeInTheDocument();
   });
 
   it('… samt dem Anteil, der dabei auf Mahnspesen und Zinsen ging', async () => {

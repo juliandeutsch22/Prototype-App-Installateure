@@ -523,7 +523,7 @@ export default function InvoicesView() {
   const [umbuchungLaeuft, setUmbuchungLaeuft] = useState(false);
   /** Nach „Stornieren und neu ausstellen“: das Guthaben der alten gleich auf die neue umbuchen (V6 + V7). */
   const [umbuchungAngebot, setUmbuchungAngebot] = useState<{
-    vonId: string; vonNummer: string; aufId: string; aufNummer: string; betrag: number;
+    vonId: string; vonNummer: string; aufId: string; aufNummer: string; betrag: number; versuch: string;
   } | null>(null);
   const [zFehler, setZFehler] = useState<string | null>(null);
   /*
@@ -1284,6 +1284,18 @@ export default function InvoicesView() {
     return { offen: cent(offen), ueberfaellig: cent(ueberfaellig), bezahlt: cent(bezahlt) };
   }, [invoices, offeneRechnungen]);
 
+  /*
+    DIE KENNUNGEN DIESER EINGABE (Dezember 2026, G1). Geht die Antwort
+    verloren, ist die Zahlung womöglich trotzdem gebucht; der zweite Klick
+    schickt dieselben Kennungen, und die Datenschicht bucht nichts doppelt —
+    ebenso beim Umbuchen eines Guthabens (V1).
+    Neue gibt es erst, wenn die Liste die Zahlung zeigt.
+  */
+  const zahlungsVersuch = useRef({ rechnung: '', kennungen: [] as string[] });
+  const neuerZahlungsVersuch = (rechnung: string) => {
+    zahlungsVersuch.current = { rechnung, kennungen: Array.from({ length: 3 }, () => crypto.randomUUID()) };
+  };
+
   /**
    * Den Zahlungsdialog öffnen.
    *
@@ -1293,6 +1305,7 @@ export default function InvoicesView() {
    * diesen Dialog gibt, die mühsamste Eingabe darin.
    */
   const zahlungOeffnen = async (inv: Invoice & { id: string }) => {
+    if (zahlungsVersuch.current.rechnung !== inv.id) neuerZahlungsVersuch(inv.id);
     setZahlungFuer(inv);
     setZahlungen(null);
     setZFehler(null);
@@ -1335,7 +1348,10 @@ export default function InvoicesView() {
       setZBetrag(vorschlag > 0 ? preisAlsText(cent(vorschlag)) : '');
     }
     try {
-      setZahlungen(await listZahlungen(inv.companyId, inv.id));
+      const bisher = await listZahlungen(inv.companyId, inv.id);
+      setZahlungen(bisher);
+      const kennung = zahlungsVersuch.current.kennungen[0];
+      if (bisher.some((z) => z.id === kennung || z.umbuchung === kennung)) neuerZahlungsVersuch(inv.id);
     } catch {
       /*
         HIER IST STILLE FALSCH. Eine leere Liste sähe aus wie „keine Zahlung
@@ -1470,17 +1486,28 @@ export default function InvoicesView() {
       hinweis: zHinweis.trim() || undefined,
       erfasstVon: user.uid,
       erfasstVonName: user.name,
+      versuch: zahlungsVersuch.current.kennungen,
     };
-    if (mahnTeil !== 0) {
-      await createZahlungAufgeteilt(zahlungFuer.companyId, zahlung, {
-        mahnkosten: mahnTeil, ...(zSkonto && skontoAngebot ? { skonto: skontoAngebot } : {}),
-      });
-    } else if (zSkonto && skontoAngebot) {
-      await createZahlungMitSkonto(zahlungFuer.companyId, zahlung, skontoAngebot);
-    } else {
-      await createZahlung(zahlungFuer.companyId, zahlung);
+    try {
+      if (mahnTeil !== 0) {
+        await createZahlungAufgeteilt(zahlungFuer.companyId, zahlung, {
+          mahnkosten: mahnTeil, ...(zSkonto && skontoAngebot ? { skonto: skontoAngebot } : {}),
+        });
+      } else if (zSkonto && skontoAngebot) {
+        await createZahlungMitSkonto(zahlungFuer.companyId, zahlung, skontoAngebot);
+      } else {
+        await createZahlung(zahlungFuer.companyId, zahlung);
+      }
+    } catch (e) {
+      // Der vorige Versuch ist doch angekommen, mit anderen Angaben: erst zeigen, dann entscheidet der Mensch.
+      if ((e as { code?: string }).code === 'SL409') {
+        setZahlungen(await listZahlungen(zahlungFuer.companyId, zahlungFuer.id));
+        neuerZahlungsVersuch(zahlungFuer.id);
+      }
+      throw e;
     }
     const neueZahlungen = await listZahlungen(zahlungFuer.companyId, zahlungFuer.id);
+    neuerZahlungsVersuch(zahlungFuer.id);
     setZahlungen(neueZahlungen);
     setZBetrag('');
     setZHinweis('');
@@ -1955,9 +1982,11 @@ export default function InvoicesView() {
         if (schon) {
           setPreview(null);
           setHinweis(
-            einheitspreis
-              ? `Einheitspreisbaustelle: die Leistung ist mit ${schon} bereits verrechnet. Ein weiteres Aufmaß geht als eigene Rechnung nach Vereinbarung — oder wer die Baustelle in der Akte auf „Regie“ stellt.`
-              : `Pauschalbaustelle: die Pauschale ist mit ${schon} bereits verrechnet. Stunden und Material danach sind darin enthalten. Mehrarbeit außerhalb des Angebots verrechnet, wer die Baustelle in der Akte auf „Regie“ stellt — oder als eigene Rechnung nach Vereinbarung.`,
+            // Derselbe Weg, den die Datenbank beim Ausstellen nennt: „eigene Rechnung nach Vereinbarung“ gab es nicht (Dezember 2026).
+            (einheitspreis
+              ? `Einheitspreisbaustelle: die Leistung ist mit ${schon} bereits verrechnet.`
+              : `Pauschalbaustelle: die Pauschale ist mit ${schon} bereits verrechnet. Stunden und Material danach sind darin enthalten.`)
+            + ` Mehrarbeit außerhalb des Angebots verrechnet, wer die Baustelle in der Akte auf „Regie“ stellt — oder ${schon} stornieren und neu ausstellen.`,
           );
           return;
         }
@@ -2621,7 +2650,7 @@ export default function InvoicesView() {
       if (ersetzt && schonBezahlt > 0) {
         setUmbuchungAngebot({
           vonId: ersetzt.id, vonNummer: ersetzt.invoiceNumber, aufId: neueId, aufNummer: reserved,
-          betrag: cent(Math.min(schonBezahlt, summen.totalBrutto)),
+          betrag: cent(Math.min(schonBezahlt, summen.totalBrutto)), versuch: crypto.randomUUID(),
         });
       }
       /*
@@ -4045,7 +4074,7 @@ export default function InvoicesView() {
             const a = umbuchungAngebot;
             setUmbuchungLaeuft(true);
             try {
-              await guthabenUmbuchen(a.vonId, a.aufId, a.betrag);
+              await guthabenUmbuchen(a.vonId, a.aufId, a.betrag, a.versuch);
               setUmbuchungAngebot(null);
               toast.success(`Guthaben auf ${a.aufNummer} umgebucht`);
               offeneNeuLaden();
@@ -5852,6 +5881,8 @@ export default function InvoicesView() {
         invoices={invoices}
         offeneRechnungen={offeneRechnungen}
         offeneNeuLaden={offeneNeuLaden}
+        zahlungsVersuch={zahlungsVersuch}
+        neuerZahlungsVersuch={neuerZahlungsVersuch}
         umbuchungZiel={umbuchungZiel}
         setUmbuchungZiel={setUmbuchungZiel}
         umbuchungBetrag={umbuchungBetrag}

@@ -721,6 +721,47 @@ describe('Einen Entwurf bearbeiten', () => {
       .toEqual([true, false]);
   });
 
+  /*
+    DEZEMBER 2026, G3: zwei bearbeiten denselben Entwurf. Die Datenbank lehnt
+    das Speichern auf überholtem Stand ab (`angebotStand.test.ts`); hier geht
+    es darum, dass die Maske fragt und nichts verliert.
+  */
+  describe('G3: der Entwurf wurde inzwischen anderswo geändert', () => {
+    async function konflikt() {
+      entwurf(true);
+      const q = angebote.find((a) => a.id === 'q2') as { updatedAt?: number };
+      q.updatedAt = 111;
+      zeichne();
+      await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+      await userEvent.type(screen.getByLabelText('Anmerkungen'), ' neu');
+      updateQuote.mockRejectedValueOnce(Object.assign(new Error('Angebot AN-2026-0008 wurde inzwischen anderswo geändert.'), { code: 'SL409' }));
+      getQuote.mockResolvedValueOnce({ ...q, notes: 'Fremde Anmerkung', updatedAt: 222 } as never);
+      await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+      expect(await screen.findByText(/wurde anderswo geändert, während es hier offen war/)).toBeInTheDocument();
+      expect(updateQuote.mock.calls[0][1]).toMatchObject({ stand: 111 });
+      expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Steigleitung neu');
+      expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeDisabled();
+    }
+
+    it('„Übernehmen“ holt den gespeicherten Stand ins Formular', async () => {
+      await konflikt();
+      await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+      await vi.waitFor(() => expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Fremde Anmerkung'));
+      expect(screen.queryByText(/wurde anderswo geändert/)).toBeNull();
+      expect(updateQuote).toHaveBeenCalledTimes(1);
+    });
+
+    it('„Meine Eingabe behalten“ lässt das Formular stehen und speichert erst auf den nächsten Klick — auf dem neuen Stand', async () => {
+      await konflikt();
+      await userEvent.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeEnabled());
+      expect(updateQuote).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+      await vi.waitFor(() => expect(updateQuote).toHaveBeenCalledTimes(2));
+      expect(updateQuote.mock.calls[1][1]).toMatchObject({ notes: 'Steigleitung neu', stand: 222 });
+    });
+  });
+
   it('zählt einen angehakten Entwurf von früher bei einer Pauschale nicht und speichert ihn ohne Haken (G24)', async () => {
     angebote.push({
       id: 'q3', companyId: 'perl', quoteNumber: 'AN-2026-0009', customerId: 'k1', customerName: 'Gemeinde Neudorf',

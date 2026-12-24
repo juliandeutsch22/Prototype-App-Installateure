@@ -317,12 +317,16 @@ export type NewQuote = Omit<Quote, 'id' | 'companyId' | 'createdAt' | 'projectId
 /**
  * Was beim Ändern mitgeschickt wird. Die Baustelle eines Nachtrags (A3)
  * lässt sich ausdrücklich lösen (`null`); weggelassen bleibt sie.
+ *
+ * `stand` ist das `updatedAt`, auf dem die Eingabe beruht (Dezember 2026,
+ * G3): hat inzwischen jemand anderer gespeichert, lehnt die Datenbank mit
+ * `SL409` ab. Ohne ihn — ein bloßer Statuswechsel — wird nicht verglichen.
  */
-export type AngebotAenderung = Partial<Omit<NewQuote, 'projectNumber'>> & { projectNumber?: string | null };
+export type AngebotAenderung = Partial<Omit<NewQuote, 'projectNumber'>> & { projectNumber?: string | null; stand?: number };
 
 /** Der Aufruf der Datenbankfunktion — eine Stelle für Anlegen und Ändern. */
 async function speichern(id: string | null, daten: AngebotAenderung): Promise<string> {
-  const { positions, discount, ...kopf } = daten;
+  const { positions, discount, stand, ...kopf } = daten;
   const zeile: Record<string, unknown> = objektAlsZeile(ANGEBOTE, kopf);
   /*
     Der Rabatt geht nur mit, wenn er auch mitgeschickt wurde. `discount: null`
@@ -340,8 +344,9 @@ async function speichern(id: string | null, daten: AngebotAenderung): Promise<st
     p_id: id,
     p_kopf: zeile,
     p_positionen: positions ? positions.map((p) => objektAlsZeile(POSITIONEN, p)) : null,
+    ...(stand ? { p_stand: new Date(stand).toISOString() } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return String(data);
 }
 

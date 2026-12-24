@@ -348,13 +348,13 @@ function anrechnen(stand: Map<string, Stand>, teile: Teil[]): void {
  *
  * @param rechnungen offene Rechnungen und die, deren Nummer im Text steht
  * @param erfasst die schon erfassten Eingänge im Zeitraum (doppelte erkennen)
- * @param verbucht Kennungen, die schon verbucht sind (dieselbe Bewegung)
+ * @param verbucht Kennungen, die schon verbucht sind (dieselbe Bewegung) — mit dem Rest, der dabei ohne Rechnung blieb
  */
 export function abgleichen(
   eingaenge: { buchung: BankBuchung; kennung: string }[],
   rechnungen: AbgleichRechnung[],
   erfasst: ErfassterEingang[] = [],
-  verbucht: ReadonlySet<string> = new Set(),
+  verbucht: ReadonlyMap<string, { rest?: number }> = new Map(),
 ): Vorschlag[] {
   const stand = new Map(rechnungen.map((r) => [r.id, { ...r }]));
   const reihenfolge = eingaenge
@@ -368,8 +368,24 @@ export function abgleichen(
       if (v.stufe !== 'erledigt') anrechnen(stand, v.teile);
     };
 
-    if (verbucht.has(kennung)) {
-      fertig({ stufe: 'erledigt', teile: [], grund: 'Diese Bewegung ist schon verbucht.', hinweise: [] });
+    const schon = verbucht.get(kennung);
+    if (schon) {
+      /*
+        DER REST BLEIBT SICHTBAR (Dezember 2026, G6): von 1.000 € nur 600 €
+        zugeordnet, und die übrigen 400 € standen nirgends mehr. Verbucht wird
+        die Bewegung nicht noch einmal; den Rest erfasst man an der Rechnung.
+        Steht dort schon ein Eingang über genau den Rest vom selben Tag, ist
+        nichts mehr zu tun.
+      */
+      const rest = schon.rest ?? 0;
+      const vonHand = erfasst.some((z) => z.datum === b.buchungstag && cent(z.betrag) === cent(b.ausgang ? -rest : rest));
+      fertig({
+        stufe: 'erledigt', teile: [],
+        grund: rest > 0 && !vonHand
+          ? `Verbucht sind ${euro(cent(b.betrag - rest))}; ${euro(rest)} sind keiner Rechnung zugeordnet — bei Bedarf an der Rechnung von Hand erfassen.`
+          : 'Diese Bewegung ist schon verbucht.',
+        hinweise: [],
+      });
       continue;
     }
 

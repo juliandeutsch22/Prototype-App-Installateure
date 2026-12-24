@@ -192,6 +192,18 @@ describe('Kontoauszug verbuchen (F13)', () => {
     expect((await kontoauszugVerbuchen([p]))[0].ergebnis).toBe('gebucht');
   });
 
+  it('G6: vom teilweise zugeordneten Eingang bleibt der Rest sichtbar — Skonto zählt nicht als Geld', async () => {
+    const [a, b] = [await rechnung(), await rechnung({ skontoProzent: 2, skontoBis: heute() })];
+    const teilweise = { ...posten(a.id, 600), betrag: 1000 };
+    const ganz = posten(b.id, 1176, { skonto: 24 });
+    const mitMahnkosten = { ...posten(a.id, 100), betrag: 100 };
+    await kontoauszugVerbuchen([teilweise, ganz, mitMahnkosten]);
+    const stand = await kontoauszugSchonVerbucht([teilweise.kennung, ganz.kennung, mitMahnkosten.kennung]);
+    expect([teilweise, ganz, mitMahnkosten].map((p) => stand.get(p.kennung)?.rest ?? 0)).toEqual([400, 0, 0]);
+    // Die Sperre bleibt: dieselbe Bewegung geht nicht noch einmal.
+    expect(await kontoauszugVerbuchen([teilweise])).toEqual([{ kennung: teilweise.kennung, ergebnis: 'schon_verbucht' }]);
+  });
+
   it('Abbuchung: die Rückzahlung eines Guthabens wird ein negativer Eingang — höchstens das Guthaben, nur einmal', async () => {
     const r = await rechnung();
     await kontoauszugVerbuchen([posten(r.id, 1250)]);
@@ -210,6 +222,8 @@ describe('Kontoauszug verbuchen (F13)', () => {
     expect(data).toEqual([expect.objectContaining({ betrag: -50, art: 'Überweisung', hinweis: 'Kontoauszug: Rückzahlung an Huber' })]);
     // Dieselbe Datei noch einmal: „schon verbucht“, nicht „kein Guthaben mehr“.
     expect(await kontoauszugVerbuchen([p])).toEqual([{ kennung: p.kennung, ergebnis: 'schon_verbucht' }]);
+    // G6: die ganze Abbuchung ist zugeordnet — kein Rest.
+    expect((await kontoauszugSchonVerbucht([p.kennung])).get(p.kennung)?.rest).toBeUndefined();
   });
 
   it('Gegenprobe: eine Abbuchung bucht keinen Eingang, ein Eingang keine Rückzahlung', async () => {

@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
 import { deleteZahlung, guthabenUmbuchen, listZahlungen } from '@/lib/db/zahlungen';
 import type { WithId } from '@/lib/db/core';
@@ -65,6 +65,8 @@ export default function ZahlungFenster({
   invoices,
   offeneRechnungen,
   offeneNeuLaden,
+  zahlungsVersuch,
+  neuerZahlungsVersuch,
   umbuchungZiel,
   setUmbuchungZiel,
   umbuchungBetrag,
@@ -106,6 +108,9 @@ export default function ZahlungFenster({
   invoices: WithId<RechnungsKopf>[];
   offeneRechnungen: WithId<RechnungsKopf>[];
   offeneNeuLaden: () => void;
+  /** Die Kennungen dieser Eingabe — der zweite Versuch bucht damit nicht doppelt (G1, V1). */
+  zahlungsVersuch: MutableRefObject<{ kennungen: string[] }>;
+  neuerZahlungsVersuch: (rechnung: string) => void;
   umbuchungZiel: string;
   setUmbuchungZiel: (id: string) => void;
   umbuchungBetrag: string;
@@ -131,6 +136,16 @@ export default function ZahlungFenster({
     const mahnkosten = amTag.find((z) => z.art === 'Mahnkosten')?.betrag ?? 0;
     return tag ? { betrag: cent(rechnung + mahnkosten), mahnkosten } : null;
   })();
+  /*
+    DER SKONTO ÜBERLEBT DIE RÜCKLASTSCHRIFT (Dezember 2026, G5). Ob er dann
+    zurückgenommen gehört und in welchem Monat, entscheidet der Betrieb mit
+    seiner Steuerberatung — Senklot löscht ihn nicht. Es sagt nur, dass er
+    noch abgezogen ist; sonst mahnt der Betrieb den kleineren Betrag, ohne es
+    zu merken.
+  */
+  const skontoGebucht = cent((zahlungen ?? []).reduce((summe, z) => summe + (z.art === 'Skonto' ? z.betrag : 0), 0));
+  const skontoTrotzRueckbuchung = skontoGebucht > 0 && (istRueckbuchung || (!!zahlungsStand && zahlstand(zahlungsStand).rest > 0
+    && (zahlungen ?? []).some((z) => z.betrag < 0 && !z.umbuchung && z.art !== 'Mahnkosten')));
   return (
     <>
       {/*
@@ -277,6 +292,11 @@ export default function ZahlungFenster({
             />
           </div>
         )}
+        {zRichtung === 'eingang' && skontoTrotzRueckbuchung && (
+          <p className="mt-2 text-meta text-ink-muted">
+            Der Skonto von {euro(skontoGebucht)} bleibt abgezogen, bis sein Eintrag unten gelöscht wird.
+          </p>
+        )}
         {/*
           SENKLOT IST KEINE REGISTRIERKASSE. Bar und Karte sind Barumsätze
           (§ 131b BAO); den Beleg dafür erteilt die Kasse des Betriebs. Ohne
@@ -289,10 +309,11 @@ export default function ZahlungFenster({
             Senklot vermerkt nur die Zahlung.
           </p>
         )}
-        {zahlungFuer && zRichtung === 'eingang' && offenerRuecklass(zahlungFuer) > 0 && (
+        {/* Aus dem Stand im Fenster wie „Offen“ darüber (Dezember 2026, V2) — nicht aus dem vom Öffnen. */}
+        {zahlungsStand && zRichtung === 'eingang' && offenerRuecklass(zahlungsStand) > 0 && (
           <p className="mt-2 text-meta text-ink-muted">
-            Davon {zahlungFuer.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
-            {euro(offenerRuecklass(zahlungFuer))}, fällig am {datumAT(ruecklassFaelligAm(zahlungFuer) ?? '')}.
+            Davon {zahlungsStand.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
+            {euro(offenerRuecklass(zahlungsStand))}, fällig am {datumAT(ruecklassFaelligAm(zahlungsStand) ?? '')}.
           </p>
         )}
         {zahlungFuer?.skontoProzent && zahlungFuer.skontoBis && (
@@ -406,12 +427,21 @@ export default function ZahlungFenster({
                       setUmbuchungLaeuft(true);
                       setZFehler(null);
                       try {
-                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)));
+                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)),
+                          zahlungsVersuch.current.kennungen[0]);
                       } catch (e) {
+                        // Der vorige Versuch ist doch angekommen, mit anderen Angaben: zeigen, bevor neu umgebucht wird.
+                        if ((e as { code?: string }).code === 'SL409') {
+                          await listZahlungen(zahlungsStand.companyId, zahlungsStand.id).then((liste) => {
+                            setZahlungen(liste);
+                            neuerZahlungsVersuch(zahlungsStand.id);
+                          }, () => undefined);
+                        }
                         setZFehler(grundAus(e, 'Das Guthaben konnte nicht umgebucht werden.'));
                         setUmbuchungLaeuft(false);
                         return;
                       }
+                      neuerZahlungsVersuch(zahlungsStand.id);
                       setUmbuchungLaeuft(false);
                       setUmbuchungZiel('');
                       setUmbuchungBetrag('');

@@ -133,8 +133,21 @@ describe('Ein Eingang mit Rechnungsnummer', () => {
 
   it('schon verbucht (dieselbe Bewegung): erledigt', () => {
     const e = buchung(120, 'RE-2026-1001');
-    const [v] = abgleichen([e], [rechnung(1)], [], new Set([e.kennung]));
+    const [v] = abgleichen([e], [rechnung(1)], [], new Map([[e.kennung, {}]]));
     expect(v).toMatchObject({ stufe: 'erledigt', grund: 'Diese Bewegung ist schon verbucht.' });
+  });
+
+  it('G6: nur teilweise zugeordnet verbucht — der Rest steht an der Bewegung, verbucht wird sie nicht noch einmal', () => {
+    const e = buchung(1000, 'RE-2026-1001');
+    const schon = new Map([[e.kennung, { rest: 400 }]]);
+    const [v] = abgleichen([e], [rechnung(1)], [], schon);
+    expect(v).toMatchObject({ stufe: 'erledigt', teile: [] });
+    expect(v.grund).toMatch(/^Verbucht sind €\s600,00; €\s400,00 sind keiner Rechnung zugeordnet/);
+    // Der Rest ist inzwischen von Hand erfasst: nichts mehr zu tun. Ein Eingang vom Vortag zählt dafür nicht.
+    const [danach] = abgleichen([e], [rechnung(1)], [{ invoiceId: 'r2', datum: '2026-11-10', betrag: 400 }], schon);
+    expect(danach.grund).toBe('Diese Bewegung ist schon verbucht.');
+    const [vortag] = abgleichen([e], [rechnung(1)], [{ invoiceId: 'r2', datum: '2026-11-09', betrag: 400 }], schon);
+    expect(vortag.grund).toMatch(/keiner Rechnung zugeordnet/);
   });
 });
 
@@ -249,7 +262,7 @@ describe('Abbuchungen', () => {
     const [a] = abgleichen([ab(30, 'RE-2026-1001')], [ueberzahlt(1, 30)], [{ invoiceId: 'r1', datum: '2026-11-10', betrag: -30 }]);
     expect(a.stufe).toBe('erledigt');
     const e = ab(30, 'RE-2026-1001');
-    const [b] = abgleichen([e], [ueberzahlt(1, 30)], [], new Set([e.kennung]));
+    const [b] = abgleichen([e], [ueberzahlt(1, 30)], [], new Map([[e.kennung, {}]]));
     expect(b.stufe).toBe('erledigt');
   });
 
