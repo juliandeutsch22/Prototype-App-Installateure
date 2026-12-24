@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import {
   buchungskonten,
@@ -18,6 +18,7 @@ import PageHeader from '@/components/PageHeader';
 import { InputField } from '@/components/Field';
 import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
+import { grundAus } from '@/lib/fehlerGrund';
 import { zahlOder } from '@/lib/zahl';
 import { ErrorState, SkeletonList } from '@/components/States';
 
@@ -134,6 +135,12 @@ export default function KontenrahmenView() {
   const [vorschlagDrin, setVorschlagDrin] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /**
+   * Je Zweck und Satz die Kennung des neuen Kontos, bis gespeichert ist. Kam
+   * nur die Antwort nicht an, stand das Konto schon, und jeder weitere Versuch
+   * scheiterte daran, dass es je Zweck nur eines gibt (24.12.2026).
+   */
+  const kennungen = useRef(new Map<string, string>());
 
   const [debitoren, setDebitoren] = useState<Zeile>(LEER);
   const [reverse, setReverse] = useState<Zeile>(LEER);
@@ -258,17 +265,25 @@ export default function KontenrahmenView() {
       }
       for (const g of gewollt) {
         if (g.id) await kontoAendern(g.id, g.daten);
-        else await kontoAnlegen(betrieb, g.daten);
+        else {
+          const fuer = `${g.daten.zweck}|${g.daten.ustSatz ?? ''}`;
+          const kennung = kennungen.current.get(fuer) ?? crypto.randomUUID();
+          kennungen.current.set(fuer, kennung);
+          await kontoAnlegen(betrieb, g.daten, undefined, kennung);
+        }
       }
 
       const neu = await buchungskonten(betrieb);
       setGeladen(neu);
       // Neu angelegte Konten tragen jetzt ihre Kennung — ein zweites Speichern legt sie nicht noch einmal an.
       uebernehmen(neu);
+      kennungen.current.clear();
       setVorschlagDrin(false);
       toast.success('Kontenrahmen gespeichert');
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Der Kontenrahmen konnte nicht ganz gespeichert werden.', {
+        doppelt: 'Für einen dieser Zwecke ist inzwischen schon ein Konto hinterlegt. Bitte die Seite neu laden und prüfen.',
+      }));
     } finally {
       setSpeichert(false);
     }

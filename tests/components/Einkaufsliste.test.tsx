@@ -361,9 +361,28 @@ describe('Einkaufsliste — die Großhändler pflegen', () => {
     await waitFor(() =>
       expect(speichern).toHaveBeenCalledWith('perl', null, expect.objectContaining({
         name: 'Holter', bestellEmail: 'bestellung@holter.test',
-      })),
+      }), expect.any(String)),
     );
     expect(geaendert).toHaveBeenCalled();
+  });
+
+  it('ein zweiter Versuch trägt dieselbe Kennung, der nächste Großhändler eine neue (24.12.2026)', async () => {
+    speichern.mockClear();
+    speichern.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige([], []);
+    for (const [name, versuche] of [['Holter', 2], ['Frauenthal', 1]] as const) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Großhändler anlegen' }));
+      await userEvent.type(screen.getByLabelText(/^Name/), name);
+      for (let i = 0; i < versuche; i += 1) {
+        await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        if (i < versuche - 1) expect(await screen.findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+      }
+    }
+    await waitFor(() => expect(speichern).toHaveBeenCalledTimes(3));
+    const [eins, zwei, drei] = speichern.mock.calls.map((c: unknown[]) => c[3]);
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
+    expect(drei).not.toBe(eins);
   });
 
   it('lehnt eine Bestelladresse ab, die keine E-Mail ist', async () => {

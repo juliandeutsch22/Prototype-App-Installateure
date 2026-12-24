@@ -114,7 +114,7 @@ src/lib/db/users.ts#createUserDoc: (companyId: string, uid: string, p: UserProfi
 src/lib/db/users.ts#getUserByUid: (companyId: string, uid: string) => Promise<AppUser | null>
 src/lib/db/users.ts#listUsers: (companyId: string) => Promise<AppUser[]>
 src/lib/db/users.ts#updateUserProfile: (uid: string, p: Partial<UserProfileInput>) => Promise<void>
-src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation) => Promise<string>
+src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation, kennung?: string) => Promise<string>
 src/lib/db/vacations.ts#deleteVacation: (id: string) => Promise<void>
 src/lib/db/vacations.ts#entscheiden: (daten: { vacationId: string; entscheidung: "Genehmigt" | "Abgelehnt" | "Storniert"; grund?: string; entscheiderName?: string; }) => Promise<UrlaubsEntscheidung>
 src/lib/db/vacations.ts#listApprovedVacationsInRange: (companyId: string, vonIso: string, bisIso: string, max?: number) => Promise<WithId<Vacation>[]>

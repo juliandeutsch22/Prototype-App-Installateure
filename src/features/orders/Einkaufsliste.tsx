@@ -1117,6 +1117,8 @@ function GrosshaendlerPflege({
   const leer = { name: '', customerNumber: '', bestellEmail: '', contactLine: '' };
   const [bearbeitet, setBearbeitet] = useState<string | 'neu' | null>(null);
   const [entwurf, setEntwurf] = useState(leer);
+  /** Trifft beim zweiten Versuch den Eintrag des ersten; jedes Öffnen beginnt neu. */
+  const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -1133,6 +1135,7 @@ function GrosshaendlerPflege({
     );
     setFehler(null);
     setBearbeitet(h ? h.id : 'neu');
+    kennung.current = crypto.randomUUID();
   }
 
   async function speichern() {
@@ -1147,7 +1150,7 @@ function GrosshaendlerPflege({
     setSpeichert(true);
     setFehler(null);
     try {
-      await grosshaendlerSpeichern(companyId, bearbeitet === 'neu' ? null : bearbeitet, entwurf);
+      await grosshaendlerSpeichern(companyId, bearbeitet === 'neu' ? null : bearbeitet, entwurf, kennung.current);
       toast.success('Großhändler gespeichert');
       setBearbeitet(null);
       onGeaendert();

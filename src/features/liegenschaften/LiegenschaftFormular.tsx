@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { liegenschaftAendern, liegenschaftAnlegen, type LiegenschaftEingabe } from '@/lib/db/liegenschaften';
 import type { Liegenschaft } from '@/types';
 import AdressteileFelder from '@/components/AdressteileFelder';
@@ -39,6 +39,8 @@ export default function LiegenschaftFormular({
   });
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
+  const kennung = useRef(crypto.randomUUID());
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
@@ -53,7 +55,7 @@ export default function LiegenschaftFormular({
         toast.success('Liegenschaft gespeichert');
         onGespeichert(liegenschaft.id);
       } else {
-        const id = await liegenschaftAnlegen(companyId, daten);
+        const id = await liegenschaftAnlegen(companyId, daten, kennung.current);
         toast.success('Liegenschaft angelegt');
         onGespeichert(id);
       }

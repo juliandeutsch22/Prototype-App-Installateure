@@ -32,8 +32,9 @@ export function kontoAnlegen(
   companyId: string,
   k: Omit<Buchungskonto, 'companyId'>,
   client?: SupabaseClient,
+  kennung?: string,
 ): Promise<string> {
-  return anlegen(TABELLE, companyId, { ...k, ustSatz: k.ustSatz ?? null }, client);
+  return anlegen(TABELLE, companyId, { ...k, ustSatz: k.ustSatz ?? null }, client, kennung);
 }
 
 export function kontoAendern(

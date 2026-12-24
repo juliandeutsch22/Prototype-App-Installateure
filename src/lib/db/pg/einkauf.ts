@@ -40,6 +40,8 @@ export async function grosshaendlerSpeichern(
   companyId: string,
   id: string | null,
   daten: GrosshaendlerDaten,
+  /** Nur beim Anlegen: je geöffnetem Formular eine (siehe `anlegen`). */
+  kennung?: string,
 ): Promise<string> {
   // Leere Felder als NULL: „keine Kundennummer" ist nicht die Kundennummer „".
   const sauber: Record<string, unknown> = {
@@ -52,7 +54,7 @@ export async function grosshaendlerSpeichern(
     await aendern('suppliers', id, sauber);
     return id;
   }
-  return anlegen('suppliers', companyId, { ...sauber, active: true });
+  return anlegen('suppliers', companyId, { ...sauber, active: true }, undefined, kennung);
 }
 
 /**

@@ -340,6 +340,7 @@ describe('Die Ablage', () => {
     await hinzufuegen(nutzer, datei('Plan 1.pdf'), datei('Plan 2.pdf'), datei('Plan 3.pdf'));
 
     expect(await screen.findByText('2 Dokumente hinzugefügt')).toBeInTheDocument();
+    expect(new Set(dokumentHochladen.mock.calls.map((c) => c[5])).size).toBe(3);
     expect(ablage()).toBeInTheDocument();
     expect(within(zeileInAblage('Plan 2.pdf')).getByText(/Konnte nicht hochgeladen werden/)).toBeInTheDocument();
     // Sie zählt für den nächsten Versuch mit.
@@ -367,6 +368,10 @@ describe('Die Ablage', () => {
     await nutzer.click(within(ablage()).getByRole('button', { name: 'Hochladen' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dokumente hinzufügen' })).toBeNull());
     expect(hochgeladeneNamen()).toEqual(['Plan 1.pdf', 'Plan 1.pdf']);
+    // Dieselbe Kennung: kam nur die Antwort nicht an, entsteht kein zweites Dokument (24.12.2026).
+    const [eins, zwei] = dokumentHochladen.mock.calls.map((c) => c[5]);
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
     expect(await screen.findByText('Dokument hinzugefügt')).toBeInTheDocument();
   });
 

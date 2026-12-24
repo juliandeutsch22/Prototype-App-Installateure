@@ -73,6 +73,8 @@ export default function KatalogImport({
   const [lieferanten, setLieferanten] = useState<WithId<dn.Lieferant>[]>([]);
   const [lieferant, setLieferant] = useState('');
   const [neuerName, setNeuerName] = useState('');
+  /** Der neue Lieferant: brach es nach dem Anlegen ab, trifft der zweite Versuch denselben. */
+  const kennung = useRef(crypto.randomUUID());
 
   const [datei, setDatei] = useState<{ name: string; zeichensatz: string } | null>(null);
   /** Was die Datei hergibt — ungefiltert; nur die Prüfung auf ein verschobenes Layout liest es. */
@@ -139,10 +141,11 @@ export default function KatalogImport({
     if (lieferant) return lieferant;
     const name = neuerName.trim();
     if (!name) throw new Error('Bitte einen Lieferanten wählen oder anlegen.');
-    const id = await dn.lieferantAnlegen(betrieb, name);
+    const id = await dn.lieferantAnlegen(betrieb, name, undefined, kennung.current);
     setLieferanten(await dn.lieferanten(betrieb));
     setLieferant(id);
     setNeuerName('');
+    kennung.current = crypto.randomUUID();
     return id;
   }
 

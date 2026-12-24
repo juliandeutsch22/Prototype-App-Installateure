@@ -528,6 +528,31 @@ export async function abfragen<T>(
 }
 
 /**
+ * Fügt eine Zeile mit einer Kennung vom Gerät ein — `false`, wenn es sie
+ * schon gibt: dann kam ein früherer Versuch an, nur seine Antwort nicht.
+ * Allein für Tabellen, deren Zeilen danach nicht mehr frei änderbar sind;
+ * sonst `anlegen` mit `kennung`.
+ */
+export async function einfuegenFallsNeu(
+  tabelle: string,
+  companyId: string,
+  daten: Record<string, unknown>,
+  kennung: string,
+  client?: SupabaseClient,
+): Promise<boolean> {
+  /*
+    Nicht `anlegenMitKennung`: dessen Überschreiben setzt auch den Betrieb,
+    und den lässt etwa der Auftragseingang nicht ändern (Rechte je Spalte).
+  */
+  const { data, error } = await derClient(client).from(tabelle)
+    .upsert({ ...objektAlsZeile(tabelle, daten), company_id: companyId, id: kennung }, { onConflict: 'id', ignoreDuplicates: true })
+    .select('id');
+  if (error) throw new Error(error.message);
+  if (data.length > 0) eigeneAenderung(tabelle);
+  return data.length > 0;
+}
+
+/**
  * Schreibt ein neues Dokument; companyId kommt aus dem Anmeldekontext.
  *
  * MIT `kennung` LEGT EIN ZWEITER VERSUCH NICHTS ZWEITES AN (Prüfung
@@ -544,20 +569,11 @@ export async function anlegen(
   client?: SupabaseClient,
   kennung?: string,
 ): Promise<string> {
-  const c = derClient(client);
   if (kennung) {
-    /*
-      Nicht `anlegenMitKennung`: dessen Überschreiben setzt auch den Betrieb,
-      und den lässt etwa der Auftragseingang nicht ändern (Rechte je Spalte).
-    */
-    const { data: neu, error: fehler } = await c.from(tabelle)
-      .upsert({ ...objektAlsZeile(tabelle, daten), company_id: companyId, id: kennung }, { onConflict: 'id', ignoreDuplicates: true })
-      .select('id');
-    if (fehler) throw new Error(fehler.message);
-    if (neu.length > 0) eigeneAenderung(tabelle);
-    else await aendern(tabelle, kennung, daten, client);
+    if (!(await einfuegenFallsNeu(tabelle, companyId, daten, kennung, client))) await aendern(tabelle, kennung, daten, client);
     return kennung;
   }
+  const c = derClient(client);
   const zeile = { ...objektAlsZeile(tabelle, daten), company_id: companyId };
   const { data, error } = await c.from(tabelle).insert(zeile).select('id').single();
   if (error) throw new Error(error.message);

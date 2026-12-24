@@ -97,8 +97,8 @@ export async function listLiegenschaftenByIds(companyId: string, ids: string[]):
   return abfragen<Liegenschaft>(LIEGENSCHAFTEN, companyId, { wo: [{ art: 'in', feld: 'id', werte: eindeutig }] });
 }
 
-export function liegenschaftAnlegen(companyId: string, e: LiegenschaftEingabe): Promise<string> {
-  return anlegen(LIEGENSCHAFTEN, companyId, bereinigt(e));
+export function liegenschaftAnlegen(companyId: string, e: LiegenschaftEingabe, kennung?: string): Promise<string> {
+  return anlegen(LIEGENSCHAFTEN, companyId, bereinigt(e), undefined, kennung);
 }
 
 export function liegenschaftAendern(id: string, e: Partial<LiegenschaftEingabe>): Promise<void> {
@@ -122,8 +122,8 @@ export function listTops(companyId: string, liegenschaftId: string): Promise<Wit
   });
 }
 
-export function topAnlegen(companyId: string, liegenschaftId: string, e: TopEingabe): Promise<string> {
-  return anlegen(TOPS, companyId, { ...bereinigt(e), liegenschaftId });
+export function topAnlegen(companyId: string, liegenschaftId: string, e: TopEingabe, kennung?: string): Promise<string> {
+  return anlegen(TOPS, companyId, { ...bereinigt(e), liegenschaftId }, undefined, kennung);
 }
 
 export function topAendern(id: string, e: Partial<TopEingabe>): Promise<void> {
@@ -154,8 +154,8 @@ export function listBeteiligungenDesKunden(companyId: string, customerId: string
   });
 }
 
-export function beteiligterAnlegen(companyId: string, liegenschaftId: string, e: BeteiligterEingabe): Promise<string> {
-  return anlegen(BETEILIGTE, companyId, { ...bereinigt(e), liegenschaftId });
+export function beteiligterAnlegen(companyId: string, liegenschaftId: string, e: BeteiligterEingabe, kennung?: string): Promise<string> {
+  return anlegen(BETEILIGTE, companyId, { ...bereinigt(e), liegenschaftId }, undefined, kennung);
 }
 
 export function beteiligterAendern(id: string, e: Partial<BeteiligterEingabe>): Promise<void> {

@@ -330,6 +330,16 @@ export default function VacationsView() {
   */
   const [zeitraumGewaehlt, setZeitraumGewaehlt] = useState(false);
   const [notiz, setNotiz] = useState('');
+  /**
+   * Die Kennung des Antrags im Formular. Kam nur die Antwort nicht an, erkennt
+   * der Server den zweiten Versuch daran (`createVacation`). Steht der Antrag
+   * schon in der eigenen Liste, ist der nächste ein neuer.
+   */
+  const kennung = useRef(crypto.randomUUID());
+  function antragKennung(): string {
+    if (eigene.some((v) => v.id === kennung.current)) kennung.current = crypto.randomUUID();
+    return kennung.current;
+  }
   const [sendet, setSendet] = useState(false);
 
   /** Urlaub, Zeitausgleich oder Krankmeldung. */
@@ -788,6 +798,13 @@ export default function VacationsView() {
     setVon(todayStr());
     setBis(todayStr());
     setZeitraumGewaehlt(false);
+    kennung.current = crypto.randomUUID();
+  }
+
+  function antragGescheitert(err: unknown) {
+    setFormFehler(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+    // Ein früherer Versuch kam doch an, mit anderem Zeitraum: die Liste zeigt ihn gleich.
+    if ((err as { code?: string }).code === 'SL409') void laden_();
   }
 
   async function beantragen(e: FormEvent) {
@@ -828,12 +845,12 @@ export default function VacationsView() {
         status: 'Beantragt',
         art: 'Urlaub',
         notiz: notiz.trim(),
-      });
+      }, antragKennung());
       toast.success('Antrag eingereicht — bitte noch nichts fix buchen, bis er entschieden ist');
       nachEinreichen();
       await laden_();
     } catch (err) {
-      setFormFehler(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+      antragGescheitert(err);
     } finally {
       setSendet(false);
     }
@@ -882,12 +899,12 @@ export default function VacationsView() {
         saldoBeiAntrag:
           guthaben && typeof guthaben === 'object' && guthaben.hasConfig ? guthaben.saldoH : null,
         notiz: notiz.trim(),
-      });
+      }, antragKennung());
       toast.success('Antrag auf Zeitausgleich eingereicht — bitte noch nichts fix buchen, bis er entschieden ist');
       nachEinreichen();
       await laden_();
     } catch (err) {
-      setFormFehler(grundAus(err, 'Der Antrag konnte nicht eingereicht werden.'));
+      antragGescheitert(err);
     } finally {
       setSendet(false);
     }

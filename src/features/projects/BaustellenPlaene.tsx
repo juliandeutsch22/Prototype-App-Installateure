@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { dokumentHochladen, dokumentLoeschen, dokumentNurBueroSetzen, dateiPruefen } from '@/lib/db/baustellenDokumente';
 import type { BaustellenDokument } from '@/types';
@@ -86,7 +86,6 @@ export default function BaustellenPlaene({
    */
   const [nurBuero, setNurBuero] = useState(false);
   const [rueckfrageNurBuero, setRueckfrageNurBuero] = useState(true);
-  const naechste = useRef(0);
 
   const klingtNachBuero = (d: File) => klingtNachBueroBeleg(d.name, personen);
   // Der Hinweis gilt nur, solange „Nur fürs Büro“ nicht gesetzt ist — dann sieht es ohnehin kein Monteur.
@@ -106,7 +105,8 @@ export default function BaustellenPlaene({
       const schon = new Set(alt.map((a) => `${a.datei.name}|${a.datei.size}|${a.datei.lastModified}`));
       const neu = dateien
         .filter((d) => !schon.has(`${d.name}|${d.size}|${d.lastModified}`))
-        .map((datei) => ({ id: `d${(naechste.current += 1)}`, datei, problem: grundOhneName(datei), hinweis: null }));
+        // Die Zeile trägt die Kennung des Dokuments: ein zweiter Versuch legt es nicht noch einmal ab.
+        .map((datei) => ({ id: crypto.randomUUID(), datei, problem: grundOhneName(datei), hinweis: null }));
       return [...alt, ...neu];
     });
     setAblageOffen(true);
@@ -144,7 +144,7 @@ export default function BaustellenPlaene({
     for (const [i, a] of gueltig.entries()) {
       setFortschritt(gueltig.length > 1 ? `Lade ${i + 1} von ${gueltig.length} hoch …` : 'Lade hoch …');
       try {
-        await dokumentHochladen(companyId, projectId, a.datei, meinName, nurFuersBuero);
+        await dokumentHochladen(companyId, projectId, a.datei, meinName, nurFuersBuero, a.id);
         geschafft += 1;
       } catch {
         gescheitert.push({ ...a, gescheitert: true });

@@ -8,7 +8,8 @@
  * er sehen darf — und sonst nichts.
  */
 import type { BaustellenDokument } from '@/types';
-import { abfragen, anlegen, derClient, loeschen, type WithId } from './kern';
+import { istNetzfehler } from '@/lib/sync/netzfehler';
+import { abfragen, derClient, einfuegenFallsNeu, loeschen, type WithId } from './kern';
 
 const TABELLE = 'project_documents';
 const EIMER = 'baustellendokumente';
@@ -135,6 +136,8 @@ export async function dokumentHochladen(
   datei: File,
   hochgeladenVonName: string,
   nurBuero = false,
+  /** Je gewählter Datei eine: ein zweiter Versuch legt nichts zweites ab. */
+  kennung: string = crypto.randomUUID(),
 ): Promise<WithId<BaustellenDokument>> {
   const fehler = dateiPruefen(datei);
   if (fehler) throw new Error(fehler);
@@ -146,7 +149,7 @@ export async function dokumentHochladen(
     Pfad überspringt, verliesse sich darauf, dass ein Pfad nie zwei Inhalte
     trägt.
   */
-  const pfad = `baustellen/${companyId}/${projectId}/${crypto.randomUUID()}.${endung}`;
+  const pfad = `baustellen/${companyId}/${projectId}/${kennung}.${endung}`;
   const speicher = derClient().storage.from(EIMER);
   /*
     ALS BLOB MIT DEM ERMITTELTEN TYP, nicht die Datei selbst. Für eine Datei
@@ -157,7 +160,8 @@ export async function dokumentHochladen(
   */
   const inhalt = new Blob([datei], { type: mime });
   const { error: hoch } = await speicher.upload(pfad, inhalt, { contentType: mime, upsert: false });
-  if (hoch) throw new Error(hoch.message);
+  // Liegt sie schon da, kam der erste Versuch an und nur seine Antwort nicht.
+  if (hoch && !/already exists/i.test(hoch.message)) throw new Error(hoch.message);
 
   const daten: Omit<BaustellenDokument, 'id' | 'companyId' | 'createdAt' | 'hochgeladenVon'> = {
     projectId,
@@ -168,13 +172,21 @@ export async function dokumentHochladen(
     hochgeladenVonName,
     nurBuero,
   };
+  let neu: boolean;
   try {
-    const id = await anlegen(TABELLE, companyId, daten);
-    return { id, companyId, ...daten, createdAt: Date.now() };
+    neu = await einfuegenFallsNeu(TABELLE, companyId, daten, kennung);
   } catch (e) {
-    await speicher.remove([pfad]).catch(() => undefined);
+    /*
+      NUR BEI EINER ABSAGE. Blieb die Antwort aus, steht die Zeile vielleicht
+      schon — ohne ihre Datei ließe sich der Plan nie mehr öffnen. Der zweite
+      Versuch findet Datei und Zeile unter derselben Kennung.
+    */
+    if (!istNetzfehler(e as Error)) await speicher.remove([pfad]).catch(() => undefined);
     throw e;
   }
+  // Seit dem ersten Versuch kann „Nur fürs Büro“ umgestellt sein; mehr ist an der Zeile nicht änderbar.
+  if (!neu) await dokumentNurBueroSetzen(kennung, nurBuero);
+  return { id: kennung, companyId, ...daten, createdAt: Date.now() };
 }
 
 /**
