@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import BottomSheet from './BottomSheet';
-import ConfirmDialog from './ConfirmDialog';
+import type { ReactNode } from 'react';
+import FormularFenster from './FormularFenster';
 
 /** Das Schließen eines Fensters ist keine Zustimmung zum Verlust eines Entwurfs. */
 export default function AktenBearbeiten({ offen, titel, geaendert, speichert, onSchliessen, onVerwerfen, children }: {
@@ -12,23 +11,10 @@ export default function AktenBearbeiten({ offen, titel, geaendert, speichert, on
   onVerwerfen: () => void;
   children: ReactNode;
 }) {
-  const [fragen, setFragen] = useState(false);
-  useEffect(() => { if (!offen) setFragen(false); }, [offen]);
-  function schliessen() {
-    if (speichert) return;
-    if (geaendert) setFragen(true);
-    else onSchliessen();
-  }
-  return <>
-    <BottomSheet open={offen} onClose={schliessen} label={titel} titel={titel} auchBreit breit>
+  return (
+    <FormularFenster open={offen} titel={titel} art="bearbeiten" geaendert={geaendert} speichert={speichert}
+      onSchliessen={onSchliessen} onVerwerfen={onVerwerfen} breit>
       <div className="akten-editor">{children}</div>
-    </BottomSheet>
-    <ConfirmDialog open={offen && fragen} title="Ungespeicherte Änderungen verwerfen?"
-      message="Die Änderungen sind noch nicht gespeichert. Beim Verwerfen wird der gespeicherte Stand wiederhergestellt."
-      confirmLabel="Verwerfen" onCancel={() => setFragen(false)} onConfirm={() => {
-        onVerwerfen();
-        setFragen(false);
-        onSchliessen();
-      }} />
-  </>;
+    </FormularFenster>
+  );
 }

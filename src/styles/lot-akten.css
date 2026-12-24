@@ -100,7 +100,6 @@
   .akten-weitere > summary { font-size: var(--groesse-begleit); }
   .akten-editor { min-width: 0; }
   .akten-editor .aktionsleiste { position: sticky; bottom: 0; margin: 1rem 0 0; padding: 0.75rem 0; border-top: 1px solid var(--border); background: var(--surface); }
-  @media (min-width: 760px) { .akten-editor .aktionsleiste { bottom: -1.25rem; margin: 1rem -1.25rem -1.25rem; padding-inline: 1.25rem; } }
   /* Felder einer Gruppe mit 16 px Abstand — vorher stieß „Bezeichnung“ ohne Luft an „Anderen Kunden wählen“. */
   .akten-editor-gruppe { display: grid; gap: 1rem; border-top: 1px solid var(--border); padding: 1rem 0; }
   .akten-editor-gruppe h3 { margin-bottom: 0; font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }

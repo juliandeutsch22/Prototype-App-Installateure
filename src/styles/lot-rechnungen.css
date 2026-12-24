@@ -49,6 +49,8 @@
 
   /* ── Seitenfenster einer Rechnung ─────────────────────────────────────── */
   .rechnung-detail-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  /* Über die volle Breite, an derselben Stelle (D3-4, D2-A3): als Flex-Kind schrumpfte die Reihe, stand links, und ihre Linie endete mitten im Fenster. */
+  .rechnung-detail-aktionen > .fensteraktionen { flex: 1; }
   .rechnung-detail-zeile { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; }
   /* Der Abzug einer Anzahlung — rot wie auf Vorschau und Beleg. */
   .rechnung-detail-abzug { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; color: var(--danger); }

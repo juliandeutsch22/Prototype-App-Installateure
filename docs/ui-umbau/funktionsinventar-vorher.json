@@ -514,7 +514,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/components/AktenBearbeiten.tsx",
+  "datei": "src/components/FormularFenster.tsx",
   "art": "hinweis",
   "text": "Ungespeicherte Änderungen verwerfen?",
   "ziel": "ConfirmDialog"

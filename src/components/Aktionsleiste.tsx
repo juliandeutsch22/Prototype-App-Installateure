@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ImFensterContext } from './imFenster';
 
 /**
  * Die feste Leiste unten an Formularen (Designlinie „Fassung 3",
@@ -12,6 +13,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
  *
  * `links` ist der Nebenknopf (Abbrechen, Zurück), `rechts` der Hauptknopf;
  * am Telefon im Verhältnis 1:2, damit der Daumen den richtigen trifft.
+ *
+ * IM FENSTER UND IM BLATT klebt sie in jeder Breite am unteren Rand (U1,
+ * Muster 3; Durchsicht 23.11.2026, D1-B15, D1-C1): der Knopf ist schon beim
+ * Öffnen zu sehen.
  */
 export default function Aktionsleiste({
   summe,
@@ -39,6 +44,12 @@ export default function Aktionsleiste({
    * gerollt wurde und der Anfang des Formulars über der Bildschirmmitte
    * steht. Nur dort gesetzt: in den Akten soll der Speichern-Balken nach der
    * ersten Änderung sofort im Blick sein.
+   *
+   * IM BLATT OHNE WIRKUNG (D1-B15): dort rollt nicht die Seite, sondern der
+   * Inhalt des Blatts — die Leiste wartete auf ein Rollen, das nie kam, und
+   * „Zeit buchen“ lag 580 px unter dem Rand. Der Grund für das Warten gilt
+   * dort auch nicht: das Formular beginnt am Anfang des Blatts, über dem
+   * Datumsfeld steht nichts.
    */
   erstNachDemRollen?: boolean;
   /**
@@ -52,12 +63,14 @@ export default function Aktionsleiste({
   ruht?: boolean;
 }) {
   const leiste = useRef<HTMLDivElement>(null);
-  const [frei, setFrei] = useState(erstNachDemRollen);
+  const imFenster = useContext(ImFensterContext);
+  const wartet = erstNachDemRollen && !imFenster;
+  const [frei, setFrei] = useState(wartet);
 
   useEffect(() => {
     const el = leiste.current;
     const formular = el?.closest('form') ?? el?.parentElement;
-    if (!erstNachDemRollen || !el || !formular) return;
+    if (!wartet || !el || !formular) return;
     let gerollt = false;
     let bild = 0;
     const pruefen = () => {
@@ -84,7 +97,7 @@ export default function Aktionsleiste({
       window.removeEventListener('resize', spaeter);
       if (bild) window.cancelAnimationFrame(bild);
     };
-  }, [erstNachDemRollen]);
+  }, [wartet]);
 
   return (
     <div ref={leiste} className={frei ? 'aktionsleiste aktionsleiste-frei' : 'aktionsleiste'} data-ruht={ruht ? '' : undefined}>

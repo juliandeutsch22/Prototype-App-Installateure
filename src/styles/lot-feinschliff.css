@@ -173,6 +173,15 @@
    ihr Rand (`lot-nachrichten.css`), außen kommt keine zweite Linie (E75). */
 .chat-suche input:focus { outline: none; box-shadow: none; }
 :root :where(.navi, .kopfzeile, .meldung, .meldung-fehler) :where(button, a, input):focus-visible { outline-color: #fff; }
+/*
+  AUCH AUF DEN ÜBRIGEN DUNKLEN FLÄCHEN WEISS (E-B22, Durchsicht 23.11.2026):
+  der laufende Arbeitstag, der Kopf des heutigen Tags und der Sprunglink, der
+  über der dunklen Navigation aufgeht. Dort stand Petrol auf Petrol — 1,1 : 1,
+  für die Tastatur unsichtbar. Der Tageskopf füllt seine Zelle ganz: sein Ring
+  steht innen, sonst läge er halb auf dem Tag daneben, hell neben dunkel.
+*/
+:is(.wp-kopf-knopf, .wp-kopf-knopf-schmal):focus-visible { outline-offset: -3px; }
+:is(.arbeitstag[data-stand='laeuft'], .wp-kopf-heute, .wp-kopf-schmal-heute) :is(button, a):focus-visible, .sprunglink:focus-visible:focus { outline-color: var(--auf-dunkel); }
 .unten :where(button, a):focus-visible { outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) {
   .darstellung-griff { transition: none !important; }
