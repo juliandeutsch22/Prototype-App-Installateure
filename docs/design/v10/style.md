@@ -372,3 +372,13 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Kleine Radien:** 4 px für kleine Zeichen (`--radius-zeichen`: Kästchen, Monatsbalken, Tastenhinweis, Zähler), 2 px für die Tagesstriche der Mitarbeiterübersicht (`--radius-strich`). Fest bleiben 18 px an der aktiven Fläche der Fußinsel. Wächter: `tests/unit/radienUndVerweise.test.ts`.
 - **Tippen statt Darüberfahren:** `:hover` gilt nur, wo es einen Zeiger gibt — das setzt der Bau für jede Regel (`postcss.zeigegeraet.js`), im Stil steht dazu nichts. Am Telefon antwortet die Zeile beim Drücken in `--hover-flaeche`, nie in der Fläche der Auswahl.
 - **Tastfläche:** 44 px in beiden Richtungen, `label` und Zeile zählen mit. Ausnahmen mit Grund in `tests/links/tastflaeche.spec.ts`.
+
+## Rechnungen, Kontoauszug, Nachkalkulation · Paket 15 (24.12.2026)
+
+- **Positionen einer Rechnung:** bis 1.199 px gestapelt — Bezeichnung über die ganze Breite, darunter Menge, Einheit und Preis mit ihrem Namen über dem Feld, der Betrag an der rechten Kante; ab 1.200 px eine Tabelle. Zeilen, Summen und Zahlbetrag enden an derselben Kante, vor dem Papierkorb (`--pos-rand`). Beträge in Plex Mono, Felder in 16 px. Wächter: `tests/links/rechnungStellen.spec.ts`.
+- **Fälligkeit als Spalte:** am Schreibtisch vor dem Zustand; trägt die Zeile eine Maßlinie (Teilzahlung), bleibt sie im Text neben dem Rechnungsdatum — für beides ist die Zeile bei 1.200 px zu schmal.
+- **Fenster eines Belegs oder einer Zahlung:** jede Zahl einmal. Betrag, Offen und Stand sind Kennwerte im Kopf; „Offen“ fehlt, wo es der Betrag ist (Zahlungsdialog), und was der Kopf sagt, wiederholt die Liste darunter nicht.
+- **Wertpaare statt Fließzeile:** was eine Datei oder ein Zeitraum hergibt (Kontoauszug, Export), steht als Beschriftung links und Wert rechts, nicht als Kette mit Punkten.
+- **Kontoauszug:** die Rechnungsnummer ist der Stempel, Datum und Betrag sind es nicht. Das Kästchen „verbuchen“ und sein leerer Platz sind gleich breit, damit Zustand und Betrag über alle Gruppen fluchten. Den Grund nennt die Zeile nur, wo etwas zu prüfen ist.
+- **Eine Bezeichnung, die für die ganze Spalte gilt,** steht einmal über der Spalte (Nachkalkulation: „Deckungsbeitrag“); die Zeile trägt sie für die Vorlesehilfe.
+- **Tastatur am Schreibtisch:** Enter in einer Position legt die nächste an, Strg+Enter drückt die Hauptaktion mit all ihren Sperren. Ein Dialog, dessen Felder genau eine Aktion füllen, bestätigt mit Enter (`ConfirmDialog.mitEnter`).
