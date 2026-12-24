@@ -379,6 +379,12 @@ export default function QuotesView() {
    * liegt; gespeichert wird ein neuer Entwurf, der darauf verweist.
    */
   const [fassungVon, setFassungVon] = useState<WithId<Quote> | null>(null);
+  /**
+   * Kennung und Nummer des neuen Angebots im Formular (24.12.2026). Kam nur
+   * die Antwort nicht an, trifft der zweite Versuch damit das erste Angebot,
+   * statt unter der nächsten Nummer noch eines anzulegen.
+   */
+  const naechstes = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
   /** Der Rabatt eines übernommenen Angebots (neue Fassung oder Kopie). */
   const [rabattVorlage, setRabattVorlage] = useState<InvoiceDiscount | null>(null);
   /** Gespeicherte Stunden eines alten Angebots, dessen Haken abgeleitet wurden. */
@@ -602,6 +608,7 @@ export default function QuotesView() {
   }
 
   function formularLeeren() {
+    naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
     setCustomerId('');
     setQuoteDate(todayStr());
     setAddress('');
@@ -711,6 +718,7 @@ export default function QuotesView() {
    * eine neue Gültigkeit.
    */
   function alsVorlage(q: WithId<Quote>, fassung: boolean) {
+    naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
     formularAus(q);
     setQuoteDate(todayStr());
     // Eine neue Fassung eines Nachtrags bleibt ein Nachtrag; eine Kopie ist ein eigenes Angebot.
@@ -923,7 +931,8 @@ export default function QuotesView() {
     setBusy(true);
     setError(null);
     try {
-      const nummer = await reserveQuoteNumber(user.companyId, vorsaetze.angebot);
+      const nummer = naechstes.current.nummer ?? await reserveQuoteNumber(user.companyId, vorsaetze.angebot);
+      naechstes.current.nummer = nummer;
       await createQuote(user.companyId, {
         quoteNumber: nummer,
         customerId: kunde.id,
@@ -946,7 +955,7 @@ export default function QuotesView() {
         ...(nachtragZu ? { projectNumber: nachtragZu.nummer } : {}),
         // M02c: nur mit der Unterfähigkeit — ohne sie entsteht das Angebot wie bisher.
         ...(liegenschaftenAn ? zuordnungAenderung(ort, null) : {}),
-      });
+      }, naechstes.current.kennung);
       toast.success(
         fassungVon ? `Angebot ${nummer} als neue Fassung von ${fassungVon.quoteNumber} angelegt` : `Angebot ${nummer} angelegt`,
       );
@@ -954,7 +963,18 @@ export default function QuotesView() {
       setFormOffen(false);
       await laden();
     } catch (err) {
-      setError(grundAus(err, 'Das Angebot konnte nicht angelegt werden.'));
+      if ((err as { code?: string }).code === 'SL409') {
+        // Der erste Versuch kam an, und jemand hat das Angebot seither geändert: fragen wie beim Bearbeiten (G3).
+        const da = await getQuote(user.companyId, naechstes.current.kennung).catch(() => null);
+        if (da) {
+          setBearbeitet(da);
+          setFremdGeaendert(true);
+          return;
+        }
+      }
+      const doppelt = `Die Nummer ${naechstes.current.nummer} ist schon vergeben — bitte noch einmal, dann mit der nächsten.`;
+      if (/duplicate key/i.test((err as Error).message)) naechstes.current.nummer = null;
+      setError(grundAus(err, 'Das Angebot konnte nicht angelegt werden.', { doppelt }));
     } finally {
       setBusy(false);
     }

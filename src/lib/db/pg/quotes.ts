@@ -325,7 +325,7 @@ export type NewQuote = Omit<Quote, 'id' | 'companyId' | 'createdAt' | 'projectId
 export type AngebotAenderung = Partial<Omit<NewQuote, 'projectNumber'>> & { projectNumber?: string | null; stand?: number };
 
 /** Der Aufruf der Datenbankfunktion — eine Stelle für Anlegen und Ändern. */
-async function speichern(id: string | null, daten: AngebotAenderung): Promise<string> {
+async function speichern(id: string | null, daten: AngebotAenderung, neu = false): Promise<string> {
   const { positions, discount, stand, ...kopf } = daten;
   const zeile: Record<string, unknown> = objektAlsZeile(ANGEBOTE, kopf);
   /*
@@ -345,14 +345,20 @@ async function speichern(id: string | null, daten: AngebotAenderung): Promise<st
     p_kopf: zeile,
     p_positionen: positions ? positions.map((p) => objektAlsZeile(POSITIONEN, p)) : null,
     ...(stand ? { p_stand: new Date(stand).toISOString() } : {}),
+    ...(neu ? { p_neu: true } : {}),
   });
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return String(data);
 }
 
-export function createQuote(companyId: string, q: NewQuote): Promise<string> {
+/**
+ * Mit `kennung` trifft ein zweiter Versuch das Angebot des ersten (Prüfung
+ * 24.12.2026) — es sei denn, jemand hat es inzwischen geändert oder
+ * versendet: dann `SL409`, und nichts wird überschrieben.
+ */
+export function createQuote(companyId: string, q: NewQuote, kennung?: string): Promise<string> {
   void companyId;
-  return speichern(null, q);
+  return speichern(kennung ?? null, q, !!kennung);
 }
 
 export async function updateQuote(id: string, data: AngebotAenderung): Promise<void> {

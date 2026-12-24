@@ -28,7 +28,8 @@ const kunden: (Customer & { id: string })[] = [
  * Tupel ab und der Zugriff auf `mock.calls[0][1]` scheitert im Build. Die
  * Signatur steht deshalb als Typ da, ohne unbenutzte Bezeichner.
  */
-const createQuote = vi.fn<(a0: string, a1: unknown) => Promise<string>>(async () => 'q1');
+const createQuote = vi.fn<(a0: string, a1: unknown, a2?: string) => Promise<string>>(async () => 'q1');
+const reserveQuoteNumber = vi.fn(async () => 'AN-2026-0001');
 const annahmeRpc = vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ data: string | null; error: { message: string } | null }>>(async () => ({ data: 'B-2026-0012', error: null }));
 vi.mock('@/lib/db/pg/kern', () => ({ derClient: () => ({ rpc: annahmeRpc }) }));
 const createProject = vi.fn<(a0: string, a1: unknown) => Promise<string>>(async () => 'p1');
@@ -63,10 +64,10 @@ vi.mock('@/lib/db/quotes', async () => ({
   zaehleQuotes: vi.fn(async () => angebote.length + aeltereOffene.length),
   listFassungsNachbarn: vi.fn(async (_c: string, ids: string[], vorgaenger: string[]) =>
     angebote.filter((q) => vorgaenger.includes(q.id) || (q.vorgaengerId && ids.includes(q.vorgaengerId)))),
-  createQuote: (c: string, q: unknown) => createQuote(c, q),
+  createQuote: (c: string, q: unknown, k?: string) => createQuote(c, q, k),
   updateQuote: (id: string, d: unknown) => updateQuote(id, d),
   deleteQuote: vi.fn(async () => undefined),
-  reserveQuoteNumber: vi.fn(async () => 'AN-2026-0001'),
+  reserveQuoteNumber: () => reserveQuoteNumber(),
   getQuote: (c: string, id: string) => getQuote(c, id),
 }));
 vi.mock('@/lib/db/customers', async () => (await import('./kundenAuswahl')).kundenAttrappe(() => kunden));
@@ -157,6 +158,7 @@ async function formOeffnen() {
 beforeEach(() => {
   annahmeRpc.mockReset().mockResolvedValue({ data: 'B-2026-0012', error: null });
   createQuote.mockClear();
+  reserveQuoteNumber.mockClear();
   createProject.mockClear();
   updateQuote.mockClear();
   reserveProjectNumber.mockClear();
@@ -839,6 +841,90 @@ describe('Einen Entwurf bearbeiten', () => {
     await vi.waitFor(() => expect(createQuote).toHaveBeenCalled());
     const daten = createQuote.mock.calls[0][1] as { positions: { istArbeitszeit?: boolean }[] };
     expect(daten.positions[0].istArbeitszeit).toBe(true);
+  });
+});
+
+/*
+  PRÜFUNG 24.12.2026: kam nur die Antwort nicht an, legte der zweite Versuch
+  dasselbe Angebot unter der nächsten Nummer noch einmal an. Was die Datenbank
+  daraus macht, prüft `angebotEinmal.test.ts`.
+*/
+describe('Anlegen, und die Antwort kommt nicht an', () => {
+  const anlegen = () => userEvent.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+  async function ausfuellen() {
+    await formOeffnen();
+    await kundeWaehlen(userEvent.setup(), 'Gemeinde Neudorf');
+    await userEvent.type(screen.getByLabelText('Bezeichnung'), 'Pauschale');
+    await userEvent.type(screen.getByLabelText('Menge'), '1');
+    await userEvent.type(screen.getByLabelText('Einzelpreis netto'), '100');
+  }
+  const kennungen = () => createQuote.mock.calls.map((c) => c[2]);
+  const nummern = () => createQuote.mock.calls.map((c) => (c[1] as Quote).quoteNumber);
+
+  it('der zweite Versuch trägt dieselbe Kennung und Nummer, das nächste Angebot neue', async () => {
+    reserveQuoteNumber.mockResolvedValueOnce('AN-2026-0001').mockResolvedValueOnce('AN-2026-0002');
+    createQuote.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeichne();
+    await ausfuellen();
+    await anlegen();
+    expect(await screen.findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await anlegen();
+    await waitFor(() => expect(screen.queryByLabelText('Kunde')).not.toBeInTheDocument());
+    await ausfuellen();
+    await anlegen();
+    await waitFor(() => expect(createQuote).toHaveBeenCalledTimes(3));
+    expect(nummern()).toEqual(['AN-2026-0001', 'AN-2026-0001', 'AN-2026-0002']);
+    const [eins, zwei, drei] = kennungen();
+    expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).toBe(eins);
+    expect(drei).not.toBe(eins);
+  });
+
+  it('ebenso die neue Fassung', async () => {
+    createQuote.mockRejectedValueOnce(new Error('Failed to fetch'));
+    versendetesAngebot();
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: 'Neue Fassung' }));
+    await screen.findByText('Neue Fassung von AN-2026-0007');
+    await anlegen();
+    await screen.findByText(/Keine Verbindung zum Server/);
+    await anlegen();
+    await waitFor(() => expect(createQuote).toHaveBeenCalledTimes(2));
+    expect(reserveQuoteNumber).toHaveBeenCalledTimes(1);
+    expect(kennungen()[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen()[1]).toBe(kennungen()[0]);
+    expect(createQuote.mock.calls.map((c) => (c[1] as Quote).vorgaengerId)).toEqual(['q1', 'q1']);
+  });
+
+  it('eine schon vergebene Nummer wird nicht noch einmal versucht', async () => {
+    reserveQuoteNumber.mockResolvedValueOnce('AN-2026-0001').mockResolvedValueOnce('AN-2026-0002');
+    createQuote.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint "quotes_nummer_je_betrieb"'));
+    zeichne();
+    await ausfuellen();
+    await anlegen();
+    expect(await screen.findByText(/Die Nummer AN-2026-0001 ist schon vergeben/)).toBeInTheDocument();
+    await anlegen();
+    await waitFor(() => expect(nummern()).toEqual(['AN-2026-0001', 'AN-2026-0002']));
+  });
+
+  it('hat inzwischen jemand anderer das Angebot geändert, fragt die Seite wie beim Bearbeiten', async () => {
+    createQuote.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeichne();
+    await ausfuellen();
+    await anlegen();
+    await screen.findByText(/Keine Verbindung zum Server/);
+    createQuote.mockRejectedValueOnce(Object.assign(new Error('Angebot AN-2026-0001 wurde inzwischen anderswo geändert.'), { code: 'SL409' }));
+    versendetesAngebot();
+    Object.assign(angebote[0], { id: kennungen()[0], quoteNumber: 'AN-2026-0001', status: 'Entwurf', notes: 'Fremde Anmerkung', updatedAt: 222 });
+    await anlegen();
+    expect(await screen.findByText(/wurde anderswo geändert, während es hier offen war/)).toBeInTheDocument();
+    expect(screen.getByText('Angebot AN-2026-0001 bearbeiten')).toBeInTheDocument();
+    // Das Getippte steht noch da.
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Pauschale');
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Fremde Anmerkung'));
+    expect(createQuote).toHaveBeenCalledTimes(2);
+    expect(updateQuote).not.toHaveBeenCalled();
   });
 });
 
