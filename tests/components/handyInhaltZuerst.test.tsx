@@ -142,6 +142,29 @@ describe('useKopfTitel', () => {
     expect(melden).toHaveBeenLastCalledWith(null);
   });
 
+  /*
+    D1-A17 (Durchsicht 23.11.2026): öffnet die Seite schon gerollt, liefert der
+    Browser „zu sehen“ und „weg“ in einem Zug, ältester zuerst (gemessen am
+    Gespräch). Gegenprobe: mit dem ersten Eintrag statt dem letzten rot.
+  */
+  it('öffnet die Seite gerollt, zählt der letzte Stand der Lieferung', () => {
+    vi.stubGlobal('IntersectionObserver', Beobachter);
+    vi.stubGlobal('ResizeObserver', Groesse);
+    const melden = vi.fn();
+    render(<KopfTitelKontext.Provider value={melden}><Kopf titel="Max Mustermann" /></KopfTitelKontext.Provider>);
+    act(() => rueckruf!([
+      { isIntersecting: true, boundingClientRect: { top: 102 } as DOMRectReadOnly },
+      { isIntersecting: false, boundingClientRect: { top: -122 } as DOMRectReadOnly },
+    ]));
+    expect(melden).toHaveBeenLastCalledWith('Max Mustermann');
+    // Und umgekehrt: weg und gleich wieder da — es bleibt beim Betrieb.
+    act(() => rueckruf!([
+      { isIntersecting: false, boundingClientRect: { top: -122 } as DOMRectReadOnly },
+      { isIntersecting: true, boundingClientRect: { top: 102 } as DOMRectReadOnly },
+    ]));
+    expect(melden).toHaveBeenLastCalledWith(null);
+  });
+
   it('Gegenprobe: unter dem Bildrand (noch nicht erreicht) ist kein Grund, ihn zu melden', () => {
     vi.stubGlobal('IntersectionObserver', Beobachter);
     vi.stubGlobal('ResizeObserver', Groesse);
