@@ -128,7 +128,9 @@ describe('Funktionsinventar je Datei (Regel 3)', () => {
       const k = `${e.datei}|${e.art}|${e.text}|${e.ziel ?? ''}`;
       zaehler.set(k, [...(zaehler.get(k) ?? []), e]);
     }
-    const paar = [...zaehler.values()].find((xs) => xs.length === 2 && xs[0].art === 'knopf')!;
+    // Ein Paar, das es schon vorher gab: fehlt einer von zweien, die erst jetzt doppelt sind, vermisst ihn zu Recht niemand.
+    const gab = (e: Eintrag) => VORHER_ROH.filter((v) => v.datei === e.datei && v.art === e.art && v.text === e.text && (v.ziel ?? '') === (e.ziel ?? '')).length;
+    const paar = [...zaehler.values()].find((xs) => xs.length === 2 && xs[0].art === 'knopf' && gab(xs[0]) === 2)!;
     expect(paar).toBeDefined();
     const ohneEinen = jetzt.filter((e) => e !== paar[1]);
     expect(fehlendJeDatei(VORHER_ROH, ohneEinen, JE_DATEI_BEGRUENDET)).toHaveLength(basis + 1);

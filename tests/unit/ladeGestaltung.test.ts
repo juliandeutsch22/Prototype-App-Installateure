@@ -71,9 +71,10 @@ describe('Beim ersten Öffnen einer Ansicht', () => {
     // Ausserhalb der Navigation bleiben nur Rechtliches, Plattform und Musterseite —
     // und die Seite des Annahme-Links für den Kunden ohne Konto (M02a). Dazu,
     // keine Ansicht: die Erinnerung an gesicherte Scheine (K-6, 30.11.2026) —
-    // sie zeichnet nichts und wird bewusst erst nach dem Start geladen.
+    // sie zeichnet nichts und wird bewusst erst nach dem Start geladen. Und was vor
+    // der App steht: Passwortvergabe und zweiter Faktor (V11), ohne Menüpfad.
     const reinLazy = [...app.matchAll(/const (\w+) = lazy\(/g)].map((m) => m[1]).sort();
-    expect(reinLazy).toEqual(['AngebotAnnahmeSeite', 'DatenschutzView', 'ImpressumView', 'MusterView', 'PlattformView', 'SicherungErinnerung']);
+    expect(reinLazy).toEqual(['AngebotAnnahmeSeite', 'DatenschutzView', 'ImpressumView', 'MusterView', 'PasswortAendern', 'PlattformView', 'SicherungErinnerung', 'ZweiFaktorTor']);
     expect((app.match(/= ansicht\(/g) ?? []).length).toBeGreaterThanOrEqual(30);
   });
 });

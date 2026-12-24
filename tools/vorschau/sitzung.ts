@@ -15,6 +15,7 @@ export const startpasswortOffen = async () => fall('startpasswort');
 export const passwortVergeben = async () => {};
 export const kontoUmstellen = async () => ({ anmeldung: 'vorschau@perl.at' });
 export const beiPasswortRuecksetzung = () => () => {};
+export const passwortRuecksetzungErledigt = () => {};
 export const istPlattformAdmin = async () => false;
 export const kontoAnlegen = async () => 'neu';
 export const profilSchnell = async () => null;
