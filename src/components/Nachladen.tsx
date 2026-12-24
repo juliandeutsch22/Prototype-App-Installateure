@@ -64,7 +64,7 @@ export default function Nachladen({
   if (gesamt !== undefined && geladen >= gesamt) return null;
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+    <div className="nachladen mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
       <Button variant="secondary" loading={laeuft} onClick={onMehr}>
         Weitere {einheit} laden
       </Button>

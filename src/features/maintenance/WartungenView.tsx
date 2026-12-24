@@ -908,14 +908,12 @@ export default function WartungenView() {
           sichtbar.map((g) => <Gruppe key={`${ansicht}-${g.id}`} titel={g.titel} zeilen={g.zeilen} zeile={zeile} />)
         )}
         {!loading && (
-          <div className="px-4 pb-3 empty:hidden">
-            <Nachladen
-              geladen={wartungen.length}
-              grenze={grenze}
-              einheit="Vereinbarungen"
-              onMehr={() => setGrenze((n) => n + WARTUNGEN_JE_SEITE)}
-            />
-          </div>
+          <Nachladen
+            geladen={wartungen.length}
+            grenze={grenze}
+            einheit="Vereinbarungen"
+            onMehr={() => setGrenze((n) => n + WARTUNGEN_JE_SEITE)}
+          />
         )}
       </Card>
 

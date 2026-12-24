@@ -76,6 +76,8 @@
   .blatt-griff-strich { width: 2.5rem; height: 4px; margin: 0 auto; border-radius: 999px; background: var(--border-strong); }
   /* `overscroll-behavior: contain`: am Ende der Liste geht das Wischen nicht an die Seite dahinter weiter. */
   .blatt-inhalt { min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; max-height: 70vh; }
+  /* Unter einem Titel dieselbe Luft wie im Fenster (`.fenster-inhalt`, Paket 9, D1-A3): das erste Feld klebte an der Linie. „Mehr“ hat keinen Titel und bleibt, wie es ist. */
+  .fenster-kopf + .blatt-inhalt { padding-top: 1rem; }
   /*
     AB DEM TABLET STEHT DAS FENSTER RECHTS, die Übersicht bleibt links
     sichtbar (Regel 8). Am Handy ist dasselbe Fenster ein Blatt von unten.
@@ -184,7 +186,13 @@
   .leer { padding: 1.25rem 1rem; color: var(--text-muted); font-size: var(--groesse-inhalt); }
 
   /* ── Arbeitszeile und Sammelleiste (Arbeitslisten) ────────────────────── */
-  .arbeitszeile { display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.5rem 1rem 0.5rem 0.5rem; border-top: 1px solid var(--border); background: transparent; }
+  /*
+    AUF DER FLUCHT DES BLATTS (Paket 9, V-2, D3-11): das Kästchen steht mittig
+    in 44 px Tastfläche, 12 px vom Rand der Fläche — mit 12 px Polster beginnt
+    es ab dem Tablet bei 24 px wie Titel und Zeilen (vorher 20). Rechts endet
+    der Schritt auf derselben Flucht (vorher 16 px). Am Handy unten.
+  */
+  .arbeitszeile { display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.5rem var(--blatt-rand) 0.5rem 0.75rem; border-top: 1px solid var(--border); background: transparent; }
   .arbeitszeile-ohne-wahl { width: 2.75rem; flex: none; }
   .arbeitszeile-wahl { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex: none; cursor: pointer; }
   .arbeitszeile-inhalt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0; background: none; border: 0; text-align: left; color: inherit; cursor: pointer; }

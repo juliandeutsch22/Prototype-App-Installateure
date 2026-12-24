@@ -1052,6 +1052,15 @@ textarea {
   .karte-buendig > :is(.leer-satz, .lade-liste, .hinweiszeile, .lot-erstnutzung),
   .karte-buendig > .border-t > :is(.leer-satz, .lade-liste, .hinweiszeile) { padding-inline: var(--blatt-rand); }
   /*
+    Auch der knappe Satz in einer Gruppe (`.leer`: „Kein offener Entwurf.“,
+    Paket 9, V-1): er steht in einem Abschnitt der Liste, nicht direkt in der
+    Karte, und begann ab dem Tablet 8 px vor Titel und Zeilen. Ebenso
+    „Weitere … laden“ (`Nachladen`, D2-A5): der Baustein trägt den Rand des
+    Blatts selbst, sonst setzt ihn jede Liste anders — oder gar nicht.
+  */
+  .karte-buendig .leer { padding-inline: var(--blatt-rand); }
+  .karte-buendig .nachladen { margin-inline: var(--blatt-rand); padding-bottom: 0.75rem; }
+  /*
     KARTE, ZEILE UND UMSCHALTER LASSEN DAS RASTER DURCH (E32, 31.10.2026).
     Als deckende Fläche legten sie Kästen auf das Zeichenblatt, deren Kanten
     weder zum Raster noch zueinander passten — dunkel sichtbar, seit dem
@@ -1130,8 +1139,12 @@ textarea {
     trug seine 48-px-Tastfläche als Zeilenhöhe, und der Titel einer Karte mit
     Verweis stand 11 px tiefer als der einer Karte ohne. Polster und
     Gegenrand behalten die Tastfläche.
+    NUR TEXTVERWEISE (Paket 9, D2-A1): ein Link in Knopfgestalt („Handwerks-
+    schein schreiben“) hat eine sichtbare Fläche. Der Gegenrand zog sie an
+    Handy und Tablet, wo sie unter den Titel umbricht, 10 px über ihn; dort
+    wächst der Kopf jetzt um die Zeile.
   */
-  .karte-kopf > div > a { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }
+  .karte-kopf > div > a:not(.lot-knopf) { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }
   /*
     EIN SYMBOLKNOPF BLEIBT NEBEN DEM TITEL (E76, 10.11.2026): ist die Aktion
     ein Kreis oder ein Symbol, bricht der Titel um, nicht der Knopf. Mit
@@ -1383,6 +1396,22 @@ textarea {
   /* Der Tabellenkopf als Stückliste (Planlinie B6) steht in lot-planlinie.css (E30). */
   .tabelle td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .tabelle tr:last-child td { border-bottom: 0; }
+  /*
+    IM BLATT BEGINNT DIE ERSTE SPALTE AUF DER FLUCHT DES TITELS und die letzte
+    endet auf der Flucht der Beträge darüber (Paket 9, V-B10): das Polster
+    trägt schon der Körper des Blatts; mit dem der Zelle dazu stand der Text
+    16 px hinter dem Titel und hinter den eigenen Linien. Nur Blätter — im
+    Rechnungsfenster hat die Stückliste ihre Spaltenabstände.
+  */
+  .inhalt .karte-koerper .tabelle :is(th, td):first-child { padding-left: 0; }
+  .inhalt .karte-koerper .tabelle :is(th, td):last-child { padding-right: 0; }
+  /*
+    KEINE LINIE UNTER DER LETZTEN ZEILE EINER AKTE (Paket 9, D2-A14): sie
+    trennt nichts mehr. Folgt etwas unter der Liste („Weitere Baustellen
+    laden“, der Satz an der Grenze), bleibt sie — dort trennt sie. Die Zeile
+    behält ihre Höhe, das Blatt seinen Takt.
+  */
+  :is(.akten-belege, .akten-baustellen):last-child > li:last-child > :is(.akten-belegzeile, .akten-baustellenzeile) { border-bottom-color: transparent; }
   .tabelle .r { text-align: right; }
   .tabelle-eng th, .tabelle-eng td { padding: 0.5rem 0.3125rem; }
   .spalte { display: flex; flex-direction: column; gap: 1rem; }

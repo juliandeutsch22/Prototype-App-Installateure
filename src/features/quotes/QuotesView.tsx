@@ -1662,16 +1662,14 @@ export default function QuotesView() {
         )}
         {/* Während gesucht wird, geht die Suche über alle — Nachladen betrifft dann nichts. */}
         {!loading && !suchbegriff && (
-          <div className="px-4 pb-3 empty:hidden">
-            <Nachladen
-              geladen={angebote.length}
-              grenze={grenze}
-              einheit="Angebote"
-              onMehr={() => setGrenze((n) => n + ANGEBOTE_JE_SEITE)}
-              sucheImBrowser={false}
-              gesamt={ansicht === 'offen' && zahlen ? zahlen.offen : undefined}
-            />
-          </div>
+          <Nachladen
+            geladen={angebote.length}
+            grenze={grenze}
+            einheit="Angebote"
+            onMehr={() => setGrenze((n) => n + ANGEBOTE_JE_SEITE)}
+            sucheImBrowser={false}
+            gesamt={ansicht === 'offen' && zahlen ? zahlen.offen : undefined}
+          />
         )}
       </Card>
 

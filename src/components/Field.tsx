@@ -202,7 +202,7 @@ export function SelectField({
   */
   const breit = laengsteOption(children) > HALBE_ZEILE_ZEICHEN;
   return (
-    <div className={breit ? 'feld-breit flex flex-col gap-1.5' : 'flex flex-col gap-1.5'}>
+    <div className={breit ? 'feld-breit flex min-w-0 flex-col gap-1.5' : 'flex min-w-0 flex-col gap-1.5'}>
       {label && <Beschriftung label={label} pflicht={pflicht} id={id} />}
       <select
         id={id}

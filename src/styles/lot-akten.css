@@ -9,7 +9,16 @@
   .akten-kopf h1 { overflow-wrap: anywhere; }
   .akten-kopf .seitenkopf-rechts { flex-wrap: nowrap; }
   .akten-kopf .daumen { order: -1; }
-  .akten-identitaet { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 1rem; padding-top: 0.375rem; }
+  /*
+    DER KOPF DER AKTE SCHREIBT IN DIE ZELLEN DES RASTERS wie jeder Seitenkopf
+    (E33; Paket 9, V-15): die Zeile unter dem Titel 24 px ohne Polster
+    darüber, der Stempel unter einem langen Namen 24 statt 26 px und ohne
+    Zwischenluft. Vorher endete der Kopf der Benutzer- und Kundenakte 6 px,
+    der der Baustellenakte 12 px neben der Linie.
+  */
+  .akten-identitaet { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem; }
+  .akten-kopf .plankopf-titel { row-gap: 0; }
+  .akten-kopf .plankopf-titel > :is(.stempel, .plankopf-zusatz) { margin-block: -1px; }
   .akten-mobil-kontakt { display: none; }
   /* Das Blatt „Angaben“ und der Stand neben der Nummer gibt es nur am Handy; ab dem Tablet trägt beides das Schriftfeld im Kopf (E86). */
   @media (min-width: 760px) {

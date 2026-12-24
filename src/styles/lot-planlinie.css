@@ -89,6 +89,8 @@
   /* Die Reiterleiste einer Unterseite steht unter ihrem Kopf (E31). */
   .plankopf > .reiterleiste { margin-top: 1.5rem; }
   .seitenkopf-meta { font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text-muted); margin-top: 0; }
+  /* Bricht die Zeile um (Kunde und Zustand am Handy, Angebotsakte), nimmt jede Zeile eine Zelle — ohne 4 px dazwischen (Paket 9, V-15). */
+  .seitenkopf-meta > span { row-gap: 0; }
   .plankopf-titel { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.875rem; flex: 1 1 auto; min-width: 0; }
   .plankopf-titel > h1 { min-width: 0; overflow-wrap: anywhere; }
   /* Die kleine Skizze neben dem Titel: nur am Handy, wo das Schriftfeld ohne Endfeld bricht. */
