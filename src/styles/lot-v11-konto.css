@@ -3,5 +3,16 @@
   /* ── Einstellungen: Übersicht ─────────────────────────────────────────── */
   /* Die Gruppen untereinander, am Schreibtisch in zwei Spalten: alle Unterseiten ohne Rollen. */
   .konto-gruppen { display: grid; gap: 1.5rem; align-items: start; }
-  @media (min-width: 1200px) { .konto-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1200px) {
+    .konto-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Hell, Dunkel, System in einer Zeile: zu zweit stünde das dritte allein darunter. */
+    .konto-gruppen .wahl-gruppe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  /* ── Nachrichten ──────────────────────────────────────────────────────── */
+  /* Ungelesenes fällt zuerst auf: kräftiger Kreis, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
+  .postfach-zahl .achskreis { border-width: 1.5px; font-weight: var(--gewicht-zahl); color: var(--accent-deep); }
+  /* Der Tageswechsel auf einer Linie über die ganze Breite — im langen Verlauf beim Blättern sofort zu sehen. */
+  .verlauf .verlauf-tag { align-self: stretch; align-items: center; gap: 0.75rem; }
+  .verlauf .verlauf-tag::before, .verlauf .verlauf-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 }
