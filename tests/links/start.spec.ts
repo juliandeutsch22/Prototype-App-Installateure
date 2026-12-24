@@ -90,6 +90,8 @@ test('der laufende Arbeitstag hat im dunklen Satz eine helle Kontur; hell und Fl
 });
 
 test('die Meta-Zeile zeigt im Supporteinblick am Handy, dass nur gelesen wird (G21)', async ({ page }) => {
+  // Ein gewöhnlicher Werktag: an einem Feiertag steht sein Name in derselben Zeile (Fall darunter).
+  await page.clock.setFixedTime(new Date('2026-11-25T09:00:00+01:00'));
   await oeffnen(page, 390, 'Administrator', '&fall=einblick');
   await expect(page.locator('.seitenkopf-meta')).toBeVisible();
   await expect(page.locator('.seitenkopf-meta')).toHaveText(/^Support \((lesend|mitarbeiten)\)$/);
@@ -97,4 +99,12 @@ test('die Meta-Zeile zeigt im Supporteinblick am Handy, dass nur gelesen wird (G
   // Ohne Einblick gibt es nichts zu sagen: Tag und Woche stehen über dem Titel (V11).
   await expect(page.locator('.seitenkopf-ort')).toHaveText(/KW \d+$/);
   await expect(page.locator('.seitenkopf-meta')).toHaveCount(0);
+});
+
+test('bleibt gleich: am Feiertag steht sein Name in der Meta-Zeile, im Supporteinblick dahinter', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-25T09:00:00+01:00'));
+  await oeffnen(page, 390, 'Administrator', '&fall=einblick');
+  await expect(page.locator('.seitenkopf-meta')).toHaveText(/^Support \((lesend|mitarbeiten)\)\s·\sChristtag$/);
+  await oeffnen(page, 390, 'Administrator');
+  await expect(page.locator('.seitenkopf-meta')).toHaveText('Christtag');
 });
