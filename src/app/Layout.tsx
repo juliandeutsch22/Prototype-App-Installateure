@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
@@ -36,7 +36,6 @@ import { useDarstellung } from '@/lib/darstellung';
 import DarstellungsSchalter from '@/components/DarstellungsSchalter';
 import { SeilLot } from './NaviLot';
 import BereichsReiter from './BereichsReiter';
-import Schnellwahl from './Schnellwahl';
 import { BereichsKopf } from '@/components/unterreiterLeiste';
 import Ladebalken from '@/components/Ladebalken';
 import { datenSparen, imLeerlauf, vorladen } from '@/lib/ansichten';
@@ -107,7 +106,23 @@ function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten
   return <Zaehler anzahl={n} was={was} auf={auf} />;
 }
 
-type SuchfensterArt = typeof import('./Suchfenster').default;
+const sucheHolen = () => import('./Suchfenster').then((m) => m.default);
+const schnellwahlHolen = () => import('./Schnellwahl').then((m) => m.default);
+
+/** Ein Teil der Hülle, der nach dem ersten Bild geholt wird. Scheitert das, versucht es das Öffnen noch einmal und sagt es dann. */
+function useNachDemStart<T>(ab: boolean, offen: boolean, holen: () => Promise<T>, gescheitert: () => void): T | null {
+  const [teil, setTeil] = useState<{ da: T } | null>(null);
+  const melden = useRef(gescheitert);
+  useLayoutEffect(() => { melden.current = gescheitert; });
+  useEffect(() => {
+    if (ab) holen().then((da) => setTeil({ da }), () => undefined);
+  }, [ab, holen]);
+  useEffect(() => {
+    // Das Holen nach dem Start ist gescheitert (kein Netz) oder noch unterwegs.
+    if (offen && !teil) holen().then((da) => setTeil({ da }), () => melden.current());
+  }, [offen, teil, holen]);
+  return teil?.da ?? null;
+}
 
 /** App-Shell: Desktop-Sidebar; mobil Top-Bar + Icon-Tab-Bar (4 + „Mehr"-Drawer). */
 export default function Layout({ children }: { children: ReactNode }) {
@@ -307,28 +322,21 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [angemeldet, ort.pathname]);
 
   /*
-    DAS SUCHFENSTER KOMMT NACH DEM ERSTEN BILD (24.12.2026). Beim Start
-    braucht es niemand, und der Start-Baustein stand an seiner Grenze (L11).
-    Es wird gleich danach geholt, nicht erst beim Antippen: am iPhone geht
-    die Tastatur nur auf, wenn das Feld den Fokus im selben Zug bekommt.
-    Wer schneller ist, sieht es einen Augenblick später.
+    SUCHFENSTER UND SCHNELLWAHL KOMMEN NACH DEM ERSTEN BILD (24.12.2026).
+    Beim Start braucht sie niemand, und der Start-Baustein stand an seiner
+    Grenze (L11). Sie werden gleich danach geholt, nicht erst beim Antippen:
+    am iPhone geht die Tastatur nur auf, wenn das Feld den Fokus im selben
+    Zug bekommt. Wer schneller ist, sieht es einen Augenblick später.
   */
-  const [Suchfenster, setSuchfenster] = useState<SuchfensterArt | null>(null);
-  const suchfensterHolen = useCallback(
-    () => import('./Suchfenster').then((m) => setSuchfenster(() => m.default)),
-    [],
-  );
-  useEffect(() => {
-    if (angemeldet) void suchfensterHolen().catch(() => undefined);
-  }, [angemeldet, suchfensterHolen]);
-  useEffect(() => {
-    if (!sucheOffen || Suchfenster) return;
-    // Das Holen nach dem Start ist gescheitert (kein Netz) oder noch unterwegs.
-    void suchfensterHolen().catch(() => {
-      setSucheOffen(false);
-      toast?.error('Die Suche ließ sich nicht laden. Bitte Verbindung prüfen und noch einmal versuchen.');
-    });
-  }, [sucheOffen, Suchfenster, suchfensterHolen, toast]);
+  const Suchfenster = useNachDemStart(angemeldet, sucheOffen, sucheHolen, () => {
+    setSucheOffen(false);
+    toast?.error('Die Suche ließ sich nicht laden. Bitte Verbindung prüfen und noch einmal versuchen.');
+  });
+  const mitPlus = !!user && SCHNELLWAHL_ROLLEN.includes(user.role);
+  const Schnellwahl = useNachDemStart(mitPlus, plusOffen, schnellwahlHolen, () => {
+    setPlusOffen(false);
+    toast?.error('Das Menü ließ sich nicht laden. Bitte Verbindung prüfen und noch einmal versuchen.');
+  });
 
   /*
     STRG + K (am Mac ⌘ + K) öffnet „Suchen oder springen“ — überall, auch
@@ -431,7 +439,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { unten: primary, mehr } = tabBarForRole(user.role, company?.modules, zusatzrechte(user, company));
   const hasMore = mehr.length > 0;
   // Das Plus steht dort, wo die Insel nur drei Bereiche trägt (Monteur).
-  const plusHier = SCHNELLWAHL_ROLLEN.includes(user.role);
+  const plusHier = mitPlus;
   const mehrSumme = hinweisSumme(mehr, posten);
   /*
     ÜBER DEN ROUTER UND NICHT ÜBER `location` DES FENSTERS. Hier stand die
@@ -726,7 +734,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
       </nav>
 
-      {plusHier && <Schnellwahl offen={plusOffen} onSchliessen={() => setPlusOffen(false)} />}
+      {Schnellwahl && plusHier && <Schnellwahl offen={plusOffen} onSchliessen={() => setPlusOffen(false)} />}
 
       {/* „Mehr"-Blatt (Handy) */}
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} label="Weitere Bereiche">

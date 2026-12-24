@@ -145,9 +145,9 @@ describe('Die Zahl der Benutzer', () => {
     zeige();
     expect(await screen.findByText('Benutzer')).toBeInTheDocument();
     await waitFor(() => expect(liste.gefragt).toBe(true));
-    expect(screen.queryByText(/Benutzer \(0\)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Benutzer \(0\)/ })).not.toBeInTheDocument();
     await act(async () => liste.liefern(leute));
-    expect(await screen.findByText(new RegExp(`Benutzer \\(${leute.length}\\)`))).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: `Benutzer (${leute.length})` })).toBeInTheDocument();
   });
 });
 

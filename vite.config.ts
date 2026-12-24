@@ -613,6 +613,8 @@ function vomEinsteigErreichbar(id: string, meta?: SchnittMeta): boolean {
   return erreichbar.has(id);
 }
 
+const KLEINTEILE = /\/src\/(components\/(Abschnitt|Fensteraktionen|IconButton|KnopfLink|ListRow|StatusBadge|Symbolknoepfe|Wert)\.tsx|features\/nachrichten\/fotoUebergabe\.ts|features\/vacations\/abwesenheitText\.ts|lib\/(betrag|csvZelle|papierkorb|db\/pg\/suche)\.ts)$/;
+
 /**
  * WIE DER BAU IN BAUSTEINE GESCHNITTEN WIRD (L7, 17.11.2026).
  *
@@ -676,7 +678,14 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     `bereiche.ts` einbindet, hinge das Verzeichnis sonst als eigene Datei daran.
   */
   if (/\/src\/features\/dashboard\/start\/ziele\.ts$/.test(id)) return 'gemeinsam';
-  return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
+  if (vomEinsteigErreichbar(id, meta)) return 'gemeinsam';
+  /*
+    KLEINTEILE, DIE FAST JEDE ANSICHT BRAUCHT (V11): Zeile, Symbolknopf,
+    Beträge und Ähnliches waren je eine Datei von 100 bis 900 Byte — bis zu
+    ein Dutzend Anfragen je Ansicht für zusammen 4 KB. Zusammen sind sie eine.
+    In `gemeinsam` hat es dafür keinen Platz mehr (Grenze 100 KB).
+  */
+  return KLEINTEILE.test(id) ? 'kleinteile' : undefined;
 }
 
 const KENNUNG = fassungsKennung();

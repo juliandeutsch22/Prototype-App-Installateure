@@ -4,11 +4,10 @@
  *
  * Ein Untertitel ist entweder eine AUSKUNFT, die sich ändert, oder eine
  * BESCHREIBUNG der Seite; die Beschreibung gehört in „Hilfe zu dieser Seite“.
- * Am Handy steht sie seit E86 nur dort, ab dem Tablet noch im Kopf — ob sie
- * auch dort geht, entscheidet der Auftraggeber am Bild (E-B17). Bis dahin
- * hält diese Liste jeden Untertitel mit seiner Art fest: ein neuer kommt
- * nicht unbemerkt dazu, und nach der Entscheidung ist klar, welche gemeint
- * sind.
+ * Seit V11 (E101, 24.12.2026) steht sie auf jeder Breite nur dort — `PageHeader`
+ * nimmt dafür jeden bloßen Text in `subtitle`. Diese Liste hält jeden
+ * Untertitel mit seiner Art fest: ein neuer kommt nicht unbemerkt dazu, und
+ * was eine Auskunft ist, verschwindet nicht in der Hilfe.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -16,11 +15,11 @@ import ts from 'typescript';
 import { attribut, elemente, ergebnisse, tagName, tsxDateien } from './bedienregelnQuelle';
 
 type Art =
-  /** Beschreibt die Seite — am Handy in der Hilfe, ab dem Tablet im Kopf (E-B17 offen). */
+  /** Beschreibt die Seite — steht in der Hilfe (V11). */
   | 'Beschreibung'
-  /** Beschreibt die Seite und bleibt ab dem Tablet, gleich wie E-B17 ausgeht. */
+  /** Beschreibt die Seite; der Wortlaut ist ein Fund des Betriebs (E25) und bleibt — seit V11 in der Hilfe. */
   | 'Beschreibung, E25'
-  /** Ändert sich mit dem Inhalt; gehört auf `auskunft`, sobald die Seite umgebaut wird. */
+  /** Ändert sich mit dem Inhalt oder schränkt ein — als `auskunft`, sonst verschwände sie in der Hilfe. */
   | 'Auskunft'
   /** Sagt, was gerade zu tun oder geschehen ist. */
   | 'Zustand'
@@ -67,15 +66,14 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['<Bausteine>', 'Angaben'],
   ],
   'src/features/invoices/InvoicesView.tsx': [
-    ['Die Rechnungen deiner Baustellen — zum Lesen', 'Beschreibung'],
-    ['Aus Baustellen erzeugen, Zahlung verfolgen, stornieren', 'Beschreibung'],
+    ["{...(nurLesen ? { auskunft: 'Die Rechnungen deiner Baustellen — zum Lesen' } : { subtitle: 'Aus Baustellen erzeugen, Zahlung verfolgen, stornieren' })}", 'Auskunft'],
   ],
   'src/features/invoices/KontoauszugView.tsx': [
     // Der Dateiname steht auch am Handy (E86); ohne Datei die Beschreibung, dort unter der Hilfe.
     ["{...(daten ? { auskunft: daten.datei } : { subtitle: 'Eingänge der Bank den offenen Rechnungen zuordnen' })}", 'Auskunft'],
   ],
   'src/features/invoices/RechnungenLesen.tsx': [
-    ['Die Rechnungen deiner Baustellen — nur lesen.', 'Beschreibung'],
+    ['Die Rechnungen deiner Baustellen — nur lesen.', 'Auskunft'],
   ],
   'src/features/liegenschaften/LiegenschaftView.tsx': [
     ['<Bausteine>', 'Angaben'],
@@ -121,7 +119,8 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['Einrichten und verwalten – ohne Einblick in Betriebsinhalte.', 'Beschreibung'],
     ['Betrieb und ersten Administrator gemeinsam einrichten.', 'Beschreibung'],
     ['Gelöschte Betriebe und dauerhaft gesperrte Kennungen.', 'Beschreibung'],
-    ['Den ersten Zugang jetzt an den Administrator weitergeben.', 'Zustand'],
+    // „Den ersten Zugang jetzt an den Administrator weitergeben.“ — was zu tun ist, steht offen da.
+    ['<Bausteine>', 'Angaben'],
     ['Nur ausdrücklich freigegebene oder protokollierte Zugänge.', 'Beschreibung'],
     ['Meldungen und technische Vorfälle der letzten 14 Tage.', 'Beschreibung'],
     ['Zentral je Halbjahr – für alle Betriebe.', 'Beschreibung'],
@@ -146,9 +145,8 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['<Bausteine>', 'Angaben'],
   ],
   'src/features/quotes/QuotesView.tsx': [
-    // Zahl und Beschreibung in einem Satz — beim Umbau der Seite trennen (D2-T5).
-    ['… … · kalkulieren, versenden, in einen Auftrag überführen', 'Auskunft'],
-    ['Kalkulieren, versenden, in einen Auftrag überführen', 'Beschreibung'],
+    // Die Zahl der offenen ist eine Auskunft, die Beschreibung steht in der Hilfe.
+    ["{...(zahlen ? { auskunft: `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'}` } : { subtitle: 'Kalkulieren, versenden, in einen Auftrag überführen' })}", 'Auskunft'],
   ],
   'src/features/recht/RechtSeite.tsx': [
     ['Stand: …', 'Auskunft'],
@@ -225,7 +223,7 @@ function unterAusKopf(datei: string): string[] {
 }
 
 /** Alle Untertitel und Auskünfte, die Seitenköpfe einer Datei zeigen können. */
-export function untertitel(datei: string, quelltext?: string): string[] {
+export function untertitel(datei: string, quelltext?: string, nur?: 'subtitle'): string[] {
   return elemente(datei, quelltext).flatMap((e) => {
     const name = tagName(e);
     // `AktenKopf` reicht `meta` durch; geprüft wird die Akte, die es setzt.
@@ -234,7 +232,7 @@ export function untertitel(datei: string, quelltext?: string): string[] {
     const attribute = ts.isJsxElement(e) ? e.openingElement.attributes : e.attributes;
     // Ein Spread kann einen Untertitel tragen, den hier niemand sieht.
     const verstreut = attribute.properties.filter(ts.isJsxSpreadAttribute).map((s) => `{...${s.expression.getText().replace(/\s+/g, ' ')}}`);
-    const werte = (name === 'AktenKopf' ? ['meta'] : ['subtitle', 'auskunft']).flatMap((a) => {
+    const werte = (nur ? [nur] : name === 'AktenKopf' ? ['meta'] : ['subtitle', 'auskunft']).flatMap((a) => {
       const wert = attribut(e, a);
       if (!wert || wert === true) return [];
       if (ts.isStringLiteral(wert)) return [wert.text];
@@ -242,7 +240,7 @@ export function untertitel(datei: string, quelltext?: string): string[] {
       if (!moeglich.length) return [`{${wert.getText()}}`];
       return moeglich.flatMap((n) => (n.getText() === 'KOPF[teil].unter' ? unterAusKopf(datei) : [lesbar(n)]));
     });
-    return [...verstreut, ...werte];
+    return nur ? werte : [...verstreut, ...werte];
   });
 }
 
@@ -251,6 +249,14 @@ describe('Textregel 1 · jeder Untertitel steht mit seiner Art in der Liste', ()
     const ist = Object.fromEntries(tsxDateien().map((d) => [d, untertitel(d).sort()]).filter(([, t]) => t.length));
     const soll = Object.fromEntries(Object.entries(LISTE).map(([d, t]) => [d, t.map(([text]) => text).sort()]));
     expect(ist).toEqual(soll);
+  }, 60_000);
+
+  it('V11: als bloßer `subtitle` steht nur, was die Seite beschreibt — eine Auskunft verschwände in der Hilfe', () => {
+    const falsch = Object.entries(LISTE).flatMap(([d, t]) => {
+      const alsText = untertitel(d, undefined, 'subtitle').filter((x) => x !== '<Bausteine>');
+      return t.filter(([text, art]) => !art.startsWith('Beschreibung') && alsText.includes(text)).map(([text]) => `${d}: ${text}`);
+    });
+    expect(falsch).toEqual([]);
   }, 60_000);
 
   it('die vier Seiten aus E25 stehen als solche da — und nur sie', () => {
