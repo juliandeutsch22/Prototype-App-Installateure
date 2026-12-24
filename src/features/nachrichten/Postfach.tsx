@@ -118,7 +118,8 @@ export default function Postfach({
             {z.stumm && <span className="postfach-marke">stumm</span>}
             {z.geschlossen && <span className="postfach-marke">geschlossen</span>}
             {z.ungelesen > 0 && (
-              <span className="postfach-zahl">{z.ungelesen} neu</span>
+              // Die Zahl im Achskreis wie jede Zahl des Plans (V11); vorgelesen und gesucht bleibt „2 neu“.
+              <span className="postfach-zahl"><span className="achskreis">{z.ungelesen}</span><span className="sr-only"> neu</span></span>
             )}
           </span>
         </span>

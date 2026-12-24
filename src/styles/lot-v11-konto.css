@@ -1,3 +1,56 @@
 /* Designlinie V11 (E101), Seiten: Nachrichten, Einstellungen und Anmeldung. Regelwerk: docs/design/v11/style.md. */
 @layer components {
+  /* ── Einstellungen: Übersicht ─────────────────────────────────────────── */
+  /* Die Gruppen untereinander, am Schreibtisch in zwei Spalten: alle Unterseiten ohne Rollen. */
+  .konto-gruppen { display: grid; gap: 1.5rem; align-items: start; }
+  @media (min-width: 1200px) {
+    .konto-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Hell, Dunkel, System in einer Zeile: zu zweit stünde das dritte allein darunter. */
+    .konto-gruppen .wahl-gruppe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  /* ── Nachrichten ──────────────────────────────────────────────────────── */
+  /* Ungelesenes fällt zuerst auf: kräftiger Kreis, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
+  .postfach-zahl .achskreis { border-width: 1.5px; font-weight: var(--gewicht-zahl); color: var(--accent-deep); }
+  /* Der Tageswechsel auf einer Linie über die ganze Breite — im langen Verlauf beim Blättern sofort zu sehen. */
+  .verlauf .verlauf-tag { align-self: stretch; align-items: center; gap: 0.75rem; }
+  .verlauf .verlauf-tag::before, .verlauf .verlauf-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Anmeldung ────────────────────────────────────────────────────────── */
+  /* Raster hinter dem Blatt am Handy und Tablet; am Schreibtisch trägt es die Bühne, das Formular steht ruhig daneben. */
+  .anmelde-buehne .lot-zeichnung-buehne { width: 36rem; margin-inline: auto; translate: none; }
+  .anmelde-buehne .anmelde-buehne-satz { max-width: none; margin-top: 0; }
+  .anmelde-buehne .anmelde-buehne-fuss { margin-top: 0.25rem; font-size: var(--groesse-inhalt); }
+  @media (min-width: 1200px) { .anmelde-spalte { background: var(--bg); } }
+  /* Eine Seite vor der App, schmal und mittig: die linke Kante in ganzen Zellen wie `.recht-inhalt`. */
+  .konto-tor { max-width: 36rem; margin-inline: auto; margin-left: max(0px, round(down, (100% - 36rem) / 2, 24px)); padding-bottom: 3rem; }
+  /* 22 Zellen Inhalt neben dem breiteren Polster des Schreibtischs. */
+  @media (min-width: 1200px) { .konto-tor { max-width: 38rem; margin-left: max(0px, round(down, (100% - 38rem) / 2, 24px)); } }
+
+  /* ── Annahme-Link: Summe und nächster Schritt ─────────────────────────── */
+  .annahme-kopf { display: flex; flex-direction: column; gap: 1.5rem; padding-top: 1.5rem; }
+  .annahme-werte { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; }
+  .annahme-summe { grid-column: 1 / -1; }
+  .annahme-werte dt { font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
+  .annahme-werte dd { color: var(--ink-deep); }
+  .annahme-schritte { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  @media (min-width: 760px) {
+    .annahme-kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+    .annahme-schritte { flex: none; }
+  }
+
+  /* ── Plattform: Betriebsliste am Handy ────────────────────────────────── */
+  /*
+    Der Pfeil stand als einziger Knopf links unter dem Text, weil die Regel
+    „Knöpfe in die nächste Zeile“ auch ihn traf. Er ist hier kein Wortknopf,
+    sondern das Zeichen am Ende der Zeile.
+  */
+  @media (max-width: 759px) {
+    .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-text { flex-basis: 0; }
+    .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-rechts { margin-left: auto; justify-content: flex-end; }
+  }
+  /* Am Tablet steht der Einblick daneben: die Knöpfe unter den Text, sonst brach er auf vier Zeilen und „Notzugang bis …“ war abgeschnitten. */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-text { flex-basis: 100%; }
+  }
 }

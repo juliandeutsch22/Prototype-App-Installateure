@@ -5,7 +5,6 @@ import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import RechtLinks from '@/components/RechtLinks';
 import SignaturePad, { type SignaturePadHandle } from '@/components/SignaturePad';
-import Metric, { MetricRow } from '@/components/Metric';
 import { CheckboxField, InputField, TextareaField } from '@/components/Field';
 import { ErrorState, LoadingState } from '@/components/States';
 import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
@@ -43,8 +42,8 @@ import type { Company } from '@/types';
  * Zeichentisch, das Angebot als Blatt darauf (E44). Handy zuerst — so wird
  * ein Link aus einer Mail meistens geöffnet.
  *
- * LESEN VOR UNTERSCHREIBEN (D2-C13, K-8 — für alle Kunden): Kopf mit
- * Kennwerten, Angaben, Positionen, Rechtstexte, unmittelbar vor der
+ * LESEN VOR UNTERSCHREIBEN (D2-C13, K-8 — für alle Kunden): Summe und
+ * Gültigkeit, Angaben, Positionen, Rechtstexte, unmittelbar vor der
  * Erklärung die Zusammenfassung (§ 8 Abs 1 FAGG), dann das Annahme-Blatt mit
  * „Zahlungspflichtig annehmen“ (§ 8 Abs 2: allein der Wortlaut des Knopfs
  * zählt). Rechtstexte, Kästchen, E-Mail und „Vertrag widerrufen“ stehen nur,
@@ -250,41 +249,58 @@ function AngebotMitAntwort({
       </div>
 
       <PageHeader
-        ort={firma || 'Angebot'}
         title="Angebot"
         stempel={q.quoteNumber}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{q.customerName}</span>
             <Marke zustand={seite.zustand} />
-            {offen && (
-              <button
-                type="button"
-                className="link-hinweis min-h-touch"
-                onClick={() => annahmeBlatt.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              >
-                Zur Annahme ↓
-              </button>
-            )}
           </span>
         }
-        stand={
-          <MetricRow>
-            <Metric label="Brutto" value={euro(q.totalBrutto)} />
-            <Metric label="Netto" value={euro(q.totalNetto)} />
-            <Metric label="Angebot gültig bis" value={datumAT(q.validUntil)} />
-          </MetricRow>
-        }
-        action={
-          <Button variant="secondary" onClick={() => void pdf()} loading={pdfLaeuft}>
-            Als PDF
-          </Button>
-        }
       />
-      {pdfFehler && <ErrorState message={pdfFehler} />}
 
       {/* Entschieden: was jetzt gilt, oben — dort steht auch „Vertrag widerrufen“ gut sichtbar (§ 13a). */}
       {!offen && <Entschieden seite={seite} schluessel={schluessel} onSeite={onSeite} />}
+
+      {/*
+        SUMME UND NÄCHSTER SCHRITT IN EINEM BLATT (V11): wer den Link aus der
+        Mail öffnet, sieht sofort, worum es geht. „Zur Annahme ↓“ bleibt
+        Kontur und führt nur hinunter — gefüllt ist allein „Zahlungspflichtig
+        annehmen“, nach allem, was davor zu lesen ist. „Als PDF“ steht hier
+        statt im Seitenkopf: dort schwebte es am Handy über dem Angebot.
+      */}
+      <Card className="recht-blatt">
+        <div className="annahme-kopf">
+          <dl className="annahme-werte">
+            <div className="annahme-summe">
+              <dt>Brutto</dt>
+              <dd className="mono text-3xl">{euro(q.totalBrutto)}</dd>
+            </div>
+            <div>
+              <dt>Netto</dt>
+              <dd className="mono">{euro(q.totalNetto)}</dd>
+            </div>
+            <div>
+              <dt>Angebot gültig bis</dt>
+              <dd className="mono">{datumAT(q.validUntil)}</dd>
+            </div>
+          </dl>
+          <div className="annahme-schritte">
+            {offen && (
+              <Button
+                variant="secondary"
+                onClick={() => annahmeBlatt.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                Zur Annahme ↓
+              </Button>
+            )}
+            <Button variant={offen ? 'ghost' : 'secondary'} onClick={() => void pdf()} loading={pdfLaeuft}>
+              Als PDF
+            </Button>
+          </div>
+        </div>
+      </Card>
+      {pdfFehler && <ErrorState message={pdfFehler} />}
 
       <Card title="Angaben" className="recht-blatt">
         <dl className="beleg-angaben grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
