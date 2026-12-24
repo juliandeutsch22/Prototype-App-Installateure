@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
 import { deleteZahlung, guthabenUmbuchen, listZahlungen } from '@/lib/db/zahlungen';
 import type { WithId } from '@/lib/db/core';
@@ -65,6 +65,8 @@ export default function ZahlungFenster({
   invoices,
   offeneRechnungen,
   offeneNeuLaden,
+  zahlungsVersuch,
+  neuerZahlungsVersuch,
   umbuchungZiel,
   setUmbuchungZiel,
   umbuchungBetrag,
@@ -106,6 +108,9 @@ export default function ZahlungFenster({
   invoices: WithId<RechnungsKopf>[];
   offeneRechnungen: WithId<RechnungsKopf>[];
   offeneNeuLaden: () => void;
+  /** Die Kennungen dieser Eingabe — der zweite Versuch bucht damit nicht doppelt (G1, V1). */
+  zahlungsVersuch: MutableRefObject<{ kennungen: string[] }>;
+  neuerZahlungsVersuch: (rechnung: string) => void;
   umbuchungZiel: string;
   setUmbuchungZiel: (id: string) => void;
   umbuchungBetrag: string;
@@ -406,12 +411,21 @@ export default function ZahlungFenster({
                       setUmbuchungLaeuft(true);
                       setZFehler(null);
                       try {
-                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)));
+                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)),
+                          zahlungsVersuch.current.kennungen[0]);
                       } catch (e) {
+                        // Der vorige Versuch ist doch angekommen, mit anderen Angaben: zeigen, bevor neu umgebucht wird.
+                        if ((e as { code?: string }).code === 'SL409') {
+                          await listZahlungen(zahlungsStand.companyId, zahlungsStand.id).then((liste) => {
+                            setZahlungen(liste);
+                            neuerZahlungsVersuch(zahlungsStand.id);
+                          }, () => undefined);
+                        }
                         setZFehler(grundAus(e, 'Das Guthaben konnte nicht umgebucht werden.'));
                         setUmbuchungLaeuft(false);
                         return;
                       }
+                      neuerZahlungsVersuch(zahlungsStand.id);
                       setUmbuchungLaeuft(false);
                       setUmbuchungZiel('');
                       setUmbuchungBetrag('');

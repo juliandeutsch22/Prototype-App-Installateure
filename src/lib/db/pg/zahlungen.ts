@@ -161,12 +161,17 @@ export async function createZahlungAufgeteilt(
  * (`public.guthaben_umbuchen`). Die Datenbank prüft Kunde, Guthaben und
  * Rest; im Zahlungsstapel steht danach eine Umbuchung, keine zwei
  * Bankbewegungen.
+ *
+ * `versuch` ist die Kennung dieses Versuchs vom Gerät (Dezember 2026, V1):
+ * nach einer verlorenen Antwort bucht dieselbe Kennung nicht noch einmal um.
  */
-export async function guthabenUmbuchen(vonRechnung: string, aufRechnung: string, betrag: number): Promise<string> {
+export async function guthabenUmbuchen(
+  vonRechnung: string, aufRechnung: string, betrag: number, versuch?: string,
+): Promise<string> {
   const { data, error } = await derClient().rpc('guthaben_umbuchen', {
-    p_von: vonRechnung, p_auf: aufRechnung, p_betrag: betrag,
+    p_von: vonRechnung, p_auf: aufRechnung, p_betrag: betrag, ...(versuch ? { p_versuch: versuch } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return String(data);
 }
 

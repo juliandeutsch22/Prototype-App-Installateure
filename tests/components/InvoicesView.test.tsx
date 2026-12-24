@@ -6585,7 +6585,7 @@ describe('Stornieren und neu ausstellen (V6/F4)', () => {
     await screen.findByText('Ersetzt RE-2026-0040.');
     await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
     await userEvent.click(await waitFor(() => handlung({ name: 'Auf RE-2026-1099 umbuchen' })));
-    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
   });
 
   // Bleibt gleich: verworfen, ist die neue Rechnung kein Ersatz mehr — die alte bleibt.
@@ -6631,8 +6631,33 @@ describe('Guthaben umbuchen (V7)', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Auf Rechnung'), 'o');
     expect(screen.getByLabelText('Betrag')).toHaveValue('200,00');
     await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
-    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('s', 'o', 200));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('s', 'o', 200, expect.any(String)));
     expect(createZahlung).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ betrag: -200 }));
+  });
+
+  it('V1: nach einer verlorenen Antwort trägt der zweite Klick dieselbe Kennung — die nächste Umbuchung eine neue', async () => {
+    rechnungen = [STORNIERT, OFFENE];
+    offene = [OFFENE];
+    zeige();
+    await rechnungOeffnen('RE-2026-1500');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Guthaben zurückzahlen …' })));
+    const umbuchenKlick = async () => {
+      await userEvent.selectOptions(await screen.findByLabelText('Auf Rechnung'), 'o');
+      await userEvent.clear(screen.getByLabelText('Betrag'));
+      await userEvent.type(screen.getByLabelText('Betrag'), '50');
+      await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
+    };
+    umbuchen.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await umbuchenKlick();
+    expect(await screen.findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(handlung({ name: 'Guthaben umbuchen' }));
+    await waitFor(() => expect(screen.getByLabelText('Auf Rechnung')).toHaveValue(''));
+    await umbuchenKlick();
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledTimes(3));
+    const [erste, zweite, dritte] = umbuchen.mock.calls.map((a) => a[3]);
+    expect(erste).toEqual(expect.any(String));
+    expect(zweite).toBe(erste);
+    expect(dritte).not.toBe(erste);
   });
 
   it('ohne offene Rechnung des Kunden: sagt es, statt eine fremde anzubieten', async () => {

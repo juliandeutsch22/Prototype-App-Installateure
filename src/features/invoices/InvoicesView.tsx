@@ -523,7 +523,7 @@ export default function InvoicesView() {
   const [umbuchungLaeuft, setUmbuchungLaeuft] = useState(false);
   /** Nach „Stornieren und neu ausstellen“: das Guthaben der alten gleich auf die neue umbuchen (V6 + V7). */
   const [umbuchungAngebot, setUmbuchungAngebot] = useState<{
-    vonId: string; vonNummer: string; aufId: string; aufNummer: string; betrag: number;
+    vonId: string; vonNummer: string; aufId: string; aufNummer: string; betrag: number; versuch: string;
   } | null>(null);
   const [zFehler, setZFehler] = useState<string | null>(null);
   /*
@@ -1287,7 +1287,8 @@ export default function InvoicesView() {
   /*
     DIE KENNUNGEN DIESER EINGABE (Dezember 2026, G1). Geht die Antwort
     verloren, ist die Zahlung womöglich trotzdem gebucht; der zweite Klick
-    schickt dieselben Kennungen, und die Datenschicht bucht nichts doppelt.
+    schickt dieselben Kennungen, und die Datenschicht bucht nichts doppelt —
+    ebenso beim Umbuchen eines Guthabens (V1).
     Neue gibt es erst, wenn die Liste die Zahlung zeigt.
   */
   const zahlungsVersuch = useRef({ rechnung: '', kennungen: [] as string[] });
@@ -1349,7 +1350,8 @@ export default function InvoicesView() {
     try {
       const bisher = await listZahlungen(inv.companyId, inv.id);
       setZahlungen(bisher);
-      if (bisher.some((z) => z.id === zahlungsVersuch.current.kennungen[0])) neuerZahlungsVersuch(inv.id);
+      const kennung = zahlungsVersuch.current.kennungen[0];
+      if (bisher.some((z) => z.id === kennung || z.umbuchung === kennung)) neuerZahlungsVersuch(inv.id);
     } catch {
       /*
         HIER IST STILLE FALSCH. Eine leere Liste sähe aus wie „keine Zahlung
@@ -2646,7 +2648,7 @@ export default function InvoicesView() {
       if (ersetzt && schonBezahlt > 0) {
         setUmbuchungAngebot({
           vonId: ersetzt.id, vonNummer: ersetzt.invoiceNumber, aufId: neueId, aufNummer: reserved,
-          betrag: cent(Math.min(schonBezahlt, summen.totalBrutto)),
+          betrag: cent(Math.min(schonBezahlt, summen.totalBrutto)), versuch: crypto.randomUUID(),
         });
       }
       /*
@@ -4070,7 +4072,7 @@ export default function InvoicesView() {
             const a = umbuchungAngebot;
             setUmbuchungLaeuft(true);
             try {
-              await guthabenUmbuchen(a.vonId, a.aufId, a.betrag);
+              await guthabenUmbuchen(a.vonId, a.aufId, a.betrag, a.versuch);
               setUmbuchungAngebot(null);
               toast.success(`Guthaben auf ${a.aufNummer} umgebucht`);
               offeneNeuLaden();
@@ -5877,6 +5879,8 @@ export default function InvoicesView() {
         invoices={invoices}
         offeneRechnungen={offeneRechnungen}
         offeneNeuLaden={offeneNeuLaden}
+        zahlungsVersuch={zahlungsVersuch}
+        neuerZahlungsVersuch={neuerZahlungsVersuch}
         umbuchungZiel={umbuchungZiel}
         setUmbuchungZiel={setUmbuchungZiel}
         umbuchungBetrag={umbuchungBetrag}
