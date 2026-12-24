@@ -15,6 +15,9 @@ import { meineAbwesenheit, listOwnVacations, type Abwesenheit } from '@/lib/db/v
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
+import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
+import type { GemerkterTag } from '@/lib/einsatzVorrat';
+import StandOhneNetz from './StandOhneNetz';
 import EinsatzKarte, { EinsatzKlappzeile, type EinsatzDaten } from './EinsatzKarte';
 import { aktuellerEinsatz, nachBeginn, uhrzeit } from './aktuellerEinsatz';
 import PlaeneListe from '@/features/projects/PlaeneListe';
@@ -116,6 +119,14 @@ export default function MyScheduleView() {
   const monatFuer = useRef<string | null>(monatGemerkt?.fuer ?? null);
   const [error, setError] = useState<string | null>(null);
   const [versuch, setVersuch] = useState(0);
+  /*
+    OHNE NETZ: heute und der nächste Arbeitstag aus dem Vorrat am Gerät (P-8).
+    Leer, sobald der Monat geladen ist — dann zählt nur der frische Stand, und
+    `nachNetz` holt nach, was daneben gescheitert war.
+  */
+  const [gemerkt, setGemerkt] = useState<GemerkterTag[]>([]);
+  const zeigtGemerktes = useRef(false);
+  const [nachNetz, setNachNetz] = useState(0);
   /** Ein Nebenladevorgang ist ausgefallen — der Kalender steht trotzdem. */
   const [nebenFehler, setNebenFehler] = useState<string | null>(null);
   const [suche] = useSearchParams();
@@ -210,10 +221,20 @@ export default function MyScheduleView() {
         if (weg) return;
         setRows(r);
         monatFuer.current = prefix;
+        setGemerkt([]);
+        if (zeigtGemerktes.current) {
+          zeigtGemerktes.current = false;
+          setNebenFehler(null);
+          setNachNetz((n) => n + 1);
+        }
         if (prefix === heuteMonat) merken({ monat: { fuer: prefix, rows: r } });
       })
-      .catch((e: unknown) => {
-        if (!weg) setError(grundAus(e, 'Deine Einsätze konnten nicht geladen werden.'));
+      .catch(async (e: unknown) => {
+        const tage = (await (await einsatzVorrat())?.gemerkteTage(user, e)) ?? [];
+        if (weg) return;
+        zeigtGemerktes.current = tage.length > 0;
+        setGemerkt(tage);
+        setError(grundAus(e, 'Deine Einsätze konnten nicht geladen werden.'));
       })
       .finally(() => {
         if (!weg) setLoading(false);
@@ -233,14 +254,19 @@ export default function MyScheduleView() {
     // Ohne Hinweis stuende „keine kommenden Einsaetze" da, wo „nicht
     // geladen" gemeint ist — und der Monteur faehrt morgen nirgendwohin.
     listUpcomingAssignments(user.companyId, user.uid, todayStr())
-      .then((n) => { setNaechste(n); merken({ naechste: n }); })
+      .then((n) => {
+        setNaechste(n);
+        merken({ naechste: n });
+        // Für die Arbeit ohne Netz ans Gerät (P-8).
+        void einsatzVorrat().then((v) => v?.einsaetzeMerken(user, n, materialAn));
+      })
       .catch(() => setNebenFehler('Die kommenden Einsätze'))
       .finally(() => setNaechsteGeladen(true));
     listOwnVacations(user.companyId, user.uid)
       .then((u) => { setUrlaube(u); merken({ urlaube: u }); })
       .catch(() => setUrlaube([]))
       .finally(() => setUrlaubeGeladen(true));
-  }, [user, merken, runde]);
+  }, [user, merken, runde, materialAn, nachNetz]);
 
   /*
     WER AN DEM TAG GANZTAGS WEG IST, HAT DORT KEINEN „NÄCHSTEN EINSATZ“
@@ -294,8 +320,9 @@ export default function MyScheduleView() {
   */
   const heuteGewaehlt = selected === todayStr();
   const kommende = useMemo(
-    () => (heuteGewaehlt ? anstehend.filter((a) => a.date !== todayStr()) : anstehend),
-    [anstehend, heuteGewaehlt],
+    () => (anstehend.length === 0 ? gemerkt.flatMap((t) => t.einsaetze) : anstehend)
+      .filter((a) => !heuteGewaehlt || a.date !== todayStr()),
+    [anstehend, gemerkt, heuteGewaehlt],
   );
 
   /**
@@ -322,7 +349,7 @@ export default function MyScheduleView() {
       .finally(() => setProjekteFuer(fuer));
     // Am Inhalt haengen, nicht an der Array-Identitaet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, nummernSchluessel]);
+  }, [user, nummernSchluessel, nachNetz]);
 
   /*
     DIE PLÄNE DER BAUSTELLEN AUF DEM SCHIRM. Eingeteilt zu sein reicht, um
@@ -341,13 +368,16 @@ export default function MyScheduleView() {
     for (const a of rows) {
       m.set(a.date, (m.get(a.date) ?? 0) + 1);
     }
+    for (const t of gemerkt) if (t.einsaetze.length > 0) m.set(t.tag, t.einsaetze.length);
     return m;
-  }, [rows]);
+  }, [rows, gemerkt]);
 
+  /** Der gewählte Tag aus dem Vorrat — nur, solange der Monat mangels Netz nicht kam. */
+  const ohneNetz = gemerkt.find((t) => t.tag === selected);
   const visible = useMemo(
     // Wie auf der Startseite nach Uhrzeit, ohne Uhrzeit zuletzt.
-    () => rows.filter((a) => a.date === selected).sort((a, b) => nachBeginn(spanne(a), spanne(b))),
-    [rows, selected],
+    () => (ohneNetz?.einsaetze ?? rows).filter((a) => a.date === selected).sort((a, b) => nachBeginn(spanne(a), spanne(b))),
+    [rows, selected, ohneNetz],
   );
   const vollerEinsatz = selected === todayStr() ? aktuellerEinsatz(visible.map(spanne), uhrzeit(new Date())) : 0;
 
@@ -382,7 +412,7 @@ export default function MyScheduleView() {
     return () => {
       verworfen = true;
     };
-  }, [user, selected, materialAn, merken]);
+  }, [user, selected, materialAn, merken, nachNetz]);
 
   /*
     DIE TERMINE (Plan 10.4): die, an denen ich teilnehme, und die auf einer
@@ -412,7 +442,7 @@ export default function MyScheduleView() {
     return () => {
       weg = true;
     };
-  }, [user, prefix, cursor.year, cursor.month, heuteMonat, merken]);
+  }, [user, prefix, cursor.year, cursor.month, heuteMonat, merken, nachNetz]);
   useEffect(() => {
     if (!user) return;
     let weg = false;
@@ -431,7 +461,7 @@ export default function MyScheduleView() {
     return () => {
       weg = true;
     };
-  }, [user, merken]);
+  }, [user, merken, nachNetz]);
   const meineAmTag = useMemo(
     () => (user ? termineMonat.filter((t) => t.datum === selected && betrifftMich(t, user.uid, rows)) : []),
     [termineMonat, selected, rows, user],
@@ -569,9 +599,12 @@ export default function MyScheduleView() {
                     <TerminListe termine={meineAmTag} personen={personen} mitAdresse />
                   </section>
                 )}
-                {error ? (
+                {ohneNetz && (
+                  <div className="plan-block"><StandOhneNetz text={ohneNetz.text} onErneut={() => setVersuch((n) => n + 1)} /></div>
+                )}
+                {!ohneNetz && error ? (
                   <div className="plan-block"><ErrorState message={error} onRetry={() => setVersuch((n) => n + 1)} /></div>
-                ) : tagLaedt ? (
+                ) : !ohneNetz && tagLaedt ? (
                   <div className="plan-block"><LoadingState /></div>
                 ) : visible.length === 0 ? (
                   <div className="plan-block">
@@ -581,8 +614,8 @@ export default function MyScheduleView() {
                     </EmptyState>
                   </div>
                 ) : visible.map((a, i) => {
-                  const proj = projects.find((p) => p.projectNumber === a.projectNumber);
-                  const liste = ruestlisten.find((l) => l.projectNumber === a.projectNumber);
+                  const proj = (ohneNetz?.projekte ?? projects).find((p) => p.projectNumber === a.projectNumber);
+                  const liste = (ohneNetz?.listen ?? ruestlisten).find((l) => l.projectNumber === a.projectNumber);
                   const eigenePlaene = planeVon(plaene, proj?.id);
                   const daten: EinsatzDaten = {
                     name: proj?.customerName ?? `Baustelle ${a.projectNumber}`,
@@ -597,6 +630,7 @@ export default function MyScheduleView() {
                     kontaktName: proj?.contactName,
                     // Was mitzunehmen ist — abhakbar, auch am Vorabend.
                     material: materialAn && liste?.positionen ? { positionen: liste.positionen, geladen: liste.geladen ?? {}, eingeteilt: liste.uids } : undefined,
+                    ohneNetz: !!ohneNetz,
                   };
                   /*
                     DERSELBE EINSATZ WIE AUF DER STARTSEITE (V11): der
@@ -644,12 +678,12 @@ export default function MyScheduleView() {
             <Card title="Nächste Einsätze" className="mt-6" buendig>
               {kommende.length === 0 ? (
                 <EmptyState>
-                  {anstehend.length > 0 ? 'Nach heute ist nichts eingeplant.' : 'Zurzeit ist nichts eingeplant.'}
+                  {gemerkt.length > 0 ? 'Weitere Einsätze gibt es erst wieder mit Verbindung.' : anstehend.length > 0 ? 'Nach heute ist nichts eingeplant.' : 'Zurzeit ist nichts eingeplant.'}
                 </EmptyState>
               ) : (
                 <List>
                   {kommende.slice(0, 15).map((a) => {
-                    const proj = projects.find((p) => p.projectNumber === a.projectNumber);
+                    const proj = [...projects, ...gemerkt.flatMap((t) => t.projekte)].find((p) => p.projectNumber === a.projectNumber);
                     return (
                       <ListRow
                         key={a.id}

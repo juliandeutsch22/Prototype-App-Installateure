@@ -38,6 +38,17 @@ export function listUpcomingAssignments(
   });
 }
 
+/**
+ * Der nächste Arbeitstag der angemeldeten Person (P-7, P-8) — gerechnet in der
+ * Datenbank: Arbeitszeit zum Datum, Feiertage, Betriebsurlaub, und ein
+ * früherer Tag mit eigenem Einsatz. `null`, wenn es keinen gibt.
+ */
+export async function meinNaechsterArbeitstag(): Promise<string | null> {
+  const { data, error } = await derClient().rpc('mein_naechster_arbeitstag');
+  if (error) throw new Error(error.message);
+  return (data as string | null) ?? null;
+}
+
 /** Einsätze an einem Datum (Planungsansicht). */
 export function listAssignmentsForDate(companyId: string, date: string) {
   return abfragen<Assignment>(EINSAETZE, companyId, {

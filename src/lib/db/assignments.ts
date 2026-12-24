@@ -18,6 +18,11 @@ export function listUpcomingAssignments(
   return pg.listUpcomingAssignments(companyId, uid, from, max);
 }
 
+/** Der nächste Arbeitstag der angemeldeten Person — siehe `pg.meinNaechsterArbeitstag` (P-8). */
+export function meinNaechsterArbeitstag(): Promise<string | null> {
+  return pg.meinNaechsterArbeitstag();
+}
+
 export function listAssignmentsForDate(
   companyId: string,
   date: string,
