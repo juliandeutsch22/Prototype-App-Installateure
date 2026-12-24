@@ -68,22 +68,24 @@ export default function FormularFenster({ open, titel, art, geaendert, speichert
   return <>
     <BottomSheet open={open} onClose={schliessen} label={titel} titel={titel} auchBreit breit={breit} stempel={stempel}>
       {art === 'neu' && vonVorhin && geaendert && (
-        <Hinweiszeile>
-          Entwurf von vorhin —{' '}
-          <button
-            type="button"
-            className="link -my-3.5 inline-block py-3.5 text-meta"
-            aria-label="Entwurf verwerfen"
-            disabled={speichert}
-            onClick={(e) => {
-              // Der Knopf verschwindet mit dem Entwurf: der Fokus geht ans Fenster, nicht verloren.
-              e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
-              onVerwerfen();
-            }}
-          >
-            verwerfen
-          </button>
-        </Hinweiszeile>
+        <div className="mb-4">
+          <Hinweiszeile>
+            Entwurf von vorhin —{' '}
+            <button
+              type="button"
+              className="link -my-3.5 inline-block py-3.5 text-meta"
+              aria-label="Entwurf verwerfen"
+              disabled={speichert}
+              onClick={(e) => {
+                // Der Knopf verschwindet mit dem Entwurf: der Fokus geht ans Fenster, nicht verloren.
+                e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
+                onVerwerfen();
+              }}
+            >
+              verwerfen
+            </button>
+          </Hinweiszeile>
+        </div>
       )}
       {typeof children === 'function' ? children(abbrechen) : children}
     </BottomSheet>
