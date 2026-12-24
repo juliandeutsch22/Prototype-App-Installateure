@@ -134,7 +134,8 @@ test.describe('Mitarbeiterübersicht', () => {
 
     // Der Tag ist gebucht, der Zähler sinkt um eins.
     await expect(streifen.getByRole('button', { name: /keine Buchung/ })).toHaveCount(vorher - 1, { timeout: 20_000 });
-    await expect(streifen.getByRole('button', { name: new RegExp(`${tagText}.*8:00 Std\\.`) })).toBeVisible();
+    // Die Dauer heißt überall „8:00 Std“, ohne Punkt (`fmtDauer`); dahinter folgt das Soll.
+    await expect(streifen.getByRole('button', { name: new RegExp(`${tagText}.* · 8:00 Std · `) })).toBeVisible();
     await keineFehlermeldung(page);
   });
 });

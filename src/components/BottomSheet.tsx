@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { istOben, tabZiele, useFokusFalle } from './fokusFalle';
 import { AB_TABLET } from '@/lib/breiten';
 import { ImFenster } from './imFenster';
@@ -84,7 +84,13 @@ export default function BottomSheet({ open, onClose, label, auchBreit = false, t
     onClose();
   }, [onClose, open]);
 
-  useEffect(() => {
+  /*
+    ESCAPE GILT AB DEM ERSTEN BILD, deshalb im Layout-Effekt: steht das Fenster
+    schon beim Laden der Seite offen („Zeit von Hand eintragen“), laufen die
+    gewöhnlichen Effekte erst nach dem Zeichnen — ein Escape dazwischen ging
+    verloren, und das Blatt blieb stehen.
+  */
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && istOben(blattRef) && schliessen();
     window.addEventListener('keydown', onKey);
