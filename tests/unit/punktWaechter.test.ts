@@ -62,8 +62,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/orders/Einkaufsliste.tsx': { join: 4, ketten: 0, paket: 25 },
   'src/features/orders/LagerDialoge.tsx': { join: 2, ketten: 2, paket: 16 },
   'src/features/orders/MaterialCatalog.tsx': { join: 1, ketten: 0, paket: 16 },
-  'src/features/orders/OrderView.tsx': { join: 5, ketten: 1, paket: 14 },
-  'src/features/orders/RetoureFenster.tsx': { join: 2, ketten: 0, paket: 14 },
   'src/features/orders/StockView.tsx': { join: 3, ketten: 0, paket: 16 },
   'src/features/orders/ZaehllisteView.tsx': { join: 3, ketten: 1, paket: 16 },
   'src/features/orders/Zaehllisten.tsx': { join: 1, ketten: 0, paket: 16 },

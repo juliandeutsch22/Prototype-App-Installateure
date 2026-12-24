@@ -90,10 +90,44 @@ test.describe('Einsatzplan', () => {
     const verweis = page.getByRole('link', { name: /^Nächster Einsatz / }).first();
     const tag = (await verweis.textContent())!.match(/\d\d\.\d\d\./)![0];
     await verweis.click();
-    const titel = page.getByRole('heading', { name: new RegExp(`^Einsätze am .*${tag.replaceAll('.', '\\.')}`) });
+    const titel = page.getByRole('heading', { name: new RegExp(`^Einsätze am .*${tag.replace(/\./g, '\\.')}`) });
     await expect(titel).toBeVisible();
     await expect.poll(() => imBild(titel)).toBe(true);
   });
+});
+
+test.describe('Material anfordern', () => {
+  /*
+    D1-C3. Gegenprobe: vorher rollte der Tipp zur Korbkarte, und die Leiste
+    lag mit y −25 bis 23 hinter der Kopfinsel.
+  */
+  const mitTimer = '&module=zeiterfassung.timer,zeiterfassung.korrekturantraege';
+  for (const [name, breite, zusatz] of [['Handy', 375, ''], ['Handy mit Timer-Modul', 390, mitTimer], ['Tablet', 834, '']] as const) {
+    test(`„Abschicken“ bleibt nach dem Tipp auf den Korb im Bild (${name})`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: breite === 834 ? 1112 : 812 });
+      await page.goto(`./?pfad=%2Fmaterial&rolle=Mitarbeiter${zusatz}`, { waitUntil: 'networkidle' });
+      const kreise = page.locator('.korb-kreis:enabled');
+      await kreise.first().click();
+      await kreise.first().click();
+      const abschicken = page.getByRole('button', { name: 'Anforderung (2) abschicken', exact: true });
+      await expect.poll(() => imBild(abschicken)).toBe(true);
+      await page.locator('.korb-titel').click();
+      // Der Korb steht oben, die Notiz ist erreichbar, und abgeschickt wird mit einem Tipp.
+      await expect.poll(() => imBild(page.getByLabel(/^Notiz für die Projektleitung/))).toBe(true);
+      await expect.poll(() => imBild(abschicken)).toBe(true);
+      if (breite < 760) {
+        // 8 px Luft zu dem, was darunter schwebt (D1-A6).
+        expect(await page.locator('.korb').evaluate((k) => {
+          const oben = (s: string) => document.querySelector(s)?.getBoundingClientRect().top ?? Infinity;
+          return Math.round(Math.min(oben('.unten'), oben('.timer-leiste-telefon > .timer-leiste')) - k.getBoundingClientRect().bottom);
+        })).toBe(8);
+      }
+      // Am Ende der Seite liegt die Leiste an ihrem Platz und deckt keine Zeile zu.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const [leiste, letzte] = await Promise.all([page.locator('.korb').boundingBox(), page.locator('#meine-anforderungen').boundingBox()]);
+      expect(letzte!.y + letzte!.height).toBeLessThanOrEqual(leiste!.y);
+    });
+  }
 });
 
 test.describe('Meine Zeiteinträge', () => {

@@ -849,5 +849,42 @@
     "text": "weniger anzeigen|und {…} weitere →",
     "seit": "2026-11-29",
     "grund": "Paket 14 (D1-A15): derselbe Knopf ohne „→“ — er klappt an Ort und Stelle auf."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "beschriftung",
+    "text": "Notiz für die Projektleitung (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, die Beschriftung sagt „(freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "Anforderung ({…}) — noch nicht abgeschickt",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T11): dasselbe Blatt „Anforderung (N)“; „noch nicht abgeschickt“ steht als Zustand rechts im Kopf."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "Erledigt ({…})",
+    "seit": "2026-11-29",
+    "grund": "Paket 14: dasselbe Blatt; die Zahl kommt aus `anzahl` der Karte (E-F1)."
+  },
+  {
+    "datei": "src/features/orders/RetoureFenster.tsx",
+    "art": "beschriftung",
+    "text": "Von welcher Baustelle? (optional)",
+    "ziel": "BaustellenSelect",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, die Beschriftung sagt „(freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/OrderView.tsx",
+    "art": "blatt",
+    "text": "{…}{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 14: dasselbe Blatt „Meine Anforderungen (N)“; die Zahl kommt aus `anzahl` der Karte (E-F1)."
   }
 ]

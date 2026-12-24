@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import type { WithId } from '@/lib/db/core';
 import type { MaterialOrder } from '@/types';
@@ -11,7 +11,8 @@ import StatusBadge from '@/components/StatusBadge';
 import { Warnung } from '@/components/Badge';
 import { eiligMoeglich } from './eilig';
 import { anforderungAenderbar } from './anforderungStand';
-import { mengeText } from './abschlussText';
+import { menge as mengeAnzeige } from '@/lib/menge';
+import { Nummer } from '@/components/Angaben';
 import { grundAus } from '@/lib/fehlerGrund';
 
 /**
@@ -65,11 +66,11 @@ export default function AnforderungFenster({
       setLaeuft(false);
     }
   }
-  const angaben: [string, string][] = [
-    ['Menge', mengeText(o)],
-    ['Baustelle', o.projectNumber || 'ohne Baustelle'],
-    ...(o.note ? [['Notiz', o.note] as [string, string]] : []),
-    ...(wasLaeuft ? [['Beschaffung', wasLaeuft] as [string, string]] : []),
+  const angaben: [string, ReactNode][] = [
+    ['Menge', <Nummer key="m">{mengeAnzeige(o.quantity, o.einheit)}</Nummer>],
+    ['Baustelle', o.projectNumber ? <Nummer key="b">{o.projectNumber}</Nummer> : 'ohne Baustelle'],
+    ...(o.note ? [['Notiz', o.note] as [string, ReactNode]] : []),
+    ...(wasLaeuft ? [['Beschaffung', wasLaeuft] as [string, ReactNode]] : []),
   ];
   return (
     <BottomSheet open onClose={onClose} label={`Anforderung ${o.materialName}`} titel={o.materialName} auchBreit>
@@ -81,7 +82,7 @@ export default function AnforderungFenster({
         <dl className="divide-y divide-line">
           {angaben.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 py-2 text-fliess">
-              <dt className="text-ink-muted">{k}</dt>
+              <dt className="shrink-0 text-ink-muted">{k}</dt>
               <dd className="text-right">{v}</dd>
             </div>
           ))}

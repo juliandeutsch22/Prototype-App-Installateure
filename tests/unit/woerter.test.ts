@@ -110,7 +110,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/Bestellung/, /orders\/(AdminOrdersView|OrderView)\.tsx$|^neu/),
     heute: {
       'src/features/orders/AdminOrdersView.tsx': 5,
-      'src/features/orders/OrderView.tsx': 1,
     },
     bleibt: {
       'src/features/orders/AdminOrdersView.tsx': [1, '„Bestellung storniert“ im Verlauf: die Bestellung beim Großhändler (M4)'],
@@ -161,8 +160,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/LagerorteFenster.tsx': 1,
-      'src/features/orders/OrderView.tsx': 1,
-      'src/features/orders/RetoureFenster.tsx': 1,
       'src/features/orders/ZaehllisteView.tsx': 1,
       'src/features/orders/Zaehllisten.tsx': 3,
       'src/features/quotes/QuotesView.tsx': 1,
@@ -355,7 +352,6 @@ const anKunden = (datei: string) => AN_DEN_KUNDEN.some((p) => datei.startsWith(p
 
 /** „Sie“ in der Bedienoberfläche, das mit seiner Seite berichtigt wird. */
 const SIE_HEUTE: Record<string, number> = {
-  'src/features/orders/MeinFahrzeug.tsx': 1,
   'src/features/orders/ZaehllisteView.tsx': 1,
 };
 const SIE_BLEIBT: Bleibt = {

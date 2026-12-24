@@ -64,7 +64,7 @@ const FAELLE: Fall[] = [
   { fenster: 'Neue Wartung', pfad: '/wartungen', weg: 'haupt', haupt: 'Speichern', ausnahme: { 390: PAKET_18, 1440: PAKET_18 } },
   // Beim Bau gefunden, nicht in der Liste des Plans:
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt', ausnahme: { 390: 'Paket 18: Fenster der Wartung' } },
-  { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen', ausnahme: { 390: 'Paket 14: Retoure' } },
+  { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen' },
   { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390, ausnahme: { 390: 'Paket 19: Urlaub und Sonderurlaub' } },
 ];
 
