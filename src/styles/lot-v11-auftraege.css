@@ -63,15 +63,13 @@
   .angebote-schmal .zeile-aktionen > [data-icon] { order: 1; align-self: flex-start; margin-block: -0.625rem 0; }
 
   /*
-    BAUSTELLENLISTE — die Messlatte zwischen Stunden und Prozent, so breit wie
-    die Zahlen darüber; am Schreibtisch in jeder Zeile gleich breit, damit
-    sich die Strecken untereinander vergleichen lassen.
+    BAUSTELLENLISTE — die Messlatte unter den Stunden; am Schreibtisch in jeder
+    Zeile gleich breit, damit sich die Strecken untereinander vergleichen
+    lassen. Darunter über die volle Breite (`lot-auftraege.css`).
   */
-  .baustelle-messlatte { display: block; margin-block: 0.25rem 0.125rem; }
+  .baustelle-messlatte, .baustelle-stunden { display: block; }
   @media (min-width: 1200px) {
-    .baustelle-messlatte { width: 9rem; margin-left: auto; }
-    /* Gleich breit in jeder Zeile: so stehen auch die Zustände daneben bündig untereinander. */
-    .baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert { min-width: 9rem; }
+    .baustelle-messlatte { width: 9rem; margin: 0.25rem 0 0.125rem auto; }
   }
 
   /*
@@ -80,4 +78,15 @@
     bleibt sein Platz frei.
   */
   .akten-weg { min-height: 5.5625rem; margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+  /* Die Linie über den Stunden bringt der Weg mit: ohne ihn (etwa bei der Projektleitung ohne Rechnungen) stünde sie sonst doppelt unter dem Blatttitel. */
+  .akten-stunden { margin-top: 0; padding-top: 0; border-top: 0; }
+
+  /*
+    DIE BEREICHE DER AKTE AM HANDY: die Aktion eines leeren Bereichs steht, wo
+    bei den anderen die Zahl steht — in der Schrift der Bedienung, denn sie ist
+    ein Wort und keine Messung.
+  */
+  .akte-sprung-aktion { font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--accent-deep); }
+  /* Umfang, Herkunft und Verlauf unter den Eckdaten: das Blatt ist bündig, sie bringen seinen Rand mit. */
+  .akte-einzelheiten { padding: 0.75rem var(--blatt-rand) 1rem; }
 }

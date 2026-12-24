@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { dokumentHochladen, dokumentLoeschen, dokumentNurBueroSetzen, dateiPruefen } from '@/lib/db/baustellenDokumente';
 import type { BaustellenDokument } from '@/types';
@@ -61,6 +61,7 @@ export default function BaustellenPlaene({
   darfAendern,
   meinName,
   personen = [],
+  onStand,
 }: {
   companyId: string;
   projectId: string;
@@ -68,9 +69,14 @@ export default function BaustellenPlaene({
   meinName: string;
   /** Namen der Belegschaft — ein Dateiname mit einem davon wird nachgefragt (H8). */
   personen?: readonly string[];
+  /** Gibt den geladenen Stand weiter — die Übersicht zählt damit, ohne ein zweites Mal zu fragen. */
+  onStand?: (stand: WithId<BaustellenDokument>[] | null | 'fehler') => void;
 }) {
   const toast = useToast();
   const { stand, neuLaden } = usePlaene(companyId, [projectId]);
+  useEffect(() => {
+    onStand?.(stand.zustand === 'laedt' ? null : stand.zustand === 'fehler' ? 'fehler' : planeVon(stand, projectId));
+  }, [onStand, stand, projectId]);
   const [ablageOffen, setAblageOffen] = useState(false);
   const [auswahl, setAuswahl] = useState<Auswahl[]>([]);
   const [laeuft, setLaeuft] = useState(false);

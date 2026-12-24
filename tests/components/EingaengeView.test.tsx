@@ -158,4 +158,15 @@ describe('Die Liste', () => {
     await nutzer.click(screen.getByRole('button', { name: /Erneut|Noch einmal|Wiederholen/i }));
     expect(await screen.findByText('Kunde 1')).toBeInTheDocument();
   });
+
+  /* V11, zweite Runde: über dem Filter „Offen 2“ stand noch einmal „OFFEN“ als Blattkopf. */
+  it('der Stand steht einmal da — im Filter, nicht zusätzlich als Blattkopf; die Hilfe bleibt', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    await screen.findByText('Kunde 1');
+    expect(screen.queryByRole('heading', { name: 'Offen' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Offen/ })).toHaveAttribute('aria-pressed', 'true');
+    await nutzer.click(screen.getByRole('button', { name: /Hilfe/ }));
+    expect(await screen.findByText(/Ein Eingang hält fest/)).toBeInTheDocument();
+  });
 });

@@ -55,8 +55,8 @@
   */
 
   /*
-    DIE BAUSTELLENZEILE IN ZWEI ZEILEN (Auftrag 04.11.2026): Adresse und
-    Telefon, darunter Leitung und Team. Bricht eine davon, dann für sich —
+    DIE BAUSTELLENZEILE IN ZWEI ZEILEN (Auftrag 04.11.2026), ab dem Tablet:
+    Bezeichnung, Adresse und Telefon, darunter Leitung und Team. Bricht eine davon, dann für sich —
     nicht mitten in die andere. Die Lücke zwischen den Angaben ist breiter als
     ein Wortabstand, damit „0664 1234567“ und „Projektleitung“ nicht wie ein
     Satz lesen.
@@ -64,19 +64,33 @@
   .baustelle-zeile { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1.5rem; }
 
   /*
-    ZUSTAND UND BUDGET IN FESTER ANORDNUNG (U11, Durchsicht 15.11.2026). In
-    der Baustellenliste standen „ohne Projektleitung“, „nahe am Budget“ und
-    das Budget je nach Länge mal nebeneinander, mal untereinander — keine
-    Zeile sah aus wie die nächste. Jetzt: die Zustände untereinander links,
-    das Budget rechts daneben, in jeder Zeile gleich. Nur hier und nicht an
-    `.zeile-gestapelt` allgemein: Lager und Rechnungen tragen dort eine
-    Maßlinie, die neben einem Zustand keinen Platz hat.
+    DIE ZEILE IN FESTER ORDNUNG (U11, 15.11.2026; V11, zweite Runde). Zustände
+    und Budget standen je nach Länge mal neben-, mal untereinander, und am
+    Handy hing das Budget versetzt unter der Adresse. Unter 1.200 px jetzt in
+    jeder Zeile gleich: Name und „⋯“, darunter was es ist und rechts am
+    Blattrand die Stunden, dann die Messlatte über die volle Breite, zuletzt
+    was nicht stimmt. `display: contents`, weil Text und Stand der Zeile dafür
+    in einem Raster liegen müssen. Nur hier und nicht an `.zeile-gestapelt`
+    allgemein: Lager und Rechnungen haben eine andere Ordnung.
   */
-  .baustellen-gruppe .zeile-gestapelt > .zeile-stand .zeile-zustand { flex-direction: column; align-items: flex-start; }
+  .baustelle-kurz { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 1199px) {
-    .baustellen-gruppe .zeile-gestapelt > .zeile-stand { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.75rem 1.5rem; }
-    /* Das Budget immer in der rechten Spalte — auch ohne Zustand daneben, damit es nicht von Zeile zu Zeile springt. */
-    .baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert { grid-column: 2; text-align: right; }
+    .baustellen-gruppe .zeile-gestapelt { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'titel titel aktionen' 'meta stunden stunden' 'latte latte latte' 'achtung anteil anteil'; }
+    .baustellen-gruppe .zeile-gestapelt > .zeile-text, .baustellen-gruppe .zeile-gestapelt > .zeile-stand, .baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert { display: contents; }
+    .baustellen-gruppe .zeile-text > .zeile-titel { grid-area: titel; }
+    .baustellen-gruppe .zeile-text > .zeile-meta { grid-area: meta; }
+    /* Die Tastfläche des „⋯“ ragt über den Rand: so stehen seine Punkte auf der Flucht der Stunden darunter. */
+    .baustellen-gruppe .zeile-gestapelt > .zeile-aktionen { margin-right: -0.875rem; }
+    .baustellen-gruppe .zeile-stand .zeile-zustand { grid-area: achtung; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-width: 0; margin-top: 0.5rem; pointer-events: none; }
+    .baustellen-gruppe .baustelle-stunden { grid-area: stunden; justify-self: end; line-height: 1.5rem; pointer-events: none; }
+    .baustellen-gruppe .baustelle-messlatte { grid-area: latte; margin-top: 0.75rem; pointer-events: none; }
+    .baustellen-gruppe .zeile-wert > small:not(.sr-only) { grid-area: anteil; justify-self: end; margin-top: 0.5rem; pointer-events: none; }
+  }
+  /* Am Schreibtisch stehen die Zustände untereinander in ihrer Spalte, das Budget rechts daneben. */
+  @media (min-width: 1200px) {
+    .baustellen-gruppe .zeile-gestapelt > .zeile-stand .zeile-zustand { flex-direction: column; align-items: flex-start; }
+    /* Gleich breit in jeder Zeile: so stehen auch die Zustände daneben bündig untereinander. */
+    .baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert { min-width: 9rem; }
   }
 
   /* ── Akten: Daten als Kurzzeilen, die man aufklappt ───────────────────── */

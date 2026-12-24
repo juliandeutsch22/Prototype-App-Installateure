@@ -49,6 +49,8 @@ import { Zustand } from '@/components/Badge';
 import { Messlatte } from '@/components/Lotwege';
 import { datumKurz } from '@/lib/datum';
 import { AdresseLink, TelefonLink } from '@/components/Kontakt';
+import { mapsUrl, telUrl } from '@/lib/kontakt';
+import { useAmHandy } from '@/lib/breiten';
 import PageHeader from '@/components/PageHeader';
 import RowMenu from '@/components/RowMenu';
 import { praefixeVon } from '@/lib/praefixe';
@@ -145,6 +147,7 @@ function TeamKurz({ namen }: { namen: string[] }) {
 }
 
 export default function AdminProjectsView() {
+  const amHandy = useAmHandy();
   const { user, company } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -949,7 +952,8 @@ export default function AdminProjectsView() {
             „Braucht dich“ sammelt die aktiven Baustellen ohne Projektleitung, nahe am oder über dem
             Budget und mit überschrittenem Ende; alles andere „läuft nach Plan“.
             Eine Zeile öffnet die Akte der Baustelle: Stunden gegen das Budget, Termine,
-            Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Gesucht wird nach
+            Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Rechts stehen gebuchte
+            und budgetierte Stunden. Am Handy findest du „Route“ und „Anrufen“ im „⋯“ der Zeile. Gesucht wird nach
             Nummer, Bezeichnung, Adresse und Kunde, auch unter den abgeschlossenen. Löschen und
             „Schein nachtragen“ stehen im „⋯“ der Zeile; eine Baustelle mit Buchungen, Scheinen
             oder Plänen lässt sich nicht löschen.
@@ -1122,28 +1126,34 @@ export default function AdminProjectsView() {
                         // Berührt: Baustein und Kopf der Akte vorab — der Kopf aus dieser Zeile, ohne Anfrage (L12).
                         vorbereiten={user ? () => akteVorbereiten(`/admin-projects/${p.id}`, { schluessel: schluessel('baustellenakte', user, p.id), daten: { baustelle: p } }) : undefined}
                         /*
-                          ZEILEN GLEICH GEBAUT (Design-Entwurf, Punkt 3): Name fett,
-                          Nummer grau daneben, eine Detailzeile, rechts Zustand und
-                          Wert in festen Spalten. Ohne „›“: das „⋯“ steht schon da,
-                          und die ganze Zeile führt ohnehin in die Akte.
+                          DER KUNDE IST DER NAME (V11, zweite Runde), die Bezeichnung
+                          steht darunter: „Sanierung Stiegenhaus · Steirische
+                          Wohnbaugenossenschaft“ brach am Handy in drei Zeilen.
+                          Zwei Baustellen eines Kunden unterscheidet weiter die
+                          Bezeichnung, jetzt an fester Stelle. Ohne „›“: das „⋯“
+                          steht schon da, und die ganze Zeile führt in die Akte.
                         */
-                        title={<OhneUmbruch text={baustellenTitel(p)} />}
+                        title={<OhneUmbruch text={p.customerName?.trim() || baustellenTitel(p)} />}
                         nummer={p.projectNumber}
                         /*
-                          ZWEI ZEILEN STATT EINER, DIE UMBRICHT (Auftrag 04.11.2026:
-                          „eng, viel Text, wenig Abstände“). Adresse, Telefon,
-                          Leitung und Team liefen hintereinander und brachen, wo
-                          die Breite endete — mal nach der Adresse, mal mitten im
-                          Team. Jetzt: wo und wen anrufen, darunter wer dran ist.
-                          Adresse und Nummer anklickbar: auch die Projektleitung
-                          fährt raus und ruft an. Über der Fläche der Zeile,
-                          sonst öffnete der Tipp die Akte statt der Karte.
+                          AM HANDY EINE ZEILE, AB DEM TABLET ALLES (V11, zweite
+                          Runde). Mit Adresse, Telefon, Leitung und Team stand eine
+                          Baustelle am Handy in bis zu acht Zeilen, und keine drei
+                          passten auf den Bildschirm. Dort steht jetzt nur, was sie
+                          von den anderen unterscheidet; der Rest ist einen Tipp
+                          weiter in der Akte. Hinfahren und anrufen — auch die
+                          Projektleitung fährt raus — bleiben im „⋯“ der Zeile.
+                          Ab dem Tablet liegen Adresse und Nummer anklickbar über
+                          der Fläche der Zeile, sonst öffnete der Tipp die Akte.
                         */
                         gestapelt
-                        subtitle={
+                        subtitle={amHandy ? (
+                          (p.bezeichnung?.trim() || p.address?.trim()) && <span className="baustelle-kurz">{p.bezeichnung?.trim() || p.address?.trim()}</span>
+                        ) : (
                           <>
-                            {(p.address?.trim() || p.contactPhone?.trim()) && (
+                            {(p.bezeichnung?.trim() || p.address?.trim() || p.contactPhone?.trim()) && (
                               <span className="baustelle-zeile">
+                                {p.customerName?.trim() && p.bezeichnung?.trim() && <span>{p.bezeichnung.trim()}</span>}
                                 <span className="zeile-griff"><AdresseLink adresse={p.address} /></span>
                                 <span className="zeile-griff"><TelefonLink nummer={p.contactPhone} name={p.contactName} /></span>
                               </span>
@@ -1155,28 +1165,26 @@ export default function AdminProjectsView() {
                               </span>
                             )}
                           </>
-                        }
+                        )}
                         zustand={achtung.length > 0 ? achtung.map((t) => <Zustand key={t} stand="achtung">{t}</Zustand>) : undefined}
                         /*
-                          GEBUCHT VON BUDGET ALS ZAHL (14.11.2026), darunter die Messlatte
-                          (V11) — nur, wo gebucht ist: die bemaßte Linie stand früher in
-                          jeder Zeile und sagte bei den meisten „0,0 h“ unter einer leeren
-                          Strecke. Der Satz steht als Text daneben, die Messlatte ist sein
-                          Bild und wird nicht noch einmal vorgelesen. Solange der Stand lädt
-                          (oder nicht kam) und solange nichts gebucht ist, steht das Budget
-                          allein.
+                          GEBUCHT VON BUDGET ALS ZAHL, darunter die Messlatte (V11) —
+                          nur, wo gebucht ist: eine leere Strecke sagt nichts, was
+                          „0 / 40 h“ nicht sagt. Der Satz steht als Text daneben, die
+                          Messlatte ist sein Bild und wird nicht noch einmal
+                          vorgelesen. Solange der Stand lädt (oder nicht kam), steht
+                          das Budget allein und heißt auch so. Den Anteil in Prozent
+                          zeigt am Handy die Messlatte; vorgelesen wird er überall.
                         */
                         wert={p.estimatedHours ? (() => {
                           const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
-                          if (!b || b.usedMin === 0) {
-                            return <>{fmtStunden(p.estimatedHours)} h<small>{b ? 'Budget, nichts gebucht' : 'Budget'}</small></>;
-                          }
-                          // Gebucht mit einer Nachkommastelle wie im Plan („45,0 h“), das Budget, wie es eingetragen ist.
+                          if (!b) return <><span className="baustelle-stunden">{fmtStunden(p.estimatedHours)} h</span><small>Budget</small></>;
                           return (
                             <>
-                              {fmtStd(b.usedMin)} / {fmtStunden(b.estimatedHours)} h
-                              <span className="baustelle-messlatte"><Messlatte ist={b.usedMin} soll={b.estimatedHours * 60} name={null} /></span>
-                              <small>gebucht · {b.pct} %</small>
+                              {/* Ohne erzwungene Nachkommastelle: „22 / 96 h“ liest sich als Paar, „22,0 / 96 h“ nicht. */}
+                              <span className="baustelle-stunden">{fmtStunden(Math.round(b.usedMin / 6) / 10)} / {fmtStunden(b.estimatedHours)} h</span>
+                              {b.usedMin > 0 && <span className="baustelle-messlatte"><Messlatte ist={b.usedMin} soll={b.estimatedHours * 60} name={null} /></span>}
+                              <small className={amHandy ? 'sr-only' : undefined}>{b.usedMin > 0 ? <>gebucht · {b.pct} %</> : 'nichts gebucht'}</small>
                             </>
                           );
                         })() : undefined}
@@ -1194,6 +1202,9 @@ export default function AdminProjectsView() {
                         <RowMenu
                           about={`Baustelle ${p.projectNumber}`}
                           items={[
+                            // Am Handy steht beides nicht in der Zeile — hier bleibt es ohne Umweg über die Akte.
+                            ...(amHandy && p.address?.trim() ? [{ label: 'Route', onSelect: () => { window.open(mapsUrl(p.address ?? ''), '_blank', 'noopener,noreferrer'); } }] : []),
+                            ...(amHandy && p.contactPhone?.trim() ? [{ label: 'Anrufen', href: telUrl(p.contactPhone), onSelect: () => {} }] : []),
                             ...(scheineAn
                               ? [{
                                   label: 'Schein nachtragen',

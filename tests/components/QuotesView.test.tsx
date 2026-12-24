@@ -1180,6 +1180,21 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByRole('heading', { name: /Alle Angebote/ })).toHaveTextContent(/^3\s*Alle Angebote$/);
   });
 
+  /* V11, zweite Runde: „€ 0,00 brutto“ und „0 h kalkuliert“ lasen sich wie ein Ergebnis. */
+  it('ein leerer Entwurf sagt „noch ohne Positionen“; einer mit Betrag nennt ihn', async () => {
+    angebot('a', 'AN-2026-0010', 'Familie Huber', 'Entwurf', '2099-01-01');
+    Object.assign(angebote[angebote.length - 1], { subtotalNetto: 0, totalNetto: 0, totalVat: 0, totalBrutto: 0 });
+    angebot('b', 'AN-2026-0011', 'Gasthof Post', 'Entwurf', '2099-01-01');
+    zeichne();
+    const leer = (await screen.findByText('AN-2026-0010')).closest('li')!;
+    expect(leer).toHaveTextContent('noch ohne Positionen');
+    expect(leer.textContent).not.toMatch(/brutto|h kalkuliert/);
+    // Gegenprobe: was einen Betrag hat, zeigt ihn weiter.
+    const mitBetrag = screen.getByText('AN-2026-0011').closest('li')!;
+    expect(mitBetrag.textContent).toMatch(/€\s120,00 brutto/);
+    expect(mitBetrag).not.toHaveTextContent('noch ohne Positionen');
+  });
+
   /*
     RUNDE 6, G15: AN-0008 blieb nach dem Annehmen der neuen Fassung AN-0009
     „Versendet“ mit „Annehmen → Baustelle“.
@@ -1317,7 +1332,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByRole('button', { name: 'Alle' })).toHaveAttribute('aria-pressed', 'true');
     // Leer gesucht: zurück zu „Offen“, das alte steht nicht mehr da.
     await nutzer.clear(screen.getByLabelText('Suche'));
-    expect(screen.getByRole('button', { name: 'Offen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Offen/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('AN-2023-0042')).toBeNull();
   });
 
@@ -1794,7 +1809,7 @@ describe('Offene Angebote über alle (A6)', () => {
       zeichne();
       expect(await screen.findByText('Familie Jänner')).toBeInTheDocument();
       expect(screen.getByText('Nachfassen')).toBeInTheDocument();
-      expect(screen.getByText(/1 offenes Angebot/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Offen/ })).toHaveTextContent(/1$/);
       expect(listOffeneQuotes).toHaveBeenCalled();
       expect(listRecentQuotes).not.toHaveBeenCalled();
     } finally {

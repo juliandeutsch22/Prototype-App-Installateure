@@ -145,8 +145,7 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['<Bausteine>', 'Angaben'],
   ],
   'src/features/quotes/QuotesView.tsx': [
-    // Die Zahl der offenen ist eine Auskunft, die Beschreibung steht in der Hilfe.
-    ["{...(zahlen ? { auskunft: `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'}` } : { subtitle: 'Kalkulieren, versenden, in einen Auftrag überführen' })}", 'Auskunft'],
+    ['Kalkulieren, versenden, in einen Auftrag überführen', 'Beschreibung'],
   ],
   'src/features/recht/RechtSeite.tsx': [
     ['Stand: …', 'Auskunft'],

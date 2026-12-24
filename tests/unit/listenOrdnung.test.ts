@@ -27,17 +27,21 @@ describe('U11 · Baustellenliste: Zustand und Budget in fester Anordnung', () =>
   function festeOrdnung(css: string): boolean {
     const handy = medien(css, 'max-width: 1199px');
     if (handy < 0) return false;
-    const stand = regel(css, '.baustellen-gruppe .zeile-gestapelt > .zeile-stand', handy);
-    const budget = regel(css, '.baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert', handy);
-    const zustaende = regel(css, '.baustellen-gruppe .zeile-gestapelt > .zeile-stand .zeile-zustand');
-    return wert(stand, 'display') === 'grid'
-      && wert(stand, 'grid-template-columns') === 'minmax(0, 1fr) auto'
-      && wert(budget, 'grid-column') === '2'
-      && wert(budget, 'text-align') === 'right'
-      && wert(zustaende, 'flex-direction') === 'column';
+    // V11, zweite Runde: ein Raster für die ganze Zeile statt nur für ihren Stand.
+    const zeile = regel(css, '.baustellen-gruppe .zeile-gestapelt', handy);
+    const zustaende = regel(css, '.baustellen-gruppe .zeile-stand .zeile-zustand', handy);
+    const stunden = regel(css, '.baustellen-gruppe .baustelle-stunden', handy);
+    const latte = regel(css, '.baustellen-gruppe .baustelle-messlatte', handy);
+    const breit = regel(css, '.baustellen-gruppe .zeile-gestapelt > .zeile-stand .zeile-zustand', medien(css, 'min-width: 1200px'));
+    return wert(zeile, 'grid-template-areas') === "'titel titel aktionen' 'meta stunden stunden' 'latte latte latte' 'achtung anteil anteil'"
+      && wert(zustaende, 'grid-area') === 'achtung'
+      && wert(stunden, 'grid-area') === 'stunden'
+      && wert(stunden, 'justify-self') === 'end'
+      && wert(latte, 'grid-area') === 'latte'
+      && wert(breit, 'flex-direction') === 'column';
   }
 
-  it('die Zustände untereinander links, das Budget immer rechts', () => {
+  it('Name, darunter Bezeichnung und Stunden am Rand, dann die Messlatte, zuletzt was nicht stimmt', () => {
     expect(festeOrdnung(lies('src/styles/lot-auftraege.css'))).toBe(true);
     // Die Regel greift nur, wenn die Liste ihre Gruppen so nennt.
     expect(lies('src/features/projects/AdminProjectsView.tsx')).toContain('<section key={gruppe} aria-label={titel} className="baustellen-gruppe">');

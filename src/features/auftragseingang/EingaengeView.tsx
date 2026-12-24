@@ -176,12 +176,7 @@ export default function EingaengeView() {
       <PageHeader
         title="Auftragseingang"
         subtitle="Anfragen und Aufträge, bevor sie Baustelle oder Angebot werden"
-        action={darfErfassen ? <Button onClick={() => setNeu(true)}>Neuer Eingang</Button> : undefined}
-      />
-
-      <Card
-        title={STAND_TEXT[stand]}
-        hint={
+        hilfe={
           <>
             Ein Eingang hält fest, was am Telefon, per E-Mail, von der Hausverwaltung oder der
             Versicherung hereinkommt — mit der Auftrags- bzw. Schadensnummer des Auftraggebers.
@@ -190,8 +185,11 @@ export default function EingaengeView() {
             aus den Portalen der Auftraggeber gibt es nicht: dafür fehlen deren Formate.
           </>
         }
-        buendig
-      >
+        action={darfErfassen ? <Button onClick={() => setNeu(true)}>Neuer Eingang</Button> : undefined}
+      />
+
+      {/* Ohne Blattkopf: welcher Stand hier steht, sagt der Filter — „Offen“ stand sonst zweimal untereinander. */}
+      <Card buendig>
         <Listenleiste
           reiter={(
             <Segmente

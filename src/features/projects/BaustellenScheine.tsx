@@ -29,7 +29,8 @@ import { fmtDauer } from '@/lib/time';
  * Scheinen wären sieben Megabyte bei jedem Öffnen der Akte. Die neuesten
  * zwanzig, dann „Weitere … laden“.
  */
-const SCHEINE_JE_SEITE = 20;
+// eslint-disable-next-line react-refresh/only-export-components
+export const SCHEINE_JE_SEITE = 20;
 
 export interface AktenScheineStand {
   scheine: WithId<WorkSheet>[] | null;
