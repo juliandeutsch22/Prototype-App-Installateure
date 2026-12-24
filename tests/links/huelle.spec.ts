@@ -278,3 +278,16 @@ test.describe('Ziehen zum Aktualisieren im Fenster (D1-I11)', () => {
     expect(await anzahl(page)).toBe(0);
   });
 });
+
+for (const [name, fall, satz] of [['Keine Verbindung', 'offline', 'Keine Verbindung'], ['Einblick', 'einblick', 'nur lesend']] as const) {
+  test(`Band „${name}“: das Zeichen steht neben dem Satz, nicht allein darüber (D1-T22)`, async ({ page }) => {
+    await oeffnen(page, 375, 812, 'Mitarbeiter', '/', `&fall=${fall}`);
+    const lage = await page.getByRole('status').filter({ hasText: satz }).evaluate((band) => {
+      const z = band.querySelector('svg')!.getBoundingClientRect();
+      const text = document.createTreeWalker(band, NodeFilter.SHOW_TEXT).nextNode()!;
+      const s = text.parentElement!.getBoundingClientRect();
+      return { daneben: z.right <= s.left, aufDerHoehe: z.top >= s.top - 1 && z.bottom <= s.bottom + 1 };
+    });
+    expect(lage).toEqual({ daneben: true, aufDerHoehe: true });
+  });
+}
