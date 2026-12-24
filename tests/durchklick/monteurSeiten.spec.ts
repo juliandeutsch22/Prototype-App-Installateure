@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MONTEUR } from './aufbau';
+import { CHEFIN, MONTEUR } from './aufbau';
 import { anmelden, keineFehlermeldung } from './helfer';
 
 /**
@@ -50,7 +50,8 @@ test('Am Tablet steht „Einstellungen“ in der Seitenleiste in einer Zeile', a
   // Hochkant und quer (N3): beide Breiten liegen im Tabletbereich mit der schmalen Leiste.
   // Alle Tablet-Projekte, seit L-11 auch Safari am iPad (`webkit-tablet`).
   test.skip(!/(^|-)tablet(-|$)/.test(info.project.name), 'nur die schmale Leiste am Tablet');
-  await anmelden(page, MONTEUR.email);
+  // Wer nur sein Konto hat, liest dort „Konto“ (D1-B14) — das lange Wort steht bei der Leitung.
+  await anmelden(page, CHEFIN.email);
   const kurz = page.locator('.navi .navi-text-kurz', { hasText: 'Einstellungen' });
   const zeilen = () =>
     kurz.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
@@ -74,4 +75,12 @@ test('Am Tablet steht „Einstellungen“ in der Seitenleiste in einer Zeile', a
   expect(await kurz.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
   expect(await zeilen()).toBe(1);
   expect(await ueberstand()).toBeLessThanOrEqual(2);
+});
+
+test('Am Tablet heißt der letzte Punkt für den Monteur „Konto“ und führt auf „Mein Konto“', async ({ page }, info) => {
+  test.skip(!/(^|-)tablet(-|$)/.test(info.project.name), 'nur die schmale Leiste am Tablet');
+  await anmelden(page, MONTEUR.email);
+  await expect(page.locator('.navi .navi-text-kurz', { hasText: 'Einstellungen' })).toHaveCount(0);
+  await page.locator('.navi .navi-text-kurz', { hasText: 'Konto' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mein Konto' })).toBeVisible();
 });

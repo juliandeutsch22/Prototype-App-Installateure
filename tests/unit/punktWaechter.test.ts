@@ -17,7 +17,6 @@ import { describe, it, expect } from 'vitest';
 import { punktFunde, quelldateien, type Fund } from './punktQuelle';
 
 const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
-  'src/app/Suchfenster.tsx': { join: 2, ketten: 0, paket: 13 },
   'src/components/BaustellenSuche.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/accounting/ImDienst.tsx': { join: 0, ketten: 1, paket: 19 },
   'src/features/accounting/PersonFenster.tsx': { join: 1, ketten: 1, paket: 19 },
@@ -38,9 +37,9 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/customers/KundenakteView.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/customers/UidVies.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/customers/kundenCsv.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/dashboard/DashboardView.tsx': { join: 1, ketten: 1, paket: 13 },
+  // Die Unterzeilen der Startseite (D4-P2): ihre Fassung liegt im Bild vor, umgestellt wird nach der Wahl (`paket-13.md`).
   'src/features/dashboard/start/HeuteLeitung.tsx': { join: 1, ketten: 0, paket: 13 },
-  'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 1, paket: 13 },
+  'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 0, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
   'src/features/invoices/BuchhaltungsExport.tsx': { join: 0, ketten: 1, paket: 15 },

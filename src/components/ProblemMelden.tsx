@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmDialog from './ConfirmDialog';
+import { TextareaField } from './Field';
 import { useToastWennDa } from './Toast';
 import { meldendeOhneMail, problemMelden } from '@/lib/fehlerprotokoll';
 
@@ -74,20 +75,15 @@ export default function ProblemMelden({
           onCancel={schliessen}
         >
           <div className="space-y-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="problem-text" className="text-meta font-normal text-ink">
-                Was ist passiert?
-              </label>
-              <textarea
-                id="problem-text"
-                rows={4}
-                maxLength={2000}
-                placeholder="z. B. Beim Speichern des Scheins kam eine Fehlermeldung."
-                className="min-h-touch rounded border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-placeholder focus:border-brand-fixed"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </div>
+            <TextareaField
+              id="problem-text"
+              label="Was ist passiert?"
+              rows={4}
+              maxLength={2000}
+              placeholder="z. B. Beim Speichern des Scheins kam eine Fehlermeldung."
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
             <p className="text-meta text-ink-muted">
               Bitte keine Gesundheitsdaten und keine Daten von Kunden eintragen.
             </p>

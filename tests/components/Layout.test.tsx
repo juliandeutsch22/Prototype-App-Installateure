@@ -396,10 +396,12 @@ describe('Navigation aufgeräumt (Paket 1)', () => {
     expect(within(aside).queryByRole('link', { name: /Dashboard/ })).toBeNull();
     const nav = within(aside).getByRole('navigation', { name: 'Hauptnavigation' });
     const links = within(nav).getAllByRole('link');
-    // Die Einstellungen stehen unten im Fuss der Leiste, nach allen Gruppen.
+    // Die Einstellungen stehen unter einer Linie nach allen Gruppen — in der rollenden Liste, nicht im festen Fuß (D1-A19).
     const fuss = within(aside).getByRole('navigation', { name: 'Einstellungen' });
     expect(within(fuss).getByRole('link', { name: /^Einstellungen/ })).toBeInTheDocument();
     expect(nav.compareDocumentPosition(fuss) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fuss.closest('.navi-rollt')).not.toBeNull();
+    expect(within(aside).getByRole('button', { name: 'Abmelden' }).closest('.navi-rollt')).toBeNull();
     expect(within(nav).queryByRole('link', { name: /^Einstellungen/ })).toBeNull();
     // Gegenprobe: Start bleibt der erste Eintrag.
     expect(links[0]).toHaveTextContent('Start');
@@ -489,7 +491,7 @@ describe('Navigation und Profil am Telefon (E72)', () => {
     expect([...imBlatt, ...unten].sort()).toEqual([...new Set(alle)].sort());
   });
 
-  it('beim Monteur steht „Einstellungen“ ohne Überschrift unter einer Linie', async () => {
+  it('beim Monteur steht „Mein Konto“ mit dem Personenzeichen ohne Überschrift unter einer Linie (D1-B14)', async () => {
     const vorher = NUTZER.role;
     NUTZER.role = 'Mitarbeiter';
     try {
@@ -497,7 +499,10 @@ describe('Navigation und Profil am Telefon (E72)', () => {
       await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
       const blatt = await screen.findByRole('navigation', { name: 'Weitere Bereiche' });
       expect(within(blatt).queryByRole('group', { name: 'Vertrieb & Verwaltung' })).toBeNull();
-      const gruppe = within(blatt).getByRole('link', { name: /^Einstellungen/ }).parentElement!.parentElement!;
+      const konto = within(blatt).getByRole('link', { name: /^Mein Konto/ });
+      expect(konto.querySelector('[data-symbol="/settings/meldungen"]')).not.toBeNull();
+      expect(within(blatt).queryByRole('link', { name: /^Einstellungen/ })).toBeNull();
+      const gruppe = konto.parentElement!.parentElement!;
       expect(gruppe.className).toContain('border-t');
       // Gleich geblieben: die erste Liste (mit Überschrift) bekommt keine Linie darüber.
       expect((blatt.firstElementChild as HTMLElement).className).not.toContain('border-t');

@@ -42,10 +42,7 @@ const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\
 const WIE_ZULETZT: Ausnahme = { muster: /Wie zuletzt buchen\d\d:\d\d–\d\d:\d\d · \d+ min Pause · /, was: 'Knopf „Wie zuletzt buchen“ (Paket 14)' };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/': [
-    WIE_ZULETZT,
-    { muster: /^\p{L}+, \d\d\.\d\d\.\d{4} · Rolle: [^·]+ · /u, was: 'Seitenkopf an einem Feiertag: Tag, Rolle, Name des Feiertags (Paket 13)', jeNachTag: true },
-  ],
+  '/': [WIE_ZULETZT],
   // Bis zu vier Punkte: am 24. und 31.12. kommt „24./31.12. ab 12 Uhr“ dazu, bei Überschneidung „beides“.
   '/time': [{ muster: /Nacht \d\d:\d\d · Notdienst \d\d:\d\d · .*letzte 3 Monate/, was: 'Zusatz der Kennzahl „Zuschlag“ (Paket 14)' }],
   '/my-schedule/mein': [TERMIN],

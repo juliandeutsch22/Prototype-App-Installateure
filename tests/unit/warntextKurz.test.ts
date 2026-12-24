@@ -195,9 +195,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/components/Supportsitzung.tsx': [
     ['MITARBEITEN in … — deine Änderungen treffen echt', 'bleibt: der Support arbeitet in echten Daten eines Betriebs'],
   ],
-  'src/components/Verbindungsband.tsx': [
-    ['Keine Verbindung. Neue Daten können gerade nicht', 'Paket 13 (D1-T22): kürzer, der zweite Satz bleibt dem Sinn nach'],
-  ],
   'src/features/accounting/AccountingView.tsx': [
     ['Kein Konto erscheint in dieser Auswertung. Hier', 'Paket 19: Leersatz mit Anleitung'],
   ],
@@ -214,9 +211,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   ],
   'src/features/auth/ZweiFaktorSeite.tsx': [
     ['Weder Telefon noch Code? Die Geschäftsführung od', 'bleibt: der einzige Ausweg, wenn beides fehlt; dort gibt es keine Hilfe'],
-  ],
-  'src/features/dashboard/DashboardView.tsx': [
-    ['Kein Eintrittsdatum hinterlegt — Ohne Eintrittsd', 'Paket 13: umformulieren, nicht streichen (Plan, Muster 5)'],
   ],
   'src/features/invoices/BuchhaltungsExport.tsx': [
     ['In diesem Zeitraum wurde keine Rechnung geschrie', 'Paket 15: Leersatz des Exports'],

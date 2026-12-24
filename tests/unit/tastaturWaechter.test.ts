@@ -59,7 +59,6 @@ export function feldfehler(e: Element): string[] {
 }
 
 const HEUTE: Record<string, number> = {
-  'src/app/Suchfenster.tsx': 1,
   'src/features/assignments/RuestlistePlanen.tsx': 1,
   'src/features/auftragseingang/EingangFormular.tsx': 1,
   'src/features/customers/CustomersView.tsx': 2,

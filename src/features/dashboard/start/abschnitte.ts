@@ -3,7 +3,7 @@
  * ohne Oberfläche, damit sie sich prüfen lassen.
  *
  *   1. Höchstens drei Einträge je Abschnitt, nach Dringlichkeit; darunter
- *      „und N weitere →“ auf die gefilterte Fachseite.
+ *      „und N weitere“ auf die gefilterte Fachseite.
  *   2. Leere Abschnitte fallen weg; ist gar nichts zu tun, steht „Heute liegt
  *      nichts an“.
  *   3. Eine Zeile je Eintrag.
@@ -39,7 +39,7 @@ export interface Abschnitt {
   /** Wie viele es insgesamt sind — die Zeilen sind höchstens drei davon. */
   anzahl: number;
   zeilen: Zeile[];
-  /** „und N weitere →“: auf die gefilterte Seite, oder an Ort und Stelle aufklappen. */
+  /** „und N weitere“: auf die gefilterte Seite, oder an Ort und Stelle aufklappen. */
   weiter?: { to: string } | { aufklappen: Zeile[] };
 }
 

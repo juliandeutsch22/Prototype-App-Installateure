@@ -401,6 +401,16 @@
   }
   @media (min-width: 1200px) { .navi { width: 14.5rem; padding: 1.25rem 0.75rem; } }
 
+  /*
+    NUR DIE NAVIGATION ROLLT (D1-A19). Der Rollbereich reicht bis an beide
+    Kanten der Leiste (gleich viel Rand zurück wie Polster): Lot, Fokusring und
+    Rollbalken stehen, wo sie standen. Unter 12rem schrumpft er nicht — auf
+    einem sehr niedrigen Fenster rollt dann wie früher die ganze Leiste.
+  */
+  .navi-rollt { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 12rem; overflow-y: auto; margin: -0.25rem -0.375rem 0; padding: 0.25rem 0.375rem; scrollbar-width: thin; }
+  @media (min-width: 1200px) { .navi-rollt { margin-left: -0.75rem; margin-right: -0.75rem; padding-left: 0.75rem; padding-right: 0.75rem; } }
+  .navi-letzte { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 0.75rem; }
+
   .navi-betrieb { display: none; }
   @media (min-width: 1200px) { .navi-betrieb { display: block; margin: 0 0.625rem 0.75rem; color: #ffffff; } }
 
@@ -460,7 +470,7 @@
   .navi-zahl { position: absolute; top: 0.25rem; right: 0.375rem; display: flex; }
   @media (min-width: 1200px) { .navi-zahl { position: static; margin-left: auto; } }
 
-  .navi-fuss { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); display: flex; flex-direction: column; gap: 2px; }
+  .navi-fuss { flex: none; margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); display: flex; flex-direction: column; gap: 2px; }
   .navi-person { display: none; }
   @media (min-width: 1200px) { .navi-person { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.625rem; min-width: 0; } }
   .navi-person-name { font-size: 0.875rem; font-weight: var(--gewicht-titel); color: #ffffff; }
@@ -533,9 +543,20 @@
   .logo-vorschau { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; flex: 0 1 23.375rem; }
   .logo-vorschau-beleg { flex: 0 0 auto; }
   .marke-probe { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding: 0.125rem 0.375rem 0.125rem 0.875rem; background: var(--surface-2); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); }
-  .kopfzeile-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); animation: kopf-titel-ein 180ms ease-out; }
-  @keyframes kopf-titel-ein { from { opacity: 0; transform: translateY(0.375rem); } }
-  @media (prefers-reduced-motion: reduce) { .kopfzeile-titel { animation: none; } }
+  .kopfzeile-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  /*
+    DER GROSSE TITEL SCHRUMPFT IN DIE INSEL (D1-I3, Durchsicht 23.11.2026):
+    er kommt in seiner Größe über dem Inhalt (28 px = 1,75-mal 16) von unten
+    und wird klein — 160 ms, nur `transform` und Deckkraft. Rollt er zurück,
+    blendet der Betrieb ein (`data-war-titel`: nicht beim Laden der Seite).
+    Der Rahmen schneidet ab: groß ragte ein langer Titel über Suche und Kürzel.
+  */
+  .kopfzeile-titel { display: flex; align-items: center; min-height: 2.75rem; }
+  .kopfzeile-titel-satz { min-width: 0; overflow: hidden; text-overflow: ellipsis; transform-origin: left center; animation: kopf-titel-ein 160ms ease-out; }
+  .kopfzeile[data-war-titel] > .marke-kopf { animation: kopf-marke-ein 160ms ease-out; }
+  @keyframes kopf-titel-ein { from { opacity: 0; transform: translateY(0.75rem) scale(1.75); } }
+  @keyframes kopf-marke-ein { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .kopfzeile-titel-satz, .kopfzeile[data-war-titel] > .marke-kopf { animation: none; } }
   .kopfzeile-suche { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
   .kopfzeile-suche:hover { color: var(--accent-deep); }
 
@@ -581,6 +602,18 @@
   */
   .unten-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
 
+  /*
+    „NEUE FASSUNG“ SCHWEBT ÜBER DER FUSSINSEL (D1-A20, Durchsicht 23.11.2026).
+    Am Handy lag die Leiste am unteren Rand auf derselben Ebene und deckte
+    sie zu: wer „Später“ wollte, kam bis dahin nirgends hin. Jetzt steht sie
+    8 px darüber wie die Timer-Leiste — deren Höhe zählt zu `--reiter-hoehe` —,
+    mit derselben Luft zum Rand und derselben Rundung. Ohne Fußinsel
+    (Anmeldung) hält sie Abstand zur Sicherheitszone. Schwebend rechts unten
+    steht sie ab 760 px, wo es die Insel nicht mehr gibt (vorher 640).
+  */
+  .neue-fassung { position: fixed; left: 0.5rem; right: 0.5rem; bottom: max(var(--reiter-hoehe, 0px) + 0.5rem, var(--sicher-unten) + 0.5rem); z-index: 30; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+  @media (min-width: 760px) { .neue-fassung { left: auto; right: 1rem; bottom: 1rem; max-width: 24rem; border-color: var(--border); border-radius: var(--radius-lg); } }
+
   /* ── Blatt „Mehr“ und Profil ─────────────────────────────────────────── */
   /* Gruppenköpfe wie in der Seitenleiste (E72): Versalien, gesperrt, mit Linie — dieselbe Ordnung auf jedem Gerät. */
   .mehr-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.75rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
@@ -590,11 +623,28 @@
   .mehr-punkt-aktiv { background: var(--petrol-hell); color: var(--accent-deep); font-weight: var(--gewicht-titel); }
 
   /* ── Suchfenster (Strg + K) ──────────────────────────────────────────── */
-  /* Am Handy 16 px vom Rand wie jede Seite (vorher 94vw = 12 px). */
+  /*
+    AM SCHREIBTISCH EIN FENSTER, AM HANDY EIN BLATT VON OBEN (D1-C8,
+    Durchsicht 23.11.2026): dort liegt es genau an der Stelle der Kopfinsel —
+    dieselbe Luft zum Rand, dieselbe Rundung —, und die Liste reicht bis zur
+    Tastatur (`--sicht-hoehe` misst das Suchfenster selbst). Vorher begann es
+    101 px unter dem Rand und ließ über der Tastatur fünf Zeilen.
+  */
   .suchfenster { position: absolute; top: 12vh; left: 1rem; right: 1rem; margin: 0 auto; width: auto; max-width: 35rem; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; }
-  .suchfeld { width: 100%; border: 0; border-bottom: 1px solid var(--border); padding: 1rem 1.25rem; font-size: var(--groesse-feld); background: var(--surface); color: var(--text); }
+  @media (max-width: 759px) {
+    .suchfenster { top: max(0.5rem, var(--sicher-oben)); left: 0.5rem; right: 0.5rem; max-width: none; display: flex; flex-direction: column; max-height: max(12rem, var(--sicht-hoehe, 100dvh) - var(--sicher-oben) - 1rem); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); animation: such-ein 160ms ease-out; }
+  }
+  @keyframes such-ein { from { opacity: 0; transform: translateY(-0.5rem); } }
+  @media (prefers-reduced-motion: reduce) { .suchfenster { animation: none; } }
+  .such-kopf { flex: none; display: flex; align-items: center; gap: 0.75rem; padding: 0 1.25rem; border-bottom: 1px solid var(--border); }
+  .such-lupe { flex: none; color: var(--text-muted); }
+  .such-abbrechen { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent-deep); font-size: var(--groesse-inhalt); font-weight: 500; cursor: pointer; }
+  /* Am Schreibtisch schließt Esc; am Tablet gibt es die Taste nicht, dort steht „Abbrechen“ wie am Handy. */
+  @media (min-width: 1200px) { .such-abbrechen { display: none; } }
+  .suchfeld { flex: 1; width: 100%; min-width: 0; border: 0; padding: 1rem 0; font-size: var(--groesse-feld); background: var(--surface); color: var(--text); }
   .suchfeld:focus { outline: none; box-shadow: none; border-color: var(--border); }
   .such-liste { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem 0 0.5rem; }
+  @media (max-width: 759px) { .such-liste { max-height: none; } }
   .such-gruppe { padding: 0.625rem 1.25rem 0.25rem; font-size: var(--groesse-klein); font-weight: var(--gewicht-titel); color: var(--text-muted); }
   .such-treffer, .such-treffer-an { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.375rem 1.25rem; color: var(--text); cursor: pointer; }
   .such-treffer-an { background: var(--petrol-hell); color: var(--accent-deep); }

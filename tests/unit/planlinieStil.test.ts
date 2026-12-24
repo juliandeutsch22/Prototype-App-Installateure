@@ -493,7 +493,9 @@ describe('E72 Team und Verwaltung', () => {
     expect(START).not.toContain('.start-wie-zuletzt');
     expect(START).not.toContain('grid-template-columns: minmax(0, 1fr) 15rem');
     expect(START).toContain('.start-rahmen { grid-template-columns: minmax(0, 1fr) 19.5rem; gap: 1.5rem; }');
-    expect(START).toContain('.start-kontext .start-karte-kopf h2 { display: block; font-size: var(--groesse-begleit); line-height: 1.375rem; }');
+    // Seit Paket 13 fließt der Zusatz in beiden Spalten mit dem Titel, nicht nur in der Kontextspalte.
+    expect(START).toContain('.start-seite .start-karte-kopf h2 { display: block; font-size: 1rem; line-height: 1.5rem; }');
+    expect(START).toContain('.start-kontext .start-karte-kopf h2 { font-size: var(--groesse-begleit); line-height: 1.375rem; }');
     expect(START).toMatch(/\.start-einsatz-name\.kein-trennen, \.start-einsatz-titel\.kein-trennen \{ hyphens: auto;/);
     expect(START).toContain('.start-kontext .einsatz-knoepfe { flex-direction: column; }');
   });

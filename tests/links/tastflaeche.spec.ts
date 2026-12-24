@@ -31,7 +31,6 @@ const OFFEN: { pfad: string; el: RegExp; paket: string }[] = [ // `pfad` samt Zu
   { pfad: '/admin-projects', el: /^a\.inline-flex\.min-h-touch/, paket: '18: dieselbe Stelle' },
   { pfad: '/my-schedule/mein', el: /^a\.inline-flex\.min-h-touch/, paket: '14: Adresse über Telefon, die Flächen überlappen (36 px)' },
   { pfad: '/?fall=faktor-einrichten', el: /^button\.-mx-2\.-my-3.*Authenticator/, paket: '20: „i“ bei der Zwei-Faktor-Einrichtung' },
-  { pfad: '/?fall=supportband', el: /^button\.min-h-touch\.-my-2\.underline "Details"/, paket: '13: Supportband, 42 px breit' },
 ];
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });

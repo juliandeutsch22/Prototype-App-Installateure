@@ -24,6 +24,8 @@ import { fahrtDauer, seilVerlauf } from '@/lib/lotSeil';
 
 /** Höhe des Senkbleis (`.navi-blei`): das Seil endet an seiner Oberkante. */
 const BLEI_HOEHE = 14;
+/** So viel vom Nachbarpunkt bleibt zu sehen, wenn die Leiste zum aktiven Punkt rollt: dort geht es weiter. */
+const INS_BILD = 24;
 
 function bewegungReduziert(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,8 +53,8 @@ function anhalten(...els: HTMLElement[]) {
 
 /**
  * Seitenleiste (Tablet und Schreibtisch): Aufhängung, Seil und Blei. Steht
- * im `<aside class="navi">`, das selbst rollt — so wandern sie beim Rollen mit,
- * ohne dass jemand auf das Rollen hören muss.
+ * im Teil der Leiste, der rollt (`.navi-rollt`, D1-A19) — so wandern sie beim
+ * Rollen mit, ohne dass jemand auf das Rollen hören muss.
  */
 export function SeilLot() {
   const { pathname } = useLocation();
@@ -99,7 +101,22 @@ export function SeilLotFuer({ ziel: aktiverPunkt }: { ziel: string }) {
       b.toggleAttribute('data-ohne-ziel', ohneZiel);
       laenge.current = l;
     };
+    /*
+      DER AKTIVE PUNKT STEHT IM BILD (D1-A19). Wer über die Suche oder ein
+      Lesezeichen auf „Lager“ kommt, sähe in einer rollenden Leiste sonst
+      nicht, wo er ist. Nur die Leiste rollt, und nur, wenn der Punkt nicht
+      ganz zu sehen ist — nach einem Klick auf ihn bewegt sich nichts.
+    */
+    const insBild = () => {
+      const aktiv = leiste.querySelector<HTMLElement>('.navi-punkt-aktiv');
+      if (!aktiv || leiste.scrollHeight <= leiste.clientHeight) return;
+      const zuTief = aktiv.offsetTop + aktiv.offsetHeight + INS_BILD - (leiste.scrollTop + leiste.clientHeight);
+      const zuHoch = leiste.scrollTop - (aktiv.offsetTop - INS_BILD);
+      if (zuTief > 0) leiste.scrollTop += zuTief;
+      else if (zuHoch > 0) leiste.scrollTop -= zuHoch;
+    };
     const fahren = () => {
+      insBild();
       const { oben, ziel, ohneZiel } = messen();
       const fahrbar = kannFahren(b);
       const von = laenge.current === null || !fahrbar ? null : jetzt(b);
@@ -112,17 +129,33 @@ export function SeilLotFuer({ ziel: aktiverPunkt }: { ziel: string }) {
       b.animate(verlauf.map((v) => ({ transform: `translateY(${v.laenge}px)`, offset: v.offset, easing: v.easing })), { duration: dauer });
     };
     fahren();
+    /*
+      WO ES WEITERGEHT, LÄUFT DIE KANTE AUS — wie an der Reiterleiste. Seit der
+      Fuß stehen bleibt, sieht eine angeschnittene Liste sonst fertig aus: bei
+      900 px Höhe endete sie für die Leitung genau unter „Wartungen“.
+    */
+    const kanten = () => {
+      leiste.toggleAttribute('data-mehr-oben', leiste.scrollTop > 1);
+      leiste.toggleAttribute('data-mehr-unten', leiste.scrollHeight - leiste.scrollTop - leiste.clientHeight > 1);
+    };
+    kanten();
+    leiste.addEventListener('scroll', kanten, { passive: true });
+    const aufhoeren = () => leiste.removeEventListener('scroll', kanten);
 
     // Andere Größe (Tablet ↔ Schreibtisch, nachgeladene Schrift): ohne Fahrt neu setzen.
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') return aufhoeren;
     const beobachter = new ResizeObserver(() => {
+      kanten();
       if (kannFahren(s) && s.getAnimations().length > 0) return;
       const { oben, ziel, ohneZiel } = messen();
       setzen(oben, ziel, ohneZiel);
     });
     beobachter.observe(leiste);
     for (const n of leiste.querySelectorAll('nav')) beobachter.observe(n);
-    return () => beobachter.disconnect();
+    return () => {
+      aufhoeren();
+      beobachter.disconnect();
+    };
   }, [aktiverPunkt]);
 
   return (

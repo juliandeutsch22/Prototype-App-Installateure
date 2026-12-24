@@ -25,8 +25,8 @@ export default function HeuteListe({
         {zeilen.slice(0, JE_ABSCHNITT).map((z) => <EintragZeile key={z.key} z={z} />)}
       </ul>
       {rest > 0 && (
-        <Link to={verweis.to} className="start-weiter">
-          und {rest} weitere →
+        <Link to={verweis.to} className="start-weiter link-weiter">
+          und {rest} weitere
         </Link>
       )}
     </StartKarte>

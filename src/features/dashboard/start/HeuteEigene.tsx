@@ -1,5 +1,6 @@
 import RuestlisteAbhaken from '@/features/assignments/RuestlisteAbhaken';
 import { EinsatzKnoepfe, EinsatzKontakt, EinsatzWegeleiste, type EinsatzWege } from '@/features/assignments/Einsatzaktionen';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { Marke } from '@/components/Badge';
 import { Fragment } from 'react';
 import StartKarte from './StartKarte';
@@ -47,7 +48,7 @@ export default function HeuteEigene({
   return (
     <StartKarte
       titel={titel}
-      zusatz={einsaetze.length === 1 ? '1 Einsatz' : `${einsaetze.length} Einsätze`}
+      zusatz={String(einsaetze.length)}
       verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
     >
       <Einsatz e={erster} letzteBuchung={letzteBuchung} materialAn={materialAn} scheinVerweis={scheinVerweis} zeitAn={zeitAn} wege={wege} timerAn={timerAn} gross />
@@ -117,8 +118,7 @@ function Einsatz({
         {e.asHelper && <Marke>Helfer</Marke>}
       </p>
       <p className="kein-trennen text-meta text-ink-muted">
-        <span className="nr">{e.projectNumber}</span>
-        {e.zeit ? ` · ${e.zeit}` : ''}
+        <Angaben teile={[<Nummer>{e.projectNumber}</Nummer>, e.zeit && <Nummer>{e.zeit}</Nummer>]} />
       </p>
       {/* Am ersten Einsatz stehen Anfordern und Nachricht am Handy in der Leiste unten (D7, E90). */}
       <EinsatzKontakt adresse={e.address} nummer={e.contactPhone} name={e.contactName} projectNumber={e.projectNumber} projectId={e.projectId} wege={wege} wegeNurBreit className="start-einsatz-kontakt" />

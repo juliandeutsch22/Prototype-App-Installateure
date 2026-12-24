@@ -654,6 +654,15 @@ export async function team(
 
 // ─────────────────────────────────────────────────────────────── Leitung ──
 
+/**
+ * Jede Person einmal. Wer am selben Tag zweimal auf derselben Baustelle steht
+ * (Vormittag und Nachmittag mit eigener Uhrzeit), hat zwei Einsätze — „Die
+ * Mannschaft heute“ zählte daraus zwei Personen und nannte den Namen doppelt.
+ */
+function jePerson<T extends { userId: string }>(zeilen: T[]): T[] {
+  return [...new Map(zeilen.map((z) => [z.userId, z])).values()];
+}
+
 export async function leitung(
   k: Kontext,
   was: { einsatzplanung: boolean; wartung: boolean; budget: boolean; material?: boolean },
@@ -776,7 +785,7 @@ export async function leitung(
     out.heuteBetrieb = [...nachBaustelle.entries()]
       .map(([pn, rows]) => {
         const pr = projekte.find((x) => x.projectNumber === pn);
-        const lage = besetzung(rows, abwesendBekannt, heute);
+        const lage = besetzung(jePerson(rows), abwesendBekannt, heute);
         return {
           projectNumber: pn,
           customerName: pr ? baustellenTitel(pr) : `Baustelle ${pn}`,
@@ -796,7 +805,7 @@ export async function leitung(
       const je = new Map<string, typeof einsaetzeHeute>();
       for (const a of rows) je.set(a.projectNumber, [...(je.get(a.projectNumber) ?? []), a]);
       return [...je.entries()].flatMap(([pn, eingeteilt]) => {
-        const lage = besetzung(eingeteilt, abwesendBekannt, tag);
+        const lage = besetzung(jePerson(eingeteilt), abwesendBekannt, tag);
         if (lage.fehlen.length === 0 || (lage.unbesetzt && !auchUnbesetzt)) return [];
         const pr = projekte.find((x) => x.projectNumber === pn);
         return [{

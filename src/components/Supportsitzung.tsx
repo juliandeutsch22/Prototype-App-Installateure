@@ -37,25 +37,28 @@ export default function Supportsitzung() {
           : 'bg-warning-bg font-normal text-warning',
       ].join(' ')}
     >
-      <Icon name="warnung" size={16} className="shrink-0" />
-      <span>
-        {schreibt ? 'MITARBEITEN' : 'Einblick'} in{' '}
-        <strong>{einblick.name}</strong>
-        {schreibt
-          ? ' — deine Änderungen treffen echte Daten dieses Betriebs.'
-          : ' — nur lesend. Änderungen weist die Datenbank ab.'}
-        {/*
-          EHRLICH ÜBER DIE GRENZE (Prüflauf 25.09.2026, P3-14; offene Punkte
-          B2). Die Oberfläche zeigt dem Support die Knöpfe eines
-          Administrators. Einsatz, Rüstliste, Angebot, Nummern, Kunden- und
-          Katalogübernahme gehen seit dem 29.09.2026 auch über den Server
-          (`app.arbeitsbetrieb`). Was Zeitbuchungen, Urlaube oder Scheinfotos
-          berührt, bleibt dem Support verschlossen, und die Datensicherung
-          nimmt nur der Betrieb selbst mit — diese Knöpfe scheitern. Das soll
-          hier stehen, bevor jemand es am Telefon ausprobiert.
-        */}
-        {schreibt &&
-          ' Rechnungen und Stornos, Scheine, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.'}
+      {/* Zeichen und Satz als ein Stück: am Handy stand das Zeichen sonst allein in der ersten Zeile. */}
+      <span className="inline-flex min-w-0 items-center gap-3">
+        <Icon name="warnung" size={16} className="shrink-0" />
+        <span>
+          {schreibt ? 'MITARBEITEN' : 'Einblick'} in{' '}
+          <strong>{einblick.name}</strong>
+          {schreibt
+            ? ' — deine Änderungen treffen echte Daten dieses Betriebs.'
+            : ' — nur lesend. Änderungen weist die Datenbank ab.'}
+          {/*
+            EHRLICH ÜBER DIE GRENZE (Prüflauf 25.09.2026, P3-14; offene Punkte
+            B2). Die Oberfläche zeigt dem Support die Knöpfe eines
+            Administrators. Einsatz, Rüstliste, Angebot, Nummern, Kunden- und
+            Katalogübernahme gehen seit dem 29.09.2026 auch über den Server
+            (`app.arbeitsbetrieb`). Was Zeitbuchungen, Urlaube oder Scheinfotos
+            berührt, bleibt dem Support verschlossen, und die Datensicherung
+            nimmt nur der Betrieb selbst mit — diese Knöpfe scheitern. Das soll
+            hier stehen, bevor jemand es am Telefon ausprobiert.
+          */}
+          {schreibt &&
+            ' Rechnungen und Stornos, Scheine, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.'}
+        </span>
       </span>
       <Button variant="secondary" onClick={einblickBeenden}>
         Einblick beenden

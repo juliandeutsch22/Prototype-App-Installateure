@@ -102,7 +102,7 @@ export default function Supportband() {
         type="button"
         aria-expanded={details}
         onClick={() => setDetails((d) => !d)}
-        className="min-h-touch -my-2 underline underline-offset-2 md:hidden"
+        className="min-h-touch min-w-touch -my-2 underline underline-offset-2 md:hidden"
       >
         {details ? 'Weniger' : 'Details'}
       </button>

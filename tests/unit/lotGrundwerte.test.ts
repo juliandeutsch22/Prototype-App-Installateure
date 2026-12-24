@@ -282,6 +282,16 @@ describe('Untere Leiste: inaktive Punkte auf ihrer Insel', () => {
   });
 });
 
+describe('Der laufende Arbeitstag hebt sich im dunklen Satz ab (D1-I9)', () => {
+  it('die Kontur ist gegen Grund und Fläche deutlicher als die eines ruhenden Blatts; ohne sie trennte nur die Fläche', () => {
+    const zu = (a: string, b: string) => kontrast(wert(DUNKEL, a), wert(DUNKEL, b))!;
+    expect(zu('--auswahl-kontur', '--bg')).toBeGreaterThanOrEqual(2);
+    expect(zu('--auswahl-kontur', '--dunkel-flaeche')).toBeGreaterThan(zu('--border', '--surface'));
+    // Gegenprobe: die Kontur davor war die Fläche selbst.
+    expect(zu('--dunkel-flaeche', '--bg')).toBeLessThan(1.3);
+  });
+});
+
 describe('Weiss auf Petrol', () => {
   it.each([
     ['hell', HELL],

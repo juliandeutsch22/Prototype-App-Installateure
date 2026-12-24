@@ -85,8 +85,10 @@ describe('Abstände im Takt', () => {
     expect(r).not.toContain('auto');
   });
 
-  it('das Suchfenster hält am Handy 16 px Rand, die Nummer daneben bricht nicht', () => {
-    expect(regel(LOT, '.suchfenster')).toContain('left: 1rem; right: 1rem;');
+  it('das Suchfenster liegt am Handy an der Stelle der Kopfinsel (D1-C8), die Nummer daneben bricht nicht', () => {
+    expect(LOT).toMatch(/@media \(max-width: 759px\) \{\s*\.suchfenster \{ top: max\(0\.5rem, var\(--sicher-oben\)\); left: 0\.5rem; right: 0\.5rem;/);
+    // Bleibt gleich: ab dem Tablet das Fenster in der Mitte.
+    expect(regel(LOT, '.suchfenster')).toContain('top: 12vh; left: 1rem; right: 1rem; margin: 0 auto;');
     expect(regel(LOT, '.such-nebeninfo')).toContain('white-space: nowrap');
   });
 

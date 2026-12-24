@@ -595,6 +595,15 @@ select:not([multiple]):not([size]) {
     -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--mehr-bis, 12%), #000 var(--mehr-ab, 88%), transparent);
     mask-image: linear-gradient(to right, transparent, #000 var(--mehr-bis, 12%), #000 var(--mehr-ab, 88%), transparent);
   }
+  /* Dieselbe Kante für die Seitenleiste, wo ihre Navigation in sich rollt (D1-A19, `NaviLot.tsx`). */
+  .navi-rollt {
+    --oben-ab: 0px;
+    --unten-ab: 0px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--oben-ab), #000 calc(100% - var(--unten-ab)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--oben-ab), #000 calc(100% - var(--unten-ab)), transparent);
+  }
+  .navi-rollt[data-mehr-oben] { --oben-ab: 2.5rem; }
+  .navi-rollt[data-mehr-unten] { --unten-ab: 2.5rem; }
 
   .panel {
     background-color: var(--surface);
