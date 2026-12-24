@@ -32,6 +32,16 @@ test('bleibt gleich: ab dem Tablet trägt jede Aufgabe den Strich', async ({ pag
   expect(await aufgaben(page)).toEqual(['2px 16px 28px 500', '2px 16px 28px 500']);
 });
 
+test('die Zahl in Klammern steht ein Leerzeichen hinter dem Titel — in jeder Karte gleich (E-F1)', async ({ page }) => {
+  await oeffnen(page, 390, 'Mitarbeiter');
+  const luecken = await page.locator('.start-karte h2:has(span)').evaluateAll((alle) => alle.map((h) => {
+    const titel = document.createRange(); titel.selectNodeContents(h.firstChild!);
+    return Math.round((h.querySelector('span')!.getBoundingClientRect().left - titel.getBoundingClientRect().right) * 10) / 10;
+  }));
+  expect(luecken.length).toBeGreaterThan(1);
+  expect(new Set(luecken).size, luecken.join(' ')).toBe(1);
+});
+
 test('„und N weitere“: der Verweis trägt das „›“, der Knopf zum Aufklappen kein Zeichen (D1-A15)', async ({ page }) => {
   await oeffnen(page, 390, 'Geschäftsführung');
   const enden = await page.locator('.start-weiter').evaluateAll((alle) => alle.map((e) => ({ art: e.tagName, text: e.textContent, zeichen: getComputedStyle(e, '::after').content })));
