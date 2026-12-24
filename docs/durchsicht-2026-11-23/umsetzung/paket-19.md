@@ -56,7 +56,46 @@ Tagen und Stunden, Sonderurlaub, Arztbesuch, unbezahlter Urlaub, Krankenstände,
 - **Der Sprung der Startseite „1 Antrag auf Sonderurlaub“** führte zu „Kein Antrag wartet“, wenn kein
   Urlaub wartete. Jetzt zum wartenden Sonderurlaub.
 
-@@PRUEFUNGEN@@
+## Mit dem Zweig zum Urlaub ab Jänner 2027 zusammengeführt
+
+`worktree-agent-a1ed3b8aa63838413` (sechs Funde, `dezember-urlaub.md`, vier Migrationen) ist aufgenommen.
+Git meldete keine Kollision, zwei gab es trotzdem: das neue „zu nehmen bis …“ rief das in Paket 19
+entfernte `fmt` auf (jetzt `datumAT`), und die Vorschau ersetzte `mitGebuchtenTeilen` durch eine
+Leerfunktion, womit Urlaubsseite und Startseite dort abstürzten (jetzt reicht sie die Liste durch, mit
+Prüfung in `vorschauErsatz.test.ts`).
+
+## Prüfungen und Gegenproben (selbst gesehen)
+
+„Alter Stand“ ist b6016ec, die neuen Prüfungen liefen dort gegen den alten Code.
+
+- **Übersicht:** `ProjectSummary` (alt 5 rot), Übersicht und Fenster der Person (alt 18 rot, 132 grün).
+- **Benutzer:** Akte, Anlegen, Geburtsdatum, Tastaturen (alt 24 rot, 132 grün).
+- **Urlaub:** acht Dateien, darunter `VacationsView`, `SonderurlaubView`, `Abwesenheiten` (alt 20 rot,
+  175 grün).
+- **Im Browser:** `tests/links/team.spec.ts` (alt 14 rot, 3 grün); `fensterFuss.spec.ts` mit drei neuen
+  Fällen: Sonderurlaub, Arztbesuch und „Benutzer anlegen“ alt rot; Betriebsurlaub war schon vorher im
+  Bild und hält das fest.
+- **Bleibt gleich:** wer entscheidet und wer nicht, was „Genehmigen“, „Bestätigen“ und das Einreichen
+  übergeben, Salden und Zeilen nach U13, die Steuerungen am Handy, die gefüllte Hauptaktion ohne
+  Wartendes.
+
+**Läufe am zusammengeführten Stand (24.12.2026):**
+
+| Lauf | Ergebnis |
+| --- | --- |
+| `tsc`, `npm run lint` | grün |
+| 32 betroffene Testdateien (Komponenten und Wächter) | 785 von 785 grün |
+| `urlaubJaenner2027`, `VacationsView`, `DashboardView` | 244 von 244 grün |
+| Links in Chromium 153: `team`, `fensterFuss`, `tastflaeche`, `punkte`, `leistung`, `links` | 144 von 144 grün |
+| Durchklick: `arztbesuch`, `austritt`, `benutzername`, `runde5`, `sonderurlaub`, `sonderurlaubNachweis`, `urlaubKuerzen` | 13 von 13 grün |
+
+Vor dem Zusammenführen liefen dazu `rollen` und `schriftskala` grün. Zuletzt rot war „Sonderurlaub:
+‚Antrag einreichen‘ ist beim Öffnen im Bild“ (185 grün, 1 rot); behoben, seither grün.
+
+**Nicht gelaufen**, weil der Hauptlauf die volle Prüfung am Stand 13 + 14 + 15 + 19 fährt: ganzer
+Einheitslauf, Bau und Leistungsbudget, übrige Linkprüfungen, WebKit, Inhaltsregel, übriger Durchklick
+(betroffen: `runde4`, `arbeitszeitGrenzen`, `m06Zeit`, `raster`, `akten`), die neuen Browserprüfungen
+zehnmal unter Last, die Datenbankprüfungen der vier Migrationen.
 
 ## Nicht gebaut, mit Grund
 
