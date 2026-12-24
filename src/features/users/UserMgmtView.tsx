@@ -9,6 +9,7 @@ import { listUsers } from '@/lib/db/users';
 import { provisionUser } from '@/lib/auth/provisionUser';
 import { ROLES, type AppUser, type Role } from '@/types';
 import { canManageAdmins } from '@/lib/permissions';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Card from '@/components/Card';
 import Abschnitt from '@/components/Abschnitt';
 import Button from '@/components/Button';
@@ -734,24 +735,16 @@ export default function UserMgmtView() {
 
           <Pflichthinweis />
           {/*
-            AM HANDY DER HAUPTKNOPF OBEN (E72, R7): beide volle Breite, „Benutzer
-            anlegen“ zuerst unter den Feldern. Vorher stand „Abbrechen“ über dem
-            Hauptknopf. Ab dem Tablet nebeneinander, Hauptknopf rechts.
+            AM HANDY KLEBT DER FUSS AM BLATT (D1-B3): das Formular ist mehrere
+            Bildschirme lang, „Benutzer anlegen“ lag beim Öffnen weit unter dem
+            Rand. „Abbrechen“ links, die Hauptaktion rechts — in jeder Breite.
           */}
-          <div className="fuss-aktionen">
-            {/* Der Weg zurück zur Liste. */}
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={formSchliessen}
-              className="w-full md:w-auto"
-            >
-              Abbrechen
-            </Button>
-            <Button type="submit" loading={saving} className="w-full md:w-auto">
-              Benutzer anlegen
-            </Button>
-          </div>
+          <Fensteraktionen
+            fest
+            about="Neuen Benutzer anlegen"
+            zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}
+            haupt={<Button type="submit" loading={saving}>Benutzer anlegen</Button>}
+          />
         </form>
       </NeuFormular>
       )}

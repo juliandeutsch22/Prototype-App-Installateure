@@ -38,6 +38,11 @@ Ansprüche, Berechtigungen und Bestätigungswege sind unverändert; eigene Prüf
   Antrag und in der Hilfe der Seite, nicht mehr in jeder Zeile. **D1-T17**: im Umstiegsjahr heißt
   die Marke der Linie „Restanspruch 20“; der Satz dazu steht in der Hilfe.
 
+- **Fuß am Rand des Blatts (D1-B3):** Urlaub, Sonderurlaub, Arztbesuch, Betriebsurlaub und „Benutzer
+  anlegen“ nehmen `Fensteraktionen fest`; „Antrag einreichen“ lag beim Sonderurlaub am Handy unter
+  dem Rand. „Abbrechen“ steht bei „Benutzer anlegen“ jetzt links neben statt unter der Hauptaktion
+  (löst dort die Reihenfolge aus E72, R7 ab, wie in Paket 9 für alle Fenster festgelegt).
+
 **Vorschau:** `?fall=abwesenheiten` zeigt alles, was warten kann (lange Namen, Zeitausgleich in
 Tagen und Stunden, Sonderurlaub, Arztbesuch, unbezahlter Urlaub, Krankenstände, Betriebsurlaub).
 
@@ -63,6 +68,11 @@ Tagen und Stunden, Sonderurlaub, Arztbesuch, unbezahlter Urlaub, Krankenstände,
 - **Eine Zeile höher:** der eigene genehmigte Urlaub mit „Kürzen“ und „Zurücknehmen“ bei 1.200 bis
   rund 1.500 px (124 → 148 px): Zeitraum in Mono, zwei Knöpfe und Stand passen dort nicht
   nebeneinander. Das sieht nur, wer als Einziger entscheidet.
+- **Bestätigen-Zeilen am Schreibtisch neben dem Kalender:** die Karte ist dort zwei Drittel statt
+  volle Breite. Bei 1.440 px sind zwei von drei Zeilenarten eine Zeile höher (243 → 267, 195 → 219),
+  die mit langem Namen zwei (151 → 199); die Urlaubszeilen sind dafür je 24 bis 72 px niedriger, und
+  die ganze Seite ist kürzer (3.480 → 3.216 px). Bei 1.200 px steht der Kalender darunter, dort ist
+  keine Bestätigen-Zeile höher als vorher. „Genehmigt“ mit langem Namen: 71 → 95 px (schmale Spalte).
 - **Unbezahlter Urlaub mit kurzem Namen am Handy** (335 → 359 px): der Name steht allein (Textregel
   5). Mit langem Namen ist die Zeile gleich hoch oder niedriger.
 

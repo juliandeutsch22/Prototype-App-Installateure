@@ -42,6 +42,14 @@
   /* Untereinander wäre die Grundbreite der Liste ihre Höhe: ein einzelner Antrag stünde in 26 rem Leere. */
   .zeit-spalte > .zeit-liste { flex: none; }
   /*
+    WAS WARTET, BEKOMMT DEN PLATZ: dort stehen Hinweise, Felder und zwei Knöpfe
+    je Zeile. Der Monatskalender daneben kommt mit der Breite aus, die er auch
+    am Handy hat; zu gleichen Teilen bräche jeder Antrag um bis zu drei Zeilen
+    öfter um.
+  */
+  .zeit-spalte-wartend { flex: 2 1 36rem; }
+  .zeit-spalte-wartend + .zeit-spalte { flex: 1 1 20rem; }
+  /*
     „MEINE EINTRÄGE“ AM SCHREIBTISCH NEBEN DEM FORMULAR (D12, E86) — nur in
     der Zeiterfassung. Mit 36 + 26 rem Grundbreite standen beide erst ab rund
     1.400 px nebeneinander; bei 1.200 px rutschte die Liste unter ein halb

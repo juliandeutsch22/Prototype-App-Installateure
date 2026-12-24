@@ -3,6 +3,7 @@ import type { Company, Freistellung } from '@/types';
 import { freistellungBeantragen, nachweisHochladen, nachweisPruefen } from '@/lib/db/freistellungen';
 import { ARZTBESUCH } from '@shared/freistellung';
 import { todayStr } from '@/lib/time';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
 import { InputField, FormGrid } from '@/components/Field';
@@ -170,11 +171,11 @@ export default function ArztbesuchFormular({
 
       {fehler && <ErrorState message={fehler} />}
 
-      <div className="fuss-aktionen">
-        <Button type="submit" variant={leise ? 'secondary' : 'primary'} className="w-full sm:w-auto" loading={sendet}>
-          Arztbesuch melden
-        </Button>
-      </div>
+      <Fensteraktionen
+        fest
+        about="Antrag stellen"
+        haupt={<Button type="submit" variant={leise ? 'secondary' : 'primary'} loading={sendet}>Arztbesuch melden</Button>}
+      />
     </form>
   );
 }

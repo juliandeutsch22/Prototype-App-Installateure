@@ -11,6 +11,7 @@ import {
 } from '@/lib/db/abwesenheiten';
 import { localDateStr, tageZahl, todayStr } from '@/lib/time';
 import Angaben from '@/components/Angaben';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -270,9 +271,7 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
             </fieldset>
           </WeitereAngaben>
           {formFehler && <ErrorState message={formFehler} />}
-          <div className="fuss-aktionen">
-            <Button type="submit">Betriebsurlaub anlegen</Button>
-          </div>
+          <Fensteraktionen fest about="Betriebsurlaub anlegen" haupt={<Button type="submit">Betriebsurlaub anlegen</Button>} />
         </form>
       </NeuFormular>
 

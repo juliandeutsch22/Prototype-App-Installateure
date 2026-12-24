@@ -49,6 +49,7 @@ import type { AppUser, Betriebsurlaub, Freistellung, Krankmeldung, Urlaubsanspru
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';
 import type { WithId } from '@/lib/db/core';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import InfoHint from '@/components/InfoHint';
 import Metric, { MetricRow } from '@/components/Metric';
 import { Masslinie, MasslinieZeile } from '@/components/Planlinie';
@@ -1427,7 +1428,7 @@ export default function VacationsView() {
       */}
       {wartet && (
         <div className="zeit-raster">
-          <div id="wartende-antraege" className="zeit-spalte">
+          <div id="wartende-antraege" className="zeit-spalte zeit-spalte-wartend">
             {darfEntscheiden && offene.length > 0 && offeneKarte}
             {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} />}
           </div>
@@ -1759,19 +1760,22 @@ export default function VacationsView() {
 
           {formFehler && <ErrorState message={formFehler} />}
 
-          <div className="fuss-aktionen">
-            <Button
-              type="submit"
-              variant={leise ? 'secondary' : 'primary'}
-              className="w-full sm:w-auto"
-              loading={sendet}
-              disabled={
-                art === 'Urlaub' ? tage.length === 0 : art === 'Zeitausgleich' ? zaTage.length === 0 : false
-              }
-            >
-              {art === 'Krank' ? 'Krank melden' : 'Antrag einreichen'}
-            </Button>
-          </div>
+          <Fensteraktionen
+            fest
+            about="Antrag stellen"
+            haupt={
+              <Button
+                type="submit"
+                variant={leise ? 'secondary' : 'primary'}
+                loading={sendet}
+                disabled={
+                  art === 'Urlaub' ? tage.length === 0 : art === 'Zeitausgleich' ? zaTage.length === 0 : false
+                }
+              >
+                {art === 'Krank' ? 'Krank melden' : 'Antrag einreichen'}
+              </Button>
+            }
+          />
         </form>
         )}
       </NeuFormular>
