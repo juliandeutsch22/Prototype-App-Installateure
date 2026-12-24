@@ -201,6 +201,28 @@ describe('Fund 5: Angaben im eigenen Antrag kommen aus der Akte', () => {
     expect(await name()).toBe('Max Muster');
     expect((await max.client.from('time_entries').update({ user_name: 'Max Neu' }).eq('id', id)).error).toBeNull();
     await admin.from('users').update({ name: 'Max Muster' }).eq('id', max.uid);
+    // Ein fremder Name geht auch neben bestehenden Buchungen nicht.
+    const andere = crypto.randomUUID();
+    await max.client.from('time_entries').insert({
+      id: andere, company_id: B, user_id: max.uid, user_name: 'Chefin', date: '2026-12-09', status: 'Anwesend',
+      start_time: '07:00', end_time: '12:00', break_duration: 0,
+    });
+    expect((await admin.from('time_entries').select('user_name').eq('id', andere).single()).data?.user_name).toBe('Max Muster');
+  });
+
+  it('bleibt gleich: beim Aufteilen einer Buchung von vor einer Umbenennung behält der Tag einen Namen', async () => {
+    expect((await admin.from('projects').insert(['N-1', 'N-2'].map((nr) => ({
+      company_id: B, project_number: nr, customer_name: nr, status: 'Aktiv',
+    })))).error).toBeNull();
+    const id = crypto.randomUUID();
+    expect((await admin.from('time_entries').insert({
+      id, company_id: B, user_id: max.uid, user_name: 'Max Ledig', date: '2026-12-14', status: 'Anwesend',
+      start_time: '07:00', end_time: '12:00', break_duration: 0, project_number: 'N-1',
+    })).error).toBeNull();
+    const r = await max.client.rpc('zeit_aufteilen', { p_id: id, p_teile: [{ project_number: 'N-2', minuten: 60 }] });
+    expect(r.error).toBeNull();
+    const { data } = await admin.from('time_entries').select('user_name').eq('user_id', max.uid).eq('date', '2026-12-14');
+    expect(data).toEqual([{ user_name: 'Max Ledig' }, { user_name: 'Max Ledig' }]);
   });
 
   it('bleibt gleich: was das Büro für andere einträgt und was der Dienst schreibt', async () => {

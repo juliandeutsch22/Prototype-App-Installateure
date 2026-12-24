@@ -72,7 +72,17 @@ begin
   if tg_op = 'INSERT' then
     if new.user_id = auth.uid() then
       select u.name into akte from public.users u where u.id = new.user_id;
-      new.user_name := coalesce(akte, new.user_name);
+      /*
+        Beim Aufteilen oder Einfügen übernehmen die neuen Teile den Namen der
+        geteilten Buchung. Heißt die Person inzwischen anders, bleibt der Tag
+        in sich gleich: angenommen wird ein Name, der dort schon steht.
+      */
+      if new.user_name is distinct from akte and not exists (
+           select 1 from public.time_entries e
+            where e.company_id = new.company_id and e.user_id = new.user_id
+              and e.date between new.date - 1 and new.date and e.user_name = new.user_name) then
+        new.user_name := coalesce(akte, new.user_name);
+      end if;
     end if;
     return new;
   end if;
