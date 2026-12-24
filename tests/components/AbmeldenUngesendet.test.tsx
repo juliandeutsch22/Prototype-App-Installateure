@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
@@ -166,5 +166,37 @@ describe('Abmelden: zuerst als PDF ausgeben (K-6)', () => {
     await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: 'Zuerst als PDF ausgeben' })).toBeNull();
+  });
+});
+
+/*
+  Durchsicht Dezember 2026, Fund 4: der begonnene Schein liegt auf dem Gerät
+  und geht beim Abmelden — das steht vorher da. GEGENPROBE (gesehen): ohne die
+  Zählung in `Layout.abmelden` meldet der Knopf sofort ab.
+*/
+describe('Abmelden mit einem begonnenen Handwerksschein', () => {
+  const schein = {
+    id: 'b1', zeit: 1, scheinId: null, fall: null, ersetzt: null, projectNumber: 'B-001', datum: '2026-12-24',
+    notizen: 'Ventil klemmt', material: [], zeiten: [], selbst: [], weg: [], abgeglichen: true,
+  };
+  afterEach(() => localStorage.clear());
+
+  it('sagt, dass das Abmelden die Eingaben löscht', async () => {
+    localStorage.setItem('senklot.scheinBegonnen.perl.m1', JSON.stringify([schein]));
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Ein begonnener Handwerksschein ist noch nicht gespeichert. Diese Eingaben löscht das Abmelden.');
+    expect(dialog).not.toHaveTextContent('Noch nicht gesendet');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: der begonnene Schein eines anderen Kontos hält niemanden auf', async () => {
+    localStorage.setItem('senklot.scheinBegonnen.perl.m2', JSON.stringify([schein]));
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 });

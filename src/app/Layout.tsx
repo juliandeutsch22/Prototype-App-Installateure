@@ -48,6 +48,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToastWennDa } from '@/components/Toast';
 import { offeneVormerkungen } from '@/lib/db/pg/ohneEmpfang';
 import { gesichertAnzahl } from '@/lib/scheinSicherung';
+import { begonneneScheine } from '@/features/worksheets/begonnen';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 
 /**
@@ -143,7 +144,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const angemeldet = !!user;
   /** Wie viele eigene Buchungen noch im Fach liegen, wenn abgemeldet werden soll. */
   /** Was beim Abmelden auf dem Gerät bleibt: ungesendete Vorgänge, nicht angekommene Scheine (P-1). */
-  const [ungesendet, setUngesendet] = useState<{ offen: number; gesichert: number } | null>(null);
+  const [ungesendet, setUngesendet] = useState<{ offen: number; gesichert: number; begonnen: number } | null>(null);
   const reiterleiste = useRef<HTMLElement>(null);
   const timerLeiste = useRef<HTMLDivElement>(null);
   const kopfzeile = useRef<HTMLElement>(null);
@@ -273,7 +274,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         gesichertAnzahl(user.uid).catch(() => 0),
       ])
       : [0, 0];
-    if (offen > 0 || gesichert > 0) setUngesendet({ offen, gesichert });
+    // Begonnene Scheine gehen beim Abmelden vom Gerät (`lib/speicher.ts`) — nicht, ohne dass es dasteht.
+    const begonnen = user ? begonneneScheine(user.companyId, user.uid).length : 0;
+    if (offen > 0 || gesichert > 0 || begonnen > 0) setUngesendet({ offen, gesichert, begonnen });
     else await signOut();
   }
 
@@ -857,7 +860,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <ConfirmDialog
         open={!!ungesendet}
-        title="Noch nicht gesendet"
+        title={ungesendet?.offen || ungesendet?.gesichert ? 'Noch nicht gesendet' : 'Noch nicht gespeichert'}
         message={[
           /*
             KURZ, ABER NICHT WENIGER GESAGT (D1-T23, Durchsicht 23.11.2026):
@@ -875,6 +878,10 @@ export default function Layout({ children }: { children: ReactNode }) {
             ? `${ungesendet.gesichert === 1 ? 'Ein Handwerksschein, den der Server nicht angenommen hat, liegt' : `${ungesendet.gesichert} Handwerksscheine, die der Server nicht angenommen hat, liegen`} ` +
               'samt Unterschriften nur auf diesem Gerät. ' +
               `Nach dem Abmelden siehst du ${ungesendet.gesichert === 1 ? 'ihn' : 'sie'} erst wieder, wenn du dich hier anmeldest.`
+            : '',
+          ungesendet?.begonnen
+            ? `${ungesendet.begonnen === 1 ? 'Ein begonnener Handwerksschein ist' : `${ungesendet.begonnen} begonnene Handwerksscheine sind`} noch nicht gespeichert. ` +
+              'Diese Eingaben löscht das Abmelden.'
             : '',
         ].filter(Boolean).join(' ')}
         confirmLabel="Trotzdem abmelden"
