@@ -1,8 +1,16 @@
 import { useEffect, useState, type InputHTMLAttributes } from 'react';
 import { InputField } from './Field';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import { TASTATUR, type Tastatur } from '@/lib/tastatur';
 
 type Basis = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'inputMode'>;
+
+/*
+  MIT MINUS EINE ANDERE TASTATUR (Durchsicht 23.11.2026, D1-A22): die
+  Zifferntastatur des iPhones hat ein Komma, aber kein Minus — ein negativer
+  Start-Saldo ließ sich dort nicht eintippen.
+*/
+const zahlTastatur = (negativ?: boolean): Tastatur => (negativ ? 'vorzeichen' : 'komma');
 
 /**
  * EIN FELD FÜR BETRÄGE UND MENGEN (Testbericht 30.09.2026, M15).
@@ -24,6 +32,7 @@ export default function ZahlFeld({
   onChange,
   pflicht,
   negativ,
+  tastatur,
   ...rest
 }: Basis & {
   id: string;
@@ -33,6 +42,8 @@ export default function ZahlFeld({
   pflicht?: boolean;
   /** Negative Werte zulassen (etwa eine Rückzahlung). */
   negativ?: boolean;
+  /** Nur, wo es von der Regel abweicht: `komma` an einem Feld, dessen Minus die seltene Ausnahme ist. */
+  tastatur?: Tastatur;
 }) {
   const [verlassen, setVerlassen] = useState(false);
   const fehler = verlassen ? leseZahl(String(value ?? ''), { negativ }).fehler : null;
@@ -43,7 +54,7 @@ export default function ZahlFeld({
         label={label}
         pflicht={pflicht}
         type="text"
-        inputMode="decimal"
+        tastatur={tastatur ?? zahlTastatur(negativ)}
         autoComplete="off"
         value={String(value ?? '')}
         data-zahl={negativ ? 'negativ' : ''}
@@ -89,7 +100,7 @@ export function ZahlEingabe({
     <>
       <input
         type="text"
-        inputMode="decimal"
+        {...TASTATUR[zahlTastatur(negativ)]}
         autoComplete="off"
         value={String(value ?? '')}
         data-zahl={negativ ? 'negativ' : ''}

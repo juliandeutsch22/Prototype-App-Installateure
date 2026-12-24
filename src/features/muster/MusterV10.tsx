@@ -60,7 +60,7 @@ export default function MusterV10() {
 
       <Card title="Felder und Auswahl" hint="Fokus färbt nur den Rand, das Feld wächst nicht. Auswahl ist eine helle Petrol-Fläche, feine Kontur und Häkchen — passive Information bleibt neutral.">
         <div className="formular space-y-4">
-          <InputField id="v10-suche" label="Suchfeld" placeholder="Name, Nummer oder Ort" />
+          <InputField id="v10-suche" label="Suchfeld" type="search" tastatur="suche" placeholder="Name, Nummer oder Ort" />
           <InputField id="v10-gesperrt" label="Gesperrt" defaultValue="Nicht änderbar" disabled />
           <SelectField id="v10-wahl" label="Auswahlfeld" defaultValue="b">
             <option value="a">Facharbeiter</option>

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { bereichVon } from '@/app/navigation';
 import { zugriffMelden } from '@/lib/db/support';
+import { grundAus } from '@/lib/fehlerGrund';
 import { ErrorState, LoadingState } from '@/components/States';
 
 /**
@@ -39,7 +40,7 @@ export default function EinblickProtokoll({ children }: { children: ReactNode })
         if (!weg) setGemeldet(schluessel);
       },
       (e: unknown) => {
-        if (!weg) setFehler(e instanceof Error ? e.message : String(e));
+        if (!weg) setFehler(grundAus(e, 'Die Meldung kam nicht an.'));
       },
     );
     return () => {
