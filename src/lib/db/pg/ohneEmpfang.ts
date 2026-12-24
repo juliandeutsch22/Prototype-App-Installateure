@@ -181,15 +181,17 @@ export async function anlegenOhneEmpfang(
   companyId: string,
   daten: Record<string, unknown>,
   client?: SupabaseClient,
+  /** Steht die Kennung schon vorher fest (Zeile im Warenkorb), ist ein zweiter Anlauf dieselbe Zeile. */
+  id: string = crypto.randomUUID(),
 ): Promise<{ id: string; stand: WriteOutcome }> {
-  const id = crypto.randomUUID();
   const zeile = { ...objektAlsZeile(tabelle, daten), company_id: companyId };
   const fach = lager();
 
   if (!fach) {
     await ohneLager(async () => {
       const c = derClient(client);
-      const { error } = await c.from(tabelle).upsert({ ...zeile, id }, { onConflict: 'id' });
+      // Wie der Sender: ein zweites Anlegen überschreibt nicht, was inzwischen daran geändert wurde.
+      const { error } = await c.from(tabelle).upsert({ ...zeile, id }, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw new Error(error.message);
       eigeneAenderung(tabelle);
     });

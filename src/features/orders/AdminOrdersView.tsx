@@ -805,7 +805,7 @@ export default function AdminOrdersView() {
     setBusyId(o.id);
     try {
       const r = await updateOrderStatus(o.id, next, {
-        von: o.status, trotzFehlbestand, ...(ort ? { ort } : {}), ...(menge != null ? { menge } : {}),
+        von: o.status, trotzFehlbestand, ...(ort ? { ort } : {}), ...(menge != null ? { menge, erwartet: o.quantity } : {}),
         ...(herkunft ? { herkunft } : {}),
       });
       if (r.art === 'fehlbestand') {
@@ -874,7 +874,7 @@ export default function AdminOrdersView() {
     }
     setBusyId(f.o.id);
     try {
-      if (!(await ausLagerTeil(f.o.id, f.o.status, w.menge, f.rest, f.rest === 'einkauf' ? f.bei || null : null))) {
+      if (!(await ausLagerTeil(f.o.id, f.o.status, w.menge, f.rest, f.rest === 'einkauf' ? f.bei || null : null, f.o.quantity))) {
         veraltet();
         return;
       }

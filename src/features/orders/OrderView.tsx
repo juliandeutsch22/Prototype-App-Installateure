@@ -39,7 +39,7 @@ import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { useAdressSuche } from '@/lib/useAdressSuche';
 import { vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
-import { WARENKORB_ERGAENZT, warenkorbSchluessel, type CartLine } from './warenkorb';
+import { WARENKORB_ERGAENZT, warenkorbAendern, warenkorbLesen, type CartLine } from './warenkorb';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumKurz, tagKurz } from '@/lib/datum';
@@ -65,9 +65,6 @@ const HERKUNFT = [
   ['lager', 'Aus dem Lager genommen', 'bucht vom Lagerbestand ab'],
   ['haendler', 'Beim Händler mitgenommen', 'der Lagerbestand bleibt'],
 ] as const;
-
-/** Der Korb je Betrieb und Konto — Form und Schlüssel in `warenkorb.ts` (S-5). */
-const cartKey = warenkorbSchluessel;
 
 /** Material anfordern, eigene Anforderungen verfolgen, Retouren erfassen. */
 /** Wie viele eigene Anforderungen geladen werden — angesehen wird das Laufende. */
@@ -165,6 +162,7 @@ export default function OrderView() {
 
   // Warenkorb übersteht einen Reload — auf der Baustelle geht die Verbindung
   // oder die App schon mal verloren, bevor abgeschickt wurde.
+  // Hier steht nur, was gezeigt wird; geändert wird der Korb auf dem Gerät (`korbAendern`).
   const [cart, setCart] = useState<CartLine[]>([]);
   /*
     DIE BAUSTELLE KOMMT MIT (B2/B3, E83). Vom Einsatz aus steht sie in der
@@ -272,35 +270,27 @@ export default function OrderView() {
     return () => { weg = true; };
   }, [user, begriff, artikelGezeigt, katalogStand]);
 
-  // Korb des angemeldeten Nutzers laden, sobald er feststeht.
+  // Korb des angemeldeten Nutzers laden, sobald er feststeht — und nach jeder Änderung.
   useEffect(() => {
     if (!user) return;
-    const lesen = () => {
-      try {
-        const raw = localStorage.getItem(cartKey(user.companyId, user.uid));
-        setCart(raw ? (JSON.parse(raw) as CartLine[]) : []);
-      } catch {
-        setCart([]);
-      }
-    };
+    const lesen = () => setCart(warenkorbLesen(user.companyId, user.uid));
     lesen();
     /*
-      „ERNEUT ANFORDERN“ AUS DER MELDUNG (S-5): eine abgelehnte, vorgemerkte
-      Anforderung kommt zurück in den Korb, auch während diese Seite offen
-      ist — dann liest sie ihn neu, statt ihn mit ihrem Stand zu überschreiben.
+      AUCH VON AUSSEN: „Erneut anfordern“ aus der Meldung (S-5), ein Senden,
+      das noch läuft, nachdem man die Seite verlassen hatte — und ein zweiter
+      Tab (`storage`).
     */
     window.addEventListener(WARENKORB_ERGAENZT, lesen);
-    return () => window.removeEventListener(WARENKORB_ERGAENZT, lesen);
+    window.addEventListener('storage', lesen);
+    return () => {
+      window.removeEventListener(WARENKORB_ERGAENZT, lesen);
+      window.removeEventListener('storage', lesen);
+    };
   }, [user]);
 
-  useEffect(() => {
-    if (!user) return;
-    try {
-      localStorage.setItem(cartKey(user.companyId, user.uid), JSON.stringify(cart));
-    } catch {
-      // Privater Modus o. Ä. — der Korb lebt dann nur im Speicher weiter.
-    }
-  }, [cart, user]);
+  function korbAendern(aendern: (korb: CartLine[]) => CartLine[]) {
+    if (user) warenkorbAendern(user.companyId, user.uid, aendern);
+  }
 
   /**
    * Hat die gewaehlte Baustelle ueberhaupt jemanden, den eine Eilmeldung
@@ -369,10 +359,10 @@ export default function OrderView() {
     const name = freiName.trim();
     const menge = zahlOder(freiMenge, NaN);
     if (!name || !(menge > 0)) return;
-    setCart((prev) => [
+    korbAendern((prev) => [
       ...prev,
       {
-        materialId: '', materialName: name, quantity: menge, projectNumber, isUrgent: urgent && !!projectNumber,
+        id: crypto.randomUUID(), materialId: '', materialName: name, quantity: menge, projectNumber, isUrgent: urgent && !!projectNumber,
         ...(freiEinheit ? { einheit: freiEinheit } : {}),
       },
     ]);
@@ -383,7 +373,7 @@ export default function OrderView() {
 
   /** Die Zeile der Liste für diesen Artikel, die gewählte Baustelle und den Eil-Haken. */
   function passtZurZeile(l: CartLine, materialId: string) {
-    return l.materialId === materialId && l.projectNumber === projectNumber && !!l.isUrgent === (urgent && !!projectNumber);
+    return !l.unterwegs && l.materialId === materialId && l.projectNumber === projectNumber && !!l.isUrgent === (urgent && !!projectNumber);
   }
 
   /**
@@ -392,7 +382,7 @@ export default function OrderView() {
    * sonst stünden drei Zeilen „×1“ in der Anforderung.
    */
   function mengeImKorb(m: WithId<Material>, menge: number) {
-    setCart((prev) => {
+    korbAendern((prev) => {
       const i = prev.findIndex((l) => passtZurZeile(l, m.id));
       if (menge <= 0) return i >= 0 ? prev.filter((_, x) => x !== i) : prev;
       if (i >= 0) {
@@ -403,6 +393,7 @@ export default function OrderView() {
       return [
         ...prev,
         {
+          id: crypto.randomUUID(),
           materialId: m.id,
           materialName: m.name,
           quantity: menge,
@@ -424,10 +415,18 @@ export default function OrderView() {
     }
     setSaving(true);
     setKorbFehler(null);
-    // Positionsweise absenden und nur die erfolgreichen entfernen — bei
-    // Promise.all bliebe nach einem Teilfehler unklar, was schon geschrieben ist,
-    // und ein zweiter Versuch erzeugte Duplikate.
-    const failed: CartLine[] = [];
+    /*
+      ZEILE FÜR ZEILE, und jede verlässt den Korb AUF DEM GERÄT, sobald sie
+      angekommen oder vorgemerkt ist (Prüfung 24.12.2026). Bis dahin wurde er
+      erst am Ende ersetzt: wer währenddessen die Seite verließ, fand alles
+      noch einmal vor und schickte es doppelt; was währenddessen dazukam,
+      verschwand ungesendet. Gesendet wird, was beim Tipp im Korb lag, in der
+      Fassung von jetzt — was inzwischen herausgenommen wurde, nicht mehr.
+    */
+    const { companyId, uid } = user;
+    let versucht = 0;
+    let gescheitert = 0;
+    let letzteBaustelle: string | undefined;
     /*
       DER GRUND JE POSITION (M8): vorher verwarf die Schleife den Fehler und
       meldete nur die Zahl. Ein alter Korb mit inzwischen gelöschtem Artikel
@@ -439,9 +438,13 @@ export default function OrderView() {
     // lokalen Zwischenspeicher und geht später raus. Das muss der Monteur
     // erfahren, sonst tippt er sie im Keller ein zweites Mal.
     let vorgemerkt = false;
-    for (const line of cart) {
+    for (const id of warenkorbLesen(companyId, uid).map((l) => l.id)) {
+      let line: CartLine | undefined;
+      warenkorbAendern(companyId, uid, (korb) => korb.map((l) => (l.id === id ? (line = { ...l, unterwegs: true }) : l)));
+      if (!line) continue;
+      versucht += 1;
       try {
-        const stand = await createMaterialOrderOhneEmpfang(user.companyId, {
+        const stand = await createMaterialOrderOhneEmpfang(companyId, {
           // Leer heisst „frei getippt" — in der Datenbank ist das kein Artikel.
           materialId: line.materialId || null,
           materialName: line.materialName,
@@ -458,22 +461,26 @@ export default function OrderView() {
           isUrgent: !!line.isUrgent,
           status: 'Offen',
           transactionType: 'order',
-          userId: user.uid,
+          userId: uid,
           userName: user.name,
           source: 'manual',
-        });
+        }, id);
         if (stand === 'queued') vorgemerkt = true;
+        letzteBaustelle = line.projectNumber;
+        warenkorbAendern(companyId, uid, (korb) => korb.filter((l) => l.id !== id));
       } catch (err) {
-        failed.push(line);
+        gescheitert += 1;
         gruende.push(`${line.materialName}: ${grundAus(err, 'nicht gesendet')}`);
+        // Abgelehnt, nichts ist angekommen: die Zeile lässt sich wieder ändern.
+        warenkorbAendern(companyId, uid, (korb) => korb.map((l) => (l.id === id ? { ...l, unterwegs: undefined } : l)));
       }
     }
-    setCart(failed);
     setSaving(false);
-    if (failed.length === 0) {
+    if (versucht === 0) return;
+    if (gescheitert === 0) {
       setNote('');
       setBisWann('');
-      zuletztMerken(user.companyId, user.uid, cart[cart.length - 1]?.projectNumber);
+      zuletztMerken(companyId, uid, letzteBaustelle);
       if (vorgemerkt) toast.info(vorgemerktMeldung('Anforderung abgeschickt'));
       else toast.success('Anforderung abgeschickt');
       // Zur Verfolgung: dort steht die Anforderung jetzt mit ihrem Stand.
@@ -482,7 +489,7 @@ export default function OrderView() {
       setKorbFehler(
         // Je Position eine Zeile (`.korb-fehler` bricht an Zeilenenden um).
         [
-          `${failed.length} von ${cart.length} Positionen konnten nicht gesendet werden. Sie bleiben im Warenkorb.`,
+          `${gescheitert} von ${versucht} Positionen konnten nicht gesendet werden. Sie bleiben im Warenkorb.`,
           ...gruende,
         ].join('\n'),
       );
@@ -826,10 +833,10 @@ export default function OrderView() {
                   zurück. Was inzwischen neu dazukam, bleibt dahinter stehen.
                 */
                 const vorher = cart;
-                setCart([]);
+                korbAendern(() => []);
                 toast.info(vorher.length === 1 ? 'Liste geleert — 1 Artikel' : `Liste geleert — ${vorher.length} Artikel`, {
                   label: 'Rückgängig',
-                  onClick: () => setCart((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.materialId === z.materialId && v.projectNumber === z.projectNumber))]),
+                  onClick: () => korbAendern((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.materialId === z.materialId && v.projectNumber === z.projectNumber))]),
                 });
               }}
             >
@@ -872,9 +879,9 @@ export default function OrderView() {
               value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <List>
-            {cart.map((line, i) => (
+            {cart.map((line) => (
               <ListRow
-                key={`${line.materialId}-${i}`}
+                key={line.id}
                 title={<NameUndMenge name={line.materialName} menge={line.quantity} einheit={einheitVon(line)} />}
                 subtitle={
                   <Angaben
@@ -893,7 +900,7 @@ export default function OrderView() {
                 <IconButton
                   label={`${line.materialName} entfernen`}
                   tone="danger"
-                  onClick={() => setCart((prev) => prev.filter((_, x) => x !== i))}
+                  onClick={() => korbAendern((prev) => prev.filter((l) => l.id !== line.id))}
                 >
                   <Icon name="papierkorb" size={22} />
                 </IconButton>
@@ -1078,7 +1085,7 @@ export default function OrderView() {
               const r = await updateOrderStatus(toPickUp.id, 'Erledigt', {
                 von: toPickUp.status,
                 ...(herkunftFragen(toPickUp) ? { herkunft } : {}),
-                ...(teil.art === 'teil' ? { menge: teil.menge } : {}),
+                ...(teil.art === 'teil' ? { menge: teil.menge, erwartet: toPickUp.quantity } : {}),
               });
               if (r.art === 'geaendert') {
                 toast.success(teil.art === 'teil'

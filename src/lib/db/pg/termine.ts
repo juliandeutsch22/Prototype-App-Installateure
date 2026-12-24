@@ -73,8 +73,9 @@ export async function getTermin(companyId: string, id: string): Promise<Termin |
   return data ? zeileAlsObjekt<Termin>(TERMINE, data as Record<string, unknown>) : null;
 }
 
-export function terminAnlegen(companyId: string, t: TerminEingabe): Promise<string> {
-  return anlegen(TERMINE, companyId, bereinigt(t));
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function terminAnlegen(companyId: string, t: TerminEingabe, kennung?: string): Promise<string> {
+  return anlegen(TERMINE, companyId, bereinigt(t), undefined, kennung);
 }
 
 export function terminAendern(id: string, t: TerminEingabe): Promise<void> {

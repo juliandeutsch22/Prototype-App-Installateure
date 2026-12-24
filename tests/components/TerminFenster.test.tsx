@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { AppUser, Termin } from '@/types';
@@ -12,8 +13,9 @@ import { handlung, handlungDa } from './handlung';
  * sind (Auftrag 1.5).
  */
 
+const terminAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'neu');
 vi.mock('@/lib/db/termine', () => ({
-  terminAnlegen: vi.fn(async () => 'neu'),
+  terminAnlegen: (...a: unknown[]) => terminAnlegen(...a),
   terminAendern: vi.fn(async () => undefined),
   terminLoeschen: vi.fn(async () => undefined),
 }));
@@ -76,5 +78,32 @@ describe('TerminFenster', () => {
     const f = within(screen.getByRole('dialog', { name: 'Termin anlegen' }));
     expect(f.getByLabelText(/^Tag/)).toHaveValue('2026-10-07');
     expect(handlungDa({ name: /löschen/ }, screen.getByRole('dialog', { name: 'Termin anlegen' }))).toBe(false);
+  });
+});
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Termin anlegen — die Kennung', () => {
+  it('bleibt beim zweiten Versuch dieselbe', async () => {
+    const { default: TerminFormular } = await import('@/features/termine/TerminFormular');
+    terminAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <TerminFormular companyId="perl" personen={PERSONEN} heute="2026-10-01" vorgabe={{ bezug: 'baustelle', projectNumber: 'B-1' }}
+            onGespeichert={() => undefined} onAbbrechen={() => undefined} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Termin anlegen' }));
+    await screen.findByText(/Keine Verbindung/);
+    await userEvent.click(screen.getByRole('button', { name: 'Termin anlegen' }));
+    await waitFor(() => expect(terminAnlegen).toHaveBeenCalledTimes(2));
+    const [a, b] = terminAnlegen.mock.calls.map((c) => c[2]);
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
   });
 });

@@ -14,10 +14,10 @@ import type { Auftragseingang } from '@/types';
  * Gegenprobe: ohne `EingangFormular.tsx` gibt es nichts zu zeigen — rot.
  */
 
-const eingangAnlegen = vi.fn<(c: string, d: Record<string, unknown>) => Promise<string>>(async () => 'e-neu');
+const eingangAnlegen = vi.fn<(c: string, d: Record<string, unknown>, id?: string) => Promise<string>>(async () => 'e-neu');
 const eingangAendern = vi.fn<(id: string, d: Record<string, unknown>) => Promise<undefined>>(async () => undefined);
 vi.mock('@/lib/db/auftragseingaenge', () => ({
-  eingangAnlegen: (c: string, d: Record<string, unknown>) => eingangAnlegen(c, d),
+  eingangAnlegen: (c: string, d: Record<string, unknown>, id?: string) => eingangAnlegen(c, d, id),
   eingangAendern: (id: string, d: Record<string, unknown>) => eingangAendern(id, d),
 }));
 const HUBER = { id: 'k1', companyId: 'perl', name: 'Familie Huber', address: 'Hauptplatz 1, 8010 Graz', active: true };
@@ -314,5 +314,30 @@ describe('Vorbelegt aus der Akte (V3)', () => {
     await nutzer.click(screen.getByRole('button', { name: /speichern|erfassen|anlegen/i }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalled());
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({ customerId: 'k1', ort: 'Hauptplatz 1, 8010 Graz' });
+  });
+});
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Eingang erfassen — die Kennung', () => {
+  it('bleibt beim zweiten Versuch dieselbe', async () => {
+    const nutzer = userEvent.setup();
+    eingangAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    await nutzer.selectOptions(screen.getByLabelText(/Quelle/), 'telefon');
+    await nutzer.click(screen.getByRole('button', { name: 'Neuer Kunde' }));
+    await nutzer.type(screen.getByLabelText(/^Name/), 'Familie Neu');
+    await nutzer.type(screen.getByLabelText('Telefon'), '0664 9');
+    await nutzer.type(screen.getByLabelText('Anliegen'), 'Wasserfleck');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await screen.findByText(/Keine Verbindung/);
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(2));
+    const [a, b] = eingangAnlegen.mock.calls.map((c) => c[2]);
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
   });
 });

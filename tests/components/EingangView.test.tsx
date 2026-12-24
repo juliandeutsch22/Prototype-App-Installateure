@@ -197,7 +197,7 @@ describe('Offen — die Führung', () => {
     expect(within(fenster).getByLabelText('Notiz')).toHaveValue(
       'Ort: Hauptplatz 1, 8010 Graz\nVor Ort: Hr. Hausmeister, 0664 1\nWasserfleck an der Decke\nEingang EG-2026-0001');
     await nutzer.click(within(fenster).getByRole('button', { name: 'Termin anlegen' }));
-    await waitFor(() => expect(terminAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ art: 'Besichtigung', customerId: 'k1', datum: '2026-11-12' })));
+    await waitFor(() => expect(terminAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ art: 'Besichtigung', customerId: 'k1', datum: '2026-11-12' }), expect.any(String)));
     await waitFor(() => expect(db.eingangTerminSetzen).toHaveBeenCalledWith(ID, 't1'));
   });
 });

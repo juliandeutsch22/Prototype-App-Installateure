@@ -124,8 +124,9 @@ export function listWartungenForCustomer(companyId: string, customerId: string, 
 
 export type NewWartung = Omit<Wartung, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
-export function createWartung(companyId: string, w: NewWartung): Promise<string> {
-  return anlegen(WARTUNGEN, companyId, w);
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function createWartung(companyId: string, w: NewWartung, kennung?: string): Promise<string> {
+  return anlegen(WARTUNGEN, companyId, w, undefined, kennung);
 }
 
 export function updateWartung(id: string, data: Partial<NewWartung>): Promise<void> {

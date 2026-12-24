@@ -569,6 +569,123 @@ describe('Material anfordern — wenn das Absenden teilweise scheitert', () => {
   });
 });
 
+/*
+  WEITERTUN, WÄHREND GESENDET WIRD (Prüfung 24.12.2026, Fund 1).
+  GEGENPROBE (gesehen): mit dem Korb, der erst am Ende als Ganzes ersetzt
+  wurde, waren alle fünf ersten Fälle rot — vier Anforderungen statt zwei,
+  oder der zweite Artikel weg, ohne je gesendet zu sein.
+*/
+describe('Material anfordern — weitertun, während gesendet wird', () => {
+  const korb = () => JSON.parse(localStorage.getItem('senklot.warenkorb:perl:u1') ?? '[]') as { materialName: string; quantity: number }[];
+  /** Jede Sendung bleibt offen, bis der Test sie beantwortet. */
+  function langsamesNetz() {
+    const offen: { ja: () => void; nein: (e: Error) => void }[] = [];
+    anlegen.mockImplementation(() => new Promise((ja, nein) => offen.push({ ja: () => ja('confirmed'), nein })));
+    return offen;
+  }
+  async function zweiArtikelAbschicken() {
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: /Dichtung .* in die Liste/ }));
+    await userEvent.click(handlung({ name: 'Anforderung (2) abschicken' }));
+  }
+
+  it('Seite verlassen: das Senden läuft zu Ende, und zurück ist der Korb leer', async () => {
+    const offen = langsamesNetz();
+    const { unmount } = zeige();
+    await zweiArtikelAbschicken();
+    await waitFor(() => expect(offen).toHaveLength(1));
+    unmount();
+    offen[0].ja();
+    await waitFor(() => expect(offen).toHaveLength(2));
+    offen[1].ja();
+    await waitFor(() => expect(korb()).toEqual([]));
+    zeige();
+    await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ }));
+    expect(screen.queryByRole('heading', { name: /^Anforderung \(/ })).toBeNull();
+  });
+
+  it('schon zurück, während noch gesendet wird: die offene Seite sieht mit, was hinausging', async () => {
+    const offen = langsamesNetz();
+    const { unmount } = zeige();
+    await zweiArtikelAbschicken();
+    await waitFor(() => expect(offen).toHaveLength(1));
+    unmount();
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Anforderung (2)' })).toBeInTheDocument();
+    await act(async () => offen[0].ja());
+    expect(await screen.findByRole('heading', { name: 'Anforderung (1)' })).toBeInTheDocument();
+    await act(async () => offen[1].ja());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /^Anforderung \(/ })).toBeNull());
+  });
+
+  it('die App endet mitten im Senden: der zweite Anlauf trägt dieselbe Kennung', async () => {
+    langsamesNetz();
+    const { unmount } = zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: 'Anforderung (1) abschicken' }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+    unmount();
+    // Neu gestartet: niemand wartet mehr auf die Antwort, die Zeile steht noch da.
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Anforderung (1) abschicken' })));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    expect(anlegen.mock.calls[0][2]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(anlegen.mock.calls[1][2]).toBe(anlegen.mock.calls[0][2]);
+  });
+
+  it('was währenddessen in die Liste kommt, bleibt darin liegen', async () => {
+    const offen = langsamesNetz();
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: 'Anforderung (1) abschicken' }));
+    await waitFor(() => expect(offen).toHaveLength(1));
+    await userEvent.click(handlung({ name: /Dichtung .* in die Liste/ }));
+    // Auch vom selben Artikel: die Zeile, die gerade hinausgeht, ändert sich nicht mehr.
+    await userEvent.click(handlung({ name: /Kupferrohr 15mm in die Liste/ }));
+    await act(async () => offen[0].ja());
+    await waitFor(() => expect(korb()).toMatchObject([
+      { materialName: 'Dichtung 1/2"', quantity: 1 }, { materialName: 'Kupferrohr 15mm', quantity: 1 },
+    ]));
+    expect(anlegen).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: 'Anforderung (2)' })).toBeInTheDocument();
+  });
+
+  it('was währenddessen herausgenommen wird, geht nicht mehr hinaus', async () => {
+    const offen = langsamesNetz();
+    zeige();
+    await zweiArtikelAbschicken();
+    await waitFor(() => expect(offen).toHaveLength(1));
+    await userEvent.click(handlung({ name: /Dichtung .* entfernen/ }));
+    await act(async () => offen[0].ja());
+    await waitFor(() => expect(korb()).toEqual([]));
+    expect(anlegen).toHaveBeenCalledTimes(1);
+  });
+
+  it('bleibt gleich: zwei gleiche frei getippte Zeilen gehen beide hinaus, auch aus einem alten Korb ohne Kennung', async () => {
+    const zeile = { materialId: '', materialName: 'Eckventil', quantity: 2, projectNumber: '' };
+    localStorage.setItem('senklot.warenkorb:perl:u1', JSON.stringify([zeile, zeile]));
+    anlegen.mockResolvedValueOnce('confirmed').mockRejectedValueOnce(new Error('kein Netz'));
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Anforderung (2) abschicken' })));
+    await waitFor(() => expect(screen.getByText(/1 von 2 Positionen konnten nicht gesendet werden/)).toBeInTheDocument());
+    // Nur die gescheiterte bleibt; der neue Anlauf schickt genau sie.
+    expect(korb()).toHaveLength(1);
+    await userEvent.click(handlung({ name: 'Anforderung (1) abschicken' }));
+    await waitFor(() => expect(korb()).toEqual([]));
+    expect(anlegen).toHaveBeenCalledTimes(3);
+  });
+
+  it('bleibt gleich: eine abgelehnte Zeile lässt sich ändern und noch einmal schicken', async () => {
+    anlegen.mockRejectedValueOnce(new Error('nicht angenommen'));
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: 'Anforderung (1) abschicken' }));
+    await screen.findByText(/nicht angenommen/);
+    await userEvent.click(handlung({ name: /Kupferrohr 15mm in die Liste \(eines mehr\)/ }));
+    expect(korb()).toMatchObject([{ materialName: 'Kupferrohr 15mm', quantity: 2 }]);
+  });
+});
+
 describe('Material anfordern — der Warenkorb auf einem geteilten Tablet', () => {
   it('trennt den Korb nach Mandant und Benutzer', async () => {
     /**
@@ -1025,7 +1142,7 @@ describe('Ändern, Zurückziehen, Teil abgeholt (M5)', () => {
     await userEvent.type(feld, '6');
     expect(d.getByText(/Der Rest — 4 — bleibt/)).toBeInTheDocument();
     await userEvent.click(d.getByRole('button', { name: 'Abgeholt' }));
-    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', { von: 'Abholbereit', menge: 6 }));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', { von: 'Abholbereit', menge: 6, erwartet: 10 }));
   });
 });
 

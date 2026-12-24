@@ -82,8 +82,8 @@ describe('Anforderung (S-5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut anfordern' }));
     const korb = JSON.parse(localStorage.getItem('senklot.warenkorb:perl:m1') ?? '[]');
     expect(korb).toEqual([
-      { materialId: 'x', materialName: 'Schon da', quantity: 1, projectNumber: 'B-1' },
-      { materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm' },
+      { id: expect.any(String), materialId: 'x', materialName: 'Schon da', quantity: 1, projectNumber: 'B-1' },
+      { id: expect.any(String), materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm' },
     ]);
     expect(screen.getByTestId('ort')).toHaveTextContent('/material');
   });
@@ -98,7 +98,7 @@ describe('Anforderung (S-5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut anfordern' }));
     const korb = JSON.parse(localStorage.getItem('senklot.warenkorb:perl:m1') ?? '[]');
     expect(korb).toEqual([
-      { materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm', note: 'Kiste im Keller', gebrauchtBis: '2026-12-29' },
+      { id: expect.any(String), materialId: 'art-7', materialName: 'Kupferrohr 15 mm', quantity: 2.5, projectNumber: 'B-12', einheit: 'm', note: 'Kiste im Keller', gebrauchtBis: '2026-12-29' },
     ]);
   });
 });

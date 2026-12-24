@@ -23,6 +23,7 @@
  */
 
 import { zurueckgelegteAnhaengeLoeschen } from '@/features/nachrichten/zurueckgelegt';
+import { warenkorbVergessen } from '@/features/orders/warenkorb';
 
 /** Der alte Anfang → der neue. Die längste Übereinstimmung steht zuerst. */
 const UMZUG: ReadonlyArray<readonly [string, string]> = [
@@ -79,6 +80,7 @@ export function schluesselUmziehen(): void {
 export function benutzerSpurenLoeschen(): void {
   // Die Anhänge einer abgelehnten Nachricht liegen in IndexedDB, nicht im localStorage (S-5).
   zurueckgelegteAnhaengeLoeschen();
+  warenkorbVergessen();
   for (const [art, anfaenge] of [['local', JE_NUTZER_LOKAL], ['session', JE_NUTZER_SITZUNG]] as const) {
     const s = speicher(art);
     if (!s) continue;

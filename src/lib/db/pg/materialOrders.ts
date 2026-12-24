@@ -129,8 +129,8 @@ export function createMaterialOrder(companyId: string, order: NewMaterialOrder) 
 }
 
 /** Dasselbe, mit dem Ausgangsfach dahinter — für die Anforderung von der Baustelle. */
-export function createMaterialOrderOhneEmpfang(companyId: string, order: NewMaterialOrder) {
-  return fachAnlegen(ANFORDERUNGEN, companyId, order as unknown as Record<string, unknown>);
+export function createMaterialOrderOhneEmpfang(companyId: string, order: NewMaterialOrder, kennung?: string) {
+  return fachAnlegen(ANFORDERUNGEN, companyId, order as unknown as Record<string, unknown>, undefined, kennung);
 }
 
 /** Was im Regal liegt und was davon schon jemandem gehört — im Augenblick der Prüfung. */
@@ -175,6 +175,12 @@ export interface StatusWie {
    * ganze Menge — der Aufruf wie bisher.
    */
   menge?: number;
+  /**
+   * Mit `menge`: die angeforderte Menge, wie die Ansicht sie zeigt. Der Stand
+   * bleibt nach einer Teilabholung gleich; nur daran erkennt die Datenbank
+   * einen zweiten Versuch (Prüfung 24.12.2026).
+   */
+  erwartet?: number;
 }
 
 /**
@@ -201,6 +207,7 @@ export async function updateOrderStatus(
       ...(wie.ort ? { p_ort: wie.ort } : {}),
       ...(wie.herkunft ? { p_herkunft: wie.herkunft } : {}),
       ...(wie.menge != null ? { p_menge: wie.menge } : {}),
+      ...(wie.menge != null && wie.erwartet != null ? { p_erwartet: wie.erwartet } : {}),
     });
     if (error) throw new Error(error.message);
     return Number(data ?? 0) > 0 ? { art: 'geaendert' } : { art: 'veraltet' };

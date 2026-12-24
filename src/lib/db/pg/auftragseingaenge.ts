@@ -158,9 +158,9 @@ export function listEingaengeDesKunden(companyId: string, customerId: string, ma
   });
 }
 
-/** Erfassen. Nummer, Stand und wer erfasst hat setzt die Datenbank. */
-export function eingangAnlegen(companyId: string, e: EingangEingabe): Promise<string> {
-  return anlegen(TABELLE, companyId, bereinigt(e));
+/** Erfassen. Nummer, Stand und wer erfasst hat setzt die Datenbank. `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function eingangAnlegen(companyId: string, e: EingangEingabe, kennung?: string): Promise<string> {
+  return anlegen(TABELLE, companyId, bereinigt(e), undefined, kennung);
 }
 
 /** Ändern — nur solange offen (Zeilenschutz). */

@@ -242,7 +242,7 @@ describe('Einkaufsliste — bestellt und geliefert', () => {
     zeige([anf({ id: 'a', bestelltAm: jetzt }), anf({ id: 'b', bestelltAm: jetzt })]);
     const knoepfe = await screen.findAllByRole('button', { name: 'Geliefert …' });
     await liefern(knoepfe[0]);
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 2, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 2, 2, '', undefined));
     await userEvent.click(screen.getByRole('button', { name: 'Alles geliefert …' }));
     const d = within(await screen.findByRole('dialog', { name: 'Alles geliefert?' }));
     await userEvent.type(d.getByLabelText('Lieferschein-Nr. (freiwillig)'), 'LS-1');
@@ -317,7 +317,7 @@ describe('Einkaufsliste — kein Erfolg für einen veralteten Stand (R7-M3)', ()
     teilLieferung.mockResolvedValueOnce(false);
     zeige([anf({ id: 'a', bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
-    expect(await screen.findByText('Inzwischen von jemand anderem als geliefert gebucht oder storniert')).toBeInTheDocument();
+    expect(await screen.findByText('Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.')).toBeInTheDocument();
     expect(screen.queryByText(/ist da — abholbereit/)).not.toBeInTheDocument();
   });
 
@@ -422,7 +422,7 @@ describe('Einkaufsliste — eigenes Material des Büros', () => {
     zeige([], undefined, [posten({ id: 'p1', bestelltAm: Date.now() as never, notiz: 'Regal 3' })]);
     expect(await screen.findByText(/fürs Lager · Regal 3/)).toBeInTheDocument();
     await liefern(screen.getByRole('button', { name: 'Geliefert …' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 10, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 10, 10, '', undefined));
     expect(await screen.findByText(/ist da — im Lager/)).toBeInTheDocument();
   });
 });
@@ -435,7 +435,7 @@ describe('Einkaufsliste — Storno und Teillieferung (M4)', () => {
   it('Teillieferung: 6 von 10 mit Lieferschein-Nr. — der Rest bleibt bestellt', async () => {
     zeige([anf({ id: 'a', quantity: 10, bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }), '6', 'LS-4711');
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 6, 'LS-4711', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 6, 10, 'LS-4711', undefined));
     expect(await screen.findByText(/geliefert — der Rest bleibt bestellt/)).toBeInTheDocument();
   });
 
@@ -483,7 +483,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
       expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({
         materialId: 'm1', materialName: 'Eckventil 1/2', menge: 12, einheit: 'Stk',
         supplierId: 'gh1', angelegtVonUid: 'u-vera',
-      })),
+      }), expect.any(String)),
     );
     expect(suchen).toHaveBeenCalledWith('perl', 'Eck');
     expect(lagerGeaendert).toHaveBeenCalled();
@@ -499,7 +499,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
     await waitFor(() =>
       expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({
         materialId: null, materialName: 'Sonderteil XY', menge: 1, supplierId: null,
-      })),
+      }), expect.any(String)),
     );
   });
 
@@ -608,7 +608,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await userEvent.type(screen.getByLabelText(/^Menge/), '20');
     expect(screen.getByText('= 2 Packungen zu 10 Stk')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
-    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ menge: 20, einheit: 'Stk' })));
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ menge: 20, einheit: 'Stk' }), expect.any(String)));
   });
 
   it('Gleichbleiben: ohne Katalogartikel bleibt die Einheit frei wählbar', async () => {
@@ -629,7 +629,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await userEvent.clear(d.getByLabelText('Ins Lager in Stk'));
     await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '20');
     await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 2, '', undefined, 20));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 2, 2, '', undefined, 20));
   });
 
   it('„Alles geliefert“ fragt die Stück je abweichendem Posten', async () => {
@@ -651,12 +651,40 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
     await userEvent.type(await d.findByLabelText('Ins Lager in Stk'), '30');
     await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p2', 3, '', undefined, 30));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p2', 3, 3, '', undefined, 30));
   });
 
   it('Gleichbleiben: derselbe Posten in der Einheit des Artikels bucht ohne Frage', async () => {
     zeige([], undefined, [posten({ id: 'p3', menge: 4, einheit: 'Stk', bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, 4, '', undefined));
+  });
+});
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Material dazusetzen — die Kennung', () => {
+  it('bleibt beim zweiten Versuch und ist beim nächsten Posten eine neue', async () => {
+    postenAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige([]);
+    const eintragen = async (name: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+      await userEvent.type(screen.getByLabelText(/^Artikel/), name);
+      await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk');
+      await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    };
+    await eintragen('Sonderteil XY');
+    await screen.findByText(/Keine Verbindung/);
+    await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledTimes(2));
+    await eintragen('Sonderteil Z');
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledTimes(3));
+    const [a, b, c] = postenAnlegen.mock.calls.map((x) => x[2] as string);
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 });

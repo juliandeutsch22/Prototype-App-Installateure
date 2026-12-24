@@ -1019,3 +1019,71 @@ describe('Kunde löschen, wenn noch etwas an ihm hängt', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Neuer Kunde — die Kennung', () => {
+  const kennungen = () => createCustomer.mock.calls.map((c) => (c as unknown[])[2] as string);
+
+  it('bleibt beim zweiten Versuch und ist beim nächsten Kunden eine neue', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    createCustomer.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Weber');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await screen.findByText(/Keine Verbindung/);
+    // Beim zweiten Mal steht der eigene Eintrag schon in der Datenbank — das ist kein „gleicher Name“.
+    kunden.push({ ...kunden[0], id: kennungen()[0] ?? 'k-neu', name: 'Familie Weber' });
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2));
+    kunden.pop();
+
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Moser');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(3));
+    const [a, b, c] = kennungen();
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+  });
+
+  it('nach „Abbrechen“ überschreibt der nächste Kunde den vorigen nicht', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    createCustomer.mockRejectedValueOnce(new Error('Failed to fetch'));
+    for (const name of ['Familie Weber', 'Familie Moser']) {
+      await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+      await nutzer.type(screen.getByLabelText('Name oder Firma'), name);
+      await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+      if (name === 'Familie Weber') {
+        await screen.findByText(/Keine Verbindung/);
+        await nutzer.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      }
+    }
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2));
+    expect(kennungen()[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+  });
+
+  it('bricht die Übernahme der Baustellen ab, legt der zweite Anlauf keinen Kunden noch einmal an', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    await ausDemMenue('Bestehende Baustellen übernehmen');
+    assignProjectToCustomer.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(await screen.findByRole('button', { name: 'Übernahme durchführen' }));
+    await screen.findByText(/Keine Verbindung/);
+    const erste = kennungen();
+    await nutzer.click(screen.getByRole('button', { name: 'Übernahme durchführen' }));
+    await waitFor(() => expect(createCustomer.mock.calls.length).toBeGreaterThan(erste.length));
+    expect(erste[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen()[erste.length]).toBe(erste[0]);
+  });
+});

@@ -167,6 +167,12 @@ export default function CustomersView() {
     setBearbeitet(null);
     setForm(LEER);
   };
+  /** Die Kennung des nächsten Eintrags: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef(crypto.randomUUID());
+  // Ein leeres Formular ist der nächste Kunde — angelegt, verworfen oder neu begonnen.
+  useEffect(() => {
+    if (form === LEER) kennung.current = crypto.randomUUID();
+  }, [form]);
   const [speichert, setSpeichert] = useState(false);
   const [toDelete, setToDelete] = useState<WithId<Customer> | null>(null);
   /**
@@ -369,13 +375,14 @@ export default function CustomersView() {
           Server, nicht die geladene Liste: sie kennt den ganzen Bestand.
         */
         if (!trotzdem) {
-          const gleiche = await gleichnamigeKunden(user.companyId, form.name);
+          // Der eigene erste Versuch ist kein zweiter Kunde.
+          const gleiche = (await gleichnamigeKunden(user.companyId, form.name)).filter((k) => k.id !== kennung.current);
           if (gleiche.length > 0) {
             setGleichNamig(gleiche);
             return;
           }
         }
-        await createCustomer(user.companyId, form);
+        await createCustomer(user.companyId, form, kennung.current);
         toast.success('Kunde angelegt');
       }
       setForm(LEER);
@@ -398,7 +405,8 @@ export default function CustomersView() {
    * uneinheitlichen Schreibweisen ist genau das die Stelle, an der jemand
    * merkt, dass „Huber" und „Fam. Huber" derselbe Kunde sind.
    */
-  const [uebernahme, setUebernahme] = useState<{ name: string; projekte: WithId<Project>[] }[] | null>(
+  // `kennung` je Kunde: bricht die Übernahme ab, legt der zweite Anlauf keinen doppelt an.
+  const [uebernahme, setUebernahme] = useState<{ name: string; kennung: string; projekte: WithId<Project>[] }[] | null>(
     null,
   );
   const [uebernahmeLaeuft, setUebernahmeLaeuft] = useState(false);
@@ -410,10 +418,10 @@ export default function CustomersView() {
     try {
       const projekte = await listRecentProjects(user.companyId, 500);
       const ohneKunde = projekte.filter((p) => !p.customerId && p.customerName?.trim());
-      const nachName = new Map<string, { name: string; projekte: WithId<Project>[] }>();
+      const nachName = new Map<string, { name: string; kennung: string; projekte: WithId<Project>[] }>();
       for (const p of ohneKunde) {
         const k = schluessel(p.customerName);
-        const eintrag = nachName.get(k) ?? { name: p.customerName.trim(), projekte: [] };
+        const eintrag = nachName.get(k) ?? { name: p.customerName.trim(), kennung: crypto.randomUUID(), projekte: [] };
         eintrag.projekte.push(p);
         nachName.set(k, eintrag);
       }
@@ -448,7 +456,7 @@ export default function CustomersView() {
             address: jüngste?.address ?? '',
             contactName: jüngste?.contactName ?? '',
             contactPhone: jüngste?.contactPhone ?? '',
-          }));
+          }, gruppe.kennung));
         if (!bestehend) neu++;
         for (const p of gruppe.projekte) {
           await assignProjectToCustomer(p.id, id, gruppe.name);
