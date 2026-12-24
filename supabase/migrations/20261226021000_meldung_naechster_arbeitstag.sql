@@ -106,6 +106,13 @@ begin
     continue when wer = auth.uid();
     -- Weiter als morgen: nur bis zum nächsten Arbeitstag der Person (P-7).
     if tag > heute + 1 then
+      /*
+        ERST DAS BILLIGE: `naechster_regeltag` rechnet rund 3 ms, und
+        „Auch an den folgenden Tagen“ legt bis zu einem Jahr auf einmal an.
+        Weiter als 100 Tage sucht sie nie; wer keine Meldungen will, bekommt keine.
+      */
+      continue when tag > heute + 100;
+      continue when not exists (select 1 from public.user_prefs p where p.user_id = wer and p.notify_einsaetze);
       continue when tag > coalesce(app.naechster_regeltag(wer, heute), heute + 1);
     end if;
     update public.user_prefs p
@@ -145,6 +152,13 @@ begin
   loop
     continue when wer = auth.uid();
     if tag > heute + 1 then
+      /*
+        ERST DAS BILLIGE: `naechster_regeltag` rechnet rund 3 ms, und
+        „Auch an den folgenden Tagen“ legt bis zu einem Jahr auf einmal an.
+        Weiter als 100 Tage sucht sie nie; wer keine Meldungen will, bekommt keine.
+      */
+      continue when tag > heute + 100;
+      continue when not exists (select 1 from public.user_prefs p where p.user_id = wer and p.notify_einsaetze);
       continue when tag > coalesce(app.naechster_regeltag(wer, heute), heute + 1);
     end if;
     update public.user_prefs p
