@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import { InputField } from '@/components/Field';
+import Button from '@/components/Button';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { listAssignmentsForUserInRange } from '@/lib/db/assignments';
 import { listWorkSheetsInRange } from '@/lib/db/workSheets';
 import { zeitAufteilen } from '@/lib/db/timeEntries';
-import { fmtMin, normProjectNumber } from '@/lib/time';
+import { fmtDauer, normProjectNumber } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { TimeEntry } from '@/types';
 import { aufteilung, type AufteilZeile } from './aufteilen';
@@ -133,30 +135,30 @@ export default function AufteilenDialog({
                 onChange={(e) => setzen(i, { stunden: e.target.value })}
               />
               {zeilen.length > 1 && (
-                <button
+                <Button
                   type="button"
-                  className="link mb-3"
+                  variant="ghost"
                   onClick={() => {
                     angefasst.current = true;
                     setZeilen((alt) => alt.filter((_, k) => k !== i));
                   }}
                 >
                   Zeile entfernen
-                </button>
+                </Button>
               )}
             </div>
           </div>
         ))}
-        <button
+        <Button
           type="button"
-          className="link"
+          variant="secondary"
           onClick={() => {
             angefasst.current = true;
             setZeilen((alt) => [...alt, { projectNumber: '', stunden: '' }]);
           }}
         >
           Weitere Baustelle
-        </button>
+        </Button>
 
         {a.plan.length > 1 && (
           <div>
@@ -166,7 +168,10 @@ export default function AufteilenDialog({
                 <li key={i} className="flex justify-between gap-3 py-1.5">
                   <span className="nr">{p.projectNumber || 'ohne Baustelle'}</span>
                   <span className="tabular-nums text-ink-muted">
-                    {p.folgetag ? 'Folgetag ' : ''}{p.von}–{p.bis} · {fmtMin(p.minuten)} Std.{i === 0 && entry.breakDuration ? ` · ${entry.breakDuration} Min. Pause` : ''}
+                    <Angaben teile={[
+                      p.folgetag && 'Folgetag', <Nummer>{p.von}–{p.bis}</Nummer>, <Nummer>{fmtDauer(p.minuten)}</Nummer>,
+                      i === 0 && entry.breakDuration ? `${entry.breakDuration} Min. Pause` : null,
+                    ]} />
                   </span>
                 </li>
               ))}

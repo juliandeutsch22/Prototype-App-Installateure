@@ -133,7 +133,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/settings/FirmendatenView.tsx': 1,
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
-  'src/features/time/TimeView.tsx': 1,
   'src/features/vacations/VacationsView.tsx': 1,
   'src/features/vacations/abwesenheitText.ts': 1,
 };
@@ -154,8 +153,6 @@ const DAUER_HEUTE: Record<string, number> = {
   'src/features/dashboard/start/aufbau.ts': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,
   'src/features/projects/abschlussPunkte.ts': 2,
-  'src/features/time/AufteilenDialog.tsx': 1,
-  'src/features/time/TimeForm.tsx': 6,
   'src/features/vacations/VacationsView.tsx': 6,
 };
 const DAUER_BLEIBT: Bleibt = {

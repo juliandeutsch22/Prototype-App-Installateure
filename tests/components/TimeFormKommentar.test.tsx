@@ -51,13 +51,15 @@ beforeEach(() => {
 describe('Das Kommentarfeld der Zeitbuchung', () => {
   it('sagt bei einer Anwesenheit, dass der Text am Schein vorgeschlagen wird', () => {
     zeichne();
-    expect(screen.getByLabelText('Kommentar / Tätigkeiten (wird am Schein vorgeschlagen)')).toBeInTheDocument();
+    // Als Satz am Feld, nicht in der Beschriftung (D1-T8) — die Vorlesehilfe hört ihn mit.
+    expect(screen.getByLabelText('Kommentar / Tätigkeiten')).toHaveAccessibleDescription('Wird am Schein vorgeschlagen.');
   });
 
   it('Gegenprobe: ohne Handwerksscheine sagt es das nicht', () => {
     authWert.company = { ...authWert.company, modules: { scheine: false } };
     zeichne();
-    expect(screen.getByLabelText('Kommentar / Tätigkeiten')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kommentar / Tätigkeiten')).toHaveAccessibleDescription('');
+    expect(screen.queryByText(/am Schein vorgeschlagen/)).toBeNull();
   });
 
   it('bei Krank bleibt es die Anmerkung ohne Diagnose', async () => {

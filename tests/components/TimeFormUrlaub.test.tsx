@@ -132,7 +132,7 @@ describe('Urlaub in der Zeiterfassung', () => {
     zeichne({ entry: { id: 'e1', companyId: 'perl', userId: 'max', date: '2027-02-22', status: 'Urlaub',
       vacationId: 'v1' } as TimeEntry & { id: string } });
     expect(screen.getByText(/gehört zu einem genehmigten Antrag und ändert sich nur über ihn/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   });
 
   it('nennt im Einblick den Einblick, statt „bitte erneut versuchen“', async () => {

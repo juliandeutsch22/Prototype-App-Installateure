@@ -49,7 +49,7 @@ test('Änderungsprotokoll: das Büro ändert und löscht, beide sehen es auf Kli
   const zeileBleibt = fenster.locator('li', { hasText: '07:00–11:00' });
   await zeileBleibt.getByRole('button', { name: 'Bearbeiten' }).click();
   await page.getByLabel(/^Bis/).fill('10:00');
-  await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByLabel(/^Bis/)).toBeHidden({ timeout: 20_000 });
 
   // Das Fenster der Person bleibt nach dem Speichern offen.

@@ -201,7 +201,7 @@ describe('Bearbeiten', () => {
     expect(screen.getByRole('option', { name: 'Linz (nicht mehr wählbar)' })).toBeInTheDocument();
     expect(screen.getByLabelText('Kilometer (km)')).toHaveValue('7');
     fireEvent.change(screen.getByLabelText('Kilometer (km)'), { target: { value: '9' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect((aendern.mock.calls[0][1] as TimeEntry).zeitfelder).toEqual({ fassung: 4, werte: { [K]: LINZ, [KM]: 9 } });
   });
@@ -212,7 +212,7 @@ describe('Bearbeiten', () => {
     const k = await screen.findByLabelText(/^Kostenstelle/);
     await waitFor(() => expect(k).toHaveValue(WIEN));
     await userEvent.selectOptions(k, '');
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Pflichtangabe bleibt: Kostenstelle')).toBeInTheDocument();
     expect(aendern).not.toHaveBeenCalled();
   });
@@ -222,7 +222,7 @@ describe('Bearbeiten', () => {
     zeichne(eintrag);
     expect(await screen.findByText(/ließen sich nicht laden — sie bleiben, wie sie sind/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Kostenstelle/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect((aendern.mock.calls[0][1] as TimeEntry).zeitfelder).toBeUndefined();
   });
@@ -235,7 +235,7 @@ describe('Standardfelder der bisherigen Maske', () => {
     zeichne({ id: 'e1', companyId: 'perl', userId: 'u1', userName: 'Max Monteur', date: '2026-10-14', status: 'Anwesend', startTime: '07:00', endTime: '16:00', breakDuration: 30, projectNumber: 'B-001', travelTime: 25, vehiclePlate: 'G-123', helperName: 'Helfer', comment: 'Alt', isEmergency: true });
     expect(screen.queryByLabelText(/Wegzeit/)).toBeNull();
     expect(screen.queryByLabelText(/Kommentar/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect(aendern.mock.calls[0][1]).toMatchObject({ travelTime: 25, vehiclePlate: 'G-123', helperName: 'Helfer', comment: 'Alt', isEmergency: true });
   });
@@ -255,7 +255,7 @@ describe('Standardfelder der bisherigen Maske', () => {
     await waitFor(() => expect(listFeldwerte).toHaveBeenCalled());
     expect(screen.queryByLabelText(/^Kostenstelle/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Kommentar/), { target: { value: 'Berichtigte Tätigkeit' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(korrigieren).toHaveBeenCalled());
     expect(korrigieren.mock.calls[0][0]).toMatchObject({ comment: 'Berichtigte Tätigkeit' });
     expect(korrigieren.mock.calls[0][0]).not.toHaveProperty('zeitfelder');

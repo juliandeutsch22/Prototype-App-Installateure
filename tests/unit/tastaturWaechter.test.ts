@@ -79,7 +79,6 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/FirmendatenView.tsx': 3,
   'src/features/settings/SettingsView.tsx': 4,
   'src/features/settings/TimerEinstellungen.tsx': 1,
-  'src/features/time/TimeForm.tsx': 4,
   'src/features/users/BenutzerakteView.tsx': 1,
   'src/features/users/UrlaubsanspruchKarte.tsx': 1,
   'src/features/vacations/FreistellungenBestaetigen.tsx': 1,

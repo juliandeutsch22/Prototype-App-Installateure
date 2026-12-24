@@ -22,12 +22,13 @@ import {
 import { buchungKonflikt } from '@/lib/tagesbuchungen';
 import { berufsschuleEintragen, krankmeldungSpeichern, urlaubEintragen } from '@/lib/db/abwesenheiten';
 import { ergebnisText } from '@/features/vacations/abwesenheitText';
-import { arbeitszeitAm, todayStr, getAustrianHolidayName, fmtMin, tageWort, tagessollStunden } from '@/lib/time';
+import { arbeitszeitAm, todayStr, getAustrianHolidayName, fmtDauer, fmtMin, tageWort, tagessollStunden } from '@/lib/time';
 import { zeitbild, zeitSatz } from './zeitPlausibilitaet';
 import { nachtMinutenIn, nachtzeitText, nachtzeitVon } from '@/lib/lohnregeln';
 import { bearbeitungsvermerk } from './bearbeitungsvermerk';
 import { istAussendienst, canExtendTimeEntry, canEditTime } from '@/lib/permissions';
 import { InputField, SelectField, FormGrid } from '@/components/Field';
+import Angaben, { Nummer } from '@/components/Angaben';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -1148,56 +1149,39 @@ export default function TimeForm({
           id="travelTime"
           label="Wegzeit (Min.)"
           type="number"
+          tastatur="ganz"
           min="0"
           value={travelTime}
           onChange={(e) => setTravelTime(e.target.value)}
         />}
-        {/* „WZ-" fest davor statt als Platzhalter: der Fuhrpark ist
-            in Wiener Neustadt zugelassen, und getippt wurde es bisher
-            mal mit, mal ohne Bindestrich, mal gar nicht. Dieselbe
-            Lösung wie im Prototyp (Zeile 940). */}
-        {standardAn('vehiclePlate') && <div className="flex flex-col gap-1">
-          <label htmlFor="vehiclePlate" className="text-meta font-normal text-ink">
-            Fahrzeug (Kennzeichen)
-          </label>
-          <div className="flex">
-            {/*
-              DAS GRAUE KAESTCHEN STEHT NUR DA, WENN ES ETWAS ZU SAGEN
-              HAT. Ohne festgelegten Bezirkskenner waere es ein leeres
-              Feld vor einem Feld — dann traegt das Eingabefeld allein
-              das ganze Kennzeichen, und die Rundung links kommt
-              zurueck.
-            */}
-            {kennzeichenVorsatz && (
-              <span
-                aria-hidden
-                className="flex min-h-touch shrink-0 items-center rounded-l border border-r-0 border-line bg-surface-2 px-3 font-normal text-ink-muted"
-              >
-                {kennzeichenVorsatz}-
-              </span>
-            )}
-            <input
-              id="vehiclePlate"
-              className={`min-h-touch w-full border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-placeholder focus:border-brand-fixed ${
-                kennzeichenVorsatz ? 'rounded-r' : 'rounded'
-              }`}
-              placeholder={kennzeichenVorsatz ? 'z. B. 12345A' : 'z. B. W-12345A'}
-              value={vehiclePlate}
-              list={fahrzeugVorschlaege.length > 0 ? 'vehiclePlate-fahrzeuge' : undefined}
-              onChange={(e) =>
-                setVehiclePlate(ohneKennzeichenVorsatz(e.target.value, kennzeichenVorsatz))}
-            />
-            {fahrzeugVorschlaege.length > 0 && (
-              <datalist id="vehiclePlate-fahrzeuge">
-                {fahrzeugVorschlaege.map((k) => <option key={k} value={k} />)}
-              </datalist>
-            )}
-          </div>
-        </div>}
+        {/*
+          DER BEZIRK STEHT FEST DAVOR statt als Platzhalter — getippt wurde er
+          mal mit, mal ohne Bindestrich, mal gar nicht. Welcher, legt jeder
+          Betrieb fest; ohne Festlegung trägt das Feld das ganze Kennzeichen.
+        */}
+        {standardAn('vehiclePlate') && <>
+          <InputField
+            id="vehiclePlate"
+            label="Fahrzeug (Kennzeichen)"
+            vorsatz={kennzeichenVorsatz ? `${kennzeichenVorsatz}-` : undefined}
+            tastatur="kennung"
+            placeholder={kennzeichenVorsatz ? 'z. B. 12345A' : 'z. B. W-12345A'}
+            value={vehiclePlate}
+            list={fahrzeugVorschlaege.length > 0 ? 'vehiclePlate-fahrzeuge' : undefined}
+            onChange={(e) =>
+              setVehiclePlate(ohneKennzeichenVorsatz(e.target.value, kennzeichenVorsatz))}
+          />
+          {fahrzeugVorschlaege.length > 0 && (
+            <datalist id="vehiclePlate-fahrzeuge">
+              {fahrzeugVorschlaege.map((k) => <option key={k} value={k} />)}
+            </datalist>
+          )}
+        </>}
       </FormGrid>
       {standardAn('helperName') && <InputField
         id="helperName"
-        label="Name des Helfers (optional)"
+        label="Name des Helfers"
+        tastatur="person"
         value={helperName}
         onChange={(e) => setHelperName(e.target.value)}
       />}
@@ -1221,6 +1205,13 @@ export default function TimeForm({
     </>
   );
 
+  /*
+    DER KOMMENTAR GEHT AUF DEN KUNDENBELEG (offene Punkte A6): der
+    Handwerksschein desselben Tages schlägt ihn als Tätigkeit vor. Wer hier
+    „Schlüssel lag nicht da" notiert, soll das wissen — als Satz am Feld, nicht
+    in der Beschriftung (D1-T8).
+  */
+  const kommentarAmSchein = status === 'Anwesend' && aktiveModule(company?.modules).has('scheine');
   const billed = !!entry?.isBilled;
   const gesperrt = billed || meldungsTag || antragsTag;
 
@@ -1283,8 +1274,10 @@ export default function TimeForm({
           {/* Umbrechen statt abschneiden: der Kundenname ist das, woran man
               den Eintrag wiedererkennt. */}
           <span className="min-w-0">
-            Wie zuletzt: {lastEntry.startTime}–{lastEntry.endTime}
-            {lastEntry.customerName ? ` · ${lastEntry.customerName}` : ''}
+            <Angaben teile={[
+              <>Wie zuletzt: <Nummer>{lastEntry.startTime}–{lastEntry.endTime}</Nummer></>,
+              lastEntry.customerName,
+            ]} />
           </span>
         </button>
       )}
@@ -1455,7 +1448,7 @@ export default function TimeForm({
             <div className="min-w-0 flex-1">
               <InputField
                 id="unterricht"
-                label="Unterricht je Schultag (Std., optional)"
+                label="Unterricht je Schultag (Std., freiwillig)"
                 inputMode="decimal"
                 placeholder={
                   grenzPerson ? `leer = Tagessoll, z. B. ${zahlAlsText(Math.round(tagessollStunden(grenzPerson, date) * 100) / 100)}` : 'leer = Tagessoll'
@@ -1481,7 +1474,7 @@ export default function TimeForm({
           */}
           <InputField
             id="wegzeit"
-            label="Weg Schule–Betrieb je Schultag (Std., optional)"
+            label="Weg Schule–Betrieb je Schultag (Std., freiwillig)"
             inputMode="decimal"
             placeholder="leer = kein Weg, z. B. 0,5"
             value={wegzeit}
@@ -1563,6 +1556,7 @@ export default function TimeForm({
               id="break"
               label="Pause (Min.)"
               type="number"
+              tastatur="ganz"
               min="0"
               value={breakDuration}
               onChange={(e) => setBreakDuration(e.target.value)}
@@ -1601,13 +1595,13 @@ export default function TimeForm({
                     „Pause (Min.)“, und eine Vorlesehilfe, die über die
                     Beschriftung springt, soll zwei Ziele nicht verwechseln.
                   */
-                  name={`Zeitverteilung ${startTime} bis ${endTime}: ${fmtMin(bild.minuten)} Std Arbeit, ${fmtMin(Math.max(0, Number(breakDuration) || 0))} Std unterbrochen`}
+                  name={`Zeitverteilung ${startTime} bis ${endTime}: ${fmtDauer(bild.minuten)} Arbeit, ${fmtDauer(Math.max(0, Number(breakDuration) || 0))} unterbrochen`}
                 />
               )}
               {/* Im Fenster (ohne Seitenhilfe) steht das (i) hinter dem Satz, nicht verwaist darunter (14.11.2026). */}
               <div className="zeitbild-satz">
                 <p className="text-meta text-ink-muted">
-                  Arbeitszeit: <strong>{fmtMin(bild.minuten)} Std</strong>
+                  Arbeitszeit: <strong>{fmtDauer(bild.minuten)}</strong>
                   {zeitSatz(bild) && <span className="block">{zeitSatz(bild)}</span>}
                 </p>
                 <InfoHint about="Linie der Arbeitszeit">
@@ -1627,7 +1621,7 @@ export default function TimeForm({
             */
             <div role="alert">
               <Hinweislinie>
-                Arbeitszeit: <strong>{fmtMin(bild.minuten)} Std</strong>
+                Arbeitszeit: <strong>{fmtDauer(bild.minuten)}</strong>
                 {zeitSatz(bild) && <span className="block">{zeitSatz(bild)}</span>}
               </Hinweislinie>
             </div>
@@ -1643,8 +1637,8 @@ export default function TimeForm({
             <div className="space-y-2 text-fliess">
               <p className="text-ink-muted">
                 {nachtAbwahl
-                  ? `${fmtMin(nachtImEintrag)} Std. liegen in der Nachtzeit (${nachtzeitText(nacht)}) — abgewählt, sie zählen nicht als Nachtarbeit.`
-                  : `${fmtMin(nachtImEintrag)} Std. liegen in der Nachtzeit (${nachtzeitText(nacht)}) und zählen als Nachtarbeit.`}
+                  ? `${fmtDauer(nachtImEintrag)} liegen in der Nachtzeit (${nachtzeitText(nacht)}) — abgewählt, sie zählen nicht als Nachtarbeit.`
+                  : `${fmtDauer(nachtImEintrag)} liegen in der Nachtzeit (${nachtzeitText(nacht)}) und zählen als Nachtarbeit.`}
               </p>
               <Schalter
                 id="nachtAbwahl"
@@ -1743,7 +1737,7 @@ export default function TimeForm({
                 required={brauchtBaustelle}
               />
               {vorbelegt && projectNumber && <p className="text-meta text-ink-muted">{VORBELEG_TEXT[vorbelegt]}</p>}
-              {baustelleFrei && <p className="text-meta text-ink-muted">Ohne Baustelle zählt die Zeit zum Zeitkonto, ohne eine Auftragsleistung oder Rechnungsquelle zu erzeugen.</p>}
+              {baustelleFrei && !projectNumber && <p className="text-meta text-ink-muted">Ohne Baustelle zählt die Zeit nur im Zeitkonto — nicht am Auftrag und nicht für die Rechnung.</p>}
               {/*
                 AUFTEILEN (10.10.2026): den Tag am Stück gebucht, danach auf
                 die Baustellen verteilt. Geteilt wird die GESPEICHERTE
@@ -1784,30 +1778,24 @@ export default function TimeForm({
         </p>
       )}
 
-      {standardAn('comment') && <InputField
+      {standardAn('comment') && <div className="space-y-1">
+      <InputField
         id="comment"
-        label={
-          status === 'Krank'
-            ? 'Anmerkung (freiwillig, keine Diagnose)'
-            : /*
-                DER KOMMENTAR GEHT AUF DEN KUNDENBELEG (offene Punkte A6): der
-                Handwerksschein desselben Tages schlägt ihn als Tätigkeit vor.
-                Wer hier „Schlüssel lag nicht da" notiert, soll das wissen.
-              */
-              status === 'Anwesend' && aktiveModule(company?.modules).has('scheine')
-              ? 'Kommentar / Tätigkeiten (wird am Schein vorgeschlagen)'
-              : 'Kommentar / Tätigkeiten'
-        }
+        label={status === 'Krank' ? 'Anmerkung (freiwillig, keine Diagnose)' : 'Kommentar / Tätigkeiten'}
+        aria-describedby={kommentarAmSchein ? 'comment-hinweis' : undefined}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-      />}
+      />
+      {kommentarAmSchein && <p id="comment-hinweis" className="text-meta text-ink-muted">Wird am Schein vorgeschlagen.</p>}
+      </div>}
 
       {(aussendienst || (darfErweitern && erweitert)) && showWorkFields && (
         <>
           {canHaveProject && standardAn('isHelper') && helferFest === null && (
             <Schalter
               id="isHelper"
-              label="Einsatz als Helfer (zählt nicht zum Projekt-Budget)"
+              label="Einsatz als Helfer"
+              beschreibung="Zählt nicht zum Projekt-Budget."
               an={isHelper}
               onChange={(wert) => setIsHelper(wert)}
             />
@@ -1820,9 +1808,8 @@ export default function TimeForm({
             */
             <WeitereAngaben
               offen={weitereOffen}
-              // „optional“ stand vorher als leise Marke daneben; die Zeile der Linie trägt nur Text.
-              titel="Weitere Angaben (optional)"
-              zusatz={weitereWerte.length > 0 ? weitereWerte.join(' · ') : 'Wegzeit, Fahrzeug, Helfername, Zuschläge'}
+              titel="Weitere Angaben (freiwillig)"
+              zusatz={weitereWerte.length > 0 ? weitereWerte.join(', ') : 'Wegzeit, Fahrzeug, Helfername, Zuschläge'}
             >
               {weitereFelder}
             </WeitereAngaben>
@@ -1865,7 +1852,7 @@ export default function TimeForm({
         rechts={
           <Button type="submit" loading={saving} disabled={(!!sperre && (angefasst || isEdit)) || gesperrt}>
             {isEdit
-              ? 'Änderungen speichern'
+              ? 'Speichern'
               : einfuegbar
                 ? 'Zeit einfügen'
               : alsKrankmeldung

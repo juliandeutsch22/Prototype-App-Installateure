@@ -8,7 +8,8 @@ type Tone = 'default' | 'success' | 'danger' | 'warning' | 'brand';
 interface MetricProps {
   label: string;
   value: ReactNode;
-  hint?: string;
+  /** Text oder `Angaben` mit Gemessenem in Mono („Nacht 04:00 · Notdienst 09:00“). */
+  hint?: ReactNode;
   tone?: Tone;
   /**
    * Wohin ein Tipp auf den Eintrag führt. Eine Zahl, hinter der Arbeit steht

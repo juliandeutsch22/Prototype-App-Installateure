@@ -45,7 +45,7 @@ test('Standardfelder: ausschalten, bestehende Werte ändern ohne Verlust, wieder
   await expect(page.locator('#comment')).toHaveCount(0);
   await expect(page.locator('#travelTime')).toHaveCount(0);
   await page.locator('#endTime').fill('10:00');
-  await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(async () => {
     const { data } = await admin.from('time_entries').select('travel_time,comment,end_time').eq('id', id).single();
     expect(data).toEqual({ travel_time: 25, comment: 'Bestehende Tätigkeit', end_time: '10:00:00' });
@@ -159,7 +159,7 @@ test('Korrekturantrag: Sperre bleibt, Büro führt die tatsächliche Korrektur n
   await expect(fenster.locator('#startTime')).toBeVisible();
   await fenster.getByLabel('Begründung der Entscheidung').fill('Beginn nach Rücksprache berichtigt');
   await fenster.locator('#startTime').fill('08:00');
-  await fenster.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
+  await fenster.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(fenster).not.toBeVisible();
   await expect(async () => {
     expect((await admin.from('time_entries').select('start_time').eq('id', id).single()).data?.start_time).toBe('08:00:00');

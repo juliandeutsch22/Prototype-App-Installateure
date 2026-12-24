@@ -748,5 +748,83 @@
     "ziel": "InputField",
     "seit": "2026-11-29",
     "grund": "Zusammenführen der Pakete 9 und 10: das Feld zeigt ein Auswahlfeld im Formular und heißt jetzt „Baustelle wählen“; das Suchfeld einer Seite zeigt MusterSuche.tsx."
+  },
+  {
+    "datei": "src/features/time/ArbeitstagKarte.tsx",
+    "art": "beschriftung",
+    "text": "Zeitsitzung verwerfen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T7): heißt jetzt „Arbeitstag verwerfen“, dasselbe Blatt."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Anmerkung (freiwillig, keine Diagnose)|Kommentar / Tätigkeiten (wird am Schein vorgeschlagen)|Kommentar / Tätigkeiten",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8): das Feld heißt „Kommentar / Tätigkeiten“; „Wird am Schein vorgeschlagen.“ steht als Satz darunter."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Name des Helfers (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8, D3-B9): dasselbe Feld „Name des Helfers“; freiwillig sind hier alle Felder unter „Weitere Angaben (freiwillig)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Unterricht je Schultag (Std., optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, „(freiwillig)“ statt „(optional)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Weg Schule–Betrieb je Schultag (Std., optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D3-B9): dasselbe Feld, „(freiwillig)“ statt „(optional)“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Zeit einfügen|Krank melden|Urlaub eintragen|Berufsschule eintragen|Zeit buchen",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D2-B4): derselbe Knopf heißt beim Bearbeiten „Speichern“."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "knopf",
+    "text": "Wie zuletzt: {…} – {…} · {…} |",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-P7, E-B18): derselbe Knopf; zwischen Zeit und Kunde steht ein Abstand statt des Punkts."
+  },
+  {
+    "datei": "src/features/time/TimeView.tsx",
+    "art": "beschriftung",
+    "text": "Zuschlag",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T5): dieselbe Kennzahl heißt „Zuschlag, 3 Monate“ — der Zeitraum steht am Namen."
+  },
+  {
+    "datei": "src/features/time/TimeView.tsx",
+    "art": "hinweis",
+    "text": "{…}, {…}",
+    "ziel": "ListRow",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (Paket 10, Datum aus einer Quelle): dieselbe Zeile „Tage ohne Buchung“, der Tag kommt aus `tagLang`."
+  },
+  {
+    "datei": "src/features/time/TimeForm.tsx",
+    "art": "beschriftung",
+    "text": "Einsatz als Helfer (zählt nicht zum Projekt-Budget)",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "Paket 14 (D1-T8): derselbe Schalter „Einsatz als Helfer“; „Zählt nicht zum Projekt-Budget.“ steht als Satz darunter."
   }
 ]

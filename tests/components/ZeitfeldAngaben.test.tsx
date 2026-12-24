@@ -22,7 +22,7 @@ describe('ZeitfeldAngaben', () => {
   it('nennt Nachpflege und fehlende Angaben', () => {
     render(<ZeitfeldAngaben definitionen={definitionen} werte={{}} offen={{ fehlt: ['Kilometer'], nachpflege: ['Kostenstelle'] }} />);
     expect(screen.getByText('Nachpflege: Kostenstelle')).toHaveClass('stand-warn');
-    expect(screen.getByText('fehlt: Kilometer')).toHaveClass('stand-offen');
+    expect(screen.getByText('Fehlt: Kilometer')).toHaveClass('stand-offen');
   });
 
   it('ohne Angaben und ohne Offenes steht nichts da', () => {

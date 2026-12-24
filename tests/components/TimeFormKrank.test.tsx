@@ -129,7 +129,7 @@ describe('Krank in der Zeiterfassung', () => {
     zeichne({ entry: { id: 'e1', companyId: 'perl', userId: 'ich', date: tag(0), status: 'Krank',
       krankmeldungId: 'k1' } as TimeEntry & { id: string } });
     expect(screen.getByText(/gehört zu einer Krankmeldung und wird nur über sie geändert/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     expect(aendern).not.toHaveBeenCalled();
   });
 });
