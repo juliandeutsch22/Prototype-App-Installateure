@@ -335,7 +335,18 @@ describe('Rüstliste', () => {
     await ruest.ladenUmschalten(BETRIEB, TAG, BAU, 'pb', true, 'Anton');
     clientEinreichen(planer.client);
 
-    await ruest.saveEinsatzMaterial(BETRIEB, TAG, BAU, [position('pb', 'Fitting')], [anton.uid], 'Planer');
+    /*
+      Seit dem 24.12.2026 bleibt Eingeladenes auf der Liste (es liegt im Bus,
+      `ruestlisteEingeladen.test.ts`). Weg geht die Position erst, wenn das
+      Einladen zurückgenommen ist, und dann bleibt auch kein Haken hängen.
+    */
+    const ohneRohr = () =>
+      ruest.saveEinsatzMaterial(BETRIEB, TAG, BAU, [position('pb', 'Fitting')], [anton.uid], 'Planer');
+    await expect(ohneRohr()).rejects.toThrow('„Rohr“ ist schon eingeladen');
+    clientEinreichen(anton.client);
+    await ruest.ladenUmschalten(BETRIEB, TAG, BAU, 'pa', false, 'Anton');
+    clientEinreichen(planer.client);
+    await ohneRohr();
 
     const liste = await ruest.getEinsatzMaterial(BETRIEB, TAG, BAU);
     expect(Object.keys(liste!.geladen ?? {})).toEqual(['pb']);

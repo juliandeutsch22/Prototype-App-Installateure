@@ -220,15 +220,14 @@ describe('Einsatzformular — fremde Änderung an einer ANDEREN Baustelle', () =
   });
 
   it('ein Monteur hakt auf DIESER Liste ab — die Positionen sind dieselben, nichts springt', async () => {
-    zeige(ANFANG);
+    // Abgehakt wird die Mischbatterie; die Eckventile, an denen hier getippt wird, bleiben offen.
+    const batterie = { id: 'r2', materialId: 'm2', name: 'Mischbatterie', menge: 1 };
+    const positionen = [{ id: 'r1', materialId: 'm1', name: 'Eckventil 1/2', menge: 4 }, batterie];
+    const geladen = { r2: { von: 'Max Mustermann', am: Date.UTC(2026, 8, 1, 4, 12) } };
+    zeige({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, positionen, { geladen })] });
     await eingeben();
 
-    act(() => senden({
-      einsaetze: [...ANFANG.einsaetze],
-      listen: [liste(HIER, [{ id: 'r1', materialId: 'm1', name: 'Eckventil 1/2', menge: 4 }], {
-        geladen: { r1: { von: 'Max Mustermann', am: Date.UTC(2026, 8, 1, 4, 12) } },
-      })],
-    }));
+    act(() => senden({ einsaetze: [...ANFANG.einsaetze], listen: [liste(HIER, positionen, { geladen: { ...geladen } })] }));
 
     await eingabeSteht();
     expect(hinweis()).toBeNull();
@@ -661,5 +660,69 @@ describe('Einsatzformular — Abweichungen je Person (P7)', () => {
     await waitFor(() => expect(erna()).toBeChecked());
     expect(screen.queryByText(/verschiedene Aufgaben oder Uhrzeiten/)).toBeNull();
     expect(kommentar().value).toBe('Rohinstallation');
+  });
+});
+
+/*
+  EINGELADENES STEHT FEST (Prüfung 24.12.2026, Material, Fund 3).
+  GEGENPROBE (gesehen, am Code von vorher): Menge und Papierkorb waren offen,
+  eine hier herausgenommene Zeile blieb nach dem Haken draußen, und der Grund
+  der Datenbank stand nirgends.
+*/
+describe('Einsatzformular — was schon eingeladen ist', () => {
+  const POSITIONEN = [
+    { id: 'r1', materialId: 'm1', name: 'Eckventil 1/2', menge: 4 },
+    { id: 'r2', materialId: 'm2', name: 'Mischbatterie', menge: 1 },
+  ];
+  const GELADEN = { geladen: { r1: { von: 'Max', am: 1, gebucht: 4, material: 'm1' } } };
+  const papierkorb = (name: string) => screen.queryByRole('button', { name: `${name} von der Rüstliste nehmen` });
+
+  it('ohne Mengenfeld und Papierkorb; mehr davon kommt als eigene Zeile dazu', async () => {
+    zeige({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, POSITIONEN, GELADEN)] });
+    expect(await screen.findByText(/^Schon eingeladen/)).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox', { name: 'Menge' })).toHaveLength(1);
+    expect(papierkorb('Eckventil 1/2')).toBeNull();
+    // Bleibt gleich: die andere Zeile ist offen wie bisher.
+    expect(papierkorb('Mischbatterie')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Artikel aus dem Lager'), 'Eckventil');
+    await userEvent.click(await screen.findByRole('button', { name: 'Eckventil 1/2 auf die Rüstliste' }));
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
+    expect((ruestSpeichern.mock.calls[0][3] as { id: string; materialId?: string; menge: number }[]).map((p) => [p.materialId, p.menge]))
+      .toEqual([['m1', 4], ['m2', 1], ['m1', 1]]);
+  });
+
+  it('lädt jemand ein, während hier geändert wird, steht die Zeile wieder da, wie sie gebucht ist', async () => {
+    zeige({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, POSITIONEN)] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Eckventil 1/2 von der Rüstliste nehmen' }));
+    const menge = screen.getByRole('textbox', { name: 'Menge' });
+    await userEvent.clear(menge);
+    await userEvent.type(menge, '3');
+
+    act(() => senden({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, POSITIONEN, GELADEN)] }));
+    expect(await screen.findByText(/^Schon eingeladen/)).toBeInTheDocument();
+    // Das eigene Getippte an der anderen Zeile bleibt.
+    expect(screen.getByRole('textbox', { name: 'Menge' })).toHaveValue('3');
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
+    expect((ruestSpeichern.mock.calls[0][3] as { id: string; menge: number }[]).map((p) => [p.id, p.menge]).sort())
+      .toEqual([['r1', 4], ['r2', 3]]);
+  });
+
+  it('weist die Datenbank ab, steht ihr Grund da', async () => {
+    abweisen.liste.push(new Error('„Eckventil 1/2“ ist schon eingeladen und bleibt auf der Rüstliste, wie es ist.'));
+    zeige(ANFANG);
+    await eingeben();
+    await userEvent.click(speichernKnopf());
+    expect(await screen.findByText(/Der Einsatz ist gespeichert, die Rüstliste nicht: „Eckventil 1\/2“ ist schon eingeladen/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: bei verlorener Verbindung bittet es um ein zweites Speichern', async () => {
+    abweisen.liste.push(new Error('Failed to fetch'));
+    zeige(ANFANG);
+    await eingeben();
+    await userEvent.click(speichernKnopf());
+    expect(await screen.findByText(/Der Einsatz ist gespeichert, die Rüstliste nicht\. Bitte noch einmal speichern\./)).toBeInTheDocument();
   });
 });

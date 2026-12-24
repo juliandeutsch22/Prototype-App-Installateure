@@ -148,7 +148,8 @@ const MATERIAL_HINWEIS = (
     ab, was im Bus ist; der Haken bucht es vom Lager ab. Ab dem Einsatztag ist die Menge für diese
     Liste reserviert. Fehlt etwas im Lager, wird auf Wunsch eine Anforderung über die Fehlmenge
     mit dem Einsatz gespeichert — diesen Teil holt der Monteur über die Anforderung ab, der Haken
-    bucht nur den Rest aus dem Regal.
+    bucht nur den Rest aus dem Regal. Was schon eingeladen ist, steht fest; mehr davon kommt als eigene
+    Zeile dazu, und was übrig bleibt, geht über die Retoure zurück.
   </>
 );
 
@@ -536,6 +537,23 @@ export default function EinsatzFormular({
   ]);
 
   /*
+    EINGELADENES STEHT FEST (Prüfung 24.12.2026). Lädt jemand ein, während
+    hier geändert wird, gilt für diese Zeile wieder der gespeicherte Stand —
+    die eigene Änderung daran wiese die Datenbank ab, und in der gesperrten
+    Zeile ließe sie sich nicht mehr richten.
+  */
+  const eingeladen = useMemo(() => new Set(Object.keys(listeHier?.geladen ?? {})), [listeHier]);
+  useEffect(() => {
+    const fest = (listeHier?.positionen ?? []).filter((p) => eingeladen.has(p.id));
+    if (fest.length === 0) return;
+    setRuestliste((alt) => {
+      const neu = alt.map((p) => fest.find((f) => f.id === p.id) ?? p);
+      const fehlt = fest.filter((f) => !alt.some((p) => p.id === f.id));
+      return fehlt.length === 0 && listenSchluessel(neu) === listenSchluessel(alt) ? alt : [...neu, ...fehlt];
+    });
+  }, [listeHier, eingeladen]);
+
+  /*
     WAS FÜR DIESE RÜSTLISTE FREI IST (Testbericht 30.09.2026, M32; seit
     M04b nach Vorrang, K02): frei nach Zusagen und den Listen, die VOR
     dieser dran sind — die eigene zählt nicht gegen sich. Dazu der Stand
@@ -894,9 +912,10 @@ export default function EinsatzFormular({
             setError('Der Einsatz ist gespeichert, die Rüstliste nicht: sie wurde inzwischen anderswo geändert.');
             return;
           }
-          setError(
-            'Der Einsatz ist gespeichert, die Rüstliste nicht. Bitte noch einmal speichern.',
-          );
+          // Nennt die Datenbank einen Grund (etwa: schon eingeladen), hilft ein zweiter Versuch nicht.
+          const nochmal = 'Bitte noch einmal speichern.';
+          const grund = grundAus(err, nochmal);
+          setError(`Der Einsatz ist gespeichert, die Rüstliste nicht${grund.startsWith(nochmal) ? '.' : ':'} ${grund}`);
           return;
         }
         setVorgemerkt(new Map());
@@ -1352,6 +1371,7 @@ export default function EinsatzFormular({
           datum={date}
           deckung={deckung}
           zustaende={bereitschaftAn}
+          eingeladen={eingeladen}
         />
       </>
     ) : null;

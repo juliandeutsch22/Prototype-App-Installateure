@@ -148,15 +148,23 @@ describe('Durchstich 5: Rüstliste — geplant, gesehen, eingeladen', () => {
     await ruestDb.ladenUmschalten(BETRIEB, TAG, BAUSTELLE, 'p1', true, 'Max');
     await ruestDb.ladenUmschalten(BETRIEB, TAG, BAUSTELLE, 'p2', true, 'Max');
 
+    // Eingeladenes steht seit dem 24.12.2026 fest; gestrichen wird erst nach dem Zurücknehmen.
     clientEinreichen(chef.client);
-    await ruestDb.saveEinsatzMaterial(BETRIEB, TAG, BAUSTELLE,
+    const ohneP1 = () => ruestDb.saveEinsatzMaterial(BETRIEB, TAG, BAUSTELLE,
       [{ id: 'p2', name: 'Mischbatterie', menge: 1 }], [monteur.uid], 'chef');
+    await expect(ohneP1()).rejects.toThrow('„Eckventil“ ist schon eingeladen');
+    clientEinreichen(monteur.client);
+    await ruestDb.ladenUmschalten(BETRIEB, TAG, BAUSTELLE, 'p1', false, 'Max');
+    clientEinreichen(chef.client);
+    await ohneP1();
 
     const nachher = await ruestDb.getEinsatzMaterial(BETRIEB, TAG, BAUSTELLE);
     expect(nachher?.geladen?.p1).toBeUndefined();
     // Der Haken der GEBLIEBENEN Position bleibt — sonst müsste der Monteur
     // nach jeder Planungsänderung noch einmal von vorn einladen.
     expect(nachher?.geladen?.p2?.von).toBe('Max');
+    clientEinreichen(monteur.client);
+    await ruestDb.ladenUmschalten(BETRIEB, TAG, BAUSTELLE, 'p2', false, 'Max');
   }, 120_000);
 
   it('eine leer geräumte Liste verschwindet, statt leer liegenzubleiben', async () => {

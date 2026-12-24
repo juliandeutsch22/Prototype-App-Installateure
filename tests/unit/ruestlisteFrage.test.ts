@@ -16,6 +16,11 @@ describe('ruestlisteFrageAus', () => {
     expect(ruestlisteFrageAus({ code: '42501', message: 'nein' })).toBeNull();
     expect(ruestlisteFrageAus({ code: 'SL428', message: 'x', details: 'kaputt' })?.positionen).toBe(0);
   });
+
+  it('liest, was schon eingeladen ist (Prüfung 24.12.2026, Fund 3)', () => {
+    const f = ruestlisteFrageAus({ code: 'SL428', message: 'verwaist', details: '{"positionen": 3, "anforderungen": 0, "in_arbeit": 0, "eingeladen": 2}' });
+    expect(f?.eingeladen).toBe(2);
+  });
 });
 
 describe('die Texte', () => {
@@ -26,6 +31,17 @@ describe('die Texte', () => {
       'Auflösen löscht die Rüstliste (4 Positionen) und gibt die Reservierung im Lager frei; 2 offene Anforderungen über die Fehlmenge werden zurückgezogen. '
       + 'Eine Anforderung hat das Lager schon in Arbeit — sie bleibt stehen und ist dort zu klären.',
     );
+  });
+
+  it('Eingeladenes bleibt stehen, und das steht da (Prüfung 24.12.2026, Fund 3)', () => {
+    expect(aufloesenText({ positionen: 3, anforderungen: 0, inArbeit: 0, eingeladen: 1 })).toBe(
+      'Auflösen löscht die Rüstliste (2 Positionen) und gibt die Reservierung im Lager frei. '
+      + 'Eine Position ist schon eingeladen — sie bleibt für Rechnung und Retoure stehen.',
+    );
+    expect(aufloesenText({ positionen: 2, anforderungen: 0, inArbeit: 0, eingeladen: 2 }))
+      .toBe('2 Positionen sind schon eingeladen — sie bleiben für Rechnung und Retoure stehen.');
+    expect(entferntText({ ruestliste: 'aufgeloest', eingeladen: 2 }))
+      .toBe(' · Rüstliste aufgelöst; Eingeladenes bleibt für Rechnung und Retoure stehen');
   });
 
   it('Nachsätze der Meldungen; ohne Liste kein Nachsatz', () => {

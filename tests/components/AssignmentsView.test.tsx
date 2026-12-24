@@ -960,7 +960,9 @@ describe('Einsätze am Tag — ansehen und bearbeiten', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     expect(screen.getByRole('checkbox', { name: /^Erna Beispiel/ })).toBeChecked();
     expect(screen.getByLabelText('Kommentar / Aufgabe')).toHaveValue('WC tauschen, Wasser abdrehen');
-    expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
+    // Das Eckventil ist schon eingeladen und steht fest; die Rohrkamera lässt sich ändern.
+    expect(await screen.findByText('Schon eingeladen, steht fest')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Menge' })).toHaveValue('1');
     expect(within(karte).getByText('wird oben bearbeitet')).toBeInTheDocument();
   });
 
@@ -1604,7 +1606,7 @@ describe('Tag planen — fremde Änderungen im Betrieb (P1)', () => {
     await userEvent.type(menge, '6');
   }
 
-  it('eine Meldung zu einer anderen Baustelle und ein Abhaken lassen die Eingabe stehen', async () => {
+  it('eine Meldung zu einer anderen Baustelle und ein Abhaken lassen die Eingabe stehen — nur die eingeladene Zeile steht fest', async () => {
     await eingeben();
     einsaetze = [
       ...einsaetze,
@@ -1615,7 +1617,9 @@ describe('Tag planen — fremde Änderungen im Betrieb (P1)', () => {
 
     expect(screen.getByRole('checkbox', { name: /^Erna Beispiel/ })).toBeChecked();
     expect(kommentar().value).toBe('Vorwand setzen');
-    expect(screen.getByRole('textbox', { name: 'Menge' })).toHaveValue('6');
+    // Seit dem 24.12.2026: vier Stück liegen im Bus, also gilt für diese Zeile die gespeicherte Menge.
+    expect(screen.getByText('Schon eingeladen, steht fest')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Menge' })).toBeNull();
     expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
   });
 
