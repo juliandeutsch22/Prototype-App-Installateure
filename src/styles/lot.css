@@ -641,7 +641,8 @@
   .such-abbrechen { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent-deep); font-size: var(--groesse-inhalt); font-weight: 500; cursor: pointer; }
   /* Am Schreibtisch schließt Esc; am Tablet gibt es die Taste nicht, dort steht „Abbrechen“ wie am Handy. */
   @media (min-width: 1200px) { .such-abbrechen { display: none; } }
-  .suchfeld { flex: 1; width: 100%; min-width: 0; border: 0; padding: 1rem 0; font-size: var(--groesse-feld); background: var(--surface); color: var(--text); }
+  /* `text-overflow`: neben „Abbrechen“ endet der Platzhalter am Handy in „…“ statt mitten im Buchstaben. */
+  .suchfeld { flex: 1; width: 100%; min-width: 0; border: 0; padding: 1rem 0; font-size: var(--groesse-feld); background: var(--surface); color: var(--text); text-overflow: ellipsis; }
   .suchfeld:focus { outline: none; box-shadow: none; border-color: var(--border); }
   .such-liste { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem 0 0.5rem; }
   @media (max-width: 759px) { .such-liste { max-height: none; } }
