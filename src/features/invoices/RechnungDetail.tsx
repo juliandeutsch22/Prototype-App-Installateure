@@ -1,3 +1,9 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '@/app/AuthContext';
+import { canAccess } from '@/app/navigation';
+import { kundenNachNamen } from '@/lib/db/customers';
+import { listProjectsByNumbers } from '@/lib/db/projects';
 import BottomSheet from '@/components/BottomSheet';
 import { positionsRabattText } from './totals';
 import Button from '@/components/Button';
@@ -5,6 +11,7 @@ import Fensteraktionen from '@/components/Fensteraktionen';
 import { aktionenNachRang } from './aktionenNachRang';
 import { euro, euroBetrag } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
+import { prozent } from '@/lib/menge';
 import type { Invoice } from '@/types';
 import { zahlstand } from './zahlstand';
 import { detailSummen } from './detailSummen';
@@ -57,6 +64,52 @@ function positionsNummer(positionen: { art?: string }[], index: number): number 
   return positionen.slice(0, index + 1).filter((p) => p.art !== 'titel' && p.art !== 'text').length;
 }
 
+/** Die Suche nach dem Namen findet auch „Familie Anna Huber“; verlinkt wird nur der gleiche Name. */
+const namensSchluessel = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * DIE AKTEN VON KUNDE UND BAUSTELLE ALS ZIEL (D3-C13, Durchsicht 23.11.2026).
+ *
+ * Die Rechnung führt beide nur als Text — Nummer und Name, wie sie auf dem
+ * Beleg stehen. Nachgeschlagen wird deshalb beim Öffnen, auch für eine längst
+ * abgeschlossene Baustelle. Ohne Treffer, ohne Recht der Rolle und in der
+ * Akte, die gerade offen ist, bleibt der Text ein Text: ein Verweis auf „Kein
+ * Zugriff“ oder auf die Seite selbst wäre eine Sackgasse.
+ */
+function useAktenZiele(inv: Invoice | null) {
+  const { user, company } = useAuth();
+  const { pathname } = useLocation();
+  const [akten, setAkten] = useState<{ fuer: string; baustelle?: string; kunde?: string } | null>(null);
+  const companyId = inv?.companyId;
+  const nummer = inv?.projectNumber ?? '';
+  const name = inv?.customerName ?? '';
+  const fuer = `${companyId}|${nummer}|${name}`;
+  const darfBaustelle = !!user && canAccess(user.role, '/admin-projects', company?.modules);
+  const darfKunde = !!user && canAccess(user.role, '/customers', company?.modules);
+  useEffect(() => {
+    if (!companyId || (!darfBaustelle && !darfKunde)) return;
+    let weg = false;
+    void Promise.all([
+      nummer ? listProjectsByNumbers(companyId, [nummer]).catch(() => []) : [],
+      darfKunde && name ? kundenNachNamen(companyId, [name]).catch(() => []) : [],
+    ]).then(([baustellen, namensgleiche]) => {
+      if (weg) return;
+      const baustelle = baustellen[0];
+      // Der Name auf der Rechnung zählt; die Baustelle entscheidet bei Namensgleichen — und nach einer Umbenennung.
+      const gleich = namensgleiche.filter((k) => namensSchluessel(k.name) === namensSchluessel(name));
+      const kunde = gleich.length === 1 ? gleich[0].id : baustelle?.customerId;
+      setAkten({ fuer, baustelle: baustelle?.id, kunde });
+    });
+    return () => { weg = true; };
+  }, [companyId, nummer, name, fuer, darfBaustelle, darfKunde]);
+  const ziel = (darf: boolean, pfad: string, id?: string) =>
+    (darf && id && akten?.fuer === fuer && pathname !== `${pfad}/${id}` ? `${pfad}/${id}` : undefined);
+  return {
+    kundeZiel: ziel(darfKunde, '/customers', akten?.kunde),
+    baustelleZiel: ziel(darfBaustelle, '/admin-projects', akten?.baustelle),
+  };
+}
+
 export default function RechnungDetail({
   inv,
   onClose,
@@ -90,6 +143,7 @@ export default function RechnungDetail({
    */
   verlauf?: React.ReactNode;
 }) {
+  const { kundeZiel, baustelleZiel } = useAktenZiele(inv);
   if (!inv) return null;
   const stand = zahlstand(inv);
   const name = `${ARTNAME[inv.art ?? 'einzel'] ?? 'Rechnung'} ${inv.invoiceNumber}`;
@@ -102,13 +156,16 @@ export default function RechnungDetail({
         <dd className={gemessen ? 'rechnung-detail-wert' : 'text-right text-ink'}>{wert}</dd>
       </div>
     ) : null;
+  const verweis = (text: string, ziel?: string) => (ziel
+    ? <Link to={ziel} className="link inline-flex min-h-touch items-center">{text}</Link>
+    : text);
   const betrag = detailSummen(inv).find((z) => z.betont);
 
   return (
     <BottomSheet open auchBreit breit onClose={onClose} label={name} titel={ARTNAME[inv.art ?? 'einzel'] ?? 'Rechnung'} stempel={inv.invoiceNumber}>
       <div className="rechnung-leseansicht text-fliess">
         <p className="text-ink-muted">
-          {inv.customerName}{inv.customerVatId ? ` · UID ${inv.customerVatId}` : ''}
+          {verweis(inv.customerName, kundeZiel)}{inv.customerVatId ? ` · UID ${inv.customerVatId}` : ''}
         </p>
 
         {/*
@@ -164,7 +221,7 @@ export default function RechnungDetail({
           <dl className="divide-y divide-line">
             {zeile('Rechnungsdatum', datumAT(inv.invoiceDate), true)}
             {zeile('Fällig', datumAT(inv.dueDate), true)}
-            {zeile('Baustelle', inv.projectNumber, true)}
+            {zeile('Baustelle', inv.projectNumber && verweis(inv.projectNumber, baustelleZiel), true)}
             {zeile('Leistungszeitraum', inv.leistungVon && inv.leistungBis
               ? `${datumAT(inv.leistungVon)} – ${datumAT(inv.leistungBis)}` : null, true)}
             {zeile('Leistungsort', inv.leistungsort)}
@@ -266,7 +323,7 @@ export default function RechnungDetail({
             {zeile(
               inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass',
               inv.ruecklassBetrag != null && inv.ruecklassBis
-                ? `${euro(inv.ruecklassBetrag)} (${(inv.ruecklassProzent ?? 0).toLocaleString('de-AT', { maximumFractionDigits: 2 })} %), fällig am ${datumAT(inv.ruecklassBis)}`
+                ? `${euro(inv.ruecklassBetrag)} (${prozent(inv.ruecklassProzent ?? 0)}), fällig am ${datumAT(inv.ruecklassBis)}`
                 : null,
             )}
             {zeile('Bankgarantie', inv.ruecklassGarantieAm
@@ -275,27 +332,31 @@ export default function RechnungDetail({
                   inv.ruecklassGarantieBank,
                   inv.ruecklassGarantieNr ? `Nr. ${inv.ruecklassGarantieNr}` : null,
                   inv.ruecklassGarantieBis ? `gültig bis ${datumAT(inv.ruecklassGarantieBis)}` : null,
-                ].filter(Boolean).join(' · ')
+                ].filter(Boolean).join(', ')
               : null)}
           </dl>
         </section>
 
-        <section className="rechnung-lesegruppe" aria-label="Zahlstand">
+        {/*
+          NUR, WAS DER KOPF NICHT SAGT (D3-T6): „Offen“ und „Stand“ stehen oben
+          am Beleg und standen hier ein zweites Mal. Ohne Eingang, Mahnung und
+          Storno bleibt nichts zu sagen — dann auch keine leere Überschrift.
+        */}
+        {(stand.bezahlt > 0 || stand.guthaben > 0 || (inv.mahnkostenBetrag ?? 0) > 0 || !!inv.mahnstufe
+          || inv.cancellationNote || inv.stornoNummer) && <section className="rechnung-lesegruppe" aria-label="Zahlstand">
           <h3 className="rechnung-lesetitel">Zahlstand</h3>
           <dl className="divide-y divide-line">
             {zeile('Bezahlt', stand.bezahlt > 0 ? euro(stand.bezahlt) : null, true)}
-            {zeile('Offen', inv.paymentStatus !== 'Storniert' ? euro(stand.rest) : null, true)}
             {zeile('Guthaben des Kunden', stand.guthaben > 0 ? euro(stand.guthaben) : null, true)}
             {/* Begleichen die Mahnung, nicht die Rechnung (09.11.2026) — darum neben „Bezahlt“, nicht darin. */}
             {zeile('Mahnspesen und Zinsen bezahlt', (inv.mahnkostenBetrag ?? 0) > 0 ? euro(inv.mahnkostenBetrag!) : null, true)}
-            {zeile('Stand', inv.paymentStatus)}
             {zeile('Gemahnt', inv.mahnstufe
               ? `Stufe ${inv.mahnstufe}${inv.gemahntAm ? ` am ${datumAT(inv.gemahntAm)}` : ''}${inv.mahnfrist ? `, Frist bis ${datumAT(inv.mahnfrist)}` : ''}`
               : null)}
             {zeile('Storno', inv.cancellationNote)}
             {zeile('Stornorechnung', inv.stornoNummer, true)}
           </dl>
-        </section>
+        </section>}
 
         {/*
           JEDE MAHNUNG ERNEUT LADEN — die ganze Zeile ist der Knopf. Mahnungen
@@ -320,7 +381,7 @@ export default function RechnungDetail({
                         Frist bis {datumAT(m.frist)}{m.von ? ` · gemahnt von ${m.von}` : ''}
                       </span>
                     </span>
-                    <span className="link shrink-0 self-center">PDF</span>
+                    <span className="link shrink-0 self-center">PDF laden</span>
                   </button>
                 </li>
               ))}

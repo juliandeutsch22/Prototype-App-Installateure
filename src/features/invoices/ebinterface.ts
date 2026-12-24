@@ -2,7 +2,7 @@ import type { Company, Customer, Invoice, RechnungsArt, Vorrechnung } from '@/ty
 import { cent, discountLabel, istPreiszeile, rabattAnteil } from './totals';
 import { mitAbzug } from './vorrechnungen';
 import { centBisher, skontoBisher } from './rundungBisher';
-import { aufStellen } from '@/lib/betrag';
+import { aufStellen, euroBetrag } from '@/lib/betrag';
 import { RC_HINWEIS } from './reverseCharge';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ibanNormal } from '@shared/iban';
@@ -266,7 +266,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
       sie steht so auf dem Beleg und bleibt richtig.
     */
     if (!prozent && Math.abs(basis - netto) > 0.005 && Math.abs(centBisher(menge * preis) - netto) > 0.005) {
-      abweichungen.push(`Position ${i + 1} („${text || 'ohne Bezeichnung'}“): Menge × Einzelpreis ergibt ${basis.toFixed(2)}, die Zeile ${netto.toFixed(2)}.`);
+      abweichungen.push(`Position ${i + 1} („${text || 'ohne Bezeichnung'}“): Menge × Einzelpreis ergibt ${euroBetrag(basis)}, die Zeile ${euroBetrag(netto)}.`);
     }
     aktuell.zeilen.push({
       beschreibung: [text || 'Position'],
@@ -301,10 +301,10 @@ function belegRechnen(o: EbiOptionen): Beleg {
 
   const summePositionen = cent(gruppen.reduce((s, g) => s + g.zeilen.reduce((t, z) => t + z.betrag, 0), 0));
   if (Math.abs(summePositionen - subtotal) > 0.005) {
-    abweichungen.push(`Die Positionen ergeben ${summePositionen.toFixed(2)} netto, die Rechnung führt ${subtotal.toFixed(2)}.`);
+    abweichungen.push(`Die Positionen ergeben ${euroBetrag(summePositionen)} netto, die Rechnung führt ${euroBetrag(subtotal)}.`);
   }
   if (Math.abs(cent(subtotal - rabattBetrag) - cent(gesamt.totalNetto)) > 0.005) {
-    abweichungen.push(`Zwischensumme abzüglich Rabatt ergibt ${cent(subtotal - rabattBetrag).toFixed(2)}, die Rechnung führt ${cent(gesamt.totalNetto).toFixed(2)} netto.`);
+    abweichungen.push(`Zwischensumme abzüglich Rabatt ergibt ${euroBetrag(cent(subtotal - rabattBetrag))}, die Rechnung führt ${euroBetrag(cent(gesamt.totalNetto))} netto.`);
   }
 
   const steuern = new Map<string, { steuer: Steuer; netto: number; ust: number }>();
@@ -336,7 +336,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
   const forderung = cent(summen.totalBrutto);
   const steuerSumme = cent([...steuern.values()].reduce((s, t) => s + t.netto + t.ust, 0));
   if (Math.abs(steuerSumme - forderung) > 0.005) {
-    abweichungen.push(`Netto und Steuer ergeben ${steuerSumme.toFixed(2)}, gefordert sind ${forderung.toFixed(2)}.`);
+    abweichungen.push(`Netto und Steuer ergeben ${euroBetrag(steuerSumme)}, gefordert sind ${euroBetrag(forderung)}.`);
   }
 
   const ruecklass = inv.ruecklassArt && inv.ruecklassProzent && inv.ruecklassBetrag != null && inv.ruecklassBis
@@ -420,15 +420,15 @@ export function ebiPruefen(o: EbiOptionen): EbiPruefung {
   }
 
   // Der Rechnungssteller.
-  if (!company.name?.trim()) fehler.push('Der Name des Betriebs fehlt (Einstellungen › Betrieb).');
+  if (!company.name?.trim()) fehler.push('Der Name des Betriebs fehlt (Einstellungen › Firmendaten).');
   if (!company.strasse?.trim() || !company.plz?.trim() || !company.ort?.trim()) {
-    fehler.push('Die Anschrift des Betriebs ist unvollständig — Straße, Postleitzahl und Ort (Einstellungen › Betrieb).');
+    fehler.push('Die Anschrift des Betriebs ist unvollständig — Straße, Postleitzahl und Ort (Einstellungen › Firmendaten).');
   }
   const email = emailAusKontakt(company.contactLine);
-  if (!email && erb) fehler.push('e-Rechnung.gv.at verlangt die E-Mail-Adresse des Rechnungsstellers. Sie fehlt in der Kontaktzeile (Einstellungen › Betrieb).');
+  if (!email && erb) fehler.push('e-Rechnung.gv.at verlangt die E-Mail-Adresse des Rechnungsstellers. Sie fehlt in der Kontaktzeile (Einstellungen › Firmendaten).');
   const iban = ibanNormal(company.iban);
   if (!iban) {
-    if (erb) fehler.push('e-Rechnung.gv.at verlangt die Bankverbindung mit IBAN. Sie fehlt (Einstellungen › Betrieb).');
+    if (erb) fehler.push('e-Rechnung.gv.at verlangt die Bankverbindung mit IBAN. Sie fehlt (Einstellungen › Firmendaten).');
     else hinweise.push('Ohne IBAN steht in der E-Rechnung keine Bankverbindung.');
   }
   if (!uidNormalisieren(company.vatId) && beleg.forderung > UID_STELLER_AB) {

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import InfoHint from '@/components/InfoHint';
 import { Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
 import { belegFirma } from '@/lib/db/aussteller';
+import { grundAus } from '@/lib/fehlerGrund';
 import type { WithId } from '@/lib/db/core';
 import type { Company, Customer, Invoice } from '@/types';
 import { ebiDateiname, ebInterfaceXml, ebiPruefen, type EbiEmpfaengerArt } from './ebinterface';
@@ -79,7 +81,7 @@ export default function EbInterfaceDialog({
         if (aktiv) setFirma(f);
       })
       .catch((e: unknown) => {
-        if (aktiv) setFirmaFehler(e instanceof Error ? e.message : 'Die Firmendaten der Rechnung konnten nicht geladen werden.');
+        if (aktiv) setFirmaFehler(grundAus(e, 'Die Firmendaten der Rechnung konnten nicht geladen werden.'));
       });
     return () => {
       aktiv = false;
@@ -129,7 +131,6 @@ export default function EbInterfaceDialog({
     <ConfirmDialog
       open={!!inv}
       title={`E-Rechnung — ${storno ? 'Stornorechnung ' : ''}${nummer}`}
-      message="Die Rechnung als ebInterface-Datei (6.1), mit denselben Positionen und Beträgen wie das PDF."
       confirmLabel="Datei laden"
       confirmTone="primary"
       onCancel={onClose}
@@ -196,11 +197,13 @@ export default function EbInterfaceDialog({
         {pruefung.hinweise.map((h) => (
           <Hinweiszeile key={h} stufe="warn"><p>{h}</p></Hinweiszeile>
         ))}
-        <p className="text-meta text-ink-muted">
+        <InfoHint about="die E-Rechnung">
+          Die Rechnung als ebInterface-Datei (6.1), mit denselben Positionen und Beträgen wie das
+          PDF.{' '}
           {art === 'allgemein'
             ? 'Die Datei geht per E-Mail oder über das Portal des Kunden an ihn.'
             : 'Die Datei unter e-rechnung.gv.at hochladen (Anmeldung über das Unternehmensserviceportal, „Upload“).'}
-        </p>
+        </InfoHint>
       </div>
     </ConfirmDialog>
   );

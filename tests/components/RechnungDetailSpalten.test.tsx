@@ -1,7 +1,23 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, render as rendern, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import RechnungDetail from '@/features/invoices/RechnungDetail';
 import type { Invoice } from '@/types';
+
+let rolle = 'Geschäftsführung';
+const baustellen = vi.fn(async (_companyId: string, _nummern: string[]) => [] as unknown[]);
+const kunden = vi.fn(async (_companyId: string, _namen: string[]) => [] as unknown[]);
+vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u', role: rolle, companyId: 'perl' }, company: { id: 'perl' }, einblick: null }) }));
+vi.mock('@/lib/db/projects', () => ({ listProjectsByNumbers: (c: string, n: string[]) => baustellen(c, n) }));
+vi.mock('@/lib/db/customers', () => ({ kundenNachNamen: (c: string, n: string[]) => kunden(c, n) }));
+
+const render = (ui: ReactElement, pfad = '/invoices') => rendern(<MemoryRouter initialEntries={[pfad]}>{ui}</MemoryRouter>);
+beforeEach(() => {
+  rolle = 'Geschäftsführung';
+  baustellen.mockReset().mockResolvedValue([]);
+  kunden.mockReset().mockResolvedValue([]);
+});
 
 /**
  * Die Rechnung im Seitenfenster (Testbericht Runde 6, G1): der Kopf „Menge“
@@ -48,7 +64,7 @@ describe('Rechnung im Seitenfenster: Zahlstand mit Mahnspesen', () => {
     expect(within(stand).queryByText('Guthaben des Kunden')).toBeNull();
     unmount();
     render(<RechnungDetail inv={RECHNUNG} onClose={() => undefined} aktionen={[]} />);
-    expect(within(screen.getByRole('region', { name: 'Zahlstand' })).queryByText('Mahnspesen und Zinsen bezahlt')).toBeNull();
+    expect(screen.queryByText('Mahnspesen und Zinsen bezahlt')).toBeNull();
   });
 });
 
@@ -81,11 +97,11 @@ describe('V10: Stand am Beleg', () => {
   });
 
   it('Summen und Zahlstand in Mono, Sätze in der Textschrift', () => {
-    render(<RechnungDetail inv={{ ...RECHNUNG, mahnstufe: 1, gemahntAm: '2026-11-05' } as Invoice} onClose={() => undefined} aktionen={[]} />);
+    render(<RechnungDetail inv={{ ...RECHNUNG, mahnstufe: 1, gemahntAm: '2026-11-05', bezahltBetrag: 600 } as Invoice} onClose={() => undefined} aktionen={[]} />);
     const summe = screen.getByRole('region', { name: 'Belegsumme' });
     for (const dd of summe.querySelectorAll('dd')) expect(dd.className).toBe('rechnung-detail-betrag');
     const zahl = screen.getByRole('region', { name: 'Zahlstand' });
-    expect(within(zahl).getByText(/9\s000,60/).className).toBe('rechnung-detail-wert');
+    expect(within(zahl).getByText(/600,00/).className).toBe('rechnung-detail-wert');
     // Gleich bleibt: der Satz „Stufe 1 am …“ steht nicht in Mono.
     expect(within(zahl).getByText(/^Stufe 1 am/).className).toBe('text-right text-ink');
   });
@@ -107,5 +123,76 @@ describe('Rechnung im Seitenfenster: Abstand der Zahlenspalten', () => {
     const quelle = readFileSync('src/features/invoices/RechnungDetail.tsx', 'utf8');
     // Gegenprobe: die wirkungslosen Utility-Abstände sind weg.
     expect(quelle).not.toMatch(/className="r whitespace-nowrap pl-\d"/);
+  });
+});
+
+/*
+  PAKET 15 (Durchsicht 23.11.2026): „Zahlstand“ wiederholte Offen und Stand
+  aus dem Kopf (D3-T6); Baustelle und Kunde waren Text ohne Weg (D3-C13).
+*/
+describe('Zahlstand ohne Doppeltes (D3-T6)', () => {
+  it('eine unbezahlte Rechnung hat keinen — alles dazu steht im Kopf', () => {
+    render(<RechnungDetail inv={RECHNUNG} onClose={() => undefined} aktionen={[]} />);
+    expect(screen.queryByRole('region', { name: 'Zahlstand' })).toBeNull();
+    // Gleich geblieben: der Kopf mit Betrag, Offen samt Fälligkeit und Stand.
+    const kopf = screen.getByLabelText('Stand der Rechnung');
+    expect(kopf).toHaveTextContent(/^Betrag€\s9\s000,60Offen€\s9\s000,60fällig 03\.11\.2026StandOffen$/);
+  });
+
+  it('nennt Eingang, Guthaben, Mahnung und Storno — aber weder Offen noch Stand', () => {
+    render(<RechnungDetail inv={{ ...RECHNUNG, paymentStatus: 'Storniert', bezahltBetrag: 200, mahnstufe: 1, gemahntAm: '2026-11-05',
+      cancellationNote: 'Falsche Anschrift', stornoNummer: 'RE-2026-1510' } as Invoice} onClose={() => undefined} aktionen={[]} />);
+    const worte = [...screen.getByRole('region', { name: 'Zahlstand' }).querySelectorAll('dt')].map((d) => d.textContent);
+    expect(worte).toEqual(['Bezahlt', 'Guthaben des Kunden', 'Gemahnt', 'Storno', 'Stornorechnung']);
+  });
+});
+
+describe('Baustelle und Kunde als Verweis (D3-C13)', () => {
+  const BAUSTELLE = { id: 'p1', projectNumber: 'PR-2026-0190', customerId: 'k1' };
+  const zeigen = async (inv: Invoice = RECHNUNG, pfad?: string) => {
+    render(<RechnungDetail inv={inv} onClose={() => undefined} aktionen={[]} />, pfad);
+    await act(async () => { await Promise.resolve(); });
+  };
+
+  it('beide führen in ihre Akte, auch eine abgeschlossene Baustelle', async () => {
+    baustellen.mockResolvedValue([{ ...BAUSTELLE, status: 'Abgeschlossen' }]);
+    kunden.mockResolvedValue([{ id: 'k1', name: 'Familie Huber' }, { id: 'k9', name: 'Familie Anna Huber' }]);
+    await zeigen();
+    expect(await screen.findByRole('link', { name: 'PR-2026-0190' })).toHaveAttribute('href', '/admin-projects/p1');
+    expect(screen.getByRole('link', { name: 'Familie Huber' })).toHaveAttribute('href', '/customers/k1');
+    expect(baustellen).toHaveBeenCalledWith('perl', ['PR-2026-0190']);
+  });
+
+  it('bei zwei gleichen Namen entscheidet die Baustelle', async () => {
+    baustellen.mockResolvedValue([BAUSTELLE]);
+    kunden.mockResolvedValue([{ id: 'k2', name: 'Familie Huber' }, { id: 'k1', name: 'familie  huber' }]);
+    await zeigen();
+    expect(await screen.findByRole('link', { name: 'Familie Huber' })).toHaveAttribute('href', '/customers/k1');
+  });
+
+  it('die Rechte je Rolle: die Buchhaltung kommt zum Kunden, zur Baustelle nicht', async () => {
+    rolle = 'Buchhaltung';
+    baustellen.mockResolvedValue([BAUSTELLE]);
+    kunden.mockResolvedValue([{ id: 'k1', name: 'Familie Huber' }]);
+    await zeigen();
+    expect(await screen.findByRole('link', { name: 'Familie Huber' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'PR-2026-0190' })).toBeNull();
+    expect(screen.getByText('PR-2026-0190')).toBeInTheDocument();
+  });
+
+  it('in der eigenen Akte und ohne Treffer bleibt es Text', async () => {
+    baustellen.mockResolvedValue([BAUSTELLE]);
+    kunden.mockResolvedValue([]);
+    await zeigen({ ...RECHNUNG, projectNumber: 'PR-2026-0190' } as Invoice, '/admin-projects/p1');
+    expect(await screen.findByRole('link', { name: 'Familie Huber' })).toHaveAttribute('href', '/customers/k1');
+    expect(screen.queryByRole('link', { name: 'PR-2026-0190' })).toBeNull();
+  });
+
+  it('scheitert das Nachschlagen, bleibt die Rechnung lesbar', async () => {
+    baustellen.mockRejectedValue(new Error('Netz'));
+    kunden.mockRejectedValue(new Error('Netz'));
+    await zeigen();
+    expect(screen.getByText('Familie Huber')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

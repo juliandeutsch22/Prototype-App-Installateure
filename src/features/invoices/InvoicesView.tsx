@@ -99,6 +99,7 @@ import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler, anzahlungVorschau } from './an
 import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
+import { exportVorwahl, exportZeitraum } from './buchhaltungExport';
 import { todayStr, localDateStr, fmtDauer, tageWort } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
@@ -864,15 +865,8 @@ export default function InvoicesView() {
     const treffer = kunden.filter((k) => k.name.trim().toLowerCase() === gesucht);
     return treffer.length === 1 ? treffer[0] : undefined;
   }
-  const [exportVon, setExportVon] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-  });
-  const [exportBis, setExportBis] = useState(() => {
-    const d = new Date();
-    const letzter = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    return `${letzter.getFullYear()}-${String(letzter.getMonth() + 1).padStart(2, '0')}-${String(letzter.getDate()).padStart(2, '0')}`;
-  });
+  const [exportVon, setExportVon] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).von);
+  const [exportBis, setExportBis] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).bis);
 
   useEffect(() => {
     if (company?.rates) setRates(betriebsKonditionen(company.rates));
@@ -3382,25 +3376,19 @@ export default function InvoicesView() {
   */
   const rechnungNotizen = (inv: (typeof visible)[number]) => {
     const stand = zahlstand(inv);
-    const teilbezahlt = stand.guthaben <= 0 && stand.bezahlt > 0 && stand.rest > 0;
     return (
       <>
         {/*
           JEDE ANGABE BLEIBT AM STÜCK. Auf 375 px brach die Zeile mitten im
           Datum — „fällig 2026-" in der einen Zeile, „08-01" in der nächsten.
           Die Zeile darf weiter umbrechen, aber nur ZWISCHEN den Angaben.
-
-          „ÜBERFÄLLIG“ STEHT AM FÄLLIGKEITSDATUM (04.11.2026). Das Abzeichen
-          sagt „Teilbezahlt" — dass der Rest schon fällig war, sagt es nicht.
-          Vorher stand das Wort unter der Maßlinie und lief in deren
-          Beschriftung.
+          Am Schreibtisch steht die Fälligkeit in ihrer eigenen Spalte vor
+          dem Zustand (`rechnungZustand`), damit sie sich von Zeile zu Zeile
+          vergleichen lässt (D3-P3) — hier dann nur noch das Rechnungsdatum.
         */}
         <span className="rechnung-angabe">
-          <span className="whitespace-nowrap">{datumAT(inv.invoiceDate)}</span> ·{' '}
-          <span className="whitespace-nowrap">fällig {datumAT(inv.dueDate)}</span>
-          {teilbezahlt && istUeberfaellig(inv, todayStr()) && (
-            <> · <span className="whitespace-nowrap text-warning">überfällig</span></>
-          )}
+          <span className="whitespace-nowrap">{datumAT(inv.invoiceDate)}</span>
+          <span className="rechnung-faellig-im-text"> · <span className="whitespace-nowrap">fällig {datumAT(inv.dueDate)}</span></span>
         </span>
         {/*
           WAS SCHON GEMAHNT WURDE, gehört in die Zeile.
@@ -3424,9 +3412,12 @@ export default function InvoicesView() {
             </span>
           ) : (
             <span className="rechnung-angabe text-warning">
-              <span className="whitespace-nowrap">{TEXTE[inv.mahnstufe as 1 | 2 | 3].titel} am {datumAT(inv.gemahntAm)}</span>
-              {inv.mahnfrist && <> · <span className="whitespace-nowrap">Frist {datumAT(inv.mahnfrist)}</span></>}
-              {inv.mahnspesen ? <> · <span className="whitespace-nowrap">{euro(inv.mahnspesen)} Spesen</span></> : null}
+              {/* Ein Satz (D3-P3): was gilt, ist die Frist; wann gemahnt wurde, steht im Fenster. */}
+              {TEXTE[inv.mahnstufe as 1 | 2 | 3].titel}
+              {inv.mahnfrist
+                ? <>, <span className="whitespace-nowrap">Frist {datumAT(inv.mahnfrist)}</span></>
+                : <> am <span className="whitespace-nowrap">{datumAT(inv.gemahntAm)}</span></>}
+              {inv.mahnspesen ? <>, <span className="whitespace-nowrap">{euro(inv.mahnspesen)} Spesen</span></> : null}
             </span>
           ))}
         {/*
@@ -3453,6 +3444,27 @@ export default function InvoicesView() {
             Stornorechnung {inv.stornoNummer}
           </span>
         )}
+      </>
+    );
+  };
+
+  /*
+    DER ZUSTAND DER ZEILE, am Schreibtisch mit der Fälligkeit als Spalte davor.
+
+    „ÜBERFÄLLIG“ STEHT NEBEN „TEILBEZAHLT“: das Abzeichen sagt nicht, dass der
+    Rest schon fällig war. Eine Warnung steht nie im grauen Text (Punktregel),
+    dort las sie sich wie eine Angabe unter mehreren.
+  */
+  const rechnungZustand = (inv: (typeof visible)[number]) => {
+    const stand = zahlstand(inv);
+    const restUeberfaellig = stand.guthaben <= 0 && stand.bezahlt > 0 && stand.rest > 0 && istUeberfaellig(inv, todayStr());
+    return (
+      <>
+        <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>
+        <span className="rechnung-status">
+          <StatusBadge status={inv.paymentStatus} />
+          {restUeberfaellig && <Warnung>überfällig</Warnung>}
+        </span>
       </>
     );
   };
@@ -3672,7 +3684,7 @@ export default function InvoicesView() {
         title={inv.customerName}
         nummer={inv.invoiceNumber}
         wert={rechnungBetrag(inv)}
-        zustand={<StatusBadge status={inv.paymentStatus} />}
+        zustand={rechnungZustand(inv)}
         onOeffnen={() => setDetailFuer(inv)}
         ausgewaehlt={detailFuer?.id === inv.id}
         pfeil
@@ -3691,7 +3703,7 @@ export default function InvoicesView() {
           nummer={inv.stornoNummer}
           wert={rechnungBetrag(inv, -inv.totalBrutto)}
           zustand={<Marke>Stornorechnung</Marke>}
-          subtitle={`${stornoDatum(inv)} · zu ${inv.invoiceNumber}`}
+          subtitle={<Angaben teile={[stornoDatum(inv), `zu ${inv.invoiceNumber}`]} />}
           onOeffnen={() => setDetailFuer(inv)}
           ausgewaehlt={detailFuer?.id === inv.id}
           pfeil
@@ -3972,7 +3984,7 @@ export default function InvoicesView() {
         und 9). Bewusst NICHT im Seitenfenster: die Positionen sind eine
         Tabelle mit sechs Spalten, die in 440 px nur noch seitwärts rollte —
         und hier entsteht das Geld. Das Formular steht deshalb auf der Seite,
-        die Felder einspaltig (`formular`), die Tabelle in voller Breite.
+        Felder und Tabelle über die Breite des Blatts.
         Nach dem Anlegen bleibt es offen: die Schlussrechnung folgt der
         Anzahlung oft gleich.
       */}
@@ -4115,19 +4127,21 @@ export default function InvoicesView() {
               )}
               {/* Offen stehen lassen: hinter einem „i“ läge der Hinweis zwei Klicks weiter als vorher. */}
               <div className="mt-3">
-                <Hinweiszeile>
+                <Hinweiszeile einzelheiten={<p>
+                  {/*
+                    „DIE GANZE LEISTUNG“ STIMMTE NICHT IMMER (Testbericht Runde 6,
+                    Hinweis 8): nach einer Teilrechnung mit „Leistung bis“ führt die
+                    Schlussrechnung nur an, was danach kam — die Teilrechnung hat ihre
+                    Stunden und Scheine schon verrechnet.
+                  */}
+                  Sie nimmt keine Stunden und kein Material auf und sperrt deshalb auch keine Belege.
+                  Die Schlussrechnung führt später die Leistung an, die noch auf keiner Rechnung steht —
+                  was eine Teilrechnung schon mit Stunden und Scheinen verrechnet hat, steht dort nicht
+                  noch einmal.
+                </p>}>
                   <p>
-                    {/*
-                      „DIE GANZE LEISTUNG“ STIMMTE NICHT IMMER (Testbericht Runde 6,
-                      Hinweis 8): nach einer Teilrechnung mit „Leistung bis“ führt die
-                      Schlussrechnung nur an, was danach kam — die Teilrechnung hat ihre
-                      Stunden und Scheine schon verrechnet.
-                    */}
-                    Eine Anzahlung verrechnet noch keine Leistung: sie nimmt keine Stunden und kein
-                    Material auf und sperrt deshalb auch keine Belege. Die Schlussrechnung führt später
-                    die Leistung an, die noch auf keiner Rechnung steht — was eine Teilrechnung schon mit
-                    Stunden und Scheinen verrechnet hat, steht dort nicht noch einmal —, und zieht diese
-                    Anzahlung samt Umsatzsteuer wieder ab.
+                    Eine Anzahlung verrechnet noch keine Leistung — die Schlussrechnung zieht sie samt
+                    Umsatzsteuer wieder ab.
                   </p>
                 </Hinweiszeile>
               </div>
@@ -4455,13 +4469,15 @@ export default function InvoicesView() {
           )}
           {pauschalAus !== null && (
             <div className="mb-3">
-              <Hinweiszeile>
+              <Hinweiszeile einzelheiten={nachAufmass && art !== 'teil' && pauschalAus
+                ? <p>Vorbelegt sind die Mengen des Angebots. Stunden und Material der Scheine werden nicht einzeln verrechnet.</p>
+                : undefined}>
                 <p>
                   {nachAufmass
                     ? art === 'teil'
                       ? `Einheitspreisbaustelle: die Mengen des bisherigen Aufmaßes bitte eintragen${pauschalAus ? ` — Positionen und Preise aus dem Angebot ${pauschalAus}` : ''}. Die Schlussrechnung zieht diese Teilrechnung ab.`
                       : pauschalAus
-                        ? `Einheitspreisbaustelle: Positionen und Einheitspreise kommen aus dem Angebot ${pauschalAus}. Die Mengen bitte nach Aufmaß eintragen — vorbelegt sind die des Angebots. Stunden und Material der Scheine werden nicht einzeln verrechnet.`
+                        ? `Einheitspreisbaustelle: Positionen und Einheitspreise kommen aus dem Angebot ${pauschalAus}. Die Mengen bitte nach Aufmaß eintragen.`
                         : 'Einheitspreisbaustelle ohne angenommenes Angebot: Positionen, Mengen nach Aufmaß und Einheitspreise bitte eintragen. Stunden und Material der Scheine werden nicht einzeln verrechnet.'
                     : art === 'teil'
                     ? 'Pauschalbaustelle: den Teilbetrag legt die Vereinbarung fest — die Schlussrechnung zieht ihn ab.'

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildInvoiceCsv, findeLuecken, invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
+import { buildInvoiceCsv, exportVorwahl, exportZeitraum, findeLuecken, invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
 import type { Customer, Invoice } from '@/types';
 
 /**
@@ -575,5 +575,27 @@ describe('Lückenprüfung an der Grenze zum vorigen Zeitraum (G8)', () => {
   it('ohne Nummern davor: wie bisher', () => {
     expect(findeLuecken(okt)).toEqual([]);
     expect(findeLuecken([{ invoiceNumber: 'RE-2026-1051' }, { invoiceNumber: 'RE-2026-1053' }])).toEqual(['RE-2026-1052']);
+  });
+});
+
+/* D3-C5 (Durchsicht 23.11.2026): die Zeiträume der Kanzlei mit einem Tipp. */
+describe('exportZeitraum', () => {
+  it('Vormonat, laufender Monat und das Quartal, in dem der Vormonat liegt', () => {
+    expect(exportZeitraum('vormonat', '2026-12-24')).toEqual({ von: '2026-11-01', bis: '2026-11-30' });
+    expect(exportZeitraum('monat', '2026-12-24')).toEqual({ von: '2026-12-01', bis: '2026-12-31' });
+    expect(exportZeitraum('quartal', '2026-12-24')).toEqual({ von: '2026-10-01', bis: '2026-12-31' });
+  });
+
+  it('über den Jahreswechsel und im Schaltjahr', () => {
+    expect(exportZeitraum('vormonat', '2027-01-05')).toEqual({ von: '2026-12-01', bis: '2026-12-31' });
+    expect(exportZeitraum('quartal', '2027-01-05')).toEqual({ von: '2026-10-01', bis: '2026-12-31' });
+    expect(exportZeitraum('quartal', '2027-04-10')).toEqual({ von: '2027-01-01', bis: '2027-03-31' });
+    expect(exportZeitraum('quartal', '2027-05-10')).toEqual({ von: '2027-04-01', bis: '2027-06-30' });
+    expect(exportZeitraum('vormonat', '2028-03-31')).toEqual({ von: '2028-02-01', bis: '2028-02-29' });
+  });
+
+  it('vorgewählt ist bis zum 15. der Vormonat, danach der laufende', () => {
+    expect(exportVorwahl('2026-12-15')).toBe('vormonat');
+    expect(exportVorwahl('2026-12-16')).toBe('monat');
   });
 });

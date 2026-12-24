@@ -53,6 +53,8 @@
   .rechnung-detail-aktionen > .fensteraktionen { flex: 1; }
   .rechnung-detail-zeile > dt { font-size: var(--groesse-begleit); }
   .rechnung-detail-zeile { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; }
+  /* Die Tastfläche des Verweises ragt über die Zeile hinaus: mit 44 px in der Reihe stand die Baustelle tiefer als ihre Bezeichnung und die Zeile war fast doppelt so hoch. */
+  .rechnung-detail-wert > .link { margin-block: -0.75rem; }
   /* Der Abzug einer Anzahlung — rot wie auf Vorschau und Beleg. */
   .rechnung-detail-abzug { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; color: var(--danger); }
   /* Datum, netto und USt der Anzahlung unter ihrer Nummer — klein, in Tinte, nicht noch einmal in Rot. */
@@ -180,6 +182,20 @@
 */
 @layer components {
   .rechnung-angabe { display: block; }
+  /*
+    DIE FÄLLIGKEIT ALS SPALTE (D3-P3, Durchsicht 23.11.2026): am Schreibtisch
+    vor dem Zustand, das Datum in Mono; am Handy und Tablet bleibt sie im Text
+    neben dem Rechnungsdatum. Die feste Breite hält die Spalten bündig, auch
+    in den Zeilen ohne Fälligkeit (Stornorechnung).
+  */
+  .rechnung-faellig { display: none; }
+  .rechnung-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.75rem; }
+  @media (min-width: 1200px) {
+    .rechnung-faellig-im-text { display: none; }
+    .rechnung-faellig { display: block; flex: none; width: 9.5rem; font-size: var(--groesse-begleit); color: var(--text-muted); white-space: nowrap; }
+    .rechnung-status { flex: none; width: 9rem; }
+    .zeile-gestapelt .zeile-stand .zeile-zustand:has(> .rechnung-faellig) { width: auto; flex-wrap: nowrap; }
+  }
 }
 
 /*
@@ -196,4 +212,44 @@
   .rechnung-stand-betrag { margin: 0; font-family: var(--schrift-mono); font-size: 1.0625rem; line-height: 1.5rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rechnung-stand-zusatz { margin: 0; font-family: var(--schrift-mono); font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .rechnung-stand-zustand { display: flex; align-items: center; min-height: 1.5rem; margin: 0; }
+}
+
+/*
+  DER BUCHHALTUNGS-EXPORT (D3-C5, D3-P5, Durchsicht 23.11.2026): drei
+  Kennwerte — am Handy Wertpaare untereinander, ab dem Tablet nebeneinander —,
+  darunter je Datei eine Zeile mit ihrem Namen.
+*/
+@layer components {
+  .export-zahlen { display: grid; gap: 0.5rem; margin: 1rem 0 0; }
+  .export-zahlen > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .export-zahlen dt { font-size: var(--groesse-begleit); color: var(--text-muted); }
+  .export-zahlen dd { margin: 0; font-family: var(--schrift-mono); font-size: var(--groesse-inhalt); color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (min-width: 760px) {
+    .export-zahlen { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 3rem; }
+    .export-zahlen > div { display: block; }
+  }
+  .export-dateien { margin-top: 1rem; border-top: 1px solid var(--border); }
+  /* Der Dateiname ist gemessen (Mono), aber länger als ein Handy breit: er darf umbrechen, `.nummer` nicht. */
+  .export-datei { font-family: var(--schrift-mono); overflow-wrap: anywhere; }
+  .export-hinweis { padding-block: 0.5rem; }
+}
+
+/*
+  KONTOAUSZUG (D3-7, D3-8, Durchsicht 23.11.2026). Das Kästchen hat an jeder
+  Zeile denselben Platz, auch wo keines steht: sonst rückten Zustand und
+  Betrag je nach Gruppe um seine Breite. Das Wort daneben steht ab dem Tablet;
+  am Handy nahm es der Zeile ein Viertel der Breite, der Knopf der Seite sagt
+  „… verbuchen“. `-ohne-pfeil`: die Zeile öffnet nichts, der Platz bleibt.
+*/
+@layer components {
+  .auszug-wahl { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.5rem; width: 2.75rem; min-height: 2.75rem; font-size: var(--groesse-begleit); color: var(--text); }
+  .auszug-wahl-ohne-pfeil { margin-right: 1.75rem; }
+  .auszug-wahl-wort { display: none; }
+  .auszug-fremd { margin: 0; border-top: 0; }
+  .auszug-fremd > .weiteres-kopf { padding-inline: var(--blatt-rand) var(--blatt-rand-pfeil); }
+  .auszug-fremd > .weiteres-kopf::after { right: var(--blatt-rand); }
+  @media (min-width: 760px) {
+    .auszug-wahl { width: 6.5rem; justify-content: flex-start; }
+    .auszug-wahl-wort { display: inline; }
+  }
 }

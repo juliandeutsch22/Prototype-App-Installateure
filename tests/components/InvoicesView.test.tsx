@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ToastProvider } from '@/components/Toast';
+import { invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
 import type { Invoice, Material, Project, TimeEntry, WorkSheet } from '@/types';
 import InvoicesView from '@/features/invoices/InvoicesView';
 import { bankgarantieSetzen, cancelInvoice, updateInvoiceStatus } from '@/lib/db/invoices';
@@ -298,7 +299,7 @@ vi.mock('@/lib/db/zahlungen', () => ({
   listZahlungen: (...a: unknown[]) => listZahlungen(...(a as [])),
   createZahlung: (...a: unknown[]) => createZahlung(...(a as [string, Record<string, unknown>])),
   createZahlungMitSkonto: (...a: unknown[]) => createZahlungMitSkonto(...(a as [])),
-  createZahlungAufgeteilt: (...a: unknown[]) => createZahlungAufgeteilt(...(a as [])),
+  createZahlungAufgeteilt: (...a: unknown[]) => createZahlungAufgeteilt(...(a as [string, Record<string, unknown>, Record<string, number>])),
   deleteZahlung: vi.fn(async () => undefined),
   guthabenUmbuchen: (...a: unknown[]) => umbuchen(...a),
   // Die Kennzahl „Bezahlt im laufenden Monat“ (G27) liest die Eingänge des Monats.
@@ -308,7 +309,7 @@ const zahlungenImMonat = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async ()
 /** Guthaben umbuchen (V7). */
 const umbuchen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'u1');
 const createZahlungMitSkonto = vi.fn(async () => undefined);
-const createZahlungAufgeteilt = vi.fn(async () => undefined);
+const createZahlungAufgeteilt = vi.fn(async (_c: string, _z: Record<string, unknown>, _teile: Record<string, number>) => undefined);
 
 vi.mock('@/lib/db/projects', () => ({
   listActiveProjects: vi.fn(async () => [PROJEKT]),
@@ -1405,7 +1406,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
       rechnungen = [UEBERFAELLIG];
       await menue();
       await userEvent.click(await waitFor(() => handlung({ name: 'Zahlungserinnerung erzeugen' })));
-      await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+      await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
       await waitFor(() => expect(mahnung).toHaveBeenCalled());
       // Die Stufe setzt das Festhalten, nicht die Mail.
       expect(mahnung.mock.calls[mahnung.mock.calls.length - 1][1]).toMatchObject({ stufe: 1 });
@@ -1431,7 +1432,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
     rechnungen = [UEBERFAELLIG];
     await menue();
     await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
 
     await waitFor(() => expect(mahnung).toHaveBeenCalled());
     // DIE REIHENFOLGE ist die Zusicherung, nicht das blosse Geschehen.
@@ -1453,8 +1454,8 @@ describe('Eine überfällige Rechnung mahnen', () => {
     mahnungPdf.mockRejectedValueOnce(new Error('Failed to fetch'));
     await menue();
     await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
-    const dialog = handlung({ name: 'Erzeugen' }).closest('[role="dialog"]') as HTMLElement;
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
+    const dialog = handlung({ name: 'Mahnung erzeugen' }).closest('[role="dialog"]') as HTMLElement;
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       /Die Mahnung konnte nicht erzeugt werden\. Keine Verbindung/,
     );
@@ -1468,11 +1469,11 @@ describe('Eine überfällige Rechnung mahnen', () => {
     offene = rechnungen;
     await menue();
     // Schon im Mahnlauf steht, was das Mahnen aufhält.
-    expect(await screen.findByText(/· Kundenart fehlt/)).toBeInTheDocument();
+    expect(await screen.findByText('Kundenart fehlt')).toBeInTheDocument();
     await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
     expect(await screen.findByText(/ist keine Kundenart hinterlegt/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /in der Kundenakte festlegen/ })).toHaveAttribute('href', '/customers/k7');
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
     expect(mahnungPdf).not.toHaveBeenCalled();
     expect(mahnung).not.toHaveBeenCalled();
   });
@@ -1497,7 +1498,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
     mahnungPdf.mockRejectedValueOnce(new Error('Invalid argument passed to jsPDF.text'));
     await menue();
     await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
 
     expect(await screen.findByText(/konnte nicht erzeugt werden/)).toBeInTheDocument();
     expect(mahnung).not.toHaveBeenCalled();
@@ -1514,7 +1515,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
     expect(frist).toHaveValue('2026-09-08'); // heute + 7 (Systemzeit: 01.09.)
     await userEvent.clear(frist);
     await userEvent.type(frist, '2026-09-30');
-    await userEvent.click(handlung({ name: 'Erzeugen' }));
+    await userEvent.click(handlung({ name: 'Mahnung erzeugen' }));
 
     await waitFor(() => expect(mahnung).toHaveBeenCalled());
     expect(mahnung.mock.calls[0][1]).toMatchObject({ frist: '2026-09-30' });
@@ -1526,7 +1527,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
     await menue();
     await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
     expect(await screen.findByText(/Verzugszinsen € 2,24/)).toBeInTheDocument();
-    await userEvent.click(handlung({ name: 'Erzeugen' }));
+    await userEvent.click(handlung({ name: 'Mahnung erzeugen' }));
     await waitFor(() => expect(mahnungPdf).toHaveBeenCalled());
     expect((mahnungPdf.mock.calls[0] as unknown[])[0]).toMatchObject({
       zinsen: { art: 'berechnet', satz: 4, tage: 17, betrag: 2.24 },
@@ -1549,7 +1550,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
       await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
       expect(await screen.findByText(/Verzugszinsen .* stehen auf dem/)).toBeInTheDocument();
       expect(screen.queryByText(/fehlt der\s+Basiszinssatz/)).not.toBeInTheDocument();
-      await userEvent.click(handlung({ name: 'Erzeugen' }));
+      await userEvent.click(handlung({ name: 'Mahnung erzeugen' }));
       await waitFor(() => expect(mahnungPdf).toHaveBeenCalled());
       expect((mahnungPdf.mock.calls[mahnungPdf.mock.calls.length - 1] as unknown[])[0]).toMatchObject({
         zinsen: { art: 'berechnet', satz: 10.73, grundlage: '§ 456 UGB' },
@@ -1577,7 +1578,7 @@ describe('Eine überfällige Rechnung mahnen', () => {
       { ...UEBERFAELLIG, mahnstufe: 2, gemahntAm: '2026-08-30', mahnfrist: '2026-09-06' },
     ];
     zeige();
-    expect(await screen.findByText(/Mahnung am 30\.08\.2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Mahnung/, { selector: '.rechnung-angabe' })).toBeInTheDocument();
     expect(screen.getByText(/Frist 06\.09\.2026/)).toBeInTheDocument();
   });
 
@@ -2060,7 +2061,7 @@ describe('Der Mahnlauf', () => {
   async function ausDemLaufMahnen() {
     const karte = (await screen.findByText(/^Mahnlauf \(1\)/)).closest('section')!;
     await userEvent.click(handlung({ name: 'Mahnen' }, karte));
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
   }
 
   it('nach dem Mahnen steht die Rechnung nicht mehr zum Mahnen da', async () => {
@@ -2671,6 +2672,15 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
  * keine sind, weil die fehlenden Nummern schlicht nicht geladen waren. Ein
  * Befund, den es nicht gibt, kostet in einer Kanzlei einen halben Tag.
  */
+/*
+  DER LAUFENDE MONAT, AUSDRÜCKLICH GEWÄHLT: bis zum 15. steht der Vormonat in
+  den Feldern (D3-C5), und die Prüfungen laufen am 1. September.
+*/
+const zusammenstellen = async () => {
+  await userEvent.click(await waitFor(() => handlung({ name: 'Dieser Monat' })));
+  await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+};
+
 describe('Der Buchhaltungs-Export', () => {
   const journal = (nr: string, datum: string): Invoice & { id: string } =>
     ({
@@ -2707,9 +2717,9 @@ describe('Der Buchhaltungs-Export', () => {
     konten = [];
     imZeitraum = [journal('0001', '2026-09-01')];
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+    await zusammenstellen();
 
-    expect(await waitFor(() => handlung({ name: 'Als CSV herunterladen' }))).toBeEnabled();
+    expect(await waitFor(() => handlung({ name: 'Rechnungsausgangsbuch laden' }))).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Buchungsstapel/ })).toBeNull();
   });
 
@@ -2727,9 +2737,9 @@ describe('Der Buchhaltungs-Export', () => {
       },
     ];
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+    await zusammenstellen();
     expect(await screen.findByText(/Storniert wurde in dieser Zeit eine frühere Rechnung/)).toBeInTheDocument();
-    expect(handlung({ name: 'Als CSV herunterladen' })).toBeEnabled();
+    expect(handlung({ name: 'Rechnungsausgangsbuch laden' })).toBeEnabled();
   });
 
   it('holt für das Ausgangsbuch die Kunden seiner Rechnungen, bevor es dasteht (Ladezeit, 19.10.2026)', async () => {
@@ -2740,8 +2750,8 @@ describe('Der Buchhaltungs-Export', () => {
     konten = [];
     imZeitraum = [{ ...journal('0001', '2026-09-01'), customerName: 'Bäckerei Süd' }];
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
-    await waitFor(() => handlung({ name: 'Als CSV herunterladen' }));
+    await zusammenstellen();
+    await waitFor(() => handlung({ name: 'Rechnungsausgangsbuch laden' }));
     expect(db.kundenNachNamen).toHaveBeenCalledWith('perl', ['Bäckerei Süd']);
   });
 
@@ -2749,7 +2759,7 @@ describe('Der Buchhaltungs-Export', () => {
     konten = KONTEN;
     imZeitraum = [journal('0001', '2026-09-01')];
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+    await zusammenstellen();
     expect(await waitFor(() => handlung({ name: /Buchungsstapel für BMD/ }))).toBeEnabled();
   });
 
@@ -2762,7 +2772,7 @@ describe('Der Buchhaltungs-Export', () => {
     konten = [{ zweck: 'debitoren', konto: '2000' }];
     imZeitraum = [journal('0001', '2026-09-01')];
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+    await zusammenstellen();
 
     expect(await waitFor(() => handlung({ name: /Buchungsstapel für BMD/ }))).toBeDisabled();
     expect(screen.getByText(/Erlöskonto für 20 % Umsatzsteuer/)).toBeInTheDocument();
@@ -2780,10 +2790,13 @@ describe('Der Buchhaltungs-Export', () => {
     ]);
     try {
       zeige();
-      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
-      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD' }))).toBeDisabled();
+      await zusammenstellen();
+      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD laden' }))).toBeDisabled();
       expect(screen.getByText(/Für den Zahlungsstapel fehlt:/).closest('p')).toHaveTextContent(/Bankkonto/);
-      expect(screen.getByText(/Beide BMD-Stapel sind vorgebaut/)).toBeInTheDocument();
+      // Was die Kanzlei zum Format wissen muss, steht in der Hilfe der Seite, nicht mehr offen auf dem Blatt.
+      expect(screen.queryByText(/Beide Stapel sind vorgebaut/)).toBeNull();
+      await userEvent.click(handlung({ name: /Was bedeutet die BMD-Stapel/ }));
+      expect(screen.getByText(/Beide Stapel sind vorgebaut/)).toBeInTheDocument();
     } finally {
       zahlungenImMonat.mockResolvedValue([]);
     }
@@ -2804,8 +2817,8 @@ describe('Der Buchhaltungs-Export', () => {
     ]);
     try {
       zeige();
-      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
-      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD' }))).toBeDisabled();
+      await zusammenstellen();
+      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD laden' }))).toBeDisabled();
       const satz = screen.getByText(/Für den Zahlungsstapel fehlt:/).closest('p')!;
       expect(satz).toHaveTextContent(/Kassakonto \(für Barzahlungen/);
       expect(satz).toHaveTextContent(/in den Einstellungen/);
@@ -2823,8 +2836,8 @@ describe('Der Buchhaltungs-Export', () => {
     ]);
     try {
       zeige();
-      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
-      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD' }))).toBeEnabled();
+      await zusammenstellen();
+      expect(await waitFor(() => handlung({ name: 'Zahlungen und Skonto für BMD laden' }))).toBeEnabled();
       expect(screen.queryByText(/Für den Zahlungsstapel fehlt:/)).toBeNull();
     } finally {
       zahlungenImMonat.mockResolvedValue([]);
@@ -2835,9 +2848,7 @@ describe('Der Buchhaltungs-Export', () => {
     imZeitraum = [journal('0001', '2026-09-01')];
     ohneAbzug = [{ invoiceNumber: 'RE-2026-1502', fehlend: 'RE-2026-1501' }];
     zeige();
-    await userEvent.click(
-      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })),
-    );
+    await zusammenstellen();
     expect(await screen.findByText(/Schlussrechnung ohne Abzug der Anzahlung/)).toBeInTheDocument();
     expect(screen.getByText(/RE-2026-1502 \(nicht abgezogen: RE-2026-1501\)/)).toBeInTheDocument();
   });
@@ -2845,10 +2856,8 @@ describe('Der Buchhaltungs-Export', () => {
   it('ohne solche Fälle keine Meldung (Gegenprobe)', async () => {
     imZeitraum = [journal('0001', '2026-09-01')];
     zeige();
-    await userEvent.click(
-      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })),
-    );
-    await screen.findByText(/1 Rechnung/);
+    await zusammenstellen();
+    await screen.findByText('Rechnung', { selector: 'dt' });
     expect(screen.queryByText(/Schlussrechnung ohne Abzug/)).toBeNull();
   });
 
@@ -2883,7 +2892,7 @@ describe('Der Buchhaltungs-Export', () => {
       const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
       try {
         zeige();
-        await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+        await zusammenstellen();
         const knopf = await waitFor(() => handlung({ name: /Buchungsstapel für BMD/ }));
         await waitFor(() => expect(knopf).toBeEnabled());
         await userEvent.click(knopf);
@@ -2925,9 +2934,9 @@ describe('Der Buchhaltungs-Export', () => {
       listInvoicesByIds.mockRejectedValueOnce(new Error('offline'));
       imZeitraum = [schluss('t1')];
       zeige();
-      await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+      await zusammenstellen();
       // Das Journal steht trotzdem.
-      expect(await waitFor(() => handlung({ name: 'Als CSV herunterladen' }))).toBeEnabled();
+      expect(await waitFor(() => handlung({ name: 'Rechnungsausgangsbuch laden' }))).toBeEnabled();
       expect(handlung({ name: /Buchungsstapel für BMD/ })).toBeDisabled();
       expect(screen.getByText(/Von der abgezogenen Rechnung RE-2026-0901 ist nicht bekannt/)).toBeInTheDocument();
     });
@@ -2939,10 +2948,9 @@ describe('Der Buchhaltungs-Export', () => {
     imZeitraum = [journal('0001', '2026-09-01'), journal('0002', '2026-09-02')];
     zeige();
 
-    await userEvent.click(
-      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })),
-    );
-    expect(await screen.findByText(/2 Rechnungen/)).toBeInTheDocument();
+    await zusammenstellen();
+    const zahl = await screen.findByText('Rechnungen', { selector: 'dt' });
+    expect(zahl.parentElement).toHaveTextContent('Rechnungen2');
     expect(listInvoicesInRange).toHaveBeenCalled();
   });
 
@@ -2954,9 +2962,7 @@ describe('Der Buchhaltungs-Export', () => {
   it('sagt bei null Rechnungen, dass im ganzen Bestand nachgesehen wurde', async () => {
     imZeitraum = [];
     zeige();
-    await userEvent.click(
-      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })),
-    );
+    await zusammenstellen();
     expect(await screen.findByText(/im gesamten Bestand/)).toBeInTheDocument();
   });
 
@@ -2966,28 +2972,28 @@ describe('Der Buchhaltungs-Export', () => {
     imZeitraum = [journal('0001', '2026-09-01')];
     zeige();
     await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' }));
-    expect(screen.queryByText(/Rechnung · Netto|Rechnungen · Netto/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Summen des Zeitraums')).not.toBeInTheDocument();
   });
 
   it('verwirft das Ergebnis, sobald der Zeitraum geändert wird', async () => {
     imZeitraum = [journal('0001', '2026-09-01')];
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
-    await screen.findByText(/1 Rechnung/);
+    await zusammenstellen();
+    await screen.findByText('Rechnung', { selector: 'dt' });
 
     await nutzer.clear(screen.getByLabelText('Von'));
-    await waitFor(() => expect(screen.queryByText(/1 Rechnung/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Rechnung', { selector: 'dt' })).not.toBeInTheDocument());
   });
 
   it('verwirft eine verspätete Exportantwort nach einem Zeitraumwechsel', async () => {
     let fertig!: (v: (Invoice & { id: string })[]) => void;
     listInvoicesInRange.mockImplementationOnce(() => new Promise((r) => { fertig = r; }));
     zeige();
-    await userEvent.click(await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })));
+    await zusammenstellen();
     fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2026-09-15' } });
     await act(async () => { fertig([journal('0001', '2026-09-01')]); });
-    expect(screen.queryByRole('button', { name: 'Als CSV herunterladen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rechnungsausgangsbuch laden' })).not.toBeInTheDocument();
     expect(screen.queryByText(/im gesamten Bestand/)).not.toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
     await screen.findByText(/im gesamten Bestand/);
@@ -2998,9 +3004,7 @@ describe('Der Buchhaltungs-Export', () => {
     // Journal, das wie ein vollständiges aussieht, ist der ganze Fehler.
     listInvoicesInRange.mockRejectedValueOnce(new Error('offline'));
     zeige();
-    await userEvent.click(
-      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' })),
-    );
+    await zusammenstellen();
     expect(await screen.findByText(/Journal unvollständig/)).toBeInTheDocument();
   });
 });
@@ -3443,14 +3447,17 @@ describe('Zahlungen erfassen', () => {
     await rechnungOeffnen('RE-2026-0042');
     await userEvent.click(await waitFor(() => handlung({ name: 'Zahlung erfassen' })));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(/offen € 1\s200,00/);
+    // D3-T7: solange nichts eingegangen ist, steht der Betrag einmal da — dass nichts da ist, sagt der Satz unten.
+    const stand = within(dialog).getByLabelText('Stand der Rechnung');
+    expect(stand).toHaveTextContent(/^Rechnungsbetrag€ 1\s200,00$/);
+    expect(within(dialog).getByText('Auf diese Rechnung ist noch nichts eingegangen.')).toBeInTheDocument();
 
     const betrag = await screen.findByLabelText(/^Betrag/);
     await userEvent.clear(betrag);
     await userEvent.type(betrag, '400');
     await userEvent.click(handlung({ name: 'Zahlung eintragen' }));
 
-    await waitFor(() => expect(dialog).toHaveTextContent('offen € 800,00'));
+    await waitFor(() => expect(stand).toHaveTextContent(/€ 1\s200,00Offen€ 800,00$/));
     listZahlungen.mockImplementation(async () => bisherigeZahlungen);
   });
 
@@ -3485,7 +3492,7 @@ describe('Zahlungen erfassen', () => {
     const angaben = [...zeile.querySelectorAll('.zeile-meta .rechnung-angabe')].map((a) => a.textContent);
     expect(angaben).toHaveLength(2);
     expect(angaben[0]).toMatch(/^\d{2}\.\d{2}\.\d{4} · fällig \d{2}\.\d{2}\.\d{4}$/);
-    expect(angaben[1]).toMatch(/^Zahlungserinnerung am 20\.07\.2026 · Frist 27\.07\.2026$/);
+    expect(angaben[1]).toMatch(/^Zahlungserinnerung, Frist 27\.07\.2026$/);
     const stand = zeile.querySelector('.zeile-stand') as HTMLElement;
     expect(stand.querySelector('.zeile-zustand')).not.toBeNull();
     expect(stand.querySelector('.zeile-zahlen-betrag')).toHaveTextContent(/1\s200,00/);
@@ -3511,9 +3518,10 @@ describe('Zahlungen erfassen', () => {
     zeige();
     const linie = await screen.findByRole('img', { name: /€\s800,00 offen, überfällig$/ });
     expect(linie).toHaveClass('masslinie-achtung');
-    // Seit 04.11.2026 steht „überfällig“ am Fälligkeitsdatum, nicht unter der Linie.
+    // D3-P3: „überfällig“ steht als Zustand neben „Teilbezahlt“, nicht im grauen Text der Zeile.
     const zeile = linie.closest('li')!;
-    expect(within(zeile.querySelector('.zeile-meta') as HTMLElement).getByText('überfällig')).toHaveClass('text-warning');
+    expect(within(zeile.querySelector('.zeile-zustand') as HTMLElement).getByText('überfällig')).toBeInTheDocument();
+    expect(zeile.querySelector('.zeile-meta')).not.toHaveTextContent('überfällig');
 
     const kachel = screen.getAllByText('Überfällig').find((e) => e.classList.contains('lage-name'))!.parentElement!;
     expect(kachel).toHaveTextContent('€ 800,00');
@@ -4491,7 +4499,7 @@ describe('Die Rechnung geht an den Kunden, nicht an die Baustelle', () => {
     await screen.findAllByText(/RE-2026-0009/);
     await rechnungOeffnen('RE-2026-0009');
     await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
-    await userEvent.click(await waitFor(() => handlung({ name: 'Erzeugen' })));
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
 
     await waitFor(() => expect(mahnungPdf).toHaveBeenCalled());
     expect((mahnungPdf.mock.calls[0] as unknown[])[0]).toMatchObject({
@@ -5217,8 +5225,8 @@ describe('Paket 5a — die Rechnungsliste', () => {
       expect(await within(d).findByText(/höchstens € 3,16 verbuchen/)).toBeInTheDocument();
       expect(createZahlungAufgeteilt).not.toHaveBeenCalled();
       // Die schon bezahlten Mahnkosten zählen nicht auf die Rechnung und stehen als solche da.
-      expect(within(d).getByText(/· Mahnspesen und Zinsen/)).toBeInTheDocument();
-      expect(within(d).getByText(/· offen € 1\D?200,00/)).toBeInTheDocument();
+      expect(within(d).getByText(/·\sMahnspesen und Zinsen/)).toBeInTheDocument();
+      expect(within(d).getByLabelText('Stand der Rechnung')).toHaveTextContent(/^Rechnungsbetrag€ 1\D?200,00$/);
     });
 
     // Durchsicht G-4: der Geldweg bar mitbezahlter Mahnkosten steht in der Liste, Überweisung wie bisher ohne Zusatz.
@@ -5229,8 +5237,8 @@ describe('Paket 5a — die Rechnungsliste', () => {
         { id: 'z2', invoiceId: 'g', datum: '2026-08-26', betrag: 1, art: 'Mahnkosten' },
       ];
       const d = await dialog();
-      expect(await within(d).findByText(/· Mahnspesen und Zinsen, bar/)).toBeInTheDocument();
-      expect(within(d).getAllByText(/· Mahnspesen und Zinsen/)).toHaveLength(2);
+      expect(await within(d).findByText(/·\sMahnspesen und Zinsen, bar/)).toBeInTheDocument();
+      expect(within(d).getAllByText(/·\sMahnspesen und Zinsen/)).toHaveLength(2);
     });
 
     it('ältere Mahnung: die Zinsen aus der Zeile des Zahlenblocks', async () => {
@@ -7094,5 +7102,151 @@ describe('Rechnung stellen (Paket 15)', () => {
     await userEvent.clear(feld('Einzelpreis Position 1'));
     await userEvent.type(feld('Einzelpreis Position 1'), '0');
     expect(feld('Einzelpreis Position 1').className).toMatch(/\bposition-preis-fehlt\b/);
+  });
+});
+
+describe('Zahlungsdialog (Paket 15)', () => {
+  const RECHNUNG = {
+    id: 'g', companyId: 'perl', invoiceNumber: 'RE-2026-0077', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-08-01', dueDate: '2026-08-15', totalNetto: 1000, totalBrutto: 1200, paymentStatus: 'Offen',
+  } as unknown as Invoice & { id: string };
+  const oeffnen = async (mehr: Partial<Invoice> = {}) => {
+    createZahlung.mockClear();
+    createZahlungAufgeteilt.mockClear();
+    rechnungen = [{ ...RECHNUNG, ...mehr }];
+    zeige();
+    await rechnungOeffnen('RE-2026-0077');
+    await userEvent.click(await waitFor(() => handlung({ name: /Zahlung erfassen/ })));
+    return screen.findByRole('dialog', { name: 'Zahlungen — RE-2026-0077' });
+  };
+  const eingang = (betrag: number, mehr: Record<string, unknown> = {}) => ({
+    id: `z${betrag}`, invoiceId: 'g', datum: '2026-08-20', betrag, art: 'Überweisung', ...mehr,
+  });
+  afterEach(() => { bisherigeZahlungen = []; });
+
+  it('D3-C11: Enter im Betrag trägt die Zahlung ein — einmal, auch wenn die Taste gehalten wird', async () => {
+    const d = await oeffnen();
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    fireEvent.keyDown(betrag, { key: 'Enter', repeat: true });
+    expect(createZahlung).not.toHaveBeenCalled();
+    await userEvent.type(betrag, '{Enter}');
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: 1200, invoiceId: 'g', art: 'Überweisung' });
+  });
+
+  it('die Rückfrage „mehr als offen“ beantwortet kein zweites Enter', async () => {
+    const d = await oeffnen();
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '1300{Enter}');
+    expect(await within(d).findByText(/als Guthaben des Kunden buchen\?/)).toBeInTheDocument();
+    await userEvent.type(betrag, '{Enter}');
+    expect(createZahlung).not.toHaveBeenCalled();
+    await userEvent.click(within(d).getByRole('button', { name: 'Als Guthaben buchen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+  });
+
+  it('gleich geblieben: ein Minus von Hand ist eine Rücklastschrift, das Feld behält die Zifferntastatur', async () => {
+    const d = await oeffnen();
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    expect(betrag).toHaveAttribute('inputmode', 'decimal');
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '-50');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -50 });
+  });
+
+  it('Rücklastschrift ohne Minustaste: der Schalter setzt die letzte Zahlung mit Minus ein — und nimmt sie zurück', async () => {
+    bisherigeZahlungen = [eingang(400, { datum: '2026-08-10' }), eingang(300), eingang(24, { id: 's', art: 'Skonto', datum: '2026-08-25' })];
+    const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 724 });
+    const schalter = await within(d).findByRole('switch', { name: /Rücklastschrift/ });
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    expect(betrag).toHaveValue('476,00');
+    await userEvent.click(schalter);
+    expect(betrag).toHaveValue('-300,00');
+    await userEvent.click(schalter);
+    expect(betrag).toHaveValue('476,00');
+    await userEvent.click(schalter);
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -300 });
+  });
+
+  it('… samt dem Anteil, der dabei auf Mahnspesen und Zinsen ging', async () => {
+    bisherigeZahlungen = [eingang(1000), eingang(13.16, { id: 'm', art: 'Mahnkosten' })];
+    const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 1000, mahnkostenBetrag: 13.16, mahnstufe: 2, gemahntAm: '2026-08-18' });
+    await userEvent.click(await within(d).findByRole('switch', { name: /Rücklastschrift/ }));
+    expect(within(d).getByLabelText(/^Betrag/)).toHaveValue('-1013,16');
+    const anteil = within(d).getByLabelText(/^Davon Mahnspesen/);
+    expect(anteil).toHaveValue('-13,16');
+    // Mit Minus die volle Tastatur: die Ziffern des iPhones haben keines.
+    expect(anteil).toHaveAttribute('inputmode', 'text');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlungAufgeteilt).toHaveBeenCalledTimes(1));
+    expect(createZahlungAufgeteilt.mock.calls[0][1]).toMatchObject({ betrag: -1000 });
+    expect(createZahlungAufgeteilt.mock.calls[0][2]).toEqual({ mahnkosten: -13.16 });
+  });
+
+  it('ohne Eingang über die Bank gibt es nichts zurückzuholen — kein Schalter', async () => {
+    bisherigeZahlungen = [eingang(400, { art: 'Bar' })];
+    const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 400 });
+    expect(await within(d).findByText(/·\sBar/)).toBeInTheDocument();
+    expect(within(d).queryByRole('switch', { name: /Rücklastschrift/ })).toBeNull();
+  });
+
+  it('Enter im Betrag der Umbuchung trägt nicht die Zahlung darüber ein', async () => {
+    bisherigeZahlungen = [eingang(1500)];
+    rechnungen = [
+      { ...RECHNUNG, paymentStatus: 'Überzahlt', bezahltBetrag: 1500 },
+      { ...RECHNUNG, id: 'h', invoiceNumber: 'RE-2026-0078' },
+    ];
+    createZahlung.mockClear();
+    zeige();
+    await rechnungOeffnen('RE-2026-0077');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Guthaben zurückzahlen …' })));
+    const d = await screen.findByRole('dialog', { name: 'Zahlungen — RE-2026-0077' });
+    await userEvent.selectOptions(await within(d).findByLabelText('Auf Rechnung'), 'h');
+    await userEvent.type(within(d).getByLabelText('Betrag'), '{Enter}');
+    expect(createZahlung).not.toHaveBeenCalled();
+  });
+});
+
+describe('Buchhaltungs-Export: Zeitraum und Dateien (Paket 15, D3-C5/D3-P5)', () => {
+  it('die Segmente füllen Von und Bis; eigene Tage wählen keines', async () => {
+    zeige();
+    const an = () => screen.queryAllByRole('button', { pressed: true }).map((b) => b.textContent)
+      .filter((t) => ['Vormonat', 'Dieser Monat', 'Quartal'].includes(t ?? ''));
+    const tage = () => [screen.getByLabelText('Von'), screen.getByLabelText('Bis')].map((f) => (f as HTMLInputElement).value);
+    await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' }));
+    // Systemzeit 01.09.: der Vormonat ist vorgewählt.
+    expect(an()).toEqual(['Vormonat']);
+    expect(tage()).toEqual(['2026-08-01', '2026-08-31']);
+    await userEvent.click(handlung({ name: 'Quartal' }));
+    expect(tage()).toEqual(['2026-07-01', '2026-09-30']);
+    await userEvent.click(handlung({ name: 'Dieser Monat' }));
+    expect(tage()).toEqual(['2026-09-01', '2026-09-30']);
+    fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2026-09-15' } });
+    expect(an()).toEqual([]);
+    expect(tage()).toEqual(['2026-09-01', '2026-09-15']);
+  });
+
+  it('ein Segment verwirft die Zusammenstellung eines anderen Zeitraums', async () => {
+    imZeitraum = [];
+    zeige();
+    await zusammenstellen();
+    await screen.findByLabelText('Summen des Zeitraums');
+    await userEvent.click(handlung({ name: 'Vormonat' }));
+    expect(screen.queryByLabelText('Summen des Zeitraums')).toBeNull();
+  });
+
+  it('drei Kennwerte in fester Reihenfolge, die Datei mit ihrem Namen', async () => {
+    imZeitraum = [];
+    zeige();
+    await zusammenstellen();
+    const summen = await screen.findByLabelText('Summen des Zeitraums');
+    expect([...summen.querySelectorAll('div')].map((d) => d.textContent)).toEqual(['Rechnungen0', `Netto${euro(0)}`, `Brutto${euro(0)}`]);
+    const zeile = handlung({ name: 'Rechnungsausgangsbuch laden' }).closest('li')!;
+    expect(zeile).toHaveTextContent(invoiceCsvFilename('2026-09-01', '2026-09-30'));
   });
 });
