@@ -1,7 +1,8 @@
 import type { Company, Customer, Invoice, Mahnung, Quote, WorkSheet } from '@/types';
 import type { GemahnteRechnung } from '@/lib/db/invoices';
 import { csvZelle } from '@/lib/csvZelle';
-import { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
+// Über den gemeinsamen Baustein des Exports: einzeln geholt, würde daraus ein weiterer (Grenze 260 je Bau).
+import { buildInvoiceCsv, invoiceCsvFilename } from './exportDateien';
 import { druckAngaben } from './nachdruck';
 import { mitAussteller, type AusstellerAngaben } from '@/lib/aussteller';
 import { stornoDateiname } from './stornoPdf';
