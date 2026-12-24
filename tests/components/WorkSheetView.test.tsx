@@ -1675,7 +1675,7 @@ describe('Schrittfolge', () => {
       entwurf = gespeichert;
       callScheinVorbereiten.mockResolvedValue({ zeiten: gespeichert.zeiten });
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
+      await screen.findByText((_, el) => el?.tagName === 'H2' && /Verbautes Material \(1\)$/.test(el.textContent ?? ''));
       await screen.findByRole('link', { name: /Hauptstraße 12/ });
       expect(aktuell()).toBe('1 Zeiten');
     });
@@ -1685,7 +1685,7 @@ describe('Schrittfolge', () => {
       callScheinVorbereiten.mockResolvedValue({ zeiten: gespeichert.zeiten });
       const nutzer = userEvent.setup();
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
+      await screen.findByText((_, el) => el?.tagName === 'H2' && /Verbautes Material \(1\)$/.test(el.textContent ?? ''));
       await screen.findByRole('link', { name: /Hauptstraße 12/ });
 
       // Ein Tipp auf die Leiste genügt, um vom Vormittag in die Unterschrift zu kommen.
