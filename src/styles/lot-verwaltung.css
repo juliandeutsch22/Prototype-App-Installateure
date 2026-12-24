@@ -54,9 +54,6 @@
     Deckungsbeitrag und sein Zustand, darunter die Maßlinie, die Aufstellung
     als Rechnung von oben nach unten, die Artikel ohne Einkaufspreis.
   */
-  /* Rechtsbündig über den Beträgen: 2 rem sind Pfeil und Abstand der Zeile (`.zeile-gestapelt`). */
-  .nachkalk-spaltenkopf { display: flex; justify-content: flex-end; padding: 0.75rem var(--blatt-rand) 0; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
-  .nachkalk-spaltenkopf > span { margin-right: 2rem; }
   .nachkalk-detail { display: flex; flex-direction: column; gap: 1.25rem; }
   .nachkalk-kopf { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; }
   .nachkalk-db { font-family: var(--schrift-mono); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }

@@ -1168,5 +1168,27 @@
     "text": "Problem melden",
     "seit": "2026-11-29",
     "grund": "E101 (24.12.2026): der Knopf stand zweimal, im Fuß der Leiste und im Profil. Die Person unten in der Leiste öffnet seither auf jeder Breite dasselbe Profil; dort steht er weiter."
+  },
+  {
+    "datei": "src/features/dashboard/DashboardView.tsx",
+    "art": "seite",
+    "text": "Dein Tag{…}|Heute im Überblick",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Startseite heißt wie ihr Bereich, „Heute“; beim Monteur weiter „Dein Tag“."
+  },
+  {
+    "datei": "src/features/dashboard/DashboardView.tsx",
+    "art": "name",
+    "text": "Dein Tagesüberblick",
+    "ziel": "aside",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Spalte trägt jetzt auch den Stand. Ist der Tagesüberblick ausgeblendet, heißt sie „Dein Stand“, sonst wie bisher."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "knopf",
+    "text": "{…} · {…} brutto · {…}",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): der Knopf ist da und öffnet dieselbe Rechnung; der Zahlstand steht jetzt mit seinem Zeichen daneben statt im Text."
   }
 ]

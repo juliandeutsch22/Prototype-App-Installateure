@@ -430,6 +430,8 @@ function AppRoutes() {
           <RequireNav path="/my-schedule">
             <Unterreiter
               basis="/my-schedule"
+              // Die beiden Seiten sind seit V11 schon die Reiter des Bereichs „Planung“ — zweimal dieselbe Leiste hieße zwei Wege.
+              ohneLeiste
               elemente={{
                 mein: <MyScheduleView />,
                 team: <WochenplanView nurLesen />,

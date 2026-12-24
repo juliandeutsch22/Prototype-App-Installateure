@@ -51,7 +51,7 @@
   .start-kontext .start-karte-kopf { padding-top: 1rem; padding-bottom: 0.75rem; }
   /*
     DER ZUSATZ FOLGT DEM TITEL (E72, 09.11.2026). Als Flex-Zeile mit
-    `space-between` brach „Die Mannschaft heute“ bei 1.440 px in zwei Zeilen,
+    `space-between` brach „Wer ist wo“ bei 1.440 px in zwei Zeilen,
     und „5 im Einsatz“ stand rechts außen statt hinter dem Titel wie in der
     Hauptspalte. Jetzt fließt er mit und bricht als Ganzes in die nächste Zeile.
   */

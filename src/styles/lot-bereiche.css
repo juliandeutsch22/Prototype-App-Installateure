@@ -12,7 +12,8 @@
   .bereichs-reiter > a { flex: none; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 3rem; padding: 0.5rem 0; border-bottom: 2px solid transparent; font-size: var(--groesse-inhalt); color: var(--text-muted); text-decoration: none; white-space: nowrap; }
   .bereichs-reiter > a:hover { color: var(--text); }
   .bereichs-reiter > a.bereichs-reiter-an { color: var(--text); font-weight: 500; border-bottom-color: var(--accent-deep); }
-  @media (max-width: 759px) { .plankopf > .bereichs-reiter { margin-top: 0.75rem; } }
+  /* Am Handy ohne eigenen Abstand: der Titel ist zwei Zellen hoch und hält ihn schon. 12 px standen neben dem Raster — der Takt schob das Blatt darunter um die übrigen 12 weiter. */
+  @media (max-width: 759px) { .plankopf > .bereichs-reiter { margin-top: 0; } }
   .zahl-ruhig { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-muted); }
 
   /* Die Zahl am Schreibtisch: Ziffer am Zeilenende, ohne Fläche. */

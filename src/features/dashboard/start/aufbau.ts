@@ -401,7 +401,8 @@ function geldKennzahlen(d: StartDaten, u: Umfeld, mitBezahlt: boolean): Kennzahl
       key: 'offen',
       label: 'Offen',
       wert: euro(k.offenSumme),
-      zusatz: anzahl(k.offenAnzahl, 'Rechnung', 'Rechnungen'),
+      // Nur wo daneben Überfälliges steht: ohne das Wort läse sich „Offen“ als Summe, und der Anteil darunter ginge nicht auf.
+      zusatz: `${anzahl(k.offenAnzahl, 'Rechnung', 'Rechnungen')}${k.ueberAnzahl && k.offenAnzahl ? ', noch nicht fällig' : ''}`,
       to: ZIEL.rechnungen,
       leer: k.offenAnzahl === 0,
     });

@@ -9,8 +9,8 @@
   /* ── Das Raster (ab Tablet) ───────────────────────────────────────────── */
   /*
     EINE ZEILE IST EIN EIGENES RASTER: Namensspalte und je Tag eine Spalte
-    `minmax(0, 1fr)` — 31 Tage passen so ohne seitliches Rollen auch auf
-    834 px. Die Zahl der Tage (28 bis 31) steckt im Klassennamen, weil die
+    `minmax(0, 1fr)`. Am Schreibtisch passen 31 Tage nebeneinander; am Tablet
+    rollt der Monat seitlich (V11, `lot-v11-heute.css`). Die Zahl der Tage (28 bis 31) steckt im Klassennamen, weil die
     Namensspalte je Breite wechselt (120 px am Tablet, 190 px am
     Schreibtisch) und ein Inline-Stil keine Breitenabfrage kennt.
   */

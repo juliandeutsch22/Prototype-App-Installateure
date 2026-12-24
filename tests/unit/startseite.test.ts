@@ -203,7 +203,7 @@ describe('Buchhaltung', () => {
 
     expect(s.kennzahlen.map((k) => k.label)).toEqual(['Offen', 'Überfällig', 'Bezahlt im September']);
     const nach = new Map(s.kennzahlen.map((k) => [k.key, k]));
-    expect(nach.get('offen')).toMatchObject({ wert: euro(500), zusatz: '2 Rechnungen', to: ZIEL.rechnungen });
+    expect(nach.get('offen')).toMatchObject({ wert: euro(500), zusatz: '2 Rechnungen, noch nicht fällig', to: ZIEL.rechnungen });
     // Rot nur, wo etwas überfällig ist.
     expect(nach.get('ueberfaellig')).toMatchObject({
       // Die Grenze der Messlatte ist alles, was noch aussteht: 500 offen und 150 überfällig (V11).
@@ -307,7 +307,7 @@ describe('Buchhaltung', () => {
     }, umfeld());
     const nach = new Map(s.kennzahlen.map((k) => [k.key, k]));
     expect(nach.get('ueberfaellig')).toMatchObject({ wert: euro(1140), zusatz: '1 Rechnung, 95 % der Außenstände' });
-    expect(nach.get('offen')).toMatchObject({ wert: euro(60), zusatz: '1 Rechnung' });
+    expect(nach.get('offen')).toMatchObject({ wert: euro(60), zusatz: '1 Rechnung, noch nicht fällig' });
   });
 
   // Analyse 03.10.2026, Paket 1 — die eigenen Tage stehen nur einmal da.
