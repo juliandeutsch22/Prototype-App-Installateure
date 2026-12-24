@@ -71,8 +71,9 @@ Planung die Kalenderwoche), Titel in Source Serif 4, rechts die eine
 Hauptaktion. Dann die Reiter des Bereichs, dann der Stand (Plankopf). Eine
 Beschreibung der Seite steht nie offen da, sie ist „Hilfe zu dieser Seite“.
 
-- **Handy:** Legt die Hauptaktion etwas an, ist sie ein **Plus** von 44 px
-  rechts neben dem Titel; ihr Name bleibt der volle Text. Rollt der Kopf weg,
+- **Handy:** Hilfe, ⋯ und Plus stehen in der Zeile der Ortsangabe, der Titel
+  darunter hat die ganze Breite. Legt die Hauptaktion etwas an, ist sie ein
+  **Plus** von 44 px; ihr Name bleibt der volle Text. Rollt der Kopf weg,
   kommt derselbe Knopf als **Kreis im Daumenbereich** wieder. Über einer Seite,
   die gerade erst aufgeht, schwebt nichts. Eine Aktion ohne Zeichen
   („Wareneingang“) und jede Aktion einer Akte steht mit ihrem Wort unter dem

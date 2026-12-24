@@ -22,7 +22,7 @@
 
   /* ── Hauptaktion des Seitenkopfs am Handy (V11) ───────────────────────── */
   /*
-    Neues ist ein Plus neben dem Titel, 44 × 44 px: der Name der Schaltfläche
+    Neues ist ein Plus rechts im Seitenkopf, 44 × 44 px: der Name der Schaltfläche
     bleibt der volle Text, zu sehen ist das Zeichen. Rollt der Kopf weg,
     schwebt derselbe Knopf im Daumenbereich (`lot-bewegung.css`). Eine Aktion
     mit Wort steht in ihrer Breite unter dem Titel, kein Balken.
@@ -39,6 +39,24 @@
     .inhalt:has(.daumen[data-symbol]) { padding-bottom: 5.5rem; }
     /* NIE MEHR ALS EINE LEISTE ÜBER DER NAVIGATION (D2, E86): läuft der Arbeitstag oder liegt etwas im Korb, schwebt der Knopf nicht. */
     .huelle:has(.timer-leiste-telefon .timer-leiste, .korb) .inhalt:has(.daumen[data-symbol]) { padding-bottom: 0; }
+  }
+
+  /*
+    AM HANDY STEHEN HILFE, ⋯ UND PLUS IN DER ZEILE DER ORTSANGABE, DARUNTER
+    DER TITEL IN GANZER BREITE — der große Titel, wie ihn das iPhone zeigt.
+    Daneben blieben ihm 200 px: „Mitarbeiterübersicht“, „Einsatzplanung“ und
+    „Handwerksscheine“ brachen in zwei Zeilen, und die Liste begann eine
+    Zelle tiefer. Die Zeile ist zwei Zellen hoch und ragt oben und unten eine
+    halbe über ihren Platz: der Titel steht, wo er immer stand.
+  */
+  @media (max-width: 759px) {
+    .seitenkopf:not([data-akte], .gespraech-kopf *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-zeile { display: contents; }
+    /* Enger gesperrt: „Donnerstag, 24. Dezember · KW 52“ steht neben Hilfe und ⋯ in einer Zeile; bricht ein langer Zeitraum doch, stehen beide Zeilen dicht. */
+    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; line-height: 1rem; letter-spacing: 0.06em; margin-block: -0.5rem; min-height: 1.5rem; align-content: center; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) .seitenkopf-rechts { grid-area: 1 / 2; margin-block: -0.75rem; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) .plankopf-titel { grid-area: 2 / 1 / auto / -1; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) > :is(.seitenkopf-meta, .seitenkopf-aktion) { grid-column: 1 / -1; }
   }
 
   /* ── Hilfe zu dieser Seite ────────────────────────────────────────────── */

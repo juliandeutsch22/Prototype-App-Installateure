@@ -1202,6 +1202,8 @@ export default function VacationsView() {
                   <>
                     <Button
                       variant={v.id === naechsterAntrag ? 'primary' : 'secondary'}
+                      // Gleich breit, ob gefüllt oder nicht — sonst stünde die Zahl davor je Zeile 4 px versetzt.
+                      className="min-w-28"
                       loading={arbeitet === v.id}
                       onClick={() => entscheiden(v, 'Genehmigt')}
                     >
