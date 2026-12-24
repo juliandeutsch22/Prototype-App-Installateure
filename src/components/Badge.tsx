@@ -188,7 +188,8 @@ export function Zaehler({
   anzahl: number;
   /** Ausgeschrieben, für den Vorleser: „offene Urlaubsanträge". */
   was: string;
-  auf?: 'hell' | 'dunkel';
+  /** `ruhig`: bloße Ziffer in Mono neben einem Reiter — dort trägt der Reiter selbst die Markierung. */
+  auf?: 'hell' | 'dunkel' | 'ruhig';
 }) {
   /*
     NULL IST KEIN ABZEICHEN. Eine Null anzuzeigen hiesse, jedem Menüpunkt
@@ -198,8 +199,17 @@ export function Zaehler({
   */
   if (!Number.isFinite(anzahl) || anzahl < 1) return null;
 
+  if (auf === 'ruhig') {
+    return (
+      <span className="zahl-ruhig">
+        <span aria-hidden="true">{anzahl > 99 ? '99+' : anzahl}</span>
+        <span className="sr-only">{`, ${anzahl} ${was}`}</span>
+      </span>
+    );
+  }
+  // Am Schreibtisch steht die Zahl der dunklen Leiste ohne Fläche am Zeilenende (V11), am Tablet als Marke an der Ecke des Symbols.
   const ton = auf === 'dunkel'
-    ? 'bg-white text-navi'
+    ? 'bg-white text-navi zahl-dunkel'
     // `petrol-tief` und nicht `brand-fixed`: im dunklen Satz trägt nur der
     // tiefere Ton weisse Schrift mit 4,5:1 (brand-fixed dort 4,3:1).
     : 'bg-petrol-tief text-white';

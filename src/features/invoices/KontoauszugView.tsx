@@ -248,7 +248,6 @@ export default function KontoauszugView() {
   return (
     <div className="space-y-6" onDragOver={(e) => { if (ziehtDatei(e)) e.preventDefault(); }} onDrop={abgelegt}>
       <PageHeader
-        zurueck={{ to: '/invoices', text: 'Zu den Rechnungen' }}
         title="Kontoauszug abgleichen"
         {...(daten ? { auskunft: daten.datei } : { subtitle: 'Eingänge der Bank den offenen Rechnungen zuordnen' })}
         hilfe={

@@ -21,16 +21,27 @@ Grenze, keine Annahme über „den“ Betrieb.
 
 ## Oberfläche
 
-- Designlinie **V10 „Warmes Papier, klare Arbeit“** (13.11.2026, Entscheidung
-  E92): Regelwerk `docs/design/v10/style.md`, Auftrag
-  `docs/design/v10/implementierungsauftrag.md`, Mappe
-  `docs/design/v10/designmappe-v10.pptx` (Orientierung, keine 1:1-Vorlage;
-  ihre kleinen Schriftgrößen sind keine CSS-Werte). Sie ersetzt die
-  rein visuellen Regeln der Linie „Lot“ (eckig, ohne Schatten);
-  **die Farben sind seit E95 (17.11.2026) wieder Petrol** auf weißem
-  Grund (Tokens in `src/index.css`, Tabelle in `style.md`). Fachliche Entscheidungen aus `docs/ui-umbau/entscheidungen.md` gelten
-  weiter. Bausteine: Tokens in `src/index.css`, Stile in `src/styles/`,
+- Designlinie **V11 „Der Plan mit dem Lot“** (24.12.2026, Entscheidung
+  E101): Regelwerk `docs/design/v11/style.md`, Entwurf als Bilder in
+  `docs/design/v11/entwurf/` (Orientierung, keine 1:1-Vorlage). Sie baut auf
+  V10 auf: Farben (Petrol auf weißem Grund, Tokens in `src/index.css`),
+  Schriftgrößen, Fenster und Wörter gelten weiter aus
+  `docs/design/v10/style.md`; wo beide etwas sagen, gilt V11. Fachliche
+  Entscheidungen aus `docs/ui-umbau/entscheidungen.md` gelten weiter.
+  Bausteine: Tokens in `src/index.css`, Stile in `src/styles/`,
   `src/components/`; alles zum Ansehen auf `/_muster`.
+- **Der iOS-Charakter ist Bedingung:** schwebende Kopf- und Fußinsel,
+  Blätter mit Federung und Ziehen, schrumpfender Titel, gleitende
+  Markierungen, Druckpunkt. Die Prüfungen dazu
+  (`tests/links/{premium,bewegungen,inselLuft,interaktionen}`) werden nicht
+  gelockert.
+- **Sieben Bereiche mit Reitern** (Heute, Planung, Aufträge, Kunden, Geld,
+  Team, Lager; darunter Nachrichten und Einstellungen), alle aus
+  `NAV_GROUPS` in `src/app/navigation.ts`. Neue Seiten bekommen einen Platz
+  darin, keinen eigenen Menüpunkt.
+- **Zeichen des Plans mit fester Bedeutung:** Achskreis = Anzahl, Senkblei =
+  „hier stehst du“, Weg = Stand eines Auftrags, Messlatte/Maßlinie = Menge
+  gegen Grenze, Stempel = Nummer. Nie als Schmuck.
 - Weißer Grund mit leisem Raster, helle Arbeitsblätter mit feiner Kontur
   darauf; Petrol (`--brand`) für Primäraktion, aktive Auswahl und wenige
   Markierungen; keine Karte in einer Karte; jede Seite beginnt mit

@@ -208,11 +208,7 @@
     .schriftfeld-blatt { margin-top: 0; }
     .schriftfeld-blatt .lage-zeile { border: 0; }
     .plankopf-zusatz { font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text-muted); }
-    /* Was den Kopf nur beschreibt, steht am Handy in der Hilfe (D1, E86). */
-    .seitenkopf-meta-beschreibung { display: none; }
   }
-  /* Der Hilfeknopf, der am Handy nur die Beschreibung trägt, ist ab dem Tablet überflüssig: dort steht sie unter dem Titel. */
-  @media (min-width: 760px) { .seitenkopf-hilfe.seitenkopf-hilfe-handy { display: none; } }
 
   /* Der kleine Plankopf eines Seitenfensters: Titel 20 px, Stempel daneben, ohne Skizze und Lineal. */
   .fenster-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; font-size: 1.25rem; line-height: 1.5rem; font-weight: 500; }

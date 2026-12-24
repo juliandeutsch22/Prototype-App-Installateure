@@ -133,15 +133,13 @@ function zuZeigen(eintraege: Eintrag[], inhalte: Map<string, ReactNode>): Eintra
 export function SeitenHilfeKnopf({ seite, einleitung, beschreibung }: {
   seite: string;
   einleitung?: ReactNode;
-  /** Die Beschreibung der Seite aus dem Kopf — am Handy steht sie nur hier (D1, E86). */
+  /** Die Beschreibung der Seite aus dem Kopf — sie steht nur hier (D1, E86; seit V11 auf jeder Breite). */
   beschreibung?: string;
 }) {
   const hilfe = useContext(HilfeContext);
   const [offen, setOffen] = useState(false);
   const eintraege = hilfe?.eintraege ?? [];
   if (!einleitung && eintraege.length === 0 && !beschreibung) return null;
-  // Nur die Beschreibung: ab dem Tablet steht sie im Kopf, der Knopf wäre dort doppelt.
-  const nurHandy = !einleitung && eintraege.length === 0;
 
   return (
     <>
@@ -151,7 +149,7 @@ export function SeitenHilfeKnopf({ seite, einleitung, beschreibung }: {
         rechts im Kopf nur die Hauptaktion auffällt. Der Name für Vorlesehilfe
         und Mauszeiger bleibt ausgeschrieben.
       */}
-      <button type="button" className={nurHandy ? 'seitenkopf-hilfe seitenkopf-hilfe-handy' : 'seitenkopf-hilfe'} onClick={() => setOffen(true)} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite">
+      <button type="button" className="seitenkopf-hilfe" onClick={() => setOffen(true)} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite">
         <Icon name="hilfe" size={22} aria-hidden="true" />
       </button>
       <BottomSheet open={offen} onClose={() => setOffen(false)} label={`Hilfe zu ${seite}`} auchBreit titel={`Hilfe: ${seite}`}>

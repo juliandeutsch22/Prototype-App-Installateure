@@ -4485,3 +4485,39 @@ steht weiter mit seinem Rand da (Grund: Sicherheit des Browsers). In der
 Vorschau ist die Insel am Handy so breit, wie das Blatt es zulässt (326 statt
 374 px) — ein langer Name bricht dort früher um als oben im Kopf (Grund:
 fachlich, die Vorschau liegt im Blatt).
+
+---
+
+## Designlinie V11 „Der Plan mit dem Lot“ (24.12.2026)
+
+**E101 — Sieben Bereiche statt zwanzig Menüpunkte, die Zeichen des Plans mit
+fester Bedeutung, der iOS-Charakter als Bedingung.** Der Auftraggeber hat die
+Linie nach vier Entwürfen freigegeben („Designlinie umsetzen“). Drei
+Vorgaben kamen dabei zusammen: professioneller im Aufbau, „kein tooltime oder
+hero abklatsch“, und „der ios look und der premium feel dürfen nicht verloren
+gehen“. Regelwerk: `docs/design/v11/style.md`.
+
+- **Die Navigation ist in Bereiche geordnet**, die Seiten eines Bereichs sind
+  Reiter unter dem Titel. Vorher standen bis zu zwanzig gleich laute Zeilen in
+  der Leiste; gesucht wurde nach Wörtern statt nach Themen. Jede Seite ist
+  weiter da, für dieselben Rollen (`navigationLot.test.ts` hält die Listen von
+  vorher fest).
+- **Nachrichten stehen unten bei den Einstellungen**, durch eine Linie
+  getrennt. Das ändert E78 (direkt unter Start): als Bereich neben Aufträgen
+  und Geld wären sie ein Fremdkörper; ihre Zahl steht weiter in der Leiste.
+- **Abmelden, Problem melden, Hell/Dunkel und Rechtstexte liegen im Profil**,
+  das die Person unten in der Leiste öffnet. Sie standen als vier Zeilen im
+  Fuß der Leiste und nahmen auf niedrigen Bildschirmen den Bereichen den
+  Platz.
+- **Das Plus in der Fußinsel der Monteure** legt an, was unterwegs entsteht:
+  Schein, Foto, Material, Zeit, Nachricht — über die vorhandenen Wege, mit der
+  Baustelle von heute vorgewählt. Es ersetzt keinen dieser Wege.
+- **Das Senkblei hat überall dieselbe Form und Bedeutung** („hier stehst du“).
+  Vorher gab es drei Formen: Tropfen in der Leiste, Raute an Schritten,
+  bernsteinfarbener Ring im Verlauf.
+- **Der Kopf eines Blatts trägt den Achskreis** wie der eines Abschnitts. Die
+  Zahl steht im Kreis statt in Klammern; vorgelesen wird der Satz von vorher.
+
+Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
+der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
+„Lotrecht“ (überladen).

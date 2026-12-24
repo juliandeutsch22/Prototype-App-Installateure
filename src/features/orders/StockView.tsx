@@ -595,36 +595,7 @@ export default function StockView() {
         }
       />
 
-      {/*
-        DIE BEREICHE SCHMAL LINKS, WIE IN DEN ANFORDERUNGEN (E72, 09.11.2026):
-        außerhalb einer Listenleiste streckten sich „Bestand“ und „Katalog“
-        über die ganze Breite, je 558 px mit dem Wort in der Mitte.
-      */}
-      <div className="anf-leiste">
-        <Listenleiste
-          reiter={
-            <Segmente
-              name="Bereich"
-              werte={[
-                { wert: 'bestand' as Tab, text: 'Bestand' },
-                { wert: 'katalog' as Tab, text: 'Katalog' },
-                // F14: Zähllisten je Ort — die Inventur des ganzen Lagers oder Fahrzeugs.
-                { wert: 'inventur' as Tab, text: 'Inventur' },
-                /*
-                  DAS EINSPIELEN STEHT ALS REITER DA, SOLANGE ES OFFEN IST (Runde 6,
-                  G28): erreicht wird es über das „⋯“, und ohne eigenen Reiter war
-                  in der Leiste keiner markiert — man wusste nicht, wo man ist.
-                */
-                ...(tab === 'import' ? [{ wert: 'import' as Tab, text: 'Einspielen' }] : []),
-                ...(tab === 'zuordnen' ? [{ wert: 'zuordnen' as Tab, text: 'Zuordnen' }] : []),
-              ]}
-              wert={tab}
-              onChange={setTab}
-            />
-          }
-        />
-      </div>
-
+      {/* Bestand, Katalog und Inventur sind Reiter des Bereichs „Lager“ und stehen unter dem Titel (`reiterFuer`, V11). */}
       {/* Im Bestand steht der Fehler in der Liste selbst (unten); auf den anderen Reitern hier. */}
       {error && tab !== 'bestand' && <ErrorState message={error} onRetry={neuVersuchen} />}
 

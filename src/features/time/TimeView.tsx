@@ -1,7 +1,7 @@
 import Zeitkorrekturen, { KorrekturAnfordern } from './Zeitkorrekturen';
 import ZeitsitzungPanel from './ZeitsitzungPanel';
 import ArbeitstagKarte from './ArbeitstagKarte';
-import { Fragment, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData } from '@tanstack/react-query';
 import { schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
@@ -149,7 +149,8 @@ export default function TimeView() {
   */
   const [adresse] = useSearchParams();
   // Von der Startseite mit dem heutigen Einsatz („Zeit erfassen“): die Baustelle laut Plan als Vorschlag für den Timer.
-  const vonStart = (useLocation().state ?? null) as { projectNumber?: string } | null;
+  const { state: ortStand, key: ortSchluessel } = useLocation();
+  const vonStart = (ortStand ?? null) as { projectNumber?: string } | null;
   const zeigeFehlende = adresse.get('filter') === 'fehlend';
   /** Was aus einem offenen Nachtrag ins Formular übernommen wurde. */
   const [vorbelegung, setVorbelegung] = useState<(NonNullable<ComponentProps<typeof TimeForm>['vorbelegung']> & {
@@ -190,6 +191,13 @@ export default function TimeView() {
     const s = vonStart as { projectNumber?: string; startTime?: string; vonHand?: boolean } | null;
     return !!(s?.vonHand || s?.projectNumber || s?.startTime);
   });
+  /* „Zeit nachtragen“ hinter dem Plus (V11), während man schon hier steht: dieselbe Seite, ein neuer Aufruf — das Blatt geht trotzdem auf. */
+  const aufruf = useRef(ortSchluessel);
+  useEffect(() => {
+    if (aufruf.current === ortSchluessel) return;
+    aufruf.current = ortSchluessel;
+    if ((vonStart as { vonHand?: boolean } | null)?.vonHand) setBlatt(true);
+  }, [ortSchluessel, vonStart]);
   const [toDelete, setToDelete] = useState<WithId<TimeEntry> | null>(null);
   /** Die Krankmeldung, die gerade offen ist — von einem Krank-Tag aus. */
   const [meldung, setMeldung] = useState<string | null>(null);

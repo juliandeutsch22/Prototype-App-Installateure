@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import { beiPasswortRuecksetzung, startpasswortOffen } from '@/lib/auth/sitzung';
 import { istBenutzerkonto } from '@shared/benutzername';
 import { RequireAuth, RequireRole, RequireModul, RequireNav } from './guards';
+import { KONTOAUSZUG_ROLLEN } from './navigation';
 import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
 import ErrorBoundary from './ErrorBoundary';
 import Unterreiter from '@/components/Unterreiter';
@@ -641,7 +642,7 @@ function AppRoutes() {
         path="/invoices/kontoauszug"
         element={
           <RequireNav path="/invoices">
-            <RequireRole roles={['Buchhaltung', 'Geschäftsführung', 'Administrator']}>
+            <RequireRole roles={KONTOAUSZUG_ROLLEN}>
               <KontoauszugView />
             </RequireRole>
           </RequireNav>

@@ -111,6 +111,7 @@
     Raster ist darunter verdeckt; der Takt hält trotzdem die Höhen ruhig.
   */
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) > .karte-kopf { min-height: 72px; padding: 12px var(--blatt-rand); }
+  .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) > .karte-kopf:has(.karte-achse) { min-height: 60px; padding: 12px var(--blatt-rand); }
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) > .karte-kopf .titel-karte { font-size: 1.125rem; line-height: 1.5rem; }
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) > .karte-koerper { padding: 0 var(--blatt-rand) 24px; }
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) > .karte-fuss { padding: 12px var(--blatt-rand); min-height: 48px; }

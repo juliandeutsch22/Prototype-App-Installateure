@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useRef, type ReactElement, type ReactNode 
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { SeitenHilfeKnopf } from './SeitenHilfe';
 import { Modulskizze, Stempel, type SkizzenMotiv } from './Planlinie';
-import { UnterreiterAnmeldung, UnterreiterLeiste } from './unterreiterLeiste';
+import { BereichsKopf, UnterreiterAnmeldung, UnterreiterLeiste } from './unterreiterLeiste';
 import { gruppeVon } from '@/app/navigation';
 import { wortfugen } from '@/lib/wortfugen';
 import { mitListenAdresse } from '@/lib/listenAdresse';
@@ -158,6 +158,7 @@ export default function PageHeader({
   useKopfTitel(h1, satz, title);
   const gefugt = wortfugen(title);
   const leiste = useContext(UnterreiterLeiste);
+  const bereich = useContext(BereichsKopf);
   const anmelden = useContext(UnterreiterAnmeldung);
   // Vor dem Zeichnen: sonst stünde die Leiste einen Augenblick doppelt.
   useLayoutEffect(() => anmelden?.(), [anmelden]);
@@ -201,8 +202,15 @@ export default function PageHeader({
           </div>
         </div>
         {auskunft && <div className="seitenkopf-meta">{auskunft}</div>}
-        {subtitle && <div className={beschreibung ? 'seitenkopf-meta seitenkopf-meta-beschreibung' : 'seitenkopf-meta'}>{subtitle}</div>}
+        {/* Ein Satz, der die Seite nur beschreibt, steht in ihrer Hilfe (D1, E86; seit V11 auf jeder Breite). */}
+        {subtitle && !beschreibung && <div className="seitenkopf-meta">{subtitle}</div>}
       </div>
+      {/*
+        Die Reiter des Bereichs, gleich unter dem Titel: sie sagen, welche Seite
+        das ist — die Kennzahlen darunter gehören schon zu ihr. In einer Akte
+        (`zurueck`) keine, dort führt der Rückweg hinaus.
+      */}
+      {!zurueck && bereich?.reiter}
       {stand && (
         <>
           <div className="schriftfeld seitenkopf-stand">
@@ -236,6 +244,8 @@ function SkizzeDerSeite({ skizze }: { skizze?: SkizzenMotiv }) {
   Akte ihren Typ, ein Rückweg), steht die Gruppe aus dem Menü.
 */
 function OrtAusDemMenue() {
-  const gruppe = gruppeVon(useLocation().pathname);
+  const pfad = useLocation().pathname;
+  // Mit der Hülle der Name, den der Bereich für diese Rolle trägt („Zeit“ statt „Team“).
+  const gruppe = useContext(BereichsKopf)?.name ?? gruppeVon(pfad);
   return gruppe ? <p className="seitenkopf-ort">{gruppe}</p> : null;
 }

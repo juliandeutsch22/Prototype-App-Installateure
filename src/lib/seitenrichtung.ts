@@ -1,5 +1,8 @@
 import { aktiverMenuepunktFuer } from '@/app/navigation';
 
+/** Seiten, die in der Adresse unter einer Liste liegen und trotzdem neben ihr stehen. */
+const REITER_SEITEN = ['/invoices/kontoauszug'];
+
 /**
  * WOHIN EIN SEITENWECHSEL GEHT (Plan 15.11.2026, B12).
  *
@@ -24,6 +27,8 @@ export function seitenRichtung(von: string, nach: string, ersetzt = false): 'tie
     eine halbe Sekunde später als auf jeder anderen Seite.
   */
   if (ersetzt && nach.startsWith(`${von.replace(/\/$/, '')}/`)) return 'weiter';
+  // Zwei Reiter desselben Bereichs (V11): der Kontoauszug liegt unter den Rechnungen, ist aber keine Akte.
+  if (REITER_SEITEN.includes(von) || REITER_SEITEN.includes(nach)) return 'quer';
   const a = teile(von);
   const b = teile(nach);
   if (!a.length || !b.length || a[0] !== b[0] || a.length === b.length) return 'quer';

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
 import {
-  KONTO_ZEICHEN, navGroupsForRole, navForRole, OHNE_UEBERSCHRIFT, tabBarForRole, hinweisZahl, hinweisSumme, hinweisWort, zusatzrechte, aktiverMenuepunktFuer, type NavItem,
+  KONTO_ZEICHEN, navGroupsForRole, navForRole, tabBarForRole, hinweisZahl, hinweisSumme, hinweisWort, zusatzrechte, aktiverMenuepunktFuer, bereichDesPfads, SCHNELLWAHL_ROLLEN, reiterFuer, aktiverReiter, type BereichEintrag, type NavItem,
 } from './navigation';
 import Seitenposition from './Seitenposition';
 import FehlerInsBlickfeld from './FehlerInsBlickfeld';
@@ -35,6 +35,9 @@ import { KopfTitelKontext } from '@/components/KopfTitel';
 import { useDarstellung } from '@/lib/darstellung';
 import DarstellungsSchalter from '@/components/DarstellungsSchalter';
 import { SeilLot } from './NaviLot';
+import BereichsReiter from './BereichsReiter';
+import Schnellwahl from './Schnellwahl';
+import { BereichsKopf } from '@/components/unterreiterLeiste';
 import Ladebalken from '@/components/Ladebalken';
 import { datenSparen, imLeerlauf, vorladen } from '@/lib/ansichten';
 import { taktHalten } from '@/lib/takt';
@@ -56,7 +59,6 @@ import { rolleAnzeige } from '@/lib/rolleAnzeige';
  * den hellen Blättern (Mehr, Profil) `mehr-punkt`. Der aktive Eintrag trägt
  * Fläche UND Halbfett — Farbe allein trägt nie eine Information.
  */
-const naviPunkt = ({ isActive }: { isActive: boolean }) => (isActive ? 'navi-punkt-aktiv' : 'navi-punkt');
 const mehrPunkt = ({ isActive }: { isActive: boolean }) => (isActive ? 'mehr-punkt-aktiv' : 'mehr-punkt');
 
 /**
@@ -68,7 +70,7 @@ const mehrPunkt = ({ isActive }: { isActive: boolean }) => (isActive ? 'mehr-pun
  * Abzeichen weiss, wie es aussieht.
  */
 function ZeilenHinweis(
-  { item, posten, auf }: { item: NavItem; posten?: OffenePosten; auf: 'hell' | 'dunkel' },
+  { item, posten }: { item: NavItem; posten?: OffenePosten },
 ) {
   /*
     OB DIE ZAHL GROSS GENUG IST, ENTSCHEIDET DER `Zaehler` UND NICHT DIESE
@@ -84,40 +86,23 @@ function ZeilenHinweis(
   if (!item.hinweis) return null;
   const n = hinweisZahl(item, posten);
   return (
-    <span className={auf === 'dunkel' ? 'navi-zahl' : 'ml-auto flex items-center'}>
-      <Zaehler anzahl={n} was={hinweisWort(item.hinweis, n)} auf={auf} />
+    <span className="ml-auto flex items-center">
+      <Zaehler anzahl={n} was={hinweisWort(item.hinweis, n)} />
     </span>
   );
 }
 
-/*
-  DIE ZWEI LISTEN IM BLATT „MEHR“ (V10, 13.11.2026, style.md „Markenzeichen
-  und Navigation“). Welche Einträge es gibt, entscheidet weiter allein
-  `navigation.ts` (Rolle, Modul, Zusatzrecht); hier wird nur zugeordnet, in
-  welcher der beiden Listen ein Eintrag steht. Was Kunden, Belege und Leute
-  verwaltet, steht unter „Vertrieb & Verwaltung“, die tägliche Arbeit unter
-  „Planung & Arbeit“. Ein neuer Eintrag ohne Zuordnung landet bei der Arbeit —
-  er geht nie verloren.
-*/
-const VERTRIEB_VERWALTUNG = new Set([
-  '/eingaenge', '/quotes', '/customers', '/liegenschaften', '/wartungen', '/user-mgmt', '/accounting',
-]);
-const VERWALTUNGSGRUPPEN = new Set(['Geld', 'Einstellungen']);
-
-function mehrBloeckeBilden(eintraege: NavItem[]): { titel?: string; items: NavItem[] }[] {
-  const zuVerwaltung = (i: NavItem) => VERWALTUNGSGRUPPEN.has(i.group) || VERTRIEB_VERWALTUNG.has(i.path);
-  const arbeit = eintraege.filter((i) => !zuVerwaltung(i));
-  const verwaltung = eintraege.filter(zuVerwaltung);
-  /*
-    Steht in der zweiten Liste nur „Einstellungen“ (Monteur), wäre die
-    Überschrift „Vertrieb & Verwaltung“ eine Behauptung über Bereiche, die
-    diese Rolle gar nicht hat — dann steht die Zeile ohne Überschrift.
-  */
-  const nurEinstellungen = verwaltung.every((i) => i.group === 'Einstellungen');
-  return [
-    { titel: 'Planung & Arbeit', items: arbeit },
-    { titel: nurEinstellungen ? undefined : 'Vertrieb & Verwaltung', items: verwaltung },
-  ].filter((b) => b.items.length > 0);
+/**
+ * Die Zahl an einem Bereich: die Summe seiner Seiten. Trägt nur eine davon
+ * eine Zahl, heißt sie wie dort („offener Urlaubsantrag“) — sonst weiß, wer
+ * sie vorgelesen bekommt, nicht, was offen ist.
+ */
+function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten?: OffenePosten; auf?: 'hell' | 'dunkel' }) {
+  const mit = bereich.items.filter((i) => i.hinweis);
+  if (!mit.length) return null;
+  const n = hinweisSumme(mit, posten);
+  const was = mit.length === 1 ? hinweisWort(mit[0].hinweis!, n) : n === 1 ? 'offener Posten' : 'offene Posten';
+  return <Zaehler anzahl={n} was={was} auf={auf} />;
 }
 
 type SuchfensterArt = typeof import('./Suchfenster').default;
@@ -127,6 +112,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { user, company, signOut, einblick } = useAuth();
   const navigate = useNavigate();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [plusOffen, setPlusOffen] = useState(false);
   const [profilOpen, setProfilOpen] = useState(false);
   const [sucheOffen, setSucheOffen] = useState(false);
   const toast = useToastWennDa();
@@ -441,6 +427,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   const groups = navGroupsForRole(user.role, company?.modules, zusatzrechte(user, company));
   const { unten: primary, mehr } = tabBarForRole(user.role, company?.modules, zusatzrechte(user, company));
   const hasMore = mehr.length > 0;
+  // Das Plus steht dort, wo die Insel nur drei Bereiche trägt (Monteur).
+  const plusHier = SCHNELLWAHL_ROLLEN.includes(user.role);
   const mehrSumme = hinweisSumme(mehr, posten);
   /*
     ÜBER DEN ROUTER UND NICHT ÜBER `location` DES FENSTERS. Hier stand die
@@ -452,18 +440,21 @@ export default function Layout({ children }: { children: ReactNode }) {
   /* Ein Schein (`/worksheet…`) steht bei seiner Liste, obwohl er nicht unter ihrem Pfad liegt. */
   const auchAktiv = aktiverMenuepunktFuer(ort.pathname);
   /* Auch eine Unterseite oder Akte („/quotes/…“) liegt dort, wo ihre Liste liegt. */
-  const moreActive = mehr.some(
-    (i) => i.path === ort.pathname || (i.path !== '/' && ort.pathname.startsWith(`${i.path}/`)) || i.path === auchAktiv,
-  );
+  const moreActive = mehr.some((i) => i.group === bereichDesPfads(ort.pathname));
   /*
-    IM BLATT „MEHR“ NUR, WAS UNTEN NICHT SCHON STEHT (Analyse 03.10.2026,
-    Paket 1). Es zeigte alle Gruppen, also auch die vier Einträge der Leiste
-    darunter noch einmal — wer „Mehr“ öffnet, sucht genau das andere.
-    Gruppen und Reihenfolge bleiben die der Seitenleiste.
+    DER BEREICH, IN DEM MAN STEHT (Linie V11): in der Leiste ist er markiert,
+    im Seitenkopf stehen sein Name und seine Reiter. In einer Akte gibt es
+    keine Reiter — dort führt der Weg zurück.
   */
-  const mehrPfade = new Set(mehr.map((i) => i.path));
-  const mehrEintraege = groups.flatMap((g) => g.items.filter((i) => mehrPfade.has(i.path)));
-  const mehrBloecke = mehrBloeckeBilden(mehrEintraege);
+  const aktiverBereich = groups.find((b) => b.group === bereichDesPfads(ort.pathname));
+  const reiter = aktiverBereich ? reiterFuer(aktiverBereich, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, ort.search) : [];
+  const reiterHier = reiter.length > 1 ? aktiverReiter(reiter, ort.pathname, ort.search) : undefined;
+  const bereichsKopf = aktiverBereich && aktiverBereich.group !== 'Heute'
+    ? {
+      name: aktiverBereich.label,
+      reiter: reiterHier ? <BereichsReiter name={aktiverBereich.label} reiter={reiter} aktiv={reiterHier} posten={posten} /> : null,
+    }
+    : null;
 
   /*
     HIER STEHT DER BETRIEB, NICHT DAS PRODUKT. Die Seitenleiste ist der
@@ -484,17 +475,22 @@ export default function Layout({ children }: { children: ReactNode }) {
   const BrandMarkMobile = <BrandLogo ort="kopf" />;
   const BrandMarkSidebar = <BrandLogo ort="leiste" />;
 
-  const unterGruppen = groups.filter((g) => g.group !== 'Einstellungen');
-  const einstellungen = groups.find((g) => g.group === 'Einstellungen')?.items ?? [];
+  // Die sieben Bereiche der Arbeit; Nachrichten und Einstellungen unter einer Linie.
+  const arbeit = groups.filter((b) => b.group !== 'Nachrichten' && b.group !== 'Einstellungen');
+  const weitere = groups.filter((b) => !arbeit.includes(b));
 
-  const naviEintrag = (item: NavItem) => (
-    <NavLink key={item.path} to={item.path} end={item.path === '/'} className={({ isActive }) => naviPunkt({ isActive: isActive || item.path === auchAktiv })}>
-      <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={16} />
-      <span className="navi-text-lang">{item.label}</span>
-      <span className="navi-text-kurz" aria-hidden="true">{item.short}</span>
-      <ZeilenHinweis item={item} posten={posten} auf="dunkel" />
-    </NavLink>
-  );
+  const naviEintrag = (b: BereichEintrag) => {
+    const an = b.group === aktiverBereich?.group;
+    const zeichen = b.items.find((i) => i.path === b.path) ?? b.items[0];
+    return (
+      <Link key={b.group} to={b.path} className={an ? 'navi-punkt-aktiv' : 'navi-punkt'} aria-current={an ? 'page' : undefined}>
+        <NaviSymbol pfad={zeichen.zeichen ?? zeichen.path} ersatz={zeichen.icon} size={18} />
+        <span className="navi-text-lang">{b.label}</span>
+        <span className="navi-text-kurz" aria-hidden="true">{b.short}</span>
+        <span className="navi-zahl"><BereichZahl bereich={b} posten={posten} auf="dunkel" /></span>
+      </Link>
+    );
+  };
 
   return (
     <ZeitsitzungAnbieter>
@@ -564,64 +560,37 @@ export default function Layout({ children }: { children: ReactNode }) {
         {/* Das Lot am Seil markiert den aktiven Punkt (Planlinie B4, E38) — eines für die ganze Leiste; es rollt mit. */}
         <SeilLot />
         <nav className="flex flex-col gap-0.5" aria-label="Hauptnavigation">
-          {unterGruppen.map(({ group, items: groupItems }) => (
-            <div key={group} className="flex flex-col gap-0.5">
-              {!OHNE_UEBERSCHRIFT.has(group) && <p className="navi-gruppe">{group}</p>}
-              {groupItems.map(naviEintrag)}
-            </div>
-          ))}
+          {arbeit.map(naviEintrag)}
         </nav>
-          <nav className="navi-letzte" aria-label={einstellungen[0]?.label ?? 'Einstellungen'}>
-            {einstellungen.map(naviEintrag)}
+          <nav className="navi-letzte" aria-label="Weitere Bereiche">
+            {weitere.map(naviEintrag)}
           </nav>
         </div>
         <div className="navi-fuss">
-          {/* Am Tablet: die Initialen öffnen das Profil (Name, Abmelden …). */}
+          {/*
+            EIN KNOPF FÜR ALLES, WAS DIE PERSON BETRIFFT (Linie V11): „Problem
+            melden“, Darstellung, Abmelden und die Rechtstexte standen hier und
+            ein zweites Mal im Profil. Jetzt stehen sie dort, auf jedem Gerät
+            am selben Ort, und die Leiste gehört den Bereichen.
+          */}
           <button
             type="button"
-            className="navi-profil"
+            className="navi-konto"
             onClick={() => setProfilOpen(true)}
             aria-label={`Angemeldet als ${user.name}, ${rolleAnzeige(user.role, einblick)} — Profil öffnen`}
           >
             <Avatar name={user.name} size={36} />
+            <span className="navi-konto-text">
+              <span className="navi-konto-name">{user.name}</span>
+              <span className="navi-konto-rolle">{rolleAnzeige(user.role, einblick)}</span>
+            </span>
           </button>
-          <div className="navi-breit">
-            <div className="navi-person">
-              <Avatar name={user.name} />
-              <div className="min-w-0">
-                <p className="navi-person-name truncate">{user.name}</p>
-                <p className="navi-person-rolle truncate">{rolleAnzeige(user.role, einblick)}</p>
-              </div>
-            </div>
-            {/* Dieselbe Zeile wie die Menüpunkte darüber, nur ohne Symbol. */}
-            <ProblemMelden
-              ausloeser={(oeffnen) => (
-                <button type="button" className="navi-punkt w-full" onClick={oeffnen}>
-                  Problem melden
-                </button>
-              )}
-            />
-            {/* Mit seinem Wort wie im Profil (D1-B13): allein sagte der Schalter nicht, was er schaltet. */}
-            <label className="navi-punkt navi-schalter">
-              <span className="flex-1">Dunkle Darstellung</span>
-              <DarstellungsSchalter darstellung={darstellung} onChange={setDarstellung} />
-            </label>
-            <button type="button" className="navi-punkt w-full" onClick={() => void abmelden()}>
-              Abmelden
-            </button>
-
-            {/*
-              DIE PRODUKTMARKE, KLEIN UND UNTERGEORDNET. Nicht aus Eitelkeit:
-              wenn ein Monteur anruft und sagt „die App tut nicht", ist
-              „Senklot" das Wort, mit dem er sucht und mit dem das Büro den
-              Support anspricht. Ganz unten, gedämpft, hinter dem Abmelden —
-              dort konkurriert sie mit nichts, und der Betrieb bleibt oben.
-            */}
-            <p className="mt-4 px-2.5 text-navi-text">
-              <ProduktMarke hoehe={20} hell />
-            </p>
-            <RechtLinks className="mt-2 px-2.5 text-xs text-navi-text" />
-          </div>
+          {/*
+            DIE PRODUKTMARKE, KLEIN UND UNTERGEORDNET: wenn ein Monteur anruft
+            und sagt „die App tut nicht", ist „Senklot" das Wort, mit dem das
+            Büro den Support anspricht. Der Betrieb bleibt oben.
+          */}
+          <p className="navi-marke"><ProduktMarke hoehe={18} hell /></p>
         </div>
       </aside>
 
@@ -673,7 +642,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         */}
         <RechtstextHinweis />
         <SeitenHilfeProvider>
-          <div ref={seite} className="inhalt">{children}</div>
+          <BereichsKopf.Provider value={bereichsKopf}>
+            <div ref={seite} className="inhalt">{children}</div>
+          </BereichsKopf.Provider>
         </SeitenHilfeProvider>
         {/*
           Ab dem Tablet: der laufende Arbeitstag unten im Inhalt (am Telefon
@@ -689,33 +660,33 @@ export default function Layout({ children }: { children: ReactNode }) {
       <TimerLeiste ort="telefon" ref={timerLeiste} />
 
       {/*
-        UNTERE LEISTE AM HANDY (Linie „Lot“): hell, vier Ziele je Rolle und
-        „Mehr“. Der aktive Eintrag in Petrol UND halbfett; am Symbol hängt der
-        Zähler, weil die Beschriftung darunter als Erstes gekürzt wird.
+        FUSSINSEL AM HANDY: die Bereiche der Rolle und „Mehr“. Der aktive trägt
+        Lot, Fläche und kräftige Schrift; am Symbol hängt der Zähler, weil die
+        Beschriftung darunter als Erstes gekürzt wird.
       */}
       <nav ref={reiterleiste} className="unten" aria-label="Hauptnavigation">
-        {primary.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            className={({ isActive }) => (isActive || item.path === auchAktiv ? 'unten-punkt-aktiv' : 'unten-punkt')}
-          >
-            <span className="unten-lot" aria-hidden="true" />
-            <span className="unten-symbol">
-              <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={22} />
-              {item.hinweis && (
-                <span className="unten-zahl">
-                  <Zaehler
-                    anzahl={hinweisZahl(item, posten)}
-                    was={hinweisWort(item.hinweis, hinweisZahl(item, posten))}
-                  />
-                </span>
+        {primary.map((b, i) => {
+          const an = b.group === aktiverBereich?.group;
+          const zeichen = b.items.find((i) => i.path === b.path) ?? b.items[0];
+          return (
+            <Fragment key={b.group}>
+              {/* In der Mitte der Insel, auch für Tastatur und Vorlesen. */}
+              {plusHier && i === 2 && (
+                <button type="button" className="unten-plus" aria-label="Neu anlegen" title="Neu anlegen" onClick={() => setPlusOffen(true)}>
+                  <span className="unten-plus-flaeche"><Icon name="plus" size={24} aria-hidden /></span>
+                </button>
               )}
-            </span>
-            <span className="unten-text">{item.short}</span>
-          </NavLink>
-        ))}
+              <Link to={b.path} className={an ? 'unten-punkt-aktiv' : 'unten-punkt'} aria-current={an ? 'page' : undefined}>
+                <span className="unten-lot" aria-hidden="true" />
+                <span className="unten-symbol">
+                  <NaviSymbol pfad={zeichen.zeichen ?? zeichen.path} ersatz={zeichen.icon} size={22} />
+                  <span className="unten-zahl"><BereichZahl bereich={b} posten={posten} /></span>
+                </span>
+                <span className="unten-text">{b.short}</span>
+              </Link>
+            </Fragment>
+          );
+        })}
         {hasMore && (
           <button
             type="button"
@@ -733,6 +704,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             }
             className={moreActive ? 'unten-punkt-aktiv' : 'unten-punkt'}
           >
+            <span className="unten-lot" aria-hidden="true" />
             <span className="unten-symbol">
               <Icon name="more" size={22} />
               {/* Die Summe dessen, was der Knopf verdeckt. */}
@@ -748,43 +720,34 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
       </nav>
 
+      {plusHier && <Schnellwahl offen={plusOffen} onSchliessen={() => setPlusOffen(false)} />}
+
       {/* „Mehr"-Blatt (Handy) */}
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} label="Weitere Bereiche">
-        <nav className="flex flex-col" aria-label="Weitere Bereiche">
-          {mehrBloecke.map(({ titel, items: blockItems }, index) => (
-            /*
-              ZWEI KOMPAKTE LISTEN STATT EINER WAND (V10, 13.11.2026): die
-              Einträge stehen als Zeilen unter einer Linie, gruppiert nach
-              „Planung & Arbeit“ und „Vertrieb & Verwaltung“. Ein Block ohne
-              Überschrift (nur „Einstellungen“, etwa beim Monteur) bekommt
-              die Linie darüber (E72, N5) — sonst läse er sich als letzter
-              Punkt der Liste davor.
-            */
-            <div
-              key={titel ?? 'ohne'}
-              className={!titel && index > 0 ? 'mt-3 border-t border-line pt-3' : undefined}
-              role={titel ? 'group' : undefined}
-              aria-label={titel}
+        {/* Die Suche zuoberst: wer hier landet, sucht etwas, das nicht unten steht. */}
+        <button type="button" className="mehr-suche" onClick={() => { setMoreOpen(false); setSucheOffen(true); }}>
+          <Icon name="lupe" size={20} aria-hidden="true" />
+          Kunde, Baustelle, Rechnung …
+        </button>
+        {/*
+          WAS UNTEN SCHON EIN BEREICH IST, STEHT HIER NICHT NOCH EINMAL: seine
+          Seiten sind dort Reiter. Der Rest steht als eine ruhige Liste, jede
+          Seite mit einem Tipp erreichbar.
+        */}
+        <nav className="mehr-liste" aria-label="Weitere Bereiche">
+          {mehr.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              onClick={() => setMoreOpen(false)}
+              className={({ isActive }) => mehrPunkt({ isActive: isActive || item.path === auchAktiv })}
             >
-              {titel && <p className="mehr-gruppe" aria-hidden="true">{titel}</p>}
-              <div className="mehr-liste">
-                {blockItems.map((item) => (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    end={item.path === '/'}
-                    onClick={() => setMoreOpen(false)}
-                    className={({ isActive }) => mehrPunkt({ isActive: isActive || item.path === auchAktiv })}
-                  >
-                    <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={20} />
-                    <span className="truncate">{item.label}</span>
-                    <ZeilenHinweis item={item} posten={posten} auf="hell" />
-                    {/* Ohne Zahl schiebt der Pfeil sich selbst nach rechts; mit Zahl steht er gleich daneben. */}
-                    <Icon name="weiter" size={16} className={`mehr-pfeil ${item.hinweis ? '' : 'ml-auto'}`} />
-                  </NavLink>
-                ))}
-              </div>
-            </div>
+              <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={20} />
+              <span className="truncate">{item.label}</span>
+              <ZeilenHinweis item={item} posten={posten} />
+              {/* Ohne Zahl schiebt der Pfeil sich selbst nach rechts; mit Zahl steht er gleich daneben. */}
+              <Icon name="weiter" size={16} className={`mehr-pfeil ${item.hinweis ? '' : 'ml-auto'}`} />
+            </NavLink>
           ))}
         </nav>
       </BottomSheet>

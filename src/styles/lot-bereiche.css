@@ -1,0 +1,106 @@
+/* Das Senkblei als Form — eines für Leiste, Schritte, Weg und Messlatte. */
+:root { --blei-form: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M3.925 0H5.075A1.05 1.05 0 0 1 5.075 2.1H3.925A1.05 1.05 0 0 1 3.925 0Z M0.3 4.77C0.3 3.79 0.98 3 1.82 3H7.18C8.02 3 8.7 3.79 8.7 4.77C8.7 6.5 7.68 9.26 5.52 13.35C5.08 14.18 3.92 14.18 3.48 13.35C1.32 9.26 0.3 6.5 0.3 4.77Z' fill='black'/%3E%3C/svg%3E"); }
+
+@layer components {
+  /*
+    DIE BEREICHE (Linie V11, 24.12.2026): sieben Punkte in der Leiste statt
+    einundzwanzig, die Seiten eines Bereichs als Reiter unter dem Titel.
+    Dieselbe Gestalt wie `Unterreiter` — eine Reiterzeile sieht überall gleich
+    aus, egal ob sie einen Bereich oder die Einstellungen teilt.
+  */
+  .bereichs-reiter { display: flex; gap: 0 1.5rem; overflow-x: auto; box-shadow: inset 0 -1px 0 0 var(--border); }
+  .bereichs-reiter > a { flex: none; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 3rem; padding: 0.5rem 0; border-bottom: 2px solid transparent; font-size: var(--groesse-inhalt); color: var(--text-muted); text-decoration: none; white-space: nowrap; }
+  .bereichs-reiter > a:hover { color: var(--text); }
+  .bereichs-reiter > a.bereichs-reiter-an { color: var(--text); font-weight: 500; border-bottom-color: var(--accent-deep); }
+  @media (max-width: 759px) { .plankopf > .bereichs-reiter { margin-top: 0.75rem; } }
+  .zahl-ruhig { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-muted); }
+
+  /* Die Zahl am Schreibtisch: Ziffer am Zeilenende, ohne Fläche. */
+  @media (min-width: 1200px) { .navi-zahl > .zahl-dunkel { padding: 0; background: none; color: inherit; font-family: var(--schrift-mono); font-size: var(--groesse-begleit); font-weight: 400; } }
+
+  /* Nachrichten und Einstellungen: unter einer Linie, gleich nach den Bereichen der Arbeit. */
+  .navi-letzte { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); }
+
+  /* Die Person am Fuß der Leiste: ein Knopf für alles, was sie betrifft. */
+  .navi-konto { display: flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 3rem; padding: 0.375rem 0.25rem; border: 0; border-radius: var(--radius); background: none; color: var(--navi-text); text-align: left; cursor: pointer; }
+  .navi-konto:hover { background: var(--navi-tief); color: #ffffff; }
+  .navi-konto-text { display: none; }
+  .navi-konto-name { font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: 500; color: #ffffff; }
+  .navi-konto-rolle { font-size: var(--groesse-begleit); line-height: 1.125rem; }
+  .navi-konto-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navi-marke { display: none; }
+  @media (min-width: 1200px) {
+    .navi-konto { justify-content: flex-start; }
+    .navi-konto-text { display: flex; flex-direction: column; min-width: 0; }
+    .navi-marke { display: block; margin: 0.625rem 0.25rem 0; color: var(--navi-text); }
+  }
+
+  /*
+    DAS PLUS IN DER MITTE DER INSEL: der einzige gefüllte Knopf dort, 48 px,
+    mit der Rundung der Auswahlfläche.
+  */
+  .unten-plus { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 3.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
+  .unten-plus-flaeche { display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: 18px; background: var(--brand); color: var(--brand-fg); transition: transform var(--motion-press) var(--ease-response); }
+  .unten-plus:active > .unten-plus-flaeche { transform: scale(0.94); }
+
+  .schnellwahl-titel { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; color: var(--ink-deep); }
+  .schnellwahl-fuer { margin: 0.125rem 0 0.5rem; color: var(--text-muted); font-size: var(--groesse-inhalt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .schnellwahl-weg { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; padding: 0.625rem 0.25rem; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--motion-press) var(--ease-response); }
+  .schnellwahl-weg > svg:first-child { flex: none; color: var(--accent-deep); }
+  .schnellwahl-weg:hover, .schnellwahl-weg:active { background: var(--hover-flaeche); }
+  .schnellwahl-text { flex: 1; min-width: 0; }
+  .schnellwahl-wort { display: block; font-size: 1rem; line-height: 1.5rem; }
+  .schnellwahl-unter { display: block; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .unten-plus-flaeche { transition: none; } .unten-plus:active > .unten-plus-flaeche { transform: none; } }
+
+  /*
+    DER KOPF EINES BLATTS (V11): Achskreis, Titel, Linie bis zum Rand — die
+    Handschrift des Plans, an einer Stelle für jedes Blatt (`Card`). Ein Blatt,
+    das selbst in Abschnitte gegliedert ist, behält den größeren Titel.
+  */
+  .karte-achse { display: flex; flex: 1 1 auto; align-items: center; gap: 0.625rem; min-width: 0; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
+  .karte-achse-titel { min-width: 0; }
+  .karte-achse .karte-klappe-knopf { justify-content: flex-start; gap: 0.625rem; letter-spacing: inherit; text-transform: inherit; }
+  .karte-achse > .info-knopf { letter-spacing: 0; text-transform: none; }
+
+  /*
+    DIE MESSLATTE: wie weit eine Menge gegen ihre Grenze ist, ohne Worte —
+    die Zahlen stehen daneben. In Karten und Zeilen, wo die bemaßte Maßlinie
+    zu viel sagte. Das Blei (`data-lot`) hängt am heutigen Stand; darüber
+    hinaus ist die ganze Strecke rot.
+  */
+  .messlatte { position: relative; display: block; height: 9px; min-width: 4rem; }
+  .messlatte[data-lot] { margin-top: 0.875rem; }
+  .messlatte::before, .messlatte::after { content: ''; position: absolute; top: 0; width: 1px; height: 9px; background: var(--border-strong); }
+  .messlatte::before { left: 0; }
+  .messlatte::after { right: 0; }
+  .messlatte > .messlatte-grund { position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: var(--border-strong); }
+  .messlatte > .messlatte-strecke { position: absolute; left: 0; top: 3px; height: 3px; background: var(--accent-deep); }
+  .messlatte[data-stufe='rot'] > .messlatte-strecke { background: var(--danger); }
+  .messlatte > .messlatte-blei { position: absolute; top: -12px; width: 9px; height: 14px; margin-left: -4.5px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
+  .messlatte[data-stufe='rot'] > .messlatte-blei { background: var(--danger); }
+
+  /*
+    DER WEG EINES AUFTRAGS: Angebot, Baustelle, Rechnung, Bezahlt. Erledigtes
+    trägt den Haken, am jetzigen Stand hängt das Blei, was noch kommt, ist ein
+    leerer Kreis. Bis dorthin ist die Linie Petrol.
+  */
+  .weg { display: flex; list-style: none; margin: 0; padding: 0; }
+  .weg-schritt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.375rem; text-align: center; color: var(--text-muted); }
+  .weg-schritt + .weg-schritt::before { content: ''; position: absolute; top: 0.625rem; right: calc(50% + 1rem); left: calc(-50% + 1rem); height: 1px; background: var(--border-strong); }
+  .weg-schritt[data-stand='erledigt'] + .weg-schritt:not([data-stand='offen'])::before { top: calc(0.625rem - 0.5px); height: 2px; background: var(--accent-deep); }
+  .weg-zeichen { display: flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--surface); }
+  .weg-schritt[data-stand='erledigt'] > .weg-zeichen { border-color: var(--accent-deep); background: var(--accent-deep); }
+  .weg-schritt[data-stand='jetzt'] > .weg-zeichen { width: 13px; height: 1.25rem; border: 0; border-radius: 0; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
+  .weg-name { max-width: 100%; overflow-wrap: anywhere; font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  .weg-schritt[data-stand='jetzt'] > .weg-name { color: var(--ink-deep); font-weight: 500; }
+  .weg-schritt[data-stand='erledigt'] > .weg-name { color: var(--text); }
+  .weg-zusatz { font-size: var(--groesse-klein); line-height: 1rem; }
+  a.weg-name { text-decoration: none; }
+  a.weg-name::after { content: ''; position: absolute; inset: -0.5rem 0; }
+  a.weg-name:hover { color: var(--accent-deep); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* „Mehr“: die Suche zuoberst, in der Gestalt eines Felds. */
+  .mehr-suche { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 3rem; margin-bottom: 0.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); font-size: var(--groesse-inhalt); text-align: left; cursor: pointer; }
+  .mehr-suche:hover { color: var(--text); }
+}
