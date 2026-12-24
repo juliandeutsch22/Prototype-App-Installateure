@@ -53,6 +53,17 @@ export function neuFuerMenue(
     .map((z) => ({ label: z.text, onSelect: () => oeffnen(neuFuerAdresse(z.pfad, v)) }));
 }
 
+/**
+ * DER NÄCHSTE SCHRITT EINER AKTE (V11, E101): die Baustelle, sonst das Erste,
+ * was die Rolle anlegen darf (die Verwaltung erfasst Eingänge). Er steht als
+ * Hauptaktion im Kopf, der Rest bleibt im „⋯“ — vorher war dort „Bearbeiten“
+ * gefüllt, das Seltenste an einer Akte.
+ */
+export function naechsterSchritt(menue: RowMenuItem[]): { haupt?: RowMenuItem; rest: RowMenuItem[] } {
+  const haupt = menue.find((i) => i.label === 'Neue Baustelle') ?? menue[0];
+  return { haupt, rest: menue.filter((i) => i !== haupt) };
+}
+
 /** Die Vorbelegung aus der Adresse — `null`, wenn keine angefragt ist. */
 export function neuFuerLesen(p: URLSearchParams): NeuFuer | null {
   if (p.get('neu') !== 'fuer') return null;

@@ -88,6 +88,14 @@ describe('Die Liste', () => {
     await waitFor(() => expect(listLiegenschaften).toHaveBeenLastCalledWith('perl', { suche: 'Huber', nurAktive: false }));
   });
 
+  it('der Kopf des Blatts wiederholt die Auswahl nicht (V11)', async () => {
+    // Gegenprobe: vorher hieß er „Aktive Liegenschaften“ — direkt über dem Umschalter „Aktiv“.
+    zeige();
+    await screen.findByText('Haus 1');
+    expect(screen.queryByRole('heading', { name: /^(Aktive|Alle) Liegenschaften/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Aktiv' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('„Weitere anzeigen“ holt die nächste Seite ab der letzten Zeile', async () => {
     const nutzerEv = userEvent.setup();
     seiten = [[l(1)], [l(3)]];

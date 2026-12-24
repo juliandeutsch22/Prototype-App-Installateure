@@ -36,7 +36,7 @@ import {
   listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto,
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
-import { istUeberfaellig, mahnbar, offenerRuecklass, zahlstand } from './zahlstand';
+import { istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
 import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
 import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
@@ -106,6 +106,8 @@ import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, R
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Metric, { MetricRow } from '@/components/Metric';
+import RollZahl from '@/components/RollZahl';
+import { useAmHandy } from '@/lib/breiten';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import WachsendesTextfeld from '@/components/WachsendesTextfeld';
@@ -136,7 +138,7 @@ import { mahnungPdfBlob, mahnungPdfLaden, rechnungPdfBlob, rechnungPdfLaden } fr
 const BelegMailDialog = lazy(() => import('@/features/belegMail/BelegMailDialog'));
 const BankgarantieDialog = lazy(() => import('./BankgarantieDialog'));
 import {
-  anzahlText,
+  listenKopf,
   BEREICHE,
   FILTERSTATI,
   GekuerzteListe,
@@ -209,13 +211,14 @@ function aufzaehlung(teile: string[]): string {
 
 export default function InvoicesView() {
   const { user, company, einblick } = useAuth();
+  const amHandy = useAmHandy();
   const navigate = useNavigate();
   /*
     DIE PROJEKTLEITUNG LIEST NUR (Freigabe „Rechnungen seiner Baustellen
     lesen“, M38; Runde 3, Selbst prüfen). Sie kommt nur mit der Freigabe
     hierher, und die Datenbank zeigt ihr nur die Rechnungen ihrer Baustellen.
     Anlegen, Zahlung, Mahnen, Storno und Export standen trotzdem da und
-    scheiterten erst beim Schreiben; „nicht verrechnete Leistung“ hätte ohne
+    scheiterten erst beim Schreiben; „Zu verrechnen“ hätte ohne
     Zugriff auf die Abdeckung jeden Schein als offen gemeldet. Deshalb sieht
     sie die Liste, die Kennzahlen ihrer Rechnungen, Ansicht und PDF — sonst
     nichts.
@@ -306,7 +309,7 @@ export default function InvoicesView() {
     SIND DIE GRUNDLAGEN DA? (Analyse 10.10.2026) Bis hierher rechneten
     Kennzahlen und Karten aus leeren Listen, solange diese noch luden:
     „€ 0,00 offen“, dann eine Teilsumme, dann die richtige; und Mahnlauf und
-    „nicht verrechnete Leistung“ schoben sich nachträglich über die Liste.
+    „Zu verrechnen“ schoben sich nachträglich über die Liste.
     Jede Abfrage meldet hier, dass sie fertig ist — mit Antwort ODER Fehler.
   */
   const [offeneGeladen, setOffeneGeladen] = useState(false);
@@ -551,7 +554,7 @@ export default function InvoicesView() {
   */
   const [rechnungSuche, setRechnungSuche] = useState(() => suchparameter.get('suche') ?? '');
   /*
-    „Nicht verrechnete Leistung“ und „Mahnlauf“ beginnen zugeklappt (E98,
+    „Zu verrechnen“ und „Zu mahnen“ beginnen zugeklappt (E98,
     `arbeitKlappe.ts`); ein Weg von außen mit `?zeige=…` öffnet genau seine
     Karte — wer auf der Startseite „Baustellen mit Stunden nicht verrechnet“
     antippt, will die Liste sehen, nicht ihren Titel.
@@ -1259,18 +1262,24 @@ export default function InvoicesView() {
     let offen = 0;
     let ueberfaellig = 0;
     let bezahlt = 0;
+    let offenAnzahl = 0;
+    let ueberAnzahl = 0;
     const heute = todayStr();
     const unbezahlt = new Map(offeneRechnungen.map((i) => [i.id, i]));
     for (const i of invoices) unbezahlt.set(i.id, i);
     for (const i of unbezahlt.values()) {
       const stand = zahlstand(i);
+      // Dieselbe Menge wie die Liste darunter: eine alte „Bezahlt“ ohne erfassten Betrag hat rechnerisch Rest, offen ist sie nicht.
+      if (!imArbeitsstand(i) || stand.rest <= 0) continue;
+      offenAnzahl += 1;
       // Nach dem ZIEL, nicht nach dem Stand — siehe `istUeberfaellig`. Ein
       // Rücklass, der noch nicht fällig ist, zählt als offen, nicht als überfällig.
       if (istUeberfaellig(i, heute)) {
         const faellig = mahnbar(i, heute).rest;
+        ueberAnzahl += 1;
         ueberfaellig += faellig;
         offen += stand.rest - faellig;
-      } else if (i.paymentStatus !== 'Storniert') offen += stand.rest;
+      } else offen += stand.rest;
     }
     for (const i of invoices) {
       const stand = zahlstand(i);
@@ -1282,7 +1291,7 @@ export default function InvoicesView() {
       */
       bezahlt += stand.bezahlt - stand.guthaben;
     }
-    return { offen: cent(offen), ueberfaellig: cent(ueberfaellig), bezahlt: cent(bezahlt) };
+    return { offen: cent(offen), ueberfaellig: cent(ueberfaellig), gesamt: cent(offen + ueberfaellig), bezahlt: cent(bezahlt), offenAnzahl, ueberAnzahl };
   }, [invoices, offeneRechnungen]);
 
   /*
@@ -2992,7 +3001,7 @@ export default function InvoicesView() {
     sonst stünde „Mahnen“ an einer Zeile, die im Mahnlauf fehlt.
   */
   const zuMahnen = useMemo(
-    () => new Map(nurLesen ? [] : lauf.zeilen.map((z) => [z.rechnung.id, z.tageUeberfaellig])),
+    () => new Set(nurLesen ? [] : lauf.zeilen.map((z) => z.rechnung.id)),
     [lauf, nurLesen],
   );
 
@@ -3427,6 +3436,8 @@ export default function InvoicesView() {
 
   const rechnungNotizen = (inv: (typeof visible)[number]) => {
     const stand = zahlstand(inv);
+    // Am Handy sagt der Zustand, seit wann oder bis wann (V11) — die Daten dazu stehen einen Tipp weiter im Fenster.
+    const daten = imArbeitsstand(inv) ? 'rechnung-angabe rechnung-daten' : 'rechnung-angabe';
     return (
       <>
         {/*
@@ -3439,7 +3450,7 @@ export default function InvoicesView() {
           Mit Maßlinie bleibt sie im Text: für beides ist die Zeile bei
           1.200 px zu schmal, die Rechnungsnummer wurde abgeschnitten.
         */}
-        <span className="rechnung-angabe">
+        <span className={daten}>
           <span className="whitespace-nowrap">{datumAT(inv.invoiceDate)}</span>
           <span className={teilweiseBezahlt(stand) ? undefined : 'rechnung-faellig-im-text'}> · <span className="whitespace-nowrap">fällig {datumAT(inv.dueDate)}</span></span>
         </span>
@@ -3504,22 +3515,27 @@ export default function InvoicesView() {
   /*
     DER ZUSTAND DER ZEILE, am Schreibtisch mit der Fälligkeit als Spalte davor.
 
-    „ÜBERFÄLLIG“ STEHT NEBEN „TEILBEZAHLT“: das Abzeichen sagt nicht, dass der
-    Rest schon fällig war. Eine Warnung steht nie im grauen Text (Punktregel),
-    dort las sie sich wie eine Angabe unter mehreren.
+    EIN ZUSTAND, EINE DARSTELLUNG (V11): „▲ Überfällig“ in Rot, sobald das
+    Ziel vorbei ist — gleich, ob der gespeicherte Stand noch „Offen“ heißt
+    oder schon ein Teil bezahlt ist. Vorher stand dasselbe einmal rot und
+    einmal als „Offen“ mit einer Warnung daneben. Dass ein Teil bezahlt ist,
+    sagt die Maßlinie am Betrag.
+
+    AM HANDY KÜRZER: „▲ seit 36 Tagen“ bzw. „fällig am“ — das Wort steht dort
+    schon über der Gruppe; vorgelesen wird es immer.
   */
   const rechnungZustand = (inv: (typeof visible)[number]) => {
-    const stand = zahlstand(inv);
-    // Auch „Offen“, solange der Stand noch nicht nachgezogen ist: die Zeile steht schon unter „Überfällig“ (V11).
-    const restUeberfaellig = inv.paymentStatus !== 'Überfällig' && istUeberfaellig(inv, todayStr());
+    const teil = teilweiseBezahlt(zahlstand(inv));
+    const tage = tageUeberfaellig(inv, todayStr());
+    const laeuft = tage === null && (inv.paymentStatus === 'Offen' || inv.paymentStatus === 'Teilbezahlt');
     return (
       <>
-        {!teilweiseBezahlt(stand) && <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>}
-        <span className="rechnung-status">
-          <StatusBadge status={inv.paymentStatus} />
-          {restUeberfaellig && <Warnung>überfällig</Warnung>}
+        {!teil && <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>}
+        <span className={tage !== null || (laeuft && !teil) ? 'rechnung-status rechnung-status-kurz' : 'rechnung-status'}>
+          <StatusBadge status={zahlstandWort(inv, todayStr())} />
           {/* Wie lange schon, entscheidet, ob heute gemahnt oder angerufen wird (V11). */}
-          {!!zuMahnen.get(inv.id) && <span className="rechnung-seit">seit {tageWortDativ(zuMahnen.get(inv.id)!)}</span>}
+          {!!tage && <span className="rechnung-seit">seit {tageWortDativ(tage)}</span>}
+          {laeuft && <span className="rechnung-bis">fällig {datumAT(inv.dueDate)}</span>}
         </span>
       </>
     );
@@ -3818,27 +3834,34 @@ export default function InvoicesView() {
             */}
             {forderungenOhneGrundlage ? (
               <>
+                <Metric label="Offen gesamt" value="nicht geladen" tone="warning" />
                 <Metric label="Überfällig" value="nicht geladen" tone="warning" />
-                <Metric label="Offen" value="nicht geladen" tone="warning" />
               </>
             ) : (
               <>
                 {/*
-                  ÜBERFÄLLIG ZUERST (V11): dort steht heute eine Entscheidung an.
-                  Die Messlatte misst sie an allem, was offen ist — die beiden
-                  Zahlen schließen einander aus, und nebeneinander las sich
-                  „Offen“ wie die Summe.
+                  ERST DAS GANZE, DARAN DAS ÜBERFÄLLIGE (V11). „Offen“ hieß
+                  hier nur, was noch nicht fällig war — im Reiter und in der
+                  Liste darunter aber alles Unbezahlte. Jetzt ist es überall
+                  alles, die Messlatte zeigt den überfälligen Teil davon. Am
+                  Handy steht beides in einem Feld, die eigene Zahl daneben
+                  wäre doppelt.
                 */}
-                <Metric label="Überfällig" tone={stats.ueberfaellig > 0 ? 'danger' : 'default'} bereit={zahlenBereit}
+                <Metric label="Offen gesamt" to="/invoices?ansicht=offen" bereit={zahlenBereit}
+                  // Am Handy trägt er das Feld allein: so groß wie die Kennwerte der Nachkalkulation.
+                  value={amHandy && stats.gesamt > 0 ? <span className="nachkalk-db"><RollZahl wert={euro(stats.gesamt)} /></span> : euro(stats.gesamt)}
+                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : (
+                    <span className="rechnungen-offen">
+                      {stats.ueberfaellig > 0 && <Messlatte ist={stats.ueberfaellig} soll={stats.gesamt} name={null} stufe="rot" />}
+                      {stats.ueberfaellig > 0 && (stats.offen > 0
+                        ? <><span className="rechnungen-offen-rot">{euro(stats.ueberfaellig)} überfällig</span><span className="rechnungen-offen-rest">{euro(stats.offen)} noch nicht fällig</span></>
+                        : <span className="rechnungen-offen-alles">alles überfällig</span>)}
+                      <span className="rechnungen-offen-anzahl">{rechnungenWort(stats.offenAnzahl)}</span>
+                    </span>
+                  )} />
+                <Metric label="Überfällig" tone={stats.ueberfaellig > 0 ? 'danger' : 'default'} bereit={zahlenBereit} nurBreit={!forderungenFehler}
                   value={euro(stats.ueberfaellig)} to={`/invoices?status=${encodeURIComponent('Überfällig')}`}
-                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : stats.ueberfaellig > 0 && stats.offen > 0 ? (
-                    <>
-                      <Messlatte ist={stats.ueberfaellig} soll={cent(stats.offen + stats.ueberfaellig)} name={null} stufe="rot" />
-                      von {euro(cent(stats.offen + stats.ueberfaellig))} gesamt
-                    </>
-                  ) : undefined} />
-                <Metric label="Offen" value={euro(stats.offen)} to="/invoices?ansicht=offen" bereit={zahlenBereit}
-                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : stats.ueberfaellig > 0 ? 'noch nicht überfällig' : undefined} />
+                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : stats.ueberAnzahl > 0 ? rechnungenWort(stats.ueberAnzahl) : undefined} />
               </>
             )}
             {bezahltImMonat === null && (nurLesen || bezahltGeladen) && listeFehler ? (
@@ -3906,7 +3929,7 @@ export default function InvoicesView() {
         EINE ZEILE STATT ZWEIER LÜGEN.
 
         Kamen die offenen Forderungen nicht, dürfen Mahnlauf und
-        „nicht verrechnete Leistung" nicht so tun, als hätten sie gerechnet:
+        „Zu verrechnen“ nicht so tun, als hätten sie gerechnet:
         der eine verschwände als „nichts zu mahnen", die andere meldete
         Scheine, die längst auf einer offenen Rechnung stehen.
 
@@ -3916,7 +3939,7 @@ export default function InvoicesView() {
       {basisBereit && (<>
       {!nurLesen && forderungenFehler && (
         <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>
-          Mahnlauf und „nicht verrechnete Leistung“ sind deshalb unvollständig — was hier fehlt,
+          „Zu mahnen“ und „Zu verrechnen“ sind deshalb unvollständig — was hier fehlt,
           heißt nicht, dass es nichts zu tun gibt.
         </p>}>
           <p>
@@ -3930,7 +3953,7 @@ export default function InvoicesView() {
       )}
 
       {!forderungenFehler && abdeckungFehler && (
-        <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>„Nicht verrechnete Leistung“ wird deshalb nicht angezeigt. Bitte die Seite neu laden.</p>}>
+        <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>„Zu verrechnen“ wird deshalb nicht angezeigt. Bitte die Seite neu laden.</p>}>
           <p>
             <strong>Welche Handwerksscheine schon verrechnet sind, konnte nicht geladen werden.</strong>
           </p>
@@ -3941,7 +3964,7 @@ export default function InvoicesView() {
         <Hinweiszeile stufe="warn" role="status">
           <p>
             <strong>Die unverrechneten Stunden konnten nicht geladen werden.</strong>{' '}
-            „Nicht verrechnete Leistung“ zeigt deshalb nur die Handwerksscheine. Bitte die Seite neu laden.
+            „Zu verrechnen“ zeigt deshalb nur die Handwerksscheine. Bitte die Seite neu laden.
           </p>
         </Hinweiszeile>
       )}
@@ -3967,7 +3990,7 @@ export default function InvoicesView() {
         <Card
           id="nicht-verrechnet"
           className={arbeitOffen.unverrechnet ? undefined : 'arbeit-zu'}
-          title="Nicht verrechnete Leistung" anzahl={nichtVerrechnet.length}
+          title="Zu verrechnen" anzahl={nichtVerrechnet.length}
           hint={
             'Baustellen mit unterschriebenen Handwerksscheinen, die auf keiner gültigen Rechnung ' +
             'stehen, oder mit gebuchten, noch nicht verrechneten Stunden (Regie) — je Baustelle ' +
@@ -5570,10 +5593,11 @@ export default function InvoicesView() {
       {basisBereit ? (
       <Card
         id="rechnungsliste"
-        className="rechnungsliste"
+        // Im Arbeitsstand sagen Reiter und Gruppen darunter dasselbe wie der Kopf — er bleibt für die Vorlesehilfe.
+        className={filter === 'offen' && !sicht ? 'rechnungsliste rechnungsliste-ohne-kopf' : 'rechnungsliste'}
         // Die Gruppen darunter tragen den Achskopf; das Blatt einen Titel.
         gliedert
-        title={`${sicht ? SICHT_TITEL[sicht] : LISTEN_TITEL[filter] ?? `Rechnungen: ${filter}`} (${anzahlText(liste)})`}
+        {...listenKopf(sicht ? SICHT_TITEL[sicht] : LISTEN_TITEL[filter] ?? `Rechnungen: ${filter}`, liste)}
         /*
           DER TEXT SAGT, WAS GILT (Prüflauf 25.09.2026, P2-20). Hier stand,
           „Bezahlt" trage jemand von Hand ein, eine stornierte Rechnung lasse

@@ -277,9 +277,12 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
   });
 
   it('V11: „Bitte prüfen“ steht über „Zugeordnet“ — und ohne Datei gibt es genau einen gefüllten Knopf', async () => {
-    // Gegenprobe: vorher stand das schon Vorgewählte zuerst, und „Datei wählen“ war zweimal gefüllt.
+    // Gegenprobe: vorher stand das schon Vorgewählte zuerst, und „Datei wählen“ stand zweimal da (Kopf und Blatt).
     const { container } = zeige();
-    expect(screen.getAllByRole('button', { name: 'Datei wählen' })).toHaveLength(2);
+    const datei = screen.getAllByRole('button', { name: 'Datei wählen' });
+    expect(datei).toHaveLength(1);
+    // Im Blatt, nicht im Kopf: dort steht er auf jeder Breite, am Handy ohne schwebenden Zweiten.
+    expect(datei[0].closest('.karte')).not.toBeNull();
     expect(container.querySelectorAll('.bg-brand')).toHaveLength(1);
     await dateiWaehlen(zeilen(
       '10.11.2026;Maria Huber;120,00;EUR;RE-2026-1001',

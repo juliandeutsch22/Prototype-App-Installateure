@@ -31,8 +31,10 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import RowMenu, { type RowMenuItem } from '@/components/RowMenu';
-import { neuFuerMenue } from '@/features/customers/neuFuer';
+import { type RowMenuItem } from '@/components/RowMenu';
+import { naechsterSchritt, neuFuerMenue } from '@/features/customers/neuFuer';
+import AktenHandgriffe from '@/features/customers/AktenHandgriffe';
+import AktenKopf from '@/components/AktenKopf';
 import AktenBereiche, { AktenAngaben, AktenAngabe } from '@/components/AktenBereiche';
 import { List, ListRow } from '@/components/ListRow';
 import { SelectField } from '@/components/Field';
@@ -387,9 +389,11 @@ export default function LiegenschaftView() {
     </Card>
   );
 
+  // V3: Baustelle, Angebot, Eingang, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
+  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate));
+  const bearbeiten: RowMenuItem = { label: 'Bearbeiten', onSelect: () => setFenster({ art: 'liegenschaft' }) };
   const menue: RowMenuItem[] = [
-    // V3: Eingang, Angebot, Baustelle, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
-    ...(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate)),
+    ...rest,
     ...(pflegen ? [{ label: 'Liegenschaft löschen', danger: true, onSelect: () => setFrage({ art: 'liegenschaft' }) }] : []),
   ];
 
@@ -398,17 +402,24 @@ export default function LiegenschaftView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        zurueck={zurueck}
+      {/* Der Kopf jeder Akte (V11): der nächste Schritt gefüllt, „Bearbeiten“ daneben, Seltenes im ⋯. */}
+      <AktenKopf
+        zurueck={zurueck.to}
+        zurueckText={zurueck.text}
         title={l.bezeichnung}
-        subtitle={
+        ueber={`Liegenschaft ${l.bezeichnung}`}
+        meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{l.anschrift || 'ohne Anschrift'}</span>
             <Zustand stand={l.aktiv === false ? 'storniert' : 'gut'}>{l.aktiv === false ? 'inaktiv' : 'aktiv'}</Zustand>
           </span>
         }
-        action={pflegen ? <Button onClick={() => setFenster({ art: 'liegenschaft' })}>Bearbeiten</Button> : undefined}
-        mehr={menue.length > 0 ? <RowMenu about={`Liegenschaft ${l.bezeichnung}`} items={menue} /> : undefined}
+        // Wen anrufen, steht bei den Beteiligten: eine Liegenschaft hat selbst keine Nummer, nur ihren Ort.
+        kontakt={l.anschrift?.trim() ? <AktenHandgriffe adresse={l.anschrift} /> : undefined}
+        action={haupt ? <Button onClick={haupt.onSelect}>{haupt.label}</Button>
+          : pflegen && <Button onClick={bearbeiten.onSelect}>{bearbeiten.label}</Button>}
+        zweit={pflegen && haupt ? bearbeiten : null}
+        weitere={menue}
       />
       {fehler && <ErrorState message={fehler} />}
 

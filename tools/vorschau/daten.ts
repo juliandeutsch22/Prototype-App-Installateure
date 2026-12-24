@@ -402,7 +402,7 @@ export const fahrzeugBestand = alsLeer([
   { lagerortId: 'lo1', materialId: 'm2', companyId: 'perl', menge: 6, revision: 1 },
 ]);
 
-/* Zahlen, die vorher fest in den Attrappen standen — im leeren Bestand null. */
+/* Zahlen, die vorher fest in den Attrappen standen — im leeren Bestand null. `mahnungen` wie „Zu mahnen“: 0231 und 0232 sind überfällig. */
 export const offenePosten = LEER ? { urlaub: 0, anforderungen: 0, mahnungen: 0, nachrichten: 0, eingaenge: 0 } : { urlaub: 3, anforderungen: 2, mahnungen: 2, nachrichten: 2, eingaenge: 2 };
 export const unverrechnet = alsLeer([{ projectNumber: 'B-2026-0147', kunde: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118', minuten: 1622, aeltester: '2026-09-15', juengster: '2026-11-12' }]);
 

@@ -237,14 +237,14 @@ test.describe('Rechnungen', () => {
     ]) {
       await page.setViewportSize({ width, height });
       await page.goto('/invoices');
-      // Die Liste, nicht der Mahnlauf darüber: dort steht dieselbe Rechnung noch einmal.
+      // Die Liste, nicht „Zu mahnen“ darüber: dort steht dieselbe Rechnung noch einmal.
       const zeile = page.locator('li.zeile-gestapelt', { hasText: 'RE-LUFT-T' });
       await expect(zeile.getByRole('img', { name: /bezahlt von/ })).toBeVisible({ timeout: 15_000 });
       const m = await zeile.evaluate((li) => {
         const r = (el: Element | null) => el!.getBoundingClientRect();
         const ueber = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
         const linie = r(li.querySelector('.masslinie'));
-        const wort = r([...li.querySelectorAll('.rechnung-status span')].find((s) => s.textContent === 'überfällig')!);
+        const wort = r([...li.querySelectorAll('.rechnung-status span')].find((s) => s.textContent === 'Überfällig')!);
         const texte = [...li.querySelectorAll('.zeile-meta, .zeile-zustand, .zeile-zahlen-betrag')].map((e) => e.getBoundingClientRect());
         return {
           linieInZahlen: !!li.querySelector('.zeile-zahlen .masslinie'),

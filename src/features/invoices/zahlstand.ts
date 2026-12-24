@@ -4,6 +4,9 @@
  * `shared/forderungen.ts` — dieselbe Fassung rechnet die Edge Function der
  * Startseite (`startseite-forderungen`). Hier nur weitergereicht.
  */
+import { istUeberfaellig, mahnbar, type RechnungsKopf } from '@shared/forderungen';
+import { tageZwischen } from '@shared/urlaubAliquot';
+
 export {
   zahlstand,
   offenerRest,
@@ -13,3 +16,23 @@ export {
   istUeberfaellig,
   type Zahlstand,
 } from '@shared/forderungen';
+
+/**
+ * WIE DER ZUSTAND EINER RECHNUNG HEISST — in Liste, Fenster und Kundenakte
+ * derselbe (V11). Der gespeicherte Stand kennt „Überfällig“ nur bei ganz
+ * offenen Rechnungen, und das erst, wenn ihn jemand nachgezogen hat; eine
+ * angezahlte bleibt „Teilbezahlt“, auch lang nach dem Ziel. Entscheidend ist
+ * das Ziel (`istUeberfaellig`), wie bei Kennzahl und Gruppe.
+ */
+export const zahlstandWort = (inv: RechnungsKopf, heute: string): RechnungsKopf['paymentStatus'] =>
+  istUeberfaellig(inv, heute) ? 'Überfällig' : inv.paymentStatus;
+
+/** Seit wie vielen Tagen überfällig — `null`, wenn sie es nicht ist. */
+export function tageUeberfaellig(inv: RechnungsKopf, heute: string): number | null {
+  if (!istUeberfaellig(inv, heute)) return null;
+  const { faellig } = mahnbar(inv, heute);
+  return faellig ? tageZwischen(faellig, heute) : 0;
+}
+
+/** „1 Rechnung“, „7 Rechnungen“. */
+export const rechnungenWort = (n: number): string => `${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'}`;

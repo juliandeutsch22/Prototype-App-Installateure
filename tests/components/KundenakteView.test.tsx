@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -401,7 +401,7 @@ describe('Die Stammdaten für alle, die nur lesen', () => {
   it('macht Adresse und Telefon zum Handgriff', async () => {
     zeige();
     await screen.findByText('Kundendaten');
-    expect(screen.getByRole('link', { name: /in Google Maps öffnen/ })).toHaveAttribute(
+    expect(within(screen.getByRole('complementary')).getByRole('link', { name: /in Google Maps öffnen/ })).toHaveAttribute(
       'href',
       expect.stringContaining('google.com/maps'),
     );
@@ -1220,9 +1220,7 @@ describe('Viele Baustellen eines Kunden (A12)', () => {
 
 /* V3 (Durchsicht 15.11.2026): Neues für diesen Kunden beginnt in seiner Akte. */
 describe('Neu für diesen Kunden (V3)', () => {
-  it('das ⋯ der Akte bietet Eingang, Angebot, Baustelle und Wartung an — mit dem Kunden in der Adresse', async () => {
-    const nutzer = userEvent.setup();
-    render(
+  const akte = () => render(
       <MemoryRouter initialEntries={['/customers/k1']}>
         <ToastProvider>
           <Routes>
@@ -1231,13 +1229,53 @@ describe('Neu für diesen Kunden (V3)', () => {
           </Routes>
         </ToastProvider>
       </MemoryRouter>,
-    );
+  );
+
+  it('die Akte bietet Baustelle als Hauptaktion, Eingang, Angebot und Wartung im ⋯ an — mit dem Kunden in der Adresse', async () => {
+    const nutzer = userEvent.setup();
+    akte();
+    // V11: der nächste Schritt ist der eine gefüllte Knopf. Gegenprobe: vorher war „Bearbeiten“ gefüllt.
+    const kopf = (await screen.findByRole('button', { name: 'Neue Baustelle' })).closest('.seitenkopf')!;
+    expect(screen.getByRole('button', { name: 'Neue Baustelle' })).toHaveClass('bg-brand');
+    expect(within(kopf as HTMLElement).getByRole('button', { name: 'Bearbeiten' })).not.toHaveClass('bg-brand');
     await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Kunde/ }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(
-      expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Baustelle', 'Neue Wartung']),
-    );
+    const menue = screen.getAllByRole('menuitem').map((m) => m.textContent);
+    expect(menue).toEqual(expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Wartung']));
+    expect(menue).not.toContain('Neue Baustelle');
     await nutzer.click(screen.getByRole('menuitem', { name: 'Neues Angebot' }));
     expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
+  });
+
+  describe('am Handy (V11)', () => {
+    const vorher = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => { window.matchMedia = vorher; });
+
+    it('„Anrufen“ ist der eine gefüllte Knopf, Mail und Route stehen daneben, alles Übrige im ⋯', async () => {
+      const nutzer = userEvent.setup();
+      kunden = [{ ...KUNDE, email: 'huber@example.at' }];
+      akte();
+      const anruf = await screen.findByRole('link', { name: /^Anrufen/ });
+      expect(anruf).toHaveAttribute('href', 'tel:+436641234567');
+      expect(anruf).toHaveClass('bg-brand');
+      const reihe = anruf.closest('.akten-handgriffe') as HTMLElement;
+      expect(within(reihe).getAllByRole('link').map((l) => l.textContent!.split(/[: ]/)[0])).toEqual(['Anrufen', 'Mail', 'Route']);
+      expect(document.querySelectorAll('.akten-kopf .bg-brand')).toHaveLength(1);
+      await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Kunde/ }));
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(
+        expect.arrayContaining(['Neue Baustelle', 'Neues Angebot', 'Bearbeiten', 'Kontaktdaten']));
+    });
+
+    it('fehlt die Angabe, fehlt der Knopf — ohne Telefon ist wieder „Neue Baustelle“ die Hauptaktion', async () => {
+      kunden = [{ ...KUNDE, contactPhone: '', email: '' }];
+      akte();
+      expect(await screen.findByRole('button', { name: 'Neue Baustelle' })).toHaveClass('bg-brand');
+      expect(screen.queryByRole('link', { name: /^Anrufen/ })).toBeNull();
+      const reihe = document.querySelector('.akten-handgriffe') as HTMLElement;
+      expect(within(reihe).getAllByRole('link').map((l) => l.textContent!.split(/[: ]/)[0])).toEqual(['Route']);
+    });
   });
 });
 

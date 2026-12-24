@@ -140,8 +140,8 @@ export function amHandy(page: Page): boolean {
 /**
  * EINE AKTION DES SEITENKOPFS (U1, Durchsicht 15.11.2026): ab dem Tablet ein
  * Knopf. Am Handy trägt eine Akte höchstens ihre eine Hauptaktion als Knopf
- * (die Kundenakte etwa „Bearbeiten“), alles Weitere steht im ⋯ (die
- * Baustellenakte trägt dort auch „Bearbeiten“). Gibt den Knopf bzw. den
+ * (beim Kunden steht dafür „Anrufen“ gefüllt unter dem Titel), alles Weitere
+ * steht im ⋯, auch „Bearbeiten“. Gibt den Knopf bzw. den
  * Eintrag des geöffneten Menüs zurück; der Klick darauf löst die Handlung aus.
  * Gewartet wird auf das ⋯: es steht im selben Seitenkopf wie die Hauptaktion
  * und erscheint mit ihr — danach ist sicher, ob es den Knopf gibt.

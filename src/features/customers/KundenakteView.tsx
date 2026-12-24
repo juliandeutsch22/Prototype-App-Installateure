@@ -24,6 +24,7 @@ import StundennachweisDialog from '@/features/accounting/StundennachweisDialog';
 import TermineKarte from '@/features/termine/TermineKarte';
 import { beurteile } from '@/features/maintenance/wartungsplan';
 import { todayStr } from '@/lib/time';
+import { useAmHandy } from '@/lib/breiten';
 import type { Auftragseingang, Customer, Invoice, Project, Quote, Wartung } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Nachladen from '@/components/Nachladen';
@@ -32,7 +33,8 @@ import Speicherleiste from '@/components/Speicherleiste';
 import AktenBereiche, { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBereiche';
 import AktenBearbeiten from '@/components/AktenBearbeiten';
 import AktenKopf from '@/components/AktenKopf';
-import { neuFuerMenue } from './neuFuer';
+import { naechsterSchritt, neuFuerMenue } from './neuFuer';
+import AktenHandgriffe from './AktenHandgriffe';
 import AktenTerminVorschau, { type AktenTerminStand } from '@/components/AktenTerminVorschau';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { InputField, FormGrid } from '@/components/Field';
@@ -57,6 +59,7 @@ import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { uidNormalisieren, uidSperrt } from '@/lib/uid';
 import UidVies from './UidVies';
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
+import { zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
 import { AktenBelegZeile } from '@/features/projects/AkteUeberblick';
 import Icon from '@/components/Icon';
 import KundeOffen, { offeneBelege, type Teil } from './KundeOffen';
@@ -133,6 +136,7 @@ function ausGemerkt<T>(stand: Partial<KundenakteStand> | undefined, teil: keyof 
 export default function KundenakteView() {
   const { id } = useParams<{ id: string }>();
   const { user, company, einblick } = useAuth();
+  const amHandy = useAmHandy();
   const navigate = useNavigate();
   const toast = useToast();
   const wartungAn = useModul('wartung');
@@ -592,10 +596,12 @@ export default function KundenakteView() {
                 {' '}
                 <span className="ml-1 whitespace-nowrap text-meta text-ink-muted">
                   {fmtDatum(r.invoiceDate)} · <span className="nr">{r.projectNumber}</span>
+                  {/* Angezahlt: wie viel noch fehlt — „Überfällig“ sagt es nicht. */}
+                  {zahlstand(r).bezahlt > 0 && zahlstand(r).rest > 0 && <span className="ml-3">{euro(zahlstand(r).rest)} offen</span>}
                 </span>
               </span>
               <span className="kunde-beleg-stand">
-                <StatusBadge status={r.paymentStatus} /> <span className="kunde-beleg-betrag">{euro(r.totalBrutto)} brutto</span>
+                <StatusBadge status={zahlstandWort(r, todayStr())} /> <span className="kunde-beleg-betrag">{euro(r.totalBrutto)} brutto</span>
               </span>
               </button>
             </li>
@@ -721,18 +727,25 @@ export default function KundenakteView() {
     </div>
   ) : null;
 
-  const neuFuer = user ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate) : [];
+  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate) : [];
+  const { haupt, rest } = naechsterSchritt(neuFuer);
+  // Unterwegs ist der Anruf der nächste Schritt; er steht gefüllt unter dem Titel, daneben kein zweiter gefüllter Knopf.
+  const anrufZuerst = amHandy && !!k.contactPhone?.trim();
+  const bearbeiten = { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) };
 
   return (
-    <div className="akten-seite">
+    <div className="akten-seite akte-kunde">
       {warnung}
       <AktenKopf title={k.name} zurueck="/customers" zurueckText="Zur Kundenliste"
         /* Die Kundennummer als Stempel neben dem Namen (Planlinie B10); der Zustand bleibt in der Zeile darunter. */
         stempel={k.kundennummer ? `Nr. ${k.kundennummer}` : undefined}
         meta={<span className="akten-identitaet">
           <Zustand stand={k.active === false ? 'storniert' : 'gut'}>{k.active === false ? 'inaktiv' : 'aktiv'}</Zustand></span>}
-        kontakt={<><TelefonLink nummer={k.contactPhone} name={k.contactName} /><MailLink adresse={k.email} /><a className="link-weiter akten-verweis" href="#kunde-kontext">Kontakt</a></>}
-        action={darfAendern && <Button onClick={() => setBearbeitet(true)}>Bearbeiten</Button>}
+        kontakt={<AktenHandgriffe telefon={k.contactPhone} name={k.contactName} email={k.email} adresse={k.address} />}
+        // Ohne nächsten Schritt (nur pflegen, nichts anlegen) bleibt „Bearbeiten“ die Hauptaktion — wie an der Baustellenakte.
+        action={!anrufZuerst && (haupt ? <Button onClick={haupt.onSelect}>{haupt.label}</Button>
+          : darfAendern && <Button onClick={bearbeiten.onSelect}>Bearbeiten</Button>)}
+        zweit={darfAendern && (haupt || anrufZuerst) ? bearbeiten : null}
         /*
           EIN ⋯ FÜR SELTENES: „Neu für diesen Kunden“ (V3) — Neues beginnt hier,
           nicht in der Liste mit einer zweiten Kundensuche —, dazu der
@@ -741,7 +754,9 @@ export default function KundenakteView() {
         */
         ueber={`Kunde ${k.name}`}
         weitere={[
-          ...(!einblick ? neuFuer : []),
+          ...(anrufZuerst ? neuFuer : rest),
+          // Ansprechpartner, Notiz und Wartungen stehen am Handy unter der Akte — hier der Sprung dorthin.
+          ...(amHandy ? [{ label: 'Kontaktdaten', href: '#kunde-kontext', onSelect: () => undefined }] : []),
           ...(user && canEditTime(user.role) && !einblick && baustellen.zustand === 'bereit' && baustellen.daten.length > 0
             ? [{ label: 'Stundennachweis', onSelect: () => setNachweisOffen(true) }] : []),
           // F9: eine Dublette mit Belegen — wer Kunden pflegt, führt sie hier zusammen.
@@ -867,7 +882,7 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung }: {
   const offen = new Set([...re.map((r) => `r-${r.id}`), ...an.map((q) => `a-${q.id}`)]);
   const zeilen: { key: string; nummer: string; datum: string; art: string; betrag: number; einheit: 'brutto' | 'netto'; stand: React.ReactNode; to?: string; oeffnen?: () => void }[] = [
     ...(rechnungen?.zustand === 'bereit' ? rechnungen.daten.map((r) => ({ key: `r-${r.id}`, nummer: r.invoiceNumber, datum: r.invoiceDate ?? '',
-      art: 'Rechnung', betrag: r.totalBrutto, einheit: 'brutto' as const, stand: <StatusBadge status={r.paymentStatus} />, oeffnen: () => onRechnung(r.id) })) : []),
+      art: 'Rechnung', betrag: r.totalBrutto, einheit: 'brutto' as const, stand: <StatusBadge status={zahlstandWort(r, todayStr())} />, oeffnen: () => onRechnung(r.id) })) : []),
     ...(angebote?.zustand === 'bereit' ? angebote.daten.map((q) => ({ key: `a-${q.id}`, nummer: q.quoteNumber, datum: q.quoteDate ?? '',
       art: 'Angebot', betrag: q.totalNetto, einheit: 'netto' as const, stand: <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>, to: `/quotes/${q.id}` })) : []),
   ].filter((z) => !offen.has(z.key)).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 3);

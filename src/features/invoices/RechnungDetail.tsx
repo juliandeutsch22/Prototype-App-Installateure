@@ -13,7 +13,8 @@ import { euro, euroBetrag } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { menge, prozent } from '@/lib/menge';
 import type { Invoice } from '@/types';
-import { zahlstand } from './zahlstand';
+import { zahlstand, zahlstandWort } from './zahlstand';
+import { todayStr } from '@/lib/time';
 import { detailSummen } from './detailSummen';
 import { Messlatte } from '@/components/Lotwege';
 import StatusBadge from '@/components/StatusBadge';
@@ -199,7 +200,7 @@ export default function RechnungDetail({
           {/* Der Zustand mit seinem Zeichen — „Überfällig“ ohne rote Fläche, als Wort und Symbol. */}
           <div className="rechnung-stand-punkt">
             <dt className="rechnung-stand-name">Stand</dt>
-            <dd className="rechnung-stand-zustand"><StatusBadge status={inv.paymentStatus} /></dd>
+            <dd className="rechnung-stand-zustand"><StatusBadge status={zahlstandWort(inv, todayStr())} /></dd>
           </div>
         </dl>
 

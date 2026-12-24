@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db/customers', () => ({ listCustomersByIds: vi.fn(async () => []) }));
 vi.mock('@/lib/db/liegenschaften', () => ({ getLiegenschaft: vi.fn(async () => null) }));
-const { neuFuerAdresse, neuFuerLesen, neuFuerMenue, ohneNeuFuer } = await import('@/features/customers/neuFuer');
+const { naechsterSchritt, neuFuerAdresse, neuFuerLesen, neuFuerMenue, ohneNeuFuer } = await import('@/features/customers/neuFuer');
 
 describe('Neu für diesen Kunden (V3)', () => {
   it('die Vorbelegung reist in der Adresse und geht danach wieder weg', () => {
@@ -24,5 +24,15 @@ describe('Neu für diesen Kunden (V3)', () => {
     expect(titel('Geschäftsführung')).toEqual(['Neuer Eingang', 'Neues Angebot', 'Neue Baustelle', 'Neue Wartung']);
     expect(titel('Verwaltung')).toEqual(['Neuer Eingang']);
     expect(titel('Mitarbeiter')).toEqual([]);
+  });
+
+  it('der nächste Schritt (V11): die Baustelle, sonst das Erste der Rolle — der Rest bleibt vollständig im Menü', () => {
+    const schritt = (rolle: Parameters<typeof neuFuerMenue>[0]) => {
+      const { haupt, rest } = naechsterSchritt(neuFuerMenue(rolle, undefined, { kunde: 'k1' }, () => undefined));
+      return [haupt?.label, rest.map((i) => i.label)];
+    };
+    expect(schritt('Geschäftsführung')).toEqual(['Neue Baustelle', ['Neuer Eingang', 'Neues Angebot', 'Neue Wartung']]);
+    expect(schritt('Verwaltung')).toEqual(['Neuer Eingang', []]);
+    expect(schritt('Mitarbeiter')).toEqual([undefined, []]);
   });
 });

@@ -114,6 +114,12 @@ export function anzahlText(rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): st
   return `${rechnungen.length}, dazu ${storno} ${storno === 1 ? 'Stornorechnung' : 'Stornorechnungen'}`;
 }
 
+/** Der Blattkopf der Liste: die Zahl als `anzahl` wie an jedem Kopf — nur mit Stornorechnungen im Titel, dort braucht sie ihren Zusatz. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function listenKopf(titel: string, rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): { title: string; anzahl?: number } {
+  return rechnungen.some((r) => !!r.stornoNummer) ? { title: `${titel} (${anzahlText(rechnungen)})` } : { title: titel, anzahl: rechnungen.length };
+}
+
 /**
  * Eine Liste, die nach 20 Zeilen abbricht und sagt, wie viele noch kommen
  * (Regel 4) — für die Gruppen der Rechnungsliste wie für Mahnlauf und nicht
