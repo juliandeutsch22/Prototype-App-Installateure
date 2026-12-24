@@ -4530,6 +4530,16 @@ gehen“. Regelwerk: `docs/design/v11/style.md`.
   die sie beantworten können.
 - **Auf der Übersicht der Einstellungen fehlt die Reiterleiste**: die Seite ist
   selbst das Verzeichnis, mit Titel und Stand je Unterseite.
+- **Am Einsatz ist „Schein schreiben“ gefüllt**, und nur an dem, der gerade
+  gilt; Route und Anrufen tragen ihr Ziel im Knopf, Zeit, Anfordern und
+  Nachricht stehen ruhig darunter. E72 hatte alle gleich laut gestellt. Die
+  übrigen Einsätze des Tages sind Zeilen zum Aufklappen.
+- **Die Hauptaktion einer Akte ist der nächste Schritt**, nicht „Bearbeiten“
+  oder „PDF“: beim Angebot nach seinem Stand, beim Kunden „Neue Baustelle“,
+  am Handy „Anrufen“.
+- **„Mahnlauf“ heißt „Zu mahnen“, „Nicht verrechnete Leistung“ „Zu
+  verrechnen“**: beide sagen, was zu tun ist, und passen am Handy
+  nebeneinander.
 
 Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
 der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
