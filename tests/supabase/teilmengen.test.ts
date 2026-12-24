@@ -118,7 +118,7 @@ describe('M5: Zurückziehen und Ändern, solange „Offen“', () => {
   });
 
   /*
-    „BIS WANN“ (D1-C3, 20261224010000). GEGENPROBE (gesehen): ohne den
+    „BIS WANN“ (D1-C3, 20261224010000). GEGENPROBE: ohne den
     Textersatz an `app.anforderung_abspalten` steht am abgespaltenen Teil null.
   */
   it('„bis wann“ steht an beiden Teilen, der Besteller ändert es nur, solange das Lager nicht entschieden hat', async () => {

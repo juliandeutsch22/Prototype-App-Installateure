@@ -3,8 +3,8 @@ import { admin, ARTIKEL, BAUSTELLE, BETRIEB, BUERO, CHEFIN, MONTEUR } from './au
 import { amHandy, anmelden, keineFehlermeldung, menue, werktageVoraus } from './helfer';
 
 /**
- * DIE SIEBEN WEGE DES MONTEURS (Durchsicht 23.11.2026, Bericht 9, 2.1). Vier
- * haben ihre Prüfung schon, drei stehen hier:
+ * DIE SIEBEN WEGE DES MONTEURS (Durchsicht 23.11.2026, Bericht 9, 2.1). Drei
+ * haben ihre Prüfung schon, vier stehen hier:
  *
  *   1. ankommen und die Zeit starten      → `arbeitstag.spec.ts`
  *   2. nachträglich auf zwei Baustellen   → `zeitBuchen.spec.ts`
@@ -15,9 +15,6 @@ import { amHandy, anmelden, keineFehlermeldung, menue, werktageVoraus } from './
  *   7. dem Büro ein Foto schreiben        → hier
  *
  * Alle laufen auf Telefon, Tablet und Schreibtisch (`MONTEUR_WEGE`).
- *
- * GEGENPROBE (gesehen): Weg 3 gab es vor Paket 14 nur mit dem Datum als
- * Notiz; in Weg 6 lag die Liste des Tages am Handy unter dem Bildrand.
  */
 const TELEFON = '0664 1234567';
 const iso = (plus: number) => {
