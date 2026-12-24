@@ -5366,7 +5366,7 @@ export default function InvoicesView() {
                       Der Kunde behält einen Teil des Betrags ein: der Haftrücklass bis zum Ende der
                       Gewährleistung (vorgeschlagen sind drei Jahre), der Deckungsrücklass einer
                       Teilrechnung, bis abgerechnet ist. Die Umsatzsteuer steht voll auf der Rechnung.
-                      Der Mahnlauf übergeht den Rücklass bis zur Fälligkeit; 30 Tage davor erinnert die
+                      „Zu mahnen“ übergeht den Rücklass bis zur Fälligkeit; 30 Tage davor erinnert die
                       Startseite daran. Ein Skonto gilt auf den Zahlbetrag, also ohne den Rücklass.
                       Löst eine Bankgarantie den Rücklass ab, wird er an diesem Tag fällig (an der
                       Rechnung unter „Bankgarantie“).

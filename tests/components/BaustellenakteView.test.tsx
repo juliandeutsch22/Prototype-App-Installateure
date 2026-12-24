@@ -1430,7 +1430,7 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(await stand('RE-2026-1')).toHaveTextContent('Überfälligseit 12 Tagen');
     // Gegenprobe: vor dem Ziel bleibt es „Offen“, ohne Tage.
     expect(await stand('RE-2026-2')).toHaveTextContent(/^Offen$/);
-    expect(await stand('RE-2026-3')).toHaveTextContent('Teilbezahlt überfälligseit 1 Tag');
+    expect(await stand('RE-2026-3')).toHaveTextContent(/^Überfälligseit 1 Tag€ [\d ]+,\d\d offen$/);
     // Der Weg sagt es am Schritt „Rechnung“, nicht unter „Bezahlt“.
     const schritte = within(screen.getByRole('list', { name: 'Weg des Auftrags' })).getAllByRole('listitem');
     expect(schritte[1]).toHaveTextContent('überfällig');

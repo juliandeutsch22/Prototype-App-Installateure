@@ -2,16 +2,14 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '@/components/Card';
 import StatusBadge from '@/components/StatusBadge';
-import { Warnung } from '@/components/Badge';
 import Icon from '@/components/Icon';
 import { Stempel } from '@/components/Planlinie';
 import { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBereiche';
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
-import { istUeberfaellig, mahnbar, offenerRest } from '@/features/invoices/zahlstand';
+import { offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { tageWortDativ, todayStr } from '@/lib/time';
-import { tageZwischen } from '@shared/urlaubAliquot';
 import type { Assignment, Invoice } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { Materialstand } from '@/lib/db/projects';
@@ -163,18 +161,16 @@ export function AktenBelegZeile({ art, datum, nummer, stand, betrag, einheit, to
  * DER STAND EINER RECHNUNG, WIE IHN DIE RECHNUNGSLISTE NENNT (V11, zweite
  * Runde). Die Akte zeigte den gespeicherten Stand, und der heißt „Offen“, bis
  * jemand die Rechnungen öffnet — dieselbe Rechnung stand dort unter
- * „Überfällig“. Gefragt wird dieselbe Regel (`istUeberfaellig`); seit wann,
- * zählt wie im Mahnlauf ab dem Tag, an dem der Rest fällig war.
+ * „Überfällig“. Gefragt wird dieselbe Regel (`zahlstandWort`); seit wann,
+ * zählt ab dem Tag, an dem der Rest fällig war. Was bei einer Teilzahlung
+ * noch aussteht, sagt die Zeile darunter — der Betrag rechts ist der volle.
  */
 function RechnungStand({ r, heute }: { r: Invoice; heute: string }) {
-  if (!istUeberfaellig(r, heute)) return <StatusBadge status={r.paymentStatus} />;
-  const { faellig } = mahnbar(r, heute);
-  const tage = faellig ? tageZwischen(faellig, heute) : 0;
+  const tage = tageUeberfaellig(r, heute);
   return <>
-    <StatusBadge status={r.paymentStatus === 'Offen' ? 'Überfällig' : r.paymentStatus} />
-    {/* „Teilbezahlt“ sagt nicht, dass der Rest schon fällig war. */}
-    {r.paymentStatus === 'Teilbezahlt' && <> <Warnung stufe="dringend">überfällig</Warnung></>}
-    {tage > 0 && <span className="block">seit {tageWortDativ(tage)}</span>}
+    <StatusBadge status={zahlstandWort(r, heute)} />
+    {tage !== null && tage > 0 && <span className="block">seit {tageWortDativ(tage)}</span>}
+    {r.paymentStatus === 'Teilbezahlt' && <span className="block">{euro(offenerRest(r))} offen</span>}
   </>;
 }
 

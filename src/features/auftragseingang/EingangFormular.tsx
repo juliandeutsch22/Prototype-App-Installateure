@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { postenNeuLaden } from '@/app/offenePosten';
 import { eingangAendern, eingangAnlegen, type EingangEingabe } from '@/lib/db/auftragseingaenge';
 import { EINGANG_DRINGLICHKEITEN, EINGANG_QUELLEN, type Auftragseingang, type Customer } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -178,6 +179,7 @@ export default function EingangFormular({
       } else {
         const id = await eingangAnlegen(companyId, daten, kennung.current);
         kennung.current = crypto.randomUUID();
+        void postenNeuLaden();
         toast.success('Eingang erfasst');
         onGespeichert(id);
       }

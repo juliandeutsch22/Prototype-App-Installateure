@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
+import { postenNeuLaden } from '@/app/offenePosten';
 import { canAccess } from '@/app/navigation';
 import {
   eingangAblehnen,
@@ -318,6 +319,7 @@ export default function EingangView() {
       return (
         <Button loading={busy} onClick={() => void schritt(async () => {
           await eingangWiederOeffnen(e.id);
+          void postenNeuLaden();
           toast.success(`Eingang ${e.nummer} ist wieder offen`);
           neuLaden();
         })}
@@ -580,6 +582,8 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           const r = await eingangZuBaustelle(e.id, praefixeVon(company).baustelle, abrechnung);
+          // Die Zahl am Reiter „Eingang“ zählt die offenen; hier wird einer weniger.
+          void postenNeuLaden();
           setFrage(null);
           toast.success(r.neu ? `Baustelle ${r.projectNumber} angelegt` : `Die Baustelle ${r.projectNumber} gab es schon`);
           navigate(`/admin-projects/${r.projectId}`);
@@ -601,6 +605,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           const r = await eingangZuAngebot(e.id);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(r.neu ? `Angebot ${r.quoteNumber} angelegt` : `Das Angebot ${r.quoteNumber} gab es schon`);
           navigate(`/quotes/${r.quoteId}`);
@@ -617,6 +622,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           await eingangAblehnen(e.id, grund);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(`Eingang ${e.nummer} abgelehnt`);
           neuLaden();
@@ -632,6 +638,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           await eingangLoeschen(e.id);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(`Eingang ${e.nummer} gelöscht`);
           navigate('/eingaenge');
