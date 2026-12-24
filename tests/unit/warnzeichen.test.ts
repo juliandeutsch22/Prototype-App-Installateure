@@ -57,6 +57,8 @@ const EIGENE_KLASSEN: Record<string, string> = {
   '.rechnung-detail-abzug': 'ein Abzug in der Summe: Betrag mit Minus, keine Meldung',
   '.schriftfeld .lage-wert-rot': 'in der Regel (.lage-wert-rot)',
   '.schriftfeld .lage-wert-warn': 'in der Regel (.lage-wert-warn)',
+  '.woche-fehlt': 'ist selbst das Warnzeichen über dem fehlenden Tag',
+  '.woche-wert-fehlt': 'das Warnzeichen steht in derselben Säule darüber (.woche-fehlt)',
 };
 
 function textFarbRegeln(): string[] {

@@ -510,7 +510,7 @@ export default function Einsatzplanung() {
           </IconButton>
           {!jetzt && (
             <IconButton
-              rund
+              rund="kontur"
               className="planung-heute"
               label={ansicht === 'monat' ? 'Zurück zu diesem Monat' : 'Zurück zu dieser Woche'}
               onClick={() => {
