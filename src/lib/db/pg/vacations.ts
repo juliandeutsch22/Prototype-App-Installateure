@@ -9,6 +9,7 @@
  * bekommen soll.
  */
 import type { Vacation } from '@/types';
+import { reichtUeberAbschnitt, type UebertragRegel } from '@/lib/time';
 import { abfragen, anlegen, loeschen, derClient } from './kern';
 
 const URLAUB = 'vacations';
@@ -25,6 +26,32 @@ export function listOwnVacations(companyId: string, uid: string, max = 60) {
     sortiere: { feld: 'von', absteigend: true },
     grenze: max,
   });
+}
+
+/**
+ * DIE GEBUCHTEN TAGE AN DIE GENEHMIGTEN URLAUBE EINER PERSON HÄNGEN, wo einer
+ * über den Jahreswechsel oder den Verfallstag reicht (Prüfung 24.12.2026).
+ *
+ * Am Antrag steht nur die Summe. Welche Tage beim Genehmigen übersprungen
+ * wurden, weil dort schon etwas gebucht war, steht im Zeitkonto — und das
+ * darf, wer entscheidet, nicht lesen. Die Datenbank gibt deshalb nur die
+ * Summe je Abschnitt heraus (`urlaub_teile`). Gefragt wird nur, wenn es einen
+ * solchen Urlaub gibt; ein Fehler geht hinaus wie bei den übrigen Angaben,
+ * aus denen der Resturlaub entsteht.
+ */
+export async function mitGebuchtenTeilen<T extends Vacation>(
+  urlaube: T[], uid: string, regel: UebertragRegel,
+): Promise<T[]> {
+  const betrifft = (v: Vacation) =>
+    v.status === 'Genehmigt' && v.art !== 'Zeitausgleich' && reichtUeberAbschnitt(v, regel);
+  if (!urlaube.some(betrifft)) return urlaube;
+  const { data, error } = await derClient().rpc('urlaub_teile', { p_user: uid });
+  if (error) throw new Error(error.message);
+  const je = new Map<string, Array<{ von: string; tage: number }>>();
+  for (const z of (data ?? []) as { vacation_id: string; von: string; tage: number | string }[]) {
+    je.set(z.vacation_id, [...(je.get(z.vacation_id) ?? []), { von: z.von, tage: Number(z.tage) }]);
+  }
+  return urlaube.map((v) => (betrifft(v) && je.has(v.id) ? { ...v, gebucht: je.get(v.id) } : v));
 }
 
 /**

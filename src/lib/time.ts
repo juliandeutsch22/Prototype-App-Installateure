@@ -194,6 +194,11 @@ export interface UrlaubsStand {
    */
   verfallen: number;
   /**
+   * Bis wann der Übertrag noch genommen werden kann ('YYYY-MM-DD') — nur bei
+   * einem vereinbarten Verfallstag, der am Bezugstag noch nicht vorbei ist.
+   */
+  uebertragBis: string | null;
+  /**
    * Die Anpassungen dieses Urlaubsjahres zusammen (negativ = weniger). Sie
    * stecken schon im Anspruch; die Zahl steht hier, damit die Ansicht
    * „davon angepasst" sagen kann.
@@ -230,9 +235,13 @@ export interface UrlaubsPosten {
  * deshalb so: jedes spätere Jahr bekommt die Tage, die heute in ihm liegen;
  * das Jahr des Beginns bekommt den Rest. Liegt ein Antrag in einem Jahr,
  * kommt genau ein Posten heraus, wie bisher.
+ *
+ * GEZÄHLT WERDEN DIE GEBUCHTEN TAGE (Prüfung 24.12.2026). Nach dem Kalender
+ * verteilt, zählten im Jänner krank gewordene Tage weiter zum neuen Jahr und
+ * die im Dezember tatsächlich verbrauchten zu keinem.
  */
 export function antragNachUrlaubsjahr(
-  antrag: { von: string; bis?: string | null; tage: number },
+  antrag: UrlaubsAntrag,
   /*
     Die Arbeitstage — als feste Liste wie bisher, oder als Person: dann zählt
     jeder Tag mit den Arbeitstagen, die an ihm gelten (Durchsicht 15.11.2026,
@@ -243,23 +252,31 @@ export function antragNachUrlaubsjahr(
   workDays: number[] | undefined | (Pick<AppUser, 'workDays'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>),
   halbeTage: boolean,
   beginn: string = JAHRESBEGINN_VORGABE,
+  /** Der vereinbarte Verfallstag ('MM-DD'), wenn der Betrieb einen hat: dort wird ebenso geteilt. */
+  stichtag: string | null = null,
 ): UrlaubsPosten[] {
   const tage = Number(antrag.tage) || 0;
   const bis = antrag.bis || antrag.von;
-  const erstesJahr = urlaubsJahrVon(antrag.von, beginn);
-  if (urlaubsJahrVon(bis, beginn) === erstesJahr) return [{ von: antrag.von, tage }];
+  const ersterAbschnitt = urlaubsAbschnitt(antrag.von, beginn, stichtag);
+  if (urlaubsAbschnitt(bis, beginn, stichtag) === ersterAbschnitt) return [{ von: antrag.von, tage }];
 
-  const spaeter = new Map<number, { von: string; tage: number }>();
-  const tageImAntrag = Array.isArray(workDays) || workDays === undefined
-    ? urlaubsTageShared(workDays, antrag.von, bis)
-    : urlaubsTage(workDays, antrag.von, bis);
-  for (const t of tageImAntrag) {
-    const j = urlaubsJahrVon(t, beginn);
-    if (j === erstesJahr) continue;
-    const bisher = spaeter.get(j);
-    const anteil = tagesAnteil(t, halbeTage);
+  const spaeter = new Map<string, { von: string; tage: number }>();
+  const zuteilen = (von: string, anteil: number) => {
+    const abschnitt = urlaubsAbschnitt(von, beginn, stichtag);
+    if (abschnitt === ersterAbschnitt) return;
+    const bisher = spaeter.get(abschnitt);
     if (bisher) bisher.tage += anteil;
-    else spaeter.set(j, { von: t, tage: anteil });
+    else spaeter.set(abschnitt, { von, tage: anteil });
+  };
+  if (antrag.gebucht?.length) {
+    for (const p of antrag.gebucht) zuteilen(p.von, p.tage);
+  } else {
+    // In Krankenstand umgewandelte Tage stehen nicht mehr in `tage` — sie dürfen auch kein Jahr belasten.
+    const krank = new Set((antrag.krankTage ?? []).map((k) => k.tag));
+    const tageImAntrag = Array.isArray(workDays) || workDays === undefined
+      ? urlaubsTageShared(workDays, antrag.von, bis)
+      : urlaubsTage(workDays, antrag.von, bis);
+    for (const t of tageImAntrag) if (!krank.has(t)) zuteilen(t, tagesAnteil(t, halbeTage));
   }
   const teile = [...spaeter.values()];
   const spaeterSumme = teile.reduce((s, p) => s + p.tage, 0);
@@ -272,6 +289,40 @@ export function antragNachUrlaubsjahr(
   const gekuerzt = teile.map((p) => ({ von: p.von, tage: Math.round(p.tage * faktor * 100) / 100 }));
   const rest = Math.round((tage - gekuerzt.reduce((s, p) => s + p.tage, 0)) * 100) / 100;
   return [{ von: antrag.von, tage: rest }, ...gekuerzt].filter((p) => p.tage > 0);
+}
+
+/** Ein Antrag, so weit seine Verteilung ihn braucht. */
+export interface UrlaubsAntrag {
+  von: string;
+  bis?: string | null;
+  tage: number;
+  /** Wegen Krankheit umgewandelte Tage (§ 5 UrlG) — in `tage` nicht mehr enthalten. */
+  krankTage?: ReadonlyArray<{ tag: string }> | null;
+  /**
+   * Was tatsächlich gebucht ist, je Abschnitt (`urlaub_teile` in der
+   * Datenbank). Nur dort steht, welche Tage beim Genehmigen übersprungen
+   * wurden, weil an ihnen schon etwas gebucht war.
+   */
+  gebucht?: readonly UrlaubsPosten[] | null;
+}
+
+/**
+ * In welchen Abschnitt ein Tag fällt: das Urlaubsjahr, bei einem Verfallstag
+ * dazu davor oder danach. Was nach dem Verfallstag liegt, kann keinen alten
+ * Urlaub mehr verbrauchen — ein Antrag darüber hinweg zählt deshalb wie die
+ * gebuchten Tage auf beiden Seiten, sonst sagten Urlaubsseite und Lohn-CSV
+ * verschiedene Zahlen.
+ */
+function urlaubsAbschnitt(iso: string, beginn: string, stichtag: string | null): string {
+  const jahr = urlaubsJahrVon(iso, beginn);
+  return `${jahr}${stichtag && iso > tagImUrlaubsjahr(jahr, stichtag, beginn) ? ' danach' : ''}`;
+}
+
+/** Liegt dieser Antrag in mehr als einem Abschnitt? Nur dann kommt es auf die Verteilung an. */
+export function reichtUeberAbschnitt(antrag: { von: string; bis?: string | null }, regel: UebertragRegel): boolean {
+  const beginn = regel.jahresbeginn ?? JAHRESBEGINN_VORGABE;
+  const stichtag = regel.stichtag ?? null;
+  return urlaubsAbschnitt(antrag.von, beginn, stichtag) !== urlaubsAbschnitt(antrag.bis || antrag.von, beginn, stichtag);
 }
 
 /** Ein Urlaubsjahrgang: was in einem Jahr entstanden und davon noch offen ist. */
@@ -334,8 +385,16 @@ interface Jahrgang {
  * seine Verjährung rechnen mit dem Gekürzten. Ohne Anpassungen kommt auf die
  * Nachkommastelle dasselbe heraus wie vorher.
  *
+ * EINE SCHULD VERFÄLLT NICHT. Wer mehr genommen hat, als da war, trägt das
+ * Minus in den nächsten Jahrgang (`verfallenLassen`).
+ *
  * @param posten Der GANZE Verlauf seit dem Startdatum, nicht nur das Jahr.
  * @param anpassungen Die geltenden Anpassungen der Person, alle Jahre.
+ * @param bezugstag Der Tag, für den die Auskunft gilt: heute, beim Antrag
+ *   frühestens sein Beginn, in Übersicht und Lohn-CSV das Monatsende. Ein
+ *   Verfallstag wirkt erst, wenn er davor liegt — am 1. Jänner ist der
+ *   Übertrag noch da. Ohne Angabe gilt das Jahr als vorbei: so hängt keine
+ *   Rechnung unbemerkt am Tagesdatum. Jede Ansicht gibt ihn mit.
  */
 export function urlaubsStand(
   user: Pick<AppUser, 'yearlyVacationDays' | 'initialVacationDays' | 'appStartDate'> & Partial<Pick<AppUser, 'urlaubsanspruchVerlauf'>>,
@@ -343,6 +402,7 @@ export function urlaubsStand(
   posten: readonly UrlaubsPosten[],
   regel: UebertragRegel = UEBERTRAG_VORGABE,
   anpassungen: readonly AnspruchsAnpassung[] = [],
+  bezugstag?: string,
 ): UrlaubsStand {
   /*
     DER ANSPRUCH JE JAHR (Z3): jeder Jahrgang mit dem Anspruch SEINES
@@ -384,7 +444,7 @@ export function urlaubsStand(
     const anspruch = jahresanspruch(jahr) + angepasst;
     return {
       anspruch, genommen, rest: anspruch - genommen,
-      ausAnfangsbestand: false, uebertrag: 0, verfallen: 0, angepasst,
+      ausAnfangsbestand: false, uebertrag: 0, verfallen: 0, uebertragBis: null, angepasst,
     };
   }
 
@@ -392,6 +452,7 @@ export function urlaubsStand(
   let verfallenImJahr = 0;
   let uebertragInsJahr = 0;
   let genommenImJahr = 0;
+  let uebertragBis: string | null = null;
 
   for (let j = startjahr; j <= jahr; j += 1) {
     /*
@@ -403,8 +464,9 @@ export function urlaubsStand(
     */
     let verfallenHier = 0;
     if (regel.art === 'verjaehrung') {
-      verfallenHier += weg(jahrgaenge, (g) => g.jahr < j - VERJAEHRUNG_JAHRE);
-      jahrgaenge = jahrgaenge.filter((g) => g.jahr >= j - VERJAEHRUNG_JAHRE);
+      const nach = verfallenLassen(jahrgaenge, j - VERJAEHRUNG_JAHRE);
+      verfallenHier += nach.verfallen;
+      jahrgaenge = nach.bleiben;
     }
 
     /*
@@ -445,22 +507,32 @@ export function urlaubsStand(
     const stichtag = regel.art === 'stichtag' && regel.stichtag
       ? tagImUrlaubsjahr(j, regel.stichtag, beginn)
       : null;
-    let stichtagErledigt = stichtag === null || j === startjahr;
+    /*
+      STEHT DER VERFALLSTAG NOCH BEVOR, verfällt nichts (Prüfung 24.12.2026):
+      bis dahin zeigte die Seite schon am 1. Jänner „5 Tage sind heuer
+      verfallen“, obwohl sie bis 31. März zu nehmen waren. Ein schon
+      genehmigter Urlaub danach geht trotzdem nur vom neuen Jahrgang ab — den
+      alten gibt es an jenem Tag nicht mehr.
+    */
+    const trifftZu = stichtag !== null && j !== startjahr;
+    const steht = trifftZu && (bezugstag === undefined || bezugstag > stichtag);
+    if (j === jahr && trifftZu && !steht) uebertragBis = stichtag;
+    let vorbei = false;
+    const amStichtag = () => {
+      vorbei = true;
+      if (!steht) return;
+      const nach = verfallenLassen(jahrgaenge, j);
+      verfallenHier += nach.verfallen;
+      jahrgaenge = nach.bleiben;
+    };
 
     for (const p of desJahres) {
-      if (!stichtagErledigt && p.von > stichtag!) {
-        verfallenHier += weg(jahrgaenge, (g) => g.jahr < j);
-        jahrgaenge = jahrgaenge.filter((g) => g.jahr >= j);
-        stichtagErledigt = true;
-      }
-      abbuchen(jahrgaenge, p.tage, j);
+      if (trifftZu && !vorbei && p.von > stichtag) amStichtag();
+      abbuchen(vorbei ? jahrgaenge.filter((g) => g.jahr >= j) : jahrgaenge, p.tage, j);
       if (j === jahr) genommenImJahr += p.tage;
     }
 
-    if (!stichtagErledigt) {
-      verfallenHier += weg(jahrgaenge, (g) => g.jahr < j);
-      jahrgaenge = jahrgaenge.filter((g) => g.jahr >= j);
-    }
+    if (trifftZu && !vorbei) amStichtag();
 
     if (j === jahr) verfallenImJahr = verfallenHier;
   }
@@ -473,6 +545,7 @@ export function urlaubsStand(
     ausAnfangsbestand,
     uebertrag: uebertragInsJahr,
     verfallen: verfallenImJahr,
+    uebertragBis,
     angepasst,
   };
 }
@@ -482,9 +555,27 @@ const imJahr = (p: UrlaubsPosten, jahr: number, beginn: string) =>
 const summe = (p: readonly UrlaubsPosten[]) => p.reduce((s, x) => s + x.tage, 0);
 const summeOffen = (g: readonly Jahrgang[]) => g.reduce((s, x) => s + x.offen, 0);
 
-/** Was an verfallenden Jahrgängen noch OFFEN war — nur das geht verloren. */
-function weg(jahrgaenge: readonly Jahrgang[], trifft: (g: Jahrgang) => boolean): number {
-  return jahrgaenge.filter(trifft).reduce((s, g) => s + Math.max(0, g.offen), 0);
+/**
+ * Die Jahrgänge vor `grenze` fallen weg.
+ *
+ * Verloren geht nur, was noch OFFEN war. Eine Schuld — mehr genommen als da
+ * war — geht vom nächsten Jahrgang ab: mit ihrem Jahrgang gestrichen, waren
+ * drei zu viel genommene Tage nach der Verjährung geschenkt (Prüfung
+ * 24.12.2026). Einen nächsten gibt es immer: weg fällt nur, was älter ist als
+ * ein Jahrgang, der schon in der Liste steht.
+ */
+function verfallenLassen(jahrgaenge: readonly Jahrgang[], grenze: number): { bleiben: Jahrgang[]; verfallen: number } {
+  const bleiben: Jahrgang[] = [];
+  let verfallen = 0;
+  let schuld = 0;
+  for (const g of jahrgaenge) {
+    const offen = g.offen + schuld;
+    schuld = 0;
+    if (g.jahr >= grenze) bleiben.push({ jahr: g.jahr, offen });
+    else if (offen < 0) schuld = offen;
+    else verfallen += offen;
+  }
+  return { bleiben, verfallen };
 }
 
 /**
@@ -1345,7 +1436,7 @@ export function calcMonthStats(
   */
   const monatsEndeIso = localDateStr(monatsEnde);
   const jahresbeginn = urlaub.regel?.jahresbeginn ?? JAHRESBEGINN_VORGABE;
-  const stand = urlaubsStand(user, urlaubsjahr, verlauf.filter((p) => p.von <= monatsEndeIso), urlaub.regel, urlaub.anpassungen);
+  const stand = urlaubsStand(user, urlaubsjahr, verlauf.filter((p) => p.von <= monatsEndeIso), urlaub.regel, urlaub.anpassungen, monatsEndeIso);
   const urlaubVerplant = Math.round(verlauf
     .filter((p) => p.von > monatsEndeIso && urlaubsJahrVon(p.von, jahresbeginn) === urlaubsjahr)
     .reduce((s, p) => s + p.tage, 0) * 100) / 100;

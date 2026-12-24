@@ -68,6 +68,7 @@ vi.mock('@/lib/db/vacations', () => ({
   // Nach der GEFRAGTEN Person — die Genehmigenden laden auch die Urlaube
   // der Antragsteller, für deren Resturlaub.
   listOwnVacations: vi.fn(async (_b: string, uid: string) => antraege.filter((v) => v.userId === uid)),
+  mitGebuchtenTeilen: vi.fn(async (liste: Vacation[]) => liste),
   listOpenVacations: vi.fn(async () => antraege.filter((v) => v.status === 'Beantragt')),
   createVacation: (c: string, v: unknown) => createVacation(c, v),
   deleteVacation: (id: string) => deleteVacation(id),
@@ -1189,6 +1190,54 @@ describe('Resturlaub', () => {
     antraege.push(urlaub('g', '2026-03-02', 24, 'Genehmigt'), urlaub('b', '2026-11-02', 3, 'Beantragt'));
     zeichne();
     expect(await screen.findByText(/nach Genehmigung −2 Tage \(reicht nicht\)/)).toBeInTheDocument();
+  });
+
+  /*
+    AM 1. JÄNNER IST DER ÜBERTRAG NOCH DA (Prüfung 24.12.2026, Fund 2). Bei
+    einem Verfallstag am 31.3. stand hier „25 Tage“ und „5 Tage sind heuer
+    verfallen“ — und beim Genehmigen zu Unrecht „reicht nicht“.
+  */
+  describe('mit vereinbartem Verfallstag am 31. März', () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2027-01-04T10:00:00+01:00'));
+      firmaExtra = { urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' };
+      eigenesProfil = { ...monteur, appStartDate: '2026-01-01' };
+      antraege.push({ ...urlaub('g', '2026-07-06', 20, 'Genehmigt'), bis: '2026-07-31' });
+    });
+
+    it('Resturlaub 30, davon 5 bis 31. März — nichts ist verfallen', async () => {
+      zeichne();
+      expect(await screen.findByText('30 Tage')).toBeInTheDocument();
+      expect(screen.getByText(/5 aus dem vorigen Urlaubsjahr, zu nehmen bis 31\.03\.2027/)).toBeInTheDocument();
+      expect(screen.queryByText(/verfallen/)).not.toBeInTheDocument();
+      await datum('Von', '2027-02-01');
+      await datum('Bis (einschließlich)', '2027-02-05');
+      expect(screen.getByText(/danach bleiben 25 Tage/)).toBeInTheDocument();
+      expect(screen.queryByText(/dann verfallen/)).not.toBeInTheDocument();
+    });
+
+    it('ein Antrag nach dem Verfallstag zehrt nur vom neuen Anspruch, und die Seite sagt es', async () => {
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2027-06-07');
+      await datum('Bis (einschließlich)', '2027-06-11');
+      expect(screen.getByText(/danach bleiben 20 Tage/)).toHaveTextContent('der Übertrag von 5 Tage ist dann verfallen');
+    });
+
+    it('beim Genehmigen reicht der Übertrag bis zum Verfallstag', async () => {
+      rolle = { ...rolle, uid: 'chef', name: 'Chefin', role: 'Geschäftsführung', docId: 'chef' };
+      antraege.push({ ...urlaub('b', '2027-02-01', 28, 'Beantragt'), bis: '2027-03-10' });
+      zeichne();
+      expect(await screen.findByText(/Resturlaub: 30 Tage — nach Genehmigung 2 Tage/)).toBeInTheDocument();
+      expect(screen.queryByText(/reicht nicht/)).not.toBeInTheDocument();
+    });
+
+    it('nach dem Verfallstag wie bisher: 25, und die 5 sind genannt', async () => {
+      vi.setSystemTime(new Date('2027-04-06T10:00:00+02:00'));
+      zeichne();
+      expect(await screen.findByText('25 Tage')).toBeInTheDocument();
+      expect(screen.getByText(/sind heuer verfallen/)).toHaveTextContent('5 Tage sind heuer verfallen.');
+    });
   });
 
   it('rechnet eine Anpassung des Anspruchs mit und nennt sie (Plan 10.3)', async () => {

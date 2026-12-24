@@ -19,6 +19,7 @@
  * Gesundheitsdaten nach Art. 9 DSGVO.
  */
 import type { Vacation } from '@/types';
+import type { UebertragRegel } from '@/lib/time';
 import type { WithId } from './core';
 import * as pg from './pg/vacations';
 
@@ -28,6 +29,13 @@ export function listOwnVacations(
   companyId: string, uid: string, max = 60,
 ): Promise<WithId<Vacation>[]> {
   return pg.listOwnVacations(companyId, uid, max);
+}
+
+/** Mit den gebuchten Tagen je Abschnitt, wo ein Urlaub über den Jahreswechsel reicht — siehe `pg.mitGebuchtenTeilen`. */
+export function mitGebuchtenTeilen(
+  urlaube: WithId<Vacation>[], uid: string, regel: UebertragRegel,
+): Promise<WithId<Vacation>[]> {
+  return pg.mitGebuchtenTeilen(urlaube, uid, regel);
 }
 
 export function getVacation(companyId: string, id: string): Promise<WithId<Vacation> | null> {

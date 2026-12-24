@@ -225,9 +225,9 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
               Mit Häkchen bekommt jeder aktive Mitarbeiter die Arbeitstage des Zeitraums als
               genehmigten Urlaub gebucht — nach seinen eigenen Arbeitstagen, ohne Feiertage. Tage, an
               denen schon etwas gebucht ist (etwa ein Notdienst), bleiben unangetastet und werden
-              nicht abgezogen. Gezählt wird ab dem Starttag jedes Mitarbeiters; wer später
-              eintritt oder wieder aktiv wird, bekommt den Betriebsurlaub ab dann automatisch
-              nachgebucht. Ohne Häkchen wird nichts gebucht: die Tage regelt dann jeder selbst,
+              nicht abgezogen. Gezählt wird ab dem Starttag jedes Mitarbeiters und bis zu seinem
+              Austritt; wer später eintritt oder wieder aktiv wird, bekommt den Betriebsurlaub ab
+              dann automatisch nachgebucht. Ohne Häkchen wird nichts gebucht: die Tage regelt dann jeder selbst,
               etwa als Zeitausgleich.
             </InfoHint>
           </div>
