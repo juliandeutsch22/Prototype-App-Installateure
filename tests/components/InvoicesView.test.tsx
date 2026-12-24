@@ -1977,7 +1977,7 @@ describe('Der Mahnlauf', () => {
     offene = [offen('0001'), offen('0002', { totalBrutto: 300 })];
     zeige();
 
-    const karte = (await screen.findByText(/^Mahnlauf \(2\)/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: /^Mahnlauf \(2\)/ })).closest('section')!;
     // Trennzeichen raus: de-AT setzt hier je nach Umgebung Punkt oder ein
     // geschütztes Leerzeichen, und darum geht es hier nicht.
     expect(karte.textContent?.replace(/[\s\u00A0.]/g, '')).toContain('1500,00');
@@ -2048,7 +2048,7 @@ describe('Der Mahnlauf', () => {
     rechnungen = [];
     offene = [offen('0001', { dueDate: '2024-03-01' })];
     zeige();
-    expect(await screen.findByText(/^Mahnlauf \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Mahnlauf \(1\)/ })).toBeInTheDocument();
   });
 
   /*
@@ -2059,7 +2059,7 @@ describe('Der Mahnlauf', () => {
     den Stand davor rot.
   */
   async function ausDemLaufMahnen() {
-    const karte = (await screen.findByText(/^Mahnlauf \(1\)/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: /^Mahnlauf \(1\)/ })).closest('section')!;
     await userEvent.click(handlung({ name: 'Mahnen' }, karte));
     await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
   }
@@ -2080,7 +2080,7 @@ describe('Der Mahnlauf', () => {
   it('eine Änderung auf einem anderen Gerät nimmt die Rechnung aus dem Mahnlauf', async () => {
     offene = [offen('0001')];
     zeige();
-    await screen.findByText(/^Mahnlauf \(1\)/);
+    await screen.findByRole('heading', { name: /^Mahnlauf \(1\)/ });
     // Am Büro-PC wurde die Zahlung erfasst; die Live-Verbindung meldet es.
     offene = [];
     await act(async () => { liveGeaendert?.(); });
@@ -2091,7 +2091,7 @@ describe('Der Mahnlauf', () => {
     // Beim Öffnen stellt die Seite überfällige Rechnungen selbst um — jede Umstellung ist eine Meldung.
     offene = [offen('0001')];
     zeige();
-    await screen.findByText(/^Mahnlauf \(1\)/);
+    await screen.findByRole('heading', { name: /^Mahnlauf \(1\)/ });
     const vorher = listUnpaidInvoices.mock.calls.length;
     let freigeben: () => void = () => undefined;
     listUnpaidInvoices.mockImplementationOnce(() => new Promise((fertig) => { freigeben = () => fertig(offene); }));
@@ -2107,7 +2107,7 @@ describe('Der Mahnlauf', () => {
     offene = [offen('0001')];
     frisch = { '0001': offen('0001', { paymentStatus: 'Bezahlt', bezahltBetrag: 1200 }) };
     zeige();
-    await screen.findByText(/^Mahnlauf \(1\)/);
+    await screen.findByRole('heading', { name: /^Mahnlauf \(1\)/ });
     offene = [];
     await ausDemLaufMahnen();
     expect(
@@ -2167,7 +2167,7 @@ describe('Nicht verrechnete Leistung', () => {
     alleScheine = [schein('s1', '2026-06-01')];
     zeige();
 
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText(/92 Tage/)).toBeInTheDocument();
   });
 
@@ -2181,7 +2181,7 @@ describe('Nicht verrechnete Leistung', () => {
   it('zeigt auch frische Leistung — ruhig, ohne Achtung-Zustand (M2)', async () => {
     alleScheine = [schein('s1', '2026-08-30')];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText('alle jünger als 4 Wochen')).toBeInTheDocument();
     expect(screen.getByText('2 Tage')).not.toHaveClass('stand');
   });
@@ -2190,7 +2190,7 @@ describe('Nicht verrechnete Leistung', () => {
     // Zwei Baustellen: seit A2 (12.11.2026) steht eine Baustelle einmal da.
     alleScheine = [schein('s1', '2026-08-30'), schein('s2', '2026-07-15', { projectNumber: '2026-043', customerName: 'Familie Huber' })];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(2\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(2\)/ })).toBeInTheDocument();
     expect(screen.getByText('davon 1 über 4 Wochen')).toBeInTheDocument();
     expect(screen.getByText('48 Tage')).toHaveClass('stand-warn');
     expect(screen.getByText('2 Tage')).not.toHaveClass('stand');
@@ -2258,7 +2258,7 @@ describe('Nicht verrechnete Leistung', () => {
       } as unknown as Invoice & { id: string },
     ];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
   });
 
   it('führt Entwürfe gar nicht — sie sind noch keine Leistung', async () => {
@@ -2291,7 +2291,7 @@ describe('Nicht verrechnete Leistung', () => {
       { id: 's1', projectNumber: '2026-042', customerName: 'Baumeister Gruber', datum: '2026-06-01', abrechnung: 'Regie', anzahl: 3 },
     ] as never);
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText(/3 Scheine seit 01\.06\.2026/)).toBeInTheDocument();
   });
 });
@@ -2525,7 +2525,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
     // „Heute“ steht in dieser Datei auf dem 01.09.2026.
     offeneStd = [ALT];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText('Familie Huber')).toBeInTheDocument();
     expect(screen.getByText(/42:30 Std gebucht\s+seit 01\.07\.2026 · Regie/)).toBeInTheDocument();
     expect(screen.getByText(/62 Tage/)).toBeInTheDocument();
@@ -2535,7 +2535,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
   it('zeigt auch Stunden, deren ältester Tag jünger als vier Wochen ist — ruhig (M2)', async () => {
     offeneStd = [{ ...ALT, aeltester: '2026-08-10' }];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText('22 Tage')).not.toHaveClass('stand');
     expect(screen.getByText('alle jünger als 4 Wochen')).toBeInTheDocument();
   });
@@ -2548,7 +2548,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
     } as unknown as WorkSheet & { id: string }];
     offeneStd = [ALT];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(2\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(2\)/ })).toBeInTheDocument();
     const namen = screen.getAllByText(/^(Baumeister Gruber|Familie Huber)$/).map((e) => e.textContent);
     expect(namen).toEqual(['Baumeister Gruber', 'Familie Huber']);
   });
@@ -2566,7 +2566,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
     } as unknown as WorkSheet & { id: string }];
     offeneStd = [ALT];
     zeige();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Baustelle wählen' })).toHaveLength(1);
     expect(screen.getByText(/Schein vom 20\.08\.2026 · 42:30 Std gebucht seit 01\.07\.2026 · Regie/)).toBeInTheDocument();
     // Gemessen am ältesten Beleg: die Stunden seit 01.07.
@@ -2591,7 +2591,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
     } as unknown as WorkSheet & { id: string }];
     zeige();
     expect(await screen.findByText(/unverrechneten Stunden konnten nicht geladen werden/)).toBeInTheDocument();
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
   });
 
   it('holt die Stunden nach dem Anlegen einer Rechnung neu', async () => {
@@ -2641,7 +2641,7 @@ describe('Nicht verrechnete Leistung — gebuchte Stunden', () => {
     expect(screen.queryByRole('button', { name: / RE-2026-0001$/ })).toBeNull();
     await act(async () => h.liefern([ALT]));
     expect(await waitFor(() => handlung({ name: / RE-2026-0001$/ }))).toBeInTheDocument();
-    expect(screen.getByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
   });
 
   it('fragt für die Projektleitung (nur lesen) gar nicht erst', async () => {
@@ -3228,7 +3228,7 @@ describe('Wenn die offenen Forderungen nicht kommen', () => {
     zeige();
 
     await screen.findByText(/offenen Forderungen konnten nicht geladen werden/);
-    expect(await screen.findByText(/^Nicht verrechnete Leistung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeInTheDocument();
   });
 
   it('zeigt beide Karten wieder, sobald die Abfrage durchgeht', async () => {
@@ -5937,11 +5937,11 @@ describe('Runde 6, Paket 2', () => {
       inv('g', 'RE-2026-1501'),
     ];
     zeige('/invoices?ansicht=alle');
-    expect(await screen.findByText('Alle Rechnungen (2, dazu 1 Stornorechnung)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Alle Rechnungen (2, dazu 1 Stornorechnung)' })).toBeInTheDocument();
     cleanup();
     rechnungen = [inv('g', 'RE-2026-1501')];
     zeige('/invoices?ansicht=alle');
-    expect(await screen.findByText('Alle Rechnungen (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Alle Rechnungen (1)' })).toBeInTheDocument();
   });
 });
 

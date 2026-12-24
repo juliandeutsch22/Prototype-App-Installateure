@@ -3924,7 +3924,7 @@ export default function InvoicesView() {
       {zeigtUnverrechnet && (
         <Card
           id="nicht-verrechnet"
-          title={`Nicht verrechnete Leistung (${nichtVerrechnet.length})`}
+          title="Nicht verrechnete Leistung" anzahl={nichtVerrechnet.length}
           hint={
             'Baustellen mit unterschriebenen Handwerksscheinen, die auf keiner gültigen Rechnung ' +
             'stehen, oder mit gebuchten, noch nicht verrechneten Stunden (Regie) — je Baustelle ' +

@@ -446,7 +446,7 @@ describe('Handwerksschein', () => {
   describe('Material', () => {
     it('faengt leer an und sagt, dass es von Hand dazukommt', async () => {
       zeichne();
-      expect(await screen.findByText(/Verbautes Material \(0\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ })).toBeInTheDocument();
       expect(screen.getByText(/Noch kein Material\./)).toBeInTheDocument();
     });
 
@@ -456,7 +456,7 @@ describe('Handwerksschein', () => {
       // loszuwerden.
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
 
       await nutzer.type(
         screen.getByLabelText(/Freie Zeile/),
@@ -464,7 +464,7 @@ describe('Handwerksschein', () => {
       );
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
 
-      expect(await screen.findByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
       expect(screen.getByText('Dichtungssatz Mischbatterie')).toBeInTheDocument();
     });
 
@@ -473,30 +473,30 @@ describe('Handwerksschein', () => {
       // abgetippt zu werden.
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
 
       await nutzer.type(screen.getByLabelText('Artikel aus dem Lager'), 'eckventil');
       await nutzer.click(
         await screen.findByRole('button', { name: /Eckventil 1\/2 Zoll auf den Schein/ }),
       );
 
-      expect(await screen.findByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
       expect(screen.getByText('Stk')).toBeInTheDocument();
     });
 
     it('nimmt eine Zeile wieder heraus', async () => {
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Falsch eingetragen');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       await nutzer.click(
         screen.getByRole('button', { name: 'Falsch eingetragen vom Schein nehmen' }),
       );
 
-      expect(await screen.findByText(/Verbautes Material \(0\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ })).toBeInTheDocument();
     });
 
     it('speichert die eingetragenen Zeilen OHNE Anzeigekennung', async () => {
@@ -506,10 +506,10 @@ describe('Handwerksschein', () => {
       */
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Dichtungen');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
 
@@ -523,14 +523,14 @@ describe('Handwerksschein', () => {
       // nicht nur über den Namen. Die freie Zeile bleibt ohne.
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
       await nutzer.type(screen.getByLabelText('Artikel aus dem Lager'), 'eckventil');
       await nutzer.click(
         await screen.findByRole('button', { name: /Eckventil 1\/2 Zoll auf den Schein/ }),
       );
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Dichtungen');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-      await screen.findByText(/Verbautes Material \(2\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(2\)/ });
 
       await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
 
@@ -555,10 +555,10 @@ describe('Handwerksschein', () => {
         }) as ReturnType<typeof callScheinVorbereiten>,
       );
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Kupferrohr 18mm');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       scheitern(new Error('deadline-exceeded'));
 
@@ -587,15 +587,15 @@ describe('Handwerksschein', () => {
       // vor, und die Karte erscheint erst mit der Auswahl.
       const feld = await screen.findByLabelText<HTMLSelectElement>('Baustelle');
       await nutzer.selectOptions(feld, 'B-001');
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
 
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Gehört zu B-001');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       await nutzer.selectOptions(feld, 'B-002');
 
-      expect(await screen.findByText(/Verbautes Material \(0\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ })).toBeInTheDocument();
       expect(screen.queryByText('Gehört zu B-001')).not.toBeInTheDocument();
     });
   });
@@ -634,7 +634,7 @@ describe('Handwerksschein', () => {
       entwurf = gespeichert;
       zeichne('/worksheet?entwurf=e1');
 
-      expect(await screen.findByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
       expect(screen.getByText('Eckventil 1/2 Zoll')).toBeInTheDocument();
       expect(screen.getByDisplayValue('Absperrventil klemmt')).toBeInTheDocument();
     });
@@ -649,7 +649,7 @@ describe('Handwerksschein', () => {
         ],
       };
       zeichne('/worksheet?entwurf=e1');
-      expect(await screen.findByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
       expect(screen.queryByText(/Das hat nicht geklappt/)).toBeNull();
     });
 
@@ -662,7 +662,7 @@ describe('Handwerksschein', () => {
       entwurf = gespeichert;
       const nutzer = userEvent.setup();
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
 
@@ -681,7 +681,7 @@ describe('Handwerksschein', () => {
       entwurf = gespeichert;
       const nutzer = userEvent.setup();
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
 
@@ -1675,7 +1675,7 @@ describe('Schrittfolge', () => {
       entwurf = gespeichert;
       callScheinVorbereiten.mockResolvedValue({ zeiten: gespeichert.zeiten });
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
       await screen.findByRole('link', { name: /Hauptstraße 12/ });
       expect(aktuell()).toBe('1 Zeiten');
     });
@@ -1685,7 +1685,7 @@ describe('Schrittfolge', () => {
       callScheinVorbereiten.mockResolvedValue({ zeiten: gespeichert.zeiten });
       const nutzer = userEvent.setup();
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
       await screen.findByRole('link', { name: /Hauptstraße 12/ });
 
       // Ein Tipp auf die Leiste genügt, um vom Vormittag in die Unterschrift zu kommen.
@@ -1999,13 +1999,13 @@ describe('Prüflauf 25.09.2026', () => {
       listAssignmentsForUserInRange.mockReturnValue(spaet.versprechen);
       entwurf = { ...basis, projectNumber: 'B-002', customerName: 'Familie Berger' };
       zeichne('/worksheet?entwurf=e1');
-      await screen.findByText(/Verbautes Material \(1\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ });
 
       spaet.einloesen(einsaetze);
       await screen.findByText(/Deine Einsätze an diesem Tag/);
       expect(screen.getByLabelText<HTMLSelectElement>('Baustelle').value).toBe('B-002');
       // Und das Material des Entwurfs ist noch da.
-      expect(screen.getByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
     });
 
     it('überschreibt keine Wahl, die vor der Antwort getroffen wurde', async () => {
@@ -2087,7 +2087,7 @@ describe('Prüflauf 25.09.2026', () => {
     it('lässt Material ohne Menge nicht unterschreiben', async () => {
       const nutzer = userEvent.setup();
       zeichne();
-      await screen.findByText(/Verbautes Material \(0\)/);
+      await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
       await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Dichtung');
       await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
       await nutzer.clear(await screen.findByLabelText('Menge'));
@@ -2406,7 +2406,7 @@ describe('Ersatzschein (P4)', () => {
     const nutzer = userEvent.setup();
     zeichne('/worksheet?projekt=B-001&ersetzt=alt');
     expect(await screen.findByText(/Ersatz für den stornierten Schein vom/)).toBeInTheDocument();
-    expect(await screen.findByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
     await waitFor(() => expect(createWorkSheet).toHaveBeenCalled());
     expect(createWorkSheet.mock.calls[0][1]).toMatchObject({
@@ -2419,7 +2419,7 @@ describe('Ersatzschein (P4)', () => {
     const nutzer = userEvent.setup();
     zeichne('/worksheet?projekt=B-001&ersetzt=alt');
     expect(await screen.findByText(/ist nicht storniert — dieser Schein entsteht ohne Bezug/)).toBeInTheDocument();
-    await screen.findByText(/Verbautes Material \(0\)/);
+    await screen.findByRole('heading', { name: /Verbautes Material \(0\)/ });
     await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Dichtungen');
     await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
     await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
@@ -2533,7 +2533,7 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     gesichertWert = sicherung();
     zeichne('/worksheet?entwurf=g1&gesichert=1');
     expect(await screen.findByDisplayValue('im Keller nachgetragen')).toBeInTheDocument();
-    expect(screen.getByText(/Verbautes Material \(1\)/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Verbautes Material \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText(/Aus „Nicht angekommen“ wieder aufgenommen — bitte neu unterschreiben lassen/)).toBeInTheDocument();
     // Die Unterschriften vom Gerät gehen nicht mit: der Abschluss braucht neue.
     expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toBeDisabled();

@@ -283,7 +283,7 @@ function Editor({ art, verlauf, geaendert, zurueck }: {
             )}
           </div>
 
-          <Card title={`Fassungen (${fassungen.length})`} buendig>
+          <Card title="Fassungen" anzahl={fassungen.length} buendig>
             {fassungen.length === 0 ? (
               <p className="leer">Noch keine Fassung veröffentlicht.</p>
             ) : (
@@ -473,7 +473,7 @@ function verschieben<T>(liste: T[], i: number, um: number): T[] {
 function AbschnitteFormular({ art, wert, setzen }: { art: RechtstextArt; wert: TextInhalt; setzen: (t: TextInhalt) => void }) {
   const aendern = (i: number, a: Abschnitt) => setzen({ ...wert, abschnitte: wert.abschnitte.map((x, j) => (j === i ? a : x)) });
   return (
-    <Card title={`Abschnitte (${wert.abschnitte.length})`}>
+    <Card title="Abschnitte" anzahl={wert.abschnitte.length}>
       <div className="rt-liste">
         {wert.abschnitte.map((a, i) => (
           <div key={i} className="rt-eintrag">
@@ -503,7 +503,7 @@ function AbschnitteFormular({ art, wert, setzen }: { art: RechtstextArt; wert: T
 function VerarbeiterFormular({ wert, neu, setzen }: { wert: Verarbeiter[]; neu: string[]; setzen: (v: Verarbeiter[]) => void }) {
   const aendern = (i: number, v: Verarbeiter) => setzen(wert.map((x, j) => (j === i ? v : x)));
   return (
-    <Card title={`Unterauftragsverarbeiter (${wert.length})`}>
+    <Card title="Unterauftragsverarbeiter" anzahl={wert.length}>
       <div className="rt-liste">
         {wert.length === 0 && <p className="leer">Noch keiner eingetragen.</p>}
         {wert.map((v, i) => (

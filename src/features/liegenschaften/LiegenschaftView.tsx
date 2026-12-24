@@ -256,7 +256,7 @@ export default function LiegenschaftView() {
   };
 
   const topsKarte = (
-    <Card id="l-tops" title={`Tops${tops.zustand === 'bereit' ? ` (${tops.daten.length})` : ''}`}
+    <Card id="l-tops" title="Tops" anzahl={tops.zustand === 'bereit' ? tops.daten.length : null}
       action={pflegen ? <NeuKnopf label="Top anlegen" onClick={() => setFenster({ art: 'top' })} /> : undefined}
       buendig>
       {tops.zustand === 'laedt' ? <SkeletonList rows={2} />

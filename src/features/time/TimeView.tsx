@@ -1085,7 +1085,7 @@ export default function TimeView() {
       )}
 
       {zeigeFehlende && profile && !loading && (
-        <Card title={fehlendeTage.length ? `Tage ohne Buchung (${fehlendeTage.length})` : 'Tage ohne Buchung'} buendig>
+        <Card title="Tage ohne Buchung" anzahl={fehlendeTage.length || null} buendig>
           {fehlendeTage.length === 0 ? (
             <EmptyState>In den letzten fünf Wochen ist jeder Arbeitstag gebucht.</EmptyState>
           ) : (

@@ -347,12 +347,12 @@ describe('Materialkatalog — seitenweise vom Server (19.10.2026)', () => {
     const nutzer = userEvent.setup();
     zeige();
     await screen.findByText('Artikel 00');
-    expect(screen.getByText('Katalog (25)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Katalog (25)' })).toBeInTheDocument();
     await nutzer.type(screen.getByLabelText('Suche'), 'Artikel 24');
     expect(await screen.findByText('Artikel 24')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Artikel 00')).not.toBeInTheDocument());
     expect(katalogSeite).toHaveBeenLastCalledWith('perl', 'Artikel 24', 20);
-    expect(screen.getByText('Katalog (25)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Katalog (25)' })).toBeInTheDocument();
   });
 
   it('Gegenprobe: ohne Treffer kein „weitere“ und die Auskunft, dass nichts passt', async () => {

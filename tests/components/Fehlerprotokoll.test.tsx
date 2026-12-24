@@ -105,10 +105,10 @@ describe('Die Liste für den Support', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Gemeldete Probleme (1)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gemeldete Probleme (1)' })).toBeInTheDocument();
     expect(screen.getByText('Zeit buchen hängt')).toBeInTheDocument();
     expect(screen.getByText(/Hans Monteur · hans@perl\.at/)).toBeInTheDocument();
-    expect(screen.getByText('Technische Fehler (2)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Technische Fehler (2)' })).toBeInTheDocument();
     expect(screen.getByText(/2× · zuletzt/)).toBeInTheDocument();
     expect(screen.getByText(/2 betroffen/)).toBeInTheDocument();
     expect(screen.getByText('Absturz')).toBeInTheDocument();

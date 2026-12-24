@@ -16,6 +16,12 @@
 @import './styles/lot-planlinie.css';
 @import './styles/lot-blatt.css';
 @import './styles/lot-bereiche.css';
+@import './styles/lot-v11-heute.css';
+@import './styles/lot-v11-auftraege.css';
+@import './styles/lot-v11-geld.css';
+@import './styles/lot-v11-team.css';
+@import './styles/lot-v11-lager.css';
+@import './styles/lot-v11-konto.css';
 @import './styles/lot-nachrichten.css';
 @import './styles/lot-timer.css';
 @import './styles/lot-bewegung.css';

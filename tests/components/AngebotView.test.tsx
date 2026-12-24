@@ -277,7 +277,7 @@ describe('Der Eingang hinter dem Angebot (M02b)', () => {
 describe('Ein Angebot ansehen', () => {
   it('zeigt Positionen, Summen und Anmerkungen', async () => {
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     expect(within(positionen).getByText('Facharbeiterstunden')).toBeInTheDocument();
     expect(within(positionen).getByText('Geberit Duofix')).toBeInTheDocument();
     expect(within(positionen).getByText(/16 h ×/)).toBeInTheDocument();
@@ -297,7 +297,7 @@ describe('Ein Angebot ansehen', () => {
     };
     zeige();
     // Gezählt werden die Positionen, nicht Titel und Text.
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     expect(within(positionen).getByText('Bad')).toBeInTheDocument();
     expect(within(positionen).getByText(/Summe € 480,00/)).toBeInTheDocument();
     expect(within(positionen).getByText('Fliesen bauseits')).toBeInTheDocument();
@@ -320,7 +320,7 @@ describe('Ein Angebot ansehen', () => {
       ],
     };
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     const tabelle = within(positionen).getByRole('table');
     expect(within(tabelle).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Pos', 'Bezeichnung', 'Netto']);
     const zeilen = within(tabelle).getAllByRole('row').map((r) => r.querySelector('td.pos')?.textContent ?? null);
@@ -373,7 +373,7 @@ describe('Das PDF', () => {
   it('geht mit der Anschrift aus dem Kundenstamm hinaus', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await screen.findByText(/Positionen \(2\)/);
+    await screen.findByRole('heading', { name: /Positionen \(2\)/ });
     await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
     expect(pdf).toHaveBeenCalledTimes(1);
     const o = pdf.mock.calls[0][0] as { quote: Quote; kunde: Customer };
@@ -385,7 +385,7 @@ describe('Das PDF', () => {
     angebot = { ...ANGEBOT, ausstellerStand: 'st-1' } as typeof ANGEBOT;
     const nutzer = userEvent.setup();
     zeige();
-    await screen.findByText(/Positionen \(2\)/);
+    await screen.findByRole('heading', { name: /Positionen \(2\)/ });
     await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect((pdf.mock.calls[0][0] as { company: { bankName?: string } }).company.bankName).toBe('Alte Bank');
@@ -517,7 +517,7 @@ describe('Weiter mit dem Angebot', () => {
     rolle.wert = 'Buchhaltung';
     angebot = { ...ANGEBOT, status: 'Verworfen', verworfenAm: Date.parse('2026-11-02T09:00:00+01:00') };
     zeige();
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Zum Papierkorb' })).toBeNull();
   });
@@ -539,7 +539,7 @@ describe('Weiter mit dem Angebot', () => {
     angebot = { ...ANGEBOT, status: 'Angenommen', projectNumber: 'B-2026-0007' };
     zeige();
     // Gewartet wird auf den Kartentitel „Positionen (2)“ — „Positionen“ allein steht auch in der Sprungleiste.
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Ansehen und PDF bleiben.
     expect(screen.getByRole('button', { name: /PDF herunterladen/ })).toBeEnabled();
@@ -548,7 +548,7 @@ describe('Weiter mit dem Angebot', () => {
   it('lässt die Buchhaltung ansehen, aber nichts ändern', async () => {
     rolle.wert = 'Buchhaltung';
     zeige();
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Auch das „⋯“ mit Ablehnen, Kopieren und Löschen gibt es für sie nicht.
     expect(screen.queryByRole('button', { name: /^Weitere Aktionen/ })).toBeNull();
@@ -601,7 +601,7 @@ describe('Fassungen eines Angebots (M17)', () => {
 describe('Die Akte auf der Linie „Lot“', () => {
   it('beginnt mit den Kennzahlen — Arbeitszeit und Bindefrist — vor den Positionen', async () => {
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     const kennzahl = screen.getByText('Kalk. Stunden');
     expect(kennzahl.nextElementSibling).toHaveTextContent('16 h');
     expect(screen.getByText('Gültig bis').nextElementSibling).toHaveTextContent('01.10.2099');

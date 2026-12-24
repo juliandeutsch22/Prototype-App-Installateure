@@ -681,7 +681,7 @@ describe('Genehmigende aus den Einstellungen', () => {
     await waitFor(() => expect(offene.gefragt).toBe(true));
     expect(screen.queryByText(/Offene Anträge/)).not.toBeInTheDocument();
     await act(async () => offene.liefern(antraege.filter((v) => v.status === 'Beantragt')));
-    expect(await screen.findByText('Offene Anträge (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Offene Anträge (1)' })).toBeInTheDocument();
   });
 
   // Beide Karten stehen untereinander über dem Formular — kam eine früher, schob sich die andere darüber (Messung 11.10.2026).
@@ -695,7 +695,7 @@ describe('Genehmigende aus den Einstellungen', () => {
     await waitFor(() => expect(sonder.gefragt).toBe(true));
     expect(screen.queryByText(/Offene Anträge/)).not.toBeInTheDocument();
     await act(async () => sonder.liefern([]));
-    expect(await screen.findByText(/Offene Anträge \(\d+\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Offene Anträge \(\d+\)/ })).toBeInTheDocument();
   });
 
   it('zeigt die Liste einer eingetragenen Verwaltungskraft', async () => {
@@ -726,7 +726,7 @@ describe('Genehmigende aus den Einstellungen', () => {
   it('stellt wartende Anträge über das eigene Antragsformular', async () => {
     rolle = { ...rolle, uid: 'chef', name: 'Julian Deutsch', role: 'Geschäftsführung', docId: 'chef' };
     zeichne();
-    const offen = await screen.findByText(/Offene Anträge \(1\)/);
+    const offen = await screen.findByRole('heading', { name: /Offene Anträge \(1\)/ });
     const formular = screen.getByText('Antrag stellen');
     expect(offen.compareDocumentPosition(formular) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -735,7 +735,7 @@ describe('Genehmigende aus den Einstellungen', () => {
     antraege.splice(0, antraege.length);
     rolle = { ...rolle, uid: 'chef', name: 'Julian Deutsch', role: 'Geschäftsführung', docId: 'chef' };
     zeichne();
-    const offen = await screen.findByText(/Offene Anträge \(0\)/);
+    const offen = await screen.findByRole('heading', { name: /Offene Anträge \(0\)/ });
     const formular = screen.getByText('Antrag stellen');
     expect(offen.compareDocumentPosition(formular) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(screen.getByText('Kein Antrag wartet auf eine Entscheidung.')).toBeInTheDocument();

@@ -94,12 +94,12 @@ describe('Die Seite des Annahme-Links', () => {
     expect(screen.getByText('Das Angebot wird geladen …')).toBeInTheDocument();
     expect(anfrage).toHaveBeenCalledWith({ aktion: 'abruf', schluessel: SCHLUESSEL });
     fertig(OFFEN);
-    expect(await screen.findByText('Positionen (2)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Positionen (2)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Angebot' })).toBeInTheDocument();
     // Von wem: der Betrieb im Briefkopf und in der Ortszeile.
     expect(screen.getAllByText('Perl Installationen GmbH').length).toBeGreaterThan(0);
     expect(screen.getByText('AN-2026-0042')).toBeInTheDocument();
-    const positionen = screen.getByText('Positionen (2)').closest('section')!;
+    const positionen = screen.getByRole('heading', { name: 'Positionen (2)' }).closest('section')!;
     expect(within(positionen).getByText('Gastherme')).toBeInTheDocument();
     expect(within(positionen).getByText('Brutto').nextSibling).toHaveTextContent(/3.240,00/);
     expect(screen.getByText('Therme im Keller.')).toBeInTheDocument();
@@ -215,7 +215,7 @@ describe('Die Seite des Annahme-Links', () => {
     zeige();
     const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
     const vorher = (el: Element) => !!(el.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(vorher(screen.getByText('Positionen (2)'))).toBe(true);
+    expect(vorher(screen.getByRole('heading', { name: 'Positionen (2)' }))).toBe(true);
     expect(vorher(screen.getByText('Angaben'))).toBe(true);
     expect(vorher(screen.getByText('Therme im Keller.'))).toBe(true);
     const zusammen = screen.getByRole('group', { name: 'Zusammenfassung' });

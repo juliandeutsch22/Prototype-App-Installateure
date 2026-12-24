@@ -228,13 +228,11 @@
   .masslinie-schmal .masslinie-strecke { top: 0.8125rem; }
   .masslinie-ueber { position: absolute; top: 1.3125rem; height: 3px; background: var(--danger); }
   .masslinie-schmal .masslinie-ueber { top: 0.8125rem; }
-  /* Die Endmarke: ein senkrechter Strich und ein Schrägstrich unter 45°. */
-  .masslinie-marke { position: absolute; top: 1rem; width: 1px; height: 13px; background: var(--accent-deep); }
-  .masslinie-marke::after { content: ''; position: absolute; left: 0; top: 2px; width: 1px; height: 9px; background: var(--accent-deep); transform: rotate(45deg); }
-  .masslinie-schmal .masslinie-marke { top: 0.4375rem; }
+  /* Die Endmarke: ein kurzer Strich. Der Schrägstrich darüber ist mit V11 weg — er machte aus jeder Zeile eine Zeichnung. */
+  .masslinie-marke { position: absolute; top: 1.125rem; width: 1px; height: 9px; background: var(--accent-deep); }
+  .masslinie-schmal .masslinie-marke { top: 0.625rem; }
   .masslinie-marke-ende { margin-left: -1px; }
   .masslinie-marke-rot { background: var(--danger); }
-  .masslinie-marke-rot::after { background: var(--danger); }
   .masslinie-soll { position: absolute; top: 0; padding-right: 0.4375rem; font-size: var(--groesse-klein); line-height: 0.875rem; color: var(--text-muted); white-space: nowrap; transform: translateX(-100%); }
   .masslinie-achtung .masslinie-soll { color: var(--warning); }
   .masslinie-plus { position: absolute; top: 0; right: 0; font-size: var(--groesse-klein); line-height: 0.875rem; color: var(--danger); white-space: nowrap; }

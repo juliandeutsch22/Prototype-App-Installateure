@@ -86,7 +86,9 @@ Beschreibung der Seite steht nie offen da, sie ist „Hilfe zu dieser Seite“.
 - Höchstens **ein** Senkblei je Aussage und Ansicht; ein Schmucklot gibt es
   nicht.
 - Ein Blatt, das selbst in Abschnitte gegliedert ist, trägt einen Titel statt
-  eines zweiten Achskopfs (`Card gliedert`).
+  eines zweiten Achskopfs (`Card gliedert`). Ebenso ein Blatt, dessen Titel
+  ein Name ist: Kundschaft und Betriebe stehen nicht in Versalien.
+- Eine Zahl im Titel ist `anzahl`, nie Text in Klammern (`cardAnzahl.test.ts`).
 - Plex Mono nur für Beträge, Zeiten, Mengen, Nummern.
 - Kein Zeichen trägt eine Aussage allein: der Stand steht immer als Text
   daneben oder, wo kein Platz ist, im Namen für die Vorlesehilfe.

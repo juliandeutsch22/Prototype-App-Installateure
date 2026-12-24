@@ -1116,7 +1116,7 @@ export default function VacationsView() {
     <Card
       id="offene-antraege"
       className="zeit-liste"
-      title={`Offene Anträge (${offene.length})`}
+      title="Offene Anträge" anzahl={offene.length}
       hint={
         <>
           Eine Genehmigung trägt die Tage sofort ins Zeitkonto ein — Urlaub mit vollem

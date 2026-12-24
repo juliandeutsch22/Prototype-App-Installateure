@@ -430,7 +430,7 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
     await anmelden(page, BUERO.email);
     await page.getByRole('link', { name: 'Rechnungen' }).first().click();
     // A2: Schein und Stunden derselben Baustelle als eine Zeile.
-    await expect(page.getByText(/^Nicht verrechnete Leistung \(1\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeVisible();
     // Seit E98 zugeklappt: der Titel öffnet die Karte, die Zeile mit dem Alter steht schon.
     await expect(page.getByText('davon 1 über 4 Wochen')).toBeVisible();
     await page.getByRole('button', { name: /^Nicht verrechnete Leistung \(1\)/ }).click();

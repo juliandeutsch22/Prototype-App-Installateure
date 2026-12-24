@@ -325,7 +325,7 @@ export default function Einkaufsliste({
               })
             : null;
           return (
-            <Card key={g.supplierId ?? 'ohne'} title={titel}>
+            <Card key={g.supplierId ?? 'ohne'} title={titel} gliedert>
               {h?.customerNumber && (
                 <p className="mb-2 text-meta text-ink-muted">Kundennummer {h.customerNumber}</p>
               )}

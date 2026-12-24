@@ -496,7 +496,7 @@ export default function PlattformView() {
             <div hidden={betriebSeite !== 'angelegt'} className="plattform-teilseite space-y-6">
               <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
 {angelegt.length > 0 && (
-      <Card title={`In dieser Sitzung angelegt (${angelegt.length})`}>
+      <Card title="In dieser Sitzung angelegt" anzahl={angelegt.length}>
           {/*
             DER RÜCKSETZLINK STEHT NUR HIER UND NUR JETZT.
 
@@ -565,7 +565,7 @@ export default function PlattformView() {
             <div hidden={supportSeite !== 'liste'} className="plattform-teilseite space-y-6">
               <div className="plattform-spalten"><div>
       <Card
-        title={`Aktuelle Zugänge (${offen.length})`}
+        title="Aktuelle Zugänge" anzahl={offen.length}
         hint="„Ansehen“ ist lesend; „Mitarbeiten“ erlaubt die ausdrücklich freigegebenen Änderungen. Zeitbuchungen, Urlaube und Fotos von Baustellen bleiben auch damit verschlossen — dort stehen Kranken- und Urlaubstage von Mitarbeitern und Aufnahmen aus Kundenwohnungen. Jeder geöffnete Bereich steht im Protokoll des Betriebs."
       >
         {!freigabenGeladen && <p className="text-fliess text-ink-muted">Supportzugänge werden geladen …</p>}

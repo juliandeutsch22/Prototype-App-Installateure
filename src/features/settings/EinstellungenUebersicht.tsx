@@ -218,7 +218,7 @@ export default function EinstellungenUebersicht() {
         </Card>
       )}
 
-      <Card title={suche.trim() ? `Treffer (${treffer.length})` : 'Alle Einstellungen'} buendig>
+      <Card title={suche.trim() ? 'Treffer' : 'Alle Einstellungen'} anzahl={suche.trim() ? treffer.length : null} buendig>
         {treffer.length === 0 ? (
           <EmptyState>Keine Einstellung passt zu „{suche.trim()}“.</EmptyState>
         ) : (

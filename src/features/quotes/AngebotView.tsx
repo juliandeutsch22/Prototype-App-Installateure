@@ -700,7 +700,7 @@ export default function AngebotView() {
   /* Gezählt werden nur Positionen — Titel und Text tragen keine Nummer (M18). */
   const posAnzahl = q.positions.filter((p) => (p.art ?? 'position') === 'position').length;
   const positionen = (
-    <Card title={`Positionen (${posAnzahl})`} id="angebot-positionen">
+    <Card title="Positionen" anzahl={posAnzahl} id="angebot-positionen">
       <PositionenTabelle q={q} />
     </Card>
   );

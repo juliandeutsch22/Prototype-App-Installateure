@@ -441,7 +441,7 @@ export default function KundenakteView() {
     {companyId && verlaufSichtbar(user.role, 'kunde', !!einblick) && <ObjektVerlauf companyId={companyId} objektart="kunde" objektId={k.id} />}
   </Card>;
   const baustellenKarte = (
-    <Card id="k-baustellen" title={`Baustellen${baustellen.zustand === 'bereit' ? ` (${baustellenZahl ?? baustellen.daten.length})` : ''}`}>
+    <Card id="k-baustellen" title="Baustellen" anzahl={baustellen.zustand === 'bereit' ? baustellenZahl ?? baustellen.daten.length : null}>
       {baustellen.zustand === 'laedt' ? (
         <SkeletonList rows={2} />
       ) : baustellen.zustand === 'fehler' ? (

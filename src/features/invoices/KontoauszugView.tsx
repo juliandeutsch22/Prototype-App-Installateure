@@ -344,7 +344,7 @@ export default function KontoauszugView() {
         const zeilen = daten.vorschlaege.filter((v) => v.stufe === g.stufe);
         if (zeilen.length === 0) return null;
         return (
-          <Card key={g.stufe} title={`${g.titel} (${zeilen.length})`} hint={g.hint} buendig>
+          <Card key={g.stufe} title={g.titel} anzahl={zeilen.length} hint={g.hint} buendig>
             {g.stufe === 'fremd' ? (
               // Gezählt und zum Nachsehen da, aber zugeklappt: es sind oft die meisten Abbuchungen des Monats.
               <details className="weiteres auszug-fremd">

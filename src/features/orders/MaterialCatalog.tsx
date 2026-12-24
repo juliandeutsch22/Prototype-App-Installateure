@@ -485,7 +485,8 @@ export default function MaterialCatalog({
         dort, wo man gerade ist.
       */}
       <Card
-        title={imKatalog === null ? 'Katalog' : `Katalog (${imKatalog})`}
+        title="Katalog"
+        anzahl={imKatalog}
         action={
           <>
             {/*

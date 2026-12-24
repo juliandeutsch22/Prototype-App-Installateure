@@ -641,7 +641,7 @@ describe('Der verworfene Entwurf in der Liste', () => {
     geladen = [...scheine, verworfener];
     zeichne();
     await alle();
-    expect(await screen.findByText('Scheine (2)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Scheine (2)' })).toBeInTheDocument();
   });
 
   it('nennt den, der ihn aufgegeben hat', async () => {
@@ -843,7 +843,7 @@ describe('Stunden ohne Buchung', () => {
 
     // Die Buchung ist da — dann gibt es auch keinen Befund.
     await act(async () => zeiten.liefern([{ date: vorTagen(10), status: 'Anwesend', projectNumber: 'B-009', userName: 'Franz Huber' }]));
-    expect(await screen.findByText('Stunden ohne Buchung (0)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
   });
 
@@ -875,7 +875,7 @@ describe('Stunden ohne Buchung', () => {
     zwischenspeicherFuer('m1', 'perl');
     geladen = [offenerSchein()];
     const erster = zeichne();
-    expect(await screen.findByText(/Stunden ohne Buchung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Stunden ohne Buchung \(1\)/ })).toBeInTheDocument();
     erster.unmount();
 
     const { listRecentWorkSheets } = await import('@/lib/db/workSheets');
@@ -883,7 +883,7 @@ describe('Stunden ohne Buchung', () => {
     vi.mocked(listRecentWorkSheets).mockImplementationOnce(() => new Promise(() => undefined) as never);
     zeitenGeholt.mockImplementationOnce(() => new Promise(() => undefined));
     zeichne();
-    expect(screen.getByText(/Stunden ohne Buchung \(1\)/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Stunden ohne Buchung \(1\)/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Scheine durchsuchen')).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(listRecentWorkSheets).mock.calls.length).toBeGreaterThan(vorher));
   });
@@ -918,7 +918,7 @@ describe('Stunden ohne Buchung', () => {
     geladen = [offenerSchein()];
     zeichne();
 
-    expect(await screen.findByText(/Stunden ohne Buchung \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Stunden ohne Buchung \(1\)/ })).toBeInTheDocument();
     expect(zeile('Franz Huber · 08:00 Std · keine Buchung gefunden')).toBeInTheDocument();
     // Die Summe ist die eigentliche Aussage: so viel Zeit steht
     // unterschrieben beim Kunden und in keiner Aufzeichnung.
@@ -952,7 +952,7 @@ describe('Stunden ohne Buchung', () => {
 
     await screen.findByText(/Familie Wagner/);
     await waitFor(() => expect(zeitenGeholt).toHaveBeenCalled());
-    expect(await screen.findByText('Stunden ohne Buchung (0)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(screen.getByText('Alle Stunden gebucht.')).toBeInTheDocument();
   });
 
@@ -1024,7 +1024,7 @@ describe('Stunden ohne Buchung', () => {
     zeichne();
 
     await screen.findByText(/Familie Berger/);
-    expect(await screen.findByText('Stunden ohne Buchung (0)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(handlung({ name: '1 Jahr' })).toBeInTheDocument();
   });
 
@@ -1040,10 +1040,10 @@ describe('Stunden ohne Buchung', () => {
     const nutzer = userEvent.setup();
     zeichne();
 
-    await screen.findByText('Stunden ohne Buchung (0)');
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
     await nutzer.click(handlung({ name: '1 Jahr' }));
 
-    expect(await screen.findByText('Stunden ohne Buchung (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' })).toBeInTheDocument();
     // Mandant, Von, Bis, Obergrenze — in dieser Reihenfolge. Die Grenze
     // gehört mitgegeben: ohne sie holte die Abfrage ein ganzes Jahr
     // unterschriebener Scheine samt ihrer Unterschriftsbilder.
@@ -1082,7 +1082,7 @@ describe('Stunden ohne Buchung', () => {
     const nutzer = userEvent.setup();
     zeichne();
 
-    await screen.findByText('Stunden ohne Buchung (0)');
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
     await nutzer.click(handlung({ name: '90 Tage' }));
     expect(await screen.findByText(/Grenze von 150 Scheinen ist erreicht/)).toBeInTheDocument();
   });
@@ -1098,7 +1098,7 @@ describe('Stunden ohne Buchung', () => {
     const nutzer = userEvent.setup();
     zeichne();
 
-    await screen.findByText(/Stunden ohne Buchung \(1\)/);
+    await screen.findByRole('heading', { name: /Stunden ohne Buchung \(1\)/ });
     await nutzer.type(screen.getByLabelText('Scheine durchsuchen'), 'zzz');
     expect(screen.getByText(/Gesucht wurde „.+“ in Kunde, Baustelle und Monat\./)).toBeInTheDocument();
 
@@ -1119,7 +1119,7 @@ describe('Stunden ohne Buchung', () => {
     const nutzer = userEvent.setup();
     zeichne();
 
-    await screen.findByText('Stunden ohne Buchung (0)');
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
     await nutzer.click(handlung({ name: '1 Jahr' }));
     await nutzer.click(await waitFor(() => handlung({ name: /Familie Alt/ })));
     const fenster = await screen.findByRole('dialog', { name: 'Handwerksschein' });
@@ -1690,7 +1690,7 @@ describe('Noch nicht gesendet (E49)', () => {
     const { listRecentWorkSheets } = await import('@/lib/db/workSheets');
     wartendeScheine.mockResolvedValueOnce([{ id: 'w1', dateien: {}, unterschrieben: true, seit: 1, kopf: { customerName: 'Familie Keller' } }]);
     zeichne();
-    await screen.findByText('Noch nicht gesendet (1)');
+    await screen.findByRole('heading', { name: 'Noch nicht gesendet (1)' });
     const vorher = vi.mocked(listRecentWorkSheets).mock.calls.length;
 
     wartendeScheine.mockResolvedValue([]);

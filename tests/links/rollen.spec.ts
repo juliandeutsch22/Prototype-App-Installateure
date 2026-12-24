@@ -32,13 +32,12 @@ const OFFEN: { pfad: string; rolle: string; paket: string }[] = [
   { pfad: '/assignments/woche?ansicht=monat', rolle: 'dt', paket: '17 (V-9): Einsatz-Vorschau des Monats' },
   { pfad: '/impressum', rolle: 'titel-karte', paket: '20 (V-10)' },
   { pfad: '/datenschutz', rolle: 'titel-karte', paket: '20 (V-10)' },
-  { pfad: '/?fall=startpasswort', rolle: 'titel-karte', paket: '20: „Passwort vergeben“ auf der Willkommensseite' },
 ];
 
 async function funde(page: Page): Promise<Fund[]> {
   return page.evaluate(() => {
     const aus: { rolle: string; px: number; wo: string }[] = [];
-    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 18]];
+    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 18], ['karte-achse', '.karte-achse', 12]];
     for (const [rolle, waehler, soll] of SOLL) for (const el of document.querySelectorAll<HTMLElement>(waehler)) {
       if (!el.textContent?.trim() || el.closest('.sr-only') || el.getBoundingClientRect().width < 2) continue;
       // Gemessen wird, was gezeichnet ist: die Schrift des Texts, nicht des leeren Kastens darum.

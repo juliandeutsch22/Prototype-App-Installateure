@@ -1641,6 +1641,8 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
           {/* Der Name der Baustelle IST der Kartentitel (D1-A7): von Hand im Körper gezeichnet stand er 8 px unter der Kante statt auf der Höhe jedes Kartenkopfs. */}
           <Card
             className="schein-baustelle"
+            // Ein Name steht als Name da, nicht in Versalien.
+            gliedert={baustelleKompakt && !!projekt}
             title={baustelleKompakt && projekt ? projekt.customerName || projectNumber : 'Baustelle und Tag'}
             action={baustelleKompakt ? (
               <button type="button" className="link min-h-touch" onClick={() => setBaustelleAendern(true)} aria-label="Baustelle ändern">
@@ -1914,7 +1916,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                 mehr — die Zeilen kommen aus der Hand des Monteurs. Ein Kreisel
                 hier würde ihn warten lassen, obwohl er sofort tippen könnte.
               */}
-              <Card title={`Verbautes Material (${material.length})`}>
+              <Card title="Verbautes Material" anzahl={material.length}>
                 <MaterialErfassen
                   companyId={user?.companyId}
                   materials={materials}

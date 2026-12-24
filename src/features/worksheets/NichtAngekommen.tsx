@@ -245,7 +245,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
   return (
     <>
       <Card
-        title={`Nicht angekommen (${liste.length})`}
+        title="Nicht angekommen" anzahl={liste.length}
         hint={
           'Diese Handwerksscheine hat der Server nicht angenommen — etwa weil der Entwurf inzwischen im Büro ' +
           'verworfen wurde. Zuerst liegen sie samt Unterschriften auf diesem Gerät, sobald Netz da ist im ' +

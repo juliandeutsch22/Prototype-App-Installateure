@@ -1068,7 +1068,8 @@ export default function WorkSheetsListView() {
       */}
       {darfZeitenSehen && !ersterSchein && (
         <Card
-          title={pruefungBereit && !pruefungFehler ? `Stunden ohne Buchung (${ohneBuchung.length})` : 'Stunden ohne Buchung'}
+          title="Stunden ohne Buchung"
+          anzahl={pruefungBereit && !pruefungFehler ? ohneBuchung.length : null}
           hint={
             <>
               <strong>Was hier steht.</strong> Unterschriebene Handwerksscheine, auf denen Zeit
@@ -1280,7 +1281,7 @@ export default function WorkSheetsListView() {
 
       {wartend.length > 0 && (
         <Card
-          title={`Noch nicht gesendet (${wartend.length})`}
+          title="Noch nicht gesendet" anzahl={wartend.length}
           hint="Ohne Empfang gespeichert oder unterschrieben. Diese Scheine liegen auf diesem Gerät und gehen von selbst hinaus, sobald wieder Netz da ist — in der Reihenfolge, in der sie entstanden. Ein Entwurf lässt sich bis dahin weiterbearbeiten; ein unterschriebener ist fertig und wartet nur noch."
           buendig
         >
@@ -1308,12 +1309,13 @@ export default function WorkSheetsListView() {
       )}
 
       <Card
-        title={
+        title={offeneAnsicht ? undefined : unverrechnet ? 'Nicht verrechnet' : 'Scheine'}
+        anzahl={
           offeneAnsicht
-            ? undefined
+            ? null
             : unverrechnet
-              ? `Nicht verrechnet (${filterGanz && unverrechnetGesamt !== null ? unverrechnetGesamt : sichtbar.length})`
-              : `Scheine (${scheine.length - verworfene})`
+              ? filterGanz && unverrechnetGesamt !== null ? unverrechnetGesamt : sichtbar.length
+              : scheine.length - verworfene
         }
         buendig
       >

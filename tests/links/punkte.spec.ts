@@ -112,22 +112,19 @@ test.describe('Punktregel: höchstens ein „·“ je sichtbarer Textzeile', () 
   });
 
   /*
-    AUSKUNFT ODER BESCHREIBUNG (Textregel 1), am Bild des Browsers: am Handy
-    verschwindet die Beschreibung aus dem Kopf, die Auskunft bleibt. Ab dem
-    Tablet stehen beide da — und der Inhalt beginnt gleich hoch (E31).
+    AUSKUNFT ODER BESCHREIBUNG (Textregel 1), am Bild des Browsers: die
+    Beschreibung steht seit V11 (E101) auf keiner Breite im Kopf, die Auskunft
+    auf jeder.
   */
-  test('Musterseite: die Auskunft im Seitenkopf bleibt am Handy stehen, die Beschreibung nicht; ab dem Tablet gleich hoch', async ({ page }) => {
+  test('Musterseite: die Auskunft steht im Seitenkopf auf jeder Breite, die Beschreibung auf keiner', async ({ page }) => {
     for (const breite of BREITEN) {
       await oeffnen(page, '/_muster', A, breite);
       const meta = page.locator('.seitenkopf-meta');
-      const kopf = page.locator('.seitenkopf');
-      const hoehe = async () => Math.round((await kopf.boundingBox())!.height);
-      const vorher = await hoehe();
-      if (breite < 760) await expect(meta).toBeHidden(); else await expect(meta).toBeVisible();
+      await expect(page.locator('.seitenkopf')).toBeVisible();
+      await expect(meta).toHaveCount(0);
       await page.getByRole('switch', { name: 'Seitenkopf oben: Auskunft statt Beschreibung' }).click();
       await expect(meta).toHaveText(/^Stand: /);
       await expect(meta).toBeVisible();
-      if (breite >= 760) expect(await hoehe()).toBe(vorher);
     }
   });
 

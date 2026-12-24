@@ -121,7 +121,8 @@ export default function OffeneLieferantenartikel() {
   return (
     <div className="space-y-6">
       <Card
-        title={zeilen === null ? 'Offene Lieferantenartikel' : `Offene Lieferantenartikel (${gesamt})`}
+        title="Offene Lieferantenartikel"
+        anzahl={zeilen === null ? null : gesamt}
         hint={
           <>
             Ein Katalog ordnet seine Artikel über die Nummer zu. Gehört die Nummer im Katalog schon einem

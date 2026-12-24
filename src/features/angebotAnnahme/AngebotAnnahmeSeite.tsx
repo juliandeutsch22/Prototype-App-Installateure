@@ -307,7 +307,7 @@ function AngebotMitAntwort({
         </dl>
       </Card>
 
-      <Card title={`Positionen (${q.positions.filter((p) => (p.art ?? 'position') === 'position').length})`} className="recht-blatt">
+      <Card title="Positionen" anzahl={q.positions.filter((p) => (p.art ?? 'position') === 'position').length} className="recht-blatt">
         <PositionenTabelle q={q} />
       </Card>
 

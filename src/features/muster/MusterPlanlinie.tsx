@@ -1,5 +1,6 @@
 import Card from '@/components/Card';
 import Abschnitt from '@/components/Abschnitt';
+import { Messlatte, Weg } from '@/components/Lotwege';
 import Metric, { MetricRow } from '@/components/Metric';
 import { Zustand } from '@/components/Badge';
 import {
@@ -54,6 +55,28 @@ export default function MusterPlanlinie() {
         </div>
         <div className="lineal" aria-hidden="true" />
         <p className="mt-4 flex flex-wrap items-center gap-3 text-fliess">B10 Nummernstempel: <Stempel>PR-2026-0194</Stempel> <Stempel>RE-2026-1502</Stempel> <Stempel gross>AN-2026-0009</Stempel></p>
+      </Card>
+
+      <Card title="V11 · Messlatte: Menge gegen Grenze, in Zeilen und Karten" anzahl={4}>
+        <div className="grid max-w-md gap-4">
+          <div>60 von 240 Stunden<Messlatte ist={60} soll={240} name={null} /></div>
+          <div>178 von 240 Stunden, mit Lot<Messlatte ist={178} soll={240} name={null} lot /></div>
+          <div>262 von 240 Stunden<Messlatte ist={262} soll={240} name={null} /></div>
+          <div>2 von 10 Stück, wenig ist der Engpass<Messlatte ist={2} soll={10} name={null} stufe="rot" /></div>
+        </div>
+      </Card>
+
+      <Card title="V11 · Weg: wo ein Auftrag steht">
+        <Weg name="Weg des Auftrags" schritte={[
+          { name: 'Angebot', stand: 'erledigt', zusatz: 'angenommen 03.12.' },
+          { name: 'Baustelle', stand: 'jetzt', zusatz: 'seit 09.12.' },
+          { name: 'Rechnung', stand: 'offen' },
+          { name: 'Bezahlt', stand: 'offen' },
+        ]} />
+      </Card>
+
+      <Card title="V11 · Kopf eines gegliederten Blatts" anzahl={3} gliedert>
+        <p>Ein Blatt mit eigenen Abschnitten, oder eines, das den Namen einer Person oder eines Betriebs trägt, behält den schlichten Titel.</p>
       </Card>
 
       <Card title="Planlinie · B2 Maßlinie und B2a Saldolinie">

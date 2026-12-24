@@ -48,7 +48,7 @@ export function MahnlaufKarte({
   return (
     <Card
       id="mahnlauf"
-      title={`Mahnlauf (${lauf.zeilen.length})`}
+      title="Mahnlauf" anzahl={lauf.zeilen.length}
       hint={
         'Was heute gemahnt werden kann — die weit fortgeschrittenen Forderungen oben, denn ' +
         'eine Rechnung vor der letzten Mahnung ist dringender als eine, die gerade erst die ' +

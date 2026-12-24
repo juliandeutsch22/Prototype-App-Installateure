@@ -933,7 +933,7 @@ test.describe('B12 Seitenwechsel Liste → Akte', () => {
     // Die schwebende Hauptaktion der Liste ist nach der Bewegung wieder da.
     await expect(page.locator('.daumen > *').first()).toHaveCSS('opacity', '1');
     await aufnehmen(page);
-    await page.locator('.unten a, .unten button').filter({ hasText: 'Rechnungen' }).first().click();
+    await page.locator('.unten a, .unten button').filter({ hasText: 'Geld' }).first().click();
     expect((await lesen(page)).every((x) => x === 0)).toBe(true);
   });
 
@@ -980,17 +980,17 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
   const punkt = (page: Page, text: string) => page.locator('.unten a, .unten button').filter({ hasText: text }).first();
   const mitteVon = (page: Page, text: string) => punkt(page, text).evaluate((el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
 
-  test('fährt von Start nach Rechnungen, federt nach und gibt die Fläche danach dem Punkt zurück', async ({ page, browserName }) => {
+  test('fährt von Heute nach Geld, federt nach und gibt die Fläche danach dem Punkt zurück', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
-    await expect(punkt(page, 'Start')).toHaveClass('unten-punkt-aktiv');
+    await expect(punkt(page, 'Heute')).toHaveClass('unten-punkt-aktiv');
     await beobachterBereit(page);
-    const von = await mitteVon(page, 'Start');
-    const nach = await mitteVon(page, 'Rechnungen');
+    const von = await mitteVon(page, 'Heute');
+    const nach = await mitteVon(page, 'Geld');
     // 1,5 s: unter Last kam die neue Seite samt Fahrt nicht sicher in 900 ms.
     await aufnehmen(page, 1500);
-    await punkt(page, 'Rechnungen').click();
+    await punkt(page, 'Geld').click();
     const spur = await lesen(page);
     // Immer genau eine Fläche — nie zwei, nie keine.
     expect(spur.every(([, n]) => n === 1)).toBe(true);
@@ -1014,7 +1014,7 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     expect(xe[2]).toBe(0);
     // Am Ende ist das Abbild weg, die Fläche gehört wieder dem Punkt — genau an seiner Stelle.
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    await expect(punkt(page, 'Rechnungen')).not.toHaveAttribute('data-gleitet');
+    await expect(punkt(page, 'Geld')).not.toHaveAttribute('data-gleitet');
     const ende = await page.evaluate(() => {
       const r = document.querySelector('.unten .unten-punkt-aktiv')!.getBoundingClientRect();
       return r.left + r.width / 2;
@@ -1028,13 +1028,13 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     await page.goto(pfad('/'));
     await beobachterBereit(page);
     // Beide Seiten einmal holen: aktiv wird ein Punkt erst, wenn seine Ansicht da ist.
-    for (const text of ['Rechnungen', 'Baustellen', 'Start']) {
+    for (const text of ['Geld', 'Aufträge', 'Heute']) {
       await punkt(page, text).click();
       await expect(punkt(page, text)).toHaveClass(/unten-punkt-aktiv/);
     }
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    const von = await mitteVon(page, 'Start');
-    const nach = await mitteVon(page, 'Baustellen');
+    const von = await mitteVon(page, 'Heute');
+    const nach = await mitteVon(page, 'Aufträge');
     /*
       DER ZWEITE TIPP KOMMT, SOBALD DIE FLÄCHE UNTERWEGS IST, aus der Seite
       selbst (24.12.2026). Mit zwei Klicks von außen und 120 ms Pause war die
@@ -1051,44 +1051,44 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
         const abbild = document.querySelector('.unten [data-unten-gleiter]');
         if (getippt && abbild && abbild !== erstes) {
           const weg = (abbild.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[0].transform as string;
-          return fertig({ zuletzt, beginn: mitte(knopf('Baustellen')) + Number(/translateX\((-?[\d.]+)px\)/.exec(weg)![1]) });
+          return fertig({ zuletzt, beginn: mitte(knopf('Aufträge')) + Number(/translateX\((-?[\d.]+)px\)/.exec(weg)![1]) });
         }
         if (abbild) { erstes = abbild; zuletzt = mitte(abbild); }
         else if (erstes) zuletzt = mitte(document.querySelector('.unten .unten-punkt-aktiv')!);
-        if (!getippt && abbild && zuletzt > von + 2) { getippt = true; knopf('Baustellen').click(); }
+        if (!getippt && abbild && zuletzt > von + 2) { getippt = true; knopf('Aufträge').click(); }
         if (performance.now() - t0 > 10_000) return zuSpaet(new Error('Die zweite Fahrt hat nicht begonnen.'));
         requestAnimationFrame(bild);
       };
       requestAnimationFrame(bild);
-      knopf('Rechnungen').click();
+      knopf('Geld').click();
     }), von);
-    // Kein Sprung zurück zu Start und keiner voraus zu Rechnungen.
+    // Kein Sprung zurück zu Heute und keiner voraus zu Geld.
     expect(m.beginn).toBeGreaterThan(von + 2);
     expect(Math.abs(m.beginn - m.zuletzt)).toBeLessThan(2);
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    await expect(punkt(page, 'Baustellen')).toHaveClass(/unten-punkt-aktiv/);
-    expect(await mitteVon(page, 'Baustellen')).toBeCloseTo(nach, 0);
+    await expect(punkt(page, 'Aufträge')).toHaveClass(/unten-punkt-aktiv/);
+    expect(await mitteVon(page, 'Aufträge')).toBeCloseTo(nach, 0);
   });
 
   test('mit reduzierter Bewegung wechselt die Fläche sofort, ohne Abbild', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/'));
     await beobachterBereit(page);
-    const nach = await mitteVon(page, 'Rechnungen');
+    const nach = await mitteVon(page, 'Geld');
     await aufnehmen(page);
-    await punkt(page, 'Rechnungen').click();
+    await punkt(page, 'Geld').click();
     const spur = await lesen(page);
     expect(spur.every(([, n]) => n === 1)).toBe(true);
     expect(spur.some(([x]) => Math.abs(x - nach) > 1 && Math.abs(x - nach) < 100)).toBe(false);
     /*
       DIE ENDLAGE NACH DEM WECHSEL, NICHT AM ENDE DER AUFNAHME (E97). Unter
       Last kam der Code der Rechnungsseite erst nach den 900 ms der Aufnahme;
-      die Fläche stand dann im ganzen Fenster noch auf „Start“ (49 statt 268 px)
+      die Fläche stand dann im ganzen Fenster noch auf „Heute“ (49 statt 268 px)
       — ohne dass etwas geglitten wäre. Geprüft wird, was die Regel sagt: kein
       Abbild, keine Zwischenstellung, und am Ende steht sie auf dem Ziel.
     */
-    await expect(punkt(page, 'Rechnungen')).toHaveClass(/unten-punkt-aktiv/, { timeout: 15_000 });
-    expect(await mitteVon(page, 'Rechnungen')).toBeCloseTo(nach, 0);
+    await expect(punkt(page, 'Geld')).toHaveClass(/unten-punkt-aktiv/, { timeout: 15_000 });
+    expect(await mitteVon(page, 'Geld')).toBeCloseTo(nach, 0);
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
   });
 });
