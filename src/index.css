@@ -401,6 +401,16 @@ strong {
 :focus-visible {
   outline: 3px solid var(--brand-fixed);
   outline-offset: 2px;
+}
+/*
+ * DIE RUNDUNG GEHÖRT DEM ELEMENT, NICHT DEM FOKUS (V-13, Durchsicht
+ * 23.11.2026). Stand der Radius in der Regel oben, schlug er jede Rundung der
+ * Bausteine: Felder wurden bei jedem Antippen 12 → 8 px, runde Knöpfe eckig,
+ * ein mit Enter geöffnetes Fenster verlor seine 24 px. Mit `:where()` hat er
+ * keine Stärke mehr und gilt nur noch, wo ein Element selbst keine Rundung
+ * hat — ein Verweis bekommt weiter einen gerundeten Ring.
+ */
+:where(:focus-visible) {
   border-radius: var(--radius-sm);
 }
 
