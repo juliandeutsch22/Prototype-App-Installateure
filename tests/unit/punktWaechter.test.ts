@@ -42,7 +42,10 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/dashboard/start/HeuteLeitung.tsx': { join: 1, ketten: 0, paket: 13 },
   'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 1, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
-  'src/features/invoices/InvoicesView.tsx': { join: 4, ketten: 6, paket: 15 },
+  // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
+  'src/features/invoices/BuchhaltungsExport.tsx': { join: 0, ketten: 1, paket: 15 },
+  'src/features/invoices/InvoicesView.tsx': { join: 4, ketten: 3, paket: 15 },
+  'src/features/invoices/ZahlungFenster.tsx': { join: 0, ketten: 2, paket: 15 },
   'src/features/invoices/KontoauszugView.tsx': { join: 1, ketten: 1, paket: 15 },
   'src/features/invoices/RechnungDetail.tsx': { join: 1, ketten: 0, paket: 15 },
   'src/features/invoices/RechnungenLesen.tsx': { join: 0, ketten: 1, paket: 15 },
@@ -105,7 +108,7 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
 const BLEIBT: Record<string, { join: number; ketten: number; grund: string }> = {
   'src/features/accounting/hoursPdf.ts': { join: 1, ketten: 0, grund: 'Stundennachweis als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/features/customers/KundenakteView.tsx': { join: 0, ketten: 1, grund: 'Belegzeile der Akte (E99, E-R3): links Datum und Nummer, rechts Betrag und Stand — zwei Spalten' },
-  'src/features/invoices/InvoicesView.tsx': { join: 0, ketten: 2, grund: 'Mahnlauf: Summenzeile der zugeklappten Karte (E98) und die Zeile, die in halber Breite steht (Punktregel 5)' },
+  'src/features/invoices/Mahnen.tsx': { join: 0, ketten: 2, grund: 'Mahnlauf: Summenzeile der zugeklappten Karte (E98) und die Zeile, die in halber Breite steht (Punktregel 5)' },
   'src/features/invoices/ebinterface.ts': { join: 1, ketten: 0, grund: 'E-Rechnung (XML) — Text in einem Datenfeld, kein Bildschirm' },
   'src/features/invoices/pdf.ts': { join: 1, ketten: 0, grund: 'Rechnung als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/lib/baustellenTitel.ts': { join: 2, ketten: 0, grund: 'Eintrag im Auswahlfeld des Geräts (E91): eine Zeichenkette ohne Schrift und Abstand' },

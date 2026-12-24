@@ -218,6 +218,10 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/dashboard/DashboardView.tsx': [
     ['Kein Eintrittsdatum hinterlegt — Ohne Eintrittsd', 'Paket 13: umformulieren, nicht streichen (Plan, Muster 5)'],
   ],
+  'src/features/invoices/BuchhaltungsExport.tsx': [
+    ['In diesem Zeitraum wurde keine Rechnung geschrie', 'Paket 15: Leersatz des Exports'],
+    ['Beide BMD-Stapel sind vorgebaut: Das endgültige', 'Paket 15: Erklärung des Formats'],
+  ],
   'src/features/invoices/InvoicesView.tsx': [
     ['Auf … sind … schon bezahlt. Nach dem Storno ist', 'bleibt: trägt die Entscheidung, ob das Guthaben umgebucht wird'],
     ['Ersetzt … . Beim Erstellen wird … storniert (Gru', 'bleibt: sagt vor dem Erstellen, dass die alte Rechnung storniert wird'],
@@ -229,8 +233,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Die Abzüge übersteigen die Gesamtleistung um … .', 'bleibt: begründet, warum sich die Rechnung nicht anlegen lässt'],
     ['In den Firmendaten fehlt … — bei einer GmbH, KG,', 'bleibt: Pflichtangabe nach § 14 UGB, steht nur, wenn sie fehlt'],
     ['Die Anschrift „ … “ lässt sich nicht in Straße,', 'bleibt: schützt vor einer abgewiesenen E-Rechnung, steht nur im Fehlerfall'],
-    ['In diesem Zeitraum wurde keine Rechnung geschrie', 'Paket 15: Leersatz des Exports'],
-    ['Beide BMD-Stapel sind vorgebaut: Das endgültige', 'Paket 15: Erklärung des Formats'],
   ],
   'src/features/invoices/KontoauszugView.tsx': [
     ['Noch keine Datei gewählt. Senklot liest camt.053', 'Paket 15: Leersatz als Anleitung — die Formate in die Hilfe'],
