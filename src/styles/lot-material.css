@@ -253,7 +253,7 @@
     laufendem Arbeitstag darunter steht (`--reiter-hoehe` zählt sie mit).
   */
   @media (max-width: 759px) {
-    .korb { bottom: calc(var(--reiter-hoehe, 0px) + 0.5rem); margin-inline: -0.5rem calc(var(--takt-auslauf, -1rem) + 0.5rem); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); box-shadow: var(--shadow-insel); }
+    .korb { bottom: max(0.5rem, var(--reiter-hoehe, 0px) + 0.5rem); margin-inline: -0.5rem min(0px, var(--takt-auslauf, -1rem) + 0.5rem); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); box-shadow: var(--shadow-insel); }
     .korb { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.5rem; padding: 0.4375rem 0.4375rem 0.4375rem 1rem; }
     .korb .korb-fehler { grid-column: 1 / -1; }
     .korb .korb-info { display: none; }

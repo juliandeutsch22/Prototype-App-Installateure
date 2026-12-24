@@ -81,9 +81,6 @@ const HEUTE: Record<string, number> = {
   'src/features/users/BenutzerakteView.tsx': 1,
   'src/features/users/UrlaubsanspruchKarte.tsx': 1,
   'src/features/vacations/FreistellungenBestaetigen.tsx': 1,
-  'src/features/worksheets/LeistungszeitErfassen.tsx': 1,
-  'src/features/worksheets/MaterialErfassen.tsx': 1,
-  'src/features/worksheets/WorkSheetView.tsx': 2,
 };
 
 describe('Tastaturen der Felder (D1-A22)', () => {

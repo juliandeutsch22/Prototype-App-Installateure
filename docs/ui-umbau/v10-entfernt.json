@@ -886,5 +886,51 @@
     "text": "{…}{…}",
     "seit": "2026-11-29",
     "grund": "Paket 14: dasselbe Blatt „Meine Anforderungen (N)“; die Zahl kommt aus `anzahl` der Karte (E-F1)."
+  },
+  {
+    "datei": "src/features/nachrichten/NeueNachricht.tsx",
+    "art": "knopf",
+    "text": "{…} · {…} |",
+    "seit": "2026-11-29",
+    "grund": "Nummer und Adresse der Baustelle stehen weiter in der Zeile — die Nummer gemessen gesetzt, mit Abstand statt Punkt (D1-A12, E-B18)"
+  },
+  {
+    "datei": "src/features/worksheets/LeistungszeitErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Pause (Minuten, optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Pause (Min.)“ wie in der Zeiterfassung; das Feld ist dasselbe (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/LeistungszeitErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Tätigkeit (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Tätigkeit (freiwillig)“, ein Wort für freiwillige Felder in der ganzen App (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetView.tsx",
+    "art": "blatt",
+    "text": "Zeiten am {…} · {…}",
+    "seit": "2026-11-29",
+    "grund": "heißt „Zeiten“; der Tag steht im Feld darüber, die Summe rechts im Kopf der Karte (D1-T12)"
+  },
+  {
+    "datei": "src/features/worksheets/MaterialErfassen.tsx",
+    "art": "beschriftung",
+    "text": "Freie Zeile (nicht im Lager geführt)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "heißt „Freie Zeile“; das Feld ist dasselbe, der Platzhalter zeigt, was hineingehört (D1-T13)"
+  },
+  {
+    "datei": "src/features/worksheets/Schrittfolge.tsx",
+    "art": "beschriftung",
+    "text": "{…} ändern",
+    "ziel": "BearbeitenKnopf",
+    "seit": "2026-11-29",
+    "grund": "die ganze Zeile der Zusammenfassung führt in den Schritt; der Vorlesename „… ändern“ ist geblieben (D1-A14)"
   }
 ]

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRef } from 'react';
 import { render, screen, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -390,6 +390,38 @@ describe('Unterschriftsfeld — groß unterschreiben', () => {
     });
     expect(gemeldet).toHaveBeenCalledWith(true);
     expect(screen.getByRole('button', { name: 'Groß unterschreiben' })).toBeInTheDocument();
+  });
+
+  /*
+    D1-I8. GEGENPROBE (gesehen): ohne `drehtSich` steht der Rat auch in der
+    installierten App, in der sich nichts dreht. „Bleibt gleich“: im Browser
+    (Fall darunter) und am iPhone vom Startbildschirm.
+  */
+  describe('„Quer halten“ nur, wo sich etwas dreht', () => {
+    const vorher = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = ((q: string) => ({ matches: q === '(display-mode: standalone)', media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => {
+      window.matchMedia = vorher;
+      delete (navigator as { standalone?: boolean }).standalone;
+    });
+
+    it('nicht in der installierten App: das Manifest hält das Hochformat', async () => {
+      blattGroesse();
+      render(<SignaturePad titel="Unterschrift Kunde" onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Groß unterschreiben' }));
+      expect(screen.getByRole('dialog', { name: 'Unterschrift Kunde' })).toBeInTheDocument();
+      expect(screen.queryByText(/Quer halten/)).toBeNull();
+    });
+
+    it('am iPhone vom Startbildschirm schon — dort gilt die Angabe nicht', async () => {
+      Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+      blattGroesse();
+      render(<SignaturePad titel="Unterschrift Kunde" onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Groß unterschreiben' }));
+      expect(screen.getByText(/Quer halten/)).toBeInTheDocument();
+    });
   });
 
   it('öffnet das Blatt, behält die Striche und gibt das Bild aus dem Formularfeld', async () => {

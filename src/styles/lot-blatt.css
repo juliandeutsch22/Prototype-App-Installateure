@@ -176,6 +176,13 @@
       border-radius: var(--radius-lg); outline: 0; box-shadow: inset 0 0 0 1px var(--border);
     }
   }
+  /*
+    8 px LUFT ZUR FUSSINSEL (D1-A6): zwei gerundete Leisten stießen am Handy
+    Kante an Kante, die Timer-Leiste und der Warenkorb halten 8 px.
+  */
+  @media (max-width: 759px) {
+    .inhalt .aktionsleiste:not(:is(.karte, .fenster, .fenster-breit, .blatt, [role='dialog'], .akten-editor) .aktionsleiste) { bottom: max(0.5rem, var(--reiter-hoehe, 0px) + 0.5rem); }
+  }
   /* Ein Verweis in der Zeile trägt seine Tastfläche, ohne die Zeile höher zu machen. */
   .inhalt .karte:not(.karte .karte):not(:is(.fenster, .fenster-breit, .blatt, [role='dialog'], .akten-kontext, .beleg-kontext) .karte) .zeile .link-kontakt { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; vertical-align: top; }
 }

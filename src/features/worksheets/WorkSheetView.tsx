@@ -27,6 +27,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import { useBaustelleVorbelegung } from '@/features/projects/useBaustelleVorbelegung';
 import { VORBELEG_TEXT, zuletztMerken, type VorbelegGrund } from '@/lib/baustelleVorbelegen';
 import Aktionsleiste from '@/components/Aktionsleiste';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { Marke } from '@/components/Badge';
 import PageHeader from '@/components/PageHeader';
 import SignaturePad, { type SignaturePadHandle } from '@/components/SignaturePad';
@@ -38,6 +39,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, LoadingState } from '@/components/States';
 import { Schrittleiste, Zusammenfassung } from './Schrittfolge';
+import { abschlussSperre } from './abschlussSperre';
 import { SCHRITTE, useEineSeite, type Schritt } from './schritte';
 import MaterialErfassen from './MaterialErfassen';
 import { neueKennung, ohneKennung, type MaterialZeile } from './materialZeilen';
@@ -812,13 +814,6 @@ export default function WorkSheetView() {
     Inhalt. Als Entwurf speichern geht weiter: dort wird noch getippt.
   */
   const ohneMenge = material.filter((m) => !(m.menge > 0));
-  const bereit =
-    !!projekt &&
-    monteurGesetzt &&
-    kundeGesetzt &&
-    kundeName.trim().length > 1 &&
-    ohneMenge.length === 0;
-
   /*
     EINGETIPPT, ABER NICHT ÜBERNOMMEN. Leistungszeit und freie Materialzeile
     kommen erst mit „Zeile hinzufügen" bzw. „Hinzufügen" auf den Schein. Wer
@@ -836,6 +831,11 @@ export default function WorkSheetView() {
     offeneZeit && `die Zeit ${offeneZeit} („Zeile hinzufügen“)`,
     offenesMaterial && `das Material ${offenesMaterial} („Hinzufügen“)`,
   ].filter(Boolean);
+
+  /** Was den Abschluss sperrt, mit Grund — die eine Stelle dafür (`abschlussSperre.ts`, D1-C4). */
+  const { wartet: wartetAuf, fehlt } = abschlussSperre({
+    baustelleDa: !!projekt, entwurfLaedt, fotoLaeuft, offeneZeit, offenesMaterial, ohneMenge, monteurGesetzt, kundeGesetzt, kundeName,
+  });
 
   /**
    * Ein Foto aufnehmen: verkleinern, hochladen, ans Formular hängen.
@@ -1204,8 +1204,8 @@ export default function WorkSheetView() {
 
     Sie ist REINE ANORDNUNG. Kein Teil wird je ausgehängt — ein Schritt blendet
     die übrigen nur aus —, und nichts hier greift in Speichern, Prüfen oder
-    Unterschreiben ein. Die Sperren des Abschlussknopfs (`bereit`,
-    `nichtUebernommen`, `entwurfLaedt`) sind dieselben wie vorher; sie gelten,
+    Unterschreiben ein. Die Sperren des Abschlussknopfs
+    (`abschlussSperre`) sind dieselben wie vorher; sie gelten,
     egal in welchem Schritt das Feld steht, aus dem sie kommen.
 
     „WEITER" SPERRT NIE. Keiner der Schritte hat eine Pflichtangabe, die die
@@ -1236,7 +1236,11 @@ export default function WorkSheetView() {
   const abschnitte = useRef<Partial<Record<Schritt, HTMLDivElement | null>>>({});
   const leisteRef = useRef<HTMLDivElement>(null);
 
-  function springe(nr: Schritt) {
+  /** Das Feld, zu dem der Sprung führt — ohne Angabe der Anfang des Schritts. */
+  const sprungZiel = useRef<string | null>(null);
+
+  function springe(nr: Schritt, ziel: string | null = null) {
+    sprungZiel.current = ziel;
     setSchritt(nr);
     setSprung((n) => n + 1);
   }
@@ -1249,6 +1253,13 @@ export default function WorkSheetView() {
   */
   useEffect(() => {
     if (sprung === 0) return;
+    const ziel = sprungZiel.current ? document.getElementById(sprungZiel.current) : null;
+    if (ziel) {
+      ziel.scrollIntoView?.({ block: 'center' });
+      // Bei der Unterschrift das Feld selbst: dort geht es mit Finger und Tastatur weiter.
+      (ziel.querySelector('canvas') ?? ziel).focus({ preventScroll: true });
+      return;
+    }
     leisteRef.current?.scrollIntoView?.({ block: 'start' });
     abschnitte.current[schritt]?.focus({ preventScroll: true });
     // Nur beim Sprung — nicht, wenn sich die Breite ändert.
@@ -1268,7 +1279,7 @@ export default function WorkSheetView() {
   if (entwurfFehler) {
     return (
       <div className="space-y-6">
-        <PageHeader ort="Handwerksscheine" title="Handwerksschein — Entwurf" subtitle="Konnte nicht geöffnet werden" />
+        <PageHeader ort="Handwerksscheine" title="Handwerksschein — Entwurf" auskunft="Konnte nicht geöffnet werden" />
         <Card>
           <ErrorState message={entwurfFehler} />
           <div className="mt-3">
@@ -1311,12 +1322,20 @@ export default function WorkSheetView() {
     <Button
       onClick={unterschreibenUndEinfrieren}
       loading={speichert}
-      disabled={!bereit || entwurfLaedt || fotoLaeuft || nichtUebernommen.length > 0}
+      disabled={!!wartetAuf || fehlt.length > 0}
+      aria-describedby={wartetAuf || fehlt.length > 0 ? 'schein-fehlt' : undefined}
       className={className}
     >
       Unterschreiben und abschließen
     </Button>
   );
+  const fehltZeile = wartetAuf ? (
+    <p id="schein-fehlt" className="schein-fehlt">{wartetAuf}</p>
+  ) : fehlt.length > 0 ? (
+    <button id="schein-fehlt" type="button" className="schein-fehlt schein-fehlt-weg" onClick={() => springe(fehlt[0].schritt, fehlt[0].ziel)}>
+      Es fehlt: {fehlt.map((f) => f.was).join(', ')}
+    </button>
+  ) : null;
   const entwurfKnopf = (className: string) => (
     <Button
       variant="secondary"
@@ -1362,7 +1381,7 @@ export default function WorkSheetView() {
         Datumsfeld von 800 px, und die Unterschriftsfelder so breit, dass der
         Kunde am Bürobildschirm quer über den Tisch zeichnete.
       */}
-      <div className="formular space-y-6">
+      <div className="formular schein-formular space-y-6">
         {/*
           Die Leiste erst mit einer Baustelle: ohne sie gibt es die übrigen
           Schritte nicht, und eine Leiste mit drei toten Zielen wäre schlimmer
@@ -1403,17 +1422,20 @@ export default function WorkSheetView() {
           className="space-y-6"
           {...alsSchritt(1)}
         >
-          <Card title={baustelleKompakt ? undefined : 'Baustelle und Tag'}>
+          {/* Der Name der Baustelle IST der Kartentitel (D1-A7): von Hand im Körper gezeichnet stand er 8 px unter der Kante statt auf der Höhe jedes Kartenkopfs. */}
+          <Card
+            className="schein-baustelle"
+            title={baustelleKompakt && projekt ? projekt.customerName || projectNumber : 'Baustelle und Tag'}
+            action={baustelleKompakt ? (
+              <button type="button" className="link min-h-touch" onClick={() => setBaustelleAendern(true)} aria-label="Baustelle ändern">
+                ändern
+              </button>
+            ) : undefined}
+          >
             {baustelleKompakt && projekt && (
-              <div className="schein-baustelle pt-2">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="titel-karte min-w-0">{projekt.customerName || projectNumber}</h2>
-                  <button type="button" className="link min-h-touch shrink-0" onClick={() => setBaustelleAendern(true)} aria-label="Baustelle ändern">
-                    ändern
-                  </button>
-                </div>
+              <div className="schein-baustelle">
                 <p className="text-meta text-ink-muted">
-                  <span className="nr">{projectNumber}</span> · {abrechnungText(projekt.billingMode)}
+                  <Angaben teile={[<Nummer>{projectNumber}</Nummer>, abrechnungText(projekt.billingMode)]} />
                 </p>
                 <span className="mt-2 flex flex-wrap items-center gap-x-3 text-fliess">
                   <AdresseLink adresse={projekt.address} />
@@ -1541,7 +1563,7 @@ export default function WorkSheetView() {
           </Card>
 
           {projectNumber ? (
-            <Card title={`Zeiten am ${datumAT(datum)} · ${fmtDauer(gesamtMinuten)}`}>
+            <Card title="Zeiten" action={gesamtMinuten > 0 ? <span className="text-fliess text-ink-deep"><Nummer>{fmtDauer(gesamtMinuten)}</Nummer></span> : undefined}>
               {/*
                 Der Ladezustand steckt jetzt IN dieser Karte, nicht davor. Vorher
                 verdeckte er das ganze Formular — auch die Unterschriften, die
@@ -1563,10 +1585,7 @@ export default function WorkSheetView() {
                   </div>
                 </div>
               ) : zeiten.length === 0 ? (
-                <EmptyState>
-                  Noch keine Zeit gebucht. Unten eintragen — oder ohne Stunden lassen, wenn nur
-                  Material geliefert wurde.
-                </EmptyState>
+                <EmptyState>Noch keine Zeit. Ohne Stunden geht auch.</EmptyState>
               ) : (
                 // Zeilen der Linie: Name und Spanne links, Helfer und Zeit rechts.
                 <List>
@@ -1575,11 +1594,11 @@ export default function WorkSheetView() {
                       key={`${z.mitarbeiter}-${i}`}
                       title={z.mitarbeiter}
                       subtitle={
-                        <>
-                          {z.von && z.bis ? `${z.von}–${z.bis}` : '—'}
-                          {z.pauseMin ? ` · ${z.pauseMin} min Pause` : ''}
-                          {z.taetigkeit ? ` · ${z.taetigkeit}` : ''}
-                        </>
+                        <Angaben teile={[
+                          <Nummer>{z.von && z.bis ? `${z.von}–${z.bis}` : '—'}</Nummer>,
+                          z.pauseMin ? `${z.pauseMin} min Pause` : '',
+                          z.taetigkeit,
+                        ]} />
                       }
                       zustand={z.helfer ? <Marke>Helfer</Marke> : undefined}
                       wert={fmtMin(z.minuten)}
@@ -1609,12 +1628,12 @@ export default function WorkSheetView() {
                         key={`${n.zeile.mitarbeiter}-${n.zeile.von ?? ''}-${i}`}
                         title={n.zeile.mitarbeiter}
                         subtitle={
-                          <>
-                            {n.zeile.von && n.zeile.bis ? `${n.zeile.von}–${n.zeile.bis}` : '—'} ·{' '}
-                            {n.grund === 'schon'
+                          <Angaben teile={[
+                            <Nummer>{n.zeile.von && n.zeile.bis ? `${n.zeile.von}–${n.zeile.bis}` : '—'}</Nummer>,
+                            n.grund === 'schon'
                               ? 'steht schon auf einem unterschriebenen Schein dieses Tages'
-                              : 'hier weggenommen'}
-                          </>
+                              : 'hier weggenommen',
+                          ]} />
                         }
                         wert={fmtMin(n.zeile.minuten)}
                       >
@@ -1794,7 +1813,7 @@ export default function WorkSheetView() {
                             von Supabase. */}
                         Bilder sind kein Pflichtteil, belegen aber, was im Text nur behauptet steht: den
                         Zustand vor dem Eingriff, eine verdeckte Leitung, einen Schaden, der nicht von
-                        uns stammt.
+                        uns stammt. Höchstens {MAX_FOTOS} je Schein; sie werden am Gerät verkleinert.
                         <br />
                         <br />
                         Nach dem Unterschreiben lassen sie sich nicht mehr ändern — sie gehen in die
@@ -1815,9 +1834,7 @@ export default function WorkSheetView() {
                       </>
                     }
                   >
-                    <p className="text-meta text-ink-muted">
-                      Freiwillig. Höchstens {MAX_FOTOS} Stück, am Gerät verkleinert.
-                    </p>
+                    <p className="text-meta text-ink-muted">Freiwillig.</p>
 
                     {fotos.length > 0 && (
                       <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -1960,7 +1977,7 @@ export default function WorkSheetView() {
                               <span className="block">{projekt.customerName}</span>
                             )}
                             <span className="block">
-                              {projectNumber} · {datumAT(datum)}
+                              <Angaben teile={[<Nummer>{projectNumber}</Nummer>, datumAT(datum)]} />
                             </span>
                           </>
                         ),
@@ -1972,7 +1989,7 @@ export default function WorkSheetView() {
                           zeiten.length === 0
                             ? 'Keine Zeit auf dem Schein'
                             : `${personen} ${personen === 1 ? 'Person' : 'Personen'}`,
-                        wert: fmtDauer(gesamtMinuten),
+                        wert: gesamtMinuten > 0 ? fmtDauer(gesamtMinuten) : undefined,
                         warnung: offeneZeit
                           ? `Eingetippt, aber nicht übernommen: ${offeneZeit}`
                           : undefined,
@@ -1990,9 +2007,10 @@ export default function WorkSheetView() {
                       },
                       {
                         name: 'Fotos und Notizen',
-                        unter: `${fotos.length} ${fotos.length === 1 ? 'Foto' : 'Fotos'} · ${
-                          notizen.trim() ? 'mit Notiz' : 'ohne Notiz'
-                        }`,
+                        unter: <Angaben teile={[
+                          `${fotos.length} ${fotos.length === 1 ? 'Foto' : 'Fotos'}`,
+                          notizen.trim() ? 'mit Notiz' : 'ohne Notiz',
+                        ]} />,
                         warnung: fotosOffen
                           ? `${fotosOffen} ${fotosOffen === 1 ? 'Foto wartet' : 'Fotos warten'} aufs Hochladen`
                           : undefined,
@@ -2010,10 +2028,11 @@ export default function WorkSheetView() {
                   das Feld deshalb Pflicht.
                 */}
                 <div className="space-y-6">
-                  <div>
+                  <div id="schein-monteur">
                     <InputField
                       id="wsmname"
                       label="Monteur (Name in Druckbuchstaben)"
+                      tastatur="person"
                       value={monteurName}
                       // Vorbelegt: beim Hineintippen ersetzen statt anhängen (Testbericht 30.09.2026, G2).
                       onFocus={(e) => e.currentTarget.select()}
@@ -2027,10 +2046,11 @@ export default function WorkSheetView() {
                       />
                     </div>
                   </div>
-                  <div>
+                  <div id="schein-kunde">
                     <InputField
                       id="wskname"
                       label="Kunde (Name in Druckbuchstaben)"
+                      tastatur="person"
                       value={kundeName}
                       onChange={(e) => setKundeName(e.target.value)}
                       required
@@ -2117,21 +2137,7 @@ export default function WorkSheetView() {
                     </Hinweiszeile>
                   </div>
                 )}
-                {!bereit && projectNumber && (
-                  <p className="mt-2 text-meta text-ink-muted">
-                    {!projekt
-                      ? 'Die Stammdaten der Baustelle werden noch geladen.'
-                      : `Zum Abschließen fehlen: ${[
-                          !monteurGesetzt && 'Unterschrift Monteur',
-                          !kundeGesetzt && 'Unterschrift Kunde',
-                          kundeName.trim().length < 2 && 'Name des Kunden',
-                          ohneMenge.length > 0 &&
-                            `Menge bei ${ohneMenge.map((m) => `„${m.name}“`).join(', ')}`,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}`}
-                  </p>
-                )}
+                {eineSeite && fehltZeile}
               </Card>
             </div>
 
@@ -2171,6 +2177,7 @@ export default function WorkSheetView() {
               Schritts steht in der Vorlesehilfe und beim Darüberfahren. */}
           <Aktionsleiste
             linksSymbol
+            hinweis={naechster ? undefined : fehltZeile}
             links={
               schritt > 1 || amHandy ? (
                 <span className="flex items-center gap-1">

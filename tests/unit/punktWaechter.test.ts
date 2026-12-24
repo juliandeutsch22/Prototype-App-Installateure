@@ -57,7 +57,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/materials/OffeneLieferantenartikel.tsx': { join: 3, ketten: 0, paket: 16 },
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/nachrichten/NachrichtenEinstellungen.tsx': { join: 1, ketten: 0, paket: 20 },
-  'src/features/nachrichten/NachrichtenView.tsx': { join: 2, ketten: 0, paket: 14 },
   'src/features/orders/AdminOrdersView.tsx': { join: 0, ketten: 1, paket: 16 },
   'src/features/orders/Einkaufsliste.tsx': { join: 4, ketten: 0, paket: 25 },
   'src/features/orders/LagerDialoge.tsx': { join: 2, ketten: 2, paket: 16 },
@@ -88,9 +87,7 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/vacations/Krankmeldungen.tsx': { join: 1, ketten: 0, paket: 19 },
   'src/features/vacations/VacationsView.tsx': { join: 1, ketten: 0, paket: 19 },
   'src/features/verlauf/objektVerlaufText.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/worksheets/MaterialErfassen.tsx': { join: 2, ketten: 0, paket: 14 },
   'src/features/worksheets/NichtAngekommen.tsx': { join: 0, ketten: 1, paket: 18 },
-  'src/features/worksheets/WorkSheetView.tsx': { join: 0, ketten: 1, paket: 14 },
   'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 4, paket: 18 },
 };
 

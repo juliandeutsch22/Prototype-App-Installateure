@@ -1,3 +1,4 @@
+import { menge } from '@/lib/menge';
 import type { WorkSheetFoto } from '@/types';
 
 /**
@@ -131,7 +132,7 @@ export function fuerDenSchein(entwuerfe: FotoEntwurf[]): WorkSheetFoto[] {
 export function groesse(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  return `${menge(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MB`;
 }
 
 export interface AufnahmePruefung {

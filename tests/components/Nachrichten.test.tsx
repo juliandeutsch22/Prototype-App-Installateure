@@ -159,11 +159,71 @@ describe('Der Posteingang', () => {
     }];
     direktAn = false;
     zeige('/nachrichten');
-    const zeile = await screen.findByRole('link', { name: /B-12 · Familie Huber/ });
+    const zeile = await screen.findByRole('link', { name: /B-12, Familie Huber/ });
     expect(zeile.closest('li')).toHaveTextContent('2 neu');
     expect(zeile.closest('li')).toHaveTextContent('Anna Huber: Wasser ist abgedreht');
     expect(screen.queryByRole('button', { name: 'Direkt' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Baustellen' })).toBeInTheDocument();
+  });
+
+  /*
+    D1-I14, D1-P13. GEGENPROBE (gesehen): vorher „B-12 · Familie Huber“ als
+    Titel und „24.12.2025 13:42“ daneben. Vorgelesen wird beides unverändert.
+  */
+  it('der Name ist der Titel, die Nummer steht vor der Vorschau, die Zeit kurz — vorgelesen wie bisher', async () => {
+    postfachWert = [{
+      kanal: 'k1', art: 'baustelle', titel: 'B-12 · Familie Huber', projectId: 'p1', zuletzt: '2020-02-10T12:42:00Z',
+      letzteText: 'Passt', letzteVon: 'Anna Huber', letzteEigene: false, ungelesen: 0, stumm: false, geschlossen: false,
+    }];
+    zeige('/nachrichten');
+    const zeile = (await screen.findByRole('link', { name: 'B-12, Familie Huber' })).closest('li')!;
+    const [oben, unten] = zeile.querySelectorAll('.postfach-oben, .postfach-unten');
+    const sichtbar = (e: Element) => {
+      const k = e.cloneNode(true) as Element;
+      k.querySelectorAll('.sr-only').forEach((s) => s.remove());
+      return k.textContent;
+    };
+    expect(sichtbar(oben)).toBe('Familie Huber10.02.2020');
+    expect(sichtbar(unten)).toBe('B-12Anna Huber: Passt');
+    expect(oben.querySelector('.postfach-zeit .sr-only')).toHaveTextContent('10.02.2020 13:42');
+  });
+});
+
+/*
+  DIE FUSSINSEL WEICHT DER TASTATUR (D1-I15). GEGENPROBE (gesehen): ohne
+  `useTastaturOffen` bleibt `data-tastatur` aus. Dass die Insel dann weg ist
+  und die Eingabe nachrückt, prüft der Browser (`monteurWege.spec.ts`).
+*/
+describe('Die Tastatur im Gespräch', () => {
+  const vorher = window.visualViewport;
+  const bild = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+  const auf = (hoehe: number, scale = 1) => { Object.assign(bild, { height: hoehe, scale }); bild.dispatchEvent(new Event('resize')); };
+  beforeEach(() => Object.defineProperty(window, 'visualViewport', { value: bild, configurable: true }));
+  afterEach(() => Object.defineProperty(window, 'visualViewport', { value: vorher, configurable: true }));
+
+  it('gilt als offen, solange sie das Bild verdeckt — nicht bei der Adressleiste, nicht beim Vergrößern', async () => {
+    const { unmount } = zeige();
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    const offen = () => document.body.hasAttribute('data-tastatur');
+    auf(window.innerHeight - 300);
+    expect(offen()).toBe(false);
+    feld.focus();
+    auf(window.innerHeight - 60);
+    expect(offen()).toBe(false);
+    auf(window.innerHeight / 2, 2);
+    expect(offen()).toBe(false);
+    auf(window.innerHeight - 300);
+    expect(offen()).toBe(true);
+    // „Senden“ nimmt den Fokus kurz weg — die Insel springt nicht dazwischen.
+    feld.blur();
+    auf(window.innerHeight - 290);
+    expect(offen()).toBe(true);
+    auf(window.innerHeight);
+    expect(offen()).toBe(false);
+    feld.focus();
+    auf(window.innerHeight - 300);
+    unmount();
+    expect(offen()).toBe(false);
   });
 });
 
@@ -189,7 +249,7 @@ describe('Das Gespräch', () => {
     wartendWert = [{ id: 'w1', kanal: 'k1', text: 'Aus dem Keller', dateien: [], seit: Date.now() }];
     zeige();
     expect(await screen.findByText('Aus dem Keller')).toBeInTheDocument();
-    expect(screen.getByText('auf diesem Gerät vorgemerkt, wird gesendet')).toBeInTheDocument();
+    expect(screen.getByText('Auf diesem Gerät vorgemerkt, wird gesendet')).toBeInTheDocument();
   });
 
   it('eine abgelehnte Nachricht: „Nicht gesendet“ mit Grund und „Erneut senden“', async () => {
@@ -568,7 +628,7 @@ describe('Das Gespräch, ruhiger Lesefluss (E71, V10)', () => {
     const verlauf = await screen.findByRole('list', { name: 'Verlauf' });
     const zeilen = within(verlauf).getAllByRole('listitem');
     // Der Tag: nur über der ersten Nachricht des Tages, ohne Uhrzeit.
-    expect(zeilen[0].querySelector('.verlauf-tag')).toHaveTextContent(/^(Heute|Gestern|\S+, \d+\. \S+)$/);
+    expect(zeilen[0].querySelector('.verlauf-tag')).toHaveTextContent(/^(Heute|Gestern|\S+tag, 09\.11\.(2026)?)$/);
     expect(zeilen.slice(1).map((z) => z.querySelector('.verlauf-tag'))).toEqual([null, null, null]);
     // Der Kopf: über jeder Gruppe (auch nach der Pause), nicht über der zweiten.
     const kopf = (z: HTMLElement) => z.querySelector('.nachricht-kopf');

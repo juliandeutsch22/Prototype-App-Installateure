@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders } from '@/lib/permissions';
 import { scheinVerbrauchBuchen, scheinVerbrauchVorschlag, type VerbrauchStand } from '@/lib/db/workSheets';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
 import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
@@ -71,7 +71,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
         <p className="section-label">Vom Lager abgebucht</p>
         <List>
           {stand.gebucht.map((g) => (
-            <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={`${fmtMenge(g.menge)} ${g.einheit}`} />
+            <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={menge(g.menge, g.einheit)} />
           ))}
         </List>
       </section>
@@ -117,7 +117,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
           <ListRow
             key={z.materialId}
             title={z.name}
-            subtitle={`auf dem Schein ${fmtMenge(z.aufSchein)} ${z.einheit} · nicht ausgegeben ${fmtMenge(z.vorschlag)} ${z.einheit}`}
+            subtitle={`auf dem Schein ${menge(z.aufSchein, z.einheit)} · nicht ausgegeben ${menge(z.vorschlag, z.einheit)}`}
           >
             <SelectField
               id={`verbrauch-${z.materialId}`}

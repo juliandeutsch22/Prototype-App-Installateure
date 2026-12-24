@@ -5,7 +5,8 @@ import Icon from '@/components/Icon';
 import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { NACHRICHTEN_NEU } from './NachrichtenLive';
-import { ART_TEXT, kuerzel, zeitText } from './text';
+import { Nummer } from '@/components/Angaben';
+import { ART_TEXT, kuerzel, titelTeile, zeitKurz, zeitText } from './text';
 
 /**
  * DER POSTEINGANG — die Gespräche, in denen man ist, und die Baustellen,
@@ -86,6 +87,7 @@ export default function Postfach({
   const zeile = (z: PostfachZeile) => {
     // Im Direktgespräch ist klar, wer schreibt, wenn nicht man selbst.
     const wer = z.letzteEigene ? 'Du: ' : z.art !== 'direkt' && z.letzteVon ? `${z.letzteVon}: ` : '';
+    const { nummer, name } = titelTeile(z);
     const vorschau = z.letzteText ? `${wer}${z.letzteText}` : 'Noch keine Nachricht';
     return (
       <li
@@ -105,11 +107,13 @@ export default function Postfach({
               className="postfach-titel"
               aria-current={z.kanal === aktiv ? 'page' : undefined}
             >
-              {z.titel}
+              {/* Vorgelesen wie bisher mit Nummer; zu sehen ist sie in der zweiten Zeile. */}
+              {nummer && <span className="sr-only">{nummer}, </span>}{name}
             </Link>
-            <span className="postfach-zeit">{zeitText(z.zuletzt)}</span>
+            <span className="postfach-zeit"><span aria-hidden="true">{zeitKurz(z.zuletzt)}</span><span className="sr-only">{zeitText(z.zuletzt)}</span></span>
           </span>
           <span className="postfach-unten">
+            {nummer && <span className="postfach-nr" aria-hidden="true"><Nummer>{nummer}</Nummer></span>}
             <span className="postfach-vorschau"><span className="sr-only">{ART_TEXT[z.art]} · </span>{vorschau}</span>
             {z.stumm && <span className="postfach-marke">stumm</span>}
             {z.geschlossen && <span className="postfach-marke">geschlossen</span>}

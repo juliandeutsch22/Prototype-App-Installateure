@@ -72,7 +72,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/invoices/ebinterface.ts': 9,
   'src/features/invoices/konditionen.ts': 1,
   'src/features/materials/datanorm.ts': 1,
-  'src/features/nachrichten/text.ts': 1,
   'src/features/orders/MaterialCatalog.tsx': 3,
   'src/features/orders/lagerartikel.ts': 1,
   'src/features/plattform/BasiszinsZentral.tsx': 1,
@@ -92,7 +91,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/users/benutzerEntwurf.ts': 1,
   'src/features/vacations/abwesenheitText.ts': 1,
   'src/features/verlauf/objektVerlaufText.ts': 1,
-  'src/features/worksheets/fotos.ts': 1,
 };
 const ZAHL_BLEIBT: Bleibt = {
   'src/features/accounting/export.ts': [1, BELEG],
@@ -122,7 +120,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/wochenTermine.ts': 2,
   'src/features/dashboard/DashboardView.tsx': 1,
   'src/features/dashboard/start/regeln.ts': 2,
-  'src/features/nachrichten/text.ts': 3,
   'src/features/orders/Einkaufsliste.tsx': 2,
   'src/features/plattform/PlattformView.tsx': 1,
   'src/features/projects/AkteUeberblick.tsx': 1,

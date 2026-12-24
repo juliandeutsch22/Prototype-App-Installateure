@@ -150,10 +150,13 @@ export default function LeistungszeitErfassen({
         </InfoHint>
       </p>
 
+      {/* 8 px unter dem Zwischentitel (D1-A8): die Beschriftung klebte an ihm. */}
+      <div className="mt-2">
       <FormGrid>
         <InputField
           id="lz-name"
           label="Mitarbeiter"
+          tastatur="person"
           value={form.mitarbeiter}
           onChange={(e) => setForm({ ...form, mitarbeiter: e.target.value })}
         />
@@ -173,23 +176,24 @@ export default function LeistungszeitErfassen({
         />
         <InputField
           id="lz-pause"
-          label="Pause (Minuten, optional)"
+          label="Pause (Min.)"
           type="number"
+          tastatur="ganz"
           min="0"
           step="1"
-          inputMode="numeric"
           placeholder="0"
           value={form.pauseMin}
           onChange={(e) => setForm({ ...form, pauseMin: e.target.value })}
         />
         <InputField
           id="lz-taetigkeit"
-          label="Tätigkeit (optional)"
+          label="Tätigkeit (freiwillig)"
           placeholder="z. B. Therme entlüftet, Eckventil getauscht"
           value={form.taetigkeit}
           onChange={(e) => setForm({ ...form, taetigkeit: e.target.value })}
         />
       </FormGrid>
+      </div>
 
       <div className="mt-2">
         <Schalter
@@ -202,7 +206,7 @@ export default function LeistungszeitErfassen({
           Helferstunden werden anders verrechnet.
           <InfoHint about="der Helfer-Haken">
             Für Helferstunden gilt auf der Rechnung ein eigener, niedrigerer Satz. Der Haken gilt je
-            Zeile: derselbe Mann kann vormittags als Facharbeiter und nachmittags als Helfer
+            Zeile: dieselbe Person kann vormittags als Facharbeiter und nachmittags als Helfer
             gearbeitet haben.
           </InfoHint>
         </p>
@@ -249,7 +253,7 @@ export default function LeistungszeitErfassen({
       )}
 
       <div className="mt-3">
-        <Button variant="secondary" onClick={hinzufuegen}>
+        <Button id="lz-hinzufuegen" variant="secondary" onClick={hinzufuegen}>
           Zeile hinzufügen
         </Button>
       </div>

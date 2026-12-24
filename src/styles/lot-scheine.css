@@ -44,6 +44,32 @@
   /* Der Hauptschritt der Abschlusszone kompakt rechts, so breit wie sein Wort (V10, Auftrag 9.2). */
   .schein-abschluss-haupt { justify-self: end; max-width: 100%; }
 
+  /*
+    WAS DEM GESPERRTEN KNOPF FEHLT (D1-C4): eine leise Zeile über den Knöpfen,
+    als Ganzes antippbar — sie führt zum Feld. 44 px Tastfläche, das Zeichen
+    davor sagt, dass sie wohin führt.
+  */
+  .schein-fehlt { display: flex; width: 100%; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--text); font-size: var(--groesse-begleit); line-height: 1.25rem; text-align: left; }
+  .schein-fehlt-weg { cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+  .schein-fehlt-weg:hover { color: var(--accent-deep); }
+  /*
+    23 GANZE ZELLEN STATT 560 px (V-3): `.formular` endet mitten in einer
+    Zelle, die rechte Kante der Blätter stand 8 px neben der Rasterlinie.
+    Nur hier: die übrigen Formulare stehen in Fenstern ohne Raster.
+  */
+  .schein-formular { max-width: 34.5rem; }
+  /* Die Leiste darunter endet mit den Blättern: am Tablet stand „Weiter“ 120 px rechts neben ihnen. */
+  .schein-formular ~ .aktionsleiste { max-width: 34.5rem; }
+  /*
+    EIN LANGER BAUSTELLENNAME bricht neben „ändern“ um — sonst fiele das Wort
+    in eine eigene Zeile, und die Karte wäre 40 px höher. In der Schriftgröße,
+    die der Name hier immer hatte (16 px): mit 18 px braucht „Wohnungs-
+    eigentümergemeinschaft Hauptstraße …“ drei Zeilen statt zwei.
+    `!important` gegen die Regel aller Kartentitel (lot-blatt.css).
+  */
+  .schein-baustelle .titel-karte { flex: 1 1 0; }
+  @media (max-width: 759px) { .schein-baustelle .titel-karte { font-size: 1rem !important; } }
+
   /* ── Schein: Foto entfernen (das Kreuz auf dem Bild) ──────────────────── */
   /* Eigener heller Grund mit Linie statt Schatten — auf einem dunklen Foto
      wäre ein blosses Zeichen nicht zu sehen. */
