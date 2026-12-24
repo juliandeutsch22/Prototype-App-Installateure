@@ -15,6 +15,7 @@ import { quelldateien } from './quelltext';
 
 /** Auswahlfelder: sie wählen etwas in ein Formular (Beschriftung, Trefferliste) — kein Suchfeld einer Seite. */
 const AUSWAHL: Record<string, string> = {
+  'src/app/Suchfenster.tsx': '„Suchen oder springen“: das Feld ist der Kopf eines eigenen Fensters, mit Lupe und Trefferliste',
   'src/components/BaustellenSuche.tsx': 'Baustelle wählen',
   'src/components/KundenAuswahl.tsx': 'Kunde wählen',
   'src/components/PersonPicker.tsx': 'Personen wählen',

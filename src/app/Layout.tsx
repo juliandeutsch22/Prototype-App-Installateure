@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-rout
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
 import {
-  navGroupsForRole, navForRole, OHNE_UEBERSCHRIFT, tabBarForRole, hinweisZahl, hinweisSumme, hinweisWort, zusatzrechte, aktiverMenuepunktFuer, type NavItem,
+  KONTO_ZEICHEN, navGroupsForRole, navForRole, OHNE_UEBERSCHRIFT, tabBarForRole, hinweisZahl, hinweisSumme, hinweisWort, zusatzrechte, aktiverMenuepunktFuer, type NavItem,
 } from './navigation';
 import Seitenposition from './Seitenposition';
 import FehlerInsBlickfeld from './FehlerInsBlickfeld';
@@ -131,6 +131,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const toast = useToastWennDa();
   /** Der Seitentitel, sobald er am Handy unter die Kopfzeile gerollt ist (D11, E86). */
   const [kopfTitel, setKopfTitel] = useState<string | null>(null);
+  /** Stand schon einmal ein Titel in der Kopfinsel? Erst dann blendet der Betrieb beim Zurückrollen ein (D1-I3). */
+  const titelWar = useRef(false);
+  if (kopfTitel) titelWar.current = true;
   const [darstellung, setDarstellung] = useDarstellung();
   const ort = useLocation();
   const navigationsArt = useNavigationType();
@@ -483,7 +486,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   const naviEintrag = (item: NavItem) => (
     <NavLink key={item.path} to={item.path} end={item.path === '/'} className={({ isActive }) => naviPunkt({ isActive: isActive || item.path === auchAktiv })}>
-      <NaviSymbol pfad={item.path} ersatz={item.icon} size={16} />
+      <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={16} />
       <span className="navi-text-lang">{item.label}</span>
       <span className="navi-text-kurz" aria-hidden="true">{item.short}</span>
       <ZeilenHinweis item={item} posten={posten} auf="dunkel" />
@@ -514,9 +517,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         einmal — die Überschrift der Seite ist dieselbe. Die Suche ist ein
         Symbol: „Suchen“ als Wort nahm dem Titel die Breite.
       */}
-      <header ref={kopfzeile} className="kopfzeile">
+      <header ref={kopfzeile} className="kopfzeile" data-war-titel={titelWar.current ? '' : undefined}>
         {kopfTitel
-          ? <span key={kopfTitel} className="kopfzeile-titel" aria-hidden="true">{kopfTitel}</span>
+          ? <span key={kopfTitel} className="kopfzeile-titel" aria-hidden="true"><span className="kopfzeile-titel-satz">{kopfTitel}</span></span>
           : BrandMarkMobile}
         <div className="flex flex-none items-center gap-1">
           <button
@@ -541,13 +544,22 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       {/* Seitenleiste (Schreibtisch) bzw. schmale Leiste (Tablet). */}
       <aside className="navi">
-        {/* Das Lot am Seil markiert den aktiven Punkt (Planlinie B4, E38) — eines für die ganze Leiste. */}
-        <SeilLot />
         <div className="navi-betrieb">{BrandMarkSidebar}</div>
         <button type="button" className="navi-suche" onClick={() => setSucheOffen(true)}>
           <span>Suchen</span>
           <span className="navi-taste" aria-hidden="true">Strg K</span>
         </button>
+        {/*
+          NUR DIE NAVIGATION ROLLT (D1-A19, Durchsicht 23.11.2026). Die ganze
+          Leiste rollte als ein Stück: bei 1.440 × 900 lag für die Leitung
+          alles ab „Lager“ unter dem Rand, schon für die Verwaltung auch
+          „Abmelden“ und „Problem melden“ — und nichts sagte es. Betrieb und
+          Suche bleiben oben stehen, Person, Schalter, Abmelden und Marke
+          unten; dazwischen rollt, was je Rolle verschieden lang ist.
+        */}
+        <div className="navi-rollt">
+        {/* Das Lot am Seil markiert den aktiven Punkt (Planlinie B4, E38) — eines für die ganze Leiste; es rollt mit. */}
+        <SeilLot />
         <nav className="flex flex-col gap-0.5" aria-label="Hauptnavigation">
           {unterGruppen.map(({ group, items: groupItems }) => (
             <div key={group} className="flex flex-col gap-0.5">
@@ -556,10 +568,11 @@ export default function Layout({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="navi-fuss">
-          <nav className="flex flex-col gap-0.5" aria-label="Einstellungen">
+          <nav className="navi-letzte" aria-label={einstellungen[0]?.label ?? 'Einstellungen'}>
             {einstellungen.map(naviEintrag)}
           </nav>
+        </div>
+        <div className="navi-fuss">
           {/* Am Tablet: die Initialen öffnen das Profil (Name, Abmelden …). */}
           <button
             type="button"
@@ -585,7 +598,11 @@ export default function Layout({ children }: { children: ReactNode }) {
                 </button>
               )}
             />
-            <DarstellungsSchalter darstellung={darstellung} onChange={setDarstellung} />
+            {/* Mit seinem Wort wie im Profil (D1-B13): allein sagte der Schalter nicht, was er schaltet. */}
+            <label className="navi-punkt navi-schalter">
+              <span className="flex-1">Dunkle Darstellung</span>
+              <DarstellungsSchalter darstellung={darstellung} onChange={setDarstellung} />
+            </label>
             <button type="button" className="navi-punkt w-full" onClick={() => void abmelden()}>
               Abmelden
             </button>
@@ -683,7 +700,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             <span className="unten-lot" aria-hidden="true" />
             <span className="unten-symbol">
-              <NaviSymbol pfad={item.path} ersatz={item.icon} size={22} />
+              <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={22} />
               {item.hinweis && (
                 <span className="unten-zahl">
                   <Zaehler
@@ -756,7 +773,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                     onClick={() => setMoreOpen(false)}
                     className={({ isActive }) => mehrPunkt({ isActive: isActive || item.path === auchAktiv })}
                   >
-                    <NaviSymbol pfad={item.path} ersatz={item.icon} size={20} />
+                    <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={20} />
                     <span className="truncate">{item.label}</span>
                     <ZeilenHinweis item={item} posten={posten} auf="hell" />
                     {/* Ohne Zahl schiebt der Pfeil sich selbst nach rechts; mit Zahl steht er gleich daneben. */}
@@ -787,9 +804,10 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         <div className="mt-4 flex flex-col gap-0.5 border-t border-line pt-3">
           <NavLink to="/settings/meldungen" onClick={() => setProfilOpen(false)} className={mehrPunkt}>
-            <Icon name="bell" size={20} className="shrink-0" />
             {/* So heißt die Seite, auf der man landet (navigation.ts,
-                Unterseite `meldungen`): Passwort UND Meldungen (P4-17). */}
+                Unterseite `meldungen`): Passwort UND Meldungen (P4-17) —
+                mit demselben Zeichen wie im Menü, nicht mit der Glocke (D1-I18). */}
+            <NaviSymbol pfad={KONTO_ZEICHEN} ersatz="contact" size={20} />
             <span>Mein Konto</span>
           </NavLink>
           <ProblemMelden
@@ -841,18 +859,22 @@ export default function Layout({ children }: { children: ReactNode }) {
         open={!!ungesendet}
         title="Noch nicht gesendet"
         message={[
-          // „Vorgänge“, nicht „Buchungen“: seit E49 liegen hier auch Handwerksscheine und ihre Fotos.
+          /*
+            KURZ, ABER NICHT WENIGER GESAGT (D1-T23, Durchsicht 23.11.2026):
+            was liegt da, und dass es erst nach einer Anmeldung auf diesem
+            Gerät hinausgeht. „Ohne Empfang gespeichert“ und „Besser: erst
+            Empfang abwarten“ sagten dasselbe ein zweites Mal.
+            „Vorgänge“, nicht „Buchungen“: seit E49 liegen hier auch Handwerksscheine und ihre Fotos.
+          */
           ungesendet?.offen
-            ? `${ungesendet.offen === 1 ? 'Ein Vorgang liegt' : `${ungesendet.offen} Vorgänge liegen`} noch ` +
-              'ungesendet auf diesem Gerät (Zeitbuchung, Anforderung oder Handwerksschein) — sie wurden ' +
-              'ohne Empfang gespeichert. Nach dem Abmelden ' +
-              'gehen sie erst hinaus, wenn du dich auf DIESEM Gerät wieder anmeldest. Besser: erst ' +
-              'Empfang abwarten, dann abmelden.'
+            ? `${ungesendet.offen === 1 ? 'Ein Vorgang liegt' : `${ungesendet.offen} Vorgänge liegen`} noch ungesendet auf diesem Gerät ` +
+              '(Zeitbuchung, Anforderung oder Handwerksschein). ' +
+              `Nach dem Abmelden ${ungesendet.offen === 1 ? 'geht er' : 'gehen sie'} erst hinaus, wenn du dich auf diesem Gerät wieder anmeldest.`
             : '',
           ungesendet?.gesichert
             ? `${ungesendet.gesichert === 1 ? 'Ein Handwerksschein, den der Server nicht angenommen hat, liegt' : `${ungesendet.gesichert} Handwerksscheine, die der Server nicht angenommen hat, liegen`} ` +
-              'samt Unterschriften auf diesem Gerät (Handwerksscheine, „Nicht angekommen“). Nach dem Abmelden ' +
-              'bleiben sie hier, sichtbar nur, wenn du dich auf DIESEM Gerät wieder anmeldest.'
+              'samt Unterschriften nur auf diesem Gerät. ' +
+              `Nach dem Abmelden siehst du ${ungesendet.gesichert === 1 ? 'ihn' : 'sie'} erst wieder, wenn du dich hier anmeldest.`
             : '',
         ].filter(Boolean).join(' ')}
         confirmLabel="Trotzdem abmelden"

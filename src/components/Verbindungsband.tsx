@@ -73,8 +73,13 @@ export default function Verbindungsband() {
       <Icon name="warnung" size={16} className="shrink-0" />
       {offline ? (
         <span>
-          Keine Verbindung. Neue Daten können gerade nicht geladen werden.
-          Bei einer Buchung zeigt die jeweilige Bestätigung, ob sie auf diesem Gerät vorgemerkt wurde.
+          {/*
+            KURZ, OHNE VERSPRECHEN (D1-T22, Durchsicht 23.11.2026): das Band
+            steht im Keller dauernd da. Vorgemerkt werden nur Zeitbuchung,
+            Anforderung und Handwerksschein — deshalb nicht „Eingaben werden
+            vorgemerkt“, sondern wo man es erfährt.
+          */}
+          Keine Verbindung. Ob eine Buchung vorgemerkt wurde, zeigt ihre Bestätigung.
         </span>
       ) : (
         <>

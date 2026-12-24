@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { canAccess, navForRole, unterseitenFuer, zusatzrechte } from './navigation';
+import { canAccess, KONTO_ZEICHEN, navForRole, unterseitenFuer, zusatzrechte } from './navigation';
 import { istOben, useFokusFalle } from '@/components/fokusFalle';
 import { ImFenster } from '@/components/imFenster';
+import Angaben, { Nummer } from '@/components/Angaben';
+import Icon from '@/components/Icon';
 import { useHintergrundSperre } from '@/components/hintergrundSperre';
 import { listUsers } from '@/lib/db/users';
 import { datumAT } from '@/lib/datum';
+import { TASTATUR } from '@/lib/tastatur';
 import { kontoAnzeige } from '@shared/benutzername';
 import { suchAktionen } from './suchAktionen';
+import type { AppUser } from '@/types';
 
 /*
   DIE SUCHE DER BEREICHE KOMMT ERST MIT DEM FENSTER (L7, 17.11.2026). Fest
@@ -26,7 +30,6 @@ function suchModul() {
   });
   return suchModulVersprechen;
 }
-import type { AppUser } from '@/types';
 
 /**
  * „SUCHEN ODER SPRINGEN“ (Strg + K, Linie „Lot“, Protokoll Abschnitt 5).
@@ -52,7 +55,7 @@ interface Treffer {
   gruppe: Gruppe;
   text: string;
   /** Die zweite Zeile — bei Baustellen die Kurzbezeichnung, die zwei Baustellen eines Kunden unterscheidet. */
-  zweite?: string;
+  zweite?: ReactNode;
   neben?: string;
   /** `neben` ist eine Nummer (Beleg, Baustelle, Artikel) — gemessen, also in Mono und ohne Umbruch. */
   nummer?: boolean;
@@ -92,8 +95,13 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
     const zusatz = zusatzrechte(user, company);
     const schalter = { wochenplanFuerAlle: !!company?.wochenplanFuerAlle };
     return navForRole(user.role, company?.modules, zusatz).flatMap((item) => [
-      { schluessel: item.path, gruppe: 'Seiten' as const, text: item.label, ziel: item.path },
-      ...unterseitenFuer(item.path, user.role, schalter, company?.modules).map((u) => ({
+      {
+        schluessel: item.path, gruppe: 'Seiten' as const, text: item.label, ziel: item.path,
+        // „Mein Konto“ stand hier bis D1-B14 unter „Einstellungen“ — wer so sucht, findet es weiter.
+        auch: item.zeichen === KONTO_ZEICHEN ? 'Einstellungen' : undefined,
+      },
+      // Wer nur sein Konto hat, sähe es sonst zweimal: als Seite und als ihre einzige Unterseite.
+      ...(item.zeichen === KONTO_ZEICHEN ? [] : unterseitenFuer(item.path, user.role, schalter, company?.modules)).map((u) => ({
         schluessel: `${item.path}/${u.pfad}`,
         gruppe: 'Seiten' as const,
         text: u.label,
@@ -135,6 +143,21 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
   }, [offen, onSchliessen]);
+
+  /*
+    DIE LISTE ENDET ÜBER DER TASTATUR (D1-C8). Am iPhone bleibt das Fenster so
+    hoch wie zuvor, wenn die Tastatur aufgeht — nur `visualViewport` weiß,
+    wie viel davon zu sehen ist. Sonst lägen die letzten Treffer dahinter,
+    ohne dass sie sich hervorrollen ließen.
+  */
+  useEffect(() => {
+    const sicht = window.visualViewport;
+    if (!offen || !sicht) return;
+    const messen = () => fenster.current?.style.setProperty('--sicht-hoehe', `${Math.round(sicht.height)}px`);
+    messen();
+    sicht.addEventListener('resize', messen);
+    return () => sicht.removeEventListener('resize', messen);
+  }, [offen]);
 
   useEffect(() => {
     if (!offen) {
@@ -197,7 +220,9 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
               const storno = !!r.stornoNummer && r.stornoNummer.toLocaleLowerCase('de-AT').includes(b.toLocaleLowerCase('de-AT'));
               return {
                 schluessel: `r-${r.id}`, gruppe: 'Rechnungen', text: r.customerName || r.invoiceNumber,
-                zweite: [storno ? `Storno ${r.stornoNummer}` : '', r.invoiceDate ? datumAT(r.invoiceDate) : ''].filter(Boolean).join(' · ') || undefined,
+                zweite: storno
+                  ? <Angaben teile={['Storno', <Nummer key="nr">{r.stornoNummer}</Nummer>, r.invoiceDate ? datumAT(r.invoiceDate) : null]} />
+                  : r.invoiceDate ? datumAT(r.invoiceDate) : undefined,
                 neben: r.invoiceNumber,
                 nummer: true,
                 ziel: nurLesen
@@ -226,7 +251,9 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
               .map<Treffer>((u) => ({
                 schluessel: `p-${u.uid}`, gruppe: 'Personen', text: u.name || u.email,
                 // Die Anmeldung als zweite Zeile: sie unterscheidet zwei gleichnamige Leute und zeigt, warum eine E-Mail traf.
-                zweite: [u.name ? kontoAnzeige(u.email) : '', u.active === false ? 'Deaktiviert' : ''].filter(Boolean).join(' · ') || undefined,
+                zweite: u.active === false
+                  ? <Angaben teile={[u.name ? kontoAnzeige(u.email) : null, 'Deaktiviert']} />
+                  : u.name ? kontoAnzeige(u.email) : undefined,
                 neben: u.role, ziel: `/user-mgmt/${u.uid}`,
               })))
         : Promise.resolve([]);
@@ -260,7 +287,7 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
 
   const b = begriff.trim();
   const treffer = useMemo(() => {
-    const s = b ? seiten.filter((t) => passt(t.text, b) || (t.zweite && passt(t.zweite, b))) : seiten;
+    const s = b ? seiten.filter((t) => passt(t.text, b) || (typeof t.zweite === 'string' && passt(t.zweite, b)) || (t.auch && passt(t.auch, b))) : seiten;
     const a = b ? aktionen.filter((t) => passt(t.text, b) || (t.auch && passt(t.auch, b))) : aktionen;
     return [...a, ...s, ...daten];
   }, [b, aktionen, seiten, daten]);
@@ -304,22 +331,34 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
         onClick={(e) => e.stopPropagation()}
       >
         <ImFenster>
-          <input
-            className="suchfeld"
-            autoFocus
-            value={begriff}
-            onChange={(e) => {
-              setBegriff(e.target.value);
-              setAn(0);
-            }}
-            onKeyDown={taste}
-            placeholder="Seite, Kunde, Baustelle oder Nummer …"
-            aria-label="Suchen oder springen"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="such-liste"
-            aria-activedescendant={treffer[an] ? `such-${treffer[an].schluessel}` : undefined}
-          />
+          {/*
+            LUPE, FELD, „ABBRECHEN“ (D1-C8): am Handy war der einzige Ausgang
+            ein Tipp neben das Fenster, und nichts sagte das. Am Schreibtisch
+            schließt Esc; dort steht der Knopf nicht.
+          */}
+          <div className="such-kopf">
+            <Icon name="lupe" size={20} className="such-lupe" aria-hidden="true" />
+            <input
+              className="suchfeld"
+              type="search"
+              {...TASTATUR.suche}
+              enterKeyHint="go"
+              autoFocus
+              value={begriff}
+              onChange={(e) => {
+                setBegriff(e.target.value);
+                setAn(0);
+              }}
+              onKeyDown={taste}
+              placeholder="Seite, Kunde, Baustelle oder Nummer …"
+              aria-label="Suchen oder springen"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="such-liste"
+              aria-activedescendant={treffer[an] ? `such-${treffer[an].schluessel}` : undefined}
+            />
+            <button type="button" className="such-abbrechen" onClick={onSchliessen}>Abbrechen</button>
+          </div>
           <div className="such-liste" id="such-liste" role="listbox" aria-label="Treffer">
             {gruppen.map(({ g, liste }) => (
               <div key={g} role="group" aria-label={g}>

@@ -38,7 +38,6 @@ const ETIKETTEN: Liste = {
   'src/features/invoices/KontoauszugView.tsx ×1': GEWOLLT('Etikett eines Kästchens in der Zeile'),
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
-  'src/components/ProblemMelden.tsx ×1': OFFEN(14, 'V-11'),
   'src/features/customers/KundenakteView.tsx ×1': OFFEN(14, 'V-11: „Notiz“'),
   'src/features/materials/KatalogImport.tsx ×1': OFFEN(14, 'V-11'),
   'src/features/time/TimeForm.tsx ×1': OFFEN(14, 'V-11, D1-A4: Kennzeichen'),

@@ -241,6 +241,8 @@ describe('V10 Start und Zeit', () => {
     expect(blatt).toContain('border: 0; outline: 1px solid var(--border); outline-offset: -1px; border-radius: var(--radius-lg); background: var(--surface);');
     expect(blatt).not.toMatch(/box-shadow/);
     expect(koerper(TK, ".arbeitstag[data-stand='laeuft']")).toBe(' outline-color: var(--dunkel-flaeche); background: var(--dunkel-flaeche); color: var(--auf-dunkel); ');
+    // Im dunklen Satz hebt eine helle Kontur sie vom Grund ab (D1-I9) — die Fläche bleibt dieselbe.
+    expect(koerper(TK, "[data-theme='dark'] .arbeitstag[data-stand='laeuft']")).toBe(' outline-color: var(--auswahl-kontur); ');
     expect(koerper(TK, ".arbeitstag[data-stand='pause']")).toBe(' background: var(--pause-flaeche); ');
     expect(quelle('src/features/time/ArbeitstagKarte.tsx')).toContain("data-stand={s ? (pause ? 'pause' : 'laeuft') : 'bereit'}");
   });
