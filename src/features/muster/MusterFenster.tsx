@@ -25,7 +25,7 @@ function Felder({ id, wert, setzen }: { id: string; wert: Termin; setzen: (w: Te
       <InputField id={`${id}-titel`} label="Worum geht es" value={wert.titel} onChange={(e) => setzen({ ...wert, titel: e.target.value })} />
       <InputField id={`${id}-ort`} label="Ort" value={wert.ort} onChange={(e) => setzen({ ...wert, ort: e.target.value })} />
       <InputField id={`${id}-telefon`} label="Telefon vor Ort" type="tel" value={wert.telefon} onChange={(e) => setzen({ ...wert, telefon: e.target.value })} />
-      <InputField id={`${id}-person`} label="Ansprechpartner" value={wert.ansprechpartner} onChange={(e) => setzen({ ...wert, ansprechpartner: e.target.value })} />
+      <InputField id={`${id}-person`} label="Ansprechpartner" tastatur="person" value={wert.ansprechpartner} onChange={(e) => setzen({ ...wert, ansprechpartner: e.target.value })} />
       <TextareaField id={`${id}-notiz`} label="Notiz" rows={8} value={wert.notiz} onChange={(e) => setzen({ ...wert, notiz: e.target.value })} />
     </>
   );

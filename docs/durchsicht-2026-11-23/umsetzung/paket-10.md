@@ -121,13 +121,24 @@ nach ihrer Größe.
   bestand vor diesem Paket, offen.
 - Bau: in Ordnung: 279,7 KB vor dem ersten Bild, 256 Bausteine, Rechnungen 133,9 KB,
   gemeinsamer Baustein 99,99 KB.
+- **Nach dem Zusammenführen mit dem Sammelzweig (Pakete 9a und 11):**
+  - `tsc` und `lint` 0. Ganzer Einheitslauf (614 Dateien): 9612 von 9613 grün, **1 rot**:
+    `tastaturWaechter` fand „Ansprechpartner“ im neuen Musterfenster ohne `person` — ergänzt, danach grün;
+    der ganze Lauf ist dafür nicht wiederholt.
+  - Bau in Ordnung: 280,1 KB vor dem ersten Bild, 257 Bausteine, Rechnungen 134 KB, gemeinsamer Baustein
+    100,03 KB (die Prüfung rundet auf 100,0).
+  - Chrome 153 der CI: `schriftskala`, `kopfTitel`, `fokusForm`, `fokusFarbe`, `fensterFuss` — 129 grün,
+    **2 rot**: `fokusForm` „/settings/personal“ (Auswahlpunkt meldet dort 0 px; bekannt, nicht aus diesem
+    Paket) und `kopfTitel` „ein Gespräch …“ (unter Last;
+    ruhig wiederholt 10 von 10 grün, ebenso der Sammelzweig — der Test liest den Titel, bevor das
+    Gespräch geladen ist).
+  - Zahl, Euro, Datum und Wiener Jahr aus `Intl`: Chrome 153 und 159 schreiben gleich.
 - Nicht gelaufen: Linkssuite in WebKit, Durchklick und Datenbankprüfungen (keine Änderung an Datenbank,
   Edge Functions oder Inhaltsregel).
 
-**Leistungsbudget:** Der gemeinsame Baustein liegt mit diesem Paket fast an seiner Grenze von 100 KB
-(Zuwachs rund 0,4 KB). Kommen die Pakete 9 und 11 dazu, reicht das voraussichtlich nicht. Die Grenze
-bleibt; entlasten würde, `PasswortAendern` (geschätzt −1,4 KB) und `ZweiFaktorEinrichten` (geschätzt
-−1,1 KB) erst bei Bedarf zu laden.
+**Leistungsbudget:** Der gemeinsame Baustein steht an seiner Grenze von 100 KB (Zuwachs hier rund
+0,4 KB); die nächste Zeile dort macht den Bau rot. Die Grenze bleibt; entlasten würde, `PasswortAendern`
+(geschätzt −1,4 KB) und `ZweiFaktorEinrichten` (geschätzt −1,1 KB) erst bei Bedarf zu laden.
 
 ## Nicht gebaut, mit Grund
 - **Die Ansichten** (Plan 9.3): Umbenennungen, Formate, Tastaturen und Fehlertexte je Seite.
@@ -143,8 +154,8 @@ bleibt; entlasten würde, `PasswortAendern` (geschätzt −1,4 KB) und `ZweiFakt
   „ergibt 12.50“ statt „12,50“) stehen in der Liste für Paket 15.
 
 ## Beim Zusammenführen
-- Paket 11: `untertitelListe.test.ts` führt „Die Rechnungen Ihrer Baustellen — zum Lesen“ — der Satz
-  heißt jetzt „… deiner Baustellen …“.
+- Pakete 9a und 11 sind hier schon zusammengeführt: Untertitelliste mit „deiner Baustellen“, die
+  Musterkarte „Begleitzeilen“ mit großen Zustandswörtern, „Ansprechpartner“ im Musterfenster als `person`.
 - Paket 9 baut an der Suche: kommt dort ein Baustein dazu, nimmt er `TASTATUR.suche`.
 - Jeder Zweig, der Ansichten ändert, kann Zahlen der Listen verschieben; die Meldung nennt Datei,
   Zeile und Soll.
