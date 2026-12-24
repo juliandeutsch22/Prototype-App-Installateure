@@ -170,8 +170,8 @@ export default function SupportzugangView() {
             <br />
             <strong>Notzugang:</strong> kann bei dir niemand mehr freigeben, öffnet der Support
             selbst einen Zugang zum Ansehen, höchstens 24 Stunden. Die Geschäftsführung und die
-            Administration bekommen dann eine Meldung aufs Handy, und er steht auf ihrer
-            Startseite, bis jemand von ihnen ihn hier zur Kenntnis nimmt.
+            Administration bekommen dann eine Meldung auf jedes Gerät, auf dem Meldungen eingeschaltet sind. Er
+            steht außerdem auf ihrer Startseite, bis jemand von ihnen ihn hier zur Kenntnis nimmt.
           </>
         }
       >

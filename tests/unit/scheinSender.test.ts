@@ -22,18 +22,20 @@ function client({
   stand = { data: null, error: null },
   upload = { error: null },
   remove = { error: null },
+  liste = [],
 }: {
   rpc?: { data?: unknown; error: Fehler; status?: number };
   stand?: { data: unknown; error: Fehler };
   upload?: { error: unknown };
   remove?: { error: unknown };
+  liste?: { name: string }[];
 }) {
   // Die Kette endet wie in der Bibliothek mit dem Abbruchsignal des Senders.
   const aufrufe = { rpc: vi.fn(() => ({ abortSignal: async () => rpc })), upload: vi.fn(async () => upload), remove: vi.fn(async () => remove) };
   const c = {
     rpc: aufrufe.rpc,
     from: () => ({ select: () => ({ eq: () => ({ abortSignal: () => ({ maybeSingle: async () => stand }) }) }) }),
-    storage: { from: () => ({ upload: aufrufe.upload, remove: aufrufe.remove }) },
+    storage: { from: () => ({ upload: aufrufe.upload, remove: aufrufe.remove, list: async () => ({ data: liste, error: null }) }) },
   } as unknown as SupabaseClient;
   return { c, aufrufe };
 }
@@ -174,6 +176,24 @@ describe('Dateien', () => {
     const abgelaufen = { message: '"exp" claim timestamp check failed', status: 400, statusCode: '403' };
     const { c } = client({ upload: { error: abgelaufen }, rpc: { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 } });
     expect(await supabaseSender(c)(hochladen)).toEqual({ art: 'kein-netz' });
+  });
+
+  /*
+    Paket 26, S-7: am unterschriebenen Schein wird nichts mehr ersetzt.
+    GEGENPROBE: ohne `fotoErledigt` sind die ersten zwei Fälle „abgelehnt“.
+  */
+  it('ein Nachzügler am unterschriebenen Schein, dem nichts fehlt, ist kein Verlust', async () => {
+    const art = async (rest: Parameters<typeof client>[0]) =>
+      (await supabaseSender(client({ upload: { error: regel }, rpc: { data: true, error: null }, ...rest }).c)(hochladen)).art;
+    const schein = (status: string, ...pfade: string[]) => ({ data: { status, work_sheet_photos: pfade.map((pfad) => ({ pfad })) }, error: null });
+    // Schon da, nur die Antwort ging verloren.
+    expect(await art({ liste: [{ name: 'a.jpg' }] })).toBe('ok');
+    // Vor der Unterschrift herausgenommen.
+    expect(await art({ stand: schein('Unterschrieben', 'scheine/perl/s1/b.jpg') })).toBe('ok');
+    // Verzeichnet und nicht da, am Entwurf, oder keine Auskunft: gemeldet wie bisher.
+    expect(await art({ stand: schein('Unterschrieben', 'scheine/perl/s1/a.jpg') })).toBe('abgelehnt');
+    expect(await art({ stand: schein('Entwurf') })).toBe('abgelehnt');
+    expect(await art({ liste: [{ name: 'xa.jpg' }] })).toBe('abgelehnt');
   });
 
   it('bleibt gleich: eine echte Abweisung bleibt endgültig — auch wenn die Nachfrage ohne Antwort bleibt', async () => {

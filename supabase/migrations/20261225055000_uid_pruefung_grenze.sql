@@ -20,9 +20,16 @@ revoke all on app.uid_pruefung_versuche from public, anon, authenticated, servic
 select cron.schedule('uid-versuche-raeumen', '37 * * * *',
   $$delete from app.uid_pruefung_versuche where am < now() - interval '1 day'$$);
 
-create or replace function public.uid_pruefung_vorbereiten(p_aufrufer uuid, p_kunde uuid)
-  returns TABLE(uid text, eigene_uid text)
-  language plpgsql security definer
+/*
+  DIE BEDINGUNGEN STEHEN FÜR SICH, GEZÄHLT WIRD NUR VOR DER ABFRAGE.
+  `uid_pruefung_festhalten` prüft sie nach der Antwort noch einmal. Riefe es
+  dafür weiter `uid_pruefung_vorbereiten`, zählte jede gelungene Prüfung
+  doppelt — und wäre die Grenze gerade erreicht, ginge ein Ergebnis verloren,
+  das VIES schon geliefert hat.
+*/
+create or replace function app.uid_pruefung_bedingungen(p_aufrufer uuid, p_kunde uuid)
+  returns TABLE(uid text, eigene_uid text, betrieb text)
+  language plpgsql stable security definer
   set search_path = ''
 as $$
 declare
@@ -56,29 +63,61 @@ begin
     raise exception '%', app.uid_form_fehler(u) using errcode = '22023';
   end if;
 
+  return query
+    select u, app.uid_normalisieren(c.vat_id), c.id
+      from public.companies c where c.id = ich.company_id;
+end;
+$$;
+revoke all on function app.uid_pruefung_bedingungen(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.uid_pruefung_vorbereiten(p_aufrufer uuid, p_kunde uuid)
+  returns TABLE(uid text, eigene_uid text)
+  language plpgsql security definer
+  set search_path = ''
+as $$
+declare
+  g record;
+begin
+  select * into g from app.uid_pruefung_bedingungen(p_aufrufer, p_kunde);
+
   /*
     Gezählt wird der VERSUCH, nicht das Ergebnis: antwortet VIES nicht, steht
     in `uid_pruefungen` keine Zeile, die Anfrage ging trotzdem hinaus. Die
     Sperre je Betrieb, damit gleichzeitige Aufrufe einander sehen.
   */
-  perform pg_advisory_xact_lock(hashtextextended('uid_pruefung:' || ich.company_id, 0));
+  perform pg_advisory_xact_lock(hashtextextended('uid_pruefung:' || g.betrieb, 0));
   if (select count(*) from app.uid_pruefung_versuche v
-       where v.company_id = ich.company_id and v.user_id = ich.id and v.am > now() - interval '1 hour') >= 30
+       where v.company_id = g.betrieb and v.user_id = p_aufrufer and v.am > now() - interval '1 hour') >= 30
      or (select count(*) from app.uid_pruefung_versuche v
-          where v.company_id = ich.company_id and v.am > now() - interval '1 hour') >= 100
+          where v.company_id = g.betrieb and v.am > now() - interval '1 hour') >= 100
      or (select count(*) from app.uid_pruefung_versuche v
-          where v.company_id = ich.company_id and v.am > now() - interval '1 day') >= 400 then
+          where v.company_id = g.betrieb and v.am > now() - interval '1 day') >= 400 then
     raise exception 'Zu viele UID-Prüfungen in kurzer Zeit — bitte später noch einmal versuchen.' using errcode = 'P0429';
   end if;
-  insert into app.uid_pruefung_versuche (company_id, user_id) values (ich.company_id, ich.id);
+  insert into app.uid_pruefung_versuche (company_id, user_id) values (g.betrieb, p_aufrufer);
 
-  return query
-    select u, app.uid_normalisieren(c.vat_id)
-      from public.companies c where c.id = ich.company_id;
+  return query select g.uid, g.eigene_uid;
 end;
 $$;
 revoke all on function public.uid_pruefung_vorbereiten(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.uid_pruefung_vorbereiten(uuid, uuid) to service_role;
+
+do $migration$
+declare
+  alt text;
+  neu text;
+  ziel regprocedure;
+begin
+  select p.oid::regprocedure into strict ziel
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'uid_pruefung_festhalten';
+  alt := pg_get_functiondef(ziel);
+  neu := replace(alt, 'from public.uid_pruefung_vorbereiten(p_aufrufer, p_kunde)', 'from app.uid_pruefung_bedingungen(p_aufrufer, p_kunde)');
+  if neu = alt then
+    raise exception 'uid_pruefung_festhalten: der Aufruf von uid_pruefung_vorbereiten ist nicht zu finden';
+  end if;
+  execute neu;
+end;
+$migration$;
 
 -- Die Datenauskunft nennt auch diesen Zähler (die Löschung: 20261225060000).
 do $migration$
