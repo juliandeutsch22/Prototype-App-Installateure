@@ -49,4 +49,8 @@
     .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-text { flex-basis: 0; }
     .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-rechts { margin-left: auto; justify-content: flex-end; }
   }
+  /* Am Tablet steht der Einblick daneben: die Knöpfe unter den Text, sonst brach er auf vier Zeilen und „Notzugang bis …“ war abgeschnitten. */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .plattform-betriebsliste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-text { flex-basis: 100%; }
+  }
 }
