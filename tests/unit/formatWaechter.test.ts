@@ -148,7 +148,7 @@ const EURO_BLEIBT: Bleibt = {
   'src/features/invoices/stornoPdf.ts': [2, BELEG],
 };
 const MENGE_HEUTE: Record<string, number> = {
-  'src/features/orders/AdminOrdersView.tsx': 7,
+  'src/features/orders/AdminOrdersView.tsx': 6,
   'src/features/orders/Einkaufsliste.tsx': 8,
   'src/features/orders/abschlussText.ts': 1,
   'src/features/worksheets/NichtAngekommen.tsx': 1,

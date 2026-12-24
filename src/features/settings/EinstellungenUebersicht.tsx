@@ -6,6 +6,8 @@ import { uidFehler } from '@/lib/uid';
 import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
 import { euro } from '@/lib/betrag';
+import { tagImJahr } from '@/lib/datum';
+import { prozent } from '@/lib/menge';
 import { aktiveModule, MODULE } from '@/lib/module';
 import { praefixeVon } from '@/lib/praefixe';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
@@ -109,8 +111,6 @@ const INHALT: Record<string, string> = {
   support: 'Einblick gewähren und beenden',
 };
 
-const prozent = (anteil: number) => `${(anteil * 100).toLocaleString('de-AT', { maximumFractionDigits: 2 })} %`;
-
 /** Was auf der Unterseite gerade gilt — nur aus schon Geladenem, sonst eine kurze Inhaltsangabe. */
 function gegenwaertig(pfad: string, c: Company | null | undefined, z: EinrichtungZusatz | null): ReactNode {
   const r = { ...INVOICE_DEFAULTS, ...c?.rates };
@@ -120,17 +120,15 @@ function gegenwaertig(pfad: string, c: Company | null | undefined, z: Einrichtun
     case 'saetze':
       return <>Stundensatz <Nummer>{euro(r.fach)}</Nummer>, Helfer <Nummer>{euro(r.helper)}</Nummer></>;
     case 'rechnung':
-      return <><Nummer>{prozent(r.vatRate)}</Nummer> USt, Zahlungsziel <Nummer>{r.dueDays}</Nummer> {r.dueDays === 1 ? 'Tag' : 'Tage'}</>;
+      return <><Nummer>{prozent(r.vatRate * 100)}</Nummer> USt, Zahlungsziel <Nummer>{r.dueDays}</Nummer> {r.dueDays === 1 ? 'Tag' : 'Tage'}</>;
     case 'nummern': {
       const v = praefixeVon(c);
       const teile = [['Rechnung', v.rechnung], ['Angebot', v.angebot], ['Baustelle', v.baustelle]].filter(([, vorsatz]) => vorsatz);
       if (!teile.length) return 'Ohne Vorsatz';
       return teile.map(([wort, vorsatz], i) => <span key={wort}>{i > 0 && ', '}{wort} <Nummer>{vorsatz}</Nummer></span>);
     }
-    case 'personal': {
-      const [monat, tag] = (c?.urlaubJahresbeginn ?? '01-01').split('-').map(Number);
-      return `Urlaubsjahr ab ${new Date(2000, monat - 1, tag).toLocaleDateString('de-AT', { day: 'numeric', month: 'long' })}`;
-    }
+    case 'personal':
+      return `Urlaubsjahr ab ${tagImJahr(c?.urlaubJahresbeginn ?? '01-01')}`;
     case 'module':
       return <><Nummer>{aktiveModule(c?.modules).size}</Nummer> von <Nummer>{MODULE.length}</Nummer> Bereichen eingeschaltet</>;
     case 'konten':

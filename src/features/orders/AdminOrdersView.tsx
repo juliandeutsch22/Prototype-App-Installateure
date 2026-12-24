@@ -174,6 +174,14 @@ function gegenbuchungText(g: Gegenbuchung): string {
   return `${g.menge > 0 ? '+' : '−'}${fmtMenge(Math.abs(g.menge))} ${g.einheit} ${g.name} (${g.ort})`;
 }
 
+/** Material und Menge in einem Zug — der Name einer Zeile für Knopf und Vorleser. */
+const mitMenge = (o: MaterialOrder) => `${o.materialName} ×${mengeText(o)}`;
+
+/** Die Menge hinter dem Material, leiser als sein Name. */
+function MengeLeise({ o }: { o: MaterialOrder }) {
+  return <span className="text-ink-muted">×{mengeText(o)}</span>;
+}
+
 /**
  * DIE RÜCKFRAGE BEIM LÖSCHEN nennt die Folge im Bestand. Ohne Gegenbuchung
  * (nichts verbucht) bleibt sie Wort für Wort wie bisher.
@@ -1236,7 +1244,7 @@ export default function AdminOrdersView() {
                     <ul>
                       {g.zeilen.slice(0, zeigen).map((o) => {
                         const s = schrittFuer(o);
-                        const name = `${o.materialName} ×${mengeText(o)}`;
+                        const name = mitMenge(o);
                         return (
                           <Arbeitszeile
                             key={o.id}
@@ -1259,7 +1267,7 @@ export default function AdminOrdersView() {
                             <span className="zeile-text">
                               <span className="zeile-titel block">
                                 {o.materialName}{' '}
-                                <span className="text-ink-muted">×{mengeText(o)}</span>
+                                <MengeLeise o={o} />
                               </span>
                               <span className="zeile-meta block">{meta(o)}</span>
                               {notiz(o)}
@@ -1298,7 +1306,7 @@ export default function AdminOrdersView() {
                   <Abschnitt titel="Wartet auf Annahme" anzahl={wartendeZeilen.length} />
                   <ul>
                     {wartendeZeilen.slice(0, jeGruppe.annahme ?? JE_GRUPPE).map((o) => {
-                      const name = `${o.materialName} ×${mengeText(o)}`;
+                      const name = mitMenge(o);
                       return (
                         <Arbeitszeile
                           key={o.id}
@@ -1310,7 +1318,7 @@ export default function AdminOrdersView() {
                           <span className="zeile-text">
                             <span className="zeile-titel block">
                               {o.materialName}{' '}
-                              <span className="text-ink-muted">×{mengeText(o)}</span>
+                              <MengeLeise o={o} />
                             </span>
                             <span className="zeile-meta block">{meta(o)}</span>
                             {notiz(o)}
@@ -1346,7 +1354,7 @@ export default function AdminOrdersView() {
                           <span className="inline-flex flex-wrap items-center gap-x-2">
                             <span>
                               {o.materialName}{' '}
-                              <span className="text-ink-muted">×{mengeText(o)}</span>
+                              <MengeLeise o={o} />
                             </span>
                             {o.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
                             {beschaffungMarke(o)}

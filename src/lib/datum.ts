@@ -74,3 +74,9 @@ export function tagVorlesen(iso?: string | null): string {
 export function tagOrtszeile(iso: string): string {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+
+/** „1. April“ aus „04-01“ — ein Tag, der jedes Jahr gilt. */
+export function tagImJahr(monatTag: string): string {
+  const [monat, tag] = monatTag.split('-').map(Number);
+  return new Date(2000, monat - 1, tag).toLocaleDateString('de-AT', { day: 'numeric', month: 'long' });
+}
