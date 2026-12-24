@@ -10,7 +10,8 @@ import { ruecklaesseBald, RUECKLASS_VORLAUF_TAGE, type ForderungsStand } from '@
 import { mahnbar, offenerRuecklass, ruecklassFaelligAm } from '@/features/invoices/zahlstand';
 import { beurteile } from '@/features/maintenance/wartungsplan';
 import { euro } from '@/lib/betrag';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagVorlesen } from '@/lib/datum';
+import { menge } from '@/lib/menge';
 import { fmtDauer, fmtStunden, tageWort, tageWortDativ } from '@/lib/time';
 import { baustellenTitel } from '@/lib/baustellenTitel';
 import { abschnitt, JE_ABSCHNITT, type Abschnitt, type Zeile } from './abschnitte';
@@ -44,7 +45,7 @@ export function tagKurz(iso: string): string {
 
 /** Millisekunden → '24.09.' in Wiener Zeit. */
 function tagKurzMs(ms: number): string {
-  return new Date(ms).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Vienna' });
+  return tagKurz(iso(ms));
 }
 
 /** Ganze Tage zwischen zwei ISO-Tagen (b − a). */
@@ -56,14 +57,16 @@ function iso(ms: number): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date(ms));
 }
 
-/** „Freitag, 25.09.2026“ */
-export function tagLang(isoTag: string): string {
-  const wt = new Date(`${isoTag}T00:00:00`).toLocaleDateString('de-AT', { weekday: 'long' });
-  return `${wt}, ${datumAT(isoTag)}`;
-}
+/** „4 Stk Kugelhahn“ — Zahl und Einheit, kein Malzeichen (D3-B4). Ältere Anforderungen kennen keine Einheit. */
+const mengeText = (o: Pick<MaterialOrder, 'quantity' | 'materialName' | 'einheit'>) =>
+  `${menge(o.quantity, o.einheit)} ${o.materialName}`;
 
-const mengeText = (o: Pick<MaterialOrder, 'quantity' | 'materialName'>) =>
-  `${o.quantity} × ${o.materialName}`;
+/**
+ * „Erna (Krank), Max abwesend“ — der Grund in Klammern wie in der Planung
+ * (`fehlenText`). Klein angehängt stand da „Max urlaub“.
+ */
+const fehlendeText = (fehlen: { name: string; grund: string | null }[]) =>
+  fehlen.map((f) => (f.grund ? `${f.name} (${f.grund})` : `${f.name} abwesend`)).join(', ');
 
 const nurEchte = (o: MaterialOrder) => o.transactionType !== 'return';
 
@@ -73,7 +76,7 @@ const nurEchte = (o: MaterialOrder) => o.transactionType !== 'return';
 export function tageOhneBuchung(tage: string[], planNachTag: Map<string, string> = new Map()): Abschnitt | null {
   const zeilen: Zeile[] = [...tage].sort().map((t) => ({
     key: `tag-${t}`,
-    titel: tagLang(t),
+    titel: tagVorlesen(t),
     detail: planNachTag.get(t) ? `laut Plan ${planNachTag.get(t)}` : undefined,
     status: { text: 'nicht gebucht', ton: 'warn' },
     to: ZIEL.zeitTag(t),
@@ -266,7 +269,7 @@ export function lieferungenHeute(
     if (!p.bestelltAm || p.geliefertAm || p.liefertermin !== heute) continue;
     zeilen.push({
       key: `lief-p-${p.id}`,
-      titel: `${fmtStunden(p.menge)}${p.einheit ? ` ${p.einheit}` : ''} × ${p.materialName}`,
+      titel: `${menge(p.menge, p.einheit)} ${p.materialName}`,
       detail: 'fürs Lager',
       status: { text: 'heute', ton: 'info' },
       /*
@@ -702,7 +705,7 @@ export function unbesetzteEinsaetze(heute: string, tag: TagesBaustelle[]): Absch
     .map((b) => ({
       key: `unbesetzt-${b.projectNumber}`,
       titel: `${b.customerName} · ${b.projectNumber}`,
-      detail: b.fehlen.map((f) => (f.grund ? `${f.name} ${f.grund.toLowerCase()}` : `${f.name} abwesend`)).join(', '),
+      detail: fehlendeText(b.fehlen),
       status: { text: 'heute', ton: 'warn' },
       to: ZIEL.tag(heute, 'unbesetzt'),
     }));
@@ -727,7 +730,7 @@ export function eingeteilteFehlen(heute: string, liste: FehlenZeile[]): Abschnit
   const zeilen: Zeile[] = liste.map((b) => ({
     key: `fehlen-${b.datum}-${b.projectNumber}`,
     titel: `${b.customerName} · ${b.projectNumber}`,
-    detail: `${b.fehlen.map((f) => (f.grund ? `${f.name} ${f.grund.toLowerCase()}` : `${f.name} abwesend`)).join(', ')}${b.unbesetzt ? ' — niemand da' : ''}`,
+    detail: `${fehlendeText(b.fehlen)}${b.unbesetzt ? ' — niemand da' : ''}`,
     status: { text: b.datum === heute ? 'heute' : 'morgen', ton: b.unbesetzt ? 'warn' : 'leise' },
     to: ZIEL.tag(b.datum, b.unbesetzt ? 'unbesetzt' : undefined),
   }));

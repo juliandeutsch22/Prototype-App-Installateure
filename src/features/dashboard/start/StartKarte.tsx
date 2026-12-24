@@ -2,7 +2,8 @@ import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 /**
- * Eine Karte der Startseite: Titel mit grauer Zahl („Heute · 2 Einsätze“),
+ * Eine Karte der Startseite: die Zahl in Klammern am Titel wie überall (E-F1:
+ * „Dein Einsatz heute (2)“, „Heute (3 Lieferungen)“),
  * rechts ein Verweis („Mein Einsatzplan ›“), darunter bündige Zeilen.
  */
 export default function StartKarte({
@@ -25,8 +26,8 @@ export default function StartKarte({
         <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 id={id} className="titel-karte">
             {titel}
-            {/* Das Leerzeichen vor dem Zusatz steht außerhalb: dort darf die Zeile brechen, im Zusatz nicht. */}
-            {zusatz && <>{' '}<span className="start-karte-zusatz font-normal text-ink-muted">· {zusatz}</span></>}
+            {/* Das Leerzeichen vor der Klammer steht außerhalb: dort darf die Zeile brechen, in der Klammer nicht. */}
+            {zusatz && <>{' '}<span className="whitespace-nowrap">({zusatz})</span></>}
           </h2>
           {verweis && !verweisUnten && (
             <Link to={verweis.to} className="link-weiter inline-flex min-h-touch items-center text-meta">

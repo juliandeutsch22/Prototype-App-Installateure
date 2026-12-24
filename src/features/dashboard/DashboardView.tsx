@@ -5,7 +5,8 @@ import { useModul } from '@/lib/useModule';
 import ArbeitstagKarte from '@/features/time/ArbeitstagKarte';
 import { localDateStr, todayStr, getISOWeek } from '@/lib/time';
 import { getAustrianHolidayName } from '@shared/feiertage';
-import { datumAT } from '@/lib/datum';
+import { tagVorlesen } from '@/lib/datum';
+import Angaben from '@/components/Angaben';
 import {
   fuehrtZeitkonto,
   canProcessOrders,
@@ -256,7 +257,7 @@ export default function DashboardView() {
   const kopf = (() => {
     const d = new Date();
     return {
-      datum: `${d.toLocaleDateString('de-AT', { weekday: 'long' })}, ${datumAT(localDateStr(d))}`,
+      datum: tagVorlesen(localDateStr(d)),
       kw: getISOWeek(d).week,
       feiertag: getAustrianHolidayName(d),
     };
@@ -357,15 +358,17 @@ export default function DashboardView() {
                 Umbrechen nur zwischen den Teilen (D13). Der Firmenname steht
                 schon im Kopf (Handy) bzw. oben in der Leiste — hier machte er
                 den Untertitel am Handy zweizeilig (E72, 09.11.2026).
+
+                DIE ROLLE NUR IM EINBLICK DES SUPPORTS (D1-T2, D4-T2; G21):
+                für alle anderen ist sie jeden Tag dieselbe und steht im
+                Profil und in der Seitenleiste. Der Support sieht hier, dass
+                er nur liest — am Handy gibt es keine Seitenleiste.
               */}
-              <span className="whitespace-nowrap">{kopf.datum}</span> ·{' '}
-              <span className="whitespace-nowrap">Rolle: {rolleAnzeige(user.role, einblick)}</span>
-              {kopf.feiertag && (
-                <>
-                  {' · '}
-                  <span className="font-semibold text-warning">{kopf.feiertag}</span>
-                </>
-              )}
+              <Angaben teile={[
+                <span className="whitespace-nowrap">{kopf.datum}</span>,
+                einblick && <span className="whitespace-nowrap">{rolleAnzeige(user.role, einblick)}</span>,
+                kopf.feiertag && <span className="font-semibold text-warning">{kopf.feiertag}</span>,
+              ]} />
             </>
           }
           /*
@@ -401,9 +404,8 @@ export default function DashboardView() {
       {mitZeitkonto && data.hatEintritt === false && (
         <Hinweiszeile>
           <p>
-            <b>Kein Eintrittsdatum hinterlegt</b> — Ohne Eintrittsdatum lässt sich nicht sagen,
-            welche Tage fehlen und wie der Saldo steht. Die Geschäftsführung kann es in der
-            Benutzerverwaltung nachtragen.
+            <b>Dein Eintrittsdatum fehlt.</b> Fehlende Tage und Saldo erscheinen, sobald die
+            Geschäftsführung es in der Benutzerverwaltung einträgt.
           </p>
         </Hinweiszeile>
       )}
@@ -482,9 +484,15 @@ export default function DashboardView() {
       {nichtGeladen.length > 0 && (
         <Hinweiszeile stufe="warn" role="status">
           <p>
-            <strong>Nicht geladen: {nichtGeladen.join(' · ')}.</strong> Was hier fehlt, heißt
-            nicht, dass nichts ansteht — bitte die Seite neu laden. Die Reiter oben zeigen den
-            vollständigen Stand.
+            {/*
+              KURZ, ABER MIT DEM KERN (D4-T3): ohne ihn läse sich die kürzere
+              Seite als ruhiger Tag.
+            */}
+            <strong>Nicht geladen: {nichtGeladen.join(', ')}.</strong> Dort kann trotzdem etwas anstehen.{' '}
+            {/* Wie in `TeilFehler`: 44 px hoch, ohne der Zeile Höhe zu nehmen. */}
+            <button type="button" className="link-hinweis -my-3 inline-flex min-h-touch items-center" onClick={() => void abfrage.refetch()}>
+              Erneut versuchen
+            </button>
           </p>
         </Hinweiszeile>
       )}

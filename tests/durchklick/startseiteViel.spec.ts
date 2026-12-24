@@ -190,7 +190,7 @@ for (const [breite, hoehe, wo] of [[390, 844, 'am Telefon'], [1150, 800, 'bei 1.
       await expect(page.getByRole('region', { name: 'Unter Mindestmenge' })).toContainText('und 3 weitere');
       await expect(page.getByText('1 Lieferung')).toBeVisible();
 
-      // „und N weitere →“ führt auf die gefilterte Liste — der Filter steht dort.
+      // „und N weitere“ führt auf die gefilterte Liste — der Filter steht dort.
       await page.getByRole('region', { name: 'Offene Anforderungen' }).getByRole('link', { name: /und 6 weitere/ }).click();
       await expect(page).toHaveURL(/\/anforderungen\?filter=offen/);
       await expect(page.getByText(/Gefiltert:/)).toBeVisible();
@@ -199,7 +199,7 @@ for (const [breite, hoehe, wo] of [[390, 844, 'am Telefon'], [1150, 800, 'bei 1.
     test('Monteur: Einsatz, Wie zuletzt, Danach', async ({ page }) => {
       await anmelden(page, KONTEN.monteur.email);
       await startseitePruefen(page);
-      await expect(page.getByText('2 Einsätze')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dein Einsatz heute (2)' })).toBeVisible();
       const einsatz = await page.getByRole('region', { name: /Dein Einsatz heute/ }).boundingBox();
       const aufgaben = await page.getByRole('region', { name: /Zu erledigen/ }).boundingBox();
       expect(einsatz!.y + einsatz!.height).toBeLessThanOrEqual(aufgaben!.y);
