@@ -3,6 +3,7 @@ import type { AppUser, Assignment } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { einsatzUmplanen } from '@/lib/db/assignments';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import BottomSheet from '@/components/BottomSheet';
 import Button from '@/components/Button';
 import { useToast } from '@/components/Toast';
@@ -136,7 +137,7 @@ export default function ErsatzFenster({
                 <ListRow
                   key={person.uid}
                   title={person.name}
-                  subtitle={[person.role === 'Projektleiter' ? 'Projektleitung' : stufe(person), zusatz].filter(Boolean).join(' · ')}
+                  subtitle={<Angaben teile={[person.role === 'Projektleiter' ? 'Projektleitung' : stufe(person), zusatz]} />}
                 >
                   {/* Ein Knopf, nicht die ganze Zeile: der Tipp tauscht sofort, ohne „Rückgängig“. */}
                   <Button
