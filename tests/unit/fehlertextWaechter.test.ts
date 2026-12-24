@@ -42,7 +42,7 @@ const HEUTE: Record<string, number> = {
   'src/features/recht/Datenauskunft.tsx': 2,
   'src/features/recht/RechtSeite.tsx': 1,
   'src/features/recht/RechtstextHinweis.tsx': 1,
-  'src/features/settings/KontenrahmenView.tsx': 2,
+  'src/features/settings/KontenrahmenView.tsx': 1,
   'src/features/settings/SicherungView.tsx': 3,
   'src/features/settings/SupportzugangView.tsx': 3,
   'src/features/settings/ZweiFaktorKarte.tsx': 2,
