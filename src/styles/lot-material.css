@@ -147,7 +147,8 @@
   .fenster-zahlen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.25rem; margin: 0; padding: 1rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .fenster-zahl { min-width: 0; }
   .fenster-zahl dt { font-size: var(--groesse-begleit); color: var(--text-muted); }
-  .fenster-zahl dd { margin: 0.125rem 0 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  /* Ein Kennwert im Fenster hat eine Form (Paket 9, D3-15): Plex Mono, 17 px, wie der Betrag am Beleg — vorher 22 px in DM Sans. */
+  .fenster-zahl dd { margin: 0.125rem 0 0; font-family: var(--schrift-mono); font-size: 1.0625rem; line-height: 1.5rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
   .fenster-zahl-zusatz { margin-top: 0.125rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
 
   /*

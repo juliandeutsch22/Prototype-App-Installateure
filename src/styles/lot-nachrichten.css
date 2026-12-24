@@ -28,15 +28,10 @@
   .postfach { display: flex; flex-direction: column; gap: 0.75rem; }
   .postfach-leiste { display: flex; flex-direction: column; gap: 0.5rem; }
   /*
-    V10, 13.11.2026: die Suche ist das gemeinsame Suchmuster (`.suche`:
-    Lupe, Feldradius, Linie rundum); hier nur, was das Feld darin braucht.
+    V10, 13.11.2026: die Suche ist das gemeinsame Suchfeld (`Suchfeld`).
     Die Auswahl Alle/Direkt/Baustellen/Ungelesen sind Texttabs mit
     Unterlinie (`.segment`), keine Pillen.
   */
-  .chat-suche { color: var(--text-muted); }
-  .chat-suche:focus-within { border-color: var(--fokus); }
-  .chat-suche input { flex: 1; min-width: 0; min-height: 2.625rem; border: 0; background: transparent; color: var(--text); font-size: var(--groesse-feld); outline: none; }
-  .chat-suche input::placeholder { color: var(--text-placeholder); }
   /* „Runde mit mehreren“ ist ein Schalter: 44 px wie jeder frei stehende Knopf (E72, R3), an = Auswahl mit Häkchen. */
   .chat-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
   .chat-chip { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: var(--groesse-begleit); }
@@ -248,7 +243,6 @@
   .eingabe-pille:focus-within { border-color: var(--fokus); }
   .eingabe-feld { flex: 1; min-width: 0; min-height: 2.75rem; max-height: 10rem; resize: none; margin: 0; padding: 0.625rem 0.5rem; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: var(--groesse-feld); line-height: 1.5rem; hyphens: manual; -webkit-hyphens: manual; }
   .eingabe-feld:focus { outline: none; box-shadow: none; }
-  .eingabe-feld::placeholder { color: var(--text-placeholder); }
   .chat-senden { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--petrol); color: var(--auf-petrol); transition: background-color var(--motion-press, 100ms) var(--ease-response, ease), color var(--motion-press, 100ms) var(--ease-response, ease); }
   .chat-senden:hover { background: var(--petrol-tief); }
   .chat-senden:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

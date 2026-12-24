@@ -25,3 +25,47 @@ export function datumAusMs(ms?: number | null): string {
   if (!ms) return '';
   return new Date(ms).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+/*
+  EIN KALENDERTAG IN ZWEI LÄNGEN (Durchsicht 23.11.2026, D1-B6). Auf einem
+  Telefon standen „Mo, 23.11.“, „Di., 24.11.2026“, „Di, 24.11.“ und „Montag
+  23.11.“ für dieselbe Sache. Jetzt nach Rolle: in Zeilen und Listen kurz
+  („Mo 23.11.“), in Titeln lang („Montag, 23.11.“). Der Wochentag trägt keinen
+  Punkt. Das Jahr steht nur da, wenn es nicht das laufende ist — im Dezember
+  also am Einsatz im Jänner, im Jänner an der Buchung vom Dezember. Vorgelesen
+  wird der ganze Tag mit Jahr (`tagVorlesen`).
+
+  Belege, Exporte und Eingabefelder bleiben beim vollen Datum (`datumAT`).
+*/
+const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+// Das laufende Jahr ist das in Wien, gleich wo das Gerät steht — zu Silvester fehlte es sonst an der falschen Seite.
+// Einmal gebaut: in einer Liste läuft das je Zeile.
+const JAHR_WIEN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna', year: 'numeric' });
+
+/** Baut die Form aus Wochentag und Datum (mit Jahr, wenn es nicht das laufende ist); was kein ISO-Datum ist, bleibt stehen. */
+function form(iso: string | null | undefined, jetzt: number, f: (tag: string, datum: string) => string): string {
+  const voll = datumAT(iso);
+  if (voll === (iso ?? '')) return voll;
+  // Mitternacht in UTC und dort gelesen, damit kein Gerät den Tag verschiebt (siehe `datumAT`).
+  return f(TAGE[new Date(iso!.slice(0, 10)).getUTCDay()], voll.endsWith(JAHR_WIEN.format(jetzt)) ? voll.slice(0, 6) : voll);
+}
+
+/** „23.11.“ — kurz, ohne Wochentag; „23.11.2025“, wenn es nicht das laufende Jahr ist. */
+export function datumKurz(iso?: string | null, jetzt = Date.now()): string {
+  return form(iso, jetzt, (_, datum) => datum);
+}
+
+/** „Mo 23.11.“ — der Tag in einer Zeile oder Liste. */
+export function tagKurz(iso?: string | null, jetzt = Date.now()): string {
+  return form(iso, jetzt, (tag, datum) => `${tag.slice(0, 2)} ${datum}`);
+}
+
+/** „Montag, 23.11.“ — der Tag in einem Titel. */
+export function tagLang(iso?: string | null, jetzt = Date.now()): string {
+  return form(iso, jetzt, (tag, datum) => `${tag}, ${datum}`);
+}
+
+/** „Montag, 23.11.2026“ — für Vorlesenamen und Hinweise, immer mit Jahr. */
+export function tagVorlesen(iso?: string | null): string {
+  return form(iso, 0, (tag) => `${tag}, ${datumAT(iso)}`);
+}

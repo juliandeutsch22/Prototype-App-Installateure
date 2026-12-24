@@ -7,7 +7,7 @@ import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
 import Card from '@/components/Card';
 import PageHeader from '@/components/PageHeader';
-import { InputField } from '@/components/Field';
+import { Suchfeld } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { Zustand, type Stand } from '@/components/Badge';
 import { EmptyState, SkeletonList } from '@/components/States';
@@ -170,14 +170,7 @@ export default function EinstellungenUebersicht() {
       <PageHeader ort="Betrieb" title="Einstellungen" subtitle="Was den Betrieb einrichtet — und dein Konto" />
 
       <div className="formular">
-        <InputField
-          id="einstellung-suche"
-          label="Einstellung suchen"
-          type="search"
-          placeholder="z. B. Skonto, IBAN, Urlaubsjahr"
-          value={suche}
-          onChange={(e) => setSuche(e.target.value)}
-        />
+        <Suchfeld id="einstellung-suche" name="Einstellung suchen" platzhalter="z. B. Skonto, IBAN, Urlaubsjahr" wert={suche} onChange={setSuche} />
       </div>
 
       {darfFirma && !zusatzDa && sicherOffen && !suche.trim() && (

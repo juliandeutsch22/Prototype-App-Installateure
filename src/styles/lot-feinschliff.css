@@ -47,13 +47,12 @@
     so lesen sich die vier Teile als ein Block statt als lose Stücke.
   */
   .lot-erstnutzung { display: flex; flex-direction: column; align-items: center; max-width: 34rem; margin: 0 auto; padding: 3.5rem 1rem 4rem; text-align: center; }
-  .lot-erstnutzung h2 { font-size: 1.375rem; line-height: 1.875rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
+  .lot-erstnutzung h2 { font-size: 1.25rem; line-height: 1.75rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
   .lot-erstnutzung p { max-width: 40ch; margin-top: .5rem; font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text-muted); text-wrap: pretty; hyphens: manual; }
   .lot-erstnutzung .lot-naechster-schritt { margin-top: 1.5rem; }
   .lot-naechster-schritt { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
   @media (max-width: 759px) {
     .lot-erstnutzung { padding: 2.5rem .5rem 3rem; }
-    .lot-erstnutzung h2 { font-size: 1.1875rem; line-height: 1.625rem; }
     .lot-erstnutzung p { font-size: var(--groesse-inhalt); line-height: 1.375rem; }
     .lot-naechster-schritt-breit { display: none; }
   }
@@ -156,8 +155,18 @@
   :where(.zeile-ganz, .arbeitszeile-inhalt, .mehr-laden, .start-weiter, .mehr-punkt) {
     transition: background-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response);
   }
-  .zeile-ganz:active, .mehr-laden:active, .start-weiter:active, .mehr-punkt:active { background: var(--petrol-hell); }
+  /*
+    AUF JEDER ANTIPPBAREN ZEILE UND JEDEM KNOPF (Paket 9, D1-I4). `:hover`
+    gilt seit D1-I5 nur noch für Zeigegeräte (`postcss.zeigegeraet.js`); am
+    Telefon sagt allein das Drücken, dass der Finger getroffen hat. Dieselbe
+    leise Fläche wie beim Darüberfahren, nicht die der Auswahl (E92: „Zeigen
+    ist nicht Wählen“). Was ausgewählt ist, behält beim Drücken seine Fläche.
+    Knöpfe (`.lot-knopf`) geben oben um 1 px nach.
+  */
+  :is(.zeile-ganz, .mehr-laden, .start-weiter, .mehr-punkt, .kurz-kopf, .akten-belegzeile, .ue-zeile, .ue-zeile-einfach, .ue-vergleich-zeile, .mw-zeile, .postfach-zeile, .neu-zeile, .wahl-zeile, .zaehl-zeile, .arbeitszeile-schritt, .sammel-text):active:where(:not([aria-current='true'], [aria-pressed='true'], [data-aktiv], [data-gezaehlt], .ue-summe, :disabled)),
+  a.akten-baustellenzeile:active { background: var(--hover-flaeche); }
   .arbeitszeile-inhalt:active { color: var(--accent-deep); }
+  .symbol-rund:active:not(:disabled) { background-color: var(--petrol-tief); }
   .checkbox:checked { animation: lot-haken var(--motion-state) var(--ease-response) both; }
 }
 /* Ohne Zielwert: der Haken wächst auf die eigene Grösse des Kästchens (auch `.checkbox-lg`). */
@@ -169,10 +178,6 @@
 /* Der äußere Suchrahmen zeigt den Fokus für Lupe und Eingabe gemeinsam.
    Der globale Feld-Schatten gehört hier nicht noch einmal ins Innere. */
 .listenleiste-suche input:focus { outline: none; box-shadow: none; }
-/* Dasselbe für die runde Suche der Nachrichten (Posteingang, Neue Nachricht):
-   die Pille ist der Rahmen, innen kein zweiter Ring; im Fokus färbt sich
-   ihr Rand (`lot-nachrichten.css`), außen kommt keine zweite Linie (E75). */
-.chat-suche input:focus { outline: none; box-shadow: none; }
 :root :where(.navi, .kopfzeile, .meldung, .meldung-fehler) :where(button, a, input):focus-visible { outline-color: #fff; }
 /*
   AUCH AUF DEN ÜBRIGEN DUNKLEN FLÄCHEN WEISS (E-B22, Durchsicht 23.11.2026):

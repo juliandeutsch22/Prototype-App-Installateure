@@ -30,13 +30,17 @@ const BIS_VIER = new Intl.NumberFormat('de-AT', { minimumFractionDigits: 2, maxi
 */
 const ZEICHEN = '€\u00a0';
 
-/** „€ 1.234,56" — Betrag mit Zeichen davor, für die Ansichten. */
+/**
+ * „€ 1 234,56“ — Betrag mit Zeichen davor, für die Ansichten. Die Tausender
+ * trennt ein geschütztes Leerzeichen: so schreibt `Intl` für Österreich
+ * (D3-B3); die Prüfungen halten es fest.
+ */
 export function euro(n: number): string {
   return `${ZEICHEN}${ZWEI_STELLEN.format(n)}`;
 }
 
 /**
- * „1.234,56" — nur die Zahl. Für Belege und Tabellen, in denen das Zeichen
+ * „1 234,56“ — nur die Zahl. Für Belege und Tabellen, in denen das Zeichen
  * in der Spaltenüberschrift oder dahinter steht („60,00 €/h").
  */
 export function euroBetrag(n: number): string {

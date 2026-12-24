@@ -87,13 +87,13 @@ export default function MusterPlanlinie() {
 
       <Card title="Planlinie · B3 Statuszeichen und B4 Lot">
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <Zustand stand="geplant">geplant</Zustand>
-          <Zustand stand="offen">offen</Zustand>
-          <Zustand stand="laeuft">in Arbeit, teilbezahlt</Zustand>
-          <Zustand stand="erledigt">erledigt, bezahlt</Zustand>
-          <Zustand stand="achtung">prüfen, knapp</Zustand>
-          <Zustand stand="schlecht">überfällig, fehlt</Zustand>
-          <Zustand stand="storniert">storniert, inaktiv</Zustand>
+          <Zustand stand="geplant">Geplant</Zustand>
+          <Zustand stand="offen">Offen</Zustand>
+          <Zustand stand="laeuft">In Arbeit, teilbezahlt</Zustand>
+          <Zustand stand="erledigt">Erledigt, bezahlt</Zustand>
+          <Zustand stand="achtung">Prüfen, knapp</Zustand>
+          <Zustand stand="schlecht">Überfällig, fehlt</Zustand>
+          <Zustand stand="storniert">Storniert, inaktiv</Zustand>
         </div>
         <p className="mt-4 flex items-center gap-6 text-meta text-ink-muted">
           <span className="flex items-center gap-2"><LotZeichen /> hier, heute</span>

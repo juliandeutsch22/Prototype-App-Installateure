@@ -206,7 +206,7 @@ export default function MonthCalendar({
                   Abzeichen; der Tag bleibt der Kreis.
                 */
                 <span
-                  className={`inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-[3px] border px-1 text-xs font-semibold leading-none ${
+                  className={`inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-zeichen border px-1 text-xs font-semibold leading-none ${
                     past ? 'border-line bg-surface text-ink-muted' : 'border-accent-deep bg-surface text-accent-deep'
                   }`}
                 >
@@ -233,7 +233,7 @@ export function KalenderLegende({ anzahl }: { anzahl: string }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-ink-muted">
       <span className="flex items-center gap-2">
         <span
-          className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-[3px] border border-accent-deep bg-surface px-1 text-xs font-semibold leading-none text-accent-deep"
+          className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-zeichen border border-accent-deep bg-surface px-1 text-xs font-semibold leading-none text-accent-deep"
           aria-hidden="true"
         >
           2

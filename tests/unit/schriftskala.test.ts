@@ -86,8 +86,9 @@ describe('E97 Schriftskala', () => {
   it('Felder stehen ausdrücklich bei 16 px, auch wo sie erben — sonst zoomte iOS mit der Grundschrift von 15 px beim Antippen', () => {
     expect(ohneKommentare(INDEX)).toMatch(/\ninput,\nselect,\ntextarea \{\s*font-size:\s*var\(--groesse-feld\);\s*\}/);
     // Jede Regel für ein Eingabefeld im Stil nimmt die Feldgröße — auch die Suchfelder (Nachrichten stand bei 15 px).
-    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld|ue-suche)\b/.test(g.selektor));
-    expect(felder.length).toBeGreaterThan(8);
+    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld)\b/.test(g.selektor));
+    // Sieben Regeln, seit die Suchfelder einen Baustein teilen (Paket 9).
+    expect(felder.length).toBeGreaterThan(6);
     for (const g of felder) expect(g.wert, `${g.datei} ${g.selektor}`).toBe('var(--groesse-feld)');
   });
 
@@ -103,6 +104,51 @@ describe('E97 Schriftskala', () => {
       if (grund === 'Navigation' || grund === 'Kürzel' || grund === 'Zeichen') continue;
       expect(rem(g.wert), `${g.datei} ${g.selektor}`).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  /*
+    DIE TITELSKALA NACH ROLLEN (E-V2, V-B2, Durchsicht 23.11.2026): Seite 30/28,
+    Fenster 20, Blatt 18, Gruppe 16. Vorher standen zwölf Größen zwischen 16
+    und 30 px nebeneinander. Was abweicht, steht hier mit Grund — wie in
+    `style.md`, „Titelskala“. Gegenprobe: mit dem Stand davor sind
+    `.lot-erstnutzung h2` (22 und 19), `.arbeitstag-start-titel` und
+    `.antrag-zeitraum` (17) und Tailwinds `xl` (22) rot.
+  */
+  const TITEL_ROLLEN = [1.875, 1.75, 1.25, 1.125, 1];
+  const TITEL_AUSNAHMEN: Record<string, [number[], string]> = {
+    '.akten-kopf .seitenkopf h1': [[1.5], 'Akte am Handy: neben Ort, Nummer und Handlungen reicht die Breite nicht für 28 px'],
+    '.seitenkopf h1': [[1.5], 'Grundwert vor den Breiten — jede Breite setzt danach 30 oder 28 px'],
+    '.start-einsatz-titel': [[1.375, 1.0625], 'die Trennregel für lange Namen ist auf diese Größe abgestimmt'],
+    '.planung-titel': [[1.0625], 'der Titelblock hat eine feste Mindestbreite, sonst springen die Pfeile beim Blättern'],
+    '.anmelde-buehne-satz': [[1.5], 'ein Bildtext neben der Anmeldung, kein Titel einer Seite'],
+  };
+
+  it('Titelskala: jeder Titel nimmt eine Rolle — Seite 30/28, Fenster 20, Blatt 18, Gruppe 16', () => {
+    const titel = schriftgroessen().filter((g) => !g.wert.startsWith('var(') &&
+      Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1] === 'Titel');
+    expect(titel.length).toBeGreaterThan(20);
+    const daneben = titel.filter((g) => {
+      const ausnahme = Object.entries(TITEL_AUSNAHMEN).filter(([k]) => g.selektor.endsWith(k)).flatMap(([, [werte]]) => werte);
+      return ![...TITEL_ROLLEN, ...ausnahme].includes(parseFloat(g.wert));
+    });
+    expect(daneben.map((g) => `${g.datei}: ${g.selektor} → ${g.wert}`)).toEqual([]);
+  });
+
+  it('Titelskala: Tailwinds Titelstufen sind dieselben Rollen', () => {
+    const konfig = readFileSync('tailwind.config.js', 'utf8');
+    const wert = (stufe: string) => new RegExp(`^\\s*'?${stufe}'?: \\['([\\d.]+)rem'`, 'm').exec(konfig)?.[1];
+    expect(['3xl', '2xl', 'xl', 'lg'].map((s) => Number(wert(s)))).toEqual([1.875, 1.75, 1.25, 1.125]);
+  });
+
+  it('bleibt gleich: Einsatzname, Planungstitel und die Höhe von „Arbeitstag starten“ (E75)', () => {
+    const lies = (d: string) => ohneKommentare(readFileSync(`src/styles/${d}`, 'utf8'));
+    expect(lies('lot-start.css')).toContain('.start-einsatz-titel { font-size: 1.375rem; line-height: 1.875rem; }');
+    expect(lies('lot-planung.css')).toContain('.planung-titel { font-size: 1.0625rem; line-height: 1.5rem;');
+    // Drei Rasterzellen: die Zeile bleibt 24 px hoch, gleich wie groß die Schrift ist.
+    expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start \{[^}]*min-height: 4\.5rem;/);
+    expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start-titel \{[^}]*line-height: 1\.5rem;/);
+    // Serif trägt nur der Seitentitel, der Gesprächskopf und die Unterschrift im großen Blatt.
+    expect(lies('lot-nachrichten.css')).toMatch(/\.chat-kopf-titel \{[^}]*font-family: var\(--schrift-titel\)/);
   });
 
   it('Tailwind kennt nur die Stufen der Skala: kein `sm` (14 px), auch nicht über `extend`', () => {

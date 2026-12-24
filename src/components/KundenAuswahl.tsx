@@ -144,6 +144,7 @@ export default function KundenAuswahl({
         id={id}
         label={label}
         type="search"
+        tastatur="suche"
         placeholder="Name, Anschrift, Telefon oder E-Mail"
         value={begriff}
         onChange={(e) => setBegriff(e.target.value)}
@@ -154,7 +155,6 @@ export default function KundenAuswahl({
         pflicht={pflicht}
         required={required}
         disabled={disabled}
-        autoComplete="off"
       />
       {value && gewaehlt && (
         <div className="mt-1">

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -93,6 +93,27 @@ describe('useReiterImBild', () => {
       expect(seiteGerollt).toEqual([]);
     } finally {
       proto.getBoundingClientRect = echt;
+    }
+  });
+
+  it('misst neu, wenn die Schrift da ist: passt dann alles, blendet die Leiste nicht mehr aus', () => {
+    const hoerer = new Map<string, () => void>();
+    const vorher = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { addEventListener: (n: string, f: () => void) => hoerer.set(n, f), removeEventListener: (n: string) => hoerer.delete(n) } });
+    let inhalt = 340; // Ersatzschrift: breiter als die Leiste
+    const breite = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => inhalt);
+    const sichtbar = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    try {
+      const { unmount } = render(<Leiste start="Bestellen" />);
+      expect(screen.getByTestId('leiste')).toHaveAttribute('data-mehr-rechts');
+      inhalt = 300;
+      hoerer.get('loadingdone')!();
+      expect(screen.getByTestId('leiste')).not.toHaveAttribute('data-mehr-rechts');
+      unmount();
+      expect(hoerer.has('loadingdone')).toBe(false);
+    } finally {
+      breite.mockRestore(); sichtbar.mockRestore();
+      if (vorher) Object.defineProperty(document, 'fonts', vorher); else delete (document as { fonts?: unknown }).fonts;
     }
   });
 });

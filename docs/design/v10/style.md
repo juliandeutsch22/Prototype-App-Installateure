@@ -27,7 +27,50 @@ Vier Stufen, je eine Rolle, gleich am Handy und am Schreibtisch (`--groesse-*` i
 | 15 px (`--groesse-inhalt`, `text-fliess`) | Inhalt: Text, Werte, Namen, Leer- und Ladesätze, Knöpfe, Menüs, Reiter, Tabellen — die Grundschrift |
 | 16 px (`--groesse-feld`, `text-base`) | Eingabefelder (iOS zoomt darunter) und der Text einer Nachricht |
 
-Eigene Größen nur für Titel, große Kennwerte und Uhr, Zeichen, Namenskürzel und die Navigation. Gemessenes in Plex Mono nimmt dieselben Stufen (Wert 15, Begleitwert 13, Nummer 12). Wächter: `tests/unit/schriftskala.test.ts`, im Browser `tests/links/schriftskala.spec.ts`; messen: `node tools/vorschau/schriften.mjs`.
+Eigene Größen nur für Titel (Titelskala unten), große Kennwerte und Uhr, Zeichen, Namenskürzel und die Navigation. Gemessenes in Plex Mono nimmt dieselben Stufen (Wert 15, Begleitwert 13, Nummer 12). Wächter: `tests/unit/schriftskala.test.ts`, im Browser `tests/links/schriftskala.spec.ts`; messen: `node tools/vorschau/schriften.mjs`.
+
+### Titelskala nach Rollen (E-V2, Durchsicht 23.11.2026)
+
+Die Titel stehen neben der Schriftskala und haben ihre eigenen Rollen. Vorher waren es zwölf Größen zwischen 16 und 30 px ohne Stufen.
+
+| Rolle | Größe | Wo |
+|---|---|---|
+| Seite | 30 px, am Handy 28 px, Source Serif 4 regulär | Seitentitel (`.seitenkopf h1`, `text-3xl`, `text-2xl`) |
+| Fenster | 20 px, 500 | Titel von Fenster und Blatt (`.fenster-titel`), Leerseite mit Zeichnung, Fehlertafel und Sperrseite (`text-xl`) |
+| Blatt | 18 px, 500 | Kartentitel (`.titel-karte`, `text-lg`), „Arbeitstag starten“ |
+| Gruppe | 16 px, 500 | Titel innerhalb eines Blatts oder Fensters: Karten in einem Fenster, der Zeitraum eines Antrags, die Ablage der Dokumente |
+
+Benannte Ausnahmen — sie bleiben, jede mit Grund:
+
+- Seitentitel in der Akte am Handy 24 px und im Gespräch am Handy 20 px: neben Ort, Nummer und Handlungen reicht die Breite nicht für 28.
+- Name des nächsten Einsatzes auf der Startseite 22 px, am Handy 17 px (`.start-einsatz-titel`): die Trennregel für lange Namen ist auf diese Größe abgestimmt.
+- Titel der Planung 17 px (`.planung-titel`): der Block hat eine feste Mindestbreite, damit die Pfeile beim Blättern nicht springen.
+- Titel des Gesprächs ab dem Tablet 20 px in Source Serif (`.chat-kopf-titel`) — bewusst in der Schrift des Seitentitels, dessen Platz er einnimmt.
+- Satz neben der Anmeldung 24 px (`.anmelde-buehne-satz`): ein Bildtext, kein Titel einer Seite.
+
+Serif trägt nur der Seitentitel (und der Gesprächskopf); die Unterschrift im großen Blatt (`.unterschrift-blatt-titel`) steht als Dokumenttitel ebenfalls in Serif. Wächter: `tests/unit/schriftskala.test.ts` („Titelskala“).
+
+### Zahlen, Zeiten und Mengen (Durchsicht 23.11.2026)
+
+Jede Größe hat eine Schreibweise und eine Quelle in `src/lib/`. Eine Ansicht formatiert nicht selbst; Belege, Exporte und Schnittstellen behalten ihre eigene, festgehaltene Form.
+
+| Größe | Schreibweise | Quelle |
+|---|---|---|
+| Betrag | „€ 1 234,56“ — Zeichen vor der Zahl, Tausender durch ein geschütztes Leerzeichen; auch im Satz („über € 10 000“) | `euro`, `euroPreis` (`betrag.ts`) |
+| Satz je Stunde | „78,00 €/h“ — dort gehört das Zeichen zur Einheit | `euroBetrag` |
+| Gebuchte Dauer | „08:30 Std“; in Tabellen und Kennzahlen, deren Kopf die Einheit nennt, „08:30“ | `fmtDauer`, `fmtMin` (`time.ts`) |
+| Kalkulierte Stunden, Budget und der Abstand dazu | „240 h“, in Dezimalstunden (E-F3) | `fmtStunden`, `fmtStd` |
+| Tag in einer Zeile oder Liste | „Mo 23.11.“, ohne Wochentag „23.11.“ | `tagKurz`, `datumKurz` (`datum.ts`) |
+| Tag in einem Titel | „Montag, 23.11.“ | `tagLang` |
+| Tag im Vorlesenamen und im Hinweis (`title`) | „Montag, 23.11.2026“ — immer mit Jahr | `tagVorlesen` |
+| Datum als eigene Angabe (Rechnungsdatum, „gültig bis“) | „23.11.2026“ | `datumAT` |
+| Menge | „12 Stk“ — Zahl und Einheit, kein Malzeichen; ohne bekannte Einheit die Zahl allein | `menge` (`menge.ts`) |
+
+- **Das Jahr steht nur da, wenn es nicht das laufende ist** — in der Zeitliste an der Buchung vom Dezember, in der Planung am Einsatz im Jänner. Es zählt das Jahr in Wien. Der Wochentag trägt nie einen Punkt.
+- **Ein Wert, der für sich steht, steht in Plex Mono und rechts** (Betrag, Menge). Im Satz bleibt er in DM Sans.
+- **Die laufende Uhr des Arbeitstags** („0:00:00“) ist keine Dauerangabe und bleibt, wie sie ist.
+
+Wächter: `tests/unit/formatWaechter.test.ts`, `tests/unit/eurozeichen.test.ts`. Die Wörter dazu stehen in [`woerter.md`](woerter.md) (Wächter `tests/unit/woerter.test.ts`).
 
 Namen und aktuelle Arbeitsinhalte erhalten mehr Gewicht als Metadaten. Lange Kunden-, Baustellen- und Personennamen bleiben lesbar; bestehende Umbruch-, Trenn- und `min-width: 0`-Regeln werden nicht geschwächt. Zahlen bleiben tabellarisch ausgerichtet und springen bei Aktualisierungen nicht seitlich.
 
@@ -114,7 +157,7 @@ Radien folgen der Komponentenrolle statt einer pauschalen Kapseloptik:
 - Mobile Kopf- und Fußnavigation: exakt derselbe Token und dieselbe sichtbare Radiuslogik.
 - Tablet- und Desktop-Einsätze: normaler Einsatzkartenradius; Auswahl verändert Farbe und Tiefe, nicht die Grundform.
 - Die Rückfrage (`ConfirmDialog`) ist ein Blatt: 16 px, nicht 24 (E-F10).
-- Kleine Teile in einem Baustein (Balken und Streifen der Übersichten, Tastenkürzel): 2 bis 6 px über einen eigenen Token (V-B7).
+- Kleine Teile in einem Baustein (Balken und Streifen der Übersichten, Tastenkürzel): 4 px (`--radius-zeichen`) oder 2 px (`--radius-strich`), nie ein eigener Wert (V-B7).
 
 Benannte Ausnahme: der kleine Knopf (`groesse="klein"`, 36 px hoch, nur als Nebenknopf in einer Zeile) trägt 8 px statt 12 (E-V4).
 
@@ -187,6 +230,24 @@ Das **Kästchen** bleibt für genau drei Fälle: Auswahl aus einer Liste (Person
 **Lange Warntexte: ein Satz plus „Anzeigen“ (U9).** Auf einer Seite steht von einer Warnung der eine Satz, der sagt, was los ist; was ihn erklärt oder aufzählt, steht in `Hinweiszeile.einzelheiten` und kommt auf „Anzeigen“. In einem Fenster und an einer Warnung mit Knopf bleibt der Text offen — dort ist er die Grundlage der Entscheidung, wie in einer Rückfrage. Wo die Zahlen der Warnung die Auskunft selbst sind, sagt `offenWeil`, warum. Wächter: `tests/unit/warntextKurz.test.ts` (über 160 Zeichen gilt als lang).
 
 **Datums- und Zeitfelder (U10, E5).** Das Rad des Geräts bleibt. Wo das Gerät das Feld nicht deutsch zeichnet („11/15/2026“, „07:00 AM“), steht darunter der Wert deutsch: TT.MM.JJJJ, HH:MM, in Plex Mono und leise (`InputField`, `zeitfeldDeutsch`). Gefragt wird nach dem Format der Gerätesprache, nicht nach ihrem Kürzel: ein britisches Gerät zeichnet die Uhrzeit wie wir, das Datum nicht — dort steht nur unter dem Datum eine Zeile. Jedes Datums- und Zeitfeld läuft über `InputField` (Wächter in `tests/unit/zeitfeldDeutsch.test.ts`).
+
+## Tastaturen und Fehlertexte · Durchsicht 23.11.2026
+
+**Jedes Feld öffnet die Tastatur, die es braucht (D1-A22).** Die Arten stehen in `src/lib/tastatur.ts`; `InputField` nimmt sie als `tastatur="…"`, ein eigenes Eingabefeld als `{...TASTATUR.…}`. Entschieden wird nach dem, was hineinkommt, nicht nach `type="number"`: am iPhone zeigt `numeric` nur Ziffern, ohne Komma, Minus und Doppelpunkt, und auch `decimal` hat kein Minus — ein Feld mit der falschen Art lässt sich dort nicht ausfüllen.
+
+| Feld | `tastatur` | Wirkung |
+|---|---|---|
+| Ganze Zahl: Tage, Minuten, Wochen, Code | `ganz` | Ziffern |
+| Betrag, Menge, Stunden, Prozentsatz | `komma` (`ZahlFeld` von selbst) | Ziffern und Komma |
+| Zahl mit Minus oder Doppelpunkt: Start-Saldo, „Std:Min“ | `vorzeichen` (`ZahlFeld negativ` von selbst) | volle Tastatur |
+| Suche | `suche` | Taste „Suchen“, keine Berichtigung, nichts wird groß |
+| Kennzeichen, UID, IBAN, BIC | `kennung` | Großbuchstaben, keine Berichtigung |
+| Name eines anderen Menschen | `person` | Wörter groß, kein eigener Name als Vorschlag |
+| E-Mail, Telefon | — | `type="email"`, `type="tel"` |
+
+Ist das Minus die seltene Ausnahme eines Betragsfelds (Rücklastschrift im Zahlungsdialog), bleibt es ausdrücklich bei `komma`: die volle Tastatur kostete bei jeder Zahlung einen Tipp. `type="number"` mit `min` bleibt, wo der Browser prüft. `enterKeyHint` sagt, was die Taste wirklich tut: `next`, wenn sie ins nächste Feld springt, `done` am letzten Feld, `search` in der Suche. Wächter: `tests/unit/tastaturWaechter.test.ts`; wie das iPhone zeichnet, zeigt nur das Gerät.
+
+**Kein Maschinentext (D3-17).** Eine Ansicht zeigt nie `e.message`, sondern `grundAus(e, 'Satz der Stelle')`: der deutsche Grund der Datenbank kommt wörtlich an, Meldungen von Browser und Postgres weichen dem Satz. Der rohe Text steht nur unter „Technische Details“ der Fehlertafel. Wächter: `tests/unit/fehlertextWaechter.test.ts`.
 
 ## Listen in fester Ordnung · Durchsicht 15.11.2026 (U11–U13)
 
@@ -299,3 +360,15 @@ Texttabs, Arbeitszeilen, Seitenfenster und Bottom Sheets bilden das gemeinsame O
 ## Abdeckung und technische Prüfgrenzen
 
 Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit der berücksichtigten Funktionen nach. Sie sind keine technische Kompatibilitätsgarantie und kein Produktivcode. Datenbankmigrationen, RLS, RPC, Konflikt- und Offline-Synchronisation, Rechte, Exporte, externe Integrationen sowie reale iOS-/Android- und WebKit-Tests bleiben eigenständige Abnahmeschritte. E88-, E89-, E90- und E91-Funktionen sind im Entwurf berücksichtigt; ihre fachlichen Prüfungen und serverseitigen Regeln haben Vorrang vor der Darstellung. Der Konzeptabgleich wurde mit `main`-Commit `99b8787476468b488920bd8a82fb7153008e05d8` vom 13.11.2026 durchgeführt; vor einer späteren Umsetzung ist der dann aktuelle `main` erneut zu prüfen.
+
+## Zeile, Suche und kleine Werte · Paket 9 (24.12.2026)
+
+- **Flucht:** Was in einem Blatt steht, beginnt auf der Kante seines Titels (`--blatt-rand`: 24 px, am Handy 16) — auch ein knapper Leersatz, das Kästchen einer Arbeitszeile, „Weitere … laden“ und die erste Spalte einer Tabelle; Beträge und Schritte enden auf derselben Flucht rechts. Wächter: `tests/durchklick/flucht.spec.ts`, `tests/links/zeileUndFlucht.spec.ts`.
+- **Tabelle:** jede Tabelle trägt die Klasse `tabelle`; ihr Kopf ist eine Marke (12 px, versal, 400). Eigene Spaltenabstände stehen als zweite Klasse daneben (`rechnung-stueckliste`), nicht statt ihrer.
+- **Kennwert im Fenster:** Plex Mono, 17/24 px. Größer ist nur der eine Wert, der die Auskunft des Fensters ist (Deckungsbeitrag).
+- **Suche:** ein Baustein (`Suchfeld`) für jede Suche auf einer Seite: Lupe, Feld, ein Rahmen, der ganz zum Tippen da ist. Felder, die eine Baustelle, einen Kunden, eine Person oder einen Artikel in ein Formular wählen, sind Formularfelder und nicht gemeint. Bricht die Listenleiste am Tablet um, nimmt die Suche die ganze Zeile.
+- **Verweis:** 500, wer weiterführt oder etwas tut; 400, was Kontaktdaten sind.
+- **Zeilenhöhe:** Zwei Höhen derselben Schriftstufe stehen nicht untereinander. Eine feste Höhe je Stufe gibt es nicht (E-V1; der Zeilentakt 48/72 px aus E33 geht vor).
+- **Kleine Radien:** 4 px für kleine Zeichen (`--radius-zeichen`: Kästchen, Monatsbalken, Tastenhinweis, Zähler), 2 px für die Tagesstriche der Mitarbeiterübersicht (`--radius-strich`). Fest bleiben 18 px an der aktiven Fläche der Fußinsel. Wächter: `tests/unit/radienUndVerweise.test.ts`.
+- **Tippen statt Darüberfahren:** `:hover` gilt nur, wo es einen Zeiger gibt — das setzt der Bau für jede Regel (`postcss.zeigegeraet.js`), im Stil steht dazu nichts. Am Telefon antwortet die Zeile beim Drücken in `--hover-flaeche`, nie in der Fläche der Auswahl.
+- **Tastfläche:** 44 px in beiden Richtungen, `label` und Zeile zählen mit. Ausnahmen mit Grund in `tests/links/tastflaeche.spec.ts`.

@@ -1,4 +1,5 @@
 import { Children, isValidElement, useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode } from 'react';
+import { TASTATUR, type Tastatur } from '@/lib/tastatur';
 import { geraetZeigtDeutsch, istZeitfeld, zeitfeldDeutsch } from '@/lib/zeitfeldDeutsch';
 
 /*
@@ -100,6 +101,8 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
   /** Ohne dieses Feld weist das Formular ab — sichtbar als Stern. */
   pflicht?: boolean;
+  /** Welche Tastatur am Telefon aufgeht — nach der Art des Feldes (`lib/tastatur.ts`, Regel in `style.md`). */
+  tastatur?: Tastatur;
 }
 
 /**
@@ -110,7 +113,7 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * bleibt, der Text daneben ist immer deutsch — `zeitfeldDeutsch`). Für die
  * Vorlesehilfe ist die Zeile ausgeblendet: sie liest den Wert im Feld.
  */
-export function InputField({ label, id, pflicht, className = '', ...rest }: InputFieldProps) {
+export function InputField({ label, id, pflicht, tastatur, className = '', ...rest }: InputFieldProps) {
   const zeitfeld = istZeitfeld(rest.type);
   // Auch ohne `value` (ungesteuertes Feld) folgt die Zeile der Eingabe.
   const [eigenerWert, setEigenerWert] = useState(String(rest.defaultValue ?? ''));
@@ -123,6 +126,7 @@ export function InputField({ label, id, pflicht, className = '', ...rest }: Inpu
         id={id}
         aria-required={pflicht || undefined}
         className={`${fieldBase} ${className}`}
+        {...(tastatur && TASTATUR[tastatur])}
         {...rest}
         onChange={zeitfeld && rest.value === undefined ? (e) => { setEigenerWert(e.target.value); rest.onChange?.(e); } : rest.onChange}
       />
@@ -202,7 +206,7 @@ export function SelectField({
   */
   const breit = laengsteOption(children) > HALBE_ZEILE_ZEICHEN;
   return (
-    <div className={breit ? 'feld-breit flex flex-col gap-1.5' : 'flex flex-col gap-1.5'}>
+    <div className={breit ? 'feld-breit flex min-w-0 flex-col gap-1.5' : 'flex min-w-0 flex-col gap-1.5'}>
       {label && <Beschriftung label={label} pflicht={pflicht} id={id} />}
       <select
         id={id}

@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Marke } from './Badge';
 import Button from './Button';
 import Schalter from '@/components/Schalter';
+import { TASTATUR } from '@/lib/tastatur';
 
 export interface PickablePerson {
   uid: string;
@@ -149,6 +150,7 @@ export default function PersonPicker({
               <input
                 id={suchId}
                 type="search"
+                {...TASTATUR.suche}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Name suchen"

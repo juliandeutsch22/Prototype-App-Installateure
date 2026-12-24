@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import ZahlFeld, { ZahlWertFeld } from '@/components/ZahlFeld';
+import ZahlFeld, { ZahlEingabe, ZahlWertFeld } from '@/components/ZahlFeld';
 import { unlesbareZahlIn } from '@/lib/zahl';
 
 /*
@@ -45,6 +45,22 @@ describe('ZahlFeld', () => {
     const feld = screen.getByLabelText('Betrag (€)');
     expect(feld).toHaveAttribute('type', 'text');
     expect(feld).toHaveAttribute('inputmode', 'decimal');
+  });
+
+  /*
+    D1-A22: die Zifferntastatur des iPhones hat kein Minus. Gegenprobe: vorher
+    trug auch ein Feld für negative Werte `inputmode="decimal"`.
+  */
+  it('mit Minus geht die volle Tastatur auf — außer das Feld sagt ausdrücklich, dass das Minus die Ausnahme ist', () => {
+    render(<>
+      <ZahlFeld id="saldo" label="Start-Saldo" negativ value="-8" onChange={() => {}} />
+      <ZahlFeld id="zahlung" label="Zahlung" negativ tastatur="komma" value="8" onChange={() => {}} />
+      <ZahlEingabe aria-label="Zelle" negativ value="-8" onChange={() => {}} />
+    </>);
+    expect(screen.getByLabelText('Start-Saldo')).toHaveAttribute('inputmode', 'text');
+    expect(screen.getByLabelText('Zelle')).toHaveAttribute('inputmode', 'text');
+    expect(screen.getByLabelText('Zahlung')).toHaveAttribute('inputmode', 'decimal');
+    expect(screen.getByLabelText('Zahlung')).toHaveAttribute('data-zahl', 'negativ');
   });
 });
 

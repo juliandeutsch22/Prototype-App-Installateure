@@ -14,14 +14,14 @@ const ZEILEN = [
   {
     titel: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118',
     teile: ['Heizungstausch Stiege 2', <Nummer>B-2026-0147</Nummer>],
-    zustand: <Zustand stand="laeuft">läuft</Zustand>,
+    zustand: <Zustand stand="laeuft">Läuft</Zustand>,
   },
   { titel: 'Lieferung (Aviso)', teile: ['Fr, 25.12.', <Nummer>07:00–09:00</Nummer>] },
   { titel: 'Kupferrohr 15 mm', teile: ['Rohre', 'Lager', <Nummer>240 m</Nummer>, <Nummer>€ 4,20</Nummer>] },
   {
     titel: 'Gasthof Post',
     teile: ['Gasbrennwertkessel', 'alle 12 Monate', 'Schlüssel beim Nachbarn'],
-    zustand: <Zustand stand="achtung">fällig</Zustand>,
+    zustand: <Zustand stand="achtung">Fällig</Zustand>,
   },
 ];
 

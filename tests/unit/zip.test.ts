@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { crc32, ZipSchreiber } from '@/lib/zip';
 
 /**
@@ -41,6 +41,9 @@ function lies(puffer: ArrayBuffer): Eintrag[] {
   }
   return liste;
 }
+
+// Packt 65.535 Dateien: auf einem vollen Rechner mehr als die üblichen 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('ZIP', () => {
   it('CRC-32 wie im Standard', () => {

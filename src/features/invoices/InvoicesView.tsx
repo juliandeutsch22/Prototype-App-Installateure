@@ -3663,7 +3663,7 @@ export default function InvoicesView() {
         ort="Geld"
         title="Rechnungen"
         subtitle={nurLesen
-          ? 'Die Rechnungen Ihrer Baustellen — zum Lesen'
+          ? 'Die Rechnungen deiner Baustellen — zum Lesen'
           : 'Aus Baustellen erzeugen, Zahlung verfolgen, stornieren'}
         hilfe={nurLesen
           ? 'Eine Zeile antippen öffnet die Rechnung mit Positionen, Summen und Zahlstand. „Bezahlt im Monat“ zählt die Zahlungseingänge seit dem Monatsersten, ohne Skonto.'

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { postfach, type PostfachAuswahl, type PostfachZeile, type PostfachZeiger } from '@/lib/db/nachrichten';
 import { Link } from 'react-router-dom';
 import Icon from '@/components/Icon';
-import { MehrAnzeigen } from '@/components/LotBausteine';
+import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { NACHRICHTEN_NEU } from './NachrichtenLive';
 import { ART_TEXT, kuerzel, zeitText } from './text';
@@ -125,18 +125,7 @@ export default function Postfach({
   return (
     <section className="postfach" aria-label="Gespräche">
       <div className="postfach-leiste">
-        <label className="suche chat-suche">
-          <Icon name="lupe" size={20} aria-hidden="true" />
-          <span className="sr-only">Gespräche suchen</span>
-          <input
-            id="nachrichten-suche"
-            type="search"
-            value={eingabe}
-            onChange={(e) => setEingabe(e.target.value)}
-            placeholder="Personen, Baustellen, Text"
-            autoComplete="off"
-          />
-        </label>
+        <Suchfeld id="nachrichten-suche" name="Gespräche suchen" platzhalter="Personen, Baustellen, Text" wert={eingabe} onChange={setEingabe} />
         {/* Texttabs mit Unterlinie wie jede Ansichtswahl (V10), keine Pillen. */}
         <div className="segment chat-filter" role="group" aria-label="Auswahl">
           {reiter.map((r) => (

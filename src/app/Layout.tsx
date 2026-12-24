@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { kontoAnzeige } from '@shared/benutzername';
@@ -34,7 +34,6 @@ import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
 import { KopfTitelKontext } from '@/components/KopfTitel';
 import { useDarstellung } from '@/lib/darstellung';
 import DarstellungsSchalter from '@/components/DarstellungsSchalter';
-import Suchfenster from './Suchfenster';
 import { SeilLot } from './NaviLot';
 import Ladebalken from '@/components/Ladebalken';
 import { datenSparen, imLeerlauf, vorladen } from '@/lib/ansichten';
@@ -46,6 +45,7 @@ import ZiehenZumAktualisieren from '@/components/ZiehenZumAktualisieren';
 import { beiAktualisieren } from '@/lib/aktualisieren';
 import { abfrageSpeicher } from '@/lib/zwischenspeicher';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { useToastWennDa } from '@/components/Toast';
 import { offeneVormerkungen } from '@/lib/db/pg/ohneEmpfang';
 import { gesichertAnzahl } from '@/lib/scheinSicherung';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
@@ -119,6 +119,8 @@ function mehrBloeckeBilden(eintraege: NavItem[]): { titel?: string; items: NavIt
   ].filter((b) => b.items.length > 0);
 }
 
+type SuchfensterArt = typeof import('./Suchfenster').default;
+
 /** App-Shell: Desktop-Sidebar; mobil Top-Bar + Icon-Tab-Bar (4 + „Mehr"-Drawer). */
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, company, signOut, einblick } = useAuth();
@@ -126,6 +128,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [profilOpen, setProfilOpen] = useState(false);
   const [sucheOffen, setSucheOffen] = useState(false);
+  const toast = useToastWennDa();
   /** Der Seitentitel, sobald er am Handy unter die Kopfzeile gerollt ist (D11, E86). */
   const [kopfTitel, setKopfTitel] = useState<string | null>(null);
   const [darstellung, setDarstellung] = useDarstellung();
@@ -307,6 +310,30 @@ export default function Layout({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', beiSicht);
     return () => document.removeEventListener('visibilitychange', beiSicht);
   }, [angemeldet, ort.pathname]);
+
+  /*
+    DAS SUCHFENSTER KOMMT NACH DEM ERSTEN BILD (24.12.2026). Beim Start
+    braucht es niemand, und der Start-Baustein stand an seiner Grenze (L11).
+    Es wird gleich danach geholt, nicht erst beim Antippen: am iPhone geht
+    die Tastatur nur auf, wenn das Feld den Fokus im selben Zug bekommt.
+    Wer schneller ist, sieht es einen Augenblick später.
+  */
+  const [Suchfenster, setSuchfenster] = useState<SuchfensterArt | null>(null);
+  const suchfensterHolen = useCallback(
+    () => import('./Suchfenster').then((m) => setSuchfenster(() => m.default)),
+    [],
+  );
+  useEffect(() => {
+    if (angemeldet) void suchfensterHolen().catch(() => undefined);
+  }, [angemeldet, suchfensterHolen]);
+  useEffect(() => {
+    if (!sucheOffen || Suchfenster) return;
+    // Das Holen nach dem Start ist gescheitert (kein Netz) oder noch unterwegs.
+    void suchfensterHolen().catch(() => {
+      setSucheOffen(false);
+      toast?.error('Die Suche ließ sich nicht laden. Bitte Verbindung prüfen und noch einmal versuchen.');
+    });
+  }, [sucheOffen, Suchfenster, suchfensterHolen, toast]);
 
   /*
     STRG + K (am Mac ⌘ + K) öffnet „Suchen oder springen“ — überall, auch
@@ -808,7 +835,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </BottomSheet>
 
-      <Suchfenster offen={sucheOffen} onSchliessen={() => setSucheOffen(false)} />
+      {Suchfenster && <Suchfenster offen={sucheOffen} onSchliessen={() => setSucheOffen(false)} />}
 
       <ConfirmDialog
         open={!!ungesendet}

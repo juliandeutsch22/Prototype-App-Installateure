@@ -31,8 +31,10 @@ import MusterV10 from './MusterV10';
 import MusterBedienung from './MusterBedienung';
 import MusterFenster from './MusterFenster';
 import MusterSchalter from './MusterSchalter';
+import MusterSuche from './MusterSuche';
 import MusterHinweise from './MusterHinweise';
 import MusterDatum from './MusterDatum';
+import MusterSchreibweise from './MusterSchreibweise';
 import MusterBegleitzeilen from './MusterBegleitzeilen';
 
 /**
@@ -159,7 +161,7 @@ export default function MusterView() {
               title={z}
               subtitle={i === 0 ? <Angaben teile={[<Nummer>RE-2026-1498</Nummer>, 'seit 6 Tagen']} /> : 'Baustelle · diese Woche'}
               wert={i === 0 ? '€ 1 120,00' : undefined}
-              zustand={i === 0 ? <Zustand stand="schlecht">mahnen</Zustand> : <Zustand stand="offen">einplanen</Zustand>}
+              zustand={i === 0 ? <Zustand stand="schlecht">Mahnen</Zustand> : <Zustand stand="offen">Einplanen</Zustand>}
               onOeffnen={() => setFenster(true)}
               pfeil
             />
@@ -173,9 +175,9 @@ export default function MusterView() {
 
       <Card title="Fünf Zustände">
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Zustand stand="offen">offen</Zustand>
-          <Zustand stand="laeuft">läuft</Zustand>
-          <Zustand stand="ruht">erledigt</Zustand>
+          <Zustand stand="offen">Offen</Zustand>
+          <Zustand stand="laeuft">Läuft</Zustand>
+          <Zustand stand="ruht">Erledigt</Zustand>
           <Zustand stand="achtung">Achtung</Zustand>
           <Zustand stand="schlecht">Fehler</Zustand>
           <Marke>Marke ohne Urteil</Marke>
@@ -259,6 +261,7 @@ export default function MusterView() {
       <MusterFenster />
       {/* U6, E3: Schalter für Sofortiges, Kästchen für die Auswahl im Formular. */}
       <MusterSchalter />
+      <MusterSuche />
       {/* U5/U9: Warnung mit Zeichen, ein Satz plus „Anzeigen“. */}
       <MusterHinweise />
       {/* U10, E5: Datum und Uhrzeit deutsch neben dem Feld des Geräts. */}
@@ -267,6 +270,9 @@ export default function MusterView() {
       {/* M06b: die freien Zeitfelder in Maske und Liste. */}
       <MusterZeitfelder />
       <MusterZeitablauf />
+
+      {/* Paket 10 der Durchsicht: Formate, Titelrollen, Tastaturen. */}
+      <MusterSchreibweise />
 
       <MusterV10 />
 

@@ -347,7 +347,8 @@ describe('Durchsicht 09.11.2026', () => {
   });
 
   it('eine antippbare Zeile färbt sich beim Drücken, ohne Geometrie zu bewegen', () => {
-    expect(FEIN).toContain('.zeile-ganz:active, .mehr-laden:active, .start-weiter:active, .mehr-punkt:active { background: var(--petrol-hell); }');
+    // Welche Zeilen und in welcher Fläche: `zeigegeraet.test.ts` (Paket 9, D1-I4: seither die Fläche des Zeigens, nicht der Auswahl).
+    expect(FEIN).toMatch(/:is\(\.zeile-ganz, \.mehr-laden, \.start-weiter, \.mehr-punkt,[^{]*:active[^{]*\{ background: var\(--hover-flaeche\); \}/);
     expect(FEIN).toContain('transition: background-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response);');
     expect(FEIN).toContain('.checkbox:checked { animation: lot-haken var(--motion-state)');
     // Keine Grössen- oder Lageanimation an Zeilen und Zähler (Premium-Linie).

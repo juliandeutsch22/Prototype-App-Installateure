@@ -28,7 +28,8 @@ describe('Listenleiste', () => {
     expect(leiste.lastElementChild).toHaveClass('listenleiste-werkzeug');
     const feld = screen.getByRole('searchbox', { name: 'Suche' });
     expect(feld).toHaveAttribute('placeholder', 'Kunde oder Nummer');
-    expect(container.querySelector('label')).toBeNull();
+    // Der Rahmen ist das `label` (Paket 9, V-5) — ohne sichtbaren Text darin.
+    expect(container.querySelector('label')!.textContent).toBe('');
     expect(container.textContent).not.toContain('Suche');
   });
 

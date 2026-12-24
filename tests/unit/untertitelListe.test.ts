@@ -67,7 +67,7 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['<Bausteine>', 'Angaben'],
   ],
   'src/features/invoices/InvoicesView.tsx': [
-    ['Die Rechnungen Ihrer Baustellen — zum Lesen', 'Beschreibung'],
+    ['Die Rechnungen deiner Baustellen — zum Lesen', 'Beschreibung'],
     ['Aus Baustellen erzeugen, Zahlung verfolgen, stornieren', 'Beschreibung'],
   ],
   'src/features/invoices/KontoauszugView.tsx': [

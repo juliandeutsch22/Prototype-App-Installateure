@@ -68,6 +68,25 @@ describe('grundAus', () => {
     expect(grundAus(new Error('Bucket not found'), ERSATZ)).toBe(ERSATZ);
   });
 
+  // D3-17: ohne „is not“, „iterable“ und „properties“ stand der erste Satz so im Kontoauszug.
+  it('verschluckt Programmfehler des Browsers', () => {
+    for (const t of [
+      'genannt is not iterable',
+      "Cannot read properties of undefined (reading 'zeilen')",
+      'undefined is not an object (evaluating e.zeilen)',
+      'Spread syntax requires ...iterable[Symbol.iterator] to be a function',
+    ]) expect(grundAus(new TypeError(t), ERSATZ), t).toBe(ERSATZ);
+  });
+
+  it('bleibt gleich: deutsche Gründe der Datenbank kommen wörtlich an', () => {
+    for (const t of [
+      'Diese Baustelle ist abgeschlossen — Buchungen sind nicht mehr möglich.',
+      'Der Monat 11/2026 ist abgeschlossen.',
+      'Die Menge ist nicht mehr frei: 3 Stk sind reserviert.',
+      'Eigenschaften und Rechte pflegt die Geschäftsführung.',
+    ]) expect(grundAus(new Error(t), ERSATZ), t).toBe(t);
+  });
+
   it('Gegenprobe: ein verständlicher deutscher Grund bleibt stehen', () => {
     expect(grundAus(new Error('Diese Rechnung ist auf einer anderen abgezogen.'), ERSATZ)).toBe('Diese Rechnung ist auf einer anderen abgezogen.');
   });
