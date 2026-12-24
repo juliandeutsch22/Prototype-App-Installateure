@@ -57,8 +57,15 @@ export default function NachrichtenView() {
   const [name, setName] = useState('');
   const [verlassen, setVerlassen] = useState(false);
   const [versuch, setVersuch] = useState(0);
-  // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — sie holt dann nach.
-  useBeiAktualisieren(() => setVersuch((v) => v + 1));
+  /*
+    ZIEHEN ZUM AKTUALISIEREN (F15). Ein offenes Gespräch zieht still nach wie
+    bei einer neuen Nachricht: neu aufgebaut verlöre es, was im Eingabefeld
+    steht (24.12.2026). Neu geladen wird nur, wenn noch keines dasteht.
+  */
+  useBeiAktualisieren(() => {
+    if (kopf) window.dispatchEvent(new CustomEvent(NACHRICHTEN_NEU, { detail: null }));
+    else setVersuch((v) => v + 1);
+  });
 
   const companyId = user?.companyId;
   const uid = user?.uid;

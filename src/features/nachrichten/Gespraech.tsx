@@ -171,6 +171,8 @@ export default function Gespraech({
   const [erwaehnen, setErwaehnen] = useState(false);
   const [versuch, setVersuch] = useState(0);
   const lauf = useRef(0);
+  /** Steht die erste Seite schon da? Erst danach lässt ein stilles Nachziehen den Anschluss an die älteren stehen. */
+  const geladen = useRef(false);
   const kameraWahl = useRef<HTMLInputElement>(null);
   const rahmen = useRef<HTMLDivElement>(null);
   const eingabe = useRef<HTMLTextAreaElement>(null);
@@ -209,7 +211,7 @@ export default function Gespraech({
   /** Die erste Seite (neueste zuerst) — still heißt: der Verlauf bleibt stehen, bis die Antwort da ist. */
   const laden = useCallback(async (still: boolean) => {
     const meiner = ++lauf.current;
-    if (!still) { setNachrichten(null); setFehler(null); }
+    if (!still) { geladen.current = false; setNachrichten(null); setFehler(null); }
     try {
       const seite = await verlauf(kanal);
       if (meiner !== lauf.current) return;
@@ -220,7 +222,8 @@ export default function Gespraech({
         const aelteste = seite.nachrichten[seite.nachrichten.length - 1]?.gesendetAm ?? '';
         return [...seite.nachrichten, ...alt.filter((n) => !neu.has(n.id) && n.gesendetAm < aelteste)];
       });
-      if (!still) setWeiter(seite.weiter);
+      if (!geladen.current) setWeiter(seite.weiter);
+      geladen.current = true;
       setFehler(null);
       // Gelesen ist, was man sieht — die eigene Zahl geht auf null; sonst erfährt es niemand (D4).
       await gelesen(kanal).catch(() => undefined);
