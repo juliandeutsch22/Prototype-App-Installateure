@@ -6,8 +6,8 @@ import RechnungDetail from '@/features/invoices/RechnungDetail';
 import type { Invoice } from '@/types';
 
 let rolle = 'Geschäftsführung';
-const baustellen = vi.fn(async (_companyId: string, _nummern: string[]) => [] as unknown[]);
-const kunden = vi.fn(async (_companyId: string, _namen: string[]) => [] as unknown[]);
+const baustellen = vi.fn<(companyId: string, nummern: string[]) => Promise<unknown[]>>(async () => []);
+const kunden = vi.fn<(companyId: string, namen: string[]) => Promise<unknown[]>>(async () => []);
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u', role: rolle, companyId: 'perl' }, company: { id: 'perl' }, einblick: null }) }));
 vi.mock('@/lib/db/projects', () => ({ listProjectsByNumbers: (c: string, n: string[]) => baustellen(c, n) }));
 vi.mock('@/lib/db/customers', () => ({ kundenNachNamen: (c: string, n: string[]) => kunden(c, n) }));

@@ -309,7 +309,7 @@ const zahlungenImMonat = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async ()
 /** Guthaben umbuchen (V7). */
 const umbuchen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'u1');
 const createZahlungMitSkonto = vi.fn(async () => undefined);
-const createZahlungAufgeteilt = vi.fn(async (_c: string, _z: Record<string, unknown>, _teile: Record<string, number>) => undefined);
+const createZahlungAufgeteilt = vi.fn<(c: string, z: Record<string, unknown>, teile: Record<string, number>) => Promise<void>>(async () => undefined);
 
 vi.mock('@/lib/db/projects', () => ({
   listActiveProjects: vi.fn(async () => [PROJEKT]),
