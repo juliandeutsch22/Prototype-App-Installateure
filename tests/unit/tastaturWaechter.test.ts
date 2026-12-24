@@ -60,8 +60,6 @@ export function feldfehler(e: Element): string[] {
 
 const HEUTE: Record<string, number> = {
   'src/app/Suchfenster.tsx': 1,
-  'src/features/accounting/AccountingView.tsx': 1,
-  'src/features/assignments/PlanungsAblage.tsx': 1,
   'src/features/assignments/RuestlistePlanen.tsx': 1,
   'src/features/auftragseingang/EingangFormular.tsx': 1,
   'src/features/customers/CustomersView.tsx': 2,
@@ -69,8 +67,6 @@ const HEUTE: Record<string, number> = {
   'src/features/invoices/InvoicesView.tsx': 5,
   'src/features/liegenschaften/LiegenschaftAuswahl.tsx': 1,
   'src/features/materials/OffeneLieferantenartikel.tsx': 1,
-  'src/features/nachrichten/NeueNachricht.tsx': 1,
-  'src/features/nachrichten/Postfach.tsx': 1,
   'src/features/orders/RetoureFenster.tsx': 1,
   'src/features/orders/StockView.tsx': 1,
   'src/features/orders/ZaehllisteView.tsx': 1,
@@ -79,7 +75,6 @@ const HEUTE: Record<string, number> = {
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/quotes/KatalogSuche.tsx': 1,
   'src/features/quotes/QuotesView.tsx': 1,
-  'src/features/settings/EinstellungenUebersicht.tsx': 1,
   'src/features/settings/FahrzeugeView.tsx': 1,
   'src/features/settings/FirmendatenView.tsx': 3,
   'src/features/settings/SettingsView.tsx': 4,

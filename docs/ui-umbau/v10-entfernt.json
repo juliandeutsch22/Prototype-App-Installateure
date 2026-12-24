@@ -740,5 +740,13 @@
     "ziel": "InputField",
     "seit": "2026-11-29",
     "grund": "Paket 9 (D4-B5): dasselbe Feld als gemeinsames Suchfeld mit Lupe; „Einstellung suchen“ ist jetzt sein Name für die Vorlesehilfe, der Platzhalter mit den Beispielen bleibt sichtbar."
+  },
+  {
+    "datei": "src/features/muster/MusterV10.tsx",
+    "art": "beschriftung",
+    "text": "Suchfeld",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Zusammenführen der Pakete 9 und 10: das Feld zeigt ein Auswahlfeld im Formular und heißt jetzt „Baustelle wählen“; das Suchfeld einer Seite zeigt MusterSuche.tsx."
   }
 ]

@@ -54,6 +54,7 @@ const STUFEN: Liste = {
   'src/app/App.tsx ×2': GEWOLLT('Willkommen und Zwei-Faktor: Seiten ohne Seitenkopf'),
   'src/features/auth/LoginPage.tsx ×1': GEWOLLT('Anmeldung: Seite ohne Seitenkopf'),
   'src/features/muster/MusterView.tsx ×2': GEWOLLT('zeigt die Titelschrift'),
+  'src/features/muster/MusterSchreibweise.tsx ×3': GEWOLLT('zeigt die Titelskala: Seite, Fenster, Blatt'),
   'src/app/ErrorBoundary.tsx ×1': OFFEN(20, 'V-7: Fehlertafel'),
   'src/app/guards.tsx ×2': OFFEN(20, 'D4-A3: „Kein Zugriff“'),
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx ×2': OFFEN(18, 'V-12: Kundenseite der Annahme'),
