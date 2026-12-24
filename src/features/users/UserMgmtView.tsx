@@ -43,7 +43,7 @@ import { akteVorbereiten } from '@/lib/akteVorbereiten';
 
 /** Benutzerverwaltung (GF/Admin): anlegen, Stammdaten und Rollen pflegen. */
 export default function UserMgmtView() {
-  const { user, company } = useAuth();
+  const { user, company, einblick } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   /*
@@ -349,7 +349,9 @@ export default function UserMgmtView() {
           </>
         }
         action={
-          formOffen ? undefined : (
+          // Der Support legt niemanden an: `mitarbeiter-anlegen` verlangt ein eigenes Profil im
+          // Betrieb und wies ihn erst nach dem ganzen Formular ab.
+          formOffen || einblick ? undefined : (
             // „Benutzer anlegen“ wie der Knopf am Ende des Formulars: dieselbe
             // Handlung heisst an beiden Stellen gleich (Linie „Lot“).
             <Button onClick={() => setFormOffen(true)}>Benutzer anlegen</Button>

@@ -76,8 +76,10 @@ let angemeldet = {
   hängt der aliquote Vorschlag beim Neueintritt ab.
 */
 let betrieb: Record<string, unknown> = { id: 'perl', name: 'Perl Installationen' };
+/** Gesetzt, wenn der Senklot-Support den Betrieb mitbearbeitet. */
+let einblick: { stufe: string } | null = null;
 vi.mock('@/app/AuthContext', () => ({
-  useAuth: () => ({ user: angemeldet, company: betrieb }),
+  useAuth: () => ({ user: angemeldet, company: betrieb, einblick }),
 }));
 
 /** Zeigt die Adresse an, damit Filter in der Adresse prüfbar sind. */
@@ -127,6 +129,7 @@ beforeEach(() => {
   wiederaufnahme = false;
   angemeldet = { uid: 'gf1', companyId: 'perl', name: 'Chefin', role: 'Geschäftsführung' };
   betrieb = { id: 'perl', name: 'Perl Installationen' };
+  einblick = null;
   profilAendern.mockReset().mockResolvedValue(undefined);
   anlegen.mockReset();
   passwortMail.mockReset();
@@ -135,6 +138,22 @@ beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 
+
+/* `mitarbeiter-anlegen` weist den Support ab — vorher erst nach dem ganzen Formular (N-S-4). */
+describe('Im Einblick des Supports', () => {
+  it('bietet die Seite „Benutzer anlegen“ nicht an, die Liste bleibt', async () => {
+    einblick = { stufe: 'mitarbeiten' };
+    angemeldet = { uid: 'plattform', companyId: 'perl', name: 'Senklot Support', role: 'Administrator' };
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Benutzerverwaltung' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Benutzer anlegen' })).not.toBeInTheDocument();
+  });
+
+  it('bleibt gleich: der Betrieb selbst hat den Knopf', async () => {
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Benutzer anlegen' })).toBeInTheDocument();
+  });
+});
 
 /* „Benutzer (0)“ stand da, solange die Liste lud (Analyse 10.10.2026). */
 describe('Die Zahl der Benutzer', () => {

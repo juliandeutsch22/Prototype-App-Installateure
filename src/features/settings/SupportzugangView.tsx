@@ -154,7 +154,8 @@ export default function SupportzugangView() {
             nichts. <strong>Mitarbeiten</strong> heißt: er ändert für höchstens einen Tag
             fast alles, was ein Administrator bei dir ändern kann — frag ihn deshalb vorher, was
             er vorhat. Er schreibt aber keine Rechnungen und keine Scheine, bearbeitet keine
-            Auftragseingänge und plant keine Einsätze um.
+            Auftragseingänge, plant keine Einsätze um, legt keine Benutzer an und macht niemanden
+            zum Administrator.
             <br />
             <br />
             <strong>In beiden Stufen verschlossen:</strong> Zeitbuchungen, Urlaube und Fotos von

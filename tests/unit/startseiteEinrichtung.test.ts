@@ -77,7 +77,8 @@ describe('Katalog der Themen', () => {
   it('jedes Thema der Leitung steht im Katalog', () => {
     const keys = [...aufbau.slice(aufbau.indexOf('function leitung(')).matchAll(/key: '([a-z0-9-]+)', wann:/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(20);
-    expect(keys.filter((k) => !leitung.has(k))).toEqual([]);
+    // Genau eines fehlt mit Absicht: dass der Support ohne Freigabe im Betrieb war, blendet niemand aus (S-4).
+    expect(keys.filter((k) => !leitung.has(k))).toEqual(['notzugang']);
     // Die Zeilen, die als Thema übernommen werden (Nachrichten, Meldungen, Eingang, nicht verrechnete Scheine und Stunden).
     for (const k of ['nachrichten', 'nachricht-meldungen', 'eingaenge', 'scheine', 'stunden']) expect(leitung.has(k), k).toBe(true);
   });

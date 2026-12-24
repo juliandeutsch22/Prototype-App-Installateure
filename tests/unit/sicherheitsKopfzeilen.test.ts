@@ -168,7 +168,7 @@ describe('Erzeugte Fassung der Auslieferung (S-11)', () => {
 
   it('bleibt gleich: alles außer diesen beiden Anweisungen ist die Vorlage', () => {
     const fertig = erzeugt('https://abc.supabase.co');
-    const zurueck = JSON.parse(JSON.stringify(fertig).replaceAll('://abc.supabase.co', '://*.supabase.co')) as typeof konfig;
+    const zurueck = JSON.parse(JSON.stringify(fertig).split('://abc.supabase.co').join('://*.supabase.co')) as typeof konfig;
     expect(zurueck).toEqual(konfig);
   });
 
