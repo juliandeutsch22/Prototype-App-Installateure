@@ -57,7 +57,13 @@ umgebaut (Stufe C), nur die Musterseite. Keine Migration, keine Edge Function.
   am 24.12. trägt die Kennzahl „Zuschlag“ einen Punkt mehr, am Feiertag nennt der Kopf der
   Startseite ihn als dritte Angabe — beides steht jetzt in der Liste.
 
-**Prüfläufe:** LAEUFE
+**Prüfläufe:** tsc und lint 0 Fehler. Ganzer Einheitslauf 9.474 bestanden, 0 fehlgeschlagen (602
+Dateien, 36 neue Prüfungen). `vite build` im Budget: 279,4 KB vor dem ersten Bild (vorher 279,3),
+256 Bausteine, 70 Dateien, Rechnungen 132,3 KB. Ganze Linkprüfung (Chromium): 230 grün, 2 rot — beide
+`punkte.spec.ts` auf `/time`, weil der Lauf in den 24.12. fiel; nach der Ergänzung der Liste
+`punkte.spec.ts` ganz grün, heute und mit der Uhr am 25.12. (100 von 100). Nicht gelaufen:
+`pruefen:inhaltsregel` und WebKit (der Browser-Wächter läuft nur in Chromium), Datenbankprüfungen
+(kein Datenbankteil).
 
 ## Nicht gebaut, mit Grund
 
