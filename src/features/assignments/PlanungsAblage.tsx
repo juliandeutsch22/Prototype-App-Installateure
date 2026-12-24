@@ -2,8 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { Project } from '@/types';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
-import { MehrAnzeigen } from '@/components/LotBausteine';
-import Suchfeld from '@/components/Suchfeld';
+import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
 import type { Last } from './umplanen';
 import { ABLAGE_SUCHE_AB, ablageTreffer, ablageZuLesen, ablageZuMerken } from './ablage';
 

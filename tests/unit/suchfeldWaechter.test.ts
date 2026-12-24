@@ -28,15 +28,17 @@ const AUSWAHL: Record<string, string> = {
   'src/features/worksheets/MaterialErfassen.tsx': 'Material auf den Schein wählen',
 };
 const SUCHE = /type=(?:"search"|\{'search'\})/;
-const fundstellen = (dateien: { pfad: string; text: string }[]) => dateien.filter((d) => SUCHE.test(d.text)).map((d) => d.pfad).filter((p) => p !== 'src/components/Suchfeld.tsx').sort();
+const fundstellen = (dateien: { pfad: string; text: string }[]) => dateien.filter((d) => SUCHE.test(d.text)).map((d) => d.pfad).filter((p) => p !== 'src/components/LotBausteine.tsx').sort();
 
 describe('Ein Suchfeld für jede Suche', () => {
   it('nur der Baustein und die benannten Auswahlfelder tragen `type="search"`', () => {
     expect(fundstellen(quelldateien())).toEqual(Object.keys(AUSWAHL).sort());
+    // In der Datei des Bausteins genau das eine Feld.
+    expect(readFileSync('src/components/LotBausteine.tsx', 'utf8').match(/type="search"/g)).toHaveLength(1);
   });
 
   it('kein Rahmen des Suchfelds von Hand', () => {
-    const vonHand = quelldateien().filter((d) => d.pfad !== 'src/components/Suchfeld.tsx' && /className="[^"]*\blistenleiste-suche\b/.test(d.text)).map((d) => d.pfad);
+    const vonHand = quelldateien().filter((d) => d.pfad !== 'src/components/LotBausteine.tsx' && /className="[^"]*\blistenleiste-suche\b/.test(d.text)).map((d) => d.pfad);
     expect(vonHand).toEqual([]);
   });
 

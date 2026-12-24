@@ -7,7 +7,7 @@ import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
 import Card from '@/components/Card';
 import PageHeader from '@/components/PageHeader';
-import Suchfeld from '@/components/Suchfeld';
+import { Suchfeld } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { Zustand, type Stand } from '@/components/Badge';
 import { EmptyState, SkeletonList } from '@/components/States';

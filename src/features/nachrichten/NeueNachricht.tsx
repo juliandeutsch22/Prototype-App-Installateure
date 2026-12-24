@@ -6,7 +6,7 @@ import BottomSheet from '@/components/BottomSheet';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import { InputField } from '@/components/Field';
-import Suchfeld from '@/components/Suchfeld';
+import { Suchfeld } from '@/components/LotBausteine';
 import { ErrorState, SkeletonList } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';

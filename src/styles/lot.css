@@ -648,7 +648,7 @@
   .listenleiste-reiter .segment { grid-auto-columns: auto; }
   .listenleiste-werkzeug { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; min-width: 0; }
   .listenleiste-zusatz { flex: none; max-width: 100%; }
-  /* Das Suchfeld (`Suchfeld.tsx`): dieselbe Gestalt überall, die Breite gibt der Ort. */
+  /* Das Suchfeld (`Suchfeld`): dieselbe Gestalt überall, die Breite gibt der Ort. */
   .listenleiste-werkzeug > .listenleiste-suche { flex: 1 1 14rem; }
   .listenleiste-suche { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); cursor: text; }
   /* Im Fokus färbt sich nur der Rand (E75) — wie bei jedem Feld, ohne zweite Linie. */

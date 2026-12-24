@@ -28,7 +28,7 @@
   .postfach { display: flex; flex-direction: column; gap: 0.75rem; }
   .postfach-leiste { display: flex; flex-direction: column; gap: 0.5rem; }
   /*
-    V10, 13.11.2026: die Suche ist das gemeinsame Suchfeld (`Suchfeld.tsx`).
+    V10, 13.11.2026: die Suche ist das gemeinsame Suchfeld (`Suchfeld`).
     Die Auswahl Alle/Direkt/Baustellen/Ungelesen sind Texttabs mit
     Unterlinie (`.segment`), keine Pillen.
   */

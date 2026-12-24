@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Card from '@/components/Card';
-import Suchfeld from '@/components/Suchfeld';
-import { Listenleiste, Segmente } from '@/components/LotBausteine';
+import { Listenleiste, Segmente, Suchfeld } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { EmptyState } from '@/components/States';
 

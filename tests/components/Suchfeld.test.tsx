@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Suchfeld from '@/components/Suchfeld';
-import { Listenleiste } from '@/components/LotBausteine';
+import { Listenleiste, Suchfeld } from '@/components/LotBausteine';
 
 /*
   EIN SUCHFELD FÜR JEDE SUCHE (Paket 9, V-5, V-B4, D4-B5).
