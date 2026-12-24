@@ -171,14 +171,16 @@ export interface GeloeschterBetrieb {
   name: string;
   geloeschtAm: string;
   testbetrieb: boolean;
+  /** Anmeldekonten, die beim Löschen übrig blieben (S-3). */
+  kontenOffen: number;
 }
 
 export async function geloeschteBetriebe(): Promise<GeloeschterBetrieb[]> {
   const daten = (await rpcOhneErgebnis('plattform_geloeschte_betriebe', {})) as {
-    kennung: string; name: string; geloescht_am: string; testbetrieb: boolean;
+    kennung: string; name: string; geloescht_am: string; testbetrieb: boolean; konten_offen: number;
   }[] | null;
   return (daten ?? []).map((z) => ({
-    kennung: z.kennung, name: z.name, geloeschtAm: z.geloescht_am, testbetrieb: z.testbetrieb === true,
+    kennung: z.kennung, name: z.name, geloeschtAm: z.geloescht_am, testbetrieb: z.testbetrieb === true, kontenOffen: z.konten_offen ?? 0,
   }));
 }
 
@@ -209,6 +211,11 @@ export interface BetriebGeloescht {
 
 export function betriebLoeschen(kennung: string, bestaetigung: string, grund: string): Promise<BetriebGeloescht> {
   return functionAufrufen<BetriebGeloescht>('betrieb-loeschen', { kennung, bestaetigung, grund });
+}
+
+/** Die übrig gebliebenen Anmeldekonten eines schon gelöschten Betriebs entfernen (S-3). */
+export function kontenEntfernenFortsetzen(kennung: string): Promise<BetriebGeloescht> {
+  return functionAufrufen<BetriebGeloescht>('betrieb-loeschen', { kennung });
 }
 
 /** Ein Leitungskonto mit Benutzername, solange ein Notzugang offen ist (P2). */

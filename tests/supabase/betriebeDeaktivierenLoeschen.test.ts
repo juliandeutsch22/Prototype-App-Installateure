@@ -343,6 +343,43 @@ describe('Löschen', () => {
     expect(JSON.stringify(aktionen)).not.toContain('Familie Huber');
   });
 
+  /*
+    S-3 (Durchsicht 23.11.2026): blieb ein Konto übrig, kam niemand mehr daran.
+    Ein übrig gebliebenes Konto wird hier nachgebaut: eines, das es im
+    Anmeldedienst noch gibt, und eine Kennung, die dort schon fehlt.
+    Gegenprobe: ohne `20261225020000_betrieb_loeschen_fortsetzen.sql` antwortet
+    der zweite Aufruf 404 „gibt es nicht“.
+  */
+  it('übrig gebliebene Anmeldekonten: derselbe Aufruf setzt fort, bis keines mehr da ist', async () => {
+    const offen = async () => (await db.query<{ k: string[] }>(
+      'select konten_offen as k from public.betrieb_zustand where betrieb_kennung = $1', [LOESCHEN])).rows[0].k;
+    // Nach dem gewöhnlichen Löschen oben bleibt keine Kennung stehen.
+    expect(await offen()).toEqual([]);
+    const { data: rest } = await admin.auth.admin.createUser({ email: `rest-${crypto.randomUUID()}@pd.test`, email_confirm: true });
+    const uebrig = rest.user!.id;
+    // Wer inzwischen zu einem Betrieb gehört, wird hier nie gelöscht.
+    await db.query('update public.betrieb_zustand set konten_offen = $2 where betrieb_kennung = $1',
+      [LOESCHEN, [uebrig, crypto.randomUUID(), chefinBleibt.uid]]);
+    const zahl = async () => ((await plattform.client.rpc('plattform_geloeschte_betriebe')).data as
+      Array<{ kennung: string; konten_offen: number }>).find((b) => b.kennung === LOESCHEN)!.konten_offen;
+    expect(await zahl()).toBe(3);
+
+    const fremd = await rufe('betrieb-loeschen', chefinBleibt.token, { kennung: LOESCHEN });
+    expect(fremd.status).toBe(403);
+    expect(await offen()).toHaveLength(3);
+
+    const r = await rufe('betrieb-loeschen', plattform.token, { kennung: LOESCHEN });
+    expect(r.status, JSON.stringify(r.daten)).toBe(200);
+    expect(r.daten).toMatchObject({ zeilen: 0, dateien: 0, konten: 2, kontenOffen: [] });
+    expect((await admin.auth.admin.getUserById(uebrig)).data.user).toBeNull();
+    expect((await admin.auth.admin.getUserById(chefinBleibt.uid)).data.user).not.toBeNull();
+    expect(await offen()).toEqual([chefinBleibt.uid]);
+
+    await db.query(`update public.betrieb_zustand set konten_offen = '{}' where betrieb_kennung = $1`, [LOESCHEN]);
+    // Und ist nichts mehr offen, gibt es den Betrieb nicht — wie bisher.
+    expect((await rufe('betrieb-loeschen', plattform.token, { kennung: LOESCHEN, bestaetigung: LOESCHEN, grund: 'x' })).status).toBe(404);
+  });
+
   it('die Kennung wird nie wieder vergeben', async () => {
     const { error } = await admin.from('companies').insert({ id: LOESCHEN, name: 'Neu' });
     expect(error?.message).toMatch(/vergeben/);

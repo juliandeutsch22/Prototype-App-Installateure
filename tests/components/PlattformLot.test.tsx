@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import PlattformView from '@/features/plattform/PlattformView';
 
-const api = vi.hoisted(() => ({ anlegen: vi.fn(), oeffnen: vi.fn(), notzugang: vi.fn(), abmelden: vi.fn(), fehler: vi.fn(), freigaben: vi.fn(), weitereBetriebe: [] as unknown[] }));
+const api = vi.hoisted(() => ({ anlegen: vi.fn(), oeffnen: vi.fn(), notzugang: vi.fn(), abmelden: vi.fn(), fehler: vi.fn(), freigaben: vi.fn(), fortsetzen: vi.fn(), kontenOffen: 0, weitereBetriebe: [] as unknown[] }));
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ signOut: api.abmelden, einblickStarten: api.oeffnen, plattformEmail: 'betreiber@senklot.test' }) }));
 vi.mock('@/lib/db/plattform', () => ({
   betriebAnlegenMitAnmeldung: api.anlegen,
@@ -13,7 +13,8 @@ vi.mock('@/lib/db/plattform', () => ({
     { kennung: 'beta', name: 'Beta Haustechnik', angelegtAm: '2026-09-02T08:00:00Z', leitungskonten: 1, leitungMitMail: 1, deaktiviertAm: '2026-10-01T08:00:00Z', notzugangBis: null },
     ...api.weitereBetriebe,
   ],
-  geloeschteBetriebe: async () => [{ kennung: 'alt', name: 'Alter Betrieb', geloeschtAm: '2026-10-01T08:00:00Z', testbetrieb: true }],
+  geloeschteBetriebe: async () => [{ kennung: 'alt', name: 'Alter Betrieb', geloeschtAm: '2026-10-01T08:00:00Z', testbetrieb: true, kontenOffen: api.kontenOffen }],
+  kontenEntfernenFortsetzen: api.fortsetzen,
   betriebProtokoll: async () => [],
 }));
 vi.mock('@/lib/db/support', () => ({ notzugang: api.notzugang, offeneFreigaben: api.freigaben }));
@@ -27,6 +28,7 @@ const bereich = (name: string) => within(screen.getByRole('navigation', { name: 
 beforeEach(() => {
   vi.clearAllMocks();
   api.weitereBetriebe = [];
+  api.kontenOffen = 0;
   api.anlegen.mockResolvedValue({ companyId: 'neu', passwortLink: 'https://beispiel.invalid/zugang' });
   api.fehler.mockResolvedValue([]);
   api.freigaben.mockResolvedValue([{ id: 'f1', company_id: 'alpha', name: 'Alpha Technik', grund: 'Rückfrage', notzugang: false, stufe: 'mitarbeiten', gilt_bis: '2026-11-01T12:00:00Z' }]);
@@ -60,6 +62,20 @@ describe('Lot: vollständige Plattformabläufe über Bereichswechsel', () => {
     expect(screen.queryByRole('button', { name: 'Zusatzbetrieb 24 (z-24)' })).toBeNull();
     await u.type(screen.getByRole('searchbox', { name: 'Betrieb suchen' }), 'z-24');
     expect(screen.getByRole('button', { name: 'Zusatzbetrieb 24 (z-24)' })).toBeVisible();
+  });
+
+  // S-3. Gegenprobe: vorher stand hier nur die Zeile, ohne Weg zu den übrigen Konten.
+  it('entfernt übrig gebliebene Anmeldekonten eines gelöschten Betriebs, und nur dort steht der Knopf', async () => {
+    const u = userEvent.setup();
+    api.kontenOffen = 2;
+    api.fortsetzen.mockImplementation(async () => { api.kontenOffen = 0; return { zeilen: 0, dateien: 0, konten: 2, kontenOffen: [] }; });
+    zeige();
+    await u.click(await screen.findByRole('button', { name: /^Löschprotokoll/ }));
+    expect(screen.getByText('2 Anmeldekonten offen')).toBeVisible();
+    await u.click(screen.getByRole('button', { name: 'Alter Betrieb: Entfernen der Anmeldekonten fortsetzen' }));
+    expect(api.fortsetzen).toHaveBeenCalledWith('alt');
+    expect(await screen.findByText('Alter Betrieb: 2 Anmeldekonten entfernt.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /fortsetzen/ })).toBeNull();
   });
 
   it('erhält angefangene Eingaben und einmalige Zugangsdaten bei Bereichswechseln', async () => {
