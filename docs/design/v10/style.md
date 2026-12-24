@@ -245,3 +245,15 @@ Texttabs, Arbeitszeilen, Seitenfenster und Bottom Sheets bilden das gemeinsame O
 ## Abdeckung und technische Prüfgrenzen
 
 Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit der berücksichtigten Funktionen nach. Sie sind keine technische Kompatibilitätsgarantie und kein Produktivcode. Datenbankmigrationen, RLS, RPC, Konflikt- und Offline-Synchronisation, Rechte, Exporte, externe Integrationen sowie reale iOS-/Android- und WebKit-Tests bleiben eigenständige Abnahmeschritte. E88-, E89-, E90- und E91-Funktionen sind im Entwurf berücksichtigt; ihre fachlichen Prüfungen und serverseitigen Regeln haben Vorrang vor der Darstellung. Der Konzeptabgleich wurde mit `main`-Commit `99b8787476468b488920bd8a82fb7153008e05d8` vom 13.11.2026 durchgeführt; vor einer späteren Umsetzung ist der dann aktuelle `main` erneut zu prüfen.
+
+## Zeile, Suche und kleine Werte · Paket 9 (24.12.2026)
+
+- **Flucht:** Was in einem Blatt steht, beginnt auf der Kante seines Titels (`--blatt-rand`: 24 px, am Handy 16) — auch ein knapper Leersatz, das Kästchen einer Arbeitszeile, „Weitere … laden“ und die erste Spalte einer Tabelle; Beträge und Schritte enden auf derselben Flucht rechts. Wächter: `tests/durchklick/flucht.spec.ts`, `tests/links/zeileUndFlucht.spec.ts`.
+- **Tabelle:** jede Tabelle trägt die Klasse `tabelle`; ihr Kopf ist eine Marke (12 px, versal, 400). Eigene Spaltenabstände stehen als zweite Klasse daneben (`rechnung-stueckliste`), nicht statt ihrer.
+- **Kennwert im Fenster:** Plex Mono, 17/24 px. Größer ist nur der eine Wert, der die Auskunft des Fensters ist (Deckungsbeitrag).
+- **Suche:** ein Baustein (`Suchfeld`) für jede Suche auf einer Seite: Lupe, Feld, ein Rahmen, der ganz zum Tippen da ist. Felder, die eine Baustelle, einen Kunden, eine Person oder einen Artikel in ein Formular wählen, sind Formularfelder und nicht gemeint. Bricht die Listenleiste am Tablet um, nimmt die Suche die ganze Zeile.
+- **Verweis:** 500, wer weiterführt oder etwas tut; 400, was Kontaktdaten sind.
+- **Zeilenhöhe:** Zwei Höhen derselben Schriftstufe stehen nicht untereinander. Eine feste Höhe je Stufe gibt es nicht (E-V1; der Zeilentakt 48/72 px aus E33 geht vor).
+- **Kleine Radien:** 4 px für kleine Zeichen (`--radius-zeichen`: Kästchen, Monatsbalken, Tastenhinweis, Zähler), 2 px für die Tagesstriche der Mitarbeiterübersicht (`--radius-strich`). Fest bleiben 18 px an der aktiven Fläche der Fußinsel. Wächter: `tests/unit/radienUndVerweise.test.ts`.
+- **Tippen statt Darüberfahren:** `:hover` gilt nur, wo es einen Zeiger gibt — das setzt der Bau für jede Regel (`postcss.zeigegeraet.js`), im Stil steht dazu nichts. Am Telefon antwortet die Zeile beim Drücken in `--hover-flaeche`, nie in der Fläche der Auswahl.
+- **Tastfläche:** 44 px in beiden Richtungen, `label` und Zeile zählen mit. Ausnahmen mit Grund in `tests/links/tastflaeche.spec.ts`.

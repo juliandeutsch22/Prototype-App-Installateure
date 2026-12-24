@@ -106,7 +106,7 @@
   .mo-hg:hover, .mo-hg-we:hover, .mo-hg-heute:hover { box-shadow: inset 0 0 0 1px var(--auswahl-kontur); }
 
   /* Balken: Einsatz, eingeteilt aber abwesend, abwesend — und der gewählte. Kompakter Einsatzradius (V10): ein eintägiger Balken ist am Tablet kaum breiter als hoch, 8 px machten ihn zur Kapsel. */
-  .mo-balken, .mo-balken-gewaehlt, .mo-balken-konflikt, .mo-balken-konflikt-gewaehlt, .mo-balken-weg, .mo-balken-weg-gewaehlt { position: relative; z-index: 1; min-width: 0; height: 1.625rem; margin: 0.25rem 1px; padding: 0 0.3125rem; border: 0; border-radius: 0.25rem; font-size: var(--groesse-begleit); line-height: 1.625rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .mo-balken, .mo-balken-gewaehlt, .mo-balken-konflikt, .mo-balken-konflikt-gewaehlt, .mo-balken-weg, .mo-balken-weg-gewaehlt { position: relative; z-index: 1; min-width: 0; height: 1.625rem; margin: 0.25rem 1px; padding: 0 0.3125rem; border: 0; border-radius: var(--radius-zeichen); font-size: var(--groesse-begleit); line-height: 1.625rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   @media (min-width: 1200px) {
     .mo-balken, .mo-balken-gewaehlt, .mo-balken-konflikt, .mo-balken-konflikt-gewaehlt, .mo-balken-weg, .mo-balken-weg-gewaehlt { margin: 0.25rem 2px; padding: 0 0.5rem; }
   }
@@ -133,7 +133,7 @@
   /* Legende unter dem Raster, in Worten. */
   .mo-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.125rem; padding: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); border-top: 1px solid var(--border); }
   .mo-legende-plan, .mo-legende-konflikt, .mo-legende-weg, .mo-legende-ruhe, .mo-legende-heute { display: inline-flex; align-items: center; gap: 0.375rem; }
-  .mo-legende-plan::before { content: ''; width: 1.125rem; height: 0.875rem; border-radius: 3px; background: var(--surface-3); box-shadow: inset 3px 0 0 var(--petrol), inset 0 0 0 1px var(--border-strong); }
+  .mo-legende-plan::before { content: ''; width: 1.125rem; height: 0.875rem; border-radius: var(--radius-zeichen); background: var(--surface-3); box-shadow: inset 3px 0 0 var(--petrol), inset 0 0 0 1px var(--border-strong); }
   /* Der Konflikt in der Legende: das Warnzeichen wie am Balken, keine Farbfläche. */
   .mo-legende-konflikt { color: var(--warning); }
   .mo-legende-konflikt > svg { flex: none; }
@@ -227,7 +227,7 @@
     der Woche — statt einer getönten Kachel mit Rahmen. Dafür steht die Zahl
     in jeder Kachel etwas tiefer, sonst träfe das Senkblei die Ziffern.
   */
-  .kal-tag, .kal-tag-we, .kal-tag-heute, .kal-tag-gewaehlt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 0; padding: 0.6875rem 2px 0.375rem; border: 0; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); cursor: pointer; }
+  .kal-tag, .kal-tag-we, .kal-tag-heute, .kal-tag-gewaehlt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 0; padding: 0.6875rem 2px 0.375rem; border: 0; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); cursor: pointer; }
   .kal-tag-we { background: var(--bg); box-shadow: none; }
   .kal-tag-heute { color: var(--accent-deep); font-weight: var(--gewicht-titel); }
   /* Gewählt: Auswahlfläche mit feiner Kontur (V10) — das Lot von heute bleibt darauf im Akzent. */
@@ -236,9 +236,9 @@
   .kal-info { font-size: var(--groesse-klein); line-height: 1rem; color: var(--text-muted); white-space: nowrap; }
   .kal-info-achtung { font-size: var(--groesse-klein); line-height: 1rem; color: var(--warning); font-weight: var(--gewicht-titel); white-space: nowrap; }
   .kal-info-gewaehlt { font-size: var(--groesse-klein); line-height: 1rem; color: var(--accent-deep); white-space: nowrap; }
-  .kal-balken { width: 70%; height: 5px; border-radius: 3px; background: var(--petrol); }
+  .kal-balken { width: 70%; height: 5px; border-radius: var(--radius-zeichen); background: var(--petrol); }
   /* Eingeteilt, aber weg: ein hohler Balken — die Fläche bleibt neutral, „fehlt“ steht darunter als Text (V10). */
-  .kal-balken-konflikt { width: 70%; height: 5px; border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); }
-  .kal-balken-weg { width: 70%; height: 5px; border-radius: 3px; background: var(--border-strong); }
+  .kal-balken-konflikt { width: 70%; height: 5px; border-radius: var(--radius-zeichen); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .kal-balken-weg { width: 70%; height: 5px; border-radius: var(--radius-zeichen); background: var(--border-strong); }
   .kal-balken-ohne { width: 70%; height: 5px; }
 }
