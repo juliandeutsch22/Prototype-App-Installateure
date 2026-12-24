@@ -52,7 +52,16 @@ export function useKopfTitel(h1: RefObject<HTMLHeadingElement | null>, satz: Ref
     if (typeof IntersectionObserver === 'undefined') return;
     const kopf = document.querySelector('.kopfzeile');
     const oben = kopf ? kopf.getBoundingClientRect().height : 0;
-    const beobachter = new IntersectionObserver(([e]) => {
+    /*
+      DER LETZTE STAND ZÄHLT, NICHT DER ERSTE (D1-A17, Durchsicht 23.11.2026).
+      Der Browser sammelt Meldungen und liefert sie in einem Zug, ältester
+      zuerst. Springt die Seite beim Öffnen gleich weiter — ein Gespräch ans
+      Ende —, stehen „Titel zu sehen“ und „Titel weg“ in derselben Lieferung;
+      mit dem ersten Eintrag blieb in der Kopfinsel der Betrieb stehen, und man
+      sah nicht, mit wem man schreibt.
+    */
+    const beobachter = new IntersectionObserver((staende) => {
+      const e = staende[staende.length - 1];
       const weg = !e.isIntersecting && e.boundingClientRect.top < oben;
       const neu = weg ? titel : null;
       if (neu === zuletzt.current) return;
