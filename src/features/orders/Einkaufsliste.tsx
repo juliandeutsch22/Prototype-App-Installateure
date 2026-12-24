@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Company, EinkaufPosten, Lagerort, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import {
@@ -907,7 +907,11 @@ function LagerPostenFormular({
     };
   }, [companyId, suche, gewaehlt, offen]);
 
+  /** Die Kennung des nächsten Postens: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef(crypto.randomUUID());
+
   function leeren() {
+    kennung.current = crypto.randomUUID();
     setSuche('');
     setTreffer([]);
     setGewaehlt(null);
@@ -969,7 +973,7 @@ function LagerPostenFormular({
         notiz,
         angelegtVonUid: meinUid,
         angelegtVonName: meinName,
-      });
+      }, kennung.current);
       toast.success(`${fmtMenge(zahl)}${einheit.trim() ? ` ${einheit.trim()}` : ''} × ${name} auf der Einkaufsliste`);
       leeren();
       setOffen(false);

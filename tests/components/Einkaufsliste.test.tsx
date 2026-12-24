@@ -483,7 +483,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
       expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({
         materialId: 'm1', materialName: 'Eckventil 1/2', menge: 12, einheit: 'Stk',
         supplierId: 'gh1', angelegtVonUid: 'u-vera',
-      })),
+      }), expect.any(String)),
     );
     expect(suchen).toHaveBeenCalledWith('perl', 'Eck');
     expect(lagerGeaendert).toHaveBeenCalled();
@@ -499,7 +499,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
     await waitFor(() =>
       expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({
         materialId: null, materialName: 'Sonderteil XY', menge: 1, supplierId: null,
-      })),
+      }), expect.any(String)),
     );
   });
 
@@ -608,7 +608,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await userEvent.type(screen.getByLabelText(/^Menge/), '20');
     expect(screen.getByText('= 2 Packungen zu 10 Stk')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
-    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ menge: 20, einheit: 'Stk' })));
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ menge: 20, einheit: 'Stk' }), expect.any(String)));
   });
 
   it('Gleichbleiben: ohne Katalogartikel bleibt die Einheit frei wählbar', async () => {
@@ -658,5 +658,33 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     zeige([], undefined, [posten({ id: 'p3', menge: 4, einheit: 'Stk', bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
     await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, 4, '', undefined));
+  });
+});
+
+/*
+  ZWEITER VERSUCH NACH VERLORENER ANTWORT (Prüfung 24.12.2026, Material, Fund 9):
+  dieselbe Kennung, bis der Eintrag angekommen oder das Formular verworfen ist.
+  GEGENPROBE (gesehen, am Code von vorher): keine Kennung, also zwei Einträge.
+*/
+describe('Material dazusetzen — die Kennung', () => {
+  it('bleibt beim zweiten Versuch und ist beim nächsten Posten eine neue', async () => {
+    postenAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige([]);
+    const eintragen = async (name: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+      await userEvent.type(screen.getByLabelText(/^Artikel/), name);
+      await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk');
+      await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    };
+    await eintragen('Sonderteil XY');
+    await screen.findByText(/Keine Verbindung/);
+    await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledTimes(2));
+    await eintragen('Sonderteil Z');
+    await waitFor(() => expect(postenAnlegen).toHaveBeenCalledTimes(3));
+    const [a, b, c] = postenAnlegen.mock.calls.map((x) => x[2] as string);
+    expect(a).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 });

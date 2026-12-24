@@ -146,11 +146,12 @@ export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt'>;
  */
 const DATUMSFELDER = ['startDate', 'endDate'] as const;
 
-export function createProject(companyId: string, p: NewProject) {
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`) — ein zweiter Versuch legt nichts Zweites an. */
+export function createProject(companyId: string, p: NewProject, kennung?: string) {
   const rein = { ...p };
   // Weglassen: `anlegen` überspringt `undefined`, die Spalte bleibt leer.
   for (const feld of DATUMSFELDER) if (rein[feld] === '') delete rein[feld];
-  return anlegen(BAUSTELLEN, companyId, rein);
+  return anlegen(BAUSTELLEN, companyId, rein, undefined, kennung);
 }
 
 /**

@@ -143,7 +143,7 @@ describe('Anlegen', () => {
     expect(terminAnlegen).toHaveBeenCalledWith('perl', {
       art: 'Lieferung', datum: '2026-06-02', zeitVon: '08:00', zeitBis: '10:00',
       projectNumber: '2026-042', customerId: null, teilnehmer: ['anna'], notiz: 'Wannen',
-    });
+    }, expect.any(String));
   });
 
   it('ohne Baustelle wird nicht gespeichert — und es steht da, warum', async () => {

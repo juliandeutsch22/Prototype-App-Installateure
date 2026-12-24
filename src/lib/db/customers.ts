@@ -50,8 +50,8 @@ export function listUnlinkedProjectsByName(
   return pg.listUnlinkedProjectsByName(companyId, customerName, max);
 }
 
-export function createCustomer(companyId: string, c: NewCustomer): Promise<string> {
-  return pg.createCustomer(companyId, c);
+export function createCustomer(companyId: string, c: NewCustomer, kennung?: string): Promise<string> {
+  return pg.createCustomer(companyId, c, kennung);
 }
 
 export function updateCustomer(

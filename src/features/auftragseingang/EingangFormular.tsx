@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { eingangAendern, eingangAnlegen, type EingangEingabe } from '@/lib/db/auftragseingaenge';
 import { EINGANG_DRINGLICHKEITEN, EINGANG_QUELLEN, type Auftragseingang, type Customer } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -104,6 +104,8 @@ export default function EingangFormular({
     ? { liegenschaftId: vorbelegt.liegenschaftId, topId: vorbelegt.topId ?? '' }
     : { liegenschaftId: eingang?.liegenschaftId ?? '', topId: eingang?.topId ?? '' }));
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Die Kennung des neuen Eingangs: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
+  const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
   const setze = <K extends keyof EingangFormularStand>(k: K, w: EingangFormularStand[K]) => setF((alt) => ({ ...alt, [k]: w }));
   /*
@@ -174,7 +176,8 @@ export default function EingangFormular({
         toast.success(`Eingang ${eingang.nummer} gespeichert`);
         onGespeichert(eingang.id);
       } else {
-        const id = await eingangAnlegen(companyId, daten);
+        const id = await eingangAnlegen(companyId, daten, kennung.current);
+        kennung.current = crypto.randomUUID();
         toast.success('Eingang erfasst');
         onGespeichert(id);
       }

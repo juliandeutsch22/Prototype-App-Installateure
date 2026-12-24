@@ -422,7 +422,8 @@ export type NeuerLagerPosten = Pick<
   'materialId' | 'materialName' | 'menge' | 'einheit' | 'supplierId' | 'notiz'
 > & { angelegtVonUid: string; angelegtVonName: string };
 
-export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten): Promise<string> {
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten, kennung?: string): Promise<string> {
   return anlegen(POSTEN, companyId, {
     materialId: p.materialId || null,
     materialName: p.materialName.trim(),
@@ -432,7 +433,7 @@ export function lagerPostenAnlegen(companyId: string, p: NeuerLagerPosten): Prom
     notiz: p.notiz?.trim() || null,
     angelegtVonUid: p.angelegtVonUid,
     angelegtVonName: p.angelegtVonName,
-  });
+  }, undefined, kennung);
 }
 
 /**

@@ -124,8 +124,9 @@ export async function listUnlinkedProjectsByName(
 
 export type NewCustomer = Omit<Customer, 'id' | 'companyId' | 'createdAt'>;
 
-export function createCustomer(companyId: string, c: NewCustomer) {
-  return anlegen(KUNDEN, companyId, c);
+/** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
+export function createCustomer(companyId: string, c: NewCustomer, kennung?: string) {
+  return anlegen(KUNDEN, companyId, c, undefined, kennung);
 }
 
 /**

@@ -527,14 +527,37 @@ export async function abfragen<T>(
   return gesamt.map((z) => zeileAlsObjekt<WithId<T>>(tabelle, z));
 }
 
-/** Schreibt ein neues Dokument; companyId kommt aus dem Anmeldekontext. */
+/**
+ * Schreibt ein neues Dokument; companyId kommt aus dem Anmeldekontext.
+ *
+ * MIT `kennung` LEGT EIN ZWEITER VERSUCH NICHTS ZWEITES AN (Prüfung
+ * 24.12.2026): kam nur die Antwort nicht an, steht die Zeile schon da. Dann
+ * wird sie geändert — das Formular kann inzwischen anders ausgefüllt sein.
+ * Die Kennung gehört deshalb zu EINEM geöffneten Formular; nach dem Anlegen
+ * oder Verwerfen braucht es eine neue, sonst überschriebe der nächste
+ * Eintrag den vorigen.
+ */
 export async function anlegen(
   tabelle: string,
   companyId: string,
   daten: Record<string, unknown>,
   client?: SupabaseClient,
+  kennung?: string,
 ): Promise<string> {
   const c = derClient(client);
+  if (kennung) {
+    /*
+      Nicht `anlegenMitKennung`: dessen Überschreiben setzt auch den Betrieb,
+      und den lässt etwa der Auftragseingang nicht ändern (Rechte je Spalte).
+    */
+    const { data: neu, error: fehler } = await c.from(tabelle)
+      .upsert({ ...objektAlsZeile(tabelle, daten), company_id: companyId, id: kennung }, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    if (fehler) throw new Error(fehler.message);
+    if (neu.length > 0) eigeneAenderung(tabelle);
+    else await aendern(tabelle, kennung, daten, client);
+    return kennung;
+  }
   const zeile = { ...objektAlsZeile(tabelle, daten), company_id: companyId };
   const { data, error } = await c.from(tabelle).insert(zeile).select('id').single();
   if (error) throw new Error(error.message);
