@@ -2,7 +2,8 @@
  * DER MONTEUR ERFÄHRT EINE PLANÄNDERUNG (B6, E85).
  *
  * Geprüft wird die Kette in der Datenbank: die Änderung merkt sich den Plan
- * der Person, wie er VORHER war (nur heute und morgen, nicht die eigene
+ * der Person, wie er VORHER war (heute, morgen, bis zum nächsten Arbeitstag —
+ * der steht in `einsatzMeldungArbeitstag.test.ts` —, nicht die eigene
  * Eintragung, nicht abgeschaltet); nach zwei Minuten Ruhe geht genau ein
  * Anstoß an `push-melden` — nicht, wenn der Plan am Ende derselbe ist, nicht
  * ohne Einsatzplanung, nicht an ein inaktives Konto. `push_einsatz` liefert
@@ -27,7 +28,9 @@ let monteur: Konto;
 let kollegin: Konto;
 let heute: string;
 let morgen: string;
+/** Der Tag nach dem nächsten Arbeitstag des Monteurs — der meldet sich nicht (P-7). */
 let spaeter: string;
+let arbeitstag: string;
 
 const tagPlus = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -90,11 +93,12 @@ beforeAll(async () => {
   await db.connect();
   heute = (await db.query(`select (now() at time zone 'Europe/Vienna')::date::text as d`)).rows[0].d;
   morgen = tagPlus(heute, 1);
-  spaeter = tagPlus(heute, 2);
   await betriebAnlegen(BETRIEB);
   planer = await konto(BETRIEB, 'Projektleiter', 'melplan');
   monteur = await konto(BETRIEB, 'Mitarbeiter', 'melmon');
   kollegin = await konto(BETRIEB, 'Mitarbeiter', 'melkol');
+  arbeitstag = (await db.query('select app.naechster_regeltag($1, $2::date)::text as d', [monteur.uid, heute])).rows[0].d;
+  spaeter = tagPlus(arbeitstag, 1);
   await admin.from('projects').insert({ company_id: BETRIEB, project_number: BAU, customer_name: 'Familie Huber', status: 'Aktiv' });
 }, 120_000);
 
@@ -128,7 +132,7 @@ describe('Die Änderung wird vorgemerkt', () => {
     expect((await vorgaben(monteur)).einsatz_meldung_ab).not.toBeNull();
   });
 
-  it('Gegenprobe: übermorgen meldet sich nicht — es steht im Plan', async () => {
+  it('Gegenprobe: nach dem nächsten Arbeitstag meldet sich nichts — es steht im Plan', async () => {
     await einplanen(planer, monteur, spaeter);
     expect(await vorgaben(monteur)).toEqual({ einsatz_meldung_ab: null, einsatz_meldung_vorher: null });
   });
@@ -221,6 +225,9 @@ describe('push_einsatz', () => {
       morgen: [],
       // V8 (Welle 2): Termine stehen mit in der Meldung — hier keine.
       termine_heute: [], termine_morgen: [],
+      // P-7: ergänzt, die Felder darüber bleiben für die Edge Function von vorher.
+      stand: heute,
+      weitere: arbeitstag === morgen ? [] : [{ datum: arbeitstag, einsaetze: [], termine: [] }],
     });
   });
 

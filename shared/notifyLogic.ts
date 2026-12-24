@@ -658,9 +658,17 @@ export interface TerminImPlan {
   /** Ortsname, sonst Kunde, sonst Baustellennummer — so nur mit Kundennamen gezeigt. */
   wo: string;
   von?: string | null;
-  /** K-6: Baustellennummer und Ort ohne Straße — die Meldung ohne Kundennamen. */
+  /** K-6: Baustellennummer und Ort ohne Straße, aus der Anschrift — nie `termine.ort_name`, das ist der Kundenname. */
   nr?: string | null;
   ort?: string | null;
+}
+
+/** Ein Tag nach morgen, der noch in die Meldung gehört (P-7). */
+export interface WeitererPlantag {
+  /** 'JJJJ-MM-TT' */
+  datum: string;
+  einsaetze: EinsatzImPlan[];
+  termine: TerminImPlan[];
 }
 
 export interface EinsatzEreignis {
@@ -670,12 +678,30 @@ export interface EinsatzEreignis {
   /** Seit V8 (15.11.2026): die Termine, an denen die Person teilnimmt. Ältere Antworten tragen sie nicht. */
   termine_heute?: TerminImPlan[];
   termine_morgen?: TerminImPlan[];
+  /** P-7: der heutige Tag in Wien, 'JJJJ-MM-TT'. Ältere Antworten tragen weder ihn noch `weitere`. */
+  stand?: string;
+  /** P-7: die Tage nach morgen bis zum nächsten Arbeitstag — die mit Einträgen und der Arbeitstag selbst. */
+  weitere?: WeitererPlantag[];
   /**
    * K-6 (29.11.2026): die Einstellung des Betriebs „Kundennamen in
    * Push-Meldungen zeigen“. Nur `true` zeigt den Namen — fehlt sie (ältere
    * Datenbank), bleibt er weg: die Voreinstellung schützt.
    */
   kundenname?: boolean;
+}
+
+const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+
+/**
+ * „Montag“ — ab einer Woche Abstand (nach dem Betriebsurlaub) mit Datum,
+ * sonst wäre offen, welcher Montag gemeint ist. In UTC gerechnet: es ist ein
+ * Kalendertag, keine Uhrzeit.
+ */
+function plantagName(datum: string, stand?: string): string {
+  const tag = Date.parse(`${datum}T00:00:00Z`);
+  const name = WOCHENTAGE[new Date(tag).getUTCDay()];
+  const abstand = stand ? (tag - Date.parse(`${stand}T00:00:00Z`)) / 86_400_000 : 0;
+  return abstand >= 7 ? `${name}, ${kurzTag(datum)}` : name;
 }
 
 /**
@@ -694,6 +720,10 @@ export interface EinsatzEreignis {
  * die Notfall-Meldung (Grenze 28). Den Namen zeigt sie nur, wenn der Betrieb
  * „Kundennamen in Push-Meldungen zeigen“ einschaltet (Art. 25 DSGVO:
  * datenschutzfreundliche Voreinstellung).
+ *
+ * SEIT P-7 BIS ZUM NÄCHSTEN ARBEITSTAG: am Freitag steht auch der Montag da.
+ * „Morgen“ bleibt immer stehen — wird am Freitag der Notdienst am Samstag
+ * abgesagt, muss „Morgen: kein Einsatz“ da sein, sonst fährt jemand hin.
  */
 export function textEinsatzplan(e: EinsatzEreignis): Meldung {
   const mitName = e.kundenname === true;
@@ -711,7 +741,11 @@ export function textEinsatzplan(e: EinsatzEreignis): Meldung {
   };
   return {
     title: 'Dein Einsatzplan hat sich geändert',
-    body: `Heute: ${tag(e.heute, e.termine_heute)} · Morgen: ${tag(e.morgen, e.termine_morgen)}`,
+    body: [
+      `Heute: ${tag(e.heute, e.termine_heute)}`,
+      `Morgen: ${tag(e.morgen, e.termine_morgen)}`,
+      ...(e.weitere ?? []).map((w) => `${plantagName(w.datum, e.stand)}: ${tag(w.einsaetze, w.termine)}`),
+    ].join(' · '),
     link: '/my-schedule',
     tag: `einsatzplan-${e.uid}`,
   };

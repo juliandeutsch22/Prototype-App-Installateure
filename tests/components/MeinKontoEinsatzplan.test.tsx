@@ -31,7 +31,7 @@ vi.mock('@/lib/auth/sitzung', () => ({ passwortSetzen: vi.fn(), zweiterFaktorSta
 
 const { default: NotificationSettings } = await import('@/features/settings/NotificationSettings');
 
-const SCHALTER = 'Geänderter Einsatzplan für heute und morgen';
+const SCHALTER = 'Geänderter Einsatzplan bis zum nächsten Arbeitstag';
 
 beforeEach(() => {
   auth.user = { uid: 'm1', email: 'max@perl.at', name: 'Max', role: 'Mitarbeiter', companyId: 'perl', docId: 'm1' };

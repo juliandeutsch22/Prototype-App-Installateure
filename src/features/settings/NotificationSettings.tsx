@@ -377,14 +377,15 @@ export default function NotificationSettings() {
               {zeigeEinsaetze && (
                 <Schalter
                   id="n-einsaetze"
-                  label="Geänderter Einsatzplan für heute und morgen"
+                  label="Geänderter Einsatzplan bis zum nächsten Arbeitstag"
                   an={einsaetze}
                   onChange={(an) => void speichern({ notifyEinsaetze: an })}
                   zusatz={<InfoHint about="Einsatzplan">
-                    Plant das Büro dich für heute oder morgen um, oder ändert sich ein Termin, an dem du
-                    teilnimmst, kommt eine Meldung mit deinem Plan, wie er jetzt ist. Mehrere Änderungen
-                    kurz hintereinander kommen als eine Meldung; Änderungen für spätere Tage stehen im
-                    Plan und melden sich nicht.
+                    Plant das Büro dich um, oder ändert sich ein Termin, an dem du teilnimmst, kommt eine
+                    Meldung mit deinem Plan, wie er jetzt ist – für heute, morgen und die Tage bis zu
+                    deinem nächsten Arbeitstag, am Freitag also auch für Montag. Mehrere Änderungen kurz
+                    hintereinander kommen als eine Meldung; spätere Tage stehen im Plan und melden sich
+                    nicht.
                   </InfoHint>}
                 />
               )}
