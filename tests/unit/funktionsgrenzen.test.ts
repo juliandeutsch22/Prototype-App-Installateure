@@ -45,6 +45,7 @@ const AUSNAHMEN: Record<string, Ausnahme> = {
   kollegen: { grund: 'Belegschaft — wächst mit Einstellungen, nicht mit der Zeit; gerufen nur, wenn `users` höchstens eine Zeile liefert' },
   zeitkonto_salden: { grund: 'Eine Zeile je Person (oder genau eine mit `p_user`)' },
   zeitkonto_monate: { grund: 'Eine Zeile je Person und Monat im gefragten Zeitraum; der Aufrufer fragt höchstens ein Jahr' },
+  urlaub_teile: { grund: 'Je genehmigtem Urlaub einer Person, der über den Jahreswechsel oder Verfallstag reicht, zwei bis drei Zeilen — ein bis zwei solche Urlaube im Jahr' },
   einsatz_tage: { grund: 'Eine Zeile je Tag des gefragten Zeitraums (Monatsansicht)' },
   meine_abwesenheit: { grund: 'Die eigenen Abwesenheiten eines Kontos; die Funktion weist mehr als 400 Tage je Aufruf ab (P-2), längere Zeiträume fragt `meineAbwesenheit` in Stücken — höchstens eine Zeile je Abwesenheit und Tag einer Person' },
   wochenplan_abwesend: { grund: 'Abwesenheiten im gefragten Zeitraum (eine Woche oder ein Monat) — je Person und Abwesenheit eine Zeile' },

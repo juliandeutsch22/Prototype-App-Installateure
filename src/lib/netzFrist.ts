@@ -180,6 +180,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'suche_work_sheets',
   'support_bereiche',
   'unverrechnete_stunden',
+  'urlaub_teile',
   'urlaubstage_je_person',
   'verarbeiter_aenderungen',
   'wartung_erledigt_vorschlaege',

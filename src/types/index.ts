@@ -1793,6 +1793,12 @@ export interface Vacation {
    */
   krankTage?: Array<{ tag: string; anteil: number; am?: string }>;
   /**
+   * Keine Spalte: die gebuchten Tage je Abschnitt, wo ein genehmigter Urlaub
+   * über den Jahreswechsel oder den Verfallstag reicht. Hängt
+   * `mitGebuchtenTeilen` beim Laden an; die Verteilung rechnet damit.
+   */
+  gebucht?: Array<{ von: string; tage: number }>;
+  /**
    * Was nach der Genehmigung geändert wurde (Z1): je Kürzung wann, von wem,
    * warum, Zeitraum vorher und nachher. Schreibt nur die Datenbank
    * (`urlaub_kuerzen`).

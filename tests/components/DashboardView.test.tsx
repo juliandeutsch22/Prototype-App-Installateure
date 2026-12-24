@@ -161,6 +161,7 @@ vi.mock('@/lib/db/vacations', () => ({
   meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
   listOwnVacations: vi.fn(async () => []),
+  mitGebuchtenTeilen: vi.fn(async (liste: unknown[]) => liste),
 }));
 vi.mock('@/lib/db/assignments', () => ({
   listUpcomingAssignments: vi.fn(async () => einsaetze),

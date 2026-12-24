@@ -67,6 +67,13 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       'Paket 5 (Z-4, N-Z-2): Neufassung vom Endstand nach dem Textersatz aus 20261116020000 (Arbeitstage zum Datum); '
       + 'beim Zusammenführen nachgesehen: sie rechnet weiter über app.urlaubstage_person, funktionMussEnthalten.ts hält das fest.',
   },
+  {
+    funktion: 'app.betriebsurlaub_fuer_person',
+    migration: '20261224006000_betriebsurlaub_austritt.sql',
+    grund:
+      'Prüfung 24.12.2026, Fund 1: Neufassung vom Endstand (pg_get_functiondef) nach dem Textersatz auf die Arbeitstage zum Datum; '
+      + 'funktionMussEnthalten.ts hält app.urlaubstage_person und app.tagesanteil fest.',
+  },
 ];
 
 interface Ereignis {
