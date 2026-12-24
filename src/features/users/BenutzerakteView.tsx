@@ -724,6 +724,7 @@ function StammdatenFormular({
 }: FormularProps) {
   const setze = <F extends keyof BenutzerEntwurf>(feld: F, wert: BenutzerEntwurf[F]) =>
     setEntwurf({ ...entwurf, [feld]: wert });
+  const adminrolleGrund = adminrolleFest ? 'Die Rolle Administrator vergibt und entzieht nur ein Administrator des Betriebs.' : undefined;
 
   return (
     <div className="formular flex flex-col gap-4">
@@ -759,8 +760,7 @@ function StammdatenFormular({
         <SelectField
           id="b-rolle" label="Rolle" value={entwurf.role}
           disabled={eigenesKonto || adminrolleFest}
-          title={eigenesKonto ? 'Die eigene Rolle ändert eine zweite Leitung.'
-            : adminrolleFest ? 'Die Rolle Administrator vergibt und entzieht nur ein Administrator des Betriebs.' : undefined}
+          title={eigenesKonto ? 'Die eigene Rolle ändert eine zweite Leitung.' : adminrolleGrund}
           onChange={(e) => setze('role', e.target.value as Role)}
         >
           {rollen.map((r) => <option key={r} value={r}>{r}</option>)}

@@ -147,7 +147,7 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   schein_verbrauch: { entschieden_am: 'zeitpunkt' },
   // E68: die eigene Einrichtung der Startseite.
   startseite_wahl: { geaendert_am: 'zeitpunkt' },
-  support_freigaben: { created_at: 'zeitpunkt', gilt_bis: 'zeitpunkt', widerrufen_am: 'zeitpunkt' },
+  support_freigaben: { created_at: 'zeitpunkt', gilt_bis: 'zeitpunkt', kenntnis_am: 'zeitpunkt', widerrufen_am: 'zeitpunkt' },
   support_zugriffe: { wann: 'zeitpunkt' },
   suppliers: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt' },
   system_laeufe: { updated_at: 'zeitpunkt', zuletzt_erfolg: 'zeitpunkt', zuletzt_versuch: 'zeitpunkt' },
