@@ -112,7 +112,8 @@ describe('B12 Raster — das Zeichenblatt der Arbeitsfläche (E32)', () => {
     expect(PLANLINIE).toContain('@media (min-width: 1200px) { .hauptflaeche { background-position: 40px 24px; } }');
     const lot = readFileSync('src/styles/lot.css', 'utf8');
     expect(lot).toContain('.inhalt { padding: 1rem;');
-    expect(lot).toContain('@media (min-width: 760px) { .inhalt { padding: 1.25rem 1.5rem; } }');
+    // Der Versatz teilt am Tablet den Rest der gerundeten Zelle auf beide Ränder; `takt.ts` rückt das Raster um dasselbe Maß mit (V11).
+    expect(lot).toContain('@media (min-width: 760px) { .inhalt { margin-left: var(--takt-versatz, 0); padding: 1.25rem 1.5rem; } }');
     expect(lot).toContain('@media (min-width: 1200px) { .inhalt { padding: 1.5rem 2.5rem; } }');
   });
 

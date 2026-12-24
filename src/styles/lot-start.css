@@ -48,11 +48,9 @@
   /* Kein zweiter Kreis, wo die Zahl eine Einheit trägt („3 Lieferungen“) — sie steht leiser neben dem Titel. */
   .start-karte-zusatz { letter-spacing: 0; text-transform: none; color: var(--text-muted); white-space: nowrap; }
   .start-seite .start-karte-kopf .link-weiter { font-size: var(--groesse-begleit); }
-  /* Am schmalen Handy brauchen Titel und Verweis die ganze Zeile: mit der Achslinie dazwischen brach „Dein Einsatz heute“ um. */
-  @media (max-width: 389px) {
-    .start-karte-kopf .karte-achse:has(+ .link-weiter) { letter-spacing: 0.04em; }
-    .start-karte-kopf .karte-achse:has(+ .link-weiter) > .abschnitt-linie { display: none; }
-  }
+  /* Am schmalen Handy brauchen Titel und Verweis die ganze Zeile: die Achslinie gibt nach, sonst bricht „Dein Einsatz heute“ um. */
+  .start-karte-kopf .karte-achse:has(+ .link-weiter) > .abschnitt-linie { min-width: 0; }
+  @media (max-width: 759px) { .start-karte-kopf .karte-achse:has(+ .link-weiter) { letter-spacing: 0.06em; } }
   /* Die Blöcke der Kontextspalte trennt Luft, keine Linie (E24). */
   .start-kontext .start-karte { padding-bottom: 1.25rem; }
   .start-kontext .start-karte-kopf { padding-top: 1rem; padding-bottom: 0.75rem; }

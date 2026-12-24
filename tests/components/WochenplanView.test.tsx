@@ -1664,7 +1664,7 @@ describe('Einsatzplanung am Handy (25.10.2026)', () => {
   it('Sicht und Zeitspanne sind dasselbe Segment, jedes mit eigenem Rahmen (V11)', () => {
     expect(css).not.toMatch(/\.planung-zeit > \.segment/);
     const grund = readFileSync('src/index.css', 'utf8');
-    expect(grund).toMatch(/\n  \.segment \{[^}]*outline: 1px solid var\(--border-strong\)/);
+    expect(grund).toMatch(/\n {2}\.segment \{[^}]*outline: 1px solid var\(--border-strong\)/);
     const kopf = readFileSync('src/features/assignments/PlanungsKopf.tsx', 'utf8');
     expect(kopf).toMatch(/className="planung-zeit">\s*<Segmente\s*name="Zeitraum"/);
   });

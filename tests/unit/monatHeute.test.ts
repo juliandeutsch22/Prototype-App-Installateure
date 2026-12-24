@@ -42,9 +42,9 @@ describe('Monatsplan: heute als Spalte (E77, V10)', () => {
       const css = readFileSync(`src/styles/${datei}`, 'utf8');
       for (const [, sel, rumpf] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
         if (!/\.mo-hg-heute\b/.test(sel) || /:hover/.test(sel)) continue;
-        // Die gemeinsame Grundregel setzt `border: 0` und die Trennlinie in der
-        // Farbe des Grunds — die gilt für jeden Tag gleich und bleibt.
-        const ohneGrundregel = rumpf.replace(/border: 0;|border-right: 1px solid var\(--bg\);/g, '');
+        // Die gemeinsame Grundregel setzt `border: 0` und die Trennlinie je
+        // Tag — die gilt für jeden Tag gleich und bleibt.
+        const ohneGrundregel = rumpf.replace(/border: 0;|border-right: 1px solid var\(--border\);/g, '');
         expect(ohneGrundregel, `${datei}: ${sel.trim()}`).not.toMatch(/box-shadow|border|outline/);
       }
     }

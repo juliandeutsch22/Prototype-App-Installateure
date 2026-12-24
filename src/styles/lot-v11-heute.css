@@ -65,6 +65,8 @@
   /* Die weiteren Einsätze als Zeilen, die Uhrzeiten untereinander. */
   .einsatz-klappzeile { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem; padding: 0.625rem var(--blatt-rand); text-align: left; font-size: var(--groesse-inhalt); }
   .einsatz-klappzeile:hover { background: var(--surface-2); }
+  /* Am Telefon gibt es kein Darüberfahren: erst das Drücken sagt, dass der Finger getroffen hat. */
+  :is(.einsatz-klappzeile, .einsatz-weg):active { background: var(--hover-flaeche); }
   .einsatz-klappzeile:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 0; }
   .einsatz-klappzeit { flex: none; width: 3.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
   .einsatz-klappzeile-ort { display: block; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -114,6 +116,7 @@
   .tagesleiste-begonnen { background: var(--auswahl); }
   .tagesleiste-spaeter { background: var(--surface); }
   .tagesleiste-balken:hover { border-color: var(--accent-deep); }
+  .tagesleiste-balken:active { border-color: var(--accent-deep); }
   .tagesleiste-balken:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
   .tagesleiste-wo, .tagesleiste-wann { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tagesleiste-wo { font-size: var(--groesse-begleit); line-height: 1.25rem; }

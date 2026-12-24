@@ -4541,6 +4541,26 @@ gehen“. Regelwerk: `docs/design/v11/style.md`.
   verrechnen“**: beide sagen, was zu tun ist, und passen am Handy
   nebeneinander.
 
+Eine dritte Durchsicht am fertigen Stand brachte noch:
+
+- **Auf einer Unterseite der Einstellungen stehen nur die Reiter ihrer
+  Gruppe** und „Übersicht“. Alle fünfzehn brauchten am Schreibtisch zwei
+  gleich laute Zeilen. Eine Unterseite ohne Gruppe steht bei der letzten, nie
+  nirgends (`src/features/settings/gruppen.ts`).
+- **Ein Umschalter sieht überall gleich aus.** „Anträge | Krankenstände |
+  Betriebsurlaub“ war eine zweite Reiterleiste unter der ersten, „Woche |
+  Monat | Tag“ hatte eine eigene Gestalt neben „Personen | Baustellen“.
+- **„Genehmigen“ ist gefüllt, wenn genau ein Antrag wartet.** Bei mehreren
+  sind alle Zeilen gleich: ein gefüllter Knopf unter gleichen Zeilen sah aus,
+  als wäre nur dieser Antrag dran.
+- **Titel und Hauptaktion im Lager folgen dem Reiter** (Lager, Katalog,
+  Inventur; „Neue Zählliste“ statt „Wareneingang“ in der Inventur).
+- **Am Tablet steht die Seite mittig.** Der Rest der gerundeten Zelle lag
+  allein rechts (24 zu 46 px); jetzt teilt er sich auf, und das Raster rückt
+  mit (`takt.ts`).
+- **Trägt die Fußinsel ein Plus, ist das der Seite Kontur.** Zwei gleiche
+  gefüllte Plus mit verschiedener Wirkung verwechselt man.
+
 Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
 der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
 „Lotrecht“ (überladen).

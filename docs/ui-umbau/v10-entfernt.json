@@ -1295,5 +1295,19 @@
     "text": "Bearbeiten",
     "seit": "2026-11-29",
     "grund": "V11, zweite Runde (24.12.2026): der Knopf ist da, als ruhiger zweiter neben dem nächsten Schritt (`AktenKopf`, `zweit`), am Handy im ⋯."
+  },
+  {
+    "datei": "src/features/orders/StockView.tsx",
+    "art": "seite",
+    "text": "Lager",
+    "seit": "2026-11-29",
+    "grund": "V11, dritte Runde (24.12.2026): der Titel folgt dem Reiter — „Lager“, „Katalog“ oder „Inventur“; die Seite ist dieselbe."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "knopf",
+    "text": "Neue Zählliste",
+    "seit": "2026-11-29",
+    "grund": "V11, dritte Runde (24.12.2026): der Knopf ist da, als Hauptaktion im Seitenkopf der Inventur (`StockView.tsx`)."
   }
 ]
