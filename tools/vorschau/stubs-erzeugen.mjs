@@ -216,6 +216,8 @@ const DATEN = {
 
 /** Was sich nicht aus dem Namen ableiten laesst. */
 const FEST = {
+  // Reicht die Liste durch (keine gebuchten Teile): als NOOP kam `undefined` zurück, und Urlaubsseite und Startseite stürzten ab (24.12.2026).
+  vacations: 'export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);\n',
   /*
     Z6 (Welle 2): zwei reine Rechnungen über den Verlauf der Monatsabschlüsse.
     Als NOOP lieferten sie ein Versprechen statt einer Map — die
