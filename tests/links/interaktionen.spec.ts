@@ -434,7 +434,13 @@ test('Zu mahnen und Zu verrechnen: zugeklappt, am Schreibtisch und Handy nebenei
     await knoepfe.nth(0).click();
     await expect(mahnen.first()).toBeVisible();
     const [, b2] = await ruhig();
-    expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(b.hoehe);
+    if (breite < 760) {
+      // Am Handy braucht die offene Karte die ganze Breite: die andere steht darunter, zugeklappt und nicht höher als vorher.
+      expect(b2.left, `${breite}: untereinander, sobald eine offen ist`).toBe(a.left);
+      expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBeLessThanOrEqual(b.hoehe);
+    } else {
+      expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(b.hoehe);
+    }
     await knoepfe.nth(0).click();
   }
 });
