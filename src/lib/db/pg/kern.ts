@@ -1045,7 +1045,7 @@ export function abonnieren<T>(
       gelungen();
       melden();
     } catch (e) {
-      bereit = true;
+      // Ohne Bestand NICHT bereit: eine einzelne Meldung stünde sonst da, als wäre sie die ganze Liste. Sie wartet im Puffer.
       onError(e as Error);
       nachFehler = true;
       erneutVersuchen();
@@ -1113,7 +1113,8 @@ export function abonnieren<T>(
    *
    * Ohne gültigen Bestand (das erste Holen scheiterte) wird ganz geladen.
    */
-  const abgleichen = async (): Promise<void> => {
+  const einAbgleich = async (): Promise<void> => {
+    if (abgemeldet) return;
     if (!bestandGilt) return laden();
     geladenSeitdem = true;
     bereit = false;
@@ -1155,11 +1156,42 @@ export function abonnieren<T>(
       // Nichts geändert: kein neues Bild — die Seiten zeichneten sonst umsonst. Außer nach einem Fehler (Z10).
       if (gelungen() || geaendert) melden();
     } catch {
-      // Der Bestand gilt weiter (Z10): nichts melden, später noch einmal.
+      // Der Bestand gilt weiter (Z10): keinen Fehler melden, später noch einmal.
+      // Was währenddessen hereinkam, gleich anwenden: bliebe es liegen, überschriebe es nach dem nächsten Holen Neueres.
+      if (puffer.length) {
+        for (const n of puffer) anwendenAenderung(n);
+        puffer.length = 0;
+        baldMelden();
+      }
       bereit = true;
       nachFehler = true;
       erneutVersuchen();
     }
+  };
+
+  /*
+    IMMER NUR EIN ABGLEICH (Verdacht L-1, Durchsicht 23.11.2026).
+
+    Auslöser gibt es vier: das Nachfassen, die Wiederholung nach einem
+    Fehler, den Wiederaufbau des Kanals und das eigene Schreiben. Liefen zwei
+    zugleich, warf der spätere eine Zeile wieder hinaus: er hatte die
+    Kennungen geholt, der andere war fertig, der Kanal meldete eine neue
+    Zeile — und die stand nicht in seiner Liste. Sie fehlte bis zum nächsten
+    Abgleich.
+
+    Jetzt läuft einer nach dem anderen. Wer dazukommt, während einer läuft,
+    bekommt genau EINEN danach, egal wie viele warten: er sieht alles, was
+    bis zu seinem Beginn geschrieben war.
+  */
+  let laeuft: Promise<void> | null = null;
+  let danach: Promise<void> | null = null;
+  const abgleichen = (): Promise<void> => {
+    if (laeuft) {
+      danach ??= laeuft.then(() => { danach = null; return abgleichen(); });
+      return danach;
+    }
+    laeuft = einAbgleich().finally(() => { laeuft = null; });
+    return laeuft;
   };
 
   /*
@@ -1265,7 +1297,7 @@ export function abonnieren<T>(
         void erstesBild.then((angekommen) => {
           if (abgemeldet) return;
           if (!angekommen || geladenSeitdem) {
-            if (!geladenSeitdem) void laden().then(() => { nachfassen = setTimeout(() => { void abgleichen(); }, NACHFASSEN_MS); });
+            if (!geladenSeitdem) void abgleichen().then(() => { nachfassen = setTimeout(() => { void abgleichen(); }, NACHFASSEN_MS); });
             return;
           }
           // Was seit dem Aufbau hereinkam, auf das erste Bild — wie nach `laden`.
@@ -1299,26 +1331,15 @@ export function abonnieren<T>(
     NACH EIGENEM SCHREIBEN GLEICH ABGLEICHEN (E99, `eigeneAenderung.ts`):
     ohne auf die Meldung des Kanals zu warten, die ausbleiben kann. Mehrere
     Schreibvorgänge kurz hintereinander gleichen einmal ab; läuft schon ein
-    eigener Abgleich, folgt einer danach — sonst fehlte, was währenddessen
-    geschrieben wurde. Steht noch kein Bestand (das erste Bild ist
+    Abgleich, folgt einer danach (`abgleichen`) — sonst fehlte, was
+    währenddessen geschrieben wurde. Steht noch kein Bestand (das erste Bild ist
     unterwegs), wird nach ihm abgeglichen: es könnte vor dem Schreiben
     geholt sein.
   */
   let eigenGeplant: ReturnType<typeof setTimeout> | undefined;
-  let eigenLaeuft = false;
-  let eigenNochmal = false;
   const eigenAbgleichen = () => {
-    if (abgemeldet) return;
-    if (!bestandGilt) {
-      void erstesBild.then(() => { if (!abgemeldet) eigenPlanen(); });
-      return;
-    }
-    if (eigenLaeuft) { eigenNochmal = true; return; }
-    eigenLaeuft = true;
-    void abgleichen().finally(() => {
-      eigenLaeuft = false;
-      if (eigenNochmal) { eigenNochmal = false; eigenPlanen(); }
-    });
+    // Nach dem ersten Bild, auch wenn es scheiterte: dann lädt der Abgleich ganz.
+    void erstesBild.then(() => { if (!abgemeldet) void abgleichen(); });
   };
   const eigenPlanen = () => {
     if (abgemeldet || eigenGeplant) return;

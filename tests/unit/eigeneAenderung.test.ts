@@ -31,11 +31,16 @@ interface Abruf {
 /** Ein Client, dessen Abfragen die Prüfung einzeln beantwortet. */
 function gestellterClient() {
   const status: Array<(s: string) => void> = [];
+  /** Was der Kanal meldet — die Prüfung ruft es selbst. */
+  const meldungen: Array<(n: { eventType: string; new: unknown; old: unknown }) => void> = [];
   const abrufe: Abruf[] = [];
   const client = {
     channel: () => {
       const kanal = {
-        on: () => kanal,
+        on: (art: string, _f: unknown, cb: (n: { eventType: string; new: unknown; old: unknown }) => void) => {
+          if (art === 'postgres_changes') meldungen.push(cb);
+          return kanal;
+        },
         subscribe: (cb: (s: string) => void) => { status.push(cb); return kanal; },
       };
       return kanal;
@@ -66,7 +71,7 @@ function gestellterClient() {
       return bauer;
     },
   } as unknown as SupabaseClient;
-  return { client, status, abrufe };
+  return { client, status, abrufe, meldungen };
 }
 
 const zeile = (id: string, name: string, stand = '2026-10-19T08:00:00+00:00') =>
@@ -159,6 +164,110 @@ describe('Live-Liste nach eigenem Schreiben', () => {
     eigeneAenderung('materials');
     await vi.advanceTimersByTimeAsync(BUENDELN_MS * 4);
     expect(l.abrufe).toHaveLength(l.vorher);
+  });
+});
+
+/*
+  VERDACHT L-1: zwei Abgleiche zugleich, dazwischen eine Meldung des Kanals.
+  Gegenprobe: ohne die Warteschlange fehlt „Bogen“ am Ende, bzw. laufen zwei
+  Abfragen nebeneinander.
+*/
+describe('Immer nur ein Abgleich', () => {
+  const letztes = (l: { gemeldet: string[][] }) => l.gemeldet[l.gemeldet.length - 1];
+
+  it('eine Meldung zwischen zwei überlappenden Abgleichen bleibt stehen', async () => {
+    const l = await stehendeListe();
+    // Zwei Auslöser zugleich: eigenes Schreiben und ein wieder aufgebauter Kanal.
+    eigeneAenderung('materials');
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    l.status[0]('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(0);
+    const offen = l.abrufe.slice(l.vorher);
+    // Der jüngste kommt zuerst zurück …
+    offen[offen.length - 1].antworte([stand('a')]);
+    await vi.advanceTimersByTimeAsync(0);
+    // … dann meldet der Kanal eine neue Zeile …
+    l.meldungen[0]({ eventType: 'INSERT', new: zeile('b', 'Bogen'), old: {} });
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    // … und wer jetzt noch läuft: der alte ohne sie, der wartende mit ihr.
+    if (offen.length > 1) offen[0].antworte([stand('a')]);
+    else l.abrufe[l.abrufe.length - 1].antworte([stand('a'), stand('b')]);
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    l.abrufe.find((x) => x.ids?.includes('b'))?.antworte([zeile('b', 'Bogen')]);
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(letztes(l)).toEqual(['Rohr', 'Bogen']);
+    expect(offen).toHaveLength(1);
+    l.stopp();
+  });
+
+  it('viele Auslöser während eines Abgleichs ergeben genau einen danach', async () => {
+    const l = await stehendeListe();
+    eigeneAenderung('materials');
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    for (let i = 0; i < 4; i += 1) {
+      l.status[0]('SUBSCRIBED');
+      eigeneAenderung('materials');
+      await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    }
+    expect(l.abrufe).toHaveLength(l.vorher + 1);
+    l.abrufe[l.vorher].antworte([stand('a')]);
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(l.abrufe).toHaveLength(l.vorher + 2);
+    l.stopp();
+  });
+
+  it('scheitert ein Abgleich, liegt die Meldung nicht im Puffer und überschreibt später nichts Neueres', async () => {
+    const l = await stehendeListe();
+    const spaeter = '2026-10-19T09:00:00+00:00';
+    const zuletzt = '2026-10-19T10:00:00+00:00';
+    eigeneAenderung('materials');
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    l.meldungen[0]({ eventType: 'UPDATE', new: zeile('a', 'Rohr 2', spaeter), old: {} });
+    l.abrufe[l.vorher].scheitere();
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(letztes(l)).toEqual(['Rohr 2']);
+    l.meldungen[0]({ eventType: 'UPDATE', new: zeile('a', 'Rohr 3', zuletzt), old: {} });
+    // Die Wiederholung findet nichts Neues.
+    while (l.abrufe.length === l.vorher + 1) await vi.advanceTimersByTimeAsync(1_000);
+    l.abrufe[l.vorher + 1].antworte([stand('a', zuletzt)]);
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(letztes(l)).toEqual(['Rohr 3']);
+    l.stopp();
+  });
+
+  it('scheitert schon das Laden, steht eine einzelne Meldung nicht als ganze Liste da', async () => {
+    const g = gestellterClient();
+    const gemeldet: string[][] = [];
+    const stopp = abonnieren<{ name: string }>('materials', 'perl', (z) => gemeldet.push(z.map((x) => x.name)), () => {}, {}, g.client);
+    await vi.advanceTimersByTimeAsync(0);
+    g.abrufe[0].scheitere();
+    g.status[0]('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(0);
+    g.abrufe[1].scheitere();
+    await vi.advanceTimersByTimeAsync(0);
+    g.meldungen[0]({ eventType: 'INSERT', new: zeile('b', 'Bogen'), old: {} });
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(gemeldet).toEqual([]);
+    while (g.abrufe.length === 2) await vi.advanceTimersByTimeAsync(1_000);
+    g.abrufe[2].antworte([zeile('a', 'Rohr'), zeile('b', 'Bogen')]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gemeldet[gemeldet.length - 1]).toEqual(['Rohr', 'Bogen']);
+    stopp();
+  });
+
+  it('eigenes Schreiben nach gescheitertem ersten Bild lädt, auch ohne Kanal', async () => {
+    const g = gestellterClient();
+    const gemeldet: string[][] = [];
+    const stopp = abonnieren<{ name: string }>('materials', 'perl', (z) => gemeldet.push(z.map((x) => x.name)), () => {}, {}, g.client);
+    await vi.advanceTimersByTimeAsync(0);
+    g.abrufe[0].scheitere();
+    eigeneAenderung('materials');
+    await vi.advanceTimersByTimeAsync(BUENDELN_MS);
+    expect(g.abrufe).toHaveLength(2);
+    g.abrufe[1].antworte([zeile('a', 'Rohr')]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gemeldet).toEqual([['Rohr']]);
+    stopp();
   });
 });
 
