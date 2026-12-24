@@ -298,13 +298,13 @@ export default function LiegenschaftView() {
                 {aktuelle.length > 0 && <List>{aktuelle.map(zeileBeteiligter)}</List>}
                 {kuenftige.length > 0 && (
                   <section aria-label="Künftig" className="mt-2">
-                    <p className="section-label px-4">Künftig</p>
+                    <p className="section-label blatt-einzug px-4">Künftig</p>
                     <List>{kuenftige.map(zeileBeteiligter)}</List>
                   </section>
                 )}
                 {frueher.length > 0 && (
                   <section aria-label="Früher" className="mt-2">
-                    <p className="section-label px-4">Früher</p>
+                    <p className="section-label blatt-einzug px-4">Früher</p>
                     <List>{frueher.map(zeileBeteiligter)}</List>
                   </section>
                 )}
@@ -314,7 +314,7 @@ export default function LiegenschaftView() {
   );
 
   const filterFeld = topListe.length > 0 ? (
-    <div className="px-4 pb-2">
+    <div className="blatt-einzug px-4 pb-2">
       <SelectField id="l-top-filter" label="Top" value={topFilter} onChange={(e) => filtern(e.target.value)}>
         <option value="">Alle Tops</option>
         {topListe.map((t) => <option key={t.id} value={t.id}>{topText(t)}</option>)}
@@ -338,7 +338,7 @@ export default function LiegenschaftView() {
                   ))}
                 </List>
                 {baustellen.daten.length >= AKTE_GRENZE && (
-                  <p className="px-4 pb-3 text-meta text-ink-muted">Die jüngsten {AKTE_GRENZE} — ältere in der Baustellenliste.</p>
+                  <p className="blatt-einzug px-4 pb-3 text-meta text-ink-muted">Die jüngsten {AKTE_GRENZE} — ältere in der Baustellenliste.</p>
                 )}
               </>
             )}
@@ -360,7 +360,7 @@ export default function LiegenschaftView() {
                   ))}
                 </List>
                 {wartungen.daten.length >= AKTE_GRENZE && (
-                  <p className="px-4 pb-3 text-meta text-ink-muted">Die ersten {AKTE_GRENZE} nach Termin — alle unter Wartungen.</p>
+                  <p className="blatt-einzug px-4 pb-3 text-meta text-ink-muted">Die ersten {AKTE_GRENZE} nach Termin — alle unter Wartungen.</p>
                 )}
               </>
             )}

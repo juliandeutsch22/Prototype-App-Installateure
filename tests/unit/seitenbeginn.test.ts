@@ -31,7 +31,7 @@ describe('Abstand unter dem Seitenkopf', () => {
   });
 
   it('Verweise im Kartenkopf machen ihn nicht höher, die Tastfläche bleibt', () => {
-    expect(INDEX).toContain('.karte-kopf > div > a { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }');
+    expect(INDEX).toContain('.karte-kopf > div > a:not(.lot-knopf) { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }');
   });
 });
 

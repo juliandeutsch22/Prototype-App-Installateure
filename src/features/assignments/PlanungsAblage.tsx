@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { Project } from '@/types';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
-import { MehrAnzeigen } from '@/components/LotBausteine';
+import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
 import type { Last } from './umplanen';
 import { ABLAGE_SUCHE_AB, ablageTreffer, ablageZuLesen, ablageZuMerken } from './ablage';
 
@@ -88,17 +88,7 @@ export default function PlanungsAblage({
         <span className="planung-ablage-zahl">{baustellen.length}</span> {baustellen.length === 1 ? 'Baustelle' : 'Baustellen'} · auf Person und Tag ziehen
       </p>
       {mitSuche && (
-        <div className="listenleiste-suche planung-ablage-suche">
-          <Icon name="lupe" size={18} aria-hidden="true" />
-          <input
-            id={sucheId}
-            type="search"
-            aria-label="Noch einzuplanen durchsuchen"
-            placeholder="Baustelle suchen"
-            value={suche}
-            onChange={(e) => setSuche(e.target.value)}
-          />
-        </div>
+        <Suchfeld id={sucheId} className="planung-ablage-suche" name="Noch einzuplanen durchsuchen" platzhalter="Baustelle suchen" wert={suche} onChange={setSuche} />
       )}
       <div className="planung-ablage-liste" id={listeId}>
         {treffer.length === 0 ? (

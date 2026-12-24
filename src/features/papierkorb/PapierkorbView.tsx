@@ -250,29 +250,25 @@ export default function PapierkorbView() {
             {angeboteAn && stand.angeboteZahl > 0 && (
               <Abschnitt titel="Angebote" anzahl={stand.angeboteZahl}>
                 <List>{stand.angebote.map(angebotZeile)}</List>
-                <div className="px-4 pb-3 empty:hidden">
-                  <Nachladen
-                    geladen={stand.angebote.length}
-                    grenze={grenzeAngebote}
-                    einheit="Angebote"
-                    onMehr={() => setGrenzeAngebote((n) => n + JE_SEITE)}
-                    sucheImBrowser={false}
-                  />
-                </div>
+                <Nachladen
+                  geladen={stand.angebote.length}
+                  grenze={grenzeAngebote}
+                  einheit="Angebote"
+                  onMehr={() => setGrenzeAngebote((n) => n + JE_SEITE)}
+                  sucheImBrowser={false}
+                />
               </Abschnitt>
             )}
             {scheineAn && stand.scheineZahl > 0 && (
               <Abschnitt titel="Handwerksscheine" anzahl={stand.scheineZahl}>
                 <List>{stand.scheine.map(scheinZeile)}</List>
-                <div className="px-4 pb-3 empty:hidden">
-                  <Nachladen
-                    geladen={stand.scheine.length}
-                    grenze={grenzeScheine}
-                    einheit="Scheine"
-                    onMehr={() => setGrenzeScheine((n) => n + JE_SEITE)}
-                    sucheImBrowser={false}
-                  />
-                </div>
+                <Nachladen
+                  geladen={stand.scheine.length}
+                  grenze={grenzeScheine}
+                  einheit="Scheine"
+                  onMehr={() => setGrenzeScheine((n) => n + JE_SEITE)}
+                  sucheImBrowser={false}
+                />
               </Abschnitt>
             )}
           </>

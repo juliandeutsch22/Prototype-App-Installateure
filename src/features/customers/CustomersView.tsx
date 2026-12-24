@@ -718,7 +718,6 @@ export default function CustomersView() {
           entscheidende.
         */}
         {!loading && (
-          <div className="px-4 pb-3 empty:hidden">
           <Nachladen
             geladen={suche.trim() ? ohneSuche : kunden.length}
             grenze={grenze}
@@ -735,7 +734,6 @@ export default function CustomersView() {
             */
             sucheImBrowser={false}
           />
-          </div>
         )}
       </Card>
 

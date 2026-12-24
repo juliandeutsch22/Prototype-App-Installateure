@@ -1484,15 +1484,13 @@ export default function WorkSheetsListView() {
           />
         )}
         {!loading && (
-          <div className="px-4 pb-3 empty:hidden">
-            <Nachladen
-              geladen={scheine.length}
-              grenze={grenze}
-              einheit="Scheine"
-              laeuft={loading}
-              onMehr={() => setGrenze((n) => n + SCHEINE_JE_SEITE)}
-            />
-          </div>
+          <Nachladen
+            geladen={scheine.length}
+            grenze={grenze}
+            einheit="Scheine"
+            laeuft={loading}
+            onMehr={() => setGrenze((n) => n + SCHEINE_JE_SEITE)}
+          />
         )}
       </Card>
       </>)}

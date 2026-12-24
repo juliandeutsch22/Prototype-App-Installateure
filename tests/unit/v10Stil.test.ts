@@ -176,7 +176,8 @@ describe('V10 Nachrichten', () => {
 
   it('Liste: gemeinsames Suchmuster, Filter als Texttabs, Ungelesen als Zahl im Akzent ohne Fläche', () => {
     const p = quelle('src/features/nachrichten/Postfach.tsx');
-    expect(p).toContain('<label className="suche chat-suche">');
+    // Seit Paket 9 der gemeinsame Baustein statt eigener Klassen (`suchfeldWaechter.test.ts`).
+    expect(p).toContain('<Suchfeld id="nachrichten-suche"');
     expect(p).toContain('className="segment chat-filter"');
     expect(p).not.toContain('className="chat-chip"');
     const z = regel('.postfach-zahl');

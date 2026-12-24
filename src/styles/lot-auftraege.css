@@ -36,7 +36,12 @@
     jede andere Angabe, weil der Link seine 44 px als Zeilenhöhe trug. Gilt
     in beiden Spalten — auch „· Zur Kundenakte“ der Baustelle.
   */
-  :is(.akten-kontext .akten-angaben, .beleg-kontext .beleg-angaben) dd .link { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; }
+  /*
+    AUCH IN DER HAUPTSPALTE (Paket 9, D2-A6): der Kunde im Eingang, die
+    Herkunft der Baustelle, die Anschrift der Liegenschaft standen mit 48 px
+    neben Werten von 22 bis 24 px — die Angabe daneben hing 13 px tiefer.
+  */
+  :is(.akten-angaben, .beleg-angaben) dd :is(.link, .link-kontakt) { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; vertical-align: top; }
   /* Der Änderungsverlauf in der Spalte: in der Schrift der Angaben, eine halbe Zelle unter dem Verlauf, ohne Luft danach. */
   .beleg-kontext .weiteres { margin: 0.75rem 0 0; }
   .beleg-kontext .weiteres-kopf { font-size: var(--groesse-begleit); line-height: 1.25rem; }

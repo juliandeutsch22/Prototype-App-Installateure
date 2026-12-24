@@ -76,6 +76,8 @@
   .blatt-griff-strich { width: 2.5rem; height: 4px; margin: 0 auto; border-radius: 999px; background: var(--border-strong); }
   /* `overscroll-behavior: contain`: am Ende der Liste geht das Wischen nicht an die Seite dahinter weiter. */
   .blatt-inhalt { min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; max-height: 70vh; }
+  /* Unter einem Titel dieselbe Luft wie im Fenster (`.fenster-inhalt`, Paket 9, D1-A3): das erste Feld klebte an der Linie. „Mehr“ hat keinen Titel und bleibt, wie es ist. */
+  .fenster-kopf + .blatt-inhalt { padding-top: 1rem; }
   /*
     AB DEM TABLET STEHT DAS FENSTER RECHTS, die Übersicht bleibt links
     sichtbar (Regel 8). Am Handy ist dasselbe Fenster ein Blatt von unten.
@@ -184,7 +186,13 @@
   .leer { padding: 1.25rem 1rem; color: var(--text-muted); font-size: var(--groesse-inhalt); }
 
   /* ── Arbeitszeile und Sammelleiste (Arbeitslisten) ────────────────────── */
-  .arbeitszeile { display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.5rem 1rem 0.5rem 0.5rem; border-top: 1px solid var(--border); background: transparent; }
+  /*
+    AUF DER FLUCHT DES BLATTS (Paket 9, V-2, D3-11): das Kästchen steht mittig
+    in 44 px Tastfläche, 12 px vom Rand der Fläche — mit 12 px Polster beginnt
+    es ab dem Tablet bei 24 px wie Titel und Zeilen (vorher 20). Rechts endet
+    der Schritt auf derselben Flucht (vorher 16 px). Am Handy unten.
+  */
+  .arbeitszeile { display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.5rem var(--blatt-rand) 0.5rem 0.75rem; border-top: 1px solid var(--border); background: transparent; }
   .arbeitszeile-ohne-wahl { width: 2.75rem; flex: none; }
   .arbeitszeile-wahl { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex: none; cursor: pointer; }
   .arbeitszeile-inhalt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0; background: none; border: 0; text-align: left; color: inherit; cursor: pointer; }
@@ -400,7 +408,7 @@
   .navi-suche:hover { color: #ffffff; }
   @media (min-width: 1200px) { .navi-suche { justify-content: space-between; font-size: var(--groesse-inhalt); } }
   .navi-taste { display: none; }
-  @media (min-width: 1200px) { .navi-taste { display: inline; font-size: var(--groesse-klein); border: 1px solid var(--navi-linie); border-radius: 4px; padding: 0 0.375rem; } }
+  @media (min-width: 1200px) { .navi-taste { display: inline; font-size: var(--groesse-klein); border: 1px solid var(--navi-linie); border-radius: var(--radius-zeichen); padding: 0 0.375rem; } }
 
   .navi-gruppe { display: none; }
   @media (min-width: 1200px) { .navi-gruppe { display: block; margin: 0.875rem 0.625rem 0.25rem; font-size: var(--groesse-klein); font-weight: var(--gewicht-titel); color: var(--navi-gruppe); } }
@@ -637,6 +645,15 @@
   @media (min-width: 760px) {
     .listenleiste { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
     .listenleiste-werkzeug { flex: 0 1 30rem; margin-left: auto; justify-content: flex-end; }
+    /*
+      BRICHT DIE LEISTE UM, NIMMT DIE SUCHE DIE GANZE ZEILE (Paket 9, D2-A13).
+      Am Tablet stand sie rechtsbündig in der zweiten Zeile, links 144 px
+      Loch. Beide dürfen wachsen, die Reiter hunderttausendmal so stark: stehen
+      sie in einer Zeile, geht der Rest an die Reiter und die Suche bleibt
+      30 rem; steht die Suche allein, füllt sie ihre Zeile.
+    */
+    .listenleiste-reiter { flex: 100000 1 auto; display: flex; flex-direction: column; align-items: flex-start; }
+    .listenleiste-reiter + .listenleiste-werkzeug { flex: 1 1 30rem; }
   }
   .listenleiste-reiter { min-width: 0; }
   /*
@@ -646,12 +663,13 @@
   .listenleiste-reiter .segment { grid-auto-columns: auto; }
   .listenleiste-werkzeug { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; min-width: 0; }
   .listenleiste-zusatz { flex: none; max-width: 100%; }
-  .listenleiste-suche { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); }
+  /* Das Suchfeld (`Suchfeld`): dieselbe Gestalt überall, die Breite gibt der Ort. */
+  .listenleiste-werkzeug > .listenleiste-suche { flex: 1 1 14rem; }
+  .listenleiste-suche { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); cursor: text; }
   /* Im Fokus färbt sich nur der Rand (E75) — wie bei jedem Feld, ohne zweite Linie. */
   .listenleiste-suche:focus-within { border-color: var(--brand-fixed); }
   /* Ein langer Hinweis endet am Handy mit „…“ statt mitten im Wort abgeschnitten („Kunde, Baustelle oder Mona“, 09.11.2026). */
   .listenleiste-suche input { flex: 1; min-width: 0; padding: 0.5rem 0; border: 0; background: transparent; color: var(--text); font-size: var(--groesse-feld); text-overflow: ellipsis; }
-  .listenleiste-suche input::placeholder { color: var(--text-placeholder); }
   /* Der Rahmen um Lupe und Feld zeigt den Fokus; das Eingabefeld darin trägt keinen eigenen. */
   .listenleiste-suche input:focus-visible { outline: none; }
   /*

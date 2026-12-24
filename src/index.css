@@ -136,6 +136,15 @@
   --radius: 0.75rem;
   --radius-lg: 1rem;
   --radius-pill: 999px;
+  /*
+    KLEINES ZEICHEN (Paket 9, V-B7): was zu klein für einen Rollenradius ist —
+    Kästchen, Monatsbalken, Tastenhinweis, Zähler im Kalendertag. Vorher
+    standen dafür 3, 4 und 5 px nebeneinander.
+    STRICH: die Tagesstriche der Mitarbeiterübersicht samt Legende. Am Handy
+    sind sie 9 px breit; mit 4 px wurden sie zur Kapsel (angesehen).
+  */
+  --radius-zeichen: 0.25rem;
+  --radius-strich: 2px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 7px 20px -6px #0f45522e;
@@ -366,6 +375,17 @@ input,
 select,
 textarea {
   font-size: var(--groesse-feld);
+}
+
+/*
+ * DER PLATZHALTER HAT EINE FARBE (Paket 9, V-6), nicht je Feld eine Regel:
+ * wer sie vergaß, bekam das Grau aus Tailwinds Grundstil — 2,5 : 1 in der
+ * Personensuche der Mitarbeiterübersicht und im Suchfenster. Jetzt trägt
+ * jedes Feld mindestens 4,5 : 1 (`lotGrundwerte.test.ts`), hell und dunkel.
+ */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-placeholder);
 }
 
 /*
@@ -618,7 +638,7 @@ select:not([multiple]):not([size]) {
     width: 1.25rem;
     height: 1.25rem;
     border: 2px solid var(--border-strong);
-    border-radius: 0.3125rem;
+    border-radius: var(--radius-zeichen);
     background-color: var(--surface);
     background-position: center;
     background-repeat: no-repeat;
@@ -1069,9 +1089,21 @@ textarea {
     Auch der Leerzustand mit Zeichnung (E98, 18.11.2026): er steht mittig
     mit eigenem Polster von 8 px am Handy — in einer bündigen Karte begann
     „Rechnungen entstehen aus Baustellen …“ damit 4 px links vom Titel.
+    Wo immer er in der Karte steht (Paket 9): „Deine erste Wartung.“ steckt
+    in einem Rahmen und fiel durch die Regel.
   */
-  .karte-buendig > :is(.leer-satz, .lade-liste, .hinweiszeile, .lot-erstnutzung),
+  .karte-buendig > :is(.leer-satz, .lade-liste, .hinweiszeile),
+  .karte-buendig .lot-erstnutzung,
   .karte-buendig > .border-t > :is(.leer-satz, .lade-liste, .hinweiszeile) { padding-inline: var(--blatt-rand); }
+  /*
+    Auch der knappe Satz in einer Gruppe (`.leer`: „Kein offener Entwurf.“,
+    Paket 9, V-1): er steht in einem Abschnitt der Liste, nicht direkt in der
+    Karte, und begann ab dem Tablet 8 px vor Titel und Zeilen. Ebenso
+    „Weitere … laden“ (`Nachladen`, D2-A5): der Baustein trägt den Rand des
+    Blatts selbst, sonst setzt ihn jede Liste anders — oder gar nicht.
+  */
+  .karte-buendig .leer { padding-inline: var(--blatt-rand); }
+  .karte-buendig .nachladen { margin-inline: var(--blatt-rand); padding-bottom: 0.75rem; }
   /*
     KARTE, ZEILE UND UMSCHALTER LASSEN DAS RASTER DURCH (E32, 31.10.2026).
     Als deckende Fläche legten sie Kästen auf das Zeichenblatt, deren Kanten
@@ -1151,8 +1183,12 @@ textarea {
     trug seine 48-px-Tastfläche als Zeilenhöhe, und der Titel einer Karte mit
     Verweis stand 11 px tiefer als der einer Karte ohne. Polster und
     Gegenrand behalten die Tastfläche.
+    NUR TEXTVERWEISE (Paket 9, D2-A1): ein Link in Knopfgestalt („Handwerks-
+    schein schreiben“) hat eine sichtbare Fläche. Der Gegenrand zog sie an
+    Handy und Tablet, wo sie unter den Titel umbricht, 10 px über ihn; dort
+    wächst der Kopf jetzt um die Zeile.
   */
-  .karte-kopf > div > a { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }
+  .karte-kopf > div > a:not(.lot-knopf) { min-height: 0; padding-block: 0.875rem; margin-block: -0.875rem; }
   /*
     EIN SYMBOLKNOPF BLEIBT NEBEN DEM TITEL (E76, 10.11.2026): ist die Aktion
     ein Kreis oder ein Symbol, bricht der Titel um, nicht der Knopf. Mit
@@ -1183,6 +1219,13 @@ textarea {
   .zeile-text { flex: 1; min-width: 0; }
   .zeile-titel { font-size: var(--groesse-inhalt); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .zeile-meta { font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /*
+    EIN SATZ IN DER BEGLEITZEILE STEHT IN IHREM TAKT (Paket 9, V-B1, E-V1):
+    trägt er dieselbe Schriftstufe noch einmal als Klasse, brächte die ihre
+    eigene Zeilenhöhe mit — bei den Modulen stand „Betrifft: …“ mit 18 px
+    unter der Beschreibung mit 24.
+  */
+  .zeile-meta .text-meta { line-height: inherit; }
   /* Beträge, Stunden, Mengen in Mono (Planlinie B12): gleich breite Ziffern fluchten untereinander. */
   .zeile-wert { font-size: var(--groesse-inhalt); font-weight: 400; font-family: var(--schrift-mono); white-space: nowrap; text-align: right; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
   /* Die Beschriftung unter dem Wert ist ein Wort, keine Messung: Textschrift wie bei den Beträgen (V10, 14.11.2026; vorher erbte sie Mono). */
@@ -1399,7 +1442,6 @@ textarea {
   .schritt-jetzt i { height: 3px; margin-top: 0.5625rem; background: var(--accent-deep); }
   .schritt-jetzt i::after { content: ''; position: absolute; left: 0; top: -0.5rem; width: 6px; height: 10px; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
   .schritt-jetzt { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
-  .suche { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); font-size: var(--groesse-inhalt); flex: 1; }
   /* Ansichten und Filter tragen dieselbe ruhige Unterstreichung wie die Register. */
   .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75rem; border-bottom: 1px solid var(--border); background: transparent; }
   /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */
@@ -1423,6 +1465,22 @@ textarea {
   /* Der Tabellenkopf als Stückliste (Planlinie B6) steht in lot-planlinie.css (E30). */
   .tabelle td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .tabelle tr:last-child td { border-bottom: 0; }
+  /*
+    IM BLATT BEGINNT DIE ERSTE SPALTE AUF DER FLUCHT DES TITELS und die letzte
+    endet auf der Flucht der Beträge darüber (Paket 9, V-B10): das Polster
+    trägt schon der Körper des Blatts; mit dem der Zelle dazu stand der Text
+    16 px hinter dem Titel und hinter den eigenen Linien. Nur Blätter — im
+    Rechnungsfenster hat die Stückliste ihre Spaltenabstände.
+  */
+  .inhalt .karte-koerper .tabelle :is(th, td):first-child { padding-left: 0; }
+  .inhalt .karte-koerper .tabelle :is(th, td):last-child { padding-right: 0; }
+  /*
+    KEINE LINIE UNTER DER LETZTEN ZEILE EINER AKTE (Paket 9, D2-A14): sie
+    trennt nichts mehr. Folgt etwas unter der Liste („Weitere Baustellen
+    laden“, der Satz an der Grenze), bleibt sie — dort trennt sie. Die Zeile
+    behält ihre Höhe, das Blatt seinen Takt.
+  */
+  :is(.akten-belege, .akten-baustellen):last-child > li:last-child > :is(.akten-belegzeile, .akten-baustellenzeile) { border-bottom-color: transparent; }
   .tabelle .r { text-align: right; }
   .tabelle-eng th, .tabelle-eng td { padding: 0.5rem 0.3125rem; }
   .spalte { display: flex; flex-direction: column; gap: 1rem; }

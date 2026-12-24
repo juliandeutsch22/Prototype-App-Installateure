@@ -44,7 +44,14 @@ export function useReiterImBild<T extends HTMLElement>(gewaehlt: unknown) {
     merken();
     el.addEventListener('scroll', merken, { passive: true });
     window.addEventListener('resize', merken);
+    /*
+      NOCH EINMAL, WENN DIE SCHRIFT DA IST (24.12.2026). Bis dahin steht eine
+      breitere Ersatzschrift; kam DM Sans danach, hatten alle Reiter Platz,
+      und die Leiste blendete trotzdem aus, als ginge es weiter.
+    */
+    document.fonts?.addEventListener?.('loadingdone', merken);
     return () => {
+      document.fonts?.removeEventListener?.('loadingdone', merken);
       el.removeEventListener('scroll', merken);
       window.removeEventListener('resize', merken);
     };

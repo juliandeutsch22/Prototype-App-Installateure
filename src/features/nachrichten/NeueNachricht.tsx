@@ -6,6 +6,7 @@ import BottomSheet from '@/components/BottomSheet';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import { InputField } from '@/components/Field';
+import { Suchfeld } from '@/components/LotBausteine';
 import { ErrorState, SkeletonList } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
@@ -102,18 +103,7 @@ export default function NeueNachricht({
       )}
       {open && !benennen && (
         <div className="neu-bogen">
-          <label className="suche chat-suche">
-            <Icon name="lupe" size={20} aria-hidden="true" />
-            <span className="sr-only">An</span>
-            <input
-              id="neu-suche"
-              type="search"
-              value={suche}
-              onChange={(e) => setSuche(e.target.value)}
-              placeholder={direktAn ? 'An: Name oder Baustelle' : 'Baustelle suchen'}
-              autoComplete="off"
-            />
-          </label>
+          <Suchfeld id="neu-suche" name="An" platzhalter={direktAn ? 'An: Name oder Baustelle' : 'Baustelle suchen'} wert={suche} onChange={setSuche} />
           {direktAn && (
             <div className="chat-chips">
               <button

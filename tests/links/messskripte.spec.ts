@@ -23,7 +23,7 @@ const ruhig = async (page: import('@playwright/test').Page) => {
 };
 
 for (const [pfad, waehler, durch] of [
-  ['/nachrichten', '.chat-suche input', 'label'],
+  ['/nachrichten', '.listenleiste-suche input', 'label'],
   ['/accounting', 'button.ue-person', 'zeile'],
 ] as const) {
   test(`Tastfläche: ${waehler} auf ${pfad} gilt als gedeckt (${durch})`, async ({ page }) => {

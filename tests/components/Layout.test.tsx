@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import type { AppUser, Company } from '@/types';
@@ -412,7 +412,7 @@ describe('Strg + K (Linie „Lot“)', () => {
     await screen.findAllByText('Perl Installationen');
     expect(screen.queryByRole('dialog', { name: 'Suchen oder springen' })).toBeNull();
     await userEvent.keyboard('{Control>}k{/Control}');
-    expect(screen.getByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
   });
 
   it('nicht hinter einem offenen Fenster — dort gehört die Taste ihm (17 J)', async () => {
@@ -428,7 +428,7 @@ describe('Strg + K (Linie „Lot“)', () => {
     // Ist es zu, geht es wieder.
     rueckfrage.remove();
     await userEvent.keyboard('{Control>}k{/Control}');
-    expect(screen.getByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
   });
 
   it('Gegenprobe: ein K allein öffnet nichts', async () => {
@@ -444,7 +444,16 @@ describe('Strg + K (Linie „Lot“)', () => {
     const knoepfe = screen.getAllByRole('button', { name: /^Suchen/ });
     expect(knoepfe).toHaveLength(2);
     await userEvent.click(knoepfe[1]);
-    expect(screen.getByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
+  });
+
+  it('ist es geholt, steht das Feld im selben Zug offen — sonst ginge am iPhone die Tastatur nicht auf', async () => {
+    zeige();
+    await screen.findAllByText('Perl Installationen');
+    await act(async () => { await import('@/app/Suchfenster'); });
+    // Ohne Warten: `fireEvent` kehrt zurück, bevor ein weiterer Schritt laufen könnte.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Suchen/ })[1]);
+    expect(screen.getByRole('combobox', { name: 'Suchen oder springen' })).toHaveFocus();
   });
 });
 

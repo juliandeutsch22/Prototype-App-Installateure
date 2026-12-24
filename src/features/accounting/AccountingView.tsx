@@ -43,7 +43,7 @@ import PageHeader from '@/components/PageHeader';
 import Metric, { MetricRow } from '@/components/Metric';
 import RowMenu from '@/components/RowMenu';
 import BottomSheet from '@/components/BottomSheet';
-import { Segmente } from '@/components/LotBausteine';
+import { Segmente, Suchfeld } from '@/components/LotBausteine';
 import ExportDialog from './ExportDialog';
 import ImDienst from './ImDienst';
 import ProjectSummary from './ProjectSummary';
@@ -1179,15 +1179,7 @@ export default function AccountingView() {
           </div>
           <div className="ue-steuerung-rechts">
             {!imSupport && (
-              <input
-                id="accsuche"
-                className="ue-suche"
-                type="search"
-                placeholder="Person suchen"
-                aria-label="Person suchen"
-                value={suche}
-                onChange={(e) => setSuche(e.target.value)}
-              />
+              <Suchfeld id="accsuche" className="ue-suche" name="Person suchen" platzhalter="Person suchen" wert={suche} onChange={setSuche} />
             )}
             {!imSupport && (
               <Segmente

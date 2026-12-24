@@ -72,6 +72,59 @@ export function Segmente<T extends string>({
 }
 
 /**
+ * DAS SUCHFELD — eine Gestalt für jede Suche auf einer Seite (Paket 9, V-5,
+ * V-B4, D4-B5): Lupe, Feld, ein Rahmen. Vorher gab es vier Formen: in der
+ * Listenleiste, in den Nachrichten (Rahmen als `label`), in der
+ * Mitarbeiterübersicht (ohne Lupe, Platzhalter 2,5 : 1) und in den
+ * Einstellungen (Formularfeld mit Beschriftung darüber).
+ *
+ * DER RAHMEN IST DAS `label`. Das Feld selbst ist 40 px hoch; als `div`
+ * nahmen Lupe und Rand den Tipp nicht an. So trifft jeder Punkt der 44 px.
+ *
+ * Sichtbar sagt der Platzhalter, wonach gesucht wird; `name` ist der Name
+ * für die Vorlesehilfe.
+ *
+ * NICHT GEMEINT sind Felder, die eine Baustelle, einen Kunden, eine Person
+ * oder einen Artikel in ein Formular WÄHLEN: das sind Formularfelder mit
+ * Beschriftung und Trefferliste (`suchfeldWaechter.test.ts` nennt sie).
+ *
+ * Steht hier bei der Listenleiste, nicht in eigener Datei: für 0,3 KB lüde
+ * sonst jede Listenansicht eine Datei mehr (Leistungsbudget).
+ */
+export function Suchfeld({
+  id,
+  wert,
+  onChange,
+  platzhalter,
+  name = 'Suche',
+  className = '',
+}: {
+  id: string;
+  wert: string;
+  onChange: (wert: string) => void;
+  platzhalter: string;
+  /** Der Name für die Vorlesehilfe; ohne Angabe „Suche“. */
+  name?: string;
+  /** Nur Breite und Lage; die Gestalt kommt von hier. */
+  className?: string;
+}) {
+  return (
+    <label className={`listenleiste-suche ${className}`.trim()}>
+      <Icon name="lupe" size={18} aria-hidden="true" />
+      <input
+        id={id}
+        type="search"
+        {...TASTATUR.suche}
+        aria-label={name}
+        placeholder={platzhalter}
+        value={wert}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
+/**
  * DIE LISTENLEISTE (Design-Entwurf, Punkt 2): Reiter links, Suche rechts,
  * Zusatzfilter daneben — auf jeder Listenseite gleich. Vorher baute jede
  * Seite ihre eigene Anordnung: die Suche mal links, mal rechts, mit
@@ -106,20 +159,7 @@ export function Listenleiste({
       {(suche || zusatz) && (
         <div className="listenleiste-werkzeug">
           {zusatz && <div className="listenleiste-zusatz">{zusatz}</div>}
-          {suche && (
-            <div className="listenleiste-suche">
-              <Icon name="lupe" size={18} aria-hidden="true" />
-              <input
-                id={suche.id}
-                type="search"
-                {...TASTATUR.suche}
-                aria-label={suche.name ?? 'Suche'}
-                placeholder={suche.platzhalter}
-                value={suche.wert}
-                onChange={(e) => suche.onChange(e.target.value)}
-              />
-            </div>
-          )}
+          {suche && <Suchfeld {...suche} />}
         </div>
       )}
     </div>

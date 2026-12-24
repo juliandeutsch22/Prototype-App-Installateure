@@ -125,6 +125,7 @@ export default {
         lg: 'var(--radius-lg)',
         xl: 'var(--radius-lg)',
         pill: 'var(--radius-pill)',
+        zeichen: 'var(--radius-zeichen)',
       },
       boxShadow: {
         sm: 'var(--shadow-sm)',
