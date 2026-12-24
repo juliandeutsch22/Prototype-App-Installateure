@@ -3411,7 +3411,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "beschriftung",
   "text": "Grund (erscheint in der Liste)",
   "ziel": "InputField"
@@ -3423,7 +3423,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "beschriftung",
   "text": "Grund des Stornos (erscheint in der Liste)",
   "ziel": "InputField"
@@ -3671,25 +3671,25 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornieren nicht möglich|Rechnung stornieren?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornieren und neu ausstellen?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Storno aufheben?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornorechnung ausstellen?",
   "ziel": "ConfirmDialog"

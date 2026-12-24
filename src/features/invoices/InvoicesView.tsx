@@ -14,8 +14,6 @@ import {
   rechnungAusstellen,
   listInvoicesForProject,
   updateInvoiceStatus,
-  cancelInvoice,
-  reactivateInvoice,
   stornorechnungAusstellen,
   schlussrechnungenOhneAbzug,
   type SchlussOhneAbzug,
@@ -85,7 +83,7 @@ import {
 } from './assemble';
 import {
   abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
-  schlussNachStorno, stornoText, teilrechnungenText,
+  schlussNachStorno, teilrechnungenText,
 } from './vorrechnungen';
 import { scheinAbgleich } from './scheinAbgleich';
 import { einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau } from './pauschale';
@@ -112,6 +110,7 @@ import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
 import BuchhaltungsExport from './BuchhaltungsExport';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
+import StornoFenster from './StornoFenster';
 import ZahlungFenster from './ZahlungFenster';
 import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
 import { mitBeleg } from './mitBeleg';
@@ -151,7 +150,6 @@ import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
 import { praefixeVon } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
-import ConfirmDialog from '@/components/ConfirmDialog';
 import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { Listenleiste, Segmente, WeitereAngaben } from '@/components/LotBausteine';
@@ -5632,123 +5630,26 @@ export default function InvoicesView() {
         />
       )}
 
-      <ConfirmDialog
-        open={!!aufheben}
-        title="Storno aufheben?"
-        message={
-          aufheben
-            ? `${aufheben.invoiceNumber} gilt danach wieder, und ihre Stunden und ihr Material sind wieder verrechnet. Das geht nur heute, am Tag des Stornos.`
-            : ''
-        }
-        confirmLabel="Storno aufheben"
-        confirmTone="primary"
-        onCancel={() => setAufheben(null)}
-        onConfirm={async () => {
-          const inv = aufheben;
-          setAufheben(null);
-          if (!inv) return;
-          try {
-            await reactivateInvoice(inv);
-            toast.success('Storno aufgehoben');
-          } catch (err) {
-            toast.error(grundAus(err, 'Der Storno konnte nicht aufgehoben werden.'));
-          }
-        }}
+      <StornoFenster
+        aufheben={aufheben}
+        setAufheben={setAufheben}
+        stornoBeleg={stornoBeleg}
+        setStornoBeleg={setStornoBeleg}
+        stornorechnungDrucken={stornorechnungDrucken}
+        toCancel={toCancel}
+        setToCancel={setToCancel}
+        cancelNote={cancelNote}
+        setCancelNote={setCancelNote}
+        stornoFolge={stornoFolge}
+        stornoAbgezogen={stornoAbgezogen}
+        stornoPrueftNoch={stornoPrueftNoch}
+        setStundenStand={setStundenStand}
+        ersetzenFrage={ersetzenFrage}
+        setErsetzenFrage={setErsetzenFrage}
+        ersetzenGrund={ersetzenGrund}
+        setErsetzenGrund={setErsetzenGrund}
+        ersetzenVorbereiten={ersetzenVorbereiten}
       />
-
-      <ConfirmDialog
-        open={!!stornoBeleg}
-        title="Stornorechnung ausstellen?"
-        message={
-          stornoBeleg
-            ? `Sie bekommt die nächste Nummer aus dem Rechnungskreis und das heutige Datum. Danach lässt sich der Storno von ${stornoBeleg.invoiceNumber} nicht mehr aufheben.`
-            : ''
-        }
-        confirmLabel="Ausstellen"
-        confirmTone="primary"
-        onCancel={() => setStornoBeleg(null)}
-        onConfirm={async () => {
-          if (!stornoBeleg) return;
-          await stornorechnungDrucken(stornoBeleg);
-          setStornoBeleg(null);
-        }}
-      />
-
-      <ConfirmDialog
-        open={!!toCancel}
-        title={stornoAbgezogen ? 'Stornieren nicht möglich' : 'Rechnung stornieren?'}
-        message={toCancel && !stornoAbgezogen ? stornoText(toCancel) : ''}
-        confirmLabel="Stornieren"
-        /*
-          GESPERRT, SOLANGE EINE SCHLUSSRECHNUNG SIE ABZIEHT (Testbericht
-          Runde 7, R7-G2): der Knopf war aktiv, erst die Datenbank wies ab.
-          Bis die Rechnungen der Baustelle da sind, ebenso — sonst ginge der
-          Klick schneller als die Prüfung.
-        */
-        gesperrt={stornoAbgezogen || stornoPrueftNoch}
-        onCancel={() => setToCancel(null)}
-        onConfirm={async () => {
-          if (toCancel) {
-            /*
-              OHNE GRUND KEIN STORNO (Testbericht 30.09.2026, H4). Hier stand
-              ein Ersatztext, „Storno ohne Angabe" — er beantwortet bei einer
-              Prüfung nicht, warum der Umsatz fehlt. Die Datenbank verlangt
-              den Grund ebenso; der Dialog bleibt mit der Meldung offen.
-            */
-            if (!cancelNote.trim()) {
-              throw new Error('Bitte einen Grund angeben — er steht in der Liste, im Ausgangsbuch und im Buchungsstapel.');
-            }
-            await cancelInvoice(toCancel, cancelNote.trim());
-            toast.success('Rechnung storniert');
-            // Der Storno gibt die Stunden wieder frei.
-            setStundenStand((n) => n + 1);
-          }
-          setToCancel(null);
-        }}
-      >
-        {toCancel && stornoFolge?.fuer === toCancel.id && ('fehler' in stornoFolge || stornoFolge.folge) && (
-          <div className="mb-3">
-            <Hinweiszeile stufe="warn">
-              <p>
-                {'fehler' in stornoFolge
-                  ? 'Ob eine Schlussrechnung dieser Baustelle diese Rechnung abzieht oder berücksichtigt, ließ sich nicht prüfen. Bitte vor dem Storno die Rechnungen der Baustelle ansehen.'
-                  : stornoFolge.folge?.abgezogen
-                    ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} zieht ${toCancel.invoiceNumber} ab. Solange der Abzug gilt, lässt sich ${toCancel.invoiceNumber} nicht stornieren — sonst fehlte der Betrag in der Forderung. Zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren, dann diese, und die Schlussrechnung neu ausstellen.`
-                    : stornoFolge.folge
-                      ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} rechnet nur ab, was nach dieser Teilrechnung kam. Nach dem Storno sind deren Stunden und Scheine wieder offen und gehen auf eine eigene Rechnung — eine zweite Schlussrechnung gibt es nicht. Material, das hier aus dem Lager übernommen wurde, gilt durch den Zeitraum von ${stornoFolge.folge.schluss.invoiceNumber} als abgerechnet und wird nicht mehr vorgeschlagen. Soll alles auf eine Schlussrechnung, zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren.`
-                      : ''}
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {!stornoAbgezogen && (
-          <InputField id="cancelnote" label="Grund (erscheint in der Liste)" required pflicht value={cancelNote}
-            onChange={(e) => setCancelNote(e.target.value)} placeholder="z. B. Falscher Kunde" />
-        )}
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={!!ersetzenFrage}
-        title="Stornieren und neu ausstellen?"
-        message={ersetzenFrage
-          ? `Die neue Rechnung kommt mit allem aus ${ersetzenFrage.invoiceNumber} vorbelegt — Positionen, Rabatt, Zeitraum und Konditionen lassen sich davor ändern. ${ersetzenFrage.invoiceNumber} wird erst storniert, wenn die neue ausgestellt wird.`
-          : ''}
-        confirmLabel="Neue Rechnung vorbereiten"
-        onCancel={() => setErsetzenFrage(null)}
-        onConfirm={async () => {
-          if (!ersetzenFrage) return;
-          // Ohne Grund kein Storno (H4) — auch nicht in einem Zug.
-          if (!ersetzenGrund.trim()) {
-            throw new Error('Bitte einen Grund angeben — er steht in der Liste, im Ausgangsbuch und im Buchungsstapel.');
-          }
-          const alt = ersetzenFrage;
-          setErsetzenFrage(null);
-          await ersetzenVorbereiten(alt, ersetzenGrund.trim());
-        }}
-      >
-        <InputField id="ersetzengrund" label="Grund des Stornos (erscheint in der Liste)" required pflicht value={ersetzenGrund}
-          onChange={(e) => setErsetzenGrund(e.target.value)} placeholder="z. B. Falscher Stundensatz" />
-      </ConfirmDialog>
 
       {/*
         DAS SEITENFENSTER ZEIGT DEN STAND VON JETZT, nicht den vom Antippen:
