@@ -29,6 +29,8 @@ import { ZWEI_FAKTOR_ROLLEN } from '@/lib/auth/kern';
 import { AUFRUF_ABGEWIESEN } from '@/lib/abweisung';
 import { benutzerSpurenLoeschen } from '@/lib/speicher';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
+import { einsatzVorrat, einsatzVorratLoeschen } from '@/lib/einsatzVorratLaden';
+import { istAussendienst } from '@/lib/permissions';
 import { getCompany } from '@/lib/db/company';
 import { applyBranding } from '@/lib/tenant';
 import { mitFrist, mitFristOder } from '@/lib/frist';
@@ -710,6 +712,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     zwischenspeicherFuer(wirksam?.uid ?? null, wirksam?.companyId ?? null);
   }, [wirksam?.uid, wirksam?.companyId]);
+
+  /*
+    DIE EINSÄTZE AM GERÄT GEHÖREN GENAU EINEM MONTEUR (P-8). Hier laufen alle
+    Fälle zusammen, in denen sie gehen müssen: niemand (mehr) angemeldet, ein
+    anderes Konto oder ein anderer Betrieb, die Rolle ist nicht mehr Monteur —
+    und beim Start, was älter als heute ist.
+  */
+  const monteurUid = wirksam && istAussendienst(wirksam.role) ? wirksam.uid : null;
+  useEffect(() => {
+    if (loading) return;
+    if (!monteurUid || !wirksam) einsatzVorratLoeschen();
+    else void einsatzVorrat().then((v) => v?.vorratAufraeumen({ uid: monteurUid, companyId: wirksam.companyId }));
+    // Nach Konto, Betrieb und Rolle, nicht nach dem Objekt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, monteurUid, wirksam?.companyId]);
 
   return (
     <AuthContext.Provider

@@ -4,6 +4,7 @@ import { ibanFehler } from '@shared/iban';
 import { firmenbuchFehlt } from '@/lib/firmenbuch';
 import type {
   AppUser,
+  Assignment,
   Company,
   Betriebsurlaub,
   EinkaufPosten,
@@ -29,6 +30,7 @@ import {
   baustellenOhneEinsatz,
 } from '@/lib/db/assignments';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
+import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
 import { listOpenOrders, listOwnOpenOrders } from '@/lib/db/materialOrders';
 import { listLagerPosten } from '@/lib/db/einkauf';
 import { materialdeckung } from '@/lib/db/materialdeckung';
@@ -157,6 +159,8 @@ export interface StartDaten {
   nachtraege?: OffenerNachtrag[];
   eigeneOrders?: MaterialOrder[];
   heuteEigene?: EinsatzZeile[];
+  /** Ohne Netz kommen die Einsätze aus dem Vorrat am Gerät — mit dem Stand von damals (P-8). */
+  standOhneNetz?: string;
   /** Vorlage für „Wie zuletzt buchen“. */
   letzteBuchung?: LetzteBuchung | null;
   saldo?: SaldoResult | null;
@@ -354,6 +358,48 @@ export async function nachrichtenStart(k: Kontext, a: { meldungen: boolean }): P
 
 // ──────────────────────────────────────────────────────────── persönlich ──
 
+/** Die Einsätze eines Tages mit Baustelle und Rüstliste — frisch geladen oder gemerkt. */
+function einsatzZeilen(
+  einsaetze: Assignment[],
+  projekte: Project[],
+  listen: Pick<EinsatzMaterial, 'projectNumber' | 'positionen' | 'geladen'>[],
+): EinsatzZeile[] {
+  return einsaetze
+    .map((a) => {
+      const pr = projekte.find((x) => x.projectNumber === a.projectNumber);
+      const liste = listen.find((l) => l.projectNumber === a.projectNumber);
+      return {
+        id: a.id,
+        date: a.date,
+        projectNumber: a.projectNumber,
+        projectId: pr?.id,
+        customerName: pr ? baustellenTitel(pr) : `Baustelle ${a.projectNumber}`,
+        address: pr?.address,
+        contactName: pr?.contactName,
+        contactPhone: pr?.contactPhone,
+        asHelper: !!a.asHelper,
+        comment: a.comment,
+        zeit: einsatzZeit(a),
+        von: a.zeitVon?.slice(0, 5),
+        bis: a.zeitBis?.slice(0, 5),
+        material: liste?.positionen,
+        geladen: liste?.geladen ?? {},
+      };
+    })
+    // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
+    .sort(nachBeginn);
+}
+
+/**
+ * Kam „Deine Tage und Einsätze“ mangels Netz nicht: die Einsätze von heute aus
+ * dem Vorrat am Gerät (P-8), sonst nichts.
+ */
+export async function einsaetzeOhneNetz({ user, heute }: Kontext, fehler: unknown): Promise<Partial<StartDaten>> {
+  const tag = (await (await einsatzVorrat())?.gemerkteTage(user, fehler))?.find((t) => t.tag === heute);
+  if (!tag?.einsaetze.length) return {};
+  return { heuteEigene: einsatzZeilen(tag.einsaetze, tag.projekte, tag.listen), standOhneNetz: tag.text };
+}
+
 export async function persoenlich(
   k: Kontext,
   was: { material: boolean; scheine: boolean; kennzahlen: boolean; jugendschutz?: boolean },
@@ -368,6 +414,8 @@ export async function persoenlich(
     listOwnEntriesSince(user.companyId, user.uid, ab),
     listUpcomingAssignments(user.companyId, user.uid, heute, 20),
   ]);
+  // Für die Arbeit ohne Netz ans Gerät — nebenbei, die Seite wartet nicht darauf (P-8).
+  void einsatzVorrat().then((v) => v?.einsaetzeMerken(user, einsaetze, was.material));
 
   /*
     DIE TEILE DANACH LAUFEN GLEICHZEITIG (Analyse 09.10.2026, Maßnahme 7).
@@ -418,30 +466,7 @@ export async function persoenlich(
         listProjectsByNumbers(user.companyId, heutige.map((a) => a.projectNumber)),
         was.material ? still(() => listEinsatzMaterialForDate(user.companyId, heute), []) : Promise.resolve([]),
       ]);
-      out.heuteEigene = heutige
-        .map((a) => {
-          const pr = projekte.find((x) => x.projectNumber === a.projectNumber);
-          const liste = listen.find((l) => l.projectNumber === a.projectNumber);
-          return {
-            id: a.id,
-            date: a.date,
-            projectNumber: a.projectNumber,
-            projectId: pr?.id,
-            customerName: pr ? baustellenTitel(pr) : `Baustelle ${a.projectNumber}`,
-            address: pr?.address,
-            contactName: pr?.contactName,
-            contactPhone: pr?.contactPhone,
-            asHelper: !!a.asHelper,
-            comment: a.comment,
-            zeit: einsatzZeit(a),
-            von: a.zeitVon?.slice(0, 5),
-            bis: a.zeitBis?.slice(0, 5),
-            material: liste?.positionen,
-            geladen: liste?.geladen ?? {},
-          };
-        })
-        // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
-        .sort(nachBeginn);
+      out.heuteEigene = einsatzZeilen(heutige, projekte, listen);
     } else {
       out.heuteEigene = [];
     }

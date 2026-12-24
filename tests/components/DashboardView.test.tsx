@@ -6,6 +6,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { Assignment, MaterialOrder, Project, Termin, TimeEntry } from '@/types';
 import type { BaustellenStunden } from '@/lib/db/timeEntries';
 import { zurueckhalten } from './zurueckhalten';
+import { IDBFactory } from 'fake-indexeddb';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * Die Startseite hatte bis hierher KEINEN Test.
@@ -165,6 +167,7 @@ vi.mock('@/lib/db/vacations', () => ({
 }));
 vi.mock('@/lib/db/assignments', () => ({
   listUpcomingAssignments: vi.fn(async () => einsaetze),
+  meinNaechsterArbeitstag: vi.fn(async () => null),
   listAssignmentsForDate: vi.fn(async () => einsaetze),
   listAssignmentsForUserInRange: vi.fn(async () => []),
   listAssignmentsInRange: vi.fn(async () => einsaetze),
@@ -1659,5 +1662,101 @@ describe('Startseite am Handy (D7, E90)', () => {
       expect(leiste).not.toHaveClass('md:hidden');
       expect(within(leiste as HTMLElement).queryByRole('link', { name: 'Schein schreiben' })).toBeNull();
     }
+  });
+});
+
+/*
+  OHNE NETZ (P-8, Durchsicht 23.11.2026): der eigene Einsatz kommt aus dem
+  Vorrat am Gerät. Mit dem echten Speicher: einmal mit Netz geladen, App neu
+  geöffnet, kein Netz.
+  Gegenprobe (24.12.2026): ohne `einsaetzeOhneNetz` fehlt der Einsatz (rot).
+*/
+describe('Startseite — Monteur ohne Netz', () => {
+  const neuGeoeffnet = () => { zwischenspeicherFuer(null, null); zwischenspeicherFuer('m1', 'perl'); };
+  const laden = async () => vi.mocked((await import('@/lib/db/assignments')).listUpcomingAssignments);
+  const NETZ = new Error('TypeError: Failed to fetch');
+  const einmalMitNetz = async () => {
+    const { gemerkteTage } = await import('@/lib/einsatzVorrat');
+    const { unmount } = zeichne();
+    await waitFor(async () => expect(await gemerkteTage(authWert.user, NETZ)).toHaveLength(1));
+    unmount();
+    neuGeoeffnet();
+  };
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory(); // nur hier — sonst gäbe es in jsdom keine
+    neuGeoeffnet();
+    ruestlisten.wert = [{
+      id: 'r1', companyId: 'perl', date: HEUTE, projectNumber: 'B-001', uids: ['m1'],
+      positionen: [{ id: 'x1', name: 'Siphon', menge: 2, einheit: 'Stk' }],
+    }];
+  });
+  afterEach(async () => {
+    (await laden()).mockImplementation(async () => einsaetze);
+    ruestlisten.wert = [];
+    zwischenspeicherFuer(null, null);
+    // @ts-expect-error — wie in den übrigen Fällen
+    delete globalThis.indexedDB;
+  });
+
+  it('der Einsatz steht da: Stand, Adresse, Nummer, Rüstliste ohne Haken, Schein', async () => {
+    await einmalMitNetz();
+    (await laden()).mockRejectedValue(NETZ);
+    vi.setSystemTime(new Date(2026, 8, 15, 11, 30, 0));
+    zeichne();
+    const karte = await karteMit(/Einsatz heute/);
+    expect(within(karte).getByText(/Stand von 10:00 — ohne Verbindung/)).toBeInTheDocument();
+    expect(within(karte).getByRole('link', { name: /Hauptstraße 12/ })).toBeInTheDocument();
+    expect(within(karte).getByRole('link', { name: /Anrufen/ })).toHaveAttribute('href', expect.stringContaining('tel:'));
+    expect(within(karte).getByRole('checkbox', { name: /Siphon/ })).toBeDisabled();
+    expect(within(karte).getByText('Abhaken geht erst wieder mit Verbindung.')).toBeInTheDocument();
+    expect(within(karte).getAllByRole('link', { name: 'Schein schreiben' })[0]).toHaveAttribute('href', `/worksheet?projekt=B-001&datum=${HEUTE}`);
+    // Was wirklich fehlt, steht weiter da — ohne die Einsätze, die es gibt.
+    expect(screen.getByText(/Nicht geladen: Deine Tage\./)).toBeInTheDocument();
+  });
+
+  it('kommt das Netz zurück, zählt nur der frische Stand', async () => {
+    await einmalMitNetz();
+    (await laden()).mockRejectedValue(NETZ);
+    zeichne();
+    await screen.findByText(/Stand von/);
+    (await laden()).mockImplementation(async () => einsaetze);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.queryByText(/Stand von/)).toBeNull());
+    expect(screen.getByRole('checkbox', { name: /Siphon/ })).toBeEnabled();
+  });
+
+  it('bleibt gleich: mit Netz und bei jedem anderen Fehler kein gemerkter Stand', async () => {
+    await einmalMitNetz();
+    const { unmount } = zeichne();
+    await karteMit(/Einsatz heute/);
+    expect(screen.queryByText(/Stand von/)).toBeNull();
+    unmount();
+    neuGeoeffnet();
+    (await laden()).mockRejectedValue(new Error('permission denied for table assignments'));
+    zeichne();
+    expect(await screen.findByText(/Nicht geladen: Deine Tage und Einsätze\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Einsatz heute/)).toBeNull();
+  });
+
+  it('ohne Netz wartet der Einsatz nicht auf die eigene Einrichtung der Startseite', async () => {
+    await einmalMitNetz();
+    (await laden()).mockRejectedValue(NETZ);
+    const { ladeStartseiteWahl } = await import('@/lib/db/startseiteWahl');
+    vi.mocked(ladeStartseiteWahl).mockImplementationOnce(() => new Promise(() => undefined));
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      zeichne();
+      expect(await screen.findByText(/Stand von 10:00 — ohne Verbindung/)).toBeInTheDocument();
+    } finally { online.mockRestore(); }
+  });
+
+  it('andere Rollen legen nichts ab', async () => {
+    rolle.wert = 'Projektleiter';
+    const { unmount } = zeichne();
+    await screen.findByText(/Einsatz heute/);
+    unmount();
+    rolle.wert = 'Mitarbeiter';
+    const { gemerkteTage } = await import('@/lib/einsatzVorrat');
+    expect(await gemerkteTage(authWert.user, NETZ)).toEqual([]);
   });
 });
