@@ -42,8 +42,12 @@ const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\
 const WIE_ZULETZT: Ausnahme = { muster: /Wie zuletzt buchen\d\d:\d\d–\d\d:\d\d · \d+ min Pause · /, was: 'Knopf „Wie zuletzt buchen“ (Paket 14)' };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/': [WIE_ZULETZT],
-  '/time': [{ muster: /Nacht \d\d:\d\d · Notdienst \d\d:\d\d · letzte 3 Monate/, was: 'Zusatz der Kennzahl „Zuschlag“ (Paket 14)' }],
+  '/': [
+    WIE_ZULETZT,
+    { muster: /^\p{L}+, \d\d\.\d\d\.\d{4} · Rolle: [^·]+ · /u, was: 'Seitenkopf an einem Feiertag: Tag, Rolle, Name des Feiertags (Paket 13)', jeNachTag: true },
+  ],
+  // Bis zu vier Punkte: am 24. und 31.12. kommt „24./31.12. ab 12 Uhr“ dazu, bei Überschneidung „beides“.
+  '/time': [{ muster: /Nacht \d\d:\d\d · Notdienst \d\d:\d\d · .*letzte 3 Monate/, was: 'Zusatz der Kennzahl „Zuschlag“ (Paket 14)' }],
   '/my-schedule/mein': [TERMIN],
   '/my-projects': [{ muster: /^B-[\d-]+ · \d\d\.\d\d\.\d{4} · \d+ h kalkuliert/, was: 'Meta-Zeile der Baustelle (Paket 14)' }],
   '/quotes': [{ muster: /^\d\d\.\d\d\.\d{4} · gültig bis \d\d\.\d\d\.\d{4} · /, was: 'Untertitel der Angebotszeile (Paket 18, D2-P5)' }],
