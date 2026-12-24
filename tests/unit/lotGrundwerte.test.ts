@@ -127,9 +127,9 @@ describe('Die Bausteine halten die Regeln der Linie (Protokoll 0.2)', () => {
 describe('Stehende Fußleisten der Seitenfenster', () => {
   const ohneKommentare = lot.replace(/\/\*[\s\S]*?\*\//g, '');
   const abTablet = (klasse: string) =>
-    new RegExp(`@media \\(min-width: 760px\\) \\{ \\.${klasse} \\{[^}]*bottom: -1\\.25rem;[^}]*margin: 1rem -1\\.25rem -1\\.25rem;`).test(ohneKommentare);
+    new RegExp(`@media \\(min-width: 760px\\) \\{ (?:\\.fenster-inhalt )?\\.${klasse} \\{[^}]*bottom: -1\\.25rem;[^}]*margin: 1rem -1\\.25rem -1\\.25rem(?: !important)?;`).test(ohneKommentare);
 
-  it.each(['planung-fuss', 'pf-fuss'])('.%s reicht ab Tablet bis an den unteren Rand', (klasse) => {
+  it.each(['planung-fuss', 'pf-fuss', 'fensterfuss'])('.%s reicht ab Tablet bis an den unteren Rand', (klasse) => {
     expect(ohneKommentare).toMatch(new RegExp(`\\.${klasse} \\{[^}]*position: sticky;[^}]*bottom: 0;`));
     expect(abTablet(klasse)).toBe(true);
   });

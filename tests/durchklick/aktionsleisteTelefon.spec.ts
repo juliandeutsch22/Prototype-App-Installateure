@@ -14,9 +14,13 @@ import { anmelden } from './helfer';
  * Läuft bei 390 px (Chromium mit eigener Breite, WebKit als iPhone 13 —
  * `MONTEUR_WEGE` in playwright.config.ts) und auf dem Tablet bei 834 px.
  *
- * SEIT C6 (E90) STEHT DAS FORMULAR AM HANDY IM BLATT VON UNTEN. Geprüft
- * wird dasselbe dort: beim Öffnen liegt die Leiste über keinem Feld, und
- * nach dem Rollen bis ans Ende bleibt „Zeit buchen“ im Blick.
+ * SEIT C6 (E90) STEHT DAS FORMULAR AM HANDY IM BLATT VON UNTEN. Dort beginnt
+ * es am Anfang des Blatts — über dem Datumsfeld steht nichts, das Warten auf
+ * das Rollen hatte keinen Grund mehr, und weil im Blatt nicht die Seite
+ * rollt, klebte die Leiste nie: „Zeit buchen“ lag unter dem Rand
+ * (Durchsicht 23.11.2026, D1-B15, D1-C1). Geprüft wird jetzt: der Knopf ist
+ * beim Öffnen im Bild, die Felder am Anfang sind frei, und wer in ein Feld
+ * weiter unten springt, findet es über der Leiste.
  */
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
 
@@ -32,7 +36,7 @@ async function kasten(l: Locator): Promise<Kasten> {
   return k!;
 }
 
-test('Zeit buchen: beim Öffnen deckt die Leiste kein Feld zu, nach dem Rollen klebt sie', async ({ page }) => {
+test('Zeit buchen: beim Öffnen im Bild, Datum und Status frei, kein Feld hinter der Leiste', async ({ page }) => {
   await anmelden(page, MONTEUR.email);
   await page.goto('/time');
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
@@ -44,20 +48,19 @@ test('Zeit buchen: beim Öffnen deckt die Leiste kein Feld zu, nach dem Rollen k
   const leiste = formular.locator('.aktionsleiste');
   const hoehe = page.viewportSize()!.height;
 
-  // 1. Beim Öffnen: kein sichtbares Feld unter der Leiste.
-  const leisteKasten = await leiste.boundingBox();
-  if (leisteKasten && leisteKasten.y < hoehe) {
-    const felder = formular.locator('input:visible, select:visible, textarea:visible');
-    const anzahl = await felder.count();
-    for (let i = 0; i < anzahl; i += 1) {
-      const k = await felder.nth(i).boundingBox();
-      if (!k || k.y >= hoehe || k.y + k.height <= 0) continue;
-      const name = (await felder.nth(i).getAttribute('id')) ?? `Feld ${i}`;
-      expect(ueberlappt(k, leisteKasten), `„${name}“ liegt unter der Leiste`).toBe(false);
-    }
-  }
-  // Und ausdrücklich das Feld aus dem Bericht.
-  if (leisteKasten) expect(ueberlappt(await kasten(datum), leisteKasten)).toBe(false);
+  // 1. Beim Öffnen: der Knopf steht im Bild, das Feld aus dem Bericht (Datum) und das nächste sind frei.
+  const beimOeffnen = await kasten(formular.getByRole('button', { name: 'Zeit buchen' }));
+  expect(beimOeffnen.y).toBeGreaterThan(0);
+  expect(beimOeffnen.y + beimOeffnen.height).toBeLessThanOrEqual(hoehe + 1);
+  expect(ueberlappt(await kasten(datum), await kasten(leiste))).toBe(false);
+  expect(ueberlappt(await kasten(formular.locator('#status')), await kasten(leiste))).toBe(false);
+
+  // Der Kommentar steht weiter unten: der Browser rollt ihn über die Leiste, nicht dahinter.
+  const kommentar = formular.locator('#comment');
+  await kommentar.focus();
+  await expect(async () => {
+    expect(ueberlappt(await kasten(kommentar), await kasten(leiste))).toBe(false);
+  }).toPass({ timeout: 5_000 });
 
   // 2. Bis ans Ende des Blatts gerollt: der Knopf bleibt im Blick.
   await formular.getByRole('button', { name: 'Zeit buchen' }).scrollIntoViewIfNeeded();
@@ -67,6 +70,4 @@ test('Zeit buchen: beim Öffnen deckt die Leiste kein Feld zu, nach dem Rollen k
     expect(k.y + k.height).toBeLessThanOrEqual(hoehe + 1);
     expect(k.y).toBeGreaterThanOrEqual(0);
   }).toPass({ timeout: 5_000 });
-  // Das Datumsfeld steht dann oben, frei.
-  expect(ueberlappt(await kasten(datum), await kasten(leiste))).toBe(false);
 });

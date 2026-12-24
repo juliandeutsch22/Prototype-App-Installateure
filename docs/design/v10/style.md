@@ -147,13 +147,22 @@ Die Hauptaktion stand am Handy an fünf verschiedenen Stellen. Seit der Durchsic
 
 1. **Liste** — eine kompakte Aktion rechts unten über der Fußinsel (`PageHeader.action`, am Handy im Daumenbereich). Ab dem Tablet steht sie rechts im Seitenkopf.
 2. **Akte** — eine kompakte Aktion an derselben Stelle (`AktenKopf.action`), alles Weitere im ⋯ des Seitenkopfs (`AktenKopf.weitere`). Der eine häufige Nebenweg (`AktenKopf.zweit`, etwa „Bearbeiten“ neben „Einsatz planen“) steht ab dem Tablet als Zweitknopf links neben der Hauptaktion und am Handy als erster Eintrag im ⋯. Eine Gruppe von Knöpfen als Hauptaktion gibt es nicht mehr — sie wurde am Handy zu Balken über die ganze Breite.
-3. **Formular und Einstellung** — eine klebende Speicherleiste (`Speicherleiste`), überall gleich: sie erscheint erst, wenn etwas vom gespeicherten Stand abweicht, „Verwerfen“ links, „Speichern“ rechts, darüber ein Satz zum Stand; nach bestätigtem Schreiben „Gespeichert“ im selben Knopf. In einem Blatt klebt sie am unteren Rand des Blatts, frei am unteren Rand über der Fußinsel. Seltenes, das nur Felder füllt („Auf Standardwerte zurücksetzen“), steht im ⋯ des Seitenkopfs.
+3. **Formular und Einstellung** — eine Speicherleiste (`Speicherleiste`), überall gleich: sie erscheint erst, wenn etwas vom gespeicherten Stand abweicht, „Verwerfen“ links, „Speichern“ rechts, darüber ein Satz zum Stand; nach bestätigtem Schreiben „Gespeichert“ im selben Knopf. Wo sie steht: am Handy und am Tablet klebt sie am unteren Rand über der Fußinsel; in einem Blatt oder Seitenfenster klebt sie in jeder Breite an dessen unterem Rand; auf einer Seite am Schreibtisch (ab 1.200 px) steht sie still und rechtsbündig unter ihrem Formular (Linie „Fassung 3“, `docs/design/linie.md`; berichtigt mit E-B23, 24.12.2026 — vorher stand hier „klebend“ ohne die Ausnahme). Seltenes, das nur Felder füllt („Auf Standardwerte zurücksetzen“), steht im ⋯ des Seitenkopfs.
 
 **Neu anlegen (U2).** Am Handy öffnet „Neu …“ immer ein Blatt von unten; die Seite zeigt zuerst den Bestand. Ab dem Tablet darf das Formular als Blatt neben dem Bestand stehen. Baustein: `NeuFormular` (am Handy `BottomSheet`, ab dem Tablet `Card`), die Hauptaktion im Seitenkopf öffnet es. Ein Neu-Ablauf, der eine eigene Seite ist (Schein, Angebot, Rechnung als Arbeitsbereich mit Vorschau), bleibt eine Seite.
 
 **Keine Aktion doppelt (U3).** Was ein Blatt auf dem Bildschirm schon trägt, steht nicht noch einmal schwebend darüber. Je Einsatz eine Aktionszeile in einer Form.
 
 **Fenster (U4).** Ein Fenster hat eine gefüllte Hauptaktion rechts, höchstens eine zweite (gerahmt) links daneben, alles Weitere im ⋯ ganz links (`Fensteraktionen`). Unumkehrbares (Löschen, Stornieren) steht immer im ⋯, nie als Knopf neben dem nächsten Schritt. Eine Knopfreihe trägt höchstens zwei Knöpfe und höchstens eine Hauptaktion; die Rückfrage (`ConfirmDialog`) bleibt, wie sie ist — ihr Bestätigen ist der Schritt selbst.
+
+**Der Fuß eines Fensters (Paket 9, 24.12.2026; D1-B3, D4-B8).** Ein Fenster mit einem Abschluss hat genau eine Form von Fuß, und seine Hauptaktion ist schon beim Öffnen im Bild.
+
+- Baustein: `Fensteraktionen fest`, als Letztes im Fenster. Er klebt am unteren Rand, reicht ab dem Tablet bis an die Kanten des Fensters und trägt eine Linie darüber.
+- Die Hauptaktion steht kompakt rechts, der Nebenweg links daneben: „Abbrechen“ oder ein Sprung („Ganzen Tag ansehen“) ist `zweit`. Alles Weitere steht im ⋯ ganz links. Über die ganze Breite geht am Handy nur ein Abschluss, der allein steht.
+- Eine Aktion wandert dadurch nicht ins ⋯: was umkehrbar ist („Deaktivieren“ auf der Plattform), bleibt, wo es ist (E-B20).
+- Zwei Ausnahmen mit Grund: die `Aktionsleiste` des Zeitformulars und die `Speicherleiste` behalten ihre festen Anteile 2 : 3 (E72 — „Gespeichert“ ließe den Knopf sonst springen); am Beleg stehen die Aktionen über den Angaben, nicht am Ende (Auftrag 11.5), dort `Fensteraktionen` ohne `fest`, über die volle Breite.
+- Trägt der Block darüber schon eine Linie (Kennzahlen), zeichnet der Fuß keine zweite.
+- Wächter: `tests/links/fensterFuss.spec.ts` mit der Liste der Fenster, die ihr Seitenpaket noch umstellt.
 
 ## Schalter und Kästchen · Durchsicht 15.11.2026 (U6, E3)
 

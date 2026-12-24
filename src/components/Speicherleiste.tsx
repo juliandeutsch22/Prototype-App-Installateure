@@ -19,9 +19,10 @@ import Button from './Button';
  *   wenn die Seite es bestätigt (`gespeichert`, `useSpeicherstand`), mit
  *   „Gespeichert“ — derselbe Knopf in derselben Breite (E72, Premium). Die
  *   nächste Änderung macht daraus wieder „Speichern“.
- * - KLEBEND, über der unteren Navigation (`Aktionsleiste`), in einem Blatt am
- *   unteren Rand des Blatts — der Daumen erreicht sie, egal wie weit oben
- *   geändert wurde.
+ * - KLEBEND am Handy und am Tablet, über der unteren Navigation
+ *   (`Aktionsleiste`), in einem Blatt oder Fenster in jeder Breite an dessen
+ *   unterem Rand — der Daumen erreicht sie, egal wie weit oben geändert
+ *   wurde. Auf der Seite am Schreibtisch steht sie still unter dem Formular.
  * - „Verwerfen“ links, „Speichern“ rechts, darüber ein Satz zum Stand.
  *
  * Ohne `onSpeichern` ist „Speichern“ der Absendeknopf des Formulars, in dem
