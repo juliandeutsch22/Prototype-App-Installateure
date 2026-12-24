@@ -371,6 +371,8 @@ export default function QuotesView() {
    * Grenze steht in `angebot_speichern`.
    */
   const [bearbeitet, setBearbeitet] = useState<WithId<Quote> | null>(null);
+  /** Der Entwurf wurde anderswo gespeichert, während er hier offen war (Dezember 2026, G3). */
+  const [fremdGeaendert, setFremdGeaendert] = useState(false);
   /**
    * Das Angebot, das als NEUE FASSUNG überarbeitet wird (Testbericht
    * 30.09.2026, M17) — oder `null`. Es selbst bleibt, wie es beim Kunden
@@ -611,6 +613,7 @@ export default function QuotesView() {
     setZeilen([{ ...LEERE_ZEILE }]);
     setKatalogOffen(false);
     setBearbeitet(null);
+    setFremdGeaendert(false);
     setFassungVon(null);
     setRabattVorlage(null);
     setStundenVorher(null);
@@ -698,6 +701,7 @@ export default function QuotesView() {
     setFassungVon(null);
     setRabattVorlage(null);
     setBearbeitet(q);
+    setFremdGeaendert(false);
   }
 
   /**
@@ -875,14 +879,35 @@ export default function QuotesView() {
         ...(nachtragZu || bearbeitet.projectNumber ? { projectNumber: nachtragZu?.nummer ?? null } : {}),
         // M02c: nur was sich an Liegenschaft und Top geändert hat.
         ...(liegenschaftenAn ? zuordnungAenderung(ort, bearbeitet) : {}),
+        stand: bearbeitet.updatedAt,
       });
       toast.success(`Angebot ${bearbeitet.quoteNumber} gespeichert`);
       formularLeeren();
       setFormOffen(false);
       await laden();
     } catch (e) {
+      // Überholter Stand (G3): fragen, statt die fremde Änderung zu überschreiben.
+      if ((e as { code?: string }).code === 'SL409') setFremdGeaendert(true);
       // Die Datenbank sagt, warum — etwa „Nur ein Entwurf lässt sich ändern".
-      setError(grundAus(e, 'Das Angebot konnte nicht gespeichert werden.'));
+      else setError(grundAus(e, 'Das Angebot konnte nicht gespeichert werden.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Nach der Rückfrage: den gespeicherten Stand ins Formular holen — oder nur zur Kenntnis nehmen und die Eingabe behalten. */
+  async function fremdenStandKlaeren(uebernehmen: boolean) {
+    if (!user || !bearbeitet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const q = await getQuote(user.companyId, bearbeitet.id);
+      if (q?.status !== 'Entwurf') setError('Dieses Angebot ist kein Entwurf mehr — es lässt sich nicht mehr ändern.');
+      else if (uebernehmen) bearbeiten(q);
+      else setBearbeitet({ ...bearbeitet, updatedAt: q.updatedAt });
+      setFremdGeaendert(false);
+    } catch (e) {
+      setError(grundAus(e, 'Das Angebot konnte nicht geladen werden.'));
     } finally {
       setBusy(false);
     }
@@ -1552,6 +1577,19 @@ export default function QuotesView() {
 
             {error && <ErrorState message={error} />}
 
+            {fremdGeaendert && (
+              <Hinweiszeile stufe="warn" role="alert">
+                <p>
+                  Dieses Angebot wurde anderswo geändert, während es hier offen war. Es ist noch nicht gespeichert.
+                  Wer die eigene Eingabe behält, überschreibt die Änderung beim Speichern.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" loading={busy} onClick={() => void fremdenStandKlaeren(true)}>Übernehmen</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => void fremdenStandKlaeren(false)}>Meine Eingabe behalten</Button>
+                </div>
+              </Hinweiszeile>
+            )}
+
             {/* Am Handy untereinander, die Hauptaktion oben und beide gleich breit (E72, R7). */}
             <div className="fuss-aktionen">
               {/* Der Weg zurück zur Liste. */}
@@ -1569,7 +1607,7 @@ export default function QuotesView() {
               <Button
                 onClick={bearbeitet ? aenderungenSpeichern : anlegen}
                 loading={busy}
-                disabled={!customerId || !preiszeilen}
+                disabled={!customerId || !preiszeilen || fremdGeaendert}
               >
                 {bearbeitet ? 'Änderungen speichern' : 'Angebot anlegen'}
               </Button>
