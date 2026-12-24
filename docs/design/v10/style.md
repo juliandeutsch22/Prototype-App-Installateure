@@ -395,3 +395,13 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Postfach:** Der Name ist der Titel und wird nicht abgeschnitten; die Baustellennummer steht in Plex Mono vor der Vorschau. Zeit kurz: heute die Uhrzeit, dann „gestern“, der Wochentag, der Tag; Vorlesehilfen hören das volle Datum.
 - **Offene Tastatur im Gespräch:** Die Fußinsel weicht, die Eingabe steht über der Tastatur.
 - Wächter: `tests/links/monteurWege.spec.ts`, `tests/durchklick/monteurWege.spec.ts`, `tests/unit/abschlussSperre.test.ts`.
+
+## Rechnungen, Kontoauszug, Nachkalkulation · Paket 15 (24.12.2026)
+
+- **Positionen einer Rechnung:** bis 1.199 px gestapelt — Bezeichnung über die ganze Breite, darunter Menge, Einheit und Preis mit ihrem Namen über dem Feld, der Betrag an der rechten Kante; ab 1.200 px eine Tabelle. Zeilen, Summen und Zahlbetrag enden an derselben Kante, vor dem Papierkorb (`--pos-rand`). Beträge in Plex Mono, Felder in 16 px. Wächter: `tests/links/rechnungStellen.spec.ts`.
+- **Fälligkeit als Spalte:** am Schreibtisch vor dem Zustand; trägt die Zeile eine Maßlinie (Teilzahlung), bleibt sie im Text neben dem Rechnungsdatum — für beides ist die Zeile bei 1.200 px zu schmal.
+- **Fenster eines Belegs oder einer Zahlung:** jede Zahl einmal. Betrag, Offen und Stand sind Kennwerte im Kopf; „Offen“ fehlt, wo es der Betrag ist (Zahlungsdialog), und was der Kopf sagt, wiederholt die Liste darunter nicht.
+- **Wertpaare statt Fließzeile:** was eine Datei oder ein Zeitraum hergibt (Kontoauszug, Export), steht als Beschriftung links und Wert rechts, nicht als Kette mit Punkten.
+- **Kontoauszug:** die Rechnungsnummer ist der Stempel, Datum und Betrag sind es nicht. Das Kästchen „verbuchen“ und sein leerer Platz sind gleich breit, damit Zustand und Betrag über alle Gruppen fluchten. Den Grund nennt die Zeile nur, wo etwas zu prüfen ist.
+- **Eine Bezeichnung, die für die ganze Spalte gilt,** steht einmal über der Spalte (Nachkalkulation: „Deckungsbeitrag“); die Zeile trägt sie für die Vorlesehilfe.
+- **Tastatur am Schreibtisch:** Enter in einer Position legt die nächste an, Strg+Enter drückt die Hauptaktion mit all ihren Sperren. Ein Dialog, dessen Felder genau eine Aktion füllen, bestätigt mit Enter (`ConfirmDialog.mitEnter`).

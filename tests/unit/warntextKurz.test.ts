@@ -212,24 +212,14 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/auth/ZweiFaktorSeite.tsx': [
     ['Weder Telefon noch Code? Die Geschäftsführung od', 'bleibt: der einzige Ausweg, wenn beides fehlt; dort gibt es keine Hilfe'],
   ],
-  'src/features/invoices/BuchhaltungsExport.tsx': [
-    ['In diesem Zeitraum wurde keine Rechnung geschrie', 'Paket 15: Leersatz des Exports'],
-    ['Beide BMD-Stapel sind vorgebaut: Das endgültige', 'Paket 15: Erklärung des Formats'],
-  ],
   'src/features/invoices/InvoicesView.tsx': [
     ['Auf … sind … schon bezahlt. Nach dem Storno ist', 'bleibt: trägt die Entscheidung, ob das Guthaben umgebucht wird'],
     ['Ersetzt … . Beim Erstellen wird … storniert (Gru', 'bleibt: sagt vor dem Erstellen, dass die alte Rechnung storniert wird'],
-    ['Eine Anzahlung verrechnet noch keine Leistung: s', 'Paket 15: Erklärung der Rechnungsart'],
-    ['Einheitspreisbaustelle: Positionen und Einheitsp', 'Paket 15: die Bitte um das Aufmaß bleibt, der Rest gehört in die Hilfe'],
     ['Die bisherigen Rechnungen dieser Baustelle konnt', 'bleibt: begründet die Sperre — sonst wäre die Schlussrechnung falsch'],
     ['Nicht abziehbar, weil mit Übergang der Steuersch', 'bleibt: begründet die Sperre des Abzugs'],
     ['Nicht abziehbar, weil mit anderem Steuersatz aus', 'bleibt: begründet die Sperre des Abzugs'],
     ['Die Abzüge übersteigen die Gesamtleistung um … .', 'bleibt: begründet, warum sich die Rechnung nicht anlegen lässt'],
-    ['In den Firmendaten fehlt … — bei einer GmbH, KG,', 'bleibt: Pflichtangabe nach § 14 UGB, steht nur, wenn sie fehlt'],
     ['Die Anschrift „ … “ lässt sich nicht in Straße,', 'bleibt: schützt vor einer abgewiesenen E-Rechnung, steht nur im Fehlerfall'],
-  ],
-  'src/features/invoices/KontoauszugView.tsx': [
-    ['Noch keine Datei gewählt. Senklot liest camt.053', 'Paket 15: Leersatz als Anleitung — die Formate in die Hilfe'],
   ],
   'src/features/materials/KatalogImport.tsx': [
     ['Bei einem Artikel bringt der Katalog eine andere', 'Paket 16: Ergebnis des Einspielens mit dem Weg zur Lösung'],

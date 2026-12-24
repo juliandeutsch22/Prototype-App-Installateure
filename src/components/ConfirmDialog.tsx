@@ -31,6 +31,7 @@ export default function ConfirmDialog({
   onCancel,
   nurSchliessen = false,
   gesperrt = false,
+  mitEnter = false,
   children,
 }: {
   open: boolean;
@@ -52,6 +53,11 @@ export default function ConfirmDialog({
    * stornieren). Der Knopf steht gesperrt da; den Grund nennt der Dialog.
    */
   gesperrt?: boolean;
+  /**
+   * Enter in einem Eingabefeld bestätigt (D3-C11, Durchsicht 23.11.2026) —
+   * nur für Dialoge, deren Felder genau diese eine Aktion füllen.
+   */
+  mitEnter?: boolean;
   /** Zusätzliche Eingaben, z. B. ein Grund für die Aktion. */
   children?: ReactNode;
 }) {
@@ -123,7 +129,20 @@ export default function ConfirmDialog({
           {title}
         </h2>
         {message && <p className="mt-2 text-meta text-ink-muted">{message}</p>}
-        {children && <div className="mt-4"><ImFenster>{children}</ImFenster></div>}
+        {children && (
+          <div
+            className="mt-4"
+            onKeyDown={mitEnter ? (e) => {
+              // Gehalten gilt Enter einmal; Auswahl und Schalter behalten ihre eigene Taste.
+              if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing) return;
+              if (!(e.target instanceof HTMLInputElement) || e.target.type === 'checkbox') return;
+              e.preventDefault();
+              void handleConfirm();
+            } : undefined}
+          >
+            <ImFenster>{children}</ImFenster>
+          </div>
+        )}
         {error && (
           <div className="mt-3">
             <Hinweiszeile stufe="fehl" role="alert">

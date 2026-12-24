@@ -1,5 +1,6 @@
 import type { InvoiceRates, RechnungsArt } from '@/types';
 import { cent, euro } from '@/lib/betrag';
+import { prozent } from '@/lib/menge';
 import { INVOICE_DEFAULTS } from './assemble';
 import { skontoBedingung, zugesagterSkonto } from './skonto';
 
@@ -43,11 +44,10 @@ function skontoVon(k: Pick<Konditionen, 'skontoProzent' | 'skontoTage'>): { proz
   return prozent > 0 && prozent < 100 && tage > 0 ? { prozent, tage } : null;
 }
 
-const zahl = (n: number) => n.toLocaleString('de-AT', { maximumFractionDigits: 2 });
-const prozent = (anteil: number) => `${zahl(cent(anteil * 100))} %`;
+const anteilText = (anteil: number) => prozent(cent(anteil * 100));
 const tageText = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
 const skontoText = (s: { prozent: number; tage: number } | null) =>
-  s ? `${zahl(s.prozent)} % in ${s.tage} ${s.tage === 1 ? 'Tag' : 'Tagen'}` : 'keines';
+  s ? `${prozent(s.prozent)} in ${s.tage} ${s.tage === 1 ? 'Tag' : 'Tagen'}` : 'keines';
 
 /** Kleiner als ein Hundertstelprozent ist kein Unterschied, sondern Gleitkomma. */
 const gleich = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -65,7 +65,7 @@ export function konditionenAbweichungen(diese: Konditionen, betrieb: Konditionen
     if (!gleich(a, b)) raus.push(`${name} ${euro(a)}/h (Betrieb ${euro(b)}/h)`);
   };
   const zuschlag = (name: string, a: number, b: number) => {
-    if (!gleich(a, b)) raus.push(`${name} ${prozent(a)} (Betrieb ${prozent(b)})`);
+    if (!gleich(a, b)) raus.push(`${name} ${anteilText(a)} (Betrieb ${anteilText(b)})`);
   };
   satz('Facharbeiter', diese.fach, betrieb.fach);
   satz('Helfer', diese.helper, betrieb.helper);
@@ -80,7 +80,7 @@ export function konditionenAbweichungen(diese: Konditionen, betrieb: Konditionen
     raus.push(`Skonto ${skontoText(sDiese)} (Betrieb ${skontoText(sBetrieb)})`);
   }
   if (!gleich(diese.vatRate, betrieb.vatRate)) {
-    raus.push(`USt ${prozent(diese.vatRate)} (Betrieb ${prozent(betrieb.vatRate)})`);
+    raus.push(`USt ${anteilText(diese.vatRate)} (Betrieb ${anteilText(betrieb.vatRate)})`);
   }
   return raus;
 }

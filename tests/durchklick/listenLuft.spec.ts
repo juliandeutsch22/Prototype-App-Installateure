@@ -202,7 +202,7 @@ test.describe('Rechnungen', () => {
   test.beforeEach(rechnungenAbraeumen);
   test.afterEach(rechnungenAbraeumen);
 
-  test('die Zeile mit Teilzahlung: Linie beim Betrag, „überfällig“ am Datum, nichts überlagert — und der Abzug im Fenster steht ganz da', async ({ page }) => {
+  test('die Zeile mit Teilzahlung: Linie beim Betrag, „überfällig“ beim Stand, nichts überlagert — und der Abzug im Fenster steht ganz da', async ({ page }) => {
     test.setTimeout(120_000);
     const { data: p } = await admin.from('projects').select('id, project_number').eq('company_id', BETRIEB).limit(1).single();
     const kopf = (nummer: string, rest: Record<string, unknown>) => ({
@@ -244,7 +244,7 @@ test.describe('Rechnungen', () => {
         const r = (el: Element | null) => el!.getBoundingClientRect();
         const ueber = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
         const linie = r(li.querySelector('.masslinie'));
-        const wort = r([...li.querySelectorAll('.zeile-meta span')].find((s) => s.textContent === 'überfällig')!);
+        const wort = r([...li.querySelectorAll('.rechnung-status span')].find((s) => s.textContent === 'überfällig')!);
         const texte = [...li.querySelectorAll('.zeile-meta, .zeile-zustand, .zeile-zahlen-betrag')].map((e) => e.getBoundingClientRect());
         return {
           linieInZahlen: !!li.querySelector('.zeile-zahlen .masslinie'),

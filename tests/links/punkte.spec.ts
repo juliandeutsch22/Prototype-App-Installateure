@@ -131,9 +131,9 @@ test.describe('Punktregel: höchstens ein „·“ je sichtbarer Textzeile', () 
     }
   });
 
-  /* D3-T1: der Dateiname ist eine Auskunft in bloßem Text — ab dem Tablet muss er dastehen. */
-  test('Kontoauszug: der Name der gelesenen Datei steht ab dem Tablet im Seitenkopf', async ({ page }) => {
-    for (const breite of [834, 1440]) {
+  /* D3-T1: der Dateiname ist eine Auskunft — er steht auch am Handy da (Paket 15). */
+  test('Kontoauszug: der Name der gelesenen Datei steht im Seitenkopf, auch am Handy', async ({ page }) => {
+    for (const breite of [375, 834, 1440]) {
       await oeffnen(page, '/invoices/kontoauszug', A, breite);
       await page.locator('input[type=file]').first().setInputFiles('tools/vorschau/beispiele/kontoauszug.csv');
       await expect(page.locator('.seitenkopf-meta')).toHaveText('kontoauszug.csv');

@@ -71,8 +71,8 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['Aus Baustellen erzeugen, Zahlung verfolgen, stornieren', 'Beschreibung'],
   ],
   'src/features/invoices/KontoauszugView.tsx': [
-    ['{daten.datei}', 'Auskunft'],
-    ['Eingänge der Bank den offenen Rechnungen zuordnen', 'Beschreibung'],
+    // Der Dateiname steht auch am Handy (E86); ohne Datei die Beschreibung, dort unter der Hilfe.
+    ["{...(daten ? { auskunft: daten.datei } : { subtitle: 'Eingänge der Bank den offenen Rechnungen zuordnen' })}", 'Auskunft'],
   ],
   'src/features/invoices/RechnungenLesen.tsx': [
     ['Die Rechnungen deiner Baustellen — nur lesen.', 'Beschreibung'],

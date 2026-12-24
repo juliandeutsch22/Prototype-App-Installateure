@@ -275,7 +275,6 @@ describe('Mit Kostensätzen', () => {
     const text = (zeile as HTMLElement).textContent?.replace(/[\s\u00A0.]/g, '') ?? '';
     expect(text).toContain('640,00');
     expect(text).toContain('1360,00');
-    expect(text).toContain('ErlösausRechnungen');
   });
 
   it('nimmt die KOSTENsätze, nicht die Verrechnungssätze', async () => {
@@ -302,8 +301,8 @@ describe('Mit Kostensätzen', () => {
 
     const zeile = (await screen.findByText(/Kunde 2026-002/)).closest('li');
     const bereich = within(zeile as HTMLElement);
-    expect(bereich.getByText(/kein Erlös hinterlegt/)).toBeInTheDocument();
-    expect(bereich.getByText('keine Aussage')).toBeInTheDocument();
+    expect(bereich.getByText('Kein Erlös hinterlegt')).toBeInTheDocument();
+    expect(bereich.getByText('Keine Aussage')).toBeInTheDocument();
   });
 
   it('stellt die schlechteste Baustelle nach oben', async () => {
@@ -350,7 +349,20 @@ describe('Mit Kostensätzen', () => {
     eintraege = stunden('2026-001', 1);
     rechnungen = [rechnung('2026-001', 1000)];
     zeige();
-    expect(await screen.findByText(/Deckungsbeitrag, nicht Gewinn/)).toBeInTheDocument();
+    // Im Fenster an der Zahl; unter der Liste stand der Satz ein zweites Mal (Paket 15, D3-T19).
+    const fenster = await oeffnen(userEvent.setup(), '2026-001');
+    expect(within(fenster).getByText(/Deckungsbeitrag, nicht Gewinn: Gemeinkosten sind nicht abgezogen/)).toBeInTheDocument();
+  });
+
+  it('das Wort steht einmal über der Spalte — und für Vorlesehilfen an jeder Zahl', async () => {
+    projekte = [projekt('2026-001'), projekt('2026-002')];
+    rechnungen = [rechnung('2026-001', 1000), rechnung('2026-002', 500)];
+    zeige();
+    await screen.findByText(/Kunde 2026-001/);
+    const sichtbar = screen.getAllByText('Deckungsbeitrag').filter((e) => !e.classList.contains('sr-only'));
+    expect(sichtbar).toHaveLength(1);
+    expect(sichtbar[0].closest('li')).toBeNull();
+    for (const zeile of document.querySelectorAll('li.zeile')) expect(zeile.querySelector('.zeile-zahlen-betrag')).toHaveTextContent(/€.*Deckungsbeitrag/);
   });
 
   it('beginnt bei den laufenden, solange keine Baustelle abgeschlossen ist', async () => {
@@ -424,7 +436,7 @@ describe('Mit Kostensätzen', () => {
     expect(linie).toHaveAttribute('data-darueber', 'true');
     const ohne = screen.getByText(/Kunde 2026-002/).closest('li') as HTMLElement;
     expect(within(ohne).queryByRole('img')).not.toBeInTheDocument();
-    const zeichen = within(ohne).getByText('keine Aussage');
+    const zeichen = within(ohne).getByText('Keine Aussage');
     expect(zeichen).toHaveClass('stand-offen');
     expect(zeichen).not.toHaveClass('stand-leise');
   });
@@ -685,13 +697,15 @@ describe('Rechnungen und Angebote je Baustelle', () => {
   „viel Text … sehr unübersichtlich … Detailansicht mit einem Modal“).
 */
 describe('Zeile und Seitenfenster', () => {
-  it('die Zeile bleibt kurz: Herkunft des Erlöses, Zustand, Kosten gegen Erlös, Deckungsbeitrag', async () => {
+  it('die Zeile bleibt kurz: Zustand, Kosten gegen Erlös, Deckungsbeitrag', async () => {
     projekte = [projekt('2026-001')];
     eintraege = stunden('2026-001', 2);
     rechnungen = [rechnung('2026-001', 2000)];
     zeige();
     const zeile = (await screen.findByText(/Kunde 2026-001/)).closest('li') as HTMLElement;
-    expect(within(zeile).getByText('Erlös aus Rechnungen')).toBeInTheDocument();
+    // Der Normalfall steht nicht an jeder Zeile (Paket 15, D3-T19); die Ausnahmen — Angebot, kein Erlös — prüfen die Fälle oben.
+    expect(zeile).not.toHaveTextContent('Erlös aus Rechnungen');
+    expect(zeile.querySelector('.zeile-meta')).toBeNull();
     expect(within(zeile).getByRole('img', { name: /^Kosten/ })).toBeInTheDocument();
     // Stunden und Posten stehen im Fenster, nicht mehr in der Zeile.
     expect(zeile).not.toHaveTextContent('Facharbeit');

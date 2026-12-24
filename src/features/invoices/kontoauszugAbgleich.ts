@@ -432,10 +432,12 @@ export function abgleichen(
           });
           continue;
         }
-        fertig({
-          stufe: 'pruefen', teile: [a.teil], grund: a.grund,
-          hinweise: [...a.hinweise, 'Die Nummer steht ohne Vorsatz im Zweck und der Betrag bestätigt sie nicht — bitte prüfen, ob die Rechnung gemeint ist.'],
-        });
+        const zweifel = 'Die Nummer steht ohne Vorsatz im Zweck und der Betrag bestätigt sie nicht — bitte prüfen, ob die Rechnung gemeint ist.';
+        // Als Grund steht, WESHALB zu prüfen ist — er allein steht an der Zeile (D3-T11). „Teilzahlung auf …“ wäre keiner;
+        // storniert, schon bezahlt oder zu viel gezahlt wiegt schwerer als der fehlende Vorsatz.
+        fertig(a.stufe === 'passt'
+          ? { stufe: 'pruefen', teile: [a.teil], grund: zweifel, hinweise: [a.grund, ...a.hinweise] }
+          : { stufe: 'pruefen', teile: [a.teil], grund: a.grund, hinweise: [...a.hinweise, zweifel] });
         continue;
       }
       fertig({ stufe: a.stufe, teile: [a.teil], grund: a.grund, hinweise: a.hinweise });

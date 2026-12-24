@@ -306,6 +306,16 @@ describe('G-1: Nummer ohne Vorsatz, Datum und fremde Kennung im Zweck', () => {
     const [v] = abgleichen([buchung(500, 'Anzahlung laut AN-2026-1112', { name: 'Unbekannt' })], [gruber]);
     expect(v.stufe).toBe('pruefen');
     expect(v.teile).toEqual([{ rechnungId: 'gruber', betrag: 500, skonto: 0, mahnkosten: 0 }]);
+    // Weshalb zu prüfen ist, steht als Grund — er steht an der Zeile; „Teilzahlung“ gehört dazu, erklärt es aber nicht.
+    expect(v.grund).toMatch(/ohne Vorsatz/);
+    expect(v.hinweise.join(' ')).toMatch(/Teilzahlung auf RE-2026-1112/);
+  });
+
+  it('storniert wiegt schwerer als der fehlende Vorsatz: das bleibt der Grund', () => {
+    const storno = rechnung(1, { id: 's', invoiceNumber: 'RE-2026-1112', customerName: 'Gruber', totalBrutto: 3600, paymentStatus: 'Storniert' });
+    const [v] = abgleichen([buchung(500, 'Zahlung 2026-1112', { name: 'Unbekannt' })], [storno]);
+    expect(v.stufe).toBe('pruefen');
+    expect(v.grund).toMatch(/ist storniert/);
     expect(v.hinweise.join(' ')).toMatch(/ohne Vorsatz/);
   });
 
