@@ -267,6 +267,12 @@ test('Rechnungsfenster: Menge und Betrag stehen getrennt und unter ihrem Kopf', 
     await page.locator('.inhalt .zeile-ganz .zeile-ziel').first().click();
     const tabelle = page.locator('table.rechnung-stueckliste').first();
     await expect(tabelle).toBeVisible();
+    // Erst messen, wenn das Fenster steht: beim Hereinfahren rechnet WebKit zwischen zwei Abfragen weiter,
+    // und Kopf und Zelle lagen unter Last über 1 px auseinander, obwohl sie im selben Raster stehen.
+    await expect.poll(() => tabelle.evaluate((t) => {
+      const f = t.closest<HTMLElement>('[role="dialog"]')!;
+      return f.getAnimations().every((a) => a.playState === 'finished') && new DOMMatrix(getComputedStyle(f).transform).isIdentity;
+    })).toBe(true);
     const m = await tabelle.evaluate((t) => {
       const text = (c: Element) => {
         const r = document.createRange(); r.selectNodeContents(c);
