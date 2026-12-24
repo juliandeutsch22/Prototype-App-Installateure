@@ -748,5 +748,20 @@
     "ziel": "InputField",
     "seit": "2026-11-29",
     "grund": "Zusammenführen der Pakete 9 und 10: das Feld zeigt ein Auswahlfeld im Formular und heißt jetzt „Baustelle wählen“; das Suchfeld einer Seite zeigt MusterSuche.tsx."
+  },
+  {
+    "datei": "src/features/accounting/ArbeitszeitGrenzenKarte.tsx",
+    "art": "beschriftung",
+    "text": "Notiz (optional)|Begründung",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 19 (D3-B9): heißt jetzt „Notiz (freiwillig)“ — ein Wort je Sache (woerter.md). Dasselbe Feld."
+  },
+  {
+    "datei": "src/features/accounting/ImDienst.tsx",
+    "art": "blatt",
+    "text": "Heute im Dienst{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 19: dasselbe Blatt; die Zahl dahinter kommt aus `Card.anzahl` und liest sich gleich („Heute im Dienst (3)“)."
   }
 ]

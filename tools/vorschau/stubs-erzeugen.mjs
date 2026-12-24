@@ -207,7 +207,8 @@ const DATEN = {
   monatsbilanzen: { bilanzMarker: 'null' },
   // Monatsabschluss (Z6): eine leere Liste — als NOOP blieben Zeiterfassung und Mitarbeiterübersicht weiß (15.11.2026).
   // Der Saldo der Zeiterfassung (N-D-2, D1-T4): ohne ihn stand „Dein Stammdatenblatt konnte nicht geladen werden“.
-  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
+  // Der Gesamtsaldo je Person (Durchsicht 23.11.2026, Paket 19): als NOOP stand in jeder Zeile der Mitarbeiterübersicht „—“ und darunter „konnte nicht geladen werden“.
+  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSalden: 'new Map(D.benutzer.map((u: { uid: string }, i: number) => [u.uid, { saldoH: [12.5, -7.75, 0, 134.25, -0.5, 24][i % 6], hasConfig: true, daysWithoutEntry: 0 }]))', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
   // Freie Zeitfelder: ein leerer Feldsatz statt `undefined` (React Query verweigert `undefined`).
   zeitfelder: { feldsatzLaden: '{ fassung: null, definitionen: [] }' },
   // Vorgemerkte Buchungen ohne Netz (Z4): keine — als NOOP stürzte „Noch nicht gesendet“ ab (15.11.2026).

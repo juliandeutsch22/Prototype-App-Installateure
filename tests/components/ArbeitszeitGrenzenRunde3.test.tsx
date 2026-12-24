@@ -123,7 +123,7 @@ describe('M3 — Jugendschutz: Verstoß statt Begründung', () => {
     expect(korrigieren).toHaveBeenCalledWith(expect.objectContaining({ id: 'z1' }));
 
     await nutzer.click(screen.getByRole('button', { name: 'Notiz hinzufügen' }));
-    await nutzer.type(screen.getByLabelText('Notiz (optional)'), 'Mit Lena besprochen');
+    await nutzer.type(screen.getByLabelText('Notiz (freiwillig)'), 'Mit Lena besprochen');
     await nutzer.click(screen.getByRole('button', { name: 'Notiz speichern' }));
     await waitFor(() => expect(setBegruendung).toHaveBeenCalled());
     expect(await screen.findByText('Mit Lena besprochen')).toBeInTheDocument();

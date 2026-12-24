@@ -110,7 +110,6 @@ const ZAHL_BLEIBT: Bleibt = {
   'src/features/orders/inventur.ts': [1, 'das Protokoll der Zählung als CSV — Export, die Form bleibt'],
 };
 const TAG_HEUTE: Record<string, number> = {
-  'src/features/accounting/ProjectSummary.tsx': 1,
   'src/features/assignments/MonatsKalender.tsx': 1,
   'src/features/assignments/MyScheduleView.tsx': 1,
   'src/features/assignments/TagFenster.tsx': 4,
@@ -149,7 +148,6 @@ const TAG_BLEIBT: Bleibt = {
   'src/features/quotes/angebotPdf.ts': [1, BELEG],
 };
 const DAUER_HEUTE: Record<string, number> = {
-  'src/features/accounting/tagesauswertung.ts': 1,
   'src/features/assignments/Einsatzaktionen.tsx': 1,
   'src/features/dashboard/start/aufbau.ts': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,

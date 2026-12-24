@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { arbeitszeitVorlauf, listEntriesInRange } from '@/lib/db/timeEntries';
 import { listBegruendungen, listGeburtsdaten, type Begruendung } from '@/lib/db/arbeitszeitGrenzen';
+import { grundAus } from '@/lib/fehlerGrund';
 import { tagessollStunden, todayStr } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, TimeEntry } from '@/types';
@@ -34,7 +35,7 @@ export interface GrenzDaten {
 
 /**
  * Die Zählung in Worten — im Kopf der Karte:
- * „1 Verstoß Jugendschutz · 2 ohne Begründung“, „alle begründet“, sonst leer.
+ * „1 Verstoß Jugendschutz, 2 ohne Begründung“, „alle begründet“, sonst leer.
  */
 export function grenzZusatz(z: GrenzDaten['zaehlung']): string {
   return [
@@ -42,7 +43,7 @@ export function grenzZusatz(z: GrenzDaten['zaehlung']): string {
     z.azg > 0 && (z.offen > 0 ? `${z.offen} ohne Begründung` : 'alle begründet'),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 /**
@@ -174,7 +175,7 @@ export function useArbeitszeitGrenzen({
       });
     } catch (e) {
       if (meiner !== lauf.current) return;
-      setFehler(e instanceof Error ? e.message : String(e));
+      setFehler(grundAus(e, 'Die Arbeitszeitgrenzen konnten nicht geprüft werden.'));
     }
   }, [companyId, personen, von, bis, wochen, kjbgVerteilungKv]);
 

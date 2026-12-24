@@ -2,10 +2,11 @@ import { useState } from 'react';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { InputField } from '@/components/Field';
-import { ErrorState } from '@/components/States';
+import { EmptyState, ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { removeBegruendung, setBegruendung, type Begruendung } from '@/lib/db/arbeitszeitGrenzen';
 import { datumAT } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, TimeEntry } from '@/types';
 import { durchrechnungsWochen, fallSchluessel, grenzText, kalenderwoche, type Grenzfall } from './arbeitszeitGrenzen';
@@ -126,7 +127,7 @@ function KarteInhalt({
       ) : !stand ? (
         <p className="text-meta text-ink-muted">Wird geprüft …</p>
       ) : stand.faelle.length === 0 ? (
-        <p className="text-meta text-ink-muted">Im {MONATE[monat]} {jahr} wurde keine Grenze überschritten.</p>
+        <EmptyState>Im {MONATE[monat]} {jahr} wurde keine Grenze überschritten.</EmptyState>
       ) : (
         <GrenzListe companyId={companyId} daten={daten} onKorrigieren={onKorrigieren} />
       )}
@@ -176,7 +177,7 @@ export function GrenzListe({
       setText('');
       await laden();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(grundAus(e, 'Der Vermerk konnte nicht gespeichert werden.'));
     } finally {
       setLaeuft(false);
     }
@@ -188,7 +189,7 @@ export function GrenzListe({
       await removeBegruendung(companyId, b.id);
       await laden();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(grundAus(e, 'Der Vermerk konnte nicht entfernt werden.'));
     } finally {
       setLaeuft(false);
     }
@@ -213,7 +214,7 @@ export function GrenzListe({
     <div className="flex flex-col gap-2">
       <InputField
         id={`begruendung-${vorsilbe}-${schluessel}`}
-        label={fall.jugendlich ? 'Notiz (optional)' : 'Begründung'}
+        label={fall.jugendlich ? 'Notiz (freiwillig)' : 'Begründung'}
         placeholder={fall.jugendlich ? 'z. B. mit dem Lehrling besprochen' : 'z. B. Notdienst, Rohrbruch'}
         maxLength={500}
         value={text}
@@ -237,7 +238,8 @@ export function GrenzListe({
     <span className="flex flex-wrap items-center gap-x-1 text-ink-muted">
       <span className="mr-2">
         {wort}: <span className="text-ink">{b.text}</span>
-        {b.vonName ? ` · ${b.vonName}, ${datumAT(b.am.slice(0, 10))}` : ''}
+        {/* Wer und wann ist eine eigene, leise Angabe — die Notiz kann selbst Punkte tragen. */}
+        {b.vonName && <span className="block">{b.vonName}, {datumAT(b.am.slice(0, 10))}</span>}
       </span>
       {/* Stift und Papierkorb wie in jeder Zeile (E74), nicht als unterstrichene Wörter. */}
       <BearbeitenKnopf label={`${wort} ändern`} onClick={() => { setBearbeitet(schluessel); setText(b.text); }} />

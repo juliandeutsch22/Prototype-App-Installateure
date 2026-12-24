@@ -18,9 +18,6 @@ import { abweichungen, quelldateien, type Bleibt } from './sichtbareTexte';
 
 const HEUTE: Record<string, number> = {
   'src/app/AuthContext.tsx': 1,
-  'src/features/accounting/AccountingView.tsx': 2,
-  'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 2,
-  'src/features/accounting/useArbeitszeitGrenzen.ts': 1,
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 3,
   'src/features/assignments/AssignmentsView.tsx': 2,
   'src/features/assignments/MyScheduleView.tsx': 1,

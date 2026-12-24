@@ -103,12 +103,12 @@ describe('U13 · Mitarbeiterübersicht am Handy: kompakte Zeile, Einzelheiten im
     const zeile = regel(css, '.ue-vergleich-zeile:not(.ue-summe)', handy);
     const saldo = regel(css, '.ue-vergleich-zeile:not(.ue-summe) > .ue-gesamtsaldo', handy);
     const weg = regel(css, '.ue-vergleich-zeile:not(.ue-summe) > .ue-buchungen, .ue-vergleich-zeile:not(.ue-summe) > .ue-zahl-stark:not(.ue-gesamtsaldo)', handy);
-    return wert(zeile, 'grid-template-columns') === 'minmax(0, 1fr) auto'
+    return wert(zeile, 'grid-template-columns') === 'minmax(0, 1fr) auto auto'
       && wert(saldo, 'grid-column') === '2'
       && wert(weg, 'display') === 'none';
   }
 
-  it('im Vergleich je Person eine Zeile: Name und Stand links, der Gesamtsaldo rechts', () => {
+  it('im Vergleich je Person eine Zeile: Name und Stand links, der Gesamtsaldo rechts, dahinter nur der Pfeil', () => {
     expect(kompakt(lies('src/styles/lot-uebersicht.css'))).toBe(true);
   });
 

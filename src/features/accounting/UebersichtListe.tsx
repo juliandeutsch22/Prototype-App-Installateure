@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { MehrAnzeigen } from '@/components/LotBausteine';
 import Abschnitt from '@/components/Abschnitt';
-import { Zustand } from '@/components/Badge';
+import { Zustand, type Stand } from '@/components/Badge';
+import Icon from '@/components/Icon';
 import { Saldolinie } from '@/components/Planlinie';
 import { saldoMassstab } from './saldoMassstab';
 import type { AppUser } from '@/types';
@@ -11,9 +12,10 @@ import { Streifen, StreifenFeld, StreifenKopf, WochenKopf, WochenZellen } from '
 /** Eine Zeile der Liste — was die Seite aus `calcMonthStats`, der Vollständigkeit und der Tagesauswertung hat. */
 export interface UebersichtZeile {
   user: AppUser;
-  /** „3 Tage ohne Buchung“ (Bernstein) bzw. „Facharbeiter · vollständig“ (grau). */
-  status: string;
-  achtung: boolean;
+  /** „Lehrling, 2. Lehrjahr“ — leise unter dem Namen. */
+  einstufung: string;
+  /** „3 Tage ohne Buchung“, „Heute offen“, „Vollständig“ — Zeichen und Wort; `null`, wo es nichts zu sagen gibt (Woche). */
+  zustand: { stand: Stand; wort: string } | null;
   /** Bereits vorhandene Grenzprüfung, auch wenn keine Buchung fehlt. */
   grenze?: boolean;
   /** Die Tage des Streifens bzw. der Woche. */
@@ -190,8 +192,9 @@ function Gruppe({
           <div key={z.user.uid} className="ue-zeile-einfach" onClick={() => onOeffnen(z.user.uid, null)}>
             <button type="button" className="ue-person" onClick={(e) => { e.stopPropagation(); onOeffnen(z.user.uid, null); }}>
               <span className="ue-name">{z.user.name}</span>
-              <span className="ue-status">{z.status}</span>
+              <span className="ue-status">nicht einsehbar</span>
             </button>
+            <Icon name="weiter" size={16} className="zeile-pfeil" />
           </div>
         ) : (
           <Zeile key={z.user.uid} zeile={z} woche={woche} vergleich={vergleich} heute={heute} massstab={massstab} gewaehlt={ausgewaehlt === z.user.uid} onOeffnen={onOeffnen} />
@@ -239,20 +242,12 @@ function Zeile({
         }}
       >
         <span className="ue-name">{z.user.name}</span>
-        {/* Tage ohne Buchung mit dem Zeichen „Achtung“ (Planlinie B3); der Stand sonst bleibt leiser Text. */}
-        {!vergleich && (z.achtung ? (
-          <span className="ue-status-achtung"><Zustand stand="achtung">{z.status}</Zustand></span>
-        ) : (
-          <span className="ue-status">{z.status}</span>
-        ))}
+        {!vergleich && <Person zeile={z} mitGrenze={false} />}
       </button>
       {woche ? (
         <WochenZellen name={z.user.name} werte={z.werte} heute={heute} onTag={oeffneTag} />
       ) : vergleich ? (
-        <p className="ue-pruefstand">
-          {z.achtung ? <Zustand stand="achtung">{z.status}</Zustand> : z.status}
-          {z.grenze && <span className="ue-grenzhinweis"><Zustand stand="achtung">Arbeitszeitgrenze prüfen</Zustand></span>}
-        </p>
+        <div className="ue-pruefstand"><Person zeile={z} mitGrenze /></div>
       ) : (
         <Streifen name={z.user.name} werte={z.werte} heute={heute} onTag={oeffneTag} />
       )}
@@ -293,7 +288,39 @@ function Zeile({
           <span className="ue-gesamtsaldo-zahl">{z.gesamt ?? '—'}</span>
         </p>
       )}
+      {/* Dasselbe Zeichen wie an jeder Zeile, die etwas öffnet (`ListRow pfeil`, D4-A11). */}
+      <Icon name="weiter" size={16} className="zeile-pfeil" />
     </div>
+  );
+}
+
+/**
+ * EINSTUFUNG UND STAND, IN ZWEI TINTEN (D4-P7). „Lehrling, 2. Lehrjahr · heute
+ * offen“ war EIN leiser Satz: wer die Liste überflog, sah das Offene nicht. Die
+ * Einstufung steht leise unter dem Namen; der Stand trägt Zeichen und Wort und
+ * steht ab dem Tablet in der Spalte „Zu prüfen / Stand“, am Handy rechts neben
+ * der Einstufung — keine dritte Zeile (U13).
+ *
+ * Fehlen Tage, gehört die Zeile am Handy allein ihnen, wie bisher. Die
+ * Grenze steht nur im Vergleich als Wort: im Streifen trägt sie der Tag.
+ */
+function Person({ zeile: z, mitGrenze }: { zeile: UebersichtZeile; mitGrenze: boolean }) {
+  const grenze = mitGrenze && z.grenze;
+  const lehrling = z.einstufung.startsWith('Lehrling, ');
+  return (
+    <>
+      <span className={z.zustand?.stand === 'achtung' ? 'ue-einstufung ue-einstufung-breit' : 'ue-einstufung'}>
+        {/* Am Handy genügt „2. Lehrjahr“: der ganze Text und „Heute offen“ stünden dort in zwei Zeilen. */}
+        {lehrling && <span className="ue-einstufung-voll">Lehrling, </span>}
+        {lehrling ? z.einstufung.slice('Lehrling, '.length) : z.einstufung}
+      </span>
+      {(z.zustand || grenze) && (
+        <span className="ue-stand">
+          {z.zustand && <Zustand stand={z.zustand.stand}>{z.zustand.wort}</Zustand>}
+          {grenze && <Zustand stand="achtung">Arbeitszeitgrenze prüfen</Zustand>}
+        </span>
+      )}
+    </>
   );
 }
 

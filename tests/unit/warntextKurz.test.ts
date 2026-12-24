@@ -199,7 +199,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Keine Verbindung. Neue Daten können gerade nicht', 'Paket 13 (D1-T22): kürzer, der zweite Satz bleibt dem Sinn nach'],
   ],
   'src/features/accounting/AccountingView.tsx': [
-    ['Kein Konto erscheint in dieser Auswertung. Hier', 'Paket 19: Leersatz mit Anleitung'],
+    ['Kein Konto erscheint in dieser Auswertung. Hier', 'bleibt: der einzige Text der leeren Seite — ohne die Begründung las der Betrieb, es gebe keine Mitarbeiter (gemeldet)'],
   ],
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': [
     ['Zu diesem Angebot (…) hat der Betrieb inzwischen', 'bleibt: der Kunde hat keine Hilfe — der Text ist die ganze Seite'],

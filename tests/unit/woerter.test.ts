@@ -156,7 +156,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„(freiwillig)“',
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
-      'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 1,
       'src/features/assignments/EinsatzFormular.tsx': 2,
       'src/features/invoices/InvoicesView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 1,
@@ -237,7 +236,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/accounting/ImDienst.tsx': 1,
       'src/features/costing/NachkalkulationDetail.tsx': 1,
       'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenZusammenfuehren.tsx': 2,

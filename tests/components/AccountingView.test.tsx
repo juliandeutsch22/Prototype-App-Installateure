@@ -735,7 +735,8 @@ describe('Gesamtsaldo neben dem Monatssaldo (Testbericht 30.09.2026, M8)', () =>
   it('Gegenprobe: ohne eigenes Tagessoll bleibt die Zeile, wie sie war', async () => {
     benutzer = [{ ...monteur, weeklyTargetHours: 40, workDays: [1, 2, 3, 4, 5] }];
     await oeffneMitarbeiter();
-    expect(await screen.findByText(/Tagessoll 08:00 Std · Wochenstunden 40:00 Std/)).toBeInTheDocument();
+    const zeile = (await screen.findByText('Abwesenheiten und Zeitkonto')).closest('details')!;
+    expect(zeile).toHaveTextContent(/Tagessoll 08:00 Std · Wochenstunden 40:00 Std \d+ Solltage?/);
   });
 
   it('lädt erst beim Öffnen des Seitenfensters', async () => {
@@ -927,6 +928,50 @@ const tagKnopf = (muster: RegExp) => handlung({ name: muster });
 const schriftfeld = (name: string) =>
   [...document.querySelectorAll('.schriftfeld .lage-name')].find((n) => n.textContent === name)!.closest('.lage-punkt') as HTMLElement;
 
+/*
+  DIE ZEILE FÜHRT WEITER (D4-A11), die Angaben stehen in zwei Tinten (D4-P7),
+  und über der Liste gibt es weiter jede Steuerung (D4-C10).
+*/
+describe('Mitarbeiterübersicht: Zeile und Steuerung (Paket 19)', () => {
+  it('jede Personenzeile trägt den Pfeil, die Summe nicht — in Vergleich, Streifen und Woche', async () => {
+    for (const adresse of ['/accounting', '/accounting?tage=alle', '/accounting?ansicht=woche']) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[adresse]}><ToastProvider><AccountingView /></ToastProvider></MemoryRouter>,
+      );
+      const zeile = (await personKnopf('Neu Eingestellt')).closest('li, [role="row"], .ue-vergleich-zeile, .ue-zeile, .mw-zeile')!;
+      expect(zeile.querySelectorAll('.zeile-pfeil'), adresse).toHaveLength(1);
+      expect(document.querySelectorAll('.ue-summe .zeile-pfeil, .mw-summe .zeile-pfeil'), adresse).toHaveLength(0);
+      unmount();
+    }
+  });
+
+  it('bleibt gleich: Enter auf dem Namen öffnet die Person', async () => {
+    const nutzer = zeichneSeite('/accounting');
+    (await personKnopf('Neu Eingestellt')).focus();
+    await nutzer.keyboard('{Enter}');
+    expect(within(fenster()).getByText('Saldo im Monat')).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: Monat, Darstellung, Suche, Schalter und Tagesvergleich sind alle da', async () => {
+    zeichneSeite('/accounting');
+    await personKnopf('Neu Eingestellt');
+    expect(handlung({ name: /August 2026/ })).toBeInTheDocument();
+    expect(screen.getByText('Woche')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Person suchen' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Nur Tage ohne Buchung/ })).toBeInTheDocument();
+    expect(handlung({ name: 'Alle Tage vergleichen' })).toBeInTheDocument();
+  });
+
+  it('der Stand steht einmal über der Liste (D4-T11)', async () => {
+    zeichneSeite('/accounting');
+    await personKnopf('Neu Eingestellt');
+    // Die Kennzahl „Monat“ (nur Schreibtisch) und der Umschalter am Handy — nie beide im selben Bild.
+    const stand = screen.getAllByText(/^Stand Mo 31\.08\.$/);
+    expect(stand.length).toBeLessThanOrEqual(2);
+    expect(document.body.textContent).not.toContain('Dieser Monat · Stand');
+  });
+});
+
 describe('Mitarbeiterübersicht: mobile Tage ohne Buchung', () => {
   it('beginnt eingeklappt und behält den offenen Zustand beim Rückweg aus der Zeiterfassung', async () => {
     buchungen = eintraege.filter((e) => e.date !== '2026-08-20');
@@ -970,7 +1015,7 @@ describe('Mitarbeiterübersicht: der Monat als Streifen (Runde 4, Auftrag 3.3)',
     zeichneSeite();
     await personKnopf('Neu Eingestellt');
     expect(tagKnopf(/^Neu Eingestellt, Do 20\.08\. · keine Buchung · Soll 8:00$/)).toHaveClass('st-fehlt');
-    expect(tagKnopf(/^Neu Eingestellt, Mi 19\.08\. · 07:00–15:30 · 8:00 Std\. · Soll 8:00$/)).toHaveClass('st-ok');
+    expect(tagKnopf(/^Neu Eingestellt, Mi 19\.08\. · 07:00–15:30 · 8:00 Std · Soll 8:00$/)).toHaveClass('st-ok');
     // Vor dem Eintritt und am Wochenende: frei, kein Knopf — nichts zu tun.
     expect(screen.queryByRole('button', { name: /Mo 10\.08\./ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Sa 22\.08\./ })).not.toBeInTheDocument();
@@ -982,7 +1027,11 @@ describe('Mitarbeiterübersicht: der Monat als Streifen (Runde 4, Auftrag 3.3)',
 
   it('Gegenprobe: alles gebucht — kein Feld in Bernstein, die Person „vollständig“', async () => {
     zeichneSeite();
-    expect(await personKnopf('Neu Eingestellt')).toHaveTextContent('Mitarbeiter · heute offen');
+    const knopf = await personKnopf('Neu Eingestellt');
+    // Zwei Angaben, zwei Tinten (D4-P7): die Einstufung leise, der Zustand mit Zeichen und Wort — kein Punkt dazwischen.
+    expect(knopf.querySelector('.ue-einstufung')).toHaveTextContent('Mitarbeiter');
+    expect(knopf.querySelector('.stand-offen')).toHaveTextContent('Heute offen');
+    expect(knopf).not.toHaveTextContent('·');
     expect(document.querySelector('.st-fehlt')).toBeNull();
   });
 
@@ -1016,7 +1065,56 @@ describe('Mitarbeiterübersicht: der Monat als Streifen (Runde 4, Auftrag 3.3)',
     const markiert = fenster().querySelector('[data-markiert="ja"]');
     expect(markiert).toHaveClass('pf-zeile-markiert');
     expect(markiert).toHaveTextContent('Do 20.08.');
-    expect(markiert).toHaveTextContent('Soll 8:00');
+    // Das Soll steht einmal im Kopf des Abschnitts (D4-T10), nicht an der Zeile.
+    expect(document.querySelector('.pf-fehltage-soll')).toHaveTextContent(/^Soll 8:00$/);
+    expect(markiert).not.toHaveTextContent('Soll');
+  });
+
+  /*
+    ARBEITSTAGE OHNE BUCHUNG (Durchsicht 23.11.2026, D4-I6 und D4-T10): vorher
+    fünfzehn Knöpfe „Zeit erfassen“ und fünfzehnmal „Soll 7:42“. Die Zeile
+    selbst öffnet das Formular, mit einem Tipp wie bisher.
+  */
+  it('die ganze Zeile ist die Tastfläche; der Knopf darin ist weg, der Weg derselbe', async () => {
+    buchungen = [];
+    const nutzer = zeichneSeite();
+    await nutzer.click(await personKnopf('Neu Eingestellt'));
+    const zeilen = [...document.querySelectorAll('.pf-fehltage-liste > li')];
+    expect(zeilen).toHaveLength(10);
+    for (const li of zeilen) {
+      expect(li.querySelectorAll('button')).toHaveLength(1);
+      expect(li.querySelector('button.pf-fehltag > .zeile-pfeil')).not.toBeNull();
+      expect(li).not.toHaveTextContent('Zeit erfassen');
+    }
+    expect(document.querySelector('.pf-fehltage-soll')).toHaveTextContent(/^Soll je 8:00$/);
+    expect(document.querySelector('.pf-fehltage-liste')).not.toHaveTextContent('Soll');
+    await nutzer.click(screen.getByText('Mi 19.08.', { selector: '.pf-fehltage-liste *' }));
+    expect(within(screen.getByRole('dialog', { name: 'Zeit erfassen' })).getByText('Vorbelegt: u1 am 2026-08-19')).toBeInTheDocument();
+  });
+
+  it('weicht das Soll eines Tages ab, nennt er es selbst (kurzer Freitag)', async () => {
+    benutzer = [{ ...monteur, tagessoll: { '1': 8.5, '2': 8.5, '3': 8.5, '4': 8.5, '5': 6 } }];
+    buchungen = [];
+    const nutzer = zeichneSeite();
+    await nutzer.click(await personKnopf('Neu Eingestellt'));
+    expect(document.querySelector('.pf-fehltage-soll')).toHaveTextContent(/^Soll je 8:30$/);
+    const mitSoll = [...document.querySelectorAll('.pf-fehltage-liste > li')].filter((li) => li.textContent?.includes('Soll'));
+    expect(mitSoll.map((li) => li.textContent)).toEqual(['Fr 21.08.Soll 6:00', 'Fr 28.08.Soll 6:00']);
+  });
+
+  it('bleibt gleich: an Tagen mit Buchung stehen Bearbeiten und Löschen, die Zeile selbst öffnet nichts', async () => {
+    const nutzer = zeichneSeite();
+    await nutzer.click(await personKnopf('Neu Eingestellt'));
+    const zeile = within(within(fenster()).getByRole('list', { name: /Tagesnachweis/ })).getByText('Mi 19.08.').closest('li')!;
+    expect(within(zeile).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Mi 19.08. bearbeiten', 'Mi 19.08. löschen']);
+  });
+
+  it('die Unterzeile nennt Einstufung und Monat, ohne Punkt dazwischen (D4-P7)', async () => {
+    const nutzer = zeichneSeite();
+    await nutzer.click(await personKnopf('Neu Eingestellt'));
+    const ueber = document.querySelector('.pf-ueber')!;
+    expect(ueber).toHaveTextContent(/^Mitarbeiter August 2026$/);
+    expect(ueber.querySelector('.nummer')).toHaveTextContent('August 2026');
   });
 
   /*
@@ -1083,7 +1181,10 @@ describe('Mitarbeiterübersicht: der Monat als Streifen (Runde 4, Auftrag 3.3)',
     const feld = tagKnopf(/Mi 19\.08\./);
     expect(feld).not.toHaveAttribute('title');
     await nutzer.hover(feld);
-    expect(document.querySelector('.tipp')).toHaveTextContent('Mi 19.08. · 07:00–15:30 · 8:00 Std. · Soll 8:00');
+    // Sichtbar ohne Punktkette: Gemessenes in Mono mit Abstand (der Name des Feldes trägt weiter die Punkte, siehe oben).
+    const tipp = document.querySelector('.tipp')!;
+    expect(tipp).toHaveTextContent('Mi 19.08. 07:00–15:30 8:00 Std Soll 8:00');
+    expect([...tipp.querySelectorAll('.nummer')].map((n) => n.textContent)).toEqual(['07:00–15:30', '8:00 Std']);
     await nutzer.unhover(feld);
     expect(document.querySelector('.tipp')).toBeNull();
   });
@@ -1168,7 +1269,7 @@ describe('Mitarbeiterübersicht: kompakter Prüfbereich', () => {
     await personKnopf('Neu Eingestellt');
     // Die Kennzahl „Arbeitszeitgrenzen“ ist weg (Wunsch des Betriebs, 09.10.2026); Karte und Streifen bleiben.
     expect(screen.queryByRole('button', { name: /^Arbeitszeitgrenzen/ })).toBeNull();
-    expect(tagKnopf(/Di 25\.08\. · 05:00–18:30 · 13:00 Std\..*höchstens 12 Std\./)).toHaveClass('st-grenze');
+    expect(tagKnopf(/Di 25\.08\. · 05:00–18:30 · 13:00 Std .*höchstens 12 Std\./)).toHaveClass('st-grenze');
     // Karte und Streifen lesen dieselbe Prüfung: eine Abfrage, nicht zwei.
     expect(grenzAbfragen).toBe(1);
   });
@@ -1186,7 +1287,10 @@ describe('Mitarbeiterübersicht: Monat und Jahr (Runde 4, Auftrag 3.2)', () => {
     const nutzer = zeichneSeite();
     await personKnopf('Neu Eingestellt');
     const titel = handlung({ name: /August 2026/ });
-    expect(titel).toHaveTextContent('Dieser Monat · Stand Mo 31.08.');
+    expect(titel).toHaveTextContent('Stand Mo 31.08.');
+    // „Dieser Monat“ sagte dasselbe wie der Name des Monats darüber (D4-T11).
+    expect(titel).not.toHaveTextContent('Dieser Monat');
+    expect(titel).toHaveAttribute('title', 'Monat und Jahr wählen');
     expect(screen.queryByLabelText('Jahr')).not.toBeInTheDocument();
     await nutzer.click(titel);
     const jahr = screen.getByLabelText('Jahr');
@@ -1660,7 +1764,9 @@ describe('Mitarbeiterübersicht — der Schultag im Tagesnachweis (R7-G3)', () =
   it('Gegenprobe: eine Arbeitszeit behält Zeit und Kunde', async () => {
     await oeffneMitarbeiter();
     const zeile = within(tagesnachweis()).getAllByText('Mo 17.08.')[0].closest('li')!;
-    expect(zeile.querySelector('.pf-zeile-info')?.textContent).toMatch(/^\d\d:\d\d–\d\d:\d\d · /);
+    // Die Zeit ist Gemessenes: Mono und Abstand statt des Punkts; ohne Kunde bleibt der Strich.
+    expect(zeile.querySelector('.pf-zeile-info .nummer')?.textContent).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+    expect(zeile.querySelector('.pf-zeile-info')?.textContent).toMatch(/ —$/);
   });
 });
 
@@ -1730,7 +1836,7 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     buchungen = [...eintraege, ...seine];
     const nutzer = zeichneSeite('/accounting');
     const knopf = await personKnopf('Ausgeschieden Anton');
-    expect(screen.getByText(/Mitarbeiter · deaktiviert/)).toBeInTheDocument();
+    expect(screen.getByText('Deaktiviert').closest('.stand-storniert')).not.toBeNull();
     await nutzer.click(knopf);
     const f = screen.getByRole('dialog', { name: /Ausgeschieden Anton, August 2026/ });
     expect(within(f).getByText(/Das Konto ist deaktiviert/)).toBeInTheDocument();
@@ -1766,7 +1872,7 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     buchungen = [...eintraege, ...seine];
     const nutzer = zeichneSeite('/accounting');
     const knopf = await personKnopf('Ausgeschieden Anton');
-    expect(screen.getByText(/Mitarbeiter · ausgetreten am 18\.08\.2026/)).toBeInTheDocument();
+    expect(screen.getByText('Ausgetreten am 18.08.2026').closest('.stand-storniert')).not.toBeNull();
     await nutzer.click(knopf);
     const f = screen.getByRole('dialog', { name: /Ausgeschieden Anton, August 2026/ });
     expect(within(f).getByText(/Ausgetreten am 18\.08\.2026/)).toBeInTheDocument();

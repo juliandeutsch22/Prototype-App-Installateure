@@ -262,7 +262,7 @@ export default function AccountingView() {
         setBelegschaftDa(true);
         merken({ users: u });
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(grundAus(e, 'Die Belegschaft konnte nicht geladen werden. Bitte später erneut versuchen.')));
   }, [user, merken]);
 
   /**
@@ -374,7 +374,7 @@ export default function AccountingView() {
         setLoading(false);
       },
       (e) => {
-        setEintraegeFehler(e.message);
+        setEintraegeFehler(grundAus(e, 'Die Zeitbuchungen konnten nicht geladen werden. Bitte später erneut versuchen.'));
         setLoading(false);
       },
     );
@@ -785,14 +785,14 @@ export default function AccountingView() {
   const zeilen = useMemo((): UebersichtZeile[] => {
     const saldoText = (min: number) => `${min > 0 ? '+' : ''}${fmtMin(min)}`;
     return rows.map(({ user: u, stats, completeness, deaktiviert, ohneSoll }) => {
-      const rolle = einstufungText(u, heute) || u.role;
+      const einstufung = einstufungText(u, heute) || u.role;
       if (imSupport) {
-        return { user: u, status: 'nicht einsehbar', achtung: false, werte: [], offen: 0, gebucht: '', soll: '', saldo: '' };
+        return { user: u, einstufung, zustand: null, werte: [], offen: 0, gebucht: '', soll: '', saldo: '' };
       }
       // Ohne Austrittsdatum: was gebucht ist, ja; Soll und Saldo sind keine Aussage. Mit ihm bis zum letzten Tag (E87).
       const mitSoll = stats.hasConfig && !ohneSoll;
-      const ausgeschieden = deaktiviert
-        ? `${rolle} · ${u.austritt ? `ausgetreten am ${datumAT(u.austritt)}` : 'deaktiviert'}`
+      const ausgeschieden: UebersichtZeile['zustand'] = deaktiviert
+        ? { stand: 'storniert', wort: u.austritt ? `Ausgetreten am ${datumAT(u.austritt)}` : 'Deaktiviert' }
         : null;
       if (ansicht === 'woche') {
         const werte = wochenWerte.get(u.uid) ?? [];
@@ -800,9 +800,9 @@ export default function AccountingView() {
         const s = summeDerTage(werte);
         return {
           user: u,
+          einstufung,
           // Eine Lücke vor dem Austritt geht vor: sie ist zu tun (E87).
-          status: offen > 0 ? `${tageWort(offen)} ${offen === 1 ? 'fehlt' : 'fehlen'}` : ausgeschieden ?? rolle,
-          achtung: offen > 0,
+          zustand: offen > 0 ? { stand: 'achtung', wort: offen === 1 ? '1 Tag fehlt' : `${tageWort(offen)} fehlen` } : ausgeschieden,
           werte,
           offen,
           gebucht: fmtMin(s.istMin),
@@ -813,18 +813,16 @@ export default function AccountingView() {
       const offen = completeness.missingCount;
       return {
         user: u,
-        status:
-          ausgeschieden && offen === 0
-            ? ausgeschieden
-            : offen > 0
-            ? `${tageWort(offen)} ohne Buchung`
-            : !stats.hasConfig
-              ? `${rolle} · kein Eintritt hinterlegt`
+        einstufung,
+        zustand:
+          offen > 0
+            ? { stand: 'achtung', wort: `${tageWort(offen)} ohne Buchung` }
+            : ausgeschieden ?? (!stats.hasConfig
+              ? { stand: 'offen', wort: 'Kein Eintritt hinterlegt' }
               : completeness.status === 'today_only'
-                /* „heute offen“ ist keine Lücke, sondern der laufende Tag. */
-                ? `${rolle} · heute offen`
-                : `${rolle} · vollständig`,
-        achtung: offen > 0,
+                /* „Heute offen“ ist keine Lücke, sondern der laufende Tag. */
+                ? { stand: 'offen', wort: 'Heute offen' }
+                : { stand: 'erledigt', wort: 'Vollständig' }),
         werte: monatsWerte.get(u.uid) ?? [],
         grenze: (grenzenJePerson.get(u.uid)?.length ?? 0) > 0,
         offen,
@@ -1002,15 +1000,26 @@ export default function AccountingView() {
   const wt = ansicht === 'woche' ? wochenTitel(montag, heute) : null;
   const monatAbstand = (year - now.getFullYear()) * 12 + month - now.getMonth();
   const titel = wt ? wt.titel : monatsName;
+  /*
+    „Dieser Monat“ sagte, was „Dezember 2026“ schon sagt (D4-P10); übrig
+    bleibt, was sonst nirgends steht: bis zu welchem Tag gerechnet ist.
+  */
   const unterzeile = wt
     ? wt.klein
     : monatAbstand === 0
-      ? `Dieser Monat · Stand ${tagKurz(heute)}`
+      ? `Stand ${tagKurz(heute)}`
       : monatAbstand === -1
         ? 'Letzter Monat'
         : monatAbstand === 1
           ? 'Nächster Monat'
           : '';
+
+  /*
+    DER STAND STEHT EINMAL (D4-T11): ab dem Tablet in der Kennzahl, am Handy in
+    der Monatsleiste — dort zeigt der Seitenkopf nur, was gezählt wird. Fehlen
+    die Kennzahlen (Ladefehler, Supportzugang), trägt ihn die Leiste überall.
+  */
+  const mitKennzahlen = !imSupport && !error && (!bereit || alleRows.length > 0);
 
   /* Was das Seitenfenster gerade zeigt — Titel und Name für die Vorlesehilfe. */
   const fensterOffen = !!aufgabe || !!personZeile;
@@ -1095,9 +1104,10 @@ export default function AccountingView() {
           stünde sonst eine Null, die keine ist.
         */
         stand={
-          !imSupport && !error && (!bereit || alleRows.length > 0) ? (
+          mitKennzahlen ? (
+            <div className="ue-kennzahlen">
             <MetricRow label="Stand der Auswertung">
-              <Metric label={ansicht === 'woche' ? 'Woche' : 'Monat'} value={titel} hint={unterzeile || undefined} />
+              <Metric label={ansicht === 'woche' ? 'Woche' : 'Monat'} value={titel} hint={unterzeile || undefined} nurBreit />
               {abschlussAn && monatVergangen && (
                 <Metric
                   label="Abschluss"
@@ -1127,6 +1137,7 @@ export default function AccountingView() {
                 zusatzMuster="bei 00 von 00 Personen"
               />
             </MetricRow>
+            </div>
           ) : undefined
         }
       />
@@ -1161,10 +1172,11 @@ export default function AccountingView() {
               className="ue-titel"
               aria-expanded={wahlOffen}
               aria-controls="ue-zeitwahl"
+              title="Monat und Jahr wählen"
               onClick={() => setWahlOffen((o) => !o)}
             >
               <span className="ue-titel-gross">{titel}</span>
-              <span className="ue-titel-klein">{unterzeile || 'Monat und Jahr wählen'}</span>
+              <span className={mitKennzahlen ? 'ue-titel-klein ue-titel-klein-handy' : 'ue-titel-klein'}>{unterzeile || 'Monat und Jahr wählen'}</span>
             </button>
             <button
               type="button"
@@ -1208,6 +1220,7 @@ export default function AccountingView() {
           </div>
         )}
 
+        <div className="ue-filter">
         {!imSupport && bereit && !error && alleRows.length > 0 && (
           <div className="ue-pruefung">
             {/* Ein Schalter (U6, E3): die Ansicht folgt sofort, gespeichert wird nur in der Adresse. */}
@@ -1234,7 +1247,7 @@ export default function AccountingView() {
             </Button>
           </div>
         )}
-
+        </div>
       </div>
 
       {imSupport && (
