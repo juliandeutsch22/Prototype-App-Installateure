@@ -126,3 +126,14 @@ Klärfach und Text einer abgelehnten Nachricht gehen nicht mehr verloren
   Scheins keinen** (alte Fassung): beim Wiederaufnehmen öffnet sie den Stand vom
   Server. Verloren geht nichts, beide Fälle bleiben im Klärfach; nach dem
   Aktualisieren öffnet sich der angetippte (gelesen, nicht nachgestellt).
+
+## Beim Zusammenführen dazugekommen: Zeilen nach einem Ladefehler
+
+Luden die Zeiten nicht, zeigte die Karte nur die Summe. Zeilen aus dem Entwurf, getippte und übernommene
+standen auf dem Beleg, ließen sich aber weder nachsehen noch wegnehmen, und vor der Unterschrift stand
+„Ohne Stunden“. Jetzt stehen die Zeilen unter dem Hinweis. Vor der Unterschrift heißt es „Zeiten nicht
+abgeglichen“ mit der Summe, die eingefroren wird; „Ohne Stunden“ steht nur, wenn wirklich keine da sind.
+Prüfung: `WorkSheetView` „Ladefehler: die Zeilen des Entwurfs stehen da …“, am alten Stand rot.
+
+**Handbuch:** „Laden die gebuchten Zeiten nicht, stehen die Zeilen aus dem Entwurf und die getippten trotzdem
+da. Vor der Unterschrift nennt der Schein, wie viele Stunden festgehalten werden.“

@@ -3015,6 +3015,25 @@ describe('Entwurf auf einen anderen Tag gestellt: keine Stunden vom alten', () =
     expect((await speichern(nutzer)).zeiten).toEqual([zeile]);
   });
 
+  /*
+    24.12.2026: die Karte zeigte nach einem Ladefehler nur die Summe, und vor
+    der Unterschrift stand „Ohne Stunden“, obwohl Stunden mitgingen.
+  */
+  it('Ladefehler: die Zeilen des Entwurfs stehen da, lassen sich wegnehmen, und die Unterschrift nennt sie', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    expect(screen.getByText('Anna Berger')).toBeInTheDocument();
+    expect(screen.queryByText(/Ohne Stunden/)).toBeNull();
+    expect(screen.getByText(/Zeiten nicht abgeglichen\./)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: /Anna Berger/ }));
+    // Ohne eine einzige Zeile gilt wieder der bisherige Satz.
+    expect(await screen.findByText(/Ohne Stunden\./)).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten).toEqual([]);
+  });
+
   it('bleibt gleich: eine hier getippte Zeile geht mit und trägt den neuen Tag', async () => {
     entwurf = { ...imEntwurf, zeiten: [] };
     callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [] }).mockRejectedValue(new Error('kein Netz'));

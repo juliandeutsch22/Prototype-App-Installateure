@@ -1790,10 +1790,8 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                 wartet, wartete damit auf etwas, das er zum Unterschreiben nicht
                 braucht.
               */}
-              {laden ? (
-                <LoadingState />
-              ) : vorfuellFehler ? (
-                <div>
+              {!laden && vorfuellFehler && (
+                <div className={zeiten.length > 0 ? 'mb-4' : undefined}>
                   <Hinweiszeile stufe="warn">
                     <p>{vorfuellFehler}</p>
                   </Hinweiszeile>
@@ -1803,8 +1801,17 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                     </Button>
                   </div>
                 </div>
+              )}
+              {/*
+                AUCH NACH EINEM LADEFEHLER STEHEN DIE ZEILEN DA (24.12.2026):
+                aus dem Entwurf, getippt oder übernommen. Sie kommen auf den
+                Beleg; nur die Summe zu zeigen hieße, der Kunde unterschreibt
+                etwas, das niemand mehr nachsehen oder wegnehmen kann.
+              */}
+              {laden ? (
+                <LoadingState />
               ) : zeiten.length === 0 ? (
-                <EmptyState>Noch keine Zeit. Ohne Stunden geht auch.</EmptyState>
+                !vorfuellFehler && <EmptyState>Noch keine Zeit. Ohne Stunden geht auch.</EmptyState>
               ) : (
                 // Zeilen der Linie: Name und Spanne links, Helfer und Zeit rechts.
                 <List>
@@ -2290,20 +2297,28 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                 </div>
 
                 {/*
-                  Wenn die Vorausfuellung nicht durchkam, traegt der Schein KEINE
-                  Stunden. Unterschreiben laesst er sich trotzdem — aber das muss
+                  Wenn die Vorausfuellung nicht durchkam, traegt der Schein keine
+                  oder nur die Stunden, die schon dastehen. Unterschreiben laesst er sich trotzdem — aber das muss
                   vorher dastehen, denn danach ist er eingefroren.
                 */}
                 {vorfuellFehler && (
                   <div className="mt-4">
                     <Hinweiszeile stufe="warn" offenWeil="Vor der Unterschrift: was eingefroren wird, muss ganz dastehen, bevor der Kunde unterschreibt (U9)">
-                      <p>
-                        <strong>Ohne Stunden.</strong> Sie konnten nicht geladen werden, und
-                        eingefroren wird genau das, was hier steht. Für einen Beleg über die
-                        Arbeitszeit bitte bei den Zeiten erneut versuchen; als reine Bestätigung der
-                        Anwesenheit mit einer Notiz ist der Schein auch so gültig. Das Material ist
-                        davon nicht betroffen — es wird hier ohnehin von Hand eingetragen.
-                      </p>
+                      {zeiten.length === 0 ? (
+                        <p>
+                          <strong>Ohne Stunden.</strong> Sie konnten nicht geladen werden, und
+                          eingefroren wird genau das, was hier steht. Für einen Beleg über die
+                          Arbeitszeit bitte bei den Zeiten erneut versuchen; als reine Bestätigung der
+                          Anwesenheit mit einer Notiz ist der Schein auch so gültig. Das Material ist
+                          davon nicht betroffen — es wird hier ohnehin von Hand eingetragen.
+                        </p>
+                      ) : (
+                        <p>
+                          <strong>Zeiten nicht abgeglichen.</strong> Die gebuchten Stunden konnten nicht
+                          geladen werden. Eingefroren werden die {fmtDauer(gesamtMinuten)}, die bei den
+                          Zeiten stehen. Fehlt dort etwas, bitte vor der Unterschrift erneut versuchen.
+                        </p>
+                      )}
                     </Hinweiszeile>
                   </div>
                 )}
