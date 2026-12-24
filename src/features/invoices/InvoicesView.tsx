@@ -1284,6 +1284,17 @@ export default function InvoicesView() {
     return { offen: cent(offen), ueberfaellig: cent(ueberfaellig), bezahlt: cent(bezahlt) };
   }, [invoices, offeneRechnungen]);
 
+  /*
+    DIE KENNUNGEN DIESER EINGABE (Dezember 2026, G1). Geht die Antwort
+    verloren, ist die Zahlung womöglich trotzdem gebucht; der zweite Klick
+    schickt dieselben Kennungen, und die Datenschicht bucht nichts doppelt.
+    Neue gibt es erst, wenn die Liste die Zahlung zeigt.
+  */
+  const zahlungsVersuch = useRef({ rechnung: '', kennungen: [] as string[] });
+  const neuerZahlungsVersuch = (rechnung: string) => {
+    zahlungsVersuch.current = { rechnung, kennungen: Array.from({ length: 3 }, () => crypto.randomUUID()) };
+  };
+
   /**
    * Den Zahlungsdialog öffnen.
    *
@@ -1293,6 +1304,7 @@ export default function InvoicesView() {
    * diesen Dialog gibt, die mühsamste Eingabe darin.
    */
   const zahlungOeffnen = async (inv: Invoice & { id: string }) => {
+    if (zahlungsVersuch.current.rechnung !== inv.id) neuerZahlungsVersuch(inv.id);
     setZahlungFuer(inv);
     setZahlungen(null);
     setZFehler(null);
@@ -1335,7 +1347,9 @@ export default function InvoicesView() {
       setZBetrag(vorschlag > 0 ? preisAlsText(cent(vorschlag)) : '');
     }
     try {
-      setZahlungen(await listZahlungen(inv.companyId, inv.id));
+      const bisher = await listZahlungen(inv.companyId, inv.id);
+      setZahlungen(bisher);
+      if (bisher.some((z) => z.id === zahlungsVersuch.current.kennungen[0])) neuerZahlungsVersuch(inv.id);
     } catch {
       /*
         HIER IST STILLE FALSCH. Eine leere Liste sähe aus wie „keine Zahlung
@@ -1470,17 +1484,28 @@ export default function InvoicesView() {
       hinweis: zHinweis.trim() || undefined,
       erfasstVon: user.uid,
       erfasstVonName: user.name,
+      versuch: zahlungsVersuch.current.kennungen,
     };
-    if (mahnTeil !== 0) {
-      await createZahlungAufgeteilt(zahlungFuer.companyId, zahlung, {
-        mahnkosten: mahnTeil, ...(zSkonto && skontoAngebot ? { skonto: skontoAngebot } : {}),
-      });
-    } else if (zSkonto && skontoAngebot) {
-      await createZahlungMitSkonto(zahlungFuer.companyId, zahlung, skontoAngebot);
-    } else {
-      await createZahlung(zahlungFuer.companyId, zahlung);
+    try {
+      if (mahnTeil !== 0) {
+        await createZahlungAufgeteilt(zahlungFuer.companyId, zahlung, {
+          mahnkosten: mahnTeil, ...(zSkonto && skontoAngebot ? { skonto: skontoAngebot } : {}),
+        });
+      } else if (zSkonto && skontoAngebot) {
+        await createZahlungMitSkonto(zahlungFuer.companyId, zahlung, skontoAngebot);
+      } else {
+        await createZahlung(zahlungFuer.companyId, zahlung);
+      }
+    } catch (e) {
+      // Der vorige Versuch ist doch angekommen, mit anderen Angaben: erst zeigen, dann entscheidet der Mensch.
+      if ((e as { code?: string }).code === 'SL409') {
+        setZahlungen(await listZahlungen(zahlungFuer.companyId, zahlungFuer.id));
+        neuerZahlungsVersuch(zahlungFuer.id);
+      }
+      throw e;
     }
     const neueZahlungen = await listZahlungen(zahlungFuer.companyId, zahlungFuer.id);
+    neuerZahlungsVersuch(zahlungFuer.id);
     setZahlungen(neueZahlungen);
     setZBetrag('');
     setZHinweis('');

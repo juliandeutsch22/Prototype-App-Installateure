@@ -7137,6 +7137,52 @@ describe('Zahlungsdialog (Paket 15)', () => {
     expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: 1200, invoiceId: 'g', art: 'Überweisung' });
   });
 
+  const versuche = () => createZahlung.mock.calls.map((a) => (a[1] as { versuch?: string[] }).versuch);
+
+  it('G1: ging die Antwort verloren, schickt der zweite Klick dieselbe Kennung — die nächste Zahlung eine neue', async () => {
+    const d = await oeffnen();
+    createZahlung.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(within(d).getByLabelText(/^Betrag/)).toHaveValue(''));
+    // Eine zweite echte Zahlung gleicher Höhe am selben Tag.
+    await userEvent.type(within(d).getByLabelText(/^Betrag/), '1200');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(3));
+    const [erster, zweiter, dritter] = versuche();
+    expect(erster).toHaveLength(3);
+    expect(zweiter).toEqual(erster);
+    expect(dritter!.some((k) => erster!.includes(k))).toBe(false);
+  });
+
+  it('G1: ist gebucht, aber die Liste lädt nicht, bleibt die Kennung für den nächsten Klick', async () => {
+    const d = await oeffnen();
+    await within(d).findByText(/noch nichts eingegangen/);
+    listZahlungen.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(2));
+    expect(versuche()[0]).toHaveLength(3);
+    expect(versuche()[1]).toEqual(versuche()[0]);
+  });
+
+  it('G1: kam der vorige Versuch mit anderem Betrag an, steht er in der Liste — erst der nächste Klick bucht neu', async () => {
+    const d = await oeffnen();
+    createZahlung.mockRejectedValueOnce(Object.assign(new Error('Die vorige Eingabe ist doch angekommen: € 700,00'), { code: 'SL409' }));
+    bisherigeZahlungen = [eingang(700)];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    expect(await within(d).findByText(/doch angekommen: € 700,00/)).toBeInTheDocument();
+    expect(await within(d).findByText('€ 700,00')).toBeInTheDocument();
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '500');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(2));
+    expect(versuche()[1]![0]).not.toBe(versuche()[0]![0]);
+  });
+
   it('die Rückfrage „mehr als offen“ beantwortet kein zweites Enter', async () => {
     const d = await oeffnen();
     const betrag = within(d).getByLabelText(/^Betrag/);

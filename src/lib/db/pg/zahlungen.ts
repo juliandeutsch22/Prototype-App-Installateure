@@ -7,7 +7,10 @@
  * Stelle, die es darf. Zwei Wege zu derselben Zahl wären zwei Wahrheiten.
  */
 import type { Zahlungseingang, Zahlungsweg } from '@/types';
-import { abfragen, anlegen, aendern, loeschen, derClient, type WithId } from './kern';
+import { euro } from '@/lib/betrag';
+import { datumAT } from '@/lib/datum';
+import { eigeneAenderung } from '../eigeneAenderung';
+import { abfragen, aendern, loeschen, derClient, type WithId } from './kern';
 import { objektAlsZeile } from './felder';
 
 const ZAHLUNGEN = 'zahlungseingaenge';
@@ -49,10 +52,65 @@ export function listZahlungenImZeitraum(
 
 export type NeueZahlung = Omit<
   Zahlungseingang, 'id' | 'companyId' | 'createdAt' | 'updatedAt'
->;
+> & {
+  /**
+   * Die Kennungen DIESES Versuchs, vom Gerät — je Zeile eine, höchstens drei
+   * (Rechnung, Skonto, Mahnkosten). Wer nach einem Fehler noch einmal bucht,
+   * gibt dieselben mit; eine neue Zahlung bekommt neue.
+   */
+  versuch?: readonly string[];
+};
+
+/**
+ * Die Zeilen EINES Eingangs buchen — einmal, auch beim zweiten Anlauf
+ * (Dezember 2026, G1).
+ *
+ * WAS VORHER WAR: Bricht das Netz nach dem Buchen und vor der Antwort ab,
+ * sieht das Büro „Keine Verbindung — bitte noch einmal“, und der zweite Klick
+ * buchte dieselbe Zahlung ein zweites Mal. Erkannt wird das an der Kennung
+ * vom Gerät und nicht an Betrag und Tag: zwei gleich hohe Zahlungen am selben
+ * Tag gibt es wirklich.
+ *
+ * NACHGESEHEN WIRD NACH JEDEM FEHLER, nicht nur nach „duplicate key“: die
+ * Auslöser der Tabelle prüfen vor dem Schlüssel und wiesen eine schon
+ * gebuchte Rückzahlung mit „höchstens, was eingegangen ist“ ab. Die erste
+ * Zeile trägt immer die erste Kennung — so stoßen zwei Anläufe auch dann
+ * zusammen, wenn sie verschieden aufgeteilt sind.
+ */
+async function einbuchen(companyId: string, zeilen: NeueZahlung[]): Promise<string> {
+  const neu = zeilen.map(({ versuch, ...daten }, i) => ({
+    ...objektAlsZeile(ZAHLUNGEN, daten), company_id: companyId, id: versuch?.[i] ?? crypto.randomUUID(),
+  }));
+  const { error } = await derClient().from(ZAHLUNGEN).insert(neu);
+  if (error) {
+    const da = await schonGebucht(zeilen[0].versuch);
+    if (da.length === 0) throw new Error(error.message);
+    const gleich = da.length === zeilen.length && zeilen.every((z, i) => da.some((d) => d.id === neu[i].id
+      && d.invoice_id === z.invoiceId && d.datum === z.datum && Number(d.betrag) === z.betrag
+      && d.art === z.art && (d.hinweis ?? '') === (z.hinweis ?? '')));
+    if (!gleich) {
+      const summe = da.reduce((s, d) => s + (d.art === 'Skonto' ? 0 : Number(d.betrag)), 0);
+      throw Object.assign(new Error(
+        `Die vorige Eingabe ist doch angekommen: ${euro(summe)} vom ${datumAT(da[0].datum)} stehen unter „Bisher eingegangen“. Bitte prüfen, ob diese Zahlung noch dazugehört.`,
+      ), { code: 'SL409' }); // Die Ansicht lädt daraufhin die Liste neu.
+    }
+  }
+  eigeneAenderung(ZAHLUNGEN);
+  return neu[0].id;
+}
+
+/** Was unter den Kennungen dieses Versuchs schon steht. Lässt es sich nicht nachsehen, zählt der erste Fehler. */
+async function schonGebucht(versuch: readonly string[] | undefined) {
+  if (!versuch) return [];
+  const { data } = await derClient().from(ZAHLUNGEN)
+    .select('id, invoice_id, datum, betrag, art, hinweis').in('id', versuch);
+  return (data ?? []) as {
+    id: string; invoice_id: string; datum: string; betrag: number; art: string; hinweis: string | null;
+  }[];
+}
 
 export function createZahlung(companyId: string, z: NeueZahlung): Promise<string> {
-  return anlegen(ZAHLUNGEN, companyId, z);
+  return einbuchen(companyId, [z]);
 }
 
 /**
@@ -94,9 +152,7 @@ export async function createZahlungAufgeteilt(
     ...(teile.mahnkosten ? [{ ...z, betrag: teile.mahnkosten, art: 'Mahnkosten' as const, geldweg }] : []),
   ];
   if (zeilen.length === 0) throw new Error('Ein Betrag von null ist kein Zahlungseingang.');
-  const { error } = await derClient().from(ZAHLUNGEN)
-    .insert(zeilen.map((d) => ({ ...objektAlsZeile(ZAHLUNGEN, d), company_id: companyId })));
-  if (error) throw new Error(error.message);
+  await einbuchen(companyId, zeilen);
 }
 
 /**
