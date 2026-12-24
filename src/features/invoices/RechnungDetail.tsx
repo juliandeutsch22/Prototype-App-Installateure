@@ -15,6 +15,7 @@ import { menge, prozent } from '@/lib/menge';
 import type { Invoice } from '@/types';
 import { zahlstand } from './zahlstand';
 import { detailSummen } from './detailSummen';
+import { Messlatte } from '@/components/Lotwege';
 import StatusBadge from '@/components/StatusBadge';
 
 const ARTNAME: Record<string, string> = {
@@ -186,6 +187,12 @@ export default function RechnungDetail({
             <div className="rechnung-stand-punkt">
               <dt className="rechnung-stand-name">Offen</dt>
               <dd className="rechnung-stand-betrag">{euro(stand.rest)}</dd>
+              {/* Teilbezahlt: wie viel schon da ist, als Länge (V11) — ohne Zahlung stünde nur ein leerer Strich da. */}
+              {stand.bezahlt > 0 && stand.rest > 0 && stand.guthaben <= 0 && (
+                <dd className="rechnung-stand-latte">
+                  <Messlatte ist={stand.bezahlt} soll={stand.bezahlt + stand.rest} name={`${euro(stand.bezahlt)} bezahlt von ${euro(stand.bezahlt + stand.rest)}`} />
+                </dd>
+              )}
               {stand.rest > 0 && inv.dueDate && <dd className="rechnung-stand-zusatz">fällig {datumAT(inv.dueDate)}</dd>}
             </div>
           )}

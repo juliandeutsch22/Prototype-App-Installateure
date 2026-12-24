@@ -557,7 +557,7 @@ export default function CustomersView() {
       {/* Der Kundenstamm aus dem Altprogramm — beim Umstieg einmal, danach selten. */}
       {darfAendern && <KundenImport ref={kundenImport} onUebernommen={() => void nachAenderung()} />}
 
-      <Card buendig>
+      <Card buendig className="kundenliste">
         {!ersterKunde && (
           <Listenleiste
             reiter={pruefReiter.length > 1 ? (
@@ -651,6 +651,8 @@ export default function CustomersView() {
                       ist in der Zustandsspalte. Der „›“ nur, wo kein „⋯“ steht.
                     */
                     pfeil={!darfAendern}
+                    // Das „⋯“ steht in jeder Zeile oben rechts, eine Warnung unter den Angaben (V11): am Handy brach beides in eine eigene, rechtsbündige Zeile um.
+                    gestapelt
                     title={k.name}
                     nummer={k.kundennummer ? `Nr. ${k.kundennummer}` : undefined}
                     zustand={

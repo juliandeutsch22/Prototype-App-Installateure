@@ -100,7 +100,7 @@ import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
 import { exportVorwahl, exportZeitraum } from './exportZeitraum';
-import { todayStr, localDateStr, fmtDauer, tageWort } from '@/lib/time';
+import { todayStr, localDateStr, fmtDauer, tageWort, tageWortDativ } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
 import Card from '@/components/Card';
@@ -151,6 +151,7 @@ import { letzteMahnforderung, mahnkostenVorschlag } from './mahnung';
 import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
+import { Messlatte } from '@/components/Lotwege';
 import { praefixeVon } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
 import { List, ListRow } from '@/components/ListRow';
@@ -2985,6 +2986,15 @@ export default function InvoicesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- istUnternehmer liest Kunden und Baustellen
     [offeneRechnungen, company?.rates, kunden, projects],
   );
+  /*
+    WAS HEUTE ZU MAHNEN IST, JE RECHNUNG (V11): die Zeile der Liste trägt den
+    nächsten Schritt selbst. Aus dem Lauf gelesen, nicht noch einmal geprüft —
+    sonst stünde „Mahnen“ an einer Zeile, die im Mahnlauf fehlt.
+  */
+  const zuMahnen = useMemo(
+    () => new Map(nurLesen ? [] : lauf.zeilen.map((z) => [z.rechnung.id, z.tageUeberfaellig])),
+    [lauf, nurLesen],
+  );
 
   /*
     SICHTEN AUS DER ADRESSE (Startseite, Nachtest 01.10.2026): „Mahnung
@@ -3500,13 +3510,16 @@ export default function InvoicesView() {
   */
   const rechnungZustand = (inv: (typeof visible)[number]) => {
     const stand = zahlstand(inv);
-    const restUeberfaellig = teilweiseBezahlt(stand) && istUeberfaellig(inv, todayStr());
+    // Auch „Offen“, solange der Stand noch nicht nachgezogen ist: die Zeile steht schon unter „Überfällig“ (V11).
+    const restUeberfaellig = inv.paymentStatus !== 'Überfällig' && istUeberfaellig(inv, todayStr());
     return (
       <>
         {!teilweiseBezahlt(stand) && <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>}
         <span className="rechnung-status">
           <StatusBadge status={inv.paymentStatus} />
           {restUeberfaellig && <Warnung>überfällig</Warnung>}
+          {/* Wie lange schon, entscheidet, ob heute gemahnt oder angerufen wird (V11). */}
+          {!!zuMahnen.get(inv.id) && <span className="rechnung-seit">seit {tageWortDativ(zuMahnen.get(inv.id)!)}</span>}
         </span>
       </>
     );
@@ -3732,7 +3745,14 @@ export default function InvoicesView() {
         ausgewaehlt={detailFuer?.id === inv.id}
         pfeil
         subtitle={rechnungNotizen(inv)}
-      />
+      >
+        {/* Der nächste Schritt an der Zeile (V11) — derselbe Dialog wie im Mahnlauf und im Fenster. */}
+        {zuMahnen.has(inv.id) && (
+          <Button variant="secondary" className="rechnung-mahnen" aria-label={`Mahnen (${inv.invoiceNumber})`} onClick={() => mahnenOeffnen(inv)}>
+            Mahnen
+          </Button>
+        )}
+      </ListRow>
       {/*
         DIE STORNORECHNUNG ALS EIGENE ZEILE (Testbericht 30.09.2026, G28). Im
         Ausgangsbuch ist sie ein eigener Beleg; sie folgt der stornierten
@@ -3798,16 +3818,27 @@ export default function InvoicesView() {
             */}
             {forderungenOhneGrundlage ? (
               <>
-                <Metric label="Offen" value="nicht geladen" tone="warning" />
                 <Metric label="Überfällig" value="nicht geladen" tone="warning" />
+                <Metric label="Offen" value="nicht geladen" tone="warning" />
               </>
             ) : (
               <>
-                <Metric label="Offen" value={euro(stats.offen)} to="/invoices?ansicht=offen" bereit={zahlenBereit}
-                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : undefined} />
+                {/*
+                  ÜBERFÄLLIG ZUERST (V11): dort steht heute eine Entscheidung an.
+                  Die Messlatte misst sie an allem, was offen ist — die beiden
+                  Zahlen schließen einander aus, und nebeneinander las sich
+                  „Offen“ wie die Summe.
+                */}
                 <Metric label="Überfällig" tone={stats.ueberfaellig > 0 ? 'danger' : 'default'} bereit={zahlenBereit}
                   value={euro(stats.ueberfaellig)} to={`/invoices?status=${encodeURIComponent('Überfällig')}`}
-                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : undefined} />
+                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : stats.ueberfaellig > 0 && stats.offen > 0 ? (
+                    <>
+                      <Messlatte ist={stats.ueberfaellig} soll={cent(stats.offen + stats.ueberfaellig)} name={null} stufe="rot" />
+                      von {euro(cent(stats.offen + stats.ueberfaellig))} gesamt
+                    </>
+                  ) : undefined} />
+                <Metric label="Offen" value={euro(stats.offen)} to="/invoices?ansicht=offen" bereit={zahlenBereit}
+                  hint={forderungenFehler ? 'nur die jüngsten — offene Forderungen nicht geladen' : stats.ueberfaellig > 0 ? 'noch nicht überfällig' : undefined} />
               </>
             )}
             {bezahltImMonat === null && (nurLesen || bezahltGeladen) && listeFehler ? (
@@ -3921,9 +3952,21 @@ export default function InvoicesView() {
         Nur wenn beide da sind — eine allein bleibt so breit wie die Liste.
       */}
       {(zeigtUnverrechnet || zeigtMahnlauf) && <div className={zeigtUnverrechnet && zeigtMahnlauf ? 'rechnungen-arbeit rechnungen-arbeit-zwei' : 'rechnungen-arbeit'}>
+      {/* Fälliges Geld vor der Leistung, die erst verrechnet werden muss (V11). */}
+      {zeigtMahnlauf && (
+        <MahnlaufKarte
+          lauf={lauf}
+          arbeitOffen={arbeitOffen}
+          arbeitUmschalten={arbeitUmschalten}
+          kundeDerRechnung={kundeDerRechnung}
+          setDetailFuer={setDetailFuer}
+          mahnenOeffnen={mahnenOeffnen}
+        />
+      )}
       {zeigtUnverrechnet && (
         <Card
           id="nicht-verrechnet"
+          className={arbeitOffen.unverrechnet ? undefined : 'arbeit-zu'}
           title="Nicht verrechnete Leistung" anzahl={nichtVerrechnet.length}
           hint={
             'Baustellen mit unterschriebenen Handwerksscheinen, die auf keiner gültigen Rechnung ' +
@@ -3980,10 +4023,7 @@ export default function InvoicesView() {
                     </>
                   }
                   subtitle={
-                    <span>
-                      Baustelle <span className="nr">{nummer}</span>
-                      {[scheinText, stundenText, abrechnung].filter(Boolean).map((t) => ` · ${t}`).join('')}
-                    </span>
+                    <Angaben teile={[<>Baustelle <span className="nr">{nummer}</span></>, scheinText, stundenText, abrechnung]} />
                   }
                 >
                   {/*
@@ -4008,17 +4048,6 @@ export default function InvoicesView() {
             }}
           />
         </Card>
-      )}
-
-      {zeigtMahnlauf && (
-        <MahnlaufKarte
-          lauf={lauf}
-          arbeitOffen={arbeitOffen}
-          arbeitUmschalten={arbeitUmschalten}
-          kundeDerRechnung={kundeDerRechnung}
-          setDetailFuer={setDetailFuer}
-          mahnenOeffnen={mahnenOeffnen}
-        />
       )}
       </div>}
       </>)}
@@ -5541,6 +5570,9 @@ export default function InvoicesView() {
       {basisBereit ? (
       <Card
         id="rechnungsliste"
+        className="rechnungsliste"
+        // Die Gruppen darunter tragen den Achskopf; das Blatt einen Titel.
+        gliedert
         title={`${sicht ? SICHT_TITEL[sicht] : LISTEN_TITEL[filter] ?? `Rechnungen: ${filter}`} (${anzahlText(liste)})`}
         /*
           DER TEXT SAGT, WAS GILT (Prüflauf 25.09.2026, P2-20). Hier stand,

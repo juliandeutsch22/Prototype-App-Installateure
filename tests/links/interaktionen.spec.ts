@@ -393,7 +393,9 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
     // Das erste Laden der Rechnungen dauert unter paralleler Last in WebKit länger als 10 s.
     await expect(knoepfe).toHaveCount(2, { timeout: 20_000 });
     for (const k of await knoepfe.all()) await expect(k).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('button', { name: 'Mahnen' })).toHaveCount(0);
+    // Nur in den Karten: an der überfälligen Zeile der Liste steht „Mahnen“ seit V11 immer.
+    const mahnen = page.locator('.rechnungen-arbeit').getByRole('button', { name: 'Mahnen' });
+    await expect(mahnen).toHaveCount(0);
     const lage = async () => page.locator('.rechnungen-arbeit > .karte').evaluateAll((ks) => ks.map((k) => {
       const r = k.getBoundingClientRect();
       return { top: Math.round(r.top), left: Math.round(r.left), hoehe: Math.round(r.height), breite: Math.round(r.width) };
@@ -427,10 +429,11 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
     // Zugeklappt höchstens so hoch wie Kopf, Summe und eine Zelle Takt.
     expect(a.hoehe, `${breite}: zugeklappt`).toBeLessThanOrEqual(168);
     // Aufgeklappt: die Zeilen erscheinen, die andere Karte bleibt, wie sie war.
-    await knoepfe.nth(1).click();
-    await expect(page.getByRole('button', { name: 'Mahnen' }).first()).toBeVisible();
-    const [a2] = await ruhig();
-    expect(a2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(a.hoehe);
-    await knoepfe.nth(1).click();
+    // Der Mahnlauf steht seit V11 vorn (fälliges Geld vor nicht verrechneter Leistung).
+    await knoepfe.nth(0).click();
+    await expect(mahnen.first()).toBeVisible();
+    const [, b2] = await ruhig();
+    expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(b.hoehe);
+    await knoepfe.nth(0).click();
   }
 });

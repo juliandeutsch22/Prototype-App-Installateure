@@ -249,11 +249,12 @@ it('der Termin aus der Kundenakte nennt bei jeder Baustelle die Kurzbezeichnung'
 
 it('Aktenkontext 04 · ordnet die jüngsten Belege nach Datum und erhält Netto-/Bruttokennzeichnung und alle älteren Belege', async () => {
   rechnungen = [
-    { id: 'r1', invoiceNumber: 'RE-neu', invoiceDate: '2026-09-12', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen' },
+    // Erledigtes: was noch offen ist, steht seit V11 oben unter „Offen“ (eigene Prüfung darunter).
+    { id: 'r1', invoiceNumber: 'RE-neu', invoiceDate: '2026-09-12', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Bezahlt', bezahltBetrag: 1200 },
     { id: 'r2', invoiceNumber: 'RE-alt', invoiceDate: '2026-09-01', projectNumber: '2026-001', totalBrutto: 600, paymentStatus: 'Bezahlt' },
   ];
   angebote = [
-    { id: 'a1', quoteNumber: 'AN-neu', quoteDate: '2026-09-13', totalNetto: 100, status: 'Versendet' },
+    { id: 'a1', quoteNumber: 'AN-neu', quoteDate: '2026-09-13', totalNetto: 100, status: 'Abgelehnt' },
     { id: 'a2', quoteNumber: 'AN-mitte', quoteDate: '2026-09-10', totalNetto: 200, status: 'Angenommen' },
   ] as unknown as (Quote & { id: string })[];
   zeige();
@@ -263,8 +264,8 @@ it('Aktenkontext 04 · ordnet die jüngsten Belege nach Datum und erhält Netto-
   expect(vorschau.getAllByRole('listitem').map((z) => z.querySelector('.stempel')?.textContent))
     .toEqual(['AN-neu', 'RE-neu', 'AN-mitte']);
   // Planlinie (E30): Nummer als Stempel, Stand mit Statuszeichen — vorher stand der Stand als blankes Wort.
-  expect(vorschau.getByText('Versendet')).toHaveClass('stand', 'stand-info');
-  expect(vorschau.getByText('Offen')).toHaveClass('stand', 'stand-offen');
+  expect(vorschau.getByText('Angenommen')).toHaveClass('stand', 'stand-erledigt');
+  expect(vorschau.getByText('Bezahlt')).toHaveClass('stand', 'stand-leise');
   expect(vorschau.getByRole('link', { name: /AN-neu/ })).toHaveTextContent('netto');
   // Eine Rechnung öffnet sich im Fenster der Akte (Knopf), ein Angebot in seiner Akte (Verweis).
   expect(vorschau.getByRole('button', { name: /RE-neu/ })).toHaveTextContent('brutto');
@@ -280,7 +281,7 @@ it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur d
   zeige();
   const kontext = await screen.findByRole('complementary', { name: 'Kontext der Akte' });
   expect(within(kontext).getByText(/Schlüssel im Büro/).textContent).toBe(KUNDE.notes);
-  const vorschau = await screen.findByRole('heading', { name: 'Jüngste Belege' });
+  const vorschau = await screen.findByRole('heading', { name: /^Offen/ });
   // Die Rechnung öffnet sich im Fenster der Akte, statt zur Rechnungsseite zu wechseln (Auftrag 03.11.2026).
   await userEvent.click(await within(vorschau.closest('section')!).findByRole('button', { name: /RE-2026-1001/ }));
   const fenster = await screen.findByRole('dialog', { name: 'Rechnung RE-2026-1001' });
@@ -290,6 +291,63 @@ it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur d
   await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
   expect(kontext).toBeVisible();
   expect(listInvoicesForCustomer).toHaveBeenCalledTimes(1);
+});
+
+/*
+  V11 (E101): DIE AKTE BEGINNT MIT DEM, WAS OFFEN IST.
+  Gegenprobe: auf dem Stand davor gibt es die Karte „Offen“ nicht, und eine
+  überfällige Rechnung hinter drei jüngeren Belegen fehlte in der Übersicht.
+*/
+describe('V11: „Offen“ zuoberst in der Übersicht', () => {
+  const karte = async () => (await screen.findByRole('heading', { name: /^Offen/ })).closest('section')!;
+  const nummern = (k: Element) => [...k.querySelectorAll('.stempel')].map((s) => s.textContent);
+
+  it('das Überfällige zuerst, dann was läuft, dann Angebote — Erledigtes nur unter „Jüngste Belege“', async () => {
+    rechnungen = [
+      { id: 'r1', invoiceNumber: 'RE-laeuft', invoiceDate: '2026-09-12', dueDate: '2099-12-31', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen' },
+      { id: 'r2', invoiceNumber: 'RE-bezahlt', invoiceDate: '2026-09-11', dueDate: '2026-09-20', projectNumber: '2026-001', totalBrutto: 50, bezahltBetrag: 50, paymentStatus: 'Bezahlt' },
+      { id: 'r3', invoiceNumber: 'RE-alt', invoiceDate: '2020-01-01', dueDate: '2020-02-01', projectNumber: '2026-001', totalBrutto: 600, bezahltBetrag: 200, paymentStatus: 'Teilbezahlt' },
+    ];
+    angebote = [
+      { id: 'a1', quoteNumber: 'AN-entwurf', quoteDate: '2026-09-01', totalNetto: 100, status: 'Entwurf' },
+      { id: 'a2', quoteNumber: 'AN-versendet', quoteDate: '2026-09-13', totalNetto: 200, status: 'Versendet' },
+      { id: 'a3', quoteNumber: 'AN-weg', quoteDate: '2026-09-14', totalNetto: 300, status: 'Abgelehnt' },
+    ] as unknown as (Quote & { id: string })[];
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(nummern(offen)).toEqual(['RE-alt', 'RE-laeuft', 'AN-versendet', 'AN-entwurf']));
+    expect(offen.querySelector('h2')).toHaveTextContent('Offen (4)');
+    // Die Summe aus dem Rest, nicht aus dem Rechnungsbetrag.
+    expect(offen).toHaveTextContent(/€\s1.600,00 offen, davon €\s400,00 überfällig/);
+    expect(within(offen).getByRole('button', { name: /RE-alt/ })).toHaveTextContent(/Rest von €\s600,00/);
+    // Zuoberst — und kein Beleg zweimal auf der Seite.
+    const uebersicht = offen.parentElement!;
+    expect(uebersicht.firstElementChild).toBe(offen);
+    const juengste = screen.getByRole('heading', { name: 'Jüngste Belege' }).closest('section')!;
+    expect(nummern(juengste)).toEqual(['AN-weg', 'RE-bezahlt']);
+  });
+
+  it('mehr als fünf: die Karte sagt, wie viele noch kommen', async () => {
+    rechnungen = Array.from({ length: 7 }, (_, i) => ({
+      id: `r${i}`, invoiceNumber: `RE-${i}`, invoiceDate: '2026-09-12', dueDate: '2099-12-31', projectNumber: '2026-001', totalBrutto: 100, paymentStatus: 'Offen',
+    }));
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(nummern(offen)).toHaveLength(5));
+    expect(offen).toHaveTextContent('und 2 weitere unter „Belege“');
+  });
+
+  it('ist nichts offen, steht das da — ein Ladefehler sieht nicht so aus', async () => {
+    const { unmount } = zeige();
+    expect(await within(await karte()).findByText('Nichts offen.')).toBeInTheDocument();
+    unmount();
+    localStorage.clear();
+    rechnungenWirft = true;
+    zeige();
+    const offen = await karte();
+    expect(await within(offen).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(within(offen).queryByText('Nichts offen.')).toBeNull();
+  });
 });
 
 describe('Die Stammdaten für alle, die nur lesen', () => {
@@ -729,7 +787,9 @@ describe('Die Rechnungen der Akte', () => {
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
     const zeile = await screen.findByRole('button', { name: /^RE-2026-1001/ });
-    expect(screen.getByText(/1.200,00 brutto · Teilbezahlt/)).toBeInTheDocument();
+    expect(zeile).toHaveTextContent(/Teilbezahlt €\s1.200,00 brutto$/);
+    // V11: der Stand mit seinem Zeichen, wie in jeder Belegzeile — vorher ein Wort im grauen Text.
+    expect(within(zeile).getByText('Teilbezahlt')).toHaveClass('stand');
     // Gegenprobe zum alten Weg: kein Verweis mehr, der die Seite wechselt.
     expect(screen.queryByRole('link', { name: 'RE-2026-1001' })).toBeNull();
     await userEvent.click(zeile);

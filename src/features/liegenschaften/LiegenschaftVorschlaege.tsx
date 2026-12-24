@@ -3,6 +3,7 @@ import { listBeteiligte } from '@/lib/db/liegenschaften';
 import { listCustomersByIds } from '@/lib/db/customers';
 import type { Customer, Liegenschaft, LiegenschaftBeteiligter } from '@/types';
 import type { WithId } from '@/lib/db/core';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import { ROLLE_TEXT, vorschlaege } from './liegenschaftText';
 
@@ -112,7 +113,7 @@ export default function LiegenschaftVorschlaege({
         {ap && (
           <li className="flex flex-wrap items-center justify-between gap-2 py-1">
             <span className="min-w-0 text-fliess text-ink">
-              Ansprechpartner vor Ort: {[ap.name, ap.telefon].filter(Boolean).join(' · ')}
+              Ansprechpartner vor Ort: <Angaben teile={[ap.name, ap.telefon]} />
               <span className="block text-meta text-ink-muted">{ROLLE_TEXT.nutzer} des Tops</span>
             </span>
             <Button type="button" variant="secondary" groesse="klein" onClick={() => onAnsprechpartner(ap)}

@@ -33,9 +33,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 0, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
-  'src/features/liegenschaften/KundenLiegenschaften.tsx': { join: 2, ketten: 0, paket: 18 },
-  'src/features/liegenschaften/LiegenschaftView.tsx': { join: 5, ketten: 0, paket: 18 },
-  'src/features/liegenschaften/LiegenschaftVorschlaege.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/liegenschaften/liegenschaftText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/materials/KatalogImport.tsx': { join: 0, ketten: 2, paket: 16 },
   'src/features/materials/OffeneLieferantenartikel.tsx': { join: 3, ketten: 0, paket: 16 },
@@ -71,8 +68,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
 const BLEIBT: Record<string, { join: number; ketten: number; grund: string }> = {
   'src/features/accounting/tagesauswertung.ts': { join: 1, ketten: 0, grund: 'Name eines Tagesfelds für die Vorlesehilfe (`aria-label`) — eine Zeichenkette; der sichtbare Tipp steht mit `Angaben`' },
   'src/features/accounting/hoursPdf.ts': { join: 1, ketten: 0, grund: 'Stundennachweis als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
-  'src/features/customers/KundenakteView.tsx': { join: 0, ketten: 1, grund: 'Belegzeile der Akte (E99, E-R3): links Datum und Nummer, rechts Betrag und Stand — zwei Spalten' },
-  'src/features/invoices/Mahnen.tsx': { join: 0, ketten: 1, grund: 'Mahnlauf: die Zeile der Karte, die in halber Breite steht (E98, Punktregel 5)' },
   'src/features/invoices/ebinterface.ts': { join: 1, ketten: 0, grund: 'E-Rechnung (XML) — Text in einem Datenfeld, kein Bildschirm' },
   'src/features/invoices/pdf.ts': { join: 1, ketten: 0, grund: 'Rechnung als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/lib/baustellenTitel.ts': { join: 2, ketten: 0, grund: 'Eintrag im Auswahlfeld des Geräts (E91): eine Zeichenkette ohne Schrift und Abstand' },

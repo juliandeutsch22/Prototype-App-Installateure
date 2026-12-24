@@ -59,9 +59,10 @@ type Geladen = {
   vorschlaege: Vorschlag[];
 };
 
+/* Was eine Entscheidung braucht, zuerst (V11): das Zugeordnete ist schon vorgewählt und braucht nur den Knopf oben. */
 const GRUPPEN: { stufe: Stufe; titel: string; hint: string }[] = [
-  { stufe: 'passt', titel: 'Zugeordnet', hint: 'Über die Rechnungsnummer im Verwendungszweck eindeutig — vorgewählt. Eine Zeile antippen zeigt die Aufteilung und lässt sie ändern.' },
   { stufe: 'pruefen', titel: 'Bitte prüfen', hint: 'Ein Vorschlag ohne Rechnungsnummer (nach Betrag und Name), eine Sammelüberweisung, deren Summe nicht passt, oder ein Eingang, der Guthaben würde. Verbucht wird erst mit Häkchen.' },
+  { stufe: 'passt', titel: 'Zugeordnet', hint: 'Über die Rechnungsnummer im Verwendungszweck eindeutig — vorgewählt. Eine Zeile antippen zeigt die Aufteilung und lässt sie ändern.' },
   { stufe: 'offen', titel: 'Ohne Zuordnung', hint: 'Keine Rechnungsnummer im Zweck und keine eindeutige offene Rechnung über den Betrag. Antippen, um von Hand zuzuordnen — oder liegen lassen.' },
   { stufe: 'erledigt', titel: 'Schon erfasst', hint: 'Diese Bewegung ist schon verbucht, oder auf der Rechnung steht ein Eingang (bzw. eine Rückzahlung) mit gleichem Tag und Betrag. Wird nicht noch einmal verbucht.' },
   { stufe: 'fremd', titel: 'Nicht Rechnungen betreffend', hint: 'Abbuchungen ohne Bezug zu einem Guthaben eines Kunden — Lieferanten, Löhne, Gebühren. Senklot führt keine Eingangsrechnungen und keine Buchhaltung; diese Bewegungen werden nur gezählt. Ist doch eine Rückzahlung an einen Kunden darunter: antippen und zuordnen.' },
@@ -267,8 +268,8 @@ export default function KontoauszugView() {
         stand={daten ? (
           <MetricRow>
             <Metric label="Bewegungen" value={daten.vorschlaege.length} />
-            <Metric label="Zugeordnet" value={zaehle('passt')} />
             <Metric label="Bitte prüfen" value={zaehle('pruefen')} tone={zaehle('pruefen') > 0 ? 'warning' : 'default'} />
+            <Metric label="Zugeordnet" value={zaehle('passt')} />
             <Metric label="Ohne Zuordnung" value={zaehle('offen')} />
           </MetricRow>
         ) : undefined}
@@ -294,7 +295,7 @@ export default function KontoauszugView() {
 
       {!daten && !laedt && !fehler && (
         <Card>
-          <EmptyState action={<Button onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
+          <EmptyState action={<Button variant="secondary" onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
             Noch keine Datei gewählt. Verbucht wird erst nach deiner Bestätigung.
           </EmptyState>
         </Card>
