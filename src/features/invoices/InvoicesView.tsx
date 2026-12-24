@@ -4539,7 +4539,7 @@ export default function InvoicesView() {
                 {preview.materialOhnePreis.join(', ')}. Preis hier eintragen oder die Zeile entfernen —
                 im Lager gepflegt, kommt er beim nächsten Mal von selbst.
               </p>}>
-                <p>Ohne Preis im Katalog und deshalb mit 0,00 € eingesetzt: {preview.materialOhnePreis.length === 1 ? '1 Position' : `${preview.materialOhnePreis.length} Positionen`}.</p>
+                <p>Ohne Preis im Katalog und deshalb mit € 0,00 eingesetzt: {preview.materialOhnePreis.length === 1 ? '1 Position' : `${preview.materialOhnePreis.length} Positionen`}.</p>
               </Hinweiszeile>
             </div>
           )}
@@ -5177,7 +5177,7 @@ export default function InvoicesView() {
               )}
               {!uidPruefung.pflicht && !kundenUid.trim() && (
                 <p className="mt-1 text-meta text-ink-muted">
-                  Bei Privatkunden bleibt das Feld leer. Pflicht wird es über 10.000 € brutto
+                  Bei Privatkunden bleibt das Feld leer. Pflicht wird es über € 10.000 brutto
                   und bei Bauleistungen mit Übergang der Steuerschuld.
                 </p>
               )}
@@ -5399,7 +5399,7 @@ export default function InvoicesView() {
             )}
             {company?.addressLine?.trim() && !company?.vatId?.trim() && (
               <p className="text-meta text-warning">
-                Keine UID-Nummer des Betriebs hinterlegt. Ohne sie ist eine Rechnung über 400 € brutto
+                Keine UID-Nummer des Betriebs hinterlegt. Ohne sie ist eine Rechnung über € 400 brutto
                 unvollständig — außer der Betrieb ist Kleinunternehmer.
                 {user && isTopLevel(user.role) && (
                   <>

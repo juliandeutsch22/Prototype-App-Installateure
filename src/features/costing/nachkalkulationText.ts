@@ -1,4 +1,5 @@
 import type { Stand } from '@/components/Badge';
+import { prozent } from '@/lib/menge';
 import type { Nachkalkulation } from './nachkalkulation';
 
 /** Was Zeile und Seitenfenster der Nachkalkulation gleich sagen — an einer Stelle. */
@@ -11,15 +12,19 @@ import type { Nachkalkulation } from './nachkalkulation';
 */
 export const zeichenVon = (ton: Stand): Stand => (ton === 'ruht' ? 'offen' : ton);
 
-/** Prozent mit Komma — überall sonst schreibt die App deutsch. */
-export const fmtProzent = (n: number) =>
-  `${new Intl.NumberFormat('de-AT', { maximumFractionDigits: 1 }).format(n)} %`;
+/** Die Marge mit höchstens einer Nachkommastelle, in der Zeile wie im Fenster. */
+export const marge = (n: number) => prozent(n, 1);
 
-/** Woher der Erlös kommt — in der Zeile kurz, im Fenster mit der Zahl der Rechnungen. */
-export function erloesHerkunft(k: Nachkalkulation): string {
-  if (k.erloesQuelle === 'Rechnungen') return 'Erlös aus Rechnungen';
+/**
+ * Woher der Erlös kommt — in der Zeile nur, wenn er NICHT aus Rechnungen
+ * kommt (D3-T19, Durchsicht 23.11.2026): der Normalfall stand an jeder
+ * Zeile, und die Ausnahme ging darin unter. Das Fenster nennt die Herkunft
+ * immer, mit der Zahl der Rechnungen.
+ */
+export function erloesHerkunft(k: Nachkalkulation): string | null {
+  if (k.erloesQuelle === 'Rechnungen') return null;
   if (k.erloesQuelle === 'Angebot') return 'Erlös aus dem Angebot — noch nicht verrechnet';
-  return 'kein Erlös hinterlegt';
+  return 'Kein Erlös hinterlegt';
 }
 
 /** „3 Artikel ohne Einkaufspreis“ — was die Zeile statt der ganzen Liste sagt. */

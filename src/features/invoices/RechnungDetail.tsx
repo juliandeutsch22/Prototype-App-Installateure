@@ -11,7 +11,7 @@ import Fensteraktionen from '@/components/Fensteraktionen';
 import { aktionenNachRang } from './aktionenNachRang';
 import { euro, euroBetrag } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
-import { prozent } from '@/lib/menge';
+import { menge, prozent } from '@/lib/menge';
 import type { Invoice } from '@/types';
 import { zahlstand } from './zahlstand';
 import { detailSummen } from './detailSummen';
@@ -288,7 +288,7 @@ export default function RechnungDetail({
                         )}
                       </td>
                       <td className="r whitespace-nowrap stueck-menge">
-                        {String(p.qty).replace('.', ',')} {p.unit}
+                        {menge(p.qty, p.unit)}
                       </td>
                       <td className="r whitespace-nowrap stueck-betrag">{euroBetrag(p.netto)}</td>
                     </tr>

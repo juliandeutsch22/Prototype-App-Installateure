@@ -5,6 +5,7 @@ import { useAdressSuche } from '@/lib/useAdressSuche';
 import { subscribeRecentInvoiceKoepfe } from '@/lib/db/invoices';
 import type { WithId } from '@/lib/db/core';
 import type { RechnungsKopf } from '@/types';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import PageHeader from '@/components/PageHeader';
 import { ListRow } from '@/components/ListRow';
@@ -86,17 +87,17 @@ export default function RechnungenLesen() {
             JEDE ANGABE BLEIBT AM STÜCK — wie in der Rechnungsverwaltung (17 J,
             im Browser gefunden): am Handy brach „Baustelle B-“ vom Rest der
             Nummer und „offen €“ vom Betrag. Umbrochen wird nur zwischen den
-            Angaben.
+            Angaben. Der offene Betrag steht, wo er ein anderer ist als der
+            Rechnungsbetrag rechts — sonst sagt ihn schon der Stand.
           */
-          <>
-            <span className="whitespace-nowrap">{datumAT(r.invoiceDate)}</span> ·{' '}
-            <span className="whitespace-nowrap">Baustelle {r.projectNumber}</span>
-            {offen > 0 && r.paymentStatus !== 'Storniert' && (
-              <>
-                {' '}· <span className="whitespace-nowrap">offen {euro(offen)}</span>
-              </>
-            )}
-          </>
+          <Angaben
+            teile={[
+              datumAT(r.invoiceDate),
+              <span key="baustelle" className="whitespace-nowrap">Baustelle {r.projectNumber}</span>,
+              offen > 0 && offen !== r.totalBrutto && r.paymentStatus !== 'Storniert'
+                && <span key="offen" className="whitespace-nowrap">offen {euro(offen)}</span>,
+            ]}
+          />
         }
         zustand={<StatusBadge status={r.paymentStatus} />}
         wert={euro(r.totalBrutto ?? 0)}

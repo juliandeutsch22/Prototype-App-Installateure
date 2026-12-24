@@ -6,7 +6,7 @@ import { Masslinie } from '@/components/Planlinie';
 import { euro } from '@/lib/betrag';
 import { fmtStd } from '@/lib/time';
 import { margenTon } from './nachkalkulation';
-import { fmtProzent, lueckenKurz, zeichenVon } from './nachkalkulationText';
+import { marge, lueckenKurz, zeichenVon } from './nachkalkulationText';
 import type { NachkalkulationZeile } from './nachkalkulationLaden';
 
 /** Eine Zeile der Aufstellung: Wort, Betrag, darunter woher er kommt. */
@@ -64,7 +64,7 @@ export default function NachkalkulationDetail({
       ? `${fmtStd(k.fachStunden * 60)} h Facharbeit${k.personalJe.fach > 0 ? ` (${euro(k.personalJe.fach)})` : ''}` : null,
     k.helferStunden > 0 ? `${fmtStd(k.helferStunden * 60)} h Helfer (${euro(k.personalJe.helfer)})` : null,
     k.lehrlingStunden > 0 ? `${fmtStd(k.lehrlingStunden * 60)} h Lehrling (${euro(k.personalJe.lehrling)})` : null,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
   return (
     <BottomSheet
       open
@@ -82,7 +82,7 @@ export default function NachkalkulationDetail({
             <small>Deckungsbeitrag</small>
           </p>
           <Zustand stand={zeichenVon(margenTon(k))}>
-            {k.margeProzent === null ? 'keine Aussage' : `${fmtProzent(k.margeProzent)} vom Erlös`}
+            {k.margeProzent === null ? 'Keine Aussage' : `${marge(k.margeProzent)} vom Erlös`}
           </Zustand>
         </div>
         {laufend && <p className="text-warning">Zwischenstand — es kommen noch Stunden dazu.</p>}
@@ -134,7 +134,7 @@ export default function NachkalkulationDetail({
               summe
               wort="Deckungsbeitrag"
               betrag={euro(k.deckungsbeitrag)}
-              woher={k.margeProzent === null ? 'ohne Erlös keine Marge' : `${fmtProzent(k.margeProzent)} vom Erlös`}
+              woher={k.margeProzent === null ? 'ohne Erlös keine Marge' : `${marge(k.margeProzent)} vom Erlös`}
             />
           </dl>
         </section>

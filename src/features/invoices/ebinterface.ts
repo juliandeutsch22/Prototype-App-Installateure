@@ -2,7 +2,7 @@ import type { Company, Customer, Invoice, RechnungsArt, Vorrechnung } from '@/ty
 import { cent, discountLabel, istPreiszeile, rabattAnteil } from './totals';
 import { mitAbzug } from './vorrechnungen';
 import { centBisher, skontoBisher } from './rundungBisher';
-import { aufStellen, euroBetrag } from '@/lib/betrag';
+import { aufStellen, euro, euroBetrag } from '@/lib/betrag';
 import { RC_HINWEIS } from './reverseCharge';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ibanNormal } from '@shared/iban';
@@ -432,7 +432,7 @@ export function ebiPruefen(o: EbiOptionen): EbiPruefung {
     else hinweise.push('Ohne IBAN steht in der E-Rechnung keine Bankverbindung.');
   }
   if (!uidNormalisieren(company.vatId) && beleg.forderung > UID_STELLER_AB) {
-    hinweise.push(`Ohne eigene UID-Nummer steht ${OHNE_UID} in der E-Rechnung. Über ${UID_STELLER_AB} € brutto verlangt das Gesetz die UID des Rechnungsstellers, sofern es eine gibt.`);
+    hinweise.push(`Ohne eigene UID-Nummer steht ${OHNE_UID} in der E-Rechnung. Über ${euro(UID_STELLER_AB)} brutto verlangt das Gesetz die UID des Rechnungsstellers, sofern es eine gibt.`);
   }
 
   /*
@@ -448,7 +448,7 @@ export function ebiPruefen(o: EbiOptionen): EbiPruefung {
       : 'Auf der Rechnung steht keine Anschrift des Empfängers.'} ${festgehaltenText(o.storno, 'die Anschrift in der Kundenakte berichtigen, dann die Rechnung stornieren und neu ausstellen')}`);
   }
   if (!uidNormalisieren(inv.customerVatId) && beleg.forderung > UID_EMPFAENGER_AB) {
-    hinweise.push(`Über ${UID_EMPFAENGER_AB.toLocaleString('de-AT')} € brutto verlangt das Gesetz die UID des Empfängers; ohne sie steht ${OHNE_UID} da.`);
+    hinweise.push(`Über ${euro(UID_EMPFAENGER_AB)} brutto verlangt das Gesetz die UID des Empfängers; ohne sie steht ${OHNE_UID} da.`);
   }
 
   // Leistungsdatum — Pflichtangabe nach § 11 Abs 1 Z 4 UStG.

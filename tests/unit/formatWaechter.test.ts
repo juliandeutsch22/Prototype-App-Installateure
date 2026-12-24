@@ -65,12 +65,6 @@ const BELEG = 'Beleg oder Datei für die Kanzlei — die Form ist festgehalten u
 const ANSICHTEN = () => quelldateien('src/app', 'src/components', 'src/features');
 
 const ZAHL_HEUTE: Record<string, number> = {
-  'src/features/costing/nachkalkulationText.ts': 1,
-  'src/features/invoices/InvoicesView.tsx': 2,
-  'src/features/invoices/RechnungDetail.tsx': 2,
-  'src/features/invoices/ZahlungFenster.tsx': 1,
-  'src/features/invoices/ebinterface.ts': 9,
-  'src/features/invoices/konditionen.ts': 1,
   'src/features/materials/datanorm.ts': 1,
   'src/features/nachrichten/text.ts': 1,
   'src/features/orders/MaterialCatalog.tsx': 3,
@@ -164,9 +158,6 @@ const DAUER_BLEIBT: Bleibt = {
   'src/features/projects/BaustellenUebersicht.tsx': [3, '„verbleibend“ und „über Budget“: der Abstand zum Budget, in Dezimalstunden wie das Budget (E-F3)'],
 };
 const EURO_HEUTE: Record<string, number> = {
-  'src/features/invoices/InvoicesView.tsx': 3,
-  'src/features/invoices/ebinterface.ts': 2,
-  'src/features/invoices/empfaengerUid.ts': 1,
   'src/features/materials/datanorm.ts': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/settings/KontenrahmenView.tsx': 1,

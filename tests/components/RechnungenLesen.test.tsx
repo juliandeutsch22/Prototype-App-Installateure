@@ -65,6 +65,14 @@ describe('Rechnungen lesen', () => {
     expect(screen.getByText(/^offen € 1[.\s]000,00$/)).toHaveClass('whitespace-nowrap');
   });
 
+  it('nennt den offenen Betrag nur, wo er vom Rechnungsbetrag abweicht (Paket 15)', () => {
+    zeilen = [{ ...TEILBEZAHLT, bezahltBetrag: 0, paymentStatus: 'Offen' }];
+    zeige();
+    expect(screen.getByText('Offen', { selector: '.zeile-zustand *' })).toBeInTheDocument();
+    expect(screen.getByText(/€ 1[.\s]200,00/)).toBeInTheDocument();
+    expect(screen.queryByText(/^offen €/)).toBeNull();
+  });
+
   it('zeigt zuerst den Arbeitsstand — Bezahltes steht unter „Alle“', async () => {
     zeilen = [TEILBEZAHLT, BEZAHLT];
     zeige();
