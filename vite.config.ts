@@ -670,6 +670,12 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     mehr, als das Budget erlaubt.
   */
   if (/\/src\/(components\/Angaben\.tsx|lib\/useAbTablet\.ts)$/.test(id)) return 'gemeinsam';
+  /*
+    DIE ADRESSEN DER GEFILTERTEN LISTEN EBENSO: Baustellen, Scheine, Rechnungen
+    und Anforderungen lesen sie. Seit die Zeile der laufenden Zeit nur noch
+    `bereiche.ts` einbindet, hinge das Verzeichnis sonst als eigene Datei daran.
+  */
+  if (/\/src\/features\/dashboard\/start\/ziele\.ts$/.test(id)) return 'gemeinsam';
   return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
 }
 

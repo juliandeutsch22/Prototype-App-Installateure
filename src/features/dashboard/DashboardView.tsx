@@ -40,7 +40,8 @@ import TermineHeute from './start/TermineHeute';
 import { startseite } from './start/aufbau';
 import StartseiteAnpassen from './start/StartseiteAnpassen';
 import { useStartWahl } from './start/useStartWahl';
-import { BEREICH_ARBEITSTAG, BEREICH_TAG, angeboteneThemen, ausgeblendet, geltendeKennzahlen, waehlbareKennzahlen } from './start/einrichtung';
+import { angeboteneThemen, geltendeKennzahlen, waehlbareKennzahlen } from './start/einrichtung';
+import { BEREICH_ARBEITSTAG, BEREICH_TAG, ausgeblendet } from './start/bereiche';
 import { grundpfad, ZIEL } from './start/ziele';
 import {
   annahmenUeberLink,

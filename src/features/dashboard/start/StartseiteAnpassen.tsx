@@ -9,17 +9,8 @@ import { useToastWennDa } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
 import { startseiteWahlSpeichern } from '@/lib/db/startseiteWahl';
 import type { StartRolle } from './laden';
-import {
-  BEREICH_ARBEITSTAG,
-  BEREICH_NAMEN,
-  BEREICH_TAG,
-  HOECHSTENS_KENNZAHLEN,
-  KENNZAHL_NAMEN,
-  KENNZAHLEN_VORGABE,
-  THEMEN,
-  geltendeKennzahlen,
-  type StartWahl,
-} from './einrichtung';
+import { BEREICH_NAMEN, HOECHSTENS_KENNZAHLEN, KENNZAHL_NAMEN, KENNZAHLEN_VORGABE, THEMEN, geltendeKennzahlen } from './einrichtung';
+import { BEREICH_ARBEITSTAG, BEREICH_TAG, type StartWahl } from './bereiche';
 import { startWahlNeuLaden } from './useStartWahl';
 import Schalter from '@/components/Schalter';
 

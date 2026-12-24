@@ -1,7 +1,7 @@
 import { useAuth } from '@/app/AuthContext';
 import { ladeStartseiteWahl } from '@/lib/db/startseiteWahl';
 import { abfrageSpeicher, schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
-import type { StartWahl } from './einrichtung';
+import type { StartWahl } from './bereiche';
 
 /**
  * Die eigene Einrichtung der Startseite (E68) — einmal geladen, für die

@@ -75,6 +75,15 @@ describe('Der Schnitt in Bausteine', () => {
     expect(bausteinSchnitt(join(W, 'src/components/MonthCalendar.tsx'), meta)).toBeUndefined();
   });
 
+  it('die Adressen der gefilterten Listen bleiben beim Start, die Texte des Bogens „Startseite anpassen“ nicht (Lieferung 3)', () => {
+    expect(bausteinSchnitt(join(W, 'src/features/dashboard/start/ziele.ts'), meta)).toBe('gemeinsam');
+    expect(bausteinSchnitt(join(W, 'src/features/dashboard/start/einrichtung.ts'), meta)).toBeUndefined();
+    // Was auf jeder Seite steht, darf die Themen und Namen nicht wieder mitziehen: 101 statt höchstens 100 KB.
+    for (const d of ['src/features/time/TimerLeiste.tsx', 'src/features/dashboard/start/useStartWahl.ts', 'src/lib/db/startseiteWahl.ts', 'src/features/dashboard/start/bereiche.ts']) {
+      expect(readFileSync(join(W, d), 'utf8'), d).not.toMatch(/from '[^']*\/einrichtung'/);
+    }
+  });
+
   it('was nur Ansichten brauchen, teilt Rollup nach den Ansichten', () => {
     expect(bausteinSchnitt(ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(NUR_ANSICHT, meta)).toBeUndefined();
