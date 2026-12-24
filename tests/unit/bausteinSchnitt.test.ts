@@ -59,6 +59,13 @@ describe('Der Schnitt in Bausteine', () => {
     expect(bausteinSchnitt(KERN, meta)).toBe('gemeinsam');
   });
 
+  it('die Personenabfrage bleibt dort, obwohl der Start sie nicht mehr einbindet — sonst holte jede Ansicht eine Datei mehr', () => {
+    expect(bausteinSchnitt(join(W, 'src/lib/db/users.ts'), meta)).toBe('gemeinsam');
+    expect(bausteinSchnitt(join(W, 'src/lib/db/pg/users.ts'), meta)).toBe('gemeinsam');
+    // Nur diese beiden, nicht jede Datei der Datenschicht.
+    expect(bausteinSchnitt(join(W, 'src/lib/db/pg/quotes.ts'), meta)).toBeUndefined();
+  });
+
   it('was nur Ansichten brauchen, teilt Rollup nach den Ansichten', () => {
     expect(bausteinSchnitt(ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(NUR_ANSICHT, meta)).toBeUndefined();

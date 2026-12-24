@@ -1195,6 +1195,15 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 - **Der Rücksprung der App geht nur in der Firebase-Konsole.** Grund: liegt beim Betreiber (Zugang
   zum Firebase-Projekt).
 
+### Neu mit den Paketen 9 und 10 (24.12.2026)
+
+- **Welche Tastatur ein Feld öffnet und ob nach dem Tippen eine Fläche stehen bleibt, prüft hier nur
+  der Quelltext.** Grund: Gerät — die Tastatur und das Verhalten nach der Berührung zeigen erst iPhone
+  und iPad.
+- **Eine Rücklastschrift lässt sich am iPhone im Zahlungsdialog nicht als Minusbetrag eintippen.**
+  Bestand schon vorher. Grund: Entscheidung steht an — die volle Tastatur kostete einen Tipp mehr bei
+  jeder Zahlung; Paket 15 baut den Dialog und löst es dort.
+
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser

@@ -658,6 +658,12 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     return vomEinsteigErreichbar(id, meta) || id.includes('vite/') ? 'react' : undefined;
   }
   if (id === EINSTIEG || id === APP) return undefined;
+  /*
+    DIE PERSONENABFRAGE BLEIBT BEIM START, auch seit das Suchfenster erst nach
+    dem ersten Bild kommt (24.12.2026) und sie dort niemand mehr einbindet:
+    fast jede Ansicht liest Personen, und als eigene Datei holte jede eine mehr.
+  */
+  if (/\/src\/lib\/db\/(pg\/)?users\.ts$/.test(id)) return 'gemeinsam';
   return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
 }
 
