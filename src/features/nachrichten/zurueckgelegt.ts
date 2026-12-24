@@ -33,6 +33,18 @@ export function nachrichtZuruecklegen(uid: string, kanal: string, text: string):
   }
 }
 
+/**
+ * Nur ansehen, der Merker bleibt: ein geschlossenes Gespräch hat kein
+ * Eingabefeld, in das der Text könnte (Durchsicht Dezember 2026).
+ */
+export function liegendeNachricht(uid: string, kanal: string): string {
+  try {
+    return localStorage.getItem(schluessel(uid, kanal)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** Den zurückgelegten Text holen — und den Merker dabei räumen. */
 export function zurueckgelegteNachricht(uid: string, kanal: string): string | null {
   try {

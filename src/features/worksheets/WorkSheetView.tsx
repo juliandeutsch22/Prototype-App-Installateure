@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { listAssignmentsForUserInRange } from '@/lib/db/assignments';
 import { listProjectsByNumbers } from '@/lib/db/projects';
@@ -57,13 +57,16 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { FACH_GELEERT, vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
 import { istNetzfehler } from '@/lib/sync/netzfehler';
 import { entwurfMitVorgemerktem } from './vorgemerkt';
-import { gesicherterSchein, gesichertEntfernen, inhaltAus, type GesicherterSchein } from '@/lib/scheinSicherung';
-import { eigenerKlaerfall, klaerfallErledigen } from '@/lib/db/pg/scheinKlaerfach';
+import { enthaeltAlles, gesicherterSchein, gesichertEntfernen, inhaltAus, type GesicherterSchein } from '@/lib/scheinSicherung';
+import { eigenerKlaerfall, klaerfachRuht, klaerfallErledigen } from '@/lib/db/pg/scheinKlaerfach';
 import { geraetePruefsumme } from '@/lib/scheinPruefsumme';
 import type { HashbarerSchein } from '@shared/scheinHash';
 import { datumAT } from '@/lib/datum';
 import { abrechnungText, stundenSindGrundlage } from '@/lib/abrechnung';
 import { useAmHandy } from '@/lib/breiten';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { useUngespeichertWarnung } from '@/lib/ungespeichert';
+import { begonneneScheine, begonnenMerken, begonnenVergessen, begonnenZur, wannBegonnen } from './begonnen';
 
 /**
  * Handwerksschein erstellen, unterschreiben lassen, einfrieren.
@@ -137,7 +140,24 @@ function gleicheZeile(a: WorkSheetZeit, b: WorkSheetZeit): boolean {
   );
 }
 
+/**
+ * JEDE ADRESSE EIN EIGENES FORMULAR. Der begonnene Schein (`begonnen.ts`) wird
+ * beim Einhängen geholt; ohne den Schlüssel trüge der Wechsel vom neuen Schein
+ * zum gespeicherten Entwurf die Eingaben des einen in den anderen.
+ */
 export default function WorkSheetView() {
+  const [suchparameter] = useSearchParams();
+  const { projectNumber = '' } = useParams();
+  const [runde, setRunde] = useState(0);
+  return (
+    <ScheinFormular
+      key={`${projectNumber}|${suchparameter.toString()}|${runde}`}
+      onNeuBeginnen={() => setRunde((r) => r + 1)}
+    />
+  );
+}
+
+function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -153,16 +173,35 @@ export default function WorkSheetView() {
    * der stornierte Schein, den dieser ersetzt. Nur für einen NEUEN Schein —
    * ein Entwurf trägt seinen Verweis schon (oder keinen).
    */
-  const ersetztId = entwurfId ? null : suchparameter.get('ersetzt');
+  const fallId = entwurfId ? suchparameter.get('fall') : null;
+  /*
+    WAS HIER SCHON BEGONNEN UND NICHT GESPEICHERT WURDE (Durchsicht Dezember
+    2026, `begonnen.ts`). Ein neuer Schein geht gleich damit auf; bei einem
+    Entwurf legt ihn das Laden darunter über den gespeicherten Stand. Hat ein
+    Foto den Entwurf inzwischen angelegt, führt ein Hinweis dorthin — hier
+    weiterzuschreiben legte einen zweiten Schein an.
+  */
+  const [gefunden] = useState(() => user
+    ? begonnenZur(begonneneScheine(user.companyId, user.uid), {
+      entwurf: entwurfId, fall: fallId, projekt: projektAusUrl,
+      datum: suchparameter.get('datum'), ersetzt: suchparameter.get('ersetzt'),
+    })
+    : undefined);
+  const begonnen = gefunden && (entwurfId || !gefunden.scheinId) ? gefunden : undefined;
+  const [andererOffen, setAndererOffen] = useState(!!gefunden && !begonnen);
+  const neuBegonnen = entwurfId ? undefined : begonnen;
+  const ersetztId = entwurfId ? null : suchparameter.get('ersetzt') ?? neuBegonnen?.ersetzt ?? null;
 
   const [projekt, setProjekt] = useState<WithId<Project> | undefined>();
-  const [projectNumber, setProjectNumber] = useState(projektAusUrl);
-  const [datum, setDatum] = useState(datumAusUrl);
-  const [zeiten, setZeiten] = useState<WorkSheetZeit[]>([]);
-  const [material, setMaterial] = useState<MaterialZeile[]>([]);
+  const [projectNumber, setProjectNumber] = useState(neuBegonnen?.projectNumber ?? projektAusUrl);
+  const [datum, setDatum] = useState(neuBegonnen?.datum ?? datumAusUrl);
+  const [zeiten, setZeiten] = useState<WorkSheetZeit[]>(neuBegonnen?.zeiten ?? []);
+  const [material, setMaterial] = useState<MaterialZeile[]>(
+    () => (neuBegonnen?.material ?? []).map((m) => ({ ...m, id: neueKennung() })),
+  );
   /** Der Lagerkatalog für die Suche beim Eintragen — mehr braucht es hier nicht. */
   const [materials, setMaterials] = useState<WithId<Material>[]>([]);
-  const [notizen, setNotizen] = useState('');
+  const [notizen, setNotizen] = useState(neuBegonnen?.notizen ?? '');
   /*
     Die Kennung des Scheins, an dem gerade gearbeitet wird.
 
@@ -234,15 +273,29 @@ export default function WorkSheetView() {
     sichtbar da und lässt sich mit einem Tipp doch übernehmen — Beleg und
     Buchung laufen damit nicht still auseinander.
   */
-  const [nichtHier, setNichtHier] = useState<{ zeile: WorkSheetZeit; grund: 'schon' | 'weg' }[]>([]);
+  const [nichtHier, setNichtHier] = useState<{ zeile: WorkSheetZeit; grund: 'schon' | 'weg' | 'vorher' }[]>([]);
   /** Dieselbe Liste der weggenommenen als Ref — die Vorausfüllung filtert danach, ohne an ihr zu hängen. */
-  const weggenommenRef = useRef<WorkSheetZeit[]>([]);
+  const weggenommenRef = useRef<WorkSheetZeit[]>(neuBegonnen?.weg ?? []);
+  /** Die Zeiten, wie sie im gespeicherten Entwurf standen, samt dessen Baustelle und Tag. */
+  const imEntwurfRef = useRef<{ schluessel: string; zeilen: WorkSheetZeit[] } | null>(null);
+  /**
+   * Zeilen des Entwurfs, zu denen es beim Wechsel von Baustelle oder Tag
+   * keine bekannte Buchung gab (Durchsicht Dezember 2026). Ob sie getippt
+   * oder eine alte Buchung sind, weiß dann niemand: auf den neuen Schein
+   * dürfen sie nicht von selbst, still verschwinden auch nicht — sie stehen
+   * daneben.
+   */
+  const vorherRef = useRef<WorkSheetZeit[]>(neuBegonnen?.vorher ?? []);
   /*
     Dieselbe Menge als Ref. Der Vorausfüll-Effekt braucht sie beim Eintreffen
     der Antwort, darf aber nicht an ihr HÄNGEN — sonst liefe er bei jeder
     getippten Zeile neu und holte die Vorausfüllung ein zweites Mal.
   */
-  const selbstErfasstRef = useRef<Set<number>>(new Set());
+  const selbstErfasstRef = useRef<Set<number>>(new Set(neuBegonnen?.selbst));
+  /** Die zuletzt geholten gebuchten Zeiten, samt Baustelle und Tag — trennt beim Ablegen Gebuchtes von Eigenem. */
+  const gebuchtRef = useRef<{ schluessel: string; zeilen: WorkSheetZeit[] } | null>(null);
+  /** Hat hier jemand etwas eingegeben? Vorbelegung, Vorausfüllung und Laden zählen nicht. */
+  const [geaendert, setGeaendert] = useState(false);
   /** Hat der Monteur die Warnung „Fotos fehlen" schon gesehen? */
   const [ohneFotosBestaetigt, setOhneFotosBestaetigt] = useState(false);
   const [laden, setLaden] = useState(false);
@@ -280,9 +333,13 @@ export default function WorkSheetView() {
   /**
    * Die im Entwurf gespeicherten Zeiten — der Rückfall, wenn das Auffrischen
    * scheitert. Ohne ihn stünde der wieder geöffnete Schein ohne Stunden da,
-   * obwohl sie im Entwurf sauber gespeichert sind.
+   * obwohl sie im Entwurf sauber gespeichert sind. Er gilt nur für die
+   * Baustelle und den Tag, zu denen die Zeiten gehören.
    */
-  const entwurfZeiten = useRef<WorkSheetZeit[] | null>(null);
+  const entwurfZeiten = useRef<{ schluessel: string; zeilen: WorkSheetZeit[] } | null>(neuBegonnen ? {
+    schluessel: `${projectNumber}|${datum}`,
+    zeilen: neuBegonnen.zeiten.filter((_, i) => !neuBegonnen.selbst.includes(i)),
+  } : null);
   /**
    * Die Zeilen des Entwurfs, die mit der ersten gelungenen Vorausfüllung
    * noch abzugleichen sind — samt Baustelle und Tag, zu denen sie gehören.
@@ -302,7 +359,7 @@ export default function WorkSheetView() {
    * das Wegräumen wie ein Wechsel aus: es löschte genau das Material, das
    * gerade aus dem Entwurf gekommen ist.
    */
-  const materialGehoertZu = useRef(`${projektAusUrl}|${datumAusUrl}`);
+  const materialGehoertZu = useRef(`${projectNumber}|${datum}`);
 
   /** Unterschriften — erst wenn beide da sind, lässt sich einfrieren. */
   const [monteurName, setMonteurName] = useState(user?.name ?? '');
@@ -330,7 +387,7 @@ export default function WorkSheetView() {
     ins leere Feld (P1-03): die Antwort kommt womöglich erst, nachdem schon
     gewählt ist, und ein Wechsel räumte das Material weg.
   */
-  const [baustelleBeruehrt, setBaustelleBeruehrt] = useState(!!projektAusUrl || !!entwurfId);
+  const [baustelleBeruehrt, setBaustelleBeruehrt] = useState(!!projectNumber || !!entwurfId);
   const [vorbelegt, setVorbelegt] = useState<VorbelegGrund | null>(null);
   const vorbelegung = useBaustelleVorbelegung({ aktiv: !baustelleBeruehrt, datum });
   useEffect(() => {
@@ -343,6 +400,8 @@ export default function WorkSheetView() {
   const vonHandGewaehlt = () => {
     setBaustelleBeruehrt(true);
     setVorbelegt(null);
+    // Beim Entwurf ist die Baustelle Inhalt; im leeren Formular ist die Wahl allein noch keine Arbeit.
+    if (entwurfId) setGeaendert(true);
   };
 
   /**
@@ -403,15 +462,32 @@ export default function WorkSheetView() {
   useEffect(() => {
     const jetzt = `${projectNumber}|${datum}`;
     if (materialGehoertZu.current === jetzt) return;
+    const alt = materialGehoertZu.current;
+    const ausEntwurf = (z: WorkSheetZeit) =>
+      imEntwurfRef.current?.schluessel === alt && imEntwurfRef.current.zeilen.some((e) => gleicheZeile(e, z));
+    const gebucht = gebuchtRef.current?.schluessel === alt ? gebuchtRef.current.zeilen : [];
+    if (imEntwurfRef.current?.schluessel === alt) {
+      vorherRef.current = zeiten.filter((z) => ausEntwurf(z) && !gebucht.some((g) => gleicheZeile(g, z)));
+    }
+    const eigene = zeiten.filter((z, i) => selbstErfasstRef.current.has(i) && !ausEntwurf(z));
     materialGehoertZu.current = jetzt;
     setMaterial([]);
+    setNichtHier(vorherRef.current.map((zeile) => ({ zeile, grund: 'vorher' as const })));
     /*
+      DIE GEBUCHTEN STUNDEN BLEIBEN BEIM ALTEN SCHEIN, und zwar sofort: lädt
+      die Vorausfüllung langsam oder gar nicht, stünden sie sonst auf einem
+      Beleg über einen anderen Tag oder Kunden.
+
       Die vor Ort getippten Zeiten bleiben stehen (die Vorausfüllung lässt
       sie ausdrücklich leben), trugen aber noch den ALTEN Tag — ein Schein
       über den 12. mit einer Zeile vom 11. (Prüflauf 25.09.2026, P1-20). Ein
       Schein geht über genau einen Tag; seine Zeilen tragen diesen.
     */
-    setZeiten((z) => (z.some((r) => r.datum !== datum) ? z.map((r) => ({ ...r, datum })) : z));
+    selbstErfasstRef.current = new Set(eigene.map((_, i) => i));
+    setSelbstErfasst(selbstErfasstRef.current);
+    setZeiten(eigene.map((r) => ({ ...r, datum })));
+    // `zeiten` ist der Stand beim Wechsel; an jeder Zeile hängen darf der Effekt nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectNumber, datum]);
 
   /*
@@ -435,6 +511,8 @@ export default function WorkSheetView() {
           return;
         }
         setErsatzFuer(alt);
+        // Liegt der Ersatz schon begonnen da, gilt dessen Inhalt — auch, was dort bewusst fehlt.
+        if (neuBegonnen) return;
         materialGehoertZu.current = `${alt.projectNumber}|${alt.datum}`;
         setMaterial((jetzt) => (jetzt.length > 0 ? jetzt : alt.material.map((m) => ({ ...m, id: neueKennung() }))));
         setNotizen((jetzt) => jetzt || alt.notizen || '');
@@ -443,6 +521,8 @@ export default function WorkSheetView() {
         if (!weg) setErsatzFehler('Der stornierte Schein ließ sich nicht laden — dieser Schein entsteht ohne Bezug zu ihm.');
       });
     return () => { weg = true; };
+    // `neuBegonnen` steht seit dem Einhängen fest.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ersetztId]);
 
   /**
@@ -489,12 +569,19 @@ export default function WorkSheetView() {
       scheinWartet(entwurfId).catch(() => undefined),
       /*
         K-6: aus „Nicht angekommen“ geöffnet, kann der Stand schon im Klärfach
-        des Betriebs liegen statt auf dem Gerät — dann von dort.
+        des Betriebs liegen statt auf dem Gerät — dann von dort. Wurde dort
+        ein bestimmter Fall angetippt (`fall`), gilt genau der: vom selben
+        Schein kann daneben ein anderer Stand liegen (Handy und Tablet).
       */
-      !user
-        ? Promise.resolve(undefined)
-        : gesicherterSchein(user.uid, entwurfId).catch(() => undefined).then((g) => g
-          ?? (suchparameter.get('gesichert') === '1' ? eigenerKlaerfall(user.uid, entwurfId).catch(() => undefined) : undefined)),
+      (async () => {
+        if (!user) return undefined;
+        const angetippt = fallId
+          ? await eigenerKlaerfall(user.uid, entwurfId, (g) => g.klaerfallId === fallId).catch(() => undefined)
+          : undefined;
+        return angetippt
+          ?? await gesicherterSchein(user.uid, entwurfId).catch(() => undefined)
+          ?? (suchparameter.get('gesichert') === '1' ? await eigenerKlaerfall(user.uid, entwurfId).catch(() => undefined) : undefined);
+      })(),
     ])
       .then(([{ vomServer: vomServerSelbst, fehler }, wartend, sicherung]) => {
         if (verworfen) return;
@@ -525,24 +612,46 @@ export default function WorkSheetView() {
           return;
         }
         if (schein.status !== 'Entwurf') {
+          // Unterschrieben oder storniert: die Eingaben können nirgends mehr hin.
+          if (user && begonnen) begonnenVergessen(user.companyId, user.uid, begonnen.id);
           setEntwurfFehler(
             `Dieser Schein ist ${schein.status.toLowerCase()} und lässt sich nicht mehr ändern.`,
           );
           return;
         }
         materialGehoertZu.current = `${schein.projectNumber}|${schein.datum}`;
-        entwurfZeiten.current = schein.zeiten;
+        imEntwurfRef.current = { schluessel: materialGehoertZu.current, zeilen: schein.zeiten };
+        entwurfZeiten.current = imEntwurfRef.current;
         entwurfAbgleich.current = {
           schluessel: `${schein.projectNumber}|${schein.datum}`,
           zeilen: schein.zeiten,
           // Wann der Entwurf zuletzt gespeichert wurde: gebuchte Zeilen von davor, die fehlen, sind bewusst weg (P5).
           stand: (schein as { updatedAt?: number }).updatedAt,
         };
-        setProjectNumber(schein.projectNumber);
-        setDatum(schein.datum);
-        setZeiten(schein.zeiten);
-        setMaterial(schein.material.map((m) => ({ ...m, id: neueKennung() })));
-        setNotizen(schein.notizen ?? '');
+        /*
+          DARÜBER, WAS HIER ZULETZT EINGEGEBEN UND NICHT GESPEICHERT WURDE. Die
+          gebuchten Zeiten kommen gleich frisch dazu; bis dahin (und falls das
+          scheitert) stehen die abgelegten. Waren sie beim Ablegen noch gar
+          nicht da, gilt der Abgleich mit dem gespeicherten Entwurf.
+        */
+        if (begonnen) {
+          materialGehoertZu.current = `${begonnen.projectNumber}|${begonnen.datum}`;
+          selbstErfasstRef.current = new Set(begonnen.selbst);
+          weggenommenRef.current = begonnen.weg;
+          vorherRef.current = begonnen.vorher ?? [];
+          entwurfZeiten.current = {
+            schluessel: materialGehoertZu.current,
+            zeilen: begonnen.zeiten.filter((_, i) => !begonnen.selbst.includes(i)),
+          };
+          if (begonnen.abgeglichen) entwurfAbgleich.current = null;
+          setNeuerGespeichert(((schein as { updatedAt?: number }).updatedAt ?? 0) > begonnen.zeit);
+        }
+        const inhalt = begonnen ?? schein;
+        setProjectNumber(inhalt.projectNumber);
+        setDatum(inhalt.datum);
+        setZeiten(inhalt.zeiten);
+        setMaterial(inhalt.material.map((m) => ({ ...m, id: neueKennung() })));
+        setNotizen(inhalt.notizen ?? '');
         /*
           OHNE SERVER DIE BAUSTELLE AUS DEM ENTWURF (E49). Die Auswahl lädt
           die Baustellen vom Server; im Funkloch bleibt sie leer, und ohne
@@ -551,7 +660,7 @@ export default function WorkSheetView() {
           wieder schreibt. Kommt die echte Baustelle doch noch, ersetzt die
           Auswahl diesen Stand.
         */
-        if (!vomServerSelbst) {
+        if (!vomServerSelbst && inhalt.projectNumber === schein.projectNumber) {
           setProjekt((bisher) =>
             bisher?.projectNumber === schein.projectNumber
               ? bisher
@@ -691,10 +800,14 @@ export default function WorkSheetView() {
           ...(passend ? [] : weggenommenRef.current.filter((w) => data.zeiten.some((g) => gleicheZeile(g, w)))),
           ...ausDemEntwurfWeg,
         ];
+        // Zurück beim Entwurf stehen seine Zeilen wieder im Schein; was auch hier gebucht ist, braucht keinen Hinweis.
+        vorherRef.current = passend ? [] : vorherRef.current.filter((v) => !data.zeiten.some((g) => gleicheZeile(g, v)));
+        gebuchtRef.current = { schluessel: `${projectNumber}|${datum}`, zeilen: data.zeiten };
         const gebucht = data.zeiten.filter((g) => !weggenommenRef.current.some((w) => gleicheZeile(g, w)));
         setNichtHier([
           ...(data.aufSchein ?? []).map((zeile) => ({ zeile, grund: 'schon' as const })),
           ...weggenommenRef.current.map((zeile) => ({ zeile, grund: 'weg' as const })),
+          ...vorherRef.current.map((zeile) => ({ zeile, grund: 'vorher' as const })),
         ]);
         /*
           DIE VOR ORT GETIPPTEN ZEILEN ÜBERLEBEN DIE VORAUSFÜLLUNG.
@@ -709,10 +822,9 @@ export default function WorkSheetView() {
           Merkliste wird entsprechend verschoben.
         */
         setZeiten((bisher) => {
-          const eigene = [
-            ...ausEntwurf,
-            ...bisher.filter((_, i) => selbstErfasstRef.current.has(i)),
-          ];
+          const getippt = bisher.filter((_, i) => selbstErfasstRef.current.has(i));
+          // Bewusst mitgenommen und hierher zurückgekehrt: dieselbe Zeile steht einmal da.
+          const eigene = [...ausEntwurf.filter((z) => !getippt.some((g) => gleicheZeile(g, z))), ...getippt];
           selbstErfasstRef.current = new Set(
             eigene.map((_, i) => gebucht.length + i),
           );
@@ -737,9 +849,12 @@ export default function WorkSheetView() {
           eingetragen, und genau jetzt seine Eingabe zu verwerfen wäre die
           schlechteste aller Antworten.
         */
+        const ausEntwurf = entwurfZeiten.current?.schluessel === `${projectNumber}|${datum}` ? entwurfZeiten.current.zeilen : null;
+        const daneben = vorherRef.current.filter((v) => !ausEntwurf?.some((z) => gleicheZeile(z, v)));
+        setNichtHier((n) => [...n.filter((x) => x.grund !== 'vorher'), ...daneben.map((zeile) => ({ zeile, grund: 'vorher' as const }))]);
         setZeiten((bisher) => {
           const eigene = bisher.filter((_, i) => selbstErfasstRef.current.has(i));
-          const gebucht = entwurfZeiten.current ?? [];
+          const gebucht = (ausEntwurf ?? []).filter((z) => !eigene.some((e) => gleicheZeile(e, z)));
           selbstErfasstRef.current = new Set(eigene.map((_, i) => gebucht.length + i));
           setSelbstErfasst(selbstErfasstRef.current);
           return [...gebucht, ...eigene];
@@ -753,7 +868,7 @@ export default function WorkSheetView() {
           fehlgeschlagenen Abfrage zu löschen.
         */
         setVorfuellFehler(
-          entwurfZeiten.current
+          ausEntwurf
             ? 'Die Zeiten konnten nicht aufgefrischt werden. Es stehen die Zeiten aus dem Entwurf.'
             : 'Die Zeiten konnten nicht geladen werden. Der Schein lässt sich trotzdem schreiben und unterschreiben.',
         );
@@ -789,6 +904,43 @@ export default function WorkSheetView() {
       verworfen = true;
     };
   }, [user, projectNumber, datum, versuch]);
+
+  /*
+    JEDE EINGABE GLEICH AUFS GERÄT (Durchsicht Dezember 2026): beim Verwerfen
+    der App im Hintergrund kommt keine Gelegenheit mehr dazu. Erst ab der
+    ersten eigenen Eingabe, und nie, während der Entwurf noch lädt — sonst
+    läge ein halb geladener Stand über dem vollständigen.
+  */
+  const [ablageId] = useState(() => begonnen?.id ?? crypto.randomUUID());
+  const erledigtRef = useRef(false);
+  const [nichtAblegbar, setNichtAblegbar] = useState(false);
+  const [neuerGespeichert, setNeuerGespeichert] = useState(false);
+  useEffect(() => {
+    if (!user || !geaendert || entwurfLaedt || entwurfFehler || erledigtRef.current) return;
+    const gebucht = gebuchtRef.current?.schluessel === `${projectNumber}|${datum}` ? gebuchtRef.current.zeilen : null;
+    // Selbst erfasst ist auch, was bewusst von einem anderen Schein übernommen wurde: gebucht vorgeschlagen kommt es nicht wieder.
+    const selbst = zeiten.flatMap((z, i) =>
+      selbstErfasstRef.current.has(i) || (gebucht && !gebucht.some((g) => gleicheZeile(g, z))) ? [i] : []);
+    const weg = weggenommenRef.current;
+    const vorher = vorherRef.current;
+    if (!scheinId && !notizen.trim() && material.length === 0 && selbst.length === 0 && weg.length === 0) {
+      begonnenVergessen(user.companyId, user.uid, ablageId);
+      setNichtAblegbar(false);
+      return;
+    }
+    setNichtAblegbar(!begonnenMerken(user.companyId, user.uid, {
+      id: ablageId, zeit: Date.now(), scheinId, fall: fallId, ersetzt: ersetztId,
+      projectNumber, datum, notizen, material: ohneKennung(material), zeiten, selbst, weg, vorher,
+      abgeglichen: entwurfAbgleich.current === null,
+    }));
+  }, [user, geaendert, entwurfLaedt, entwurfFehler, scheinId, projectNumber, datum, notizen, material, zeiten, nichtHier,
+    ablageId, fallId, ersetztId]);
+  /** Gespeichert oder unterschrieben — ab jetzt gilt der Schein, nicht die Ablage. */
+  function ablageRaeumen() {
+    erledigtRef.current = true;
+    if (user) begonnenVergessen(user.companyId, user.uid, ablageId);
+  }
+  const [verwerfenFrage, setVerwerfenFrage] = useState(false);
 
   const gesamtMinuten = zeiten.reduce((s, z) => s + z.minuten, 0);
 
@@ -831,6 +983,11 @@ export default function WorkSheetView() {
     offeneZeit && `die Zeit ${offeneZeit} („Zeile hinzufügen“)`,
     offenesMaterial && `das Material ${offenesMaterial} („Hinzufügen“)`,
   ].filter(Boolean);
+  /** Was die Ablage nicht trägt — Unterschriften, nicht hochgeladene Fotos, halb Getipptes —, geht nicht ohne Rückfrage. */
+  const verlassenFrage = useUngespeichertWarnung(
+    !speichert && (monteurGesetzt || kundeGesetzt || nichtUebernommen.length > 0 || nochNichtOben(fotos).length > 0
+      || (geaendert && nichtAblegbar)),
+  );
 
   /** Was den Abschluss sperrt, mit Grund — die eine Stelle dafür (`abschlussSperre.ts`, D1-C4). */
   const { wartet: wartetAuf, fehlt } = abschlussSperre({
@@ -964,6 +1121,7 @@ export default function WorkSheetView() {
 
   /** Eine vor Ort erfasste Zeile wieder wegnehmen. */
   function zeileWegnehmen(index: number) {
+    setGeaendert(true);
     // Eine gebuchte Zeile bleibt sichtbar unter „Nicht auf diesem Schein“ (P5) — eine selbst getippte ist einfach weg.
     if (!selbstErfasstRef.current.has(index) && zeiten[index]) {
       const weg = zeiten[index];
@@ -986,8 +1144,26 @@ export default function WorkSheetView() {
     setSelbstErfasst(nachgezogen);
   }
 
+  /** Eine selbst erfasste Zeile ans Ende — sie trägt den Tag dieses Scheins. */
+  function zeileAnfuegen(zeile: WorkSheetZeit) {
+    setGeaendert(true);
+    setZeiten((z) => {
+      selbstErfasstRef.current = new Set(selbstErfasstRef.current).add(z.length);
+      setSelbstErfasst(selbstErfasstRef.current);
+      return [...z, { ...zeile, datum }];
+    });
+  }
+
   /** Eine Zeile aus „Nicht auf diesem Schein“ doch übernehmen — sie steht dann wie gebucht vorne. */
-  function dochUebernehmen(eintrag: { zeile: WorkSheetZeit; grund: 'schon' | 'weg' }) {
+  function dochUebernehmen(eintrag: { zeile: WorkSheetZeit; grund: 'schon' | 'weg' | 'vorher' }) {
+    setGeaendert(true);
+    if (eintrag.grund === 'vorher') {
+      // Keine Buchung dieses Tages: sie zählt wie selbst getippt, sonst nähme die Vorausfüllung sie wieder weg.
+      vorherRef.current = vorherRef.current.filter((v) => v !== eintrag.zeile);
+      setNichtHier((n) => n.filter((x) => x !== eintrag));
+      zeileAnfuegen(eintrag.zeile);
+      return;
+    }
     weggenommenRef.current = weggenommenRef.current.filter((w) => w !== eintrag.zeile);
     setNichtHier((n) => n.filter((x) => x !== eintrag));
     setZeiten((z) => {
@@ -1048,6 +1224,7 @@ export default function WorkSheetView() {
         ? await geraetePruefsumme({ ...geschrieben, unterschriften: { monteur: monteurU, kunde: kundeU } })
         : undefined;
       await signWorkSheet(id, monteurU, kundeU, pruefsumme);
+      ablageRaeumen();
 
       /*
         OHNE NETZ VORGEMERKT (E49): unterschrieben ist er vor Ort, angekommen
@@ -1132,7 +1309,19 @@ export default function WorkSheetView() {
       if (gesichert && gesichert.kennung === bestehend) {
         // Ein Fall im Klärfach wird abgelegt, nicht gelöscht (K-6).
         if (gesichert.klaerfallId) await klaerfallErledigen(gesichert.klaerfallId, 'wieder_aufgenommen').catch(() => undefined);
-        else await gesichertEntfernen(gesichert).catch(() => undefined);
+        else {
+          await gesichertEntfernen(gesichert).catch(() => undefined);
+          /*
+            Der Hintergrundlauf kann genau diese Kopie inzwischen ins Klärfach
+            gelegt haben — dann bliebe dort ein Fall offen, dessen Schein da
+            ist. Abgelegt wird nur, wovon die geöffnete Kopie alles trug.
+            Im Hintergrund: das Speichern wartet darauf nicht.
+          */
+          void klaerfachRuht()
+            .then(() => eigenerKlaerfall(user.uid, bestehend, (f) => enthaeltAlles(gesichert, f)))
+            .then((f) => (f?.klaerfallId ? klaerfallErledigen(f.klaerfallId, 'wieder_aufgenommen') : undefined))
+            .catch(() => undefined);
+        }
         setGesichert(null);
       }
       return bestehend;
@@ -1144,6 +1333,8 @@ export default function WorkSheetView() {
     }).then((neueId) => {
       scheinIdRef.current = neueId;
       setScheinId(neueId);
+      // Der abgelegte Stand gehört ab jetzt zu diesem Schein — sonst legte ihn das nächste Öffnen ein zweites Mal an.
+      if (begonnen) setGeaendert(true);
       return neueId;
     });
     anlageRef.current = anlage;
@@ -1176,6 +1367,7 @@ export default function WorkSheetView() {
     const warSchonDa = !!(scheinIdRef.current ?? anlageRef.current);
     try {
       const id = await inhaltSchreiben();
+      ablageRaeumen();
       zuletztMerken(user.companyId, user.uid, projectNumber);
       if (await scheinWartet(id).catch(() => undefined)) {
         toast.info(vorgemerktMeldung(warSchonDa ? 'Entwurf aktualisiert' : 'Als Entwurf gespeichert'));
@@ -1396,6 +1588,30 @@ export default function WorkSheetView() {
             <p><strong>Aus „Nicht angekommen“ wieder aufgenommen — bitte neu unterschreiben lassen.</strong></p>
           </Hinweiszeile>
         )}
+        {begonnen && !entwurfLaedt && (
+          <Hinweiszeile einzelheiten={<p>
+            {neuerGespeichert && 'Neu gespeichert hat ihn ein Foto oder jemand anderer; beim Speichern gilt, was hier steht. '}
+            Sie liegen nur auf diesem Gerät, bis der Schein gespeichert oder unterschrieben ist. Unterschriften
+            sind nicht dabei.
+          </p>}>
+            <p>
+              <strong>Nicht gespeicherte Eingaben vom {wannBegonnen(begonnen)} sind wieder da.</strong>{' '}
+              {neuerGespeichert && 'Der Entwurf wurde seither neu gespeichert. '}
+              <button type="button" className="link" onClick={() => setVerwerfenFrage(true)}>Eingaben verwerfen</button>
+            </p>
+          </Hinweiszeile>
+        )}
+        {andererOffen && gefunden && (
+          <Hinweiszeile>
+            <p>
+              <strong>Zu einem Entwurf gibt es nicht gespeicherte Eingaben vom {wannBegonnen(gefunden)}.</strong>{' '}
+              <Link className="link" to={`/worksheet?entwurf=${gefunden.scheinId}${gefunden.fall ? `&gesichert=1&fall=${gefunden.fall}` : ''}`}>
+                Weiterschreiben
+              </Link>{' '}
+              <button type="button" className="link" onClick={() => setVerwerfenFrage(true)}>Eingaben verwerfen</button>
+            </p>
+          </Hinweiszeile>
+        )}
         {(ersatzFuer || ersatzFehler) && (
           <Hinweiszeile stufe={ersatzFehler ? 'warn' : undefined} einzelheiten={ersatzFehler ? undefined : <p>
             Material und Notizen sind übernommen, die Zeiten kommen aus der Zeiterfassung; der Kunde
@@ -1503,7 +1719,10 @@ export default function WorkSheetView() {
                 label="Leistungsdatum"
                 type="date"
                 value={datum}
-                onChange={(e) => setDatum(e.target.value)}
+                onChange={(e) => {
+                  setDatum(e.target.value);
+                  if (entwurfId) setGeaendert(true);
+                }}
               />
             </div>
             {projekt && !baustelleKompakt && (
@@ -1621,7 +1840,9 @@ export default function WorkSheetView() {
 
               {nichtHier.length > 0 && (
                 <section className="mt-4" aria-label="Nicht auf diesem Schein">
-                  <h3 className="planung-abschnitt">Gebucht, nicht auf diesem Schein</h3>
+                  <h3 className="planung-abschnitt">
+                    {nichtHier.some((n) => n.grund === 'vorher') ? 'Nicht auf diesem Schein' : 'Gebucht, nicht auf diesem Schein'}
+                  </h3>
                   <List>
                     {nichtHier.map((n, i) => (
                       <ListRow
@@ -1632,7 +1853,9 @@ export default function WorkSheetView() {
                             <Nummer>{n.zeile.von && n.zeile.bis ? `${n.zeile.von}–${n.zeile.bis}` : '—'}</Nummer>,
                             n.grund === 'schon'
                               ? 'steht schon auf einem unterschriebenen Schein dieses Tages'
-                              : 'hier weggenommen',
+                              : n.grund === 'vorher'
+                                ? 'stand vor dem Wechsel von Baustelle oder Tag im Entwurf'
+                                : 'hier weggenommen',
                           ]} />
                         }
                         wert={fmtMin(n.zeile.minuten)}
@@ -1656,13 +1879,7 @@ export default function WorkSheetView() {
                 <LeistungszeitErfassen
                   eigenerName={user?.name ?? ''}
                   datum={datum}
-                  onHinzufuegen={(zeile) =>
-                    setZeiten((z) => {
-                      selbstErfasstRef.current = new Set(selbstErfasstRef.current).add(z.length);
-                      setSelbstErfasst(selbstErfasstRef.current);
-                      return [...z, { ...zeile, datum }];
-                    })
-                  }
+                  onHinzufuegen={zeileAnfuegen}
                   onOffen={setOffeneZeit}
                 />
               </div>
@@ -1695,7 +1912,10 @@ export default function WorkSheetView() {
                   companyId={user?.companyId}
                   materials={materials}
                   zeilen={material}
-                  onChange={setMaterial}
+                  onChange={(zeilen) => {
+                    setGeaendert(true);
+                    setMaterial(zeilen);
+                  }}
                   onOffen={setOffenesMaterial}
                   uid={user?.uid}
                   projectNumber={projectNumber}
@@ -1762,7 +1982,10 @@ export default function WorkSheetView() {
                     id="wsnotes"
                     label="Notizen, Regiearbeiten, Mängel"
                     value={notizen}
-                    onChange={(e) => setNotizen(e.target.value)}
+                    onChange={(e) => {
+                      setGeaendert(true);
+                      setNotizen(e.target.value);
+                    }}
                     aria-describedby="wsnotes-hinweis"
                   />
                   {/*
@@ -2222,6 +2445,26 @@ export default function WorkSheetView() {
           />
         </>
       )}
+      {verlassenFrage}
+      <ConfirmDialog
+        open={verwerfenFrage}
+        title="Nicht gespeicherte Eingaben verwerfen?"
+        message={entwurfId || andererOffen
+          ? 'Der gespeicherte Entwurf bleibt, wie er ist.'
+          : 'Notizen, Material und eigene Zeiten dieses begonnenen Scheins sind dann weg.'}
+        confirmLabel="Verwerfen"
+        onConfirm={() => {
+          setVerwerfenFrage(false);
+          if (begonnen) {
+            ablageRaeumen();
+            onNeuBeginnen();
+          } else if (gefunden) {
+            begonnenVergessen(user.companyId, user.uid, gefunden.id);
+            setAndererOffen(false);
+          }
+        }}
+        onCancel={() => setVerwerfenFrage(false)}
+      />
     </div>
   );
 }

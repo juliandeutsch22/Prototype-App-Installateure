@@ -80,9 +80,13 @@ function alsKlaerfall(z: Record<string, unknown>): Klaerfall {
  * Der eigene offene Fall eines Scheins im Klärfach — für „Entwurf wieder
  * aufnehmen“, wenn die Kopie vom Gerät schon dorthin gegangen ist (oder der
  * Schein auf einem anderen Gerät entstand). Ohne Netz oder ohne Fall: keiner.
+ *
+ * Seit `20261224011000_klaerfach_je_person.sql` kann es für einen Schein
+ * mehrere geben (Handy und Tablet mit verschiedenen Unterschriften): der
+ * neueste, auf den `passt` zutrifft.
  */
 export async function eigenerKlaerfall(
-  uid: string, kennung: string, client?: SupabaseClient,
+  uid: string, kennung: string, passt: (g: GesicherterSchein) => boolean = () => true, client?: SupabaseClient,
 ): Promise<GesicherterSchein | undefined> {
   try {
     const { data, error } = await derClient(client)
@@ -91,9 +95,9 @@ export async function eigenerKlaerfall(
       .eq('schein_id', kennung)
       .eq('gemeldet_von', uid)
       .is('erledigt_am', null)
-      .maybeSingle();
-    if (error || !data) return undefined;
-    return ausKlaerfall(alsKlaerfall(data as Record<string, unknown>));
+      .order('gemeldet_am', { ascending: false });
+    if (error) return undefined;
+    return ((data ?? []) as Record<string, unknown>[]).map((z) => ausKlaerfall(alsKlaerfall(z))).find(passt);
   } catch {
     return undefined;
   }
@@ -111,6 +115,11 @@ export async function klaerfallErledigen(
 
 let laufend: Promise<number> | null = null;
 
+/** Wartet ab, was gerade ins Klärfach hochgeht — wer danach nachsieht, findet den Fall. */
+export async function klaerfachRuht(): Promise<void> {
+  await laufend?.catch(() => undefined);
+}
+
 /**
  * Was dieses Konto auf dem Gerät gesichert hat, ins Klärfach — und erst nach
  * der Bestätigung vom Gerät nehmen. Scheitert es (kein Netz, alte Datenbank),
@@ -121,15 +130,23 @@ export function klaerfaelleHochladen(uid: string | null, client?: SupabaseClient
   if (laufend) return laufend;
   laufend = (async () => {
     let n = 0;
-    for (const g of await gesicherteScheine(uid).catch(() => [] as GesicherterSchein[])) {
-      // Nur die eigenen: ohne Konto (Vorgänge von vor P1-05) meldet niemand für einen anderen.
-      if (g.uid !== uid || g.klaerfallId) continue;
-      try {
-        await klaerfallMelden(g, client);
-        await gesichertEntfernen(g);
-        n += 1;
-      } catch {
-        // Bleibt auf dem Gerät — nichts geht verloren.
+    /*
+      Kam während des Hochladens etwas zur Kopie dazu, geht sie gleich noch
+      einmal hinauf: wer das Neue gesichert hat, bekam auf seinen Anstoß nur
+      diesen laufenden Lauf zurück. Der Server ergänzt denselben Fall.
+    */
+    for (let nochmal = true; nochmal;) {
+      nochmal = false;
+      for (const g of await gesicherteScheine(uid).catch(() => [] as GesicherterSchein[])) {
+        // Nur die eigenen: ohne Konto (Vorgänge von vor P1-05) meldet niemand für einen anderen.
+        if (g.uid !== uid || g.klaerfallId) continue;
+        try {
+          await klaerfallMelden(g, client);
+          if (await gesichertEntfernen(g)) n += 1;
+          else nochmal = true;
+        } catch {
+          // Bleibt auf dem Gerät — nichts geht verloren.
+        }
       }
     }
     return n;

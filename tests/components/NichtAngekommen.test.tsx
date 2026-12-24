@@ -304,13 +304,33 @@ describe('Fälle im Klärfach des Betriebs (K-6)', () => {
 
   it('liegt derselbe Schein auf dem Gerät und im Klärfach, steht er einmal da — als Fall im Klärfach', async () => {
     await sichern('s7', 'm1');
-    faelleWert = [fall({ gemeldetVon: 'm1' })];
+    // Derselbe Stand: der Fall trägt genau die Vorgänge der Kopie.
+    faelleWert = [fall({ gemeldetVon: 'm1', vorgaenge: (await gesicherteScheine('m1'))[0].vorgaenge })];
     const nutzer = userEvent.setup();
     zeige();
     expect(await screen.findByRole('heading', { name: 'Nicht angekommen (1)' })).toBeInTheDocument();
-    expect(screen.queryByText('Familie Keller')).toBeNull();
-    await nutzer.click(await screen.findByText('Familie Berger'));
+    await nutzer.click(await screen.findByText('Familie Keller'));
     expect(await screen.findByRole('dialog')).toHaveTextContent('im Klärfach des Betriebs seit');
+  });
+
+  /*
+    Durchsicht Dezember 2026 (Klärfach, Fund 2): der Fall eines anderen
+    verdeckte die eigene Kopie, und „Als erledigt ablegen“ nahm sie samt der
+    Unterschrift mit vom Gerät. GEGENPROBE (gesehen): am alten Stand steht nur
+    der fremde Fall da — rot.
+  */
+  it('eine Kopie mit eigener Unterschrift bleibt neben dem Fall eines anderen — auch wenn der abgelegt wird', async () => {
+    await sichern('s7', 'buero');
+    faelleWert = [fall()];
+    const nutzer = userEvent.setup();
+    zeige('buero');
+    expect(await screen.findByRole('heading', { name: 'Nicht angekommen (2)' })).toBeInTheDocument();
+    await nutzer.click(screen.getByText('Familie Berger'));
+    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Als erledigt ablegen' }));
+    await nutzer.click(within(await screen.findByRole('dialog', { name: 'Als erledigt ablegen?' })).getByRole('button', { name: 'Ablegen' }));
+    await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'abgelegt'));
+    expect(await gesicherteScheine('buero')).toHaveLength(1);
   });
 
   it('PDF einer Kopie auf dem Gerät vermerkt die Ausgabe (K-6: erst danach darf sie nach 30 Tagen gehen)', async () => {

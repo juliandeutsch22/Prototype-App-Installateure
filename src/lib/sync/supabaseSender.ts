@@ -119,10 +119,16 @@ function einordnen(
  *
  * Der Speicher spricht anders als PostgREST: keinen Datenbankcode, sondern
  * einen HTTP-Stand. Ohne Stand ist nichts angekommen; eine abgelaufene
- * Anmeldung („jwt“) heilt sich mit der nächsten Sitzung; Serverfehler,
- * Zeitüberschreitung und Drosselung sind unklar. Alles Übrige — eine
+ * Anmeldung („jwt“) heilt sich mit der nächsten Sitzung. Alles Übrige — eine
  * Speicherregel greift, die Datei ist zu groß, die Anfrage passt nicht —
  * ändert kein zweiter Versuch.
+ *
+ * SERVERFEHLER, ZEITÜBERSCHREITUNG UND DROSSELUNG SIND EINE STÖRUNG, wie bei
+ * der Datenbank (Z4). Bis Dezember 2026 galten sie als „unklar“: nach fünf
+ * Läufen, rund fünf Minuten, war das Foto weg, und der unterschriebene Schein
+ * verwies samt Prüfsumme auf eine Datei, die es nie gab. Der Speicher schickt
+ * den genauen Stand oft nur im Inhalt mit (`statusCode`), die Antwort selbst
+ * trägt dann 400 — deshalb zählen beide.
  */
 function speicherEinordnen(fehler: { message?: string; status?: number; statusCode?: string }): Sendeergebnis {
   const status = fehler.status ?? (Number(fehler.statusCode) || undefined);
@@ -133,8 +139,8 @@ function speicherEinordnen(fehler: { message?: string; status?: number; statusCo
       : { art: 'unklar', grund: fehler.message || 'Der Speicher hat nicht geantwortet.' };
   }
   if (status === 401 || m.includes('jwt')) return { art: 'kein-netz' };
-  if (status >= 500 || status === 408 || status === 429) {
-    return { art: 'unklar', grund: fehler.message || `Speicherfehler (${status})` };
+  if ([status, Number(fehler.statusCode)].some((s) => istStoerung(undefined, s))) {
+    return { art: 'stoerung', grund: fehler.message || `Speicherfehler (${status})` };
   }
   return { art: 'abgelehnt', grund: fehler.message || `Vom Speicher abgelehnt (${status})` };
 }
@@ -249,6 +255,17 @@ async function aufrufSenden(client: SupabaseClient, v: Sendung, signal: AbortSig
   return ergebnis;
 }
 
+/**
+ * Weist der Speicher ab (403), sagt er nicht, ob die Datei oder die Anmeldung
+ * schuld ist: eine Sitzung ohne den zweiten Faktor scheitert mit demselben
+ * Satz wie ein fremder Pfad, eine abgelaufene mit „"exp" claim …“. Deshalb
+ * dieselbe Nachfrage wie nach 42501 — das Foto wird beim Aufnehmen
+ * vorgemerkt und liegt vor dem Schein, traf also als erstes auf die Regel.
+ */
+function speicherAbweisung(fehler: { status?: number; statusCode?: string }): string | undefined {
+  return fehler.status === 403 || fehler.statusCode === '403' ? '42501' : undefined;
+}
+
 async function dateiSenden(client: SupabaseClient, v: Sendung, signal: AbortSignal): Promise<Sendeergebnis> {
   const d = v.daten as { eimer?: string; pfad?: string; pfade?: string[]; inhalt?: ArrayBuffer; inhaltsart?: string };
   if (!d.eimer || !(EIMER_OHNE_EMPFANG as readonly string[]).includes(d.eimer)) {
@@ -260,11 +277,11 @@ async function dateiSenden(client: SupabaseClient, v: Sendung, signal: AbortSign
     const datei = new Blob([d.inhalt], { type: d.inhaltsart });
     // `upsert`: ein zweites Hochladen nach einem Abbruch schreibt dieselbe Datei an dieselbe Stelle.
     const { error } = await eimer.upload(d.pfad, datei, { contentType: d.inhaltsart, upsert: true });
-    return error ? speicherEinordnen(error) : { art: 'ok' };
+    return error ? anmeldungBedenken(client, speicherEinordnen(error), speicherAbweisung(error), signal) : { art: 'ok' };
   }
   const { error } = await eimer.remove(d.pfade ?? []);
   if (!error) return { art: 'ok' };
-  const ergebnis = speicherEinordnen(error);
+  const ergebnis = await anmeldungBedenken(client, speicherEinordnen(error), speicherAbweisung(error), signal);
   /*
     EIN BILD, DAS SICH NICHT ENTFERNEN LÄSST, IST KEIN VERLUST. So hielt es
     die Maske schon vorher: der Monteur wollte es aus dem Schein haben, und
@@ -378,14 +395,15 @@ function keineEchteBestaetigung(stand: number | undefined): Sendeergebnis | null
  * Vorgang so ab. Das sagt nichts über den Vorgang: er ist einwandfrei und
  * geht durch, sobald die Anmeldung gilt. Nach einer Abweisung mit 42501 fragt
  * der Sender deshalb einmal nach (`angemeldet_pruefen`); nur ein klares
- * „nein“ lässt den Vorgang liegen. Kennt die Datenbank die Frage noch nicht
+ * „nein“ lässt den Vorgang liegen — auch eines der Schnittstelle selbst (401):
+ * dann ist die Anmeldung abgelaufen, und schon die Frage kommt nicht durch. Kennt die Datenbank die Frage noch nicht
  * (ältere Fassung) oder bleibt die Antwort aus, bleibt es bei der Ablehnung
  * wie bisher.
  */
 async function nichtAngemeldet(client: SupabaseClient, signal: AbortSignal): Promise<boolean> {
   try {
-    const { data, error } = await client.rpc('angemeldet_pruefen').abortSignal(signal);
-    return !error && data === false;
+    const { data, error, status } = await client.rpc('angemeldet_pruefen').abortSignal(signal);
+    return error ? status === 401 : data === false;
   } catch {
     return false;
   }

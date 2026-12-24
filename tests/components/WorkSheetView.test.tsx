@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Assignment, Material, Project, WorkSheet, WorkSheetZeit } from '@/types';
 import { todayStr } from '@/lib/time';
@@ -208,7 +208,9 @@ const gesichertEntfernen = vi.fn(async () => undefined);
 let klaerfallWert: import('@/lib/scheinSicherung').GesicherterSchein | undefined;
 const klaerfallErledigen = vi.fn(async (...a: unknown[]) => { void a; });
 vi.mock('@/lib/db/pg/scheinKlaerfach', () => ({
-  eigenerKlaerfall: async () => klaerfallWert,
+  eigenerKlaerfall: async (_uid: string, _kennung: string, passt: (g: unknown) => boolean = () => true) =>
+    (klaerfallWert && passt(klaerfallWert) ? klaerfallWert : undefined),
+  klaerfachRuht: async () => undefined,
   klaerfallErledigen: (...a: unknown[]) => klaerfallErledigen(...a),
 }));
 vi.mock('@/lib/scheinSicherung', async (original) => ({
@@ -239,6 +241,8 @@ function zeichne(adresse = '/worksheet') {
 
 beforeEach(() => {
   laufenderTag = undefined;
+  // Fund 4: ein begonnener Schein überdauert mit Absicht — hier nicht von Fall zu Fall.
+  for (const k of Object.keys(localStorage)) if (k.startsWith('senklot.scheinBegonnen.')) localStorage.removeItem(k);
   listAssignmentsForUserInRange.mockClear().mockResolvedValue(einsaetze);
   listProjectsByNumbers.mockClear().mockResolvedValue(projekte);
   listActiveProjects.mockClear().mockResolvedValue(projekte);
@@ -2564,6 +2568,45 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     expect(gesichertEntfernen).not.toHaveBeenCalled();
   });
 
+  /*
+    Durchsicht Dezember 2026, Verdachtsfall 2: geöffnet wurde die Kopie vom
+    Gerät, während der Hintergrundlauf sie ins Klärfach hochlud. Der Schein kam
+    an, der Fall blieb offen — das Büro sucht dann einen Schein, der da ist.
+    GEGENPROBE (gesehen): am alten Stand wird der Fall nicht abgelegt — rot.
+  */
+  it('ging die geöffnete Kopie inzwischen ins Klärfach, wird auch dieser Fall abgelegt', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'wieder_aufgenommen'));
+  });
+
+  it('ein Fall mit einer Unterschrift, die die geöffnete Kopie nicht kennt, bleibt offen', async () => {
+    entwurf = amServer;
+    gesichertWert = { ...sicherung(), vorgaenge: sicherung().vorgaenge.slice(0, 1) };
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(gesichertEntfernen).toHaveBeenCalledTimes(1));
+    expect(klaerfallErledigen).not.toHaveBeenCalled();
+  });
+
+  it('aus der Liste geöffnet gilt der angetippte Fall, auch wenn auf dem Gerät noch eine andere Kopie liegt', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    const anderer = sicherung();
+    (anderer.vorgaenge[0].daten.parameter as { p_kopf: { notizen: string } }).p_kopf.notizen = 'vom Tablet';
+    klaerfallWert = { ...anderer, schluessel: 'klaerfach|f2', klaerfallId: 'f2' };
+    zeichne('/worksheet?entwurf=g1&gesichert=1&fall=f2');
+    expect(await screen.findByDisplayValue('vom Tablet')).toBeInTheDocument();
+  });
+
   it('bleibt gleich: ohne „gesichert=1“ fragt das Öffnen eines Entwurfs nicht beim Klärfach', async () => {
     entwurf = amServer;
     klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
@@ -2583,5 +2626,410 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     // Der Grund steht einmal im Hinweis, einmal als Fehler des Speicherns.
     await waitFor(() => expect(screen.getAllByText(/Verworfen lässt sich nicht mehr ändern/).length).toBeGreaterThan(1));
     expect(gesichertEntfernen).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  Durchsicht Dezember 2026, Fund 4: der begonnene Schein war beim Verlassen
+  weg — Wechsel zur Zeiterfassung, Neuladen, oder iOS verwirft die App,
+  während der Kunde geholt wird. Jetzt liegt er je Betrieb und Konto auf dem
+  Gerät, bis er gespeichert, unterschrieben oder verworfen ist.
+  GEGENPROBE (gesehen): am alten Stand sind die Fälle „ist noch da“ rot.
+*/
+describe('Der begonnene Schein bleibt auf dem Gerät', () => {
+  const NOTIZ = 'Notizen, Regiearbeiten, Mängel';
+  const abgelegt = () => Object.keys(localStorage).filter((k) => k.startsWith('senklot.scheinBegonnen.'));
+  const amServer = {
+    id: 'g1', companyId: 'perl', projectNumber: 'B-001', customerId: 'k1', customerName: 'Familie Huber',
+    address: 'Hauptstraße 12', datum: heute, status: 'Entwurf', abrechnung: 'Regie', zeiten: [], fotos: [],
+    material: [], notizen: 'vom Server', erstelltVonUid: 'm1', erstelltVonName: 'Max Mustermann',
+  } as unknown as WorkSheet & { id: string };
+
+  async function begonnen(nutzer: ReturnType<typeof userEvent.setup>, adresse = '/worksheet') {
+    const ansicht = zeichne(adresse);
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    await nutzer.clear(screen.getByLabelText('Von'));
+    await nutzer.type(screen.getByLabelText('Von'), '07:00');
+    await nutzer.clear(screen.getByLabelText('Bis'));
+    await nutzer.type(screen.getByLabelText('Bis'), '09:00');
+    await nutzer.click(screen.getByRole('button', { name: 'Zeile hinzufügen' }));
+    await nutzer.type(screen.getByLabelText(/Freie Zeile/), 'Dichtungssatz');
+    await nutzer.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    await nutzer.type(screen.getByRole('textbox', { name: NOTIZ }), 'Ventil klemmt');
+    return ansicht;
+  }
+
+  it('Notiz, Material und eigene Zeit: ist noch da, wenn man zurückkommt', async () => {
+    const nutzer = userEvent.setup();
+    const ansicht = await begonnen(nutzer);
+    ansicht.unmount();
+
+    zeichne();
+    expect(await screen.findByDisplayValue('Ventil klemmt')).toBeInTheDocument();
+    expect(screen.getByText('Dichtungssatz')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Max Mustermann.*(entfernen|wegnehmen)/i })).toBeInTheDocument());
+    expect(screen.getByText(/Nicht gespeicherte Eingaben/)).toBeInTheDocument();
+
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    await waitFor(() => expect(createWorkSheet).toHaveBeenCalledTimes(1));
+    const inhalt = createWorkSheet.mock.calls[0][1];
+    expect(inhalt).toMatchObject({ projectNumber: 'B-001', datum: heute, notizen: 'Ventil klemmt' });
+    expect(inhalt.material).toEqual([{ name: 'Dichtungssatz', menge: 1 }]);
+    expect(inhalt.zeiten).toHaveLength(1);
+    expect(inhalt.zeiten[0].minuten).toBe(120);
+    // Gespeichert: auf dem Gerät liegt nichts mehr.
+    await waitFor(() => expect(abgelegt()).toEqual([]));
+  });
+
+  it('eine bewusst weggenommene gebuchte Zeit bleibt weg, eine neue Buchung kommt dazu', async () => {
+    const gebucht: WorkSheetZeit = { datum: heute, mitarbeiter: 'Anna Berger', von: '08:00', bis: '10:00', minuten: 120 };
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [gebucht] });
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne();
+    const weg = await screen.findByRole('button', { name: /Anna Berger.*(entfernen|wegnehmen)/i });
+    await nutzer.click(weg);
+    await screen.findByText('Gebucht, nicht auf diesem Schein');
+    ansicht.unmount();
+
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [gebucht, { ...gebucht, mitarbeiter: 'Paul Neu' }] });
+    zeichne();
+    await screen.findByText('Paul Neu');
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    await waitFor(() => expect(createWorkSheet).toHaveBeenCalledTimes(1));
+    expect(createWorkSheet.mock.calls[0][1].zeiten.map((z) => z.mitarbeiter)).toEqual(['Paul Neu']);
+  });
+
+  it('ohne Netz stehen die abgelegten Zeiten da — aber nicht auf dem Schein eines anderen Tages', async () => {
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [{ datum: heute, mitarbeiter: 'Anna Berger', von: '08:00', bis: '10:00', minuten: 120 }] });
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne();
+    await screen.findByText('Anna Berger');
+    await nutzer.type(screen.getByRole('textbox', { name: NOTIZ }), 'Ventil klemmt');
+    ansicht.unmount();
+
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    zeichne();
+    await screen.findByText(/Die Zeiten konnten nicht/);
+    // Bei einem Ladefehler steht statt der Liste der Grund; dass die Zeit da ist, sagt die Summe.
+    await waitFor(() => expect(screen.getAllByText(/02:00/).length).toBeGreaterThan(0));
+    fireEvent.change(screen.getByLabelText('Leistungsdatum'), { target: { value: '2026-01-05' } });
+    await waitFor(() => expect(callScheinVorbereiten).toHaveBeenCalledTimes(3));
+    await screen.findByText(/Die Zeiten konnten nicht/);
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    await waitFor(() => expect(createWorkSheet).toHaveBeenCalledTimes(1));
+    expect(createWorkSheet.mock.calls[0][1]).toMatchObject({ datum: '2026-01-05', zeiten: [], notizen: 'Ventil klemmt' });
+  });
+
+  it('ein geöffneter Entwurf: die Eingaben liegen über dem gespeicherten Stand', async () => {
+    entwurf = amServer;
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    const feld = await screen.findByDisplayValue('vom Server');
+    await nutzer.type(feld, ', ergänzt');
+    ansicht.unmount();
+
+    zeichne('/worksheet?entwurf=g1');
+    expect(await screen.findByDisplayValue('vom Server, ergänzt')).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(updateWorkSheetDraft).toHaveBeenCalled());
+    expect(createWorkSheet).not.toHaveBeenCalled();
+    await waitFor(() => expect(abgelegt()).toEqual([]));
+  });
+
+  it('wurde der Entwurf inzwischen neuer gespeichert, steht das dabei', async () => {
+    entwurf = amServer;
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    await nutzer.type(await screen.findByDisplayValue('vom Server'), ', ergänzt');
+    ansicht.unmount();
+
+    entwurf = { ...amServer, notizen: 'vom Kollegen', updatedAt: Date.now() + 60_000 } as typeof amServer;
+    zeichne('/worksheet?entwurf=g1');
+    expect(await screen.findByDisplayValue('vom Server, ergänzt')).toBeInTheDocument();
+    expect(screen.getByText(/seither neu gespeichert/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Eingaben verwerfen' }));
+    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verwerfen' }));
+    expect(await screen.findByDisplayValue('vom Kollegen')).toBeInTheDocument();
+    expect(abgelegt()).toEqual([]);
+  });
+
+  it('hat ein Foto den Entwurf angelegt, führt der Hinweis zu ihm — kein zweiter Schein', async () => {
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne();
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    await nutzer.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(fotosFestgeschrieben).toHaveBeenCalled());
+    await nutzer.type(screen.getByRole('textbox', { name: NOTIZ }), 'nach dem Foto');
+    ansicht.unmount();
+
+    entwurf = { ...amServer, id: 's1', notizen: '' };
+    zeichne();
+    await nutzer.click(await screen.findByRole('link', { name: 'Weiterschreiben' }));
+    expect(await screen.findByDisplayValue('nach dem Foto')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entwurf aktualisieren' })).toBeInTheDocument();
+  });
+
+  it('nach dem Unterschreiben liegt nichts mehr da, und Unterschriften lagen nie da', async () => {
+    const nutzer = userEvent.setup();
+    await begonnen(nutzer);
+    await nutzer.type(screen.getByLabelText(/Kunde \(Name/), 'Frau Huber');
+    unterschreiben();
+    expect(abgelegt()).toHaveLength(1);
+    expect(localStorage.getItem(abgelegt()[0])).not.toMatch(/base64|Frau Huber/);
+    await nutzer.click(screen.getByRole('button', { name: 'Unterschreiben und abschließen' }));
+    await waitFor(() => expect(signWorkSheet).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(abgelegt()).toEqual([]));
+  });
+
+  it('scheitert das Speichern, bleibt der begonnene Schein liegen', async () => {
+    createWorkSheet.mockRejectedValue(new Error('geht nicht'));
+    const nutzer = userEvent.setup();
+    await begonnen(nutzer);
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    await screen.findByText(/geht nicht/);
+    expect(abgelegt()).toHaveLength(1);
+  });
+
+  it('der Ersatzschein bleibt Ersatz, auch wenn man ihn ohne den Verweis in der Adresse wieder öffnet', async () => {
+    entwurf = { ...amServer, id: 'alt', status: 'Storniert', material: [{ name: 'Therme', menge: 1 }], notizen: 'Therme getauscht' };
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne('/worksheet?projekt=B-001&ersetzt=alt');
+    await nutzer.type(await screen.findByDisplayValue('Therme getauscht'), ' am Dachboden');
+    await nutzer.click(screen.getByRole('button', { name: 'Therme vom Schein nehmen' }));
+    ansicht.unmount();
+
+    zeichne();
+    await screen.findByDisplayValue('Therme getauscht am Dachboden');
+    await screen.findByText(/Ersatz für den stornierten Schein/);
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    await waitFor(() => expect(createWorkSheet).toHaveBeenCalledTimes(1));
+    // Was bewusst gelöscht war, holt die Vorlage nicht zurück.
+    expect(createWorkSheet.mock.calls[0][1]).toMatchObject({ ersetzt: 'alt', material: [] });
+  });
+
+  it('Unterschriften liegen nicht in der Ablage — wer damit weggeht, wird gefragt; sonst nicht', async () => {
+    const nutzer = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/worksheet']}>
+        <ToastProvider>
+          <Link to="/time">Zur Zeit</Link>
+          <Routes>
+            <Route path="/worksheet" element={<WorkSheetView />} />
+            <Route path="*" element={<p>woanders</p>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    unterschreiben();
+    await nutzer.click(screen.getByRole('link', { name: 'Zur Zeit' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(screen.queryByText('woanders')).toBeNull();
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    // Gespeichert geht es ohne Rückfrage weiter.
+    await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
+    expect(await screen.findByText('woanders')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('bleibt gleich: was in der Ablage liegt, hält niemanden mit einer Rückfrage auf', async () => {
+    const nutzer = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/worksheet']}>
+        <ToastProvider>
+          <Link to="/time">Zur Zeit</Link>
+          <Routes>
+            <Route path="/worksheet" element={<WorkSheetView />} />
+            <Route path="*" element={<p>woanders</p>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    await nutzer.type(screen.getByRole('textbox', { name: NOTIZ }), 'Ventil klemmt');
+    await nutzer.click(screen.getByRole('link', { name: 'Zur Zeit' }));
+    expect(await screen.findByText('woanders')).toBeInTheDocument();
+  });
+
+  it('ein anderes Konto auf demselben Gerät sieht ihn nicht', async () => {
+    const nutzer = userEvent.setup();
+    const ansicht = await begonnen(nutzer);
+    ansicht.unmount();
+    const vorher = authWert.user;
+    authWert.user = { ...vorher, uid: 'm2', docId: 'm2', name: 'Anna Berger' };
+    onTestFinished(() => { authWert.user = vorher; });
+    zeichne();
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    expect(screen.queryByDisplayValue('Ventil klemmt')).toBeNull();
+    expect(screen.queryByText(/Nicht gespeicherte Eingaben/)).toBeNull();
+  });
+
+  it('eine andere Baustelle aus der Adresse gilt — der begonnene bleibt liegen', async () => {
+    const nutzer = userEvent.setup();
+    const ansicht = await begonnen(nutzer);
+    ansicht.unmount();
+    const andere = zeichne('/worksheet?projekt=B-002');
+    await waitFor(() => expect(callScheinVorbereiten).toHaveBeenCalled());
+    expect(screen.queryByDisplayValue('Ventil klemmt')).toBeNull();
+    andere.unmount();
+    zeichne('/worksheet?projekt=B-001');
+    expect(await screen.findByDisplayValue('Ventil klemmt')).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: wer nichts eingibt, hinterlässt nichts — Vorbelegung und gebuchte Zeiten zählen nicht', async () => {
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [{ datum: heute, mitarbeiter: 'Anna Berger', minuten: 60 }] });
+    const ansicht = zeichne();
+    await screen.findByText('Anna Berger');
+    expect(abgelegt()).toEqual([]);
+    ansicht.unmount();
+    entwurf = amServer;
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByDisplayValue('vom Server');
+    expect(abgelegt()).toEqual([]);
+    expect(screen.queryByText(/Nicht gespeicherte Eingaben/)).toBeNull();
+  });
+});
+
+/*
+  Durchsicht Dezember 2026, Nachschlag: Baustelle oder Tag eines gespeicherten
+  Entwurfs gewechselt, und die Zeiten des neuen laden nicht (oder noch nicht).
+  GEGENPROBE (gesehen): am alten Stand sind alle Fälle außer „bleibt gleich“ rot.
+*/
+describe('Entwurf auf einen anderen Tag gestellt: keine Stunden vom alten', () => {
+  const ANDERER_TAG = '2026-01-05';
+  const zeile: WorkSheetZeit = { datum: heute, mitarbeiter: 'Anna Berger', von: '08:00', bis: '10:00', minuten: 120 };
+  const imEntwurf = {
+    id: 'g1', companyId: 'perl', projectNumber: 'B-001', customerId: 'k1', customerName: 'Familie Huber',
+    address: 'Hauptstraße 12', datum: heute, status: 'Entwurf', abrechnung: 'Regie', zeiten: [zeile], fotos: [],
+    material: [], notizen: 'vom Server', erstelltVonUid: 'm1', erstelltVonName: 'Max Mustermann',
+  } as unknown as WorkSheet & { id: string };
+  const tagStellen = (tag: string) => fireEvent.change(screen.getByLabelText('Leistungsdatum'), { target: { value: tag } });
+  const speichern = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(updateWorkSheetDraft).toHaveBeenCalledTimes(1));
+    return updateWorkSheetDraft.mock.calls[0][1];
+  };
+  const aufrufe = (n: number) => waitFor(() => expect(callScheinVorbereiten).toHaveBeenCalledTimes(n));
+
+  it('gebuchte Zeiten des alten Tages gehen nicht mit, und die Seite sagt, dass die neuen fehlen', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [zeile] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Anna Berger');
+    tagStellen(ANDERER_TAG);
+    expect(await screen.findByText(/Die Zeiten konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.getByText(/Ohne Stunden\./)).toBeInTheDocument();
+    expect(await speichern(nutzer)).toMatchObject({ datum: ANDERER_TAG, zeiten: [], notizen: 'vom Server' });
+  });
+
+  it('auch solange die neuen noch laden, stehen die alten nicht auf dem Schein', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [zeile] }).mockReturnValue(new Promise(() => undefined));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Anna Berger');
+    tagStellen(ANDERER_TAG);
+    await aufrufe(2);
+    expect((await speichern(nutzer)).zeiten).toEqual([]);
+  });
+
+  it('war noch nicht klar, ob eine Zeile gebucht oder getippt ist, steht sie daneben — und kommt nur bewusst mit', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    const daneben = within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' }));
+    expect(daneben.getByText('Anna Berger')).toBeInTheDocument();
+    expect(daneben.getByText(/vor dem Wechsel/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Zeiten' }).closest('.karte-kopf')).not.toHaveTextContent('02:00');
+    await nutzer.click(daneben.getByRole('button', { name: 'Übernehmen' }));
+    // Bewusst übernommen heißt wie selbst getippt: auch ein neuer Anlauf nimmt sie nicht wieder weg.
+    callScheinVorbereiten.mockResolvedValue({ zeiten: [] });
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText('Anna Berger')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten).toEqual([{ ...zeile, datum: ANDERER_TAG }]);
+  });
+
+  it('dasselbe, wenn die neuen Zeiten laden: eine getippte Zeile des Entwurfs verschwindet nicht still', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValueOnce(new Error('kein Netz'))
+      .mockResolvedValue({ zeiten: [{ ...zeile, datum: ANDERER_TAG, mitarbeiter: 'Paul Neu' }] });
+    const nutzer = userEvent.setup();
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText('Paul Neu');
+    expect(within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' })).getByText('Anna Berger')).toBeInTheDocument();
+    // Auch nicht, wenn man die Seite zwischendurch verlässt.
+    ansicht.unmount();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText('Paul Neu');
+    expect(within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' })).getByText('Anna Berger')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten!.map((z) => z.mitarbeiter)).toEqual(['Paul Neu']);
+  });
+
+  it('auch nach dem Abgleich: eine Entwurfszeile ohne Buchung kann eine korrigierte sein und geht nicht von selbst mit', async () => {
+    entwurf = imEntwurf;
+    const korrigiert = { ...zeile, bis: '11:00', minuten: 180 };
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [korrigiert] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await waitFor(() => expect(screen.getAllByText('Anna Berger')).toHaveLength(2));
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    const daneben = within(screen.getByRole('region', { name: 'Nicht auf diesem Schein' }));
+    expect(daneben.getAllByText('Anna Berger')).toHaveLength(1);
+    expect(daneben.getByText('08:00–10:00')).toBeInTheDocument();
+    expect((await speichern(nutzer)).zeiten).toEqual([]);
+  });
+
+  it('verlassen und ohne Netz wieder geöffnet: die Zeile steht noch daneben', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const ansicht = zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht geladen werden/);
+    ansicht.unmount();
+    zeichne('/worksheet?entwurf=g1');
+    const daneben = await screen.findByRole('region', { name: 'Nicht auf diesem Schein' });
+    expect(within(daneben).getByText('Anna Berger')).toBeInTheDocument();
+  });
+
+  it('zurück auf den alten Tag stehen seine Zeiten wieder da, einmal', async () => {
+    entwurf = imEntwurf;
+    callScheinVorbereiten.mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/nicht aufgefrischt/);
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/nicht geladen werden/);
+    await nutzer.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    tagStellen(heute);
+    await screen.findByText(/nicht aufgefrischt/);
+    expect(screen.queryByRole('region', { name: 'Nicht auf diesem Schein' })).toBeNull();
+    expect((await speichern(nutzer)).zeiten).toEqual([zeile]);
+  });
+
+  it('bleibt gleich: eine hier getippte Zeile geht mit und trägt den neuen Tag', async () => {
+    entwurf = { ...imEntwurf, zeiten: [] };
+    callScheinVorbereiten.mockResolvedValueOnce({ zeiten: [] }).mockRejectedValue(new Error('kein Netz'));
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1');
+    await screen.findByText(/Noch keine Zeit/);
+    await nutzer.clear(screen.getByLabelText('Von'));
+    await nutzer.type(screen.getByLabelText('Von'), '07:00');
+    await nutzer.clear(screen.getByLabelText('Bis'));
+    await nutzer.type(screen.getByLabelText('Bis'), '09:00');
+    await nutzer.click(screen.getByRole('button', { name: 'Zeile hinzufügen' }));
+    tagStellen(ANDERER_TAG);
+    await screen.findByText(/Die Zeiten konnten nicht/);
+    const { zeiten } = await speichern(nutzer);
+    expect(zeiten).toHaveLength(1);
+    expect(zeiten![0]).toMatchObject({ datum: ANDERER_TAG, minuten: 120, mitarbeiter: 'Max Mustermann' });
   });
 });

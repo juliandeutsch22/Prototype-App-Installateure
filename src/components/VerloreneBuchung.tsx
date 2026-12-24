@@ -152,7 +152,8 @@ export default function VerloreneBuchung() {
         toast.wichtig(
           `Eine vorgemerkte Nachricht konnte nicht gesendet werden: ${grund} ` +
             (zurueck
-              ? `${wasZurueck} wieder im Eingabefeld des Gesprächs.${spaeter}${fehlt}`
+              // Nicht „im Eingabefeld“: ist das Gespräch geschlossen, gibt es keines.
+              ? `${wasZurueck} wieder im Gespräch.${spaeter}${fehlt}`
               : 'Bitte im Gespräch nachsehen und neu schreiben.'),
           zurueck ? { label: 'Zum Gespräch', onClick: () => navigate(`/nachrichten/${kanal}`) } : undefined,
         );

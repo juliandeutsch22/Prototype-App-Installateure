@@ -35,8 +35,10 @@ const UMZUG: ReadonlyArray<readonly [string, string]> = [
 /** Was einem Nutzer gehört und beim Abmelden geht. */
 // Seit S-5 (Durchsicht 23.11.2026) dazu der Text einer abgelehnten Nachricht (`nachrichten/zurueckgelegt.ts`).
 // Seit K-6 (29.11.2026) dazu der Tag der letzten Erinnerung an nicht angekommene Scheine (`SicherungErinnerung`).
+// Seit der Durchsicht Dezember 2026 dazu der begonnene Handwerksschein (`worksheets/begonnen.ts`).
 const JE_NUTZER_LOKAL = [
   'senklot.sitzung.', 'senklot.letzteFirma.', 'senklot.warenkorb:', 'senklot.nachrichtZurueck.', 'senklot.sicherungErinnert.',
+  'senklot.scheinBegonnen.',
 ];
 const JE_NUTZER_SITZUNG = ['senklot.einblick'];
 

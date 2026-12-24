@@ -772,6 +772,107 @@ describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
     expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toHaveValue('');
     expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k9')).toBe('für ein anderes Gespräch');
   });
+
+  /*
+    Durchsicht Dezember 2026 (Bericht 4 Fund 5): meist scheitert die Nachricht
+    gerade daran, dass das Gespräch inzwischen geschlossen ist. Dort gibt es
+    kein Eingabefeld — der Merker wurde trotzdem geräumt, der Text war weg.
+    GEGENPROBE (gesehen): am alten Stand sind alle drei Fälle rot.
+  */
+  const ZU = 'Das Gespräch ist geschlossen.';
+
+  it('ist das Gespräch geschlossen, steht der Text dort zum Kopieren und bleibt liegen', async () => {
+    kopfWert = kopf({ sperre: ZU });
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    expect(await screen.findByText(ZU)).toBeInTheDocument();
+    expect(await screen.findByText('Bin um 10 dort')).toBeInTheDocument();
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k1')).toBe('Bin um 10 dort');
+    const nutzer = userEvent.setup();
+    await nutzer.click(screen.getByRole('button', { name: 'Text kopieren' }));
+    expect(await navigator.clipboard.readText()).toBe('Bin um 10 dort');
+  });
+
+  it('wird es wieder geöffnet, liegt der Text im Eingabefeld', async () => {
+    kopfWert = kopf({ sperre: ZU });
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    const zuerst = zeige();
+    await screen.findByText(ZU);
+    zuerst.unmount();
+    kopfWert = kopf();
+    zeige();
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    await waitFor(() => expect(feld).toHaveValue('Bin um 10 dort'));
+  });
+
+  it('„Verwerfen“ räumt ihn — erst auf ausdrücklichen Wunsch', async () => {
+    kopfWert = kopf({ sperre: ZU });
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Verwerfen' }));
+    expect(screen.queryByText('Bin um 10 dort')).toBeNull();
+    expect(localStorage.getItem('senklot.nachrichtZurueck.ich.k1')).toBeNull();
+  });
+
+  it('bleibt gleich: ohne zurückgelegten Text steht unter einem geschlossenen Gespräch nur der Grund', async () => {
+    kopfWert = kopf({ sperre: ZU });
+    zeige();
+    expect(await screen.findByText(ZU)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Text kopieren' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Nachricht' })).toBeNull();
+  });
+});
+
+/*
+  Durchsicht Dezember 2026, Nachschlag: „Erneut versuchen“ lädt den Verlauf
+  neu — und leerte dabei das Eingabefeld, auch den Text aus dem Merker, der
+  dort schon geräumt war. GEGENPROBE (gesehen): am alten Stand sind die ersten
+  beiden Fälle rot.
+*/
+describe('„Erneut versuchen“ lässt das Eingabefeld stehen', () => {
+  beforeEach(() => { globalThis.indexedDB = new IDBFactory(); });
+  afterEach(() => { ohneNetz = false; localStorage.clear(); });
+
+  it('ein zurückgeholter Text und Getipptes bleiben', async () => {
+    ohneNetz = true;
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    await waitFor(() => expect(feld).toHaveValue('Bin um 10 dort'));
+    await userEvent.type(feld, ', mit Leiter');
+    ohneNetz = false;
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await screen.findByRole('list', { name: 'Verlauf' });
+    expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('Bin um 10 dort, mit Leiter');
+  });
+
+  it('eine selbst gewählte Datei bleibt, ein zurückgeholter Anhang steht genau einmal da', async () => {
+    ohneNetz = true;
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a1', name: 'schaden.pdf', inhalt: new Uint8Array(7).buffer, inhaltsart: 'application/pdf' }]);
+    zeige();
+    expect(await screen.findByLabelText('Anhänge')).toHaveTextContent('schaden.pdf');
+    const wahl = [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].find((i) => !i.hasAttribute('capture'))!;
+    await userEvent.upload(wahl, new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(screen.getByLabelText('Anhänge')).toHaveTextContent('plan.pdf'));
+    ohneNetz = false;
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await screen.findByRole('list', { name: 'Verlauf' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByLabelText('Anhänge')).toHaveTextContent('plan.pdf');
+    expect(screen.getAllByRole('button', { name: 'schaden.pdf entfernen' })).toHaveLength(1);
+  });
+
+  it('bleibt gleich: ein hochgeladener Anhang, der nicht zu holen war, wird dabei noch einmal geholt', async () => {
+    ohneNetz = true;
+    zurueckholenErgebnis = new Error('gestört');
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a2', name: 'plan.pdf', hochgeladen: {} }]);
+    zeige();
+    await screen.findByText(/1 Anhang der abgelehnten Nachricht liegt schon hochgeladen/);
+    ohneNetz = false;
+    zurueckholenErgebnis = new Blob(['%PDF'], { type: 'application/pdf' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByLabelText('Anhänge')).toHaveTextContent('plan.pdf');
+  });
 });
 
 /*

@@ -46,6 +46,7 @@ describe('Beim Abmelden', () => {
     localStorage.setItem('senklot.sitzung.vorgaenger', 'b');
     localStorage.setItem('senklot.letzteFirma.u1', 'perl');
     localStorage.setItem('senklot.warenkorb:perl:u1', '[1]');
+    localStorage.setItem('senklot.scheinBegonnen.perl.u1', '[]');
     sessionStorage.setItem('senklot.einblick', 'f1');
 
     benutzerSpurenLoeschen();
