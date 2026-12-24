@@ -67,7 +67,8 @@ test('Urlaub: genehmigen, kürzen, im Zeitkonto und im Verlauf', async ({ browse
   await monteur.goto(`/vacations?antrag=${antrag!.id}`);
   const seinFenster = monteur.getByRole('dialog', { name: 'Urlaubsantrag' });
   await expect(seinFenster.getByText('Gekürzt')).toBeVisible({ timeout: 15_000 });
-  await expect(seinFenster.getByText(/„Wird ab Donnerstag gebraucht“ · vorher 01\.03\.2027 – 05\.03\.2027/)).toBeVisible();
+  await expect(seinFenster.getByText(/„Wird ab Donnerstag gebraucht“/)).toBeVisible();
+  await expect(seinFenster.getByText('vorher 01.03.2027 – 05.03.2027')).toBeVisible();
   // Er selbst entscheidet nicht — keine Handgriffe am genehmigten Antrag.
   await expect(seinFenster.getByRole('button', { name: 'Kürzen' })).toHaveCount(0);
   await keineFehlermeldung(monteur);

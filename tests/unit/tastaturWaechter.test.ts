@@ -80,7 +80,6 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/SettingsView.tsx': 4,
   'src/features/settings/TimerEinstellungen.tsx': 1,
   'src/features/time/TimeForm.tsx': 4,
-  'src/features/vacations/FreistellungenBestaetigen.tsx': 1,
   'src/features/worksheets/LeistungszeitErfassen.tsx': 1,
   'src/features/worksheets/MaterialErfassen.tsx': 1,
   'src/features/worksheets/WorkSheetView.tsx': 2,

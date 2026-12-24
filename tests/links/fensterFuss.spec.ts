@@ -65,7 +65,7 @@ const FAELLE: Fall[] = [
   // Beim Bau gefunden, nicht in der Liste des Plans:
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt', ausnahme: { 390: 'Paket 18: Fenster der Wartung' } },
   { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen', ausnahme: { 390: 'Paket 14: Retoure' } },
-  { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390, ausnahme: { 390: 'Paket 19: Urlaub und Sonderurlaub' } },
+  { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390 },
 ];
 
 const ruhig = async (page: Page) => {

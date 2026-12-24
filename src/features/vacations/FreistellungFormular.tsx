@@ -39,6 +39,7 @@ export default function FreistellungFormular({
   company,
   eigene,
   onGestellt,
+  leise = false,
 }: {
   art: FreistellungArt;
   user: { uid: string; companyId: string };
@@ -46,6 +47,8 @@ export default function FreistellungFormular({
   company: Company | null | undefined;
   eigene: Freistellung[];
   onGestellt: () => void;
+  /** Auf der Seite wartet eine Entscheidung: dann ist sie die eine gefüllte Hauptaktion, nicht dieses Formular. */
+  leise?: boolean;
 }) {
   const toast = useToast();
   const heute = todayStr();
@@ -295,7 +298,7 @@ export default function FreistellungFormular({
 
       {/* Die Fusszeile der Linie, wie beim Urlaubsantrag daneben. */}
       <div className="fuss-aktionen">
-        <Button type="submit" className="w-full sm:w-auto" loading={sendet}>
+        <Button type="submit" variant={leise ? 'secondary' : 'primary'} className="w-full sm:w-auto" loading={sendet}>
           Antrag einreichen
         </Button>
       </div>

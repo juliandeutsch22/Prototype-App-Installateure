@@ -79,3 +79,66 @@ test.describe('Mitarbeiterübersicht', () => {
     });
   }
 });
+
+test.describe('Benutzerakte', () => {
+  test('Bearbeiten am Schreibtisch: Felder nebeneinander stehen auf einer Linie (D4-A7)', async ({ page }) => {
+    await oeffnen(page, '/user-mgmt/u1', 1440);
+    await page.locator('main').getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
+    const fenster = page.getByRole('dialog');
+    await expect(fenster).toBeVisible();
+    const oben = await fenster.locator('input:not([type=checkbox]):not([role=switch]):visible, select:visible').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(oben.length).toBeGreaterThan(4);
+    // Was näher als eine Feldhöhe beieinander liegt, ist dieselbe Reihe — und dort gleich hoch.
+    for (const y of oben) for (const z of oben) if (Math.abs(y - z) < 44) expect(Math.abs(y - z)).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('Urlaub', () => {
+  const FALL = { extra: '&fall=abwesenheiten' };
+  const rechts = (page: Page, waehler: string) => page.locator(waehler).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+
+  for (const breite of [375, 390, 834, 1440]) {
+    test(`${breite} px: die Zahlen aller Anträge stehen am selben rechten Rand, ein langer Name in einer Zeile`, async ({ page }) => {
+      await oeffnen(page, '/vacations', breite, FALL);
+      const offene = await rechts(page, '#offene-antraege .antrag-mass-wert');
+      expect(offene).toHaveLength(3);
+      expect(new Set(offene).size).toBe(1);
+      const eigene = await rechts(page, '.antrag-stand > .nummer');
+      expect(eigene.length).toBeGreaterThanOrEqual(5);
+      const karte = page.locator('section, .karte').filter({ has: page.getByRole('heading', { name: 'Meine Anträge', exact: true }) }).last();
+      const inKarte = await karte.locator('.antrag-stand > .nummer').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+      expect(inKarte).toHaveLength(5);
+      expect(new Set(inKarte).size).toBe(1);
+      const name = page.locator('#offene-antraege .zeile-titel', { hasText: 'Hinterholzer' });
+      expect((await name.boundingBox())!.height).toBeLessThan(30);
+    });
+  }
+
+  test('am Handy: Urlaub, Sonderurlaub, Kalender, Genehmigtes, Eigenes — in dieser Reihenfolge', async ({ page }) => {
+    await oeffnen(page, '/vacations', 390, FALL);
+    const y = [];
+    for (const titel of [/^Offene Anträge/, 'Sonderurlaub und Arztbesuche bestätigen', 'Urlaub im Monat', /^Genehmigt, noch nicht vorbei/, 'Meine Anträge']) {
+      y.push((await page.getByRole('heading', { name: titel }).first().boundingBox())!.y);
+    }
+    expect(y).toEqual([...y].sort((a, b) => a - b));
+  });
+
+  test('ein einzelner wartender Antrag steht in einem Blatt von seiner Höhe, nicht in Leere', async ({ page }) => {
+    await oeffnen(page, '/vacations', 1440);
+    const k = await page.locator('#offene-antraege').evaluate((el) => {
+      const zeilen = [...el.querySelectorAll('li.zeile')];
+      return { zeilen: zeilen.length, unter: el.getBoundingClientRect().bottom - zeilen[zeilen.length - 1].getBoundingClientRect().bottom };
+    });
+    expect(k.zeilen).toBe(1);
+    expect(k.unter).toBeLessThan(32);
+  });
+
+  test('am Handy treffen die Knöpfe unter dem eigenen Antrag — die Zeile öffnet sich daneben', async ({ page }) => {
+    await oeffnen(page, '/vacations', 390, { ...FALL, rolle: 'Mitarbeiter' });
+    const knopf = page.getByRole('button', { name: 'Zurückziehen', exact: true }).last();
+    await knopf.scrollIntoViewIfNeeded();
+    expect((await knopf.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await knopf.click();
+    await expect(page.getByRole('dialog', { name: 'Antrag zurückziehen?' })).toBeVisible();
+  });
+});

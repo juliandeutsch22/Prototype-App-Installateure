@@ -10,6 +10,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { ablehnungVermerk, anrechnungVermerk, freistellungWas, freistellungZeitraum, nachweisVermerk, ueberVermerk } from './freistellungText';
 import { NachweisWahl } from './FreistellungFormular';
 import { SonderurlaubFenster } from './AntragFenster';
+import { AntragKnoepfe, AntragStand, AntragZeitraum } from './AntragZeile';
 
 const STAND: Record<Freistellung['status'], Stand> = {
   Bestätigt: 'erledigt',
@@ -118,7 +119,7 @@ export default function FreistellungListe({
               key={f.id}
               title={
                 <>
-                  <span>{freistellungZeitraum(f)}</span>
+                  <AntragZeitraum>{freistellungZeitraum(f)}</AntragZeitraum>
                   {/* Die Zeile öffnet den Antrag mit seinem Verlauf (Seitenfenster). */}
                   <span className="sr-only"> – Verlauf anzeigen</span>
                 </>
@@ -127,10 +128,8 @@ export default function FreistellungListe({
               ausgewaehlt={offenId === f.id}
               subtitle={
                 <>
-                  <span className="block">
-                    {freistellungWas(f, anlaesse)}
-                    {f.notiz ? ` · ${f.notiz}` : ''}
-                  </span>
+                  <span className="block">{freistellungWas(f, anlaesse)}</span>
+                  {f.notiz && <span className="block">{f.notiz}</span>}
                   {f.entschiedenVonName && (
                     <span className="mt-1 block text-meta text-ink-muted">
                       {f.status} von {f.entschiedenVonName}
@@ -146,8 +145,8 @@ export default function FreistellungListe({
                 </>
               }
             >
-              <Zustand stand={STAND[f.status]}>{f.status}</Zustand>
-              {knoepfe(f, false)}
+              <AntragKnoepfe>{knoepfe(f, false)}</AntragKnoepfe>
+              <AntragStand><Zustand stand={STAND[f.status]}>{f.status}</Zustand></AntragStand>
             </ListRow>
           );
         })}

@@ -250,12 +250,24 @@ describe('Betriebsurlaub', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/Allen aktiven Mitarbeitern werden die Arbeitstage als Urlaub gebucht/);
     expect(buAnlegen).not.toHaveBeenCalled();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Betriebsurlaub anlegen' }));
     await waitFor(() =>
       expect(buAnlegen).toHaveBeenCalledWith(expect.objectContaining({
         von: '2026-12-28', bis: '2026-12-31', bezeichnung: 'Weihnachten', abbuchen: true,
       })),
     );
+  });
+
+  it('was beim Anlegen schiefgeht, steht im Formular beim Knopf (Paket 19)', async () => {
+    zeige(<BetriebsurlaubReiter companyId="perl" meinName="Brigitte" />);
+    await datum('Von', '2026-12-28');
+    await datum('Bis (einschließlich)', '2026-12-31');
+    buAnlegen.mockRejectedValueOnce(new Error('kein Netz'));
+    const knopf = screen.getByRole('button', { name: 'Betriebsurlaub anlegen' });
+    const form = knopf.closest('form');
+    await userEvent.click(knopf);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Betriebsurlaub anlegen' }));
+    expect(form).toContainElement(await screen.findByRole('alert'));
   });
 
   // Testbericht 30.09.2026, G2 — vorbelegte Felder: Tippen ersetzt, statt anzuhängen.
@@ -279,7 +291,7 @@ describe('Betriebsurlaub', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Betriebsurlaub anlegen' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/nur die Planung ist gesperrt/);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Betriebsurlaub anlegen' }));
     await waitFor(() => expect(buAnlegen).toHaveBeenCalledWith(expect.objectContaining({ abbuchen: false })));
   });
 
@@ -301,7 +313,7 @@ describe('Betriebsurlaub', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/außer den Ausgenommenen/);
     expect(dialog).toHaveTextContent(/Arbeiten in dieser Zeit: Max Monteur/);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Betriebsurlaub anlegen' }));
     await waitFor(() =>
       expect(buAnlegen).toHaveBeenCalledWith(expect.objectContaining({ ausgenommen: ['m1'] })),
     );

@@ -39,6 +39,8 @@
   /* Die Liste daneben (eine Karte) oder eine Spalte aus mehreren Karten. */
   .zeit-liste { flex: 1 1 26rem; min-width: 0; }
   .zeit-spalte { flex: 1 1 26rem; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+  /* Untereinander wäre die Grundbreite der Liste ihre Höhe: ein einzelner Antrag stünde in 26 rem Leere. */
+  .zeit-spalte > .zeit-liste { flex: none; }
   /*
     „MEINE EINTRÄGE“ AM SCHREIBTISCH NEBEN DEM FORMULAR (D12, E86) — nur in
     der Zeiterfassung. Mit 36 + 26 rem Grundbreite standen beide erst ab rund
@@ -83,6 +85,27 @@
   .zeit-verlauf > .weiteres > .weiteres-kopf { min-height: 3rem; padding: 0.75rem 2.75rem 0.75rem 1rem; font-size: var(--groesse-inhalt); line-height: 1.5rem; }
   .zeit-verlauf > .weiteres > .weiteres-kopf::after { right: 1rem; }
   .zeit-verlauf > .weiteres > .weiteres-inhalt { padding: 0 1rem 1rem; }
+
+  /*
+    EIN ANTRAG IN DER ZEILE (D4-P8, Paket 19): was er kostet, steht am rechten
+    Rand — unter dem Namen in der Zeile mit dem Zeitraum, bei den eigenen
+    Anträgen über dem Stand. So stehen die Zahlen aller Anträge untereinander,
+    auch wenn eine Zeile Knöpfe trägt und die nächste nicht.
+  */
+  .antrag-mass { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+  .antrag-mass-wert { flex: none; color: var(--ink-deep); }
+  .antrag-datum { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; word-spacing: -0.2em; }
+  .antrag-stand { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; line-height: 1.25rem; color: var(--ink-deep); }
+  .antrag-knoepfe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.75rem; }
+  .antrag-knoepfe:empty { display: none; }
+  @media (max-width: 759px) {
+    .zeile:has(> .zeile-rechts > .antrag-stand) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    .zeile:has(> .zeile-rechts > .antrag-stand) > .zeile-rechts { display: contents; }
+    .zeile-rechts > .antrag-stand { grid-area: 1 / 2; }
+    /* Über der Trefferfläche der Zeile (`.zeile-ziel::after`) — die Gruppe rechts, die das sonst trägt, ist hier aufgelöst. */
+    .zeile-rechts > .antrag-knoepfe { grid-area: 2 / 1 / auto / -1; justify-content: flex-start; position: relative; z-index: 1; }
+  }
+  .antrag-stand > .nummer { font-size: var(--groesse-inhalt); line-height: 1.5rem; }
 
   /* Kopf des Antrags im Seitenfenster: Zeitraum, Umfang, Stand. */
   .antrag-kopf { display: flex; flex-direction: column; gap: 0.25rem; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }

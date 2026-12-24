@@ -86,7 +86,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/settings/LohnregelnKarte.tsx': 4,
   'src/features/settings/SettingsView.tsx': 3,
   'src/features/settings/SicherungView.tsx': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
   'src/features/verlauf/objektVerlaufText.ts': 1,
   'src/features/worksheets/fotos.ts': 1,
 };
@@ -129,8 +128,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
   'src/features/time/TimeView.tsx': 1,
-  'src/features/vacations/VacationsView.tsx': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
 };
 const TAG_BLEIBT: Bleibt = {
   'src/components/MonthCalendar.tsx': [1, 'Vorlesename eines Kalendertags, mit ausgeschriebenem Monat („Montag, 23. November“)'],
@@ -150,7 +147,6 @@ const DAUER_HEUTE: Record<string, number> = {
   'src/features/projects/abschlussPunkte.ts': 2,
   'src/features/time/AufteilenDialog.tsx': 1,
   'src/features/time/TimeForm.tsx': 6,
-  'src/features/vacations/VacationsView.tsx': 6,
 };
 const DAUER_BLEIBT: Bleibt = {
   'src/features/costing/NachkalkulationDetail.tsx': [3, 'Nachkalkulation: Stunden mal Satz, in Dezimalstunden wie die Kalkulation (E-F3)'],

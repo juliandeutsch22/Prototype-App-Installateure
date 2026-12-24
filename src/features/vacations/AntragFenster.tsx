@@ -66,6 +66,12 @@ const am = (ms?: number | null) => (ms ? datumAusMs(ms) : undefined);
 const vonUndGrund = (name?: string | null, grund?: string | null) =>
   [name ? `von ${name}` : '', grund ? `„${grund}“` : ''].filter(Boolean).join(' — ') || undefined;
 
+/** Mehrere Angaben zu einem Punkt des Verlaufs: jede ist ein eigener Satzteil und steht in ihrer Zeile. */
+function zeilen(...teile: (string | number | false | null | undefined)[]): ReactNode {
+  const da = teile.filter(Boolean);
+  return da.length ? da.map((t) => <span key={t as string} className="block">{t}</span>) : undefined;
+}
+
 /** Urlaub oder Zeitausgleich: Antrag, Entscheidung, die freie Zeit selbst. */
 export function UrlaubsantragFenster({
   antrag,
@@ -76,7 +82,7 @@ export function UrlaubsantragFenster({
 }: {
   antrag: Vacation | null;
   /** Wie in der Zeile („10 Urlaubstage“, „ZA – 04:00 Std (13:00–17:00)“). */
-  umfang: string;
+  umfang: ReactNode;
   stand: ReactNode;
   onClose: () => void;
   children?: ReactNode;
@@ -110,12 +116,12 @@ export function UrlaubsantragFenster({
         const kuerzungen: LotPunkt[] = (v.aenderungen ?? []).map((x) => ({
           titel: 'Gekürzt',
           zeit: am(Date.parse(x.am)),
-          text: [
+          text: zeilen(
             vonUndGrund(x.von, x.grund),
-            x.vorher ? `vorher ${zeitraumText(x.vorher.von, x.vorher.bis)}` : '',
-            x.gestrichen?.length ? `gestrichen ${x.gestrichen.map(datumAT).join(', ')}` : '',
-            (x.nachher?.length ?? 0) > 1 ? `geteilt in ${x.nachher!.map((t) => zeitraumText(t.von, t.bis)).join(' und ')}` : '',
-          ].filter(Boolean).join(' · ') || undefined,
+            x.vorher && `vorher ${zeitraumText(x.vorher.von, x.vorher.bis)}`,
+            x.gestrichen?.length && `gestrichen ${x.gestrichen.map(datumAT).join(', ')}`,
+            (x.nachher?.length ?? 0) > 1 && `geteilt in ${x.nachher!.map((t) => zeitraumText(t.von, t.bis)).join(' und ')}`,
+          ),
         }));
         if (v.status === 'Storniert' && v.genehmigtAm) {
           punkte.push({ titel: 'Genehmigt', zeit: am(v.genehmigtAm), text: vonUndGrund(v.genehmigtVonName) });
@@ -202,7 +208,7 @@ export function SonderurlaubFenster({
       punkte.push({
         titel: f.status,
         zeit: am(f.entschiedenAm),
-        text: [vonUndGrund(f.entschiedenVonName, f.grund), ueber, arzt].filter(Boolean).join(' · ') || undefined,
+        text: zeilen(vonUndGrund(f.entschiedenVonName, f.grund), ueber, arzt),
       });
     }
     if (f.status === 'Bestätigt') {

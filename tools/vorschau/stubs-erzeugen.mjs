@@ -159,10 +159,22 @@ const DATEN = {
     // „Neu eingegangen“ (V9): eine Liste; als NOOP stand in der Scheinliste ein Ladefehler.
     scheineNeu: '[]',
   },
+  // Mit `?fall=abwesenheiten` (Paket 19) wartet Sonderurlaub und Arztbesuch; sonst leer.
+  freistellungen: {
+    listOffeneFreistellungen: 'D.freistellungen', listFreistellungenVon: 'D.freistellungen', listEigeneFreistellungen: 'D.freistellungen',
+    listBestaetigteFreistellungenAb: "D.freistellungen.slice(0, 1).map((f) => ({ ...f, id: 'frb', status: 'Bestätigt', nachweisGeprueftVonName: 'Michaela Wagner', nachweisGeprueftAm: Date.now() }))",
+    arztbesuchVorschlag: "{ termin: 120, soll: 480, gearbeitet: 375, vorschlag: 105, arbeitstag: true, ueberschneidung: [] }",
+  },
+  abwesenheiten: {
+    listEigeneKrankmeldungen: 'D.krankmeldungen', listKrankmeldungenAb: 'D.krankmeldungen',
+    listBetriebsurlaubeAb: 'D.betriebsurlaube', listBetriebsurlaubeImZeitraum: 'D.betriebsurlaube',
+  },
   vacations: {
     listOwnVacations: 'D.urlaube',
     listOpenVacations: 'D.urlaube.filter((v) => v.status === "Beantragt")',
     listApprovedVacationsInRange: 'D.urlaube',
+    // „Genehmigt, noch nicht vorbei“ (Z1): was heute noch läuft oder kommt.
+    listGenehmigtNochNichtVorbei: 'D.urlaube.filter((v) => v.status === "Genehmigt" && v.bis >= D.HEUTE)',
     listAbwesendInRange: 'D.abwesend',
     // Die eigene Abwesenheit in „Mein Einsatzplan“ (P-2): eine Liste — als NOOP stand dort ein Ladefehler (29.11.2026).
     meineAbwesenheit: 'D.abwesend',

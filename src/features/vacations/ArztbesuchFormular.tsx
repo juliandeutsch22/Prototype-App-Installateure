@@ -29,11 +29,14 @@ export default function ArztbesuchFormular({
   company,
   eigene,
   onGestellt,
+  leise = false,
 }: {
   user: { uid: string; companyId: string };
   company: Company | null | undefined;
   eigene: Freistellung[];
   onGestellt: () => void;
+  /** Auf der Seite wartet eine Entscheidung: dann ist sie die eine gefüllte Hauptaktion, nicht dieses Formular. */
+  leise?: boolean;
 }) {
   const toast = useToast();
   const [tag, setTag] = useState(todayStr());
@@ -168,7 +171,7 @@ export default function ArztbesuchFormular({
       {fehler && <ErrorState message={fehler} />}
 
       <div className="fuss-aktionen">
-        <Button type="submit" className="w-full sm:w-auto" loading={sendet}>
+        <Button type="submit" variant={leise ? 'secondary' : 'primary'} className="w-full sm:w-auto" loading={sendet}>
           Arztbesuch melden
         </Button>
       </div>

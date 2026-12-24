@@ -13,13 +13,21 @@ const eigene = vi.fn(async () => [{ id: 'f1', art: 'pflegefreistellung', von: '2
 vi.mock('@/lib/db/freistellungen', () => ({ listEigeneFreistellungen: () => eigene() }));
 vi.mock('@/lib/db/users', () => ({ getUserByUid: vi.fn(async () => ({ uid: 'u1', name: 'Max' })) }));
 vi.mock('@/features/vacations/FreistellungFormular', () => ({
-  default: ({ art }: { art: string }) => <p>Formular {art}</p>,
+  default: ({ art, leise }: { art: string; leise?: boolean }) => <p data-leise={leise || undefined}>Formular {art}</p>,
 }));
 vi.mock('@/features/vacations/ArztbesuchFormular', () => ({ default: () => <p>Formular Arztbesuch</p> }));
 vi.mock('@/features/vacations/FreistellungListe', () => ({
   default: ({ antraege }: { antraege: unknown[] }) => <p>Liste {antraege.length}</p>,
 }));
-vi.mock('@/features/vacations/FreistellungenBestaetigen', () => ({ default: () => <p>Bestätigen</p> }));
+let wartend = 0;
+vi.mock('@/features/vacations/FreistellungenBestaetigen', async () => {
+  const { useEffect } = await import('react');
+  function Bestaetigen({ onWartend }: { onWartend?: (n: number) => void }) {
+    useEffect(() => { onWartend?.(wartend); }, [onWartend]);
+    return <p>Bestätigen</p>;
+  }
+  return { default: Bestaetigen };
+});
 
 // Ein fester Anmeldestand wie im echten AuthContext: ein neues Objekt je
 // Render würde das Laden der Seite endlos neu anstoßen.
@@ -34,6 +42,7 @@ const zeige = () => render(<MemoryRouter><SonderurlaubView /></MemoryRouter>);
 
 beforeEach(() => {
   anmeldung.user = { ...anmeldung.user, role: 'Mitarbeiter' };
+  wartend = 0;
 });
 
 describe('Sonderurlaub ohne das Modul Urlaub', () => {
@@ -55,6 +64,18 @@ describe('Sonderurlaub ohne das Modul Urlaub', () => {
     anmeldung.user = { ...anmeldung.user, role: 'Buchhaltung' };
     zeige();
     expect(await screen.findByText('Bestätigen')).toBeInTheDocument();
+  });
+
+  it('wartet etwas auf das Büro, ist „Bestätigen“ die eine gefüllte Aktion — sonst das Einreichen (Paket 19)', async () => {
+    anmeldung.user = { ...anmeldung.user, role: 'Buchhaltung' };
+    wartend = 2;
+    const { unmount } = zeige();
+    await waitFor(() => expect(screen.getByText('Formular dienstverhinderung')).toHaveAttribute('data-leise'));
+    unmount();
+    // Bleibt gleich: wartet nichts, ist das Formular wie immer.
+    wartend = 0;
+    zeige();
+    expect(await screen.findByText('Formular dienstverhinderung')).not.toHaveAttribute('data-leise');
   });
 
   it('Gegenprobe: fehlen die Anträge, sagt es die Seite statt leer zu bleiben', async () => {

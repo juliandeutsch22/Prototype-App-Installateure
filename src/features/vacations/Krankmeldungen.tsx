@@ -11,6 +11,7 @@ import {
 } from '@/lib/db/abwesenheiten';
 import { listUsers } from '@/lib/db/users';
 import { localDateStr, todayStr } from '@/lib/time';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -24,6 +25,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { eigenesEnde, ergebnisText, fmtTag, zeitraumText } from './abwesenheitText';
+import { AntragZeitraum } from './AntragZeile';
 import { ImFensterContext } from '@/components/imFenster';
 import { grundAus } from '@/lib/fehlerGrund';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
@@ -117,6 +119,7 @@ export function KrankmeldungListe({
     Datenbank hält dieselbe Grenze (`app.krankmeldung_grenzen`); hier stehen
     nur keine Knöpfe, die sie danach abweisen würde.
   */
+  const fremdErfasst = (k: Krankmeldung) => !!k.gemeldetVonName && k.gemeldetVonName !== k.userName;
   const vomBuero = (k: Krankmeldung) => !!k.gemeldetVonUid && k.gemeldetVonUid !== k.userId;
   const [bearbeitet, setBearbeitet] = useState<string | null>(null);
   const [neuesEnde, setNeuesEnde] = useState('');
@@ -195,16 +198,16 @@ export function KrankmeldungListe({
             key={k.id}
             title={
               <span>
-                {mitNamen && <span className="mr-2">{k.userName}</span>}
-                <span>{zeitraumText(k.von, k.bis)}</span>
+                {/* Am Handy der Name allein in der ersten Zeile, ab dem Tablet mit dem Zeitraum in einer. */}
+                {mitNamen && <span className="mr-2 block md:inline">{k.userName}</span>}{' '}
+                {mitNamen ? <span>{zeitraumText(k.von, k.bis)}</span> : <AntragZeitraum>{zeitraumText(k.von, k.bis)}</AntragZeitraum>}
               </span>
             }
-            subtitle={[
-              k.notiz ?? '',
-              k.gemeldetVonName && k.gemeldetVonName !== k.userName ? `erfasst von ${k.gemeldetVonName}` : '',
-            ].filter(Boolean).join(' · ') || undefined}
+            subtitle={(k.notiz || fremdErfasst(k)) && (
+              <Angaben teile={[k.notiz, fremdErfasst(k) && `erfasst von ${k.gemeldetVonName}`]} />
+            )}
           >
-            {k.von <= heute && k.bis >= heute && <Marke>läuft</Marke>}
+            {k.von <= heute && k.bis >= heute && <Marke>Läuft</Marke>}
             {imFenster && bearbeitet === k.id ? (
               <span className="flex flex-wrap items-end gap-2">
                 <InputField
