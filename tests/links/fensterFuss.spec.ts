@@ -65,7 +65,9 @@ const FAELLE: Fall[] = [
 
 const ruhig = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready.then(() => true));
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+  // Die Musterseite zeigt den Ladezustand dauernd — dort zählt nur, was im Fenster lädt.
+  await page.waitForFunction(() => !document.querySelector(document.querySelector('[role="dialog"]') ? '[role="dialog"] [aria-busy="true"]' : 'main [aria-busy="true"]')
+    || location.search.includes('_muster'));
 };
 async function oeffnen(page: Page, f: Pick<Fall, 'pfad' | 'rolle' | 'weg'>, breite: number): Promise<Locator> {
   await page.goto(`./?pfad=${encodeURIComponent(f.pfad)}&rolle=${encodeURIComponent(f.rolle ?? 'Administrator')}`, { waitUntil: 'networkidle' });
@@ -194,4 +196,60 @@ test('Ein Feld, in das der Tabulator springt, steht nicht hinter dem Fuß', asyn
   }
   // Gegenprobe zur Prüfung selbst: sie kam an den Feldern vorbei, die unter dem Falz liegen.
   expect(gesehen).toEqual(expect.arrayContaining(['project', 'comment']));
+});
+
+/*
+  DER BAUSTEIN SELBST, an der Musterseite (`Fensteraktionen fest`): noch trägt
+  ihn keine Seite, die Seitenpakete stellen ihre Fenster darauf um.
+*/
+test.describe('Fensteraktionen fest', () => {
+  for (const [breite, hoehe] of [[390, 844], [834, 1112], [1440, 900]] as const) {
+    test(`Musterseite, ${breite}: klebt am Rand, Hauptaktion rechts, Nebenweg links, ⋯ ganz links`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: hoehe });
+      const muster = (name: string): Weg => async (p) => { await p.getByRole('button', { name, exact: true }).click(); };
+      const messen = (fenster: Locator) => fenster.evaluate((el) => {
+        const rollt = el.querySelector('.fenster-inhalt')!.getBoundingClientRect();
+        const f = el.querySelector('.fensterfuss')!;
+        const k = f.getBoundingClientRect();
+        const innen = k.right - parseFloat(getComputedStyle(f).paddingRight);
+        const links = k.left + parseFloat(getComputedStyle(f).paddingLeft);
+        const b = [...f.querySelectorAll('button')].map((x) => { const r = x.getBoundingClientRect(); return { name: x.getAttribute('aria-label') ?? x.textContent!, links: r.left - links, rechts: innen - r.right, breite: r.width }; });
+        return { unten: rollt.bottom - k.bottom, seiten: [k.left - rollt.left, rollt.right - k.right], knoepfe: b, innen: innen - links };
+      });
+
+      const aendern = await oeffnen(page, { pfad: '/_muster', weg: muster('Termin ändern (Muster)') }, breite);
+      for (const anteil of [0, 0.5, 1]) {
+        await aendern.locator('.fenster-inhalt').evaluate((el, a) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * a; }, anteil);
+        const m = await messen(aendern);
+        // Am Schreibtisch und Tablet passt das Formular ins Fenster: dann steht der Fuß unter ihm.
+        if (breite === 390) expect(Math.abs(m.unten), `bei ${anteil * 100} %`).toBeLessThanOrEqual(1);
+        expect(m.seiten.map((x) => Math.round(Math.abs(x)))).toEqual([0, 0]);
+        expect(m.knoepfe.map((x) => x.name)).toEqual(['Weitere Aktionen für Termin (Muster)', 'Ganzen Tag ansehen', 'Speichern']);
+        expect(Math.abs(m.knoepfe[0].links)).toBeLessThanOrEqual(1);
+        expect(Math.abs(m.knoepfe[2].rechts)).toBeLessThanOrEqual(1);
+        // Kompakt, nicht gestreckt.
+        expect(m.knoepfe[2].breite).toBeLessThan(m.innen / 2);
+      }
+
+      const allein = await oeffnen(page, { pfad: '/_muster', weg: muster('Antrag stellen (Muster)') }, breite);
+      const [knopf] = (await messen(allein)).knoepfe;
+      if (breite < 760) expect(knopf.links + knopf.rechts).toBeLessThanOrEqual(1);
+      else expect(knopf.links).toBeGreaterThan(100);
+    });
+  }
+
+  test('ein „Neu“-Fenster behält den Entwurf und sagt es', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fenster = await oeffnen(page, { pfad: '/_muster', weg: async (p) => { await p.getByRole('button', { name: 'Termin anlegen (Muster)', exact: true }).click(); } }, 390);
+    await fenster.getByLabel('Worum geht es').fill('Therme tropft');
+    await page.locator('.schleier').click({ position: { x: 195, y: 20 } });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Termin anlegen (Muster)', exact: true }).click();
+    await expect(fenster.getByLabel('Worum geht es')).toHaveValue('Therme tropft');
+    const verwerfen = fenster.getByRole('button', { name: 'Entwurf verwerfen', exact: true });
+    expect((await verwerfen.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await verwerfen.click();
+    await expect(fenster.getByLabel('Worum geht es')).toHaveValue('');
+    await expect(fenster.getByText('Entwurf von vorhin')).toHaveCount(0);
+  });
 });

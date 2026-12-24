@@ -164,6 +164,12 @@ Die Hauptaktion stand am Handy an fünf verschiedenen Stellen. Seit der Durchsic
 - Trägt der Block darüber schon eine Linie (Kennzahlen), zeichnet der Fuß keine zweite.
 - Wächter: `tests/links/fensterFuss.spec.ts` mit der Liste der Fenster, die ihr Seitenpaket noch umstellt.
 
+**Ungespeichertes in Fenstern (Paket 9, E-F11).** Baustein `FormularFenster`, zwei Arten: `neu` schließt ohne Frage und behält den Entwurf (`useFormularEntwurf`); beim nächsten Öffnen sagt es die erste Zeile: „Entwurf von vorhin — verwerfen“. `bearbeiten` fragt beim Schließen, wenn etwas geändert ist. Ein unberührtes Fenster schließt immer ohne Frage und ohne Hinweis. „Abbrechen“ verwirft beim Anlegen, beim Bearbeiten fragt es. Der Entwurf liegt nur im Arbeitsspeicher, nicht auf dem Gerät: in diesen Fenstern stehen Kundendaten.
+
+**Neu in dieser Liste (Paket 9, E76, E-N).** Im Kopf eines Blatts legt der runde Knopf mit Plus (`NeuKnopf`) etwas an, nicht ein Wort. Ein „+“ steht nie als Zeichen im Wort. Kommt die neue Zeile mit Feldern, springt der Fokus in ihr erstes Feld. Die Hauptaktion der Seite bleibt ein Wort im Seitenkopf. Wächter: `tests/unit/neuKreis.test.ts`.
+
+**Wo ein ⋯ steht (Paket 9).** Im Seitenkopf, im Fuß eines Fensters, in einem Fenster und an einer Zeile — sonst nirgends. Eine benannte Ausnahme: die nächsten Schritte der Angebotsakte (E-R4). Wächter: `tests/unit/bedienregeln.test.ts`.
+
 ## Schalter und Kästchen · Durchsicht 15.11.2026 (U6, E3)
 
 Ein **Schalter** (`Schalter`) für alles, was sofort wirkt: Module, Meldungen, eine Pflicht für den ganzen Betrieb, ein Filter der Ansicht. Er ist ein echter Knopf mit `role="switch"` und `aria-checked`, schaltet mit Leertaste und Enter, und die ganze Zeile samt Etikett ist das Ziel. Den Zustand tragen Lage, Farbe und ein Häkchen im Griff — Farbe allein nie. Braucht ein Wechsel eine Rückfrage (ein Modul, an dem etwas hängt), springt der Schalter erst nach der Bestätigung um; scheitert das Speichern, steht er wieder, wo er war, und der Grund steht daneben. Während er schreibt, ist er gesperrt.

@@ -72,7 +72,7 @@ export default function FormularFenster({ open, titel, art, geaendert, speichert
           Entwurf von vorhin —{' '}
           <button
             type="button"
-            className="link text-meta hinweiszeile-anzeigen"
+            className="link -my-3.5 inline-block py-3.5 text-meta"
             aria-label="Entwurf verwerfen"
             disabled={speichert}
             onClick={(e) => {

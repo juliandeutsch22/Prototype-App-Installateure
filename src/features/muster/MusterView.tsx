@@ -28,6 +28,7 @@ import MusterPlanlinie from './MusterPlanlinie';
 import MusterZeitfelder from './MusterZeitfelder';
 import MusterV10 from './MusterV10';
 import MusterBedienung from './MusterBedienung';
+import MusterFenster from './MusterFenster';
 import MusterSchalter from './MusterSchalter';
 import MusterHinweise from './MusterHinweise';
 import MusterDatum from './MusterDatum';
@@ -249,6 +250,7 @@ export default function MusterView() {
 
       {/* Durchsicht 15.11.2026 (U1–U4): Hauptaktion, Neu und Fenster. */}
       <MusterBedienung />
+      <MusterFenster />
       {/* U6, E3: Schalter für Sofortiges, Kästchen für die Auswahl im Formular. */}
       <MusterSchalter />
       {/* U5/U9: Warnung mit Zeichen, ein Satz plus „Anzeigen“. */}
