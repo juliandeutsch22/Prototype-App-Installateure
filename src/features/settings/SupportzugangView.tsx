@@ -151,8 +151,10 @@ export default function SupportzugangView() {
           <>
             Der Support kommt an deine Daten <strong>nur, wenn du es erlaubst</strong>, und
             nur so weit, wie du es erlaubst. <strong>Ansehen</strong> heißt lesen und sonst
-            nichts. <strong>Mitarbeiten</strong> heißt: er kann für höchstens einen Tag
-            dasselbe wie ein Administrator bei dir — frag ihn deshalb vorher, was er vorhat.
+            nichts. <strong>Mitarbeiten</strong> heißt: er ändert für höchstens einen Tag
+            fast alles, was ein Administrator bei dir ändern kann — frag ihn deshalb vorher, was
+            er vorhat. Er schreibt aber keine Rechnungen und keine Scheine, bearbeitet keine
+            Auftragseingänge und plant keine Einsätze um.
             <br />
             <br />
             <strong>In beiden Stufen verschlossen:</strong> Zeitbuchungen, Urlaube und Fotos von
@@ -162,6 +164,12 @@ export default function SupportzugangView() {
             <br />
             Was in einem Zugang geöffnet wurde, steht unten bei diesem Zugang — und solange
             einer offen ist, sieht jeder in deinem Betrieb ein Band über der App.
+            <br />
+            <br />
+            <strong>Notzugang:</strong> kann bei dir niemand mehr freigeben, öffnet der Support
+            selbst einen Zugang zum Ansehen, höchstens 24 Stunden. Die Geschäftsführung und die
+            Administration bekommen dann eine Meldung aufs Handy, und er steht auf ihrer
+            Startseite, bis jemand von ihnen ihn hier zur Kenntnis nimmt.
           </>
         }
       >
@@ -242,7 +250,8 @@ export default function SupportzugangView() {
                   <span className="text-fliess">
                     <strong className="text-ink">Mitarbeiten</strong>
                     <span className="mt-1 block text-ink-muted">
-                      Er kann auch ändern — wie ein Administrator. Zeitbuchungen, Urlaube,
+                      Er kann auch ändern — fast alles wie ein Administrator, nur keine
+                      Rechnungen, Scheine und Auftragseingänge. Zeitbuchungen, Urlaube,
                       Krankenstände und Scheinfotos bleiben auch hier verschlossen. Höchstens
                       einen Tag, und jede Änderung trägt seine Kennung.
                     </span>

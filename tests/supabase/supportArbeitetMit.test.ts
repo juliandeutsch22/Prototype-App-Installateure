@@ -194,6 +194,47 @@ describe('Mit „mitarbeiten" geht, was über den Server läuft', () => {
     expect(await zaehler('invoices')).toBe(1001);
     clientEinreichen(plattform.client);
   });
+
+  /*
+    E-S (Paket 26, 24.12.2026): Scheine schreibt der Support nicht, und über
+    Auftragseingänge entscheidet der Betrieb. Die App wies ihn schon ab — die
+    Schnittstelle nicht. GEGENPROBE (gesehen): mit den Schreibregeln von
+    vorher legt er den Schein an und ändert den Entwurf der Chefin.
+  */
+  it('Scheine, Rechnungen und Auftragseingänge NICHT — auch nicht an der App vorbei', async () => {
+    const { data: bau } = await admin.from('projects').insert({
+      company_id: BETRIEB, project_number: 'B-SUP-ES', customer_name: 'Huber', status: 'Aktiv', billing_mode: 'Regie',
+    }).select('id').single();
+    const schein = (uid: string) => ({
+      id: crypto.randomUUID(), company_id: BETRIEB, project_id: bau!.id, project_number: 'B-SUP-ES', customer_name: 'Huber',
+      datum: '2026-12-01', status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: uid, erstellt_von_name: 'Chefin',
+    });
+    const entwurf = schein(chef.uid);
+    // Gegenseite: der Betrieb selbst schreibt wie bisher.
+    expect((await chef.client.from('work_sheets').insert(entwurf)).error).toBeNull();
+
+    expect((await plattform.client.from('work_sheets').insert(schein(plattform.uid))).error?.code).toBe('42501');
+    expect((await plattform.client.from('work_sheets').update({ status: 'Verworfen' }).eq('id', entwurf.id).select('id')).data).toEqual([]);
+    expect((await plattform.client.from('work_sheet_material').insert({
+      company_id: BETRIEB, work_sheet_id: entwurf.id, position: 0, name: 'Ventil', menge: 1, einheit: 'Stk',
+    })).error?.code).toBe('42501');
+    expect((await plattform.client.from('invoices').insert({
+      company_id: BETRIEB, invoice_number: 'RE-SUPPORT', project_number: 'B-SUP-ES', customer_name: 'Huber', address: 'Hauptplatz 1, 8200 Gleisdorf',
+      invoice_date: '2026-12-01', leistung_von: '2026-12-01', leistung_bis: '2026-12-01', due_date: '2026-12-31', payment_status: 'Offen',
+      subtotal_netto: 100, total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2,
+    })).error).toMatchObject({ code: '42501', message: expect.stringContaining('row-level security') });
+
+    // Lesen geht weiter.
+    expect((await plattform.client.from('work_sheets').select('status').eq('id', entwurf.id).single()).data).toEqual({ status: 'Entwurf' });
+
+    const { data: eingang } = await admin.from('auftragseingaenge').insert({
+      company_id: BETRIEB, quelle: 'telefon', kunde_name: 'Huber', anliegen: 'Rohrbruch', dringlichkeit: 'normal', erfasst_von_uid: chef.uid,
+    }).select('id').single();
+    expect((await plattform.client.from('auftragseingaenge').update({ anliegen: 'anders' }).eq('id', eingang!.id).select('id')).data).toEqual([]);
+
+    // Und die Chefin ändert ihren Entwurf weiter.
+    expect((await chef.client.from('work_sheets').update({ status: 'Verworfen' }).eq('id', entwurf.id).select('id')).data).toHaveLength(1);
+  });
 });
 
 describe('Und sonst bleibt es beim Nein', () => {

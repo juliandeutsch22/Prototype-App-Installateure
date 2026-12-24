@@ -36,10 +36,10 @@ describe('Das Band der Supportsitzung', () => {
     expect(band).toHaveTextContent('MITARBEITEN in Perl Installationen');
     expect(band).toHaveTextContent('deine Änderungen treffen echte Daten dieses Betriebs');
     expect(band).toHaveTextContent(
-      'Rechnungen und Stornos, Scheine, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.',
+      'Rechnungen und Stornos, Scheine, Auftragseingänge, Einsätze umplanen, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.',
     );
     // Seit B2 gehen sie — das Band darf sie nicht mehr als Grenze nennen.
-    for (const geht of ['Einsätze', 'Angebote', 'Nummern']) {
+    for (const geht of ['Angebote', 'Nummern']) {
       expect(band).not.toHaveTextContent(geht);
     }
   });

@@ -57,7 +57,7 @@ export default function Supportsitzung() {
             hier stehen, bevor jemand es am Telefon ausprobiert.
           */}
           {schreibt &&
-            ' Rechnungen und Stornos, Scheine, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.'}
+            ' Rechnungen und Stornos, Scheine, Auftragseingänge, Einsätze umplanen, Baustellennummer ändern, Urlaub, Krankmeldungen, Betriebsurlaub und Datensicherung gehen im Einblick nicht.'}
         </span>
       </span>
       <Button variant="secondary" onClick={einblickBeenden}>
