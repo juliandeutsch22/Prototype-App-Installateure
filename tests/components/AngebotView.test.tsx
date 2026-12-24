@@ -216,6 +216,33 @@ describe('Angebot per Mail (F16)', () => {
     expect(belegPerMail.mock.calls[0][0]).toMatchObject({ art: 'angebot', beleg: ANGEBOT.id, an: ['amt@neudorf.at'] });
   });
 
+  it('G2: inzwischen geändert — nichts geht hinaus, das Fenster zeigt den neuen Betrag; der zweite Klick sendet das Gespeicherte', async () => {
+    const nutzer = userEvent.setup();
+    authWert.company = { id: 'perl', name: 'Perl Installationen', belegMailAntwort: 'office@perl.at' };
+    pdfBlob.mockClear();
+    belegPerMail.mockClear();
+    zeige();
+    await mehrMenue(nutzer, 'Per Mail senden …').catch(async () => nutzer.click(handlung({ name: 'Per Mail senden' })));
+    const text = () => (within(screen.getByRole('dialog', { name: 'Angebot per Mail' })).getByLabelText(/^Text/) as HTMLTextAreaElement).value;
+    await screen.findByRole('dialog', { name: 'Angebot per Mail' });
+    expect(text()).toMatch(/1\s845,48/);
+    // Jemand anderer hat inzwischen eine Position dazugenommen.
+    angebot = { ...ANGEBOT, positions: [...ANGEBOT.positions, { label: 'Pumpe', qty: 1, unit: 'Stk', unitPrice: 100, netto: 100 }],
+      subtotalNetto: 1637.9, totalNetto: 1637.9, totalVat: 327.58, totalBrutto: 1965.48 };
+    const senden = async () => {
+      const fenster = screen.getByRole('dialog', { name: 'Angebot per Mail' });
+      await nutzer.type(within(fenster).getByRole('textbox', { name: /^An/ }), 'amt@neudorf.at');
+      await nutzer.click(await within(fenster).findByRole('button', { name: 'Senden' }));
+    };
+    await senden();
+    expect(await screen.findByText(/Mit diesem Klick ging nichts hinaus/)).toBeInTheDocument();
+    expect(belegPerMail).not.toHaveBeenCalled();
+    expect(text()).toMatch(/1\s965,48/);
+    await senden();
+    await waitFor(() => expect(belegPerMail).toHaveBeenCalledTimes(1));
+    expect((pdfBlob.mock.lastCall![0] as { quote: Quote }).quote.positions.map((p) => p.label)).toContain('Pumpe');
+  });
+
   it('Gegenprobe: im Einblick und für ein leeres Angebot gibt es den Knopf nicht', async () => {
     angebot = { ...ANGEBOT, status: 'Entwurf', positions: [] };
     const { unmount } = zeige();
