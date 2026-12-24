@@ -54,6 +54,24 @@ describe('Mein Konto', () => {
     expect(passwort).toBeGreaterThan(auswahl);
   });
 
+  /*
+    V11 (24.12.2026): Meldungen links, Konto rechts. Gegenprobe: davor stand
+    „Kommen die Meldungen an?“ ganz unten, hinter dem Abmelden.
+  */
+  it('hält zusammen, was zusammengehört: der Versand bei den Meldungen, der Export am Schluss', async () => {
+    const vorher = PROFIL.role;
+    PROFIL.role = 'Geschäftsführung';
+    try {
+      render(<NotificationSettings />);
+      await screen.findByText('Dieses Gerät bekommt noch keine Meldungen.');
+      const titel = ['Dieses Gerät', 'Wovon möchtest du erfahren?', 'Kommen die Meldungen an?', 'Darstellung und Bewegung', 'Passwort', 'Auf allen Geräten', 'Meine Nachrichten'];
+      const da = screen.getAllByRole('heading').map((h) => titel.find((t) => h.textContent?.startsWith(t))).filter(Boolean);
+      expect(da).toEqual(titel);
+    } finally {
+      PROFIL.role = vorher;
+    }
+  });
+
   it('sagt beim Abholbereit, dass auch ein Storno der Bestellung kommt (M11)', async () => {
     // Keine eigene Einstellung: der Monteur soll wissen, woran er sie abschaltet.
     render(<NotificationSettings />);
