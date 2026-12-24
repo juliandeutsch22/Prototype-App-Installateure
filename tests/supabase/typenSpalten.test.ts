@@ -58,6 +58,7 @@ const TABELLE_VON: Record<string, string> = {
  * einträgt, muss sagen, wo die Daten stattdessen liegen.
  */
 const OHNE_SPALTE: Record<string, string> = {
+  'Vacation.gebucht': 'beim Laden angehängt (`mitGebuchtenTeilen`): die gebuchten Tage je Urlaubsjahr aus `urlaub_teile`',
   'AppUser.uid': 'ist `users.id`',
   'Quote.positions': 'Tabelle `quote_lines`',
   'Quote.discount': 'Spalten `discount_*`',
