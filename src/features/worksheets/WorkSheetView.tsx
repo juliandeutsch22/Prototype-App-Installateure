@@ -25,7 +25,10 @@ import Icon from '@/components/Icon';
 import { knopfKlassen } from '@/components/knopf';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { useBaustelleVorbelegung } from '@/features/projects/useBaustelleVorbelegung';
-import { VORBELEG_TEXT, zuletztMerken, type VorbelegGrund } from '@/lib/baustelleVorbelegen';
+import { baustelleVorbelegen, VORBELEG_TEXT, zuletztLesen, zuletztMerken, type VorbelegGrund } from '@/lib/baustelleVorbelegen';
+import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
+import type { GemerkterTag } from '@/lib/einsatzVorrat';
+import StandOhneNetz from '@/features/assignments/StandOhneNetz';
 import Aktionsleiste from '@/components/Aktionsleiste';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { Marke } from '@/components/Badge';
@@ -416,19 +419,32 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
    * Auswahlfeld stellt, bereits beantwortet.
    */
   const [heutige, setHeutige] = useState<{ projectNumber: string; name: string }[]>([]);
+  /*
+    OHNE NETZ STEHEN DIE GEMERKTEN EINSÄTZE DES TAGES ZUR WAHL (P-8). Der Kopf
+    des Scheins — Kunde samt Kennung, Adresse, Abrechnungsart — kommt dann aus
+    dem Vorrat am Gerät. Kommt das Netz zurück, zählt nur der frische Stand.
+  */
+  const [gemerkt, setGemerkt] = useState<GemerkterTag | undefined>();
+  const gemerktStand = useRef(gemerkt);
+  gemerktStand.current = gemerkt;
+  const [einsatzVersuch, setEinsatzVersuch] = useState(0);
+  const [nachNetz, setNachNetz] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     let verworfen = false;
     listAssignmentsForUserInRange(user.companyId, user.uid, datum, datum)
       .then(async (einsaetze) => {
-        if (verworfen || einsaetze.length === 0) {
-          if (!verworfen) setHeutige([]);
-          return;
-        }
-        const nummern = [...new Set(einsaetze.map((a) => a.projectNumber))];
-        const stamm = await listProjectsByNumbers(user.companyId, nummern);
         if (verworfen) return;
+        const nummern = [...new Set(einsaetze.map((a) => a.projectNumber))];
+        const stamm = nummern.length > 0 ? await listProjectsByNumbers(user.companyId, nummern) : [];
+        if (verworfen) return;
+        const alt = gemerktStand.current;
+        if (alt) {
+          setProjekt((p) => (p && alt.projekte.includes(p) ? stamm.find((x) => x.projectNumber === p.projectNumber) ?? p : p));
+          setGemerkt(undefined);
+          setNachNetz((n) => n + 1);
+        }
         setHeutige(
           nummern.map((nr) => ({
             projectNumber: nr,
@@ -437,11 +453,37 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
         );
         // Die Vorauswahl steht seit E83 in der einen Regel (`vorbelegung` oben), mit den Gründen von P1-03.
       })
-      .catch(() => setHeutige([]));
+      .catch(async (e: unknown) => {
+        const tag = (await (await einsatzVorrat())?.gemerkteTage(user, e))?.find((t) => t.tag === datum && t.einsaetze.length > 0);
+        if (verworfen) return;
+        setGemerkt(tag);
+        setHeutige((tag?.projekte ?? [])
+          .filter((p, i, alle) => alle.findIndex((x) => x.projectNumber === p.projectNumber) === i)
+          .map((p) => ({ projectNumber: p.projectNumber, name: p.customerName })));
+      });
     return () => {
       verworfen = true;
     };
-  }, [user, datum]);
+  }, [user, datum, einsatzVersuch]);
+
+  useEffect(() => {
+    if (!gemerkt || !user) return;
+    if (projectNumber) {
+      const aus = gemerkt.projekte.find((p) => p.projectNumber === projectNumber);
+      if (aus) setProjekt((p) => (p?.projectNumber === projectNumber ? p : aus));
+      return;
+    }
+    if (baustelleBeruehrt) return;
+    // Dieselbe Regel wie mit Netz (`useBaustelleVorbelegung`), nur aus dem Vorrat.
+    const v = baustelleVorbelegen({
+      einsaetze: gemerkt.projekte.map((p) => p.projectNumber),
+      zuletzt: zuletztLesen(user.companyId, user.uid),
+    });
+    if (!v) return;
+    setBaustelleBeruehrt(true);
+    setProjectNumber(v.nr);
+    setVorbelegt(v.grund);
+  }, [gemerkt, user, projectNumber, projekt, baustelleBeruehrt]);
 
   /**
    * Die Zeiten der Baustelle vorausfüllen.
@@ -1650,6 +1692,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
               </button>
             ) : undefined}
           >
+            {gemerkt && <div className="mb-3"><StandOhneNetz text={gemerkt.text} onErneut={() => setEinsatzVersuch((n) => n + 1)} /></div>}
             {baustelleKompakt && projekt && (
               <div className="schein-baustelle">
                 <p className="text-meta text-ink-muted">
@@ -1700,6 +1743,9 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
 
             {!baustelleKompakt && (
             <BaustellenSelect
+              // Nach dem Funkloch neu laden: die Liste war gescheitert.
+              key={nachNetz}
+              ohneNetz={!!gemerkt}
               id="wsproj"
               companyId={user.companyId}
               value={projectNumber}

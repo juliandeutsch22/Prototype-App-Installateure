@@ -31,6 +31,8 @@ export interface EinsatzDaten {
   telefon?: string | null;
   kontaktName?: string | null;
   material?: { positionen: RuestPosition[]; geladen: NonNullable<EinsatzMaterial['geladen']>; eingeteilt?: string[] };
+  /** Aus dem Vorrat am Gerät (P-8): die Rüstliste ist zum Lesen da, der Haken bräuchte die Datenbank. */
+  ohneNetz?: boolean;
 }
 
 /** Was die Seite an jedem Einsatz anbietet — Modul an, Rolle darf. */
@@ -88,7 +90,7 @@ export default function EinsatzKarte({ e, angebot, zuletzt, gross = false, haupt
         {e.aufgabe && <p className="start-einsatz-aufgabe"><b>Aufgabe:</b> {e.aufgabe}</p>}
         <EinsatzZiele adresse={e.adresse} telefon={e.telefon} name={e.kontaktName} />
         {!!e.material?.positionen.length && (
-          <RuestlisteAbhaken date={e.datum} projectNumber={e.projectNumber} positionen={e.material.positionen} geladen={e.material.geladen} eingeteilt={e.material.eingeteilt} />
+          <RuestlisteAbhaken date={e.datum} projectNumber={e.projectNumber} positionen={e.material.positionen} geladen={e.material.geladen} eingeteilt={e.material.eingeteilt} ohneNetz={e.ohneNetz} />
         )}
         {anhang}
         {angebot.schein && (

@@ -47,6 +47,7 @@ import {
   annahmenUeberLink,
   widerrufeUeberLink,
   buchhaltung,
+  einsaetzeOhneNetz,
   eingaenge,
   nachrichtenStart,
   einstellungen,
@@ -71,6 +72,7 @@ import { schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
  */
 const KEINE_DATEN: StartDaten = {};
 const KEINE_NAMEN: string[] = [];
+const EIGENE_TAGE = 'Deine Tage und Einsätze';
 
 export default function DashboardView() {
   const { user, company, einblick } = useAuth();
@@ -152,7 +154,8 @@ export default function DashboardView() {
       ? schluessel('startseite', user, heute, { user, company, einblick: !!einblick, mitZeitkonto, materialAn, bereitschaftAn, scheineAn, angeboteAn, onlineAnnahmeAn, eingangAn, rechnungenAn, wartungAn, einsatzAn, urlaubEntscheiden, freistellungBestaetigen, korrekturenPruefen, nachrichtenAn, eigeneKennzahlen })
       : ['startseite'],
     // Erst mit der eigenen Wahl (E68): sonst liefe die Abfrage einmal für die Vorgabe und gleich noch einmal.
-    enabled: !!user && !wahlLaedt,
+    // Ohne Netz kommt die Wahl nicht; auf ihr Scheitern zu warten, verdoppelte die Zeit bis zum gemerkten Einsatz (P-8).
+    enabled: !!user && (!wahlLaedt || !navigator.onLine),
     queryFn: async () => {
       if (!user) return { data: {}, nichtGeladen: [] };
       // Die Belegschaft einmal für alle Blöcke dieses Aufbaus.
@@ -165,7 +168,7 @@ export default function DashboardView() {
       const bloecke: [string, () => Promise<Partial<StartDaten>>][] = [];
       // Wer eingeplant wird, bekommt sein „Heute“ — auch der Chef ohne Zeitkonto, wenn der Betrieb ihn einplant (V12).
       if (mitZeitkonto || isMitarbeiter(user.role) || einplanbar(user, company)) {
-        bloecke.push(['Deine Tage und Einsätze', () => persoenlich(k, {
+        bloecke.push([EIGENE_TAGE, () => persoenlich(k, {
           material: materialAn,
           scheine: scheineAn && r === 'monteur',
           // Saldo und Resturlaub: beim Monteur die Vorgabe, sonst nur, wer sie selbst gewählt hat (E68).
@@ -240,10 +243,16 @@ export default function DashboardView() {
       const data: StartDaten = {};
       const nichtGeladen: string[] = [];
       const ergebnisse = await Promise.allSettled(bloecke.map(([, lauf]) => Promise.resolve().then(lauf)));
-      ergebnisse.forEach((e, i) => {
-        if (e.status === 'fulfilled') Object.assign(data, e.value);
-        else nichtGeladen.push(bloecke[i][0]);
-      });
+      for (const [i, e] of ergebnisse.entries()) {
+        const name = bloecke[i][0];
+        if (e.status === 'fulfilled') {
+          Object.assign(data, e.value);
+          continue;
+        }
+        const gemerkt = name === EIGENE_TAGE ? await einsaetzeOhneNetz(k, e.reason) : {};
+        Object.assign(data, gemerkt);
+        nichtGeladen.push(gemerkt.heuteEigene ? 'Deine Tage' : name);
+      }
       return { data, nichtGeladen };
     },
   });
@@ -293,6 +302,9 @@ export default function DashboardView() {
           scheinVerweis={scheinVerweis}
           planVerweis={planVerweis}
           titel="Dein Einsatz heute"
+          standOhneNetz={data.standOhneNetz}
+          // Läuft gerade ein Versuch, wird er nicht abgebrochen: ohne Netz dauert er, und es käme nie einer zu Ende.
+          onErneut={() => void abfrage.refetch({ cancelRefetch: false })}
           // Wer vor allem plant, hat seine Einsätze als Zeilen daneben.
           kompakt={rolle !== 'monteur'}
           zeitAn={zeitAn}

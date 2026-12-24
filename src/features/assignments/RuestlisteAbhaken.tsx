@@ -44,6 +44,8 @@ interface Props {
   geladen: Geladen;
   /** Darf hier abgehakt werden? Sonst nur anzeigen. */
   abhakbar?: boolean;
+  /** Gemerkter Stand ohne Verbindung (P-8): nur anzeigen und sagen, warum — der Haken bucht vom Lager ab. */
+  ohneNetz?: boolean;
   /**
    * Wer für diesen Einsatz eingeteilt ist (`uids` der Rüstliste) — für die
    * Wahl des Fahrzeugs beim Abhaken (M04a). Ohne Angabe stehen das eigene
@@ -57,9 +59,11 @@ export default function RuestlisteAbhaken({
   projectNumber,
   positionen,
   geladen,
-  abhakbar = true,
+  abhakbar: darfAbhaken = true,
+  ohneNetz = false,
   eingeteilt,
 }: Props) {
+  const abhakbar = darfAbhaken && !ohneNetz;
   const { user, company } = useAuth();
   // Ohne Meldungsträger (etwa in einer Einzelprüfung) bleibt es beim Haken.
   const toast = useToastWennDa();
@@ -193,6 +197,7 @@ export default function RuestlisteAbhaken({
           {offen === 0 ? 'Alles eingeladen' : <><Nummer>{positionen.length - offen}</Nummer> von <Nummer>{positionen.length}</Nummer> eingeladen</>}
         </span>
       </summary>
+      {ohneNetz && <p className="pb-2 text-meta text-ink-muted">Abhaken geht erst wieder mit Verbindung.</p>}
       {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
       {abhakbar && quellen.orte.length > 0 && (
         <div className="pb-2">
@@ -224,7 +229,7 @@ export default function RuestlisteAbhaken({
                   type="checkbox"
                   checked={!!eintrag}
                   disabled={!abhakbar || (!!eintrag && !vonHeute(eintrag.am))}
-                  title={eintrag && !vonHeute(eintrag.am)
+                  title={abhakbar && eintrag && !vonHeute(eintrag.am)
                     ? 'Eingeladen lässt sich nur am selben Tag zurücknehmen — was übrig bleibt, geht über die Retoure zurück.'
                     : undefined}
                   onChange={() => void setzen(p, !eintrag)}
@@ -247,7 +252,7 @@ export default function RuestlisteAbhaken({
                   {/* Der Name verhindert die doppelte Suche im Lager. */}
                   {eintrag && (
                     <span className="block text-meta text-ink-muted">
-                      eingeladen von {eintrag.von}
+                      {eintrag.von ? `eingeladen von ${eintrag.von}` : 'eingeladen'}
                       {eintrag.gebucht
                         ? eintrag.ort && lo.an
                           ? ` · abgebucht aus ${ortNameVon(lo.orte, eintrag.ort)}`

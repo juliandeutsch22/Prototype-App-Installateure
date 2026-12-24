@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, within, act } from '@testing-library/react';
+import { render, screen, within, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import BottomSheet from '@/components/BottomSheet';
@@ -75,6 +75,34 @@ function MitBlatt() {
 }
 
 describe('Blatt von unten', () => {
+  /*
+    24.12.2026, aus der CI (WebKit, Tablet): „Neue Nachricht“, Person gewählt,
+    gleich getippt — der Text landete nicht im Feld. Das Blatt gab den Fokus
+    erst nach seiner Schließbewegung zurück und nahm ihn dem Feld wieder weg.
+    Gegenprobe: ohne die Frage in `fokusFalle.ts` steht er auf „Mehr“ — rot.
+  */
+  it('nimmt den Fokus nicht zurück, wenn man schon woanders weitermacht', async () => {
+    // Mit Schließbewegung, wie im Browser (jsdom kennt `animate` nicht und schlösse sofort).
+    const vorher = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: () => ({ finished: Promise.resolve(), cancel: () => undefined }) });
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    try {
+      render(<MitBlatt />);
+      await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+      await userEvent.keyboard('{Escape}');
+      // Das Blatt ist noch am Gehen, der nächste Handgriff schon getan.
+      expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
+      const dahinter = screen.getByRole('button', { name: 'Dahinter', hidden: true });
+      act(() => dahinter.focus());
+      await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull());
+      expect(dahinter).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+      if (vorher) Object.defineProperty(Element.prototype, 'animate', vorher);
+      else delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it('holt den Fokus hinein, hält ihn drin und gibt ihn dem Auslöser zurück', async () => {
     render(<MitBlatt />);
     const mehr = screen.getByRole('button', { name: 'Mehr' });

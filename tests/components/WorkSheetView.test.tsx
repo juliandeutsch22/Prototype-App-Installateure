@@ -10,6 +10,8 @@ import { todayStr } from '@/lib/time';
 import type { NewWorkSheet } from '@/lib/db/workSheets';
 import { kanonischerInhalt } from '@shared/scheinHash';
 import { createHash } from 'node:crypto';
+import { IDBFactory } from 'fake-indexeddb';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * Der Handwerksschein war ein Formular ohne Anschluss: er stand in einem
@@ -63,9 +65,11 @@ const listAssignmentsForUserInRange = vi.fn(async () => einsaetze);
 const listProjectsByNumbers = vi.fn(async () => projekte);
 
 // V5: die Rüstliste des Scheintags (MaterialErfassen) — hier keine.
+vi.mock('@/lib/db/vacations', () => ({ meineAbwesenheit: async () => [] }));
 vi.mock('@/lib/db/einsatzMaterial', () => ({ listEinsatzMaterialForDate: async () => [] }));
 vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsForUserInRange: () => listAssignmentsForUserInRange(),
+  meinNaechsterArbeitstag: async () => null,
 }));
 const listActiveProjects = vi.fn(async () => projekte);
 vi.mock('@/lib/db/projects', () => ({
@@ -3054,5 +3058,95 @@ describe('Entwurf auf einen anderen Tag gestellt: keine Stunden vom alten', () =
     const { zeiten } = await speichern(nutzer);
     expect(zeiten).toHaveLength(1);
     expect(zeiten![0]).toMatchObject({ datum: ANDERER_TAG, minuten: 120, mitarbeiter: 'Max Mustermann' });
+  });
+});
+
+/*
+  OHNE NETZ (P-8, Durchsicht 23.11.2026): die Baustelle des gemerkten
+  Einsatzes steht zur Wahl, der Kopf des Scheins kommt aus dem Vorrat. Bis
+  dahin ließ sich ein Schein ohne Netz gar nicht beginnen.
+  Gegenprobe (24.12.2026): ohne den Vorrat gibt es keine Baustelle (rot); ohne
+  die Kundenkennung im Vorrat fehlt sie am Schein (rot).
+*/
+describe('Schein ohne Netz beginnen', () => {
+  const NETZ = new Error('TypeError: Failed to fetch');
+  const STAMM = { ...projekte[0], customerId: 'k1', billingMode: 'Pauschal' as const, contactName: 'Herr Huber' };
+  const merken = async (liste = einsaetze, stamm = [STAMM]) => {
+    listProjectsByNumbers.mockResolvedValue(stamm);
+    const { einsaetzeMerken } = await import('@/lib/einsatzVorrat');
+    await einsaetzeMerken(authWert.user, liste, true);
+  };
+  const netzWeg = (fehler: Error = NETZ) => {
+    listAssignmentsForUserInRange.mockRejectedValue(fehler);
+    listProjectsByNumbers.mockRejectedValue(fehler);
+    listActiveProjects.mockRejectedValue(fehler);
+    callScheinVorbereiten.mockRejectedValue(fehler);
+    listMaterials.mockRejectedValue(fehler);
+  };
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory(); // nur hier — sonst gäbe es in jsdom keine
+    localStorage.removeItem('senklot:zuletzt-baustelle:perl:m1');
+    zwischenspeicherFuer('m1', 'perl');
+  });
+  afterEach(() => {
+    zwischenspeicherFuer(null, null);
+    // @ts-expect-error — wie in den übrigen Fällen
+    delete globalThis.indexedDB;
+  });
+
+  it('die Baustelle ist vorbelegt, und alles, was der Schein braucht, geht mit', async () => {
+    await merken();
+    netzWeg();
+    const nutzer = userEvent.setup();
+    zeichne();
+    expect(await screen.findByText(/Stand von .* — ohne Verbindung/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Familie Huber/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('Vorbelegt nach deinem Einsatz.')).toBeInTheDocument();
+    expect(screen.getByText('Weitere Baustellen gibt es erst wieder mit Verbindung.')).toBeInTheDocument();
+    expect(screen.queryByText(/lässt sich hier nichts auswählen/)).toBeNull();
+    await nutzer.click(await screen.findByRole('button', { name: 'Als Entwurf speichern' }));
+    await waitFor(() => expect(createWorkSheet).toHaveBeenCalled());
+    expect(createWorkSheet.mock.calls[0][1]).toMatchObject({
+      projectNumber: 'B-001', customerId: 'k1', customerName: 'Familie Huber', address: 'Hauptstraße 12', abrechnung: 'Pauschal', datum: heute,
+    });
+  });
+
+  it('mehrere Einsätze: keiner ist vorbelegt, jeder lässt sich wählen', async () => {
+    const zweiter = { ...einsaetze[0], id: 'a2', projectNumber: 'B-002' };
+    await merken([...einsaetze, zweiter], [STAMM, { ...STAMM, id: 'p2', projectNumber: 'B-002', customerName: 'Gemeinde Neudorf' }]);
+    netzWeg();
+    const nutzer = userEvent.setup();
+    zeichne();
+    const knopf = await screen.findByRole('button', { name: /Gemeinde Neudorf/, pressed: false });
+    expect(screen.getByRole('button', { name: /Familie Huber/, pressed: false })).toBeInTheDocument();
+    await nutzer.click(knopf);
+    expect(await screen.findByRole('button', { name: /Gemeinde Neudorf/, pressed: true })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /0664 1234567/ })).toBeInTheDocument();
+  });
+
+  it('kommt das Netz zurück, zählt nur der frische Stand', async () => {
+    await merken();
+    netzWeg();
+    zeichne();
+    await screen.findByText(/Stand von/);
+    listAssignmentsForUserInRange.mockResolvedValue(einsaetze);
+    listProjectsByNumbers.mockResolvedValue([{ ...STAMM, address: 'Neue Gasse 7' }]);
+    listActiveProjects.mockResolvedValue([{ ...STAMM, address: 'Neue Gasse 7' }]);
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(screen.queryByText(/Stand von/)).toBeNull());
+    expect((await screen.findByLabelText<HTMLSelectElement>('Baustelle')).value).toBe('B-001');
+    expect(await screen.findByText(/Neue Gasse 7/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: mit Netz kein gemerkter Stand; ohne Vorrat und bei anderem Fehler wie bisher', async () => {
+    await merken();
+    const { unmount } = zeichne();
+    await screen.findByText(/Deine Einsätze an diesem Tag/);
+    expect(screen.queryByText(/Stand von/)).toBeNull();
+    unmount();
+    netzWeg(new Error('permission denied for table assignments'));
+    zeichne();
+    expect(await screen.findByText(/lässt sich hier nichts auswählen/)).toBeInTheDocument();
+    expect(screen.queryByText(/Stand von/)).toBeNull();
   });
 });

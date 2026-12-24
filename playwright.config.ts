@@ -55,7 +55,7 @@ const ORT = 'http://127.0.0.1:5173';
 */
 // Die Plattformabläufe und die Nachrichten (M10/B09) laufen ebenfalls auf Telefon und Tablet.
 // Ebenso die Kontur unter freien Leisten (S1, 15.11.2026): gemeldet am iPhone, also auch in WebKit geprüft.
-const MONTEUR_WEGE = /(startseiteEinrichten|monteurWege|arbeitstag|handyPaket7|m06Zeit|zeitBuchen|materialAnfordern|scheinUnterschreiben|monteurSeiten|fokusRahmen|aktionsleisteTelefon|sonderurlaubNachweis|akten|plattform|nachrichten|blattKontur)\.spec\.ts$/;
+const MONTEUR_WEGE = /(startseiteEinrichten|monteurWege|arbeitstag|handyPaket7|m06Zeit|zeitBuchen|materialAnfordern|scheinUnterschreiben|einsatzOhneNetz|monteurSeiten|fokusRahmen|aktionsleisteTelefon|sonderurlaubNachweis|akten|plattform|nachrichten|blattKontur)\.spec\.ts$/;
 /*
   DIE GELDWEGE DES BÜROS AUCH IN SAFARI (L-11, Durchsicht 23.11.2026). Bis
   hierher liefen die Wege des Büros nur in Chromium am Schreibtisch — ein

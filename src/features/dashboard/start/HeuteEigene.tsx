@@ -2,6 +2,7 @@ import EinsatzKarte, { EinsatzKlappzeile, type EinsatzAngebot, type EinsatzDaten
 import { aktuellerEinsatz, uhrzeit } from '@/features/assignments/aktuellerEinsatz';
 import type { EinsatzWege } from '@/features/assignments/Einsatzaktionen';
 import { Marke } from '@/components/Badge';
+import StandOhneNetz from '@/features/assignments/StandOhneNetz';
 import StartKarte from './StartKarte';
 import type { EinsatzZeile, LetzteBuchung } from './laden';
 
@@ -24,6 +25,8 @@ export default function HeuteEigene({
   wege,
   timerAn = false,
   kompakt = false,
+  standOhneNetz,
+  onErneut,
   jetzt = new Date(),
 }: {
   einsaetze: EinsatzZeile[];
@@ -39,6 +42,9 @@ export default function HeuteEigene({
   /** Mit Start/Stopp ist am Handy der Timer der Weg zur Zeit (D7, E90). */
   timerAn?: boolean;
   kompakt?: boolean;
+  /** Die Einsätze kommen aus dem Vorrat am Gerät: von wann sie sind (P-8). */
+  standOhneNetz?: string;
+  onErneut?: () => void;
   jetzt?: Date;
 }) {
   if (einsaetze.length === 0) return null;
@@ -56,6 +62,7 @@ export default function HeuteEigene({
     telefon: e.contactPhone,
     kontaktName: e.contactName,
     material: materialAn && e.material ? { positionen: e.material, geladen: e.geladen ?? {} } : undefined,
+    ohneNetz: !!standOhneNetz,
   });
   const marken = (e: EinsatzZeile) => e.asHelper && <Marke>Helfer</Marke>;
   /*
@@ -88,6 +95,7 @@ export default function HeuteEigene({
       anzahl={einsaetze.length}
       verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
     >
+      {standOhneNetz && <StandOhneNetz text={standOhneNetz} onErneut={onErneut ?? (() => undefined)} />}
       {kompakt ? zeilen(einsaetze) : (
         <>
           <EinsatzKarte e={daten(einsaetze[i])} angebot={angebot} zuletzt={letzteBuchung} marken={marken(einsaetze[i])} gross haupt />

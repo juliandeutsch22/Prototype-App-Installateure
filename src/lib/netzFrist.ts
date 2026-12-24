@@ -130,6 +130,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'liegenschaften_suche',
   'mahnkosten_offen',
   'materialdeckung',
+  // P-8 (Durchsicht 23.11.2026): bis wohin die eigenen Einsätze am Gerät liegen.
+  'mein_naechster_arbeitstag',
   'mein_zustand',
   'mein_zweiter_faktor',
   // P-2 (Durchsicht 23.11.2026): die eigene Abwesenheit, ohne Schalter, bis 400 Tage.

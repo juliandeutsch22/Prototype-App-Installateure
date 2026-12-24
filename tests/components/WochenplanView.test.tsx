@@ -2253,7 +2253,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
     expect(ersatz().getAllByRole('listitem').map((z) => z.textContent)).toEqual([
-      'Erna BeispielFacharbeiter · ZA 13:00–17:00Einteilen',
+      'Erna BeispielFacharbeiter\u00a0· ZA 13:00–17:00Einteilen',
       'Anton HelferHelferEinteilen',
     ]);
   });
