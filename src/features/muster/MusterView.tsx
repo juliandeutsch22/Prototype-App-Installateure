@@ -29,6 +29,7 @@ import MusterZeitfelder from './MusterZeitfelder';
 import MusterV10 from './MusterV10';
 import MusterBedienung from './MusterBedienung';
 import MusterSchalter from './MusterSchalter';
+import MusterSuche from './MusterSuche';
 import MusterHinweise from './MusterHinweise';
 import MusterDatum from './MusterDatum';
 
@@ -251,6 +252,7 @@ export default function MusterView() {
       <MusterBedienung />
       {/* U6, E3: Schalter für Sofortiges, Kästchen für die Auswahl im Formular. */}
       <MusterSchalter />
+      <MusterSuche />
       {/* U5/U9: Warnung mit Zeichen, ein Satz plus „Anzeigen“. */}
       <MusterHinweise />
       {/* U10, E5: Datum und Uhrzeit deutsch neben dem Feld des Geräts. */}
