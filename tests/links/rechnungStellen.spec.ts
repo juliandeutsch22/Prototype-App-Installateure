@@ -66,3 +66,26 @@ for (const breite of BREITEN) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
+
+/*
+  TEILZAHLUNG AM SCHMALSTEN SCHREIBTISCH: die Maßlinie braucht den Platz, den
+  die Spalte „fällig“ nähme — mit beiden wurde die Rechnungsnummer mitten in
+  der Zahl abgeschnitten. Die Beispieldaten haben keine Teilzahlung; hier
+  bekommt die erste Rechnung eine.
+*/
+test('Rechnungsliste bei 1200 px: neben der Maßlinie einer Teilzahlung bleibt die Nummer ganz, die Fälligkeit steht einmal da', async ({ page }) => {
+  await page.route(/\/vorschau\/daten\.ts/, async (r) => {
+    const antwort = await r.fetch();
+    await r.fulfill({ response: antwort, body: `${await antwort.text()}\n;Object.assign(rechnungen[0], { paymentStatus: 'Teilbezahlt', bezahltBetrag: 7000, invoiceNumber: 'RE-2026-0231' });` });
+  });
+  await oeffnen(page, '/invoices', 1200);
+  const zeile = page.locator('main .zeile', { hasText: 'RE-2026-0231' }).filter({ hasText: 'bezahlt' });
+  await expect(zeile).toHaveCount(1);
+  const ganz = await zeile.getByText('RE-2026-0231', { exact: true }).evaluate((el) => {
+    const stempel = el.getBoundingClientRect();
+    const kasten = el.closest('.zeile-text, .zeile-inhalt')?.getBoundingClientRect() ?? el.parentElement!.getBoundingClientRect();
+    return { breite: el.scrollWidth <= el.clientWidth + 1, drin: stempel.right <= kasten.right + 1 };
+  });
+  expect(ganz).toEqual({ breite: true, drin: true });
+  expect(await zeile.getByText(/^fällig /).evaluateAll((alle) => alle.filter((e) => e.getClientRects().length > 0).length)).toBe(1);
+});

@@ -3374,6 +3374,9 @@ export default function InvoicesView() {
     Rechnung auf jeder Breite als Zeile; die Tabelle am Schreibtisch trug
     dieselben Angaben in Spalten, nur ohne antippbare Zeile.
   */
+  /** Bezahlt, aber nicht zur Gänze: die Zeile trägt die Maßlinie. */
+  const teilweiseBezahlt = (stand: ReturnType<typeof zahlstand>) => stand.guthaben <= 0 && stand.bezahlt > 0 && stand.rest > 0;
+
   const rechnungNotizen = (inv: (typeof visible)[number]) => {
     const stand = zahlstand(inv);
     return (
@@ -3385,10 +3388,12 @@ export default function InvoicesView() {
           Am Schreibtisch steht die Fälligkeit in ihrer eigenen Spalte vor
           dem Zustand (`rechnungZustand`), damit sie sich von Zeile zu Zeile
           vergleichen lässt (D3-P3) — hier dann nur noch das Rechnungsdatum.
+          Mit Maßlinie bleibt sie im Text: für beides ist die Zeile bei
+          1.200 px zu schmal, die Rechnungsnummer wurde abgeschnitten.
         */}
         <span className="rechnung-angabe">
           <span className="whitespace-nowrap">{datumAT(inv.invoiceDate)}</span>
-          <span className="rechnung-faellig-im-text"> · <span className="whitespace-nowrap">fällig {datumAT(inv.dueDate)}</span></span>
+          <span className={teilweiseBezahlt(stand) ? undefined : 'rechnung-faellig-im-text'}> · <span className="whitespace-nowrap">fällig {datumAT(inv.dueDate)}</span></span>
         </span>
         {/*
           WAS SCHON GEMAHNT WURDE, gehört in die Zeile.
@@ -3457,10 +3462,10 @@ export default function InvoicesView() {
   */
   const rechnungZustand = (inv: (typeof visible)[number]) => {
     const stand = zahlstand(inv);
-    const restUeberfaellig = stand.guthaben <= 0 && stand.bezahlt > 0 && stand.rest > 0 && istUeberfaellig(inv, todayStr());
+    const restUeberfaellig = teilweiseBezahlt(stand) && istUeberfaellig(inv, todayStr());
     return (
       <>
-        <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>
+        {!teilweiseBezahlt(stand) && <span className="rechnung-faellig">fällig <Nummer>{datumAT(inv.dueDate)}</Nummer></span>}
         <span className="rechnung-status">
           <StatusBadge status={inv.paymentStatus} />
           {restUeberfaellig && <Warnung>überfällig</Warnung>}
@@ -3477,7 +3482,7 @@ export default function InvoicesView() {
   */
   const rechnungBetrag = (inv: (typeof visible)[number], betrag = inv.totalBrutto) => {
     const stand = zahlstand(inv);
-    const teilbezahlt = betrag === inv.totalBrutto && stand.guthaben <= 0 && stand.bezahlt > 0 && stand.rest > 0;
+    const teilbezahlt = betrag === inv.totalBrutto && teilweiseBezahlt(stand);
     const ueber = teilbezahlt && istUeberfaellig(inv, todayStr());
     return (
       <span className="zeile-zahlen">
