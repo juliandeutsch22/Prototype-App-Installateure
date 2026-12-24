@@ -342,9 +342,8 @@
     .ue-vergleich-zeile:not(.ue-summe) > .ue-person { grid-column: 1; grid-row: 1; min-height: 1.4375rem; align-self: end; }
     .ue-vergleich-zeile:not(.ue-summe) .ue-einstufung { display: block; grid-column: 1; grid-row: 2; align-self: start; }
     .ue-vergleich-zeile:not(.ue-summe) .ue-stand { grid-column: 2; grid-row: 1 / span 2; }
-    .ue-vergleich-zeile:not(.ue-summe) .ue-zahl { grid-row: 1 / span 2; }
-    .ue-vergleich-zeile:not(.ue-summe) .ue-zahl:first-child { grid-column: 3; }
-    .ue-vergleich-zeile:not(.ue-summe) .ue-zahl:last-child { grid-column: 4; }
+    .ue-vergleich-zeile:not(.ue-summe) .ue-zahl { grid-column: 3; grid-row: 1 / span 2; }
+    .ue-vergleich-zeile:not(.ue-summe) .ue-zahl-soll { grid-column: 4; }
     .ue-vergleich-zeile:not(.ue-summe) > .ue-zahl-stark { grid-column: 5; grid-row: 1 / span 2; }
     .ue-vergleich-zeile:not(.ue-summe) > .ue-gesamtsaldo { grid-column: 6; }
     .ue-vergleich-zeile:not(.ue-summe) > .zeile-pfeil { grid-column: 7; grid-row: 1 / span 2; justify-self: end; }
@@ -445,7 +444,7 @@
   /* Der Baustein `tabelle` in einer Zeile des Blatts: Kanten auf der Flucht der Zeile, die Zeilen so niedrig wie bisher; schmal rollt sie in ihrer Hülle. */
   .ps-tabelle { min-width: 28rem; }
   .ps-tabelle :is(th, td) { padding: 0.25rem 0.75rem 0.25rem 0; }
-  .ps-tabelle :is(th, td):last-child { padding-right: 0; }
+  .ps-tabelle .r { padding-right: 0; }
 }
 
 /*

@@ -962,7 +962,9 @@
     "text": "{…} ändern",
     "ziel": "BearbeitenKnopf",
     "seit": "2026-11-29",
-    "grund": "die ganze Zeile der Zusammenfassung führt in den Schritt; der Vorlesename „… ändern“ ist geblieben (D1-A14)",
+    "grund": "die ganze Zeile der Zusammenfassung führt in den Schritt; der Vorlesename „… ändern“ ist geblieben (D1-A14)"
+  },
+  {
     "datei": "src/features/invoices/InvoicesView.tsx",
     "art": "knopf",
     "text": "Als CSV herunterladen",
@@ -999,7 +1001,9 @@
     "art": "knopf",
     "text": "Zahlungen und Skonto für BMD",
     "seit": "2026-11-29",
-    "grund": "Paket 15 (D3-P5): heißt jetzt „Zahlungen und Skonto für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg.",
+    "grund": "Paket 15 (D3-P5): heißt jetzt „Zahlungen und Skonto für BMD laden“ (sichtbar „Laden“ in der Zeile der Datei). Dieselbe Datei, derselbe Name, derselbe Weg."
+  },
+  {
     "datei": "src/features/accounting/ArbeitszeitGrenzenKarte.tsx",
     "art": "beschriftung",
     "text": "Notiz (optional)|Begründung",
@@ -1135,5 +1139,20 @@
     "ziel": "ListRow",
     "seit": "2026-11-29",
     "grund": "Paket 19: dieselbe Angabe über `tageWort` in Plex Mono („25 Tage“) — die zweite Stelle (Verlauf je Urlaubsjahr)."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "hinweis",
+    "text": "Noch nicht gesendet",
+    "ziel": "ConfirmDialog",
+    "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "hinweis",
+    "text": "Noch nicht gesendet",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
   }
 ]

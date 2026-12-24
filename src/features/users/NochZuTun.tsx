@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppUser } from '@/types';
+import { useAktualisierungsRunde } from '@/lib/aktualisieren';
 import { listAssignmentsForUserInRange } from '@/lib/db/assignments';
 import { DEFAULT_WEEKLY_HOURS, DEFAULT_WORK_DAYS } from '@/lib/db/benutzerVorgaben';
 import { plusTage } from '@shared/freistellung';
@@ -39,15 +40,18 @@ export default function NochZuTun({ person, zeitkonto, einteilbar }: {
   // `null` = nicht geladen oder gescheitert: dann behauptet das Blatt nichts.
   const [ohneEinsatz, setOhneEinsatz] = useState<boolean | null>(null);
 
+  const runde = useAktualisierungsRunde();
+
+  // Nur für eine andere Person zurück auf „unbekannt“: beim Aktualisieren bliebe sonst kurz ein Loch.
+  useEffect(() => setOhneEinsatz(null), [fragt, angelegt, person.uid]);
   useEffect(() => {
-    setOhneEinsatz(null);
     if (!fragt || !angelegt) return;
     let weg = false;
     listAssignmentsForUserInRange(person.companyId, person.uid, angelegt, plusTage(heute, VORAUS_TAGE))
       .then((liste) => { if (!weg) setOhneEinsatz(liste.length === 0); })
       .catch(() => undefined);
     return () => { weg = true; };
-  }, [fragt, angelegt, heute, person.companyId, person.uid]);
+  }, [fragt, angelegt, heute, person.companyId, person.uid, runde]);
 
   const tage = person.workDays?.length ? person.workDays : DEFAULT_WORK_DAYS;
   const vorgabe = neu && zeitkonto && !person.arbeitszeitVerlauf?.length

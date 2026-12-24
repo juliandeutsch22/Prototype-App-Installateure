@@ -256,7 +256,7 @@ function Zeile({
           <span className="ue-zahl-name">Gebucht</span>
           {z.gebucht}
         </p>
-        <p className="ue-zahl">
+        <p className="ue-zahl ue-zahl-soll">
           <span className="ue-zahl-name">Soll bisher</span>
           {z.soll}
         </p>

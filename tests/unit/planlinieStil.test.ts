@@ -534,7 +534,8 @@ describe('E72 Team und Verwaltung', () => {
   it('Handlungen als Knöpfe, Füße nach R7, frei stehend nie klein (M3, M9, N13)', () => {
     // Benutzer anlegen: V10 (13.11.2026) auch am Handy Abbrechen links, Anlegen rechts in einer Zeile.
     // Gegenprobe: der Stand R7 (`flex-col-reverse md:flex-row`, gestapelt) ist rot.
-    expect(quelle('src/features/users/UserMgmtView.tsx')).toContain('<div className="fuss-aktionen">');
+    // Seit Paket 19 über den Fuß aller Fenster, mit denselben zwei Knöpfen.
+    expect(quelle('src/features/users/UserMgmtView.tsx')).toMatch(/<Fensteraktionen\s+fest\s+about="Neuen Benutzer anlegen"\s+zweit=\{<Button [^>]*>Abbrechen<\/Button>\}\s+haupt=\{<Button type="submit"/);
     expect(quelle('src/features/users/UserMgmtView.tsx')).not.toContain('flex-col-reverse');
     // Standardfelder: gefüllt im Fuß wie jede Speichern-Aktion der Einstellungen.
     const standard = quelle('src/features/settings/StandardZeitfelder.tsx');

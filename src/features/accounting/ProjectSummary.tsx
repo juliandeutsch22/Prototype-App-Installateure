@@ -369,7 +369,7 @@ export default function ProjectSummary({
                     Kopf dieser Zeile, der auch aufgeklappt sichtbar bleibt.
                   */}
                   <div className="mt-3 border-t border-line pt-2 text-fliess">
-                    <p className="font-medium text-ink">
+                    <p className="font-semibold text-ink">
                       Budgetstunden in {label}: {dauer(r.fachMin)}
                       {r.lehrlingImBudgetMin > 0 && ` (davon ${dauer(r.lehrlingImBudgetMin)} Lehrling)`}
                     </p>
