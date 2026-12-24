@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listBeteiligungenDesKunden, listLiegenschaftenByIds, listTops } from '@/lib/db/liegenschaften';
 import type { Liegenschaft, LiegenschaftBeteiligter } from '@/types';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { datumAT } from '@/lib/datum';
@@ -52,7 +53,7 @@ export default function KundenLiegenschaften({ companyId, customerId }: { compan
   }, [companyId, customerId, versuch]);
 
   return (
-    <Card id="k-liegenschaften" title="Liegenschaften">
+    <Card id="k-liegenschaften" title="Liegenschaften" anzahl={zeilen && zeilen.length > 0 && zeilen.length < BETEILIGUNGEN_HOECHSTENS ? zeilen.length : undefined}>
       {fehler ? <TeilFehler was="die Liegenschaften" onRetry={() => setVersuch((v) => v + 1)} />
         : zeilen === null ? <SkeletonList rows={1} />
           : zeilen.length === 0 ? <EmptyState>An keiner Liegenschaft beteiligt.</EmptyState>
@@ -62,10 +63,10 @@ export default function KundenLiegenschaften({ companyId, customerId }: { compan
                   {zeilen.map(({ b, liegenschaft, top }) => (
                     <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
                       <Link to={`/liegenschaften/${b.liegenschaftId}`} className="link inline-flex min-h-touch min-w-0 items-center text-fliess">
-                        <span className="truncate">{[liegenschaft?.bezeichnung ?? 'Liegenschaft', top].filter(Boolean).join(' · ')}</span>
+                        <span className="truncate"><Angaben teile={[liegenschaft?.bezeichnung ?? 'Liegenschaft', top]} /></span>
                       </Link>
                       <span className="text-meta text-ink-muted">
-                        {[ROLLE_TEXT[b.rolle], zeitraumText(b, datumAT)].filter(Boolean).join(' · ')}
+                        <Angaben teile={[ROLLE_TEXT[b.rolle], zeitraumText(b, datumAT)]} />
                       </span>
                     </li>
                   ))}

@@ -9,6 +9,7 @@ import { erloesHerkunft, marge, lueckenKurz, zeichenVon } from './nachkalkulatio
 import { kostensaetze, type Kostensaetze } from '@/lib/db/kosten';
 import type { Project } from '@/types';
 import type { WithId } from '@/lib/db/core';
+import Abschnitt from '@/components/Abschnitt';
 import Card from '@/components/Card';
 import { Zustand } from '@/components/Badge';
 import LotZeichnung from '@/components/LotZeichnung';
@@ -28,6 +29,19 @@ import { abfrageSpeicher, schluessel, useZwischengespeichert } from '@/lib/zwisc
 const BAUSTELLEN_JE_LAUF = 25;
 
 type Auswahl = 'Aktiv' | 'Abgeschlossen';
+
+/**
+ * DIE GRUPPEN DER LISTE (V11): was eine Entscheidung braucht, zuoberst. Vorher
+ * eine Liste nach Marge — eine Baustelle mit fehlenden Einkaufspreisen stand
+ * mit ihrer zu hohen Marge ganz unten. Dieselbe Einteilung wie die Kennzahlen
+ * darüber (`margenTon`); innerhalb der Gruppe bleibt die Reihenfolge.
+ */
+const GRUPPEN = [
+  { ton: 'schlecht', titel: 'Mit Verlust' },
+  { ton: 'achtung', titel: 'Zu prüfen' },
+  { ton: 'ruht', titel: 'Ohne Erlös' },
+  { ton: 'gut', titel: 'In Ordnung' },
+] as const;
 
 /**
  * Gehört die Baustelle in die Auswahl? „Laufend“ heißt Aktiv ODER Pausiert
@@ -179,6 +193,7 @@ export default function NachkalkulationView() {
           <>
             „Mit Verlust“ heißt: der Deckungsbeitrag liegt unter null. „Zu prüfen“: unter 20 %
             Marge oder Material ohne Einkaufspreis. „Ohne Erlös“: weder Rechnung noch Angebot.
+            „In Ordnung“: alles Übrige.
           </>
         }
         /*
@@ -287,7 +302,7 @@ export default function NachkalkulationView() {
 
           {/* Bündig: Baustellen als Zeilen von Kante zu Kante, darunter die
               Einschränkung als Zeile (Designlinie „Fassung 3"). */}
-          <Card title="Ergebnis je Baustelle" buendig>
+          <Card title="Ergebnis je Baustelle" buendig gliedert>
             {ergebnisse === null ? (
               <div className="p-4">
                 {/* Nicht gerechnet ist nicht „lädt noch“: ohne Ergebnis steht der Fehler, kein Platzhalter. */}
@@ -302,9 +317,11 @@ export default function NachkalkulationView() {
                   Betrag. Für Vorlesehilfen bleibt es an der Zahl — sie lesen
                   die Zeile, nicht die Spalte.
                 */}
-                <p className="nachkalk-spaltenkopf" aria-hidden="true"><span>Deckungsbeitrag</span></p>
+                {GRUPPEN.map((g) => ({ ...g, zeilen: ergebnisse.filter((k) => margenTon(k) === g.ton) })).filter((g) => g.zeilen.length > 0).map((g, i) => (
+                <Abschnitt key={g.ton} titel={g.titel} anzahl={g.zeilen.length}
+                  link={i === 0 ? <span className="nachkalk-spalte" aria-hidden="true">Deckungsbeitrag</span> : undefined}>
                 <List>
-                  {ergebnisse.map((k) => {
+                  {g.zeilen.map((k) => {
                     /*
                       KOSTEN GEGEN ERLÖS ALS MASSLINIE (Planlinie B2): die
                       Kosten laufen gegen den Erlös als Grenze, ein Verlust
@@ -368,6 +385,8 @@ export default function NachkalkulationView() {
                     );
                   })}
                 </List>
+                </Abschnitt>
+                ))}
 
                 {/*
                   „Deckungsbeitrag“ als „Gewinn“ zu lesen ist der naheliegende

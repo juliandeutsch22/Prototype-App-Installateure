@@ -1,3 +1,74 @@
 /* Designlinie V11 (E101), Seiten: Geld und Kunden. Regelwerk: docs/design/v11/style.md. */
 @layer components {
+  /* ── Rechnungen ──────────────────────────────────────────────────────── */
+  /*
+    ZUGEKLAPPTE ARBEITSKARTEN SIND EINE ZEILE MIT IHRER SUMME: ohne Linie
+    dazwischen und mit weniger Luft. Am Handy schoben zwei Karten zu je
+    120 px die erste Rechnung sonst unter den ersten Bildschirm.
+  */
+  .inhalt .arbeit-zu.karte:not(.karte .karte) > .karte-buendig { border-top: 0; }
+  .inhalt .arbeit-zu.karte:not(.karte .karte) > .karte-buendig > .rechnungen-summe-allein { min-height: 0; padding-block: 0 12px; }
+
+  /* Wie lange überfällig — begleitet das Wort, färbt nichts. */
+  .rechnung-seit { font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
+
+  /* Im Fenster: bezahlt gegen den Betrag, unter der offenen Summe. */
+  .rechnung-stand-latte { margin: 0.25rem 0; }
+
+  /*
+    „MAHNEN“ AN DER ZEILE: am Handy und Tablet neben Zustand und Betrag statt
+    neben dem Namen — dort nahm der Knopf einem langen Kundennamen ein
+    Drittel der Breite.
+  */
+  .rechnungsliste .rechnung-mahnen { min-height: 2.75rem; padding-inline: 0.75rem; font-size: var(--groesse-begleit); }
+  @media (max-width: 1199px) {
+    .rechnungsliste .zeile-gestapelt:has(.rechnung-mahnen) { grid-template-areas: 'text text' 'stand aktionen'; }
+    .rechnungsliste .zeile-gestapelt:has(.rechnung-mahnen) > :is(.zeile-stand, .zeile-aktionen) { align-self: center; margin-block: 0.75rem 0; }
+  }
+  @media (max-width: 759px) {
+    /* Zustand über dem Betrag: nebeneinander bliebe mit dem Knopf für „€ 22 104,60“ kein Platz. */
+    .rechnungsliste .zeile-gestapelt:has(.rechnung-mahnen) .zeile-zustand { flex-basis: 100%; }
+    .rechnungsliste .zeile-gestapelt:has(.rechnung-mahnen) .zeile-zahlen-betrag { margin-left: 0; text-align: left; }
+    .rechnungsliste .zeile-gestapelt:has(.rechnung-mahnen) .zeile-stand { row-gap: 0.25rem; }
+  }
+  @media (min-width: 1200px) {
+    /* Trägt eine Zeile den Knopf, halten alle seinen Platz frei — sonst stünden die Beträge der Gruppen auf zwei Fluchten. */
+    .rechnungsliste:has(.rechnung-mahnen) .zeile-gestapelt > .zeile-aktionen { min-width: 7rem; justify-content: flex-end; }
+  }
+
+  /* ── Kundenliste ─────────────────────────────────────────────────────── */
+  /* Hier wird überflogen und gesucht, nicht abgearbeitet: engere Zeilen als in den Arbeitslisten. */
+  .inhalt .kundenliste.karte:not(.karte .karte):not(.fenster .karte) .zeile-gestapelt { padding-block: 12px; }
+  @media (max-width: 759px) {
+    /* Eine Warnung gehört zu den Angaben darüber: näher als ein Betrag unter seiner Zeile. */
+    .kundenliste .zeile-gestapelt > .zeile-stand { margin-top: 0.25rem; }
+  }
+  @media (min-width: 760px) {
+    /* Am Tablet ist neben den Angaben Platz für die Warnung — eine eigene Zeile kostete dort ein Drittel der Höhe. */
+    .kundenliste .zeile-gestapelt { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'text stand aktionen'; align-items: center; }
+    .kundenliste .zeile-gestapelt > .zeile-stand { margin-top: 0; }
+    .kundenliste .zeile-gestapelt .zeile-zustand { flex: none; width: 10.5rem; }
+  }
+
+  /* ── Kundenakte ──────────────────────────────────────────────────────── */
+  /* „Offen“ zuoberst: die Summe, darunter die Belege, zuletzt Wartung und Eingang als Zeile mit ihrem Weg. */
+  .kunde-offen-summe { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); font-size: var(--groesse-inhalt); color: var(--text); }
+  .kunde-offen-summe strong { font-family: var(--schrift-mono); font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kunde-offen-rest { padding-top: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  .kunde-offen-verweis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 3rem; border-top: 1px solid var(--border); }
+  /* Die letzte Belegzeile trägt schon ihre Linie. */
+  .akten-belege + .kunde-offen-verweis { border-top: 0; }
+  .kunde-offen-verweis > .akten-verweis { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent-deep); }
+  .kunde-offen-neu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; font-size: var(--groesse-begleit); }
+  .kunde-offen-neu > .stand { margin-right: 0.5rem; }
+  /* Der Betrag in fester Breite: der Stand davor steht in jeder Zeile an derselben Stelle. */
+  @media (min-width: 760px) { .kunde-belege .akten-belegbetrag { min-width: 7.5rem; } }
+
+  /* Beleglisten der Akte: Stand mit seinem Zeichen, der Betrag rechts in einer Flucht. */
+  .kunde-beleg-stand { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1.5rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  .kunde-beleg-betrag { min-width: 9.5rem; text-align: right; white-space: nowrap; font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; }
+
+  /* ── Nachkalkulation ─────────────────────────────────────────────────── */
+  /* Das Wort über den Beträgen, im Kopf der ersten Gruppe: 2 rem sind Pfeil und Abstand der Zeile. */
+  .nachkalk-spalte { flex: none; margin-right: 2rem; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
 }

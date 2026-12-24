@@ -140,8 +140,10 @@ describe('Tops und Beteiligte', () => {
     expect(await screen.findByRole('heading', { name: 'WHA Hauptstraße 12' })).toBeInTheDocument();
     expect(await waitFor(() => handlung({ name: /Top 2/ }))).toBeInTheDocument();
     expect(await waitFor(() => handlung({ name: /Muster Hausverwaltung/ }))).toBeInTheDocument();
-    expect(screen.getByText(/Hausverwaltung · ganze Liegenschaft · Kunde/)).toBeInTheDocument();
-    expect(screen.getByText(/Nutzer bzw\. Mieter · Top 2 · 0664 1/)).toBeInTheDocument();
+    // V11: höchstens ein Punkt je Zeile, die dritte Angabe beginnt eine neue — gefallen ist keine.
+    const angaben = [...document.querySelectorAll('#l-beteiligte .zeile-meta')].map((e) => e.textContent?.replace(/\s+/g, ' '));
+    expect(angaben).toContainEqual(expect.stringMatching(/^Hausverwaltung · ganze Liegenschaft Kunde/));
+    expect(angaben).toContainEqual(expect.stringMatching(/^Nutzer bzw\. Mieter · Top 2 0664 1/));
     const frueher = screen.getByRole('region', { name: 'Früher' });
     expect(handlung({ name: /Alt Mieter/ }, frueher)).toBeInTheDocument();
   });
@@ -227,7 +229,10 @@ describe('Baustellen je Top', () => {
     const ev = userEvent.setup();
     zeige(`/liegenschaften/${LID}?bereich=arbeiten`);
     expect(await screen.findByRole('link', { name: /Muster Hausverwaltung/ })).toHaveAttribute('href', '/admin-projects/p1');
-    expect(screen.getByText(/Top 2 · Aktiv/)).toBeInTheDocument();
+    const zeile = screen.getByRole('link', { name: /Muster Hausverwaltung/ }).closest('li')!;
+    expect(zeile.querySelector('.zeile-meta')).toHaveTextContent('Top 2');
+    // V11: der Stand mit seinem Zeichen in der Zustandsspalte statt als Wort im grauen Text.
+    expect(within(zeile).getByText('Aktiv')).toHaveClass('stand');
     expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, null);
     await ev.selectOptions(screen.getByLabelText('Top'), 'Top 1 (EG)');
     await waitFor(() => expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, 't1'));
