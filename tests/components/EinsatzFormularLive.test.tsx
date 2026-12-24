@@ -726,3 +726,28 @@ describe('Einsatzformular — was schon eingeladen ist', () => {
     expect(await screen.findByText(/Der Einsatz ist gespeichert, die Rüstliste nicht\. Bitte noch einmal speichern\./)).toBeInTheDocument();
   });
 });
+
+/* „NOCH EINMAL SPEICHERN“ (Prüfung 24.12.2026, Material, Fund 7) — die Datenbank zieht ab, was seither dazukam. */
+describe('Einsatzformular — die Fehlmenge und was schon angefordert war', () => {
+  const anfordern = (aufruf: number) =>
+    (ruestSpeichern.mock.calls[aufruf][3] as { anfordern?: { menge: number; schon: number } }[]).map((p) => [p.anfordern?.menge, p.anfordern?.schon]);
+
+  it('nennt beim zweiten Anlauf denselben gesehenen Stand', async () => {
+    abweisen.liste.push(new Error('Failed to fetch'));
+    zeige({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, [{ id: 'r1', materialId: 'm1', name: 'Eckventil 1/2', menge: 14 }])] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Anforderung über 4 anlegen' }));
+    await userEvent.click(speichernKnopf());
+    await screen.findByText(/Bitte noch einmal speichern/);
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(ruestSpeichern).toHaveBeenCalledTimes(2));
+    expect([anfordern(0), anfordern(1)]).toEqual([[[4, 0]], [[4, 0]]]);
+  });
+
+  it('nach erhöhter Menge die Differenz — mit dem, was schon angefordert ist', async () => {
+    zeige({ einsaetze: ANFANG.einsaetze, listen: [liste(HIER, [{ id: 'r1', materialId: 'm1', name: 'Eckventil 1/2', menge: 17, angefordert: 4 }])] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Anforderung über 3 anlegen' }));
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
+    expect(anfordern(0)).toEqual([[3, 4]]);
+  });
+});

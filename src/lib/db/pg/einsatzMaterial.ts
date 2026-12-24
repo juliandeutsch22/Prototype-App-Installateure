@@ -256,6 +256,7 @@ export async function saveEinsatzMaterial(
               user_id: p.anfordern.userId,
               user_name: p.anfordern.userName,
               note: p.anfordern.note,
+              schon: p.anfordern.schon,
             },
           }
         : {}),

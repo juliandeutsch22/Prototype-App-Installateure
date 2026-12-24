@@ -316,9 +316,9 @@ export default function EinsatzFormular({
    * Rüstpositionen, deren Fehlmenge beim Speichern angefordert wird (Runde 6,
    * M5) — mit der Menge, die beim Tipp dastand. Gespeichert wird die dann
    * aktuelle; die gemerkte gilt nur, wenn sich der Artikel nicht mehr
-   * nachschlagen lässt.
+   * nachschlagen lässt. `schon`: was da schon angefordert war.
    */
-  const [vorgemerkt, setVorgemerkt] = useState<Map<string, number>>(new Map());
+  const [vorgemerkt, setVorgemerkt] = useState<Map<string, { menge: number; schon: number }>>(new Map());
   /**
    * Die Eingaben der Deckungsrechnung für diese Liste (M04b; vorher nur
    * `lager_frei`, M32) — `null`, solange unbekannt oder nicht erreichbar.
@@ -843,12 +843,14 @@ export default function EinsatzFormular({
           */
           const bekannt = !!p.materialId
             && (materials.some((m) => m.id === p.materialId) || !!deckung?.fuer?.freiVor.has(p.materialId));
-          const menge = gemerkt === undefined ? 0 : bekannt ? (jetzt.get(p.id)?.fehlt ?? 0) : gemerkt;
+          const gerechnet = bekannt ? jetzt.get(p.id) : undefined;
+          const menge = gemerkt === undefined ? 0 : bekannt ? (gerechnet?.fehlt ?? 0) : gemerkt.menge;
           return menge > 0
             ? {
                 ...p,
                 anfordern: {
                   menge,
+                  schon: gerechnet?.angefordert ?? gemerkt?.schon ?? 0,
                   userId: abholer.uid,
                   userName: abholer.name,
                   note:
@@ -1361,7 +1363,7 @@ export default function EinsatzFormular({
             listeGetippt();
             setVorgemerkt((alt) => {
               const neu = new Map(alt);
-              if (menge != null) neu.set(id, menge);
+              if (menge != null) neu.set(id, { menge, schon: ruestliste.find((p) => p.id === id)?.angefordert ?? 0 });
               else neu.delete(id);
               return neu;
             });

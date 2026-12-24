@@ -173,3 +173,52 @@ describe('Was gleich bleibt (M5, Gegenproben)', () => {
     expect(error?.message).toMatch(/Rüstliste gibt es in diesem Betrieb nicht/);
   });
 });
+
+/*
+  „NOCH EINMAL SPEICHERN“ (Prüfung 24.12.2026, Material, Fund 7):
+  `supabase/migrations/20261224016000_fehlmenge_einmal.sql`. Das Formular
+  nennt, was es als schon angefordert kannte (`schon`).
+  GEGENPROBE (gesehen, ohne die Migration): zwei Anforderungen über je 4.
+*/
+describe('Fehlmenge: noch einmal speichern', () => {
+  const zeile = (material: string, menge: number, anfordern: number, schon?: number) => ({
+    id: 'p-w', position: 0, material_id: material, name: 'Winkel', menge, einheit: 'Stk',
+    anfordern: { menge: anfordern, user_id: monteur.uid, user_name: 'Max', note: '', ...(schon === undefined ? {} : { schon }) },
+  });
+  const mengen = async (k: string) => (await anforderungenZu(k)).map((a) => Number(a.quantity)).sort();
+
+  it('dieselbe Eingabe ein zweites Mal legt keine zweite Anforderung an', async () => {
+    const winkel = await artikel('Winkel', 2);
+    const k = await liste('PR-F7a', [zeile(winkel, 6, 4, 0)]);
+    await liste('PR-F7a', [zeile(winkel, 6, 4, 0)]);
+    expect(await mengen(k)).toEqual([4]);
+  });
+
+  it('zwei Geräte gleichzeitig: angefordert wird die Fehlmenge einmal', async () => {
+    const winkel = await artikel('Winkel', 2);
+    const k = await liste('PR-F7b', [{ ...zeile(winkel, 6, 4, 0), anfordern: undefined }]);
+    await Promise.all([liste('PR-F7b', [zeile(winkel, 6, 4, 0)]), liste('PR-F7b', [zeile(winkel, 6, 4, 0)])]);
+    expect(await mengen(k)).toEqual([4]);
+  });
+
+  it('hat inzwischen jemand einen Teil angefordert, kommt nur der Rest dazu', async () => {
+    const winkel = await artikel('Winkel', 2);
+    const k = await liste('PR-F7c', [zeile(winkel, 6, 1, 0)]);
+    await liste('PR-F7c', [zeile(winkel, 6, 4, 0)]);
+    expect(await mengen(k)).toEqual([1, 3]);
+  });
+
+  it('bleibt gleich: wird die Menge erhöht, wird die Differenz nachgefordert', async () => {
+    const winkel = await artikel('Winkel', 2);
+    const k = await liste('PR-F7d', [zeile(winkel, 6, 4, 0)]);
+    await liste('PR-F7d', [zeile(winkel, 9, 3, 4)]);
+    expect(await mengen(k)).toEqual([3, 4]);
+  });
+
+  it('bleibt gleich: eine App-Fassung ohne die Angabe fordert an, was sie nennt', async () => {
+    const winkel = await artikel('Winkel', 2);
+    const k = await liste('PR-F7e', [zeile(winkel, 6, 4)]);
+    await liste('PR-F7e', [zeile(winkel, 8, 2)]);
+    expect(await mengen(k)).toEqual([2, 4]);
+  });
+});
