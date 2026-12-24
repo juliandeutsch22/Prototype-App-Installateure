@@ -243,8 +243,13 @@ export function alsEntwurf(u: AppUser): BenutzerEntwurf {
     // Mit Komma, wie man es tippt (Runde 5, G7: „5.96“ stand neben „8,5“).
     weeklyTargetHours: zahlAlsText(u.weeklyTargetHours ?? DEFAULT_WEEKLY_HOURS),
     yearlyVacationDays: zahlAlsText(u.yearlyVacationDays ?? DEFAULT_VACATION_DAYS),
-    appStartDate: u.appStartDate ?? todayStr(),
-    eintritt: u.eintritt ?? u.appStartDate ?? todayStr(),
+    /*
+      LEER BLEIBT LEER (E-F6, Paket 21): hier stand „heute“. Bei einem Altkonto
+      ohne diese Daten schrieb damit jede Änderung am Namen einen Eintritt und
+      einen Saldo-Start von heute — und davor ließ sich nichts mehr buchen.
+    */
+    appStartDate: u.appStartDate ?? '',
+    eintritt: u.eintritt ?? u.appStartDate ?? '',
     austritt: u.austritt ?? '',
     initialOvertime: zahlAlsText(u.initialOvertime ?? 0),
     initialVacationDays:
@@ -403,6 +408,22 @@ export function alsProfil(e: BenutzerEntwurf): UserProfileInput {
     // Ohne Lehre wieder „zählt“ — sonst lebte ein „aus“ unsichtbar weiter.
     stundenInsBudget: e.einstufung === 'lehrling' ? e.stundenInsBudget : true,
   };
+}
+
+/**
+ * Was die Akte speichert: das Profil, aber Eintritt und Saldo-Start nur, wenn
+ * sie jemand geändert hat (E-F6). Das Feld „Eintritt“ zeigt ohne eigene Angabe
+ * den Saldo-Start — mitgeschrieben würde aus der Ableitung eine Angabe, die
+ * niemand gemacht hat und die einem später geänderten Saldo-Start nicht folgt.
+ */
+export function alsAenderung(e: BenutzerEntwurf, gespeichert: AppUser): Partial<UserProfileInput> {
+  const profil: Partial<UserProfileInput> = alsProfil(e);
+  const vorher = alsEntwurf(gespeichert);
+  for (const feld of ['eintritt', 'appStartDate'] as const) {
+    if (e[feld] === vorher[feld]) delete profil[feld];
+    else profil[feld] = e[feld] || null;
+  }
+  return profil;
 }
 
 /**

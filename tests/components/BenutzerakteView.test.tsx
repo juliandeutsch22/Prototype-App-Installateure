@@ -255,6 +255,51 @@ describe('Die Stammdaten in der Akte', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Austritt liegt vor dem Eintritt/);
   });
 
+  /*
+    E-F6 (Paket 21): das Formular füllte einen leeren Eintritt und Saldo-Start
+    mit „heute“ und schrieb beides mit, auch wenn nur der Name geändert wurde.
+    GEGENPROBE (gesehen): mit `todayStr()` bzw. ohne `alsAenderung` rot.
+  */
+  it('E-F6: nur der Name geändert — leerer Eintritt und Saldo-Start bleiben leer und gehen nicht mit', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: undefined });
+    zeige();
+    await bearbeite();
+    expect(await screen.findByLabelText(/Eintrittsdatum/)).toHaveValue('');
+    expect(screen.getByLabelText(/Saldo-Startdatum/)).toHaveValue('');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' neu');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ name: 'Erna Beispiel neu' });
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('eintritt');
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('appStartDate');
+  });
+
+  it('E-F6: ein aus dem Saldo-Start abgeleiteter Eintritt wird nicht zur Angabe', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-03-01' });
+    zeige();
+    await bearbeite();
+    expect(await screen.findByLabelText(/Eintrittsdatum/)).toHaveValue('2026-03-01');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' neu');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('eintritt');
+  });
+
+  it('bleibt gleich: ein geänderter Eintritt und Saldo-Start werden gespeichert', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: undefined });
+    zeige();
+    await bearbeite();
+    const start = await screen.findByLabelText(/Saldo-Startdatum/);
+    const eintritt = screen.getByLabelText(/Eintrittsdatum/);
+    await userEvent.clear(start);
+    await userEvent.type(start, '2026-03-01');
+    await userEvent.clear(eintritt);
+    await userEvent.type(eintritt, '2020-05-04');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ eintritt: '2020-05-04', appStartDate: '2026-03-01' });
+  });
+
   it('zeigt die Speicherleiste erst bei einer echten Änderung', async () => {
     zeige();
     await bearbeite();

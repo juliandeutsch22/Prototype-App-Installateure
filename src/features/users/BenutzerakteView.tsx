@@ -29,7 +29,7 @@ import { MailLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import {
-  alsEntwurf, alsProfil, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
+  alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
   mitRechnungsFreigabe, mitZeitkontoWahl,
   urlaubsfeldName, zahlOderNull, zahlOderVorgabe,
   type BenutzerEntwurf,
@@ -173,7 +173,7 @@ export default function BenutzerakteView() {
 
   /** `bestaetigt`: die Rückfrage zum Jugendschutz ist beantwortet. */
   async function speichern(bestaetigt = false): Promise<void> {
-    if (!uid || !entwurf) return;
+    if (!uid || !entwurf || !daten) return;
     if (!entwurf.name.trim()) {
       setSpeicherFehler('Ohne Namen geht es nicht — er steht auf jeder Buchung und jedem Schein.');
       return;
@@ -198,7 +198,7 @@ export default function BenutzerakteView() {
         gerechnet worden — die Datenbank machte daraus nun „ab heute“, aber
         ohne dass es jemand gewählt hätte.
       */
-      const { weeklyTargetHours, yearlyVacationDays, workDays, tagessoll, ...ohneArbeitszeit } = alsProfil(entwurf);
+      const { weeklyTargetHours, yearlyVacationDays, workDays, tagessoll, ...ohneArbeitszeit } = alsAenderung(entwurf, daten);
       void weeklyTargetHours; void yearlyVacationDays; void workDays; void tagessoll;
       await updateUserProfile(uid, ohneArbeitszeit);
       setBearbeitet(false);
