@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { localDateStr } from '@/lib/time';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Project, AppUser, Customer } from '@/types';
@@ -291,6 +292,86 @@ beforeEach(() => {
   ausEingangUeberAngebot = null;
   firma = undefined;
   getEingangZu.mockClear();
+});
+
+/** Handy-Breite für `useAmHandy` — jsdom kennt ohne Hilfe nur die breite Ansicht. */
+async function amHandy(pruefung: () => Promise<void>) {
+  const vorher = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  try { await pruefung(); } finally { window.matchMedia = vorher; }
+}
+
+/*
+  DIE AKTE AM HANDY (V11, zweite Runde): Weg und Stunden, dann je Bereich eine
+  Zeile mit Zahl. Gegenprobe ist die letzte Prüfung: breit bleiben die Blätter.
+*/
+describe('Die Bereiche der Akte am Handy', () => {
+  const bereiche = async () => {
+    await waitFor(() => expect(document.querySelector('.akte-sprung')).not.toBeNull());
+    return document.querySelector('.akte-sprung') as HTMLElement;
+  };
+  const zeileVon = (karte: HTMLElement, name: string) => within(karte).getByText(name).closest('li')!;
+
+  it('Weg und Stunden zuerst, dann die Bereiche mit Zahl, dann die Angaben', async () => amHandy(async () => {
+    scheine = [SCHEIN('s1'), SCHEIN('s2')];
+    aufRechnung = ['s2'];
+    rechnungen = [RECHNUNG('1', { dueDate: '2020-01-01' })];
+    zeige();
+    const karte = await bereiche();
+    await waitFor(() => expect(zeileVon(karte, 'Scheine')).toHaveTextContent('1 noch zu verrechnen2'));
+    expect(within(karte).getByRole('link', { name: /Scheine/ })).toHaveAttribute('href', expect.stringContaining('bereich=dokumente'));
+    await waitFor(() => expect(zeileVon(karte, 'Rechnungen')).toHaveTextContent(/€\s1\s200,00 überfällig1/));
+    await waitFor(() => expect(zeileVon(karte, 'Material')).toHaveTextContent('2 offen'));
+    const reihe = [screen.getByRole('list', { name: 'Weg des Auftrags' }), karte, document.querySelector('.akten-angaben-handy')!];
+    for (let i = 1; i < reihe.length; i++) expect(reihe[i - 1].compareDocumentPosition(reihe[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Umfang und Verlauf sind umgezogen, nicht verschwunden.
+    expect(within(document.querySelector('.akten-angaben-handy') as HTMLElement).getByText(/Steigleitung tauschen/)).toBeInTheDocument();
+    // Was in einem Reiter liegt, steht nicht noch einmal als Blatt darunter.
+    expect(screen.queryByRole('heading', { name: 'Jüngste Handwerksscheine' })).toBeNull();
+  }));
+
+  it('ein leerer Bereich ist eine Zeile mit seiner Aktion — ohne Null und ohne eigenes Blatt', async () => amHandy(async () => {
+    einsaetze = { kommend: [], vorher: [] };
+    zeige();
+    const karte = await bereiche();
+    await waitFor(() => expect(zeileVon(karte, 'Scheine')).toHaveTextContent('noch keinerSchreiben'));
+    expect(within(karte).getByRole('link', { name: /Scheine/ })).toHaveAttribute('href', '/worksheet?projekt=2026-101');
+    await waitFor(() => expect(zeileVon(karte, 'Angebote')).toHaveTextContent('keinesNachtrag anlegen'));
+    await waitFor(() => expect(zeileVon(karte, 'Einsätze und Termine')).toHaveTextContent('noch nichts geplantPlanen'));
+    await waitFor(() => expect(zeileVon(karte, 'Pläne und Dokumente')).toHaveTextContent('noch keineHinzufügen'));
+    expect(screen.queryByRole('heading', { name: 'Angebote' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Rechnungen' })).toBeNull();
+  }));
+
+  it('kam ein Bereich nicht, steht „nicht geladen“ da — nie „keiner“', async () => amHandy(async () => {
+    einsaetze = 'fehler';
+    angeboteScheitern = true;
+    listInvoicesForProject.mockRejectedValueOnce(new Error('weg'));
+    zeige();
+    const karte = await bereiche();
+    for (const name of ['Einsätze und Termine', 'Angebote', 'Rechnungen']) {
+      await waitFor(() => expect(zeileVon(karte, name)).toHaveTextContent('nicht geladen'));
+    }
+  }));
+
+  it('die Verwaltung sieht nur ihre Bereiche: keine Rechnungen, keine Angebote', async () => amHandy(async () => {
+    rolle = 'Verwaltung';
+    nutzer = NUTZER();
+    zeige();
+    const karte = await bereiche();
+    expect(within(karte).queryByText('Rechnungen')).toBeNull();
+    expect(within(karte).queryByText('Angebote')).toBeNull();
+    expect(within(karte).queryByText('Hinzufügen')).toBeNull();
+  }));
+
+  it('Gegenprobe: ab dem Tablet keine Sprungzeilen, die Blätter bleiben', async () => {
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Jüngste Handwerksscheine' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Angebote' })).toBeInTheDocument();
+    expect(document.querySelector('.akte-sprung')).toBeNull();
+  });
 });
 
 describe('Die Stammdaten für alle, die nur lesen', () => {
@@ -1329,6 +1410,31 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(karte).toHaveTextContent(/Offen€\s1\s200,00/);
     expect(within(karte).queryByText('RE-2026-3')).toBeNull();
     expect(within(karte).getByRole('link', { name: 'Alle Rechnungen' })).toHaveAttribute('href', '/invoices?suche=2026-101');
+  });
+
+  /*
+    DERSELBE STAND WIE IN DER RECHNUNGSLISTE (V11, zweite Runde): gespeichert
+    ist „Offen“, bis jemand die Rechnungen öffnet. Die Akte sagte „Offen“,
+    die Liste „Überfällig“ — zur selben Rechnung.
+  */
+  it('Rechnungen: nach dem Zahlungsziel „Überfällig“ mit den Tagen, davor „Offen“', async () => {
+    const vor = (tage: number) => localDateStr(new Date(Date.now() - tage * 86_400_000));
+    rechnungen = [
+      RECHNUNG('1', { invoiceDate: '2026-09-01', dueDate: vor(12) }),
+      RECHNUNG('2', { invoiceDate: '2026-09-02', dueDate: vor(-12) }),
+      RECHNUNG('3', { invoiceDate: '2026-09-03', dueDate: vor(1), paymentStatus: 'Teilbezahlt', bezahltBetrag: 200 }),
+    ];
+    zeige();
+    const karte = await block('Rechnungen');
+    const stand = async (nr: string) => (await within(karte).findByRole('button', { name: new RegExp(nr) })).querySelector('.akten-belegstand')!;
+    expect(await stand('RE-2026-1')).toHaveTextContent('Überfälligseit 12 Tagen');
+    // Gegenprobe: vor dem Ziel bleibt es „Offen“, ohne Tage.
+    expect(await stand('RE-2026-2')).toHaveTextContent(/^Offen$/);
+    expect(await stand('RE-2026-3')).toHaveTextContent('Teilbezahlt überfälligseit 1 Tag');
+    // Der Weg sagt es am Schritt „Rechnung“, nicht unter „Bezahlt“.
+    const schritte = within(screen.getByRole('list', { name: 'Weg des Auftrags' })).getAllByRole('listitem');
+    expect(schritte[1]).toHaveTextContent('überfällig');
+    expect(schritte[2]).not.toHaveTextContent('überfällig');
   });
 
   /*

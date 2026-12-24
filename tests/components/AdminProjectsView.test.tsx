@@ -1028,13 +1028,14 @@ describe('Baustelle anlegen wie in der Akte (G3, G4, G5)', () => {
     expect(lege.mock.calls[0][1].billingMode).toBeUndefined();
   });
 
-  it('zeigt die Bezeichnung im Titel, vor dem Kunden (G4)', async () => {
+  it('zeigt die Bezeichnung in der Zeile: der Kunde ist der Name, sie steht darunter (G4, V11)', async () => {
     baustellen = [
       { id: 'p1', companyId: 'perl', projectNumber: 'B-2026-0001', customerName: 'Familie Huber',
         bezeichnung: 'Bad 2. OG', status: 'Aktiv' } as Project & { id: string },
     ];
     zeige();
-    expect(await screen.findByText('Bad 2. OG · Familie Huber')).toBeInTheDocument();
+    expect((await screen.findByText('Familie Huber')).closest('.zeile-titel')).not.toBeNull();
+    expect(screen.getByText(/Bad 2\. OG/).closest('.zeile-meta')).not.toBeNull();
   });
 });
 
@@ -1289,6 +1290,15 @@ describe('Baustellen — Zeilen erst mit der Belegschaft', () => {
   });
 });
 
+/** Handy-Breite für `useAmHandy` — jsdom kennt ohne Hilfe nur die breite Ansicht. */
+async function amHandy(pruefung: () => Promise<void>) {
+  const vorher = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  try { await pruefung(); } finally { window.matchMedia = vorher; }
+}
+
 /*
   ZEILEN GLEICH GEBAUT (Design-Entwurf vom 25.10.2026, Punkt 3): Name fett,
   Nummer grau daneben ohne Klammer, eine Detailzeile, Zustand und Wert in
@@ -1304,10 +1314,10 @@ describe('Baustellen — die Zeile', () => {
     const zeile = (await screen.findByText('2026-077')).closest('li')!;
     expect(within(zeile).getByText('2026-077')).toHaveClass('zeile-nr');
     expect(zeile.textContent).not.toContain('(2026-077)');
-    // Nichts gebucht: das Budget allein, keine leere Maßlinie (14.11.2026).
-    await waitFor(() => expect(within(zeile).getByText('Budget, nichts gebucht')).toBeInTheDocument());
-    expect(within(zeile).getByText('Budget, nichts gebucht').closest('.zeile-wert')).toHaveTextContent('40 h');
-    expect(zeile.querySelector('.masslinie')).toBeNull();
+    // Nichts gebucht: die Zahl sagt es, keine leere Messlatte (14.11.2026).
+    await waitFor(() => expect(within(zeile).getByText('nichts gebucht')).toBeInTheDocument());
+    expect(within(zeile).getByText('nichts gebucht').closest('.zeile-wert')).toHaveTextContent('0 / 40 h');
+    expect(zeile.querySelector('.baustelle-messlatte')).toBeNull();
     expect(zeile.querySelector('.zeile-pfeil')).toBeNull();
     expect(within(zeile).getByRole('button', { name: /Weitere Aktionen/ })).toBeInTheDocument();
     // Eine Detailzeile: Leitung und Team stehen in derselben wie die Adresse.
@@ -1338,7 +1348,8 @@ describe('Baustellen — die Zeile', () => {
     });
     expect(wert.querySelector('small')).toHaveTextContent('gebucht · 31 %');
     expect(zeile.querySelector('.zeile-zustand')).toBeNull();
-    expect(zeile.querySelector('.masslinie')).toBeNull();
+    // Gegenprobe zur leeren Zeile oben: ab der ersten Stunde steht die Messlatte (V11).
+    expect(zeile.querySelector('.baustelle-messlatte')).not.toBeNull();
   });
 
   it('ab 90 % „Nahe am Budget“, darüber die Überschreitung in Stunden — als Zustand', async () => {
@@ -1357,7 +1368,7 @@ describe('Baustellen — die Zeile', () => {
     const ueber = (await screen.findByText('+2,0 h über Budget')).closest('li')!;
     expect(within(ueber).getByText('2026-001')).toBeInTheDocument();
     expect(within(ueber).getByText('+2,0 h über Budget').closest('.zeile-zustand')).not.toBeNull();
-    expect(ueber.querySelector('.zeile-wert')).toHaveTextContent('8,0 / 6 hgebucht · 133 %');
+    expect(ueber.querySelector('.zeile-wert')).toHaveTextContent('8 / 6 hgebucht · 133 %');
     const nah = screen.getByText('2026-003').closest('li')!;
     expect(within(nah).getByText('Nahe am Budget').closest('.zeile-zustand')).not.toBeNull();
     // Gleich geblieben: „Ohne Projektleitung“ steht weiter in derselben Spalte.
@@ -1439,6 +1450,43 @@ describe('Baustellen — die Zeile', () => {
     const team = await within(zeile).findByText(/Team: Max Mustermann, Lena Lehner/);
     expect(team.textContent).toBe('Team: Max Mustermann, Lena Lehner');
     expect(zeile.querySelectorAll('.baustelle-zeile')).toHaveLength(1);
+  });
+
+  /*
+    AM HANDY EINE ZEILE UNTER DEM NAMEN (V11, zweite Runde): Bezeichnung oder
+    Ort. Adresse und Telefon liegen im ⋯ einen Tipp entfernt, Leitung und Team
+    in der Akte. Gegenprobe ist die Prüfung darüber: breit steht alles da.
+  */
+  it('Handy: Name, Bezeichnung und Stunden — Route und Anrufen im ⋯, Leitung und Team nicht in der Zeile', async () => {
+    stundenDerBaustellen.mockImplementation(async () => [
+      { projectNumber: '2026-092', userId: 'u1', userName: 'Max Mustermann', art: 'fach' as const, minuten: 750, zuletzt: '2026-09-01' },
+    ]);
+    const grund = {
+      id: 'p-h', companyId: 'perl', projectNumber: '2026-092', customerName: 'Familie Handy', bezeichnung: 'Bad 2. OG', status: 'Aktiv',
+      address: 'Hauptstraße 1, 8200 Gleisdorf', contactPhone: '0664 1234567',
+      assignedEmployees: ['u1'], projectManagers: ['u1'], estimatedHours: 40,
+    } as unknown as Project & { id: string };
+    await amHandy(async () => {
+      baustellen = [grund];
+      const v = zeige();
+      let zeile = (await screen.findByText('2026-092')).closest('li')!;
+      expect(zeile.querySelector('.zeile-titel')).toHaveTextContent('Familie Handy');
+      expect(zeile.querySelector('.zeile-meta')).toHaveTextContent(/^Bad 2\. OG$/);
+      await waitFor(() => expect(zeile.querySelector('.baustelle-stunden')).toHaveTextContent('12,5 / 40 h'));
+      expect(zeile).not.toHaveTextContent('Projektleitung');
+      expect(zeile.querySelector('a[href^="tel:"]')).toBeNull();
+      await userEvent.click(within(zeile).getByRole('button', { name: /Weitere Aktionen/ }));
+      expect(screen.getByRole('menuitem', { name: 'Route' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Anrufen' })).toHaveAttribute('href', expect.stringMatching(/^tel:/));
+      v.unmount();
+      // Ohne Bezeichnung steht dort der Ort; ohne Telefon bietet das Menü keines an.
+      baustellen = [{ ...grund, bezeichnung: undefined, contactPhone: undefined }];
+      zeige();
+      zeile = (await screen.findByText('2026-092')).closest('li')!;
+      expect(zeile.querySelector('.zeile-meta')).toHaveTextContent(/^Hauptstraße 1, 8200 Gleisdorf$/);
+      await userEvent.click(within(zeile).getByRole('button', { name: /Weitere Aktionen/ }));
+      expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).toBeNull();
+    });
   });
 
   it('ohne Leitung steht „Ohne Projektleitung“ als Achtung in der Zustandsspalte', async () => {

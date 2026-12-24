@@ -12,6 +12,7 @@ import { belegFirma } from '@/lib/db/aussteller';
 import { isGF } from '@/lib/permissions';
 import { praefixeVon } from '@/lib/praefixe';
 import { todayStr } from '@/lib/time';
+import { useAmHandy } from '@/lib/breiten';
 import type { Abrechnungsart, Customer, Quote } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
@@ -35,7 +36,7 @@ import { angebotPdfBlob, downloadAngebotPdf } from './angebotPdf';
 import BelegMailDialog from '@/features/belegMail/BelegMailDialog';
 import { STAND, standWort } from './stand';
 import { verwerfenFrage, VERWORFEN_MELDUNG, WIEDERHERGESTELLT_MELDUNG } from './verwerfen';
-import { datumAufHeute, hatPosition, leerNichtAnnehmen, statusFrage, type StatusFrage } from './statusFrage';
+import { datumAufHeute, hatPosition, leerNichtAnnehmen, nochLeer, statusFrage, type StatusFrage } from './statusFrage';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import AnnahmeZiel from './AnnahmeZiel';
 import { zielBereit, zielVorgabe, type AnnahmeZielWert } from './annahmeZiel';
@@ -75,6 +76,9 @@ const fmtDatum = (iso?: string) =>
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
 const LAEDT = { zustand: 'laedt' } as const;
 
+/** Die Schritte, die je nach Stand zur Hauptaktion werden. */
+type Schritt = 'bearbeiten' | 'versenden' | 'annehmen' | 'mail' | 'neueFassung';
+
 /** Was der Kunde vom Angebot liest, samt Stand — daran sieht der Mailversand, ob sich etwas geändert hat (G2). */
 const belegInhalt = (q: Quote) => JSON.stringify([
   q.status, q.quoteNumber, q.customerId, q.customerName, q.address, q.quoteDate, q.validUntil, q.positions,
@@ -105,6 +109,7 @@ export default function AngebotView() {
   const [versuch, setVersuch] = useState(0);
   const [busy, setBusy] = useState(false);
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
+  const amHandy = useAmHandy();
   const [fehler, setFehler] = useState<string | null>(null);
   const [verwerfenFragen, setVerwerfenFragen] = useState(false);
   /** Ein Standwechsel, der erst nach der Rückfrage gilt (A5). */
@@ -475,35 +480,36 @@ export default function AngebotView() {
   */
   const kennzahlen = (
     <MetricRow>
-      <Metric label="Brutto" value={euro(q.totalBrutto)} />
-      <Metric label="Netto" value={euro(q.totalNetto)} />
+      {/* Ohne Position ist nichts kalkuliert — „€ 0,00“ läse sich wie ein Preis (V11, zweite Runde). */}
+      <Metric label="Brutto" value={nochLeer(q) ? '—' : euro(q.totalBrutto)} />
+      <Metric label="Netto" value={nochLeer(q) ? '—' : euro(q.totalNetto)} />
       {/* Kurz (E76): „Kalkulierte Arbeitszeit“ passte am Handy und am Tablet nicht ins Feld und endete mit „…“. */}
-      <Metric label="Kalk. Stunden" value={`${fmtMenge(q.kalkulierteStunden)} h`} />
+      <Metric label="Kalk. Stunden" value={nochLeer(q) && !q.kalkulierteStunden ? '—' : `${fmtMenge(q.kalkulierteStunden)} h`} />
       <Metric label="Gültig bis" value={fmtDatum(q.validUntil)} tone={abgelaufen ? 'warning' : 'default'} />
     </MetricRow>
   );
 
   /*
-    DER NÄCHSTE SCHRITT STEHT AM PUNKT, AN DEM DAS ANGEBOT GERADE STEHT
-    (Entwurf der Linie: die Akte trägt den Knopf im Verlauf). Was seltener
+    DIE WEITEREN SCHRITTE STEHEN AM PUNKT, AN DEM DAS ANGEBOT GERADE STEHT
+    (Entwurf der Linie: die Akte trägt sie im Verlauf). Was seltener
     ist — ablehnen, kopieren, löschen — liegt im „⋯“ des Seitenkopfs.
   */
   /*
     HÖCHSTENS ZWEI SCHRITTE ALS KNOPF, DER REST IM ⋯ (U1/U4, Durchsicht
     15.11.2026). Am Verlauf standen bis zu sechs gleichrangige Knöpfe
-    untereinander; welcher der nächste ist, sagte keiner. Jetzt die zwei
-    häufigsten des Stands (Entwurf: Bearbeiten, Als versendet markieren;
-    versendet: Annehmen → Baustelle, Annahme-Link), alles Weitere im ⋯ am
-    selben Punkt. Die Bedingungen je Schritt sind dieselben wie vorher.
+    untereinander; welcher der nächste ist, sagte keiner. Der nächste steht
+    seit V11 als Hauptaktion im Seitenkopf, hier die zwei häufigsten danach
+    (Entwurf: Bearbeiten, Als versendet markieren; versendet: Annahme-Link,
+    Per Mail senden), alles Weitere im ⋯ am selben Punkt. Die Bedingungen je Schritt sind dieselben wie vorher.
   */
-  const schrittListe: { label: string; onSelect: () => void; laeuft?: boolean; to?: string }[] = darfAendern && q.status !== 'Angenommen' ? [
+  const schrittListe: { art?: Schritt; label: string; onSelect: () => void; laeuft?: boolean; to?: string }[] = darfAendern && q.status !== 'Angenommen' ? [
     // Nur der Entwurf: was beim Kunden liegt, ändert sich nicht mehr.
     ...(q.status === 'Entwurf' ? [
-      { label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`, onSelect: () => navigate(`/quotes?bearbeiten=${q.id}`) },
-      { label: 'Als versendet markieren', laeuft: busy, onSelect: () => { setDatumHeute(true); setWechselFrage({ q, frage: statusFrage(q, 'versenden') }); } },
+      { art: 'bearbeiten' as const, label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`, onSelect: () => navigate(`/quotes?bearbeiten=${q.id}`) },
+      { art: 'versenden' as const, label: 'Als versendet markieren', laeuft: busy, onSelect: () => { setDatumHeute(true); setWechselFrage({ q, frage: statusFrage(q, 'versenden') }); } },
     ] : []),
     ...(offen && !nachbarn.angenommen ? [
-      { label: 'Annehmen → Baustelle', laeuft: busy, onSelect: () => { setAbrechnung('Pauschal'); setZiel(zielVorgabe(q)); setAnnehmenFragen(true); } },
+      { art: 'annehmen' as const, label: 'Annehmen → Baustelle', laeuft: busy, onSelect: () => { setAbrechnung('Pauschal'); setZiel(zielVorgabe(q)); setAnnehmenFragen(true); } },
     ] : []),
     /*
       DER ANNAHME-LINK (M02a) neben dem internen Annehmen: der Kunde nimmt
@@ -517,16 +523,35 @@ export default function AngebotView() {
       Erst, wenn die Anschrift des Kunden da ist (vorher gesperrt).
     */
     ...(offen && hatPosition(q) && !einblick && kunde.zustand === 'bereit'
-      ? [{ label: 'Per Mail senden', onSelect: () => { setMailDatumHeute(true); setMail({}); } }] : []),
+      ? [{ art: 'mail' as const, label: 'Per Mail senden', onSelect: () => { setMailDatumHeute(true); setMail({}); } }] : []),
     /*
       ÜBERARBEITEN, OHNE ZU ÄNDERN (M17). Was beim Kunden liegt, bleibt;
       die neue Fassung ist ein eigener Entwurf mit eigener Nummer.
     */
     ...(q.status === 'Versendet' || q.status === 'Abgelehnt'
-      ? [{ label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`, onSelect: () => navigate(`/quotes?neueFassung=${q.id}`) }] : []),
+      ? [{ art: 'neueFassung' as const, label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`, onSelect: () => navigate(`/quotes?neueFassung=${q.id}`) }] : []),
   ] : [];
-  const sichtbar = schrittListe.slice(0, 2);
-  const imMenue = schrittListe.slice(2);
+  /*
+    DIE HAUPTAKTION FOLGT DEM STAND (V11, zweite Runde). Gefüllt stand oben in
+    jedem Stand „PDF herunterladen“; was das Angebot weiterbringt, lag darunter
+    im Verlauf. Es sind dieselben Schritte unter denselben Bedingungen: ohne
+    Position „Bearbeiten“, dann senden, beim Kunden annehmen, nach der Frist
+    und nach einer Ablehnung eine neue Fassung. Ist eine andere Fassung schon
+    angenommen oder darf die Rolle nur lesen, bleibt das PDF die Hauptaktion.
+  */
+  const hauptArt: Schritt | null = nachbarn.angenommen && offen ? null
+    : q.status === 'Entwurf' ? (!hatPosition(q) ? 'bearbeiten' : einblick || kunde.zustand === 'fehler' ? 'versenden' : 'mail')
+      : q.status === 'Versendet' && !abgelaufen ? 'annehmen'
+        : 'neueFassung';
+  const hauptSchritt = schrittListe.find((s) => s.art === hauptArt);
+  // Bis die Anschrift geladen ist, steht der Knopf gesperrt da — sonst wechselte er unter dem Finger.
+  const mailKommt = darfAendern && hauptArt === 'mail' && kunde.zustand === 'laedt';
+  const baustelleZiel = q.status === 'Angenommen' && q.projectId && baustellenSichtbar ? `/admin-projects/${q.projectId}` : undefined;
+  const pdfIstHaupt = !hauptSchritt && !mailKommt && !baustelleZiel;
+  // Was oben steht, steht im Verlauf nicht ein zweites Mal.
+  const weitere = schrittListe.filter((s) => s !== hauptSchritt);
+  const sichtbar = weitere.slice(0, 2);
+  const imMenue = weitere.slice(2);
   const schritte = darfAendern && q.status !== 'Angenommen' ? (
     <span className="mt-2 flex flex-wrap items-center gap-2">
       {/* Ein Weg auf eine andere Seite bleibt ein Verweis (KnopfLink), ein Schritt hier ein Knopf. */}
@@ -701,7 +726,7 @@ export default function AngebotView() {
   const posAnzahl = q.positions.filter((p) => (p.art ?? 'position') === 'position').length;
   const positionen = (
     <Card title="Positionen" anzahl={posAnzahl} id="angebot-positionen">
-      <PositionenTabelle q={q} />
+      {nochLeer(q) && q.positions.length === 0 ? <EmptyState>Noch nichts kalkuliert.</EmptyState> : <PositionenTabelle q={q} />}
     </Card>
   );
   /*
@@ -739,10 +764,14 @@ export default function AngebotView() {
     Versendete bleibt nachvollziehbar. Im Papierkorb gibt es keine — dort
     ist nur zu lesen und wiederherzustellen.
   */
-  const mehr = darfAendern && !imPapierkorb ? (
+  // Am Handy trägt der Seitenkopf einen Knopf: ist das ein Schritt, steht das PDF zuoberst im Menü.
+  const pdfImMenue = amHandy && !pdfIstHaupt && kunde.zustand === 'bereit';
+  const mehr = !imPapierkorb && (darfAendern || pdfImMenue) ? (
     <RowMenu
       about={`Angebot ${q.quoteNumber}`}
       items={[
+        ...(pdfImMenue ? [{ label: 'PDF laden', onSelect: () => void pdf(q) }] : []),
+        ...(darfAendern ? [
         ...(offen
           ? [{ label: 'Als abgelehnt markieren', onSelect: () => setWechselFrage({ q, frage: statusFrage(q, 'ablehnen') }) }]
           : []),
@@ -768,9 +797,16 @@ export default function AngebotView() {
         ...(q.status === 'Entwurf'
           ? [{ label: 'Verwerfen', onSelect: () => setVerwerfenFragen(true) }]
           : []),
+        ] : []),
       ]}
     />
   ) : undefined;
+
+  const pdfKnopf = (
+    <Button variant={pdfIstHaupt ? 'primary' : 'secondary'} onClick={() => void pdf(q)} loading={pdfLaeuft} disabled={kunde.zustand !== 'bereit'}>
+      PDF herunterladen
+    </Button>
+  );
 
   return (
     <div className="space-y-6">
@@ -790,6 +826,7 @@ export default function AngebotView() {
         }
         mehr={mehr}
         stand={kennzahlen}
+        nebenAktion={!imPapierkorb && !pdfIstHaupt && !amHandy && pdfKnopf}
         action={
           imPapierkorb ? (
             // Die eine Hauptaktion im Papierkorb; ein PDF eines verworfenen Entwurfs braucht niemand.
@@ -798,15 +835,15 @@ export default function AngebotView() {
                 Wiederherstellen
               </Button>
             ) : undefined
-          ) : (
-            <Button
-              onClick={() => void pdf(q)}
-              loading={pdfLaeuft}
-              disabled={kunde.zustand !== 'bereit'}
-            >
-              PDF herunterladen
-            </Button>
-          )
+          ) : baustelleZiel ? (
+            <KnopfLink to={baustelleZiel}>Baustelle öffnen</KnopfLink>
+          ) : hauptSchritt?.to ? (
+            <KnopfLink to={hauptSchritt.to}>{hauptSchritt.label}</KnopfLink>
+          ) : hauptSchritt ? (
+            <Button loading={hauptSchritt.laeuft} onClick={hauptSchritt.onSelect}>{hauptSchritt.label}</Button>
+          ) : mailKommt ? (
+            <Button disabled>Per Mail senden</Button>
+          ) : pdfKnopf
         }
       />
 

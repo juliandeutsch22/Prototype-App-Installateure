@@ -24,6 +24,15 @@ export function hatPosition(q: Pick<Quote, 'positions'>): boolean {
 }
 
 /**
+ * NOCH NICHTS KALKULIERT (V11, zweite Runde): ein Entwurf ohne Position und
+ * ohne Betrag. „€ 0,00“ und „0 h kalkuliert“ läsen sich dort wie ein Ergebnis.
+ * Die Summe zählt mit: ein Betrag, der gespeichert ist, wird nie verschwiegen.
+ */
+export function nochLeer(q: Pick<Quote, 'positions' | 'totalNetto' | 'totalBrutto'>): boolean {
+  return !q.totalNetto && !q.totalBrutto && !hatPosition(q);
+}
+
+/**
  * EIN LEERES ANGEBOT WIRD NICHT ANGENOMMEN (A14). Die Datenbank weist es an
  * jedem Weg ab; die Rückfrage sagt es vorher, statt eine Fehlermeldung zu
  * zeigen. Für Liste und Angebotsseite.

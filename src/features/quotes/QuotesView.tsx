@@ -38,7 +38,7 @@ import { STAND } from './stand';
 import { fristZustand } from './angebotFrist';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { verwerfenFrage, VERWORFEN_MELDUNG, WIEDERHERGESTELLT_MELDUNG } from './verwerfen';
-import { datumAufHeute, hatPosition, leerNichtAnnehmen, statusFrage, type StatusFrage } from './statusFrage';
+import { datumAufHeute, hatPosition, leerNichtAnnehmen, nochLeer, statusFrage, type StatusFrage } from './statusFrage';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import RowMenu from '@/components/RowMenu';
@@ -1119,7 +1119,7 @@ export default function QuotesView() {
       zeilen={g.zeilen}
       zeile={zeile}
       {...(tafel ? { leer: g.leer } : {})}
-      {...(mitSumme && g.zeilen.length > 0 ? { summe: g.zeilen.reduce((n, q) => n + q.totalBrutto, 0) } : {})}
+      {...(mitSumme && g.zeilen.some((q) => !nochLeer(q)) ? { summe: g.zeilen.reduce((n, q) => n + q.totalBrutto, 0) } : {})}
     />
   );
   const leer =
@@ -1158,7 +1158,8 @@ export default function QuotesView() {
       vorbereiten={user ? () => akteVorbereiten(`/quotes/${q.id}`, { schluessel: speicherSchluessel('angebotsakte', user, q.id), daten: { angebot: q } }) : undefined}
       title={<OhneUmbruch text={q.customerName} />}
       nummer={q.quoteNumber}
-      wert={`${euro(q.totalBrutto)} brutto`}
+      // Ohne Position ist nichts kalkuliert — „€ 0,00“ und „0 h“ läsen sich wie ein Ergebnis.
+      wert={nochLeer(q) ? undefined : `${euro(q.totalBrutto)} brutto`}
       zustand={
         <>
           {/* In „Offen“ sagt die Gruppe, dass es beim Kunden liegt; an der Zeile steht, wie lange noch. */}
@@ -1172,7 +1173,7 @@ export default function QuotesView() {
           teile={[
             datumAT(q.quoteDate),
             `gültig bis ${datumAT(q.validUntil)}`,
-            `${fmtStunden(q.kalkulierteStunden)} h kalkuliert`,
+            nochLeer(q) ? 'noch ohne Positionen' : `${fmtStunden(q.kalkulierteStunden)} h kalkuliert`,
             q.projectNumber ? <>Baustelle <span className="nr">{q.projectNumber}</span></> : null,
           ]}
         />
@@ -1239,10 +1240,8 @@ export default function QuotesView() {
     <div className="space-y-6">
       <PageHeader
         title="Angebote"
-        // A6: die Zahl der offenen aus derselben Abfrage wie die Liste „Offen“.
-        {...(zahlen
-          ? { auskunft: `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'}` }
-          : { subtitle: 'Kalkulieren, versenden, in einen Auftrag überführen' })}
+        // Die Zahl der offenen steht am Filter: als Zeile hier schob sie Reiter und Liste tiefer als auf den Nachbarseiten.
+        subtitle="Kalkulieren, versenden, in einen Auftrag überführen"
         // Eine Hilfe je Seite (Testbericht Runde 5, G8) — der Wortlaut aus dem Handbuch.
         hilfe={
           <>
@@ -1718,7 +1717,8 @@ export default function QuotesView() {
             reiter={
               <Segmente
                 name="Angebote zeigen"
-                werte={ANSICHTEN}
+                // A6: aus derselben Abfrage wie die Liste „Offen“.
+                werte={ANSICHTEN.map((a) => (a.wert === 'offen' && zahlen ? { ...a, anzahl: zahlen.offen } : a))}
                 wert={ansicht}
                 onChange={(neu) => {
                   vorDerSuche.current = null;
