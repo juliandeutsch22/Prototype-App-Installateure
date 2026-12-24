@@ -632,10 +632,10 @@ export default function Einkaufsliste({
           await tun(
             f.o.id,
             async () => ((await (f.o.artikelEinheit
-              ? teillieferung(f.o.id, menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
-              : teillieferung(f.o.id, menge, f.schein, ort)))
+              ? teillieferung(f.o.id, menge, f.o.menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
+              : teillieferung(f.o.id, menge, f.o.menge, f.schein, ort)))
               ? undefined
-              : 'Inzwischen von jemand anderem als geliefert gebucht oder storniert'),
+              : 'Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.'),
             w.art === 'teil'
               ? `${fmtMenge(menge)} × ${f.o.bezeichnung} geliefert — der Rest bleibt bestellt`
               : f.o.art === 'lager'

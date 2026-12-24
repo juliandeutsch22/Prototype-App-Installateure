@@ -175,6 +175,12 @@ export interface StatusWie {
    * ganze Menge — der Aufruf wie bisher.
    */
   menge?: number;
+  /**
+   * Mit `menge`: die angeforderte Menge, wie die Ansicht sie zeigt. Der Stand
+   * bleibt nach einer Teilabholung gleich; nur daran erkennt die Datenbank
+   * einen zweiten Versuch (Prüfung 24.12.2026).
+   */
+  erwartet?: number;
 }
 
 /**
@@ -201,6 +207,7 @@ export async function updateOrderStatus(
       ...(wie.ort ? { p_ort: wie.ort } : {}),
       ...(wie.herkunft ? { p_herkunft: wie.herkunft } : {}),
       ...(wie.menge != null ? { p_menge: wie.menge } : {}),
+      ...(wie.menge != null && wie.erwartet != null ? { p_erwartet: wie.erwartet } : {}),
     });
     if (error) throw new Error(error.message);
     return Number(data ?? 0) > 0 ? { art: 'geaendert' } : { art: 'veraltet' };

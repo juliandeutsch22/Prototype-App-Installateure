@@ -50,7 +50,7 @@ afterAll(() => clientEinreichen(null));
 describe('M4: Teillieferung mit Lieferschein', () => {
   it('6 von 10: 6 eingebucht und abholbereit, 4 bleiben bestellt — der Lieferschein steht an Zeile und Bewegung', async () => {
     const id = await bestellt(10);
-    expect(await teillieferung(id, 6, 'LS-4711')).toBe(true);
+    expect(await teillieferung(id, 6, 10, 'LS-4711')).toBe(true);
     expect(await bestand()).toBe(6);
     const { data } = await admin.from('material_orders')
       .select('quantity, status, bestellt_am, geliefert_am, lieferschein').eq('company_id', A).order('quantity');
@@ -64,7 +64,7 @@ describe('M4: Teillieferung mit Lieferschein', () => {
 
   it('mehr als bestellt wird abgewiesen — das geht über den Wareneingang', async () => {
     const id = await bestellt(2);
-    await expect(teillieferung(id, 3)).rejects.toThrow(/Bestellt sind 2/);
+    await expect(teillieferung(id, 3, 2)).rejects.toThrow(/Bestellt sind 2/);
   });
 
   it('der eigene Posten des Büros ebenso', async () => {
@@ -74,7 +74,7 @@ describe('M4: Teillieferung mit Lieferschein', () => {
     }).select('id').single();
     if (p.error) throw new Error(p.error.message);
     const vorher = await bestand();
-    expect(await teillieferung(p.data!.id, 5)).toBe(true);
+    expect(await teillieferung(p.data!.id, 5, 20)).toBe(true);
     expect(await bestand()).toBe(vorher + 5);
     const { data } = await admin.from('einkauf_posten').select('menge, geliefert_am').eq('company_id', A).order('menge');
     expect(data!.map((z) => [Number(z.menge), !!z.geliefert_am])).toEqual([[5, true], [15, false]]);

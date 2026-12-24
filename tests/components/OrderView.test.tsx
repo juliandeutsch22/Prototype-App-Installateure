@@ -1142,7 +1142,7 @@ describe('Ändern, Zurückziehen, Teil abgeholt (M5)', () => {
     await userEvent.type(feld, '6');
     expect(d.getByText(/Der Rest — 4 — bleibt/)).toBeInTheDocument();
     await userEvent.click(d.getByRole('button', { name: 'Abgeholt' }));
-    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', { von: 'Abholbereit', menge: 6 }));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', { von: 'Abholbereit', menge: 6, erwartet: 10 }));
   });
 });
 

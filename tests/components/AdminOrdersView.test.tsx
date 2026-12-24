@@ -1030,7 +1030,7 @@ describe('Teilmengen (M5)', () => {
     expect(within(dialog).getByText(/Der Rest — 4 — geht auf die Einkaufsliste/)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText('Großhändler'), 'gh1');
     await userEvent.click(handlung({ name: 'Aus dem Lager' }, dialog));
-    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 6, 'einkauf', 'gh1'));
+    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 6, 'einkauf', 'gh1', 10));
   });
 
   it('auch ohne Abweisung aus dem Fenster der Anforderung — der Rest bleibt offen, wenn gewählt', async () => {
@@ -1046,7 +1046,7 @@ describe('Teilmengen (M5)', () => {
     await userEvent.type(within(dialog).getByLabelText('Aus dem Lager'), '3');
     await userEvent.selectOptions(within(dialog).getByLabelText('Der Rest'), 'offen');
     await userEvent.click(handlung({ name: 'Aus dem Lager' }, dialog));
-    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 3, 'offen', null));
+    await waitFor(() => expect(ausLagerTeil).toHaveBeenCalledWith('o1', 'Offen', 3, 'offen', null, 10));
   });
 
   it('„Abgeholt“ mit weniger: nur dieser Teil wird gebucht', async () => {
@@ -1062,7 +1062,7 @@ describe('Teilmengen (M5)', () => {
     await userEvent.type(feld, '6');
     expect(within(dialog).getByText(/×6 wird als erledigt gebucht/)).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
-    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', expect.objectContaining({ von: 'Abholbereit', menge: 6 })));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', expect.objectContaining({ von: 'Abholbereit', menge: 6, erwartet: 10 })));
   });
 
   it('Gleichbleiben: die ganze Menge abgeholt — der Aufruf wie bisher, ohne Menge', async () => {

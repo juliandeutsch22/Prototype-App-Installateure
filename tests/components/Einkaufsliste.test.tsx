@@ -242,7 +242,7 @@ describe('Einkaufsliste — bestellt und geliefert', () => {
     zeige([anf({ id: 'a', bestelltAm: jetzt }), anf({ id: 'b', bestelltAm: jetzt })]);
     const knoepfe = await screen.findAllByRole('button', { name: 'Geliefert …' });
     await liefern(knoepfe[0]);
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 2, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 2, 2, '', undefined));
     await userEvent.click(screen.getByRole('button', { name: 'Alles geliefert …' }));
     const d = within(await screen.findByRole('dialog', { name: 'Alles geliefert?' }));
     await userEvent.type(d.getByLabelText('Lieferschein-Nr. (freiwillig)'), 'LS-1');
@@ -317,7 +317,7 @@ describe('Einkaufsliste — kein Erfolg für einen veralteten Stand (R7-M3)', ()
     teilLieferung.mockResolvedValueOnce(false);
     zeige([anf({ id: 'a', bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
-    expect(await screen.findByText('Inzwischen von jemand anderem als geliefert gebucht oder storniert')).toBeInTheDocument();
+    expect(await screen.findByText('Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.')).toBeInTheDocument();
     expect(screen.queryByText(/ist da — abholbereit/)).not.toBeInTheDocument();
   });
 
@@ -422,7 +422,7 @@ describe('Einkaufsliste — eigenes Material des Büros', () => {
     zeige([], undefined, [posten({ id: 'p1', bestelltAm: Date.now() as never, notiz: 'Regal 3' })]);
     expect(await screen.findByText(/fürs Lager · Regal 3/)).toBeInTheDocument();
     await liefern(screen.getByRole('button', { name: 'Geliefert …' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 10, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 10, 10, '', undefined));
     expect(await screen.findByText(/ist da — im Lager/)).toBeInTheDocument();
   });
 });
@@ -435,7 +435,7 @@ describe('Einkaufsliste — Storno und Teillieferung (M4)', () => {
   it('Teillieferung: 6 von 10 mit Lieferschein-Nr. — der Rest bleibt bestellt', async () => {
     zeige([anf({ id: 'a', quantity: 10, bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }), '6', 'LS-4711');
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 6, 'LS-4711', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('a', 6, 10, 'LS-4711', undefined));
     expect(await screen.findByText(/geliefert — der Rest bleibt bestellt/)).toBeInTheDocument();
   });
 
@@ -629,7 +629,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await userEvent.clear(d.getByLabelText('Ins Lager in Stk'));
     await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '20');
     await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 2, '', undefined, 20));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 2, 2, '', undefined, 20));
   });
 
   it('„Alles geliefert“ fragt die Stück je abweichendem Posten', async () => {
@@ -651,12 +651,12 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
     await userEvent.type(await d.findByLabelText('Ins Lager in Stk'), '30');
     await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p2', 3, '', undefined, 30));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p2', 3, 3, '', undefined, 30));
   });
 
   it('Gleichbleiben: derselbe Posten in der Einheit des Artikels bucht ohne Frage', async () => {
     zeige([], undefined, [posten({ id: 'p3', menge: 4, einheit: 'Stk', bestelltAm: Date.now() as never })]);
     await liefern(await screen.findByRole('button', { name: 'Geliefert …' }));
-    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, '', undefined));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p3', 4, 4, '', undefined));
   });
 });

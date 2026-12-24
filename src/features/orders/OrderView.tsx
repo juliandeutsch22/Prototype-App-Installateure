@@ -1085,7 +1085,7 @@ export default function OrderView() {
               const r = await updateOrderStatus(toPickUp.id, 'Erledigt', {
                 von: toPickUp.status,
                 ...(herkunftFragen(toPickUp) ? { herkunft } : {}),
-                ...(teil.art === 'teil' ? { menge: teil.menge } : {}),
+                ...(teil.art === 'teil' ? { menge: teil.menge, erwartet: toPickUp.quantity } : {}),
               });
               if (r.art === 'geaendert') {
                 toast.success(teil.art === 'teil'
