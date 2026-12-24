@@ -52,12 +52,32 @@ geöffnete Kopie alles trug, was im Fall steht.
 geschlossenen Gespräch steht der Text unter „Nicht gesendet“ und lässt sich
 kopieren oder verwerfen.
 
+## Nachschlag
+
+Zwei der eigenen Beobachtungen, beide mit roter Prüfung bestätigt und behoben.
+
+**Baustelle oder Tag im Entwurf gewechselt, die Zeiten laden nicht.** Rot:
+sieben Fälle in `WorkSheetView.test.tsx` („keine Stunden vom alten“). Behoben:
+gebuchte Zeiten gehen mit dem Wechsel sofort vom Schein, auch solange die neuen
+noch laden. Eine Zeile aus dem gespeicherten Entwurf, zu der keine Buchung
+bekannt ist, kann getippt oder eine alte Buchung sein: sie steht unter „Nicht
+auf diesem Schein“ und kommt nur mit „Übernehmen“ mit. Das gilt auch, wenn die
+neuen Zeiten laden; bisher verschwand sie dann, oder sie reiste still mit. Laden
+die neuen Zeiten nicht, sagt die Seite das, und vor der Unterschrift steht „Ohne
+Stunden“. Zurück auf dem alten Tag stehen seine Zeiten wieder da. Bleibt gleich:
+eine beim Bearbeiten getippte Zeile geht mit und trägt den neuen Tag.
+
+**„Erneut versuchen“ im Gespräch leerte das Eingabefeld.** Rot: zwei Fälle in
+`Nachrichten.test.tsx`. Behoben: Text und Anhänge bleiben, geleert wird nur beim
+Wechsel des Gesprächs. Bleibt gleich: ein hochgeladener Anhang, der nicht zu
+holen war, bekommt dabei einen zweiten Anlauf.
+
 ## Prüfungen
 
-- Grün: 498 Unit- und Komponentenfälle (eigene Dateien samt Wächtern), `tsc`,
+- Grün am Endstand: 517 Unit- und Komponentenfälle (eigene Dateien samt Wächtern), `tsc`,
   `eslint` auf die geänderten Dateien, die Klärfach- und Sender-Prüfungen am
   Prüfstapel 2 (20 und 14 Fälle).
-- Größe: 259 Bausteine, vorher wie nachher.
+- Größe: 259 Bausteine, vorher wie nachher (gemessen vor dem Nachschlag; er bringt keine neue Datei).
 - Nicht gelaufen: Durchklick, Linklauf, WebKit, Edge Functions.
 
 ## Sätze für das Handbuch
@@ -72,6 +92,10 @@ kopieren oder verwerfen.
   gemeldet, stehen beide Stände da, jeder mit seiner Unterschrift.“
 - Fotos: „Ist der Dateispeicher gestört oder die Anmeldung abgelaufen, wartet
   ein Foto auf dem Gerät, bis es wieder geht.“
+- Baustelle oder Tag ändern: „Stellst du einen Entwurf auf eine andere Baustelle
+  oder einen anderen Tag, bleiben die gebuchten Stunden beim alten. Zeilen, bei
+  denen das nicht klar ist, stehen unter ‚Nicht auf diesem Schein‘ und lassen
+  sich übernehmen.“
 - Abgelehnte Nachricht (Zeile 923 sagt noch „im Eingabefeld des Gesprächs“):
   „Der Text steht wieder im Gespräch. Ist das Gespräch geschlossen, steht er
   dort unter ‚Nicht gesendet‘ und lässt sich kopieren.“
@@ -98,15 +122,7 @@ Klärfach und Text einer abgelehnten Nachricht gehen nicht mehr verloren
 - **Ein Foto, das der Speicher dauerhaft mit einer Störung beantwortet, hält
   das Fach auf** (fachlich): dieselbe Regel wie bei Buchungen — lieber warten
   als verwerfen.
-
-## Beobachtet, nicht gebaut
-
-- Eine noch nicht aktualisierte App, deren Konto zwei offene Fälle desselben
-  Scheins hat, findet beim Wiederaufnehmen keinen davon und öffnet den Stand
-  vom Server. Verloren geht nichts, die Fälle bleiben offen (gelesen, nicht
-  nachgestellt).
-- Wechselt jemand in einem gespeicherten Entwurf Baustelle oder Tag und lassen
-  sich die Zeiten gerade nicht laden, stehen die Zeiten des alten Tages weiter
-  im Schein (gelesen, nicht nachgestellt; bestand schon vorher).
-- „Erneut versuchen“ im Gespräch leert einen schon zurückgeholten Text
-  (gelesen, nicht nachgestellt).
+- **Eine noch nicht aktualisierte App findet von zwei offenen Fällen desselben
+  Scheins keinen** (alte Fassung): beim Wiederaufnehmen öffnet sie den Stand vom
+  Server. Verloren geht nichts, beide Fälle bleiben im Klärfach; nach dem
+  Aktualisieren öffnet sich der angetippte (gelesen, nicht nachgestellt).
