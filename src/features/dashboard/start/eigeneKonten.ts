@@ -1,5 +1,5 @@
 import type { AppUser, Company, UrlaubsanspruchAnpassung, Vacation } from '@/types';
-import { listOwnVacations } from '@/lib/db/vacations';
+import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
 import { listAnpassungen } from '@/lib/db/urlaubsanspruch';
 import { zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import {
@@ -41,7 +41,8 @@ export async function eigenerResturlaub(
   company: Company | null | undefined,
 ): Promise<{ rest: number; anspruch: number }> {
   const [eigene, anpassungen] = await Promise.all([
-    listOwnVacations(companyId, profil.uid, 500),
+    listOwnVacations(companyId, profil.uid, 500)
+      .then((l) => mitGebuchtenTeilen(l, profil.uid, uebertragsRegel(company))),
     listAnpassungen(companyId, profil.uid),
   ]);
   return resturlaubAus(eigene, profil, company, anpassungen);
@@ -52,14 +53,15 @@ export function resturlaubAus(
   profil: AppUser,
   company: Company | null | undefined,
   anpassungen: readonly UrlaubsanspruchAnpassung[] = [],
+  heute: string = todayStr(),
 ): { rest: number; anspruch: number } {
   const halbeTage = dezemberHalbtage(company);
   const regel = uebertragsRegel(company);
-  const jahr = urlaubsJahrVon(todayStr(), regel.jahresbeginn);
+  const jahr = urlaubsJahrVon(heute, regel.jahresbeginn);
   const posten = eigene
     // Zeitausgleich geht vom Zeitguthaben ab, nicht vom Urlaub.
     .filter((v) => v.status === 'Genehmigt' && v.art !== 'Zeitausgleich')
-    .flatMap((v) => antragNachUrlaubsjahr(v, profil, halbeTage, regel.jahresbeginn));
-  const stand = urlaubsStand(profil, jahr, posten, regel, anpassungen);
+    .flatMap((v) => antragNachUrlaubsjahr(v, profil, halbeTage, regel.jahresbeginn, regel.stichtag));
+  const stand = urlaubsStand(profil, jahr, posten, regel, anpassungen, heute);
   return { rest: stand.rest, anspruch: stand.anspruch };
 }

@@ -154,6 +154,7 @@ export default function Datenauskunft({
         open={probe !== null}
         title={probe?.ganz ? `${probe.person} ganz löschen?` : `Daten von ${probe?.person ?? ''} löschen?`}
         confirmLabel="Jetzt löschen"
+        gesperrt={!!probe?.vorher?.length}
         onCancel={() => setProbe(null)}
         onConfirm={async () => {
           const bericht = await personLoeschen(art, id, false);
@@ -168,6 +169,21 @@ export default function Datenauskunft({
               <p>Keine Belege — der Kunde und seine Wartungen werden ganz gelöscht.</p>
             ) : (
               <>
+                {!!probe.vorher?.length && (
+                  <Hinweiszeile stufe="warn">
+                    <p>
+                      <b>Zuerst entscheiden.</b> Zu diesen Anträgen ist ein Nachweis hochgeladen. Er wird erst
+                      entfernt, wenn unter „Urlaub“ über den Antrag entschieden ist.
+                    </p>
+                    <ul className="list-disc pl-5">
+                      {probe.vorher.map((v) => (
+                        <li key={`${v.von}-${v.bis}`}>
+                          {v.was}: {v.von === v.bis ? datumAT(v.von) : `${datumAT(v.von)} – ${datumAT(v.bis)}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </Hinweiszeile>
+                )}
                 <div>
                   <p className="font-semibold">Wird gelöscht</p>
                   {sofort.length === 0 ? (
