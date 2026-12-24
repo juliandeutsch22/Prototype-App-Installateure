@@ -628,6 +628,8 @@
     steht sie ab 760 px, wo es die Insel nicht mehr gibt (vorher 640).
   */
   .neue-fassung { position: fixed; left: 0.5rem; right: 0.5rem; bottom: max(var(--reiter-hoehe, 0px) + 0.5rem, var(--sicher-unten) + 0.5rem); z-index: 30; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+  /* Am Handy liegt der Hinweis über dem Seitenende: die letzten Zeilen ließen sich nicht darunter hervorrollen. */
+  @media (max-width: 759px) { body:has(.neue-fassung) .inhalt::after { content: ''; display: block; height: 6rem; } }
   @media (min-width: 760px) { .neue-fassung { left: auto; right: 1rem; bottom: 1rem; max-width: 24rem; border-color: var(--border); border-radius: var(--radius-lg); } }
 
   /* ── Blatt „Mehr“ und Profil ─────────────────────────────────────────── */

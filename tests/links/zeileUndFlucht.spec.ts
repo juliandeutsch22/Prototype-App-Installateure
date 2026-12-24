@@ -133,8 +133,10 @@ test('D2-A6: auch im Auftragseingang (`beleg-angaben`): die Angabe neben dem Kun
 });
 
 test('D2-A14: unter der letzten Zeile einer Akte keine Linie; dazwischen bleibt sie, die Höhe auch', async ({ page }) => {
-  await oeffnen(page, '/customers/k1', 1440);
-  const linien = await page.locator('.akten-belege').first().evaluate((ul) => [...ul.querySelectorAll('.akten-belegzeile')].map((z) => {
+  await oeffnen(page, '/admin-projects/p1', 1440);
+  // Die Rechnungen der Baustelle: unter ihnen steht nichts mehr (in der Kundenakte folgen auf „Offen“ die Wartungen).
+  const liste = page.locator('#b-rechnungen .akten-belege');
+  const linien = await liste.evaluate((ul) => [...ul.querySelectorAll('.akten-belegzeile')].map((z) => {
     const s = getComputedStyle(z);
     return { farbe: s.borderBottomColor, breite: s.borderBottomWidth };
   }));
@@ -142,7 +144,7 @@ test('D2-A14: unter der letzten Zeile einer Akte keine Linie; dazwischen bleibt 
   expect(linien[linien.length - 1]).toEqual({ farbe: 'rgba(0, 0, 0, 0)', breite: '1px' });
   for (const l of linien.slice(0, -1)) expect(l.farbe).not.toBe('rgba(0, 0, 0, 0)');
   // Folgt etwas unter der Liste („Weitere … laden“), trennt die Linie.
-  const mitFolge = await page.locator('.akten-belege').first().evaluate((ul) => { ul.after(document.createElement('p')); return getComputedStyle(ul.querySelector('li:last-child > .akten-belegzeile')!).borderBottomColor; });
+  const mitFolge = await liste.evaluate((ul) => { ul.after(document.createElement('p')); return getComputedStyle(ul.querySelector('li:last-child > .akten-belegzeile')!).borderBottomColor; });
   expect(mitFolge).not.toBe('rgba(0, 0, 0, 0)');
 });
 
