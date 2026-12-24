@@ -22,7 +22,7 @@ import { attribut, elemente, ort, tagName, tsxDateien } from './bedienregelnQuel
 
 export const GRENZE = 160;
 
-const FENSTER = new Set(['BottomSheet', 'ConfirmDialog', 'AktenBearbeiten', 'NeuFormular']);
+const FENSTER = new Set(['BottomSheet', 'ConfirmDialog', 'AktenBearbeiten', 'FormularFenster', 'NeuFormular']);
 
 /** Dateien, deren Hinweise nur in einem Fenster stehen — oder die etwas zeigen, das man nicht wegklappen darf. */
 const IM_FENSTER: Record<string, string> = {
