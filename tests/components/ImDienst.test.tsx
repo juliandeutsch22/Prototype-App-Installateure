@@ -47,8 +47,8 @@ describe('Heute im Dienst (F11)', () => {
     expect(await screen.findByText('Heute im Dienst (3)')).toBeInTheDocument();
     const zeilen = screen.getAllByRole('listitem');
     // Nach Namen geordnet: Anna, Max, Otto.
-    expect(zeilen[0]).toHaveTextContent(/Anna Arbeit.*seit 07:30 · PR-7 · Pause seit 10:00.*2:30.*Pause/);
-    expect(zeilen[1]).toHaveTextContent(/Max Monteur.*seit 07:00 · PR-14.*3:30.*läuft/);
+    expect(zeilen[0]).toHaveTextContent(/Anna Arbeit.*seit 07:30 · PR-7.*2:30.*Pause seit 10:00/);
+    expect(zeilen[1]).toHaveTextContent(/Max Monteur.*seit 07:00 · PR-14.*3:30.*Läuft/);
     expect(zeilen[2]).toHaveTextContent(/Otto Oft.*seit 14\.11\.2026, 15:00 · ohne Baustelle.*„Stopp“ vergessen/);
     fireEvent.click(within(zeilen[1]).getByRole('button', { name: /Max Monteur – Person öffnen/ }));
     expect(person).toHaveBeenCalledWith('u1');

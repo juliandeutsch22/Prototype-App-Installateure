@@ -108,6 +108,12 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
    * Er gehört nicht zum Wert und steht deshalb auch nicht im Namen des Felds.
    */
   vorsatz?: string;
+  /**
+   * Ein kurzer Zusatz unter dem Feld („im Betrieb seit“). In der Beschriftung
+   * brach er bei zwei Feldern nebeneinander um, und das eine Feld stand tiefer
+   * als das andere (D4-A7).
+   */
+  hint?: string;
 }
 
 /**
@@ -118,7 +124,7 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * bleibt, der Text daneben ist immer deutsch — `zeitfeldDeutsch`). Für die
  * Vorlesehilfe ist die Zeile ausgeblendet: sie liest den Wert im Feld.
  */
-export function InputField({ label, id, pflicht, tastatur, vorsatz, className = '', ...rest }: InputFieldProps) {
+export function InputField({ label, id, pflicht, tastatur, vorsatz, hint, className = '', ...rest }: InputFieldProps) {
   const zeitfeld = istZeitfeld(rest.type);
   // Auch ohne `value` (ungesteuertes Feld) folgt die Zeile der Eingabe.
   const [eigenerWert, setEigenerWert] = useState(String(rest.defaultValue ?? ''));
@@ -128,6 +134,7 @@ export function InputField({ label, id, pflicht, tastatur, vorsatz, className = 
     <input
       id={id}
       aria-required={pflicht || undefined}
+      aria-describedby={hint ? `${id}-hint` : undefined}
       className={`${fieldBase} ${vorsatz ? 'flex-1 rounded-l-none' : ''} ${className}`}
       {...(tastatur && TASTATUR[tastatur])}
       {...rest}
@@ -146,6 +153,7 @@ export function InputField({ label, id, pflicht, tastatur, vorsatz, className = 
         </div>
       ) : eingabe}
       {deutsch && <p className="feld-deutsch" aria-hidden="true">{deutsch}</p>}
+      {hint && <p id={`${id}-hint`} className="text-meta text-ink-muted">{hint}</p>}
     </div>
   );
 }

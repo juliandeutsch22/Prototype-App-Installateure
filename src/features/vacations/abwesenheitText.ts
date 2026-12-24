@@ -1,14 +1,11 @@
 import type { KrankmeldungErgebnis } from '@/lib/db/abwesenheiten';
+import { datumAT } from '@/lib/datum';
+import { tageZahl } from '@/lib/time';
 
 /** Datums- und Ergebnistexte der Abwesenheiten — von mehreren Ansichten geteilt. */
 
 export function fmtTag(iso: string): string {
-  if (!iso) return '—';
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  return datumAT(iso) || '—';
 }
 
 /** Ein ISO-Tag n Tage verschoben (Mittag in UTC — kein Sprung an der Zeitumstellung). */
@@ -57,6 +54,5 @@ export function ergebnisText(e: KrankmeldungErgebnis): string {
  * Zahl; mehr als zwei Nachkommastellen sagen aber niemandem etwas.
  */
 export function tageText(n: number): string {
-  const zahl = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 }).format(n);
-  return `${zahl.replace('-', '−')} ${Math.abs(n) === 1 ? 'Tag' : 'Tage'}`;
+  return `${tageZahl(n).replace('-', '−')} ${Math.abs(n) === 1 ? 'Tag' : 'Tage'}`;
 }

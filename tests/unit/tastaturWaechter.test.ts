@@ -76,9 +76,6 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/FirmendatenView.tsx': 3,
   'src/features/settings/SettingsView.tsx': 4,
   'src/features/settings/TimerEinstellungen.tsx': 1,
-  'src/features/users/BenutzerakteView.tsx': 1,
-  'src/features/users/UrlaubsanspruchKarte.tsx': 1,
-  'src/features/vacations/FreistellungenBestaetigen.tsx': 1,
 };
 
 describe('Tastaturen der Felder (D1-A22)', () => {

@@ -10,6 +10,8 @@ import {
   listBetriebsurlaubeAb,
 } from '@/lib/db/abwesenheiten';
 import { localDateStr, tageZahl, todayStr } from '@/lib/time';
+import Angaben from '@/components/Angaben';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -47,6 +49,8 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
   const [liste, setListe] = useState<WithId<Betriebsurlaub>[]>([]);
   const [laden, setLaden] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Was beim Anlegen schiefging, steht im Formular: am Handy ist es ein Blatt, und eine Meldung auf der Seite läge dahinter. */
+  const [formFehler, setFormFehler] = useState<string | null>(null);
   const [stand, setStand] = useState(0);
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — die Runde lädt sie neu.
   const runde = useAktualisierungsRunde();
@@ -109,10 +113,10 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
   function pruefen(e: FormEvent) {
     e.preventDefault();
     if (bis < von) {
-      setFehler('Das Ende liegt vor dem Beginn.');
+      setFormFehler('Das Ende liegt vor dem Beginn.');
       return;
     }
-    setFehler(null);
+    setFormFehler(null);
     setFragen(true);
   }
 
@@ -132,7 +136,7 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
       setStand((n) => n + 1);
       onNeuOffen?.(false);
     } catch (err) {
-      setFehler(grundAus(err, 'Der Betriebsurlaub konnte nicht angelegt werden.'));
+      setFormFehler(grundAus(err, 'Der Betriebsurlaub konnte nicht angelegt werden.'));
     }
   }
 
@@ -266,9 +270,8 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
               )}
             </fieldset>
           </WeitereAngaben>
-          <div className="fuss-aktionen">
-            <Button type="submit">Betriebsurlaub anlegen</Button>
-          </div>
+          {formFehler && <ErrorState message={formFehler} />}
+          <Fensteraktionen fest about="Betriebsurlaub anlegen" haupt={<Button type="submit">Betriebsurlaub anlegen</Button>} />
         </form>
       </NeuFormular>
 
@@ -284,15 +287,17 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
                 key={b.id}
                 title={
                   <span>
-                    {b.bezeichnung}{' '}
+                    <span className="block md:inline">{b.bezeichnung}</span>{' '}
                     <span className="text-ink-muted">{zeitraumText(b.von, b.bis)}</span>
                   </span>
                 }
                 subtitle={
-                  [
-                    b.angelegtVonName ? `angelegt von ${b.angelegtVonName}` : null,
-                    b.ausgenommen?.length ? `arbeiten: ${b.ausgenommen.map(nameVon).join(', ')}` : null,
-                  ].filter(Boolean).join(' · ') || undefined
+                  (b.angelegtVonName || !!b.ausgenommen?.length) && (
+                    <Angaben teile={[
+                      b.angelegtVonName && `angelegt von ${b.angelegtVonName}`,
+                      !!b.ausgenommen?.length && `arbeiten: ${b.ausgenommen.map(nameVon).join(', ')}`,
+                    ]} />
+                  )
                 }
               >
                 <Marke>{b.urlaubAbbuchen ? 'vom Urlaub abgebucht' : 'nur Planungssperre'}</Marke>
@@ -307,7 +312,7 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
       <ConfirmDialog
         open={fragen}
         title="Betriebsurlaub anlegen?"
-        confirmLabel="Anlegen"
+        confirmLabel="Betriebsurlaub anlegen"
         confirmTone="primary"
         message={`${bezeichnung.trim() || 'Betriebsurlaub'}, ${zeitraumText(von, bis)}. ${
           abbuchen

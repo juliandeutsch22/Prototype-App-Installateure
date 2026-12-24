@@ -241,7 +241,7 @@ describe('Grenzfälle und Tooltip', () => {
 
   it('der Tooltip nennt Tag, Zeiten, Stunden, Soll und den Fall — die Art als Wort', () => {
     const [, di, mi, , , sa] = tagesauswertung({ user, eintraege, tage, fehlend: [], halbeTage: false, heute: '2026-10-14', grenzen: [fall] });
-    expect(tippText(di)).toBe('Di 06.10. · 07:00–11:30, 12:00–15:30 · 8:00 Std. · Soll 8:00 · 8:00 Std. am 06.10. — höchstens 7 Std.');
+    expect(tippText(di)).toBe('Di 06.10. · 07:00–11:30, 12:00–15:30 · 8:00 Std · Soll 8:00 · 8:00 Std. am 06.10. — höchstens 7 Std.');
     expect(tippText(mi)).toBe('Mi 07.10. · Krank · Soll 8:00');
     expect(tippText(sa)).toBe('Sa 10.10. · frei');
   });

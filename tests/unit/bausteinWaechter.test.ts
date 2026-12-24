@@ -26,7 +26,6 @@ const soll = (l: Liste) => Object.keys(l).sort();
 const TABELLE = /<table\b(?![^>]*className="tabelle[\s"])[^>]*>/g;
 const TABELLEN: Liste = {
   'src/features/assignments/WochenRaster.tsx ×2': GEWOLLT('Planungsraster mit eigener Klasse, Köpfe 13 px (E97: dichte Raster)'),
-  'src/features/accounting/ProjectSummary.tsx ×1': OFFEN(19, 'V-8'),
   'src/features/invoices/InvoicesView.tsx ×1': GEWOLLT('Positionen einer Rechnung: Eingabefelder in den Zellen, bis 1.199 px gestapelt; Kopf und Beträge in der Rolle, das Polster von `.tabelle` verschöbe die Felder gegen den Kopf (G2)'),
   'src/features/settings/SettingsView.tsx ×1': OFFEN(20, 'V-8: Beispielrechnung'),
 };

@@ -65,7 +65,16 @@ const FAELLE: Fall[] = [
   // Beim Bau gefunden, nicht in der Liste des Plans:
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt', ausnahme: { 390: 'Paket 18: Fenster der Wartung' } },
   { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen' },
-  { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390, ausnahme: { 390: 'Paket 19: Urlaub und Sonderurlaub' } },
+  { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390 },
+  { fenster: 'Sonderurlaub: Arztbesuch melden', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: async (page) => {
+    await page.getByRole('button', { name: 'Antrag stellen', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Art', { exact: true }).selectOption('arztbesuch');
+  }, haupt: 'Arztbesuch melden', nur: 390 },
+  { fenster: 'Betriebsurlaub anlegen', pfad: '/vacations', weg: async (page) => {
+    await page.getByRole('tab', { name: 'Betriebsurlaub', exact: true }).click();
+    await page.getByRole('button', { name: 'Betriebsurlaub anlegen', exact: true }).click();
+  }, haupt: 'Betriebsurlaub anlegen', nur: 390 },
+  { fenster: 'Neuen Benutzer anlegen', pfad: '/user-mgmt', weg: 'haupt', haupt: 'Benutzer anlegen', nur: 390 },
 ];
 
 const ruhig = async (page: Page) => {

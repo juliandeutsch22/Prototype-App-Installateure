@@ -88,7 +88,8 @@ describe('Die Bestätigungskarte nennt die Überschneidung', () => {
   it('Gegenprobe: Arbeit daneben ist kein Hinweis', async () => {
     tag = [{ id: 'e1', date: '2026-11-12', status: 'Anwesend', startTime: '07:00', endTime: '11:30' }];
     zeige();
-    expect(await screen.findByText('Max Mustermann · 12.11.2026, 12:00–16:00', { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText('Max Mustermann', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toHaveTextContent('Max Mustermann 12.11.2026, 12:00–16:00');
     await vi.waitFor(() => expect(eintraegeUmDenTag).toHaveBeenCalled());
     expect(screen.queryByText(/Zur selben Zeit gebucht/)).toBeNull();
   });

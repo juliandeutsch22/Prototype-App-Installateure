@@ -152,6 +152,16 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(modul('wartendeZeiten')).toMatch(/export const mitWartenden = \(server/);
   });
 
+  it('die gebuchten Teile eines Urlaubs reichen die Liste durch (als NOOP stürzten Urlaubsseite und Startseite ab)', () => {
+    expect(modul('vacations')).toContain('export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);');
+    expect(modul('vacations')).not.toContain('export const mitGebuchtenTeilen = NOOP');
+  });
+
+  it('die gebuchten Teile eines Urlaubs reichen die Liste durch (als NOOP stürzten Urlaubsseite und Startseite ab)', () => {
+    expect(modul('vacations')).toContain('export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);');
+    expect(modul('vacations')).not.toContain('export const mitGebuchtenTeilen = NOOP');
+  });
+
   it('jeder Aufruf wird gezählt — für die Leistungsprüfung (L11)', () => {
     expect(modul('customers')).toContain("const A = <T,>(v: T) => (ZAEHLEN('abfrage'), Promise.resolve(v));");
     expect(modul('customers')).toContain("ZAEHLEN('abo');");

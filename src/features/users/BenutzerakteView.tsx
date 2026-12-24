@@ -7,11 +7,11 @@ import { getUserByUid, updateUserProfile } from '@/lib/db/users';
 import { generatePassword, resendPasswordReset } from '@/lib/auth/provisionUser';
 import { passwortVergeben } from '@/lib/auth/sitzung';
 import { istBenutzerkonto, kontoAnzeige } from '@shared/benutzername';
-import { canManageAdmins, fuehrtZeitkonto, isTopLevel } from '@/lib/permissions';
+import { canManageAdmins, einplanbar, fuehrtZeitkonto, isTopLevel } from '@/lib/permissions';
 import { ROLES, type AppUser, type Role } from '@/types';
 import Card from '@/components/Card';
 import Speicherleiste from '@/components/Speicherleiste';
-import AktenBereiche, { AktenAngaben, AktenVerweis } from '@/components/AktenBereiche';
+import AktenBereiche, { AktenAngaben } from '@/components/AktenBereiche';
 import AktenBearbeiten from '@/components/AktenBearbeiten';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
@@ -31,14 +31,16 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import {
   alsEntwurf, alsProfil, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
   mitRechnungsFreigabe, mitZeitkontoWahl,
-  urlaubsfeldName, WEEKDAYS, zahlOderNull, zahlOderVorgabe,
+  urlaubsfeldName, zahlOderNull, zahlOderVorgabe,
   type BenutzerEntwurf,
 } from './benutzerEntwurf';
 import EinstufungFelder from './EinstufungFelder';
-import GeburtsdatumKarte from './GeburtsdatumKarte';
+import GeburtsdatumZeile from './GeburtsdatumZeile';
+import NochZuTun from './NochZuTun';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
-import { todayStr, uebertragsRegel } from '@/lib/time';
+import { fmtStunden, tageZahl, todayStr, uebertragsRegel } from '@/lib/time';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { einstufungText, lehrzeitEnde } from '@/lib/einstufung';
 import Datenauskunft from '@/features/recht/Datenauskunft';
 import { zeigtAuskunft } from '@/features/recht/auskunftDatei';
@@ -76,12 +78,6 @@ const LAEDT = { zustand: 'laedt' } as const;
 
 const fmtDatum = (iso?: string | null) =>
   datumAT(iso);
-
-const tageText = (tage: number[]) =>
-  WEEKDAYS.filter((d) => tage.includes(d.value)).map((d) => d.label).join(', ');
-
-/** Eine Zahl mit Komma, wie überall in der Oberfläche — „5,96“, nicht „5.96“ (Runde 5, G7). */
-const mitKomma = (n: number) => String(n).replace('.', ',');
 
 export default function BenutzerakteView() {
   const { uid } = useParams<{ uid: string }>();
@@ -289,7 +285,16 @@ export default function BenutzerakteView() {
 
   const eigenesKonto = p.uid === user.uid;
 
-  const stammdaten = <Card title="Beschäftigung" id="akte-stammdaten"><StammdatenLesen p={p} teil="profil" />
+  // Wer die Akte ändern darf, pflegt auch das Geburtsdatum; im Support nie.
+  const mitGeburtsdatum = darfAendern && !einblick;
+  const stammdaten = <Card title="Beschäftigung" id="akte-stammdaten"
+    hint={mitGeburtsdatum ? 'Das Geburtsdatum dient nur den Schutzregeln für Jugendliche unter 18 (KJBG): Die Mitarbeiterübersicht prüft damit Tages- und Wochenarbeitszeit, Ruhezeit, Nachtruhe und Wochenfreizeit. Sehen können es die Person selbst sowie Büro und Leitung. Bei einer Löschung nach DSGVO wird es entfernt.' : undefined}>
+    <StammdatenLesen p={p} teil="profil" />
+    {mitGeburtsdatum && (
+      <div id="akte-geburtsdatum" className="sprung-ziel">
+        <GeburtsdatumZeile companyId={user.companyId} uid={p.uid} onStand={setGeburtsdatumDerPerson} />
+      </div>
+    )}
     {!darfAendern && <p className="text-meta text-ink-muted">Ein Administrator lässt sich nur von einem Administrator ändern.</p>}
     {/* Wer was wann an den Stammdaten geändert hat (M01b) — Lohnstammdaten, nur für die Spitze; auf Klick. */}
     {companyId && verlaufSichtbar(user.role, 'benutzer', !!einblick) && <ObjektVerlauf companyId={companyId} objektart="benutzer" objektId={p.uid} />}
@@ -423,13 +428,6 @@ export default function BenutzerakteView() {
     </div>
   ) : null;
 
-  // Wer die Akte ändern darf, pflegt auch das Geburtsdatum; im Support nie.
-  const geburtsdatum = darfAendern && user && !einblick ? (
-    <div id="akte-geburtsdatum" className="sprung-ziel">
-      <GeburtsdatumKarte companyId={user.companyId} uid={p.uid} onStand={setGeburtsdatumDerPerson} alsAngabe />
-    </div>
-  ) : null;
-
   const auskunft = zeigtAuskunft(user?.role, !!einblick) ? (
     <div id="akte-datenschutz" className="sprung-ziel">
       <Datenauskunft
@@ -450,7 +448,7 @@ export default function BenutzerakteView() {
       {warnung}
       <AktenKopf zurueck="/user-mgmt" zurueckText="Zur Benutzerliste" title={p.name}
         meta={<span className="akten-identitaet"><Marke>{p.role}</Marke>
-          {p.active === false && <Zustand stand="storniert">deaktiviert</Zustand>}</span>}
+          {p.active === false && <Zustand stand="storniert">Deaktiviert</Zustand>}</span>}
         /*
           EINE HAUPTAKTION (U1): „Bearbeiten“, wer ändern darf; sonst das
           Gespräch. „Nachricht schreiben“ neben „Bearbeiten“ ist der Nebenweg —
@@ -465,18 +463,16 @@ export default function BenutzerakteView() {
         <Card title="Anmeldekonto"><StammdatenLesen p={p} teil="konto" /></Card>
         <Card title="Rolle und Freigaben"><StammdatenLesen p={p} teil="rechte" /></Card>
         {canAccess(user.role, '/accounting', company?.modules) && <Card title="Mitarbeiterübersicht">
-          <p className="text-meta text-ink-muted">Aktuelle Stunden, Urlaubssalden und Tagesbuchungen stehen in der Mitarbeiterübersicht.</p>
-          <Link to="/accounting" className="link akten-verweis">Mitarbeiterübersicht öffnen →</Link>
+          <Link to="/accounting" className="link-weiter akten-verweis">Mitarbeiterübersicht öffnen</Link>
         </Card>}
       </>} bereiche={[
         { id: 'profil', titel: 'Profil', sprungziele: ['akte-stammdaten', 'akte-geburtsdatum'], inhalt:
-          <div className="akten-spalte">{stammdaten}{geburtsdatum}
-            <Card title="Arbeitszeit und Urlaub" action={<AktenVerweis bereich="arbeitszeit">Alle Einstellungen</AktenVerweis>}>
-              <StammdatenLesen p={p} teil="arbeitsregel" />
-            </Card>
-            <Card title="Startwerte des Zeitkontos" hint="Das sind Einstellungen und Startwerte. Aktuelle Salden stehen in der Mitarbeiterübersicht.">
-              <StammdatenLesen p={p} teil="startwerte" />
-            </Card>
+          <div className="akten-spalte">
+            {darfAendern && !einblick && (
+              <NochZuTun person={p} zeitkonto={fuehrtZeitkonto(p)}
+                einteilbar={einplanbar(p, company) && canAccess(user.role, '/assignments', company?.modules)} />
+            )}
+            {stammdaten}
             {p.austritt && canAccess(user.role, '/accounting', company?.modules) && (
               <Card title="Nach dem Austritt" id="akte-austritt">
                 <AustrittFolgen uid={p.uid} tag={p.austritt} beenden urlaubsweg={urlaubsweg} />
@@ -484,11 +480,18 @@ export default function BenutzerakteView() {
             )}
           </div> },
         { id: 'arbeitszeit', titel: 'Arbeitszeit und Urlaub', sprungziele: ['akte-zeitkonto', 'akte-urlaub'], inhalt:
-          <div className="akten-spalte"><Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
-            hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
-            <StammdatenLesen p={p} teil="arbeitszeit" /></Card>
+          /*
+            JEDER WERT EINMAL (D4-T8, Paket 19): Wochenstunden, Arbeitstage und
+            Urlaubstage stehen nur im Blatt „ab einem Tag“ — dort sind sie die
+            geltende Angabe, und dort ändern sie sich. Bis dahin standen sie
+            zusätzlich im Profil und in den Einstellungen des Zeitkontos.
+          */
+          <div className="akten-spalte">
             <ArbeitszeitVerlaufKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'}
               darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} geburtsdatum={geburtsdatumDerPerson} />
+            <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
+              hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
+              <StammdatenLesen p={p} teil="zeitkonto" /></Card>
             {anspruch}</div> },
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:
           <div className="akten-spalte">{zugang}{auskunft}</div> }] : []),
@@ -610,9 +613,9 @@ export default function BenutzerakteView() {
               id="b-wiedereintritt" label="Wiedereintritt (erster Arbeitstag)" type="date" pflicht
               value={wiederTag} onChange={(e) => setWiederTag(e.target.value)}
             />
-            <ZahlFeld id="b-wieder-saldo" label="Start-Saldo (Stunden)" value={wiederSaldo} onChange={setWiederSaldo} />
+            <ZahlFeld id="b-wieder-saldo" label="Start-Saldo (Stunden)" negativ value={wiederSaldo} onChange={setWiederSaldo} />
             <InputField
-              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" inputMode="decimal" placeholder="leer = voller Anspruch"
+              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" tastatur="vorzeichen" placeholder="leer = voller Anspruch"
               value={wiederUrlaub} onChange={(e) => setWiederUrlaub(e.target.value)}
             />
             {wiederFehler && wiederTag && <p role="alert" className="text-meta text-danger">{wiederFehler}</p>}
@@ -624,7 +627,7 @@ export default function BenutzerakteView() {
 }
 
 /** Die Stammdaten für alle, die sie nicht ändern dürfen. */
-function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'arbeitszeit' | 'arbeitsregel' | 'startwerte' | 'rechte' | 'konto' }) {
+function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'zeitkonto' | 'rechte' | 'konto' }) {
   return <AktenAngaben>
     {teil === 'konto' && <>
       {istBenutzerkonto(p.email) ? (
@@ -637,16 +640,19 @@ function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'arbeitszei
       <Angabe wort="Einstufung">
         {p.einstufung ? (
           <span>
-            {einstufungText(p, todayStr())}
-            {p.einstufung === 'lehrling' && p.lehrbeginn && p.lehrzeitMonate
-              ? ` · Lehrbeginn ${fmtDatum(p.lehrbeginn)}, Lehrzeit bis ${fmtDatum(lehrzeitEnde(p.lehrbeginn, p.lehrzeitMonate))}`
-              : ''}
-            {p.einstufung === 'lehrling' && p.stundenInsBudget === false ? ' · Stunden nicht im Projekt-Budget' : ''}
+            <Angaben teile={[
+              einstufungText(p, todayStr()),
+              p.einstufung === 'lehrling' && p.stundenInsBudget === false && 'Stunden nicht im Projekt-Budget',
+            ]} />
           </span>
         ) : (
           <span className="text-ink-muted">nicht festgelegt — zählt wie Facharbeiter</span>
         )}
       </Angabe>
+      {p.einstufung === 'lehrling' && p.lehrbeginn && p.lehrzeitMonate && <>
+        <Angabe wort="Lehrbeginn">{fmtDatum(p.lehrbeginn)}</Angabe>
+        <Angabe wort="Lehrzeit bis">{fmtDatum(lehrzeitEnde(p.lehrbeginn, p.lehrzeitMonate))}</Angabe>
+      </>}
       <Angabe wort="Eintrittsdatum">{fmtDatum(p.eintritt ?? p.appStartDate)}</Angabe>
       {p.austritt && <Angabe wort="Austrittsdatum">{fmtDatum(p.austritt)}</Angabe>}
     </>}
@@ -669,35 +675,19 @@ function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'arbeitszei
       )}
       <Angabe wort="Zustand">
         {p.active === false
-          ? <Zustand stand="storniert">deaktiviert</Zustand>
-          : <Zustand stand="gut">aktiv</Zustand>}
+          ? <Zustand stand="storniert">Deaktiviert</Zustand>
+          : <Zustand stand="gut">Aktiv</Zustand>}
       </Angabe>
     </>}
-    {(teil === 'arbeitszeit' || teil === 'arbeitsregel') && <>
+    {teil === 'zeitkonto' && <>
       <Angabe wort="Zeitkonto">{fuehrtZeitkonto(p) ? 'wird geführt' : 'kein Zeitkonto'}</Angabe>
-      <Angabe wort="Wochenstunden">
-        {p.weeklyTargetHours != null ? <span>{mitKomma(p.weeklyTargetHours)}</span> : null}
-      </Angabe>
-      <Angabe wort="Urlaubstage pro Jahr">
-        {p.yearlyVacationDays != null ? <span>{mitKomma(p.yearlyVacationDays)}</span> : null}
-      </Angabe>
-      <Angabe wort="Arbeitstage">{tageText(p.workDays ?? [])}</Angabe>
-      {p.tagessoll && Object.keys(p.tagessoll).length > 0 && (
-        <Angabe wort="Tagessoll je Wochentag">
-          {WEEKDAYS.filter((d) => p.tagessoll?.[String(d.value)] != null)
-            .map((d) => `${d.label} ${String(p.tagessoll?.[String(d.value)]).replace('.', ',')} Std.`)
-            .join(' · ')}
-        </Angabe>
-      )}
-    </>}
-    {(teil === 'arbeitszeit' || teil === 'startwerte') && <>
       <Angabe wort="Saldo-Startdatum">{fmtDatum(p.appStartDate)}</Angabe>
       <Angabe wort="Start-Saldo (Stunden)">
-        {p.initialOvertime != null ? <span>{mitKomma(p.initialOvertime)}</span> : null}
+        {p.initialOvertime != null ? <Nummer>{fmtStunden(p.initialOvertime)}</Nummer> : null}
       </Angabe>
       <Angabe wort={urlaubsfeldName(p)}>
         {p.initialVacationDays != null ? (
-          <span>{mitKomma(p.initialVacationDays)}</span>
+          <Nummer>{tageZahl(p.initialVacationDays)}</Nummer>
         ) : (
           // Nicht „0": leer heisst hier voller Jahresanspruch, und der
           // Unterschied entscheidet über jeden Urlaubsantrag.
@@ -752,7 +742,7 @@ function StammdatenFormular({
           />
         ) : (
           <InputField
-            id="b-mail" label="E-Mail" value={entwurf.email} disabled
+            id="b-mail" label="E-Mail" type="email" value={entwurf.email} disabled
             title="Die E-Mail-Adresse ist das Anmeldekonto und kann hier nicht geändert werden."
             onChange={() => undefined}
           />
@@ -875,13 +865,13 @@ function StammdatenFormular({
         )}
         <FormGrid>
           <InputField
-            id="b-eintritt" label="Eintrittsdatum (im Betrieb seit)" type="date"
+            id="b-eintritt" label="Eintrittsdatum" hint="im Betrieb seit" type="date"
             value={entwurf.eintritt}
             max={entwurf.appStartDate || undefined}
             onChange={(e) => setze('eintritt', e.target.value)}
           />
           <InputField
-            id="b-start" label="Saldo-Startdatum (ab hier rechnet das Zeitkonto)" type="date"
+            id="b-start" label="Saldo-Startdatum" hint="ab hier rechnet das Zeitkonto" type="date"
             value={entwurf.appStartDate}
             onChange={(e) => setze('appStartDate', e.target.value)}
           />
@@ -891,7 +881,7 @@ function StammdatenFormular({
             einplanen. Das Konto bleibt aktiv, bis es jemand deaktiviert.
           */}
           <InputField
-            id="b-austritt" label="Austrittsdatum (letzter Arbeitstag)" type="date"
+            id="b-austritt" label="Austrittsdatum" hint="letzter Arbeitstag" type="date"
             value={entwurf.austritt}
             min={entwurf.appStartDate || entwurf.eintritt || undefined}
             onChange={(e) => setze('austritt', e.target.value)}

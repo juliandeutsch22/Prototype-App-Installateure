@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppUser } from '@/types';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import { Zustand } from '@/components/Badge';
 import { List, ListRow } from '@/components/ListRow';
@@ -71,7 +72,8 @@ export default function ImDienst({
 
   return (
     <Card
-      title={`Heute im Dienst${Array.isArray(stand) ? ` (${stand.length})` : ''}`}
+      title="Heute im Dienst"
+      anzahl={Array.isArray(stand) ? stand.length : null}
       hint="Wer gerade mit Start/Stopp einen Arbeitstag laufen hat — seit wann, auf welcher Baustelle, ob in der Pause, und die Arbeitszeit bisher. Das ist der Stand des Timers, noch keine Buchung: gebucht wird nach „Stopp“ und Prüfen. Ein Arbeitstag, der vor heute begann, steht mit seinem Datum da — meist ein vergessenes „Stopp“. Beenden kann ihn nur die Person selbst. Die Zeile öffnet die Person."
       buendig
     >
@@ -97,9 +99,10 @@ export default function ImDienst({
                 subtitle={
                   <>
                     <span className="block">
-                      {alt ? `seit ${datumAT(beginn.date)}, ${beginn.time}` : `seit ${beginn.time}`}
-                      {baustelle ? ` · ${baustelle}` : ' · ohne Baustelle'}
-                      {pause ? ` · Pause seit ${pause}` : ''}
+                      <Angaben teile={[
+                        <>seit {alt && `${datumAT(beginn.date)}, `}<Nummer>{beginn.time}</Nummer></>,
+                        baustelle || 'ohne Baustelle',
+                      ]} />
                     </span>
                     {alt && (
                       <span className="mt-1 block text-meta text-ink">Läuft seit einem früheren Tag — vermutlich „Stopp“ vergessen.</span>
@@ -108,7 +111,10 @@ export default function ImDienst({
                 }
                 wert={dauerText(d.arbeitMs, false)}
               >
-                {s.stand === 'pause' ? <Zustand stand="offen">Pause</Zustand> : <Zustand stand="laeuft">läuft</Zustand>}
+                {/* Seit wann die Pause läuft, steht am Zustand selbst — nicht ein zweites Mal in der Zeile. */}
+                {s.stand === 'pause'
+                  ? <Zustand stand="offen">{pause ? `Pause seit ${pause}` : 'Pause'}</Zustand>
+                  : <Zustand stand="laeuft">Läuft</Zustand>}
               </ListRow>
             );
           })}

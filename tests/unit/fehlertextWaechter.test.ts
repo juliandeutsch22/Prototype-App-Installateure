@@ -17,9 +17,6 @@ import { readFileSync } from 'node:fs';
 import { abweichungen, quelldateien, type Bleibt } from './sichtbareTexte';
 
 const HEUTE: Record<string, number> = {
-  'src/features/accounting/AccountingView.tsx': 2,
-  'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 2,
-  'src/features/accounting/useArbeitszeitGrenzen.ts': 1,
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 3,
   'src/features/assignments/AssignmentsView.tsx': 2,
   'src/features/assignments/useWochenDaten.ts': 1,
@@ -49,8 +46,6 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/SicherungView.tsx': 3,
   'src/features/settings/SupportzugangView.tsx': 3,
   'src/features/settings/ZweiFaktorKarte.tsx': 2,
-  'src/features/users/GeburtsdatumKarte.tsx': 1,
-  'src/features/users/UserMgmtView.tsx': 1,
   'src/features/worksheets/WorkSheetsListView.tsx': 3,
 };
 

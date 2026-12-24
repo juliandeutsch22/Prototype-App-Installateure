@@ -18,11 +18,6 @@ import { punktFunde, quelldateien, type Fund } from './punktQuelle';
 
 const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/components/BaustellenSuche.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/accounting/ImDienst.tsx': { join: 0, ketten: 1, paket: 19 },
-  'src/features/accounting/PersonFenster.tsx': { join: 1, ketten: 1, paket: 19 },
-  'src/features/accounting/ProjectSummary.tsx': { join: 0, ketten: 1, paket: 19 },
-  'src/features/accounting/tagesauswertung.ts': { join: 1, ketten: 0, paket: 19 },
-  'src/features/accounting/useArbeitszeitGrenzen.ts': { join: 1, ketten: 0, paket: 19 },
   'src/features/assignments/EinsatzFormular.tsx': { join: 2, ketten: 0, paket: 17 },
   'src/features/assignments/Einsatzplanung.tsx': { join: 0, ketten: 1, paket: 17 },
   'src/features/assignments/MonatsAnsicht.tsx': { join: 1, ketten: 1, paket: 17 },
@@ -70,14 +65,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/settings/SupportzugangView.tsx': { join: 1, ketten: 1, paket: 20 },
   'src/features/settings/ZeitfelderView.tsx': { join: 1, ketten: 0, paket: 20 },
   'src/features/termine/terminText.ts': { join: 1, ketten: 0, paket: 17 },
-  'src/features/users/ArbeitszeitVerlaufKarte.tsx': { join: 2, ketten: 1, paket: 19 },
-  'src/features/users/BenutzerakteView.tsx': { join: 1, ketten: 1, paket: 19 },
-  'src/features/users/KontoUmstellen.tsx': { join: 0, ketten: 1, paket: 19 },
-  'src/features/vacations/AntragFenster.tsx': { join: 2, ketten: 0, paket: 19 },
-  'src/features/vacations/BetriebsurlaubReiter.tsx': { join: 1, ketten: 0, paket: 19 },
-  'src/features/vacations/FreistellungenBestaetigen.tsx': { join: 0, ketten: 1, paket: 19 },
-  'src/features/vacations/Krankmeldungen.tsx': { join: 1, ketten: 0, paket: 19 },
-  'src/features/vacations/VacationsView.tsx': { join: 1, ketten: 0, paket: 19 },
   'src/features/verlauf/objektVerlaufText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/worksheets/NichtAngekommen.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 4, paket: 18 },
@@ -85,6 +72,7 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
 
 /** Bleibt auch nach Stufe C — die Regel selbst nimmt es aus, oder es ist kein Bildschirm. */
 const BLEIBT: Record<string, { join: number; ketten: number; grund: string }> = {
+  'src/features/accounting/tagesauswertung.ts': { join: 1, ketten: 0, grund: 'Name eines Tagesfelds für die Vorlesehilfe (`aria-label`) — eine Zeichenkette; der sichtbare Tipp steht mit `Angaben`' },
   'src/features/accounting/hoursPdf.ts': { join: 1, ketten: 0, grund: 'Stundennachweis als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/features/customers/KundenakteView.tsx': { join: 0, ketten: 1, grund: 'Belegzeile der Akte (E99, E-R3): links Datum und Nummer, rechts Betrag und Stand — zwei Spalten' },
   'src/features/invoices/Mahnen.tsx': { join: 0, ketten: 1, grund: 'Mahnlauf: die Zeile der Karte, die in halber Breite steht (E98, Punktregel 5)' },

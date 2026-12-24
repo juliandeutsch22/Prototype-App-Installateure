@@ -7,29 +7,17 @@ import {
   fmtMin,
   fmtDauer,
 } from '@/lib/time';
+import { tagKurz } from '@/lib/datum';
 import type { Project, TimeEntry } from '@/types';
 import { budgetArt } from '@/lib/einstufung';
 import Card from '@/components/Card';
+import { Nummer } from '@/components/Angaben';
 import { Warnung } from '@/components/Badge';
 import Zeitmarker from '@/features/time/Zeitmarker';
 import type { Nachtzeit } from '@/lib/lohnregeln';
 import Icon from '@/components/Icon';
 import { Masslinie } from '@/components/Planlinie';
 import { EmptyState, SkeletonList } from '@/components/States';
-
-/**
- * 'YYYY-MM-DD' -> 'Mo., 15.06.2026'. Vierstellig wie überall in der App
- * (TT.MM.JJJJ) — „25.09.26" war die einzige zweistellige Jahreszahl
- * (Prüflauf 25.09.2026, P4-10).
- */
-function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
 
 /**
  * EINE SCHREIBWEISE IN DER GANZEN KARTE: `HH:MM Std` (Prüflauf 25.09.2026,
@@ -227,7 +215,7 @@ export default function ProjectSummary({
                         (Launch-Check 25.09.2026: „187" statt „PR-187"). Auch
                         solange die Baustelle noch lädt, siehe
                         `angezeigteNummer`. */}
-                    <span className="block text-meta text-ink-muted">{nummer}</span>
+                    <span className="block text-meta text-ink-muted"><Nummer>{nummer}</Nummer></span>
                   </span>
                   <span className="flex items-center gap-2">
                     {/*
@@ -236,7 +224,7 @@ export default function ProjectSummary({
                       die ganze Baustelle, also zwei Zahlen, die nichts
                       miteinander zu tun haben.
                     */}
-                    <span className="text-fliess text-ink">{dauer(r.fachMin)}</span>
+                    <span className="text-fliess text-ink"><Nummer>{dauer(r.fachMin)}</Nummer></span>
                     {/*
                       NUR DIE AUSNAHME BEKOMMT EINE PILLE. „Über Budget" ist
                       eine — Helferstunden sind es nicht, sie sind auf vielen
@@ -248,12 +236,12 @@ export default function ProjectSummary({
                     {r.budget?.over && <Warnung stufe="dringend">über Budget</Warnung>}
                     {r.helperMin > 0 && (
                       <span className="text-meta text-ink-muted">
-                        +{dauer(r.helperMin)} Helfer
+                        <Nummer>+{dauer(r.helperMin)}</Nummer> Helfer
                       </span>
                     )}
                     {r.lehrlingMin > 0 && (
                       <span className="text-meta text-ink-muted">
-                        +{dauer(r.lehrlingMin)} nicht im Budget
+                        <Nummer>+{dauer(r.lehrlingMin)}</Nummer> nicht im Budget
                       </span>
                     )}
                     <Icon
@@ -266,9 +254,9 @@ export default function ProjectSummary({
 
                 {/*
                   DER BALKEN GEHÖRT DER GANZEN BAUSTELLE, nicht dem Monat.
-                  Deshalb steht die Gesamtzahl daneben — sonst läse man den
-                  Prozentwert gegen die Monatsstunden darüber und käme wieder
-                  auf eine Aussage, die nicht stimmt.
+                  Deshalb steht die Gesamtzeit an der Linie — sonst läse man
+                  den Prozentwert gegen die Monatsstunden darüber und käme
+                  wieder auf eine Aussage, die nicht stimmt.
 
                   Kein Balken ohne hinterlegtes Budget und keiner ohne die
                   Gesamtstunden: beides wäre eine Aussage, die gar nicht
@@ -276,23 +264,20 @@ export default function ProjectSummary({
                 */}
                 {r.budget && r.budget.pct !== null && r.gesamtFachMin !== null ? (
                   <>
-                    <p className="mt-2 text-meta text-ink-muted">
-                      <span>{dauer(r.fachMin)}</span> in {label} · gesamt{' '}
-                      <span className="font-semibold">{dauer(r.gesamtFachMin)}</span> von{' '}
-                      <span>{budgetDauer(r.project?.estimatedHours ?? 0)}</span>
-                    </p>
                     {/*
                       DIE MASSLINIE STATT DES BALKENS (Planlinie B2): die ganze
                       Baustelle gegen ihr Budget, mit Endmarken; was darüber
                       geht, läuft rot über die Soll-Marke hinaus. Die Zahlen
-                      stehen daran — der Anteil unter dem Anfang, das Budget
-                      über der Marke, der Überhang rechts.
+                      stehen daran — Gesamtzeit und Anteil unter dem Anfang,
+                      das Budget über der Marke, der Überhang rechts. Der Satz
+                      darüber sagte dasselbe noch einmal (D4-T11, D4-P10); der
+                      Monat steht rechts oben, seinen Namen trägt der Titel.
                     */}
                     <div className="ps-masslinie">
                       <Masslinie
                         ist={r.gesamtFachMin}
                         soll={Math.round((r.project?.estimatedHours ?? 0) * 60)}
-                        istText={`${r.budget.pct} %`}
+                        istText={<>gesamt {dauer(r.gesamtFachMin)}<span className="angaben-abstand"> </span><span>{r.budget.pct} %</span></>}
                         sollText={`Budget ${budgetDauer(r.project?.estimatedHours ?? 0)}`}
                         ueberText={`+${dauer(r.gesamtFachMin - Math.round((r.project?.estimatedHours ?? 0) * 60))}`}
                         name={`${dauer(r.gesamtFachMin)} von ${budgetDauer(r.project?.estimatedHours ?? 0)} Budget, ${r.budget.pct} %${
@@ -322,40 +307,37 @@ export default function ProjectSummary({
                         className="inline-flex items-baseline gap-1.5 text-meta"
                       >
                         <span className="font-semibold text-ink">{p.name}</span>
-                        <span className="text-ink-muted">{dauer(p.fachMin)}</span>
+                        <span className="text-ink-muted"><Nummer>{dauer(p.fachMin)}</Nummer></span>
                         {p.helperMin > 0 && (
-                          <span className="text-ink-muted">+{dauer(p.helperMin)} Helfer</span>
+                          <span className="text-ink-muted"><Nummer>+{dauer(p.helperMin)}</Nummer> Helfer</span>
                         )}
                         {p.lehrlingMin > 0 && (
-                          <span className="text-ink-muted">+{dauer(p.lehrlingMin)} nicht im Budget</span>
+                          <span className="text-ink-muted"><Nummer>+{dauer(p.lehrlingMin)}</Nummer> nicht im Budget</span>
                         )}
                       </span>
                     ))}
                   </div>
 
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[28rem] text-fliess">
+                    <table className="tabelle ps-tabelle">
                       <thead>
-                        <tr className="border-b border-line text-left text-ink-muted">
-                          <th className="py-1 pr-3 font-normal">Tag</th>
-                          <th className="py-1 pr-3 font-normal">Mitarbeiter</th>
-                          <th className="py-1 pr-3 font-normal">Tätigkeit</th>
-                          <th className="py-1 text-right font-normal">Stunden</th>
+                        <tr>
+                          <th>Tag</th>
+                          <th>Mitarbeiter</th>
+                          <th>Tätigkeit</th>
+                          <th className="r">Stunden</th>
                         </tr>
                       </thead>
                       <tbody>
                         {[...r.entries]
                           .sort((a, b) => b.date.localeCompare(a.date))
                           .map((e) => (
-                            <tr
-                              key={e.id}
-                              className={`border-b border-line ${e.isHelper ? 'bg-warning-bg' : ''}`}
-                            >
-                              {/* Ohne `nowrap` brach das vierstellige Jahr bei
-                                  390 px mitten in der Zahl um („25.09.20|26");
-                                  die Tabelle rollt ohnehin in ihrer Hülle. */}
-                              <td className="whitespace-nowrap py-1 pr-3">{dayLabel(e.date)}</td>
-                              <td className="py-1 pr-3">
+                            <tr key={e.id}>
+                              {/* Ohne `nowrap` brach das Datum bei 390 px mitten
+                                  in der Zahl um; die Tabelle rollt ohnehin in
+                                  ihrer Hülle. */}
+                              <td className="whitespace-nowrap">{tagKurz(e.date)}</td>
+                              <td>
                                 {/*
                                   ALLE Marker, nicht nur „Helfer". Gemeldet:
                                   „Notdienst wurde angehakt, aber das scheint
@@ -370,51 +352,35 @@ export default function ProjectSummary({
                                   <Zeitmarker eintrag={e} nacht={nacht} />
                                 </span>
                               </td>
-                              <td className="py-1 pr-3 text-ink-muted">
+                              <td className="text-ink-muted">
                                 {e.comment ? `„${e.comment}“` : '–'}
                               </td>
-                              <td className="py-1 text-right">
-                                {fmtMin(calcWorkMin(e))}
-                              </td>
+                              <td className="r">{fmtMin(calcWorkMin(e))}</td>
                             </tr>
                           ))}
                       </tbody>
                     </table>
                   </div>
 
-                  <p className="mt-3 border-t border-line pt-2 text-fliess">
-                    {/*
-                      Auch hier stand die Monatszahl direkt neben dem Budget.
-                      Das Budget gehört zur ganzen Baustelle; es gehört
-                      deshalb neben die GESAMTZAHL, nicht neben den Monat.
-                    */}
-                    <span className="font-semibold text-ink">
+                  {/*
+                    JEDE SUMME IHRE ZEILE: was ins Budget zählt und was nicht.
+                    In einem Satz standen bis zu vier Zahlen und drei Punkte.
+                    Gesamtzeit und Budget der Baustelle stehen an der Linie im
+                    Kopf dieser Zeile, der auch aufgeklappt sichtbar bleibt.
+                  */}
+                  <div className="mt-3 border-t border-line pt-2 text-fliess">
+                    <p className="font-medium text-ink">
                       Budgetstunden in {label}: {dauer(r.fachMin)}
                       {r.lehrlingImBudgetMin > 0 && ` (davon ${dauer(r.lehrlingImBudgetMin)} Lehrling)`}
-                    </span>
-                    {r.project?.estimatedHours && r.gesamtFachMin !== null ? (
-                      <span className="text-ink-muted">
-                        {' '}
-                        · gesamt {dauer(r.gesamtFachMin)} / {budgetDauer(r.project.estimatedHours)} Budget
-                      </span>
-                    ) : null}
+                    </p>
                     {r.helperMin > 0 && (
-                      <>
-                        <span className="text-ink-muted"> · </span>
-                        <span className="font-semibold text-warning">
-                          + {dauer(r.helperMin)} Helfer-Leistung
-                        </span>
-                        <span className="text-ink-muted"> (kostenneutral für das Budget)</span>
-                      </>
+                      <p className="text-ink-muted">+ {dauer(r.helperMin)} Helfer-Leistung (kostenneutral für das Budget)</p>
                     )}
                     {/* Entscheidung 03.10.2026: Lehrlinge, deren Stunden nicht ins Budget zählen. */}
                     {r.lehrlingMin > 0 && (
-                      <span className="text-ink-muted">
-                        {' '}
-                        · + {dauer(r.lehrlingMin)} Lehrling, nicht im Budget
-                      </span>
+                      <p className="text-ink-muted">+ {dauer(r.lehrlingMin)} Lehrling, nicht im Budget</p>
                     )}
-                  </p>
+                  </div>
                 </div>
               )}
             </li>

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProjectSummary from '@/features/accounting/ProjectSummary';
 import type { Project, TimeEntry } from '@/types';
@@ -91,7 +91,7 @@ describe('Projektauswertung — Budget gegen die GANZE Baustelle', () => {
     expect(screen.queryByText('43 %')).not.toBeInTheDocument();
   });
 
-  it('nennt beide Zahlen, damit niemand die eine für die andere hält', () => {
+  it('nennt beide Zahlen — den Monat rechts oben, die ganze Baustelle an der Linie, kein Satz dazwischen (D4-T11, D4-P10)', () => {
     render(
       <ProjectSummary
         entries={[september]}
@@ -101,15 +101,15 @@ describe('Projektauswertung — Budget gegen die GANZE Baustelle', () => {
       />,
     );
 
-    // Der Satz steckt in mehreren Spans; geprüft wird der zusammengesetzte
-    // Text des Absatzes.
-    expect(
-      screen.getByText(
-        (_, el) =>
-          el?.tagName === 'P' &&
-          /08:30 Std in September 2026 · gesamt 16:30 Std von 20:00 Std/.test(el.textContent ?? ''),
-      ),
-    ).toBeInTheDocument();
+    const kopf = screen.getByRole('button', { name: /Max Musterkunde/ });
+    const linie = within(kopf).getByRole('img', { name: '16:30 Std von 20:00 Std Budget, 83 %' });
+    expect(linie).toHaveTextContent('gesamt 16:30 Std 83 %');
+    expect(linie).toHaveTextContent('Budget 20:00 Std');
+    // Der Monat steht genau einmal, und nicht an der Linie.
+    expect(linie).not.toHaveTextContent('08:30');
+    expect(within(kopf).getAllByText('08:30 Std')).toHaveLength(1);
+    expect(kopf.textContent).not.toContain('September 2026');
+    expect(kopf.textContent).not.toContain('·');
   });
 
   it('zeigt GAR KEINEN Balken, wenn die Gesamtstunden fehlen', () => {
@@ -252,7 +252,7 @@ describe('Der Kopf einer Baustelle bleibt ruhig', () => {
     */
     // Seit P4-10 (Prüflauf 25.09.2026) als Arbeitszeit „+08:00 Std Helfer",
     // nicht mehr „+8,0 h Helfer" — bewusst angepasst.
-    const angabe = screen.getAllByText(/Std Helfer$/)[0];
+    const angabe = screen.getByText((_, el) => el?.textContent === '+08:30 Std Helfer' && !!el.closest('button') && el.children.length === 1);
     expect(angabe).toBeInTheDocument();
     expect(angabe.className).not.toContain('bg-warning-bg');
     expect(angabe.className).not.toContain('rounded-pill');
@@ -357,37 +357,70 @@ describe('Projektauswertung — Zeiten und Datum wie überall', () => {
     );
     // 07:00–16:00 mit 30 min Pause: 08:30 — im Kopf und im Satz zum Budget.
     expect(screen.getAllByText('08:30 Std').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('+08:30 Std Helfer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /\+08:30 Std Helfer/ })).toBeInTheDocument();
     // Runde 3, G7: auch die Gegenüberstellung mit dem Budget in Std:Min —
     // vorher stand „10:45 Std“ neben „10,8 h“ in einer Zeile.
-    expect(
-      screen.getByText(
-        (_, el) =>
-          el?.tagName === 'P' &&
-          /08:30 Std in September 2026 · gesamt 08:30 Std von 40:00 Std/.test(el.textContent ?? ''),
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '08:30 Std von 40:00 Std Budget, 21 %' })).toHaveTextContent('gesamt 08:30 Std');
 
     await aufklappen();
     expect(screen.getByText('Budgetstunden in September 2026: 08:30 Std')).toBeInTheDocument();
-    expect(screen.getByText(/\+ 08:30 Std Helfer-Leistung/)).toBeInTheDocument();
-    expect(screen.getByText(/gesamt 08:30 Std \/ 40:00 Std Budget/)).toBeInTheDocument();
+    // Jede Summe steht für sich; Gesamtzeit und Budget trägt die Linie im Kopf.
+    expect(screen.getByText('+ 08:30 Std Helfer-Leistung (kostenneutral für das Budget)')).toBeInTheDocument();
     // Keine Dezimalstunden mehr in der Karte.
     expect(document.body.textContent).not.toMatch(/\d,\d+ h\b/);
   });
 
-  it('schreibt das Datum der Einträge mit vierstelligem Jahr', async () => {
-    render(
-      <ProjectSummary
-        entries={[eintrag({ id: 'a' } as Partial<TimeEntry>)]}
-        gesamtFach={fachAus([])}
-        projects={[projekt]}
-        label="September 2026"
-      />,
-    );
+  it('schreibt den Tag wie überall in Zeilen: „Do 03.09.“, das Jahr nur, wenn es nicht das laufende ist (D1-B6)', async () => {
+    // Die Uhr steht: ohne sie hinge die Prüfung am Jahr, in dem sie läuft.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T10:00:00') });
+    try {
+      render(
+        <ProjectSummary
+          entries={[eintrag({ id: 'a' } as Partial<TimeEntry>), eintrag({ id: 'b', date: '2025-12-30' } as Partial<TimeEntry>)]}
+          gesamtFach={fachAus([])}
+          projects={[projekt]}
+          label="September 2026"
+        />,
+      );
+      await aufklappen();
+      expect(screen.getByText('Do 03.09.')).toBeInTheDocument();
+      expect(screen.getByText('Di 30.12.2025')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+/**
+ * V-8 (Durchsicht 23.11.2026): die Tabelle der Buchungen war von Hand
+ * gestaltet — Kopf in 15 px, Stunden in Fließschrift. Sie trägt jetzt den
+ * Baustein wie jede andere. WAS SIE ZEIGT, BLEIBT: Spalten, Reihenfolge
+ * (jüngster Tag oben) und Summen.
+ */
+describe('Projektauswertung — die Buchungen als Tabelle des Baustein-Satzes (V-8)', () => {
+  const zwei = [
+    eintrag({ id: 'a', comment: 'Steigleitung' } as Partial<TimeEntry>),
+    eintrag({ id: 'b', date: '2026-09-07', userName: 'Erna Helfer', userId: 'u2', isHelper: true } as Partial<TimeEntry>),
+  ];
+  const zeige = async () => {
+    const r = render(<ProjectSummary entries={zwei} gesamtFach={fachAus(zwei)} projects={[projekt]} label="September 2026" />);
     await aufklappen();
-    expect(screen.getByText('Do., 03.09.2026')).toBeInTheDocument();
-    expect(screen.queryByText('Do., 03.09.26')).not.toBeInTheDocument();
+    return r.container;
+  };
+
+  it('trägt die Klasse `tabelle`; die Stunden stehen in Mono am rechten Rand', async () => {
+    const c = await zeige();
+    const tabelle = c.querySelector('table')!;
+    expect([...tabelle.classList]).toContain('tabelle');
+    expect([...tabelle.querySelectorAll('th')].map((th) => th.className)).toEqual(['', '', '', 'r']);
+    expect([...tabelle.querySelectorAll('tbody tr')].map((tr) => tr.lastElementChild!.className)).toEqual(['r', 'r']);
+  });
+
+  it('bleibt gleich: vier Spalten, jüngster Tag oben, die Tätigkeit in Anführungszeichen, Marke am Namen', async () => {
+    const c = await zeige();
+    expect([...c.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Tag', 'Mitarbeiter', 'Tätigkeit', 'Stunden']);
+    const zeilen = [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.children].slice(1).map((td) => td.textContent));
+    expect(zeilen).toEqual([['Erna HelferHelfer', '–', '08:30'], ['Max Mustermann', '„Steigleitung“', '08:30']]);
   });
 });
 

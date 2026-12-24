@@ -20,7 +20,9 @@ import {
 import { einstufungText } from '@/lib/einstufung';
 import { datumAT } from '@/lib/datum';
 import type { Nachtzeit } from '@/lib/lohnregeln';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
+import Icon from '@/components/Icon';
 import { Marke } from '@/components/Badge';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import InfoHint from '@/components/InfoHint';
@@ -150,21 +152,30 @@ export default function PersonFenster({
     behaelter.current?.querySelector('[data-markiert="ja"]')?.scrollIntoView?.({ block: 'center' });
   }, [markiert, fehlendeOffen]);
 
-  const ueber = [einstufungText(u, markiert ?? `${jahr}-${String(monat + 1).padStart(2, '0')}-01`) || u.role, deaktiviert ? (u.austritt ? `ausgetreten am ${datumAT(u.austritt)}` : 'deaktiviert') : '', monatsName]
-    .filter(Boolean)
-    .join(' · ');
+  const einstufung = einstufungText(u, markiert ?? `${jahr}-${String(monat + 1).padStart(2, '0')}-01`) || u.role;
+  const ausgeschieden = deaktiviert && (u.austritt ? `ausgetreten am ${datumAT(u.austritt)}` : 'deaktiviert');
+
+  /*
+    DAS SOLL DER FEHLTAGE STEHT EINMAL IM KOPF (D4-T10): „Soll 7:42“ an jeder
+    der fünfzehn Zeilen sagte fünfzehnmal dasselbe. Im Kopf steht der Wert, der
+    am öftesten vorkommt; ein Tag mit anderem Soll (kurzer Freitag, 24.12.)
+    nennt seines an der Zeile.
+  */
+  const sollAm = (d: string) => monatsWerte.find((t) => t.tag === d)?.sollMin ?? null;
+  const sollDerFehltage = haeufigstes(completeness.missingDates.map(sollAm).filter((m): m is number => m !== null));
 
   /* Die Zeile Krank/Urlaub/…: dieselben Teile wie in der Karte, nur ohne den Resturlaub, der jetzt Kennzahl ist. */
+  const zahl = (wert: ReactNode, wort: string) => <><span className="text-ink"><Nummer>{wert}</Nummer></span> {wort}</>;
   const teile: ReactNode[] = [
-    <><b className="font-semibold text-ink">{stats.krankDays}</b> Tage krank</>,
-    <><b className="font-semibold text-ink">{tageZahl(stats.urlaubDays)}</b> Tage Urlaub</>,
+    zahl(stats.krankDays, 'Tage krank'),
+    zahl(tageZahl(stats.urlaubDays), 'Tage Urlaub'),
+    stats.zaMin > 0 && zahl(fmtDauer(stats.zaMin), 'ZA'),
+    stats.berufsschuleDays > 0 && zahl(stats.berufsschuleDays, 'Tage Berufsschule'),
+    stats.sonderurlaubDays > 0 && zahl(stats.sonderurlaubDays, 'Tage Sonderurlaub'),
+    stats.pflegeDays > 0 && zahl(stats.pflegeDays, 'Tage Pflegefreistellung'),
+    stats.freigestelltMin > 0 && zahl(fmtDauer(stats.freigestelltMin), 'freigestellt'),
+    stats.unbezahltDays > 0 && zahl(stats.unbezahltDays, 'Tage unbezahlt'),
   ];
-  if (stats.zaMin > 0) teile.push(<><b className="font-semibold text-ink">{fmtDauer(stats.zaMin)}</b> ZA</>);
-  if (stats.berufsschuleDays > 0) teile.push(<><b className="font-semibold text-ink">{stats.berufsschuleDays}</b> Tage Berufsschule</>);
-  if (stats.sonderurlaubDays > 0) teile.push(<><b className="font-semibold text-ink">{stats.sonderurlaubDays}</b> Tage Sonderurlaub</>);
-  if (stats.pflegeDays > 0) teile.push(<><b className="font-semibold text-ink">{stats.pflegeDays}</b> Tage Pflegefreistellung</>);
-  if (stats.freigestelltMin > 0) teile.push(<><b className="font-semibold text-ink">{fmtDauer(stats.freigestelltMin)}</b> freigestellt</>);
-  if (stats.unbezahltDays > 0) teile.push(<><b className="font-semibold text-ink">{stats.unbezahltDays}</b> Tage unbezahlt</>);
 
   /*
     EINE ZEILE JE EINTRAG, nicht je Tag (aus dem Betrieb: „die zweite
@@ -236,7 +247,7 @@ export default function PersonFenster({
 
   return (
     <div ref={behaelter} className="pf">
-      <p className="pf-ueber">{ueber}</p>
+      <p className="pf-ueber"><Angaben teile={[einstufung, ausgeschieden, <Nummer>{monatsName}</Nummer>]} /></p>
 
       {zukunftMarkiert && (
         <ul className="pf-liste">
@@ -354,19 +365,30 @@ export default function PersonFenster({
             <span>{completeness.missingCount} {completeness.missingCount === 1 ? 'Arbeitstag' : 'Arbeitstage'} ohne Buchung</span>
             <span className="pf-fehltage-aktion">{fehlendeOffen ? 'Ausblenden' : 'Anzeigen'}</span>
           </button>
+          {sollDerFehltage !== null && (
+            <p className="pf-fehltage-soll">
+              {completeness.missingCount === 1 ? 'Soll' : 'Soll je'} <Nummer>{kurzeZeit(sollDerFehltage)}</Nummer>
+            </p>
+          )}
           <ul id={fehlendeId} className="pf-fehltage-liste">
             {completeness.missingDates.map((d) => {
-              const soll = monatsWerte.find((t) => t.tag === d)?.sollMin ?? null;
+              const soll = sollAm(d);
               const an = d === markiert;
+              const inhalt = (
+                <>
+                  <span className="pf-zeile-titel">{tagKurz(d)}</span>
+                  {soll !== null && soll !== sollDerFehltage && <span className="pf-zeile-info">Soll <Nummer>{kurzeZeit(soll)}</Nummer></span>}
+                </>
+              );
               return (
                 <li key={d} className={an ? 'pf-zeile-markiert' : 'pf-zeile'} data-markiert={an ? 'ja' : undefined}>
-                  <span className="pf-zeile-text">
-                    <span className="pf-zeile-titel">{tagKurz(d)}</span>
-                    {soll !== null && <span className="pf-zeile-info">Soll {kurzeZeit(soll)}</span>}
-                  </span>
-                  {onErfassen && <Button variant="secondary" onClick={() => onErfassen(d)} aria-label={`Zeit erfassen für ${tagKurz(d)}`}>
-                    Zeit erfassen
-                  </Button>}
+                  {/* DIE GANZE ZEILE ERFASST DIE ZEIT (D4-I6) — vorher stand an jeder ein eigener Knopf. */}
+                  {onErfassen ? (
+                    <button type="button" className="pf-fehltag" onClick={() => onErfassen(d)} aria-label={`Zeit erfassen für ${tagKurz(d)}`}>
+                      {inhalt}
+                      <Icon name="weiter" size={16} className="zeile-pfeil" />
+                    </button>
+                  ) : inhalt}
                 </li>
               );
             })}
@@ -424,13 +446,13 @@ export default function PersonFenster({
                       eine Abwesenheit zeigt nur, was sie mitbringt.
                     */
                     const teile = x.entry.status === 'Anwesend'
-                      ? [x.zeit ?? '—', x.entry.customerName ?? '—']
+                      ? [<Nummer>{x.zeit ?? '—'}</Nummer>, x.entry.customerName ?? '—']
                       : x.entry.status === 'Berufsschule'
                         ? schultagAngaben(x.entry)
-                        : [x.zeit].filter((t): t is string => !!t);
+                        : [x.zeit && <Nummer>{x.zeit}</Nummer>].filter(Boolean);
                     return teile.length > 0 && (
                       <span className="pf-zeile-info">
-                        {teile.map((t, i) => <span key={i}>{i > 0 && ' · '}<span>{t}</span></span>)}
+                        <Angaben teile={teile} />
                       </span>
                     );
                   })()}
@@ -457,12 +479,7 @@ export default function PersonFenster({
       <details className="pf-kontodetails">
         <summary className="weiteres-kopf">Abwesenheiten und Zeitkonto</summary>
         <p className="pf-text">
-          {teile.map((t, i) => (
-            <span key={i}>
-              {i > 0 && ' · '}
-              {t}
-            </span>
-          ))}
+          <Angaben teile={teile} />
         </p>
         {/*
           DIE ZAHLEN BLEIBEN, DER ERKLAERSATZ STEHT IM „i“ (im Fenster bleibt es
@@ -472,23 +489,24 @@ export default function PersonFenster({
           {/*
             MIT EIGENEM TAGESSOLL JE WOCHENTAG die einzelnen Tage (Runde 5, G6):
             „Tagessoll 08:00“ war der Durchschnitt, die Akte führte 8,5 / … / 6.
+            Mit der Arbeitszeit des Monats (Z3) — wie Wochenstunden und Tagessoll aus `calcMonthStats`.
           */}
-          {/* Mit der Arbeitszeit des Monats (Z3) — wie Wochenstunden und Tagessoll aus `calcMonthStats`. */}
-          Tagessoll {hatTagessoll(imMonat) ? tagessollText(imMonat.tagessoll!) : fmtDauer(Math.round(stats.dailyTargetH * 60))} ·
-          Wochenstunden {fmtDauer(Math.round(stats.weeklyTarget * 60))} ·{' '}
-          {stats.requiredDays === 1 ? '1 Solltag' : `${tageZahl(stats.requiredDays)} Solltage`}
-          {stats.holidaysInMonth > 0 &&
-            ` · ${stats.holidaysInMonth === 1 ? '1 Feiertag' : `${stats.holidaysInMonth} Feiertage`}`}
-          {stats.hasConfig && stats.istLaufend && (
-            <>
-              {' · laufend'}
-              <InfoHint about="der laufende Monat">
-                Gezählt sind die Solltage bis gestern. Die Zahl wächst mit jedem
-                Arbeitstag und ist erst nach Monatsende endgültig — ein Rückstand
-                mitten im Monat ist deshalb noch keine Aussage.
-              </InfoHint>
-            </>
-          )}
+          <Angaben teile={[
+            <>Tagessoll {hatTagessoll(imMonat) ? tagessollText(imMonat.tagessoll!) : <Nummer>{fmtDauer(Math.round(stats.dailyTargetH * 60))}</Nummer>}</>,
+            <>Wochenstunden <Nummer>{fmtDauer(Math.round(stats.weeklyTarget * 60))}</Nummer></>,
+            stats.requiredDays === 1 ? '1 Solltag' : `${tageZahl(stats.requiredDays)} Solltage`,
+            stats.holidaysInMonth > 0 && (stats.holidaysInMonth === 1 ? '1 Feiertag' : `${stats.holidaysInMonth} Feiertage`),
+            stats.hasConfig && stats.istLaufend && (
+              <>
+                laufend
+                <InfoHint about="der laufende Monat">
+                  Gezählt sind die Solltage bis gestern. Die Zahl wächst mit jedem
+                  Arbeitstag und ist erst nach Monatsende endgültig — ein Rückstand
+                  mitten im Monat ist deshalb noch keine Aussage.
+                </InfoHint>
+              </>
+            ),
+          ]} />
         </p>
       </details>
 
@@ -520,6 +538,12 @@ export default function PersonFenster({
       </div>
     </div>
   );
+}
+
+/** Der Wert, der am öftesten vorkommt (bei Gleichstand der erste); ohne Werte `null`. */
+function haeufigstes(werte: readonly number[]): number | null {
+  const wieOft = (w: number) => werte.filter((x) => x === w).length;
+  return werte.reduce<number | null>((bisher, w) => (bisher === null || wieOft(w) > wieOft(bisher) ? w : bisher), null);
 }
 
 /** Die Wochentage in der Reihenfolge der Woche, wie in der Benutzerakte. */

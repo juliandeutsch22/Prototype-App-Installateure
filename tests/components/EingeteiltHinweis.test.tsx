@@ -40,6 +40,16 @@ describe('EingeteiltHinweis (V1)', () => {
     expect(gefragt).toHaveBeenCalledWith('perl', 'u1', '2026-09-02', '2026-09-04');
   });
 
+  it('zwischen Satz und Weg steht Abstand statt eines Punkts, der Weg ist für den Finger groß genug (Paket 19, V-5)', async () => {
+    einsaetze = ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06'].map((date) => ({ date, projectNumber: 'B-1' }));
+    const { container } = zeige();
+    const link = await screen.findByRole('link', { name: 'Im Plan ansehen' });
+    expect(link).toHaveClass('-my-3', 'py-3');
+    expect(container.textContent).not.toContain('·');
+    // Die drei Punkte bleiben am letzten Tag hängen, statt allein in die nächste Zeile zu fallen.
+    expect(container.textContent).toContain('Fr 04.09.\u00a0…');
+  });
+
   it('die Buchhaltung sieht den Satz ohne Weg, den sie nicht gehen kann', async () => {
     darfPlanen = false;
     einsaetze = [{ date: '2026-09-03', projectNumber: 'B-1' }];

@@ -152,7 +152,10 @@ describe('Urlaubsantrag: Kürzungen im Verlauf (Z1)', () => {
     urlaubZeigen(urlaub({ status: 'Genehmigt', genehmigtAm: tag('2026-10-03'), entschiedenAm: tag('2026-10-03'), bis: '2026-11-04', aenderungen: [kuerzung] }));
     expect(verlauf().map(([t]) => t)).toEqual(['Beantragt', 'Genehmigt', 'Gekürzt', 'Urlaub']);
     expect(verlauf()[2][1]).toBe('10.10.2026');
-    expect(screen.getByText(/von Berta Büro — „Baustelle Huber“ · vorher 02\.11\.2026 – 13\.11\.2026 · gestrichen 05\.11\.2026 · geteilt in/)).toBeInTheDocument();
+    // Vier Angaben, vier Zeilen (vorher eine Punktkette, Paket 19) — keine fehlt.
+    for (const zeile of [/^von Berta Büro — „Baustelle Huber“$/, /^vorher 02\.11\.2026 – 13\.11\.2026$/, /^gestrichen 05\.11\.2026$/, /^geteilt in /]) {
+      expect(screen.getByText(zeile)).toBeInTheDocument();
+    }
   });
 
   it('gekürzt, dann zurückgenommen — die Rücknahme steht zuletzt', () => {

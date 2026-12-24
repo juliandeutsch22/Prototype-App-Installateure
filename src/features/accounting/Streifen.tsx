@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { artWort, kurzeZeit, streifenMarken, tippText, wochentagKurz, type Tageswert } from './tagesauswertung';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { artWort, kurzeZeit, streifenMarken, tippTeile, tippText, wochentagKurz, type Tageswert, type TippTeil } from './tagesauswertung';
 
 /*
   DIE BAUSTEINE DES MONATS IN DER MITARBEITERÜBERSICHT (Runde 4, Auftrag
@@ -14,17 +15,17 @@ import { artWort, kurzeZeit, streifenMarken, tippText, wochentagKurz, type Tages
   EIN EIGENES ELEMENT, KEIN `title` (Auftrag 3.3.1). Ein `title` erscheint
   erst nach einer Sekunde, lässt sich nicht gestalten und ist am Tablet
   unerreichbar. Der Tipp steht einmal je Seite und wandert mit der Maus; am
-  Feld steht derselbe Text als `aria-label`, deshalb ist der Tipp selbst für
+  Feld steht dasselbe als `aria-label`, deshalb ist der Tipp selbst für
   die Vorlesehilfe stumm. Unter 1.200 px blendet ihn das CSS aus — dort öffnet
   der Tipp auf das Feld gleich das Seitenfenster.
 */
 interface TippZustand {
-  text: string;
+  teile: TippTeil[];
   links: number;
   oben: number;
 }
 
-const TippContext = createContext<{ zeige: (el: HTMLElement, text: string) => void; weg: () => void }>({
+const TippContext = createContext<{ zeige: (el: HTMLElement, wert: Tageswert) => void; weg: () => void }>({
   zeige: () => undefined,
   weg: () => undefined,
 });
@@ -34,12 +35,12 @@ const TIPP_BREITE = 288;
 
 export function TippBereich({ children }: { children: ReactNode }) {
   const [tipp, setTipp] = useState<TippZustand | null>(null);
-  const zeige = useCallback((el: HTMLElement, text: string) => {
+  const zeige = useCallback((el: HTMLElement, wert: Tageswert) => {
     const r = el.getBoundingClientRect();
     const mitte = r.left + r.width / 2;
     // Zum Feld zentriert, aber immer 12 px vom Rand des Fensters.
     const links = Math.max(12, Math.min(mitte - TIPP_BREITE / 2, window.innerWidth - TIPP_BREITE - 12));
-    setTipp({ text, links, oben: r.bottom + 8 });
+    setTipp({ teile: tippTeile(wert), links, oben: r.bottom + 8 });
   }, []);
   const weg = useCallback(() => setTipp(null), []);
   const wert = useMemo(() => ({ zeige, weg }), [zeige, weg]);
@@ -48,7 +49,7 @@ export function TippBereich({ children }: { children: ReactNode }) {
       {children}
       {tipp && (
         <div className="tipp" aria-hidden="true" style={{ left: tipp.links, top: tipp.oben }}>
-          {tipp.text}
+          <Angaben teile={tipp.teile.map((t) => (t.gemessen ? <Nummer key={t.text}>{t.text}</Nummer> : t.text))} />
         </div>
       )}
     </TippContext.Provider>
@@ -149,11 +150,11 @@ export function Streifen({
               weg();
               onTag(t.tag);
             }}
-            onMouseEnter={(e) => zeige(e.currentTarget, text)}
+            onMouseEnter={(e) => zeige(e.currentTarget, t)}
             onMouseLeave={weg}
             onFocus={(e) => {
               setAktiv(t.tag);
-              zeige(e.currentTarget, text);
+              zeige(e.currentTarget, t);
             }}
             onBlur={weg}
           />
@@ -277,11 +278,11 @@ export function WochenZelle({
         weg();
         onTag(wert.tag);
       }}
-      onMouseEnter={(e) => zeige(e.currentTarget, text)}
+      onMouseEnter={(e) => zeige(e.currentTarget, wert)}
       onMouseLeave={weg}
       onFocus={(e) => {
         onFokus();
-        zeige(e.currentTarget, text);
+        zeige(e.currentTarget, wert);
       }}
       onBlur={weg}
     >

@@ -405,3 +405,12 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Kontoauszug:** die Rechnungsnummer ist der Stempel, Datum und Betrag sind es nicht. Das Kästchen „verbuchen“ und sein leerer Platz sind gleich breit, damit Zustand und Betrag über alle Gruppen fluchten. Den Grund nennt die Zeile nur, wo etwas zu prüfen ist.
 - **Eine Bezeichnung, die für die ganze Spalte gilt,** steht einmal über der Spalte (Nachkalkulation: „Deckungsbeitrag“); die Zeile trägt sie für die Vorlesehilfe.
 - **Tastatur am Schreibtisch:** Enter in einer Position legt die nächste an, Strg+Enter drückt die Hauptaktion mit all ihren Sperren. Ein Dialog, dessen Felder genau eine Aktion füllen, bestätigt mit Enter (`ConfirmDialog.mitEnter`).
+
+## Team: Übersicht, Benutzer, Urlaub · Paket 19 (24.12.2026)
+
+- **Mitarbeiterübersicht:** Die Personenzeile bleibt nach U13. Einstufung und Zustand stehen in zwei Tinten statt mit Punkt; der Stand der Auswertung steht einmal. Tabellen nutzen den gemeinsamen Baustein. Ein Tag ohne Buchung ist als ganze Zeile der Weg zum Formular, das Soll steht einmal im Kopf der Liste.
+- **Benutzerakte:** Ein Zusatz zur Beschriftung steht als Hinweis unter dem Feld (`Field hint`), nie in Klammern dahinter: nebeneinander liegende Felder stehen sonst nicht auf einer Linie. Was ab einem Tag gilt (Wochenstunden, Arbeitstage, Urlaub), steht nur im Blatt mit diesem Tag. Ein Datum, das selten gebraucht wird und zur Person gehört (Geburtsdatum), ist eine Zeile „hinterlegt“ oder „nicht hinterlegt“ und öffnet auf Wunsch.
+- **Urlaub, Reihenfolge:** Was auf eine Entscheidung wartet, steht zusammen oben — Urlaub, Sonderurlaub, Arztbesuch —, danach Kalender und Genehmigtes, dann das Eigene. Wartet nichts, steht das Eigene oben und „Kein Antrag wartet“ unten.
+- **Eine gefüllte Hauptaktion:** Hat jemand etwas zu entscheiden, sind „Genehmigen“ und „Bestätigen“ gefüllt, der Weg zum eigenen Antrag ist gerahmt. Im Blatt am Handy bleibt „Antrag einreichen“ gefüllt, es ist eine eigene Fläche.
+- **Ein Antrag in der Zeile** (`AntragZeile.tsx`): Der Wert („10 Tage“, „16:00 Std“) steht in Plex Mono am rechten Rand, in allen Zeilen einer Liste an derselben Stelle. Ist der Zeitraum der Titel (eigene Anträge), steht er in Mono und der Stand unter dem Wert; ist der Name der Titel, steht der Zeitraum als Datum einer Meta-Zeile in DM Sans (E-V3). Die Anmerkung hat ihre eigene Zeile.
+- **Was beim Absenden schiefgeht,** steht im Formular über seinem Knopf, nicht über der Seite: am Handy läge es hinter dem Blatt.

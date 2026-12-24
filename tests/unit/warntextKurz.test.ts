@@ -196,7 +196,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['MITARBEITEN in … — deine Änderungen treffen echt', 'bleibt: der Support arbeitet in echten Daten eines Betriebs'],
   ],
   'src/features/accounting/AccountingView.tsx': [
-    ['Kein Konto erscheint in dieser Auswertung. Hier', 'Paket 19: Leersatz mit Anleitung'],
+    ['Kein Konto erscheint in dieser Auswertung. Hier', 'bleibt: der einzige Text der leeren Seite — ohne die Begründung las der Betrieb, es gebe keine Mitarbeiter (gemeldet)'],
   ],
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': [
     ['Zu diesem Angebot (…) hat der Betrieb inzwischen', 'bleibt: der Kunde hat keine Hilfe — der Text ist die ganze Seite'],
@@ -267,9 +267,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/settings/SupportzugangView.tsx': [
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
     ['Er kann auch ändern — wie ein Administrator. Zei', 'bleibt: Grundlage der Wahl „Mitarbeiten“ (Plan 6.4)'],
-  ],
-  'src/features/users/EinstufungFelder.tsx': [
-    ['Heute im … . Lehrjahr · Lehrzeit bis … . Die Ein', 'Paket 19: die erste Hälfte ist Auskunft, die zweite gehört als `hint` ans Feld'],
   ],
   'src/features/users/KontoUmstellen.tsx': [
     ['… wird überall abgemeldet und meldet sich danach', 'bleibt: Folge des Umstellens, steht erst nach „… umstellen“ da, vor dem Bestätigen'],

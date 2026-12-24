@@ -97,7 +97,7 @@ export const benutzer = alsLeer(mit([
   // Runde 4: genug Leute für Raster, Gruppen und Lücken.
   { id: 'u5', companyId: 'perl', uid: 'u5', name: 'Lena Pichler', email: 'l.pichler@perl.at', role: 'Mitarbeiter', einstufung: 'lehrling', lehrbeginn: '2025-09-01', lehrzeitMonate: 36, active: true, weeklyTargetHours: 40, yearlyVacationDays: 25, appStartDate: '2025-09-01', workDays: [1, 2, 3, 4, 5] },
   { id: 'u6', companyId: 'perl', uid: 'u6', name: 'Stefan Gruber', email: 's.gruber@perl.at', role: 'Mitarbeiter', einstufung: 'obermonteur', active: true, weeklyTargetHours: 38.5, yearlyVacationDays: 25, appStartDate: '2022-02-01', workDays: [1, 2, 3, 4, 5] },
-  { id: 'u7', companyId: 'perl', uid: 'u7', name: 'Jürgen Fasching', email: 'j.fasching@perl.at', role: 'Mitarbeiter', einstufung: 'helfer', active: true, weeklyTargetHours: 38.5, yearlyVacationDays: 25, appStartDate: '2024-04-02', workDays: [1, 2, 3, 4, 5] },
+  { id: 'u7', companyId: 'perl', uid: 'u7', name: 'Jürgen Fasching', email: 'j.fasching@perl.at', role: 'Mitarbeiter', einstufung: 'helfer', active: true, weeklyTargetHours: 38.5, yearlyVacationDays: 25, appStartDate: '2024-04-02', workDays: [1, 2, 3, 4, 5], createdAt: Date.now() - 3 * 86_400_000 },
 ], GEWACHSEN?.benutzer), 1);
 
 export const kunden = alsLeer(mit([
@@ -172,7 +172,29 @@ export const scheine = alsLeer([
 export const urlaube = alsLeer([
   { id: 'v1', companyId: 'perl', userId: 'u2', userName: 'Anton Berger-Steinmetz', von: '2026-10-05', bis: '2026-10-16', tage: 10, status: 'Beantragt', notiz: 'Herbsturlaub mit der Familie', createdAt: Date.now() - 86400000 },
   { id: 'v2', companyId: 'perl', userId: 'u1', userName: 'Max Mustermann', von: '2026-09-15', bis: '2026-09-15', tage: 1, status: 'Genehmigt', entschiedenVonName: 'Franz Hinterleitner', createdAt: Date.now() - 900000000 },
+  /* Alles, was in den Anträgen vorkommen kann (`?fall=abwesenheiten`, Paket 19): Zeitausgleich in Tagen und Stunden, lange Namen und Anmerkungen. */
+  ...(FALL.has('abwesenheiten') ? [
+    { id: 'v3', companyId: 'perl', userId: 'u5', userName: 'Maximilian Hinterholzer-Schwarzenegger', von: tag(14), bis: tag(15), tage: 2, art: 'Zeitausgleich', zaStunden: 16, zaSaldo: 22.5, status: 'Beantragt', notiz: 'Überstunden von der Baustelle Hauptstraße abbauen', createdAt: Date.now() - 2 * 86400000 },
+    { id: 'v4', companyId: 'perl', userId: 'u6', userName: 'Stefan Gruber', von: tag(9), bis: tag(9), tage: 1, art: 'Zeitausgleich', zaStunden: 4, zaVon: '13:00', zaBis: '17:00', zaSaldo: 1, status: 'Beantragt', createdAt: Date.now() - 86400000 },
+    { id: 'v5', companyId: 'perl', userId: 'u5', userName: 'Maximilian Hinterholzer-Schwarzenegger', von: tag(0), bis: tag(11), tage: 9, status: 'Genehmigt', entschiedenVonName: 'Michaela Wagner', genehmigtVonName: 'Michaela Wagner', genehmigtAm: Date.now() - 9 * 86400000, createdAt: Date.now() - 12 * 86400000 },
+  ] : []),
 ]);
+
+/** Sonderurlaub, Arztbesuch und unbezahlter Urlaub, die auf eine Entscheidung warten (`?fall=abwesenheiten`); sonst leer. */
+export const freistellungen = FALL.has('abwesenheiten') ? alsLeer([
+  { id: 'fr1', companyId: 'perl', userId: 'u5', userName: 'Maximilian Hinterholzer-Schwarzenegger', art: 'dienstverhinderung', anlass: 'hochzeit', von: tag(16), bis: tag(18), notiz: 'Standesamt in Wiener Neustadt', status: 'Beantragt', createdAt: Date.now() - 86400000 },
+  { id: 'fr2', companyId: 'perl', userId: 'u2', userName: 'Anton Berger-Steinmetz', art: 'dienstverhinderung', anlass: 'arztbesuch', von: tag(8), bis: tag(8), zeitVon: '08:00', zeitBis: '10:00', status: 'Beantragt', createdAt: Date.now() - 86400000 },
+  { id: 'fr3', companyId: 'perl', userId: 'u6', userName: 'Stefan Gruber', art: 'unbezahlt', von: tag(21), bis: tag(34), status: 'Beantragt', createdAt: Date.now() - 86400000 },
+]) : [];
+
+export const krankmeldungen = FALL.has('abwesenheiten') ? alsLeer([
+  { id: 'k1', companyId: 'perl', userId: 'u5', userName: 'Maximilian Hinterholzer-Schwarzenegger', von: tag(0), bis: tag(11), notiz: 'Bestätigung liegt im Büro', gemeldetVonName: 'Michaela Wagner', createdAt: Date.now() - 86400000 },
+  { id: 'k2', companyId: 'perl', userId: 'u7', userName: 'Jürgen Fasching', von: tag(-14), bis: tag(-13), gemeldetVonName: 'Jürgen Fasching', createdAt: Date.now() - 15 * 86400000 },
+]) : [];
+
+export const betriebsurlaube = FALL.has('abwesenheiten') ? alsLeer([
+  { id: 'b1', companyId: 'perl', von: tag(28), bis: tag(39), bezeichnung: 'Betriebsurlaub zum Jahreswechsel', urlaubAbbuchen: true, ausgenommen: ['u6', 'u7'], angelegtVonName: 'Michaela Wagner', createdAt: Date.now() - 86400000 },
+]) : [];
 
 export const einsaetze = alsLeer([
   { id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: 'B-2026-0147', userId: 'u1', userName: 'Max Mustermann', comment: 'Verteiler, Vormittag' },

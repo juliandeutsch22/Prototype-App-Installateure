@@ -36,7 +36,7 @@ vi.mock('@/lib/db/arbeitszeitGrenzen', () => ({
 }));
 
 const { default: ArbeitszeitGrenzenKarte } = await import('@/features/accounting/ArbeitszeitGrenzenKarte');
-const { default: GeburtsdatumKarte } = await import('@/features/users/GeburtsdatumKarte');
+const { default: GeburtsdatumZeile } = await import('@/features/users/GeburtsdatumZeile');
 
 const ANNA = { uid: 'u1', name: 'Anna Monteurin', role: 'Mitarbeiter', weeklyTargetHours: 40 } as AppUser;
 
@@ -168,10 +168,14 @@ describe('Geburtsdatum in der Benutzerakte', () => {
   it('speichert erst, wenn es geändert wurde, und sagt, wenn die Person unter 18 ist', async () => {
     const nutzer = userEvent.setup();
     gespeichertesDatum = '2010-01-01';
-    render(<ToastProvider><GeburtsdatumKarte companyId="perl" uid="u1" /></ToastProvider>);
+    render(<ToastProvider><GeburtsdatumZeile companyId="perl" uid="u1" /></ToastProvider>);
     expect(await screen.findByText(/Unter 18 — es gelten die Grenzen des KJBG/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
 
+    // Das Datum steht erst im Fenster, in der Zeile nur „hinterlegt“ (D4-I11).
+    expect(screen.getByText('hinterlegt')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/2010/);
+    await nutzer.click(screen.getByRole('button', { name: 'Geburtsdatum bearbeiten' }));
     const feld = screen.getByLabelText('Geburtsdatum');
     await nutzer.clear(feld);
     await nutzer.type(feld, '2000-02-03');
@@ -187,14 +191,16 @@ describe('Geburtsdatum in der Benutzerakte', () => {
   it('entfernt — „Rückgängig“ trägt dasselbe Datum wieder ein', async () => {
     const nutzer = userEvent.setup();
     gespeichertesDatum = '2010-01-01';
-    render(<ToastProvider><GeburtsdatumKarte companyId="perl" uid="u1" /></ToastProvider>);
-    const feld = await screen.findByLabelText('Geburtsdatum');
+    render(<ToastProvider><GeburtsdatumZeile companyId="perl" uid="u1" /></ToastProvider>);
+    await nutzer.click(await screen.findByRole('button', { name: 'Geburtsdatum bearbeiten' }));
+    const feld = screen.getByLabelText('Geburtsdatum');
     await nutzer.clear(feld);
     await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(setGeburtsdatum).toHaveBeenCalledWith('perl', 'u1', null));
     await nutzer.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(setGeburtsdatum).toHaveBeenLastCalledWith('perl', 'u1', '2010-01-01'));
     expect(await screen.findByText('Geburtsdatum wieder eingetragen')).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Geburtsdatum bearbeiten' }));
     expect(screen.getByLabelText('Geburtsdatum')).toHaveValue('2010-01-01');
   });
 });

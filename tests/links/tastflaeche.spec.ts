@@ -25,7 +25,6 @@ const GEWOLLT: [RegExp, string][] = [
 ];
 /** Offen — das Paket der Seite berichtigt sie und streicht den Eintrag. */
 const OFFEN: { pfad: string; el: RegExp; paket: string }[] = [ // `pfad` samt Zustand der Vorschau (`?fall=…`)
-  { pfad: '/vacations', el: /^a\.link "Im Plan ansehen"/, paket: '19 (V-5): Muster -my-3 py-3, keine Ausnahme „Fließtext“' },
   { pfad: '/customers', el: /^a\.inline-flex\.min-h-touch/, paket: '18: Kontaktdaten der Zeile, von der Zeilenkürzung abgeschnitten (25 bis 37 px)' },
   { pfad: '/admin-projects', el: /^a\.inline-flex\.min-h-touch/, paket: '18: dieselbe Stelle' },
   { pfad: '/?fall=faktor-einrichten', el: /^button\.-mx-2\.-my-3.*Authenticator/, paket: '20: „i“ bei der Zwei-Faktor-Einrichtung' },

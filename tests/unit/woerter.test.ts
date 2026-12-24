@@ -73,7 +73,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/materials/OffeneLieferantenartikel.tsx': 1,
       'src/features/projects/AdminProjectsView.tsx': 1,
-      'src/features/vacations/BetriebsurlaubReiter.tsx': 1,
     },
     falsch: ['Anlegen', 'Eingang erfassen'],
     richtig: ['Baustelle anlegen', 'Neue Baustelle'],
@@ -153,7 +152,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„(freiwillig)“',
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
-      'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 1,
       'src/features/assignments/EinsatzFormular.tsx': 2,
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
@@ -200,7 +198,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/plattform/PlattformView.tsx': 1,
       'src/features/quotes/AnnahmeLink.tsx': 1,
       'src/features/settings/MonatsabschlussEinstellung.tsx': 1,
-      'src/features/users/BenutzerakteView.tsx': 1,
     },
     bleibt: {
       'src/features/customers/KundenImport.tsx': [1, 'welche Spalte zu welchem Feld wird („Firma → Name“), kein Verweis'],
@@ -221,7 +218,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/accounting/ImDienst.tsx': 1,
       'src/features/customers/KundenZusammenfuehren.tsx': 2,
       'src/features/customers/KundenakteView.tsx': 3,
       'src/features/customers/UidVies.tsx': 2,
@@ -242,9 +238,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/settings/FahrzeugeView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 1,
       'src/features/settings/einrichtungZusatz.ts': 8,
-      'src/features/users/BenutzerakteView.tsx': 3,
-      'src/features/users/UserMgmtView.tsx': 1,
-      'src/features/vacations/VacationsView.tsx': 2,
     },
     falsch: [],
     richtig: [],

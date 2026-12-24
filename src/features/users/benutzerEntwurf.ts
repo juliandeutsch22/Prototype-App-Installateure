@@ -253,7 +253,7 @@ export function alsEntwurf(u: AppUser): BenutzerEntwurf {
         : zahlAlsText(u.initialVacationDays),
     workDays: u.workDays ?? DEFAULT_WORK_DAYS,
     tagessoll: Object.fromEntries(
-      Object.entries(u.tagessoll ?? {}).map(([tag, h]) => [tag, String(h).replace('.', ',')]),
+      Object.entries(u.tagessoll ?? {}).map(([tag, h]) => [tag, zahlAlsText(h)]),
     ),
     kundenPflegen: u.kundenPflegen === true,
     katalogEinspielen: u.katalogEinspielen === true,

@@ -79,11 +79,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/settings/LohnregelnKarte.tsx': 4,
   'src/features/settings/SettingsView.tsx': 3,
   'src/features/settings/SicherungView.tsx': 1,
-  'src/features/users/ArbeitszeitVerlaufKarte.tsx': 2,
-  'src/features/users/BenutzerakteView.tsx': 2,
-  'src/features/users/TagessollFelder.tsx': 2,
-  'src/features/users/benutzerEntwurf.ts': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
   'src/features/verlauf/objektVerlaufText.ts': 1,
 };
 const ZAHL_BLEIBT: Bleibt = {
@@ -102,7 +97,6 @@ const ZAHL_BLEIBT: Bleibt = {
   'src/features/orders/inventur.ts': [1, 'das Protokoll der Zählung als CSV — Export, die Form bleibt'],
 };
 const TAG_HEUTE: Record<string, number> = {
-  'src/features/accounting/ProjectSummary.tsx': 1,
   'src/features/assignments/MonatsKalender.tsx': 1,
   'src/features/assignments/TagFenster.tsx': 4,
   'src/features/assignments/WochenEintraege.tsx': 1,
@@ -120,8 +114,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/settings/FirmendatenView.tsx': 1,
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
-  'src/features/vacations/VacationsView.tsx': 1,
-  'src/features/vacations/abwesenheitText.ts': 1,
 };
 const TAG_BLEIBT: Bleibt = {
   'src/components/MonthCalendar.tsx': [1, 'Vorlesename eines Kalendertags, mit ausgeschriebenem Monat („Montag, 23. November“)'],
@@ -135,10 +127,8 @@ const TAG_BLEIBT: Bleibt = {
   'src/features/quotes/angebotPdf.ts': [1, BELEG],
 };
 const DAUER_HEUTE: Record<string, number> = {
-  'src/features/accounting/tagesauswertung.ts': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,
   'src/features/projects/abschlussPunkte.ts': 2,
-  'src/features/vacations/VacationsView.tsx': 6,
 };
 const DAUER_BLEIBT: Bleibt = {
   'src/features/costing/NachkalkulationDetail.tsx': [3, 'Nachkalkulation: Stunden mal Satz, in Dezimalstunden wie die Kalkulation (E-F3)'],
