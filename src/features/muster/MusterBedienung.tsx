@@ -99,7 +99,7 @@ export default function MusterBedienung() {
           <Fensteraktionen
             about="Neuer Eintrag (Muster)"
             zweit={amHandy ? <Button variant="secondary" onClick={() => setNeu(false)}>Abbrechen</Button> : null}
-            haupt={<Button onClick={() => { setNeu(false); toast.success('Angelegt (Muster).'); }}>Anlegen</Button>}
+            haupt={<Button onClick={() => { setNeu(false); toast.success('Angelegt (Muster).'); }}>Eintrag anlegen</Button>}
           />
         </div>
       </NeuFormular>
@@ -110,7 +110,7 @@ export default function MusterBedienung() {
           <Fensteraktionen
             about="Schein-Entwurf (Muster)"
             haupt={<Button onClick={() => toast.info('Weiterbearbeiten (Muster).')}>Weiterbearbeiten</Button>}
-            zweit={<Button variant="secondary" onClick={() => toast.info('PDF (Muster).')}>PDF</Button>}
+            zweit={<Button variant="secondary" onClick={() => toast.info('PDF (Muster).')}>PDF laden</Button>}
             weitere={[
               { label: 'Verwerfen', onSelect: () => toast.info('Verworfen (Muster).') },
               { label: 'Löschen …', onSelect: () => toast.info('Löschen fragt erst nach (Muster).'), danger: true },

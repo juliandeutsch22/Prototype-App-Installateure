@@ -251,7 +251,7 @@ export default function KontoauszugView() {
         <Card>
           <EmptyState action={<Button onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
             Noch keine Datei gewählt. Senklot liest camt.053, MT940 und CSV der österreichischen Banken und schlägt zu
-            jedem Eingang die Rechnung vor, zu jeder Rückzahlung das Guthaben — verbucht wird erst nach Ihrer
+            jedem Eingang die Rechnung vor, zu jeder Rückzahlung das Guthaben — verbucht wird erst nach deiner
             Bestätigung.
           </EmptyState>
         </Card>
