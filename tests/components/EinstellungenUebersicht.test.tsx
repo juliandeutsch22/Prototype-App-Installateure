@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { AppUser, Company } from '@/types';
+import { unterseitenFuer } from '@/app/navigation';
 
 /**
  * Die Übersicht der Einstellungen (Protokoll E9): Suche, Einrichtungsstand,
@@ -62,6 +63,15 @@ function zeige() {
 const gruppe = (titel: string) =>
   screen.getByRole('heading', { name: titel }).closest('section') as HTMLElement;
 
+/** Alle Unterseiten — seit V11 in Gruppen statt in einer Liste. */
+const alle = () => screen.getByRole('region', { name: 'Alle Einstellungen' });
+/** Erledigtes ist seit V11 einen Tipp entfernt. */
+const erledigteZeigen = () => userEvent.click(screen.getByRole('button', { name: /Erledigt/ }));
+
+/** Ohne Seitenhilfe (hier) trägt die Überschrift das „i“ — deshalb über den Anfang. */
+const gruppeAnfang = (titel: string) =>
+  screen.getByRole('heading', { name: new RegExp(`^${titel}`) }).closest('section') as HTMLElement;
+
 const VOLL: Partial<Company> = {
   name: 'Perl Installationen GmbH', strasse: 'Hauptplatz 1', plz: '2700', ort: 'Wiener Neustadt',
   vatId: 'ATU12345678', iban: 'AT611904300234573201',
@@ -81,7 +91,7 @@ describe('Alle Einstellungen je Rolle', () => {
   it('zeigt einem Monteur nur „Mein Konto“ und keinen Einrichtungsstand', () => {
     angemeldet = { ...angemeldet, role: 'Mitarbeiter' };
     zeige();
-    const liste = gruppe('Alle Einstellungen');
+    const liste = alle();
     expect(within(liste).getAllByRole('link').map((l) => l.textContent)).toEqual(['Mein Konto']);
     expect(screen.queryByText('Einrichtungsstand')).not.toBeInTheDocument();
     expect(abgefragt).not.toHaveBeenCalled();
@@ -90,7 +100,7 @@ describe('Alle Einstellungen je Rolle', () => {
   it('zeigt der Buchhaltung ihre drei Unterseiten — und nicht die Sätze', () => {
     angemeldet = { ...angemeldet, role: 'Buchhaltung' };
     zeige();
-    const liste = gruppe('Alle Einstellungen');
+    const liste = alle();
     expect(within(liste).getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Mein Konto', 'Rechnungsvorgaben', 'Kontenrahmen',
     ]);
@@ -180,15 +190,17 @@ describe('Der Einrichtungsstand: Kostensätze, Kontenrahmen, Sicherung (17 E)', 
     los();
     expect(await screen.findByText('5 von 6 erledigt')).toBeInTheDocument();
     const stand = gruppe('Einrichtungsstand');
+    // Oben steht nur, was zu tun ist; der Rest ist einen Tipp entfernt.
+    expect(within(stand).getAllByRole('link').map((l) => l.textContent)).toEqual(['UID-Nummer']);
+    await erledigteZeigen();
     expect(within(stand).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      [expect.stringContaining('Briefkopf'), '/settings/firma'],
       [expect.stringContaining('UID-Nummer'), '/settings/firma'],
+      [expect.stringContaining('Briefkopf'), '/settings/firma'],
       [expect.stringContaining('Bankverbindung'), '/settings/firma'],
       [expect.stringContaining('Kostensätze'), '/settings/saetze'],
       [expect.stringContaining('Kontenrahmen'), '/settings/konten'],
       [expect.stringContaining('Sicherung'), '/settings/sicherung'],
     ]);
-    // Die erledigten Punkte bleiben in der Liste, solange einer offen ist.
     expect(within(stand).getByText('Facharbeiter € 42,00, Helfer € 31,00 je Stunde')).toBeInTheDocument();
     expect(within(stand).getByText('3 Konten für den Buchungsstapel')).toBeInTheDocument();
   });
@@ -243,13 +255,14 @@ describe('Der Einrichtungsstand, wenn alles erledigt ist', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Einrichtungsstand' })).not.toBeInTheDocument();
     expect(screen.queryByText(/von \d erledigt/)).not.toBeInTheDocument();
-    expect(within(gruppe('Alle Einstellungen')).getByRole('link', { name: /Firmendaten/ })).toBeInTheDocument();
+    expect(within(alle()).getByRole('link', { name: /Firmendaten/ })).toBeInTheDocument();
   });
 
   it('Gegenprobe: ist nur ein Punkt offen, steht er mit allen sechs da', async () => {
     konten = [];
     zeige();
     expect(await screen.findByText('5 von 6 erledigt')).toBeInTheDocument();
+    await erledigteZeigen();
     expect(within(gruppe('Einrichtungsstand')).getAllByRole('link')).toHaveLength(6);
   });
 
@@ -258,5 +271,65 @@ describe('Der Einrichtungsstand, wenn alles erledigt ist', () => {
     zeige();
     expect(await screen.findByText('5 von 6 erledigt')).toBeInTheDocument();
     expect(within(gruppe('Einrichtungsstand')).getByRole('link', { name: /Sicherung/ }).closest('li')).toHaveTextContent('prüfen');
+  });
+});
+
+/*
+  V11 (24.12.2026): Gruppen mit dem gegenwärtigen Wert statt einer Liste aus
+  Stichwörtern. Gegenprobe: mit dem Stand davor gibt es keine Gruppen, und
+  „prüfen“ steht unter „offen“ — alle Prüfungen hier sind rot.
+*/
+describe('V11: Gruppen und gegenwärtige Werte', () => {
+  const zeile = (titel: string) => within(alle()).getByRole('link', { name: titel }).closest('li') as HTMLElement;
+
+  it('jede Unterseite steht genau einmal in einer Gruppe — auch für den Administrator', () => {
+    angemeldet = { ...angemeldet, role: 'Administrator' };
+    zeige();
+    const ziele = within(alle()).getAllByRole('link').map((l) => l.getAttribute('href')!.replace('/settings/', ''));
+    const soll = unterseitenFuer('/settings', 'Administrator').map((s) => s.pfad).filter((p) => p !== 'uebersicht');
+    expect([...ziele].sort()).toEqual([...soll].sort());
+    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+      .toEqual(['Dein Konto', 'Dein Betrieb', 'Geld und Belege', 'Daten und Zugriff']);
+  });
+
+  it('eine Gruppe ohne Zeile für diese Rolle steht nicht da', () => {
+    angemeldet = { ...angemeldet, role: 'Buchhaltung' };
+    zeige();
+    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+      .toEqual(['Dein Konto', 'Geld und Belege']);
+  });
+
+  it('nennt, was gerade gilt — aus dem Betrieb und den drei Abfragen von bisher', async () => {
+    betrieb = {
+      ...VOLL, praefixRechnung: 'R', praefixAngebot: '', urlaubJahresbeginn: '04-01', papierkorbFristTage: 30,
+      nachrichtenAufbewahrungMonate: 12,
+      rates: { fach: 78, helper: 52, nightSurcharge: 0.5, emergencySurcharge: 1, vatRate: 0.2, dueDays: 21 },
+    };
+    zeige();
+    expect(zeile('Firmendaten')).toHaveTextContent('Perl Installationen GmbH, Wiener Neustadt');
+    expect(zeile('Sätze und Kosten')).toHaveTextContent('Stundensatz € 78,00, Helfer € 52,00');
+    expect(zeile('Rechnungsvorgaben')).toHaveTextContent('20 % USt, Zahlungsziel 21 Tage');
+    // Ein ausdrücklich leerer Vorsatz ist keiner — er wird nicht als Vorgabe ausgegeben.
+    expect(zeile('Nummernkreise')).toHaveTextContent('Rechnung R, Baustelle B');
+    expect(zeile('Nummernkreise')).not.toHaveTextContent('Angebot');
+    expect(zeile('Personal')).toHaveTextContent('Urlaubsjahr ab 1. April');
+    expect(zeile('Papierkorb')).toHaveTextContent('Hinweis nach 30 Tagen');
+    expect(zeile('Nachrichten')).toHaveTextContent('Private Gespräche 12 Monate aufbewahrt');
+    // Bis die Zahl da ist, sagt die Zeile, was dort steht — nie „0 Konten“.
+    expect(zeile('Kontenrahmen')).toHaveTextContent('Konten für die Kanzlei');
+    await waitFor(() => expect(zeile('Kontenrahmen')).toHaveTextContent('3 Konten für die Kanzlei'));
+  });
+
+  it('eine falsche IBAN steht vor dem, was nur fehlt', async () => {
+    betrieb = { ...VOLL, ort: '', iban: 'AT00 1234' };
+    zeige();
+    await screen.findByText('4 von 6 erledigt');
+    expect(within(gruppe('Einrichtungsstand')).getAllByRole('link').map((l) => l.textContent)).toEqual(['Bankverbindung', 'Briefkopf']);
+  });
+
+  it('die Stichwörter gehen nicht verloren: die Hilfe der Gruppe nennt sie', async () => {
+    zeige();
+    await userEvent.click(within(gruppeAnfang('Geld und Belege')).getByRole('button', { name: /Geld und Belege/ }));
+    expect(within(gruppeAnfang('Geld und Belege')).getByText(/Mahnspesen, Basiszinssatz/)).toBeInTheDocument();
   });
 });

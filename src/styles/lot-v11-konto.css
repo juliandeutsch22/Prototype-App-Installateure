@@ -1,3 +1,7 @@
 /* Designlinie V11 (E101), Seiten: Nachrichten, Einstellungen und Anmeldung. Regelwerk: docs/design/v11/style.md. */
 @layer components {
+  /* ── Einstellungen: Übersicht ─────────────────────────────────────────── */
+  /* Die Gruppen untereinander, am Schreibtisch in zwei Spalten: alle Unterseiten ohne Rollen. */
+  .konto-gruppen { display: grid; gap: 1.5rem; align-items: start; }
+  @media (min-width: 1200px) { .konto-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 }
