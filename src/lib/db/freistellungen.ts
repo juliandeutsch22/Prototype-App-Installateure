@@ -8,6 +8,7 @@ export {
   listFreistellungenVon,
   listBestaetigteFreistellungenAb,
   freistellungBeantragen,
+  freistellungEintragen,
   nachweisPruefen,
   nachweisHochladen,
   nachweisAdresse,

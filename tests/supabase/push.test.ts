@@ -491,6 +491,20 @@ describe('Abwesenheiten melden', () => {
       expect(String(r.body)).not.toMatch(/tod_eltern|Linz/);
     }
   }, 180_000);
+
+  /*
+    TRÄGT DAS BÜRO EIN (Z-9), geht genau eine Meldung hinaus: an die Person.
+    „Neuer Antrag“ ans Büro entfällt, und der Name eines eigenen Anlasses
+    bleibt in der Datenbank. Gelesen am Trigger selbst: was er anstößt.
+  */
+  it('ein Eintrag des Büros stößt keinen „neuen Antrag“ an, und kein Anlass geht hinaus', async () => {
+    const { rows } = await db.query(
+      `select prosrc from pg_proc where oid = 'app.push_bei_freistellung()'::regprocedure`,
+    );
+    const quelle = String(rows[0].prosrc);
+    expect(quelle).toMatch(/new\.status = 'Beantragt' and not new\.vom_buero/);
+    expect(quelle.match(/to_jsonb\(new\) - 'anlass' - 'anlass_name' - 'notiz'/g)).toHaveLength(2);
+  });
 });
 
 /*

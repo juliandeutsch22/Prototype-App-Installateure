@@ -271,8 +271,8 @@ export interface Company {
    * Einschalten nur mit eigenem zweiten Faktor.
    */
   zweiFaktorPflicht?: boolean;
-  /** Abweichende Tage je Anlass der Dienstverhinderung (Schlüssel → Arbeitstage), leer = Vorbelegung. */
-  freistellungAnlaesse?: Record<string, number> | null;
+  /** Abweichende Tage je Anlass der Dienstverhinderung (Schlüssel → Arbeitstage) und eigene Anlässe, leer = Vorbelegung. */
+  freistellungAnlaesse?: import('@shared/freistellung').AnlassEinstellung | null;
   /** Ab so vielen Kalendertagen unbezahlt am Stück schlägt die App die Kürzung des Anspruchs vor. */
   kuerzungAbTagen?: number;
   /**
@@ -1902,6 +1902,10 @@ export interface Freistellung {
   kindUnter12?: boolean;
   zusatzwoche?: boolean;
   notiz?: string | null;
+  /** Name eines eigenen Anlasses beim Eintragen (Z-9) — gilt auch, wenn der Betrieb ihn später umbenennt. */
+  anlassName?: string | null;
+  /** Vom Büro für die Person eingetragen (Z-9); wer es war, steht in `bestaetigtVonName`. */
+  vomBuero?: boolean;
   status: 'Beantragt' | 'Bestätigt' | 'Abgelehnt' | 'Storniert';
   /** Nur bis zur Entscheidung. */
   nachweisPfad?: string | null;

@@ -1,5 +1,5 @@
 import type { Freistellung } from '@/types';
-import { ART_NAME, anlassVon, anlaesseDesBetriebs, istArztbesuch } from '@shared/freistellung';
+import { ART_NAME, BEZAHLTE_FREISTELLUNG, anlassVon, anlaesseDesBetriebs, istArztbesuch, type AnlassEinstellung } from '@shared/freistellung';
 import { datumAT } from '@/lib/datum';
 import { fmtDauer, localDateStr } from '@/lib/time';
 import { zeitraumText } from './abwesenheitText';
@@ -13,17 +13,23 @@ export function freistellungZeitraum(f: Pick<Freistellung, 'von' | 'bis' | 'zeit
 }
 
 /** Art und Anlass in Worten. Den Anlass sieht nur, wer den Antrag lesen darf. */
-export function freistellungWas(f: Pick<Freistellung, 'art' | 'anlass' | 'zusatzwoche' | 'kindUnter12'>, abweichend?: Record<string, number> | null): string {
+export function freistellungWas(f: Pick<Freistellung, 'art' | 'anlass' | 'anlassName' | 'zusatzwoche' | 'kindUnter12'>, abweichend?: AnlassEinstellung | null): string {
   // Ein Arztbesuch ist rechtlich eine Dienstverhinderung, heißt aber, was er ist (E35).
   if (istArztbesuch(f)) return 'Arztbesuch';
   if (f.art === 'dienstverhinderung') {
-    const a = anlassVon(f.anlass, anlaesseDesBetriebs(abweichend));
-    return `${ART_NAME.dienstverhinderung}${a ? ` — ${a.name}` : ''}`;
+    // Ein eigener Anlass heißt, wie er beim Eintragen hieß — auch wenn der Betrieb ihn entfernt hat.
+    const name = f.anlassName ?? anlassVon(f.anlass, [...anlaesseDesBetriebs(abweichend), BEZAHLTE_FREISTELLUNG])?.name;
+    return `${ART_NAME.dienstverhinderung}${name ? ` — ${name}` : ''}`;
   }
   if (f.art === 'pflegefreistellung') {
     return `${ART_NAME.pflegefreistellung}${f.kindUnter12 ? ' — Kind unter 12' : ''}${f.zusatzwoche ? ', zweite Woche' : ''}`;
   }
   return ART_NAME.unbezahlt;
+}
+
+/** Hat das Büro den Eintrag gemacht, gab es keinen Antrag und keine Bestätigung (Z-9). */
+export function entschiedenWort(f: Pick<Freistellung, 'status' | 'vomBuero'>): string {
+  return f.vomBuero && f.status === 'Bestätigt' ? 'Eingetragen' : f.status;
 }
 
 /** Der dauerhafte Vermerk zum Nachweis — die Datei selbst gibt es dann nicht mehr. */

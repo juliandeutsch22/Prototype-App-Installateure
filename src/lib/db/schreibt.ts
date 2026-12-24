@@ -59,6 +59,7 @@ const TABELLEN: Record<string, string> = {
   einsatz_loeschen: plan,
   einsatz_speichern: plan,
   einsatz_umplanen: plan,
+  freistellung_eintragen: 'time_entries',
   freistellung_entscheiden: 'time_entries',
   guthaben_umbuchen: 'invoices',
   inventur_buchen: lager,

@@ -116,21 +116,41 @@ export function listFreistellungenVon(companyId: string, uids: string[]) {
   });
 }
 
+const antragWerte = (a: FreistellungAntrag) => ({
+  p_art: a.art,
+  p_anlass: a.anlass ?? null,
+  p_ereignis: a.ereignisDatum ?? null,
+  p_von: a.von,
+  p_bis: a.bis,
+  p_zeit_von: a.zeitVon ?? null,
+  p_zeit_bis: a.zeitBis ?? null,
+  p_kind_unter_12: a.kindUnter12 ?? false,
+  p_zusatzwoche: a.zusatzwoche ?? false,
+  p_notiz: a.notiz ?? null,
+});
+
 export async function freistellungBeantragen(a: FreistellungAntrag): Promise<string> {
-  const { data, error } = await derClient().rpc('freistellung_beantragen', {
-    p_art: a.art,
-    p_anlass: a.anlass ?? null,
-    p_ereignis: a.ereignisDatum ?? null,
-    p_von: a.von,
-    p_bis: a.bis,
-    p_zeit_von: a.zeitVon ?? null,
-    p_zeit_bis: a.zeitBis ?? null,
-    p_kind_unter_12: a.kindUnter12 ?? false,
-    p_zusatzwoche: a.zusatzwoche ?? false,
-    p_notiz: a.notiz ?? null,
-  });
+  const { data, error } = await derClient().rpc('freistellung_beantragen', antragWerte(a));
   if (error) throw new Error(error.message);
   return data as string;
+}
+
+/**
+ * FÜR JEMANDEN EINTRAGEN (Z-9): das Büro legt an und bestätigt in einem Zug.
+ * Die Datenbank ruft dabei `freistellung_entscheiden`; lehnt die ab, steht
+ * auch kein Antrag da. Nachweise gibt es hier nur auf Papier — eine Datei
+ * wäre mit dem Bestätigen ohnehin gleich wieder gelöscht.
+ */
+export async function freistellungEintragen(
+  a: FreistellungAntrag & { userId: string } & EntscheidungsAngaben,
+): Promise<FreistellungErgebnis & { id: string }> {
+  const { data, error } = await derClient().rpc('freistellung_eintragen', {
+    p_user: a.userId,
+    ...antragWerte(a),
+    ...entscheidungWerte(a),
+  });
+  if (error) throw new Error(error.message);
+  return data as FreistellungErgebnis & { id: string };
 }
 
 /** Vorher geprüft, nicht erst am Eimer: dessen Meldung ist englisch. */
@@ -198,15 +218,8 @@ export async function freistellungZurueckziehen(antrag: Pick<Freistellung, 'id' 
   if (error) throw new Error(error.message);
 }
 
-/**
- * Entscheiden. Die Datei des Nachweises wird danach gelöscht — auch beim
- * Ablehnen und Stornieren (Entscheidung 5). Scheitert das Löschen, steht
- * das in `dateiBlieb`; die nächste Liste räumt sie weg.
- */
-export async function freistellungEntscheiden(daten: {
-  id: string;
-  entscheidung: 'Bestätigt' | 'Abgelehnt' | 'Storniert';
-  grund?: string;
+/** Was beim Bestätigen dazukommt — gleich, ob ein Antrag wartet oder das Büro einträgt. */
+export interface EntscheidungsAngaben {
   nachweisGeprueft?: boolean;
   kuerzung?: Array<{ urlaubsjahr: number; tage: number }>;
   /** Tage über dem Kontingent: als Urlaub buchen oder als Sonderurlaub bestätigen (G17). */
@@ -217,19 +230,34 @@ export async function freistellungEntscheiden(daten: {
   angerechnetMin?: number | null;
   /** Pflicht, wenn `angerechnetMin` vom Vorschlag abweicht. */
   anrechnungGrund?: string;
+}
+
+const entscheidungWerte = (e: EntscheidungsAngaben) => ({
+  p_nachweis_geprueft: e.nachweisGeprueft ?? false,
+  p_kuerzung: e.kuerzung && e.kuerzung.length > 0 ? e.kuerzung : null,
+  p_ueber_kontingent: e.ueberKontingent ?? null,
+  p_ueber_grund: e.ueberGrund ?? null,
+  p_angerechnet_min: e.angerechnetMin ?? null,
+  p_anrechnung_grund: e.anrechnungGrund ?? null,
+});
+
+/**
+ * Entscheiden. Die Datei des Nachweises wird danach gelöscht — auch beim
+ * Ablehnen und Stornieren (Entscheidung 5). Scheitert das Löschen, steht
+ * das in `dateiBlieb`; die nächste Liste räumt sie weg.
+ */
+export async function freistellungEntscheiden(daten: {
+  id: string;
+  entscheidung: 'Bestätigt' | 'Abgelehnt' | 'Storniert';
+  grund?: string;
   /** Arztbesuch ablehnen: als Zeitausgleich buchen oder ohne Buchung. */
   ablehnungFolge?: 'zeitausgleich' | 'keine' | null;
-}): Promise<FreistellungErgebnis & { dateiBlieb: boolean }> {
+} & EntscheidungsAngaben): Promise<FreistellungErgebnis & { dateiBlieb: boolean }> {
   const { data, error } = await derClient().rpc('freistellung_entscheiden', {
     p_id: daten.id,
     p_entscheidung: daten.entscheidung,
     p_grund: daten.grund ?? '',
-    p_nachweis_geprueft: daten.nachweisGeprueft ?? false,
-    p_kuerzung: daten.kuerzung && daten.kuerzung.length > 0 ? daten.kuerzung : null,
-    p_ueber_kontingent: daten.ueberKontingent ?? null,
-    p_ueber_grund: daten.ueberGrund ?? null,
-    p_angerechnet_min: daten.angerechnetMin ?? null,
-    p_anrechnung_grund: daten.anrechnungGrund ?? null,
+    ...entscheidungWerte(daten),
     p_ablehnung_folge: daten.ablehnungFolge ?? null,
   });
   if (error) throw new Error(error.message);

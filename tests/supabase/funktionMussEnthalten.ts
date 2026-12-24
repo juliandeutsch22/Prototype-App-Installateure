@@ -116,4 +116,19 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0"],
     warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag',
   },
+  {
+    funktion: 'app.freistellung_anlegen(public.users,boolean,text,text,date,date,date,time,time,boolean,boolean,text)',
+    merkmale: ['app.urlaubstage_person(', 'coalesce(app.wochenstunden_am(person, p_von), 40)', 'app.eigener_anlass('],
+    warum: 'Die Prüfungen aus freistellung_beantragen, vom Endstand übernommen (Z-9, 20261228045000): Arbeitstage zum Datum und null Wochenstunden aus den Textersätzen 20261116020000 und 20261116024000',
+  },
+  {
+    funktion: 'public.freistellung_beantragen(text,text,date,date,date,time,time,boolean,boolean,text)',
+    merkmale: ['app.freistellung_anlegen(person, false'],
+    warum: 'Ruft die gemeinsamen Prüfungen für die eigene Person (Z-9, Neufassung 20261228045000)',
+  },
+  {
+    funktion: 'public.freistellung_entscheiden(uuid,text,text,boolean,jsonb,text,text,numeric,text,text)',
+    merkmale: ['app.urlaubstage_person(', "f.anlass <> 'bezahlte_freistellung'"],
+    warum: 'Zwei bezahlte Freistellungen an einem Tag sind keine Teilung (Z-9, Textersatz 20261228045000)',
+  },
 ];

@@ -312,6 +312,8 @@ export interface AbwesenheitDoc {
    * geht nie mit; nur diese Angabe, damit die Meldung nicht „Sonderurlaub“ sagt.
    */
   arztbesuch?: boolean;
+  /** Das Büro hat den Sonderurlaub für die Person eingetragen (Z-9) — sie hat ihn nicht beantragt. */
+  vomBuero?: boolean;
   /** Uhrzeit des Termins — beim Arztbesuch steht sie in der Meldung. */
   zeitVon?: string | null;
   zeitBis?: string | null;
@@ -332,6 +334,7 @@ export function abwesenheitAusZeile(zeile: Record<string, unknown> | undefined):
     zaBis: (zeile.za_bis as string | null | undefined) ?? null,
     zaStunden: zeile.za_stunden === undefined || zeile.za_stunden === null ? null : Number(zeile.za_stunden),
     arztbesuch: zeile.arztbesuch === true,
+    vomBuero: zeile.vom_buero === true,
     zeitVon: (zeile.zeit_von as string | null | undefined) ?? null,
     zeitBis: (zeile.zeit_bis as string | null | undefined) ?? null,
   };
@@ -493,7 +496,7 @@ export function textFreistellungAntrag(a: AbwesenheitDoc, id: string): Meldung {
 export function textFreistellungEntscheidung(a: AbwesenheitDoc, id: string): Meldung {
   const was = a.arztbesuch ? 'Arztbesuch'
     : a.art === 'unbezahlt' ? 'Unbezahlter Urlaub' : a.art === 'pflegefreistellung' ? 'Pflegefreistellung' : 'Sonderurlaub';
-  const wie = a.status === 'Bestätigt' ? 'bestätigt' : a.status === 'Abgelehnt' ? 'abgelehnt' : 'zurückgenommen';
+  const wie = a.status === 'Bestätigt' ? (a.vomBuero ? 'eingetragen' : 'bestätigt') : a.status === 'Abgelehnt' ? 'abgelehnt' : 'zurückgenommen';
   return {
     title: `${was} ${wie}`,
     body: a.arztbesuch ? terminKurz(a) : zeitraumKurz(a),

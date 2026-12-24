@@ -1332,5 +1332,29 @@
     "ziel": "ConfirmDialog",
     "seit": "2026-11-29",
     "grund": "Z-7 (24.12.2026): die Rückfrage ist da, mit der Liste des Offenen in `MonatAbschliessen.tsx`; geöffnet wird sie weiter aus dem ⋯, dazu aus Kennzahl und Hinweiszeile."
+  },
+  {
+    "datei": "src/features/vacations/FreistellungenBestaetigen.tsx",
+    "art": "beschriftung",
+    "text": "Grund für die Tage darüber",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Z-9 (24.12.2026): unverändert da, jetzt aus dem gemeinsamen Baustein `FreistellungTeile.tsx` — derselbe steht auch in „Für jemanden eintragen“."
+  },
+  {
+    "datei": "src/features/vacations/FreistellungenBestaetigen.tsx",
+    "art": "beschriftung",
+    "text": "um Tage",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Z-9 (24.12.2026): unverändert da, jetzt aus dem gemeinsamen Baustein `FreistellungTeile.tsx` — derselbe steht auch in „Für jemanden eintragen“."
+  },
+  {
+    "datei": "src/features/vacations/FreistellungenBestaetigen.tsx",
+    "art": "beschriftung",
+    "text": "Urlaubsjahr {…} kürzen",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "Z-9 (24.12.2026): unverändert da, jetzt aus dem gemeinsamen Baustein `FreistellungTeile.tsx` — derselbe steht auch in „Für jemanden eintragen“."
   }
 ]

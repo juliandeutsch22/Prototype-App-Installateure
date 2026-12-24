@@ -89,6 +89,13 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       + 'Stellen; personLoeschen.test.ts hält jeden Schlüssel der Datenauskunft gegen den Bericht, '
       + 'funktionMussEnthalten.ts die Tabellen der früheren Textersätze.',
   },
+  {
+    funktion: 'public.freistellung_beantragen',
+    migration: '20261228045000_freistellung_fuer_jemanden.sql',
+    grund:
+      'Z-9: der Rumpf zieht vom Endstand (prosrc) nach app.freistellung_anlegen um, damit Antrag und Eintrag des Büros dieselben '
+      + 'Prüfungen haben; hier bleibt der Aufruf für die eigene Person. funktionMussEnthalten.ts hält die Textersätze dort fest.',
+  },
 ];
 
 interface Ereignis {

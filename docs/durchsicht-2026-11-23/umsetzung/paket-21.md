@@ -15,6 +15,7 @@ Migrationen `20261228010000` bis `20261228049000`.
 | Grenze 5 | Die Vorschau beim Kürzen zählt Arbeitstage (`urlaubsTage` mit Verlauf und Feiertagen, 24./31.12. halb) und lässt Teile ohne Arbeitstag weg wie `urlaub_kuerzen` | `kuerzenVorschau.test.ts`, `AntragKnopf.test.tsx`: mit der alten Vorschau rot; „ohne Arbeitszeit der Person nur die Zeiträume“ hält den bisherigen Satz fest |
 | Grenze 11 | `20261228032000` und `fuehrtZeitkonto`: der Schalter „Führt ein Zeitkonto“ der Benutzerakte wirkt auch für die Rolle Administrator. Er steht auf „aus“ | `zeitkontoSaldo.test.ts` (App = Datenbank; aus: kein Konto): ohne die Migration rot, die Bestandsprüfung bleibt grün. `rollenPaket4`, `BenutzerakteView`, `AccountingView`: mit der alten Regel 3 rot |
 | Z-8 | `20261228040000`: am ersten Tag einer Krankmeldung steht „Krank“ neben Arbeit, in beiden Reihenfolgen und über den Timer; gutgeschrieben wird `max(0, Soll − Arbeit)`. Eine Stelle in der App (`tagesgutschriftMin`), eine in der Datenbank (`app.zeitkonto_rechnung`). Lohn-CSV: Krank-Tag, dazu „Krank neben Arbeit(Std)“, nur wenn es einen solchen Tag gibt | `krankAbMittag.test.ts` (Datenbank): ohne die Migration 5 rot, die 6 „bleibt gleich“ grün; `krankAbMittag.test.ts` (App): alte Rechnung 6 rot. Altbestand: `zeitkontoZwischenstand.test.ts` und einmalig alte gegen neue Funktion, 325 Monate, 0 Abweichungen |
+| Z-9 | `20261228045000`: `freistellung_eintragen` für Büro, Geschäftsführung, Administration (unbezahlt nur die letzten beiden), nie für sich selbst; bestätigt über `freistellung_entscheiden`. Die Prüfungen des Antrags stehen jetzt in `app.freistellung_anlegen`, beide Wege rufen sie. Eigene Anlässe in `companies.freistellung_anlaesse` (`eigen_…` mit Name und Tagen oder „notwendige Zeit“), „Bezahlte Freistellung“ nur vom Büro. Oberfläche: „Für jemanden eintragen“ in der Bestätigungskarte, eigene Anlässe in den Einstellungen | `freistellungFuerJemanden.test.ts` (Datenbank): ohne die Migration 11 von 16 rot, die Fälle „gleich geblieben“ grün; `FreistellungEintragen.test.tsx`, `SonderurlaubKarte.test.tsx`, `freistellung.test.ts` |
 
 Zu Z-6: der Jugendschutz-Wächter kann über den Antrag nicht greifen, weil nur das Büro entscheidet und
 er nur die Person selbst sperrt; geprüft ist deshalb, dass die Jugendliche beantragt, aber nicht umsetzt.
@@ -34,3 +35,11 @@ Meldung neben Arbeit zählt weiter ganz, und wer eine bestehende Meldung nur ver
 Arbeit neben einem Krank-Tag aus einer Meldung konnte nur zwischen dem 24. und 26.09.2026 entstehen (vor
 `app.ganzer_tag_allein`) oder durch eine Einspielung; ein solcher Tag zählt jetzt nicht mehr doppelt. Die Sicht
 `monthly_stats` zählt Krank-Tage weiter ganz: die App rechnet den Saldo seit dem 15.11. nicht mehr daraus.
+
+Zu Z-9: „erfasst von“ ist keine eigene Spalte. `freistellungen.vom_buero` sagt, dass es keinen Antrag gab; wer es war,
+steht schon in `bestaetigt_von_name` und bleibt dort auch nach dem Zurücknehmen. Der Name eines eigenen Anlasses wird
+am Eintrag festgehalten (`anlass_name`), damit Umbenennen oder Entfernen die Geschichte nicht ändert; er geht so wenig
+in eine Meldung wie der Anlass. Über das Papier hinaus: auch der Arztbesuch lässt sich eintragen (sonst bliebe genau
+dieselbe Lücke), und Einträge des Büros bleiben 60 Tage nach ihrem Ende zum Zurücknehmen stehen, weil sie oft erst im
+Nachhinein kommen. Speichert während der Auslieferung noch eine alte App-Fassung die Karte „Sonderurlaub und
+Arztbesuch“, fallen gerade angelegte eigene Anlässe aus der Auswahl; die Einträge behalten ihren Namen.

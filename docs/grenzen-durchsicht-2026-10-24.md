@@ -41,7 +41,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Jugendschutz: die Datenbank sperrt nur über 8 Std. und in der Nachtruhe, der Rest ist Rückfrage und Fall (Stand 12.3) | Fachlich: Ausnahmen sind zulässig, aber begründet – sperren hieße, sie zu verhindern |
 | Jugendschutz: ohne Geburtsdatum ist niemand jugendlich (Stand 12.3) | Ohne die Angabe lässt sich nichts prüfen; A7 sorgt dafür, dass sie da ist |
 | Teilzeit: ob Mehrarbeit im Quartal ausgeglichen wird, entscheidet die Lohnverrechnung; abweichende Regeln anderer Kollektivverträge kennt Senklot nicht (T-1) | Fachlich bzw. Umfang: Senklot rechnet nach KV Metallgewerbe; ein anderer KV ist ein eigener Auftrag |
-| Sonderurlaub: Pflegestunden über dem Kontingent warnen statt zu sperren; stundenweise nur bei Vorladung, Musterung und Pflege (Stand 10.3) | Rechtlich bzw. fachlich |
+| Sonderurlaub: Pflegestunden über dem Kontingent warnen statt zu sperren; stundenweise nur bei Vorladung, Musterung und Pflege (Stand 10.3), seit Z-9 auch bei eigenen Anlässen ohne feste Tage und bei der bezahlten Freistellung | Rechtlich bzw. fachlich |
 | Zeit teilen: verrechnete Buchungen nicht teilbar; Pause bleibt als Zahl am längeren Teil (Stand 15.6, 15.10) | Verrechnet ist ein Beleg; die Pause hat keine Uhrzeit in den Daten |
 | Teilen und Einfügen nur mit Verbindung (Stand 15.6, 15.10) | Beide ändern mehrere Buchungen in einem Zug; offline könnte ein zweites Gerät dazwischen schreiben |
 | Handwerksschein ohne jedes Netz neu beginnen (E49, Stand 46) | Datenschutz: Baustelle, Kunde und Adresse kommen vom Server; ein Vorrat aller Baustellen und Kunden im Browser läge auf geteilten Tablets unverschlüsselt. Mit Netz geöffnet, wird der Schein danach ohne Netz geschrieben und unterschrieben |
@@ -1328,3 +1328,6 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   übersprungen. Grund: fachlich — wer an einem späteren Tag arbeitet, ist nicht krank, dann endet die
   Meldung; und welche Stunden Krankenstand sind und welche der schon entschiedene Antrag, legt das Büro
   fest, indem es den Antrag zurücknimmt.
+- **Beim Eintragen für jemanden lässt sich kein Nachweis hochladen** (Z-9), nur „geprüft“ abhaken. Grund:
+  Datenschutz — die Datei wird mit der Bestätigung gelöscht, und Eintragen und Bestätigen sind hier ein
+  Schritt; sie läge nur, um sofort wieder wegzukommen.

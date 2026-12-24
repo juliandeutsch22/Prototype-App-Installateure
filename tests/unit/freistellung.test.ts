@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  ANLAESSE,
   anlaesseDesBetriebs,
   arbeitsjahr,
   istTeilung,
@@ -15,9 +16,11 @@ import { bilanzAusEintraegen, monatVon } from '@shared/monatsbilanz';
 import {
   empfaengerFreistellung,
   textFreistellungAntrag,
+  abwesenheitAusZeile,
   textFreistellungEntscheidung,
   type Belegschaftsmitglied,
 } from '@shared/notifyLogic';
+import { entschiedenWort, freistellungWas } from '@/features/vacations/freistellungText';
 import { buchungKonflikt } from '@/lib/tagesbuchungen';
 import { calcMonthStats, calcOverallSaldo, saldoAusBilanzen, localDateStr } from '@/lib/time';
 import type { AppUser, TimeEntry } from '@/types';
@@ -276,5 +279,45 @@ describe('Buchen neben stundenweiser Freistellung', () => {
   it('ein ganzer Sonderurlaubstag lässt keine Arbeit daneben', () => {
     expect(buchungKonflikt({ status: 'Anwesend', startTime: '07:00', endTime: '11:00' }, [{ status: 'Dienstverhinderung' }]))
       .toMatch(/gilt für den ganzen Tag/);
+  });
+});
+
+/*
+  Z-9 (Durchsicht 23.11.2026): eigene Anlässe je Betrieb und Einträge des
+  Büros. GEGENPROBE: vor Z-9 kannte `anlaesseDesBetriebs` nur die neun festen.
+*/
+describe('Eigene Anlässe und Einträge des Büros (Z-9)', () => {
+  const einstellung = {
+    geburt: 3, eigen_ab12: { name: 'Hochzeit eines Kindes', tage: 1 }, eigen_cd34: { name: 'Blutspende' }, 'eigen_!': { name: 'Unsinn' },
+  };
+
+  it('stehen nach den festen, mit ihren Tagen oder der notwendigen Zeit', () => {
+    const alle = anlaesseDesBetriebs(einstellung);
+    expect(alle.slice(0, ANLAESSE.length).map((a) => a.schluessel)).toEqual(ANLAESSE.map((a) => a.schluessel));
+    expect(alle.slice(ANLAESSE.length)).toEqual([
+      { schluessel: 'eigen_cd34', name: 'Blutspende', tage: null, regel: 'notwendigeZeit' },
+      { schluessel: 'eigen_ab12', name: 'Hochzeit eines Kindes', tage: 1, regel: 'proFall' },
+    ]);
+  });
+
+  it('gleich geblieben: ohne eigene Anlässe steht genau die bisherige Liste da — auch keine bezahlte Freistellung', () => {
+    expect(anlaesseDesBetriebs(null)).toEqual([...ANLAESSE]);
+    expect(anlaesseDesBetriebs({ geburt: 3 })).toHaveLength(ANLAESSE.length);
+  });
+
+  it('der Name am Antrag gilt, auch wenn der Betrieb den Anlass entfernt hat', () => {
+    const f = { art: 'dienstverhinderung' as const, anlass: 'eigen_ab12' };
+    expect(freistellungWas({ ...f, anlassName: 'Hochzeit eines Kindes' }, null)).toBe('Sonderurlaub — Hochzeit eines Kindes');
+    expect(freistellungWas(f, null)).toBe('Sonderurlaub');
+    expect(freistellungWas({ ...f, anlass: 'bezahlte_freistellung' }, null)).toBe('Sonderurlaub — Bezahlte Freistellung');
+  });
+
+  it('die Person liest „eingetragen“, nicht „bestätigt“ — beantragt hat sie nichts', () => {
+    const zeile = { von: '2026-03-02', bis: '2026-03-03', art: 'dienstverhinderung', status: 'Bestätigt' };
+    expect(textFreistellungEntscheidung(abwesenheitAusZeile({ ...zeile, vom_buero: true })!, 'f1').title).toBe('Sonderurlaub eingetragen');
+    expect(textFreistellungEntscheidung(abwesenheitAusZeile({ ...zeile, vom_buero: false })!, 'f1').title).toBe('Sonderurlaub bestätigt');
+    expect(textFreistellungEntscheidung(abwesenheitAusZeile(zeile)!, 'f1').title).toBe('Sonderurlaub bestätigt');
+    expect([entschiedenWort({ status: 'Bestätigt', vomBuero: true }), entschiedenWort({ status: 'Bestätigt' }), entschiedenWort({ status: 'Storniert', vomBuero: true })])
+      .toEqual(['Eingetragen', 'Bestätigt', 'Storniert']);
   });
 });
