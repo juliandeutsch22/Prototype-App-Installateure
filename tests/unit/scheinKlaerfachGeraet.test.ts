@@ -30,7 +30,7 @@ vi.mock('@/lib/db/pg/workSheets', () => ({
 }));
 
 const { unveraendertErneutSenden } = await import('@/lib/db/pg/scheinErneut');
-const { klaerfaelleHochladen } = await import('@/lib/db/pg/scheinKlaerfach');
+const { eigenerKlaerfall, klaerfachRuht, klaerfaelleHochladen } = await import('@/lib/db/pg/scheinKlaerfach');
 
 /**
  * K-7 UND K-6 AUF DEM GERÄT (Kanzlei-Recherche 29.11.2026).
@@ -275,6 +275,25 @@ describe('Ins Klärfach (K-6)', () => {
     expect(await klaerfaelleHochladen('m1', { rpc } as unknown as SupabaseClient)).toBe(1);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(await gesicherteScheine('m1')).toEqual([]);
+  });
+
+  it('mehrere eigene Fälle: der neueste passende — und wer wartet, sieht den gerade hochgeladenen', async () => {
+    const zeilen = [
+      { id: 'f2', schein_id: 's1', gemeldet_von: 'm1', grund: 'g', gemeldet_am: '2026-12-02T08:00:00Z', vorgaenge: [vorgang(5, 'schein_speichern')] },
+      { id: 'f1', schein_id: 's1', gemeldet_von: 'm1', grund: 'g', gemeldet_am: '2026-12-01T08:00:00Z', vorgaenge: [vorgang(1, 'schein_speichern')] },
+    ];
+    const kette = { eq: () => kette, is: () => kette, order: async () => ({ data: zeilen, error: null }) };
+    const c = { from: () => ({ select: () => kette }) } as unknown as SupabaseClient;
+    expect((await eigenerKlaerfall('m1', 's1', undefined, c))?.klaerfallId).toBe('f2');
+    expect((await eigenerKlaerfall('m1', 's1', (g) => g.klaerfallId === 'f1', c))?.klaerfallId).toBe('f1');
+    expect(await eigenerKlaerfall('m1', 's1', () => false, c)).toBeUndefined();
+
+    await scheinSichern([vorgang(1, 'schein_speichern')], 'verworfen');
+    let angekommen = false;
+    const langsam = { rpc: async () => { await new Promise((f) => setTimeout(f, 20)); angekommen = true; return { data: 'f1', error: null }; } };
+    void klaerfaelleHochladen('m1', langsam as unknown as SupabaseClient);
+    await klaerfachRuht();
+    expect(angekommen).toBe(true);
   });
 
   it('ein Fall aus dem Klärfach steht in derselben Form da wie eine Kopie', () => {

@@ -225,6 +225,93 @@ describe('K-6: das Klärfach', () => {
   });
 });
 
+/*
+  Durchsicht Dezember 2026 (Bericht 4 Fund 2): derselbe Schein liegt auf zwei
+  Geräten, und die Folge zählt je Gerät ab 1. GEGENPROBE (gesehen): ohne
+  `20261224011000_klaerfach_je_person.sql` sind die ersten drei Fälle rot —
+  eine Unterschrift ist weg, die zweite Person findet ihre Meldung nicht, das
+  Absenden der einen legt die andere mit ab. „Bleibt gleich“ ist in beiden
+  Fassungen grün.
+*/
+describe('Derselbe Schein auf zwei Geräten: keine Unterschrift fällt weg', () => {
+  const vorgaenge = (id: string, k: Konto, angelegt: number, wer: string, folge = 7) => {
+    const kundeHier = { name: wer, bild: 'data:image/png;base64,S1VOREU=', geraetZeit: angelegt };
+    return [
+      { ...speichern(id, inhalt()), folge, angelegt, uid: k.uid },
+      { ...unterschreiben(id, { p_kunde: kundeHier }), folge: folge + 1, angelegt: angelegt + 1, uid: k.uid },
+    ];
+  };
+  const melden = async (k: Konto, id: string, v: unknown[]) => {
+    const { data, error } = await k.client.rpc('schein_klaerfall_melden', { p_schein: id, p_vorgaenge: v, p_grund: 'Verworfen' });
+    if (error) throw new Error(error.message);
+    return data as string;
+  };
+  /** Die Namen aller Kundenunterschriften, die zu diesem Schein irgendwo im Klärfach stehen. */
+  const unterschriften = async (id: string) => {
+    const { data } = await admin.from('schein_klaerfaelle').select('vorgaenge').eq('schein_id', id);
+    return ((data ?? []) as { vorgaenge: Sendung[] }[]).flatMap((f) => f.vorgaenge)
+      .map((v) => (v.daten as { parameter: { p_kunde?: { name: string } } }).parameter.p_kunde?.name).filter(Boolean).sort();
+  };
+
+  it('Handy und Tablet derselben Person, gleiche Folge: beide Unterschriften bleiben, jede in ihrem Fall', async () => {
+    const id = crypto.randomUUID();
+    const handy = await melden(monteur, id, vorgaenge(id, monteur, 1000, 'Am Handy'));
+    const tablet = await melden(monteur, id, vorgaenge(id, monteur, 2000, 'Am Tablet'));
+    expect(await unterschriften(id)).toEqual(['Am Handy', 'Am Tablet']);
+    expect(tablet).not.toBe(handy);
+    // Beide stehen der Person offen, die gemeldet hat.
+    const { data } = await monteur.client.from('schein_klaerfaelle').select('id').eq('schein_id', id).is('erledigt_am', null);
+    expect(data).toHaveLength(2);
+  });
+
+  it('zwei Personen: jede hat ihren eigenen Fall und findet ihn wieder', async () => {
+    const id = crypto.randomUUID();
+    await melden(monteur, id, vorgaenge(id, monteur, 1000, 'Beim Monteur'));
+    const zweiter = await melden(kollege, id, vorgaenge(id, kollege, 2000, 'Beim Kollegen'));
+    expect(await unterschriften(id)).toEqual(['Beim Kollegen', 'Beim Monteur']);
+    const { data } = await kollege.client.from('schein_klaerfaelle').select('id').eq('schein_id', id);
+    expect(data).toEqual([{ id: zweiter }]);
+  });
+
+  it('wird der eine erneut gesendet, bleibt der Fall mit der anderen Unterschrift offen', async () => {
+    const s = inhalt();
+    const id = crypto.randomUUID();
+    expect(await supabaseSender(monteur.client)(speichern(id, s))).toEqual({ art: 'ok' });
+    const mein = await melden(monteur, id, [
+      { ...speichern(id, s), folge: 7, angelegt: 1000, uid: monteur.uid },
+      { ...unterschreiben(id), folge: 8, angelegt: 1001, uid: monteur.uid },
+    ]);
+    const vomTablet = await melden(monteur, id, vorgaenge(id, monteur, 2000, 'Am Tablet'));
+    const vomKollegen = await melden(kollege, id, vorgaenge(id, kollege, 3000, 'Beim Kollegen'));
+    expect(await supabaseSender(monteur.client)(unterschreiben(id, {
+      p_geraet_pruefsumme: pruefsumme(s), p_erneut: { abgelehnt_wegen: 'Verworfen' },
+    }))).toEqual({ art: 'ok' });
+    const { data } = await admin.from('schein_klaerfaelle').select('id, erledigt_wie').eq('schein_id', id);
+    const wie = new Map((data as { id: string; erledigt_wie: string | null }[]).map((f) => [f.id, f.erledigt_wie]));
+    expect(wie.get(mein)).toBe('erneut_gesendet');
+    expect(wie.get(vomTablet)).toBeNull();
+    expect(wie.get(vomKollegen)).toBeNull();
+  });
+
+  it('bleibt gleich: dieselbe Kopie noch einmal, auch ergänzt, trifft denselben Fall ohne Verdopplung', async () => {
+    const id = crypto.randomUUID();
+    const alle = vorgaenge(id, monteur, 1000, 'Am Handy');
+    const erster = await melden(monteur, id, alle.slice(0, 1));
+    expect(await melden(monteur, id, alle.slice(0, 1))).toBe(erster);
+    expect(await melden(monteur, id, alle)).toBe(erster);
+    const { data } = await admin.from('schein_klaerfaelle').select('vorgaenge').eq('schein_id', id);
+    expect(data).toHaveLength(1);
+    expect((data![0].vorgaenge as { folge: number }[]).map((v) => v.folge)).toEqual([7, 8]);
+  });
+
+  it('zwei Meldungen im selben Augenblick ergeben einen Fall', async () => {
+    const id = crypto.randomUUID();
+    const v = vorgaenge(id, monteur, 1000, 'Am Handy');
+    const [a, b] = await Promise.all([melden(monteur, id, v), melden(monteur, id, v)]);
+    expect(a).toBe(b);
+  });
+});
+
 describe('K-6: Datenauskunft und Löschung einer Person', () => {
   let gemeldet: Konto;
   const id = crypto.randomUUID();

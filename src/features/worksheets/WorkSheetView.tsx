@@ -489,12 +489,20 @@ export default function WorkSheetView() {
       scheinWartet(entwurfId).catch(() => undefined),
       /*
         K-6: aus „Nicht angekommen“ geöffnet, kann der Stand schon im Klärfach
-        des Betriebs liegen statt auf dem Gerät — dann von dort.
+        des Betriebs liegen statt auf dem Gerät — dann von dort. Wurde dort
+        ein bestimmter Fall angetippt (`fall`), gilt genau der: vom selben
+        Schein kann daneben ein anderer Stand liegen (Handy und Tablet).
       */
-      !user
-        ? Promise.resolve(undefined)
-        : gesicherterSchein(user.uid, entwurfId).catch(() => undefined).then((g) => g
-          ?? (suchparameter.get('gesichert') === '1' ? eigenerKlaerfall(user.uid, entwurfId).catch(() => undefined) : undefined)),
+      (async () => {
+        if (!user) return undefined;
+        const fall = suchparameter.get('fall');
+        const angetippt = fall
+          ? await eigenerKlaerfall(user.uid, entwurfId, (g) => g.klaerfallId === fall).catch(() => undefined)
+          : undefined;
+        return angetippt
+          ?? await gesicherterSchein(user.uid, entwurfId).catch(() => undefined)
+          ?? (suchparameter.get('gesichert') === '1' ? await eigenerKlaerfall(user.uid, entwurfId).catch(() => undefined) : undefined);
+      })(),
     ])
       .then(([{ vomServer: vomServerSelbst, fehler }, wartend, sicherung]) => {
         if (verworfen) return;

@@ -80,9 +80,13 @@ function alsKlaerfall(z: Record<string, unknown>): Klaerfall {
  * Der eigene offene Fall eines Scheins im Klärfach — für „Entwurf wieder
  * aufnehmen“, wenn die Kopie vom Gerät schon dorthin gegangen ist (oder der
  * Schein auf einem anderen Gerät entstand). Ohne Netz oder ohne Fall: keiner.
+ *
+ * Seit `20261224011000_klaerfach_je_person.sql` kann es für einen Schein
+ * mehrere geben (Handy und Tablet mit verschiedenen Unterschriften): der
+ * neueste, auf den `passt` zutrifft.
  */
 export async function eigenerKlaerfall(
-  uid: string, kennung: string, client?: SupabaseClient,
+  uid: string, kennung: string, passt: (g: GesicherterSchein) => boolean = () => true, client?: SupabaseClient,
 ): Promise<GesicherterSchein | undefined> {
   try {
     const { data, error } = await derClient(client)
@@ -91,9 +95,9 @@ export async function eigenerKlaerfall(
       .eq('schein_id', kennung)
       .eq('gemeldet_von', uid)
       .is('erledigt_am', null)
-      .maybeSingle();
-    if (error || !data) return undefined;
-    return ausKlaerfall(alsKlaerfall(data as Record<string, unknown>));
+      .order('gemeldet_am', { ascending: false });
+    if (error) return undefined;
+    return ((data ?? []) as Record<string, unknown>[]).map((z) => ausKlaerfall(alsKlaerfall(z))).find(passt);
   } catch {
     return undefined;
   }

@@ -208,7 +208,8 @@ const gesichertEntfernen = vi.fn(async () => undefined);
 let klaerfallWert: import('@/lib/scheinSicherung').GesicherterSchein | undefined;
 const klaerfallErledigen = vi.fn(async (...a: unknown[]) => { void a; });
 vi.mock('@/lib/db/pg/scheinKlaerfach', () => ({
-  eigenerKlaerfall: async () => klaerfallWert,
+  eigenerKlaerfall: async (_uid: string, _kennung: string, passt: (g: unknown) => boolean = () => true) =>
+    (klaerfallWert && passt(klaerfallWert) ? klaerfallWert : undefined),
   klaerfallErledigen: (...a: unknown[]) => klaerfallErledigen(...a),
 }));
 vi.mock('@/lib/scheinSicherung', async (original) => ({
@@ -2562,6 +2563,16 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
     await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'wieder_aufgenommen'));
     expect(gesichertEntfernen).not.toHaveBeenCalled();
+  });
+
+  it('aus der Liste geöffnet gilt der angetippte Fall, auch wenn auf dem Gerät noch eine andere Kopie liegt', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    const anderer = sicherung();
+    (anderer.vorgaenge[0].daten.parameter as { p_kopf: { notizen: string } }).p_kopf.notizen = 'vom Tablet';
+    klaerfallWert = { ...anderer, schluessel: 'klaerfach|f2', klaerfallId: 'f2' };
+    zeichne('/worksheet?entwurf=g1&gesichert=1&fall=f2');
+    expect(await screen.findByDisplayValue('vom Tablet')).toBeInTheDocument();
   });
 
   it('bleibt gleich: ohne „gesichert=1“ fragt das Öffnen eines Entwurfs nicht beim Klärfach', async () => {
