@@ -4,6 +4,7 @@ import { canProcessOrders } from '@/lib/permissions';
 import { scheinVerbrauchBuchen, scheinVerbrauchVorschlag, type VerbrauchStand } from '@/lib/db/workSheets';
 import { menge } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
 import { List, ListRow } from '@/components/ListRow';
@@ -117,7 +118,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
           <ListRow
             key={z.materialId}
             title={z.name}
-            subtitle={`auf dem Schein ${menge(z.aufSchein, z.einheit)} · nicht ausgegeben ${menge(z.vorschlag, z.einheit)}`}
+            subtitle={<Angaben teile={[`auf dem Schein ${menge(z.aufSchein, z.einheit)}`, `nicht ausgegeben ${menge(z.vorschlag, z.einheit)}`]} />}
           >
             <SelectField
               id={`verbrauch-${z.materialId}`}

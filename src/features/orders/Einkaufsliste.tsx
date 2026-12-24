@@ -26,6 +26,7 @@ import { localDateStr, todayStr } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
 import { postenNeuLaden } from '@/app/offenePosten';
 import Card from '@/components/Card';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
@@ -346,10 +347,9 @@ export default function Einkaufsliste({
                         }
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
+                          <Angaben teile={[z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
-                            ...(z.stornos ?? [])]
-                            .filter(Boolean).join(' · ') || undefined
+                            ...(z.stornos ?? [])]} />
                         }
                       >
                         {!g.supplierId && grosshaendler.length > 0 && (
@@ -502,13 +502,13 @@ export default function Einkaufsliste({
                             {o.einheit ? ` ${o.einheit}` : ''} × {o.bezeichnung}
                           </span>
                         }
-                        subtitle={[
+                        subtitle={<Angaben teile={[
                           o.art === 'lager' ? 'fürs Lager' : o.wer,
                           o.art === 'lager' ? o.notiz : o.kommission,
                           o.bestelltAm ? `bestellt ${fmtTag(o.bestelltAm)}` : '',
                           gebrauchtBisText(o.gebrauchtBis),
                           lieferterminText(o.liefertermin),
-                        ].filter(Boolean).join(' · ')}
+                        ]} />}
                       >
                         <Button
                           variant="ghost"
@@ -1049,7 +1049,7 @@ function LagerPostenFormular({
                     >
                       <span className="min-w-0">{m.name}</span>
                       <span className="shrink-0 text-meta text-ink-muted">
-                        {[m.articleNumber, m.unit, gefundenUeberText(m)].filter(Boolean).join(' · ')}
+                        <Angaben teile={[m.articleNumber, m.unit, gefundenUeberText(m)]} />
                       </span>
                     </button>
                   </li>
@@ -1186,10 +1186,10 @@ function GrosshaendlerPflege({
             <ListRow
               key={h.id}
               title={h.name}
-              subtitle={[
+              subtitle={<Angaben teile={[
                 h.customerNumber ? `Kd.-Nr. ${h.customerNumber}` : '',
                 h.bestellEmail || 'keine Bestelladresse',
-              ].filter(Boolean).join(' · ')}
+              ]} />}
             >
               {!h.bestellEmail && <Marke>ohne E-Mail</Marke>}
               <BearbeitenKnopf label={`${h.name} bearbeiten`} onClick={() => oeffnen(h)} />

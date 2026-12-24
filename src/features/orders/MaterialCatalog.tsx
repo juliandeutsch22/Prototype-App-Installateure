@@ -23,6 +23,7 @@ import { einkaufspreise } from '@/lib/db/kosten';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import { Marke, Warnung } from '@/components/Badge';
 import BottomSheet from '@/components/BottomSheet';
@@ -561,9 +562,9 @@ export default function MaterialCatalog({
                     onOeffnen={() => startEdit(m)}
                     subtitle={
                       // M03a: über die Nummer eines Großhändlers gefunden — dann steht sie dabei.
-                      [m.category, m.articleNumber && `Art.-Nr. ${m.articleNumber}`, gefundenUeberText(m)]
-                        .filter(Boolean)
-                        .join(' · ') || undefined
+                      m.category || m.articleNumber || gefundenUeberText(m)
+                        ? <Angaben teile={[m.category, m.articleNumber && <>Art.-Nr. <Nummer>{m.articleNumber}</Nummer></>, gefundenUeberText(m)]} />
+                        : undefined
                     }
                     pfeil
                   >

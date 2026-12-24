@@ -2193,7 +2193,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                 Schritt.
               */}
               {!eineSeite && (
-                <Card title="Zusammenfassung">
+                <Card title="Zusammenfassung" className="schein-zusammenfassung">
                   <Zusammenfassung
                     onAendern={(nr, name) => {
                       // Wer die Baustelle ändern will, soll nicht erst noch einmal „ändern“ tippen (D8).
@@ -2217,9 +2217,9 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                       },
                       {
                         name: 'Zeiten',
-                        unter:
+                        kurz:
                           zeiten.length === 0
-                            ? 'Keine Zeit auf dem Schein'
+                            ? 'Ohne Zeiten'
                             : `${personen} ${personen === 1 ? 'Person' : 'Personen'}`,
                         wert: gesamtMinuten > 0 ? fmtDauer(gesamtMinuten) : undefined,
                         warnung: offeneZeit
@@ -2229,7 +2229,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                       },
                       {
                         name: 'Material',
-                        unter: `${material.length} ${material.length === 1 ? 'Position' : 'Positionen'}`,
+                        kurz: `${material.length} ${material.length === 1 ? 'Position' : 'Positionen'}`,
                         warnung: offenesMaterial
                           ? `Eingetippt, aber nicht hinzugefügt: ${offenesMaterial}`
                           : ohneMenge.length > 0
@@ -2239,7 +2239,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                       },
                       {
                         name: 'Fotos und Notizen',
-                        unter: <Angaben teile={[
+                        kurz: <Angaben teile={[
                           `${fotos.length} ${fotos.length === 1 ? 'Foto' : 'Fotos'}`,
                           notizen.trim() ? 'mit Notiz' : 'ohne Notiz',
                         ]} />,
@@ -2258,9 +2258,13 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                   Name in Druckbuchstaben NEBEN dem Strich. Eine Unterschrift ohne
                   zuordenbaren Namen ist im Streitfall wenig wert — beim Kunden ist
                   das Feld deshalb Pflicht.
+
+                  Die Linie im Feld (`schein-unterschrift`, V11) ist die vom
+                  Papier: sie sagt, wo unterschrieben wird. Sie liegt über der
+                  Zeichenfläche, nicht in ihr, und kommt nicht mit aufs Bild.
                 */}
                 <div className="space-y-6">
-                  <div id="schein-monteur">
+                  <div id="schein-monteur" className="schein-unterschrift">
                     <InputField
                       id="wsmname"
                       label="Monteur (Name in Druckbuchstaben)"
@@ -2278,7 +2282,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                       />
                     </div>
                   </div>
-                  <div id="schein-kunde">
+                  <div id="schein-kunde" className="schein-unterschrift">
                     <InputField
                       id="wskname"
                       label="Kunde (Name in Druckbuchstaben)"

@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import type { Lagerort } from '@/types';
 import { inventurAnlegen, inventurListen, type InventurUmfang, type Zaehlliste } from '@/lib/db/inventur';
 import Card from '@/components/Card';
+import Angaben from '@/components/Angaben';
+import { Messlatte } from '@/components/Lotwege';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
@@ -57,7 +59,7 @@ export default function Zaehllisten({
 
   const offen = (listen ?? []).filter((l) => l.zustand === 'offen');
   const gebucht = (listen ?? []).filter((l) => l.zustand === 'gebucht');
-  const titel = (l: Zaehlliste) => [l.ortName, l.bezeichnung].filter(Boolean).join(' · ');
+  const titel = (l: Zaehlliste) => <Angaben teile={[l.ortName, l.bezeichnung]} />;
 
   return (
     <>
@@ -78,10 +80,21 @@ export default function Zaehllisten({
             {offen.map((l) => (
               <ListRow
                 key={l.id}
+                gestapelt
                 title={titel(l)}
-                subtitle={`angelegt ${datumAusMs(l.angelegtAm)}${l.angelegtVonName ? ` von ${l.angelegtVonName}` : ''} · gezählt ${zaehlzeitText(l.stichtag)}`}
-                wert={`${l.gezaehlt} von ${l.artikel} gezählt`}
+                subtitle={<Angaben teile={[
+                  `angelegt ${datumAusMs(l.angelegtAm)}${l.angelegtVonName ? ` von ${l.angelegtVonName}` : ''}`,
+                  `gezählt ${zaehlzeitText(l.stichtag)}`,
+                ]} />}
+                // Wie weit die Zählung ist, sieht man an der Strecke, ohne die zwei Zahlen zu vergleichen (V11).
+                wert={
+                  <span className="zaehl-stand">
+                    {l.gezaehlt} von {l.artikel} gezählt
+                    <Messlatte ist={l.gezaehlt} soll={l.artikel} name={null} />
+                  </span>
+                }
                 onOeffnen={() => navigate(`/lager/inventur/${l.id}`)}
+                pfeil
               />
             ))}
           </List>
@@ -98,6 +111,7 @@ export default function Zaehllisten({
                 subtitle={`gebucht ${datumAusMs(l.gebuchtAm)}${l.gebuchtVonName ? ` von ${l.gebuchtVonName}` : ''}`}
                 wert={l.abweichend === 0 ? 'ohne Abweichung' : `${l.abweichend} ${l.abweichend === 1 ? 'Abweichung' : 'Abweichungen'}`}
                 onOeffnen={() => navigate(`/lager/inventur/${l.id}`)}
+                pfeil
               />
             ))}
           </List>

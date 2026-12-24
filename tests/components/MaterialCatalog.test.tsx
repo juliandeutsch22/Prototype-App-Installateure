@@ -777,7 +777,7 @@ describe('Treffer über die Nummer eines Großhändlers (M03a)', () => {
       gefundenUeber: { nummer: 'B-7788', art: 'lieferant', lieferant: 'Beta' },
     } as WithId<Material>];
     zeige();
-    expect(await screen.findByText(/Art\.-Nr\. A-1 · Nr\. B-7788 bei Beta/)).toBeInTheDocument();
+    expect((await screen.findByText(/Nr\. B-7788 bei Beta/)).closest('li')).toHaveTextContent(/Art\.-Nr\. A-1 · Nr\. B-7788 bei Beta/);
   });
 });
 

@@ -782,7 +782,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
       material({ id: 'b', name: 'Dichtband', stock: 4, lagerartikel: true, mindestmenge: 2 }),
     ];
     zeige();
-    expect(await screen.findByText(/Mindestmenge 25/)).toBeInTheDocument();
+    expect(await screen.findByText('mindestens 25')).toBeInTheDocument();
     // Fitting liegt unter 25, Dichtband über seiner Mindestmenge von 2 — obwohl höchstens 5 frei.
     const knapp = screen.getByText('Knapp').closest('div')!.parentElement!;
     expect(knapp).toHaveTextContent('1');
@@ -805,28 +805,47 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
   });
 
   /*
-    PLANLINIE (E30): frei und reserviert gegen den Regalbestand als Maßlinie.
-    Mehr reserviert als im Regal läuft rot darüber; ein leeres Regal ist
-    keine Grenze und bekommt keine Linie.
+    V11: das Freie gegen die MINDESTMENGE statt des Reservierten gegen das
+    Regal (E30) — „reicht es noch?“ ist die Frage an diese Liste. Ohne
+    Mindestmenge gibt es keine Grenze und keine Strecke; über ihr ist die
+    Strecke voll und nicht rot. Gegenprobe: mit dem Stand davor rot.
   */
-  it('bemaßt reserviert gegen das Regal; ohne Bestand keine Linie (Planlinie)', async () => {
+  it('misst das Freie an der Mindestmenge; ohne sie keine Strecke, Regal und Reserviertes als Zahlen (V11)', async () => {
     materialien = [
-      material({ id: 'm1', name: 'Kupferrohr 15', stock: 20 }),
-      material({ id: 'm2', name: 'Pressfitting', stock: 4 }),
-      material({ id: 'm3', name: 'Eckventil', stock: 0 }),
+      material({ id: 'm1', name: 'Kupferrohr 15', stock: 20, mindestmenge: 60 }),
+      material({ id: 'm2', name: 'Pressfitting', stock: 80, mindestmenge: 10 }),
+      material({ id: 'm3', name: 'Eckventil', stock: 7 }),
     ];
-    anforderungen = [
-      anforderung({ id: 'o1', materialId: 'm1', quantity: 5 }),
-      anforderung({ id: 'o2', materialId: 'm2', quantity: 6 }),
-    ];
+    anforderungen = [anforderung({ id: 'o1', materialId: 'm1', quantity: 5 })];
     zeige();
     const rohr = (await screen.findByText('Kupferrohr 15')).closest('li') as HTMLElement;
-    const linie = await within(rohr).findByRole('img', { name: /5 reserviert von 20 m im Regal/ });
-    expect(linie).not.toHaveAttribute('data-darueber');
+    expect(await within(rohr).findByText('15 m frei')).toBeInTheDocument();
+    expect(within(rohr).getByText('mindestens 60')).toBeInTheDocument();
+    expect(within(rohr).getByText('20 im Regal, 5 reserviert')).toBeInTheDocument();
+    const strecke = (z: HTMLElement) => z.querySelector('.messlatte') as HTMLElement | null;
+    expect(strecke(rohr)).toHaveAttribute('data-stufe', 'rot');
+    expect(strecke(rohr)!.querySelector('.messlatte-strecke')).toHaveStyle({ width: '25%' });
+
     const fitting = screen.getByText('Pressfitting').closest('li') as HTMLElement;
-    expect(within(fitting).getByRole('img', { name: /6 reserviert von 4/ })).toHaveAttribute('data-darueber', 'true');
+    expect(strecke(fitting)).not.toHaveAttribute('data-stufe');
+    expect(strecke(fitting)!.querySelector('.messlatte-strecke')).toHaveStyle({ width: '100%' });
+    // Nichts reserviert: frei ist, was im Regal liegt — die Zahl steht einmal.
+    expect(within(fitting).queryByText(/im Regal/)).toBeNull();
+
     const ventil = screen.getByText('Eckventil').closest('li') as HTMLElement;
-    expect(within(ventil).queryByRole('img')).not.toBeInTheDocument();
+    expect(strecke(ventil)).toBeNull();
+    expect(within(ventil).queryByText(/mindestens/)).toBeNull();
+  });
+
+  it('führt vom Knappen zur Einkaufsliste — und nur, solange etwas knapp ist (V11)', async () => {
+    materialien = [material({ id: 'm1', name: 'Kupferrohr 15', stock: 20, mindestmenge: 60 })];
+    const erste = zeige();
+    expect(await screen.findByRole('link', { name: 'Zur Einkaufsliste' })).toHaveAttribute('href', '/anforderungen?reiter=einkauf');
+    erste.unmount();
+    materialien = [material({ id: 'm1', name: 'Kupferrohr 15', stock: 80, mindestmenge: 60 })];
+    zeige();
+    await screen.findByText('80 m frei');
+    expect(screen.queryByRole('link', { name: 'Zur Einkaufsliste' })).toBeNull();
   });
 
   /*
@@ -835,7 +854,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
     sprang der Zustand je Zeile um 14 px, weil die Zahlen ohne Regal schmaler
     waren als die Linie. Gegenprobe: mit dem Stand davor rot.
   */
-  it('die Zeile ist gestapelt; Maßlinie und Zahlen stehen in derselben festen Breite, der Zustand in seiner Spalte (E72)', async () => {
+  it('die Zeile ist gestapelt; Messlatte und Zahlen stehen in derselben festen Breite, der Zustand in seiner Spalte (E72)', async () => {
     materialien = [
       material({ id: 'm1', name: 'Kupferrohr 15', stock: 20 }),
       material({ id: 'm3', name: 'Eckventil', stock: 0 }),
@@ -850,7 +869,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
       // Eine Zustandsspalte auch ohne Zustand — sonst begänne die Linie dort weiter links.
       expect(zeile.querySelector('.zeile-stand > .zeile-zustand')).not.toBeNull();
     }
-    expect(within(rohr).getByRole('img', { name: /5 reserviert von 20 m im Regal/ }).closest('.lager-masslinie')).not.toBeNull();
+    expect(within(rohr).getByText(/20 im Regal, 5 reserviert/).closest('.lager-masslinie')).not.toBeNull();
     expect(within(ventil).getByText(/0 m frei/).closest('.lager-masslinie')).not.toBeNull();
   });
 });
@@ -1183,7 +1202,9 @@ describe('Lager — Reiter „Inventur“ (F14)', () => {
   it('zeigt die offenen Zähllisten mit ihrem Fortschritt; der Reiter steht in der Adresse', async () => {
     zeige('/lager?reiter=inventur');
     expect(await screen.findByText('Hauptlager · Jahresinventur')).toBeInTheDocument();
-    expect(screen.getByText('3 von 10 gezählt')).toBeInTheDocument();
+    const stand = screen.getByText('3 von 10 gezählt');
+    // V11: der Fortschritt als Strecke, bemessen an den Artikeln der Liste.
+    expect(stand.querySelector('.messlatte-strecke')).toHaveStyle({ width: '30%' });
     expect(screen.getByRole('button', { name: 'Neue Zählliste' })).toBeInTheDocument();
   });
 

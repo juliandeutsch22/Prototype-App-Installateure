@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import { useNavigate } from 'react-router-dom';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -262,7 +263,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
         <List>
           {liste.map((g) => {
             const kopf = kopfVon(g);
-            const von = g.klaerfallId && !eigen(g) ? `gemeldet von ${g.gemeldetVonName ?? 'unbekannt'} · ` : '';
+            const von = g.klaerfallId && !eigen(g) && `gemeldet von ${g.gemeldetVonName ?? 'unbekannt'}`;
             return (
               <ListRow
                 key={g.schluessel}
@@ -271,7 +272,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
                 zustand={<Zustand stand="achtung">Nicht angekommen</Zustand>}
                 onOeffnen={() => { setFehler(null); setOffen(g); }}
                 ausgewaehlt={offen?.schluessel === g.schluessel}
-                subtitle={`${von}${kopf.datum ? `${datumAT(kopf.datum)} · ` : ''}${g.grund}`}
+                subtitle={<Angaben teile={[von, kopf.datum && datumAT(kopf.datum), g.grund]} />}
               />
             );
           })}
@@ -300,8 +301,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
               <p className="text-fliess text-ink">Grund: {offen.grund}</p>
               {offenKopf?.baustelle && (
                 <p className="text-meta text-ink-muted">
-                  Baustelle <span className="nr">{offenKopf.baustelle}</span>
-                  {offenKopf.datum ? ` · ${datumAT(offenKopf.datum)}` : ''}
+                  <Angaben teile={['Baustelle', <Nummer>{offenKopf.baustelle}</Nummer>, offenKopf.datum && datumAT(offenKopf.datum)]} />
                 </p>
               )}
               {!offenInhalt?.kopf && (
@@ -316,8 +316,12 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
                 <ul className="mt-1 space-y-1">
                   {offenInhalt.zeiten.map((z, i) => (
                     <li key={i} className="text-fliess text-ink">
-                      {z.mitarbeiter}{z.helfer ? ' (Helfer)' : ''} · {z.von && z.bis ? `${z.von}–${z.bis} · ` : ''}{fmtDauer(z.minuten)}
-                      {z.taetigkeit ? ` · ${z.taetigkeit}` : ''}
+                      <Angaben teile={[
+                        `${z.mitarbeiter}${z.helfer ? ' (Helfer)' : ''}`,
+                        z.von && z.bis && <Nummer>{z.von}–{z.bis}</Nummer>,
+                        <Nummer>{fmtDauer(z.minuten)}</Nummer>,
+                        z.taetigkeit,
+                      ]} />
                     </li>
                   ))}
                 </ul>
