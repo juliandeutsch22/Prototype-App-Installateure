@@ -10,6 +10,7 @@ import { GELIEFERT_ZURUECK_TAGE, listGrosshaendler, lieferungenFuerArtikel } fro
 import ConfirmDialog from '@/components/ConfirmDialog';
 import ZahlFeld from '@/components/ZahlFeld';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { CheckboxField, InputField, SelectField } from '@/components/Field';
 import { LotVerlauf, MehrAnzeigen } from '@/components/LotBausteine';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
@@ -524,24 +525,23 @@ export function Bewegungsverlauf({
     <>
       <LotVerlauf
         name={`Bewegungen: ${artikel.name}`}
-        punkte={zeilen.slice(0, zeigen).map((b) => ({
-          titel: `${ART[b.art]} ${b.menge > 0 ? '+' : ''}${fmtMenge(b.menge)} ${einheit}`,
-          zeit: `${datumAusMs(b.createdAt)} · danach ${fmtMenge(b.bestandNachher)} ${einheit}${
-            orte.length > 0 ? ` · ${ortNameVon(orte, b.lagerortId)}` : ''}`,
-          text:
-            [
-              b.art === 'umlagerung' && orte.length > 0
-                ? `${b.menge < 0 ? 'nach' : 'von'} ${ortNameVon(orte, b.gegenortId)}`
-                : '',
-              b.erfasstVonName,
-              b.lieferant,
-              b.lieferschein ? `Lieferschein ${b.lieferschein}` : '',
-              b.bezug,
-              b.grund ? `Grund: ${b.grund}` : '',
-            ]
-              .filter(Boolean)
-              .join(' · ') || undefined,
-        }))}
+        punkte={zeilen.slice(0, zeigen).map((b) => {
+          const angaben = [
+            b.art === 'umlagerung' && orte.length > 0
+              ? `${b.menge < 0 ? 'nach' : 'von'} ${ortNameVon(orte, b.gegenortId)}`
+              : '',
+            b.erfasstVonName,
+            b.lieferant,
+            b.lieferschein ? `Lieferschein ${b.lieferschein}` : '',
+            b.bezug,
+            b.grund ? `Grund: ${b.grund}` : '',
+          ].filter(Boolean);
+          return {
+            titel: `${ART[b.art]} ${b.menge > 0 ? '+' : ''}${fmtMenge(b.menge)} ${einheit}`,
+            zeit: <Angaben teile={[datumAusMs(b.createdAt), <>danach <Nummer>{fmtMenge(b.bestandNachher)} {einheit}</Nummer></>, orte.length > 0 && ortNameVon(orte, b.lagerortId)]} />,
+            text: angaben.length > 0 ? <Angaben teile={angaben} /> : undefined,
+          };
+        })}
       />
       {zeigen < zeilen.length ? (
         <MehrAnzeigen anzahl={zeilen.length - zeigen} onClick={() => setZeigen((n) => n + BEWEGUNGEN_ZUERST)} />

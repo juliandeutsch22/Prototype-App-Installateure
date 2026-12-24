@@ -26,6 +26,7 @@ import { datumAusMs } from '@/lib/datum';
 import { leseZahl, zahlOder } from '@/lib/zahl';
 import { euroPreis } from '@/lib/betrag';
 import ZahlFeld from '@/components/ZahlFeld';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { MehrAnzeigen } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { useModul } from '@/lib/useModule';
@@ -763,7 +764,7 @@ function Preisspruenge({ laufId }: { laufId: string }) {
           <ListRow
             key={z.lieferantenartikelId}
             title={z.artikel ?? z.bezeichnung}
-            subtitle={`Nr. ${z.lieferantenNr} · ${z.art === 'einkauf' ? 'Einkauf' : 'Liste'} seit ${datumAT(z.seit)}`}
+            subtitle={<Angaben teile={[<>Nr. <Nummer>{z.lieferantenNr}</Nummer></>, `${z.art === 'einkauf' ? 'Einkauf' : 'Liste'} seit ${datumAT(z.seit)}`]} />}
             wert={
               <span className="font-mono">
                 {euroPreis(z.alt)} → {euroPreis(z.neu)} ({z.prozent > 0 ? '+' : '−'}{fmtMenge(Math.abs(z.prozent))} %)
