@@ -1891,7 +1891,7 @@ describe('Einer fällt aus — Ersetzen (D4-C1)', () => {
     expect(await screen.findByText('fehlt an diesem Tag (abwesend)')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Max Mustermann ersetzen' }));
     const f = within(screen.getByRole('dialog', { name: 'Einsatz ersetzen' }));
-    await userEvent.click(f.getByRole('button', { name: /Erna Beispiel/ }));
+    await userEvent.click(f.getByRole('button', { name: 'Erna Beispiel einteilen' }));
     expect(umplane.mock.calls).toEqual([['e1', HEUTE, 'u2', false]]);
     expect(loesche).not.toHaveBeenCalled();
     expect(speichere).not.toHaveBeenCalled();
@@ -1911,6 +1911,8 @@ describe('Einer fällt aus — Ersetzen (D4-C1)', () => {
     weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: 'Urlaub', zeiten: null }];
     zeige({ datum: HEUTE, projectNumber: '2026-042' });
     expect(await screen.findByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeInTheDocument();
+    // Steht oben schon, wer fehlt, nennt ihn der zweite Hinweis nicht noch einmal.
+    expect(screen.queryByText(/Abwesend an diesem Tag:|Ebenfalls abwesend:/)).toBeNull();
     await userEvent.click(screen.getByRole('checkbox', { name: /^Erna Beispiel/ }));
     expect(screen.queryByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeNull();
     expect(screen.getByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();

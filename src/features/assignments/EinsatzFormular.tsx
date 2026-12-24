@@ -644,6 +644,7 @@ export default function EinsatzFormular({
   const ausserhalb = existingForProject.filter((a) => !staff.some((u) => u.uid === a.userId));
   /** Hier gespeichert eingeteilt, aber ganztags weg. */
   const fehlende = existingForProject.filter((a) => imUrlaub.has(a.userId));
+  const weitereAbwesende = [...imUrlaub].filter(([uid]) => !fehlende.some((a) => a.userId === uid));
   const bleiben = ausserhalb.filter((a) => !herausgenommen.has(a.userId));
   const selectedCount = staff.filter((u) => picks[u.uid]?.on).length + bleiben.length;
   /**
@@ -1086,9 +1087,9 @@ export default function EinsatzFormular({
               {fehlende.map((a) => `${a.userName || nameVon(a.userId)} (${imUrlaub.get(a.userId)})`).join(', ')}
             </p>
             {onErsetzen && !bearbeitet.einteilung && fehlende.map((a) => (
-              <button key={a.id} type="button" className="link-hinweis min-h-touch" onClick={() => onErsetzen(a)}>
+              <Button key={a.id} variant="secondary" className="mt-2 mr-2" onClick={() => onErsetzen(a)}>
                 {a.userName || nameVon(a.userId)} ersetzen …
-              </button>
+              </Button>
             ))}
           </Hinweiszeile>
         </div>
@@ -1159,12 +1160,13 @@ export default function EinsatzFormular({
           </Hinweiszeile>
         </div>
       )}
-      {imUrlaub.size > 0 && (
+      {/* Wer oben schon als eingeteilt und fehlend steht, muss hier nicht noch einmal stehen. */}
+      {weitereAbwesende.length > 0 && (
         <div className="mt-3">
           <Hinweiszeile>
             <p>
-              <strong>Abwesend an diesem Tag:</strong>{' '}
-              {[...imUrlaub].map(([uid, grund]) => `${nameVon(uid)} (${grund})`).join(', ')}
+              <strong>{fehlende.length > 0 ? 'Ebenfalls abwesend:' : 'Abwesend an diesem Tag:'}</strong>{' '}
+              {weitereAbwesende.map(([uid, grund]) => `${nameVon(uid)} (${grund})`).join(', ')}
             </p>
           </Hinweiszeile>
         </div>

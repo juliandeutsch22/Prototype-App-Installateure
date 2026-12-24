@@ -1093,11 +1093,13 @@ describe('Termin anlegen aus dem Seitenkopf (20.10.2026)', () => {
     expect(within(screen.getByRole('dialog', { name: 'Termin anlegen' })).getByLabelText('Tag')).toHaveValue(MITTWOCH);
   });
 
-  it('Gegenprobe: wer Termine nicht schreiben darf, hat kein ⋯ — und in der Vorschau keinen Eintrag', async () => {
+  it('Gegenprobe: wer Termine nicht schreiben darf, hat dort keinen Eintrag — die Buchhaltung nur die Krankmeldung (D4-C1)', async () => {
     authWert.user.role = 'Buchhaltung';
     zeige('/assignments/woche?ansicht=monat');
     const monat = within(await screen.findByRole('region', { name: 'Monatsplan nach Personen' }));
-    expect(screen.queryByRole('button', { name: 'Weitere Aktionen für Einsatzplanung' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen für Einsatzplanung' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Krankmeldung erfassen']);
+    await userEvent.keyboard('{Escape}');
     const erna = within(monat.getByRole('group', { name: 'Erna Beispiel' }));
     await userEvent.click(erna.getByRole('button', { name: /^Erna Beispiel, Mo\.? 14\.09\.: / }));
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Termin anlegen' })).toBeNull();
@@ -2218,7 +2220,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
   const namen = () => leiste().getAllByRole('button').map((b) => b.getAttribute('aria-label'));
   const ersatz = () => within(screen.getByRole('dialog', { name: 'Einsatz ersetzen' }));
 
-  it('fehlt jemand, steht „Ersetzen“ in der Leiste; ein Tipp auf einen Freien tauscht — ohne „Rückgängig“', async () => {
+  it('fehlt jemand, steht „Ersetzen“ in der Leiste; „Einteilen“ beim Freien tauscht — ohne „Rückgängig“', async () => {
     einsaetze = [EINSATZ_MAX];
     krank();
     umplane.mockImplementation(async () => ({ id: 'a1', anderswo: false }));
@@ -2227,7 +2229,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     expect(namen()).toEqual(['Bearbeiten', 'Ersetzen …', 'Verschieben …', 'Auf Do 03.09. kopieren', 'Entfernen …']);
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
     expect(ersatz().getByText(/fehlt an diesem Tag \(Krank\)/)).toBeInTheDocument();
-    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await userEvent.click(ersatz().getByRole('button', { name: 'Erna Beispiel einteilen' }));
     expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false]]);
     expect(entferne).not.toHaveBeenCalled();
     expect(speichere).not.toHaveBeenCalled();
@@ -2251,8 +2253,8 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
     expect(ersatz().getAllByRole('listitem').map((z) => z.textContent)).toEqual([
-      'Erna BeispielFacharbeiter · ZA 13:00–17:00',
-      'Anton HelferHelfer',
+      'Erna BeispielFacharbeiter · ZA 13:00–17:00Einteilen',
+      'Anton HelferHelferEinteilen',
     ]);
   });
 
@@ -2270,7 +2272,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
     await userEvent.click(ersatz().getByRole('switch', { name: /Auch am .*03\.09\..*04\.09\./ }));
-    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await userEvent.click(ersatz().getByRole('button', { name: 'Erna Beispiel einteilen' }));
     await screen.findByText(/Nicht ersetzt: .*04\.09\. \(Erna Beispiel ist da nicht frei\)/);
     expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false], ['a2', '2026-09-03', 'u2', false]]);
   });
@@ -2281,7 +2283,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
-    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await userEvent.click(ersatz().getByRole('button', { name: 'Erna Beispiel einteilen' }));
     await waitFor(() => expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false]]));
   });
 
@@ -2292,7 +2294,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
-    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await userEvent.click(ersatz().getByRole('button', { name: 'Erna Beispiel einteilen' }));
     expect(await ersatz().findByRole('alert')).toHaveTextContent('Erna Beispiel ist am 02.09.2026 abwesend (Urlaub)');
   });
 
@@ -2305,7 +2307,7 @@ describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
     const f = within(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' }));
     expect(await f.findByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();
     await userEvent.click(f.getByRole('button', { name: 'Max Mustermann ersetzen …' }));
-    expect(ersatz().getByRole('button', { name: /Erna Beispiel/ })).toBeInTheDocument();
+    expect(ersatz().getByRole('button', { name: 'Erna Beispiel einteilen' })).toBeInTheDocument();
   });
 
   it('das Büro meldet vom Einsatz aus krank: die Urlaubsseite bekommt Person und Tag', async () => {

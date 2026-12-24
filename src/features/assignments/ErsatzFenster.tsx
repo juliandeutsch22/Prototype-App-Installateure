@@ -4,6 +4,7 @@ import type { WithId } from '@/lib/db/core';
 import { einsatzUmplanen } from '@/lib/db/assignments';
 import { grundAus } from '@/lib/fehlerGrund';
 import BottomSheet from '@/components/BottomSheet';
+import Button from '@/components/Button';
 import { useToast } from '@/components/Toast';
 import { List, ListRow } from '@/components/ListRow';
 import { EmptyState } from '@/components/States';
@@ -129,16 +130,24 @@ export default function ErsatzFenster({
           </EmptyState>
         ) : (
           <>
-            <h3 className="text-meta text-ink-muted">Frei an diesem Tag — ein Tipp übernimmt den Einsatz</h3>
+            <h3 className="text-meta text-ink-muted">Frei an diesem Tag</h3>
             <List>
               {sortiert.map(({ person, zusatz }) => (
                 <ListRow
                   key={person.uid}
                   title={person.name}
                   subtitle={[person.role === 'Projektleiter' ? 'Projektleitung' : stufe(person), zusatz].filter(Boolean).join(' · ')}
-                  zustand={laeuft === person.uid ? <span className="text-meta text-ink-muted">wird eingeteilt …</span> : undefined}
-                  onOeffnen={() => void ersetzen(person)}
-                />
+                >
+                  {/* Ein Knopf, nicht die ganze Zeile: der Tipp tauscht sofort, ohne „Rückgängig“. */}
+                  <Button
+                    variant="secondary"
+                    aria-label={`${person.name} einteilen`}
+                    disabled={laeuft !== null}
+                    onClick={() => void ersetzen(person)}
+                  >
+                    {laeuft === person.uid ? 'Wird eingeteilt …' : 'Einteilen'}
+                  </Button>
+                </ListRow>
               ))}
             </List>
           </>

@@ -258,6 +258,7 @@ export default function Einsatzplanung() {
    * Grund zurück, wenn es nicht ging (das Fenster „Verschieben“ zeigt ihn),
    * sonst `null`. Den neuen Stand bringt das Abonnement der Woche.
    */
+  const { brett, zuFuer, zuAm, projects } = d;
   const umplanen = useCallback(
     async (a: Assignment, titel: string, nachTag: string, nachPerson: string, kopieren: boolean): Promise<string | null> => {
       setOffen(null);
@@ -267,15 +268,15 @@ export default function Einsatzplanung() {
         „Rückgängig“ und endete in einer Fehlermeldung.
       */
       const zurueckGeht = kopieren || (
-        !d.brett.get(a.userId)?.get(a.date)?.imUrlaub
-        && !d.zuFuer(a.userId, a.date)
-        && (nachTag === a.date || (!d.zuAm.has(a.date) && !getAustrianHolidayName(new Date(`${a.date}T00:00:00`))))
+        !brett.get(a.userId)?.get(a.date)?.imUrlaub
+        && !zuFuer(a.userId, a.date)
+        && (nachTag === a.date || (!zuAm.has(a.date) && !getAustrianHolidayName(new Date(`${a.date}T00:00:00`))))
       );
       try {
         const r = await einsatzUmplanen(a.id, nachTag, nachPerson, kopieren);
         const text = umplanText({ kopieren, titel, vonPerson: nameVon(a.userId), nachPerson: nameVon(nachPerson), nachTag, anderswo: r.anderswo })
           + umzugText(r.ruestliste)
-          + (istAbgeschlossen(d.projects, a.projectNumber) ? ` · ${ABGESCHLOSSEN_KURZ}` : '');
+          + (istAbgeschlossen(projects, a.projectNumber) ? ` · ${ABGESCHLOSSEN_KURZ}` : '');
         toast.success(text, !zurueckGeht ? undefined : {
           label: 'Rückgängig',
           onClick: () => {
@@ -301,7 +302,7 @@ export default function Einsatzplanung() {
         return grund;
       }
     },
-    [nameVon, toast, d.projects, d.brett, d.zuFuer, d.zuAm],
+    [nameVon, toast, projects, brett, zuFuer, zuAm],
   );
 
   const { griff, schatten } = useZiehen({
