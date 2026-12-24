@@ -12,6 +12,10 @@ import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import {
   abfragen, anlegen, anlegenMitKennung, aendern, loeschen, abonnieren, NACHFASSEN_MS,
 } from '@/lib/db/pg/kern';
+import type { LiveTabelle } from '@/lib/db/schreibt';
+
+/** Der Kanal ist in diesen Prüfungen gestellt; die App hört auf `customers` nicht. */
+const KUNDEN = 'customers' as LiveTabelle;
 
 let chef: Konto;
 
@@ -351,7 +355,7 @@ describe('Abonnieren', () => {
   it('nimmt auf, was während des Holens gemeldet wird', async () => {
     const { gestellt, melden } = gestellterKanal(chef.client, 600);
     const stände: Array<Array<{ name: string }>> = [];
-    const ab = abonnieren<{ name: string }>('customers', 'kern-a',
+    const ab = abonnieren<{ name: string }>(KUNDEN, 'kern-a',
       (z) => stände.push(z), (e) => { throw e; }, {}, gestellt);
 
     await warte(150);
@@ -373,7 +377,7 @@ describe('Abonnieren', () => {
 
     const { gestellt } = gestellterKanal(chef.client);
     const stände: Array<Array<{ name: string }>> = [];
-    const ab = abonnieren<{ name: string }>('customers', 'kern-a',
+    const ab = abonnieren<{ name: string }>(KUNDEN, 'kern-a',
       (z) => stände.push(z), (e) => { throw e; }, {}, gestellt);
 
     for (let i = 0; i < BIS_DA && stände.length === 0; i += 1) await warte(50);
@@ -407,7 +411,7 @@ describe('Abonnieren', () => {
       },
     } as unknown as SupabaseClient;
 
-    const ab = abonnieren('customers', 'kern-a', () => {}, (e) => { throw e; }, {}, beobachtet);
+    const ab = abonnieren(KUNDEN, 'kern-a', () => {}, (e) => { throw e; }, {}, beobachtet);
     for (let i = 0; i < BIS_DA && verlauf.length === 0; i += 1) await warte(50);
     ab();
     await warte(NACHFASSEN_MS + 600);
@@ -418,7 +422,7 @@ describe('Abonnieren', () => {
     // Über welchen Weg die Zeile ankommt — Bestand oder Meldung —, ist dem
     // Aufrufer gleich. Dass sie ankommt, ist der Punkt.
     const stände: Array<Array<{ name: string }>> = [];
-    const ab = abonnieren<{ name: string }>('customers', 'kern-a',
+    const ab = abonnieren<{ name: string }>(KUNDEN, 'kern-a',
       (z) => stände.push(z), (e) => { throw e; }, {}, chef.client);
 
     await anlegen('customers', 'kern-a',

@@ -21,6 +21,7 @@
  */
 import type { AppUser, KontoUmstellung } from '@/types';
 import { abfragen, derClient, aendern, type WithId } from './kern';
+import { eigeneAenderung } from '../eigeneAenderung';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import {
   DEFAULT_WEEKLY_HOURS, DEFAULT_VACATION_DAYS, DEFAULT_WORK_DAYS,
@@ -207,6 +208,7 @@ export async function createUserDoc(
   };
   const { error } = await derClient().from(BELEGSCHAFT).upsert(zeile, { onConflict: 'id', ignoreDuplicates: nurNeu });
   if (error) throw new Error(error.message);
+  eigeneAenderung(BELEGSCHAFT);
 }
 
 // Bewusst KEIN Löschen von Benutzern: Zeitbuchungen, Materialanforderungen und

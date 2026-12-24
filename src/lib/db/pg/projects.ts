@@ -448,7 +448,7 @@ export function baustellenBeobachten(companyId: string, beiAenderung: () => void
       beiAenderung();
     }, 1000);
   };
-  const stopp = kanalHalten({ tabelle: BAUSTELLEN, filter: `company_id=eq.${companyId}`, beiAenderung: bald, beiBereit: bald, client: derClient() });
+  const stopp = kanalHalten({ tabelle: BAUSTELLEN, filter: `company_id=eq.${companyId}`, beiAenderung: bald, beiBereit: bald, beiEigener: bald, client: derClient() });
   return () => {
     if (geplant) clearTimeout(geplant);
     stopp();

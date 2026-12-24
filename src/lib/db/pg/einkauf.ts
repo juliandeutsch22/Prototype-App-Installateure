@@ -8,6 +8,7 @@
  */
 import type { EinkaufPosten, Material, MaterialOrder } from '@/types';
 import { abfragen, anlegen, aendern, derClient, type WithId } from './kern';
+import { eigeneAenderung } from '../eigeneAenderung';
 import { mitNummern, nummernTreffer, type MitNummer } from './nummernSuche';
 import { katalogSuchenOhneAusgelaufene } from './materials';
 
@@ -95,6 +96,7 @@ async function schreiben(
   if (erwartet.nurUnverbucht) q = q.eq('processed', false);
   const { data, error } = await q.select('id');
   if (error) throw new Error(error.message);
+  eigeneAenderung(ANFORDERUNGEN);
   return ((data ?? []) as { id: string }[]).map((z) => String(z.id));
 }
 
@@ -498,6 +500,7 @@ export async function lieferterminSetzen(
     const { error } = await derClient().from(ANFORDERUNGEN).update(wert)
       .in('id', anforderungen).not('bestellt_am', 'is', null);
     if (error) throw new Error(error.message);
+    eigeneAenderung(ANFORDERUNGEN);
   }
   if (posten.length > 0) {
     const { error } = await derClient().from(POSTEN).update(wert)

@@ -170,6 +170,7 @@ export function subscribeEinsatzMaterialForDate(
     tabelle: KOPF,
     filter: `company_id=eq.${companyId}`,
     beiAenderung: () => anstossen(),
+    beiEigener: () => anstossen(),
     beiBereit: () => {
       anstossen();
       nachfassen = setTimeout(anstossen, NACHFASSEN_MS);

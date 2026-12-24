@@ -125,6 +125,7 @@ export function bestandBeobachten(companyId: string, beiAenderung: () => void): 
     filter: `company_id=eq.${companyId}`,
     beiAenderung: bald,
     beiBereit: bald,
+    beiEigener: bald,
     client: derClient(),
   });
   return () => {

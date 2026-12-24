@@ -18,6 +18,20 @@
  * Ein eigenes Modul, damit Datenschicht und Ausgangsfach es ohne
  * Ringverweis erreichen.
  */
+
+/**
+ * Tabellen, deren Schreiben in der Datenbank eine Live-Liste mitändert: ein
+ * Zahlungseingang den Stand der Rechnung, ein Eintrittsdatum die Urlaubstage.
+ * Geprüft gegen die Auslöser in `tests/supabase/schreibt.test.ts`.
+ */
+export const FOLGT: Record<string, string> = {
+  lieferantenartikel: 'materials',
+  liegenschaft_tops: 'projects',
+  liegenschaften: 'projects',
+  users: 'time_entries',
+  zahlungseingaenge: 'invoices',
+};
+
 const hoerer = new Map<string, Set<() => void>>();
 
 /** Meldet einen Hörer für die Tabelle an; zurück kommt die Abmeldung. */
@@ -36,7 +50,7 @@ export function beiEigenerAenderung(tabelle: string, hoeren: () => void): () => 
 
 /** Nach einem geglückten eigenen Schreibvorgang: alle Live-Listen der Tabelle gleichen ab. */
 export function eigeneAenderung(tabelle: string): void {
-  for (const hoeren of [...(hoerer.get(tabelle) ?? [])]) {
+  for (const hoeren of [...(hoerer.get(tabelle) ?? []), ...(hoerer.get(FOLGT[tabelle]) ?? [])]) {
     try {
       hoeren();
     } catch {

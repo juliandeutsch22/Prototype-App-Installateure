@@ -13,6 +13,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { fetchMitFrist } from './netzFrist';
 import { abweisungMelden } from './abweisung';
+import { schreibenMelden } from './db/schreibt';
 
 let gemerkt: SupabaseClient | null = null;
 
@@ -106,7 +107,8 @@ export function supabaseClient(): SupabaseClient {
       App endlos warten zu lassen; Schreiben bleibt unberührt (`netzFrist.ts`).
     */
     // Abgewiesene Antworten der Datenbank stoßen die Frage „lebt die Sitzung noch?“ an (S-6, `abweisung.ts`).
-    global: { fetch: abweisungMelden(fetchMitFrist()) },
+    // Geglückte schreibende Funktionsaufrufe lassen die Live-Listen abgleichen (L-7, `db/schreibt.ts`).
+    global: { fetch: schreibenMelden(abweisungMelden(fetchMitFrist())) },
     auth: {
       // Die Sitzung überlebt den Neustart der App — wie bei Firebase Auth.
       // WO sie liegt, entscheidet `sitzungsSpeicher` bei jedem Zugriff neu.

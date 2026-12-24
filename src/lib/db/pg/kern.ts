@@ -15,6 +15,7 @@ import { zeileAlsObjekt, objektAlsZeile } from './felder';
 import { meldeVerbindung, vergissVerbindung } from '@/lib/liveVerbindung';
 import { liveGeneration, liveLesen, liveMerken, speicherNutzer } from '@/lib/liveSpeicher';
 import { beiEigenerAenderung, eigeneAenderung } from '../eigeneAenderung';
+import type { LiveTabelle } from '../schreibt';
 
 /*
   DIESELBE KENNUNG WIE AUF DER ANDEREN SEITE. Sie hier ein zweites Mal zu
@@ -706,7 +707,7 @@ export async function loeschen(
 const ABSTAENDE_MS = [1000, 2000, 4000, 8000, 15000];
 
 interface KanalAuftrag {
-  tabelle: string;
+  tabelle: LiveTabelle;
   /** PostgREST-Filter für den Kanal, z. B. `company_id=eq.perl`. */
   filter: string;
   beiAenderung: (n: {
@@ -716,6 +717,8 @@ interface KanalAuftrag {
   }) => void;
   /** Läuft nach jedem geglückten Aufbau — auch nach einem Wiederaufbau. */
   beiBereit: () => void;
+  /** Nach eigenem Schreiben in dieser Tabelle, auch wenn der Kanal gerade nichts meldet (E99, L-7). */
+  beiEigener: () => void;
   client: SupabaseClient;
 }
 
@@ -896,9 +899,11 @@ export function kanalHalten(a: KanalAuftrag): () => void {
   }
 
   anmelden();
+  const stoppEigen = beiEigenerAenderung(a.tabelle, a.beiEigener);
 
   return () => {
     beendet = true;
+    stoppEigen();
     if (neuAufbau) clearTimeout(neuAufbau);
     if (horcht) {
       document.removeEventListener('visibilitychange', wiederDa);
@@ -959,7 +964,7 @@ const OHNE_ZWISCHENSPEICHER = new Set(['invoices']);
  * paar Meldungen, die hier zu viel ankommen.
  */
 export function abonnieren<T>(
-  tabelle: string,
+  tabelle: LiveTabelle,
   companyId: string,
   cb: (zeilen: WithId<T>[]) => void,
   onError: (e: Error) => void,
@@ -1324,6 +1329,7 @@ export function abonnieren<T>(
         nachfassen = setTimeout(() => { void abgleichen(); }, NACHFASSEN_MS);
       });
     },
+    beiEigener: () => eigenPlanen(),
     client: c,
   });
 
@@ -1345,7 +1351,6 @@ export function abonnieren<T>(
     if (abgemeldet || eigenGeplant) return;
     eigenGeplant = setTimeout(() => { eigenGeplant = undefined; eigenAbgleichen(); }, BUENDELN_MS);
   };
-  const stoppEigen = beiEigenerAenderung(tabelle, eigenPlanen);
 
   return () => {
     abgemeldet = true;
@@ -1353,7 +1358,6 @@ export function abonnieren<T>(
     if (meldenGeplant) clearTimeout(meldenGeplant);
     if (wiederholung) clearTimeout(wiederholung);
     if (eigenGeplant) clearTimeout(eigenGeplant);
-    stoppEigen();
     stoppKanal();
   };
 }

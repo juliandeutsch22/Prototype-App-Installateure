@@ -161,6 +161,7 @@ export function katalogBeobachten(companyId: string, beiAenderung: () => void): 
     filter: `company_id=eq.${companyId}`,
     beiAenderung: bald,
     beiBereit: bald,
+    beiEigener: bald,
     client: derClient(),
   });
   return () => {
@@ -643,8 +644,8 @@ export async function lagerListe(f: LagerListeFrage): Promise<LagerListe> {
 
 /**
  * Meldet Änderungen, die die Lagerliste betreffen — Artikel (Bestand,
- * Mindestmenge) und Anforderungen (Zusagen) —, gebündelt nach einer Sekunde
- * und nach jedem Wiederaufbau der Kanäle. Die Liste fragt dann neu; die
+ * Mindestmenge), Anforderungen (Zusagen) und Rüstlisten (geplant; N-M-3) —,
+ * gebündelt nach einer Sekunde und nach jedem Wiederaufbau der Kanäle. Die Liste fragt dann neu; die
  * Zeilen selbst kommen nicht über den Kanal.
  */
 export function lagerBeobachten(companyId: string, beiAenderung: () => void): () => void {
@@ -656,11 +657,12 @@ export function lagerBeobachten(companyId: string, beiAenderung: () => void): ()
       beiAenderung();
     }, 1000);
   };
-  const stopps = [MATERIAL, 'material_orders'].map((tabelle) => kanalHalten({
+  const stopps = ([MATERIAL, 'material_orders', 'einsatz_material'] as const).map((tabelle) => kanalHalten({
     tabelle,
     filter: `company_id=eq.${companyId}`,
     beiAenderung: bald,
     beiBereit: bald,
+    beiEigener: bald,
     client: derClient(),
   }));
   return () => {
