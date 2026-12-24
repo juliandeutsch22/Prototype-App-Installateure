@@ -12,6 +12,8 @@ const oeffnen = async (page: Page, breite: number, hoehe: number, rolle: string,
   await page.setViewportSize({ width: breite, height: hoehe });
   await page.goto(`./?pfad=${encodeURIComponent(ziel)}&rolle=${encodeURIComponent(rolle)}${mehr}`);
   await expect(page.locator('h1').first()).toBeVisible();
+  // Hier wird gemessen: vor der Hausschrift steht die breitere Ersatzschrift da, und Zeilen brechen anders um.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
 };
 
 test.describe('Seitenleiste (D1-A19, D1-B13)', () => {
@@ -141,6 +143,8 @@ test.describe('Suche am Handy als Blatt von oben (D1-C8)', () => {
     expect(platz).toBeGreaterThanOrEqual(0);
     await page.setViewportSize({ width: 390, height: 844 });
     // Die Liste endet über dem unteren Rand; mit offener Tastatur (`--sicht-hoehe`) über ihr.
+    // Erst ihr eigenes Messen nach dem Umstellen abwarten, sonst überschreibt es den Wert der Prüfung.
+    await expect.poll(() => fenster.evaluate((f) => f.style.getPropertyValue('--sicht-hoehe'))).toBe('844px');
     await fenster.evaluate((f) => f.style.setProperty('--sicht-hoehe', '430px'));
     const unten = await fenster.evaluate((f) => f.getBoundingClientRect().bottom);
     expect(unten).toBeLessThanOrEqual(430);

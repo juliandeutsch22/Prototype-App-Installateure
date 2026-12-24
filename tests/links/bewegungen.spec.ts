@@ -29,7 +29,11 @@ const wegNurInChromium = (browserName: string) =>
 const pfad = (route: string, rolle = 'Administrator') => `./?pfad=${encodeURIComponent(route)}&rolle=${rolle}`;
 
 /** Die Beobachter der Bewegungen laden nach dem ersten Bild nach (`Layout`): erst danach wirken sie. */
-const beobachterBereit = (page: Page) => expect(page.locator('[data-bewegungen]')).toHaveCount(1);
+const beobachterBereit = async (page: Page) => {
+  await expect(page.locator('[data-bewegungen]')).toHaveCount(1);
+  // Und die Hausschrift: tauscht sie die Ersatzschrift erst danach, liegen die gemessenen Stellen daneben.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+};
 
 /**
  * Je Bild einen Wert aufzeichnen — ab dem Bild, in dem das Element (wieder)
