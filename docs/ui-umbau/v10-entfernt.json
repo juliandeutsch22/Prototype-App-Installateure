@@ -1243,5 +1243,57 @@
     "ziel": "/time",
     "seit": "2026-11-29",
     "grund": "V11 (24.12.2026): der Verweis war nie zu sehen – die einzige Stelle übergab andereZeit={false}. Der Weg zu anderen Zeiten ist „Zeit erfassen“."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "verweis",
+    "text": "Kontakt",
+    "ziel": "#kunde-kontext",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): der Sprung zu den Kontaktdaten steht am Handy im ⋯ („Kontaktdaten“); an seiner Stelle stehen Anrufen, Mail und Route."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "beschriftung",
+    "text": "Offen",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): die Kennzahl heißt „Offen gesamt“ und zählt dasselbe wie Reiter und Liste; was noch nicht fällig ist, steht als Zusatz darunter."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "beschriftung",
+    "text": "Offen",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): dieselbe Kennzahl nach einem Ladefehler („nicht geladen“) — auch sie heißt „Offen gesamt“."
+  },
+  {
+    "datei": "src/features/invoices/Mahnen.tsx",
+    "art": "blatt",
+    "text": "Mahnlauf",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): umbenannt in „Zu mahnen“ — dieselbe Karte, dieselben Rechnungen."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "blatt",
+    "text": "Nicht verrechnete Leistung",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): umbenannt in „Zu verrechnen“ — dieselbe Karte, dieselben Baustellen."
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftenView.tsx",
+    "art": "blatt",
+    "text": "Aktive Liegenschaften|Alle Liegenschaften",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): heißt „Liegenschaften“; welche gezeigt werden, sagt der Umschalter „Aktiv/Alle“ direkt darunter."
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "knopf",
+    "text": "Bearbeiten",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): der Knopf ist da, als ruhiger zweiter neben dem nächsten Schritt (`AktenKopf`, `zweit`), am Handy im ⋯."
   }
 ]
