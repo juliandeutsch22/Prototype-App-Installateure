@@ -30,6 +30,8 @@ export interface SupportFreigabe {
   giltBis: number;
   widerrufenAm?: number | null;
   widerrufenVon?: string | null;
+  /** Wann die Leitung einen beendeten Notzugang zur Kenntnis nahm (S-4). */
+  kenntnisAm?: number | null;
   createdAt?: number;
 }
 
@@ -143,6 +145,28 @@ export async function bereiche(
   });
   if (error) throw new Error(error.message);
   return (data ?? []) as SupportBereich[];
+}
+
+/** Ein Notzugang, von dem die Leitung noch wissen soll (S-4). */
+export interface NotzugangMeldung {
+  id: string;
+  grund: string;
+  von: number;
+  bis: number;
+  offen: boolean;
+  zugriffe: number;
+}
+
+export async function notzugangMeldungen(client?: SupabaseClient): Promise<NotzugangMeldung[]> {
+  const { data, error } = await derClient(client).rpc('notzugang_meldungen');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { id: string; grund: string; von: string; bis: string; offen: boolean; zugriffe: number }[])
+    .map((z) => ({ ...z, von: Date.parse(z.von), bis: Date.parse(z.bis) }));
+}
+
+export async function notzugangKenntnis(id: string, client?: SupabaseClient): Promise<void> {
+  const { error } = await derClient(client).rpc('notzugang_kenntnis', { p_freigabe: id });
+  if (error) throw new Error(error.message);
 }
 
 /* ------------------------------------------------------------------ */

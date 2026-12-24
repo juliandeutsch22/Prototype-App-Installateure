@@ -18,6 +18,7 @@ let vorhanden: Array<Record<string, unknown>> = [];
 let angesehen: Array<Record<string, unknown>> = [];
 const geben = vi.fn();
 const widerrufen = vi.fn();
+const kenntnis = vi.fn();
 
 vi.mock('@/lib/db/support', async (echt) => {
   const e = await echt<Record<string, unknown>>();
@@ -27,6 +28,7 @@ vi.mock('@/lib/db/support', async (echt) => {
     bereiche: vi.fn(async () => angesehen),
     freigabeGeben: (...a: unknown[]) => geben(...a),
     freigabeWiderrufen: (...a: unknown[]) => widerrufen(...a),
+    notzugangKenntnis: (...a: unknown[]) => kenntnis(...a),
   };
 });
 
@@ -243,5 +245,26 @@ describe('Was der Support sieht (Testbericht 30.09.2026, M41)', () => {
     expect(screen.queryByText(/so, wie du ihn siehst/)).not.toBeInTheDocument();
     expect(screen.getByText(/Ausgenommen bleiben Zeitbuchungen, Urlaube, Krankenstände, Angebote und/)).toBeInTheDocument();
     expect(screen.getByText(/Zeitbuchungen, Urlaube,\s+Krankenstände und Scheinfotos bleiben auch hier verschlossen/)).toBeInTheDocument();
+  });
+});
+
+describe('Einen Notzugang zur Kenntnis nehmen (S-4)', () => {
+  it('geht nach dem Ende, einmal — danach ist der Knopf weg', async () => {
+    vorhanden = [freigabe({ id: 'n1', notzugang: true, gewaehrtVon: null, giltBis: inStunden(-1), kenntnisAm: null })];
+    kenntnis.mockImplementation(async () => { vorhanden = [{ ...vorhanden[0], kenntnisAm: Date.now() }]; });
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Zur Kenntnis genommen' }));
+    expect(kenntnis).toHaveBeenCalledWith('n1');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zur Kenntnis genommen' })).not.toBeInTheDocument());
+  });
+
+  it('nicht, solange er offen ist, und nicht bei einer eigenen Freigabe', async () => {
+    vorhanden = [
+      freigabe({ id: 'n1', notzugang: true, gewaehrtVon: null }),
+      freigabe({ id: 'f2', giltBis: inStunden(-1) }),
+    ];
+    zeige();
+    await screen.findByRole('button', { name: 'Zugang sofort beenden' });
+    expect(screen.queryByRole('button', { name: 'Zur Kenntnis genommen' })).not.toBeInTheDocument();
   });
 });

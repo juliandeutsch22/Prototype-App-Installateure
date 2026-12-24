@@ -62,6 +62,7 @@ const AUSNAHMEN: Record<string, Ausnahme> = {
   naechste_nummern_vorschau: { grund: 'Je Nummernkreis eine Zeile (drei)' },
   kontoauszug_schon_verbucht: { grund: 'Höchstens so viele Zeilen wie Kennungen übergeben werden — die Umsätze eines eingelesenen Auszugs, in Portionen' },
   scheine_neu: { grund: 'Unterschriebene Scheine seit dem letzten Blick der Person — die Startseite zeigt sie; „gesehen“ leert die Menge' },
+  notzugang_meldungen: { grund: 'Noch nicht zur Kenntnis genommene Notzugänge — die Leitung leert die Menge', begrenzt: 'limit 20' },
   support_bereiche: { grund: 'Je Bereich einer Freigabe eine Zeile — eine Handvoll' },
   plattform_leitungskonten: { grund: 'Leitungskonten eines Betriebs — eine Handvoll' },
   plattform_leitung_mit_zweitem_faktor: { grund: 'Leitungskonten eines Betriebs — eine Handvoll' },

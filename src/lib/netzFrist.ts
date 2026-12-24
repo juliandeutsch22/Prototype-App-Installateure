@@ -147,6 +147,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'naechste_nummern',
   'naechste_nummern_vorschau',
   'offene_lieferantenartikel',
+  'notzugang_meldungen',
   'offene_posten',
   'person_auskunft',
   'plattform_betrieb_protokoll',

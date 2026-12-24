@@ -17,6 +17,7 @@ import type {
   Vacation,
 } from '@/types';
 import { getUserByUid, listPasswortAnfragen, listUsers } from '@/lib/db/users';
+import { notzugangMeldungen, type NotzugangMeldung } from '@/lib/db/support';
 import { listOwnEntriesSince, listOwnEntriesInRange, buchungstage, stundenDerBaustellen, unverrechneteStunden } from '@/lib/db/timeEntries';
 import { getGeburtsdatum } from '@/lib/db/arbeitszeitGrenzen';
 import { grenzArbeitszeit, grenzfaelle, istJugendlich, type Grenzfall } from '@/features/accounting/arbeitszeitGrenzen';
@@ -248,6 +249,8 @@ export interface StartDaten {
   // Personen
   lehrzeitEnden?: LehrzeitEndeZeile[];
   einzigeLeitungOhneMail?: boolean;
+  /** Offene und noch nicht zur Kenntnis genommene Notzugänge des Supports (S-4) — nur für die Spitze. */
+  notzugaenge?: NotzugangMeldung[];
   /** Bitten um ein neues Passwort aus der Anmeldemaske (V14) — nur für die Spitze geladen. */
   passwortBitten?: PasswortBitte[];
   // Termine (Plan 10.4)
@@ -964,6 +967,7 @@ export async function einstellungen(
     ]);
     out.papierkorbUeberFrist = { anzahl: angebote + scheine, tage: company.papierkorbFristTage };
   }
+  if (was.personen) out.notzugaenge = await still(() => notzugangMeldungen(), []);
   if (was.personen && k.user.companyId) {
     const personen = await still(() => belegschaftVon(k), null);
     if (personen) {

@@ -6,6 +6,7 @@ import {
   freigaben,
   istOffen,
   bereiche,
+  notzugangKenntnis,
   type SupportFreigabe,
   type SupportBereich,
   type SupportStufe,
@@ -100,6 +101,20 @@ export default function SupportzugangView() {
          lassen — siehe `Supportband`. */
       window.dispatchEvent(new Event(SUPPORT_GEAENDERT));
       toast.success('Einblick gewährt');
+    } catch (err) {
+      setFehler((err as Error).message);
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  /** Einen beendeten Notzugang zur Kenntnis nehmen (S-4) — dann verschwindet er von der Startseite. */
+  async function zurKenntnis(id: string) {
+    setLaeuft(true);
+    setFehler(null);
+    try {
+      await notzugangKenntnis(id);
+      await laden();
     } catch (err) {
       setFehler((err as Error).message);
     } finally {
@@ -289,9 +304,9 @@ export default function SupportzugangView() {
               const dazu = gesehen
                 .filter((b) => b.freigabe_id === f.id)
                 .sort((a, b) => b.anzahl - a.anzahl);
-              const laeuft = istOffen(f);
+              const zugangLaeuft = istOffen(f);
               return {
-                jetzt: laeuft,
+                jetzt: zugangLaeuft,
                 titel: (
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     {f.notzugang ? <Warnung>Notzugang</Warnung> : null}
@@ -300,7 +315,7 @@ export default function SupportzugangView() {
                     ) : (
                       <Marke>ansehen</Marke>
                     )}
-                    {laeuft ? <Marke>läuft</Marke> : null}
+                    {zugangLaeuft ? <Marke>läuft</Marke> : null}
                     <span className="font-semibold text-ink">{f.grund}</span>
                   </span>
                 ),
@@ -309,7 +324,7 @@ export default function SupportzugangView() {
                     {f.createdAt ? `${zeit(f.createdAt)} · ` : ''}
                     {f.widerrufenAm
                       ? `beendet am ${zeit(f.widerrufenAm)}`
-                      : laeuft
+                      : zugangLaeuft
                         ? `läuft bis ${zeit(f.giltBis)}`
                         : `abgelaufen am ${zeit(f.giltBis)}`}
                   </>
@@ -321,15 +336,22 @@ export default function SupportzugangView() {
                   verwechseln.
                 */
                 text: (
-                  <p>
-                    {dazu.length === 0
-                      ? 'Nichts angesehen.'
-                      : `Angesehen: ${dazu
-                          .map((b) => `${b.bereich} ${b.anzahl}×`)
-                          .join(' · ')} — zuletzt ${zeit(
-                          Math.max(...dazu.map((b) => Date.parse(b.zuletzt))),
-                        )}`}
-                  </p>
+                  <>
+                    <p>
+                      {dazu.length === 0
+                        ? 'Nichts angesehen.'
+                        : `Angesehen: ${dazu
+                            .map((b) => `${b.bereich} ${b.anzahl}×`)
+                            .join(' · ')} — zuletzt ${zeit(
+                            Math.max(...dazu.map((b) => Date.parse(b.zuletzt))),
+                          )}`}
+                    </p>
+                    {f.notzugang && !zugangLaeuft && !f.kenntnisAm && (
+                      <Button variant="secondary" groesse="klein" className="mt-2" loading={laeuft} onClick={() => void zurKenntnis(f.id)}>
+                        Zur Kenntnis genommen
+                      </Button>
+                    )}
+                  </>
                 ),
               };
             })}

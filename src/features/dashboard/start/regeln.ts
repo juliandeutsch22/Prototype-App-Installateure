@@ -25,6 +25,7 @@ export { istAbholbereitAlt, istLieferungUeberfaellig };
 import { ZIEL } from './ziele';
 import type { OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
+import type { NotzugangMeldung } from '@/lib/db/support';
 import type { OffeneEingaenge } from './laden';
 
 /**
@@ -977,6 +978,14 @@ export function seitText(ms: number, heute: string): string {
   return tag === heute
     ? `seit ${new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' })}`
     : `seit ${tagKurzMs(ms)}`;
+}
+
+/** „Rechnung prüfen · bis 24.12., 21:30“, danach „beendet am 24.12. · 3 Zugriffe“ (S-4). */
+export function notzugangDetail(n: NotzugangMeldung): string {
+  const uhr = new Date(n.bis).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+  return n.offen
+    ? `${n.grund} · bis ${tagKurzMs(n.bis)}, ${uhr}`
+    : `${n.grund} · beendet am ${tagKurzMs(n.bis)} · ${n.zugriffe === 1 ? '1 Zugriff' : `${n.zugriffe} Zugriffe`}`;
 }
 
 export function einzigeLeitungOhneMail(personen: AppUser[]): boolean {
