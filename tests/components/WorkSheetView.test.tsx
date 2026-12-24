@@ -1768,7 +1768,7 @@ describe('Schrittfolge', () => {
           ['KUNDE', 'Frau Huber', String(JETZT), 'data:image/png;base64,AAAA'].join(F),
         ].join('\n'),
       );
-    });
+    }, 30_000); // Der ganze Schein, zweimal ausgefüllt: auf einem vollen Rechner mehr als 5 s.
   });
 
   it('steht am Schreibtisch als eine Seite da — ohne Leiste und ohne „Weiter“', async () => {

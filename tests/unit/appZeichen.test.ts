@@ -10,7 +10,7 @@
  * erst am Telefon auf — und iOS behält das Bild, bis die App dort neu
  * hinzugefügt wird.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -70,6 +70,9 @@ const ZEICHEN: Array<{ datei: string; groesse: number }> = [
   ...[...html.matchAll(/<link rel="icon" type="image\/png" sizes="(\d+)x\d+" href="\/([^"]+)"/g)].map((m) => ({ datei: m[2], groesse: Number(m[1]) })),
   { datei: 'marke/apple-touch-icon.png', groesse: 180 },
 ];
+
+// Liest jeden Bildpunkt: auf einem vollen Rechner mehr als die üblichen 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('Einheitliche Senklot-Zeichen', () => {
   it('bindet alle Größen unter neuen Adressen ein', () => {

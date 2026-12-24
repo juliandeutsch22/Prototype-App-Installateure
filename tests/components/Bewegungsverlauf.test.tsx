@@ -63,6 +63,9 @@ beforeEach(() => {
   csv.mockClear();
 });
 
+// Hunderte Zeilen in jsdom: auf einem vollen Rechner mehr als die üblichen 5 s.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('Bewegungsprotokoll — ältere Bewegungen (M-12)', () => {
   it('Gleichbleiben: zuerst die 20 jüngsten, in derselben Reihenfolge, aus einer Anfrage', async () => {
     render(<Bewegungsverlauf artikel={ARTIKEL} />);

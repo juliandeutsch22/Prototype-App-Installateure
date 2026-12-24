@@ -32,6 +32,9 @@ beforeEach(() => {
   api.freigaben.mockResolvedValue([{ id: 'f1', company_id: 'alpha', name: 'Alpha Technik', grund: 'Rückfrage', notzugang: false, stufe: 'mitarbeiten', gilt_bis: '2026-11-01T12:00:00Z' }]);
 });
 
+// Ganze Abläufe über mehrere Bereiche: auf einem vollen Rechner mehr als die üblichen 5 s.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('Lot: vollständige Plattformabläufe über Bereichswechsel', () => {
   it('beginnt mit Betrieben und findet auch deaktivierte Betriebe über die Suche', async () => {
     const u = userEvent.setup(); zeige();
