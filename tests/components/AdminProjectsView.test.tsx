@@ -83,7 +83,7 @@ const reserviere = vi.fn<(a0: string, a1: unknown) => Promise<string | null>>(as
 let laufendeExtra: (Project & { id: string })[] = [];
 let laufendFehler = false;
 
-type ListenFrage = { heute: string; status: 'offen' | 'archiv' | 'alle'; filter?: string | null; nummern?: readonly string[] | null; meine?: boolean; begriff?: string; anzahl: Record<string, number> };
+type ListenFrage = { heute: string; status: 'offen' | 'archiv' | 'alle'; filter?: string | null; nummern?: readonly string[] | null; meine?: boolean; begriff?: string; anzahl: Record<string, number>; teilenAb?: number };
 /** Was die Ansicht `baustellen_liste` gefragt hat. */
 const listenFragen: ListenFrage[] = [];
 let baustellenGeaendert: () => void = () => undefined;
@@ -93,7 +93,15 @@ const alleBaustellen = () => {
   const ids = new Set(baustellen.map((p) => p.id));
   return [...baustellen, ...laufendeExtra.filter((p) => !ids.has(p.id))];
 };
-function listeNachgebildet(f: ListenFrage) {
+/** Der Budgetstand der Datenbank über alle aktiven (`baustellen_budget_lage`), hier mit derselben Regel der App. */
+async function budgetAller() {
+  const { budgetStand } = await import('@/features/projects/baustellenLage');
+  const aktive = alleBaustellen().filter((p) => p.status === 'Aktiv' && (p.estimatedHours ?? 0) > 0);
+  return aktive.length ? budgetStand(aktive, await stundenLagerung(aktive.map((p) => p.projectNumber))) : [];
+}
+async function listeNachgebildet(f: ListenFrage) {
+  // Wer den Budgetstand nicht sehen darf, bekommt von der Datenbank eine Gruppe „Aktiv“.
+  const eng = f.teilenAb != null && !laufendFehler ? new Set((await budgetAller().catch(() => [])).filter((b) => b.pct >= f.teilenAb!).map((b) => b.projectNumber)) : null;
   const alle = alleBaustellen();
   const ich = authWert.user?.uid;
   const q = (f.begriff ?? '').trim().toLowerCase();
@@ -114,9 +122,13 @@ function listeNachgebildet(f: ListenFrage) {
     .sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'de'));
   const ms = (v: unknown) => (typeof v === 'number' ? v : v ? Date.parse(String(v)) : 0);
   return {
-    gruppen: status.map((st) => {
+    gruppen: status.flatMap((st) => {
       const zeilen = treffer.filter((p) => (p.status || 'Ohne Status') === st).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
-      return { status: st, anzahl: zeilen.length, zeilen: zeilen.slice(0, f.anzahl[st] ?? 20) };
+      const gruppe = (schluessel: string, z: typeof zeilen, teil?: 'braucht' | 'plan') =>
+        (z.length ? [{ status: st, ...(teil ? { teil } : {}), anzahl: z.length, zeilen: z.slice(0, f.anzahl[schluessel] ?? 20) }] : []);
+      if (!eng || st !== 'Aktiv') return gruppe(st, zeilen);
+      const braucht = (p: Project) => !(p.projectManagers?.length) || (!!p.endDate && p.endDate < f.heute) || eng.has(p.projectNumber);
+      return [...gruppe('Aktiv:braucht', zeilen.filter(braucht), 'braucht'), ...gruppe('Aktiv:plan', zeilen.filter((p) => !braucht(p)), 'plan')];
     }),
     aktiv: alle.filter((p) => p.status === 'Aktiv').length,
     ende: alle.filter((p) => p.status === 'Aktiv' && !!p.endDate && p.endDate < f.heute).length,
@@ -135,7 +147,7 @@ vi.mock('@/lib/db/projects', () => ({
     listenFragen.push(f);
     if (abofehler) return Promise.reject(new Error(abofehler));
     if (spaet) return new Promise((ok) => { liefern = () => ok(listeNachgebildet(f)); });
-    return Promise.resolve(listeNachgebildet(f));
+    return listeNachgebildet(f);
   },
   baustellenBeobachten: (_c: string, melde: () => void) => {
     baustellenGeaendert = melde;
@@ -143,10 +155,7 @@ vi.mock('@/lib/db/projects', () => ({
   },
   baustellenBudgetLage: async (ab: number) => {
     if (laufendFehler) throw new Error('kein Netz');
-    const { budgetStand } = await import('@/features/projects/baustellenLage');
-    const aktive = alleBaustellen().filter((p) => p.status === 'Aktiv' && (p.estimatedHours ?? 0) > 0);
-    // In der Datenbank rechnet `baustellen_budget_lage` aus `baustellen_stunden`; hier dieselbe Regel der App.
-    const b = aktive.length ? budgetStand(aktive, await stundenLagerung(aktive.map((p) => p.projectNumber))) : [];
+    const b = await budgetAller();
     return { ueber: b.filter((x) => x.pct > 100).length, nah: b.filter((x) => x.pct >= ab && x.pct <= 100).length, nummern: b.filter((x) => x.pct >= ab).map((x) => x.projectNumber) };
   },
   createProject: (c: string, data: unknown, kennung?: string) => {
@@ -753,13 +762,12 @@ describe('Wie weit die Baustellenliste reicht', () => {
     const nutzer = userEvent.setup();
     zeige();
     await screen.findByText('B-0000');
-    expect(listenFragen[listenFragen.length - 1].anzahl.Aktiv).toBe(20);
-    // Seit V11 heißt die Gruppe „Braucht dich“ (hier: ohne Projektleitung); die Zahl über alle steht daneben.
-    expect(await screen.findByRole('heading', { name: 'Braucht dich' })).toBeInTheDocument();
-    expect(screen.getByText('20 von 300 geladen')).toBeInTheDocument();
+    expect(listenFragen[listenFragen.length - 1].anzahl['Aktiv:braucht']).toBe(20);
+    // Seit V11 heißt die Gruppe „Braucht dich“ (hier: ohne Projektleitung) — mit der Zahl über alle, nicht der geladenen.
+    expect(await screen.findByRole('heading', { name: '300 Braucht dich' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Weitere Baustellen laden/ })).not.toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'und 280 weitere anzeigen' }));
-    await waitFor(() => expect(listenFragen[listenFragen.length - 1].anzahl.Aktiv).toBe(40));
+    await waitFor(() => expect(listenFragen[listenFragen.length - 1].anzahl['Aktiv:braucht']).toBe(40));
   });
 
   it('eine Änderung im Kanal fragt die Liste neu', async () => {
@@ -1570,13 +1578,25 @@ describe('Aktive Baustellen: braucht dich / läuft nach Plan (V11)', () => {
     expect(zeile('N-5').querySelector('.messlatte')).toBeNull();
   });
 
-  it('solange der Budgetstand fehlt, behauptet die Seite nichts: eine Gruppe „Aktiv“', async () => {
-    stundenDerBaustellen.mockImplementation(async () => { throw new Error('weg'); });
+  it('wer den Budgetstand nicht sehen darf, liest keine Behauptung: eine Gruppe „Aktiv“', async () => {
+    laufendFehler = true;
     baustellen = [bau('N-1', { estimatedHours: 10 }), bau('N-2')];
     zeige();
     await screen.findByText('N-1');
-    await waitFor(() => expect(stundenDerBaustellen).toHaveBeenCalled());
     expect(titel()).toEqual(['2 Aktiv']);
+  });
+
+  /* Über ALLE geteilt: vorher teilte der Browser nur die geladenen 20 — die 25. Baustelle über Budget fehlte unter „Braucht dich“ (rot). */
+  it('eine Baustelle über Budget steht unter „Braucht dich“, auch wenn 25 jüngere nach Plan laufen', async () => {
+    stundenDerBaustellen.mockImplementation(async () => []);
+    baustellen = [
+      ...Array.from({ length: 25 }, (_, i) => bau(`J-${i}`, { createdAt: Date.parse('2026-08-01') + i } as Partial<Project>)),
+      bau('ALT', { endDate: '2020-01-31', createdAt: Date.parse('2024-01-01') } as Partial<Project>),
+    ];
+    zeige();
+    expect(await screen.findByText('ALT')).toBeInTheDocument();
+    expect(titel()).toEqual(['1 Braucht dich', '25 Läuft nach Plan']);
+    expect(screen.getByRole('button', { name: 'und 5 weitere anzeigen' })).toBeInTheDocument();
   });
 
   it('beim Suchen bleibt es bei einer Gruppe — Treffer außerhalb der Liste haben keinen Budgetstand', async () => {

@@ -68,7 +68,6 @@
     sich die Strecken untereinander vergleichen lassen.
   */
   .baustelle-messlatte { display: block; margin-block: 0.25rem 0.125rem; }
-  .baustellen-geladen { flex: none; font-size: var(--groesse-begleit); color: var(--text-muted); }
   @media (min-width: 1200px) {
     .baustelle-messlatte { width: 9rem; margin-left: auto; }
     /* Gleich breit in jeder Zeile: so stehen auch die Zustände daneben bündig untereinander. */

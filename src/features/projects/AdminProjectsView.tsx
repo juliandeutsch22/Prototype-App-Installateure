@@ -18,7 +18,7 @@ import Metric, { MetricRow } from '@/components/Metric';
 import { ZIEL } from '@/features/dashboard/start/ziele';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
 import { baustellenOhneEinsatz } from '@/lib/db/assignments';
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
@@ -639,7 +639,9 @@ export default function AdminProjectsView() {
         nummern: nummernSchluessel ? nummernSchluessel.split('|') : adressFilter === 'budget' || adressFilter === 'ohne-einsatz' ? [] : null,
         meine: nurMeine,
         begriff,
-        anzahl: Object.fromEntries([...STATUS_REIHE, 'Ohne Status'].map((st) => [st, zahl[st] ?? JE_GRUPPE])),
+        anzahl: Object.fromEntries([...STATUS_REIHE, 'Ohne Status', 'Aktiv:braucht', 'Aktiv:plan'].map((g) => [g, zahl[g] ?? JE_GRUPPE])),
+        // Beim Suchen bleibt es eine Gruppe: Treffer außerhalb der Liste kommen ohne Budgetstand dazu.
+        teilenAb: begriff ? undefined : BUDGET_AB_PROZENT,
       })
         .then((l) => {
           if (weg) return;
@@ -697,7 +699,7 @@ export default function AdminProjectsView() {
     gesuchte alte Baustelle fast immer. Er steht in seiner Gruppe dazu.
   */
   const { gruppen, nurVomServer } = useMemo(() => {
-    const basisGruppen = (liste?.gruppen ?? []).map((g) => ({ status: g.status, anzahl: g.anzahl, zeilen: [...g.zeilen] }));
+    const basisGruppen = (liste?.gruppen ?? []).map((g) => ({ ...g, zeilen: [...g.zeilen] }));
     if (!begriff) return { gruppen: basisGruppen, nurVomServer: 0 };
     const bekannt = new Set(basisGruppen.flatMap((g) => g.zeilen.map((p) => p.id)));
     const dazu = serverTreffer.filter((p) => !bekannt.has(p.id));
@@ -705,7 +707,7 @@ export default function AdminProjectsView() {
       const st = p.status || 'Ohne Status';
       let g = basisGruppen.find((x) => x.status === st);
       if (!g) {
-        g = { status: st, anzahl: 0, zeilen: [] };
+        g = { status: st, teil: undefined, anzahl: 0, zeilen: [] };
         basisGruppen.push(g);
       }
       g.zeilen.push(p);
@@ -1087,37 +1089,23 @@ export default function AdminProjectsView() {
             </EmptyState>
           </div>
         ) : (
-          gruppen.map(({ status, anzahl, zeilen }) => {
-            const zeigen = gezeigt[status] ?? JE_GRUPPE;
-            const daVon = zeilen.slice(0, zeigen);
+          gruppen.map(({ status, teil, anzahl, zeilen }) => {
+            const gruppe = teil ? `${status}:${teil}` : status;
+            const titel = teil === 'braucht' ? 'Braucht dich' : teil === 'plan' ? 'Läuft nach Plan' : status;
+            const zeigen = gezeigt[gruppe] ?? JE_GRUPPE;
             /*
               „BRAUCHT DICH“ UND „LÄUFT NACH PLAN“ (V11, 24.12.2026): die
-              aktiven geteilt nach dem, was an der Zeile als Achtung steht.
-              Nur, wenn der Budgetstand da ist — vorher (oder wenn er nicht
-              kam) hieße „läuft nach Plan“ mehr, als die App weiß. Beim Suchen
-              bleibt es eine Gruppe: Treffer außerhalb der Liste kommen ohne
-              Budgetstand.
+              Datenbank teilt die aktiven nach dem, was an der Zeile als
+              Achtung steht (`achtungAn`) — über alle, nicht nur die geladene
+              Seite, sonst stünde eine Baustelle über Budget auf Seite drei
+              unter niemandes Augen. Wer den Budgetstand nicht sehen darf,
+              bekommt eine Gruppe „Aktiv“.
             */
-            const geteilt = status === 'Aktiv' && !begriff && budgetJe instanceof Map;
-            const vollstaendig = daVon.length >= anzahl;
-            const teile: { titel: string; zahl?: number; zeilen: typeof daVon }[] = geteilt
-              ? [
-                  { titel: 'Braucht dich', zeilen: daVon.filter((p) => achtungAn(p).length > 0) },
-                  { titel: 'Läuft nach Plan', zeilen: daVon.filter((p) => achtungAn(p).length === 0) },
-                ].filter((t) => t.zeilen.length > 0).map((t) => (vollstaendig ? { ...t, zahl: t.zeilen.length } : t))
-              : [{ titel: status, zahl: anzahl, zeilen: daVon }];
             return (
-              <section key={status} aria-label={status} className="baustellen-gruppe">
-                {teile.map((teil, i) => (
-                <Fragment key={teil.titel}>
-                <Abschnitt
-                  titel={teil.titel}
-                  anzahl={teil.zahl}
-                  // Solange nicht alle da sind, trägt kein Teil eine Zahl — sie zählte nur die geladenen.
-                  link={geteilt && !vollstaendig && i === 0 ? <span className="baustellen-geladen">{daVon.length} von {anzahl} geladen</span> : undefined}
-                />
+              <section key={gruppe} aria-label={titel} className="baustellen-gruppe">
+                <Abschnitt titel={titel} anzahl={anzahl} />
                 <List>
-                  {teil.zeilen.map((p) => {
+                  {zeilen.slice(0, zeigen).map((p) => {
                     const team = namen(p.assignedEmployees ?? []);
                     const leitung = namen(p.projectManagers ?? []);
                     const achtung = achtungAn(p);
@@ -1222,12 +1210,10 @@ export default function AdminProjectsView() {
                     );
                   })}
                 </List>
-                </Fragment>
-                ))}
                 <MehrAnzeigen
                   anzahl={Math.max(0, anzahl - Math.min(zeigen, zeilen.length))}
                   // Die nächsten aus der Datenbank, wie in den anderen Listen — nicht die ganze Gruppe auf einmal.
-                  onClick={() => setGezeigt((g) => ({ ...g, [status]: zeigen + JE_GRUPPE }))}
+                  onClick={() => setGezeigt((g) => ({ ...g, [gruppe]: zeigen + JE_GRUPPE }))}
                 />
               </section>
             );

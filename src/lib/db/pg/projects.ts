@@ -376,7 +376,8 @@ export async function baustelleAbschliessen(id: string): Promise<AbschlussLage> 
 
 /** Die Baustellenliste aus der Datenbank (`baustellen_liste`): je Statusgruppe Zahl und gezeigte Seite. */
 export interface BaustellenListe {
-  gruppen: { status: string; anzahl: number; zeilen: WithId<Project>[] }[];
+  /** `teil` nur bei „Aktiv“ und nur, wenn geteilt gefragt wurde und der Budgetstand sichtbar ist. */
+  gruppen: { status: string; teil?: 'braucht' | 'plan'; anzahl: number; zeilen: WithId<Project>[] }[];
   aktiv: number;
   ende: number;
   gesamt: number;
@@ -398,7 +399,10 @@ export async function baustellenListe(f: {
   nummern?: readonly string[] | null;
   meine?: boolean;
   begriff?: string;
+  /** Je Gruppe, wie viele Zeilen: der Status, geteilt `Aktiv:braucht` und `Aktiv:plan`. */
   anzahl: Record<string, number>;
+  /** Die aktiven teilen in das, was jemanden braucht (Budget ab so viel Prozent), und den Rest — über alle, nicht nur die Seite. */
+  teilenAb?: number;
 }): Promise<BaustellenListe> {
   const { data, error } = await derClient().rpc('baustellen_liste', {
     p_heute: f.heute,
@@ -408,12 +412,14 @@ export async function baustellenListe(f: {
     p_meine: !!f.meine,
     p_begriff: f.begriff ?? '',
     p_anzahl: f.anzahl,
+    ...(f.teilenAb != null ? { p_teilen_ab: f.teilenAb } : {}),
   });
   if (error) throw new Error(error.message);
-  const d = (data ?? {}) as { gruppen?: { status: string; anzahl: number; zeilen: Record<string, unknown>[] }[]; aktiv?: number; ende?: number; gesamt?: number; neueste_nummern?: string[] };
+  const d = (data ?? {}) as { gruppen?: { status: string; teil?: 'braucht' | 'plan' | null; anzahl: number; zeilen: Record<string, unknown>[] }[]; aktiv?: number; ende?: number; gesamt?: number; neueste_nummern?: string[] };
   return {
     gruppen: (d.gruppen ?? []).map((g) => ({
       status: g.status,
+      ...(g.teil ? { teil: g.teil } : {}),
       anzahl: Number(g.anzahl),
       zeilen: (g.zeilen ?? []).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z)),
     })),

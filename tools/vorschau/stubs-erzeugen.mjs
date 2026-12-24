@@ -299,10 +299,12 @@ const FEST = {
     'export const anforderungenBeobachten = () => () => {};\n',
   projects:
     /* Die Baustellenliste seit 15.11.2026 aus der Datenbank (`baustellen_liste`): je Gruppe Zahl und erste Zeilen. */
-    'export const baustellenListe = (f: { anzahl: Record<string, number> }) => {\n' +
-    '  const alle = D.baustellen as Array<{ status?: string; projectNumber: string }>;\n' +
+    'export const baustellenListe = (f: { anzahl: Record<string, number>; teilenAb?: number }) => {\n' +
+    '  const alle = D.baustellen as Array<{ status?: string; projectNumber: string; projectManagers?: string[] }>;\n' +
     "  const status = [...new Set(alle.map((p) => p.status || 'Ohne Status'))];\n" +
-    "  return A({ gruppen: status.map((st) => { const z = alle.filter((p) => (p.status || 'Ohne Status') === st); return { status: st, anzahl: z.length, zeilen: z.slice(0, f.anzahl[st] ?? 20) }; }),\n" +
+    // Geteilt wie `baustellen_liste` — ohne Budgetstand, den es in der Vorschau nicht gibt.
+    "  const g = (st: string, teil?: string) => { const z = alle.filter((p) => (p.status || 'Ohne Status') === st && (!teil || (p.projectManagers?.length ? 'plan' : 'braucht') === teil)); const k = teil ? st + ':' + teil : st; return z.length ? [{ status: st, ...(teil ? { teil } : {}), anzahl: z.length, zeilen: z.slice(0, f.anzahl[k] ?? 20) }] : []; };\n" +
+    "  return A({ gruppen: status.flatMap((st) => st === 'Aktiv' && f.teilenAb != null ? [...g(st, 'braucht'), ...g(st, 'plan')] : g(st)),\n" +
     "    aktiv: alle.filter((p) => p.status === 'Aktiv').length, ende: 0, gesamt: alle.length, neuesteNummern: alle.map((p) => p.projectNumber) });\n" +
     '};\n' +
     'export const baustellenBudgetLage = () => A({ ueber: 0, nah: 0, nummern: [] });\n' +
