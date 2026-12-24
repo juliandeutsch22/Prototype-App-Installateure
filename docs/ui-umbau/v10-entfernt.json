@@ -771,5 +771,13 @@
     "ziel": "{…}",
     "seit": "2026-11-29",
     "grund": "Paket 13 (D1-A15): derselbe Weg, der Text heißt „und N weitere“; das „›“ kommt vom Baustein `.link-weiter`."
+  },
+  {
+    "datei": "src/features/muster/MusterV10.tsx",
+    "art": "beschriftung",
+    "text": "Suchfeld",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Zusammenführen der Pakete 9 und 10: das Feld zeigt ein Auswahlfeld im Formular und heißt jetzt „Baustelle wählen“; das Suchfeld einer Seite zeigt MusterSuche.tsx."
   }
 ]
