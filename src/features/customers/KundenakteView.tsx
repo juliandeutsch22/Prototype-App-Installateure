@@ -60,6 +60,7 @@ import { uidNormalisieren, uidSperrt } from '@/lib/uid';
 import UidVies from './UidVies';
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
 import { zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
+import { nochLeer } from '@/features/quotes/statusFrage';
 import { AktenBelegZeile } from '@/features/projects/AkteUeberblick';
 import Icon from '@/components/Icon';
 import KundeOffen, { offeneBelege, type Teil } from './KundeOffen';
@@ -678,7 +679,7 @@ export default function KundenakteView() {
                   <span className="truncate">{q.quoteNumber}</span>
                 </Link>
                 <span className="kunde-beleg-stand">
-                  <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand> <span className="kunde-beleg-betrag">{euro(q.totalNetto)} netto</span>
+                  <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand> <span className="kunde-beleg-betrag">{nochLeer(q) ? 'noch ohne Positionen' : `${euro(q.totalNetto)} netto`}</span>
                 </span>
               </li>
             ))}
@@ -880,11 +881,11 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung }: {
   // Was noch offen ist, steht schon oben (`KundeOffen`) — zweimal dieselbe Zeile auf einer Seite sagt nichts dazu.
   const { rechnungen: re, angebote: an } = offeneBelege(rechnungen, angebote);
   const offen = new Set([...re.map((r) => `r-${r.id}`), ...an.map((q) => `a-${q.id}`)]);
-  const zeilen: { key: string; nummer: string; datum: string; art: string; betrag: number; einheit: 'brutto' | 'netto'; stand: React.ReactNode; to?: string; oeffnen?: () => void }[] = [
+  const zeilen: { key: string; nummer: string; datum: string; art: string; betrag: number | null; einheit: 'brutto' | 'netto'; stand: React.ReactNode; to?: string; oeffnen?: () => void }[] = [
     ...(rechnungen?.zustand === 'bereit' ? rechnungen.daten.map((r) => ({ key: `r-${r.id}`, nummer: r.invoiceNumber, datum: r.invoiceDate ?? '',
       art: 'Rechnung', betrag: r.totalBrutto, einheit: 'brutto' as const, stand: <StatusBadge status={zahlstandWort(r, todayStr())} />, oeffnen: () => onRechnung(r.id) })) : []),
     ...(angebote?.zustand === 'bereit' ? angebote.daten.map((q) => ({ key: `a-${q.id}`, nummer: q.quoteNumber, datum: q.quoteDate ?? '',
-      art: 'Angebot', betrag: q.totalNetto, einheit: 'netto' as const, stand: <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>, to: `/quotes/${q.id}` })) : []),
+      art: 'Angebot', betrag: nochLeer(q) ? null : q.totalNetto, einheit: 'netto' as const, stand: <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>, to: `/quotes/${q.id}` })) : []),
   ].filter((z) => !offen.has(z.key)).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 3);
   const laedt = rechnungen?.zustand === 'laedt' || angebote?.zustand === 'laedt';
   const fehler = rechnungen?.zustand === 'fehler' || angebote?.zustand === 'fehler';

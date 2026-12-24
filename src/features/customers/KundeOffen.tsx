@@ -9,6 +9,7 @@ import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { AktenBelegZeile } from '@/features/projects/AkteUeberblick';
 import { imArbeitsstand, rechnungsGruppen } from '@/features/invoices/RechnungsListe';
 import { istUeberfaellig, mahnbar, zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
+import { nochLeer } from '@/features/quotes/statusFrage';
 import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { anstehende, beurteile } from '@/features/maintenance/wartungsplan';
 import { cent, euro } from '@/lib/betrag';
@@ -84,7 +85,7 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
         </>} />;
     }),
     ...an.map((q) => <AktenBelegZeile key={`a-${q.id}`} art="Angebot" datum={q.quoteDate} nummer={q.quoteNumber}
-      betrag={q.totalNetto} einheit="netto" to={`/quotes/${q.id}`}
+      betrag={nochLeer(q) ? null : q.totalNetto} einheit="netto" to={`/quotes/${q.id}`}
       stand={<Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>} />),
   ];
   const laedt = teile.some((t) => t?.zustand === 'laedt');

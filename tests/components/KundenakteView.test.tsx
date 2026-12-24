@@ -327,6 +327,18 @@ describe('V11: „Offen“ zuoberst in der Übersicht', () => {
     expect(nummern(juengste)).toEqual(['AN-weg', 'RE-bezahlt']);
   });
 
+  it('ein Entwurf ohne Positionen sagt das, statt „€ 0,00“ — ein gespeicherter Betrag bleibt stehen', async () => {
+    angebote = [
+      { id: 'a1', quoteNumber: 'AN-leer', quoteDate: '2026-09-01', totalNetto: 0, totalBrutto: 0, positions: [], status: 'Entwurf' },
+      { id: 'a2', quoteNumber: 'AN-voll', quoteDate: '2026-09-02', totalNetto: 200, totalBrutto: 240, positions: [], status: 'Entwurf' },
+    ] as unknown as (Quote & { id: string })[];
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(within(offen).getByRole('link', { name: /AN-leer/ })).toHaveTextContent('noch ohne Positionen'));
+    expect(within(offen).getByRole('link', { name: /AN-leer/ })).not.toHaveTextContent('0,00');
+    expect(within(offen).getByRole('link', { name: /AN-voll/ })).toHaveTextContent(/€\s200,00 netto/);
+  });
+
   it('mehr als fünf: die Karte sagt, wie viele noch kommen', async () => {
     rechnungen = Array.from({ length: 7 }, (_, i) => ({
       id: `r${i}`, invoiceNumber: `RE-${i}`, invoiceDate: '2026-09-12', dueDate: '2099-12-31', projectNumber: '2026-001', totalBrutto: 100, paymentStatus: 'Offen',

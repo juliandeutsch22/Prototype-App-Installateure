@@ -43,6 +43,9 @@ const db = {
   eingangTerminSetzen: vi.fn(async () => undefined),
   eingangAendern: vi.fn(async () => undefined),
 };
+/** Die Zahl am Reiter „Eingang“ — nach jedem Schritt, der den Stand wechselt. */
+const zahlNeu = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/app/offenePosten', () => ({ postenNeuLaden: zahlNeu }));
 vi.mock('@/lib/db/auftragseingaenge', () => ({
   getEingang: () => db.getEingang(),
   eingangZuBaustelle: (...a: unknown[]) => db.eingangZuBaustelle(...(a as [])),
@@ -201,8 +204,9 @@ describe('Offen — die Führung', () => {
     expect(await screen.findByText(/Dabei wird der Kunde „Familie Neu“ angelegt/)).toBeInTheDocument();
   });
 
-  it('Ablehnen verlangt einen Grund; Löschen fragt nach', async () => {
+  it('Ablehnen verlangt einen Grund; Löschen fragt nach — danach zählt der Reiter neu', async () => {
     const nutzer = userEvent.setup();
+    zahlNeu.mockClear();
     zeige();
     await weg(nutzer, 'Ablehnen');
     const dialog = await screen.findByRole('dialog', { name: 'Eingang ablehnen?' });
@@ -210,12 +214,14 @@ describe('Offen — die Führung', () => {
     await nutzer.type(within(dialog).getByLabelText('Grund'), 'Kein Einsatzgebiet');
     await nutzer.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
     await waitFor(() => expect(db.eingangAblehnen).toHaveBeenCalledWith(ID, 'Kein Einsatzgebiet'));
+    expect(zahlNeu).toHaveBeenCalledTimes(1);
 
     await menue(nutzer);
     await nutzer.click(screen.getByRole('menuitem', { name: 'Löschen' }));
     const frage = await screen.findByRole('dialog', { name: 'Eingang löschen?' });
     await nutzer.click(within(frage).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(db.eingangLoeschen).toHaveBeenCalledWith(ID));
+    await waitFor(() => expect(zahlNeu).toHaveBeenCalledTimes(2));
   });
 
   it('die Besichtigung: das Terminformular mit Art, Wunschtag und Notiz — der Termin hängt danach am Eingang', async () => {
