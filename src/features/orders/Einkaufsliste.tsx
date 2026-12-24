@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Company, EinkaufPosten, Lagerort, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import {
@@ -89,6 +89,9 @@ const heuteAnzeige = () =>
 function zeilenText(z: EinkaufsZeile): string {
   return `${fmtMenge(z.menge)}${z.einheit ? ` ${z.einheit}` : ''} × ${z.bezeichnung}`;
 }
+
+/** Lagerposten tragen oft gar keine Angabe — dann gibt es auch die Zeile nicht. */
+const begleit = (teile: ReactNode[]) => (teile.some(Boolean) ? <Angaben teile={teile} /> : undefined);
 
 export default function Einkaufsliste({
   company,
@@ -347,9 +350,9 @@ export default function Einkaufsliste({
                         }
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          <Angaben teile={[z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
+                          begleit([z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
-                            ...(z.stornos ?? [])]} />
+                            ...(z.stornos ?? [])])
                         }
                       >
                         {!g.supplierId && grosshaendler.length > 0 && (
