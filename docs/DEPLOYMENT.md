@@ -107,7 +107,10 @@ Unterauftragsverarbeiter stehen bleibt.
 
 ## 2 · Repository-Geheimnisse hinterlegen
 
-*Settings → Secrets and variables → Actions → New repository secret.*
+*Settings → Environments → (Umgebung) → Environment secrets.* Ohne die
+Umgebungen geht auch *Settings → Secrets and variables → Actions → New
+repository secret*; die Aufträge laufen in beiden Fällen. Warum die Umgebung
+besser ist, steht unter der Tabelle.
 
 | Name | Wofür | Pflicht |
 | --- | --- | --- |
@@ -131,6 +134,78 @@ Deploy bricht deshalb nur bei den Pflichtwerten ab. Die Projektkennung steht
 dort, weil `firebase deploy` sie als `--project` braucht: ohne sie gibt es
 kein Ziel, und das ist kein Push-Problem, sondern gar kein Deploy.
 
+### Was davon wirklich geheim ist, warum es in GitHub liegt und wie es geschützt ist
+
+(Durchsicht 23.11.2026, S-9; gebaut am 23.12.2026.)
+
+| Zugang | Was man damit kann | Auftrag, der ihn braucht | Umgebung |
+| --- | --- | --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | Das Projekt verwalten — und darüber jeden seiner Schlüssel lesen, auch den Dienstschlüssel | „Ins Projekt einspielen“ (`supabase-migrationen.yml`) | `supabase-produktion` |
+| `SUPABASE_DB_PASSWORD` | Als `postgres` in die Datenbank, am Zeilenschutz vorbei | derselbe | `supabase-produktion` |
+| `FIREBASE_SERVICE_ACCOUNT` | Eine andere App unter unserer Adresse ausliefern; mehr, wenn das Dienstkonto im Google-Projekt weitere Rollen hat | „Auf Firebase Hosting veröffentlichen“ (`deploy.yml`) | `production` |
+
+Alle übrigen Werte der Tabelle oben stehen im ausgelieferten Bundle oder sind
+bloße Kennungen.
+
+**Warum sie in GitHub liegen.** Ohne sie gibt es keine Auslieferung, die von
+selbst läuft: Schema, Functions und App gehen nur aus der CI hinaus, in dieser
+Reihenfolge und erst nach grünen Prüfungen. Die Alternative wäre, all das von
+Hand vom eigenen Rechner zu tun — mit denselben Zugangsdaten dort. Das ist eine
+benannte Grenze; ihr Grund: der Zugriff liegt beim Betreiber der CI. **Nicht in
+GitHub liegt der Dienstschlüssel** (`service_role`), ebenso wenig die
+Zugangsdaten von Sicherung, Mail und Push (Abschnitte 5 und 5a).
+
+**Was sie schützt, ohne dass jemand etwas einstellt:**
+
+- Der Auftrag, der einspielt, holt **keine Pakete**: kein `npm ci`, dessen
+  Installationsskripte neben dem Datenbankpasswort liefen. Gebraucht werden
+  dort nur zwei Skripte aus diesem Repository.
+- Jede **fremde Action steht auf ihrer Commit-Kennung**, die Marke daneben als
+  Kommentar. Eine verschobene Marke ändert bei uns nichts.
+- Die Werkzeuge stehen auf genauen Fassungen (`supabase` 2.119.0,
+  `firebase-tools` 15.37.0).
+- Aus einem Pull Request läuft keiner der beiden Aufträge.
+
+`tests/unit/workflowHaertung.test.ts` hält das für jeden Ablauf fest, auch für
+einen neuen.
+
+**Was noch zu tun ist — einmal, durch den Eigentümer des Repositorys.** Solange
+die drei Zugänge als *Repository*-Secrets liegen, kann sie jeder Ablauf aus
+jedem Zweig dieses Repositorys lesen: wer hier schreiben darf, kann einen
+solchen Zweig anlegen. An eine Umgebung gebunden, die nur `main` zulässt, geht
+das nicht mehr. **Die Auslieferung läuft auch ohne diese Schritte weiter:** eine
+Umgebung, die es noch nicht gibt, legt GitHub beim ersten Lauf ohne
+Schutzregeln an, und die Werte kommen dann vom Repository.
+
+1. *Settings → Environments:* `supabase-produktion` anlegen (oder die beim
+   ersten Lauf entstandene öffnen); `production` gibt es schon. In beiden unter
+   *Deployment branches and tags* „Selected branches“ wählen und nur `main`
+   eintragen. **Keine „Required reviewers“** — sonst wartet jede Auslieferung
+   auf einen Klick.
+   Dicht ist das so weit, wie es `main` ist: dafür ist kein Schutz eingerichtet
+   (Stand 23.12.2026), wer schreiben darf, kann auch direkt darauf schieben.
+   Unter *Settings → Rules* lässt sich für `main` „Require a pull request“
+   verlangen; am bisherigen Weg ändert das nichts.
+2. In `supabase-produktion` als *Environment secrets* eintragen:
+   `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`; in `production`:
+   `FIREBASE_SERVICE_ACCOUNT`. GitHub zeigt einen gespeicherten Wert nicht mehr
+   an; ist er nirgends sonst abgelegt, einen neuen erzeugen. Ein Wert der
+   Umgebung geht dem gleichnamigen des Repositorys vor.
+3. Eine Auslieferung abwarten oder starten: *Actions →
+   „Supabase-Migrationen“ → Run workflow* auf `main`. Sie muss bis zum Ende
+   grün sein.
+4. **Erst dann** die drei gleichnamigen *Repository secrets* löschen und, wo in
+   Schritt 2 neue Werte entstanden sind, die alten widerrufen.
+
+**Nicht zu trennen: das Firebase-Dienstkonto und npm.** Der Auftrag, der
+ausliefert, baut auch — mit `npm ci` —, und das Werkzeug, das den Schlüssel
+braucht (`firebase-tools`), ist selbst ein npm-Paket mit vielen
+Abhängigkeiten. Den Bau in einen eigenen Auftrag zu legen nähme npm also nicht
+aus der Nähe des Schlüssels. Deshalb liegt er in einer anderen Umgebung als der
+Zugang zur Datenbank, kommt erst nach dem Bau auf die Maschine und wird danach
+gelöscht. Das Dienstkonto soll im Google-Projekt nur dürfen, was die
+Auslieferung braucht, und nicht dasselbe sein wie `FCM_DIENSTKONTO`.
+
 ---
 
 ## 3 · Schema und Edge Functions einspielen
@@ -141,6 +216,8 @@ Das tut `.github/workflows/supabase-migrationen.yml` von selbst:
   lokale Datenbank, und die Prüfungen laufen dagegen. Das beantwortet die
   Frage, die ein Blick in die Datei nicht beantwortet — laufen sie in dieser
   Reihenfolge, von null an, ohne die Hand, die beim Schreiben nachgeholfen hat.
+  Vorher prüft `scripts/migrationen-reihenfolge.mjs`, dass jede neue Migration
+  einen höheren Zeitstempel trägt als alle auf dem Zielzweig (Abschnitt 8).
 - **Auf `main`:** dieselben Migrationen wandern ins echte Projekt, danach die
   Edge Functions.
 
@@ -284,11 +361,22 @@ gescheitert“ mit der Antwort des Servers.
 
 ## 6 · Die App ausliefern
 
-`.github/workflows/deploy.yml` läuft auf `main`: Prüfungen, Bauen, Deploy auf
-Firebase Hosting. Die Konfiguration wird beim **Bauen** in das Bundle gebacken,
-nicht beim Deploy.
+`.github/workflows/deploy.yml`: Prüfungen, Bauen, Deploy auf Firebase Hosting,
+danach der Blick, ob die neue Fassung wirklich live ist. Auf `main` startet der
+Ablauf nicht selbst; „Supabase-Migrationen“ ruft ihn auf, sobald Schema und
+Functions eingespielt sind (Abschnitt 8). Die Konfiguration wird beim **Bauen**
+in das Bundle gebacken, nicht beim Deploy.
 
 ### Nachsehen, was wirklich ausgeliefert wurde
+
+Das tut seit 23.12.2026 der letzte Schritt des Auftrags: „Ist die neue Fassung
+live?“ holt `/fassung.txt` von der ausgelieferten Seite, bis zu zehnmal im
+Abstand von sechs Sekunden, und vergleicht mit dem Commit. Steht dort etwas
+anderes, ist der Lauf rot. Von Hand geht dasselbe jederzeit:
+
+```bash
+node scripts/fassung-live.mjs https://app.senklot.at <Commit-Kennung>
+```
 
 Im Kopf der App steht die Fassung (Commit und Bauzeit). Aus dem Betrieb kam
 schon „keine deiner Änderungen ist in der App“ — der Deploy meldete Erfolg, das
@@ -524,13 +612,15 @@ Auf `main` läuft **ein Workflow, drei Aufträge nacheinander**, nicht nebeneina
 
 | Schritt | Auftrag in `supabase-migrationen.yml` | Was er tut | Dauer |
 | --- | --- | --- | --- |
-| 1 | „Migrationen von null an“ | Migrationen **von null an** gegen eine frische Datenbank + alle Datenbankprüfungen | ~6 min |
-| 2 | „Ins Projekt einspielen“ | `db push` ins echte Projekt, danach die Edge Functions | ~3 min |
-| 3 | „App ausliefern“ | ruft `deploy.yml` auf: Typen, Lint, alle Bausteinprüfungen, Bauen, Deploy auf Firebase Hosting | ~3 min |
+| 1 | „Migrationen von null an“ | Migrationen **von null an** gegen eine frische Datenbank + alle Datenbankprüfungen | 20–31 min |
+| 2 | „Ins Projekt einspielen“ | Reihenfolge prüfen, `db push` ins echte Projekt, danach die Edge Functions | 2–3 min |
+| 3 | „App ausliefern“ | ruft `deploy.yml` auf: Typen, Lint, alle Bausteinprüfungen, Bauen, Deploy auf Firebase Hosting, Blick auf `/fassung.txt` | 10–11 min |
 
 `deploy.yml` startet auf `main` **nicht selbst**; die Migrationen rufen es per
 `workflow_call` auf, und zwar erst, wenn das Einspielen gelungen ist. Zusammen
-also **gut zehn Minuten** vom Merge bis auf die Telefone.
+also **32 bis 43 Minuten** vom Merge bis auf die Telefone (gemessen an drei
+Läufen vom 18. und 27.11.2026; die Datenbankprüfungen machen den größten Teil
+aus, und mit ihnen wächst die Zeit).
 
 > **Nicht per `workflow_run`.** Das stand zwei Tage lang da und ist beim ersten
 > Merge nie angesprungen: GitHub liest `workflow_run` nur aus der Fassung auf
@@ -551,6 +641,29 @@ sind ein paar Minuten je Auslieferung — `db push` findet dann nichts Neues.
 
 **Hängt die Kette einmal**, gibt es den Deploy von Hand: *Actions → „Test und
 Deploy" → Run workflow* auf `main`.
+
+### Die Reihenfolge der Migrationen
+
+Von null an laufen alle Migrationen nach Zeitstempel. Ins Projekt gehen sie in
+der Folge der Merges: `db push --include-all` spielt auch eine nach, deren
+Zeitstempel vor der zuletzt eingespielten liegt. Ändern zwei Zweige dieselbe
+Funktion und kommt der ältere später dazu, gilt im Projekt seine Fassung und in
+jeder Prüfung die andere. Deshalb prüft `scripts/migrationen-reihenfolge.mjs`:
+
+- **im Pull Request** gegen die Spitze des Zielzweigs,
+- **auf `main` noch einmal vor `db push`** — zwei Pull Requests können beide
+  grün sein und in der falschen Folge zusammengeführt werden.
+
+**Ist der Wächter rot:** die genannte Datei in einem Pull Request umbenennen,
+Zeitstempel über dem höchsten auf `main`. Das ist gefahrlos, denn eingespielt
+ist sie noch nicht: auf `main` hält der Wächter vor dem Einspielen an, und
+dabei bleibt es, bis die Datei umbenannt ist. Eine schon eingespielte Migration
+dagegen nie umbenennen — sie liefe ein zweites Mal.
+
+**Zusammenführen als „Squash and merge“ (wie bisher) oder als Merge-Commit.**
+„Rebase and merge“ legt jeden Commit des Zweigs einzeln auf `main`; dass sie
+zusammen eingespielt werden, steht dann nicht mehr im Verlauf, und Migrationen,
+die im Zweig nicht der Reihe nach entstanden sind, hielten die Auslieferung an.
 
 ### Was der Betrieb davon merkt
 
@@ -600,8 +713,34 @@ Fassung länger.
 
 ### Wenn etwas schiefgeht
 
-- **Code kaputt** → `git revert` auf `main`, der Deploy läuft von selbst
-  wieder. Drei Minuten.
+- **Code kaputt** → zwei Schritte, in dieser Reihenfolge:
+  1. **Sofort: der Rücksprung in Firebase.** *Firebase-Konsole → Hosting →
+     Versionsverlauf (Release history)*, bei der vorigen Fassung im Menü der
+     Zeile „Rollback“. Dabei wird nichts gebaut und nichts geprüft; Firebase
+     gibt die alten Dateien wieder frei. Welche Fassung welche ist, steht in
+     der Meldung jeder Zeile („43bf1df von …“). Danach bestätigen, mit der
+     Kennung der **vorigen** Fassung, nicht der letzten:
+     ```bash
+     node scripts/fassung-live.mjs https://app.senklot.at <Kennung der vorigen Fassung>
+     ```
+  2. **Danach: `git revert` in einem Pull Request, auf grün warten, mergen.**
+     Der Rücksprung ändert `main` nicht: **der nächste Merge liefert den
+     kaputten Stand wieder aus**, solange er nicht zurückgenommen ist. Dieser
+     Weg allein dauert die Prüfungen des Pull Requests plus 32 bis 43 Minuten.
+
+  **Der Rücksprung nimmt keine Migration zurück.** Die vorige App läuft danach
+  gegen das neue Schema — dieselbe Lage wie auf einem Telefon, das die App noch
+  nicht neu geöffnet hat. Beides ist nur ungefährlich, solange die Regel oben
+  eingehalten ist: abwärtskompatibel migrieren.
+  Nimmt der Revert eine schon eingespielte Migration mit, gehört ihre Datei in
+  denselben Pull Request zurück; sonst fehlt dem Repository, was im Projekt
+  liegt, und `db push` bricht ab.
+- **Der Schritt „Ist die neue Fassung live?“ ist rot** → ausgeliefert ist
+  trotzdem, was Firebase angenommen hat. Zuerst das Skript noch einmal von Hand
+  (oben, Abschnitt 6): vielleicht brauchte die Verteilung nur länger als eine
+  Minute. Bleibt es bei der alten Kennung, im Versionsverlauf von Firebase
+  nachsehen, welche Fassung freigegeben ist, und *Actions → „Test und Deploy“ →
+  Run workflow* auf `main` starten.
 - **Migration kaputt** → **kein Zurück durch `git revert`.** Es braucht eine
   NEUE Migration, die zurücknimmt, was die kaputte getan hat. Deshalb laufen
   die Migrationen vorher von null an gegen eine frische Datenbank.

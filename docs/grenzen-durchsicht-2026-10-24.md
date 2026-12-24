@@ -1183,6 +1183,18 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
   Herunterladen ist kein Bildschirm, Gerätedialoge lassen sich in einer Seite nicht darstellen,
   die Vorschau läuft in Chromium (`umsetzung/paket-8.md`, Abschnitt 12.2).
 
+### Neu mit Paket 27 (24.12.2026)
+
+- **Zugangstoken und Datenbankpasswort von Supabase und das Firebase-Dienstkonto liegen in
+  GitHub.** Grund: liegt beim Betreiber der CI — ohne sie keine Auslieferung, die von selbst läuft.
+  Gehärtet, siehe `DEPLOYMENT.md` §2.
+- **Das Firebase-Dienstkonto liegt im selben Auftrag wie npm.** Grund: Sicherheit, nicht zu
+  trennen — `firebase-tools` ist selbst ein npm-Paket.
+- **Pull Requests mit Migrationen nicht per „Rebase and merge“ zusammenführen.** Grund: fachlich —
+  wo eine Lieferung aufhört, steht dann nicht im Verlauf.
+- **Der Rücksprung der App geht nur in der Firebase-Konsole.** Grund: liegt beim Betreiber (Zugang
+  zum Firebase-Projekt).
+
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser

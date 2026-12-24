@@ -1849,8 +1849,9 @@ export default function TimeForm({
         DIE KNÖPFE KLEBEN AM TELEFON UNTEN (Designlinie „Fassung 3"): das
         Formular ist länger als der Bildschirm, und wer „Weitere Angaben"
         aufklappt, soll zum Buchen nicht zurückblättern. Abbrechen links und
-        schmal, die Hauptaktion rechts und breit. Erst nach dem Rollen
-        (Runde 3, G22): beim Öffnen lag sie über dem Datumsfeld.
+        schmal, die Hauptaktion rechts und breit. Auf der Seite erst nach dem
+        Rollen (Runde 3, G22): beim Öffnen lag sie über dem Datumsfeld. Im
+        Blatt sofort (D1-C1) — das entscheidet die Leiste selbst.
       */}
       <Aktionsleiste
         erstNachDemRollen

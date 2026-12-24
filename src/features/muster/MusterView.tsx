@@ -9,6 +9,7 @@ import InfoHint from '@/components/InfoHint';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { ListRow, List } from '@/components/ListRow';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { Zustand, Marke } from '@/components/Badge';
 import { InputField, SelectField, FormGrid } from '@/components/Field';
 import {
@@ -28,9 +29,11 @@ import MusterPlanlinie from './MusterPlanlinie';
 import MusterZeitfelder from './MusterZeitfelder';
 import MusterV10 from './MusterV10';
 import MusterBedienung from './MusterBedienung';
+import MusterFenster from './MusterFenster';
 import MusterSchalter from './MusterSchalter';
 import MusterHinweise from './MusterHinweise';
 import MusterDatum from './MusterDatum';
+import MusterBegleitzeilen from './MusterBegleitzeilen';
 
 /**
  * DIE MUSTERSEITE (Protokoll Abschnitt 4.2, seit 13.11.2026 die Referenz der
@@ -81,6 +84,7 @@ export default function MusterView() {
   const [fenster, setFenster] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [gezeigt, setGezeigt] = useState(2);
+  const [auskunft, setAuskunft] = useState(false);
   const zeilen = ['Familie Huber', 'Wohnungseigentümergemeinschaft Hauptstraße 112–118', 'Gasthof Post', 'Bäckerei Pichler', 'Volksschule Weiz'];
 
   const wahl = (id: string, an: boolean) =>
@@ -91,7 +95,7 @@ export default function MusterView() {
       <PageHeader
         ort="Werkzeug für die Abnahme"
         title="Musterseite"
-        subtitle="Jeder Baustein der Designlinie V10 einmal"
+        {...(auskunft ? { auskunft: 'Stand: 13.11.2026' } : { subtitle: 'Jeder Baustein der Designlinie V10 einmal' })}
         hilfe="Diese Seite zeigt die Bausteine der Oberfläche. Nichts hier wird gespeichert."
         mehr={
           <RowMenu
@@ -135,7 +139,7 @@ export default function MusterView() {
         <p className="font-titel text-xl font-normal text-ink-deep">Bereichstitel</p>
         <p className="text-fliess">Fließtext und Bedienung in DM Sans</p>
         <p className="text-meta text-ink-muted">Nebeninfo und Metadaten</p>
-        <p className="font-mono text-fliess tabular-nums">€ 18 240,00 · 07:30–16:15 · PR-2026-0190</p>
+        <p className="text-fliess"><Angaben teile={[<Nummer>€ 18 240,00</Nummer>, <Nummer>07:30–16:15</Nummer>, <Nummer>PR-2026-0190</Nummer>]} /></p>
       </Card>
 
       <MusterPlanlinie />
@@ -153,7 +157,7 @@ export default function MusterView() {
             <ListRow
               key={z}
               title={z}
-              subtitle={i === 0 ? 'RE-2026-1498 · seit 6 Tagen' : 'Baustelle · diese Woche'}
+              subtitle={i === 0 ? <Angaben teile={[<Nummer>RE-2026-1498</Nummer>, 'seit 6 Tagen']} /> : 'Baustelle · diese Woche'}
               wert={i === 0 ? '€ 1 120,00' : undefined}
               zustand={i === 0 ? <Zustand stand="schlecht">mahnen</Zustand> : <Zustand stand="offen">einplanen</Zustand>}
               onOeffnen={() => setFenster(true)}
@@ -163,6 +167,9 @@ export default function MusterView() {
         </List>
         <MehrAnzeigen anzahl={zeilen.length - gezeigt} onClick={() => setGezeigt(zeilen.length)} />
       </Card>
+
+      {/* Paket 11: Verbinder, Nummer, Zahl am Kartentitel, Auskunft im Seitenkopf. */}
+      <MusterBegleitzeilen auskunft={auskunft} onAuskunft={setAuskunft} />
 
       <Card title="Fünf Zustände">
         <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -249,6 +256,7 @@ export default function MusterView() {
 
       {/* Durchsicht 15.11.2026 (U1–U4): Hauptaktion, Neu und Fenster. */}
       <MusterBedienung />
+      <MusterFenster />
       {/* U6, E3: Schalter für Sofortiges, Kästchen für die Auswahl im Formular. */}
       <MusterSchalter />
       {/* U5/U9: Warnung mit Zeichen, ein Satz plus „Anzeigen“. */}

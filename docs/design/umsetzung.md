@@ -20,8 +20,8 @@ sie entstanden ist. Lies zuerst `linie.md` ganz, dann diese Datei.
    ```bash
    npm run typecheck && npm run lint && npm test
    ```
-   Node 20 verwenden (die CI läuft mit Node 20; `navigator` gibt es dort
-   nicht global).
+   Node 22 verwenden (`.nvmrc`; die CI läuft seit 23.12.2026 durchgehend
+   damit).
 5. **Bilder prüfen** (Abschnitt 2 unten) auf 375, 390, 834 und 1440 px.
    Nichts läuft waagrecht über; Text bricht sauber um.
 6. **Tests anpassen, nicht abschwächen.** Wenn ein Test eine Klasse oder

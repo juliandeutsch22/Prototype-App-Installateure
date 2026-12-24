@@ -28,6 +28,18 @@ function grenzeVon(el: Element): Element | null {
   return el.closest('.karte, [role="dialog"], .blatt-inhalt, .fenster-inhalt, .inhalt');
 }
 
+/**
+ * Wer schon gerollt hat, bleibt dort (24.12.2026): zum Messen ist der Inhalt
+ * kurz weg, die Seite damit kürzer, und der Browser zieht den Rollstand nach
+ * oben. Ein Gespräch, das sich langsam lud, sprang ans Ende und stand danach
+ * wieder bei der ältesten Nachricht; ebenso die Liste nach „Zurück“.
+ */
+function rollstandMerken(ab: Element): () => void {
+  const stand: Array<[Element, number]> = [];
+  for (let el: Element | null = ab; el; el = el.parentElement) if (el.scrollTop > 0) stand.push([el, el.scrollTop]);
+  return () => { for (const [el, y] of stand) if (el.scrollTop !== y) el.scrollTop = y; };
+}
+
 /** Den Platzhalter einen Augenblick als stummes Bild an seinem alten Platz halten und ausblenden. */
 function ausblenden(eltern: HTMLElement, platzhalter: HTMLElement, danach: Node | null, neu: HTMLElement[]): void {
   const geist = platzhalter.cloneNode(true) as HTMLElement;
@@ -39,6 +51,7 @@ function ausblenden(eltern: HTMLElement, platzhalter: HTMLElement, danach: Node 
   geist.style.pointerEvents = 'none';
   // Zum Messen kurz an der alten Stelle im Fluss — vor dem Zeichnen, unsichtbar für den Nutzer.
   const anker = danach && danach.parentNode === eltern ? danach : neu[0] ?? null;
+  const rollstandZurueck = rollstandMerken(eltern);
   const verborgen = neu.map((n) => [n, n.style.getPropertyValue('display'), n.style.getPropertyPriority('display')] as const);
   for (const n of neu) n.style.setProperty('display', 'none', 'important');
   eltern.insertBefore(geist, anker && anker.parentNode === eltern ? anker : null);
@@ -53,6 +66,8 @@ function ausblenden(eltern: HTMLElement, platzhalter: HTMLElement, danach: Node 
   }
   Object.assign(geist.style, { position: 'absolute', top: `${oben}px`, left: `${links}px`, width: `${breite}px`, margin: '0' });
   nachruecken(vorher, DAUER.zustand);
+  // Erst jetzt: der Weg der Nachbarn ist der Unterschied im Aufbau, nicht der im Rollstand.
+  rollstandZurueck();
   const weg = geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DAUER.zustand, easing: EASE, fill: 'forwards' });
   weg.onfinish = () => geist.remove();
   weg.oncancel = () => geist.remove();

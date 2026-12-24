@@ -326,6 +326,21 @@
   .fensteraktionen-mehr { display: inline-flex; margin-right: auto; }
   /* In einem Fuß, der schon Linie und Abstand trägt (Person im Monat, Tag im Monat), keine zweite Linie. */
   :is(.pf-fuss, .vorschau-fuss) > .fensteraktionen { flex: 1; border-top: 0; padding-top: 0; }
+  /* Unter Kennzahlen, die ihre Linie schon tragen (Lager-Artikel), ebenso keine zweite — der Abstand bleibt (D3-5). */
+  :is(.fenster-zahlen, .fenster-zahlen ~ div:has(> dl)) + .fensteraktionen { border-top-color: transparent; }
+  /*
+    DER FUSS EINES FENSTERS (`Fensteraktionen fest`, D1-B3, D4-B8, Durchsicht
+    23.11.2026): klebt am unteren Rand des Fensters, die Hauptaktion ist schon
+    beim Öffnen zu sehen. Nur im Fenster: steht dasselbe Formular ab dem
+    Tablet als Blatt auf der Seite (`NeuFormular`), ist es eine gewöhnliche
+    Knopfreihe. Dieselben Maße wie `.planung-fuss`, den er in den
+    Seitenpaketen ablöst. `!important`, weil `space-y-*` sonst beide Ränder
+    seiner Kinder setzt und stärker ist als eine Klasse (wie `.schleier`).
+  */
+  .fenster-inhalt .fensterfuss { position: sticky; bottom: 0; z-index: 2; margin-top: 1rem !important; padding: 0.75rem 0; background: var(--surface); }
+  @media (min-width: 760px) { .fenster-inhalt .fensterfuss { bottom: -1.25rem; margin: 1rem -1.25rem -1.25rem !important; padding: 0.75rem 1.25rem; } }
+  /* Am Handy über die Breite nur, wenn der eine Abschluss allein steht; sonst kompakt rechts. */
+  @media (max-width: 759px) { .fenster-inhalt .fensterfuss-allein > .lot-knopf { flex: 1; } }
 
   /* ── Schalter (U6, E3) ─────────────────────────────────────────────────── */
   /*

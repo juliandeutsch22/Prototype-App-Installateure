@@ -33,9 +33,9 @@ const netz = async (eingabe: RequestInfo | URL, init?: RequestInit): Promise<Res
 
 /*
   OHNE ECHTZEIT. Der Client baut beim Anlegen seinen Echtzeit-Teil und sucht
-  dafür ein WebSocket. Node 22 hat eines eingebaut, Node 20 nicht — und die
-  CI prüft mit Node 20: dort scheiterte schon `createClient`. Geprüft wird
-  hier nur der Weg über `fetch`; der Platzhalter wird nie verbunden.
+  dafür ein WebSocket. Node 22 hat eines eingebaut, Node 20 nicht — bis zum
+  23.12.2026 prüfte die CI damit, und schon `createClient` scheiterte. Geprüft
+  wird hier nur der Weg über `fetch`; der Platzhalter wird nie verbunden.
 */
 class KeinWebSocket {
   constructor() {

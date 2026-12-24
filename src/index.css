@@ -110,7 +110,8 @@
   --border: #dfe7e9;
   --border-strong: #c2d2d5;
   /* Deckend statt halbtransparent (Protokoll 0.2). */
-  --focus-ring: #2d7383;
+  /* Petrol wie jede andere Auszeichnung (E95, E-B22) — auf dunklen Flächen Weiß, siehe `lot-feinschliff.css`. */
+  --focus-ring: #0f4552;
 
   --success: #0f4552;
   --success-bg: #ffffff;
@@ -401,6 +402,16 @@ strong {
 :focus-visible {
   outline: 3px solid var(--brand-fixed);
   outline-offset: 2px;
+}
+/*
+ * DIE RUNDUNG GEHÖRT DEM ELEMENT, NICHT DEM FOKUS (V-13, Durchsicht
+ * 23.11.2026). Stand der Radius in der Regel oben, schlug er jede Rundung der
+ * Bausteine: Felder wurden bei jedem Antippen 12 → 8 px, runde Knöpfe eckig,
+ * ein mit Enter geöffnetes Fenster verlor seine 24 px. Mit `:where()` hat er
+ * keine Stärke mehr und gilt nur noch, wo ein Element selbst keine Rundung
+ * hat — ein Verweis bekommt weiter einen gerundeten Ring.
+ */
+:where(:focus-visible) {
   border-radius: var(--radius-sm);
 }
 
@@ -441,9 +452,19 @@ select {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: none;
   border-color: var(--brand-fixed);
   box-shadow: none;
+}
+/*
+ * KÄSTCHEN UND PUNKT BEHALTEN DEN RING (24.12.2026). Bei ihnen ist der Rand
+ * schon petrol, sobald sie gewählt sind, und den Punkt zeichnet der Browser —
+ * ohne Ring war der Fokus mit der Tastatur nicht zu sehen. `:where()`, damit
+ * die Regel so stark bleibt wie vorher und kein Feld mit eigener Linie kippt.
+ */
+input:where(:not([type='checkbox'], [type='radio'])):focus,
+select:focus,
+textarea:focus {
+  outline: none;
 }
 
 /*
@@ -1302,8 +1323,13 @@ textarea {
     unteren Navigation gilt nur auf der Seite; ein Blatt liegt über der
     Navigation. Mit ihm stand „Abbrechen / Änderungen speichern“ beim
     Bearbeiten einer Zeit 70 px über dem Rand, mitten im Formular.
+    Über die Rolle, NICHT über `.blatt` (D2-A2): Tailwind hält `!blatt` im
+    Quelltext (`if (!blatt)`) für seine Schreibweise „wichtig“ und legt von
+    jeder Regel mit dieser Klasse eine Fassung mit `!important` an — in einer
+    Aufzählung `:is(.blatt, .fenster, …)` galt sie für alle und schlug den
+    Ausgleich der Akten-Fenster.
   */
-  :is(.blatt, .fenster, .fenster-breit, [role='dialog']) .aktionsleiste { bottom: 0; }
+  [role='dialog'] .aktionsleiste { bottom: 0; }
   .aktionsleiste-summe { display: flex; justify-content: space-between; gap: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); margin-bottom: 0.5rem; }
   .aktionsleiste-summe b { color: var(--ink-deep); font-size: var(--groesse-inhalt); font-weight: var(--gewicht-titel); }
   /*
@@ -1346,6 +1372,20 @@ textarea {
     */
     .aktionsleiste-knoepfe > [type='submit'] { min-width: 9.5rem; }
     .aktionsleiste-knoepfe > :only-child { grid-column: auto; }
+  }
+  /*
+    IM SEITENFENSTER BIS AN DIE KANTE, IN JEDER BREITE (D2-A2, D1-B15,
+    Durchsicht 23.11.2026). Der Rollbereich hat ab dem Tablet 20 px Polster:
+    mit `bottom: 0` blieb darunter ein Streifen, in dem die Felder
+    durchliefen, und ab 1.200 px stand die Leiste gar nicht fest — der Knopf
+    lag unter dem Rand des Fensters. Dieselben Maße wie `.fensterfuss` und
+    `.planung-fuss`. Steht unter dem Formular noch etwas (Korrekturantrag),
+    zieht der Gegenrand es nicht unter die Leiste; eine Rückfrage, die gerade
+    darüber liegt, zählt nicht.
+  */
+  @media (min-width: 760px) {
+    .fenster-inhalt .aktionsleiste { position: sticky; bottom: -1.25rem; margin: 1rem -1.25rem -1.25rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--border); background: var(--surface); }
+    .fenster-inhalt form:has(~ :not(.lot-overlay)) .aktionsleiste { margin-bottom: 0; }
   }
   .schritte { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
   .schritt { font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
@@ -1421,6 +1461,16 @@ textarea {
   }
   /* Nummern und Namen mit Bindestrich brechen nicht am Bindestrich um (U8). */
   .nr { white-space: nowrap; }
+  /*
+    GEMESSENES IN BEGLEITZEILEN (`Nummer`, E-V3): Mono in der Größe der Zeile,
+    ohne Rahmen. `line-height: 1`, damit die andere Schrift die Zeile nicht
+    höher macht — die Zeilenhöhe gibt der Text darum herum. Das Leerzeichen
+    in Mono ist so breit wie eine Ziffer; enger gesetzt bleibt „240 m“ eine
+    Angabe und der Abstand zur nächsten der größere.
+  */
+  .nummer { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; word-spacing: -0.2em; }
+  /* Fester Abstand statt des Punkts (`Angaben`, E-B18). Das Polster steht HINTER dem Leerzeichen: bricht die Zeile dort, bleibt es oben und rückt die nächste nicht ein. */
+  .angaben-abstand { padding-right: 0.5rem; }
 }
 
 /*
@@ -1433,4 +1483,10 @@ textarea {
 @media (max-width: 1199px) {
   html { scroll-padding-bottom: 9rem; }
 }
+/*
+  DASSELBE IM FENSTER (D1-B15): sein Inhalt rollt selbst, der Abstand der
+  Seite gilt dort nicht. Ein Feld, in das der Tabulator springt, stand sonst
+  hinter dem festen Fuß.
+*/
+:is(.fenster-inhalt, .blatt-inhalt):has(.aktionsleiste, .fensterfuss, .planung-fuss, .pf-fuss) { scroll-padding-bottom: 6rem; }
 

@@ -21,7 +21,9 @@ const QUELLEN = alle('src', /\.tsx?$/).map((p) => ({ p, q: readFileSync(p, 'utf8
 describe('Fokus schlank (E75)', () => {
   it('ein Feld im Fokus: nur der Rand färbt sich', () => {
     const index = readFileSync('src/index.css', 'utf8');
-    expect(index).toContain('input:focus,\nselect:focus,\ntextarea:focus {\n  outline: none;\n  border-color: var(--brand-fixed);\n  box-shadow: none;\n}');
+    expect(index).toContain('input:focus,\nselect:focus,\ntextarea:focus {\n  border-color: var(--brand-fixed);\n  box-shadow: none;\n}');
+    // Der Ring fällt nur bei Feldern weg: Kästchen und Auswahlpunkte zeigten den Fokus sonst gar nicht (`fokusForm.spec.ts`).
+    expect(index).toContain("input:where(:not([type='checkbox'], [type='radio'])):focus,\nselect:focus,\ntextarea:focus {\n  outline: none;\n}");
   });
 
   it('kein Feld trägt einen Ring dazu — weder in Tailwind noch in den Stilen', () => {

@@ -34,7 +34,8 @@ Grenze, keine Annahme über „den“ Betrieb.
 - Weißer Grund mit leisem Raster, helle Arbeitsblätter mit feiner Kontur
   darauf; Petrol (`--brand`) für Primäraktion, aktive Auswahl und wenige
   Markierungen; keine Karte in einer Karte; jede Seite beginnt mit
-  `PageHeader` (eine Hauptaktion, ⋯ nur im Seitenkopf); ganze Zeilen
+  `PageHeader` (eine Hauptaktion, ⋯ nur im Seitenkopf — benannte Ausnahmen
+  in `style.md`); ganze Zeilen
   antippbar; Zustände als Text und sparsames Symbol. Ein/Aus heißt
   `Schalter`, Kästchen nur für Auswahl aus einer Liste, Abhaken und
   Bestätigen (E95, `schalterRegel.test.ts`).

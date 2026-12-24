@@ -14,8 +14,6 @@ import {
   rechnungAusstellen,
   listInvoicesForProject,
   updateInvoiceStatus,
-  cancelInvoice,
-  reactivateInvoice,
   stornorechnungAusstellen,
   schlussrechnungenOhneAbzug,
   type SchlussOhneAbzug,
@@ -33,20 +31,18 @@ import {
 import { offenenVersuchLesen, offenenVersuchMerken, offenenVersuchVergessen, type OffenerVersuch } from './offenerVersuch';
 import { leistungsnachweisZeilen } from './leistungsnachweis';
 import {
-  listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto, deleteZahlung,
+  listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto,
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
-import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlstand } from './zahlstand';
+import { istUeberfaellig, mahnbar, offenerRuecklass, zahlstand } from './zahlstand';
 import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
-import { skontoZumAusgleich, zugesagterSkonto } from './skonto';
+import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
 import { useKundenFuer } from '@/features/customers/useKundenFuer';
-import { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
-import { buildBmdCsv, bmdCsvFilename, buildBmdZahlungenCsv, bmdZahlungenFilename, type Abgezogene } from './bmdExport';
+import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
-import { downloadCsv } from '@/features/accounting/export';
 import { listEntriesForProjects, unverrechneteStunden, type OffeneStunden } from '@/lib/db/timeEntries';
 import { listWorkSheetsForProject } from '@/lib/db/workSheets';
 import { katalogNachIds, katalogNachNamen } from '@/lib/db/materials';
@@ -65,9 +61,6 @@ import {
   TEXTE,
   FRIST_TAGE,
   verzugszinsen,
-  zinssatzText,
-  mahnforderungRechnen,
-  mahnkosten,
   type Mahnstufe,
 } from './mahnung';
 import { postenNeuLaden } from '@/app/offenePosten';
@@ -90,7 +83,7 @@ import {
 } from './assemble';
 import {
   abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
-  schlussNachStorno, stornoText, teilrechnungenText,
+  schlussNachStorno, teilrechnungenText,
 } from './vorrechnungen';
 import { scheinAbgleich } from './scheinAbgleich';
 import { einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau } from './pauschale';
@@ -115,6 +108,10 @@ import IconButton from '@/components/IconButton';
 import WachsendesTextfeld from '@/components/WachsendesTextfeld';
 import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
+import BuchhaltungsExport from './BuchhaltungsExport';
+import { MahnenFenster, MahnlaufKarte } from './Mahnen';
+import StornoFenster from './StornoFenster';
+import ZahlungFenster from './ZahlungFenster';
 import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
 import { mitBeleg } from './mitBeleg';
 /*
@@ -153,7 +150,6 @@ import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
 import { praefixeVon } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
-import ConfirmDialog from '@/components/ConfirmDialog';
 import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { Listenleiste, Segmente, WeitereAngaben } from '@/components/LotBausteine';
@@ -174,7 +170,6 @@ import { firmenbuchFehlt } from '@/lib/firmenbuch';
 import { firmaSperrtRechnung } from './firmaSperre';
 import Adressfilter from '@/components/Adressfilter';
 import { RECHNUNGS_SICHTEN, bekannt, type RechnungsSicht } from '@/features/dashboard/start/ziele';
-import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import Schalter from '@/components/Schalter';
 import { arbeitOffenLesen, arbeitOffenMerken, zeigeAusAdresse, type ArbeitsKarte } from './arbeitKlappe';
 
@@ -3911,116 +3906,14 @@ export default function InvoicesView() {
       )}
 
       {zeigtMahnlauf && (
-        <Card
-          id="mahnlauf"
-          title={`Mahnlauf (${lauf.zeilen.length})`}
-          hint={
-            'Was heute gemahnt werden kann — die weit fortgeschrittenen Forderungen oben, denn ' +
-            'eine Rechnung vor der letzten Mahnung ist dringender als eine, die gerade erst die ' +
-            'Frist überschritten hat. Verschickt wird einzeln: jede Mahnung erzeugt ihren Beleg ' +
-            'und wird an der Rechnung festgehalten. Ab der ersten Mahnung nach der Erinnerung ' +
-            'stehen Verzugszinsen und Spesen je Kundenart auf dem Beleg; an Unternehmer nur mit ' +
-            'dem Basiszinssatz des laufenden Halbjahres — fehlt er, sagt es der Dialog.'
-          }
-          buendig
-          klappe={{
-            offen: arbeitOffen.mahnlauf,
-            onUmschalten: () => arbeitUmschalten('mahnlauf'),
-            /*
-              Zugeklappt bleibt stehen, was zählt: wie viel offen ist — und
-              dass Forderungen nach der dritten Mahnung eine Entscheidung
-              brauchen. Die dürfen nicht unsichtbar werden (siehe unten).
-            */
-            kurz: (
-              <p className={arbeitOffen.mahnlauf ? 'rechnungen-summe' : 'rechnungen-summe rechnungen-summe-allein'}>
-                {lauf.zeilen.length > 0 ? (
-                  <>
-                    <strong>{euro(lauf.summeOffen)}</strong> offen
-                    {lauf.summeSpesen > 0 ? ` · ${euro(lauf.summeSpesen)} Mahnspesen` : ''}
-                  </>
-                ) : 'Heute ist nichts zu mahnen.'}
-                {!arbeitOffen.mahnlauf && lauf.ausgereizt.length > 0 && (
-                  <>
-                    {' · '}
-                    <Warnung stufe="achtung">
-                      {lauf.ausgereizt.length}{' '}
-                      {lauf.ausgereizt.length === 1 ? 'Forderung braucht' : 'Forderungen brauchen'} eine Entscheidung
-                    </Warnung>
-                  </>
-                )}
-              </p>
-            ),
-          }}
-        >
-          {lauf.zeilen.length > 0 && (
-            <>
-              <GekuerzteListe
-                eintraege={lauf.zeilen}
-                zeile={(z) => (
-                  <ListRow
-                    key={z.rechnung.id}
-                    title={
-                      <>
-                        {/* Das Leerzeichen trennt Name und Stufe: im Knopf der
-                            antippbaren Zeile greift der Abstand der Titelzeile nicht. */}
-                        <span>{z.rechnung.customerName}</span>{' '}
-                        {/* Die dritte Mahnung ist die letzte, die die App
-                            schreibt — danach braucht es eine Entscheidung. */}
-                        <Warnung stufe={z.stufe === 3 ? 'dringend' : 'achtung'}>
-                          {TEXTE[z.stufe].titel}
-                        </Warnung>
-                      </>
-                    }
-                    subtitle={
-                      <span>
-                        {z.rechnung.invoiceNumber} · {euro(z.offen)}
-                        {/* Teilzahlungen sichtbar machen: „600 von 1.000" sagt,
-                            warum hier eine andere Zahl steht als in der Liste. */}
-                        {z.offen !== z.rechnung.totalBrutto
-                          ? ` von ${euro(z.rechnung.totalBrutto)}`
-                          : ''}{' '}
-                        · {z.tageUeberfaellig} Tage überfällig
-                        {z.spesen > 0 ? ` · ${euro(z.spesen)} Spesen` : ''}
-                        {/* Runde 3, M10: schon im Lauf sichtbar, was das Mahnen aufhält. */}
-                        {kundenartFehlt(kundeDerRechnung(z.rechnung), z.rechnung.customerVatId)
-                          ? ' · Kundenart fehlt'
-                          : ''}
-                      </span>
-                    }
-                    /* Die Zeile öffnet die Rechnung wie in der Liste — wer mahnt, will oft vorher sehen, was drauf steht. */
-                    onOeffnen={() => setDetailFuer(z.rechnung as WithId<Invoice>)}
-                  >
-                    <Button variant="secondary" onClick={() => mahnenOeffnen(z.rechnung as WithId<Invoice>)}>
-                      Mahnen
-                    </Button>
-                  </ListRow>
-                )}
-              />
-            </>
-          )}
-
-          {/*
-            NACH DER DRITTEN MAHNUNG HÖRT DIE APP AUF. Was folgt — Anwalt,
-            Inkasso oder abschreiben — entscheidet ein Mensch. Fielen diese
-            Rechnungen stillschweigend aus dem Lauf, wären ausgerechnet die
-            ältesten Forderungen die unsichtbarsten.
-          */}
-          {lauf.ausgereizt.length > 0 && (
-            <div className="rechnungen-fuss">
-              <Hinweiszeile stufe="warn">
-                <p>
-                  <strong>
-                    {lauf.ausgereizt.length}{' '}
-                    {lauf.ausgereizt.length === 1 ? 'Forderung' : 'Forderungen'} braucht eine
-                    Entscheidung:
-                  </strong>{' '}
-                  {lauf.ausgereizt.map((i) => `${i.invoiceNumber} (${i.customerName})`).join(', ')}. Die
-                  dritte Mahnung ist verschickt — was jetzt folgt, entscheidet der Betrieb.
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-        </Card>
+        <MahnlaufKarte
+          lauf={lauf}
+          arbeitOffen={arbeitOffen}
+          arbeitUmschalten={arbeitUmschalten}
+          kundeDerRechnung={kundeDerRechnung}
+          setDetailFuer={setDetailFuer}
+          mahnenOeffnen={mahnenOeffnen}
+        />
       )}
       </div>}
       </>)}
@@ -5712,406 +5605,52 @@ export default function InvoicesView() {
         Umsatzsteuervoranmeldung.
       */}
       {!nurLesen && basisBereit && (
-      <Card
-        title="Buchhaltungs-Export"
-        hint={
-          'Rechnungsausgangsbuch als CSV — Nummer, Datum, Kunde, UID, Netto, USt, Brutto. ' +
-          'Ausgegeben wird jede Rechnung, deren RECHNUNGSDATUM im Zeitraum liegt, nicht das ' +
-          'Zahldatum. Eine stornierte Rechnung bleibt mit ihrem Betrag in ihrem Zeitraum stehen ' +
-          '— sonst fehlte eine Nummer in der Reihe —, und der Storno kommt als eigene ' +
-          'Gegenzeile mit negativem Betrag in den Zeitraum, in dem storniert wurde. So ändert ' +
-          'ein späterer Storno die Summe eines schon gemeldeten Monats nicht. Die UID ' +
-          'kommt aus dem Kundenstamm; fehlt sie dort, bleibt die Spalte leer. ' +
-          'Das ist eine LISTE, keine Buchung — sie beschreibt die Rechnungen und überlässt der ' +
-          'Kanzlei, worauf sie bucht. Wer den Kontenrahmen in den Einstellungen hinterlegt, ' +
-          'bekommt darunter zusätzlich den fertigen Buchungsstapel für BMD.'
-        }
-      >
-        <FormGrid>
-          <InputField
-            id="expvon"
-            label="Von"
-            type="date"
-            value={exportVon}
-            onChange={(e) => {
-              ++exportAnfrage.current;
-              setExportLaeuft(false);
-              setExportFehler(null);
-              setExportVon(e.target.value);
-              // Eine Zusammenstellung, die zu einem anderen Zeitraum gehört als der
-              // im Feld, ist die gefährlichste Anzeige von allen.
-              setExportZeilen(null);
-              setExportZahlungen(null);
-            }}
-          />
-          <InputField
-            id="expbis"
-            label="Bis"
-            type="date"
-            value={exportBis}
-            onChange={(e) => {
-              ++exportAnfrage.current;
-              setExportLaeuft(false);
-              setExportFehler(null);
-              setExportBis(e.target.value);
-              // Eine Zusammenstellung, die zu einem anderen Zeitraum gehört als der
-              // im Feld, ist die gefährlichste Anzeige von allen.
-              setExportZeilen(null);
-              setExportZahlungen(null);
-            }}
-          />
-        </FormGrid>
-        {/*
-          DER ZEITRAUM WIRD GEHOLT, NICHT GEFILTERT.
-
-          Vorher stand hier `buildInvoiceCsv(invoices, …)` — die geladene
-          Arbeitsliste, nach Datum gefiltert. Die reicht voreingestellt fünfzig
-          Rechnungen zurück. Ein Export für einen älteren Monat lieferte damit
-          eine LEERE Datei, und zwar eine, die wie ein erfolgreicher Export
-          aussah: „0 Rechnungen", keine Lücken, Knopf grau.
-
-          Schlimmer war die Lückenprüfung: sie meldete Lücken, die keine sind,
-          weil die fehlenden Nummern schlicht nicht geladen waren. Ein Befund,
-          den es nicht gibt, kostet in einer Kanzlei einen halben Tag.
-
-          Deshalb ist der Export jetzt ein bewusster Schritt: Zeitraum wählen,
-          holen, ansehen, herunterladen. Das Nachladen dauert einen Moment —
-          und ein Moment ist billiger als ein falsches Journal.
-        */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            loading={exportLaeuft}
-            disabled={!exportVon || !exportBis || exportVon > exportBis}
-            onClick={() => void exportHolen()}
-          >
-            Zeitraum zusammenstellen
-          </Button>
-          {exportVon > exportBis && (
-            <span className="text-meta text-warning">„Von“ liegt nach „Bis“.</span>
-          )}
-        </div>
-        {exportFehler && <div className="mt-3"><ErrorState message={exportFehler} /></div>}
-        {exportZeilen !== null && (() => {
-          const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher);
-          return (
-            <>
-              <p className="mt-3 text-fliess text-ink">
-                {e.anzahl} {e.anzahl === 1 ? 'Rechnung' : 'Rechnungen'} · Netto{' '}
-                {euro(e.summeNetto)} · Brutto {euro(e.summeBrutto)}
-              </p>
-              {/*
-                NULL RECHNUNGEN IST EINE AUSSAGE, keine Panne — aber nur, wenn
-                dabeisteht, dass wirklich nachgesehen wurde. Genau daran fehlte
-                es vorher: eine leere Ausgabe sah aus wie ein leerer Monat.
-              */}
-              {e.anzahl === 0 && (
-                <p className="mt-1 text-meta text-ink-muted">
-                  In diesem Zeitraum wurde keine Rechnung geschrieben. Nachgesehen wurde im
-                  gesamten Bestand, nicht nur in der Liste unten.
-                  {e.gegenbuchungen > 0 &&
-                    ` Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}
-                </p>
-              )}
-              {/*
-                Eine Luecke im Nummernkreis ist bei jeder Pruefung ein Befund:
-                entweder fehlt eine Rechnung, oder sie wurde geloescht statt
-                storniert. Das gehoert geklaert, BEVOR der Export in die
-                Kanzlei geht — nicht danach.
-              */}
-              {ohneAbzug.length > 0 && (
-                <div className="mt-3">
-                  <Hinweiszeile stufe="warn" einzelheiten={<p>
-                    Die Umsatzsteuer der Anzahlung steht damit zweimal auf den Belegen. Berichtigt wird
-                    über Storno und eine neue Schlussrechnung — am besten vor der Übergabe an die Kanzlei.
-                  </p>}>
-                    <p>
-                      <strong>Schlussrechnung ohne Abzug der Anzahlung:</strong>{' '}
-                      {ohneAbzug.map((o) => `${o.invoiceNumber} (nicht abgezogen: ${o.fehlend})`).join('; ')}.
-                    </p>
-                  </Hinweiszeile>
-                </div>
-              )}
-              {e.luecken.length > 0 && (
-                <div className="mt-3">
-                  <Hinweiszeile stufe="warn">
-                    <p>
-                      <strong>Lücke im Nummernkreis:</strong> {e.luecken.join(', ')}. Entweder fehlt
-                      eine Rechnung, oder sie wurde gelöscht statt storniert. Das sollte vor der
-                      Übergabe an die Kanzlei geklärt sein.
-                    </p>
-                  </Hinweiszeile>
-                </div>
-              )}
-              {e.ohneStornorechnung.length > 0 && (
-                <div className="mt-3">
-                  <Hinweiszeile stufe="warn" einzelheiten={<p>
-                    Die Gegenbuchung steht am Tag des Stornos. Wird die Stornorechnung später ausgestellt,
-                    trägt sie das Datum ihrer Ausstellung — bitte vor der Übergabe an die Kanzlei ausstellen.
-                  </p>}>
-                    <p>
-                      <strong>Storno ohne Stornorechnung:</strong> {e.ohneStornorechnung.join(', ')}.
-                    </p>
-                  </Hinweiszeile>
-                </div>
-              )}
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={e.anzahl === 0 && e.gegenbuchungen === 0}
-                  onClick={() => {
-                    downloadCsv(e.csv, invoiceCsvFilename(exportVon, exportBis));
-                    toast.success('Rechnungsausgangsbuch erzeugt');
-                  }}
-                >
-                  Als CSV herunterladen
-                </Button>
-                {/*
-                  DER BUCHUNGSSTAPEL STEHT NEBEN DEM JOURNAL, nicht an seiner
-                  Stelle. Beide beantworten verschiedene Fragen, und ein
-                  Betrieb ohne hinterlegten Kontenrahmen soll das Journal
-                  weiter bekommen, als wäre nichts gewesen.
-                */}
-                {konten.length > 0 && (() => {
-                  const debitorVon = (inv: Invoice) => kundeDerRechnung(inv)?.kundennummer;
-                  const b = buildBmdCsv(
-                    exportZeilen, konten, exportVon, exportBis, debitorVon, (id) => exportVorArten.get(id),
-                  );
-                  /*
-                    DER ZAHLUNGSSTAPEL HAT IMMER SEINEN KNOPF (Runde 3, M5).
-                    Bis zum 06.10. erschien er nur mit Bank- oder Skontokonto
-                    im Kontenrahmen — der Pilotbetrieb fand ihn deshalb nicht,
-                    obwohl das Handbuch ihn beschrieb. Jetzt steht er da und
-                    sagt, was fehlt. Dass er nur auf Wunsch der Kanzlei
-                    weitergeht (sonst bucht sie Zahlungen doppelt), steht im „i“.
-                  */
-                  const zs = exportZahlungen
-                    ? buildBmdZahlungenCsv(
-                      exportZahlungen.zahlungen, exportZahlungen.rechnungen, konten, exportVon, exportBis, debitorVon,
-                    )
-                    : null;
-                  return (
-                    <>
-                      <Button
-                        variant="secondary"
-                        /* `fehlend` ist heute schon an den leeren Zeilen ablesbar —
-                           die Bedingung steht trotzdem da, weil sie die Absicht
-                           benennt und nicht auf eine Zusicherung von anderswo baut. */
-                        disabled={b.fehlend.length > 0 || b.zeilen.length === 0}
-                        onClick={() => {
-                          downloadCsv(b.csv, bmdCsvFilename(exportVon, exportBis));
-                          toast.success(`Buchungsstapel erzeugt — ${b.zeilen.length} Zeilen`);
-                        }}
-                      >
-                        Buchungsstapel für BMD
-                      </Button>
-                      <InfoHint about="der Buchungsstapel">
-                        Soll- und Habenkonto je Vorgang, brutto mit Steuercode — so, wie BMD es
-                        einliest. Anzahlungen gehen auf das Konto der erhaltenen Anzahlungen ihrer
-                        Steuerbehandlung und werden mit der Schlussrechnung in den Erlös umgebucht; ein Storno kommt
-                        als Gegenbuchung am Stornotag. <strong>Der erste Stapel gehört vor dem
-                        Import von deiner Kanzlei geprüft</strong> — die Konten stehen in den
-                        Einstellungen und stammen von dort, nicht aus dieser App.
-                      </InfoHint>
-                      {zs && (
-                        <>
-                          <Button
-                            variant="secondary"
-                            disabled={zs.fehlend.length > 0 || zs.zeilen.length === 0}
-                            onClick={() => {
-                              downloadCsv(zs.csv, bmdZahlungenFilename(exportVon, exportBis));
-                              toast.success(`Zahlungsstapel erzeugt — ${zs.zeilen.length} Zeilen`);
-                            }}
-                          >
-                            Zahlungen und Skonto für BMD
-                          </Button>
-                          <InfoHint about="der Zahlungsstapel">
-                            Zahlungseingänge (Geldkonto an Debitoren — Bank, Kassa oder Verrechnungskonto,
-                            je nach Zahlungsart), Rückzahlungen (Debitoren an das Geldkonto) und
-                            gewährte Skonti (Erlösschmälerung an Debitoren, mit dem Steuercode der
-                            Rechnung) im gewählten Zeitraum, als eigene Datei. <strong>Nur weitergeben,
-                            wenn die Kanzlei die Zahlungen nicht selbst aus dem Kontoauszug bucht</strong> —
-                            sonst stehen sie doppelt in den Büchern.
-                          </InfoHint>
-                          {zs.fehlend.length === 0 && zs.zeilen.length === 0 && (
-                            <span className="basis-full text-meta text-ink-muted">Im Zeitraum gibt es keine Zahlungen.</span>
-                          )}
-                        </>
-                      )}
-                      <p className="basis-full text-meta text-ink-muted">
-                        Beide BMD-Stapel sind vorgebaut: Das endgültige Format legt die Kanzlei nach ihrem
-                        Importtest fest. Die letzte Spalte trägt die Kundennummer, ohne sie das
-                        Sammelkonto der Debitoren.
-                      </p>
-                      {zs && zs.fehlend.length > 0 && (
-                        <div className="mt-2 basis-full">
-                          <Hinweiszeile stufe="warn">
-                            <p>
-                              <strong>Für den Zahlungsstapel fehlt:</strong> {zs.fehlend.join('; ')}.
-                              {/*
-                                WO DAS KONTO HINGEHÖRT (Durchsicht G-4): seit Bar, Karte und
-                                „Sonstiges“ ihr eigenes Geldkonto brauchen, trifft die Sperre
-                                auch Betriebe, die bisher einen Stapel bekamen. Der Satz sagt,
-                                wo es einzutragen ist — der Link nur für die, die es dürfen.
-                              */}
-                              {' '}Einzutragen in den Einstellungen
-                              {user && (isTopLevel(user.role) || user.role === 'Buchhaltung') ? (
-                                <>
-                                  {' '}unter{' '}
-                                  <Link to="/settings/konten" className="link-hinweis-weiter">Kontenrahmen</Link>
-                                </>
-                              ) : ' unter „Kontenrahmen“'}
-                              ; bis dahin entsteht keine Datei.
-                            </p>
-                          </Hinweiszeile>
-                        </div>
-                      )}
-                      {b.fehlend.length > 0 && (
-                        <div className="mt-2 basis-full">
-                          <Hinweiszeile stufe="warn">
-                            <p>
-                              <strong>Im Kontenrahmen fehlt:</strong> {b.fehlend.join('; ')}. Bis
-                              dahin gibt es keinen Buchungsstapel — einer mit Lücken importiert
-                              sich fehlerfrei und bucht einen zu niedrigen Umsatz.
-                            </p>
-                          </Hinweiszeile>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </>
-          );
-        })()}
-      </Card>
+        <BuchhaltungsExport
+          exportVon={exportVon}
+          setExportVon={setExportVon}
+          exportBis={exportBis}
+          setExportBis={setExportBis}
+          exportAnfrage={exportAnfrage}
+          exportHolen={exportHolen}
+          exportLaeuft={exportLaeuft}
+          setExportLaeuft={setExportLaeuft}
+          exportFehler={exportFehler}
+          setExportFehler={setExportFehler}
+          exportZeilen={exportZeilen}
+          setExportZeilen={setExportZeilen}
+          exportZahlungen={exportZahlungen}
+          setExportZahlungen={setExportZahlungen}
+          exportVorher={exportVorher}
+          exportVorArten={exportVorArten}
+          ohneAbzug={ohneAbzug}
+          konten={konten}
+          kunden={kunden}
+          kundeDerRechnung={kundeDerRechnung}
+          user={user}
+        />
       )}
 
-      <ConfirmDialog
-        open={!!aufheben}
-        title="Storno aufheben?"
-        message={
-          aufheben
-            ? `${aufheben.invoiceNumber} gilt danach wieder, und ihre Stunden und ihr Material sind wieder verrechnet. Das geht nur heute, am Tag des Stornos.`
-            : ''
-        }
-        confirmLabel="Storno aufheben"
-        confirmTone="primary"
-        onCancel={() => setAufheben(null)}
-        onConfirm={async () => {
-          const inv = aufheben;
-          setAufheben(null);
-          if (!inv) return;
-          try {
-            await reactivateInvoice(inv);
-            toast.success('Storno aufgehoben');
-          } catch (err) {
-            toast.error(grundAus(err, 'Der Storno konnte nicht aufgehoben werden.'));
-          }
-        }}
+      <StornoFenster
+        aufheben={aufheben}
+        setAufheben={setAufheben}
+        stornoBeleg={stornoBeleg}
+        setStornoBeleg={setStornoBeleg}
+        stornorechnungDrucken={stornorechnungDrucken}
+        toCancel={toCancel}
+        setToCancel={setToCancel}
+        cancelNote={cancelNote}
+        setCancelNote={setCancelNote}
+        stornoFolge={stornoFolge}
+        stornoAbgezogen={stornoAbgezogen}
+        stornoPrueftNoch={stornoPrueftNoch}
+        setStundenStand={setStundenStand}
+        ersetzenFrage={ersetzenFrage}
+        setErsetzenFrage={setErsetzenFrage}
+        ersetzenGrund={ersetzenGrund}
+        setErsetzenGrund={setErsetzenGrund}
+        ersetzenVorbereiten={ersetzenVorbereiten}
       />
 
-      <ConfirmDialog
-        open={!!stornoBeleg}
-        title="Stornorechnung ausstellen?"
-        message={
-          stornoBeleg
-            ? `Sie bekommt die nächste Nummer aus dem Rechnungskreis und das heutige Datum. Danach lässt sich der Storno von ${stornoBeleg.invoiceNumber} nicht mehr aufheben.`
-            : ''
-        }
-        confirmLabel="Ausstellen"
-        confirmTone="primary"
-        onCancel={() => setStornoBeleg(null)}
-        onConfirm={async () => {
-          if (!stornoBeleg) return;
-          await stornorechnungDrucken(stornoBeleg);
-          setStornoBeleg(null);
-        }}
-      />
-
-      <ConfirmDialog
-        open={!!toCancel}
-        title={stornoAbgezogen ? 'Stornieren nicht möglich' : 'Rechnung stornieren?'}
-        message={toCancel && !stornoAbgezogen ? stornoText(toCancel) : ''}
-        confirmLabel="Stornieren"
-        /*
-          GESPERRT, SOLANGE EINE SCHLUSSRECHNUNG SIE ABZIEHT (Testbericht
-          Runde 7, R7-G2): der Knopf war aktiv, erst die Datenbank wies ab.
-          Bis die Rechnungen der Baustelle da sind, ebenso — sonst ginge der
-          Klick schneller als die Prüfung.
-        */
-        gesperrt={stornoAbgezogen || stornoPrueftNoch}
-        onCancel={() => setToCancel(null)}
-        onConfirm={async () => {
-          if (toCancel) {
-            /*
-              OHNE GRUND KEIN STORNO (Testbericht 30.09.2026, H4). Hier stand
-              ein Ersatztext, „Storno ohne Angabe" — er beantwortet bei einer
-              Prüfung nicht, warum der Umsatz fehlt. Die Datenbank verlangt
-              den Grund ebenso; der Dialog bleibt mit der Meldung offen.
-            */
-            if (!cancelNote.trim()) {
-              throw new Error('Bitte einen Grund angeben — er steht in der Liste, im Ausgangsbuch und im Buchungsstapel.');
-            }
-            await cancelInvoice(toCancel, cancelNote.trim());
-            toast.success('Rechnung storniert');
-            // Der Storno gibt die Stunden wieder frei.
-            setStundenStand((n) => n + 1);
-          }
-          setToCancel(null);
-        }}
-      >
-        {toCancel && stornoFolge?.fuer === toCancel.id && ('fehler' in stornoFolge || stornoFolge.folge) && (
-          <div className="mb-3">
-            <Hinweiszeile stufe="warn">
-              <p>
-                {'fehler' in stornoFolge
-                  ? 'Ob eine Schlussrechnung dieser Baustelle diese Rechnung abzieht oder berücksichtigt, ließ sich nicht prüfen. Bitte vor dem Storno die Rechnungen der Baustelle ansehen.'
-                  : stornoFolge.folge?.abgezogen
-                    ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} zieht ${toCancel.invoiceNumber} ab. Solange der Abzug gilt, lässt sich ${toCancel.invoiceNumber} nicht stornieren — sonst fehlte der Betrag in der Forderung. Zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren, dann diese, und die Schlussrechnung neu ausstellen.`
-                    : stornoFolge.folge
-                      ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} rechnet nur ab, was nach dieser Teilrechnung kam. Nach dem Storno sind deren Stunden und Scheine wieder offen und gehen auf eine eigene Rechnung — eine zweite Schlussrechnung gibt es nicht. Material, das hier aus dem Lager übernommen wurde, gilt durch den Zeitraum von ${stornoFolge.folge.schluss.invoiceNumber} als abgerechnet und wird nicht mehr vorgeschlagen. Soll alles auf eine Schlussrechnung, zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren.`
-                      : ''}
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {!stornoAbgezogen && (
-          <InputField id="cancelnote" label="Grund (erscheint in der Liste)" required pflicht value={cancelNote}
-            onChange={(e) => setCancelNote(e.target.value)} placeholder="z. B. Falscher Kunde" />
-        )}
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={!!ersetzenFrage}
-        title="Stornieren und neu ausstellen?"
-        message={ersetzenFrage
-          ? `Die neue Rechnung kommt mit allem aus ${ersetzenFrage.invoiceNumber} vorbelegt — Positionen, Rabatt, Zeitraum und Konditionen lassen sich davor ändern. ${ersetzenFrage.invoiceNumber} wird erst storniert, wenn die neue ausgestellt wird.`
-          : ''}
-        confirmLabel="Neue Rechnung vorbereiten"
-        onCancel={() => setErsetzenFrage(null)}
-        onConfirm={async () => {
-          if (!ersetzenFrage) return;
-          // Ohne Grund kein Storno (H4) — auch nicht in einem Zug.
-          if (!ersetzenGrund.trim()) {
-            throw new Error('Bitte einen Grund angeben — er steht in der Liste, im Ausgangsbuch und im Buchungsstapel.');
-          }
-          const alt = ersetzenFrage;
-          setErsetzenFrage(null);
-          await ersetzenVorbereiten(alt, ersetzenGrund.trim());
-        }}
-      >
-        <InputField id="ersetzengrund" label="Grund des Stornos (erscheint in der Liste)" required pflicht value={ersetzenGrund}
-          onChange={(e) => setErsetzenGrund(e.target.value)} placeholder="z. B. Falscher Stundensatz" />
-      </ConfirmDialog>
-
-      {/*
-        ZAHLUNGSEINGÄNGE — ERFASSEN UND NACHSEHEN IN EINEM FENSTER.
-
-        Getrennt wäre es zwei Wege für eine Frage: wer eine Zahlung einträgt,
-        will im selben Moment sehen, was schon da war — sonst bucht er die
-        Überweisung vom Dienstag ein zweites Mal ein.
-      */}
       {/*
         DAS SEITENFENSTER ZEIGT DEN STAND VON JETZT, nicht den vom Antippen:
         nach einer Zahlung oder einem Storno stünden sonst die alten
@@ -6205,426 +5744,61 @@ export default function InvoicesView() {
         />
       )}
       </Suspense>
-      <ConfirmDialog
-        open={!!zahlungFuer}
-        title={zahlungFuer ? `Zahlungen — ${zahlungFuer.invoiceNumber}` : 'Zahlungen'}
-        message={
-          zahlungFuer
-            ? `${zahlungFuer.customerName} · Rechnungsbetrag ${euro(zahlungFuer.totalBrutto)}`
-              + (zahlstand(zahlungsStand!).guthaben > 0
-                ? ` · Guthaben ${euro(zahlstand(zahlungsStand!).guthaben)}`
-                : ` · offen ${euro(zahlstand(zahlungsStand!).rest)}`)
-            : ''
-        }
-        confirmLabel={zRichtung === 'rueckzahlung'
-          ? 'Rückzahlung buchen'
-          : zUeberschuss?.betrag === zBetrag ? 'Als Guthaben buchen' : 'Zahlung eintragen'}
-        confirmTone="primary"
-        onCancel={() => setZahlungFuer(null)}
-        onConfirm={zahlungSpeichern}
-      >
-        {/*
-          „SCHON BEZAHLT“ AUS DEM STAND IM DIALOG (Testbericht Runde 6, G22),
-          nicht aus dem vom Öffnen: nach dem Löschen von Skonto und Zahlung
-          stand der Satz weiter über „offen € 2.729,94“.
-        */}
-        {zahlungFuer && zahlungsStand && zRichtung === 'eingang' && (zahlungFuer.paymentStatus === 'Storniert'
-          || zahlstand(zahlungsStand).rest <= 0) && (
-          <div className="mb-3">
-            <Hinweiszeile stufe="warn">
-              <p>
-                {zahlungFuer.paymentStatus === 'Storniert'
-                  ? 'Diese Rechnung ist storniert. Eine Zahlung hierauf wird zum Guthaben des Kunden.'
-                  : mahnkostenOffen > 0
-                    ? `Diese Rechnung ist schon bezahlt. Eine weitere Zahlung gilt bis ${euro(mahnkostenOffen)} als Mahnspesen und Zinsen der letzten Mahnung, darüber als Guthaben des Kunden.`
-                    : 'Diese Rechnung ist schon bezahlt. Eine weitere Zahlung wird zum Guthaben des Kunden.'}
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {(zGuthaben > 0 || zRichtung === 'rueckzahlung') && (
-          <div className="mb-3">
-            <SelectField
-              id="z-richtung"
-              label="Richtung"
-              value={zRichtung}
-              onChange={(e) => {
-                const neu = e.target.value as 'eingang' | 'rueckzahlung';
-                setZRichtung(neu);
-                setZSkonto(false);
-                setZFehler(null);
-                if (neu === 'rueckzahlung') setZBetrag(preisAlsText(cent(zGuthaben)));
-              }}
-            >
-              <option value="eingang">Zahlungseingang vom Kunden</option>
-              <option value="rueckzahlung">Rückzahlung an den Kunden (Zahlungsausgang)</option>
-            </SelectField>
-          </div>
-        )}
-        <FormGrid cols={2}>
-          <InputField
-            id="z-datum"
-            label="Datum"
-            type="date"
-            value={zDatum}
-            onChange={(e) => setZDatum(e.target.value)}
-            required
-            pflicht
-          />
-          <ZahlFeld
-            id="z-betrag"
-            label={zRichtung === 'rueckzahlung' ? 'Zurückgezahlt (€)' : 'Betrag (€)'}
-            negativ={zRichtung === 'eingang'}
-            value={zBetrag}
-            onChange={(text) => setZBetrag(text)}
-            required
-            pflicht
-          />
-          <SelectField
-            id="z-art"
-            label="Art"
-            value={zArt}
-            onChange={(e) => setZArt(e.target.value as Zahlungseingang['art'])}
-          >
-            {(['Überweisung', 'Bar', 'Karte', 'Sonstiges'] as const).map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </SelectField>
-          <InputField
-            id="z-hinweis"
-            label="Hinweis"
-            value={zHinweis}
-            onChange={(e) => setZHinweis(e.target.value)}
-            placeholder="z. B. Kontoauszug 14"
-          />
-        </FormGrid>
-        {/*
-          SENKLOT IST KEINE REGISTRIERKASSE. Bar und Karte sind Barumsätze
-          (§ 131b BAO); den Beleg dafür erteilt die Kasse des Betriebs. Ohne
-          den Satz läge der Schluss nahe, mit dem Eintrag hier sei die
-          Belegerteilungspflicht erfüllt.
-        */}
-        {zRichtung === 'eingang' && (zArt === 'Bar' || zArt === 'Karte') && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Den Beleg für Bar- und Kartenzahlungen erteilt die Registrierkasse des Betriebs.
-            Senklot vermerkt nur die Zahlung.
-          </p>
-        )}
-        {zahlungFuer && zRichtung === 'eingang' && offenerRuecklass(zahlungFuer) > 0 && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Davon {zahlungFuer.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
-            {euro(offenerRuecklass(zahlungFuer))}, fällig am {datumAT(ruecklassFaelligAm(zahlungFuer) ?? '')}.
-          </p>
-        )}
-        {zahlungFuer?.skontoProzent && zahlungFuer.skontoBis && (
-          <p className="mt-2 text-meta text-ink-muted">
-            Zugesagt: {zahlungFuer.skontoProzent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %
-            Skonto ({euro(zugesagterSkonto(zahlungFuer))}) bei Zahlung bis {datumAT(zahlungFuer.skontoBis)}.
-          </p>
-        )}
-        {skontoAngebot != null && (
-          <div className="mt-2">
-            <Schalter
-              id="z-skonto"
-              label={`Den Rest von ${euro(skontoAngebot)} als Skonto ausgleichen`}
-              an={zSkonto}
-              onChange={(wert) => setZSkonto(wert)}
-            />
-          </div>
-        )}
-        {zMahnFeld && (
-          <div className="mt-3">
-            <ZahlFeld
-              id="z-mahnkosten"
-              label="Davon Mahnspesen und Zinsen (€)"
-              negativ
-              value={zMahnText}
-              onChange={(text) => setZMahnTeil(text)}
-            />
-            <p className="mt-1 text-meta text-ink-muted">
-              Die letzte Mahnung forderte {euro(zMahnforderung)} an Mahnspesen und Zinsen
-              {mahnkostenBezahlt > 0 ? `, davon sind ${euro(mahnkostenBezahlt)} eingegangen` : ''}.
-              Dieser Anteil zählt nicht auf die Rechnung, sondern als eigener Ertrag.
-            </p>
-          </div>
-        )}
-        <InfoHint about="der Betrag">
-          Vorausgefüllt steht der offene Rest, weil er fast immer stimmt. Bei einer Teilzahlung
-          wird er überschrieben. Ein Guthaben des Kunden wird als Rückzahlung gebucht; ein
-          negativer Eingang ist eine Rücklastschrift. Nach einer Mahnung teilt der Dialog auf:
-          der Rest auf die Rechnung, was darüber hinausgeht bis zu dem, was die letzte Mahnung an
-          Mahnspesen und Zinsen gefordert hat, als „Mahnspesen und Zinsen“ — erst was dann noch
-          bleibt, ist ein Guthaben.
-        </InfoHint>
+      <ZahlungFenster
+        zahlungFuer={zahlungFuer}
+        setZahlungFuer={setZahlungFuer}
+        zahlungsStand={zahlungsStand}
+        zahlungen={zahlungen}
+        setZahlungen={setZahlungen}
+        zahlungSpeichern={zahlungSpeichern}
+        zRichtung={zRichtung}
+        setZRichtung={setZRichtung}
+        zDatum={zDatum}
+        setZDatum={setZDatum}
+        zBetrag={zBetrag}
+        setZBetrag={setZBetrag}
+        zArt={zArt}
+        setZArt={setZArt}
+        zHinweis={zHinweis}
+        setZHinweis={setZHinweis}
+        zSkonto={zSkonto}
+        setZSkonto={setZSkonto}
+        skontoAngebot={skontoAngebot}
+        zMahnFeld={zMahnFeld}
+        zMahnText={zMahnText}
+        setZMahnTeil={setZMahnTeil}
+        zMahnforderung={zMahnforderung}
+        mahnkostenOffen={mahnkostenOffen}
+        mahnkostenBezahlt={mahnkostenBezahlt}
+        zGuthaben={zGuthaben}
+        zUeberschuss={zUeberschuss}
+        zFehler={zFehler}
+        setZFehler={setZFehler}
+        zLoeschen={zLoeschen}
+        setZLoeschen={setZLoeschen}
+        invoices={invoices}
+        offeneRechnungen={offeneRechnungen}
+        offeneNeuLaden={offeneNeuLaden}
+        umbuchungZiel={umbuchungZiel}
+        setUmbuchungZiel={setUmbuchungZiel}
+        umbuchungBetrag={umbuchungBetrag}
+        setUmbuchungBetrag={setUmbuchungBetrag}
+        umbuchungLaeuft={umbuchungLaeuft}
+        setUmbuchungLaeuft={setUmbuchungLaeuft}
+      />
 
-        {zUeberschuss && zUeberschuss.betrag === zBetrag && zRichtung === 'eingang' && (
-          <div className="mt-3">
-            <Hinweiszeile stufe="warn" role="alert">
-              <p>
-                Das sind {euro(zUeberschuss.mehr)} mehr als offen — als Guthaben des Kunden buchen? Sonst den
-                Betrag berichtigen.
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-        {zFehler && <p className="mt-3 text-meta text-danger">{zFehler}</p>}
-
-        {/*
-          GUTHABEN MIT EINER NEUEN RECHNUNG VERRECHNEN (V7) — die Zusage der
-          Stornorechnung. Ein Vorgang statt Rückzahlung hier und Eingang dort;
-          im Zahlungsstapel eine Umbuchung, keine zwei Bankzeilen.
-        */}
-        {zahlungsStand && zahlungen && zahlstand(zahlungsStand).guthaben > 0 && (() => {
-          const guthaben = zahlstand(zahlungsStand).guthaben;
-          const kunde = zahlungsStand.customerName.trim().toLowerCase();
-          const ziele = [...new Map([...offeneRechnungen, ...invoices].map((r) => [r.id, r])).values()]
-            .filter((r) => r.id !== zahlungsStand.id && r.paymentStatus !== 'Storniert'
-              && r.customerName.trim().toLowerCase() === kunde && zahlstand(r).rest > 0)
-            .sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
-          return (
-            <div className="mt-4">
-              <p className="section-label">Mit einer offenen Rechnung verrechnen</p>
-              {ziele.length === 0 ? (
-                <p className="text-meta text-ink-muted">
-                  {zahlungsStand.customerName} hat keine offene Rechnung. Das Guthaben von {euro(guthaben)} lässt sich
-                  zurückzahlen oder später mit der nächsten Rechnung verrechnen.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  <SelectField
-                    id="umbuchung-ziel"
-                    label="Auf Rechnung"
-                    value={umbuchungZiel}
-                    onChange={(e) => {
-                      setUmbuchungZiel(e.target.value);
-                      const ziel = ziele.find((r) => r.id === e.target.value);
-                      setUmbuchungBetrag(ziel ? preisAlsText(cent(Math.min(guthaben, zahlstand(ziel).rest))) : '');
-                    }}
-                  >
-                    <option value="">Rechnung wählen …</option>
-                    {ziele.map((r) => (
-                      <option key={r.id} value={r.id}>{`${r.invoiceNumber} · offen ${euro(zahlstand(r).rest)}`}</option>
-                    ))}
-                  </SelectField>
-                  <InputField
-                    id="umbuchung-betrag"
-                    label="Betrag"
-                    inputMode="decimal"
-                    value={umbuchungBetrag}
-                    onChange={(e) => setUmbuchungBetrag(e.target.value)}
-                  />
-                  <Button
-                    variant="secondary"
-                    loading={umbuchungLaeuft}
-                    disabled={!umbuchungZiel || !(zahlOder(umbuchungBetrag, 0) > 0)}
-                    onClick={async () => {
-                      if (umbuchungLaeuft) return;
-                      const ziel = ziele.find((r) => r.id === umbuchungZiel);
-                      if (!ziel) return;
-                      setUmbuchungLaeuft(true);
-                      setZFehler(null);
-                      try {
-                        await guthabenUmbuchen(zahlungsStand.id, ziel.id, cent(zahlOder(umbuchungBetrag, 0)));
-                      } catch (e) {
-                        setZFehler(grundAus(e, 'Das Guthaben konnte nicht umgebucht werden.'));
-                        setUmbuchungLaeuft(false);
-                        return;
-                      }
-                      setUmbuchungLaeuft(false);
-                      setUmbuchungZiel('');
-                      setUmbuchungBetrag('');
-                      toast.success(`Guthaben auf ${ziel.invoiceNumber} umgebucht`);
-                      offeneNeuLaden();
-                      void postenNeuLaden();
-                      try {
-                        setZahlungen(await listZahlungen(zahlungsStand.companyId, zahlungsStand.id));
-                      } catch {
-                        setZFehler('Umgebucht — die Liste konnte aber nicht neu geladen werden.');
-                      }
-                    }}
-                  >
-                    Guthaben umbuchen
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        <div className="mt-4">
-          <p className="section-label">Bisher eingegangen</p>
-          {zahlungen === null ? (
-            <p className="text-fliess text-ink-muted">Wird geladen …</p>
-          ) : zahlungen.length === 0 ? (
-            <p className="text-fliess text-ink-muted">Auf diese Rechnung ist noch nichts eingegangen.</p>
-          ) : (
-            <List>
-              {zahlungen.map((z) => (
-                <ListRow
-                  key={z.id}
-                  title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
-                  subtitle={
-                    <span>
-                      {/* Der Geldweg bar, mit Karte oder „Sonstiges“ mitbezahlter Mahnkosten (G-4) — Überweisung ohne Zusatz, wie bisher. */}
-                      {datumAT(z.datum)} · {z.art === 'Mahnkosten'
-                        ? `Mahnspesen und Zinsen${z.geldweg === 'Bar' ? ', bar' : z.geldweg === 'Karte' ? ', mit Karte' : z.geldweg === 'Sonstiges' ? ', „Sonstiges“' : ''}`
-                        : z.art}
-                      {z.art === 'Umbuchung' ? ' (Löschen nimmt beide Seiten zurück)' : ''}
-                      {z.hinweis ? ` · ${z.hinweis}` : ''}
-                      {z.erfasstVonName ? ` · erfasst von ${z.erfasstVonName}` : ''}
-                    </span>
-                  }
-                >
-                  {/*
-                    ZWEI SCHRITTE STATT EINES NESTED DIALOGS. Ein Fenster im
-                    Fenster ist auf dem Telefon nicht zu bedienen; eine
-                    Rückfrage braucht es trotzdem, denn hier verschwindet
-                    Geld aus der Buchhaltung.
-                  */}
-                  {zLoeschen === z.id ? (
-                    <>
-                      <Button
-                        variant="danger"
-                        onClick={async () => {
-                          setZFehler(null);
-                          try {
-                            await deleteZahlung(z.id);
-                          } catch (e) {
-                            // Ohne Meldung stand die Zeile einfach weiter da (Durchsicht 09.11.2026).
-                            setZFehler(grundAus(e, 'Die Zahlung konnte nicht gelöscht werden.'));
-                            return;
-                          }
-                          setZLoeschen(null);
-                          toast.success('Zahlung gelöscht');
-                          /*
-                            GELÖSCHT IST GELÖSCHT, auch wenn das Neuladen danach
-                            scheitert: dann fällt die Zeile hier heraus, statt als
-                            Zahlung stehen zu bleiben, die es nicht mehr gibt.
-                          */
-                          setZahlungen((alt) => alt?.filter((x) => x.id !== z.id) ?? alt);
-                          if (zahlungFuer) {
-                            try {
-                              setZahlungen(await listZahlungen(zahlungFuer.companyId, zahlungFuer.id));
-                            } catch {
-                              setZFehler('Die Zahlung ist gelöscht, die Liste konnte aber nicht neu geladen werden.');
-                            }
-                          }
-                        }}
-                      >
-                        Ja, löschen
-                      </Button>
-                      <Button variant="secondary" onClick={() => setZLoeschen(null)}>
-                        Abbrechen
-                      </Button>
-                    </>
-                  ) : (
-                    <LoeschenKnopf label={`Zahlung vom ${datumAT(z.datum)} löschen`} onClick={() => setZLoeschen(z.id)} />
-                  )}
-                </ListRow>
-              ))}
-            </List>
-          )}
-        </div>
-      </ConfirmDialog>
-
-      {/*
-        DIE MAHNUNG MIT ÄNDERBARER FRIST.
-
-        Eine Woche ist der Vorschlag, nicht die Regel: bei einem Stammkunden
-        vor dem Urlaub sind zwei angemessen, bei der dritten Stufe vielleicht
-        drei Tage. Wer die Frist nicht setzen kann, schreibt sie danach von
-        Hand ins Begleitmail — und dann steht auf dem Beleg etwas anderes als
-        im Text.
-
-        NICHT ROT: eine Zahlungserinnerung ist ein normaler Arbeitsschritt und
-        kein Löschen. Wer sich an Rot dafür gewöhnt, übersieht es beim Storno.
-      */}
-      <ConfirmDialog
-        open={!!mahnFuer}
-        title={
-          mahnFuer && naechsteStufe(mahnFuer)
-            ? `${TEXTE[naechsteStufe(mahnFuer)!].titel} — ${mahnFuer.customerName}`
-            : 'Mahnen'
-        }
-        message={
-          mahnFuer
-            ? `${mahnFuer.invoiceNumber} über ${euro(mahnFuer.totalBrutto)}, fällig war ` +
-              `${datumAT(mahnFuer.dueDate)}. Der Beleg wird als PDF erzeugt und heruntergeladen; ` +
-              'versendet wird er von dir.'
-            : undefined
-        }
-        confirmLabel="Erzeugen"
-        confirmTone="primary"
-        onCancel={() => setMahnFuer(null)}
-        onConfirm={async () => {
-          if (mahnFuer) await mahnen(mahnFuer, mahnFrist);
-        }}
-      >
-        {mahnFuer && kundenartFehlt(kundeDerRechnung(mahnFuer), mahnFuer.customerVatId) && (
-          <p className="mb-3 text-meta text-danger" role="alert">
-            Für {kundeDerRechnung(mahnFuer)!.name} ist keine Kundenart hinterlegt. Sie entscheidet über
-            Verzugszinsen und Mahnspesen — bitte zuerst{' '}
-            <Link to={`/customers/${kundeDerRechnung(mahnFuer)!.id}`} className="link-hinweis-weiter">
-              in der Kundenakte festlegen
-            </Link>
-            .
-          </p>
-        )}
-        <InputField
-          id="mahnfrist"
-          label="Neue Frist"
-          type="date"
-          value={mahnFrist}
-          onChange={(e) => setMahnFrist(e.target.value)}
-        />
-        {mahnFuer && naechsteStufe(mahnFuer) && (() => {
-          const grundlage = mahnGrundlage?.fuer === mahnFuer.id ? mahnGrundlage : null;
-          const stufe = naechsteStufe(mahnFuer)!;
-          const z = zinsenFuer(mahnFuer, stufe, todayStr(), grundlage?.zahlungen);
-          /*
-            DIE MAHNKOSTEN WIE AUF DEM SCHREIBEN (G3): frühere Schreiben, diese
-            Stufe, Zinsen — und was davon schon bezahlt ist.
-          */
-          const k = mahnkosten(stufe, company?.rates, istUnternehmer(mahnFuer));
-          const mk = grundlage ? mahnforderungRechnen({
-            kosten: k.spesen + k.pauschale,
-            frueher: grundlage.frueher,
-            zinsen: z.art === 'berechnet' ? z.betrag : 0,
-            bezahlt: grundlage.zahlungen.filter((x) => x.art === 'Mahnkosten').reduce((s, x) => s + x.betrag, 0),
-          }) : null;
-          const kostenZeile = mk && (mk.kostenFrueher > 0 || mk.bezahlt > 0) && (
-            <p className="mt-3 text-meta text-ink-muted">
-              Mahnkosten bis heute {euro(mk.forderung)}
-              {mk.kostenFrueher > 0 ? `, davon ${euro(mk.kostenFrueher)} aus früheren Schreiben` : ''}
-              {mk.bezahlt > 0 ? `; bezahlt sind ${euro(mk.bezahlt)}` : ''} — das Schreiben fordert
-              noch {euro(mk.offen)}.
-            </p>
-          );
-          if (z.art === 'berechnet') {
-            return (
-              <>
-                <p className="mt-3 text-meta text-ink-muted">
-                  Verzugszinsen {euro(z.betrag)} ({zinssatzText(z, datumAT)}, {z.tage} Tage
-                  {z.ab ? ` ab ${datumAT(z.ab)}` : ''}, {z.grundlage}) stehen auf dem
-                  Beleg.{z.ab ? ' Für die Zeit davor ist kein Basiszinssatz eingetragen.' : ''}
-                </p>
-                {kostenZeile}
-              </>
-            );
-          }
-          if (z.art === 'fehlt') {
-            // Kein stiller Wegfall: wer mahnt, soll wissen, dass die Zinsen fehlen und warum.
-            return (
-              <p className="mt-3 text-meta text-warning">
-                Der Kunde ist Unternehmer — für Verzugszinsen unter Unternehmern fehlt der
-                Basiszinssatz des laufenden Halbjahres (Einstellungen → Rechnungsvorgaben, für die Leitung unter Sätze und Kosten). Die Mahnung
-                geht ohne Zinsen hinaus.
-              </p>
-            );
-          }
-          return kostenZeile || null;
-        })()}
-      </ConfirmDialog>
+      <MahnenFenster
+        mahnFuer={mahnFuer}
+        setMahnFuer={setMahnFuer}
+        mahnFrist={mahnFrist}
+        setMahnFrist={setMahnFrist}
+        mahnGrundlage={mahnGrundlage}
+        mahnen={mahnen}
+        kundeDerRechnung={kundeDerRechnung}
+        istUnternehmer={istUnternehmer}
+        zinsenFuer={zinsenFuer}
+        company={company}
+      />
     </div>
   );
 }

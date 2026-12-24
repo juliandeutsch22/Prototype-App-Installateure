@@ -191,7 +191,8 @@ Tage relativ zur laufenden Woche.
   sichtbar. Benannte Ausnahmen: Knopf „klein“ (36 px), Monatsraster am Tablet
   (E88), Verweis im Fließtext. Geprüft in `tests/links/messskripte.spec.ts`.
 - `flucht` — Zeilenanfänge in einem Blatt gegen `--blatt-rand`.
-- `punkte` — Zeilen mit drei oder mehr Trennpunkten „·“/„•“.
+- `punkte` — Textzeilen mit zwei oder mehr Trennpunkten „·“/„•“ (die Regel
+  erlaubt einen, `docs/design/v10/style.md`); Wächter: `tests/links/punkte.spec.ts`.
 - `falz` — Wörter im Inhalt und über dem Falz (Seite nicht gerollt).
 
 ```bash

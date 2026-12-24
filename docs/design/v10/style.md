@@ -55,7 +55,7 @@ Die terrakottafarbenen V10-Zielwerte gelten nicht mehr.
 | Inaktive mobile Icons (`--inaktiv-symbol`) | `#5F7176` | passive Docksteuerung (4,7 : 1 auf der Insel) |
 | Auswahl (`--auswahl`) | `#E4EEF0` | ausgewählte Zeilen, Optionen und aktive mobile Navigation |
 | Auswahlkontur (`--auswahl-kontur`) | `#A9C8CE` | feine Auswahl |
-| Fokusring (`--focus-ring`) | `#2D7383` | sichtbarer, ruhiger Fokus |
+| Fokusring (`--focus-ring`) | `#0F4552`, auf dunklen Flächen Weiß | sichtbarer, ruhiger Fokus — eine Farbe für alle Formen (E95, E-B22); mindestens 3 : 1 gegen die Fläche darunter, gemessen in `tests/links/fokusFarbe.spec.ts` |
 | Konturen (`--border`, `--insel-kontur`) | `#DFE7E9` | Arbeitsblätter, Felder, mobile Inseln |
 | Kräftige Linie (`--border-strong`) | `#C2D2D5` | Feldränder, sinnvolle Trennung |
 | Pausierter Arbeitstag (`--pause-flaeche`) | `#E9EEEF` | neutraler Pausenzustand |
@@ -113,6 +113,10 @@ Radien folgen der Komponentenrolle statt einer pauschalen Kapseloptik:
 - Sheets, mobile Kopfinseln und Docks: gemeinsames weicheres System, etwa 24 px auf Produktionsebene.
 - Mobile Kopf- und Fußnavigation: exakt derselbe Token und dieselbe sichtbare Radiuslogik.
 - Tablet- und Desktop-Einsätze: normaler Einsatzkartenradius; Auswahl verändert Farbe und Tiefe, nicht die Grundform.
+- Die Rückfrage (`ConfirmDialog`) ist ein Blatt: 16 px, nicht 24 (E-F10).
+- Kleine Teile in einem Baustein (Balken und Streifen der Übersichten, Tastenkürzel): 2 bis 6 px über einen eigenen Token (V-B7).
+
+Benannte Ausnahme: der kleine Knopf (`groesse="klein"`, 36 px hoch, nur als Nebenknopf in einer Zeile) trägt 8 px statt 12 (E-V4).
 
 Die sichtbare Buttonfläche und das tatsächliche Touchziel sind getrennt zu bemessen. Zentrale Touchziele bleiben 44–48 px groß. Mobile Primäraktionen liegen kompakt und inhaltsabhängig rechts in der Abschlusszone; sekundäre Schritte stehen links. Volle Breite ist nur dort sinnvoll, wo ein einzelner klarer Abschluss dies verlangt. Nichts wird hinter Timer, Navigation, Composer oder Tastatur verdeckt.
 
@@ -146,8 +150,8 @@ Große Arbeitstagkarten beschriften Pause, Weiter und Stopp mit kurzen Textlabel
 Die Hauptaktion stand am Handy an fünf verschiedenen Stellen. Seit der Durchsicht gibt es genau drei Muster, und jedes ist ein Baustein — keine Konvention, die jede Seite neu auslegt. Die Musterseite zeigt sie unter „Hauptaktion: drei Muster“; die Wächter in `tests/unit/bedienregeln.test.ts` halten sie im Quelltext.
 
 1. **Liste** — eine kompakte Aktion rechts unten über der Fußinsel (`PageHeader.action`, am Handy im Daumenbereich). Ab dem Tablet steht sie rechts im Seitenkopf.
-2. **Akte** — eine kompakte Aktion an derselben Stelle (`AktenKopf.action`), alles Weitere im ⋯ des Seitenkopfs (`AktenKopf.weitere`). Der eine häufige Nebenweg (`AktenKopf.zweit`, etwa „Bearbeiten“ neben „Einsatz planen“) steht ab dem Tablet als Zweitknopf links neben der Hauptaktion und am Handy als erster Eintrag im ⋯. Eine Gruppe von Knöpfen als Hauptaktion gibt es nicht mehr — sie wurde am Handy zu Balken über die ganze Breite.
-3. **Formular und Einstellung** — eine klebende Speicherleiste (`Speicherleiste`), überall gleich: sie erscheint erst, wenn etwas vom gespeicherten Stand abweicht, „Verwerfen“ links, „Speichern“ rechts, darüber ein Satz zum Stand; nach bestätigtem Schreiben „Gespeichert“ im selben Knopf. In einem Blatt klebt sie am unteren Rand des Blatts, frei am unteren Rand über der Fußinsel. Seltenes, das nur Felder füllt („Auf Standardwerte zurücksetzen“), steht im ⋯ des Seitenkopfs.
+2. **Akte** — eine kompakte Aktion an derselben Stelle (`AktenKopf.action`), alles Weitere im ⋯ des Seitenkopfs (`AktenKopf.weitere`). Der eine häufige Nebenweg (`AktenKopf.zweit`, etwa „Bearbeiten“ neben „Einsatz planen“) steht ab dem Tablet als Zweitknopf links neben der Hauptaktion und am Handy als erster Eintrag im ⋯. Eine Gruppe von Knöpfen als Hauptaktion gibt es nicht mehr — sie wurde am Handy zu Balken über die ganze Breite. **Benannte Ausnahme** von „⋯ nur im Seitenkopf“: die Angebotsakte trägt ein zweites ⋯ neben den nächsten Schritten des Angebots, wo mehr als zwei möglich sind (`AngebotView`, E-R4) — die Schritte gehören zum Stand, nicht zur Akte.
+3. **Formular und Einstellung** — eine Speicherleiste (`Speicherleiste`), überall gleich: sie erscheint erst, wenn etwas vom gespeicherten Stand abweicht, „Verwerfen“ links, „Speichern“ rechts, darüber ein Satz zum Stand; nach bestätigtem Schreiben „Gespeichert“ im selben Knopf. Wo sie steht: am Handy und am Tablet klebt sie am unteren Rand über der Fußinsel; in einem Blatt oder Seitenfenster klebt sie in jeder Breite an dessen unterem Rand; auf einer Seite am Schreibtisch (ab 1.200 px) steht sie still und rechtsbündig unter ihrem Formular (Linie „Fassung 3“, `docs/design/linie.md`; berichtigt mit E-B23, 24.12.2026 — vorher stand hier „klebend“ ohne die Ausnahme). Seltenes, das nur Felder füllt („Auf Standardwerte zurücksetzen“), steht im ⋯ des Seitenkopfs.
 
 **Neu anlegen (U2).** Am Handy öffnet „Neu …“ immer ein Blatt von unten; die Seite zeigt zuerst den Bestand. Ab dem Tablet darf das Formular als Blatt neben dem Bestand stehen. Baustein: `NeuFormular` (am Handy `BottomSheet`, ab dem Tablet `Card`), die Hauptaktion im Seitenkopf öffnet es. Ein Neu-Ablauf, der eine eigene Seite ist (Schein, Angebot, Rechnung als Arbeitsbereich mit Vorschau), bleibt eine Seite.
 
@@ -155,11 +159,26 @@ Die Hauptaktion stand am Handy an fünf verschiedenen Stellen. Seit der Durchsic
 
 **Fenster (U4).** Ein Fenster hat eine gefüllte Hauptaktion rechts, höchstens eine zweite (gerahmt) links daneben, alles Weitere im ⋯ ganz links (`Fensteraktionen`). Unumkehrbares (Löschen, Stornieren) steht immer im ⋯, nie als Knopf neben dem nächsten Schritt. Eine Knopfreihe trägt höchstens zwei Knöpfe und höchstens eine Hauptaktion; die Rückfrage (`ConfirmDialog`) bleibt, wie sie ist — ihr Bestätigen ist der Schritt selbst.
 
-## Schalter und Kästchen · Durchsicht 15.11.2026 (U6, E3)
+**Der Fuß eines Fensters (Paket 9, 24.12.2026; D1-B3, D4-B8).** Ein Fenster mit einem Abschluss hat genau eine Form von Fuß, und seine Hauptaktion ist schon beim Öffnen im Bild.
 
-Ein **Schalter** (`Schalter`) für alles, was sofort wirkt: Module, Meldungen, eine Pflicht für den ganzen Betrieb, ein Filter der Ansicht. Er ist ein echter Knopf mit `role="switch"` und `aria-checked`, schaltet mit Leertaste und Enter, und die ganze Zeile samt Etikett ist das Ziel. Den Zustand tragen Lage, Farbe und ein Häkchen im Griff — Farbe allein nie. Braucht ein Wechsel eine Rückfrage (ein Modul, an dem etwas hängt), springt der Schalter erst nach der Bestätigung um; scheitert das Speichern, steht er wieder, wo er war, und der Grund steht daneben. Während er schreibt, ist er gesperrt.
+- Baustein: `Fensteraktionen fest`, als Letztes im Fenster. Er klebt am unteren Rand, reicht ab dem Tablet bis an die Kanten des Fensters und trägt eine Linie darüber.
+- Die Hauptaktion steht kompakt rechts, der Nebenweg links daneben: „Abbrechen“ oder ein Sprung („Ganzen Tag ansehen“) ist `zweit`. Alles Weitere steht im ⋯ ganz links. Über die ganze Breite geht am Handy nur ein Abschluss, der allein steht.
+- Eine Aktion wandert dadurch nicht ins ⋯: was umkehrbar ist („Deaktivieren“ auf der Plattform), bleibt, wo es ist (E-B20).
+- Zwei Ausnahmen mit Grund: die `Aktionsleiste` des Zeitformulars und die `Speicherleiste` behalten ihre festen Anteile 2 : 3 (E72 — „Gespeichert“ ließe den Knopf sonst springen); am Beleg stehen die Aktionen über den Angaben, nicht am Ende (Auftrag 11.5), dort `Fensteraktionen` ohne `fest`, über die volle Breite.
+- Trägt der Block darüber schon eine Linie (Kennzahlen), zeichnet der Fuß keine zweite.
+- Wächter: `tests/links/fensterFuss.spec.ts` mit der Liste der Fenster, die ihr Seitenpaket noch umstellt.
 
-Das **Kästchen** bleibt für die Auswahl in einem Formular, das erst mit „Speichern“ gilt, und für das Abhaken einer Liste (Rüstliste). „ein“/„aus“ als Wort neben einem Kästchen gibt es nicht. Wächter: `tests/unit/schalterRegel.test.ts`.
+**Ungespeichertes in Fenstern (Paket 9, E-F11).** Baustein `FormularFenster`, zwei Arten: `neu` schließt ohne Frage und behält den Entwurf (`useFormularEntwurf`); beim nächsten Öffnen sagt es die erste Zeile: „Entwurf von vorhin — verwerfen“. `bearbeiten` fragt beim Schließen, wenn etwas geändert ist. Ein unberührtes Fenster schließt immer ohne Frage und ohne Hinweis. „Abbrechen“ verwirft beim Anlegen, beim Bearbeiten fragt es. Der Entwurf liegt nur im Arbeitsspeicher, nicht auf dem Gerät: in diesen Fenstern stehen Kundendaten.
+
+**Neu in dieser Liste (Paket 9, E76, E-N).** Im Kopf eines Blatts legt der runde Knopf mit Plus (`NeuKnopf`) etwas an, nicht ein Wort. Ein „+“ steht nie als Zeichen im Wort. Kommt die neue Zeile mit Feldern, springt der Fokus in ihr erstes Feld. Die Hauptaktion der Seite bleibt ein Wort im Seitenkopf. Wächter: `tests/unit/neuKreis.test.ts`.
+
+**Wo ein ⋯ steht (Paket 9).** Im Seitenkopf, im Fuß eines Fensters, in einem Fenster und an einer Zeile — sonst nirgends. Eine benannte Ausnahme: die nächsten Schritte der Angebotsakte (E-R4). Wächter: `tests/unit/bedienregeln.test.ts`.
+
+## Schalter und Kästchen · Durchsicht 15.11.2026 (U6), Stand E95
+
+Ein **Schalter** (`Schalter`) für jedes Ein/Aus einer Einstellung oder Eigenschaft — ob es sofort wirkt (Module, Meldungen, ein Filter der Ansicht) oder erst mit „Speichern“ („Aktiv“, „Darf …“, „Eilzustellung“). So seit E95; die Durchsicht vom 15.11. hatte ihn nur für Sofortiges vorgesehen. Er ist ein echter Knopf mit `role="switch"` und `aria-checked`, schaltet mit Leertaste und Enter, und die ganze Zeile samt Etikett ist das Ziel. Den Zustand tragen Lage, Farbe und ein Häkchen im Griff — Farbe allein nie. Wirkt er sofort und braucht der Wechsel eine Rückfrage (ein Modul, an dem etwas hängt), springt er erst nach der Bestätigung um; scheitert das Speichern, steht er wieder, wo er war, und der Grund steht daneben. Während er schreibt, ist er gesperrt.
+
+Das **Kästchen** bleibt für genau drei Fälle: Auswahl aus einer Liste (Personen, Rechnungen, Wochentage), Abhaken eines Postens (Rüstliste) und eine bewusste Bestätigung. „ein“/„aus“ als Wort neben einem Kästchen gibt es nicht. Wächter: `tests/unit/schalterRegel.test.ts`.
 
 ## Warnung, lange Hinweise und Datumsfelder · Durchsicht 15.11.2026 (U5, U9, U10)
 
@@ -172,6 +191,41 @@ Das **Kästchen** bleibt für die Auswahl in einem Formular, das erst mit „Spe
 ## Listen in fester Ordnung · Durchsicht 15.11.2026 (U11–U13)
 
 In der Baustellenliste stehen die Zustände untereinander links und das Budget immer rechts — nicht mal neben-, mal untereinander (U11, `.baustellen-gruppe`). Nur dort: Lager und Rechnungen tragen in ihren gestapelten Zeilen eine Maßlinie, die neben einem Zustand keinen Platz hat. In der Zeiterfassung am Schreibtisch ist die Liste breiter als das Formular (U12). Die Mitarbeiterübersicht zeigt im Vergleich am Handy je Person eine kompakte Zeile mit Name, Stand und Gesamtsaldo; Saldo Monat, Gebucht und Soll stehen im Fenster der Person, wie am Schreibtisch. „Alle Tage vergleichen“ und die Woche behalten Streifen und Tagesfelder — die sind dort der Inhalt (U13).
+
+## Text und Punkte · Durchsicht 23.11.2026 (E-T, E-P)
+
+Die Seiten trugen zu viel Erklärung und Angabenketten mit bis zu fünf „·“. Beides hat seither eine Regel. Bestehende Zeilen werden nur umgestellt, wenn ihre Seite ohnehin umgebaut wird; bis dahin stehen sie in den Listen der Wächter.
+
+### Textregel
+
+1. **Der Seitenkopf trägt einen Untertitel nur, wenn er eine Auskunft ist, die sich ändert** — Datum, Dateiname, Zahl (`PageHeader.auskunft`, auf jeder Breite sichtbar, nie in der Hilfe). Eine Beschreibung der Seite steht in „Hilfe zu dieser Seite“. Am Handy ist das seit E86 so gebaut. **Ab dem Tablet bleibt der Seitenkopf, wie er ist**, bis der Auftraggeber am Bild entschieden hat (E-B17): ohne die Beschreibung begännen die Seiten verschieden hoch (gegen E31). Urlaub, Nachkalkulation, Handwerksscheine und Sonderurlaub behalten ihren Untertitel ab dem Tablet (E25). Jeder Untertitel steht mit seiner Art in `tests/unit/untertitelListe.test.ts`.
+2. **Jede Angabe steht auf einem Bildschirm einmal.** Ein Kennwert im Kopf einer Akte zählt nicht als Wiederholung der Angabe in einem Reiter.
+3. **Erklärung steht in „Hilfe zu dieser Seite“ oder als `hint` am Feld.** Offen bleibt, was eine Entscheidung trägt, vor Schaden schützt oder eine Sperre begründet; wechselnde Feldhinweise bleiben am Feld. Wächter: `tests/unit/warntextKurz.test.ts` (über 20 Wörter gilt als lang).
+4. **Der Normalfall wird nicht ausgeschrieben**, gezeigt wird die Abweichung. Ausgenommen sind feste Zeilen, die eine Entscheidung verlangt (Zahlungsziel, Skonto, Rücklass und Zahlbetrag der Rechnung), und Angaben, die „geladen und null“ von „Stand unbekannt“ unterscheiden.
+5. **Die Listenzeile am Handy:** der Name allein in der ersten Zeile, er darf umbrechen; darunter Zustand und Stempel und höchstens zwei weitere Angaben, der Wert rechts in dieser zweiten Zeile — nicht neben dem Namen, dort nähme er ihm die Breite. Zustand und Stempel zählen nicht zu den zwei Angaben. Von 760 bis 1.199 px bleibt die heutige Zeile. „Nicht mehr Zeilen als heute“ wird je Zeilenart mit langen Namen gemessen, nicht je Datensatz. Die Baustellenzeile ist benannte Ausnahme und bleibt (E-W1).
+6. **Ein Blatt ohne Inhalt steht zugeklappt oder als ein Satz** — ausgenommen Karten, deren Leersatz den nächsten Schritt trägt (E99: Nachrichten, Einsätze).
+
+**Der nächste Schritt wird angeboten (E-F29).** Die Meldung trägt den nächsten Schritt als Verweis; die App wechselt die Seite nur, wo sie es schon tut oder wo kein zweiter Vorgang derselben Art folgt. Wer fünf Kunden hintereinander anlegt, bleibt in der Liste. Die Meldung mit „Rückgängig“ überlebt den Seitenwechsel; wer abbricht, kommt dorthin zurück, wo er herkam.
+
+### Punktregel
+
+1. **Höchstens ein „·“ je sichtbarer Textzeile**, nur zwischen zwei kurzen, gleichrangigen Wortangaben.
+2. **Gemessenes steht für sich** und braucht kein Zeichen davor: zwischen einer Wortangabe und einer Nummer, Zeit, Menge oder einem Betrag steht ein fester Abstand statt des Punkts (E-B18). Es steht in Plex Mono in der Schriftgröße der Zeile, ohne Rahmen (`Nummer`). Das Datum einer Meta-Zeile bleibt in DM Sans und zählt als Wortangabe (E-V3).
+3. **Ein Zustand ist ein Zustand** (Zeichen und Wort), kein Glied einer Kette; eine Warnung steht nie im grauen Punktfluss.
+4. **Was die Gruppe sagt, steht im Gruppenkopf** — der Stand einer Zeile bleibt in der Zeile, wenn die Gruppe ihn nicht sagt.
+5. **Je Breite eine Form, vor dem Bau gemessen**, nach Textregel 5. Feste Spalten gibt es erst ab dem Schreibtisch und nur, wo das Blatt die volle Breite hat. Braucht eine Ersatzform bei 375 oder 834 px mehr Zeilen als die heutige, wird sie nicht gebaut: die Zeile bleibt und steht als benannte Ausnahme in der Liste des Wächters (so der Mahnlauf und „Nicht verrechnet“, deren halbe Breite E98 festlegt).
+6. **Gerahmt (Stempel, `.zeile-nr`) steht nur die eine Nummer am Titel einer Zeile.** In Begleitzeilen steht sie ungerahmt über `Nummer` — nicht über `.nr`, das ist allein die Klasse gegen den Umbruch am Bindestrich. Datum und Betrag tragen keinen Stempel.
+
+**Baustein `Angaben`** setzt die Teile einer Begleitzeile nach dieser Regel, statt `join(' · ')`: ein Punkt nur zwischen zwei Wortangaben, fester Abstand neben einer `Nummer`, und eine dritte Wortangabe beginnt eine neue Zeile. In `title`, `aria-label` und `<option>` bleibt es eine Zeichenkette — dort trennt nur ein Zeichen. Zu sehen auf `/_muster`, „Begleitzeilen“.
+
+**Der Punkt bleibt** bei zwei kurzen gleichrangigen Angaben („KW 48 · 23.11. – 29.11.“, „Max Mustermann · du“), in der Summenzeile einer zugeklappten Karte (E98), in der Zählzeile der Schublade „Noch einzuplanen“ (E96), in Anschrift und Kontaktzeile, wie sie auf dem Beleg stehen („Tel … · office@… · www…“ auf der Annahmeseite), in den Auswahlfeldern des Geräts, in der Legendenzeile des Monats und in der Belegzeile der Akten (E99).
+
+Wächter: im Quelltext `tests/unit/punktWaechter.test.ts`, im Browser bei 375, 834 und 1.440 px `tests/links/punkte.spec.ts`; gezählt wird je sichtbarer Textzeile, ohne `title`, `aria-*` und `<option>`.
+
+### Kartenkopf und Gruppenkopf
+
+- **Die Zahl steht in Klammern am Kartentitel** („Zu erledigen (10)“, `Card.anzahl`; E-F1). „noch 1 von 2“ an der Rüstliste und „3 Rechnungen“ im Kopf (E99) bleiben.
+- **Gruppenköpfe haben zwei Rollen (E-F2)**, beide bleiben: in Listen und Menüs die leise Versalmarke, 12 px, 400, gesperrt (`Abschnitt`, Gruppen im „Mehr“-Blatt); auf Startseite und Planung die normale Schreibweise, 13 px, 500 (`.start-abschnitt`, `.planung-gruppe`). Kein Gruppenkopf, sondern Beschriftung im Fenster: der Titel eines Abschnitts mit 15 px, 500 und die Dachzeile über einem Wert mit 12 px, 500 (`section-label`).
 
 ## Einsatzplanung · E88 bleibt fachlich maßgeblich
 

@@ -568,6 +568,38 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
     expect(bilder[bilder.length - 1]).toEqual({ geist: null, inhalt: 1 });
   });
 
+  for (const [wo, viewport] of [['am Handy rollt die Seite', { width: 390, height: 844 }], ['ab dem Tablet rollt der Verlauf', { width: 1024, height: 560 }]] as const) {
+    test(`ein langsam geladenes Gespräch bleibt beim Neuesten: ${wo}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(pfad('/nachrichten/k-direkt', 'Mitarbeiter'));
+      await beobachterBereit(page);
+      await expect(page.locator('.verlauf li').first()).toBeVisible();
+      const stand = await page.evaluate(async () => {
+        const verlauf = document.querySelector<HTMLElement>('.verlauf')!;
+        const eltern = verlauf.parentElement!;
+        const r = getComputedStyle(eltern).overflowY === 'auto' ? eltern : document.documentElement;
+        const platz = document.createElement('div');
+        platz.className = 'lade-liste';
+        platz.innerHTML = '<div class="skeleton h-4" style="width:60%"></div>';
+        eltern.replaceChild(platz, verlauf);
+        await new Promise((f) => setTimeout(f, 400));
+        // Wie die App: der Inhalt kommt, und im selben Zug springt das Gespräch ans Ende.
+        eltern.replaceChild(verlauf, platz);
+        r.scrollTop = r.scrollHeight;
+        const gesprungen = r.scrollTop;
+        await new Promise((f) => requestAnimationFrame(f));
+        const geist = !!eltern.querySelector('.platzhalter-geist');
+        await new Promise((f) => setTimeout(f, 400));
+        return { gesprungen, danach: r.scrollTop, geist };
+      });
+      // Voraussetzungen: es war etwas zu rollen, und der Übergang lief wirklich.
+      expect(stand.gesprungen).toBeGreaterThan(20);
+      expect(stand.geist).toBe(true);
+      expect(stand.danach).toBe(stand.gesprungen);
+    });
+  }
+
   test('gleich geblieben: ein schnelles Laden (Platzhalter nie zu sehen) und reduzierte Bewegung zeigen den Inhalt sofort', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/time'));

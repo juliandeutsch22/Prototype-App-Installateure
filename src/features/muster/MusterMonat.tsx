@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import Angaben from '@/components/Angaben';
 import { Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
 import { isWeekend, todayStr } from '@/lib/time';
@@ -153,7 +154,7 @@ export default function MusterMonat() {
       <h2 className="titel-karte">Runde 4: Monat mit Balken und Vorschau</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-meta text-ink-muted">
-          Kurznamen: {BAUSTELLEN.map((p) => `${p.customerName} → ${kurzname(p.customerName)}`).join(' · ')}
+          Kurznamen: <Angaben teile={BAUSTELLEN.map((p) => `${p.customerName} → ${kurzname(p.customerName)}`)} />
         </p>
         <div className="hidden md:block">
           <Segmente

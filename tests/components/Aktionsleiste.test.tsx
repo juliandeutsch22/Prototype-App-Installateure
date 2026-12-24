@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import Aktionsleiste from '@/components/Aktionsleiste';
+import { ImFenster } from '@/components/imFenster';
 
 /**
  * Runde 3, G22: Beim Öffnen der Zeiterfassung am Handy lag der klebende
@@ -57,6 +58,30 @@ describe('Aktionsleiste der Zeiterfassung am Telefon (G22)', () => {
   it('Gegenprobe: ohne den Schalter klebt sie wie bisher — auch beim Öffnen', () => {
     const { leiste } = zeichne(false);
     expect(leiste).toHaveClass('aktionsleiste');
+    expect(leiste).not.toHaveClass('aktionsleiste-frei');
+  });
+});
+
+/*
+  IM BLATT KLEBT SIE SOFORT (D1-C1, D1-B15, Durchsicht 23.11.2026). Dort rollt
+  der Inhalt des Blatts, nicht die Seite — die Leiste wartete auf ein Rollen,
+  das sie nie sah, und „Zeit buchen“ lag unter dem Rand. Gegenprobe: ohne den
+  Blick auf `ImFenster` rot. Auf der Seite bleibt G22 (oben).
+*/
+describe('Aktionsleiste im Blatt (D1-C1)', () => {
+  it('ist auch mit `erstNachDemRollen` von Anfang an fest', async () => {
+    render(
+      <ImFenster>
+        <form aria-label="Formular">
+          <Aktionsleiste erstNachDemRollen rechts={<button type="submit">Zeit buchen</button>} />
+        </form>
+      </ImFenster>,
+    );
+    const leiste = screen.getByRole('button', { name: 'Zeit buchen' }).closest('.aktionsleiste')!;
+    expect(leiste).not.toHaveClass('aktionsleiste-frei');
+    // Auch das Rollen der Seite dahinter löst sie nicht.
+    obenBei(screen.getByRole('form', { name: 'Formular' }), window.innerHeight * 0.9);
+    await rollen();
     expect(leiste).not.toHaveClass('aktionsleiste-frei');
   });
 });
