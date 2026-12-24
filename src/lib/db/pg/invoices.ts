@@ -397,10 +397,12 @@ export async function listInvoicesInRange(companyId: string, von: string, bis: s
  * Die Rechnungs- und Stornonummern desselben Jahres VOR einem Zeitraum —
  * für die Lückenprüfung an der Grenze zweier Exporte (Durchsicht 15.11.2026,
  * G8). Nur die Nummern und was es braucht, um eine Stornorechnung ihrem Tag
- * zuzuordnen; das Jahr hat so viele Rechnungen, wie es hat.
+ * zuzuordnen; das Jahr hat so viele Rechnungen, wie es hat. Zählt der Betrieb
+ * durchlaufend (G-12), endet der Kreis nicht mit dem Jahr: dann kommt das
+ * Vorjahr dazu, sonst bliebe eine Lücke am Jahreswechsel unbemerkt.
  */
-export async function rechnungsnummernVorZeitraum(companyId: string, von: string): Promise<string[]> {
-  const jahrBeginn = `${von.slice(0, 4)}-01-01`;
+export async function rechnungsnummernVorZeitraum(companyId: string, von: string, durchlaufend = false): Promise<string[]> {
+  const jahrBeginn = `${Number(von.slice(0, 4)) - (durchlaufend ? 1 : 0)}-01-01`;
   if (von <= jahrBeginn) return [];
   const vortag = tagVerschoben(von, -1);
   const [rechnungen, stornos] = await Promise.all([

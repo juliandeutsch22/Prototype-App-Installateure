@@ -117,3 +117,25 @@ describe('Vergebene Nummern erkennen', () => {
     expect(isInvoiceNumberTaken(list, 'RE-2026-1001', 'a')).toBe(false);
   });
 });
+
+describe('Der Vorschlag folgt dem Nummernschema (G-12)', () => {
+  const jahr = new Date().getFullYear();
+  const re = (...n: string[]) => n.map((invoiceNumber) => ({ invoiceNumber }));
+
+  it('erste Nummer je Jahr', () => {
+    expect(nextInvoiceNumber([], 'RE', [{ ab: jahr, beginn: 1, durchlaufend: false }])).toBe(`RE-${jahr}-0001`);
+    // Gilt erst nächstes Jahr: heuer wie bisher.
+    expect(nextInvoiceNumber([], 'RE', [{ ab: jahr + 1, beginn: 1, durchlaufend: false }])).toBe(`RE-${jahr}-1001`);
+  });
+
+  it('durchlaufend: ohne Jahr, die Nummern mit Jahr zählen nicht mit', () => {
+    const schema = [{ ab: jahr, beginn: 1188, durchlaufend: true }];
+    expect(nextInvoiceNumber(re(`RE-${jahr - 1}-1187`), 'RE', schema)).toBe('RE-1188');
+    expect(nextInvoiceNumber(re(`RE-${jahr - 1}-5000`, 'RE-1188', 'RE-1189'), 'RE', schema)).toBe('RE-1190');
+    expect(nextInvoiceNumber([], '', schema)).toBe('1188');
+  });
+
+  it('bleibt gleich: ohne Einstellung', () => {
+    expect(nextInvoiceNumber(re('RE-1189', `RE-${jahr}-1004`), 'RE', [])).toBe(`RE-${jahr}-1005`);
+  });
+});

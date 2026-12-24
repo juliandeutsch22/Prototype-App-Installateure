@@ -1,8 +1,9 @@
 import { stornoBelegTag } from './stornoBelegTag';
-import type { Customer, Invoice } from '@/types';
+import type { Customer, Invoice, Nummernschema } from '@/types';
 import { zahlstand } from './zahlstand';
 import { csvZelle as cell } from '@/lib/csvZelle';
 import { cent } from '@/lib/betrag';
+import { nummernTeile } from '@/lib/praefixe';
 
 /**
  * Rechnungsausgangsbuch für den Steuerberater.
@@ -190,6 +191,8 @@ export function buildInvoiceCsv(
    * Grenze zweier Exportzeiträume.
    */
   nummernVorher: string[] = [],
+  /** Das Nummernschema des Betriebs (G-12) — ohne es zählt jedes Jahr für sich. */
+  schemata?: readonly Nummernschema[],
 ): RechnungsExport {
   const imZeitraum = invoices
     .filter((i) => i.invoiceDate >= von && i.invoiceDate <= bis)
@@ -354,7 +357,7 @@ export function buildInvoiceCsv(
       ...invoices
         .filter((i) => i.stornoNummer && storniertIm(i))
         .map((i) => ({ invoiceNumber: i.stornoNummer! })),
-    ], nummernVorher),
+    ], nummernVorher, schemata),
     gegenbuchungen: eintraege.filter((e) => e.storno).length,
     ohneStornorechnung: eintraege.filter((e) => e.storno && !e.i.stornoNummer).map((e) => e.i.invoiceNumber),
   };
@@ -366,9 +369,12 @@ export function buildInvoiceCsv(
  * Ein lückenhafter Nummernkreis ist bei jeder Prüfung ein Befund — entweder
  * fehlt eine Rechnung, oder sie wurde gelöscht statt storniert. Beides gehört
  * geklärt, BEVOR der Export in die Kanzlei geht. Die Prüfung läuft nur
- * innerhalb eines Jahres, weil der Kreis jährlich neu beginnt.
+ * innerhalb eines Kreises: je Jahr, oder über die Jahre hinweg, wenn der
+ * Betrieb durchlaufend zählt (G-12).
  */
-export function findeLuecken(invoices: Pick<Invoice, 'invoiceNumber'>[], nummernVorher: string[] = []): string[] {
+export function findeLuecken(
+  invoices: Pick<Invoice, 'invoiceNumber'>[], nummernVorher: string[] = [], schemata?: readonly Nummernschema[],
+): string[] {
   /*
     VORSATZ UND JAHR AUS DER NUMMER SELBST. Hier stand „RE-" fest und das
     Jahr als zweites Stück zwischen Bindestrichen — bei einem Betrieb ohne
@@ -376,11 +382,12 @@ export function findeLuecken(invoices: Pick<Invoice, 'invoiceNumber'>[], nummern
   */
   const nachJahr = new Map<string, { vorsatz: string; nummern: number[]; anker?: number }>();
   for (const i of invoices) {
-    const m = /^(.*?)(\d{4})-(\d+)$/.exec(i.invoiceNumber.trim());
+    const m = nummernTeile(i.invoiceNumber, schemata);
     if (!m) continue;
-    const eintrag = nachJahr.get(m[2]) ?? { vorsatz: m[1], nummern: [] };
-    eintrag.nummern.push(Number(m[3]));
-    nachJahr.set(m[2], eintrag);
+    const kreis = m.jahr ?? '';
+    const eintrag = nachJahr.get(kreis) ?? { vorsatz: m.vorsatz, nummern: [] };
+    eintrag.nummern.push(m.lfd);
+    nachJahr.set(kreis, eintrag);
   }
 
   /*
@@ -392,10 +399,10 @@ export function findeLuecken(invoices: Pick<Invoice, 'invoiceNumber'>[], nummern
     Zeitraum fehlt; ältere Lücken hat der Export ihres Zeitraums gemeldet.
   */
   for (const n of nummernVorher) {
-    const m = /^(.*?)(\d{4})-(\d+)$/.exec(n.trim());
-    const eintrag = m ? nachJahr.get(m[2]) : undefined;
+    const m = nummernTeile(n, schemata);
+    const eintrag = m ? nachJahr.get(m.jahr ?? '') : undefined;
     if (!m || !eintrag) continue;
-    const lfd = Number(m[3]);
+    const { lfd } = m;
     const kleinste = Math.min(...eintrag.nummern);
     if (lfd >= kleinste) continue;
     if (eintrag.anker === undefined || lfd > eintrag.anker) eintrag.anker = lfd;
@@ -408,7 +415,7 @@ export function findeLuecken(invoices: Pick<Invoice, 'invoiceNumber'>[], nummern
   for (const [jahr, { vorsatz, nummern }] of nachJahr) {
     const sortiert = [...new Set(nummern)].sort((a, b) => a - b);
     const da = new Set(sortiert);
-    const name = (n: number) => `${vorsatz}${jahr}-${String(n).padStart(4, '0')}`;
+    const name = (n: number) => `${vorsatz}${jahr && `${jahr}-`}${String(n).padStart(4, '0')}`;
     /*
       ALS BEREICH, NICHT ALS LISTE (Launch-Check, M15): 498 Nummern einzeln
       aufgezählt sind keine Auskunft mehr, „RE-2026-1002 bis RE-2026-1499"

@@ -3,7 +3,7 @@ import { downloadCsv } from '@/features/accounting/export';
 import type { WithId } from '@/lib/db/core';
 import type { SchlussOhneAbzug } from '@/lib/db/invoices';
 import type { Buchungskonto } from '@/lib/db/konten';
-import type { CurrentUser, Customer, Invoice, Zahlungseingang } from '@/types';
+import type { CurrentUser, Customer, Invoice, Nummernschema, Zahlungseingang } from '@/types';
 import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import InfoHint from '@/components/InfoHint';
@@ -20,6 +20,7 @@ export interface ExportErgebnisProps {
   exportZeilen: WithId<Invoice>[];
   exportZahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
   exportVorher: string[];
+  nummernschema?: Nummernschema[];
   exportVorArten: ReadonlyMap<string, Abgezogene>;
   ohneAbzug: SchlussOhneAbzug[];
   konten: Buchungskonto[];
@@ -49,10 +50,10 @@ function DateiZeile({ name, datei, gesperrt, onLaden, zusatz }: {
  * Holen — beim Öffnen der Rechnungen braucht das niemand (Paket 24).
  */
 export default function ExportErgebnis({
-  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
+  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, nummernschema, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
 }: ExportErgebnisProps) {
   const toast = useToast();
-  const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher);
+  const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher, nummernschema);
   return (
     <>
       {/* Drei Kennwerte statt einer Punktzeile (D3-P5) — verglichen wird mit dem, was die Kanzlei meldet. */}

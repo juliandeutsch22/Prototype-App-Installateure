@@ -159,7 +159,7 @@ import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
 import { Messlatte } from '@/components/Lotwege';
-import { praefixeVon } from '@/lib/praefixe';
+import { praefixeVon, schemaIm } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
 import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -1588,12 +1588,12 @@ export default function InvoicesView() {
   useEffect(() => {
     if (!preview || !suggestedNumber) return;
     if (invoiceNumber.trim() !== suggestedNumber) return; // von Hand gesetzt
-    const aktuell = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const aktuell = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     if (aktuell !== suggestedNumber) {
       setSuggestedNumber(aktuell);
       setInvoiceNumber(aktuell);
     }
-  }, [invoices, preview, suggestedNumber, invoiceNumber, vorsaetze.rechnung]);
+  }, [invoices, preview, suggestedNumber, invoiceNumber, vorsaetze.rechnung, company?.nummernschema]);
 
   /** Der Rabatt in der Form, in der er gespeichert und gedruckt wird. */
   /**
@@ -2231,7 +2231,7 @@ export default function InvoicesView() {
       .filter((r) => r.projectNumber === projectNumber && r.bestellnummer?.trim())
       .sort((x, y) => (y.invoiceDate ?? '').localeCompare(x.invoiceDate ?? ''))[0];
     setBestellnummer(letzte?.bestellnummer?.trim() ?? '');
-    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     setSuggestedNumber(vorschlag);
     setInvoiceNumber(vorschlag);
   }
@@ -2333,7 +2333,7 @@ export default function InvoicesView() {
       setAbzugsfaehig([]);
       setAbzugFehler(true);
     }
-    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     setSuggestedNumber(vorschlag);
     setInvoiceNumber(vorschlag);
   }
@@ -3381,7 +3381,9 @@ export default function InvoicesView() {
         import('./exportDateien'),
         listInvoicesInRange(user.companyId, exportVon, exportBis),
         schlussrechnungenOhneAbzug(),
-        rechnungsnummernVorZeitraum(user.companyId, exportVon),
+        rechnungsnummernVorZeitraum(
+          user.companyId, exportVon, schemaIm(company?.nummernschema, Number(exportVon.slice(0, 4))).durchlaufend,
+        ),
       ]);
       /*
         DIE KUNDEN DIESER RECHNUNGEN, bevor das Ausgangsbuch steht: die UID
@@ -5864,6 +5866,7 @@ export default function InvoicesView() {
           exportZahlungen={exportZahlungen}
           setExportZahlungen={setExportZahlungen}
           exportVorher={exportVorher}
+          nummernschema={company?.nummernschema}
           exportVorArten={exportVorArten}
           ohneAbzug={ohneAbzug}
           konten={konten}

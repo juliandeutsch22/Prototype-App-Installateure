@@ -123,8 +123,8 @@ export function listInvoicesForCustomer(companyId: string, customerId: string): 
 }
 
 /** Die Nummern desselben Jahres vor einem Zeitraum — für die Lückenprüfung (G8). */
-export function rechnungsnummernVorZeitraum(companyId: string, von: string): Promise<string[]> {
-  return pg.rechnungsnummernVorZeitraum(companyId, von);
+export function rechnungsnummernVorZeitraum(companyId: string, von: string, durchlaufend = false): Promise<string[]> {
+  return pg.rechnungsnummernVorZeitraum(companyId, von, durchlaufend);
 }
 
 /**

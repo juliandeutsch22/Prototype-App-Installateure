@@ -148,3 +148,27 @@ Aufbau der Datei ist ein eigenes Thema.
 **Leistungsbudget.** Die Ansicht lag mit den neuen Feldern bei 135,7 KB. Was „Zeitraum zusammenstellen“ zeigt
 (`ExportErgebnis.tsx`), kommt jetzt mit den Dateien des Exports in deren vorhandenem Baustein: 119,8 KB. Gesamt
 260 von 260 Bausteinen — ein weiterer eigener Baustein ginge nur, wenn ein anderer wegfällt.
+
+## G-12 mit N-G-3 — Zählung der Rechnungsnummern je Betrieb
+
+**Gebaut.** `companies.nummernschema` (`20261227060000_nummernschema.sql`) hält je Jahr „ab“ die erste Nummer und
+„durchlaufend“; leer heißt wie bisher. `app.rechnungskreis` sagt Kreis und Beginn, `app.rechnungsnummer_text` baut die
+Form, der durchlaufende Kreis zählt mit Jahr 0 und ohne Jahr in der Nummer. App: `schemaIm` und `nummernTeile`
+(`src/lib/praefixe.ts`) für Vorschlag, Lückenprüfung (auch Belegarchiv) und Kontoauszug. Einstellung: Karte
+„Zählung der Rechnungsnummern“.
+
+**Anders als im Papier: geplant statt gesperrt.** Das Papier ließ nur am Jahreswechsel umstellen — also am
+1. Jänner vor der ersten Rechnung. Jetzt legt die Datenbank fest, ab wann es gilt: heuer, solange heuer nichts
+ausgestellt ist, sonst ab dem nächsten 1. Jänner. Umstellen und Nummer ziehen warten aufeinander.
+
+**N-G-3.** Die Abweisung nennt die Nummer, die gezogen wird. Wer genau diese wünscht, bekommt sie jetzt auch am
+Anfang eines Kreises. Fünfstellige Nummern standen in der Meldung als „####“ — mit berichtigt.
+
+**Ältere App-Fassung.** Sie schlägt im neuen Schema noch die alte Form vor; die Rechnung trägt die Nummer der
+Datenbank.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `nummernschema` (Probecontainer; Jahreswechsel, Rechte, gleichzeitig) | 11 grün | `naechste_nummer_kern` in alter Fassung: 6 rot |
+| sechs Dateien rund um Nummer und Rechnung (Probecontainer) | 44 grün | bleibt gleich |
+| `kontoauszugAbgleich`, `buchhaltungExport`, `invoiceNumbers`, `SettingsView` | grün | Einstellung in der App übergangen: 8 rot |

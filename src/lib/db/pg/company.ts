@@ -89,6 +89,16 @@ export async function naechsteNummernImJahr(): Promise<NaechsteNummernImJahr> {
   };
 }
 
+/**
+ * Das Schema der Rechnungsnummern umstellen (G-12). Antwort: das Jahr, ab dem
+ * es gilt — heuer nur, solange heuer noch keine Rechnung steht.
+ */
+export async function nummernschemaSetzen(beginn: number, durchlaufend: boolean): Promise<number> {
+  const { data, error } = await derClient().rpc('nummernschema_setzen', { p_beginn: beginn, p_durchlaufend: durchlaufend });
+  if (error) throw new Error(error.message);
+  return Number(data);
+}
+
 /** Die Schlüssel in `rates`, die die Buchhaltung pflegt (Testbericht H10). */
 export type Rechnungsvorgaben = Partial<
   Pick<

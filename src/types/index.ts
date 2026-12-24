@@ -42,6 +42,13 @@ export const ROLES: Role[] = [
 /** Quelle eines Eintrags: manuell erfasst oder per KI-Sprachextraktion. */
 export type EntrySource = 'manual' | 'voice';
 
+/** Ein Schema der Rechnungsnummer: ab welchem Jahr, mit welcher ersten Nummer, je Jahr oder durchlaufend. */
+export interface Nummernschema {
+  ab: number;
+  beginn: number;
+  durchlaufend: boolean;
+}
+
 /** companies/{companyId} — Mandanten-Stammdaten + Branding + Rechnungskopf. */
 export interface Company {
   id: string;
@@ -107,6 +114,12 @@ export interface Company {
   praefixAngebot?: string;
   praefixBaustelle?: string;
   praefixKennzeichen?: string;
+  /**
+   * Schema der Rechnungsnummer ab einem Jahr (G-12); leer oder nicht da heißt
+   * wie immer: jedes Jahr ab 1001. Geschrieben nur über
+   * `nummernschemaSetzen` — die Datenbank legt fest, ab wann es gilt.
+   */
+  nummernschema?: Nummernschema[];
 
   /** Stundensätze und Zuschläge, gepflegt von der Geschäftsführung. */
   rates?: InvoiceRates;

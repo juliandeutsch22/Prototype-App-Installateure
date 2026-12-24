@@ -45,6 +45,11 @@ export function naechsteNummernImJahr(): Promise<pg.NaechsteNummernImJahr> {
   return pg.naechsteNummernImJahr();
 }
 
+/** Schema der Rechnungsnummern umstellen (G-12); Antwort ist das Jahr, ab dem es gilt. */
+export function nummernschemaSetzen(beginn: number, durchlaufend: boolean): Promise<number> {
+  return pg.nummernschemaSetzen(beginn, durchlaufend);
+}
+
 export type { Rechnungsvorgaben } from './pg/company';
 
 /** Nur die Rechnungsvorgaben speichern — darf auch die Buchhaltung (Testbericht H10). */

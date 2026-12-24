@@ -1,4 +1,4 @@
-import type { Company, Customer, Invoice, Mahnung, Quote, WorkSheet } from '@/types';
+import type { Company, Customer, Invoice, Mahnung, Nummernschema, Quote, WorkSheet } from '@/types';
 import type { GemahnteRechnung } from '@/lib/db/invoices';
 import { csvZelle } from '@/lib/csvZelle';
 // Über den gemeinsamen Baustein des Exports: einzeln geholt, würde daraus ein weiterer (Grenze 260 je Bau).
@@ -124,6 +124,8 @@ export async function belegArchiv(o: {
   mahnungen?: Mahnung[];
   /** Die Rechnungsnummern desselben Jahres vor dem Zeitraum — für die Lückenprüfung (G8). */
   nummernVorher?: string[];
+  /** Das Nummernschema des Betriebs (G-12). */
+  nummernschema?: readonly Nummernschema[];
   /** Für die Anzeige „120 von 800“ — die Erzeugung dauert bei vielen Belegen. */
   fortschritt?: (fertig: number, gesamt: number) => void;
   /**
@@ -327,7 +329,7 @@ export async function belegArchiv(o: {
     }
   }
 
-  const journal = buildInvoiceCsv(o.rechnungen, o.kunden, von, bis, o.nummernVorher ?? []);
+  const journal = buildInvoiceCsv(o.rechnungen, o.kunden, von, bis, o.nummernVorher ?? [], o.nummernschema);
   if (journal.luecken.length) {
     hinweise.unshift(`Fehlende Nummern im Nummernkreis: ${journal.luecken.join(', ')}.`);
   }
