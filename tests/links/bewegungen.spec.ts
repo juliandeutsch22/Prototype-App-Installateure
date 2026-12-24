@@ -208,6 +208,13 @@ test.describe('B2 Zeile verschwindet', () => {
         };
         requestAnimationFrame(bild);
       });
+      /*
+        DASS DAS ABBILD GEHT, nicht wann (24.12.2026): sein Ende meldet der
+        Browser mit einem Bild, und unter Last kam das in WebKit erst nach den
+        400 ms. Bliebe es wirklich stehen, ist es nach 5 s noch da.
+      */
+      const ende = performance.now() + 5000;
+      while (ul.querySelector('[data-geist]') && performance.now() < ende) await new Promise((r) => setTimeout(r, 50));
       const geist = ul.querySelector('[data-geist]');
       return { hoehe, vorher, bilder, geistAmEnde: !!geist, endeOben: inListe() };
     });
