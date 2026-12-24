@@ -11,7 +11,7 @@
  * Gegenprobe: mit dem Stand davor (`composite`, ohne `noEmit`) schreibt es
  * `vite.config.js` — rot.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -24,6 +24,9 @@ function programmAus(datei: string) {
   const konfig = ts.parseJsonConfigFileContent(gelesen.config, ts.sys, wurzel, undefined, join(wurzel, datei));
   return { konfig, programm: ts.createProgram({ rootNames: konfig.fileNames, options: konfig.options }) };
 }
+
+// Lässt die ganze Typprüfung laufen: auf einem vollen Rechner mehr als die üblichen 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('Typprüfung der Vite-Konfiguration', () => {
   it('legt keine Datei ab — schon gar keine vite.config.js', () => {
