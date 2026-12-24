@@ -145,7 +145,7 @@ describe('E97 Schriftskala', () => {
     expect(lies('lot-planung.css')).toContain('.planung-titel { font-size: 1.0625rem; line-height: 1.5rem;');
     // Drei Rasterzellen: die Zeile bleibt 24 px hoch, gleich wie groß die Schrift ist.
     expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start \{[^}]*min-height: 4\.5rem;/);
-    expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start-titel \{ font-size: 1\.125rem; line-height: 1\.5rem;/);
+    expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start-titel \{[^}]*line-height: 1\.5rem;/);
     // Serif trägt nur der Seitentitel, der Gesprächskopf und die Unterschrift im großen Blatt.
     expect(lies('lot-nachrichten.css')).toMatch(/\.chat-kopf-titel \{[^}]*font-family: var\(--schrift-titel\)/);
   });

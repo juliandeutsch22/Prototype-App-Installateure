@@ -8,7 +8,7 @@ import type { InputHTMLAttributes } from 'react';
  * DAS IPHONE IST DER GRUND FÜR DIE FEINE TEILUNG: `inputMode="numeric"` zeigt
  * dort nur Ziffern — kein Komma, kein Minus, kein Doppelpunkt —, `decimal`
  * Ziffern und Komma, aber auch kein Minus. Ein Feld mit der falschen Art lässt
- * sich dort nicht ausfüllen. Deshalb nie aus `type="number"` ableiten, sondern
+ * sich dort nicht ausfüllen. Deshalb nie aus dem Feldtyp `number` ableiten, sondern
  * nach dem, was wirklich hineinkommt.
  *
  * Für E-Mail und Telefon genügt der Feldtyp (`type="email"`, `type="tel"`).
