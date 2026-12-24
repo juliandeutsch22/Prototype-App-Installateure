@@ -68,6 +68,9 @@ describe('Gewicht der Verweise', () => {
     expect(i).toMatch(/\.link,\s*\.link-weiter,\s*\.link-hinweis,\s*\.link-hinweis-weiter \{\s*font-weight: var\(--gewicht-titel\);/);
     expect(i).toMatch(/\.link-still \{[^}]*font-weight: var\(--gewicht-titel\);/);
     expect(i).toMatch(/\.link-kontakt \{[^}]*font-weight: 400;/);
+    // „und 5 weitere →“ der Startseite: weiterführend wie überall — vorher hob die Seite das Gewicht auf 400 auf.
+    expect(i).toMatch(/\.start-weiter \{[^}]*font-weight: var\(--gewicht-titel\);/);
+    expect(css('src/styles/lot-start.css')).not.toMatch(/\.start-weiter \{[^}]*font-weight/);
   });
   it('keine Stelle setzt das Gewicht eines Verweises selbst', () => {
     const treffer = quelldateien().flatMap((d) => [...d.text.matchAll(/className="([^"]*)"/g)].map((m) => m[1]).filter((k) => /(^|\s)link(-weiter|-still|-kontakt|-hinweis)?(\s|$)/.test(k) && /\bfont-(normal|medium|semibold|bold)\b/.test(k)).map((k) => `${d.pfad}: ${k}`));
