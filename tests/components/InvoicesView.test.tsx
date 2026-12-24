@@ -4154,6 +4154,19 @@ describe('Pauschalbaustelle', () => {
     expect(screen.queryByDisplayValue(/Facharbeiter/)).toBeNull();
   });
 
+  it.each(['Pauschal', 'Einheitspreis'] as const)('%s schon verrechnet: der Hinweis nennt nur Wege, die es gibt', async (art) => {
+    PROJEKT.billingMode = art;
+    angebote = [ANGEBOT];
+    derBaustelle = [{ id: 'r1', invoiceNumber: 'RE-2026-1002', projectNumber: '2026-042', paymentStatus: 'Offen' } as Invoice & { id: string }];
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    const satz = await screen.findByText(/ist mit RE-2026-1002 bereits verrechnet/);
+    expect(satz).toHaveTextContent('wer die Baustelle in der Akte auf „Regie“ stellt — oder RE-2026-1002 stornieren und neu ausstellen.');
+    expect(satz).not.toHaveTextContent('nach Vereinbarung');
+  });
+
   it('bietet die Pauschale nicht ein zweites Mal an', async () => {
     PROJEKT.billingMode = 'Pauschal';
     angebote = [ANGEBOT];

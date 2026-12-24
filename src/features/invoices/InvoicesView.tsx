@@ -1982,9 +1982,11 @@ export default function InvoicesView() {
         if (schon) {
           setPreview(null);
           setHinweis(
-            einheitspreis
-              ? `Einheitspreisbaustelle: die Leistung ist mit ${schon} bereits verrechnet. Ein weiteres Aufmaß geht als eigene Rechnung nach Vereinbarung — oder wer die Baustelle in der Akte auf „Regie“ stellt.`
-              : `Pauschalbaustelle: die Pauschale ist mit ${schon} bereits verrechnet. Stunden und Material danach sind darin enthalten. Mehrarbeit außerhalb des Angebots verrechnet, wer die Baustelle in der Akte auf „Regie“ stellt — oder als eigene Rechnung nach Vereinbarung.`,
+            // Derselbe Weg, den die Datenbank beim Ausstellen nennt: „eigene Rechnung nach Vereinbarung“ gab es nicht (Dezember 2026).
+            (einheitspreis
+              ? `Einheitspreisbaustelle: die Leistung ist mit ${schon} bereits verrechnet.`
+              : `Pauschalbaustelle: die Pauschale ist mit ${schon} bereits verrechnet. Stunden und Material danach sind darin enthalten.`)
+            + ` Mehrarbeit außerhalb des Angebots verrechnet, wer die Baustelle in der Akte auf „Regie“ stellt — oder ${schon} stornieren und neu ausstellen.`,
           );
           return;
         }
