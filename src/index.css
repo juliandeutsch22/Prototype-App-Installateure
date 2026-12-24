@@ -1280,6 +1280,8 @@ textarea {
   .zeile-gestapelt > .zeile-text { grid-area: text; }
   .zeile-gestapelt > .zeile-stand { grid-area: stand; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
   .zeile-gestapelt > .zeile-aktionen { grid-area: aktionen; position: relative; z-index: 1; display: flex; align-items: center; gap: 0.75rem; margin-block: -0.625rem; }
+  /* Steht rechts nur der Pfeil, zeigt er auf die ganze Zeile: mittig, wie überall sonst. Ein ⋯ bleibt oben beim Titel. */
+  .zeile-gestapelt > .zeile-aktionen:not(:has(> :not(.zeile-pfeil))) { align-self: center; margin-block: 0; }
   .zeile-gestapelt .zeile-stand .zeile-wert { text-align: left; }
   @media (min-width: 1200px) {
     .zeile-gestapelt { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'text stand aktionen'; align-items: center; }

@@ -42,7 +42,7 @@ export default function StartKarte({
             <span className="abschnitt-linie" aria-hidden="true" />
           </h2>
           {verweis && !verweisUnten && (
-            <Link to={verweis.to} className="link-weiter inline-flex min-h-touch items-center text-meta">
+            <Link to={verweis.to} className="link-weiter inline-flex min-h-touch shrink-0 items-center whitespace-nowrap text-meta">
               {verweis.text}
             </Link>
           )}

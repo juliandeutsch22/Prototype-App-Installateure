@@ -45,7 +45,7 @@
   @media (min-width: 760px) and (max-width: 1199px) {
     .mo-kopf, .mo-kopf-we, .mo-kopf-heute, .mo-kopf-gewaehlt { font-size: var(--groesse-klein); line-height: 1rem; }
   }
-  .mo-kopf-we { background: var(--bg); color: var(--text-muted); }
+  .mo-kopf-we { background: var(--surface-2); color: var(--text-muted); }
   /*
     HEUTE IST DIE SPALTE (E77) — seit V10 (13.11.2026) wie in der Woche: der
     Kopf dunkel in der Fläche des Arbeitstags, die Spalte darunter warm
@@ -93,8 +93,9 @@
   }
 
   /* Hintergrund: je Tag eine Schaltfläche über die ganze Zeilenhöhe — auch an freien Tagen. */
-  .mo-hg, .mo-hg-we, .mo-hg-heute, .mo-hg-gewaehlt { min-width: 0; min-height: 2.125rem; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--bg); background: var(--surface); cursor: pointer; }
-  .mo-hg-we { background: var(--bg); }
+  .mo-hg, .mo-hg-we, .mo-hg-heute, .mo-hg-gewaehlt { min-width: 0; min-height: 2.125rem; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+  /* Eine Stufe tiefer als das Blatt: der Grund der Seite ist seit E95 selbst weiß, Wochenende und Feiertag waren hell nicht mehr zu sehen. */
+  .mo-hg-we { background: var(--surface-2); }
   /*
     HEUTE: DIE GANZE SPALTE WARM VERTIEFT (E77, V10). Ohne Rahmen um die
     einzelnen Zellen — die brachen am 20.10.2026 an jeder Zeilengrenze ab.
@@ -127,6 +128,8 @@
   .mo-balken-konflikt { background: var(--surface); color: var(--warning); font-weight: var(--gewicht-titel); box-shadow: inset 0 0 0 1px var(--border-strong); }
   .mo-balken-konflikt-gewaehlt { background: var(--petrol); color: var(--auf-petrol); font-weight: var(--gewicht-titel); box-shadow: var(--shadow-insel); }
   .mo-balken-konflikt > svg, .mo-balken-konflikt-gewaehlt > svg { display: inline; vertical-align: -1px; margin-right: 0.25rem; }
+  :is(.mo-balken-konflikt, .mo-balken-konflikt-gewaehlt)[data-nur-zeichen] { display: grid; place-items: center; padding: 0; }
+  [data-nur-zeichen] > svg { margin: 0; }
   /* Abwesend: schraffiert, ohne Urteil — Fläche, Rahmen und Farbe aus `.schraffur` (Planlinie, B11); gewählt mit feinem Ring. */
   .mo-balken-weg-gewaehlt { box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--petrol); }
 

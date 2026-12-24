@@ -129,7 +129,9 @@ export function ausrichten(flaeche: HTMLElement, neu = false): void {
   const inhalt = flaeche.querySelector<HTMLElement>('.inhalt');
   if (!inhalt) return;
   const stil = getComputedStyle(inhalt);
-  const innen = inhalt.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+  // Der eigene Versatz (unten) macht die Spalte schmäler — für die Messung zählt er wieder dazu.
+  const versatzAlt = Number(flaeche.dataset.taktVersatz ?? 0);
+  const innen = inhalt.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight) + versatzAlt;
   /*
     AM HANDY DIE GANZE SPALTE (14.11.2026). Auf ganze Zellen gerundet stand
     ein Blatt bei 390 px links 16 px, rechts 38 px vom Rand — neben den
@@ -139,6 +141,28 @@ export function ausrichten(flaeche: HTMLElement, neu = false): void {
   */
   const handy = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 759px)').matches;
   const spalte = handy ? Math.max(ZELLE, Math.round(innen)) : taktBreite(innen);
+  /*
+    AM TABLET GLEICH VIEL RAND LINKS UND RECHTS (V11, 24.12.2026). Was beim
+    Runden auf ganze Zellen übrig blieb, lag allein rechts: bei 834 px 24 px
+    links, 46 rechts — die Seite saß schief. Jetzt teilt sich der Rest auf,
+    und das Raster rückt mit, damit die Kanten auf den Linien bleiben. Nur
+    wo die Spalte die Fläche füllt: am breiten Schirm steht sie ohnehin links.
+  */
+  const fuellt = Math.round(inhalt.clientWidth + versatzAlt) >= Math.round(flaeche.clientWidth);
+  const versatz = !handy && fuellt ? Math.max(0, Math.floor((innen - spalte) / 2)) : 0;
+  if (versatz !== versatzAlt || (neu && versatz)) {
+    // Erst den eigenen Wert heraus: der Grundwert des Stylesheets kann sich mit der Breite geändert haben.
+    if (versatzAlt) flaeche.style.backgroundPosition = '';
+    if (versatz) {
+      const [x = 0, y = 0] = getComputedStyle(flaeche).backgroundPosition.split(' ').map((w) => parseFloat(w) || 0);
+      flaeche.style.backgroundPosition = `${x + versatz}px ${y}px`;
+      flaeche.style.setProperty('--takt-versatz', `${versatz}px`);
+      flaeche.dataset.taktVersatz = String(versatz);
+    } else {
+      flaeche.style.removeProperty('--takt-versatz');
+      delete flaeche.dataset.taktVersatz;
+    }
+  }
   const breite = `${spalte}px`;
   if (inhalt.style.getPropertyValue('--takt-breite') !== breite) inhalt.style.setProperty('--takt-breite', breite);
   /*

@@ -45,21 +45,13 @@
     AM HANDY ÜBER DIE VOLLE BREITE (Auftrag 25.10.2026): „Woche · Monat ·
     Tag“ stand als halbe Leiste unter dem Zeitraum und sah abgeschnitten
     aus. Ganz breit ist jeder Reiter ein Drittel — gut zu treffen.
+    Er steht über dem Zeitraum (V11): in „Tag“ gibt es darüber keinen, und
+    die Leiste sprang beim Wechsel unter dem Finger weg.
   */
   @media (max-width: 759px) {
-    .planung-wahl { width: 100%; }
+    .planung-wahl { order: -1; width: 100%; }
     .planung-zeit { flex: 1; }
   }
-  /*
-    DIE ZEITSPANNE ALS EIN UMRANDETES STÜCK (V11, zweite Runde), die Sicht
-    daneben als Reiter — zwei Fragen, zwei Gestalten. Die Markierung bleibt
-    die Unterlinie, damit sie beim Wechsel weiter gleitet (`unterlinie.ts`).
-  */
-  .planung-zeit > .segment { gap: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
-  .planung-zeit > .segment > * { padding: 0 1.125rem; }
-  .planung-zeit > .segment > * + * { border-left: 1px solid var(--border); }
-  .planung-zeit > .segment > .segment-an { background: var(--auswahl); }
-  .planung-zeit > .segment > :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
   /*
     GRUPPENKOPF IM RASTER (Einstufung) — einklappbar. Seit der Planlinie

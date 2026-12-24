@@ -145,7 +145,8 @@ export default function HeuteLeitung({
                 {/* Eine eigene Zeile mit Kopf braucht sie nur neben den Abwesenden. */}
                 {weg && (
                   <h3 className="start-abschnitt">
-                    <span className="achskreis">{imEinsatz.length}</span> <span>Im Einsatz</span>
+                    {/* Personen, wie im Kopf der Karte — hier stand die Zahl der Baustellen, und „4“ oben widersprach „2“ darunter. */}
+                    <span className="achskreis">{plan.length}</span> <span>Im Einsatz</span>
                     <span className="abschnitt-linie" aria-hidden="true" />
                   </h3>
                 )}

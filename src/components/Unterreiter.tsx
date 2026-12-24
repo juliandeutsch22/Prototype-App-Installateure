@@ -28,6 +28,7 @@ export default function Unterreiter({
   basis,
   elemente,
   ohneLeiste = false,
+  nachbarn,
 }: {
   /** Der Reiterpfad, z. B. `/material`. */
   basis: string;
@@ -40,6 +41,12 @@ export default function Unterreiter({
    * Titel. Routen, Rechte und die Weiterleitung bleiben dieselben.
    */
   ohneLeiste?: boolean;
+  /**
+   * Bei vielen Unterseiten nur die der eigenen Gruppe zeigen (Einstellungen,
+   * V11): `Übersicht` führt zu allen anderen. Gilt nur für Rollen, die die
+   * Übersicht haben — sonst fehlte der Weg.
+   */
+  nachbarn?: (aktiv: string, pfad: string) => boolean;
 }) {
   const { user, company } = useAuth();
   const sichtbar = user
@@ -93,6 +100,7 @@ export default function Unterreiter({
     Schreibtisch in zwei Zeilen.
   */
   const aufUebersicht = ort.pathname.replace(/\/$/, '') === `${basis}/uebersicht`;
+  const inLeiste = nachbarn && sichtbar.some((s) => s.pfad === 'uebersicht') ? sichtbar.filter((s) => nachbarn(aktiv, s.pfad)) : sichtbar;
   const reiter = sichtbar.length > 1 && !ohneLeiste && !aufUebersicht ? (
         <nav
           ref={leiste}
@@ -121,7 +129,7 @@ export default function Unterreiter({
           className="reiterleiste reiterleiste-umbruch flex gap-x-6 overflow-x-auto shadow-[inset_0_-1px_0_0_var(--border)] lg:flex-wrap lg:overflow-visible lg:shadow-none"
           aria-label="Bereiche"
         >
-          {sichtbar.map((s) => (
+          {inLeiste.map((s) => (
             <NavLink
               key={s.pfad}
               to={`${basis}/${s.pfad}`}

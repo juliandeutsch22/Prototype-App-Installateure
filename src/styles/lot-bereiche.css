@@ -43,6 +43,11 @@
   .unten-plus { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 3.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
   .unten-plus-flaeche { display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: var(--radius-lg); background: var(--brand); color: var(--brand-fg); transition: transform var(--motion-press) var(--ease-response); }
   .unten-plus:active > .unten-plus-flaeche { transform: scale(0.94); }
+  /* Ein gefülltes Plus genügt: das der Insel legt alles an, das der Seite daneben ist Kontur — zwei gleiche mit verschiedener Wirkung verwechselt man. */
+  @media (max-width: 759px) {
+    .huelle:has(.unten-plus) .daumen[data-symbol] > .bg-brand { background: var(--surface); border: 1px solid var(--border-strong); }
+    .huelle:has(.unten-plus) .daumen-symbol { color: var(--accent-deep); }
+  }
 
   .schnellwahl-titel { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; color: var(--ink-deep); }
   .schnellwahl-fuer { margin: 0.125rem 0 0.5rem; color: var(--text-muted); font-size: var(--groesse-inhalt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

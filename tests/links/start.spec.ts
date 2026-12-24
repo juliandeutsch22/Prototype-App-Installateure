@@ -55,7 +55,7 @@ test('„und N weitere“: der Verweis trägt das „›“, der Knopf zum Aufkl
   const enden = await page.locator('.start-weiter').evaluateAll((alle) => alle.map((e) => ({ art: e.tagName, text: e.textContent, zeichen: getComputedStyle(e, '::after').content })));
   expect(enden.map((e) => e.art)).toContain('BUTTON');
   for (const e of enden) {
-    expect(e.text).toMatch(/^und \d+ weitere$/);
+    expect(e.text).toMatch(/^(und \d+ weitere|\d+ weitere, die warten können)$/);
     expect(e.zeichen, e.art).toBe(e.art === 'A' ? '"\u00a0›"' : 'none');
   }
   await oeffnen(page, 390, 'Mitarbeiter');

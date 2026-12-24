@@ -123,6 +123,30 @@ describe('ausrichten', () => {
     expect(inhalt.style.getPropertyValue('--takt-auslauf')).toBe('-38px');
   });
 
+  it('am Tablet teilt sich der Rest der Zelle auf beide Ränder auf, das Raster rückt mit — auch beim zweiten Lauf', () => {
+    // Gegenprobe: ohne Versatz blieben links 24 und rechts 46 px (834 px Schirm, 92 px Leiste).
+    const { flaeche, inhalt } = seite({ oben: 264, hoehe: 96 });
+    Object.defineProperty(flaeche, 'clientWidth', { value: 742, configurable: true });
+    Object.defineProperty(inhalt, 'clientWidth', { get: () => 742 - Number(flaeche.dataset.taktVersatz ?? 0), configurable: true });
+    inhalt.style.paddingLeft = '24px';
+    inhalt.style.paddingRight = '24px';
+    for (let i = 0; i < 2; i += 1) {
+      ausrichten(flaeche);
+      expect(inhalt.style.getPropertyValue('--takt-breite')).toBe('672px');
+      expect(flaeche.style.getPropertyValue('--takt-versatz')).toBe('11px');
+      expect(inhalt.style.getPropertyValue('--takt-auslauf')).toBe('-35px');
+      expect(flaeche.style.backgroundPosition).toBe('51px 24px');
+    }
+  });
+
+  it('am breiten Schirm, wo die Spalte links steht, gibt es keinen Versatz', () => {
+    const { flaeche, inhalt } = seite({ oben: 264, hoehe: 96 });
+    Object.defineProperty(flaeche, 'clientWidth', { value: 1688, configurable: true });
+    Object.defineProperty(inhalt, 'clientWidth', { value: 1240, configurable: true });
+    ausrichten(flaeche);
+    expect(flaeche.style.getPropertyValue('--takt-versatz')).toBe('');
+  });
+
   it('am Handy reicht die Spalte gleichmäßig an beide Ränder — gerundet wird erst ab dem Tablet', () => {
     // Gegenprobe: auf ganze Zellen gerundet stand ein Blatt bei 390 px rechts 38 px statt 16 px vom Rand.
     const { flaeche, inhalt } = seite({ oben: 264, hoehe: 96 });

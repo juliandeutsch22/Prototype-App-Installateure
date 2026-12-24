@@ -77,7 +77,7 @@ import { AntragArt, AntragKnoepfe, AntragMass, AntragStand, AntragWert, AntragZe
 import BetriebsurlaubReiter from './BetriebsurlaubReiter';
 import { UrlaubsantragFenster } from './AntragFenster';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useReiterImBild } from '@/components/reiterImBild';
+import { Segmente } from '@/components/LotBausteine';
 import UrlaubMonat from './UrlaubMonat';
 import KuerzenDialog from './UrlaubKuerzen';
 import { GENEHMIGT_GRENZE, gleichzeitigMit, zeitspanne } from './urlaubMonat';
@@ -222,8 +222,6 @@ export default function VacationsView() {
   */
   const [adresse] = useSearchParams();
   const zuDenOffenen = useRef(adresse.get('reiter') === 'antraege');
-  // Am Telefon läuft die Reiterleiste seitlich: der gewählte Reiter bleibt im Bild.
-  const reiterleiste = useReiterImBild<HTMLDivElement>(reiter);
 
   /*
     DER LETZTE STAND (Stufe 3, `lib/zwischenspeicher.ts`): beim zweiten
@@ -785,15 +783,16 @@ export default function VacationsView() {
     seiner eigenen Hauptaktion.
   */
   const [freiZuEntscheiden, setFreiZuEntscheiden] = useState<number | null>(null);
-  const zuEntscheiden = wartet && ((buero && (freiZuEntscheiden ?? offeneFrei) > 0)
-    || (darfEntscheiden && offene.some((v) => v.userId !== user?.uid || !andereEntscheiden)));
+  const freiZahl = buero ? (freiZuEntscheiden ?? offeneFrei) : 0;
+  const entscheidbar = darfEntscheiden ? offene.filter((v) => v.userId !== user?.uid || !andereEntscheiden) : [];
+  const zuEntscheiden = wartet && (freiZahl > 0 || entscheidbar.length > 0);
   const leise = zuEntscheiden && !amHandy;
   /*
-    EINER IST GEFÜLLT, DER NÄCHSTE (V11): bei drei wartenden Anträgen riefen
-    drei gefüllte Knöpfe gleich laut. Entschieden wird von oben nach unten —
-    ist der erste weg, rückt der gefüllte nach.
+    GEFÜLLT NUR, WENN GENAU EINER WARTET (V11): drei gefüllte Knöpfe riefen
+    gleich laut, und einer gefüllt unter drei gleichen Zeilen sah aus, als
+    wäre nur dieser Antrag dran. Gleiche Zeilen tragen gleiche Knöpfe.
   */
-  const naechsterAntrag = darfEntscheiden ? offene.find((v) => v.userId !== user?.uid || !andereEntscheiden)?.id : undefined;
+  const einzigerAntrag = entscheidbar.length === 1 && freiZahl === 0 ? entscheidbar[0].id : undefined;
   function nachEinreichen() {
     formularLeeren();
     setNeuOffen(false);
@@ -1201,9 +1200,7 @@ export default function VacationsView() {
                 ) : (
                   <>
                     <Button
-                      variant={v.id === naechsterAntrag ? 'primary' : 'secondary'}
-                      // Gleich breit, ob gefüllt oder nicht — sonst stünde die Zahl davor je Zeile 4 px versetzt.
-                      className="min-w-28"
+                      variant={v.id === einzigerAntrag ? 'primary' : 'secondary'}
                       loading={arbeitet === v.id}
                       onClick={() => entscheiden(v, 'Genehmigt')}
                     >
@@ -1411,23 +1408,8 @@ export default function VacationsView() {
         anderen sehen die Seite wie bisher, ohne Reiterleiste.
       */}
       {buero && (
-        <div ref={reiterleiste} className="reiterleiste flex gap-1 overflow-x-auto border-b border-line" role="tablist">
-          {REITER.map((r) => (
-            <button
-              key={r.key}
-              role="tab"
-              aria-selected={reiter === r.key}
-              onClick={() => setReiter(r.key)}
-              className={`flex min-h-touch shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-fliess transition sm:px-4 ${
-                reiter === r.key
-                  ? 'border-b-brand-fixed font-semibold text-ink-deep'
-                  : 'border-b-transparent font-normal text-ink-muted hover:text-ink'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        // Ein Umschalter, keine zweite Reiterleiste: über ihm stehen schon die Reiter des Bereichs.
+        <Segmente name="Ansicht" werte={REITER.map((r) => ({ wert: r.key, text: r.label }))} wert={reiter} onChange={setReiter} />
       )}
 
       {buero && reiter === 'krank' && <KrankenstaendeReiter companyId={user.companyId} meinName={user.name} planung={planung} />}
@@ -1476,7 +1458,7 @@ export default function VacationsView() {
         <div className="zeit-raster">
           <div id="wartende-antraege" className="zeit-spalte zeit-spalte-wartend">
             {darfEntscheiden && offene.length > 0 && offeneKarte}
-            {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} leise={!!naechsterAntrag} />}
+            {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} leise={entscheidbar.length > 0} />}
           </div>
           {darfEntscheiden && (
             <div className="zeit-spalte">

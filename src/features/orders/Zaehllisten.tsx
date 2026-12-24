@@ -6,7 +6,6 @@ import { inventurAnlegen, inventurListen, type InventurUmfang, type Zaehlliste }
 import Card from '@/components/Card';
 import Angaben from '@/components/Angaben';
 import { Messlatte } from '@/components/Lotwege';
-import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
@@ -30,6 +29,8 @@ export default function Zaehllisten({
   orte,
   mitOrten,
   warengruppen,
+  neuOffen,
+  onNeuOffen: setNeuOffen,
 }: {
   /** Alle Orte des Betriebs — leer, wenn „Lagerorte und Fahrzeuglager“ aus ist. */
   orte: readonly Lagerort[];
@@ -37,6 +38,9 @@ export default function Zaehllisten({
   mitOrten: boolean;
   /** Die Warengruppen der Lagerartikel — Vorschläge für den Filter. */
   warengruppen: readonly string[];
+  /** Das Fenster „Neue Zählliste“ — geöffnet von der Hauptaktion im Seitenkopf. */
+  neuOffen: boolean;
+  onNeuOffen: (offen: boolean) => void;
 }) {
   const navigate = useNavigate();
   const [listen, setListen] = useState<Zaehlliste[] | null>(null);
@@ -44,7 +48,6 @@ export default function Zaehllisten({
   const [versuch, setVersuch] = useState(0);
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — sie holt dann nach.
   useBeiAktualisieren(() => setVersuch((v) => v + 1));
-  const [neuOffen, setNeuOffen] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -67,7 +70,6 @@ export default function Zaehllisten({
         title="Zähllisten"
         buendig
         hint="Eine Zählliste umfasst alle Artikel eines Orts — Hauptlager, weiteres Lager oder Fahrzeug. Gezählt wird am Handy Zeile für Zeile oder auf der ausgedruckten Liste; jede Zahl ist sofort gespeichert. Verglichen wird mit dem Bestand zum Zeitpunkt der Zählung: was danach hinein- oder hinausgeht, bleibt erhalten. „Abweichungen buchen“ bucht alle Unterschiede in einem Zug, mit Grund im Bewegungsprotokoll."
-        action={<Button variant="secondary" onClick={() => setNeuOffen(true)}>Neue Zählliste</Button>}
       >
         {fehler ? (
           <div className="px-4 pb-4"><ErrorState message={fehler} onRetry={() => setVersuch((n) => n + 1)} /></div>

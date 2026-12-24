@@ -173,7 +173,7 @@ export default function PageHeader({
       <div className="seitenkopf" data-akte={zurueck ? '' : undefined}>
         {zurueck ? (
           <p className="seitenkopf-ort"><Link to={mitListenAdresse(zurueck.to)} className="seitenkopf-zurueck">← {zurueck.text}</Link></p>
-        ) : ort ? <p className="seitenkopf-ort">{ort}</p> : imRouter ? <OrtAusDemMenue /> : null}
+        ) : ort ? <p className="seitenkopf-ort">{ort}</p> : imRouter ? <OrtAusDemMenue titel={title} /> : null}
         <div className="seitenkopf-zeile">
           <div className="plankopf-titel">
             {/*
@@ -249,9 +249,11 @@ function SkizzeDerSeite({ skizze }: { skizze?: SkizzenMotiv }) {
   von Seite zu Seite anders aus. Wo eine Seite nichts Eigenes sagt (eine
   Akte ihren Typ, ein Rückweg), steht die Gruppe aus dem Menü.
 */
-function OrtAusDemMenue() {
+function OrtAusDemMenue({ titel }: { titel: string }) {
   const pfad = useLocation().pathname;
   // Mit der Hülle der Name, den der Bereich für diese Rolle trägt („Zeit“ statt „Team“).
   const gruppe = useContext(BereichsKopf)?.name ?? gruppeVon(pfad);
-  return gruppe ? <p className="seitenkopf-ort">{gruppe}</p> : null;
+  if (!gruppe) return null;
+  // „KUNDEN / Kunden“ sagt zweimal dasselbe. Die Zeile bleibt leer stehen: der Titel beginnt auf jeder Seite gleich hoch.
+  return gruppe === titel ? <p className="seitenkopf-ort" aria-hidden="true">&nbsp;</p> : <p className="seitenkopf-ort">{gruppe}</p>;
 }

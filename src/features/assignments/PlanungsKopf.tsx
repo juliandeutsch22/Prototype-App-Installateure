@@ -65,9 +65,8 @@ export function PlanungsSeitenkopf({
  * „Woche | Monat | Tag“. Ein Wechsel nach „Tag“ (und von dort zurück) ist
  * ein neuer Eintrag im Verlauf, wie vorher der Reiter; Woche und Monat
  * wechselt die Seite selbst (`onWocheMonat`), damit der gezeigte Zeitraum
- * mitgeht. Umrandet (`.planung-zeit`, V11): daneben steht „Personen |
- * Baustellen“, und ohne Rahmen lasen sich beide als eine Leiste mit fünf
- * Reitern.
+ * mitgeht. Dieselbe Gestalt wie „Personen | Baustellen“ daneben: jedes
+ * Segment hat seit V11 seinen eigenen Rahmen, zwei bleiben zwei.
  */
 export function AnsichtWahl({
   ansicht,

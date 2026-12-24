@@ -1656,18 +1656,17 @@ describe('Einsatzplanung am Handy (25.10.2026)', () => {
   });
 
   it('„Woche · Monat · Tag“ am Handy über die volle Breite, ab dem Tablet rechts', () => {
-    expect(css).toMatch(/@media \(max-width: 759px\) \{\s*\.planung-wahl \{ width: 100%; \}\s*\.planung-zeit \{ flex: 1; \}/);
+    expect(css).toMatch(/@media \(max-width: 759px\) \{\s*\.planung-wahl \{ order: -1; width: 100%; \}\s*\.planung-zeit \{ flex: 1; \}/);
     expect(css).toMatch(/@media \(min-width: 760px\) \{ \.planung-wahl \{ margin-left: auto; \} \}/);
   });
 
-  // Gegenprobe: vorher standen „Personen | Baustellen“ und „Woche | Monat | Tag“ als eine Reihe gleicher Reiter da.
-  it('die Zeitspanne ist umrandet, die Sicht nicht — und die Unterlinie gleitet weiter (V11)', () => {
-    expect(regel('.planung-zeit > .segment')).toMatch(/border: 1px solid var\(--border-strong\)/);
-    // Die Unterlinie darf hier niemand überschreiben: an ihrer Dicke misst `unterlinie.ts`.
-    expect(css).not.toMatch(/\.planung-zeit > \.segment > [^{]*\{[^}]*border(-bottom)?: 0/);
+  // Gegenprobe: die Zeitspanne trug daneben eine zweite Gestalt (randvoll, Trennstriche, 2 px höher).
+  it('Sicht und Zeitspanne sind dasselbe Segment, jedes mit eigenem Rahmen (V11)', () => {
+    expect(css).not.toMatch(/\.planung-zeit > \.segment/);
+    const grund = readFileSync('src/index.css', 'utf8');
+    expect(grund).toMatch(/\n  \.segment \{[^}]*outline: 1px solid var\(--border-strong\)/);
     const kopf = readFileSync('src/features/assignments/PlanungsKopf.tsx', 'utf8');
     expect(kopf).toMatch(/className="planung-zeit">\s*<Segmente\s*name="Zeitraum"/);
-    expect(readFileSync('src/features/assignments/Einsatzplanung.tsx', 'utf8')).not.toContain('planung-zeit');
   });
 
   it('das Plus für den Termin ist am Handy nur Kontur, solange „Einsatz planen“ gefüllt ist (V11)', () => {

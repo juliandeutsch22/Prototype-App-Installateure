@@ -17,8 +17,6 @@ import { attribut, elemente, ergebnisse, ort, tagName, tsxDateien } from './bedi
 
 const AUSNAHMEN: Record<string, string> = {
   '+ Material': 'src/features/orders/Einkaufsliste.tsx — Paket 16',
-  // Beim Bau gefunden; E-N nennt sie nicht, dieselbe Regel gilt.
-  'Neue Zählliste': 'src/features/orders/Zaehllisten.tsx — Paket 16',
   '+ Anzahlungskonto': 'src/features/settings/KontenrahmenView.tsx — Paket 20',
   '+ Steuersatz': 'src/features/settings/KontenrahmenView.tsx — Paket 20',
 };

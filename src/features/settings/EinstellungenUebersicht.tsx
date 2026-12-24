@@ -8,6 +8,7 @@ import type { Company } from '@/types';
 import { euro } from '@/lib/betrag';
 import { tagImJahr } from '@/lib/datum';
 import { prozent } from '@/lib/menge';
+import { EINSTELLUNGS_GRUPPEN } from './gruppen';
 import { aktiveModule, MODULE } from '@/lib/module';
 import { praefixeVon } from '@/lib/praefixe';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
@@ -84,22 +85,7 @@ const STICHWORTE: Record<string, string> = {
   nachrichten: 'Gemeldete Nachrichten, Aufbewahrung privater Gespräche, Löschfrist',
 };
 
-/**
- * Je Spalte (ab Schreibtisch zwei) die Gruppen in der Reihenfolge, in der
- * jemand sie braucht. Was hier fehlt, steht in der letzten Gruppe: eine neue
- * Unterseite in `navigation.ts` darf nie unauffindbar sein.
- */
-const SPALTEN: { titel: string; pfade: string[] }[][] = [
-  [
-    { titel: 'Dein Konto', pfade: ['meldungen'] },
-    { titel: 'Dein Betrieb', pfade: ['firma', 'personal', 'zeitfelder', 'fahrzeuge', 'module'] },
-  ],
-  [
-    { titel: 'Geld und Belege', pfade: ['saetze', 'rechnung', 'nummern', 'konten'] },
-    { titel: 'Daten und Zugriff', pfade: ['sicherung', 'nachrichten', 'papierkorb', 'support'] },
-  ],
-];
-const EINGETEILT = new Set(SPALTEN.flat().flatMap((g) => g.pfade));
+const EINGETEILT = new Set(EINSTELLUNGS_GRUPPEN.flat().flatMap((g) => g.pfade));
 
 /** Was die Seite enthält, wo kein Wert vorliegt (oder noch lädt) — eine Zeile, wie der Wert. */
 const INHALT: Record<string, string> = {
@@ -269,13 +255,13 @@ export default function EinstellungenUebersicht() {
     </List>
   );
 
-  const spalten = SPALTEN.map((gruppen, i) =>
+  const spalten = EINSTELLUNGS_GRUPPEN.map((gruppen, i) =>
     gruppen
       .map((g, j) => ({
         titel: g.titel,
         seiten: [
           ...g.pfade.flatMap((pfad) => seiten.filter((s) => s.pfad === pfad)),
-          ...(i === SPALTEN.length - 1 && j === gruppen.length - 1 ? seiten.filter((s) => !EINGETEILT.has(s.pfad)) : []),
+          ...(i === EINSTELLUNGS_GRUPPEN.length - 1 && j === gruppen.length - 1 ? seiten.filter((s) => !EINGETEILT.has(s.pfad)) : []),
         ],
       }))
       .filter((g) => g.seiten.length > 0),

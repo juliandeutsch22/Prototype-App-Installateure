@@ -395,7 +395,7 @@ test('Zu mahnen und Zu verrechnen: zugeklappt, am Schreibtisch und Handy nebenei
     await expect(knoepfe).toHaveCount(2, { timeout: 20_000 });
     for (const k of await knoepfe.all()) await expect(k).toHaveAttribute('aria-expanded', 'false');
     // Nur in den Karten: an der überfälligen Zeile der Liste steht „Mahnen“ seit V11 immer.
-    const mahnen = page.locator('.rechnungen-arbeit').getByRole('button', { name: 'Mahnen' });
+    const mahnen = page.locator('.rechnungen-arbeit').getByRole('button', { name: /^Mahnen/ });
     await expect(mahnen).toHaveCount(0);
     const lage = async () => page.locator('.rechnungen-arbeit > .karte').evaluateAll((ks) => ks.map((k) => {
       const r = k.getBoundingClientRect();

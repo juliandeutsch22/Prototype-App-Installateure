@@ -42,6 +42,7 @@ import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
 */
 import LoginPage from '@/features/auth/LoginPage';
 import { ansicht, nebenbei } from '@/lib/ansichten';
+import { inDerselbenGruppe } from '@/features/settings/gruppen';
 // Ausserhalb der Anmeldung: das Impressum muss jeder lesen können, auch ohne Konto.
 const ImpressumView = lazy(() => import('@/features/recht/ImpressumView'));
 const DatenschutzView = lazy(() => import('@/features/recht/DatenschutzView'));
@@ -613,6 +614,7 @@ function AppRoutes() {
           <RequireNav path="/settings">
             <Unterreiter
               basis="/settings"
+              nachbarn={inDerselbenGruppe}
               elemente={{
                 uebersicht: <EinstellungenUebersicht />,
                 meldungen: <NotificationSettings />,

@@ -749,12 +749,15 @@ export default function Layout({ children }: { children: ReactNode }) {
           Seite mit einem Tipp erreichbar.
         */}
         <nav className="mehr-liste" aria-label="Weitere Bereiche">
-          {mehr.map((item) => (
+          {mehr.map((item, i) => (
+            <Fragment key={item.path}>
+            {/* Mehrere Seiten eines Bereichs stehen unter seinem Namen, wie in der Leiste am Schreibtisch; eine einzelne braucht keinen. */}
+            {item.group !== mehr[i - 1]?.group && mehr[i + 1]?.group === item.group && <p className="mehr-gruppe">{item.group}</p>}
             <NavLink
-              key={item.path}
               to={item.path}
               onClick={() => setMoreOpen(false)}
               className={({ isActive }) => mehrPunkt({ isActive: isActive || item.path === auchAktiv })}
+              data-absatz={i > 0 && item.group !== mehr[i - 1].group && mehr[i + 1]?.group !== item.group ? '' : undefined}
             >
               <NaviSymbol pfad={item.zeichen ?? item.path} ersatz={item.icon} size={20} />
               <span className="truncate">{item.label}</span>
@@ -762,6 +765,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               {/* Ohne Zahl schiebt der Pfeil sich selbst nach rechts; mit Zahl steht er gleich daneben. */}
               <Icon name="weiter" size={16} className={`mehr-pfeil ${item.hinweis ? '' : 'ml-auto'}`} />
             </NavLink>
+            </Fragment>
           ))}
         </nav>
       </BottomSheet>

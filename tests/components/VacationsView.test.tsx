@@ -1061,17 +1061,17 @@ describe('Reiter und Betriebsurlaub', () => {
   it('der Monteur sieht keine Büro-Reiter', async () => {
     zeichne();
     await screen.findByLabelText('Von');
-    expect(screen.queryByRole('tab', { name: 'Krankenstände' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Krankenstände' })).not.toBeInTheDocument();
   });
 
   it('die Buchhaltung sieht Anträge, Krankenstände und Betriebsurlaub', async () => {
     rolle = { ...rolle, uid: 'bu', name: 'Brigitte', role: 'Buchhaltung', docId: 'bu' };
     const nutzer = userEvent.setup();
     zeichne();
-    expect(await screen.findByRole('tab', { name: 'Anträge' })).toHaveAttribute('aria-selected', 'true');
-    await nutzer.click(screen.getByRole('tab', { name: 'Betriebsurlaub' }));
+    expect(await screen.findByRole('button', { name: 'Anträge' })).toHaveAttribute('aria-pressed', 'true');
+    await nutzer.click(screen.getByRole('button', { name: 'Betriebsurlaub' }));
     expect(await screen.findByLabelText(/Urlaubskonto aller aktiven Mitarbeiter belasten/)).toBeChecked();
-    await nutzer.click(screen.getByRole('tab', { name: 'Krankenstände' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Krankenstände' }));
     expect(await screen.findByRole('button', { name: 'Krankmeldung erfassen' })).toBeInTheDocument();
   });
 
@@ -2159,10 +2159,10 @@ describe('Urlaubsseite nach Paket 19', () => {
   });
 
   /*
-    V11: EIN GEFÜLLTER KNOPF JE ANSICHT — der nächste Antrag. Gegenprobe:
-    vorher waren hier alle vier gefüllt (rot).
+    V11: GLEICHE ZEILEN, GLEICHE KNÖPFE. Gegenprobe: erst waren hier alle
+    vier gefüllt, dann nur der erste — beides rot.
   */
-  it('V11: warten mehrere, trägt nur der nächste den gefüllten Knopf — auch über Urlaub und Sonderurlaub hinweg', async () => {
+  it('V11: warten mehrere, ist keiner gefüllt — auch über Urlaub und Sonderurlaub hinweg', async () => {
     chef();
     offen();
     offen({ id: 'w2', von: '2026-12-01', bis: '2026-12-02', tage: 2 });
@@ -2170,15 +2170,14 @@ describe('Urlaubsseite nach Paket 19', () => {
     zeichne();
     expect(await screen.findAllByRole('button', { name: 'Bestätigen' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Genehmigen' })).toHaveLength(2);
-    expect(gefuellt()).toEqual(['Genehmigen']);
-    expect(screen.getAllByRole('button', { name: 'Genehmigen' })[0].className).toMatch(/bg-brand/);
+    expect(gefuellt()).toEqual([]);
   });
 
-  it('V11: warten nur Sonderurlaube, trägt dort der erste den gefüllten Knopf', async () => {
+  it('V11: wartet nur ein Sonderurlaub, trägt er den gefüllten Knopf', async () => {
     chef();
-    freistellungen = [frei, { ...frei, id: 'f2', von: '2026-11-17', bis: '2026-11-17' }];
+    freistellungen = [frei];
     zeichne();
-    expect(await screen.findAllByRole('button', { name: 'Bestätigen' })).toHaveLength(2);
+    expect(await screen.findAllByRole('button', { name: 'Bestätigen' })).toHaveLength(1);
     await waitFor(() => expect(gefuellt()).toEqual(['Bestätigen']));
   });
 

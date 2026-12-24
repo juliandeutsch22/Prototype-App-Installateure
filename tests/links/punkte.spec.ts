@@ -41,10 +41,7 @@ type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
 const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 17, 18)', jeNachTag: true };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/customers/k1': [
-    TERMIN,
-    { muster: / · B-[\d-]+€ [\d ]+,\d\d brutto · /, was: 'Belegzeile der Akte: links Datum und Nummer, rechts Betrag und Stand — bleibt (E99, E-R3)' },
-  ],
+  '/customers/k1': [TERMIN],
   '/admin-projects/p1': [TERMIN],
   '/_muster': [
     { muster: /^M-\d+ · \d\d\.\d\d\. – \d\d\.\d\d\. · \d+ Einsatztage?/, was: 'Vorschau des Monats, Baustein der Planung (Paket 17)', jeNachTag: true },

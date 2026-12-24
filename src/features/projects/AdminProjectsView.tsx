@@ -3,6 +3,7 @@ import { useNeuAusAdresse } from '@/lib/useNeuAusAdresse';
 import { isGF } from '@/lib/permissions';
 import OhneUmbruch from '@/components/OhneUmbruch';
 import BottomSheet from '@/components/BottomSheet';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Abschnitt from '@/components/Abschnitt';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -925,17 +926,13 @@ export default function AdminProjectsView() {
       )}
       <Pflichthinweis />
       {error && <ErrorState message={error} />}
-      <div className="fuss-aktionen">
-        {/* Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft. */}
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => { setFormOffen(false); reset(); }}
-        >
-          Abbrechen
-        </Button>
-        <Button type="submit" loading={saving}>Anlegen</Button>
-      </div>
+      <Fensteraktionen
+        fest
+        about="Neue Baustelle"
+        // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
+        zweit={<Button type="button" variant="ghost" onClick={() => { setFormOffen(false); reset(); }}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={saving}>Anlegen</Button>}
+      />
     </form>
   );
 

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useNeuAusAdresse } from '@/lib/useNeuAusAdresse';
 import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import BottomSheet from '@/components/BottomSheet';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import InfoHint from '@/components/InfoHint';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useAuth } from '@/app/AuthContext';
@@ -838,15 +839,13 @@ export default function CustomersView() {
           />
           <Pflichthinweis />
           {error && <ErrorState message={error} />}
-          <div className="fuss-aktionen">
-            {/* Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft. */}
-            <Button type="button" variant="ghost" onClick={formSchliessen}>
-              Abbrechen
-            </Button>
-            <Button type="submit" loading={speichert}>
-              {bearbeitet ? 'Änderungen speichern' : 'Kunde anlegen'}
-            </Button>
-          </div>
+          <Fensteraktionen
+            fest
+            about={bearbeitet ? 'Kunde bearbeiten' : 'Neuer Kunde'}
+            // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
+            zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}
+            haupt={<Button type="submit" loading={speichert}>{bearbeitet ? 'Änderungen speichern' : 'Kunde anlegen'}</Button>}
+          />
         </form>
       </BottomSheet>
 

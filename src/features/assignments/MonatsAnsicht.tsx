@@ -495,19 +495,20 @@ export default function MonatsAnsicht({
               ref={gewaehlt ? gewaehltRef : undefined}
               type="button"
               className={klasse}
+              data-nur-zeichen={b.art === 'konflikt' && !beschriftet(span, tagBreite) ? '' : undefined}
               style={{ gridColumn: `${b.start + 2} / span ${span}`, gridRow: String(b.bahn + 1) }}
               title={`${b.lang} · ${wann}`}
               data-vorschau-ausloeser=""
               aria-label={`${name}, ${wann}: ${zustand}, ${b.lang} – Vorschau`}
               onClick={(e) => balkenKlick(e, schluessel, b, (t) => ziel(t, b.nummer))}
             >
-              {/* Der Konflikt mit Warnzeichen, nicht als Bernsteinrahmen (V10) — wo der Balken beschriftet ist. */}
-              {beschriftet(span, tagBreite) ? (
-                <>
-                  {b.art === 'konflikt' && <Icon name="warnung" size={12} />}
-                  {b.text}
-                </>
-              ) : null}
+              {/*
+                Der Konflikt mit Warnzeichen, nicht als Bernsteinrahmen (V10) — auch am
+                eintägigen Balken ohne Platz für Text: ohne Zeichen war er ein leeres
+                weißes Kästchen, und gerade diese Tage soll man sehen.
+              */}
+              {b.art === 'konflikt' && <Icon name="warnung" size={12} />}
+              {beschriftet(span, tagBreite) ? b.text : null}
             </button>
           );
         })}

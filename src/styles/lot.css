@@ -17,7 +17,7 @@
 @layer components {
   /* ── Inhalt ───────────────────────────────────────────────────────────── */
   .inhalt { padding: 1rem; max-width: 77.5rem; }
-  @media (min-width: 760px) { .inhalt { padding: 1.25rem 1.5rem; } }
+  @media (min-width: 760px) { .inhalt { margin-left: var(--takt-versatz, 0); padding: 1.25rem 1.5rem; } }
   @media (min-width: 1200px) { .inhalt { padding: 1.5rem 2.5rem; } }
 
   /* ── Hauptaktion des Seitenkopfs am Handy (V11) ───────────────────────── */

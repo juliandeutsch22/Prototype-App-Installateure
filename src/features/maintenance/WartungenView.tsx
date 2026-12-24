@@ -977,6 +977,7 @@ export default function WartungenView() {
               {darfAendern && (
                 /* U4: „Erledigt“ ist der nächste Schritt, „Bearbeiten“ daneben, das Seltene im ⋯. */
                 <Fensteraktionen
+                  fest
                   about={`Wartung ${w.anlage}`}
                   haupt={<Button onClick={() => { setEinzelheitenId(null); erledigtFragen(w); }}>Erledigt</Button>}
                   zweit={<Button variant="secondary" onClick={() => { setEinzelheitenId(null); formOeffnen(w); }}>Bearbeiten</Button>}
@@ -1142,6 +1143,7 @@ export default function WartungenView() {
           <Pflichthinweis />
           {/* U4: Unumkehrbares („Löschen“) im ⋯, nie neben „Speichern“. */}
           <Fensteraktionen
+            fest
             about="Wartung"
             haupt={<Button type="submit" disabled={speichert}>{speichert ? 'Speichert …' : 'Speichern'}</Button>}
             zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}

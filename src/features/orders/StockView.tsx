@@ -444,6 +444,7 @@ export default function StockView() {
     Umlagern wählen weiter nur Lagerartikel, finden sie aber ebenso über die
     Nummer eines Großhändlers.
   */
+  const [zaehllisteNeu, setZaehllisteNeu] = useState(false);
   const [wahlListe, setWahlListe] = useState<{ zeilen: MitNummer<WithId<Material>>[]; treffer: number; imLager: number | null } | null>(null);
   useEffect(() => {
     if (!user || !wahl) {
@@ -519,7 +520,7 @@ export default function StockView() {
   return (
     <div className="space-y-3 lg:space-y-5">
       <PageHeader
-        title="Lager"
+        title={tab === 'katalog' ? 'Katalog' : tab === 'inventur' ? 'Inventur' : 'Lager'}
         subtitle="Bestände führen und den Materialkatalog pflegen"
         hilfe={
           <>
@@ -541,7 +542,10 @@ export default function StockView() {
             )}
           </>
         }
-        action={<Button onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
+        // Die Hauptaktion gehört zum Reiter: in der Inventur ist es die Zählliste, nicht der Wareneingang.
+        action={tab === 'inventur'
+          ? <Button onClick={() => setZaehllisteNeu(true)}>Neue Zählliste</Button>
+          : <Button onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
         /*
           Der Stand steht im Seitenkopf (E24), auch auf dem Reiter „Katalog“:
           verschwände er dort, sprängen die Reiter beim Wechseln hoch und
@@ -629,6 +633,8 @@ export default function StockView() {
           orte={lo.orte}
           mitOrten={lo.mitWeiteren}
           warengruppen={listeJetzt?.warengruppen ?? []}
+          neuOffen={zaehllisteNeu}
+          onNeuOffen={setZaehllisteNeu}
         />
       ) : tab === 'katalog' ? (
         <MaterialCatalog

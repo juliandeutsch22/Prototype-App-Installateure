@@ -37,6 +37,13 @@ describe('Die Ortszeile', () => {
     expect(kopf('/customers/k1').container.querySelector('.seitenkopf-ort')).toHaveTextContent('Kunden');
   });
 
+  // Gegenprobe: „KUNDEN“ stand über „Kunden“ — zweimal dasselbe Wort.
+  it('wiederholt den Titel nicht, hält aber die Höhe', () => {
+    const ort = kopf('/customers', { title: 'Kunden' }).container.querySelector('.seitenkopf-ort')!;
+    expect(ort).toHaveAttribute('aria-hidden', 'true');
+    expect(ort.textContent).toBe('\u00a0');
+  });
+
   it('gleich geblieben: eine eigene Ortszeile geht vor', () => {
     expect(kopf('/invoices', { ort: 'Geld · Mahnwesen' }).container.querySelector('.seitenkopf-ort')).toHaveTextContent('Geld · Mahnwesen');
   });

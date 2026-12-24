@@ -93,7 +93,7 @@ export default function FreistellungenBestaetigen({
   company: Company | null | undefined;
   /** Über wie viele Anträge diese Person jetzt entscheiden kann — danach wählt die Seite ihre Hauptaktion. */
   onWartend?: (anzahl: number) => void;
-  /** Darüber wartet schon ein Urlaubsantrag mit dem gefüllten Knopf — hier bleiben alle gerahmt (V11). */
+  /** Darüber wartet schon ein Urlaubsantrag — hier bleiben alle gerahmt (V11). */
   leise?: boolean;
 }) {
   const toast = useToast();
@@ -229,9 +229,10 @@ export default function FreistellungenBestaetigen({
       : null;
   }
 
-  /** Nur der nächste Antrag trägt den gefüllten Knopf; ist er entschieden, rückt der folgende nach. */
-  const naechster = !leise && Array.isArray(offene) ? offene.find((f) => !sperreVon(f))?.id : undefined;
-  const wartend = Array.isArray(offene) ? offene.filter((f) => !sperreVon(f)).length : null;
+  const entscheidbar = Array.isArray(offene) ? offene.filter((f) => !sperreVon(f)) : null;
+  const wartend = entscheidbar?.length ?? null;
+  /** Gefüllt nur, wenn genau einer wartet — gleiche Zeilen tragen gleiche Knöpfe. */
+  const einziger = !leise && entscheidbar?.length === 1 ? entscheidbar[0].id : undefined;
   useEffect(() => {
     if (wartend !== null) onWartend?.(wartend);
   }, [wartend, onWartend]);
@@ -640,7 +641,7 @@ export default function FreistellungenBestaetigen({
       >
         {!sperre && (
           <>
-            <Button variant={f.id === naechster ? 'primary' : 'secondary'} loading={arbeitet === f.id} onClick={() => void bestaetigen(f, ueber)}>Bestätigen</Button>
+            <Button variant={f.id === einziger ? 'primary' : 'secondary'} loading={arbeitet === f.id} onClick={() => void bestaetigen(f, ueber)}>Bestätigen</Button>
             <Button variant="ghost" onClick={() => { setGrund(''); setFolge(null); setBegruenden({ f, art: 'Abgelehnt' }); }}>Ablehnen</Button>
           </>
         )}
