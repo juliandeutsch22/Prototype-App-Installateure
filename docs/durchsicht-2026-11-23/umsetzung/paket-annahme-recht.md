@@ -5,6 +5,9 @@ also mit Paket 1, 3, 4, 5, 6). Migration `20261130080000_annahme_recht.sql` (im 
 eingespielt, nachdem `tests/supabase/annahmeRecht.test.ts` am alten Stand rot war: 21 von 21).
 Grundlage: Kanzleirecherche K-4 und K-8, Plan A-9, D2-C13, N-A-1 / E-F20.
 
+> **Erledigt am 24.12.2026:** Der Wortlaut ist gegen das RIS gehalten und umgestellt
+> (`20261224005000_widerruf_muster_2026.sql`, Stand §123). Der Kasten beschreibt den Bau davor.
+>
 > **Wortlaut der Muster — abgleichen.** Die RIS-Fassung von Anhang I FAGG ab 1.10.2026
 > (VerbRÄG 2026) war in dieser Sitzung nicht abrufbar (`ris.bka.gv.at`, `gesetzefinden.at`
 > außerhalb des erlaubten Netzes). Gebaut ist der Wortlaut des **bisherigen Anhang I**
@@ -170,7 +173,7 @@ Grundlage: Kanzleirecherche K-4 und K-8, Plan A-9, D2-C13, N-A-1 / E-F20.
 
 ## Nicht gebaut / offen
 
-- **Wortlaut ab 1.10.2026** — siehe Kasten oben (Grund: Quelle in der Sitzung nicht abrufbar;
+- ~~**Wortlaut ab 1.10.2026**~~ — erledigt am 24.12.2026; siehe Kasten oben (Grund: Quelle in der Sitzung nicht abrufbar;
   kein erfundener Gesetzeswortlaut).
 - **Zahlungsbedingungen, Ausführungszeitraum in den Angaben** (K-8 Nr. 2) — stehen nicht im
   Schnappschuss; das bringt A-8 (Paket 22: Texte und Bedingungen je Betrieb). Grund: liegt bei

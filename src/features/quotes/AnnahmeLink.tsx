@@ -368,6 +368,16 @@ export function AnnahmeLinkAbschnitt({
             </p>
           </Hinweiszeile>
         )}
+        {/* Das Muster gilt seit 1.10.2026 in neuer Fassung; der Link trägt den Text vom Tag, an dem er entstand. */}
+        {jetzt.zustand === 'offen' && jetzt.belehrungVeraltet && (
+          <Hinweiszeile stufe="warn">
+            <p>
+              Die Rücktrittsbelehrung in diesem Link entspricht nicht der Fassung, die seit 1.10.2026 gilt. Den Link
+              widerrufen und einen neuen erzeugen. Trägt auch der neue Link diesen Hinweis, ist der eigene Text unter
+              Einstellungen › Rechnungsvorgaben anzupassen.
+            </p>
+          </Hinweiszeile>
+        )}
         <div className="space-y-1">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Zustand stand={STAND_JE_ZUSTAND[jetzt.zustand]}>{ZUSTAND_WORT[jetzt.zustand]}</Zustand>

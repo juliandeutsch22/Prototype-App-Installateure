@@ -40,7 +40,7 @@ import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
   dem ersten Bild für jeden, der nicht angemeldet ist).
 */
 import LoginPage from '@/features/auth/LoginPage';
-import { ansicht } from '@/lib/ansichten';
+import { ansicht, nebenbei } from '@/lib/ansichten';
 // Ausserhalb der Anmeldung: das Impressum muss jeder lesen können, auch ohne Konto.
 const ImpressumView = lazy(() => import('@/features/recht/ImpressumView'));
 const DatenschutzView = lazy(() => import('@/features/recht/DatenschutzView'));
@@ -60,9 +60,10 @@ const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
   DIE ERINNERUNG AN GESICHERTE SCHEINE KOMMT NACH DEM START (K-6, 30.11.2026).
   Sie zeichnet nichts und meldet sich frühestens am siebten Tag; beim Start
   braucht sie niemand. Fest eingebunden lag sie im gemeinsamen Baustein, und
-  der Leistungswächter stand über der Grenze.
+  der Leistungswächter stand über der Grenze. `nebenbei`: lädt sie nicht,
+  läuft die App ohne sie — sie steht außerhalb jeder Fehlergrenze.
 */
-const SicherungErinnerung = lazy(() => import('@/components/SicherungErinnerung'));
+const SicherungErinnerung = lazy(() => nebenbei(() => import('@/components/SicherungErinnerung')));
 const MusterView = lazy(() => import('@/features/muster/MusterView'));
 const DashboardView = ansicht('/', () => import('@/features/dashboard/DashboardView'));
 const TimeView = ansicht('/time', () => import('@/features/time/TimeView'));

@@ -36,7 +36,7 @@ function zeige(bearbeiten = true) {
 }
 
 beforeEach(() => {
-  company = { id: 'perl', name: 'Perl Installationen GmbH', addressLine: 'Werkstraße 1, 1100 Wien', belegMailAntwort: 'office@perl.at' };
+  company = { id: 'perl', name: 'Perl Installationen GmbH', addressLine: 'Werkstraße 1, 1100 Wien', contactLine: 'Tel. 01 234 56 78', belegMailAntwort: 'office@perl.at' };
   updateCompany.mockClear();
   agbSpeichern.mockClear();
 });
@@ -48,8 +48,11 @@ describe('Annahme per Link: Rechtstexte', () => {
     const feld = screen.getByLabelText('Rücktrittsbelehrung für Verbraucher') as HTMLTextAreaElement;
     expect(feld.value).toBe(MUSTER_BELEHRUNG);
     expect(screen.queryByRole('button', { name: 'Auf Muster zurücksetzen' })).toBeNull();
-    expect(screen.getByText(/\{unternehmer\} wird zu: Perl Installationen GmbH, Werkstraße 1, 1100 Wien, E-Mail: office@perl\.at/)).toBeInTheDocument();
-    expect(screen.getByText(/Wortlaut gegen die RIS-Fassung ab 1\.10\.2026 abgleichen/)).toBeInTheDocument();
+    expect(screen.getByText(/\{unternehmer\} wird zu: Perl Installationen GmbH, Werkstraße 1, 1100 Wien, Tel\. 01 234 56 78, E-Mail: office@perl\.at/)).toBeInTheDocument();
+    expect(screen.getByText(/Muster nach Anhang I FAGG in der Fassung BGBl\. I Nr\. 59\/2026/)).toBeInTheDocument();
+    // Bleibt still: mit dem Muster und einer Telefonnummer gibt es nichts zu tun.
+    expect(screen.queryByText(/fehlt unter „Kontakt \(eine Zeile\)“ eine Telefonnummer/)).toBeNull();
+    expect(screen.queryByText(/beruht nicht auf dem Muster/)).toBeNull();
 
     await nutzer.type(screen.getByLabelText('Geschäftsbedingungen (Text)'), 'Es gelten unsere AGB.');
     await nutzer.click(screen.getByRole('button', { name: 'Rechtstexte speichern' }));
@@ -62,6 +65,22 @@ describe('Annahme per Link: Rechtstexte', () => {
     expect(feld.value).toBe(MUSTER_BELEHRUNG);
   });
 
+  it('ein eigener Text auf der alten Fassung: der Hinweis nennt den Satz und den Weg, die neue Fassung steht nicht dabei', async () => {
+    const nutzer = userEvent.setup();
+    company = { ...company, annahmeBelehrung: 'Widerrufsbelehrung\n\nSie können das Muster-Widerrufsformular auch auf unserer Webseite ausfüllen.' };
+    zeige();
+    expect(screen.getByText(/beruht nicht auf dem Muster, das seit 1\.10\.2026 gilt/)).toBeInTheDocument();
+    expect(screen.queryByText(/BGBl\. I Nr\. 59\/2026/)).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: 'Auf Muster zurücksetzen' }));
+    expect(screen.queryByText(/beruht nicht auf dem Muster/)).toBeNull();
+  });
+
+  it('ohne Telefonnummer in den Firmendaten steht es da — das Muster verlangt sie', () => {
+    company = { ...company, contactLine: 'office@perl.at' };
+    zeige();
+    expect(screen.getByText(/fehlt unter „Kontakt \(eine Zeile\)“ eine Telefonnummer/)).toBeInTheDocument();
+  });
+
   it('das PDF geht als Base64 an die Datenbank; ohne Antwortadresse die Warnung', async () => {
     const nutzer = userEvent.setup();
     company = { ...company, belegMailAntwort: null };
@@ -71,6 +90,25 @@ describe('Annahme per Link: Rechtstexte', () => {
     await nutzer.upload(screen.getByLabelText('Geschäftsbedingungen als PDF auswählen'), datei);
     await waitFor(() => expect(agbSpeichern).toHaveBeenCalledWith('AGB.pdf', btoa('%PDF-1.4')));
     expect(await screen.findByText(/^AGB\.pdf/)).toBeInTheDocument();
+  });
+
+  /*
+    UNGESPEICHERTES BLEIBT STEHEN (Prüfung 24.12.2026): das PDF und die Karte
+    „Belege per Mail“ laden den Betrieb neu — immer ein neues Objekt mit
+    denselben Texten. Gegenprobe (gesehen): am alten Stand war das Feld leer.
+  */
+  it('ein neu geladener Betrieb mit denselben Texten wirft das Getippte nicht weg — ein geänderter Text wird übernommen', async () => {
+    const nutzer = userEvent.setup();
+    const { rerender } = zeige();
+    const neu = () => rerender(<ToastProvider><AnnahmeRechtstexte bearbeiten /></ToastProvider>);
+    await nutzer.type(screen.getByLabelText('Geschäftsbedingungen (Text)'), 'Es gelten unsere AGB.');
+    company = { ...company, annahmeAgbPdf: 'b'.repeat(64) };
+    neu();
+    expect(await screen.findByText(/^AGB 2026\.pdf/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Geschäftsbedingungen (Text)')).toHaveValue('Es gelten unsere AGB.');
+    company = { ...company, annahmeAgbText: 'Von der Kollegin gespeichert.' };
+    neu();
+    await waitFor(() => expect(screen.getByLabelText('Geschäftsbedingungen (Text)')).toHaveValue('Von der Kollegin gespeichert.'));
   });
 
   it('wer nicht zur Spitze gehört, liest nur', () => {

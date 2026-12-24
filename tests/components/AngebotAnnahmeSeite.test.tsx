@@ -345,6 +345,29 @@ describe('Rücktrittsfunktion und Zustände nach der Annahme (§ 13a FAGG, K-8, 
     expect(screen.queryByRole('button', { name: 'Vertrag widerrufen' })).toBeNull();
   });
 
+  /*
+    „GESENDET“ NUR, WAS GESENDET IST (Prüfung 24.12.2026, § 13a FAGG). Ohne
+    Mailversand gibt es keinen Versandstand; nach dem Neuladen stand trotzdem
+    „wurde gesendet“. Gegenprobe (gesehen): am alten Stand rot.
+  */
+  it.each([
+    [undefined, /Eingangsbestätigung an maria@example\.at ließ sich nicht sofort senden/, /Die Bestätigung an maria@example\.at ließ sich nicht sofort senden/],
+    ['gescheitert', /Eingangsbestätigung an maria@example\.at ließ sich nicht sofort senden/, /Die Bestätigung an maria@example\.at ließ sich nicht sofort senden/],
+    ['laeuft', /Eingangsbestätigung wird an maria@example\.at gesendet/, /Die Bestätigung mit den Rechtstexten wird an maria@example\.at gesendet/],
+    ['versendet', /Eingangsbestätigung wurde an maria@example\.at gesendet/, /Die Bestätigung mit den Rechtstexten wurde an maria@example\.at gesendet/],
+  ] as const)('Versandstand %s: Widerruf und Annahme sagen, was ist', async (stand, widerruf, annahme) => {
+    anfrage.mockResolvedValueOnce({
+      ...ANGENOMMEN, zustand: 'vertrag_widerrufen', widerrufBis: undefined, widerrufenAm: '2026-11-08T09:30:00Z',
+      widerrufName: 'Maria Huber', widerrufEmail: 'maria@example.at', ...(stand ? { widerrufBestaetigung: stand } : {}),
+    });
+    const { unmount } = zeige();
+    expect(await screen.findByText(widerruf)).toBeInTheDocument();
+    unmount();
+    anfrage.mockResolvedValueOnce({ ...ANGENOMMEN, ...(stand ? { bestaetigung: stand } : {}) });
+    zeige();
+    expect(await screen.findByText(annahme)).toBeInTheDocument();
+  });
+
   it('ohne Frist (Unternehmer, abgelaufen, alter Link) kein „Vertrag widerrufen“', async () => {
     anfrage.mockResolvedValueOnce({ ...ANGENOMMEN, widerrufBis: undefined });
     zeige();

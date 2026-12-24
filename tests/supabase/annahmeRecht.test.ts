@@ -149,6 +149,40 @@ describe('Der Schnappschuss trägt die Rechtstexte (A-9, K-4)', () => {
     await admin.from('companies').update({ annahme_belehrung: null }).eq('id', A);
   });
 
+  /*
+    DIE FASSUNG AB 1.10.2026 (24.12.2026). Gegenprobe (gesehen): vor
+    20261224005000 rot — der ergänzte alte Text trug die Fassungsangabe, und
+    der Stand der Links kannte `belehrung_veraltet` nicht.
+  */
+  it('ein eigener Text auf der alten Fassung: keine Fassungsangabe, und der Link ist gekennzeichnet — das Muster nicht', async () => {
+    const stand = async (a: string) => {
+      const { data, error } = await chefin.client.rpc('angebot_links_stand', { p_angebot: a });
+      expect(error).toBeNull();
+      return (data as Array<Record<string, unknown>>)[0];
+    };
+    const recht = async (id: string) => ((await zeile(id)).schnappschuss as { recht: Record<string, unknown> }).recht;
+    await admin.from('companies').update({ annahme_belehrung: 'Widerrufsbelehrung — auch auf unserer Webseite.' }).eq('id', A);
+    const altesAngebot = await angebot(privat);
+    const alt = await link(altesAngebot);
+    await admin.from('companies').update({ annahme_belehrung: null }).eq('id', A);
+    expect(await recht(alt.id)).toMatchObject({ belehrungEigen: true, musterFassung: null });
+    expect(await stand(altesAngebot)).toMatchObject({ belehrung_veraltet: true });
+
+    const neuesAngebot = await angebot(privat);
+    await link(neuesAngebot);
+    expect(await stand(neuesAngebot)).toMatchObject({ belehrung_veraltet: false });
+    // Unternehmer haben keine Belehrung — also auch keine veraltete.
+    const firmaAngebot = await angebot(firma, 'Hausverwaltung Recht GmbH');
+    await link(firmaAngebot);
+    expect((await stand(firmaAngebot)).belehrung_veraltet).toBe(false);
+
+    const { rows } = await db.query<{ muster: boolean; umbruch: boolean; leer: boolean }>(
+      `select app.belehrung_veraltet(app.annahme_muster('belehrung')) as muster,
+              app.belehrung_veraltet(E'Sie können Ihr\n Widerrufsrecht  auch online unter X') as umbruch,
+              app.belehrung_veraltet(null) as leer`);
+    expect(rows[0]).toEqual({ muster: false, umbruch: false, leer: true });
+  });
+
   it('Muster und Platzhalter: SQL wortgleich mit shared/annahmeRecht.ts', async () => {
     const { rows } = await db.query<{ b: string; f: string; fassung: string }>(
       `select app.annahme_muster('belehrung') as b, app.annahme_muster('formular') as f, app.annahme_muster('fassung') as fassung`);

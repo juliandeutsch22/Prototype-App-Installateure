@@ -10,10 +10,11 @@ import { useToast } from '@/components/Toast';
 import { updateCompany } from '@/lib/db/company';
 import { annahmeAgbKopf, annahmeAgbSpeichern } from '@/lib/db/angebotLinks';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useInhaltUebernehmen } from '@/lib/useInhaltUebernehmen';
 import { base64 } from '@shared/smtp';
 import {
-  AGB_PDF_MAX_BYTES, AGB_TEXT_MAX, BELEHRUNG_MAX, MUSTER_ABGLEICH, MUSTER_BELEHRUNG, MUSTER_FASSUNG, MUSTER_FORMULAR,
-  PLATZHALTER_UNTERNEHMER, textFuellen, unternehmerAngabe,
+  AGB_PDF_MAX_BYTES, AGB_TEXT_MAX, BELEHRUNG_MAX, MUSTER_BELEHRUNG, MUSTER_FASSUNG, MUSTER_FORMULAR,
+  PLATZHALTER_UNTERNEHMER, PFLICHTSATZ_ONLINE, belehrungVeraltet, mitTelefon, textFuellen, unternehmerAngabe,
 } from '@shared/annahmeRecht';
 
 /**
@@ -52,13 +53,12 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
   const dateiFeld = useRef<HTMLInputElement>(null);
 
   const gespeichert = () => ({ agbText: company?.annahmeAgbText ?? '', belehrung: company?.annahmeBelehrung ?? MUSTER_BELEHRUNG });
-  const uebernehmen = () => {
-    const g = gespeichert();
+  const uebernehmen = (g = gespeichert()) => {
     setAgbText(g.agbText);
     setBelehrung(g.belehrung);
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei einem neuen Stand des Betriebs, wie bei den Belegen per Mail
-  useEffect(uebernehmen, [company]);
+  // Nur, wenn sich die Texte selbst geändert haben: das PDF und die Karte „Belege per Mail“ laden den Betrieb neu.
+  useInhaltUebernehmen(gespeichert(), uebernehmen);
 
   useEffect(() => {
     let weg = false;
@@ -90,6 +90,7 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
   const agbGrund = Array.from(agbText).length > AGB_TEXT_MAX ? `Höchstens ${AGB_TEXT_MAX.toLocaleString('de-AT')} Zeichen.` : null;
   const belehrungGrund = Array.from(belehrung).length > BELEHRUNG_MAX ? `Höchstens ${BELEHRUNG_MAX.toLocaleString('de-AT')} Zeichen.` : null;
   const istMuster = belehrung.trim() === '' || belehrung.trim() === MUSTER_BELEHRUNG.trim();
+  const veraltet = !istMuster && belehrungVeraltet(belehrung);
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
@@ -167,6 +168,17 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
               </p>
             </Hinweiszeile>
           )}
+          {!mitTelefon(company?.contactLine) && (
+            <Hinweiszeile
+              stufe="warn"
+              einzelheiten={<p>
+                Die Rücktrittsbelehrung muss Name, Anschrift, Telefonnummer und E-Mail-Adresse nennen. Eine Ergänzung gilt
+                für neue Links.
+              </p>}
+            >
+              <p>In den Firmendaten fehlt unter „Kontakt (eine Zeile)“ eine Telefonnummer.</p>
+            </Hinweiszeile>
+          )}
           <div>
             <TextareaField
               id="annahme-agb-text"
@@ -222,8 +234,19 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
               aria-describedby="annahme-belehrung-hinweis"
             />
             <p id="annahme-belehrung-hinweis" className={`mt-1 text-meta ${belehrungGrund ? 'text-danger' : 'text-ink-muted'}`}>
-              {belehrungGrund ?? `${istMuster ? 'Muster' : 'Ergänzt'} — ${MUSTER_FASSUNG}; ${MUSTER_ABGLEICH}. ${PLATZHALTER_UNTERNEHMER} wird zu: ${unternehmer || '(Firmendaten fehlen)'}.`}
+              {belehrungGrund ?? `${istMuster ? MUSTER_FASSUNG : veraltet ? 'Eigener Text' : `Ergänzt — ${MUSTER_FASSUNG}`}. ${PLATZHALTER_UNTERNEHMER} wird zu: ${unternehmer || '(Firmendaten fehlen)'}.`}
             </p>
+            {veraltet && (
+              <Hinweiszeile
+                stufe="warn"
+                einzelheiten={<p>
+                  Es fehlt der Satz zum Widerruf über die Seite des Angebots („{PFLICHTSATZ_ONLINE} …“). Auf das Muster
+                  zurücksetzen und die Ergänzung wieder anfügen.
+                </p>}
+              >
+                <p>Dieser Text beruht nicht auf dem Muster, das seit 1.10.2026 gilt.</p>
+              </Hinweiszeile>
+            )}
             {!istMuster && (
               <Button type="button" variant="ghost" onClick={() => setBelehrung(MUSTER_BELEHRUNG)}>Auf Muster zurücksetzen</Button>
             )}

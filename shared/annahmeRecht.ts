@@ -16,12 +16,12 @@
  *   eines Widerrufs (§ 13a FAGG) — gebaut aus dem Schnappschuss, nicht aus
  *   dem, was ein Browser schickt.
  *
- * DER WORTLAUT DER MUSTER ist der des bisherigen Anhang I (BGBl. I Nr.
- * 33/2014, gültig bis 30.09.2026). Die Fassung ab 1.10.2026 (VerbRÄG 2026)
- * war beim Bau nicht abrufbar; sie ist gegen das RIS abzugleichen
- * (`MUSTER_ABGLEICH`, Paketdatei). Erfunden ist kein Satz: Senklot setzt nur
- * die Gestaltungshinweise des Musters um (Dienstleistung, elektronischer
- * Widerruf auf der Seite, anteiliger Betrag).
+ * DER WORTLAUT DER MUSTER ist der des Anhang I in der Fassung BGBl. I Nr.
+ * 59/2026 (VerbRÄG 2026): nach § 20 FAGG gilt er für Verträge, die nach dem
+ * 30.09.2026 geschlossen werden. Satz für Satz gegen das RIS gehalten am
+ * 24.12.2026. Erfunden ist kein Satz: Senklot setzt nur die
+ * Gestaltungshinweise des Musters um (Dienstleistung, Widerrufsfunktion nach
+ * § 13a auf der Seite des Angebots, anteiliger Betrag).
  */
 import { ADRESSE_FORM } from './belegMail';
 import type { PdfBlock } from './textPdf';
@@ -29,8 +29,18 @@ import type { PdfBlock } from './textPdf';
 export const PLATZHALTER_UNTERNEHMER = '{unternehmer}';
 
 /** Herkunft der Muster — steht mit dem Text im Schnappschuss. */
-export const MUSTER_FASSUNG = 'Muster nach Anhang I FAGG, BGBl. I Nr. 33/2014 (Wortlaut bis 30.09.2026)';
-export const MUSTER_ABGLEICH = 'Wortlaut gegen die RIS-Fassung ab 1.10.2026 abgleichen';
+export const MUSTER_FASSUNG = 'Muster nach Anhang I FAGG in der Fassung BGBl. I Nr. 59/2026 (Verträge ab 1.10.2026)';
+/**
+ * Der Pflichtsatz zur Widerrufsfunktion (Gestaltungshinweis 3) — an ihm ist
+ * zu erkennen, ob eine Belehrung schon auf der geltenden Fassung beruht. Bis
+ * 30.09.2026 gab es ihn nicht. Dieselbe Regel wie `app.belehrung_veraltet`.
+ */
+export const PFLICHTSATZ_ONLINE = 'Sie können Ihr Widerrufsrecht auch online unter';
+
+/** Fehlt der Belehrung der Pflichtsatz zur Widerrufsfunktion? Umbrüche und mehrfache Leerzeichen zählen nicht. */
+export function belehrungVeraltet(text: string): boolean {
+  return !text.replace(/\s+/g, ' ').includes(PFLICHTSATZ_ONLINE);
+}
 
 /** Teil A — Muster-Widerrufsbelehrung, Variante Dienstleistung (Gestaltungshinweise 1, 2, 3, 6). */
 export const MUSTER_BELEHRUNG = [
@@ -42,7 +52,7 @@ export const MUSTER_BELEHRUNG = [
   '',
   'Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.',
   '',
-  'Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ({unternehmer}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief, Telefax oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können das Muster-Widerrufsformular oder eine andere eindeutige Erklärung auch auf unserer Webseite (Funktion „Vertrag widerrufen“ auf der Seite dieses Angebots) elektronisch ausfüllen und übermitteln. Machen Sie von dieser Möglichkeit Gebrauch, so werden wir Ihnen unverzüglich (z. B. per E-Mail) eine Bestätigung über den Eingang eines solchen Widerrufs übermitteln.',
+  'Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ({unternehmer}) mittels einer eindeutigen Erklärung (z. B. mit der Post versandter Brief oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter „Vertrag widerrufen“ auf der Seite dieses Angebots ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.',
   '',
   'Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.',
   '',
@@ -57,7 +67,7 @@ export const MUSTER_BELEHRUNG = [
 export const MUSTER_FORMULAR = [
   'Muster-Widerrufsformular',
   '',
-  '(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)',
+  '(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück)',
   '',
   '– An {unternehmer}:',
   '',
@@ -93,8 +103,8 @@ export interface UnternehmerAngaben {
 }
 
 /**
- * „Name, Anschrift und, soweit verfügbar, Telefonnummer, Telefaxnummer und
- * E-Mail-Adresse“ (Gestaltungshinweis 2): Name, Anschrift, die Kontaktzeile
+ * „Ihren Namen, Ihre Anschrift, Ihre Telefonnummer und Ihre E-Mail-Adresse“
+ * (Gestaltungshinweis 2): Name, Anschrift, die Kontaktzeile
  * des Briefkopfs — und die Antwortadresse für Belege, wenn sie dort nicht
  * schon steht. Dieselbe Regel wie `app.annahme_unternehmer`.
  */
@@ -105,6 +115,16 @@ export function unternehmerAngabe(a: UnternehmerAngaben, mail?: string | null): 
   const adresse = t(mail);
   const mitMail = adresse && !kontakt.toLowerCase().includes(adresse.toLowerCase()) ? `E-Mail: ${adresse}` : '';
   return [t(a.name), anschrift, kontakt, mitMail].filter(Boolean).join(', ');
+}
+
+/**
+ * Steht in der Kontaktzeile eine Telefonnummer? Das Muster verlangt sie seit
+ * 1.10.2026 ohne „soweit verfügbar“. Die Zeile ist freier Text; gesucht ist
+ * deshalb nur eine Ziffernfolge von mindestens sechs Stellen, wie immer sie
+ * gegliedert ist.
+ */
+export function mitTelefon(kontakt?: string | null): boolean {
+  return /\d(?:[\s/().-]*\d){5,}/.test(kontakt ?? '');
 }
 
 /** `{unternehmer}` einsetzen — jede Stelle. */
@@ -127,6 +147,7 @@ export interface Recht {
   /** Gefüllt, nur bei Verbrauchern. */
   belehrung: string | null;
   formular: string | null;
+  /** Leer auch bei einem ergänzten Text, der noch auf einer alten Fassung des Musters beruht. */
   musterFassung: string | null;
   /** Hat der Betrieb die Belehrung ergänzt (statt des Musters)? */
   belehrungEigen: boolean;

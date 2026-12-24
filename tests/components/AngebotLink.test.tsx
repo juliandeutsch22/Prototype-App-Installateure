@@ -468,3 +468,27 @@ describe('Alter Link ohne Rechtstexte', () => {
     expect(screen.queryByText(/vor den Rechtstexten entstanden/)).not.toBeInTheDocument();
   });
 });
+
+/*
+  ALTE FASSUNG DER BELEHRUNG (24.12.2026): der Link trägt den Text vom Tag, an
+  dem er entstand. Gegenprobe (gesehen): ohne den Hinweis rot.
+*/
+describe('Link mit der Belehrung bis 30.9.2026', () => {
+  it('offen: der Hinweis nennt den Weg', async () => {
+    links = [{ ...LINK, fassung: 2, verbraucher: true, belehrungVeraltet: true }];
+    zeige();
+    expect(await screen.findByText(/entspricht nicht der Fassung, die seit 1\.10\.2026 gilt/)).toBeInTheDocument();
+  });
+
+  it('bleibt still: geltende Fassung, oder der Link ist nicht mehr offen', async () => {
+    links = [{ ...LINK, fassung: 2, verbraucher: true, belehrungVeraltet: false }];
+    const { unmount } = zeige();
+    await screen.findByText(/Carla Chefin/);
+    expect(screen.queryByText(/entspricht nicht der Fassung/)).not.toBeInTheDocument();
+    unmount();
+    links = [{ ...LINK, fassung: 2, verbraucher: true, belehrungVeraltet: true, zustand: 'angenommen', angenommenName: 'Maria Huber', angenommenAm: Date.UTC(2026, 10, 3) }];
+    zeige();
+    await screen.findByText(/Maria Huber/);
+    expect(screen.queryByText(/entspricht nicht der Fassung/)).not.toBeInTheDocument();
+  });
+});

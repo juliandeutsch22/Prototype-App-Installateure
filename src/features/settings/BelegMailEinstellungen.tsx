@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import Card from '@/components/Card';
 import Speicherleiste from '@/components/Speicherleiste';
@@ -7,6 +7,7 @@ import { InputField, TextareaField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
 import { updateCompany } from '@/lib/db/company';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useInhaltUebernehmen } from '@/lib/useInhaltUebernehmen';
 import {
   PLATZHALTER, STANDARD_VORLAGEN, adresseFehler, betreffFehler, unbekanntePlatzhalter, type BelegArt, type MailVorlagen,
 } from '@shared/belegMail';
@@ -48,13 +49,12 @@ export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boo
       },
     };
   };
-  const uebernehmen = () => {
-    const g = gespeichert();
+  const uebernehmen = (g = gespeichert()) => {
     setAntwort(g.antwort);
     setVorlagen(g.vorlagen);
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei einem neuen Stand des Betriebs, wie bisher
-  useEffect(uebernehmen, [company]);
+  // Nur, wenn sich diese Werte geändert haben: auch andere Karten der Seite laden den Betrieb neu.
+  useInhaltUebernehmen(gespeichert(), uebernehmen);
 
   if (!bearbeiten) {
     return (

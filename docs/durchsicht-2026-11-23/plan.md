@@ -1754,11 +1754,12 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 6 Material: Bestand | ausgeliefert 24.12.2026 | `paket-6.md` |
 | 8 Vorschau, Bildwerkzeug, Inventar | ausgeliefert 24.12.2026 (Schritt 7 nicht) | `paket-8.md` |
 | 12 WebKit für Büro und Tablet (L-11) | ausgeliefert 24.12.2026 | `paket-12.md` |
-| 7 Rechnungsfenster herausgelöst | gebaut, PR folgt | `paket-7.md` |
-| 9 Bausteine und Wächter | erste Hälfte gebaut, PR folgt; zweite in Arbeit | `paket-9a.md` |
-| 11 Zeilen- und Textregel | gebaut, PR folgt (E-B17 wartet auf das Bild) | `paket-11.md` |
-| 27 Auslieferung | gebaut, PR folgt | `paket-27.md` |
-| Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026 (Wortlaut der Muster gegen die RIS-Fassung ab 1.10.2026 abgleichen) | `paket-annahme-recht.md` |
+| 7 Rechnungsfenster herausgelöst | ausgeliefert 24.12.2026 | `paket-7.md` |
+| 9 Bausteine und Wächter | ausgeliefert 24.12.2026 | `paket-9a.md`, `paket-9b.md` |
+| 10 Eine Schreibweise | ausgeliefert 24.12.2026 | `paket-10.md` |
+| 11 Zeilen- und Textregel | ausgeliefert 24.12.2026 (E-B17 wartet auf das Bild) | `paket-11.md` |
+| 27 Auslieferung | ausgeliefert 24.12.2026 | `paket-27.md` |
+| Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026; Wortlaut der Muster am 24.12.2026 auf die Fassung ab 1.10.2026 gestellt | `paket-annahme-recht.md` |
 | Kanzleifragen K-1 bis K-10 (Entscheidung 29.11.2026) | recherchiert; gebaut K-1 a (Paket 4), K-4/K-8 (Annahme), K-6 teilweise und K-7 (Paket 5); folgen K-1 b–d, K-2, K-10 (Paket 24), K-3, K-5, K-9 (Paket 21), K-6 P-8 (Paket 23) | `kanzlei-recherche.md` |
 
 ### 9.1 Reihenfolge und Abhängigkeiten
