@@ -14,6 +14,11 @@ const oeffnen = async (page: Page, pfad: string, breite: number, { rolle = 'Admi
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 };
+/** Den Reiter wählen und seinen Inhalt abwarten: davor gilt noch der Inhalt des vorigen Reiters. */
+const reiter = async (page: Page, name: string) => {
+  await page.getByRole('tab', { name }).click();
+  await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+};
 /** Abstand der ersten Textkante eines Elements von der linken Kante seines Blatts. */
 const einzug = (page: Page, waehler: string) => page.locator(waehler).locator('visible=true').first().evaluate((el) => {
   const r = document.createRange();
@@ -36,7 +41,7 @@ for (const [breite, soll] of [[390, 16], [834, 24], [1440, 24]] as const) {
 
 test('D2-A5: die Auswahl „Top“ der Liegenschaft steht über ihren Zeilen (vorher 8 px davor)', async ({ page }) => {
   await oeffnen(page, '/liegenschaften/l1', 1440, { rolle: G, extra: '&module=kunden.liegenschaften' });
-  await page.getByRole('tab', { name: 'Baustellen und Wartungen' }).click();
+  await reiter(page, 'Baustellen und Wartungen');
   const feld = page.locator('#l-top-filter');
   await expect(feld).toBeVisible();
   expect(await feld.evaluate((f) => Math.round(f.getBoundingClientRect().left - f.closest('.karte')!.getBoundingClientRect().left))).toBe(24);
@@ -76,8 +81,8 @@ test('V-2, D3-11: Kästchen und Schritt der Arbeitszeile auf der Flucht (vorher 
 for (const breite of [390, 834]) {
   test(`D2-A1: ein Knopf im Kartenkopf liegt nie auf dem Titel — ${breite} px (vorher 10 px darüber)`, async ({ page }) => {
     await oeffnen(page, '/admin-projects/p1', breite, { rolle: G });
-    await page.getByRole('tab', { name: 'Scheine' }).click();
-    const knopf = page.locator('.karte-kopf a.lot-knopf').locator('visible=true').first();
+    await reiter(page, 'Scheine');
+    const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Handwerksschein schreiben' });
     await expect(knopf).toBeVisible();
     const lage = await knopf.evaluate((k) => {
       const t = k.closest('.karte-kopf')!.querySelector('.titel-karte')!.getBoundingClientRect();
@@ -100,7 +105,7 @@ test('D2-A1 bleibt gleich: ein Textverweis im Kartenkopf macht ihn nicht höher 
 for (const breite of [390, 1440]) {
   test(`D2-A6: ein Verweis als Wert macht die Angabe nicht höher — ${breite} px (vorher 48 statt 22), Tastfläche bleibt`, async ({ page }) => {
     await oeffnen(page, '/liegenschaften/l1', breite, { rolle: G, extra: '&module=kunden.liegenschaften' });
-    await page.getByRole('tab', { name: 'Stammdaten' }).click();
+    await reiter(page, 'Stammdaten');
     const wert = page.locator('.akten-angaben dd:has(a)').locator('visible=true').first();
     await expect(wert).toBeVisible();
     const masse = await wert.evaluate((dd) => {
