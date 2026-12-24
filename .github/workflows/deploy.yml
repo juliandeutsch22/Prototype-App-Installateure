@@ -199,6 +199,13 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
+      # Die Inhaltsregel nennt nur das eigene Projekt bei Supabase, nicht alle
+      # (S-11). `firebase.json` ist die Vorlage, ausgeliefert wird diese Datei.
+      - name: Inhaltsregel auf die eigene Datenbank einengen
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: node scripts/inhaltsregel.mjs schreiben firebase.auslieferung.json
+
       # Der Schlüssel landet außerhalb des Arbeitsverzeichnisses, damit er
       # weder in den Build noch versehentlich in einen Commit gerät.
       - name: Dienstkonto bereitstellen
@@ -232,6 +239,7 @@ jobs:
           WER: ${{ github.actor }}
         run: |
           npx --yes firebase-tools@15.37.0 deploy \
+            --config firebase.auslieferung.json \
             --only hosting \
             --project "$PROJECT_ID" \
             --non-interactive \
@@ -251,3 +259,8 @@ jobs:
           PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           STAND: ${{ github.sha }}
         run: node scripts/fassung-live.mjs "https://${PROJECT_ID}.web.app" "$STAND"
+
+      - name: Trägt sie die eingeengte Inhaltsregel?
+        env:
+          PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+        run: node scripts/inhaltsregel.mjs pruefen firebase.auslieferung.json "https://${PROJECT_ID}.web.app"
