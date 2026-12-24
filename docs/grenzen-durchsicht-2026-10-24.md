@@ -1226,6 +1226,10 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
   selben Tag oder über die Retoure.
 - **Material, das vor dem 24.12.2026 beim Ändern oder Auflösen einer Rüstliste verschwunden ist, stellt
   Senklot nicht wieder her.** Grund: Altdaten.
+- **Bricht das Hochladen eines Baustellendokuments ohne Antwort ab und versucht es niemand noch einmal,
+  kann eine Datei ohne Eintrag im Speicher bleiben.** Grund: technisch bei jemand anderem — ohne Antwort
+  des Servers lässt sich nicht sagen, ob der Eintrag steht; löschte die App die Datei, ließe sich ein
+  gespeicherter Plan nicht mehr öffnen.
 - **„Bis wann?“ ist eine Angabe, keine Zusage: die App mahnt nicht, wenn der Tag verstreicht.** Grund:
   fachlich — was das Lager zuerst holt, entscheidet der Betrieb.
 - **Nach einer Rücklastschrift nimmt Senklot einen gebuchten Skonto nicht selbst zurück; es sagt, dass
