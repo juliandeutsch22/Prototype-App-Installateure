@@ -136,6 +136,8 @@ describe('Eine Person der Belegschaft', () => {
       kontoumstellungen: 0, passwort_anfragen: 0, zwei_faktor_ruecksetzungen: 0,
       // F14: Zählungen in offenen Zähllisten (Prüfung mit Inhalt: `inventurZaehlliste.test.ts`).
       offene_zaehllisten: 0,
+      // K-6 (29.11.2026): von ihr gemeldete Klärfälle (Prüfung mit Inhalt: `scheinKlaerfach.test.ts`).
+      scheine_nicht_angekommen: 0,
     });
     expect(b!.aufbewahren).toEqual([
       { was: 'Zeitbuchungen', anzahl: 1, bis: '2106-12-31', grund: expect.stringContaining('§ 132 BAO') },

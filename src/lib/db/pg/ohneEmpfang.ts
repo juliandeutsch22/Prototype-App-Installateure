@@ -43,6 +43,9 @@ import { lagerImBrowser, lagerVerfuegbar } from '@/lib/sync/lagerIndexedDB';
 import { supabaseSender } from '@/lib/sync/supabaseSender';
 import { nachsenden, FACH_GELEERT, beiVormerkungGesichert, zurueckholen } from '@/lib/sync/ausgangsfach';
 import { zeitEntwurfAus, zeitEntwurfMerken } from '@/lib/zeitEntwuerfe';
+import { scheinSichern } from '@/lib/scheinSicherung';
+import { klaerfaelleHochladen } from './scheinKlaerfach';
+import { SCHEIN_TABELLE } from '@/features/worksheets/vorgemerkt';
 import { derClient } from './kern';
 import { objektAlsZeile } from './felder';
 import { eigeneAenderung } from '../eigeneAenderung';
@@ -70,9 +73,27 @@ function lager(): Lager | null {
   EINE AUFGEGEBENE ZEITBUCHUNG WIRD ZUM ENTWURF (Z4). Hier angemeldet, in der
   Datenschicht, nicht in einer Ansicht: die Sicherung muss auch greifen, wenn
   gerade keine Seite mit Zeiten offen ist.
+
+  EIN AUFGEGEBENER HANDWERKSSCHEIN WIRD GESICHERT (P-1, Durchsicht
+  23.11.2026) — samt Unterschriften, in IndexedDB, bevor das Fach räumt.
+  Nur nach einer Ablehnung des Servers (`endgueltig`): nach einem Fehler auf
+  dem Gerät liegt der Vorgang womöglich noch im Fach, und eine Sicherung
+  daneben stünde später als „nicht angekommen“ da, obwohl er ankam.
 */
-beiVormerkungGesichert((vorgaenge, grund) => {
-  if (vorgaenge[0]?.tabelle !== 'time_entries') return false;
+beiVormerkungGesichert((vorgaenge, grund, endgueltig) => {
+  const tabelle = vorgaenge[0]?.tabelle;
+  if (tabelle === SCHEIN_TABELLE) {
+    if (!endgueltig) return false;
+    /*
+      K-6: gleich danach ins Klärfach des Betriebs — erst nach dessen
+      Bestätigung geht die Kopie vom Gerät (`klaerfaelleHochladen`).
+    */
+    return scheinSichern(vorgaenge, grund).then((r) => {
+      if (r === true) void klaerfaelleHochladen(vorgaenge[0]?.uid ?? angemeldetesKonto).catch(() => undefined);
+      return r;
+    });
+  }
+  if (tabelle !== 'time_entries') return false;
   const e = zeitEntwurfAus(vorgaenge, grund, 'abgelehnt');
   return !!e && zeitEntwurfMerken(e);
 });
@@ -309,7 +330,14 @@ async function einLauf(client?: SupabaseClient): Promise<Bericht> {
     Zeilenschutz ab, und das Fach warf die Buchung als endgültig verloren
     weg. Jetzt bleibt sie liegen, bis ihr Besitzer wieder angemeldet ist.
   */
-  return nachsenden(fach, supabaseSender(c), await sitzungsKonto(c));
+  const konto = await sitzungsKonto(c);
+  const bericht = await nachsenden(fach, supabaseSender(c), konto);
+  /*
+    K-6: was noch gesichert auf dem Gerät liegt (abgelehnt, als kein Netz da
+    war), geht mit derselben Sitzung ins Klärfach.
+  */
+  void klaerfaelleHochladen(konto, client).catch(() => undefined);
+  return bericht;
 }
 
 /**

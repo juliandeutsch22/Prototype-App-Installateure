@@ -5,13 +5,19 @@ Datenschicht. Kein Firebase, kein Supabase, keine Anmeldung.
 
 ```bash
 npm run vorschau                 # Server auf http://localhost:5199/tools/vorschau/
-npm run vorschau:messen          # misst alle Routen auf drei Breiten (Server muss laufen)
-npm run vorschau:fotos -- fotos  # Bilder je Route × Rolle × Breite nach ./fotos/ (optional Filter als 2. Argument)
+npm run vorschau:messen          # misst die Routen auf vier Breiten (Server muss laufen)
+npm run vorschau:fotos -- fotos  # Grundbilder je Route × Rolle × Breite nach ./fotos/ (optional Filter als 2. Argument)
 npm run pruefen:links            # jeder Link je Rolle gegen deren Rechte (startet die Vorschau selbst; läuft in der CI)
+node tools/vorschau/bilder.mjs …     # Bildwerkzeug: Vorher/Nachher, Fassungen nebeneinander (Abschnitt „Bildwerkzeug“)
+node tools/vorschau/messungen.mjs …  # Tastfläche, Flucht, Punkte je Zeile, Wörter über dem Falz (Abschnitt „Messungen“)
+node tools/vorschau/routen.mjs       # die Routenliste, abgeleitet aus navigation.ts
 ```
 
 Chromium: ohne `CHROMIUM_PFAD` nimmt Playwright seinen eigenen Browser; sonst
-`CHROMIUM_PFAD=…` setzen.
+`CHROMIUM_PFAD=…` setzen. Läuft die Vorschau auf einem anderen Port, sagt
+`VORSCHAU_URL=http://localhost:5299/tools/vorschau/` den Skripten, wo
+(`npx vite --config vite.vorschau.config.ts --port 5299 --strictPort` nach
+`node tools/vorschau/stubs-erzeugen.mjs`).
 
 Aufrufen lässt sich jede Route über Abfrageparameter:
 
@@ -25,8 +31,8 @@ Layoutfehler zeigen sich nicht im Test. `jsdom` rechnet kein Layout — eine
 Karte, die 200 Pixel aus dem Bild läuft, ist dort grün. Diese Vorschau
 rendert in einem echten Browser und lässt sich vermessen.
 
-`npm run vorschau:messen` geht jede Route auf **390 / 834 / 1440 px** durch,
-öffnet dabei jedes `<details>` und jede aufklappbare Karte und meldet:
+`npm run vorschau:messen` geht seine Routen auf **375 / 390 / 834 / 1440 px**
+durch, öffnet dabei jedes `<details>` und jede aufklappbare Karte und meldet:
 
 - Seiten, die sich waagrecht schieben lassen
 - Elemente, die aus ihrem Behälter laufen
@@ -36,7 +42,8 @@ rendert in einem echten Browser und lässt sich vermessen.
 **834 px ist die wichtigste Breite.** Dort steht die Seitenleiste schon, aber
 der Platz ist knapp — die vier Layoutfehler aus dem Durchgang vom 18.09. waren
 dort am schlimmsten oder ausschliesslich dort. Telefon (keine Seitenleiste) und
-Schreibtisch (viel Platz) sind beide gutmütig.
+Schreibtisch (viel Platz) sind beide gutmütig. 375 px misst die kleinste
+iPhone-Breite mit, an der sich Zeilenformen zuerst umbrechen.
 
 ## Was NICHT stimmt und auch nicht stimmen soll
 
@@ -44,7 +51,8 @@ Die Stubs liefern Beispieldaten, keine echte Logik. Was hier „0 Einträge"
 zeigt oder eine Zahl anders rechnet, ist kein Befund über die App. Geprüft
 wird die **Form**, nicht der Inhalt.
 
-Falschmeldungen der Messung, die keine Fehler sind:
+Falschmeldungen der Messung, die keine Fehler sind (alle in `HARMLOS` in
+`messen.mjs`; die mit „23.11.2026“ kamen mit der Durchsicht dazu, V-16):
 
 | Meldung | Warum sie kommt |
 |---|---|
@@ -52,20 +60,161 @@ Falschmeldungen der Messung, die keine Fehler sind:
 | natives `input[type=file]` läuft über | Die Überbreite liegt im Schatten-DOM des Steuerelements |
 | `h2.titel-karte` oder eine Zeile mit „i“ am rechten Rand läuft 8 px über | Die negativen Ränder, die dem „i" seine 44 px Tastfläche geben; die Tastfläche reicht in die Polsterung. Erkannt wird das „i“ selbst (Knopf mit `aria-controls` und `aria-expanded`), nicht ein Klassenname |
 | Elemente mit `truncate` | Die kürzen absichtlich mit Auslassungspunkten |
-| Textfeld (`input`) läuft über | Sein **Wert** ist länger als das Feld (etwa ein langer Kundenname) und scrollt darin — wie in jedem Textfeld. Ein Feld, das selbst aus der Seite ragt, meldet die Messung weiter als „ragt hinaus“ (wird herausgefiltert) |
-| Formular mit `.aktionsleiste` läuft 16 px über | Die Leiste reicht in einer Karte absichtlich bis an deren Kanten; die Karte schneidet dort ab (wird herausgefiltert) |
+| Textfeld (`input`) läuft über oder ist „abgeschnitten“ | Sein **Wert** ist länger als das Feld (etwa ein langer Kundenname) und scrollt darin — wie in jedem Textfeld. Ein Feld, das selbst aus der Seite ragt, meldet die Messung weiter als „ragt hinaus“. Bis 23.11.2026 griff der Filter nur bei „läuft über“ |
+| Formular mit `.aktionsleiste` läuft 16 px (Handy) bzw. 24 px (ab Tablet) über | Die Leiste reicht in einer Karte absichtlich bis an deren Kanten (`--blatt-rand`); die Karte schneidet dort ab. Seit E86 sind es ab dem Tablet 24 px — der Filter nahm bis 23.11.2026 nur 16 an |
+| 23.11.2026: `span.schalter-name` „ragt hinaus“ (`/settings/module`) | Der Name steht als Vorlesetext in einem `.sr-only`-Elternteil (`Schalter.tsx`); der Filter sah `sr-only` nur am Element selbst |
+| 23.11.2026: `span.ue-zahl-name` läuft über (`/accounting` ab Tablet) | Ab 760 px bewusst auf 1 px beschnitten (`lot-uebersicht.css`) — dieselbe Absicht wie `sr-only` |
+| 23.11.2026: `masslinie-marke` +3 px samt Eltern (`masslinie`, `zeile-stand`, `akten-stunden` …) | Das 45°-Häkchen der Maßmarke ragt über ihre 1 px Breite |
+| 23.11.2026: Zeile mit Wischaktionen läuft über, `wisch-aktionen` „ragt hinaus“ (`/time`, `/anforderungen`, Handy) | Die Wischaktionen parken rechts außerhalb der Zeile; die Zeile schneidet sie ab, bis man wischt |
+| 23.11.2026: `span.zeit-kurz-name` abgeschnitten (`/time`, Handy) | Gewollt: Kurzbezeichnung mit Auslassungspunkten (E91) |
+| 23.11.2026: `span.zeile-zustand` läuft über (`/admin-projects`, Handy) | Die feste Breite (10,5 rem) ist schmaler als der umbrechende Inhalt; zu sehen ist nichts (Bild der Vermessung) |
+| 23.11.2026: `ol.lot`, `li.lot-punkt`, `masskette-pause-text` bis 12 px (`/time`) | Innerhalb des Blatts, nicht sichtbar (Vermessung und Bericht 8) |
+
+**Messskripte kürzen keine Übergänge.** Der erste Lauf der Vermessung vom
+23.11.2026 setzte alle Übergänge auf 1 ms; der Taktgeber (`src/lib/takt.ts`)
+las darauf seinen eigenen Ausgleich falsch zurück, und in den Daten standen
+Abstände und Farben, die es in der App nicht gibt. Gewartet wird stattdessen
+auf Ruhe: Schriften geladen, kein `aria-busy`, Lage und Höhe der Blätter
+zweimal gleich (`werkzeug.mjs`, `aufRuheWarten`).
+
+## Zustände über die Adresse
+
+Mehrere Bildschirme entstehen nur in einem bestimmten Zustand und waren in der
+Vorschau bis zur Durchsicht vom 23.11.2026 nie zu sehen. Sie werden über die
+Adresse eingeschaltet (`faelle.ts`), ohne die Beispielfirma für alle anderen
+Aufnahmen zu ändern; mehrere mit Komma.
+
+| `?fall=` | Bildschirm | Wie |
+|---|---|---|
+| `abgemeldet` | Anmeldung (`?pfad=/login`) | niemand angemeldet (`AuthStub.tsx`) |
+| `faktor-pruefen` | Zwei-Faktor-Abfrage | `zweiterFaktor: 'pruefen'` |
+| `faktor-einrichten` | Zwei-Faktor-Einrichtung; nach „Einrichtung beginnen“, einem beliebigen Code und „Bestätigen“ die **Wiederherstellungscodes** | `zweiterFaktor: 'einrichten'`; die Attrappe liefert zehn Beispielcodes |
+| `startpasswort` | „Willkommen“ — erstes eigenes Passwort | `startpasswortOffen()` sagt ja |
+| `einblick` | Supporteinblick: Band „Einblick in …“, Meta-Zeile mit „Rolle: Support“ | `einblick` gesetzt, angemeldet als „Senklot Support“ |
+| `supportband` | Band des Betriebs: „Der Support hat gerade Einblick …“ | eine offene Freigabe |
+| `offline` | Verbindungsband „Keine Verbindung“ | `navigator.onLine` ist falsch |
+| `live-weg` | Verbindungsband „Die Anzeige aktualisiert sich gerade nicht“ | die Live-Verbindung meldet sich unterbrochen |
+| `neue-fassung` | Leiste „Eine neue Fassung der App steht bereit“ | `/fassung.txt` meldet eine andere Fassung; die Leiste ist die echte aus `src/main.tsx` |
+| `fehlertafel` | Fehlertafel im Layout (`/time`, `/accounting`) | eine reine Rechnung der Attrappe wirft beim Zeichnen |
+| `papierkorb` | Papierkorb mit Inhalt (`/settings/papierkorb`) | je ein verworfener Schein und ein Angebot |
+| `rechnungenLesen` | Projektleitung mit „Rechnungen lesen“ (`/invoices`, `rolle=Projektleiter`) | die Freigabe steht am eigenen Konto |
+
+Dazu:
+
+- `?firma=rechnungsarten,zeitMonatsabschluss` — Ein/Aus-Felder des Betriebs
+  auf „an“ (Rechnungsarten in „Neue Rechnung“; Monatsabschluss in der
+  Mitarbeiterübersicht — Kennzahl „Abschluss“ und „Monat abschließen“ im ⋯
+  stehen nur für einen vergangenen Monat: „Voriger Monat“ wählen). Beide sind
+  ab Werk aus.
+- `?bestand=leer` — ein Betrieb am ersten Tag: nur das eigene Konto, keine
+  Kunden, Baustellen, Belege; Firmendaten nur mit Namen.
+- `?bestand=gewachsen` — der Bestand nach zehn Jahren (siehe „Aufbau“).
+- `?annahme=offen|angenommen|abgelehnt|neuere_fassung|ungueltig|zu_viele|fehler`
+  mit `?pfad=/angebot/annehmen` und dem Schlüssel hinter `#`
+  (`#VORSCHAU-kein-echter-Link-nur-zum-Ansehen-0`) — die Annahmeseite des
+  Kunden in jedem Stand. Ohne Schlüssel: „Link nicht gültig“ wie bisher.
+- `?module=…` und `?logo=…` wie bisher (`AuthStub.tsx`).
+
+Seit Paket 8 zeigt die Vorschau außerdem: Auftragseingang mit Einträgen und
+Akte (`/eingaenge/e1`), Liegenschaftsakte (`/liegenschaften/l1` mit
+`?module=kunden.liegenschaften`), Zählliste (`/lager/inventur/i1`), „Mein
+Fahrzeug“ (`/material` als Mitarbeiter), die fremde Benutzerakte
+(`/user-mgmt/u3`; vorher zeigte jede Adresse die eigene), „Rechnung stellen“
+mit Positionen, die Einkaufsliste mit einem Großhändler und zwei Zeilen
+(`/anforderungen`, Reiter „Einkauf“) und den Kontoauszug — dafür die Datei
+`beispiele/kontoauszug.csv` wählen (Bildwerkzeug: siehe unten).
+
+## Bildwerkzeug
+
+`bilder.mjs` fotografiert die Seiten aus der Routenliste (`routen.mjs`, also
+aus `navigation.ts` samt Akten und Zuständen), je Seite in den Zuständen
+`grund` (wie geladen, ganze Seite), `offen` (alles aufgeklappt), `hilfe`
+(„Hilfe zu dieser Seite“), `mehr` (⋯ im Seitenkopf), `haupt` (Hauptaktion),
+`zeile` (Fenster oder Akte der ersten Zeile) und `zeilenmenue` (⋯ der ersten
+Zeile oder in ihrem Fenster) — hell und dunkel, auf 375, 390, 834 und
+1440 px. Gibt es einen Zustand auf einer Seite nicht, steht das mit Grund in
+`index.json`/`index.html` des Ordners.
+
+**Vor einem Seitenumbau — Vorher-Bilder** (Vorschau läuft, Stand vor dem Umbau):
+
+```bash
+node tools/vorschau/bilder.mjs aufnehmen tools/vorschau/bilder/paket-15/vorher --seite /invoices
+```
+
+`--seite` nimmt jede Route, deren Pfad so beginnt (hier auch
+`/invoices/kontoauszug` und die Zustände von `/invoices`). Ohne `--rolle`
+steht jede Seite in ihrer Hauptrolle (Administrator, wo erlaubt);
+`--rolle Buchhaltung` oder `--rolle alle` wählen anders. `--breiten`,
+`--satz hell|dunkel` und `--zustaende grund,hilfe` schränken ein.
+
+**Nach dem Umbau — Nachher und nebeneinander:**
+
+```bash
+node tools/vorschau/bilder.mjs aufnehmen tools/vorschau/bilder/paket-15/nachher --seite /invoices
+node tools/vorschau/bilder.mjs vergleichen tools/vorschau/bilder/paket-15/vorher tools/vorschau/bilder/paket-15/nachher tools/vorschau/bilder/paket-15/vergleich
+```
+
+`vergleichen` legt jedes geänderte Bild als Paar ab (links vorher, rechts
+nachher), nennt pixelgleiche und — mit Fehlercode — Bilder, die es nachher
+nicht mehr gibt (ein Zustand, der verschwunden ist), und schreibt
+`index.html` zum Durchsehen.
+
+**Zwei Fassungen einer Stelle** (Vorlagen an den Auftraggeber, Abschnitt 10.6
+des Plans): die zweite Fassung als CSS-Datei, nur ein Ausschnitt:
+
+```bash
+node tools/vorschau/bilder.mjs aufnehmen bilder/kopf-a --seite /customers --breiten 834,1440 --satz hell --zustaende grund --ausschnitt .plankopf
+node tools/vorschau/bilder.mjs aufnehmen bilder/kopf-b --seite /customers --breiten 834,1440 --satz hell --zustaende grund --ausschnitt .plankopf --css vorschlag-b.css
+node tools/vorschau/bilder.mjs vergleichen bilder/kopf-a bilder/kopf-b bilder/kopf-vergleich --links "Fassung A (heute)" --rechts "Fassung B"
+node tools/vorschau/bilder.mjs nebeneinander paar.png bild-a.png bild-b.png --links "Fassung A" --rechts "Fassung B"
+```
+
+`--abfrage '{}'` nimmt nur die Routen ohne Zustand (ohne `?fall=` usw.).
+
+**Ablage.** Bilder gehören nicht ins Repo. `tools/vorschau/bilder/` ist
+dafür vorgesehen und ausgenommen (`.gitignore` hier); was bleiben soll, hängt
+am PR oder steht als Artefakt daneben. Neu erzeugt ist jedes Bild mit dem
+Aufruf oben und dem Stand des Repos — die Beispieldaten sind fest bis auf die
+Tage relativ zur laufenden Woche.
+
+## Messungen
+
+`messungen.mjs` misst je Route und Breite (Grundzustand; `--aufgeklappt`
+öffnet vorher alles):
+
+- `tastflaeche` — Antippbares unter 44 px. Mit den Berichtigungen der
+  Gegenprüfung (Bericht 8): ein umgebendes `label` und das Klick-Ziel der
+  Elternzeile zählen zur Tastfläche, Pseudo-Elemente mit `inset` ebenso;
+  jeder Punkt der Mittellinien wird mit `elementFromPoint` nachgeprüft, also
+  zählt auch, was ein Vorfahr abschneidet oder ein Nachbar verdeckt;
+  Abgeschnittenes (außerhalb geparkte Wischaktionen) zählt nicht als
+  sichtbar. Benannte Ausnahmen: Knopf „klein“ (36 px), Monatsraster am Tablet
+  (E88), Verweis im Fließtext. Geprüft in `tests/links/messskripte.spec.ts`.
+- `flucht` — Zeilenanfänge in einem Blatt gegen `--blatt-rand`.
+- `punkte` — Zeilen mit drei oder mehr Trennpunkten „·“/„•“.
+- `falz` — Wörter im Inhalt und über dem Falz (Seite nicht gerollt).
+
+```bash
+node tools/vorschau/messungen.mjs --seite /time --rolle Mitarbeiter --breiten 390 --messung tastflaeche,falz --ziel messung.json
+```
 
 ## Aufbau
 
 | Datei | Rolle |
 |---|---|
-| `daten.ts` | Beispieldaten. Absichtlich **lange** Namen — daran zeigen sich Umbrüche. Mit `?bestand=gewachsen` kommt der Bestand eines Betriebs nach zehn Jahren dazu (`tools/testbestand/gewachsenerBetrieb.ts`: 50 Personen, 2.000 Kunden, 4.000 Baustellen, 6.000 Rechnungen; Buchungen ab dem Vormonat). |
-| `stubs-erzeugen.mjs` | Liest die Exporte aus `src/lib/db/*.ts` und `src/lib/db/pg/*.ts` und schreibt passende Stubs nach `db/`. Läuft vor jedem Start. Formen, die sich nicht aus dem Namen ableiten lassen, stehen dort in `FEST`. |
+| `daten.ts` | Beispieldaten. Absichtlich **lange** Namen — daran zeigen sich Umbrüche. Mit `?bestand=gewachsen` kommt der Bestand eines Betriebs nach zehn Jahren dazu (`tools/testbestand/gewachsenerBetrieb.ts`: 50 Personen, 2.000 Kunden, 4.000 Baustellen, 6.000 Rechnungen; Buchungen ab dem Vormonat); mit `?bestand=leer` ein leerer Betrieb. |
+| `faelle.ts` | Die Zustände über die Adresse (`?fall=`, `?firma=`, `?annahme=`, `?bestand=leer`). |
+| `stubs-erzeugen.mjs` | Liest die Exporte aus `src/lib/db/*.ts` und `src/lib/db/pg/*.ts` und schreibt passende Stubs nach `db/`. Läuft vor jedem Start. Formen, die sich nicht aus dem Namen ableiten lassen, stehen dort in `DATEN` und `FEST` — jede neue Form gehört von Hand in `tests/unit/vorschauErsatz.test.ts`. |
 | `fest/` | Handgeschriebene Stubs (Ausgangsfach, Katalogimport), werden nach dem Erzeugen über `db/` gelegt. |
-| `fotos.mjs` | Fotografiert jede Route je Rolle auf 390 / 834 / 1440 px. |
+| `beispiele/` | Dateien zum Einspielen: `kontoauszug.csv` (George-Form, passt auf die Beispielrechnungen). |
+| `routen.mjs` | Die Routenliste aus `navigation.ts` (`NAV`, `UNTER`) und die Zusätze (Akten, Zustände). |
+| `werkzeug.mjs` | Gemeinsames: Browser, Breiten, hell/dunkel, Warten auf Ruhe. |
+| `bilder.mjs` | Das Bildwerkzeug (oben). |
+| `messungen.mjs` | Die Messungen (oben). |
+| `fotos.mjs` | Fotografiert eine feste Liste von Routen je Rolle auf 375 / 390 / 834 / 1440 px (älter; für Vorher/Nachher `bilder.mjs`). |
 | `AuthStub.tsx` | Ersetzt `AuthContext`. Gibt ein **stabiles** Objekt zurück — sonst laufen die Abos endlos neu auf. |
 | `leer.ts` | Ersatz für Firebase, Supabase und Push. Nur Namen, keine Wirkung. |
-| `messen.mjs` | Der Durchgang über alle Routen. |
+| `messen.mjs` | Der Durchgang über seine Routen (Überlauf, Abschneiden, JS-Fehler). |
 | `schnell.mjs` | Eine Route auf einen Blick: ganzseitiges Bild und Breite der Seite, Fehler beim Rendern (`node tools/vorschau/schnell.mjs /time Mitarbeiter 390 /tmp/zeit.png`). |
 | `ausschnitt.mjs` | Ein Element fotografieren, wahlweise nach einem Klick (`… ausschnitt.mjs <pfad> <rolle> <breite> <datei> <selektor> [höhe] [klick-selektor]`) — für Vorher/Nachher eines Bausteins. |
 | `schriften.mjs` | Misst die Schrift jeder Seite je Rolle, Breite und Reiter (Größe, Schriftart, Gewicht, Klassen) und zählt die Größen je Schriftart (`… schriften.mjs <ziel.json> [filter]`). Für E97 entstanden: die Skala hält `tests/links/schriftskala.spec.ts` fest, hiermit sieht man, wo welche Größe steht. |

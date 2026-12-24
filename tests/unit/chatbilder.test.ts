@@ -103,6 +103,22 @@ describe('Senden mit Vorschaubild', () => {
     expect((vorgaenge[1].daten.parameter as { p_anhaenge: unknown }).p_anhaenge).toEqual([{ id: 'a1', name: 'plan.pdf' }]);
   });
 
+  /*
+    S-5 (Nachzug 29.11.2026): der Ort jedes Anhangs liegt NEBEN den
+    Parametern — so findet das Gespräch einen schon hochgeladenen Anhang
+    wieder, wenn der Server die Nachricht ablehnt. Gegenprobe (gesehen): ohne
+    den Eintrag in `nachrichtSenden` ist `daten.anhaenge` undefiniert — rot.
+    Dass die Parameter selbst gleich bleiben, halten die Fälle darüber fest.
+  */
+  it('S-5: der Ort jedes Anhangs steht neben den Parametern, nicht darin', async () => {
+    await senden([{ id: 'a1', name: 'f.jpg', inhalt: foto(100), vorschau: { id: 'v1', inhalt: foto(10) } }]);
+    const aufruf = vorgaenge[vorgaenge.length - 1].daten;
+    expect(aufruf.anhaenge).toEqual([
+      { id: 'a1', eimer: 'nachrichten-privat', pfad: 'nachrichten/b/k1/n1/a1', vorschauPfad: 'nachrichten/b/k1/n1/v1' },
+    ]);
+    expect(Object.keys(aufruf.parameter as object)).not.toContain('anhaenge');
+  });
+
   it('im Ausgangsfach ist das Vorschaubild kein eigener Anhang', () => {
     const v = (folge: number, x: Partial<Vormerkung>): Vormerkung => ({
       folge, zeile: 'n1', tabelle: NACHRICHT_TABELLE, art: 'aufruf', daten: {}, versuche: 0, angelegt: 1000 + folge, ...x,

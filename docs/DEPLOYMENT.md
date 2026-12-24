@@ -78,6 +78,26 @@ Unterauftragsverarbeiter stehen bleibt.
      Für ein verlorenes Gerät gibt es „Mein Konto › Auf allen Geräten
      abmelden“ — die Datenbank nimmt dessen Token danach sofort nicht mehr an.
 
+5. **Zeilengrenze der Schnittstelle ablesen und hier festhalten** (Durchsicht
+   23.11.2026, N-L-2). PostgREST gibt je Antwort höchstens so viele Zeilen
+   zurück, wie *Project Settings → Data API → Settings → „Max rows“* nennt
+   (Dashboard; Vorgabe des Dienstes 1.000) — auch für eine Datenbankfunktion,
+   ohne Fehler und ohne Hinweis. `supabase/config.toml` (`max_rows = 1000`)
+   gilt nur für den örtlichen Stapel; kein Auftrag überträgt die Datei
+   (`supabase config push` kommt nicht vor).
+
+   | Projekt | Max rows | abgelesen am | von |
+   |---|---|---|---|
+   | das gehostete Projekt (`installateur-demo`) | **noch abzulesen** | — | — |
+
+   **Der Code verlässt sich auf keinen bestimmten Wert:** Tabellen holt
+   `abfragen` in Seiten zu 500 (`SEITE` in `src/lib/db/pg/kern.ts`),
+   Funktionen mit Zeilenmenge `rpcAlle` — oder sie haben einen begründeten
+   Eintrag in `tests/unit/funktionsgrenzen.test.ts`. Der Wert muss nur
+   **mindestens 500** sein, sonst hielte eine volle Seite eine abgeschnittene
+   für die letzte. Liegt er darunter: *nicht* hier herabsetzen, sondern
+   `SEITE` senken und `tests/supabase/zeilengrenze.test.ts` anpassen.
+
 > **Der `service_role`-Schlüssel gehört nirgendwo hin, wo ein Browser ihn
 > sieht.** Er hebelt den Zeilenschutz vollständig aus. Er wird an genau zwei
 > Stellen gebraucht: einmal von Hand für die Erstanlage (Schritt 4) und in den

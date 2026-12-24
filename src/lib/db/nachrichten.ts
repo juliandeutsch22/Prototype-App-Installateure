@@ -39,6 +39,7 @@ export {
   hatGespraeche,
   ungeleseneZahl,
   anhangAdressen,
+  anhangZurueckholen,
   ANHANG_ADRESSE_GUELTIG_S,
   abonniereNachrichtenStand,
 } from './pg/nachrichten';

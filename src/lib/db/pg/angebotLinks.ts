@@ -20,10 +20,20 @@ import { zeileAlsObjekt } from './felder';
  * - `gegenstandslos` — das Angebot ist nicht mehr versendet (intern
  *   angenommen, abgelehnt, ersetzt) oder eine andere Fassung angenommen,
  * - `geaendert` — das Angebot wurde nach dem Erzeugen geändert,
- * - `neuere_fassung` — nach dem Link entstand eine weitere Fassung (A4).
+ * - `neuere_fassung` — nach dem Link entstand eine weitere Fassung (A4),
+ * - `zurueckgenommen` — angenommen, dann vom Betrieb zurückgenommen (N-A-1),
+ * - `vertrag_widerrufen` — der Kunde hat über „Vertrag widerrufen“ widerrufen (§ 13a FAGG).
  */
 export type AngebotLinkZustand =
-  | 'offen' | 'angenommen' | 'abgelehnt' | 'widerrufen' | 'abgelaufen' | 'gegenstandslos' | 'geaendert' | 'neuere_fassung';
+  | 'offen' | 'angenommen' | 'abgelehnt' | 'widerrufen' | 'abgelaufen' | 'gegenstandslos' | 'geaendert' | 'neuere_fassung'
+  | 'zurueckgenommen' | 'vertrag_widerrufen';
+
+/** Ist eine (Eingangs-)Bestätigung beim Mailserver angekommen? Aus dem Protokoll des Belegversands. */
+export interface MailStand {
+  zustand: 'laeuft' | 'versendet' | 'gescheitert';
+  am?: string | null;
+  fehler?: string | null;
+}
 
 export interface AngebotLink {
   id: string;
@@ -56,6 +66,31 @@ export interface AngebotLink {
   zustand: AngebotLinkZustand;
   /** Die Fassung, die nach dem Link entstand und ihn überholt (A4) — sonst leer. */
   neuereFassung?: string | null;
+  /**
+   * Die Baustelle eines anderen Kunden, der das Angebot zugeordnet ist
+   * (Durchsicht 23.11.2026, A-3) — dann gilt der Link nicht mehr, und die
+   * Akte sagt warum. Sonst leer.
+   */
+  fremdeBaustelle?: { nummer: string; kunde: string } | null;
+  /** 1 = vor den Rechtstexten (zeigt sich wie bisher), 2 = mit `recht` im Schnappschuss (K-4). */
+  fassung?: number;
+  /** Galt der Kunde beim Erzeugen als Verbraucher? */
+  verbraucher?: boolean;
+  mitAgb?: boolean;
+  angenommenEmail?: string | null;
+  rechtstexteGelesen?: boolean | null;
+  /** Verlangen nach § 10 FAGG — leer: kein Verbraucher oder alter Weg. */
+  vorzeitigVerlangt?: boolean | null;
+  /** Letzter Tag der Rücktrittsfrist (`JJJJ-MM-TT`), bei Verbrauchern. */
+  fristEnde?: string | null;
+  /** Bis wann der Kunde noch über die Seite widerrufen kann. */
+  widerrufBis?: string | null;
+  zurueckgenommenAm?: string | null;
+  vertragWiderrufenAm?: number;
+  widerrufName?: string | null;
+  widerrufEmail?: string | null;
+  bestaetigung?: MailStand | null;
+  widerrufBestaetigung?: MailStand | null;
 }
 
 /** Was beim Erzeugen zurückkommt — der Schlüssel im Klartext, das einzige Mal. */
@@ -139,4 +174,92 @@ export async function listUeberLinkAngenommen(): Promise<UeberLinkAngenommen[]> 
 export async function angebotLinkGesehen(linkId: string): Promise<void> {
   const { error } = await derClient().rpc('angebot_link_gesehen', { p_link: linkId });
   if (error) throw new Error(error.message);
+}
+
+/** Ein Widerruf über den Link, dessen Annahme noch steht — für die Startseite. */
+export interface OffenerWiderruf {
+  link: string;
+  angebot: string;
+  nummer: string;
+  kunde: string;
+  baustelle?: string;
+  baustelleId?: string;
+  /** Millisekunden. */
+  widerrufenAm: number;
+  name?: string;
+}
+
+/** Lesend (`stable`, `LESENDE_FUNKTIONEN`): bis die Führung die Annahme zurücknimmt. */
+export async function listOffeneWiderrufe(): Promise<OffenerWiderruf[]> {
+  const { data, error } = await derClient().rpc('angebot_widerrufe_offen');
+  if (error) throw new Error(error.message);
+  return ((data as Record<string, unknown>[] | null) ?? []).map((z) => ({
+    link: String(z.link),
+    angebot: String(z.angebot),
+    nummer: String(z.nummer ?? ''),
+    kunde: String(z.kunde ?? ''),
+    ...(typeof z.baustelle === 'string' && z.baustelle ? { baustelle: z.baustelle } : {}),
+    ...(typeof z.baustelle_id === 'string' ? { baustelleId: z.baustelle_id } : {}),
+    widerrufenAm: Date.parse(String(z.widerrufen_am)),
+    ...(typeof z.name === 'string' ? { name: z.name } : {}),
+  }));
+}
+
+/** Für die Planung: die Rücktrittsfrist eines Verbrauchers, der ohne Verlangen nach § 10 annahm (oder widerrief). */
+export interface Ruecktrittsfrist {
+  angebot: string;
+  angenommenAm: string;
+  fristEnde: string;
+  fruehesterBeginn: string;
+  verlangt: boolean;
+  widerrufenAm?: string | null;
+}
+
+export async function baustelleRuecktrittsfrist(baustelle: string): Promise<Ruecktrittsfrist[]> {
+  const { data, error } = await derClient().rpc('baustelle_ruecktrittsfrist', { p_baustelle: baustelle });
+  if (error) throw new Error(error.message);
+  return ((data as Record<string, unknown>[] | null) ?? []).map((z) => ({
+    angebot: String(z.angebot ?? ''),
+    angenommenAm: String(z.angenommen_am ?? ''),
+    fristEnde: String(z.frist_ende ?? ''),
+    fruehesterBeginn: String(z.fruehester_beginn ?? ''),
+    verlangt: z.verlangt === true,
+    widerrufenAm: typeof z.widerrufen_am === 'string' ? z.widerrufen_am : null,
+  }));
+}
+
+/**
+ * Eine gescheiterte (Eingangs-)Bestätigung noch einmal senden — über die
+ * Edge Function `angebot-annahme`, mit der Anmeldung der Person (die
+ * Datenbank prüft, dass sie zur Führung gehört).
+ */
+export async function bestaetigungErneut(linkId: string, art: 'annahme' | 'widerruf'): Promise<void> {
+  const { error } = await derClient().functions.invoke('angebot-annahme', {
+    body: { aktion: 'bestaetigung_erneut', link: linkId, art },
+  });
+  if (error) {
+    const rumpf = await (error as { context?: Response }).context?.json?.().catch(() => undefined) as { grund?: string } | undefined;
+    throw new Error(rumpf?.grund ?? error.message);
+  }
+}
+
+/** Die Geschäftsbedingungen als PDF hochladen (nur die Spitze) — Base64 ohne Kopf. */
+export async function annahmeAgbSpeichern(name: string, inhaltBase64: string): Promise<{ sha256: string; name: string; bytes: number }> {
+  const { data, error } = await derClient().rpc('annahme_agb_speichern', { p_name: name, p_inhalt: inhaltBase64 });
+  if (error) throw new Error(error.message);
+  return data as { sha256: string; name: string; bytes: number };
+}
+
+/** Eine AGB-Datei des Betriebs lesen (lesend). */
+export async function annahmeAgbDatei(sha256: string): Promise<{ name: string; bytes: number; inhalt: string }> {
+  const { data, error } = await derClient().rpc('annahme_agb_datei', { p_sha256: sha256 });
+  if (error) throw new Error(error.message);
+  return data as { name: string; bytes: number; inhalt: string };
+}
+
+/** Name und Größe einer AGB-Datei — ohne den Inhalt (die Spalte ist für Konten nicht lesbar). */
+export async function annahmeAgbKopf(sha256: string): Promise<{ name: string; bytes: number } | null> {
+  const { data, error } = await derClient().from('annahme_agb_dateien').select('name, bytes').eq('sha256', sha256).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { name: String(data.name), bytes: Number(data.bytes) } : null;
 }

@@ -9,14 +9,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'befreiung-a';
-const JAHR = new Date().getFullYear();
 const GRUND = 'Kleinunternehmer, § 6 Abs 1 Z 27 UStG';
 
 let buch: Konto;
-let lfd = 3000;
 
 beforeAll(async () => {
   await betriebAnlegen(BETRIEB);
@@ -27,9 +26,8 @@ beforeAll(async () => {
 afterAll(() => clientEinreichen(null));
 
 function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-300',
     customerName: 'Familie Maier',
     address: 'Hauptplatz 1, 8200 Gleisdorf',

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider, useToast } from '@/components/Toast';
 import VerloreneBuchung from '@/components/VerloreneBuchung';
 import KatalogSuche from '@/features/quotes/KatalogSuche';
@@ -25,7 +26,7 @@ function Melder() {
 describe('Rückmeldungen', () => {
   it('endgültiger Nachsendefehler bleibt bis zur bewussten Bestätigung', () => {
     vi.useFakeTimers();
-    render(<ToastProvider><VerloreneBuchung /></ToastProvider>);
+    render(<MemoryRouter><ToastProvider><VerloreneBuchung /></ToastProvider></MemoryRouter>);
     act(() => vormerkung.melden?.({ zeile: 'z1', tabelle: 'time_entries', grund: 'abgelehnt' }));
     act(() => vi.advanceTimersByTime(60_000));
     // Seit Z4 mit Grund (und, wo bekannt, Tag und Entwurf — siehe unten).
@@ -34,7 +35,7 @@ describe('Rückmeldungen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('eine abgelehnte Zeitbuchung nennt Tag und Grund und wo der Entwurf liegt (Z4)', () => {
-    render(<ToastProvider><VerloreneBuchung /></ToastProvider>);
+    render(<MemoryRouter><ToastProvider><VerloreneBuchung /></ToastProvider></MemoryRouter>);
     act(() => vormerkung.melden?.({
       zeile: 'z1', tabelle: 'time_entries', grund: 'Überschneidet sich mit 07:00–12:00',
       vorgaenge: [{ daten: { date: '2026-11-12', start_time: '11:00' } }], gesichert: true,
@@ -44,7 +45,7 @@ describe('Rückmeldungen', () => {
     );
   });
   it('ein vorgemerkter Schein sagt, warum er nicht ankam (E49)', () => {
-    render(<ToastProvider><VerloreneBuchung /></ToastProvider>);
+    render(<MemoryRouter><ToastProvider><VerloreneBuchung /></ToastProvider></MemoryRouter>);
     act(() => vormerkung.melden?.({
       zeile: 's1', tabelle: 'work_sheets',
       grund: 'Ein Schein im Zustand Unterschrieben lässt sich nicht mehr ändern (Ziel: Unterschrieben)',
@@ -54,7 +55,7 @@ describe('Rückmeldungen', () => {
     );
   });
   it('ein vorgemerktes Foto sagt, dass der Schein es verzeichnet, die Datei aber fehlt (E49)', () => {
-    render(<ToastProvider><VerloreneBuchung /></ToastProvider>);
+    render(<MemoryRouter><ToastProvider><VerloreneBuchung /></ToastProvider></MemoryRouter>);
     act(() => vormerkung.melden?.({ zeile: 'scheine/perl/s1/a.jpg', tabelle: 'scheinfotos', grund: 'Payload too large.' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Ein vorgemerktes Foto konnte nicht hochgeladen werden: Payload too large. Der Schein verzeichnet es, die Datei fehlt.',

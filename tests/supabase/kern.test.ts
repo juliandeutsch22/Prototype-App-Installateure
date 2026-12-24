@@ -275,8 +275,17 @@ describe('Abonnieren', () => {
       },
     } as unknown as SupabaseClient;
 
+    /*
+      AUF EINER TABELLE, DIE REALTIME AUCH MELDET (29.11.2026, Verdacht S-4).
+      Bis dahin stand hier `customers` — die steht nicht in der
+      Veröffentlichung `supabase_realtime`, und Realtime antwortet darauf mit
+      einer Systemmeldung „Unable to subscribe … check Realtime is enabled“.
+      Die ging verloren; seit `kanalHalten` eine solche Abweisung als Störung
+      behandelt, baut der Kanal neu auf, und „abonniert“ stünde zweimal da.
+      Geprüft wird hier die Reihenfolge Abonnieren → Holen, nicht die Tabelle.
+    */
     const stände: Array<unknown[]> = [];
-    const ab = abonnieren('customers', 'kern-a',
+    const ab = abonnieren('materials', 'kern-a',
       (z) => stände.push(z), (e) => { throw e; }, {}, beobachtet);
 
     for (let i = 0; i < BIS_DA && !verlauf.includes('abonniert'); i += 1) await warte(50);
@@ -311,7 +320,8 @@ describe('Abonnieren', () => {
   function gestellterKanal(client: SupabaseClient, verzoegereHolen = 0) {
     let melde: ((n: unknown) => void) | undefined;
     const kanal = {
-      on(_e: string, _o: unknown, cb: (n: unknown) => void) { melde = cb; return kanal; },
+      // Nur der Meldeweg der Tabelle; die Systemmeldungen (Abweisung eines Abos) sind hier nicht Thema.
+      on(e: string, _o: unknown, cb: (n: unknown) => void) { if (e === 'postgres_changes') melde = cb; return kanal; },
       subscribe(cb: (s: string) => void) { queueMicrotask(() => cb('SUBSCRIBED')); return kanal; },
     };
     const gestellt = {

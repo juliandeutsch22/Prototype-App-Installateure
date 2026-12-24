@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
-import { istKnapp } from './lagerartikel';
+import { istKnapp, knappGrenze, knappRegelText } from './lagerartikel';
 import { useSearchParams } from 'react-router-dom';
 import RowMenu from '@/components/RowMenu';
 import { useAuth } from '@/app/AuthContext';
@@ -9,7 +9,7 @@ import { useModul } from '@/lib/useModule';
 import {
   katalogAnzahl,
   katalogBeobachten,
-  LOW_STOCK_THRESHOLD,
+  katalogSeite,
   lagerListe,
   lagerBeobachten,
   nummernTreffer,
@@ -24,6 +24,7 @@ import { fmtMenge } from '@/lib/belegLayout';
 import { bestandBeobachten, bestandDesArtikels } from '@/lib/db/lagerorte';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
+import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { Warnung } from '@/components/Badge';
@@ -53,7 +54,7 @@ const OffeneLieferantenartikel = lazy(() => import('@/features/materials/OffeneL
 
 type Tab = 'bestand' | 'katalog' | 'inventur' | 'import' | 'zuordnen';
 /** Der Filter des Bestands — „knapp“ schliesst „fehlt“ ein, wie auf der Startseite. */
-type Filter = 'alle' | 'knapp' | 'fehlt';
+type Filter = 'alle' | 'knapp' | 'fehlt' | 'reserviert';
 
 const darfEinspielenFuer = (user: Parameters<typeof darfKatalogEinspielen>[0] | null | undefined) =>
   user ? darfKatalogEinspielen(user) : false;
@@ -71,7 +72,9 @@ const JE_SEITE = 20;
  * und wie viel bereits für offene Anforderungen reserviert ist.
  */
 export default function StockView() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
+  /** „Knapp ohne Mindestmenge“ des Betriebs (M-15); `null`: aus. */
+  const grenze = knappGrenze(company);
   const toast = useToast();
   /*
     DER REITER STEHT IN DER ADRESSE (Testbericht 30.09.2026, G8): „Zurück“,
@@ -140,7 +143,8 @@ export default function StockView() {
     setParams(neu, { replace: true });
   };
   const filterWert = params.get('filter');
-  const filter: Filter = filterWert === 'knapp' || filterWert === 'fehlt' ? filterWert : 'alle';
+  // „reserviert“ (M-13) kommt über die Kennzahl im Seitenkopf.
+  const filter: Filter = filterWert === 'knapp' || filterWert === 'fehlt' || filterWert === 'reserviert' ? filterWert : 'alle';
   const setFilter = (f: Filter) => {
     const neu = new URLSearchParams(params);
     if (f === 'alle') neu.delete('filter');
@@ -238,7 +242,7 @@ export default function StockView() {
         filter: ort ? 'alle' : filter,
         reihenfolge: ort ? 'name' : 'frei',
         anzahl: gezeigt,
-        grenze: LOW_STOCK_THRESHOLD,
+        grenze,
         ort: ort || null,
       })
         .then((l) => {
@@ -254,7 +258,7 @@ export default function StockView() {
       weg = true;
       clearTimeout(t);
     };
-  }, [user, begriff, nummernIds, filter, ort, gezeigt, runde, imOrtStand, merken]);
+  }, [user, begriff, nummernIds, filter, ort, gezeigt, runde, imOrtStand, merken, grenze]);
   function neuVersuchen() {
     setError(null);
     setRunde((n) => n + 1);
@@ -266,6 +270,7 @@ export default function StockView() {
   const zeilen: LagerZeile[] = zeilenGelten ? listeJetzt?.zeilen ?? [] : [];
   const lowCount = listeJetzt?.knapp ?? 0;
   const fehltCount = listeJetzt?.fehlt ?? 0;
+  const reserviertArtikel = listeJetzt ? listeJetzt.reserviertArtikel : null;
   const imLagerZahl = listeJetzt?.imLager ?? 0;
 
   /*
@@ -361,11 +366,11 @@ export default function StockView() {
       return;
     }
     let weg = false;
-    lagerListe({ nur: [artikelId], anzahl: 1, grenze: LOW_STOCK_THRESHOLD })
+    lagerListe({ nur: [artikelId], anzahl: 1, grenze })
       .then((l) => { if (!weg) setArtikelFrisch(l.zeilen[0] ?? null); })
       .catch(() => undefined);
     return () => { weg = true; };
-  }, [user, artikelId, runde]);
+  }, [user, artikelId, runde, grenze]);
   const artikel: LagerZeile | null = !artikelId
     ? null
     : artikelFrisch?.id === artikelId
@@ -420,21 +425,41 @@ export default function StockView() {
     }
   };
   /*
-    DIE ARTIKELWAHL fragt ihre eigene Seite: nach Namen, gesucht wie die
-    Liste, so viele wie gezeigt — erst, wenn sie offen ist.
+    DIE ARTIKELWAHL fragt ihre eigene Seite: nach Namen, so viele wie
+    gezeigt — erst, wenn sie offen ist.
+
+    DER WARENEINGANG SUCHT IM GANZEN KATALOG (M-8, Durchsicht 23.11.2026):
+    die erste Lieferung eines neuen Lagerartikels fand ihn bis hierher
+    nicht, und die Nummer vom Lieferschein (eines Großhändlers, die EAN)
+    traf nichts. Jetzt jeder Katalogartikel außer ausgelaufenen, die das
+    Lager nicht führt; einer, der noch nicht im Lager steht, ist
+    gekennzeichnet — der Eingang führt ihn danach dort. Inventur und
+    Umlagern wählen weiter nur Lagerartikel, finden sie aber ebenso über die
+    Nummer eines Großhändlers.
   */
-  const [wahlListe, setWahlListe] = useState<LagerListe | null>(null);
+  const [wahlListe, setWahlListe] = useState<{ zeilen: MitNummer<WithId<Material>>[]; treffer: number; imLager: number | null } | null>(null);
   useEffect(() => {
     if (!user || !wahl) {
       setWahlListe(null);
       return;
     }
     let weg = false;
+    const q = wahlSuche.trim();
     const t = setTimeout(() => {
-      lagerListe({ begriff: wahlSuche.trim(), reihenfolge: 'name', anzahl: wahlGezeigt, grenze: LOW_STOCK_THRESHOLD })
+      const holen = wahl === 'eingang'
+        ? katalogSeite(user.companyId, q, wahlGezeigt, { fuerEingang: true })
+          .then((k) => ({ zeilen: k.zeilen, treffer: k.gesamt, imLager: null }))
+        : (q.length >= NUMMER_AB ? nummernTreffer(q).catch(() => new Map()) : Promise.resolve(new Map()))
+          .then(async (nummern) => {
+            const l = await lagerListe({ begriff: q, treffer: [...nummern.keys()], reihenfolge: 'name', anzahl: wahlGezeigt, grenze });
+            // Über eine Nummer gefunden: sie steht dabei, wie im Katalog.
+            const zeilen: MitNummer<WithId<Material>>[] = l.zeilen.map((z) => (nummern.has(z.id) ? { ...z, gefundenUeber: nummern.get(z.id) } : z));
+            return { zeilen, treffer: l.treffer, imLager: l.imLager };
+          });
+      holen
         .then((l) => { if (!weg) setWahlListe(l); })
-        .catch((e: Error) => { if (!weg) toast.error(grundAus(e, 'Die Lagerartikel konnten nicht geladen werden.')); });
-    }, wahlSuche.trim() ? 200 : 0);
+        .catch((e: Error) => { if (!weg) toast.error(grundAus(e, wahl === 'eingang' ? 'Der Katalog konnte nicht geladen werden.' : 'Die Lagerartikel konnten nicht geladen werden.')); });
+    }, q ? 200 : 0);
     return () => {
       weg = true;
       clearTimeout(t);
@@ -444,6 +469,32 @@ export default function StockView() {
   const wahlTreffer = wahlListe?.zeilen ?? [];
 
   if (!user) return null;
+
+  const wahlZeilen = wahlTreffer.map((m) => (
+    <li key={m.id}>
+      <button
+        type="button"
+        className="wahl-zeile"
+        onClick={() => {
+          const w = wahl;
+          setWahl(null);
+          if (w === 'inventur') void mitOrten(m, setInventur);
+          else if (w === 'umlagern') void mitOrten(m, setUmlagern, true);
+          else setEingang(m);
+        }}
+      >
+        <span className="min-w-0">
+          {m.name}
+          {gefundenUeberText(m) && <span className="block text-meta text-ink-muted">{gefundenUeberText(m)}</span>}
+        </span>
+        <span className="wahl-zeile-info">
+          {m.lagerartikel === false
+            ? 'noch nicht im Lager — wird mit dem Eingang geführt'
+            : `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
+        </span>
+      </button>
+    </li>
+  ));
 
   const wahlOeffnen = (w: 'eingang' | 'inventur' | 'umlagern') => {
     setWahlSuche('');
@@ -461,9 +512,10 @@ export default function StockView() {
             Der Bestand zeigt je Artikel, was frei ist und was schon für Anforderungen oder
             Rüstlisten reserviert ist. Eine Zeile öffnet den Artikel mit Kennzahlen,
             Bewegungsprotokoll, Wareneingang und Inventur.
-            {' '}„Knapp“ heißt: unter der Mindestmenge, ohne Mindestmenge höchstens{' '}
-            {LOW_STOCK_THRESHOLD} frei — gemeint ist immer das Freie. „Reserviert“ ist,
-            was Anforderungen zugesagt ist oder auf Rüstlisten steht.
+            {' '}„Knapp“ heißt: {knappRegelText(grenze)} — gemeint ist immer das Freie; die Zahl
+            stellt die Geschäftsführung unter Einstellungen › Sätze und Kosten ein. „Reserviert“ ist,
+            was Anforderungen zugesagt ist oder auf Rüstlisten steht; die Kennzahl zählt die Artikel
+            mit Reserviertem.
             {lo.mitWeiteren && (
               <>
                 {' '}Mit „Ort“ zeigt die Liste, was an einem weiteren Lager oder in einem Fahrzeug liegt.
@@ -501,10 +553,18 @@ export default function StockView() {
               bereit={bestandBereit}
               to={!error && lowCount > 0 && filter !== 'knapp' ? '/lager?filter=knapp' : undefined}
             />
+            {/*
+              ARTIKEL, NICHT MENGEN (M-13): die Summe zählte 4 Stk, 12,5 m und
+              0,5 kg zu „17“ zusammen. Jetzt die Zahl der Artikel mit
+              Reserviertem und der Sprung auf genau diese. Antwortet eine
+              Datenbank ohne die Zahl, steht die Summe wie bisher.
+            */}
             <Metric
               label="Reserviert"
-              value={error ? '—' : fmtMenge(listeJetzt?.reserviert ?? 0)}
+              value={error ? '—' : reserviertArtikel ?? fmtMenge(listeJetzt?.reserviert ?? 0)}
               bereit={bestandBereit}
+              hint={!error && reserviertArtikel !== null ? 'Artikel' : undefined}
+              to={!error && (reserviertArtikel ?? 0) > 0 && filter !== 'reserviert' ? '/lager?filter=reserviert' : undefined}
             />
           </MetricRow>
         }
@@ -648,6 +708,10 @@ export default function StockView() {
                     { wert: 'alle' as Filter, text: 'Alle' },
                     { wert: 'knapp' as Filter, text: 'knapp', anzahl: bestandBereit ? lowCount : undefined },
                     { wert: 'fehlt' as Filter, text: 'fehlt', anzahl: bestandBereit ? fehltCount : undefined },
+                    // M-13: nur, solange er gewählt ist — erreicht wird er über die Kennzahl „Reserviert“.
+                    ...(filter === 'reserviert'
+                      ? [{ wert: 'reserviert' as Filter, text: 'reserviert', anzahl: bestandBereit ? reserviertArtikel ?? undefined : undefined }]
+                      : []),
                   ]}
                   wert={filter}
                   onChange={setFilter}
@@ -693,12 +757,14 @@ export default function StockView() {
                         ? `Gesucht wurde „${search.trim()}“ in Name, Kategorie und Artikelnummer.`
                         : filter === 'fehlt'
                           ? 'Kein Artikel fehlt.'
-                          : 'Kein Artikel ist knapp.'}
+                          : filter === 'reserviert'
+                            ? 'Nichts ist reserviert.'
+                            : 'Kein Artikel ist knapp.'}
                 </EmptyState>
               ) : (
                 <List>
                   {zeilen.map((m) => {
-                    const low = istKnapp(m.free, m, LOW_STOCK_THRESHOLD);
+                    const low = istKnapp(m.free, m, grenze);
                     const einheit = m.unit ?? 'Stk';
                     return (
                       /*
@@ -832,7 +898,9 @@ export default function StockView() {
                 <dt>Mindestmenge</dt>
                 <dd>{artikel.mindestmenge != null ? fmtMenge(artikel.mindestmenge) : '—'}</dd>
                 {artikel.mindestmenge == null && (
-                  <p className="fenster-zahl-zusatz">knapp ab höchstens {LOW_STOCK_THRESHOLD} frei</p>
+                  <p className="fenster-zahl-zusatz">
+                    {grenze === null ? 'ohne Mindestmenge keine Warnung' : `knapp ab höchstens ${fmtMenge(grenze)} frei`}
+                  </p>
                 )}
               </div>
             </dl>
@@ -901,7 +969,7 @@ export default function StockView() {
             id="lager-wahl-suche"
             label="Artikel suchen"
             type="search"
-            placeholder="Name, Kategorie oder Art.-Nr."
+            placeholder={wahl === 'eingang' ? 'Name, Art.-Nr., Nummer des Großhändlers oder EAN' : 'Name, Kategorie oder Art.-Nr.'}
             value={wahlSuche}
             onChange={(e) => {
               setWahlSuche(e.target.value);
@@ -910,33 +978,19 @@ export default function StockView() {
           />
           {wahlTreffer.length === 0 ? (
             <p className="text-fliess text-ink-muted">
-              {wahlListe?.imLager === 0
-                ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
-                : 'Kein Lagerartikel passt zur Suche.'}
+              {wahl === 'eingang'
+                ? 'Kein Artikel im Katalog passt zur Suche. Neue Artikel legt der Bereich „Katalog“ an.'
+                : wahlListe?.imLager === 0
+                  ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
+                  : 'Kein Lagerartikel passt zur Suche.'}
             </p>
           ) : (
-            <ul className="wahl-liste" aria-label="Lagerartikel">
-              {wahlTreffer.map((m) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    className="wahl-zeile"
-                    onClick={() => {
-                      const w = wahl;
-                      setWahl(null);
-                      if (w === 'inventur') void mitOrten(m, setInventur);
-                      else if (w === 'umlagern') void mitOrten(m, setUmlagern, true);
-                      else setEingang(m);
-                    }}
-                  >
-                    <span className="min-w-0">{m.name}</span>
-                    <span className="wahl-zeile-info">
-                      {fmtMenge(m.stock ?? 0)} {m.unit ?? 'Stk'}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            // Der Wareneingang wählt aus dem ganzen Katalog (M-8), Inventur und Umlagern aus dem Lager.
+            wahl === 'eingang' ? (
+              <ul className="wahl-liste" aria-label="Artikel">{wahlZeilen}</ul>
+            ) : (
+              <ul className="wahl-liste" aria-label="Lagerartikel">{wahlZeilen}</ul>
+            )
           )}
           <MehrAnzeigen
             anzahl={Math.max(0, (wahlListe?.treffer ?? 0) - wahlTreffer.length)}

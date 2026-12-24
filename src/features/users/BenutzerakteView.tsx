@@ -547,7 +547,15 @@ export default function BenutzerakteView() {
         message={
           p.active === false
             ? wiedereintritt
-              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: neues Eintritts- und Saldo-Startdatum mit eigenen Startwerten — die Zeit dazwischen zählt nicht als Soll, das alte Zeitkonto bleibt abgeschlossen.`
+              /*
+                DER SATZ STIMMT JETZT (Durchsicht 23.11.2026, Teil von Z-5): hier
+                stand „das alte Zeitkonto bleibt abgeschlossen“. Nachgerechnet
+                bleibt es das nicht — Eintritt und Saldo-Start werden
+                überschrieben, und die Monate davor rechnen danach ohne Soll.
+                Der Umbau (Dienstverhältnisse als Verlauf) folgt in Paket 21;
+                bis dahin sagt der Dialog, was geschieht.
+              */
+              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: neues Eintritts- und Saldo-Startdatum mit eigenen Startwerten — die Zeit dazwischen zählt nicht als Soll. Achtung: die Monate bis zum Austritt rechnen danach ohne Soll (Monatsauswertung, Stundennachweis und Lohn-Datei dieser Zeit stimmen nicht mehr) — was die Lohnverrechnung dafür noch braucht, vorher ausgeben.`
               : `${p.name} kann sich danach wieder anmelden.${p.austritt ? ` Das Austrittsdatum (${datumAT(p.austritt)}) liegt noch vor uns und wird entfernt — das Zeitkonto rechnet ohne Unterbrechung weiter.` : ''}`
             : `${p.name} kann sich danach nicht mehr anmelden und bekommt auf keinem Gerät mehr Meldungen. Alle bisherigen Zeiteinträge bleiben erhalten.`
         }

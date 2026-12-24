@@ -14,7 +14,6 @@
  *
  * Die beiden zu verwechseln wäre der teuerste Fehler dieser Funktion.
  */
-import { datumsStempel } from './ausleitungPlan';
 import { signiere, inhaltsHash, pfadKodieren, type Bytes } from './s3Signatur';
 
 export interface Zielspeicher {
@@ -69,10 +68,14 @@ export function zielAusUmgebung(umgebung: Record<string, string | undefined>): Z
  * Ein zweiter Lauf mit demselben Pfad liefe deshalb in eine Abweisung — und
  * die sähe aus wie ein kaputter Zugang, obwohl der Zugang genau so gewollt
  * ist. Deshalb trägt der Pfad die Uhrzeit.
+ *
+ * TAG UND UHRZEIT BEIDE IN UTC, anders als beim eigenen Stand (Tag in Wien):
+ * nur so stehen die Läufe in ihrer Reihenfolge, und keine Uhrzeit kommt bei
+ * der Zeitumstellung zweimal vor. So lagen sie hier schon immer.
  */
 export function zielPfad(companyId: string, jetzt: Date): string {
-  const zeit = jetzt.toISOString().slice(11, 19).replace(/:/g, '');
-  return `ausleitung/${companyId}/${datumsStempel(jetzt)}/${zeit}.jsonl`;
+  const [tag, uhr] = jetzt.toISOString().split('T');
+  return `ausleitung/${companyId}/${tag}/${uhr.slice(0, 8).replace(/:/g, '')}.jsonl`;
 }
 
 /**

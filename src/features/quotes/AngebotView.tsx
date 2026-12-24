@@ -41,7 +41,10 @@ import AnnahmeZiel from './AnnahmeZiel';
 import { zielBereit, zielVorgabe, type AnnahmeZielWert } from './annahmeZiel';
 import PositionenTabelle from './PositionenTabelle';
 import { AnnahmeLinkAbschnitt, AnnahmeLinkDialog } from './AnnahmeLink';
-import { angebotLinkGesehen, angebotLinkWiderrufen, listAngebotLinks, type AngebotLink } from '@/lib/db/angebotLinks';
+import {
+  angebotLinkGesehen, angebotLinkWiderrufen, bestaetigungErneut, listAngebotLinks, type AngebotLink,
+} from '@/lib/db/angebotLinks';
+import { zeitpunkt } from './annahmeLink';
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
@@ -435,6 +438,16 @@ export default function AngebotView() {
   const linkNeuMoeglich = offen && !nachbarn.angenommen;
   const linkMoeglich = linkNeuMoeglich && darfAendern && onlineAnnahme && !einblick;
   const linkListe = links.zustand === 'bereit' ? links.daten : [];
+  /*
+    K-4: DER KUNDE HAT ÜBER „VERTRAG WIDERRUFEN“ WIDERRUFEN. Das Angebot
+    bleibt „Angenommen“ und die Baustelle steht — nichts wird still gelöscht;
+    die Führung nimmt die Annahme zurück und sieht dabei, was mit der
+    Baustelle geschieht.
+  */
+  const widerruf = q.status === 'Angenommen' ? linkListe.find((l) => l.zustand === 'vertrag_widerrufen') : undefined;
+  const widerrufText = widerruf
+    ? `Widerruf des Kunden über den Annahme-Link am ${widerruf.vertragWiderrufenAm ? zeitpunkt(widerruf.vertragWiderrufenAm) : ''}${widerruf.widerrufName ? ` (${widerruf.widerrufName})` : ''}`
+    : '';
   /* Hat der Kunde einen Link schon geöffnet oder entschieden? Solange die Links nicht geladen sind: vorsichtshalber ja. */
   const linkGesehen = links.zustand !== 'bereit'
     || linkListe.some((l) => l.zuerstGeoeffnetAm || l.angenommenAm || l.abgelehntAm);
@@ -700,6 +713,11 @@ export default function AngebotView() {
         toast.success('Annahme-Link widerrufen');
         setLinksVersuch((v) => v + 1);
       }}
+      onBestaetigungErneut={fuehrung && !einblick ? async (l, art) => {
+        await bestaetigungErneut(l.id, art);
+        toast.success(art === 'widerruf' ? 'Eingangsbestätigung gesendet' : 'Bestätigung gesendet');
+        setLinksVersuch((v) => v + 1);
+      } : undefined}
     />
   ) : null;
   const anmerkungen = q.notes?.trim() ? (
@@ -760,6 +778,7 @@ export default function AngebotView() {
             <Zustand stand={STAND[q.status]}>{standWort(q.status)}</Zustand>
             {/* „abgelaufen“ wie in der Liste: am Handy lief die Zeile sonst auf drei Zeilen (E72, D8); „Gültig bis“ steht darunter. */}
             {abgelaufen && <Zustand stand="achtung">abgelaufen</Zustand>}
+            {widerruf && <Zustand stand="achtung">vom Kunden widerrufen</Zustand>}
           </span>
         }
         mehr={mehr}
@@ -803,6 +822,33 @@ export default function AngebotView() {
         <TeilFehler was="die Annahme-Links" onRetry={() => setLinksVersuch((v) => v + 1)} />
       )}
       {fehler && <ErrorState message={fehler} />}
+
+      {widerruf && (
+        <Hinweiszeile
+          stufe="warn"
+          role="alert"
+          einzelheiten={
+            <p>
+              Über „Vertrag widerrufen“ auf der Annahmeseite (§ 13a FAGG). Die Eingangsbestätigung steht unter „Annahme
+              per Link“.{q.projectNumber ? ` Die Baustelle ${q.projectNumber} steht noch.` : ''}
+            </p>
+          }
+        >
+          <p>
+            <b>Vom Kunden widerrufen</b> — {widerrufText.replace('Widerruf des Kunden über den Annahme-Link ', '')}. Bitte die
+            Annahme zurücknehmen.
+          </p>
+          {darfAendern && !einblick && (
+            <button
+              type="button"
+              className="link-hinweis min-h-touch"
+              onClick={() => { setRuecknahmeGrund(widerrufText); setRuecknahme(true); }}
+            >
+              Annahme zurücknehmen …
+            </button>
+          )}
+        </Hinweiszeile>
+      )}
 
       {/*
         DIE SPRUNGLEISTE NUR AN HANDY UND TABLET, waagrecht mitlaufend: dort

@@ -65,6 +65,11 @@ export function listAbwesendInRange(vonIso: string, bisIso: string): Promise<pg.
   return pg.listAbwesendInRange(vonIso, bisIso);
 }
 
+/** Die eigene Abwesenheit, ohne den Schalter und über den ganzen Zeitraum (P-2) — siehe `pg.meineAbwesenheit`. */
+export function meineAbwesenheit(vonIso: string, bisIso: string): Promise<pg.Abwesenheit[]> {
+  return pg.meineAbwesenheit(vonIso, bisIso);
+}
+
 export type { Abwesenheit } from './pg/vacations';
 
 export function createVacation(companyId: string, v: NewVacation): Promise<string> {

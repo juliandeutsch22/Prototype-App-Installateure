@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as angebote from '@/lib/db/pg/quotes';
 import * as scheine from '@/lib/db/pg/workSheets';
 import { ausstellerStaende } from '@/lib/db/pg/aussteller';
@@ -48,12 +49,11 @@ async function angaben(stand: string | null): Promise<Record<string, unknown>> {
   return data!.angaben as Record<string, unknown>;
 }
 
-let nr = 0;
+/** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank. */
 async function rechnung(): Promise<string> {
-  nr += 1;
   clientEinreichen(buch.client);
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-AS-${String(nr).padStart(4, '0')}`, projectNumber: 'B-1', customerName: 'Familie Huber', ...{ customerId: kunde },
+  return rechnungAnlegen(BETRIEB, {
+    projectNumber: 'B-1', customerName: 'Familie Huber', ...{ customerId: kunde },
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',
     invoiceDate: '2026-01-02', leistungVon: '2026-01-02', leistungBis: '2026-01-02', dueDate: '2026-01-16', subtotalNetto: 100, totalNetto: 100, totalVat: 20, totalBrutto: 120,
     vatRate: 0.2, paymentStatus: 'Offen',

@@ -18,7 +18,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { admin, API, ANON, betriebAnlegen, konto, type Konto } from './helfer';
+import { admin, API, ANON, betriebAnlegen, einblickBeginnen, konto, plattformkonto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { listUnpaidInvoiceKoepfe } from '@/lib/db/pg/invoices';
 import { mahnlauf } from '@/features/invoices/mahnlauf';
@@ -32,11 +32,11 @@ const SAETZE = { mahnspesen: [0, 10, 20], mahnspesenVerbraucher: [0, 5, 10] };
 let chef: Konto;
 let fremd: Konto;
 
-async function vomServer(k: Konto, heute = HEUTE): Promise<{ status: number; stand: ForderungsStand }> {
+async function vomServer(k: Konto, heute = HEUTE, betrieb?: string): Promise<{ status: number; stand: ForderungsStand }> {
   const r = await fetch(`${API}/functions/v1/startseite-forderungen`, {
     method: 'POST',
     headers: { apikey: ANON, Authorization: `Bearer ${k.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ heute }),
+    body: JSON.stringify(betrieb ? { heute, betrieb } : { heute }),
   });
   return { status: r.status, stand: (await r.json()) as ForderungsStand };
 }
@@ -123,5 +123,37 @@ describe('Offene Forderungen der Startseite vom Server', () => {
       method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: '{}',
     });
     expect(ohne.status).toBe(401);
+  });
+
+  /*
+    IM SUPPORTZUGANG (S-1, Durchsicht 23.11.2026): das Plattformkonto trägt
+    keinen Betrieb im Token — bisher 401, und die Startseite verlor den Block
+    „Rechnungen und Scheine“. Jetzt nennt die Startseite den Betrieb im
+    Rumpf; gelesen wird weiter mit dem Token, der Zeilenschutz entscheidet.
+    GEGENPROBE: mit der Function von vor 20261130 rot (401).
+  */
+  it('im Einblick dieselben Zahlen wie die Leitung des Betriebs; ohne Einblick und für einen fremden Betrieb leer', async () => {
+    const plattform = await plattformkonto('fo-plattform');
+    const ohneEinblick = await vomServer(plattform, HEUTE, A);
+    expect(ohneEinblick.status).toBe(200);
+    expect(ohneEinblick.stand.kennzahlen.ueberAnzahl).toBe(0);
+    expect(ohneEinblick.stand.mahnungen.anzahl).toBe(0);
+
+    const { data, error } = await chef.client.from('support_freigaben').insert({
+      company_id: A, gewaehrt_von: chef.uid, grund: 'Startseite prüfen', stufe: 'ansehen',
+      gilt_bis: new Date(Date.now() + 3_600_000).toISOString(),
+    }).select('id').single();
+    if (error) throw new Error(error.message);
+    await einblickBeginnen(plattform, A, (data as { id: string }).id);
+
+    const im = await vomServer(plattform, HEUTE, A);
+    expect(im.status).toBe(200);
+    expect(im.stand).toEqual((await vomServer(chef)).stand);
+    // Ein fremder Betrieb im Rumpf öffnet nichts.
+    const fremderBetrieb = await vomServer(plattform, HEUTE, B);
+    expect(fremderBetrieb.stand.kennzahlen.ueberAnzahl).toBe(0);
+    // Bleibt gleich: ein Betriebskonto bekommt mit fremder Angabe nichts Fremdes.
+    const umweg = await vomServer(chef, HEUTE, B);
+    expect(umweg.stand.mahnungen.zeilen.map((z) => z.rechnung.customerName)).not.toContain('Fremd');
   });
 });

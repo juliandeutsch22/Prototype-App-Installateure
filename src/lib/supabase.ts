@@ -12,6 +12,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { fetchMitFrist } from './netzFrist';
+import { abweisungMelden } from './abweisung';
 
 let gemerkt: SupabaseClient | null = null;
 
@@ -104,7 +105,8 @@ export function supabaseClient(): SupabaseClient {
       Lesen und die Erneuerung der Sitzung enden bei Stillstand, statt die
       App endlos warten zu lassen; Schreiben bleibt unberührt (`netzFrist.ts`).
     */
-    global: { fetch: fetchMitFrist() },
+    // Abgewiesene Antworten der Datenbank stoßen die Frage „lebt die Sitzung noch?“ an (S-6, `abweisung.ts`).
+    global: { fetch: abweisungMelden(fetchMitFrist()) },
     auth: {
       // Die Sitzung überlebt den Neustart der App — wie bei Firebase Auth.
       // WO sie liegt, entscheidet `sitzungsSpeicher` bei jedem Zugriff neu.
@@ -138,5 +140,23 @@ export function pruefClient(): SupabaseClient {
       detectSessionInUrl: false,
       storageKey: 'senklot.passwortpruefung',
     },
+  });
+}
+
+/**
+ * EIN CLIENT MIT EINEM FESTEN TOKEN — für genau eine Frage über eine Sitzung,
+ * die der Haupt-Client gerade verwirft (S-6, Durchsicht 23.11.2026).
+ *
+ * Stellt der Anmeldedienst fest, dass die Sitzung beendet ist, räumt
+ * supabase-js sie sofort weg; danach ginge jede Abfrage ohne Anmeldung
+ * hinaus. Die Datenbank prüft aber nur das Token selbst, nicht die Sitzung
+ * dahinter — mit dem eben noch gültigen Token sagt `mein_zustand`, ob das
+ * Konto deaktiviert wurde. Ohne eigene Anmeldung (`accessToken`), ohne
+ * Speicher.
+ */
+export function clientMitToken(token: string): SupabaseClient {
+  return createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
+    global: { fetch: fetchMitFrist() },
+    accessToken: async () => token,
   });
 }

@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Client } from 'pg';
+import { FUNKTION_MUSS_ENTHALTEN } from './funktionMussEnthalten';
 
 const VERBINDUNG = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
@@ -702,5 +703,22 @@ describe('Vollständigkeit gegenüber Firestore', () => {
       .map(([sammlung, tabelle]) => `${sammlung} -> ${tabelle}`);
 
     expect(fehlend).toEqual([]);
+  });
+});
+
+describe('Funktion → muss enthalten (Z-15)', () => {
+  /*
+    DER ENDSTAND, NICHT DIE MIGRATIONSDATEI. Mehrere Funktionen sind „letzte
+    Definition plus späterer Textersatz“; wer eine davon aus der letzten Datei
+    abschreibt, verwirft die Ersätze still (Z-2). Der Wächter ohne Datenbank
+    (`tests/unit/migrationenTextersatz.test.ts`) sieht, DASS neu definiert
+    wurde; diese Prüfung sieht, ob dabei etwas verloren ging.
+  */
+  it.each(FUNKTION_MUSS_ENTHALTEN.map((z) => [z.funktion, z]))('%s', async (_name, z) => {
+    const [zeile] = await zeilen<{ text: string }>(
+      `select pg_get_functiondef('${z.funktion}'::regprocedure) as text`,
+    );
+    const fehlt = z.merkmale.filter((m) => !zeile.text.includes(m));
+    expect(fehlt, z.warum).toEqual([]);
   });
 });

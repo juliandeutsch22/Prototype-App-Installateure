@@ -13,12 +13,16 @@
  * Function `daten-ausleitung` nimmt sie als Kopie (`_shared/`).
  */
 
-/** 'YYYY-MM-DD' aus lokalen Komponenten (wie shared/feiertage.localDateStr). */
+/**
+ * 'YYYY-MM-DD' — der Tag in Wien, egal auf welcher Uhr der Rechner läuft.
+ *
+ * Bis 24.12.2026 kamen hier die lokalen Datumsteile. Auf dem Gerät ist das
+ * Wien, in der Edge Function UTC: wer zwischen Mitternacht und 1 Uhr (im
+ * Sommer 2 Uhr) sicherte, legte den Stand unter dem VORTAG ab und
+ * überschrieb damit dessen Sicherung.
+ */
 export function datumsStempel(d: Date): string {
-  const j = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const t = String(d.getDate()).padStart(2, '0');
-  return `${j}-${m}-${t}`;
+  return d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' });
 }
 
 /** Das Verzeichnis eines Mandanten im Zielspeicher. */
@@ -236,9 +240,10 @@ export function abgelaufeneStaende(
   const juengstes = (vollstaendige.length > 0 ? vollstaendige : mitDatum)
     .reduce((a, b) => (a.datum >= b.datum ? a : b)).datum;
 
-  const grenze = new Date(heute);
-  grenze.setDate(grenze.getDate() - tage);
-  const grenzStempel = datumsStempel(grenze);
+  // Vom Stempel aus gerechnet, nicht von der Uhrzeit: über eine Zeitumstellung
+  // hinweg rutschte ein Lauf kurz nach Mitternacht sonst um einen Tag.
+  const grenzStempel = new Date(Date.parse(`${datumsStempel(heute)}T00:00:00Z`) - tage * 86_400_000)
+    .toISOString().slice(0, 10);
 
   return mitDatum
     .filter((e) => e.datum < grenzStempel && e.datum !== juengstes)

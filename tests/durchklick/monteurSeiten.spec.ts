@@ -48,7 +48,8 @@ test('Die Seiten des Monteurs laden ohne Fehler und ohne seitliches Überlaufen'
 */
 test('Am Tablet steht „Einstellungen“ in der Seitenleiste in einer Zeile', async ({ page }, info) => {
   // Hochkant und quer (N3): beide Breiten liegen im Tabletbereich mit der schmalen Leiste.
-  test.skip(!info.project.name.startsWith('tablet-'), 'nur die schmale Leiste am Tablet');
+  // Alle Tablet-Projekte, seit L-11 auch Safari am iPad (`webkit-tablet`).
+  test.skip(!/(^|-)tablet(-|$)/.test(info.project.name), 'nur die schmale Leiste am Tablet');
   await anmelden(page, MONTEUR.email);
   const kurz = page.locator('.navi .navi-text-kurz', { hasText: 'Einstellungen' });
   const zeilen = () =>

@@ -27,17 +27,21 @@ async function kunde(felder: Record<string, unknown>): Promise<string> {
   return data.id;
 }
 
-function anlegen(kopf: Record<string, unknown>, positionen?: Record<string, unknown>[]) {
-  return buch.client.rpc('rechnung_anlegen', {
+/** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank; zurück kommt die Kennung. */
+async function anlegen(kopf: Record<string, unknown>, positionen?: Record<string, unknown>[]) {
+  const { data, error } = await buch.client.rpc('rechnung_ausstellen', {
     p_kopf: {
-      invoice_number: `R3E-${++lauf}`, project_number: 'R3E-1', customer_name: 'Kunde',
+      project_number: 'R3E-1', customer_name: 'Kunde',
       invoice_date: '2026-10-06', leistung_von: '2026-10-06', leistung_bis: '2026-10-06', due_date: '2026-10-20', address: 'Hauptplatz 1, 8200 Gleisdorf',
       total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2, payment_status: 'Offen',
       ...kopf,
     },
     p_positionen: positionen ?? [{ label: 'Facharbeit', qty: 1, unit: 'h', unit_price: 100, netto: 100 }],
     p_belege: {},
+    p_praefix: 'RE',
+    p_datum_ausdruecklich: true,
   });
+  return { data: (data as { id?: string } | null)?.id ?? null, error };
 }
 
 beforeAll(async () => {

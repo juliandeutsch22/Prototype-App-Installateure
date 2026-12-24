@@ -22,6 +22,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAusgestellt } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'mahn-einzeln';
@@ -33,16 +34,21 @@ let fremd: Konto;
 let kundeMit = '';
 let kundeOhne = '';
 
-async function rechnung(nummer: string, customerId?: string): Promise<string> {
+/** Die gezogene Nummer je Fall — seit N-G-1 vergibt sie die Datenbank (`rechnung_ausstellen`). */
+const nummern: Record<string, string> = {};
+
+async function rechnung(marke: string, customerId?: string): Promise<string> {
   clientEinreichen(buch.client);
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: nummer, projectNumber: 'B-1', customerName: customerId ? 'Familie Huber' : 'Laufkunde',
+  const r = await rechnungAusgestellt(BETRIEB, {
+    projectNumber: 'B-1', customerName: customerId ? 'Familie Huber' : 'Laufkunde',
     ...(customerId ? { customerId } : {}),
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',
     invoiceDate: '2026-01-02', leistungVon: '2026-01-02', leistungBis: '2026-01-02', dueDate: '2026-01-16', subtotalNetto: 100, totalNetto: 100, totalVat: 20, totalBrutto: 120,
     vatRate: 0.2, paymentStatus: 'Offen',
     positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 100, netto: 100 }],
   });
+  nummern[marke] = r.invoiceNumber;
+  return r.id;
 }
 
 beforeAll(async () => {
@@ -189,7 +195,7 @@ describe('Mahnungen einzeln festhalten', () => {
     expect(error).toBeNull();
     const rs = (data as { daten: { rechnungen: { invoice_number: string; mahnungen: { stufe: number; inhalt: { titel: string } }[] }[] } })
       .daten.rechnungen;
-    const r = rs.find((x) => x.invoice_number === 'RE-M-0001')!;
+    const r = rs.find((x) => x.invoice_number === nummern['RE-M-0001'])!;
     expect(r.mahnungen.map((m) => [m.stufe, m.inhalt.titel])).toEqual([[1, 'Zahlungserinnerung'], [2, 'Mahnung']]);
   });
 });

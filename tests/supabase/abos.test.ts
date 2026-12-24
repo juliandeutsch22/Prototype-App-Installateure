@@ -58,13 +58,22 @@ function buchung(uid: string, betrieb: string, datum: string) {
 const warte = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Hört eine Weile zu und gibt zurück, was angekommen ist. */
-function zuhoeren(client: SupabaseClient, name: string) {
+/*
+ * MIT DEM FILTER DER APP (29.11.2026, Verdacht S-4). Bis dahin hörte dieses
+ * Ohr ohne Filter, um zu zeigen, dass der Zeilenschutz allein die Betriebe
+ * trennt. Für Einfügen und Ändern stimmt das; für LÖSCHUNGEN nicht — dort
+ * prüft Realtime keinen Zeilenschutz, und ein Abo ohne Filter bekam die
+ * Löschungen aller Betriebe. Seit `20261130000000` nimmt die Datenbank ein
+ * solches Abo nicht mehr an (`realtimeLoeschung.test.ts`). Gehört wird
+ * deshalb wie in der App: `company_id=eq.<eigener Betrieb>`.
+ */
+function zuhoeren(client: SupabaseClient, name: string, betrieb: string) {
   const empfangen: Array<Record<string, unknown>> = [];
   let kanal: RealtimeChannel;
   const bereit = new Promise<void>((gelingt, scheitert) => {
     kanal = client
       .channel(name)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'time_entries' }, (n) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'time_entries', filter: `company_id=eq.${betrieb}` }, (n) => {
         empfangen.push(n.new as Record<string, unknown>);
       })
       .subscribe((status) => {
@@ -129,7 +138,7 @@ afterAll(async () => {
 
 describe('Live-Abonnements unter Zeilenschutz', () => {
   it('meldet dem eigenen Betrieb, was im eigenen Betrieb geschieht', async () => {
-    const ohr = zuhoeren(perl.client, `perl-${Date.now()}`);
+    const ohr = zuhoeren(perl.client, `perl-${Date.now()}`, 'perl');
     await ohr.bereit;
     await warteBisDasAboHoert(ohr, perl.uid, 'perl');
 
@@ -148,8 +157,8 @@ describe('Live-Abonnements unter Zeilenschutz', () => {
   });
 
   it('meldet einem fremden Betrieb NICHTS', async () => {
-    const perlOhr = zuhoeren(perl.client, `perl-b-${Date.now()}`);
-    const huberOhr = zuhoeren(huber.client, `huber-b-${Date.now()}`);
+    const perlOhr = zuhoeren(perl.client, `perl-b-${Date.now()}`, 'perl');
+    const huberOhr = zuhoeren(huber.client, `huber-b-${Date.now()}`, 'huber');
     await Promise.all([perlOhr.bereit, huberOhr.bereit]);
     // BEIDE Kanaele muessen nachweislich hoeren. Sonst waere „huber hat nichts
     // bekommen" auch dann erfuellt, wenn hubers Kanal schlicht noch nicht lief

@@ -120,10 +120,16 @@ describe('Mit Schalter', () => {
     expect(data ?? []).toEqual([]);
   });
 
-  it('nimmt keinen beliebig langen Zeitraum an', async () => {
+  /*
+    BEWUSST GEÄNDERT (Durchsicht 23.11.2026, P-2): bis dahin kam über 62 Tage
+    eine leere Menge — sie sah aus wie „niemand fehlt“, und „Mein
+    Einsatzplan“ zeigte Einsätze an eigenen Urlaubstagen. Jetzt ein Fehler.
+  */
+  it('nimmt keinen beliebig langen Zeitraum an — und sagt es, statt leer zu antworten', async () => {
     await schalter(true);
-    const { data } = await monteur.client.rpc('wochenplan_abwesend', { p_von: '2026-01-01', p_bis: '2026-12-31' });
-    expect(data).toEqual([]);
+    const { data, error } = await monteur.client.rpc('wochenplan_abwesend', { p_von: '2026-01-01', p_bis: '2026-12-31' });
+    expect(data).toBeNull();
+    expect(error?.code).toBe('22023');
   });
 });
 

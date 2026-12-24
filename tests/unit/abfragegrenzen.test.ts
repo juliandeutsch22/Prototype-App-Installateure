@@ -109,6 +109,13 @@ const AUSNAHMEN: Record<string, string> = {
   listZeitfeldDefinitionen: 'Felder des Betriebs — wachsen mit den Angaben, nicht mit der Zeit',
   listZeitfeldFassungen: 'Nur die Fassungen der Buchungen auf dem Schirm, über ihre Nummer',
   /*
+    DIE ANGENOMMENEN ANGEBOTE EINER BAUSTELLE (Durchsicht 23.11.2026, A-4):
+    Hauptauftrag und Nachträge einer Baustelle — so viele, wie sie Aufträge
+    hat. Eine Grenze schnitte still einen angenommenen Nachtrag aus der
+    Pauschalrechnung; die Abfrage blättert vollständig.
+  */
+  listAngenommeneFuerProjekt: 'Eine Baustelle — ihre angenommenen Angebote (Hauptauftrag und Nachträge)',
+  /*
     `subscribePrefs` STAND HIER BIS ZUM 19.09. und ist ersatzlos gefallen.
 
     Die Firestore-Fassung hörte mit `onSnapshot` auf ein Dokument — der

@@ -122,7 +122,7 @@ export function erwaehnteIn(text: string, personen: { uid: string; name: string 
 export function exportDateiname(person: string, wann: Date): string {
   const name = person.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'person';
-  return `nachrichten-${name}-${wann.toISOString().slice(0, 10)}.json`;
+  return `nachrichten-${name}-${wann.toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' })}.json`;
 }
 
 /**

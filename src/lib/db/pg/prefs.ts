@@ -144,3 +144,15 @@ export async function removePushToken(uid: string, token: string): Promise<void>
   const { error } = await derClient().rpc('push_marke_setzen', { p_token: token, p_an: false });
   if (error) throw new Error(error.message);
 }
+
+/**
+ * Nach einem Passwortwechsel: alle Push-Anmeldungen des eigenen Kontos weg —
+ * außer der dieses Geräts (S-2, Durchsicht 23.11.2026). Der Anmeldedienst
+ * beendet die anderen Sitzungen; ohne diesen Schritt zeigte ein verlorenes
+ * Telefon weiter Meldungen am Sperrbildschirm. `null`: dieses Gerät hat
+ * keine — dann gehen alle.
+ */
+export async function pushAndereGeraeteAbmelden(behalten: string | null): Promise<void> {
+  const { error } = await derClient().rpc('push_andere_geraete_abmelden', { p_behalten: behalten });
+  if (error) throw new Error(error.message);
+}

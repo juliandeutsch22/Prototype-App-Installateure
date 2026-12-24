@@ -44,6 +44,7 @@ import {
   anmerkungText,
   einkaufsliste,
   lieferterminText,
+  namensSchluessel,
   nichtAlleGetroffen,
   type EinkaufsGruppe,
   type EinkaufsZeile,
@@ -54,6 +55,7 @@ import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { TeilmengeFeld } from './Teilmenge';
 import { teilwahl } from './teilmengeWahl';
 import { mengeFehler } from '@/lib/einheit';
+import { katalogNachNamen } from '@/lib/db/materials';
 import { grundAus } from '@/lib/fehlerGrund';
 import { HAUPTLAGER, ortNameVon } from './lagerorte';
 import { OrtWahl } from './LagerDialoge';
@@ -147,9 +149,14 @@ export default function Einkaufsliste({
     „Geliefert“ alles oder nichts, und die Lieferschein-Nr. kannte nur der
     Wareneingang im Lager — ein zweiter Weg für dieselbe Lieferung.
   */
-  const [lieferung, setLieferung] = useState<{ o: Unterwegs; menge: string; schein: string } | null>(null);
-  /** „Alles geliefert“ einer Gruppe — mit einer Lieferschein-Nr. für alle. */
-  const [alleLieferung, setAlleLieferung] = useState<{ g: EinkaufsGruppe; schein: string } | null>(null);
+  /*
+    `artikelMenge` (M-4, N-M-1): trägt ein Posten eine andere Einheit als sein
+    Artikel („2 Pkg“ am Artikel in Stk), ist seine Zahl keine Menge des
+    Artikels — gefragt wird, wie viel in der Einheit des Artikels kam.
+  */
+  const [lieferung, setLieferung] = useState<{ o: Unterwegs; menge: string; schein: string; artikelMenge: string } | null>(null);
+  /** „Alles geliefert“ einer Gruppe — mit einer Lieferschein-Nr. für alle; `mengen` wie oben je abweichendem Posten. */
+  const [alleLieferung, setAlleLieferung] = useState<{ g: EinkaufsGruppe; schein: string; mengen: Record<string, string> } | null>(null);
   /** Bestellung stornieren (M4) — nur mit Grund; er steht danach im Verlauf. */
   const [storno, setStorno] = useState<{ o: Unterwegs; grund: string } | null>(null);
   const [lieferOrt, setLieferOrt] = useState(HAUPTLAGER);
@@ -190,9 +197,46 @@ export default function Einkaufsliste({
     };
   }, [company.id, materialIds]);
 
+  /*
+    FREIE POSTEN MIT DEM NAMEN EINES ARTIKELS (N-M-1): „Geliefert“ bucht sie
+    über den Namen in diesen Artikel (`app.katalogeintrag`: genau ein Artikel
+    dieses Namens, ohne Rücksicht auf Groß- und Kleinschreibung). Damit der
+    Dialog bei abweichender Einheit vorher fragen kann, schlägt die Liste
+    dieselben Namen nach. Scheitert das, fragt die Datenbank beim Buchen.
+  */
+  const freieNamen = useMemo(
+    () => [...new Set(lagerPosten.filter((p) => !p.materialId && p.bestelltAm && p.einheit).map((p) => p.materialName.trim()))]
+      .sort().join(NAMEN_TRENNER),
+    [lagerPosten],
+  );
+  const [nachNamen, setNachNamen] = useState<Map<string, Pick<Material, 'unit'>>>(new Map());
+  useEffect(() => {
+    let weg = false;
+    const namen = freieNamen ? freieNamen.split(NAMEN_TRENNER) : [];
+    if (namen.length === 0) {
+      setNachNamen(new Map());
+      return;
+    }
+    const gesucht = new Set(namen.map(namensSchluessel));
+    void katalogNachNamen(company.id, namen)
+      .then((treffer) => {
+        if (weg) return;
+        const je = new Map<string, Material[]>();
+        for (const m of treffer) {
+          const k = namensSchluessel(m.name);
+          if (gesucht.has(k)) je.set(k, [...(je.get(k) ?? []), m]);
+        }
+        setNachNamen(new Map([...je].filter(([, ms]) => ms.length === 1).map(([k, [m]]) => [k, { unit: m.unit }])));
+      })
+      .catch(() => undefined);
+    return () => {
+      weg = true;
+    };
+  }, [company.id, freieNamen]);
+
   const gruppen = useMemo(
-    () => einkaufsliste(anforderungen, katalog, lagerPosten, nummern),
-    [anforderungen, katalog, lagerPosten, nummern],
+    () => einkaufsliste(anforderungen, katalog, lagerPosten, nummern, nachNamen),
+    [anforderungen, katalog, lagerPosten, nummern, nachNamen],
   );
   const nachId = useMemo(() => new Map(grosshaendler.map((g) => [g.id, g])), [grosshaendler]);
 
@@ -441,7 +485,7 @@ export default function Einkaufsliste({
                       <Button
                         variant="ghost"
                         loading={laeuft === `alle-${g.supplierId}`}
-                        onClick={() => setAlleLieferung({ g, schein: '' })}
+                        onClick={() => setAlleLieferung({ g, schein: '', mengen: {} })}
                       >
                         Alles geliefert …
                       </Button>
@@ -484,7 +528,7 @@ export default function Einkaufsliste({
                         <Button
                           variant="secondary"
                           loading={laeuft === o.id}
-                          onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '' })}
+                          onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '', artikelMenge: '' })}
                         >
                           Geliefert …
                         </Button>
@@ -572,7 +616,8 @@ export default function Einkaufsliste({
           ? `${fmtMenge(lieferung.o.menge)}${lieferung.o.einheit ? ` ${lieferung.o.einheit}` : ''} × ${lieferung.o.bezeichnung} — ${
             lieferung.o.art === 'lager' ? 'geht ins Lager' : 'die Anforderung wird abholbereit'}. Das ist der Wareneingang — im Lager nicht noch einmal einbuchen.`
           : ''}
-        gesperrt={!lieferung || teilwahl(lieferung.menge, lieferung.o.menge).art === 'fehler'}
+        gesperrt={!lieferung || teilwahl(lieferung.menge, lieferung.o.menge).art === 'fehler'
+          || (!!lieferung.o.artikelEinheit && artikelMengeFehler(lieferung.artikelMenge, lieferung.o.artikelEinheit) !== null)}
         onCancel={() => setLieferung(null)}
         onConfirm={async () => {
           const f = lieferung;
@@ -581,9 +626,12 @@ export default function Einkaufsliste({
           const w = teilwahl(f.menge, f.o.menge);
           if (w.art === 'fehler') return;
           const menge = w.art === 'teil' ? w.menge : f.o.menge;
+          const ort = zielOrt || undefined;
           await tun(
             f.o.id,
-            async () => ((await teillieferung(f.o.id, menge, f.schein, zielOrt || undefined))
+            async () => ((await (f.o.artikelEinheit
+              ? teillieferung(f.o.id, menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
+              : teillieferung(f.o.id, menge, f.schein, ort)))
               ? undefined
               : 'Inzwischen von jemand anderem als geliefert gebucht oder storniert'),
             w.art === 'teil'
@@ -605,6 +653,15 @@ export default function Einkaufsliste({
               rest="bleibt bestellt"
               onChange={(menge) => setLieferung({ ...lieferung, menge })}
             />
+            {lieferung.o.artikelEinheit && (
+              <ArtikelMengeFeld
+                id="lieferung-artikelmenge"
+                einheit={lieferung.o.artikelEinheit}
+                bestellt={`${fmtMenge(lieferung.o.menge)}${lieferung.o.einheit ? ` ${lieferung.o.einheit}` : ''}`}
+                wert={lieferung.artikelMenge}
+                onChange={(artikelMenge) => setLieferung({ ...lieferung, artikelMenge })}
+              />
+            )}
             <InputField
               id="lieferung-schein"
               label="Lieferschein-Nr. (freiwillig)"
@@ -623,17 +680,24 @@ export default function Einkaufsliste({
         message={alleLieferung
           ? `${alleLieferung.g.unterwegs.length} bestellte Zeilen werden als vollständig geliefert gebucht. Fehlt etwas, die Zeile einzeln mit „Geliefert …“ und der gelieferten Menge buchen.`
           : ''}
+        gesperrt={!!alleLieferung && alleLieferung.g.unterwegs.some((o) =>
+          !!o.artikelEinheit && artikelMengeFehler(alleLieferung.mengen[o.id] ?? '', o.artikelEinheit) !== null)}
         onCancel={() => setAlleLieferung(null)}
         onConfirm={async () => {
           const f = alleLieferung;
           setAlleLieferung(null);
           if (!f) return;
           const ids = f.g.unterwegs.map((o) => o.id);
+          // M-4: nur die abweichenden Posten tragen eine Menge in der Einheit ihres Artikels.
+          const mengen = Object.fromEntries(f.g.unterwegs
+            .filter((o) => o.artikelEinheit)
+            .map((o) => [o.id, zahlOder(f.mengen[o.id] ?? '', NaN)]));
+          const ort = zielOrt || undefined;
           await tun(
             `alle-${f.g.supplierId}`,
             async () =>
               nichtAlleGetroffen(
-                await geliefert(ids, zielOrt || undefined, f.schein),
+                await (Object.keys(mengen).length > 0 ? geliefert(ids, ort, f.schein, mengen) : geliefert(ids, ort, f.schein)),
                 ids.length,
                 'Inzwischen von jemand anderem als geliefert gebucht',
                 (rest) => `Geliefert gebucht — ${rest} hatte inzwischen jemand anderes gebucht.`,
@@ -643,12 +707,24 @@ export default function Einkaufsliste({
         }}
       >
         {alleLieferung && (
-          <InputField
-            id="alle-lieferung-schein"
-            label="Lieferschein-Nr. (freiwillig)"
-            value={alleLieferung.schein}
-            onChange={(e) => setAlleLieferung({ ...alleLieferung, schein: e.target.value })}
-          />
+          <div className="space-y-3">
+            {alleLieferung.g.unterwegs.filter((o) => o.artikelEinheit).map((o) => (
+              <ArtikelMengeFeld
+                key={o.id}
+                id={`alle-artikelmenge-${o.id}`}
+                einheit={o.artikelEinheit!}
+                bestellt={`${fmtMenge(o.menge)}${o.einheit ? ` ${o.einheit}` : ''} × ${o.bezeichnung}`}
+                wert={alleLieferung.mengen[o.id] ?? ''}
+                onChange={(wert) => setAlleLieferung({ ...alleLieferung, mengen: { ...alleLieferung.mengen, [o.id]: wert } })}
+              />
+            ))}
+            <InputField
+              id="alle-lieferung-schein"
+              label="Lieferschein-Nr. (freiwillig)"
+              value={alleLieferung.schein}
+              onChange={(e) => setAlleLieferung({ ...alleLieferung, schein: e.target.value })}
+            />
+          </div>
         )}
       </ConfirmDialog>
 
@@ -721,6 +797,44 @@ export default function Einkaufsliste({
           onChange={(e) => setTerminNeu(e.target.value)}
         />
       </ConfirmDialog>
+    </div>
+  );
+}
+
+/** Trennt die Namen in der Abhängigkeit des Nachschlagens — ein Zeichen, das in keinem Namen steht. */
+const NAMEN_TRENNER = '\u0000';
+
+/** Was an der Menge in der Einheit des Artikels nicht stimmt — `null`, wenn sie passt. */
+function artikelMengeFehler(text: string, einheit: string): string | null {
+  if (!text.trim()) return 'Bitte die Menge eintragen.';
+  return mengeFehler(zahlOder(text, NaN), einheit);
+}
+
+/**
+ * DIE MENGE IN DER EINHEIT DES ARTIKELS (M-4, N-M-1): für einen Posten, der
+ * anders bestellt ist, als der Artikel zählt („2 Pkg“, Artikel in Stk). Die
+ * Datenbank bucht genau diese Zahl — die des Postens wäre keine Menge des
+ * Artikels. Der Posten selbst bleibt, wie er bestellt war.
+ */
+function ArtikelMengeFeld({
+  id, einheit, bestellt, wert, onChange,
+}: { id: string; einheit: string; bestellt: string; wert: string; onChange: (wert: string) => void }) {
+  const fehler = wert.trim() ? artikelMengeFehler(wert, einheit) : null;
+  return (
+    <div>
+      <InputField
+        id={id}
+        label={`Ins Lager in ${einheit}`}
+        pflicht
+        inputMode="decimal"
+        value={wert}
+        aria-invalid={fehler ? true : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="mt-1 text-meta text-ink-muted">
+        Bestellt: {bestellt} — der Artikel zählt in {einheit}. Wie viel {einheit} kam?
+      </p>
+      {fehler && <p className="mt-1 text-meta text-danger" role="alert">{fehler}</p>}
     </div>
   );
 }
@@ -817,6 +931,14 @@ function LagerPostenFormular({
     }
   }
 
+  /** Mit Katalogartikel seine Einheit — das Feld ist dann gesperrt (M-4). */
+  const artikelEinheit = gewaehlt?.unit?.trim() || '';
+  const ve = gewaehlt?.verpackungseinheit ?? null;
+  const mengeZahl = zahlOder(menge, NaN);
+  const packungen = artikelEinheit && ve && ve > 0 && Number.isFinite(mengeZahl) && mengeZahl > 0
+    ? `= ${fmtMenge(mengeZahl / ve)} ${mengeZahl / ve === 1 ? 'Packung' : 'Packungen'} zu ${fmtMenge(ve)} ${artikelEinheit}`
+    : '';
+
   async function speichern() {
     const name = (gewaehlt?.name ?? suche).trim();
     const zahl = zahlOder(menge, NaN);
@@ -825,7 +947,7 @@ function LagerPostenFormular({
       return;
     }
     // Je Einheit (M27): Meter mit Komma, Stück ganz. Ohne Einheit zählt nur „mehr als null“.
-    const mitEinheit = einheit.trim() || gewaehlt?.unit || '';
+    const mitEinheit = artikelEinheit || einheit.trim() || gewaehlt?.unit || '';
     const falsch = mitEinheit
       ? mengeFehler(zahl, mitEinheit)
       : !Number.isFinite(zahl) || zahl <= 0 ? 'Die Menge muss größer als null sein.' : null;
@@ -840,7 +962,7 @@ function LagerPostenFormular({
         materialId: gewaehlt?.id ?? null,
         materialName: name,
         menge: zahl,
-        einheit,
+        einheit: artikelEinheit || einheit,
         supplierId: bei || null,
         notiz,
         angelegtVonUid: meinUid,
@@ -932,8 +1054,19 @@ function LagerPostenFormular({
           <FormGrid>
             <InputField id="lp-menge" label="Menge" pflicht inputMode="decimal" value={menge}
               onChange={(e) => setMenge(e.target.value)} />
-            <EinheitFeld id="lp-einheit" value={einheit} onChange={setEinheit} leer="—" />
+            {/*
+              MIT KATALOGARTIKEL GILT SEINE EINHEIT (M-4): ein Posten „2 Pkg“
+              am Artikel in Stk buchte bei „Geliefert“ +2 statt +20. Die
+              Packung ist die Verpackungseinheit am Artikel — darunter steht,
+              wie viele Packungen die Menge sind.
+            */}
+            {artikelEinheit ? (
+              <InputField id="lp-einheit" label="Einheit" value={artikelEinheit} disabled readOnly />
+            ) : (
+              <EinheitFeld id="lp-einheit" value={einheit} onChange={setEinheit} leer="—" />
+            )}
           </FormGrid>
+          {packungen && <p className="text-meta text-ink-muted">{packungen}</p>}
           <div>
             <SelectField id="lp-bei" label="Großhändler" value={bei} onChange={(e) => setBei(e.target.value)}>
               <option value="">— später zuordnen —</option>

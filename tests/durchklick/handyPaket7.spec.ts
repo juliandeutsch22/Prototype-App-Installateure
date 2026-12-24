@@ -97,7 +97,8 @@ test('Handy: der Schein mit der Baustelle einmal und dem Entwurf in der Leiste',
 });
 
 test('Tablet: Karte, Zeiterfassung und Schein wie bisher', async ({ page }, info) => {
-  test.skip(info.project.name !== 'tablet-834', 'Der Gegenweg am Tablet.');
+  // Hochkant am Tablet — in Chrome (`tablet-834`) und seit L-11 auch in Safari (`webkit-tablet`).
+  test.skip(!['tablet-834', 'webkit-tablet'].includes(info.project.name), 'Der Gegenweg am Tablet.');
   await anmelden(page, MONTEUR.email);
   const karte = page.getByRole('region', { name: 'Arbeitstag' });
   await karte.getByRole('button', { name: 'Arbeitstag starten', exact: true }).click();

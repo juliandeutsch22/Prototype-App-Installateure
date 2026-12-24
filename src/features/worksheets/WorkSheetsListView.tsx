@@ -27,6 +27,7 @@ import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
 import { buildWorkSheetPdf, shareOrDownloadPdf } from './worksheetPdf';
 import { unterschriftOhneBild } from './scheinVollstaendig';
 import Fotostreifen from './Fotostreifen';
+import NichtAngekommen from './NichtAngekommen';
 import Nachladen from '@/components/Nachladen';
 import { listEntriesInRange } from '@/lib/db/timeEntries';
 import { belegFirma } from '@/lib/db/aussteller';
@@ -1273,6 +1274,9 @@ export default function WorkSheetsListView() {
           parameter={['filter']}
         />
       )}
+
+      {/* P-1 (Durchsicht 23.11.2026): vom Server abgelehnt, samt Unterschriften auf dem Gerät gesichert. */}
+      <NichtAngekommen uid={user.uid} darfSchreiben={darfSchreiben} company={company} />
 
       {wartend.length > 0 && (
         <Card

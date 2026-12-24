@@ -12,6 +12,8 @@ import userEvent from '@testing-library/user-event';
 
 const abmelden = vi.fn<(ueberall?: boolean) => Promise<void>>(async () => undefined);
 const sitzungAnderswoBeendet = vi.fn(async () => false);
+/** S-6: ein vorgegebener Grund (`deaktiviert`), sonst folgt der Grund `sitzungAnderswoBeendet`. */
+let grundVorgabe: 'deaktiviert' | 'beendet' | null | undefined;
 let wechsel: (w: unknown) => void = () => undefined;
 
 const PROFIL = {
@@ -36,6 +38,15 @@ vi.mock('@/lib/auth/sitzung', async () => {
     istPlattformAdmin: () => Promise.resolve(false),
     abmelden: (ueberall?: boolean) => abmelden(ueberall),
     sitzungAnderswoBeendet: () => sitzungAnderswoBeendet(),
+    // Seit S-6 fragt die Anmeldung auch nach dem Grund; ohne eigene Vorgabe „beendet“ (wie bisher).
+    sitzungBeendetGrund: async () => {
+      if (grundVorgabe) {
+        // Wie supabase-js: das örtliche Abmelden meldet die Änderung.
+        wechsel(null);
+        return grundVorgabe;
+      }
+      return (await sitzungAnderswoBeendet()) ? 'beendet' : null;
+    },
     anmelden: vi.fn(),
     passwortZuruecksetzen: vi.fn(),
     profilSchnell: () => Promise.resolve(PROFIL),
@@ -53,6 +64,7 @@ vi.mock('@/lib/db/support', () => ({
 vi.mock('@/lib/push', () => ({ disablePush: vi.fn(async () => undefined) }));
 
 const { AuthProvider, useAuth } = await import('@/app/AuthContext');
+const { AUFRUF_ABGEWIESEN } = await import('@/lib/abweisung');
 
 function Ansicht() {
   const { user, error, signOut } = useAuth();
@@ -78,6 +90,7 @@ async function vordergrund() {
 beforeEach(() => {
   abmelden.mockClear();
   sitzungAnderswoBeendet.mockReset().mockResolvedValue(false);
+  grundVorgabe = undefined;
 });
 
 describe('Abmelden: dieses Gerät oder alle', () => {
@@ -124,5 +137,55 @@ describe('Anderswo abgemeldet', () => {
     await vordergrund();
     await vordergrund();
     await waitFor(() => expect(sitzungAnderswoBeendet).toHaveBeenCalledTimes(1));
+  });
+});
+
+/*
+  S-6 (Durchsicht 23.11.2026): eine Sitzung, die anderswo endet, merkte ein
+  sichtbares Fenster erst beim Zurückkommen — und nannte immer „anderes
+  Gerät“. GEGENPROBE (gesehen): mit dem Stand davor fragt weder der
+  Minutentakt noch ein abgewiesener Aufruf nach (rot), und „deaktiviert“
+  steht nirgends.
+*/
+describe('Beendete Sitzung bei sichtbarem Fenster (S-6)', () => {
+  it('spätestens nach einer Minute steht die Anmeldemaske da', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      zeige();
+      await screen.findByRole('button', { name: 'Abmelden' });
+      sitzungAnderswoBeendet.mockImplementation(async () => { wechsel(null); return true; });
+      expect(sitzungAnderswoBeendet).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(61_000); });
+      expect(await screen.findByText(/auf einem anderen Gerät beendet — oder deine Rolle wurde geändert/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('nach einem abgewiesenen Aufruf sofort — auch gleich nach dem Zurückkommen', async () => {
+    zeige();
+    await screen.findByRole('button', { name: 'Abmelden' });
+    await vordergrund();
+    await waitFor(() => expect(sitzungAnderswoBeendet).toHaveBeenCalledTimes(1));
+    sitzungAnderswoBeendet.mockImplementation(async () => { wechsel(null); return true; });
+    await act(async () => { window.dispatchEvent(new Event(AUFRUF_ABGEWIESEN)); });
+    expect(await screen.findByText(/Bitte neu anmelden/)).toBeInTheDocument();
+  });
+
+  it('ein abgewiesener Aufruf bei lebender Sitzung meldet nicht ab', async () => {
+    zeige();
+    await screen.findByRole('button', { name: 'Abmelden' });
+    await act(async () => { window.dispatchEvent(new Event(AUFRUF_ABGEWIESEN)); });
+    await waitFor(() => expect(sitzungAnderswoBeendet).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    expect(abmelden).not.toHaveBeenCalled();
+  });
+
+  it('ein deaktiviertes Konto bekommt den richtigen Grund', async () => {
+    zeige();
+    await screen.findByRole('button', { name: 'Abmelden' });
+    grundVorgabe = 'deaktiviert';
+    await act(async () => { window.dispatchEvent(new Event(AUFRUF_ABGEWIESEN)); });
+    expect(await screen.findByText('Dieses Konto ist deaktiviert. Die Anmeldung wurde beendet.')).toBeInTheDocument();
   });
 });

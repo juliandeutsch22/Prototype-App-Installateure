@@ -14,19 +14,18 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, mahnInhalt, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'mahnkosten-a';
 let buch: Konto;
 let kunde = '';
-let lfd = 0;
-
+/** Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank. */
 async function rechnung(): Promise<string> {
-  lfd += 1;
   clientEinreichen(buch.client);
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-MK-${lfd}`, projectNumber: 'B-1', customerName: 'Familie Huber', ...{ customerId: kunde },
+  return rechnungAnlegen(BETRIEB, {
+    projectNumber: 'B-1', customerName: 'Familie Huber', ...{ customerId: kunde },
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',
     invoiceDate: '2026-01-02', leistungVon: '2026-01-02', leistungBis: '2026-01-02', dueDate: '2026-01-16',
     subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, paymentStatus: 'Offen',

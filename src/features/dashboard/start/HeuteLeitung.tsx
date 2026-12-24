@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AbschnittBlock } from './Handlungsbedarf';
 import StartKarte from './StartKarte';
+import { TeilFehler } from '@/components/States';
 import { abschnitt, type Zeile } from './abschnitte';
 import { datumAT } from '@/lib/datum';
 import { fehlenText } from '@/features/assignments/besetzung';
@@ -55,10 +56,18 @@ export default function HeuteLeitung({
   abwesend,
   tag,
   vorschau,
+  abwesenheitUnklar = false,
+  onErneut,
 }: {
   heute: string;
   abwesend: Abwesend[];
   tag: TagesBaustelle[];
+  /**
+   * Die Abwesenheiten kamen nicht (P-5, Durchsicht 23.11.2026): dann steht
+   * hier nicht still „niemand fehlt“, sondern der Satz mit „Erneut versuchen“.
+   */
+  abwesenheitUnklar?: boolean;
+  onErneut?: () => void;
   /** Ohne bleiben die Einsätze Verweise auf den Tag (etwa ohne Betrieb). */
   vorschau?: EinsatzVorschauGrund;
 }) {
@@ -80,7 +89,7 @@ export default function HeuteLeitung({
     if (zurueck && el?.isConnected) el.focus({ preventScroll: true });
   }, []);
 
-  if (abwesend.length === 0 && imEinsatz.length === 0) return null;
+  if (abwesend.length === 0 && imEinsatz.length === 0 && !abwesenheitUnklar) return null;
   const ziel = ZIEL.tag(heute);
   const unbesetztBei = new Map<string, string>();
   for (const b of tag) {
@@ -125,6 +134,7 @@ export default function HeuteLeitung({
   return (
     <>
       <StartKarte verweisUnten titel="Die Mannschaft heute" zusatz={`${personen} im Einsatz`} verweis={{ to: ziel, text: 'Einsatzplanung' }}>
+        {abwesenheitUnklar && <TeilFehler was="Die Abwesenheiten" onRetry={onErneut} />}
         {weg && <AbschnittBlock a={weg} />}
         {da && <AbschnittBlock a={da} />}
       </StartKarte>

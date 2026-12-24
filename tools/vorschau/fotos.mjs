@@ -1,5 +1,5 @@
 /**
- * Fotografiert jede Route je berechtigter Rolle auf 390 / 834 / 1440 px und
+ * Fotografiert jede Route je berechtigter Rolle auf 375 / 390 / 834 / 1440 px und
  * misst dabei `scrollWidth <= innerWidth`.
  *
  *   node tools/vorschau/fotos.mjs <zielordner> [filter]

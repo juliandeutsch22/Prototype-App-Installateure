@@ -57,6 +57,8 @@ export const SOFORT_GELOESCHT: Record<string, string> = {
   auftragseingaenge: 'Offene und abgelehnte Auftragseingänge',
   // M02c: an welchen Liegenschaften er beteiligt war — samt den Werten im Änderungsverlauf.
   liegenschaft_beteiligungen: 'Beteiligungen an Liegenschaften',
+  // K-6: der Fall im Klärfach bleibt (Beleg des Betriebs), nur ohne den Namen dessen, der ihn meldete.
+  scheine_nicht_angekommen: 'Ihr Name an gemeldeten, nicht angekommenen Handwerksscheinen',
 };
 
 /*

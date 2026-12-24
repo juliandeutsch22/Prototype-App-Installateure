@@ -52,7 +52,15 @@ const SCHEIN_TABELLE = {
 /** Was der Schein vom Betrieb braucht — Name, Anschrift, Kontakt, Logo. */
 export type Betrieb = Pick<Company, 'name' | 'addressLine' | 'contactLine' | 'logoUrl'>;
 
-export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb): Promise<Blob> {
+/**
+ * Ein Schein, der beim Server nicht angekommen ist (P-1, Durchsicht
+ * 23.11.2026): die Kopie vom Gerät, mit dem Grund der Ablehnung.
+ */
+export interface GeraeteKopie {
+  grund: string;
+}
+
+export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb, geraeteKopie?: GeraeteKopie): Promise<Blob> {
   /*
     OHNE BILD KEIN BELEG. Listen holen die Unterschriften ohne Bild; ein PDF
     daraus sähe vollständig aus und wäre es nicht. Lieber laut scheitern —
@@ -114,21 +122,32 @@ export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb): Pr
     Fusssatz „Elektronisch unterschrieben" — sah es aus wie ein gültiger
     Beleg, obwohl niemand unterschrieben hat.
   */
-  if (schein.status === 'Entwurf') {
+  /*
+    NICHT ANGEKOMMEN (P-1). Die Kopie vom Gerät trägt die Unterschriften, die
+    vor Ort geleistet wurden — beim Betrieb eingegangen ist sie nicht, eine
+    Prüfsumme hat der Server nie gerechnet. Ob eine solche Unterschrift als
+    Beleg trägt, fragt K-7 die Kanzlei; bis dahin sagt das Blatt, was es ist.
+  */
+  if (geraeteKopie) {
+    doc.setTextColor(...ROT).setFont('helvetica', 'bold');
+    doc.text('NICHT ANGEKOMMEN — Kopie vom Gerät, beim Betrieb nicht eingegangen', rand, y);
+    doc.setTextColor(...TINTE).setFont('helvetica', 'normal');
+    y += 8;
+  } else if (schein.status === 'Entwurf') {
     doc.setTextColor(...ROT).setFont('helvetica', 'bold');
     doc.text('ENTWURF — kein gültiger Beleg, noch nicht unterschrieben', rand, y);
     doc.setTextColor(...TINTE).setFont('helvetica', 'normal');
     y += 8;
   }
 
-  if (schein.status === 'Verworfen') {
+  if (!geraeteKopie && schein.status === 'Verworfen') {
     doc.setTextColor(...GRAU).setFont('helvetica', 'bold');
     doc.text('VERWORFENER ENTWURF — kein gültiger Beleg', rand, y);
     doc.setTextColor(...TINTE).setFont('helvetica', 'normal');
     y += 8;
   }
 
-  if (schein.status === 'Storniert') {
+  if (!geraeteKopie && schein.status === 'Storniert') {
     doc.setTextColor(...ROT).setFont('helvetica', 'bold');
     doc.text(`STORNIERT — ${schein.stornoGrund ?? 'ohne Angabe'}`, rand, y);
     doc.setTextColor(...TINTE).setFont('helvetica', 'normal');
@@ -228,6 +247,30 @@ export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb): Pr
       doc.setFontSize(10);
     }
     y += 45;
+    /*
+      K-7: UNVERÄNDERT ERNEUT GESENDET. Die Zeit unter der Unterschrift ist die
+      des Geräts vor dem Kunden; angekommen ist der Schein später. Beides steht
+      getrennt da, dazu der erste Versuch und warum er abgelehnt wurde — so
+      lässt sich der Ablauf nachvollziehen. Nur bei solchen Scheinen: jedes
+      andere PDF bleibt, wie es war.
+    */
+    const erneut = schein.erneutGesendet;
+    if (erneut) {
+      const zeit = (ms?: number | string | null) => (ms ? new Date(ms).toLocaleString('de-AT') : '—');
+      const vorOrt = u?.kunde?.geraetZeit ?? u?.monteur?.geraetZeit;
+      const zeilen = doc.splitTextToSize(
+        `Unterschrieben am ${zeit(vorOrt)} (Gerätezeit) · beim Betrieb eingegangen am ${zeit(schein.unterschriebenAm ?? erneut.am)}. `
+          + `Unverändert erneut gesendet — erster Versuch ${zeit(erneut.erster_versuch)}`
+          + `${erneut.abgelehnt_wegen ? `, abgelehnt wegen: ${erneut.abgelehnt_wegen}` : ''}. `
+          + 'Die Prüfsumme vom Gerät stimmte mit dem Inhalt überein.',
+        180,
+      ) as string[];
+      platz(zeilen.length * 4 + 2);
+      doc.setFontSize(9).setTextColor(...GRAU);
+      doc.text(zeilen, rand, y);
+      doc.setFontSize(10).setTextColor(...TINTE);
+      y += zeilen.length * 4 + 2;
+    }
   }
 
   /*
@@ -264,16 +307,20 @@ export async function buildWorkSheetPdf(schein: WorkSheet, betrieb: Betrieb): Pr
     verworfener Entwurf trägt stattdessen seinen Vermerk.
   */
   const unterschrieben = schein.status === 'Unterschrieben' || schein.status === 'Storniert';
-  const fuss = schein.inhaltHash
-    ? `Prüfsumme (SHA-256): ${schein.inhaltHash}`
+  const fuss = geraeteKopie
+    ? 'Ohne Prüfsumme — der Server hat diesen Stand nicht angenommen.'
+    : schein.inhaltHash
+      ? `Prüfsumme (SHA-256): ${schein.inhaltHash}`
+      : unterschrieben
+        ? 'Prüfsumme wird nach der Übertragung ergänzt.'
+        : 'Noch nicht unterschrieben — ohne Prüfsumme.';
+  const satz = geraeteKopie
+    ? doc.splitTextToSize(`NICHT ANGEKOMMEN — Kopie vom Gerät. Grund: ${geraeteKopie.grund}`, 180)[0] as string
     : unterschrieben
-      ? 'Prüfsumme wird nach der Übertragung ergänzt.'
-      : 'Noch nicht unterschrieben — ohne Prüfsumme.';
-  const satz = unterschrieben
-    ? 'Elektronisch unterschrieben. Nachträgliche Änderungen sind ausgeschlossen; Korrekturen erfolgen über einen Stornoschein.'
-    : schein.status === 'Verworfen'
-      ? 'VERWORFENER ENTWURF — kein gültiger Beleg.'
-      : 'ENTWURF — kein gültiger Beleg, noch nicht unterschrieben.';
+      ? 'Elektronisch unterschrieben. Nachträgliche Änderungen sind ausgeschlossen; Korrekturen erfolgen über einen Stornoschein.'
+      : schein.status === 'Verworfen'
+        ? 'VERWORFENER ENTWURF — kein gültiger Beleg.'
+        : 'ENTWURF — kein gültiger Beleg, noch nicht unterschrieben.';
   const seiten = doc.getNumberOfPages();
   for (let i = 1; i <= seiten; i++) {
     doc.setPage(i);

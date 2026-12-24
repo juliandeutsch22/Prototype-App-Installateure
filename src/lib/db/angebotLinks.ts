@@ -4,7 +4,9 @@
 import type { Abrechnungsart } from '@/types';
 import * as pg from './pg/angebotLinks';
 
-export type { AngebotLink, AngebotLinkZustand, NeuerAngebotLink, UeberLinkAngenommen } from './pg/angebotLinks';
+export type {
+  AngebotLink, AngebotLinkZustand, MailStand, NeuerAngebotLink, OffenerWiderruf, Ruecktrittsfrist, UeberLinkAngenommen,
+} from './pg/angebotLinks';
 
 export function listAngebotLinks(angebotId: string): Promise<pg.AngebotLink[]> {
   return pg.listAngebotLinks(angebotId);
@@ -28,4 +30,30 @@ export function listUeberLinkAngenommen(): Promise<pg.UeberLinkAngenommen[]> {
 
 export function angebotLinkGesehen(linkId: string): Promise<void> {
   return pg.angebotLinkGesehen(linkId);
+}
+
+/** Widerrufe über den Link, deren Annahme noch steht — für die Startseite. */
+export function listOffeneWiderrufe(): Promise<pg.OffenerWiderruf[]> {
+  return pg.listOffeneWiderrufe();
+}
+
+/** Für das Einsatzformular: früheste Arbeit nach der Rücktrittsfrist (K-4). */
+export function baustelleRuecktrittsfrist(baustelle: string): Promise<pg.Ruecktrittsfrist[]> {
+  return pg.baustelleRuecktrittsfrist(baustelle);
+}
+
+export function bestaetigungErneut(linkId: string, art: 'annahme' | 'widerruf'): Promise<void> {
+  return pg.bestaetigungErneut(linkId, art);
+}
+
+export function annahmeAgbSpeichern(name: string, inhaltBase64: string): ReturnType<typeof pg.annahmeAgbSpeichern> {
+  return pg.annahmeAgbSpeichern(name, inhaltBase64);
+}
+
+export function annahmeAgbDatei(sha256: string): ReturnType<typeof pg.annahmeAgbDatei> {
+  return pg.annahmeAgbDatei(sha256);
+}
+
+export function annahmeAgbKopf(sha256: string): ReturnType<typeof pg.annahmeAgbKopf> {
+  return pg.annahmeAgbKopf(sha256);
 }

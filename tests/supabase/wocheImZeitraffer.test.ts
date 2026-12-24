@@ -218,7 +218,8 @@ describe(`Eine Woche im Zeitraffer (${MO} bis ${FR})`, () => {
       art: 'schluss', projectNumber: BAUSTELLE, customerName: 'Familie Huber',
       address: 'Gartengasse 4, 8200 Gleisdorf', invoiceDate: FR, dueDate: ZIEL,
       leistungVon: MO, leistungBis: MI,
-      subtotalNetto: 2000, totalNetto: 2000, totalVat: 400, totalBrutto: 2400, vatRate: 0.2,
+      // Die Positionen tragen die ganze Leistung, die Forderung ist der Rest — wie die App rechnet (G-16).
+      subtotalNetto: 3000, totalNetto: 2000, totalVat: 400, totalBrutto: 2400, vatRate: 0.2,
       gesamtNetto: 3000, gesamtVat: 600, gesamtBrutto: 3600,
       vorrechnungen: [{
         invoiceId: anzahlung.id, invoiceNumber: anzahlung.invoiceNumber, invoiceDate: DI,
@@ -226,7 +227,7 @@ describe(`Eine Woche im Zeitraffer (${MO} bis ${FR})`, () => {
       }],
       skontoProzent: 2, skontoBis: SKONTO_BIS,
       paymentStatus: 'Offen',
-      positions: [{ label: 'Badsanierung laut Schein', qty: 1, unit: 'Pauschale', unitPrice: 2000, netto: 2000 }],
+      positions: [{ label: 'Badsanierung laut Schein', qty: 1, unit: 'Pauschale', unitPrice: 3000, netto: 3000 }],
       linkedWorkSheets: [schein],
       linkedEntries: (eintraege ?? []).map((z) => z.id as string),
     } as Parameters<typeof rechnungenDb.rechnungAusstellen>[1], { praefix: 'RE', datumAusdruecklich: true });

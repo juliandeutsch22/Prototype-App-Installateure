@@ -2,8 +2,10 @@ import TimerEinstellungen from './TimerEinstellungen';
 import MonatsabschlussEinstellung from './MonatsabschlussEinstellung';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
+import { useModul } from '@/lib/useModule';
 import { updateCompany, naechsteNummernImJahr, rechnungsvorgabenSpeichern, type NaechsteNummernImJahr } from '@/lib/db/company';
 import BelegMailEinstellungen from './BelegMailEinstellungen';
+import AnnahmeRechtstexte from './AnnahmeRechtstexte';
 import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
@@ -19,6 +21,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import LohnregelnKarte from './LohnregelnKarte';
 import { useInhaltUebernehmen } from '@/lib/useInhaltUebernehmen';
 import KatalogEinstellungenKarte from './KatalogEinstellungenKarte';
+import LagerKnappKarte from './LagerKnappKarte';
 import SonderurlaubKarte from './SonderurlaubKarte';
 import BasiszinsVerlauf from './BasiszinsVerlauf';
 import Button from '@/components/Button';
@@ -87,6 +90,7 @@ const KOPF: Record<EinstellungsTeil, { titel: string; unter: string }> = {
 
 export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsTeil }) {
   const { user, company, reloadCompany } = useAuth();
+  const onlineAnnahme = useModul('angebote.online_annahme');
   const toast = useToast();
   const [rates, setRates] = useState<InvoiceRates>(INVOICE_DEFAULTS);
   const [zuruecksetzenFragen, setZuruecksetzenFragen] = useState(false);
@@ -143,6 +147,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   /** Geschäftsführung und Administrator im Einsatzplan (V12, E2). */
   const [leitungImPlan, setLeitungImPlan] = useState(false);
   const [kalenderAbo, setKalenderAbo] = useState(false);
+  const [pushKundenname, setPushKundenname] = useState(false);
   const [wochenplanSpeichert, setWochenplanSpeichert] = useState(false);
   const [dezemberHalbtage, setDezemberHalbtage] = useState(true);
   const [dezemberSpeichert, setDezemberSpeichert] = useState(false);
@@ -191,12 +196,14 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       pl: company?.projektleitungImEinsatzplan === true,
       leitung: company?.leitungImEinsatzplan === true,
       abo: company?.kalenderAboErlaubt === true,
+      kundenname: company?.pushKundenname === true,
     },
     (w) => {
       setWochenplanFuerAlle(w.alle);
       setPlImPlan(w.pl);
       setLeitungImPlan(w.leitung);
       setKalenderAbo(w.abo);
+      setPushKundenname(w.kundenname);
     },
   );
   useInhaltUebernehmen(company?.dezemberHalbtage !== false, setDezemberHalbtage);
@@ -344,7 +351,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     try {
       await updateCompany(user.companyId, {
         wochenplanFuerAlle, projektleitungImEinsatzplan: plImPlan, leitungImEinsatzplan: leitungImPlan,
-        kalenderAboErlaubt: kalenderAbo,
+        kalenderAboErlaubt: kalenderAbo, pushKundenname,
       });
       await reloadCompany();
       toast.success('Einstellungen zum Einsatzplan gespeichert');
@@ -605,13 +612,18 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     pl: company?.projektleitungImEinsatzplan === true,
     leitung: company?.leitungImEinsatzplan === true,
     abo: company?.kalenderAboErlaubt === true,
+    kundenname: company?.pushKundenname === true,
   };
-  const wochenplanGeaendert = !gleich({ alle: wochenplanFuerAlle, pl: plImPlan, leitung: leitungImPlan, abo: kalenderAbo }, wochenplanGespeichert);
+  const wochenplanGeaendert = !gleich(
+    { alle: wochenplanFuerAlle, pl: plImPlan, leitung: leitungImPlan, abo: kalenderAbo, kundenname: pushKundenname },
+    wochenplanGespeichert,
+  );
   const wochenplanVerwerfen = () => {
     setWochenplanFuerAlle(wochenplanGespeichert.alle);
     setPlImPlan(wochenplanGespeichert.pl);
     setLeitungImPlan(wochenplanGespeichert.leitung);
     setKalenderAbo(wochenplanGespeichert.abo);
+    setPushKundenname(wochenplanGespeichert.kundenname);
   };
   const dezemberGespeichert = company?.dezemberHalbtage !== false;
   const urlaubsjahrGespeichert = {
@@ -773,6 +785,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
 
       {/* F16: Antwortadresse und Vorlagen für Rechnungen, Mahnungen und Angebote per Mail — die Leitung pflegt sie. */}
       {teil === 'rechnung' && <BelegMailEinstellungen bearbeiten={darfGenehmigerSetzen} />}
+
+      {/* K-4: Geschäftsbedingungen und Rücktrittsbelehrung der Annahme per Link — nur, wenn das Modul an ist. */}
+      {teil === 'rechnung' && onlineAnnahme && <AnnahmeRechtstexte bearbeiten={darfGenehmigerSetzen} />}
 
       {teil === 'saetze' && (
       <form onSubmit={submit} className="space-y-6">
@@ -1024,6 +1039,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
 
       {/* Katalog und Preisvergleich (M03a): eigene Spalten, eigener Speichern-Knopf. */}
       {teil === 'saetze' && <KatalogEinstellungenKarte />}
+      {/* „Knapp ohne Mindestmenge“ je Betrieb (M-15): ebenfalls eine eigene Spalte, eigener Knopf. */}
+      {teil === 'saetze' && <LagerKnappKarte />}
 
       {/*
         Der Urlaubsübertrag — dieselbe Grenze wie bei den Genehmigenden.
@@ -1359,7 +1376,10 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             Betrieb fährt der Chef mit. Mit dem Kalender-Abo holt sich jede Person unter „Mein
             Einsatzplan“ einen geheimen Link für Google, Apple oder Outlook; dort stehen dann
             Kundenname, Adresse und Ansprechpartner der Einsätze — beim Kalenderdienst der
-            Person. Ausschalten beendet alle Abos sofort.
+            Person. Ausschalten beendet alle Abos sofort. Die Meldung „Dein Einsatzplan hat sich
+            geändert“ nennt Uhrzeit, Baustellennummer und Ort; den Kundennamen nur, wenn er hier
+            eingeschaltet ist — er steht dann auch auf dem gesperrten Bildschirm. Empfehlung: aus,
+            oder am Telefon „Inhalte auf dem Sperrbildschirm verbergen“ einstellen.
           </>
         }
       >
@@ -1389,6 +1409,13 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           label="Mitarbeiter dürfen ihren Einsatzplan als Kalender abonnieren"
           an={kalenderAbo}
           onChange={(wert) => setKalenderAbo(wert)}
+        />
+        <Schalter
+          id="pushKundenname"
+          label="Kundennamen in Push-Meldungen zeigen"
+          beschreibung="Der Name steht dann auch auf dem gesperrten Bildschirm."
+          an={pushKundenname}
+          onChange={(wert) => setPushKundenname(wert)}
         />
         </div>
         {fehlerBei('wochenplan')}

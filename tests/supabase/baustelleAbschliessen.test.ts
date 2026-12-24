@@ -6,7 +6,7 @@
  * Prüfung.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { admin, betriebAnlegen, buchung, konto, type Konto } from './helfer';
+import { admin, betriebAnlegen, buchung, einblickBeginnen, konto, plattformkonto, type Konto } from './helfer';
 
 const A = 'a11-abschluss';
 let chefin: Konto;
@@ -101,5 +101,220 @@ describe('Abschließen', () => {
   it('bleibt gleich: wieder öffnen geht über den Stand wie bisher', async () => {
     const b = await baustelle({ status: 'Abgeschlossen' });
     expect((await chefin.client.from('projects').update({ status: 'Aktiv' }).eq('id', b.id)).error).toBeNull();
+  });
+});
+
+/*
+  DER ABSCHLUSS ZÄHLT „NICHT VERRECHNET“ WIE DIE RECHNUNGSANSICHT (A-1, P-10,
+  N-S-2, Entscheidung E-B2 — Durchsicht 23.11.2026).
+
+  `app.baustelle_abschluss_zaehlen` zählte Scheine nur über die Abdeckung einer
+  Rechnung und Stunden nur über `is_billed`. Der gemeinsame Kern
+  (`app.scheine_verrechnet_kern`, Startseite, Rechnungen, Scheinliste) kennt
+  dazu: Ersatzscheine verrechneter Scheine, alles auf einer Pauschal-/
+  Einheitspreisbaustelle mit gültiger Schlussrechnung, Scheine ohne Material
+  im abgerechneten Zeitraum. Der Abschluss warnte deshalb „nicht verrechnet“,
+  wo die Rechnungsansicht nichts offen sah — oder sagte nach einer
+  Schlussrechnung nichts mehr über Zusatzarbeit. E-B2: er zählt wie die
+  Rechnungsansicht und nennt auf einer Pauschalbaustelle in einer eigenen
+  Zeile, was NACH der Schlussrechnung dazukam (`nach_schlussrechnung`).
+
+  GEGENPROBE: ohne `20261130014000_baustelle_abschluss_wie_rechnung.sql` sind
+  die drei Fälle aus P-10, „nach der Schlussrechnung“ und die Fälle des
+  Supportzugangs mit „mitarbeiten“ rot; „wirklich offener Schein mit
+  Material“, „Pauschale nur mit Anzahlung“, „ansehen bleibt abgewiesen“ und
+  die Projektleitung fremder Baustellen sind in beiden Fassungen grün.
+*/
+describe('Der Abschluss zählt wie die Rechnungsansicht (A-1, P-10, E-B2)', () => {
+  let rechnungLauf = 0;
+
+  async function schein(b: { id: string; nummer: string }, extra: Record<string, unknown> = {}, material = false) {
+    const id = crypto.randomUUID();
+    const kopf: Record<string, unknown> = {
+      id, company_id: A, project_id: b.id, project_number: b.nummer, customer_name: 'Familie Ende',
+      datum: tagPlus(-10), status: 'Unterschrieben', abrechnung: 'Regie', erstellt_von_uid: monteur.uid,
+      erstellt_von_name: 'M', unterschrieben_am: new Date().toISOString(), ...extra,
+    };
+    // Mit Material: erst als Entwurf (die Positionen eines unterschriebenen Scheins sind eingefroren).
+    const { error } = await admin.from('work_sheets').insert(material ? { ...kopf, status: 'Entwurf', storno_grund: null } : kopf);
+    if (error) throw new Error(error.message);
+    if (material) {
+      const m = await admin.from('work_sheet_material').insert({
+        company_id: A, work_sheet_id: id, position: 0, name: 'Eckventil', menge: 2,
+      });
+      if (m.error) throw new Error(m.error.message);
+      if (kopf.status === 'Storniert') {
+        const u0 = await admin.from('work_sheets').update({ status: 'Unterschrieben' }).eq('id', id);
+        if (u0.error) throw new Error(u0.error.message);
+      }
+      const u = await admin.from('work_sheets').update({ status: kopf.status, storno_grund: kopf.storno_grund ?? null }).eq('id', id);
+      if (u.error) throw new Error(u.error.message);
+    }
+    return id;
+  }
+
+  async function rechnung(b: { id: string; nummer: string }, art: string, abdeckung: Array<{ art: string; ziel_id: string }> = [],
+    zeitraum: { von?: string; bis?: string } = {}) {
+    const id = crypto.randomUUID();
+    rechnungLauf += 1;
+    const { error } = await admin.from('invoices').insert({
+      id, company_id: A, project_id: b.id, invoice_number: `AB-RE-${Date.now()}-${rechnungLauf}`, project_number: b.nummer,
+      customer_name: 'Familie Ende', invoice_date: tagPlus(-5), due_date: tagPlus(9), total_netto: 100, total_vat: 20,
+      total_brutto: 120, payment_status: 'Bezahlt', art, leistung_von: zeitraum.von ?? tagPlus(-20), leistung_bis: zeitraum.bis ?? tagPlus(-5),
+    });
+    if (error) throw new Error(error.message);
+    if (abdeckung.length) {
+      const c = await admin.from('invoice_coverage').insert(abdeckung.map((x) => ({ company_id: A, invoice_id: id, ...x })));
+      if (c.error) throw new Error(c.error.message);
+    }
+    return id;
+  }
+
+  const stunden = async (b: { id: string; nummer: string }, tag: string, extra: Record<string, unknown> = {}) => {
+    const id = crypto.randomUUID();
+    const { error } = await admin.from('time_entries').insert(buchung(monteur, tag, {
+      id, project_number: b.nummer, project_id: b.id, start_time: '07:00', end_time: '15:30', break_duration: 0, ...extra,
+    }));
+    if (error) throw new Error(error.message);
+    return id;
+  };
+
+  const zahlen = async (id: string, wer: Konto = chefin) => {
+    const { data, error } = await lage(id, wer);
+    if (error) throw new Error(error.message);
+    return data as Record<string, unknown>;
+  };
+
+  it('P-10 (1), Regel 3: ein Regie-Schein ohne Material im abgerechneten Zeitraum ist verrechnet (Altrechnung ohne Verknüpfung)', async () => {
+    const b = await baustelle();
+    await schein(b);
+    const t = await stunden(b, tagPlus(-10), { is_billed: true });
+    await rechnung(b, 'einzel', [{ art: 'time_entry', ziel_id: t }]);
+    expect(await zahlen(b.id)).toMatchObject({ unverrechnete_scheine: 0 });
+  });
+
+  it('P-10 (2): der Ersatzschein eines verrechneten, stornierten Scheins ist verrechnet', async () => {
+    const b = await baustelle();
+    const alt = await schein(b, { status: 'Storniert', storno_grund: 'falsche Menge' }, true);
+    await rechnung(b, 'einzel', [{ art: 'work_sheet', ziel_id: alt }]);
+    await schein(b, { ersetzt: alt }, true);
+    expect(await zahlen(b.id)).toMatchObject({ unverrechnete_scheine: 0 });
+  });
+
+  it('P-10 (3), A-1: Pauschalbaustelle mit Schlussrechnung — 0 Scheine, 0 Minuten, 0 Material; danach Dazugekommenes in eigener Zeile', async () => {
+    const b = await baustelle({ billing_mode: 'Pauschal' });
+    // In der Pauschale: vor der Schlussrechnung, von ihr verknüpft bzw. im Zeitraum.
+    const vorher = await schein(b, { unterschrieben_am: new Date(Date.now() - 86_400_000).toISOString() }, true);
+    await stunden(b, tagPlus(-10));
+    await rechnung(b, 'schluss', [{ art: 'work_sheet', ziel_id: vorher }]);
+    expect(await zahlen(b.id)).toMatchObject({
+      unverrechnete_scheine: 0, unverrechnete_minuten: 0, unverrechnetes_material: 0,
+      nach_schlussrechnung: { scheine: 0, minuten: 0 },
+    });
+    // Nach der Schlussrechnung: ein Schein und 8,5 h (Zusatzarbeit?) — der Kern rechnet beides der Pauschale zu.
+    await schein(b, { datum: tagPlus(-2) }, true);
+    await stunden(b, tagPlus(-2));
+    expect(await zahlen(b.id)).toMatchObject({
+      unverrechnete_scheine: 0, unverrechnete_minuten: 0,
+      nach_schlussrechnung: { scheine: 1, minuten: 510 },
+    });
+  });
+
+  it('bleibt gleich: eine Regiebaustelle mit wirklich offenem Schein (Material, keine Rechnung) zählt wie bisher', async () => {
+    const b = await baustelle();
+    await schein(b, {}, true);
+    const z = await zahlen(b.id);
+    expect(z).toMatchObject({ unverrechnete_scheine: 1 });
+    expect(z.nach_schlussrechnung ?? null).toBeNull();
+  });
+
+  it('bleibt gleich: eine Pauschale nur mit Anzahlung zählt weiter', async () => {
+    const b = await baustelle({ billing_mode: 'Pauschal' });
+    await schein(b, {}, true);
+    await stunden(b, tagPlus(-3));
+    await rechnung(b, 'anzahlung');
+    const z = await zahlen(b.id);
+    expect(z).toMatchObject({ unverrechnete_scheine: 1, unverrechnete_minuten: 510 });
+    expect(z.nach_schlussrechnung ?? null).toBeNull();
+  });
+
+  it('bleibt gleich: die Projektleitung einer fremden Baustelle sieht auch die neue Zeile nicht — null', async () => {
+    const b = await baustelle({ billing_mode: 'Pauschal' });
+    await rechnung(b, 'schluss');
+    const z = await zahlen(b.id, pl);
+    expect(z).toMatchObject({
+      unverrechnete_scheine: null, unverrechnete_minuten: null, unverrechnetes_material: null, offene_rechnungen: null,
+    });
+    expect(z.nach_schlussrechnung ?? null).toBeNull();
+  });
+
+  it('bleibt gleich: Material zählt für die Spitze — die Projektleitung der eigenen Baustelle sieht es nicht (null)', async () => {
+    const b = await baustelle({ project_managers: [pl.uid] });
+    expect((await admin.from('material_orders').insert({
+      id: crypto.randomUUID(), company_id: A, project_id: b.id, project_number: b.nummer, material_name: 'Rohr', quantity: 2,
+      status: 'Erledigt', transaction_type: 'order', user_id: monteur.uid, user_name: 'M',
+    })).error).toBeNull();
+    expect(await zahlen(b.id)).toMatchObject({ unverrechnetes_material: 1 });
+    expect(await zahlen(b.id, pl)).toMatchObject({ unverrechnetes_material: null, offene_rechnungen: 0 });
+  });
+});
+
+/*
+  N-S-2: IM SUPPORTZUGANG MIT „MITARBEITEN“ scheiterten Lage und Abschluss an
+  „Ausgegebenes Material sieht nur, wer Rechnungen schreibt“ — der Zähler rief
+  `public.ausgegebenes_material`, das den Betrieb nur aus dem Token nimmt. Er
+  nimmt jetzt den Kern ohne Token-Bezug; der direkte Aufruf bleibt dem Support
+  verschlossen („Rechnungen gehen im Supportzugang nicht“, Papier 6).
+*/
+describe('Abschluss im Supportzugang (N-S-2)', () => {
+  let plattform: Konto;
+
+  beforeAll(async () => {
+    plattform = await plattformkonto('a11-plattform');
+  }, 60_000);
+
+  async function einblick(stufe: 'ansehen' | 'mitarbeiten') {
+    const { data, error } = await chefin.client.from('support_freigaben').insert({
+      company_id: A, gewaehrt_von: chefin.uid, grund: 'Abschluss klären', stufe,
+      gilt_bis: new Date(Date.now() + 3_600_000).toISOString(),
+    }).select('id').single();
+    if (error) throw new Error(error.message);
+    await einblickBeginnen(plattform, A, (data as { id: string }).id);
+  }
+
+  async function mitAusgabe() {
+    const b = await baustelle();
+    expect((await admin.from('material_orders').insert({
+      id: crypto.randomUUID(), company_id: A, project_id: b.id, project_number: b.nummer, material_name: 'Rohr', quantity: 2,
+      status: 'Erledigt', transaction_type: 'order', user_id: monteur.uid, user_name: 'M',
+    })).error).toBeNull();
+    return b;
+  }
+
+  it('mit „ansehen“ bleiben Lage und Abschluss abgewiesen', async () => {
+    const b = await mitAusgabe();
+    await einblick('ansehen');
+    expect((await lage(b.id, plattform)).error?.code).toBe('42501');
+    expect((await abschliessen(b.id, plattform)).error?.code).toBe('42501');
+    expect((await admin.from('projects').select('status').eq('id', b.id).single()).data).toEqual({ status: 'Aktiv' });
+  });
+
+  it('mit „mitarbeiten“ gehen Lage und Abschluss an einer echten Baustelle — dieselben Zahlen wie die Spitze', async () => {
+    const b = await mitAusgabe();
+    await einblick('mitarbeiten');
+    const { data, error } = await lage(b.id, plattform);
+    expect(error).toBeNull();
+    expect(data).toEqual((await lage(b.id)).data);
+    expect(data).toMatchObject({ unverrechnetes_material: 1 });
+    const fertig = await abschliessen(b.id, plattform);
+    expect(fertig.error).toBeNull();
+    expect((await admin.from('projects').select('status').eq('id', b.id).single()).data).toEqual({ status: 'Abgeschlossen' });
+  });
+
+  it('bleibt gleich: der direkte Aufruf von `ausgegebenes_material` bleibt dem Support verschlossen', async () => {
+    const b = await mitAusgabe();
+    await einblick('mitarbeiten');
+    const { error } = await plattform.client.rpc('ausgegebenes_material', { p_baustelle: b.nummer });
+    expect(error?.code).toBe('42501');
   });
 });

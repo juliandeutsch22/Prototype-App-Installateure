@@ -695,3 +695,155 @@ describe('Zahlungsstapel: Umbuchung eines Guthabens (V7)', () => {
     expect(e.zeilen[0]).toMatchObject({ soll: '2800', haben: '2000' });
   });
 });
+
+/*
+  DURCHSICHT 23.11.2026, G-4 (Kanzleirecherche K-1 a): das Geldkonto folgt
+  der Zahlungsart. Bis dahin ging jede Zahlung außer Skonto, Mahnkosten und
+  Umbuchung „Bank an Debitoren“ — auch 180 € bar beim Kunden kassiert. Im
+  Stapel stand eine Bankbewegung, die es nie gab. Gegenprobe: ohne die
+  Änderung steht in den ersten Fällen 2800 statt Kassa/Verrechnungskonto,
+  und ohne Kassakonto entsteht trotzdem eine Datei mit einer Bankzeile.
+*/
+describe('Zahlungsstapel: Geldkonto nach Zahlungsart (G-4)', () => {
+  const NUR_BANK: Buchungskonto[] = [...KONTEN, { zweck: 'bank', konto: '2800' }, { zweck: 'skonto', konto: '4420' }];
+  const ALLE_GELDKONTEN: Buchungskonto[] = [
+    ...NUR_BANK,
+    { zweck: 'kassa', konto: '2700' },
+    { zweck: 'karte', konto: '2790' },
+    { zweck: 'zahlung_sonstige', konto: '2795' },
+    { zweck: 'mahnkosten', konto: '4880' },
+  ];
+  const r = { ...rechnung({ invoiceNumber: 'RE-2026-1050' }), id: 'r1' } as Invoice & { id: string };
+  const stapel = (
+    zahlungen: Parameters<typeof buildBmdZahlungenCsv>[0], konten = ALLE_GELDKONTEN,
+  ) => buildBmdZahlungenCsv(zahlungen, [r], konten, '2026-11-01', '2026-11-30');
+
+  it('bucht eine Barzahlung Kassa an Debitoren — nicht auf die Bank', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Bar' }]);
+    expect(e.fehlend).toEqual([]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben, z.betrag, z.steuercode])).toEqual([['2700', '2000', 180, '']]);
+    expect(e.csv).not.toContain('2800');
+  });
+
+  it('bucht eine Kartenzahlung auf das Verrechnungskonto für Kartenzahlungen', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Karte' }]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben])).toEqual([['2790', '2000']]);
+  });
+
+  it('bucht „Sonstiges“ (Scheck, Gegenverrechnung) auf das Verrechnungskonto dafür', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Sonstiges' }]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben])).toEqual([['2795', '2000']]);
+  });
+
+  it('bucht eine Rückzahlung umgekehrt — vom Geldkonto ihrer Art', () => {
+    const e = stapel([
+      { invoiceId: 'r1', datum: '2026-11-05', betrag: -20, art: 'Bar' },
+      { invoiceId: 'r1', datum: '2026-11-06', betrag: -30, art: 'Karte' },
+      { invoiceId: 'r1', datum: '2026-11-07', betrag: -40, art: 'Sonstiges' },
+    ]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben, z.betrag])).toEqual([
+      ['2000', '2700', 20],
+      ['2000', '2790', 30],
+      ['2000', '2795', 40],
+    ]);
+    expect(e.zeilen[0].buchungstext).toBe('Rückzahlung RE-2026-1050 Familie Huber');
+  });
+
+  it('ohne Kassakonto entsteht keine Datei — und die Meldung nennt das Konto', () => {
+    const e = stapel([
+      { invoiceId: 'r1', datum: '2026-11-03', betrag: 500, art: 'Überweisung' },
+      { invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Bar' },
+    ], NUR_BANK);
+    expect(e.csv).toBe('');
+    expect(e.zeilen).toEqual([]);
+    expect(e.fehlend).toEqual(['Kassakonto (für Barzahlungen und Rückzahlungen in bar)']);
+  });
+
+  it('ohne Konto für Kartenzahlungen entsteht keine Datei — die Bank springt nicht ein', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Karte' }], NUR_BANK);
+    expect(e.csv).toBe('');
+    expect(e.fehlend).toEqual(['Verrechnungskonto für Kartenzahlungen (Bankomat- und Kreditkarte)']);
+  });
+
+  it('ohne Konto für „Sonstiges“ entsteht keine Datei', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Sonstiges' }], NUR_BANK);
+    expect(e.csv).toBe('');
+    expect(e.fehlend).toEqual([
+      'Verrechnungskonto für sonstige Zahlungseingänge (Zahlungsart „Sonstiges“: Scheck, Gegenverrechnung)',
+    ]);
+  });
+
+  it('nennt jedes fehlende Geldkonto genau einmal', () => {
+    const e = stapel([
+      { invoiceId: 'r1', datum: '2026-11-04', betrag: 10, art: 'Bar' },
+      { invoiceId: 'r1', datum: '2026-11-05', betrag: 10, art: 'Bar' },
+      { invoiceId: 'r1', datum: '2026-11-06', betrag: 10, art: 'Karte' },
+    ], NUR_BANK);
+    expect(e.fehlend).toEqual([
+      'Kassakonto (für Barzahlungen und Rückzahlungen in bar)',
+      'Verrechnungskonto für Kartenzahlungen (Bankomat- und Kreditkarte)',
+    ]);
+  });
+
+  it('braucht kein Bankkonto, wenn im Zeitraum nur bar kassiert wurde', () => {
+    const ohneBank = ALLE_GELDKONTEN.filter((k) => k.zweck !== 'bank');
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-04', betrag: 180, art: 'Bar' }], ohneBank);
+    expect(e.fehlend).toEqual([]);
+    expect(e.zeilen).toHaveLength(1);
+  });
+
+  it('bucht Mahnspesen und Zinsen, die bar mitbezahlt wurden, auf die Kassa', () => {
+    const e = stapel([
+      { invoiceId: 'r1', datum: '2026-11-04', betrag: 1200, art: 'Bar' },
+      { invoiceId: 'r1', datum: '2026-11-04', betrag: 13.16, art: 'Mahnkosten', geldweg: 'Bar' },
+      { invoiceId: 'r1', datum: '2026-11-08', betrag: -3.16, art: 'Mahnkosten', geldweg: 'Karte' },
+    ]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben, z.betrag])).toEqual([
+      ['2700', '2000', 1200],
+      ['2700', '4880', 13.16],
+      ['4880', '2790', 3.16],
+    ]);
+  });
+
+  it('Mahnkosten mit Geldweg „Bar“ ohne Kassakonto: keine Datei', () => {
+    const e = stapel(
+      [{ invoiceId: 'r1', datum: '2026-11-04', betrag: 13.16, art: 'Mahnkosten', geldweg: 'Bar' }],
+      [...NUR_BANK, { zweck: 'mahnkosten', konto: '4880' }],
+    );
+    expect(e.csv).toBe('');
+    expect(e.fehlend).toEqual(['Kassakonto (für Barzahlungen und Rückzahlungen in bar)']);
+  });
+
+  /*
+    BLEIBT GLEICH: ein Betrieb ohne die neuen Konten, der nur Überweisungen
+    hat, bekommt seinen Stapel wie bisher — Byte für Byte. Mahnkosten ohne
+    Geldweg (Altbestand, Kontoauszug) gehen weiter auf die Bank; Skonto und
+    Umbuchung brauchen kein Geldkonto.
+  */
+  it('Gleichbleiben: Überweisung, Skonto, Mahnkosten ohne Geldweg und Umbuchung ohne die neuen Konten', () => {
+    const neu = { ...rechnung({ invoiceNumber: 'RE-2026-1051' }), id: 'r2' } as Invoice & { id: string };
+    const e = buildBmdZahlungenCsv([
+      { invoiceId: 'r1', datum: '2026-11-03', betrag: 1176, art: 'Überweisung' },
+      { invoiceId: 'r1', datum: '2026-11-03', betrag: 24, art: 'Skonto' },
+      { invoiceId: 'r1', datum: '2026-11-04', betrag: 13.16, art: 'Mahnkosten' },
+      { invoiceId: 'r1', datum: '2026-11-05', betrag: -50, art: 'Überweisung' },
+      { invoiceId: 'r1', datum: '2026-11-06', betrag: -100, art: 'Umbuchung', umbuchung: 'u1' },
+      { invoiceId: 'r2', datum: '2026-11-06', betrag: 100, art: 'Umbuchung', umbuchung: 'u1' },
+    ], [r, neu], [...NUR_BANK, { zweck: 'mahnkosten', konto: '4880' }], '2026-11-01', '2026-11-30');
+    expect(e.fehlend).toEqual([]);
+    expect(e.csv).toBe([
+      'Sollkonto;Habenkonto;Belegdatum;Belegnummer;Buchungstext;Betrag;Steuercode;Kundennummer',
+      '2800;2000;03.11.2026;RE-2026-1050;Zahlung RE-2026-1050 Familie Huber;1176,00;;2000',
+      '4420;2000;03.11.2026;RE-2026-1050;Skonto RE-2026-1050 Familie Huber;24,00;M20;2000',
+      '2800;4880;04.11.2026;RE-2026-1050;Mahnspesen und Zinsen RE-2026-1050 Familie Huber;13,16;;2000',
+      '2000;2800;05.11.2026;RE-2026-1050;Rückzahlung RE-2026-1050 Familie Huber;50,00;;2000',
+      '2000;2000;06.11.2026;RE-2026-1051;Umbuchung Guthaben RE-2026-1050 auf RE-2026-1051 Familie Huber;100,00;;2000',
+      '',
+    ].join('\r\n'));
+  });
+
+  it('Gleichbleiben: mit allen Geldkonten bleibt die Überweisung Bank an Debitoren', () => {
+    const e = stapel([{ invoiceId: 'r1', datum: '2026-11-03', betrag: 500, art: 'Überweisung' }]);
+    expect(e.zeilen.map((z) => [z.soll, z.haben])).toEqual([['2800', '2000']]);
+  });
+});

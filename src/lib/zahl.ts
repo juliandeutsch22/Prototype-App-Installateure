@@ -22,7 +22,15 @@ export interface ZahlGelesen {
   fehler: string | null;
 }
 
-export function leseZahl(eingabe: string | number | null | undefined, optionen: { negativ?: boolean } = {}): ZahlGelesen {
+/**
+ * `stellen`: höchstens so viele Nachkommastellen, wie die Spalte speichert
+ * (Durchsicht 23.11.2026, N-G-4). Eine Rechnungszeile mit Menge 0,3333 ergab
+ * 22,66 €, gespeichert wurde 0,333 — die Zeile ging danach nicht mehr auf.
+ * Nullen am Ende zählen nicht („1,1250“ ist 1,125).
+ */
+export function leseZahl(
+  eingabe: string | number | null | undefined, optionen: { negativ?: boolean; stellen?: number } = {},
+): ZahlGelesen {
   if (typeof eingabe === 'number') {
     return Number.isFinite(eingabe) ? { wert: eingabe, fehler: null } : { wert: null, fehler: 'Das ist keine Zahl.' };
   }
@@ -87,6 +95,12 @@ export function leseZahl(eingabe: string | number | null | undefined, optionen: 
 
   const wert = Number(`${ganz}.${dezimal || '0'}`) * vorzeichen;
   if (!Number.isFinite(wert)) return { wert: null, fehler: `„${eingabe}“ ist keine Zahl.` };
+  if (optionen.stellen !== undefined && dezimal.replace(/0+$/, '').length > optionen.stellen) {
+    return {
+      wert: null,
+      fehler: `„${eingabe}“ hat zu viele Nachkommastellen — hier sind höchstens ${optionen.stellen} möglich.`,
+    };
+  }
   return { wert, fehler: null };
 }
 
@@ -127,7 +141,8 @@ export function preisAlsText(n: number | null | undefined): string {
 export function unlesbareZahlIn(bereich: ParentNode | null | undefined): string | null {
   if (!bereich) return null;
   for (const feld of Array.from(bereich.querySelectorAll<HTMLInputElement>('input[data-zahl]'))) {
-    const { fehler } = leseZahl(feld.value, { negativ: feld.dataset.zahl === 'negativ' });
+    const stellen = feld.dataset.stellen ? Number(feld.dataset.stellen) : undefined;
+    const { fehler } = leseZahl(feld.value, { negativ: feld.dataset.zahl === 'negativ', stellen });
     if (fehler) {
       const name = feld.labels?.[0]?.textContent?.trim() || feld.getAttribute('aria-label') || 'Zahl';
       feld.focus();

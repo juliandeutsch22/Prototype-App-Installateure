@@ -56,6 +56,15 @@ const ORT = 'http://127.0.0.1:5173';
 // Die Plattformabläufe und die Nachrichten (M10/B09) laufen ebenfalls auf Telefon und Tablet.
 // Ebenso die Kontur unter freien Leisten (S1, 15.11.2026): gemeldet am iPhone, also auch in WebKit geprüft.
 const MONTEUR_WEGE = /(startseiteEinrichten|arbeitstag|handyPaket7|m06Zeit|zeitBuchen|materialAnfordern|scheinUnterschreiben|monteurSeiten|fokusRahmen|aktionsleisteTelefon|sonderurlaubNachweis|akten|plattform|nachrichten|blattKontur)\.spec\.ts$/;
+/*
+  DIE GELDWEGE DES BÜROS AUCH IN SAFARI (L-11, Durchsicht 23.11.2026). Bis
+  hierher liefen die Wege des Büros nur in Chromium am Schreibtisch — ein
+  PDF, das Safari anders öffnet oder speichert, oder ein Ziehen, das am iPad
+  nicht greift, fiele erst im Betrieb auf. Büros mit Mac oder iPad gibt es.
+  Ausgewählt sind die Wege mit Geld, Belegen und Planung; alle laufen weiter
+  auch in Chromium (keiner wird dort herausgenommen).
+*/
+const BUERO_GELDWEGE = /(rechnungStellen|eRechnung|pdfAblaeufe|kontoauszug|belegMail|einsatzplanUmplanen|zweiFaktor|angebotLink|kundenRechnung)\.spec\.ts$/;
 const CHROMIUM_START = process.env.CHROMIUM_PFAD ? { executablePath: process.env.CHROMIUM_PFAD } : {};
 
 const STAPEL = {
@@ -150,6 +159,23 @@ export default defineConfig({
         hasTouch: true,
         launchOptions: CHROMIUM_START,
       },
+    },
+    /*
+      SAFARI AM SCHREIBTISCH UND AM TABLET (L-11). `webkit-buero`: die
+      Geldwege bei 1.440 px wie in `chromium`. `webkit-tablet`: das iPad
+      hochkant (834 × 1194, Finger) — die Wege des Monteurs wie in
+      `tablet-834` und die Geldwege des Büros. Bis hierher waren beide
+      Tablet-Projekte `Desktop Chrome` mit anderer Breite.
+    */
+    {
+      name: 'webkit-buero',
+      testMatch: BUERO_GELDWEGE,
+      use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'webkit-tablet',
+      testMatch: [MONTEUR_WEGE, BUERO_GELDWEGE],
+      use: { ...devices['iPad Pro 11'] },
     },
   ],
   webServer: {

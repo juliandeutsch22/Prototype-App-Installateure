@@ -27,6 +27,7 @@ import * as baustellen from '@/lib/db/pg/projects';
 import * as einsaetze from '@/lib/db/pg/assignments';
 import * as ruest from '@/lib/db/pg/einsatzMaterial';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as einstellungen from '@/lib/db/pg/prefs';
 
 const BETRIEB = 'abo-a';
@@ -293,11 +294,11 @@ describe('Jede Änderung, die dazugehört, kommt an', () => {
   it('die jüngsten Rechnungen als Köpfe (L6)', async () => {
     const buch = await konto(BETRIEB, 'Buchhaltung', 'buch-koepfe');
     clientEinreichen(buch.client);
-    const jahr = new Date().getFullYear();
     const ergebnis = await meldetDurch<WithId<unknown>[]>(
       (melde, fehler) => rechnungen.subscribeRecentInvoiceKoepfe(BETRIEB, 50, melde, fehler),
-      async () => { await rechnungen.createInvoice(BETRIEB, {
-        invoiceNumber: `RE-${jahr}-7778`, projectNumber: 'B-700', customerName: 'Huber',
+      // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+      async () => { await rechnungAnlegen(BETRIEB, {
+        projectNumber: 'B-700', customerName: 'Huber',
         address: 'Hauptplatz 1, 8200 Gleisdorf',
         invoiceDate: '2026-05-31', leistungVon: '2026-05-31', leistungBis: '2026-05-31', dueDate: '2026-06-14',
         totalNetto: 100, totalVat: 20, totalBrutto: 120, paymentStatus: 'Offen',
@@ -305,8 +306,8 @@ describe('Jede Änderung, die dazugehört, kommt an', () => {
       }); },
       // Der Kopf kommt — ohne Positionen und ohne Leistungsnachweis.
       (rows) => rows.some((r) => {
-        const k = r as { invoiceNumber?: string; positions?: unknown; leistungsnachweis?: unknown };
-        return k.invoiceNumber === `RE-${jahr}-7778` && k.positions === undefined && k.leistungsnachweis === undefined;
+        const k = r as { projectNumber?: string; positions?: unknown; leistungsnachweis?: unknown };
+        return k.projectNumber === 'B-700' && k.positions === undefined && k.leistungsnachweis === undefined;
       }),
     );
     expect(ergebnis.ok).toBe(true);
@@ -469,51 +470,66 @@ describe('Was nicht dazugehört, kommt nicht an', () => {
 });
 
 describe('Wer die Mandantengrenze wirklich hält', () => {
-  it('der Zeilenschutz, nicht der Kanalfilter', async () => {
+  it('der Zeilenschutz je Empfänger — und ein Abo ohne Betriebsfilter kommt nicht zustande', async () => {
     /*
-      GEMESSEN, WEIL EINE MUTATION DURCHKAM.
+      ZWEI GRENZEN, UND BIS 29.11.2026 STAND HIER NUR EINE.
 
-      `abonnieren` meldet den Kanal mit `filter: company_id=eq.…` an. Nimmt
-      man diesen Filter weg, bleibt die Prüfung „ein fremder Betrieb kommt nie
-      an" trotzdem grün — und das ist die richtige Antwort: der Meldeweg wertet
-      den Zeilenschutz je Zeile UND je Empfänger aus. Der Filter spart
-      Meldungen, er zieht keine Grenze.
+      1. DER ZEILENSCHUTZ JE EMPFÄNGER. Der Meldeweg wertet für Einfügen und
+         Ändern den Zeilenschutz je Zeile UND je Empfänger aus — der Filter
+         spart Meldungen, er ersetzt diese Prüfung nicht. Gezeigt INNERHALB
+         eines Betriebs, wo der Filter passt und nur der Zeilenschutz trennt:
+         ein Monteur liest nur seine eigenen Zeitbuchungen
+         (`time_entries_lesen`), also kommt Bertas Buchung bei Anton nicht an,
+         seine eigene schon.
 
-      Warum das hier steht und nicht in einem Kommentar: davon hängt ab, wie
-      gefährlich eine Änderung am Kanal ist. Wäre der Filter die Grenze, wäre
-      jede Änderung daran eine Sicherheitsänderung. Er ist es nicht — und
-      diese Prüfung hält fest, dass es so bleibt.
-
-      Der Kanal wird deshalb VON HAND angemeldet, ohne Filter, genau wie die
-      Mutation es tat.
+      2. DIE TÜR. Bis hierher hieß diese Prüfung „der Zeilenschutz, nicht der
+         Kanalfilter“ und hörte ohne Filter: der Filter sei keine Grenze. Für
+         LÖSCHUNGEN war das falsch — dort prüft Realtime keinen Zeilenschutz,
+         und ein Abo ohne Filter bekam die Löschungen aller Betriebe (Verdacht
+         S-4, nachgestellt in `realtimeLoeschung.test.ts`). Seit
+         `20261130000000` nimmt die Datenbank ein Abo, das nicht auf den
+         eigenen Betrieb oder das eigene Konto gefiltert ist, nicht an. Jede
+         Änderung am Filter eines Kanals ist damit wieder eine Frage der
+         Sicherheit — und `kanalHalten` behandelt eine Abweisung als Störung.
     */
     const gesehen: Array<Record<string, unknown>> = [];
     const kanal = anton.client
       .channel(`grenze-${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'materials' },
+        { event: '*', schema: 'public', table: 'time_entries', filter: `company_id=eq.${BETRIEB}` },
         (n) => gesehen.push(n.new as Record<string, unknown>),
       )
+      .subscribe();
+    let abgewiesen = false;
+    const ohneFilter = anton.client
+      .channel(`grenze-offen-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'time_entries' }, () => {})
+      .on('system', {}, (m: { status?: string; extension?: string }) => {
+        if (m?.status === 'error' && m?.extension === 'postgres_changes') abgewiesen = true;
+      })
       .subscribe();
     try {
       await warte(ANLAUF_MS);
 
-      clientEinreichen(fremdChef.client);
-      await material.createMaterial(FREMD, { name: 'Grenzfall fremd', stock: 1 });
-      clientEinreichen(chef.client);
-      await material.createMaterial(BETRIEB, { name: 'Grenzfall eigen', stock: 1 });
+      const fremdeZeile = buchung(berta, '2025-02-11');
+      const eigeneZeile = buchung(anton, '2025-02-11');
+      await admin.from('time_entries').insert(fremdeZeile);
+      await admin.from('time_entries').insert(eigeneZeile);
 
-      const eigenDa = () => gesehen.some((g) => g.name === 'Grenzfall eigen');
+      const eigenDa = () => gesehen.some((g) => g.id === eigeneZeile.id);
       for (let i = 0; i < BIS_DA && !eigenDa(); i += 1) await warte(100);
 
-      // Die eigene Zeile kommt an — der Kanal lebt und filtert nichts weg.
+      // Die eigene Zeile kommt an — der Kanal lebt.
       expect(eigenDa()).toBe(true);
-      // Die fremde nie, obwohl kein Filter sie fernhält.
-      expect(gesehen.some((g) => g.name === 'Grenzfall fremd')).toBe(false);
+      // Bertas nie, obwohl der Filter auf den Betrieb sie durchließe.
+      expect(gesehen.some((g) => g.id === fremdeZeile.id)).toBe(false);
+      // Und das Abo ohne Filter hat die Datenbank abgewiesen.
+      for (let i = 0; i < 50 && !abgewiesen; i += 1) await warte(100);
+      expect(abgewiesen).toBe(true);
     } finally {
       await anton.client.removeChannel(kanal);
-      clientEinreichen(chef.client);
+      await anton.client.removeChannel(ohneFilter);
     }
   }, 40_000);
 });

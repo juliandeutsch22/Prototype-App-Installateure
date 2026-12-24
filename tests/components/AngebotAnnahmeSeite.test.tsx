@@ -14,6 +14,14 @@ import type { AnnahmeAntwort, AnnahmeAnfrage, AnnahmeStand } from '@/lib/db/ange
  * nicht erst hinausgeht); zu viele Aufrufe; Fehler mit „Erneut versuchen“.
  * Dazu: Pflichtangaben vor dem Senden, das PDF aus dem Stand, nichts im
  * Speicher des Browsers.
+ *
+ * SEIT „ANNAHME PER LINK RECHTSSICHER“ (D2-C13, K-4, K-8, N-A-1): der Knopf
+ * heißt „Zahlungspflichtig annehmen“ (§ 8 Abs 2 FAGG); Angaben, Positionen,
+ * Rechtstexte und Zusammenfassung stehen vor ihm; Verbraucher geben E-Mail
+ * und „gelesen“ an; „Nicht mehr beauftragt“ und „Vertrag widerrufen“.
+ * Gegenprobe (gesehen): mit der Seite von vorher sind die neuen Fälle rot —
+ * das Annahme-Blatt stand vor den Positionen, der Knopf hieß „Verbindlich
+ * annehmen“, und Rechtstexte, Rücknahme und Widerruf gab es nicht.
  */
 
 const SCHLUESSEL = 'K'.repeat(43);
@@ -49,6 +57,8 @@ const STAND: AnnahmeStand = {
   },
   kunde: { name: 'Familie Huber', address: 'Hauptstraße 1, 2340 Mödling' },
   aussteller: { name: 'Perl Installationen GmbH', addressLine: 'Werkstraße 1, 1100 Wien', contactLine: 'office@perl.at' },
+  // Ein Stand ohne Rechtstexte (`fassung: 1`) — wie jeder Link vor dem Paket „Annahme per Link rechtssicher“.
+  recht: null,
 };
 
 const OFFEN: AnnahmeAntwort = { zustand: 'offen', gueltigBis: '2026-12-02', stand: STAND, pruefsumme: 'f'.repeat(64) };
@@ -95,14 +105,14 @@ describe('Die Seite des Annahme-Links', () => {
     expect(screen.getByText('Therme im Keller.')).toBeInTheDocument();
     expect(screen.getByText('Gartenweg 3, 2340 Mödling')).toBeInTheDocument();
     expect(screen.getByText('f'.repeat(64))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Verbindlich annehmen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeInTheDocument();
   });
 
   it('nimmt erst mit Name, Bestätigung und Unterschrift an — dann die Bestätigung mit Datum', async () => {
     const nutzer = userEvent.setup();
     anfrage.mockResolvedValueOnce(OFFEN);
     zeige();
-    const knopf = await screen.findByRole('button', { name: 'Verbindlich annehmen' });
+    const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
     await nutzer.click(knopf);
     expect(await screen.findByText(/Bitte Ihren Namen angeben/)).toBeInTheDocument();
     await nutzer.type(screen.getByLabelText(/Ihr Name/), '  Maria Huber ');
@@ -120,7 +130,7 @@ describe('Die Seite des Annahme-Links', () => {
       aktion: 'annehmen', schluessel: SCHLUESSEL, name: 'Maria Huber', bestaetigt: true, unterschrift: BILD,
     }));
     expect(await screen.findByText(/Vielen Dank\. Sie haben das Angebot am 06\.11\.2026, 14:05 verbindlich angenommen \(Maria Huber\)\./)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Verbindlich annehmen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeNull();
     // Das PDF bleibt.
     expect(screen.getByRole('button', { name: 'Als PDF' })).toBeInTheDocument();
   });
@@ -184,7 +194,7 @@ describe('Die Seite des Annahme-Links', () => {
     expect(await screen.findByText(/Das Angebot ließ sich nicht laden/)).toBeInTheDocument();
     anfrage.mockResolvedValueOnce(OFFEN);
     await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    expect(await screen.findByRole('button', { name: 'Verbindlich annehmen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeInTheDocument();
   });
 
   it('meldet der Server einen Fehler der Angaben, steht er am Formular — die Seite bleibt', async () => {
@@ -195,9 +205,25 @@ describe('Die Seite des Annahme-Links', () => {
     await nutzer.click(screen.getByLabelText('Ich nehme dieses Angebot verbindlich an.'));
     await nutzer.click(screen.getByRole('button', { name: 'Ihre Unterschrift zeichnen' }));
     anfrage.mockResolvedValueOnce({ zustand: 'fehler', grund: 'Bitte im Feld unterschreiben.' });
-    await nutzer.click(screen.getByRole('button', { name: 'Verbindlich annehmen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Zahlungspflichtig annehmen' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bitte im Feld unterschreiben.');
-    expect(screen.getByRole('button', { name: 'Verbindlich annehmen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeInTheDocument();
+  });
+
+  it('lesen vor unterschreiben: Angaben, Positionen und Zusammenfassung stehen vor dem Knopf (D2-C13, K-8)', async () => {
+    anfrage.mockResolvedValueOnce(OFFEN);
+    zeige();
+    const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    const vorher = (el: Element) => !!(el.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(vorher(screen.getByText('Positionen (2)'))).toBe(true);
+    expect(vorher(screen.getByText('Angaben'))).toBe(true);
+    expect(vorher(screen.getByText('Therme im Keller.'))).toBe(true);
+    const zusammen = screen.getByRole('group', { name: 'Zusammenfassung' });
+    expect(zusammen).toHaveTextContent('Angebot AN-2026-0042 vom 02.11.2026 — Gastherme, Montage — Gesamtpreis € 3.240,00 inkl. 20 % USt');
+    expect(vorher(zusammen)).toBe(true);
+    // Der Weg nach unten — ohne das Fragment anzufassen (es ist der Schlüssel).
+    expect(screen.getByRole('button', { name: 'Zur Annahme ↓' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Verbindlich annehmen' })).toBeNull();
   });
 
   it('„Als PDF“ erzeugt das Angebot aus dem Stand — mit den Firmendaten des Versands', async () => {
@@ -211,5 +237,135 @@ describe('Die Seite des Annahme-Links', () => {
       quote: { quoteNumber: 'AN-2026-0042', totalBrutto: 3240 },
       kunde: { name: 'Familie Huber', address: 'Hauptstraße 1, 2340 Mödling' },
     });
+  });
+});
+
+const RECHT_VERBRAUCHER = {
+  verbraucher: true,
+  agb: { text: 'Es gelten die AGB der Perl Installationen GmbH.' },
+  belehrung: 'Widerrufsbelehrung\n\nSie haben das Recht, binnen vierzehn Tagen …',
+  formular: 'Muster-Widerrufsformular\n\n– An Perl Installationen GmbH:',
+  musterFassung: 'Muster nach Anhang I FAGG',
+  belehrungEigen: false,
+};
+const OFFEN_VERBRAUCHER: AnnahmeAntwort = { ...OFFEN, stand: { ...STAND, recht: RECHT_VERBRAUCHER } };
+
+describe('Rechtstexte für Verbraucher (K-4)', () => {
+  it('AGB, Belehrung und Formular stehen vor der Erklärung — aufklappbar, als PDF zu speichern', async () => {
+    anfrage.mockResolvedValueOnce(OFFEN_VERBRAUCHER);
+    zeige();
+    const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    const texte = screen.getByText('Rechtstexte').closest('section')!;
+    expect(within(texte).getByText('Geschäftsbedingungen von Perl Installationen GmbH')).toBeInTheDocument();
+    expect(within(texte).getByText('Belehrung über das Rücktrittsrecht')).toBeInTheDocument();
+    expect(within(texte).getByText('Muster-Widerrufsformular', { selector: '.kurz-name' })).toBeInTheDocument();
+    expect(within(texte).getByRole('button', { name: 'Als PDF speichern' })).toBeInTheDocument();
+    expect(texte.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ohne „gelesen“ oder ohne E-Mail geht nichts hinaus — dann mit E-Mail, „gelesen“ und dem freiwilligen Verlangen', async () => {
+    const nutzer = userEvent.setup();
+    anfrage.mockResolvedValueOnce(OFFEN_VERBRAUCHER);
+    zeige();
+    const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    await nutzer.type(screen.getByLabelText(/Ihr Name/), 'Maria Huber');
+    await nutzer.click(screen.getByLabelText('Ich nehme dieses Angebot verbindlich an.'));
+    await nutzer.click(screen.getByRole('button', { name: 'Ihre Unterschrift zeichnen' }));
+    await nutzer.click(knopf);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Geschäftsbedingungen und die Belehrung über das Rücktrittsrecht gelesen/);
+    await nutzer.click(screen.getByLabelText('Ich habe die Geschäftsbedingungen und die Belehrung über das Rücktrittsrecht gelesen.'));
+    await nutzer.click(knopf);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/E-Mail-Adresse/);
+    expect(anfrage).toHaveBeenCalledTimes(1);
+    // Das Verlangen nach § 10 ist nicht vorgewählt und nennt den Betrieb.
+    const verlangen = screen.getByLabelText(/Ich verlange ausdrücklich, dass Perl Installationen GmbH vor Ablauf der Rücktrittsfrist/);
+    expect(verlangen).not.toBeChecked();
+    await nutzer.click(verlangen);
+    await nutzer.type(screen.getByLabelText(/Ihre E-Mail-Adresse/), 'maria@example.at');
+    anfrage.mockResolvedValueOnce({
+      ...OFFEN_VERBRAUCHER, zustand: 'angenommen', entschiedenAm: '2026-11-06T13:05:00Z', name: 'Maria Huber', neu: true,
+      email: 'maria@example.at', bestaetigung: 'versendet', widerrufBis: '2026-11-20',
+    });
+    await nutzer.click(knopf);
+    await waitFor(() => expect(anfrage).toHaveBeenLastCalledWith({
+      aktion: 'annehmen', schluessel: SCHLUESSEL, name: 'Maria Huber', bestaetigt: true, unterschrift: BILD,
+      email: 'maria@example.at', gelesen: true, verlangt: true,
+    }));
+    expect(await screen.findByText('Die Bestätigung mit den Rechtstexten wurde an maria@example.at gesendet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vertrag widerrufen' })).toBeInTheDocument();
+  });
+
+  it('Unternehmer: AGB und „gelesen“, aber keine Belehrung, keine E-Mail, kein Verlangen', async () => {
+    anfrage.mockResolvedValueOnce({ ...OFFEN, stand: { ...STAND, recht: { ...RECHT_VERBRAUCHER, verbraucher: false, belehrung: null, formular: null } } });
+    zeige();
+    await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    expect(screen.getByLabelText('Ich habe die Geschäftsbedingungen gelesen.')).toBeInTheDocument();
+    expect(screen.queryByText('Belehrung über das Rücktrittsrecht')).toBeNull();
+    expect(screen.queryByLabelText(/Ihre E-Mail-Adresse/)).toBeNull();
+    expect(screen.queryByLabelText(/Ich verlange ausdrücklich/)).toBeNull();
+  });
+
+  it('bleibt gleich: ein Stand ohne Rechtstexte zeigt weder Rechtstexte noch Kästchen dazu', async () => {
+    anfrage.mockResolvedValueOnce(OFFEN);
+    zeige();
+    await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
+    expect(screen.queryByText('Rechtstexte')).toBeNull();
+    expect(screen.queryByLabelText(/gelesen/)).toBeNull();
+    expect(screen.queryByLabelText(/Ihre E-Mail-Adresse/)).toBeNull();
+  });
+});
+
+describe('Rücktrittsfunktion und Zustände nach der Annahme (§ 13a FAGG, K-8, N-A-1)', () => {
+  const ANGENOMMEN: AnnahmeAntwort = {
+    ...OFFEN_VERBRAUCHER, zustand: 'angenommen', entschiedenAm: '2026-11-06T13:05:00Z', name: 'Maria Huber',
+    email: 'maria@example.at', widerrufBis: '2026-11-20',
+  };
+
+  it('„Vertrag widerrufen“, dann Name, Angebot, E-Mail, dann „Widerruf bestätigen“ und „Widerrufen am …“', async () => {
+    const nutzer = userEvent.setup();
+    anfrage.mockResolvedValueOnce(ANGENOMMEN);
+    zeige();
+    expect(await screen.findByText(/Sie können den Vertrag bis 20\.11\.2026 ohne Angabe von Gründen widerrufen/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Vertrag widerrufen' }));
+    const form = screen.getByRole('form', { name: 'Vertrag widerrufen' });
+    expect(within(form).getByLabelText('Angebot')).toHaveValue('AN-2026-0042');
+    expect(within(form).getByLabelText(/Ihr Name/)).toHaveValue('Maria Huber');
+    expect(within(form).getByLabelText(/Ihre E-Mail-Adresse/)).toHaveValue('maria@example.at');
+    anfrage.mockResolvedValueOnce({
+      ...ANGENOMMEN, zustand: 'vertrag_widerrufen', widerrufBis: undefined, widerrufenAm: '2026-11-08T09:30:00Z',
+      widerrufName: 'Maria Huber', widerrufEmail: 'maria@example.at', widerrufBestaetigung: 'versendet', neu: true,
+    });
+    await nutzer.click(within(form).getByRole('button', { name: 'Widerruf bestätigen' }));
+    await waitFor(() => expect(anfrage).toHaveBeenLastCalledWith({
+      aktion: 'widerrufen', schluessel: SCHLUESSEL, name: 'Maria Huber', email: 'maria@example.at',
+    }));
+    expect(await screen.findByText('Sie haben den Vertrag am 08.11.2026, 10:30 widerrufen. Die Eingangsbestätigung wurde an maria@example.at gesendet.'))
+      .toBeInTheDocument();
+    expect(screen.getAllByText('Widerrufen').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Vertrag widerrufen' })).toBeNull();
+  });
+
+  it('ohne Frist (Unternehmer, abgelaufen, alter Link) kein „Vertrag widerrufen“', async () => {
+    anfrage.mockResolvedValueOnce({ ...ANGENOMMEN, widerrufBis: undefined });
+    zeige();
+    expect(await screen.findByText(/Bereits angenommen am/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vertrag widerrufen' })).toBeNull();
+  });
+
+  it('nach der Rücknahme: „Nicht mehr beauftragt“ mit beiden Daten und dem Ansprechpartner — ohne den internen Grund', async () => {
+    anfrage.mockResolvedValueOnce({
+      ...ANGENOMMEN, widerrufBis: undefined, zustand: 'zurueckgenommen', zurueckgenommenAm: '2026-11-09T10:00:00Z',
+      // Ein Feld, das der Server nie schickt — die Seite zeigt so etwas auch dann nicht.
+      ...({ annahme_zurueckgenommen_grund: 'Interner Grund XYZ' } as object),
+    } as AnnahmeAntwort);
+    zeige();
+    expect((await screen.findAllByText('Nicht mehr beauftragt')).length).toBeGreaterThan(0);
+    expect(screen.getByText(
+      'Sie haben dieses Angebot am 06.11.2026 angenommen. Perl Installationen GmbH führt es seit 09.11.2026 nicht mehr als Auftrag. '
+      + 'Ihr Nachweis der Annahme (Name, Unterschrift, Zeitpunkt) bleibt bei Perl Installationen GmbH gespeichert. '
+      + 'Fragen dazu beantwortet Perl Installationen GmbH: office@perl.at.',
+    )).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('Interner Grund XYZ');
+    expect(screen.queryByText(/verbindlich angenommen/)).toBeNull();
   });
 });

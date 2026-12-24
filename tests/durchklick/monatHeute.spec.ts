@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { CHEFIN } from './aufbau';
-import { anmelden } from './helfer';
+import { anmelden, monatMitHeute } from './helfer';
 
 /*
   HEUTE IM MONAT (E77, 11.11.2026; seit V10, 13.11.2026): gemessen, was man
@@ -25,6 +25,7 @@ for (const breite of [834, 1440]) {
     await anmelden(page, CHEFIN.email);
     await page.goto('/assignments/woche');
     await page.getByRole('button', { name: 'Monat', exact: true }).first().click();
+    await monatMitHeute(page);
     const kopf = page.locator('[data-heute]');
     await expect(kopf).toBeVisible({ timeout: 15_000 });
     const dunkel = await farbe(page, '--dunkel-flaeche');

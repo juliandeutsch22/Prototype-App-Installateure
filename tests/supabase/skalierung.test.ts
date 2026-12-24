@@ -25,7 +25,8 @@ import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen, derClient } from '@/lib/db/pg/kern';
 import { arbeitszeitVorlauf, buchungstage, listEntriesInRange } from '@/lib/db/pg/timeEntries';
 import { lagerFrei } from '@/lib/db/pg/materials';
-import { createInvoice, listUnpaidInvoiceKoepfe, listUnpaidInvoices } from '@/lib/db/pg/invoices';
+import { listUnpaidInvoiceKoepfe, listUnpaidInvoices } from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { listBilanzen, listBilanzenAlle } from '@/lib/db/pg/monatsbilanzen';
 import { calcWorkMin, istGanztagsGutschrift } from '@shared/arbeitszeit';
 import { grenzfaelle, montagVon, type GrenzPerson } from '@/features/accounting/arbeitszeitGrenzen';
@@ -370,14 +371,18 @@ describe('lager_frei mit einer Liste von Kennungen', () => {
 
 describe('unbezahlte Rechnungen: nur die Köpfe', () => {
   it('Gleichbleiben: dieselben Rechnungen und Felder wie die ganzen, ohne Positionen und Abdeckung — der Rabatt bleibt', async () => {
-    const rechnung = (nr: string, rabatt?: { mode: 'percent'; value: number; label: string }) => createInvoice(BETRIEB, {
-      invoiceNumber: nr, projectNumber: 'B-1', customerName: 'Familie Huber', address: 'Hauptplatz 1, 8200 Gleisdorf',
-      invoiceDate: '2026-09-30', leistungVon: '2026-09-30', leistungBis: '2026-09-30', dueDate: '2026-10-14', totalNetto: 900, totalVat: 180, totalBrutto: 1080, vatRate: 0.2,
+    // Seit N-G-1 über `rechnung_ausstellen`; die Summen gehen auf (G-16) — mit Rabatt 900 €, ohne 1.000 € netto.
+    const rechnung = (_nr: string, rabatt?: { mode: 'percent'; value: number; label: string }) => rechnungAnlegen(BETRIEB, {
+      projectNumber: 'B-1', customerName: 'Familie Huber', address: 'Hauptplatz 1, 8200 Gleisdorf',
+      invoiceDate: '2026-09-30', leistungVon: '2026-09-30', leistungBis: '2026-09-30', dueDate: '2026-10-14', vatRate: 0.2,
+      subtotalNetto: 1000,
+      ...(rabatt
+        ? { discount: rabatt, discountAmount: 100, totalNetto: 900, totalVat: 180, totalBrutto: 1080 }
+        : { totalNetto: 1000, totalVat: 200, totalBrutto: 1200 }),
       paymentStatus: 'Offen',
       positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000, netto: 1000 }],
-      ...(rabatt ? { discount: rabatt } : {}),
     });
-    await rechnung('RE-2026-9001', { mode: 'percent', value: 10, label: 'Treue' });
+    const mitRabatt = await rechnung('RE-2026-9001', { mode: 'percent', value: 10, label: 'Treue' });
     await rechnung('RE-2026-9002');
     const ganz = await listUnpaidInvoices(BETRIEB);
     const koepfe = await listUnpaidInvoiceKoepfe(BETRIEB);
@@ -388,7 +393,7 @@ describe('unbezahlte Rechnungen: nur die Köpfe', () => {
     });
     const nachId = <T extends { id: string }>(xs: T[]) => [...xs].sort((a, b) => a.id.localeCompare(b.id));
     expect(nachId(koepfe)).toEqual(nachId(ohne));
-    expect(koepfe.find((r) => r.invoiceNumber === 'RE-2026-9001')?.discount).toEqual({ mode: 'percent', value: 10, label: 'Treue' });
+    expect(koepfe.find((r) => r.id === mitRabatt)?.discount).toEqual({ mode: 'percent', value: 10, label: 'Treue' });
     // Gegenprobe: die ganzen tragen ihre Positionen, die Köpfe nicht.
     expect(ganz.every((r) => (r.positions ?? []).length === 1)).toBe(true);
     expect(koepfe.every((r) => !('positions' in r))).toBe(true);

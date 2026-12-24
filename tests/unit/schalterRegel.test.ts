@@ -84,7 +84,7 @@ const KAESTCHEN: Record<string, { anzahl: number; art: 'Auswahl' | 'Abhaken' | '
   'src/components/Field.tsx': { anzahl: 1, art: 'Baustein', grund: 'CheckboxField selbst — der Baustein für die drei Fälle' },
   'src/components/LotBausteine.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Zeile einer Liste für eine Sammelaktion markieren' },
   'src/components/PersonPicker.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Personen für einen Einsatz auswählen' },
-  'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': { anzahl: 1, art: 'Bestätigung', grund: 'der Kunde nimmt das Angebot verbindlich an' },
+  'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': { anzahl: 3, art: 'Bestätigung', grund: 'der Kunde nimmt verbindlich an, bestätigt das Lesen der Rechtstexte und verlangt freiwillig den Beginn vor Fristende (§ 10 FAGG)' },
   'src/features/assignments/RuestlisteAbhaken.tsx': { anzahl: 1, art: 'Abhaken', grund: 'Packstück der Rüstliste als eingepackt abhaken' },
   'src/features/dashboard/start/StartseiteAnpassen.tsx': { anzahl: 2, art: 'Auswahl', grund: 'höchstens vier Kennzahlen aus der Liste wählen' },
   'src/features/invoices/InvoicesView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Teilrechnungen wählen, die von der Schlussrechnung abgehen' },

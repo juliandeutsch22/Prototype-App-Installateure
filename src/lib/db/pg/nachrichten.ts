@@ -368,9 +368,34 @@ export async function nachrichtSenden(s: Senden, client?: SupabaseClient): Promi
     tabelle: NACHRICHT_TABELLE,
     art: 'aufruf',
     zeile: s.id,
-    daten: { funktion: 'nachricht_senden', parameter: sendeParameter({ ...s, dateien }) },
+    daten: {
+      funktion: 'nachricht_senden',
+      parameter: sendeParameter({ ...s, dateien }),
+      /*
+        S-5: wo jeder Anhang liegt — NEBEN den Parametern, der Server sieht es
+        nicht. Lehnt er die Nachricht ab, findet das Gespräch damit die schon
+        hochgeladenen Dateien wieder (`nachrichten/zurueckgelegt.ts`).
+      */
+      anhaenge: dateien.map((d) => ({
+        id: d.id,
+        eimer: eimerFuer(s.privat),
+        pfad: dateiPfad(s.companyId, s.kanal, s.id, d.id),
+        ...(d.vorschau ? { vorschauPfad: dateiPfad(s.companyId, s.kanal, s.id, d.vorschau.id) } : {}),
+      })),
+    },
   }, client);
   return r === 'queued' || stand === 'queued' ? 'queued' : 'confirmed';
+}
+
+/**
+ * S-5: eine schon hochgeladene Datei zurückholen — für eine abgelehnte
+ * Nachricht, deren Anhang nicht mehr auf dem Gerät liegt. Lesen darf sie ihr
+ * Hochlader, solange er in das Gespräch schreiben darf; sonst wirft es.
+ */
+export async function anhangZurueckholen(eimer: string, pfad: string, client?: SupabaseClient): Promise<Blob> {
+  const { data, error } = await derClient(client).storage.from(eimer).download(pfad);
+  if (error || !data) throw new Error(error?.message ?? 'Der Anhang ließ sich nicht laden.');
+  return data;
 }
 
 /** Eine Nachricht, die auf diesem Gerät noch wartet — für die Anzeige im Gespräch. */

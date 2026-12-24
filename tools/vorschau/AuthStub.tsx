@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { firma, benutzer } from './daten';
+import { fall } from './faelle';
 
 /*
  * EIN STABILES OBJEKT, EINMAL GEBAUT.
@@ -30,15 +31,33 @@ const FIRMA = {
   ...(LOGO ? { logoUrl: LOGO } : {}),
 };
 
+/*
+  ZUSTÄNDE DER ANMELDUNG (Paket 8, `?fall=…`, siehe `faelle.ts`): abgemeldet
+  (Anmeldeseite), zweiter Faktor offen, Supporteinblick, Projektleitung mit
+  „Rechnungen lesen“. Ohne Fall bleibt alles wie bisher.
+*/
+const EINBLICK = fall('einblick')
+  ? { id: 'freigabe-vorschau', company_id: 'perl', name: firma.name, grund: 'Rückfrage zur Mahnung an die Hausverwaltung', notzugang: false, stufe: 'ansehen', gilt_bis: new Date(Date.now() + 20 * 3_600_000).toISOString() }
+  : null;
+const NUTZER = fall('abgemeldet')
+  ? null
+  : EINBLICK
+    // Wie `supportProfil` in AuthContext: die Kennung des Plattformkontos, als Administrator im Betrieb.
+    ? { uid: 'plattform', name: 'Senklot Support', email: 'support@beispiel.invalid', role: 'Administrator', companyId: 'perl' }
+    : { uid: 'u1', name: benutzer[0].name, email: benutzer[0].email, role: ROLLE, companyId: 'perl', ...(fall('rechnungenLesen') ? { rechnungenLesen: true } : {}) };
+
 const WERT = {
-  user: { uid: 'u1', name: benutzer[0].name, email: benutzer[0].email, role: ROLLE, companyId: 'perl' },
-  company: FIRMA,
+  user: NUTZER,
+  company: NUTZER ? FIRMA : null,
   loading: false,
   error: null,
-  plattformAdmin: ROLLE === 'Plattformadministrator',
+  plattformAdmin: ROLLE === 'Plattformadministrator' || !!EINBLICK,
+  plattformEmail: EINBLICK ? 'support@beispiel.invalid' : '',
+  einblick: EINBLICK,
   einblickStarten: async () => {},
-  // Runde 3, H1: in der Vorschau verlangt niemand einen zweiten Faktor.
-  zweiterFaktor: 'keiner',
+  einblickBeenden: () => {},
+  // Runde 3, H1: in der Vorschau verlangt niemand einen zweiten Faktor — außer der Fall sagt es (Paket 8).
+  zweiterFaktor: fall('faktor-einrichten') ? 'einrichten' : fall('faktor-pruefen') ? 'pruefen' : 'keiner',
   signIn: async () => {},
   signOut: async () => {},
   resetPassword: async () => {},

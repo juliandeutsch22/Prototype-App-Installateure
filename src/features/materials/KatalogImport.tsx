@@ -331,7 +331,34 @@ export default function KatalogImport({
             {verlaufAn && (bericht.preisspruenge ?? 0) > 0 && (
               <Metric label="Preissprünge" value={bericht.preisspruenge ?? 0} tone="warning" />
             )}
+            {(bericht.einheitNichtUebernommen ?? 0) > 0 && (
+              <Metric label="Einheit nicht übernommen" value={bericht.einheitNichtUebernommen ?? 0} tone="warning" />
+            )}
           </MetricRow>
+          {/*
+            DIE EINHEIT BLIEB STEHEN (M-3): die Datei wollte sie ändern,
+            während Bestand, Anforderungen oder Rüstlisten noch in der alten
+            stehen. Still übernommen, wären aus 20 Stangen 20 Meter geworden —
+            und der neue Einkaufspreis gälte je Meter. Ändern lässt sie sich im
+            Katalog, mit Rückfrage und den Zahlen; der nächste Lauf bringt dann
+            auch den Preis.
+          */}
+          {(bericht.einheitNichtUebernommen ?? 0) > 0 && (
+            <div className="mt-4 text-meta text-ink-muted">
+              <p>
+                Bei {bericht.einheitNichtUebernommen === 1 ? 'einem Artikel' : `${bericht.einheitNichtUebernommen} Artikeln`} bringt
+                der Katalog eine andere Einheit, während noch Bestand oder offene Mengen in der bisherigen
+                stehen. Einheit und Einkaufspreis blieben deshalb, wie sie waren. Im Katalog beim Artikel
+                die Einheit ändern (mit Rückfrage) — der nächste Lauf übernimmt dann auch den Preis.
+              </p>
+              {(bericht.einheitNichtUebernommenArtikel ?? []).length > 0 && (
+                <p className="mt-1">
+                  {(bericht.einheitNichtUebernommenArtikel ?? []).join(', ')}
+                  {(bericht.einheitNichtUebernommen ?? 0) > (bericht.einheitNichtUebernommenArtikel ?? []).length ? ' …' : ''}
+                </p>
+              )}
+            </div>
+          )}
           {bericht.ohneRabattsatz > 0 && (
             <p className="mt-4 text-meta text-ink-muted">
               {bericht.ohneRabattsatz} Artikel stehen mit Listenpreis im Katalog, aber ohne

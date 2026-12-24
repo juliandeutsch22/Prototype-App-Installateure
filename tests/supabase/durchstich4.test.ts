@@ -22,6 +22,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import type { TimeEntry } from '@/types';
 
 
@@ -135,8 +136,9 @@ describe('Durchstich 8: zwei Betriebe nebeneinander', () => {
 
   it('zeigt jedem Betrieb nur die eigenen offenen Forderungen', async () => {
     clientEinreichen(buchA.client);
-    await rechnungenDb.createInvoice(PERL, {
-      invoiceNumber: 'RE-2026-9001', projectNumber: NUMMER, customerName: 'Familie Huber',
+    // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank, je Betrieb ein eigener Kreis.
+    await rechnungAnlegen(PERL, {
+      projectNumber: NUMMER, customerName: 'Familie Huber',
       address: 'Hauptplatz 1, 8200 Gleisdorf',
       invoiceDate: '2026-06-30', leistungVon: '2026-06-30', leistungBis: '2026-06-30', dueDate: '2026-07-14',
       totalNetto: 1000, totalVat: 200, totalBrutto: 1200, paymentStatus: 'Offen',
@@ -145,10 +147,11 @@ describe('Durchstich 8: zwei Betriebe nebeneinander', () => {
     } as never);
 
     clientEinreichen(buchB.client);
-    await rechnungenDb.createInvoice(GRUBER, {
-      // DIESELBE Nummer im anderen Betrieb — erlaubt, und genau deshalb
-      // gefährlich, wenn eine Abfrage den Betrieb vergisst.
-      invoiceNumber: 'RE-2026-9001', projectNumber: NUMMER, customerName: 'Familie Berger',
+    await rechnungAnlegen(GRUBER, {
+      // Jeder Betrieb zählt seine Nummern selbst — dieselbe Nummer kommt in
+      // beiden vor, und genau deshalb ist es gefährlich, wenn eine Abfrage
+      // den Betrieb vergisst.
+      projectNumber: NUMMER, customerName: 'Familie Berger',
       address: 'Hauptplatz 1, 8200 Gleisdorf',
       invoiceDate: '2026-06-30', leistungVon: '2026-06-30', leistungBis: '2026-06-30', dueDate: '2026-07-14',
       totalNetto: 500, totalVat: 100, totalBrutto: 600, paymentStatus: 'Offen',

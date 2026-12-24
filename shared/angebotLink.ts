@@ -21,8 +21,13 @@ export const SCHLUESSEL_FORM = /^[A-Za-z0-9_-]{43}$/;
  * weil das Büro inzwischen eine neuere Fassung erstellt hat. Jeder andere
  * Zustand aus der Datenbank geht wie ein ungültiger Link hinaus; so zeigt die
  * Seite nie einen Zustand, für den sie keinen Text hat.
+ *
+ * Seit dem Paket „Annahme per Link rechtssicher“ (N-A-1, K-4, K-8) dazu:
+ * `zurueckgenommen` — der Betrieb hat die Annahme zurückgenommen, die Seite
+ * sagt „Nicht mehr beauftragt“ statt weiter „angenommen“; und
+ * `vertrag_widerrufen` — der Kunde hat über „Vertrag widerrufen“ widerrufen.
  */
-export const KUNDEN_ZUSTAENDE = ['offen', 'angenommen', 'abgelehnt', 'neuere_fassung'] as const;
+export const KUNDEN_ZUSTAENDE = ['offen', 'angenommen', 'abgelehnt', 'neuere_fassung', 'zurueckgenommen', 'vertrag_widerrufen'] as const;
 export type KundenZustand = (typeof KUNDEN_ZUSTAENDE)[number];
 
 export function istKundenZustand(z: unknown): z is KundenZustand {

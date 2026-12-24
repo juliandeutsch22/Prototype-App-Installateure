@@ -10,13 +10,13 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
 const BETRIEB = 'zahl-a';
 const FREMD = 'zahl-b';
-const JAHR = new Date().getFullYear();
 
 let buch: Konto;
 let monteur: Konto;
@@ -34,13 +34,11 @@ beforeAll(async () => {
 afterAll(() => clientEinreichen(null));
 afterEach(() => clientEinreichen(buch.client));
 
-let lfd = 1000;
 
 /** Eine frische Rechnung über 1.000 €, fällig in der Vergangenheit. */
 async function rechnung(brutto = 1000): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-100',
     customerName: 'Familie Huber',
     address: 'Hauptplatz 1, 8200 Gleisdorf',

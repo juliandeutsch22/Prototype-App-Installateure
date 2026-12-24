@@ -144,26 +144,66 @@ function gruppen(nummer: string): string[] {
 }
 
 /**
+ * Ist eine zusammenhängende Ziffernfolge JJJJMMTT ein gültiger Kalendertag?
+ * Banksoftware schreibt Datum und Uhrzeit gern als Referenz in den Zweck
+ * („20261112-004711“) — das sieht aus wie Jahr und laufende Nummer ohne
+ * Trenner (Durchsicht 23.11.2026, G-1).
+ */
+function istDatum(achtZiffern: string): boolean {
+  const j = Number(achtZiffern.slice(0, 4));
+  const m = Number(achtZiffern.slice(4, 6));
+  const t = Number(achtZiffern.slice(6, 8));
+  if (m < 1 || m > 12 || t < 1) return false;
+  return t <= new Date(Date.UTC(j, m, 0)).getUTCDate();
+}
+
+/**
+ * Steht das Muster irgendwo im Text so, dass es zählt? Bei einem Treffer aus
+ * reinen Ziffern zählt eine zusammenhängende achtstellige Folge nicht, die
+ * ein gültiges Datum ist. Nur ohne Trenner: „2026-1112“ steht so am Beleg
+ * eines Betriebs ohne Vorsatz und bleibt ein Treffer (Vorgabe G-1).
+ */
+function zaehlt(muster: string, text: string, nurZiffern: boolean): boolean {
+  for (const m of text.matchAll(new RegExp(muster, 'g'))) {
+    const fund = m[0].replace(/^[^A-Z0-9]/, '');
+    if (nurZiffern && /^\d{8}$/.test(fund) && istDatum(fund)) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
  * Wie sicher die Nummer im Text steht: 2 = ganz (mit Vorsatz), 1 = nur Jahr
  * und laufende Nummer, 0 = gar nicht. Zwischen den Gruppen darf stehen, was
  * Banken und Kunden daraus machen: Leerzeichen, Bindestrich, Schrägstrich,
  * Punkt oder nichts. Davor kein Buchstabe oder Ziffer, danach keine Ziffer —
  * „RE-2026-10012“ ist nicht „RE-2026-1001“. Ohne Lookbehind: die App läuft
- * auch auf älteren iPhones (`vite.config.ts`, safari14).
+ * auch auf älteren iPhones (`vite.config.ts`, safari14). Ein Datum als
+ * achtstellige Folge ohne Trenner ist keine Nummer ohne Vorsatz (G-1).
  */
 export function nummerImText(nummer: string, text: string): 0 | 1 | 2 {
   const g = gruppen(nummer);
   if (g.length === 0) return 0;
   const t = text.toUpperCase();
-  const ganz = new RegExp(`(?:^|[^A-Z0-9])${g.map(regexSicher).join(TRENNER)}(?![0-9])`);
-  if (ganz.test(t)) return 2;
+  const ganz = `(?:^|[^A-Z0-9])${g.map(regexSicher).join(TRENNER)}(?![0-9])`;
+  if (zaehlt(ganz, t, g.every((x) => /^\d/.test(x)))) return 2;
   // Ohne Vorsatz: nur, wenn mindestens Jahr und Nummer bleiben.
   const ziffern = g.slice(g.findIndex((x) => /^\d/.test(x)));
   if (ziffern.length >= 2 && ziffern.length < g.length) {
-    const kurz = new RegExp(`(?:^|[^A-Z0-9])${ziffern.map(regexSicher).join(TRENNER)}(?![0-9])`);
-    if (kurz.test(t)) return 1;
+    const kurz = `(?:^|[^A-Z0-9])${ziffern.map(regexSicher).join(TRENNER)}(?![0-9])`;
+    if (zaehlt(kurz, t, true)) return 1;
   }
   return 0;
+}
+
+/**
+ * Hat der Treffer die Nummer OHNE Buchstaben-Vorsatz gefunden — Stufe 1, oder
+ * Stufe 2 bei einem Betrieb, dessen Nummern keinen Vorsatz tragen? Jahr und
+ * vierstellige Zahl sind auch Angebots-, Baustellen- und Auftragsnummern
+ * („AN-2026-1112“); ein solcher Treffer allein wählt nichts vor (G-1).
+ */
+function ohneVorsatz(nummer: string, stufe: 0 | 1 | 2): boolean {
+  return stufe === 1 || (stufe === 2 && !/[A-Z]/i.test(nummer));
 }
 
 /**
@@ -213,8 +253,15 @@ export function namePasstZu(kunde: string, b: Pick<BankBuchung, 'name' | 'zweck'
 /** Eine Rechnung mit dem, was der Abgleich bis hierher schon verteilt hat. */
 type Stand = AbgleichRechnung;
 
-/** Wie ein Eingang auf EINE Rechnung passt. */
-function aufEine(r: Stand, b: BankBuchung): { stufe: 'passt' | 'pruefen'; teil: Teil; grund: string; hinweise: string[] } {
+/**
+ * Wie ein Eingang auf EINE Rechnung passt. `betragPasst`: der Betrag selbst
+ * bestätigt die Rechnung — Rest, Zahlbetrag ohne Rücklass, mit Skonto oder
+ * Rest samt Mahnkosten. Eine Teilzahlung und Mahnkosten auf eine schon
+ * bezahlte Rechnung bestätigen nichts (G-1).
+ */
+function aufEine(r: Stand, b: BankBuchung): {
+  stufe: 'passt' | 'pruefen'; teil: Teil; grund: string; hinweise: string[]; betragPasst: boolean;
+} {
   const leerTeil = (betrag: number, skonto = 0, mahnkosten = 0): Teil => ({ rechnungId: r.id, betrag, skonto, mahnkosten });
   const { rest } = zahlstand(r);
   const mahnOffen = r.paymentStatus === 'Storniert' ? 0 : Math.max(cent((r.mahnforderung ?? 0) - (r.mahnkostenBetrag ?? 0)), 0);
@@ -223,26 +270,29 @@ function aufEine(r: Stand, b: BankBuchung): { stufe: 'passt' | 'pruefen'; teil: 
   if (r.paymentStatus === 'Storniert') {
     return {
       stufe: 'pruefen', teil: leerTeil(b.betrag),
-      grund: `${nr} ist storniert — der Eingang würde Guthaben des Kunden.`, hinweise: [],
+      grund: `${nr} ist storniert — der Eingang würde Guthaben des Kunden.`, hinweise: [], betragPasst: false,
     };
   }
   if (!(rest > 0)) {
     if (mahnOffen > 0 && b.betrag <= mahnOffen) {
-      return { stufe: 'passt', teil: leerTeil(0, 0, b.betrag), grund: `Mahnspesen und Zinsen zu ${nr} (die Rechnung ist bezahlt).`, hinweise: [] };
+      return {
+        stufe: 'passt', teil: leerTeil(0, 0, b.betrag), grund: `Mahnspesen und Zinsen zu ${nr} (die Rechnung ist bezahlt).`,
+        hinweise: [], betragPasst: false,
+      };
     }
     return {
       stufe: 'pruefen', teil: leerTeil(b.betrag),
-      grund: `${nr} ist schon bezahlt — der Eingang würde Guthaben des Kunden.`, hinweise: [],
+      grund: `${nr} ist schon bezahlt — der Eingang würde Guthaben des Kunden.`, hinweise: [], betragPasst: false,
     };
   }
   if (cent(b.betrag) === rest) {
-    return { stufe: 'passt', teil: leerTeil(b.betrag), grund: `Gleicht ${nr} aus.`, hinweise: [] };
+    return { stufe: 'passt', teil: leerTeil(b.betrag), grund: `Gleicht ${nr} aus.`, hinweise: [], betragPasst: true };
   }
   const ruecklass = offenerRuecklass(r);
   if (ruecklass > 0 && cent(b.betrag) === cent(rest - ruecklass)) {
     return {
       stufe: 'passt', teil: leerTeil(b.betrag), grund: `Zahlbetrag von ${nr} ohne Rücklass.`,
-      hinweise: [`Der Rücklass von ${euro(ruecklass)} bleibt offen.`],
+      hinweise: [`Der Rücklass von ${euro(ruecklass)} bleibt offen.`], betragPasst: true,
     };
   }
   if (b.betrag < rest) {
@@ -252,6 +302,7 @@ function aufEine(r: Stand, b: BankBuchung): { stufe: 'passt' | 'pruefen'; teil: 
         stufe: 'passt', teil: leerTeil(b.betrag, skonto),
         grund: `${nr} mit Skonto ${euro(skonto)} ausgeglichen.`,
         hinweise: ruecklass > 0 && cent(rest - b.betrag - skonto) > 0 ? [`Der Rücklass von ${euro(ruecklass)} bleibt offen.`] : [],
+        betragPasst: true,
       };
     }
     const hinweise = [`Teilzahlung — offen bleiben ${euro(cent(rest - b.betrag))}.`];
@@ -260,7 +311,7 @@ function aufEine(r: Stand, b: BankBuchung): { stufe: 'passt' | 'pruefen'; teil: 
         && cent(rest - b.betrag) <= cent(zugesagterSkonto(r) - (r.skontoBetrag ?? 0))) {
       hinweise.push(`Skonto wäre bis ${datumAT(r.skontoBis)} möglich gewesen — gezahlt am ${datumAT(b.buchungstag)}.`);
     }
-    return { stufe: 'passt', teil: leerTeil(b.betrag), grund: `Teilzahlung auf ${nr}.`, hinweise };
+    return { stufe: 'passt', teil: leerTeil(b.betrag), grund: `Teilzahlung auf ${nr}.`, hinweise, betragPasst: false };
   }
   // Mehr als offen: zuerst die Rechnung, dann Mahnkosten, der Rest wäre Guthaben.
   const mahnkosten = mahnkostenVorschlag(b.betrag, rest, mahnOffen);
@@ -268,13 +319,13 @@ function aufEine(r: Stand, b: BankBuchung): { stufe: 'passt' | 'pruefen'; teil: 
   if (mahnkosten > 0 && !(ueber > 0)) {
     return {
       stufe: 'passt', teil: leerTeil(rest, 0, mahnkosten),
-      grund: `${nr} samt Mahnspesen und Zinsen ${euro(mahnkosten)}.`, hinweise: [],
+      grund: `${nr} samt Mahnspesen und Zinsen ${euro(mahnkosten)}.`, hinweise: [], betragPasst: true,
     };
   }
   return {
     stufe: 'pruefen', teil: leerTeil(cent(b.betrag - mahnkosten), 0, mahnkosten),
     grund: `${euro(ueber)} mehr als auf ${nr} offen${mahnkosten > 0 ? ' samt Mahnkosten' : ''} — würde Guthaben des Kunden.`,
-    hinweise: [],
+    hinweise: [], betragPasst: false,
   };
 }
 
@@ -329,8 +380,12 @@ export function abgleichen(
 
     const text = `${b.zweck} ${b.name ?? ''}`;
     const alle = [...stand.values()];
+    let trefferStufe: 0 | 1 | 2 = 2;
     let treffer = alle.filter((r) => nummerImText(r.invoiceNumber, text) === 2);
-    if (treffer.length === 0) treffer = alle.filter((r) => nummerImText(r.invoiceNumber, text) === 1);
+    if (treffer.length === 0) {
+      trefferStufe = 1;
+      treffer = alle.filter((r) => nummerImText(r.invoiceNumber, text) === 1);
+    }
     treffer.sort((x, y) => x.invoiceDate.localeCompare(y.invoiceDate) || x.invoiceNumber.localeCompare(y.invoiceNumber));
 
     // Schon von Hand erfasst? Gleiche Rechnung, gleicher Tag, gleicher Betrag.
@@ -345,17 +400,6 @@ export function abgleichen(
       continue;
     }
 
-    if (treffer.length === 1) {
-      const a = aufEine(treffer[0], b);
-      fertig({ stufe: a.stufe, teile: [a.teil], grund: a.grund, hinweise: a.hinweise });
-      continue;
-    }
-
-    if (treffer.length > 1) {
-      fertig(sammel(treffer, b));
-      continue;
-    }
-
     // Ohne Nummer: Betrag (offen, ohne Rücklass oder mit Skonto) und Name.
     const passend = alle.filter((r) => {
       if (r.paymentStatus === 'Storniert') return false;
@@ -367,6 +411,42 @@ export function abgleichen(
     });
     const mitName = passend.filter((r) => namePasstZu(r.customerName, b));
     const einer = mitName.length === 1 ? mitName[0] : passend.length === 1 ? passend[0] : null;
+
+    if (treffer.length === 1) {
+      const a = aufEine(treffer[0], b);
+      /*
+        EIN TREFFER OHNE BUCHSTABEN-VORSATZ WÄHLT NUR VOR, WENN DER BETRAG
+        PASST (Durchsicht 23.11.2026, G-1). „2026-1112“ kann auch ein Angebot,
+        eine Baustelle oder die Auftragsnummer einer Hausverwaltung sein —
+        sonst landete das Geld vorgewählt auf der Rechnung eines fremden
+        Kunden. Passt der Betrag nicht, gehen Betrag und Name vor; was dann
+        bleibt, ist „bitte prüfen“.
+      */
+      if (ohneVorsatz(treffer[0].invoiceNumber, trefferStufe) && !a.betragPasst) {
+        if (einer && einer.id !== treffer[0].id) {
+          const e = aufEine(einer, b);
+          fertig({
+            stufe: 'pruefen', teile: [e.teil],
+            grund: `${mitName.length === 1 ? 'Betrag und Name passen' : 'Der Betrag passt'} zu ${einer.invoiceNumber} (${einer.customerName}); „${treffer[0].invoiceNumber.replace(/^[A-Z]+[-\s]*/i, '')}“ im Zweck passt im Betrag nicht.`,
+            hinweise: e.hinweise,
+          });
+          continue;
+        }
+        fertig({
+          stufe: 'pruefen', teile: [a.teil], grund: a.grund,
+          hinweise: [...a.hinweise, 'Die Nummer steht ohne Vorsatz im Zweck und der Betrag bestätigt sie nicht — bitte prüfen, ob die Rechnung gemeint ist.'],
+        });
+        continue;
+      }
+      fertig({ stufe: a.stufe, teile: [a.teil], grund: a.grund, hinweise: a.hinweise });
+      continue;
+    }
+
+    if (treffer.length > 1) {
+      fertig(sammel(treffer, b));
+      continue;
+    }
+
     if (einer) {
       const a = aufEine(einer, b);
       fertig({
@@ -449,6 +529,12 @@ function sammel(treffer: Stand[], b: BankBuchung): Omit<Vorschlag, 'buchung' | '
 function abbuchung(b: BankBuchung, alle: Stand[], erfasst: ErfassterEingang[]): Omit<Vorschlag, 'buchung' | 'kennung'> {
   const text = `${b.zweck} ${b.name ?? ''}`;
   const stufeIn = (r: Stand) => Math.max(nummerImText(r.invoiceNumber, text), r.stornoNummer ? nummerImText(r.stornoNummer, text) : 0);
+  // Wie beim Eingang: ein Treffer ohne Buchstaben-Vorsatz wählt nur vor, wenn der Betrag passt (G-1).
+  const ohneVorsatzIn = (r: Stand) => {
+    const s = nummerImText(r.invoiceNumber, text);
+    const sn = r.stornoNummer ? nummerImText(r.stornoNummer, text) : 0;
+    return sn > s ? ohneVorsatz(r.stornoNummer ?? '', sn) : ohneVorsatz(r.invoiceNumber, s);
+  };
   let treffer = alle.filter((r) => stufeIn(r) === 2);
   if (treffer.length === 0) treffer = alle.filter((r) => stufeIn(r) === 1);
   treffer.sort((x, y) => x.invoiceDate.localeCompare(y.invoiceDate) || x.invoiceNumber.localeCompare(y.invoiceNumber));
@@ -480,7 +566,8 @@ function abbuchung(b: BankBuchung, alle: Stand[], erfasst: ErfassterEingang[]): 
     }
     if (b.betrag < g) {
       return {
-        stufe: 'passt', teile: [teil(r, b.betrag)], grund: `Teil des Guthabens auf ${r.invoiceNumber} zurückgezahlt.`,
+        stufe: ohneVorsatzIn(r) ? 'pruefen' : 'passt',
+        teile: [teil(r, b.betrag)], grund: `Teil des Guthabens auf ${r.invoiceNumber} zurückgezahlt.`,
         hinweise: [`Guthaben bleibt ${euro(cent(g - b.betrag))}.`],
       };
     }

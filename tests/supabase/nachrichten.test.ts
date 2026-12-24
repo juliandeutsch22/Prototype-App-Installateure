@@ -528,7 +528,9 @@ describe('Die eigene Zahl und das Live-Ereignis', () => {
     let kanalAbo: RealtimeChannel | null = null;
     await new Promise<void>((bereit, scheitert) => {
       kanalAbo = chefin.client.channel(`na-${crypto.randomUUID()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'nachrichten_teilnehmer' }, (e) => {
+        // Mit dem Filter der App (`nachrichten.ts`): ein Abo ohne Filter nimmt die
+        // Datenbank seit 20261130000000 nicht mehr an (Verdacht S-4).
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'nachrichten_teilnehmer', filter: `user_id=eq.${chefin.uid}` }, (e) => {
           ereignisse.push((e.new ?? e.old) as Zeile);
         })
         .subscribe((s) => {

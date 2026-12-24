@@ -45,8 +45,16 @@ async function aufzeichnen(page: Page, sel: string, eigenschaft: 'transform' | '
       const el = document.querySelector(sel as string);
       if (el && t0 < 0) t0 = performance.now();
       if (t0 >= 0) w.spur.push([performance.now() - t0, el ? getComputedStyle(el)[eigenschaft as 'transform'] : '—']);
-      // Erscheint das Element nie (schon wieder zu, bevor ein Bild es zeigte), endet die Spur nach 2 s leer statt nie.
-      if (t0 < 0 ? performance.now() - start < 2000 : performance.now() - t0 < (ms as number) && el) requestAnimationFrame(bild);
+      /*
+        Erscheint das Element nie (schon wieder zu, bevor ein Bild es zeigte),
+        endet die Spur nach 15 s leer statt nie. Bis 30.11.2026 waren es 2 s —
+        gezählt ab hier, also VOR dem Klick: unter Last in der CI (Klick
+        wartet, der Vorschau-Server liefert das Blatt erst beim ersten Öffnen)
+        war das Fenster vorbei, bevor das Blatt kam, und die Spur blieb leer
+        (B1 „reduzierte Bewegung“: 0 Bilder). Gemessen wird weiter ab dem
+        ersten Bild mit Element; das Fenster schützt nur vor dem Hängen.
+      */
+      if (t0 < 0 ? performance.now() - start < 15_000 : performance.now() - t0 < (ms as number) && el) requestAnimationFrame(bild);
       else w.spurFertig = true;
     };
     const start = performance.now();
@@ -590,6 +598,14 @@ test.describe('B9 Schwebende Hauptaktion', () => {
     await page.goto(pfad('/invoices'));
     const daumen = page.locator('.daumen');
     await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
+    /*
+      Erst rollen, wenn die Seite ruht (30.11.2026): in der CI zog sich der
+      Knopf einmal nicht zusammen (WebKit, das Merkmal kam in 10 s nie). Die
+      Ursache ist lokal — auch unter Last — nicht nachgestellt; gerollt wird
+      jetzt wie in den übrigen Prüfungen erst nach dem Nachladen.
+    */
+    await beobachterBereit(page);
+    await page.waitForLoadState('networkidle');
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
     await rollen(page, 600);
     await expect(daumen).toHaveAttribute('data-eingezogen', '');

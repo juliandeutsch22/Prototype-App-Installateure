@@ -1036,10 +1036,16 @@ export default function AdminOrdersView() {
     Einkaufsliste — solange nichts abgeholt ist. Vorher blieb sie zugesagt,
     ohne Weg zum Großhändler.
   */
+  /*
+    Nie für eine verbuchte Zeile (M-14): wer eine schon abgeholte Anforderung
+    auf „Offen“ zurücksetzt, behält den Abzug — auf die Einkaufsliste
+    geschickt, würde sie doppelt bestellt und hinge danach unter „bestellt“.
+  */
   const darfNichtAufLager = (o: WithId<MaterialOrder>) =>
     o.transactionType !== 'return'
+    && !o.processed
     && ((!o.beschaffung && (o.status === 'Offen' || o.status === 'In Bearbeitung'))
-      || (o.beschaffung === 'lager' && !o.processed && o.status === 'Abholbereit'));
+      || (o.beschaffung === 'lager' && o.status === 'Abholbereit'));
 
   const ausgewaehlteMitSchritt = gewaehlt.filter((id) => {
     const o = bekannte.find((x) => x.id === id);

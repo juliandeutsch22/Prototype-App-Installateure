@@ -9,7 +9,7 @@
  */
 import type { MaterialOrder } from '@/types';
 import type { Ausgabe } from '@/features/invoices/ausgegebenesMaterial';
-import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, type WithId } from './kern';
+import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
 import { anlegenOhneEmpfang as fachAnlegen } from './ohneEmpfang';
@@ -470,9 +470,9 @@ export async function ausgegebenesMaterial(projectNumber: string): Promise<Ausga
     art: Ausgabe['art']; beleg_id: string; datum: string; material_id: string | null;
     name: string; einheit: string | null; menge: number;
   };
-  const { data, error } = await derClient().rpc('ausgegebenes_material', { p_baustelle: projectNumber });
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as Zeile[]).map((z) => ({
+  // Seitenweise (N-L-1): über 1.000 Ausgaben einer Baustelle fehlten sonst im Vorschlag der Rechnung.
+  const zeilen = einmalJeBeleg(await rpcAlle<Zeile>('ausgegebenes_material', { p_baustelle: projectNumber }));
+  return zeilen.map((z) => ({
     art: z.art,
     belegId: z.beleg_id,
     datum: z.datum,
@@ -481,6 +481,22 @@ export async function ausgegebenesMaterial(projectNumber: string): Promise<Ausga
     einheit: z.einheit,
     menge: Number(z.menge) || 0,
   }));
+}
+
+/**
+ * Jede Ausgabe einmal (L-1): `rpcAlle` fragt je Seite neu, und zwischen zwei
+ * Seiten kann eine Zeile ihren Tag wechseln (`coalesce(erledigt_am,
+ * updated_at)`) und an der Seitengrenze zweimal ankommen. Art und Beleg
+ * kennzeichnen eine Ausgabe eindeutig.
+ */
+function einmalJeBeleg<Z extends { art: string; beleg_id: string }>(zeilen: Z[]): Z[] {
+  const gesehen = new Set<string>();
+  return zeilen.filter((z) => {
+    const schluessel = `${z.art}|${z.beleg_id}`;
+    if (gesehen.has(schluessel)) return false;
+    gesehen.add(schluessel);
+    return true;
+  });
 }
 
 /** Eine Ausgabe mit dem Einkaufspreis, der beim Ausgeben galt (M8) — `null`: nicht festgehalten. */
@@ -498,14 +514,14 @@ export async function ausgegebenesMaterialGesamt(
 ): Promise<Map<string, AusgabeMitPreis[]>> {
   type Zeile = {
     baustelle: string; art: Ausgabe['art']; datum: string; material_id: string | null;
-    name: string; einheit: string | null; menge: number; einkaufspreis?: number | null;
+    name: string; einheit: string | null; menge: number; einkaufspreis?: number | null; beleg_id: string;
   };
   const raus = new Map<string, AusgabeMitPreis[]>();
   const nummern = [...new Set(projectNumbers.filter((n) => n && n.trim()))];
   if (nummern.length === 0) return raus;
-  const { data, error } = await derClient().rpc('ausgegebenes_material_gesamt', { p_baustellen: nummern });
-  if (error) throw new Error(error.message);
-  for (const z of (data ?? []) as Zeile[]) {
+  // Seitenweise (L-1, M-2): 25 Baustellen kamen in EINER Antwort und wurden bei 1.000 Zeilen still abgeschnitten.
+  const zeilen = einmalJeBeleg(await rpcAlle<Zeile>('ausgegebenes_material_gesamt', { p_baustellen: nummern }));
+  for (const z of zeilen) {
     const liste = raus.get(z.baustelle) ?? [];
     liste.push({
       art: z.art, datum: z.datum, materialId: z.material_id, name: z.name, einheit: z.einheit,

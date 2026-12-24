@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Lagerbewegung, Lagerort, Material } from '@/types';
 import type { WithId } from '@/lib/db/core';
-import { lagerEingang, lagerInventur, listLagerbewegungen } from '@/lib/db/materials';
+import { alleLagerbewegungen, lagerEingang, lagerInventur, listLagerbewegungen } from '@/lib/db/materials';
+import { downloadCsv } from '@/features/accounting/export';
+import { BEWEGUNGSART as ART, bewegungenCsv } from './bewegungsprotokoll';
+import Button from '@/components/Button';
 import { umlagern } from '@/lib/db/lagerorte';
 import { GELIEFERT_ZURUECK_TAGE, listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -231,9 +234,11 @@ export function WareneingangDialog({
     <ConfirmDialog
       open
       title={`Wareneingang: ${artikel.name}`}
-      message={bestellungen.length > 0
+      message={`${bestellungen.length > 0
         ? 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll. Gewählte Bestellungen sind damit geliefert — auf der Einkaufsliste ist nichts mehr abzuhaken.'
-        : 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll.'}
+        : 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll.'}${
+        // M-8: ein Katalogartikel aus der Wahl des Wareneingangs — vorher gesagt, nicht erst danach bemerkt.
+        artikel.lagerartikel === false ? ' Der Artikel wird noch nicht im Lager geführt — mit diesem Eingang wird er es.' : ''}`}
       confirmLabel="Einbuchen"
       confirmTone="primary"
       onConfirm={buchen}
@@ -419,21 +424,12 @@ export function InventurDialog({
   );
 }
 
-const ART: Record<Lagerbewegung['art'], string> = {
-  anfangsbestand: 'Anfangsbestand',
-  eingang: 'Wareneingang',
-  entnahme: 'Entnahme',
-  retoure: 'Retoure',
-  // Keine Rückgabe von der Baustelle, sondern ein zurückgenommener Haken (G15).
-  einladen_zurueck: 'Einladen zurückgenommen',
-  inventur: 'Inventur',
-  zugang: 'Zugang',
-  abgang: 'Abgang',
-  umlagerung: 'Umlagerung',
-};
 
 /** Wie viele Bewegungen zuerst stehen (Regel 4: Gruppen höchstens 20 Zeilen). */
 const BEWEGUNGEN_ZUERST = 20;
+/** So viele holt eine Anfrage — die ersten wie bisher, die älteren auf Wunsch (M-12). */
+const BEWEGUNGEN_JE_ANFRAGE = 200;
+
 
 /**
  * Das Bewegungsprotokoll eines Artikels (M28) — als Lot im Seitenfenster
@@ -460,16 +456,58 @@ export function Bewegungsverlauf({
   const [zeilen, setZeilen] = useState<Lagerbewegung[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [zeigen, setZeigen] = useState(BEWEGUNGEN_ZUERST);
+  /*
+    ÄLTERE BEWEGUNGEN (M-12): kam die letzte Anfrage voll zurück, gibt es
+    womöglich ältere — „Weitere anzeigen“ holt dann die nächsten vom Server,
+    statt wie bisher bei 200 still zu enden.
+  */
+  const [mehrDa, setMehrDa] = useState(false);
+  const [laedtAeltere, setLaedtAeltere] = useState(false);
+  const [csvLaeuft, setCsvLaeuft] = useState(false);
 
   useEffect(() => {
     let weg = false;
     setFehler(null);
     Promise.resolve()
-      .then(() => listLagerbewegungen(artikel.id))
-      .then((z) => { if (!weg) setZeilen(z); })
+      .then(() => listLagerbewegungen(artikel.id, BEWEGUNGEN_JE_ANFRAGE))
+      .then((z) => {
+        if (weg) return;
+        setZeilen(z);
+        setMehrDa(z.length === BEWEGUNGEN_JE_ANFRAGE);
+      })
       .catch(() => { if (!weg) setFehler('Das Bewegungsprotokoll konnte nicht geladen werden.'); });
     return () => { weg = true; };
   }, [artikel.id, stand]);
+
+  async function aeltereLaden() {
+    if (!zeilen) return;
+    setLaedtAeltere(true);
+    try {
+      const neu = await listLagerbewegungen(artikel.id, BEWEGUNGEN_JE_ANFRAGE, zeilen.length);
+      // Kam inzwischen oben eine Bewegung dazu, rückt alles eine Stelle — doppelt steht sie trotzdem nicht.
+      const bekannt = new Set(zeilen.map((b) => b.id));
+      setZeilen([...zeilen, ...neu.filter((b) => !bekannt.has(b.id))]);
+      setMehrDa(neu.length === BEWEGUNGEN_JE_ANFRAGE);
+      setZeigen((n) => n + BEWEGUNGEN_ZUERST);
+    } catch {
+      setFehler('Ältere Bewegungen konnten nicht geladen werden.');
+    } finally {
+      setLaedtAeltere(false);
+    }
+  }
+
+  async function alsCsv() {
+    setCsvLaeuft(true);
+    try {
+      const alle = await alleLagerbewegungen(artikel.id);
+      downloadCsv(bewegungenCsv(alle, artikel.unit ?? 'Stk', orte),
+        `Bewegungen ${artikel.name.replace(/[\\/:*?"<>|]/g, '-')}.csv`);
+    } catch {
+      setFehler('Das Protokoll konnte nicht als CSV geladen werden.');
+    } finally {
+      setCsvLaeuft(false);
+    }
+  }
 
   const einheit = artikel.unit ?? 'Stk';
   if (fehler) return <p className="text-meta text-danger">{fehler}</p>;
@@ -505,7 +543,14 @@ export function Bewegungsverlauf({
               .join(' · ') || undefined,
         }))}
       />
-      <MehrAnzeigen anzahl={Math.max(0, zeilen.length - zeigen)} onClick={() => setZeigen((n) => n + BEWEGUNGEN_ZUERST)} />
+      {zeigen < zeilen.length ? (
+        <MehrAnzeigen anzahl={zeilen.length - zeigen} onClick={() => setZeigen((n) => n + BEWEGUNGEN_ZUERST)} />
+      ) : mehrDa ? (
+        <MehrAnzeigen anzahl={null} laedt={laedtAeltere} onClick={() => void aeltereLaden()} />
+      ) : null}
+      <div className="mt-2">
+        <Button variant="ghost" loading={csvLaeuft} onClick={() => void alsCsv()}>Protokoll als CSV</Button>
+      </div>
     </>
   );
 }

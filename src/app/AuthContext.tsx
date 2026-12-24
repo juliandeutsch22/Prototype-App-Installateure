@@ -12,7 +12,7 @@ import {
   beiAenderung,
   anmelden as anmeldenNaht,
   abmelden as abmeldenNaht,
-  sitzungAnderswoBeendet,
+  sitzungBeendetGrund,
   passwortZuruecksetzen,
   passwortHilfeAnfragen,
   istPlattformAdmin,
@@ -26,6 +26,7 @@ import {
   type Angemeldet,
 } from '@/lib/auth/sitzung';
 import { ZWEI_FAKTOR_ROLLEN } from '@/lib/auth/kern';
+import { AUFRUF_ABGEWIESEN } from '@/lib/abweisung';
 import { benutzerSpurenLoeschen } from '@/lib/speicher';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import { getCompany } from '@/lib/db/company';
@@ -533,26 +534,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ist die Anmeldung fort, steht wieder die Anmeldemaske da, mit dem Grund.
   */
   const angemeldet = !!user || plattformAdmin;
+  /*
+    SOFORT UND MIT DEM RICHTIGEN GRUND (S-6, Durchsicht 23.11.2026). Bis
+    hierher fragte die App nur beim Zurückkommen in den Vordergrund — im
+    Büro, wo die App den ganzen Tag im sichtbaren Fenster steht, also kaum:
+    nach einem Rollenwechsel waren die Listen leer und jedes Speichern
+    meldete ein fehlendes Recht, ohne Erklärung. Jetzt auch jede Minute,
+    solange das Fenster sichtbar ist, und gleich nach einem von der
+    Datenbank abgewiesenen Aufruf (`abweisung.ts`, höchstens alle 30 s).
+    Abgemeldet wird nur, wenn der Anmeldedienst es bestätigt — ein
+    abgewiesener Aufruf ist meist eine gewöhnliche fachliche Abweisung, und
+    ohne Netz bleibt man angemeldet.
+  */
   useEffect(() => {
     if (!angemeldet) return undefined;
     let zuletzt = 0;
-    const nachsehen = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - zuletzt < 60_000) return;
+    let zuletztAbgewiesen = 0;
+    const fragen = () => {
       zuletzt = Date.now();
-      void sitzungAnderswoBeendet()
-        .then((beendet) => {
-          if (beendet) {
-            benutzerSpurenLoeschen();
-            setError('Diese Anmeldung wurde auf einem anderen Gerät beendet. Bitte neu anmelden.');
-          }
+      // In ein Versprechen gehüllt: eine Prüfung, die die Anmeldung nachbaut, kennt die Frage womöglich nicht.
+      void Promise.resolve()
+        .then(() => sitzungBeendetGrund())
+        .then((grund) => {
+          if (!grund) return;
+          benutzerSpurenLoeschen();
+          setError(grund === 'deaktiviert'
+            ? 'Dieses Konto ist deaktiviert. Die Anmeldung wurde beendet.'
+            : 'Diese Anmeldung wurde auf einem anderen Gerät beendet — oder deine Rolle wurde geändert. Bitte neu anmelden.');
         })
         .catch(() => undefined);
     };
+    const nachsehen = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - zuletzt < 60_000) return;
+      fragen();
+    };
+    const nachAbweisung = () => {
+      if (Date.now() - zuletztAbgewiesen < 30_000) return;
+      zuletztAbgewiesen = Date.now();
+      fragen();
+    };
+    const takt = window.setInterval(nachsehen, 60_000);
     document.addEventListener('visibilitychange', nachsehen);
     window.addEventListener('focus', nachsehen);
+    window.addEventListener(AUFRUF_ABGEWIESEN, nachAbweisung);
     return () => {
+      window.clearInterval(takt);
       document.removeEventListener('visibilitychange', nachsehen);
       window.removeEventListener('focus', nachsehen);
+      window.removeEventListener(AUFRUF_ABGEWIESEN, nachAbweisung);
     };
   }, [angemeldet]);
 

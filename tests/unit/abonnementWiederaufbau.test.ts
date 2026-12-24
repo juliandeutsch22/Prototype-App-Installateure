@@ -477,3 +477,86 @@ describe('F15 — jetzt aktualisieren', () => {
     expect(abonnements()).toBe(2);
   });
 });
+
+/*
+  VERDACHT S-4 (Durchsicht 23.11.2026): seit `20261130000000` nimmt die
+  Datenbank ein Abo, das nicht auf den eigenen Betrieb gefiltert ist, nicht
+  an. Realtime meldet dann zuerst `SUBSCRIBED` und schickt die Abweisung als
+  Systemmeldung hinterher (am Stapel gesehen). Diese Meldung darf nicht
+  verloren gehen — sonst hielte die Ansicht einen toten Kanal für live.
+  Gegenprobe: ohne den Hörer auf `system` bleibt es bei einem Kanal, und die
+  Verbindung gilt weiter als stehend.
+*/
+function clientMitSystemmeldung() {
+  const kanaele: { melde: (s: string) => void; system: (m: unknown) => void }[] = [];
+  const client = {
+    channel: () => {
+      let system: (m: unknown) => void = () => {};
+      const kanal = {
+        on: (art: string, _f: unknown, cb: (m: unknown) => void) => {
+          if (art === 'system') system = cb;
+          return kanal;
+        },
+        subscribe: (cb: (status: string) => void) => {
+          kanaele.push({ melde: cb, system: (m) => system(m) });
+          return kanal;
+        },
+      };
+      return kanal;
+    },
+    removeChannel: () => Promise.resolve('ok'),
+    from: () => {
+      const bauer = {
+        select: () => bauer, eq: () => bauer, order: () => bauer, range: () => bauer, limit: () => bauer,
+        then: (aufl: (w: { data: unknown[]; error: null }) => unknown) =>
+          Promise.resolve({ data: [], error: null }).then(aufl),
+      };
+      return bauer;
+    },
+  } as unknown as SupabaseClient;
+  return { client, kanaele };
+}
+
+const ABWEISUNG = {
+  status: 'error',
+  extension: 'postgres_changes',
+  message: 'Unable to subscribe to changes with given parameters … Echtzeit-Abo nur auf den eigenen Betrieb …',
+};
+
+describe('S-4 — ein abgewiesenes Abo ist eine Störung', () => {
+  it('baut nach der Abweisung neu auf, statt den Kanal für live zu halten', async () => {
+    const { client, kanaele } = clientMitSystemmeldung();
+    const stopp = abonnieren('time_entries', 'perl', () => {}, () => {}, {}, client);
+    kanaele[0].melde('SUBSCRIBED');
+    kanaele[0].system(ABWEISUNG);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(kanaele).toHaveLength(2);
+    stopp();
+  });
+
+  it('meldet eine bleibende Abweisung am Ende der Leiter, obwohl jeder Anlauf „verbunden“ sagt', async () => {
+    const { client, kanaele } = clientMitSystemmeldung();
+    const stopp = abonnieren('time_entries', 'perl', () => {}, () => {}, {}, client);
+    for (let i = 0; i < 12; i += 1) {
+      const k = kanaele[kanaele.length - 1];
+      k.melde('SUBSCRIBED');
+      k.system(ABWEISUNG);
+      await vi.advanceTimersByTimeAsync(16_000);
+    }
+    expect(verbindungSteht()).toBe(false);
+    // Sechs Anläufe (der erste und fünf Wiederholungen), dann Schluss — kein Sekundentakt ohne Ende.
+    expect(kanaele).toHaveLength(6);
+    stopp();
+  });
+
+  it('eine Systemmeldung, die keine Abweisung ist, ändert nichts', async () => {
+    const { client, kanaele } = clientMitSystemmeldung();
+    const stopp = abonnieren('time_entries', 'perl', () => {}, () => {}, {}, client);
+    kanaele[0].melde('SUBSCRIBED');
+    kanaele[0].system({ status: 'ok', extension: 'postgres_changes', message: 'Subscribed to PostgreSQL' });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(kanaele).toHaveLength(1);
+    expect(verbindungSteht()).toBe(true);
+    stopp();
+  });
+});

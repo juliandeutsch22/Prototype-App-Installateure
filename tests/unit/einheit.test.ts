@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EINHEITEN, EINHEITEN_MIT_KOMMA, mengeFehler, mengeMitKomma } from '@/lib/einheit';
+import { EINHEITEN, EINHEITEN_MIT_KOMMA, einheitNorm, einheitWeichtAb, mengeFehler, mengeMitKomma } from '@/lib/einheit';
 
 // Testbericht 30.09.2026, M27 — Mengen je Einheit.
 describe('mengeFehler', () => {
@@ -47,5 +47,38 @@ describe('dieselbe Liste in der Datenbank', () => {
     const block = /lower\(btrim\(coalesce\(p_einheit, ''\)\)\) in \(([^)]*)\)/.exec(sql)?.[1] ?? '';
     const inSql = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
     expect(inSql).toEqual([...EINHEITEN_MIT_KOMMA].sort());
+  });
+});
+
+/*
+  M-4 (Durchsicht 23.11.2026, Paket 6): die Einkaufsliste muss VOR dem
+  Buchen wissen, ob die Einheit eines Postens von der seines Artikels
+  abweicht — die Datenbank prüft es danach mit `app.einheit_norm`.
+  Gegenprobe: ohne `einheitNorm` gibt es die Funktion nicht (rot).
+*/
+describe('einheitNorm wie app.einheit_norm', () => {
+  it('dieselbe Zuordnung wie die Datenbank', () => {
+    const sql = readFileSync(
+      resolve(__dirname, '../../supabase/migrations/20261001300000_einheiten_einheitlich.sql'),
+      'utf8',
+    );
+    const rumpf = /function app\.einheit_norm[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(sql)?.[1] ?? '';
+    const paare = [...rumpf.matchAll(/when '([^']+)' then '([^']+)'/g)].map((m) => [m[1], m[2]] as const);
+    expect(paare.length).toBeGreaterThan(30);
+    for (const [roh, form] of paare) expect([roh, einheitNorm(roh)]).toEqual([roh, form]);
+  });
+
+  it('leer bleibt leer, Unbekanntes bleibt, wie es ist', () => {
+    expect(einheitNorm('  ')).toBeNull();
+    expect(einheitNorm(null)).toBeNull();
+    expect(einheitNorm(' Karton ')).toBe('Karton');
+    expect(einheitNorm('STK')).toBe('Stk');
+  });
+
+  it('weicht ab: nur mit Einheit auf beiden Seiten', () => {
+    expect(einheitWeichtAb('Pkg', 'Stk')).toBe(true);
+    expect(einheitWeichtAb('stk', 'Stk')).toBe(false);
+    expect(einheitWeichtAb('', 'Stk')).toBe(false);
+    expect(einheitWeichtAb('Pkg', null)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import type { AppUser, Company } from '@/types';
 
@@ -36,13 +36,31 @@ vi.mock('@/lib/db/pg/ohneEmpfang', () => ({
   offeneVormerkungen: (uid?: string) => offeneVormerkungen(uid),
 }));
 
+/*
+  P-1 (Durchsicht 23.11.2026): nicht angekommene Scheine samt Unterschriften
+  bleiben nach dem Abmelden auf dem Gerät — dieselbe Nachfrage wie fürs Fach.
+*/
+const gesichertAnzahl = vi.fn<(a0: string) => Promise<number>>(async () => 0);
+vi.mock('@/lib/scheinSicherung', () => ({
+  gesichertAnzahl: (uid: string) => gesichertAnzahl(uid),
+  // K-6: die Erinnerung der Hülle — hier ohne Fälle.
+  aufraeumenUndErinnern: async () => ({ erinnern: [], entfernt: [] }),
+  ERINNERN_AB_TAGEN: 7,
+  HOECHSTENS_TAGE: 30,
+}));
+
 const { default: Layout } = await import('@/app/Layout');
+
+function Ort() {
+  return <p data-testid="ort">{useLocation().pathname}</p>;
+}
 
 function zeige() {
   return render(
     <MemoryRouter>
       <Layout>
         <p>Inhalt</p>
+        <Routes><Route path="*" element={<Ort />} /></Routes>
       </Layout>
     </MemoryRouter>,
   );
@@ -55,6 +73,7 @@ function seitenleiste() {
 beforeEach(() => {
   signOut.mockClear();
   offeneVormerkungen.mockReset().mockResolvedValue(0);
+  gesichertAnzahl.mockReset().mockResolvedValue(0);
 });
 
 describe('Abmelden mit ungesendeten Buchungen', () => {
@@ -87,5 +106,64 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trotzdem abmelden' }),
     );
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+});
+
+/*
+  GEGENPROBE (gesehen): ohne `gesichertAnzahl` in `Layout.abmelden` meldet
+  der Knopf sofort ab — der erste Fall unten ist dann rot.
+*/
+describe('Abmelden mit nicht angekommenen Scheinen (P-1)', () => {
+  it('fragt nach, solange ein gesicherter Schein dieses Kontos auf dem Gerät liegt', async () => {
+    gesichertAnzahl.mockResolvedValue(1);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Ein Handwerksschein, den der Server nicht angenommen hat, liegt samt Unterschriften auf diesem Gerät');
+    expect(dialog).not.toHaveTextContent('ungesendet');
+    expect(signOut).not.toHaveBeenCalled();
+    expect(gesichertAnzahl).toHaveBeenCalledWith('m1');
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Trotzdem abmelden' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it('nennt beides, wenn auch Vorgänge im Fach liegen', async () => {
+    offeneVormerkungen.mockResolvedValue(1);
+    gesichertAnzahl.mockResolvedValue(2);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Ein Vorgang liegt noch ungesendet');
+    expect(dialog).toHaveTextContent('2 Handwerksscheine, die der Server nicht angenommen hat, liegen');
+  });
+});
+
+/*
+  K-6 (29.11.2026): der sichere Weg zuerst — „Zuerst als PDF ausgeben“ führt
+  zu „Nicht angekommen“, statt abzumelden. GEGENPROBE (gesehen): ohne den
+  Knopf im Dialog von `Layout` ist der erste Fall rot.
+*/
+describe('Abmelden: zuerst als PDF ausgeben (K-6)', () => {
+  it('liegt ein gesicherter Schein auf dem Gerät, führt der Knopf zu den Scheinen und meldet nicht ab', async () => {
+    gesichertAnzahl.mockResolvedValue(1);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Zuerst als PDF ausgeben' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('ort')).toHaveTextContent('/worksheets');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: liegen nur Vorgänge im Fach, gibt es den Knopf nicht', async () => {
+    offeneVormerkungen.mockResolvedValue(1);
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Zuerst als PDF ausgeben' })).toBeNull();
   });
 });

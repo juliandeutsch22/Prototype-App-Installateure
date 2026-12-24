@@ -75,3 +75,31 @@ describe('Die Angebote eines Kunden', () => {
     });
   });
 });
+
+/*
+  DURCHSICHT 23.11.2026, A-4: Pauschalrechnung und Akte lasen höchstens 20
+  Angebote je Baustelle — die mit der kleinsten Kennung. Die Rechnung holt
+  die angenommenen jetzt VOLLSTÄNDIG (keine Grenze, `abfragen` blättert
+  selbst), die Liste der Akte die jüngsten zuerst. Gegenprobe: mit `grenze`
+  in `listAngenommeneFuerProjekt` bzw. ohne `sortiere` in
+  `listQuotesForProject` ist die jeweilige Prüfung rot.
+*/
+describe('Die Angebote einer Baustelle (A-4)', () => {
+  it('die angenommenen: nur „Angenommen“, ohne Grenze', async () => {
+    await angebote.listAngenommeneFuerProjekt('perl', ID);
+    const abfrage = abfragen.mock.calls.find(([t]) => t === 'quotes')?.[2];
+    expect(abfrage?.wo).toEqual([
+      { art: 'gleich', feld: 'projectId', wert: ID },
+      { art: 'gleich', feld: 'status', wert: 'Angenommen' },
+    ]);
+    expect(abfrage).not.toHaveProperty('grenze');
+  });
+
+  it('die Liste der Akte: die jüngsten zuerst, mit der Obergrenze', async () => {
+    await angebote.listQuotesForProject('perl', ID);
+    expect(abfragen.mock.calls.find(([t]) => t === 'quotes')?.[2]).toMatchObject({
+      sortiere: { feld: 'createdAt', absteigend: true },
+      grenze: angebote.ANGEBOTE_JE_BAUSTELLE,
+    });
+  });
+});

@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { darfNeuLaden, istNachladeFehler } from '@/lib/nachladen';
+import { darfNeuLaden, istNachladeFehler, nachladefehlerHeilen } from '@/lib/nachladen';
 import { huelleErneuernUndNeuLaden } from '@/lib/sw';
 import { FASSUNG } from '@/lib/fassung';
 import { fehlerErfassen } from '@/lib/fehlerprotokoll';
@@ -83,6 +83,11 @@ export default class ErrorBoundary extends Component<Props, State> {
      * die es auf dem Server noch gibt.
      */
     if (!istNachladeFehler(error)) return;
+    // Wird die Seite gerade verlassen, ist es der Abbruch durch den Browser (lib/nachladen.ts).
+    nachladefehlerHeilen(() => this.nachladefehlerBehandeln());
+  }
+
+  private nachladefehlerBehandeln() {
     if (darfNeuLaden()) {
       /*
         ERST DIE HUELLE ERNEUERN, DANN LADEN. Ein sofortiges Neuladen holte

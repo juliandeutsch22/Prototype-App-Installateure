@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error — reines ESM-Skript ohne Typen
-import { inventar } from '../../scripts/funktionsinventar.mjs';
+import { inventar, entdoppelt, fehlendJeDatei } from '../../scripts/funktionsinventar.mjs';
 
 /*
   KEINE FUNKTION GEHT VERLOREN (V10, 13.11.2026).
@@ -45,5 +45,85 @@ describe('Funktionsinventar V10', () => {
   it('Gegenprobe: eine fehlende Bedienstelle fiele auf', () => {
     const erfunden: Eintrag = { datei: 'x', art: 'knopf', text: 'Diesen Knopf gibt es nicht' };
     expect(jetzt.has(kern(erfunden))).toBe(false);
+  });
+});
+
+/*
+  JE DATEI GEZÄHLT (Durchsicht 23.11.2026, Plan Regel 3, Paket 8 Schritt 5).
+
+  Die Prüfung oben vergleicht ohne Datei und ohne Zahl: „Speichern“ steht 16-mal
+  im Quelltext, fällt einer weg, bleibt sie grün. Hier zählt der Vergleich je
+  Datei, wie oft ein Schlüssel vorkommt — gegen die rohe Liste
+  (`docs/ui-umbau/funktionsinventar-vorher.json`, Stand 43bf1df mit E100,
+  2.338 Bedienstellen). Sinkt eine Zahl, braucht es einen Eintrag mit Grund in
+  `docs/ui-umbau/v10-entfernt.json` — mit `"seit": "2026-11-29"`, dem Tag
+  dieser Vorher-Datei: die Einträge der V10 davor gelten nur für die Prüfung oben.
+*/
+type EntferntSeit = Entfernt & { seit?: string };
+const VORHER_ROH: Eintrag[] = JSON.parse(readFileSync('docs/ui-umbau/funktionsinventar-vorher.json', 'utf8'));
+const SEIT = '2026-11-29';
+const JE_DATEI_BEGRUENDET = (ENTFERNT as EntferntSeit[]).filter((e) => e.seit === SEIT);
+
+describe('Funktionsinventar je Datei (Regel 3)', () => {
+  const jetzt = inventar() as Eintrag[];
+  // Die Gegenproben zählen gegen den heutigen Stand — so bleiben sie aussagekräftig, auch wenn die Hauptprüfung schon rot ist.
+  const basis = fehlendJeDatei(VORHER_ROH, jetzt, JE_DATEI_BEGRUENDET).length;
+  const zeile = (e: { datei: string; art: string; text: string; ziel?: string; vorher: number; jetzt: number }) =>
+    `${e.datei}: ${e.art} „${e.text}“${e.ziel ? ` → ${e.ziel}` : ''} (vorher ${e.vorher}, jetzt ${e.jetzt})`;
+
+  it('die Vorher-Datei ist die rohe Liste — mit den Doppelten je Datei', () => {
+    expect(VORHER_ROH.length).toBeGreaterThan(2000);
+    expect(entdoppelt(VORHER_ROH).length).toBeLessThan(VORHER_ROH.length);
+  });
+
+  it('keine Bedienstelle ist je Datei seltener geworden, ohne dass ein Grund dasteht', () => {
+    expect(fehlendJeDatei(VORHER_ROH, jetzt, JE_DATEI_BEGRUENDET).map(zeile)).toEqual([]);
+  });
+
+  it('jede Begründung je Datei nennt eine Bedienstelle der Vorher-Datei und einen Grund', () => {
+    const schl = (e: Eintrag) => `${e.datei}|${e.art}|${e.text}|${e.ziel ?? ''}`;
+    const da = new Set(VORHER_ROH.map(schl));
+    expect(JE_DATEI_BEGRUENDET.filter((e) => !da.has(schl(e)) || !e.grund || e.grund.trim().length < 15)).toEqual([]);
+  });
+
+  /*
+    Gegenprobe 1 (Plan, Paket 8): einer der „Speichern“-Knöpfe fehlt → rot, die Prüfung ohne Datei bleibt grün.
+    Der Plan zählt 16 — das ist die Vorher-Datei der V10; heute stehen roh 11 im Quelltext (E100).
+  */
+  it('Gegenprobe: fehlt einer der „Speichern“-Knöpfe, fällt es auf', () => {
+    const speichern = jetzt.filter((e) => e.art === 'knopf' && e.text === 'Speichern');
+    expect(speichern.length).toBeGreaterThanOrEqual(10);
+    const ohneEinen = jetzt.filter((e) => e !== speichern[0]);
+    const fehlt = fehlendJeDatei(VORHER_ROH, ohneEinen, JE_DATEI_BEGRUENDET);
+    expect(fehlt).toHaveLength(basis + 1);
+    expect(fehlt).toContainEqual(expect.objectContaining({ datei: speichern[0].datei, art: 'knopf', text: 'Speichern' }));
+    // Die bisherige Prüfung (ohne Datei, ohne Zahl) sähe das nicht.
+    const kernJetzt = new Set(ohneEinen.map((e) => `${e.art}|${e.text}|${e.ziel ?? ''}`));
+    expect(kernJetzt.has('knopf|Speichern|')).toBe(true);
+  });
+
+  /* Gegenprobe 2 (Bericht 13, Auflage 9): einer von zwei gleichen Einträgen derselben Datei fehlt → rot; mit der entdoppelten Liste grün. */
+  it('Gegenprobe: fehlt einer von zwei gleichen Einträgen derselben Datei, fällt es auf — mit der entdoppelten Liste nicht', () => {
+    const zaehler = new Map<string, Eintrag[]>();
+    for (const e of jetzt) {
+      const k = `${e.datei}|${e.art}|${e.text}|${e.ziel ?? ''}`;
+      zaehler.set(k, [...(zaehler.get(k) ?? []), e]);
+    }
+    const paar = [...zaehler.values()].find((xs) => xs.length === 2 && xs[0].art === 'knopf')!;
+    expect(paar).toBeDefined();
+    const ohneEinen = jetzt.filter((e) => e !== paar[1]);
+    expect(fehlendJeDatei(VORHER_ROH, ohneEinen, JE_DATEI_BEGRUENDET)).toHaveLength(basis + 1);
+    expect(fehlendJeDatei(entdoppelt(VORHER_ROH), entdoppelt(ohneEinen), JE_DATEI_BEGRUENDET))
+      .toHaveLength(fehlendJeDatei(entdoppelt(VORHER_ROH), entdoppelt(jetzt), JE_DATEI_BEGRUENDET).length);
+  });
+
+  it('Gegenprobe: ein begründeter Eintrag mit „seit“ deckt genau eine fehlende Bedienstelle', () => {
+    const speichern = jetzt.filter((e) => e.art === 'knopf' && e.text === 'Speichern');
+    const ohneEinen = jetzt.filter((e) => e !== speichern[0]);
+    const grund = { ...speichern[0], grund: 'Probe: der Knopf wandert in den Fuß des Fensters', seit: SEIT };
+    expect(fehlendJeDatei(VORHER_ROH, ohneEinen, [...JE_DATEI_BEGRUENDET, grund])).toHaveLength(basis);
+    // Ohne „seit“ zählt er nicht: die Einträge der V10 gelten nur für die Prüfung ohne Datei.
+    const ohneSeit = { ...grund, seit: undefined };
+    expect(fehlendJeDatei(VORHER_ROH, ohneEinen, [...JE_DATEI_BEGRUENDET, ohneSeit].filter((e) => e.seit === SEIT))).toHaveLength(basis + 1);
   });
 });

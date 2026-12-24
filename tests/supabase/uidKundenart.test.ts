@@ -5,13 +5,11 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
-import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const BETRIEB = 'm10-uid';
-const JAHR = new Date().getFullYear();
 let chefin: Konto;
-let lfd = 5000;
 
 beforeAll(async () => {
   await betriebAnlegen(BETRIEB);
@@ -106,9 +104,8 @@ describe('Betrieb', () => {
 
 describe('Rechnungen', () => {
   function anlegen(customerVatId: string): Promise<string> {
-    lfd += 1;
-    return rechnungen.createInvoice(BETRIEB, {
-      invoiceNumber: `RE-${JAHR}-${lfd}`,
+    // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+    return rechnungAnlegen(BETRIEB, {
       projectNumber: 'B-310',
       customerName: 'Baumeister Gruber',
       address: 'Hauptplatz 1, 8200 Gleisdorf',
@@ -117,7 +114,8 @@ describe('Rechnungen', () => {
       totalNetto: 1000,
       totalVat: 200,
       totalBrutto: 1200,
-      vatRate: 20,
+      // Der Satz als Anteil, wie die App ihn schickt — 20 hieße 2.000 % (G-16 rechnet nach).
+      vatRate: 0.2,
       paymentStatus: 'Offen',
       customerVatId,
       positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 1000, netto: 1000 }],

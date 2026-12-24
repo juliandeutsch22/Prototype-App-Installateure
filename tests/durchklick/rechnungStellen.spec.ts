@@ -33,6 +33,16 @@ test.beforeEach(async () => {
   */
   await admin.from('material_orders').delete().eq('company_id', BETRIEB).eq('project_number', BAUSTELLE.nummer);
   await admin.from('einsatz_material').delete().eq('company_id', BETRIEB).eq('project_number', BAUSTELLE.nummer);
+  /*
+    AUCH DIE SCHEINE FREMDER WEGE (29.11.2026). Seit die Geldwege auch in
+    Safari laufen (L-11), laufen sie im selben Durchgang NACH den Wegen des
+    Monteurs — `scheinUnterschreiben` lässt einen unterschriebenen Schein von
+    heute auf dieser Baustelle, und der stand in der Vorschau („Leistung bis“
+    heute statt 15.09.). Nachgestellt mit webkit-telefon vor webkit-buero.
+  */
+  const { error: scheineWeg } = await admin.from('work_sheets').delete()
+    .eq('company_id', BETRIEB).eq('project_number', BAUSTELLE.nummer);
+  if (scheineWeg) throw new Error(scheineWeg.message);
 
   const { data: leute } = await admin
     .from('users').select('id').eq('email', MONTEUR.email).single();

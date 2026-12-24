@@ -31,9 +31,10 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   aenderungsjournal: { am: 'zeitpunkt' },
   angebot_links: {
     abgelehnt_am: 'zeitpunkt', anfragen_fenster_ab: 'zeitpunkt', angenommen_am: 'zeitpunkt', erzeugt_am: 'zeitpunkt',
-    gemeldet_am: 'zeitpunkt', gesehen_am: 'zeitpunkt',
+    gemeldet_am: 'zeitpunkt', gesehen_am: 'zeitpunkt', vertrag_widerrufen_am: 'zeitpunkt', widerruf_gemeldet_am: 'zeitpunkt',
     widerrufen_am: 'zeitpunkt', zuerst_geoeffnet_am: 'zeitpunkt', zuletzt_geoeffnet_am: 'zeitpunkt',
   },
+  annahme_agb_dateien: { angelegt_am: 'zeitpunkt' },
   assignments: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt', zeit_von: 'uhrzeit', zeit_bis: 'uhrzeit' },
   auftragseingaenge: {
     abgelehnt_am: 'zeitpunkt', bearbeitet_am: 'zeitpunkt', created_at: 'zeitpunkt', eingegangen_am: 'zeitpunkt',
@@ -136,6 +137,12 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   rabattsaetze: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt' },
   rechnungsversuche_ohne_beleg: { geklaert_am: 'zeitpunkt' },
   rechtstexte: { geaendert_am: 'zeitpunkt', veroeffentlicht_am: 'zeitpunkt' },
+  /*
+    K-6: das Klärfach nicht angekommener Scheine. `scheinKlaerfach.ts` liest
+    die Zeilen selbst (Zeitpunkt als Text, `Date.parse`); eingetragen ist die
+    Tabelle trotzdem, damit ein späterer Weg über `zeileAlsObjekt` stimmt.
+  */
+  schein_klaerfaelle: { aktualisiert_am: 'zeitpunkt', erledigt_am: 'zeitpunkt', erster_versuch: 'zeitpunkt', gemeldet_am: 'zeitpunkt' },
   // M3 (Welle 2): wann über den Verbrauch am Schein entschieden wurde.
   schein_verbrauch: { entschieden_am: 'zeitpunkt' },
   // E68: die eigene Einrichtung der Startseite.

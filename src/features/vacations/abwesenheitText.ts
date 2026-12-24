@@ -11,6 +11,30 @@ export function fmtTag(iso: string): string {
   });
 }
 
+/** Ein ISO-Tag n Tage verschoben (Mittag in UTC — kein Sprung an der Zeitumstellung). */
+function tagVerschoben(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * DAS ENDE EINER EIGENEN KRANKMELDUNG (Durchsicht 23.11.2026, Z-4): selbst
+ * ändern darf die Person nur Tage ab „heute − 14“ — dieselbe Grenze wie die
+ * Datenbank (`krank_rueckwirkend_pruefen`). `grenze` ist der früheste Tag,
+ * `fruehestesEnde` das früheste Ende, auf das sie kürzen kann (der Tag davor),
+ * `zuAlt` eine Meldung, deren Ende sie gar nicht mehr selbst ändern kann.
+ */
+export function eigenesEnde(heute: string, k: { von: string; bis: string }): { grenze: string; fruehestesEnde: string; zuAlt: boolean } {
+  const grenze = tagVerschoben(heute, -14);
+  const vortag = tagVerschoben(grenze, -1);
+  return {
+    grenze,
+    fruehestesEnde: k.von > vortag ? k.von : vortag,
+    zuAlt: tagVerschoben(k.bis, 1) < grenze,
+  };
+}
+
 export function zeitraumText(von: string, bis: string): string {
   return von === bis ? fmtTag(von) : `${fmtTag(von)} – ${fmtTag(bis)}`;
 }

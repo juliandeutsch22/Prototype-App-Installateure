@@ -79,6 +79,10 @@ describe('Der Pfad im Zielspeicher', () => {
     expect(spaet).toBe('ausleitung/perl/2026-09-15/091452.jsonl');
   });
 
+  it('Tag und Uhrzeit stehen beide in UTC — nie Wiener Tag mit UTC-Uhr', () => {
+    expect(zielPfad('perl', new Date('2026-12-23T23:30:00Z'))).toBe('ausleitung/perl/2026-12-23/233000.jsonl');
+  });
+
   it('hält die Betriebe auseinander', () => {
     const t = new Date(Date.UTC(2026, 8, 15, 2, 30, 0));
     expect(zielPfad('perl', t)).not.toBe(zielPfad('mustermann', t));

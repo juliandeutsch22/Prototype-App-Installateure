@@ -3,6 +3,7 @@ import type { WithId } from '@/lib/db/core';
 import { fmtMenge } from '@/lib/belegLayout';
 import { todayStr } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
+import { einheitNorm, einheitWeichtAb } from '@/lib/einheit';
 
 /**
  * Die Einkaufsliste — was nicht im Lager liegt, gesammelt je Grosshändler.
@@ -68,6 +69,14 @@ export interface Unterwegs {
   bestelltAm?: number | null;
   /** Erwarteter Liefertermin ('YYYY-MM-DD'), falls eingetragen. */
   liefertermin?: string | null;
+  /**
+   * Nur beim eigenen Posten, dessen Einheit von der seines Artikels abweicht
+   * (M-4: ein Altposten „2 Pkg“ am Artikel in Stk; N-M-1: ein freier Posten
+   * mit dem Namen eines Artikels): die Einheit des Artikels. „Geliefert“
+   * fragt dann die Menge in dieser Einheit — die Zahl des Postens ist keine
+   * Menge des Artikels.
+   */
+  artikelEinheit?: string;
 }
 
 /** Was je Grosshändler auf der Liste steht. */
@@ -79,18 +88,36 @@ export interface EinkaufsGruppe {
   unterwegs: Unterwegs[];
 }
 
-/** Gehört diese Anforderung auf die Einkaufsliste? */
+/**
+ * Gehört diese Anforderung auf die Einkaufsliste?
+ *
+ * Eine verbuchte Zeile nicht (M-14): sie ist abgeholt, der Bestand schon
+ * abgezogen. Wer sie zurücksetzte und auf die Liste schickte, bestellte
+ * doppelt, und „Geliefert“ wie „Stornieren“ überspringen sie — sie hinge
+ * unter „Bestellt — noch nicht da“.
+ */
 export function aufEinkaufsliste(o: MaterialOrder): boolean {
   return (
     o.transactionType !== 'return' &&
     o.beschaffung === 'einkauf' &&
     !o.geliefertAm &&
+    !o.processed &&
     o.status !== 'Erledigt'
   );
 }
 
-function schluesselVon(o: { materialId?: string | null; materialName: string }): string {
-  return o.materialId || `name:${o.materialName.trim().toLowerCase()}`;
+/** Der Schlüssel, unter dem `app.katalogeintrag` einen Namen sucht: klein, ohne Rand. */
+export function namensSchluessel(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
+ * Katalogartikel nach Kennung; frei getippte nach Name UND Einheit (M-10):
+ * seit die Einheit einer freien Zeile mit auf die Bestellung geht, würden
+ * „2 Rolle Hanf“ und „30 m Hanf“ sonst zu „32 Rolle“ zusammengezählt.
+ */
+function schluesselVon(o: { materialId?: string | null; materialName: string }, einheit?: string | null): string {
+  return o.materialId || `name:${o.materialName.trim().toLowerCase()}|${einheitNorm(einheit) ?? ''}`;
 }
 
 /**
@@ -106,12 +133,17 @@ function schluesselVon(o: { materialId?: string | null; materialName: string }):
  * Artikel ein zweiter Großhändler als „derselbe Artikel“ zugeordnet, führt
  * der ihn unter seiner eigenen Nummer — die des Stammartikels gehört dem
  * ersten. Ohne Eintrag steht wie bisher die Artikelnummer des Stamms.
+ *
+ * `nachNamen`: die Einheit des Artikels zu einem frei getippten Namen
+ * (`namensSchluessel`), wenn genau ein Artikel so heißt — so bucht
+ * „Geliefert“ einen freien Posten (`app.katalogeintrag`, N-M-1).
  */
 export function einkaufsliste(
   anforderungen: WithId<MaterialOrder>[],
   katalog: Map<string, Pick<Material, 'articleNumber' | 'unit'>>,
   posten: WithId<EinkaufPosten>[] = [],
   nummern: ReadonlyMap<string, string> = new Map(),
+  nachNamen: ReadonlyMap<string, Pick<Material, 'unit'>> = new Map(),
 ): EinkaufsGruppe[] {
   const gruppen = new Map<string | null, EinkaufsGruppe>();
   const gruppe = (id: string | null) => {
@@ -128,7 +160,7 @@ export function einkaufsliste(
     o: { materialId?: string | null; materialName: string },
     einheit?: string | null,
   ): EinkaufsZeile => {
-    const schluessel = schluesselVon(o);
+    const schluessel = schluesselVon(o, einheit);
     let z = g.zuBestellen.find((x) => x.schluessel === schluessel);
     if (!z) {
       const k = o.materialId ? katalog.get(o.materialId) : undefined;
@@ -168,6 +200,8 @@ export function einkaufsliste(
         art: 'anforderung',
         bezeichnung: o.materialName,
         menge: Number(o.quantity) || 0,
+        // M-10: wie auf der Bestellung — mit Katalogartikel dessen Einheit, sonst die getippte.
+        einheit: (o.materialId ? katalog.get(o.materialId)?.unit : undefined) || o.einheit || undefined,
         wer: o.userName,
         kommission: o.projectNumber,
         bestelltAm: o.bestelltAm,
@@ -175,7 +209,8 @@ export function einkaufsliste(
       });
       continue;
     }
-    const z = zeile(g, o);
+    // M-10: die Einheit einer frei getippten Anforderung geht mit auf die Bestellung.
+    const z = zeile(g, o, o.einheit);
     dazu(z, o.quantity, o.projectNumber);
     z.anforderungen.push(o.id);
     stornoMerken(z, o);
@@ -185,12 +220,14 @@ export function einkaufsliste(
     if (p.geliefertAm) continue;
     const g = gruppe(p.supplierId ?? null);
     if (p.bestelltAm) {
+      const artikel = p.materialId ? katalog.get(p.materialId) : nachNamen.get(namensSchluessel(p.materialName));
       g.unterwegs.push({
         id: p.id,
         art: 'lager',
         bezeichnung: p.materialName,
         menge: Number(p.menge) || 0,
         einheit: p.einheit ?? undefined,
+        ...(artikel?.unit && einheitWeichtAb(p.einheit, artikel.unit) ? { artikelEinheit: artikel.unit } : {}),
         wer: p.angelegtVonName ?? undefined,
         kommission: LAGER_KOMMISSION,
         notiz: p.notiz ?? undefined,

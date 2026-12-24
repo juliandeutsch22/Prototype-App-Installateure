@@ -143,6 +143,15 @@ export default function AssignmentsView() {
   const [error, setError] = useState<string | null>(null);
   /** Ein Nebenladevorgang ist ausgefallen — der Kalender steht trotzdem. */
   const [nebenFehler, setNebenFehler] = useState<string | null>(null);
+  /*
+    ABWESENHEITEN ODER BETRIEBSURLAUB KAMEN NICHT (P-5, Durchsicht
+    23.11.2026): dann ist „frei“ keine Auskunft. Bisher still eine leere
+    Liste — „Noch nicht eingeteilt“ nannte die Urlauber mit, kein Wort dazu.
+    Wie in der Woche (`abwesenheitUnklar`): Hinweis mit „Erneut versuchen“.
+  */
+  const [urlaubFehlt, setUrlaubFehlt] = useState(false);
+  const [betriebsurlaubFehlt, setBetriebsurlaubFehlt] = useState(false);
+  const [abwesendVersuch, setAbwesendVersuch] = useState(0);
   const [toDelete, setToDelete] = useState<WithId<Assignment> | null>(null);
   /** Die Frage nach der Rüstliste beim Letzten des Paares (P2) — gehört zum offenen Löschen. */
   const [ruestFrage, setRuestFrage] = useState<{ frage: RuestlisteFrage; wahl: 'aufloesen' | 'behalten' | null } | null>(null);
@@ -206,22 +215,35 @@ export default function AssignmentsView() {
     let verworfen = false;
     listAbwesendInRange(von, bis)
       .then((rows) => {
-        if (!verworfen) setUrlaube(rows);
+        if (verworfen) return;
+        setUrlaube(rows);
+        setUrlaubFehlt(false);
       })
       .catch(() => {
-        if (!verworfen) setUrlaube([]);
+        if (verworfen) return;
+        setUrlaube([]);
+        setUrlaubFehlt(true);
       });
     listBetriebsurlaubeImZeitraum(user.companyId, von, bis)
       .then((rows) => {
-        if (!verworfen) setBetriebsurlaube(rows);
+        if (verworfen) return;
+        setBetriebsurlaube(rows);
+        setBetriebsurlaubFehlt(false);
       })
       .catch(() => {
-        if (!verworfen) setBetriebsurlaube([]);
+        if (verworfen) return;
+        setBetriebsurlaube([]);
+        setBetriebsurlaubFehlt(true);
       });
     return () => {
       verworfen = true;
     };
-  }, [user, cursor.year, cursor.month]);
+  }, [user, cursor.year, cursor.month, abwesendVersuch]);
+  const abwesenheitFehler = urlaubFehlt
+    ? 'Die Abwesenheiten'
+    : betriebsurlaubFehlt
+      ? 'Der Betriebsurlaub'
+      : null;
 
   /**
    * DIE WOCHE DES GEWÄHLTEN TAGES, live (L9, Durchsicht 15.11.2026). Live ist
@@ -367,6 +389,7 @@ export default function AssignmentsView() {
         </div>
       </div>
 
+      {abwesenheitFehler && <TeilFehler was={abwesenheitFehler} onRetry={() => setAbwesendVersuch((n) => n + 1)} />}
       {nebenFehler && <TeilFehler was={nebenFehler} />}
       {error && <ErrorState message={error} />}
 
@@ -579,6 +602,8 @@ export default function AssignmentsView() {
                       Noch nicht eingeteilt ({nichtEingeteilt.length}):
                     </strong>{' '}
                     {nichtEingeteilt.map((u) => u.name).join(', ')}
+                    {/* P-5: ohne Abwesenheiten stehen hier auch, die frei haben. */}
+                    {urlaubFehlt && <> — Abwesenheiten nicht geladen, wer frei hat, steht mit darin.</>}
                   </>
                 )}
               </p>
@@ -624,7 +649,8 @@ export default function AssignmentsView() {
               return;
             }
             setToDelete(null);
-            toast.error(`Der Einsatz von ${weg.userName} konnte nicht gelöscht werden.`);
+            // Mit dem Grund (P-5): „konnte nicht“ allein ließ raten, ob es am Netz oder am Recht lag.
+            toast.error(`Der Einsatz von ${weg.userName} konnte nicht gelöscht werden: ${grundAus(e, 'unbekannter Fehler')}`);
           }
         }}
       >

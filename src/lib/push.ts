@@ -1,6 +1,7 @@
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { firebaseApp, istEingerichtet } from '@/lib/firebase';
-import { addPushToken, getPrefs, removePushToken } from '@/lib/db/prefs';
+import { addPushToken, getPrefs, pushAndereGeraeteAbmelden, removePushToken } from '@/lib/db/prefs';
+import { supabaseClient } from '@/lib/supabase';
 
 /**
  * Push-Benachrichtigungen aufs Telefon.
@@ -245,6 +246,28 @@ export async function disablePush(uid: string, ausdruecklich = false): Promise<v
   if (token) await removePushToken(uid, token).catch(() => undefined);
   if (ausdruecklich) await deleteToken(messaging).catch(() => undefined);
   zeichenMerken(uid, null);
+}
+
+/**
+ * NACH DEM PASSWORTWECHSEL: DIE ANDEREN GERÄTE BEKOMMEN KEINE MELDUNGEN MEHR
+ * (S-2, Durchsicht 23.11.2026).
+ *
+ * „Passwort ändern“ und der Rücksetzlink beenden beim Anmeldedienst die
+ * anderen Sitzungen — deren Push-Anmeldungen blieben aber stehen, und ein
+ * verlorenes Telefon zeigte weiter Nachrichten und Einsätze. Behalten wird
+ * nur die Marke DIESES Geräts; danach gleicht `pushAbgleichen` ab, falls die
+ * gemerkte Marke inzwischen veraltet war — dieses Gerät bleibt „bereit“.
+ * Wirft, wenn der Server nicht mitmacht: die Maske sagt es dann.
+ */
+export async function nachPasswortwechsel(): Promise<void> {
+  // Aus der Sitzung, nicht aus der Ansicht: die Maske steht auch vor dem
+  // geladenen Profil (Rücksetzlink, Startpasswort).
+  const { data } = await supabaseClient().auth.getSession();
+  const konto = data.session?.user;
+  if (!konto) return;
+  await pushAndereGeraeteAbmelden(gemerktesZeichen(konto.id));
+  const firma = (konto.app_metadata as { company_id?: unknown } | undefined)?.company_id;
+  if (typeof firma === 'string' && firma) await pushAbgleichen(firma, konto.id).catch(() => undefined);
 }
 
 /** Wie die Probemeldung ausging — in den Worten von „Mein Konto“. */

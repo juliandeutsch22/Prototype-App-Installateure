@@ -110,6 +110,15 @@ describe('Karte „Arbeitstag“', () => {
     zeigeKarte();
     expect(await screen.findByText('Läuft seit 07:00')).toBeInTheDocument();
     expect(screen.getByLabelText('Arbeitszeit 4:17 Stunden')).toHaveTextContent('4:17:32');
+    /*
+      Die Uhr ist ein „timer“. Ihre Ziffern sind für die Vorlesehilfe
+      verborgen (sonst läse sie jede Sekunde mit); an einem schlichten Absatz
+      wurde das aria-label ignoriert — die laufende Zeit war für sie gar nicht
+      da (axe am Durchklick, 30.11.2026, mit axe im Browser nachgestellt).
+      Als „timer“ trägt sie den Namen und sagt als stille Live-Region nicht
+      jede Sekunde an. GEGENPROBE (gesehen): ohne die Rolle rot.
+    */
+    expect(screen.getByRole('timer', { name: 'Arbeitszeit 4:17 Stunden' })).toHaveTextContent('4:17:32');
     expect(screen.queryByRole('button', { name: 'Arbeitstag starten' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Pause beginnen' }));
     await waitFor(() => expect(gesendet).toHaveBeenCalledWith(expect.objectContaining({ p_art: 'pause', p_baustelle: 'B-1' })));

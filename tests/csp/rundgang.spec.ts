@@ -156,7 +156,8 @@ test('die Seite des Annahme-Links ohne Verstoß — mit PDF', async ({ page }) =
     await expect(page.getByRole('heading', { level: 1, name: 'Angebot' })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Als PDF' }).click();
+    // Genau „Als PDF“: seit der rechtssicheren Annahme steht daneben „Rechtstexte als PDF“.
+    await page.getByRole('button', { name: 'Als PDF', exact: true }).click();
     expect((await download).suggestedFilename()).toBe('Angebot_AN-2026-CSP1.pdf');
     await page.waitForLoadState('networkidle');
     expect([...(await verstoesse(page)), ...konsole]).toEqual([]);

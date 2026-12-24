@@ -61,10 +61,22 @@ vi.mock('@/lib/db/projects', () => ({
   listProjectsByNumbers: vi.fn(async () => BAUSTELLEN),
 }));
 /** Abwesenheiten, wie sie der Wochenplan liest (M33). */
-const abwesend: { wert: { userId: string; von: string; bis: string; grund: string | null; zeiten: string | null }[] } = { wert: [] };
+const abwesend: { wert: { userId: string; von: string; bis: string; grund: string | null; zeiten: string | null }[]; fehler: boolean } = { wert: [], fehler: false };
+/** Tage zwischen zwei ISO-Daten — für die Attrappe, die sich wie die Datenbank verhält. */
+const tageZwischen = (von: string, bis: string) => (Date.parse(bis) - Date.parse(von)) / 86_400_000;
+/*
+  DIE ATTRAPPEN VERHALTEN SICH WIE DIE DATENBANK (P-2, Durchsicht 23.11.2026):
+  `wochenplan_abwesend` antwortete über 62 Tage still leer (so stand es bis
+  zur Migration 20261130051000), `meine_abwesenheit` gibt die eigenen
+  Zeilen über den ganzen Zeitraum.
+*/
 vi.mock('@/lib/db/vacations', () => ({
   listOwnVacations: vi.fn(async () => [] as Vacation[]),
-  listAbwesendInRange: vi.fn(async () => abwesend.wert),
+  listAbwesendInRange: vi.fn(async (von: string, bis: string) => (tageZwischen(von, bis) > 62 ? [] : abwesend.wert)),
+  meineAbwesenheit: vi.fn(async () => {
+    if (abwesend.fehler) throw new Error('Failed to fetch');
+    return abwesend.wert.filter((a) => a.userId === 'm1');
+  }),
 }));
 vi.mock('@/lib/db/einsatzMaterial', () => ({
   listEinsatzMaterialForDate: vi.fn(async (_c: string, tag: string) => {
@@ -115,6 +127,7 @@ beforeEach(() => {
   for (const k of Object.keys(listen)) delete listen[k];
   plaene.wert = [];
   abwesend.wert = [];
+  abwesend.fehler = false;
   kommend.wert = null;
   termine.wert = [];
   authWert.company = { id: 'perl', name: 'Perl Installationen' };
@@ -340,6 +353,37 @@ describe('Mein Einsatzplan — Abwesenheit (M33)', () => {
     zeichne();
     expect((await within(await screen.findByText('Nächste Einsätze').then((t) => t.closest('section')!)).findAllByText(/Gemeinde Neudorf|B-002/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/an dem du abwesend bist/)).toBeNull();
+  });
+});
+
+/*
+  P-2 und P-5 (Durchsicht 23.11.2026). GEGENPROBE (gesehen): mit der Abfrage
+  von vorher (`listAbwesendInRange`) bleibt der morgige Einsatz stehen, wenn
+  ein anderer Einsatz 70 Tage voraus liegt — und eine gescheiterte Abfrage
+  sagt nichts.
+*/
+describe('Mein Einsatzplan — die eigene Abwesenheit über den ganzen Zeitraum (P-2, P-5)', () => {
+  const naechsteKarte = () => screen.getByText('Nächste Einsätze').closest('section')!;
+  const IN_70_TAGEN = '2026-11-24';
+
+  it('Einsatz in 70 Tagen, Urlaub morgen: morgen ist ausgeblendet', async () => {
+    kommend.wert = [...EINSAETZE, { id: 'a9', companyId: 'perl', date: IN_70_TAGEN, projectNumber: 'B-001', userId: 'm1', userName: 'Anton' }];
+    abwesend.wert = [{ userId: 'm1', von: MORGEN, bis: MORGEN, grund: 'Urlaub', zeiten: null }];
+    zeichne();
+    expect(await screen.findByText(/liegt an einem Tag, an dem du abwesend bist/)).toBeInTheDocument();
+    expect(within(naechsteKarte()).queryByText(/Gemeinde Neudorf|B-002/)).toBeNull();
+  });
+
+  it('scheitert die Abfrage: die Einsätze bleiben sichtbar, ein Hinweis mit „Erneut versuchen“ sagt es', async () => {
+    abwesend.fehler = true;
+    abwesend.wert = [{ userId: 'm1', von: MORGEN, bis: MORGEN, grund: 'Urlaub', zeiten: null }];
+    zeichne();
+    expect(await screen.findByText(/Abwesenheiten nicht geladen/)).toBeInTheDocument();
+    expect((await within(naechsteKarte()).findAllByText(/Gemeinde Neudorf|B-002/)).length).toBeGreaterThan(0);
+    abwesend.fehler = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText(/liegt an einem Tag, an dem du abwesend bist/)).toBeInTheDocument();
+    expect(screen.queryByText(/Abwesenheiten nicht geladen/)).toBeNull();
   });
 });
 

@@ -59,6 +59,52 @@ beforeEach(() => {
   urlaube = [];
 });
 
+/** Ein Tag relativ zu heute (lokal), als JJJJ-MM-TT. */
+function tagAb(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/*
+  Z-4 (Durchsicht 23.11.2026): die Person selbst ändert das Ende nur für
+  Tage ab „heute − 14“ — wie die Datenbank. GEGENPROBE (gesehen): vorher
+  stand an jeder eigenen Meldung „Ende ändern“, das Feld nur mit `min` des
+  Beginns.
+*/
+describe('Ende ändern an der eigenen Meldung (Z-4)', () => {
+  it('eine Meldung, deren Ende älter als 14 Tage ist, bietet „Ende ändern“ nicht an', () => {
+    const alt = { id: 'k9', companyId: 'perl', userId: 'm1', userName: 'Max Monteur', von: tagAb(-40), bis: tagAb(-35), gemeldetVonUid: 'm1' };
+    zeige(<KrankmeldungListe meldungen={[alt]} mitNamen={false} buero={false} meinName="Max" onGeaendert={() => undefined} />);
+    expect(screen.queryByRole('button', { name: 'Ende ändern' })).toBeNull();
+    expect(screen.getByText('Älter als 14 Tage — das Ende ändert das Büro')).toBeInTheDocument();
+  });
+
+  it('an der laufenden Meldung: früheste Wahl ist der Tag vor der Grenze, der Satz nennt sie', async () => {
+    const laufend = { id: 'k8', companyId: 'perl', userId: 'm1', userName: 'Max Monteur', von: tagAb(-30), bis: tagAb(2), gemeldetVonUid: 'm1' };
+    zeige(
+      <ImFenster>
+        <KrankmeldungListe meldungen={[laufend]} mitNamen={false} buero={false} meinName="Max" onGeaendert={() => undefined} />
+      </ImFenster>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ende ändern' }));
+    expect(screen.getByLabelText('Krank bis')).toHaveAttribute('min', tagAb(-15));
+    expect(screen.getByText(/Selbst ändern geht für Tage ab .* — davor ändert das Büro/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: das Büro ändert ohne Grenze', async () => {
+    const alt = { id: 'k9', companyId: 'perl', userId: 'm1', userName: 'Max Monteur', von: tagAb(-40), bis: tagAb(-35), gemeldetVonUid: 'm1' };
+    zeige(
+      <ImFenster>
+        <KrankmeldungListe meldungen={[alt]} mitNamen buero meinName="Brigitte" onGeaendert={() => undefined} />
+      </ImFenster>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ende ändern' }));
+    expect(screen.getByLabelText('Krank bis')).toHaveAttribute('min', tagAb(-40));
+    expect(screen.queryByText(/davor ändert das Büro/)).toBeNull();
+  });
+});
+
 describe('Krankenstände', () => {
   it('erfasst eine Krankmeldung für jemanden — nur aktive stehen zur Wahl', async () => {
     zeige(<KrankenstaendeReiter companyId="perl" meinName="Brigitte" />);

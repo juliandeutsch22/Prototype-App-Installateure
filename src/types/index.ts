@@ -261,6 +261,11 @@ export interface Company {
    */
   kalenderAboErlaubt?: boolean;
   /**
+   * K-6 (Kanzlei-Recherche 29.11.2026): Kundennamen in der Einsatzplan-Meldung
+   * zeigen. Vorgabe aus — die Meldung steht auf dem gesperrten Bildschirm.
+   */
+  pushKundenname?: boolean;
+  /**
    * Zwei-Faktor-Anmeldung für Administrator, Geschäftsführung und
    * Buchhaltung Pflicht (Runde 3, H1; Buchhaltung seit 11.10.2026).
    * Einschalten nur mit eigenem zweiten Faktor.
@@ -296,6 +301,12 @@ export interface Company {
    * (M03a, E03). Vorgabe 180; schreibt die Spitze.
    */
   katalogVeraltetTage?: number;
+  /**
+   * „Knapp ohne Mindestmenge“ (M-15): ein Lagerartikel ohne Mindestmenge
+   * gilt als knapp, wenn höchstens so viel frei ist. Vorgabe 5; `null` =
+   * aus (dann warnt nur die Mindestmenge). Schreibt die Spitze.
+   */
+  lagerKnappGrenze?: number | null;
   /** Vorschlag für den Grund der Steuerbefreiung auf Rechnungen mit 0 % (A2). */
   steuerbefreiungVorgabe?: string;
   /**
@@ -306,6 +317,15 @@ export interface Company {
   belegMailAntwort?: string | null;
   /** Betreff und Text je Belegart; leer heißt Standardvorlage (`shared/belegMail.ts`). */
   belegMailVorlagen?: import('@shared/belegMail').MailVorlagen | null;
+  /**
+   * Annahme per Link (K-4): die Geschäftsbedingungen des Betriebs als Text
+   * und/oder PDF (SHA-256 in `annahme_agb_dateien`) — kein Mustertext von
+   * Senklot; die Rücktrittsbelehrung als Vorlage mit `{unternehmer}`, leer =
+   * Muster nach Anhang I FAGG. Sie gehen in den Schnappschuss neuer Links.
+   */
+  annahmeAgbText?: string | null;
+  annahmeAgbPdf?: string | null;
+  annahmeBelehrung?: string | null;
   urlaubUebertrag?: 'verjaehrung' | 'stichtag';
   /**
    * Wie der Vorschlag für das angebrochene erste Urlaubsjahr rechnet:
@@ -845,8 +865,16 @@ export interface WorkSheet {
    * noch nicht oben ist, statt es still fallen zu lassen.
    */
   fotos?: WorkSheetFoto[];
-  /** Zeitpunkt des Einfrierens, vom SERVER. */
+  /** Zeitpunkt des Einfrierens, vom SERVER — „beim Betrieb eingegangen am“. */
   unterschriebenAm?: number;
+  /**
+   * K-7 (Kanzlei-Recherche 29.11.2026): die Prüfsumme, die das Gerät beim
+   * Unterschreiben gerechnet hat — gesetzt nur, wenn der Schein unverändert
+   * erneut gesendet wurde (die Datenbank hat sie dabei nachgerechnet).
+   */
+  geraetPruefsumme?: string;
+  /** K-7: der Schein kam erst mit einem erneuten Senden an — wann, erster Versuch, warum abgelehnt. */
+  erneutGesendet?: { am?: string; erster_versuch?: string | null; abgelehnt_wegen?: string | null };
   stornoGrund?: string;
   storniertVonName?: string;
   /** Wer den Entwurf aufgegeben hat — ohne Grund: er war nie beim Kunden. */
@@ -2530,6 +2558,9 @@ export interface Mahnung {
   angelegtAm?: number;
 }
 
+/** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */
+export type Zahlungsweg = 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges';
+
 export interface Zahlungseingang {
   id: string;
   companyId: string;
@@ -2553,6 +2584,13 @@ export interface Zahlungseingang {
    * der anderen, verbunden über `umbuchung`. Kein Geld hat sich bewegt.
    */
   art: 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges' | 'Skonto' | 'Mahnkosten' | 'Umbuchung';
+  /**
+   * Nur bei „Mahnkosten“ (seit 30.11.2026, Durchsicht G-4): wie das Geld
+   * gekommen ist. Die Art ist dort schon „Mahnkosten“; ohne dieses Feld ginge
+   * bar mitbezahlte Mahnspesen im Zahlungsstapel auf die Bank. Fehlt es
+   * (Altbestand, Kontoauszug), gilt Überweisung.
+   */
+  geldweg?: Zahlungsweg | null;
   /** Die gemeinsame Kennung beider Hälften einer Umbuchung (V7). */
   umbuchung?: string | null;
   /** Freitext: „Skonto gezogen", „Teilzahlung laut Vereinbarung". */

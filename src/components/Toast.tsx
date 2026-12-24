@@ -20,7 +20,8 @@ interface Toast {
 interface ToastApi {
   success: (message: string, aktion?: MeldungAktion) => void;
   error: (message: string) => void;
-  wichtig: (message: string) => void;
+  /** Bleibt bis „Gelesen“; höchstens eine Aktion daneben (S-5: „Erneut anfordern“). */
+  wichtig: (message: string, aktion?: MeldungAktion) => void;
   info: (message: string, aktion?: MeldungAktion) => void;
 }
 
@@ -43,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const api = useRef<ToastApi>({
     success: (m, a) => push('success', m, a),
     error: (m) => push('error', m),
-    wichtig: (m) => push('error', m, undefined, true),
+    wichtig: (m, a) => push('error', m, a, true),
     info: (m, a) => push('info', m, a),
   }).current;
 

@@ -1,6 +1,6 @@
 import { test, expect } from './grund';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden, imMenue, keineFehlermeldung } from './helfer';
+import { anmelden, imMenue, keineFehlermeldung, monatMitHeute } from './helfer';
 
 /**
  * TERMINE VON ANFANG BIS ENDE (Plan 10.4):
@@ -127,8 +127,7 @@ test('Termin aus der Woche über das ⋯ des Seitenkopfs — und im Monat aus de
     26.10.), zeigt „Monat“ den Oktober — ohne „heute“. Deshalb ausdrücklich
     der laufende Monat; den Petrol-Kreis gibt es nur, wo man nicht schon dort ist.
   */
-  const dieserMonat = page.getByRole('button', { name: 'Zurück zu diesem Monat' });
-  if (await dieserMonat.count()) await dieserMonat.click();
+  await monatMitHeute(page);
   await page.getByRole('button', { name: /heute, 1 Termin.*alle Einsätze des Tages/ }).click({ timeout: 15_000 });
   // U4: in der Vorschau steht „Termin anlegen“ im ⋯ des Fußes; das Menü darf die Vorschau nicht schließen.
   const vorschau = page.getByRole('dialog');

@@ -152,6 +152,11 @@ export type Melder = (fehler: {
   vorgaenge?: readonly Sendung[];
   /** Liegt das Aufgegebene als Entwurf bereit (`beiVormerkungGesichert`)? */
   gesichert?: boolean;
+  /**
+   * Ließ es sich nicht sichern und bleibt deshalb im Fach (P-1)? Dann ist
+   * nichts verloren; es wird beim nächsten Lauf wieder versucht.
+   */
+  behalten?: boolean;
 }) => void;
 
 let melder: Melder | null = null;
@@ -167,11 +172,24 @@ export function beiVormerkungFehlgeschlagen(cb: Melder | null): void {
  * Bisher räumte das Fach einen abgelehnten Vorgang weg, und die Meldung sagte
  * nur, DASS etwas fehlt — ohne Tag, ohne Grund, die Eingabe war weg. Die
  * Sicherung bekommt vor dem Wegräumen die Vorgänge selbst und legt sie als
- * Entwurf ab (für Zeitbuchungen `lib/zeitEntwuerfe.ts`, angemeldet von der
- * Datenschicht). Sie sagt zurück, ob das gelang — die Meldung richtet sich
- * danach.
+ * Entwurf ab (für Zeitbuchungen `lib/zeitEntwuerfe.ts`, für Handwerksscheine
+ * `lib/scheinSicherung.ts`, angemeldet von der Datenschicht). Sie sagt
+ * zurück, ob das gelang — die Meldung richtet sich danach.
+ *
+ * ERST SICHERN, DANN RÄUMEN (Durchsicht 23.11.2026, P-1). Die Sicherung des
+ * Scheins schreibt in IndexedDB — asynchron, und sie kann am Speicherplatz
+ * scheitern. Deshalb wird gesichert, BEVOR das Fach räumt, und auf das Ende
+ * gewartet. `'behalten'` heißt: die Sicherung ist gescheitert, der Vorgang
+ * bleibt im Fach (sonst ginge er genau dann verloren, wenn das Gerät voll
+ * ist). `endgueltig` ist wahr, wenn der Server abgelehnt hat — nicht bei
+ * einem Fehler auf dem Gerät, nach dem der Vorgang womöglich noch im Fach
+ * liegt.
  */
-export type Sicherung = (vorgaenge: readonly Sendung[], grund: string) => boolean;
+export type Sicherung = (
+  vorgaenge: readonly Sendung[],
+  grund: string,
+  endgueltig: boolean,
+) => boolean | 'behalten' | Promise<boolean | 'behalten'>;
 let sicherung: Sicherung | null = null;
 
 /** Einmal beim Start setzen. `null` meldet ab. */
@@ -179,19 +197,44 @@ export function beiVormerkungGesichert(cb: Sicherung | null): void {
   sicherung = cb;
 }
 
-function melden(zeile: string, tabelle: string, grund: string, vorgaenge: readonly Sendung[] = []): void {
-  let gesichert = false;
+async function sichern(
+  vorgaenge: readonly Sendung[],
+  grund: string,
+  endgueltig: boolean,
+): Promise<boolean | 'behalten'> {
+  if (vorgaenge.length === 0 || !sicherung) return false;
   try {
-    gesichert = vorgaenge.length > 0 && !!sicherung?.(vorgaenge, grund);
+    return await sicherung(vorgaenge, grund, endgueltig);
   } catch {
     // Eine Sicherung, die selbst scheitert, darf die Meldung nicht verhindern.
+    return false;
   }
+}
+
+function meldungRufen(fehler: Parameters<Melder>[0]): void {
   try {
-    melder?.({ zeile, tabelle, grund, vorgaenge, gesichert });
+    melder?.(fehler);
   } catch {
     // Ein Fehler in der Meldung darf den Nachsendelauf nicht mitreissen.
   }
 }
+
+/**
+ * Melden, was auf dem Gerät gescheitert ist (nicht vom Server abgelehnt):
+ * der Vorgang wurde nicht geräumt, gesichert wird nur, was die Sicherung
+ * dann noch annimmt (die Zeitbuchung wie bisher).
+ */
+async function melden(zeile: string, tabelle: string, grund: string, vorgaenge: readonly Sendung[] = []): Promise<void> {
+  const ergebnis = await sichern(vorgaenge, grund, false);
+  meldungRufen({ zeile, tabelle, grund, vorgaenge, gesichert: ergebnis === true });
+}
+
+/**
+ * Wem die Meldung „ließ sich nicht sichern, bleibt im Fach“ schon gesagt
+ * wurde — einmal je Zeile und Sitzung. Der Vorgang wird jede Minute wieder
+ * versucht; die Meldung jede Minute wäre Lärm.
+ */
+const behaltenGemeldet = new Set<string>();
 
 /**
  * Das Ereignis nach jedem Nachsendelauf (E49). Ansichten, die Wartendes
@@ -255,15 +298,29 @@ export async function schreiben(
   // der App keine Buchung mitnehmen. Die Folge bestimmt auch zwischen Tabs die Reihenfolge.
   const folge = await lager.ablegen(v);
   if (istOffline()) return 'queued';
-  return begrenzt(mitSperre(lager, async () => {
+  return begrenzt((maske) => mitSperre(lager, async () => {
     const wartendes = (await lager.alle())
       .filter((x) => !auftrag.uid || gehoert(x, auftrag.uid))
       .sort((a, b) => a.folge - b.folge);
     if (!wartendes.some((x) => x.folge === folge)) return 'queued';
     if (wartendes[0]?.folge !== folge) return 'queued';
     const ergebnis = await sender(v);
-    if (ergebnis.art === 'ok' || ergebnis.art === 'abgelehnt') await lager.entfernen(folge);
-    if (ergebnis.art === 'abgelehnt') throw new Error(ergebnis.grund);
+    if (ergebnis.art === 'abgelehnt') {
+      /*
+        WARTET DIE MASKE NOCH, gehört die Ablehnung ihr: sie hält die Eingabe
+        noch und zeigt den Grund. Hat sie schon „vorgemerkt“ gesagt (nach
+        vier Sekunden), ist niemand mehr da, der die Eingabe hält — dann wie
+        im Nachsendelauf: erst sichern, dann räumen (P-1).
+      */
+      if (maske.wartet) {
+        maske.uebernommen = true;
+        await lager.entfernen(folge);
+        throw new Error(ergebnis.grund);
+      }
+      await aufgeben({ ...v, folge }, lager, ergebnis.grund, new Set());
+      return 'queued';
+    }
+    if (ergebnis.art === 'ok') await lager.entfernen(folge);
     return ergebnis.art === 'ok' ? 'confirmed' : 'queued';
   }), v);
 }
@@ -277,14 +334,25 @@ function mitSperre<T>(lager: Lager, tun: () => Promise<T>): Promise<T> {
   return jetzt;
 }
 
+/** Wartet die Maske noch auf die Antwort — oder hat sie schon „vorgemerkt“ gesagt? */
+interface Maske {
+  wartet: boolean;
+  /** Die Ablehnung geht an die Maske; die Frist darf sie nicht mehr übertönen. */
+  uebernommen: boolean;
+}
+
 /** Die Sperre bleibt bis zur Antwort bestehen, auch wenn die Maske schon weitergeht. */
-function begrenzt(lauf: Promise<WriteOutcome>, v: Sendung): Promise<WriteOutcome> {
+function begrenzt(lauf: (maske: Maske) => Promise<WriteOutcome>, v: Sendung): Promise<WriteOutcome> {
   return new Promise((resolve, reject) => {
-    let wartet = true;
-    const timer = setTimeout(() => { wartet = false; resolve('queued'); }, 4000);
-    lauf.then(resolve, (e: unknown) => {
-      if (wartet) reject(e);
-      else melden(v.zeile, v.tabelle, e instanceof Error ? e.message : String(e), [v]);
+    const maske: Maske = { wartet: true, uebernommen: false };
+    const timer = setTimeout(() => {
+      if (maske.uebernommen) return;
+      maske.wartet = false;
+      resolve('queued');
+    }, 4000);
+    lauf(maske).then(resolve, (e: unknown) => {
+      if (maske.wartet) reject(e);
+      else void melden(v.zeile, v.tabelle, e instanceof Error ? e.message : String(e), [v]);
     }).finally(() => clearTimeout(timer));
   });
 }
@@ -382,11 +450,22 @@ async function aufgeben(
   const betroffen = (await lager.alle())
     .filter((x) => x.zeile === v.zeile && x.tabelle === v.tabelle && x.folge >= v.folge)
     .sort((a, b) => a.folge - b.folge);
+  // Erst sichern, dann räumen (P-1) — siehe `Sicherung`.
+  const gesichert = await sichern(betroffen, grund, true);
+  if (gesichert === 'behalten') {
+    // Nichts geräumt; in diesem Lauf aber auch nicht noch einmal gesendet.
+    for (const x of betroffen) verworfen.add(x.folge);
+    if (!behaltenGemeldet.has(`${v.tabelle}:${v.zeile}`)) {
+      behaltenGemeldet.add(`${v.tabelle}:${v.zeile}`);
+      meldungRufen({ zeile: v.zeile, tabelle: v.tabelle, grund, vorgaenge: betroffen, gesichert: false, behalten: true });
+    }
+    return 0;
+  }
   for (const x of betroffen) {
     await lager.entfernen(x.folge);
     verworfen.add(x.folge);
   }
-  melden(v.zeile, v.tabelle, grund, betroffen);
+  meldungRufen({ zeile: v.zeile, tabelle: v.tabelle, grund, vorgaenge: betroffen, gesichert });
   return betroffen.length;
 }
 

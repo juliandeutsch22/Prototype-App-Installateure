@@ -33,6 +33,11 @@ export function sitzungAnderswoBeendet(): Promise<boolean> {
   return pg.sitzungAnderswoBeendet();
 }
 
+/** Ist die Sitzung anderswo beendet — und warum (S-6)? Siehe `pg.sitzungBeendetGrund`. */
+export function sitzungBeendetGrund(): Promise<'deaktiviert' | 'beendet' | null> {
+  return pg.sitzungBeendetGrund();
+}
+
 export function passwortZuruecksetzen(email: string): Promise<void> {
   return pg.passwortZuruecksetzen(email);
 }

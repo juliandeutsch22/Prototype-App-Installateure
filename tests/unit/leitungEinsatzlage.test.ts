@@ -116,3 +116,29 @@ describe('V1: Eingeteilte fehlen — heute teilweise, morgen überhaupt', () => 
     expect(d.heuteBetrieb?.find((b) => b.projectNumber === 'B-2')?.unbesetzt).toBe(true);
   });
 });
+
+/*
+  P-5 (Durchsicht 23.11.2026): scheitert die Abfrage der Abwesenheiten, hieß
+  es still „niemand fehlt“ — mit Auslastung und ohne „Eingeteilte fehlen“.
+  GEGENPROBE (gesehen): mit dem Stand davor ist `abwesenheitUnklar` nicht
+  gesetzt und die Auslastung 20 % — rot.
+*/
+describe('P-5: ohne geladene Abwesenheiten', () => {
+  it('fehlen „Eingeteilte fehlen“, „Abwesend“ und die Auslastung — und die Daten sagen es', async () => {
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    const d = await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
+    expect(d.abwesenheitUnklar).toBe(true);
+    expect(d.auslastung).toBeNull();
+    expect(d.eingeteiltFehlen).toEqual([]);
+    expect(d.abwesendHeute).toEqual([]);
+    expect(d.heuteBetrieb?.some((b) => b.unbesetzt)).toBe(false);
+  });
+
+  it('bleibt gleich: mit geladenen Abwesenheiten ist nichts „unklar“', async () => {
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    vi.mocked(listAbwesendInRange).mockResolvedValueOnce([]);
+    const d = await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
+    expect(d.abwesenheitUnklar).toBeUndefined();
+  });
+});

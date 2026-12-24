@@ -162,7 +162,7 @@ export default function ArbeitstagKarte({ vorschlag, aufStart = false, handZeit 
           <div className="arbeitstag-fuss">
             <LoeschenKnopf label="Arbeitstag verwerfen …" disabled={z.speichert} onClick={() => setVerwerfen(true)} />
           </div>
-          <p className="arbeitstag-uhr" aria-label={pause ? `Pause ${dauerText(dauer.pauseMs, false)} Stunden` : `Arbeitszeit ${dauerText(dauer.arbeitMs, false)} Stunden`}>
+          <p className="arbeitstag-uhr" role="timer" aria-label={pause ? `Pause ${dauerText(dauer.pauseMs, false)} Stunden` : `Arbeitszeit ${dauerText(dauer.arbeitMs, false)} Stunden`}>
             <UhrText ms={pause ? dauer.pauseMs : dauer.arbeitMs} />
           </p>
           {/*

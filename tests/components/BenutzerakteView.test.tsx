@@ -1306,6 +1306,13 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
     await userEvent.click(await screen.findByRole('button', { name: 'Konto aktivieren' }));
     const dialog = await screen.findByRole('dialog', {});
     expect(dialog).toHaveTextContent(/beginnt neu/);
+    /*
+      Teil von Z-5 (Durchsicht 23.11.2026): der falsche Satz „das alte
+      Zeitkonto bleibt abgeschlossen“ ist weg; der Dialog sagt, dass die
+      Monate davor ohne Soll rechnen. GEGENPROBE (gesehen): vorher rot.
+    */
+    expect(dialog).not.toHaveTextContent(/bleibt abgeschlossen/);
+    expect(dialog).toHaveTextContent(/die Monate bis zum Austritt rechnen danach ohne Soll/);
     const tag = within(dialog).getByLabelText(/Wiedereintritt/);
     await userEvent.clear(tag);
     await userEvent.type(tag, '2026-06-30');

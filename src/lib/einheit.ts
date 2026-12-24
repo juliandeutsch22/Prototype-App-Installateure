@@ -43,3 +43,41 @@ export function mengeFehler(menge: number | null | undefined, einheit: string | 
   }
   return null;
 }
+
+/**
+ * Die übliche Schreibweise einer Einheit — dieselbe Zuordnung wie
+ * `app.einheit_norm` in der Datenbank (ein Test hält beide gleich).
+ * Gebraucht, wo die App vorher sagen muss, was die Datenbank danach prüft
+ * (M-4: weicht die Einheit eines Postens von der seines Artikels ab?).
+ */
+const EINHEIT_FORMEN: Record<string, string> = {
+  stk: 'Stk', 'stk.': 'Stk', stck: 'Stk', 'stck.': 'Stk', st: 'Stk', 'st.': 'Stk', stück: 'Stk', stueck: 'Stk',
+  m: 'm', meter: 'm', mtr: 'm', 'mtr.': 'm',
+  lfm: 'lfm', lm: 'lfm',
+  'm²': 'm²', m2: 'm²', qm: 'm²',
+  'm³': 'm³', m3: 'm³', cbm: 'm³',
+  kg: 'kg',
+  l: 'l', liter: 'l', ltr: 'l', 'ltr.': 'l',
+  pkg: 'Pkg', 'pkg.': 'Pkg', pak: 'Pkg', pack: 'Pkg', packung: 'Pkg', pck: 'Pkg',
+  set: 'Set',
+  rolle: 'Rolle', rl: 'Rolle', 'rl.': 'Rolle',
+  sack: 'Sack',
+  paar: 'Paar', pa: 'Paar',
+};
+
+export function einheitNorm(einheit: string | null | undefined): string | null {
+  const roh = (einheit ?? '').trim();
+  if (!roh) return null;
+  return EINHEIT_FORMEN[roh.toLowerCase()] ?? roh;
+}
+
+/**
+ * Trägt ein Posten eine andere Einheit als sein Artikel? Ohne Einheit auf
+ * einer der beiden Seiten gibt es keine Aussage — wie in der Datenbank
+ * (`app.posten_artikel`).
+ */
+export function einheitWeichtAb(posten: string | null | undefined, artikel: string | null | undefined): boolean {
+  const p = einheitNorm(posten);
+  const a = einheitNorm(artikel);
+  return !!p && !!a && p !== a;
+}

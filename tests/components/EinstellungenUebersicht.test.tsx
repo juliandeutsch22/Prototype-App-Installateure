@@ -114,6 +114,14 @@ describe('Die Suche', () => {
     expect(within(liste).getByRole('link', { name: 'Firmendaten' })).toHaveAttribute('href', '/settings/firma');
   });
 
+  // Durchsicht G-4: das Kassakonto steht im Kontenrahmen — die Suche findet es dort.
+  it('findet den Kontenrahmen über „Kassa“', async () => {
+    zeige();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Einstellung suchen' }), 'kassa');
+    const liste = gruppe('Treffer (1)');
+    expect(within(liste).getByRole('link', { name: 'Kontenrahmen' })).toHaveAttribute('href', '/settings/konten');
+  });
+
   it('sagt, wenn nichts passt', async () => {
     zeige();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Einstellung suchen' }), 'Wasserhahn');

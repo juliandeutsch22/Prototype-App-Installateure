@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
@@ -35,9 +36,8 @@ let lfd = 3000;
 
 /** Eine Rechnung über 1.200 € brutto, angelegt auf dem Weg der App. */
 async function anlegen(extra: Partial<rechnungen.NewInvoice> = {}): Promise<string> {
-  lfd += 1;
-  return rechnungen.createInvoice(BETRIEB, {
-    invoiceNumber: `RE-${JAHR}-${lfd}`,
+  // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+  return rechnungAnlegen(BETRIEB, {
     projectNumber: 'B-400',
     customerName: 'Familie Huber',
     address: 'Hauptstraße 1, 2700 Wiener Neustadt',
@@ -125,7 +125,10 @@ describe('Eine neue Rechnung beginnt offen', () => {
 
 describe('Was auf dem Beleg steht, ist eingefroren', () => {
   it('Fälligkeit, Anschrift, Rabatt, Zwischensumme und Kunde', async () => {
-    const id = await anlegen({ discount: { mode: 'percent', value: 5 }, discountAmount: 50 });
+    // 5 % von 1.000 € — die Summen gehen auf (G-16).
+    const id = await anlegen({
+      discount: { mode: 'percent', value: 5 }, discountAmount: 50, totalNetto: 950, totalVat: 190, totalBrutto: 1140,
+    });
     // Ein echter Kunde — sonst schlüge schon der Fremdschlüssel an.
     const { data: kunde } = await admin.from('customers')
       .insert({ company_id: BETRIEB, name: 'Jemand anderer' }).select('id').single();

@@ -34,6 +34,17 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   await admin.from('invoices').delete().eq('company_id', BETRIEB);
   await admin.from('time_entries').delete().eq('company_id', BETRIEB);
+  /*
+    AUCH DIE SCHEINE DER BAUSTELLE (29.11.2026). Seit dieser Weg auch in
+    Safari läuft (L-11), läuft er im selben Durchgang nach den Wegen des
+    Monteurs; „Positionen zusammenstellen“ nahm deren unterschriebenen Schein
+    von heute mit, und die Rechnung reichte bis heute — ein Schein, den
+    `pdfAblaeufe` danach anlegt, galt dann (zu Recht) als verrechnet.
+    Nachgestellt mit webkit-telefon vor webkit-buero.
+  */
+  const { error: scheineWeg } = await admin.from('work_sheets').delete()
+    .eq('company_id', BETRIEB).eq('project_number', BAUSTELLE.nummer);
+  if (scheineWeg) throw new Error(scheineWeg.message);
   const { data: leute } = await admin.from('users').select('id').eq('email', MONTEUR.email).single();
   const { error } = await admin.from('time_entries').insert({
     id: crypto.randomUUID(), company_id: BETRIEB, user_id: leute!.id, user_name: MONTEUR.name,

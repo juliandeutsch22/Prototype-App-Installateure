@@ -55,6 +55,10 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { FACH_GELEERT, vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
 import { istNetzfehler } from '@/lib/sync/netzfehler';
 import { entwurfMitVorgemerktem } from './vorgemerkt';
+import { gesicherterSchein, gesichertEntfernen, inhaltAus, type GesicherterSchein } from '@/lib/scheinSicherung';
+import { eigenerKlaerfall, klaerfallErledigen } from '@/lib/db/pg/scheinKlaerfach';
+import { geraetePruefsumme } from '@/lib/scheinPruefsumme';
+import type { HashbarerSchein } from '@shared/scheinHash';
 import { datumAT } from '@/lib/datum';
 import { abrechnungText, stundenSindGrundlage } from '@/lib/abrechnung';
 import { useAmHandy } from '@/lib/breiten';
@@ -262,6 +266,15 @@ export default function WorkSheetView() {
    */
   const [entwurfLaedt, setEntwurfLaedt] = useState(!!entwurfId);
   const [entwurfFehler, setEntwurfFehler] = useState<string | null>(null);
+  /*
+    AUS „NICHT ANGEKOMMEN“ WIEDER AUFGENOMMEN (P-1, Durchsicht 23.11.2026):
+    die Sicherung auf dem Gerät, deren Inhalt das Formular trägt. Sie geht
+    erst vom Gerät, wenn der Schein wieder gespeichert ist — im Fach oder auf
+    dem Server (erst sichern, dann räumen).
+  */
+  const [gesichert, setGesichert] = useState<GesicherterSchein | null>(null);
+  /** Der zuletzt geschriebene Inhalt — über ihn rechnet das Unterschreiben die Prüfsumme (K-7). */
+  const zuletztGeschrieben = useRef<Omit<HashbarerSchein, 'unterschriften'> | null>(null);
   /**
    * Die im Entwurf gespeicherten Zeiten — der Rückfall, wenn das Auffrischen
    * scheitert. Ohne ihn stünde der wieder geöffnete Schein ohne Stunden da,
@@ -472,9 +485,26 @@ export default function WorkSheetView() {
         (fehler: unknown) => ({ vomServer: undefined, fehler: fehler ?? new Error('unbekannt') }),
       ),
       scheinWartet(entwurfId).catch(() => undefined),
+      /*
+        K-6: aus „Nicht angekommen“ geöffnet, kann der Stand schon im Klärfach
+        des Betriebs liegen statt auf dem Gerät — dann von dort.
+      */
+      !user
+        ? Promise.resolve(undefined)
+        : gesicherterSchein(user.uid, entwurfId).catch(() => undefined).then((g) => g
+          ?? (suchparameter.get('gesichert') === '1' ? eigenerKlaerfall(user.uid, entwurfId).catch(() => undefined) : undefined)),
     ])
-      .then(([{ vomServer, fehler }, wartend]) => {
+      .then(([{ vomServer: vomServerSelbst, fehler }, wartend, sicherung]) => {
         if (verworfen) return;
+        /*
+          DER GESICHERTE INHALT LIEGT ÜBER DEM SERVER (P-1): er ist das, was
+          der Monteur zuletzt eingegeben hat und was nicht ankam. Was danach
+          noch im Fach wartet, liegt darüber. Die Unterschriften gehen nicht
+          mit — es wird neu unterschrieben.
+        */
+        const gesichertInhalt = sicherung ? inhaltAus(sicherung) : undefined;
+        setGesichert(sicherung ?? null);
+        const vomServer = gesichertInhalt ? entwurfMitVorgemerktem(vomServerSelbst, gesichertInhalt) : vomServerSelbst;
         if (wartend?.unterschrieben) {
           setEntwurfFehler(
             'Dieser Schein ist unterschrieben und wartet auf diesem Gerät auf Verbindung. Er geht von selbst hinaus, sobald wieder Netz da ist.',
@@ -519,7 +549,7 @@ export default function WorkSheetView() {
           wieder schreibt. Kommt die echte Baustelle doch noch, ersetzt die
           Auswahl diesen Stand.
         */
-        if (!vomServer) {
+        if (!vomServerSelbst) {
           setProjekt((bisher) =>
             bisher?.projectNumber === schein.projectNumber
               ? bisher
@@ -583,6 +613,8 @@ export default function WorkSheetView() {
     return () => {
       verworfen = true;
     };
+    // `user` nur für die Sicherung dieses Kontos; er steht beim Öffnen schon fest.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entwurfId]);
 
   useEffect(() => {
@@ -1004,11 +1036,18 @@ export default function WorkSheetView() {
       // Gerätezeit: sie ist der Moment der Unterschrift vor dem Kunden. Die
       // Serverzeit hält `unterschriebenAm` getrennt fest.
       const jetzt = Date.now();
-      await signWorkSheet(
-        id,
-        { name: monteurName.trim() || user.name, bild: monteurBild, geraetZeit: jetzt },
-        { name: kundeName.trim(), bild: kundeBild, geraetZeit: jetzt },
-      );
+      const monteurU = { name: monteurName.trim() || user.name, bild: monteurBild, geraetZeit: jetzt };
+      const kundeU = { name: kundeName.trim(), bild: kundeBild, geraetZeit: jetzt };
+      /*
+        K-7: die Prüfsumme über genau diesen Inhalt samt beiden Unterschriften —
+        damit ein nicht angekommener Schein später unverändert erneut gesendet
+        werden kann (die Datenbank rechnet nach).
+      */
+      const geschrieben = zuletztGeschrieben.current;
+      const pruefsumme = geschrieben
+        ? await geraetePruefsumme({ ...geschrieben, unterschriften: { monteur: monteurU, kunde: kundeU } })
+        : undefined;
+      await signWorkSheet(id, monteurU, kundeU, pruefsumme);
 
       /*
         OHNE NETZ VORGEMERKT (E49): unterschrieben ist er vor Ort, angekommen
@@ -1081,10 +1120,21 @@ export default function WorkSheetView() {
       nicht ein zweites Mal angelegt. Scheitert sie, darf dieser Aufruf es
       selbst versuchen.
     */
+    zuletztGeschrieben.current = inhalt;
     const bestehend =
       scheinIdRef.current ?? (anlageRef.current ? await anlageRef.current.catch(() => null) : null);
     if (bestehend) {
       await updateWorkSheetDraft(bestehend, inhalt);
+      /*
+        WIEDER IM FACH ODER AUF DEM SERVER — erst jetzt geht die Sicherung
+        vom Gerät (P-1). Scheitert das Speichern, bleibt sie, wie sie war.
+      */
+      if (gesichert && gesichert.kennung === bestehend) {
+        // Ein Fall im Klärfach wird abgelegt, nicht gelöscht (K-6).
+        if (gesichert.klaerfallId) await klaerfallErledigen(gesichert.klaerfallId, 'wieder_aufgenommen').catch(() => undefined);
+        else await gesichertEntfernen(gesichert).catch(() => undefined);
+        setGesichert(null);
+      }
       return bestehend;
     }
     const anlage = createWorkSheet(user.companyId, {
@@ -1318,6 +1368,15 @@ export default function WorkSheetView() {
           Schritte nicht, und eine Leiste mit drei toten Zielen wäre schlimmer
           als keine.
         */}
+        {gesichert && (
+          <Hinweiszeile stufe="warn" einzelheiten={<p>
+            Der Server hatte diesen Stand nicht angenommen ({gesichert.grund}). Die Unterschriften galten dem
+            Inhalt von damals; sie gehen nicht mit. Nach dem Speichern verschwindet der Schein aus
+            „Nicht angekommen“.
+          </p>}>
+            <p><strong>Aus „Nicht angekommen“ wieder aufgenommen — bitte neu unterschreiben lassen.</strong></p>
+          </Hinweiszeile>
+        )}
         {(ersatzFuer || ersatzFehler) && (
           <Hinweiszeile stufe={ersatzFehler ? 'warn' : undefined} einzelheiten={ersatzFehler ? undefined : <p>
             Material und Notizen sind übernommen, die Zeiten kommen aus der Zeiterfassung; der Kunde

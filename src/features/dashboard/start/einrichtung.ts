@@ -126,6 +126,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'ruecklass', name: 'Rücklass wird fällig' },
     { key: 'garantie', name: 'Bankgarantie endet' },
     { key: 'verrechnen', name: 'Nicht verrechnet' },
+    { key: 'widerrufe', name: 'Vom Kunden widerrufen' },
     { key: 'luecken', name: 'Personen mit Tagen ohne Buchung' },
     { key: 'basiszins', name: 'Basiszinssatz' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
@@ -147,6 +148,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'wartung', name: 'Fällige Wartungen ohne Baustelle' },
     { key: 'wartung-eingeplant', name: 'Eingeplante Wartungen' },
     { key: 'eil', name: 'Eilanforderungen' },
+    { key: 'widerrufe', name: 'Vom Kunden widerrufen' },
     { key: 'ueber-link', name: 'Über Link angenommen' },
     { key: 'ende', name: 'Ende überschritten' },
     { key: 'ohne-leitung', name: 'Baustellen ohne Projektleiter' },
@@ -157,6 +159,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
   leitung: [
     { key: 'nachricht-meldungen', name: 'Gemeldete Nachrichten' },
     { key: 'nachrichten', name: 'Ungelesene Nachrichten' },
+    { key: 'widerrufe', name: 'Vom Kunden widerrufen' },
     { key: 'ueber-link', name: 'Über Link angenommen' },
     { key: 'eingaenge', name: 'Auftragseingang' },
     { key: 'firma', name: 'Firmendaten für Rechnungen' },

@@ -13,19 +13,27 @@
     - zugängliche Namen und Hinweise (`aria-label`, `title`),
     - Routen und Weiterleitungen (`Route path`, `Navigate to`).
 
-  `node scripts/funktionsinventar.mjs` schreibt den Stand nach
-  `docs/ui-umbau/v10-funktionsinventar.json`. Die Prüfung
-  `tests/unit/funktionsinventar.test.ts` hält fest, dass jeder Eintrag des
-  Stands vor dem Umbau noch vorhanden ist — oder mit Begründung in
+  `node scripts/funktionsinventar.mjs [ziel]` schreibt den Stand als neue
+  Vorher-Datei (ohne Angabe nach `docs/ui-umbau/funktionsinventar-vorher.json`).
+  Die Prüfung `tests/unit/funktionsinventar.test.ts` hält fest, dass jeder
+  Eintrag des Stands vor dem Umbau noch vorhanden ist — oder mit Begründung in
   `docs/ui-umbau/v10-entfernt.json` steht. Gelesen wird nur Statisches;
   dynamische Texte stehen als `{…}`, damit der Eintrag nicht an Daten hängt.
+
+  DIE ROHE LISTE (Durchsicht 23.11.2026, Regel 3, Bericht 13 Auflage 9).
+  Bis dahin entdoppelte `inventar()` selbst je Datei: zwei gleiche Knöpfe in
+  einer Datei waren ein Eintrag, und fiel einer weg, blieb die Prüfung grün.
+  Jetzt steht jede Bedienstelle für sich da; `fehlendJeDatei()` zählt je
+  Datei, wie oft ein Schlüssel vorkommt, und meldet jede gesunkene Zahl.
+  `entdoppelt()` gibt die frühere Form, wo sie noch gebraucht wird.
 */
 import ts from 'typescript';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const WURZEL = process.cwd();
-const ZIEL = process.argv[2] ?? 'docs/ui-umbau/v10-funktionsinventar-vorher.json';
+// Die Vorher-Datei der V10 (13.11.2026) bleibt, wie sie ist — überschrieben wird sie nur, wer sie ausdrücklich nennt.
+const ZIEL = process.argv[2] ?? 'docs/ui-umbau/funktionsinventar-vorher.json';
 
 function dateien(ordner) {
   return readdirSync(ordner).flatMap((n) => {
@@ -113,13 +121,48 @@ function inventar() {
     };
     besuche(sf);
   }
-  const schluessel = (e) => `${e.datei}\u0000${e.art}\u0000${e.text}\u0000${e.ziel ?? ''}`;
+  return eintraege.sort((x, y) => schluessel(x).localeCompare(schluessel(y)));
+}
+
+const schluessel = (e) => `${e.datei}\u0000${e.art}\u0000${e.text}\u0000${e.ziel ?? ''}`;
+/** Ohne Datei — so vergleicht die Prüfung der V10, die einen Wechsel des Bausteins zulässt. */
+const kern = (e) => `${e.art}\u0000${e.text}\u0000${e.ziel ?? ''}`;
+
+/** Die frühere Form: je Datei jeder Schlüssel einmal. */
+function entdoppelt(liste) {
   const einzeln = new Map();
-  for (const e of eintraege) einzeln.set(schluessel(e), e);
+  for (const e of liste) einzeln.set(schluessel(e), e);
   return [...einzeln.values()].sort((x, y) => schluessel(x).localeCompare(schluessel(y)));
 }
 
-export { inventar };
+/**
+ * Was je Datei seltener geworden ist als in `vorher` — abzüglich der
+ * begründeten Einträge in `entfernt` (je Eintrag eine Bedienstelle derselben
+ * Datei). Rückgabe: `{ datei, art, text, ziel?, vorher, jetzt, begruendet }`.
+ */
+function fehlendJeDatei(vorher, jetzt, entfernt = []) {
+  const zaehlen = (liste) => {
+    const m = new Map();
+    for (const e of liste) m.set(schluessel(e), (m.get(schluessel(e)) ?? 0) + 1);
+    return m;
+  };
+  const a = zaehlen(vorher);
+  const b = zaehlen(jetzt);
+  const g = zaehlen(entfernt);
+  const beispiel = new Map(vorher.map((e) => [schluessel(e), e]));
+  const raus = [];
+  for (const [k, n] of a) {
+    const da = b.get(k) ?? 0;
+    const begruendet = g.get(k) ?? 0;
+    if (da + begruendet < n) {
+      const e = beispiel.get(k);
+      raus.push({ datei: e.datei, art: e.art, text: e.text, ...(e.ziel ? { ziel: e.ziel } : {}), vorher: n, jetzt: da, begruendet });
+    }
+  }
+  return raus;
+}
+
+export { inventar, entdoppelt, fehlendJeDatei, kern };
 
 if (process.argv[1] && process.argv[1].endsWith('funktionsinventar.mjs')) {
   const liste = inventar();

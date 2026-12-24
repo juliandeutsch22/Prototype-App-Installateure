@@ -11,7 +11,7 @@ import { listTermineImZeitraum } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
 import TerminListe from '@/features/termine/TerminListe';
 import { betrifftMich } from '@/features/termine/terminText';
-import { listAbwesendInRange, listOwnVacations, type Abwesenheit } from '@/lib/db/vacations';
+import { meineAbwesenheit, listOwnVacations, type Abwesenheit } from '@/lib/db/vacations';
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
@@ -121,6 +121,13 @@ export default function MyScheduleView() {
   const [naechste, setNaechste] = useState<Assignment[]>(() => anfang?.naechste ?? []);
   /** Eigene Abwesenheiten im Zeitraum der nächsten Einsätze — Urlaub, ZA, Krank (M33). */
   const [abwesend, setAbwesend] = useState<Abwesenheit[]>(() => anfang?.abwesend ?? []);
+  /*
+    DIE ABWESENHEITEN KAMEN NICHT (P-5, Durchsicht 23.11.2026): dann ist
+    „nichts ausgeblendet“ keine Auskunft. Die Einsätze bleiben sichtbar (wie
+    bisher); ein Hinweis sagt es, mit „Erneut versuchen“.
+  */
+  const [abwesendUnklar, setAbwesendUnklar] = useState(false);
+  const [abwesendVersuch, setAbwesendVersuch] = useState(0);
 
   /**
    * Die eigenen Urlaubsanträge — beantragte MIT eingeschlossen.
@@ -207,31 +214,42 @@ export default function MyScheduleView() {
   /*
     WER AN DEM TAG GANZTAGS WEG IST, HAT DORT KEINEN „NÄCHSTEN EINSATZ“
     (Testbericht 30.09.2026, M33). Vorher stand der Einsatz trotz
-    Krankmeldung oben in der Liste. Gefragt wird dieselbe Stelle wie im
-    Wochenplan; scheitert sie, bleibt die Liste wie bisher.
+    Krankmeldung oben in der Liste; scheitert die Abfrage, bleibt die Liste
+    wie bisher — mit Hinweis (P-5).
+
+    DIE EIGENE ABWESENHEIT, nicht die des Wochenplans (P-2, Durchsicht
+    23.11.2026): `wochenplan_abwesend` gab ohne „Wochenplan für alle“ nichts
+    und über 62 Tage eine leere Menge — lag ein Einsatz weiter voraus,
+    standen Einsätze an genehmigten Urlaubstagen in der Liste.
+    `meineAbwesenheit` fragt über den ganzen Zeitraum bis zum spätesten
+    Einsatz.
   */
   useEffect(() => {
     if (!user || naechste.length === 0) {
       setAbwesend([]);
+      setAbwesendUnklar(false);
       return;
     }
     const bis = naechste.reduce((m, a) => (a.date > m ? a.date : m), naechste[0].date);
     let weg = false;
     Promise.resolve()
-      .then(() => listAbwesendInRange(todayStr(), bis))
+      .then(() => meineAbwesenheit(todayStr(), bis))
       .then((l) => {
         if (weg) return;
         const meine = l.filter((a) => a.userId === user.uid);
         setAbwesend(meine);
+        setAbwesendUnklar(false);
         merken({ abwesend: meine });
       })
       .catch(() => {
-        if (!weg) setAbwesend([]);
+        if (weg) return;
+        setAbwesend([]);
+        setAbwesendUnklar(true);
       });
     return () => {
       weg = true;
     };
-  }, [user, naechste, merken]);
+  }, [user, naechste, merken, abwesendVersuch]);
   const anstehend = useMemo(
     () => naechste.filter((a) => !user || !ganztagsWeg(abwesend, user.uid, a.date)),
     [naechste, abwesend, user],
@@ -432,6 +450,16 @@ export default function MyScheduleView() {
 
       {nebenFehler && <TeilFehler was={nebenFehler} />}
       {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" onRetry={plaeneNeu} />}
+      {abwesendUnklar && (
+        <Hinweiszeile stufe="warn" role="alert">
+          <p>
+            Abwesenheiten nicht geladen — Einsätze an Tagen, an denen du frei hast, sind deshalb nicht ausgeblendet.{' '}
+            <button onClick={() => setAbwesendVersuch((n) => n + 1)} className="link-hinweis -my-3 inline-flex min-h-touch items-center">
+              Erneut versuchen
+            </button>
+          </p>
+        </Hinweiszeile>
+      )}
 
       {loading || !naechsteGeladen || !urlaubeGeladen || (nummern.length > 0 && projekteFuer !== nummernSchluessel) ? (
         <LoadingState />

@@ -503,10 +503,15 @@ export function textFreistellungEntscheidung(a: AbwesenheitDoc, id: string): Mel
 /**
  * Die Krankmeldung ans Büro. Der Titel sagt nur „Krankmeldung" — keine
  * Anmerkung, nichts, was auf einem fremden Sperrbildschirm mehr verriete.
+ *
+ * `geaendert` (Z-4, Durchsicht 23.11.2026): die Person hat den Zeitraum
+ * einer Meldung selbst geändert. Bisher erfuhr das Büro davon nichts. Der
+ * Titel sagt es, der Rumpf nennt den neuen Zeitraum; dasselbe Kennzeichen
+ * der Meldung — sie ersetzt auf dem Gerät die vorige.
  */
-export function textKrankmeldung(a: AbwesenheitDoc, id: string): Meldung {
+export function textKrankmeldung(a: AbwesenheitDoc, id: string, geaendert = false): Meldung {
   return {
-    title: 'Krankmeldung',
+    title: geaendert ? 'Krankmeldung geändert' : 'Krankmeldung',
     body: `${a.userName ?? 'Ein Mitarbeiter'}: ${zeitraumKurz(a)}`,
     link: '/vacations',
     tag: `krank-${id}`,
@@ -531,7 +536,8 @@ export interface AngebotLinkEntscheidung {
   /** Kennung des Angebots — für den Weg dorthin. */
   angebot: string;
   nummer: string;
-  entscheidung: 'angenommen' | 'abgelehnt';
+  /** `widerrufen`: der Kunde hat über „Vertrag widerrufen“ widerrufen (§ 13a FAGG, K-4). */
+  entscheidung: 'angenommen' | 'abgelehnt' | 'widerrufen';
   /** Der Name, den der Kunde angegeben hat. */
   name?: string;
 }
@@ -540,14 +546,16 @@ export interface AngebotLinkEntscheidung {
  * „Angebot AN-2026-0042 angenommen“ — von wem, über den Link. KEIN Betrag,
  * KEINE Unterschrift, KEIN Grund einer Ablehnung: der Sperrbildschirm ist
  * öffentlich, und keine andere Meldung der App nennt Beträge oder Notizen.
- * Dieselbe Kennung für Annahme und Ablehnung desselben Links.
+ * Dieselbe Kennung für Annahme und Ablehnung desselben Links; ein Widerruf
+ * bekommt eine eigene.
  */
 export function textAngebotLink(e: AngebotLinkEntscheidung, linkId: string): Meldung {
   return {
     title: `Angebot ${e.nummer} ${e.entscheidung}`,
     body: `${e.name?.trim() ? `von ${e.name.trim()} ` : ''}über den Annahme-Link`,
     link: `/quotes/${e.angebot}`,
-    tag: `angebot-link-${linkId}`,
+    // Ein Widerruf ersetzt die Meldung der Annahme nicht still — er ist eine eigene.
+    tag: `angebot-link-${linkId}${e.entscheidung === 'widerrufen' ? '-widerruf' : ''}`,
   };
 }
 
@@ -638,13 +646,19 @@ export interface EinsatzImPlan {
   kunde: string;
   /** 'HH:MM' oder leer: der ganze Tag. */
   von?: string | null;
+  /** K-6: der Ort der Baustelle ohne Straße (`app.ort_aus_adresse`). Ältere Antworten tragen ihn nicht. */
+  ort?: string | null;
 }
 
 /** Ein Termin im Plan der Person (V8): Art, Ort oder Baustelle, Uhrzeit. */
 export interface TerminImPlan {
   art: string;
+  /** Ortsname, sonst Kunde, sonst Baustellennummer — so nur mit Kundennamen gezeigt. */
   wo: string;
   von?: string | null;
+  /** K-6: Baustellennummer und Ort ohne Straße — die Meldung ohne Kundennamen. */
+  nr?: string | null;
+  ort?: string | null;
 }
 
 export interface EinsatzEreignis {
@@ -654,6 +668,12 @@ export interface EinsatzEreignis {
   /** Seit V8 (15.11.2026): die Termine, an denen die Person teilnimmt. Ältere Antworten tragen sie nicht. */
   termine_heute?: TerminImPlan[];
   termine_morgen?: TerminImPlan[];
+  /**
+   * K-6 (29.11.2026): die Einstellung des Betriebs „Kundennamen in
+   * Push-Meldungen zeigen“. Nur `true` zeigt den Namen — fehlt sie (ältere
+   * Datenbank), bleibt er weg: die Voreinstellung schützt.
+   */
+  kundenname?: boolean;
 }
 
 /**
@@ -665,12 +685,25 @@ export interface EinsatzEreignis {
  * SEIT V8 MIT DEN TERMINEN: ein Termin ist für den Monteur ein Planeintrag
  * wie ein Einsatz („Besichtigung 08:00 Huber“). Ein Tag ohne beides heißt
  * „kein Einsatz“ wie bisher.
+ *
+ * SEIT K-6 OHNE KUNDENNAMEN (Kanzlei-Recherche 29.11.2026): die Meldung
+ * steht auf dem gesperrten Bildschirm, für jeden lesbar. Vorgabe ist darum
+ * „07:00 2026-014 in Graz“ — Uhrzeit, Baustellennummer, Ort ohne Straße, wie
+ * die Notfall-Meldung (Grenze 28). Den Namen zeigt sie nur, wenn der Betrieb
+ * „Kundennamen in Push-Meldungen zeigen“ einschaltet (Art. 25 DSGVO:
+ * datenschutzfreundliche Voreinstellung).
  */
 export function textEinsatzplan(e: EinsatzEreignis): Meldung {
+  const mitName = e.kundenname === true;
+  const ortTeil = (ort?: string | null) => (ort ? `in ${ort}` : null);
   const tag = (einsaetze: EinsatzImPlan[], termine: TerminImPlan[] = []) => {
     const teile = [
-      ...einsaetze.map((x) => `${x.von ? `${x.von} ` : ''}${x.kunde || x.nr}`),
-      ...termine.map((t) => [terminArtName(t.art), t.von, t.wo].filter(Boolean).join(' ')),
+      ...einsaetze.map((x) => (mitName
+        ? `${x.von ? `${x.von} ` : ''}${x.kunde || x.nr}`
+        : [x.von, x.nr, ortTeil(x.ort)].filter(Boolean).join(' '))),
+      ...termine.map((t) => (mitName
+        ? [terminArtName(t.art), t.von, t.wo].filter(Boolean).join(' ')
+        : [terminArtName(t.art), t.von, t.nr, ortTeil(t.ort)].filter(Boolean).join(' '))),
     ];
     return teile.length === 0 ? 'kein Einsatz' : teile.join(', ');
   };

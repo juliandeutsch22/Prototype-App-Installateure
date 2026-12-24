@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Client } from 'pg';
 import { admin, API, ANON, betriebAnlegen, konto, buchung, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
+import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { listZahlungen, listZahlungenImZeitraum } from '@/lib/db/pg/zahlungen';
-import { createInvoice } from '@/lib/db/pg/invoices';
 import { supabaseSender } from '@/lib/sync/supabaseSender';
 import { pruefFotosRaeumen } from './pruefdateien';
 
@@ -112,7 +112,8 @@ describe('Atomare Arbeitsketten', () => {
 
 describe('Vollständigkeit und Wiederholung', () => {
   it('liest 2501 Zahlungen im Export und mehr als 100 in der Akte vollständig', async () => {
-    const id = await createInvoice(B, { invoiceNumber: 'RE-2026-8700', projectNumber: 'B-Z', customerName: 'Huber',
+    // Seit N-G-1 über `rechnung_ausstellen` — die Nummer zieht die Datenbank.
+    const id = await rechnungAnlegen(B, { projectNumber: 'B-Z', customerName: 'Huber',
       address: 'Hauptplatz 1, 8200 Gleisdorf', invoiceDate: '2026-04-30', leistungVon: '2026-04-30', leistungBis: '2026-04-30', dueDate: '2026-05-14',
       totalNetto: 10000, totalVat: 2000, totalBrutto: 12000, vatRate: 0.2, paymentStatus: 'Offen',
       positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 10000, netto: 10000 }] });

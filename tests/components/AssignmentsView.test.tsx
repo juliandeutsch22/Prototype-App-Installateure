@@ -973,6 +973,46 @@ describe('Einsätze am Tag — ansehen und bearbeiten', () => {
   });
 });
 
+/*
+  P-5 (Durchsicht 23.11.2026): scheitert die Abfrage der Abwesenheiten,
+  hieß es still „niemand fehlt“ — „Noch nicht eingeteilt“ nannte die
+  Urlauber mit, ohne ein Wort dazu. GEGENPROBE (gesehen): mit dem Stand
+  davor fehlen Hinweis, „Erneut versuchen“ und der Zusatz in der Zeile.
+*/
+describe('Abwesenheiten nicht geladen (P-5)', () => {
+  it('sagt es mit „Erneut versuchen“, und „Noch nicht eingeteilt“ sagt, dass Freie mit darin stehen', async () => {
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    urlaube = [
+      {
+        id: 'v1', companyId: 'perl', userId: 'u2', userName: 'Erna Beispiel',
+        von: '2026-08-30', bis: '2026-09-05', status: 'Genehmigt', tage: 5,
+      } as Vacation & { id: string },
+    ];
+    einsaetze = [
+      {
+        id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042',
+        userId: 'u1', userName: 'Max Mustermann',
+      } as Assignment & { id: string },
+    ];
+    const nutzer = userEvent.setup();
+    zeige();
+    expect(await screen.findByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeInTheDocument();
+    const zeile = await screen.findByText(/Noch nicht eingeteilt/);
+    expect(zeile.parentElement).toHaveTextContent('Abwesenheiten nicht geladen, wer frei hat, steht mit darin');
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(screen.queryByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeNull());
+    // Jetzt ist bekannt, dass Erna frei hat — sie steht nicht mehr in der Zeile.
+    await waitFor(() => expect(screen.queryByText(/Noch nicht eingeteilt/)).toBeNull());
+  });
+
+  it('bleibt gleich: mit geladenen Abwesenheiten kein Hinweis', async () => {
+    zeige();
+    await screen.findByText(/Einsatz planen/);
+    expect(screen.queryByText(/konnte nicht geladen werden/)).toBeNull();
+  });
+});
+
 describe('Einsatz löschen', () => {
   it('sagt es, wenn das Löschen scheitert', async () => {
     einsaetze = [
@@ -988,6 +1028,8 @@ describe('Einsatz löschen', () => {
     const dialog = await screen.findByRole('dialog');
     await nutzer.click(within(dialog).getByRole('button', { name: /löschen/i }));
     expect(await screen.findByText(/konnte nicht gelöscht werden/)).toBeInTheDocument();
+    // P-5: mit dem Grund, nicht nur „konnte nicht“.
+    expect(screen.getByText(/konnte nicht gelöscht werden: Keine Verbindung|konnte nicht gelöscht werden: kein Netz/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

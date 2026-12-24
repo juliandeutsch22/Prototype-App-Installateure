@@ -1,4 +1,5 @@
 import { test, expect } from './grund';
+import { getAustrianHolidayName } from '../../shared/feiertage';
 import { type Page } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR, ARTIKEL } from './aufbau';
 import { anmelden, keineFehlermeldung } from './helfer';
@@ -12,10 +13,23 @@ import { anmelden, keineFehlermeldung } from './helfer';
  */
 
 /** Ein Montag in zwei Wochen — weit genug, dass kein anderer Weg dort plant. */
-function montag(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7) + 7);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(d);
+/*
+  EIN MONTAG IN ZWEI WOCHEN, IN WIENER ZEIT UND KEIN FEIERTAG (30.11.2026).
+  Bis hierher kam der Wochentag aus der Zeitzone des Rechners (UTC) und das
+  Datum aus der Wiener: zwischen 23 und 24 Uhr UTC an einem Sonntag ergab das
+  einen Dienstag — am 29.11.2026 den 8. Dezember, einen Feiertag mit null
+  Arbeitstagen, und der Antrag ließ sich nicht einreichen. Jetzt rechnet alles
+  im Wiener Kalendertag, und ein Feiertag (Ostermontag, Pfingstmontag …)
+  schiebt um eine Woche.
+*/
+function montag(jetzt = new Date()): string {
+  const heute = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(jetzt);
+  const d = new Date(`${heute}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7) + 7);
+  while (getAustrianHolidayName(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12)) !== null) {
+    d.setUTCDate(d.getUTCDate() + 7);
+  }
+  return d.toISOString().slice(0, 10);
 }
 
 async function uid(email: string): Promise<string> {

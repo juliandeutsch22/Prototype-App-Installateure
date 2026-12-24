@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { aufschlagFuer, verkaufspreisVorschlag } from '@/lib/aufschlag';
-import { imLager, istKnapp } from '@/features/orders/lagerartikel';
+import { imLager, istKnapp, knappGrenze, knappRegelText } from '@/features/orders/lagerartikel';
 
 /**
  * Testbericht 30.09.2026, Paket 7c — Katalog und Lager getrennt (M30),
@@ -62,6 +62,28 @@ describe('Katalog und Lager', () => {
     // Gleichbleiben:
     expect(istKnapp(2, { mindestmenge: 10, ausgelaufen: false }, 5)).toBe(true);
     expect(istKnapp(5, { ausgelaufen: false }, 5)).toBe(true);
+  });
+
+  /*
+    M-15 (Durchsicht 23.11.2026, Paket 6): die Grenze ist eine Einstellung je
+    Betrieb; `null` heißt „aus“ — nur die Mindestmenge warnt. Gegenprobe: am
+    Stand davor galt `frei <= null`, und `knappGrenze` gab es nicht (rot).
+  */
+  it('M-15: „aus“ lässt nur die Mindestmenge warnen; 0 heißt „nichts mehr frei“', () => {
+    expect(istKnapp(0, {}, null)).toBe(false);
+    expect(istKnapp(-3, {}, null)).toBe(false);
+    expect(istKnapp(9, { mindestmenge: 10 }, null)).toBe(true);
+    expect(istKnapp(0, {}, 0)).toBe(true);
+    expect(istKnapp(1, {}, 0)).toBe(false);
+  });
+
+  it('M-15: die Grenze des Betriebs — ohne Einstellung die Vorgabe 5', () => {
+    expect(knappGrenze({ lagerKnappGrenze: 2 })).toBe(2);
+    expect(knappGrenze({ lagerKnappGrenze: null })).toBeNull();
+    expect(knappGrenze({})).toBe(5);
+    expect(knappGrenze(null)).toBe(5);
+    expect(knappRegelText(null)).toMatch(/ohne Mindestmenge warnt das Lager nicht/);
+    expect(knappRegelText(2.5)).toMatch(/höchstens 2,5 frei/);
   });
 
   it('die Datenbank führt, was Bestand hat, und lässt Bestand nur im Lager zu', () => {

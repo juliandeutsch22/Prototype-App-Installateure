@@ -129,6 +129,8 @@ describe('Texte im Gespräch', () => {
 
   it('der Dateiname des Exports sagt, wessen und von wann', () => {
     expect(exportDateiname('Jürgen Groß', new Date('2026-11-08T10:00:00Z'))).toBe('nachrichten-jurgen-gross-2026-11-08.json');
+    // Kurz nach Mitternacht in Wien ist in UTC noch der Vortag.
+    expect(exportDateiname('Anna', new Date('2026-12-23T23:30:00Z'))).toBe('nachrichten-anna-2026-12-24.json');
   });
 });
 

@@ -56,3 +56,20 @@ export function abschlussPunkte(l: AbschlussLage): AbschlussPunkt[] {
   }
   return punkte;
 }
+
+/**
+ * NACH DER SCHLUSSRECHNUNG DAZUGEKOMMEN (E-B2, Durchsicht 23.11.2026) — auf
+ * einer Pauschal- oder Einheitspreisbaustelle. Kein Punkt „nicht verrechnet“:
+ * die Rechnungsansicht rechnet es der Pauschale zu, und der Abschluss zählt
+ * wie sie. Aber eine eigene Zeile ohne Sperre, damit Zusatzarbeit nicht
+ * unbemerkt mit abgeschlossen wird. `null`: nichts zu nennen.
+ */
+export function nachSchlussText(l: AbschlussLage): string | null {
+  const n = l.nachSchlussrechnung;
+  if (!n || (n.scheine <= 0 && n.minuten <= 0)) return null;
+  const teile = [
+    ...(n.scheine > 0 ? [n.scheine === 1 ? 'ein unterschriebener Schein' : `${n.scheine} unterschriebene Scheine`] : []),
+    ...(n.minuten > 0 ? [`${fmtStd(n.minuten)} h Arbeitszeit`] : []),
+  ];
+  return `Nach der Schlussrechnung dazugekommen: ${teile.join(' und ')} — gilt mit der Pauschale als verrechnet.`;
+}

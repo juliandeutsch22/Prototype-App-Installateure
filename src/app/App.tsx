@@ -12,7 +12,7 @@ import Unterreiter from '@/components/Unterreiter';
 import Layout from './Layout';
 import { LoadingState, SeitenPlatzhalter } from '@/components/States';
 import { SCHEIN_ROLLEN } from '@/lib/permissions';
-import { ANNAHME_PFAD } from '@/features/quotes/annahmeLink';
+import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
 
 /**
  * Jede Ansicht ist ein eigenes Paket.
@@ -56,6 +56,13 @@ import PasswortAendern from '@/features/auth/PasswortAendern';
 import ZweiFaktorSeite from '@/features/auth/ZweiFaktorSeite';
 import { WiederherstellungsCodes } from '@/features/auth/ZweiFaktorEinrichten';
 const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
+/*
+  DIE ERINNERUNG AN GESICHERTE SCHEINE KOMMT NACH DEM START (K-6, 30.11.2026).
+  Sie zeichnet nichts und meldet sich frühestens am siebten Tag; beim Start
+  braucht sie niemand. Fest eingebunden lag sie im gemeinsamen Baustein, und
+  der Leistungswächter stand über der Grenze.
+*/
+const SicherungErinnerung = lazy(() => import('@/components/SicherungErinnerung'));
 const MusterView = lazy(() => import('@/features/muster/MusterView'));
 const DashboardView = ansicht('/', () => import('@/features/dashboard/DashboardView'));
 const TimeView = ansicht('/time', () => import('@/features/time/TimeView'));
@@ -340,6 +347,10 @@ function AppInhalt() {
           path="/*"
           element={
             <RequireAuth>
+              {/* K-6: nicht angekommene Scheine nur auf diesem Gerät — Erinnerung und Aufräumen nach Frist. */}
+              <Suspense fallback={null}>
+                <SicherungErinnerung />
+              </Suspense>
               <Layout>
                 {/* Fehlergrenze INNERHALB des Layouts: schlägt eine Ansicht
                     fehl, bleibt die Navigation bedienbar — und ein Tipp auf

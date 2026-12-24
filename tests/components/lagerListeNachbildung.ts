@@ -28,7 +28,8 @@ export async function lagerListeNachgebildet(
     return { ...m, reserved, geplant: s?.geplant ?? 0, free: (m.stock ?? 0) - reserved };
   });
   const knapp = (m: LagerZeile, wert: number) =>
-    !m.ausgelaufen && (m.mindestmenge != null ? wert < m.mindestmenge : wert <= f.grenze);
+    // `grenze` leer: „knapp ohne Mindestmenge“ ist aus (M-15).
+    !m.ausgelaufen && (m.mindestmenge != null ? wert < m.mindestmenge : f.grenze != null && wert <= f.grenze);
   const am = f.ort && quellen.amOrt ? await quellen.amOrt(f.ort) : null;
   const q = (f.begriff ?? '').trim().toLowerCase();
   const filter = f.filter ?? 'alle';
@@ -36,7 +37,8 @@ export async function lagerListeNachgebildet(
     .filter((m) => !f.nur || f.nur.includes(m.id))
     .filter((m) => !f.ort || (am?.get(m.id) ?? 0) !== 0)
     .filter((m) => !q || [m.name, m.category, m.articleNumber].some((v) => v?.toLowerCase().includes(q)) || (f.treffer ?? []).includes(m.id))
-    .filter((m) => !!f.ort || filter === 'alle' || (filter === 'knapp' && knapp(m, m.free)) || (filter === 'fehlt' && m.free < 0))
+    .filter((m) => !!f.ort || filter === 'alle' || (filter === 'knapp' && knapp(m, m.free)) || (filter === 'fehlt' && m.free < 0)
+      || (filter === 'reserviert' && m.reserved > 0))
     .map((m) => (am ? { ...m, amOrt: am.get(m.id) ?? 0 } : m))
     .sort((a, b) =>
       ((f.reihenfolge ?? 'frei') === 'frei' ? a.free - b.free : 0)
@@ -49,6 +51,8 @@ export async function lagerListeNachgebildet(
     knappBestand: alle.filter((m) => knapp(m, m.stock ?? 0)).length,
     fehlt: alle.filter((m) => m.free < 0).length,
     reserviert: alle.reduce((s, m) => s + m.reserved, 0),
+    // M-13: die Artikel mit Reserviertem.
+    reserviertArtikel: alle.filter((m) => m.reserved > 0).length,
     warengruppen: [...new Set(gefuehrt.map((m) => m.warengruppe?.trim()).filter((w): w is string => !!w))]
       .sort((a, b) => a.localeCompare(b, 'de')),
   };

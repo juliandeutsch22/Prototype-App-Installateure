@@ -248,6 +248,8 @@ export async function getQuote(companyId: string, id: string): Promise<WithId<Qu
 export async function listFassungen(companyId: string, vorgaengerId: string) {
   const koepfe = await abfragen<KopfZeile>(ANGEBOTE, companyId, {
     wo: [{ art: 'gleich', feld: 'vorgaengerId', wert: vorgaengerId }, NICHT_VERWORFEN],
+    // In der Reihenfolge ihres Entstehens (A-4) — vorher die mit der kleinsten Kennung, fachlich beliebig.
+    sortiere: { feld: 'createdAt' },
     grenze: 20,
   });
   return zusammensetzen(koepfe, companyId);
@@ -263,7 +265,34 @@ export async function listFassungen(companyId: string, vorgaengerId: string) {
 export async function listQuotesForProject(companyId: string, projectId: string) {
   const koepfe = await abfragen<KopfZeile>(ANGEBOTE, companyId, {
     wo: [{ art: 'gleich', feld: 'projectId', wert: projectId }, NICHT_VERWORFEN],
-    grenze: 20,
+    /*
+      DIE JÜNGSTEN ZUERST (Durchsicht 23.11.2026, A-4). Vorher kamen die 20
+      mit der kleinsten Kennung — fest, aber fachlich beliebig. Für die
+      Liste in der Akte; was Rechnung und Pauschalhinweis brauchen, holt
+      `listAngenommeneFuerProjekt` vollständig.
+    */
+    sortiere: { feld: 'createdAt', absteigend: true },
+    grenze: ANGEBOTE_JE_BAUSTELLE,
+  });
+  return zusammensetzen(koepfe, companyId);
+}
+
+/** So viele Angebote zeigt die Akte einer Baustelle; ältere findet die Suche in den Angeboten. */
+export const ANGEBOTE_JE_BAUSTELLE = 20;
+
+/**
+ * DIE ANGENOMMENEN ANGEBOTE EINER BAUSTELLE, VOLLSTÄNDIG (Durchsicht
+ * 23.11.2026, A-4): Hauptauftrag und alle Nachträge. Pauschalrechnung,
+ * Anzahlung und der Pauschalhinweis der Akte rechnen damit. Vorher lasen sie
+ * höchstens 20 Angebote je Baustelle, Fassungen und Abgelehnte mitgezählt —
+ * an einer Jahresbaustelle mit vielen Nachträgen fehlte ein angenommener
+ * still in der Rechnung. Ohne Grenze: `abfragen` blättert selbst, und eine
+ * Baustelle hat so viele angenommene, wie sie Aufträge hat.
+ */
+export async function listAngenommeneFuerProjekt(companyId: string, projectId: string) {
+  const koepfe = await abfragen<KopfZeile>(ANGEBOTE, companyId, {
+    wo: [{ art: 'gleich', feld: 'projectId', wert: projectId }, { art: 'gleich', feld: 'status', wert: 'Angenommen' }],
+    sortiere: { feld: 'angenommenAm' },
   });
   return zusammensetzen(koepfe, companyId);
 }

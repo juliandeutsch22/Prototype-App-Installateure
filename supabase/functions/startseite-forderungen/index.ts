@@ -17,6 +17,7 @@
  */
 import { forderungsStand, type MahnkostenSaetze, type RechnungsKopf } from '../_shared/forderungen.ts';
 import { mitCors } from '../_eigen/cors.ts';
+import { betriebFuer } from './betrieb.ts';
 
 const URL_BASIS = Deno.env.get('SUPABASE_URL')!;
 /** Je Abschnitt so viele Zeilen, wie die Startseite zeigt (`JE_ABSCHNITT`). */
@@ -34,18 +35,6 @@ const SPALTEN = [
 const antwort = (inhalt: unknown, status = 200) =>
   new Response(JSON.stringify(inhalt), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** Der Betrieb aus dem Token — wie `app.betrieb()` in der Datenbank. */
-function betriebAus(token: string): string | null {
-  try {
-    const teil = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const inhalt = JSON.parse(atob(teil.padEnd(teil.length + ((4 - (teil.length % 4)) % 4), '=')));
-    const id = inhalt?.app_metadata?.company_id;
-    return typeof id === 'string' && id ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Leere Felder fallen weg, wie in der Datenschicht der App (`zeileAlsObjekt`). */
 function ohneLeere(z: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(z).filter(([, w]) => w !== null));
@@ -60,9 +49,10 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return antwort({ error: 'Nur POST.' }, 405);
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
-  const betrieb = token ? betriebAus(token) : null;
+  const rumpf = await req.json().catch(() => ({})) as { heute?: unknown; betrieb?: unknown };
+  // Der Betrieb aus dem Rumpf (Supportzugang: das Token trägt keinen), sonst aus dem Token — `betrieb.ts`.
+  const betrieb = betriebFuer(token, rumpf);
   if (!betrieb) return antwort({ error: 'Nicht angemeldet.' }, 401);
-  const rumpf = await req.json().catch(() => ({})) as { heute?: unknown };
   const heute = typeof rumpf.heute === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rumpf.heute) ? rumpf.heute : heuteInWien();
   const kopf = { apikey, Authorization: `Bearer ${token}` };
 
