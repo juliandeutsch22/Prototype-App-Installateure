@@ -197,6 +197,20 @@ describe('UID bei VIES prüfen — die Obergrenze', () => {
     expect(await vorbereiten(chefin, kundeMitUid)).toBe('P0429');
   });
 
+  // Gegenprobe: rief das Festhalten wieder `uid_pruefung_vorbereiten`, zählte jede Prüfung doppelt und das Ergebnis ginge an der Grenze verloren.
+  it('eine gelungene Prüfung zählt einmal — und an der Grenze geht ihr Ergebnis nicht verloren', async () => {
+    await leeren();
+    await fuellen(BETRIEB, buch.uid, 29, '10 minutes');
+    expect(await vorbereiten(buch, kundeMitUid)).toBe('geht');
+    const { error } = await admin.rpc('uid_pruefung_festhalten', {
+      p_aufrufer: buch.uid, p_kunde: kundeMitUid, p_uid: 'ATU87654321', p_gueltig: true, p_name: null,
+      p_adresse: null, p_abfrage_id: null, p_eigene_uid: null, p_abgefragt_am: new Date().toISOString(),
+    });
+    expect(error).toBeNull();
+    const { rows } = await db.query('select count(*)::int as n from app.uid_pruefung_versuche where company_id = $1', [BETRIEB]);
+    expect(rows[0].n).toBe(30);
+  });
+
   it('der Zähler steht in der Auskunft', async () => {
     await leeren();
     await fuellen(BETRIEB, buch.uid, 2, '10 minutes');

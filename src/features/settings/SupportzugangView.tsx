@@ -12,6 +12,7 @@ import {
   type SupportStufe,
 } from '@/lib/db/support';
 import type { WithId } from '@/lib/db/core';
+import { grundAus } from '@/lib/fehlerGrund';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import PageHeader from '@/components/PageHeader';
@@ -116,7 +117,7 @@ export default function SupportzugangView() {
       await notzugangKenntnis(id);
       await laden();
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Das ließ sich nicht festhalten. Bitte noch einmal versuchen.'));
     } finally {
       setLaeuft(false);
     }
@@ -169,8 +170,8 @@ export default function SupportzugangView() {
             <br />
             <strong>Notzugang:</strong> kann bei dir niemand mehr freigeben, öffnet der Support
             selbst einen Zugang zum Ansehen, höchstens 24 Stunden. Die Geschäftsführung und die
-            Administration bekommen dann eine Meldung aufs Handy, und er steht auf ihrer
-            Startseite, bis jemand von ihnen ihn hier zur Kenntnis nimmt.
+            Administration bekommen dann eine Meldung auf jedes Gerät, auf dem Meldungen eingeschaltet sind. Er
+            steht außerdem auf ihrer Startseite, bis jemand von ihnen ihn hier zur Kenntnis nimmt.
           </>
         }
       >

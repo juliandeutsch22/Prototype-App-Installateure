@@ -281,8 +281,8 @@ max_frequency = "5s"
 # 4152127777 = "123456"
 
 # Configure logged in session timeouts.
-# DIE WERTE DER PRODUKTION (docs/DEPLOYMENT.md, dort im Dashboard gesetzt): 30
-# Tage ohne Nutzung melden ab. Kein festes Höchstalter — „Angemeldet bleiben“
+# DER WERT FÜR DIE PRODUKTION (docs/DEPLOYMENT.md): der Betreiber stellt ihn dort
+# im Dashboard ein, diese Datei gilt nur örtlich. 30 Tage ohne Nutzung melden ab. Kein festes Höchstalter — „Angemeldet bleiben“
 # ist für das eigene Telefon gedacht.
 [auth.sessions]
 # Force log out after the specified duration.

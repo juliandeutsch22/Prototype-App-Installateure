@@ -231,15 +231,26 @@ begin
           from public.lagerbewegungen l where l.company_id = betrieb and l.erfasst_von = p_id
         union all
         -- S-12: was die Auskunft längst zählt, nennt jetzt auch dieser Bericht.
+        -- Ein Entwurf ist kein Beleg: er hat keine Frist, und die Leitung kann ihn löschen.
         select jsonb_build_object('was', 'Handwerksscheine mit Unterschrift', 'anzahl', count(*),
                                   'bis', max(app.aufbewahrt_bis(s.datum)), 'grund', rechtsgrund)
           from public.work_sheets s where s.company_id = betrieb and s.erstellt_von_uid = p_id
+           and s.status in ('Unterschrieben', 'Storniert')
+        union all
+        select jsonb_build_object('was', 'Entwürfe und verworfene Handwerksscheine', 'anzahl', count(*), 'bis', null,
+                                  'grund', 'Arbeitsstand ohne Unterschrift — bleibt, bis die Leitung den Schein löscht')
+          from public.work_sheets s
+         where s.company_id = betrieb and s.status in ('Entwurf', 'Verworfen')
+           and (s.erstellt_von_uid = p_id
+                or exists (select 1 from public.work_sheet_hours h
+                            where h.work_sheet_id = s.id and lower(btrim(h.mitarbeiter)) = lower(btrim(person.name))))
         union all
         -- Nach dem Namen, wie in der Auskunft: die Stundenzeilen tragen keine Kennung.
         select jsonb_build_object('was', 'Stunden auf Handwerksscheinen (nach dem Namen)', 'anzahl', count(*),
                                   'bis', max(app.aufbewahrt_bis(s.datum)), 'grund', rechtsgrund)
           from public.work_sheet_hours h join public.work_sheets s on s.id = h.work_sheet_id
          where h.company_id = betrieb and lower(btrim(h.mitarbeiter)) = lower(btrim(person.name))
+           and s.status in ('Unterschrieben', 'Storniert')
         union all
         select jsonb_build_object('was', 'Mahnungen', 'anzahl', count(*),
                                   'bis', max(app.aufbewahrt_bis(m.datum)), 'grund', rechtsgrund)

@@ -30,3 +30,13 @@ Migrationen `20261225010000` bis `20261225080000`.
 ## Benannte Grenzen
 
 In `docs/grenzen-durchsicht-2026-10-24.md`, „Neu mit Paket 26“, je mit Grund.
+
+## Nach der unabhängigen Prüfung behoben
+
+| Fund | Behebung | Prüfung und Gegenprobe |
+|---|---|---|
+| Eine gelungene UID-Prüfung zählte doppelt; an der Grenze ging das fertige Ergebnis verloren | `app.uid_pruefung_bedingungen` prüft ohne zu zählen; gezählt wird nur vor der Abfrage | `uidViesUndKalender.test.ts`; mit dem alten Aufruf rot |
+| Der Löschbericht nannte Entwürfe „Handwerksscheine mit Unterschrift“, samt Frist | eigene Zeile ohne Frist, mit Grund | `personLoeschen.test.ts` |
+| Ein Notzugang hinter den 50 jüngsten Freigaben ließ sich nicht abhaken | `freigaben` lädt offene Notzugänge immer mit | `notzugangMelden.test.ts`; mit der Grenze allein rot |
+| Foto-Nachzügler nach der Unterschrift: „nicht übernommen“, obwohl nichts fehlt | der Sender sieht nach (`fotoErledigt`): schon da oder vorher herausgenommen | `scheinSender.test.ts`, `scheinFotosErsteller.test.ts` |
+| Handbuch, Hilfetext und Kommentar in `config.toml` sagten mehr, als gilt | berichtigt | — |

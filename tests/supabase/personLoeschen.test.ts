@@ -218,6 +218,11 @@ describe('Eine Person, die an Belegen gearbeitet hat', () => {
     await einfuegen('work_sheet_hours', {
       company_id: BETRIEB, work_sheet_id: schein, position: 1, datum: '2099-02-02', mitarbeiter: name, minuten: 60,
     });
+    const u = { name: 'U', bild: 'data:image/png;base64,AAA', geraetZeit: 1776000000000 };
+    const fertig = await admin.from('work_sheets').update({
+      status: 'Unterschrieben', unterschrieben_am: am, unterschrift_monteur: u, unterschrift_kunde: u,
+    }).eq('id', schein);
+    if (fertig.error) throw new Error(fertig.error.message);
     const re = await einfuegen('invoices', rechnung({ customer_name: 'Belegkunde', invoice_number: 'LO-S12' }));
     await einfuegen('mahnungen', {
       company_id: BETRIEB, invoice_id: re, stufe: 1, datum: '2099-03-05', frist: '2099-03-19', spesen: 0,
@@ -275,6 +280,23 @@ describe('Eine Person, die an Belegen gearbeitet hat', () => {
       grund: expect.stringContaining('gehört zum Eintrag'),
     });
     expect(await namen()).toEqual(vorher);
+  });
+
+  // Ein Entwurf ist kein Beleg: vorher stand er als „mit Unterschrift“ samt Frist nach § 132 BAO im Bericht.
+  it('Entwürfe zählen nicht als unterschrieben, sondern stehen für sich — ohne Frist', async () => {
+    const id = crypto.randomUUID();
+    const neu = await admin.from('work_sheets').insert({
+      id, company_id: BETRIEB, project_number: 'S12-E', customer_name: 'Entwurf', datum: '2026-12-01',
+      status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: sie.uid, erstellt_von_name: 'x',
+    });
+    expect(neu.error).toBeNull();
+    const { b, fehler } = await loeschen(chef, 'mitarbeiter', sie.uid);
+    expect(fehler).toBeNull();
+    expect(b!.aufbewahren).toContainEqual({
+      was: 'Entwürfe und verworfene Handwerksscheine', anzahl: 1, bis: null, grund: expect.stringContaining('ohne Unterschrift'),
+    });
+    expect(b!.aufbewahren).toContainEqual(expect.objectContaining({ was: 'Handwerksscheine mit Unterschrift', anzahl: 1 }));
+    expect((await admin.from('work_sheets').delete().eq('id', id)).error).toBeNull();
   });
 
   it('das Löschen nimmt ihren Namen von Plan, Zuordnung und Zeitfeld — die Einträge bleiben', async () => {

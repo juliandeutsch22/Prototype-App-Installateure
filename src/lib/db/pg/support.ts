@@ -71,17 +71,25 @@ export interface OffeneFreigabe {
 
 const TABELLE = 'support_freigaben';
 
-export function freigaben(
+/**
+ * Die jüngsten Freigaben — und jeder Notzugang, den noch niemand abgehakt
+ * hat, auch ein älterer: „Heute“ zeigt ihn bis dahin (`notzugang_meldungen`,
+ * ohne Höchstalter), und abhaken lässt er sich nur in dieser Liste.
+ */
+export async function freigaben(
   companyId: string,
   grenze = 50,
   client?: SupabaseClient,
 ): Promise<WithId<SupportFreigabe>[]> {
-  return abfragen<SupportFreigabe>(
-    TABELLE,
-    companyId,
-    { sortiere: { feld: 'createdAt', absteigend: true }, grenze },
-    client,
-  );
+  const sortiere = { feld: 'createdAt', absteigend: true };
+  const [junge, offene] = await Promise.all([
+    abfragen<SupportFreigabe>(TABELLE, companyId, { sortiere, grenze }, client),
+    abfragen<SupportFreigabe>(TABELLE, companyId, {
+      sortiere, wo: [{ art: 'gleich', feld: 'notzugang', wert: true }, { art: 'leer', feld: 'kenntnisAm' }],
+    }, client),
+  ]);
+  const da = new Set(junge.map((f) => f.id));
+  return [...junge, ...offene.filter((f) => !da.has(f.id))];
 }
 
 /** Gilt gerade — nicht widerrufen und nicht abgelaufen. */

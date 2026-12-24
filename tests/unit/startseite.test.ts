@@ -726,7 +726,7 @@ describe('Personen: Lehrzeit und Leitung ohne E-Mail', () => {
     const s = startseite({ notzugaenge: [zu] }, umfeld());
     expect(s.abschnitte[0].titel).toBe('Heute');
     expect(zeilen(s)[0]).toMatchObject({
-      titel: '1 Notzugang des Senklot-Supports', detail: `Betrieb ausgesperrt · beendet am ${tag} · 7 Zugriffe`, to: '/settings/support',
+      titel: '1 Notzugang des Senklot-Supports', detail: `Betrieb ausgesperrt · beendet am ${tag}, 7 Zugriffe`, to: '/settings/support',
     });
     const auf = { ...zu, id: 'n2', bis: Date.parse(`${HEUTE}T21:30:00+02:00`), offen: true };
     expect(zeilen(startseite({ notzugaenge: [zu, auf] }, umfeld()))[0]).toMatchObject({

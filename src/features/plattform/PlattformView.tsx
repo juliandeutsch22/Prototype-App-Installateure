@@ -10,6 +10,7 @@ import {
   type GeloeschterBetrieb, type PlattformBetrieb,
 } from '@/lib/db/plattform';
 import { notzugang, offeneFreigaben, type OffeneFreigabe } from '@/lib/db/support';
+import { grundAus } from '@/lib/fehlerGrund';
 import { betriebFehler, kennungVorschlag, WARNUNG_OHNE_MAIL, type NeuerBetrieb } from '@shared/plattform';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
@@ -134,7 +135,7 @@ export default function PlattformView() {
       const weg = `${g.name}: ${r.konten} ${r.konten === 1 ? 'Anmeldekonto' : 'Anmeldekonten'} entfernt`;
       setKontenLauf({ meldung: r.kontenOffen.length ? `${weg}, ${r.kontenOffen.length} noch offen. Später noch einmal versuchen.` : `${weg}.` });
     } catch (e) {
-      setKontenLauf({ fehler: e instanceof Error ? e.message : 'Die Anmeldekonten konnten nicht entfernt werden.' });
+      setKontenLauf({ fehler: grundAus(e, 'Die Anmeldekonten konnten nicht entfernt werden.') });
     }
     await betriebeLaden();
   }

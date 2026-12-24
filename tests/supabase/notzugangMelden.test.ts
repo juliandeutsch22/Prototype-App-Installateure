@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { Client } from 'pg';
+import { freigaben } from '@/lib/db/support';
 import { admin, API, SERVICE, betriebAnlegen, einblickBeginnen, konto, plattformkonto, type Konto } from './helfer';
 
 const A = 'notzugang-meldung';
@@ -127,6 +128,20 @@ describe('Die Zeile auf der Startseite', () => {
     expect((await administratorin.client.rpc('notzugang_kenntnis', { p_freigabe: id })).error).toBeNull();
     expect((await admin.from('support_freigaben').select('kenntnis_am').eq('id', id).single()).data!.kenntnis_am).toBe(wann);
     expect((await chefin.client.from('support_freigaben').update({ kenntnis_am: null }).eq('id', id)).error).not.toBeNull();
+  });
+
+  // Gegenprobe: mit der Grenze allein fehlt er in der Liste — die Zeile unter „Heute“ bliebe für immer stehen.
+  it('ein alter Notzugang bleibt in der Liste zum Abhaken, auch hinter vielen neueren Freigaben', async () => {
+    const id = await notzugang();
+    await beenden(id);
+    const bis = new Date(Date.now() + 3_600_000).toISOString();
+    const neu = await admin.from('support_freigaben').insert(
+      [1, 2, 3].map(() => ({ company_id: A, gewaehrt_von: chefin.uid, grund: 'Bitte ansehen', gilt_bis: bis })),
+    );
+    expect(neu.error).toBeNull();
+    expect((await freigaben(A, 2, chefin.client)).map((f) => f.id)).toContain(id);
+    expect((await chefin.client.rpc('notzugang_kenntnis', { p_freigabe: id })).error).toBeNull();
+    expect((await freigaben(A, 2, chefin.client)).map((f) => f.id)).not.toContain(id);
   });
 
   it('nur für die Leitung des eigenen Betriebs — auch nicht für den Support selbst', async () => {

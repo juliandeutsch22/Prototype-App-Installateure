@@ -266,6 +266,37 @@ function speicherAbweisung(fehler: { status?: number; statusCode?: string }): st
   return fehler.status === 403 || fehler.statusCode === '403' ? '42501' : undefined;
 }
 
+const SCHEINFOTOS = 'scheinfotos';
+
+/**
+ * EIN ABGEWIESENES FOTO IST NICHT IMMER EIN VERLUST (Paket 26, S-7).
+ *
+ * Am unterschriebenen Schein wird keine Datei mehr ersetzt, und angenommen
+ * nur, was er verzeichnet. Ein Nachzügler aus dem Fach trifft darauf in zwei
+ * Fällen, in denen nichts fehlt — gemeldet würde trotzdem „nicht übernommen“:
+ *   - Das Bild ist schon da, nur die Antwort ging verloren. Der Dateiname ist
+ *     der Prüfwert des Inhalts (`fotoHochladen`), also ist es dasselbe Bild.
+ *   - Es wurde vor der Unterschrift aus dem Schein genommen: niemand will es
+ *     mehr.
+ * Im Zweifel (keine Antwort, Entwurf, kein Schein) bleibt es bei der Meldung.
+ */
+async function fotoErledigt(
+  client: SupabaseClient,
+  eimer: ReturnType<typeof eimerMitSignal>,
+  pfad: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const ab = pfad.lastIndexOf('/');
+  const ordner = pfad.slice(0, ab);
+  const name = pfad.slice(ab + 1);
+  const { data: liste } = await eimer.list(ordner, { search: name });
+  if (liste?.some((o) => o.name === name)) return true;
+  const { data: schein } = await client.from('work_sheets').select('status, work_sheet_photos(pfad)')
+    .eq('id', ordner.slice(ordner.lastIndexOf('/') + 1)).abortSignal(signal).maybeSingle();
+  const s = schein as { status: string; work_sheet_photos: { pfad: string }[] } | null;
+  return !!s && s.status !== 'Entwurf' && !s.work_sheet_photos.some((f) => f.pfad === pfad);
+}
+
 async function dateiSenden(client: SupabaseClient, v: Sendung, signal: AbortSignal): Promise<Sendeergebnis> {
   const d = v.daten as { eimer?: string; pfad?: string; pfade?: string[]; inhalt?: ArrayBuffer; inhaltsart?: string };
   if (!d.eimer || !(EIMER_OHNE_EMPFANG as readonly string[]).includes(d.eimer)) {
@@ -277,7 +308,10 @@ async function dateiSenden(client: SupabaseClient, v: Sendung, signal: AbortSign
     const datei = new Blob([d.inhalt], { type: d.inhaltsart });
     // `upsert`: ein zweites Hochladen nach einem Abbruch schreibt dieselbe Datei an dieselbe Stelle.
     const { error } = await eimer.upload(d.pfad, datei, { contentType: d.inhaltsart, upsert: true });
-    return error ? anmeldungBedenken(client, speicherEinordnen(error), speicherAbweisung(error), signal) : { art: 'ok' };
+    if (!error) return { art: 'ok' };
+    const ergebnis = await anmeldungBedenken(client, speicherEinordnen(error), speicherAbweisung(error), signal);
+    if (ergebnis.art === 'abgelehnt' && speicherAbweisung(error) && d.eimer === SCHEINFOTOS && await fotoErledigt(client, eimer, d.pfad, signal)) return { art: 'ok' };
+    return ergebnis;
   }
   const { error } = await eimer.remove(d.pfade ?? []);
   if (!error) return { art: 'ok' };

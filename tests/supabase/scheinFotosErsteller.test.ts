@@ -130,5 +130,23 @@ describe('Am unterschriebenen Schein', () => {
     };
     expect(await supabaseSender(monteur.client)(spaet)).toEqual({ art: 'ok' });
     expect(await inhalt(pfad)).toBe('spät');
+    // Ging nur die Antwort verloren, sendet das Fach dasselbe Bild noch einmal: kein „nicht übernommen“.
+    expect(await supabaseSender(monteur.client)(spaet)).toEqual({ art: 'ok' });
+    expect(await inhalt(pfad)).toBe('spät');
+  }, 60_000);
+
+  it('ein vor der Unterschrift herausgenommenes Foto ist kein Verlust — eines am fremden Entwurf wird weiter gemeldet', async () => {
+    const senden = async (wer: Konto, schein: string) => {
+      const pfad = pfadIn(schein);
+      const ergebnis = await supabaseSender(wer.client)({
+        tabelle: 'work_sheet_photos', art: 'hochladen', zeile: pfad, versuche: 0, angelegt: Date.now(),
+        daten: { eimer: 'scheinfotos', pfad, inhalt: await bild('x').arrayBuffer(), inhaltsart: 'image/jpeg', schein },
+      } as Sendung);
+      return { art: ergebnis.art, da: await inhalt(pfad) };
+    };
+    const fertig = await entwurf();
+    await unterschreiben(fertig);
+    expect(await senden(monteur, fertig)).toEqual({ art: 'ok', da: null });
+    expect(await senden(kollege, await entwurf())).toEqual({ art: 'abgelehnt', da: null });
   }, 60_000);
 });
