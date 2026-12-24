@@ -222,8 +222,10 @@ export default function MyProjectsView() {
                 </div>
               )}
               {/* Ab dem Tablet in der Form des Einsatzplans; am Handy die Leiste darunter. */}
-              <EinsatzKontakt projectNumber={p.projectNumber} projectId={p.id} wege={wege} wegeNurBreit className="mt-3" />
-              <EinsatzKnoepfe projectNumber={p.projectNumber} zeit={false} schein={scheineAn} scheinNurBreit className="mt-2" />
+              <div className="md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-6">
+                <EinsatzKnoepfe projectNumber={p.projectNumber} zeit={false} schein={scheineAn} scheinNurBreit />
+                <EinsatzKontakt projectNumber={p.projectNumber} projectId={p.id} wege={wege} wegeNurBreit />
+              </div>
               </div>
               <EinsatzWegeleiste projectNumber={p.projectNumber} projectId={p.id} wege={wege} schein={scheineAn} />
             </Card>

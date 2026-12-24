@@ -155,7 +155,7 @@ test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({
   await expect(page.getByRole('button', { name: 'Zurück: Fotos' })).toBeVisible();
 
   // Die Zusammenfassung trägt die Zeit aus dem ersten Schritt: 08:00 bis 16:00.
-  await expect(page.getByText('08:00 Std', { exact: true })).toBeVisible();
+  await expect(page.getByText('08:00 Std', { exact: true }).locator('visible=true')).toHaveCount(1);
 
   /*
     DER NAME DES KUNDEN IN DRUCKBUCHSTABEN IST PFLICHT, und der Knopf bleibt

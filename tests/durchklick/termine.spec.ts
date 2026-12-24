@@ -57,7 +57,7 @@ test('Lieferung in der Tagesplanung — der Eingeteilte sieht sie in seinem Plan
   await anmelden(monteur, MONTEUR.email);
   await monteur.goto('/my-schedule');
   const amTag = monteur.getByRole('region', { name: 'Termine an diesem Tag' });
-  await expect(amTag.getByText('Lieferung (Aviso) · 08:00–10:00')).toBeVisible({ timeout: 15_000 });
+  await expect(amTag.getByRole('listitem')).toContainText(/Lieferung \(Aviso\)\s*08:00–10:00/, { timeout: 15_000 });
   await expect(amTag.getByText('Wannen, zwei Paletten')).toBeVisible();
   await keineFehlermeldung(monteur);
 });

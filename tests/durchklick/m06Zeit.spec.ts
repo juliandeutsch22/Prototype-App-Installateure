@@ -200,7 +200,7 @@ test('Offline-Abschluss: abgelehnte Buchung behält Tätigkeiten und lässt sich
   await fenster.locator('#comment').fill('Gesicherte Tätigkeit ohne Empfang');
   await fenster.getByRole('button', { name: 'Zeit buchen', exact: true }).click();
   await expect(fenster).not.toBeVisible();
-  await expect(page.getByText(/ · auf diesem Gerät vorgemerkt$/)).toBeVisible();
+  await expect(page.getByText(/\s· auf diesem Gerät vorgemerkt$/)).toBeVisible();
   const { data: person } = await admin.from('users').select('id').eq('company_id', BETRIEB).eq('email', MONTEUR.email).single();
   const id = crypto.randomUUID();
   expect((await admin.from('time_entries').insert({ id, company_id: BETRIEB, user_id: person!.id, user_name: MONTEUR.name,
