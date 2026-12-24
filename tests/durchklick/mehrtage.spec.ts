@@ -88,7 +88,7 @@ test('Der Monteur schaltet die Meldung zum Einsatzplan in „Mein Konto“', asy
   await anmelden(page, MONTEUR.email);
   await page.goto('/settings/meldungen');
   // Ein Schalter, kein Kästchen (U6, E3): er wirkt beim Tippen.
-  const schalter = page.getByRole('switch', { name: 'Geänderter Einsatzplan für heute und morgen' });
+  const schalter = page.getByRole('switch', { name: 'Geänderter Einsatzplan bis zum nächsten Arbeitstag' });
   await expect(schalter).toBeChecked({ timeout: 15_000 });
   await schalter.click();
   await expect.poll(async () => {

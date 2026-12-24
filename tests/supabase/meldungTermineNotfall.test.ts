@@ -5,11 +5,14 @@
  * Gegenprobe: ohne die Migration merkt ein Termin niemanden vor (kein
  * Auslöser an `termine`), `push_einsatz` kennt keine Termine, und es gibt
  * weder `push_notfall` noch die Vorgabe `notify_notfall`. „Bleibt gleich“:
- * ein Termin in drei Tagen meldet sich nicht; wer selbst einträgt, bekommt
+ * ein Termin nach dem nächsten Arbeitstag (P-7) meldet sich nicht; wer selbst einträgt, bekommt
  * nichts; ein normaler Eingang hat keine Notfall-Empfänger.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { Client } from 'pg';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+
+const DB = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 const B = 'meldung-v8';
 let chefin: Konto;
@@ -17,6 +20,8 @@ let pl: Konto;
 let verwaltung: Konto;
 let monteur: Konto;
 let kunde = '';
+/** Der Tag nach dem nächsten Arbeitstag des Monteurs: weder Meldung noch Vormerkung. */
+let spaeter = '';
 
 const heute = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' });
 const tagPlus = (n: number) => {
@@ -34,8 +39,12 @@ beforeAll(async () => {
   verwaltung = await konto(B, 'Verwaltung', 'v8verw');
   monteur = await konto(B, 'Mitarbeiter', 'v8mon');
   await admin.from('users').update({ name: 'Max Monteur' }).eq('id', monteur.uid);
-  const { data } = await admin.from('customers').insert({ company_id: B, name: 'Familie Huber' }).select('id').single();
+  const { data } = await admin.from('customers').insert({ company_id: B, name: 'Familie Huber', address: 'Hauptstraße 12, 8010 Graz' }).select('id').single();
   kunde = data!.id;
+  const db = new Client({ connectionString: DB });
+  await db.connect();
+  spaeter = (await db.query('select (app.naechster_regeltag($1, $2::date) + 1)::text as d', [monteur.uid, heute()])).rows[0].d;
+  await db.end();
 }, 120_000);
 
 beforeEach(async () => {
@@ -66,7 +75,7 @@ describe('Termine im Plan der Person', () => {
   });
 
   it('auch Verschieben und Löschen merkt vor (vorher und nachher)', async () => {
-    const id = await termin(verwaltung, tagPlus(5), [monteur.uid]);
+    const id = await termin(verwaltung, spaeter, [monteur.uid]);
     expect(await vorgemerkt(monteur)).toBeNull();
     await verwaltung.client.from('termine').update({ datum: tagPlus(1) }).eq('id', id);
     expect(await vorgemerkt(monteur)).not.toBeNull();
@@ -75,8 +84,8 @@ describe('Termine im Plan der Person', () => {
     expect(await vorgemerkt(monteur)).not.toBeNull();
   });
 
-  it('bleibt gleich: ein Termin in drei Tagen meldet sich nicht', async () => {
-    await termin(verwaltung, tagPlus(3), [monteur.uid]);
+  it('bleibt gleich: ein Termin nach dem nächsten Arbeitstag meldet sich nicht', async () => {
+    await termin(verwaltung, spaeter, [monteur.uid]);
     expect(await vorgemerkt(monteur)).toBeNull();
   });
 
@@ -86,8 +95,9 @@ describe('Termine im Plan der Person', () => {
     expect(error).toBeNull();
     expect((data as { termine_heute: unknown[]; termine_morgen: unknown[] }).termine_heute).toEqual([]);
     // K-6 (29.11.2026): dazu `nr` und `ort`, damit die Meldung ohne Kundennamen auskommt; `wo` bleibt für ältere Fassungen.
+    // Der Ort kommt aus der Anschrift: `ort_name` ist der Kundenname und stand vorher hier.
     expect((data as { termine_morgen: unknown[] }).termine_morgen).toEqual([
-      { art: 'Besichtigung', wo: 'Familie Huber', nr: '', ort: 'Familie Huber', von: '08:00' },
+      { art: 'Besichtigung', wo: 'Familie Huber', nr: '', ort: 'Graz', von: '08:00' },
     ]);
   });
 

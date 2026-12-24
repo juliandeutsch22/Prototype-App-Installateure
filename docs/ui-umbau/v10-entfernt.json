@@ -61,6 +61,14 @@
   {
     "datei": "src/features/settings/NotificationSettings.tsx",
     "art": "beschriftung",
+    "text": "Geänderter Einsatzplan für heute und morgen",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "P-7 (24.12.2026): heißt jetzt „Geänderter Einsatzplan bis zum nächsten Arbeitstag“, weil die Meldung am Freitag auch den Montag nennt. Derselbe Schalter, dieselbe Einstellung."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "beschriftung",
     "text": "Mein angefordertes Material ist abholbereit",
     "ziel": "CheckboxField",
     "grund": "U6/E3: dieselbe Beschriftung an einem Schalter (wirkt sofort) statt an einem Kästchen."

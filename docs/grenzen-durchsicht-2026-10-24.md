@@ -347,9 +347,6 @@ Nachtlauf darf nicht wegzuklicken sein.
 - **Die Rüstliste entsteht an den Folgetagen nicht von selbst** (E85); eine
   vorhandene bekommt die neue Mannschaft. Grund fachlich: Material wird
   einmal geladen und verbaut, an jedem Tag stünde es doppelt angefordert.
-- **Push bei geändertem Einsatzplan nur für heute und morgen** (E85). Grund
-  fachlich: spätere Tage stehen im Plan; eine Wochenplanung meldete sich
-  sonst je Tag.
 - **Mehrere Tage und Kopieren nicht im Einblick des Supports** (E85), der
   einzelne Tag schon. Grund: Datenschutz — die Abwesenheiten der Belegschaft
   liest nur der Betrieb; ohne sie würde still jemand im Urlaub eingeteilt.
@@ -805,7 +802,7 @@ Ende unter „Mit Welle 3 entfallen“.
 - **Der Support kann nicht zusammenführen** (F9). Grund Sicherheit: das
   Zusammenführen löscht endgültig einen Kunden; das tun nur Mitglieder des
   Betriebs.
-- **Termine der Dublette für heute und morgen lösen beim Zusammenführen die
+- **Termine der Dublette bis zum nächsten Arbeitstag lösen beim Zusammenführen die
   Änderungsmeldung an die Teilnehmer aus** (F9). Grund fachlich: Ort und Name
   des Termins ändern sich tatsächlich; die Teilnehmer erfahren es so wie bei
   jeder anderen Änderung.
@@ -1272,6 +1269,20 @@ dafür den Schalter.
 
 **Entfallen:** „Bitten um ein neues Passwort: 200 je Stunde über alle Betriebe zusammen“ — gezählt wird je
 Betrieb.
+
+### Neu mit Paket 23 (24.12.2026)
+
+- **Tage nach dem nächsten Arbeitstag der Person melden sich bei einer Planänderung nicht** (P-7).
+  Grund fachlich: eine Wochenplanung meldete sich sonst je Tag; der Plan steht in „Mein Einsatzplan“.
+- **Der eigene Urlaub oder Krankenstand verschiebt den nächsten Arbeitstag nicht: Wird der Tag der
+  Rückkehr früher als am Arbeitstag davor umgeplant, steht das nur im Plan** (P-7). Grund fachlich: wer im Urlaub ist, soll
+  Tage im Voraus nichts Dienstliches aufs Telefon bekommen. Feiertage und Betriebsurlaub werden
+  übersprungen.
+- **Die Meldung zum Einsatzplan kommt nur auf Geräte mit eingeschalteten Meldungen; ob sie erscheint,
+  entscheidet das Telefon** (E69). Grund: Gerät.
+
+**Entfallen:** „Push bei geändertem Einsatzplan nur für heute und morgen“ (E85) — die Meldung reicht bis
+zum nächsten Arbeitstag, am Freitag also bis Montag.
 
 ### Mit Stufe A entfallen
 
