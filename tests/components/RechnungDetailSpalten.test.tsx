@@ -43,7 +43,7 @@ describe('Rechnung im Seitenfenster: Spalten (G1)', () => {
     }
     const zellen = within(tabelle).getAllByRole('cell');
     // Vorne die Pos-Nummer der Stückliste (Planlinie B6).
-    expect(zellen.map((z) => z.textContent)).toEqual(['01', 'Therme samt Montage', '1 Stk', expect.stringContaining('7')]);
+    expect(zellen.map((z) => z.textContent)).toEqual(['01', 'Therme samt Montage', '1\u00a0Stk', expect.stringContaining('7')]);
     for (const zelle of zellen.slice(2)) expect(zelle.className).toContain('whitespace-nowrap');
     expect(zellen[2].className).toContain('stueck-menge');
     expect(zellen[3].className).toContain('stueck-betrag');

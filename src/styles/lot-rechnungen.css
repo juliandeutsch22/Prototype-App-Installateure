@@ -109,14 +109,14 @@
   .rechnung-positionen .pos-betrag { line-height: 2.75rem; }
   .rechnung-positionen .pos-weg { width: 3rem; padding-right: 0; text-align: right; }
   .rechnung-positionen tfoot td { padding-block: 0.125rem; text-align: right; }
-  .rechnung-positionen tfoot tr:first-child td { padding-top: 0.5rem; }
+  .rechnung-positionen .pos-summen-anfang > td { padding-top: 0.5rem; }
   .rechnung-positionen .pos-gesamt { font-weight: var(--gewicht-titel); }
   @media (min-width: 760px) { .rechnung-zahlung { padding-right: var(--pos-rand); } }
   @media (max-width: 1199px) {
     .rechnung-positionen, .rechnung-positionen tbody, .rechnung-positionen tfoot { display: block; }
     .rechnung-positionen thead { display: none; }
     .rechnung-positionen tr { display: grid; align-items: end; gap: 0.5rem; padding-block: 0.75rem; }
-    .rechnung-positionen td, .rechnung-positionen tfoot td, .rechnung-positionen tfoot tr:first-child td { padding: 0; }
+    .rechnung-positionen td, .rechnung-positionen tfoot td, .rechnung-positionen .pos-summen-anfang > td { padding: 0; }
     .rechnung-positionen .pos-name { grid-column: 1 / -1; }
     /* Der Name der Spalte über dem Feld; vorgelesen wird er schon am Feld selbst. */
     .rechnung-positionen [data-spalte]::before { content: attr(data-spalte); content: attr(data-spalte) / ''; display: block; margin-bottom: 0.125rem; text-align: left; font-size: var(--groesse-klein); line-height: 1rem; color: var(--text-muted); }

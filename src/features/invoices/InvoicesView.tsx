@@ -4682,7 +4682,7 @@ export default function InvoicesView() {
                 ))}
               </tbody>
               <tfoot>
-                <tr>
+                <tr className="pos-summen-anfang">
                   <td colSpan={4}>
                     {preview.discountAmount > 0 ? 'Zwischensumme' : 'Netto'}
                   </td>
