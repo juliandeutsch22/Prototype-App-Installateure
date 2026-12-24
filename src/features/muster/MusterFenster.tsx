@@ -90,7 +90,7 @@ export default function MusterFenster() {
       <FormularFenster open={offen === 'neu'} titel="Termin anlegen (Muster)" art="neu" geaendert={neu.geaendert} onSchliessen={zu} onVerwerfen={neu.verwerfen}>
         {(abbrechen) => (
           <form onSubmit={anlegen} className="formular space-y-4" aria-label="Termin anlegen (Muster)">
-            <Felder id="muster-neu" wert={neu.wert} setzen={neu.setzen} />
+            <Felder id="muster-termin-neu" wert={neu.wert} setzen={neu.setzen} />
             <Fensteraktionen
               fest
               about="Termin anlegen (Muster)"
@@ -103,7 +103,7 @@ export default function MusterFenster() {
 
       <FormularFenster open={offen === 'bearbeiten'} titel="Termin ändern (Muster)" art="bearbeiten" geaendert={JSON.stringify(wert) !== JSON.stringify(bestand)} onSchliessen={zu} onVerwerfen={() => setWert(bestand)}>
         <form onSubmit={speichern} className="formular space-y-4" aria-label="Termin ändern (Muster)">
-          <Felder id="muster-aendern" wert={wert} setzen={setWert} />
+          <Felder id="muster-termin-aendern" wert={wert} setzen={setWert} />
           <Fensteraktionen
             fest
             about="Termin (Muster)"
