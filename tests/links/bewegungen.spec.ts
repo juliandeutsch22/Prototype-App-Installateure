@@ -711,7 +711,11 @@ test.describe('B9 Schwebende Hauptaktion', () => {
 test.describe('B10 Aufklappen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  /** Die erste Woche in „Meine Einträge“ zu- oder aufklappen und je Bild messen. */
+  /*
+    Die erste Woche in „Meine Einträge“ zu- oder aufklappen und je Bild messen — bis umgeschaltet ist
+    und vier Bilder lang nichts mehr fährt. Eine feste Spanne (350 ms ab Beginn der Aufnahme) endete
+    unter Last vor dem Tipp oder mitten im Zusammenklappen.
+  */
   async function umschalten(page: Page) {
     const knopf = page.locator('.abschnitt button[aria-expanded]').first();
     await expect(knopf).toBeVisible();
@@ -724,12 +728,16 @@ test.describe('B10 Aufklappen', () => {
       const w = window as unknown as { klapp: Array<{ geist: boolean; y: number }>; klappFertig: boolean };
       w.klapp = []; w.klappFertig = false;
       const t0 = performance.now();
+      const vorher = k.getAttribute('aria-expanded');
+      let ruhig = 0;
       // Die sichtbare Lage der nächsten Woche (mit transform, auch eines umgebenden Blocks) gegen ihre Endlage.
       const lagen: number[] = [];
       const bild = () => {
         lagen.push(nachbar.getBoundingClientRect().top);
         w.klapp.push({ geist: !!blatt.querySelector('[data-geist]'), y: 0 });
-        if (performance.now() - t0 < 350) requestAnimationFrame(bild);
+        const faehrt = blatt.querySelector('[data-geist]') || blatt.getAnimations({ subtree: true }).some((a) => a.playState !== 'finished');
+        ruhig = k.getAttribute('aria-expanded') !== vorher && !faehrt ? ruhig + 1 : 0;
+        if (ruhig < 4 && performance.now() - t0 < 10_000) requestAnimationFrame(bild);
         else {
           const ende = lagen[lagen.length - 1];
           lagen.forEach((l, i) => { w.klapp[i].y = Math.round(l - ende); });
@@ -1001,24 +1009,47 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
     await beobachterBereit(page);
+    // Beide Seiten einmal holen: aktiv wird ein Punkt erst, wenn seine Ansicht da ist.
+    for (const text of ['Rechnungen', 'Baustellen', 'Start']) {
+      await punkt(page, text).click();
+      await expect(punkt(page, text)).toHaveClass(/unten-punkt-aktiv/);
+    }
+    await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
     const von = await mitteVon(page, 'Start');
     const nach = await mitteVon(page, 'Baustellen');
     /*
-      1,5 s STATT 900 MS (17.11.2026): zwei Klicks, 120 ms dazwischen und die
-      zweite Fahrt brauchten unter Last mehr als 900 ms — die Aufnahme endete
-      mitten im Nachfedern (199 statt 195 px). Das Ende prüft deshalb der
-      Zustand nach der Fahrt, nicht das letzte aufgenommene Bild.
+      DER ZWEITE TIPP KOMMT, SOBALD DIE FLÄCHE UNTERWEGS IST, aus der Seite
+      selbst (24.12.2026). Mit zwei Klicks von außen und 120 ms Pause war die
+      erste Fahrt unter Last schon zu Ende oder die Aufnahme vorbei. Geprüft
+      wird, wo die zweite Fahrt BEGINNT (ihre Bahn), nicht welche Bilder der
+      Rechner dazwischen zeichnet.
     */
-    await aufnehmen(page, 1500);
-    await punkt(page, 'Rechnungen').click();
-    await page.waitForTimeout(120);
-    await punkt(page, 'Baustellen').click();
-    const lagen = (await lesen(page)).map(([x]) => x);
-    expect(lagen.some((x) => x > von + 20 && x < nach - 20)).toBe(true);
-    // Kein Sprung zurück zu Start: nach dem ersten Bild bleibt die Fläche rechts von ihm.
-    expect(Math.min(...lagen.slice(lagen.findIndex((x) => x > von + 2)))).toBeGreaterThan(von + 2);
+    const m = await page.evaluate((von) => new Promise<{ zuletzt: number; beginn: number }>((fertig, zuSpaet) => {
+      const knopf = (text: string) => [...document.querySelectorAll<HTMLElement>('.unten a, .unten button')].find((k) => k.textContent!.includes(text))!;
+      const mitte = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      const t0 = performance.now();
+      let erstes: Element | null = null; let zuletzt = NaN; let getippt = false;
+      const bild = () => {
+        const abbild = document.querySelector('.unten [data-unten-gleiter]');
+        if (getippt && abbild && abbild !== erstes) {
+          const weg = (abbild.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[0].transform as string;
+          return fertig({ zuletzt, beginn: mitte(knopf('Baustellen')) + Number(/translateX\((-?[\d.]+)px\)/.exec(weg)![1]) });
+        }
+        if (abbild) { erstes = abbild; zuletzt = mitte(abbild); }
+        else if (erstes) zuletzt = mitte(document.querySelector('.unten .unten-punkt-aktiv')!);
+        if (!getippt && abbild && zuletzt > von + 2) { getippt = true; knopf('Baustellen').click(); }
+        if (performance.now() - t0 > 10_000) return zuSpaet(new Error('Die zweite Fahrt hat nicht begonnen.'));
+        requestAnimationFrame(bild);
+      };
+      requestAnimationFrame(bild);
+      knopf('Rechnungen').click();
+    }), von);
+    // Kein Sprung zurück zu Start und keiner voraus zu Rechnungen.
+    expect(m.beginn).toBeGreaterThan(von + 2);
+    expect(Math.abs(m.beginn - m.zuletzt)).toBeLessThan(2);
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    expect(await punkt(page, 'Baustellen').evaluate((el) => el.classList.contains('unten-punkt-aktiv'))).toBe(true);
+    await expect(punkt(page, 'Baustellen')).toHaveClass(/unten-punkt-aktiv/);
+    expect(await mitteVon(page, 'Baustellen')).toBeCloseTo(nach, 0);
   });
 
   test('mit reduzierter Bewegung wechselt die Fläche sofort, ohne Abbild', async ({ page }) => {
