@@ -638,7 +638,8 @@
   @media (prefers-reduced-motion: reduce) { .suchfenster { animation: none; } }
   .such-kopf { flex: none; display: flex; align-items: center; gap: 0.75rem; padding: 0 1.25rem; border-bottom: 1px solid var(--border); }
   .such-lupe { flex: none; color: var(--text-muted); }
-  .such-abbrechen { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent-deep); font-size: var(--groesse-inhalt); font-weight: 500; cursor: pointer; }
+  /* Näher am Feld als die Lupe: sonst fehlt auf 360 px dem Platzhalter das letzte Zeichen, sobald ein Gerät Buchstabenbreiten rundet. */
+  .such-abbrechen { flex: none; margin-left: -0.375rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent-deep); font-size: var(--groesse-inhalt); font-weight: 500; cursor: pointer; }
   /* Am Schreibtisch schließt Esc; am Tablet gibt es die Taste nicht, dort steht „Abbrechen“ wie am Handy. */
   @media (min-width: 1200px) { .such-abbrechen { display: none; } }
   .suchfeld { flex: 1; width: 100%; min-width: 0; border: 0; padding: 1rem 0; font-size: var(--groesse-feld); background: var(--surface); color: var(--text); }

@@ -18,7 +18,8 @@ import { defineConfig, devices } from '@playwright/test';
  * (`tests/durchklick/aufbau.ts`): Monteur, Buchhaltung, Geschäftsführung.
  */
 const ORT = 'http://127.0.0.1:4173';
-const CHROMIUM_START = process.env.CHROMIUM_PFAD ? { executablePath: process.env.CHROMIUM_PFAD } : {};
+// Buchstabenbreiten auf ganze Pixel wie in der CI (Begründung in `playwright.links.config.ts`).
+const CHROMIUM_START = { args: ['--font-render-hinting=full'], ...(process.env.CHROMIUM_PFAD ? { executablePath: process.env.CHROMIUM_PFAD } : {}) };
 
 const STAPEL = {
   VITE_SUPABASE_URL: 'http://127.0.0.1:54321',

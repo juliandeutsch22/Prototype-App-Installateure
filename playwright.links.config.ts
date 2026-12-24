@@ -31,10 +31,18 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 1000 },
-        // Wie im Durchklick: ein fertiger Browser, wenn einer angegeben ist.
-        launchOptions: process.env.CHROMIUM_PFAD
-          ? { executablePath: process.env.CHROMIUM_PFAD }
-          : {},
+        launchOptions: {
+          /*
+            BUCHSTABEN AUF GANZE PIXEL, ÜBERALL (24.12.2026): so rechnet die
+            CI, so rechnen auch manche Rechner. Ohne die Angabe entschied die
+            Schrifteinstellung der Maschine — hier passte „Dunkle Darstellung“
+            in eine Zeile, in der CI brach es um, und niemand sah es vorher.
+            Mit Rundung sind Wörter bis zu 2 px breiter: der strengere Fall.
+          */
+          args: ['--font-render-hinting=full'],
+          // Wie im Durchklick: ein fertiger Browser, wenn einer angegeben ist.
+          ...(process.env.CHROMIUM_PFAD ? { executablePath: process.env.CHROMIUM_PFAD } : {}),
+        },
       },
     },
     {

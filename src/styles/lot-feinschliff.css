@@ -138,8 +138,9 @@
   .darstellung-schalter[aria-checked=true] .darstellung-griff { transform: translateX(1.5rem); }
   .darstellung-schalter:hover .darstellung-schiene { border-color: var(--accent-deep); }
   /* Eine Menüzeile mit dem Schalter am Ende, dessen Schiene bündig mit dem Zähler darüber endet (D1-B13). */
-  .navi-schalter { gap: 0.125rem; cursor: pointer; }
-  .navi-schalter .darstellung-schalter { align-self: center; margin: -0.5625rem -0.25rem -0.5625rem 0; }
+  /* Die Tippfläche ragt beidseits über die Schiene hinaus; sie darf unter dem Wort liegen. Sonst blieb ihm 1 px, und bei gerundeten Buchstabenbreiten brach es um. */
+  .navi-schalter { gap: 0; cursor: pointer; }
+  .navi-schalter .darstellung-schalter { align-self: center; margin: -0.5625rem -0.25rem; }
   .navi .darstellung-schiene { border-color: var(--navi-gruppe); background: var(--navi-linie); }
   .navi .darstellung-griff { background: var(--navi-text); color: var(--navi); }
   .navi .darstellung-schalter:hover .darstellung-schiene { border-color: #fff; }
