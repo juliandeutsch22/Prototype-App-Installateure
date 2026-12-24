@@ -41,6 +41,7 @@ vi.mock('@/lib/db/users', () => ({
 }));
 // Der Betriebsurlaub der Woche (P9) — hier keiner.
 vi.mock('@/lib/db/abwesenheiten', () => ({ listBetriebsurlaubeImZeitraum: vi.fn(async () => []) }));
+vi.mock('@/lib/db/termine', () => ({ listTermineImZeitraum: vi.fn(async () => []) }));
 vi.mock('@/lib/db/vacations', () => ({ listAbwesendInRange: vi.fn(async () => []), listOpenVacations: vi.fn(async () => []) }));
 
 const { leitung } = await import('@/features/dashboard/start/laden');
@@ -114,6 +115,37 @@ describe('V1: Eingeteilte fehlen — heute teilweise, morgen überhaupt', () => 
     ]);
     // Bleibt gleich: B-2 (heute ganz unbesetzt) steht weiter unter „Unbesetzt“.
     expect(d.heuteBetrieb?.find((b) => b.projectNumber === 'B-2')?.unbesetzt).toBe(true);
+  });
+});
+
+/*
+  P-6 (Durchsicht 23.11.2026): wer die Besichtigung macht und fehlt, stand
+  nirgends. Stundenweise zählt nur, was sich überschneidet.
+*/
+describe('P-6: Teilnehmer eines Termins fehlen', () => {
+  it('heute und morgen, mit Uhrzeit und Ort; nicht Betroffenes bleibt still', async () => {
+    const { listTermineImZeitraum } = await import('@/lib/db/termine');
+    const { listAbwesendInRange } = await import('@/lib/db/vacations');
+    const termin = (id: string, datum: string, zeitVon: string | null, zeitBis: string | null, teilnehmer: string[]) => ({
+      id, companyId: 'c1', art: 'Besichtigung', datum, zeitVon, zeitBis, projectNumber: 'B-1', ortName: 'Familie Huber', customerId: null, teilnehmer,
+    });
+    vi.mocked(listTermineImZeitraum).mockResolvedValueOnce([
+      termin('ganz', '2026-10-13', '08:00', null, ['m1']),
+      termin('teils', '2026-10-14', '14:00', '15:00', ['m1', 'x']),
+      termin('vormittag', '2026-10-14', '08:00', '09:00', ['m1']),
+      termin('ohneZeit', '2026-10-14', null, null, ['m1']),
+      termin('andere', '2026-10-13', '08:00', null, ['x']),
+    ] as never);
+    vi.mocked(listAbwesendInRange).mockResolvedValueOnce([
+      { userId: 'm1', von: '2026-10-13', bis: '2026-10-13', grund: null, zeiten: null },
+      { userId: 'm1', von: '2026-10-14', bis: '2026-10-14', grund: 'ZA', zeiten: '13:00–17:00' },
+    ] as never);
+    const d = await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
+    expect(vi.mocked(listTermineImZeitraum)).toHaveBeenCalledWith('c1', '2026-10-13', '2026-10-14');
+    expect(d.termineFehlen).toEqual([
+      { id: 'ganz', datum: '2026-10-13', kopf: 'Besichtigung · ab 08:00', ort: 'Familie Huber · B-1', fehlen: [{ name: 'Max', grund: null }], unbesetzt: true },
+      { id: 'teils', datum: '2026-10-14', kopf: 'Besichtigung · 14:00–15:00', ort: 'Familie Huber · B-1', fehlen: [{ name: 'Max', grund: 'ZA' }], unbesetzt: false },
+    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -38,6 +38,13 @@ vi.mock('@/lib/db/termine', () => ({
   terminAnlegen: (...a: unknown[]) => terminAnlegen(...a),
   terminAendern: (...a: unknown[]) => terminAendern(...a),
   terminLoeschen: (...a: unknown[]) => terminLoeschen(...a),
+}));
+let abwesend: { userId: string; von: string; bis: string; grund: string | null; zeiten: string | null }[] | Error = [];
+vi.mock('@/lib/db/vacations', () => ({
+  listAbwesendInRange: vi.fn(async (von: string) => {
+    if (abwesend instanceof Error) throw abwesend;
+    return abwesend.filter((a) => a.von <= von && a.bis >= von);
+  }),
 }));
 const PROJEKT = { id: 'p1', projectNumber: '2026-042', customerName: 'Familie Huber', status: 'Aktiv' };
 vi.mock('@/lib/db/projects', () => ({
@@ -78,6 +85,7 @@ const fenster = () => screen.getByRole('dialog');
 
 beforeEach(() => {
   termine = [];
+  abwesend = [];
   rolle = 'Verwaltung';
   terminAnlegen.mockClear();
   terminAendern.mockClear();
@@ -125,6 +133,41 @@ describe('Die Liste', () => {
     zeige({ bezug: 'frei', datum: '2026-06-02' });
     expect(await screen.findByRole('button', { name: 'Termin anlegen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ })).toBeInTheDocument();
+  });
+});
+
+/* P-6 (Durchsicht 23.11.2026): beim Einsatz wurde längst gewarnt, beim Termin nie. */
+describe('Teilnehmer, die an dem Tag fehlen (P-6)', () => {
+  const oeffnen = async () => {
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Anna Monteurin/ }));
+  };
+
+  it('ganztags weg: der Hinweis steht da, ohne Grund, und folgt dem Tag', async () => {
+    abwesend = [{ userId: 'anna', von: '2026-06-02', bis: '2026-06-02', grund: 'Krank', zeiten: null }];
+    await oeffnen();
+    expect(await within(fenster()).findByText(/ist an diesem Tag abwesend\./)).toHaveTextContent('Anna Monteurin ist an diesem Tag abwesend.');
+    expect(fenster()).not.toHaveTextContent('Krank');
+    fireEvent.change(screen.getByLabelText(/^Tag/), { target: { value: '2026-06-03' } });
+    await waitFor(() => expect(within(fenster()).queryByText(/abwesend/)).toBeNull());
+  });
+
+  it('stundenweise weg: nur, wenn sich die Zeiten überschneiden', async () => {
+    abwesend = [{ userId: 'anna', von: '2026-06-02', bis: '2026-06-02', grund: null, zeiten: '13:00–17:00' }];
+    await oeffnen();
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '08:00' } });
+    await act(async () => { await Promise.resolve(); });
+    expect(within(fenster()).queryByText(/abwesend/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '14:00' } });
+    expect(await within(fenster()).findByText(/ist zu dieser Zeit abwesend\./)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: ohne Antwort oder ohne Betroffene steht nichts da', async () => {
+    abwesend = new Error('Failed to fetch');
+    await oeffnen();
+    await act(async () => { await Promise.resolve(); });
+    expect(within(fenster()).queryByText(/abwesend/)).toBeNull();
   });
 });
 

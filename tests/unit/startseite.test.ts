@@ -492,6 +492,17 @@ describe('Projektleitung', () => {
     expect(eingeteilteFehlen('2026-10-13', [])).toBeNull();
   });
 
+  it('P-6: ein Termin ohne seine Teilnehmer steht im selben Abschnitt — auch wenn kein Einsatz betroffen ist', () => {
+    const a = eingeteilteFehlen('2026-10-13', [], [
+      { id: 't1', datum: '2026-10-14', kopf: 'Besichtigung · ab 08:00', ort: 'Familie Huber · B-1', fehlen: [{ name: 'Max', grund: null }], unbesetzt: true },
+    ])!;
+    expect(a.zeilen).toHaveLength(1);
+    expect(a.zeilen[0]).toMatchObject({
+      titel: 'Besichtigung · ab 08:00 · Familie Huber · B-1', detail: 'Max abwesend — niemand da',
+      status: { text: 'morgen', ton: 'warn' }, schritt: 'Umplanen',
+    });
+  });
+
   /*
     P9 (Durchsicht 15.11.2026): der Betriebsurlaub ist keine verfügbare Zeit.
     Gegenprobe: vorher zählte die Woche Betriebsurlaub als verfügbar und

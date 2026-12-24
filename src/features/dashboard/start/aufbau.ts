@@ -451,7 +451,7 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(offeneEingaenge(d.offeneEingaenge), u),
     erlaubt(unbesetzteEinsaetze(u.heute, d.heuteBetrieb ?? []), u),
     // V1: wer heute (teilweise) oder morgen fehlt.
-    erlaubt(eingeteilteFehlen(u.heute, d.eingeteiltFehlen ?? []), u),
+    erlaubt(eingeteilteFehlen(u.heute, d.eingeteiltFehlen ?? [], d.termineFehlen ?? []), u),
     // V9: der unterschriebene Schein kommt im Büro an.
     erlaubt(neueScheineAbschnitt(d.neueScheine), u),
     // M04b: Einsätze der nächsten sieben Tage, deren Material niemand deckt.
@@ -703,12 +703,17 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     }));
   }
   // V1: Eingeteilte fehlen — heute teilweise, morgen überhaupt.
-  const fehlen = d.eingeteiltFehlen ?? [];
+  const einsaetzeFehlen = d.eingeteiltFehlen ?? [];
+  const termineFehlen = d.termineFehlen ?? [];
+  const fehlen = [...einsaetzeFehlen, ...termineFehlen.map((t) => ({ ...t, customerName: t.kopf }))];
   if (fehlen.length) {
     const erste = fehlen[0];
     themen.push(wenn(ZIEL.tag(erste.datum), {
       key: 'fehlen', wann: fehlen.some((f) => f.datum === h) ? 'heute' : 'woche',
-      titel: `${anzahl(fehlen.length, 'Einsatz', 'Einsätze')}: Eingeteilte fehlen`,
+      titel: `${[
+        einsaetzeFehlen.length ? anzahl(einsaetzeFehlen.length, 'Einsatz', 'Einsätze') : null,
+        termineFehlen.length ? anzahl(termineFehlen.length, 'Termin', 'Termine') : null,
+      ].filter(Boolean).join(' und ')}: Eingeteilte fehlen`,
       // Ob heute oder morgen, sagt der Stand davor — hier stand es ein zweites Mal (D4-T21).
       detail: `${erste.customerName} · ${erste.fehlen.map((f) => f.name).join(', ')}`,
       status: { text: erste.datum === h ? 'heute' : 'morgen', ton: fehlen.some((f) => f.unbesetzt) ? 'warn' : 'leise' },

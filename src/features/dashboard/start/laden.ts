@@ -63,7 +63,8 @@ import {
 import { fuehrtZeitkonto, einplanbar } from '@/lib/permissions';
 import { getAustrianHolidayName } from '@shared/feiertage';
 import { baustellenTitel } from '@/lib/baustellenTitel';
-import { besetzung, betriebZuFuer, ganztagsWeg } from '@/features/assignments/besetzung';
+import { besetzung, betriebZuFuer, fehltBeimTermin, ganztagsWeg } from '@/features/assignments/besetzung';
+import { bezugText, terminKopf } from '@/features/termine/terminText';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
 import { einsatzZeit } from '@/features/assignments/einsatzZeit';
 import { nachBeginn } from '@/features/assignments/aktuellerEinsatz';
@@ -84,6 +85,7 @@ import {
   type PlanPerson,
   type TagesBaustelle,
   type FehlenZeile,
+  type TerminFehltZeile,
   type TeamLuecke,
   type UnverrechneteScheine,
   type OffeneStundenZeile,
@@ -216,6 +218,8 @@ export interface StartDaten {
   neueScheine?: { id: string; customerName: string; erstelltVonName: string }[];
   /** Einsätze mit ganztags Fehlenden, heute (teilweise) und morgen (V1). */
   eingeteiltFehlen?: FehlenZeile[];
+  /** Dasselbe für Termine: Teilnehmer, die heute oder morgen fehlen (P-6). */
+  termineFehlen?: TerminFehltZeile[];
   abwesendHeute?: Abwesend[];
   /** Wer heute eingeteilt ist, mit seinen Einsätzen — für die Tagesleiste (V11). */
   tagesplan?: PlanPerson[];
@@ -743,7 +747,7 @@ export async function leitung(
     : undefined;
   // V1: auch morgen — wer dann fehlt, soll die Planung heute schon sehen.
   const morgen = tageVerschoben(heute, 1);
-  const [projekte, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen] = await Promise.all([
+  const [projekte, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen, terminePlan] = await Promise.all([
     projekteZusage,
     belegschaftVon(k),
     was.einsatzplanung ? listAssignmentsForDate(user.companyId, heute) : Promise.resolve([]),
@@ -779,6 +783,7 @@ export async function leitung(
       }, { ohne: undefined, woche: [], zu: null })
       : Promise.resolve({ ohne: undefined, woche: [], zu: null }),
     was.einsatzplanung ? still(() => listAssignmentsForDate(user.companyId, morgen), []) : Promise.resolve([]),
+    was.einsatzplanung ? still(() => listTermineImZeitraum(user.companyId, heute, morgen), []) : Promise.resolve([]),
   ]);
   out.projekte = projekte;
   out.hatVerwaltung = alle.some((u) => u.role === 'Verwaltung' && u.active !== false);
@@ -829,6 +834,21 @@ export async function leitung(
     out.eingeteiltFehlen = abwesendUnklar
       ? []
       : [...fehlenAm(heute, einsaetzeHeute, false), ...fehlenAm(morgen, einsaetzeMorgen, true)];
+    /*
+      AUCH BEIM TERMIN (P-6): die Besichtigung um 8 steht in keinem Einsatz,
+      und wer sie macht, konnte krank sein, ohne dass es jemand sah.
+    */
+    out.termineFehlen = abwesendUnklar ? [] : terminePlan.flatMap((t): TerminFehltZeile[] => {
+      const fehlen = t.teilnehmer.flatMap((uid) => {
+        const weg = fehltBeimTermin(abwesendBekannt, uid, t);
+        return weg ? [{ name: nameVon.get(uid) ?? 'Unbekannt', grund: weg.grund }] : [];
+      });
+      if (fehlen.length === 0) return [];
+      return [{
+        id: t.id, datum: t.datum, kopf: terminKopf(t), ort: bezugText(t), fehlen,
+        unbesetzt: fehlen.length === t.teilnehmer.length,
+      }];
+    });
     if (abwesendUnklar) out.abwesenheitUnklar = true;
 
     out.abwesendHeute = abwesendBekannt

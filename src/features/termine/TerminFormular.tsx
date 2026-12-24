@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TERMIN_ARTEN, type AppUser, type Termin, type TerminArt } from '@/types';
 import { terminAendern, terminAnlegen } from '@/lib/db/termine';
+import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
+import { useAuth } from '@/app/AuthContext';
+import { fehltBeimTermin } from '@/features/assignments/besetzung';
 import KundenAuswahl from '@/components/KundenAuswahl';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import PersonPicker from '@/components/PersonPicker';
@@ -80,6 +83,28 @@ export default function TerminFormular({
   /** Die Kennung des neuen Termins: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
   const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
+
+  /*
+    WER AN DEM TAG FEHLT (P-6): beim Einteilen warnt das Formular längst, bei
+    einem Termin sagte niemand etwas. Die Datenbank gibt nur heraus, was die
+    Rolle wissen darf — den Grund nennt dieser Hinweis nie. Kommt keine
+    Antwort, steht nichts da; im Einblick wird nicht gefragt (E85).
+  */
+  const { einblick } = useAuth();
+  const [abwesend, setAbwesend] = useState<{ tag: string; liste: Abwesenheit[] } | null>(null);
+  useEffect(() => {
+    if (!datum || einblick) return;
+    let weg = false;
+    listAbwesendInRange(datum, datum)
+      .then((liste) => { if (!weg) setAbwesend({ tag: datum, liste }); })
+      .catch(() => { if (!weg) setAbwesend(null); });
+    return () => { weg = true; };
+  }, [datum, einblick]);
+  const fehlende = abwesend?.tag === datum
+    ? teilnehmer
+      .filter((uid) => fehltBeimTermin(abwesend.liste, uid, { datum, zeitVon, zeitBis }))
+      .map((uid) => personen.find((p) => p.uid === uid)?.name ?? 'Mitarbeiter')
+    : [];
 
   const leute = useMemo(
     () =>
@@ -206,6 +231,14 @@ export default function TerminFormular({
         onChange={setTeilnehmer}
         emptyHint="Keine aktiven Konten."
       />
+      {fehlende.length > 0 && (
+        <Hinweiszeile stufe="warn">
+          <p>
+            <strong>{fehlende.join(', ')}</strong> {fehlende.length === 1 ? 'ist' : 'sind'} {zeitVon || zeitBis ? 'zu dieser Zeit' : 'an diesem Tag'} abwesend.
+            Der Termin lässt sich trotzdem speichern.
+          </p>
+        </Hinweiszeile>
+      )}
 
       <TextareaField id="termin-notiz" label="Notiz" value={notiz} onChange={(e) => setNotiz(e.target.value)} />
 

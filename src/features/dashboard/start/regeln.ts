@@ -732,6 +732,19 @@ export interface FehlenZeile extends TagesBaustelle {
   datum: string;
 }
 
+/** Ein Termin heute oder morgen, bei dem Teilnehmer fehlen (P-6). */
+export interface TerminFehltZeile {
+  id: string;
+  datum: string;
+  /** „Besichtigung · 08:00–10:00“ */
+  kopf: string;
+  /** Wo: Kunde und Baustelle, wie in der Terminliste. */
+  ort: string;
+  fehlen: { name: string; grund: string | null }[];
+  /** Von den Teilnehmern ist keiner da. */
+  unbesetzt: boolean;
+}
+
 /**
  * „EINGETEILTE FEHLEN“ (Durchsicht 15.11.2026, V1). „Unbesetzt“ meldete nur
  * heute und nur, wenn ALLE weg waren. Fällt der Facharbeiter aus und der
@@ -741,16 +754,23 @@ export interface FehlenZeile extends TagesBaustelle {
  * jeder Einsatz mit Fehlenden. Den Grund nur, wo er sichtbar ist
  * (Datenschutz: die Projektleitung sieht „abwesend“).
  */
-export function eingeteilteFehlen(heute: string, liste: FehlenZeile[]): Abschnitt | null {
-  const zeilen: Zeile[] = liste.map((b) => ({
+export function eingeteilteFehlen(heute: string, liste: FehlenZeile[], termine: TerminFehltZeile[] = []): Abschnitt | null {
+  const zeilen: Zeile[] = [...liste.map((b): Zeile => ({
     key: `fehlen-${b.datum}-${b.projectNumber}`,
     titel: `${b.customerName} · ${b.projectNumber}`,
     detail: `${fehlendeText(b.fehlen)}${b.unbesetzt ? ' — niemand da' : ''}`,
     status: { text: b.datum === heute ? 'heute' : 'morgen', ton: b.unbesetzt ? 'warn' : 'leise' },
     schritt: 'Umplanen',
     to: ZIEL.tag(b.datum, b.unbesetzt ? 'unbesetzt' : undefined),
-  }));
-  return abschnitt('fehlen', 'Eingeteilte fehlen', zeilen, ZIEL.tag(liste[0]?.datum ?? heute));
+  })), ...termine.map((t): Zeile => ({
+    key: `fehlen-termin-${t.id}`,
+    titel: `${t.kopf} · ${t.ort}`,
+    detail: `${fehlendeText(t.fehlen)}${t.unbesetzt ? ' — niemand da' : ''}`,
+    status: { text: t.datum === heute ? 'heute' : 'morgen', ton: t.unbesetzt ? 'warn' : 'leise' },
+    schritt: 'Umplanen',
+    to: ZIEL.tag(t.datum),
+  }))];
+  return abschnitt('fehlen', 'Eingeteilte fehlen', zeilen, ZIEL.tag(liste[0]?.datum ?? termine[0]?.datum ?? heute));
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { Termin } from '@/types';
+import { artName, terminZeit } from '@/features/termine/terminText';
 import { kwSchluessel } from './planungKopf';
 
 /** „Mi 02.09.“ — kurz, für eine Aufzählung. */
@@ -15,6 +17,16 @@ export function eingeteiltText(tage: readonly string[]): string {
   const n = tage.length;
   const liste = n > 4 ? `${tage.slice(0, 3).map(tagKurz).join(', ')}\u00a0…` : tage.map(tagKurz).join(', ');
   return `${n === 1 ? 'An einem Tag' : `An ${n} Tagen`} eingeteilt: ${liste}`;
+}
+
+/**
+ * „1 Termin (Do 03.09. 08:00–10:00 Besichtigung)“ — ab drei Terminen die
+ * ersten zwei und „…“ (P-6).
+ */
+export function termineDerPersonText(termine: readonly Pick<Termin, 'art' | 'datum' | 'zeitVon' | 'zeitBis'>[]): string {
+  const n = termine.length;
+  const einer = (t: (typeof termine)[number]) => [tagKurz(t.datum), terminZeit(t), artName(t.art)].filter(Boolean).join(' ');
+  return `${n === 1 ? '1 Termin' : `${n} Termine`} (${termine.slice(0, 2).map(einer).join(', ')}${n > 2 ? '\u00a0…' : ''})`;
 }
 
 /** Die Woche dieses Tages im Einsatzplan, der Tag markiert. */

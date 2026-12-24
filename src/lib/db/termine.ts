@@ -5,6 +5,7 @@ export {
   listTermineImZeitraum,
   listTermineDerBaustelle,
   listTermineDesKunden,
+  listTermineDerPerson,
   getTermin,
   terminAnlegen,
   terminAendern,

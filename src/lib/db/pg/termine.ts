@@ -62,6 +62,24 @@ export async function listTermineDesKunden(companyId: string, customerId: string
 }
 
 /**
+ * Die Termine, an denen eine Person teilnimmt (P-6): beim Genehmigen eines
+ * Urlaubs und beim Erfassen einer Krankmeldung. Die Buchhaltung liest keine
+ * Termine (`termine_lesen`) und bekommt hier nichts.
+ */
+export async function listTermineDerPerson(companyId: string, uid: string, von: string, bis: string) {
+  const zeilen = await abfragen<Termin>(TERMINE, companyId, {
+    wo: [
+      { art: 'enthaelt', feld: 'teilnehmer', wert: uid },
+      { art: 'ab', feld: 'datum', wert: von },
+      { art: 'bis', feld: 'datum', wert: bis },
+    ],
+    sortiere: { feld: 'datum' },
+    grenze: 500,
+  });
+  return zeilen.sort(nachZeit);
+}
+
+/**
  * Ein Termin — etwa die Besichtigung eines Auftragseingangs (M02b). `null`,
  * wenn es ihn nicht gibt oder diese Rolle ihn nicht sieht (die Buchhaltung
  * liest keine Termine, `termine_lesen`).
