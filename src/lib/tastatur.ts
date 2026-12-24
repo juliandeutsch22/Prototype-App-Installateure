@@ -19,7 +19,7 @@ export const TASTATUR = {
   /** Zahlen mit Nachkommastellen: Beträge, Mengen, Stunden, Prozentsätze. */
   komma: { inputMode: 'decimal' },
   /** Zahlen, bei denen ein Minus oder ein Doppelpunkt vorkommt: volle Tastatur, sonst fehlt das Zeichen. */
-  vorzeichen: { inputMode: 'text', autoCorrect: 'off', spellCheck: false },
+  vorzeichen: { inputMode: 'text' },
   /** Suchen: nichts wird berichtigt oder groß geschrieben („b-2026“ bleibt), die Taste heißt „Suchen“. */
   suche: { inputMode: 'search', enterKeyHint: 'search', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, autoComplete: 'off' },
   /** Kennzeichen, UID, IBAN, BIC: Großbuchstaben, keine Berichtigung. */

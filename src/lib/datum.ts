@@ -38,37 +38,34 @@ export function datumAusMs(ms?: number | null): string {
   Belege, Exporte und Eingabefelder bleiben beim vollen Datum (`datumAT`).
 */
 const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-// Das laufende Jahr ist das in Wien, gleich wo das Gerät steht — sonst fehlte es zu Silvester an der falschen Seite.
+// Das laufende Jahr ist das in Wien, gleich wo das Gerät steht — zu Silvester fehlte es sonst an der falschen Seite.
+// Einmal gebaut: in einer Liste läuft das je Zeile.
 const JAHR_WIEN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna', year: 'numeric' });
 
-/** Wochentag, Tag und Monat, dazu das Jahr, wenn es nicht das laufende ist; `null`, wenn es kein ISO-Datum ist. */
-function teile(iso: string | null | undefined, jetzt: number): { tag: string; datum: string } | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
-  if (!m) return null;
-  // In UTC gerechnet, damit kein Gerät den Tag verschiebt (siehe `datumAT`).
-  const tag = TAGE[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
-  return { tag, datum: `${m[3]}.${m[2]}.${m[1] === JAHR_WIEN.format(jetzt) ? '' : m[1]}` };
+/** Baut die Form aus Wochentag und Datum (mit Jahr, wenn es nicht das laufende ist); was kein ISO-Datum ist, bleibt stehen. */
+function form(iso: string | null | undefined, jetzt: number, f: (tag: string, datum: string) => string): string {
+  const voll = datumAT(iso);
+  if (voll === (iso ?? '')) return voll;
+  // Mitternacht in UTC und dort gelesen, damit kein Gerät den Tag verschiebt (siehe `datumAT`).
+  return f(TAGE[new Date(iso!.slice(0, 10)).getUTCDay()], voll.endsWith(JAHR_WIEN.format(jetzt)) ? voll.slice(0, 6) : voll);
 }
 
 /** „23.11.“ — kurz, ohne Wochentag; „23.11.2025“, wenn es nicht das laufende Jahr ist. */
 export function datumKurz(iso?: string | null, jetzt = Date.now()): string {
-  return teile(iso, jetzt)?.datum ?? iso ?? '';
+  return form(iso, jetzt, (_, datum) => datum);
 }
 
 /** „Mo 23.11.“ — der Tag in einer Zeile oder Liste. */
 export function tagKurz(iso?: string | null, jetzt = Date.now()): string {
-  const t = teile(iso, jetzt);
-  return t ? `${t.tag.slice(0, 2)} ${t.datum}` : iso ?? '';
+  return form(iso, jetzt, (tag, datum) => `${tag.slice(0, 2)} ${datum}`);
 }
 
 /** „Montag, 23.11.“ — der Tag in einem Titel. */
 export function tagLang(iso?: string | null, jetzt = Date.now()): string {
-  const t = teile(iso, jetzt);
-  return t ? `${t.tag}, ${t.datum}` : iso ?? '';
+  return form(iso, jetzt, (tag, datum) => `${tag}, ${datum}`);
 }
 
 /** „Montag, 23.11.2026“ — für Vorlesenamen und Hinweise, immer mit Jahr. */
 export function tagVorlesen(iso?: string | null): string {
-  const t = teile(iso, 0);
-  return t ? `${t.tag}, ${datumAT(iso)}` : iso ?? '';
+  return form(iso, 0, (tag) => `${tag}, ${datumAT(iso)}`);
 }
