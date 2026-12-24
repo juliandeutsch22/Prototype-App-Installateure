@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  NACHRICHT_ZURUECKGELEGT, anhangZurueckgenommen, zurueckgelegteAnhaenge, zurueckgelegteNachricht,
+  NACHRICHT_ZURUECKGELEGT, anhangZurueckgenommen, liegendeNachricht, zurueckgelegteAnhaenge, zurueckgelegteNachricht,
   type ZurueckgelegterAnhang,
 } from './zurueckgelegt';
 import { useAuth } from '@/app/AuthContext';
@@ -152,6 +152,8 @@ export default function Gespraech({
   const [unterwegs, setUnterwegs] = useState<Unterwegs[]>([]);
   const [vorschau, setVorschau] = useState<Map<string, string>>(new Map());
   const [text, setText] = useState('');
+  /** S-5: der Text einer abgelehnten Nachricht, solange das Gespräch geschlossen ist — er bleibt im Merker. */
+  const [liegend, setLiegend] = useState('');
   const [dateien, setDateien] = useState<NeueDatei[]>([]);
   const [dateiFehler, setDateiFehler] = useState<string | null>(null);
   /** S-5: Anhänge einer abgelehnten Nachricht, die nur noch hochgeladen liegen und (noch) nicht zu holen waren. */
@@ -249,17 +251,26 @@ export default function Gespraech({
     wenn das Gespräch gerade offen ist — kommt er ins Eingabefeld; was dort
     schon steht, bleibt davor. Nach dem Effekt darüber, der beim Wechsel
     des Gesprächs das Feld leert — sonst leerte er den Text gleich wieder.
+
+    IST DAS GESPRÄCH GESCHLOSSEN (oft der Grund der Ablehnung), gibt es kein
+    Eingabefeld: der Text steht dann unter dem Sperrgrund zum Kopieren, und
+    der Merker bleibt, bis das Gespräch wieder offen ist.
   */
+  const gesperrt = !!kopf.sperre;
   useEffect(() => {
     if (!user) return undefined;
     const holen = () => {
+      setLiegend(gesperrt ? liegendeNachricht(user.uid, kanal) : '');
+      if (gesperrt) return;
       const zurueck = zurueckgelegteNachricht(user.uid, kanal);
       if (zurueck) setText((jetzt) => (jetzt.trim() ? `${jetzt}\n\n${zurueck}` : zurueck));
     };
     holen();
     window.addEventListener(NACHRICHT_ZURUECKGELEGT, holen);
     return () => window.removeEventListener(NACHRICHT_ZURUECKGELEGT, holen);
-  }, [user, kanal]);
+  }, [user, kanal, gesperrt]);
+  /** Was in einem geschlossenen Gespräch ungesendet ist — auch, was im Feld stand, als es geschlossen wurde. */
+  const ungesendet = gesperrt ? [text, liegend].filter((t) => t.trim()).join('\n\n') : '';
 
   /*
     UND SEINE ANHÄNGE (S-5, Nachzug 29.11.2026). Die vom Gerät kommen mit
@@ -270,7 +281,6 @@ export default function Gespraech({
     bewusst entfernt ist: schließt jemand vorher die App, kommt er beim
     nächsten Öffnen wieder.
   */
-  const gesperrt = !!kopf.sperre;
   const uid = user?.uid;
   useEffect(() => {
     if (!uid) return undefined;
@@ -992,7 +1002,32 @@ export default function Gespraech({
         </div>
 
         {kopf.sperre ? (
-          <p className="eingabe eingabe-gesperrt" ref={(el) => { eingabeRef.current = el; }}>{kopf.sperre}</p>
+          <div className="eingabe eingabe-gesperrt" ref={(el) => { eingabeRef.current = el; }}>
+            <p>{kopf.sperre}</p>
+            {ungesendet && (
+              <>
+                <p className="text-meta">Nicht gesendet:</p>
+                <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-ink">{ungesendet}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      if (await textKopieren(ungesendet)) toast.success('Text kopiert');
+                      else toast.error('Der Text ließ sich nicht kopieren — bitte von Hand markieren.');
+                    }}
+                  >
+                    Text kopieren
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => { if (user) zurueckgelegteNachricht(user.uid, kanal); setLiegend(''); setText(''); }}
+                  >
+                    Verwerfen
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <form className="eingabe" ref={(el) => { eingabeRef.current = el; }} onSubmit={(ev) => { ev.preventDefault(); senden(); }}>
             {dateien.length > 0 && (
