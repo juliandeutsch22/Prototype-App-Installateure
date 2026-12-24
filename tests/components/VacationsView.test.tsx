@@ -2074,9 +2074,9 @@ describe('Genehmigt, noch nicht vorbei (Z1)', () => {
     await nutzer.click(within(await screen.findByRole('dialog', { name: 'Urlaubsantrag' })).getByRole('button', { name: 'Kürzen' }));
     const dialog = await screen.findByRole('dialog', { name: /Urlaub von Max Mustermann kürzen/ });
     fireEvent.change(within(dialog).getByLabelText('Ende (einschließlich)'), { target: { value: '2026-11-04' } });
-    expect(within(dialog).getByText('Bleibt: 02.11.2026 – 04.11.2026.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bleibt: 02.11.2026 – 04.11.2026 (3 Arbeitstage).')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Einen Tag streichen (freiwillig)'), { target: { value: '2026-11-03' } });
-    expect(within(dialog).getByText(/Bleibt: 02\.11\.2026 und 04\.11\.2026 — der Antrag wird in zwei Teile geteilt/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Bleibt: 02\.11\.2026 \(1 Arbeitstag\) und 04\.11\.2026 \(1 Arbeitstag\) — der Antrag wird in zwei Teile geteilt/)).toBeInTheDocument();
     await nutzer.type(within(dialog).getByLabelText(/Grund/), 'Kommt früher zurück');
     await nutzer.click(within(dialog).getByRole('button', { name: 'Kürzen' }));
     await waitFor(() => expect(urlaubKuerzen).toHaveBeenCalledWith({

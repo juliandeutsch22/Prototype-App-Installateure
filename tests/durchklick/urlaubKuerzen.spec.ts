@@ -47,7 +47,7 @@ test('Urlaub: genehmigen, kürzen, im Zeitkonto und im Verlauf', async ({ browse
   await fenster.getByRole('button', { name: 'Kürzen' }).click();
   const dialog = buero.getByRole('dialog', { name: new RegExp(`Urlaub von ${MONTEUR.name} kürzen`) });
   await dialog.getByLabel('Ende (einschließlich)').fill('2027-03-03');
-  await expect(dialog.getByText('Bleibt: 01.03.2027 – 03.03.2027.')).toBeVisible();
+  await expect(dialog.getByText('Bleibt: 01.03.2027 – 03.03.2027 (3 Arbeitstage).')).toBeVisible();
   await dialog.getByLabel(/Grund/).fill('Wird ab Donnerstag gebraucht');
   await dialog.getByRole('button', { name: 'Kürzen' }).click();
   await expect(buero.getByText(/Gekürzt — 2 Tage aus dem Zeitkonto entfernt/)).toBeVisible({ timeout: 15_000 });
