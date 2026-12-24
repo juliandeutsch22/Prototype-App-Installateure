@@ -98,7 +98,7 @@ test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({
     await auswahl.selectOption(BAUSTELLE.nummer, { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   await expect(schritt).toHaveText('1 Zeiten');
-  await page.getByLabel('Tätigkeit (optional)').fill('Bad entkernt, Leitungen neu verlegt.');
+  await page.getByLabel('Tätigkeit (freiwillig)').fill('Bad entkernt, Leitungen neu verlegt.');
   await page.getByLabel(/^Bis/).fill('16:00');
   /*
     ERST ÜBERNEHMEN, DANN UNTERSCHREIBEN. Bis zum 23.09.2026 stand hier kein
@@ -116,7 +116,7 @@ test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({
   */
   await page.getByRole('button', { name: 'Weiter: Material' }).click();
   await expect(schritt).toHaveText('2 Material');
-  await expect(page.getByLabel('Freie Zeile (nicht im Lager geführt)')).toBeVisible();
+  await expect(page.getByLabel('Freie Zeile', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Weiter: Fotos' }).click();
   await expect(schritt).toHaveText('3 Fotos');
   await expect(page.getByLabel('Notizen, Regiearbeiten, Mängel')).toBeVisible();
@@ -267,7 +267,7 @@ test('Im Keller ohne Netz: Schein mit Foto unterschrieben, mit dem Netz angekomm
   // Ab hier im Keller.
   await funkloch(page, context, webkit, true);
 
-  await page.getByLabel('Tätigkeit (optional)').fill('Steigleitung im Keller getauscht.');
+  await page.getByLabel('Tätigkeit (freiwillig)').fill('Steigleitung im Keller getauscht.');
   await page.getByLabel(/^Von/).fill('08:00');
   await page.getByLabel(/^Bis/).fill('10:30');
   await page.getByRole('button', { name: 'Zeile hinzufügen' }).click();

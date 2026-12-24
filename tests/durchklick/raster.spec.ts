@@ -66,7 +66,7 @@ const BREITEN = [
 ];
 
 /*
-  DREI STELLEN LIEGEN NEBEN DEM RASTER (V-3) und werden von ihrem Seitenpaket
+  ZWEI STELLEN LIEGEN NEBEN DEM RASTER (V-3) und werden von ihrem Seitenpaket
   berichtigt — bis dahin stehen sie hier genau: Breite, Seite, Kante, Pixel.
   Jede andere Kante ist rot; ist eine Stelle berichtigt, ist die Prüfung rot,
   bis ihr Eintrag gestrichen ist.
@@ -76,8 +76,6 @@ const OFFEN: Record<string, string> = {
   'Schreibtisch /invoices rechts +2': 'Paket 15: dieselbe Stelle, linke Karte',
   'Schreibtisch /assignments/tag links +10': 'Paket 17: Fünftel der Spalte sind keine ganzen Zellen (`lg:grid-cols-5 lg:gap-x-9`, E24)',
   'Schreibtisch /assignments/tag rechts -2': 'Paket 17: dieselbe Stelle, der Kalender links',
-  'Schreibtisch /worksheet rechts +8': 'Paket 14: `.formular` ist 560 px = 23⅓ Zellen breit',
-  'Tablet /worksheet rechts +8': 'Paket 14: dieselbe Stelle',
 };
 
 /** Jede Seite der Navigation, die die Geschäftsführung ohne zugeschaltetes Modul sieht, dazu die Akten und Seiten ohne Menüpunkt. */

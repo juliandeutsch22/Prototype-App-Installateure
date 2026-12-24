@@ -153,15 +153,17 @@ export default function Postfach({
         )}
         {!fehler && zeilen === null && <SkeletonList rows={4} />}
         {!fehler && zeilen && zeilen.length === 0 && (
-          <EmptyState titel={suche ? 'Nichts gefunden' : auswahl === 'ungelesen' ? 'Alles gelesen' : 'Noch kein Gespräch'}>
-            {suche
-              ? `Kein Gespräch passt zu „${suche}“.`
-              : auswahl === 'ungelesen'
-                ? 'Keine neue Nachricht.'
-                : auswahl === 'baustelle'
-                  ? 'Den Thread einer Baustelle öffnet „Neue Nachricht“ oder die Baustelle selbst.'
-                  : 'Mit „Neue Nachricht“ beginnt eines.'}
-          </EmptyState>
+          <div className="px-4">
+            <EmptyState titel={suche ? 'Nichts gefunden' : auswahl === 'ungelesen' ? 'Alles gelesen' : 'Noch kein Gespräch'}>
+              {suche
+                ? `Kein Gespräch passt zu „${suche}“.`
+                : auswahl === 'ungelesen'
+                  ? 'Keine neue Nachricht.'
+                  : auswahl === 'baustelle'
+                    ? 'Den Thread einer Baustelle öffnet „Neue Nachricht“ oder die Baustelle selbst.'
+                    : 'Mit „Neue Nachricht“ beginnt eines.'}
+            </EmptyState>
+          </div>
         )}
         {!fehler && zeilen && zeilen.length > 0 && (
           <>

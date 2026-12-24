@@ -564,12 +564,14 @@ export default function MyScheduleView() {
                 {error ? (
                   <div className="plan-block"><ErrorState message={error} onRetry={() => setVersuch((n) => n + 1)} /></div>
                 ) : tagLaedt ? (
-                  <LoadingState />
+                  <div className="plan-block"><LoadingState /></div>
                 ) : visible.length === 0 ? (
-                  <EmptyState>
-                    Kein Einsatz an diesem Tag. Die Zahlen im Kalender zeigen, an welchen
-                    Tagen du eingeplant bist.
-                  </EmptyState>
+                  <div className="plan-block">
+                    <EmptyState>
+                      Kein Einsatz an diesem Tag. Die Zahlen im Kalender zeigen, an welchen
+                      Tagen du eingeplant bist.
+                    </EmptyState>
+                  </div>
                 ) : visible.map((a) => {
                   const proj = projects.find((p) => p.projectNumber === a.projectNumber);
                   const liste = ruestlisten.find((l) => l.projectNumber === a.projectNumber);

@@ -145,3 +145,118 @@ test.describe('Meine Zeiteinträge', () => {
     expect(kanten).toHaveLength(1);
   });
 });
+
+test.describe('Handwerksschein', () => {
+  async function aufSchritt(page: Page, nr: number, groesse = HANDY): Promise<void> {
+    await auf(page, '/worksheet', groesse);
+    await page.getByRole('button', { name: /B-2026-0147/ }).click();
+    await page.locator('.schritte button').nth(nr - 1).click();
+    await expect(page.locator('.schritte button').nth(nr - 1)).toHaveAttribute('aria-current', 'step');
+  }
+
+  /*
+    D1-C4. Gegenprobe: vorher stand über dem gesperrten Knopf nichts; der Satz
+    lag 700 px tiefer am Ende der Karte und führte nirgends hin.
+  */
+  test('„Es fehlt: …“ steht über dem gesperrten Knopf und holt das Feld ins Bild', async ({ page }) => {
+    await aufSchritt(page, 4);
+    await expect(page.getByRole('button', { name: 'Unterschreiben und abschließen', exact: true })).toBeDisabled();
+    const zeile = page.getByRole('button', { name: /^Es fehlt: / });
+    await expect(zeile).toHaveText('Es fehlt: Unterschrift Monteur, Name des Kunden, Unterschrift Kunde');
+    await expect.poll(() => imBild(zeile)).toBe(true);
+    await zeile.click();
+    const feld = page.locator('#schein-monteur canvas');
+    await expect(feld).toBeFocused();
+    await expect.poll(() => imBild(feld)).toBe(true);
+  });
+
+  /* D1-A6. Gegenprobe: vorher 0 px — zwei gerundete Leisten Kante an Kante. */
+  test('die Leiste hält 8 px Luft zur Fußinsel und deckt am Ende nichts zu', async ({ page }) => {
+    await aufSchritt(page, 1);
+    const luft = () => page.locator('.aktionsleiste').evaluate((l) => Math.round(document.querySelector('.unten')!.getBoundingClientRect().top - l.getBoundingClientRect().bottom));
+    await expect.poll(luft).toBe(8);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [leiste, letzte] = await Promise.all([page.locator('.aktionsleiste').boundingBox(), karte(page, /^Zeiten$/).boundingBox()]);
+    expect(letzte!.y + letzte!.height).toBeLessThanOrEqual(leiste!.y);
+  });
+
+  /* D1-A7. Gegenprobe: vorher stand der Name 8 px unter der Kante des Blatts, der jedes anderen 24 px. */
+  test('der lange Name der Baustelle steht im Kartenkopf neben „ändern“, zweizeilig', async ({ page }) => {
+    await aufSchritt(page, 1);
+    const aendern = page.getByRole('button', { name: 'Baustelle ändern', exact: true });
+    const blatt = page.locator('main section.karte').filter({ has: aendern });
+    const lage = await blatt.evaluate((k) => {
+      const t = k.querySelector('h2')!.getBoundingClientRect();
+      const a = k.querySelector('.karte-kopf .link')!.getBoundingClientRect();
+      const oben = k.getBoundingClientRect().top;
+      return { luft: Math.round(t.top - oben), zeilen: Math.round(t.height / 24), daneben: a.left >= t.right - 0.5 && a.top < t.bottom };
+    });
+    expect(lage).toEqual({ luft: 12, zeilen: 2, daneben: true });
+  });
+
+  /* V-3 und die Leiste. Gegenprobe: vorher ragte „Weiter“ am Tablet 112 px rechts über die Blätter. */
+  test('am Tablet endet die Leiste mit den Blättern', async ({ page }) => {
+    await aufSchritt(page, 1, TABLET);
+    const kanten = await page.evaluate(() => ['.formular .karte', '.aktionsleiste'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().right)));
+    expect(kanten[1]).toBe(kanten[0]);
+  });
+});
+
+test.describe('Nachrichten', () => {
+  /* D1-I14, D1-P13. Gegenprobe: vorher „B-2026-0147 · Ha…“ und „Notdienst Woche…“, abgeschnitten vom vollen Datum. */
+  test('im Postfach ist am Handy kein Name abgeschnitten', async ({ page }) => {
+    await auf(page, '/nachrichten');
+    const titel = page.locator('.postfach-titel');
+    await expect(titel).toHaveCount(3);
+    expect(await titel.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
+  });
+
+  /*
+    D1-I15. Eine Bildschirmtastatur gibt es hier nicht; nachgestellt wird, was
+    sie dem Browser meldet. Gegenprobe: ohne die Regel bleibt die Insel stehen.
+  */
+  test('mit offener Tastatur weicht die Fußinsel, die Eingabe rückt an den Rand — danach steht sie wieder', async ({ page }) => {
+    await auf(page, '/nachrichten/k1');
+    const tastatur = (hoehe: number) => page.evaluate((h) => {
+      Object.defineProperty(window.visualViewport!, 'height', { value: window.innerHeight - h, configurable: true });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    }, hoehe);
+    const luft = () => page.locator('.eingabe').evaluate((e) => Math.round(window.innerHeight - e.getBoundingClientRect().bottom));
+    const insel = page.locator('.unten');
+    await expect(insel).toBeVisible();
+    const vorher = await luft();
+    expect(vorher).toBeGreaterThan(50);
+    await page.getByRole('textbox', { name: 'Nachricht', exact: true }).focus();
+    await tastatur(320);
+    await expect(insel).toBeHidden();
+    await expect.poll(luft).toBe(0);
+    await tastatur(0);
+    await expect(insel).toBeVisible();
+    await expect.poll(luft).toBe(vorher);
+  });
+});
+
+/*
+  LEERE SEITEN (zweite Durchsicht): im leeren Postfach klebten die Sätze an
+  der linken Kante des Blatts. Gemessen wird der Text selbst. Gegenprobe: am
+  Stand davor steht „Noch kein Gespräch“ 1 px neben der Kante.
+*/
+test.describe('Ohne Einträge', () => {
+  for (const pfad of ['/time', '/my-schedule/mein', '/my-projects', '/material', '/worksheet', '/nachrichten']) {
+    test(`kein Satz klebt an der Kante seines Blatts: ${pfad}`, async ({ page }) => {
+      for (const groesse of [HANDY, TABLET]) {
+        await page.setViewportSize(groesse);
+        await page.goto(`./?pfad=${encodeURIComponent(pfad)}&rolle=Mitarbeiter&bestand=leer`, { waitUntil: 'networkidle' });
+        await expect(page.locator('main p').first()).toBeVisible();
+        const eng = await page.evaluate(() => [...document.querySelectorAll('main .karte p, main .postfach-blatt p, main .postfach-blatt h2')].filter((p) => p.checkVisibility()).flatMap((p) => {
+          const blatt = p.closest('.karte, .postfach-blatt')!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(p);
+          const r = text.getBoundingClientRect();
+          return r.width > 1 && r.left - blatt.left < 12 ? [`${p.textContent} (${Math.round(r.left - blatt.left)} px)`] : [];
+        }));
+        expect(eng, `${groesse.width} px`).toEqual([]);
+      }
+    });
+  }
+});
