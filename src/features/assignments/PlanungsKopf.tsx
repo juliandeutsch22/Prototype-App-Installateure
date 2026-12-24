@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Angaben from '@/components/Angaben';
 import PageHeader from '@/components/PageHeader';
 import { Segmente } from '@/components/LotBausteine';
 import { ANSICHTSWECHSEL } from '@/lib/ansichtswechsel';
@@ -18,7 +19,8 @@ import { ANSICHTSWECHSEL } from '@/lib/ansichtswechsel';
 export type PlanAnsicht = 'woche' | 'monat' | 'tag';
 
 /**
- * Der Seitenkopf — Ortszeile ist die Gruppe der Navigation, wie auf den übrigen Seiten.
+ * Der Seitenkopf — über dem Titel steht der gezeigte Zeitraum mit seiner
+ * Kalenderwoche (V11), nicht der Bereich: den zeigt schon die Navigation.
  *
  * `mehr`: das ⋯ der Seite. Dort steht „Termin anlegen“ (20.10.2026) — in
  * allen drei Ansichten an derselben Stelle, neben der einen Hauptaktion
@@ -26,11 +28,14 @@ export type PlanAnsicht = 'woche' | 'monat' | 'tag';
  * Kopf eines Tages und im Monat gar nicht.
  */
 export function PlanungsSeitenkopf({
+  ort,
   action,
   hilfe,
   mehr,
   stand,
 }: {
+  /** `wochenOrt`, `monatOrt` oder `tagOrt`. */
+  ort: string[];
   action?: ReactElement | false | null;
   hilfe?: ReactNode;
   mehr?: ReactNode;
@@ -39,7 +44,7 @@ export function PlanungsSeitenkopf({
 }) {
   return (
     <PageHeader
-      ort="Aufträge"
+      ort={<Angaben teile={ort} />}
       title="Einsatzplanung"
       subtitle="Wer ist wann auf welcher Baustelle?"
       hilfe={hilfe}

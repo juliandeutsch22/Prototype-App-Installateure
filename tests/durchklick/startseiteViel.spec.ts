@@ -165,10 +165,8 @@ for (const [breite, hoehe, wo] of [[390, 844, 'am Telefon'], [1150, 800, 'bei 1.
       await anmelden(page, KONTEN.chefin.email);
       const verhaeltnis = await startseitePruefen(page);
       test.info().annotations.push({ type: 'Höhe', description: `${verhaeltnis.toFixed(2)} Bildschirme` });
-      // Seit der Linie „Lot“ heisst die Karte „Zu erledigen“ (Protokoll E1).
-      await expect(page.getByText(/Zu erledigen/).first()).toBeVisible();
       // Die Zahl in Klammern wie in jedem Kartentitel (D12, E86).
-      await expect(page.getByRole('heading', { name: /^Zu erledigen \(\d+ Themen?\)$/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /^Braucht dich heute \(\d+\)$/ })).toBeVisible();
       await expect(page.getByRole('link', { name: /Aktive Baustellen/ })).toContainText('40');
       const arbeit = await page.locator('.start-arbeit').boundingBox();
       const kontext = await page.getByRole('complementary', { name: 'Dein Tagesüberblick' }).boundingBox();
@@ -201,7 +199,7 @@ for (const [breite, hoehe, wo] of [[390, 844, 'am Telefon'], [1150, 800, 'bei 1.
       await startseitePruefen(page);
       await expect(page.getByRole('heading', { name: 'Dein Einsatz heute (2)' })).toBeVisible();
       const einsatz = await page.getByRole('region', { name: /Dein Einsatz heute/ }).boundingBox();
-      const aufgaben = await page.getByRole('region', { name: /Zu erledigen/ }).boundingBox();
+      const aufgaben = await page.getByRole('region', { name: /Braucht dich heute/ }).boundingBox();
       expect(einsatz!.y + einsatz!.height).toBeLessThanOrEqual(aufgaben!.y);
       if (breite < 760) {
         // Drei Bereiche, in der Mitte das Plus ohne Wort, dann „Mehr“ (V11); die Zeitaktion sitzt darüber.

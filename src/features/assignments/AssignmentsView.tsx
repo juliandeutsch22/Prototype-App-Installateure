@@ -34,6 +34,7 @@ import { einsatzZeit } from './einsatzZeit';
 import { STUFEN_IM_EINSATZ, stufeAnzahl, stufeImEinsatz } from './stufeImEinsatz';
 import EinsatzFormular from './EinsatzFormular';
 import { AnsichtWahl, PlanungsSeitenkopf } from './PlanungsKopf';
+import { tagOrt } from './planungKopf';
 import { abwesendAm, fmtDay, gleicherTagImMonat, useRuestlistenDesTages } from './einsatzDaten';
 import { BearbeitenKnopf, KopierenKnopf, LoeschenKnopf } from '@/components/Symbolknoepfe';
 
@@ -371,6 +372,7 @@ export default function AssignmentsView() {
         noch keinen Einsatz hat in der Zeile unter den Einsätzen.
       */}
       <PlanungsSeitenkopf
+        ort={tagOrt(date)}
         mehr={
           // Dasselbe ⋯ wie in Woche und Monat; hier öffnet es das Fenster der Karte „Termine“ für den gewählten Tag.
           user && darfTermineSchreiben(user.role) ? (

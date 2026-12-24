@@ -20,7 +20,7 @@ export interface Thema extends Zeile {
 export function themenAbschnitte(themen: (Thema | null | false | undefined)[]): Abschnitt[] {
   const da = themen.filter((t): t is Thema => !!t);
   const teil = (wann: Dringlichkeit): Zeile[] =>
-    da.filter((t) => t.wann === wann).map((t) => ({ key: t.key, titel: t.titel, detail: t.detail, status: t.status, to: t.to }));
+    da.filter((t) => t.wann === wann).map((t) => ({ key: t.key, titel: t.titel, detail: t.detail, status: t.status, schritt: t.schritt, to: t.to }));
   return [
     /*
       „Dringend“, nicht „Überfällig“ (Runde 3, G6): daneben steht die

@@ -43,8 +43,8 @@ export function GruppenKopf({
  * DIE ACHSLINIE ZIEHT IN DER WOCHE DIE ZELLE (`.planung-gruppe-zelle`):
  * dort rollt das Raster am Tablet seitlich, und der Knopf bleibt wie die
  * Namensspalte links stehen (`sticky`) — die Linie muss trotzdem bis ans
- * Ende der Tabelle reichen. Im Monat rollt nichts; dort steht sie im Knopf
- * (`linie`).
+ * Ende der Tabelle reichen. Im Monat steht sie im Knopf (`linie`); rollt er
+ * am Tablet, bleiben Winkel, Zahl und Name stehen (`lot-v11-heute.css`).
  */
 export function GruppenAchse({
   gruppe,

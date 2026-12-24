@@ -1140,15 +1140,18 @@ describe('Der ganze Plan im eigenen Kalender (Plan 10.4, PR B)', () => {
   DER KOPF DER PLANUNG (Linie „Lot“, E2): groß „Diese Woche“, klein die KW.
 */
 describe('Planung — Kopf', () => {
-  it('nennt die Woche beim Namen und die Kalenderwoche darunter', async () => {
+  it('nennt die Woche beim Namen und die Kalenderwoche als Ortszeile — nur einmal', async () => {
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     expect(screen.getByRole('heading', { name: 'Diese Woche' })).toBeInTheDocument();
-    expect(screen.getByText('KW 36 · 31.08. – 06.09.')).toBeInTheDocument();
+    const ort = () => document.querySelector('.seitenkopf-ort')!.textContent!.replace(/\u00a0/g, ' ');
+    expect(ort()).toBe('KW 36 · 31. August bis 6. September');
+    expect(document.querySelector('.planung-kw')).toBeNull();
     // Auf der laufenden Woche gibt es nichts zurückzuspringen.
     expect(screen.queryByRole('button', { name: 'Zurück zu dieser Woche' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Woche vor' }));
     expect(screen.getByRole('heading', { name: 'Nächste Woche' })).toBeInTheDocument();
+    expect(ort()).toMatch(/^KW 37 /);
     // Zurück zu heute ist der kleine Petrol-Kreis mit dem Kalender (E74), kein Wort.
     const heute = screen.getByRole('button', { name: 'Zurück zu dieser Woche' });
     expect(heute).toHaveClass('symbol-rund', 'planung-heute');

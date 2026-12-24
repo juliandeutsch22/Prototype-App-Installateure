@@ -55,7 +55,7 @@ function zeigen(vorschau?: EinsatzVorschauGrund) {
   );
 }
 
-describe('Die Mannschaft heute — Einsatz-Vorschau (E98)', () => {
+describe('Wer ist wo — Einsatz-Vorschau (E98)', () => {
   it('öffnet die Vorschau an Ort und Stelle: Zeit, Adresse, Eingeteilte, Aufgabe', async () => {
     const g = grund();
     zeigen(g);

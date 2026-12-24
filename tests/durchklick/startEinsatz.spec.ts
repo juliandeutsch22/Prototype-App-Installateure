@@ -41,7 +41,7 @@ test.describe('Startseite: ein Einsatz öffnet seine Vorschau', () => {
   test('am Schreibtisch: Fenster mit Zeit, Aufgabe und Eingeteilten, Esc schließt', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await anmelden(page, CHEFIN.email);
-    await expect(page.getByRole('heading', { name: /Die Mannschaft heute/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Wer ist wo/ })).toBeVisible({ timeout: 15_000 });
     await zeile(page).click();
     const fenster = page.getByRole('dialog');
     await expect(fenster).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('Startseite: ein Einsatz öffnet seine Vorschau', () => {
   test('am Handy: ein Blatt im Schleier', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await anmelden(page, CHEFIN.email);
-    await expect(page.getByRole('heading', { name: /Die Mannschaft heute/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Wer ist wo/ })).toBeVisible({ timeout: 15_000 });
     await zeile(page).click();
     const fenster = page.getByRole('dialog');
     await expect(fenster).toHaveAttribute('aria-modal', 'true');
@@ -80,7 +80,7 @@ test.describe('Startseite: ein Einsatz öffnet seine Vorschau', () => {
   test('„Bearbeiten“ führt in die Tagesplanung, die Baustelle gewählt', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await anmelden(page, CHEFIN.email);
-    await expect(page.getByRole('heading', { name: /Die Mannschaft heute/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Wer ist wo/ })).toBeVisible({ timeout: 15_000 });
     await zeile(page).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
     await expect(page).toHaveURL(/\/assignments\/tag/);

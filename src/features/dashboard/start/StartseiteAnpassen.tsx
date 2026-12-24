@@ -17,8 +17,8 @@ import Schalter from '@/components/Schalter';
 /**
  * „STARTSEITE ANPASSEN“ (E68) — im ⋯ des Seitenkopfs der Startseite.
  *
- * Drei Teile: die Zahlen oben (höchstens vier, in eigener Folge), die
- * Bereiche (Arbeitstag, Tagesüberblick) und die Themen unter „Zu erledigen“.
+ * Drei Teile: die Zahlen (höchstens vier, in eigener Folge), die
+ * Bereiche (Arbeitstag, Tagesüberblick) und die Themen unter „Braucht dich heute“.
  * Angeboten wird nur, was die Rolle sehen darf (`waehlbar`); ausgeblendete
  * Themen stehen auf der Seite gesammelt, sie gehen nicht verloren.
  *
@@ -121,7 +121,7 @@ function Inhalt({ onClose, rolle, waehlbar, arbeitstagMoeglich, wahl, themen }: 
 
       {waehlbar.length > 0 && (
         <fieldset className="anpassen-gruppe">
-          <legend className="anpassen-titel">Zahlen oben</legend>
+          <legend className="anpassen-titel">Deine Zahlen</legend>
           <p className="anpassen-hinweis">Höchstens {HOECHSTENS_KENNZAHLEN}. In dieser Reihenfolge stehen sie oben.</p>
           <ul className="anpassen-liste" aria-label="Gewählte Zahlen">
             {gewaehlt.map((k, i) => (
@@ -154,8 +154,8 @@ function Inhalt({ onClose, rolle, waehlbar, arbeitstagMoeglich, wahl, themen }: 
       </fieldset>
 
       <fieldset className="anpassen-gruppe">
-        <legend className="anpassen-titel">Zu erledigen</legend>
-        <p className="anpassen-hinweis">Ausgeblendetes verschwindet nicht: unter „Zu erledigen“ steht, wie viel ausgeblendet ist, und ein Tipp zeigt es.</p>
+        <legend className="anpassen-titel">Braucht dich heute</legend>
+        <p className="anpassen-hinweis">Ausgeblendetes verschwindet nicht: unter „Braucht dich heute“ steht, wie viel ausgeblendet ist, und ein Tipp zeigt es.</p>
         {themen.map((t) => (
           <Schalter key={t.key} id={`zeige-${t.key}`} label={t.name} an={!aus.has(t.key)} onChange={(wert) => zeigen(t.key, wert)} />
         ))}

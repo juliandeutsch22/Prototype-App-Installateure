@@ -692,3 +692,41 @@ describe('Monat — Planlinie', () => {
     expect(document.querySelector('.mo-raster svg[data-motiv="plan"]')).toBeNull();
   });
 });
+
+/*
+  V11: am Tablet rollt der Monat seitlich (`.mo-huelle`). Was nicht mitrollen
+  darf, steht daneben. Gegenprobe: ohne Hülle ist die erste Prüfung rot; mit
+  der Legende darin die zweite.
+*/
+describe('Monat — rollende Hülle am Tablet', () => {
+  it('rollt Kopf und Zeilen gemeinsam und stellt heute neben die Namensspalte', () => {
+    const maß = (name: 'scrollWidth' | 'clientWidth' | 'offsetLeft' | 'offsetWidth', wert: (el: HTMLElement) => number) => {
+      const alt = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get() { return wert(this as HTMLElement); } });
+      return () => { if (alt) Object.defineProperty(HTMLElement.prototype, name, alt); else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]; };
+    };
+    const zurueck = [
+      maß('scrollWidth', (el) => (el.classList.contains('mo-huelle') ? 1484 : 0)),
+      maß('clientWidth', (el) => (el.classList.contains('mo-huelle') ? 672 : 0)),
+      maß('offsetLeft', (el) => (el.hasAttribute('data-heute') ? 384 : 0)),
+      maß('offsetWidth', (el) => (el.classList.contains('mo-ecke') ? 120 : 0)),
+    ];
+    try {
+      const { container } = zeige();
+      const huelle = container.querySelector<HTMLElement>('.mo-huelle')!;
+      expect(huelle.querySelector('.mo-ecke')).not.toBeNull();
+      expect(huelle.querySelector('[role="group"]')).not.toBeNull();
+      expect(huelle.scrollLeft).toBe(264);
+    } finally {
+      zurueck.forEach((z) => z());
+    }
+  });
+
+  it('Legende und Leere stehen neben der Hülle, sie rollen nicht mit', () => {
+    einsaetze = [];
+    const { container } = zeige({ sicht: 'baustellen' });
+    const huelle = container.querySelector<HTMLElement>('.mo-huelle')!;
+    expect(huelle).not.toContainElement(container.querySelector('.mo-legende'));
+    expect(huelle).not.toContainElement(within(screen.getByRole('region', { name: 'Monatsplan nach Baustellen' })).getByText('In diesem Monat ist keine Baustelle eingeplant.'));
+  });
+});
