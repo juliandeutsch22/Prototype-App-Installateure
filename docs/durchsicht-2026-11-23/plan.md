@@ -1760,9 +1760,12 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 11 Zeilen- und Textregel | ausgeliefert 24.12.2026 (E-B17 wartet auf das Bild) | `paket-11.md` |
 | 27 Auslieferung | ausgeliefert 24.12.2026 | `paket-27.md` |
 | 13 Hülle und Startseite | gebaut; D4-P2 und D1-B10 warten auf das Bild der neuen Linie | `paket-13.md` |
+| 14 Die Seiten des Monteurs | gebaut; E-B19 offen, D1-I8 und D1-I15 am Gerät | `paket-14.md` |
+| 15 Rechnungen, Kontoauszug, Nachkalkulation | gebaut; E-F21 (Wortlaut) offen | `paket-15.md` |
+| 19 Team | gebaut | `paket-19.md` |
 | Prüfung 24.12.2026: Rücktrittsbelehrung ab 1.10.2026 und drei Rückfälle | ausgeliefert 24.12.2026 (PR #475) | Stand §123.1 |
 | Prüfung 24.12.2026: Urlaub ab Jänner 2027 und Personendaten | gebaut | `dezember-urlaub.md` |
-| Prüfung 24.12.2026: Schein, Material, Geld | in Arbeit | — |
+| Prüfung 24.12.2026: Schein, Material, Geld | gebaut (Skonto nach Rücklastschrift und uneinbringliche Forderung bei der Steuerberatung) | `dezember-schein.md`, `dezember-material.md`, `dezember-geld.md` |
 | Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026; Wortlaut der Muster am 24.12.2026 auf die Fassung ab 1.10.2026 gestellt | `paket-annahme-recht.md` |
 | Kanzleifragen K-1 bis K-10 (Entscheidung 29.11.2026) | recherchiert; gebaut K-1 a (Paket 4), K-4/K-8 (Annahme), K-6 teilweise und K-7 (Paket 5); folgen K-1 b–d, K-2, K-10 (Paket 24), K-3, K-5, K-9 (Paket 21), K-6 P-8 (Paket 23) | `kanzlei-recherche.md` |
 
