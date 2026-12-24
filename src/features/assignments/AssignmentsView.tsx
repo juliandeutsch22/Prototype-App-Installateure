@@ -13,8 +13,10 @@ import { montagDer, wocheAb } from './wochenplan';
 import FolgetageWahl from './FolgetageWahl';
 import { entferntText, RuestlisteFrage } from '@/lib/db/ruestlisteFrage';
 import RuestlisteWahl from './RuestlisteWahl';
-import { entferntBericht, folgeBericht, folgetageGueltig, naechsterWerktag, tagDanach, type FolgetageStand } from './folgetage';
+import { ABGESCHLOSSEN_KURZ, istAbgeschlossen, entferntBericht, folgeBericht, folgetageGueltig, naechsterWerktag, tagDanach, type FolgetageStand } from './folgetage';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useFehlendeBaustellen, useLaufendeUebernehmen } from './fehlendeBaustellen';
+import { usePlanRunde } from './planRunde';
 import TermineKarte from '@/features/termine/TermineKarte';
 import { terminKopf } from '@/features/termine/terminText';
 import { todayStr } from '@/lib/time';
@@ -73,8 +75,9 @@ export default function AssignmentsView() {
         comment: r.comment ?? '', zeitVon: r.zeitVon ?? null, zeitBis: r.zeitBis ?? null, createdBy: user.uid,
       })), true);
       const { geplant, zeilen } = folgeBericht(tage);
-      if (zeilen.length > 0) toast.info(`Auf ${fmtDay(ziel)} kopiert — ${zeilen.join(' ')}`);
-      else if (geplant > 0) toast.success(`Auf ${fmtDay(ziel)} kopiert`);
+      const zu = istAbgeschlossen(projects, pn) ? ` · ${ABGESCHLOSSEN_KURZ}` : '';
+      if (zeilen.length > 0) toast.info(`Auf ${fmtDay(ziel)} kopiert — ${zeilen.join(' ')}${zu}`);
+      else if (geplant > 0) toast.success(`Auf ${fmtDay(ziel)} kopiert${zu}`);
       else toast.info(`Am ${fmtDay(ziel)} war schon alles so geplant.`);
     } catch (e) {
       toast.error(`Nicht kopiert: ${e instanceof Error ? e.message : 'unbekannter Fehler'}`);
@@ -171,6 +174,15 @@ export default function AssignmentsView() {
   /** Das Formular — „Bearbeiten“ in der Tagesübersicht springt dorthin. */
   const formular = useRef<HTMLDivElement>(null);
 
+  /*
+    AUCH DER OFFENE TAG BLEIBT AKTUELL (P-4), wie die Woche: scheitert nur das
+    Nachsehen, bleibt der Stand stehen und es kommt kein Hinweis.
+  */
+  const { runde, nachsehen } = usePlanRunde();
+  const [projekteDa, setProjekteDa] = useState(false);
+  const laufendeUebernehmen = useLaufendeUebernehmen();
+  const gut = useRef(new Map<string, string>());
+
   /**
    * Baustellen und Belegschaft — beides Auswahlfelder dieser Ansicht.
    *
@@ -182,16 +194,23 @@ export default function AssignmentsView() {
   useEffect(() => {
     if (!user) return;
     listActiveProjects(user.companyId)
-      .then(setProjects)
-      .catch(() => setNebenFehler('Die Baustellen'));
+      .then((aktiv) => {
+        setProjects(laufendeUebernehmen(aktiv));
+        gut.current.set('Die Baustellen', 'da');
+        setNebenFehler((f) => (f === 'Die Baustellen' ? null : f));
+      })
+      .catch(() => { if (!gut.current.has('Die Baustellen')) setNebenFehler('Die Baustellen'); })
+      .finally(() => setProjekteDa(true));
     listUsers(user.companyId)
       .then((u) => {
         setUsers(u);
         belegschaftMerken({ users: u });
+        gut.current.set('Die Belegschaft', 'da');
+        setNebenFehler((f) => (f === 'Die Belegschaft' ? null : f));
       })
-      .catch(() => setNebenFehler('Die Belegschaft'))
+      .catch(() => { if (!gut.current.has('Die Belegschaft')) setNebenFehler('Die Belegschaft'); })
       .finally(() => setBelegschaftDa(true));
-  }, [user, belegschaftMerken]);
+  }, [user, belegschaftMerken, runde, laufendeUebernehmen]);
 
   /**
    * Wer im angezeigten Monat fehlt — genehmigter Urlaub und Zeitausgleich,
@@ -219,10 +238,12 @@ export default function AssignmentsView() {
         if (verworfen) return;
         setUrlaube(rows);
         setUrlaubFehlt(false);
+        gut.current.set('Die Abwesenheiten', von);
       })
       .catch(() => {
-        if (verworfen) return;
+        if (verworfen || gut.current.get('Die Abwesenheiten') === von) return;
         setUrlaube([]);
+        gut.current.delete('Die Abwesenheiten');
         setUrlaubFehlt(true);
       });
     listBetriebsurlaubeImZeitraum(user.companyId, von, bis)
@@ -230,16 +251,18 @@ export default function AssignmentsView() {
         if (verworfen) return;
         setBetriebsurlaube(rows);
         setBetriebsurlaubFehlt(false);
+        gut.current.set('Der Betriebsurlaub', von);
       })
       .catch(() => {
-        if (verworfen) return;
+        if (verworfen || gut.current.get('Der Betriebsurlaub') === von) return;
         setBetriebsurlaube([]);
+        gut.current.delete('Der Betriebsurlaub');
         setBetriebsurlaubFehlt(true);
       });
     return () => {
       verworfen = true;
     };
-  }, [user, cursor.year, cursor.month, abwesendVersuch]);
+  }, [user, cursor.year, cursor.month, abwesendVersuch, runde]);
   const abwesenheitFehler = urlaubFehlt
     ? 'Die Abwesenheiten'
     : betriebsurlaubFehlt
@@ -288,6 +311,9 @@ export default function AssignmentsView() {
     () => wochenEinsaetze.filter((a) => a.date === date),
     [wochenEinsaetze, date],
   );
+  const einsatzNummern = useMemo(() => wochenEinsaetze.map((a) => a.projectNumber), [wochenEinsaetze]);
+  useFehlendeBaustellen(user?.companyId, projekteDa, einsatzNummern, projects, (gefunden) =>
+    setProjects((alt) => [...alt, ...gefunden.filter((p) => !alt.some((x) => x.projectNumber === p.projectNumber))]));
 
   /**
    * Belegte Tage des Monats: gezählt wird die Zahl der BAUSTELLEN, nicht der
@@ -429,6 +455,7 @@ export default function AssignmentsView() {
               urlaube={urlaube}
               betriebsurlaube={betriebsurlaube}
               termineDesTages={termineDesTages}
+              onNachsehen={nachsehen}
               tagesListen={tagesListen}
               bereit={einsaetzeDa && listenDa}
               karten={{ titel: `Einsatz planen — ${fmtDay(date)}` }}
@@ -444,6 +471,7 @@ export default function AssignmentsView() {
             titel={`Termine am ${fmtDay(date)}`}
             vorgabe={{ bezug: 'frei', datum: date }}
             onTermine={setTermineDesTages}
+            runde={runde}
             anlegen={terminAnlegen}
           />
 

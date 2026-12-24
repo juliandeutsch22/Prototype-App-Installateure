@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { darfTermineSchreiben } from '@/lib/permissions';
 import { listTermineDerBaustelle, listTermineDesKunden, listTermineImZeitraum, terminLoeschen } from '@/lib/db/termine';
@@ -31,6 +31,7 @@ export default function TermineKarte({
   onTermine,
   onStand,
   anlegen = 0,
+  runde = 0,
 }: {
   titel: string;
   vorgabe: TerminVorgabe;
@@ -48,6 +49,8 @@ export default function TermineKarte({
    * Fenster und einem Schreibweg, und die Liste lädt nach dem Speichern neu.
    */
   anlegen?: number;
+  /** Wächst die Zahl, holt die Karte ihre Termine neu — der offene Tagesplan bleibt damit aktuell (P-4). */
+  runde?: number;
 }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -76,15 +79,25 @@ export default function TermineKarte({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, schluessel]);
 
+  /*
+    Wofür zuletzt eine Antwort kam: scheitert nur das Nachsehen, bleibt der
+    Stand stehen. Nach „Erneut versuchen“ oder einem geänderten Termin
+    (`versuch`) gilt das nicht — dann ist der Stand bekannt veraltet.
+  */
+  const gutFuer = useRef<{ laden: typeof laden; versuch: number } | null>(null);
   useEffect(() => {
     let verworfen = false;
-    setFehler(false);
+    const steht = () => gutFuer.current?.laden === laden && gutFuer.current.versuch === versuch;
+    if (!steht()) setFehler(false);
     laden()
       .then((t) => {
-        if (!verworfen) setTermine(t);
+        if (verworfen) return;
+        gutFuer.current = { laden, versuch };
+        setFehler(false);
+        setTermine(t);
       })
       .catch(() => {
-        if (!verworfen) {
+        if (!verworfen && !steht()) {
           setTermine([]);
           setFehler(true);
         }
@@ -92,7 +105,7 @@ export default function TermineKarte({
     return () => {
       verworfen = true;
     };
-  }, [laden, versuch]);
+  }, [laden, versuch, runde]);
 
   useEffect(() => {
     if (termine) onTermine?.(termine);

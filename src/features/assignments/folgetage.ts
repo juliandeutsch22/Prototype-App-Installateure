@@ -1,4 +1,5 @@
 import type { FolgeEntfernt, FolgeTag } from '@/lib/db/assignments';
+import type { Project } from '@/types';
 import { fmtDay } from './einsatzDaten';
 import { getAustrianHolidayName } from '@/lib/time';
 
@@ -79,4 +80,14 @@ export interface FolgetageStand {
 /** Ist die Wahl so, dass entfernt werden kann? Ohne Haken immer. */
 export function folgetageGueltig(tag: string, s: FolgetageStand): boolean {
   return !s.an || (!!s.bis && s.bis > tag && s.bis <= tagDanach(tag, FOLGETAGE_HOECHSTENS - 1));
+}
+
+/*
+  EINSÄTZE AUF ABGESCHLOSSENEN BAUSTELLEN BLEIBEN MÖGLICH (E-F19, Nacharbeit)
+  — aber sie werden benannt: im Formular, beim Kopieren und beim Verschieben.
+*/
+export const ABGESCHLOSSEN_KURZ = 'Baustelle ist abgeschlossen';
+
+export function istAbgeschlossen(projekte: readonly Pick<Project, 'projectNumber' | 'status'>[], nummer: string): boolean {
+  return projekte.some((p) => p.projectNumber === nummer && p.status === 'Abgeschlossen');
 }

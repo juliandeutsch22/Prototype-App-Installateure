@@ -7,6 +7,9 @@ import type { AppUser, Assignment, EinsatzMaterial, Material, Project, RuestPosi
 import AssignmentsView from '@/features/assignments/AssignmentsView';
 import { listTermineImZeitraum } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
+import { listAbwesendInRange } from '@/lib/db/vacations';
+import { listProjectsByNumbers } from '@/lib/db/projects';
+import { aktualisierenAusloesen } from '@/lib/aktualisieren';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
@@ -1012,6 +1015,60 @@ describe('Abwesenheiten nicht geladen (P-5)', () => {
     zeige();
     await screen.findByText(/Einsatz planen/);
     expect(screen.queryByText(/konnte nicht geladen werden/)).toBeNull();
+  });
+});
+
+/* P-4 (Durchsicht 23.11.2026): auch der offene Tag bleibt aktuell. */
+describe('Der offene Tag bleibt aktuell (P-4)', () => {
+  const plane = async () => {
+    zeige();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
+  };
+  const krank = { userId: 'u1', von: HEUTE, bis: HEUTE, grund: null, zeiten: null };
+
+  it('„Jetzt aktualisieren“ holt Abwesenheiten und Termine neu; die Eingabe bleibt', async () => {
+    await plane();
+    const termineVorher = vi.mocked(listTermineImZeitraum).mock.calls.length;
+    weitereAbwesend = [krank];
+    act(() => aktualisierenAusloesen());
+    expect((await screen.findAllByText(/abwesend/)).length).toBeGreaterThan(0);
+    expect(vi.mocked(listTermineImZeitraum).mock.calls.length).toBe(termineVorher + 1);
+    expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked();
+  });
+
+  it('meldet sich jemand krank, während geplant wird, sagt es die Meldung nach dem Speichern', async () => {
+    await plane();
+    weitereAbwesend = [krank];
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    expect(await screen.findByText(/Einsatz gespeichert — Max Mustermann ist am .* inzwischen abwesend\./)).toBeInTheDocument();
+    expect(speichere).toHaveBeenCalledTimes(1);
+  });
+
+  it('bleibt gleich: wer schon als abwesend dastand, wird nicht noch einmal gemeldet; ohne Antwort zählt das Gespeicherte', async () => {
+    weitereAbwesend = [krank];
+    await plane();
+    await screen.findAllByText(/abwesend/);
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    expect(await screen.findByText('Einsatz gespeichert')).toBeInTheDocument();
+    expect(screen.queryByText(/inzwischen abwesend/)).toBeNull();
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await waitFor(() => expect(speichere).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+});
+
+/* N-P-5: die Baustelle eines geplanten Einsatzes kann inzwischen abgeschlossen sein. */
+describe('Abgeschlossene Baustelle wird benannt (N-P-5)', () => {
+  it('im Formular und in der Meldung nach dem Kopieren', async () => {
+    vi.mocked(listProjectsByNumbers).mockResolvedValueOnce([{ ...PROJEKT, id: 'p9', projectNumber: '2025-900', customerName: 'Altbau Gruber', status: 'Abgeschlossen' } as Project & { id: string }]);
+    einsaetze = [{ id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2025-900', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string }];
+    folgeAntwort = [{ datum: '2026-09-02', ergebnis: 'geplant', eingeteilt: ['Max Mustermann'], abwesend: [], anderswo: [] }];
+    zeige({ datum: HEUTE, projectNumber: '2025-900' });
+    expect(await screen.findByText(/Baustelle ist abgeschlossen\. Einplanen geht trotzdem/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /^Altbau Gruber \(2025-900\) auf .* kopieren$/ }));
+    expect(await screen.findByText(/kopiert · Baustelle ist abgeschlossen/)).toBeInTheDocument();
   });
 });
 

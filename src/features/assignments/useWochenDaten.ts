@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { einplanbar } from '@/lib/permissions';
-import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
+import { listActiveProjects } from '@/lib/db/projects';
 import { listUsers } from '@/lib/db/users';
 import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
@@ -12,6 +12,8 @@ import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import type { WithId } from '@/lib/db/core';
 import type { Project, AppUser, Assignment, Betriebsurlaub, Termin } from '@/types';
 import { einsatzZeit } from './einsatzZeit';
+import { useFehlendeBaustellen, useLaufendeUebernehmen } from './fehlendeBaustellen';
+import { usePlanRunde } from './planRunde';
 import { nachEinstufung, type Brett, type TagBaustelle, type TagStand, type Zelle } from './planTypen';
 
 /**
@@ -41,6 +43,9 @@ export const NICHT_EINPLANBAR = 'Nicht mehr einplanbar';
 export function abwesendText(a: Pick<Abwesenheit, 'grund' | 'zeiten'>): string {
   return [a.grund ?? 'abwesend', a.zeiten].filter(Boolean).join(' ');
 }
+
+/** Was neben den Einsätzen geladen wird — der Hinweis nennt, was davon fehlt. */
+type NebenTeil = 'Die Belegschaft' | 'Die Baustellen' | 'Die Abwesenheiten' | 'Die Termine' | 'Der Betriebsurlaub';
 
 /**
  * Was die Woche sich für den zweiten Besuch merkt (Stufe 3), je Zeitraum.
@@ -80,7 +85,22 @@ export function useWochenDaten(tage: string[]) {
   const [betriebsurlaube, setBetriebsurlaube] = useState<Betriebsurlaub[]>(() => gemerkt?.betriebsurlaube ?? []);
   const [termine, setTermine] = useState<Termin[]>(() => gemerkt?.termine ?? []);
   const [error, setError] = useState<string | null>(null);
-  const [nebenFehler, setNebenFehler] = useState<string | null>(null);
+  const { runde, nachsehen } = usePlanRunde();
+  /*
+    WAS NICHT GELADEN IST — je Teil, damit ein gelungenes Nachladen genau
+    seinen Hinweis wegnimmt. Scheitert nur das Nachsehen (P-4), bleibt der
+    Stand stehen und es kommt kein Hinweis: `gut` hält je Teil fest, für
+    welchen Zeitraum schon eine Antwort da war.
+  */
+  const [fehlt, setFehlt] = useState<ReadonlySet<NebenTeil>>(() => new Set());
+  const gut = useRef(new Map<NebenTeil, string>());
+  const meldeTeil = useCallback((teil: NebenTeil, da: boolean) => setFehlt((alt) => {
+    if (alt.has(teil) !== da) return alt;
+    const neu = new Set(alt);
+    if (da) neu.delete(teil);
+    else neu.add(teil);
+    return neu;
+  }), []);
   /*
     ABWESENHEITEN ODER BETRIEBSURLAUB NICHT GELADEN (V10, 13.11.2026, Auftrag
     9.6/11.2): dann ist „frei“ keine Auskunft. Die Seiten zeigen statt der
@@ -115,23 +135,31 @@ export function useWochenDaten(tage: string[]) {
   /** Nach dem Anlegen, Ändern oder Löschen eines Termins: dieselbe Abfrage noch einmal. */
   const [termineStand, setTermineStand] = useState(0);
 
+  const laufendeUebernehmen = useLaufendeUebernehmen();
   useEffect(() => {
     if (!user) return;
     listUsers(user.companyId)
       .then((u) => {
         setUsers(u);
         setBelegschaftDa(true);
+        gut.current.set('Die Belegschaft', 'da');
+        meldeTeil('Die Belegschaft', true);
       })
-      .catch(() => setNebenFehler('Die Belegschaft'))
+      .catch(() => {
+        if (!gut.current.has('Die Belegschaft')) meldeTeil('Die Belegschaft', false);
+      })
       .finally(() => setBelegschaftGeladen(true));
     listActiveProjects(user.companyId)
-      // Nachgeladene (etwa abgeschlossene) Baustellen bleiben: sonst fiele ihr Kunde kurz auf die Nummer zurück.
-      .then((aktiv) =>
-        setProjects((alt) => [...aktiv, ...alt.filter((p) => !aktiv.some((x) => x.projectNumber === p.projectNumber))]),
-      )
-      .catch(() => setNebenFehler('Die Baustellen'))
+      .then((aktiv) => {
+        setProjects(laufendeUebernehmen(aktiv));
+        gut.current.set('Die Baustellen', 'da');
+        meldeTeil('Die Baustellen', true);
+      })
+      .catch(() => {
+        if (!gut.current.has('Die Baustellen')) meldeTeil('Die Baustellen', false);
+      })
       .finally(() => setProjekteDa(true));
-  }, [user]);
+  }, [user, runde, meldeTeil, laufendeUebernehmen]);
 
   useEffect(() => {
     if (!user) return;
@@ -173,15 +201,17 @@ export function useWochenDaten(tage: string[]) {
         if (!verworfen) {
           setUrlaube(r);
           setUrlaubFehlt(false);
+          gut.current.set('Die Abwesenheiten', fuer);
+          meldeTeil('Die Abwesenheiten', true);
         }
       })
       .catch(() => {
-        if (!verworfen) setUrlaube([]);
+        if (verworfen || gut.current.get('Die Abwesenheiten') === fuer) return;
+        setUrlaube([]);
+        gut.current.delete('Die Abwesenheiten');
         // Ohne Hinweis sähe „niemand abwesend" aus wie eine Auskunft.
-        if (!verworfen) {
-          setUrlaubFehlt(true);
-          setNebenFehler('Die Abwesenheiten');
-        }
+        setUrlaubFehlt(true);
+        meldeTeil('Die Abwesenheiten', false);
       })
       .finally(() => {
         if (!verworfen) setAbwesendFuer(fuer);
@@ -189,7 +219,7 @@ export function useWochenDaten(tage: string[]) {
     return () => {
       verworfen = true;
     };
-  }, [user, von, bis, abwesendStand]);
+  }, [user, von, bis, abwesendStand, runde, meldeTeil]);
 
   /*
     DIE TERMINE DES ZEITRAUMS (Plan 10.4): eine Lieferung am Dienstag 8–10
@@ -203,13 +233,16 @@ export function useWochenDaten(tage: string[]) {
     const fuer = `${von}|${bis}`;
     listTermineImZeitraum(user.companyId, von, bis)
       .then((t) => {
-        if (!verworfen) setTermine(t);
+        if (verworfen) return;
+        setTermine(t);
+        gut.current.set('Die Termine', fuer);
+        meldeTeil('Die Termine', true);
       })
       .catch(() => {
-        if (!verworfen) {
-          setTermine([]);
-          setNebenFehler('Die Termine');
-        }
+        if (verworfen || gut.current.get('Die Termine') === fuer) return;
+        setTermine([]);
+        gut.current.delete('Die Termine');
+        meldeTeil('Die Termine', false);
       })
       .finally(() => {
         if (!verworfen) setTermineFuer(fuer);
@@ -218,9 +251,13 @@ export function useWochenDaten(tage: string[]) {
       verworfen = true;
     };
     // Beim Nachladen nach einem geänderten Termin bleibt der Plan stehen: der Zeitraum ist derselbe.
-  }, [user, von, bis, termineStand]);
+  }, [user, von, bis, termineStand, runde, meldeTeil]);
   const termineAm = useCallback((tag: string) => termine.filter((t) => t.datum === tag), [termine]);
-  const termineNeuLaden = useCallback(() => setTermineStand((n) => n + 1), []);
+  const termineNeuLaden = useCallback(() => {
+    // Eben geändert: der alte Stand ist bekannt falsch — scheitert das Laden, steht der Hinweis da.
+    gut.current.delete('Die Termine');
+    setTermineStand((n) => n + 1);
+  }, []);
 
   /** Der Betrieb hat zu — an diesen Tagen ist niemand „frei". */
   useEffect(() => {
@@ -232,28 +269,31 @@ export function useWochenDaten(tage: string[]) {
         if (!verworfen) {
           setBetriebsurlaube(r);
           setZuFehlt(false);
+          gut.current.set('Der Betriebsurlaub', fuer);
+          meldeTeil('Der Betriebsurlaub', true);
         }
       })
       .finally(() => {
         if (!verworfen) setZuStandFuer(fuer);
       })
       .catch(() => {
-        if (!verworfen) {
-          setBetriebsurlaube([]);
-          setZuFehlt(true);
-          // Ohne Hinweis sähe ein geschlossener Tag aus wie ein gewöhnlicher.
-          setNebenFehler('Der Betriebsurlaub');
-        }
+        if (verworfen || gut.current.get('Der Betriebsurlaub') === fuer) return;
+        setBetriebsurlaube([]);
+        gut.current.delete('Der Betriebsurlaub');
+        setZuFehlt(true);
+        // Ohne Hinweis sähe ein geschlossener Tag aus wie ein gewöhnlicher.
+        meldeTeil('Der Betriebsurlaub', false);
       });
     return () => {
       verworfen = true;
     };
-  }, [user, von, bis, abwesendStand]);
+  }, [user, von, bis, abwesendStand, runde, meldeTeil]);
   /** Abwesenheiten und Betriebsurlaub noch einmal laden; der Hinweis geht, bis eine Antwort da ist. */
   const abwesenheitenNeuLaden = useCallback(() => {
-    setNebenFehler((f) => (f === 'Die Abwesenheiten' || f === 'Der Betriebsurlaub' ? null : f));
+    meldeTeil('Die Abwesenheiten', true);
+    meldeTeil('Der Betriebsurlaub', true);
     setAbwesendStand((n) => n + 1);
-  }, []);
+  }, [meldeTeil]);
 
   /** Tag -> Bezeichnung des Betriebsurlaubs, falls einer ist. */
   const zuAm = useMemo(() => {
@@ -317,36 +357,9 @@ export function useWochenDaten(tage: string[]) {
     return ausserhalb.length > 0 ? [...g, { name: NICHT_EINPLANBAR, leute: ausserhalb }] : g;
   }, [staff, ausserhalb]);
 
-  /*
-    DIE KUNDEN ZU BAUSTELLEN, DIE NICHT MEHR LAUFEN (10.10.2026). Geladen
-    werden die laufenden und pausierten Baustellen; ein Einsatz auf einer
-    abgeschlossenen zeigte deshalb nur die Nummer. Die fehlenden kommen nach.
-  */
-  /** Schon gefragte Nummern — eine, die es nicht (mehr) gibt, wird nicht bei jeder Live-Meldung neu gesucht. */
-  const nachgefragt = useRef(new Set<string>());
-  /** Nummern, deren Nachfrage beantwortet ist (gefunden, nicht gefunden oder gescheitert). */
-  const [beantwortet, setBeantwortet] = useState<ReadonlySet<string>>(() => new Set());
-  useEffect(() => {
-    // Erst mit den laufenden Baustellen: vorher wäre jede Nummer „fehlend“ und würde einzeln gesucht.
-    if (!user || !projekteDa) return;
-    const bekannt = new Set(projects.map((p) => p.projectNumber));
-    const fehlend = [...new Set(einsaetze.map((a) => a.projectNumber))].filter(
-      (n) => n && !bekannt.has(n) && !nachgefragt.current.has(n),
-    );
-    if (fehlend.length === 0) return;
-    for (const n of fehlend) nachgefragt.current.add(n);
-    // Ohne Abbruch beim nächsten Lauf: die Nummern sind schon als gefragt
-    // vermerkt, ein verworfenes Ergebnis käme nie wieder. Das Zusammenführen
-    // ist ohnehin doppelt sicher.
-    listProjectsByNumbers(user.companyId, fehlend)
-      .then((gefunden) => {
-        if (gefunden.length === 0) return;
-        setProjects((alt) => [...alt, ...gefunden.filter((p) => !alt.some((x) => x.projectNumber === p.projectNumber))]);
-      })
-      // Ohne sie steht die Nummer da — wie bisher; kein eigener Hinweis.
-      .catch(() => undefined)
-      .finally(() => setBeantwortet((alt) => new Set([...alt, ...fehlend])));
-  }, [user, einsaetze, projects, projekteDa]);
+  const einsatzNummern = useMemo(() => einsaetze.map((a) => a.projectNumber), [einsaetze]);
+  const beantwortet = useFehlendeBaustellen(user?.companyId, projekteDa, einsatzNummern, projects, (gefunden) =>
+    setProjects((alt) => [...alt, ...gefunden.filter((p) => !alt.some((x) => x.projectNumber === p.projectNumber))]));
 
   /** uid -> Tag -> was dort steht. */
   const brett = useMemo(() => {
@@ -493,10 +506,15 @@ export function useWochenDaten(tage: string[]) {
   }, [vollstaendig, zeitraum]);
   const geladen = grundlageDa && (namenDa || standFuer === zeitraum);
 
-  // Gemerkt wird nur ein vollständiger Stand, und nur unter seinem Zeitraum.
+  /*
+    Gemerkt wird nur ein vollständiger Stand, und nur unter seinem Zeitraum.
+    Fehlt ein Teil, nicht (Grenze 24, mit P-4): sonst stünde beim nächsten
+    Besuch „niemand fehlt“ da, ohne den Hinweis, dass nichts geladen ist.
+  */
+  const lueckenlos = vollstaendig && fehlt.size === 0 && !urlaubFehlt && !zuFehlt;
   useEffect(() => {
-    if (vollstaendig) merken({ users, projects, urlaube, betriebsurlaube, termine });
-  }, [vollstaendig, merken, users, projects, urlaube, betriebsurlaube, termine]);
+    if (lueckenlos) merken({ users, projects, urlaube, betriebsurlaube, termine });
+  }, [lueckenlos, merken, users, projects, urlaube, betriebsurlaube, termine]);
 
   return {
     users,
@@ -509,7 +527,9 @@ export function useWochenDaten(tage: string[]) {
     termineAm,
     termineNeuLaden,
     error,
-    nebenFehler,
+    nebenFehler: [...fehlt][0] ?? null,
+    /** Abwesenheiten, Termine, Baustellen und Belegschaft jetzt neu holen — der Plan bleibt dabei stehen. */
+    nachsehen,
     /** Abwesenheiten oder Betriebsurlaub fehlen: „frei“ ist dann unklar (V10). */
     abwesenheitUnklar: urlaubFehlt || zuFehlt,
     /** Was davon fehlt — für den Hinweis mit „Erneut versuchen“. */

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import { RuestlisteFrage } from '@/lib/db/ruestlisteFrage';
+import { aktualisierenAusloesen } from '@/lib/aktualisieren';
 import type { AppUser, Assignment, Project, Termin, Vacation } from '@/types';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1478,6 +1479,123 @@ describe('Wochenplan — Einsatz auf einer abgeschlossenen Baustelle', () => {
     zeige();
     const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
     expect(await within(zeile).findByText('Altbau Gruber')).toBeInTheDocument();
+  });
+});
+
+/*
+  N-P-5 (Durchsicht 23.11.2026): auf einer abgeschlossenen Baustelle lässt
+  sich weiter einplanen (E-F19, Nacharbeit) — aber es steht da.
+*/
+describe('Abgeschlossene Baustelle wird benannt (N-P-5)', () => {
+  beforeEach(() => {
+    abgeschlossen = [{ id: 'p9', companyId: 'perl', projectNumber: '2025-900', customerName: 'Altbau Gruber', status: 'Abgeschlossen' } as Project];
+    einsaetze = [{ ...EINSATZ_MAX, projectNumber: '2025-900' }];
+  });
+
+  it('im Einsatzfenster; unter „Noch einzuplanen“ steht sie nicht', async () => {
+    zeige();
+    const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(await within(zeile).findByRole('button', { name: /Altbau Gruber/ }));
+    expect(await fenster().findByText(/Baustelle ist abgeschlossen\. Einplanen geht trotzdem/)).toBeInTheDocument();
+    expect(screen.queryByText(/laufende Baustelle.*Altbau Gruber/)).toBeNull();
+  });
+
+  it('bleibt gleich: an einer laufenden Baustelle steht nichts davon', async () => {
+    einsaetze = [EINSATZ_MAX];
+    zeige();
+    const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(await within(zeile).findByRole('button', { name: /Familie Huber/ }));
+    await waitFor(() => expect(fenster().getByRole('combobox', { name: /Baustelle/ })).toHaveValue('2026-042'));
+    expect(screen.queryByText(/Baustelle ist abgeschlossen/)).toBeNull();
+  });
+});
+
+/*
+  P-4 (Durchsicht 23.11.2026): live waren nur die Einsätze. Abwesenheiten,
+  Termine und Baustellen standen so da, wie sie beim Öffnen waren.
+*/
+describe('Der offene Plan bleibt aktuell (P-4)', () => {
+  beforeEach(() => {
+    zwischenspeicherFuer('pl', 'perl');
+    einsaetze = [EINSATZ_MAX];
+  });
+  afterEach(() => {
+    vi.mocked(projekte.listActiveProjects).mockImplementation(async () => BAUSTELLEN);
+    vi.mocked(urlaubDb.listAbwesendInRange).mockImplementation(async () => abwesend as never);
+  });
+  const krank = [{ userId: 'u1', von: MITTWOCH, bis: MITTWOCH, grund: null, zeiten: null }];
+
+  it('„Jetzt aktualisieren“ holt Abwesenheiten und Termine neu, das Raster bleibt stehen', async () => {
+    zeige();
+    const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
+    expect(within(zeile).queryByText(/abwesend/)).toBeNull();
+    abwesend = krank;
+    const vorher = termineGeladen.mock.calls.length;
+    act(() => aktualisierenAusloesen());
+    expect(screen.getByRole('table', { name: 'Wochenplan als Tabelle' })).toBeInTheDocument();
+    expect((await within(screen.getByRole('row', { name: /Max Mustermann/ })).findAllByText(/abwesend|fehlt/)).length).toBeGreaterThan(0);
+    expect(termineGeladen.mock.calls.length).toBe(vorher + 1);
+  });
+
+  it('das Einsatzfenster fragt beim Öffnen nach; Eingaben darin überstehen das Nachsehen', async () => {
+    zeige();
+    const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
+    const vorher = vi.mocked(urlaubDb.listAbwesendInRange).mock.calls.length;
+    await userEvent.click(await within(zeile).findByRole('button', { name: /Familie Huber/ }));
+    await waitFor(() => expect(vi.mocked(urlaubDb.listAbwesendInRange).mock.calls.length).toBe(vorher + 1));
+    const erna = await fenster().findByRole('checkbox', { name: /^Erna Beispiel/ });
+    await userEvent.click(erna);
+    act(() => aktualisierenAusloesen());
+    await act(async () => { await Promise.resolve(); });
+    expect(fenster().getByRole('checkbox', { name: /^Erna Beispiel/ })).toBeChecked();
+  });
+
+  it('scheitert nur das Nachsehen, bleibt der Stand stehen — ohne Hinweis und ohne „frei unklar“', async () => {
+    abwesend = krank;
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    expect((await within(screen.getByRole('row', { name: /Max Mustermann/ })).findAllByText(/abwesend|fehlt/)).length).toBeGreaterThan(0);
+    vi.mocked(urlaubDb.listAbwesendInRange).mockRejectedValue(new Error('Failed to fetch'));
+    vi.mocked(projekte.listActiveProjects).mockRejectedValue(new Error('Failed to fetch'));
+    act(() => aktualisierenAusloesen());
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(within(screen.getByRole('row', { name: /Max Mustermann/ })).getAllByText(/abwesend|fehlt/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/konnte nicht geladen werden|konnten nicht geladen werden/)).toBeNull();
+  });
+
+  it('scheiterte schon das Öffnen, holt das Nachsehen den Teil und nimmt den Hinweis weg', async () => {
+    vi.mocked(projekte.listActiveProjects).mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    expect(await screen.findByText(/Die Baustellen konnte.? nicht geladen werden/)).toBeInTheDocument();
+    act(() => aktualisierenAusloesen());
+    await waitFor(() => expect(screen.queryByText(/nicht geladen werden/)).toBeNull());
+  });
+
+  it('eine inzwischen abgeschlossene Baustelle verlässt „Noch einzuplanen“, ihr geplanter Einsatz behält den Kunden', async () => {
+    BAUSTELLEN.push({ id: 'pz', companyId: 'perl', projectNumber: 'P-01', customerName: 'Fertig GmbH', status: 'Aktiv' } as Project);
+    try {
+      zeige();
+      await screen.findByRole('row', { name: /Max Mustermann/ });
+      expect(hinweiszeile(/1 laufende Baustelle ohne Einsatz in dieser Woche: Fertig GmbH/)).toBeInTheDocument();
+      vi.mocked(projekte.listActiveProjects).mockImplementation(async () => []);
+      act(() => aktualisierenAusloesen());
+      await waitFor(() => expect(screen.queryByText(/laufende Baustelle/)).toBeNull());
+      expect(tabelle().getAllByText('Familie Huber').length).toBeGreaterThan(0);
+    } finally {
+      BAUSTELLEN.splice(1);
+    }
+  });
+
+  it('ohne Abwesenheiten wird nichts gemerkt: der zweite Besuch behauptet nicht „niemand fehlt“ (Grenze 24)', async () => {
+    vi.mocked(urlaubDb.listAbwesendInRange).mockRejectedValue(new Error('Failed to fetch'));
+    const erst = zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await screen.findByText(/Die Abwesenheiten konnte.? nicht geladen werden/);
+    erst.unmount();
+    vi.mocked(urlaubDb.listAbwesendInRange).mockImplementation(() => new Promise<never>(() => undefined));
+    zeige();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByRole('table', { name: 'Wochenplan als Tabelle' })).toBeNull();
   });
 });
 

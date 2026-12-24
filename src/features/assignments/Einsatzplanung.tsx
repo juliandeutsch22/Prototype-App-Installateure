@@ -4,7 +4,7 @@ import { useAuth } from '@/app/AuthContext';
 import { darfTermineSchreiben, isGF } from '@/lib/permissions';
 import { einsatzEntfernen, einsatzFolgetageEntfernen, einsatzUmplanen } from '@/lib/db/assignments';
 import FolgetageWahl from './FolgetageWahl';
-import { entferntBericht, folgetageGueltig, tagDanach, type FolgetageStand } from './folgetage';
+import { ABGESCHLOSSEN_KURZ, istAbgeschlossen, entferntBericht, folgetageGueltig, tagDanach, type FolgetageStand } from './folgetage';
 import { entferntText, RuestlisteFrage, umzugText } from '@/lib/db/ruestlisteFrage';
 import RuestlisteWahl from './RuestlisteWahl';
 import { grundAus } from '@/lib/fehlerGrund';
@@ -171,6 +171,11 @@ export default function Einsatzplanung() {
     setFenster(null);
   }, [zeitraum]);
   const fensterZu = fenster === null;
+  // Wer ein Fenster öffnet, plant gleich: wer fehlt, soll dann der Stand von jetzt sein (P-4).
+  const { nachsehen } = d;
+  useEffect(() => {
+    if (!fensterZu) nachsehen();
+  }, [fensterZu, nachsehen]);
   useEffect(() => {
     if (fensterZu) setMaterialStand((n) => n + 1);
   }, [fensterZu, d.einsaetze]);
@@ -199,7 +204,8 @@ export default function Einsatzplanung() {
     const geplant = new Set(d.einsaetze.map((a) => a.projectNumber));
     return d.projects
       // Pausiert heißt „wird gerade nicht bedient“ — kein Einsatz ist dort kein Versäumnis (B7, E85).
-      .filter((p) => !geplant.has(p.projectNumber) && p.status !== 'Pausiert')
+      // Abgeschlossene stehen nur wegen ihrer schon geplanten Einsätze in der Liste.
+      .filter((p) => !geplant.has(p.projectNumber) && p.status !== 'Pausiert' && p.status !== 'Abgeschlossen')
       .sort((a, b) => (a.customerName ?? '').localeCompare(b.customerName ?? '', 'de'));
   }, [ansicht, d.einsaetze, d.projects]);
 
@@ -241,7 +247,8 @@ export default function Einsatzplanung() {
       try {
         const r = await einsatzUmplanen(a.id, nachTag, nachPerson, kopieren);
         const text = umplanText({ kopieren, titel, vonPerson: nameVon(a.userId), nachPerson: nameVon(nachPerson), nachTag, anderswo: r.anderswo })
-          + umzugText(r.ruestliste);
+          + umzugText(r.ruestliste)
+          + (istAbgeschlossen(d.projects, a.projectNumber) ? ` · ${ABGESCHLOSSEN_KURZ}` : '');
         toast.success(text, {
           label: 'Rückgängig',
           onClick: () => {
@@ -267,7 +274,7 @@ export default function Einsatzplanung() {
         return grund;
       }
     },
-    [nameVon, toast],
+    [nameVon, toast, d.projects],
   );
 
   const { griff, schatten } = useZiehen({
@@ -686,6 +693,7 @@ export default function Einsatzplanung() {
           urlaube={d.urlaube}
           betriebsurlaube={d.betriebsurlaube}
           termine={d.termine}
+          onNachsehen={d.nachsehen}
           onClose={() => setFenster(null)}
           onTagAnsehen={(datum, projectNumber) => setFenster({ art: 'tag', datum, projectNumber })}
         />
@@ -761,6 +769,7 @@ export default function Einsatzplanung() {
           einsatz={verschieben.a}
           titel={verschieben.titel}
           personen={d.staff.filter((u) => !d.nichtEinplanbar.has(u.uid))}
+          abgeschlossen={istAbgeschlossen(d.projects, verschieben.a.projectNumber)}
           onUmplanen={(tag, person, kopieren) => umplanen(verschieben.a, verschieben.titel, tag, person, kopieren)}
           onClose={() => setVerschieben(null)}
         />
