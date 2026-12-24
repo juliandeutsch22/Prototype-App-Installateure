@@ -195,13 +195,13 @@ const LISTEN_TITEL: Record<string, string> = {
   alle: 'Alle Rechnungen',
 };
 
-/** „A“, „A und B“, „A, B und C“ — `Intl.ListFormat` steht nicht in der Zielfassung ES2020. */
 /** Eine angelegte, aber nicht ausgefüllte Zeile: kein Text, kein Betrag. */
 const istLeereZeile = (p: InvoicePosition) => istPreiszeile(p) && !p.label.trim() && p.netto === 0 && p.unitPrice === 0;
 
 /** Der Katalogpreis eines Vorschlags — oder dass keiner gepflegt ist. */
 const jeEinheit = (v: MaterialVorschlag) => (v.preis > 0 ? `${euro(v.preis)} je ${v.einheit}` : 'kein Preis im Katalog');
 
+/** „A“, „A und B“, „A, B und C“ — `Intl.ListFormat` steht nicht in der Zielfassung ES2020. */
 function aufzaehlung(teile: string[]): string {
   return teile.length < 2 ? teile.join('') : `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;
 }
