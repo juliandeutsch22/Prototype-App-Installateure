@@ -374,7 +374,7 @@ export function AnnahmeLinkAbschnitt({
             <p>
               Die Rücktrittsbelehrung in diesem Link entspricht nicht der Fassung, die seit 1.10.2026 gilt. Den Link
               widerrufen und einen neuen erzeugen. Trägt auch der neue Link diesen Hinweis, ist der eigene Text unter
-              Einstellungen → Rechnungsvorgaben anzupassen.
+              Einstellungen › Rechnungsvorgaben anzupassen.
             </p>
           </Hinweiszeile>
         )}

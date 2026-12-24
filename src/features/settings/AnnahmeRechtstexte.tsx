@@ -169,11 +169,14 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
             </Hinweiszeile>
           )}
           {!mitTelefon(company?.contactLine) && (
-            <Hinweiszeile stufe="warn">
-              <p>
-                In den Firmendaten steht unter „Kontakt (eine Zeile)“ keine Telefonnummer. Die Rücktrittsbelehrung muss
-                Name, Anschrift, Telefonnummer und E-Mail-Adresse nennen. Bitte dort ergänzen; das gilt für neue Links.
-              </p>
+            <Hinweiszeile
+              stufe="warn"
+              einzelheiten={<p>
+                Die Rücktrittsbelehrung muss Name, Anschrift, Telefonnummer und E-Mail-Adresse nennen. Eine Ergänzung gilt
+                für neue Links.
+              </p>}
+            >
+              <p>In den Firmendaten fehlt unter „Kontakt (eine Zeile)“ eine Telefonnummer.</p>
             </Hinweiszeile>
           )}
           <div>
@@ -234,11 +237,14 @@ export default function AnnahmeRechtstexte({ bearbeiten }: { bearbeiten: boolean
               {belehrungGrund ?? `${istMuster ? MUSTER_FASSUNG : veraltet ? 'Eigener Text' : `Ergänzt — ${MUSTER_FASSUNG}`}. ${PLATZHALTER_UNTERNEHMER} wird zu: ${unternehmer || '(Firmendaten fehlen)'}.`}
             </p>
             {veraltet && (
-              <Hinweiszeile stufe="warn">
-                <p>
-                  Dieser Text beruht nicht auf dem Muster, das seit 1.10.2026 gilt: der Satz zum Widerruf über die Seite des
-                  Angebots („{PFLICHTSATZ_ONLINE} …“) fehlt. Auf das Muster zurücksetzen und die Ergänzung wieder anfügen.
-                </p>
+              <Hinweiszeile
+                stufe="warn"
+                einzelheiten={<p>
+                  Es fehlt der Satz zum Widerruf über die Seite des Angebots („{PFLICHTSATZ_ONLINE} …“). Auf das Muster
+                  zurücksetzen und die Ergänzung wieder anfügen.
+                </p>}
+              >
+                <p>Dieser Text beruht nicht auf dem Muster, das seit 1.10.2026 gilt.</p>
               </Hinweiszeile>
             )}
             {!istMuster && (

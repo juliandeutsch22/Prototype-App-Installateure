@@ -51,7 +51,7 @@ describe('Annahme per Link: Rechtstexte', () => {
     expect(screen.getByText(/\{unternehmer\} wird zu: Perl Installationen GmbH, Werkstraße 1, 1100 Wien, Tel\. 01 234 56 78, E-Mail: office@perl\.at/)).toBeInTheDocument();
     expect(screen.getByText(/Muster nach Anhang I FAGG in der Fassung BGBl\. I Nr\. 59\/2026/)).toBeInTheDocument();
     // Bleibt still: mit dem Muster und einer Telefonnummer gibt es nichts zu tun.
-    expect(screen.queryByText(/keine Telefonnummer/)).toBeNull();
+    expect(screen.queryByText(/fehlt unter „Kontakt \(eine Zeile\)“ eine Telefonnummer/)).toBeNull();
     expect(screen.queryByText(/beruht nicht auf dem Muster/)).toBeNull();
 
     await nutzer.type(screen.getByLabelText('Geschäftsbedingungen (Text)'), 'Es gelten unsere AGB.');
@@ -78,7 +78,7 @@ describe('Annahme per Link: Rechtstexte', () => {
   it('ohne Telefonnummer in den Firmendaten steht es da — das Muster verlangt sie', () => {
     company = { ...company, contactLine: 'office@perl.at' };
     zeige();
-    expect(screen.getByText(/keine Telefonnummer/)).toBeInTheDocument();
+    expect(screen.getByText(/fehlt unter „Kontakt \(eine Zeile\)“ eine Telefonnummer/)).toBeInTheDocument();
   });
 
   it('das PDF geht als Base64 an die Datenbank; ohne Antwortadresse die Warnung', async () => {
