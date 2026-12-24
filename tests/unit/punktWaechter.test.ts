@@ -35,16 +35,10 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
   'src/features/liegenschaften/liegenschaftText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/materials/KatalogImport.tsx': { join: 0, ketten: 2, paket: 16 },
-  'src/features/materials/OffeneLieferantenartikel.tsx': { join: 3, ketten: 0, paket: 16 },
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/nachrichten/NachrichtenEinstellungen.tsx': { join: 1, ketten: 0, paket: 20 },
-  'src/features/orders/AdminOrdersView.tsx': { join: 0, ketten: 1, paket: 16 },
-  'src/features/orders/Einkaufsliste.tsx': { join: 4, ketten: 0, paket: 25 },
   'src/features/orders/LagerDialoge.tsx': { join: 2, ketten: 2, paket: 16 },
-  'src/features/orders/MaterialCatalog.tsx': { join: 1, ketten: 0, paket: 16 },
-  'src/features/orders/StockView.tsx': { join: 3, ketten: 0, paket: 16 },
-  'src/features/orders/ZaehllisteView.tsx': { join: 3, ketten: 1, paket: 16 },
-  'src/features/orders/Zaehllisten.tsx': { join: 1, ketten: 0, paket: 16 },
+  'src/features/orders/ZaehllisteView.tsx': { join: 0, ketten: 1, paket: 16 },
   'src/features/orders/bestellvorschlag.ts': { join: 1, ketten: 0, paket: 25 },
   'src/features/orders/inventur.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/papierkorb/PapierkorbView.tsx': { join: 1, ketten: 1, paket: 20 },
@@ -60,8 +54,7 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/settings/ZeitfelderView.tsx': { join: 1, ketten: 0, paket: 20 },
   'src/features/termine/terminText.ts': { join: 1, ketten: 0, paket: 17 },
   'src/features/verlauf/objektVerlaufText.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/worksheets/NichtAngekommen.tsx': { join: 0, ketten: 1, paket: 18 },
-  'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 4, paket: 18 },
+  'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 2, paket: 18 },
 };
 
 /** Bleibt auch nach Stufe C — die Regel selbst nimmt es aus, oder es ist kein Bildschirm. */

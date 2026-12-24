@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { List, ListRow } from '@/components/ListRow';
+import { Marke } from '@/components/Badge';
 import { SCHRITTE, type Schritt } from './schritte';
 
 /**
@@ -72,6 +73,8 @@ export interface ZusammenfassungsZeile {
   /** Wofür die Zeile steht — zugleich Teil der Knopfbeschriftung („Zeiten ändern"). */
   name: string;
   unter?: ReactNode;
+  /** Kurz in Worten, rechts in der Zeile („4 Positionen“) — Gemessenes steht in `wert`. */
+  kurz?: ReactNode;
   wert?: ReactNode;
   /** Etwas, das vor dem Unterschreiben geklärt gehört — in Warnfarbe. */
   warnung?: ReactNode;
@@ -84,6 +87,10 @@ export interface ZusammenfassungsZeile {
  * ZUSAMMENGEFASST, NICHT WEGGELASSEN. Die Einzelheiten stehen in ihren
  * Schritten; ein Tipp auf die Zeile führt dorthin. Gezeigt wird, was der Kunde vor dem
  * Unterschreiben wissen will: wie viele Stunden, wie viel Material.
+ *
+ * EINE ZEILE JE ANGABE (V11): in zwei Zeilen je Angabe füllte die
+ * Zusammenfassung am Handy den ganzen Schirm, und das Feld für die
+ * Unterschrift, um das es in diesem Schritt geht, lag darunter.
  */
 export function Zusammenfassung({
   zeilen,
@@ -102,6 +109,7 @@ export function Zusammenfassung({
           title={<>{z.name}<span className="sr-only"> ändern</span></>}
           onOeffnen={() => onAendern(z.schritt, z.name)}
           pfeil
+          zustand={z.kurz && <Marke>{z.kurz}</Marke>}
           wert={z.wert}
           subtitle={
             z.unter || z.warnung ? (

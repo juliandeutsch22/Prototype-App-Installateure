@@ -43,6 +43,7 @@ import { fmtDauer, tageWort, todayStr } from '@/lib/time';
 import type { TimeEntry, WorkSheet } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import { Warnung, Zustand } from '@/components/Badge';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -551,6 +552,16 @@ export default function WorkSheetsListView() {
     () => (darfZeitenSehen ? scheineOhneBuchung(pruefBasis, buchungen, todayStr()) : []),
     [darfZeitenSehen, pruefBasis, buchungen],
   );
+  /*
+    DER PLATZ DER PRÜFUNG WIRD EINMAL ENTSCHIEDEN, mit ihrem ersten Ergebnis:
+    fände „1 Jahr“ etwas, spränge die Karte sonst unter dem Finger nach oben.
+  */
+  const [pruefungsplatz, setPruefungsplatz] = useState<'oben' | 'unten' | null>(null);
+  const platzJetzt = !pruefungBereit || pruefungFehler || ohneBuchung.length > 0 ? 'oben' : 'unten';
+  useEffect(() => {
+    if (pruefungBereit) setPruefungsplatz((alt) => alt ?? platzJetzt);
+  }, [pruefungBereit, platzJetzt]);
+  const ohneBuchungOben = (pruefungsplatz ?? platzJetzt) === 'oben';
 
   /** Unterschriebene Scheine der letzten Tage — noch nicht geprüft (H2). */
   const zuJung = useMemo(
@@ -916,20 +927,20 @@ export default function WorkSheetsListView() {
     Zeile bleibt, was man am häufigsten tut: am eigenen Entwurf
     weiterschreiben, einen verworfenen wieder aufnehmen, sonst das PDF.
   */
-  const scheinZeile = (s: WithId<WorkSheet>) => {
+  const zeileBauen = (s: WithId<WorkSheet>, mitStand: boolean) => {
     const gesamt = s.zeiten.reduce((n, z) => n + z.minuten, 0);
     return (
       <ListRow
         key={s.id}
         wert={fmtDauer(gesamt)}
-        zustand={<Zustand stand={STAND[s.status]}>{s.status}</Zustand>}
+        zustand={mitStand ? <Zustand stand={STAND[s.status]}>{s.status}</Zustand> : undefined}
         onOeffnen={() => setOffen(s.id)}
         ausgewaehlt={offen === s.id}
         title={s.customerName}
         nummer={s.projectNumber}
         subtitle={
           <>
-            {datumAT(s.datum)} · {s.abrechnung}
+            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
             {s.unterschriften?.kunde && (
               <span className="mt-1 block text-meta text-ink-muted">
                 Unterschrieben von {s.unterschriften.kunde.name}
@@ -967,6 +978,9 @@ export default function WorkSheetsListView() {
       </ListRow>
     );
   };
+  /* In einer Gruppe, die den Stand schon nennt, trägt ihn die Zeile nicht noch einmal (Punktregel 4). */
+  const zeileInGruppe = (s: WithId<WorkSheet>) => zeileBauen(s, false);
+  const scheinZeile = (s: WithId<WorkSheet>) => zeileBauen(s, true);
 
   /*
     „Als Entwurf speichern" war bis hierher eine Sackgasse: der Schein landete
@@ -998,6 +1012,221 @@ export default function WorkSheetsListView() {
   */
   const ersterSchein = !loading && !error && scheine.length === 0 && !suchend && !nurUnverrechnet && !nurNeu;
 
+  /*
+    NUR FÜRS BÜRO — `canEditTime` ist die Rolle, die fremde Zeiteinträge
+    lesen UND anlegen darf. Für alle anderen wäre die Karte eine Liste
+    ohne Handhabe.
+
+    SIE STEHT AUCH DA, WENN NICHTS OFFEN IST: sie trägt eine HANDLUNG,
+    weiter zurück prüfen. Verschwände sie bei null Befunden, gäbe es keinen
+    Weg mehr zu der Prüfung, die den alten — und damit teuren — Schein
+    überhaupt erst findet.
+
+    MIT BEFUND STEHT SIE ÜBER DER SCHEINLISTE, weil sie eine Frist hat: eine
+    Stunde, die niemand bucht, wird nie verrechnet und fehlt zugleich in der
+    Arbeitszeitaufzeichnung nach § 26 AZG. Ohne Befund steht sie darunter
+    (V11): „Alle Stunden gebucht“ schob sonst die Entwürfe und das nicht
+    Verrechnete nach unten. Den Platz legt `ohneBuchungOben` fest.
+  */
+  const ohneBuchungKarte = darfZeitenSehen && !ersterSchein ? (
+    <Card
+      title="Stunden ohne Buchung"
+      anzahl={pruefungBereit && !pruefungFehler ? ohneBuchung.length : null}
+      hint={
+        <>
+          <strong>Was hier steht.</strong> Unterschriebene Handwerksscheine, auf denen Zeit
+          vermerkt ist, zu der es in der Zeiterfassung keine passende Anwesenheit gibt —
+          älteste zuerst, ab {OFFEN_AB_TAGEN} Tagen. Gebucht wird am Ende des Arbeitstags,
+          oft erst am Morgen darauf; der Schein von gestern ist deshalb noch kein Befund.
+          <br />
+          <br />
+          <strong>Warum das nicht der Monteur selbst sieht.</strong> Er wird in der
+          Zeiterfassung an seine eigenen Scheine erinnert — aber nur an die eigenen Zeilen.
+          Fremde Zeiteinträge darf er weder lesen noch schreiben: in derselben Ablage stehen
+          Kranken- und Urlaubstage der Kollegen, also Gesundheitsdaten. Trägt er auf dem
+          Schein die Zeile eines Kollegen ein, hat sie damit niemanden, der an sie erinnert
+          wird — er sieht dessen Buchungen nicht, und der Kollege sieht diesen Schein nicht.
+          Genau diese Lücke schließt diese Liste.
+          <br />
+          <br />
+          <strong>Was es kostet.</strong> Die Rechnung nimmt ihre Stunden aus den
+          Zeiteinträgen, nicht vom Schein — der Schein liefert nur das Material. Eine
+          ungebuchte Stunde wird also nie verrechnet, nicht „später korrigiert“, sondern
+          nie. Und sie fehlt in der Arbeitszeitaufzeichnung, die der Betrieb nach § 26 AZG
+          zu führen hat: dort stünde ein Tag, an dem der Mann nachweislich beim Kunden war
+          und laut Aufzeichnung nicht gearbeitet hat.
+          <br />
+          <br />
+          <strong>„Auf einer anderen Baustelle gebucht“</strong> ist der mildere Fall: die
+          Arbeitszeit ist aufgezeichnet, sie hängt nur am falschen Auftrag. Das kommt
+          regelmäßig vor, wenn jemand den ganzen Tag auf die Hauptbaustelle bucht und
+          zwischendurch bei diesem Kunden war. Zu tun ist es trotzdem — die Zuordnung
+          entscheidet, wem die Stunde verrechnet wird.
+          <br />
+          <br />
+          <strong>Verglichen werden Tag und Name, nicht die Minuten.</strong> Sie dürfen
+          abweichen: der Schein bestätigt die Zeit beim Kunden, der Eintrag umfasst den
+          Arbeitstag samt Anfahrt. Der Name kommt vom Schein, wie ihn der Monteur getippt
+          hat; Groß- und Kleinschreibung spielen keine Rolle, eine Abkürzung („F. Huber“)
+          findet die Buchung aber nicht. Deshalb steht hier „keine Buchung gefunden“ und
+          nicht „nicht gebucht“.
+          <br />
+          <br />
+          <strong>Woher die Daten stammen.</strong> Zunächst aus den unten geladenen
+          Scheinen und den Zeiteinträgen desselben Zeitraums — das kostet keine zusätzliche
+          Abfrage. Mit „Weiter zurück prüfen“ wird stattdessen gezielt über alle
+          unterschriebenen Scheine des gewählten Zeitraums geprüft; darüber steht jedes Mal,
+          worauf sich das Ergebnis stützt.
+          <br />
+          <br />
+          <strong>Warum das nicht automatisch passiert.</strong> Ein unterschriebener Schein
+          trägt zwei Unterschriftsbilder im Dokument, rund 70 KB je Stück — ein Jahr wären
+          schnell zwanzig Megabyte. Als bewusster Griff am Bürorechner ist das in Ordnung,
+          als stiller Nebeneffekt beim Öffnen eines Reiters nicht. Aus demselben Grund holt
+          die Prüfung höchstens {PRUEF_GRENZE} Scheine; wird die Grenze erreicht, steht es
+          da, statt still zu wirken.
+        </>
+      }
+      buendig
+    >
+      {!pruefungBereit ? (
+        <div className="px-4 pb-3">
+          <SkeletonList rows={2} />
+        </div>
+      ) : pruefungFehler ? (
+        <div className="px-4 pb-3 pt-3">
+          <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>
+            Geprüft wird deshalb nicht — sonst stünde jeder Schein als „ohne Buchung“ da. Bitte die
+            Seite neu laden.
+          </p>}>
+            <p><strong>Die Zeitbuchungen dieses Zeitraums konnten nicht geladen werden.</strong></p>
+          </Hinweiszeile>
+        </div>
+      ) : (<>
+      {/*
+        KNAPP, WENN NICHTS OFFEN IST (Auftrag 04.11.2026: „das Fenster
+        erscheint so unnötig groß“). Bis dahin standen untereinander die
+        Prüfbasis, „Weiter zurück prüfen“ mit seinen Knöpfen und ein
+        Leerzustand mit eigenem Block — rund 300 px für die Auskunft „nichts
+        offen“. Jetzt: das Ergebnis in einer Zeile, darunter worauf es sich
+        stützt, und „Weiter zurück prüfen“ daneben (am Handy darunter).
+        Die Karte bleibt — sie trägt die Handlung, weiter zurück zu prüfen.
+      */}
+      <div className="ohne-buchung-kopf">
+        <div className="min-w-0">
+          {ohneBuchung.length === 0 ? (
+            /* Eine Zeile, wenn nichts offen ist (D5, E86) — was genau geprüft wird, sagt die Hilfe. */
+            <p className="text-fliess text-ink">Alle Stunden gebucht.</p>
+          ) : minutenOhneBuchung(ohneBuchung) > 0 && (
+            <p className="text-fliess text-ink">
+              <strong>{fmtDauer(minutenOhneBuchung(ohneBuchung))}</strong> stehen unterschrieben
+              beim Kunden und in keiner Zeiterfassung.
+            </p>
+          )}
+          {/*
+            WORAUF SICH DIE PRÜFUNG STÜTZT, steht sichtbar da — sonst hiesse
+            „nichts offen" mal „im letzten Monat" und mal „im letzten Jahr",
+            ohne dass es jemand unterscheiden könnte.
+          */}
+          <p className="mt-1 text-meta text-ink-muted">
+            {tiefePruefung
+              ? `Geprüft über die letzten ${tiefePruefung} Tage (${pruefBasis.length} unterschriebene Scheine).`
+              : scheine.length === 1
+                ? 'Geprüft über den einen geladenen Schein dieser Liste.'
+                : `Geprüft über die ${scheine.length} geladenen Scheine dieser Liste.`}
+            {tiefeScheine && tiefeScheine.length >= PRUEF_GRENZE && (
+              <>
+                {' '}
+                <strong className="text-warning">
+                  Die Grenze von {PRUEF_GRENZE} Scheinen ist erreicht — ältere sind nicht dabei.
+                </strong>
+              </>
+            )}
+            {zuJung > 0 &&
+              ` ${zuJung === 1 ? 'Ein Schein' : `${zuJung} Scheine`} der letzten ${OFFEN_AB_TAGEN} Tage ${
+                zuJung === 1 ? 'ist' : 'sind'
+              } noch nicht dabei — gebucht wird oft erst am Morgen darauf.`}
+          </p>
+        </div>
+
+        {/*
+          Beschriftung und Knöpfe brechen nur ZWISCHEN einander um, nie
+          mitten durch die Reihe: am Telefon stand die Auswahl sonst
+          halb neben, halb unter der Beschriftung. `klein` nimmt den
+          Knöpfen Polsterung und Schriftgrösse, nicht die Höhe.
+        */}
+        <div className="ohne-buchung-weiter">
+          <span className="whitespace-nowrap text-meta text-ink-muted">Weiter zurück prüfen:</span>
+          <span className="flex flex-wrap items-center gap-2">
+            {PRUEF_ZEITRAEUME.map((tage) => (
+              <Button
+                key={tage}
+                groesse="klein"
+                variant="secondary"
+                className="pruef-zeitraum"
+                aria-pressed={tiefePruefung === tage}
+                disabled={pruefungLaeuft}
+                onClick={() => void tieferPruefen(tage)}
+              >
+                {tage === 365 ? '1 Jahr' : `${tage} Tage`}
+              </Button>
+            ))}
+            {pruefungLaeuft && <span className="text-meta text-ink-muted">Wird geprüft …</span>}
+          </span>
+        </div>
+      </div>
+
+      {ohneBuchung.length > 0 && (
+        /*
+          Die Zeile führt zum SCHEIN, nicht direkt in ein Zeitformular: wer
+          eine fremde Stunde nachträgt, muss vorher sehen, was auf dem Beleg
+          steht — Spanne, Tätigkeit, Helferhaken. Ein leeres Formular
+          verleitete zum Schätzen.
+
+          DAS FENSTER ZEIGT AUCH DEN ALTEN SCHEIN. Bis zum Umbau klappte
+          „Schein ansehen“ ihn unten in der Liste auf — einen Schein aus der
+          tiefen Prüfung, der nicht unter den geladenen stand, also gar nicht.
+        */
+        <Gruppe
+          eintraege={ohneBuchung}
+          zeile={({ schein, zeilen, tage }) => (
+            <ListRow
+              key={schein.id}
+              onOeffnen={() => setOffen(schein.id)}
+              ausgewaehlt={offen === schein.id}
+              pfeil
+              title={
+                <>
+                  <span>{schein.customerName}</span>{' '}
+                  <span className="ml-2 inline-flex align-middle"><Warnung stufe={tage >= 30 ? 'dringend' : 'achtung'}>{tageWort(tage)}</Warnung></span>
+                </>
+              }
+              subtitle={
+                <>
+                  <span>
+                    <Angaben teile={['Baustelle', <Nummer>{schein.projectNumber}</Nummer>, `Leistung vom ${datumAT(schein.datum)}`]} />
+                  </span>
+                  <span className="mt-1 block">
+                    {zeilen.map((z) => (
+                      <span key={z.name} className="block text-meta text-ink-muted">
+                        <Angaben teile={[
+                          z.name,
+                          <Nummer>{fmtDauer(z.minuten)}</Nummer>,
+                          z.art === 'keine' ? 'keine Buchung gefunden' : `gebucht auf ${z.gebuchtAuf?.join(', ')}`,
+                        ]} />
+                      </span>
+                    ))}
+                  </span>
+                </>
+              }
+            />
+          )}
+        />
+      )}
+      </>)}
+    </Card>
+  ) : null;
+
   return (
     <div className="space-y-4 lg:space-y-5">
       {/*
@@ -1028,7 +1257,12 @@ export default function WorkSheetsListView() {
             <KnopfLink to="/worksheet">Neuer Schein</KnopfLink>
           )
         }
-        stand={!loading && scheine.length > 0 ? (
+        /*
+          NUR, WENN ES ETWAS GEGENÜBERZUSTELLEN GIBT (V11): wer nur Scheine
+          schreibt, sah hier „Entwürfe 1“ und gleich darunter den Abschnitt
+          „Entwürfe“ mit derselben Zahl.
+        */
+        stand={!loading && scheine.length > 0 && (verrechnungSehen || darfZeitenSehen) ? (
           <MetricRow label="Stand der Handwerksscheine">
             <Metric label="Entwürfe" value={entwuerfe.length} hint="noch nicht unterschrieben" />
             {unverrechnetStand && (
@@ -1052,217 +1286,7 @@ export default function WorkSheetsListView() {
         ) : undefined}
       />
 
-      {/*
-        NUR FÜRS BÜRO — `canEditTime` ist die Rolle, die fremde Zeiteinträge
-        lesen UND anlegen darf. Für alle anderen wäre die Karte eine Liste
-        ohne Handhabe.
-
-        SIE STEHT AUCH DA, WENN NICHTS OFFEN IST: sie trägt eine HANDLUNG,
-        weiter zurück prüfen. Verschwände sie bei null Befunden, gäbe es keinen
-        Weg mehr zu der Prüfung, die den alten — und damit teuren — Schein
-        überhaupt erst findet.
-
-        Sie steht ÜBER der Scheinliste, weil sie eine Frist hat: eine Stunde,
-        die niemand bucht, wird nie verrechnet und fehlt zugleich in der
-        Arbeitszeitaufzeichnung nach § 26 AZG.
-      */}
-      {darfZeitenSehen && !ersterSchein && (
-        <Card
-          title="Stunden ohne Buchung"
-          anzahl={pruefungBereit && !pruefungFehler ? ohneBuchung.length : null}
-          hint={
-            <>
-              <strong>Was hier steht.</strong> Unterschriebene Handwerksscheine, auf denen Zeit
-              vermerkt ist, zu der es in der Zeiterfassung keine passende Anwesenheit gibt —
-              älteste zuerst, ab {OFFEN_AB_TAGEN} Tagen. Gebucht wird am Ende des Arbeitstags,
-              oft erst am Morgen darauf; der Schein von gestern ist deshalb noch kein Befund.
-              <br />
-              <br />
-              <strong>Warum das nicht der Monteur selbst sieht.</strong> Er wird in der
-              Zeiterfassung an seine eigenen Scheine erinnert — aber nur an die eigenen Zeilen.
-              Fremde Zeiteinträge darf er weder lesen noch schreiben: in derselben Ablage stehen
-              Kranken- und Urlaubstage der Kollegen, also Gesundheitsdaten. Trägt er auf dem
-              Schein die Zeile eines Kollegen ein, hat sie damit niemanden, der an sie erinnert
-              wird — er sieht dessen Buchungen nicht, und der Kollege sieht diesen Schein nicht.
-              Genau diese Lücke schließt diese Liste.
-              <br />
-              <br />
-              <strong>Was es kostet.</strong> Die Rechnung nimmt ihre Stunden aus den
-              Zeiteinträgen, nicht vom Schein — der Schein liefert nur das Material. Eine
-              ungebuchte Stunde wird also nie verrechnet, nicht „später korrigiert“, sondern
-              nie. Und sie fehlt in der Arbeitszeitaufzeichnung, die der Betrieb nach § 26 AZG
-              zu führen hat: dort stünde ein Tag, an dem der Mann nachweislich beim Kunden war
-              und laut Aufzeichnung nicht gearbeitet hat.
-              <br />
-              <br />
-              <strong>„Auf einer anderen Baustelle gebucht“</strong> ist der mildere Fall: die
-              Arbeitszeit ist aufgezeichnet, sie hängt nur am falschen Auftrag. Das kommt
-              regelmäßig vor, wenn jemand den ganzen Tag auf die Hauptbaustelle bucht und
-              zwischendurch bei diesem Kunden war. Zu tun ist es trotzdem — die Zuordnung
-              entscheidet, wem die Stunde verrechnet wird.
-              <br />
-              <br />
-              <strong>Verglichen werden Tag und Name, nicht die Minuten.</strong> Sie dürfen
-              abweichen: der Schein bestätigt die Zeit beim Kunden, der Eintrag umfasst den
-              Arbeitstag samt Anfahrt. Der Name kommt vom Schein, wie ihn der Monteur getippt
-              hat; Groß- und Kleinschreibung spielen keine Rolle, eine Abkürzung („F. Huber“)
-              findet die Buchung aber nicht. Deshalb steht hier „keine Buchung gefunden“ und
-              nicht „nicht gebucht“.
-              <br />
-              <br />
-              <strong>Woher die Daten stammen.</strong> Zunächst aus den unten geladenen
-              Scheinen und den Zeiteinträgen desselben Zeitraums — das kostet keine zusätzliche
-              Abfrage. Mit „Weiter zurück prüfen“ wird stattdessen gezielt über alle
-              unterschriebenen Scheine des gewählten Zeitraums geprüft; darüber steht jedes Mal,
-              worauf sich das Ergebnis stützt.
-              <br />
-              <br />
-              <strong>Warum das nicht automatisch passiert.</strong> Ein unterschriebener Schein
-              trägt zwei Unterschriftsbilder im Dokument, rund 70 KB je Stück — ein Jahr wären
-              schnell zwanzig Megabyte. Als bewusster Griff am Bürorechner ist das in Ordnung,
-              als stiller Nebeneffekt beim Öffnen eines Reiters nicht. Aus demselben Grund holt
-              die Prüfung höchstens {PRUEF_GRENZE} Scheine; wird die Grenze erreicht, steht es
-              da, statt still zu wirken.
-            </>
-          }
-          buendig
-        >
-          {!pruefungBereit ? (
-            <div className="px-4 pb-3">
-              <SkeletonList rows={2} />
-            </div>
-          ) : pruefungFehler ? (
-            <div className="px-4 pb-3 pt-3">
-              <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>
-                Geprüft wird deshalb nicht — sonst stünde jeder Schein als „ohne Buchung“ da. Bitte die
-                Seite neu laden.
-              </p>}>
-                <p><strong>Die Zeitbuchungen dieses Zeitraums konnten nicht geladen werden.</strong></p>
-              </Hinweiszeile>
-            </div>
-          ) : (<>
-          {/*
-            KNAPP, WENN NICHTS OFFEN IST (Auftrag 04.11.2026: „das Fenster
-            erscheint so unnötig groß“). Bis dahin standen untereinander die
-            Prüfbasis, „Weiter zurück prüfen“ mit seinen Knöpfen und ein
-            Leerzustand mit eigenem Block — rund 300 px für die Auskunft „nichts
-            offen“. Jetzt: das Ergebnis in einer Zeile, darunter worauf es sich
-            stützt, und „Weiter zurück prüfen“ daneben (am Handy darunter).
-            Die Karte bleibt — sie trägt die Handlung, weiter zurück zu prüfen.
-          */}
-          <div className="ohne-buchung-kopf">
-            <div className="min-w-0">
-              {ohneBuchung.length === 0 ? (
-                /* Eine Zeile, wenn nichts offen ist (D5, E86) — was genau geprüft wird, sagt die Hilfe. */
-                <p className="text-fliess text-ink">Alle Stunden gebucht.</p>
-              ) : minutenOhneBuchung(ohneBuchung) > 0 && (
-                <p className="text-fliess text-ink">
-                  <strong>{fmtDauer(minutenOhneBuchung(ohneBuchung))}</strong> stehen unterschrieben
-                  beim Kunden und in keiner Zeiterfassung.
-                </p>
-              )}
-              {/*
-                WORAUF SICH DIE PRÜFUNG STÜTZT, steht sichtbar da — sonst hiesse
-                „nichts offen" mal „im letzten Monat" und mal „im letzten Jahr",
-                ohne dass es jemand unterscheiden könnte.
-              */}
-              <p className="mt-1 text-meta text-ink-muted">
-                {tiefePruefung
-                  ? `Geprüft über die letzten ${tiefePruefung} Tage (${pruefBasis.length} unterschriebene Scheine).`
-                  : scheine.length === 1
-                    ? 'Geprüft über den einen geladenen Schein dieser Liste.'
-                    : `Geprüft über die ${scheine.length} geladenen Scheine dieser Liste.`}
-                {tiefeScheine && tiefeScheine.length >= PRUEF_GRENZE && (
-                  <>
-                    {' '}
-                    <strong className="text-warning">
-                      Die Grenze von {PRUEF_GRENZE} Scheinen ist erreicht — ältere sind nicht dabei.
-                    </strong>
-                  </>
-                )}
-                {zuJung > 0 &&
-                  ` ${zuJung === 1 ? 'Ein Schein' : `${zuJung} Scheine`} der letzten ${OFFEN_AB_TAGEN} Tage ${
-                    zuJung === 1 ? 'ist' : 'sind'
-                  } noch nicht dabei — gebucht wird oft erst am Morgen darauf.`}
-              </p>
-            </div>
-
-            {/*
-              Beschriftung und Knöpfe brechen nur ZWISCHEN einander um, nie
-              mitten durch die Reihe: am Telefon stand die Auswahl sonst
-              halb neben, halb unter der Beschriftung. `klein` nimmt den
-              Knöpfen Polsterung und Schriftgrösse, nicht die Höhe.
-            */}
-            <div className="ohne-buchung-weiter">
-              <span className="whitespace-nowrap text-meta text-ink-muted">Weiter zurück prüfen:</span>
-              <span className="flex flex-wrap items-center gap-2">
-                {PRUEF_ZEITRAEUME.map((tage) => (
-                  <Button
-                    key={tage}
-                    groesse="klein"
-                    variant="secondary"
-                    className="pruef-zeitraum"
-                    aria-pressed={tiefePruefung === tage}
-                    disabled={pruefungLaeuft}
-                    onClick={() => void tieferPruefen(tage)}
-                  >
-                    {tage === 365 ? '1 Jahr' : `${tage} Tage`}
-                  </Button>
-                ))}
-                {pruefungLaeuft && <span className="text-meta text-ink-muted">Wird geprüft …</span>}
-              </span>
-            </div>
-          </div>
-
-          {ohneBuchung.length > 0 && (
-            /*
-              Die Zeile führt zum SCHEIN, nicht direkt in ein Zeitformular: wer
-              eine fremde Stunde nachträgt, muss vorher sehen, was auf dem Beleg
-              steht — Spanne, Tätigkeit, Helferhaken. Ein leeres Formular
-              verleitete zum Schätzen.
-
-              DAS FENSTER ZEIGT AUCH DEN ALTEN SCHEIN. Bis zum Umbau klappte
-              „Schein ansehen“ ihn unten in der Liste auf — einen Schein aus der
-              tiefen Prüfung, der nicht unter den geladenen stand, also gar nicht.
-            */
-            <Gruppe
-              eintraege={ohneBuchung}
-              zeile={({ schein, zeilen, tage }) => (
-                <ListRow
-                  key={schein.id}
-                  onOeffnen={() => setOffen(schein.id)}
-                  ausgewaehlt={offen === schein.id}
-                  pfeil
-                  title={
-                    <>
-                      <span>{schein.customerName}</span>{' '}
-                      <span className="ml-2 inline-flex align-middle"><Warnung stufe={tage >= 30 ? 'dringend' : 'achtung'}>{tageWort(tage)}</Warnung></span>
-                    </>
-                  }
-                  subtitle={
-                    <>
-                      <span>
-                        Baustelle <span className="nr">{schein.projectNumber}</span> · Leistung vom {datumAT(schein.datum)}
-                      </span>
-                      <span className="mt-1 block">
-                        {zeilen.map((z) => (
-                          <span key={z.name} className="block text-meta text-ink-muted">
-                            {z.name} · {fmtDauer(z.minuten)} ·{' '}
-                            {z.art === 'keine'
-                              ? 'keine Buchung gefunden'
-                              : `gebucht auf ${z.gebuchtAuf?.join(', ')}`}
-                          </span>
-                        ))}
-                      </span>
-                    </>
-                  }
-                />
-              )}
-            />
-          )}
-          </>)}
-        </Card>
-      )}
+      {ohneBuchungOben && ohneBuchungKarte}
 
       {!listeZeigen ? (
         <SkeletonList rows={6} />
@@ -1300,7 +1324,7 @@ export default function WorkSheetsListView() {
                   zustand={<Zustand stand="laeuft">{w.unterschrieben ? 'Unterschrieben' : 'Entwurf'}</Zustand>}
                   to={oeffnen ? `/worksheet?entwurf=${w.id}` : undefined}
                   pfeil={oeffnen}
-                  subtitle={`${tag ? `${datumAT(tag)} · ` : ''}wartet auf Netz`}
+                  subtitle={<Angaben teile={[tag && datumAT(tag), 'wartet auf Netz']} />}
                 />
               );
             })}
@@ -1431,7 +1455,7 @@ export default function WorkSheetsListView() {
             <>
               <Abschnitt titel="Entwürfe" anzahl={entwuerfe.length}>
                 {entwuerfe.length > 0 ? (
-                  <Gruppe key="entwuerfe" eintraege={entwuerfe} zeile={scheinZeile} />
+                  <Gruppe key="entwuerfe" eintraege={entwuerfe} zeile={zeileInGruppe} />
                 ) : (
                   <p className="leer">Kein offener Entwurf.</p>
                 )}
@@ -1445,7 +1469,7 @@ export default function WorkSheetsListView() {
                       <SkeletonList rows={2} />
                     </div>
                   ) : unverrechnetAlle.length > 0 ? (
-                    <Gruppe key="unverrechnet" eintraege={unverrechnetAlle} zeile={scheinZeile} weitere={unverrechnetMehr} />
+                    <Gruppe key="unverrechnet" eintraege={unverrechnetAlle} zeile={zeileInGruppe} weitere={unverrechnetMehr} />
                   ) : (
                     <p className="leer">Kein unterschriebener Schein ist unverrechnet.</p>
                   )}
@@ -1453,7 +1477,7 @@ export default function WorkSheetsListView() {
               )}
               {zeigeVerworfene && verworfenListe.length > 0 && (
                 <Abschnitt titel="Verworfen" anzahl={verworfenListe.length}>
-                  <Gruppe key="verworfen" eintraege={verworfenListe} zeile={scheinZeile} />
+                  <Gruppe key="verworfen" eintraege={verworfenListe} zeile={zeileInGruppe} />
                 </Abschnitt>
               )}
             </>
@@ -1496,6 +1520,8 @@ export default function WorkSheetsListView() {
         )}
       </Card>
       </>)}
+
+      {!ohneBuchungOben && ohneBuchungKarte}
 
       {/*
         DER SCHEIN IM SEITENFENSTER (Regel 8): alle Angaben und alle Aktionen,
@@ -1731,12 +1757,11 @@ function ScheinEinzelheiten({
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Zustand stand={STAND[s.status]}>{s.status}</Zustand>
           <span className="text-meta text-ink-muted">
-            {datumAT(s.datum)} · {s.abrechnung}
+            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
           </span>
         </p>
         <p className="text-meta text-ink-muted">
-          Baustelle <span className="nr">{s.projectNumber}</span> ·{' '}
-          {fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}
+          <Angaben teile={['Baustelle', <Nummer>{s.projectNumber}</Nummer>, <Nummer>{fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}</Nummer>]} />
         </p>
         {s.unterschriften?.kunde && (
           <p className="text-meta text-ink-muted">Unterschrieben von {s.unterschriften.kunde.name}</p>
@@ -1764,10 +1789,12 @@ function ScheinEinzelheiten({
                 {/* OHNE UHRZEIT KEIN PLATZHALTER (14.11.2026): Zeiten dürfen als
                     reine Dauer erfasst sein; „Max · — · 08:30 Std“ las sich wie
                     ein Anzeigefehler. Dann steht nur die Dauer hinter dem Namen. */}
-                {z.mitarbeiter}
-                {z.helfer ? ' (Helfer)' : ''} · {z.von && z.bis ? `${z.von}–${z.bis} · ` : ''}
-                {fmtDauer(z.minuten)}
-                {z.taetigkeit ? ` · ${z.taetigkeit}` : ''}
+                <Angaben teile={[
+                  `${z.mitarbeiter}${z.helfer ? ' (Helfer)' : ''}`,
+                  z.von && z.bis && <Nummer>{z.von}–{z.bis}</Nummer>,
+                  <Nummer>{fmtDauer(z.minuten)}</Nummer>,
+                  z.taetigkeit,
+                ]} />
               </li>
             ))}
           </ul>

@@ -329,7 +329,7 @@ describe('Liste der Handwerksscheine', () => {
     */
     authWert.user.role = 'Buchhaltung';
     zeichne();
-    await screen.findByText('Entwurf');
+    await screen.findByText(/Familie Huber/);
     expect(screen.queryByRole('link', { name: /Weiterbearbeiten/ })).not.toBeInTheDocument();
   });
 
@@ -340,7 +340,7 @@ describe('Liste der Handwerksscheine', () => {
       // und führte beide Rollen auf „Kein Zugriff".
       authWert.user.role = rolle;
       zeichne();
-      await screen.findByText('Entwurf');
+      await screen.findByText(/Familie Huber/);
       expect(screen.queryByRole('link', { name: 'Neuer Schein' })).not.toBeInTheDocument();
     },
   );
@@ -372,7 +372,7 @@ describe('Der Entwurf eines Kollegen', () => {
   it('bietet dem Monteur weder Weiterbearbeiten noch Verwerfen an', async () => {
     geladen = [fremder];
     zeichne();
-    await screen.findByText('Entwurf');
+    await screen.findByText(/Familie Huber/);
     expect(screen.queryByRole('link', { name: /Weiterbearbeiten/ })).not.toBeInTheDocument();
     const fenster = await oeffne(/Familie Huber/);
     expect(within(fenster).queryByRole('link', { name: /Weiterbearbeiten/ })).not.toBeInTheDocument();
@@ -456,7 +456,7 @@ describe('Einen Entwurf aufgeben', () => {
   it('zeigt der Buchhaltung den Knopf gar nicht erst', async () => {
     authWert.user.role = 'Buchhaltung';
     zeichne();
-    await screen.findByText('Entwurf');
+    await screen.findByText(/Familie Huber/);
     const fenster = await oeffne(/Familie Huber/);
     expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
     expect(within(fenster).queryByRole('button', { name: 'Verwerfen' })).not.toBeInTheDocument();
@@ -533,8 +533,8 @@ describe('Einen Entwurf löschen', () => {
 
 /*
   ZEITEN OHNE UHRZEIT (Anzeigefehler 14.11.2026): eine nur als Dauer erfasste
-  Zeit stand als „Max · — · 08:30 Std“ im Fenster. Jetzt fällt der Teil weg;
-  mit Uhrzeit bleibt die Zeile, wie sie war.
+  Zeit stand als „Max · — · 08:30 Std“ im Fenster. Jetzt fällt der Teil weg.
+  Seit V11 steht Gemessenes ohne Punkt (`Angaben`).
 */
 describe('Zeiten im Fenster', () => {
   it('ohne Von/Bis steht nur die Dauer hinter dem Namen — kein „· — ·“', async () => {
@@ -542,15 +542,15 @@ describe('Zeiten im Fenster', () => {
     zeichne();
     const fenster = await oeffne(/Familie Huber/);
     const zeile = within(fenster).getByText(/^Max/, { selector: 'li' });
-    expect(zeile.textContent).toBe('Max · 08:30 Std');
+    expect(zeile.textContent).toBe('Max 08:30 Std');
   });
 
-  it('mit Von/Bis bleibt die Zeile unverändert', async () => {
+  it('mit Von/Bis steht die Spanne vor der Dauer', async () => {
     geladen = [{ ...scheine[0], zeiten: [{ datum: '2026-09-04', mitarbeiter: 'Max', von: '07:00', bis: '09:00', pauseMin: 0, minuten: 120 }] } as unknown as WorkSheet & { id: string }];
     zeichne();
     const fenster = await oeffne(/Familie Huber/);
     const zeile = within(fenster).getByText(/^Max/, { selector: 'li' });
-    expect(zeile.textContent).toBe('Max · 07:00–09:00 · 02:00 Std');
+    expect(zeile.textContent).toBe('Max 07:00–09:00 02:00 Std');
   });
 });
 
@@ -867,6 +867,31 @@ describe('Stunden ohne Buchung', () => {
   });
 
   /*
+    V11: „nichts offen“ steht unter den Scheinen, ein Befund darüber — und
+    der Platz bleibt, wenn „Weiter zurück prüfen“ etwas findet (sonst spränge
+    die Karte unter dem Finger weg). Gegenprobe: mit dem Stand davor rot.
+  */
+  it('steht mit Befund über der Liste, ohne Befund darunter — und springt nicht', async () => {
+    authWert.user.role = 'Buchhaltung';
+    const darueber = () => !!(screen.getByRole('heading', { name: /Stunden ohne Buchung/ })
+      .compareDocumentPosition(screen.getByLabelText('Scheine durchsuchen')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    geladen = [offenerSchein()];
+    const mitBefund = zeichne();
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' });
+    expect(darueber()).toBe(true);
+    mitBefund.unmount();
+
+    zeitenGeholt.mockImplementationOnce(async () => [{ date: vorTagen(10), status: 'Anwesend', projectNumber: 'B-009', userName: 'Franz Huber' }]);
+    zeichne();
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' });
+    expect(darueber()).toBe(false);
+    tiefGeladen = [offenerSchein({ id: 'alt', datum: vorTagen(80) })];
+    await userEvent.click(handlung({ name: '90 Tage' }));
+    await screen.findByRole('heading', { name: 'Stunden ohne Buchung (1)' });
+    expect(darueber()).toBe(false);
+  });
+
+  /*
     DER ZWEITE BESUCH (Stufe 3, `useGemerkt`): Liste und Prüfung stehen
     sofort da; frisch geholt wird im Hintergrund.
   */
@@ -919,7 +944,7 @@ describe('Stunden ohne Buchung', () => {
     zeichne();
 
     expect(await screen.findByRole('heading', { name: /Stunden ohne Buchung \(1\)/ })).toBeInTheDocument();
-    expect(zeile('Franz Huber · 08:00 Std · keine Buchung gefunden')).toBeInTheDocument();
+    expect(zeile('Franz Huber 08:00 Std keine Buchung gefunden')).toBeInTheDocument();
     // Die Summe ist die eigentliche Aussage: so viel Zeit steht
     // unterschrieben beim Kunden und in keiner Aufzeichnung.
     expect(screen.getByText(/stehen unterschrieben beim Kunden/)).toBeInTheDocument();
@@ -971,7 +996,7 @@ describe('Stunden ohne Buchung', () => {
     zeichne();
 
     await screen.findByText(/Stunden ohne Buchung/);
-    expect(zeile('Franz Huber · 08:00 Std · gebucht auf B-001')).toBeInTheDocument();
+    expect(zeile('Franz Huber 08:00 Std gebucht auf B-001')).toBeInTheDocument();
     expect(screen.queryByText(/stehen unterschrieben beim Kunden/)).not.toBeInTheDocument();
   });
 
@@ -1104,7 +1129,7 @@ describe('Stunden ohne Buchung', () => {
 
     await nutzer.click(handlung({ name: /Familie Wagner/ }));
     const fenster = await screen.findByRole('dialog', { name: 'Handwerksschein' });
-    expect(within(fenster).getByText(/Franz Huber · 07:00–15:30 · 08:00 Std/)).toBeInTheDocument();
+    expect(within(fenster).getByText(/^Franz Huber/, { selector: 'li' })).toHaveTextContent('Franz Huber 07:00–15:30 08:00 Std');
   });
 
   /*
@@ -1512,10 +1537,24 @@ describe('Ansicht und Seitenfenster', () => {
     }
   });
 
-  it('Gegenprobe: der Monteur sieht im Schriftfeld nichts zur Verrechnung', async () => {
+  /*
+    V11: mit nur einer Zahl wiederholte das Schriftfeld den Abschnitt darunter
+    („Entwürfe 1“). Gegenprobe: mit dem Stand davor rot.
+  */
+  it('der Monteur sieht kein Schriftfeld — die Zahl steht am Abschnitt „Entwürfe“', async () => {
     zeichne();
-    const feld = await screen.findByRole('list', { name: 'Stand der Handwerksscheine' });
-    expect(feld).not.toHaveTextContent('Nicht verrechnet');
+    expect(await screen.findByRole('heading', { name: /Entwürfe/ })).toHaveTextContent('1');
+    expect(screen.queryByRole('list', { name: 'Stand der Handwerksscheine' })).toBeNull();
+    expect(screen.queryByText('Nicht verrechnet')).toBeNull();
+  });
+
+  // V11, Punktregel 4: was der Gruppenkopf sagt, wiederholt die Zeile nicht; unter „Alle“ sagt es keiner.
+  it('unter „Offen“ trägt die Zeile ihren Stand nicht noch einmal, unter „Alle“ schon', async () => {
+    zeichne();
+    await screen.findByText(/Familie Huber/);
+    expect(screen.queryByText('Entwurf')).toBeNull();
+    await alle();
+    expect((await screen.findAllByText('Entwurf')).length).toBeGreaterThan(0);
   });
 
   it('sucht über alle Scheine, auch in „Offen“ — und blendet die Segmente dabei aus', async () => {

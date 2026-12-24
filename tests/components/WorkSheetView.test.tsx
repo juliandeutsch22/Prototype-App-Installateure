@@ -1505,8 +1505,12 @@ describe('Schrittfolge', () => {
 
     // Die Zusammenfassung zählt, was in den Schritten steht.
     expect(screen.getByText('1 Position')).toBeInTheDocument();
-    expect(screen.getByText('Keine Zeit auf dem Schein')).toBeInTheDocument();
+    expect(screen.getByText('Ohne Zeiten')).toBeInTheDocument();
     expect(screen.getByText(/0 Fotos · ohne Notiz/)).toBeInTheDocument();
+
+    // V11: je Angabe eine Zeile, das Kurze rechts — sonst rutscht die Unterschrift am Handy aus dem Bild.
+    expect(screen.getByText('1 Position').closest('.zeile-zustand')).not.toBeNull();
+    expect(screen.getByText('Ohne Zeiten').closest('.schein-zusammenfassung')).not.toBeNull();
 
     // D1-A14. GEGENPROBE (gesehen): vorher reagierte nur der Stift, die Zeile trug kein Ziel.
     expect(screen.getByRole('button', { name: 'Material ändern' })).toHaveClass('zeile-ziel');

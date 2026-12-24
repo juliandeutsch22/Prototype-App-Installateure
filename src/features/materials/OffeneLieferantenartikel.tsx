@@ -9,6 +9,7 @@ import {
 } from '@/lib/db/lieferantenartikel';
 import { useKatalogSuche } from '@/features/orders/useKatalogSuche';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -157,7 +158,7 @@ export default function OffeneLieferantenartikel() {
                 <ListRow
                   key={z.id}
                   title={z.bezeichnung || z.lieferantenNr}
-                  subtitle={[z.lieferant, `Nr. ${z.lieferantenNr}`, z.einheit].filter(Boolean).join(' · ')}
+                  subtitle={<Angaben teile={[z.lieferant, <>Nr. <Nummer>{z.lieferantenNr}</Nummer></>, z.einheit]} />}
                   zustand={
                     z.zuordnung === 'geloest' ? (
                       <Zustand stand="offen">gelöst</Zustand>
@@ -228,7 +229,7 @@ export default function OffeneLieferantenartikel() {
                     <ListRow
                       key={v.materialId}
                       title={v.name}
-                      subtitle={[v.articleNumber && `Art.-Nr. ${v.articleNumber}`, GRUND[v.grund]].filter(Boolean).join(' · ')}
+                      subtitle={<Angaben teile={[v.articleNumber && <>Art.-Nr. <Nummer>{v.articleNumber}</Nummer></>, GRUND[v.grund]]} />}
                     >
                       <Button
                         type="button"
@@ -265,7 +266,7 @@ export default function OffeneLieferantenartikel() {
                       <ListRow
                         key={m.id}
                         title={m.name}
-                        subtitle={[m.articleNumber && `Art.-Nr. ${m.articleNumber}`, m.unit].filter(Boolean).join(' · ')}
+                        subtitle={<Angaben teile={[m.articleNumber && <>Art.-Nr. <Nummer>{m.articleNumber}</Nummer></>, m.unit]} />}
                       >
                         <Button
                           type="button"
