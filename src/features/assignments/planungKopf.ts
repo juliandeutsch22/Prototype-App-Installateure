@@ -60,6 +60,29 @@ export function wochenTitel(montag: string, heute: string): { titel: string; kle
   return { titel, klein: kw };
 }
 
+/**
+ * DIE ORTSZEILE DER PLANUNG (V11): welche Kalenderwoche, von wann bis wann —
+ * „KW 52“, „21. bis 27. Dezember“. Als Teile, damit `Angaben` sie trennt. Sie
+ * ersetzt die kleine Zeile unter „Diese Woche“: zweimal dieselbe Woche in
+ * zwei Schreibweisen half niemandem.
+ */
+export function wochenOrt(montag: string): string[] {
+  const bis = wocheAb(montag)[6];
+  const von = montag.slice(0, 7) === bis.slice(0, 7) ? `${Number(montag.slice(8))}.` : tagUndMonat(montag, false);
+  return [`KW ${kalenderwoche(montag)}`, `${von} bis ${tagUndMonat(bis, false)}`];
+}
+
+/** Die Ortszeile eines Tages, in der Folge von „Heute“: „Donnerstag, 24. Dezember“, „KW 52“. */
+export function tagOrt(iso: string): string[] {
+  const tag = new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
+  return [tag, `KW ${kalenderwoche(iso)}`];
+}
+
+/** Die Ortszeile eines Monats: seine Wochen („KW 49 bis 53“) — Name und Jahr stehen in der Steuerung. */
+export function monatOrt(tage: string[]): string[] {
+  return [`KW ${kalenderwoche(tage[0])} bis ${kalenderwoche(tage[tage.length - 1])}`];
+}
+
 /** „Oktober“, klein das Jahr. */
 export function monatsTitel(jahr: number, monat: number): { titel: string; klein: string } {
   return {

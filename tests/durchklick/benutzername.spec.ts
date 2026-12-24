@@ -96,7 +96,7 @@ test('Benutzername: anlegen, erstes Anmelden, eigenes Passwort, vergessen, neues
   await buero.goto('/');
   const bitte = buero.getByRole('link', { name: new RegExp(`${data!.name} bittet um ein neues Passwort`) });
   // Höchstens drei Themen je Abschnitt; was darüber liegt, klappt „und N weitere“ auf.
-  await expect(buero.getByRole('heading', { name: /Zu erledigen/ })).toBeVisible({ timeout: 20_000 });
+  await expect(buero.getByRole('heading', { name: /Braucht dich/ })).toBeVisible({ timeout: 20_000 });
   for (const mehr of await buero.getByRole('button', { name: /weitere/ }).all()) {
     if (!(await bitte.isVisible())) await mehr.click();
   }

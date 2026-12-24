@@ -40,7 +40,7 @@ interface Offen {
 }
 
 /**
- * HEUTE, AUS SICHT DER LEITUNG (Skizzen 04, 05): wer fehlt und wer wo ist,
+ * WER IST WO, AUS SICHT DER LEITUNG (Skizzen 04, 05): wer fehlt und wer wo ist,
  * je höchstens drei. Alles Weitere steht in der Einsatzplanung, Tag heute.
  *
  * EIN EINSATZ ÖFFNET SEINE VORSCHAU (E98, Auftrag 18.11.2026): bis dahin
@@ -133,7 +133,7 @@ export default function HeuteLeitung({
 
   return (
     <>
-      <StartKarte verweisUnten titel="Die Mannschaft heute" zusatz={`${personen} im Einsatz`} verweis={{ to: ziel, text: 'Einsatzplanung' }}>
+      <StartKarte verweisUnten titel="Wer ist wo" zusatz={`${personen} im Einsatz`} verweis={{ to: ziel, text: 'Einsatzplanung' }}>
         {abwesenheitUnklar && <TeilFehler was="Die Abwesenheiten" onRetry={onErneut} />}
         {weg && <AbschnittBlock a={weg} />}
         {da && <AbschnittBlock a={da} />}

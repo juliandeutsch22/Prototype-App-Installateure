@@ -117,7 +117,7 @@ test('Text und Zeichen stehen nie auf der Linie eines Blatts oder Felds — in d
     // Die Startseite muss mit beiden Spalten gemessen sein, sonst prüft dieser Weg zu wenig.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Die Mannschaft heute/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Wer ist wo/ })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: /Termine heute/ })).toBeVisible();
     expect(fehler).toEqual([]);
     await keineFehlermeldung(page);

@@ -20,21 +20,28 @@ const TON: Record<Ton, string> = {
   einsatz: 'stand-info',
 };
 
+/** Der Abschnitt der Leitung, der nicht heute sein muss (`themen.ts`). */
+const WOCHE = 't-woche';
+
 /**
  * Eine Zeile: Titel, ein Detail, Status (Punkt + grauer Text, Rot nur für
- * Überfälliges). In schmalen Karten steht der Status vorn in der
+ * Überfälliges), am Ende der nächste Schritt als Knopf oder, wo es keinen
+ * eigenen gibt, der Pfeil. In schmalen Karten steht der Status vorn in der
  * Detailzeile, am Schreibtisch rechts — so wird der Titel nie abgeschnitten.
+ *
+ * DER KNOPF IST EIN BILD, KEIN ZWEITES ZIEL (V11): die ganze Zeile ist der
+ * Verweis und trifft sich mit 44 px überall.
  */
 function EintragZeile({ z }: { z: Zeile }) {
   const status = z.status && <span className={`stand ${TON[z.status.ton]}`}>{z.status.text}</span>;
   const inhalt = (
     <>
-      <span className="min-w-0 flex-1">
-        <span className="block font-normal text-ink-deep"><OhneUmbruch text={z.titel} /></span>
+      <span className="start-text min-w-0 flex-1">
+        <span className="start-titel block font-normal text-ink-deep"><OhneUmbruch text={z.titel} /></span>
         {(z.detail || z.status) && (
           // Fließtext, nicht Flexbox: bricht das Detail um, bleibt der Punkt
           // beim Status und das Detail läuft in der nächsten Zeile weiter.
-          <span className="mt-0.5 block text-meta text-ink-muted">
+          <span className="start-detail mt-0.5 block text-meta text-ink-muted">
             {/* Am Telefon steht der Status vorn in der Detailzeile. */}
             {status && <span className="start-status-vorn">{status}{z.detail && <span aria-hidden="true"> · </span>}</span>}
             <OhneUmbruch text={z.detail} />
@@ -42,7 +49,9 @@ function EintragZeile({ z }: { z: Zeile }) {
         )}
       </span>
       {status && <span className="start-status-rechts shrink-0">{status}</span>}
-      {(z.to || z.oeffnen) && <Icon name="weiter" size={16} className="zeile-pfeil shrink-0" />}
+      {z.schritt
+        ? <span className="start-schritt">{z.schritt}</span>
+        : (z.to || z.oeffnen) && <Icon name="weiter" size={16} className="zeile-pfeil shrink-0" />}
     </>
   );
   return (
@@ -74,17 +83,23 @@ function EintragZeile({ z }: { z: Zeile }) {
   );
 }
 
-function AbschnittBlock({ a }: { a: Abschnitt }) {
+function AbschnittBlock({ a, ohneKopf = false }: {
+  a: Abschnitt;
+  /** Der Titel der Karte sagt es schon; der Name des Bereichs bleibt für die Vorlesehilfe. */
+  ohneKopf?: boolean;
+}) {
   const [offen, setOffen] = useState(false);
   const zeilen = offen && a.weiter && 'aufklappen' in a.weiter ? [...a.zeilen, ...a.weiter.aufklappen] : a.zeilen;
   const rest = a.anzahl - a.zeilen.length;
   return (
     <section aria-label={a.titel} className="start-gruppe">
       {/* Die Zahl im Achskreis, der Titel auf der Achse (Planlinie B5). */}
-      <h3 className="start-abschnitt">
-        <span className="achskreis">{a.anzahl}</span> <span>{a.titel}</span>
-        <span className="abschnitt-linie" aria-hidden="true" />
-      </h3>
+      {!ohneKopf && (
+        <h3 className="start-abschnitt">
+          <span className="achskreis">{a.anzahl}</span> <span>{a.titel}</span>
+          <span className="abschnitt-linie" aria-hidden="true" />
+        </h3>
+      )}
       <ul>
         {zeilen.map((z) => <EintragZeile key={z.key} z={z} />)}
       </ul>
@@ -104,11 +119,13 @@ function AbschnittBlock({ a }: { a: Abschnitt }) {
 }
 
 /**
- * ZU ERLEDIGEN: EINE Karte, je Thema ein Abschnitt (Designlinie: keine
+ * BRAUCHT DICH HEUTE: EINE Karte, je Thema ein Abschnitt (Designlinie: keine
  * Karte in der Karte). Höchstens drei Zeilen je Abschnitt; leere fallen weg.
  *
- * Bis zur Linie „Lot“ hiess die Karte „Handlungsbedarf“. „Zu erledigen“ ist
- * das Wort des Protokolls (E1) und sagt dasselbe kürzer, ohne Amtsdeutsch.
+ * WAS WARTEN KANN, STEHT EINEN TIPP ENTFERNT (V11, vorher „Zu erledigen“):
+ * bei der Leitung standen die Themen der Woche gleich laut unter den
+ * dringenden. Jetzt nennt eine Zeile ihre Zahl und klappt alle auf. Liegt
+ * nur anderes an, steht es offen da, und der Titel verspricht kein „heute“.
  */
 export default function Handlungsbedarf({
   abschnitte,
@@ -116,7 +133,7 @@ export default function Handlungsbedarf({
   ausgeblendet = [],
 }: {
   abschnitte: Abschnitt[];
-  /** „Themen“ bei der Geschäftsführung; sonst steht nur die Zahl der Einträge. */
+  /** „Themen“ bei der Geschäftsführung — für die Zeile „Ausgeblendet“, die sonst auch Einträge zählt. */
   zaehlwort?: string;
   /**
    * Selbst ausgeblendete Themen, die trotzdem anstehen (E68). Sie stehen
@@ -125,8 +142,12 @@ export default function Handlungsbedarf({
   ausgeblendet?: Abschnitt[];
 }) {
   const [zeigen, setZeigen] = useState(false);
+  const [wocheOffen, setWocheOffen] = useState(false);
   if (abschnitte.length === 0 && ausgeblendet.length === 0) return null;
-  const zahl = summe(abschnitte);
+  const jetzt = abschnitte.filter((a) => a.key !== WOCHE);
+  const woche = abschnitte.find((a) => a.key === WOCHE);
+  const nurWoche = !!woche && jetzt.length === 0;
+  const zahl = summe(nurWoche ? abschnitte : jetzt);
   return (
     <section className="panel karte start-karte start-aufgaben" aria-labelledby="zu-erledigen-titel">
       <header className="karte-kopf start-karte-kopf">
@@ -134,14 +155,21 @@ export default function Handlungsbedarf({
           {/*
             EINE SCHREIBWEISE FÜR ANZAHLEN IN TITELN (D12, E86): die Zahl in
             Klammern nach dem Titel, wie überall in der App („Positionen (3)“).
-            Das Zählwort bleibt, wo die Zahl sonst mehrdeutig wäre: bei der
-            Leitung zählt sie Themen, nicht Einträge.
           */}
-          {`Zu erledigen (${zahl}${zaehlwort ? ` ${zaehlwort}` : ''})`}
+          {`Braucht dich ${nurWoche ? 'diese Woche' : 'heute'} (${zahl})`}
         </h2>
       </header>
       <div className="karte-buendig start-karte-inhalt">
-        {abschnitte.map((a) => <AbschnittBlock key={a.key} a={a} />)}
+        {jetzt.map((a) => <AbschnittBlock key={a.key} a={a} />)}
+        {woche && !nurWoche && (
+          <button type="button" className="start-weiter start-wartet w-full text-left" aria-expanded={wocheOffen} onClick={() => setWocheOffen((o) => !o)}>
+            {wocheOffen ? 'weniger anzeigen' : `${woche.anzahl} ${woche.anzahl === 1 ? 'weiteres, das' : 'weitere, die'} warten ${woche.anzahl === 1 ? 'kann' : 'können'}`}
+          </button>
+        )}
+        {/* Aufgeklappt gleich alle: ein zweites „und N weitere“ darunter wäre ein Tipp zu viel. */}
+        {woche && (nurWoche || wocheOffen) && (
+          <AbschnittBlock a={nurWoche ? woche : alleZeilen(woche)} ohneKopf={nurWoche} />
+        )}
         {abschnitte.length === 0 && (
           <p className="start-ausgeblendet-leer">In den eingeblendeten Themen steht nichts an.</p>
         )}
@@ -160,6 +188,10 @@ export default function Handlungsbedarf({
       </div>
     </section>
   );
+}
+
+function alleZeilen(a: Abschnitt): Abschnitt {
+  return a.weiter && 'aufklappen' in a.weiter ? { ...a, zeilen: [...a.zeilen, ...a.weiter.aufklappen], weiter: undefined } : a;
 }
 
 export { EintragZeile, AbschnittBlock };

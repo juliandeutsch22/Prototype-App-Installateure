@@ -36,6 +36,8 @@ import MonthCalendar, { KalenderLegende } from '@/components/MonthCalendar';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { ganztagsWeg } from './besetzung';
 import { einsatzZeit } from './einsatzZeit';
+import { wochenOrt } from './planungKopf';
+import { montagDer } from './wochenplan';
 import { gleicherTagImMonat } from './einsatzDaten';
 import { stufeImEinsatz } from './stufeImEinsatz';
 import KalenderAboKarte from './KalenderAboKarte';
@@ -483,7 +485,7 @@ export default function MyScheduleView() {
   return (
     // Abstände der Designlinie „Fassung 3": 12 px am Telefon, 20 px am Schreibtisch.
     <div className="space-y-3 lg:space-y-5">
-      <PageHeader title="Mein Einsatzplan" subtitle="Deine geplanten Einsätze" />
+      <PageHeader ort={<Angaben teile={wochenOrt(montagDer(selected))} />} title="Mein Einsatzplan" subtitle="Deine geplanten Einsätze" />
 
       {nebenFehler && <TeilFehler was={nebenFehler} />}
       {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" onRetry={plaeneNeu} />}

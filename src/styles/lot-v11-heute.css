@@ -1,3 +1,69 @@
 /* Designlinie V11 (E101), Seiten: Heute und Planung. Regelwerk: docs/design/v11/style.md. */
 @layer components {
+  /* ── Heute: der nächste Schritt als Knopf in der Zeile ────────────────── */
+  /* Die Zeile ist der Verweis; der Knopf ist ihr Ende und braucht deshalb keine eigenen 44 px. */
+  .start-schritt { flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--accent-deep); font-size: var(--groesse-begleit); font-weight: var(--gewicht-titel); white-space: nowrap; }
+  .start-zeile:hover .start-schritt { border-color: var(--accent-deep); }
+  /*
+    SCHMAL BEKOMMT DER TITEL DIE GANZE ZEILE: neben dem Knopf bräche
+    „3 Rechnungen überfällig“ in drei Zeilen. Der Knopf steht rechts neben
+    dem Detail, wo der Text kurz ist.
+  */
+  @media (max-width: 759px) {
+    .start-zeile:has(> .start-schritt) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0; }
+    .start-zeile:has(> .start-schritt) > .start-text { display: contents; }
+    .start-zeile:has(> .start-schritt):has(.start-detail) .start-titel { grid-column: 1 / -1; }
+    .start-zeile:has(> .start-schritt) .start-detail { margin-top: 0; }
+  }
+
+  /* ── Heute: der Stand neben der Arbeit ────────────────────────────────── */
+  /* Die Karte trägt Kante und Fläche; das Schriftfeld darin zeichnet nur die Zellen (keine Karte in der Karte). */
+  .start-stand > .schriftfeld { margin-top: 0; border: 0; background: none; }
+  .start-stand .messlatte { margin-top: 0.375rem; }
+  /* Am Tablet füllen die Zellen das Blatt; ihr Text steht nicht enger am Rand als am Handy. */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .start-stand .lage-punkt { flex: 1 1 168px; }
+    .start-stand .lage-eintrag { padding-inline: 1rem; }
+  }
+  /* Am Schreibtisch in der schmalen Spalte: Zeilen wie in den Einstellungen, links das Wort, rechts der Wert. */
+  @media (min-width: 1200px) {
+    .start-stand .lage-zeile { flex-direction: column; flex-wrap: nowrap; margin: 0; }
+    .start-stand .lage-punkt { flex: none; border-left: 0; }
+    .start-stand .lage-punkt + .lage-punkt { border-top: 1px solid var(--border); }
+    .start-stand .lage-eintrag { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; height: auto; padding: 0.75rem var(--blatt-rand); }
+    .start-stand .lage-name { font-size: var(--groesse-inhalt); letter-spacing: 0; text-transform: none; color: var(--text); }
+    .start-stand .lage-wert { font-size: var(--groesse-inhalt); text-align: right; }
+    .start-stand .lage-zusatz { grid-column: 1 / -1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  }
+  @media (max-width: 759px) {
+    .start-stand .lage-zusatz { grid-column: 1 / -1; }
+    .start-stand .lage-wert { grid-row: 1; }
+    /* Am Handy fallen Nullen und Platzhalter weg — bleibt nichts, bleibt auch kein leeres Blatt. */
+    .start-stand:has([role='status']), .start-stand:not(:has(.lage-punkt:not(.lage-punkt-null))) { display: none; }
+  }
+
+  /* ── Heute: der eigene Einsatz, groß und ruhig ────────────────────────── */
+  .start-einsatz-erster .start-einsatz-titel { font-family: var(--schrift-titel); font-size: 1.375rem; line-height: 1.875rem; font-weight: 400; }
+  .start-wartet { border-top: 1px solid var(--border); }
+
+  /* ── Planung: der Monat am Tablet rollt seitlich ──────────────────────── */
+  /*
+    JEDER TAG EINE TASTFLÄCHE: 7,5 rem Name und 31 Tage zu 44 px. Eine Breite
+    für jeden Monat; kürzere Monate bekommen etwas breitere Tage. Die Hülle
+    rollt auch senkrecht wie in der Woche (`.wp-huelle`) — sonst bliebe die
+    Kopfzeile nicht stehen.
+  */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .mo-huelle { overflow: auto; max-height: 74vh; overscroll-behavior-x: contain; }
+    .mo-flaeche { min-width: 92.75rem; }
+    .mo-ecke, .mo-name { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+    .mo-kopf, .mo-kopf-we, .mo-kopf-heute, .mo-kopf-gewaehlt { font-size: var(--groesse-begleit); line-height: 1.125rem; }
+    .mo-wt { display: block; }
+    .mo-wt-kurz { display: none; }
+    /* Winkel, Zahl und Name bleiben stehen; ihr Rand in Blattfarbe deckt die Achse, die darunter durchläuft. */
+    .mo-gruppe > :is(.gruppe-winkel, .achskreis, .gruppe-name) { position: sticky; z-index: 1; background: var(--surface); box-shadow: 0 0 0 0.625rem var(--surface); }
+    .mo-gruppe > .gruppe-winkel { left: 0.625rem; }
+    .mo-gruppe > .achskreis { left: 2rem; }
+    .mo-gruppe > .gruppe-name { left: 4rem; }
+  }
 }

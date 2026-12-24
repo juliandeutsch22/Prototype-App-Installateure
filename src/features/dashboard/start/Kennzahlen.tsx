@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import Metric, { MetricRow } from '@/components/Metric';
+import { Messlatte } from '@/components/Lotwege';
 
 export interface Kennzahl {
   key: string;
   label: string;
   wert: ReactNode;
   zusatz?: string;
+  /** Wo die Grenze der Zahl bekannt ist (Überfälliges gegen alles Offene): der Anteil als Messlatte. */
+  latte?: { ist: number; soll: number };
   to: string;
   ton?: 'danger';
   /**
@@ -18,14 +21,16 @@ export interface Kennzahl {
   leer?: boolean;
 }
 
+/** Das Blatt um den Stand und seinen Platzhalter — eine `.karte`, damit der Takt es wie die Nachbarn auf Linien setzt. */
+export function StandBlatt({ children }: { children: ReactNode }) {
+  return <div className="panel karte start-stand"><div className="schriftfeld schriftfeld-blatt">{children}</div></div>;
+}
+
 /**
- * DER STAND IN EINER ZEILE (Entscheidung E22, 25.10.2026).
- *
- * Bis hierher standen bis zu vier große Kacheln über „Zu erledigen“. Sie
- * sahen in keiner Rolle und keiner Breite gut aus: oft „€ 0,00“ in großer
- * Schrift, bei einer einzelnen Zahl eine verlorene Kachel, und was dringend
- * war, stand darunter ohnehin noch einmal als Aufgabe. Die Startseite ist
- * zum Handeln da; der Stand ist der Blick nebenbei.
+ * DER STAND IST DER BLICK NEBENBEI (E22, seit V11 neben der Arbeit): die
+ * Startseite ist zum Handeln da, deshalb steht er am Schreibtisch in der
+ * rechten Spalte und auf schmalen Breiten nach dem, was jemanden braucht —
+ * vorher im Seitenkopf darüber.
  *
  * Gezeichnet wird mit demselben Baustein wie auf allen anderen Seiten
  * (`MetricRow`, E23); hier kommt nur dazu, dass leere Zahlen ausfallen.
@@ -35,10 +40,12 @@ export default function Kennzahlen({ werte }: { werte: Kennzahl[] }) {
   const liste = werte.filter((k) => !k.leer).slice(0, 4);
   if (liste.length === 0) return null;
   return (
-    <MetricRow label="Stand">
+    <StandBlatt><MetricRow label="Stand">
       {liste.map((k) => (
-        <Metric key={k.key} label={k.label} value={k.wert} hint={k.zusatz} to={k.to} tone={k.ton} />
+        <Metric key={k.key} label={k.label} value={k.wert} to={k.to} tone={k.ton}
+          hint={k.latte ? <>{k.zusatz}<Messlatte {...k.latte} name={null} stufe="rot" /></> : k.zusatz}
+        />
       ))}
-    </MetricRow>
+    </MetricRow></StandBlatt>
   );
 }

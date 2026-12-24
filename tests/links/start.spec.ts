@@ -84,7 +84,9 @@ test('der laufende Arbeitstag hat im dunklen Satz eine helle Kontur; hell und Fl
 test('die Meta-Zeile zeigt im Supporteinblick am Handy, dass nur gelesen wird (G21)', async ({ page }) => {
   await oeffnen(page, 390, 'Administrator', '&fall=einblick');
   await expect(page.locator('.seitenkopf-meta')).toBeVisible();
-  await expect(page.locator('.seitenkopf-meta')).toHaveText(/\s· Support \((lesend|mitarbeiten)\)/);
+  await expect(page.locator('.seitenkopf-meta')).toHaveText(/^Support \((lesend|mitarbeiten)\)$/);
   await oeffnen(page, 390, 'Administrator');
-  await expect(page.locator('.seitenkopf-meta')).not.toHaveText(/Rolle|Administrator/);
+  // Ohne Einblick gibt es nichts zu sagen: Tag und Woche stehen über dem Titel (V11).
+  await expect(page.locator('.seitenkopf-ort')).toHaveText(/KW \d+$/);
+  await expect(page.locator('.seitenkopf-meta')).toHaveCount(0);
 });

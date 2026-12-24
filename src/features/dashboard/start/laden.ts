@@ -201,8 +201,8 @@ export interface StartDaten {
   wartungVorschlaege?: WartungErledigtVorschlag[];
   heuteBetrieb?: TagesBaustelle[];
   /**
-   * Die Namen der Belegschaft — für die Vorschau eines Einsatzes aus „Die
-   * Mannschaft heute“ (E98): dieselben Namen wie in der Planung, nicht die
+   * Die Namen der Belegschaft — für die Vorschau eines Einsatzes aus „Wer
+   * ist wo“ (E98): dieselben Namen wie in der Planung, nicht die
    * beim Einteilen mitgeschriebenen.
    */
   belegschaftNamen?: { uid: string; name: string }[];
@@ -656,8 +656,8 @@ export async function team(
 
 /**
  * Jede Person einmal. Wer am selben Tag zweimal auf derselben Baustelle steht
- * (Vormittag und Nachmittag mit eigener Uhrzeit), hat zwei Einsätze — „Die
- * Mannschaft heute“ zählte daraus zwei Personen und nannte den Namen doppelt.
+ * (Vormittag und Nachmittag mit eigener Uhrzeit), hat zwei Einsätze — „Wer
+ * ist wo“ zählte daraus zwei Personen und nannte den Namen doppelt.
  */
 function jePerson<T extends { userId: string }>(zeilen: T[]): T[] {
   return [...new Map(zeilen.map((z) => [z.userId, z])).values()];

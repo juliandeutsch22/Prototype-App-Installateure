@@ -57,7 +57,9 @@ export default function HeuteEigene({
       {danach.length > 0 && (
         <section aria-label="Danach" className="border-t border-line">
           <h3 className="start-abschnitt">
-            Danach{danach[0].zeit ? <span className="font-normal"> · ab {danach[0].zeit.split('–')[0]}</span> : null}
+            <span className="achskreis">{danach.length}</span>{' '}
+            <span>Danach{danach[0].zeit ? <span className="font-normal">, ab {danach[0].zeit.split('–')[0]}</span> : null}</span>
+            <span className="abschnitt-linie" aria-hidden="true" />
           </h3>
           <div className="divide-y divide-line">
             {/*
