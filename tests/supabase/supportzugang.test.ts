@@ -168,7 +168,17 @@ describe('Ein Supportzugang schreibt nichts', () => {
 
     const aendern = await plattform.client
       .from('materials').update({ name: 'Vom Support umbenannt' }).eq('id', id);
-    expect(aendern.error?.message).toMatch(/lesen und sonst nichts/);
+    expect(aendern.error?.code).toBe('42501');
+
+    /*
+      ZWEI SCHLÖSSER SEIT N-S-4. Den Namen weist jetzt schon die Rollenprüfung
+      des Katalogs ab; vorher gab sie dem Plattformkonto NULL und liess es
+      durch. Der Riegel dahinter wird darum an einem Update geprüft, das kein
+      gepflegtes Feld ändert — dort steht nur er.
+    */
+    const riegel = await plattform.client
+      .from('materials').update({ name: 'Eckventil' }).eq('id', id);
+    expect(riegel.error?.message).toMatch(/lesen und sonst nichts/);
 
     /*
       BEIM LÖSCHEN GREIFT SCHON DIE REGEL, nicht erst der Riegel:
