@@ -1351,12 +1351,37 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  /*
+    DER WEG DES AUFTRAGS (V11): aus den Belegen, die die Akte schon geladen
+    hat. Die Regeln selbst prüft `tests/unit/baustellenWeg.test.ts`.
+  */
+  it('Weg des Auftrags: Baustelle ist dran, die Rechnung offen — ohne angenommenes Angebot kein Schritt dafür', async () => {
+    angebote = [];
+    zeige();
+    const weg = await screen.findByRole('list', { name: 'Weg des Auftrags' });
+    const schritte = within(weg).getAllByRole('listitem');
+    expect(schritte.map((s) => s.querySelector('.weg-name')?.textContent)).toEqual(['Baustelle', 'Rechnung', 'Bezahlt']);
+    expect(weg.querySelectorAll('[data-stand="jetzt"]')).toHaveLength(1);
+    expect(schritte[0]).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('Weg des Auftrags: kamen die Rechnungen nicht, rät die Akte keinen', async () => {
+    listInvoicesForProject.mockRejectedValueOnce(new Error('weg'));
+    zeige();
+    const karte = await block('Rechnungen');
+    await waitFor(() => expect(within(karte).getByText(/Rechnungen/, { selector: 'p, p *' })).toBeInTheDocument());
+    expect(screen.queryByRole('list', { name: 'Weg des Auftrags' })).toBeNull();
+    expect(document.querySelector('.akten-weg')).toBeNull();
+  });
+
   it('Gegenprobe: die Verwaltung sieht das Material, aber keine Rechnungen — und lädt sie nicht', async () => {
     rolle = 'Verwaltung';
     nutzer = NUTZER();
     zeige();
     await block('Material');
     expect(screen.queryByRole('heading', { name: 'Rechnungen' })).toBeNull();
+    // Ohne Rechnungen auch kein Weg des Auftrags (V11) — und kein leerer Platz dafür.
+    expect(document.querySelector('.akten-weg')).toBeNull();
     expect(listInvoicesForProject).not.toHaveBeenCalled();
   });
 

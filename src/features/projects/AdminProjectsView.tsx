@@ -11,13 +11,14 @@ import { BAUSTELLEN_FILTER, bekannt as bekannterWert, type BaustellenFilter } fr
 import {
   BUDGET_AB_PROZENT,
   budgetStand,
+  endeVorbei,
   type BudgetZeile,
 } from './baustellenLage';
 import Metric, { MetricRow } from '@/components/Metric';
 import { ZIEL } from '@/features/dashboard/start/ziele';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
 import { baustellenOhneEinsatz } from '@/lib/db/assignments';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
@@ -45,6 +46,8 @@ import KundenAuswahl from '@/components/KundenAuswahl';
 import { useKunde } from '@/features/customers/useKundenFuer';
 import Button from '@/components/Button';
 import { Zustand } from '@/components/Badge';
+import { Messlatte } from '@/components/Lotwege';
+import { datumKurz } from '@/lib/datum';
 import { AdresseLink, TelefonLink } from '@/components/Kontakt';
 import PageHeader from '@/components/PageHeader';
 import RowMenu from '@/components/RowMenu';
@@ -723,6 +726,25 @@ export default function AdminProjectsView() {
   const namen = (uids: string[]) =>
     uids.map((uid) => users.find((u) => u.uid === uid)?.name).filter((n): n is string => !!n);
 
+  /*
+    WAS AN EINER BAUSTELLE ACHTUNG BRAUCHT, IN WORTEN — an einer Stelle, damit
+    die Gruppe „Braucht dich“ und die Zustände der Zeile dasselbe meinen.
+    Ohne Leitung ist ein Zustand, keine Fußnote. Das Budget (14.11.2026) mit
+    denselben Schwellen wie die Kennzahlen „Über Budget“ und „Ab 90 %“, das
+    Ende wie „Ende überschritten“ — das stand bis V11 nur als Zahl darüber.
+  */
+  const heute = todayStr();
+  const achtungAn = (p: Project): string[] => {
+    const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
+    const ueberMin = b ? b.usedMin - b.estimatedHours * 60 : 0;
+    return [
+      namen(p.projectManagers ?? []).length === 0 ? 'Ohne Projektleitung' : '',
+      b && b.pct > 100 ? ueberMin >= 6 ? `+${fmtStd(ueberMin)} h über Budget` : 'Über Budget' : '',
+      b && b.pct <= 100 && b.pct >= BUDGET_AB_PROZENT ? 'Nahe am Budget' : '',
+      endeVorbei(p, heute) ? `Ende ${datumKurz(p.endDate)} vorbei` : '',
+    ].filter(Boolean);
+  };
+
   /** Den Kunden wählen — aus der Suche oder aus einem Vorschlag der Liegenschaft (M02c). */
   function kundeWaehlen(id: string, k: WithId<Customer> | null) {
     const vorher = kunde?.address;
@@ -922,6 +944,8 @@ export default function AdminProjectsView() {
         // Eine Hilfe je Seite (Testbericht Runde 5, G8) — der Wortlaut aus dem Handbuch.
         hilfe={
           <>
+            „Braucht dich“ sammelt die aktiven Baustellen ohne Projektleitung, nahe am oder über dem
+            Budget und mit überschrittenem Ende; alles andere „läuft nach Plan“.
             Eine Zeile öffnet die Akte der Baustelle: Stunden gegen das Budget, Termine,
             Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Gesucht wird nach
             Nummer, Bezeichnung, Adresse und Kunde, auch unter den abgeschlossenen. Löschen und
@@ -1065,13 +1089,38 @@ export default function AdminProjectsView() {
         ) : (
           gruppen.map(({ status, anzahl, zeilen }) => {
             const zeigen = gezeigt[status] ?? JE_GRUPPE;
+            const daVon = zeilen.slice(0, zeigen);
+            /*
+              „BRAUCHT DICH“ UND „LÄUFT NACH PLAN“ (V11, 24.12.2026): die
+              aktiven geteilt nach dem, was an der Zeile als Achtung steht.
+              Nur, wenn der Budgetstand da ist — vorher (oder wenn er nicht
+              kam) hieße „läuft nach Plan“ mehr, als die App weiß. Beim Suchen
+              bleibt es eine Gruppe: Treffer außerhalb der Liste kommen ohne
+              Budgetstand.
+            */
+            const geteilt = status === 'Aktiv' && !begriff && budgetJe instanceof Map;
+            const vollstaendig = daVon.length >= anzahl;
+            const teile: { titel: string; zahl?: number; zeilen: typeof daVon }[] = geteilt
+              ? [
+                  { titel: 'Braucht dich', zeilen: daVon.filter((p) => achtungAn(p).length > 0) },
+                  { titel: 'Läuft nach Plan', zeilen: daVon.filter((p) => achtungAn(p).length === 0) },
+                ].filter((t) => t.zeilen.length > 0).map((t) => (vollstaendig ? { ...t, zahl: t.zeilen.length } : t))
+              : [{ titel: status, zahl: anzahl, zeilen: daVon }];
             return (
               <section key={status} aria-label={status} className="baustellen-gruppe">
-                <Abschnitt titel={status} anzahl={anzahl} />
+                {teile.map((teil, i) => (
+                <Fragment key={teil.titel}>
+                <Abschnitt
+                  titel={teil.titel}
+                  anzahl={teil.zahl}
+                  // Solange nicht alle da sind, trägt kein Teil eine Zahl — sie zählte nur die geladenen.
+                  link={geteilt && !vollstaendig && i === 0 ? <span className="baustellen-geladen">{daVon.length} von {anzahl} geladen</span> : undefined}
+                />
                 <List>
-                  {zeilen.slice(0, zeigen).map((p) => {
+                  {teil.zeilen.map((p) => {
                     const team = namen(p.assignedEmployees ?? []);
                     const leitung = namen(p.projectManagers ?? []);
+                    const achtung = achtungAn(p);
                     return (
                       <ListRow
                         key={p.id}
@@ -1119,31 +1168,15 @@ export default function AdminProjectsView() {
                             )}
                           </>
                         }
+                        zustand={achtung.length > 0 ? achtung.map((t) => <Zustand key={t} stand="achtung">{t}</Zustand>) : undefined}
                         /*
-                          Ohne Leitung ist ein Zustand, keine Fußnote: er steht in der Spalte, wo man nach Achtung sucht.
-                          Ebenso das Budget, wenn es eng wird (14.11.2026): „nahe am Budget“ ab derselben Schwelle wie
-                          die Kennzahl „Ab 90 %“, darüber die Überschreitung in Stunden.
-                        */
-                        zustand={(() => {
-                          const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
-                          // Dieselben Schwellen wie die Kennzahlen „Über Budget“ und „Ab 90 %“ darüber.
-                          const ueberMin = b ? b.usedMin - b.estimatedHours * 60 : 0;
-                          const budget = !b ? null
-                            : b.pct > 100 ? <Zustand stand="achtung">{ueberMin >= 6 ? `+${fmtStd(ueberMin)} h ` : ''}über Budget</Zustand>
-                            : b.pct >= BUDGET_AB_PROZENT ? <Zustand stand="achtung">nahe am Budget</Zustand>
-                            : null;
-                          if (leitung.length > 0 && !budget) return undefined;
-                          return <>{leitung.length === 0 && <Zustand stand="achtung">ohne Projektleitung</Zustand>}{budget}</>;
-                        })()}
-                        /*
-                          GEBUCHT VON BUDGET ALS ZAHL, NICHT ALS MASSLINIE (14.11.2026). Die
-                          schmale Maßlinie (Planlinie B2) brauchte in jeder Zeile drei Zeilen
-                          Höhe und sagte bei den meisten Baustellen nur „0,0 h gebucht“ unter
-                          einer leeren Linie. Was die Liste beantworten soll, ist: wo wird es
-                          eng? Das steht jetzt als Zustand links daneben; hier steht knapp der
-                          Stand, in Mono wie jede Zahl. Die Maßlinie bleibt in der Akte, wo
-                          Restbudget und Verlauf Platz haben. Solange der Stand lädt (oder
-                          nicht kam) und solange nichts gebucht ist, steht das Budget allein.
+                          GEBUCHT VON BUDGET ALS ZAHL (14.11.2026), darunter die Messlatte
+                          (V11) — nur, wo gebucht ist: die bemaßte Linie stand früher in
+                          jeder Zeile und sagte bei den meisten „0,0 h“ unter einer leeren
+                          Strecke. Der Satz steht als Text daneben, die Messlatte ist sein
+                          Bild und wird nicht noch einmal vorgelesen. Solange der Stand lädt
+                          (oder nicht kam) und solange nichts gebucht ist, steht das Budget
+                          allein.
                         */
                         wert={p.estimatedHours ? (() => {
                           const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
@@ -1151,7 +1184,13 @@ export default function AdminProjectsView() {
                             return <>{fmtStunden(p.estimatedHours)} h<small>{b ? 'Budget, nichts gebucht' : 'Budget'}</small></>;
                           }
                           // Gebucht mit einer Nachkommastelle wie im Plan („45,0 h“), das Budget, wie es eingetragen ist.
-                          return <>{fmtStd(b.usedMin)} / {fmtStunden(b.estimatedHours)} h<small>gebucht · {b.pct} %</small></>;
+                          return (
+                            <>
+                              {fmtStd(b.usedMin)} / {fmtStunden(b.estimatedHours)} h
+                              <span className="baustelle-messlatte"><Messlatte ist={b.usedMin} soll={b.estimatedHours * 60} name={null} /></span>
+                              <small>gebucht · {b.pct} %</small>
+                            </>
+                          );
                         })() : undefined}
                       >
                         {/*
@@ -1183,6 +1222,8 @@ export default function AdminProjectsView() {
                     );
                   })}
                 </List>
+                </Fragment>
+                ))}
                 <MehrAnzeigen
                   anzahl={Math.max(0, anzahl - Math.min(zeigen, zeilen.length))}
                   // Die nächsten aus der Datenbank, wie in den anderen Listen — nicht die ganze Gruppe auf einmal.

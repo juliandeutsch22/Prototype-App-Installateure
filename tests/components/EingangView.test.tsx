@@ -9,10 +9,11 @@ import type { Auftragseingang } from '@/types';
  * EIN EINGANG AUF SEINER SEITE (M02b): was er ist, wohin er führte, und je
  * Stand und Rolle genau die Schritte, die die Datenbank auch annimmt.
  *
- *  - offen, Führung: „Baustelle anlegen“ (mit Abrechnung, Vorgabe Regie),
- *    im ⋯ Angebot, Besichtigung, Bearbeiten, Ablehnen, Löschen;
- *  - offen, übriges Büro: „Bearbeiten“, im ⋯ Ablehnen (Verwaltung auch die
- *    Besichtigung); kein Umwandeln, kein Löschen;
+ *  - offen, Führung: „Was soll daraus werden?“ mit Baustelle (Abrechnung,
+ *    Vorgabe Regie), Angebot, Besichtigung und Ablehnen (V11); im ⋯
+ *    Bearbeiten und Löschen;
+ *  - offen, übriges Büro: „Bearbeiten“; die Verwaltung wählt Besichtigung
+ *    oder Ablehnen, sonst liegt Ablehnen im ⋯; kein Umwandeln, kein Löschen;
  *  - abgelehnt: „Wieder öffnen“, Löschen nur die Führung;
  *  - übernommen: der Weg zur Baustelle; nichts zu ändern.
  *
@@ -75,10 +76,11 @@ vi.mock('@/lib/db/customers', () => ({
 
 let rolle = 'Geschäftsführung';
 let kundenPflegen = false;
+let module: Record<string, boolean> = {};
 vi.mock('@/app/AuthContext', () => ({
   useAuth: () => ({
     user: { uid: 'u1', companyId: 'perl', role: rolle, name: 'Carla Chefin', kundenPflegen },
-    company: { id: 'perl', name: 'Perl', praefixBaustelle: 'B' },
+    company: { id: 'perl', name: 'Perl', praefixBaustelle: 'B', modules: module },
   }),
 }));
 
@@ -104,8 +106,19 @@ const menue = async (nutzer: ReturnType<typeof userEvent.setup>) => {
   return screen.getAllByRole('menuitem').map((m) => m.textContent);
 };
 
+/** Die Wege unter „Was soll daraus werden?“ — in ihrer Reihenfolge, das Ablehnen zuletzt. */
+const wege = async () => {
+  const blatt = (await screen.findByRole('heading', { name: 'Was soll daraus werden?' })).closest('section') as HTMLElement;
+  return within(blatt).getAllByRole('button');
+};
+const weg = async (nutzer: ReturnType<typeof userEvent.setup>, name: string) => {
+  await wege();
+  await nutzer.click(screen.getByRole('button', { name }));
+};
+
 beforeEach(() => {
   eingang = OFFEN;
+  module = {};
   angebotStatus = 'Entwurf';
   rolle = 'Geschäftsführung';
   kundenPflegen = false;
@@ -122,7 +135,10 @@ describe('Die Angaben', () => {
     expect(screen.getByRole('link', { name: 'Familie Huber' })).toHaveAttribute('href', '/customers/k1');
     expect(screen.getAllByText('Dringend').length).toBeGreaterThan(0);
     expect(screen.getByText('Hauptplatz 1, 8010 Graz')).toBeInTheDocument();
-    expect(screen.getByText('Hr. Hausmeister · 0664 1')).toBeInTheDocument();
+    // Anrufen und hinfahren sind ein Tipp (V11) — vorher standen beide als toter Text da.
+    expect(screen.getByText(/^Hr\. Hausmeister/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Hr\. Hausmeister anrufen/ })).toHaveAttribute('href', expect.stringMatching(/^tel:/));
+    expect(screen.getByRole('link', { name: /Hauptplatz 1, 8010 Graz/ })).toBeInTheDocument();
     expect(screen.getByText('SCH-77')).toBeInTheDocument();
     expect(screen.getByText('Wasserfleck an der Decke')).toBeInTheDocument();
     expect(screen.getByText(/Versicherung · erfasst von Vera Verwaltung/)).toBeInTheDocument();
@@ -142,17 +158,35 @@ describe('Offen — die Führung', () => {
     expect(await screen.findByTestId('adresse')).toHaveTextContent(`/admin-projects/${PROJEKT}`);
   });
 
-  it('im ⋯: Angebot, Besichtigung, Bearbeiten, Ablehnen, Löschen', async () => {
+  it('„Was soll daraus werden?“: Baustelle, Angebot, Besichtigung, Ablehnen — keiner gefüllt; im ⋯ Bearbeiten und Löschen', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    expect(await menue(nutzer)).toEqual(['Angebot anlegen', 'Besichtigung vereinbaren', 'Bearbeiten', 'Ablehnen', 'Löschen']);
+    const knoepfe = await wege();
+    expect(knoepfe.map((k) => k.getAttribute('aria-label') ?? k.textContent))
+      .toEqual(['Baustelle anlegen', 'Angebot anlegen', 'Besichtigung vereinbaren', 'Ablehnen']);
+    expect(document.querySelectorAll('button.bg-brand')).toHaveLength(0);
+    // Jeder Weg steht genau einmal da, nicht noch einmal im Menü.
+    expect(await menue(nutzer)).toEqual(['Bearbeiten', 'Löschen']);
+  });
+
+  it('am Handy steht das Anliegen vor der Frage, die Frage vor den Angaben, der Verlauf dahinter', async () => {
+    zeige();
+    await wege();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Anliegen', 'Was soll daraus werden?', 'Angaben', 'Stand']);
+  });
+
+  it('ohne das Modul Angebote kein Weg zum Angebot; ohne Einsatzplanung keine Besichtigung', async () => {
+    module = { angebote: false, einsatzplanung: false };
+    zeige();
+    expect(await wege()).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Angebot anlegen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Besichtigung vereinbaren' })).toBeNull();
   });
 
   it('„Angebot anlegen“ legt den Entwurf an und führt zu ihm', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await menue(nutzer);
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Angebot anlegen' }));
+    await weg(nutzer, 'Angebot anlegen');
     const dialog = await screen.findByRole('dialog', { name: 'Angebot anlegen?' });
     await nutzer.click(within(dialog).getByRole('button', { name: 'Angebot anlegen' }));
     await waitFor(() => expect(db.eingangZuAngebot).toHaveBeenCalledWith(ID));
@@ -170,8 +204,7 @@ describe('Offen — die Führung', () => {
   it('Ablehnen verlangt einen Grund; Löschen fragt nach', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await menue(nutzer);
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Ablehnen' }));
+    await weg(nutzer, 'Ablehnen');
     const dialog = await screen.findByRole('dialog', { name: 'Eingang ablehnen?' });
     expect(within(dialog).getByRole('button', { name: 'Ablehnen' })).toBeDisabled();
     await nutzer.type(within(dialog).getByLabelText('Grund'), 'Kein Einsatzgebiet');
@@ -189,8 +222,7 @@ describe('Offen — die Führung', () => {
     const nutzer = userEvent.setup();
     eingang = { ...OFFEN, wunschtermin: '2026-11-12' };
     zeige();
-    await menue(nutzer);
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Besichtigung vereinbaren' }));
+    await weg(nutzer, 'Besichtigung vereinbaren');
     const fenster = await screen.findByRole('dialog', { name: 'Besichtigung vereinbaren' });
     expect(within(fenster).getByLabelText('Art')).toHaveValue('Besichtigung');
     expect(within(fenster).getByLabelText(/^Tag/)).toHaveValue('2026-11-12');
@@ -203,13 +235,15 @@ describe('Offen — die Führung', () => {
 });
 
 describe('Offen — das übrige Büro', () => {
-  it('Verwaltung: „Bearbeiten“, im ⋯ Besichtigung und Ablehnen — kein Umwandeln, kein Löschen', async () => {
-    const nutzer = userEvent.setup();
+  it('Verwaltung: „Bearbeiten“, zur Wahl Besichtigung und Ablehnen — kein Umwandeln, kein Löschen', async () => {
     rolle = 'Verwaltung';
     zeige();
     expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Baustelle anlegen' })).toBeNull();
-    expect(await menue(nutzer)).toEqual(['Besichtigung vereinbaren', 'Ablehnen']);
+    expect(await wege()).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Besichtigung vereinbaren' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ablehnen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();
   });
 
   it('Buchhaltung: keine Besichtigung (sie plant keine Termine)', async () => {
@@ -354,14 +388,12 @@ describe('Gleichnamige Kunden', () => {
     eingang = NEU;
     gleichnamige = [HUBER];
     const v = zeige();
-    await menue(nutzer);
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Angebot anlegen' }));
+    await weg(nutzer, 'Angebot anlegen');
     expect(await screen.findByRole('dialog', { name: 'Gleicher Name — trotzdem anlegen?' })).toBeInTheDocument();
     v.unmount();
     gleichnamige = [];
     zeige();
-    await menue(nutzer);
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Angebot anlegen' }));
+    await weg(nutzer, 'Angebot anlegen');
     expect(await screen.findByRole('dialog', { name: 'Angebot anlegen?' })).toHaveTextContent('Dabei wird der Kunde „Familie Huber“ angelegt');
   });
 
@@ -386,16 +418,14 @@ describe('Die Besichtigung beim Ablehnen und Löschen (A12)', () => {
     vi.mocked(getTermin).mockResolvedValue({ id: 't9', companyId: 'perl', art: 'Besichtigung', datum: '2099-03-04', teilnehmer: [] } as never);
     const nutzer = userEvent.setup();
     const r = zeige();
-    await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen/ }));
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Ablehnen' }));
+    await weg(nutzer, 'Ablehnen');
     const dialog = await screen.findByRole('dialog', { name: 'Eingang ablehnen?' });
     expect(within(dialog).getByText(/Die Besichtigung am 04\.03\.2099 wird aus dem Einsatzplan genommen\./)).toBeInTheDocument();
     r.unmount();
 
     vi.mocked(getTermin).mockResolvedValue({ id: 't9', companyId: 'perl', art: 'Besichtigung', datum: '2020-03-04', teilnehmer: [] } as never);
     zeige();
-    await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen/ }));
-    await nutzer.click(screen.getByRole('menuitem', { name: 'Ablehnen' }));
+    await weg(nutzer, 'Ablehnen');
     const zweite = await screen.findByRole('dialog', { name: 'Eingang ablehnen?' });
     expect(within(zweite).queryByText(/Besichtigung am/)).toBeNull();
     vi.mocked(getTermin).mockResolvedValue(null as never);

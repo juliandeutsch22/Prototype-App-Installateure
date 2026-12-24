@@ -91,7 +91,7 @@ test('Baustellen: Zustand und Budget unter dem Text am Handy und Tablet, daneben
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto('/admin-projects');
-    await expect(page.locator('li.zeile', { hasText: NR }).getByText('ohne Projektleitung')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('li.zeile', { hasText: NR }).getByText('Ohne Projektleitung')).toBeVisible({ timeout: 15_000 });
     const m = await zeileMessen(page);
     expect(m.seitlich, `${name}: nichts seitlich zu rollen`).toBeLessThanOrEqual(0);
     expect(m.ueberZeile, `${name}: nichts steht über die Zeile`).toBeLessThanOrEqual(0);

@@ -68,6 +68,8 @@ import ZahlFeld from '@/components/ZahlFeld';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import { auftragsumfangZeigen } from './auftragsumfang';
+import { abschlussReif, baustellenWeg } from './baustellenWeg';
+import { Weg } from '@/components/Lotwege';
 
 /**
  * Die Akte einer Baustelle — und die Stelle, an der sie bearbeitet wird.
@@ -522,8 +524,33 @@ export default function BaustellenakteView() {
     );
   }
 
+  const rechnungLage = rechnungStand === 'fehler' ? 'fehler' as const
+    : rechnungStand && rechnungStand.nummer === b.projectNumber ? rechnungStand.rechnungen : null;
+  const darfRechnen = !!user && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules);
+  /*
+    DIE HANDWERKSSCHEINE DER BAUSTELLE (09.10.2026): nur mit dem Modul und für
+    die, die die Scheinliste sehen dürfen — dieselbe Regel wie der Menüpunkt.
+  */
+  const scheineSichtbar = !!user && scheineAn && canAccess(user.role, '/worksheets', company?.modules);
+  // Die Verrechnung kennt die Akte nur für Rollen, die sie sehen dürfen — genau die, die abrechnen.
+  const offeneScheine = darfRechnen && scheinStand.scheine
+    ? scheinStand.scheine.filter((s) => s.status === 'Unterschrieben' && !scheinStand.verrechnet.has(s.id)).length
+    : null;
+  /*
+    DER WEG DES AUFTRAGS (V11) steht nur, wenn alles da ist, was er aussagt;
+    bis dahin hält er seinen Platz frei, damit die Karte nicht springt. Kam
+    ein Teil nicht, fehlt er — die Karten darunter sagen, was fehlt.
+  */
+  const wegBereit = Array.isArray(rechnungLage) && (!angeboteSichtbar || angeboteStand === 'bereit')
+    && (!scheineSichtbar || (scheinStand.scheine !== null && !scheinStand.fehler));
+  const wegLaedt = rechnungenSichtbar && !wegBereit && rechnungLage !== 'fehler' && angeboteStand !== 'fehler' && !scheinStand.fehler;
   const auftrag = (
     <Card title="Auftrag" id="b-ueberblick">
+      {wegBereit && <div className="akten-weg"><Weg name="Weg des Auftrags" schritte={baustellenWeg({
+        baustelle: b, angenommen: angenommene, rechnungen: rechnungLage, offeneScheine,
+        rechnungenZiel: `/invoices?suche=${encodeURIComponent(b.projectNumber)}`,
+      })} /></div>}
+      {wegLaedt && <div className="akten-weg" aria-hidden="true" />}
       <AktenAngaben>
         <AktenAngabe wort="Auftragsumfang" breit><span className="whitespace-pre-line">{auftragsumfangZeigen(b.description, ausEingang?.nummer ?? null) || 'nicht hinterlegt'}</span></AktenAngabe>
         {/*
@@ -620,11 +647,6 @@ export default function BaustellenakteView() {
       />
     </Card>
   ) : null;
-  /*
-    DIE HANDWERKSSCHEINE DER BAUSTELLE (09.10.2026): nur mit dem Modul und für
-    die, die die Scheinliste sehen dürfen — dieselbe Regel wie der Menüpunkt.
-  */
-  const scheineSichtbar = !!user && scheineAn && canAccess(user.role, '/worksheets', company?.modules);
   const scheineKarte = user && scheineSichtbar ? (
     <Card
       title="Handwerksscheine"
@@ -662,18 +684,12 @@ export default function BaustellenakteView() {
   const einsatzLage = einsatzStand === 'fehler' ? 'fehler' as const : einsaetzeBekannt;
   const materialLage = materialStand === 'fehler' ? 'fehler' as const
     : materialStand && materialStand.nummer === b.projectNumber ? materialStand.stand ?? 'fehler' as const : null;
-  const rechnungLage = rechnungStand === 'fehler' ? 'fehler' as const
-    : rechnungStand && rechnungStand.nummer === b.projectNumber ? rechnungStand.rechnungen : null;
-  const darfRechnen = !!user && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules);
   const hauptaktion = akteHauptaktion({
     darfPlanen: !!user && einsatzAn && canAccess(user.role, '/assignments', company?.modules),
     darfRechnen,
     darfSchein: scheineSichtbar && !!user && canWriteWorkSheet(user.role),
     hatEinsatz: einsaetzeBekannt ? einsaetzeBekannt.kommend.length + einsaetzeBekannt.vorher.length > 0 : null,
-    // Die Verrechnung kennt die Akte nur für Rollen, die sie sehen dürfen — genau die, die abrechnen.
-    offeneScheine: darfRechnen && scheinStand.scheine
-      ? scheinStand.scheine.filter((s) => s.status === 'Unterschrieben' && !scheinStand.verrechnet.has(s.id)).length
-      : null,
+    offeneScheine,
     abgeschlossen: b.status === 'Abgeschlossen',
     abschlussReif: darfAendern && rechnungLage !== null && rechnungLage !== 'fehler' && abschlussReif(rechnungLage),
   });
@@ -819,18 +835,6 @@ export default function BaustellenakteView() {
 
     </div>
   );
-}
-
-/**
- * Bezahlt und nichts mehr offen? Eine Einzel- oder Schlussrechnung, die
- * bezahlt ist, und keine Rechnung, die noch etwas fordert (A11, V2).
- */
-function abschlussReif(rechnungen: Invoice[]): boolean {
-  const gueltig = rechnungen.filter((r) => r.paymentStatus !== 'Storniert');
-  const schlussBezahlt = gueltig.some((r) => ((r.art ?? 'einzel') === 'einzel' || r.art === 'schluss')
-    && (r.paymentStatus === 'Bezahlt' || r.paymentStatus === 'Überzahlt'));
-  const offen = gueltig.some((r) => r.paymentStatus === 'Offen' || r.paymentStatus === 'Überfällig' || r.paymentStatus === 'Teilbezahlt');
-  return schlussBezahlt && !offen;
 }
 
 /** Der Wochentag zu einem Tag ('YYYY-MM-DD'), für den Zusatz im Schriftfeld. */

@@ -84,10 +84,14 @@ describe('Die Liste', () => {
     // Die ganze Zeile ist der Verweis; ihr Inhalt steht im Listeneintrag.
     const [eins, zwei] = zeilen.map((z) => z.closest('li') as HTMLElement);
     expect(eins).toHaveTextContent('EG-2026-0001');
-    expect(eins).toHaveTextContent('Hauptplatz 1, 8010 Graz · Anliegen 1 · Telefon');
+    expect(eins).toHaveTextContent(/Anliegen 1 Hauptplatz 1, 8010 Graz\s· Telefon/);
     expect(eins).toHaveTextContent('Notfall');
     expect(zwei).toHaveTextContent('Dringend');
     expect(zwei).toHaveTextContent('Versicherung SCH-77');
+    // Tag und Uhrzeit des Eingangs stehen an jeder Zeile (V11: rechts statt am Ende der Begleitzeile).
+    expect(eins).toHaveTextContent(/\d\d:00/);
+    // „Offen“ sagt der Reiter; an der Zeile steht nur, was zuerst dran ist (V11).
+    expect(zeilen[2].closest('li')).not.toHaveTextContent('Offen');
     expect(listEingaenge).toHaveBeenCalledWith('perl', { stand: 'offen', suche: '' });
     // Die Zahl der offenen am Reiter, gezählt auf dem Server.
     expect(screen.getByRole('button', { name: 'Offen 3' })).toHaveAttribute('aria-pressed', 'true');

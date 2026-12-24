@@ -41,9 +41,6 @@ type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
 const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 17, 18)', jeNachTag: true };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/quotes': [{ muster: /^\d\d\.\d\d\.\d{4} · gültig bis \d\d\.\d\d\.\d{4} · /, was: 'Untertitel der Angebotszeile (Paket 18, D2-P5)' }],
-  '/eingaenge': [{ muster: / · (Telefon|E-Mail|Hausverwaltung|Versicherung|Persönlich|Sonstige)/, was: 'Untertitel des Eingangs: Ort, Anliegen, Quelle (Paket 18, D2-T3)' }],
-  '/wartungen': [{ muster: / · alle \d+ Monate · Termin /, was: 'Untertitel der Wartung mit fünf Angaben (Paket 18, D2-T2)' }],
   '/customers/k1': [
     TERMIN,
     { muster: / · B-[\d-]+€ [\d ]+,\d\d brutto · /, was: 'Belegzeile der Akte: links Datum und Nummer, rechts Betrag und Stand — bleibt (E99, E-R3)' },

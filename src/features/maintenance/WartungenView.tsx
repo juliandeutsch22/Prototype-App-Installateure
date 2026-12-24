@@ -64,6 +64,7 @@ import {
   Pflichthinweis,
 } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
+import Angaben from '@/components/Angaben';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import { datumAT } from '@/lib/datum';
@@ -760,13 +761,17 @@ export default function WartungenView() {
         }
         subtitle={
           <>
-            {w.anlage}
-            {w.address ? ` · ${w.address}` : ''} · alle {w.intervallMonate} Monate · Termin{' '}
-            {fmtDatum(w.faelligAm)}
-            {w.zuletztAm ? ` · zuletzt ${fmtDatum(w.zuletztAm)}` : ' · noch nie gewartet'}
-            {w.hinweis ? ` · ${w.hinweis}` : ''}
-            {anlagendaten(w) ? ` · ${anlagendaten(w)}` : ''}
-            {w.preis != null ? ` · ${euro(w.preis)} je Wartung` : ''}
+            {/* Je Zeile zwei Angaben, die zusammengehören: was und wo, wann, was dabei zu wissen ist (V11). */}
+            <Angaben teile={[
+              w.anlage,
+              w.address,
+              `Termin ${fmtDatum(w.faelligAm)}`,
+              `alle ${w.intervallMonate} Monate`,
+              w.zuletztAm ? `zuletzt ${fmtDatum(w.zuletztAm)}` : 'noch nie gewartet',
+              w.hinweis,
+              anlagendaten(w),
+              w.preis != null ? `${euro(w.preis)} je Wartung` : null,
+            ]} />
             {/*
               WAS SCHON EINGEPLANT IST, SAGT ES. Ohne diese Zeile hiess
               „fällig" zweierlei — „noch nichts passiert" und „steht längst im

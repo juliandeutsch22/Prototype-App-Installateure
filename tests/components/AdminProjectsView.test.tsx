@@ -754,7 +754,9 @@ describe('Wie weit die Baustellenliste reicht', () => {
     zeige();
     await screen.findByText('B-0000');
     expect(listenFragen[listenFragen.length - 1].anzahl.Aktiv).toBe(20);
-    expect(screen.getByRole('heading', { name: /Aktiv/ })).toHaveTextContent('300');
+    // Seit V11 heißt die Gruppe „Braucht dich“ (hier: ohne Projektleitung); die Zahl über alle steht daneben.
+    expect(await screen.findByRole('heading', { name: 'Braucht dich' })).toBeInTheDocument();
+    expect(screen.getByText('20 von 300 geladen')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Weitere Baustellen laden/ })).not.toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'und 280 weitere anzeigen' }));
     await waitFor(() => expect(listenFragen[listenFragen.length - 1].anzahl.Aktiv).toBe(40));
@@ -1142,7 +1144,8 @@ describe('Baustellenliste in der Linie „Lot“', () => {
     await screen.findByText('L-002');
     const titel = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     // Die Zahl steht im Achskreis vor dem Titel (Planlinie B5).
-    expect(titel).toEqual(['1 Aktiv', '1 Pausiert']);
+    // V11: die aktiven heißen nach dem, was sie brauchen — hier fehlt die Projektleitung.
+    expect(titel).toEqual(['1 Braucht dich', '1 Pausiert']);
     expect(screen.queryByText('L-003')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Erledigt' }));
@@ -1254,14 +1257,14 @@ describe('Baustellen — Zeilen erst mit der Belegschaft', () => {
     });
   });
 
-  it('sagt nie „ohne Projektleitung“, solange die Namen laden', async () => {
+  it('sagt nie „Ohne Projektleitung“, solange die Namen laden', async () => {
     baustellen = [geleitet];
     let freigeben: () => void = () => undefined;
     vi.mocked(listUsers).mockImplementation(() => new Promise((fertig) => { freigeben = () => fertig([MONTEUR]); }));
     zeige();
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    // Seit dem Design-Entwurf (Punkt 3) steht das als Zustand „ohne Projektleitung“ rechts in der Zeile.
-    expect(screen.queryByText('ohne Projektleitung')).not.toBeInTheDocument();
+    // Seit dem Design-Entwurf (Punkt 3) steht das als Zustand „Ohne Projektleitung“ rechts in der Zeile.
+    expect(screen.queryByText('Ohne Projektleitung')).not.toBeInTheDocument();
     await act(async () => { freigeben(); });
     expect(await screen.findByText(/Projektleitung: Max Mustermann/)).toBeInTheDocument();
   });
@@ -1330,7 +1333,7 @@ describe('Baustellen — die Zeile', () => {
     expect(zeile.querySelector('.masslinie')).toBeNull();
   });
 
-  it('ab 90 % „nahe am Budget“, darüber die Überschreitung in Stunden — als Zustand', async () => {
+  it('ab 90 % „Nahe am Budget“, darüber die Überschreitung in Stunden — als Zustand', async () => {
     stundenDerBaustellen.mockImplementation(async () => [
       { projectNumber: '2026-001', userId: 'u1', userName: 'Max Mustermann', art: 'fach' as const, minuten: 480, zuletzt: '2026-09-01' },
       { projectNumber: '2026-003', userId: 'u1', userName: 'Max Mustermann', art: 'fach' as const, minuten: 570, zuletzt: '2026-09-01' },
@@ -1342,13 +1345,14 @@ describe('Baustellen — die Zeile', () => {
         assignedEmployees: ['u1'], projectManagers: ['u1'], estimatedHours: 10 },
     ] as unknown as (Project & { id: string })[];
     zeige();
-    const ueber = (await screen.findByText('2026-001')).closest('li')!;
-    await waitFor(() => expect(within(ueber).getByText('+2,0 h über Budget')).toBeInTheDocument());
+    // Mit dem Budgetstand zieht die Zeile nach „Braucht dich“ (V11) — deshalb erst danach greifen.
+    const ueber = (await screen.findByText('+2,0 h über Budget')).closest('li')!;
+    expect(within(ueber).getByText('2026-001')).toBeInTheDocument();
     expect(within(ueber).getByText('+2,0 h über Budget').closest('.zeile-zustand')).not.toBeNull();
     expect(ueber.querySelector('.zeile-wert')).toHaveTextContent('8,0 / 6 hgebucht · 133 %');
     const nah = screen.getByText('2026-003').closest('li')!;
-    expect(within(nah).getByText('nahe am Budget').closest('.zeile-zustand')).not.toBeNull();
-    // Gleich geblieben: „ohne Projektleitung“ steht weiter in derselben Spalte.
+    expect(within(nah).getByText('Nahe am Budget').closest('.zeile-zustand')).not.toBeNull();
+    // Gleich geblieben: „Ohne Projektleitung“ steht weiter in derselben Spalte.
   });
 
   it('gleich geblieben: ohne Projektleitung steht der Zustand — neben einem Budgetzustand', async () => {
@@ -1362,7 +1366,7 @@ describe('Baustellen — die Zeile', () => {
     zeige();
     const zeile = (await screen.findByText('2026-004')).closest('li')!;
     await waitFor(() => expect(within(zeile).getByText('+2,0 h über Budget')).toBeInTheDocument());
-    expect(within(zeile).getByText('ohne Projektleitung').closest('.zeile-zustand')).not.toBeNull();
+    expect(within(zeile).getByText('Ohne Projektleitung').closest('.zeile-zustand')).not.toBeNull();
   });
 
   it('Gegenprobe: kommt der Budgetstand nicht, steht das Budget allein als Zahl — kein Zustand geraten', async () => {
@@ -1429,13 +1433,13 @@ describe('Baustellen — die Zeile', () => {
     expect(zeile.querySelectorAll('.baustelle-zeile')).toHaveLength(1);
   });
 
-  it('ohne Leitung steht „ohne Projektleitung“ als Achtung in der Zustandsspalte', async () => {
+  it('ohne Leitung steht „Ohne Projektleitung“ als Achtung in der Zustandsspalte', async () => {
     baustellen = [{
       id: 'p-o', companyId: 'perl', projectNumber: '2026-078', customerName: 'Familie Ohne', status: 'Aktiv',
       assignedEmployees: [], projectManagers: [],
     } as unknown as Project & { id: string }];
     zeige();
-    const zustand = await screen.findByText('ohne Projektleitung');
+    const zustand = await screen.findByText('Ohne Projektleitung');
     expect(zustand).toHaveClass('stand', 'stand-warn');
     expect(zustand.closest('.zeile-zustand')).not.toBeNull();
   });
@@ -1524,9 +1528,10 @@ describe('Filter von der Startseite — über alle laufenden Baustellen', () => 
   });
 
   // Seit 15.11.2026 rechnet die Liste über alle: ohne Filter fehlt die ältere aktive nicht mehr hinter den jüngsten 300.
-  it('ohne Filter steht auch die ältere aktive Baustelle da — die neueste zuerst', async () => {
+  // V11: sie steht jetzt unter „Braucht dich“ (Ende vorbei, ohne Leitung) und damit vor der neuen, die nach Plan läuft.
+  it('ohne Filter steht auch die ältere aktive Baustelle da — unter „Braucht dich“ zuoberst', async () => {
     zeige();
-    await waitFor(() => expect(hrefs()).toEqual(['/admin-projects/p-neu', '/admin-projects/p-alt']));
+    await waitFor(() => expect(hrefs()).toEqual(['/admin-projects/p-alt', '/admin-projects/p-neu']));
   });
 
   /*
@@ -1534,6 +1539,54 @@ describe('Filter von der Startseite — über alle laufenden Baustellen', () => 
     laufenden kamen eigens. Jetzt kommt alles in einer Antwort der Datenbank;
     scheitert sie, steht der Ladefehler an der Liste (oben).
   */
+});
+
+/*
+  „BRAUCHT DICH“ UND „LÄUFT NACH PLAN“ (V11). Geteilt wird nur, was die App
+  weiß. Gegenprobe: ohne die Teilung heißt die Gruppe immer „Aktiv“ und
+  „Ende … vorbei“ steht an keiner Zeile.
+*/
+describe('Aktive Baustellen: braucht dich / läuft nach Plan (V11)', () => {
+  const bau = (nr: string, mehr: Partial<Project> = {}) => ({
+    id: `p-${nr}`, companyId: 'perl', projectNumber: nr, customerName: 'Familie Huber', status: 'Aktiv',
+    projectManagers: ['u1'], ...mehr,
+  }) as unknown as Project & { id: string };
+  const titel = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+  it('überschrittenes Ende und Budget brauchen dich; was im Rahmen ist, läuft nach Plan — mit Messlatte nur, wo gebucht ist', async () => {
+    stundenDerBaustellen.mockImplementation(async () => [
+      { projectNumber: 'N-1', userId: 'u1', userName: 'Max Mustermann', art: 'fach' as const, minuten: 570, zuletzt: '2026-09-01' },
+      { projectNumber: 'N-3', userId: 'u1', userName: 'Max Mustermann', art: 'fach' as const, minuten: 60, zuletzt: '2026-09-01' },
+    ]);
+    baustellen = [bau('N-1', { estimatedHours: 10 }), bau('N-2', { endDate: '2020-01-31' }), bau('N-3', { estimatedHours: 10 }), bau('N-4', { estimatedHours: 10 }), bau('N-5')];
+    zeige();
+    await screen.findByText('Nahe am Budget');
+    expect(titel()).toEqual(['2 Braucht dich', '3 Läuft nach Plan']);
+    const zeile = (nr: string) => screen.getByText(nr).closest('li') as HTMLElement;
+    expect(within(zeile('N-2')).getByText(/^Ende .*31\.01\..* vorbei$/)).toBeInTheDocument();
+    expect(zeile('N-1').querySelector('.messlatte')).not.toBeNull();
+    expect(zeile('N-3').querySelector('.messlatte')).not.toBeNull();
+    expect(zeile('N-4').querySelector('.messlatte')).toBeNull();
+    expect(zeile('N-5').querySelector('.messlatte')).toBeNull();
+  });
+
+  it('solange der Budgetstand fehlt, behauptet die Seite nichts: eine Gruppe „Aktiv“', async () => {
+    stundenDerBaustellen.mockImplementation(async () => { throw new Error('weg'); });
+    baustellen = [bau('N-1', { estimatedHours: 10 }), bau('N-2')];
+    zeige();
+    await screen.findByText('N-1');
+    await waitFor(() => expect(stundenDerBaustellen).toHaveBeenCalled());
+    expect(titel()).toEqual(['2 Aktiv']);
+  });
+
+  it('beim Suchen bleibt es bei einer Gruppe — Treffer außerhalb der Liste haben keinen Budgetstand', async () => {
+    stundenDerBaustellen.mockImplementation(async () => []);
+    baustellen = [bau('N-1'), bau('N-2', { projectManagers: [] })];
+    zeige();
+    await screen.findByRole('heading', { name: '1 Läuft nach Plan' });
+    await userEvent.type(screen.getByLabelText('Suche'), 'N-');
+    await waitFor(() => expect(titel()).toEqual(['2 Aktiv']));
+  });
 });
 
 /*

@@ -4,6 +4,7 @@
  */
 import type { Auftragseingang, EingangDringlichkeit, EingangQuelle, EingangStand } from '@/types';
 import type { Stand } from '@/components/Badge';
+import { tagKurz } from '@/lib/datum';
 
 export const QUELLE_TEXT: Record<EingangQuelle, string> = {
   telefon: 'Telefon',
@@ -104,6 +105,13 @@ export function wannText(ms: number): string {
   return new Date(ms).toLocaleString('de-AT', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+}
+
+/** Wann, für eine Zeile der Liste: „heute 09:14“, sonst „Sa 07.11. 09:14“ — Tag und Uhrzeit bleiben beide. */
+export function wannKurz(ms: number, jetzt = Date.now()): string {
+  const tag = alsFeldzeit(ms).slice(0, 10);
+  const uhr = alsFeldzeit(ms).slice(11);
+  return `${tag === alsFeldzeit(jetzt).slice(0, 10) ? 'heute' : tagKurz(tag, jetzt)} ${uhr}`;
 }
 
 /** Die Notiz einer Besichtigung aus dem Eingang — Ort, Ansprechpartner, Anliegen. */
