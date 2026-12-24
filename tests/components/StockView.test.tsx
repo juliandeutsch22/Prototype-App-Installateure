@@ -4,7 +4,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
-import type { Material, MaterialOrder } from '@/types';
+import type { Material, MaterialOrder, Role } from '@/types';
+import BereichsReiter from '@/app/BereichsReiter';
+import { aktiverReiter, navGroupsForRole, reiterFuer } from '@/app/navigation';
+import { darfKatalogEinspielen } from '@/lib/permissions';
+import { useModul } from '@/lib/useModule';
 import type { WithId } from '@/lib/db/core';
 import StockView from '@/features/orders/StockView';
 import { listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
@@ -174,11 +178,23 @@ function zeige(adresse = '/lager') {
   return render(
     <MemoryRouter initialEntries={[adresse]}>
       <ToastProvider>
+        <LagerReiter />
         <StockView />
         <Adresse />
       </ToastProvider>
     </MemoryRouter>,
   );
+}
+
+/** Die Reiter des Bereichs „Lager“, wie die Hülle sie unter den Titel setzt (V11, `Layout`). */
+function LagerReiter() {
+  const ort = useLocation();
+  const user = authWert.user as { role: Role };
+  const einspielen = darfKatalogEinspielen(user);
+  const zuordnenAn = useModul('material.katalogversionen');
+  const lager = navGroupsForRole(user.role).find((b) => b.group === 'Lager')!;
+  const reiter = reiterFuer(lager, user.role, { einspielen, zuordnen: einspielen && zuordnenAn }, ort.search);
+  return <BereichsReiter name="Lager" reiter={reiter} aktiv={aktiverReiter(reiter, ort.pathname, ort.search)!} />;
 }
 
 /** Zeigt die aktuelle Adresse — damit ein Test den Reiter darin sieht. */
@@ -766,7 +782,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
       material({ id: 'b', name: 'Dichtband', stock: 4, lagerartikel: true, mindestmenge: 2 }),
     ];
     zeige();
-    expect(await screen.findByText(/Mindestmenge 25/)).toBeInTheDocument();
+    expect(await screen.findByText('mindestens 25')).toBeInTheDocument();
     // Fitting liegt unter 25, Dichtband über seiner Mindestmenge von 2 — obwohl höchstens 5 frei.
     const knapp = screen.getByText('Knapp').closest('div')!.parentElement!;
     expect(knapp).toHaveTextContent('1');
@@ -789,28 +805,47 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
   });
 
   /*
-    PLANLINIE (E30): frei und reserviert gegen den Regalbestand als Maßlinie.
-    Mehr reserviert als im Regal läuft rot darüber; ein leeres Regal ist
-    keine Grenze und bekommt keine Linie.
+    V11: das Freie gegen die MINDESTMENGE statt des Reservierten gegen das
+    Regal (E30) — „reicht es noch?“ ist die Frage an diese Liste. Ohne
+    Mindestmenge gibt es keine Grenze und keine Strecke; über ihr ist die
+    Strecke voll und nicht rot. Gegenprobe: mit dem Stand davor rot.
   */
-  it('bemaßt reserviert gegen das Regal; ohne Bestand keine Linie (Planlinie)', async () => {
+  it('misst das Freie an der Mindestmenge; ohne sie keine Strecke, Regal und Reserviertes als Zahlen (V11)', async () => {
     materialien = [
-      material({ id: 'm1', name: 'Kupferrohr 15', stock: 20 }),
-      material({ id: 'm2', name: 'Pressfitting', stock: 4 }),
-      material({ id: 'm3', name: 'Eckventil', stock: 0 }),
+      material({ id: 'm1', name: 'Kupferrohr 15', stock: 20, mindestmenge: 60 }),
+      material({ id: 'm2', name: 'Pressfitting', stock: 80, mindestmenge: 10 }),
+      material({ id: 'm3', name: 'Eckventil', stock: 7 }),
     ];
-    anforderungen = [
-      anforderung({ id: 'o1', materialId: 'm1', quantity: 5 }),
-      anforderung({ id: 'o2', materialId: 'm2', quantity: 6 }),
-    ];
+    anforderungen = [anforderung({ id: 'o1', materialId: 'm1', quantity: 5 })];
     zeige();
     const rohr = (await screen.findByText('Kupferrohr 15')).closest('li') as HTMLElement;
-    const linie = await within(rohr).findByRole('img', { name: /5 reserviert von 20 m im Regal/ });
-    expect(linie).not.toHaveAttribute('data-darueber');
+    expect(await within(rohr).findByText('15 m frei')).toBeInTheDocument();
+    expect(within(rohr).getByText('mindestens 60')).toBeInTheDocument();
+    expect(within(rohr).getByText('20 im Regal, 5 reserviert')).toBeInTheDocument();
+    const strecke = (z: HTMLElement) => z.querySelector('.messlatte') as HTMLElement | null;
+    expect(strecke(rohr)).toHaveAttribute('data-stufe', 'rot');
+    expect(strecke(rohr)!.querySelector('.messlatte-strecke')).toHaveStyle({ width: '25%' });
+
     const fitting = screen.getByText('Pressfitting').closest('li') as HTMLElement;
-    expect(within(fitting).getByRole('img', { name: /6 reserviert von 4/ })).toHaveAttribute('data-darueber', 'true');
+    expect(strecke(fitting)).not.toHaveAttribute('data-stufe');
+    expect(strecke(fitting)!.querySelector('.messlatte-strecke')).toHaveStyle({ width: '100%' });
+    // Nichts reserviert: frei ist, was im Regal liegt — die Zahl steht einmal.
+    expect(within(fitting).queryByText(/im Regal/)).toBeNull();
+
     const ventil = screen.getByText('Eckventil').closest('li') as HTMLElement;
-    expect(within(ventil).queryByRole('img')).not.toBeInTheDocument();
+    expect(strecke(ventil)).toBeNull();
+    expect(within(ventil).queryByText(/mindestens/)).toBeNull();
+  });
+
+  it('führt vom Knappen zur Einkaufsliste — und nur, solange etwas knapp ist (V11)', async () => {
+    materialien = [material({ id: 'm1', name: 'Kupferrohr 15', stock: 20, mindestmenge: 60 })];
+    const erste = zeige();
+    expect(await screen.findByRole('link', { name: 'Zur Einkaufsliste' })).toHaveAttribute('href', '/anforderungen?reiter=einkauf');
+    erste.unmount();
+    materialien = [material({ id: 'm1', name: 'Kupferrohr 15', stock: 80, mindestmenge: 60 })];
+    zeige();
+    await screen.findByText('80 m frei');
+    expect(screen.queryByRole('link', { name: 'Zur Einkaufsliste' })).toBeNull();
   });
 
   /*
@@ -819,7 +854,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
     sprang der Zustand je Zeile um 14 px, weil die Zahlen ohne Regal schmaler
     waren als die Linie. Gegenprobe: mit dem Stand davor rot.
   */
-  it('die Zeile ist gestapelt; Maßlinie und Zahlen stehen in derselben festen Breite, der Zustand in seiner Spalte (E72)', async () => {
+  it('die Zeile ist gestapelt; Messlatte und Zahlen stehen in derselben festen Breite, der Zustand in seiner Spalte (E72)', async () => {
     materialien = [
       material({ id: 'm1', name: 'Kupferrohr 15', stock: 20 }),
       material({ id: 'm3', name: 'Eckventil', stock: 0 }),
@@ -834,7 +869,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
       // Eine Zustandsspalte auch ohne Zustand — sonst begänne die Linie dort weiter links.
       expect(zeile.querySelector('.zeile-stand > .zeile-zustand')).not.toBeNull();
     }
-    expect(within(rohr).getByRole('img', { name: /5 reserviert von 20 m im Regal/ }).closest('.lager-masslinie')).not.toBeNull();
+    expect(within(rohr).getByText(/20 im Regal, 5 reserviert/).closest('.lager-masslinie')).not.toBeNull();
     expect(within(ventil).getByText(/0 m frei/).closest('.lager-masslinie')).not.toBeNull();
   });
 });
@@ -854,7 +889,7 @@ describe('Wer den Katalog einspielen darf', () => {
 
   it('zeigt der Verwaltung den Eintrag nicht', async () => {
     zeige();
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toBeInTheDocument();
     // M04a (bewusst nachgezogen): die Lagerorte pflegt, wer das Lager führt — auch die Verwaltung.
     expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Kommissionsware aus dem Lager nehmen …']);
   });
@@ -877,8 +912,8 @@ describe('Wer den Katalog einspielen darf', () => {
     authWert = CHEFIN;
     zeige('/lager?reiter=import');
     expect(await screen.findByText('Katalog einspielen (Inhalt)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Einspielen' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('link', { name: 'Einspielen' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bestand' })).not.toHaveAttribute('aria-current');
     // Die Überschrift bringt die (hier nachgestellte) Karte des Einspielens selbst mit.
     expect(screen.queryByRole('heading', { name: 'Katalog einspielen' })).toBeNull();
   });
@@ -886,13 +921,13 @@ describe('Wer den Katalog einspielen darf', () => {
   it('Runde 6, G28: ohne Einspielen gibt es den Reiter nicht', async () => {
     authWert = CHEFIN;
     zeige('/lager?reiter=katalog');
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('button', { name: 'Einspielen' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Einspielen' })).toBeNull();
   });
 
   it('Gegenprobe: die Verwaltung kommt auch über die Adresse nicht hinein', async () => {
     zeige('/lager?reiter=import');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Katalog einspielen (Inhalt)')).toBeNull();
   });
 
@@ -914,28 +949,26 @@ describe('Wer den Katalog einspielen darf', () => {
 describe('Reiter in der Adresse', () => {
   it('ein Klick auf „Katalog“ schreibt ?reiter=katalog', async () => {
     zeige();
-    // Seit dem Umbau Segmente „Bestand | Katalog“ statt Reiter.
-    await userEvent.click(await screen.findByRole('button', { name: 'Katalog' }));
+    // Seit V11 Reiter des Bereichs, je eine eigene Adresse.
+    await userEvent.click(await screen.findByRole('link', { name: 'Katalog' }));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=katalog');
-    expect(screen.getByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('die Adresse öffnet den Reiter — und Unbekanntes landet beim Bestand', async () => {
     zeige('/lager?reiter=katalog');
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('Gegenprobe: ein unbekannter Reiter gilt als Bestand', async () => {
     zeige('/lager?reiter=irgendwas');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
   });
 
-  // E72: die Bereiche stehen schmal links in der Listenleiste, nicht über die ganze Breite gestreckt.
-  it('die Bereiche stehen in einer Listenleiste wie in den Anforderungen (E72)', async () => {
+  it('im Lager selbst steht keine zweite Reiterzeile (V11)', async () => {
     zeige();
-    const bestand = await screen.findByRole('button', { name: 'Bestand' });
-    expect(bestand.closest('.listenleiste-reiter')).not.toBeNull();
-    expect(bestand.closest('.anf-leiste')).not.toBeNull();
+    await screen.findByRole('link', { name: 'Bestand' });
+    expect(screen.queryByRole('group', { name: 'Bereich' })).toBeNull();
   });
 });
 
@@ -1044,13 +1077,13 @@ describe('Offene Lieferantenartikel', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Offene Lieferantenartikel' }));
     expect(await screen.findByText('Offene Lieferantenartikel (Inhalt)')).toBeInTheDocument();
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=zuordnen');
-    expect(screen.getByRole('button', { name: 'Zuordnen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Zuordnen' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('die Verwaltung ohne Freigabe sieht weder Eintrag noch Reiter — auch nicht über die Adresse', async () => {
     authWert = VERWALTUNG;
     zeige('/lager?reiter=zuordnen');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Offene Lieferantenartikel (Inhalt)')).toBeNull();
     expect(await seitenMenue()).not.toContain('Offene Lieferantenartikel');
   });
@@ -1061,7 +1094,7 @@ describe('Offene Lieferantenartikel', () => {
       company: { id: 'perl', name: 'Perl Installationen', modules: { 'material.katalogversionen': false } },
     } as typeof CHEFIN;
     zeige('/lager?reiter=zuordnen');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     // „Lagerorte …“ (M04a) hängt an seiner eigenen Unterfähigkeit, nicht an dieser.
     expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Katalog einspielen', 'Kommissionsware aus dem Lager nehmen …']);
   });
@@ -1169,13 +1202,15 @@ describe('Lager — Reiter „Inventur“ (F14)', () => {
   it('zeigt die offenen Zähllisten mit ihrem Fortschritt; der Reiter steht in der Adresse', async () => {
     zeige('/lager?reiter=inventur');
     expect(await screen.findByText('Hauptlager · Jahresinventur')).toBeInTheDocument();
-    expect(screen.getByText('3 von 10 gezählt')).toBeInTheDocument();
+    const stand = screen.getByText('3 von 10 gezählt');
+    // V11: der Fortschritt als Strecke, bemessen an den Artikeln der Liste.
+    expect(stand.querySelector('.messlatte-strecke')).toHaveStyle({ width: '30%' });
     expect(screen.getByRole('button', { name: 'Neue Zählliste' })).toBeInTheDocument();
   });
 
   it('der Reiter ist von „Bestand“ aus erreichbar', async () => {
     zeige();
-    await userEvent.click(handlung({ name: /Inventur/ }, await screen.findByRole('group', { name: 'Bereich' })));
+    await userEvent.click(await screen.findByRole('link', { name: 'Inventur' }));
     expect(screen.getByTestId('adresse').textContent).toBe('/lager?reiter=inventur');
   });
 

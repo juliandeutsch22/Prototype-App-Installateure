@@ -84,9 +84,12 @@ describe('V10 App-Hülle', () => {
     }
   });
 
-  it('die Hauptaktion am Handy steht kompakt rechts, ohne Balkenfläche', () => {
-    expect(LOT).toMatch(/\.daumen \{ display: flex; justify-content: flex-end;[^}]*background: none; border: 0;/);
-    expect(LOT).toContain('.daumen > * { flex: none;');
+  // V11: das Neue steht am Handy als Plus im Seitenkopf und schwebt erst nach dem Wegrollen (Browser: `links/bewegungen.spec.ts`, B9).
+  it('die Hauptaktion am Handy ist ein 44-px-Plus im Kopf, schwebend ein Kreis von 48 px — nie ein Balken', () => {
+    expect(LOT).toMatch(/\.daumen\[data-symbol\] \{[^}]*width: 2\.75rem; height: 2\.75rem;/);
+    const kreis = /\.daumen\[data-eingezogen\] > \* \{([^}]*)\}/.exec(readFileSync('src/styles/lot-bewegung.css', 'utf8'))![1];
+    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;/);
+    expect(LOT).not.toMatch(/\.daumen \{[^}]*position: fixed/);
   });
 
   it('die Meldung trägt keine rote Kante', () => {
@@ -206,7 +209,7 @@ describe('V10 Nachrichten', () => {
   die kompakte Karte und die Leiste tragen nur Symbole; die Leiste ist am
   Handy eine Insel wie Kopf und Fuß. Gegenprobe: mit dem Stand vor dem Umbau
   (ein eckiges Blatt in jedem Zustand, Linie als Zeichnung, Leiste als Balken
-  mit Strich, Abschnittsköpfe in Versalien) ist jeder Test dieses Blocks rot.
+  mit Strich) ist jeder Test dieses Blocks rot.
 */
 describe('V10 Start und Zeit', () => {
   const T = stil('lot-timer.css');
@@ -328,11 +331,14 @@ describe('V10 Start und Zeit', () => {
     expect(/\bshadow-(sm|md|lg|xl)\b/.test('rounded border shadow-sm transition')).toBe(true);
   });
 
-  it('Abschnittsköpfe der Startseite in normaler Schreibung, nicht als gesperrte Versalien', () => {
-    const k = koerper(S, '.start-seite .start-abschnitt');
-    expect(k).toContain('text-transform: none;');
-    expect(k).toContain('letter-spacing: 0;');
-    expect(k).not.toMatch(/uppercase|letter-spacing: 0\.\d/);
+  /* Bis zur zweiten Runde von V11 in normaler Schreibung — damit sahen sie neben den Karten aus wie Zeilen. */
+  it('Abschnittsköpfe der Startseite tragen die Schreibweise jedes Abschnittskopfs (V11)', () => {
+    const werte = ['font-size: var(--groesse-klein);', 'letter-spacing: 0.1em;', 'text-transform: uppercase;', 'font-weight: 400;'];
+    const muster = regeln(ohneKommentare(quelle('src/styles/lot-planlinie.css'))).find(([s]) => s === '.abschnitt h2, .abschnitt h3')![1];
+    for (const w of werte) {
+      expect(muster, w).toContain(w);
+      expect(koerper(S, '.start-seite .start-abschnitt'), w).toContain(w);
+    }
   });
 
   it('gleich geblieben: am Handy die Wegeleiste mit Trennlinie, „Zeit von Hand“ nur am Handy, Logik am Kontext', () => {
@@ -683,11 +689,11 @@ describe('V10 Planung', () => {
     }
   });
 
-  it('keine Versalien mit Sperrung bei den Einstufungen und der Ablage', () => {
-    for (const sel of ['.planung-gruppe', '.tl-achse', '.planung-ablage-titel']) {
-      expect(rumpf(PLANUNG, sel), sel).not.toMatch(/text-transform: uppercase|letter-spacing/);
+  it('die Einstufungen sind Abschnittsköpfe wie überall (V11): Versalien mit Sperrung, ohne Gewicht — die Ablage bleibt ein Titel', () => {
+    for (const [css, sel] of [[PLANUNG, '.planung-gruppe'], [PLANUNG, '.tl-achse'], [MONAT, '.mo-gruppe']] as const) {
+      expect(rumpf(css, sel), sel).toMatch(/letter-spacing: 0\.1em; text-transform: uppercase; font-weight: 400;/);
     }
-    expect(rumpf(MONAT, '.mo-gruppe')).not.toMatch(/text-transform: uppercase|letter-spacing/);
+    expect(rumpf(PLANUNG, '.planung-ablage-titel')).not.toMatch(/text-transform: uppercase|letter-spacing/);
   });
 
   it('Drag-Ziel in der Stufe „Drücken“, Ablegen in der Stufe „bestätigt“ — beide über die Tokens', () => {
@@ -731,11 +737,11 @@ describe('V10 Einstellungen und Hülle', () => {
   const PLATTFORM = ohneKommentare(stil('lot-plattform.css'));
   const regel = (css: string, sel: string) => new RegExp(`\\n\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*\\}`).exec(css)?.[0] ?? '';
 
-  it('das Blatt „Mehr“ gliedert in zwei Listen — Zeilen unter Linien, keine Kachelwand', () => {
+  it('das Blatt „Mehr“ ist eine Liste mit Suche zuoberst — Zeilen unter Linien, keine Kachelwand', () => {
     const layout = quelle('src/app/Layout.tsx');
-    expect(layout).toContain("titel: 'Planung & Arbeit'");
-    expect(layout).toContain("'Vertrieb & Verwaltung'");
-    expect(layout).toContain('className="mehr-liste"');
+    // V11 (E101): die Bereiche sind so wenige, dass eine Liste reicht; die Suche steht davor.
+    expect(layout.indexOf('className="mehr-suche"')).toBeGreaterThan(0);
+    expect(layout.indexOf('className="mehr-liste"')).toBeGreaterThan(layout.indexOf('className="mehr-suche"'));
     const liste = regel(PLATTFORM, '.mehr-liste');
     expect(liste).toContain('flex-direction: column');
     expect(liste).not.toMatch(/grid|box-shadow|background/);

@@ -112,15 +112,17 @@ describe('B12 Raster — das Zeichenblatt der Arbeitsfläche (E32)', () => {
     expect(PLANLINIE).toContain('@media (min-width: 1200px) { .hauptflaeche { background-position: 40px 24px; } }');
     const lot = readFileSync('src/styles/lot.css', 'utf8');
     expect(lot).toContain('.inhalt { padding: 1rem;');
-    expect(lot).toContain('@media (min-width: 760px) { .inhalt { padding: 1.25rem 1.5rem; } }');
+    // Der Versatz teilt am Tablet den Rest der gerundeten Zelle auf beide Ränder; `takt.ts` rückt das Raster um dasselbe Maß mit (V11).
+    expect(lot).toContain('@media (min-width: 760px) { .inhalt { margin-left: var(--takt-versatz, 0); padding: 1.25rem 1.5rem; } }');
     expect(lot).toContain('@media (min-width: 1200px) { .inhalt { padding: 1.5rem 2.5rem; } }');
   });
 
-  it('Zeilen, Umschalter und die Kontextspalte legen keine eigene Fläche — sie liegen im Blatt oder auf dem Raster', () => {
+  it('Zeilen und die Kontextspalte legen keine eigene Fläche — sie liegen im Blatt oder auf dem Raster', () => {
     const INDEX = readFileSync('src/index.css', 'utf8');
     expect(INDEX).toMatch(/\n {2}\.karte \{[^}]*background: transparent;/);
     expect(INDEX).toMatch(/\n {2}\.zeile \{[^}]*background: transparent;/);
-    expect(INDEX).toMatch(/\n {2}\.segment \{[^}]*background: transparent;/);
+    // Der Umschalter hat seit V11 einen Rahmen und deckt darin das Raster: er ist ein Bedienteil wie ein Feld.
+    expect(INDEX).toMatch(/\n {2}\.segment \{[^}]*outline: 1px solid var\(--border-strong\);[^}]*background: var\(--surface\);/);
     expect(readFileSync('src/styles/lot.css', 'utf8')).toMatch(/\.arbeitszeile \{[^}]*background: transparent;/);
     const ue = stil('lot-uebersicht.css');
     for (const k of ['.ue-liste', '.ue-liste-woche', '.ue-vergleich', '.ue-zeile', '.mw-zeile', '.mw-zelle-frei']) {
@@ -234,17 +236,19 @@ describe('Abstand zur Linie und die obere Linie des Schriftfelds (02.11.2026)', 
     expect(regel('.schriftfeld .lage-zeile::after')).toContain('content: none;');
   });
 
-  it('am Tablet sieben Zellen je Feld mit 12 px Polster rundum; die Skizze hält Abstand zu den Feldlinien', () => {
+  it('am Tablet höchstens drei Felder je Reihe, vier zwei und zwei, mit 12 px Polster', () => {
     const tablet = PLANLINIE.slice(PLANLINIE.indexOf('@media (min-width: 760px) and (max-width: 1199px)'));
     const block = tablet.slice(0, tablet.indexOf('\n  }'));
-    expect(block).toContain('.schriftfeld .lage-punkt { flex-basis: 168px; }');
+    expect(block).toContain('.schriftfeld .lage-punkt { flex-basis: 33%;');
+    expect(block).toContain(".schriftfeld .lage-zeile[data-felder='4'] > .lage-punkt { flex-basis: 50%; }");
     expect(block).toContain('.schriftfeld .lage-eintrag { padding: 0.75rem; }');
     // V10: keine Skizze im Schriftfeld — Illustrationen gehören in echte Leerzustände.
     expect(regel('.schriftfeld-skizze')).toContain('display: none;');
   });
 
-  it('gleich geblieben: am Schreibtisch zehn Zellen je Feld mit 24 px Polster seitlich', () => {
-    expect(regel('.schriftfeld .lage-punkt')).toContain('flex: 0 0 240px;');
+  // V11: feste 240 px ließen rechts ein leeres Feld stehen; jetzt teilen sich die Felder die Breite.
+  it('am Schreibtisch gleich breite Felder über die ganze Breite', () => {
+    expect(regel('.schriftfeld .lage-punkt')).toContain('flex: 1 1 0;');
   });
 
   /*
@@ -493,11 +497,10 @@ describe('E72 Team und Verwaltung', () => {
     expect(START).not.toContain('.start-wie-zuletzt');
     expect(START).not.toContain('grid-template-columns: minmax(0, 1fr) 15rem');
     expect(START).toContain('.start-rahmen { grid-template-columns: minmax(0, 1fr) 19.5rem; gap: 1.5rem; }');
-    // Seit Paket 13 fließt der Zusatz in beiden Spalten mit dem Titel, nicht nur in der Kontextspalte.
-    expect(START).toContain('.start-seite .start-karte-kopf h2 { display: block; font-size: 1rem; line-height: 1.5rem; }');
-    expect(START).toContain('.start-kontext .start-karte-kopf h2 { font-size: var(--groesse-begleit); line-height: 1.375rem; }');
+    // V11: die Köpfe sind Achsköpfe wie an jeder Karte; der Zusatz steht im Titel und folgt ihm in beiden Spalten.
+    expect(quelle('src/features/dashboard/start/StartKarte.tsx')).toMatch(/className="karte-achse-titel">[\s\S]*className="start-karte-zusatz"/);
+    expect(START).not.toContain('.start-karte-kopf h2 {');
     expect(START).toMatch(/\.start-einsatz-name\.kein-trennen, \.start-einsatz-titel\.kein-trennen \{ hyphens: auto;/);
-    expect(START).toContain('.start-kontext .einsatz-knoepfe { flex-direction: column; }');
   });
 
   /* V10 (13.11.2026): das Blatt trägt Kontur und Radius statt der gezeichneten Linie; der Taktgeber richtet es weiter aus. */
@@ -584,8 +587,8 @@ describe('E72 Aufträge und Planung', () => {
     const angebot = quelle('src/features/quotes/AngebotView.tsx');
     expect(angebot).not.toContain('className="link inline-flex min-h-touch items-center px-4 text-sm"');
     // Seit U4 (15.11.2026) aus einer Liste der Schritte: die ersten zwei als Knopf, Wege auf andere Seiten als KnopfLink.
-    expect(angebot).toContain("{ label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`");
-    expect(angebot).toContain("{ label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`");
+    expect(angebot).toContain("label: 'Neue Fassung', to: `/quotes?neueFassung=${q.id}`");
+    expect(angebot).toContain("label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`");
     expect(angebot).toContain('<KnopfLink key={sch.label} to={sch.to} variant="secondary">{sch.label}</KnopfLink>');
     const akte = quelle('src/features/projects/BaustellenakteView.tsx');
     expect(akte).toMatch(/<KnopfLink\s+to=\{`\/worksheet\?projekt=\$\{encodeURIComponent\(b\.projectNumber\)\}`\}\s+variant="secondary"\s+groesse="klein"\s*>\s*Handwerksschein schreiben/);
@@ -608,7 +611,9 @@ describe('E72 Aufträge und Planung', () => {
     // Gegenprobe: `.akten-kontext svg, .akten-mobil-kontakt svg { display: none; }` und `text-decoration: none`.
     expect(AKTEN).not.toMatch(/\.akten-(kontext|mobil-kontakt) svg[^{]*\{ display: none; \}/);
     expect(AKTEN).not.toMatch(/\.link-kontakt \{ text-decoration: none; \}/);
-    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('<a className="link-weiter akten-verweis" href="#kunde-kontext">Kontakt</a>');
+    // Seit V11 stehen beim Kunden am Handy Anrufen, Mail und Route als Knöpfe; der Sprung zu den Kontaktdaten liegt im ⋯.
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('kontakt={<AktenHandgriffe telefon=');
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("href: '#kunde-kontext'");
     expect(quelle('src/features/projects/BaustellenakteView.tsx')).toContain('<a className="link-weiter akten-verweis" href="#baustelle-kontext">Adresse und Kontakt</a>');
     // 44 px für „Wartungen öffnen“ im Kopf der Kontextspalte (vorher 40).
     expect(AKTEN).toContain('.akten-kontext .karte-kopf .akten-verweis { font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }');

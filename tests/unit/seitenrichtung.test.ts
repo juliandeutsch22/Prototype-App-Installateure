@@ -25,6 +25,12 @@ describe('seitenRichtung', () => {
     expect(seitenRichtung('/quotes/neu', '/quotes/q1', true)).toBe('quer');
     expect(seitenRichtung('/assignmentsx', '/assignments/woche', true)).not.toBe('weiter');
   });
+  /* V11: der Kontoauszug ist ein Reiter neben den Rechnungen. Gegenprobe: ohne die Ausnahme „tiefer“ (rot). */
+  it('Rechnungen und Kontoauszug sind Nachbarn', () => {
+    expect(seitenRichtung('/invoices', '/invoices/kontoauszug')).toBe('quer');
+    expect(seitenRichtung('/invoices/kontoauszug', '/invoices')).toBe('quer');
+    expect(seitenRichtung('/invoices', '/invoices/r1')).toBe('tiefer');
+  });
   it('gleich geblieben: quer bleibt quer', () => {
     expect(seitenRichtung('/', '/customers/k1')).toBe('quer');
     expect(seitenRichtung('/settings/firma', '/settings/personal')).toBe('quer');

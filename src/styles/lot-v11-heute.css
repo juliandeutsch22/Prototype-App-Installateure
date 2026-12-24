@@ -1,0 +1,148 @@
+/* Designlinie V11 (E101), Seiten: Heute und Planung. Regelwerk: docs/design/v11/style.md. */
+@layer components {
+  /* ── Heute: der nächste Schritt als Knopf in der Zeile ────────────────── */
+  /* Die Zeile ist der Verweis; der Knopf ist ihr Ende und braucht deshalb keine eigenen 44 px. */
+  .start-schritt { flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--accent-deep); font-size: var(--groesse-begleit); font-weight: var(--gewicht-titel); white-space: nowrap; }
+  .start-zeile:hover .start-schritt { border-color: var(--accent-deep); }
+  /*
+    SCHMAL BEKOMMT DER TITEL DIE GANZE ZEILE: neben dem Knopf bräche
+    „3 Rechnungen überfällig“ in drei Zeilen. Der Knopf steht rechts neben
+    dem Detail, wo der Text kurz ist.
+  */
+  @media (max-width: 759px) {
+    .start-zeile:has(> .start-schritt) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0; }
+    .start-zeile:has(> .start-schritt) > .start-text { display: contents; }
+    .start-zeile:has(> .start-schritt):has(.start-detail) .start-titel { grid-column: 1 / -1; }
+    .start-zeile:has(> .start-schritt) .start-detail { margin-top: 0; }
+  }
+
+  /* ── Heute: der Stand neben der Arbeit ────────────────────────────────── */
+  /* Die Karte trägt Kante und Fläche; das Schriftfeld darin zeichnet nur die Zellen (keine Karte in der Karte). */
+  .start-stand > .schriftfeld { margin-top: 0; border: 0; background: none; }
+  .start-stand .messlatte { margin-top: 0.375rem; }
+  /* Am Tablet füllen die Zellen das Blatt; ihr Text steht nicht enger am Rand als am Handy. */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .start-stand .lage-punkt { flex: 1 1 168px; }
+    .start-stand .lage-eintrag { padding-inline: 1rem; }
+  }
+  /* Am Schreibtisch in der schmalen Spalte: Zeilen wie in den Einstellungen, links das Wort, rechts der Wert. */
+  @media (min-width: 1200px) {
+    .start-stand .lage-zeile { flex-direction: column; flex-wrap: nowrap; margin: 0; }
+    .start-stand .lage-punkt { flex: none; border-left: 0; }
+    .start-stand .lage-punkt + .lage-punkt { border-top: 1px solid var(--border); }
+    .start-stand .lage-eintrag { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; height: auto; padding: 0.75rem var(--blatt-rand); }
+    .start-stand .lage-name { font-size: var(--groesse-inhalt); letter-spacing: 0; text-transform: none; color: var(--text); }
+    .start-stand .lage-wert { font-size: var(--groesse-inhalt); text-align: right; }
+    .start-stand .lage-zusatz { grid-column: 1 / -1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  }
+  @media (max-width: 759px) {
+    .start-stand .lage-zusatz { grid-column: 1 / -1; }
+    .start-stand .lage-wert { grid-row: 1; }
+    /* Am Handy fallen Nullen und Platzhalter weg — bleibt nichts, bleibt auch kein leeres Blatt. */
+    .start-stand:has([role='status']), .start-stand:not(:has(.lage-punkt:not(.lage-punkt-null))) { display: none; }
+  }
+
+  /* ── Heute: der eigene Einsatz, groß und ruhig ────────────────────────── */
+  .start-einsatz-erster .start-einsatz-titel { font-family: var(--schrift-titel); font-size: 1.375rem; line-height: 1.875rem; font-weight: 400; }
+  .start-wartet { border-top: 1px solid var(--border); }
+
+  /* ── Der Einsatz (Heute und Mein Einsatzplan): wohin, was, womit, Schein ─ */
+  .einsatz-angaben { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.5rem; font-size: var(--groesse-begleit); line-height: 1.375rem; color: var(--text-muted); }
+  .start-einsatz-aufgabe { overflow-wrap: anywhere; }
+  /* Route und Anrufen gleich breit; fehlt eines, nimmt das andere die Zeile. Beide so hoch wie der höhere. */
+  .einsatz-ziele { display: flex; gap: 0.75rem; margin-top: 1rem; }
+  .einsatz-ziel { flex: 1 1 0; display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; min-height: 3rem; padding: 0.625rem 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--accent-deep); font-size: var(--groesse-inhalt); line-height: 1.25rem; }
+  .einsatz-ziel > svg { flex: none; margin-top: 0.125rem; }
+  .einsatz-ziel:hover { border-color: var(--accent-deep); }
+  .einsatz-ziel:active { background: var(--surface-2); }
+  .einsatz-ziel-wohin { display: block; font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+  .einsatz-schein { width: 100%; margin-top: 1rem; min-height: 3rem; }
+  .einsatz-zuletzt { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; padding: 0.375rem var(--blatt-rand); border-top: 1px solid var(--border); color: var(--accent-deep); font-size: var(--groesse-inhalt); }
+  .einsatz-zuletzt-wort { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .einsatz-zuletzt-zeit { flex: none; display: inline-flex; gap: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); white-space: nowrap; }
+  /* So breit wie ihr Wort: in Dritteln bräche „Zeit erfassen“ auf schmalen Handys um. */
+  .einsatz-wegeleiste-karte > .einsatz-weg { flex: 1 1 auto; }
+  /* Die weiteren Einsätze als Zeilen, die Uhrzeiten untereinander. */
+  .einsatz-klappzeile { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem; padding: 0.625rem var(--blatt-rand); text-align: left; font-size: var(--groesse-inhalt); }
+  .einsatz-klappzeile:hover { background: var(--surface-2); }
+  /* Am Telefon gibt es kein Darüberfahren: erst das Drücken sagt, dass der Finger getroffen hat. */
+  :is(.einsatz-klappzeile, .einsatz-weg):active { background: var(--hover-flaeche); }
+  .einsatz-klappzeile:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 0; }
+  .einsatz-klappzeit { flex: none; width: 3.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  .einsatz-klappzeile-ort { display: block; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .einsatz-klappinhalt { border-top: 1px solid var(--border); }
+  .einsatz-klappinhalt > .start-einsatz > .einsatz-angaben { margin-top: 0; }
+  /* Material: eine Zeile mit dem Stand, darunter erst auf Tipp die Liste. */
+  .ruestliste { margin-top: 1rem; border-block: 1px solid var(--border); }
+  /* Pfeil, Fokus und Tippfläche wie jeder Aufklapper (`.weiteres-kopf`) — hier als ruhige Zeile mit dem Stand rechts. */
+  .ruestliste-kopf { flex-wrap: nowrap; gap: 0.75rem; min-height: 3rem; font-size: var(--groesse-inhalt); font-weight: 400; color: var(--text); }
+  .ruestliste-stand { flex: 1; text-align: right; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  @media (min-width: 760px) {
+    .einsatz-schein { width: auto; }
+    /* Mit Platz stehen die Nebenwege bei ihrem Text, nicht über die Breite gezogen. */
+    .einsatz-wegeleiste-karte { gap: 2rem; padding-inline: var(--blatt-rand); }
+    .einsatz-wegeleiste-karte > .einsatz-weg { flex: none; border-left: 0; }
+    .einsatz-zuletzt { justify-content: flex-start; gap: 1.5rem; }
+  }
+  @media (min-width: 1200px) {
+    /* In der schmalen Spalte neben den Aufgaben wie am Handy; die Zeiten rücken unter das Wort, „Anrufen“ unter „Route“ — halb so breit bräche die Adresse mitten im Ort. */
+    .start-kontext .einsatz-ziele { flex-direction: column; }
+    .start-kontext .einsatz-ziel { flex: none; }
+    .start-kontext .einsatz-schein { width: 100%; }
+    .start-kontext .einsatz-zuletzt { flex-wrap: wrap; gap: 0 1.5rem; padding-block: 0.625rem; }
+    .start-kontext .einsatz-wegeleiste-karte { gap: 0; padding-inline: 0.5rem; }
+    .start-kontext .einsatz-wegeleiste-karte > .einsatz-weg { flex: 1 1 auto; font-size: var(--groesse-begleit); }
+  }
+
+  /* ── Heute: „Wer ist wo“ ──────────────────────────────────────────────── */
+  .start-kreise { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .start-kreise-mehr { font-family: var(--schrift-mono); font-size: var(--groesse-klein); color: var(--text-muted); }
+  /*
+    DIE TAGESLEISTE: links die Namen, rechts der Tag. Das Feld mit Stunden
+    und Lot liegt hinter allen Zeilen; die Balken stehen in Prozent darauf.
+  */
+  .tagesleiste { position: relative; margin-inline: var(--blatt-rand); padding: 2rem 0 0.75rem; }
+  .tagesleiste-feld { position: absolute; top: 0; bottom: 0.75rem; left: 11rem; right: 0.5rem; pointer-events: none; }
+  .tagesleiste-stunde { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--border); }
+  .tagesleiste-ziffer { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
+  .tagesleiste-lot { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--accent-deep); }
+  .tagesleiste-lot::after { content: ''; position: absolute; left: -3px; bottom: -0.375rem; width: 7px; height: 11px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
+  .tagesleiste-jetzt { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--accent-deep); white-space: nowrap; }
+  .tagesleiste-person { display: grid; grid-template-columns: 10rem minmax(0, 1fr); column-gap: 1rem; align-items: center; border-top: 1px solid var(--border); }
+  .tagesleiste-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-block: 0.375rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text); overflow-wrap: anywhere; }
+  /* Rechts so viel Luft wie im Feld der Stunden: die letzte Uhrzeit steht mittig auf ihrer Linie und käme sonst an den Rand des Blatts. */
+  .tagesleiste-reihen { margin-right: 0.5rem; padding-block: 0.375rem; display: flex; flex-direction: column; gap: 0.25rem; }
+  .tagesleiste-reihe { position: relative; height: 2.75rem; }
+  .tagesleiste-balken { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; min-width: 2.75rem; padding: 0 0.625rem; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text); text-align: left; }
+  .tagesleiste-begonnen { background: var(--auswahl); }
+  .tagesleiste-spaeter { background: var(--surface); }
+  .tagesleiste-balken:hover { border-color: var(--accent-deep); }
+  .tagesleiste-balken:active { border-color: var(--accent-deep); }
+  .tagesleiste-balken:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+  .tagesleiste-wo, .tagesleiste-wann { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tagesleiste-wo { font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  .tagesleiste-wann { font-size: var(--groesse-klein); line-height: 1rem; color: var(--text-muted); }
+  /* Die Schrift auf der Schraffur braucht ruhigen Grund. */
+  .tagesleiste-weg { align-self: flex-start; max-width: 100%; padding: 0 0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg); font-size: var(--groesse-begleit); line-height: 1.375rem; color: var(--text-muted); }
+
+  /* ── Planung: der Monat am Tablet rollt seitlich ──────────────────────── */
+  /*
+    JEDER TAG EINE TASTFLÄCHE: 7,5 rem Name und 31 Tage zu 44 px. Eine Breite
+    für jeden Monat; kürzere Monate bekommen etwas breitere Tage. Die Hülle
+    rollt auch senkrecht wie in der Woche (`.wp-huelle`) — sonst bliebe die
+    Kopfzeile nicht stehen.
+  */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .mo-huelle { overflow: auto; max-height: 74vh; overscroll-behavior-x: contain; }
+    .mo-flaeche { min-width: 92.75rem; }
+    .mo-ecke, .mo-name { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+    .mo-kopf, .mo-kopf-we, .mo-kopf-heute, .mo-kopf-gewaehlt { font-size: var(--groesse-begleit); line-height: 1.125rem; }
+    .mo-wt { display: block; }
+    .mo-wt-kurz { display: none; }
+    /* Winkel, Zahl und Name bleiben stehen; ihr Rand in Blattfarbe deckt die Achse, die darunter durchläuft. */
+    .mo-gruppe > :is(.gruppe-winkel, .achskreis, .gruppe-name) { position: sticky; z-index: 1; background: var(--surface); box-shadow: 0 0 0 0.625rem var(--surface); }
+    .mo-gruppe > .gruppe-winkel { left: 0.625rem; }
+    .mo-gruppe > .achskreis { left: 2rem; }
+    .mo-gruppe > .gruppe-name { left: 4rem; }
+  }
+}

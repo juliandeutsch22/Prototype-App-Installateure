@@ -15,6 +15,7 @@ import {
 import { useKatalogSuche } from './useKatalogSuche';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import RowMenu from '@/components/RowMenu';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -117,7 +118,7 @@ export default function ZaehllisteView() {
       zustand: 'bereit',
       liste: { ...s.liste, zeilen: s.liste.zeilen.map((z) => (z.id === zeile ? { ...z, ...neu } : z)) },
     }));
-  const untertitel = <span>{[liste.ortName, liste.bezeichnung].filter(Boolean).join(' · ')}</span>;
+  const untertitel = <span><Angaben teile={[liste.ortName, liste.bezeichnung]} /></span>;
 
   async function pdf(art: 'zaehlliste' | 'protokoll') {
     if (!company) return;
@@ -165,20 +166,20 @@ export default function ZaehllisteView() {
           buendig
         >
           <p className="px-4 pb-2 text-meta text-ink-muted">
-            Gezählt {zaehlzeitText(liste.stichtag)}{liste.grund ? ` · Grund: ${liste.grund}` : ''}
+            <Angaben teile={[`Gezählt ${zaehlzeitText(liste.stichtag)}`, liste.grund && `Grund: ${liste.grund}`]} />
           </p>
           <List>
             {liste.zeilen.map((z) => (
               <ListRow
                 key={z.id}
                 title={z.name}
-                subtitle={[
-                  z.artikelnummer,
+                subtitle={<Angaben teile={[
+                  z.artikelnummer && <Nummer>{z.artikelnummer}</Nummer>,
                   z.soll != null ? `Soll ${fmtMenge(z.soll)}` : null,
                   z.gezaehlt != null ? `gezählt ${fmtMenge(z.gezaehlt)}${z.gezaehltVonName ? ` von ${z.gezaehltVonName}` : ''}` : null,
                   z.bestandNachher != null ? `danach ${fmtMenge(z.bestandNachher)} ${z.einheit}` : null,
                   z.grund,
-                ].filter(Boolean).join(' · ')}
+                ]} />}
                 wert={z.ergebnis === 'gebucht' ? abweichungText(z.abweichung, z.einheit) : undefined}
                 zustand={ergebnisText(z)}
               />
@@ -197,7 +198,7 @@ export default function ZaehllisteView() {
         title="Zählliste"
         zurueck={ZURUECK}
         subtitle={untertitel}
-        hilfe="Tippen Sie eine Zeile an und tragen Sie ein, was gezählt wurde — die Zahl ist sofort gespeichert, „Weiter“ springt zur nächsten Zeile. Ein leeres Feld nimmt die Zählung zurück. Die Zahl im System erscheint erst unter „Abweichungen buchen“. Was am Ort liegt, aber fehlt, ergänzt „Artikel hinzufügen“."
+        hilfe="Tipp eine Zeile an und trag ein, was gezählt wurde — die Zahl ist sofort gespeichert, „Weiter“ springt zur nächsten Zeile. Ein leeres Feld nimmt die Zählung zurück. Die Zahl im System erscheint erst unter „Abweichungen buchen“. Was am Ort liegt, aber fehlt, ergänzt „Artikel hinzufügen“."
         action={<Button onClick={() => setPruefen(true)} disabled={gezaehlt === 0}>Abweichungen buchen</Button>}
         stand={
           <MetricRow>
@@ -331,12 +332,13 @@ function ZaehlZeile({ zeile, onGespeichert }: { zeile: ZaehllistenZeile; onGespe
     }
   }
 
-  const meta = fehler ?? [
-    zeile.artikelnummer,
+  const angaben = [
+    zeile.artikelnummer && <Nummer>{zeile.artikelnummer}</Nummer>,
     zeile.warengruppe,
     speichert ? 'wird gespeichert …'
       : zeile.gezaehltAm ? `gezählt ${uhrzeit(zeile.gezaehltAm)}${zeile.gezaehltVonName ? ` von ${zeile.gezaehltVonName}` : ''}` : null,
-  ].filter(Boolean).join(' · ');
+  ];
+  const meta = fehler ?? (angaben.some(Boolean) ? <Angaben teile={angaben} /> : null);
 
   return (
     <li>

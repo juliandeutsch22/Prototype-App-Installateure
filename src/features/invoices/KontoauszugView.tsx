@@ -59,9 +59,10 @@ type Geladen = {
   vorschlaege: Vorschlag[];
 };
 
+/* Was eine Entscheidung braucht, zuerst (V11): das Zugeordnete ist schon vorgewählt und braucht nur den Knopf oben. */
 const GRUPPEN: { stufe: Stufe; titel: string; hint: string }[] = [
-  { stufe: 'passt', titel: 'Zugeordnet', hint: 'Über die Rechnungsnummer im Verwendungszweck eindeutig — vorgewählt. Eine Zeile antippen zeigt die Aufteilung und lässt sie ändern.' },
   { stufe: 'pruefen', titel: 'Bitte prüfen', hint: 'Ein Vorschlag ohne Rechnungsnummer (nach Betrag und Name), eine Sammelüberweisung, deren Summe nicht passt, oder ein Eingang, der Guthaben würde. Verbucht wird erst mit Häkchen.' },
+  { stufe: 'passt', titel: 'Zugeordnet', hint: 'Über die Rechnungsnummer im Verwendungszweck eindeutig — vorgewählt. Eine Zeile antippen zeigt die Aufteilung und lässt sie ändern.' },
   { stufe: 'offen', titel: 'Ohne Zuordnung', hint: 'Keine Rechnungsnummer im Zweck und keine eindeutige offene Rechnung über den Betrag. Antippen, um von Hand zuzuordnen — oder liegen lassen.' },
   { stufe: 'erledigt', titel: 'Schon erfasst', hint: 'Diese Bewegung ist schon verbucht, oder auf der Rechnung steht ein Eingang (bzw. eine Rückzahlung) mit gleichem Tag und Betrag. Wird nicht noch einmal verbucht.' },
   { stufe: 'fremd', titel: 'Nicht Rechnungen betreffend', hint: 'Abbuchungen ohne Bezug zu einem Guthaben eines Kunden — Lieferanten, Löhne, Gebühren. Senklot führt keine Eingangsrechnungen und keine Buchhaltung; diese Bewegungen werden nur gezählt. Ist doch eine Rückzahlung an einen Kunden darunter: antippen und zuordnen.' },
@@ -192,6 +193,7 @@ export default function KontoauszugView() {
     else if (dateien[0]) void dateiLesen(dateien[0]);
   }
 
+  const dateiWaehlen = () => feld.current?.click();
   const rechnungNach = useMemo(() => new Map((daten?.rechnungen ?? []).map((r) => [r.id, r])), [daten]);
   const zuVerbuchen = (daten?.vorschlaege ?? []).filter((v) => auswahl.has(v.kennung) && v.stufe !== 'erledigt' && v.teile.length > 0);
   const summe = cent(zuVerbuchen.filter((v) => !v.buchung.ausgang)
@@ -248,7 +250,6 @@ export default function KontoauszugView() {
   return (
     <div className="space-y-6" onDragOver={(e) => { if (ziehtDatei(e)) e.preventDefault(); }} onDrop={abgelegt}>
       <PageHeader
-        zurueck={{ to: '/invoices', text: 'Zu den Rechnungen' }}
         title="Kontoauszug abgleichen"
         {...(daten ? { auskunft: daten.datei } : { subtitle: 'Eingänge der Bank den offenen Rechnungen zuordnen' })}
         hilfe={
@@ -262,14 +263,15 @@ export default function KontoauszugView() {
             fremde Währungen werden genannt, aber nicht abgeglichen.
           </>
         }
+        // „Datei wählen“ steht an genau einer Stelle (V11): im leeren Blatt, danach als „Andere Datei wählen“ am Blatt der Datei. Hier nur, wenn die Datei nicht zu lesen war.
         action={daten && zuVerbuchen.length > 0
           ? <Button onClick={() => setFragen(true)}>{`${bewegungenText(zuVerbuchen.length)} verbuchen`}</Button>
-          : <Button variant={daten ? 'secondary' : 'primary'} onClick={() => feld.current?.click()} loading={laedt}>Datei wählen</Button>}
+          : !daten && !laedt && fehler ? <Button onClick={dateiWaehlen}>Datei wählen</Button> : undefined}
         stand={daten ? (
           <MetricRow>
             <Metric label="Bewegungen" value={daten.vorschlaege.length} />
-            <Metric label="Zugeordnet" value={zaehle('passt')} />
             <Metric label="Bitte prüfen" value={zaehle('pruefen')} tone={zaehle('pruefen') > 0 ? 'warning' : 'default'} />
+            <Metric label="Zugeordnet" value={zaehle('passt')} />
             <Metric label="Ohne Zuordnung" value={zaehle('offen')} />
           </MetricRow>
         ) : undefined}
@@ -295,14 +297,14 @@ export default function KontoauszugView() {
 
       {!daten && !laedt && !fehler && (
         <Card>
-          <EmptyState action={<Button onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
-            Noch keine Datei gewählt. Verbucht wird erst nach deiner Bestätigung.
+          <EmptyState zeichnung="beleg" titel="Auszug der Bank einlesen" action={<Button onClick={dateiWaehlen}>Datei wählen</Button>}>
+            XML, MT940 oder CSV aus dem Online-Banking<span className="auszug-ziehen"> — auch hierher gezogen</span>. Verbucht wird erst nach deiner Bestätigung.
           </EmptyState>
         </Card>
       )}
 
       {daten && auszug && nicht && (
-        <Card title="Datei" action={<Button variant="ghost" onClick={() => feld.current?.click()} disabled={laedt}>Andere Datei wählen</Button>}>
+        <Card title="Datei" action={<Button variant="ghost" onClick={dateiWaehlen} disabled={laedt}>Andere Datei wählen</Button>}>
           {/* Wie viele keine Rechnung betreffen, sagt die Gruppe dazu — hier stand es ein zweites Mal (D3-T10). */}
           <dl className="text-fliess">
             {auszug.konto && <Wertpaar wort="Konto" gemessen>{auszug.konto}</Wertpaar>}
@@ -345,7 +347,7 @@ export default function KontoauszugView() {
         const zeilen = daten.vorschlaege.filter((v) => v.stufe === g.stufe);
         if (zeilen.length === 0) return null;
         return (
-          <Card key={g.stufe} title={`${g.titel} (${zeilen.length})`} hint={g.hint} buendig>
+          <Card key={g.stufe} title={g.titel} anzahl={zeilen.length} hint={g.hint} buendig>
             {g.stufe === 'fremd' ? (
               // Gezählt und zum Nachsehen da, aber zugeklappt: es sind oft die meisten Abbuchungen des Monats.
               <details className="weiteres auszug-fremd">

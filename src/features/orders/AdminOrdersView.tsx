@@ -43,6 +43,7 @@ import { darfEinkaufSehen } from '@/lib/permissions';
 import { istAn } from '@/lib/module';
 import type { EinkaufPosten, MaterialOrder } from '@/types';
 import Card from '@/components/Card';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Nachladen from '@/components/Nachladen';
 import { Marke, Warnung } from '@/components/Badge';
 import StatusBadge from '@/components/StatusBadge';
@@ -171,6 +172,14 @@ function schrittFuer(o: MaterialOrder): Schritt | null {
 /** Eine Gegenbuchung, lesbar: „+2 m Kupferrohr 15mm (Hauptlager)“. */
 function gegenbuchungText(g: Gegenbuchung): string {
   return `${g.menge > 0 ? '+' : '−'}${fmtMenge(Math.abs(g.menge))} ${g.einheit} ${g.name} (${g.ort})`;
+}
+
+/** Material und Menge in einem Zug — der Name einer Zeile für Knopf und Vorleser. */
+const mitMenge = (o: MaterialOrder) => `${o.materialName} ×${mengeText(o)}`;
+
+/** Die Menge hinter dem Material, leiser als sein Name. */
+function MengeLeise({ o }: { o: MaterialOrder }) {
+  return <span className="text-ink-muted">×{mengeText(o)}</span>;
 }
 
 /**
@@ -762,7 +771,7 @@ export default function AdminOrdersView() {
   /** Erledigtes und Retouren nach Tag gruppiert, neueste zuerst. */
   const tagesGruppen = useMemo(() => {
     if (tab === 'aktiv') return [];
-    const sortiert = [...rows].sort(byNewest);
+    const sortiert = rows.filter((o) => tab !== 'retouren' || !wartetAufAnnahme(o)).sort(byNewest);
     const map = new Map<string, WithId<MaterialOrder>[]>();
     for (const o of sortiert.slice(0, limit)) {
       const k = dayKey(o.createdAt);
@@ -772,6 +781,17 @@ export default function AdminOrdersView() {
     }
     return [...map.entries()].map(([k, zeilen]) => ({ titel: dayHeading(k), zeilen }));
   }, [tab, rows, limit]);
+
+  /*
+    WAS AUF DIE ANNAHME WARTET, STEHT ZUERST (V11), mit dem Knopf in der
+    Zeile. Nach Tag sortiert lag eine Retoure von gestern unter allem, was
+    heute schon gutgeschrieben war, und annehmen ließ sie sich nur im Fenster.
+  */
+  const wartendeZeilen = tab === 'retouren' ? rows.filter(wartetAufAnnahme) : [];
+  const annahmeOeffnen = (o: WithId<MaterialOrder>) => {
+    setOffenId(null);
+    setAnnahme({ o, menge: zahlAlsText(o.quantity), zustand: (o.condition as 'neu') ?? 'neu' });
+  };
 
   const haendlerName = (id?: string | null) => (id ? grosshaendler.find((g) => g.id === id)?.name : undefined);
   const offen = offenId ? bekannte.find((o) => o.id === offenId) ?? null : null;
@@ -996,14 +1016,14 @@ export default function AdminOrdersView() {
 
   /** Was unter dem Titel einer Anforderung steht — in jedem Reiter gleich. */
   const meta = (o: WithId<MaterialOrder>) => (
-    <>
-      {o.userName}
-      {o.projectNumber && <> · <span className="nr">{o.projectNumber}</span></>}
-      {o.condition && ` · ${CONDITION_LABEL[o.condition] ?? o.condition}`}
-      {o.bestelltAm && !o.geliefertAm && o.liefertermin && ` · ${lieferterminText(o.liefertermin)}`}
-      {/* Hinweis 7: der Tag, nach dem „seit über 3 Tagen abholbereit“ zählt. */}
-      {o.status === 'Abholbereit' && o.abholbereitSeit && ` · abholbereit seit ${datumAT(wienerTag(o.abholbereitSeit))}`}
-    </>
+    <Angaben teile={[
+      o.userName,
+      o.projectNumber && <Nummer>{o.projectNumber}</Nummer>,
+      o.condition && (CONDITION_LABEL[o.condition] ?? o.condition),
+      o.bestelltAm && !o.geliefertAm && o.liefertermin && lieferterminText(o.liefertermin),
+      // Hinweis 7: der Tag, nach dem „seit über 3 Tagen abholbereit“ zählt.
+      o.status === 'Abholbereit' && o.abholbereitSeit && `abholbereit seit ${datumAT(wienerTag(o.abholbereitSeit))}`,
+    ]} />
   );
 
   /*
@@ -1150,7 +1170,8 @@ export default function AdminOrdersView() {
         </>
       ) : (
         <Card
-          title={tab === 'retouren' ? 'Retouren' : tab === 'archiv' ? 'Erledigt' : 'Offene Bestellungen'}
+          // Nur „Retouren“ trägt einen Kopf: dort steht der Knopf. Sonst stand über „Offen“ und den Tagen noch einmal, was der Reiter schon sagt (V11).
+          title={tab === 'retouren' ? 'Retouren' : undefined}
           action={
             /*
               DAS LAGER ERFASST, WAS IHM JEMAND HEREINBRINGT (20.10.2026): es
@@ -1164,6 +1185,8 @@ export default function AdminOrdersView() {
           }
           buendig
         >
+          {/* Für die Vorlesehilfe bleibt die Überschrift: sonst folgte auf den Seitentitel gleich die dritte Ebene. */}
+          {tab !== 'retouren' && <h2 className="sr-only">{tab === 'archiv' ? 'Erledigt' : 'Offene Bestellungen'}</h2>}
           {suchbegriff && suchFehler && (
             <p className="px-4 pb-3 text-meta text-warning">
               Die Suche über alle Anforderungen ist gerade nicht erreichbar — gezeigt werden Treffer unter den geladenen.
@@ -1221,7 +1244,7 @@ export default function AdminOrdersView() {
                     <ul>
                       {g.zeilen.slice(0, zeigen).map((o) => {
                         const s = schrittFuer(o);
-                        const name = `${o.materialName} ×${mengeText(o)}`;
+                        const name = mitMenge(o);
                         return (
                           <Arbeitszeile
                             key={o.id}
@@ -1244,7 +1267,7 @@ export default function AdminOrdersView() {
                             <span className="zeile-text">
                               <span className="zeile-titel block">
                                 {o.materialName}{' '}
-                                <span className="text-ink-muted">×{mengeText(o)}</span>
+                                <MengeLeise o={o} />
                               </span>
                               <span className="zeile-meta block">{meta(o)}</span>
                               {notiz(o)}
@@ -1278,6 +1301,38 @@ export default function AdminOrdersView() {
             </div>
           ) : (
             <div>
+              {wartendeZeilen.length > 0 && (
+                <div className="retouren-annahme">
+                  <Abschnitt titel="Wartet auf Annahme" anzahl={wartendeZeilen.length} />
+                  <ul>
+                    {wartendeZeilen.slice(0, jeGruppe.annahme ?? JE_GRUPPE).map((o) => {
+                      const name = mitMenge(o);
+                      return (
+                        <Arbeitszeile
+                          key={o.id}
+                          name={name}
+                          onOeffnen={() => setOffenId(o.id)}
+                          schritt={{ text: 'Annehmen …', onClick: () => annahmeOeffnen(o) }}
+                          wischen={[{ text: 'Annehmen …', name: `Annehmen …: ${name}`, onClick: () => annahmeOeffnen(o) }]}
+                        >
+                          <span className="zeile-text">
+                            <span className="zeile-titel block">
+                              {o.materialName}{' '}
+                              <MengeLeise o={o} />
+                            </span>
+                            <span className="zeile-meta block">{meta(o)}</span>
+                            {notiz(o)}
+                          </span>
+                        </Arbeitszeile>
+                      );
+                    })}
+                  </ul>
+                  <MehrAnzeigen
+                    anzahl={Math.max(0, wartendeZeilen.length - (jeGruppe.annahme ?? JE_GRUPPE))}
+                    onClick={() => setJeGruppe((j) => ({ ...j, annahme: (j.annahme ?? JE_GRUPPE) + JE_GRUPPE }))}
+                  />
+                </div>
+              )}
               {tagesGruppen.map((g) => (
                 <div key={g.titel}>
                   <Abschnitt titel={g.titel} anzahl={g.zeilen.length} />
@@ -1299,7 +1354,7 @@ export default function AdminOrdersView() {
                           <span className="inline-flex flex-wrap items-center gap-x-2">
                             <span>
                               {o.materialName}{' '}
-                              <span className="text-ink-muted">×{mengeText(o)}</span>
+                              <MengeLeise o={o} />
                             </span>
                             {o.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
                             {beschaffungMarke(o)}
@@ -1312,8 +1367,9 @@ export default function AdminOrdersView() {
                           </>
                         }
                         zustand={
+                          // Wartende Retouren stehen in ihrer eigenen Gruppe darüber.
                           o.transactionType === 'return'
-                            ? (wartetAufAnnahme(o) ? <Warnung>wartet auf Annahme</Warnung> : <Marke>Retoure</Marke>)
+                            ? <Marke>Retoure</Marke>
                             : <StatusBadge status={o.status} />
                         }
                         pfeil
@@ -1324,7 +1380,7 @@ export default function AdminOrdersView() {
               ))}
 
               <MehrAnzeigen
-                anzahl={Math.max(0, rows.length - limit)}
+                anzahl={Math.max(0, rows.length - wartendeZeilen.length - limit)}
                 onClick={() => setLimit((n) => n + 50)}
               />
 
@@ -1445,10 +1501,7 @@ export default function AdminOrdersView() {
                 <Button loading={busyId === offen.id} onClick={() => { setOffenId(null); schrittEinzeln(offen); }}>{s.text}</Button>
               ) : null;
               const annehmen = wartetAufAnnahme(offen) ? (
-                <Button onClick={() => {
-                  setOffenId(null);
-                  setAnnahme({ o: offen, menge: zahlAlsText(offen.quantity), zustand: (offen.condition as 'neu') ?? 'neu' });
-                }}>Annehmen …</Button>
+                <Button onClick={() => annahmeOeffnen(offen)}>Annehmen …</Button>
               ) : null;
               const zurueckgeben = offen.transactionType !== 'return' && offen.status === 'Erledigt' ? () => {
                 setOffenId(null);

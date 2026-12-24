@@ -82,7 +82,7 @@ describe('Monteur', () => {
     expect(a.zeilen.map((z) => z.titel)).toEqual(['Freitag, 25.09.2026', 'Montag, 28.09.2026']);
     expect(a.zeilen[0].detail).toBe('laut Plan PR-1');
     expect(a.zeilen[0].to).toBe('/time?datum=2026-09-25');
-    expect(a.zeilen[0].status?.ton).toBe('warn');
+    expect(a.zeilen[0].schritt).toBe('Nachtragen');
   });
 });
 
@@ -190,7 +190,7 @@ describe('Buchhaltung', () => {
     }
   });
 
-  it('zeigt Offen, Überfällig und Bezahlt im Monat (M24) — „Nicht verrechnet“ steht unter Zu erledigen (E22)', () => {
+  it('zeigt Offen, Überfällig und Bezahlt im Monat (M24) — „Nicht verrechnet“ steht unter „Braucht dich heute“ (E22)', () => {
     const s = startseite({
       forderungen: forderungsStand([
         rechnung({ id: 'RE-1', totalBrutto: 200, dueDate: '2026-10-14' }),
@@ -203,15 +203,16 @@ describe('Buchhaltung', () => {
 
     expect(s.kennzahlen.map((k) => k.label)).toEqual(['Offen', 'Überfällig', 'Bezahlt im September']);
     const nach = new Map(s.kennzahlen.map((k) => [k.key, k]));
-    expect(nach.get('offen')).toMatchObject({ wert: euro(500), zusatz: '2 Rechnungen', to: ZIEL.rechnungen });
+    expect(nach.get('offen')).toMatchObject({ wert: euro(500), zusatz: '2 Rechnungen, noch nicht fällig', to: ZIEL.rechnungen });
     // Rot nur, wo etwas überfällig ist.
     expect(nach.get('ueberfaellig')).toMatchObject({
-      wert: euro(150), zusatz: '1 Rechnung', to: ZIEL.rechnungenUeberfaellig, ton: 'danger',
+      // Die Grenze der Messlatte ist alles, was noch aussteht: 500 offen und 150 überfällig (V11).
+      wert: euro(150), zusatz: '1 Rechnung, 23 % der Außenstände', latte: { ist: 150, soll: 650 }, to: ZIEL.rechnungenUeberfaellig, ton: 'danger',
     });
     const verrechnen = s.abschnitte.find((a) => a.key === 'verrechnen');
     expect(verrechnen?.zeilen.find((z) => z.key === 'scheine')).toMatchObject({
-      titel: '2 Scheine nicht verrechnet', detail: 'davon 1 über 4 Wochen',
-      status: { text: 'verrechnen', ton: 'warn' }, to: ZIEL.scheine('nicht-verrechnet'),
+      titel: '2 Scheine nicht verrechnet',
+      status: { text: '1 über 4 Wochen', ton: 'warn' }, schritt: 'Verrechnen', to: ZIEL.scheine('nicht-verrechnet'),
     });
     expect(nach.get('bezahlt')).toMatchObject({ wert: euro(1234.5), zusatz: '4 Rechnungen', to: ZIEL.rechnungenSicht('bezahlt-monat') });
   });
@@ -262,11 +263,11 @@ describe('Buchhaltung', () => {
 
   /*
     NICHT VERRECHNET IST ARBEIT, KEIN STAND (E22, 25.10.2026). Die Zahl
-    stand im Stand und unter „Zu erledigen“ nur ab vier Wochen. Jetzt fehlt sie
-    im Stand und steht unter „Zu erledigen“ immer — frisch ruhig, alt mit
+    stand im Stand und unter „Braucht dich heute“ nur ab vier Wochen. Jetzt fehlt sie
+    im Stand und steht unter „Braucht dich heute“ immer — frisch ruhig, alt mit
     Achtung-Punkt.
   */
-  it('Stand ohne „Nicht verrechnet“ — die Scheine stehen unter Zu erledigen (E22)', () => {
+  it('Stand ohne „Nicht verrechnet“ — die Scheine stehen unter „Braucht dich heute“ (E22)', () => {
     const s = startseite({ unverrechnet: offen(schein('s1', 40)) }, umfeld());
     expect(s.kennzahlen.some((k) => k.key === 'unverrechnet')).toBe(false);
     expect(s.abschnitte.find((a) => a.key === 'verrechnen')?.zeilen[0]).toMatchObject({ key: 'scheine', titel: '1 Schein nicht verrechnet' });
@@ -276,8 +277,9 @@ describe('Buchhaltung', () => {
     const s = startseite({ unverrechnet: offen(schein('s1', 3), schein('s2', 10)) }, umfeld());
     expect(s.abschnitte.find((a) => a.key === 'verrechnen')?.zeilen).toEqual([expect.objectContaining({
       key: 'scheine', titel: '2 Scheine nicht verrechnet', detail: 'alle jünger als 4 Wochen',
-      status: { text: 'verrechnen', ton: 'leise' }, to: ZIEL.scheine('nicht-verrechnet'),
+      schritt: 'Verrechnen', to: ZIEL.scheine('nicht-verrechnet'),
     })]);
+    expect(s.abschnitte.find((a) => a.key === 'verrechnen')?.zeilen[0].status).toBeUndefined();
   });
 
   it('Geschäftsführung: ein Thema unter „Diese Woche“, frisch ruhig, alt mit Achtung-Punkt (E22)', () => {
@@ -285,8 +287,9 @@ describe('Buchhaltung', () => {
     const thema = (d: Parameters<typeof startseite>[0]) =>
       leitung(d).abschnitte.flatMap((a) => [...a.zeilen, ...(a.weiter && 'aufklappen' in a.weiter ? a.weiter.aufklappen : [])])
         .find((z) => z.key === 'scheine');
-    expect(thema({ unverrechnet: offen(schein('s1', 3)) })).toMatchObject({ detail: 'alle jünger als 4 Wochen', status: { ton: 'leise' } });
-    expect(thema({ unverrechnet: offen(schein('s1', 3), schein('s2', 40)) })).toMatchObject({ detail: 'davon 1 über 4 Wochen', status: { ton: 'warn' } });
+    expect(thema({ unverrechnet: offen(schein('s1', 3)) })).toMatchObject({ detail: 'alle jünger als 4 Wochen', schritt: 'Verrechnen' });
+    expect(thema({ unverrechnet: offen(schein('s1', 3)) })?.status).toBeUndefined();
+    expect(thema({ unverrechnet: offen(schein('s1', 3), schein('s2', 40)) })).toMatchObject({ status: { text: '1 über 4 Wochen', ton: 'warn' }, schritt: 'Verrechnen' });
     expect(leitung({ unverrechnet: offen(schein('s1', 3)) }).kennzahlen.some((k) => k.key === 'unverrechnet')).toBe(false);
   });
 
@@ -303,8 +306,8 @@ describe('Buchhaltung', () => {
       })], HEUTE, undefined, 3),
     }, umfeld());
     const nach = new Map(s.kennzahlen.map((k) => [k.key, k]));
-    expect(nach.get('ueberfaellig')).toMatchObject({ wert: euro(1140), zusatz: '1 Rechnung' });
-    expect(nach.get('offen')).toMatchObject({ wert: euro(60), zusatz: '1 Rechnung' });
+    expect(nach.get('ueberfaellig')).toMatchObject({ wert: euro(1140), zusatz: '1 Rechnung, 95 % der Außenstände' });
+    expect(nach.get('offen')).toMatchObject({ wert: euro(60), zusatz: '1 Rechnung, noch nicht fällig' });
   });
 
   // Analyse 03.10.2026, Paket 1 — die eigenen Tage stehen nur einmal da.
@@ -558,7 +561,8 @@ describe('Geschäftsführung und Administrator', () => {
         key: 'firma',
         titel: 'Keine Rechnung möglich: Firmendaten unvollständig',
         detail: 'fehlt: gültige IBAN, Firmenbuchgericht',
-        status: { text: 'ergänzen', ton: 'fehl' },
+        status: { text: 'gesperrt', ton: 'fehl' },
+        schritt: 'Ergänzen',
         to: ZIEL.einstellungen('firma'),
       });
       // Nur einmal, nicht zusätzlich unter „Diese Woche“.
@@ -570,7 +574,7 @@ describe('Geschäftsführung und Administrator', () => {
       const s = startseite({ firmaFehlt: ['Firmenbuchgericht'], firmaSperrt: [] }, umfeld());
       expect(s.abschnitte.map((a) => a.titel)).toEqual(['Diese Woche']);
       expect(s.abschnitte[0].zeilen[0]).toMatchObject({
-        key: 'firma', titel: 'Firmendaten für Rechnungen unvollständig', status: { text: 'ergänzen', ton: 'leise' },
+        key: 'firma', titel: 'Firmendaten für Rechnungen unvollständig', schritt: 'Ergänzen',
       });
     });
   });
@@ -586,7 +590,7 @@ describe('Geschäftsführung und Administrator', () => {
     expect(zeilen.find((z) => z.key === 'firmenbuch-haken')).toMatchObject({
       titel: '„Im Firmenbuch eingetragen“ wieder gesetzt',
       to: ZIEL.einstellungen('firma'),
-      status: { text: 'ansehen', ton: 'leise' },
+      schritt: 'Ansehen',
     });
   });
 
@@ -902,20 +906,21 @@ describe('Unverrechnete Stunden auf der Startseite', () => {
       key: 'stunden',
       titel: '1 Baustelle mit Stunden nicht verrechnet',
       detail: 'Familie Huber · 42:30 Std seit 01.08.2026',
-      status: { text: 'verrechnen', ton: 'warn' },
+      status: { text: 'über 4 Wochen', ton: 'warn' },
+      schritt: 'Verrechnen',
       to: '/invoices?neu=2026-042',
     })]);
     const zwei = startseite({ offeneStunden: [stunden('2026-042', 60), stunden('2026-050', 5)] }, buch());
     expect(zwei.abschnitte.find((x) => x.key === 'verrechnen')!.zeilen[0]).toMatchObject({
       // E98: zu den Rechnungen mit aufgeklappter Karte — sie beginnt sonst zugeklappt.
-      titel: '2 Baustellen mit Stunden nicht verrechnet', detail: 'davon 1 über 4 Wochen', to: '/invoices?zeige=unverrechnet',
+      titel: '2 Baustellen mit Stunden nicht verrechnet', detail: undefined, status: { text: '1 über 4 Wochen', ton: 'warn' }, to: '/invoices?zeige=unverrechnet',
     });
   });
 
   it('auch frische Stunden stehen da — ruhig, ohne Achtung-Punkt (E22)', () => {
     const s = startseite({ offeneStunden: [stunden('2026-042', 27), stunden('2026-050', 3)] }, buch());
     expect(s.abschnitte.find((x) => x.key === 'verrechnen')!.zeilen[0]).toMatchObject({
-      detail: 'alle jünger als 4 Wochen', status: { text: 'verrechnen', ton: 'leise' },
+      detail: 'alle jünger als 4 Wochen', status: undefined, schritt: 'Verrechnen',
     });
   });
 
@@ -1050,7 +1055,7 @@ describe('Neu eingegangene Scheine (V9)', () => {
     expect(a.titel).toBe('Neu eingegangen');
     expect(a.zeilen).toEqual([expect.objectContaining({
       key: 'scheine-neu', titel: '2 Scheine neu unterschrieben', detail: 'zuletzt Familie Frisch · von Anna',
-      status: { text: 'ansehen', ton: 'leise' }, to: ZIEL.scheine('neu-eingegangen'),
+      schritt: 'Ansehen', to: ZIEL.scheine('neu-eingegangen'),
     })]);
     expect(neueScheineAbschnitt([neu[1]])!.zeilen[0].titel).toBe('1 Schein neu unterschrieben');
   });

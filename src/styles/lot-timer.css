@@ -184,7 +184,7 @@
       Breite der Inhaltsspalte (`--takt-breite`, vom Taktgeber auch an der
       Fläche gesetzt).
     */
-    .timer-leiste-breit { display: block; position: sticky; bottom: 1rem; z-index: 10; max-width: var(--takt-breite, none); margin: 1.5rem 1.5rem 0; }
+    .timer-leiste-breit { display: block; position: sticky; bottom: 1rem; z-index: 10; max-width: var(--takt-breite, none); margin: 1.5rem 1.5rem 0; translate: var(--takt-versatz, 0); }
     .timer-leiste-breit .timer-leiste { padding-right: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-insel); }
   }
   @media (min-width: 1200px) {

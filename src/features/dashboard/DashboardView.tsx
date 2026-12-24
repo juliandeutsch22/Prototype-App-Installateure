@@ -4,8 +4,8 @@ import { useAuth } from '@/app/AuthContext';
 import { useModul } from '@/lib/useModule';
 import ArbeitstagKarte from '@/features/time/ArbeitstagKarte';
 import { localDateStr, todayStr, getISOWeek } from '@/lib/time';
+import { tagOrtszeile } from '@/lib/datum';
 import { getAustrianHolidayName } from '@shared/feiertage';
-import { tagVorlesen } from '@/lib/datum';
 import Angaben from '@/components/Angaben';
 import {
   fuehrtZeitkonto,
@@ -32,7 +32,7 @@ import { rolleAnzeige } from '@/lib/rolleAnzeige';
 import LaufWarnung from './LaufWarnung';
 import WartungHinweis from './WartungHinweis';
 import Handlungsbedarf from './start/Handlungsbedarf';
-import Kennzahlen from './start/Kennzahlen';
+import Kennzahlen, { StandBlatt } from './start/Kennzahlen';
 import HeuteEigene from './start/HeuteEigene';
 import HeuteLeitung from './start/HeuteLeitung';
 import HeuteListe from './start/HeuteListe';
@@ -65,10 +65,9 @@ import { listUsers } from '@/lib/db/users';
 import { schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
 
 /**
- * Kennzahlen bleiben über der Arbeit; Aufgaben und Tageskontext verwenden
- * weiterhin dieselben rollen- und modulabhängigen Daten. Beim Monteur steht
- * der eigene Einsatz vor den Nachträgen. Der Kontext bleibt bei wenig Arbeit
- * sichtbar und entfällt ganz, wenn er nichts enthält.
+ * Zuoberst, was jemanden braucht (V11): beim Monteur der eigene Einsatz, dann
+ * „Braucht dich heute“. Daneben — am Schreibtisch rechts, sonst darunter —
+ * der Stand und wer wo ist. Diese Spalte entfällt, wenn sie nichts enthält.
  */
 const KEINE_DATEN: StartDaten = {};
 const KEINE_NAMEN: string[] = [];
@@ -93,7 +92,7 @@ export default function DashboardView() {
   // Die Karte „Arbeitstag“ steht nur mit Start/Stopp da — nur dann gibt es sie im Bogen.
   // Mit Start/Stopp ist der Timer am Handy auch der Weg zur Zeit (D7, E90).
   const timerAn = useModul('zeiterfassung.timer');
-  // Die Korrekturanträge (M06c): das Büro prüft sie — sie stehen unter „Zu erledigen“.
+  // Die Korrekturanträge (M06c): das Büro prüft sie — sie stehen unter „Braucht dich heute“.
   const korrekturAn = useModul('zeiterfassung.korrekturantraege');
   const rolle: StartRolle = user ? startRolle(user.role) : 'monteur';
   const mitZeitkonto = user ? fuehrtZeitkonto(user) : false;
@@ -258,7 +257,7 @@ export default function DashboardView() {
   const kopf = (() => {
     const d = new Date();
     return {
-      datum: tagVorlesen(localDateStr(d)),
+      datum: tagOrtszeile(localDateStr(d)),
       kw: getISOWeek(d).week,
       feiertag: getAustrianHolidayName(d),
     };
@@ -290,6 +289,8 @@ export default function DashboardView() {
           scheinVerweis={scheinVerweis}
           planVerweis={planVerweis}
           titel="Dein Einsatz heute"
+          // Wer vor allem plant, hat seine Einsätze als Zeilen daneben.
+          kompakt={rolle !== 'monteur'}
           zeitAn={zeitAn}
           // Mit Start/Stopp trägt am Handy die Karte „Arbeitstag“ den Weg zur Zeit — nur wenn sie auch dasteht (E68).
           timerAn={timerAn && !ausgeblendet(wahl, BEREICH_ARBEITSTAG)}
@@ -299,36 +300,45 @@ export default function DashboardView() {
       )}
     </>
   );
+  const stand = seite.kennzahlen.some((k) => !k.leer) ? <Kennzahlen werte={seite.kennzahlen} /> : null;
+  // Die Zahlen nach dem, was heute eine Uhrzeit hat, und vor den langen Blättern (eigener Einsatz).
   const tagesKontext = (
     <>
-      {!monteurMitEinsatz && eigenerEinsatz}
-      {termine.length > 0 && (
+      {tagZeigen && termine.length > 0 && (
         <TermineHeute termine={termine} planVerweis={planVerweis} />
       )}
-      {seite.heute?.art === 'liste' && (
+      {stand}
+      {tagZeigen && !monteurMitEinsatz && eigenerEinsatz}
+      {tagZeigen && seite.heute?.art === 'liste' && (
         <HeuteListe zusatz={seite.heute.zusatz} zeilen={seite.heute.zeilen} verweis={seite.heute.verweis} />
-      )}
-      {seite.heute?.art === 'leitung' && (
-        <HeuteLeitung
-          heute={heute}
-          abwesend={data.abwesendHeute ?? []}
-          tag={data.heuteBetrieb ?? []}
-          abwesenheitUnklar={!!data.abwesenheitUnklar}
-          onErneut={() => void abfrage.refetch()}
-          vorschau={user ? {
-            betrieb: user.companyId,
-            projekte: data.projekte ?? [],
-            namen: data.belegschaftNamen ?? [],
-            materialAn,
-            baustelleSichtbar: darf('/admin-projects'),
-            // Im Einblick des Supports nur lesen — wie in der Planung selbst.
-            darfBearbeiten: !einblick && darf(ZIEL.tag(heute)),
-          } : undefined}
-        />
       )}
     </>
   );
-  const hatKontext = tagZeigen && ((!monteurMitEinsatz && eigene.length > 0) || termine.length > 0 || !!seite.heute);
+  /*
+    „WER IST WO“ ÜBER DIE GANZE BREITE (V11), unter Aufgaben und Stand: eine
+    Tagesleiste braucht Platz für zehn Stunden, und in der rechten Spalte
+    stand sie als Letztes unter allem anderen.
+  */
+  const werIstWo = tagZeigen && seite.heute?.art === 'leitung' && (
+    <HeuteLeitung
+      heute={heute}
+      abwesend={data.abwesendHeute ?? []}
+      tag={data.heuteBetrieb ?? []}
+      plan={data.tagesplan ?? []}
+      abwesenheitUnklar={!!data.abwesenheitUnklar}
+      onErneut={() => void abfrage.refetch()}
+      vorschau={user ? {
+        betrieb: user.companyId,
+        projekte: data.projekte ?? [],
+        namen: data.belegschaftNamen ?? [],
+        materialAn,
+        baustelleSichtbar: darf('/admin-projects'),
+        // Im Einblick des Supports nur lesen — wie in der Planung selbst.
+        darfBearbeiten: !einblick && darf(ZIEL.tag(heute)),
+      } : undefined}
+    />
+  );
+  const hatKontext = !!stand || (tagZeigen && ((!monteurMitEinsatz && eigene.length > 0) || termine.length > 0 || seite.heute?.art === 'liste'));
   // Auch Ausgeblendetes, das ansteht, ist kein „Heute liegt nichts an“ (E68).
   const hatBedarf = seite.abschnitte.length > 0 || seite.ausgeblendet.length > 0;
 
@@ -336,8 +346,9 @@ export default function DashboardView() {
     <div className="start-seite space-y-3 lg:space-y-5" data-geladen={nochAmLaden ? 'nein' : 'ja'}>
       <div className="start-kopf">
         <PageHeader
-          ort={<>Start · KW {kopf.kw}</>}
-          title={rolle === 'monteur' ? `Dein Tag${vorname ? `, ${vorname}` : ''}` : 'Heute im Überblick'}
+          // Der Tag gehört über den Titel wie die Woche in der Planung (V11); das Schriftfeld steht hier neben der Arbeit.
+          ort={<Angaben teile={[kopf.datum, `KW ${kopf.kw}`]} />}
+          title={rolle === 'monteur' ? `Dein Tag${vorname ? `, ${vorname}` : ''}` : 'Heute'}
           /*
             DIE SCHWEBENDE AKTION ENTFÄLLT, WO DAS BLATT SIE TRÄGT (U3,
             Durchsicht 15.11.2026): steht „Dein Einsatz heute“ da, trägt jeder
@@ -353,37 +364,24 @@ export default function DashboardView() {
               Zeit erfassen
             </Link>
           ) : undefined}
-          subtitle={
-            <>
-              {/*
-                Umbrechen nur zwischen den Teilen (D13). Der Firmenname steht
-                schon im Kopf (Handy) bzw. oben in der Leiste — hier machte er
-                den Untertitel am Handy zweizeilig (E72, 09.11.2026).
-
-                DIE ROLLE NUR IM EINBLICK DES SUPPORTS (D1-T2, D4-T2; G21):
-                für alle anderen ist sie jeden Tag dieselbe und steht im
-                Profil und in der Seitenleiste. Der Support sieht hier, dass
-                er nur liest — am Handy gibt es keine Seitenleiste.
-              */}
-              <Angaben teile={[
-                <span className="whitespace-nowrap">{kopf.datum}</span>,
-                einblick && <span className="whitespace-nowrap">{rolleAnzeige(user.role, einblick)}</span>,
-                kopf.feiertag && <span className="font-semibold text-warning">{kopf.feiertag}</span>,
-              ]} />
-            </>
-          }
           /*
-            Der Stand im Seitenkopf (E22, E24). Bis alle Blöcke da sind, ein
-            Platzhalter in seiner Form; ist alles leer, fällt er weg.
+            DIE ROLLE NUR IM EINBLICK DES SUPPORTS (D1-T2, D4-T2; G21): für
+            alle anderen ist sie jeden Tag dieselbe und steht im Profil und in
+            der Seitenleiste. Der Support sieht hier, dass er nur liest — am
+            Handy gibt es keine Seitenleiste.
           */
-          stand={nochAmLaden
-            ? <SkeletonMetrics />
-            : seite.kennzahlen.some((k) => !k.leer) ? <Kennzahlen werte={seite.kennzahlen} /> : undefined}
+          auskunft={(einblick || kopf.feiertag) && (
+            <Angaben teile={[
+              einblick && <span className="whitespace-nowrap">{rolleAnzeige(user.role, einblick)}</span>,
+              kopf.feiertag && <span className="font-semibold text-warning">{kopf.feiertag}</span>,
+            ]} />
+          )}
           mehr={einblick ? undefined : (
             <RowMenu about="Startseite" items={[{ label: 'Startseite anpassen …', onSelect: () => setAnpassen(true) }]} />
           )}
           nebenAktion={darf('/assignments/woche') ? (
-            <Link to="/assignments/woche" className="start-planaktion start-hauptaktion">Einsatzplanung</Link>
+            // Kontur: ein Weg, der auch in der Leiste steht, ist keine Hauptaktion (V11).
+            <Link to="/assignments/woche" className="start-planaktion">Einsatzplanung</Link>
           ) : undefined}
         />
       </div>
@@ -398,7 +396,7 @@ export default function DashboardView() {
       */}
       {zeitAn && !ausgeblendet(wahl, BEREICH_ARBEITSTAG) && <ArbeitstagKarte aufStart vorschlag={eigene[0]?.projectNumber || undefined} handZeit={eigene[0] ? { projectNumber: eigene[0].projectNumber, asHelper: eigene[0].asHelper } : undefined} />}
 
-      {/* Die Verwaltung vereinbart Wartungstermine; bei der Leitung stehen sie unter „Zu erledigen“. */}
+      {/* Die Verwaltung vereinbart Wartungstermine; bei der Leitung stehen sie unter „Braucht dich heute“. */}
       {rolle === 'verwaltung' && <WartungHinweis />}
 
       {/* Ohne Eintrittsdatum lässt sich nicht sagen, welche Tage fehlen — gesagt, nicht verschwiegen. */}
@@ -413,20 +411,21 @@ export default function DashboardView() {
 
       {/*
         ALLES AUF EINMAL, WENN ALLE BLÖCKE DA SIND (Analyse 10.10.2026).
-        Vorher wuchs „Zu erledigen“ Block für Block — gemessen von 4 auf 10
+        Vorher wuchs die Aufgabenliste Block für Block — gemessen von 4 auf 10
         Themen, bei der Buchhaltung von 1 auf 66 Zeilen —, neue Punkte
         schoben sich dazwischen, und die Kennzahlen kamen nachträglich
         darüber. Jetzt stehen bis dahin Platzhalter in derselben Form;
         scheitert ein Block, sagt es der Hinweis darunter wie bisher.
       */}
       {nochAmLaden ? (
-        <div className="space-y-3 lg:space-y-5">
+        <div className="start-rahmen">
           <Card>
             <SkeletonList rows={5} />
           </Card>
+          <StandBlatt><SkeletonMetrics /></StandBlatt>
         </div>
       ) : (
-        <div className="wert-erscheint space-y-3 lg:space-y-5">
+        <div className="wert-erscheint space-y-6">
           <div className={hatKontext ? 'start-rahmen' : 'start-einspaltig'}>
             <div className="start-arbeit start-breit">
               {monteurMitEinsatz && eigenerEinsatz}
@@ -465,9 +464,10 @@ export default function DashboardView() {
               )}
             </div>
             {hatKontext && (
-              <aside className="start-kontext" aria-label="Dein Tagesüberblick">{tagesKontext}</aside>
+              <aside className="start-kontext" aria-label={tagZeigen ? 'Dein Tagesüberblick' : 'Dein Stand'}>{tagesKontext}</aside>
             )}
           </div>
+          {werIstWo}
         </div>
       )}
 

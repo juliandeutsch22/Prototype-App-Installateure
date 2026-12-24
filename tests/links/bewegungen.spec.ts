@@ -208,6 +208,13 @@ test.describe('B2 Zeile verschwindet', () => {
         };
         requestAnimationFrame(bild);
       });
+      /*
+        DASS DAS ABBILD GEHT, nicht wann (24.12.2026): sein Ende meldet der
+        Browser mit einem Bild, und unter Last kam das in WebKit erst nach den
+        400 ms. Bliebe es wirklich stehen, ist es nach 5 s noch da.
+      */
+      const ende = performance.now() + 5000;
+      while (ul.querySelector('[data-geist]') && performance.now() < ende) await new Promise((r) => setTimeout(r, 50));
       const geist = ul.querySelector('[data-geist]');
       return { hoehe, vorher, bilder, geistAmEnde: !!geist, endeOben: inListe() };
     });
@@ -390,9 +397,10 @@ test.describe('B5 Unterlinie gleitet', () => {
       expect(Math.max(...da.map(Math.abs))).toBeGreaterThan(8);
       expect(da[da.length - 1]).toBe(0);
     }
-    // Am Ende: kein Strich mehr, die Kante gehört wieder dem Reiter — wie vorher.
+    // Am Ende: kein Strich mehr, die Kante gehört wieder dem Reiter — im Segment (V11) die Fläche dem Filter.
     expect(Number.isNaN(striche[striche.length - 1])).toBe(true);
-    const kante = await wahl.evaluate((el) => getComputedStyle(el).borderBottomColor);
+    const kante = await wahl.evaluate((el) => (el.classList.contains('segment-an')
+      ? getComputedStyle(el, '::before').backgroundColor : getComputedStyle(el).borderBottomColor));
     expect(kante).not.toBe('rgba(0, 0, 0, 0)');
   });
 });
@@ -617,54 +625,78 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   });
 });
 
-test.describe('B9 Schwebende Hauptaktion', () => {
+test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbereich (V11)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   const rollen = (page: Page, y: number) => page.evaluate((y) => new Promise<void>((fertig) => {
     window.scrollTo(0, y);
     requestAnimationFrame(() => requestAnimationFrame(() => fertig()));
   }), y);
-  /** Was liegt links und rechts im Knopf oben? Der Knopf selbst — oder etwas darunter. */
-  const treffer = (page: Page) => page.evaluate(() => {
+  /** Wo steht der Knopf, und trifft ein Tipp auf seine Mitte und seine Ränder ihn wirklich? */
+  const knopf = (page: Page) => page.evaluate(() => {
     const k = document.querySelector<HTMLElement>('.daumen > :not(.daumen-symbol)')!;
     const r = k.getBoundingClientRect();
+    const unten = document.querySelector('.unten')!.getBoundingClientRect();
     const an = (x: number) => k.contains(document.elementFromPoint(x, r.top + r.height / 2));
-    return { links: an(r.left + 8), rechts: an(r.right - 24) };
+    return {
+      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right),
+      lage: r.bottom <= unten.top && r.top > innerHeight / 2 ? 'daumen' : r.bottom < innerHeight / 4 && r.top > 0 ? 'kopf' : `${Math.round(r.top)}`,
+      trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
+    };
   });
+  const IM_KOPF = { breite: 44, hoehe: 44, rechts: 16, lage: 'kopf', trifft: true };
+  const ALS_KREIS = { breite: 48, hoehe: 48, rechts: 16, lage: 'daumen', trifft: true };
 
-  test('zieht sich beim Rollen nach unten zum Symbol zusammen und geht beim Hochrollen wieder auf', async ({ page }) => {
+  /*
+    Vorher lag „Neue Rechnung“ mit 146 × 48 px über den Zeilen, kaum dass die
+    Seite offen war. Gegenprobe: ohne die Regeln in `lot-bewegung.css` rollt
+    der Knopf mit dem Kopf aus dem Bild (rot), mit dem Stand davor steht er
+    schon in Ruhe im Daumenbereich (rot).
+  */
+  test('in Ruhe über nichts, nach dem Wegrollen des Kopfs unten rechts — und zurück', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/invoices'));
     const daumen = page.locator('.daumen');
     await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    /*
-      Erst rollen, wenn die Seite ruht (30.11.2026): in der CI zog sich der
-      Knopf einmal nicht zusammen (WebKit, das Merkmal kam in 10 s nie). Die
-      Ursache ist lokal — auch unter Last — nicht nachgestellt; gerollt wird
-      jetzt wie in den übrigen Prüfungen erst nach dem Nachladen.
-    */
     await beobachterBereit(page);
     await page.waitForLoadState('networkidle');
+    expect(await knopf(page)).toEqual(IM_KOPF);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+    const hoehe = await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height);
     await rollen(page, 600);
     await expect(daumen).toHaveAttribute('data-eingezogen', '');
-    await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
+    await page.waitForTimeout(400);
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+    // Sein Platz im Kopf bleibt stehen: die Seite springt nicht unter dem Finger.
+    expect(await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height)).toBe(hoehe);
     // Derselbe Knopf mit demselben Namen — im Kreis bedienbar.
     await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toHaveCount(1);
-    await rollen(page, 300);
+    await rollen(page, 0);
     await expect(daumen).not.toHaveAttribute('data-eingezogen');
-    await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: true, rechts: true });
+    await page.waitForTimeout(100);
+    expect(await knopf(page)).toEqual(IM_KOPF);
   });
 
-  test('mit reduzierter Bewegung wechselt der Ausschnitt sofort', async ({ page }) => {
+  test('mit reduzierter Bewegung steht der Kreis sofort da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/invoices'));
     await expect(page.locator('.daumen').getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
+    await beobachterBereit(page);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
     await rollen(page, 600);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
+    await expect(page.locator('.daumen')).toHaveAttribute('data-eingezogen', '');
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+  });
+
+  test('eine Aktion mit Wort steht unter dem Titel und schwebt nie', async ({ page }) => {
+    await page.goto(pfad('/lager'));
+    const aktion = page.locator('.seitenkopf-aktion').getByRole('button', { name: 'Wareneingang' });
+    await expect(aktion).toBeVisible();
+    await beobachterBereit(page);
+    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+    await rollen(page, 600);
+    await page.waitForTimeout(100);
+    await expect(aktion).not.toBeInViewport();
   });
 
   /*
@@ -700,8 +732,8 @@ test.describe('B9 Schwebende Hauptaktion', () => {
     await expect(daumen).toHaveAttribute('data-eingezogen', '');
     await expect(daumen.locator('.daumen-symbol')).toHaveCSS('opacity', '1');
     await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
-    await rollen(page, 300);
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+    await rollen(page, 0);
     await expect(daumen).not.toHaveAttribute('data-eingezogen');
   });
 
@@ -933,7 +965,7 @@ test.describe('B12 Seitenwechsel Liste → Akte', () => {
     // Die schwebende Hauptaktion der Liste ist nach der Bewegung wieder da.
     await expect(page.locator('.daumen > *').first()).toHaveCSS('opacity', '1');
     await aufnehmen(page);
-    await page.locator('.unten a, .unten button').filter({ hasText: 'Rechnungen' }).first().click();
+    await page.locator('.unten a, .unten button').filter({ hasText: 'Geld' }).first().click();
     expect((await lesen(page)).every((x) => x === 0)).toBe(true);
   });
 
@@ -980,17 +1012,17 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
   const punkt = (page: Page, text: string) => page.locator('.unten a, .unten button').filter({ hasText: text }).first();
   const mitteVon = (page: Page, text: string) => punkt(page, text).evaluate((el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
 
-  test('fährt von Start nach Rechnungen, federt nach und gibt die Fläche danach dem Punkt zurück', async ({ page, browserName }) => {
+  test('fährt von Heute nach Geld, federt nach und gibt die Fläche danach dem Punkt zurück', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
-    await expect(punkt(page, 'Start')).toHaveClass('unten-punkt-aktiv');
+    await expect(punkt(page, 'Heute')).toHaveClass('unten-punkt-aktiv');
     await beobachterBereit(page);
-    const von = await mitteVon(page, 'Start');
-    const nach = await mitteVon(page, 'Rechnungen');
+    const von = await mitteVon(page, 'Heute');
+    const nach = await mitteVon(page, 'Geld');
     // 1,5 s: unter Last kam die neue Seite samt Fahrt nicht sicher in 900 ms.
     await aufnehmen(page, 1500);
-    await punkt(page, 'Rechnungen').click();
+    await punkt(page, 'Geld').click();
     const spur = await lesen(page);
     // Immer genau eine Fläche — nie zwei, nie keine.
     expect(spur.every(([, n]) => n === 1)).toBe(true);
@@ -1014,7 +1046,7 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     expect(xe[2]).toBe(0);
     // Am Ende ist das Abbild weg, die Fläche gehört wieder dem Punkt — genau an seiner Stelle.
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    await expect(punkt(page, 'Rechnungen')).not.toHaveAttribute('data-gleitet');
+    await expect(punkt(page, 'Geld')).not.toHaveAttribute('data-gleitet');
     const ende = await page.evaluate(() => {
       const r = document.querySelector('.unten .unten-punkt-aktiv')!.getBoundingClientRect();
       return r.left + r.width / 2;
@@ -1028,13 +1060,13 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     await page.goto(pfad('/'));
     await beobachterBereit(page);
     // Beide Seiten einmal holen: aktiv wird ein Punkt erst, wenn seine Ansicht da ist.
-    for (const text of ['Rechnungen', 'Baustellen', 'Start']) {
+    for (const text of ['Geld', 'Aufträge', 'Heute']) {
       await punkt(page, text).click();
       await expect(punkt(page, text)).toHaveClass(/unten-punkt-aktiv/);
     }
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    const von = await mitteVon(page, 'Start');
-    const nach = await mitteVon(page, 'Baustellen');
+    const von = await mitteVon(page, 'Heute');
+    const nach = await mitteVon(page, 'Aufträge');
     /*
       DER ZWEITE TIPP KOMMT, SOBALD DIE FLÄCHE UNTERWEGS IST, aus der Seite
       selbst (24.12.2026). Mit zwei Klicks von außen und 120 ms Pause war die
@@ -1051,44 +1083,44 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
         const abbild = document.querySelector('.unten [data-unten-gleiter]');
         if (getippt && abbild && abbild !== erstes) {
           const weg = (abbild.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[0].transform as string;
-          return fertig({ zuletzt, beginn: mitte(knopf('Baustellen')) + Number(/translateX\((-?[\d.]+)px\)/.exec(weg)![1]) });
+          return fertig({ zuletzt, beginn: mitte(knopf('Aufträge')) + Number(/translateX\((-?[\d.]+)px\)/.exec(weg)![1]) });
         }
         if (abbild) { erstes = abbild; zuletzt = mitte(abbild); }
         else if (erstes) zuletzt = mitte(document.querySelector('.unten .unten-punkt-aktiv')!);
-        if (!getippt && abbild && zuletzt > von + 2) { getippt = true; knopf('Baustellen').click(); }
+        if (!getippt && abbild && zuletzt > von + 2) { getippt = true; knopf('Aufträge').click(); }
         if (performance.now() - t0 > 10_000) return zuSpaet(new Error('Die zweite Fahrt hat nicht begonnen.'));
         requestAnimationFrame(bild);
       };
       requestAnimationFrame(bild);
-      knopf('Rechnungen').click();
+      knopf('Geld').click();
     }), von);
-    // Kein Sprung zurück zu Start und keiner voraus zu Rechnungen.
+    // Kein Sprung zurück zu Heute und keiner voraus zu Geld.
     expect(m.beginn).toBeGreaterThan(von + 2);
     expect(Math.abs(m.beginn - m.zuletzt)).toBeLessThan(2);
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
-    await expect(punkt(page, 'Baustellen')).toHaveClass(/unten-punkt-aktiv/);
-    expect(await mitteVon(page, 'Baustellen')).toBeCloseTo(nach, 0);
+    await expect(punkt(page, 'Aufträge')).toHaveClass(/unten-punkt-aktiv/);
+    expect(await mitteVon(page, 'Aufträge')).toBeCloseTo(nach, 0);
   });
 
   test('mit reduzierter Bewegung wechselt die Fläche sofort, ohne Abbild', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/'));
     await beobachterBereit(page);
-    const nach = await mitteVon(page, 'Rechnungen');
+    const nach = await mitteVon(page, 'Geld');
     await aufnehmen(page);
-    await punkt(page, 'Rechnungen').click();
+    await punkt(page, 'Geld').click();
     const spur = await lesen(page);
     expect(spur.every(([, n]) => n === 1)).toBe(true);
     expect(spur.some(([x]) => Math.abs(x - nach) > 1 && Math.abs(x - nach) < 100)).toBe(false);
     /*
       DIE ENDLAGE NACH DEM WECHSEL, NICHT AM ENDE DER AUFNAHME (E97). Unter
       Last kam der Code der Rechnungsseite erst nach den 900 ms der Aufnahme;
-      die Fläche stand dann im ganzen Fenster noch auf „Start“ (49 statt 268 px)
+      die Fläche stand dann im ganzen Fenster noch auf „Heute“ (49 statt 268 px)
       — ohne dass etwas geglitten wäre. Geprüft wird, was die Regel sagt: kein
       Abbild, keine Zwischenstellung, und am Ende steht sie auf dem Ziel.
     */
-    await expect(punkt(page, 'Rechnungen')).toHaveClass(/unten-punkt-aktiv/, { timeout: 15_000 });
-    expect(await mitteVon(page, 'Rechnungen')).toBeCloseTo(nach, 0);
+    await expect(punkt(page, 'Geld')).toHaveClass(/unten-punkt-aktiv/, { timeout: 15_000 });
+    expect(await mitteVon(page, 'Geld')).toBeCloseTo(nach, 0);
     await expect(page.locator('.unten [data-unten-gleiter]')).toHaveCount(0);
   });
 });

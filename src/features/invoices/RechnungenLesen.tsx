@@ -15,7 +15,8 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
-import { BEREICHE, imArbeitsstand, rechnungsGruppen, RechnungsGruppe, type Bereich } from './RechnungsListe';
+import { BEREICHE, rechnungsGruppen, RechnungsGruppe, type Bereich } from './RechnungsListe';
+import { imArbeitsstand, zahlstandWort } from './zahlstand';
 
 /**
  * DIE RECHNUNGEN DER EIGENEN BAUSTELLEN, NUR LESEN (Testbericht 30.09.2026,
@@ -99,7 +100,7 @@ export default function RechnungenLesen() {
             ]}
           />
         }
-        zustand={<StatusBadge status={r.paymentStatus} />}
+        zustand={<StatusBadge status={zahlstandWort(r, todayStr())} />}
         wert={euro(r.totalBrutto ?? 0)}
       />
     );
@@ -110,7 +111,8 @@ export default function RechnungenLesen() {
       <PageHeader
         ort="Geld"
         title="Rechnungen"
-        subtitle="Die Rechnungen deiner Baustellen — nur lesen."
+        // Eine Einschränkung, keine Beschreibung — sie bleibt sichtbar.
+        auskunft="Die Rechnungen deiner Baustellen — nur lesen."
       />
       <Card buendig>
         <Listenleiste

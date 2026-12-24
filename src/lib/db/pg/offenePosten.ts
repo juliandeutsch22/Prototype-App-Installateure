@@ -19,6 +19,8 @@ export interface OffenePosten {
   mahnungen: number;
   /** Die eigenen ungelesenen Nachrichten (M10/B09) — nie die anderer. */
   nachrichten: number;
+  /** Offene Eingänge, aus denen noch nichts geworden ist (V11). */
+  eingaenge: number;
 }
 
 /**
@@ -46,6 +48,7 @@ export async function ladeOffenePosten(heute: string): Promise<OffenePosten | un
       anforderungen: zahl(z.anforderungen),
       mahnungen: zahl(z.mahnungen),
       nachrichten: zahl(z.nachrichten),
+      eingaenge: zahl(z.eingaenge),
     };
   } catch {
     return undefined;

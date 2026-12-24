@@ -3,9 +3,10 @@ import MarkenBand from '@/components/MarkenBand';
 import EinblickProtokoll from '@/components/EinblickProtokoll';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
-import { beiPasswortRuecksetzung, startpasswortOffen } from '@/lib/auth/sitzung';
+import { beiPasswortRuecksetzung, passwortRuecksetzungErledigt, startpasswortOffen } from '@/lib/auth/sitzung';
 import { istBenutzerkonto } from '@shared/benutzername';
 import { RequireAuth, RequireRole, RequireModul, RequireNav } from './guards';
+import { KONTOAUSZUG_ROLLEN } from './navigation';
 import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
 import ErrorBoundary from './ErrorBoundary';
 import Unterreiter from '@/components/Unterreiter';
@@ -40,21 +41,22 @@ import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
   dem ersten Bild für jeden, der nicht angemeldet ist).
 */
 import LoginPage from '@/features/auth/LoginPage';
-import { ansicht, nebenbei } from '@/lib/ansichten';
+import { ansicht, nebenbei, vollstaendig } from '@/lib/ansichten';
+import { inDerselbenGruppe } from '@/features/settings/gruppen';
 // Ausserhalb der Anmeldung: das Impressum muss jeder lesen können, auch ohne Konto.
 const ImpressumView = lazy(() => import('@/features/recht/ImpressumView'));
 const DatenschutzView = lazy(() => import('@/features/recht/DatenschutzView'));
 const AngebotAnnahmeSeite = lazy(() => import('@/features/angebotAnnahme/AngebotAnnahmeSeite'));
 /*
-  NICHT NACHGELADEN. Die Passwortmaske steht am Anfang jeder Kette — nach dem
-  Rücksetzlink UND unter „Mein Konto". Ein Nachladen ausgerechnet dort wäre
-  ein zusätzlicher Schritt an der Stelle, an der jemand gerade nicht
-  weiterkommt; sie ist dafür klein genug.
+  PASSWORTVERGABE UND ZWEITER FAKTOR ERST BEI BEDARF (V11). Bis dahin waren
+  beide fest eingebunden; der gemeinsame Baustein war an seiner Grenze, und
+  fast niemand braucht sie beim Start. Dass sie nachgeladen werden, darf aber
+  niemanden aufhalten: mit Frist und Neuladen wie jede Ansicht
+  (`vollstaendig`), und die offene Vergabe nach einem Link übersteht das
+  Neuladen (`beiPasswortRuecksetzung`).
 */
-import PasswortAendern from '@/features/auth/PasswortAendern';
-// Ebenso fest eingebunden: sie steht direkt nach dem Passwort (Runde 3, H1).
-import ZweiFaktorSeite from '@/features/auth/ZweiFaktorSeite';
-import { WiederherstellungsCodes } from '@/features/auth/ZweiFaktorEinrichten';
+const PasswortAendern = lazy(() => vollstaendig(import('@/features/auth/PasswortAendern')));
+const ZweiFaktorTor = lazy(() => vollstaendig(import('@/features/auth/ZweiFaktorTor')));
 const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
 /*
   DIE ERINNERUNG AN GESICHERTE SCHEINE KOMMT NACH DEM START (K-6, 30.11.2026).
@@ -214,29 +216,32 @@ function AppInhalt() {
     );
   }
 
-  if (neueCodes) {
+  if (neueCodes || (!loading && zweiterFaktor !== 'keiner')) {
     return (
-      <div className="mx-auto max-w-xl space-y-6 p-4 sm:p-6">
-        <MarkenBand />
-        <h1 className="font-titel text-2xl font-normal text-ink-deep">Zwei-Faktor-Anmeldung eingerichtet</h1>
-        <WiederherstellungsCodes codes={neueCodes} onWeiter={() => setNeueCodes(null)} />
-      </div>
-    );
-  }
-
-  if (!loading && zweiterFaktor !== 'keiner') {
-    return (
-      <ZweiFaktorSeite
-        bedarf={zweiterFaktor}
-        onCodes={setNeueCodes}
-        onAbmelden={() => void signOut()}
-      />
+      <ErrorBoundary ohneMelden>
+        {/* Auch beim Warten ein Ausgang: der Knopf der Seite selbst kommt erst mit ihr. */}
+        <Suspense fallback={(
+          <div className="p-6">
+            <LoadingState label="Wird geladen …" />
+            <button type="button" className="link inline-flex min-h-touch items-center text-meta" onClick={() => void signOut()}>Abmelden</button>
+          </div>
+        )}>
+          <ZweiFaktorTor
+            bedarf={zweiterFaktor}
+            codes={neueCodes}
+            onCodes={setNeueCodes}
+            onCodesFertig={() => setNeueCodes(null)}
+            onAbmelden={() => void signOut()}
+          />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
   if (passwortFaellig) {
     return (
-      <div className="mx-auto max-w-xl space-y-6 p-4 sm:p-6">
+      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
+      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
         <MarkenBand />
         <header className="space-y-1">
           <h1 className="font-titel text-2xl font-normal text-ink-deep">Willkommen</h1>
@@ -246,20 +251,24 @@ function AppInhalt() {
               : 'Vergib zuerst ein Passwort. Danach geht es weiter.'}
           </p>
         </header>
-        <PasswortAendern
-          erstmalig
-          nachStartpasswort={passwortFaellig === 'start'}
-          benutzerkonto={istBenutzerkonto(user?.email)}
-          onFertig={() => setPasswortFaellig(false)}
-        />
+        <ErrorBoundary ohneMelden>
+          <Suspense fallback={<LoadingState label="Wird geladen …" />}>
+            <PasswortAendern
+              erstmalig
+              nachStartpasswort={passwortFaellig === 'start'}
+              benutzerkonto={istBenutzerkonto(user?.email)}
+              onFertig={() => { passwortRuecksetzungErledigt(); setPasswortFaellig(false); }}
+            />
+          </Suspense>
+        </ErrorBoundary>
         {/*
           EIN AUSGANG. Wer auf einem gemeinsamen Gerät mit dem falschen Konto
           hereinkommt — der Kollege hatte sich nicht abgemeldet, oder der Link
           war für jemand anderen —, stand hier fest: nur das Passwortformular,
           kein Weg hinaus (Prüflauf L3). Abmelden verlangt kein Passwort.
         */}
-        <p className="text-meta text-ink-muted">
-          Nicht dein Konto?{' '}
+        <div className="text-meta text-ink-muted">
+          <p>Nicht dein Konto?</p>
           <button
             type="button"
             className="link inline-flex min-h-touch items-center"
@@ -269,8 +278,8 @@ function AppInhalt() {
           >
             Abmelden
           </button>
-        </p>
-      </div>
+        </div>
+      </div></main></div>
     );
   }
 
@@ -429,6 +438,8 @@ function AppRoutes() {
           <RequireNav path="/my-schedule">
             <Unterreiter
               basis="/my-schedule"
+              // Die beiden Seiten sind seit V11 schon die Reiter des Bereichs „Planung“ — zweimal dieselbe Leiste hieße zwei Wege.
+              ohneLeiste
               elemente={{
                 mein: <MyScheduleView />,
                 team: <WochenplanView nurLesen />,
@@ -608,6 +619,7 @@ function AppRoutes() {
           <RequireNav path="/settings">
             <Unterreiter
               basis="/settings"
+              nachbarn={inDerselbenGruppe}
               elemente={{
                 uebersicht: <EinstellungenUebersicht />,
                 meldungen: <NotificationSettings />,
@@ -641,7 +653,7 @@ function AppRoutes() {
         path="/invoices/kontoauszug"
         element={
           <RequireNav path="/invoices">
-            <RequireRole roles={['Buchhaltung', 'Geschäftsführung', 'Administrator']}>
+            <RequireRole roles={KONTOAUSZUG_ROLLEN}>
               <KontoauszugView />
             </RequireRole>
           </RequireNav>

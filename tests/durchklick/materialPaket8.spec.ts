@@ -24,7 +24,7 @@ const bestand = async () => {
 test('Angefordert, beim Händler mitgenommen, zuletzt angefordert — der Bestand bleibt', async ({ page }) => {
   const vorher = await bestand();
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   await page.getByRole('combobox', { name: /Für welche Baustelle/ }).selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: `${ARTIKEL.name} in die Liste`, exact: true }).click();
   await page.getByRole('textbox', { name: `Menge ${ARTIKEL.einheit} für ${ARTIKEL.name} in der Liste` }).fill('4');
@@ -64,7 +64,7 @@ test('Am Schein steht das Abgeholte als Vorschlag — erst ein Tipp übernimmt e
   expect(error).toBeNull();
 
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Handwerksscheine', 'Scheine');
+  await menue(page, 'Handwerksscheine');
   await page.getByRole('link', { name: 'Neuer Schein' }).first().click();
   await page.getByLabel('Baustelle', { exact: true }).selectOption(BAUSTELLE.nummer);
   const weiter = page.getByRole('button', { name: 'Weiter: Material' });

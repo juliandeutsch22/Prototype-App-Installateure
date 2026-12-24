@@ -1180,6 +1180,21 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByRole('heading', { name: /Alle Angebote/ })).toHaveTextContent(/^3\s*Alle Angebote$/);
   });
 
+  /* V11, zweite Runde: „€ 0,00 brutto“ und „0 h kalkuliert“ lasen sich wie ein Ergebnis. */
+  it('ein leerer Entwurf sagt „noch ohne Positionen“; einer mit Betrag nennt ihn', async () => {
+    angebot('a', 'AN-2026-0010', 'Familie Huber', 'Entwurf', '2099-01-01');
+    Object.assign(angebote[angebote.length - 1], { subtotalNetto: 0, totalNetto: 0, totalVat: 0, totalBrutto: 0 });
+    angebot('b', 'AN-2026-0011', 'Gasthof Post', 'Entwurf', '2099-01-01');
+    zeichne();
+    const leer = (await screen.findByText('AN-2026-0010')).closest('li')!;
+    expect(leer).toHaveTextContent('noch ohne Positionen');
+    expect(leer.textContent).not.toMatch(/brutto|h kalkuliert/);
+    // Gegenprobe: was einen Betrag hat, zeigt ihn weiter.
+    const mitBetrag = screen.getByText('AN-2026-0011').closest('li')!;
+    expect(mitBetrag.textContent).toMatch(/€\s120,00 brutto/);
+    expect(mitBetrag).not.toHaveTextContent('noch ohne Positionen');
+  });
+
   /*
     RUNDE 6, G15: AN-0008 blieb nach dem Annehmen der neuen Fassung AN-0009
     „Versendet“ mit „Annehmen → Baustelle“.
@@ -1231,6 +1246,38 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByRole('button', { name: 'Erledigt' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  /*
+    V11: die Gruppen heißen nach dem, was zu tun ist. Ein abgelaufener ENTWURF
+    ist kein Fall zum Nachfassen — beim Kunden war er nie; er steht unter „In
+    Arbeit“ zuoberst. Vorher stand er zwischen den versendeten.
+  */
+  it('ein abgelaufener Entwurf steht zuoberst unter „In Arbeit“, nicht unter „Nachfassen“', async () => {
+    angebot('neu', 'AN-2026-0030', 'Frisch GmbH', 'Entwurf', '2099-01-01');
+    angebot('alt', 'AN-2026-0031', 'Liegen geblieben', 'Entwurf', '2020-01-01');
+    zeichne();
+    await screen.findByText('AN-2026-0030');
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['2 In Arbeit']);
+    expect(screen.getAllByRole('link').map((a) => a.querySelector('.zeile-nr')?.textContent)).toEqual(['AN-2026-0031', 'AN-2026-0030']);
+    expect(within(screen.getByText('AN-2026-0031').closest('li') as HTMLElement).getByText('Entwurf')).toBeInTheDocument();
+  });
+
+  it('nennt je Gruppe die Bruttosumme — aber nicht zu einer Suche oder wenn noch nicht alle offenen geladen sind', async () => {
+    angebot('v1', 'AN-2026-0021', 'Später KG', 'Versendet', '2099-06-01');
+    angebot('v2', 'AN-2026-0022', 'Bald OG', 'Versendet', '2099-01-01');
+    angebote[0].totalBrutto = 1200.4;
+    angebote[1].totalBrutto = 800.2;
+    const { zaehleOffeneQuotes } = await import('@/lib/db/quotes');
+    const erste = zeichne();
+    await screen.findByText('AN-2026-0021');
+    const kopf = () => (screen.getByRole('heading', { name: /Wartet auf Antwort/ }).closest('.abschnitt') as HTMLElement).textContent!.replace(/\u00a0/g, ' ');
+    expect(kopf()).toContain('zusammen € 2 001');
+    erste.unmount();
+    vi.mocked(zaehleOffeneQuotes).mockResolvedValueOnce(3);
+    zeichne();
+    await screen.findByText('AN-2026-0021');
+    expect(kopf()).not.toContain('€');
+  });
+
   it('stellt abgelaufene Bindefristen nach oben, dann versendete nach Frist, dann Entwürfe', async () => {
     angebot('e', 'AN-2026-0020', 'Entwurf GmbH', 'Entwurf', '2099-01-01');
     angebot('v2', 'AN-2026-0021', 'Später KG', 'Versendet', '2099-06-01');
@@ -1239,7 +1286,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     zeichne();
     await screen.findByText('AN-2026-0020');
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      '1 Bindefrist abgelaufen', '2 Versendet', '1 Entwurf',
+      '1 Nachfassen', '2 Wartet auf Antwort', '1 In Arbeit',
     ]);
     // Die Nummer steht seit dem Design-Entwurf (Punkt 3) grau hinter dem Namen: die Reihenfolge an ihr ablesen.
     expect(screen.getAllByRole('link').map((a) => a.querySelector('.zeile-nr')?.textContent)).toEqual([
@@ -1247,7 +1294,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     ]);
     // Die Zeile sagt es auch selbst — in „Alle“ steht keine Gruppe darüber.
     const zeile = screen.getByText('AN-2026-0023').closest('li') as HTMLElement;
-    expect(within(zeile).getByText('abgelaufen')).toBeInTheDocument();
+    expect(within(zeile).getByText(/^Seit \d+ Tagen abgelaufen$/)).toBeInTheDocument();
   });
 
   it('sucht über Nummer, Kunde und Ort', async () => {
@@ -1285,7 +1332,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByRole('button', { name: 'Alle' })).toHaveAttribute('aria-pressed', 'true');
     // Leer gesucht: zurück zu „Offen“, das alte steht nicht mehr da.
     await nutzer.clear(screen.getByLabelText('Suche'));
-    expect(screen.getByRole('button', { name: 'Offen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Offen/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('AN-2023-0042')).toBeNull();
   });
 
@@ -1564,6 +1611,8 @@ describe('Angebotszeile am Handy (E72)', () => {
     handy();
     try {
       versendetesAngebot();
+      // Gilt noch: ist die Frist vorbei, steht seit V11 „Neue Fassung“ in der Zeile (nächster Test).
+      angebote[angebote.length - 1].validUntil = '2099-01-01';
       const nutzer = userEvent.setup();
       zeichne();
       await screen.findByText(/AN-2026-0007/);
@@ -1573,6 +1622,23 @@ describe('Angebotszeile am Handy (E72)', () => {
       expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Neue Fassung', 'Als abgelehnt markieren']);
       await nutzer.click(screen.getByRole('menuitem', { name: 'Neue Fassung' }));
       expect(await screen.findByText('Neue Fassung von AN-2026-0007')).toBeInTheDocument();
+    } finally {
+      window.matchMedia = vorher;
+    }
+  });
+
+  it('versendet und abgelaufen (V11): „Neue Fassung“ in der Zeile, „Annehmen → Baustelle“ zuoberst im Menü', async () => {
+    handy();
+    try {
+      versendetesAngebot();
+      angebote[angebote.length - 1].validUntil = '2020-01-01';
+      const nutzer = userEvent.setup();
+      zeichne();
+      await screen.findByText(/AN-2026-0007/);
+      expect(screen.getByRole('button', { name: 'Neue Fassung' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Annehmen → Baustelle' })).toBeNull();
+      await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Annehmen → Baustelle', 'Als abgelehnt markieren']);
     } finally {
       window.matchMedia = vorher;
     }
@@ -1597,6 +1663,47 @@ describe('Angebotszeile am Handy (E72)', () => {
     } finally {
       window.matchMedia = vorher;
     }
+  });
+});
+
+/*
+  DREI SPALTEN AM SCHREIBTISCH (V11): In Arbeit, Wartet auf Antwort,
+  Nachfassen — auch eine leere bleibt stehen. „Erledigt“, „Alle“ und die
+  Suche zeigen die Liste wie bisher. Gegenprobe: ohne die Tafel stehen die
+  Gruppen untereinander und eine leere fehlt.
+*/
+describe('Angebote am Schreibtisch (V11)', () => {
+  const vorher = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => { window.matchMedia = vorher; });
+
+  it('die offenen in drei Spalten, die leere mit einem Satz; jede Handlung bleibt erreichbar', async () => {
+    versendetesAngebot();
+    angebote[angebote.length - 1].validUntil = '2099-01-01';
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText(/AN-2026-0007/);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['0 In Arbeit', '1 Wartet auf Antwort', '0 Nachfassen']);
+    expect(screen.getByText('Kein Entwurf.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annehmen → Baustelle' })).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Neue Fassung', 'Als abgelehnt markieren']);
+  });
+
+  it('bleibt gleich: „Alle“ ist eine Liste mit beiden Knöpfen; das Suchfeld behält beim Wechsel den Fokus', async () => {
+    versendetesAngebot();
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText(/AN-2026-0007/);
+    await nutzer.type(screen.getByLabelText('Suche'), 'AN');
+    expect(screen.getByLabelText('Suche')).toHaveFocus();
+    expect(screen.getByLabelText('Suche')).toHaveValue('AN');
+    await screen.findByText(/AN-2026-0007/);
+    expect(document.querySelector('.angebote-tafel')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Neue Fassung' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annehmen → Baustelle' })).toBeInTheDocument();
   });
 });
 
@@ -1690,7 +1797,7 @@ describe('Nachtrag an eine Baustelle (A3)', () => {
   mit abgelaufener Bindefrist fiel still heraus.
 */
 describe('Offene Angebote über alle (A6)', () => {
-  it('ein altes versendetes Angebot außerhalb der jüngsten steht unter „Bindefrist abgelaufen“ — mit der Zahl aus derselben Abfrage', async () => {
+  it('ein altes versendetes Angebot außerhalb der jüngsten steht unter „Nachfassen“ — mit der Zahl aus derselben Abfrage', async () => {
     aeltereOffene.push({
       id: 'jaenner', companyId: 'perl', quoteNumber: 'AN-2026-0020', customerName: 'Familie Jänner',
       quoteDate: '2026-01-10', validUntil: '2026-02-10', status: 'Versendet', positions: [],
@@ -1701,8 +1808,8 @@ describe('Offene Angebote über alle (A6)', () => {
       vi.mocked(listRecentQuotes).mockClear();
       zeichne();
       expect(await screen.findByText('Familie Jänner')).toBeInTheDocument();
-      expect(screen.getByText('Bindefrist abgelaufen')).toBeInTheDocument();
-      expect(screen.getByText(/1 offenes Angebot/)).toBeInTheDocument();
+      expect(screen.getByText('Nachfassen')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Offen/ })).toHaveTextContent(/1$/);
       expect(listOffeneQuotes).toHaveBeenCalled();
       expect(listRecentQuotes).not.toHaveBeenCalled();
     } finally {

@@ -96,13 +96,10 @@
   .plankopf-titel > h1 { min-width: 0; overflow-wrap: anywhere; }
   /* Die kleine Skizze neben dem Titel: nur am Handy, wo das Schriftfeld ohne Endfeld bricht. */
   /*
-    DAS SCHRIFTFELD IN GANZEN ZELLEN (E33). Jedes Feld ist zehn Zellen breit
-    (am Tablet sechs, am Handy sieben), jede Zeile darin eine Zelle hoch;
-    so liegt jede Feldlinie auf einer Rasterlinie. Die Linien über und
-    zwischen den Feldern sind gezeichnet (`::before`), damit sie die Höhe
-    nicht um einen Pixel verlängern; die Kontur unten liegt außen an der
-    Kante, also auf der Linie darunter. Dort hängt das Lineal, ohne Platz zu
-    nehmen.
+    DAS SCHRIFTFELD IN GLEICHEN FELDERN (V11). Jede Zeile ist eine Zelle
+    hoch (E33); die Felder teilen sich die Breite zu gleichen Teilen. Mit
+    fester Breite blieb am Schreibtisch rechts ein leeres Stück, und am
+    Tablet stand das vierte Feld allein in einer zweiten Reihe.
   */
   /* Rechts schließt eine Linie das Feld (E76): oben und unten liefen die Linien bis zur Kante und endeten dort im Raster. */
   /*
@@ -113,7 +110,7 @@
   */
   .schriftfeld { position: relative; display: flex; margin-top: 1.5rem; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: none; }
   .schriftfeld .lage-zeile { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 0 -1px; padding: 0; }
-  .schriftfeld .lage-punkt { position: relative; flex: 0 0 240px; min-width: 0; border-left: 1px solid var(--border); }
+  .schriftfeld .lage-punkt { position: relative; flex: 1 1 0; min-width: 0; border-left: 1px solid var(--border); }
   .schriftfeld .lage-punkt::before, .schriftfeld-skizze::before { content: none; }
   /*
     DIE OBERE LINIE GEHT DURCH (Auftrag 02.11.2026). Die Felder haben feste
@@ -159,18 +156,16 @@
   .plankopf .lineal { display: none; }
   .lineal { height: 6px; margin-bottom: -6px; background-image: linear-gradient(90deg, var(--border-strong) 1px, transparent 1px), linear-gradient(90deg, var(--border-strong) 1px, transparent 1px); background-size: 24px 6px, 6px 3px; background-repeat: repeat-x, repeat-x; background-position: 0 0, 0 0; }
   /*
-    AM TABLET SIEBEN ZELLEN JE FELD wie am Handy, mit 12 px Polster, die
-    Skizze vier (Auftrag 02.11.2026). Mit sechs Zellen und 24 px Polster
-    blieben 96 px für den Text: „November 2026“ und „€ 1 234,56“ liefen über
-    die Feldlinie, „Tage ohne Buchung“ wurde abgeschnitten. Drei Felder und
-    die Skizze passen in eine Reihe; ein viertes bricht um wie am Handy.
+    AM TABLET HÖCHSTENS DREI FELDER JE REIHE, mit 12 px Polster: „November
+    2026“ und „€ 1 234,56“ liefen sonst über die Feldlinie. Vier stehen zwei
+    und zwei, fünf und sechs in Dreierreihen; die zweite Reihe trennt eine Linie.
   */
   @media (min-width: 760px) and (max-width: 1199px) {
-    .schriftfeld .lage-punkt { flex-basis: 168px; }
+    .schriftfeld .lage-punkt { flex-basis: 33%; box-shadow: 0 -1px 0 var(--border); }
+    .schriftfeld .lage-zeile[data-felder='4'] > .lage-punkt { flex-basis: 50%; }
     .schriftfeld .lage-eintrag { padding: 0.75rem; }
     /* Die Dachzeile in 12 px (E97, vorher 10,5) braucht hier weniger Sperrung: mit 0,1 em fehlten „Bezahlt im November“ 11 px. */
     .schriftfeld .lage-name { letter-spacing: 0.04em; }
-    .schriftfeld-skizze { flex-basis: 96px; }
   }
   /*
     AM HANDY EINE RUHIGE LISTE STATT DES SCHRIFTFELDS (D1, E86; Auftrag
@@ -208,11 +203,7 @@
     .schriftfeld-blatt { margin-top: 0; }
     .schriftfeld-blatt .lage-zeile { border: 0; }
     .plankopf-zusatz { font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text-muted); }
-    /* Was den Kopf nur beschreibt, steht am Handy in der Hilfe (D1, E86). */
-    .seitenkopf-meta-beschreibung { display: none; }
   }
-  /* Der Hilfeknopf, der am Handy nur die Beschreibung trägt, ist ab dem Tablet überflüssig: dort steht sie unter dem Titel. */
-  @media (min-width: 760px) { .seitenkopf-hilfe.seitenkopf-hilfe-handy { display: none; } }
 
   /* Der kleine Plankopf eines Seitenfensters: Titel 20 px, Stempel daneben, ohne Skizze und Lineal. */
   .fenster-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; font-size: 1.25rem; line-height: 1.5rem; font-weight: 500; }
@@ -232,13 +223,11 @@
   .masslinie-schmal .masslinie-strecke { top: 0.8125rem; }
   .masslinie-ueber { position: absolute; top: 1.3125rem; height: 3px; background: var(--danger); }
   .masslinie-schmal .masslinie-ueber { top: 0.8125rem; }
-  /* Die Endmarke: ein senkrechter Strich und ein Schrägstrich unter 45°. */
-  .masslinie-marke { position: absolute; top: 1rem; width: 1px; height: 13px; background: var(--accent-deep); }
-  .masslinie-marke::after { content: ''; position: absolute; left: 0; top: 2px; width: 1px; height: 9px; background: var(--accent-deep); transform: rotate(45deg); }
-  .masslinie-schmal .masslinie-marke { top: 0.4375rem; }
+  /* Die Endmarke: ein kurzer Strich. Der Schrägstrich darüber ist mit V11 weg — er machte aus jeder Zeile eine Zeichnung. */
+  .masslinie-marke { position: absolute; top: 1.125rem; width: 1px; height: 9px; background: var(--accent-deep); }
+  .masslinie-schmal .masslinie-marke { top: 0.625rem; }
   .masslinie-marke-ende { margin-left: -1px; }
   .masslinie-marke-rot { background: var(--danger); }
-  .masslinie-marke-rot::after { background: var(--danger); }
   .masslinie-soll { position: absolute; top: 0; padding-right: 0.4375rem; font-size: var(--groesse-klein); line-height: 0.875rem; color: var(--text-muted); white-space: nowrap; transform: translateX(-100%); }
   .masslinie-achtung .masslinie-soll { color: var(--warning); }
   .masslinie-plus { position: absolute; top: 0; right: 0; font-size: var(--groesse-klein); line-height: 0.875rem; color: var(--danger); white-space: nowrap; }
@@ -314,7 +303,7 @@
   */
   .lot-zeichen { position: relative; display: inline-block; flex: none; width: 10px; height: 2.125rem; }
   .lot-zeichen::before { content: ''; position: absolute; left: 4.5px; top: 0; width: 1px; height: 1.25rem; background: currentColor; }
-  .lot-zeichen::after { content: ''; position: absolute; left: 2px; top: 1.25rem; width: 6px; height: 10px; background: currentColor; clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .lot-zeichen::after { content: ''; position: absolute; left: 2px; top: 1.25rem; width: 6px; height: 10px; background: currentColor; -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   /* Beim Laden pendelt das Lot zweimal aus; bei reduzierter Bewegung steht es still. */
   .lot-pendel { color: var(--accent-deep); transform-origin: 50% 0; animation: lot-pendeln 600ms ease-in-out 2; }
   @keyframes lot-pendeln { 0% { transform: rotate(0deg); } 25% { transform: rotate(12deg); } 75% { transform: rotate(-8deg); } 100% { transform: rotate(0deg); } }
@@ -369,7 +358,7 @@
   .unten-lot { display: none; }
   .unten-gleiter .unten-lot, .unten-punkt-aktiv .unten-lot { display: block; position: absolute; top: 0; left: 50%; width: 6px; height: 0.6875rem; margin-left: -3px; color: var(--accent-deep); }
   .unten-gleiter .unten-lot::before, .unten-punkt-aktiv .unten-lot::before { content: ''; position: absolute; left: 2.5px; top: 0; width: 1px; height: 0.25rem; background: currentColor; }
-  .unten-gleiter .unten-lot::after, .unten-punkt-aktiv .unten-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 0.4375rem; background: currentColor; clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .unten-gleiter .unten-lot::after, .unten-punkt-aktiv .unten-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 9px; background: currentColor; -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
 
   /* ── B5 Gruppenkopf mit Achskreis ─────────────────────────────────────── */
   /*

@@ -119,8 +119,11 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Zählliste“ für das Zählen vieler, „Bestand berichtigen“ für einen Artikel',
     trifft: muster(/Inventur(?!protokoll)/),
     heute: {
+      // V11: der Reiter steht seither in der Navigation statt im Lager selbst.
+      'src/app/navigation.ts': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/MaterialCatalog.tsx': 3,
+      // Seit V11 auch als Titel: der folgt dem Reiter.
       'src/features/orders/StockView.tsx': 5,
       'src/features/orders/ZaehllisteView.tsx': 4,
       'src/features/recht/auskunftDatei.ts': 1,
@@ -230,10 +233,8 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/orders/LagerorteFenster.tsx': 2,
       'src/features/orders/StockView.tsx': 3,
       'src/features/papierkorb/PapierkorbView.tsx': 1,
-      'src/features/projects/AdminProjectsView.tsx': 3,
       'src/features/projects/BaustellenScheine.tsx': 1,
       'src/features/quotes/AngebotView.tsx': 2,
-      'src/features/quotes/QuotesView.tsx': 1,
       'src/features/settings/EinstellungenUebersicht.tsx': 8,
       'src/features/settings/FahrzeugeView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 1,
@@ -329,9 +330,7 @@ const AN_DEN_KUNDEN = [
 const anKunden = (datei: string) => AN_DEN_KUNDEN.some((p) => datei.startsWith(p));
 
 /** „Sie“ in der Bedienoberfläche, das mit seiner Seite berichtigt wird. */
-const SIE_HEUTE: Record<string, number> = {
-  'src/features/orders/ZaehllisteView.tsx': 1,
-};
+const SIE_HEUTE: Record<string, number> = {};
 const SIE_BLEIBT: Bleibt = {
   'src/features/orders/einkauf.ts': [1, 'die Mail an den Großhändler — wie jede Mail mit „Sie“'],
   'src/features/recht/auskunftDatei.ts': [3, '„Ihr Name an …“ meint die Person, deren Daten gelöscht werden, nicht den Leser'],

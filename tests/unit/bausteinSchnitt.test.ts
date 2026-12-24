@@ -84,6 +84,25 @@ describe('Der Schnitt in Bausteine', () => {
     }
   });
 
+  // Gegenprobe: ohne die Regel holte jede Ansicht den Seitenkopf als eigene Datei (2,2 KB mehr je Ansicht).
+  it('der Seitenkopf bleibt beim Start; Passwort und zweiter Faktor kommen erst bei Bedarf (V11)', () => {
+    for (const d of ['components/PageHeader.tsx', 'components/useEinziehen.ts', 'lib/wortfugen.ts']) {
+      expect(bausteinSchnitt(join(W, 'src', d), meta), d).toBe('gemeinsam');
+    }
+    const app = readFileSync(join(W, 'src/app/App.tsx'), 'utf8');
+    expect(app).not.toMatch(/^import .*(ZweiFaktor|PasswortAendern)/m);
+    // Die Codes sieht man genau einmal: sie stehen im selben Baustein wie das Einrichten davor.
+    expect(readFileSync(join(W, 'src/features/auth/ZweiFaktorTor.tsx'), 'utf8')).toMatch(/^import \{ WiederherstellungsCodes \} from/m);
+  });
+
+  it('Kleinteile fast jeder Ansicht liegen in einer Datei, nicht in einem Dutzend (V11)', () => {
+    for (const d of ['components/Card.tsx', 'components/ListRow.tsx', 'components/IconButton.tsx', 'lib/betrag.ts', 'lib/db/pg/suche.ts']) {
+      expect(bausteinSchnitt(join(W, 'src', d), meta), d).toBe('kleinteile');
+    }
+    // Was ähnlich heißt, aber zu einer Ansicht gehört, bleibt bei ihr.
+    expect(bausteinSchnitt(join(W, 'src/features/worksheets/betrag.ts'), meta)).toBeUndefined();
+  });
+
   it('was nur Ansichten brauchen, teilt Rollup nach den Ansichten', () => {
     expect(bausteinSchnitt(ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(NUR_ANSICHT, meta)).toBeUndefined();

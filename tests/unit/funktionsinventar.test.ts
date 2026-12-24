@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error — reines ESM-Skript ohne Typen
-import { inventar, entdoppelt, fehlendJeDatei } from '../../scripts/funktionsinventar.mjs';
+import { inventar as rohesInventar, entdoppelt, fehlendJeDatei, ohneZahlImTitel } from '../../scripts/funktionsinventar.mjs';
 
 /*
   KEINE FUNKTION GEHT VERLOREN (V10, 13.11.2026).
@@ -18,8 +18,11 @@ import { inventar, entdoppelt, fehlendJeDatei } from '../../scripts/funktionsinv
 type Eintrag = { datei: string; art: string; text: string; ziel?: string };
 type Entfernt = Eintrag & { grund: string };
 
-const VORHER: Eintrag[] = JSON.parse(readFileSync('docs/ui-umbau/v10-funktionsinventar-vorher.json', 'utf8'));
-const ENTFERNT: Entfernt[] = JSON.parse(readFileSync('docs/ui-umbau/v10-entfernt.json', 'utf8'));
+// Die Zahl neben dem Titel ist seit V11 ein eigenes Feld der Karte — verglichen wird der Titel, auf beiden Seiten gleich.
+const inventar = (): Eintrag[] => ohneZahlImTitel(rohesInventar());
+
+const VORHER: Eintrag[] = ohneZahlImTitel(JSON.parse(readFileSync('docs/ui-umbau/v10-funktionsinventar-vorher.json', 'utf8')));
+const ENTFERNT: Entfernt[] = ohneZahlImTitel(JSON.parse(readFileSync('docs/ui-umbau/v10-entfernt.json', 'utf8')));
 
 /** Ohne Datei: eine Bedienstelle darf beim Umbau in einen anderen Baustein wandern. */
 const kern = (e: Eintrag) => `${e.art}\u0000${e.text}\u0000${e.ziel ?? ''}`;
@@ -40,6 +43,16 @@ describe('Funktionsinventar V10', () => {
 
   it('jede Entfernung nennt ihren Grund', () => {
     expect(ENTFERNT.filter((e) => !e.grund || e.grund.trim().length < 15)).toEqual([]);
+  });
+
+  it('Gegenprobe: ohne die Zahl bleibt der Titel verschieden — eine fehlende Karte fällt weiter auf', () => {
+    const karte = (text: string): Eintrag => ({ datei: 'x', art: 'blatt', text });
+    expect(ohneZahlImTitel([karte('Mahnlauf ({…})'), karte('Tops{…}'), karte('Katalog|Katalog ({…})')]).map((e: Eintrag) => e.text)).toEqual(['Mahnlauf', 'Tops', 'Katalog']);
+    // Ein Titel mit Namen darin bleibt, wie er ist; ein Knopf auch.
+    expect(ohneZahlImTitel([karte('Rechnung {…}')])[0].text).toBe('Rechnung {…}');
+    expect(ohneZahlImTitel([{ datei: 'x', art: 'knopf', text: 'Buchen ({…})' }])[0].text).toBe('Buchen ({…})');
+    expect(jetzt.has(kern(karte('Zu mahnen')))).toBe(true);
+    expect(jetzt.has(kern(karte('Diese Karte gibt es nicht')))).toBe(false);
   });
 
   it('Gegenprobe: eine fehlende Bedienstelle fiele auf', () => {
@@ -66,7 +79,7 @@ describe('Funktionsinventar V10', () => {
   gewanderten Einträgen die neue Datei — geändert ist nur das Feld `datei`.
 */
 type EntferntSeit = Entfernt & { seit?: string };
-const VORHER_ROH: Eintrag[] = JSON.parse(readFileSync('docs/ui-umbau/funktionsinventar-vorher.json', 'utf8'));
+const VORHER_ROH: Eintrag[] = ohneZahlImTitel(JSON.parse(readFileSync('docs/ui-umbau/funktionsinventar-vorher.json', 'utf8')));
 const SEIT = '2026-11-29';
 const JE_DATEI_BEGRUENDET = (ENTFERNT as EntferntSeit[]).filter((e) => e.seit === SEIT);
 
@@ -115,7 +128,9 @@ describe('Funktionsinventar je Datei (Regel 3)', () => {
       const k = `${e.datei}|${e.art}|${e.text}|${e.ziel ?? ''}`;
       zaehler.set(k, [...(zaehler.get(k) ?? []), e]);
     }
-    const paar = [...zaehler.values()].find((xs) => xs.length === 2 && xs[0].art === 'knopf')!;
+    // Ein Paar, das es schon vorher gab: fehlt einer von zweien, die erst jetzt doppelt sind, vermisst ihn zu Recht niemand.
+    const gab = (e: Eintrag) => VORHER_ROH.filter((v) => v.datei === e.datei && v.art === e.art && v.text === e.text && (v.ziel ?? '') === (e.ziel ?? '')).length;
+    const paar = [...zaehler.values()].find((xs) => xs.length === 2 && xs[0].art === 'knopf' && gab(xs[0]) === 2)!;
     expect(paar).toBeDefined();
     const ohneEinen = jetzt.filter((e) => e !== paar[1]);
     expect(fehlendJeDatei(VORHER_ROH, ohneEinen, JE_DATEI_BEGRUENDET)).toHaveLength(basis + 1);

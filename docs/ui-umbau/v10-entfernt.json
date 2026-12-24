@@ -1154,5 +1154,160 @@
     "ziel": "ConfirmDialog",
     "seit": "2026-11-29",
     "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "knopf",
+    "text": "Abmelden",
+    "seit": "2026-11-29",
+    "grund": "E101 (24.12.2026): der Knopf stand zweimal, im Fuß der Leiste und im Profil. Die Person unten in der Leiste öffnet seither auf jeder Breite dasselbe Profil; dort steht er weiter."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "knopf",
+    "text": "Problem melden",
+    "seit": "2026-11-29",
+    "grund": "E101 (24.12.2026): der Knopf stand zweimal, im Fuß der Leiste und im Profil. Die Person unten in der Leiste öffnet seither auf jeder Breite dasselbe Profil; dort steht er weiter."
+  },
+  {
+    "datei": "src/features/dashboard/DashboardView.tsx",
+    "art": "seite",
+    "text": "Dein Tag{…}|Heute im Überblick",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Startseite heißt wie ihr Bereich, „Heute“; beim Monteur weiter „Dein Tag“."
+  },
+  {
+    "datei": "src/features/dashboard/DashboardView.tsx",
+    "art": "name",
+    "text": "Dein Tagesüberblick",
+    "ziel": "aside",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Spalte trägt jetzt auch den Stand. Ist der Tagesüberblick ausgeblendet, heißt sie „Dein Stand“, sonst wie bisher."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "knopf",
+    "text": "{…} · {…} brutto · {…}",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): der Knopf ist da und öffnet dieselbe Rechnung; der Zahlstand steht jetzt mit seinem Zeichen daneben statt im Text."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Angebot gültig bis",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Brutto",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Netto",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "blatt",
+    "text": "Betriebe ({…}{…})",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): das Blatt ist da; die Zahl steht im Kreis der Achse statt in Klammern."
+  },
+  {
+    "datei": "src/features/orders/AdminOrdersView.tsx",
+    "art": "blatt",
+    "text": "Retouren|Erledigt|Offene Bestellungen",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): das Blatt ist da; sein Titel wiederholte den Reiter darüber und steht nur noch bei den Retouren, sonst als Überschrift für die Vorlesehilfe."
+  },
+  {
+    "datei": "src/features/settings/EinstellungenUebersicht.tsx",
+    "art": "blatt",
+    "text": "Treffer|Alle Einstellungen",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Einstellungen stehen in vier benannten Gruppen statt in einer Liste; bei der Suche heißt das Blatt weiter „Treffer“."
+  },
+  {
+    "datei": "src/features/assignments/Einsatzaktionen.tsx",
+    "art": "verweis",
+    "text": "Andere Zeit",
+    "ziel": "/time",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): der Verweis war nie zu sehen – die einzige Stelle übergab andereZeit={false}. Der Weg zu anderen Zeiten ist „Zeit erfassen“."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "verweis",
+    "text": "Kontakt",
+    "ziel": "#kunde-kontext",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): der Sprung zu den Kontaktdaten steht am Handy im ⋯ („Kontaktdaten“); an seiner Stelle stehen Anrufen, Mail und Route."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "beschriftung",
+    "text": "Offen",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): die Kennzahl heißt „Offen gesamt“ und zählt dasselbe wie Reiter und Liste; was noch nicht fällig ist, steht als Zusatz darunter."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "beschriftung",
+    "text": "Offen",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): dieselbe Kennzahl nach einem Ladefehler („nicht geladen“) — auch sie heißt „Offen gesamt“."
+  },
+  {
+    "datei": "src/features/invoices/Mahnen.tsx",
+    "art": "blatt",
+    "text": "Mahnlauf",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): umbenannt in „Zu mahnen“ — dieselbe Karte, dieselben Rechnungen."
+  },
+  {
+    "datei": "src/features/invoices/InvoicesView.tsx",
+    "art": "blatt",
+    "text": "Nicht verrechnete Leistung",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): umbenannt in „Zu verrechnen“ — dieselbe Karte, dieselben Baustellen."
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftenView.tsx",
+    "art": "blatt",
+    "text": "Aktive Liegenschaften|Alle Liegenschaften",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): heißt „Liegenschaften“; welche gezeigt werden, sagt der Umschalter „Aktiv/Alle“ direkt darunter."
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "knopf",
+    "text": "Bearbeiten",
+    "seit": "2026-11-29",
+    "grund": "V11, zweite Runde (24.12.2026): der Knopf ist da, als ruhiger zweiter neben dem nächsten Schritt (`AktenKopf`, `zweit`), am Handy im ⋯."
+  },
+  {
+    "datei": "src/features/orders/StockView.tsx",
+    "art": "seite",
+    "text": "Lager",
+    "seit": "2026-11-29",
+    "grund": "V11, dritte Runde (24.12.2026): der Titel folgt dem Reiter — „Lager“, „Katalog“ oder „Inventur“; die Seite ist dieselbe."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "knopf",
+    "text": "Neue Zählliste",
+    "seit": "2026-11-29",
+    "grund": "V11, dritte Runde (24.12.2026): der Knopf ist da, als Hauptaktion im Seitenkopf der Inventur (`StockView.tsx`)."
   }
 ]

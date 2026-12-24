@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Wert } from './Wert';
 import RollZahl from './RollZahl';
@@ -76,9 +76,16 @@ function istNullWert(value: ReactNode): boolean {
   return /\d/.test(value) && !/[1-9]/.test(value);
 }
 
+/** Wie viele Felder dastehen — auch die in einem Fragment: Baustellen zählten sonst drei statt vier, und die vierte stand allein. */
+function felder(kinder: ReactNode): number {
+  return Children.toArray(kinder).reduce<number>((n, k) =>
+    n + (isValidElement<{ children?: ReactNode }>(k) && k.type === Fragment ? felder(k.props.children) : 1), 0);
+}
+
 export function MetricRow({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <ul className="lage-zeile" aria-label={label}>
+    // Die Zahl der Felder bestimmt am Tablet die Ordnung: vier als zwei mal zwei, nie drei und eins.
+    <ul className="lage-zeile" aria-label={label} data-felder={felder(children)}>
       {children}
     </ul>
   );

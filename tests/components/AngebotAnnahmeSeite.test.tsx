@@ -94,18 +94,37 @@ describe('Die Seite des Annahme-Links', () => {
     expect(screen.getByText('Das Angebot wird geladen …')).toBeInTheDocument();
     expect(anfrage).toHaveBeenCalledWith({ aktion: 'abruf', schluessel: SCHLUESSEL });
     fertig(OFFEN);
-    expect(await screen.findByText('Positionen (2)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Positionen (2)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Angebot' })).toBeInTheDocument();
-    // Von wem: der Betrieb im Briefkopf und in der Ortszeile.
+    // Von wem: der Betrieb im Briefkopf und unter „Von“.
     expect(screen.getAllByText('Perl Installationen GmbH').length).toBeGreaterThan(0);
     expect(screen.getByText('AN-2026-0042')).toBeInTheDocument();
-    const positionen = screen.getByText('Positionen (2)').closest('section')!;
+    const positionen = screen.getByRole('heading', { name: 'Positionen (2)' }).closest('section')!;
     expect(within(positionen).getByText('Gastherme')).toBeInTheDocument();
     expect(within(positionen).getByText('Brutto').nextSibling).toHaveTextContent(/3.240,00/);
     expect(screen.getByText('Therme im Keller.')).toBeInTheDocument();
     expect(screen.getByText('Gartenweg 3, 2340 Mödling')).toBeInTheDocument();
     expect(screen.getByText('f'.repeat(64))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeInTheDocument();
+  });
+
+  /*
+    V11 (24.12.2026): Summe und nächster Schritt in einem Blatt zuoberst.
+    Gegenprobe: davor lagen Summe und „Zur Annahme ↓“ im Seitenkopf, „Als PDF“
+    schwebte am Handy über dem Angebot — das Blatt gab es nicht.
+  */
+  it('zeigt Summe, Gültigkeit und nächsten Schritt im ersten Blatt — gefüllt ist nur „Zahlungspflichtig annehmen“', async () => {
+    anfrage.mockResolvedValueOnce(OFFEN);
+    zeige();
+    const weg = await screen.findByRole('button', { name: 'Zur Annahme ↓' });
+    const blatt = weg.closest('section')!;
+    expect(blatt).toBe(document.querySelector('main section'));
+    expect(within(blatt).getByText('Brutto').nextSibling).toHaveTextContent(/3.240,00/);
+    expect(within(blatt).getByText('Netto').nextSibling).toHaveTextContent(/2.700,00/);
+    expect(within(blatt).getByText('Angebot gültig bis')).toBeInTheDocument();
+    expect(within(blatt).getByRole('button', { name: 'Als PDF' })).toBeInTheDocument();
+    const gefuellt = screen.getAllByRole('button').filter((b) => /(^|\s)bg-(petrol|brand|accent-deep)(\s|$)/.test(b.className)).map((b) => b.textContent);
+    expect(gefuellt).toEqual(['Zahlungspflichtig annehmen']);
   });
 
   it('nimmt erst mit Name, Bestätigung und Unterschrift an — dann die Bestätigung mit Datum', async () => {
@@ -215,7 +234,7 @@ describe('Die Seite des Annahme-Links', () => {
     zeige();
     const knopf = await screen.findByRole('button', { name: 'Zahlungspflichtig annehmen' });
     const vorher = (el: Element) => !!(el.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(vorher(screen.getByText('Positionen (2)'))).toBe(true);
+    expect(vorher(screen.getByRole('heading', { name: 'Positionen (2)' }))).toBe(true);
     expect(vorher(screen.getByText('Angaben'))).toBe(true);
     expect(vorher(screen.getByText('Therme im Keller.'))).toBe(true);
     const zusammen = screen.getByRole('group', { name: 'Zusammenfassung' });

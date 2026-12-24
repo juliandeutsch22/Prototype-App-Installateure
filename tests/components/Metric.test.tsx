@@ -37,6 +37,23 @@ describe('Die Stand-Zeile', () => {
     expect(container.querySelector('.kennzahl, .kennzahlen, .kennzahl-wert')).toBeNull();
   });
 
+  // Gegenprobe: ein Fragment zählte als ein Feld — Baustellen standen am Tablet 3 + 1 statt 2 × 2.
+  it('zählt auch die Felder in einem Fragment', () => {
+    render(
+      <MetricRow>
+        <Metric label="Aktiv" value={2} />
+        <>
+          <Metric label="Über Budget" value={0} />
+          <Metric label="Ab 90 %" value={0} />
+        </>
+        {false}
+        <Metric label="Ende überschritten" value={0} />
+      </MetricRow>,
+      { wrapper: MemoryRouter },
+    );
+    expect(screen.getByRole('list')).toHaveAttribute('data-felder', '4');
+  });
+
   it('liest sich als ein Satz: Beschriftung, Wert, Zusatz', () => {
     render(
       <MemoryRouter>

@@ -330,7 +330,7 @@ export default function FirmendatenView() {
               eintragen, dann stimmt jeder Beleg.
             </p>
             {/* Frei stehend, nicht in einer Zeile: normale Größe, 48 px (E72, R3). */}
-            <Button variant="secondary" onClick={hinweisAusblenden}>
+            <Button variant="secondary" className="mt-3" onClick={hinweisAusblenden}>
               Hinweis ausblenden
             </Button>
           </div>

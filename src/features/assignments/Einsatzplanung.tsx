@@ -29,7 +29,7 @@ import { MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import TerminFenster from '@/features/termine/TerminFenster';
 import { montagDer, wocheAb, wocheVerschoben } from './wochenplan';
-import { kwSchluessel, monatsTage, monatsTitel, montagAusKw, wochenTitel } from './planungKopf';
+import { kwSchluessel, monatOrt, monatsTage, monatsTitel, montagAusKw, wochenOrt, wochenTitel } from './planungKopf';
 import MonatsAnsicht from './MonatsAnsicht';
 import EinsatzFenster, { type FensterStart } from './EinsatzFenster';
 import KalenderAboKarte from './KalenderAboKarte';
@@ -405,6 +405,7 @@ export default function Einsatzplanung() {
     // `einsatzplanung` gibt der Seite die volle Inhaltsbreite (lot-planung.css).
     <div className="einsatzplanung" lang="de-AT">
       <PlanungsSeitenkopf
+        ort={ansicht === 'monat' ? monatOrt(tage) : wochenOrt(montag)}
         hilfe={
           <>
             <p>
@@ -488,7 +489,7 @@ export default function Einsatzplanung() {
       <div className="planung-steuerung">
         {/*
           EINE ZEILE, AUCH AUF 390 px: Pfeile ohne Rahmen, dazwischen groß
-          „Diese Woche“ und klein die KW (E74, 10.11.2026). Zurück zu heute ist
+          „Diese Woche“ (E74, 10.11.2026). Zurück zu heute ist
           der kleine Petrol-Kreis mit dem Kalender — für sich am rechten Rand,
           nicht als dritter Pfeil: das Wort „Diese Woche“ als gerahmter Knopf
           drückte am Telefon Titel und Pfeile zusammen und brach in zwei Zeilen.
@@ -501,14 +502,15 @@ export default function Einsatzplanung() {
           </IconButton>
           <div className="planung-titelblock">
             <h2 className="planung-titel">{kopf.titel}</h2>
-            <p className="planung-kw">{kopf.klein}</p>
+            {/* Die Woche steht mit KW und Datum in der Ortszeile (V11); beim Monat bleibt klein das Jahr. */}
+            {ansicht === 'monat' && <p className="planung-kw">{kopf.klein}</p>}
           </div>
           <IconButton label={`${einheit} vor`} onClick={() => blaettern(1)}>
             <Icon name="weiter" size={22} />
           </IconButton>
           {!jetzt && (
             <IconButton
-              rund
+              rund="kontur"
               className="planung-heute"
               label={ansicht === 'monat' ? 'Zurück zu diesem Monat' : 'Zurück zu dieser Woche'}
               onClick={() => {

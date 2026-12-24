@@ -9,9 +9,11 @@ import { anmelden, keineFehlermeldung } from './helfer';
  * einem Overlay … lädt sehr langsam, beim Tabwechsel wird nachgeladen.“
  *
  * Gemessen im echten Browser:
- * - Baustellen: am Tablet und Handy stehen Zustand und Budget UNTER dem
- *   Text (vorher daneben, der Name brach in drei Zeilen), am Schreibtisch
- *   rechts daneben; Adresse/Telefon und Leitung/Team in getrennten Zeilen;
+ * - Baustellen (Ordnung seit V11, zweite Runde): am Tablet und Handy der
+ *   Name bis an das „⋯“, darunter die Stunden am rechten Rand neben der
+ *   Beschreibung und zuletzt die Zustände; am Schreibtisch alles rechts
+ *   daneben. Am Handy EINE Zeile unter dem Namen, ab dem Tablet zwei
+ *   (Bezeichnung/Adresse/Telefon, Leitung/Team);
  *   nirgends seitlich zu rollen; ein Tipp auf das Budget öffnet die Akte (seit 14.11.2026 Zahl statt Maßlinie).
  * - Nachkalkulation: die Zeile nennt nur, wie viele Artikel ohne
  *   Einkaufspreis sind; das Seitenfenster schlüsselt auf; der Wechsel
@@ -53,24 +55,29 @@ async function zeileMessen(page: Page) {
   return page.evaluate((nr) => {
     const zeile = [...document.querySelectorAll<HTMLElement>('li.zeile')].find((li) => li.textContent?.includes(nr))!;
     const r = (el: Element | null) => el?.getBoundingClientRect() ?? null;
-    const text = r(zeile.querySelector('.zeile-text'))!;
+    // Unter 1.200 px haben `.zeile-text` und `.zeile-stand` keinen eigenen Kasten (`display: contents`).
+    const titel = r(zeile.querySelector('.zeile-titel'))!;
     const meta = r(zeile.querySelector('.zeile-meta'))!;
-    const stand = r(zeile.querySelector('.zeile-stand'))!;
+    const stunden = r(zeile.querySelector('.baustelle-stunden'))!;
+    const zustand = r(zeile.querySelector('.zeile-zustand'))!;
     const aktionen = r(zeile.querySelector('.zeile-aktionen'))!;
     const zeilen = [...zeile.querySelectorAll('.baustelle-zeile')].map((z) => z.getBoundingClientRect());
     return {
       // Wie weit der Text vor dem „⋯“ aufhört: nur der Spaltenabstand, wenn nichts dazwischen steht.
-      luckeVorAktionen: aktionen.left - text.right,
-      standUnterText: stand.top >= meta.bottom - 0.5,
-      standRechts: stand.left >= text.right - 0.5,
+      luckeVorAktionen: aktionen.left - titel.right,
+      zustandUnterText: zustand.top >= meta.bottom - 0.5,
+      stundenNebenText: stunden.left >= meta.right - 0.5 && stunden.top >= titel.bottom - 0.5,
+      standRechts: Math.min(stunden.left, zustand.left) >= Math.max(titel.right, meta.right) - 0.5,
+      zeilen: zeilen.length,
       zeilenUntereinander: zeilen.length === 2 && zeilen[1].top >= zeilen[0].bottom - 0.5,
+      metaHoehe: meta.height,
       seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ueberZeile: zeile.scrollWidth - zeile.clientWidth,
     };
   }, NR);
 }
 
-test('Baustellen: Zustand und Budget unter dem Text am Handy und Tablet, daneben am Schreibtisch', async ({ page }) => {
+test('Baustellen: Zustand unter dem Text am Handy und Tablet, daneben am Schreibtisch — am Handy eine Zeile unter dem Namen', async ({ page }) => {
   test.setTimeout(120_000);
   const { data: leute, error: leuteFehler } = await admin.from('users').select('id').eq('company_id', BETRIEB).limit(4);
   expect(leuteFehler).toBeNull();
@@ -91,21 +98,25 @@ test('Baustellen: Zustand und Budget unter dem Text am Handy und Tablet, daneben
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto('/admin-projects');
-    await expect(page.locator('li.zeile', { hasText: NR }).getByText('ohne Projektleitung')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('li.zeile', { hasText: NR }).getByText('Ohne Projektleitung')).toBeVisible({ timeout: 15_000 });
     const m = await zeileMessen(page);
     expect(m.seitlich, `${name}: nichts seitlich zu rollen`).toBeLessThanOrEqual(0);
     expect(m.ueberZeile, `${name}: nichts steht über die Zeile`).toBeLessThanOrEqual(0);
-    expect(m.zeilenUntereinander, `${name}: Adresse/Telefon und Leitung/Team in zwei Zeilen`).toBe(true);
+    if (width < 760) {
+      expect(m.zeilen, `${name}: Adresse, Telefon, Leitung und Team stehen nicht in der Zeile`).toBe(0);
+      expect(m.metaHoehe, `${name}: eine Zeile unter dem Namen`).toBeLessThanOrEqual(24.5);
+    } else expect(m.zeilenUntereinander, `${name}: Adresse/Telefon und Leitung/Team in zwei Zeilen`).toBe(true);
     if (width < 1200) {
-      expect(m.standUnterText, `${name}: Zustand und Budget unter dem Text`).toBe(true);
-      expect(m.luckeVorAktionen, `${name}: der Text reicht bis an das „⋯“`).toBeLessThanOrEqual(16.5);
+      expect(m.zustandUnterText, `${name}: Zustand unter dem Text`).toBe(true);
+      expect(m.stundenNebenText, `${name}: die Stunden rechts neben der Beschreibung, unter dem Namen`).toBe(true);
+      expect(m.luckeVorAktionen, `${name}: der Name reicht bis an das „⋯“`).toBeLessThanOrEqual(16.5);
     } else {
-      expect(m.standRechts, `${name}: Zustand und Budget rechts neben dem Text`).toBe(true);
+      expect(m.standRechts, `${name}: Zustand und Stunden rechts neben dem Text`).toBe(true);
     }
   }
 
   // Ein Tipp auf das Budget öffnet die Akte wie jeder andere in der Zeile (seit 14.11.2026 als Zahl statt Maßlinie).
-  const stand = (await page.locator('li.zeile', { hasText: NR }).locator('.zeile-stand .zeile-wert').boundingBox())!;
+  const stand = (await page.locator('li.zeile', { hasText: NR }).locator('.baustelle-stunden').boundingBox())!;
   await page.mouse.click(stand.x + stand.width / 2, stand.y + stand.height / 2);
   await expect(page).toHaveURL(new RegExp(`/admin-projects/${neu!.id}$`));
   await keineFehlermeldung(page);
@@ -237,14 +248,14 @@ test.describe('Rechnungen', () => {
     ]) {
       await page.setViewportSize({ width, height });
       await page.goto('/invoices');
-      // Die Liste, nicht der Mahnlauf darüber: dort steht dieselbe Rechnung noch einmal.
+      // Die Liste, nicht „Zu mahnen“ darüber: dort steht dieselbe Rechnung noch einmal.
       const zeile = page.locator('li.zeile-gestapelt', { hasText: 'RE-LUFT-T' });
       await expect(zeile.getByRole('img', { name: /bezahlt von/ })).toBeVisible({ timeout: 15_000 });
       const m = await zeile.evaluate((li) => {
         const r = (el: Element | null) => el!.getBoundingClientRect();
         const ueber = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
         const linie = r(li.querySelector('.masslinie'));
-        const wort = r([...li.querySelectorAll('.rechnung-status span')].find((s) => s.textContent === 'überfällig')!);
+        const wort = r([...li.querySelectorAll('.rechnung-status span')].find((s) => s.textContent === 'Überfällig')!);
         const texte = [...li.querySelectorAll('.zeile-meta, .zeile-zustand, .zeile-zahlen-betrag')].map((e) => e.getBoundingClientRect());
         return {
           linieInZahlen: !!li.querySelector('.zeile-zahlen .masslinie'),

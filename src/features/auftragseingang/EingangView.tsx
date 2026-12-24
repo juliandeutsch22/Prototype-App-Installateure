@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
+import { postenNeuLaden } from '@/app/offenePosten';
 import { canAccess } from '@/app/navigation';
 import {
   eingangAblehnen,
@@ -28,6 +29,10 @@ import type { WithId } from '@/lib/db/core';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Aktenspalten from '@/components/Aktenspalten';
+import Angaben from '@/components/Angaben';
+import { AdresseLink, MailLink, TelefonLink } from '@/components/Kontakt';
+import Icon from '@/components/Icon';
+import LotZeichnung, { type LotMotiv } from '@/components/LotZeichnung';
 import Button from '@/components/Button';
 import KnopfLink from '@/components/KnopfLink';
 import BottomSheet from '@/components/BottomSheet';
@@ -58,6 +63,20 @@ import {
 } from './eingangText';
 
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
+/** Das Innere eines Wegs: Zeichnung, Handlung und ein Satz — der Knopf selbst heißt nur nach der Handlung, der Satz ist seine Beschreibung. */
+function WegInhalt({ motiv, name, unter }: { motiv: LotMotiv; name: string; unter: string }) {
+  return (
+    <>
+      <span className="eingang-weg-bild"><LotZeichnung motiv={motiv} art="hinweis" /></span>
+      <span className="eingang-weg-text">
+        <span className="eingang-weg-name">{name}</span>
+        <span id={`eingang-weg-${motiv}`} className="eingang-weg-unter">{unter}</span>
+      </span>
+      <Icon name="weiter" size={16} className="zeile-pfeil" />
+    </>
+  );
+}
+
 const LAEDT = { zustand: 'laedt' } as const;
 
 /** Wohin der Eingang führte — Baustelle oder Angebot, mit Nummer, soweit lesbar. */
@@ -78,12 +97,14 @@ interface Ziel {
  * EIN EINGANG AUF SEINER SEITE (M02b) — mit Adresse, damit Baustelle, Angebot
  * und Kunde darauf verweisen können.
  *
- * DER NÄCHSTE SCHRITT IST DIE HAUPTAKTION (eine je Seite): offen für die
- * Führung „Baustelle anlegen“, für das übrige Büro „Bearbeiten“; abgelehnt
- * „Wieder öffnen“; übernommen der Weg zur Baustelle bzw. zum Angebot. Was
- * seltener ist — Angebot statt Baustelle, Besichtigung, Kunde anlegen,
- * ablehnen, löschen — liegt im „⋯“ des Seitenkopfs. Was die Rolle nicht darf,
- * steht nicht da; die Grenze ziehen die Funktionen der Datenbank.
+ * OFFEN FRAGT DIE SEITE „WAS SOLL DARAUS WERDEN?“ (V11, 24.12.2026) und legt
+ * die Wege nebeneinander: Baustelle, Angebot, Besichtigung, darunter das
+ * Ablehnen. Vorher stand die Baustelle als gefüllter Knopf im Kopf und der
+ * Rest im „⋯“ — das sah nach einer Vorgabe aus, wo eine Wahl ist. Sonst ist
+ * der nächste Schritt die Hauptaktion: abgelehnt „Wieder öffnen“, übernommen
+ * der Weg zur Baustelle bzw. zum Angebot. Was seltener ist — Kunde anlegen,
+ * bearbeiten, löschen — liegt im „⋯“ des Seitenkopfs. Was die Rolle nicht
+ * darf, steht nicht da; die Grenze ziehen die Funktionen der Datenbank.
  */
 export default function EingangView() {
   const { id } = useParams<{ id: string }>();
@@ -279,23 +300,26 @@ export default function EingangView() {
     if (aktion !== 'kunde') weiter(aktion);
   }
 
+  // Die Wege aus dem offenen Eingang — nur, was Rolle und Module erlauben.
+  const besichtigen = besichtigungMoeglich && !!e.customerId;
+  const wege = (offen && fuehrung) || besichtigen;
+  const ablehnen = () => { setGrund(''); setFrage('ablehnen'); };
+
   const menue: RowMenuItem[] = [];
-  if (offen && fuehrung && angeboteAn) menue.push({ label: 'Angebot anlegen', onSelect: () => void mitPruefung('angebot') });
-  if (besichtigungMoeglich && e.customerId) menue.push({ label: 'Besichtigung vereinbaren', onSelect: () => setBesichtigung(true) });
   if (offen && buero && neuerKunde && kundePflegen) menue.push({ label: 'Kunde anlegen', onSelect: () => void mitPruefung('kunde') });
   if (offen && fuehrung) menue.push({ label: 'Bearbeiten', onSelect: () => setBearbeiten(true) });
-  if (offen && buero) menue.push({ label: 'Ablehnen', onSelect: () => { setGrund(''); setFrage('ablehnen'); } });
+  // Ohne einen Weg daneben (etwa die Buchhaltung) bleibt das Ablehnen im Menü.
+  if (offen && buero && !wege) menue.push({ label: 'Ablehnen', onSelect: ablehnen });
   if ((offen || e.stand === 'abgelehnt') && fuehrung) menue.push({ label: 'Löschen', danger: true, onSelect: () => setFrage('loeschen') });
 
   const hauptaktion = (() => {
-    if (offen && fuehrung) {
-      return <Button loading={busy} onClick={() => void mitPruefung('baustelle')}>Baustelle anlegen</Button>;
-    }
+    if (offen && fuehrung) return undefined;
     if (offen && buero) return <Button onClick={() => setBearbeiten(true)}>Bearbeiten</Button>;
     if ((e.stand === 'abgelehnt' || zielWeg || imPapierkorb) && buero) {
       return (
         <Button loading={busy} onClick={() => void schritt(async () => {
           await eingangWiederOeffnen(e.id);
+          void postenNeuLaden();
           toast.success(`Eingang ${e.nummer} ist wieder offen`);
           neuLaden();
         })}
@@ -371,6 +395,7 @@ export default function EingangView() {
     </Card>
   );
 
+  const neukundeAnschrift = [e.neukundeStrasse?.trim(), [e.neukundePlz?.trim(), e.neukundeOrt?.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const angaben = (
     <Card title="Angaben" id="eingang-angaben">
       <dl className="beleg-angaben grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -381,11 +406,18 @@ export default function EingangView() {
         </Angabe>
         {neuerKunde && (
           <Angabe wort="Anschrift und Kontakt des neuen Kunden">
-            {[e.neukundeStrasse, [e.neukundePlz, e.neukundeOrt].filter(Boolean).join(' '), e.neukundeTelefon, e.neukundeEmail]
-              .filter((x) => x && x.trim()).join(' · ')}
+            {(neukundeAnschrift || e.neukundeTelefon?.trim() || e.neukundeEmail?.trim()) && (
+              <Angaben
+                teile={[
+                  neukundeAnschrift && <AdresseLink adresse={neukundeAnschrift} />,
+                  e.neukundeTelefon?.trim() && <TelefonLink nummer={e.neukundeTelefon} name={e.neukundeName} />,
+                  e.neukundeEmail?.trim() && <MailLink adresse={e.neukundeEmail} />,
+                ]}
+              />
+            )}
           </Angabe>
         )}
-        <Angabe wort="Ort des Einsatzes">{e.ort}</Angabe>
+        <Angabe wort="Ort des Einsatzes">{e.ort?.trim() ? <AdresseLink adresse={e.ort} /> : null}</Angabe>
         {/* M02c: Liegenschaft und Top — als Weg zur Akte, wer sie öffnen darf. */}
         {liegenschaftenAn && e.liegenschaftId && (
           <Angabe wort="Liegenschaft">
@@ -395,13 +427,41 @@ export default function EingangView() {
           </Angabe>
         )}
         <Angabe wort="Ansprechpartner vor Ort">
-          {[e.ansprechpartnerName, e.ansprechpartnerTelefon].filter((x) => x && x.trim()).join(' · ')}
+          {(e.ansprechpartnerName?.trim() || e.ansprechpartnerTelefon?.trim()) && (
+            <Angaben teile={[e.ansprechpartnerName?.trim(), e.ansprechpartnerTelefon?.trim() && <TelefonLink nummer={e.ansprechpartnerTelefon} name={e.ansprechpartnerName} />]} />
+          )}
         </Angabe>
         <Angabe wort="Quelle">{QUELLE_TEXT[e.quelle]}</Angabe>
         <Angabe wort="Nummer des Auftraggebers">{e.auftraggeberNummer}</Angabe>
         <Angabe wort="Dringlichkeit">{DRINGLICHKEIT_TEXT[e.dringlichkeit]}</Angabe>
         <Angabe wort="Wunschtermin">{e.wunschtermin ? datumAT(e.wunschtermin) : null}</Angabe>
       </dl>
+    </Card>
+  );
+
+  const entscheiden = wege && (
+    <Card title="Was soll daraus werden?" id="eingang-wege">
+      <div className="eingang-wege">
+        {offen && fuehrung && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => void mitPruefung('baustelle')} aria-label="Baustelle anlegen" aria-describedby="eingang-weg-bau">
+            <WegInhalt motiv="bau" name="Baustelle anlegen" unter="Der Auftrag ist klar" />
+          </button>
+        )}
+        {offen && fuehrung && angeboteAn && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => void mitPruefung('angebot')} aria-label="Angebot anlegen" aria-describedby="eingang-weg-beleg">
+            <WegInhalt motiv="beleg" name="Angebot anlegen" unter="Zuerst einen Preis nennen" />
+          </button>
+        )}
+        {besichtigen && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => setBesichtigung(true)} aria-label="Besichtigung vereinbaren" aria-describedby="eingang-weg-plan">
+            <WegInhalt motiv="plan" name="Besichtigung vereinbaren" unter="Zuerst vor Ort ansehen" />
+          </button>
+        )}
+      </div>
+      <p className="eingang-ablehnen">
+        Passt nicht zu uns?
+        <Button variant="ghost" groesse="klein" disabled={busy} onClick={ablehnen}>Ablehnen</Button>
+      </p>
     </Card>
   );
 
@@ -445,8 +505,9 @@ export default function EingangView() {
       )}
 
       <Aktenspalten
-        telefon={[stand, anliegen, angaben]}
-        links={[anliegen, angaben]}
+        // Zu entscheiden ist mit dem Anliegen vor Augen — der bisherige Verlauf steht dann dahinter.
+        telefon={entscheiden ? [anliegen, entscheiden, angaben, stand] : [stand, anliegen, angaben]}
+        links={[anliegen, entscheiden, angaben]}
         rechts={[stand]}
       />
 
@@ -521,6 +582,8 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           const r = await eingangZuBaustelle(e.id, praefixeVon(company).baustelle, abrechnung);
+          // Die Zahl am Reiter „Eingang“ zählt die offenen; hier wird einer weniger.
+          void postenNeuLaden();
           setFrage(null);
           toast.success(r.neu ? `Baustelle ${r.projectNumber} angelegt` : `Die Baustelle ${r.projectNumber} gab es schon`);
           navigate(`/admin-projects/${r.projectId}`);
@@ -542,6 +605,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           const r = await eingangZuAngebot(e.id);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(r.neu ? `Angebot ${r.quoteNumber} angelegt` : `Das Angebot ${r.quoteNumber} gab es schon`);
           navigate(`/quotes/${r.quoteId}`);
@@ -558,6 +622,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           await eingangAblehnen(e.id, grund);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(`Eingang ${e.nummer} abgelehnt`);
           neuLaden();
@@ -573,6 +638,7 @@ export default function EingangView() {
         onCancel={() => setFrage(null)}
         onConfirm={async () => {
           await eingangLoeschen(e.id);
+          void postenNeuLaden();
           setFrage(null);
           toast.success(`Eingang ${e.nummer} gelöscht`);
           navigate('/eingaenge');

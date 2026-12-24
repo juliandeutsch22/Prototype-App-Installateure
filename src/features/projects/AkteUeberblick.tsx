@@ -8,7 +8,8 @@ import { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBerei
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
-import { offenerRest } from '@/features/invoices/zahlstand';
+import { offeneSumme, offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
+import { tageWortDativ, todayStr } from '@/lib/time';
 import type { Assignment, Invoice } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { Materialstand } from '@/lib/db/projects';
@@ -101,6 +102,7 @@ export function MaterialVorschau({ stand, projectNumber }: { stand: Laden<Materi
   return (
     <Card
       title="Material"
+      id="b-material"
       action={<Link to={`/anforderungen?suche=${encodeURIComponent(projectNumber)}`} className="link-still link-still-weiter akten-verweis">Alle Anforderungen</Link>}
     >
       {stand === 'fehler' ? <TeilFehler was="das Material" />
@@ -137,7 +139,8 @@ export function AktenBelegZeile({ art, datum, nummer, stand, betrag, einheit, to
   datum?: string | null;
   nummer: string;
   stand: ReactNode;
-  betrag: number;
+  /** `null`: noch ohne Positionen — „€ 0,00“ läse sich wie ein Preis. */
+  betrag: number | null;
   einheit: 'brutto' | 'netto';
   to?: string;
   onOeffnen?: () => void;
@@ -146,12 +149,29 @@ export function AktenBelegZeile({ art, datum, nummer, stand, betrag, einheit, to
     {/* Nummer als Stempel, Stand mit Statuszeichen (Planlinie B10, B3) — wie in den Listen der Belege. */}
     <span className="akten-zeile-inhalt"><span>{art}{datum ? ` · ${datumAT(datum)}` : ''}</span><span><Stempel>{nummer}</Stempel></span></span>
     <span className="akten-belegstand">{stand}</span>
-    <span className="akten-belegbetrag">{euro(betrag)} <small>{einheit}</small></span>
+    <span className="akten-belegbetrag">{betrag === null ? <small>noch ohne Positionen</small> : <>{euro(betrag)} <small>{einheit}</small></>}</span>
     <Icon name="weiter" size={16} className="zeile-pfeil akten-belegpfeil" />
   </>;
   return <li>{onOeffnen
     ? <button type="button" className="akten-belegzeile" onClick={onOeffnen}>{inhalt}</button>
     : <Link className="akten-belegzeile" to={to!}>{inhalt}</Link>}</li>;
+}
+
+/**
+ * DER STAND EINER RECHNUNG, WIE IHN DIE RECHNUNGSLISTE NENNT (V11, zweite
+ * Runde). Die Akte zeigte den gespeicherten Stand, und der heißt „Offen“, bis
+ * jemand die Rechnungen öffnet — dieselbe Rechnung stand dort unter
+ * „Überfällig“. Gefragt wird dieselbe Regel (`zahlstandWort`); seit wann,
+ * zählt ab dem Tag, an dem der Rest fällig war. Was bei einer Teilzahlung
+ * noch aussteht, sagt die Zeile darunter — der Betrag rechts ist der volle.
+ */
+function RechnungStand({ r, heute }: { r: Invoice; heute: string }) {
+  const tage = tageUeberfaellig(r, heute);
+  return <>
+    <StatusBadge status={zahlstandWort(r, heute)} />
+    {tage !== null && tage > 0 && <span className="block">seit {tageWortDativ(tage)}</span>}
+    {r.paymentStatus === 'Teilbezahlt' && <span className="block">{euro(offenerRest(r))} offen</span>}
+  </>;
 }
 
 /** Rechnungen: Stand und Summe, die jüngsten drei — nur für Rollen, die Rechnungen sehen. Eine Rechnung öffnet sich im Fenster der Akte. */
@@ -161,12 +181,14 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
   onOeffnen: (id: string) => void;
 }) {
   const gueltig = Array.isArray(rechnungen) ? rechnungen.filter((r) => r.paymentStatus !== 'Storniert') : [];
-  const offen = gueltig.reduce((s, r) => s + offenerRest(r), 0);
+  const offen = offeneSumme(gueltig);
   const gestellt = gueltig.reduce((s, r) => s + (Number(r.totalBrutto) || 0), 0);
+  const heute = todayStr();
   const juengste = [...gueltig].sort((a, b) => (b.invoiceDate ?? '').localeCompare(a.invoiceDate ?? '')).slice(0, 3);
   return (
     <Card
       title="Rechnungen"
+      id="b-rechnungen"
       action={<Link to={`/invoices?suche=${encodeURIComponent(projectNumber)}`} className="link-still link-still-weiter akten-verweis">Alle Rechnungen</Link>}
     >
       {rechnungen === 'fehler' ? <TeilFehler was="die Rechnungen" />
@@ -182,7 +204,7 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
             </AktenAngaben>
             <ul className="akten-belege">
               {juengste.map((r) => <AktenBelegZeile key={r.id} art="Rechnung" datum={r.invoiceDate} nummer={r.invoiceNumber}
-                stand={<StatusBadge status={r.paymentStatus} />} betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => onOeffnen(r.id)} />)}
+                stand={<RechnungStand r={r} heute={heute} />} betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => onOeffnen(r.id)} />)}
             </ul>
           </>
         )}

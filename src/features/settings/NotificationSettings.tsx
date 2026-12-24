@@ -267,230 +267,239 @@ export default function NotificationSettings() {
         03.10.2026, Paket 2). Wer hierherkommt, will meistens die Meldungen
         auf dem Telefon einschalten — das Passwort braucht man zweimal im
         Jahr. Es steht weiter auf der einzigen Unterseite, die jede Rolle
-        sieht, aber hinter einem Knopf.
+        sieht, aber hinter einem Knopf. Am Schreibtisch stehen Meldungen und
+        Konto nebeneinander (V11): acht breite Blätter mit je einem Knopf
+        waren vor allem Weg. „Kommen die Meldungen an?“ gehört zu den
+        Meldungen, nicht hinter das Abmelden.
       */}
-      <Card
-        title="Dieses Gerät"
-        hint="Jedes Gerät meldet sich einzeln an — Telefon und Rechner getrennt. Das ist Absicht: so entscheidest du, wo dich eine Meldung erreicht."
-      >
-        <p
-          className={
-            zustand.ton === 'ok'
-              ? 'font-normal text-success'
-              : zustand.ton === 'hinweis'
-                ? 'text-warning'
-                : 'text-ink-muted'
-          }
-        >
-          {zustand.text}
-        </p>
+      <div className="konto-gruppen">
+        <div className="space-y-6">
+          <Card
+            title="Dieses Gerät"
+            hint="Jedes Gerät meldet sich einzeln an — Telefon und Rechner getrennt. Das ist Absicht: so entscheidest du, wo dich eine Meldung erreicht."
+          >
+            <p
+              className={
+                zustand.ton === 'ok'
+                  ? 'font-normal text-success'
+                  : zustand.ton === 'hinweis'
+                    ? 'text-warning'
+                    : 'text-ink-muted'
+              }
+            >
+              {zustand.text}
+            </p>
 
-        {(push === 'aus' || push === 'bereit') && (
-          <div className="mt-4">
-            {push === 'bereit' ? (
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" loading={probeBusy} disabled={busy} onClick={() => void probeSenden()}>
-                  Probemeldung senden
-                </Button>
-                <Button variant="ghost" loading={busy} disabled={probeBusy} onClick={() => void geraetAbmelden()}>
-                  Auf diesem Gerät abschalten
-                </Button>
+            {(push === 'aus' || push === 'bereit') && (
+              <div className="mt-4">
+                {push === 'bereit' ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" loading={probeBusy} disabled={busy} onClick={() => void probeSenden()}>
+                      Probemeldung senden
+                    </Button>
+                    <Button variant="ghost" loading={busy} disabled={probeBusy} onClick={() => void geraetAbmelden()}>
+                      Auf diesem Gerät abschalten
+                    </Button>
+                  </div>
+                ) : (
+                  <Button loading={busy} onClick={() => void geraetAnmelden()}>
+                    Auf diesem Gerät einschalten
+                  </Button>
+                )}
               </div>
-            ) : (
-              <Button loading={busy} onClick={() => void geraetAnmelden()}>
-                Auf diesem Gerät einschalten
-              </Button>
             )}
-          </div>
-        )}
 
-        {probe && (probe.art === 'gesendet' || probe.art === 'neu-angemeldet') && (
-          <p role="status" className="mt-3 text-meta text-ink-muted">{PROBE_TEXT[probe.art]}</p>
-        )}
-        {probe && (probe.art === 'abgelehnt' || probe.art === 'nicht-angemeldet') && (
-          <div className="mt-3">
-            <ErrorState message={probe.art === 'abgelehnt' ? `Google hat die Probemeldung abgelehnt (${probe.code}).` : PROBE_TEXT['nicht-angemeldet']} />
-          </div>
-        )}
+            {probe && (probe.art === 'gesendet' || probe.art === 'neu-angemeldet') && (
+              <p role="status" className="mt-3 text-meta text-ink-muted">{PROBE_TEXT[probe.art]}</p>
+            )}
+            {probe && (probe.art === 'abgelehnt' || probe.art === 'nicht-angemeldet') && (
+              <div className="mt-3">
+                <ErrorState message={probe.art === 'abgelehnt' ? `Google hat die Probemeldung abgelehnt (${probe.code}).` : PROBE_TEXT['nicht-angemeldet']} />
+              </div>
+            )}
 
-        {error && (
-          <div className="mt-3">
-            <ErrorState message={error} />
-          </div>
-        )}
-      </Card>
+            {error && (
+              <div className="mt-3">
+                <ErrorState message={error} />
+              </div>
+            )}
+          </Card>
 
-      <Card
-        title="Wovon möchtest du erfahren?"
-        hint="Die Auswahl gilt für dich auf allen Geräten und wird sofort gespeichert."
-      >
-        {/* Schalter, keine Kästchen (U6, E3): jede Zeile gilt beim Tippen, es gibt nichts zu speichern. */}
-        <div>
-          {zeigeNeueAnforderung && (
-            <Schalter id="n-new-order" label="Eine neue Materialanforderung geht ein" an={newOrder} onChange={(an) => void speichern({ notifyNewOrder: an })} />
-          )}
-          {/* M11: der Storno ist derselbe Stand SEINER Anforderung — keine eigene Einstellung. */}
-          {zeigeAbholbereit && (
-            <Schalter
-              id="n-order-ready"
-              label="Mein angefordertes Material ist abholbereit"
-              an={orderReady}
-              onChange={(an) => void speichern({ notifyOrderReady: an })}
-              zusatz={<InfoHint about="Abholbereit">
-                Auch wenn das Lager die Bestellung beim Großhändler storniert — mit Grund. Es wird dann
-                neu beschafft.
-              </InfoHint>}
-            />
-          )}
-          {zeigeEil && (
-            <Schalter
-              id="n-urgent"
-              label="Eilzustellung für meine Baustellen"
-              an={urgent}
-              onChange={(an) => void speichern({ notifyUrgentDelivery: an })}
-              zusatz={<InfoHint about="Eilzustellungen">
-                Zwei Meldungen je Anforderung: sobald sie eingeht, und noch einmal, sobald das
-                Material abholbereit ist.
-              </InfoHint>}
-            />
-          )}
+          <Card
+            title="Wovon möchtest du erfahren?"
+            hint="Die Auswahl gilt für dich auf allen Geräten und wird sofort gespeichert."
+          >
+            {/* Schalter, keine Kästchen (U6, E3): jede Zeile gilt beim Tippen, es gibt nichts zu speichern. */}
+            <div>
+              {zeigeNeueAnforderung && (
+                <Schalter id="n-new-order" label="Eine neue Materialanforderung geht ein" an={newOrder} onChange={(an) => void speichern({ notifyNewOrder: an })} />
+              )}
+              {/* M11: der Storno ist derselbe Stand SEINER Anforderung — keine eigene Einstellung. */}
+              {zeigeAbholbereit && (
+                <Schalter
+                  id="n-order-ready"
+                  label="Mein angefordertes Material ist abholbereit"
+                  an={orderReady}
+                  onChange={(an) => void speichern({ notifyOrderReady: an })}
+                  zusatz={<InfoHint about="Abholbereit">
+                    Auch wenn das Lager die Bestellung beim Großhändler storniert — mit Grund. Es wird dann
+                    neu beschafft.
+                  </InfoHint>}
+                />
+              )}
+              {zeigeEil && (
+                <Schalter
+                  id="n-urgent"
+                  label="Eilzustellung für meine Baustellen"
+                  an={urgent}
+                  onChange={(an) => void speichern({ notifyUrgentDelivery: an })}
+                  zusatz={<InfoHint about="Eilzustellungen">
+                    Zwei Meldungen je Anforderung: sobald sie eingeht, und noch einmal, sobald das
+                    Material abholbereit ist.
+                  </InfoHint>}
+                />
+              )}
+              {/*
+                FÜR JEDE ROLLE: jeder kann Urlaub oder Zeitausgleich beantragen
+                und bekommt die Entscheidung gemeldet.
+              */}
+              <Schalter
+                  id="n-abwesenheit"
+                  label="Urlaub, Zeitausgleich und Krankmeldungen"
+                  an={abwesenheit}
+                  onChange={(an) => void speichern({ notifyAbwesenheit: an })}
+                  zusatz={<InfoHint about="Abwesenheiten">
+                  Du erfährst, wenn über deinen Antrag entschieden ist. Wer Urlaub genehmigt, bekommt
+                  neue Anträge gemeldet; Buchhaltung und Geschäftsführung zusätzlich Krankmeldungen.
+                </InfoHint>}
+                />
+              <Schalter id="n-timer" label="Zeiterfassung: Timer und Korrekturanträge" an={timer} onChange={(an) => void speichern({ notifyZeiterfassung: an })} />
+              {zeigeEinsaetze && (
+                <Schalter
+                  id="n-einsaetze"
+                  label="Geänderter Einsatzplan für heute und morgen"
+                  an={einsaetze}
+                  onChange={(an) => void speichern({ notifyEinsaetze: an })}
+                  zusatz={<InfoHint about="Einsatzplan">
+                    Plant das Büro dich für heute oder morgen um, oder ändert sich ein Termin, an dem du
+                    teilnimmst, kommt eine Meldung mit deinem Plan, wie er jetzt ist. Mehrere Änderungen
+                    kurz hintereinander kommen als eine Meldung; Änderungen für spätere Tage stehen im
+                    Plan und melden sich nicht.
+                  </InfoHint>}
+                />
+              )}
+              {zeigeNotfall && (
+                <Schalter
+                  id="n-notfall"
+                  label="Notfall im Auftragseingang"
+                  an={notfall}
+                  onChange={(an) => void speichern({ notifyNotfall: an })}
+                  zusatz={<InfoHint about="Notfälle">
+                    Wird ein Eingang als Notfall erfasst, kommt sofort eine Meldung mit Nummer und Ort —
+                    nicht an den, der ihn erfasst hat.
+                  </InfoHint>}
+                />
+              )}
+              {zeigeAngebot && (
+                <Schalter
+                  id="n-angebot"
+                  label="Antwort eines Kunden über den Annahme-Link"
+                  an={angebot}
+                  onChange={(an) => void speichern({ notifyAngebot: an })}
+                  zusatz={<InfoHint about="Annahme-Link">
+                    Du erfährst, wenn ein Kunde ein Angebot über den Link annimmt oder ablehnt — mit
+                    Angebotsnummer und Namen, ohne Betrag.
+                  </InfoHint>}
+                />
+              )}
+              {zeigeNachrichten && (
+                <>
+                  <Schalter
+                  id="n-nachrichten"
+                  label="Neue Nachrichten"
+                  an={nachrichten}
+                  onChange={(an) => void speichern({ notifyNachrichten: an })}
+                  zusatz={<InfoHint about="Nachrichten">
+                      Aus deinen Gesprächen und aus den Baustellen, denen du folgst. Ein stumm
+                      geschaltetes Gespräch meldet sich nur, wenn dich jemand erwähnt.
+                    </InfoHint>}
+                />
+                  <Schalter
+                  id="n-vorschau"
+                  label="Text der Nachricht im Sperrbildschirm zeigen"
+                  an={vorschau} gesperrt={!nachrichten}
+                  onChange={(an) => void speichern({ nachrichtVorschau: an })}
+                  zusatz={<InfoHint about="Vorschau">
+                      Aus heißt: die Meldung sagt nur, wer geschrieben hat. An heißt: die ersten 80
+                      Zeichen stehen im Sperrbildschirm — sichtbar für jeden, der dein Telefon sieht,
+                      und auf dem Weg über den Push-Dienst des Browsers.
+                    </InfoHint>}
+                />
+                </>
+              )}
+            </div>
+          </Card>
+
           {/*
-            FÜR JEDE ROLLE: jeder kann Urlaub oder Zeitausgleich beantragen
-            und bekommt die Entscheidung gemeldet.
+            NUR FÜR DIE FÜHRUNG, aus demselben Grund wie die Lauf-Warnung auf der
+            Startseite: ein Monteur kann an einem gestörten Versand nichts ändern,
+            und „drei Meldungen kamen nicht durch" wäre für ihn eine Beunruhigung
+            ohne Handlungsmöglichkeit.
           */}
-          <Schalter
-              id="n-abwesenheit"
-              label="Urlaub, Zeitausgleich und Krankmeldungen"
-              an={abwesenheit}
-              onChange={(an) => void speichern({ notifyAbwesenheit: an })}
-              zusatz={<InfoHint about="Abwesenheiten">
-              Du erfährst, wenn über deinen Antrag entschieden ist. Wer Urlaub genehmigt, bekommt
-              neue Anträge gemeldet; Buchhaltung und Geschäftsführung zusätzlich Krankmeldungen.
-            </InfoHint>}
-            />
-          <Schalter id="n-timer" label="Zeiterfassung: Timer und Korrekturanträge" an={timer} onChange={(an) => void speichern({ notifyZeiterfassung: an })} />
-          {zeigeEinsaetze && (
-            <Schalter
-              id="n-einsaetze"
-              label="Geänderter Einsatzplan für heute und morgen"
-              an={einsaetze}
-              onChange={(an) => void speichern({ notifyEinsaetze: an })}
-              zusatz={<InfoHint about="Einsatzplan">
-                Plant das Büro dich für heute oder morgen um, oder ändert sich ein Termin, an dem du
-                teilnimmst, kommt eine Meldung mit deinem Plan, wie er jetzt ist. Mehrere Änderungen
-                kurz hintereinander kommen als eine Meldung; Änderungen für spätere Tage stehen im
-                Plan und melden sich nicht.
-              </InfoHint>}
-            />
-          )}
-          {zeigeNotfall && (
-            <Schalter
-              id="n-notfall"
-              label="Notfall im Auftragseingang"
-              an={notfall}
-              onChange={(an) => void speichern({ notifyNotfall: an })}
-              zusatz={<InfoHint about="Notfälle">
-                Wird ein Eingang als Notfall erfasst, kommt sofort eine Meldung mit Nummer und Ort —
-                nicht an den, der ihn erfasst hat.
-              </InfoHint>}
-            />
-          )}
-          {zeigeAngebot && (
-            <Schalter
-              id="n-angebot"
-              label="Antwort eines Kunden über den Annahme-Link"
-              an={angebot}
-              onChange={(an) => void speichern({ notifyAngebot: an })}
-              zusatz={<InfoHint about="Annahme-Link">
-                Du erfährst, wenn ein Kunde ein Angebot über den Link annimmt oder ablehnt — mit
-                Angebotsnummer und Namen, ohne Betrag.
-              </InfoHint>}
-            />
-          )}
-          {zeigeNachrichten && (
-            <>
-              <Schalter
-              id="n-nachrichten"
-              label="Neue Nachrichten"
-              an={nachrichten}
-              onChange={(an) => void speichern({ notifyNachrichten: an })}
-              zusatz={<InfoHint about="Nachrichten">
-                  Aus deinen Gesprächen und aus den Baustellen, denen du folgst. Ein stumm
-                  geschaltetes Gespräch meldet sich nur, wenn dich jemand erwähnt.
-                </InfoHint>}
-            />
-              <Schalter
-              id="n-vorschau"
-              label="Text der Nachricht im Sperrbildschirm zeigen"
-              an={vorschau} gesperrt={!nachrichten}
-              onChange={(an) => void speichern({ nachrichtVorschau: an })}
-              zusatz={<InfoHint about="Vorschau">
-                  Aus heißt: die Meldung sagt nur, wer geschrieben hat. An heißt: die ersten 80
-                  Zeichen stehen im Sperrbildschirm — sichtbar für jeden, der dein Telefon sieht,
-                  und auf dem Weg über den Push-Dienst des Browsers.
-                </InfoHint>}
-            />
-            </>
+          {user && isGF(user.role) && (
+            <Card
+              title="Kommen die Meldungen an?"
+              hint="Stündlich nachgesehen: von den Meldungen, die angestoßen wurden, wie viele haben den Versand nicht verlassen. Keine Frist — Push läuft, wenn es etwas zu melden gibt, und ein ruhiger Tag ist kein Befund."
+            >
+              <PushStatus />
+            </Card>
           )}
         </div>
-      </Card>
 
-      {!einblick && <MeineNachrichten />}
+        <div className="space-y-6">
+          <DarstellungKarte />
 
-      {/*
-        Nicht im Einblick des Supports: dort ist das Konto das Plattformkonto,
-        und dessen zweiter Faktor gehört auf die Plattformseite.
-      */}
-      {!einblick && (
-        <ZweiFaktorKarte
-          betrieb={isTopLevel(user.role) ? user.companyId : undefined}
-          onBetriebGeaendert={reloadCompany}
-        />
-      )}
+          {/*
+            Nicht im Einblick des Supports: dort ist das Konto das Plattformkonto,
+            und dessen zweiter Faktor gehört auf die Plattformseite.
+          */}
+          {!einblick && (
+            <ZweiFaktorKarte
+              betrieb={isTopLevel(user.role) ? user.companyId : undefined}
+              onBetriebGeaendert={reloadCompany}
+            />
+          )}
 
-      <DarstellungKarte />
+          {passwortOffen ? (
+            <PasswortAendern benutzerkonto={istBenutzerkonto(user?.email)} />
+          ) : (
+            <Card title="Passwort">
+              <Button variant="secondary" onClick={() => setPasswortOffen(true)}>
+                Passwort ändern
+              </Button>
+            </Card>
+          )}
 
-      {passwortOffen ? (
-        <PasswortAendern benutzerkonto={istBenutzerkonto(user?.email)} />
-      ) : (
-        <Card title="Passwort">
-          <Button variant="secondary" onClick={() => setPasswortOffen(true)}>
-            Passwort ändern
-          </Button>
-        </Card>
-      )}
+          {/*
+            AUF ALLEN GERÄTEN ABMELDEN (Testbericht Runde 6, 8.4; 27.10.2026):
+            für das verlorene Telefon. „Abmelden“ im Menü meldet nur dieses Gerät
+            ab. Nicht im Einblick des Supports — dort ist das Konto das
+            Plattformkonto, und das meldet sich auf seiner eigenen Seite ab.
+          */}
+          {!einblick && (
+            <Card
+              title="Auf allen Geräten"
+              hint="„Abmelden“ im Menü meldet nur dieses Gerät ab. Hier endet die Anmeldung auf jedem Gerät sofort, auch hier, und kein Gerät zeigt mehr Meldungen — etwa wenn ein Telefon verloren ging. Danach meldest du dich neu an; auf deinen Geräten kommen die Meldungen mit der nächsten Anmeldung zurück."
+            >
+              <Button variant="secondary" loading={ueberallBusy} onClick={() => void ueberallAbmelden()}>
+                Auf allen Geräten abmelden
+              </Button>
+            </Card>
+          )}
 
-      {/*
-        AUF ALLEN GERÄTEN ABMELDEN (Testbericht Runde 6, 8.4; 27.10.2026):
-        für das verlorene Telefon. „Abmelden“ im Menü meldet nur dieses Gerät
-        ab. Nicht im Einblick des Supports — dort ist das Konto das
-        Plattformkonto, und das meldet sich auf seiner eigenen Seite ab.
-      */}
-      {!einblick && (
-        <Card
-          title="Auf allen Geräten"
-          hint="„Abmelden“ im Menü meldet nur dieses Gerät ab. Hier endet die Anmeldung auf jedem Gerät sofort, auch hier, und kein Gerät zeigt mehr Meldungen — etwa wenn ein Telefon verloren ging. Danach meldest du dich neu an; auf deinen Geräten kommen die Meldungen mit der nächsten Anmeldung zurück."
-        >
-          <Button variant="secondary" loading={ueberallBusy} onClick={() => void ueberallAbmelden()}>
-            Auf allen Geräten abmelden
-          </Button>
-        </Card>
-      )}
-
-      {/*
-        NUR FÜR DIE FÜHRUNG, aus demselben Grund wie die Lauf-Warnung auf der
-        Startseite: ein Monteur kann an einem gestörten Versand nichts ändern,
-        und „drei Meldungen kamen nicht durch" wäre für ihn eine Beunruhigung
-        ohne Handlungsmöglichkeit.
-      */}
-      {user && isGF(user.role) && (
-        <Card
-          title="Kommen die Meldungen an?"
-          hint="Stündlich nachgesehen: von den Meldungen, die angestoßen wurden, wie viele haben den Versand nicht verlassen. Keine Frist — Push läuft, wenn es etwas zu melden gibt, und ein ruhiger Tag ist kein Befund."
-        >
-          <PushStatus />
-        </Card>
-      )}
+          {!einblick && <MeineNachrichten />}
+        </div>
+      </div>
     </div>
   );
 }

@@ -231,7 +231,7 @@ describe('Der Dialog „Annahme-Link“', () => {
     ]) {
       fall();
       const r = zeige();
-      await screen.findByText('Positionen (1)');
+      await screen.findByRole('heading', { name: 'Positionen (1)' });
       expect(screen.queryByRole('button', { name: 'Annahme-Link' })).toBeNull();
       r.unmount();
       angebot = { ...ANGEBOT };
@@ -245,13 +245,13 @@ describe('Der Dialog „Annahme-Link“', () => {
 describe('Der Abschnitt „Annahme per Link“', () => {
   it('ohne Link gibt es ihn nicht — und im Einblick wird gar nicht erst geladen', async () => {
     zeige();
-    await screen.findByText('Positionen (1)');
+    await screen.findByRole('heading', { name: 'Positionen (1)' });
     expect(screen.queryByText('Annahme per Link')).toBeNull();
     expect(listAngebotLinks).toHaveBeenCalledWith(ANGEBOT.id);
     listAngebotLinks.mockClear();
     einblick = { betrieb: 'perl' };
     const r = zeige();
-    await screen.findAllByText('Positionen (1)');
+    await screen.findAllByRole('heading', { name: 'Positionen (1)' });
     expect(listAngebotLinks).not.toHaveBeenCalled();
     r.unmount();
   });
@@ -324,7 +324,7 @@ describe('Der Abschnitt „Annahme per Link“', () => {
       fall();
       angebotLinkGesehen.mockClear();
       const z = zeige();
-      await screen.findByText('Positionen (1)');
+      await screen.findByRole('heading', { name: 'Positionen (1)' });
       await new Promise((w) => setTimeout(w, 20));
       expect(angebotLinkGesehen).not.toHaveBeenCalled();
       z.unmount();
@@ -353,7 +353,7 @@ describe('Der Abschnitt „Annahme per Link“', () => {
     listAngebotLinks.mockRejectedValueOnce(new Error('kein Netz'));
     zeige();
     expect(await screen.findByText(/die Annahme-Links/)).toBeInTheDocument();
-    expect(screen.getByText('Positionen (1)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Positionen (1)' })).toBeInTheDocument();
   });
 });
 

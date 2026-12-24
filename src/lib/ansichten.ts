@@ -41,6 +41,22 @@ function mitBausteinFrist<T>(laden: Promise<T>): Promise<T> {
   return Promise.race([laden, frist]).finally(() => clearTimeout(uhr));
 }
 
+/**
+ * Ein Baustein, der ganz ankommt oder als gescheitertes Nachladen gilt.
+ *
+ * LEER HEISST GESCHEITERT. Fängt `nachladefehlerBeobachten` Vites Meldung ab,
+ * kommt das Modul als `undefined` an. Gemerkt, bekäme React es beim Öffnen —
+ * der Fall „undefined is not an object (evaluating 'e._result.default')" aus
+ * `lib/nachladen.ts`. Die Meldung ist so gewählt, dass die Fehlergrenze ihn
+ * als Nachladefehler erkennt.
+ */
+export function vollstaendig<M>(laden: Promise<M>): Promise<M> {
+  return mitBausteinFrist(laden).then((m) => {
+    if (!m) throw new Error('Failed to fetch dynamically imported module (leer)');
+    return m;
+  });
+}
+
 const LADER = new Map<string, Array<() => Promise<unknown>>>();
 
 /** Ansichten, die React gerade braucht (ein Seitenwechsel wartet darauf). */
@@ -84,27 +100,10 @@ export function nebenbei(laden: () => Promise<Modul<ComponentType>>): Promise<Mo
 export function ansicht<T extends ComponentType<any>>(pfad: string | readonly string[], laden: () => Promise<Modul<T>>) {
   let unterwegs: Promise<Modul<T>> | null = null;
   const holen = (): Promise<Modul<T>> => {
-    unterwegs ??= mitBausteinFrist(laden()).then(
-      (m) => {
-        /*
-          LEER HEISST GESCHEITERT. Fängt `nachladefehlerBeobachten` Vites
-          Meldung ab, kommt das Modul als `undefined` an. Gemerkt, bekäme
-          React es beim Öffnen — der Fall „undefined is not an object
-          (evaluating 'e._result.default')" aus `lib/nachladen.ts`. Die
-          Meldung ist so gewählt, dass die Fehlergrenze ihn als
-          Nachladefehler erkennt.
-        */
-        if (!m) {
-          unterwegs = null;
-          throw new Error('Failed to fetch dynamically imported module (leer)');
-        }
-        return m;
-      },
-      (e: unknown) => {
-        unterwegs = null;
-        throw e;
-      },
-    );
+    unterwegs ??= vollstaendig(laden()).catch((e: unknown) => {
+      unterwegs = null;
+      throw e;
+    });
     return unterwegs;
   };
   for (const p of typeof pfad === 'string' ? [pfad] : pfad) {

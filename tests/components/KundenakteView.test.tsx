@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -249,11 +249,12 @@ it('der Termin aus der Kundenakte nennt bei jeder Baustelle die Kurzbezeichnung'
 
 it('Aktenkontext 04 · ordnet die jüngsten Belege nach Datum und erhält Netto-/Bruttokennzeichnung und alle älteren Belege', async () => {
   rechnungen = [
-    { id: 'r1', invoiceNumber: 'RE-neu', invoiceDate: '2026-09-12', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen' },
+    // Erledigtes: was noch offen ist, steht seit V11 oben unter „Offen“ (eigene Prüfung darunter).
+    { id: 'r1', invoiceNumber: 'RE-neu', invoiceDate: '2026-09-12', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Bezahlt', bezahltBetrag: 1200 },
     { id: 'r2', invoiceNumber: 'RE-alt', invoiceDate: '2026-09-01', projectNumber: '2026-001', totalBrutto: 600, paymentStatus: 'Bezahlt' },
   ];
   angebote = [
-    { id: 'a1', quoteNumber: 'AN-neu', quoteDate: '2026-09-13', totalNetto: 100, status: 'Versendet' },
+    { id: 'a1', quoteNumber: 'AN-neu', quoteDate: '2026-09-13', totalNetto: 100, status: 'Abgelehnt' },
     { id: 'a2', quoteNumber: 'AN-mitte', quoteDate: '2026-09-10', totalNetto: 200, status: 'Angenommen' },
   ] as unknown as (Quote & { id: string })[];
   zeige();
@@ -263,8 +264,8 @@ it('Aktenkontext 04 · ordnet die jüngsten Belege nach Datum und erhält Netto-
   expect(vorschau.getAllByRole('listitem').map((z) => z.querySelector('.stempel')?.textContent))
     .toEqual(['AN-neu', 'RE-neu', 'AN-mitte']);
   // Planlinie (E30): Nummer als Stempel, Stand mit Statuszeichen — vorher stand der Stand als blankes Wort.
-  expect(vorschau.getByText('Versendet')).toHaveClass('stand', 'stand-info');
-  expect(vorschau.getByText('Offen')).toHaveClass('stand', 'stand-offen');
+  expect(vorschau.getByText('Angenommen')).toHaveClass('stand', 'stand-erledigt');
+  expect(vorschau.getByText('Bezahlt')).toHaveClass('stand', 'stand-leise');
   expect(vorschau.getByRole('link', { name: /AN-neu/ })).toHaveTextContent('netto');
   // Eine Rechnung öffnet sich im Fenster der Akte (Knopf), ein Angebot in seiner Akte (Verweis).
   expect(vorschau.getByRole('button', { name: /RE-neu/ })).toHaveTextContent('brutto');
@@ -280,7 +281,7 @@ it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur d
   zeige();
   const kontext = await screen.findByRole('complementary', { name: 'Kontext der Akte' });
   expect(within(kontext).getByText(/Schlüssel im Büro/).textContent).toBe(KUNDE.notes);
-  const vorschau = await screen.findByRole('heading', { name: 'Jüngste Belege' });
+  const vorschau = await screen.findByRole('heading', { name: /^Offen/ });
   // Die Rechnung öffnet sich im Fenster der Akte, statt zur Rechnungsseite zu wechseln (Auftrag 03.11.2026).
   await userEvent.click(await within(vorschau.closest('section')!).findByRole('button', { name: /RE-2026-1001/ }));
   const fenster = await screen.findByRole('dialog', { name: 'Rechnung RE-2026-1001' });
@@ -290,6 +291,75 @@ it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur d
   await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
   expect(kontext).toBeVisible();
   expect(listInvoicesForCustomer).toHaveBeenCalledTimes(1);
+});
+
+/*
+  V11 (E101): DIE AKTE BEGINNT MIT DEM, WAS OFFEN IST.
+  Gegenprobe: auf dem Stand davor gibt es die Karte „Offen“ nicht, und eine
+  überfällige Rechnung hinter drei jüngeren Belegen fehlte in der Übersicht.
+*/
+describe('V11: „Offen“ zuoberst in der Übersicht', () => {
+  const karte = async () => (await screen.findByRole('heading', { name: /^Offen/ })).closest('section')!;
+  const nummern = (k: Element) => [...k.querySelectorAll('.stempel')].map((s) => s.textContent);
+
+  it('das Überfällige zuerst, dann was läuft, dann Angebote — Erledigtes nur unter „Jüngste Belege“', async () => {
+    rechnungen = [
+      { id: 'r1', invoiceNumber: 'RE-laeuft', invoiceDate: '2026-09-12', dueDate: '2099-12-31', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen' },
+      { id: 'r2', invoiceNumber: 'RE-bezahlt', invoiceDate: '2026-09-11', dueDate: '2026-09-20', projectNumber: '2026-001', totalBrutto: 50, bezahltBetrag: 50, paymentStatus: 'Bezahlt' },
+      { id: 'r3', invoiceNumber: 'RE-alt', invoiceDate: '2020-01-01', dueDate: '2020-02-01', projectNumber: '2026-001', totalBrutto: 600, bezahltBetrag: 200, paymentStatus: 'Teilbezahlt' },
+    ];
+    angebote = [
+      { id: 'a1', quoteNumber: 'AN-entwurf', quoteDate: '2026-09-01', totalNetto: 100, status: 'Entwurf' },
+      { id: 'a2', quoteNumber: 'AN-versendet', quoteDate: '2026-09-13', totalNetto: 200, status: 'Versendet' },
+      { id: 'a3', quoteNumber: 'AN-weg', quoteDate: '2026-09-14', totalNetto: 300, status: 'Abgelehnt' },
+    ] as unknown as (Quote & { id: string })[];
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(nummern(offen)).toEqual(['RE-alt', 'RE-laeuft', 'AN-versendet', 'AN-entwurf']));
+    expect(offen.querySelector('h2')).toHaveTextContent('Offen (4)');
+    // Die Summe aus dem Rest, nicht aus dem Rechnungsbetrag.
+    expect(offen).toHaveTextContent(/€\s1.600,00 offen, davon €\s400,00 überfällig/);
+    expect(within(offen).getByRole('button', { name: /RE-alt/ })).toHaveTextContent(/Rest von €\s600,00/);
+    // Zuoberst — und kein Beleg zweimal auf der Seite.
+    const uebersicht = offen.parentElement!;
+    expect(uebersicht.firstElementChild).toBe(offen);
+    const juengste = screen.getByRole('heading', { name: 'Jüngste Belege' }).closest('section')!;
+    expect(nummern(juengste)).toEqual(['AN-weg', 'RE-bezahlt']);
+  });
+
+  it('ein Entwurf ohne Positionen sagt das, statt „€ 0,00“ — ein gespeicherter Betrag bleibt stehen', async () => {
+    angebote = [
+      { id: 'a1', quoteNumber: 'AN-leer', quoteDate: '2026-09-01', totalNetto: 0, totalBrutto: 0, positions: [], status: 'Entwurf' },
+      { id: 'a2', quoteNumber: 'AN-voll', quoteDate: '2026-09-02', totalNetto: 200, totalBrutto: 240, positions: [], status: 'Entwurf' },
+    ] as unknown as (Quote & { id: string })[];
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(within(offen).getByRole('link', { name: /AN-leer/ })).toHaveTextContent('noch ohne Positionen'));
+    expect(within(offen).getByRole('link', { name: /AN-leer/ })).not.toHaveTextContent('0,00');
+    expect(within(offen).getByRole('link', { name: /AN-voll/ })).toHaveTextContent(/€\s200,00 netto/);
+  });
+
+  it('mehr als fünf: die Karte sagt, wie viele noch kommen', async () => {
+    rechnungen = Array.from({ length: 7 }, (_, i) => ({
+      id: `r${i}`, invoiceNumber: `RE-${i}`, invoiceDate: '2026-09-12', dueDate: '2099-12-31', projectNumber: '2026-001', totalBrutto: 100, paymentStatus: 'Offen',
+    }));
+    zeige();
+    const offen = await karte();
+    await waitFor(() => expect(nummern(offen)).toHaveLength(5));
+    expect(offen).toHaveTextContent('und 2 weitere unter „Belege“');
+  });
+
+  it('ist nichts offen, steht das da — ein Ladefehler sieht nicht so aus', async () => {
+    const { unmount } = zeige();
+    expect(await within(await karte()).findByText('Nichts offen.')).toBeInTheDocument();
+    unmount();
+    localStorage.clear();
+    rechnungenWirft = true;
+    zeige();
+    const offen = await karte();
+    expect(await within(offen).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(within(offen).queryByText('Nichts offen.')).toBeNull();
+  });
 });
 
 describe('Die Stammdaten für alle, die nur lesen', () => {
@@ -343,7 +413,7 @@ describe('Die Stammdaten für alle, die nur lesen', () => {
   it('macht Adresse und Telefon zum Handgriff', async () => {
     zeige();
     await screen.findByText('Kundendaten');
-    expect(screen.getByRole('link', { name: /in Google Maps öffnen/ })).toHaveAttribute(
+    expect(within(screen.getByRole('complementary')).getByRole('link', { name: /in Google Maps öffnen/ })).toHaveAttribute(
       'href',
       expect.stringContaining('google.com/maps'),
     );
@@ -729,7 +799,9 @@ describe('Die Rechnungen der Akte', () => {
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
     const zeile = await screen.findByRole('button', { name: /^RE-2026-1001/ });
-    expect(screen.getByText(/1.200,00 brutto · Teilbezahlt/)).toBeInTheDocument();
+    expect(zeile).toHaveTextContent(/Teilbezahlt €\s1.200,00 brutto$/);
+    // V11: der Stand mit seinem Zeichen, wie in jeder Belegzeile — vorher ein Wort im grauen Text.
+    expect(within(zeile).getByText('Teilbezahlt')).toHaveClass('stand');
     // Gegenprobe zum alten Weg: kein Verweis mehr, der die Seite wechselt.
     expect(screen.queryByRole('link', { name: 'RE-2026-1001' })).toBeNull();
     await userEvent.click(zeile);
@@ -1160,9 +1232,7 @@ describe('Viele Baustellen eines Kunden (A12)', () => {
 
 /* V3 (Durchsicht 15.11.2026): Neues für diesen Kunden beginnt in seiner Akte. */
 describe('Neu für diesen Kunden (V3)', () => {
-  it('das ⋯ der Akte bietet Eingang, Angebot, Baustelle und Wartung an — mit dem Kunden in der Adresse', async () => {
-    const nutzer = userEvent.setup();
-    render(
+  const akte = () => render(
       <MemoryRouter initialEntries={['/customers/k1']}>
         <ToastProvider>
           <Routes>
@@ -1171,13 +1241,53 @@ describe('Neu für diesen Kunden (V3)', () => {
           </Routes>
         </ToastProvider>
       </MemoryRouter>,
-    );
+  );
+
+  it('die Akte bietet Baustelle als Hauptaktion, Eingang, Angebot und Wartung im ⋯ an — mit dem Kunden in der Adresse', async () => {
+    const nutzer = userEvent.setup();
+    akte();
+    // V11: der nächste Schritt ist der eine gefüllte Knopf. Gegenprobe: vorher war „Bearbeiten“ gefüllt.
+    const kopf = (await screen.findByRole('button', { name: 'Neue Baustelle' })).closest('.seitenkopf')!;
+    expect(screen.getByRole('button', { name: 'Neue Baustelle' })).toHaveClass('bg-brand');
+    expect(within(kopf as HTMLElement).getByRole('button', { name: 'Bearbeiten' })).not.toHaveClass('bg-brand');
     await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Kunde/ }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(
-      expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Baustelle', 'Neue Wartung']),
-    );
+    const menue = screen.getAllByRole('menuitem').map((m) => m.textContent);
+    expect(menue).toEqual(expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Wartung']));
+    expect(menue).not.toContain('Neue Baustelle');
     await nutzer.click(screen.getByRole('menuitem', { name: 'Neues Angebot' }));
     expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
+  });
+
+  describe('am Handy (V11)', () => {
+    const vorher = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => { window.matchMedia = vorher; });
+
+    it('„Anrufen“ ist der eine gefüllte Knopf, Mail und Route stehen daneben, alles Übrige im ⋯', async () => {
+      const nutzer = userEvent.setup();
+      kunden = [{ ...KUNDE, email: 'huber@example.at' }];
+      akte();
+      const anruf = await screen.findByRole('link', { name: /^Anrufen/ });
+      expect(anruf).toHaveAttribute('href', 'tel:+436641234567');
+      expect(anruf).toHaveClass('bg-brand');
+      const reihe = anruf.closest('.akten-handgriffe') as HTMLElement;
+      expect(within(reihe).getAllByRole('link').map((l) => l.textContent!.split(/[: ]/)[0])).toEqual(['Anrufen', 'Mail', 'Route']);
+      expect(document.querySelectorAll('.akten-kopf .bg-brand')).toHaveLength(1);
+      await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Kunde/ }));
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(
+        expect.arrayContaining(['Neue Baustelle', 'Neues Angebot', 'Bearbeiten', 'Kontaktdaten']));
+    });
+
+    it('fehlt die Angabe, fehlt der Knopf — ohne Telefon ist wieder „Neue Baustelle“ die Hauptaktion', async () => {
+      kunden = [{ ...KUNDE, contactPhone: '', email: '' }];
+      akte();
+      expect(await screen.findByRole('button', { name: 'Neue Baustelle' })).toHaveClass('bg-brand');
+      expect(screen.queryByRole('link', { name: /^Anrufen/ })).toBeNull();
+      const reihe = document.querySelector('.akten-handgriffe') as HTMLElement;
+      expect(within(reihe).getAllByRole('link').map((l) => l.textContent!.split(/[: ]/)[0])).toEqual(['Route']);
+    });
   });
 });
 

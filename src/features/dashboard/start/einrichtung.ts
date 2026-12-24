@@ -8,7 +8,7 @@ import { ZIEL } from './ziele';
  *
  * Gewählt wird nur, WAS dasteht, nie, ob jemand etwas sehen DARF: eine
  * Kennzahl erscheint nur, wenn die Rolle ihre Zielseite sehen darf und ihre
- * Daten geladen sind (`aufbau.ts`). Ein Thema unter „Zu erledigen“ lässt sich
+ * Daten geladen sind (`aufbau.ts`). Ein Thema unter „Braucht dich heute“ lässt sich
  * ausblenden, aber nicht still: unten steht, wie viel ausgeblendet ist, und
  * ein Tipp zeigt es. Warnungen zum Zustand der App (Nachtläufe, fehlendes
  * Eintrittsdatum, „Nicht geladen“) bleiben immer stehen.

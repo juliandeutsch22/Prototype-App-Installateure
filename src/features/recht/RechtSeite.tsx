@@ -74,7 +74,7 @@ export default function RechtSeite({ titel, art }: { titel: string; art: 'impres
           <PageHeader
             ort="Rechtliches"
             title={titel}
-            subtitle={fassung ? `Stand: ${datumAusMs(Date.parse(standVon(fassung, texte?.betreiber)))}` : undefined}
+            auskunft={fassung ? `Stand: ${datumAusMs(Date.parse(standVon(fassung, texte?.betreiber)))}` : undefined}
           />
           {entwurf && (
             <div role="note">

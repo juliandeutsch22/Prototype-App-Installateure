@@ -217,12 +217,30 @@ const ZELLE_KLASSE: Record<Tageswert['zustand'], string> = {
   zukunft: 'mw-zelle-zukunft',
 };
 
+/*
+  AM TABLET IST EINE ZELLE 38 PX BREIT: „Berufsschule“ stand dort in vier
+  Zeilen, „Feiertag“ in drei. Dort steht das Kürzel (`.mw-art` in
+  lot-uebersicht.css); den vollen Namen trägt der Knopf für die Vorlesehilfe
+  und das Fenster dahinter. Kurze Worte („Urlaub“, „Krank“) bleiben ganz.
+*/
+const ART_KURZ: Record<string, string> = {
+  Feiertag: 'FT',
+  Berufsschule: 'BS',
+  Sonderurlaub: 'SU',
+  'Unbezahlter Urlaub': 'UU',
+  Zeitausgleich: 'ZA',
+  Arztbesuch: 'Arzt',
+};
+function Art({ wort }: { wort: string }) {
+  return <span className="mw-art" data-kurz={ART_KURZ[wort]}><span>{wort}</span></span>;
+}
+
 /** Was in der Zelle steht (Auftrag 3.4): Stunden und Von–Bis, „fehlt“, die Art als Wort, „–“, „Feiertag“, „heute“. */
 function zellInhalt(t: Tageswert, heute: string): ReactNode {
   switch (t.zustand) {
     case 'ok':
     case 'grenze':
-      if (t.istMin === 0 && t.abwesenheit) return <span className="mw-art">{artWort(t.abwesenheit)}</span>;
+      if (t.istMin === 0 && t.abwesenheit) return <Art wort={artWort(t.abwesenheit)} />;
       return (
         <>
           <span className="mw-std">{kurzeZeit(t.istMin)}</span>
@@ -234,9 +252,9 @@ function zellInhalt(t: Tageswert, heute: string): ReactNode {
     case 'fehlt':
       return 'fehlt';
     case 'weg':
-      return t.abwesenheit ? <span className="mw-art">{artWort(t.abwesenheit)}</span> : '';
+      return t.abwesenheit ? <Art wort={artWort(t.abwesenheit)} /> : '';
     case 'frei':
-      return t.feiertag ? 'Feiertag' : '–';
+      return t.feiertag ? <Art wort="Feiertag" /> : '–';
     case 'zukunft':
       return t.tag === heute ? 'heute' : '';
   }

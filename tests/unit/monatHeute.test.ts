@@ -42,9 +42,9 @@ describe('Monatsplan: heute als Spalte (E77, V10)', () => {
       const css = readFileSync(`src/styles/${datei}`, 'utf8');
       for (const [, sel, rumpf] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
         if (!/\.mo-hg-heute\b/.test(sel) || /:hover/.test(sel)) continue;
-        // Die gemeinsame Grundregel setzt `border: 0` und die Trennlinie in der
-        // Farbe des Grunds — die gilt für jeden Tag gleich und bleibt.
-        const ohneGrundregel = rumpf.replace(/border: 0;|border-right: 1px solid var\(--bg\);/g, '');
+        // Die gemeinsame Grundregel setzt `border: 0` und die Trennlinie je
+        // Tag — die gilt für jeden Tag gleich und bleibt.
+        const ohneGrundregel = rumpf.replace(/border: 0;|border-right: 1px solid var\(--border\);/g, '');
         expect(ohneGrundregel, `${datei}: ${sel.trim()}`).not.toMatch(/box-shadow|border|outline/);
       }
     }
@@ -98,10 +98,10 @@ describe('Woche: heute als dunkler Kopf und warme Spalte (V10)', () => {
     expect(regel(planung, '.wp-kopf-heute :is(.kopf-tag, .kopf-warnung, .kopf-termine), .wp-kopf-schmal-heute .kopf-tag')).toMatch(/color: var\(--auf-dunkel\)/);
   });
 
-  it('das Senkblei im Kopf: Faden und Raute, ohne Klickfläche — im dunklen Kopf in der leisen hellen Schrift', () => {
+  it('das Senkblei im Kopf: Faden und Blei, ohne Klickfläche — im dunklen Kopf in der leisen hellen Schrift', () => {
     expect(regel(planung, '.spalten-lot')).toMatch(/pointer-events: none/);
     expect(regel(planung, '.spalten-lot::before')).toMatch(/width: 1px;.*background: var\(--accent-deep\)/);
-    expect(regel(planung, '.spalten-lot::after')).toMatch(/clip-path: polygon\(50% 0, 100% 40%, 50% 100%, 0 40%\)/);
+    expect(regel(planung, '.spalten-lot::after')).toMatch(/ mask: var\(--blei-form\)/);
     expect(planung).toMatch(/:is\(\.wp-kopf-heute, \.wp-kopf-schmal-heute, \.mo-kopf-heute\) \.spalten-lot::after \{ background: var\(--auf-dunkel-leise\); \}/);
   });
 

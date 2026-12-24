@@ -24,6 +24,13 @@ export interface Zeile {
   titel: string;
   detail?: string;
   status?: { text: string; ton: Ton };
+  /**
+   * Der nächste Schritt als Knopf in der Zeile (V11): „Entscheiden“,
+   * „Mahnen“. Der Status daneben bleibt der Zustand („12 Tage“, „heute“);
+   * wo die Handlung schon alles sagt, steht keiner. Die Zeile ist EIN Verweis,
+   * der Knopf ihr sichtbares Ende — sonst gäbe es zwei Ziele für dasselbe.
+   */
+  schritt?: string;
   /** Wohin die Zeile führt. */
   to?: string;
   /**

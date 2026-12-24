@@ -8,106 +8,46 @@ import { useAuth } from '@/app/AuthContext';
 import { canAccess, zusatzrechte } from '@/app/navigation';
 import { kanalBaustelle } from '@/lib/db/nachrichten';
 import { grundAus } from '@/lib/fehlerGrund';
-import Angaben, { Nummer } from '@/components/Angaben';
-import { calcWorkMin, fmtDauer } from '@/lib/time';
 
 /**
- * WAS MAN AN EINEM EINSATZ TUT — überall in derselben Gestalt (E72, 09.11.2026).
+ * WAS MAN AN EINER BAUSTELLE TUT — für Zeilen einer Liste („Meine
+ * Baustellen“): dort steht nie ein gefüllter Knopf (R2, E72), Adresse und
+ * Telefon sind `.link-kontakt` mit Symbol. Der Einsatz selbst hat seit V11
+ * seine eigene Karte mit einer Hauptaktion (`EinsatzKarte`).
  *
- * Dieselben Handlungen sahen je Seite anders aus: auf der Startseite war die
- * Adresse ein unterstrichener Text ohne Symbol, „Wie zuletzt buchen“ beim
- * Monteur reiner Petrol-Text und ab dem zweiten Einsatz „Zeit erfassen ›“ ein
- * Verweis; im Einsatzplan trug jeder Einsatz einen gefüllten „Zeit erfassen“,
- * Adresse und Telefon standen dort als gerahmte Knöpfe; in „Meine Baustellen“
- * war die Adresse ein gefüllter Balken „Route: …“. Jetzt:
- *
- *   - Zeit, Schein und „Wie zuletzt buchen“ sind Zweitknöpfe. Gefüllt ist die
- *     eine Hauptaktion der Seite — beim Monteur steht „Zeit erfassen“ dafür
- *     schon im Seitenkopf; im Einsatzplan ist jeder Einsatz eine Zeile einer
- *     Liste, und in Listenzeilen steht nie ein gefüllter Knopf (R2).
- *   - Adresse und Telefon sind `.link-kontakt` mit Symbol, wie in Akten,
- *     Listen und Terminen: als antippbar erkennbar, aber leiser als die Knöpfe.
- *
- * Funktion bleibt dieselbe: Baustelle und Helfer-Rolle wandern ins
- * Zeitformular, der Schein bekommt die Baustelle (und im Einsatzplan das
- * Datum) mit, „Wie zuletzt buchen“ bringt die Zeiten der letzten Buchung mit
- * und bucht nicht selbst.
+ * Baustelle und Helfer-Rolle wandern ins Zeitformular, der Schein bekommt die
+ * Baustelle und, wo es einen gibt, den Tag mit.
  */
-
-export interface ZuletztGebucht {
-  startTime: string;
-  endTime: string;
-  breakDuration: number;
-}
-
 export function EinsatzKnoepfe({
   projectNumber,
   asHelper,
   datum,
   zeit,
-  andereZeit = false,
-  zuletzt,
   schein,
   className = '',
-  zeitNurBreit = false,
   scheinNurBreit = false,
 }: {
   projectNumber: string;
   asHelper?: boolean;
-  /** Tag des Einsatzes — der Schein übernimmt ihn (Einsatzplan). */
+  /** Tag des Einsatzes — der Schein übernimmt ihn. */
   datum?: string;
-  /** „Zeit erfassen“ anbieten. Mit `zuletzt` heißt der Knopf „Wie zuletzt buchen“. */
+  /** „Zeit erfassen“ anbieten. */
   zeit: boolean;
-  /** Neben „Wie zuletzt buchen“ der Weg zu anderen Zeiten — wo „Zeit erfassen“ nicht schon im Seitenkopf steht. */
-  andereZeit?: boolean;
-  zuletzt?: ZuletztGebucht | null;
   /** Darf „Schein schreiben“ angeboten werden (Modul an, Rolle darf)? */
   schein: boolean;
   className?: string;
-  /** Der Zeitknopf nur ab dem Tablet — am Handy ist der Timer der Weg zur Zeit (D7, E90). */
-  zeitNurBreit?: boolean;
   /** „Schein schreiben“ nur ab dem Tablet — am Handy steht er in der Leiste darunter (`EinsatzWegeleiste`). */
   scheinNurBreit?: boolean;
 }) {
-  const helfer = !!asHelper;
   const nb = (an: boolean) => (an ? 'max-md:hidden' : '');
-  const minuten = zuletzt ? calcWorkMin({ ...zuletzt, status: 'Anwesend' }) : 0;
   if (!zeit && !schein) return null;
-  // Steht am Handy keiner der Knöpfe da, auch der Abstand ihrer Reihe nicht.
-  const amHandyLeer = (!zeit || zeitNurBreit) && (!schein || scheinNurBreit);
   return (
     // Am Handy untereinander in voller Breite (wie der Formularfuß, R7) — nebeneinander brachen sie je nach Wortlänge ungleich um.
-    <div className={`einsatz-knoepfe flex flex-col gap-2 md:flex-row md:flex-wrap ${className} ${nb(amHandyLeer)}`}>
-      {zeit && zuletzt ? (
-        <KnopfLink
-          variant="secondary"
-          to="/time"
-          state={{
-            projectNumber,
-            asHelper: helfer,
-            startTime: zuletzt.startTime,
-            endTime: zuletzt.endTime,
-            breakDuration: zuletzt.breakDuration,
-          }}
-          className={`einsatz-wie-zuletzt ${nb(zeitNurBreit)}`}
-        >
-          {/* Von wann bis wann links, was dabei herauskommt rechts (D1-P7) — statt dreier Angaben in einer Punktkette. */}
-          <span className="flex w-full flex-col items-stretch">
-            <span className="text-center">Wie zuletzt buchen</span>
-            <span className="flex justify-between gap-4 text-xs text-ink-muted">
-              <span><Angaben teile={[<Nummer>{zuletzt.startTime}–{zuletzt.endTime}</Nummer>, `${zuletzt.breakDuration} min Pause`]} /></span>
-              <Nummer>{fmtDauer(minuten)}</Nummer>
-            </span>
-          </span>
-        </KnopfLink>
-      ) : zeit ? (
-        <KnopfLink variant="secondary" to="/time" state={{ projectNumber, asHelper: helfer }} className={nb(zeitNurBreit)}>
+    // Steht dort keiner der Knöpfe da, auch der Abstand ihrer Reihe nicht.
+    <div className={`einsatz-knoepfe flex flex-col gap-2 md:flex-row md:flex-wrap ${className} ${nb(!zeit && scheinNurBreit)}`}>
+      {zeit && (
+        <KnopfLink variant="secondary" to="/time" state={{ projectNumber, asHelper: !!asHelper }}>
           Zeit erfassen
-        </KnopfLink>
-      ) : null}
-      {zeit && zuletzt && andereZeit && (
-        <KnopfLink variant="secondary" to="/time" state={{ projectNumber, asHelper: helfer }} className={nb(zeitNurBreit)}>
-          Andere Zeit
         </KnopfLink>
       )}
       {schein && (
@@ -256,7 +196,7 @@ export function useEinsatzWege(): EinsatzWege {
  * Öffnet den Thread der Baustelle; angelegt wird er erst dabei, wie in der
  * Baustellenakte — eine Baustelle ohne Nachrichten hat keinen leeren Thread.
  */
-function NachrichtZurBaustelle({ projectId, className = '', leiste = false }: { projectId: string; className?: string; leiste?: boolean }) {
+export function NachrichtZurBaustelle({ projectId, className = '', leiste = false }: { projectId: string; className?: string; leiste?: boolean }) {
   const navigate = useNavigate();
   // Die Startseite hat die Meldungen; eine Seite allein (Prüfungen) geht ohne.
   const toast = useToastWennDa();

@@ -81,7 +81,7 @@ describe('Katalog und Preisvergleich', () => {
       </MemoryRouter>,
     );
     await userEvent.type(screen.getByLabelText('Einstellung suchen'), 'Preissprung');
-    expect(await screen.findByText('Treffer (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Treffer (1)' })).toBeInTheDocument();
     expect(screen.getByText('Sätze und Kosten')).toBeInTheDocument();
   });
 });

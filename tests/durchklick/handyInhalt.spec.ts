@@ -42,7 +42,8 @@ test('Gegenprobe: am Tablet steht das Schriftfeld wie bisher', async ({ page }) 
   await anmelden(page, CHEFIN.email);
   await seite(page, '/admin-projects');
   await expect(page.locator('.seitenkopf-stand')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Anlegen und suchen — geändert wird in der Akte')).toBeVisible();
+  // Die Beschreibung steht seit V11 auf keiner Breite offen da (E101).
+  await expect(page.getByText('Anlegen und suchen — geändert wird in der Akte')).toBeHidden();
 });
 
 test('Baustellenakte am Handy: Angaben als Blatt, Stand neben der Nummer, Titel in der Kopfzeile', async ({ page }) => {
@@ -102,9 +103,11 @@ test('Gegenprobe: ab dem Tablet trägt der Kopf der Akte die Eckdaten, kein Blat
 });
 
 test('Einstellungen am Handy: die Kante beginnt am ersten angeschnittenen Reiter', async ({ page }) => {
-  await page.setViewportSize(HANDY);
+  // 375 px (iPhone mini): dort ist „Zeitfelder“ wirklich angeschnitten. Bei 390 px endet er genau am Rand, und die Kante beginnt spätestens bei 88 %.
+  await page.setViewportSize({ width: 375, height: 812 });
   await anmelden(page, CHEFIN.email);
-  await seite(page, '/settings');
+  // Die längste Gruppe: nur dort passen nicht alle Reiter ins Bild (V11, `gruppen.ts`).
+  await seite(page, '/settings/firma');
   const leiste = page.locator('.reiterleiste').first();
   await expect(leiste).toHaveAttribute('data-mehr-rechts', '', { timeout: 15_000 });
   const lage = await leiste.evaluate((el) => {
@@ -129,16 +132,17 @@ test.describe('Läuft der Arbeitstag', () => {
     await admin.from('companies').update({ modules: {} }).eq('id', BETRIEB);
   });
 
-  test('rückt die Hauptaktion in den Seitenkopf — unten steht nur die Leiste des Timers', async ({ page }) => {
+  test('schwebt die Hauptaktion nicht — unten steht nur die Leiste des Timers', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize(HANDY);
     await anmelden(page, MONTEUR.email);
     await seite(page, '/worksheets');
-    // Ohne laufenden Arbeitstag: die Hauptaktion unten im Daumenbereich.
+    // Ohne laufenden Arbeitstag: das Plus steht im Seitenkopf, und am Seitenende ist Platz für den schwebenden Kreis (V11).
+    const luftUnten = () => page.locator('.inhalt').evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
     const knopf = page.getByRole('link', { name: 'Neuer Schein' }).first();
     await expect(knopf).toBeVisible({ timeout: 15_000 });
-    const ohne = (await knopf.boundingBox())!;
-    expect(ohne.y).toBeGreaterThan(844 / 2);
+    expect((await knopf.boundingBox())!.y).toBeLessThan(844 / 3);
+    expect(await luftUnten()).toBeGreaterThanOrEqual(80);
 
     await seite(page, '/');
     const karte = page.getByRole('region', { name: 'Arbeitstag' });
@@ -149,8 +153,9 @@ test.describe('Läuft der Arbeitstag', () => {
     await expect(page.getByRole('region', { name: 'Laufender Arbeitstag' }).locator('visible=true')).toBeVisible({ timeout: 15_000 });
     const mit = (await page.getByRole('link', { name: 'Neuer Schein' }).first().boundingBox())!;
     expect(mit.y).toBeLessThan(844 / 3);
-    // Über der Navigation steht nur noch eine Leiste: kein fester Daumenbereich mehr.
-    const fest = await page.locator('.daumen').evaluateAll((d) => d.filter((e) => getComputedStyle(e).display !== 'contents' && getComputedStyle(e).position === 'fixed').map((e) => e.outerHTML.slice(0, 120)));
+    // Über der Navigation steht nur noch eine Leiste: kein Kreis, der schwebt, und kein Platz dafür.
+    expect(await luftUnten()).toBeLessThan(80);
+    const fest = await page.locator('.daumen, .daumen > *').evaluateAll((d) => d.filter((e) => getComputedStyle(e).position === 'fixed').map((e) => e.outerHTML.slice(0, 120)));
     expect(fest).toEqual([]);
     // Der Titel bricht nicht für den Knopf: er steht ganz in einer Zeile.
     const titel = (await page.getByRole('heading', { level: 1 }).boundingBox())!;

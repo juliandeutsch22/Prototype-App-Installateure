@@ -182,13 +182,13 @@ describe('Trenner, Uhrzeit und Kürzel im Verlauf', () => {
 describe('Startseite', () => {
   it('eine Zeile für die eigenen ungelesenen, keine bei null', () => {
     expect(nachrichtenZeile(0)).toBeNull();
-    expect(nachrichtenZeile(1)).toMatchObject({ titel: '1 ungelesene Nachricht', to: '/nachrichten', status: { ton: 'leise' } });
+    expect(nachrichtenZeile(1)).toMatchObject({ titel: '1 ungelesene Nachricht', to: '/nachrichten', schritt: 'Lesen' });
     expect(ungeleseneNachrichten(3)?.zeilen[0].titel).toBe('3 ungelesene Nachrichten');
   });
 
-  it('gemeldete Nachrichten für die Geschäftsführung, Bernstein', () => {
+  it('gemeldete Nachrichten für die Geschäftsführung — mit dem Schritt in der Zeile', () => {
     expect(meldungenZeile(undefined)).toBeNull();
-    expect(meldungenZeile(2)).toMatchObject({ titel: '2 gemeldete Nachrichten', to: '/settings/nachrichten', status: { ton: 'warn' } });
+    expect(meldungenZeile(2)).toMatchObject({ titel: '2 gemeldete Nachrichten', to: '/settings/nachrichten', schritt: 'Ansehen' });
   });
 });
 

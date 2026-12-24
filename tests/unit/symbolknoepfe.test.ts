@@ -50,12 +50,13 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
     expect(quelle('src/features/assignments/TeamWoche.tsx')).not.toMatch(/^\s*[‹›]\s*$/m);
   });
 
-  it('zurück zu heute ist der Petrol-Kreis mit dem Kalender, in Planung und Team-Woche gleich', () => {
+  // V11: als Kontur — gefüllt ist nur die Hauptaktion der Seite.
+  it('zurück zu heute ist der Kreis mit dem Kalender, in Planung und Team-Woche gleich', () => {
     // Team-Woche und Einsatzplan haben ihn aus `KalenderKopf` (Paket 14).
     expect(quelle('src/features/assignments/TeamWoche.tsx')).toMatch(/onHeute=\{/);
     for (const datei of ['src/features/assignments/Einsatzplanung.tsx', 'src/components/MonthCalendar.tsx']) {
       const q = quelle(datei);
-      expect(q, datei).toMatch(/<IconButton\s+rund\s+className="planung-heute"/);
+      expect(q, datei).toMatch(/<IconButton\s+rund="kontur"\s+className="planung-heute"/);
       expect(q, datei).toContain('<Icon name="heute" size={20} />');
       expect(q, datei).not.toMatch(/>\s*Diese Woche\s*</);
     }
@@ -120,7 +121,8 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
     expect(quelle('src/features/maintenance/WartungenView.tsx')).toContain("[{ label: 'Löschen …', onSelect: () => setToDelete(bearbeitet), danger: true }]");
     // Die Hauptaktion einer Seite und eines Abschnitts.
     expect(quelle('src/features/quotes/AngebotView.tsx')).toMatch(/>\s*PDF herunterladen\s*</);
-    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('<Button onClick={() => setBearbeitet(true)}>Bearbeiten</Button>');
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("const bearbeiten = { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) };");
+    expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('<Button onClick={haupt.onSelect}>{haupt.label}</Button>');
     // Entscheidungen.
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).toMatch(/>\s*Weiterbearbeiten\s*</);
     expect(quelle('src/features/quotes/QuotesView.tsx')).toMatch(/>\s*Annehmen → Baustelle\s*</);

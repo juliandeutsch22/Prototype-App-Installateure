@@ -32,13 +32,12 @@ const OFFEN: { pfad: string; rolle: string; paket: string }[] = [
   { pfad: '/assignments/woche?ansicht=monat', rolle: 'dt', paket: '17 (V-9): Einsatz-Vorschau des Monats' },
   { pfad: '/impressum', rolle: 'titel-karte', paket: '20 (V-10)' },
   { pfad: '/datenschutz', rolle: 'titel-karte', paket: '20 (V-10)' },
-  { pfad: '/?fall=startpasswort', rolle: 'titel-karte', paket: '20: „Passwort vergeben“ auf der Willkommensseite' },
 ];
 
 async function funde(page: Page): Promise<Fund[]> {
   return page.evaluate(() => {
     const aus: { rolle: string; px: number; wo: string }[] = [];
-    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 18]];
+    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 18], ['karte-achse', '.karte-achse', 12]];
     for (const [rolle, waehler, soll] of SOLL) for (const el of document.querySelectorAll<HTMLElement>(waehler)) {
       if (!el.textContent?.trim() || el.closest('.sr-only') || el.getBoundingClientRect().width < 2) continue;
       // Gemessen wird, was gezeichnet ist: die Schrift des Texts, nicht des leeren Kastens darum.
@@ -82,7 +81,7 @@ for (let teil = 0; teil < TEILE; teil++) {
           await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('main details').forEach((d) => { d.open = true; }));
           for (const k of (await page.locator('main .ue-projekte button[aria-expanded="false"], main .karte button[aria-expanded="false"]:not([aria-haspopup])').all()).slice(0, 8)) await k.click({ timeout: 1500 }).catch(() => undefined);
         } else {
-          const ziel = page.locator(zustand === 'zeile' ? 'main .zeile .zeile-ziel, main .mo-balken' : '.seitenkopf-rechts .daumen :is(button, a)').locator('visible=true').first();
+          const ziel = page.locator(zustand === 'zeile' ? 'main .zeile .zeile-ziel, main .mo-balken' : '.seitenkopf .daumen :is(button, a)').locator('visible=true').first();
           if (!(await ziel.count())) continue;
           await ziel.click({ timeout: 5000 }).catch(() => undefined);
         }

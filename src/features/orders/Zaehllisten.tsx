@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import type { Lagerort } from '@/types';
 import { inventurAnlegen, inventurListen, type InventurUmfang, type Zaehlliste } from '@/lib/db/inventur';
 import Card from '@/components/Card';
-import Button from '@/components/Button';
+import Angaben from '@/components/Angaben';
+import { Messlatte } from '@/components/Lotwege';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
@@ -28,6 +29,8 @@ export default function Zaehllisten({
   orte,
   mitOrten,
   warengruppen,
+  neuOffen,
+  onNeuOffen: setNeuOffen,
 }: {
   /** Alle Orte des Betriebs — leer, wenn „Lagerorte und Fahrzeuglager“ aus ist. */
   orte: readonly Lagerort[];
@@ -35,6 +38,9 @@ export default function Zaehllisten({
   mitOrten: boolean;
   /** Die Warengruppen der Lagerartikel — Vorschläge für den Filter. */
   warengruppen: readonly string[];
+  /** Das Fenster „Neue Zählliste“ — geöffnet von der Hauptaktion im Seitenkopf. */
+  neuOffen: boolean;
+  onNeuOffen: (offen: boolean) => void;
 }) {
   const navigate = useNavigate();
   const [listen, setListen] = useState<Zaehlliste[] | null>(null);
@@ -42,7 +48,6 @@ export default function Zaehllisten({
   const [versuch, setVersuch] = useState(0);
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — sie holt dann nach.
   useBeiAktualisieren(() => setVersuch((v) => v + 1));
-  const [neuOffen, setNeuOffen] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -57,7 +62,7 @@ export default function Zaehllisten({
 
   const offen = (listen ?? []).filter((l) => l.zustand === 'offen');
   const gebucht = (listen ?? []).filter((l) => l.zustand === 'gebucht');
-  const titel = (l: Zaehlliste) => [l.ortName, l.bezeichnung].filter(Boolean).join(' · ');
+  const titel = (l: Zaehlliste) => <Angaben teile={[l.ortName, l.bezeichnung]} />;
 
   return (
     <>
@@ -65,7 +70,6 @@ export default function Zaehllisten({
         title="Zähllisten"
         buendig
         hint="Eine Zählliste umfasst alle Artikel eines Orts — Hauptlager, weiteres Lager oder Fahrzeug. Gezählt wird am Handy Zeile für Zeile oder auf der ausgedruckten Liste; jede Zahl ist sofort gespeichert. Verglichen wird mit dem Bestand zum Zeitpunkt der Zählung: was danach hinein- oder hinausgeht, bleibt erhalten. „Abweichungen buchen“ bucht alle Unterschiede in einem Zug, mit Grund im Bewegungsprotokoll."
-        action={<Button variant="secondary" onClick={() => setNeuOffen(true)}>Neue Zählliste</Button>}
       >
         {fehler ? (
           <div className="px-4 pb-4"><ErrorState message={fehler} onRetry={() => setVersuch((n) => n + 1)} /></div>
@@ -78,10 +82,21 @@ export default function Zaehllisten({
             {offen.map((l) => (
               <ListRow
                 key={l.id}
+                gestapelt
                 title={titel(l)}
-                subtitle={`angelegt ${datumAusMs(l.angelegtAm)}${l.angelegtVonName ? ` von ${l.angelegtVonName}` : ''} · gezählt ${zaehlzeitText(l.stichtag)}`}
-                wert={`${l.gezaehlt} von ${l.artikel} gezählt`}
+                subtitle={<Angaben teile={[
+                  `angelegt ${datumAusMs(l.angelegtAm)}${l.angelegtVonName ? ` von ${l.angelegtVonName}` : ''}`,
+                  `gezählt ${zaehlzeitText(l.stichtag)}`,
+                ]} />}
+                // Wie weit die Zählung ist, sieht man an der Strecke, ohne die zwei Zahlen zu vergleichen (V11).
+                wert={
+                  <span className="zaehl-stand">
+                    {l.gezaehlt} von {l.artikel} gezählt
+                    <Messlatte ist={l.gezaehlt} soll={l.artikel} name={null} />
+                  </span>
+                }
                 onOeffnen={() => navigate(`/lager/inventur/${l.id}`)}
+                pfeil
               />
             ))}
           </List>
@@ -98,6 +113,7 @@ export default function Zaehllisten({
                 subtitle={`gebucht ${datumAusMs(l.gebuchtAm)}${l.gebuchtVonName ? ` von ${l.gebuchtVonName}` : ''}`}
                 wert={l.abweichend === 0 ? 'ohne Abweichung' : `${l.abweichend} ${l.abweichend === 1 ? 'Abweichung' : 'Abweichungen'}`}
                 onOeffnen={() => navigate(`/lager/inventur/${l.id}`)}
+                pfeil
               />
             ))}
           </List>

@@ -17,6 +17,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 const BREITEN = [
   { name: 'Handy', width: 390, height: 844 },
+  // iPad 10,2 Zoll: dort sprang der Taktgeber ohne Ende hin und her (24.12.2026) — bei 834 px fiel es nicht auf.
+  { name: 'Tablet 810', width: 810, height: 1080 },
   { name: 'Tablet', width: 834, height: 1112 },
   { name: 'Schreibtisch', width: 1440, height: 900 },
 ];
@@ -49,7 +51,7 @@ for (const seite of [
   { pfad: '/impressum', titel: 'Impressum', andere: 'Datenschutz' },
   { pfad: '/datenschutz', titel: 'Datenschutzerklärung', andere: 'Impressum' },
 ]) {
-  test(`${seite.titel}: Raster, ein Blatt auf den Linien, Linie „Lot“ — in drei Breiten`, async ({ page }) => {
+  test(`${seite.titel}: Raster, ein Blatt auf den Linien, Linie „Lot“ — in vier Breiten`, async ({ page }) => {
     for (const breite of BREITEN) {
       await page.setViewportSize(breite);
       await page.goto(seite.pfad);
@@ -66,6 +68,17 @@ for (const seite of [
       expect(kanten, `${breite.name}: Raster und genau ein Blatt`).toMatchObject({ blaetter: 1, raster: true });
       // Der Endstand zählt: lädt eine Schrift nach dem ersten Zeichnen, richtet der Taktgeber neu aus.
       await expect.poll(async () => (await blattKanten(page)).daneben, { message: `${breite.name}: Kanten neben dem Raster`, timeout: 5_000 }).toEqual([]);
+      // Und es bleibt dabei: über dreißig Bilder steht das Blatt still.
+      const lagen = await page.evaluate(async () => {
+        const gesehen = new Set<string>();
+        for (let i = 0; i < 30; i += 1) {
+          await new Promise((fertig) => requestAnimationFrame(fertig));
+          const r = document.querySelector('.inhalt .karte')!.getBoundingClientRect();
+          gesehen.add(`${r.left} ${r.width}`);
+        }
+        return [...gesehen];
+      });
+      expect(lagen, `${breite.name}: das Blatt steht still`).toHaveLength(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${breite.name}: seitlich`).toBe(0);
 
       const stil = await page.evaluate(() => ({

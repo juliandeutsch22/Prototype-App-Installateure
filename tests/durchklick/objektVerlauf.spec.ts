@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { admin, BETRIEB, BUERO, CHEFIN } from './aufbau';
-import { anmelden, keineFehlermeldung } from './helfer';
+import { anmelden, keineFehlermeldung, seitenAktion } from './helfer';
 
 /**
  * DER ÄNDERUNGSVERLAUF EINER AKTE (M01b) — durch die ganze Kette.
@@ -30,7 +30,7 @@ test('Änderungsverlauf: die Chefin ändert die Telefonnummer, das Büro sieht e
   try {
     await anmelden(page, CHEFIN.email);
     await page.goto(`/customers/${kunde!.id}`);
-    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click({ timeout: 30_000 });
+    await (await seitenAktion(page, 'Bearbeiten')).click({ timeout: 30_000 });
     const fenster = page.getByRole('dialog', { name: 'Kunde bearbeiten' });
     await fenster.getByLabel('Telefon', { exact: true }).fill(neu);
     await fenster.getByRole('button', { name: 'Speichern', exact: true }).click();

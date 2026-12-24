@@ -24,7 +24,7 @@ async function anmelden(page: Page) {
     await page.getByLabel('Code aus der App').fill(totp(faktor));
     await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   }
-  await expect(page.getByRole('heading', { name: 'Betriebe', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Betriebe', exact: true })).toBeVisible({ timeout: 20_000 });
   });
 }
 

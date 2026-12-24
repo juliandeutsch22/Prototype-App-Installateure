@@ -65,6 +65,7 @@ import { baustellenTitel } from '@/lib/baustellenTitel';
 import { besetzung, betriebZuFuer, ganztagsWeg } from '@/features/assignments/besetzung';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
 import { einsatzZeit } from '@/features/assignments/einsatzZeit';
+import { nachBeginn } from '@/features/assignments/aktuellerEinsatz';
 import { montagDer, wocheAb } from '@/features/assignments/wochenplan';
 import { offeneNachtraege, NACHTRAG_TAGE, type OffenerNachtrag } from '@/features/worksheets/zeitNachtrag';
 import { auffaelligBis, unverrechneteStundenZeilen } from '@/features/worksheets/unverrechnet';
@@ -79,6 +80,7 @@ import {
   type BudgetZeile,
   type KnappStand,
   type MaterialFehltZeile,
+  type PlanPerson,
   type TagesBaustelle,
   type FehlenZeile,
   type TeamLuecke,
@@ -125,6 +127,9 @@ export interface EinsatzZeile {
   asHelper: boolean;
   comment?: string;
   zeit?: string | null;
+  /** Beginn und Ende — woran die Startseite Reihenfolge und den laufenden erkennt. */
+  von?: string | null;
+  bis?: string | null;
   material?: RuestPosition[];
   geladen?: NonNullable<EinsatzMaterial['geladen']>;
 }
@@ -201,8 +206,8 @@ export interface StartDaten {
   wartungVorschlaege?: WartungErledigtVorschlag[];
   heuteBetrieb?: TagesBaustelle[];
   /**
-   * Die Namen der Belegschaft — für die Vorschau eines Einsatzes aus „Die
-   * Mannschaft heute“ (E98): dieselben Namen wie in der Planung, nicht die
+   * Die Namen der Belegschaft — für die Vorschau eines Einsatzes aus „Wer
+   * ist wo“ (E98): dieselben Namen wie in der Planung, nicht die
    * beim Einteilen mitgeschriebenen.
    */
   belegschaftNamen?: { uid: string; name: string }[];
@@ -211,6 +216,8 @@ export interface StartDaten {
   /** Einsätze mit ganztags Fehlenden, heute (teilweise) und morgen (V1). */
   eingeteiltFehlen?: FehlenZeile[];
   abwesendHeute?: Abwesend[];
+  /** Wer heute eingeteilt ist, mit seinen Einsätzen — für die Tagesleiste (V11). */
+  tagesplan?: PlanPerson[];
   /** Die Abwesenheiten kamen nicht (P-5): dann fehlen „Unbesetzt“, „Eingeteilte fehlen“, „Abwesend“ und die Auslastung. */
   abwesenheitUnklar?: boolean;
   auslastung?: number | null;
@@ -424,12 +431,14 @@ export async function persoenlich(
             asHelper: !!a.asHelper,
             comment: a.comment,
             zeit: einsatzZeit(a),
+            von: a.zeitVon?.slice(0, 5),
+            bis: a.zeitBis?.slice(0, 5),
             material: liste?.positionen,
             geladen: liste?.geladen ?? {},
           };
         })
         // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
-        .sort((a, b) => (a.zeit ?? '99').localeCompare(b.zeit ?? '99'));
+        .sort(nachBeginn);
     } else {
       out.heuteEigene = [];
     }
@@ -656,8 +665,8 @@ export async function team(
 
 /**
  * Jede Person einmal. Wer am selben Tag zweimal auf derselben Baustelle steht
- * (Vormittag und Nachmittag mit eigener Uhrzeit), hat zwei Einsätze — „Die
- * Mannschaft heute“ zählte daraus zwei Personen und nannte den Namen doppelt.
+ * (Vormittag und Nachmittag mit eigener Uhrzeit), hat zwei Einsätze — „Wer
+ * ist wo“ zählte daraus zwei Personen und nannte den Namen doppelt.
  */
 function jePerson<T extends { userId: string }>(zeilen: T[]): T[] {
   return [...new Map(zeilen.map((z) => [z.userId, z])).values()];
@@ -823,6 +832,25 @@ export async function leitung(
       .filter((a) => a.von <= heute && a.bis >= heute && nameVon.has(a.userId))
       .map((a) => ({ uid: a.userId, name: nameVon.get(a.userId)!, grund: a.grund, bis: a.bis, zeiten: a.zeiten }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+
+    /*
+      DIE TAGESLEISTE (V11): dieselben Zeilen wie oben, nach Personen statt
+      nach Baustellen — ohne eigene Abfrage. Wer ganztags fehlt, steht nicht
+      als „im Einsatz“ da, sondern unter den Abwesenden.
+    */
+    const jeUid = new Map<string, PlanPerson>();
+    for (const a of einsaetzeHeute) {
+      const name = nameVon.get(a.userId) ?? a.userName?.trim();
+      if (!name || ganztagsWeg(abwesendBekannt, a.userId, heute)) continue;
+      const pr = projekte.find((x) => x.projectNumber === a.projectNumber);
+      const person = jeUid.get(a.userId) ?? { uid: a.userId, name, einsaetze: [] };
+      jeUid.set(a.userId, person);
+      const [von, bis] = [a.zeitVon?.slice(0, 5) || null, a.zeitBis?.slice(0, 5) || null];
+      // Zweimal dasselbe eingetragen ist eine Auskunft, kein zweiter Balken.
+      if (person.einsaetze.some((e) => e.projectNumber === a.projectNumber && e.von === von && e.bis === bis)) continue;
+      person.einsaetze.push({ id: a.id, projectNumber: a.projectNumber, customerName: pr ? baustellenTitel(pr) : `Baustelle ${a.projectNumber}`, von, bis });
+    }
+    out.tagesplan = [...jeUid.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
     if (plan.ohne) out.ohneEinsatz = plan.ohne;
     // Ohne Betriebsurlaube (nicht geladen) keine Zahl: sonst zählte eine Woche zu als verfügbar.

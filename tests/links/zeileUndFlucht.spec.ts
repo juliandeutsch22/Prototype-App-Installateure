@@ -85,7 +85,7 @@ for (const breite of [390, 834]) {
     const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Handwerksschein schreiben' });
     await expect(knopf).toBeVisible();
     const lage = await knopf.evaluate((k) => {
-      const t = k.closest('.karte-kopf')!.querySelector('.titel-karte')!.getBoundingClientRect();
+      const t = k.closest('.karte-kopf')!.querySelector('.karte-achse, .titel-karte')!.getBoundingClientRect();
       const q = k.getBoundingClientRect();
       const kopf = k.closest('.karte-kopf')!.getBoundingClientRect();
       return { ueberdeckt: Math.max(0, Math.round(t.bottom - q.top)) * (q.left < t.right && q.top < t.bottom ? 1 : 0), ragtRaus: q.bottom > kopf.bottom + 0.5 };
@@ -94,11 +94,11 @@ for (const breite of [390, 834]) {
   });
 }
 
-test('D2-A1 bleibt gleich: ein Textverweis im Kartenkopf macht ihn nicht höher als 72 px', async ({ page }) => {
+test('D2-A1 bleibt gleich: ein Textverweis im Kartenkopf macht ihn nicht höher als 60 px (vor V11 72)', async ({ page }) => {
   await oeffnen(page, '/customers/k1', 1440);
   const kopf = page.locator('.karte-kopf:has(a:not(.lot-knopf))').locator('visible=true').first();
   const masse = await kopf.evaluate((k) => ({ kopf: k.getBoundingClientRect().height, verweis: k.querySelector('a')!.getBoundingClientRect().height }));
-  expect(masse.kopf).toBe(72);
+  expect(masse.kopf).toBe(60);
   expect(masse.verweis).toBeGreaterThanOrEqual(44);
 });
 
@@ -133,8 +133,10 @@ test('D2-A6: auch im Auftragseingang (`beleg-angaben`): die Angabe neben dem Kun
 });
 
 test('D2-A14: unter der letzten Zeile einer Akte keine Linie; dazwischen bleibt sie, die Höhe auch', async ({ page }) => {
-  await oeffnen(page, '/customers/k1', 1440);
-  const linien = await page.locator('.akten-belege').first().evaluate((ul) => [...ul.querySelectorAll('.akten-belegzeile')].map((z) => {
+  await oeffnen(page, '/admin-projects/p1', 1440);
+  // Die Rechnungen der Baustelle: unter ihnen steht nichts mehr (in der Kundenakte folgen auf „Offen“ die Wartungen).
+  const liste = page.locator('#b-rechnungen .akten-belege');
+  const linien = await liste.evaluate((ul) => [...ul.querySelectorAll('.akten-belegzeile')].map((z) => {
     const s = getComputedStyle(z);
     return { farbe: s.borderBottomColor, breite: s.borderBottomWidth };
   }));
@@ -142,7 +144,7 @@ test('D2-A14: unter der letzten Zeile einer Akte keine Linie; dazwischen bleibt 
   expect(linien[linien.length - 1]).toEqual({ farbe: 'rgba(0, 0, 0, 0)', breite: '1px' });
   for (const l of linien.slice(0, -1)) expect(l.farbe).not.toBe('rgba(0, 0, 0, 0)');
   // Folgt etwas unter der Liste („Weitere … laden“), trennt die Linie.
-  const mitFolge = await page.locator('.akten-belege').first().evaluate((ul) => { ul.after(document.createElement('p')); return getComputedStyle(ul.querySelector('li:last-child > .akten-belegzeile')!).borderBottomColor; });
+  const mitFolge = await liste.evaluate((ul) => { ul.after(document.createElement('p')); return getComputedStyle(ul.querySelector('li:last-child > .akten-belegzeile')!).borderBottomColor; });
   expect(mitFolge).not.toBe('rgba(0, 0, 0, 0)');
 });
 

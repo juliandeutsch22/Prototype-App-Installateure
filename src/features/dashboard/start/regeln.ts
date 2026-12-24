@@ -78,7 +78,7 @@ export function tageOhneBuchung(tage: string[], planNachTag: Map<string, string>
     key: `tag-${t}`,
     titel: tagVorlesen(t),
     detail: planNachTag.get(t) ? `laut Plan ${planNachTag.get(t)}` : undefined,
-    status: { text: 'nicht gebucht', ton: 'warn' },
+    schritt: 'Nachtragen',
     to: ZIEL.zeitTag(t),
   }));
   return abschnitt('tage', 'Tage ohne Buchung', zeilen, ZIEL.zeitFehlend);
@@ -114,7 +114,7 @@ export function scheinOhneZeit(nachtraege: OffenerNachtrag[]): Abschnitt | null 
       key: `nachtrag-${n.schein.id}`,
       titel: n.schein.customerName || `Baustelle ${n.schein.projectNumber}`,
       detail: `Schein vom ${datumAT(n.schein.datum)}`,
-      status: { text: 'Zeit fehlt', ton: 'warn' },
+      schritt: 'Zeit buchen',
       to: ZIEL.zeit,
     }));
   return abschnitt('nachtrag', 'Schein wartet auf Zeitbuchung', zeilen, ZIEL.zeit);
@@ -160,6 +160,7 @@ export function offeneAnforderungen(orders: MaterialOrder[], heute: string): Abs
       status: o.isUrgent
         ? { text: 'Eil', ton: 'warn' }
         : { text: o.createdAt && iso(o.createdAt) === heute ? 'heute' : o.createdAt ? `seit ${tagKurzMs(o.createdAt)}` : 'offen', ton: 'leise' },
+      schritt: 'Bearbeiten',
       to: ZIEL.anforderungen('offen'),
     }));
   return abschnitt('anf-offen', 'Offene Anforderungen', zeilen, ZIEL.anforderungen('offen'));
@@ -174,6 +175,7 @@ export function bestelltUeberfaellig(orders: MaterialOrder[], heute: string): Ab
       titel: mengeText(o),
       detail: [o.projectNumber, `Liefertermin ${tagKurz(o.liefertermin!)}`].filter(Boolean).join(' · '),
       status: { text: tageWort(tageZwischen(o.liefertermin!, heute)), ton: 'fehl' },
+      schritt: 'Nachfragen',
       to: ZIEL.anforderungen('bestellt-ueberfaellig'),
     }));
   return abschnitt('anf-bestellt', 'Bestellt und überfällig', zeilen, ZIEL.anforderungen('bestellt-ueberfaellig'));
@@ -188,6 +190,7 @@ export function abholbereitAlt(orders: MaterialOrder[], jetzt: number): Abschnit
       titel: mengeText(o),
       detail: [o.userName, o.projectNumber].filter(Boolean).join(' · '),
       status: { text: `seit ${tagKurzMs(o.abholbereitSeit!)}`, ton: 'warn' },
+      schritt: 'Erinnern',
       to: ZIEL.anforderungen('abholbereit-alt'),
     }));
   return abschnitt('anf-alt', 'Seit über 3 Tagen abholbereit', zeilen, ZIEL.anforderungen('abholbereit-alt'));
@@ -291,6 +294,7 @@ export function mahnungenFaellig(mahnungen: ForderungsStand['mahnungen']): Absch
     titel: z.rechnung.customerName,
     detail: `${z.rechnung.invoiceNumber} · ${z.stufe}. Mahnung`,
     status: { text: tageWort(z.tageUeberfaellig), ton: 'fehl' },
+    schritt: 'Mahnen',
     to: ZIEL.rechnung(z.rechnung.invoiceNumber),
   }));
   return abschnittMitZahl('mahnung', 'Mahnungen fällig', zeilen, mahnungen.anzahl, ZIEL.rechnungenSicht('mahnung-faellig'));
@@ -414,16 +418,16 @@ export interface UnverrechneteScheine {
  * die Gesamtzahl als Kennzahl im Stand. Nicht verrechnet ist aber Arbeit,
  * kein Stand: jetzt steht hier alles, als EINE Zeile, damit die Liste nicht
  * mit jedem Einsatz wächst. Ist etwas über vier Wochen alt, trägt die Zeile
- * den Achtung-Punkt; sonst steht sie ruhig. Die einzelnen Scheine zeigt die
- * Liste dahinter, älteste zuerst.
+ * den Achtung-Punkt mit der Zahl; sonst steht sie ruhig. Die einzelnen
+ * Scheine zeigt die Liste dahinter, älteste zuerst.
  */
 export function scheineZeile({ anzahl, alt }: UnverrechneteScheine): Zeile | null {
   if (anzahl === 0) return null;
   return {
     key: 'scheine',
     titel: `${anzahl} ${anzahl === 1 ? 'Schein' : 'Scheine'} nicht verrechnet`,
-    detail: alt ? `davon ${alt} über 4 Wochen` : 'alle jünger als 4 Wochen',
-    status: { text: 'verrechnen', ton: alt ? 'warn' : 'leise' },
+    ...(alt ? { status: { text: `${alt} über 4 Wochen`, ton: 'warn' as const } } : { detail: 'alle jünger als 4 Wochen' }),
+    schritt: 'Verrechnen',
     to: ZIEL.scheine('nicht-verrechnet'),
   };
 }
@@ -450,8 +454,9 @@ export function stundenZeile(alle: OffeneStundenZeile[], altAb: number): Zeile |
     detail: eine
       // Std:Min wie überall bei Dauern (Runde 6, G11) — „42,5 Std“ stand nur auf der Startseite.
       ? `${eine.kunde || eine.projectNumber} · ${fmtDauer(eine.minuten)} seit ${datumAT(eine.aeltester)}`
-      : alt ? `davon ${alt} über 4 Wochen` : 'alle jünger als 4 Wochen',
-    status: { text: 'verrechnen', ton: alt ? 'warn' : 'leise' },
+      : alt ? undefined : 'alle jünger als 4 Wochen',
+    status: alt ? { text: eine ? 'über 4 Wochen' : `${alt} über 4 Wochen`, ton: 'warn' } : undefined,
+    schritt: 'Verrechnen',
     to: eine ? ZIEL.rechnungFuer(eine.projectNumber) : ZIEL.rechnungenUnverrechnet,
   };
 }
@@ -518,6 +523,7 @@ export function basiszinsFehlt(ab: string | null | undefined): Abschnitt | null 
     titel: `Basiszinssatz ab ${tag} fehlt`,
     detail: 'Einstellungen · Rechnungsvorgaben',
     status: { text: `seit ${tag}`, ton: 'fehl' },
+    schritt: 'Eintragen',
     to: ZIEL.einstellungen('rechnung'),
   }]);
 }
@@ -530,7 +536,7 @@ export function urlaubsantraege(antraege: Vacation[]): Abschnitt | null {
       key: `urlaub-${v.id}`,
       titel: v.userName,
       detail: `${v.von === v.bis ? datumAT(v.von) : `${tagKurz(v.von)}–${datumAT(v.bis)}`} · ${tageWort(v.tage)}`,
-      status: { text: 'entscheiden', ton: 'warn' },
+      schritt: 'Entscheiden',
       to: ZIEL.urlaubsantraege,
     }));
   return abschnitt('urlaub', 'Urlaubsanträge', zeilen, ZIEL.urlaubsantraege);
@@ -554,7 +560,7 @@ export function freistellungsantraege(
       key: `freistellung-${f.id}`,
       titel: f.userName,
       detail: `${f.von === f.bis ? datumAT(f.von) : `${tagKurz(f.von)}–${datumAT(f.bis)}`} · ${ART_NAME[f.art]}`,
-      status: { text: f.art === 'unbezahlt' ? 'entscheiden' : 'bestätigen', ton: 'warn' },
+      schritt: f.art === 'unbezahlt' ? 'Entscheiden' : 'Bestätigen',
       to: ziel,
     }));
   return abschnitt('sonderurlaub', 'Sonderurlaub', zeilen, ziel);
@@ -630,7 +636,7 @@ export function korrekturantraege(antraege: Zeitkorrektur[]): Abschnitt | null {
     key: `korrektur-${a.id}`,
     titel: korrekturPerson(a),
     detail: `Buchung vom ${datumAT(a.datum)} · angefragt ${tagKurzMs(a.angelegtAm)}`,
-    status: { text: 'prüfen', ton: 'warn' },
+    schritt: 'Prüfen',
     to: ZIEL.zeitKorrektur(a.id),
   }));
   return abschnitt('korrektur', 'Korrekturanträge', zeilen, ZIEL.zeit);
@@ -699,6 +705,13 @@ export interface TagesBaustelle {
   unbesetzt: boolean;
 }
 
+/** Eine Person im Tagesplan; ohne `von` und `bis` gilt der ganze Tag (`einsatzZeit`). */
+export interface PlanPerson {
+  uid: string;
+  name: string;
+  einsaetze: { id: string; projectNumber: string; customerName: string; von: string | null; bis: string | null }[];
+}
+
 export function unbesetzteEinsaetze(heute: string, tag: TagesBaustelle[]): Abschnitt | null {
   const zeilen: Zeile[] = tag
     .filter((b) => b.unbesetzt)
@@ -707,6 +720,7 @@ export function unbesetzteEinsaetze(heute: string, tag: TagesBaustelle[]): Absch
       titel: `${b.customerName} · ${b.projectNumber}`,
       detail: fehlendeText(b.fehlen),
       status: { text: 'heute', ton: 'warn' },
+      schritt: 'Besetzen',
       to: ZIEL.tag(heute, 'unbesetzt'),
     }));
   return abschnitt('unbesetzt', 'Unbesetzte Einsätze', zeilen, ZIEL.tag(heute, 'unbesetzt'));
@@ -732,6 +746,7 @@ export function eingeteilteFehlen(heute: string, liste: FehlenZeile[]): Abschnit
     titel: `${b.customerName} · ${b.projectNumber}`,
     detail: `${fehlendeText(b.fehlen)}${b.unbesetzt ? ' — niemand da' : ''}`,
     status: { text: b.datum === heute ? 'heute' : 'morgen', ton: b.unbesetzt ? 'warn' : 'leise' },
+    schritt: 'Umplanen',
     to: ZIEL.tag(b.datum, b.unbesetzt ? 'unbesetzt' : undefined),
   }));
   return abschnitt('fehlen', 'Eingeteilte fehlen', zeilen, ZIEL.tag(liste[0]?.datum ?? heute));
@@ -755,7 +770,7 @@ export function materialFehlt(liste: MaterialFehltZeile[], titelVon: (nr: string
       key: `material-${x.datum}-${x.projectNumber}`,
       titel: titelVon(x.projectNumber),
       detail: `${tagKurz(x.datum)} · ${x.text}`,
-      status: { text: 'prüfen', ton: 'warn' },
+      schritt: 'Prüfen',
       // In die Tagesplanung: dort steht die Rüstliste mit ihren Zuständen.
       to: ZIEL.tag(x.datum),
     }));
@@ -803,6 +818,7 @@ export function wartungenEingeplant(
       ? `Schein vom ${datumAT(v.am)} auf ${v.baustelle} unterschrieben`
       : `Baustelle ${v.baustelle} abgeschlossen`,
     status: { text: `erledigt am ${tagKurz(v.am)}?`, ton: 'warn' as const },
+    schritt: 'Eintragen',
     to: ZIEL.wartungErledigt(v.wartungId, v.am),
   }));
   // Die Datenbank gibt nur fällige mit offener Baustelle und ohne Vorschlag, nach dem Fälligkeitstag.
@@ -831,6 +847,7 @@ export function wartungenOhneBaustelle(ohne: WartungenStand['ohne'], heute: stri
         status: b.stand === 'überfällig'
           ? { text: 'überfällig', ton: 'fehl' as const }
           : { text: tage <= 7 ? 'diese Woche' : `in ${tageWortDativ(tage)}`, ton: tage <= 7 ? ('warn' as const) : ('leise' as const) },
+        schritt: 'Einplanen',
         to: ZIEL.wartungenOhneBaustelle,
       };
     });
@@ -857,6 +874,7 @@ export function eilanforderungen(orders: MaterialOrder[]): Abschnitt | null {
       titel: mengeText(o),
       detail: [o.userName, o.projectNumber].filter(Boolean).join(' · '),
       status: { text: o.status === 'Offen' ? 'offen' : 'in Bearbeitung', ton: 'warn' },
+      schritt: 'Bearbeiten',
       to: ZIEL.anforderungen('eil'),
     }));
   return abschnitt('eil', 'Eilanforderungen', zeilen, ZIEL.anforderungen('eil'));
@@ -870,7 +888,7 @@ export function ohneProjektleitung(projekte: Project[]): Abschnitt | null {
       key: `ohnepl-${p.id}`,
       titel: baustellenTitel(p),
       detail: p.projectNumber,
-      status: { text: 'ohne Projektleiter', ton: 'leise' },
+      schritt: 'Zuteilen',
       to: ZIEL.baustelle(p.projectNumber),
     }));
   return abschnitt('ohne-leitung', 'Baustellen ohne Projektleiter', zeilen, ZIEL.baustellen('ohne-leitung'));
@@ -991,7 +1009,7 @@ export function ueberLinkAngenommen(liste: UeberLinkAngenommen[]): Abschnitt | n
       key: `link-${a.link}`,
       titel: `${a.nummer} · ${a.kunde}`,
       detail: linkDetail(a),
-      status: { text: 'ansehen', ton: 'leise' },
+      schritt: 'Ansehen',
       to: ZIEL.angebot(a.angebot),
     }));
   return abschnitt('ueber-link', 'Über Link angenommen', zeilen, ZIEL.angebote);
@@ -1036,7 +1054,7 @@ export function offeneWiderrufe(liste: OffenerWiderruf[]): Abschnitt | null {
       key: `widerruf-${w.link}`,
       titel: `${w.nummer} · ${w.kunde}`,
       detail: widerrufDetail(w),
-      status: { text: 'Annahme zurücknehmen', ton: 'warn' },
+      schritt: 'Annahme zurücknehmen',
       to: ZIEL.angebot(w.angebot),
     }));
   return abschnitt('widerrufe', 'Vom Kunden widerrufen', zeilen, ZIEL.angebote);
@@ -1065,19 +1083,21 @@ export function offeneWiderrufeThema(liste: OffenerWiderruf[]): { ziel: string; 
 */
 export function eingaengeZeile(z: OffeneEingaenge): Zeile | null {
   if (z.offen === 0) return null;
-  const teile = [
-    z.notfall ? `${z.notfall} ${z.notfall === 1 ? 'Notfall' : 'Notfälle'}` : '',
-    z.dringend ? `${z.dringend} dringend` : '',
-  ].filter(Boolean);
+  /*
+    DIE ZAHL STEHT AM ZUSTAND SELBST (V11): „dringend, davon 1 dringend“ sagte
+    dasselbe zweimal. Bei einem einzigen Eingang genügt das Wort.
+  */
+  const wie = (n: number, eines: string, mehrere: string) => (z.offen === 1 ? eines : `${n} ${n === 1 ? eines : mehrere}`);
   return {
     key: 'eingaenge',
     titel: `${z.offen} ${z.offen === 1 ? 'offener Eingang' : 'offene Eingänge'}`,
-    detail: teile.length ? `davon ${teile.join(', ')}` : 'keiner dringend',
+    detail: z.notfall && z.dringend ? wie(z.dringend, 'dringend', 'dringend') : z.notfall || z.dringend ? undefined : 'keiner dringend',
     status: z.notfall
-      ? { text: 'Notfall', ton: 'fehl' }
+      ? { text: wie(z.notfall, 'Notfall', 'Notfälle'), ton: 'fehl' }
       : z.dringend
-        ? { text: 'dringend', ton: 'warn' }
-        : { text: 'ansehen', ton: 'leise' },
+        ? { text: wie(z.dringend, 'dringend', 'dringend'), ton: 'warn' }
+        : undefined,
+    schritt: 'Ansehen',
     to: ZIEL.eingaenge,
   };
 }
@@ -1094,7 +1114,7 @@ export function neueScheineAbschnitt(liste: { customerName: string; erstelltVonN
     key: 'scheine-neu',
     titel: `${liste.length} ${liste.length === 1 ? 'Schein' : 'Scheine'} neu unterschrieben`,
     detail: `zuletzt ${erster.customerName}${erster.erstelltVonName ? ` · von ${erster.erstelltVonName}` : ''}`,
-    status: { text: 'ansehen', ton: 'leise' },
+    schritt: 'Ansehen',
     to: ZIEL.scheine('neu-eingegangen'),
   }], ZIEL.scheine('neu-eingegangen'));
 }
@@ -1115,7 +1135,7 @@ export function nachrichtenZeile(ungelesen: number | undefined): Zeile | null {
   return {
     key: 'nachrichten',
     titel: `${ungelesen} ${ungelesen === 1 ? 'ungelesene Nachricht' : 'ungelesene Nachrichten'}`,
-    status: { text: 'lesen', ton: 'leise' },
+    schritt: 'Lesen',
     to: ZIEL.nachrichten,
   };
 }
@@ -1136,7 +1156,7 @@ export function meldungenZeile(offen: number | undefined): Zeile | null {
     key: 'nachricht-meldungen',
     titel: `${offen} ${offen === 1 ? 'gemeldete Nachricht' : 'gemeldete Nachrichten'}`,
     detail: 'an die Geschäftsführung weitergegeben',
-    status: { text: 'ansehen', ton: 'warn' },
+    schritt: 'Ansehen',
     to: ZIEL.einstellungen('nachrichten'),
   };
 }

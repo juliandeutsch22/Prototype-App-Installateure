@@ -276,6 +276,24 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
     expect(within(f).getByText(/offen bleiben €\s70,00/)).toBeInTheDocument();
   });
 
+  it('V11: „Bitte prüfen“ steht über „Zugeordnet“ — und ohne Datei gibt es genau einen gefüllten Knopf', async () => {
+    // Gegenprobe: vorher stand das schon Vorgewählte zuerst, und „Datei wählen“ stand zweimal da (Kopf und Blatt).
+    const { container } = zeige();
+    const datei = screen.getAllByRole('button', { name: 'Datei wählen' });
+    expect(datei).toHaveLength(1);
+    // Im Blatt, nicht im Kopf: dort steht er auf jeder Breite, am Handy ohne schwebenden Zweiten.
+    expect(datei[0].closest('.karte')).not.toBeNull();
+    expect(container.querySelectorAll('.bg-brand')).toHaveLength(1);
+    await dateiWaehlen(zeilen(
+      '10.11.2026;Maria Huber;120,00;EUR;RE-2026-1001',
+      '11.11.2026;Hausverwaltung Berger;50,00;EUR;Teilzahlung 2026-1002',
+      '12.11.2026;Unbekannt GmbH;77,70;EUR;Danke',
+    ));
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    expect(screen.getAllByRole('heading', { name: /\(1\)$/ }).map((h) => /[A-Z][^(]+(?= \(1\))/.exec(h.textContent ?? '')?.[0]))
+      .toEqual(['Bitte prüfen', 'Zugeordnet', 'Ohne Zuordnung']);
+  });
+
   it('G6: eine nur teilweise zugeordnete Bewegung nennt beim neuen Einlesen den Rest', async () => {
     const { kontoauszugSchonVerbucht } = await import('@/lib/db/kontoauszug');
     vi.mocked(kontoauszugSchonVerbucht).mockImplementationOnce(async (k) => new Map(k.map((x) => [x, { am: 1, rest: 50 }])));

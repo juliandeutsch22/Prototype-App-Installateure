@@ -72,16 +72,19 @@ describe('In der Liste', () => {
 });
 
 describe('Startseite: offene Eingänge', () => {
-  it('Anzahl und Dringlichkeit — rot bei einem Notfall, Bernstein bei dringend, sonst leise', () => {
+  it('Anzahl und Dringlichkeit — rot bei einem Notfall, Bernstein bei dringend, sonst nur der Schritt', () => {
     expect(eingaengeZeile({ offen: 3, dringend: 2, notfall: 1 })).toEqual({
-      key: 'eingaenge', titel: '3 offene Eingänge', detail: 'davon 1 Notfall, 2 dringend',
-      status: { text: 'Notfall', ton: 'fehl' }, to: '/eingaenge',
+      key: 'eingaenge', titel: '3 offene Eingänge', detail: '2 dringend',
+      status: { text: '1 Notfall', ton: 'fehl' }, schritt: 'Ansehen', to: '/eingaenge',
     });
     expect(eingaengeZeile({ offen: 1, dringend: 1, notfall: 0 })).toMatchObject({
-      titel: '1 offener Eingang', detail: 'davon 1 dringend', status: { ton: 'warn' },
+      titel: '1 offener Eingang', status: { text: 'dringend', ton: 'warn' },
     });
-    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 2 })?.detail).toBe('davon 2 Notfälle');
-    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 0 })).toMatchObject({ detail: 'keiner dringend', status: { ton: 'leise' } });
+    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 2 })?.status?.text).toBe('2 Notfälle');
+    // Einmal gesagt genügt (V11): „dringend · davon 1 dringend“ stand da doppelt.
+    expect(eingaengeZeile({ offen: 1, dringend: 1, notfall: 0 })?.detail).toBeUndefined();
+    expect(eingaengeZeile({ offen: 4, dringend: 3, notfall: 0 })).toMatchObject({ detail: undefined, status: { text: '3 dringend' } });
+    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 0 })).toMatchObject({ detail: 'keiner dringend', status: undefined, schritt: 'Ansehen' });
   });
 
   it('ohne offene kein Abschnitt', () => {

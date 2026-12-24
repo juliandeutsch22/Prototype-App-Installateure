@@ -1601,13 +1601,34 @@ describe('Retoure annehmen (M7)', () => {
     zeige();
     expect(await bereich(/^Retouren/)).toHaveTextContent('1');
     await userEvent.click(await bereich(/^Retouren/));
-    expect(await screen.findByText('wartet auf Annahme')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Wartet auf Annahme/ })).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Annehmen …' }, await oeffnen(/^Muffe/)));
     const d = within(await screen.findByRole('dialog', { name: 'Retoure annehmen?' }));
     await userEvent.clear(d.getByLabelText('Angekommen'));
     await userEvent.type(d.getByLabelText('Angekommen'), '2');
     await userEvent.click(d.getByRole('button', { name: 'Annehmen' }));
     await waitFor(() => expect(annehmen).toHaveBeenCalledWith('r9', 2, 'neu'));
+  });
+
+  /*
+    V11: was eine Entscheidung braucht, steht zuerst — mit dem Knopf in der
+    Zeile. Gegenprobe: mit dem Stand davor stand die jüngere, schon
+    gutgeschriebene Retoure darüber, und „Annehmen“ gab es nur im Fenster.
+  */
+  it('die wartende steht über den erledigten, und die Zeile selbst nimmt an', async () => {
+    annehmen.mockClear();
+    wartendeRetouren = [wartend()];
+    anforderungen = [{ ...wartend(), id: 'r1', materialName: 'Bogen', processed: true }];
+    zeige();
+    await userEvent.click(await bereich(/^Retouren/));
+    const zeilen = await screen.findAllByRole('button', { name: /^(Muffe|Bogen)/ });
+    expect(zeilen.map((z) => z.textContent!.slice(0, 5))).toEqual(['Muffe', 'Bogen']);
+    expect(screen.getAllByRole('button', { name: /^Annehmen …/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Annehmen …: Muffe ×3' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Retoure annehmen?' }));
+    await userEvent.click(d.getByRole('button', { name: 'Annehmen' }));
+    // Unveränderte Menge: wie aus dem Fenster geht keine mit.
+    await waitFor(() => expect(annehmen).toHaveBeenCalledWith('r9', undefined, 'neu'));
   });
 
   it('Gleichbleiben: eine schon gutgeschriebene Retoure hat kein „Annehmen“, und der Reiter keine Zahl', async () => {

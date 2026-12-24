@@ -26,15 +26,22 @@ function kopf(pfad: string, props: Partial<Parameters<typeof PageHeader>[0]> = {
 }
 
 describe('Die Ortszeile', () => {
-  it('nennt ohne eigene Angabe die Gruppe aus dem Menü', () => {
+  it('nennt ohne eigene Angabe den Bereich aus dem Menü', () => {
     const { container, unmount } = kopf('/lager');
-    expect(container.querySelector('.seitenkopf-ort')).toHaveTextContent('Material');
+    expect(container.querySelector('.seitenkopf-ort')).toHaveTextContent('Lager');
     unmount();
     expect(kopf('/time').container.querySelector('.seitenkopf-ort')).toHaveTextContent('Team');
   });
 
   it('gilt auch für Akten und Unterseiten einer Liste', () => {
-    expect(kopf('/customers/k1').container.querySelector('.seitenkopf-ort')).toHaveTextContent('Aufträge');
+    expect(kopf('/customers/k1').container.querySelector('.seitenkopf-ort')).toHaveTextContent('Kunden');
+  });
+
+  // Gegenprobe: „KUNDEN“ stand über „Kunden“ — zweimal dasselbe Wort.
+  it('wiederholt den Titel nicht, hält aber die Höhe', () => {
+    const ort = kopf('/customers', { title: 'Kunden' }).container.querySelector('.seitenkopf-ort')!;
+    expect(ort).toHaveAttribute('aria-hidden', 'true');
+    expect(ort.textContent).toBe('\u00a0');
   });
 
   it('gleich geblieben: eine eigene Ortszeile geht vor', () => {
@@ -97,7 +104,7 @@ describe('Aktionen oben rechts', () => {
 */
 describe('Drei feste Zeilen: Ort, Titel mit Knöpfen, Meta (E31)', () => {
   it('die Knöpfe stehen in der Titelzeile, nicht neben dem ganzen Kopf', () => {
-    const { container } = kopf('/lager', { action: <button type="button">Wareneingang</button>, subtitle: 'Bestände' });
+    const { container } = kopf('/lager', { action: <button type="button">Wareneingang</button>, auskunft: '3 Artikel knapp' });
     const zeile = container.querySelector('.seitenkopf-zeile')!;
     expect(zeile.querySelector('h1')).toHaveTextContent('Titel');
     expect(zeile.querySelector('.seitenkopf-rechts')).toContainElement(screen.getByRole('button', { name: 'Wareneingang' }));
@@ -128,7 +135,7 @@ describe('Drei feste Zeilen: Ort, Titel mit Knöpfen, Meta (E31)', () => {
 
   it('Gegenprobe: ohne Rückweg bleibt die Ortszeile die Gruppe aus dem Menü, ohne Link', () => {
     const { container } = kopf('/customers/k1');
-    expect(container.querySelector('.seitenkopf-ort')).toHaveTextContent('Aufträge');
+    expect(container.querySelector('.seitenkopf-ort')).toHaveTextContent('Kunden');
     expect(container.querySelector('.seitenkopf-ort a')).toBeNull();
   });
 

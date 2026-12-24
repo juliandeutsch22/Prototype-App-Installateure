@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { todayStr } from '@/lib/time';
 import Card from '@/components/Card';
 import { KalenderKopf } from '@/components/MonthCalendar';
+import Angaben from '@/components/Angaben';
 import PageHeader from '@/components/PageHeader';
 import { ErrorState, EmptyState, LoadingState, TeilFehler } from '@/components/States';
 import { useAuth } from '@/app/AuthContext';
 import { montagDer, wocheAb, wocheVerschoben } from './wochenplan';
-import { wochenTitel } from './planungKopf';
+import { wochenOrt, wochenTitel } from './planungKopf';
 import { PersonenWoche, type RasterGrund } from './WochenRaster';
 import HandyWoche from './HandyWoche';
 import { schmalerTag } from './wochenTermine';
@@ -78,7 +79,7 @@ export default function TeamWoche() {
   return (
     <div className="space-y-4 lg:space-y-5" lang="de-AT">
       <PageHeader
-        ort="Mein Einsatzplan"
+        ort={<Angaben teile={wochenOrt(montag)} />}
         title="Team-Woche"
         subtitle="Wer ist diese Woche wo"
         hilfe={
@@ -104,7 +105,6 @@ export default function TeamWoche() {
         {/* Dieselbe Leiste wie in der Einsatzplanung (E74): Pfeile ohne Rahmen, zurück zu heute als Petrol-Kreis. */}
         <KalenderKopf
           titel={kopf.titel}
-          klein={kopf.klein}
           zurueck="Woche zurück"
           vor="Woche vor"
           onBlaettern={(delta) => setMontag(wocheVerschoben(montag, delta))}

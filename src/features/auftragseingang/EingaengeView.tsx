@@ -9,6 +9,7 @@ import type { Auftragseingang, Customer, EingangStand } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
@@ -18,7 +19,7 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { bekannt } from '@/features/dashboard/start/ziele';
 import EingangFormular from './EingangFormular';
 import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
-import { QUELLE_TEXT, STAENDE, STAND_TEXT, kundeText, wannText, zustandVon } from './eingangText';
+import { QUELLE_TEXT, STAENDE, STAND_TEXT, kundeText, wannKurz, zustandVon } from './eingangText';
 
 /**
  * DER AUFTRAGSEINGANG (M02b, A03/A11): was hereinkam, bevor es Baustelle
@@ -144,20 +145,27 @@ export default function EingaengeView() {
   }
 
   const zeile = (e: Auftragseingang) => {
-    const z = zustandVon(e);
+    /*
+      DER STAND STEHT AM REITER, nicht noch einmal an jeder Zeile: hier nur,
+      was unter den offenen zuerst dran ist (Notfall, dringend).
+    */
+    const eilig = e.stand === 'offen' && e.dringlichkeit !== 'normal' ? zustandVon(e) : null;
     return (
       <ListRow
         key={e.id}
+        gestapelt
         to={`/eingaenge/${e.id}`}
         title={kundeText(e)}
         nummer={e.nummer}
-        zustand={<Zustand stand={z.stand}>{z.text}</Zustand>}
-        subtitle={[
-          e.ort?.trim(),
-          e.anliegen.trim().split('\n')[0],
-          `${QUELLE_TEXT[e.quelle]}${e.auftraggeberNummer ? ` ${e.auftraggeberNummer}` : ''}`,
-          wannText(e.eingegangenAm),
-        ].filter(Boolean).join(' · ')}
+        zustand={eilig && <Zustand stand={eilig.stand}>{eilig.text}</Zustand>}
+        // Zuerst, worum es geht; darunter, wo es ist und woher es kam.
+        subtitle={(
+          <>
+            <span className="eingang-anliegen">{e.anliegen.trim().split('\n')[0]}</span>{' '}
+            <span className="block"><Angaben teile={[e.ort?.trim(), `${QUELLE_TEXT[e.quelle]}${e.auftraggeberNummer ? ` ${e.auftraggeberNummer}` : ''}`]} /></span>
+          </>
+        )}
+        wert={<time dateTime={new Date(e.eingegangenAm).toISOString()}>{wannKurz(e.eingegangenAm)}</time>}
         pfeil
       />
     );
@@ -168,12 +176,7 @@ export default function EingaengeView() {
       <PageHeader
         title="Auftragseingang"
         subtitle="Anfragen und Aufträge, bevor sie Baustelle oder Angebot werden"
-        action={darfErfassen ? <Button onClick={() => setNeu(true)}>Neuer Eingang</Button> : undefined}
-      />
-
-      <Card
-        title={STAND_TEXT[stand]}
-        hint={
+        hilfe={
           <>
             Ein Eingang hält fest, was am Telefon, per E-Mail, von der Hausverwaltung oder der
             Versicherung hereinkommt — mit der Auftrags- bzw. Schadensnummer des Auftraggebers.
@@ -182,8 +185,11 @@ export default function EingaengeView() {
             aus den Portalen der Auftraggeber gibt es nicht: dafür fehlen deren Formate.
           </>
         }
-        buendig
-      >
+        action={darfErfassen ? <Button onClick={() => setNeu(true)}>Neuer Eingang</Button> : undefined}
+      />
+
+      {/* Ohne Blattkopf: welcher Stand hier steht, sagt der Filter — „Offen“ stand sonst zweimal untereinander. */}
+      <Card buendig>
         <Listenleiste
           reiter={(
             <Segmente
@@ -214,7 +220,7 @@ export default function EingaengeView() {
         )}
         {!fehler && zeilen && zeilen.length > 0 && (
           <>
-            <List>{zeilen.map(zeile)}</List>
+            <div className="eingang-liste"><List>{zeilen.map(zeile)}</List></div>
             {weiter && <MehrAnzeigen anzahl={null} laedt={mehrLaeuft} onClick={() => void mehr()} />}
             {mehrFehler && (
               <div className="px-4 pb-4">

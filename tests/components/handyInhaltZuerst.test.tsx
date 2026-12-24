@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRef } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Metric, { MetricRow } from '@/components/Metric';
 import PageHeader from '@/components/PageHeader';
@@ -68,18 +68,18 @@ function kopf(props: Partial<Parameters<typeof PageHeader>[0]> = {}) {
 }
 
 describe('Der Seitenkopf am Handy (D1, D3, D11)', () => {
-  it('ein beschreibender Untertitel ist als Beschreibung markiert und steht auch in der Hilfe', () => {
+  it('ein beschreibender Untertitel steht nur in der Hilfe — seit V11 auf jeder Breite', () => {
     const { container } = kopf({ subtitle: 'Anlegen und suchen' });
-    expect(container.querySelector('.seitenkopf-meta-beschreibung')).toHaveTextContent('Anlegen und suchen');
-    // Ohne eigene Hilfe trägt der Knopf nur die Beschreibung — und ist am Handy der Weg zu ihr.
-    expect(container.querySelector('.seitenkopf-hilfe-handy')).not.toBeNull();
+    expect(container.querySelector('.seitenkopf-meta')).toBeNull();
+    // Ohne eigene Hilfe trägt der Knopf nur die Beschreibung — er ist der Weg zu ihr.
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe zu dieser Seite' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Anlegen und suchen');
   });
 
   it('Gegenprobe: ein Untertitel aus Bausteinen ist eine Angabe und bleibt überall stehen', () => {
     const { container } = kopf({ subtitle: <span>B-2026-0001 · Baustelle</span> });
     expect(container.querySelector('.seitenkopf-meta')).toHaveTextContent('B-2026-0001 · Baustelle');
-    expect(container.querySelector('.seitenkopf-meta-beschreibung')).toBeNull();
-    expect(container.querySelector('.seitenkopf-hilfe-handy')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hilfe zu dieser Seite' })).toBeNull();
   });
 
   it('ein langer Titel bricht an der Wortfuge — vorgelesen und gesucht wird er ohne Trennzeichen', () => {

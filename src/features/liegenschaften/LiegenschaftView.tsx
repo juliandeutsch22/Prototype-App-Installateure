@@ -25,16 +25,21 @@ import { grundAus } from '@/lib/fehlerGrund';
 import type { Customer, Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop, Project, Wartung } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import PageHeader from '@/components/PageHeader';
+import Abschnitt from '@/components/Abschnitt';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import RowMenu, { type RowMenuItem } from '@/components/RowMenu';
-import { neuFuerMenue } from '@/features/customers/neuFuer';
+import { type RowMenuItem } from '@/components/RowMenu';
+import { naechsterSchritt, neuFuerMenue } from '@/features/customers/neuFuer';
+import AktenHandgriffe from '@/features/customers/AktenHandgriffe';
+import AktenKopf from '@/components/AktenKopf';
 import AktenBereiche, { AktenAngaben, AktenAngabe } from '@/components/AktenBereiche';
 import { List, ListRow } from '@/components/ListRow';
 import { SelectField } from '@/components/Field';
 import { Zustand } from '@/components/Badge';
+import StatusBadge from '@/components/StatusBadge';
 import { AdresseLink, MailLink, TelefonLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList, TeilFehler } from '@/components/States';
@@ -48,6 +53,9 @@ import { ROLLE_TEXT, beteiligterName, giltAm, topText, zeitraumText } from './li
 import { NeuKnopf } from '@/components/Symbolknoepfe';
 
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
+/** Die Zahl im Kartenkopf — nur, wenn sie stimmt: geladen, nicht leer und nicht an der Grenze abgeschnitten. */
+const zahlVon = (t: Teil<unknown[]>) =>
+  t.zustand === 'bereit' && t.daten.length > 0 && t.daten.length < AKTE_GRENZE ? t.daten.length : undefined;
 const LAEDT = { zustand: 'laedt' } as const;
 
 type Fenster =
@@ -236,13 +244,13 @@ export default function LiegenschaftView() {
   const zeileBeteiligter = (b: LiegenschaftBeteiligter) => {
     const name = beteiligterName(b, kunden);
     const zeitraum = zeitraumText(b, datumAT);
-    const unter = [
+    const unter = <Angaben teile={[
       ROLLE_TEXT[b.rolle],
       b.topId ? topNamen.get(b.topId) ?? 'Top' : 'ganze Liegenschaft',
-      b.customerId ? 'Kunde' : [b.telefon, b.email].filter(Boolean).join(' · '),
+      ...(b.customerId ? ['Kunde'] : [b.telefon, b.email]),
       zeitraum,
       b.hinweis,
-    ].filter(Boolean).join(' · ');
+    ]} />;
     if (pflegen) {
       return (
         <ListRow key={b.id} title={name} subtitle={unter}
@@ -256,7 +264,7 @@ export default function LiegenschaftView() {
   };
 
   const topsKarte = (
-    <Card id="l-tops" title={`Tops${tops.zustand === 'bereit' ? ` (${tops.daten.length})` : ''}`}
+    <Card id="l-tops" title="Tops" anzahl={tops.zustand === 'bereit' ? tops.daten.length : null}
       action={pflegen ? <NeuKnopf label="Top anlegen" onClick={() => setFenster({ art: 'top' })} /> : undefined}
       buendig>
       {tops.zustand === 'laedt' ? <SkeletonList rows={2} />
@@ -266,7 +274,7 @@ export default function LiegenschaftView() {
               <List>
                 {tops.daten.map((t) => (
                   <ListRow key={t.id} title={t.bezeichnung}
-                    subtitle={[t.lage, t.notiz].filter(Boolean).join(' · ') || undefined}
+                    subtitle={(t.lage || t.notiz) && <Angaben teile={[t.lage, t.notiz]} />}
                     zustand={t.aktiv === false ? <Zustand stand="storniert">inaktiv</Zustand> : undefined}
                     {...(pflegen ? { onOeffnen: () => setFenster({ art: 'top', top: t }) } : {})} />
                 ))}
@@ -276,7 +284,7 @@ export default function LiegenschaftView() {
   );
 
   const beteiligteKarte = (
-    <Card id="l-beteiligte" title="Beteiligte"
+    <Card id="l-beteiligte" title="Beteiligte" anzahl={alleBeteiligten.length || undefined}
       action={pflegen ? <NeuKnopf label="Beteiligten eintragen" onClick={() => setFenster({ art: 'beteiligter' })} /> : undefined}
       hint={
         <>
@@ -297,15 +305,13 @@ export default function LiegenschaftView() {
               <>
                 {aktuelle.length > 0 && <List>{aktuelle.map(zeileBeteiligter)}</List>}
                 {kuenftige.length > 0 && (
-                  <section aria-label="Künftig" className="mt-2">
-                    <p className="section-label blatt-einzug px-4">Künftig</p>
-                    <List>{kuenftige.map(zeileBeteiligter)}</List>
+                  <section aria-label="Künftig">
+                    <Abschnitt titel="Künftig" anzahl={kuenftige.length}><List>{kuenftige.map(zeileBeteiligter)}</List></Abschnitt>
                   </section>
                 )}
                 {frueher.length > 0 && (
-                  <section aria-label="Früher" className="mt-2">
-                    <p className="section-label blatt-einzug px-4">Früher</p>
-                    <List>{frueher.map(zeileBeteiligter)}</List>
+                  <section aria-label="Früher">
+                    <Abschnitt titel="Früher" anzahl={frueher.length}><List>{frueher.map(zeileBeteiligter)}</List></Abschnitt>
                   </section>
                 )}
               </>
@@ -314,7 +320,7 @@ export default function LiegenschaftView() {
   );
 
   const filterFeld = topListe.length > 0 ? (
-    <div className="blatt-einzug px-4 pb-2">
+    <div className="blatt-einzug px-4 pb-2 pt-3">
       <SelectField id="l-top-filter" label="Top" value={topFilter} onChange={(e) => filtern(e.target.value)}>
         <option value="">Alle Tops</option>
         {topListe.map((t) => <option key={t.id} value={t.id}>{topText(t)}</option>)}
@@ -323,7 +329,7 @@ export default function LiegenschaftView() {
   ) : null;
 
   const baustellenKarte = (
-    <Card id="l-baustellen" title="Baustellen" buendig>
+    <Card id="l-baustellen" title="Baustellen" anzahl={zahlVon(baustellen)} buendig>
       {filterFeld}
       {baustellen.zustand === 'laedt' ? <SkeletonList rows={2} />
         : baustellen.zustand === 'fehler' ? <TeilFehler was="die Baustellen" onRetry={neuLaden} />
@@ -333,7 +339,8 @@ export default function LiegenschaftView() {
                 <List>
                   {baustellen.daten.map((p) => (
                     <ListRow key={p.id} title={p.customerName} nummer={p.projectNumber}
-                      subtitle={[p.topBezeichnung ?? 'ganze Liegenschaft', p.bezeichnung, p.status].filter(Boolean).join(' · ')}
+                      subtitle={<Angaben teile={[p.topBezeichnung ?? 'ganze Liegenschaft', p.bezeichnung]} />}
+                      zustand={<StatusBadge status={p.status} />}
                       {...(baustellenOeffnen ? { to: `/admin-projects/${p.id}`, pfeil: true } : {})} />
                   ))}
                 </List>
@@ -346,7 +353,7 @@ export default function LiegenschaftView() {
   );
 
   const wartungenKarte = wartungAn ? (
-    <Card id="l-wartungen" title="Wartungen" buendig>
+    <Card id="l-wartungen" title="Wartungen" anzahl={zahlVon(wartungen)} buendig>
       {wartungen.zustand === 'laedt' ? <SkeletonList rows={1} />
         : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={neuLaden} />
           : wartungen.daten.length === 0 ? <EmptyState>{topFilter ? 'Für dieses Top keine Wartung.' : 'Keine Wartung in dieser Liegenschaft.'}</EmptyState>
@@ -355,7 +362,7 @@ export default function LiegenschaftView() {
                 <List>
                   {wartungen.daten.map((w) => (
                     <ListRow key={w.id} title={w.anlage}
-                      subtitle={[w.customerName, w.topBezeichnung ?? 'ganze Liegenschaft', `Termin ${datumAT(w.faelligAm)}`].join(' · ')}
+                      subtitle={<Angaben teile={[w.customerName, w.topBezeichnung ?? 'ganze Liegenschaft', `Termin ${datumAT(w.faelligAm)}`]} />}
                       zustand={w.aktiv === false ? <Zustand stand="storniert">ruht</Zustand> : undefined} />
                   ))}
                 </List>
@@ -382,9 +389,11 @@ export default function LiegenschaftView() {
     </Card>
   );
 
+  // V3: Baustelle, Angebot, Eingang, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
+  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate));
+  const bearbeiten: RowMenuItem = { label: 'Bearbeiten', onSelect: () => setFenster({ art: 'liegenschaft' }) };
   const menue: RowMenuItem[] = [
-    // V3: Eingang, Angebot, Baustelle, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
-    ...(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate)),
+    ...rest,
     ...(pflegen ? [{ label: 'Liegenschaft löschen', danger: true, onSelect: () => setFrage({ art: 'liegenschaft' }) }] : []),
   ];
 
@@ -393,17 +402,24 @@ export default function LiegenschaftView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        zurueck={zurueck}
+      {/* Der Kopf jeder Akte (V11): der nächste Schritt gefüllt, „Bearbeiten“ daneben, Seltenes im ⋯. */}
+      <AktenKopf
+        zurueck={zurueck.to}
+        zurueckText={zurueck.text}
         title={l.bezeichnung}
-        subtitle={
+        ueber={`Liegenschaft ${l.bezeichnung}`}
+        meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{l.anschrift || 'ohne Anschrift'}</span>
             <Zustand stand={l.aktiv === false ? 'storniert' : 'gut'}>{l.aktiv === false ? 'inaktiv' : 'aktiv'}</Zustand>
           </span>
         }
-        action={pflegen ? <Button onClick={() => setFenster({ art: 'liegenschaft' })}>Bearbeiten</Button> : undefined}
-        mehr={menue.length > 0 ? <RowMenu about={`Liegenschaft ${l.bezeichnung}`} items={menue} /> : undefined}
+        // Wen anrufen, steht bei den Beteiligten: eine Liegenschaft hat selbst keine Nummer, nur ihren Ort.
+        kontakt={l.anschrift?.trim() ? <AktenHandgriffe adresse={l.anschrift} /> : undefined}
+        action={haupt ? <Button onClick={haupt.onSelect}>{haupt.label}</Button>
+          : pflegen && <Button onClick={bearbeiten.onSelect}>{bearbeiten.label}</Button>}
+        zweit={pflegen && haupt ? bearbeiten : null}
+        weitere={menue}
       />
       {fehler && <ErrorState message={fehler} />}
 

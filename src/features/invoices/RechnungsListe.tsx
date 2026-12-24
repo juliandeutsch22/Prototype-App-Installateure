@@ -38,17 +38,6 @@ export type RechnungsFilter = Bereich | (typeof FILTERSTATI)[number];
 /** Höchstens so viele Zeilen je Gruppe, dann „und N weitere anzeigen“ (Regel 4). */
 export const GRUPPE_HOECHSTENS = 20;
 
-/**
- * Gehört die Rechnung zum Arbeitsstand? Ja, solange der Kunde noch etwas
- * schuldet oder der Betrieb ihm etwas zurückzahlen muss — ein Guthaben auf
- * einer stornierten Rechnung ist Arbeit, auch wenn der Stand „Storniert“ heisst.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function imArbeitsstand(inv: Invoice): boolean {
-  if (zahlstand(inv).guthaben > 0) return true;
-  return inv.paymentStatus === 'Offen' || inv.paymentStatus === 'Überfällig' || inv.paymentStatus === 'Teilbezahlt';
-}
-
 export interface Gruppe {
   schluessel: string;
   /** Ohne Titel: die Ansicht ist schon die Gruppe (eine einzige). */
@@ -112,6 +101,12 @@ export function anzahlText(rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): st
   const storno = rechnungen.filter((r) => !!r.stornoNummer).length;
   if (storno === 0) return String(rechnungen.length);
   return `${rechnungen.length}, dazu ${storno} ${storno === 1 ? 'Stornorechnung' : 'Stornorechnungen'}`;
+}
+
+/** Der Blattkopf der Liste: die Zahl als `anzahl` wie an jedem Kopf — nur mit Stornorechnungen im Titel, dort braucht sie ihren Zusatz. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function listenKopf(titel: string, rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): { title: string; anzahl?: number } {
+  return rechnungen.some((r) => !!r.stornoNummer) ? { title: `${titel} (${anzahlText(rechnungen)})` } : { title: titel, anzahl: rechnungen.length };
 }
 
 /**

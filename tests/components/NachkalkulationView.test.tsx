@@ -322,6 +322,20 @@ describe('Mit Kostensätzen', () => {
     expect(zeilen[0]).toContain('Kunde 2026-002');
   });
 
+  it('V11: gliedert nach dem, was zu tun ist — die Köpfe zählen wie die Kennzahlen', async () => {
+    // Gegenprobe: vorher eine einzige Liste ohne Abschnittsköpfe.
+    projekte = [projekt('2026-001'), projekt('2026-002'), projekt('2026-003'), projekt('2026-004')];
+    eintraege = ['2026-001', '2026-002', '2026-003', '2026-004'].flatMap((nr) => stunden(nr, 2));
+    // Kosten je 640 €: gut, Verlust, dünn, ohne Erlös.
+    rechnungen = [rechnung('2026-001', 2000), rechnung('2026-002', 300), rechnung('2026-003', 700)];
+    zeige();
+    await screen.findByText(/Kunde 2026-001/);
+    const koepfe = screen.getAllByRole('heading', { level: 3 });
+    expect(koepfe.map((h) => h.textContent)).toEqual(['1 Mit Verlust', '1 Zu prüfen', '1 Ohne Erlös', '1 In Ordnung']);
+    expect([...document.querySelectorAll('li.zeile .zeile-name')].map((e) => e.textContent))
+      .toEqual(['Kunde 2026-002', 'Kunde 2026-003', 'Kunde 2026-004', 'Kunde 2026-001']);
+  });
+
   /*
     SEIT DER LINIE „LOT“ IST DIE AUSWAHL EIN SEGMENT (zwei Knöpfe mit
     `aria-pressed`) statt einer Auswahlliste. Geprüft wird dasselbe: welche
@@ -414,7 +428,7 @@ describe('Mit Kostensätzen', () => {
     rechnungen = [rechnung('2026-001', 2000), rechnung('2026-004', 300)];
     zeige();
     await screen.findByText(/Kunde 2026-004/);
-    const zahl = (name: string) => screen.getByText(name).closest('.lage-punkt') as HTMLElement;
+    const zahl = (name: string) => screen.getByText(name, { selector: '.lage-name' }).closest('.lage-punkt') as HTMLElement;
     expect(zahl('Baustellen')).toHaveTextContent('3');
     expect(zahl('Mit Verlust')).toHaveTextContent('1');
     expect(zahl('Zu prüfen')).toHaveTextContent('0');
@@ -472,8 +486,9 @@ describe('Mit Kostensätzen', () => {
  */
 describe('Material im Ergebnis', () => {
   // Testbericht 30.09.2026, G26 — die Überschrift nennt, was abgezogen wird.
-  it('sagt schon in der Unterzeile: Erlös gegen Personal- und Materialkosten (G26)', async () => {
+  it('sagt in der Hilfe zuoberst: Erlös gegen Personal- und Materialkosten (G26; seit V11 dort)', async () => {
     zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Hilfe zu dieser Seite' }));
     expect(await screen.findByText('Erlös gegen Personal- und Materialkosten — je Baustelle')).toBeInTheDocument();
   });
 

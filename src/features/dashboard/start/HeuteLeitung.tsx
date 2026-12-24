@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import Avatar from '@/components/Avatar';
+import Icon from '@/components/Icon';
+import OhneUmbruch from '@/components/OhneUmbruch';
 import { AbschnittBlock } from './Handlungsbedarf';
 import StartKarte from './StartKarte';
+import Tagesleiste from './Tagesleiste';
 import { TeilFehler } from '@/components/States';
-import { abschnitt, type Zeile } from './abschnitte';
+import { useAbTablet } from '@/lib/useAbTablet';
+import { abschnitt, JE_ABSCHNITT, type Zeile } from './abschnitte';
 import { datumAT } from '@/lib/datum';
 import { fehlenText } from '@/features/assignments/besetzung';
 import MonatsVorschau from '@/features/assignments/MonatsVorschau';
@@ -15,7 +20,7 @@ import { bezugText } from '@/features/termine/terminText';
 import type { Assignment, Project } from '@/types';
 import { ZIEL } from './ziele';
 import type { Abwesend } from './laden';
-import type { TagesBaustelle } from './regeln';
+import type { PlanPerson, TagesBaustelle } from './regeln';
 
 /** Was die Vorschau eines Einsatzes von der Startseite braucht (E98). */
 export interface EinsatzVorschauGrund {
@@ -40,8 +45,9 @@ interface Offen {
 }
 
 /**
- * HEUTE, AUS SICHT DER LEITUNG (Skizzen 04, 05): wer fehlt und wer wo ist,
- * je höchstens drei. Alles Weitere steht in der Einsatzplanung, Tag heute.
+ * WER IST WO, AUS SICHT DER LEITUNG (Skizzen 04, 05): wer fehlt und wer wo
+ * ist — am Handy als Liste der Baustellen, ab dem Tablet als Tagesleiste
+ * (V11). Alles Weitere steht in der Einsatzplanung, Tag heute.
  *
  * EIN EINSATZ ÖFFNET SEINE VORSCHAU (E98, Auftrag 18.11.2026): bis dahin
  * führte jede Zeile auf den Tag der Planung, und dort stand nicht, um welchen
@@ -55,6 +61,7 @@ export default function HeuteLeitung({
   heute,
   abwesend,
   tag,
+  plan,
   vorschau,
   abwesenheitUnklar = false,
   onErneut,
@@ -62,6 +69,8 @@ export default function HeuteLeitung({
   heute: string;
   abwesend: Abwesend[];
   tag: TagesBaustelle[];
+  /** Dieselben Einsätze nach Personen, mit Uhrzeit — für die Tagesleiste ab dem Tablet. */
+  plan: PlanPerson[];
   /**
    * Die Abwesenheiten kamen nicht (P-5, Durchsicht 23.11.2026): dann steht
    * hier nicht still „niemand fehlt“, sondern der Satz mit „Erneut versuchen“.
@@ -72,7 +81,7 @@ export default function HeuteLeitung({
   vorschau?: EinsatzVorschauGrund;
 }) {
   const imEinsatz = tag.filter((b) => !b.unbesetzt);
-  const personen = new Set(imEinsatz.flatMap((b) => b.namen)).size;
+  const breit = useAbTablet();
   const [offen, setOffen] = useState<Offen | null>(null);
   const [oeffnungen, setOeffnungen] = useState(0);
   /** Die zuletzt angetippte Zeile — beim Schließen bekommt sie den Fokus zurück. */
@@ -97,51 +106,106 @@ export default function HeuteLeitung({
     for (const f of b.fehlen) unbesetztBei.set(f.name, b.projectNumber);
   }
 
+  const grund = (a: Abwesend) => a.grund ?? 'abwesend';
+  const wieLange = (a: Abwesend) => (unbesetztBei.has(a.name)
+    ? `${unbesetztBei.get(a.name)} unbesetzt`
+    : a.zeiten ?? (a.bis > heute ? `bis ${datumAT(a.bis)}` : 'heute'));
   const weg = abschnitt(
     'abwesend',
     'Abwesend',
     abwesend.map<Zeile>((a) => ({
       key: `weg-${a.uid}`,
       titel: a.name,
-      detail: unbesetztBei.has(a.name)
-        ? `${unbesetztBei.get(a.name)} unbesetzt`
-        : a.zeiten
-          ? a.zeiten
-          : a.bis > heute
-            ? `bis ${datumAT(a.bis)}`
-            : 'heute',
-      status: { text: a.grund ?? 'abwesend', ton: a.grund === 'Krank' ? 'warn' : 'abwesend' },
+      detail: wieLange(a),
+      status: { text: grund(a), ton: a.grund === 'Krank' ? 'warn' : 'abwesend' },
       to: ziel,
-    })),
-    ziel,
-  );
-  const da = abschnitt(
-    'im-einsatz',
-    'Im Einsatz',
-    imEinsatz.map<Zeile>((b) => ({
-      key: `da-${b.projectNumber}`,
-      titel: b.customerName,
-      detail: [b.namen.join(', '), b.fehlen.length ? `fehlt: ${fehlenText(b.fehlen)}` : ''].filter(Boolean).join(' · '),
-      status: { text: b.namen.length === 1 ? '1 Person' : `${b.namen.length} Personen`, ton: 'einsatz' },
-      to: ziel,
-      oeffnen: vorschau
-        ? (anker, klickX) => oeffnen({ nummer: b.projectNumber, name: b.customerName, anker, klickX })
-        : undefined,
     })),
     ziel,
   );
 
   return (
     <>
-      <StartKarte verweisUnten titel="Die Mannschaft heute" zusatz={`${personen} im Einsatz`} verweis={{ to: ziel, text: 'Einsatzplanung' }}>
+      <StartKarte titel="Wer ist wo" anzahl={plan.length} was="im Einsatz" verweis={{ to: ziel, text: 'Einsatzplanung' }}>
         {abwesenheitUnklar && <TeilFehler was="Die Abwesenheiten" onRetry={onErneut} />}
-        {weg && <AbschnittBlock a={weg} />}
-        {da && <AbschnittBlock a={da} />}
+        {breit ? (
+          <Tagesleiste
+            personen={plan}
+            fehlen={abwesend.map((a) => {
+              const [von, bis] = a.zeiten?.split('–') ?? [];
+              return { uid: a.uid, name: a.name, text: `${grund(a)}, ${wieLange(a)}`, von, bis };
+            })}
+            ziel={ziel}
+            oeffnen={vorschau && ((e, anker, klickX) => oeffnen({ ...e, anker, klickX }))}
+          />
+        ) : (
+          <>
+            {weg && <AbschnittBlock a={weg} />}
+            {imEinsatz.length > 0 && (
+              <section aria-label="Im Einsatz" className="start-gruppe">
+                {/* Eine eigene Zeile mit Kopf braucht sie nur neben den Abwesenden. */}
+                {weg && (
+                  <h3 className="start-abschnitt">
+                    {/* Personen, wie im Kopf der Karte — hier stand die Zahl der Baustellen, und „4“ oben widersprach „2“ darunter. */}
+                    <span className="achskreis">{plan.length}</span> <span>Im Einsatz</span>
+                    <span className="abschnitt-linie" aria-hidden="true" />
+                  </h3>
+                )}
+                <ul>
+                  {imEinsatz.slice(0, JE_ABSCHNITT).map((b) => (
+                    <li key={b.projectNumber} className="border-t border-line first:border-t-0">
+                      <BaustellenZeile b={b} ziel={ziel} oeffnen={vorschau && ((anker, klickX) => oeffnen({ nummer: b.projectNumber, name: b.customerName, anker, klickX }))} />
+                    </li>
+                  ))}
+                </ul>
+                {imEinsatz.length > JE_ABSCHNITT && <Link to={ziel} className="start-weiter link-weiter">und {imEinsatz.length - JE_ABSCHNITT} weitere</Link>}
+              </section>
+            )}
+          </>
+        )}
       </StartKarte>
       {vorschau && offen && (
         <EinsatzVorschau key={oeffnungen} heute={heute} offen={offen} grund={vorschau} onSchliessen={schliessen} />
       )}
     </>
+  );
+}
+
+/** So viele Kreise passen am Handy neben einen Namen. */
+const KREISE = 3;
+
+/**
+ * Am Handy eine Zeile je Baustelle: links der Name, rechts die Leute als
+ * Kürzel (V11). Ausgeschrieben stehen sie in der Vorschau, einen Tipp
+ * entfernt, und die Vorlesehilfe nennt sie gleich. Wer fehlt, steht im Bild —
+ * das ist die Auskunft, wegen der man hier anruft.
+ */
+function BaustellenZeile({ b, ziel, oeffnen }: {
+  b: TagesBaustelle;
+  ziel: string;
+  oeffnen?: (anker: HTMLButtonElement, klickX: number | null) => void;
+}) {
+  const mehr = b.namen.length - KREISE;
+  const inhalt = (
+    <>
+      <span className="start-text min-w-0 flex-1">
+        <span className="start-titel block font-normal text-ink-deep"><OhneUmbruch text={b.customerName} /></span>
+        {b.fehlen.length > 0 && <span className="start-detail mt-0.5 block text-meta text-ink-muted">fehlt: {fehlenText(b.fehlen)}</span>}
+      </span>
+      <span className="sr-only">{b.namen.join(', ')}</span>
+      <span className="start-kreise" aria-hidden="true">
+        {b.namen.slice(0, mehr > 0 ? KREISE - 1 : KREISE).map((n) => <Avatar key={n} name={n} size={28} />)}
+        {mehr > 0 && <span className="start-kreise-mehr">+{mehr + 1}</span>}
+      </span>
+      <Icon name="weiter" size={16} className="zeile-pfeil shrink-0" />
+    </>
+  );
+  const klasse = 'start-zeile flex min-h-touch w-full items-center gap-3 text-left hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent-deep';
+  if (!oeffnen) return <Link to={ziel} className={klasse}>{inhalt}</Link>;
+  return (
+    // Ein Klick auf eine andere Zeile wechselt die offene Vorschau, statt sie erst zu schließen (wie die Balken im Monat).
+    <button type="button" data-vorschau-ausloeser="" aria-haspopup="dialog" onClick={(e) => oeffnen(e.currentTarget, e.detail > 0 ? e.clientX : null)} className={klasse}>
+      {inhalt}
+    </button>
   );
 }
 

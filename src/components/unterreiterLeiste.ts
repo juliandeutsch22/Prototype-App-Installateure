@@ -12,3 +12,10 @@ export const UnterreiterLeiste = createContext<ReactNode>(null);
 
 /** Der Seitenkopf meldet sich an; zurück kommt die Abmeldung. */
 export const UnterreiterAnmeldung = createContext<(() => () => void) | null>(null);
+
+/**
+ * DER BEREICH, IN DEM MAN STEHT (Linie V11): sein Name für diese Rolle als
+ * Ortszeile und seine Reiter unter dem Titel. Die Hülle kennt beides (Rolle,
+ * Module, offene Zahlen); der Seitenkopf zeichnet es an seiner Stelle.
+ */
+export const BereichsKopf = createContext<{ name: string; reiter: ReactNode } | null>(null);

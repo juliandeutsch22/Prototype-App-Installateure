@@ -15,6 +15,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import BottomSheet from '@/components/BottomSheet';
 import PageHeader from '@/components/PageHeader';
@@ -291,14 +292,16 @@ export default function PlattformView() {
     <PlattformHuelle bereich={bereich} onBereich={setBereich} email={plattformEmail ?? ''} onAbmelden={() => void signOut()} unten={verwaltungsfenster}>
           <Bereich offen={bereich === 'betriebe'}>
             <PageHeader ort="Globaler Administrator" title={betriebSeite === 'neu' ? 'Betrieb anlegen' : betriebSeite === 'angelegt' ? 'Betrieb angelegt' : betriebSeite === 'geloescht' ? 'Löschprotokoll' : 'Betriebe'}
-              subtitle={betriebSeite === 'liste' ? 'Einrichten und verwalten – ohne Einblick in Betriebsinhalte.' : betriebSeite === 'neu' ? 'Betrieb und ersten Administrator gemeinsam einrichten.' : betriebSeite === 'geloescht' ? 'Gelöschte Betriebe und dauerhaft gesperrte Kennungen.' : 'Den ersten Zugang jetzt an den Administrator weitergeben.'}
+              subtitle={betriebSeite === 'liste' ? 'Einrichten und verwalten – ohne Einblick in Betriebsinhalte.' : betriebSeite === 'neu' ? 'Betrieb und ersten Administrator gemeinsam einrichten.' : betriebSeite === 'geloescht' ? 'Gelöschte Betriebe und dauerhaft gesperrte Kennungen.' : <>Den ersten Zugang jetzt an den Administrator weitergeben.</>}
               hilfe="Dieses Konto gehört zu keinem Betrieb und sieht in keinen hinein. Betriebsinhalte bleiben nur über eine gültige Supportfreigabe oder einen protokollierten Notzugang erreichbar."
               action={betriebSeite === 'liste' ? <Button onClick={() => setBetriebSeite('neu')}>Betrieb anlegen</Button> : undefined} />
             <div hidden={betriebSeite !== 'liste'} className="plattform-teilseite space-y-6">
               {loeschErgebnis && <div className="plattform-ergebnis"><p role="status">{loeschErgebnis}</p><IconButton label="Löschmeldung schließen" onClick={() => setLoeschErgebnis(null)}><Icon name="schliessen" size={22} /></IconButton></div>}
               <div className="plattform-spalten">
                 <div>
-                  <Card className="plattform-betriebsliste" title={`Betriebe (${sichtbar.length}${betriebe && sichtbar.length !== betriebe.length ? ` von ${betriebe.length}` : ''})`} hint="Name, Kennung und die Konten der Leitung — ohne Einblick in Inhalte. Hat keine Leitung eine E-Mail, gibt es für den Betrieb kein „Passwort vergessen“; dann hilft im Ernstfall nur der Notzugang." buendig>
+                  <Card className="plattform-betriebsliste" title="Betriebe" anzahl={betriebe ? sichtbar.length : null}
+                    action={betriebe && sichtbar.length !== betriebe.length && <span className="text-meta text-ink-muted">von {betriebe.length}</span>}
+                    hint="Name, Kennung und die Konten der Leitung — ohne Einblick in Inhalte. Hat keine Leitung eine E-Mail, gibt es für den Betrieb kein „Passwort vergessen“; dann hilft im Ernstfall nur der Notzugang." buendig>
                     {/* Suche und Filter im Blatt, wie über jeder Liste der App (Listenleiste). */}
                     <Listenleiste
                       reiter={
@@ -317,7 +320,10 @@ export default function PlattformView() {
                           <ListRow key={b.kennung} onOeffnen={() => setVerwaltet(b.kennung)}
                             title={<span>{b.name} <span className="plattform-kennung">({b.kennung})</span></span>}
                             subtitle={<>
-                              angelegt am {datumKurz(b.angelegtAm)} · {b.leitungskonten} {b.leitungskonten === 1 ? 'Leitungskonto' : 'Leitungskonten'}{b.leitungskonten > 0 && `, ${b.leitungMitMail} mit E-Mail`}
+                              <Angaben teile={[
+                                `angelegt am ${datumKurz(b.angelegtAm)}`,
+                                `${b.leitungskonten} ${b.leitungskonten === 1 ? 'Leitungskonto' : 'Leitungskonten'}${b.leitungskonten > 0 ? `, ${b.leitungMitMail} mit E-Mail` : ''}`,
+                              ]} />
                               <span className="plattform-zustaende">
                                 {b.testbetrieb && <Marke>Testbetrieb</Marke>}
                                 {b.deaktiviertAm && <Warnung>deaktiviert</Warnung>}
@@ -326,7 +332,7 @@ export default function PlattformView() {
                                 {b.notzugangBis && <Warnung>Notzugang bis {zeitKurz(b.notzugangBis)}</Warnung>}
                               </span>
                             </>}>
-                            <Button className="plattform-verwalten" variant="ghost" groesse="klein" aria-expanded={verwaltet === b.kennung} onClick={() => setVerwaltet(b.kennung)} aria-label={`${b.name} verwalten`}><span className="plattform-verwalten-text">Verwalten</span><span className="plattform-zeilenpfeil" aria-hidden="true">›</span></Button>
+                            <Button className="plattform-verwalten max-md:border-transparent max-md:bg-transparent" variant="ghost" groesse="klein" aria-expanded={verwaltet === b.kennung} onClick={() => setVerwaltet(b.kennung)} aria-label={`${b.name} verwalten`}><span className="plattform-verwalten-text">Verwalten</span><span className="plattform-zeilenpfeil" aria-hidden="true">›</span></Button>
                             <Button className="plattform-notzugang" variant="secondary" groesse="klein" onClick={() => notzugangWaehlen(b.kennung)} aria-label={`${b.name} für den Notzugang wählen`}>Notzugang</Button>
                           </ListRow>
                         ))}
@@ -496,7 +502,7 @@ export default function PlattformView() {
             <div hidden={betriebSeite !== 'angelegt'} className="plattform-teilseite space-y-6">
               <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
 {angelegt.length > 0 && (
-      <Card title={`In dieser Sitzung angelegt (${angelegt.length})`}>
+      <Card title="In dieser Sitzung angelegt" anzahl={angelegt.length}>
           {/*
             DER RÜCKSETZLINK STEHT NUR HIER UND NUR JETZT.
 
@@ -565,7 +571,7 @@ export default function PlattformView() {
             <div hidden={supportSeite !== 'liste'} className="plattform-teilseite space-y-6">
               <div className="plattform-spalten"><div>
       <Card
-        title={`Aktuelle Zugänge (${offen.length})`}
+        title="Aktuelle Zugänge" anzahl={offen.length}
         hint="„Ansehen“ ist lesend; „Mitarbeiten“ erlaubt die ausdrücklich freigegebenen Änderungen. Zeitbuchungen, Urlaube und Fotos von Baustellen bleiben auch damit verschlossen — dort stehen Kranken- und Urlaubstage von Mitarbeitern und Aufnahmen aus Kundenwohnungen. Jeder geöffnete Bereich steht im Protokoll des Betriebs."
       >
         {!freigabenGeladen && <p className="text-fliess text-ink-muted">Supportzugänge werden geladen …</p>}

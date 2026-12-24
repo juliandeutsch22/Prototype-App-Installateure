@@ -395,7 +395,7 @@ describe('Nach der Übernahme', () => {
     await einlesen([SAUBER, 'A;N;A2;0;Kugelhahn doppelt;;1;0;Stk;100;10;0'].join('\n'));
     expect(kennzahl('Artikel erkannt')).toBe('4');
     expect(kennzahl('Nicht übernommen')).toBe('2');
-    expect(screen.getByText(/Nicht übernommene Zeilen \(2\)/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Nicht übernommene Zeilen \(2\)/ })).toBeInTheDocument();
     expect(screen.getAllByText(/„A2“ steht in der Datei mehrfach \(Zeilen 3, 7\)/)).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: /4 Artikel übernehmen/ }));
     await waitFor(() => expect(zeilenSchicken).toHaveBeenCalled());
@@ -460,7 +460,7 @@ describe('Bericht: offen zuzuordnen und Preissprünge (M03a)', () => {
       .mockResolvedValueOnce({ gesamt: 21, schwelle: 10, zeilen: [sprung(20, -11)] });
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
-    expect(await screen.findByText('Preissprünge (21)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Preissprünge (21)' })).toBeInTheDocument();
     expect(spruenge).toHaveBeenCalledWith('lauf-1', 0, 20);
     expect(screen.getByText('€ 10,00 → € 13,00 (+30 %)')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'und 1 weitere anzeigen' }));

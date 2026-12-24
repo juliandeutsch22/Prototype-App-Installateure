@@ -56,30 +56,45 @@ export async function keineFehlermeldung(page: Page): Promise<void> {
   }
 }
 
+/** In welchem Bereich eine Seite wohnt und wie ihr Reiter heißt (V11, `NAV_GROUPS` in `src/app/navigation.ts`). */
+const WOHNT: Record<string, { bereich: RegExp; reiter: string }> = {
+  Handwerksscheine: { bereich: /^Aufträge/, reiter: 'Scheine' },
+  Baustellen: { bereich: /^Aufträge/, reiter: 'Baustellen' },
+  Auftragseingang: { bereich: /^Aufträge/, reiter: 'Eingang' },
+  Wartungen: { bereich: /^Aufträge/, reiter: 'Wartungen' },
+  Rechnungen: { bereich: /^Geld/, reiter: 'Rechnungen' },
+  Kunden: { bereich: /^Kunden/, reiter: 'Kunden' },
+  Liegenschaften: { bereich: /^Kunden/, reiter: 'Liegenschaften' },
+  // Wer von einem Bereich nur die eigene Seite sieht, liest dort deren Namen.
+  Zeiterfassung: { bereich: /^(Team|Zeit)/, reiter: 'Zeiten' },
+  Urlaub: { bereich: /^(Team|Zeit)/, reiter: 'Urlaub' },
+  'Material anfordern': { bereich: /^(Lager|Material)/, reiter: 'Anfordern' },
+  Lager: { bereich: /^Lager/, reiter: 'Bestand' },
+  Benutzerverwaltung: { bereich: /^Team/, reiter: 'Personen' },
+  Einsatzplanung: { bereich: /^Planung/, reiter: 'Wochenplan' },
+  'Mein Einsatzplan': { bereich: /^Planung/, reiter: 'Mein Plan' },
+};
+
 /**
- * Zu einem Menüpunkt, so wie man es auf DIESEM Gerät tut (Nachtest
- * 01.10.2026, Paket E): am Schreibtisch und auf dem Tablet über die
- * Seitenleiste, am Telefon über die Leiste unten (dort steht die Kurzform,
- * etwa „Material“) oder über „Mehr“.
+ * Zu einer Seite, so wie man es auf DIESEM Gerät tut: den Bereich antippen —
+ * am Schreibtisch und Tablet in der Seitenleiste, am Handy in der Fußinsel
+ * oder unter „Mehr“ — und dort den Reiter, wenn der Bereich mehrere hat.
  */
-export async function menue(page: Page, name: string, kurz?: string): Promise<void> {
-  const leiste = page.getByRole('navigation', { name: 'Hauptnavigation' }).locator('visible=true');
+export async function menue(page: Page, name: string): Promise<void> {
+  const ort = WOHNT[name] ?? { bereich: new RegExp(`^${name}`), reiter: name };
+  const leiste = page.getByRole('navigation', { name: /^(Hauptnavigation|Nachrichten und Einstellungen)$/ }).locator('visible=true');
   await leiste.first().waitFor({ timeout: 20_000 });
-  // Nicht genau: mit offenen Posten heißt der Link „…, 2 offene …“.
-  const voll = leiste.getByRole('link', { name }).locator('visible=true');
-  if (await voll.count()) {
-    await voll.first().click();
+  const punkt = leiste.getByRole('link', { name: ort.bereich }).locator('visible=true');
+  if (!await punkt.count()) {
+    // „Mehr“ nennt jede Seite der übrigen Bereiche mit ihrem vollen Namen.
+    await page.getByRole('button', { name: /^Mehr/ }).click();
+    await page.getByRole('navigation', { name: 'Weitere Bereiche' }).getByRole('link', { name }).first().click();
     return;
   }
-  if (kurz) {
-    const tab = leiste.getByRole('link', { name: kurz }).locator('visible=true');
-    if (await tab.count()) {
-      await tab.first().click();
-      return;
-    }
-  }
-  await page.getByRole('button', { name: /^Mehr/ }).click();
-  await page.getByRole('link', { name }).locator('visible=true').first().click();
+  await punkt.first().click();
+  await expect(punkt.first()).toHaveAttribute('aria-current', /page|true/);
+  const reiter = page.locator('nav.bereichs-reiter').getByRole('link', { name: ort.reiter }).locator('visible=true');
+  if (await reiter.count() && await reiter.first().getAttribute('aria-current') !== 'page') await reiter.first().click();
 }
 
 /**
@@ -125,8 +140,8 @@ export function amHandy(page: Page): boolean {
 /**
  * EINE AKTION DES SEITENKOPFS (U1, Durchsicht 15.11.2026): ab dem Tablet ein
  * Knopf. Am Handy trägt eine Akte höchstens ihre eine Hauptaktion als Knopf
- * (die Kundenakte etwa „Bearbeiten“), alles Weitere steht im ⋯ (die
- * Baustellenakte trägt dort auch „Bearbeiten“). Gibt den Knopf bzw. den
+ * (beim Kunden steht dafür „Anrufen“ gefüllt unter dem Titel), alles Weitere
+ * steht im ⋯, auch „Bearbeiten“. Gibt den Knopf bzw. den
  * Eintrag des geöffneten Menüs zurück; der Klick darauf löst die Handlung aus.
  * Gewartet wird auf das ⋯: es steht im selben Seitenkopf wie die Hauptaktion
  * und erscheint mit ihr — danach ist sicher, ob es den Knopf gibt.

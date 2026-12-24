@@ -54,7 +54,7 @@ async function plattformAnmelden(page: Page) {
   await page.getByLabel('Code aus der App').fill(totp(faktor));
   await page.getByRole('button', { name: 'Bestätigen', exact: true }).click();
   await page.getByRole('button', { name: 'Codes notiert — weiter' }).click();
-  await expect(page.getByRole('heading', { name: 'Betriebe', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Betriebe', exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('navigation', { name: 'Bereiche der Plattform' }).getByRole('button', { name: 'Rechtstexte' }).click();
   await expect(page.getByRole('heading', { name: 'Rechtstexte', level: 1 })).toBeVisible();
 }

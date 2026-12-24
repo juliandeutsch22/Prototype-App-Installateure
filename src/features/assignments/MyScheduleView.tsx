@@ -15,7 +15,8 @@ import { meineAbwesenheit, listOwnVacations, type Abwesenheit } from '@/lib/db/v
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
-import RuestlisteAbhaken from './RuestlisteAbhaken';
+import EinsatzKarte, { EinsatzKlappzeile, type EinsatzDaten } from './EinsatzKarte';
+import { aktuellerEinsatz, nachBeginn, uhrzeit } from './aktuellerEinsatz';
 import PlaeneListe from '@/features/projects/PlaeneListe';
 import { planeVon, usePlaene } from '@/features/projects/usePlaene';
 import type { AppUser, Assignment, Project, Vacation, EinsatzMaterial, Termin } from '@/types';
@@ -26,7 +27,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { useAbTablet } from '@/lib/useAbTablet';
 import Card from '@/components/Card';
 import Hinweiszeile from '@/components/Hinweiszeile';
-import { EinsatzKnoepfe, EinsatzKontakt, EinsatzWegeleiste, useEinsatzWege } from './Einsatzaktionen';
+import { useEinsatzWege } from './Einsatzaktionen';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { useSeitenHilfe } from '@/components/SeitenHilfe';
 import { Marke, Zustand } from '@/components/Badge';
@@ -36,6 +37,8 @@ import MonthCalendar, { KalenderLegende } from '@/components/MonthCalendar';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import { ganztagsWeg } from './besetzung';
 import { einsatzZeit } from './einsatzZeit';
+import { wochenOrt } from './planungKopf';
+import { montagDer } from './wochenplan';
 import { gleicherTagImMonat } from './einsatzDaten';
 import { stufeImEinsatz } from './stufeImEinsatz';
 import KalenderAboKarte from './KalenderAboKarte';
@@ -55,6 +58,9 @@ interface EinsatzplanStand {
   ruestlisten: { fuer: string; liste: WithId<EinsatzMaterial>[] };
   personen: AppUser[];
 }
+
+/** Beginn und Ende eines Einsatzes, ohne Sekunden. */
+const spanne = (a: Assignment) => ({ von: a.zeitVon?.slice(0, 5), bis: a.zeitBis?.slice(0, 5) });
 
 /** Der Tag aus der Adresse (`?tag=2026-11-23`, etwa aus „Meine Baustellen“) — oder `null`. */
 function tagAusAdresse(tag: string | null): string | null {
@@ -339,9 +345,11 @@ export default function MyScheduleView() {
   }, [rows]);
 
   const visible = useMemo(
-    () => rows.filter((a) => a.date === selected),
+    // Wie auf der Startseite nach Uhrzeit, ohne Uhrzeit zuletzt.
+    () => rows.filter((a) => a.date === selected).sort((a, b) => nachBeginn(spanne(a), spanne(b))),
     [rows, selected],
   );
+  const vollerEinsatz = selected === todayStr() ? aktuellerEinsatz(visible.map(spanne), uhrzeit(new Date())) : 0;
 
   /**
    * Die Rüstlisten des gewählten Tages.
@@ -483,7 +491,7 @@ export default function MyScheduleView() {
   return (
     // Abstände der Designlinie „Fassung 3": 12 px am Telefon, 20 px am Schreibtisch.
     <div className="space-y-3 lg:space-y-5">
-      <PageHeader title="Mein Einsatzplan" subtitle="Deine geplanten Einsätze" />
+      <PageHeader ort={<Angaben teile={wochenOrt(montagDer(selected))} />} title="Mein Einsatzplan" subtitle="Deine geplanten Einsätze" />
 
       {nebenFehler && <TeilFehler was={nebenFehler} />}
       {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" onRetry={plaeneNeu} />}
@@ -572,85 +580,55 @@ export default function MyScheduleView() {
                       Tagen du eingeplant bist.
                     </EmptyState>
                   </div>
-                ) : visible.map((a) => {
+                ) : visible.map((a, i) => {
                   const proj = projects.find((p) => p.projectNumber === a.projectNumber);
                   const liste = ruestlisten.find((l) => l.projectNumber === a.projectNumber);
                   const eigenePlaene = planeVon(plaene, proj?.id);
-                  return (
-                    // Mehrere Einsätze am Tag: durch Linien getrennt, nicht als Kästen in der Karte.
-                    <div key={a.id}>
-                      <div className="plan-block">
-                        {/*
-                          ZUSTAND AN FESTER STELLE (E72, R11): „Heute“, Zeit
-                          und Rolle standen rechts neben dem Namen — oder,
-                          war der Name lang, darunter. Jetzt immer in der
-                          Zeile unter dem Namen.
-                        */}
-                        <span className="block font-semibold text-ink">
-                          {proj?.customerName ?? a.projectNumber}
-                          {/* Nummer nur zusätzlich zeigen, wenn ein Kundenname
-                              da ist — sonst stünde sie doppelt. */}
-                          {/* Ein echtes Leerzeichen, nicht nur Abstand per
-                              Klasse: kopiert, vorgelesen oder ohne Stil stand
-                              „Max Musterkunde(PR-187)“ (Runde 3, G4). */}
-                          {proj?.customerName && (
-                            <>
-                              {' '}
-                              <span className="zeile-nr">{a.projectNumber}</span>
-                            </>
-                          )}
-                        </span>
-                        <p className="mt-1 flex flex-wrap items-center gap-2">
-                          {/* „Heute" war rot. Es ist kein Ausfall, sondern der
-                              Einsatz, der GERADE läuft. */}
-                          {a.date === today && <Zustand stand="laeuft">Heute</Zustand>}
-                          {einsatzZeit(a) && <Marke>{einsatzZeit(a)}</Marke>}
+                  const daten: EinsatzDaten = {
+                    name: proj?.customerName ?? `Baustelle ${a.projectNumber}`,
+                    projectNumber: a.projectNumber,
+                    projectId: proj?.id,
+                    datum: a.date,
+                    zeit: einsatzZeit(a),
+                    asHelper: !!a.asHelper,
+                    aufgabe: a.comment,
+                    adresse: proj?.address,
+                    telefon: proj?.contactPhone,
+                    kontaktName: proj?.contactName,
+                    // Was mitzunehmen ist — abhakbar, auch am Vorabend.
+                    material: materialAn && liste?.positionen ? { positionen: liste.positionen, geladen: liste.geladen ?? {}, eingeteilt: liste.uids } : undefined,
+                  };
+                  /*
+                    DERSELBE EINSATZ WIE AUF DER STARTSEITE (V11): der
+                    laufende oder nächste als Karte, die übrigen als Zeilen in
+                    der Reihenfolge des Tages. An einem anderen Tag der erste.
+                  */
+                  const voll = i === vollerEinsatz;
+                  const karte = (
+                    <EinsatzKarte
+                      e={daten}
+                      angebot={{ zeit: zeitAn, schein: scheineAn, wege }}
+                      gross={voll}
+                      haupt={voll}
+                      ohneName={!voll}
+                      marken={
+                        <>
+                          {/* „Heute“ war rot. Es ist kein Ausfall, sondern der Einsatz, der GERADE läuft. */}
+                          {a.date === today && <Zustand stand="laeuft">Heute</Zustand>}{' '}
                           <Marke>{stufeImEinsatz(a.asHelper, user)}</Marke>
-                        </p>
-                        {/* M02c: Haus und Top als Text, wie die Adresse — wohin genau im Haus. */}
-                        {liegenschaftenAn && proj && liegenschaftZeile(proj) && <p className="mt-1 text-fliess text-ink">{liegenschaftZeile(proj)}</p>}
-                        {a.comment && <p className="mt-1 text-meta text-ink-muted">{a.comment}</p>}
-
-                        {/* Was mitzunehmen ist — abhakbar, auch am Vorabend. */}
-                        {materialAn && !!liste?.positionen?.length && (
-                          <RuestlisteAbhaken
-                            date={a.date}
-                            projectNumber={a.projectNumber}
-                            positionen={liste.positionen}
-                            geladen={liste.geladen ?? {}}
-                            eingeteilt={liste.uids}
-                          />
-                        )}
-
-                        {plaene.zustand === 'bereit' && eigenePlaene.length > 0 && (
-                          <div className="mt-3">
-                            <p className="section-label">Pläne und Dokumente</p>
-                            <PlaeneListe dokumente={eigenePlaene} />
-                          </div>
-                        )}
-
-                        {/*
-                          Übernimmt Baustelle und Helfer-Rolle ins Zeitformular
-                          — ein vergessener Helfer-Haken kostet den falschen
-                          Satz. Der Schein gehört an den Einsatz, nicht in
-                          einen eigenen Bereich; Datum und Baustelle wandern
-                          mit. Am Handy wie auf der Startseite (D1-B1):
-                          Material, Nachricht und Schein in der Leiste darunter.
-                        */}
-                        <EinsatzKnoepfe
-                          projectNumber={a.projectNumber}
-                          asHelper={!!a.asHelper}
-                          datum={a.date}
-                          zeit={zeitAn}
-                          schein={scheineAn}
-                          scheinNurBreit
-                          className="mt-3"
-                        />
-                        <EinsatzKontakt adresse={proj?.address} nummer={proj?.contactPhone} name={proj?.contactName} projectNumber={a.projectNumber} projectId={proj?.id} wege={wege} wegeNurBreit className="mt-1" />
-                      </div>
-                      <EinsatzWegeleiste projectNumber={a.projectNumber} projectId={proj?.id} wege={wege} schein={scheineAn} datum={a.date} />
-                    </div>
+                        </>
+                      }
+                      // M02c: Haus und Top als Text — wohin genau im Haus.
+                      zusatz={liegenschaftenAn && proj && liegenschaftZeile(proj) ? <p className="mt-1 text-fliess text-ink">{liegenschaftZeile(proj)}</p> : undefined}
+                      anhang={plaene.zustand === 'bereit' && eigenePlaene.length > 0 ? (
+                        <div className="mt-3">
+                          <p className="section-label">Pläne und Dokumente</p>
+                          <PlaeneListe dokumente={eigenePlaene} />
+                        </div>
+                      ) : undefined}
+                    />
                   );
+                  return voll ? <div key={a.id}>{karte}</div> : <EinsatzKlappzeile key={a.id} e={daten}>{karte}</EinsatzKlappzeile>;
                 })}
               </div>
             </Card>

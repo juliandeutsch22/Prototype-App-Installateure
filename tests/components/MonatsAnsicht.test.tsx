@@ -692,3 +692,45 @@ describe('Monat — Planlinie', () => {
     expect(document.querySelector('.mo-raster svg[data-motiv="plan"]')).toBeNull();
   });
 });
+
+/*
+  V11: am Tablet rollt der Monat seitlich (`.mo-huelle`). Was nicht mitrollen
+  darf, steht daneben. Gegenprobe: ohne Hülle ist die erste Prüfung rot; mit
+  der Legende darin die zweite.
+*/
+describe('Monat — rollende Hülle am Tablet', () => {
+  it('rollt Kopf und Zeilen gemeinsam und stellt heute neben die Namensspalte', () => {
+    // jsdom misst nicht: Namensspalte 120 px, Tage 44 px, 552 px Platz daneben.
+    const breiten = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const breite = this.classList.contains('mo-ecke') ? 120 : this.matches('.mo-ecke ~ button') ? 44 : 0;
+      return { width: breite, height: 0, left: 0, top: 0, right: breite, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const platz = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('mo-huelle') ? 672 : 0;
+    });
+    try {
+      const { container } = zeige();
+      const huelle = container.querySelector<HTMLElement>('.mo-huelle')!;
+      expect(huelle.querySelector('.mo-ecke')).not.toBeNull();
+      expect(huelle.querySelector('[role="group"]')).not.toBeNull();
+      const tage = [...huelle.querySelectorAll('.mo-ecke ~ button')];
+      const heute = tage.findIndex((t) => t.hasAttribute('data-heute'));
+      expect(heute).toBeGreaterThan(0);
+      // Der Rollweg reicht: heute steht vorne, die Breite bleibt die aus dem Stil. Das Monatsende prüft `spaltenrast.test.ts`.
+      expect((tage.length - heute) * 44).toBeGreaterThanOrEqual(552);
+      expect(huelle.scrollLeft).toBe(heute * 44);
+      expect(huelle.querySelector<HTMLElement>('.mo-flaeche')!.style.minWidth).toBe('');
+    } finally {
+      breiten.mockRestore();
+      platz.mockRestore();
+    }
+  });
+
+  it('Legende und Leere stehen neben der Hülle, sie rollen nicht mit', () => {
+    einsaetze = [];
+    const { container } = zeige({ sicht: 'baustellen' });
+    const huelle = container.querySelector<HTMLElement>('.mo-huelle')!;
+    expect(huelle).not.toContainElement(container.querySelector('.mo-legende'));
+    expect(huelle).not.toContainElement(within(screen.getByRole('region', { name: 'Monatsplan nach Baustellen' })).getByText('In diesem Monat ist keine Baustelle eingeplant.'));
+  });
+});

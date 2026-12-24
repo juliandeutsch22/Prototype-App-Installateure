@@ -135,6 +135,34 @@ describe('Baustellenliste aus der Datenbank', () => {
     expect(l.gruppen.flatMap((g) => g.zeilen.map((p) => p.projectNumber))).toEqual(['2026-036', '2026-034']);
   });
 
+  /*
+    GETEILT ÜBER ALLE (V11, 20261224021000): was jemanden braucht, steht in
+    seiner Gruppe, auch wenn es weit hinter der gezeigten Seite liegt.
+    Gegenprobe: mit der Funktion davor kennt die Datenbank `p_teilen_ab` nicht (rot).
+  */
+  it('teilt die aktiven in „braucht“ und „plan“ — über alle, jede mit eigener Zahl und Seite', async () => {
+    const l = await baustellenListe({ heute: HEUTE, status: 'offen', teilenAb: 90, anzahl: { 'Aktiv:braucht': 2, 'Aktiv:plan': 5 } });
+    expect(l.gruppen.map((g) => [g.status, g.teil, g.anzahl, g.zeilen.length])).toEqual([
+      ['Aktiv', 'braucht', 4, 2], ['Aktiv', 'plan', 26, 5], ['Pausiert', undefined, 1, 1],
+    ]);
+    const alle = await baustellenListe({ heute: HEUTE, status: 'offen', teilenAb: 90, anzahl: { 'Aktiv:braucht': 500, 'Aktiv:plan': 500 } });
+    const projekte = (await listRecentProjects(A, 1000)).filter((p) => p.status === 'Aktiv').sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    const eng = (await baustellenBudgetLage(90)).nummern;
+    // Dieselben Regeln wie die Zustände an der Zeile.
+    const braucht = (p: Project) => ohneProjektleiter(p) || endeVorbei(p, HEUTE) || eng.includes(p.projectNumber);
+    expect(alle.gruppen[0].zeilen.map((p) => p.projectNumber)).toEqual(projekte.filter(braucht).map((p) => p.projectNumber));
+    expect(alle.gruppen[1].zeilen.map((p) => p.projectNumber)).toEqual(projekte.filter((p) => !braucht(p)).map((p) => p.projectNumber));
+    // Die Hilfsfelder der Teilung bleiben in der Datenbank.
+    expect(Object.keys(alle.gruppen[0].zeilen[0]).filter((k) => /gruppe/i.test(k))).toEqual([]);
+  });
+
+  it('ohne Recht auf den Budgetstand bleibt es bei einer Gruppe — statt eines Fehlers', async () => {
+    clientEinreichen(monteur.client);
+    const l = await baustellenListe({ heute: HEUTE, status: 'offen', teilenAb: 90, anzahl: alleZeilen });
+    expect(l.gruppen.map((g) => [g.status, g.teil, g.anzahl])).toEqual([['Aktiv', undefined, 30], ['Pausiert', undefined, 1]]);
+    clientEinreichen(chef.client);
+  });
+
   it('Rechte: der fremde Betrieb sieht nur seine; den Budgetstand nur die Leitung', async () => {
     clientEinreichen(fremd.client);
     const b = await baustellenListe({ heute: HEUTE, status: 'alle', anzahl: alleZeilen });

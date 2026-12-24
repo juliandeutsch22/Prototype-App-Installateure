@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { WithId } from '@/lib/db/core';
 import type { Company, Customer, Invoice, Mahnung, Zahlungseingang } from '@/types';
 import Button from '@/components/Button';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
@@ -10,7 +11,7 @@ import { ListRow } from '@/components/ListRow';
 import { Warnung } from '@/components/Badge';
 import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
-import { todayStr } from '@/lib/time';
+import { tageWort, todayStr } from '@/lib/time';
 import { GekuerzteListe } from './RechnungsListe';
 import { kundenartFehlt } from './empfaenger';
 import type { Mahnlauf } from './mahnlauf';
@@ -29,7 +30,7 @@ import {
   eindeutig.
 */
 
-/** Die Karte „Mahnlauf“ über der Rechnungsliste. */
+/** Die Karte „Zu mahnen“ über der Rechnungsliste. */
 export function MahnlaufKarte({
   lauf,
   arbeitOffen,
@@ -48,7 +49,8 @@ export function MahnlaufKarte({
   return (
     <Card
       id="mahnlauf"
-      title={`Mahnlauf (${lauf.zeilen.length})`}
+      className={arbeitOffen.mahnlauf ? undefined : 'arbeit-zu'}
+      title="Zu mahnen" anzahl={lauf.zeilen.length}
       hint={
         'Was heute gemahnt werden kann — die weit fortgeschrittenen Forderungen oben, denn ' +
         'eine Rechnung vor der letzten Mahnung ist dringender als eine, die gerade erst die ' +
@@ -112,16 +114,14 @@ export function MahnlaufKarte({
                   </>
                 }
                 subtitle={
-                  <span>
-                    {z.rechnung.invoiceNumber} · {euro(z.offen)}
-                    {/* Teilzahlungen sichtbar machen: „600 von 1.000" sagt,
-                        warum hier eine andere Zahl steht als in der Liste. */}
-                    {z.offen !== z.rechnung.totalBrutto
-                      ? ` von ${euro(z.rechnung.totalBrutto)}`
-                      : ''}{' '}
-                    · {z.tageUeberfaellig} Tage überfällig
-                    {z.spesen > 0 ? ` · ${euro(z.spesen)} Spesen` : ''}
-                  </span>
+                  <Angaben teile={[
+                    <Nummer>{z.rechnung.invoiceNumber}</Nummer>,
+                    /* Teilzahlungen sichtbar machen: „600 von 1.000" sagt,
+                       warum hier eine andere Zahl steht als in der Liste. */
+                    <Nummer>{euro(z.offen)}{z.offen !== z.rechnung.totalBrutto ? ` von ${euro(z.rechnung.totalBrutto)}` : ''}</Nummer>,
+                    `${tageWort(z.tageUeberfaellig)} überfällig`,
+                    z.spesen > 0 && `${euro(z.spesen)} Spesen`,
+                  ]} />
                 }
                 /* Die Zeile öffnet die Rechnung wie in der Liste — wer mahnt, will oft vorher sehen, was drauf steht. */
                 onOeffnen={() => setDetailFuer(z.rechnung as WithId<Invoice>)}

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render as rendern, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RechnungDetail from '@/features/invoices/RechnungDetail';
@@ -131,12 +131,21 @@ describe('Rechnung im Seitenfenster: Abstand der Zahlenspalten', () => {
   aus dem Kopf (D3-T6); Baustelle und Kunde waren Text ohne Weg (D3-C13).
 */
 describe('Zahlstand ohne Doppeltes (D3-T6)', () => {
+  // Ein fester Tag: seit V11 richtet sich der Stand nach dem Ziel, nicht nur nach dem Gespeicherten.
+  afterEach(() => vi.useRealTimers());
   it('eine unbezahlte Rechnung hat keinen — alles dazu steht im Kopf', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T12:00:00Z') });
     render(<RechnungDetail inv={RECHNUNG} onClose={() => undefined} aktionen={[]} />);
     expect(screen.queryByRole('region', { name: 'Zahlstand' })).toBeNull();
     // Gleich geblieben: der Kopf mit Betrag, Offen samt Fälligkeit und Stand.
     const kopf = screen.getByLabelText('Stand der Rechnung');
     expect(kopf).toHaveTextContent(/^Betrag€\s9\s000,60Offen€\s9\s000,60fällig 03\.11\.2026StandOffen$/);
+  });
+
+  it('nach dem Ziel heißt derselbe gespeicherte Stand „Überfällig“', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T12:00:00Z') });
+    render(<RechnungDetail inv={RECHNUNG} onClose={() => undefined} aktionen={[]} />);
+    expect(screen.getByLabelText('Stand der Rechnung')).toHaveTextContent(/StandÜberfällig$/);
   });
 
   it('nennt Eingang, Guthaben, Mahnung und Storno — aber weder Offen noch Stand', () => {

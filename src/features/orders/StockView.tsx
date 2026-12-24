@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { istKnapp, knappGrenze, knappRegelText } from './lagerartikel';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import RowMenu from '@/components/RowMenu';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders, darfKatalogEinspielen } from '@/lib/permissions';
@@ -32,7 +32,8 @@ import Metric, { MetricRow } from '@/components/Metric';
 import PageHeader from '@/components/PageHeader';
 import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
-import { Masslinie } from '@/components/Planlinie';
+import { Messlatte } from '@/components/Lotwege';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
@@ -58,6 +59,12 @@ type Filter = 'alle' | 'knapp' | 'fehlt' | 'reserviert';
 
 const darfEinspielenFuer = (user: Parameters<typeof darfKatalogEinspielen>[0] | null | undefined) =>
   user ? darfKatalogEinspielen(user) : false;
+
+/** Kategorie und Artikelnummer unter dem Namen — in jeder Liste und im Fenster gleich. */
+const artikelAngaben = (m: Pick<Material, 'category' | 'articleNumber'>) =>
+  m.category || m.articleNumber
+    ? <Angaben teile={[m.category, m.articleNumber && <>Art.-Nr. <Nummer>{m.articleNumber}</Nummer></>]} />
+    : undefined;
 
 /** Gruppen höchstens 20 Zeilen (Regel 4) — auch die Artikelwahl. */
 const JE_SEITE = 20;
@@ -437,6 +444,7 @@ export default function StockView() {
     Umlagern wählen weiter nur Lagerartikel, finden sie aber ebenso über die
     Nummer eines Großhändlers.
   */
+  const [zaehllisteNeu, setZaehllisteNeu] = useState(false);
   const [wahlListe, setWahlListe] = useState<{ zeilen: MitNummer<WithId<Material>>[]; treffer: number; imLager: number | null } | null>(null);
   useEffect(() => {
     if (!user || !wahl) {
@@ -469,6 +477,13 @@ export default function StockView() {
   const wahlTreffer = wahlListe?.zeilen ?? [];
 
   if (!user) return null;
+
+  /* DER ORT IST EIN FILTER DER LISTE (V11) und steht bei der Suche — als Feld über die ganze Breite las er sich wie der Anfang eines Formulars. */
+  const ortWahl = lo.mitWeiteren ? (
+    <div className="lager-ort">
+      <OrtWahl id="lager-ort" label="Ort" alle={lo.orte} wahl={weitere} wert={ort} onChange={(o) => { setOrt(o); setGezeigt(JE_SEITE); }} />
+    </div>
+  ) : undefined;
 
   const wahlZeilen = wahlTreffer.map((m) => (
     <li key={m.id}>
@@ -505,12 +520,14 @@ export default function StockView() {
   return (
     <div className="space-y-3 lg:space-y-5">
       <PageHeader
-        title="Lager"
+        title={tab === 'katalog' ? 'Katalog' : tab === 'inventur' ? 'Inventur' : 'Lager'}
         subtitle="Bestände führen und den Materialkatalog pflegen"
         hilfe={
           <>
-            Der Bestand zeigt je Artikel, was frei ist und was schon für Anforderungen oder
-            Rüstlisten reserviert ist. Eine Zeile öffnet den Artikel mit Kennzahlen,
+            Der Bestand zeigt je Artikel, was frei ist, und darunter, was im Regal liegt und was davon
+            schon für Anforderungen oder Rüstlisten reserviert ist. Ist eine Mindestmenge gesetzt,
+            zeigt die Strecke, wie weit das Freie an sie heranreicht: voll heißt genug, rot heißt
+            darunter. Eine Zeile öffnet den Artikel mit Kennzahlen,
             Bewegungsprotokoll, Wareneingang und Inventur.
             {' '}„Knapp“ heißt: {knappRegelText(grenze)} — gemeint ist immer das Freie; die Zahl
             stellt die Geschäftsführung unter Einstellungen › Sätze und Kosten ein. „Reserviert“ ist,
@@ -525,7 +542,10 @@ export default function StockView() {
             )}
           </>
         }
-        action={<Button onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
+        // Die Hauptaktion gehört zum Reiter: in der Inventur ist es die Zählliste, nicht der Wareneingang.
+        action={tab === 'inventur'
+          ? <Button onClick={() => setZaehllisteNeu(true)}>Neue Zählliste</Button>
+          : <Button onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
         /*
           Der Stand steht im Seitenkopf (E24), auch auf dem Reiter „Katalog“:
           verschwände er dort, sprängen die Reiter beim Wechseln hoch und
@@ -595,36 +615,7 @@ export default function StockView() {
         }
       />
 
-      {/*
-        DIE BEREICHE SCHMAL LINKS, WIE IN DEN ANFORDERUNGEN (E72, 09.11.2026):
-        außerhalb einer Listenleiste streckten sich „Bestand“ und „Katalog“
-        über die ganze Breite, je 558 px mit dem Wort in der Mitte.
-      */}
-      <div className="anf-leiste">
-        <Listenleiste
-          reiter={
-            <Segmente
-              name="Bereich"
-              werte={[
-                { wert: 'bestand' as Tab, text: 'Bestand' },
-                { wert: 'katalog' as Tab, text: 'Katalog' },
-                // F14: Zähllisten je Ort — die Inventur des ganzen Lagers oder Fahrzeugs.
-                { wert: 'inventur' as Tab, text: 'Inventur' },
-                /*
-                  DAS EINSPIELEN STEHT ALS REITER DA, SOLANGE ES OFFEN IST (Runde 6,
-                  G28): erreicht wird es über das „⋯“, und ohne eigenen Reiter war
-                  in der Leiste keiner markiert — man wusste nicht, wo man ist.
-                */
-                ...(tab === 'import' ? [{ wert: 'import' as Tab, text: 'Einspielen' }] : []),
-                ...(tab === 'zuordnen' ? [{ wert: 'zuordnen' as Tab, text: 'Zuordnen' }] : []),
-              ]}
-              wert={tab}
-              onChange={setTab}
-            />
-          }
-        />
-      </div>
-
+      {/* Bestand, Katalog und Inventur sind Reiter des Bereichs „Lager“ und stehen unter dem Titel (`reiterFuer`, V11). */}
       {/* Im Bestand steht der Fehler in der Liste selbst (unten); auf den anderen Reitern hier. */}
       {error && tab !== 'bestand' && <ErrorState message={error} onRetry={neuVersuchen} />}
 
@@ -642,6 +633,8 @@ export default function StockView() {
           orte={lo.orte}
           mitOrten={lo.mitWeiteren}
           warengruppen={listeJetzt?.warengruppen ?? []}
+          neuOffen={zaehllisteNeu}
+          onNeuOffen={setZaehllisteNeu}
         />
       ) : tab === 'katalog' ? (
         <MaterialCatalog
@@ -652,15 +645,22 @@ export default function StockView() {
         />
       ) : (
         <>
-          <Card title="Bestände" buendig>
-            {lo.mitWeiteren && (
-              <div className="px-4 pb-2">
-                <OrtWahl id="lager-ort" label="Ort" alle={lo.orte} wahl={weitere} wert={ort} onChange={(o) => { setOrt(o); setGezeigt(JE_SEITE); }} />
-              </div>
-            )}
+          <Card
+            title="Bestände"
+            buendig
+            /*
+              VOM KNAPPEN ZUM EINKAUF (V11): bestellt wird auf der
+              Einkaufsliste, samt Vorschlägen und Großhändler — hier steht nur
+              der Weg dorthin, und nur, solange etwas knapp ist.
+            */
+            action={!error && !ort && bestandBereit && lowCount > 0 && canProcessOrders(user.role)
+              ? <Link to="/anforderungen?reiter=einkauf" className="link-still">Zur Einkaufsliste</Link>
+              : undefined}
+          >
             {ort ? (
               <>
                 <Listenleiste
+                  zusatz={ortWahl}
                   suche={{ id: 'stocksearch', wert: search, onChange: setSearch, platzhalter: 'Name, Kategorie oder Art.-Nr.' }}
                 />
                 <div>
@@ -682,7 +682,7 @@ export default function StockView() {
                           title={m.name}
                           onOeffnen={() => setArtikelId(m.id)}
                           ausgewaehlt={artikelId === m.id}
-                          subtitle={[m.category, m.articleNumber && `Art.-Nr. ${m.articleNumber}`].filter(Boolean).join(' · ') || undefined}
+                          subtitle={artikelAngaben(m)}
                           wert={`${fmtMenge(m.amOrt ?? 0)} ${m.unit ?? 'Stk'}`}
                           pfeil
                         />
@@ -717,6 +717,7 @@ export default function StockView() {
                   onChange={setFilter}
                 />
               }
+              zusatz={ortWahl}
               suche={{ id: 'stocksearch', wert: search, onChange: setSearch, platzhalter: 'Name, Kategorie oder Art.-Nr.' }}
             />
             <div>
@@ -769,10 +770,10 @@ export default function StockView() {
                     return (
                       /*
                         GESTAPELT WIE RECHNUNGEN UND BAUSTELLEN (E40/E41; E72,
-                        09.11.2026): neben Zustand und Maßlinie blieben dem
+                        09.11.2026): neben Zustand und Bestand blieben dem
                         Namen am Tablet rund 200 px — er brach in zwei Zeilen,
                         die Artikelnummer mitten in sich („CU-/22-5H“). Jetzt
-                        stehen Zustand und Maßlinie am Handy und Tablet unter
+                        stehen Zustand und Bestand am Handy und Tablet unter
                         dem Text, der Zustand links; am Schreibtisch rechts in
                         festen Spalten.
                       */
@@ -782,15 +783,7 @@ export default function StockView() {
                         title={m.name}
                         onOeffnen={() => setArtikelId(m.id)}
                         ausgewaehlt={artikelId === m.id}
-                        subtitle={
-                          [
-                            m.category,
-                            m.articleNumber && `Art.-Nr. ${m.articleNumber}`,
-                            m.mindestmenge != null && `Mindestmenge ${fmtMenge(m.mindestmenge)}`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || undefined
-                        }
+                        subtitle={artikelAngaben(m)}
                         /*
                           STATUS NUR, WO ETWAS ZU TUN IST (Linie „Lot“, E3): „knapp“
                           oder „fehlen“. Unter null heisst „fehlen“, nicht „−926
@@ -805,39 +798,41 @@ export default function StockView() {
                           ) : low ? (
                             <Warnung>knapp</Warnung>
                           ) : (
-                            // Die Spalte bleibt frei, damit die Maßlinie in jeder Zeile an derselben Stelle beginnt (R11).
+                            // Die Spalte bleibt frei, damit die Messlatte in jeder Zeile an derselben Stelle beginnt (R11).
                             <span className="lager-ohne-zustand" aria-hidden="true" />
                           )
                         }
                         pfeil
                         wert={
                           /*
-                            FREI, RESERVIERT, REGAL ALS MASSLINIE (Planlinie B2)
-                            statt „28 Stk frei · 20 reserviert“: das Reservierte
-                            läuft gegen den Regalbestand als Grenze, frei ist der
-                            Rest der Strecke. Wird mehr reserviert, als im Regal
-                            liegt, läuft es rot darüber — das sind die „fehlen“
-                            daneben. Die Zahlen stehen weiter an der Linie.
-                            Mit Linie und ohne in derselben festen Breite
-                            (`lager-masslinie`, Regel R11), sonst spränge der
-                            Zustand davor je Zeile.
+                            GEGEN DIE MINDESTMENGE STATT GEGEN DAS REGAL (V11):
+                            „reicht es noch?“ ist die Frage an diese Liste, und
+                            die Grenze dafür ist die Mindestmenge. Bis dahin lief
+                            das Reservierte gegen den Regalbestand — eine leere
+                            Linie an jedem Artikel, für den nichts reserviert war.
+                            Ohne Mindestmenge gibt es keine Grenze, also keine
+                            Strecke. Über ihr ist genug: die Strecke bleibt voll,
+                            rot wird sie nur darunter. Regal und Reserviertes
+                            stehen als Zahlen darunter. Die feste Breite (Regel
+                            R11) trägt weiter `lager-masslinie`.
                           */
                           <span className="lager-masslinie">
-                            {(m.stock ?? 0) > 0 ? (
-                              <Masslinie
-                                schmal
-                                ist={m.reserved}
-                                soll={m.stock ?? 0}
-                                istText={<><span>{fmtMenge(Math.max(m.free, 0))} {einheit} frei</span> · {fmtMenge(m.reserved)} reserviert</>}
-                                sollText={`Regal ${fmtMenge(m.stock ?? 0)}`}
-                                name={`${fmtMenge(Math.max(m.free, 0))} ${einheit} frei, ${fmtMenge(m.reserved)} reserviert von ${fmtMenge(m.stock ?? 0)} ${einheit} im Regal`}
-                              />
-                            ) : (
-                              // Ein leeres Regal ist keine Grenze: ohne sie gibt es keine Maßlinie, nur die Zahlen.
-                              <>
-                                <span>{fmtMenge(Math.max(m.free, 0))} {einheit} frei</span>
-                                <span className="text-ink-muted"> · {fmtMenge(m.reserved)} reserviert</span>
-                              </>
+                            <span className="lager-stand">
+                              <span>{fmtMenge(Math.max(m.free, 0))} {einheit} frei</span>
+                              {m.mindestmenge != null && (
+                                <span className="lager-stand-soll">mindestens {fmtMenge(m.mindestmenge)}</span>
+                              )}
+                            </span>
+                            <Messlatte
+                              ist={Math.min(Math.max(m.free, 0), m.mindestmenge ?? 0)}
+                              soll={m.mindestmenge ?? 0}
+                              name={null}
+                              stufe={low ? 'rot' : undefined}
+                            />
+                            {m.reserved > 0 && (
+                              <span className="lager-stand-regal">
+                                {fmtMenge(m.stock ?? 0)} im Regal, {fmtMenge(m.reserved)} reserviert
+                              </span>
                             )}
                           </span>
                         }
@@ -875,7 +870,7 @@ export default function StockView() {
           <div className="space-y-5">
             {(artikel.category || artikel.articleNumber) && (
               <p className="text-meta text-ink-muted">
-                {[artikel.category, artikel.articleNumber && `Art.-Nr. ${artikel.articleNumber}`].filter(Boolean).join(' · ')}
+                {artikelAngaben(artikel)}
               </p>
             )}
             <dl className="fenster-zahlen">

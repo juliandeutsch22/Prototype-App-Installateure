@@ -25,7 +25,7 @@ describe('Der Stand im Seitenkopf', () => {
       <MemoryRouter>
         <PageHeader
           title="Rechnungen"
-          subtitle="Aus einer Baustelle erzeugen"
+          auskunft="6 Belege"
           stand={
             <MetricRow>
               <Metric label="Offen" value="€ 8 310,00" to="/invoices?ansicht=offen" />

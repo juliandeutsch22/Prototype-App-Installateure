@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MODULE, aktiveModule, zieheMit, modul } from '@/lib/module';
-import { navForRole, tabBarForRole, canAccess } from '@/app/navigation';
+import { navForRole, SCHNELLWAHL_ROLLEN, tabBarForRole, canAccess } from '@/app/navigation';
 
 /**
  * Module: welche Bereiche ein Betrieb benutzt.
@@ -135,12 +135,15 @@ describe('Die mobile Leiste ist ausgesucht, nicht abgeschnitten', () => {
      * den ganzen Tag arbeitet — lagen unter „Mehr".
      */
     const { unten } = tabBarForRole('Buchhaltung', undefined);
-    expect(unten.map((i) => i.path)).toContain('/invoices');
+    expect(unten.map((b) => b.path)).toContain('/invoices');
   });
 
-  it('gibt dem Monteur Start, Zeit, Plan und Material', () => {
-    const { unten } = tabBarForRole('Mitarbeiter', undefined);
-    expect(unten.map((i) => i.path)).toEqual(['/', '/time', '/my-schedule', '/material']);
+  it('gibt dem Monteur Heute, Plan und Zeit — Material hat das Plus in der Mitte (V11)', () => {
+    const { unten, mehr } = tabBarForRole('Mitarbeiter', undefined);
+    expect(unten.map((b) => b.path)).toEqual(['/', '/my-schedule', '/time']);
+    expect(SCHNELLWAHL_ROLLEN).toEqual(['Mitarbeiter']);
+    // Als Seite bleibt es erreichbar.
+    expect(mehr.map((i) => i.path)).toContain('/material');
   });
 
   it('gibt der Verwaltung ihre Arbeit unten: Anforderungen statt Anfordern', () => {
@@ -150,28 +153,30 @@ describe('Die mobile Leiste ist ausgesucht, nicht abgeschnitten', () => {
      * Anfordern bleibt dort erreichbar.
      */
     const { unten, mehr } = tabBarForRole('Verwaltung', undefined);
-    expect(unten.map((i) => i.path)).toEqual(['/', '/anforderungen', '/customers', '/time']);
-    expect(mehr.map((i) => i.path)).toContain('/material');
+    expect(unten.map((b) => b.path)).toEqual(['/', '/customers', '/time', '/anforderungen']);
+    // „Material anfordern“ ist dort ein Reiter neben den Anforderungen, nicht noch einmal unter „Mehr“.
+    expect(unten.find((b) => b.path === '/anforderungen')!.items.map((i) => i.path)).toContain('/material');
+    expect(mehr.map((i) => i.path)).not.toContain('/material');
   });
 
   it('haelt die Leiste voll, wenn ein Modul fehlt', () => {
     /**
-     * Faellt ein Wunscheintrag weg, rueckt der naechste nach. Eine Leiste mit
-     * drei Symbolen und einer Luecke saehe kaputt aus.
+     * Faellt ein Wunschbereich weg, rueckt der naechste nach. Eine Leiste mit
+     * einer Luecke saehe kaputt aus.
      */
     const { unten } = tabBarForRole('Mitarbeiter', { material: false, einsatzplanung: false });
-    expect(unten).toHaveLength(4);
-    expect(unten.map((i) => i.path)).not.toContain('/material');
-    expect(unten.map((i) => i.path)).not.toContain('/my-schedule');
+    expect(unten).toHaveLength(3);
+    expect(unten.map((b) => b.path)).not.toContain('/my-schedule');
+    expect(tabBarForRole('Geschäftsführung', { einsatzplanung: false }).unten).toHaveLength(4);
   });
 
   it('legt niemanden doppelt in Leiste und Mehr', () => {
     for (const rolle of ['Mitarbeiter', 'Buchhaltung', 'Geschäftsführung'] as const) {
       const { unten, mehr } = tabBarForRole(rolle, undefined);
-      const doppelt = unten.filter((i) => mehr.includes(i));
-      expect(doppelt).toEqual([]);
+      const inDerLeiste = unten.flatMap((b) => b.items);
+      expect(inDerLeiste.filter((i) => mehr.includes(i))).toEqual([]);
       // Zusammen ergeben sie genau das, was die Rolle sehen darf.
-      expect(unten.length + mehr.length).toBe(navForRole(rolle, undefined).length);
+      expect(inDerLeiste.length + mehr.length).toBe(navForRole(rolle, undefined).length);
     }
   });
 });

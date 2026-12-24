@@ -115,9 +115,9 @@
 
   /* ── Planlinie (E30): Maßlinien im Lager und beim Einspielen ─────────── */
   /*
-    Frei/reserviert gegen das Regal in der Bestandszeile — schmal, wie ein
-    Maß am Rand. EINE FESTE BREITE, OB MIT LINIE ODER OHNE (E72, 09.11.2026,
-    Regel R11): ohne Regalbestand stehen nur die Zahlen da, und die waren
+    Was frei ist gegen die Mindestmenge, in der Bestandszeile (V11) — schmal,
+    wie ein Maß am Rand. EINE FESTE BREITE, OB MIT LINIE ODER OHNE (E72, 09.11.2026,
+    Regel R11): ohne Mindestmenge stehen nur die Zahlen da, und die waren
     schmaler als die Linie — der Zustand davor sprang je Zeile um 14 px. Die
     Zahlen stehen links wie die Beschriftung unter der Linie und brechen, wo
     sie einmal länger sind, statt die Spalte zu verbreitern.

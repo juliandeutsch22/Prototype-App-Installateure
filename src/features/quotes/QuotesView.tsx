@@ -35,8 +35,10 @@ import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { Marke, Zustand } from '@/components/Badge';
 import { STAND } from './stand';
+import { fristZustand } from './angebotFrist';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { verwerfenFrage, VERWORFEN_MELDUNG, WIEDERHERGESTELLT_MELDUNG } from './verwerfen';
-import { datumAufHeute, hatPosition, leerNichtAnnehmen, statusFrage, type StatusFrage } from './statusFrage';
+import { datumAufHeute, hatPosition, leerNichtAnnehmen, nochLeer, statusFrage, type StatusFrage } from './statusFrage';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import RowMenu from '@/components/RowMenu';
@@ -59,6 +61,7 @@ import BaustellenSuche from '@/components/BaustellenSuche';
 import { listProjectsByIds } from '@/lib/db/projects';
 import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
 import { AB_TABLET } from '@/lib/breiten';
+import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
 import { zuordnungAenderung } from '@/features/liegenschaften/liegenschaftText';
@@ -227,12 +230,22 @@ const ANSICHTEN: readonly { wert: Ansicht; text: string }[] = [
   { wert: 'alle', text: 'Alle' },
 ];
 
-/** Eine Gruppe der Liste: Abschnittszeile mit Anzahl, höchstens 20 Zeilen, dann „und N weitere“. */
-function Gruppe<T>({ titel, zeilen, zeile }: { titel: string; zeilen: T[]; zeile: (t: T) => ReactNode }) {
+/**
+ * Eine Gruppe der Liste: Abschnittszeile mit Anzahl und Summe (auf ganze Euro:
+ * sie zeigt die Größe, gerechnet wird mit ihr nicht), höchstens 20 Zeilen,
+ * dann „und N weitere“. `leer`: der Satz einer Spalte, in der nichts steht —
+ * am Schreibtisch bleibt sie stehen, damit die Tafel nicht umspringt.
+ */
+function Gruppe<T>({ titel, summe, zeilen, zeile, leer }: { titel: string; summe?: number; zeilen: T[]; zeile: (t: T) => ReactNode; leer?: string }) {
   const [alle, setAlle] = useState(false);
   const gezeigt = alle ? zeilen : zeilen.slice(0, GRUPPE_HOECHSTENS);
   return (
-    <Abschnitt titel={titel} anzahl={zeilen.length}>
+    <Abschnitt
+      titel={titel}
+      anzahl={zeilen.length}
+      link={summe !== undefined ? <span className="angebote-summe"><span className="sr-only">zusammen </span><Nummer>{euro(Math.round(summe)).slice(0, -3)}</Nummer></span> : undefined}
+    >
+      {zeilen.length === 0 && leer && <p className="angebote-leer">{leer}</p>}
       <List>{gezeigt.map(zeile)}</List>
       <MehrAnzeigen anzahl={zeilen.length - gezeigt.length} onClick={() => setAlle(true)} />
     </Abschnitt>
@@ -296,6 +309,7 @@ export default function QuotesView() {
   */
   const [formOffen, setFormOffen] = useState(false);
   const handy = useHandy();
+  const schreibtisch = useSchreibtisch();
   /** Welcher Entwurf in den Papierkorb soll — erst nach der Rückfrage (M01d). */
   const [verwerfenFragen, setVerwerfenFragen] = useState<WithId<Quote> | null>(null);
   /** Ein Standwechsel, der erst nach der Rückfrage gilt (A5). */
@@ -1055,11 +1069,14 @@ export default function QuotesView() {
   if (!user) return null;
 
   /*
-    DIE LISTE NACH DRINGLICHKEIT (Linie „Lot“, Regel 4). Oben, was zuerst
-    jemanden braucht: ein offenes Angebot, dessen Bindefrist abgelaufen ist —
-    der Kunde kann es so nicht mehr annehmen, es muss nachgefasst oder neu
-    gefasst werden. Dann die versendeten nach Frist (die bald ablaufende
-    zuerst), zuletzt die Entwürfe, die noch beim Betrieb liegen.
+    DIE OFFENEN NACH DEM, WAS ZU TUN IST (V11, 24.12.2026). „Nachfassen“:
+    versendet und abgelaufen — der Kunde kann es so nicht mehr annehmen.
+    „Wartet auf Antwort“: versendet, die bald ablaufende Frist zuerst. „In
+    Arbeit“: die Entwürfe, die noch beim Betrieb liegen; ein abgelaufener
+    steht dort zuoberst, statt wie vorher zwischen den versendeten — beim
+    Kunden ist er ja nicht. Untereinander steht zuoberst, was zuerst jemanden
+    braucht; am Schreibtisch liegen die drei nebeneinander in der Reihenfolge,
+    in der ein Angebot sie durchläuft.
   */
   const heute = todayStr();
   const istOffen = (q: WithId<Quote>) => q.status === 'Entwurf' || q.status === 'Versendet';
@@ -1073,12 +1090,13 @@ export default function QuotesView() {
         [q.quoteNumber, q.customerName, q.address, q.projectNumber].some((x) => x?.toLowerCase().includes(begriff)),
       )
     : angebote;
-  const gruppen: { id: string; titel: string; zeilen: WithId<Quote>[] }[] =
+  const entwuerfe = gesucht.filter((q) => q.status === 'Entwurf');
+  const gruppen: { id: string; titel: string; leer?: string; zeilen: WithId<Quote>[] }[] =
     ansicht === 'offen'
       ? [
-          { id: 'abgelaufen', titel: 'Bindefrist abgelaufen', zeilen: gesucht.filter(abgelaufen).sort(nachFrist) },
-          { id: 'versendet', titel: 'Versendet', zeilen: gesucht.filter((q) => q.status === 'Versendet' && !abgelaufen(q)).sort(nachFrist) },
-          { id: 'entwurf', titel: 'Entwurf', zeilen: gesucht.filter((q) => q.status === 'Entwurf' && !abgelaufen(q)) },
+          { id: 'nachfassen', titel: 'Nachfassen', leer: 'Keine Frist abgelaufen.', zeilen: gesucht.filter((q) => q.status === 'Versendet' && abgelaufen(q)).sort(nachFrist) },
+          { id: 'wartet', titel: 'Wartet auf Antwort', leer: 'Nichts beim Kunden.', zeilen: gesucht.filter((q) => q.status === 'Versendet' && !abgelaufen(q)).sort(nachFrist) },
+          { id: 'arbeit', titel: 'In Arbeit', leer: 'Kein Entwurf.', zeilen: [...entwuerfe.filter(abgelaufen).sort(nachFrist), ...entwuerfe.filter((q) => !abgelaufen(q))] },
         ]
       : ansicht === 'erledigt'
         ? [
@@ -1089,6 +1107,21 @@ export default function QuotesView() {
           ]
         : [{ id: 'alle', titel: 'Alle Angebote', zeilen: gesucht }];
   const sichtbar = gruppen.filter((g) => g.zeilen.length > 0);
+  const tafel = schreibtisch && ansicht === 'offen';
+  // Die ganze Zeile mit Spalten rechts gibt es nur in den Listen am Schreibtisch.
+  const gestapelt = tafel || !schreibtisch;
+  // Summen nur, wenn alle offenen geladen sind — sonst stünde dort weniger, als offen ist.
+  const mitSumme = ansicht === 'offen' && !begriff && !!zahlen && angebote.length >= zahlen.offen;
+  const gruppe = (g: (typeof gruppen)[number]) => (
+    <Gruppe
+      key={`${ansicht}-${g.id}`}
+      titel={g.titel}
+      zeilen={g.zeilen}
+      zeile={zeile}
+      {...(tafel ? { leer: g.leer } : {})}
+      {...(mitSumme && g.zeilen.some((q) => !nochLeer(q)) ? { summe: g.zeilen.reduce((n, q) => n + q.totalBrutto, 0) } : {})}
+    />
+  );
   const leer =
     begriff
       ? `Gesucht wurde „${suchbegriff}“ in Nummer, Kunde, Ort und Baustelle.`
@@ -1105,33 +1138,45 @@ export default function QuotesView() {
       AM HANDY EIN KNOPF UND „⋯“ (E72, 09.11.2026): mit zwei Knöpfen brach
       die Zeile auf 390 px in drei Reihen und wurde 280 px hoch. Dort bleibt
       der naheliegende Schritt sichtbar — beim Entwurf „Bearbeiten“, beim
-      versendeten „Annehmen → Baustelle“ —, der zweite steht zuoberst im
-      Menü. Ab dem Tablet bleiben beide Knöpfe (Analyse 03.10.2026, Paket 2).
+      versendeten „Annehmen → Baustelle“, ist seine Frist vorbei „Neue
+      Fassung“ (V11) —, der zweite steht zuoberst im Menü. Genauso in den
+      drei Spalten am Schreibtisch, die nicht breiter sind als ein Telefon.
+      In der ganzen Zeile bleiben beide Knöpfe (Analyse 03.10.2026, Paket 2).
     */
-    const annehmenInsMenue = handy && darfAendern && q.status === 'Entwurf' && !schonAngenommen;
-    const fassungInsMenue = handy && darfAendern && q.status === 'Versendet' && !schonAngenommen;
+    const knapp = (handy || tafel) && darfAendern && !schonAngenommen;
+    const nachfassen = q.status === 'Versendet' && abgelaufen(q);
+    const annehmenInsMenue = knapp && (q.status === 'Entwurf' || nachfassen);
+    const fassungInsMenue = knapp && q.status === 'Versendet' && !nachfassen;
+    const frist = fristZustand(q, heute);
     return (
     <ListRow
       key={q.id}
+      gestapelt={gestapelt}
       // DIE GANZE ZEILE führt zur Angebotsseite — Positionen, Anmerkungen, PDF.
       to={`/quotes/${q.id}`}
       // Berührt: Baustein und Angebot vorab — aus dieser Zeile, ohne Anfrage (L12).
       vorbereiten={user ? () => akteVorbereiten(`/quotes/${q.id}`, { schluessel: speicherSchluessel('angebotsakte', user, q.id), daten: { angebot: q } }) : undefined}
       title={<OhneUmbruch text={q.customerName} />}
       nummer={q.quoteNumber}
-      wert={`${euro(q.totalBrutto)} brutto`}
+      // Ohne Position ist nichts kalkuliert — „€ 0,00“ und „0 h“ läsen sich wie ein Ergebnis.
+      wert={nochLeer(q) ? undefined : `${euro(q.totalBrutto)} brutto`}
       zustand={
         <>
-          <Zustand stand={STAND[q.status]}>{q.status}</Zustand>
-          {abgelaufen(q) && <Zustand stand="achtung">abgelaufen</Zustand>}
+          {/* In „Offen“ sagt die Gruppe, dass es beim Kunden liegt; an der Zeile steht, wie lange noch. */}
+          {!(ansicht === 'offen' && q.status === 'Versendet' && frist) && <Zustand stand={STAND[q.status]}>{q.status}</Zustand>}
+          {frist && (ansicht === 'offen' || frist.stand === 'achtung') && <Zustand stand={frist.stand}>{frist.text}</Zustand>}
         </>
       }
       subtitle={
-        // Eine Detailzeile (Design-Entwurf, Punkt 3): Datum, Gültigkeit, Kalkulation, Baustelle.
-        <>
-          {datumAT(q.quoteDate)} · gültig bis {datumAT(q.validUntil)} · {fmtStunden(q.kalkulierteStunden)} h kalkuliert
-          {q.projectNumber ? <> · Baustelle <span className="nr">{q.projectNumber}</span></> : ''}
-        </>
+        // Datum und Gültigkeit, darunter Kalkulation und Baustelle.
+        <Angaben
+          teile={[
+            datumAT(q.quoteDate),
+            `gültig bis ${datumAT(q.validUntil)}`,
+            nochLeer(q) ? 'noch ohne Positionen' : `${fmtStunden(q.kalkulierteStunden)} h kalkuliert`,
+            q.projectNumber ? <>Baustelle <span className="nr">{q.projectNumber}</span></> : null,
+          ]}
+        />
       }
     >
       {/*
@@ -1195,14 +1240,14 @@ export default function QuotesView() {
     <div className="space-y-6">
       <PageHeader
         title="Angebote"
-        // A6: die Zahl der offenen aus derselben Abfrage wie die Liste „Offen“.
-        subtitle={zahlen
-          ? `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'} · kalkulieren, versenden, in einen Auftrag überführen`
-          : 'Kalkulieren, versenden, in einen Auftrag überführen'}
+        // Die Zahl der offenen steht am Filter: als Zeile hier schob sie Reiter und Liste tiefer als auf den Nachbarseiten.
+        subtitle="Kalkulieren, versenden, in einen Auftrag überführen"
         // Eine Hilfe je Seite (Testbericht Runde 5, G8) — der Wortlaut aus dem Handbuch.
         hilfe={
           <>
-            „Offen“ zeigt die laufenden Angebote, „Erledigt“ die angenommenen, abgelehnten und
+            „Offen“ zeigt die laufenden Angebote nach dem, was zu tun ist: Entwürfe in Arbeit, versendete,
+            die auf Antwort warten, und abgelaufene zum Nachfassen — mit der Bruttosumme je Gruppe in ganzen Euro, sobald
+            alle geladen sind. „Erledigt“ die angenommenen, abgelehnten und
             ersetzten — ersetzt ist eine Fassung, wenn eine andere desselben Angebots angenommen wurde.
             Eine Zeile öffnet die Angebotsseite mit PDF, Verlauf und den nächsten Schritten.
             Bearbeiten lässt sich ein Angebot, solange es Entwurf ist; danach eine neue Fassung.
@@ -1672,7 +1717,8 @@ export default function QuotesView() {
             reiter={
               <Segmente
                 name="Angebote zeigen"
-                werte={ANSICHTEN}
+                // A6: aus derselben Abfrage wie die Liste „Offen“.
+                werte={ANSICHTEN.map((a) => (a.wert === 'offen' && zahlen ? { ...a, anzahl: zahlen.offen } : a))}
                 wert={ansicht}
                 onChange={(neu) => {
                   vorDerSuche.current = null;
@@ -1716,7 +1762,9 @@ export default function QuotesView() {
             >{erstesAngebot ? 'Entwürfe, versandte und angenommene Angebote stehen hier — jedes mit seinem Kunden.' : leer}</EmptyState>
           </div>
         ) : (
-          sichtbar.map((g) => <Gruppe key={`${ansicht}-${g.id}`} titel={g.titel} zeilen={g.zeilen} zeile={zeile} />)
+          tafel
+            ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} className="angebote-spalte">{gruppe(g)}</div>)}</div>
+            : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map(gruppe)}</div>
         )}
         {/* Während gesucht wird, geht die Suche über alle — Nachladen betrifft dann nichts. */}
         {!loading && !suchbegriff && (

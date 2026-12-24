@@ -29,6 +29,7 @@ import NachrichtWahl from './NachrichtWahl';
 import { useAnhangAdressen } from './useAnhangAdressen';
 import { bildVorbereiten } from './bildVorbereiten';
 import AnhangBild from './AnhangBild';
+import { FOTO_LIEGT, fotoAbholen } from './fotoUebergabe';
 import PersonWahl from './PersonWahl';
 import { useLangDruck } from './langDruck';
 import { alsKasten, leistenPlatz, type Kasten } from './leistenPlatz';
@@ -245,6 +246,36 @@ export default function Gespraech({
     // Mit dem Eingabefeld leert sich auch, was darin aus dem Merker kam — der Merker selbst bleibt (S-5).
     ausDemMerker.current.clear();
   }, [kanal]);
+
+  const dateienGewaehlt = useCallback((liste: ArrayLike<File> | null) => {
+    if (!liste) return;
+    const neu: NeueDatei[] = [];
+    const abgewiesen: string[] = [];
+    for (const f of Array.from(liste)) {
+      const grund = dateiPruefen(f);
+      if (grund) abgewiesen.push(grund);
+      else neu.push({ id: crypto.randomUUID(), name: f.name, inhalt: f });
+    }
+    setDateien((alt) => [...alt, ...neu]);
+    setDateiFehler(abgewiesen.length ? abgewiesen.join(' ') : null);
+    if (dateiWahl.current) dateiWahl.current.value = '';
+  }, []);
+  /*
+    „FOTO MACHEN“ HINTER DEM PLUS (V11): das Bild liegt schon bereit und kommt
+    wie jedes andere ins Eingabefeld — gesendet wird erst von Hand. Auch, wenn
+    dieses Gespräch gerade offen ist. Nach dem Effekt oben, der das Feld leert.
+  */
+  useEffect(() => {
+    const holen = () => {
+      const fotos = fotoAbholen(kanal);
+      if (fotos.length) dateienGewaehlt(fotos);
+    };
+    const beiMeldung = (e: Event) => { if ((e as CustomEvent<string>).detail === kanal) holen(); };
+    holen();
+    window.addEventListener(FOTO_LIEGT, beiMeldung);
+    return () => window.removeEventListener(FOTO_LIEGT, beiMeldung);
+  }, [kanal, dateienGewaehlt]);
+
   useEffect(() => {
     setUnterwegs([]);
     void laden(false);
@@ -707,20 +738,6 @@ export default function Gespraech({
     selbstGesendet.current = true;
     void hinaus(u);
     eingabe.current?.focus();
-  }
-
-  function dateienGewaehlt(liste: FileList | null) {
-    if (!liste) return;
-    const neu: NeueDatei[] = [];
-    const abgewiesen: string[] = [];
-    for (const f of Array.from(liste)) {
-      const grund = dateiPruefen(f);
-      if (grund) abgewiesen.push(grund);
-      else neu.push({ id: crypto.randomUUID(), name: f.name, inhalt: f });
-    }
-    setDateien((alt) => [...alt, ...neu]);
-    setDateiFehler(abgewiesen.length ? abgewiesen.join(' ') : null);
-    if (dateiWahl.current) dateiWahl.current.value = '';
   }
 
   const aufsteigend = useMemo(() => [...(nachrichten ?? [])].reverse(), [nachrichten]);

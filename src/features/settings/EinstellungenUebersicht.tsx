@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { unterseitenFuer } from '@/app/navigation';
 import { isTopLevel } from '@/lib/permissions';
 import { uidFehler } from '@/lib/uid';
 import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
+import { euro } from '@/lib/betrag';
+import { tagImJahr } from '@/lib/datum';
+import { prozent } from '@/lib/menge';
+import { EINSTELLUNGS_GRUPPEN } from './gruppen';
+import { aktiveModule, MODULE } from '@/lib/module';
+import { praefixeVon } from '@/lib/praefixe';
+import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
+import { beurteile } from '@shared/laufStatus';
+import Abschnitt from '@/components/Abschnitt';
+import { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import PageHeader from '@/components/PageHeader';
 import { Suchfeld } from '@/components/LotBausteine';
@@ -41,16 +51,24 @@ import { einrichtungZusatzLaden, einrichtungZusatzPunkte, type EinrichtungZusatz
  * IST ALLES ERLEDIGT, VERSCHWINDET ER (Auftrag 04.11.2026: „wenn der
  * Einrichtungsstand voll erfüllt ist, sollte er verschwinden“). Sechs Mal
  * „erledigt“ ist keine Auskunft mehr, sondern eine Karte, über die man
- * hinwegscrollt. Er kommt von selbst wieder, sobald ein Punkt offen ist oder
+ * hinwegscrollt. Aus demselben Grund stehen seit V11 auch die einzelnen
+ * erledigten Punkte hinter „Erledigt“, und „prüfen“ vor „offen“: oben steht
+ * nur, was jemand tun muss. Er kommt von selbst wieder, sobald ein Punkt offen ist oder
  * „prüfen“ heißt — etwa eine Sicherung, die seit Tagen nicht lief. Die
  * Platzhalter stehen deshalb nur, wenn schon am Betrieb etwas offen ist und
  * die Karte sicher kommt; bei einem eingerichteten Betrieb stünde sonst bei
  * jedem Besuch kurz eine Karte da, die gleich wieder verschwindet.
+ *
+ * GRUPPEN MIT DEM GEGENWÄRTIGEN WERT (V11). Vierzehn gleiche Zeilen mit je
+ * einer Reihe Stichwörter musste man lesen, um eine zu finden. Jetzt sagt die
+ * Gruppe, wo man sucht, und die zweite Zeile, was gerade gilt — nur aus dem
+ * Betrieb und den drei Abfragen oben, keine kommt dazu. Die Stichwörter
+ * stehen bei der Suche und in „Hilfe zu dieser Seite“.
  */
 
 /** Wonach jemand sucht, der die Unterseite meint — die Wörter ihrer Felder. */
 const STICHWORTE: Record<string, string> = {
-  meldungen: 'Benachrichtigungen, dieses Gerät, Zwei-Faktor-Anmeldung, Passwort',
+  meldungen: 'Benachrichtigungen, dieses Gerät, Darstellung hell und dunkel, Bewegung, Zwei-Faktor-Anmeldung, Passwort, eigene Nachrichten herunterladen',
   firma: 'Briefkopf, Anschrift, Logo, UID, Firmenbuch, IBAN, BIC, Bank, Farben',
   saetze: 'Stundensätze, Einstufung, Zuschläge, Nacht, Notdienst, Kostensätze, Materialaufschlag, Verkaufspreise, Preissprung, Preisvergleich, Katalog veraltet, Lager knapp ohne Mindestmenge',
   rechnung: 'Umsatzsteuer, Zahlungsziel, Skonto, Mahnspesen, Basiszinssatz, Anzahlungs- und Schlussrechnungen',
@@ -66,6 +84,58 @@ const STICHWORTE: Record<string, string> = {
   papierkorb: 'Verworfene Angebote und Handwerksscheine, wiederherstellen, endgültig löschen, Hinweis nach Tagen (Frist)',
   nachrichten: 'Gemeldete Nachrichten, Aufbewahrung privater Gespräche, Löschfrist',
 };
+
+const EINGETEILT = new Set(EINSTELLUNGS_GRUPPEN.flat().flatMap((g) => g.pfade));
+
+/** Was die Seite enthält, wo kein Wert vorliegt (oder noch lädt) — eine Zeile, wie der Wert. */
+const INHALT: Record<string, string> = {
+  meldungen: 'Meldungen, Darstellung und Passwort',
+  zeitfelder: 'Eigene Angaben zur Zeitbuchung',
+  fahrzeuge: 'Kennzeichen und Standardfahrer',
+  konten: 'Konten für die Kanzlei',
+  sicherung: 'Nächtliche Sicherung und Belegarchiv',
+  support: 'Einblick gewähren und beenden',
+};
+
+/** Was auf der Unterseite gerade gilt — nur aus schon Geladenem, sonst eine kurze Inhaltsangabe. */
+function gegenwaertig(pfad: string, c: Company | null | undefined, z: EinrichtungZusatz | null): ReactNode {
+  const r = { ...INVOICE_DEFAULTS, ...c?.rates };
+  switch (pfad) {
+    case 'firma':
+      return [c?.name?.trim(), c?.ort?.trim()].filter(Boolean).join(', ') || 'Name und Anschrift fehlen';
+    case 'saetze':
+      return <>Stundensatz <Nummer>{euro(r.fach)}</Nummer>, Helfer <Nummer>{euro(r.helper)}</Nummer></>;
+    case 'rechnung':
+      return <><Nummer>{prozent(r.vatRate * 100)}</Nummer> USt, Zahlungsziel <Nummer>{r.dueDays}</Nummer> {r.dueDays === 1 ? 'Tag' : 'Tage'}</>;
+    case 'nummern': {
+      const v = praefixeVon(c);
+      const teile = [['Rechnung', v.rechnung], ['Angebot', v.angebot], ['Baustelle', v.baustelle]].filter(([, vorsatz]) => vorsatz);
+      if (!teile.length) return 'Ohne Vorsatz';
+      return teile.map(([wort, vorsatz], i) => <span key={wort}>{i > 0 && ', '}{wort} <Nummer>{vorsatz}</Nummer></span>);
+    }
+    case 'personal':
+      return `Urlaubsjahr ab ${tagImJahr(c?.urlaubJahresbeginn ?? '01-01')}`;
+    case 'module':
+      return <><Nummer>{aktiveModule(c?.modules).size}</Nummer> von <Nummer>{MODULE.length}</Nummer> Bereichen eingeschaltet</>;
+    case 'konten':
+      return z && typeof z.konten === 'number' && z.konten > 0
+        ? <><Nummer>{z.konten}</Nummer> {z.konten === 1 ? 'Konto' : 'Konten'} für die Kanzlei</>
+        : INHALT.konten;
+    case 'sicherung':
+      // „unbekannt“ (nie gelaufen) steht schon im Einrichtungsstand, mit dem, was zu tun ist.
+      return z?.sicherung ? beurteile(z.sicherung, Date.now()).text : INHALT.sicherung;
+    case 'nachrichten':
+      return c?.nachrichtenAufbewahrungMonate
+        ? <>Private Gespräche <Nummer>{c.nachrichtenAufbewahrungMonate}</Nummer> Monate aufbewahrt</>
+        : 'Private Gespräche ohne Frist aufbewahrt';
+    case 'papierkorb':
+      return c?.papierkorbFristTage
+        ? <>Hinweis nach <Nummer>{c.papierkorbFristTage}</Nummer> {c.papierkorbFristTage === 1 ? 'Tag' : 'Tagen'}</>
+        : 'Verworfene Angebote und Scheine';
+    default:
+      return INHALT[pfad] ?? STICHWORTE[pfad];
+  }
+}
 
 export interface Einrichtungspunkt {
   titel: string;
@@ -118,6 +188,8 @@ export function einrichtungsstand(c: Company | null | undefined): Einrichtungspu
 export default function EinstellungenUebersicht() {
   const { user, company } = useAuth();
   const [suche, setSuche] = useState('');
+  const [erledigtOffen, setErledigtOffen] = useState(false);
+  const erledigtId = useId();
   const [zusatz, setZusatz] = useState<{ fuer: string; daten: EinrichtungZusatz } | null>(null);
 
   const seiten = useMemo(
@@ -160,10 +232,40 @@ export default function EinstellungenUebersicht() {
   const stand = darfFirma && zusatzDa
     ? [...amBetrieb, ...einrichtungZusatzPunkte(zusatz.daten, Date.now())]
     : [];
-  const erledigt = stand.filter((p) => p.stand === 'ruht').length;
-  const nochEtwasZuTun = erledigt < stand.length;
+  // Falsches vor Fehlendem: eine ungültige IBAN steht schon auf Rechnungen.
+  const zuTun = [...stand.filter((p) => p.wort === 'prüfen'), ...stand.filter((p) => p.wort === 'offen')];
+  const fertig = stand.filter((p) => p.stand === 'ruht');
+  const erledigt = fertig.length;
+  const nochEtwasZuTun = zuTun.length > 0;
   // Steht am Betrieb schon etwas offen, kommt die Karte sicher — dann gleich mit Platzhaltern.
   const sicherOffen = amBetrieb.some((p) => p.stand !== 'ruht');
+
+  const punkte = (liste: Einrichtungspunkt[]) => (
+    <List>
+      {liste.map((p) => (
+        <ListRow
+          key={p.titel}
+          to={`/settings/${p.pfad}`}
+          title={p.titel}
+          subtitle={p.info}
+          zustand={<Zustand stand={p.stand}>{p.wort}</Zustand>}
+          pfeil
+        />
+      ))}
+    </List>
+  );
+
+  const spalten = EINSTELLUNGS_GRUPPEN.map((gruppen, i) =>
+    gruppen
+      .map((g, j) => ({
+        titel: g.titel,
+        seiten: [
+          ...g.pfade.flatMap((pfad) => seiten.filter((s) => s.pfad === pfad)),
+          ...(i === EINSTELLUNGS_GRUPPEN.length - 1 && j === gruppen.length - 1 ? seiten.filter((s) => !EINGETEILT.has(s.pfad)) : []),
+        ],
+      }))
+      .filter((g) => g.seiten.length > 0),
+  ).filter((gruppen) => gruppen.length > 0);
 
   return (
     <div className="space-y-6">
@@ -174,14 +276,15 @@ export default function EinstellungenUebersicht() {
       </div>
 
       {darfFirma && !zusatzDa && sicherOffen && !suche.trim() && (
-        <Card title="Einrichtungsstand" buendig>
-          <SkeletonList rows={6} />
+        <Card title="Einrichtungsstand" gliedert buendig>
+          <SkeletonList rows={3} />
         </Card>
       )}
 
       {nochEtwasZuTun && !suche.trim() && (
         <Card
           title="Einrichtungsstand"
+          gliedert
           /*
             „5 von 6 erledigt“ ALS MASSLINIE (Planlinie B2): eine Menge gegen
             ihre Grenze. Der Satz bleibt als Zahl an der Linie stehen.
@@ -203,32 +306,61 @@ export default function EinstellungenUebersicht() {
           }
           buendig
         >
-          <List>
-            {stand.map((p) => (
-              <ListRow
-                key={p.titel}
-                to={`/settings/${p.pfad}`}
-                title={p.titel}
-                subtitle={p.info}
-                zustand={<Zustand stand={p.stand}>{p.wort}</Zustand>}
-                pfeil
-              />
-            ))}
-          </List>
+          {punkte(zuTun)}
+          {fertig.length > 0 && (
+            <Abschnitt
+              titel="Erledigt"
+              anzahl={fertig.length}
+              offen={erledigtOffen}
+              onUmschalten={() => setErledigtOffen((o) => !o)}
+              steuert={erledigtId}
+            >
+              {punkte(fertig)}
+            </Abschnitt>
+          )}
         </Card>
       )}
 
-      <Card title={suche.trim() ? `Treffer (${treffer.length})` : 'Alle Einstellungen'} buendig>
-        {treffer.length === 0 ? (
-          <EmptyState>Keine Einstellung passt zu „{suche.trim()}“.</EmptyState>
-        ) : (
-          <List>
-            {treffer.map((s) => (
-              <ListRow key={s.pfad} to={`/settings/${s.pfad}`} title={s.label} subtitle={STICHWORTE[s.pfad]} pfeil />
-            ))}
-          </List>
-        )}
-      </Card>
+      {suche.trim() ? (
+        <Card title="Treffer" anzahl={treffer.length} buendig>
+          {treffer.length === 0 ? (
+            <EmptyState>Keine Einstellung passt zu „{suche.trim()}“.</EmptyState>
+          ) : (
+            <List>
+              {treffer.map((s) => (
+                <ListRow key={s.pfad} to={`/settings/${s.pfad}`} title={s.label} subtitle={STICHWORTE[s.pfad]} pfeil />
+              ))}
+            </List>
+          )}
+        </Card>
+      ) : (
+        <section aria-label="Alle Einstellungen" className="konto-gruppen">
+          {spalten.map((gruppen) => (
+            <div key={gruppen[0].titel} className="space-y-6">
+              {gruppen.map((g) => (
+                <Card
+                  key={g.titel}
+                  title={g.titel}
+                  buendig
+                  hint={g.seiten.map((s) => <p key={s.pfad}><b>{s.label}:</b> {STICHWORTE[s.pfad] ?? s.label}</p>)}
+                >
+                  <List>
+                    {g.seiten.map((s) => (
+                      <ListRow
+                        key={s.pfad}
+                        to={`/settings/${s.pfad}`}
+                        title={s.label}
+                        subtitle={gegenwaertig(s.pfad, company, zusatzDa ? zusatz.daten : null)}
+                        pfeil
+                      />
+                    ))}
+                  </List>
+                </Card>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

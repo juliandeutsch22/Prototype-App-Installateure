@@ -3,6 +3,7 @@ import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import type { Vacation } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { listApprovedVacationsInRange } from '@/lib/db/vacations';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import MonthCalendar from '@/components/MonthCalendar';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -120,7 +121,7 @@ export default function UrlaubMonat({
                   <ListRow
                     key={v.id}
                     title={v.userName}
-                    subtitle={`${artText(v)} · ${zeitraumText(v.von, v.bis)}`}
+                    subtitle={<Angaben teile={[artText(v), zeitraumText(v.von, v.bis)]} />}
                   />
                 ))}
               </List>

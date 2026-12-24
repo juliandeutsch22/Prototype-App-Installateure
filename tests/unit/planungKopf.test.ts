@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { kalenderwoche, kwSchluessel, monatsTage, monatsTitel, montagAusKw, wochenTitel } from '@/features/assignments/planungKopf';
+import { kalenderwoche, kwSchluessel, monatOrt, monatsTage, monatsTitel, montagAusKw, tagOrt, wochenOrt, wochenTitel } from '@/features/assignments/planungKopf';
 
 /*
   Der Kopf der Planung (Linie „Lot“, E2): groß „Diese Woche“ usw., klein
@@ -96,5 +96,23 @@ describe('Feld „Woche“ im Schriftfeld', () => {
     const { wochenFeld } = await import('@/features/assignments/planungKopf');
     expect(wochenFeld('2026-12-28')).toEqual({ kw: 'KW 53', spanne: '28.12. bis 03.01.2027' });
     expect(wochenFeld('2025-12-29')).toEqual({ kw: 'KW 1', spanne: '29.12. bis 04.01.2026' });
+  });
+});
+
+/* V11: die Kalenderwoche steht als Ortszeile über dem Titel. */
+describe('Ortszeile der Planung', () => {
+  it('Woche: KW und Zeitraum, der Monat nur zweimal, wenn er wechselt', () => {
+    expect(wochenOrt('2026-12-21')).toEqual(['KW 52', '21. bis 27. Dezember']);
+    expect(wochenOrt('2026-08-31')).toEqual(['KW 36', '31. August bis 6. September']);
+  });
+
+  it('am Jahreswechsel die Woche nach ISO', () => {
+    expect(wochenOrt('2026-12-28')).toEqual(['KW 53', '28. Dezember bis 3. Jänner']);
+    expect(tagOrt('2027-01-01')).toEqual(['Freitag, 1. Jänner', 'KW 53']);
+  });
+
+  it('Tag und Monat', () => {
+    expect(tagOrt('2026-12-24')).toEqual(['Donnerstag, 24. Dezember', 'KW 52']);
+    expect(monatOrt(monatsTage(2026, 11))).toEqual(['KW 49 bis 53']);
   });
 });

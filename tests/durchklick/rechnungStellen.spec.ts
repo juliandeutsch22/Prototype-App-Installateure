@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { admin, ARTIKEL, BAUSTELLE, BETRIEB, BUERO, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden, keineFehlermeldung } from './helfer';
+import { anmelden, keineFehlermeldung, menue } from './helfer';
 
 /**
  * Aus gebuchter Arbeitszeit wird eine Rechnung.
@@ -69,7 +69,7 @@ test.beforeEach(async () => {
 test('Das Büro stellt aus der gebuchten Zeit eine Rechnung', async ({ page, browser }) => {
   await anmelden(page, BUERO.email);
 
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   // Seit der Linie „Lot“ öffnet die Hauptaktion im Seitenkopf das Formular.
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   // Zwei Baustellen-Auswahlen auf der Seite: die Rechnung und daneben der
@@ -208,7 +208,7 @@ test('Erst die Anzahlung, dann die Schlussrechnung mit Abzug', async ({ page }) 
   await admin.from('companies').update({ rechnungsarten: true }).eq('id', BETRIEB);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
 
   // --- Die Anzahlung: ein Betrag, keine Stunden.
@@ -324,7 +324,7 @@ test('Das Büro verrechnet bis zum Stichtag — spätere Zeit bleibt offen', asy
   if (error) throw new Error(error.message);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
@@ -386,7 +386,7 @@ test('Alte, nicht verrechnete Stunden führen von der Startseite zur Rechnung', 
   }).toPass({ timeout: 25_000 });
 
   // Die Karte holt die Stunden nach dem Anlegen neu — die Baustelle ist weg.
-  await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+  await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
   await page.goto('/');
   /*
     Die Geldzahlen kommen aus demselben Block wie die Stunden — erst dann ist
@@ -404,7 +404,7 @@ test('Alte, nicht verrechnete Stunden führen von der Startseite zur Rechnung', 
  *
  * Nachgestellt in der laufenden App: Schein ohne Material unterschrieben,
  * Rechnung über alle Stunden erstellt — der Schein stand danach weiter unter
- * „Nicht verrechnete Leistung“, weil die Rechnung nur Scheine mit Material
+ * „Zu verrechnen“, weil die Rechnung nur Scheine mit Material
  * verknüpfte. Und vorher stand dieselbe Baustelle dort zweimal: als Schein
  * und als Stunden. Jetzt einmal, und nach der Rechnung gar nicht mehr.
  */
@@ -428,13 +428,15 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
     if (u) throw new Error(u.message);
 
     await anmelden(page, BUERO.email);
-    await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+    await menue(page, 'Rechnungen');
     // A2: Schein und Stunden derselben Baustelle als eine Zeile.
-    await expect(page.getByText(/^Nicht verrechnete Leistung \(1\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Zu verrechnen \(1\)/ })).toBeVisible();
     // Seit E98 zugeklappt: der Titel öffnet die Karte, die Zeile mit dem Alter steht schon.
     await expect(page.getByText('davon 1 über 4 Wochen')).toBeVisible();
-    await page.getByRole('button', { name: /^Nicht verrechnete Leistung \(1\)/ }).click();
-    await expect(page.getByText(/Schein vom 01\.09\.2026 · 08:30 Std gebucht seit 01\.09\.2026 · Regie/)).toBeVisible();
+    await page.getByRole('button', { name: /^Zu verrechnen \(1\)/ }).click();
+    // Zwei Zeilen zu je höchstens zwei Angaben (E-V3): der Schein, darunter Stunden und Abrechnung.
+    await expect(page.getByText(/Schein vom 01\.09\.2026$/)).toBeVisible();
+    await expect(page.getByText(/^08:30\sStd gebucht seit 01\.09\.2026\s· Regie$/)).toBeVisible();
     await page.getByRole('button', { name: 'Baustelle wählen' }).click();
     await expect(page.locator('#invproj')).toHaveValue(BAUSTELLE.nummer);
     await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
@@ -447,11 +449,11 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
       expect((data ?? []).map((d) => d.ziel_id)).toEqual([schein]);
     }).toPass({ timeout: 25_000 });
     // … und danach steht nichts mehr offen — auch nicht nach dem Neuladen.
-    await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+    await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Rechnungen', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: /RE-/ }).first()).toBeVisible();
-    await expect(page.getByText(/^Nicht verrechnete Leistung/)).toHaveCount(0);
+    await expect(page.getByText(/^Zu verrechnen/)).toHaveCount(0);
     await keineFehlermeldung(page);
   } finally {
     await admin.from('invoices').delete().eq('company_id', BETRIEB);
@@ -480,7 +482,7 @@ test('Ausgegebenes Material ohne Schein wird übernommen und kommt nicht zweimal
   if (error) throw new Error(error.message);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
@@ -533,7 +535,7 @@ test('Die Wartung kommt über ihre Kennung auf die Rechnung — umbenannt nicht 
 
   try {
     await anmelden(page, BUERO.email);
-    await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+    await menue(page, 'Rechnungen');
     await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
     await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
     await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();

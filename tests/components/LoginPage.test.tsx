@@ -341,3 +341,25 @@ describe('Die Startseite vorab', () => {
     await waitFor(() => expect(vorgeladen.wert).toBe(true));
   });
 });
+
+/*
+  V11 (24.12.2026): das Blatt liegt auf dem Raster der App, auch am Handy.
+  Gegenprobe: davor trug nur die Bühne am Schreibtisch das Raster, und auf
+  der Zwei-Faktor-Seite stand „Abmelden“ mitten im Absatz.
+*/
+describe('V11: Anmeldung und Zwei-Faktor-Seite auf dem Raster', () => {
+  it('die Anmeldung trägt die Fläche der App und den Satz auf der Bühne', () => {
+    const { container } = zeige();
+    expect(container.querySelector('.anmelde-seite')).toHaveClass('hauptflaeche');
+    expect(container.querySelector('.anmelde-buehne')).toHaveTextContent('Vom Anruf bis zur Rechnung.');
+    expect(container.querySelector('.anmelde-buehne .lot-zeichnung-buehne')).not.toBeNull();
+  });
+
+  it('die Zwei-Faktor-Seite auch; „Abmelden“ steht in eigener Zeile', async () => {
+    const { default: ZweiFaktorSeite } = await import('@/features/auth/ZweiFaktorSeite');
+    const { container } = render(<ZweiFaktorSeite bedarf="pruefen" onCodes={vi.fn()} onAbmelden={vi.fn()} />);
+    expect(container.querySelector('.hauptflaeche .inhalt .karte')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Abmelden' }).closest('p')).toBeNull();
+    expect(screen.getByText(/Weder Telefon noch Code\?/)).toHaveTextContent(/Nummer aus dem Firmenbuch\.$/);
+  });
+});

@@ -91,7 +91,7 @@ export interface Umfeld {
    * gilt die Vorgabe der Rolle — die Startseite von vorher.
    */
   kennzahlen?: string[];
-  /** Die ausgeblendeten Themen unter „Zu erledigen“ (E68). */
+  /** Die ausgeblendeten Themen unter „Braucht dich heute“ (E68). */
   aus?: ReadonlySet<string>;
 }
 
@@ -396,11 +396,13 @@ function geldKennzahlen(d: StartDaten, u: Umfeld, mitBezahlt: boolean): Kennzahl
   if (d.forderungen && u.darf(ZIEL.rechnungen)) {
     // Gezählt mit den Regeln in `shared/forderungen.ts` (Edge Function `startseite-forderungen`).
     const k = d.forderungen.kennzahlen;
+    const aussen = k.offenSumme + k.faelligSumme;
     out.push({
       key: 'offen',
       label: 'Offen',
       wert: euro(k.offenSumme),
-      zusatz: anzahl(k.offenAnzahl, 'Rechnung', 'Rechnungen'),
+      // Nur wo daneben Überfälliges steht: ohne das Wort läse sich „Offen“ als Summe, und der Anteil darunter ginge nicht auf.
+      zusatz: `${anzahl(k.offenAnzahl, 'Rechnung', 'Rechnungen')}${k.ueberAnzahl && k.offenAnzahl ? ', noch nicht fällig' : ''}`,
       to: ZIEL.rechnungen,
       leer: k.offenAnzahl === 0,
     });
@@ -408,7 +410,15 @@ function geldKennzahlen(d: StartDaten, u: Umfeld, mitBezahlt: boolean): Kennzahl
       key: 'ueberfaellig',
       label: 'Überfällig',
       wert: euro(k.faelligSumme),
-      zusatz: k.ueberAnzahl ? anzahl(k.ueberAnzahl, 'Rechnung', 'Rechnungen') : 'keine Rechnung',
+      /*
+        „Offen“ zählt, was noch nicht fällig ist (`shared/forderungen.ts`) —
+        die Grenze der Messlatte sind deshalb beide zusammen. Der Anteil steht
+        im Text, die Latte zeichnet ihn nur; ist alles überfällig, sagt sie nichts.
+      */
+      zusatz: k.ueberAnzahl
+        ? `${anzahl(k.ueberAnzahl, 'Rechnung', 'Rechnungen')}${k.offenSumme > 0 ? `, ${Math.round((k.faelligSumme / aussen) * 100)} % der Außenstände` : ''}`
+        : 'keine Rechnung',
+      latte: k.offenSumme > 0 ? { ist: k.faelligSumme, soll: aussen } : undefined,
       to: ZIEL.rechnungenUeberfaellig,
       ton: k.ueberAnzahl ? 'danger' : undefined,
       leer: k.ueberAnzahl === 0,
@@ -515,7 +525,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     sie der Führung weitergegeben; die eigenen ungelesenen ebenso, leise.
   */
   for (const z of [meldungenZeile(d.meldungenOffen), nachrichtenZeile(d.ungeleseneNachrichten)]) {
-    if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'heute', titel: z.titel, detail: z.detail, status: z.status }));
+    if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'heute', titel: z.titel, detail: z.detail, schritt: z.schritt }));
   }
 
   const widerrufe = offeneWiderrufeThema(d.offeneWiderrufe ?? []);
@@ -524,7 +534,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'widerrufe', wann: 'heute',
       titel: widerrufe.titel,
       detail: widerrufe.detail,
-      status: { text: 'Annahme zurücknehmen', ton: 'warn' },
+      schritt: 'Annahme zurücknehmen',
     }));
   }
 
@@ -534,7 +544,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'ueber-link', wann: 'heute',
       titel: ueberLink.titel,
       detail: ueberLink.detail,
-      status: { text: 'ansehen', ton: 'leise' },
+      schritt: 'Ansehen',
     }));
   }
 
@@ -550,6 +560,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: eingang.titel,
       detail: eingang.detail,
       status: eingang.status,
+      schritt: eingang.schritt,
     }));
   }
 
@@ -567,7 +578,8 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'firma', wann: 'ueberfaellig',
       titel: 'Keine Rechnung möglich: Firmendaten unvollständig',
       detail: `fehlt: ${firmaFehlt.join(', ')}`,
-      status: { text: 'ergänzen', ton: 'fehl' },
+      status: { text: 'gesperrt', ton: 'fehl' },
+      schritt: 'Ergänzen',
     }));
   }
   const eigene = d.fehlendeTage ?? [];
@@ -576,7 +588,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'eigene-tage', wann: 'ueberfaellig',
       titel: `${anzahl(eigene.length, 'Tag', 'Tage')} ohne eigene Buchung`,
       detail: `ältester ${tagKurz([...eigene].sort()[0])}`,
-      status: { text: 'nachtragen', ton: 'warn' },
+      schritt: 'Nachtragen',
     }));
   }
   if (d.forderungen) {
@@ -590,6 +602,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         detail: [euro(k.faelligSumme), mahnungen ? anzahl(mahnungen, 'Mahnung fällig', 'Mahnungen fällig') : '']
           .filter(Boolean).join(' · '),
         status: { text: tageWort(tageZwischen(k.aeltesteFaellig, h)), ton: 'fehl' },
+        schritt: mahnungen ? 'Mahnen' : undefined,
       }));
     }
     // Rücklässe, die in den nächsten 30 Tagen fällig werden (seit 05.10.2026).
@@ -623,6 +636,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: `Basiszinssatz ab ${tagKurz(d.basiszinsFehltAb)} fehlt`,
       detail: 'Einstellungen · Rechnungsvorgaben',
       status: { text: `seit ${tagKurz(d.basiszinsFehltAb)}`, ton: 'fehl' },
+      schritt: 'Eintragen',
     }));
   }
   /*
@@ -637,6 +651,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: `${anzahl(wOhne.ueberfaellig, 'Wartung', 'Wartungen')} ohne Baustelle`,
       detail: `${wUeberErste.customerName}, fällig ${tagKurz(wUeberErste.faelligAm)}`,
       status: { text: tageWort(tageZwischen(wUeberErste.faelligAm, h)), ton: 'fehl' },
+      schritt: 'Einplanen',
     }));
   }
   // A9: eingeplante Wartungen, die erledigt aussehen — ein Handgriff, sonst entsteht der nächste Termin nie.
@@ -647,7 +662,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'wartung-erledigt', wann: 'heute',
       titel: vorschlaege.length === 1 ? `Wartung ${v.anlage} erledigt?` : `${anzahl(vorschlaege.length, 'Wartung', 'Wartungen')} erledigt?`,
       detail: v.grund === 'schein' ? `${v.kunde}, Schein vom ${tagKurz(v.am)}` : `${v.kunde}, Baustelle abgeschlossen`,
-      status: { text: 'eintragen', ton: 'warn' },
+      schritt: 'Eintragen',
     }));
   }
   // Am längsten überzogen zuerst — sie nennt die Zeile vorne.
@@ -669,7 +684,8 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         key: 'lieferung-spaet', wann: 'ueberfaellig',
         titel: `${anzahl(spaet.length, 'Bestellung', 'Bestellungen')} überfällig`,
         detail: `${spaet[0].materialName}, Liefertermin ${tagKurz(spaet[0].liefertermin!)}`,
-        status: { text: 'nachfragen', ton: 'fehl' },
+        status: { text: tageWort(tageZwischen(spaet[0].liefertermin!, h)), ton: 'fehl' },
+        schritt: 'Nachfragen',
       }));
     }
   }
@@ -682,6 +698,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: `${anzahl(unbesetzt.length, 'Einsatz', 'Einsätze')} unbesetzt`,
       detail: `${unbesetzt[0].customerName} · ${fehlenText(unbesetzt[0].fehlen)}`,
       status: { text: 'heute', ton: 'warn' },
+      schritt: 'Besetzen',
     }));
   }
   // V1: Eingeteilte fehlen — heute teilweise, morgen überhaupt.
@@ -694,6 +711,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       // Ob heute oder morgen, sagt der Stand davor — hier stand es ein zweites Mal (D4-T21).
       detail: `${erste.customerName} · ${erste.fehlen.map((f) => f.name).join(', ')}`,
       status: { text: erste.datum === h ? 'heute' : 'morgen', ton: fehlen.some((f) => f.unbesetzt) ? 'warn' : 'leise' },
+      schritt: 'Umplanen',
     }));
   }
   const eil = orders.filter((o) => o.transactionType !== 'return' && o.isUrgent && (o.status === 'Offen' || o.status === 'In Bearbeitung'));
@@ -703,6 +721,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: `${anzahl(eil.length, 'Eilanforderung', 'Eilanforderungen')} offen`,
       detail: [eil[0].projectNumber, eil[0].userName].filter(Boolean).join(' · '),
       status: { text: 'heute', ton: 'warn' },
+      schritt: 'Bearbeiten',
     }));
   }
   // Der eigene Antrag nicht, solange jemand anderer entscheidet (Vier Augen).
@@ -715,7 +734,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'urlaub', wann: 'heute',
       titel: anzahl(antraege.length, 'Urlaubsantrag', 'Urlaubsanträge'),
       detail: `frühester: ${erster.userName}, ${tagKurz(erster.von)}`,
-      status: { text: 'entscheiden', ton: 'warn' },
+      schritt: 'Entscheiden',
     }));
   }
   const frei = u.freistellungBestaetigen
@@ -727,7 +746,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'sonderurlaub', wann: 'heute',
       titel: anzahl(frei.length, 'Antrag auf Sonderurlaub', 'Anträge auf Sonderurlaub'),
       detail: `frühester: ${erster.userName}, ${tagKurz(erster.von)}`,
-      status: { text: 'bestätigen', ton: 'warn' },
+      schritt: 'Bestätigen',
     }));
   }
   // Korrekturanträge (M06c) wie der Sonderurlaub: jemand wartet auf das Büro.
@@ -737,7 +756,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'korrektur', wann: 'heute',
       titel: korrektur.titel,
       detail: korrektur.detail,
-      status: { text: 'prüfen', ton: 'warn' },
+      schritt: 'Prüfen',
     }));
   }
   if (lagerHier) {
@@ -764,7 +783,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'material-fehlt', wann: fehlt[0].datum === h ? 'heute' : 'woche',
       titel: `Material fehlt für ${anzahl(fehlt.length, 'Einsatz', 'Einsätze')}`,
       detail: `${titel(fehlt[0].projectNumber)}, ${tagKurz(fehlt[0].datum)}`,
-      status: { text: 'prüfen', ton: 'warn' },
+      schritt: 'Prüfen',
     }));
   }
 
@@ -776,7 +795,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'budget', wann: 'woche',
       titel: `${anzahl(budget.length, 'Baustelle', 'Baustellen')} am Budgetlimit`,
       detail: [ueber ? `${ueber} über Budget` : '', budget.length - ueber ? `${budget.length - ueber} ab 90 %` : ''].filter(Boolean).join(', '),
-      status: { text: 'prüfen', ton: 'warn' },
+      schritt: 'Prüfen',
     }));
   }
   /*
@@ -788,14 +807,14 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     d.unverrechnet ? scheineZeile(d.unverrechnet) : null,
     d.offeneStunden ? stundenZeile(d.offeneStunden, AUFFAELLIG_AB_TAGEN) : null,
   ]) {
-    if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'woche', titel: z.titel, detail: z.detail, status: z.status }));
+    if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'woche', titel: z.titel, detail: z.detail, status: z.status, schritt: z.schritt }));
   }
   if ((d.ohneEinsatz ?? []).length) {
     themen.push(wenn(ZIEL.baustellen('ohne-einsatz'), {
       key: 'ohne-einsatz', wann: 'woche',
       titel: `${anzahl(d.ohneEinsatz!.length, 'Baustelle', 'Baustellen')} ohne Einsatz`,
       detail: 'in den nächsten 14 Tagen',
-      status: { text: 'einplanen', ton: 'warn' },
+      schritt: 'Einplanen',
     }));
   }
   // Die eigenen Tage stehen schon im Thema „ohne eigene Buchung“ (Paket 1).
@@ -805,7 +824,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'luecken', wann: 'woche',
       titel: `${anzahl(luecken.length, 'Person', 'Personen')} mit Tagen ohne Buchung`,
       detail: [...luecken].sort((a, b) => b.fehlendeTage - a.fehlendeTage).slice(0, 2).map((t) => `${t.name} (${t.fehlendeTage})`).join(', '),
-      status: { text: 'nachfragen', ton: 'warn' },
+      schritt: 'Nachfragen',
     }));
   }
   const wBald = wOhne ? wOhne.anzahl - wOhne.ueberfaellig : 0;
@@ -814,7 +833,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'wartung-bald', wann: 'woche',
       titel: `${anzahl(wBald, 'Wartung', 'Wartungen')} demnächst fällig`,
       detail: 'noch ohne Baustelle',
-      status: { text: 'einplanen', ton: 'leise' },
+      schritt: 'Einplanen',
     }));
   }
   const ohneLeitung = (d.projekte ?? []).filter((p) => p.status === 'Aktiv' && !(p.projectManagers?.length));
@@ -823,7 +842,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'ohne-leitung', wann: 'woche',
       titel: `${anzahl(ohneLeitung.length, 'Baustelle', 'Baustellen')} ohne Projektleiter`,
       detail: baustellenTitel(ohneLeitung[0]),
-      status: { text: 'zuteilen', ton: 'leise' },
+      schritt: 'Zuteilen',
     }));
   }
   if (lagerHier) {
@@ -833,7 +852,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         key: 'anf-offen', wann: 'woche',
         titel: `${anzahl(offen.length, 'Anforderung', 'Anforderungen')} offen`,
         detail: 'Lager',
-        status: { text: 'bearbeiten', ton: 'leise' },
+        schritt: 'Bearbeiten',
       }));
     }
     const alt = orders.filter((o) => o.transactionType !== 'return' && istAbholbereitAlt(o, u.jetzt));
@@ -842,7 +861,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         key: 'abholbereit', wann: 'woche',
         titel: `${anzahl(alt.length, 'Anforderung', 'Anforderungen')} seit über 3 Tagen abholbereit`,
         detail: alt[0].userName ?? '',
-        status: { text: 'erinnern', ton: 'leise' },
+        schritt: 'Erinnern',
       }));
     }
     if (d.knapp && d.knapp.anzahl > 0) {
@@ -850,7 +869,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         key: 'knapp', wann: 'woche',
         titel: `${anzahl(d.knapp.anzahl, 'Artikel', 'Artikel')} unter Mindestmenge`,
         detail: d.knapp.ersterNachName ?? '',
-        status: { text: 'nachbestellen', ton: 'leise' },
+        schritt: 'Nachbestellen',
       }));
     }
   }
@@ -859,7 +878,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'konten', wann: 'woche',
       titel: 'Kontenrahmen nicht eingerichtet',
       detail: 'Einstellungen · Konten',
-      status: { text: 'einrichten', ton: 'leise' },
+      schritt: 'Einrichten',
     }));
   }
   const lehrzeit = d.lehrzeitEnden ?? [];
@@ -874,7 +893,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       detail: lehrzeit.length === 1
         ? 'Einstufung ändern, sobald die Prüfung abgelegt ist'
         : lehrzeit.map((z) => `${z.name} ${tagKurz(z.ende)}`).join(', '),
-      status: { text: 'ändern', ton: vorbei ? 'warn' : 'leise' },
+      schritt: 'Ändern',
     }));
   }
   /*
@@ -893,7 +912,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       detail: bitten.length === 1
         ? `${seitText(erste.seit, h)} · in der Akte ein Startpasswort vergeben`
         : aufzaehlen(bitten.map((b) => b.name)),
-      status: { text: 'vergeben', ton: 'warn' },
+      schritt: 'Vergeben',
     }));
   }
   if (d.einzigeLeitungOhneMail) {
@@ -901,7 +920,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'leitung-mail', wann: 'woche',
       titel: 'Nur ein Leitungskonto, ohne E-Mail',
       detail: 'Passwort vergessen geht dann nur über den Support — zweites anlegen oder auf E-Mail umstellen',
-      status: { text: 'anlegen', ton: 'leise' },
+      schritt: 'Konto anlegen',
     }));
   }
   /*
@@ -915,7 +934,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'firmenbuch-haken', wann: 'woche',
       titel: '„Im Firmenbuch eingetragen“ wieder gesetzt',
       detail: 'war abgewählt — bei dieser Rechtsform ist der Betrieb immer eingetragen',
-      status: { text: 'ansehen', ton: 'leise' },
+      schritt: 'Ansehen',
     }));
   }
   /*
@@ -928,7 +947,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'papierkorb', wann: 'woche',
       titel: `${anzahl(papierkorb.anzahl, 'Entwurf liegt', 'Entwürfe liegen')} länger als ${papierkorb.tage} Tage im Papierkorb`,
       detail: 'Einstellungen · Papierkorb',
-      status: { text: 'leeren', ton: 'leise' },
+      schritt: 'Leeren',
     }));
   }
   if (firmaFehlt.length && !firmaSperrt) {
@@ -936,7 +955,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       key: 'firma', wann: 'woche',
       titel: 'Firmendaten für Rechnungen unvollständig',
       detail: `fehlt: ${firmaFehlt.join(', ')}`,
-      status: { text: 'ergänzen', ton: 'leise' },
+      schritt: 'Ergänzen',
     }));
   }
 

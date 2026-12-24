@@ -9,7 +9,7 @@ import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { baustelleMaterialstand, type Materialstand } from '@/lib/db/projects';
 import { listInvoicesForProject } from '@/lib/db/invoices';
 import type { Invoice } from '@/types';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import BaustelleAbschliessen from './BaustelleAbschliessen';
 import { useAuth } from '@/app/AuthContext';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
@@ -17,7 +17,7 @@ import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
 import { baustelleUmnummern, listProjectsByIds, updateProject } from '@/lib/db/projects';
 import { alsEntwurf, gleich, stammdatenFehler, stundenbudgetAus, type BaustellenEntwurf } from './baustellenEntwurf';
 import BaustellenPlaene from './BaustellenPlaene';
-import BaustellenScheine, { ScheinZeilen, type AktenScheineStand } from './BaustellenScheine';
+import BaustellenScheine, { SCHEINE_JE_SEITE, ScheinZeilen, type AktenScheineStand } from './BaustellenScheine';
 import { listUsers } from '@/lib/db/users';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';
@@ -33,7 +33,7 @@ import { canEditTime, canInvoice, canWriteWorkSheet, isGF } from '@/lib/permissi
 import StundennachweisDialog from '@/features/accounting/StundennachweisDialog';
 import { useModul } from '@/lib/useModule';
 import BaustelleNachrichten from '@/features/nachrichten/BaustelleNachrichten';
-import { EINGANG_DRINGLICHKEITEN, type Project, type AppUser, type Quote } from '@/types';
+import { EINGANG_DRINGLICHKEITEN, type Project, type AppUser, type BaustellenDokument, type Quote } from '@/types';
 import { DRINGLICHKEIT_TEXT } from '@/features/auftragseingang/eingangText';
 import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
@@ -68,6 +68,11 @@ import ZahlFeld from '@/components/ZahlFeld';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import { auftragsumfangZeigen } from './auftragsumfang';
+import { abschlussReif, baustellenWeg } from './baustellenWeg';
+import { Weg } from '@/components/Lotwege';
+import { nochLeer } from '@/features/quotes/statusFrage';
+import AkteSprung, { materialLeer } from './AkteSprung';
+import { useAmHandy } from '@/lib/breiten';
 
 /**
  * Die Akte einer Baustelle — und die Stelle, an der sie bearbeitet wird.
@@ -101,6 +106,8 @@ export default function BaustellenakteView() {
   const { id } = useParams<{ id: string }>();
   const { user, company, einblick } = useAuth();
   const toast = useToast();
+  const amHandy = useAmHandy();
+  const navigate = useNavigate();
   const scheineAn = useModul('scheine');
   const einsatzAn = useModul('einsatzplanung');
   const liegenschaftenAn = useModul('kunden.liegenschaften');
@@ -162,6 +169,7 @@ export default function BaustellenakteView() {
   /** Der Stundennachweis für den Kunden (F12) — offen oder nicht. */
   const [nachweisOffen, setNachweisOffen] = useState(false);
   const [terminStand, setTerminStand] = useState<AktenTerminStand>({ termine: null, fehler: false });
+  const [plaeneStand, setPlaeneStand] = useState<WithId<BaustellenDokument>[] | null | 'fehler'>(null);
   const [scheinStand, setScheinStand] = useState<AktenScheineStand>({ scheine: null, verrechnet: new Set(), fehler: false });
   const [speicherFehler, setSpeicherFehler] = useState<string | null>(null);
   /** Eine geänderte Nummer wird erst nach Rückfrage gespeichert. */
@@ -522,8 +530,44 @@ export default function BaustellenakteView() {
     );
   }
 
-  const auftrag = (
-    <Card title="Auftrag" id="b-ueberblick">
+  const rechnungLage = rechnungStand === 'fehler' ? 'fehler' as const
+    : rechnungStand && rechnungStand.nummer === b.projectNumber ? rechnungStand.rechnungen : null;
+  const darfRechnen = !!user && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules);
+  /*
+    DIE HANDWERKSSCHEINE DER BAUSTELLE (09.10.2026): nur mit dem Modul und für
+    die, die die Scheinliste sehen dürfen — dieselbe Regel wie der Menüpunkt.
+  */
+  const scheineSichtbar = !!user && scheineAn && canAccess(user.role, '/worksheets', company?.modules);
+  // Die Verrechnung kennt die Akte nur für Rollen, die sie sehen dürfen — genau die, die abrechnen.
+  const offeneScheine = darfRechnen && scheinStand.scheine
+    ? scheinStand.scheine.filter((s) => s.status === 'Unterschrieben' && !scheinStand.verrechnet.has(s.id)).length
+    : null;
+  /*
+    DER WEG DES AUFTRAGS (V11) steht nur, wenn alles da ist, was er aussagt;
+    bis dahin hält er seinen Platz frei, damit die Karte nicht springt. Kam
+    ein Teil nicht, fehlt er — die Karten darunter sagen, was fehlt.
+  */
+  const wegBereit = Array.isArray(rechnungLage) && (!angeboteSichtbar || angeboteStand === 'bereit')
+    && (!scheineSichtbar || (scheinStand.scheine !== null && !scheinStand.fehler));
+  const wegLaedt = rechnungenSichtbar && !wegBereit && rechnungLage !== 'fehler' && angeboteStand !== 'fehler' && !scheinStand.fehler;
+  /*
+    ERST DER WEG, DANN STUNDEN UND ZEIT, DANN DER REST (V11, zweite Runde):
+    wer die Akte öffnet, will wissen, wo der Auftrag steht und ob es sich
+    ausgeht. Umfang, Herkunft und Verlauf ändern sich selten und stehen
+    darunter — am Handy im Blatt „Angaben“, unter den Bereichen.
+  */
+  const lage = <>
+      {wegBereit && <div className="akten-weg"><Weg name="Weg des Auftrags" schritte={baustellenWeg({
+        baustelle: b, angenommen: angenommene, rechnungen: rechnungLage, offeneScheine, heute: todayStr(),
+        rechnungenZiel: `/invoices?suche=${encodeURIComponent(b.projectNumber)}`,
+      })} /></div>}
+      {wegLaedt && <div className="akten-weg" aria-hidden="true" />}
+      {user && <Suspense fallback={<p className="text-fliess text-ink-muted">Stunden werden geladen …</p>}>
+        <BaustellenUebersicht companyId={user.companyId} projekt={b} kompakt />
+      </Suspense>}
+      <Leistungszeitraum beginn={b.startDate} ende={b.endDate} heute={todayStr()} laeuft={endeVorbei(b, todayStr())} />
+  </>;
+  const einzelheiten = <>
       <AktenAngaben>
         <AktenAngabe wort="Auftragsumfang" breit><span className="whitespace-pre-line">{auftragsumfangZeigen(b.description, ausEingang?.nummer ?? null) || 'nicht hinterlegt'}</span></AktenAngabe>
         {/*
@@ -539,10 +583,6 @@ export default function BaustellenakteView() {
       </AktenAngaben>
       {(b.billingMode === 'Pauschal' || b.billingMode === 'Einheitspreis') &&
         <PauschalHinweis angebote={angenommene} sichtbar={angeboteSichtbar} art={b.billingMode} baustelleId={darfAendern ? b.id : undefined} />}
-      {user && <Suspense fallback={<p className="text-fliess text-ink-muted">Stunden werden geladen …</p>}>
-        <BaustellenUebersicht companyId={user.companyId} projekt={b} kompakt />
-      </Suspense>}
-      <Leistungszeitraum beginn={b.startDate} ende={b.endDate} heute={todayStr()} laeuft={endeVorbei(b, todayStr())} />
       {/*
         KEIN „VERLAUF DER BAUSTELLE“ MEHR (E99, Auftrag: „welche Informationen
         … haben wirklich Mehrwert und was könnte man weglassen“). Er zeigte
@@ -553,6 +593,11 @@ export default function BaustellenakteView() {
       {/* Wer was wann an der Baustelle geändert hat (M01b) — neben ihrem Verlauf, ebenso auf Klick. */}
       {companyId && verlaufSichtbar(user?.role, 'baustelle', !!einblick) &&
         <ObjektVerlauf companyId={companyId} objektart="baustelle" objektId={b.id} stil="akte" name={(u) => namen.get(u)} />}
+  </>;
+  const auftrag = (
+    <Card title="Auftrag" id="b-ueberblick">
+      {lage}
+      {!amHandy && einzelheiten}
     </Card>
   );
   /*
@@ -574,7 +619,7 @@ export default function BaustellenakteView() {
         : angebote.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es kein Angebot.</EmptyState>
         : <ul className="akten-belege">{angebote.map((q) => <AktenBelegZeile key={q.id} art={q.nachtrag ? 'Nachtrag' : 'Angebot'}
           datum={q.quoteDate} nummer={q.quoteNumber} stand={q.status ? <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand> : null}
-          betrag={q.totalNetto} einheit="netto" to={`/quotes/${q.id}`} />)}</ul>}
+          betrag={nochLeer(q) ? null : q.totalNetto} einheit="netto" to={`/quotes/${q.id}`} />)}</ul>}
       {/* Wie in der Kundenakte (A12): an der Grenze sagt die Karte, wo die älteren stehen (A-4). */}
       {angeboteStand === 'bereit' && angebote.length >= ANGEBOTE_JE_BAUSTELLE && (
         <p className="mt-2 text-meta text-ink-muted">Die jüngsten {ANGEBOTE_JE_BAUSTELLE} — ältere findet die Suche in den Angeboten.</p>
@@ -617,14 +662,10 @@ export default function BaustellenakteView() {
         darfAendern={darfAendern}
         meinName={user.name}
         personen={users.map((u) => u.name)}
+        onStand={setPlaeneStand}
       />
     </Card>
   ) : null;
-  /*
-    DIE HANDWERKSSCHEINE DER BAUSTELLE (09.10.2026): nur mit dem Modul und für
-    die, die die Scheinliste sehen dürfen — dieselbe Regel wie der Menüpunkt.
-  */
-  const scheineSichtbar = !!user && scheineAn && canAccess(user.role, '/worksheets', company?.modules);
   const scheineKarte = user && scheineSichtbar ? (
     <Card
       title="Handwerksscheine"
@@ -662,26 +703,45 @@ export default function BaustellenakteView() {
   const einsatzLage = einsatzStand === 'fehler' ? 'fehler' as const : einsaetzeBekannt;
   const materialLage = materialStand === 'fehler' ? 'fehler' as const
     : materialStand && materialStand.nummer === b.projectNumber ? materialStand.stand ?? 'fehler' as const : null;
-  const rechnungLage = rechnungStand === 'fehler' ? 'fehler' as const
-    : rechnungStand && rechnungStand.nummer === b.projectNumber ? rechnungStand.rechnungen : null;
-  const darfRechnen = !!user && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules);
+  const darfPlanen = !!user && einsatzAn && canAccess(user.role, '/assignments', company?.modules);
+  const darfSchein = scheineSichtbar && !!user && canWriteWorkSheet(user.role);
   const hauptaktion = akteHauptaktion({
-    darfPlanen: !!user && einsatzAn && canAccess(user.role, '/assignments', company?.modules),
+    darfPlanen,
     darfRechnen,
-    darfSchein: scheineSichtbar && !!user && canWriteWorkSheet(user.role),
+    darfSchein,
     hatEinsatz: einsaetzeBekannt ? einsaetzeBekannt.kommend.length + einsaetzeBekannt.vorher.length > 0 : null,
-    // Die Verrechnung kennt die Akte nur für Rollen, die sie sehen dürfen — genau die, die abrechnen.
-    offeneScheine: darfRechnen && scheinStand.scheine
-      ? scheinStand.scheine.filter((s) => s.status === 'Unterschrieben' && !scheinStand.verrechnet.has(s.id)).length
-      : null,
+    offeneScheine,
     abgeschlossen: b.status === 'Abgeschlossen',
     abschlussReif: darfAendern && rechnungLage !== null && rechnungLage !== 'fehler' && abschlussReif(rechnungLage),
   });
+  const sprung = amHandy && (
+    <AkteSprung
+      scheine={scheineSichtbar ? scheinStand : undefined}
+      offeneScheine={offeneScheine}
+      scheineJeSeite={SCHEINE_JE_SEITE}
+      plaene={plaeneStand}
+      planung={einsatzAn ? { einsaetze: einsatzLage, termine: terminStand } : undefined}
+      material={materialSichtbar ? materialLage : undefined}
+      angebote={angeboteSichtbar ? (angeboteStand === 'laedt' ? null : angeboteStand === 'fehler' ? 'fehler' : angebote) : undefined}
+      angeboteGrenze={ANGEBOTE_JE_BAUSTELLE}
+      rechnungen={rechnungenSichtbar ? rechnungLage : undefined}
+      namen={(uid) => namen.get(uid)}
+      wege={{
+        schein: darfSchein ? `/worksheet?projekt=${encodeURIComponent(b.projectNumber)}` : undefined,
+        plan: darfAendern,
+        // Mit Tag und Baustelle, wie die Hauptaktion „Einsatz planen“ — eine Listenzeile kann beides nicht mitgeben.
+        einsatz: darfPlanen ? () => navigate('/assignments/tag', { state: { datum: todayStr(), projectNumber: b.projectNumber } }) : undefined,
+        angebot: darfAendern && b.status !== 'Abgeschlossen' ? `/quotes?baustelle=${b.id}` : undefined,
+        rechnung: darfRechnen ? `/invoices?neu=${encodeURIComponent(b.projectNumber)}` : undefined,
+        anforderungen: `/anforderungen?suche=${encodeURIComponent(b.projectNumber)}`,
+      }}
+    />
+  );
   /*
     DIE ECKDATEN ZWEIMAL GEBAUT, EINMAL GEZEIGT (D1, E86). Ab dem Tablet
     stehen sie im Schriftfeld des Kopfs; am Handy schoben ihre vier Kästchen
     die Reiter unter den ersten Bildschirm. Dort stehen sie als Blatt
-    „Angaben“ oben in der Übersicht — Zeilen, links die Bezeichnung, rechts
+    „Angaben“ in der Übersicht, unter Weg und Bereichen — Zeilen, links die Bezeichnung, rechts
     der Wert —, und der Stand rückt als Wort neben die Nummer.
   */
   const eckdaten = (
@@ -747,17 +807,22 @@ export default function BaustellenakteView() {
       {nebenFehler && <TeilFehler was={nebenFehler} />}
 
       <AktenBereiche kennung="baustelle" kontext={<>{kundeOrt}{team}</>} bereiche={[
-        { id: 'uebersicht', titel: 'Übersicht', sprungziele: ['b-ueberblick', 'b-daten'], inhalt:
+        { id: 'uebersicht', titel: 'Übersicht', sprungziele: ['b-ueberblick', 'b-daten', 'b-angebote', 'b-material', 'b-rechnungen'], inhalt:
           <div className="akten-spalte">
-            <Card title="Angaben" buendig className="akten-angaben-handy"><div className="schriftfeld schriftfeld-blatt">{eckdaten}</div></Card>
             {auftrag}
-            {angeboteKarte}
+            {sprung}
+            <Card title="Angaben" buendig className="akten-angaben-handy">
+              <div className="schriftfeld schriftfeld-blatt">{eckdaten}</div>
+              {amHandy && <div className="akte-einzelheiten">{einzelheiten}</div>}
+            </Card>
+            {/* Am Handy steht ein leerer Bereich schon als Zeile oben, was in einem Reiter liegt, einen Tipp weiter dort. */}
+            {!(amHandy && angeboteStand !== 'fehler' && angebote.length === 0) && angeboteKarte}
             {nachrichtenAn && <BaustelleNachrichten projektId={b.id} />}
-            {einsatzAn && <EinsaetzeVorschau lage={einsatzLage} namen={(uid) => namen.get(uid)} />}
-            {einsatzAn && <AktenTerminVorschau stand={terminStand} bereich="planung" />}
-            {materialSichtbar && <MaterialVorschau stand={materialLage} projectNumber={b.projectNumber} />}
-            {rechnungenSichtbar && <RechnungenVorschau rechnungen={rechnungLage} projectNumber={b.projectNumber} onOeffnen={setOffeneRechnung} />}
-            {scheineSichtbar && <Card title="Jüngste Handwerksscheine" action={<AktenVerweis bereich="dokumente">Alle Scheine</AktenVerweis>}>
+            {!amHandy && einsatzAn && <EinsaetzeVorschau lage={einsatzLage} namen={(uid) => namen.get(uid)} />}
+            {!amHandy && einsatzAn && <AktenTerminVorschau stand={terminStand} bereich="planung" />}
+            {materialSichtbar && !(amHandy && (materialLage === null || (materialLage !== 'fehler' && materialLeer(materialLage)))) && <MaterialVorschau stand={materialLage} projectNumber={b.projectNumber} />}
+            {rechnungenSichtbar && !(amHandy && (rechnungLage === null || (rechnungLage !== 'fehler' && rechnungLage.every((r) => r.paymentStatus === 'Storniert')))) && <RechnungenVorschau rechnungen={rechnungLage} projectNumber={b.projectNumber} onOeffnen={setOffeneRechnung} />}
+            {!amHandy && scheineSichtbar && <Card title="Jüngste Handwerksscheine" action={<AktenVerweis bereich="dokumente">Alle Scheine</AktenVerweis>}>
               {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
                 : scheinStand.scheine.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es noch keinen Handwerksschein.</EmptyState>
                 : <List><ScheinZeilen scheine={scheinStand.scheine.slice(0, 3)} verrechnet={user && canInvoice(user.role) ? scheinStand.verrechnet : new Set()} /></List>}
@@ -819,18 +884,6 @@ export default function BaustellenakteView() {
 
     </div>
   );
-}
-
-/**
- * Bezahlt und nichts mehr offen? Eine Einzel- oder Schlussrechnung, die
- * bezahlt ist, und keine Rechnung, die noch etwas fordert (A11, V2).
- */
-function abschlussReif(rechnungen: Invoice[]): boolean {
-  const gueltig = rechnungen.filter((r) => r.paymentStatus !== 'Storniert');
-  const schlussBezahlt = gueltig.some((r) => ((r.art ?? 'einzel') === 'einzel' || r.art === 'schluss')
-    && (r.paymentStatus === 'Bezahlt' || r.paymentStatus === 'Überzahlt'));
-  const offen = gueltig.some((r) => r.paymentStatus === 'Offen' || r.paymentStatus === 'Überfällig' || r.paymentStatus === 'Teilbezahlt');
-  return schlussBezahlt && !offen;
 }
 
 /** Der Wochentag zu einem Tag ('YYYY-MM-DD'), für den Zusatz im Schriftfeld. */

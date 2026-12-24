@@ -55,16 +55,40 @@ describe('Unterreiter', () => {
     expect(await screen.findByText('Uebersicht-Inhalt')).toBeInTheDocument();
   });
 
+  it('zeigt mit `nachbarn` nur die Gruppe — die Adresse der anderen gilt weiter, und wer keine Übersicht hat, behält alle', async () => {
+    const nachbarn = (aktiv: string, pfad: string) => pfad === 'uebersicht' || pfad === aktiv;
+    const mit = (pfad: string) => render(
+      <MemoryRouter initialEntries={[pfad]}>
+        <Routes><Route path="/settings/*" element={<Unterreiter basis="/settings" elemente={ELEMENTE} nachbarn={nachbarn} />} /></Routes>
+      </MemoryRouter>,
+    );
+    rolle = 'Administrator';
+    const { unmount } = mit('/settings/saetze');
+    expect(await screen.findByText('Saetze-Inhalt')).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation')).getAllByRole('link').map((l) => l.textContent)).toEqual(['Übersicht', 'Sätze und Kosten']);
+    unmount();
+    mit('/settings/module');
+    expect(await screen.findByText('Module-Inhalt')).toBeInTheDocument();
+  });
+
   it('wechselt ueber die Leiste', async () => {
     // Administration, nicht Geschäftsführung: die Module stehen seit dem
     // 07.09.2026 allein der Administration offen. Geprüft wird hier der
     // MECHANISMUS der Leiste — die Grenze selbst steht in
     // `navigation-routen.test.ts` und in den Rules.
     rolle = 'Administrator';
-    zeige('/settings');
+    zeige('/settings/meldungen');
     await userEvent.click(await screen.findByRole('link', { name: 'Module' }));
     expect(await screen.findByText('Module-Inhalt')).toBeInTheDocument();
     expect(screen.queryByText('Meldungen-Inhalt')).not.toBeInTheDocument();
+  });
+
+  it('auf der Übersicht keine Leiste: sie ist selbst das Verzeichnis (V11)', async () => {
+    // Gegenprobe: ohne die Weiche steht hier die Leiste mit allen Unterseiten doppelt.
+    rolle = 'Administrator';
+    zeige('/settings');
+    expect(await screen.findByText('Uebersicht-Inhalt')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   });
 
   it('zeigt auch bei vielen Unterseiten Reiter, keine Auswahlliste', async () => {

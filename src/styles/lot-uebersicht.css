@@ -122,10 +122,12 @@
   .ue-zeile-einfach > .zeile-pfeil { margin-left: auto; }
   @media (min-width: 760px) {
     .ue-zeile, .mw-zeile { position: relative; }
-    .ue-zeile > .zeile-pfeil, .mw-zeile > .zeile-pfeil { position: absolute; grid-area: auto; right: 0; top: 50%; margin-top: -0.5rem; }
+    .ue-zeile > .zeile-pfeil, .mw-zeile > .zeile-pfeil { position: absolute; grid-area: auto; right: 0.25rem; top: 50%; margin-top: -0.5rem; }
+    /* Rechts Platz für den Pfeil: er klebte sonst an der Kante des Blatts. Kopf und Summe rücken mit. */
+    .ue-kopfzeile, .mw-kopfzeile, .ue-zeile, .mw-zeile { padding-right: 1.5rem; }
     .ue-zeile > .ue-person, .mw-zeile > .ue-person { grid-row: auto; padding-right: 0; }
   }
-  @media (min-width: 1200px) { .ue-zeile > .zeile-pfeil, .mw-zeile > .zeile-pfeil { grid-column: auto; grid-row: auto; position: static; margin-top: 0; } }
+  @media (min-width: 1200px) { .ue-kopfzeile, .mw-kopfzeile, .ue-zeile, .mw-zeile { padding-right: 1.25rem; } .ue-zeile > .zeile-pfeil, .mw-zeile > .zeile-pfeil { grid-column: auto; grid-row: auto; position: static; margin-top: 0; } }
   .ue-buchungen { display: contents; }
   .ue-zahl { margin: 0; font-family: var(--schrift-mono); font-weight: 400; font-size: var(--groesse-inhalt); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ue-zahl-stark { margin: 0; font-family: var(--schrift-mono); font-size: var(--groesse-inhalt); font-weight: 400; color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -219,6 +221,10 @@
   .mw-von { display: none; }
   @media (min-width: 1200px) { .mw-von { display: block; max-width: 100%; font-size: var(--groesse-klein); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
   .mw-art { display: block; max-width: 100%; min-width: 0; color: var(--text-muted); overflow-wrap: break-word; hyphens: auto; }
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .mw-art[data-kurz]::before { content: attr(data-kurz); }
+    .mw-art[data-kurz] > span { display: none; }
+  }
 
   /* ── Tooltip (Baustein „Tooltip“): nur ab 1.200 px, sonst öffnet der Tipp das Fenster ─ */
   .tipp { display: none; }

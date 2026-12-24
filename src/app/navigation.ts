@@ -3,12 +3,24 @@ import type { IconName } from '@/components/Icon';
 import type { OffenePosten } from '@/lib/db/offenePosten';
 import { aktiveSchalter, type ModulId, type SchalterId } from '@/lib/module';
 
+/**
+ * DIE BEREICHE DER APP (Linie V11, 24.12.2026): sieben für die Arbeit,
+ * darunter Nachrichten und Einstellungen. Vorher standen bis zu 21 Punkte
+ * untereinander in der Leiste; jetzt steht dort je Bereich einer, und seine
+ * Seiten sind Reiter unter dem Seitentitel. Adressen, Rollen, Module und
+ * Zusatzrechte bleiben, wie sie waren — sie hängen am einzelnen Eintrag.
+ */
+export const NAV_GROUPS = ['Heute', 'Planung', 'Aufträge', 'Kunden', 'Geld', 'Team', 'Lager', 'Nachrichten', 'Einstellungen'] as const;
+export type Bereich = (typeof NAV_GROUPS)[number];
+
 export interface NavItem {
   /** Routenpfad (relativ zu /). */
   path: string;
   label: string;
   /** Kurzlabel für die mobile Tab-Bar (unter dem Icon). */
   short: string;
+  /** Das Wort am Reiter des Bereichs, wo es kürzer sein darf als `label` („Scheine“ unter „Aufträge“). */
+  reiter?: string;
   /** Icon-Name (siehe components/Icon). */
   icon: IconName;
   /** Der Schlüssel in `naviSymbole.ts`, wo das Zeichen nicht das des Pfads ist („Mein Konto“). */
@@ -16,13 +28,7 @@ export interface NavItem {
   /** Rollen, die diesen Screen sehen dürfen. */
   roles: Role[];
   /** Gruppierung in der Navigation. */
-  group: 'Start' | 'Aufträge' | 'Geld' | 'Team' | 'Material' | 'Einstellungen';
-  /**
-   * Die Ortszeile über dem Seitentitel, wo sie nicht die Gruppe ist (E78):
-   * die Nachrichten stehen im Menü unter Start, ihr Kopf sagt weiter „Team“ —
-   * sonst stünde der Titel als einziger ohne Ortszeile 24 px höher.
-   */
-  ort?: string;
+  group: Bereich;
   /**
    * Zu welchem abschaltbaren Modul — oder welcher Unterfähigkeit (M02b) —
    * dieser Eintrag gehört.
@@ -112,18 +118,19 @@ const TOP: Role[] = ['Geschäftsführung', 'Administrator'];
  * ihrer Arbeit nimmt.
  */
 const NUR_ADMIN: Role[] = ['Administrator'];
+/** Wer Zahlungen verbucht: die Projektleitung liest Rechnungen, den Kontoauszug gleicht sie nicht ab (die Datenbank weist sie ebenso ab). */
+export const KONTOAUSZUG_ROLLEN: Role[] = ['Buchhaltung', ...TOP];
 
 export const NAV: NavItem[] = [
-  // „Start“ wie in der unteren Leiste — zwei Namen für dieselbe Seite waren
-  // einer zu viel (Analyse 03.10.2026, Paket 1).
-  { path: '/', label: 'Start', short: 'Start', icon: 'home', roles: ALL, group: 'Start' },
+  // Ein Name für dieselbe Seite, in Seitenleiste und Fußinsel (Analyse 03.10.2026, Paket 1); seit V11 „Heute“.
+  { path: '/', label: 'Heute', short: 'Heute', icon: 'home', roles: ALL, group: 'Heute' },
 
   // JEDE Rolle muss die eigene Zeit buchen können (auch die Buchhaltung:
   // Krankenstand und Urlaub). Die Altanwendung setzte den Tab unbedingt, ohne
   // Rollenprüfung (perl-installateur-web-app.html:1954, in der Git-Geschichte).
-  { path: '/time', label: 'Zeiterfassung', short: 'Zeit', icon: 'clock', roles: ALL, group: 'Team' },
+  { path: '/time', label: 'Zeiterfassung', short: 'Zeit', reiter: 'Zeiten', icon: 'clock', roles: ALL, group: 'Team' },
   /*
-   * MATERIAL SIND DREI EIGENE BEREICHE, KEIN REITER MIT UNTERREITERN.
+   * MATERIAL SIND DREI EIGENE SEITEN, KEINE MIT UNTERREITERN.
    *
    * Sie waren eine Zeit lang unter „Material" zusammengefasst, weil es
    * thematisch eines ist. Aus dem Betrieb kam die klare Rückmeldung, dass das
@@ -133,19 +140,19 @@ export const NAV: NavItem[] = [
    * tut, sucht es dort, wo es hingehört — und nicht hinter einem Unterreiter
    * in einem fremden Bereich.
    *
-   * Deshalb auch verschiedene Gruppen: Anfordern ist Außendienst, das
-   * Abarbeiten und der Bestand sind Verwaltung.
+   * Seit V11 stehen sie als drei Reiter im Bereich „Lager“, jeder mit einem
+   * Tipp erreichbar — nicht einer hinter dem anderen.
    */
-  { path: '/material', label: 'Material anfordern', short: 'Material', icon: 'package', roles: ['Mitarbeiter', 'Verwaltung', ...LEAD], group: 'Material', modul: 'material' },
+  { path: '/material', label: 'Material anfordern', short: 'Material', reiter: 'Anfordern', icon: 'package', roles: ['Mitarbeiter', 'Verwaltung', ...LEAD], group: 'Lager', modul: 'material' },
   // Nur REINE Mitarbeiter — Admin/GF sehen alle Baustellen über die
   // Verwaltungssicht (Legacy:1979 "nicht Admin, der sieht alle in Projekte").
-  { path: '/my-schedule', label: 'Mein Einsatzplan', short: 'Plan', icon: 'calendar', roles: ['Mitarbeiter'], group: 'Aufträge', modul: 'einsatzplanung', zusatz: [
+  { path: '/my-schedule', label: 'Mein Einsatzplan', short: 'Plan', reiter: 'Mein Plan', icon: 'calendar', roles: ['Mitarbeiter'], group: 'Planung', modul: 'einsatzplanung', zusatz: [
     { rolle: 'Projektleiter', wenn: 'projektleitungImEinsatzplan' },
     // Im kleinen Betrieb fährt der Chef mit (V12, E2).
     { rolle: 'Geschäftsführung', wenn: 'leitungImEinsatzplan' },
     { rolle: 'Administrator', wenn: 'leitungImEinsatzplan' },
   ] },
-  { path: '/my-projects', label: 'Meine Baustellen', short: 'Baustellen', icon: 'building', roles: ['Mitarbeiter'], group: 'Aufträge' },
+  { path: '/my-projects', label: 'Meine Baustellen', short: 'Baustellen', reiter: 'Baustellen', icon: 'building', roles: ['Mitarbeiter'], group: 'Aufträge' },
   // Urlaub sieht JEDE Rolle: auch Buchhaltung und Verwaltung nehmen Urlaub,
   // und beantragen muessen ihn alle. Wer entscheiden darf, sieht in derselben
   // Ansicht zusaetzlich die offenen Antraege.
@@ -155,36 +162,35 @@ export const NAV: NavItem[] = [
     Baustellen, und mit eingeschalteten Direktnachrichten jedem im Betrieb.
     Die Zahl ist die eigene der ungelesenen Nachrichten, nie die anderer.
 
-    DIREKT UNTER START (E78, 11.11.2026): „Menüpunkt Nachrichten direkt
-    unter Start, findest du nicht?“ — was man mehrmals am Tag öffnet, steht
-    oben, nicht zwischen Zeit, Urlaub und Benutzern. Am Handy steht er damit
-    zuoberst unter „Mehr“; die vier Ziele der unteren Leiste bleiben.
+    EIN EIGENER BEREICH (Linie V11, 24.12.2026): unter den sieben Bereichen
+    der Arbeit, über den Einstellungen; am Handy zuoberst unter „Mehr“ (E78:
+    was man mehrmals am Tag öffnet, steht nicht zwischen Urlaub und Benutzern).
   */
-  { path: '/nachrichten', label: 'Nachrichten', short: 'Nachrichten', icon: 'nachricht', roles: ALL, group: 'Start', ort: 'Team', modul: 'nachrichten', hinweis: 'nachrichten' },
+  { path: '/nachrichten', label: 'Nachrichten', short: 'Nachrichten', icon: 'nachricht', roles: ALL, group: 'Nachrichten', modul: 'nachrichten', hinweis: 'nachrichten' },
   { path: '/sonderurlaub', label: 'Sonderurlaub', short: 'Sonderurl.', icon: 'sun', roles: ALL, group: 'Team', nurOhneModul: 'urlaub' },
   // Der Schein gehoert in den Aussendienst: er entsteht vor Ort beim Kunden,
   // nicht im Buero.
-  { path: '/worksheets', label: 'Handwerksscheine', short: 'Scheine', icon: 'pencil', roles: ['Mitarbeiter', 'Buchhaltung', 'Verwaltung', ...LEAD], group: 'Aufträge', modul: 'scheine' },
+  { path: '/worksheets', label: 'Handwerksscheine', short: 'Scheine', reiter: 'Scheine', icon: 'pencil', roles: ['Mitarbeiter', 'Buchhaltung', 'Verwaltung', ...LEAD], group: 'Aufträge', modul: 'scheine' },
 
   // Kunden VOR den Baustellen: der Kunde ist der Ausgangspunkt, die Baustelle
   // hängt an ihm. Auch die Buchhaltung braucht ihn — für die Rechnungsadresse.
   // Angebot vor Baustelle: so laeuft der Auftrag auch in Wirklichkeit.
   { path: '/quotes', label: 'Angebote', short: 'Angebote', icon: 'file', roles: ['Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'angebote' },
-  { path: '/customers', label: 'Kunden', short: 'Kunden', icon: 'contact', roles: ['Buchhaltung', 'Verwaltung', ...LEAD], group: 'Aufträge' },
+  { path: '/customers', label: 'Kunden', short: 'Kunden', icon: 'contact', roles: ['Buchhaltung', 'Verwaltung', ...LEAD], group: 'Kunden' },
   /*
     LIEGENSCHAFTEN (M02c, A09): neben den Kunden, für dieselben Rollen — wer
     Kunden liest, liest Liegenschaften; pflegen, wer Kunden pflegen darf.
     Teil der Kunden, einzeln schaltbar und ab Werk aus („Optional“).
   */
-  { path: '/liegenschaften', label: 'Liegenschaften', short: 'Häuser', icon: 'liegenschaft', roles: ['Buchhaltung', 'Verwaltung', ...LEAD], group: 'Aufträge', modul: 'kunden.liegenschaften' },
+  { path: '/liegenschaften', label: 'Liegenschaften', short: 'Häuser', icon: 'liegenschaft', roles: ['Buchhaltung', 'Verwaltung', ...LEAD], group: 'Kunden', modul: 'kunden.liegenschaften' },
   // Wartungen bei den Kunden, nicht bei den Baustellen: eine Vereinbarung
   // gehört dem Kunden und überlebt jede einzelne Baustelle. Die Verwaltung
   // sieht sie mit, NUR LESEND — anlegen, ändern und „erledigt“ bleiben bei
   // der Leitung (entschieden vom Betrieb am 24.09.2026, Prüflauf L4). Hier
   // stand vorher, sie „vereinbare den Termin“ — ohne einen einzigen Knopf dafür.
   { path: '/wartungen', label: 'Wartungen', short: 'Wartung', icon: 'wrench', roles: ['Verwaltung', ...LEAD], group: 'Aufträge', modul: 'wartung' },
-  { path: '/anforderungen', label: 'Anforderungen', short: 'Anford.', icon: 'clipboard', roles: ['Verwaltung', ...LEAD], group: 'Material', modul: 'material', hinweis: 'anforderungen' },
-  { path: '/lager', label: 'Lager', short: 'Lager', icon: 'archive', roles: ['Verwaltung', ...LEAD], group: 'Material', modul: 'material' },
+  { path: '/anforderungen', label: 'Anforderungen', short: 'Anford.', icon: 'clipboard', roles: ['Verwaltung', ...LEAD], group: 'Lager', modul: 'material', hinweis: 'anforderungen' },
+  { path: '/lager', label: 'Lager', short: 'Lager', reiter: 'Bestand', icon: 'archive', roles: ['Verwaltung', ...LEAD], group: 'Lager', modul: 'material' },
   { path: '/admin-projects', label: 'Baustellen', short: 'Baustellen', icon: 'building', roles: LEAD, group: 'Aufträge' },
   /*
     DER AUFTRAGSEINGANG (M02b, A03/A11): für das ganze Büro — die Verwaltung
@@ -193,11 +199,11 @@ export const NAV: NavItem[] = [
     darf auf der Seite nur die Führung (wie „Neue Baustelle“). Teil der
     Baustellen, einzeln abschaltbar.
   */
-  { path: '/eingaenge', label: 'Auftragseingang', short: 'Eingang', icon: 'eingang', roles: ['Verwaltung', 'Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'baustellen.auftragseingang' },
-  { path: '/assignments', label: 'Einsatzplanung', short: 'Planung', icon: 'calendar', roles: LEAD, group: 'Aufträge', modul: 'einsatzplanung' },
+  { path: '/eingaenge', label: 'Auftragseingang', short: 'Eingang', reiter: 'Eingang', icon: 'eingang', roles: ['Verwaltung', 'Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'baustellen.auftragseingang', hinweis: 'eingaenge' },
+  { path: '/assignments', label: 'Einsatzplanung', short: 'Planung', icon: 'calendar', roles: LEAD, group: 'Planung', modul: 'einsatzplanung' },
   // Wer angelegt wird und welche Rolle er bekommt, ist Eigentümersache und
   // nicht Sache der Bauleitung: mit dieser Ansicht vergibt man Rechte.
-  { path: '/user-mgmt', label: 'Benutzerverwaltung', short: 'Benutzer', icon: 'users', roles: TOP, group: 'Team' },
+  { path: '/user-mgmt', label: 'Benutzerverwaltung', short: 'Benutzer', reiter: 'Personen', icon: 'users', roles: TOP, group: 'Team' },
   // Einstellungen: EIN Reiter für alles, was man einmal einstellt und dann
   // lange nicht mehr anfasst — die eigenen Meldungen, die Sätze des Betriebs
   // und die Module. Vorher waren das drei Reiter, zwei davon für Dinge, die
@@ -222,7 +228,7 @@ export const NAV: NavItem[] = [
   // Zeitkonten: bewusst OHNE Projektleitung. Ueberstunden, Krankenstaende und
   // Urlaub eines Monteurs gehen sie nichts an — Krankenstaende sind zudem
   // Gesundheitsdaten nach Art. 9 DSGVO.
-  { path: '/accounting', label: 'Mitarbeiterübersicht', short: 'Übersicht', icon: 'chart', roles: ['Buchhaltung', ...TOP], group: 'Team', modul: 'zeitkonten' },
+  { path: '/accounting', label: 'Mitarbeiterübersicht', short: 'Übersicht', reiter: 'Übersicht', icon: 'chart', roles: ['Buchhaltung', ...TOP], group: 'Team', modul: 'zeitkonten' },
 
 ];
 
@@ -451,97 +457,160 @@ export function nurMeinKonto(role: Role, module?: Record<string, boolean>): bool
   return unter.length === 1 && unter[0].pfad === 'meldungen';
 }
 
-/**
- * Die vier Plätze der mobilen Leiste — je Rolle AUSGESUCHT, nicht abgeschnitten.
- *
- * Vorher nahm das Layout die ersten vier Einträge der gefilterten Liste. Das
- * war keine Entscheidung, sondern ein Nebeneffekt der Listenreihenfolge: bei
- * der Buchhaltung stand deshalb „Urlaub" unten und die Rechnungen — das,
- * worin sie den ganzen Tag arbeitet — lagen unter „Mehr". Beim Einfügen eines
- * neuen Tabs verschob sich die Leiste stillschweigend mit.
- *
- * Jetzt steht je Rolle da, was sie täglich braucht. Fällt ein Eintrag weg,
- * weil sein Modul aus ist, rückt der nächste aus derselben Liste nach.
- */
-const LEISTE: Record<Role, string[]> = {
-  // Der Monteur: Zeit bucht er taeglich, den Plan schaut er morgens, Material
-  // fordert er unterwegs an. Der Schein liegt unter „Mehr" — er entsteht am
-  // Ende eines Einsatzes und ist von dort aus verlinkt.
-  Mitarbeiter: ['/', '/time', '/my-schedule', '/material'],
-  // Das Büro arbeitet Anforderungen ab und schlägt Kunden nach. „Material
-  // anfordern“ stand hier bis zum 24.09.2026 — das ist Monteursarbeit, und die
-  // eigentliche Arbeit samt Zähler lag unter „Mehr“ (Prüflauf L1). Anfordern
-  // bleibt unter „Mehr“ erreichbar.
-  Verwaltung: ['/', '/anforderungen', '/customers', '/time'],
-  // Die Buchhaltung lebt in den Rechnungen — die standen vorher unter „Mehr".
-  Buchhaltung: ['/', '/invoices', '/accounting', '/time'],
-  // Die Projektleitung plant und schaut auf Baustellen.
-  Projektleiter: ['/', '/assignments', '/admin-projects', '/material'],
-  Geschäftsführung: ['/', '/assignments', '/admin-projects', '/invoices'],
-  Administrator: ['/', '/assignments', '/admin-projects', '/invoices'],
-};
-
-/** Die vier Einträge der mobilen Leiste, plus alles Übrige für „Mehr". */
-export function tabBarForRole(
-  role: Role,
-  module?: Record<string, boolean>,
-  zusatz?: Zusatzrechte,
-): { unten: NavItem[]; mehr: NavItem[] } {
-  const sichtbar = navForRole(role, module, zusatz);
-  const wunsch = LEISTE[role] ?? [];
-  const unten = wunsch
-    .map((p) => sichtbar.find((i) => i.path === p))
-    .filter((i): i is NavItem => !!i);
-  // Auffuellen, falls ein Wunscheintrag wegen eines abgeschalteten Moduls
-  // fehlt: eine Leiste mit drei Symbolen und einer Luecke saehe kaputt aus.
-  for (const i of sichtbar) {
-    if (unten.length >= 4) break;
-    if (!unten.includes(i)) unten.push(i);
-  }
-  return { unten, mehr: sichtbar.filter((i) => !unten.includes(i)) };
-}
-
-
-/** Reihenfolge der Navigationsgruppen. */
-export const NAV_GROUPS = ['Start', 'Aufträge', 'Geld', 'Team', 'Material', 'Einstellungen'] as const;
-
 /*
-  DIE GRUPPEN DER LINIE „LOT“ (Protokoll Abschnitt 5): Start; Aufträge; Geld;
-  Team; Material; Einstellungen unten. Vorher gliederte die Leiste nach
-  Abteilungen (Außendienst, Verwaltung, Buchhaltung) — wer im Büro nach den
-  Rechnungen suchte, musste wissen, dass sie „der Buchhaltung“ gehören. Die
-  neuen Gruppen sagen, WORUM es geht. Die Einträge je Rolle sind exakt
-  dieselben wie vorher, nur anders geordnet.
-
-  Innerhalb einer Gruppe steht das Häufige oben: Baustellen und Planung vor
-  Angeboten und Kunden.
+  DIE REIHENFOLGE DER REITER in einem Bereich ist der Weg der Arbeit: aus dem
+  Eingang wird ein Angebot, daraus eine Baustelle, daraus ein Schein.
 */
 const REIHENFOLGE = [
-  // Der Eingang nach Baustellen und Planung, vor Scheinen und Angeboten: daraus werden sie.
-  '/', '/nachrichten', '/admin-projects', '/assignments', '/eingaenge', '/my-schedule', '/my-projects', '/worksheets', '/quotes',
-  // Die Liegenschaften gleich nach den Kunden: dort sucht sie, wer für Hausverwaltungen arbeitet.
-  '/customers', '/liegenschaften', '/wartungen', '/invoices', '/costing', '/time', '/vacations', '/accounting',
-  '/user-mgmt', '/material', '/anforderungen', '/lager', '/settings',
+  '/', '/assignments', '/my-schedule',
+  '/eingaenge', '/quotes', '/admin-projects', '/my-projects', '/worksheets', '/wartungen',
+  '/customers', '/liegenschaften', '/invoices', '/costing',
+  '/accounting', '/time', '/vacations', '/sonderurlaub', '/user-mgmt',
+  '/anforderungen', '/lager', '/material', '/nachrichten', '/settings',
 ];
-const rang = (p: string) => {
-  const i = REIHENFOLGE.indexOf(p);
-  return i < 0 ? REIHENFOLGE.length : i;
-};
 
-/** Gruppen, die in Seitenleiste und Blatt „Mehr“ ohne Überschrift stehen. */
-export const OHNE_UEBERSCHRIFT: ReadonlySet<string> = new Set(['Start', 'Einstellungen']);
+/** Womit ein Bereich aufgeht, wo es nicht sein erster Reiter ist: bei den Aufträgen die laufenden Baustellen. */
+const LANDUNG: Partial<Record<Bereich, string[]>> = { Aufträge: ['/admin-projects', '/my-projects', '/worksheets'] };
 
-/** Sichtbare Navigation, nach Gruppen gebündelt (für übersichtliche Sidebar). */
+/** Ein Punkt der Leiste: ein Bereich mit den Seiten, die diese Rolle darin hat. */
+export interface BereichEintrag {
+  group: Bereich;
+  /** Wie der Bereich für diese Rolle heißt — auch als Ortszeile über dem Seitentitel. */
+  label: string;
+  /** Dasselbe in einem Wort für die schmale Leiste und die Fußinsel. */
+  short: string;
+  /** Womit der Bereich aufgeht. */
+  path: string;
+  /** Seine Seiten in der Reihenfolge der Reiter. */
+  items: NavItem[];
+}
+
+/*
+  EIN BEREICH HEISST, WAS DARIN LIEGT. Wer unter „Team“ nur die eigene Zeit
+  und den eigenen Urlaub hat, sucht „Zeit“; wer unter „Lager“ nur anfordern
+  kann, sucht „Material“. „Mein Konto“ bleibt, wie es heißt (D1-B14).
+*/
+function bereichsName(group: Bereich, items: NavItem[]): { label: string; short: string } {
+  const hat = (...pfade: string[]) => items.some((i) => pfade.includes(i.path));
+  if (group === 'Team' && !hat('/accounting', '/user-mgmt')) return { label: 'Zeit', short: 'Zeit' };
+  if (group === 'Lager' && !hat('/anforderungen', '/lager')) return { label: 'Material', short: 'Material' };
+  if (group === 'Einstellungen') return { label: items[0].label, short: items[0].short };
+  return { label: group, short: group };
+}
+
+/** Die sichtbaren Seiten, nach Bereichen gebündelt — die Seitenleiste und die Reiter. */
 export function navGroupsForRole(
   role: Role,
   module?: Record<string, boolean>,
   zusatz?: Zusatzrechte,
-): { group: string; items: NavItem[] }[] {
+): BereichEintrag[] {
   const visible = navForRole(role, module, zusatz);
-  return NAV_GROUPS.map((group) => ({
-    group,
-    items: visible.filter((i) => i.group === group).sort((a, b) => rang(a.path) - rang(b.path)),
-  })).filter((g) => g.items.length > 0);
+  return NAV_GROUPS.flatMap((group) => {
+    const items = visible.filter((i) => i.group === group)
+      .sort((a, b) => REIHENFOLGE.indexOf(a.path) - REIHENFOLGE.indexOf(b.path));
+    if (!items.length) return [];
+    const path = LANDUNG[group]?.find((p) => items.some((i) => i.path === p)) ?? items[0].path;
+    return [{ group, ...bereichsName(group, items), path, items }];
+  });
+}
+
+/** Ein Reiter unter dem Seitentitel. */
+export interface BereichsReiterEintrag {
+  to: string;
+  label: string;
+  /** Der Menüeintrag dahinter — er trägt die offene Zahl. */
+  item?: NavItem;
+}
+
+/**
+ * Die Reiter eines Bereichs. Es sind seine Seiten — dazu vier Ansichten, die
+ * keine eigenen Menüpunkte sind und bisher hinter einem ⋯ oder in einer
+ * zweiten Reiterzeile standen: die Team-Woche, der Kontoauszug, Katalog und
+ * Inventur des Lagers. Rechte und Adressen sind die der Seiten selbst.
+ *
+ * `einspielen` und `zuordnen` sagen, ob dieses Konto die Ansicht öffnen darf:
+ * sonst stünde bei einer eingetippten Adresse ein Reiter über dem Bestand.
+ */
+export function reiterFuer(
+  bereich: BereichEintrag,
+  role: Role,
+  schalter?: Partial<Record<NonNullable<Unterseite['nurMitSchalter']> | 'einspielen' | 'zuordnen', boolean>>,
+  suche = '',
+): BereichsReiterEintrag[] {
+  const lager = new URLSearchParams(suche).get('reiter');
+  return bereich.items.flatMap((item): BereichsReiterEintrag[] => {
+    const seite = { to: item.path, label: item.reiter ?? item.label, item };
+    if (item.path === '/my-schedule') {
+      const unter = unterseitenFuer(item.path, role, schalter);
+      return unter.length < 2 ? [seite] : unter.map((u) => ({ to: `${item.path}/${u.pfad}`, label: u.label }));
+    }
+    if (item.path === '/invoices' && KONTOAUSZUG_ROLLEN.includes(role)) return [seite, { to: '/invoices/kontoauszug', label: 'Kontoauszug' }];
+    if (item.path === '/lager') {
+      return [
+        seite,
+        { to: '/lager?reiter=katalog', label: 'Katalog' },
+        // F14: Zähllisten je Ort — die Inventur des ganzen Lagers oder Fahrzeugs.
+        { to: '/lager?reiter=inventur', label: 'Inventur' },
+        // Einspielen und Zuordnen erreicht man über das ⋯; solange sie offen sind, stehen sie als Reiter da — sonst wäre keiner markiert (G28).
+        ...(lager === 'import' && schalter?.einspielen ? [{ to: '/lager?reiter=import', label: 'Einspielen' }] : []),
+        ...(lager === 'zuordnen' && schalter?.zuordnen ? [{ to: '/lager?reiter=zuordnen', label: 'Zuordnen' }] : []),
+      ];
+    }
+    return [seite];
+  });
+}
+
+/**
+ * Auf welchem Reiter eine Adresse steht — auf keinem in einer Akte oder einem
+ * Formular: dort gibt es einen Weg zurück, keine Reiter der Listen.
+ * `/assignments/woche` steht auf „Einsatzplanung“, `/customers/k1` auf keinem.
+ */
+export function aktiverReiter(reiter: BereichsReiterEintrag[], pfad: string, suche = ''): BereichsReiterEintrag | undefined {
+  const lager = pfad === '/lager' ? new URLSearchParams(suche).get('reiter') : null;
+  return reiter.find((r) => r.to === (lager ? `${pfad}?reiter=${lager}` : pfad))
+    ?? reiter.find((r) => r.to === pfad)
+    ?? reiter.find((r) => UNTER[r.to]?.some((u) => pfad === `${r.to}/${u.pfad}`));
+}
+
+/**
+ * Die vier Bereiche der Fußinsel am Handy — je Rolle AUSGESUCHT, nicht die
+ * ersten vier der Liste. Fehlt einer, weil sein Modul aus ist, rückt der
+ * nächste Bereich nach. Beim Monteur sind es drei: in der Mitte steht das
+ * Plus für alles, was er unterwegs anlegt (`Schnellwahl`).
+ */
+const LEISTE: Record<Role, Bereich[]> = {
+  Mitarbeiter: ['Heute', 'Planung', 'Team'],
+  // Das Büro arbeitet Anforderungen ab und schlägt Kunden nach (Prüflauf L1).
+  Verwaltung: ['Heute', 'Lager', 'Kunden', 'Team'],
+  Buchhaltung: ['Heute', 'Aufträge', 'Geld', 'Team'],
+  Projektleiter: ['Heute', 'Planung', 'Aufträge', 'Lager'],
+  Geschäftsführung: ['Heute', 'Planung', 'Aufträge', 'Geld'],
+  Administrator: ['Heute', 'Planung', 'Aufträge', 'Geld'],
+};
+
+/** Wer unterwegs anlegt, hat das Plus in der Mitte der Insel. */
+export const SCHNELLWAHL_ROLLEN: Role[] = ['Mitarbeiter'];
+
+/** Die Fußinsel und alles Übrige für „Mehr“. Was in einem Bereich der Insel liegt, ist dort ein Reiter und steht nicht doppelt. */
+export function tabBarForRole(
+  role: Role,
+  module?: Record<string, boolean>,
+  zusatz?: Zusatzrechte,
+): { unten: BereichEintrag[]; mehr: NavItem[] } {
+  const bereiche = navGroupsForRole(role, module, zusatz);
+  const wunsch = LEISTE[role] ?? [];
+  const unten = wunsch.flatMap((g) => bereiche.filter((b) => b.group === g));
+  for (const b of bereiche) {
+    if (unten.length >= wunsch.length) break;
+    // Nachrichten und Einstellungen bleiben unter „Mehr“; sie füllen keine Lücke.
+    if (!unten.includes(b) && b.group !== 'Nachrichten' && b.group !== 'Einstellungen') unten.push(b);
+  }
+  // In der Reihenfolge der Seitenleiste — auch ein nachgerückter Bereich.
+  unten.sort((a, b) => bereiche.indexOf(a) - bereiche.indexOf(b));
+  const rest = bereiche.filter((b) => !unten.includes(b));
+  // Die Nachrichten zuoberst (E78).
+  const zuerst = rest.filter((b) => b.group === 'Nachrichten');
+  return { unten, mehr: [...zuerst, ...rest.filter((b) => b.group !== 'Nachrichten')].flatMap((b) => b.items) };
 }
 
 /**
@@ -581,6 +650,8 @@ export function hinweisWort(art: keyof OffenePosten, anzahl: number): string {
       return eins ? 'fällige Mahnung' : 'fällige Mahnungen';
     case 'nachrichten':
       return eins ? 'ungelesene Nachricht' : 'ungelesene Nachrichten';
+    case 'eingaenge':
+      return eins ? 'offener Eingang' : 'offene Eingänge';
   }
 }
 
@@ -606,7 +677,7 @@ export function hinweisZahl(item: NavItem, posten: OffenePosten | undefined): nu
  * schon hinsieht — und das ist genau der Zustand, den die Abzeichen beenden
  * sollen.
  */
-export function hinweisSumme(items: NavItem[], posten: OffenePosten | undefined): number {
+export function hinweisSumme(items: readonly NavItem[], posten: OffenePosten | undefined): number {
   return items.reduce((s, i) => s + hinweisZahl(i, posten), 0);
 }
 
@@ -629,15 +700,18 @@ export function aktiverMenuepunktFuer(pfad: string): string | null {
 }
 
 /**
- * Die Gruppe des Menüs, zu der ein Pfad gehört — die Ortszeile über dem
- * Seitentitel (Design-Entwurf, Punkt 1: auf jeder Seite dieselbe Ortszeile).
- * Die Startseite hat ihre eigene; dort gibt es keine Gruppe.
+ * Der Bereich, zu dem ein Pfad gehört — die Ortszeile über dem Seitentitel.
+ * Die Startseite hat ihre eigene; dort gibt es keinen.
  */
-export function gruppeVon(pfad: string): string | null {
+export function gruppeVon(pfad: string): Bereich | null {
   if (istEinzelschein(pfad)) return 'Aufträge';
   const treffer = eintragVon(pfad);
-  if (treffer?.ort) return treffer.ort;
-  return treffer && treffer.group !== 'Start' ? treffer.group : null;
+  return treffer && treffer.group !== 'Heute' ? treffer.group : null;
+}
+
+/** In welchem Bereich der Leiste ein Pfad steht — auch die Startseite. */
+export function bereichDesPfads(pfad: string): Bereich | null {
+  return pfad === '/' ? 'Heute' : gruppeVon(pfad);
 }
 
 /** Der Menüeintrag eines Pfads; Akten und Unterseiten zählen zu ihrer Liste (der längste passende Pfad gewinnt). */

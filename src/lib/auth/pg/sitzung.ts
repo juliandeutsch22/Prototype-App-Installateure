@@ -341,10 +341,38 @@ export async function kontoUmstellen(
  * Startseite, ohne je nach einem Passwort gefragt worden zu sein.
  */
 export function beiPasswortRuecksetzung(ruf: () => void): () => void {
-  const { data } = supabaseClient().auth.onAuthStateChange((ereignis) => {
-    if (ereignis === 'PASSWORD_RECOVERY') ruf();
+  const { data } = supabaseClient().auth.onAuthStateChange((ereignis, sitzung) => {
+    const uid = sitzung?.user.id;
+    if (ereignis === 'PASSWORD_RECOVERY') {
+      if (uid) linkMerker((s) => s.setItem(LINK_OFFEN, uid));
+      ruf();
+    } else if (ereignis === 'INITIAL_SESSION' && uid && linkMerker((s) => s.getItem(LINK_OFFEN)) === uid) {
+      ruf();
+    }
   });
   return () => data.subscription.unsubscribe();
+}
+
+/*
+  DIE OFFENE VERGABE ÜBERLEBT EIN NEULADEN (24.12.2026). Das Ereignis kommt nur
+  einmal. Lud die Seite vor der Vergabe neu — von Hand oder weil ein Baustein
+  nach einer Auslieferung fehlte —, war die Person angemeldet, ohne je ein
+  Passwort zu kennen. Gemerkt wird, WER noch vergeben muss, und nur in diesem
+  Tab: eine andere Person fragt danach niemand.
+*/
+const LINK_OFFEN = 'senklot.passwortLink';
+function linkMerker<T>(tun: (s: Storage) => T): T | null {
+  try {
+    return tun(window.sessionStorage);
+  } catch {
+    // Privates Fenster oder voller Speicher: dann gilt es wie früher nur bis zum Neuladen.
+    return null;
+  }
+}
+
+/** Das Passwort ist vergeben — ab jetzt fragt nach dem Neuladen niemand mehr. */
+export function passwortRuecksetzungErledigt(): void {
+  linkMerker((s) => s.removeItem(LINK_OFFEN));
 }
 
 /**

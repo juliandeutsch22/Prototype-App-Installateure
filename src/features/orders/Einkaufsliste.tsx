@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Company, EinkaufPosten, Lagerort, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import {
@@ -26,6 +26,7 @@ import { localDateStr, todayStr } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
 import { postenNeuLaden } from '@/app/offenePosten';
 import Card from '@/components/Card';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
@@ -88,6 +89,9 @@ const heuteAnzeige = () =>
 function zeilenText(z: EinkaufsZeile): string {
   return `${fmtMenge(z.menge)}${z.einheit ? ` ${z.einheit}` : ''} × ${z.bezeichnung}`;
 }
+
+/** Lagerposten tragen oft gar keine Angabe — dann gibt es auch die Zeile nicht. */
+const begleit = (teile: ReactNode[]) => (teile.some(Boolean) ? <Angaben teile={teile} /> : undefined);
 
 export default function Einkaufsliste({
   company,
@@ -325,7 +329,7 @@ export default function Einkaufsliste({
               })
             : null;
           return (
-            <Card key={g.supplierId ?? 'ohne'} title={titel}>
+            <Card key={g.supplierId ?? 'ohne'} title={titel} gliedert>
               {h?.customerNumber && (
                 <p className="mb-2 text-meta text-ink-muted">Kundennummer {h.customerNumber}</p>
               )}
@@ -346,10 +350,9 @@ export default function Einkaufsliste({
                         }
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
+                          begleit([z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
-                            ...(z.stornos ?? [])]
-                            .filter(Boolean).join(' · ') || undefined
+                            ...(z.stornos ?? [])])
                         }
                       >
                         {!g.supplierId && grosshaendler.length > 0 && (
@@ -502,13 +505,13 @@ export default function Einkaufsliste({
                             {o.einheit ? ` ${o.einheit}` : ''} × {o.bezeichnung}
                           </span>
                         }
-                        subtitle={[
+                        subtitle={<Angaben teile={[
                           o.art === 'lager' ? 'fürs Lager' : o.wer,
                           o.art === 'lager' ? o.notiz : o.kommission,
                           o.bestelltAm ? `bestellt ${fmtTag(o.bestelltAm)}` : '',
                           gebrauchtBisText(o.gebrauchtBis),
                           lieferterminText(o.liefertermin),
-                        ].filter(Boolean).join(' · ')}
+                        ]} />}
                       >
                         <Button
                           variant="ghost"
@@ -1049,7 +1052,7 @@ function LagerPostenFormular({
                     >
                       <span className="min-w-0">{m.name}</span>
                       <span className="shrink-0 text-meta text-ink-muted">
-                        {[m.articleNumber, m.unit, gefundenUeberText(m)].filter(Boolean).join(' · ')}
+                        <Angaben teile={[m.articleNumber, m.unit, gefundenUeberText(m)]} />
                       </span>
                     </button>
                   </li>
@@ -1186,10 +1189,10 @@ function GrosshaendlerPflege({
             <ListRow
               key={h.id}
               title={h.name}
-              subtitle={[
+              subtitle={<Angaben teile={[
                 h.customerNumber ? `Kd.-Nr. ${h.customerNumber}` : '',
                 h.bestellEmail || 'keine Bestelladresse',
-              ].filter(Boolean).join(' · ')}
+              ]} />}
             >
               {!h.bestellEmail && <Marke>ohne E-Mail</Marke>}
               <BearbeitenKnopf label={`${h.name} bearbeiten`} onClick={() => oeffnen(h)} />

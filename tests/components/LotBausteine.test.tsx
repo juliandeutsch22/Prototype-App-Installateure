@@ -11,6 +11,7 @@ import { render, screen, within, act, renderHook } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
+import Button from '@/components/Button';
 import Card from '@/components/Card';
 import InfoHint from '@/components/InfoHint';
 import BottomSheet from '@/components/BottomSheet';
@@ -134,7 +135,7 @@ describe('Hilfe zu dieser Seite (Regel 11)', () => {
 });
 
 describe('Seitenkopf (Regel 2)', () => {
-  it('Ortszeile, Titel, ⋯ und Hauptaktion — die Hauptaktion im Daumenbereich', () => {
+  it('Ortszeile, Titel, ⋯ und Hauptaktion — für den schwebenden Kreis bleibt am Seitenende Platz', () => {
     const { container } = render(
       <PageHeader
         ort="Material"
@@ -147,10 +148,50 @@ describe('Seitenkopf (Regel 2)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Lager' })).toBeInTheDocument();
     expect(screen.getByText('Material').className).toBe('seitenkopf-ort');
     expect(screen.getByRole('button', { name: 'Wareneingang' }).parentElement!.className).toBe('daumen');
-    // Am Seitenende hält `.inhalt:has(.daumen)` Platz frei, damit die Leiste nichts verdeckt.
+    // Am Seitenende hält `.inhalt` Platz frei, damit der Kreis nichts verdeckt; eine Aktion mit Wort schwebt nie.
     const css = readFileSync('src/styles/lot.css', 'utf8');
-    expect(css).toMatch(/\.inhalt:has\(\.daumen\) \{ padding-bottom: 5\.5rem; \}/);
+    expect(css).toMatch(/\.inhalt:has\(\.daumen\[data-symbol\]\) \{ padding-bottom: 5\.5rem; \}/);
     expect(container.querySelector('.daumen')).not.toBeNull();
+  });
+
+  /*
+    V11 (24.12.2026): am Handy lag die Hauptaktion über den Zeilen. Neues ist
+    jetzt ein Plus im Kopf, eine Aktion mit Wort steht unter dem Titel —
+    dieselbe Schaltfläche, derselbe Name. Gegenprobe: ohne die Weiche im
+    `PageHeader` stehen beide in der Titelzeile (rot).
+  */
+  describe('am Handy', () => {
+    const breite = (handy: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: !handy && q.includes('min-width'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('„Neue Rechnung“ ist ein Plus in der Titelzeile und heißt weiter so', () => {
+      breite(true);
+      const { container } = render(<PageHeader title="Rechnungen" action={<Button>Neue Rechnung</Button>} />);
+      const daumen = container.querySelector('.seitenkopf-rechts .daumen[data-symbol]');
+      expect(within(daumen as HTMLElement).getByRole('button', { name: 'Neue Rechnung' })).toBeInTheDocument();
+      expect(container.querySelector('.seitenkopf-aktion')).toBeNull();
+    });
+
+    it('„Wareneingang“ hat kein Zeichen: das Wort steht unter dem Titel, nicht in der Titelzeile', () => {
+      breite(true);
+      const { container } = render(<PageHeader title="Lager" action={<Button>Wareneingang</Button>} />);
+      expect(within(container.querySelector('.seitenkopf-aktion') as HTMLElement).getByRole('button', { name: 'Wareneingang' })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Wareneingang' })).toHaveLength(1);
+      expect(container.querySelector('.seitenkopf-rechts .daumen')).toBeNull();
+    });
+
+    it('in einer Akte steht auch Neues mit seinem Wort unter dem Titel', () => {
+      breite(true);
+      const { container } = render(<PageHeader title="Hauptstraße" zurueck={{ to: '/admin-projects', text: 'Baustellen' }} action={<Button>Neue Rechnung</Button>} />, { wrapper: MemoryRouter });
+      expect(within(container.querySelector('.seitenkopf-aktion') as HTMLElement).getByRole('button', { name: 'Neue Rechnung' })).toBeInTheDocument();
+    });
+
+    it('gleich geblieben: am Schreibtisch steht jede Aktion mit Wort in der Titelzeile', () => {
+      breite(false);
+      const { container } = render(<PageHeader title="Lager" action={<Button>Wareneingang</Button>} />);
+      expect(container.querySelector('.seitenkopf-rechts .daumen')).not.toBeNull();
+      expect(container.querySelector('.seitenkopf-aktion')).toBeNull();
+    });
   });
 
   it('Gegenprobe: ohne Hauptaktion keine Leiste', () => {

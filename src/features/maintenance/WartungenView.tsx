@@ -64,6 +64,7 @@ import {
   Pflichthinweis,
 } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
+import Angaben from '@/components/Angaben';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import { datumAT } from '@/lib/datum';
@@ -760,13 +761,17 @@ export default function WartungenView() {
         }
         subtitle={
           <>
-            {w.anlage}
-            {w.address ? ` · ${w.address}` : ''} · alle {w.intervallMonate} Monate · Termin{' '}
-            {fmtDatum(w.faelligAm)}
-            {w.zuletztAm ? ` · zuletzt ${fmtDatum(w.zuletztAm)}` : ' · noch nie gewartet'}
-            {w.hinweis ? ` · ${w.hinweis}` : ''}
-            {anlagendaten(w) ? ` · ${anlagendaten(w)}` : ''}
-            {w.preis != null ? ` · ${euro(w.preis)} je Wartung` : ''}
+            {/* Je Zeile zwei Angaben, die zusammengehören: was und wo, wann, was dabei zu wissen ist (V11). */}
+            <Angaben teile={[
+              w.anlage,
+              w.address,
+              `Termin ${fmtDatum(w.faelligAm)}`,
+              `alle ${w.intervallMonate} Monate`,
+              w.zuletztAm ? `zuletzt ${fmtDatum(w.zuletztAm)}` : 'noch nie gewartet',
+              w.hinweis,
+              anlagendaten(w),
+              w.preis != null ? `${euro(w.preis)} je Wartung` : null,
+            ]} />
             {/*
               WAS SCHON EINGEPLANT IST, SAGT ES. Ohne diese Zeile hiess
               „fällig" zweierlei — „noch nichts passiert" und „steht längst im
@@ -972,6 +977,7 @@ export default function WartungenView() {
               {darfAendern && (
                 /* U4: „Erledigt“ ist der nächste Schritt, „Bearbeiten“ daneben, das Seltene im ⋯. */
                 <Fensteraktionen
+                  fest
                   about={`Wartung ${w.anlage}`}
                   haupt={<Button onClick={() => { setEinzelheitenId(null); erledigtFragen(w); }}>Erledigt</Button>}
                   zweit={<Button variant="secondary" onClick={() => { setEinzelheitenId(null); formOeffnen(w); }}>Bearbeiten</Button>}
@@ -1137,6 +1143,7 @@ export default function WartungenView() {
           <Pflichthinweis />
           {/* U4: Unumkehrbares („Löschen“) im ⋯, nie neben „Speichern“. */}
           <Fensteraktionen
+            fest
             about="Wartung"
             haupt={<Button type="submit" disabled={speichert}>{speichert ? 'Speichert …' : 'Speichern'}</Button>}
             zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}

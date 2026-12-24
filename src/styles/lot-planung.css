@@ -31,7 +31,7 @@
   }
   .planung-titel { font-size: 1.0625rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .planung-kw { font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .planung-wahl { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .planung-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
   /*
     „TAG“ WIE WOCHE UND MONAT (Testbericht Runde 5, G9): volle Breite, und
     der Umschalter steht ab dem Tablet in allen drei Ansichten ganz rechts.
@@ -45,10 +45,12 @@
     AM HANDY ÜBER DIE VOLLE BREITE (Auftrag 25.10.2026): „Woche · Monat ·
     Tag“ stand als halbe Leiste unter dem Zeitraum und sah abgeschnitten
     aus. Ganz breit ist jeder Reiter ein Drittel — gut zu treffen.
+    Er steht über dem Zeitraum (V11): in „Tag“ gibt es darüber keinen, und
+    die Leiste sprang beim Wechsel unter dem Finger weg.
   */
   @media (max-width: 759px) {
-    .planung-wahl { width: 100%; }
-    .planung-wahl > .segment { flex: 1; }
+    .planung-wahl { order: -1; width: 100%; }
+    .planung-zeit { flex: 1; }
   }
 
   /*
@@ -68,12 +70,8 @@
     Namensspalte (E76, 10.11.2026): er klebt mit eigener Fläche über ihr, in
     jeder Gruppenzeile fehlte sie sonst um seine Höhe.
   */
-  /*
-    V10 (13.11.2026): die Einstufung in normaler Schreibweise — Versalien mit
-    Sperrung und Gewicht sind für gewöhnliche Beschriftungen nicht mehr
-    vorgesehen (style.md, Typografie). Achse, Zahl und Winkel bleiben.
-  */
-  .planung-gruppe { position: sticky; left: 0; z-index: 1; display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.5rem 0.75rem 0.5rem 0.625rem; background: var(--surface); border: 0; box-shadow: inset 1px 0 0 var(--border-strong); font-size: var(--groesse-begleit); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--text); text-align: left; cursor: pointer; }
+  /* V11: die Einstufung in Versalien wie jeder Abschnittskopf (`.abschnitt h3`). */
+  .planung-gruppe { position: sticky; left: 0; z-index: 1; display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.5rem 0.75rem 0.5rem 0.625rem; background: var(--surface); border: 0; box-shadow: inset 1px 0 0 var(--border-strong); font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); text-align: left; cursor: pointer; }
   .planung-gruppe:hover .gruppe-name, .mo-gruppe:hover .gruppe-name { color: var(--accent-deep); }
   .gruppe-name { flex: none; }
   .gruppe-winkel { flex: none; width: 0.75rem; font-size: var(--groesse-klein); letter-spacing: 0; color: var(--text-muted); }
@@ -123,6 +121,20 @@
     zwischen zwei Rasterlinien.
   */
   @media (min-width: 760px) { .wp-huelle { display: block; overflow: auto; max-height: 74vh; border-top: 1px solid var(--border); } }
+  /*
+    EINRASTEN AUF DER SPALTENKANTE (V11): wer seitlich rollt, bleibt auf
+    einem ganzen Tag stehen. Beim Ziehen eines Einsatzes nicht — dort rollt
+    der Rand das Raster in kleinen Schritten.
+  */
+  .wp-huelle, .mo-huelle { scroll-snap-type: x proximity; }
+  .wp-huelle { scroll-padding-left: 8.25rem; }
+  .mo-huelle { scroll-padding-left: 7.5rem; }
+  .wp-huelle thead th:not(.wp-ecke), .mo-ecke ~ button { scroll-snap-align: start none; }
+  html[data-zieht] .wp-huelle, html[data-zieht] .mo-huelle { scroll-snap-type: none; }
+  @media (min-width: 1200px) {
+    .wp-huelle { scroll-padding-left: 12.5rem; }
+    .mo-huelle { scroll-padding-left: 11.875rem; }
+  }
 
   /*
     DAS RASTER: festes Tabellenlayout, die Spalten aus `<colgroup>`. Die
@@ -205,7 +217,7 @@
   */
   .spalten-lot { position: absolute; right: 0.5rem; top: 0; z-index: 1; width: 7px; height: 1.375rem; pointer-events: none; }
   .spalten-lot::before { content: ''; position: absolute; left: 3px; top: 0; width: 1px; height: 0.75rem; background: var(--accent-deep); }
-  .spalten-lot::after { content: ''; position: absolute; left: 0; top: 0.75rem; width: 7px; height: 10px; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .spalten-lot::after { content: ''; position: absolute; left: 0; top: 0.75rem; width: 7px; height: 11px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   :is(.wp-kopf-heute, .wp-kopf-schmal-heute, .mo-kopf-heute) .spalten-lot::before, :is(.wp-kopf-heute, .wp-kopf-schmal-heute, .mo-kopf-heute) .spalten-lot::after { background: var(--auf-dunkel-leise); }
   .wp-kopf-knopf { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; width: 100%; min-height: 4.5rem; padding: 0.5rem 0.625rem; background: none; border: 0; text-align: left; color: var(--text); cursor: pointer; }
   .wp-kopf-knopf-schmal { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; width: 100%; min-height: 4.5rem; padding: 0.5rem 0.125rem; background: none; border: 0; text-align: center; color: var(--text); cursor: pointer; }
@@ -377,7 +389,7 @@
   /* Das Lot über einem Tag (Tagesleiste, Kalender): Faden von der Oberkante, Senkblei darunter. */
   .tag-lot { position: absolute; top: 0; left: 50%; width: 6px; height: 0.6875rem; margin-left: -3px; pointer-events: none; }
   .tag-lot::before { content: ''; position: absolute; left: 2.5px; top: 0; width: 1px; height: 0.25rem; background: var(--accent-deep); }
-  .tag-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 0.4375rem; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .tag-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 9px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   .tagwahl-punkt { width: 6px; height: 6px; border-radius: 999px; background: var(--petrol); }
   .tagwahl-punkt-achtung { width: 6px; height: 6px; border-radius: 999px; background: var(--warning); }
   .tagwahl-ohne { width: 6px; height: 6px; }
@@ -394,8 +406,17 @@
   /* Oben und unten gleich: rechts steht seit 09.11.2026 ein Zweitknopf („Termin anlegen“), kein Text mehr. */
   /* Zwei Zellen hoch (E76): Platz für den Plus-Kreis ohne eigenes Polster. */
   .tl-gruppe { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; padding: 0 1rem; border-bottom: 1px solid var(--border); font-size: var(--groesse-begleit); font-weight: var(--gewicht-titel); color: var(--text-muted); }
+  /*
+    DAS PLUS NUR ALS KONTUR (V11): gefüllt ist auf dieser Seite schon
+    „Einsatz planen“, ein Termin ist der zweite Weg. Der Kreis liegt innen
+    im 48-px-Knopf, die Tastfläche bleibt.
+  */
+  .tl-gruppe > .symbol-rund { position: relative; background-color: transparent; color: var(--accent-deep); }
+  .tl-gruppe > .symbol-rund::after { content: ''; position: absolute; inset: 4px; border: 1px solid var(--border-strong); border-radius: 999px; }
+  .tl-gruppe > .symbol-rund:hover:not(:disabled) { background-color: var(--surface-2); }
+  .tl-gruppe > .symbol-rund:active:not(:disabled) { background-color: var(--auswahl); }
   /* Die Einstufung als Achse (Planlinie, B5): Zahl im Achskreis, Name in Versalien, Achslinie bis zum Rand. */
-  .tl-achse { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.75rem 1rem 0.25rem; font-size: var(--groesse-begleit); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--text); }
+  .tl-achse { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.75rem 1rem 0.25rem; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
   .tl-termin { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3rem; padding: 0.5rem 1rem; background: var(--surface); border: 0; border-bottom: 1px solid var(--border); text-align: left; cursor: pointer; }
   .tl-termin-text { display: flex; flex-direction: column; min-width: 0; }
   .tl-termin-titel { font-weight: var(--gewicht-titel); color: var(--ink-deep); }

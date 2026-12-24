@@ -88,7 +88,7 @@ describe('Lager: knapp ohne Mindestmenge', () => {
       </MemoryRouter>,
     );
     await userEvent.type(screen.getByLabelText('Einstellung suchen'), 'knapp ohne Mindestmenge');
-    expect(await screen.findByText('Treffer (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Treffer (1)' })).toBeInTheDocument();
     expect(screen.getByText('Sätze und Kosten')).toBeInTheDocument();
   });
 });

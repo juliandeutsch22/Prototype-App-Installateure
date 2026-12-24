@@ -270,7 +270,6 @@ describe('Einsatzplanung — Seite (Runde 4, Auftrag 4.1)', () => {
   it('heißt „Einsatzplanung“, mit Umschalter „Woche | Monat | Tag“ statt der Reiter', async () => {
     zeige();
     expect(await screen.findByRole('heading', { level: 1, name: 'Einsatzplanung' })).toBeInTheDocument();
-    expect(screen.getByText('Wer ist wann auf welcher Baustelle?')).toBeInTheDocument();
     // Gegenprobe: der alte Titel steht nicht mehr da.
     expect(screen.queryByRole('heading', { name: 'Wochenplan' })).toBeNull();
     const wahl = within(screen.getByRole('group', { name: 'Zeitraum' }));
@@ -290,6 +289,8 @@ describe('Einsatzplanung — Seite (Runde 4, Auftrag 4.1)', () => {
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: 'Hilfe zu dieser Seite' }));
     expect(await screen.findByText(/Kopf eines Tages öffnet das Seitenfenster\s+„Tag“/)).toBeInTheDocument();
+    // Seit V11 steht auch die Beschreibung der Seite hier statt unter dem Titel.
+    expect(screen.getByText('Wer ist wann auf welcher Baustelle?')).toBeInTheDocument();
     expect(screen.getByText(/zeigt Einsätze, nicht gebuchte Zeiten/)).toBeInTheDocument();
   });
 });
@@ -1139,15 +1140,18 @@ describe('Der ganze Plan im eigenen Kalender (Plan 10.4, PR B)', () => {
   DER KOPF DER PLANUNG (Linie „Lot“, E2): groß „Diese Woche“, klein die KW.
 */
 describe('Planung — Kopf', () => {
-  it('nennt die Woche beim Namen und die Kalenderwoche darunter', async () => {
+  it('nennt die Woche beim Namen und die Kalenderwoche als Ortszeile — nur einmal', async () => {
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     expect(screen.getByRole('heading', { name: 'Diese Woche' })).toBeInTheDocument();
-    expect(screen.getByText('KW 36 · 31.08. – 06.09.')).toBeInTheDocument();
+    const ort = () => document.querySelector('.seitenkopf-ort')!.textContent!.replace(/\u00a0/g, ' ');
+    expect(ort()).toBe('KW 36 · 31. August bis 6. September');
+    expect(document.querySelector('.planung-kw')).toBeNull();
     // Auf der laufenden Woche gibt es nichts zurückzuspringen.
     expect(screen.queryByRole('button', { name: 'Zurück zu dieser Woche' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Woche vor' }));
     expect(screen.getByRole('heading', { name: 'Nächste Woche' })).toBeInTheDocument();
+    expect(ort()).toMatch(/^KW 37 /);
     // Zurück zu heute ist der kleine Petrol-Kreis mit dem Kalender (E74), kein Wort.
     const heute = screen.getByRole('button', { name: 'Zurück zu dieser Woche' });
     expect(heute).toHaveClass('symbol-rund', 'planung-heute');
@@ -1652,8 +1656,22 @@ describe('Einsatzplanung am Handy (25.10.2026)', () => {
   });
 
   it('„Woche · Monat · Tag“ am Handy über die volle Breite, ab dem Tablet rechts', () => {
-    expect(css).toMatch(/@media \(max-width: 759px\) \{\s*\.planung-wahl \{ width: 100%; \}\s*\.planung-wahl > \.segment \{ flex: 1; \}/);
+    expect(css).toMatch(/@media \(max-width: 759px\) \{\s*\.planung-wahl \{ order: -1; width: 100%; \}\s*\.planung-zeit \{ flex: 1; \}/);
     expect(css).toMatch(/@media \(min-width: 760px\) \{ \.planung-wahl \{ margin-left: auto; \} \}/);
+  });
+
+  // Gegenprobe: die Zeitspanne trug daneben eine zweite Gestalt (randvoll, Trennstriche, 2 px höher).
+  it('Sicht und Zeitspanne sind dasselbe Segment, jedes mit eigenem Rahmen (V11)', () => {
+    expect(css).not.toMatch(/\.planung-zeit > \.segment/);
+    const grund = readFileSync('src/index.css', 'utf8');
+    expect(grund).toMatch(/\n {2}\.segment \{[^}]*outline: 1px solid var\(--border-strong\)/);
+    const kopf = readFileSync('src/features/assignments/PlanungsKopf.tsx', 'utf8');
+    expect(kopf).toMatch(/className="planung-zeit">\s*<Segmente\s*name="Zeitraum"/);
+  });
+
+  it('das Plus für den Termin ist am Handy nur Kontur, solange „Einsatz planen“ gefüllt ist (V11)', () => {
+    expect(regel('.tl-gruppe > .symbol-rund')).toMatch(/background-color: transparent/);
+    expect(regel('.tl-gruppe > .symbol-rund::after')).toMatch(/border: 1px solid var\(--border-strong\)/);
   });
 });
 

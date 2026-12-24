@@ -220,12 +220,12 @@ describe('Meine Anforderungen beim Laden', () => {
     try {
       zeige();
       await baustelleFeld();
-      expect(screen.queryByText(/Meine Anforderungen \(/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Meine Anforderungen \(/ })).not.toBeInTheDocument();
       expect(screen.queryByText('Nicht im Katalog?')).not.toBeInTheDocument();
       // Auch kein Platzhalter darunter: den schöbe der eintreffende Katalog ebenso weg.
       expect(within(screen.getByRole('region', { name: 'Meine Anforderungen' })).queryByRole('status')).toBeNull();
       await act(async () => katalogSenden());
-      expect(await screen.findByText(/Meine Anforderungen \(\d+\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Meine Anforderungen \(\d+\)/ })).toBeInTheDocument();
       expect(screen.getByText('Nicht im Katalog?')).toBeInTheDocument();
     } finally {
       katalogHalten = false;
@@ -238,11 +238,11 @@ describe('Meine Anforderungen beim Laden', () => {
       zeige();
       await baustelleFeld();
       expect(screen.queryByText('Keine offenen Anforderungen.')).not.toBeInTheDocument();
-      expect(screen.queryByText(/Meine Anforderungen \(0\)/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Meine Anforderungen \(0\)/ })).not.toBeInTheDocument();
       // Der Katalog steht schon — dann zeigt ein Platzhalter, dass hier noch etwas kommt.
       await waitFor(() => expect(within(screen.getByRole('region', { name: 'Meine Anforderungen' })).getByRole('status')).toBeInTheDocument());
       await act(async () => eigeneSenden());
-      expect(await screen.findByText(/Meine Anforderungen \(\d+\)/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Meine Anforderungen \(\d+\)/ })).toBeInTheDocument();
     } finally {
       eigeneHalten = false;
     }
@@ -1698,7 +1698,7 @@ describe('Zuletzt angefordert (C5, E89)', () => {
   it('Gegenprobe: nur frei getippte Anforderungen — kein Block', async () => {
     eigene = [eigen({ materialId: null, materialName: 'Eckventil' })];
     zeige();
-    await screen.findByText(/Meine Anforderungen \(\d+\)/);
+    await screen.findByRole('heading', { name: /Meine Anforderungen \(\d+\)/ });
     keinBlock();
   });
 

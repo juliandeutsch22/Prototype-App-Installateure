@@ -76,7 +76,7 @@ describe('Ein Pfeil je Verweis (Runde 6, G9)', () => {
   it('der Verweis unter einer Startkarte ist nur sein Wort — das „›“ setzt die Klasse', () => {
     render(
       <MemoryRouter>
-        <StartKarte titel="Die Mannschaft heute" verweisUnten verweis={{ to: '/assignments', text: 'Einsatzplanung' }}>
+        <StartKarte titel="Wer ist wo" verweisUnten verweis={{ to: '/assignments', text: 'Einsatzplanung' }}>
           <ul />
         </StartKarte>
       </MemoryRouter>,

@@ -31,7 +31,7 @@ describe('Die Beteiligungen eines Kunden', () => {
   it('Liegenschaft, Top, Rolle und Zeitraum — mit Weg in die Akte der Liegenschaft', async () => {
     render(<MemoryRouter><KundenLiegenschaften companyId="perl" customerId="k1" /></MemoryRouter>);
     expect(await screen.findByRole('link', { name: 'WHA Hauptstraße 12' })).toHaveAttribute('href', '/liegenschaften/l1');
-    expect(screen.getByRole('link', { name: 'Reihenhaus Au · Top 5' })).toHaveAttribute('href', '/liegenschaften/l2');
+    expect(screen.getByRole('link', { name: /^Reihenhaus Au\s· Top 5$/ })).toHaveAttribute('href', '/liegenschaften/l2');
     expect(screen.getByText('Hausverwaltung')).toBeInTheDocument();
     expect(screen.getByText('Eigentümer · seit 01.03.2026')).toBeInTheDocument();
     // Die Tops nur der Liegenschaft, an deren Top er beteiligt ist.

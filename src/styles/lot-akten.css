@@ -8,7 +8,22 @@
   .akten-kopf .seitenkopf-zeile { flex-wrap: nowrap; gap: 1.5rem; }
   .akten-kopf h1 { overflow-wrap: anywhere; }
   .akten-kopf .seitenkopf-rechts { flex-wrap: nowrap; }
-  .akten-kopf .daumen { order: -1; }
+  /*
+    DER NAME BEKOMMT DIE GANZE BREITE (V11). Hilfe, ⋯ und Knöpfe standen neben
+    dem Titel und nahmen am Handy und Tablet bis zur Hälfte weg — „Wohnungs-
+    eigentümergemeinschaft Hauptstraße 112–118“ brach in vier Zeilen, daneben
+    war alles leer. Unter 1.200 px stehen sie in der Zeile des Rückwegs.
+  */
+  @media (max-width: 1199px) {
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; }
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) > .seitenkopf-zeile { display: contents; }
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; }
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) .seitenkopf-rechts { grid-area: 1 / 2; }
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) .plankopf-titel { grid-area: 2 / 1 / auto / -1; }
+    .seitenkopf[data-akte]:not(.gespraech-kopf *) > :is(.seitenkopf-meta, .seitenkopf-aktion) { grid-column: 1 / -1; }
+  }
+  /* Am Handy bleibt die Zeile des Rückwegs eine Zelle hoch; die Tastflächen ragen darüber hinaus. */
+  @media (max-width: 759px) { .seitenkopf[data-akte]:not(.gespraech-kopf *) .seitenkopf-rechts { margin-block: -0.75rem; } }
   /*
     DER KOPF DER AKTE SCHREIBT IN DIE ZELLEN DES RASTERS wie jeder Seitenkopf
     (E33; Paket 9, V-15): die Zeile unter dem Titel 24 px ohne Polster

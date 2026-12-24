@@ -17,25 +17,33 @@ const oeffnen = async (page: Page, breite: number, hoehe: number, rolle: string,
 };
 
 test.describe('Seitenleiste (D1-A19, D1-B13)', () => {
-  test('bei 1.440 × 900 stehen Betrieb, Suche, Abmelden, Problem melden, Darstellung und Rechtstexte im Bild — in jeder Rolle', async ({ page }) => {
+  test('bei 1.440 × 900 stehen Betrieb, Suche, alle Bereiche und die Person im Bild, im Profil der Rest — in jeder Rolle', async ({ page }) => {
     for (const rolle of ROLLEN) {
       await oeffnen(page, 1440, 900, rolle);
       const leiste = page.locator('aside.navi');
       for (const ziel of [
         leiste.getByText('Perl Installationen'),
         leiste.getByRole('button', { name: 'Suchen' }),
-        leiste.getByRole('button', { name: 'Problem melden', exact: true }),
-        leiste.getByRole('switch', { name: 'Dunkle Darstellung' }),
-        leiste.getByText('Dunkle Darstellung', { exact: true }),
-        leiste.getByRole('button', { name: 'Abmelden', exact: true }),
-        leiste.getByRole('link', { name: 'Impressum' }),
+        leiste.getByRole('link', { name: /^(Einstellungen|Mein Konto)$/ }),
+        leiste.getByRole('button', { name: /Profil öffnen/ }),
       ]) await expect(ziel, rolle).toBeInViewport({ ratio: 1 });
+      // V11: keine Rolle muss am Schreibtisch in der Leiste rollen, um einen Bereich zu finden.
+      expect(await page.locator('.navi-rollt').evaluate((n) => n.scrollHeight - n.clientHeight), rolle).toBeLessThanOrEqual(0);
       expect(await leiste.evaluate((n) => n.scrollHeight - n.clientHeight), rolle).toBe(0);
+      await leiste.getByRole('button', { name: /Profil öffnen/ }).click();
+      const profil = page.getByRole('dialog', { name: 'Profil' });
+      for (const ziel of [
+        profil.getByRole('button', { name: 'Problem melden', exact: true }),
+        profil.getByRole('switch', { name: 'Dunkle Darstellung' }),
+        profil.getByRole('button', { name: 'Abmelden', exact: true }),
+        profil.getByRole('link', { name: 'Impressum' }),
+      ]) await expect(ziel, rolle).toBeInViewport({ ratio: 1 });
     }
   });
 
   test('die Navigation rollt in sich, das Lot rollt mit, und wo es weitergeht, läuft die Kante aus', async ({ page }) => {
-    await oeffnen(page, 1440, 900, 'Administrator');
+    // Bei 900 px passen seit V11 alle Bereiche; in einem niedrigen Fenster rollt die Navigation weiter.
+    await oeffnen(page, 1440, 520, 'Administrator');
     const rollt = page.locator('.navi-rollt');
     await expect(rollt).toHaveAttribute('data-mehr-unten', '');
     await expect(rollt).not.toHaveAttribute('data-mehr-oben', '');
@@ -52,30 +60,34 @@ test.describe('Seitenleiste (D1-A19, D1-B13)', () => {
   });
 
   test('wer unten in der Liste ankommt, sieht den aktiven Punkt; ein Klick auf einen sichtbaren verschiebt nichts', async ({ page }) => {
-    await oeffnen(page, 1440, 900, 'Administrator', '/lager');
+    await oeffnen(page, 1440, 520, 'Administrator', '/lager');
     await expect(page.locator('aside .navi-punkt-aktiv')).toBeInViewport({ ratio: 1 });
     await oeffnen(page, 1440, 900, 'Administrator');
     const stand = () => page.locator('.navi-rollt').evaluate((n) => n.scrollTop);
-    await page.locator('aside').getByRole('link', { name: 'Baustellen', exact: true }).click();
-    await expect(page.locator('aside .navi-punkt-aktiv')).toHaveText(/Baustellen/);
+    await page.locator('aside').getByRole('link', { name: /^Aufträge/ }).click();
+    await expect(page.locator('aside .navi-punkt-aktiv')).toHaveText(/Aufträge/);
     expect(await stand()).toBe(0);
   });
 
   test('ein Klick auf das Wort schaltet mit', async ({ page }) => {
     await oeffnen(page, 1440, 900, 'Mitarbeiter');
-    const schalter = page.locator('aside').getByRole('switch', { name: 'Dunkle Darstellung' });
+    await page.locator('aside').getByRole('button', { name: /Profil öffnen/ }).click();
+    const profil = page.getByRole('dialog', { name: 'Profil' });
+    const schalter = profil.getByRole('switch', { name: 'Dunkle Darstellung' });
     await expect(schalter).not.toBeChecked();
-    await page.locator('aside').getByText('Dunkle Darstellung', { exact: true }).click();
+    await profil.getByText('Dunkle Darstellung', { exact: true }).click();
     await expect(schalter).toBeChecked();
-    // Eine Zeile wie „Abmelden“ darunter, nicht zwei.
-    expect(await page.locator('.navi-schalter').evaluate((n) => Math.round(n.getBoundingClientRect().height))).toBe(44);
   });
 
   test('bleibt gleich: auf einem sehr niedrigen Fenster bleibt alles erreichbar, die ganze Leiste rollt', async ({ page }) => {
     await oeffnen(page, 1440, 480, 'Administrator');
-    const abmelden = page.locator('aside').getByRole('button', { name: 'Abmelden', exact: true });
-    await abmelden.scrollIntoViewIfNeeded();
-    await expect(abmelden).toBeInViewport({ ratio: 1 });
+    for (const ziel of [
+      page.locator('aside').getByRole('link', { name: 'Einstellungen', exact: true }),
+      page.locator('aside').getByRole('button', { name: /Profil öffnen/ }),
+    ]) {
+      await ziel.scrollIntoViewIfNeeded();
+      await expect(ziel).toBeInViewport({ ratio: 1 });
+    }
   });
 });
 

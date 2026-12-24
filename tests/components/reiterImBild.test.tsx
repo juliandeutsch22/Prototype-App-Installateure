@@ -116,4 +116,38 @@ describe('useReiterImBild', () => {
       if (vorher) Object.defineProperty(document, 'fonts', vorher); else delete (document as { fonts?: unknown }).fonts;
     }
   });
+
+  // Gegenprobe: ohne den Beobachter blieb „Inventur“ halb hinter dem Rand, sobald die Zahl an „Anforderungen“ da war.
+  it('holt den gewählten Reiter wieder herein, wenn eine Zahl ihn hinausschiebt — außer jemand hat selbst gerollt', () => {
+    let melden = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(f: () => void) { melden = f; }
+      observe() {}
+      disconnect() {}
+    });
+    let zahl = 0;
+    const proto = HTMLElement.prototype;
+    const echt = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.getAttribute('role') !== 'tab') return { left: 0, right: 300, width: 300 } as DOMRect;
+      const i = Array.from(this.parentElement!.children).indexOf(this);
+      const links = i * 150 + (i > 0 ? zahl : 0) - this.parentElement!.scrollLeft;
+      return { left: links, right: links + 150 } as DOMRect;
+    };
+    try {
+      render(<Leiste start="Lager" />);
+      const el = screen.getByTestId('leiste');
+      const vorher = el.scrollLeft;
+      zahl = 30;
+      melden();
+      expect(el.scrollLeft).toBe(vorher + 30);
+      el.dispatchEvent(new Event('pointerdown'));
+      zahl = 60;
+      melden();
+      expect(el.scrollLeft).toBe(vorher + 30);
+    } finally {
+      proto.getBoundingClientRect = echt;
+      vi.unstubAllGlobals();
+    }
+  });
 });

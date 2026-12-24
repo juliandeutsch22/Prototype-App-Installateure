@@ -70,6 +70,10 @@ export function beiPasswortRuecksetzung(ruf: () => void): () => void {
   return pg.beiPasswortRuecksetzung(ruf);
 }
 
+export function passwortRuecksetzungErledigt(): void {
+  pg.passwortRuecksetzungErledigt();
+}
+
 export function istPlattformAdmin(): Promise<boolean> {
   return pg.istPlattformAdmin();
 }

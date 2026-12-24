@@ -52,7 +52,7 @@ describe('Die Liste', () => {
       .mockResolvedValueOnce({ gesamt: 21, zeilen: Array.from({ length: 20 }, (_, i) => offen(i)) })
       .mockResolvedValueOnce({ gesamt: 21, zeilen: [offen(20)] });
     zeige();
-    expect(await screen.findByText('Offene Lieferantenartikel (21)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Offene Lieferantenartikel (21)' })).toBeInTheDocument();
     expect(liste).toHaveBeenCalledWith('', 0, 20);
     await userEvent.click(screen.getByRole('button', { name: 'und 1 weitere anzeigen' }));
     expect(await screen.findByText('Rohr 20')).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe('Zuordnen', () => {
     expect(within(fenster).getByText(/gleiche Nummer/)).toBeInTheDocument();
     await userEvent.click(within(fenster).getByRole('button', { name: 'Zuordnen' }));
     await waitFor(() => expect(zuordnen).toHaveBeenCalledWith('la1', 'm1'));
-    expect(await screen.findByText('Offene Lieferantenartikel (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Offene Lieferantenartikel (1)' })).toBeInTheDocument();
     expect(screen.queryByText('Rohr 1')).toBeNull();
   });
 

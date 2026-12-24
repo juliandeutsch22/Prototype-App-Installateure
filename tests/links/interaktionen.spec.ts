@@ -358,7 +358,7 @@ test('Ein Zustand im Rahmen einer bündigen Karte steht auf der Flucht des Titel
     await expect(page.locator('.inhalt .karte-buendig').first()).toBeVisible();
     const abstaende = await page.evaluate(() => {
       const koerper = document.querySelector<HTMLElement>('.inhalt .karte-buendig')!;
-      const titel = koerper.parentElement!.querySelector<HTMLElement>('.titel-karte')!;
+      const titel = koerper.parentElement!.querySelector<HTMLElement>('.karte-achse, .titel-karte')!;
       const proben = [
         ['px-4 pb-4', 'hinweiszeile', 'Probe Fehler'],
         ['p-4', 'leer-satz', 'Probe leer'],
@@ -381,11 +381,12 @@ test('Ein Zustand im Rahmen einer bündigen Karte steht auf der Flucht des Titel
   E98 (18.11.2026): „Nicht verrechnet und Mahnlauf … nehmen extrem viel
   Platz weg. Auf dem Desktop könnten sie nebeneinander stehen.“ Zugeklappt
   je eine Kopf- und eine Summenzeile; am Schreibtisch nebeneinander, gleich
-  hoch und auf derselben Linie, ab dem Tablet abwärts untereinander. Eine
-  aufgeklappte zieht die andere nicht mit.
+  hoch und auf derselben Linie, am Tablet untereinander. Am Handy sind es
+  seit V11 (24.12.2026) zwei Felder nebeneinander. Eine aufgeklappte zieht
+  die andere nicht mit.
   Gegenprobe: vor E98 standen beide offen untereinander, ohne Knopf im Titel.
 */
-test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, darunter untereinander', async ({ page }) => {
+test('Zu mahnen und Zu verrechnen: zugeklappt, am Schreibtisch und Handy nebeneinander, am Tablet untereinander', async ({ page }) => {
   for (const breite of [1440, 834, 390]) {
     await page.setViewportSize({ width: breite, height: 1000 });
     await page.goto(`./?pfad=${encodeURIComponent('/invoices')}&rolle=Buchhaltung`);
@@ -393,7 +394,9 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
     // Das erste Laden der Rechnungen dauert unter paralleler Last in WebKit länger als 10 s.
     await expect(knoepfe).toHaveCount(2, { timeout: 20_000 });
     for (const k of await knoepfe.all()) await expect(k).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('button', { name: 'Mahnen' })).toHaveCount(0);
+    // Nur in den Karten: an der überfälligen Zeile der Liste steht „Mahnen“ seit V11 immer.
+    const mahnen = page.locator('.rechnungen-arbeit').getByRole('button', { name: /^Mahnen/ });
+    await expect(mahnen).toHaveCount(0);
     const lage = async () => page.locator('.rechnungen-arbeit > .karte').evaluateAll((ks) => ks.map((k) => {
       const r = k.getBoundingClientRect();
       return { top: Math.round(r.top), left: Math.round(r.left), hoehe: Math.round(r.height), breite: Math.round(r.width) };
@@ -416,7 +419,7 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
       return JSON.parse(vorher) as Awaited<ReturnType<typeof lage>>;
     };
     const [a, b] = await ruhig();
-    if (breite >= 1200) {
+    if (breite >= 1200 || breite < 760) {
       expect(a.top, `${breite}: auf einer Linie`).toBe(b.top);
       expect(b.left, `${breite}: nebeneinander`).toBeGreaterThan(a.left + a.breite - 1);
       expect(a.hoehe).toBe(b.hoehe);
@@ -427,10 +430,17 @@ test('Nicht verrechnet und Mahnlauf: zugeklappt, am Schreibtisch nebeneinander, 
     // Zugeklappt höchstens so hoch wie Kopf, Summe und eine Zelle Takt.
     expect(a.hoehe, `${breite}: zugeklappt`).toBeLessThanOrEqual(168);
     // Aufgeklappt: die Zeilen erscheinen, die andere Karte bleibt, wie sie war.
-    await knoepfe.nth(1).click();
-    await expect(page.getByRole('button', { name: 'Mahnen' }).first()).toBeVisible();
-    const [a2] = await ruhig();
-    expect(a2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(a.hoehe);
-    await knoepfe.nth(1).click();
+    // „Zu mahnen“ steht seit V11 vorn (fälliges Geld vor nicht verrechneter Leistung).
+    await knoepfe.nth(0).click();
+    await expect(mahnen.first()).toBeVisible();
+    const [, b2] = await ruhig();
+    if (breite < 760) {
+      // Am Handy braucht die offene Karte die ganze Breite: die andere steht darunter, zugeklappt und nicht höher als vorher.
+      expect(b2.left, `${breite}: untereinander, sobald eine offen ist`).toBe(a.left);
+      expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBeLessThanOrEqual(b.hoehe);
+    } else {
+      expect(b2.hoehe, `${breite}: die andere wächst nicht mit`).toBe(b.hoehe);
+    }
+    await knoepfe.nth(0).click();
   }
 });

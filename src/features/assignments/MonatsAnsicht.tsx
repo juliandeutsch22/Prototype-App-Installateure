@@ -18,6 +18,7 @@ import type { FensterStart } from './EinsatzFenster';
 import { lokalesDatum } from './wochenplan';
 import { tagKurz, type Brett, type Gruppe } from './planTypen';
 import { kurzname, kurzPerson } from './kurzname';
+import { useSpaltenrast } from './spaltenrast';
 import { ortAus } from './wochenTermine';
 import {
   balkenBilden,
@@ -177,6 +178,22 @@ export default function MonatsAnsicht({
     beobachter.observe(el);
     return () => beobachter.disconnect();
   }, [n, sicht]);
+
+  /*
+    AM TABLET ROLLT DER MONAT SEITLICH (V11): 31 Tage auf 640 px waren 16 px
+    breit — zu schmal für einen Finger und für jede Beschriftung. Wie in der
+    Woche beginnt die Ansicht auf einer Spaltenkante, mit heute neben der
+    Namensspalte; am Monatsende stehen die Tage davor mit da, statt dass acht
+    Tage auf die ganze Breite gezogen würden. Wo alles passt (Schreibtisch),
+    geschieht nichts.
+  */
+  const huelle = useSpaltenrast<HTMLDivElement>(`${erster}|${heute}|${sicht}`, '', {
+    flaeche: '.mo-flaeche',
+    ecke: '.mo-ecke',
+    tage: '.mo-ecke ~ button',
+    ziele: ['[data-heute]'],
+    hoechstens: 52,
+  });
 
   /* ── Namen ── */
   const namen = useMemo(() => new Map(staff.map((u) => [u.uid, u.name])), [staff]);
@@ -478,19 +495,20 @@ export default function MonatsAnsicht({
               ref={gewaehlt ? gewaehltRef : undefined}
               type="button"
               className={klasse}
+              data-nur-zeichen={b.art === 'konflikt' && !beschriftet(span, tagBreite) ? '' : undefined}
               style={{ gridColumn: `${b.start + 2} / span ${span}`, gridRow: String(b.bahn + 1) }}
               title={`${b.lang} · ${wann}`}
               data-vorschau-ausloeser=""
               aria-label={`${name}, ${wann}: ${zustand}, ${b.lang} – Vorschau`}
               onClick={(e) => balkenKlick(e, schluessel, b, (t) => ziel(t, b.nummer))}
             >
-              {/* Der Konflikt mit Warnzeichen, nicht als Bernsteinrahmen (V10) — wo der Balken beschriftet ist. */}
-              {beschriftet(span, tagBreite) ? (
-                <>
-                  {b.art === 'konflikt' && <Icon name="warnung" size={12} />}
-                  {b.text}
-                </>
-              ) : null}
+              {/*
+                Der Konflikt mit Warnzeichen, nicht als Bernsteinrahmen (V10) — auch am
+                eintägigen Balken ohne Platz für Text: ohne Zeichen war er ein leeres
+                weißes Kästchen, und gerade diese Tage soll man sehen.
+              */}
+              {b.art === 'konflikt' && <Icon name="warnung" size={12} />}
+              {beschriftet(span, tagBreite) ? b.text : null}
             </button>
           );
         })}
@@ -502,6 +520,7 @@ export default function MonatsAnsicht({
 
   const raster = (
     <div role="region" aria-label={sicht === 'baustellen' ? 'Monatsplan nach Baustellen' : 'Monatsplan nach Personen'}>
+      <div ref={huelle} className="mo-huelle"><div className="mo-flaeche">
       <div className={KOPFZEILE[n] ?? 'mo-kopfzeile-31'}>
         <div className="mo-ecke">
           {sicht === 'baustellen' ? 'Baustelle' : 'Mitarbeiter'}
@@ -558,22 +577,17 @@ export default function MonatsAnsicht({
       </div>
 
       {sicht === 'baustellen' ? (
-        baustellen.length === 0 ? (
-          // Echte Leere (Planlinie, Seitenplan): die Zeichnung „plan“ unter den Köpfen, nicht in einer Zeile.
-          <EmptyState zeichnung="plan">In diesem Monat ist keine Baustelle eingeplant.</EmptyState>
-        ) : (
-          baustellen.map((b) =>
-            zeile({
-              schluessel: `b:${b.nummer}`,
-              name: b.name,
-              kurz: kurzname(b.name),
-              titel: `${b.name} (${b.nummer})`,
-              // Zwei Baustellen desselben Kunden standen sonst gleich da (Testbericht Runde 5, G3).
-              info: [b.nummer, ortAus(projects.find((p) => p.projectNumber === b.nummer)?.address)].filter(Boolean).join(' · '),
-              stand: baustellenBalken.get(b.nummer) ?? { balken: [], bahnen: 1 },
-              ziel: (t) => ({ art: 'baustelle', nummer: b.nummer, name: b.name, tag: t }),
-            }),
-          )
+        baustellen.map((b) =>
+          zeile({
+            schluessel: `b:${b.nummer}`,
+            name: b.name,
+            kurz: kurzname(b.name),
+            titel: `${b.name} (${b.nummer})`,
+            // Zwei Baustellen desselben Kunden standen sonst gleich da (Testbericht Runde 5, G3).
+            info: [b.nummer, ortAus(projects.find((p) => p.projectNumber === b.nummer)?.address)].filter(Boolean).join(' · '),
+            stand: baustellenBalken.get(b.nummer) ?? { balken: [], bahnen: 1 },
+            ziel: (t) => ({ art: 'baustelle', nummer: b.nummer, name: b.name, tag: t }),
+          }),
         )
       ) : (
         gruppen.map((g) => {
@@ -595,6 +609,12 @@ export default function MonatsAnsicht({
             </Fragment>
           );
         })
+      )}
+
+      </div></div>
+      {/* Echte Leere (Planlinie, Seitenplan): die Zeichnung „plan“ unter den Köpfen — neben dem Raster, damit sie nicht mitrollt. */}
+      {sicht === 'baustellen' && baustellen.length === 0 && (
+        <EmptyState zeichnung="plan">In diesem Monat ist keine Baustelle eingeplant.</EmptyState>
       )}
 
       <p className="mo-legende">

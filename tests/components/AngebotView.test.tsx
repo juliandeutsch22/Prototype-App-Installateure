@@ -246,7 +246,7 @@ describe('Angebot per Mail (F16)', () => {
   it('Gegenprobe: im Einblick und für ein leeres Angebot gibt es den Knopf nicht', async () => {
     angebot = { ...ANGEBOT, status: 'Entwurf', positions: [] };
     const { unmount } = zeige();
-    expect(await screen.findByText(/Noch ohne Position/)).toBeInTheDocument();
+    expect(await screen.findByText(/Noch ohne Position —/)).toBeInTheDocument();
     expect(handlungDa({ name: 'Per Mail senden' })).toBe(false);
     unmount();
     angebot = { ...ANGEBOT, status: 'Versendet' };
@@ -277,7 +277,7 @@ describe('Der Eingang hinter dem Angebot (M02b)', () => {
 describe('Ein Angebot ansehen', () => {
   it('zeigt Positionen, Summen und Anmerkungen', async () => {
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     expect(within(positionen).getByText('Facharbeiterstunden')).toBeInTheDocument();
     expect(within(positionen).getByText('Geberit Duofix')).toBeInTheDocument();
     expect(within(positionen).getByText(/16 h ×/)).toBeInTheDocument();
@@ -297,7 +297,7 @@ describe('Ein Angebot ansehen', () => {
     };
     zeige();
     // Gezählt werden die Positionen, nicht Titel und Text.
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     expect(within(positionen).getByText('Bad')).toBeInTheDocument();
     expect(within(positionen).getByText(/Summe € 480,00/)).toBeInTheDocument();
     expect(within(positionen).getByText('Fliesen bauseits')).toBeInTheDocument();
@@ -320,7 +320,7 @@ describe('Ein Angebot ansehen', () => {
       ],
     };
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     const tabelle = within(positionen).getByRole('table');
     expect(within(tabelle).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Pos', 'Bezeichnung', 'Netto']);
     const zeilen = within(tabelle).getAllByRole('row').map((r) => r.querySelector('td.pos')?.textContent ?? null);
@@ -373,7 +373,7 @@ describe('Das PDF', () => {
   it('geht mit der Anschrift aus dem Kundenstamm hinaus', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await screen.findByText(/Positionen \(2\)/);
+    await screen.findByRole('heading', { name: /Positionen \(2\)/ });
     await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
     expect(pdf).toHaveBeenCalledTimes(1);
     const o = pdf.mock.calls[0][0] as { quote: Quote; kunde: Customer };
@@ -385,7 +385,7 @@ describe('Das PDF', () => {
     angebot = { ...ANGEBOT, ausstellerStand: 'st-1' } as typeof ANGEBOT;
     const nutzer = userEvent.setup();
     zeige();
-    await screen.findByText(/Positionen \(2\)/);
+    await screen.findByRole('heading', { name: /Positionen \(2\)/ });
     await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect((pdf.mock.calls[0][0] as { company: { bankName?: string } }).company.bankName).toBe('Alte Bank');
@@ -517,7 +517,7 @@ describe('Weiter mit dem Angebot', () => {
     rolle.wert = 'Buchhaltung';
     angebot = { ...ANGEBOT, status: 'Verworfen', verworfenAm: Date.parse('2026-11-02T09:00:00+01:00') };
     zeige();
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Zum Papierkorb' })).toBeNull();
   });
@@ -539,7 +539,7 @@ describe('Weiter mit dem Angebot', () => {
     angebot = { ...ANGEBOT, status: 'Angenommen', projectNumber: 'B-2026-0007' };
     zeige();
     // Gewartet wird auf den Kartentitel „Positionen (2)“ — „Positionen“ allein steht auch in der Sprungleiste.
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Ansehen und PDF bleiben.
     expect(screen.getByRole('button', { name: /PDF herunterladen/ })).toBeEnabled();
@@ -548,7 +548,7 @@ describe('Weiter mit dem Angebot', () => {
   it('lässt die Buchhaltung ansehen, aber nichts ändern', async () => {
     rolle.wert = 'Buchhaltung';
     zeige();
-    await screen.findByText(/Positionen \(/);
+    await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Auch das „⋯“ mit Ablehnen, Kopieren und Löschen gibt es für sie nicht.
     expect(screen.queryByRole('button', { name: /^Weitere Aktionen/ })).toBeNull();
@@ -601,7 +601,7 @@ describe('Fassungen eines Angebots (M17)', () => {
 describe('Die Akte auf der Linie „Lot“', () => {
   it('beginnt mit den Kennzahlen — Arbeitszeit und Bindefrist — vor den Positionen', async () => {
     zeige();
-    const positionen = (await screen.findByText(/Positionen \(2\)/)).closest('section')!;
+    const positionen = (await screen.findByRole('heading', { name: /Positionen \(2\)/ })).closest('section')!;
     const kennzahl = screen.getByText('Kalk. Stunden');
     expect(kennzahl.nextElementSibling).toHaveTextContent('16 h');
     expect(screen.getByText('Gültig bis').nextElementSibling).toHaveTextContent('01.10.2099');
@@ -616,7 +616,10 @@ describe('Die Akte auf der Linie „Lot“', () => {
     expect(punkte.map((p) => p.querySelector('.lot-titel')?.textContent)).toEqual(['Angebot erstellt', 'Versendet']);
     expect(punkte[1]).toHaveAttribute('aria-current', 'step');
     expect(within(punkte[1]).getByText('Wartet auf die Antwort des Kunden.')).toBeInTheDocument();
-    expect(within(punkte[1]).getByRole('button', { name: 'Annehmen → Baustelle' })).toBeInTheDocument();
+    // Der nächste Schritt steht seit V11 als Hauptaktion im Kopf, die weiteren am Punkt.
+    expect(within(punkte[1]).getByRole('button', { name: 'Annahme-Link' })).toBeInTheDocument();
+    expect(within(punkte[1]).queryByRole('button', { name: 'Annehmen → Baustelle' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Annehmen → Baustelle' })).toHaveClass('bg-brand');
   });
 
   it('Gegenprobe: ein angenommenes Angebot hat keinen „jetzt“-Punkt und keinen Schritt mehr', async () => {
@@ -888,5 +891,73 @@ describe('Angebotsdatum beim Versand (A12)', () => {
     await waitFor(() => expect(updateQuote).toHaveBeenCalledWith(ANGEBOT.id, expect.objectContaining({
       status: 'Versendet', quoteDate: todayStr(),
     })));
+  });
+});
+
+/** Handy-Breite für `useAmHandy` — jsdom kennt ohne Hilfe nur die breite Ansicht. */
+async function amHandy(pruefung: () => Promise<void>) {
+  const vorher = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  try { await pruefung(); } finally { window.matchMedia = vorher; }
+}
+
+/*
+  DIE HAUPTAKTION FOLGT DEM STAND (V11, zweite Runde). Gegenprobe: vorher war
+  in jedem Stand „PDF herunterladen“ der gefüllte Knopf.
+*/
+describe('Hauptaktion nach dem Stand', () => {
+  const gefuellt = () => [...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((e) => e.textContent);
+  const faelle: [string, Partial<Quote>, string][] = [
+    ['leerer Entwurf', { status: 'Entwurf', positions: [], totalNetto: 0, totalBrutto: 0 }, 'Bearbeiten'],
+    ['fertiger Entwurf', { status: 'Entwurf' }, 'Per Mail senden'],
+    ['beim Kunden', { status: 'Versendet' }, 'Annehmen → Baustelle'],
+    ['Frist vorbei', { status: 'Versendet', validUntil: '2020-01-01' }, 'Neue Fassung'],
+    ['abgelehnt', { status: 'Abgelehnt' }, 'Neue Fassung'],
+    ['angenommen', { status: 'Angenommen', projectId: 'p1', projectNumber: 'B-2026-0007' }, 'Baustelle öffnen'],
+    ['ersetzt', { status: 'Ersetzt' }, 'PDF herunterladen'],
+  ];
+  it.each(faelle)('%s', async (_wort, teil, erwartet) => {
+    angebot = { ...ANGEBOT, ...teil };
+    zeige();
+    await waitFor(() => expect(gefuellt()).toEqual([erwartet]));
+    // Das PDF bleibt in jedem Stand einen Klick entfernt, und kein Schritt steht zweimal da.
+    const pdfKnopf = screen.getByRole('button', { name: 'PDF herunterladen' });
+    await waitFor(() => expect(pdfKnopf).toBeEnabled());
+    expect(screen.getAllByText(erwartet, { selector: 'a, button, button *' })).toHaveLength(1);
+  });
+
+  it('wer nicht ändern darf, behält das PDF als Hauptaktion', async () => {
+    rolle.wert = 'Buchhaltung';
+    angebot = { ...ANGEBOT };
+    zeige();
+    await screen.findByText('Ort der Leistung');
+    expect(gefuellt()).toEqual(['PDF herunterladen']);
+    rolle.wert = 'Geschäftsführung';
+  });
+
+  it('am Handy steht das PDF zuoberst im ⋯', async () => amHandy(async () => {
+    angebot = { ...ANGEBOT };
+    zeige();
+    await waitFor(() => expect(gefuellt()).toEqual(['Annehmen → Baustelle']));
+    expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull();
+    pdf.mockClear();
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
+    expect(screen.getAllByRole('menuitem')[0]).toHaveTextContent('PDF laden');
+    await nutzer.click(screen.getByRole('menuitem', { name: 'PDF laden' }));
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+  }));
+
+  it('ohne Position steht kein „€ 0,00“ und kein „0 h“ da; mit Betrag schon', async () => {
+    angebot = { ...ANGEBOT, status: 'Entwurf', positions: [], subtotalNetto: 0, totalNetto: 0, totalVat: 0, totalBrutto: 0, kalkulierteStunden: 0 };
+    const v = zeige();
+    expect((await screen.findByText('Kalk. Stunden')).nextElementSibling).toHaveTextContent('—');
+    expect(document.body.textContent).not.toMatch(/€\s0,00/);
+    v.unmount();
+    angebot = { ...ANGEBOT };
+    zeige();
+    expect((await screen.findByText('Kalk. Stunden')).nextElementSibling).toHaveTextContent('16 h');
   });
 });

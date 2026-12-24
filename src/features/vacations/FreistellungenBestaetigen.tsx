@@ -87,11 +87,14 @@ export default function FreistellungenBestaetigen({
   user,
   company,
   onWartend,
+  leise = false,
 }: {
   user: { uid: string; companyId: string; role: AppUser['role'] };
   company: Company | null | undefined;
   /** Über wie viele Anträge diese Person jetzt entscheiden kann — danach wählt die Seite ihre Hauptaktion. */
   onWartend?: (anzahl: number) => void;
+  /** Darüber wartet schon ein Urlaubsantrag — hier bleiben alle gerahmt (V11). */
+  leise?: boolean;
 }) {
   const toast = useToast();
   /*
@@ -226,7 +229,10 @@ export default function FreistellungenBestaetigen({
       : null;
   }
 
-  const wartend = Array.isArray(offene) ? offene.filter((f) => !sperreVon(f)).length : null;
+  const entscheidbar = Array.isArray(offene) ? offene.filter((f) => !sperreVon(f)) : null;
+  const wartend = entscheidbar?.length ?? null;
+  /** Gefüllt nur, wenn genau einer wartet — gleiche Zeilen tragen gleiche Knöpfe. */
+  const einziger = !leise && entscheidbar?.length === 1 ? entscheidbar[0].id : undefined;
   useEffect(() => {
     if (wartend !== null) onWartend?.(wartend);
   }, [wartend, onWartend]);
@@ -635,7 +641,7 @@ export default function FreistellungenBestaetigen({
       >
         {!sperre && (
           <>
-            <Button loading={arbeitet === f.id} onClick={() => void bestaetigen(f, ueber)}>Bestätigen</Button>
+            <Button variant={f.id === einziger ? 'primary' : 'secondary'} loading={arbeitet === f.id} onClick={() => void bestaetigen(f, ueber)}>Bestätigen</Button>
             <Button variant="ghost" onClick={() => { setGrund(''); setFolge(null); setBegruenden({ f, art: 'Abgelehnt' }); }}>Ablehnen</Button>
           </>
         )}
@@ -646,6 +652,8 @@ export default function FreistellungenBestaetigen({
   return (
     <Card
       title="Sonderurlaub und Arztbesuche bestätigen"
+      // Leer sagt es der Satz darunter; „0“ stünde nur daneben.
+      anzahl={(Array.isArray(offene) && offene.length) || null}
       hint="Dienstverhinderung (Sonderurlaub, Arztbesuch) und Pflegefreistellung stehen zu, wenn der Anlass vorliegt — bestätigt wird der Anlass, nicht genehmigt. Unbezahlten Urlaub entscheiden Geschäftsführung oder Administration. Der Anlass steht nur hier; die Projektleitung sieht im Wochenplan die Art, die Kollegen „abwesend“. Einen Arztbesuch sieht nur das Büro als solchen, alle anderen „abwesend“ mit der Uhrzeit — schon ab dem Antrag. Beim Arztbesuch schlägt die App vor, wie viel angerechnet wird: höchstens, was am Tag noch zur Sollzeit fehlt. Wird er abgelehnt, wählt man, ob die Zeit als Zeitausgleich gebucht wird oder im Saldo fehlt."
     >
       {offene === 'laedt' ? (

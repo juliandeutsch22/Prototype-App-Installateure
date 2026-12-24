@@ -3,6 +3,7 @@ import { useNeuAusAdresse } from '@/lib/useNeuAusAdresse';
 import { isGF } from '@/lib/permissions';
 import OhneUmbruch from '@/components/OhneUmbruch';
 import BottomSheet from '@/components/BottomSheet';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Abschnitt from '@/components/Abschnitt';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -11,6 +12,7 @@ import { BAUSTELLEN_FILTER, bekannt as bekannterWert, type BaustellenFilter } fr
 import {
   BUDGET_AB_PROZENT,
   budgetStand,
+  endeVorbei,
   type BudgetZeile,
 } from './baustellenLage';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -45,7 +47,11 @@ import KundenAuswahl from '@/components/KundenAuswahl';
 import { useKunde } from '@/features/customers/useKundenFuer';
 import Button from '@/components/Button';
 import { Zustand } from '@/components/Badge';
+import { Messlatte } from '@/components/Lotwege';
+import { datumKurz } from '@/lib/datum';
 import { AdresseLink, TelefonLink } from '@/components/Kontakt';
+import { mapsUrl, telUrl } from '@/lib/kontakt';
+import { useAmHandy } from '@/lib/breiten';
 import PageHeader from '@/components/PageHeader';
 import RowMenu from '@/components/RowMenu';
 import { praefixeVon } from '@/lib/praefixe';
@@ -142,6 +148,7 @@ function TeamKurz({ namen }: { namen: string[] }) {
 }
 
 export default function AdminProjectsView() {
+  const amHandy = useAmHandy();
   const { user, company } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -636,7 +643,9 @@ export default function AdminProjectsView() {
         nummern: nummernSchluessel ? nummernSchluessel.split('|') : adressFilter === 'budget' || adressFilter === 'ohne-einsatz' ? [] : null,
         meine: nurMeine,
         begriff,
-        anzahl: Object.fromEntries([...STATUS_REIHE, 'Ohne Status'].map((st) => [st, zahl[st] ?? JE_GRUPPE])),
+        anzahl: Object.fromEntries([...STATUS_REIHE, 'Ohne Status', 'Aktiv:braucht', 'Aktiv:plan'].map((g) => [g, zahl[g] ?? JE_GRUPPE])),
+        // Beim Suchen bleibt es eine Gruppe: Treffer außerhalb der Liste kommen ohne Budgetstand dazu.
+        teilenAb: begriff ? undefined : BUDGET_AB_PROZENT,
       })
         .then((l) => {
           if (weg) return;
@@ -694,7 +703,7 @@ export default function AdminProjectsView() {
     gesuchte alte Baustelle fast immer. Er steht in seiner Gruppe dazu.
   */
   const { gruppen, nurVomServer } = useMemo(() => {
-    const basisGruppen = (liste?.gruppen ?? []).map((g) => ({ status: g.status, anzahl: g.anzahl, zeilen: [...g.zeilen] }));
+    const basisGruppen = (liste?.gruppen ?? []).map((g) => ({ ...g, zeilen: [...g.zeilen] }));
     if (!begriff) return { gruppen: basisGruppen, nurVomServer: 0 };
     const bekannt = new Set(basisGruppen.flatMap((g) => g.zeilen.map((p) => p.id)));
     const dazu = serverTreffer.filter((p) => !bekannt.has(p.id));
@@ -702,7 +711,7 @@ export default function AdminProjectsView() {
       const st = p.status || 'Ohne Status';
       let g = basisGruppen.find((x) => x.status === st);
       if (!g) {
-        g = { status: st, anzahl: 0, zeilen: [] };
+        g = { status: st, teil: undefined, anzahl: 0, zeilen: [] };
         basisGruppen.push(g);
       }
       g.zeilen.push(p);
@@ -722,6 +731,25 @@ export default function AdminProjectsView() {
   /** Die Namen zu Kennungen — für Team und Projektleitung in der Zeile. */
   const namen = (uids: string[]) =>
     uids.map((uid) => users.find((u) => u.uid === uid)?.name).filter((n): n is string => !!n);
+
+  /*
+    WAS AN EINER BAUSTELLE ACHTUNG BRAUCHT, IN WORTEN — an einer Stelle, damit
+    die Gruppe „Braucht dich“ und die Zustände der Zeile dasselbe meinen.
+    Ohne Leitung ist ein Zustand, keine Fußnote. Das Budget (14.11.2026) mit
+    denselben Schwellen wie die Kennzahlen „Über Budget“ und „Ab 90 %“, das
+    Ende wie „Ende überschritten“ — das stand bis V11 nur als Zahl darüber.
+  */
+  const heute = todayStr();
+  const achtungAn = (p: Project): string[] => {
+    const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
+    const ueberMin = b ? b.usedMin - b.estimatedHours * 60 : 0;
+    return [
+      namen(p.projectManagers ?? []).length === 0 ? 'Ohne Projektleitung' : '',
+      b && b.pct > 100 ? ueberMin >= 6 ? `+${fmtStd(ueberMin)} h über Budget` : 'Über Budget' : '',
+      b && b.pct <= 100 && b.pct >= BUDGET_AB_PROZENT ? 'Nahe am Budget' : '',
+      endeVorbei(p, heute) ? `Ende ${datumKurz(p.endDate)} vorbei` : '',
+    ].filter(Boolean);
+  };
 
   /** Den Kunden wählen — aus der Suche oder aus einem Vorschlag der Liegenschaft (M02c). */
   function kundeWaehlen(id: string, k: WithId<Customer> | null) {
@@ -898,17 +926,13 @@ export default function AdminProjectsView() {
       )}
       <Pflichthinweis />
       {error && <ErrorState message={error} />}
-      <div className="fuss-aktionen">
-        {/* Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft. */}
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => { setFormOffen(false); reset(); }}
-        >
-          Abbrechen
-        </Button>
-        <Button type="submit" loading={saving}>Anlegen</Button>
-      </div>
+      <Fensteraktionen
+        fest
+        about="Neue Baustelle"
+        // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
+        zweit={<Button type="button" variant="ghost" onClick={() => { setFormOffen(false); reset(); }}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={saving}>Anlegen</Button>}
+      />
     </form>
   );
 
@@ -922,8 +946,11 @@ export default function AdminProjectsView() {
         // Eine Hilfe je Seite (Testbericht Runde 5, G8) — der Wortlaut aus dem Handbuch.
         hilfe={
           <>
+            „Braucht dich“ sammelt die aktiven Baustellen ohne Projektleitung, nahe am oder über dem
+            Budget und mit überschrittenem Ende; alles andere „läuft nach Plan“.
             Eine Zeile öffnet die Akte der Baustelle: Stunden gegen das Budget, Termine,
-            Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Gesucht wird nach
+            Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Rechts stehen gebuchte
+            und budgetierte Stunden. Am Handy findest du „Route“ und „Anrufen“ im „⋯“ der Zeile. Gesucht wird nach
             Nummer, Bezeichnung, Adresse und Kunde, auch unter den abgeschlossenen. Löschen und
             „Schein nachtragen“ stehen im „⋯“ der Zeile; eine Baustelle mit Buchungen, Scheinen
             oder Plänen lässt sich nicht löschen.
@@ -1063,15 +1090,26 @@ export default function AdminProjectsView() {
             </EmptyState>
           </div>
         ) : (
-          gruppen.map(({ status, anzahl, zeilen }) => {
-            const zeigen = gezeigt[status] ?? JE_GRUPPE;
+          gruppen.map(({ status, teil, anzahl, zeilen }) => {
+            const gruppe = teil ? `${status}:${teil}` : status;
+            const titel = teil === 'braucht' ? 'Braucht dich' : teil === 'plan' ? 'Läuft nach Plan' : status;
+            const zeigen = gezeigt[gruppe] ?? JE_GRUPPE;
+            /*
+              „BRAUCHT DICH“ UND „LÄUFT NACH PLAN“ (V11, 24.12.2026): die
+              Datenbank teilt die aktiven nach dem, was an der Zeile als
+              Achtung steht (`achtungAn`) — über alle, nicht nur die geladene
+              Seite, sonst stünde eine Baustelle über Budget auf Seite drei
+              unter niemandes Augen. Wer den Budgetstand nicht sehen darf,
+              bekommt eine Gruppe „Aktiv“.
+            */
             return (
-              <section key={status} aria-label={status} className="baustellen-gruppe">
-                <Abschnitt titel={status} anzahl={anzahl} />
+              <section key={gruppe} aria-label={titel} className="baustellen-gruppe">
+                <Abschnitt titel={titel} anzahl={anzahl} />
                 <List>
                   {zeilen.slice(0, zeigen).map((p) => {
                     const team = namen(p.assignedEmployees ?? []);
                     const leitung = namen(p.projectManagers ?? []);
+                    const achtung = achtungAn(p);
                     return (
                       <ListRow
                         key={p.id}
@@ -1085,28 +1123,34 @@ export default function AdminProjectsView() {
                         // Berührt: Baustein und Kopf der Akte vorab — der Kopf aus dieser Zeile, ohne Anfrage (L12).
                         vorbereiten={user ? () => akteVorbereiten(`/admin-projects/${p.id}`, { schluessel: schluessel('baustellenakte', user, p.id), daten: { baustelle: p } }) : undefined}
                         /*
-                          ZEILEN GLEICH GEBAUT (Design-Entwurf, Punkt 3): Name fett,
-                          Nummer grau daneben, eine Detailzeile, rechts Zustand und
-                          Wert in festen Spalten. Ohne „›“: das „⋯“ steht schon da,
-                          und die ganze Zeile führt ohnehin in die Akte.
+                          DER KUNDE IST DER NAME (V11, zweite Runde), die Bezeichnung
+                          steht darunter: „Sanierung Stiegenhaus · Steirische
+                          Wohnbaugenossenschaft“ brach am Handy in drei Zeilen.
+                          Zwei Baustellen eines Kunden unterscheidet weiter die
+                          Bezeichnung, jetzt an fester Stelle. Ohne „›“: das „⋯“
+                          steht schon da, und die ganze Zeile führt in die Akte.
                         */
-                        title={<OhneUmbruch text={baustellenTitel(p)} />}
+                        title={<OhneUmbruch text={p.customerName?.trim() || baustellenTitel(p)} />}
                         nummer={p.projectNumber}
                         /*
-                          ZWEI ZEILEN STATT EINER, DIE UMBRICHT (Auftrag 04.11.2026:
-                          „eng, viel Text, wenig Abstände“). Adresse, Telefon,
-                          Leitung und Team liefen hintereinander und brachen, wo
-                          die Breite endete — mal nach der Adresse, mal mitten im
-                          Team. Jetzt: wo und wen anrufen, darunter wer dran ist.
-                          Adresse und Nummer anklickbar: auch die Projektleitung
-                          fährt raus und ruft an. Über der Fläche der Zeile,
-                          sonst öffnete der Tipp die Akte statt der Karte.
+                          AM HANDY EINE ZEILE, AB DEM TABLET ALLES (V11, zweite
+                          Runde). Mit Adresse, Telefon, Leitung und Team stand eine
+                          Baustelle am Handy in bis zu acht Zeilen, und keine drei
+                          passten auf den Bildschirm. Dort steht jetzt nur, was sie
+                          von den anderen unterscheidet; der Rest ist einen Tipp
+                          weiter in der Akte. Hinfahren und anrufen — auch die
+                          Projektleitung fährt raus — bleiben im „⋯“ der Zeile.
+                          Ab dem Tablet liegen Adresse und Nummer anklickbar über
+                          der Fläche der Zeile, sonst öffnete der Tipp die Akte.
                         */
                         gestapelt
-                        subtitle={
+                        subtitle={amHandy ? (
+                          (p.bezeichnung?.trim() || p.address?.trim()) && <span className="baustelle-kurz">{p.bezeichnung?.trim() || p.address?.trim()}</span>
+                        ) : (
                           <>
-                            {(p.address?.trim() || p.contactPhone?.trim()) && (
+                            {(p.bezeichnung?.trim() || p.address?.trim() || p.contactPhone?.trim()) && (
                               <span className="baustelle-zeile">
+                                {p.customerName?.trim() && p.bezeichnung?.trim() && <span>{p.bezeichnung.trim()}</span>}
                                 <span className="zeile-griff"><AdresseLink adresse={p.address} /></span>
                                 <span className="zeile-griff"><TelefonLink nummer={p.contactPhone} name={p.contactName} /></span>
                               </span>
@@ -1118,40 +1162,28 @@ export default function AdminProjectsView() {
                               </span>
                             )}
                           </>
-                        }
+                        )}
+                        zustand={achtung.length > 0 ? achtung.map((t) => <Zustand key={t} stand="achtung">{t}</Zustand>) : undefined}
                         /*
-                          Ohne Leitung ist ein Zustand, keine Fußnote: er steht in der Spalte, wo man nach Achtung sucht.
-                          Ebenso das Budget, wenn es eng wird (14.11.2026): „nahe am Budget“ ab derselben Schwelle wie
-                          die Kennzahl „Ab 90 %“, darüber die Überschreitung in Stunden.
-                        */
-                        zustand={(() => {
-                          const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
-                          // Dieselben Schwellen wie die Kennzahlen „Über Budget“ und „Ab 90 %“ darüber.
-                          const ueberMin = b ? b.usedMin - b.estimatedHours * 60 : 0;
-                          const budget = !b ? null
-                            : b.pct > 100 ? <Zustand stand="achtung">{ueberMin >= 6 ? `+${fmtStd(ueberMin)} h ` : ''}über Budget</Zustand>
-                            : b.pct >= BUDGET_AB_PROZENT ? <Zustand stand="achtung">nahe am Budget</Zustand>
-                            : null;
-                          if (leitung.length > 0 && !budget) return undefined;
-                          return <>{leitung.length === 0 && <Zustand stand="achtung">ohne Projektleitung</Zustand>}{budget}</>;
-                        })()}
-                        /*
-                          GEBUCHT VON BUDGET ALS ZAHL, NICHT ALS MASSLINIE (14.11.2026). Die
-                          schmale Maßlinie (Planlinie B2) brauchte in jeder Zeile drei Zeilen
-                          Höhe und sagte bei den meisten Baustellen nur „0,0 h gebucht“ unter
-                          einer leeren Linie. Was die Liste beantworten soll, ist: wo wird es
-                          eng? Das steht jetzt als Zustand links daneben; hier steht knapp der
-                          Stand, in Mono wie jede Zahl. Die Maßlinie bleibt in der Akte, wo
-                          Restbudget und Verlauf Platz haben. Solange der Stand lädt (oder
-                          nicht kam) und solange nichts gebucht ist, steht das Budget allein.
+                          GEBUCHT VON BUDGET ALS ZAHL, darunter die Messlatte (V11) —
+                          nur, wo gebucht ist: eine leere Strecke sagt nichts, was
+                          „0 / 40 h“ nicht sagt. Der Satz steht als Text daneben, die
+                          Messlatte ist sein Bild und wird nicht noch einmal
+                          vorgelesen. Solange der Stand lädt (oder nicht kam), steht
+                          das Budget allein und heißt auch so. Den Anteil in Prozent
+                          zeigt am Handy die Messlatte; vorgelesen wird er überall.
                         */
                         wert={p.estimatedHours ? (() => {
                           const b = budgetJe instanceof Map ? budgetJe.get(p.projectNumber) : undefined;
-                          if (!b || b.usedMin === 0) {
-                            return <>{fmtStunden(p.estimatedHours)} h<small>{b ? 'Budget, nichts gebucht' : 'Budget'}</small></>;
-                          }
-                          // Gebucht mit einer Nachkommastelle wie im Plan („45,0 h“), das Budget, wie es eingetragen ist.
-                          return <>{fmtStd(b.usedMin)} / {fmtStunden(b.estimatedHours)} h<small>gebucht · {b.pct} %</small></>;
+                          if (!b) return <><span className="baustelle-stunden">{fmtStunden(p.estimatedHours)} h</span><small>Budget</small></>;
+                          return (
+                            <>
+                              {/* Ohne erzwungene Nachkommastelle: „22 / 96 h“ liest sich als Paar, „22,0 / 96 h“ nicht. */}
+                              <span className="baustelle-stunden">{fmtStunden(Math.round(b.usedMin / 6) / 10)} / {fmtStunden(b.estimatedHours)} h</span>
+                              {b.usedMin > 0 && <span className="baustelle-messlatte"><Messlatte ist={b.usedMin} soll={b.estimatedHours * 60} name={null} /></span>}
+                              <small className={amHandy ? 'sr-only' : undefined}>{b.usedMin > 0 ? <>gebucht · {b.pct} %</> : 'nichts gebucht'}</small>
+                            </>
+                          );
                         })() : undefined}
                       >
                         {/*
@@ -1167,6 +1199,9 @@ export default function AdminProjectsView() {
                         <RowMenu
                           about={`Baustelle ${p.projectNumber}`}
                           items={[
+                            // Am Handy steht beides nicht in der Zeile — hier bleibt es ohne Umweg über die Akte.
+                            ...(amHandy && p.address?.trim() ? [{ label: 'Route', onSelect: () => { window.open(mapsUrl(p.address ?? ''), '_blank', 'noopener,noreferrer'); } }] : []),
+                            ...(amHandy && p.contactPhone?.trim() ? [{ label: 'Anrufen', href: telUrl(p.contactPhone), onSelect: () => {} }] : []),
                             ...(scheineAn
                               ? [{
                                   label: 'Schein nachtragen',
@@ -1186,7 +1221,7 @@ export default function AdminProjectsView() {
                 <MehrAnzeigen
                   anzahl={Math.max(0, anzahl - Math.min(zeigen, zeilen.length))}
                   // Die nächsten aus der Datenbank, wie in den anderen Listen — nicht die ganze Gruppe auf einmal.
-                  onClick={() => setGezeigt((g) => ({ ...g, [status]: zeigen + JE_GRUPPE }))}
+                  onClick={() => setGezeigt((g) => ({ ...g, [gruppe]: zeigen + JE_GRUPPE }))}
                 />
               </section>
             );

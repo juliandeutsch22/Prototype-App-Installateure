@@ -4485,3 +4485,82 @@ steht weiter mit seinem Rand da (Grund: Sicherheit des Browsers). In der
 Vorschau ist die Insel am Handy so breit, wie das Blatt es zulässt (326 statt
 374 px) — ein langer Name bricht dort früher um als oben im Kopf (Grund:
 fachlich, die Vorschau liegt im Blatt).
+
+---
+
+## Designlinie V11 „Der Plan mit dem Lot“ (24.12.2026)
+
+**E101 — Sieben Bereiche statt zwanzig Menüpunkte, die Zeichen des Plans mit
+fester Bedeutung, der iOS-Charakter als Bedingung.** Der Auftraggeber hat die
+Linie nach vier Entwürfen freigegeben („Designlinie umsetzen“). Drei
+Vorgaben kamen dabei zusammen: professioneller im Aufbau, „kein tooltime oder
+hero abklatsch“, und „der ios look und der premium feel dürfen nicht verloren
+gehen“. Regelwerk: `docs/design/v11/style.md`.
+
+- **Die Navigation ist in Bereiche geordnet**, die Seiten eines Bereichs sind
+  Reiter unter dem Titel. Vorher standen bis zu zwanzig gleich laute Zeilen in
+  der Leiste; gesucht wurde nach Wörtern statt nach Themen. Jede Seite ist
+  weiter da, für dieselben Rollen (`navigationLot.test.ts` hält die Listen von
+  vorher fest).
+- **Nachrichten stehen unten bei den Einstellungen**, durch eine Linie
+  getrennt. Das ändert E78 (direkt unter Start): als Bereich neben Aufträgen
+  und Geld wären sie ein Fremdkörper; ihre Zahl steht weiter in der Leiste.
+- **Abmelden, Problem melden, Hell/Dunkel und Rechtstexte liegen im Profil**,
+  das die Person unten in der Leiste öffnet. Sie standen als vier Zeilen im
+  Fuß der Leiste und nahmen auf niedrigen Bildschirmen den Bereichen den
+  Platz.
+- **Das Plus in der Fußinsel der Monteure** legt an, was unterwegs entsteht:
+  Schein, Foto, Material, Zeit, Nachricht — über die vorhandenen Wege, mit der
+  Baustelle von heute vorgewählt. Es ersetzt keinen dieser Wege.
+- **Das Senkblei hat überall dieselbe Form und Bedeutung** („hier stehst du“).
+  Vorher gab es drei Formen: Tropfen in der Leiste, Raute an Schritten,
+  bernsteinfarbener Ring im Verlauf.
+- **Der Kopf eines Blatts trägt den Achskreis** wie der eines Abschnitts. Die
+  Zahl steht im Kreis statt in Klammern; vorgelesen wird der Satz von vorher.
+
+- **Am Handy schwebt über einer frisch geöffneten Seite nichts mehr.** Eine
+  zweite Durchsicht am fertigen Stand zeigte: „Neue Baustelle“ lag mit
+  146 × 48 px über Adresse, Telefon und Betrag. Neues ist jetzt ein Plus im
+  Seitenkopf, wie am iPhone üblich; rollt der Kopf weg, kommt derselbe Knopf
+  als Kreis im Daumenbereich. Das löst die Lage aus E86 ab und behält, was
+  E95 verlangt hat: die weiche Bewegung und den Effekt auf jeder Seite.
+- **Filter stehen im Segment, Reiter tragen die Unterlinie.** Beide sahen
+  gleich aus und standen oft untereinander.
+- **Der Reiter „Eingang“ zählt offene Eingänge** (`offene_posten`), für jene,
+  die sie beantworten können.
+- **Auf der Übersicht der Einstellungen fehlt die Reiterleiste**: die Seite ist
+  selbst das Verzeichnis, mit Titel und Stand je Unterseite.
+- **Am Einsatz ist „Schein schreiben“ gefüllt**, und nur an dem, der gerade
+  gilt; Route und Anrufen tragen ihr Ziel im Knopf, Zeit, Anfordern und
+  Nachricht stehen ruhig darunter. E72 hatte alle gleich laut gestellt. Die
+  übrigen Einsätze des Tages sind Zeilen zum Aufklappen.
+- **Die Hauptaktion einer Akte ist der nächste Schritt**, nicht „Bearbeiten“
+  oder „PDF“: beim Angebot nach seinem Stand, beim Kunden „Neue Baustelle“,
+  am Handy „Anrufen“.
+- **„Mahnlauf“ heißt „Zu mahnen“, „Nicht verrechnete Leistung“ „Zu
+  verrechnen“**: beide sagen, was zu tun ist, und passen am Handy
+  nebeneinander.
+
+Eine dritte Durchsicht am fertigen Stand brachte noch:
+
+- **Auf einer Unterseite der Einstellungen stehen nur die Reiter ihrer
+  Gruppe** und „Übersicht“. Alle fünfzehn brauchten am Schreibtisch zwei
+  gleich laute Zeilen. Eine Unterseite ohne Gruppe steht bei der letzten, nie
+  nirgends (`src/features/settings/gruppen.ts`).
+- **Ein Umschalter sieht überall gleich aus.** „Anträge | Krankenstände |
+  Betriebsurlaub“ war eine zweite Reiterleiste unter der ersten, „Woche |
+  Monat | Tag“ hatte eine eigene Gestalt neben „Personen | Baustellen“.
+- **„Genehmigen“ ist gefüllt, wenn genau ein Antrag wartet.** Bei mehreren
+  sind alle Zeilen gleich: ein gefüllter Knopf unter gleichen Zeilen sah aus,
+  als wäre nur dieser Antrag dran.
+- **Titel und Hauptaktion im Lager folgen dem Reiter** (Lager, Katalog,
+  Inventur; „Neue Zählliste“ statt „Wareneingang“ in der Inventur).
+- **Am Tablet steht die Seite mittig.** Der Rest der gerundeten Zelle lag
+  allein rechts (24 zu 46 px); jetzt teilt er sich auf, und das Raster rückt
+  mit (`takt.ts`).
+- **Trägt die Fußinsel ein Plus, ist das der Seite Kontur.** Zwei gleiche
+  gefüllte Plus mit verschiedener Wirkung verwechselt man.
+
+Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
+der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
+„Lotrecht“ (überladen).

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden, imMenue, keineFehlermeldung } from './helfer';
+import { anmelden, imMenue, keineFehlermeldung, menue } from './helfer';
 
 /**
  * DIE E-RECHNUNG IM ECHTEN BROWSER (ebInterface 6.1, 19.10.2026).
@@ -58,7 +58,7 @@ test('Rechnung an eine Dienststelle des Bundes als E-Rechnung laden', async ({ p
   test.setTimeout(90_000);
   // Die Geschäftsführung: sie verrechnet und darf Kunden pflegen — so wird auch das Merken geprüft.
   await anmelden(page, CHEFIN.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();

@@ -48,7 +48,7 @@ test('Handy: Zählliste anlegen, zählen, Abweichungen buchen, Protokoll', async
 
   // 1. Lager → Inventur → neue Zählliste.
   await page.goto('/lager');
-  await page.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: /Inventur/ }).click();
+  await page.locator('nav.bereichs-reiter').getByRole('link', { name: 'Inventur' }).click();
   await expect(page).toHaveURL(/reiter=inventur/);
   await page.getByRole('button', { name: 'Neue Zählliste' }).click();
   const neu = page.getByRole('dialog', { name: 'Neue Zählliste' });

@@ -1,0 +1,31 @@
+/* Designlinie V11 (E101), Seiten: Lager, Material und Handwerksschein. Regelwerk: docs/design/v11/style.md. */
+@layer components {
+  /* ── Bestand ──────────────────────────────────────────────────────────── */
+  /*
+    „4 Stk frei“ links, „mindestens 10“ rechts, die Strecke darunter: die zwei
+    Zahlen stehen an den Enden, an denen sie auf der Strecke liegen.
+  */
+  .lager-stand { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+  .lager-stand-soll { font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); white-space: nowrap; }
+  .lager-stand-regal { display: block; margin-top: 0.25rem; font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); }
+  /* Der Ort ist ein Filter: Wort und Feld in einer Zeile, so breit wie der Name des Orts. */
+  .lager-ort > div { flex-direction: row; align-items: center; gap: 0.5rem; }
+  .lager-ort select { width: auto; max-width: 14rem; }
+  /* Mit dem Ort daneben braucht die Suche mehr Platz, damit ihr Platzhalter ganz dasteht (E26). */
+  @media (min-width: 1200px) { .listenleiste-reiter + .listenleiste-werkzeug:has(.lager-ort) { flex-basis: 38rem; } }
+
+  /* ── Anforderungen ────────────────────────────────────────────────────── */
+  /* Hier wird nichts angehakt: ohne den leeren Platz des Kästchens fluchtet der Name mit den Zeilen darunter. */
+  .retouren-annahme .arbeitszeile { padding-left: var(--blatt-rand); }
+  .retouren-annahme .arbeitszeile-ohne-wahl { display: none; }
+
+  /* ── Zähllisten ───────────────────────────────────────────────────────── */
+  .zaehl-stand { display: block; min-width: 10rem; }
+  .zaehl-stand > .messlatte { margin-top: 0.375rem; }
+
+  /* ── Schein: Unterschrift ─────────────────────────────────────────────── */
+  /* Vier kurze Angaben am rechten Rand, nicht in der breiten Zustandsspalte der Listen. */
+  .schein-zusammenfassung .zeile-zustand { min-width: 0; }
+  /* Die Schreiblinie vom Papier — über der Zeichenfläche, ohne eine Berührung abzufangen. */
+  .schein-unterschrift div:has(> canvas)::after, .unterschrift-blatt-feld::after { content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 2rem; height: 1px; background: var(--border-strong); pointer-events: none; }
+}

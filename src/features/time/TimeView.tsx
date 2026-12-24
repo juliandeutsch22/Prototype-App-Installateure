@@ -1,7 +1,7 @@
 import Zeitkorrekturen, { KorrekturAnfordern } from './Zeitkorrekturen';
 import ZeitsitzungPanel from './ZeitsitzungPanel';
 import ArbeitstagKarte from './ArbeitstagKarte';
-import { Fragment, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { keepPreviousData } from '@tanstack/react-query';
 import { schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
@@ -68,6 +68,7 @@ import { offeneAngaben } from '@/lib/zeitfelder';
 import { useFeldsatz, useFeldwerte } from './useZeitfelder';
 import ZeitfeldAngaben from './ZeitfeldAngaben';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
+import WocheAufEinenBlick from './WocheAufEinenBlick';
 import NochNichtGesendet from './NochNichtGesendet';
 import { entwurfAlsEintrag, zeitEntwurfEntfernen, type ZeitEntwurf } from '@/lib/zeitEntwuerfe';
 
@@ -149,7 +150,8 @@ export default function TimeView() {
   */
   const [adresse] = useSearchParams();
   // Von der Startseite mit dem heutigen Einsatz („Zeit erfassen“): die Baustelle laut Plan als Vorschlag für den Timer.
-  const vonStart = (useLocation().state ?? null) as { projectNumber?: string } | null;
+  const { state: ortStand, key: ortSchluessel } = useLocation();
+  const vonStart = (ortStand ?? null) as { projectNumber?: string } | null;
   const zeigeFehlende = adresse.get('filter') === 'fehlend';
   /** Was aus einem offenen Nachtrag ins Formular übernommen wurde. */
   const [vorbelegung, setVorbelegung] = useState<(NonNullable<ComponentProps<typeof TimeForm>['vorbelegung']> & {
@@ -190,6 +192,13 @@ export default function TimeView() {
     const s = vonStart as { projectNumber?: string; startTime?: string; vonHand?: boolean } | null;
     return !!(s?.vonHand || s?.projectNumber || s?.startTime);
   });
+  /* „Zeit nachtragen“ hinter dem Plus (V11), während man schon hier steht: dieselbe Seite, ein neuer Aufruf — das Blatt geht trotzdem auf. */
+  const aufruf = useRef(ortSchluessel);
+  useEffect(() => {
+    if (aufruf.current === ortSchluessel) return;
+    aufruf.current = ortSchluessel;
+    if ((vonStart as { vonHand?: boolean } | null)?.vonHand) setBlatt(true);
+  }, [ortSchluessel, vonStart]);
   const [toDelete, setToDelete] = useState<WithId<TimeEntry> | null>(null);
   /** Die Krankmeldung, die gerade offen ist — von einem Krank-Tag aus. */
   const [meldung, setMeldung] = useState<string | null>(null);
@@ -899,7 +908,8 @@ export default function TimeView() {
               }
             />
             )}
-            <Metric label="Diese Woche" value={fmtMin(thisWeekMin)} bereit={!loading} />
+            {/* Am Handy steht die Summe über den sieben Tagen — zweimal dieselbe Zahl sagte nichts mehr (V11). */}
+            {!amHandy && <Metric label="Diese Woche" value={fmtMin(thisWeekMin)} bereit={!loading} />}
             {/*
               NUR WENN ES WELCHE GIBT. Eine Kachel, die bei den allermeisten
               dauerhaft „0:00" zeigt, nimmt auf dem Telefon die Breite weg, die
@@ -1077,7 +1087,7 @@ export default function TimeView() {
       )}
 
       {zeigeFehlende && profile && !loading && (
-        <Card title={fehlendeTage.length ? `Tage ohne Buchung (${fehlendeTage.length})` : 'Tage ohne Buchung'} buendig>
+        <Card title="Tage ohne Buchung" anzahl={fehlendeTage.length || null} buendig>
           {fehlendeTage.length === 0 ? (
             <EmptyState>In den letzten fünf Wochen ist jeder Arbeitstag gebucht.</EmptyState>
           ) : (
@@ -1127,6 +1137,8 @@ export default function TimeView() {
 
 
       <Zeitkorrekturen key={`korrekturen:${user?.uid}@${user?.companyId}:${user?.role}`} />
+
+      {amHandy && !error && <WocheAufEinenBlick profil={profile} eintraege={entries} halbeTage={halbeTage} bereit={!loading} />}
 
       {/* Formular und eigene Einträge nebeneinander, wo beide Platz haben (lot-zeit.css). */}
       <div className="zeit-raster zeit-raster-buchen">

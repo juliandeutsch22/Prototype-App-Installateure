@@ -44,7 +44,7 @@ describe('Heute im Dienst (F11)', () => {
     ];
     const person = vi.fn();
     render(<ImDienst companyId="perl" personen={personen} timerAn onPerson={person} />);
-    expect(await screen.findByText('Heute im Dienst (3)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Heute im Dienst (3)' })).toBeInTheDocument();
     const zeilen = screen.getAllByRole('listitem');
     // Nach Namen geordnet: Anna, Max, Otto.
     expect(zeilen[0]).toHaveTextContent(/Anna Arbeit.*seit 07:30 · PR-7.*2:30.*Pause seit 10:00/);
@@ -72,6 +72,6 @@ describe('Heute im Dienst (F11)', () => {
     unmount();
     sitzungen = [sitzung('u1', 'laeuft', [{ id: 'a', art: 'arbeit', von: '2026-11-16T07:00:00+01:00', baustelle: 'PR-14' }])];
     render(<ImDienst companyId="perl" personen={personen} timerAn={false} onPerson={() => undefined} />);
-    expect(await screen.findByText('Heute im Dienst (1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Heute im Dienst (1)' })).toBeInTheDocument();
   });
 });

@@ -15,6 +15,13 @@
 @import './styles/lot-feinschliff.css';
 @import './styles/lot-planlinie.css';
 @import './styles/lot-blatt.css';
+@import './styles/lot-bereiche.css';
+@import './styles/lot-v11-heute.css';
+@import './styles/lot-v11-auftraege.css';
+@import './styles/lot-v11-geld.css';
+@import './styles/lot-v11-team.css';
+@import './styles/lot-v11-lager.css';
+@import './styles/lot-v11-konto.css';
 @import './styles/lot-nachrichten.css';
 @import './styles/lot-timer.css';
 @import './styles/lot-bewegung.css';
@@ -201,8 +208,6 @@
   --raster-neben: #f3f6f6;
   --raster-haupt: #e6edee;
   --shadow-insel: 0 4px 12px -4px #0f455224;
-  /* Schatten der schwebenden Hauptaktion als Filter (B9): er folgt der sichtbaren Form beim Zusammenziehen. */
-  --schatten-daumen: #0f455233;
 }
 
 /*
@@ -280,7 +285,6 @@
     --raster-neben: #0f2226;
     --raster-haupt: #152c31;
     --shadow-insel: 0 4px 12px -4px #00000080;
-    --schatten-daumen: #00000080;
   }
 }
 
@@ -1062,7 +1066,7 @@ textarea {
   .seitenkopf-hilfe { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); cursor: pointer; }
   .seitenkopf-hilfe:hover { color: var(--text); background: var(--surface-2); }
   .karte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
-  .karte-kopf h2 { font-size: 1rem; line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .karte-kopf h2:not(.karte-achse) { font-size: 1rem; line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .anzahl { color: var(--text-muted); font-weight: 400; margin-left: 0.375rem; }
   .karte-koerper { padding: 0 1rem 1rem; }
   /*
@@ -1276,6 +1280,8 @@ textarea {
   .zeile-gestapelt > .zeile-text { grid-area: text; }
   .zeile-gestapelt > .zeile-stand { grid-area: stand; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
   .zeile-gestapelt > .zeile-aktionen { grid-area: aktionen; position: relative; z-index: 1; display: flex; align-items: center; gap: 0.75rem; margin-block: -0.625rem; }
+  /* Steht rechts nur der Pfeil, zeigt er auf die ganze Zeile: mittig, wie überall sonst. Ein ⋯ bleibt oben beim Titel. */
+  .zeile-gestapelt > .zeile-aktionen:not(:has(> :not(.zeile-pfeil))) { align-self: center; margin-block: 0; }
   .zeile-gestapelt .zeile-stand .zeile-wert { text-align: left; }
   @media (min-width: 1200px) {
     .zeile-gestapelt { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'text stand aktionen'; align-items: center; }
@@ -1350,7 +1356,7 @@ textarea {
     Der Wächter steht in `tests/unit/warnzeichen.test.ts`.
   */
   :is(p, span, div, strong, small, dd, li, label):is(.text-warning, .text-danger):not(:has(svg)):not([aria-hidden='true']):not([role='menuitem'])::before,
-  :is(.korb-fehler, .zaehl-zeile-fehler, .tag-fehlt, .grenz-verstoss, .lage-wert-warn, .lage-wert-rot, .v-hinweis):not(:has(svg))::before {
+  :is(.korb-fehler, .zaehl-zeile-fehler, .tag-fehlt, .grenz-verstoss, .lage-wert-warn, .lage-wert-rot, .rechnungen-offen-rot, .v-hinweis):not(:has(svg))::before {
     content: '';
     display: inline-block;
     flex: none;
@@ -1449,19 +1455,22 @@ textarea {
   .schritt i { position: relative; display: block; height: 1px; background: var(--border-strong); margin: 0.625rem 0 0.625rem; }
   .schritt-fertig i { background: var(--accent-deep); }
   .schritt-jetzt i { height: 3px; margin-top: 0.5625rem; background: var(--accent-deep); }
-  .schritt-jetzt i::after { content: ''; position: absolute; left: 0; top: -0.5rem; width: 6px; height: 10px; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .schritt-jetzt i::after { content: ''; position: absolute; left: 0; top: -0.75rem; width: 9px; height: 14px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   .schritt-jetzt { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
-  /* Ansichten und Filter tragen dieselbe ruhige Unterstreichung wie die Register. */
-  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75rem; border-bottom: 1px solid var(--border); background: transparent; }
-  /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */
-  .segment > * { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.375rem; text-align: center; hyphens: auto; font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); border-bottom: 2px solid transparent; }
   /*
-    V10 (13.11.2026): ab dem Tablet kompakte Texttabs in ihrer Breite, links
-    beginnend, mit präziser Unterlinie — keine über die Zeile gestreckten
-    Segmente. Am Handy teilen sie sich die Breite weiter (Daumen, kein Rollen).
+    ANSICHTEN UND FILTER ALS SEGMENT (V11). Mit derselben Unterlinie wie die
+    Reiter eines Bereichs standen zwei gleiche Reihen untereinander, und man
+    sah nicht, welche die Seite wechselt und welche nur die Liste filtert.
+    Jetzt ein Rahmen, die Auswahl als ruhige Fläche darin — wie am iPhone. Der
+    Rahmen ist eine Kontur nach innen: Höhe und Tastfläche bleiben 44 px.
   */
-  @media (min-width: 760px) { .segment { grid-auto-columns: max-content; justify-content: start; gap: 1.5rem; } .segment > * { padding: 0 0.25rem; } }
-  .segment > .segment-an { color: var(--ink-deep); border-bottom-color: var(--petrol); font-weight: var(--gewicht-titel); }
+  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: var(--radius); outline: 1px solid var(--border-strong); outline-offset: -1px; background: var(--surface); }
+  /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */
+  .segment > button { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.625rem; text-align: center; hyphens: auto; font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); }
+  /* Ab dem Tablet in der Breite der Wörter, links beginnend; am Handy teilen sie sich die Breite (Daumen, kein Rollen). */
+  @media (min-width: 760px) { .segment { grid-auto-columns: max-content; width: fit-content; max-width: 100%; } .segment > button { padding: 0 1rem; } }
+  .segment > .segment-an { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
+  .segment > .segment-an::before, .segment > .segment-gleiter { content: ''; position: absolute; inset: 0.1875rem; z-index: -1; border-radius: var(--radius-sm); background: var(--auswahl); }
 
   /*
     EIN ROLLBEHÄLTER IST BEZUGSRAHMEN. Eine `sr-only`-Beschriftung im Kopf

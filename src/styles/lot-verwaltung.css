@@ -54,9 +54,6 @@
     Deckungsbeitrag und sein Zustand, darunter die Maßlinie, die Aufstellung
     als Rechnung von oben nach unten, die Artikel ohne Einkaufspreis.
   */
-  /* Rechtsbündig über den Beträgen: 2 rem sind Pfeil und Abstand der Zeile (`.zeile-gestapelt`). */
-  .nachkalk-spaltenkopf { display: flex; justify-content: flex-end; padding: 0.75rem var(--blatt-rand) 0; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
-  .nachkalk-spaltenkopf > span { margin-right: 2rem; }
   .nachkalk-detail { display: flex; flex-direction: column; gap: 1.25rem; }
   .nachkalk-kopf { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; }
   .nachkalk-db { font-family: var(--schrift-mono); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
@@ -90,8 +87,11 @@
     dazu das Polster von `.inhalt`, das an jeder Breite genau dem Versatz des
     Rasters entspricht (16/24/40 px) — so liegt die linke Kante des Blatts
     auf einer Linie. Ohne `round` (alte Browser) bleibt es einfach mittig.
+    Füllt die Spalte die Fläche (Tablet), gilt der Versatz des Taktgebers wie
+    bei jeder `.inhalt`: überging ihn diese Regel, rechnete er bei jedem Lauf
+    mit einer breiteren Spalte und sprang ohne Ende hin und her (810 px).
   */
-  .recht-inhalt { margin-inline: auto; margin-left: max(0px, round(down, (100% - 52rem) / 2, 24px)); max-width: 52rem; padding-bottom: 3rem; }
+  .recht-inhalt { margin-inline: auto; margin-left: max(var(--takt-versatz, 0px), round(down, (100% - 52rem) / 2, 24px)); max-width: 52rem; padding-bottom: 3rem; }
   .recht-inhalt .recht-blatt { max-width: min(48rem, var(--takt-breite, 48rem)); }
   .recht-kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; }
   .recht-zur-app { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--groesse-begleit); color: var(--ink-deep); text-decoration: underline; text-underline-offset: 3px; }

@@ -260,6 +260,14 @@ describe('Wer die Function anstossen darf', () => {
   }, 120_000);
 });
 
+/*
+  DIE ANTWORTEN SEIT EINEM ZEITPUNKT, nicht alle (24.12.2026): `pg_net` räumt
+  alte selbst weg. Fiel das zwischen zwei Zählungen, waren es danach weniger
+  als vorher, und die Prüfung war rot, obwohl die neue Antwort da war.
+*/
+const uhrDerDatenbank = async () => (await db.query('select clock_timestamp()::text as t')).rows[0].t as string;
+const antwortenSeit = async (ab: string) => (await db.query('select count(*)::int as n from net._http_response where created > $1::timestamptz', [ab])).rows[0].n as number;
+
 describe('Der Trigger stösst wirklich an', () => {
   it('eine neue Anforderung ruft die Function', async () => {
     /*
@@ -276,16 +284,16 @@ describe('Der Trigger stösst wirklich an', () => {
       [FUNKTION_INTERN, SERVICE],
     ).catch(() => undefined); // beim zweiten Lauf gibt es sie schon
 
-    const vorher = await db.query('select count(*)::int as n from net._http_response');
+    const ab = await uhrDerDatenbank();
     await admin.from('material_orders').insert(anforderung());
 
     // pg_net arbeitet im Hintergrund; ein paar Sekunden sind realistisch.
-    let nachher = vorher.rows[0].n;
-    for (let i = 0; i < 30 && nachher === vorher.rows[0].n; i += 1) {
+    let nachher = 0;
+    for (let i = 0; i < 30 && nachher === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
-      nachher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+      nachher = await antwortenSeit(ab);
     }
-    expect(nachher).toBeGreaterThan(vorher.rows[0].n);
+    expect(nachher).toBeGreaterThan(0);
 
     const letzte = await db.query(
       'select status_code, content from net._http_response order by created desc limit 1',
@@ -360,17 +368,17 @@ describe('Nachträglich eilig', () => {
     expect((await admin.from('material_orders').insert(zeile)).error).toBeNull();
     // Die Meldung zur neuen Anforderung abwarten, damit sie nicht mitgezählt wird.
     await new Promise((r) => setTimeout(r, 3000));
-    const vorher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+    const ab = await uhrDerDatenbank();
 
     const { error } = await monteur.client.rpc('anforderung_eilig_setzen', { p_id: zeile.id, p_eilig: true });
     expect(error).toBeNull();
 
-    let nachher = vorher;
-    for (let i = 0; i < 30 && nachher === vorher; i += 1) {
+    let nachher = 0;
+    for (let i = 0; i < 30 && nachher === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
-      nachher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+      nachher = await antwortenSeit(ab);
     }
-    expect(nachher).toBe(vorher + 1);
+    expect(nachher).toBe(1);
     const letzte = await db.query('select content from net._http_response order by created desc limit 1');
     expect(JSON.parse(letzte.rows[0].content).geplant).toEqual([
       { art: 'notifyNewOrder', empfaenger: 1, geraete: 1 },
@@ -440,18 +448,18 @@ describe('Abwesenheiten melden', () => {
   }, 120_000);
 
   it('der Trigger stösst beim neuen Antrag an', async () => {
-    const vorher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+    const ab = await uhrDerDatenbank();
     const { error } = await monteur.client.from('vacations').insert({
       company_id: BETRIEB, user_id: monteur.uid, user_name: 'Max Mustermann',
       von: '2026-11-02', bis: '2026-11-03', tage: 2, status: 'Beantragt',
     });
     expect(error).toBeNull();
-    let nachher = vorher;
-    for (let i = 0; i < 30 && nachher === vorher; i += 1) {
+    let nachher = 0;
+    for (let i = 0; i < 30 && nachher === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
-      nachher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+      nachher = await antwortenSeit(ab);
     }
-    expect(nachher).toBeGreaterThan(vorher);
+    expect(nachher).toBeGreaterThan(0);
     const letzte = await db.query(
       'select content from net._http_response order by created desc limit 1',
     );
@@ -460,18 +468,18 @@ describe('Abwesenheiten melden', () => {
   }, 180_000);
 
   it('der Trigger stösst auch beim neuen Sonderurlaub an — ohne Anlass und Notiz in der Nachricht', async () => {
-    const vorher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+    const ab = await uhrDerDatenbank();
     const { error } = await monteur.client.rpc('freistellung_beantragen', {
       p_art: 'dienstverhinderung', p_anlass: 'tod_eltern', p_ereignis: '2026-11-09',
       p_von: '2026-11-10', p_bis: '2026-11-10', p_notiz: 'Begräbnis in Linz',
     });
     expect(error).toBeNull();
-    let nachher = vorher;
-    for (let i = 0; i < 30 && nachher === vorher; i += 1) {
+    let nachher = 0;
+    for (let i = 0; i < 30 && nachher === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
-      nachher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+      nachher = await antwortenSeit(ab);
     }
-    expect(nachher).toBeGreaterThan(vorher);
+    expect(nachher).toBeGreaterThan(0);
     const letzte = await db.query(
       'select content from net._http_response order by created desc limit 1',
     );
@@ -574,7 +582,7 @@ describe('Storno einer Bestellung', () => {
     });
     expect((await admin.from('material_orders').insert(zeile)).error).toBeNull();
     await new Promise((r) => setTimeout(r, 3000));
-    const vorher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+    const ab = await uhrDerDatenbank();
 
     const { data, error } = await verwaltung.client.rpc('einkauf_stornieren', {
       p_ids: [zeile.id], p_grund: 'Großhändler kann nicht liefern',
@@ -582,12 +590,12 @@ describe('Storno einer Bestellung', () => {
     expect(error).toBeNull();
     expect(data).toBe(1);
 
-    let nachher = vorher;
-    for (let i = 0; i < 30 && nachher === vorher; i += 1) {
+    let nachher = 0;
+    for (let i = 0; i < 30 && nachher === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 500));
-      nachher = (await db.query('select count(*)::int as n from net._http_response')).rows[0].n;
+      nachher = await antwortenSeit(ab);
     }
-    expect(nachher).toBe(vorher + 1);
+    expect(nachher).toBe(1);
     const letzte = await db.query('select content from net._http_response order by created desc limit 1');
     expect(JSON.parse(letzte.rows[0].content).geplant).toEqual([
       { art: 'notifyOrderReady', empfaenger: 1, geraete: 1 },

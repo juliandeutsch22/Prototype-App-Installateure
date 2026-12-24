@@ -145,9 +145,17 @@ describe('Die Zahl der Benutzer', () => {
     zeige();
     expect(await screen.findByText('Benutzer')).toBeInTheDocument();
     await waitFor(() => expect(liste.gefragt).toBe(true));
-    expect(screen.queryByText(/Benutzer \(0\)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Benutzer \(0\)/ })).not.toBeInTheDocument();
     await act(async () => liste.liefern(leute));
-    expect(await screen.findByText(new RegExp(`Benutzer \\(${leute.length}\\)`))).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: `Benutzer (${leute.length})` })).toBeInTheDocument();
+  });
+
+  it('V11: die Rollen tragen den Achskreis, das Blatt darüber nur seinen Titel (Gegenprobe: vorher auch er)', async () => {
+    leute = [person({ uid: 'u2', name: 'Erna Beispiel' })];
+    zeige();
+    const kopf = await screen.findByRole('heading', { name: 'Benutzer (1)' });
+    expect(kopf.querySelector('.achskreis')).toBeNull();
+    expect(document.querySelector('.abschnitt .achskreis')).toHaveTextContent('1');
   });
 });
 
