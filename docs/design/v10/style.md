@@ -157,7 +157,7 @@ Radien folgen der Komponentenrolle statt einer pauschalen Kapseloptik:
 - Mobile Kopf- und Fußnavigation: exakt derselbe Token und dieselbe sichtbare Radiuslogik.
 - Tablet- und Desktop-Einsätze: normaler Einsatzkartenradius; Auswahl verändert Farbe und Tiefe, nicht die Grundform.
 - Die Rückfrage (`ConfirmDialog`) ist ein Blatt: 16 px, nicht 24 (E-F10).
-- Kleine Teile in einem Baustein (Balken und Streifen der Übersichten, Tastenkürzel): 2 bis 6 px über einen eigenen Token (V-B7).
+- Kleine Teile in einem Baustein (Balken und Streifen der Übersichten, Tastenkürzel): 4 px (`--radius-zeichen`) oder 2 px (`--radius-strich`), nie ein eigener Wert (V-B7).
 
 Benannte Ausnahme: der kleine Knopf (`groesse="klein"`, 36 px hoch, nur als Nebenknopf in einer Zeile) trägt 8 px statt 12 (E-V4).
 
