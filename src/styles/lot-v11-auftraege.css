@@ -61,4 +61,24 @@
   .angebote-schmal .zeile-aktionen > * { position: relative; z-index: 1; order: 3; margin-top: 0.5rem; }
   .angebote-schmal .zeile-aktionen > button:not([data-icon]) { min-height: 2.75rem; padding-inline: 0.625rem; font-size: var(--groesse-begleit); }
   .angebote-schmal .zeile-aktionen > [data-icon] { order: 1; align-self: flex-start; margin-block: -0.625rem 0; }
+
+  /*
+    BAUSTELLENLISTE — die Messlatte zwischen Stunden und Prozent, so breit wie
+    die Zahlen darüber; am Schreibtisch in jeder Zeile gleich breit, damit
+    sich die Strecken untereinander vergleichen lassen.
+  */
+  .baustelle-messlatte { display: block; margin-block: 0.25rem 0.125rem; }
+  .baustellen-geladen { flex: none; font-size: var(--groesse-begleit); color: var(--text-muted); }
+  @media (min-width: 1200px) {
+    .baustelle-messlatte { width: 9rem; margin-left: auto; }
+    /* Gleich breit in jeder Zeile: so stehen auch die Zustände daneben bündig untereinander. */
+    .baustellen-gruppe .zeile-gestapelt > .zeile-stand > .zeile-wert { min-width: 9rem; }
+  }
+
+  /*
+    BAUSTELLENAKTE — der Weg des Auftrags zuoberst im Blatt „Auftrag“. Die
+    Mindesthöhe ist die eines Wegs mit einzeiligem Zusatz: solange er lädt,
+    bleibt sein Platz frei.
+  */
+  .akten-weg { min-height: 5.5625rem; margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
 }

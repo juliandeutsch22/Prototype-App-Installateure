@@ -62,12 +62,18 @@ import {
 } from './eingangText';
 
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
-/** Ein Weg aus dem offenen Eingang — nur, was Rolle und Module erlauben. */
-interface EingangWeg {
-  motiv: LotMotiv;
-  name: string;
-  unter: string;
-  onClick: () => void;
+/** Das Innere eines Wegs: Zeichnung, Handlung und ein Satz — der Knopf selbst heißt nur nach der Handlung, der Satz ist seine Beschreibung. */
+function WegInhalt({ motiv, name, unter }: { motiv: LotMotiv; name: string; unter: string }) {
+  return (
+    <>
+      <span className="eingang-weg-bild"><LotZeichnung motiv={motiv} art="hinweis" /></span>
+      <span className="eingang-weg-text">
+        <span className="eingang-weg-name">{name}</span>
+        <span id={`eingang-weg-${motiv}`} className="eingang-weg-unter">{unter}</span>
+      </span>
+      <Icon name="weiter" size={16} className="zeile-pfeil" />
+    </>
+  );
 }
 
 const LAEDT = { zustand: 'laedt' } as const;
@@ -293,21 +299,16 @@ export default function EingangView() {
     if (aktion !== 'kunde') weiter(aktion);
   }
 
-  const wege: EingangWeg[] = [];
-  if (offen && fuehrung) {
-    wege.push({ motiv: 'bau', name: 'Baustelle anlegen', unter: 'Der Auftrag ist klar', onClick: () => void mitPruefung('baustelle') });
-    if (angeboteAn) wege.push({ motiv: 'beleg', name: 'Angebot anlegen', unter: 'Zuerst einen Preis nennen', onClick: () => void mitPruefung('angebot') });
-  }
-  if (besichtigungMoeglich && e.customerId) {
-    wege.push({ motiv: 'plan', name: 'Besichtigung vereinbaren', unter: 'Zuerst vor Ort ansehen', onClick: () => setBesichtigung(true) });
-  }
+  // Die Wege aus dem offenen Eingang — nur, was Rolle und Module erlauben.
+  const besichtigen = besichtigungMoeglich && !!e.customerId;
+  const wege = (offen && fuehrung) || besichtigen;
   const ablehnen = () => { setGrund(''); setFrage('ablehnen'); };
 
   const menue: RowMenuItem[] = [];
   if (offen && buero && neuerKunde && kundePflegen) menue.push({ label: 'Kunde anlegen', onSelect: () => void mitPruefung('kunde') });
   if (offen && fuehrung) menue.push({ label: 'Bearbeiten', onSelect: () => setBearbeiten(true) });
   // Ohne einen Weg daneben (etwa die Buchhaltung) bleibt das Ablehnen im Menü.
-  if (offen && buero && wege.length === 0) menue.push({ label: 'Ablehnen', onSelect: ablehnen });
+  if (offen && buero && !wege) menue.push({ label: 'Ablehnen', onSelect: ablehnen });
   if ((offen || e.stand === 'abgelehnt') && fuehrung) menue.push({ label: 'Löschen', danger: true, onSelect: () => setFrage('loeschen') });
 
   const hauptaktion = (() => {
@@ -436,28 +437,24 @@ export default function EingangView() {
     </Card>
   );
 
-  const entscheiden = wege.length > 0 && (
+  const entscheiden = wege && (
     <Card title="Was soll daraus werden?" id="eingang-wege">
       <div className="eingang-wege">
-        {/* Der Name des Knopfs ist die Handlung allein, der Satz darunter seine Beschreibung. */}
-        {wege.map((w) => (
-          <button
-            key={w.motiv}
-            type="button"
-            className="eingang-weg"
-            disabled={busy}
-            onClick={w.onClick}
-            aria-labelledby={`eingang-weg-${w.motiv}`}
-            aria-describedby={`eingang-weg-${w.motiv}-unter`}
-          >
-            <span className="eingang-weg-bild"><LotZeichnung motiv={w.motiv} art="hinweis" /></span>
-            <span className="eingang-weg-text">
-              <span id={`eingang-weg-${w.motiv}`} className="eingang-weg-name">{w.name}</span>
-              <span id={`eingang-weg-${w.motiv}-unter`} className="eingang-weg-unter">{w.unter}</span>
-            </span>
-            <Icon name="weiter" size={16} className="zeile-pfeil" />
+        {offen && fuehrung && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => void mitPruefung('baustelle')} aria-label="Baustelle anlegen" aria-describedby="eingang-weg-bau">
+            <WegInhalt motiv="bau" name="Baustelle anlegen" unter="Der Auftrag ist klar" />
           </button>
-        ))}
+        )}
+        {offen && fuehrung && angeboteAn && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => void mitPruefung('angebot')} aria-label="Angebot anlegen" aria-describedby="eingang-weg-beleg">
+            <WegInhalt motiv="beleg" name="Angebot anlegen" unter="Zuerst einen Preis nennen" />
+          </button>
+        )}
+        {besichtigen && (
+          <button type="button" className="eingang-weg" disabled={busy} onClick={() => setBesichtigung(true)} aria-label="Besichtigung vereinbaren" aria-describedby="eingang-weg-plan">
+            <WegInhalt motiv="plan" name="Besichtigung vereinbaren" unter="Zuerst vor Ort ansehen" />
+          </button>
+        )}
       </div>
       <p className="eingang-ablehnen">
         Passt nicht zu uns?

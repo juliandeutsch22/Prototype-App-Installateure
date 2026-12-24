@@ -37,7 +37,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/liegenschaften/LiegenschaftView.tsx': { join: 5, ketten: 0, paket: 18 },
   'src/features/liegenschaften/LiegenschaftVorschlaege.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/liegenschaften/liegenschaftText.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/maintenance/WartungenView.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/materials/KatalogImport.tsx': { join: 0, ketten: 2, paket: 16 },
   'src/features/materials/OffeneLieferantenartikel.tsx': { join: 3, ketten: 0, paket: 16 },
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },

@@ -1279,7 +1279,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     ]);
     // Die Zeile sagt es auch selbst — in „Alle“ steht keine Gruppe darüber.
     const zeile = screen.getByText('AN-2026-0023').closest('li') as HTMLElement;
-    expect(within(zeile).getByText(/^seit \d+ Tagen abgelaufen$/)).toBeInTheDocument();
+    expect(within(zeile).getByText(/^Seit \d+ Tagen abgelaufen$/)).toBeInTheDocument();
   });
 
   it('sucht über Nummer, Kunde und Ort', async () => {

@@ -162,7 +162,7 @@ describe('Offen — die Führung', () => {
     const nutzer = userEvent.setup();
     zeige();
     const knoepfe = await wege();
-    expect(knoepfe.map((k) => k.getAttribute('aria-labelledby') ? document.getElementById(k.getAttribute('aria-labelledby')!)?.textContent : k.textContent))
+    expect(knoepfe.map((k) => k.getAttribute('aria-label') ?? k.textContent))
       .toEqual(['Baustelle anlegen', 'Angebot anlegen', 'Besichtigung vereinbaren', 'Ablehnen']);
     expect(document.querySelectorAll('button.bg-brand')).toHaveLength(0);
     // Jeder Weg steht genau einmal da, nicht noch einmal im Menü.

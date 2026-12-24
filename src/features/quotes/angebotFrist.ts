@@ -17,10 +17,10 @@ export function fristZustand(q: Pick<Quote, 'status' | 'validUntil'>, heute: str
   // Kalendertage: beide Seiten Mitternacht in UTC, damit keine Zeitumstellung einen Tag verschluckt.
   const rest = Math.round((Date.parse(q.validUntil) - Date.parse(heute)) / 86_400_000);
   if (Number.isNaN(rest)) return null;
-  if (rest < 0) return { stand: 'achtung', text: `seit ${rest === -1 ? '1 Tag' : `${-rest} Tagen`} abgelaufen` };
+  if (rest < 0) return { stand: 'achtung', text: `Seit ${rest === -1 ? '1 Tag' : `${-rest} Tagen`} abgelaufen` };
   if (q.status === 'Entwurf') return null;
-  if (rest === 0) return { stand: 'achtung', text: 'nur noch heute gültig' };
+  if (rest === 0) return { stand: 'achtung', text: 'Nur noch heute gültig' };
   return rest <= KNAPP_AB_TAGEN
-    ? { stand: 'achtung', text: `nur noch ${tage(rest)} gültig` }
-    : { stand: 'laeuft', text: `noch ${tage(rest)} gültig` };
+    ? { stand: 'achtung', text: `Nur noch ${tage(rest)} gültig` }
+    : { stand: 'laeuft', text: `Noch ${tage(rest)} gültig` };
 }
