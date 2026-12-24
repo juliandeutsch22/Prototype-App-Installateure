@@ -86,8 +86,9 @@ describe('E97 Schriftskala', () => {
   it('Felder stehen ausdrücklich bei 16 px, auch wo sie erben — sonst zoomte iOS mit der Grundschrift von 15 px beim Antippen', () => {
     expect(ohneKommentare(INDEX)).toMatch(/\ninput,\nselect,\ntextarea \{\s*font-size:\s*var\(--groesse-feld\);\s*\}/);
     // Jede Regel für ein Eingabefeld im Stil nimmt die Feldgröße — auch die Suchfelder (Nachrichten stand bei 15 px).
-    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld|ue-suche)\b/.test(g.selektor));
-    expect(felder.length).toBeGreaterThan(8);
+    const felder = schriftgroessen().filter((g) => /(^|[\s,>(])(input|textarea|select)\b|\.(eingabe-feld|mengen-feld|zaehl-zeile-feld|suchfeld)\b/.test(g.selektor));
+    // Sieben Regeln, seit die Suchfelder einen Baustein teilen (Paket 9).
+    expect(felder.length).toBeGreaterThan(6);
     for (const g of felder) expect(g.wert, `${g.datei} ${g.selektor}`).toBe('var(--groesse-feld)');
   });
 

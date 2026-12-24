@@ -368,6 +368,17 @@ textarea {
 }
 
 /*
+ * DER PLATZHALTER HAT EINE FARBE (Paket 9, V-6), nicht je Feld eine Regel:
+ * wer sie vergaß, bekam das Grau aus Tailwinds Grundstil — 2,5 : 1 in der
+ * Personensuche der Mitarbeiterübersicht und im Suchfenster. Jetzt trägt
+ * jedes Feld mindestens 4,5 : 1 (`lotGrundwerte.test.ts`), hell und dunkel.
+ */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-placeholder);
+}
+
+/*
  * DER RAHMEN UM EINEN ZUSTAND IN EINER BÜNDIGEN KARTE (E98, 18.11.2026).
  * Viele Ansichten setzen Laden, Fehler oder Leer in einen Rahmen mit 16 px
  * Polster (`p-4`, `px-4`). Der Rand des Blatts ist am Schreibtisch aber
@@ -1372,7 +1383,6 @@ textarea {
   .schritt-jetzt i { height: 3px; margin-top: 0.5625rem; background: var(--accent-deep); }
   .schritt-jetzt i::after { content: ''; position: absolute; left: 0; top: -0.5rem; width: 6px; height: 10px; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
   .schritt-jetzt { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
-  .suche { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); font-size: var(--groesse-inhalt); flex: 1; }
   /* Ansichten und Filter tragen dieselbe ruhige Unterstreichung wie die Register. */
   .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75rem; border-bottom: 1px solid var(--border); background: transparent; }
   /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */

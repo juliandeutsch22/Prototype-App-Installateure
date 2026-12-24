@@ -29,7 +29,7 @@ for (const [breite, soll] of [[390, 16], [834, 24], [1440, 24]] as const) {
 
   test(`D2-A5: „Weitere Kunden laden“ beginnt auf der Flucht — ${breite} px (vorher ab dem Tablet 16)`, async ({ page }) => {
     await oeffnen(page, '/customers', breite, { extra: '&bestand=gewachsen' });
-    const abstand = await page.locator('.nachladen button').evaluate((k) => Math.round(k.getBoundingClientRect().left - k.closest('.karte')!.getBoundingClientRect().left));
+    const abstand = await page.getByRole('button', { name: 'Weitere Kunden laden' }).evaluate((k) => Math.round(k.getBoundingClientRect().left - k.closest('.karte')!.getBoundingClientRect().left));
     expect(abstand).toBe(soll);
   });
 }

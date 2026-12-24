@@ -108,6 +108,8 @@ function inventar() {
         if (tag === 'Navigate' && a.to) neu('weiterleitung', a.to);
         if (a.label && !KNOEPFE.has(tag) && !VERWEISE.has(tag)) neu('beschriftung', a.label, tag);
         if (a['aria-label'] && !KNOEPFE.has(tag) && !VERWEISE.has(tag)) neu('name', a['aria-label'], tag);
+        // Das Suchfeld trägt seinen Namen für die Vorlesehilfe als `name` und setzt ihn am `input` (Paket 9): dieselbe Bedienstelle wie vorher von Hand.
+        if (tag === 'Suchfeld' && a.name) neu('name', a.name, 'input');
         if (a.title && !KNOEPFE.has(tag) && !VERWEISE.has(tag) && tag !== 'Card' && tag !== 'PageHeader') neu('hinweis', a.title, tag);
         if (tag === 'PageHeader' && a.title) neu('seite', a.title);
         if (tag === 'Card' && a.title) neu('blatt', a.title);

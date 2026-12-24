@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import Icon from './Icon';
+import Suchfeld from './Suchfeld';
 import { useWischen, WischAktionen, type WischAktion } from './useWischen';
 
 /**
@@ -105,19 +105,7 @@ export function Listenleiste({
       {(suche || zusatz) && (
         <div className="listenleiste-werkzeug">
           {zusatz && <div className="listenleiste-zusatz">{zusatz}</div>}
-          {suche && (
-            <div className="listenleiste-suche">
-              <Icon name="lupe" size={18} aria-hidden="true" />
-              <input
-                id={suche.id}
-                type="search"
-                aria-label={suche.name ?? 'Suche'}
-                placeholder={suche.platzhalter}
-                value={suche.wert}
-                onChange={(e) => suche.onChange(e.target.value)}
-              />
-            </div>
-          )}
+          {suche && <Suchfeld {...suche} />}
         </div>
       )}
     </div>

@@ -179,10 +179,6 @@
 /* Der äußere Suchrahmen zeigt den Fokus für Lupe und Eingabe gemeinsam.
    Der globale Feld-Schatten gehört hier nicht noch einmal ins Innere. */
 .listenleiste-suche input:focus { outline: none; box-shadow: none; }
-/* Dasselbe für die runde Suche der Nachrichten (Posteingang, Neue Nachricht):
-   die Pille ist der Rahmen, innen kein zweiter Ring; im Fokus färbt sich
-   ihr Rand (`lot-nachrichten.css`), außen kommt keine zweite Linie (E75). */
-.chat-suche input:focus { outline: none; box-shadow: none; }
 :root :where(.navi, .kopfzeile, .meldung, .meldung-fehler) :where(button, a, input):focus-visible { outline-color: #fff; }
 .unten :where(button, a):focus-visible { outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) {

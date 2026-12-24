@@ -630,6 +630,15 @@
   @media (min-width: 760px) {
     .listenleiste { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
     .listenleiste-werkzeug { flex: 0 1 30rem; margin-left: auto; justify-content: flex-end; }
+    /*
+      BRICHT DIE LEISTE UM, NIMMT DIE SUCHE DIE GANZE ZEILE (Paket 9, D2-A13).
+      Am Tablet stand sie rechtsbündig in der zweiten Zeile, links 144 px
+      Loch. Beide dürfen wachsen, die Reiter hunderttausendmal so stark: stehen
+      sie in einer Zeile, geht der Rest an die Reiter und die Suche bleibt
+      30 rem; steht die Suche allein, füllt sie ihre Zeile.
+    */
+    .listenleiste-reiter { flex: 100000 1 auto; display: flex; flex-direction: column; align-items: flex-start; }
+    .listenleiste-reiter + .listenleiste-werkzeug { flex: 1 1 30rem; }
   }
   .listenleiste-reiter { min-width: 0; }
   /*
@@ -639,12 +648,13 @@
   .listenleiste-reiter .segment { grid-auto-columns: auto; }
   .listenleiste-werkzeug { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; min-width: 0; }
   .listenleiste-zusatz { flex: none; max-width: 100%; }
-  .listenleiste-suche { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); }
+  /* Das Suchfeld (`Suchfeld.tsx`): dieselbe Gestalt überall, die Breite gibt der Ort. */
+  .listenleiste-werkzeug > .listenleiste-suche { flex: 1 1 14rem; }
+  .listenleiste-suche { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); cursor: text; }
   /* Im Fokus färbt sich nur der Rand (E75) — wie bei jedem Feld, ohne zweite Linie. */
   .listenleiste-suche:focus-within { border-color: var(--brand-fixed); }
   /* Ein langer Hinweis endet am Handy mit „…“ statt mitten im Wort abgeschnitten („Kunde, Baustelle oder Mona“, 09.11.2026). */
   .listenleiste-suche input { flex: 1; min-width: 0; padding: 0.5rem 0; border: 0; background: transparent; color: var(--text); font-size: var(--groesse-feld); text-overflow: ellipsis; }
-  .listenleiste-suche input::placeholder { color: var(--text-placeholder); }
   /* Der Rahmen um Lupe und Feld zeigt den Fokus; das Eingabefeld darin trägt keinen eigenen. */
   .listenleiste-suche input:focus-visible { outline: none; }
   /*
