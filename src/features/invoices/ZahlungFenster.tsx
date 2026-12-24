@@ -294,10 +294,11 @@ export default function ZahlungFenster({
             Senklot vermerkt nur die Zahlung.
           </p>
         )}
-        {zahlungFuer && zRichtung === 'eingang' && offenerRuecklass(zahlungFuer) > 0 && (
+        {/* Aus dem Stand im Fenster wie „Offen“ darüber (Dezember 2026, V2) — nicht aus dem vom Öffnen. */}
+        {zahlungsStand && zRichtung === 'eingang' && offenerRuecklass(zahlungsStand) > 0 && (
           <p className="mt-2 text-meta text-ink-muted">
-            Davon {zahlungFuer.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
-            {euro(offenerRuecklass(zahlungFuer))}, fällig am {datumAT(ruecklassFaelligAm(zahlungFuer) ?? '')}.
+            Davon {zahlungsStand.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'}{' '}
+            {euro(offenerRuecklass(zahlungsStand))}, fällig am {datumAT(ruecklassFaelligAm(zahlungsStand) ?? '')}.
           </p>
         )}
         {zahlungFuer?.skontoProzent && zahlungFuer.skontoBis && (

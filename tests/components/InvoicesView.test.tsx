@@ -7208,6 +7208,19 @@ describe('Zahlungsdialog (Paket 15)', () => {
     expect(versuche()[1]![0]).not.toBe(versuche()[0]![0]);
   });
 
+  it('V2: der offene Haftrücklass folgt den Eingängen im Fenster, nicht dem Stand beim Öffnen', async () => {
+    const d = await oeffnen({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2029-08-01' });
+    const satz = () => within(d).queryByText(/^Davon Haftrücklass/);
+    // Gleich geblieben: solange nichts eingegangen ist, steht der ganze Rücklass da.
+    expect(satz()).toHaveTextContent('Davon Haftrücklass € 60,00, fällig am 01.08.2029.');
+    const betrag = within(d).getByLabelText(/^Betrag/);
+    await userEvent.clear(betrag);
+    await userEvent.type(betrag, '1170');
+    bisherigeZahlungen = [eingang(1170)];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(satz()).toHaveTextContent('Davon Haftrücklass € 30,00'));
+  });
+
   it('die Rückfrage „mehr als offen“ beantwortet kein zweites Enter', async () => {
     const d = await oeffnen();
     const betrag = within(d).getByLabelText(/^Betrag/);
