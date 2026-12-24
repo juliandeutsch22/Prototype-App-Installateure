@@ -341,9 +341,9 @@ Nachtlauf darf nicht wegzuklicken sein.
   Auslieferung kennt die neue Frage an den Worker nicht und kann bei sehr
   zähem Netz noch einmal hart räumen. Grund: liegt beim alten Code auf dem
   Gerät; ab dieser Fassung tritt es nicht mehr auf.
-- **Einsatz über mehrere Tage: höchstens 62 Tage je Speichern** (E85).
-  Grund fachlich: so weit reicht die Prüfung der Abwesenheiten
-  (`wochenplan_abwesend`); darüber wüsste sie nichts mehr.
+- **Einsatz über mehrere Tage: höchstens ein Jahr (366 Tage) je Speichern** (E85, bis 24.12.2026 waren
+  es 62 Tage). Grund: Sicherheit — eine vertippte Jahreszahl legte sonst Tausende Einsätze an. Eine
+  längere Baustelle bekommt das nächste Jahr mit dem nächsten Speichern.
 - **Die Rüstliste entsteht an den Folgetagen nicht von selbst** (E85); eine
   vorhandene bekommt die neue Mannschaft. Grund fachlich: Material wird
   einmal geladen und verbaut, an jedem Tag stünde es doppelt angefordert.
@@ -357,7 +357,8 @@ Nachtlauf darf nicht wegzuklicken sein.
   Liste — dort plant die Leiste am Einsatz um.
 - **Umplanen auf einen Feiertag wird abgewiesen, auch für Notdienst** (E88).
   Grund: Sicherheit — eine Geste soll dort nicht still landen; bewusst geht
-  es über „Einsatz planen“.
+  es über „Einsatz planen“. Fällt dort jemand aus, der schon eingeteilt ist,
+  geht „Ersetzen“ auch am Feiertag (D4-C1, 24.12.2026).
 - **Entfernen aus dem Wochenplan mit Rückfrage, ohne „Rückgängig“** (E88).
   Grund: Daten — die Zeile ist danach weg; sie wiederherzustellen hieße,
   einen inzwischen vielleicht umgeplanten Einsatz samt Meldung neu anzulegen.
@@ -1281,9 +1282,22 @@ Betrieb.
 - **Die Meldung zum Einsatzplan kommt nur auf Geräte mit eingeschalteten Meldungen; ob sie erscheint,
   entscheidet das Telefon** (E69). Grund: Gerät.
 
-**Entfallen:** „Push bei geändertem Einsatzplan nur für heute und morgen“ (E85) — die Meldung reicht bis
-zum nächsten Arbeitstag, am Freitag also bis Montag.
+- **Im Terminformular sieht die Verwaltung nur bei freigegebenem Wochenplan, wer an dem Tag fehlt** (P-6).
+  Grund: Datenschutz — sonst erführe sie Abwesenheiten, die ihr die App nirgends zeigt.
+- **„Krank melden“ am Einsatz gibt es nur für Büro und Geschäftsführung, nicht für die Projektleitung**
+  (D4-C1). Grund: Datenschutz — Krankmeldungen erfasst, wer die Zeiten führt; der Projektleitung zeigt
+  der Plan nur, dass jemand fehlt.
+- **„Ersetzen“ hat kein „Rückgängig“** (D4-C1). Grund fachlich: zurück hieße, jemanden einzuteilen, der
+  an dem Tag fehlt; das weist die Datenbank ab. Der Einsatz lässt sich weiter umplanen.
+- **Fremde Änderungen an Abwesenheiten und Terminen kommen in den offenen Plan nicht sofort, sondern
+  bei der Rückkehr in die App, beim Öffnen des Einsatzfensters und alle fünf Minuten** (P-4). Grund:
+  Datenschutz — für Krankmeldungen gibt es keinen Kanal, den die Projektleitung hören dürfte. Nach dem
+  Speichern wird der Tag noch einmal gefragt; wer inzwischen fehlt, steht in der Meldung.
 
+**Entfallen:** „Push bei geändertem Einsatzplan nur für heute und morgen“ (E85) — die Meldung reicht bis
+zum nächsten Arbeitstag, am Freitag also bis Montag. „Höchstens 62 Tage je Speichern“ (E85) — die
+Abwesenheiten kommen jetzt für den ganzen Zeitraum auf einmal. „Der Plan merkt sich auch einen Stand
+ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser
