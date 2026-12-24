@@ -588,13 +588,16 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
         platz.innerHTML = '<div class="skeleton h-4" style="width:60%"></div>';
         eltern.replaceChild(platz, verlauf);
         await new Promise((f) => setTimeout(f, 400));
+        // Festhalten, dass das Abbild eingesetzt wurde — nicht ein Bild später nachsehen: malt WebKit unter Last erst nach 160 ms, ist es schon wieder weg.
+        let geist = false;
+        const waechter = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('platzhalter-geist')) geist = true; });
+        waechter.observe(eltern, { childList: true });
         // Wie die App: der Inhalt kommt, und im selben Zug springt das Gespräch ans Ende.
         eltern.replaceChild(verlauf, platz);
         r.scrollTop = r.scrollHeight;
         const gesprungen = r.scrollTop;
-        await new Promise((f) => requestAnimationFrame(f));
-        const geist = !!eltern.querySelector('.platzhalter-geist');
         await new Promise((f) => setTimeout(f, 400));
+        waechter.disconnect();
         return { gesprungen, danach: r.scrollTop, geist };
       });
       // Voraussetzungen: es war etwas zu rollen, und der Übergang lief wirklich.
