@@ -156,7 +156,31 @@ export function schultagGutschriftMin(
   return Math.max(Math.min(unterrichtMin, sollMin), sollMin - arbeitMin);
 }
 
-/** Die gearbeiteten Minuten je Tag (nur „Anwesend“) — für `schultagGutschriftMin`. */
+/**
+ * KRANK AB MITTAG (Z-8): „Krank“ aus einer Krankmeldung kann an deren erstem
+ * Tag neben gearbeiteter Zeit stehen. Nur mit Meldung: eine ältere Zeile ohne
+ * sie zählt weiter mit dem ganzen Tagessoll, damit alte Salden stehen bleiben.
+ * Dass es nur der erste Tag ist, hält die Datenbank (`app.ganzer_tag_allein`).
+ */
+export function krankAusMeldung(e: { status: Zeitangaben['status']; krankmeldungId?: string | null }): boolean {
+  return e.status === 'Krank' && !!e.krankmeldungId;
+}
+
+/**
+ * Was ein ganztägiger Eintrag gutschreibt, in Minuten: das Soll des Tages —
+ * neben Arbeit weniger. Eine Stelle für Saldo, Monat und Tagesansicht;
+ * dieselbe Rechnung steht in `app.zeitkonto_rechnung`.
+ */
+export function tagesgutschriftMin(
+  sollMin: number,
+  e: { status: Zeitangaben['status']; unterrichtMin?: number | null; krankmeldungId?: string | null },
+  arbeitMin: number,
+): number {
+  if (e.status === 'Berufsschule') return schultagGutschriftMin(sollMin, e.unterrichtMin, arbeitMin);
+  return krankAusMeldung(e) ? Math.max(0, sollMin - arbeitMin) : sollMin;
+}
+
+/** Die gearbeiteten Minuten je Tag (nur „Anwesend“) — für `tagesgutschriftMin`. */
 export function arbeitJeTag(eintraege: ReadonlyArray<Zeitangaben & { date?: string }>): Map<string, number> {
   const m = new Map<string, number>();
   for (const e of eintraege) {

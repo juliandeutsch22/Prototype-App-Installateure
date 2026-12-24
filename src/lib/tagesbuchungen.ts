@@ -1,3 +1,4 @@
+import { krankAusMeldung } from '@shared/arbeitszeit';
 import type { TimeEntry } from '@/types';
 import { normProjectNumber, tagesStatusName } from './time';
 
@@ -46,6 +47,8 @@ export interface Tagesbuchung {
   /** Nur für Zeitausgleich und Anwesenheit von Belang: stundenweise oder ganztags. */
   startTime?: string;
   endTime?: string;
+  /** Nur bei „Krank“: aus einer Krankmeldung — an deren erstem Tag steht Arbeit daneben (Z-8). */
+  krankmeldungId?: string | null;
 }
 
 /**
@@ -80,6 +83,21 @@ function istGanztags(e: Tagesbuchung): boolean {
 function nebenSchule(a: Tagesbuchung, b: Tagesbuchung): boolean {
   return (a.status === 'Berufsschule' && b.status === 'Anwesend')
     || (a.status === 'Anwesend' && b.status === 'Berufsschule');
+}
+
+/**
+ * KRANK AB MITTAG (Z-8): am ersten Tag einer Krankmeldung steht „Krank“ neben
+ * dem gearbeiteten Vormittag, in beiden Reihenfolgen. Ob es der erste Tag ist,
+ * weiß hier nur, wer die Tage davor kennt (`TimeForm`); sonst entscheidet die
+ * Datenbank (`app.ganzer_tag_allein`) und sagt es im selben Wortlaut.
+ */
+function nebenKrank(a: Tagesbuchung, b: Tagesbuchung): boolean {
+  return (krankAusMeldung(a) && b.status === 'Anwesend') || (a.status === 'Anwesend' && krankAusMeldung(b));
+}
+
+/** Arbeit neben Berufsschule oder neben dem ersten Krankheitstag. */
+function arbeitDaneben(a: Tagesbuchung, b: Tagesbuchung): boolean {
+  return nebenSchule(a, b) || nebenKrank(a, b);
 }
 
 /**
@@ -132,14 +150,14 @@ export function buchungKonflikt(
 ): string | null {
   if (vorhandene.length === 0) return null;
 
-  const ganztags = vorhandene.find((v) => istGanztags(v) && !nebenSchule(neu, v));
+  const ganztags = vorhandene.find((v) => istGanztags(v) && !arbeitDaneben(neu, v));
   if (ganztags) {
     const name = tagesStatusName(ganztags.status);
     return `Für diesen Tag ist bereits „${name}“ eingetragen. ${name} gilt für den ganzen Tag — zum Ändern bitte den bestehenden Eintrag bearbeiten.`;
   }
 
   if (istGanztags(neu)) {
-    if (vorhandene.every((v) => nebenSchule(neu, v))) return null;
+    if (vorhandene.every((v) => arbeitDaneben(neu, v))) return null;
     return `Für diesen Tag sind bereits Zeiten gebucht. „${tagesStatusName(neu.status)}“ gilt für den ganzen Tag — dafür müssen die gebuchten Zeiten zuerst gelöscht werden.`;
   }
 
@@ -155,8 +173,8 @@ export function buchungKonflikt(
   // Alles, was hier noch übrig ist und nicht stundenweise frei ist, ist
   // Arbeit — auch ein Eintrag ohne erkennbaren Status. Im Zweifel prüfen.
   const frei = vorhandene.filter((v) => istTeilfrei(v.status));
-  // Der Schultag daneben ist keine gearbeitete Zeit, mit der sich diese überschneiden könnte.
-  const arbeit = vorhandene.filter((v) => !istTeilfrei(v.status) && v.status !== 'Berufsschule');
+  // Der Schul- oder Krankheitstag daneben ist keine gearbeitete Zeit, mit der sich diese überschneiden könnte.
+  const arbeit = vorhandene.filter((v) => !istTeilfrei(v.status) && v.status !== 'Berufsschule' && v.status !== 'Krank');
   const gegen = istTeilfrei(neu.status) ? arbeit : frei;
   const ueberFrei = gegen.find((v) => ueberschneiden(neu, v));
   if (ueberFrei) {
@@ -255,7 +273,7 @@ export function tageMitEchterDoppelung(
  * Doppelung.
  */
 function doppeltMit(a: Tagesbuchung, b: Tagesbuchung): boolean {
-  if (nebenSchule(a, b)) return false;
+  if (arbeitDaneben(a, b)) return false;
   if (istGanztags(a) || istGanztags(b)) return true;
   const zaA = a.status === 'Zeitausgleich';
   const zaB = b.status === 'Zeitausgleich';

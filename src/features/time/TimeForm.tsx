@@ -549,7 +549,18 @@ export default function TimeForm({
     Die Sperren des Tages prüfen weiter nur den Tag selbst.
   */
   const [umDenTag, setUmDenTag] = useState<TimeEntry[] | null>(null);
-  const tagesEintraege = useMemo(() => umDenTag?.filter((r) => r.date === date) ?? null, [umDenTag, date]);
+  const tagesEintraege = useMemo(() => {
+    if (!umDenTag) return null;
+    /*
+      KRANK NEBEN ARBEIT NUR AM ERSTEN TAG DER MELDUNG (Z-8). War schon der
+      Vortag krank gemeldet, ist es ein späterer: dann sagt es die Maske, bevor
+      gespeichert wird. Über ein Wochenende hinweg sagt es die Datenbank.
+    */
+    const davor = new Set(umDenTag.filter((r) => r.date < date && r.krankmeldungId).map((r) => r.krankmeldungId));
+    return umDenTag
+      .filter((r) => r.date === date)
+      .map((r) => (davor.has(r.krankmeldungId) ? { ...r, krankmeldungId: undefined } : r));
+  }, [umDenTag, date]);
   /*
     NACH JEDEM BUCHEN NEU LADEN. Das Formular bleibt für die nächste Buchung
     stehen; ohne diesen Zähler prüfte es die nächste gegen den Tag VOR der
@@ -618,11 +629,13 @@ export default function TimeForm({
               projectNumber: canHaveProject ? projectNumber : '',
               startTime: mitZeiten ? startTime : undefined,
               endTime: mitZeiten ? endTime : undefined,
+              // Eine neue Krankmeldung beginnt an diesem Tag: neben Arbeit erlaubt (Z-8).
+              krankmeldungId: alsKrankmeldung ? 'neu' : undefined,
             },
             tagesEintraege,
           )
         : null,
-    [tagesEintraege, status, projectNumber, canHaveProject, mitZeiten, startTime, endTime],
+    [alsKrankmeldung, tagesEintraege, status, projectNumber, canHaveProject, mitZeiten, startTime, endTime],
   );
 
   /*
@@ -1416,8 +1429,9 @@ export default function TimeForm({
             Wird als Krankmeldung erfasst; das Ende lässt sich später ändern.
             <InfoHint about="Krankmeldung">
               Die Arbeitstage bis zum Ende stehen als „Krank“ im Zeitkonto, das Büro sieht die
-              Meldung. Ist das Ende noch offen, das voraussichtliche eintragen — ändern geht
-              später über die Meldung.
+              Meldung. Arbeit am ersten Tag bleibt stehen, „Krank“ füllt den Rest des Tages auf.
+              Ist das Ende noch offen, das voraussichtliche eintragen — ändern geht später über die
+              Meldung.
             </InfoHint>
           </p>
           <InputField

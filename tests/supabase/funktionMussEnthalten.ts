@@ -106,4 +106,14 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     merkmale: ['app.zeitkonto_monate_gemerkt(', 'u.role in (\'Geschäftsführung\', \'Administrator\') and u.fuehrt_zeitkonto'],
     warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000); Zeitkonto für Administratoren (20261228032000)',
   },
+  {
+    funktion: 'app.ganzer_tag_allein()',
+    merkmale: ['app.krank_erster_tag(new.status', 'app.krank_erster_tag(t.status', "t.status <> 'Berufsschule'"],
+    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag',
+  },
+  {
+    funktion: 'app.zeitkonto_rechnung(uuid[],date,date)',
+    merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0"],
+    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag',
+  },
 ];

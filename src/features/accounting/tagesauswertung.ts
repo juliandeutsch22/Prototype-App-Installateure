@@ -13,7 +13,7 @@ import {
   hatArbeitszeitVerlauf,
   tagessollStunden,
 } from '@/lib/time';
-import { freigestelltMin, schultagGutschriftMin } from '@shared/arbeitszeit';
+import { freigestelltMin, tagesgutschriftMin } from '@shared/arbeitszeit';
 import { grenzText, type Grenzfall } from './arbeitszeitGrenzen';
 
 /**
@@ -198,18 +198,18 @@ export function tagesauswertung({
       stundenweise Freistellung zieht ihre Minuten ab. Ungerundet — die
       Monatsauswertung rundet einmal am Ende, die Woche auch.
     */
-    const gutgeschrieben = amTag.some((e) => istGanztagsGutschrift(e));
     /*
-      Ausser am Berufsschultag mit Arbeit danach (Runde 6, M1): dann bleibt
-      vom Soll, was die Arbeit füllt (`schultagGutschriftMin`).
+      Ausser am Berufsschultag mit Arbeit danach (Runde 6, M1) und am ersten
+      Krankheitstag mit Arbeit davor (Z-8): dann bleibt vom Soll, was die
+      Arbeit füllt (`tagesgutschriftMin`).
     */
-    const schule = amTag.find((e) => e.status === 'Berufsschule');
+    const ganze = amTag.filter((e) => istGanztagsGutschrift(e));
     const sollImSaldoMin = !imSoll
       ? 0
-      : gutgeschrieben
-        ? schule && !amTag.some((e) => e !== schule && istGanztagsGutschrift(e))
+      : ganze.length > 0
+        ? ganze.length === 1
           ? anteil * tagessollStunden(user, tag) * 60
-            - schultagGutschriftMin(anteil * tagessollStunden(user, tag) * 60, schule.unterrichtMin, istMin)
+            - tagesgutschriftMin(anteil * tagessollStunden(user, tag) * 60, ganze[0], istMin)
           : 0
         : anteil * tagessollStunden(user, tag) * 60 - amTag.reduce((s, e) => s + freigestelltMin(e), 0);
     const mitZeit = amTag.filter((e) => e.startTime && e.endTime);

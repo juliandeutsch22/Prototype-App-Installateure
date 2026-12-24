@@ -14,6 +14,7 @@ Migrationen `20261228010000` bis `20261228049000`.
 | N-Z-4 | Nachgestellt: „Der Monat 08/2026 ist abgeschlossen — Änderungen nur über einen Korrekturantrag …“ beim Speichern der Benutzerakte; die Akte zeigte davon nur „Die Änderungen konnten nicht gespeichert werden.“ `20261228031000` nennt den Betriebsurlaub und den Weg, die Akte zeigt den Grund | `monatsabschluss.test.ts`: ohne die Migration 1 rot, die zwei „bleibt gleich“ grün. `BenutzerakteView.test.tsx`: mit dem festen Satz rot |
 | Grenze 5 | Die Vorschau beim Kürzen zählt Arbeitstage (`urlaubsTage` mit Verlauf und Feiertagen, 24./31.12. halb) und lässt Teile ohne Arbeitstag weg wie `urlaub_kuerzen` | `kuerzenVorschau.test.ts`, `AntragKnopf.test.tsx`: mit der alten Vorschau rot; „ohne Arbeitszeit der Person nur die Zeiträume“ hält den bisherigen Satz fest |
 | Grenze 11 | `20261228032000` und `fuehrtZeitkonto`: der Schalter „Führt ein Zeitkonto“ der Benutzerakte wirkt auch für die Rolle Administrator. Er steht auf „aus“ | `zeitkontoSaldo.test.ts` (App = Datenbank; aus: kein Konto): ohne die Migration rot, die Bestandsprüfung bleibt grün. `rollenPaket4`, `BenutzerakteView`, `AccountingView`: mit der alten Regel 3 rot |
+| Z-8 | `20261228040000`: am ersten Tag einer Krankmeldung steht „Krank“ neben Arbeit, in beiden Reihenfolgen und über den Timer; gutgeschrieben wird `max(0, Soll − Arbeit)`. Eine Stelle in der App (`tagesgutschriftMin`), eine in der Datenbank (`app.zeitkonto_rechnung`). Lohn-CSV: Krank-Tag, dazu „Krank neben Arbeit(Std)“, nur wenn es einen solchen Tag gibt | `krankAbMittag.test.ts` (Datenbank): ohne die Migration 5 rot, die 6 „bleibt gleich“ grün; `krankAbMittag.test.ts` (App): alte Rechnung 6 rot. Altbestand: `zeitkontoZwischenstand.test.ts` und einmalig alte gegen neue Funktion, 325 Monate, 0 Abweichungen |
 
 Zu Z-6: der Jugendschutz-Wächter kann über den Antrag nicht greifen, weil nur das Büro entscheidet und
 er nur die Person selbst sperrt; geprüft ist deshalb, dass die Jugendliche beantragt, aber nicht umsetzt.
@@ -27,3 +28,9 @@ Zu N-Z-3: das Papier sah einen Eintrag im Verlauf des Abschlusses (`zeit_monatsa
 liest jeder im Betrieb, und ihr jüngster Eintrag ist der Stand des Monats: ein Austritt stünde dort für alle
 sichtbar, und eine ältere App-Fassung hielte den Monat für offen. Das Änderungsjournal hat die Angaben schon,
 auch für Änderungen vor der Auslieferung.
+
+Zu Z-8: die Regel greift nur bei Zeilen aus einer Krankmeldung (`krankmeldung_id`). Eine alte Zeile „Krank“ ohne
+Meldung neben Arbeit zählt weiter ganz, und wer eine bestehende Meldung nur verlängert, ändert den ersten Tag nicht.
+Arbeit neben einem Krank-Tag aus einer Meldung konnte nur zwischen dem 24. und 26.09.2026 entstehen (vor
+`app.ganzer_tag_allein`) oder durch eine Einspielung; ein solcher Tag zählt jetzt nicht mehr doppelt. Die Sicht
+`monthly_stats` zählt Krank-Tage weiter ganz: die App rechnet den Saldo seit dem 15.11. nicht mehr daraus.

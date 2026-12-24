@@ -13,7 +13,8 @@ import { budgetArt } from './einstufung';
 import { DEFAULT_VACATION_DAYS as DEFAULT_URLAUBSTAGE } from './db/benutzerVorgaben';
 import { ARZTBESUCH_VERMERK, istArztbesuchTag } from '@shared/freistellung';
 import {
-  arbeitJeTag, calcWorkMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared, schultagGutschriftMin,
+  arbeitJeTag, calcWorkMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared, krankAusMeldung,
+  schultagGutschriftMin, tagesgutschriftMin,
 } from '@shared/arbeitszeit';
 import {
   getAustrianHolidayName,
@@ -916,17 +917,17 @@ function ganztagGutschreiben(e: Pick<TimeEntry, 'status' | 'date' | 'startTime' 
 
 /**
  * Was ein ganztägiger Eintrag gutschreibt, in Minuten — das Tagessoll, am
- * Berufsschultag mit Arbeit danach weniger (`schultagGutschriftMin`, Runde 6,
- * M1). `arbeit` sind die gearbeiteten Minuten je Tag derselben Person.
+ * Berufsschultag mit Arbeit danach und am ersten Krankheitstag mit Arbeit
+ * davor weniger (`tagesgutschriftMin`; Runde 6, M1 und Z-8). `arbeit` sind die gearbeiteten Minuten je Tag derselben Person.
  */
 function ganztagMinuten(
   user: Pick<AppUser, 'weeklyTargetHours' | 'workDays' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf'>>,
-  e: Pick<TimeEntry, 'status' | 'date' | 'unterrichtMin'>,
+  e: Pick<TimeEntry, 'status' | 'date' | 'unterrichtMin' | 'krankmeldungId'>,
   halbeTage: boolean,
   arbeit: Map<string, number>,
 ): number {
   const soll = tagesAnteil(e.date, halbeTage) * tagessollStunden(user, e.date) * 60;
-  return e.status === 'Berufsschule' ? schultagGutschriftMin(soll, e.unterrichtMin, arbeit.get(e.date) ?? 0) : soll;
+  return tagesgutschriftMin(soll, e, arbeit.get(e.date) ?? 0);
 }
 
 /**
@@ -1028,7 +1029,8 @@ export function calcOverallSaldo(
  * der Arbeitszeit). Diese Fassung bleibt als zweite, unabhängige Rechnung für
  * die Prüfungen der Bilanzsicht `monthly_stats` (die die alte App weiter
  * liest) — sie kennt den Verlauf der Arbeitszeit NICHT und gilt nur für
- * Personen ohne Änderung.
+ * Personen ohne Änderung. Auch „Krank ab Mittag“ (Z-8) kennt die Sicht nicht:
+ * sie zählt Krankheitstage nur.
  *
  * Das Ergebnis muss auf die Minute mit `calcOverallSaldo` übereinstimmen —
  * es ist dieselbe Zahl, nur aus verdichteten Daten. Genau das prüft
@@ -1192,6 +1194,13 @@ export interface MonthStats {
    */
   berufsschuleDays: number;
   berufsschuleMin: number;
+  /**
+   * Krank ab Mittag (Z-8): Krankheitstage neben Arbeit und die Stunden, die sie
+   * gutschreiben — die Lohnverrechnung zahlt an ihnen nur den Rest des Tages
+   * fort. Stecken in `krankDays` und im Saldo schon.
+   */
+  krankNebenArbeitDays: number;
+  krankNebenArbeitMin: number;
   /** Sonderurlaub (Dienstverhinderung) ganztags im Monat, in Tagen (Plan 10.3). */
   sonderurlaubDays: number;
   /** Pflegefreistellung ganztags, in Tagen. */
@@ -1337,9 +1346,14 @@ export function calcMonthStats(
     der Unterschied als Soll stehen — sonst zählte die Arbeit doppelt.
   */
   const arbeit = arbeitJeTag(monthEntries);
-  const schulGutschrift = (e: TimeEntry) =>
+  const teilGutschrift = (e: TimeEntry) =>
     ganztagMinuten(user, e, halbeTage, arbeit);
-  const berufsschuleMin = Math.round(schultage.reduce((s, e) => s + schulGutschrift(e), 0));
+  const berufsschuleMin = Math.round(schultage.reduce((s, e) => s + teilGutschrift(e), 0));
+  // Krank ab Mittag (Z-8): derselbe Unterschied am ersten Tag der Krankmeldung.
+  const krankNebenArbeit = monthEntries.filter((e) => krankAusMeldung(e) && (arbeit.get(e.date) ?? 0) > 0);
+  const krankNebenArbeitMin = Math.round(
+    krankNebenArbeit.filter((e) => imSoll.has(e.date)).reduce((s, e) => s + teilGutschrift(e), 0),
+  );
 
   /*
     SONDERURLAUB IM MONAT (Plan 10.3) — für Lohn-CSV und Stundennachweis.
@@ -1378,11 +1392,11 @@ export function calcMonthStats(
         ),
       )
     : Math.round(requiredDays * dailyTargetH * 60);
-  const schulRest = schultage
+  const teilRest = [...schultage, ...krankNebenArbeit]
     .filter((e) => imSoll.has(e.date))
-    .reduce((s, e) => s + tagesAnteil(e.date, halbeTage) * tagessollStunden(user, e.date) * 60 - schulGutschrift(e), 0);
-  const sollGanzeUndSchule = sollGanzeTage + Math.round(schulRest);
-  const sollMin = freigestelltImSoll > 0 ? Math.max(0, sollGanzeUndSchule - freigestelltImSoll) : sollGanzeUndSchule;
+    .reduce((s, e) => s + tagesAnteil(e.date, halbeTage) * tagessollStunden(user, e.date) * 60 - teilGutschrift(e), 0);
+  const sollMitTeiltagen = sollGanzeTage + Math.round(teilRest);
+  const sollMin = freigestelltImSoll > 0 ? Math.max(0, sollMitTeiltagen - freigestelltImSoll) : sollMitTeiltagen;
 
   /*
     DER RESTURLAUB KOMMT AUS `urlaubsStand` UND WIRD HIER NICHT GERECHNET.
@@ -1465,6 +1479,8 @@ export function calcMonthStats(
     zaMin,
     berufsschuleDays,
     berufsschuleMin,
+    krankNebenArbeitDays: krankNebenArbeit.length,
+    krankNebenArbeitMin,
     sonderurlaubDays,
     pflegeDays,
     unbezahltDays,

@@ -1777,7 +1777,8 @@ export default function VacationsView() {
               Keine Genehmigung nötig — die Tage stehen sofort im Zeitkonto.
               <InfoHint about="Krankmeldung">
                 Eine Krankmeldung braucht keine Genehmigung: die Tage stehen sofort als „Krank“ im
-                Zeitkonto, und das Büro sieht die Meldung. Ist das Ende noch offen, das
+                Zeitkonto, und das Büro sieht die Meldung. Arbeit am ersten Tag bleibt stehen,
+                „Krank“ füllt den Rest des Tages auf. Ist das Ende noch offen, das
                 voraussichtliche eintragen — ändern geht jederzeit.
               </InfoHint>
             </p>

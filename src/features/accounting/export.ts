@@ -286,6 +286,7 @@ export function buildMonthCsv(
   const kontoText = (u: AppUser, deaktiviert?: boolean) =>
     u.austritt && u.austritt <= monatsEnde ? `Austritt ${fmtDate(u.austritt)}` : deaktiviert ? 'deaktiviert' : '';
   const mitDeaktivierten = rows.some((r) => kontoText(r.user, r.deaktiviert) !== '');
+  const mitKrankNebenArbeit = rows.some((r) => r.stats.krankNebenArbeitDays > 0);
   lines.push('', 'Mitarbeiter-Zusammenfassung');
   lines.push(
     row([
@@ -325,6 +326,10 @@ export function buildMonthCsv(
       // Seit 09.11.2026, ganz hinten und nur, wenn jemand Ausgeschiedener im
       // Monat steht: eine Datei nur mit Aktiven bleibt Spalte für Spalte gleich.
       ...(mitDeaktivierten ? ['Konto'] : []),
+      // Krank ab Mittag (Z-8), ganz hinten und nur, wenn es im Monat einen
+      // solchen Tag gibt: er zählt als Krank-Tag, fortgezahlt wird aber nur
+      // der Rest des Tages.
+      ...(mitKrankNebenArbeit ? ['Krank neben Arbeit(Std)'] : []),
     ]),
   );
   // Das Lehrjahr am letzten Tag des Monats: wechselt es mittendrin, gilt für die Abrechnung der neue Stand.
@@ -366,6 +371,7 @@ export function buildMonthCsv(
         hours(stats.arztbesuchMin),
         deaktiviert ? '' : tage(stats.urlaubVerplant),
         ...(mitDeaktivierten ? [kontoText(user, deaktiviert)] : []),
+        ...(mitKrankNebenArbeit ? [hours(stats.krankNebenArbeitMin)] : []),
       ]),
     );
   }
@@ -504,6 +510,10 @@ export function buildUserCsv(
   lines.push(row(['Soll', deaktiviert && !user.austritt ? '—' : `${hours(stats.sollMin)} h`]));
   lines.push(row(['Saldo', deaktiviert && !user.austritt ? '—' : `${hours(stats.saldoMin)} h`]));
   lines.push(row(['Krank', `${stats.krankDays} Tage`]));
+  // Krank ab Mittag (Z-8): nur, wenn es einen solchen Tag gibt — sonst bleibt die Datei Zeile für Zeile gleich.
+  if (stats.krankNebenArbeitDays > 0) {
+    lines.push(row(['davon neben Arbeit', `${stats.krankNebenArbeitDays} Tage (${hours(stats.krankNebenArbeitMin)} h)`]));
+  }
   lines.push(row(['Urlaub (Monat)', `${tage(stats.urlaubDays)} Tage`]));
   lines.push(row([`Urlaub ${year} gesamt`, `${tage(stats.yearlyUrlaubDays)} Tage`]));
   // Z5: der Stand am Monatsende und, eigens, was danach schon verplant ist.

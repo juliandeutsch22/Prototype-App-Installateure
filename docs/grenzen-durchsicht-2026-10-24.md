@@ -1323,3 +1323,8 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Korrekturantrag nachtragen, nur Arbeitszeit** (Z-6). Grund: fachlich — jeder dieser Vorgänge hat seinen
   eigenen Weg mit eigener Entscheidung und kann mehrere Tage betreffen; das Büro öffnet den Monat dafür
   mit Grund wieder.
+- **„Krank ab Mittag“ gilt nur am ersten Tag der Meldung und nur neben Arbeit** (Z-8); steht dort auch
+  eine stundenweise Freistellung oder ein stundenweiser Zeitausgleich, wird der Tag wie bisher
+  übersprungen. Grund: fachlich — wer an einem späteren Tag arbeitet, ist nicht krank, dann endet die
+  Meldung; und welche Stunden Krankenstand sind und welche der schon entschiedene Antrag, legt das Büro
+  fest, indem es den Antrag zurücknimmt.
