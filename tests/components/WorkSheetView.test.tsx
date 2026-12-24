@@ -210,6 +210,7 @@ const klaerfallErledigen = vi.fn(async (...a: unknown[]) => { void a; });
 vi.mock('@/lib/db/pg/scheinKlaerfach', () => ({
   eigenerKlaerfall: async (_uid: string, _kennung: string, passt: (g: unknown) => boolean = () => true) =>
     (klaerfallWert && passt(klaerfallWert) ? klaerfallWert : undefined),
+  klaerfachRuht: async () => undefined,
   klaerfallErledigen: (...a: unknown[]) => klaerfallErledigen(...a),
 }));
 vi.mock('@/lib/scheinSicherung', async (original) => ({
@@ -2563,6 +2564,35 @@ describe('Aus „Nicht angekommen“ wieder aufgenommen (P-1)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
     await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'wieder_aufgenommen'));
     expect(gesichertEntfernen).not.toHaveBeenCalled();
+  });
+
+  /*
+    Durchsicht Dezember 2026, Verdachtsfall 2: geöffnet wurde die Kopie vom
+    Gerät, während der Hintergrundlauf sie ins Klärfach hochlud. Der Schein kam
+    an, der Fall blieb offen — das Büro sucht dann einen Schein, der da ist.
+    GEGENPROBE (gesehen): am alten Stand wird der Fall nicht abgelegt — rot.
+  */
+  it('ging die geöffnete Kopie inzwischen ins Klärfach, wird auch dieser Fall abgelegt', async () => {
+    entwurf = amServer;
+    gesichertWert = sicherung();
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(klaerfallErledigen).toHaveBeenCalledWith('f1', 'wieder_aufgenommen'));
+  });
+
+  it('ein Fall mit einer Unterschrift, die die geöffnete Kopie nicht kennt, bleibt offen', async () => {
+    entwurf = amServer;
+    gesichertWert = { ...sicherung(), vorgaenge: sicherung().vorgaenge.slice(0, 1) };
+    const nutzer = userEvent.setup();
+    zeichne('/worksheet?entwurf=g1&gesichert=1');
+    await screen.findByDisplayValue('im Keller nachgetragen');
+    klaerfallWert = { ...sicherung(), schluessel: 'klaerfach|f1', klaerfallId: 'f1' };
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
+    await waitFor(() => expect(gesichertEntfernen).toHaveBeenCalledTimes(1));
+    expect(klaerfallErledigen).not.toHaveBeenCalled();
   });
 
   it('aus der Liste geöffnet gilt der angetippte Fall, auch wenn auf dem Gerät noch eine andere Kopie liegt', async () => {

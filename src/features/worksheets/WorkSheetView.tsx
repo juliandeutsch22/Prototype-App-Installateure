@@ -57,8 +57,8 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { FACH_GELEERT, vorgemerktMeldung } from '@/lib/sync/ausgangsfach';
 import { istNetzfehler } from '@/lib/sync/netzfehler';
 import { entwurfMitVorgemerktem } from './vorgemerkt';
-import { gesicherterSchein, gesichertEntfernen, inhaltAus, type GesicherterSchein } from '@/lib/scheinSicherung';
-import { eigenerKlaerfall, klaerfallErledigen } from '@/lib/db/pg/scheinKlaerfach';
+import { enthaeltAlles, gesicherterSchein, gesichertEntfernen, inhaltAus, type GesicherterSchein } from '@/lib/scheinSicherung';
+import { eigenerKlaerfall, klaerfachRuht, klaerfallErledigen } from '@/lib/db/pg/scheinKlaerfach';
 import { geraetePruefsumme } from '@/lib/scheinPruefsumme';
 import type { HashbarerSchein } from '@shared/scheinHash';
 import { datumAT } from '@/lib/datum';
@@ -1140,7 +1140,19 @@ export default function WorkSheetView() {
       if (gesichert && gesichert.kennung === bestehend) {
         // Ein Fall im Klärfach wird abgelegt, nicht gelöscht (K-6).
         if (gesichert.klaerfallId) await klaerfallErledigen(gesichert.klaerfallId, 'wieder_aufgenommen').catch(() => undefined);
-        else await gesichertEntfernen(gesichert).catch(() => undefined);
+        else {
+          await gesichertEntfernen(gesichert).catch(() => undefined);
+          /*
+            Der Hintergrundlauf kann genau diese Kopie inzwischen ins Klärfach
+            gelegt haben — dann bliebe dort ein Fall offen, dessen Schein da
+            ist. Abgelegt wird nur, wovon die geöffnete Kopie alles trug.
+            Im Hintergrund: das Speichern wartet darauf nicht.
+          */
+          void klaerfachRuht()
+            .then(() => eigenerKlaerfall(user.uid, bestehend, (f) => enthaeltAlles(gesichert, f)))
+            .then((f) => (f?.klaerfallId ? klaerfallErledigen(f.klaerfallId, 'wieder_aufgenommen') : undefined))
+            .catch(() => undefined);
+        }
         setGesichert(null);
       }
       return bestehend;

@@ -115,6 +115,11 @@ export async function klaerfallErledigen(
 
 let laufend: Promise<number> | null = null;
 
+/** Wartet ab, was gerade ins Klärfach hochgeht — wer danach nachsieht, findet den Fall. */
+export async function klaerfachRuht(): Promise<void> {
+  await laufend?.catch(() => undefined);
+}
+
 /**
  * Was dieses Konto auf dem Gerät gesichert hat, ins Klärfach — und erst nach
  * der Bestätigung vom Gerät nehmen. Scheitert es (kein Netz, alte Datenbank),
