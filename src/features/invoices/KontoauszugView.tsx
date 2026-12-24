@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useAuth } from '@/app/AuthContext';
+import Angaben, { Nummer } from '@/components/Angaben';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import ZahlFeld from '@/components/ZahlFeld';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -15,6 +17,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { cent, euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
+import { prozent } from '@/lib/menge';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import { grundAus } from '@/lib/fehlerGrund';
 import { praefixeVon } from '@/lib/praefixe';
@@ -65,14 +68,41 @@ const GRUPPEN: { stufe: Stufe; titel: string; hint: string }[] = [
 ];
 
 const STAND: Record<Stufe, { stand: Stand; wort: string }> = {
-  passt: { stand: 'gut', wort: 'zugeordnet' },
-  pruefen: { stand: 'achtung', wort: 'prüfen' },
-  offen: { stand: 'offen', wort: 'ohne Zuordnung' },
-  erledigt: { stand: 'erledigt', wort: 'schon erfasst' },
-  fremd: { stand: 'ruht', wort: 'keine Rechnung' },
+  passt: { stand: 'gut', wort: 'Zugeordnet' },
+  pruefen: { stand: 'achtung', wort: 'Prüfen' },
+  offen: { stand: 'offen', wort: 'Ohne Zuordnung' },
+  erledigt: { stand: 'erledigt', wort: 'Schon erfasst' },
+  fremd: { stand: 'ruht', wort: 'Keine Rechnung' },
 };
 
 const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+
+/** Bezeichnung links, Wert rechts — wie die Rechnungsangaben im Rechnungsfenster (D3-P13). */
+function Wertpaar({ wort, gemessen = false, children }: { wort: string; gemessen?: boolean; children: ReactNode }) {
+  return (
+    <div className="rechnung-detail-zeile">
+      <dt className="shrink-0 text-ink-muted">{wort}</dt>
+      <dd className={gemessen ? 'rechnung-detail-wert' : 'min-w-0 break-words text-right text-ink'}>{children}</dd>
+    </div>
+  );
+}
+
+/** Was auf eine Rechnung geht: Rückzahlung, Betrag, Skonto, Mahnkosten — nur, was es gibt. */
+function Aufteilung({ t }: { t: Teil }) {
+  const posten = ([['Rückzahlung', t.rueckzahlung ?? 0], ['', t.betrag], ['Skonto', t.skonto], ['Mahnkosten', t.mahnkosten]] as const)
+    .filter(([, betrag]) => betrag > 0);
+  return (
+    <>
+      {posten.map(([wort, betrag], i) => (
+        <Fragment key={wort}>
+          {i > 0 && ' + '}
+          {wort && `${wort} `}
+          <Nummer>{euro(betrag)}</Nummer>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 /** Woran ein Eingang auf dem Zahlungseingang später zu erkennen ist. */
 function hinweisFuer(v: Vorschlag): string {
@@ -147,6 +177,21 @@ export default function KontoauszugView() {
     }
   }
 
+  /**
+   * Ablegen zählt wie Wählen (D3-C3). Nicht, während gelesen wird oder ein
+   * Fenster offen ist: die Vorschläge darunter wären mitten in der Frage andere.
+   */
+  const ziehtDatei = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
+  function abgelegt(e: DragEvent) {
+    if (!ziehtDatei(e)) return;
+    // Auch wenn nichts gelesen wird: ohne das öffnet der Browser die Datei und verlässt die Seite.
+    e.preventDefault();
+    if (laedt || fragen || bearbeiten) return;
+    const dateien = Array.from(e.dataTransfer.files ?? []);
+    if (dateien.length > 1) toast.error('Bitte eine Datei nach der anderen ablegen.');
+    else if (dateien[0]) void dateiLesen(dateien[0]);
+  }
+
   const rechnungNach = useMemo(() => new Map((daten?.rechnungen ?? []).map((r) => [r.id, r])), [daten]);
   const zuVerbuchen = (daten?.vorschlaege ?? []).filter((v) => auswahl.has(v.kennung) && v.stufe !== 'erledigt' && v.teile.length > 0);
   const summe = cent(zuVerbuchen.filter((v) => !v.buchung.ausgang)
@@ -201,14 +246,15 @@ export default function KontoauszugView() {
   const nicht = auszug?.nichtBetrachtet;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onDragOver={(e) => { if (ziehtDatei(e)) e.preventDefault(); }} onDrop={abgelegt}>
       <PageHeader
         zurueck={{ to: '/invoices', text: 'Zu den Rechnungen' }}
         title="Kontoauszug abgleichen"
-        subtitle={daten ? daten.datei : 'Eingänge der Bank den offenen Rechnungen zuordnen'}
+        {...(daten ? { auskunft: daten.datei } : { subtitle: 'Eingänge der Bank den offenen Rechnungen zuordnen' })}
         hilfe={
           <>
-            Den Auszug im Online-Banking als camt.053 (XML), MT940 oder CSV herunterladen und hier wählen. Die Datei bleibt
+            Den Auszug im Online-Banking als camt.053 (XML), MT940 oder CSV herunterladen und hier wählen
+            oder am Rechner auf diese Seite ziehen. Die Datei bleibt
             auf diesem Gerät: gelesen und zugeordnet wird im Browser, gespeichert wird nur, was verbucht ist — der
             Zahlungseingang und eine Prüfsumme der Bewegung, damit dieselbe Datei nicht zweimal verbucht wird.
             Abbuchungen ordnet Senklot einem Guthaben zu, wenn sie es an den Kunden zurückzahlen; alle anderen
@@ -250,29 +296,27 @@ export default function KontoauszugView() {
       {!daten && !laedt && !fehler && (
         <Card>
           <EmptyState action={<Button onClick={() => feld.current?.click()}>Datei wählen</Button>} aktionImDaumen>
-            Noch keine Datei gewählt. Senklot liest camt.053, MT940 und CSV der österreichischen Banken und schlägt zu
-            jedem Eingang die Rechnung vor, zu jeder Rückzahlung das Guthaben — verbucht wird erst nach deiner
-            Bestätigung.
+            Noch keine Datei gewählt. Verbucht wird erst nach deiner Bestätigung.
           </EmptyState>
         </Card>
       )}
 
       {daten && auszug && nicht && (
         <Card title="Datei" action={<Button variant="ghost" onClick={() => feld.current?.click()} disabled={laedt}>Andere Datei wählen</Button>}>
-          <dl className="space-y-1 text-fliess">
-            <div><dt className="inline text-ink-muted">Form: </dt><dd className="inline text-ink">{auszug.beschreibung}</dd></div>
-            {auszug.konto && <div><dt className="inline text-ink-muted">Konto: </dt><dd className="inline font-mono text-ink">{auszug.konto}</dd></div>}
+          {/* Wie viele keine Rechnung betreffen, sagt die Gruppe dazu — hier stand es ein zweites Mal (D3-T10). */}
+          <dl className="text-fliess">
+            {auszug.konto && <Wertpaar wort="Konto" gemessen>{auszug.konto}</Wertpaar>}
             {auszug.von && (
-              <div>
-                <dt className="inline text-ink-muted">Zeitraum: </dt>
-                <dd className="inline text-ink">{auszug.von === auszug.bis ? datumAT(auszug.von) : `${datumAT(auszug.von)} – ${datumAT(auszug.bis)}`}</dd>
-              </div>
+              <Wertpaar wort="Zeitraum" gemessen>
+                {auszug.von === auszug.bis ? datumAT(auszug.von) : `${datumAT(auszug.von)} – ${datumAT(auszug.bis)}`}
+              </Wertpaar>
             )}
+            <Wertpaar wort="Bewegungen">
+              {`${anzahl(auszug.eingaenge.length, 'Eingang', 'Eingänge')}, ${anzahl(auszug.ausgaenge.length, 'Abbuchung', 'Abbuchungen')}`}
+            </Wertpaar>
+            <Wertpaar wort="Form">{auszug.beschreibung}</Wertpaar>
+            {auszug.erkannt && <Wertpaar wort="Erkannt">{auszug.erkannt}</Wertpaar>}
           </dl>
-          <p className="mt-2 text-fliess text-ink">
-            {`${anzahl(auszug.eingaenge.length, 'Eingang', 'Eingänge')}, ${anzahl(auszug.ausgaenge.length, 'Abbuchung', 'Abbuchungen')}`}
-            {zaehle('fremd') > 0 && ` — davon ${zaehle('fremd')} nicht Rechnungen betreffend (Lieferanten, Löhne, Gebühren)`}.
-          </p>
           {(nicht.vorgemerkt + nicht.rueckbuchungen + nicht.fremdwaehrung > 0) && (
             <p className="mt-2 text-meta text-ink-muted">
               Nicht abgeglichen: {[
@@ -304,7 +348,7 @@ export default function KontoauszugView() {
           <Card key={g.stufe} title={`${g.titel} (${zeilen.length})`} hint={g.hint} buendig>
             {g.stufe === 'fremd' ? (
               // Gezählt und zum Nachsehen da, aber zugeklappt: es sind oft die meisten Abbuchungen des Monats.
-              <details className="weiteres">
+              <details className="weiteres auszug-fremd">
                 <summary className="weiteres-kopf">{`${anzahl(zeilen.length, 'Abbuchung', 'Abbuchungen')} anzeigen`}</summary>
                 <div className="weiteres-inhalt">
                   <List>
@@ -382,43 +426,60 @@ function VorschlagZeile({
 }) {
   const b = v.buchung;
   const rest = nichtZugeordnet(b, v.teile);
-  const ziel = v.teile.map((t) => {
-    const r = rechnungNach.get(t.rechnungId);
-    const teile = [
-      (t.rueckzahlung ?? 0) > 0 ? `Rückzahlung ${euro(t.rueckzahlung!)}` : '',
-      t.betrag > 0 ? euro(t.betrag) : '',
-      t.skonto > 0 ? `Skonto ${euro(t.skonto)}` : '',
-      t.mahnkosten > 0 ? `Mahnkosten ${euro(t.mahnkosten)}` : '',
-    ].filter(Boolean).join(' + ');
-    return `${r?.invoiceNumber ?? '?'} (${r?.customerName ?? ''}): ${teile}`;
-  });
+  const einer = v.teile.length === 1 ? v.teile[0] : null;
+  const rechnung = einer ? rechnungNach.get(einer.rechnungId) : undefined;
   const waehlbar = v.stufe !== 'erledigt' && v.teile.length > 0;
   const stand = ergebnis?.ergebnis === 'abgewiesen' && v.stufe !== 'erledigt'
-    ? { stand: 'schlecht' as Stand, wort: 'abgewiesen' }
+    ? { stand: 'schlecht' as Stand, wort: 'Abgewiesen' }
     : STAND[v.stufe];
   return (
     <ListRow
       gestapelt
       title={b.name || b.zweck.slice(0, 60) || 'Ohne Angabe'}
-      nummer={datumAT(b.buchungstag)}
+      // Der Stempel gehört der Nummer (D3-B17); bei mehreren Rechnungen steht jede in ihrer Zeile der Aufteilung.
+      nummer={einer ? rechnung?.invoiceNumber ?? '?' : undefined}
+      pfeil={v.stufe !== 'erledigt'}
       onOeffnen={v.stufe === 'erledigt' ? undefined : onOeffnen}
       zustand={<Zustand stand={stand.stand}>{stand.wort}</Zustand>}
-      wert={b.ausgang ? `−${euro(b.betrag)}` : euro(b.betrag)}
+      wert={<span className="zeile-zahlen"><span className="zeile-zahlen-betrag">{b.ausgang ? `−${euro(b.betrag)}` : euro(b.betrag)}</span></span>}
       subtitle={
         <>
-          {ziel.length > 0 && <span className="block text-ink">{ziel.join(' · ')}</span>}
-          <span className="block">{v.grund}</span>
-          {v.hinweise.map((h) => <span key={h} className="block">{h}</span>)}
+          {/*
+            WAS DIE ENTSCHEIDUNG BRAUCHT, NICHT ALLES, WAS BEKANNT IST (D3-T11).
+            Bei einer Zuordnung: der Kunde der Rechnung — er kann ein anderer
+            sein als der Auftraggeber der Bank, und genau daran fällt eine
+            falsche Zuordnung auf. Ohne Zuordnung: der Zweck. Alles Übrige
+            steht im Fenster „Zuordnung“.
+          */}
+          <span className="block">
+            <Angaben teile={[datumAT(b.buchungstag), einer ? rechnung && `Rechnung an ${rechnung.customerName}` : v.teile.length === 0 && b.name && b.zweck]} />
+          </span>
+          {einer && (einer.skonto > 0 || einer.mahnkosten > 0 || (einer.rueckzahlung ?? 0) > 0 || rest > 0) && (
+            <span className="block text-ink"><Aufteilung t={einer} /></span>
+          )}
+          {v.teile.length > 1 && v.teile.map((t) => {
+            const r = rechnungNach.get(t.rechnungId);
+            return (
+              <span key={t.rechnungId} className="block text-ink">
+                <Nummer>{r?.invoiceNumber ?? '?'}</Nummer>{' '}{r?.customerName}: <Aufteilung t={t} />
+              </span>
+            );
+          })}
+          {/* „Schon erfasst“ öffnet kein Fenster — der Grund stünde sonst nirgends. */}
+          {(v.stufe === 'pruefen' || v.stufe === 'offen' || v.stufe === 'erledigt') && <span className="block">{v.grund}</span>}
+          {/* Vorgewählt und trotzdem zu wissen: was offen bleibt. Beim Prüfen steht der eine Grund. */}
+          {v.stufe === 'passt' && v.hinweise.map((h) => <span key={h} className="block">{h}</span>)}
           {v.teile.length > 0 && rest > 0 && <span className="block">{euro(rest)} ohne Zuordnung.</span>}
           {ergebnis?.ergebnis === 'abgewiesen' && v.stufe !== 'erledigt' && (
             <span className="block text-danger">Abgewiesen: {ergebnis.grund}</span>
           )}
-          {b.zweck && b.name && <span className="block break-words">{b.zweck}</span>}
         </>
       }
     >
+      {/* Ohne Kästchen bleibt dessen Platz frei — Zustand und Betrag stehen so in jeder Gruppe an derselben Stelle (D3-7). */}
+      {!waehlbar && <span aria-hidden="true" className={v.stufe === 'erledigt' ? 'auszug-wahl auszug-wahl-ohne-pfeil' : 'auszug-wahl'} />}
       {waehlbar && (
-        <label className="flex min-h-touch items-center gap-2 text-meta text-ink">
+        <label className="auszug-wahl">
           <input
             type="checkbox"
             className="checkbox"
@@ -426,7 +487,7 @@ function VorschlagZeile({
             onChange={(e) => onWahl(e.target.checked)}
             aria-label={`${b.ausgang ? 'Abbuchung' : 'Eingang'} vom ${datumAT(b.buchungstag)} über ${euro(b.betrag)} verbuchen`}
           />
-          verbuchen
+          <span className="auszug-wahl-wort">verbuchen</span>
         </label>
       )}
     </ListRow>
@@ -481,15 +542,29 @@ function ZuordnungBearbeiten({
   const setze = (i: number, f: Partial<TeilText>) => setTeile((ts) => ts.map((t, j) => (j === i ? { ...t, ...f } : t)));
 
   return (
-    <BottomSheet open onClose={onClose} label="Zuordnung" auchBreit titel="Zuordnung" stempel={euro(b.betrag)}>
+    <BottomSheet open onClose={onClose} label="Zuordnung" auchBreit titel="Zuordnung">
       <div className="formular space-y-4">
-        <dl className="space-y-1 text-fliess">
-          <div><dt className="inline text-ink-muted">Buchungstag: </dt><dd className="inline text-ink">{datumAT(b.buchungstag)}</dd></div>
-          {b.name && <div><dt className="inline text-ink-muted">{aus ? 'Empfänger: ' : 'Auftraggeber: '}</dt><dd className="inline text-ink">{b.name}</dd></div>}
-          {b.iban && <div><dt className="inline text-ink-muted">IBAN: </dt><dd className="inline font-mono text-ink">{b.iban}</dd></div>}
-          <div><dt className="inline text-ink-muted">Zweck: </dt><dd className="inline break-words text-ink">{b.zweck || '–'}</dd></div>
-        </dl>
-        <p className="text-meta text-ink-muted">{v.grund}</p>
+        <div>
+          <dl className="mb-3 text-fliess">
+            {b.name && <Wertpaar wort={aus ? 'Empfänger' : 'Auftraggeber'}>{b.name}</Wertpaar>}
+            {b.iban && <Wertpaar wort="IBAN" gemessen>{b.iban}</Wertpaar>}
+            <Wertpaar wort="Zweck">{b.zweck || '–'}</Wertpaar>
+          </dl>
+          <dl className="rechnung-stand" aria-label="Die Bewegung">
+            <div className="rechnung-stand-punkt">
+              <dt className="rechnung-stand-name">{aus ? 'Abbuchung' : 'Eingang'}</dt>
+              <dd className="rechnung-stand-betrag">{euro(b.betrag)}</dd>
+            </div>
+            <div className="rechnung-stand-punkt">
+              <dt className="rechnung-stand-name">Buchungstag</dt>
+              <dd className="rechnung-stand-betrag">{datumAT(b.buchungstag)}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="text-meta text-ink-muted">
+          <p>{v.grund}</p>
+          {v.hinweise.map((h) => <p key={h}>{h}</p>)}
+        </div>
 
         {teile.map((t, i) => {
           const r = nach.get(t.rechnungId);
@@ -510,12 +585,14 @@ function ZuordnungBearbeiten({
                   </option>
                 ))}
               </SelectField>
-              {r && aus && <p className="text-meta text-ink-muted">{`Guthaben des Kunden ${euro(zahlstand(r).guthaben)}`}</p>}
+              {r && aus && <p className="text-meta text-ink-muted">Guthaben des Kunden <Nummer>{euro(zahlstand(r).guthaben)}</Nummer></p>}
               {r && !aus && (
                 <p className="text-meta text-ink-muted">
-                  {`Offen ${euro(offen)}`}
-                  {r.skontoProzent && r.skontoBis ? ` · Skonto ${r.skontoProzent} % bis ${datumAT(r.skontoBis)}` : ''}
-                  {(r.mahnforderung ?? 0) > 0 ? ` · letzte Mahnung fordert ${euro(r.mahnforderung!)} Spesen und Zinsen` : ''}
+                  <span className="block">Offen <Nummer>{euro(offen)}</Nummer></span>
+                  {r.skontoProzent && r.skontoBis && <span className="block">{`Skonto ${prozent(r.skontoProzent)} bis ${datumAT(r.skontoBis)}`}</span>}
+                  {(r.mahnforderung ?? 0) > 0 && (
+                    <span className="block">Letzte Mahnung fordert <Nummer>{euro(r.mahnforderung!)}</Nummer> Spesen und Zinsen</span>
+                  )}
                 </p>
               )}
               <ZahlFeld id={`zuordnung-betrag-${i}`} label={aus ? 'Rückzahlung (€)' : 'Auf die Rechnung (€)'} value={t.betrag} onChange={(x) => setze(i, { betrag: x })} />
@@ -539,15 +616,12 @@ function ZuordnungBearbeiten({
         {rest !== null && rest > 0 && <p className="text-meta text-ink-muted">{euro(rest)} bleiben ohne Zuordnung.</p>}
         {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
 
-        <div className="fuss-aktionen">
-          <Button variant="ghost" onClick={() => onUebernehmen([])}>Ohne Zuordnung lassen</Button>
-          <Button
-            disabled={!!fehler}
-            onClick={() => onUebernehmen(gelesen.map(gerundet))}
-          >
-            Übernehmen
-          </Button>
-        </div>
+        <Fensteraktionen
+          fest
+          about="die Zuordnung"
+          haupt={<Button disabled={!!fehler} onClick={() => onUebernehmen(gelesen.map(gerundet))}>Übernehmen</Button>}
+          zweit={<Button variant="secondary" onClick={() => onUebernehmen([])}>Ohne Zuordnung lassen</Button>}
+        />
       </div>
     </BottomSheet>
   );

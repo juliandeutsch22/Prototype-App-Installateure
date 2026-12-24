@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -63,6 +63,13 @@ function zeige() {
   );
 }
 
+/** Die Zeile einer Bewegung, wie sie dasteht — am Namen der Bank erkannt. */
+function zeileVon(name: string): HTMLElement {
+  const zeile = screen.getByRole('button', { name: new RegExp(name) }).closest('li');
+  if (!zeile) throw new Error(`Keine Zeile „${name}“`);
+  return zeile;
+}
+
 async function dateiWaehlen(inhalt = CSV) {
   const feld = document.getElementById('kontoauszug-datei') as HTMLInputElement;
   const f = new File([inhalt], 'umsaetze.csv', { type: 'text/csv' });
@@ -83,10 +90,10 @@ describe('Kontoauszug abgleichen', () => {
     zeige();
     await dateiWaehlen();
     expect(await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ })).toBeInTheDocument();
-    expect(screen.getByText('Gleicht RE-2026-1001 aus.')).toBeInTheDocument();
+    expect(zeileVon('Maria Huber')).toHaveTextContent('10.11.2026 · Rechnung an Maria Huber');
     expect(screen.getByRole('checkbox', { name: /über €\s120,00 verbuchen/ })).toBeChecked();
     expect(screen.getByRole('heading', { name: /Ohne Zuordnung \(1\)/ })).toBeInTheDocument();
-    expect(screen.getByText(/2 Eingänge, 1 Abbuchung — davon 1 nicht Rechnungen betreffend/)).toBeInTheDocument();
+    expect(screen.getByText('2 Eingänge, 1 Abbuchung')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Nicht Rechnungen betreffend \(1\)/ })).toBeInTheDocument();
     // Ohne Zuordnung gibt es nichts zu verbuchen — kein Häkchen.
     expect(screen.queryByRole('checkbox', { name: /über €\s77,70 verbuchen/ })).toBeNull();
@@ -163,7 +170,8 @@ describe('Kontoauszug abgleichen', () => {
       'Buchungsdatum;Partnername;Betrag;Währung;Zahlungsreferenz',
       '11.11.2026;Maria Huber;-30,00;EUR;Rückzahlung Guthaben RE-2026-1003',
     ].join('\n'));
-    expect(await screen.findByText('Zahlt das Guthaben auf RE-2026-1003 zurück.')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    expect(zeileVon('Maria Huber')).toHaveTextContent(/Rückzahlung €\s30,00/);
     expect(screen.getAllByText(/^−€\s30,00$/).length).toBeGreaterThan(0);
     expect(screen.getByRole('checkbox', { name: /Abbuchung vom 11\.11\.2026 über €\s30,00 verbuchen/ })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: '1 Bewegung verbuchen' }));
@@ -181,5 +189,162 @@ describe('Kontoauszug abgleichen', () => {
     zeige();
     await dateiWaehlen('Name;Ort\nHuber;Wien\nMaier;Graz');
     expect(await screen.findByText(/Datum und Betrag nicht erkennen/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * PAKET 15 (Durchsicht vom 23.11.2026): die Zeile zeigt, was die Entscheidung
+ * braucht (D3-T11), das Übrige steht im Fenster „Zuordnung“ — und zwar alles.
+ */
+describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
+  const zeilen = (...z: string[]) => ['Buchungsdatum;Partnername;Betrag;Währung;Zahlungsreferenz', ...z].join('\n');
+  const fenster = async (name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+    return screen.findByRole('dialog', { name: 'Zuordnung' });
+  };
+
+  it('der Stempel ist die Rechnungsnummer, nicht das Datum; Betrag und Nummer stehen je einmal', async () => {
+    zeige();
+    await dateiWaehlen();
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    const zeile = zeileVon('Maria Huber');
+    expect(zeile.querySelector('.zeile-nr')).toHaveTextContent('RE-2026-1001');
+    expect(zeile.textContent!.match(/120,00/g)).toHaveLength(1);
+    expect(zeile.textContent!.match(/RE-2026-1001/g)).toHaveLength(1);
+    // Ohne Zuordnung: der Zweck, an dem man die Bewegung erkennt, und kein Stempel.
+    const offeneZeile = zeileVon('Unbekannt GmbH');
+    expect(offeneZeile.querySelector('.zeile-nr')).toBeNull();
+    expect(offeneZeile).toHaveTextContent('10.11.2026 · Danke');
+    expect(offeneZeile).toHaveTextContent('Keine Rechnungsnummer im Zweck');
+  });
+
+  it('der Grund und der Zweck stehen im Fenster — nichts ist verloren', async () => {
+    zeige();
+    await dateiWaehlen();
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    expect(zeileVon('Maria Huber')).not.toHaveTextContent('Gleicht');
+    const f = await fenster('Maria Huber');
+    expect(within(f).getByText('Gleicht RE-2026-1001 aus.')).toBeInTheDocument();
+    expect(within(f).getByText('Zweck').nextElementSibling).toHaveTextContent('RE-2026-1001');
+    expect(within(f).getByText('Eingang').nextElementSibling).toHaveTextContent(/€\s120,00/);
+    expect(within(f).getByText('Buchungstag').nextElementSibling).toHaveTextContent('10.11.2026');
+  });
+
+  it('bleibt gleich: der Kunde der Rechnung steht da, auch wenn die Bank jemand anderen nennt', async () => {
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Hausverwaltung Berger;120,00;EUR;RE-2026-1001'));
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    expect(zeileVon('Hausverwaltung Berger')).toHaveTextContent('Maria Huber');
+  });
+
+  it('bleibt gleich: Teilzahlung, Skonto und Mahnkosten sind in der Zeile zu sehen', async () => {
+    offen = [
+      { ...OFFEN[0], skontoProzent: 2, skontoBis: '2026-11-20' } as typeof OFFEN[0],
+      { ...OFFEN[1], mahnstufe: 1, mahnspesen: 5 } as typeof OFFEN[0],
+    ];
+    zeige();
+    await dateiWaehlen(zeilen(
+      '10.11.2026;Maria Huber;117,60;EUR;RE-2026-1001',
+      '11.11.2026;Meier Nord;300,00;EUR;RE-2026-1002',
+      '12.11.2026;Meier Süd;305,00;EUR;RE-2026-1002',
+    ));
+    await screen.findByRole('heading', { name: /Zugeordnet \(3\)/ });
+    expect(zeileVon('Maria Huber')).toHaveTextContent(/€\s117,60 \+ Skonto €\s2,40/);
+    expect(zeileVon('Meier Nord')).toHaveTextContent(/Teilzahlung — offen bleiben €\s300,00/);
+    expect(zeileVon('Meier Süd')).toHaveTextContent(/€\s300,00 \+ Mahnkosten €\s5,00/);
+  });
+
+  it('bleibt gleich: eine Sammelüberweisung zeigt je Rechnung Nummer, Kunde und Betrag', async () => {
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Hausverwaltung Berger;720,00;EUR;RE-2026-1001 und RE-2026-1002'));
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    const zeile = zeileVon('Hausverwaltung Berger');
+    expect(zeile).toHaveTextContent(/RE-2026-1001 \(?Maria Huber\)?: €\s120,00/);
+    expect(zeile).toHaveTextContent(/RE-2026-1002 \(?Bau Meier GmbH\)?: €\s600,00/);
+  });
+
+  it('„Bitte prüfen“: der eine Grund steht an der Zeile, das Übrige im Fenster', async () => {
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Hausverwaltung Berger;50,00;EUR;Teilzahlung 2026-1001'));
+    await screen.findByRole('heading', { name: /Bitte prüfen \(1\)/ });
+    const zeile = zeileVon('Hausverwaltung Berger');
+    expect(zeile).toHaveTextContent('bitte prüfen, ob die Rechnung gemeint ist');
+    expect(zeile).not.toHaveTextContent('Teilzahlung auf');
+    expect(screen.getByRole('checkbox', { name: /über €\s50,00 verbuchen/ })).not.toBeChecked();
+    const f = await fenster('Hausverwaltung Berger');
+    expect(within(f).getByText('Teilzahlung auf RE-2026-1001.')).toBeInTheDocument();
+    expect(within(f).getByText(/offen bleiben €\s70,00/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: „Schon erfasst“ nennt den Grund an der Zeile — sie öffnet kein Fenster und hat kein Kästchen', async () => {
+    const { kontoauszugSchonVerbucht } = await import('@/lib/db/kontoauszug');
+    vi.mocked(kontoauszugSchonVerbucht).mockImplementationOnce(async (k) => new Map(k.map((x) => [x, { am: 1 }])) as never);
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Maria Huber;120,00;EUR;RE-2026-1001'));
+    await screen.findByRole('heading', { name: /Schon erfasst \(1\)/ });
+    expect(screen.getByText('Diese Bewegung ist schon verbucht.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Maria Huber/ })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(document.querySelector('.zeile-pfeil')).toBeNull();
+  });
+
+  it('ein Pfeil an jeder Zeile, die ein Fenster öffnet; der Platz des Kästchens bleibt, wo keines ist', async () => {
+    zeige();
+    await dateiWaehlen();
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    for (const name of ['Maria Huber', 'Unbekannt GmbH']) {
+      expect(zeileVon(name).querySelector('.zeile-pfeil')).not.toBeNull();
+      expect(zeileVon(name).querySelectorAll('.auszug-wahl')).toHaveLength(1);
+      expect(zeileVon(name).querySelector('.zeile-zahlen-betrag')).not.toBeNull();
+    }
+  });
+
+  it('Blatt „Datei“ als Wertpaare — auch, was als was gelesen wurde und was nicht abgeglichen ist', async () => {
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Maria Huber;120,00;EUR;RE-2026-1001', '11.11.2026;Muster AG;80,00;CHF;RE-2026-1002'));
+    await screen.findByRole('heading', { name: 'Datei' });
+    const wert = (wort: string) => screen.getByText(wort, { selector: 'dt' }).nextElementSibling;
+    expect(wert('Form')).toHaveTextContent('CSV mit Kopfzeile');
+    expect(wert('Erkannt')).toHaveTextContent(/Buchungstag.*Betrag/);
+    expect(wert('Zeitraum')).toHaveTextContent('10.11.2026');
+    expect(screen.getByText(/Nicht abgeglichen: 1 in fremder Währung/)).toBeInTheDocument();
+    expect(document.querySelector('.seitenkopf-meta')).toHaveTextContent('umsaetze.csv');
+  });
+
+  /** Ablegen wie aus dem Explorer: `types` nennt „Files“, die Dateien kommen erst beim Loslassen. */
+  function ablegen(...namen: string[]) {
+    const dateien = namen.map((name) => {
+      const f = new File([CSV], name, { type: 'text/csv' });
+      Object.defineProperty(f, 'arrayBuffer', { value: () => Promise.resolve(new TextEncoder().encode(CSV).buffer) });
+      return f;
+    });
+    const ziel = screen.getByRole('heading', { level: 1 });
+    const ereignis = createEvent.drop(ziel, { dataTransfer: { types: ['Files'], files: dateien } });
+    fireEvent(ziel, ereignis);
+    return ereignis;
+  }
+
+  it('eine abgelegte Datei wird gelesen wie eine gewählte; zwei auf einmal nicht', async () => {
+    zeige();
+    ablegen('eins.csv', 'zwei.csv');
+    expect(await screen.findByText('Bitte eine Datei nach der anderen ablegen.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Datei' })).toBeNull();
+    ablegen('eins.csv');
+    expect(await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ })).toBeInTheDocument();
+  });
+
+  it('bei offener Rückfrage ändert eine abgelegte Datei nichts — und verlässt die Seite nicht', async () => {
+    zeige();
+    await dateiWaehlen();
+    await userEvent.click(await screen.findByRole('button', { name: '1 Bewegung verbuchen' }));
+    await screen.findByRole('dialog');
+    const { kontoauszugSchonVerbucht } = await import('@/lib/db/kontoauszug');
+    vi.mocked(kontoauszugSchonVerbucht).mockClear();
+    const ziel = document.querySelector('h1')!;
+    const ereignis = createEvent.drop(ziel, { dataTransfer: { types: ['Files'], files: [new File([CSV], 'neu.csv')] } });
+    fireEvent(ziel, ereignis);
+    expect(ereignis.defaultPrevented).toBe(true);
+    expect(kontoauszugSchonVerbucht).not.toHaveBeenCalled();
+    expect(document.querySelector('.seitenkopf-meta')).toHaveTextContent('umsaetze.csv');
   });
 });
