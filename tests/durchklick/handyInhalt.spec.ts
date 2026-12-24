@@ -42,7 +42,8 @@ test('Gegenprobe: am Tablet steht das Schriftfeld wie bisher', async ({ page }) 
   await anmelden(page, CHEFIN.email);
   await seite(page, '/admin-projects');
   await expect(page.locator('.seitenkopf-stand')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Anlegen und suchen — geändert wird in der Akte')).toBeVisible();
+  // Die Beschreibung steht seit V11 auf keiner Breite offen da (E101).
+  await expect(page.getByText('Anlegen und suchen — geändert wird in der Akte')).toBeHidden();
 });
 
 test('Baustellenakte am Handy: Angaben als Blatt, Stand neben der Nummer, Titel in der Kopfzeile', async ({ page }) => {

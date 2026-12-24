@@ -33,7 +33,7 @@ async function nebenDerFlucht(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const aus: string[] = [];
     for (const karte of document.querySelectorAll<HTMLElement>('.inhalt .karte')) {
-      const titel = karte.querySelector<HTMLElement>(':scope > .karte-kopf .titel-karte');
+      const titel = karte.querySelector<HTMLElement>(':scope > .karte-kopf :is(.karte-achse, .titel-karte)');
       const koerper = karte.querySelector(':scope > .karte-buendig, :scope > .karte-koerper');
       if (!koerper) continue;
       const kante = karte.getBoundingClientRect();

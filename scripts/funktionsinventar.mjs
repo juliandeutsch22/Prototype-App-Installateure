@@ -164,7 +164,24 @@ function fehlendJeDatei(vorher, jetzt, entfernt = []) {
   return raus;
 }
 
-export { inventar, entdoppelt, fehlendJeDatei, kern };
+/**
+ * DIE ZAHL IST KEIN TITEL (V11, 24.12.2026). Seit der Maßlinie nennt eine Karte
+ * ihre Anzahl als `anzahl`, nicht mehr im Titel: aus „Mahnlauf ({…})“ wurde
+ * „Mahnlauf“ mit der Zahl daneben. Dieselbe Karte — verglichen wird deshalb der
+ * Titel ohne die angehängte Zahl. Wie `inventar()` zählt ein rein dynamischer
+ * Titel nicht. Dass die Zahl selbst nicht verloren geht, hält
+ * `tests/unit/cardAnzahl.test.ts`.
+ */
+function ohneZahlImTitel(liste) {
+  return liste.flatMap((e) => {
+    if (e.art !== 'blatt') return [e];
+    const teile = e.text.split('|').map((t) => t.replace(/(\S)(?: \(\{…\}\)|\{…\})$/, '$1'));
+    const text = [...new Set(teile)].join('|');
+    return text === '{…}' ? [] : [{ ...e, text }];
+  });
+}
+
+export { inventar, entdoppelt, fehlendJeDatei, kern, ohneZahlImTitel };
 
 if (process.argv[1] && process.argv[1].endsWith('funktionsinventar.mjs')) {
   const liste = inventar();

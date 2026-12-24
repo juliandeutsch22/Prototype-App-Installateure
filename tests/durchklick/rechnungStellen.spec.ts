@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { admin, ARTIKEL, BAUSTELLE, BETRIEB, BUERO, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden, keineFehlermeldung } from './helfer';
+import { anmelden, keineFehlermeldung, menue } from './helfer';
 
 /**
  * Aus gebuchter Arbeitszeit wird eine Rechnung.
@@ -69,7 +69,7 @@ test.beforeEach(async () => {
 test('Das Büro stellt aus der gebuchten Zeit eine Rechnung', async ({ page, browser }) => {
   await anmelden(page, BUERO.email);
 
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   // Seit der Linie „Lot“ öffnet die Hauptaktion im Seitenkopf das Formular.
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   // Zwei Baustellen-Auswahlen auf der Seite: die Rechnung und daneben der
@@ -208,7 +208,7 @@ test('Erst die Anzahlung, dann die Schlussrechnung mit Abzug', async ({ page }) 
   await admin.from('companies').update({ rechnungsarten: true }).eq('id', BETRIEB);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
 
   // --- Die Anzahlung: ein Betrag, keine Stunden.
@@ -324,7 +324,7 @@ test('Das Büro verrechnet bis zum Stichtag — spätere Zeit bleibt offen', asy
   if (error) throw new Error(error.message);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
@@ -428,7 +428,7 @@ test('Ein Schein nur mit Stunden steht einmal da und ist nach der Rechnung verre
     if (u) throw new Error(u.message);
 
     await anmelden(page, BUERO.email);
-    await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+    await menue(page, 'Rechnungen');
     // A2: Schein und Stunden derselben Baustelle als eine Zeile.
     await expect(page.getByRole('heading', { name: /^Nicht verrechnete Leistung \(1\)/ })).toBeVisible();
     // Seit E98 zugeklappt: der Titel öffnet die Karte, die Zeile mit dem Alter steht schon.
@@ -480,7 +480,7 @@ test('Ausgegebenes Material ohne Schein wird übernommen und kommt nicht zweimal
   if (error) throw new Error(error.message);
 
   await anmelden(page, BUERO.email);
-  await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+  await menue(page, 'Rechnungen');
   await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
   await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();
@@ -533,7 +533,7 @@ test('Die Wartung kommt über ihre Kennung auf die Rechnung — umbenannt nicht 
 
   try {
     await anmelden(page, BUERO.email);
-    await page.getByRole('link', { name: 'Rechnungen' }).first().click();
+    await menue(page, 'Rechnungen');
     await page.getByRole('button', { name: 'Neue Rechnung' }).first().click();
     await page.locator('#invproj').selectOption(BAUSTELLE.nummer);
     await page.getByRole('button', { name: 'Positionen zusammenstellen' }).click();

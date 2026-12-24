@@ -134,7 +134,7 @@ test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Insel ü
     page.evaluate(() => {
       const korb = document.querySelector<HTMLElement>('.korb')!;
       const katalog = [...document.querySelectorAll<HTMLElement>('.karte')].find(
-        (k) => k.querySelector('.titel-karte')?.textContent === 'Katalog',
+        (k) => /^\d*Katalog/.test(k.querySelector('h2')?.textContent ?? ''),
       )!;
       const flaeche = document.querySelector<HTMLElement>('.hauptflaeche')!;
       const [, versatz] = getComputedStyle(flaeche).backgroundPosition.split(' ').map(parseFloat);
