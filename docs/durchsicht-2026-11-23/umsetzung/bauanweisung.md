@@ -60,3 +60,33 @@ nicht bauen; E-B10 bleibt).
   die Stellen selbst berichtigen die Seitenpakete 13–20.
 - „Tag“ immer in Wiener Zeit; auf dem Server läuft die Uhr in UTC (Wächter wienerTag.test.ts).
 - Die Vorschau hat keine Datenbank; Bilder und Messungen mit tools/vorschau (bilder.mjs, messungen.mjs, siehe README dort).
+
+## Nachtrag für Stufe C, Pakete 13 bis 20 (24.12.2026)
+- **Basis ist `stufe-b-zwei`** (Stufe A und die ganze Stufe B): `git merge --no-edit stufe-b-zwei`
+  statt der Zweige oben. Prüfen mit `git log`, dass `docs/durchsicht-2026-11-23/umsetzung/paket-9b.md` da ist.
+- **Zuerst die zweite Durchsicht deiner Seiten (Paket 8, Schritt 7):** Bilder „vorher“ mit
+  `tools/vorschau/bilder.mjs` (README dort; 375, 390, 834, 1440 px, hell und dunkel, mit Fenstern und Menüs), ansehen, gegen den Plan halten.
+  Neue Befunde, die in dein Paket gehören, mitbauen; andere nennen.
+- **Die ganze Seite wird fertig, nicht nur die Liste der Punkte:** Zeilen- und Textregel (Paket 11), Wörter,
+  Formate, Anrede, Tastaturen, Fehlertexte (Paket 10), Suche, Flucht und Tastfläche (Paket 9). Deine
+  Seiten haben danach keinen Eintrag mehr in den Listen der Wächter. Eine Stelle, die gewollt bleibt,
+  steht dort als Ausnahme mit Grund statt mit Paketnummer.
+- **Abschnitt 10.6 des Plans:** Wo eine Wahl im Bild vorzulegen ist, baust du nichts, sondern legst die
+  Fassungen als Bilder ab (Pfad im Bericht) und nennst deine Empfehlung mit Grund. Die Stelle bleibt, wie sie ist.
+- **Nichts darf verschlimmbessert werden.** Keine Funktion fehlt danach, kein Weg braucht mehr Tipps
+  (Regel 11), keine Zeile bei 375 und 834 px mehr Höhe als heute (Regel 5 in 7.3). Jede umbenannte oder
+  entfallene Bedienstelle steht in `docs/ui-umbau/v10-entfernt.json`. Nach dem Umbau dieselben Bilder
+  „nachher“ und je Seite vergleichen — auch die Zustände leer, viele Einträge, lange Namen, Fehler, ohne Netz.
+- **Chrome der CI ist 153, das vorinstallierte 159** (die zwei messen verschieden). Linkprüfungen mit
+  `CHROMIUM_PFAD=/opt/pw-chromium-ci/chrome-linux64/chrome`, WebKit zusätzlich für `premium`, `interaktionen`,
+  `bewegungen`, `marke`, `fokusForm`. Eigene Kopie von `playwright.links.config.ts` mit eigenem Port, nie einchecken.
+- **Schriften:** `node_modules/@fontsource` als echte Kopie anlegen (`cp -rL`), nicht als Verweis. Sonst zeigt
+  die Vorschau eine Ersatzschrift, und jedes Maß ist falsch.
+- **Prüfungen messen erst, wenn es steht:** auf den Zustand warten (Fenster fertig hereingefahren, Daten da,
+  Schrift geladen), nie auf eine feste Zeit. Jede neue Browserprüfung 10-mal unter Last (`--repeat-each=10
+  --workers=4`) laufen lassen, bevor du sie abgibst.
+- **Budget (Stand nach Stufe B):** gemeinsamer Baustein 97,8 von 100 KB, 258 von 260 Bausteinen, Rechnungen
+  134 von 135 KB und 63 Dateien, Startseite 70 von 70 Dateien, Baustellenakte 70 von 70. Keine neue Datei, die zwei
+  Ansichten teilen, ohne den Bau zu prüfen. Grenzen werden nicht angehoben.
+- Migrationen: nur wenn der Plan sie im Paket nennt; Zeitstempel nach der jüngsten vorhandenen.
+- Handbuch, Stand, Grenzen und `style.md` (nur Abschnitt deiner Seite) liefern: Texte in `paket-N.md`; `style.md` selbst.
