@@ -130,7 +130,8 @@ test('Mahnung: aus dem Mahnlauf am Handy erzeugt — PDF, Stufe 1, neue Frist', 
     await page.getByRole('button', { name: /^Zu mahnen/ }).click();
     const zeile = page.getByRole('region', { name: /Zu mahnen/ }).or(page.locator('section', { hasText: 'Zu mahnen' })).first();
     await expect(zeile.getByText(NR)).toBeVisible({ timeout: 15_000 });
-    await zeile.getByRole('button', { name: 'Mahnen' }).first().click();
+    // Genau: sonst trifft „Mahnen“ auch den Kopf „Zu mahnen“ und klappt die Karte wieder zu.
+    await zeile.getByRole('button', { name: 'Mahnen', exact: true }).first().click();
     const fenster = page.getByRole('dialog');
     await expect(fenster).toContainText('Zahlungserinnerung');
     const [pdf] = await Promise.all([page.waitForEvent('download'), fenster.getByRole('button', { name: 'Erzeugen' }).click()]);

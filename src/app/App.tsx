@@ -53,10 +53,10 @@ const AngebotAnnahmeSeite = lazy(() => import('@/features/angebotAnnahme/Angebot
   ein zusätzlicher Schritt an der Stelle, an der jemand gerade nicht
   weiterkommt; sie ist dafür klein genug.
 */
-import PasswortAendern from '@/features/auth/PasswortAendern';
+// Beide braucht nur, wer gerade ein Passwort vergibt oder einen zweiten Faktor hat (V11: der gemeinsame Baustein war an seiner Grenze).
+const PasswortAendern = lazy(() => import('@/features/auth/PasswortAendern'));
 // Ebenso fest eingebunden: sie steht direkt nach dem Passwort (Runde 3, H1).
-import ZweiFaktorSeite from '@/features/auth/ZweiFaktorSeite';
-import { WiederherstellungsCodes } from '@/features/auth/ZweiFaktorEinrichten';
+const ZweiFaktorTor = lazy(() => import('@/features/auth/ZweiFaktorTor'));
 const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
 /*
   DIE ERINNERUNG AN GESICHERTE SCHEINE KOMMT NACH DEM START (K-6, 30.11.2026).
@@ -216,24 +216,19 @@ function AppInhalt() {
     );
   }
 
-  if (neueCodes) {
+  if (neueCodes || (!loading && zweiterFaktor !== 'keiner')) {
     return (
-      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
-      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
-        <MarkenBand />
-        <h1 className="font-titel text-2xl font-normal text-ink-deep">Zwei-Faktor-Anmeldung eingerichtet</h1>
-        <WiederherstellungsCodes codes={neueCodes} onWeiter={() => setNeueCodes(null)} />
-      </div></main></div>
-    );
-  }
-
-  if (!loading && zweiterFaktor !== 'keiner') {
-    return (
-      <ZweiFaktorSeite
-        bedarf={zweiterFaktor}
-        onCodes={setNeueCodes}
-        onAbmelden={() => void signOut()}
-      />
+      <ErrorBoundary ohneMelden>
+        <Suspense fallback={<LoadingState label="Wird geladen …" />}>
+          <ZweiFaktorTor
+            bedarf={zweiterFaktor}
+            codes={neueCodes}
+            onCodes={setNeueCodes}
+            onCodesFertig={() => setNeueCodes(null)}
+            onAbmelden={() => void signOut()}
+          />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
@@ -250,12 +245,16 @@ function AppInhalt() {
               : 'Vergib zuerst ein Passwort. Danach geht es weiter.'}
           </p>
         </header>
-        <PasswortAendern
-          erstmalig
-          nachStartpasswort={passwortFaellig === 'start'}
-          benutzerkonto={istBenutzerkonto(user?.email)}
-          onFertig={() => setPasswortFaellig(false)}
-        />
+        <ErrorBoundary ohneMelden>
+          <Suspense fallback={<LoadingState label="Wird geladen …" />}>
+            <PasswortAendern
+              erstmalig
+              nachStartpasswort={passwortFaellig === 'start'}
+              benutzerkonto={istBenutzerkonto(user?.email)}
+              onFertig={() => setPasswortFaellig(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
         {/*
           EIN AUSGANG. Wer auf einem gemeinsamen Gerät mit dem falschen Konto
           hereinkommt — der Kollege hatte sich nicht abgemeldet, oder der Link

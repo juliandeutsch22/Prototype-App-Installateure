@@ -46,8 +46,9 @@ export function KopierenKnopf(props: Eigen) {
 /**
  * ETWAS NEUES IN DIESE LISTE (E76, 10.11.2026; Kontur seit V11): der Kreis
  * mit Plus im Kopf einer Karte. Gefüllt ist nur die Hauptaktion der Seite —
- * auf der Liegenschaft riefen sonst drei Flächen gleich laut. Er steht — „Termin anlegen“, „Top anlegen“, „Neues Material“. Vorher
- * stand dort ein gerahmter Wortknopf, der am Handy unter den Titel rutschte.
+ * auf der Liegenschaft riefen sonst drei Flächen gleich laut. Etwa „Termin
+ * anlegen“, „Top anlegen“, „Neues Material“. Vorher stand dort ein
+ * gerahmter Wortknopf, der am Handy unter den Titel rutschte.
  * Der Name kommt als `aria-label` und `title`. Die Hauptaktion einer Seite im
  * Seitenkopf bleibt das Wort (Knopfart D).
  */

@@ -101,25 +101,26 @@ test('Der Kalender der Tagesplanung endet mit der letzten Woche an der Kante', a
   expect(m).toEqual({ takt: '0', luecke: 0, woche: 72 });
 });
 
-test('„Termin anlegen“ ist der Petrol-Kreis neben dem Titel der Karte, auch am Handy', async ({ page }) => {
+// Kontur seit V11: gefüllt ist nur die Hauptaktion der Seite, hier „Einsatz speichern“.
+test('„Termin anlegen“ ist der Kreis neben dem Titel der Karte, auch am Handy', async ({ page }) => {
   await handy(page);
   await anmelden(page, CHEFIN.email);
   await page.goto('/assignments/tag');
   const kopf = page.locator('.karte-kopf').filter({ has: page.getByRole('heading', { name: /^Termine am/ }) });
   const plus = kopf.getByRole('button', { name: 'Termin anlegen' });
   await expect(plus).toHaveClass(/symbol-rund/);
-  const m = await kopf.evaluate((k) => {
+  const masse = () => kopf.evaluate((k) => {
     const t = k.querySelector('h2')!.getBoundingClientRect(), p = k.querySelector('.symbol-rund')!.getBoundingClientRect();
-    const s = getComputedStyle(k.querySelector('.symbol-rund')!);
-    return { nebenDemTitel: p.left > t.right && p.top < t.bottom, tastflaeche: Math.round(p.width), kreis: Math.round(p.width - 2 * parseFloat(s.paddingLeft)), clip: s.backgroundClip };
+    const ring = getComputedStyle(k.querySelector('.symbol-rund')!, '::before');
+    return {
+      nebenDemTitel: p.left > t.right && p.top < t.bottom, tastflaeche: Math.round(p.width), kreis: Math.round(parseFloat(ring.width)),
+      rund: ring.borderTopLeftRadius, kontur: ring.borderTopWidth, grund: getComputedStyle(k.querySelector('.symbol-rund')!).backgroundColor,
+    };
   });
   // Sichtbar 40 px, getippt 48 px (E76: „etwas kleiner“).
-  expect(m).toEqual({ nebenDemTitel: true, tastflaeche: 48, kreis: 40, clip: 'content-box' });
+  const soll = { nebenDemTitel: true, tastflaeche: 48, kreis: 40, rund: '999px', kontur: '1px', grund: 'rgba(0, 0, 0, 0)' };
+  expect(await masse()).toEqual(soll);
   // Beim Darüberfahren bleibt er so groß (11.11.2026: „die runden Icons werden beim Hover größer“).
   await plus.hover();
-  await expect(plus).toHaveCSS('background-color', await plus.evaluate(() => {
-    const p = document.createElement('i'); p.style.color = 'var(--petrol-tief)'; document.body.append(p);
-    const f = getComputedStyle(p).color; p.remove(); return f;
-  }));
-  await expect(plus).toHaveCSS('background-clip', 'content-box');
+  expect(await masse()).toEqual(soll);
 });
