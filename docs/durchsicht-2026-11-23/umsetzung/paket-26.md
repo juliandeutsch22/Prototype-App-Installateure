@@ -46,4 +46,9 @@ In `docs/grenzen-durchsicht-2026-10-24.md`, „Neu mit Paket 26“, je mit Grund
 | Fund | Behebung | Prüfung und Gegenprobe |
 |---|---|---|
 | „Neue Nachricht“, Person gewählt, gleich getippt: das Feld blieb leer (WebKit, Tablet). Das Blatt gab den Fokus erst nach seiner Schließbewegung an den Knopf zurück | zurückgegeben wird der Fokus nur, wenn ihn inzwischen niemand anderer hat (`fokusFalle.ts`) | `Fokusfalle.test.tsx`; ohne die Frage rot. Im Browser gemessen: vorher sprang er nach 24 ms weg, jetzt bleibt er |
+| „Ziehen zum Aktualisieren“ baute ein offenes Gespräch neu auf; ein halb getippter Text war weg | das Gespräch zieht still nach (`NachrichtenView.tsx`); kam der Verlauf erst dabei, stimmt auch der Anschluss an die älteren Nachrichten (`Gespraech.tsx`) | `Nachrichten.test.tsx`, je mit dem alten Stand rot |
 | `planungAblage.spec.ts` maß, bevor das Raster stand | wartet, bis die Spalten stimmen | ohne den Beobachter der App bleibt sie rot |
+
+**Noch offen:** Einmal örtlich (WebKit, 24.12.2026) blieb das Feld im laufenden Gespräch leer, obwohl es den
+Fokus hatte. In über 300 weiteren Sendungen kam das nicht wieder, der Grund ist nicht gefunden. Der Browserweg
+`nachrichten.spec.ts` schreibt deshalb mit, was mit dem Feld geschieht, und nennt es, falls er daran scheitert.

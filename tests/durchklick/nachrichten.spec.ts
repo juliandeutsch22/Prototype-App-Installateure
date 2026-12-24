@@ -38,19 +38,51 @@ async function abraeumen() {
 test.beforeEach(abraeumen);
 test.afterEach(abraeumen);
 
+/** Schreibt mit, was mit dem Eingabefeld geschieht — nur für die Meldung in `senden`. */
+async function feldSpur(seite: Page) {
+  await seite.evaluate(() => {
+    const w = window as unknown as { feldSpur?: string[] };
+    if (w.feldSpur) return;
+    const spur: string[] = (w.feldSpur = []);
+    const zeile = (was: string, ziel: EventTarget | null) => {
+      const el = ziel as HTMLTextAreaElement | null;
+      spur.push(`${Math.round(performance.now())} ${was} ${el?.id || el?.nodeName || ''} „${String(el?.value ?? '').slice(0, 12)}“`);
+      if (spur.length > 40) spur.shift();
+    };
+    for (const art of ['focusin', 'focusout', 'beforeinput', 'input', 'submit']) document.addEventListener(art, (e) => zeile(art, e.target), true);
+    new MutationObserver((alle) => {
+      for (const m of alle) {
+        for (const n of m.addedNodes) if (n instanceof Element && (n.id === 'nachricht-text' || n.querySelector('#nachricht-text'))) zeile('Feld neu aufgebaut', n);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
 async function senden(seite: Page, text: string) {
   const feld = seite.getByRole('textbox', { name: 'Nachricht' });
+  await expect(feld).toBeVisible();
+  await feldSpur(seite);
   await feld.fill(text);
   /*
     ERST WENN DER TEXT IM FELD STEHT, WIRD GESENDET (E97). In der CI stand
-    zweimal (WebKit, 17.11. und 24.12.2026) das Feld nach `fill` leer. Der
-    Grund lag in der App: das Blatt „Neue Nachricht“ gab den Fokus erst nach
-    seiner Schließbewegung an den Knopf zurück und nahm ihn dem Feld weg, in
-    das schon getippt wurde (`fokusFalle.ts`, Prüfung in
-    `Fokusfalle.test.tsx`). Die Prüfung hier bleibt; es wird nichts
-    wiederholt und nichts überdeckt.
+    zweimal (WebKit, 17.11. und 24.12.2026) das Feld nach `fill` leer.
+
+    Ein Grund lag in der App und ist behoben: das Blatt „Neue Nachricht“ gab
+    den Fokus erst nach seiner Schließbewegung an den Knopf zurück und nahm
+    ihn dem Feld weg, in das schon getippt wurde (`Fokusfalle.test.tsx`).
+
+    NOCH OFFEN ist ein zweiter, seltener Fall: einmal örtlich (24.12.2026) war
+    das Feld bei der fünften Nachricht leer, obwohl es den Fokus hatte; in
+    über 300 weiteren Sendungen kam er nicht wieder. Tritt er auf, steht in
+    der Meldung, was mit dem Feld geschah. Es wird nichts wiederholt und
+    nichts überdeckt.
   */
-  await expect(feld, 'der Text steht im Feld, bevor gesendet wird').toHaveValue(text);
+  try {
+    await expect(feld, 'der Text steht im Feld, bevor gesendet wird').toHaveValue(text);
+  } catch (e) {
+    const spur = await seite.evaluate(() => (window as unknown as { feldSpur?: string[] }).feldSpur ?? ['keine Spur: die Seite wurde neu geladen']);
+    throw new Error(`${(e as Error).message}\nWas mit dem Feld geschah:\n${spur.join('\n')}`);
+  }
   await seite.getByRole('button', { name: 'Senden' }).click();
   await expect(seite.getByRole('list', { name: 'Verlauf' }).getByText(text)).toBeVisible({ timeout: 15_000 });
   await expect(seite.getByText('wird gesendet')).toHaveCount(0, { timeout: 15_000 });
