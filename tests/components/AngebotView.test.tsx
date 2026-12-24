@@ -908,7 +908,7 @@ async function amHandy(pruefung: () => Promise<void>) {
   in jedem Stand „PDF herunterladen“ der gefüllte Knopf.
 */
 describe('Hauptaktion nach dem Stand', () => {
-  const gefuellt = () => [...document.querySelectorAll('.daumen .bg-brand')].map((e) => e.textContent);
+  const gefuellt = () => [...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((e) => e.textContent);
   const faelle: [string, Partial<Quote>, string][] = [
     ['leerer Entwurf', { status: 'Entwurf', positions: [], totalNetto: 0, totalBrutto: 0 }, 'Bearbeiten'],
     ['fertiger Entwurf', { status: 'Entwurf' }, 'Per Mail senden'],
