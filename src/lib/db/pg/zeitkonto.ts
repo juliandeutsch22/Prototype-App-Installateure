@@ -159,6 +159,23 @@ export async function monatStand(monat: string): Promise<MonatOffen[]> {
   return (data ?? []) as MonatOffen[];
 }
 
+/** Was einen abgeschlossenen Monat danach noch getroffen hat (N-Z-3) — aus dem Änderungsjournal. */
+export interface AbschlussAenderung {
+  userId: string;
+  name: string | null;
+  feld: 'eintritt' | 'app_start_date' | 'austritt' | 'angelegt';
+  alt: string | null;
+  neu: string | null;
+  am: string;
+  von: string | null;
+}
+
+export async function abschlussAenderungen(monat: string): Promise<AbschlussAenderung[]> {
+  const { data, error } = await derClient().rpc('zeit_abschluss_aenderungen', { p_monat: `${monat}-01` });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AbschlussAenderung[];
+}
+
 export async function monatAbschliessen(monat: string): Promise<void> {
   const { error } = await derClient().rpc('zeit_monat_abschliessen', { p_monat: `${monat}-01` });
   if (error) throw new Error(error.message);

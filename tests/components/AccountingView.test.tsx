@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import userEvent from '@testing-library/user-event';
 import type { AppUser, Project, TimeEntry } from '@/types';
-import type { MonatOffen } from '@/lib/db/zeitkonto';
+import type { AbschlussAenderung, MonatOffen } from '@/lib/db/zeitkonto';
 import AccountingView from '@/features/accounting/AccountingView';
 import { saldoMassstab } from '@/features/accounting/saldoMassstab';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
@@ -185,6 +185,7 @@ const abschliessen = vi.fn(async (monat: string) => { void monat; });
 const oeffnen = vi.fn(async (monat: string, grund: string) => { void monat; void grund; });
 /** Was die Datenbank vor dem Abschluss als offen meldet (Z-7). */
 const standLaden = vi.fn(async (monat: string): Promise<MonatOffen[]> => { void monat; return []; });
+const danachLaden = vi.fn(async (monat: string): Promise<AbschlussAenderung[]> => { void monat; return []; });
 let abschlussVerlauf: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
@@ -192,6 +193,7 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     ...echt,
     listMonatsabschluesse: async () => abschlussVerlauf,
     monatStand: (m: string) => standLaden(m),
+    abschlussAenderungen: (m: string) => danachLaden(m),
     monatAbschliessen: (m: string) => abschliessen(m),
     monatOeffnen: (m: string, g: string) => oeffnen(m, g),
   };
@@ -2114,6 +2116,23 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     expect(offen).not.toMatch(/abgeschlossen/);
     expect(zu.slice(zu.indexOf('\n') + 1)).toBe(offen);
     expect(zu.split('\n')[0]).toContain('abgeschlossen am 03.08.2026 von Petra Perl');
+  });
+
+  // N-Z-3. GEGENPROBE: ohne die Hinweiszeile rot.
+  it('nennt am abgeschlossenen Monat, was sich danach geändert hat — am offenen fragt sie nicht', async () => {
+    mitAbschluss();
+    danachLaden.mockClear();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await screen.findByText('noch nicht abgeschlossen');
+    expect(danachLaden).not.toHaveBeenCalled();
+    cleanup();
+    abschlussVerlauf = [{ monat: '2026-07', aktion: 'abgeschlossen', grund: null, vonName: 'Petra Perl', am: '2026-08-03T08:00:00Z' }];
+    danachLaden.mockResolvedValue([{ userId: 'a', name: 'Anna Huber', feld: 'austritt', alt: null, neu: '2026-07-16', am: '2026-08-20T08:00:00Z', von: 'Petra Perl' }]);
+    zeichneSeite('/accounting?monat=2026-07');
+    expect(await screen.findByText(/Seit dem Abschluss hat sich eine Angabe geändert/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Anzeigen' }));
+    expect(screen.getByText('Austritt von Anna Huber: ohne → 16.07.2026, am 20.08.2026 von Petra Perl')).toBeVisible();
+    danachLaden.mockResolvedValue([]);
   });
 
   it('bleibt gleich: ohne Monatsabschluss des Betriebs weder Stand noch Menüpunkt', async () => {

@@ -753,3 +753,86 @@ describe('Monat fertig machen: was noch offen ist (Z-7)', () => {
     expect((await buch.client.rpc('zeit_monat_abschliessen', { p_monat: '2026-10-01' })).error).toBeNull();
   });
 });
+
+/*
+  NACH DEM ABSCHLUSS GEÄNDERT (N-Z-3). Nachgestellt: Oktober abgeschlossen,
+  Austritt auf 16.10. bzw. Beginn auf 12.10. gesetzt — das Soll fällt von 168
+  auf 96 bzw. 112 Stunden, und am Abschluss blieb keine Spur.
+  GEGENPROBE: ohne `20261228030000_abschluss_aenderungen_danach.sql` rot; nur
+  „bleibt gleich“ (die Änderung geht) ist auch vorher grün.
+*/
+describe('Änderungen nach dem Abschluss stehen am Abschluss (N-Z-3)', () => {
+  const B = `abschluss-danach-${randomUUID().slice(0, 6)}`;
+  let chef: Konto;
+  let anna: Konto;
+  let max: Konto;
+  type Zeile = { userId: string; feld: string; alt: string | null; neu: string | null; von: string | null };
+  const danach = async (monat = '2026-10-01') => {
+    const { data, error } = await chef.client.rpc('zeit_abschluss_aenderungen', { p_monat: monat });
+    if (error) throw new Error(error.message);
+    return (data as Zeile[]).map((z) => [z.userId, z.feld, z.alt, z.neu]);
+  };
+  const akte = (k: Konto, felder: Record<string, unknown>) => chef.client.from('users').update(felder).eq('id', k.uid).select('id');
+
+  beforeAll(async () => {
+    await betriebAnlegen(B);
+    chef = await konto(B, 'Geschäftsführung', 'dn-chef');
+    anna = await konto(B, 'Mitarbeiter', 'dn-anna');
+    max = await konto(B, 'Mitarbeiter', 'dn-max');
+    for (const k of [chef, anna, max]) {
+      await admin.from('users').update({ app_start_date: '2026-01-01', eintritt: '2026-01-01' }).eq('id', k.uid);
+    }
+    await admin.from('companies').update({ zeit_monatsabschluss: true }).eq('id', B);
+    for (const m of ['2026-09-01', '2026-10-01']) {
+      const { error } = await chef.client.rpc('zeit_monat_abschliessen', { p_monat: m });
+      if (error) throw new Error(error.message);
+    }
+  }, 60_000);
+
+  it('bleibt gleich: der Austritt lässt sich in den abgeschlossenen Monat setzen', async () => {
+    const { data, error } = await akte(anna, { austritt: '2026-10-16' });
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+  });
+
+  it('er steht am Oktober, mit altem und neuem Wert und Name — nicht am September', async () => {
+    expect(await danach()).toEqual([[anna.uid, 'austritt', null, '2026-10-16']]);
+    expect(await danach('2026-09-01')).toEqual([]);
+    const { data } = await chef.client.rpc('zeit_abschluss_aenderungen', { p_monat: '2026-10-01' });
+    const { data: ich } = await admin.from('users').select('name').eq('id', chef.uid).single();
+    expect((data as Zeile[])[0].von).toBe(ich!.name);
+  });
+
+  it('Eintritt und Saldo-Start auf den 12.10. treffen Oktober und September', async () => {
+    expect((await akte(max, { eintritt: '2026-10-12', app_start_date: '2026-10-12' })).error).toBeNull();
+    const erwartet = [[max.uid, 'app_start_date', '2026-01-01', '2026-10-12'], [max.uid, 'eintritt', '2026-01-01', '2026-10-12']];
+    expect((await danach()).filter(([u]) => u === max.uid)).toEqual(erwartet);
+    expect(await danach('2026-09-01')).toEqual(erwartet);
+  });
+
+  it('was den Monat nicht trifft, steht nicht da: andere Angaben, ein Austritt danach', async () => {
+    const vorher = await danach();
+    expect((await akte(chef, { yearly_vacation_days: 26 })).error).toBeNull();
+    // Ausgeschieden mit dem letzten Tag des Monats: am Oktober ändert das nichts.
+    expect((await akte(chef, { austritt: '2026-10-31' })).error).toBeNull();
+    expect(await danach()).toEqual(vorher);
+  });
+
+  it('wer erst danach angelegt wird und im Oktober schon ein Zeitkonto hätte, steht da', async () => {
+    const neu = await konto(B, 'Mitarbeiter', 'dn-neu');
+    await admin.from('users').update({ app_start_date: '2026-10-19' }).eq('id', neu.uid);
+    expect((await danach()).filter(([u]) => u === neu.uid)).toEqual([[neu.uid, 'angelegt', null, '2026-10-19']]);
+  });
+
+  it('nach dem Wiederöffnen steht nichts mehr da — und nach dem neuen Abschluss beginnt es von vorn', async () => {
+    expect((await chef.client.rpc('zeit_monat_oeffnen', { p_monat: '2026-10-01', p_grund: 'Austritt nachgetragen' })).error).toBeNull();
+    expect(await danach()).toEqual([]);
+    expect((await chef.client.rpc('zeit_monat_abschliessen', { p_monat: '2026-10-01' })).error).toBeNull();
+    expect(await danach()).toEqual([]);
+  });
+
+  it('ein Monteur sieht es nicht — ein Austritt geht nur das Büro an', async () => {
+    const { error } = await max.client.rpc('zeit_abschluss_aenderungen', { p_monat: '2026-10-01' });
+    expect(error?.code).toBe('42501');
+  });
+});

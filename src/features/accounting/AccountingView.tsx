@@ -70,7 +70,7 @@ import { KrankmeldungKarte } from '@/features/vacations/Krankmeldungen';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import MonatAbschliessen from './MonatAbschliessen';
 import { InputField, SelectField } from '@/components/Field';
-import { abgeschlosseneMonate, abschlussStand, listMonatsabschluesse, monatOeffnen, type Monatsabschluss } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, abschlussAenderungen, abschlussStand, listMonatsabschluesse, monatOeffnen, type AbschlussAenderung, type Monatsabschluss } from '@/lib/db/zeitkonto';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
@@ -98,6 +98,16 @@ const JAHRE_ZURUECK = 4;
 /** „abgeschlossen am 03.08.2026 von Petra Perl“ — in der Kennzahl und als erste Zeile der Monats-CSV. */
 function abschlussText(a: Pick<Monatsabschluss, 'aktion' | 'am' | 'vonName'>): string {
   return `${a.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(localDateStr(new Date(a.am)))}${a.vonName ? ` von ${a.vonName}` : ''}`;
+}
+
+/** „Austritt von Anna Huber: ohne → 16.10.2026, am 03.12.2026 von Petra Perl“ */
+function aenderungText(a: AbschlussAenderung): string {
+  const wert = (tag: string | null) => (tag ? datumAT(tag) : 'ohne');
+  const wer = a.name ?? 'Ausgeschiedene Person';
+  const was = a.feld === 'angelegt'
+    ? `${wer} neu angelegt, Zeitkonto ab ${wert(a.neu)}`
+    : `${{ eintritt: 'Eintritt', app_start_date: 'Saldo-Start', austritt: 'Austritt' }[a.feld]} von ${wer}: ${wert(a.alt)} → ${wert(a.neu)}`;
+  return `${was}, am ${datumAT(localDateStr(new Date(a.am)))}${a.von ? ` von ${a.von}` : ''}`;
 }
 
 /** Was im Seitenfenster gerade steht, wenn es nicht die Person ist. */
@@ -255,9 +265,24 @@ export default function AccountingView() {
   }, [user, abschlussAn, abschlussVersuch]);
   const abschlussDesMonats = abschlussStand(abschluesse).get(monthPrefix) ?? null;
   const monatAbgeschlossen = abgeschlosseneMonate(abschluesse, abschlussAn).has(monthPrefix);
-  const monatVergangen = monthPrefix < todayStr().slice(0, 7);
   // Wie `zeit_monat_abschliessen`: Buchhaltung, Geschäftsführung, Administration — im Supportzugang nicht.
   const darfAbschliessen = !!user && !imSupport && ['Buchhaltung', 'Geschäftsführung', 'Administrator'].includes(user.role);
+  /*
+    NACH DEM ABSCHLUSS GEÄNDERT (N-Z-3): Eintritt, Austritt und Saldo-Start
+    bleiben änderbar und verschieben das Soll des abgeschlossenen Monats. Das
+    steht hier, sonst weicht die Lohnverrechnung unbemerkt ab.
+  */
+  const [danachGeaendert, setDanachGeaendert] = useState<AbschlussAenderung[]>([]);
+  useEffect(() => {
+    setDanachGeaendert([]);
+    if (!monatAbgeschlossen || !darfAbschliessen) return;
+    let weg = false;
+    abschlussAenderungen(monthPrefix)
+      .then((z) => { if (!weg) setDanachGeaendert(z); })
+      .catch(() => { if (!weg) setNebenFehler('Die Änderungen nach dem Monatsabschluss'); });
+    return () => { weg = true; };
+  }, [monatAbgeschlossen, darfAbschliessen, monthPrefix, abschlussVersuch]);
+  const monatVergangen = monthPrefix < todayStr().slice(0, 7);
   const monatsAnfang = `${monthPrefix}-01`;
   const monatsLetzter = localDateStr(new Date(year, month + 1, 0));
   const ladenVon = [plusTage(monatsAnfang, -7), ...(ansicht === 'woche' ? [montag] : [])].sort()[0];
@@ -1279,6 +1304,18 @@ export default function AccountingView() {
           <p>
             {monatsName} ist noch offen.{' '}
             <button type="button" className="link" onClick={() => setAbschlussFrage('abschliessen')}>Monat abschließen</button>
+          </p>
+        </Hinweiszeile>
+      )}
+
+      {danachGeaendert.length > 0 && (
+        <Hinweiszeile
+          stufe="warn"
+          einzelheiten={<ul>{danachGeaendert.map((a) => <li key={`${a.userId}${a.feld}${a.am}`}>{aenderungText(a)}</li>)}</ul>}
+        >
+          <p>
+            Seit dem Abschluss {danachGeaendert.length === 1 ? 'hat sich eine Angabe' : `haben sich ${danachGeaendert.length} Angaben`} geändert, die das
+            Soll dieses Monats {danachGeaendert.length === 1 ? 'trifft' : 'treffen'}.{' '}
           </p>
         </Hinweiszeile>
       )}

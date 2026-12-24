@@ -539,10 +539,13 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
 
 ### Paket 4a: Zeitkonto ab einem Tag und Monatsabschluss
 
-- **Der Monatsabschluss sperrt Saldo-Start, Startwerte, Urlaubsanspruch und
-  die Einstellung zum 24. und 31. Dezember nicht** (Z6). Grund fachlich: der
-  Urlaubsanspruch gilt je Urlaubsjahr (etwa die sechste Urlaubswoche), die
-  übrigen sind bewusste Berichtigungen des Büros. Ohne Modul
+- **Der Monatsabschluss sperrt Eintritt, Austritt, Saldo-Start, Startwerte,
+  Urlaubsanspruch und die Einstellung zum 24. und 31. Dezember nicht** (Z6).
+  Grund fachlich: der Urlaubsanspruch gilt je Urlaubsjahr (etwa die sechste
+  Urlaubswoche), die übrigen sind bewusste Berichtigungen des Büros. Seit
+  Paket 21 (N-Z-3) steht über dem abgeschlossenen Monat, welche Änderung an
+  Eintritt, Austritt oder Saldo-Start ihn danach getroffen hat; Startwerte
+  und Anspruch ändern kein Monatssoll und stehen im Verlauf der Person. Ohne Modul
   Korrekturanträge bleibt dem Monteur nur das Wiederöffnen durch das Büro;
   das sagt die Einstellungskarte.
 - **Die Austrittsübersicht erledigt nichts im Dialog, sie verweist** (Z2).

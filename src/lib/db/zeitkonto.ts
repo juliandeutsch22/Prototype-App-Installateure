@@ -6,9 +6,9 @@ export {
   arbeitszeitAendern, arbeitszeitAenderungEntfernen,
   urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
   austrittFolgen, zeitsitzungBeendenFuer,
-  listMonatsabschluesse, monatStand, monatAbschliessen, monatOeffnen,
+  listMonatsabschluesse, abschlussAenderungen, monatStand, monatAbschliessen, monatOeffnen,
 } from './pg/zeitkonto';
-export type { ZeitkontoMonat, AustrittFolgen, Monatsabschluss, MonatOffen } from './pg/zeitkonto';
+export type { ZeitkontoMonat, AustrittFolgen, Monatsabschluss, MonatOffen, AbschlussAenderung } from './pg/zeitkonto';
 import type { Monatsabschluss } from './pg/zeitkonto';
 
 /**
