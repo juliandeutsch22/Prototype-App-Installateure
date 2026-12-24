@@ -210,8 +210,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/assignments/RuestlisteAbhaken.tsx': 1,
       'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenImport.tsx': 1,
-      'src/features/dashboard/start/Handlungsbedarf.tsx': 2,
-      'src/features/dashboard/start/HeuteListe.tsx': 1,
       'src/features/invoices/Mahnen.tsx': 1,
       'src/features/plattform/PlattformView.tsx': 1,
       'src/features/quotes/AnnahmeLink.tsx': 1,
@@ -311,17 +309,15 @@ describe('Wörterliste: ein Wort je Sache', () => {
   });
 
   /*
-    „MEIN KONTO“ (D1-B14). Seite, Unterseite und Profil heißen so. Für eine
-    Rolle, die darunter nur ihr Konto hat, heißt der Menüpunkt noch
-    „Einstellungen“ — berichtigt Paket 13 mit der Hülle, samt Suchfenster, das
-    beide Namen listet. Dann dreht sich die letzte Zeile auf „Mein Konto“.
+    „MEIN KONTO“ (D1-B14). Seite, Unterseite, Profil und — für eine Rolle, die
+    darunter nur ihr Konto hat — auch der Menüpunkt heißen so.
   */
   it('„Mein Konto“: die Unterseite heißt so; Leitung und Buchhaltung sehen „Einstellungen“', () => {
     const menue = (rolle: 'Administrator' | 'Buchhaltung' | 'Mitarbeiter') => navForRole(rolle).find((i) => i.path === '/settings')?.label;
     expect(unterseitenFuer('/settings', 'Mitarbeiter').map((u) => u.label)).toEqual(['Mein Konto']);
     expect(menue('Administrator')).toBe('Einstellungen');
     expect(menue('Buchhaltung')).toBe('Einstellungen');
-    expect(menue('Mitarbeiter')).toBe('Einstellungen');
+    expect(menue('Mitarbeiter')).toBe('Mein Konto');
   });
 });
 

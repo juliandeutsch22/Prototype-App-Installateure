@@ -35,7 +35,7 @@ import { mitFrist, mitFristOder } from '@/lib/frist';
 import type { CurrentUser, Company } from '@/types';
 import { offeneFreigaben, zugriffMelden, type OffeneFreigabe } from '@/lib/db/support';
 import { ausgangsfachKonto } from '@/lib/db/pg/ohneEmpfang';
-import { einblickNurLesend } from '@/lib/fehlerGrund';
+import { einblickNurLesend, grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Wie lange der Start auf das Netz wartet, bevor er den Zwischenspeicher
@@ -664,7 +664,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* Ohne Merker überlebt der Einblick kein Neuladen — mehr nicht. */
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Der Einblick ließ sich nicht beginnen.');
+        setError(grundAus(e, 'Der Einblick ließ sich nicht beginnen.'));
       }
     })();
   }, []);

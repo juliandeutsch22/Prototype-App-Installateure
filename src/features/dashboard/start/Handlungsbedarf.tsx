@@ -89,13 +89,14 @@ function AbschnittBlock({ a }: { a: Abschnitt }) {
         {zeilen.map((z) => <EintragZeile key={z.key} z={z} />)}
       </ul>
       {a.weiter && 'to' in a.weiter && (
-        <Link to={a.weiter.to} className="start-weiter">
-          und {rest} weitere →
+        <Link to={a.weiter.to} className="start-weiter link-weiter">
+          und {rest} weitere
         </Link>
       )}
       {a.weiter && 'aufklappen' in a.weiter && (
         <button type="button" className="start-weiter w-full text-left" aria-expanded={offen} onClick={() => setOffen((o) => !o)}>
-          {offen ? 'weniger anzeigen' : `und ${rest} weitere →`}
+          {/* Ohne „›“: es klappt hier auf und führt nirgends hin (D1-A15). */}
+          {offen ? 'weniger anzeigen' : `und ${rest} weitere`}
         </button>
       )}
     </section>

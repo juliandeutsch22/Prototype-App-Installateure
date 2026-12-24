@@ -1759,6 +1759,10 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 10 Eine Schreibweise | ausgeliefert 24.12.2026 | `paket-10.md` |
 | 11 Zeilen- und Textregel | ausgeliefert 24.12.2026 (E-B17 wartet auf das Bild) | `paket-11.md` |
 | 27 Auslieferung | ausgeliefert 24.12.2026 | `paket-27.md` |
+| 13 Hülle und Startseite | gebaut; D4-P2 und D1-B10 warten auf das Bild der neuen Linie | `paket-13.md` |
+| Prüfung 24.12.2026: Rücktrittsbelehrung ab 1.10.2026 und drei Rückfälle | ausgeliefert 24.12.2026 (PR #475) | Stand §123.1 |
+| Prüfung 24.12.2026: Urlaub ab Jänner 2027 und Personendaten | gebaut | `dezember-urlaub.md` |
+| Prüfung 24.12.2026: Schein, Material, Geld | in Arbeit | — |
 | Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026; Wortlaut der Muster am 24.12.2026 auf die Fassung ab 1.10.2026 gestellt | `paket-annahme-recht.md` |
 | Kanzleifragen K-1 bis K-10 (Entscheidung 29.11.2026) | recherchiert; gebaut K-1 a (Paket 4), K-4/K-8 (Annahme), K-6 teilweise und K-7 (Paket 5); folgen K-1 b–d, K-2, K-10 (Paket 24), K-3, K-5, K-9 (Paket 21), K-6 P-8 (Paket 23) | `kanzlei-recherche.md` |
 
@@ -1817,6 +1821,62 @@ Abhängigkeiten, die Fassung 1 verletzt hatte, und wie sie jetzt gelöst sind:
 | A-6/P-12 und A-1/P-10 ändern dieselbe Funktion | Paket 22 baut auf der Fassung aus Paket 1 auf (Regel 13) |
 | M-5 (Verkaufspreise nachziehen) zöge Preise in falscher Einheit nach | M-5 (Paket 25) setzt M-3 (Paket 6) voraus |
 | D3-C7 („4 Stk frei“) hängt an `anforderungen_laufend` und an „frei“ | Paket 16 setzt Paket 1 und Paket 6 voraus |
+
+### 9.1a Fortschreibung nach der unabhängigen Prüfung (24.12.2026)
+
+Dieser Abschnitt geht älteren Vermerken in den Paketen vor (Bericht 5 der Prüfung, F2 bis F8; Stand §123).
+
+**Überholte Vermerke**
+
+| Paket | Steht im Plan | Gilt |
+|---|---|---|
+| 14 | D1-A2 „wartet auf E-B19“ | entschieden: „Eintrag löschen“ bleibt, wo es ist |
+| 18 | D2-C13 | gebaut (Annahme per Link); D2-A15 und D2-T17 an der umgebauten Kundenseite neu prüfen |
+| 20 | E-B20, E-B23 offen | entschieden bzw. geklärt; „Deaktivieren“ wird nicht verlegt |
+| 21, 23, 24, 26 | „wartet auf die Kanzlei“, „nicht entschieden“ | entschieden am 29.11.2026 nach der Recherche (`kanzlei-recherche.md`), E-B wie empfohlen |
+| 21, Z-3 | „sechs Aufrufer“ | `calcOverallSaldo` hat noch zwei; maßgeblich ist `zeitkonto_salden` samt Zwischenstand |
+| 22 | A-9, N-A-1 | gebaut (`20261130080000_annahme_recht.sql`) |
+| 24 | Vorprüfung zu `bank_buchungen` und `beleg_versand` | erfüllt; entfällt |
+| 28 | `monatsbilanzen_alle` als toter Code | wird gerufen (`pg/monatsbilanzen.ts`); bleibt |
+
+**Punkte ohne Paket, jetzt zugeordnet**
+
+| Punkt | Paket | Vorgabe |
+|---|---|---|
+| K-1 c (Anzahlungsrechnung bucht erst bei Zahlung), K-1 d (Einnahmen-Ausgaben-Rechnung, Istbesteuerung) | 24 | Vorgaben in `paket-4.md`; c ändert den Rechnungsstapel, deshalb „gilt ab“ — ein Zeitraum, der schon an die Kanzlei ging, sieht beim zweiten Export gleich aus |
+| K-1 b (Importaufbau BMD NTCS) | eigenes Thema | nach dem Importtest der Steuerberatung |
+| E-B9, kleiner Teil: Kunde als Rechnungsempfänger vorgeschlagen | 22 | der große Teil (abweichender Empfänger, Sammelrechnung) braucht eine Entscheidung |
+| E-B11 Fahrer zählt vor | 25 | Einstellung je Betrieb, gebucht wird im Lager |
+| E-B13 Austrittsblatt | 21 | nur Tatsachen, keine Ersatzleistung |
+| E-B14 QR-Code der Annahme | 28 | bleibt Idee; ehrlicher Grund „kein Bedarf gemeldet“ |
+| E-B15 Rücklastschrift im Kontoauszug | 24 | Vorschlag „negativer Eingang, bitte prüfen“ |
+| E-B16 Fahrzeug auffüllen | 25 | nach M-6 und M-7 |
+| `nach_schlussrechnung` ohne Material | 22 | mit A-6, auf dem Endstand aus `20261130014000` |
+| Reste aus `paket-3.md`, `paket-4.md`, `paket-6.md` | 24, 24, 25 | Satz bei gescheitertem Nachladen (A-3); Wort „Bankkonto (für Zahlungseingänge …)“; Vorbelegung bei Teillieferung (M-4) |
+| Zweite Durchsicht aus Paket 8, Schritt 7 („Willkommen“, erstes Passwort, Wiederherstellungscodes, Fehlertafel) | 20, erster Schritt | mit den Bildern der neuen Linie |
+| `vorschau:messen` in der CI | 28 | aufnehmen oder Grund nennen |
+| Formular „Neue Zählliste“; Fenster „Wartung“ bei 390 px; `eintrag`-Falle in `lot-planung.css` | 16; 18; 17 | stehen in den Listen der Wächter |
+
+**Reihenfolge ab hier.** Teile, die das Aussehen betreffen, warten auf die neue Designlinie (Auftrag
+vom 24.12.2026) und werden erst nach der Freigabe der Bilder gebaut; Ablauf, Text, Fehler und Rechte
+nicht. Jede Seite wird so weiterhin nur einmal in der Form umgebaut.
+
+1. Funde der Prüfung (Stand §123), dann 13, 14, 15, 19 ausliefern.
+2. Platz im Leistungsbudget: `PasswortAendern` und `ZweiFaktorEinrichten` erst bei Bedarf laden; aus 29 L-3, Z-16, N-L-3.
+3. 26 Härtung (zuerst S-7/N-S-3 und S-3; S-11 zuletzt, mit der Liste der Push-Hosts).
+4. 23 Planung (Warteschlange, dann L-7; P-4, dann D4-C1; P-7, P-9, P-8).
+5. 24 Geld (G-17, N-G-6, G-7 mit G-8, K-1 c, G-12 mit N-G-3, G-9, G-11, G-3, G-10 Teil 2, G-13 mit K-1 d, E-B15).
+6. 21 Zeit (Z-5 bis Z-10, N-Z-3, N-Z-4, Z-13 vor Z-3; **Z-12 und Z-11 in einer Auslieferung**, der höhere Resturlaub vorab in „Was ist neu“; Z-14, E-B13).
+7. 22 Auftragskette ohne das Angebotsformular.
+8. Von 16, 17, 18, 20 die Teile ohne Form; 25 ohne die Einkaufsliste.
+9. Rest von 29, dann 28 (Grenzen-Dokument zuletzt).
+10. Nach der Freigabe der Linie: die Form von 16, 17, 18, 20, das Angebotsformular (A-7, A-8), die Einkaufsliste (M-9).
+
+Nie zwei offene Zweige an `InvoicesView.tsx`; 23 (P-9) und 18 berühren beide `WorkSheetsListView.tsx`.
+
+**Entscheidungen, die noch fehlen** (halten nichts davon auf): E-B10 (eigene Nummer für
+Handwerksscheine), E-B12 (Betriebe mit zwei Lagerstandorten), E-B9 großer Teil; im Bild mit der
+neuen Linie E-B17, E-B18, E-M, D4-P2, D1-B10; die Wortlaute E-F19, E-F21 und die Änderungen an `CLAUDE.md`.
 
 ### 9.2 Pakete der Fassung 1 → Pakete der Fassung 2
 

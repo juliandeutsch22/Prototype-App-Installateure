@@ -199,7 +199,7 @@ const DATEN = {
   */
   wartungen: {
     // „Rechnung stellen“ fragt die Wartungen der Baustelle (D3-C0): eine Liste.
-    '*': 'D.wartungen', wartungEinplanen: "'B-2026-0042'", listAusfuehrungen: '[]', wartungenDerBaustelle: '[]',
+    '*': 'D.wartungen', wartungEinplanen: "'B-2026-0042'", listAusfuehrungen: '[]', wartungErledigtVorschlaege: '[]', wartungenDerBaustelle: '[]',
     wartungenFaelligStand: "((h) => { const f = D.wartungen.filter((w) => w.aktiv !== false && w.faelligAm); const teil = (xs) => ({ anzahl: xs.length, ueberfaellig: xs.filter((w) => w.faelligAm < h).length, zeilen: [...xs].sort((a, b) => a.faelligAm.localeCompare(b.faelligAm)).slice(0, 3) }); return { ohne: teil(f.filter((w) => !w.offeneBaustelle)), eingeplant: teil(f.filter((w) => w.offeneBaustelle)) }; })(new Date().toISOString().slice(0, 10))",
   },
   offenePosten: { ladeOffenePosten: 'D.offenePosten' },
@@ -216,6 +216,8 @@ const DATEN = {
 
 /** Was sich nicht aus dem Namen ableiten laesst. */
 const FEST = {
+  // Reicht die Liste durch (keine gebuchten Teile): als NOOP kam `undefined` zurück, und Urlaubsseite und Startseite stürzten ab (24.12.2026).
+  vacations: 'export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);\n',
   /*
     Z6 (Welle 2): zwei reine Rechnungen über den Verlauf der Monatsabschlüsse.
     Als NOOP lieferten sie ein Versprechen statt einer Map — die

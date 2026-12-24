@@ -42,5 +42,7 @@ export const SYMBOLE: Record<string, string> = {
   '/material': 'M3 13.5 V9.5 Q3 5.5 7 5.5 H13 M11 3.5 L13 5.5 L11 7.5',
   '/anforderungen': 'M2.8 4.6 L3.8 5.6 L5.6 3.6 M7.8 4.6 H13.2 M2.8 9 L3.8 10 L5.6 8 M7.8 9 H13.2 M7.8 13 H13.2',
   '/lager': 'M3 2.5 V13.5 M13 2.5 V13.5 M3 7 H13 M3 11.5 H13 M5 7 V4.6 H8 V7 M9 11.5 V9.4 H11.5 V11.5',
+  // „Mein Konto“ (D1-B14): die Person im Kreis — ohne ihn wäre es das Zeichen der Benutzerverwaltung.
+  '/settings/meldungen': 'M8 2.5 A5.5 5.5 0 1 1 7.99 2.5 M8 5 A1.7 1.7 0 1 1 7.99 5 M4.7 12.3 C5.1 10.6 6.3 9.9 8 9.9 S10.9 10.6 11.3 12.3',
   '/settings': 'M2.5 4.5 H8.5 M11.5 4.5 H13.5 M10 3 A1.5 1.5 0 1 1 9.99 3 M2.5 8 H4 M7 8 H13.5 M5.5 6.5 A1.5 1.5 0 1 1 5.49 6.5 M2.5 11.5 H8.5 M11.5 11.5 H13.5 M10 10 A1.5 1.5 0 1 1 9.99 10',
 };

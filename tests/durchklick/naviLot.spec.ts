@@ -23,31 +23,38 @@ import { anmelden } from './helfer';
  * Am Handy bleibt das Lot über dem aktiven Symbol wie bisher.
  */
 
+/** So lange nach dem ersten Weg des Bleis wird höchstens aufgezeichnet. */
 const ENDE = 1500;
+/** So lange darf es dauern, bis die Seite auf den Klick antwortet (belegte Maschine). */
+const BEGINN = 15_000;
 
 /** Die Oberkante des Bleis in jedem Bild, bis keine Animation mehr läuft. */
 /** Die Lage des Bleis unter der Aufhängung in jedem Bild, mit der Zeit des Bilds. */
 interface Fahrt { werte: number[]; zeiten: number[] }
 
 async function fahrtAufzeichnen(page: Page, klick: () => Promise<void>): Promise<Fahrt> {
-  const aufnahme = page.evaluate((ende) => new Promise<Fahrt>((fertig) => {
+  const aufnahme = page.evaluate(({ ende, beginn }) => new Promise<Fahrt>((fertig) => {
     const el = document.querySelector<HTMLElement>('.navi-blei')!;
     const aufh = document.querySelector<HTMLElement>('.navi-aufhaengung')!;
     const werte: number[] = [];
     const zeiten: number[] = [];
     const t0 = performance.now();
     let gestartet = false;
+    // Die Frist zählt ab der ersten Bewegung, nicht ab der Aufzeichnung: sonst endet sie auf einer belegten Maschine vor der Fahrt.
+    let seit: number | null = null;
     // Die Zeit des Bilds (Zeitstempel von requestAnimationFrame), nicht die der Messung: nach der stehen Animationen.
     const bild = (zeit: number) => {
       werte.push(el.getBoundingClientRect().top - aufh.getBoundingClientRect().top);
       zeiten.push(zeit);
       const laeuft = el.getAnimations().length > 0;
       if (laeuft) gestartet = true;
-      if ((gestartet && !laeuft) || performance.now() - t0 > ende) fertig({ werte, zeiten });
+      if (seit === null && (laeuft || Math.abs(werte[werte.length - 1] - werte[0]) > 1)) seit = performance.now();
+      const jetzt = performance.now();
+      if ((gestartet && !laeuft) || (seit !== null && jetzt - seit > ende) || jetzt - t0 > beginn) fertig({ werte, zeiten });
       else requestAnimationFrame(bild);
     };
     requestAnimationFrame(bild);
-  }), ENDE);
+  }), { ende: ENDE, beginn: BEGINN });
   await klick();
   return aufnahme;
 }

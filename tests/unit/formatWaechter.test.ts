@@ -121,8 +121,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/planTypen.ts': 2,
   'src/features/assignments/planungKopf.ts': 2,
   'src/features/assignments/wochenTermine.ts': 2,
-  'src/features/dashboard/DashboardView.tsx': 1,
-  'src/features/dashboard/start/regeln.ts': 2,
   'src/features/nachrichten/text.ts': 3,
   'src/features/orders/Einkaufsliste.tsx': 2,
   'src/features/plattform/PlattformView.tsx': 1,
@@ -151,7 +149,6 @@ const TAG_BLEIBT: Bleibt = {
 const DAUER_HEUTE: Record<string, number> = {
   'src/features/accounting/tagesauswertung.ts': 1,
   'src/features/assignments/Einsatzaktionen.tsx': 1,
-  'src/features/dashboard/start/aufbau.ts': 1,
   'src/features/projects/BaustellenUebersicht.tsx': 16,
   'src/features/projects/abschlussPunkte.ts': 2,
   'src/features/time/AufteilenDialog.tsx': 1,
@@ -179,7 +176,6 @@ const EURO_BLEIBT: Bleibt = {
   'src/features/invoices/stornoPdf.ts': [2, BELEG],
 };
 const MENGE_HEUTE: Record<string, number> = {
-  'src/features/dashboard/start/regeln.ts': 2,
   'src/features/orders/AdminOrdersView.tsx': 7,
   'src/features/orders/Einkaufsliste.tsx': 8,
   'src/features/orders/OrderView.tsx': 3,

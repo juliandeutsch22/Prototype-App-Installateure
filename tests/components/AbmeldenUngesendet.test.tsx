@@ -95,6 +95,7 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('2 Vorgänge liegen noch ungesendet auf diesem Gerät (Zeitbuchung, Anforderung oder Handwerksschein)');
+    expect(dialog).toHaveTextContent('Nach dem Abmelden gehen sie erst hinaus, wenn du dich auf diesem Gerät wieder anmeldest.');
     expect(signOut).not.toHaveBeenCalled();
 
     await nutzer.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
@@ -120,7 +121,7 @@ describe('Abmelden mit nicht angekommenen Scheinen (P-1)', () => {
     zeige();
     await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Ein Handwerksschein, den der Server nicht angenommen hat, liegt samt Unterschriften auf diesem Gerät');
+    expect(dialog).toHaveTextContent('Ein Handwerksschein, den der Server nicht angenommen hat, liegt samt Unterschriften nur auf diesem Gerät. Nach dem Abmelden siehst du ihn erst wieder, wenn du dich hier anmeldest.');
     expect(dialog).not.toHaveTextContent('ungesendet');
     expect(signOut).not.toHaveBeenCalled();
     expect(gesichertAnzahl).toHaveBeenCalledWith('m1');

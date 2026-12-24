@@ -29,7 +29,11 @@ const wegNurInChromium = (browserName: string) =>
 const pfad = (route: string, rolle = 'Administrator') => `./?pfad=${encodeURIComponent(route)}&rolle=${rolle}`;
 
 /** Die Beobachter der Bewegungen laden nach dem ersten Bild nach (`Layout`): erst danach wirken sie. */
-const beobachterBereit = (page: Page) => expect(page.locator('[data-bewegungen]')).toHaveCount(1);
+const beobachterBereit = async (page: Page) => {
+  await expect(page.locator('[data-bewegungen]')).toHaveCount(1);
+  // Und die Hausschrift: tauscht sie die Ersatzschrift erst danach, liegen die gemessenen Stellen daneben.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+};
 
 /**
  * Je Bild einen Wert aufzeichnen — ab dem Bild, in dem das Element (wieder)
@@ -584,13 +588,16 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
         platz.innerHTML = '<div class="skeleton h-4" style="width:60%"></div>';
         eltern.replaceChild(platz, verlauf);
         await new Promise((f) => setTimeout(f, 400));
+        // Festhalten, dass das Abbild eingesetzt wurde — nicht ein Bild später nachsehen: malt WebKit unter Last erst nach 160 ms, ist es schon wieder weg.
+        let geist = false;
+        const waechter = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('platzhalter-geist')) geist = true; });
+        waechter.observe(eltern, { childList: true });
         // Wie die App: der Inhalt kommt, und im selben Zug springt das Gespräch ans Ende.
         eltern.replaceChild(verlauf, platz);
         r.scrollTop = r.scrollHeight;
         const gesprungen = r.scrollTop;
-        await new Promise((f) => requestAnimationFrame(f));
-        const geist = !!eltern.querySelector('.platzhalter-geist');
         await new Promise((f) => setTimeout(f, 400));
+        waechter.disconnect();
         return { gesprungen, danach: r.scrollTop, geist };
       });
       // Voraussetzungen: es war etwas zu rollen, und der Übergang lief wirklich.
@@ -871,17 +878,28 @@ test.describe('B11 Fehler am Feld', () => {
 test.describe('B12 Seitenwechsel Liste → Akte', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  /** Ab jetzt je Bild die waagrechte Lage der Seite aufzeichnen (1,2 s: die Akte lädt erst ihren Baustein, unter Last auch länger). */
+  /**
+   * Ab jetzt je Bild die waagrechte Lage der Seite aufzeichnen, bis 1,2 s nach
+   * dem Wechsel. Gezählt wird ab der neuen Überschrift, nicht ab dem Klick: die
+   * Akte lädt erst ihren Baustein, und auf belegter Maschine war die Aufnahme
+   * sonst vorbei, bevor die Seite kam.
+   */
   const aufnehmen = (page: Page) => page.evaluate(() => {
     const w = window as unknown as { seite: number[]; seiteFertig: boolean; ueber: number };
     w.seite = []; w.seiteFertig = false; w.ueber = 0;
+    const titel = () => document.querySelector('h1')?.textContent ?? '';
+    const vorher = titel();
     const t0 = performance.now();
+    let gewechselt: number | null = null;
     const bild = () => {
       const t = getComputedStyle(document.querySelector('.inhalt')!).transform;
       w.seite.push(t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41);
       // Auch während des Gleitens ragt die Seite nicht seitlich über den Bildschirm.
       w.ueber = Math.max(w.ueber, document.documentElement.scrollWidth - innerWidth);
-      if (performance.now() - t0 < 1200) requestAnimationFrame(bild); else w.seiteFertig = true;
+      const jetzt = performance.now();
+      if (gewechselt === null && titel() !== '' && titel() !== vorher) gewechselt = jetzt;
+      const fertig = gewechselt === null ? jetzt - t0 > 15_000 : jetzt - gewechselt > 1200;
+      if (fertig) w.seiteFertig = true; else requestAnimationFrame(bild);
     };
     requestAnimationFrame(bild);
   });

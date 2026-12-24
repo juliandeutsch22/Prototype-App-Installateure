@@ -13,7 +13,7 @@ export default function TermineHeute({ termine, planVerweis }: { termine: Termin
   return (
     <StartKarte
       titel="Deine Termine heute"
-      zusatz={termine.length === 1 ? '1 Termin' : `${termine.length} Termine`}
+      zusatz={String(termine.length)}
       verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
     >
       <ul className="start-terminfolge">

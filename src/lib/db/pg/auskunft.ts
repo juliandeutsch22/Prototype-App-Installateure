@@ -33,6 +33,12 @@ export interface LoeschBericht {
   sofort: Record<string, number>;
   /** Was aufbewahrt werden muss, und bis wann (ISO-Datum; `null`, wo kein festes Ende gilt — gemeldete Nachrichten). */
   aufbewahren: { was: string; anzahl: number; bis: string | null; grund: string }[];
+  /**
+   * Was vorher zu entscheiden ist: offene Anträge auf Sonderurlaub mit
+   * hochgeladenem Nachweis. Solange etwas darin steht, weist die Datenbank
+   * die Löschung ab. Beim Kunden fehlt der Teil.
+   */
+  vorher?: { was: string; von: string; bis: string }[];
 }
 
 /**

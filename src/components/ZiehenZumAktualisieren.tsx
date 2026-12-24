@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { aktualisierenAusloesen } from '@/lib/aktualisieren';
+import { AB_TABLET } from '@/lib/breiten';
 import Icon from './Icon';
 
 /**
@@ -14,9 +15,12 @@ import Icon from './Icon';
  *
  * NUR ALS INSTALLIERTE APP. Im Browser zöge sonst zweierlei: das eigene
  * Neuladen des Browsers und dieses. Nur mit dem Finger, nur wenn die Seite
- * ganz oben steht und kein Fenster offen ist, und nie aus einem Bereich, der
- * selbst nach oben rollen kann. Die Geste hört nur zu (`passive`): das
- * Rollen der Seite bleibt, wie es ist.
+ * ganz oben steht, und nie aus einem Bereich, der selbst nach oben rollen
+ * kann. Die Geste hört nur zu (`passive`): das Rollen der Seite bleibt, wie
+ * es ist.
+ *
+ * IN EINEM FENSTER NUR, WENN ES EINE LISTE ZEIGT (D1-I11, Durchsicht
+ * 23.11.2026): `fensterMitListe`. Nie in einem Formular.
  */
 const SCHWELLE = 72;
 const HOECHSTENS = 96;
@@ -35,24 +39,41 @@ function rolltSelbst(ziel: EventTarget | null): boolean {
   return false;
 }
 
+/**
+ * Gilt die Geste in diesem Fenster? Nur in einem Seitenfenster mit Zeilen und
+ * ohne ein einziges Eingabefeld — neben einer angefangenen Eingabe holt niemand
+ * neu. Am Handy nie: dort schließt derselbe Zug nach unten das Blatt
+ * (`useBlattGeste`).
+ */
+function fensterMitListe(fenster: Element, ziel: EventTarget | null): boolean {
+  return window.matchMedia(AB_TABLET).matches && ziel instanceof Node && fenster.contains(ziel)
+    && !!fenster.querySelector('.zeile, .arbeitszeile') && !fenster.querySelector('form, input, textarea, select, [contenteditable="true"]');
+}
+
 export default function ZiehenZumAktualisieren() {
   const [weg, setWeg] = useState(0);
   const [laeuft, setLaeuft] = useState(false);
+  /** Wo das Zeichen steht: über der Seite in der Mitte, sonst über dem Fenster, aus dem gezogen wird. */
+  const [mitte, setMitte] = useState<number | null>(null);
 
   useEffect(() => {
     if (!istApp()) return;
-    let start: { y: number } | null = null;
+    let start: { y: number; imFenster: boolean } | null = null;
     let jetzt = 0;
     const anfang = (e: TouchEvent) => {
       start = null;
-      if (e.touches.length !== 1 || window.scrollY > 0 || document.querySelector('[aria-modal="true"]') || rolltSelbst(e.target)) return;
-      start = { y: e.touches[0].clientY };
+      if (e.touches.length !== 1 || rolltSelbst(e.target)) return;
+      const fenster = [...document.querySelectorAll('[aria-modal="true"]')].pop();
+      if (fenster ? !fensterMitListe(fenster, e.target) : window.scrollY > 0) return;
+      const lage = fenster?.getBoundingClientRect();
+      setMitte(lage ? lage.left + lage.width / 2 : null);
+      start = { y: e.touches[0].clientY, imFenster: !!fenster };
     };
     const bewegen = (e: TouchEvent) => {
       if (!start) return;
       const d = e.touches[0].clientY - start.y;
       // Nach oben, oder die Seite rollt inzwischen: keine Geste mehr.
-      if (d <= 0 || window.scrollY > 0) { start = null; jetzt = 0; setWeg(0); return; }
+      if (d <= 0 || (!start.imFenster && window.scrollY > 0)) { start = null; jetzt = 0; setWeg(0); return; }
       jetzt = Math.min(HOECHSTENS, d * 0.5);
       setWeg(jetzt);
     };
@@ -86,7 +107,7 @@ export default function ZiehenZumAktualisieren() {
       className="ziehen-aktualisieren"
       data-bereit={bereit || laeuft ? '' : undefined}
       data-laeuft={laeuft ? '' : undefined}
-      style={{ transform: `translate(-50%, ${laeuft ? SCHWELLE / 2 : weg}px) rotate(${laeuft ? 0 : Math.round((weg / (SCHWELLE / 2)) * 180)}deg)` }}
+      style={{ left: mitte ?? undefined, transform: `translate(-50%, ${laeuft ? SCHWELLE / 2 : weg}px) rotate(${laeuft ? 0 : Math.round((weg / (SCHWELLE / 2)) * 180)}deg)` }}
       role="status"
       aria-label={laeuft ? 'Wird aktualisiert' : bereit ? 'Loslassen zum Aktualisieren' : 'Zum Aktualisieren ziehen'}
     >

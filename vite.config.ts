@@ -664,6 +664,12 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     fast jede Ansicht liest Personen, und als eigene Datei holte jede eine mehr.
   */
   if (/\/src\/lib\/db\/(pg\/)?users\.ts$/.test(id)) return 'gemeinsam';
+  /*
+    EBENSO DIE BEGLEITZEILE (`Angaben`, `Nummer`, Paket 13): ein halbes Kilobyte,
+    das nach und nach jede Seite braucht. Als eigene Datei holte die Startseite
+    71 statt 70 — und jede weitere Ansicht ebenfalls eine mehr.
+  */
+  if (id.endsWith('/src/components/Angaben.tsx')) return 'gemeinsam';
   return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
 }
 

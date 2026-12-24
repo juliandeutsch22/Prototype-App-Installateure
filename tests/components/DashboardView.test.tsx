@@ -161,6 +161,7 @@ vi.mock('@/lib/db/vacations', () => ({
   meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
   listOwnVacations: vi.fn(async () => []),
+  mitGebuchtenTeilen: vi.fn(async (liste: unknown[]) => liste),
 }));
 vi.mock('@/lib/db/assignments', () => ({
   listUpcomingAssignments: vi.fn(async () => einsaetze),
@@ -395,7 +396,7 @@ describe('Startseite — Monteur', () => {
       expect(within(leer).getByRole('heading', { name: 'Sonst ist nichts offen.' })).toBeInTheDocument();
       expect(screen.queryByText('Heute liegt nichts an.')).toBeNull();
       // Der Einsatz steht darüber, in derselben Spalte.
-      const einsatz = await karteMit(/2 Einsätze/);
+      const einsatz = await karteMit(/Einsatz heute/);
       expect(einsatz.compareDocumentPosition(leer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally {
       (monteur as { appStartDate?: string }).appStartDate = eintritt;
@@ -420,19 +421,19 @@ describe('Startseite — Monteur', () => {
     zeichne();
     // Dieselbe Ladung bringt die fehlenden Tage — sind sie da, ist auch „Heute“ entschieden.
     await screen.findByText('Tage ohne Buchung');
-    expect(screen.queryByText('2 Einsätze')).toBeNull();
+    expect(screen.queryByText(/Einsatz heute/)).toBeNull();
     expect(screen.queryByText('Bad, Vormittag')).toBeNull();
   });
 
   it('Gegenprobe: stundenweise weg — die Einsätze bleiben', async () => {
     abwesend.wert = [{ userId: 'm1', von: HEUTE, bis: HEUTE, grund: 'ZA', zeiten: '13:00–17:00' }];
     zeichne();
-    expect(await screen.findByText(/2 Einsätze/)).toBeInTheDocument();
+    expect(await screen.findByText(/Einsatz heute/)).toBeInTheDocument();
   });
 
   it('zeigt ALLE Einsätze von heute: den ersten ausführlich, den zweiten unter „Danach“', async () => {
     zeichne();
-    const karte = await karteMit(/2 Einsätze/);
+    const karte = await karteMit(/Einsatz heute/);
     expect(within(karte).getByText('Familie Huber')).toBeInTheDocument();
     expect(within(karte).getByText('Gemeinde Neudorf')).toBeInTheDocument();
     // Die Aufgaben unterscheiden die beiden Einsätze.
@@ -443,7 +444,7 @@ describe('Startseite — Monteur', () => {
 
   it('macht Adresse und Telefonnummer zu Handgriffen', async () => {
     zeichne();
-    await screen.findByText(/2 Einsätze/);
+    await screen.findByText(/Einsatz heute/);
     const route = screen.getByRole('link', { name: /Hauptstraße 12/ });
     expect(route).toHaveAttribute('href', expect.stringContaining('google.com/maps/search/?api=1&query='));
     expect(route).toHaveAttribute('target', '_blank');
@@ -482,14 +483,14 @@ describe('Startseite — Monteur', () => {
     // Das Älteste zuerst, mit Wochentag und Datum.
     expect(within(abschnitt).getByText('Mittwoch, 02.09.2026')).toBeInTheDocument();
     expect(within(abschnitt).getByRole('link', { name: /Mittwoch, 02\.09\.2026/ })).toHaveAttribute('href', '/time?datum=2026-09-02');
-    expect(within(abschnitt).getByRole('link', { name: 'und 6 weitere →' })).toHaveAttribute('href', '/time?filter=fehlend');
+    expect(within(abschnitt).getByRole('link', { name: 'und 6 weitere' })).toHaveAttribute('href', '/time?filter=fehlend');
   });
 
   it('zeigt abholbereites Material mit dem Weg zu „Meine Anforderungen“', async () => {
     anforderungen.wert = [anforderung({ id: 'o1', userId: 'm1', status: 'Abholbereit', abholbereitSeit: Date.parse('2026-09-12T08:00:00Z') })];
     zeichne();
     const abschnitt = await screen.findByRole('region', { name: 'Material abholbereit' });
-    expect(within(abschnitt).getByText('4 × Kupferrohr 15')).toBeInTheDocument();
+    expect(within(abschnitt).getByText('4 Kupferrohr 15')).toBeInTheDocument();
     expect(within(abschnitt).getAllByText('seit 12.09.').length).toBeGreaterThan(0);
     expect(within(abschnitt).getByRole('link', { name: /Kupferrohr/ })).toHaveAttribute('href', '/material?reiter=meine&status=Abholbereit');
   });
@@ -511,6 +512,42 @@ describe('Startseite — fehlende Tage nur mit Zeitkonto', () => {
     rolle.wert = 'Projektleiter';
     zeichne();
     expect(await screen.findByText('Deine Tage ohne Buchung')).toBeInTheDocument();
+  });
+});
+
+/*
+  DER SEITENKOPF (D1-T2, D4-T2, D1-P9, D4-P1; Paket 13): das Datum, an einem
+  Feiertag sein Name — die Rolle nur im Einblick des Supports (G21).
+*/
+describe('Startseite — Meta-Zeile im Seitenkopf', () => {
+  const meta = async () => {
+    await screen.findByRole('heading', { level: 1 });
+    return document.querySelector('.seitenkopf-meta')!.textContent;
+  };
+
+  it('nennt nur Tag und Datum, die Rolle nicht', async () => {
+    rolle.wert = 'Geschäftsführung';
+    zeichne();
+    expect(await meta()).toBe('Dienstag, 15.09.2026');
+    // Bleibt gleich: die Dachzeile nennt den Ort und die Woche.
+    expect(document.querySelector('.seitenkopf')).toHaveTextContent(/Start · KW 38/);
+  });
+
+  it('nennt an einem Feiertag dessen Namen — ein Punkt', async () => {
+    vi.setSystemTime(new Date(2026, 9, 26, 10, 0, 0));
+    zeichne();
+    expect(await meta()).toBe('Montag, 26.10.2026\u00a0· Nationalfeiertag');
+  });
+
+  it.each([['ansehen', 'Support (lesend)'], ['mitarbeiten', 'Support (mitarbeiten)']])('im Einblick (%s) steht „%s“ da', async (stufe, wort) => {
+    const wert = authWert as { einblick?: unknown };
+    wert.einblick = { stufe };
+    try {
+      zeichne();
+      expect(await meta()).toBe(`Dienstag, 15.09.2026\u00a0· ${wort}`);
+    } finally {
+      delete wert.einblick;
+    }
   });
 });
 
@@ -548,6 +585,21 @@ describe('Startseite — Geschäftsführung', () => {
     expect(within(karte).getByRole('link', { name: 'Einsatzplanung' })).toHaveAttribute('href', `/assignments/tag?datum=${HEUTE}`);
   });
 
+  // Gegenprobe (gesehen): ohne `jePerson` stand „2 Personen“ und der Name doppelt da.
+  it('zählt eine Person mit zwei Einsätzen auf derselben Baustelle einmal', async () => {
+    const eigene = einsaetze.find((e) => e.projectNumber === 'B-001' && e.date === HEUTE)!;
+    einsaetze.push({ ...eigene, id: 'zweiter', zeitVon: '13:00', zeitBis: '16:00' } as Assignment);
+    try {
+      zeichne();
+      const da = within(await karteMit(/im Einsatz/)).getByRole('region', { name: 'Im Einsatz' });
+      const zeile = within(da).getByText(/Familie Huber/).closest('li')!;
+      expect(zeile).toHaveTextContent('1 Person');
+      expect(zeile.textContent!.match(new RegExp(eigene.userName!, 'g'))).toHaveLength(1);
+    } finally {
+      einsaetze.pop();
+    }
+  });
+
   // Seit Runde 6 (G11) in Std:Min wie überall; vorher „8,5 von 9 Std“ (mit Komma statt Punkt).
   it('schreibt die Baustellenstunden in Std:Min — und nennt die Baustelle erst ab 90 %', async () => {
     // 8,5 von 9 h = 94 %.
@@ -578,7 +630,7 @@ describe('Startseite — Geschäftsführung', () => {
     zeichne();
     const thema = await screen.findByRole('link', { name: /2 Einsätze unbesetzt/ });
     expect(thema).toHaveAttribute('href', `/assignments/tag?datum=${HEUTE}&filter=unbesetzt`);
-    expect(thema).toHaveTextContent(/Anton Berger krank/);
+    expect(thema).toHaveTextContent(/Anton Berger \(Krank\)/);
     const weg = await screen.findByRole('region', { name: 'Abwesend' });
     expect(within(weg).getByText('Anton Berger')).toBeInTheDocument();
   });
@@ -748,7 +800,7 @@ describe('Startseite — Verwaltung', () => {
     expect(titel[0]).toMatch(/Eilig/);
     expect(titel[1]).toMatch(/Alt/);
     expect(titel[2]).toMatch(/Mittel/);
-    expect(within(abschnitt).getByRole('link', { name: 'und 1 weitere →' })).toHaveAttribute('href', '/anforderungen?filter=offen');
+    expect(within(abschnitt).getByRole('link', { name: 'und 1 weitere' })).toHaveAttribute('href', '/anforderungen?filter=offen');
   });
 
   it('bestellt und überfällig: nach dem Liefertermin, rot', async () => {
@@ -941,7 +993,17 @@ describe('Wenn ein Teil der Startseite nicht kommt', () => {
     scheitert.persoenlich = true;
     zeichne();
     await screen.findByText(/Nicht geladen/);
-    expect(screen.getByText(/heißt nicht, dass nichts ansteht/)).toBeInTheDocument();
+    expect(screen.getByText(/Dort kann trotzdem etwas anstehen/)).toBeInTheDocument();
+  });
+
+  it('holt es auf „Erneut versuchen“ an Ort und Stelle nach (D4-T3)', async () => {
+    scheitert.persoenlich = true;
+    zeichne();
+    await screen.findByText(/Nicht geladen/);
+    scheitert.persoenlich = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('heading', { name: 'Dein Einsatz heute (2)' })).toBeInTheDocument();
+    expect(screen.queryByText(/Nicht geladen/)).not.toBeInTheDocument();
   });
 
   it('reisst die anderen Blöcke nicht mit', async () => {
@@ -1036,7 +1098,7 @@ function scheinKnoepfe(wo: HTMLElement) {
 describe('Startseite — Verweise nur, wohin man darf (P4-15)', () => {
   it('zeigt dem Monteur Einsatzplan und Schein', async () => {
     zeichne();
-    const karte = await karteMit(/2 Einsätze/);
+    const karte = await karteMit(/Einsatz heute/);
     expect(within(karte).getByRole('link', { name: 'Mein Einsatzplan' })).toHaveAttribute('href', '/my-schedule');
     expect(scheinKnoepfe(karte)).toEqual({ breit: 2, leiste: 2 });
   });
@@ -1155,7 +1217,7 @@ describe('Startseite — Lot mit Tageskontext', () => {
 
   it('stellt beim Monteur den eigenen Einsatz vor die Nachträge und lässt die Kennzahlen oben', async () => {
     zeichne();
-    const einsatz = await karteMit(/2 Einsätze/);
+    const einsatz = await karteMit(/Einsatz heute/);
     const nachtragen = await screen.findByRole('heading', { name: /Zu erledigen/ });
     const saldo = screen.getByRole('link', { name: /Saldo/ });
     expect(einsatz.compareDocumentPosition(nachtragen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1174,7 +1236,7 @@ describe('Startseite — Lot mit Tageskontext', () => {
   it('U3: kein „Zeit erfassen“ im Seitenkopf, wo „Dein Einsatz heute“ den Weg trägt — je Einsatz genau einer', async () => {
     const klick = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<MemoryRouter><DashboardView /><BuchungsZiel /></MemoryRouter>);
-    await screen.findByText(/2 Einsätze/);
+    await screen.findByText(/Einsatz heute/);
     const kopf = document.querySelector('.seitenkopf') as HTMLElement;
     expect(within(kopf).queryByRole('link', { name: 'Zeit erfassen' })).toBeNull();
     // Der zweite Einsatz behält seinen eigenen Zeit-Einstieg; „Wie zuletzt“ bleibt am ersten.
@@ -1404,7 +1466,7 @@ describe('Startseite — selbst eingerichtet', () => {
     zeichne();
     await screen.findByText('Tage ohne Buchung');
     await waitFor(() => expect(document.querySelector('[data-geladen="ja"]')).not.toBeNull());
-    expect(screen.queryByText(/2 Einsätze/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Einsatz heute/)).not.toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: 'Dein Tagesüberblick' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zeit erfassen' })).toBeInTheDocument();
   });
@@ -1534,7 +1596,7 @@ describe('Startseite am Handy (D7, E90)', () => {
   it('mit Timer: der Zeitknopf am Einsatz nur ab dem Tablet, „Zeit von Hand eintragen“ in der Karte mit der Baustelle des Einsatzes', async () => {
     mitTimer();
     zeichne();
-    const einsatz = await karteMit(/2 Einsätze/);
+    const einsatz = await karteMit(/Einsatz heute/);
     expect(zeitImKopf()).toBeNull();
     const hand = await screen.findByRole('link', { name: /Zeit von Hand eintragen/ });
     expect(hand).toHaveAttribute('href', '/time');
@@ -1547,7 +1609,7 @@ describe('Startseite am Handy (D7, E90)', () => {
 
   it('Gegenprobe ohne Timer: keine Zeile in einer Karte, der Zeitknopf am Einsatz steht auch am Handy', async () => {
     zeichne();
-    const einsatz = await karteMit(/2 Einsätze/);
+    const einsatz = await karteMit(/Einsatz heute/);
     expect(zeitImKopf()).toBeNull();
     expect(screen.queryByRole('link', { name: /Zeit von Hand eintragen/ })).toBeNull();
     expect(within(einsatz).getByRole('link', { name: /Wie zuletzt buchen/ })).not.toHaveClass('max-md:hidden');
@@ -1557,14 +1619,14 @@ describe('Startseite am Handy (D7, E90)', () => {
     mitTimer();
     startWahl.wert = { aus: ['bereich-arbeitstag'] };
     zeichne();
-    const einsatz = await karteMit(/2 Einsätze/);
+    const einsatz = await karteMit(/Einsatz heute/);
     expect(zeitImKopf()).toBeNull();
     expect(within(einsatz).getByRole('link', { name: /Wie zuletzt buchen/ })).not.toHaveClass('max-md:hidden');
   });
 
   it('die drei Wege als Leiste unter jedem Einsatz; Anfordern und Nachricht oben nur ab dem Tablet', async () => {
     zeichne();
-    const einsatz = await karteMit(/2 Einsätze/);
+    const einsatz = await karteMit(/Einsatz heute/);
     const leisten = einsatz.querySelectorAll('.einsatz-wegeleiste');
     // U3: jeder Einsatz in derselben Form — der zweite unter „Danach“ trägt dieselbe Leiste.
     expect(leisten).toHaveLength(2);

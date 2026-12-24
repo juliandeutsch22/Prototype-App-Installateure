@@ -41,6 +41,16 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     warum: 'Arbeitstage zum Datum beim Kürzen (Z-2, 20261130010000)',
   },
   {
+    funktion: 'app.betriebsurlaub_fuer_person(uuid,uuid,date)',
+    merkmale: ['app.urlaubstage_person(', 'app.tagesanteil(', 'person.austritt'],
+    warum: 'Arbeitstage zum Datum (Z3), halbe Dezembertage und das Ende am Austritt (Neufassung vom Endstand, 20261224006000)',
+  },
+  {
+    funktion: 'public.betriebsurlaub_loeschen(uuid)',
+    merkmale: ['count(distinct v.user_id)'],
+    warum: 'Personen statt Anträge gezählt (Textersatz 20261224006000)',
+  },
+  {
     funktion: 'app.baustelle_abschluss_zaehlen(public.projects)',
     merkmale: ['app.scheine_verrechnet_kern('],
     warum: 'Der Abschluss zählt „nicht verrechnet“ wie die Rechnungsansicht (A-1, P-10, 20261130014000)',
@@ -60,6 +70,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'zeitkonto_monatsstaende',  // 20261117012000 Zwischenstände
       'zeit_monatsabschluesse',   // 20261116022000 Monatsabschluss
       'passwort_anfragen',        // 20261116075000 Passworthilfe
+      'nachweis_gespeichert',     // 20261224009000 Nachweis an offenen Anträgen
     ],
     warum: 'Datenauskunft: die Tabellen der jüngsten Textersätze',
   },
@@ -75,6 +86,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'zeit_monatsabschluesse',        // 20261116022000 Monatsabschluss
       'konto_umstellungen',            // 20261116077000 Kontoumstellungen
       'passwort_anfragen',             // 20261116075000 Passworthilfe
+      'nachweis_pfad',                 // 20261224009000 offener Nachweis hält die Löschung auf
     ],
     warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
   },

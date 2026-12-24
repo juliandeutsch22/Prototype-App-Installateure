@@ -742,6 +742,37 @@
     "grund": "Paket 9 (D4-B5): dasselbe Feld als gemeinsames Suchfeld mit Lupe; „Einstellung suchen“ ist jetzt sein Name für die Vorlesehilfe, der Platzhalter mit den Beispielen bleibt sichtbar."
   },
   {
+    "datei": "src/app/Layout.tsx",
+    "art": "name",
+    "text": "Einstellungen",
+    "ziel": "nav",
+    "seit": "2026-11-29",
+    "grund": "Paket 13 (D1-B14): derselbe Block der Seitenleiste; sein Name folgt dem Eintrag — „Mein Konto“ für Rollen, die nur ihr Konto haben, sonst weiter „Einstellungen“."
+  },
+  {
+    "datei": "src/features/dashboard/start/Handlungsbedarf.tsx",
+    "art": "verweis",
+    "text": "und {…} weitere →",
+    "ziel": "{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 13 (D1-A15): derselbe Weg, der Text heißt „und N weitere“; das „›“ kommt vom Baustein `.link-weiter`."
+  },
+  {
+    "datei": "src/features/dashboard/start/Handlungsbedarf.tsx",
+    "art": "knopf",
+    "text": "weniger anzeigen|und {…} weitere →",
+    "seit": "2026-11-29",
+    "grund": "Paket 13 (D1-A15): derselbe Knopf ohne Pfeil — er klappt hier auf und führt nirgends hin."
+  },
+  {
+    "datei": "src/features/dashboard/start/HeuteListe.tsx",
+    "art": "verweis",
+    "text": "und {…} weitere →",
+    "ziel": "{…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 13 (D1-A15): derselbe Weg, der Text heißt „und N weitere“; das „›“ kommt vom Baustein `.link-weiter`."
+  },
+  {
     "datei": "src/features/muster/MusterV10.tsx",
     "art": "beschriftung",
     "text": "Suchfeld",

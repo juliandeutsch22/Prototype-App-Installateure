@@ -63,7 +63,8 @@ export default function Verbindungsband() {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-line bg-warning-bg px-4 py-2 text-center text-meta font-normal text-warning"
+      // Offline ohne Umbruch der Reihe: am Handy stand das Zeichen sonst allein über dem Satz.
+      className={`flex ${offline ? '' : 'flex-wrap'} items-center justify-center gap-x-2 gap-y-1 border-b border-line bg-warning-bg px-4 py-2 text-center text-meta font-normal text-warning`}
     >
       {/*
         V10 (13.11.2026): neutrale Fläche, eine Linie darunter; Bedeutung
@@ -73,8 +74,13 @@ export default function Verbindungsband() {
       <Icon name="warnung" size={16} className="shrink-0" />
       {offline ? (
         <span>
-          Keine Verbindung. Neue Daten können gerade nicht geladen werden.
-          Bei einer Buchung zeigt die jeweilige Bestätigung, ob sie auf diesem Gerät vorgemerkt wurde.
+          {/*
+            KURZ, OHNE VERSPRECHEN (D1-T22, Durchsicht 23.11.2026): das Band
+            steht im Keller dauernd da. Vorgemerkt werden nur Zeitbuchung,
+            Anforderung und Handwerksschein — deshalb nicht „Eingaben werden
+            vorgemerkt“, sondern wo man es erfährt.
+          */}
+          Keine Verbindung. Ob eine Buchung vorgemerkt wurde, zeigt ihre Bestätigung.
         </span>
       ) : (
         <>

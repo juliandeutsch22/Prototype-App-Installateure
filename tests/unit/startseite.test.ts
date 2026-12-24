@@ -484,7 +484,7 @@ describe('Projektleitung', () => {
     ])!;
     expect(a.zeilen.map((z) => [z.detail, z.status])).toEqual([
       ['Lisa abwesend', { text: 'heute', ton: 'leise' }],
-      ['Max urlaub — niemand da', { text: 'morgen', ton: 'warn' }],
+      ['Max (Urlaub) — niemand da', { text: 'morgen', ton: 'warn' }],
     ]);
     expect(eingeteilteFehlen('2026-10-13', [])).toBeNull();
   });

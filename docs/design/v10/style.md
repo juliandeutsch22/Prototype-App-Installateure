@@ -372,3 +372,14 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Kleine Radien:** 4 px für kleine Zeichen (`--radius-zeichen`: Kästchen, Monatsbalken, Tastenhinweis, Zähler), 2 px für die Tagesstriche der Mitarbeiterübersicht (`--radius-strich`). Fest bleiben 18 px an der aktiven Fläche der Fußinsel. Wächter: `tests/unit/radienUndVerweise.test.ts`.
 - **Tippen statt Darüberfahren:** `:hover` gilt nur, wo es einen Zeiger gibt — das setzt der Bau für jede Regel (`postcss.zeigegeraet.js`), im Stil steht dazu nichts. Am Telefon antwortet die Zeile beim Drücken in `--hover-flaeche`, nie in der Fläche der Auswahl.
 - **Tastfläche:** 44 px in beiden Richtungen, `label` und Zeile zählen mit. Ausnahmen mit Grund in `tests/links/tastflaeche.spec.ts`.
+
+## Hülle und Startseite · Paket 13 (24.12.2026)
+
+- **Seitenleiste:** Kopf (Betrieb, Suche) und Fuß (Name, „Problem melden“, Darstellung, „Abmelden“, Marke, Rechtstexte) stehen fest, die Navigation dazwischen rollt. Wo es weitergeht, läuft die Kante aus.
+- **Suche am Handy:** ein Blatt von oben an der Stelle der Kopfinsel, mit Lupe und „Abbrechen“. Am Schreibtisch bleibt es das Fenster in der Mitte.
+- **Meta-Zeile der Startseite:** Datum, an Feiertagen ihr Name. Die Rolle steht dort nur im Einblick des Supports.
+- **„und N weitere“:** ein Verweis trägt „›“ (`link-weiter`); was an Ort und Stelle aufklappt, trägt kein Zeichen. Kein „→“.
+- **Bänder über dem Inhalt:** Zeichen und Satz bilden ein Stück, das Zeichen steht nie allein in einer Zeile.
+- **Laufender Arbeitstag im dunklen Satz:** Kontur `--auswahl-kontur`, die Fläche bleibt.
+- **Leiste „Neue Fassung“ am Handy:** 8 px über der Fußinsel, mit deren Rand und Rundung.
+- Wächter: `tests/links/huelle.spec.ts`, `tests/links/start.spec.ts`.

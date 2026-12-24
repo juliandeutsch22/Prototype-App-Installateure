@@ -150,6 +150,31 @@ describe('Der Löschdialog nennt jeden Teil beim Namen (Prüfbefund 09.11.2026)'
     sofort: {}, aufbewahren: [], ...teil,
   });
 
+  it('ein offener Antrag mit Nachweis steht oben, und gelöscht wird noch nicht (Prüfung 24.12.2026)', async () => {
+    loeschen.mockResolvedValue(probe({
+      sofort: { einstellungen: 1 },
+      vorher: [{ was: 'Offener Antrag auf Sonderurlaub mit Nachweis', von: '2027-01-11', bis: '2027-01-12' }],
+    }));
+    zeichneMitarbeiter();
+    fireEvent.click(screen.getByRole('button', { name: /Löschen/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Zuerst entscheiden.');
+    expect(dialog).toHaveTextContent('Offener Antrag auf Sonderurlaub mit Nachweis: 11.01.2027 – 12.01.2027');
+    expect(within(dialog).getByRole('button', { name: 'Jetzt löschen' })).toBeDisabled();
+  });
+
+  it('bleibt gleich: ohne offenen Nachweis ist „Jetzt löschen“ frei', async () => {
+    for (const teil of [{}, { vorher: [] }]) {
+      loeschen.mockResolvedValue(probe(teil));
+      const { unmount } = zeichneMitarbeiter();
+      fireEvent.click(screen.getByRole('button', { name: /Löschen/ }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).not.toHaveTextContent('Zuerst entscheiden');
+      expect(within(dialog).getByRole('button', { name: 'Jetzt löschen' })).toBeEnabled();
+      unmount();
+    }
+  });
+
   it('ohne Ende kein „bis“, und jeder Eintrag sagt seinen Grund', async () => {
     loeschen.mockResolvedValue(probe({
       aufbewahren: [

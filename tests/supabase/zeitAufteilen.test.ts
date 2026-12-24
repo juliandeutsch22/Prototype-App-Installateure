@@ -22,6 +22,8 @@ let buero: Konto;
 beforeAll(async () => {
   await betriebAnlegen(BETRIEB);
   monteur = await konto(BETRIEB, 'Mitarbeiter', 'ztmon');
+  // Den Namen an der eigenen Buchung setzt seit 24.12.2026 die Datenbank aus der Akte.
+  await admin.from('users').update({ name: 'Anton Monteur' }).eq('id', monteur.uid);
   kollege = await konto(BETRIEB, 'Mitarbeiter', 'ztkol');
   buero = await konto(BETRIEB, 'Buchhaltung', 'ztbuch');
   const { error } = await admin.from('projects').insert(['B-1', 'B-2', 'B-3'].map((nr) => ({

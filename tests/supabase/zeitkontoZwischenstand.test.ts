@@ -430,6 +430,14 @@ describe('Großer Bestand: gespeichert und gerechnet ergeben dieselben Monate', 
            -- Ein fester Zeitraum: hinge die Menge an der Person, rechnete Postgres sie für jede Zeile neu.
            and d::date not in (select f.tag from app.feiertage((current_date - interval '11 years')::date, current_date) f)`, [B]);
       await db.query('set local session_replication_role = origin');
+      /*
+        DIE STATISTIK DAZU, wie sie ein gewachsener Betrieb hat. Den Bestand sieht
+        nur diese Transaktion, also zählt ihn niemand sonst: traf die selbsttätige
+        Zählung die Tabellen eben leer an, plante Postgres für null Personen und
+        rechnete über zehn Minuten (gemessen am 24.12.2026).
+      */
+      await db.query('analyze public.users');
+      await db.query('analyze public.time_entries');
       const ids = (await db.query(`select array_agg(id) as ids from public.users where company_id = $1`, [B])).rows[0].ids as string[];
       const vergleiche = async () => {
         const ohne = (await db.query(`

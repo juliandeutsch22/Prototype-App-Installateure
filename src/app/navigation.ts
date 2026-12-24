@@ -11,6 +11,8 @@ export interface NavItem {
   short: string;
   /** Icon-Name (siehe components/Icon). */
   icon: IconName;
+  /** Der Schlüssel in `naviSymbole.ts`, wo das Zeichen nicht das des Pfads ist („Mein Konto“). */
+  zeichen?: string;
   /** Rollen, die diesen Screen sehen dürfen. */
   roles: Role[];
   /** Gruppierung in der Navigation. */
@@ -430,7 +432,23 @@ export function navForRole(
   // Module UND Unterfähigkeiten: ein Eintrag kann an einem Teil des Kerns hängen (M02b).
   const an = aktiveSchalter(module);
   return NAV.filter((item) => eintragFuer(item, role, zusatz) && (!item.modul || an.has(item.modul))
-    && (!item.nurOhneModul || !an.has(item.nurOhneModul)));
+    && (!item.nurOhneModul || !an.has(item.nurOhneModul)))
+    .map((item) => (item.path === '/settings' && nurMeinKonto(role, module) ? { ...item, ...MEIN_KONTO } : item));
+}
+
+/** Zeichen und Schlüssel des eigenen Kontos — im Menü, im Blatt „Mehr“ und im Profil dasselbe. */
+export const KONTO_ZEICHEN = '/settings/meldungen';
+const MEIN_KONTO = { label: 'Mein Konto', short: 'Konto', zeichen: KONTO_ZEICHEN };
+
+/**
+ * „MEIN KONTO“ HEISST ÜBERALL SO (D1-B14, Durchsicht 23.11.2026). Wer unter
+ * „Einstellungen“ nur sein Konto hat, fand dieselbe Seite unter drei Namen:
+ * „Einstellungen“ im Menü, „Mein Konto“ im Profil und als Titel. Leitung und
+ * Buchhaltung haben dort mehr als ihr Konto und sehen weiter „Einstellungen“.
+ */
+export function nurMeinKonto(role: Role, module?: Record<string, boolean>): boolean {
+  const unter = unterseitenFuer('/settings', role, undefined, module);
+  return unter.length === 1 && unter[0].pfad === 'meldungen';
 }
 
 /**

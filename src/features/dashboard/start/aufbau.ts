@@ -59,10 +59,11 @@ import {
 } from './regeln';
 import { anzahl, themenAbschnitte, type Thema } from './themen';
 import { ZIEL } from './ziele';
+import { fehlenText } from '@/features/assignments/besetzung';
 import { AUFFAELLIG_AB_TAGEN } from '@/features/worksheets/unverrechnet';
 import { ruecklassFaelligAm } from '@/features/invoices/zahlstand';
 import { euro } from '@/lib/betrag';
-import { fmtMin, getISOWeek, tageWort, tageWortDativ } from '@/lib/time';
+import { fmtDauer, getISOWeek, tageWort, tageWortDativ } from '@/lib/time';
 import { baustellenTitel } from '@/lib/baustellenTitel';
 
 /**
@@ -207,7 +208,7 @@ function eigeneKennzahlen(d: StartDaten, u: Umfeld): Kennzahl[] {
     kennzahlen.push({
       key: 'saldo',
       label: 'Saldo',
-      wert: `${d.saldo.saldoH > 0 ? '+' : ''}${fmtMin(Math.round(d.saldo.saldoH * 60))} Std`,
+      wert: `${d.saldo.saldoH > 0 ? '+' : ''}${fmtDauer(Math.round(d.saldo.saldoH * 60))}`,
       zusatz: d.saldo.daysWithoutEntry > 0 ? `${tageWort(d.saldo.daysWithoutEntry)} ohne Buchung` : 'seit Eintritt',
       to: ZIEL.zeit,
     });
@@ -679,7 +680,7 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     themen.push(wenn(ZIEL.tag(h, 'unbesetzt'), {
       key: 'unbesetzt', wann: 'heute',
       titel: `${anzahl(unbesetzt.length, 'Einsatz', 'Einsätze')} unbesetzt`,
-      detail: `${unbesetzt[0].customerName} · ${unbesetzt[0].fehlen.map((f) => (f.grund ? `${f.name} ${f.grund.toLowerCase()}` : f.name)).join(', ')}`,
+      detail: `${unbesetzt[0].customerName} · ${fehlenText(unbesetzt[0].fehlen)}`,
       status: { text: 'heute', ton: 'warn' },
     }));
   }
@@ -690,7 +691,8 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     themen.push(wenn(ZIEL.tag(erste.datum), {
       key: 'fehlen', wann: fehlen.some((f) => f.datum === h) ? 'heute' : 'woche',
       titel: `${anzahl(fehlen.length, 'Einsatz', 'Einsätze')}: Eingeteilte fehlen`,
-      detail: `${erste.customerName} · ${erste.datum === h ? 'heute' : 'morgen'} · ${erste.fehlen.map((f) => f.name).join(', ')}`,
+      // Ob heute oder morgen, sagt der Stand davor — hier stand es ein zweites Mal (D4-T21).
+      detail: `${erste.customerName} · ${erste.fehlen.map((f) => f.name).join(', ')}`,
       status: { text: erste.datum === h ? 'heute' : 'morgen', ton: fehlen.some((f) => f.unbesetzt) ? 'warn' : 'leise' },
     }));
   }

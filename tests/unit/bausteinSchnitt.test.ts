@@ -63,6 +63,8 @@ describe('Der Schnitt in Bausteine', () => {
     expect(bausteinSchnitt(join(W, 'src/lib/db/users.ts'), meta)).toBe('gemeinsam');
     expect(bausteinSchnitt(join(W, 'src/lib/db/pg/users.ts'), meta)).toBe('gemeinsam');
     // Nur diese beiden, nicht jede Datei der Datenschicht.
+    // Paket 13: die Begleitzeile ebenso — als eigene Datei lag die Startseite über 70.
+    expect(bausteinSchnitt(join(W, 'src/components/Angaben.tsx'), meta)).toBe('gemeinsam');
     expect(bausteinSchnitt(join(W, 'src/lib/db/pg/quotes.ts'), meta)).toBeUndefined();
   });
 
