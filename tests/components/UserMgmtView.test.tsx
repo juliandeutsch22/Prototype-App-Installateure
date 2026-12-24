@@ -668,7 +668,7 @@ describe('Anlegen mit Benutzername statt E-Mail', () => {
   });
 
   /*
-    S-8 (24.12.2026). GEGENPROBE (Erwartung): ohne den Knopf bleibt das
+    S-8 (24.12.2026). GEGENPROBE (gesehen): ohne den Knopf bleibt das
     Formular mit der Meldung stehen.
   */
   it('bietet den freien Namen an, wenn der gewünschte nicht geht — und legt erst mit dem Knopf an', async () => {

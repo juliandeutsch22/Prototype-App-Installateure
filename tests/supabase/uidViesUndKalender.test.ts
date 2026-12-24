@@ -14,7 +14,7 @@
  * ein Kalender (ohne Anmeldung), ersetzen, beenden, und jeder Weg, auf dem
  * er von selbst aufhört.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { Client } from 'pg';
 import { createClient } from '@supabase/supabase-js';
@@ -154,6 +154,54 @@ describe('UID bei VIES prüfen — was vor der Abfrage geprüft wird', () => {
     expect(b.error).not.toBeNull();
     const v = await admin.rpc('uid_pruefung_vorbereiten', { p_aufrufer: buch.uid, p_kunde: kundeMitUid });
     expect(v.data).toEqual([{ uid: 'ATU87654321', eigene_uid: 'ATU12345678' }]);
+  });
+});
+
+/*
+  N-S-5 (Durchsicht 23.11.2026, E-B8): vorher zählte und begrenzte nichts. Die
+  Grenze zählt je Versuch — geprüft an der Datenbank und einmal bis zur
+  Antwort der Function.
+*/
+describe('UID bei VIES prüfen — die Obergrenze', () => {
+  const fuellen = (betrieb: string, uid: string, anzahl: number, vor: string) => db.query(
+    `insert into app.uid_pruefung_versuche (company_id, user_id, am)
+     select $1, $2, now() - $4::interval from generate_series(1, $3)`, [betrieb, uid, anzahl, vor]);
+  const leeren = () => db.query('delete from app.uid_pruefung_versuche where company_id = any($1)', [[BETRIEB, FREMD]]);
+  const vorbereiten = async (wer: Konto, k: string) =>
+    (await admin.rpc('uid_pruefung_vorbereiten', { p_aufrufer: wer.uid, p_kunde: k })).error?.code ?? 'geht';
+
+  afterEach(leeren);
+
+  it('30 je Person und Stunde — die nächste sagt 429, die Kollegin prüft weiter', async () => {
+    await leeren();
+    await fuellen(BETRIEB, buch.uid, 29, '10 minutes');
+    expect(await vorbereiten(buch, kundeMitUid)).toBe('geht');
+    const { status, daten } = await pruefen(buch.token, { kunde: kundeMitUid });
+    expect(status).toBe(429);
+    expect(daten.error).toMatch(/Zu viele UID-Prüfungen/);
+    expect(await vorbereiten(chefin, kundeMitUid)).toBe('geht');
+  });
+
+  it('100 je Betrieb und Stunde — ein anderer Betrieb merkt nichts davon', async () => {
+    await leeren();
+    await fuellen(BETRIEB, kollege.uid, 100, '10 minutes');
+    expect(await vorbereiten(chefin, kundeMitUid)).toBe('P0429');
+    expect(await vorbereiten(fremdeChefin, fremderKunde)).toBe('geht');
+  });
+
+  it('400 je Betrieb und Tag — was älter ist, zählt nicht', async () => {
+    await leeren();
+    await fuellen(BETRIEB, kollege.uid, 399, '2 hours');
+    await fuellen(BETRIEB, kollege.uid, 50, '25 hours');
+    expect(await vorbereiten(chefin, kundeMitUid)).toBe('geht');
+    expect(await vorbereiten(chefin, kundeMitUid)).toBe('P0429');
+  });
+
+  it('der Zähler steht in der Auskunft', async () => {
+    await leeren();
+    await fuellen(BETRIEB, buch.uid, 2, '10 minutes');
+    const { data } = await chefin.client.rpc('person_auskunft', { p_art: 'mitarbeiter', p_id: buch.uid });
+    expect((data as { als_bearbeiter: Record<string, number> }).als_bearbeiter.uid_versuche).toBe(2);
   });
 });
 

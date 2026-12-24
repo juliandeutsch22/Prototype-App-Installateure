@@ -87,7 +87,7 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
 
   const vorbereitet = await rpc('uid_pruefung_vorbereiten', { p_aufrufer: aufrufer, p_kunde: kunde });
   if (!vorbereitet.ok) {
-    const status = vorbereitet.code === 'P0002' ? 404 : vorbereitet.code === '22023' ? 400 : 403;
+    const status = ({ P0002: 404, '22023': 400, P0429: 429 } as Record<string, number>)[vorbereitet.code] ?? 403;
     return fehler(vorbereitet.grund || 'Abgewiesen.', status);
   }
   const zeile = (vorbereitet.daten as { uid?: string; eigene_uid?: string | null }[] | null)?.[0];

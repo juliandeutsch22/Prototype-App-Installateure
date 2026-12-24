@@ -112,7 +112,7 @@ describe('Anlegen mit Benutzername', () => {
     expect(daten.error).not.toMatch(/gibt es schon/);
     // Mehr als den Namen selbst verrät die Meldung nicht.
     expect(daten.error).not.toMatch(new RegExp(BETRIEB));
-    // S-8: dazu ein freier Name — GEGENPROBE (Erwartung): ohne `benutzername_frei` fehlt er.
+    // S-8: dazu ein freier Name — GEGENPROBE (gesehen): ohne `benutzername_frei` fehlt er.
     expect(daten.vorschlag).toBe(`${name}2`);
     // Der Vorschlag hält, was er verspricht; danach ist der nächste dran.
     expect((await rufe(ANLEGEN, fremdeChefin.token, { email: kunstadresse(`${name}2`), passwort: 'Anfang-2026!' })).status).toBe(200);
