@@ -25,3 +25,50 @@ export function datumAusMs(ms?: number | null): string {
   if (!ms) return '';
   return new Date(ms).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+/*
+  EIN KALENDERTAG IN ZWEI LÄNGEN (Durchsicht 23.11.2026, D1-B6). Auf einem
+  Telefon standen „Mo, 23.11.“, „Di., 24.11.2026“, „Di, 24.11.“ und „Montag
+  23.11.“ für dieselbe Sache. Jetzt nach Rolle: in Zeilen und Listen kurz
+  („Mo 23.11.“), in Titeln lang („Montag, 23.11.“). Der Wochentag trägt keinen
+  Punkt. Das Jahr steht nur da, wenn es nicht das laufende ist — im Dezember
+  also am Einsatz im Jänner, im Jänner an der Buchung vom Dezember. Vorgelesen
+  wird der ganze Tag mit Jahr (`tagVorlesen`).
+
+  Belege, Exporte und Eingabefelder bleiben beim vollen Datum (`datumAT`).
+*/
+const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+// Das laufende Jahr ist das in Wien, gleich wo das Gerät steht — sonst fehlte es zu Silvester an der falschen Seite.
+const JAHR_WIEN = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna', year: 'numeric' });
+
+/** Wochentag, Tag und Monat, dazu das Jahr, wenn es nicht das laufende ist; `null`, wenn es kein ISO-Datum ist. */
+function teile(iso: string | null | undefined, jetzt: number): { tag: string; datum: string } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  if (!m) return null;
+  // In UTC gerechnet, damit kein Gerät den Tag verschiebt (siehe `datumAT`).
+  const tag = TAGE[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return { tag, datum: `${m[3]}.${m[2]}.${m[1] === JAHR_WIEN.format(jetzt) ? '' : m[1]}` };
+}
+
+/** „23.11.“ — kurz, ohne Wochentag; „23.11.2025“, wenn es nicht das laufende Jahr ist. */
+export function datumKurz(iso?: string | null, jetzt = Date.now()): string {
+  return teile(iso, jetzt)?.datum ?? iso ?? '';
+}
+
+/** „Mo 23.11.“ — der Tag in einer Zeile oder Liste. */
+export function tagKurz(iso?: string | null, jetzt = Date.now()): string {
+  const t = teile(iso, jetzt);
+  return t ? `${t.tag.slice(0, 2)} ${t.datum}` : iso ?? '';
+}
+
+/** „Montag, 23.11.“ — der Tag in einem Titel. */
+export function tagLang(iso?: string | null, jetzt = Date.now()): string {
+  const t = teile(iso, jetzt);
+  return t ? `${t.tag}, ${t.datum}` : iso ?? '';
+}
+
+/** „Montag, 23.11.2026“ — für Vorlesenamen und Hinweise, immer mit Jahr. */
+export function tagVorlesen(iso?: string | null): string {
+  const t = teile(iso, 0);
+  return t ? `${t.tag}, ${datumAT(iso)}` : iso ?? '';
+}

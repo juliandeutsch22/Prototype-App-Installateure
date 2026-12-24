@@ -102,3 +102,21 @@ describe('leseZahl mit Stellen (N-G-4)', () => {
     expect(leseZahl('0,3333').wert).toBe(0.3333);
   });
 });
+
+/*
+  D3-B3: die Anzeige trennt Tausender mit einem Leerzeichen („€ 22 104,60“),
+  die Meldungen sprachen vom „Tausenderpunkt“. Gegenprobe: mit dem alten
+  Wortlaut sind beide rot. Gelesen wird weiter beides.
+*/
+describe('Tausendertrennung in den Meldungen (D3-B3)', () => {
+  it('nennt die Trennung, nicht den Punkt', () => {
+    expect(leseZahl('7.500').fehler).toContain('Bitte ohne Tausendertrennung schreiben, etwa 7500 oder 7,500.');
+    expect(leseZahl('75.00,5').fehler).toBe('„75.00,5“: die Tausendertrennung steht nicht in Dreiergruppen.');
+  });
+
+  it('bleibt gleich: Punkt, Leerzeichen und Komma werden weiter gelesen', () => {
+    expect(leseZahl('7.500,50').wert).toBe(7500.5);
+    expect(leseZahl('22 104,60').wert).toBe(22104.6);
+    expect(leseZahl('22104.60').wert).toBe(22104.6);
+  });
+});
