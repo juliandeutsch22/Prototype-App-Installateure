@@ -217,11 +217,12 @@ function AppInhalt() {
 
   if (neueCodes) {
     return (
-      <div className="mx-auto max-w-xl space-y-6 p-4 sm:p-6">
+      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
+      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
         <MarkenBand />
         <h1 className="font-titel text-2xl font-normal text-ink-deep">Zwei-Faktor-Anmeldung eingerichtet</h1>
         <WiederherstellungsCodes codes={neueCodes} onWeiter={() => setNeueCodes(null)} />
-      </div>
+      </div></main></div>
     );
   }
 
@@ -237,7 +238,8 @@ function AppInhalt() {
 
   if (passwortFaellig) {
     return (
-      <div className="mx-auto max-w-xl space-y-6 p-4 sm:p-6">
+      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
+      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
         <MarkenBand />
         <header className="space-y-1">
           <h1 className="font-titel text-2xl font-normal text-ink-deep">Willkommen</h1>
@@ -259,8 +261,8 @@ function AppInhalt() {
           war für jemand anderen —, stand hier fest: nur das Passwortformular,
           kein Weg hinaus (Prüflauf L3). Abmelden verlangt kein Passwort.
         */}
-        <p className="text-meta text-ink-muted">
-          Nicht dein Konto?{' '}
+        <div className="text-meta text-ink-muted">
+          <p>Nicht dein Konto?</p>
           <button
             type="button"
             className="link inline-flex min-h-touch items-center"
@@ -270,8 +272,8 @@ function AppInhalt() {
           >
             Abmelden
           </button>
-        </p>
-      </div>
+        </div>
+      </div></main></div>
     );
   }
 

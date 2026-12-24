@@ -87,7 +87,13 @@ export default function Unterreiter({
     Urlaub tragen am Telefon Reiter, die seitlich laufen. Dasselbe gilt
     jetzt hier; der gewählte Reiter bleibt dabei im Bild.
   */
-  const reiter = sichtbar.length > 1 && !ohneLeiste ? (
+  /*
+    AUF DER ÜBERSICHT KEINE LEISTE (V11): sie zeigt dieselben Unterseiten
+    darunter mit Titel und Stand — die Leiste davor wiederholte sie, am
+    Schreibtisch in zwei Zeilen.
+  */
+  const aufUebersicht = ort.pathname.replace(/\/$/, '') === `${basis}/uebersicht`;
+  const reiter = sichtbar.length > 1 && !ohneLeiste && !aufUebersicht ? (
         <nav
           ref={leiste}
           /*

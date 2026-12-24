@@ -61,10 +61,18 @@ describe('Unterreiter', () => {
     // MECHANISMUS der Leiste — die Grenze selbst steht in
     // `navigation-routen.test.ts` und in den Rules.
     rolle = 'Administrator';
-    zeige('/settings');
+    zeige('/settings/meldungen');
     await userEvent.click(await screen.findByRole('link', { name: 'Module' }));
     expect(await screen.findByText('Module-Inhalt')).toBeInTheDocument();
     expect(screen.queryByText('Meldungen-Inhalt')).not.toBeInTheDocument();
+  });
+
+  it('auf der Übersicht keine Leiste: sie ist selbst das Verzeichnis (V11)', async () => {
+    // Gegenprobe: ohne die Weiche steht hier die Leiste mit allen Unterseiten doppelt.
+    rolle = 'Administrator';
+    zeige('/settings');
+    expect(await screen.findByText('Uebersicht-Inhalt')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   });
 
   it('zeigt auch bei vielen Unterseiten Reiter, keine Auswahlliste', async () => {

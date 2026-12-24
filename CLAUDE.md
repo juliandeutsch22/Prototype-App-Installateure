@@ -46,8 +46,9 @@ Grenze, keine Annahme über „den“ Betrieb.
   darauf; Petrol (`--brand`) für Primäraktion, aktive Auswahl und wenige
   Markierungen; keine Karte in einer Karte; jede Seite beginnt mit
   `PageHeader` (eine Hauptaktion, ⋯ nur im Seitenkopf — benannte Ausnahmen
-  in `style.md`); ganze Zeilen
-  antippbar; Zustände als Text und sparsames Symbol. Ein/Aus heißt
+  in `style.md`); am Handy ist Neues ein Plus im Seitenkopf, das erst nach dem
+  Wegrollen schwebt; Reiter mit Unterlinie wechseln die Seite, ein umrandetes
+  `.segment` filtert sie; ganze Zeilen antippbar; Zustände als Text und sparsames Symbol. Ein/Aus heißt
   `Schalter`, Kästchen nur für Auswahl aus einer Liste, Abhaken und
   Bestätigen (E95, `schalterRegel.test.ts`).
 - **Radien nach Rolle:** Arbeitszeile 8 px, Feld/Knopf 12 px, Blatt 16 px,

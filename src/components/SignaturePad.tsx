@@ -660,7 +660,7 @@ const SignaturePad = forwardRef<SignaturePadHandle, Props>(function SignaturePad
                 Quer halten, dann ist mehr Platz. Unterschreiben geht auch so.
               </p>
             )}
-            <div className="min-h-0 flex-1">
+            <div className="unterschrift-blatt-feld relative min-h-0 flex-1">
               {zeichenflaeche('h-full w-full touch-none select-none rounded border border-line bg-surface')}
             </div>
             <p className={`text-meta ${zuWenig ? 'text-warning' : 'text-ink-muted'}`}>{hinweis}</p>

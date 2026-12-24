@@ -4518,6 +4518,19 @@ gehen“. Regelwerk: `docs/design/v11/style.md`.
 - **Der Kopf eines Blatts trägt den Achskreis** wie der eines Abschnitts. Die
   Zahl steht im Kreis statt in Klammern; vorgelesen wird der Satz von vorher.
 
+- **Am Handy schwebt über einer frisch geöffneten Seite nichts mehr.** Eine
+  zweite Durchsicht am fertigen Stand zeigte: „Neue Baustelle“ lag mit
+  146 × 48 px über Adresse, Telefon und Betrag. Neues ist jetzt ein Plus im
+  Seitenkopf, wie am iPhone üblich; rollt der Kopf weg, kommt derselbe Knopf
+  als Kreis im Daumenbereich. Das löst die Lage aus E86 ab und behält, was
+  E95 verlangt hat: die weiche Bewegung und den Effekt auf jeder Seite.
+- **Filter stehen im Segment, Reiter tragen die Unterlinie.** Beide sahen
+  gleich aus und standen oft untereinander.
+- **Der Reiter „Eingang“ zählt offene Eingänge** (`offene_posten`), für jene,
+  die sie beantworten können.
+- **Auf der Übersicht der Einstellungen fehlt die Reiterleiste**: die Seite ist
+  selbst das Verzeichnis, mit Titel und Stand je Unterseite.
+
 Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
 der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
 „Lotrecht“ (überladen).

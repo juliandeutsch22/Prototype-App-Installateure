@@ -27,5 +27,5 @@
   /* Vier kurze Angaben am rechten Rand, nicht in der breiten Zustandsspalte der Listen. */
   .schein-zusammenfassung .zeile-zustand { min-width: 0; }
   /* Die Schreiblinie vom Papier — über der Zeichenfläche, ohne eine Berührung abzufangen. */
-  .schein-unterschrift div:has(> canvas)::after { content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 2rem; height: 1px; background: var(--border-strong); pointer-events: none; }
+  .schein-unterschrift div:has(> canvas)::after, .unterschrift-blatt-feld::after { content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 2rem; height: 1px; background: var(--border-strong); pointer-events: none; }
 }

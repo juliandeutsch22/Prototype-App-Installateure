@@ -105,7 +105,7 @@ test('Gegenprobe: ab dem Tablet trägt der Kopf der Akte die Eckdaten, kein Blat
 test('Einstellungen am Handy: die Kante beginnt am ersten angeschnittenen Reiter', async ({ page }) => {
   await page.setViewportSize(HANDY);
   await anmelden(page, CHEFIN.email);
-  await seite(page, '/settings');
+  await seite(page, '/settings/meldungen');
   const leiste = page.locator('.reiterleiste').first();
   await expect(leiste).toHaveAttribute('data-mehr-rechts', '', { timeout: 15_000 });
   const lage = await leiste.evaluate((el) => {

@@ -1190,5 +1190,50 @@
     "text": "{…} · {…} brutto · {…}",
     "seit": "2026-11-29",
     "grund": "V11 (24.12.2026): der Knopf ist da und öffnet dieselbe Rechnung; der Zahlstand steht jetzt mit seinem Zeichen daneben statt im Text."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Angebot gültig bis",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Brutto",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "beschriftung",
+    "text": "Netto",
+    "ziel": "Metric",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): steht weiter da, im ersten Blatt neben der großen Bruttosumme statt in einer Kennzahlenleiste."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "blatt",
+    "text": "Betriebe ({…}{…})",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): das Blatt ist da; die Zahl steht im Kreis der Achse statt in Klammern."
+  },
+  {
+    "datei": "src/features/orders/AdminOrdersView.tsx",
+    "art": "blatt",
+    "text": "Retouren|Erledigt|Offene Bestellungen",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): das Blatt ist da; sein Titel wiederholte den Reiter darüber und steht nur noch bei den Retouren, sonst als Überschrift für die Vorlesehilfe."
+  },
+  {
+    "datei": "src/features/settings/EinstellungenUebersicht.tsx",
+    "art": "blatt",
+    "text": "Treffer|Alle Einstellungen",
+    "seit": "2026-11-29",
+    "grund": "V11 (24.12.2026): die Einstellungen stehen in vier benannten Gruppen statt in einer Liste; bei der Suche heißt das Blatt weiter „Treffer“."
   }
 ]
