@@ -1,5 +1,6 @@
 import { stornoBelegTag } from './stornoBelegTag';
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
@@ -72,6 +73,7 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
   */
   // Runde 3, M7: dieselbe Quelle wie Liste, Ausgangsbuch, BMD-Stapel und Archiv.
   const datum = stornoBelegTag({ stornoAm: inv.stornoAm ?? Date.now(), cancelledAt: inv.cancelledAt })!;
+  belegFestlegen(doc, { betrieb: o.company.id, art: 'storno', nummer: o.nummer, datum });
   const storniertAm = inv.cancelledAt != null ? stornoTag(inv.cancelledAt) : undefined;
 
   briefkopf(doc, o.company);

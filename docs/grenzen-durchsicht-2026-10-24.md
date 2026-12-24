@@ -848,8 +848,12 @@ Ende unter „Mit Welle 3 entfallen“.
   die Domain der Plattform als Absender; das Postfach liegt beim Betreiber.
 - **Text und PDF einer Mail werden nicht gespeichert** (F16), nur Zeitpunkt,
   Person, Empfänger, Betreff, Name, Größe und Prüfsumme des Anhangs. Grund
-  Datenschutz und fachlich: das PDF entsteht aus dem Beleg jederzeit gleich,
-  die Prüfsumme belegt den Stand.
+  Datenschutz. Die Prüfsumme lässt sich seit Paket 24 (G-17) nachrechnen:
+  Rechnung, Stornorechnung, Mahnung und Angebot tragen Datum und Kennung aus
+  dem Beleg statt der Uhrzeit des Abrufs. Byte für Byte gleich bleibt das PDF,
+  solange auch die Stammdaten des Betriebs und die Gestaltung der Belege
+  gleich bleiben. Für Mails von vorher geht es nicht (Altdaten: im PDF stand
+  eine Zufallszahl).
 - **Ohne Antwortadresse des Betriebs geht keine Mail hinaus** (F16). Grund
   Datenschutz: Antworten der Kunden landeten sonst beim Betreiber.
 - **Grenzen gegen Mailflut** (F16): je Person 30 Mails in der Stunde, je
