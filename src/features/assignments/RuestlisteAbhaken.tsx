@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { ladenUmschalten, ladenUmschaltenAusOrt } from '@/lib/db/einsatzMaterial';
@@ -34,11 +34,13 @@ import { abhakOrte, HAUPTLAGER, ortName, ortNameVon } from '@/features/orders/la
 
 const HAKEN_REGEL = 'Der Haken bucht Lagermaterial vom Bestand ab. Zurücknehmen geht nur heute; was übrig bleibt, kommt über die Retoure zurück.';
 
+type Geladen = NonNullable<EinsatzMaterial['geladen']>;
+
 interface Props {
   date: string;
   projectNumber: string;
   positionen: RuestPosition[];
-  geladen: NonNullable<EinsatzMaterial['geladen']>;
+  geladen: Geladen;
   /** Darf hier abgehakt werden? Sonst nur anzeigen. */
   abhakbar?: boolean;
   /**
@@ -67,9 +69,30 @@ export default function RuestlisteAbhaken({
   // Ohne Meldungsträger (etwa in einer Einzelprüfung) bleibt es beim Haken.
   const toast = useToastWennDa();
   const [alle, setAlle] = useState(false);
-  const [oertlich, setOertlich] = useState<NonNullable<EinsatzMaterial['geladen']>>(geladen);
-  const stand = useRef(oertlich);
-  stand.current = oertlich;
+  /*
+    ES GILT DER GELADENE STAND, DARÜBER NUR DIE EIGENEN TIPPS (Prüfung
+    24.12.2026). Vorher galt der Stand vom ersten Anzeigen, und der war beim
+    zweiten Besuch der gemerkte: Haken der Kollegen fehlten. Ein eigener Tipp
+    (`null`: zurückgenommen) bleibt, bis ihn der geladene Stand zeigt — eine
+    Antwort, die vor dem Tipp losging, nähme den Haken sonst wieder weg.
+  */
+  const [eigene, setEigene] = useState<Record<string, Geladen[string] | null>>({});
+  useEffect(() => {
+    setEigene((alt) => {
+      const offen = Object.entries(alt).filter(([id, e]) => !!e !== !!geladen[id]);
+      return offen.length === Object.keys(alt).length ? alt : Object.fromEntries(offen);
+    });
+  }, [geladen]);
+  const oertlich = useMemo(() => {
+    const next: Geladen = { ...geladen };
+    for (const [id, e] of Object.entries(eigene)) {
+      if (!e) delete next[id];
+      else next[id] ??= e;
+    }
+    return next;
+  }, [geladen, eigene]);
+  const stand = useRef({ oertlich, eigene });
+  stand.current = { oertlich, eigene };
   const [fehler, setFehler] = useState<string | null>(null);
   // Vorher stand der Satz offen unter jeder Rüstliste (D1-T3) — eine feste Regel, keine Auskunft über den Stand.
   const inHilfe = useSeitenHilfe('Material einladen', abhakbar && positionen.length > 0 ? HAKEN_REGEL : undefined);
@@ -117,14 +140,9 @@ export default function RuestlisteAbhaken({
   async function setzen(p: RuestPosition, an: boolean) {
     if (!user || !abhakbar) return;
     // Aus der Meldung heraus gilt der Stand von jetzt, nicht der beim Abhaken.
-    const vorher = stand.current;
+    const { oertlich: vorher, eigene: eigeneVorher } = stand.current;
     if (!!vorher[p.id] === an) return;
-    setOertlich((c) => {
-      const next = { ...c };
-      if (an) next[p.id] = { von: user.name, am: Date.now() };
-      else delete next[p.id];
-      return next;
-    });
+    setEigene((c) => ({ ...c, [p.id]: an ? { von: user.name, am: Date.now() } : null }));
     setFehler(null);
     try {
       // Nur beim Einladen zählt der Ort; das Zurücknehmen bucht dorthin zurück, woher es kam.
@@ -141,7 +159,10 @@ export default function RuestlisteAbhaken({
       const n = typeof gebucht === 'number' ? gebucht : 0;
       const einheit = p.einheit || 'Stk';
       if (an && n > 0) {
-        setOertlich((c) => (c[p.id] ? { ...c, [p.id]: { ...c[p.id], gebucht: n, ...(ausOrt ? { ort: ausOrt } : {}) } } : c));
+        setEigene((c) => {
+          const e = c[p.id];
+          return e ? { ...c, [p.id]: { ...e, gebucht: n, ...(ausOrt ? { ort: ausOrt } : {}) } } : c;
+        });
         toast?.success(ausOrt ? `${fmtMenge(n)} ${einheit} abgebucht — ${ortNameVon(lo.orte, ausOrt)}` : `${fmtMenge(n)} ${einheit} abgebucht`, zurueck(p));
       } else if (an) {
         toast?.success(ausOrt ? `Eingeladen — in ${ortNameVon(lo.orte, ausOrt)} lag davon nichts` : 'Eingeladen — nichts vom Lager abgebucht', zurueck(p));
@@ -153,7 +174,13 @@ export default function RuestlisteAbhaken({
         toast?.success('Einladen zurückgenommen');
       }
     } catch (err) {
-      setOertlich(vorher);
+      // Nur diesen Tipp zurück — was inzwischen von anderen dazukam, bleibt.
+      setEigene((c) => {
+        const next = { ...c };
+        if (p.id in eigeneVorher) next[p.id] = eigeneVorher[p.id];
+        else delete next[p.id];
+        return next;
+      });
       setFehler(grundAus(err, 'Das konnte nicht gespeichert werden. Bitte noch einmal antippen.'));
     }
   }
