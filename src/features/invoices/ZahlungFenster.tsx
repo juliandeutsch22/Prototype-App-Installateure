@@ -136,6 +136,16 @@ export default function ZahlungFenster({
     const mahnkosten = amTag.find((z) => z.art === 'Mahnkosten')?.betrag ?? 0;
     return tag ? { betrag: cent(rechnung + mahnkosten), mahnkosten } : null;
   })();
+  /*
+    DER SKONTO ÜBERLEBT DIE RÜCKLASTSCHRIFT (Dezember 2026, G5). Ob er dann
+    zurückgenommen gehört und in welchem Monat, entscheidet der Betrieb mit
+    seiner Steuerberatung — Senklot löscht ihn nicht. Es sagt nur, dass er
+    noch abgezogen ist; sonst mahnt der Betrieb den kleineren Betrag, ohne es
+    zu merken.
+  */
+  const skontoGebucht = cent((zahlungen ?? []).reduce((summe, z) => summe + (z.art === 'Skonto' ? z.betrag : 0), 0));
+  const skontoTrotzRueckbuchung = skontoGebucht > 0 && (istRueckbuchung || (!!zahlungsStand && zahlstand(zahlungsStand).rest > 0
+    && (zahlungen ?? []).some((z) => z.betrag < 0 && !z.umbuchung && z.art !== 'Mahnkosten')));
   return (
     <>
       {/*
@@ -281,6 +291,11 @@ export default function ZahlungFenster({
               }}
             />
           </div>
+        )}
+        {zRichtung === 'eingang' && skontoTrotzRueckbuchung && (
+          <p className="mt-2 text-meta text-ink-muted">
+            Der Skonto von {euro(skontoGebucht)} bleibt abgezogen, bis sein Eintrag unten gelöscht wird.
+          </p>
         )}
         {/*
           SENKLOT IST KEINE REGISTRIERKASSE. Bar und Karte sind Barumsätze

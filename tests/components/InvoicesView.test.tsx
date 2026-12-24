@@ -7260,6 +7260,25 @@ describe('Zahlungsdialog (Paket 15)', () => {
     expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -300 });
   });
 
+  it('G5: nach einer Rücklastschrift sagt das Fenster, dass der Skonto noch abgezogen ist — gebucht wird dafür nichts', async () => {
+    const satz = (d: HTMLElement) => within(d).queryByText(/Der Skonto von € 24,00 bleibt abgezogen/);
+    const skonto = eingang(24, { id: 's', art: 'Skonto' });
+    bisherigeZahlungen = [eingang(1176), skonto];
+    // Die Liste zeigt nur Offenes; der Skonto kam nach ihrem Laden dazu — im Fenster gelten die Einträge.
+    const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 1176 });
+    const schalter = await within(d).findByRole('switch', { name: /Rücklastschrift/ });
+    // Gleich geblieben: bezahlt mit Skonto, nichts zurückgeholt — kein Satz.
+    expect(satz(d)).toBeNull();
+    await userEvent.click(schalter);
+    expect(satz(d)).toBeInTheDocument();
+    bisherigeZahlungen = [eingang(1176), skonto, eingang(-1176, { id: 'r' })];
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlung).toHaveBeenCalledTimes(1));
+    expect(createZahlung.mock.calls[0][1]).toMatchObject({ betrag: -1176 });
+    await waitFor(() => expect(within(d).getByText('Offen').parentElement).toHaveTextContent(/1\s176,00/));
+    expect(satz(d)).toBeInTheDocument();
+  });
+
   it('… samt dem Anteil, der dabei auf Mahnspesen und Zinsen ging', async () => {
     bisherigeZahlungen = [eingang(1000), eingang(13.16, { id: 'm', art: 'Mahnkosten' })];
     const d = await oeffnen({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 1000, mahnkostenBetrag: 13.16, mahnstufe: 2, gemahntAm: '2026-08-18' });
