@@ -871,17 +871,28 @@ test.describe('B11 Fehler am Feld', () => {
 test.describe('B12 Seitenwechsel Liste → Akte', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  /** Ab jetzt je Bild die waagrechte Lage der Seite aufzeichnen (1,2 s: die Akte lädt erst ihren Baustein, unter Last auch länger). */
+  /**
+   * Ab jetzt je Bild die waagrechte Lage der Seite aufzeichnen, bis 1,2 s nach
+   * dem Wechsel. Gezählt wird ab der neuen Überschrift, nicht ab dem Klick: die
+   * Akte lädt erst ihren Baustein, und auf belegter Maschine war die Aufnahme
+   * sonst vorbei, bevor die Seite kam.
+   */
   const aufnehmen = (page: Page) => page.evaluate(() => {
     const w = window as unknown as { seite: number[]; seiteFertig: boolean; ueber: number };
     w.seite = []; w.seiteFertig = false; w.ueber = 0;
+    const titel = () => document.querySelector('h1')?.textContent ?? '';
+    const vorher = titel();
     const t0 = performance.now();
+    let gewechselt: number | null = null;
     const bild = () => {
       const t = getComputedStyle(document.querySelector('.inhalt')!).transform;
       w.seite.push(t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41);
       // Auch während des Gleitens ragt die Seite nicht seitlich über den Bildschirm.
       w.ueber = Math.max(w.ueber, document.documentElement.scrollWidth - innerWidth);
-      if (performance.now() - t0 < 1200) requestAnimationFrame(bild); else w.seiteFertig = true;
+      const jetzt = performance.now();
+      if (gewechselt === null && titel() !== '' && titel() !== vorher) gewechselt = jetzt;
+      const fertig = gewechselt === null ? jetzt - t0 > 15_000 : jetzt - gewechselt > 1200;
+      if (fertig) w.seiteFertig = true; else requestAnimationFrame(bild);
     };
     requestAnimationFrame(bild);
   });
