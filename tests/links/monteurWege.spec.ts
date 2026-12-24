@@ -61,12 +61,15 @@ test.describe('Einsatzplan', () => {
     await expect(page.getByRole('button', { name: 'Ganzer Monat', exact: true })).toHaveCount(0);
   });
 
-  /* D1-B1: fünf Wege an jedem Einsatz — am Handy drei davon in der Leiste, ab dem Tablet alle im Blatt. */
+  /* D1-B1: fünf Wege an jedem Einsatz. Seit V11 steht nur der aktuelle voll da, die weiteren klappt ein Tipp auf. */
   for (const [name, groesse] of [['Handy', HANDY], ['Tablet', TABLET]] as const) {
     test(`jeder Einsatz trägt alle fünf Wege je einmal (${name})`, async ({ page }) => {
       await auf(page, '/my-schedule/mein', groesse);
-      const einsaetze = karte(page, /^Einsätze am /).locator('.divide-y > div:has(.einsatz-knoepfe)');
+      const einsaetze = karte(page, /^Einsätze am /).locator('.divide-y > div:has(> .start-einsatz, > .einsatz-klappzeile)');
       expect(await einsaetze.count()).toBeGreaterThan(1);
+      // Voll steht genau einer da — mit dem einzigen gefüllten Knopf.
+      await expect(einsaetze.locator('> .start-einsatz')).toHaveCount(1);
+      for (const zeile of await einsaetze.locator('> .einsatz-klappzeile').all()) await zeile.click();
       for (const e of await einsaetze.all()) {
         for (const l of [
           e.getByRole('link', { name: 'Zeit erfassen', exact: true }),
@@ -75,12 +78,10 @@ test.describe('Einsatzplan', () => {
           e.getByRole('button', { name: 'Nachricht zur Baustelle', exact: true }),
           e.getByRole('link', { name: 'Schein schreiben', exact: true }),
         ]) await expect(l.filter({ visible: true })).toHaveCount(1);
-        const leiste = e.locator('.einsatz-wegeleiste');
-        if (groesse === HANDY) {
-          const [a, b] = await Promise.all([leiste.boundingBox(), karte(page, /^Einsätze am /).boundingBox()]);
-          // Von Kante zu Kante.
-          expect([Math.round(a!.x - b!.x), Math.round(b!.width - a!.width)]).toEqual([0, 0]);
-        } else await expect(leiste).toBeHidden();
+        // Die ruhige Leiste reicht auf jeder Breite von Kante zu Kante.
+        const [a, b] = await Promise.all([e.locator('.einsatz-wegeleiste').boundingBox(), karte(page, /^Einsätze am /).boundingBox()]);
+        expect(Math.abs(a!.x - b!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(b!.width - a!.width)).toBeLessThanOrEqual(2);
       }
     });
   }

@@ -48,10 +48,9 @@ const EIGENE_GROESSE: Record<string, string> = {
   '.titel-karte': 'Titel', '.karte-kopf h2:not(.karte-achse)': 'Titel', '.schnellwahl-titel': 'Titel', '.seitenkopf h1': 'Titel', '.akten-kopf .seitenkopf h1': 'Titel',
   '.gespraech-kopf .seitenkopf h1': 'Titel', '.fenster-titel': 'Titel', '.chat-kopf-titel': 'Titel', '.kopfzeile-titel': 'Titel',
   '.unterschrift-blatt-titel': 'Titel', '.start-leer h2': 'Titel', '.lot-erstnutzung h2': 'Titel', '.lot-ablage-text h3': 'Titel',
-  '.start-seite .start-karte-kopf h2': 'Titel',
   '.akten-hauptteil .karte-kopf .titel-karte': 'Titel',
   '.vorschau-titel': 'Titel', '.ue-titel-gross': 'Titel', '.planung-titel': 'Titel', '.planung-ablage-titel': 'Titel',
-  '.start-einsatz-titel': 'Titel', '.start-einsatz-erster .start-einsatz-titel': 'Titel', '.arbeitstag-start-titel': 'Titel',
+  '.start-einsatz-titel': 'Titel', '.arbeitstag-start-titel': 'Titel',
   '.antrag-zeitraum': 'Titel', '.anmelde-buehne-satz': 'Titel',
   // Der Name des Betriebs an Stelle des Logos (E100): so groß wie der Seitentitel, der beim Rollen an seinen Platz tritt.
   '.marke-name': 'Titel',
@@ -118,7 +117,7 @@ describe('E97 Schriftskala', () => {
   const TITEL_AUSNAHMEN: Record<string, [number[], string]> = {
     '.akten-kopf .seitenkopf h1': [[1.5], 'Akte am Handy: neben Ort, Nummer und Handlungen reicht die Breite nicht für 28 px'],
     '.seitenkopf h1': [[1.5], 'Grundwert vor den Breiten — jede Breite setzt danach 30 oder 28 px'],
-    '.start-einsatz-titel': [[1.375, 1.0625], 'die Trennregel für lange Namen ist auf diese Größe abgestimmt'],
+    '.start-einsatz-titel': [[1.375], 'die Trennregel für lange Namen ist auf diese Größe abgestimmt'],
     '.planung-titel': [[1.0625], 'der Titelblock hat eine feste Mindestbreite, sonst springen die Pfeile beim Blättern'],
     '.anmelde-buehne-satz': [[1.5], 'ein Bildtext neben der Anmeldung, kein Titel einer Seite'],
   };

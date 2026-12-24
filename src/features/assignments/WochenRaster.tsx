@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment } from 'react';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import { EmptyState } from '@/components/States';
 import { tagKurz, type Brett, type Gruppe, type TagStand } from './planTypen';
 import type { FensterStart } from './EinsatzFenster';
 import { GruppenKopf } from './PlanRaster';
+import { useSpaltenrast } from './spaltenrast';
 import { PersonEintraege, TerminEintrag, type BaustellenInfo, type EinsatzAktionen } from './WochenEintraege';
 import Icon from '@/components/Icon';
 import type { MaterialLage } from './materialDeckung';
@@ -241,28 +242,28 @@ const rasterKlasse = (g: RasterGrund) => RASTER[Math.max(0, Math.min(7, g.tage.l
 */
 const tabellenKlasse = (g: RasterGrund) => rasterKlasse(g);
 
+/** Samstag und Sonntag bleiben schmal, auch wenn die übrigen Tage wachsen. */
+const istSchmal = (kopf: HTMLElement) => !!kopf.querySelector('.wp-kopf-knopf-schmal');
+
 /**
  * HEUTE ROLLT INS BILD (V10, 13.11.2026): am Tablet sind die Tage breit
  * genug für einen Kunden, dafür passt nicht die ganze Woche. Beim Öffnen
  * und nach dem Blättern steht heute — bzw. der aus dem Monat markierte
- * Tag — als erster Tag neben der Namensspalte (am Wochenende so weit wie
- * möglich); der Rest rollt seitlich. Wo die Woche ganz passt
- * (Schreibtisch), geschieht nichts.
+ * Tag — als erster Tag neben der Namensspalte, gegen Ende der Woche nach
+ * einem ganzen Tag davor (`spaltenrast.ts`); der Rest rollt seitlich. Wo
+ * die Woche ganz passt (Schreibtisch), geschieht nichts.
  */
-function useHeuteImBild(heute: string, tage: string[], markiert: string | null) {
-  const ref = useRef<HTMLDivElement>(null);
-  const woche = tage.join('|');
-  useEffect(() => {
-    const huelle = ref.current;
-    if (!huelle || huelle.scrollWidth <= huelle.clientWidth) return;
-    // Der aus dem Monat markierte Tag geht vor — dorthin wollte man; sonst heute, wenn er in der Woche liegt.
-    const kopf =
-      huelle.querySelector<HTMLElement>('th.wp-kopf-markiert') ??
-      (woche.includes(heute) ? huelle.querySelector<HTMLElement>('th[aria-current="date"]') : null);
-    const ecke = huelle.querySelector<HTMLElement>('.wp-ecke');
-    if (kopf) huelle.scrollLeft = Math.max(0, kopf.offsetLeft - (ecke?.offsetWidth ?? 0));
-  }, [heute, woche, markiert]);
-  return ref;
+function useHeuteImBild({ heute, tage, markiert, schmal }: Pick<RasterGrund, 'heute' | 'tage' | 'markiert' | 'schmal'>) {
+  return useSpaltenrast<HTMLDivElement>([heute, markiert ?? '', ...tage].join('|'), tage.filter((t) => schmal.has(t)).join('|'), {
+    flaeche: 'table',
+    ecke: '.wp-ecke',
+    tage: 'thead th:not(.wp-ecke)',
+    // Der aus dem Monat markierte Tag geht vor — dorthin wollte man.
+    ziele: ['.wp-kopf-markiert', '[aria-current="date"]'],
+    fest: istSchmal,
+    // Breiter als 15 rem liest sich ein Tag nicht besser, und es stünden nur noch zwei da.
+    hoechstens: 240,
+  });
 }
 
 /**
@@ -291,7 +292,7 @@ export function PersonenWoche({
   infoFuer: (tag: string, nummer: string) => BaustellenInfo;
 }) {
   const mitKoepfen = gruppen.length > 1;
-  const huelle = useHeuteImBild(g.heute, g.tage, g.markiert);
+  const huelle = useHeuteImBild(g);
   return (
     <div ref={huelle} data-mitrollen="" className={g.aktionen ? 'wp-huelle wp-huelle-planen' : 'wp-huelle'} role="region" aria-label="Wochenplan seitlich und nach unten scrollen" tabIndex={0}>
       <table aria-label="Wochenplan als Tabelle" className={tabellenKlasse(g)}>
@@ -472,7 +473,7 @@ export function BaustellenWoche({
   }
   const sortiert = [...zeilen.entries()].sort((a, b) => a[1].localeCompare(b[1], 'de'));
   const nameVon = (uid: string, ersatz: string | undefined) => staff.find((u) => u.uid === uid)?.name ?? ersatz ?? 'Mitarbeiter';
-  const huelle = useHeuteImBild(g.heute, g.tage, g.markiert);
+  const huelle = useHeuteImBild(g);
 
   return (
     <div ref={huelle} data-mitrollen="" className="wp-huelle" role="region" aria-label="Baustellenplan seitlich und nach unten scrollen" tabIndex={0}>

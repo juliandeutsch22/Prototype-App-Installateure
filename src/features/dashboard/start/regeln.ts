@@ -705,6 +705,13 @@ export interface TagesBaustelle {
   unbesetzt: boolean;
 }
 
+/** Eine Person im Tagesplan; ohne `von` und `bis` gilt der ganze Tag (`einsatzZeit`). */
+export interface PlanPerson {
+  uid: string;
+  name: string;
+  einsaetze: { id: string; projectNumber: string; customerName: string; von: string | null; bis: string | null }[];
+}
+
 export function unbesetzteEinsaetze(heute: string, tag: TagesBaustelle[]): Abschnitt | null {
   const zeilen: Zeile[] = tag
     .filter((b) => b.unbesetzt)
@@ -1076,18 +1083,19 @@ export function offeneWiderrufeThema(liste: OffenerWiderruf[]): { ziel: string; 
 */
 export function eingaengeZeile(z: OffeneEingaenge): Zeile | null {
   if (z.offen === 0) return null;
-  const teile = [
-    z.notfall ? `${z.notfall} ${z.notfall === 1 ? 'Notfall' : 'Notfälle'}` : '',
-    z.dringend ? `${z.dringend} dringend` : '',
-  ].filter(Boolean);
+  /*
+    DIE ZAHL STEHT AM ZUSTAND SELBST (V11): „dringend, davon 1 dringend“ sagte
+    dasselbe zweimal. Bei einem einzigen Eingang genügt das Wort.
+  */
+  const wie = (n: number, eines: string, mehrere: string) => (z.offen === 1 ? eines : `${n} ${n === 1 ? eines : mehrere}`);
   return {
     key: 'eingaenge',
     titel: `${z.offen} ${z.offen === 1 ? 'offener Eingang' : 'offene Eingänge'}`,
-    detail: teile.length ? `davon ${teile.join(', ')}` : 'keiner dringend',
+    detail: z.notfall && z.dringend ? wie(z.dringend, 'dringend', 'dringend') : z.notfall || z.dringend ? undefined : 'keiner dringend',
     status: z.notfall
-      ? { text: 'Notfall', ton: 'fehl' }
+      ? { text: wie(z.notfall, 'Notfall', 'Notfälle'), ton: 'fehl' }
       : z.dringend
-        ? { text: 'dringend', ton: 'warn' }
+        ? { text: wie(z.dringend, 'dringend', 'dringend'), ton: 'warn' }
         : undefined,
     schritt: 'Ansehen',
     to: ZIEL.eingaenge,

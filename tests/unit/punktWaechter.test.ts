@@ -29,7 +29,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/customers/UidVies.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/customers/kundenCsv.ts': { join: 1, ketten: 0, paket: 18 },
   // Die Unterzeilen der Startseite (D4-P2): ihre Fassung liegt im Bild vor, umgestellt wird nach der Wahl (`paket-13.md`).
-  'src/features/dashboard/start/HeuteLeitung.tsx': { join: 1, ketten: 0, paket: 13 },
   'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 0, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.

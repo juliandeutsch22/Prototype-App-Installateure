@@ -11,16 +11,19 @@ const oeffnen = async (page: Page, breite: number, rolle: string, mehr = '') => 
   await page.goto(`./?pfad=%2F&rolle=${encodeURIComponent(rolle)}${mehr}`);
   await expect(page.locator('[data-geladen="ja"]')).toBeAttached();
 };
-/** Die Aufgabe am ersten Einsatz und dieselbe unter „Danach“ — dort steht in den Beispieldaten keine Notiz. */
-const aufgaben = (page: Page) => page.evaluate(() => {
-  const erste = document.querySelector('.start-einsatz-erster .start-einsatz-aufgabe')!;
-  const danach = erste.cloneNode(true) as HTMLElement;
-  document.querySelector('.start-einsatz:not(.start-einsatz-erster)')!.append(danach);
-  return [erste, danach].map((e) => {
-    const s = getComputedStyle(e);
-    return `${s.borderLeftWidth} ${s.paddingLeft} ${s.lineHeight} ${getComputedStyle(e.querySelector('b')!).fontWeight}`;
+/** Die Aufgabe am ersten Einsatz und dieselbe unter „Danach“ (aufgeklappt) — dort steht in den Beispieldaten keine Notiz. */
+const aufgaben = async (page: Page) => {
+  await page.getByRole('region', { name: 'Danach' }).locator('.einsatz-klappzeile').first().click();
+  return page.evaluate(() => {
+    const erste = document.querySelector('.start-einsatz-erster .start-einsatz-aufgabe')!;
+    const danach = erste.cloneNode(true) as HTMLElement;
+    document.querySelector('.start-einsatz:not(.start-einsatz-erster)')!.append(danach);
+    return [erste, danach].map((e) => {
+      const s = getComputedStyle(e);
+      return `${s.borderLeftWidth} ${s.paddingLeft} ${s.lineHeight} ${getComputedStyle(e.querySelector('b')!).fontWeight}`;
+    });
   });
-});
+};
 
 test('„Aufgabe“ unter „Danach“ steht am Handy wie am ersten Einsatz: ohne Strich (D1-B11)', async ({ page }) => {
   await oeffnen(page, 375, 'Mitarbeiter');
@@ -32,14 +35,19 @@ test('bleibt gleich: ab dem Tablet trägt jede Aufgabe den Strich', async ({ pag
   expect(await aufgaben(page)).toEqual(['2px 16px 28px 500', '2px 16px 28px 500']);
 });
 
-test('die Zahl in Klammern steht ein Leerzeichen hinter dem Titel — in jeder Karte gleich (E-F1)', async ({ page }) => {
+test('jede Karte beginnt mit Achskreis, Titel und Linie auf einer Höhe (V11, vorher: Zahl in Klammern, E-F1)', async ({ page }) => {
   await oeffnen(page, 390, 'Mitarbeiter');
-  const luecken = await page.locator('.start-karte h2:has(span)').evaluateAll((alle) => alle.map((h) => {
-    const titel = document.createRange(); titel.selectNodeContents(h.firstChild!);
-    return Math.round((h.querySelector('span')!.getBoundingClientRect().left - titel.getBoundingClientRect().right) * 10) / 10;
+  const koepfe = await page.locator('.start-karte h2:has(.achskreis)').evaluateAll((alle) => alle.map((h) => {
+    const mitte = (e: Element) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+    const [kreis, titel, linie] = ['.achskreis', '.karte-achse-titel', '.abschnitt-linie'].map((k) => h.querySelector(k)!);
+    return { schrift: getComputedStyle(h).textTransform, titel: Math.abs(mitte(kreis) - mitte(titel)), linie: Math.abs(mitte(kreis) - mitte(linie)) };
   }));
-  expect(luecken.length).toBeGreaterThan(1);
-  expect(new Set(luecken).size, luecken.join(' ')).toBe(1);
+  expect(koepfe.length).toBeGreaterThan(1);
+  for (const k of koepfe) {
+    expect(k.schrift).toBe('uppercase');
+    expect(k.titel).toBeLessThanOrEqual(1.5);
+    expect(k.linie).toBeLessThanOrEqual(1.5);
+  }
 });
 
 test('„und N weitere“: der Verweis trägt das „›“, der Knopf zum Aufklappen kein Zeichen (D1-A15)', async ({ page }) => {

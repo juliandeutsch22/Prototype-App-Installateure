@@ -232,12 +232,12 @@ describe('Rüstliste abhaken — der Stand kommt nach', () => {
 
   it('zeigt einen Haken, den inzwischen jemand gesetzt oder zurückgenommen hat', () => {
     const { rerender } = render(bild({}));
-    expect(screen.getByText('noch 2 von 2')).toBeInTheDocument();
+    expect(document.querySelector('.ruestliste-stand')).toHaveTextContent('0 von 2 eingeladen');
     rerender(bild(VON_TOM));
     expect(screen.getByText(/eingeladen von Tom/)).toBeInTheDocument();
-    expect(screen.getByText('noch 1 von 2')).toBeInTheDocument();
+    expect(document.querySelector('.ruestliste-stand')).toHaveTextContent('1 von 2 eingeladen');
     rerender(bild({}));
-    expect(screen.getByText('noch 2 von 2')).toBeInTheDocument();
+    expect(document.querySelector('.ruestliste-stand')).toHaveTextContent('0 von 2 eingeladen');
   });
 
   it('der eigene Haken springt nicht zurück: weder während er gesendet wird noch danach', async () => {

@@ -157,19 +157,20 @@ describe('Mein Einsatzplan — der Einsatz selbst', () => {
   });
 
   /*
-    E72 (09.11.2026): jeder Einsatz ist eine Zeile der Liste — dort steht kein
-    gefüllter Knopf (R2). Vorher trug jeder Einsatz einen gefüllten „Zeit
-    erfassen“; Adresse und Telefon standen als gerahmte Knöpfe.
+    V11, zweite Runde: ein Einsatz steht voll da und trägt den einen gefüllten
+    Knopf, „Schein schreiben“. Die Zeit steht ruhig in der Leiste darunter,
+    Adresse und Telefon in „Route“ und „Anrufen“. (Seit E72 war nichts
+    gefüllt; davor „Zeit erfassen“ an jedem Einsatz.)
   */
-  it('Zeit erfassen als Zweitknopf, Adresse und Telefon als Kontakt mit Symbol (E72)', async () => {
+  it('genau ein gefüllter Knopf: „Schein schreiben“ am aktuellen Einsatz; Route und Anrufen nennen ihr Ziel', async () => {
     zeichne();
     await screen.findByText('Bad');
-    for (const zeit of screen.getAllByRole('link', { name: 'Zeit erfassen' })) {
-      expect(zeit.className).toContain('border-line-strong');
-      expect(zeit.className).not.toContain('bg-brand');
-    }
-    for (const kontakt of screen.queryAllByRole('link', { name: /in Google Maps öffnen|anrufen/ })) {
-      expect(kontakt.className).toContain('link-kontakt');
+    const gefuellt = [...document.querySelectorAll('.start-einsatz a, .einsatz-wegeleiste a, .einsatz-zuletzt')].filter((a) => /(^| )bg-brand( |$)/.test(a.className));
+    expect(gefuellt.map((a) => a.textContent)).toEqual(['Schein schreiben']);
+    for (const zeit of screen.getAllByRole('link', { name: 'Zeit erfassen' })) expect(zeit).toHaveClass('einsatz-weg');
+    for (const ziel of screen.queryAllByRole('link', { name: /in Google Maps öffnen|^Anrufen/ })) {
+      expect(ziel).toHaveClass('einsatz-ziel');
+      expect(ziel.querySelector('.einsatz-ziel-wohin')?.textContent).toMatch(/\d/);
     }
   });
 });
@@ -269,7 +270,7 @@ describe('Mein Einsatzplan — die Rüstliste', () => {
     ];
     zeichne();
     expect(await screen.findByText(/Eckventil 1\/2/)).toBeInTheDocument();
-    expect(screen.getByText(/noch 1 von 1/)).toBeInTheDocument();
+    expect(document.querySelector('.ruestliste-stand')).toHaveTextContent('0 von 1 eingeladen');
   });
 
   it('holt die Liste des GEWÄHLTEN Tages, nicht nur die von heute', async () => {
@@ -484,14 +485,14 @@ describe('Mein Einsatzplan — Termine (Plan 10.4)', () => {
 });
 
 describe('Name und Nummer (Runde 3, G4)', () => {
-  it('trennt den Kundennamen und die Baustellennummer durch ein echtes Leerzeichen', async () => {
-    // Nur per Abstand getrennt, stand beim Kopieren und Vorlesen „Familie HuberB-001“. Seit dem
-    // Design-Entwurf (Punkt 3) steht die Nummer grau daneben, ohne Klammer.
+  it('trennt Kundennamen, Baustellennummer und was folgt auch im Text', async () => {
+    // Nur per Abstand getrennt, stand beim Kopieren und Vorlesen „Familie HuberB-001“.
     zeichne();
     await screen.findByText('Bad');
-    const zeile = screen.getAllByText((_, el) => el?.tagName === 'SPAN' && /^Familie Huber/.test(el.textContent ?? ''))
-      .find((el) => el.classList.contains('font-semibold'))!;
-    expect(zeile.textContent).toBe('Familie Huber B-001');
+    const einsatz = document.querySelector('.start-einsatz')!;
+    expect(einsatz.querySelector('.start-einsatz-name')).toHaveTextContent(/^Familie Huber$/);
+    // V11: der Name als eigener Absatz, die Nummer als Stempel in der Zeile darunter.
+    expect(einsatz.querySelector('.einsatz-angaben')!.textContent).toMatch(/^B-001 /);
   });
 });
 
