@@ -899,7 +899,7 @@ export default function InvoicesView() {
         setLoading(false);
       },
       (e) => {
-        setError(e.message);
+        setError(grundAus(e, 'Die Rechnungen konnten nicht geladen werden.'));
         setListeFehler(true);
         setLoading(false);
       },
@@ -4469,8 +4469,8 @@ export default function InvoicesView() {
           )}
           {pauschalAus !== null && (
             <div className="mb-3">
-              <Hinweiszeile einzelheiten={nachAufmass && art !== 'teil' && pauschalAus
-                ? <p>Vorbelegt sind die Mengen des Angebots. Stunden und Material der Scheine werden nicht einzeln verrechnet.</p>
+              <Hinweiszeile einzelheiten={nachAufmass && art !== 'teil'
+                ? <p>{pauschalAus && 'Vorbelegt sind die Mengen des Angebots. '}Stunden und Material der Scheine werden nicht einzeln verrechnet.</p>
                 : undefined}>
                 <p>
                   {nachAufmass
@@ -4478,7 +4478,7 @@ export default function InvoicesView() {
                       ? `Einheitspreisbaustelle: die Mengen des bisherigen Aufmaßes bitte eintragen${pauschalAus ? ` — Positionen und Preise aus dem Angebot ${pauschalAus}` : ''}. Die Schlussrechnung zieht diese Teilrechnung ab.`
                       : pauschalAus
                         ? `Einheitspreisbaustelle: Positionen und Einheitspreise kommen aus dem Angebot ${pauschalAus}. Die Mengen bitte nach Aufmaß eintragen.`
-                        : 'Einheitspreisbaustelle ohne angenommenes Angebot: Positionen, Mengen nach Aufmaß und Einheitspreise bitte eintragen. Stunden und Material der Scheine werden nicht einzeln verrechnet.'
+                        : 'Einheitspreisbaustelle ohne angenommenes Angebot: Positionen, Mengen nach Aufmaß und Einheitspreise bitte eintragen.'
                     : art === 'teil'
                     ? 'Pauschalbaustelle: den Teilbetrag legt die Vereinbarung fest — die Schlussrechnung zieht ihn ab.'
                     : pauschalAus

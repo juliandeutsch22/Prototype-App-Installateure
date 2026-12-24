@@ -185,11 +185,12 @@ export default function BuchhaltungsExport({
               es vorher: eine leere Ausgabe sah aus wie ein leerer Monat.
             */}
             {e.anzahl === 0 && (
-              <p className="mt-1 text-meta text-ink-muted">
-                Keine Rechnung im Zeitraum — nachgesehen im gesamten Bestand.
-                {e.gegenbuchungen > 0 &&
-                  ` Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}
-              </p>
+              <div className="mt-1 text-meta text-ink-muted">
+                <p>Keine Rechnung im Zeitraum — nachgesehen im gesamten Bestand.</p>
+                {e.gegenbuchungen > 0 && (
+                  <p>{`Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}</p>
+                )}
+              </div>
             )}
             {/*
               Eine Luecke im Nummernkreis ist bei jeder Pruefung ein Befund:

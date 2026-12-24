@@ -94,7 +94,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/^(PDF|PDF herunterladen|Als PDF|Als PDF speichern)$/),
     heute: {
       'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 2,
-      'src/features/invoices/RechnungDetail.tsx': 1,
       'src/features/orders/Einkaufsliste.tsx': 1,
       'src/features/quotes/AngebotView.tsx': 1,
       'src/features/worksheets/NichtAngekommen.tsx': 1,
@@ -158,7 +157,6 @@ const REGELN: Record<string, Wortregel> = {
     heute: {
       'src/features/accounting/ArbeitszeitGrenzenKarte.tsx': 1,
       'src/features/assignments/EinsatzFormular.tsx': 2,
-      'src/features/invoices/InvoicesView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/LagerorteFenster.tsx': 1,
@@ -179,7 +177,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Mahnung erzeugen“',
     trifft: muster(/^Erzeugen$/),
     heute: {
-      'src/features/invoices/Mahnen.tsx': 1,
     },
     falsch: ['Erzeugen'],
     richtig: ['Mahnung erzeugen', 'Link erzeugen'],
@@ -188,7 +185,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Einstellungen › Firmendaten“',
     trifft: muster(/Einstellungen [›→] Betrieb/),
     heute: {
-      'src/features/invoices/ebinterface.ts': 4,
     },
     falsch: ['Sie fehlt (Einstellungen › Betrieb).'],
     richtig: ['Sie fehlt (Einstellungen › Firmendaten).'],
@@ -208,11 +204,9 @@ const REGELN: Record<string, Wortregel> = {
     heute: {
       'src/features/assignments/KalenderAboKarte.tsx': 1,
       'src/features/assignments/RuestlisteAbhaken.tsx': 1,
-      'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenImport.tsx': 1,
       'src/features/dashboard/start/Handlungsbedarf.tsx': 2,
       'src/features/dashboard/start/HeuteListe.tsx': 1,
-      'src/features/invoices/Mahnen.tsx': 1,
       'src/features/plattform/PlattformView.tsx': 1,
       'src/features/quotes/AnnahmeLink.tsx': 1,
       'src/features/settings/MonatsabschlussEinstellung.tsx': 1,
@@ -238,12 +232,9 @@ const REGELN: Record<string, Wortregel> = {
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
       'src/features/accounting/ImDienst.tsx': 1,
-      'src/features/costing/NachkalkulationDetail.tsx': 1,
-      'src/features/costing/NachkalkulationView.tsx': 1,
       'src/features/customers/KundenZusammenfuehren.tsx': 2,
       'src/features/customers/KundenakteView.tsx': 3,
       'src/features/customers/UidVies.tsx': 2,
-      'src/features/invoices/KontoauszugView.tsx': 6,
       'src/features/liegenschaften/LiegenschaftView.tsx': 4,
       'src/features/liegenschaften/LiegenschaftenView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 2,
