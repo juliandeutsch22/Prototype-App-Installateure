@@ -85,4 +85,6 @@ test('Änderungsprotokoll: das Büro ändert und löscht, beide sehen es auf Kli
   await expect(eigeneGeloescht).toContainText(`Gelöscht von ${BUERO.name}`);
   await expect(eigenes.locator('ol.lot > li', { hasText: 'Ende 11:00 → 10:00' }).first()).toContainText(`Geändert von ${BUERO.name}`);
   await keineFehlermeldung(page);
+  // Das Protokoll bleibt, die Buchung nicht: sie wäre für jeden späteren Weg die neueste Woche.
+  await admin.from('time_entries').delete().eq('id', bleibt);
 });
