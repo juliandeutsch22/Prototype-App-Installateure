@@ -836,3 +836,52 @@ describe('Änderungen nach dem Abschluss stehen am Abschluss (N-Z-3)', () => {
     expect(error?.code).toBe('42501');
   });
 });
+
+/*
+  SALDO-START UND BETRIEBSURLAUB IM ABGESCHLOSSENEN MONAT (N-Z-4). Nachgestellt:
+  „Der Monat 08/2026 ist abgeschlossen — Änderungen nur über einen
+  Korrekturantrag …“ beim Speichern der Benutzerakte, in der niemand etwas
+  gebucht hat. GEGENPROBE: ohne `20261228031000` ist der erste Fall rot.
+*/
+describe('Saldo-Start vor einem Betriebsurlaub im abgeschlossenen Monat (N-Z-4)', () => {
+  const B = `abschluss-bu-${randomUUID().slice(0, 6)}`;
+  let chef: Konto;
+  let neu: Konto;
+  const saldoStart = (tag: string) => chef.client.from('users').update({ app_start_date: tag }).eq('id', neu.uid).select('app_start_date');
+  const urlaubstage = async () => (await admin.from('time_entries').select('date').eq('user_id', neu.uid).eq('status', 'Urlaub').order('date')).data!.map((z) => z.date);
+
+  beforeAll(async () => {
+    await betriebAnlegen(B);
+    chef = await konto(B, 'Geschäftsführung', 'bu-chef');
+    neu = await konto(B, 'Mitarbeiter', 'bu-neu');
+    await admin.from('users').update({ app_start_date: '2026-10-05', eintritt: '2026-01-01' }).eq('id', neu.uid);
+    for (const [von, bis] of [['2026-08-10', '2026-08-12'], ['2026-09-07', '2026-09-08']]) {
+      const { error } = await chef.client.rpc('betriebsurlaub_anlegen', {
+        p_von: von, p_bis: bis, p_bezeichnung: 'Betriebsurlaub', p_abbuchen: true, p_name: 'Chefin', p_ausgenommen: [chef.uid],
+      });
+      if (error) throw new Error(error.message);
+    }
+    await admin.from('companies').update({ zeit_monatsabschluss: true }).eq('id', B);
+    const { error } = await chef.client.rpc('zeit_monat_abschliessen', { p_monat: '2026-08-01' });
+    if (error) throw new Error(error.message);
+  }, 60_000);
+
+  it('wird abgewiesen und sagt, welcher Betriebsurlaub im Weg steht und was zu tun ist', async () => {
+    const { error } = await saldoStart('2026-08-01');
+    expect(error?.code).toBe('23514');
+    expect(error?.message).toMatch(/^Mit diesem Saldo-Start käme der Betriebsurlaub ab 10\.08\.2026 ins Zeitkonto/);
+    expect((await admin.from('users').select('app_start_date').eq('id', neu.uid).single()).data!.app_start_date).toBe('2026-10-05');
+    expect(await urlaubstage()).toEqual([]);
+  });
+
+  it('bleibt gleich: im offenen Monat bucht der frühere Saldo-Start den Betriebsurlaub nach', async () => {
+    expect((await saldoStart('2026-09-01')).error).toBeNull();
+    expect(await urlaubstage()).toEqual(['2026-09-07', '2026-09-08']);
+  });
+
+  it('bleibt gleich: nach dem Wiederöffnen geht auch der August', async () => {
+    expect((await chef.client.rpc('zeit_monat_oeffnen', { p_monat: '2026-08-01', p_grund: 'Saldo-Start berichtigt' })).error).toBeNull();
+    expect((await saldoStart('2026-08-01')).error).toBeNull();
+    expect(await urlaubstage()).toEqual(['2026-08-10', '2026-08-11', '2026-08-12', '2026-09-07', '2026-09-08']);
+  });
+});

@@ -300,6 +300,20 @@ describe('Die Stammdaten in der Akte', () => {
     expect(profilAendern.mock.calls[0][1]).toMatchObject({ eintritt: '2020-05-04', appStartDate: '2026-03-01' });
   });
 
+  // N-Z-4. GEGENPROBE: mit dem festen Satz im `catch` rot.
+  it('N-Z-4: weist die Datenbank das Speichern ab, steht ihr Grund da', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-10-05', eintritt: '2020-01-01' });
+    const grund = 'Mit diesem Saldo-Start käme der Betriebsurlaub ab 10.08.2026 ins Zeitkonto, und dieser Monat ist abgeschlossen.';
+    profilAendern.mockRejectedValueOnce(new Error(grund));
+    zeige();
+    await bearbeite();
+    const start = await screen.findByLabelText(/Saldo-Startdatum/);
+    await userEvent.clear(start);
+    await userEvent.type(start, '2026-08-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(grund)).toBeInTheDocument();
+  });
+
   it('zeigt die Speicherleiste erst bei einer echten Änderung', async () => {
     zeige();
     await bearbeite();

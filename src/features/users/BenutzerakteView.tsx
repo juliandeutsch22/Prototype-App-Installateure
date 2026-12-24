@@ -204,8 +204,9 @@ export default function BenutzerakteView() {
       setBearbeitet(false);
       toast.success(`${entwurf.name} aktualisiert`);
       setVersuch((v) => v + 1);
-    } catch {
-      setSpeicherFehler('Die Änderungen konnten nicht gespeichert werden.');
+    } catch (e) {
+      // Der Grund der Datenbank (N-Z-4: Betriebsurlaub im abgeschlossenen Monat) — sonst speichert man vergeblich noch einmal.
+      setSpeicherFehler(grundAus(e, 'Die Änderungen konnten nicht gespeichert werden.'));
     } finally {
       setSpeichert(false);
     }
