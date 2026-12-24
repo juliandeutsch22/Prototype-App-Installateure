@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import { MemoryRouter } from 'react-router-dom';
@@ -70,7 +70,13 @@ describe('Rüstliste abhaken', () => {
   });
 
   it('erklärt den Haken', () => {
+    /*
+      Auf der Seite steht der Satz in „Hilfe zu dieser Seite“ (D1-T3); ohne sie
+      — wie hier — hinter dem „i“. Offen unter jeder Liste steht er nicht mehr.
+    */
     render(<RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} />);
+    expect(screen.queryByText(/Der Haken bucht/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Was bedeutet der Haken?' }));
     expect(screen.getByText(/Der Haken bucht Lagermaterial vom Bestand ab/)).toBeInTheDocument();
   });
 
@@ -99,6 +105,32 @@ describe('Rüstliste abhaken', () => {
     expect(await screen.findByText('Einladen zurückgenommen — 10 m wieder im Lager')).toBeInTheDocument();
   });
 
+  // D1-I16: ein Fehlgriff ist mit einem Tipp zurück — über dieselbe Buchung wie der zweite Tipp auf die Zeile.
+  it('„Rückgängig“ in der Meldung nimmt den Haken zurück', async () => {
+    umschalten.mockResolvedValueOnce(4).mockResolvedValueOnce(4);
+    render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(umschalten).toHaveBeenLastCalledWith('perl', '2026-10-01', 'PR-1', 'b', false, 'Max');
+    expect(await screen.findByText('Einladen zurückgenommen — 4 Stk wieder im Lager')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Pressfitting/)).not.toBeChecked();
+  });
+
+  it('„Rückgängig“ nach einem zweiten Tipp bucht nicht noch einmal', async () => {
+    // Eingeladen von heute: sonst sperrt das Kästchen („nur am selben Tag“).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-01T06:12:00'));
+    umschalten.mockResolvedValueOnce(4).mockResolvedValueOnce(4);
+    render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    const knopf = await screen.findByRole('button', { name: 'Rückgängig' });
+    await userEvent.click(screen.getByLabelText(/Pressfitting/));
+    await screen.findByText(/Einladen zurückgenommen/);
+    if (knopf.isConnected) await userEvent.click(knopf);
+    expect(umschalten).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('meldet bei einem Fehlschlag nichts als erledigt', async () => {
     umschalten.mockRejectedValueOnce(new Error('Abhaken darf nur, wer für diesen Einsatz eingeteilt ist'));
     render(<ToastProvider><RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} /></ToastProvider>);
@@ -123,7 +155,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
           geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /Übriges zurückgeben/ }))
+    expect(screen.getByRole('link', { name: /Übriges zurück ans Lager/ }))
       .toHaveAttribute('href', '/material?retoure=1&baustelle=PR-1%2FA');
   });
 
@@ -133,7 +165,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={{}} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     unmount();
     const zweite = render(
       <MemoryRouter>
@@ -141,12 +173,12 @@ describe('Rüstliste — Übriges zurückgeben', () => {
           geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     zweite.unmount();
     // Eine Einzelansicht ohne Router (wie die übrigen Prüfungen hier) bricht nicht.
     render(<RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS}
       geladen={{ a: { von: 'Max', am: heute, gebucht: 10, material: 'k1' } }} />);
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
   });
 
   /*
@@ -162,7 +194,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     erste.unmount();
     rolle = 'Verwaltung';
     module = { material: false };
@@ -171,7 +203,7 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('link', { name: /Übriges zurückgeben/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Übriges zurück ans Lager/ })).toBeNull();
     zweite.unmount();
     module = undefined;
     render(
@@ -179,6 +211,6 @@ describe('Rüstliste — Übriges zurückgeben', () => {
         <RuestlisteAbhaken date="2026-10-01" projectNumber="PR-1" positionen={POS} geladen={geladen} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /Übriges zurückgeben/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Übriges zurück ans Lager/ })).toBeInTheDocument();
   });
 });

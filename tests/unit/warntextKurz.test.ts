@@ -278,9 +278,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
     ['Er kann auch ändern — wie ein Administrator. Zei', 'bleibt: Grundlage der Wahl „Mitarbeiten“ (Plan 6.4)'],
   ],
-  'src/features/time/ZeitsitzungPanel.tsx': [
-    ['Die Sitzung liegt noch nicht auf dem Server. Mod', 'Paket 14: Bürosprache beim Monteur (Plan, Muster 5)'],
-  ],
   'src/features/users/EinstufungFelder.tsx': [
     ['Heute im … . Lehrjahr · Lehrzeit bis … . Die Ein', 'Paket 19: die erste Hälfte ist Auskunft, die zweite gehört als `hint` ans Feld'],
   ],

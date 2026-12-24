@@ -32,8 +32,8 @@ test('Angefordert, beim Händler mitgenommen, zuletzt angefordert — der Bestan
 
   // C5: der Artikel steht oben, für diese Baustelle.
   const zuletzt = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Zuletzt angefordert' }) });
-  await expect(zuletzt.getByText('Für diese Baustelle')).toBeVisible({ timeout: 15_000 });
-  await expect(zuletzt.getByText(new RegExp(`zuletzt 4 ${ARTIKEL.einheit}`))).toBeVisible();
+  await expect(zuletzt.getByText('diese Baustelle', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(zuletzt.getByRole('listitem').first()).toContainText(new RegExp(`zuletzt\\s*4\\s${ARTIKEL.einheit}`));
 
   // C7: „Abgeholt“ fragt nach der Herkunft; vom Händler bucht nichts ab.
   await page.getByRole('button', { name: 'Abgeholt', exact: true }).click();
@@ -72,11 +72,11 @@ test('Am Schein steht das Abgeholte als Vorschlag — erst ein Tipp übernimmt e
 
   const vorschlag = page.getByRole('button', { name: `${ARTIKEL.name} auf den Schein` });
   await expect(page.getByText('Für diese Baustelle abgeholt')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(`7 ${ARTIKEL.einheit} abgeholt`)).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ has: vorschlag })).toContainText(new RegExp(`7\\s${ARTIKEL.einheit}\\s*zuletzt abgeholt`));
   // Nichts von selbst: noch keine Zeile.
-  await expect(page.getByText(/Noch kein Material eingetragen/)).toBeVisible();
+  await expect(page.getByText('Noch kein Material.', { exact: true })).toBeVisible();
   await vorschlag.click();
-  await expect(page.getByText(/Noch kein Material eingetragen/)).toHaveCount(0);
+  await expect(page.getByText('Noch kein Material.', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: `${ARTIKEL.name} vom Schein nehmen` })).toBeVisible();
   await expect(page.getByText('Für diese Baustelle abgeholt')).toHaveCount(0);
   await keineFehlermeldung(page);

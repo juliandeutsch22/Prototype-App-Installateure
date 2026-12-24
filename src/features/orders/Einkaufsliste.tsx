@@ -43,6 +43,7 @@ import {
   bestellText,
   anmerkungText,
   einkaufsliste,
+  gebrauchtBisText,
   lieferterminText,
   namensSchluessel,
   nichtAlleGetroffen,
@@ -345,7 +346,7 @@ export default function Einkaufsliste({
                         }
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', anmerkungText(z),
+                          [z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
                             ...(z.stornos ?? [])]
                             .filter(Boolean).join(' · ') || undefined
@@ -505,6 +506,7 @@ export default function Einkaufsliste({
                           o.art === 'lager' ? 'fürs Lager' : o.wer,
                           o.art === 'lager' ? o.notiz : o.kommission,
                           o.bestelltAm ? `bestellt ${fmtTag(o.bestelltAm)}` : '',
+                          gebrauchtBisText(o.gebrauchtBis),
                           lieferterminText(o.liefertermin),
                         ].filter(Boolean).join(' · ')}
                       >

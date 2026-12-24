@@ -5,6 +5,7 @@ import { kanalBaustelle, kanalDirekt, kanalRunde } from '@/lib/db/nachrichten';
 import BottomSheet from '@/components/BottomSheet';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
+import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import { Suchfeld } from '@/components/LotBausteine';
 import { ErrorState, SkeletonList } from '@/components/States';
@@ -169,7 +170,7 @@ export default function NeueNachricht({
                         <span className="postfach-kuerzel neu-bau" aria-hidden="true"><Icon name="building" size={20} /></span>
                         <span className="neu-text">
                           <span className="neu-name">{baustellenTitel(p) || p.projectNumber}</span>
-                          <span className="neu-rolle neu-nr">{p.projectNumber}{p.address ? ` · ${p.address}` : ''}</span>
+                          <span className="neu-rolle"><Angaben teile={[<Nummer>{p.projectNumber}</Nummer>, p.address]} /></span>
                         </span>
                       </button>
                     </li>

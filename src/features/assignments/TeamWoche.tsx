@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { todayStr } from '@/lib/time';
 import Card from '@/components/Card';
-import Icon from '@/components/Icon';
-import IconButton from '@/components/IconButton';
+import { KalenderKopf } from '@/components/MonthCalendar';
 import PageHeader from '@/components/PageHeader';
 import { ErrorState, EmptyState, LoadingState, TeilFehler } from '@/components/States';
 import { useAuth } from '@/app/AuthContext';
@@ -103,23 +102,15 @@ export default function TeamWoche() {
 
       <div className="planung-steuerung">
         {/* Dieselbe Leiste wie in der Einsatzplanung (E74): Pfeile ohne Rahmen, zurück zu heute als Petrol-Kreis. */}
-        <div className="planung-woche">
-          <IconButton label="Woche zurück" onClick={() => setMontag(wocheVerschoben(montag, -1))}>
-            <Icon name="zurueck" size={22} />
-          </IconButton>
-          <div className="planung-titelblock">
-            <h2 className="planung-titel">{kopf.titel}</h2>
-            <p className="planung-kw">{kopf.klein}</p>
-          </div>
-          <IconButton label="Woche vor" onClick={() => setMontag(wocheVerschoben(montag, 1))}>
-            <Icon name="weiter" size={22} />
-          </IconButton>
-          {!jetzt && (
-            <IconButton rund className="planung-heute" label="Zurück zu dieser Woche" onClick={() => setMontag(montagDer(heute))}>
-              <Icon name="heute" size={20} />
-            </IconButton>
-          )}
-        </div>
+        <KalenderKopf
+          titel={kopf.titel}
+          klein={kopf.klein}
+          zurueck="Woche zurück"
+          vor="Woche vor"
+          onBlaettern={(delta) => setMontag(wocheVerschoben(montag, delta))}
+          heute="Zurück zu dieser Woche"
+          onHeute={jetzt ? undefined : () => setMontag(montagDer(heute))}
+        />
       </div>
 
       {!d.geladen ? (

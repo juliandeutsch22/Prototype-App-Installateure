@@ -62,6 +62,8 @@
   .postfach-titel::after { content: ''; position: absolute; inset: 0; }
   .postfach-titel:focus-visible { outline: none; }
   .postfach-zeit { flex: none; font-family: var(--schrift-mono); font-size: var(--groesse-klein); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  /* Die Nummer vor der Vorschau (D1-P13): sie gehört zur zweiten Zeile, der Name hat die erste für sich. */
+  .postfach-nr { flex: none; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   .postfach-vorschau { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   .postfach-zeile[data-neu] .postfach-titel { font-weight: var(--gewicht-titel); }
   .postfach-zeile[data-neu] .postfach-vorschau { color: var(--text); }
@@ -233,6 +235,13 @@
   */
   .eingabe { position: fixed; left: 0; right: 0; bottom: var(--reiter-hoehe, 0px); z-index: 20; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--surface); border-top: 1px solid var(--border); }
   .gespraech-verlauf { padding-bottom: var(--eingabe-hoehe, 4.5rem); }
+  /*
+    MIT OFFENER TASTATUR OHNE FUSSINSEL (D1-I15): über der Tastatur bleibt am
+    Handy rund das halbe Bild; die Navigation nahm davon 70 px, die niemand
+    beim Tippen braucht. `--reiter-hoehe` misst das Layout selbst nach, die
+    Eingabe rückt an den Rand. Gesetzt nur vom Gespräch (`useTastaturOffen`).
+  */
+  body[data-tastatur] .unten { display: none; }
   .eingabe-gesperrt { padding: 0.875rem 1rem; font-size: var(--groesse-inhalt); color: var(--text-muted); }
   .eingabe-zeile { display: flex; align-items: flex-end; }
   .chat-rund { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: transparent; color: var(--text-muted); }
@@ -322,7 +331,6 @@
   .neu-text { display: flex; flex-direction: column; min-width: 0; }
   .neu-name { font-size: var(--groesse-inhalt); color: var(--ink-deep); overflow-wrap: anywhere; }
   .neu-rolle { font-size: var(--groesse-begleit); color: var(--text-muted); overflow-wrap: anywhere; }
-  .neu-nr { font-family: var(--schrift-mono); }
 }
 
 /*

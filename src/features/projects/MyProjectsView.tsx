@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAktualisierungsRunde } from '@/lib/aktualisieren';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
+import { canAccess, zusatzrechte } from '@/app/navigation';
+import { EinsatzKnoepfe, EinsatzKontakt, EinsatzWegeleiste, useEinsatzWege } from '@/features/assignments/Einsatzaktionen';
+import { datumKurz, tagKurz } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
 import { listProjectsByNumbers, listProjectsForEmployee } from '@/lib/db/projects';
 import { listUpcomingAssignments } from '@/lib/db/assignments';
 import { meineAbwesenheit, type Abwesenheit } from '@/lib/db/vacations';
@@ -19,24 +24,18 @@ import { baustellenTitel } from '@/lib/baustellenTitel';
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 
-/** 'YYYY-MM-DD' -> '27.08.2026'; leer bleibt leer. */
-function fmt(d?: string): string {
-  if (!d) return '';
-  return new Date(`${d}T00:00:00`).toLocaleDateString('de-AT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
 /**
  * Baustellen des Mitarbeiters. Bewusst als Karten statt als Liste: vor Ort
  * zählen Ansprechpartner, Telefonnummer und Route — die müssen groß und mit
- * einem Daumen erreichbar sein. In der Linie „Lot“ ruhiger: eine Zeile für
- * Nummer und Zeitraum, Linien statt Kästen in der Karte, keine Marken.
+ * einem Daumen erreichbar sein. Am Fuß jeder Karte dieselben Wege wie am
+ * Einsatz (D1-C5): Material anfordern, Nachricht, Schein schreiben.
  */
 export default function MyProjectsView() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
+  const wege = useEinsatzWege();
+  const scheineAn = useModul('scheine');
+  // Der Tag im Einsatzplan ist nur für den ein Ziel, der den Plan auch hat.
+  const planAn = !!user && canAccess(user.role, '/my-schedule', company?.modules, zusatzrechte(user, company));
   const liegenschaftenAn = useModul('kunden.liegenschaften');
   const [projects, setProjects] = useState<Project[]>([]);
   /** Baustellennummer -> nächster Einsatztag, für Baustellen aus der Einteilung. */
@@ -103,7 +102,7 @@ export default function MyProjectsView() {
         setNeuZuPlanen(weg);
         setProjects([...team, ...dazu]);
       })
-      .catch((e) => setError(e.message))
+      .catch((e: unknown) => setError(grundAus(e, 'Deine Baustellen konnten nicht geladen werden.')))
       .finally(() => setLoading(false));
   }, [user, runde]);
 
@@ -140,42 +139,41 @@ export default function MyProjectsView() {
             <Card
               key={p.id}
               title={baustellenTitel(p)}
+              buendig
             >
+              <div className="plan-block">
               {/*
-                DER ZUSTAND AN FESTER STELLE (E72, R11): als Aktion des Kopfs
-                stand „Aktiv“ rechts neben einem kurzen Namen und unter einem
-                langen. Jetzt immer als erste Zeile unter dem Titel.
+                NUMMER UND ZUSTAND AN FESTER STELLE (E72, R11): immer als erste
+                Zeile unter dem Titel, gleich wie lang der Name ist.
               */}
-              <p className="mb-2"><StatusBadge status={p.status} /></p>
-              {/*
-                IN DER REIHENFOLGE, IN DER MAN VOR ORT FRAGT (Linie „Lot“):
-                welche Baustelle und wann, wohin und wen anrufen, was zu tun
-                ist, und die Pläne dazu. Nummer, Zeitraum und kalkulierte
-                Stunden stehen als eine ruhige Zeile unter dem Titel.
-              */}
-              <p className="mb-meta">
-                <span className="nr">{p.projectNumber}</span>
-                {(p.startDate || p.endDate) && (
-                  <>
-                    {' · '}
-                    <span>{`${fmt(p.startDate)}${p.endDate ? ` – ${fmt(p.endDate)}` : ''}`}</span>
-                  </>
-                )}
-                {p.estimatedHours ? (
-                  <>
-                    {' · '}
-                    <span>{fmtStunden(p.estimatedHours)} h kalkuliert</span>
-                  </>
-                ) : null}
+              <p className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="zeile-nr">{p.projectNumber}</span>
+                <StatusBadge status={p.status} />
               </p>
+              {/* Mit Beschriftung (D1-T9): „03.08.2026 · 240 h kalkuliert“ sagte nicht, was an dem Tag ist. */}
+              {(p.startDate || p.endDate || !!p.estimatedHours) && (
+                <p className="mb-angaben">
+                  {(p.startDate || p.endDate) && (
+                    <span className="nr">
+                      {p.startDate && p.endDate ? 'Zeitraum' : p.startDate ? 'Beginn' : 'Ende'}{' '}
+                      <b>{[p.startDate, p.endDate].filter(Boolean).map((d) => datumKurz(d)).join(' – ')}</b>
+                    </span>
+                  )}{' '}
+                  {!!p.estimatedHours && <span className="nr">Kalkuliert <b>{fmtStunden(p.estimatedHours)} Std</b></span>}
+                </p>
+              )}
               {naechsterEinsatz.has(p.projectNumber) && (
-                <p className="mt-2 text-fliess font-semibold text-ink-deep">
-                  nächster Einsatz {fmt(naechsterEinsatz.get(p.projectNumber))}
+                <p className="mt-2 text-fliess text-ink-deep">
+                  {planAn ? (
+                    <Link to={`/my-schedule/mein?tag=${naechsterEinsatz.get(p.projectNumber)}`} className="link-weiter -my-2.5 inline-flex min-h-touch items-center">
+                      Nächster Einsatz {tagKurz(naechsterEinsatz.get(p.projectNumber))}
+                    </Link>
+                  ) : `Nächster Einsatz ${tagKurz(naechsterEinsatz.get(p.projectNumber))}`}
                 </p>
               )}
               {neuZuPlanen.has(p.projectNumber) && (
                 <p className="mt-1 text-meta text-ink-muted">
-                  Der Einsatz am {fmt(neuZuPlanen.get(p.projectNumber))} liegt an einem Tag, an dem du
+                  Der Einsatz am {tagKurz(neuZuPlanen.get(p.projectNumber))} liegt an einem Tag, an dem du
                   abwesend bist — das Büro plant ihn neu.
                 </p>
               )}
@@ -223,6 +221,13 @@ export default function MyProjectsView() {
                   <PlaeneListe dokumente={planeVon(plaene, p.id)} />
                 </div>
               )}
+              {/* Ab dem Tablet in der Form des Einsatzplans; am Handy die Leiste darunter. */}
+              <div className="md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-6">
+                <EinsatzKnoepfe projectNumber={p.projectNumber} zeit={false} schein={scheineAn} scheinNurBreit />
+                <EinsatzKontakt projectNumber={p.projectNumber} projectId={p.id} wege={wege} wegeNurBreit />
+              </div>
+              </div>
+              <EinsatzWegeleiste projectNumber={p.projectNumber} projectId={p.id} wege={wege} schein={scheineAn} />
             </Card>
           ))}
           {/* Höchstens 20 Karten, dann „und N weitere“ (Linie „Lot“, Regel 4). */}

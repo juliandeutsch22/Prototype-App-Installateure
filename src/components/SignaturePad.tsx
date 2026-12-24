@@ -110,6 +110,19 @@ const MIN_HOEHE = 12;
 */
 const MIN_LAENGE = 120;
 
+/**
+ * DREHT SICH DAS BILD ÜBERHAUPT? (D1-I8, Durchsicht 23.11.2026) Als
+ * installierte App hält das Manifest das Hochformat (`orientation: portrait`)
+ * — „Quer halten“ war dort ein Rat, der nichts bewirkt. Am iPhone und iPad
+ * gilt diese Angabe nicht; sie erkennt man an `navigator.standalone`, das nur
+ * dort vorkommt. Die Sperre selbst bleibt: quer wäre ein Handy breiter als
+ * 760 px und bekäme die Tablet-Ansicht auf 400 px Höhe.
+ */
+function drehtSich(): boolean {
+  if ('standalone' in navigator) return true;
+  return typeof window.matchMedia !== 'function' || !window.matchMedia('(display-mode: standalone)').matches;
+}
+
 const SignaturePad = forwardRef<SignaturePadHandle, Props>(function SignaturePad(
   { titel, onChange, disabled = false },
   ref,
@@ -642,9 +655,11 @@ const SignaturePad = forwardRef<SignaturePadHandle, Props>(function SignaturePad
             <h2 id={blattTitel} className="unterschrift-blatt-titel">
               {titel}
             </h2>
-            <p className="text-meta text-ink-muted landscape:hidden">
-              Quer halten, dann ist mehr Platz. Unterschreiben geht auch so.
-            </p>
+            {drehtSich() && (
+              <p className="text-meta text-ink-muted landscape:hidden">
+                Quer halten, dann ist mehr Platz. Unterschreiben geht auch so.
+              </p>
+            )}
             <div className="min-h-0 flex-1">
               {zeichenflaeche('h-full w-full touch-none select-none rounded border border-line bg-surface')}
             </div>

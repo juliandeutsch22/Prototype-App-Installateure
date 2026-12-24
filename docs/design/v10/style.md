@@ -383,3 +383,15 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Laufender Arbeitstag im dunklen Satz:** Kontur `--auswahl-kontur`, die Fläche bleibt.
 - **Leiste „Neue Fassung“ am Handy:** 8 px über der Fußinsel, mit deren Rand und Rundung.
 - Wächter: `tests/links/huelle.spec.ts`, `tests/links/start.spec.ts`.
+
+## Die Seiten des Monteurs · Paket 14 (24.12.2026)
+
+- **Einsatz und Baustelle, dieselben Wege:** Am Handy trägt jeder Einsatz im Einsatzplan und jede Karte in „Meine Baustellen“ unten die dreigeteilte Leiste der Startseite („Anfordern | Nachricht | Schein“), Linie bis an den Blattrand. „Zeit erfassen“ bleibt im Einsatzplan ein eigener Knopf darüber. Ab dem Tablet stehen dieselben Wege als Knopf und Verweise.
+- **Kalender:** Ein Kopf für Monat und Woche: Pfeil, Titel, Pfeil in fester Reihe links; „Zurück zu heute“ rechts, nur wenn heute nicht im Bild ist. Am Handy klappt der Monat nach dem Tipp auf einen Tag auf dessen Woche ein, die Liste des Tages steht im Bild. Die Legende steht in der Hilfe; den Namen eines Feiertags zeigt der gewählte Tag.
+- **Zeitzeile:** Stunden aller Zeilen enden auf einer Kante, auch neben einem Papierkorb. Tag in DM Sans, Uhrzeit in Plex Mono, dazwischen Abstand.
+- **Korb:** Solange etwas in der Liste liegt, bleibt „Anforderung (n) abschicken“ im Bild — am Handy als schwebende Insel mit 8 px Luft über der Fußinsel (Radius 24 px), darunter liegt die Liste mit „Bis wann?“ und der Notiz.
+- **Gesperrte Hauptaktion:** Der Knopf nennt darüber, was fehlt („Es fehlt: …“); jeder Punkt ist ein Verweis, der das Feld ins Bild holt. Jede Bedingung, die sperrt, wird genannt (`abschlussSperre.ts`).
+- **Klebende Leiste neben schmalen Blättern:** Sie endet mit den Blättern darüber, nicht mit der Seite.
+- **Postfach:** Der Name ist der Titel und wird nicht abgeschnitten; die Baustellennummer steht in Plex Mono vor der Vorschau. Zeit kurz: heute die Uhrzeit, dann „gestern“, der Wochentag, der Tag; Vorlesehilfen hören das volle Datum.
+- **Offene Tastatur im Gespräch:** Die Fußinsel weicht, die Eingabe steht über der Tastatur.
+- Wächter: `tests/links/monteurWege.spec.ts`, `tests/durchklick/monteurWege.spec.ts`, `tests/unit/abschlussSperre.test.ts`.

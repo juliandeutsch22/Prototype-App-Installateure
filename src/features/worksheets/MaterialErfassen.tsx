@@ -14,8 +14,10 @@ import { gefundenUeberText } from '@/lib/katalogTreffer';
 import { ZahlWertFeld } from '@/components/ZahlFeld';
 import { eigeneAbgeholt } from '@/lib/db/materialOrders';
 import { katalogNachIds } from '@/lib/db/materials';
-import { fmtMenge } from '@/lib/belegLayout';
-import { datumAusMs } from '@/lib/datum';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { menge } from '@/lib/menge';
+import { tagKurz } from '@/lib/datum';
+import { wienerTag } from '@/features/orders/anforderungStand';
 import { abgeholtVorschlaege, abgeholtZeitraum, eingeladenVorschlaege, gleicheBaustelle } from './abgeholtVorschlaege';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
 import type { EinsatzMaterial } from '@/types';
@@ -181,10 +183,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
   return (
     <div className="space-y-4">
       {zeilen.length === 0 ? (
-        <EmptyState>
-          Noch kein Material eingetragen. Was verbaut wurde, kommt hier dazu — der Schein lässt
-          sich auch ohne unterschreiben.
-        </EmptyState>
+        <EmptyState>Noch kein Material.</EmptyState>
       ) : (
         // Zeilen mit Trennlinie, kein Kasten in der Karte (Designlinie „Fassung 3").
         <ul className="divide-y divide-line">
@@ -234,11 +233,11 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
                 <ListRow
                   key={v.materialId ?? `frei:${v.name}`}
                   title={v.name}
-                  subtitle={[
-                    `${fmtMenge(v.menge)} ${einheit ?? 'Stk'} abgeholt`,
-                    v.zuletzt != null ? `zuletzt ${datumAusMs(v.zuletzt)}` : null,
+                  subtitle={<Angaben teile={[
+                    <Nummer>{menge(v.menge, einheit)}</Nummer>,
+                    v.zuletzt != null ? `zuletzt abgeholt ${tagKurz(wienerTag(v.zuletzt))}` : 'abgeholt',
                     v.vomHaendler ? 'beim Händler mitgenommen' : null,
-                  ].filter(Boolean).join(' · ')}
+                  ]} />}
                 >
                   <IconButton
                     rund
@@ -263,7 +262,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
                 <ListRow
                   key={v.materialId ?? `frei:${v.name}`}
                   title={v.name}
-                  subtitle={`${fmtMenge(v.menge)} ${einheit ?? 'Stk'} eingeladen · von ${v.von}`}
+                  subtitle={<Angaben teile={[<Nummer>{menge(v.menge, einheit)}</Nummer>, `eingeladen von ${v.von}`]} />}
                 >
                   <IconButton
                     rund
@@ -289,6 +288,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
           id="wsmsuche"
           label="Artikel aus dem Lager"
           type="search"
+          tastatur="suche"
           placeholder="Name, Kategorie oder Art.-Nr."
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
@@ -319,7 +319,9 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
                   <ListRow
                     key={m.id}
                     title={m.name}
-                    subtitle={[m.category, m.articleNumber, gefundenUeberText(m)].filter(Boolean).join(' · ') || undefined}
+                    subtitle={m.category || m.articleNumber || gefundenUeberText(m)
+                      ? <Angaben teile={[m.category, m.articleNumber && <Nummer>{m.articleNumber}</Nummer>, gefundenUeberText(m)]} />
+                      : undefined}
                   >
                     {/* Derselbe Petrol-Kreis wie im Katalog (C1, E89): ein Tipp legt eines hinein, die Menge steht danach in der Zeile oben. */}
                     <IconButton
@@ -344,7 +346,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
         <div className="min-w-[12rem] flex-1">
           <InputField
             id="wsmfrei"
-            label="Freie Zeile (nicht im Lager geführt)"
+            label="Freie Zeile"
             placeholder="z. B. Eckventil 1/2 Zoll"
             value={freierName}
             onChange={(e) => setFreierName(e.target.value)}

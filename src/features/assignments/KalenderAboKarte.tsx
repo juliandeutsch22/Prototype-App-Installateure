@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import KnopfLink from '@/components/KnopfLink';
 import type { KalenderAbo, KalenderAboArt } from '@/types';
 import { kalenderAboAnlegen, kalenderAboBeenden, kalenderAboStand } from '@/lib/db/assignments';
+import BottomSheet from '@/components/BottomSheet';
 import Card from '@/components/Card';
+import { List, ListRow } from '@/components/ListRow';
 import InfoHint from '@/components/InfoHint';
 import Button from '@/components/Button';
 import { useToast } from '@/components/Toast';
@@ -22,7 +24,7 @@ const TEXTE: Record<KalenderAboArt, { leer: string; ende: string; hinweis: strin
     leer: 'Deine Einsätze und Termine im Kalender deines Telefons — Google, Apple oder Outlook holen sie selbst ab.',
     ende: 'Der Kalender zeigt deine Einsätze danach nicht mehr.',
     hinweis:
-      'Deine Einsätze und Termine erscheinen im Kalender deines Telefons und werden laufend nachgezogen — meist innerhalb einer Stunde, je nach Kalender auch seltener. iPhone und Mac: „Im Kalender öffnen“ antippen. Google Kalender: am Computer unter „Weitere Kalender → Per URL“ den Link einfügen. Outlook: „Kalender hinzufügen → Aus dem Internet abonnieren“. Wer den Link hat, sieht deine Einsätze samt Kundenadressen — nicht weitergeben.',
+      'Deine Einsätze und Termine erscheinen im Kalender deines Telefons und werden laufend nachgezogen — meist innerhalb einer Stunde, je nach Kalender auch seltener. iPhone und Mac: „Im Kalender öffnen“ antippen. Google Kalender: am Computer unter „Weitere Kalender › Per URL“ den Link einfügen. Outlook: „Kalender hinzufügen › Aus dem Internet abonnieren“. Wer den Link hat, sieht deine Einsätze samt Kundenadressen — nicht weitergeben.',
   },
   gesamt: {
     leer: 'Der ganze Einsatzplan im Kalender deines Telefons: je Baustelle und Tag ein Eintrag mit den Eingeteilten, dazu die Termine.',
@@ -67,6 +69,7 @@ export default function KalenderAboKarte({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [nochmal, setNochmal] = useState(0);
+  const [offen, setOffen] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -101,6 +104,7 @@ export default function KalenderAboKarte({
       await kalenderAboBeenden(art);
       setLink(null);
       setFrage(null);
+      setOffen(false);
       setNochmal((n) => n + 1);
       toast.success('Kalender-Abo beendet');
     } catch (e) {
@@ -194,21 +198,41 @@ export default function KalenderAboKarte({
         </div>
       );
 
-  if (imFenster) {
-    return (
+  const fenster = (
       <div className="space-y-3">
-        {/* Im Fenster bleibt die Erklärung hinter dem „i“ an ihrem Platz (Regel 11). */}
+        {/* Im Fenster bleibt die Erklärung hinter dem „i“ an ihrem Platz (Regel 11) — am Handy bricht der Satz um, nicht das „i“. */}
         <div className="flex flex-wrap items-center gap-2 text-meta text-ink-muted">
-          <span>Was der Kalender zeigt und wer den Link sehen darf</span>
+          <span className="max-w-[calc(100%-2.5rem)]">Was der Kalender zeigt und wer den Link sehen darf</span>
           <InfoHint about="das Kalender-Abo">{texte.hinweis}</InfoHint>
         </div>
         {inhalt}
       </div>
-    );
-  }
+  );
+  if (imFenster) return fenster;
+  /*
+    EINGERICHTET IST ES EINE ZEILE (D1-T19): wann es angelegt und zuletzt
+    abgeholt wurde, hilft nur, wenn etwas nicht stimmt — beides steht samt
+    „Neuer Link“ und „Abo beenden“ im Fenster. Ohne Abo bleibt die Karte mit
+    dem einen Knopf; ein neuer Link steht nach dem Schließen weiter da, solange
+    man auf der Seite ist, denn gezeigt wird er kein zweites Mal.
+  */
+  const eingerichtet = stand !== null && typeof stand === 'object';
   return (
-    <Card title="Im eigenen Kalender" className="mt-3 lg:mt-5" hint={texte.hinweis}>
-      {inhalt}
-    </Card>
+    <>
+      {eingerichtet && (offen || !link) ? (
+        <Card className="mt-3 lg:mt-5" buendig>
+          <List>
+            <ListRow title="Kalender-Abo eingerichtet" onOeffnen={() => setOffen(true)} pfeil />
+          </List>
+        </Card>
+      ) : (
+        <Card title="Im eigenen Kalender" className="mt-3 lg:mt-5" hint={texte.hinweis}>
+          {inhalt}
+        </Card>
+      )}
+      <BottomSheet open={offen} onClose={() => setOffen(false)} label="Im eigenen Kalender" titel="Im eigenen Kalender" auchBreit>
+        {fenster}
+      </BottomSheet>
+    </>
   );
 }

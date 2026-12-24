@@ -25,7 +25,8 @@ import Gespraech from './Gespraech';
 import NeueNachricht from './NeueNachricht';
 import PersonWahl, { type Person } from './PersonWahl';
 import { NACHRICHTEN_NEU } from './NachrichtenLive';
-import { ART_TEXT } from './text';
+import Angaben, { Nummer } from '@/components/Angaben';
+import { ART_TEXT, titelTeile } from './text';
 
 /**
  * DIE NACHRICHTEN (M10/B09, E64) — ein Posteingang für alle Arten von
@@ -199,11 +200,9 @@ export default function NachrichtenView() {
     Name als Titel, die Nummer klein darunter mit der Art des Gesprächs —
     eine Angabe, keine Beschreibung, deshalb bleibt sie auch am Handy stehen.
   */
-  const teile = kopf?.art === 'baustelle' ? kopf.titel.split(' · ') : [];
-  const kopfNummer = teile.length > 1 ? teile[0] : null;
-  const kopfTitel = kopf ? (kopfNummer ? teile.slice(1).join(' · ') : kopf.titel) : 'Gespräch';
+  const { nummer: kopfNummer, name: kopfTitel } = kopf ? titelTeile(kopf) : { nummer: null, name: 'Gespräch' };
   const kopfAngabe = kopf ? (
-    <span>{[kopfNummer, ART_TEXT[kopf.art], kopf.stumm ? 'stumm' : ''].filter(Boolean).join(' · ')}</span>
+    <span><Angaben teile={[kopfNummer && <Nummer>{kopfNummer}</Nummer>, ART_TEXT[kopf.art], kopf.stumm ? 'stumm' : '']} /></span>
   ) : undefined;
 
   return (

@@ -1594,12 +1594,12 @@ describe('Einsatzplanung am Handy (25.10.2026)', () => {
     return m[1];
   };
 
-  it('„· heute“ bricht nicht um — es steht am Stück hinter dem Tag', async () => {
+  it('„heute“ zeigt das Lot im Tagesstreifen, der Kopf darunter wiederholt es nur für die Vorlesehilfe (D1-P16)', async () => {
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     const tag = screen.getByRole('region', { name: 'Wochenplan als Liste' }).querySelector('.tl-tag') as HTMLElement;
-    expect(tag).toHaveTextContent('Mittwoch 02.09. · heute');
-    expect(within(tag).getByText('· heute').className).toBe('whitespace-nowrap');
+    expect(tag).toHaveTextContent('Mittwoch 02.09., heute');
+    expect(within(tag).getByText(', heute').className).toBe('sr-only');
   });
 
   it('gleich geblieben: an einem anderen Tag kein „heute“', async () => {

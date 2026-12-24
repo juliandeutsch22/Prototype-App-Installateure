@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { ladenUmschalten, ladenUmschaltenAusOrt } from '@/lib/db/einsatzMaterial';
@@ -8,6 +8,8 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { localDateStr, todayStr } from '@/lib/time';
 import { fmtMenge } from '@/lib/belegLayout';
 import { useToastWennDa } from '@/components/Toast';
+import InfoHint from '@/components/InfoHint';
+import { useSeitenHilfe } from '@/components/SeitenHilfe';
 import { canAccess } from '@/app/navigation';
 import { SelectField } from '@/components/Field';
 import { useLagerorte } from '@/features/orders/useLagerorte';
@@ -29,6 +31,8 @@ import { abhakOrte, HAUPTLAGER, ortName, ortNameVon } from '@/features/orders/la
  * er zurück UND es steht dabei; ein stiller Rücksprung sähe aus wie ein
  * Fehlgriff des eigenen Fingers.
  */
+
+const HAKEN_REGEL = 'Der Haken bucht Lagermaterial vom Bestand ab. Zurücknehmen geht nur heute; was übrig bleibt, kommt über die Retoure zurück.';
 
 interface Props {
   date: string;
@@ -64,7 +68,11 @@ export default function RuestlisteAbhaken({
   const toast = useToastWennDa();
   const [alle, setAlle] = useState(false);
   const [oertlich, setOertlich] = useState<NonNullable<EinsatzMaterial['geladen']>>(geladen);
+  const stand = useRef(oertlich);
+  stand.current = oertlich;
   const [fehler, setFehler] = useState<string | null>(null);
+  // Vorher stand der Satz offen unter jeder Rüstliste (D1-T3) — eine feste Regel, keine Auskunft über den Stand.
+  const inHilfe = useSeitenHilfe('Material einladen', abhakbar && positionen.length > 0 ? HAKEN_REGEL : undefined);
   const mitRouter = useInRouterContext();
   /*
     Wohin der Verweis führt, muss die Rolle auch betreten dürfen — dieselbe
@@ -98,10 +106,19 @@ export default function RuestlisteAbhaken({
   const heute = todayStr();
   const vonHeute = (am: number) => localDateStr(new Date(am)) === heute;
 
-  async function umschalten(p: RuestPosition) {
+  /*
+    ZURÜCK MIT EINEM TIPP (D1-I16, D1-T3): wer sich vertippt, nimmt den Haken
+    aus der Meldung zurück — gebucht wird dann genauso zurück wie mit einem
+    zweiten Tipp auf die Zeile. Die Meldung steht nur Sekunden; „nur am selben
+    Tag“ (oben) bleibt.
+  */
+  const zurueck = (p: RuestPosition) => ({ label: 'Rückgängig', onClick: () => void setzen(p, false) });
+
+  async function setzen(p: RuestPosition, an: boolean) {
     if (!user || !abhakbar) return;
-    const an = !oertlich[p.id];
-    const vorher = oertlich;
+    // Aus der Meldung heraus gilt der Stand von jetzt, nicht der beim Abhaken.
+    const vorher = stand.current;
+    if (!!vorher[p.id] === an) return;
     setOertlich((c) => {
       const next = { ...c };
       if (an) next[p.id] = { von: user.name, am: Date.now() };
@@ -125,9 +142,9 @@ export default function RuestlisteAbhaken({
       const einheit = p.einheit || 'Stk';
       if (an && n > 0) {
         setOertlich((c) => (c[p.id] ? { ...c, [p.id]: { ...c[p.id], gebucht: n, ...(ausOrt ? { ort: ausOrt } : {}) } } : c));
-        toast?.success(ausOrt ? `${fmtMenge(n)} ${einheit} abgebucht — ${ortNameVon(lo.orte, ausOrt)}` : `${fmtMenge(n)} ${einheit} abgebucht`);
+        toast?.success(ausOrt ? `${fmtMenge(n)} ${einheit} abgebucht — ${ortNameVon(lo.orte, ausOrt)}` : `${fmtMenge(n)} ${einheit} abgebucht`, zurueck(p));
       } else if (an) {
-        toast?.success(ausOrt ? `Eingeladen — in ${ortNameVon(lo.orte, ausOrt)} lag davon nichts` : 'Eingeladen — nichts vom Lager abgebucht');
+        toast?.success(ausOrt ? `Eingeladen — in ${ortNameVon(lo.orte, ausOrt)} lag davon nichts` : 'Eingeladen — nichts vom Lager abgebucht', zurueck(p));
       } else if (n > 0) {
         toast?.success(vorher[p.id]?.ort
           ? `Einladen zurückgenommen — ${fmtMenge(n)} ${einheit} wieder in ${ortNameVon(lo.orte, vorher[p.id]?.ort)}`
@@ -145,9 +162,12 @@ export default function RuestlisteAbhaken({
     // Zeilen mit Linien statt eines Kastens im Einsatz (Designlinie „Fassung 3").
     <div className="mt-3">
       <p className="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <span className="section-label">Material</span>
+        <span className="flex items-center">
+          <span className="section-label">Material</span>
+          {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
+        </span>
         <span className="text-meta text-ink-muted">
-          {offen === 0 ? 'alles eingeladen' : `noch ${offen} von ${positionen.length}`}
+          {offen === 0 ? 'Alles eingeladen' : `noch ${offen} von ${positionen.length}`}
         </span>
       </p>
       {abhakbar && quellen.orte.length > 0 && (
@@ -183,7 +203,7 @@ export default function RuestlisteAbhaken({
                   title={eintrag && !vonHeute(eintrag.am)
                     ? 'Eingeladen lässt sich nur am selben Tag zurücknehmen — was übrig bleibt, geht über die Retoure zurück.'
                     : undefined}
-                  onChange={() => void umschalten(p)}
+                  onChange={() => void setzen(p, !eintrag)}
                   className="checkbox"
                 />
                 <span className="min-w-0 flex-1">
@@ -224,20 +244,12 @@ export default function RuestlisteAbhaken({
           onClick={() => setAlle((a) => !a)}
           className="flex min-h-touch w-full items-center border-b border-line text-left text-fliess font-semibold text-ink-deep"
         >
-          {alle ? 'weniger anzeigen' : `und ${positionen.length - max} weitere →`}
+          {alle ? 'weniger anzeigen' : `und ${positionen.length - max} weitere`}
         </button>
       )}
-      {abhakbar && (
-        <p className="pt-2 text-meta text-ink-muted">
-          Der Haken bucht Lagermaterial vom Bestand ab. Zurücknehmen geht nur heute; was übrig
-          bleibt, kommt über die Retoure zurück.
-        </p>
-      )}
       {/*
-        DER SATZ FÜHRT HIN (23.10.2026): er sagte „über die Retoure“, und die
-        lag im „⋯“ einer anderen Seite. Jetzt öffnet der Verweis die Rückgabe
-        mit dieser Baustelle — sobald etwas eingeladen ist, kann etwas übrig
-        sein.
+        DER WEG ZUR RETOURE (23.10.2026): der Verweis öffnet die Rückgabe mit
+        dieser Baustelle — sobald etwas eingeladen ist, kann etwas übrig sein.
       */}
       {abhakbar && mitRouter && darfZurueckgeben && Object.keys(oertlich).length > 0 && (
         <p className="pt-1 text-fliess">
@@ -246,7 +258,7 @@ export default function RuestlisteAbhaken({
             className="link-weiter inline-flex min-h-touch items-center"
           >
             {/* Ohne eigenen Pfeil: `link-weiter` setzt das „›“ selbst (Runde 6, G9 — es stand „→ ›“). */}
-            Übriges zurückgeben
+            Übriges zurück ans Lager
           </Link>
         </p>
       )}

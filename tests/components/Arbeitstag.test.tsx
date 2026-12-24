@@ -135,7 +135,7 @@ describe('Karte „Arbeitstag“', () => {
     expect(knopf.closest('.arbeitstag-fuss')).not.toBeNull();
     expect(knopf.closest('.arbeitstag-knoepfe')).toBeNull();
     await userEvent.click(knopf);
-    expect(await screen.findByRole('dialog', { name: 'Zeitsitzung verwerfen' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Arbeitstag verwerfen' })).toBeInTheDocument();
   });
 
   it('Pause: seit wann und wie lange, Weiter und Feierabend', async () => {
@@ -220,7 +220,7 @@ describe('Der Timer antwortet sofort (C4, E90)', () => {
     gesendet.mockImplementationOnce(async () => 'queued' as never);
     render(<ToastProvider><MemoryRouter><ArbeitstagKarte /></MemoryRouter></ToastProvider>);
     await userEvent.click(await screen.findByRole('button', { name: 'Pause beginnen' }));
-    expect(await screen.findByText(/Timer-Schritt auf diesem Gerät vorgemerkt/)).toBeInTheDocument();
+    expect(await screen.findByText(/Vorgemerkt — wird gesendet, sobald Netz da ist/)).toBeInTheDocument();
     expect(screen.getByText('Pause seit 11:17')).toBeInTheDocument();
     expect(vi.mocked(zs.timerMerken)).toHaveBeenCalled();
   });
@@ -231,12 +231,12 @@ describe('Der Timer antwortet sofort (C4, E90)', () => {
     try {
       render(<ToastProvider><MemoryRouter><ArbeitstagKarte /></MemoryRouter></ToastProvider>);
       await userEvent.click(await screen.findByRole('button', { name: 'Pause beginnen' }));
-      await screen.findByText(/Timer-Schritt auf diesem Gerät vorgemerkt/);
+      await screen.findByText(/Vorgemerkt — wird gesendet, sobald Netz da ist/);
       // Das Ausgangsfach meldet sich nach jedem Versuch — auch ohne Empfang; das ist kein neues Funkloch.
       window.dispatchEvent(new Event('senklot:ausgangsfach'));
       await userEvent.click(await screen.findByRole('button', { name: 'Weiterarbeiten' }));
       await waitFor(() => expect(gesendet).toHaveBeenCalledTimes(2));
-      expect(screen.getAllByText(/Timer-Schritt auf diesem Gerät vorgemerkt/)).toHaveLength(1);
+      expect(screen.getAllByText(/Vorgemerkt — wird gesendet, sobald Netz da ist/)).toHaveLength(1);
     } finally {
       gesendet.mockImplementation(async () => 'confirmed' as const);
     }
@@ -419,8 +419,9 @@ describe('Arbeitstag prüfen', () => {
     sitzungen = tag(mitPause);
     zeigePanel();
     const zeile = await screen.findByText('07:00–16:00');
-    // Die Baustelle mit Namen (wie auf der Karte), dann Pause und Stand.
-    expect(await screen.findByText('Familie Huber · 30 Min. Pause · noch nicht gebucht')).toBeInTheDocument();
+    // Die Baustelle mit Namen (wie auf der Karte), dann der Stand; die Pause steht bei der Zeit.
+    expect(await screen.findByText('Familie Huber · noch nicht gebucht')).toBeInTheDocument();
+    expect(zeile.closest('li')).toHaveTextContent(/^07:00–16:00 30 Min\. Pause/);
     // Keine Zeile für die Pause, keine je Abschnitt.
     expect(screen.queryByText(/12:00–12:30/)).not.toBeInTheDocument();
     expect(screen.queryByText(/12:30–16:00/)).not.toBeInTheDocument();

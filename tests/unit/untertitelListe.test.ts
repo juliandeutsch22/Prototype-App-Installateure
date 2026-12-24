@@ -202,7 +202,7 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['Urlaub, Zeitausgleich, Sonderurlaub und Krankmeldung', 'Beschreibung, E25'],
   ],
   'src/features/worksheets/WorkSheetView.tsx': [
-    ['Konnte nicht geöffnet werden', 'Zustand'],
+    ['Konnte nicht geöffnet werden', 'Auskunft'],
     ['Ergänzen und unterschreiben lassen', 'Beschreibung'],
     ['Zeiten, Material und Unterschrift vor Ort', 'Beschreibung'],
   ],

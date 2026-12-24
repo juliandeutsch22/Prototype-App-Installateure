@@ -729,6 +729,20 @@ describe('Anforderungen — die Notiz des Monteurs', () => {
     expect(notiz.className).toMatch(/\bblock\b/);
   });
 
+  // D1-C3. GEGENPROBE (gesehen): ohne die Zeile sieht das Lager das Datum nirgends.
+  it('zeigt „Gebraucht bis“ in der Zeile und im Fenster — und ohne Angabe nichts', async () => {
+    anforderungen = [
+      anforderung({ id: 'o1', gebrauchtBis: '2026-12-25', projectNumber: 'B-2026-0001' }),
+      anforderung({ id: 'o2', materialName: 'Dichtung', projectNumber: 'B-2026-0001' }),
+    ];
+    zeige();
+    expect(await screen.findAllByText('Gebraucht bis Fr 25.12.')).toHaveLength(1);
+    await userEvent.click(await screen.findByText(/Kupferrohr 15mm/));
+    const fenster = await screen.findByRole('dialog');
+    expect(within(fenster).getByText('Gebraucht bis')).toBeInTheDocument();
+    expect(within(fenster).getByText('Fr 25.12.')).toBeInTheDocument();
+  });
+
   it('lässt die Zeile weg, wenn es keine Notiz gibt', async () => {
     anforderungen = [anforderung({ id: 'o1' })];
     zeige();

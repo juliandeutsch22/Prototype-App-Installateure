@@ -597,8 +597,9 @@ describe('E72 Aufträge und Planung', () => {
     // Blättern im Monatskalender seit E74 wie die Wochenleiste: schlichte Zeichen ‹ › (vorher gerahmt, R8).
     const kalender = quelle('src/components/MonthCalendar.tsx');
     expect(kalender).not.toContain('rounded text-lg font-semibold text-ink-muted hover:bg-surface-2');
-    expect(kalender).toContain('<IconButton label="Vorheriger Monat" onClick={() => onShiftMonth(-1)}>');
-    expect(kalender).toContain('<IconButton label="Nächster Monat" onClick={() => onShiftMonth(1)}>');
+    // Seit Paket 14 ein Kopf für Monat und Woche (`KalenderKopf`).
+    expect(kalender).toContain("<IconButton label={zurueck}");
+    expect(kalender).toContain('<IconButton label={vor}');
     expect(kalender).not.toMatch(/<Button type="button" variant="secondary" onClick=\{\(\) => onShiftMonth/);
   });
 
@@ -680,7 +681,7 @@ describe('E72 Aufträge und Planung', () => {
 
   it('Löschen ist rot und normal groß (A4, R4) — in der Zeile seit E74 der Papierkorb', () => {
     // In der Zeile der Papierkorb (E74); im Fenster bleibt Löschen der rote Wortknopf.
-    expect(quelle('src/features/termine/TerminListe.tsx')).toContain('<LoeschenKnopf label={`${terminKopf(t)} am ${datumKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />');
+    expect(quelle('src/features/termine/TerminListe.tsx')).toContain('<LoeschenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />');
     // Im Fenster seit U4 (15.11.2026) im ⋯, rot und mit Rückfrage.
     expect(quelle('src/features/termine/TerminFenster.tsx')).toContain("weitere={[{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }]}");
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).not.toMatch(/variant="danger"\s+groesse="klein"/);

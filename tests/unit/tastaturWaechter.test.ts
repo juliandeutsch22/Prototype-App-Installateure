@@ -66,7 +66,6 @@ const HEUTE: Record<string, number> = {
   'src/features/invoices/InvoicesView.tsx': 5,
   'src/features/liegenschaften/LiegenschaftAuswahl.tsx': 1,
   'src/features/materials/OffeneLieferantenartikel.tsx': 1,
-  'src/features/orders/RetoureFenster.tsx': 1,
   'src/features/orders/StockView.tsx': 1,
   'src/features/orders/ZaehllisteView.tsx': 1,
   'src/features/plattform/PlattformView.tsx': 1,
@@ -78,13 +77,9 @@ const HEUTE: Record<string, number> = {
   'src/features/settings/FirmendatenView.tsx': 3,
   'src/features/settings/SettingsView.tsx': 4,
   'src/features/settings/TimerEinstellungen.tsx': 1,
-  'src/features/time/TimeForm.tsx': 4,
   'src/features/users/BenutzerakteView.tsx': 1,
   'src/features/users/UrlaubsanspruchKarte.tsx': 1,
   'src/features/vacations/FreistellungenBestaetigen.tsx': 1,
-  'src/features/worksheets/LeistungszeitErfassen.tsx': 1,
-  'src/features/worksheets/MaterialErfassen.tsx': 1,
-  'src/features/worksheets/WorkSheetView.tsx': 2,
 };
 
 describe('Tastaturen der Felder (D1-A22)', () => {

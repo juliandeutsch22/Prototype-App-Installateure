@@ -121,3 +121,19 @@
   .zeit-kurz-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .zeit-kurz-baustelle .zeile-nr { flex: none; }
 }
+
+/*
+  DIE STUNDEN AN EINER KANTE (D1-A5, Durchsicht 23.11.2026): an Zeilen mit
+  Papierkorb, „vom Büro gebucht“ oder einem Knopf stand die Dauer am Handy
+  davor und damit neben der Spalte der übrigen. Jetzt steht sie immer ganz
+  rechts; der Papierkorb bleibt an der Zeile — ein Berufsschultag öffnet kein
+  Fenster, er ist dort der Weg ohne Wischen.
+*/
+@layer components {
+  @media (max-width: 759.98px) {
+    .zeit-liste .zeile-rechts > .zeile-wert { order: 1; }
+    /* Mit einem Knopf steht der rechte Teil in einer eigenen Zeile und beginnt links (`index.css`) — die Dauer bleibt rechts. */
+    .zeit-liste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-rechts { flex: 1 1 100%; }
+    .zeit-liste .zeile:has(> .zeile-rechts > button:not([data-icon])) > .zeile-rechts > .zeile-wert { margin-left: auto; }
+  }
+}

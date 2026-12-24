@@ -139,9 +139,9 @@ export const zeiten = alsLeer(mit([
 export const zeitenEigene = GEWACHSEN ? zeiten.filter((z) => z.companyId !== GEWACHSEN.companyId) : zeiten;
 
 export const bestellungen = alsLeer([
-  { id: 'o1', companyId: 'perl', materialId: 'm1', materialName: 'Kupferrohr 22 mm, Stange 5 m, hart', quantity: 12, status: 'Offen', transactionType: 'order', userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0147', isUrgent: true, note: 'Wird morgen früh auf der Baustelle gebraucht', createdAt: Date.now() - 3600000 },
-  { id: 'o2', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 24, status: 'In Bearbeitung', transactionType: 'order', userId: 'u1', userName: 'Max Mustermann', projectNumber: 'B-2026-0148', createdAt: Date.now() - 86400000 },
-  { id: 'o3', companyId: 'perl', materialId: 'm3', materialName: 'Dichtungsmaterial Sortiment', quantity: 3, status: 'Abholbereit', transactionType: 'return', condition: 'unbenutzt', userId: 'u2', userName: 'Anton Berger-Steinmetz', createdAt: Date.now() - 172800000 },
+  { id: 'o1', companyId: 'perl', materialId: 'm1', materialName: 'Kupferrohr 22 mm, Stange 5 m, hart', quantity: 12, einheit: 'Stk', status: 'Offen', transactionType: 'order', userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0147', isUrgent: true, note: 'Zufahrt nur bis 10 Uhr', gebrauchtBis: tag(4), createdAt: Date.now() - 3600000 },
+  { id: 'o2', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 24, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', userId: 'u1', userName: 'Max Mustermann', projectNumber: 'B-2026-0148', createdAt: Date.now() - 86400000 },
+  { id: 'o3', companyId: 'perl', materialId: 'm3', materialName: 'Dichtungsmaterial Sortiment', quantity: 3, einheit: 'Pkg', status: 'Abholbereit', transactionType: 'return', condition: 'unbenutzt', userId: 'u2', userName: 'Anton Berger-Steinmetz', createdAt: Date.now() - 172800000 },
 ]);
 
 export const materialien = alsLeer([
@@ -358,7 +358,7 @@ export const grosshaendler = alsLeer([
   { id: 'g1', companyId: 'perl', name: 'Haustechnik-Großhandel Ostregion GmbH, Filiale Wiener Neustadt', customerNumber: 'KD-88123', contactLine: 'Herr Bauer · 02622 55 66 77', bestellEmail: 'bestellung@beispiel.invalid', active: true },
 ]);
 export const einkaufszeilen = alsLeer([
-  { id: 'o4', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 10, status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g1', userId: 'u6', userName: 'Stefan Gruber', projectNumber: 'B-2026-0147', createdAt: Date.now() - 2 * 86_400_000 },
+  { id: 'o4', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 10, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g1', userId: 'u6', userName: 'Stefan Gruber', projectNumber: 'B-2026-0147', createdAt: Date.now() - 2 * 86_400_000 },
   { id: 'o5', companyId: 'perl', materialId: null, materialName: 'Pressfitting Kupfer 22 mm, Bogen 90°', quantity: 20, status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: null, userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0148', note: 'Nicht im Katalog', createdAt: Date.now() - 86_400_000 },
 ]);
 
@@ -373,7 +373,7 @@ export const fahrzeuge = alsLeer([
   { id: 'f1', companyId: 'perl', kennzeichen: 'WN-123XY', bezeichnung: 'VW Crafter, Kastenwagen', standardfahrerUid: 'u1', aktiv: true },
 ]);
 export const lagerorte = alsLeer([
-  { id: 'lo1', companyId: 'perl', art: 'fahrzeug', bezeichnung: 'Fahrzeug WN-123XY', fahrzeugId: 'f1', aktiv: true },
+  { id: 'lo1', companyId: 'perl', art: 'fahrzeug', bezeichnung: 'WN-123XY', fahrzeugId: 'f1', aktiv: true },
 ]);
 export const fahrzeugBestand = alsLeer([
   { lagerortId: 'lo1', materialId: 'm1', companyId: 'perl', menge: 4, revision: 1 },

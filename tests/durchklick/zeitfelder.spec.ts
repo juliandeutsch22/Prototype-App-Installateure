@@ -121,7 +121,7 @@ test('Zeitfelder: anlegen, buchen, im Büro sehen und exportieren, ändern im Ve
   const km = page.getByLabel('Kilometer (km)');
   await expect(km).toHaveValue('12,5', { timeout: 20_000 });
   await km.fill('20');
-  await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByLabel('Kilometer (km)')).toBeHidden({ timeout: 20_000 });
   await expect(page.getByRole('dialog').locator('li', { hasText: '07:00–16:00' }))
     .toContainText('Kilometer: 20 km', { timeout: 20_000 });

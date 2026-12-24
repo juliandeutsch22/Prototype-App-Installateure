@@ -170,7 +170,7 @@ describe('Zeit einfügen beim Bearbeiten', () => {
     bearbeiten(SCHEIN);
     fireEvent.change(await screen.findByLabelText(/^Von/), { target: { value: '10:00' } });
     expect(await screen.findByText(/B-1 07:00–11:00 wird zu 07:00–10:00/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(einfuegen).toHaveBeenCalled());
     expect(einfuegen.mock.calls[0][0]).toMatchObject({ startTime: '10:00', endTime: '12:00', projectNumber: 'B-2', userId: MONTEUR });
     expect(einfuegen.mock.calls[0][1]).toBe('t2');
@@ -183,7 +183,7 @@ describe('Zeit einfügen beim Bearbeiten', () => {
     fireEvent.change(await screen.findByLabelText(/Kommentar/), { target: { value: 'Rohrbruch' } });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(/dazwischen eingefügt/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect(einfuegen).not.toHaveBeenCalled();
   });

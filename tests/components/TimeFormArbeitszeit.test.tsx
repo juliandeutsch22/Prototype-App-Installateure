@@ -181,7 +181,7 @@ describe('Nachtarbeit zählt von selbst (Runde 3, M4)', () => {
     zeichne();
     setze('Von', '20:00');
     setze('Bis', '23:30');
-    expect(screen.getByText(/01:30 Std\. liegen in der Nachtzeit \(22–6 Uhr\) und zählen als Nachtarbeit/)).toBeInTheDocument();
+    expect(screen.getByText(/01:30 Std liegen in der Nachtzeit \(22–6 Uhr\) und zählen als Nachtarbeit/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nachtarbeit ankreuzen' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Nachtarbeit')).not.toBeInTheDocument();
   });

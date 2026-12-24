@@ -2,7 +2,7 @@ import type { Company, EinkaufPosten, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { fmtMenge } from '@/lib/belegLayout';
 import { todayStr } from '@/lib/time';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagKurz } from '@/lib/datum';
 import { einheitNorm, einheitWeichtAb } from '@/lib/einheit';
 
 /**
@@ -52,6 +52,8 @@ export interface EinkaufsZeile {
    * Nur für die Liste, nicht für PDF und E-Mail: der Grund ist fürs Büro.
    */
   stornos?: string[];
+  /** Der früheste Tag, bis zu dem es jemand braucht (D1-C3) — für den Liefertermin, nicht für PDF und E-Mail. */
+  gebrauchtBis?: string;
 }
 
 /** Bestellt und noch nicht da — eine Anforderung oder ein eigener Posten. */
@@ -67,6 +69,8 @@ export interface Unterwegs {
   kommission?: string;
   notiz?: string;
   bestelltAm?: number | null;
+  /** Bis wann die Baustelle es braucht ('YYYY-MM-DD'), falls der Monteur es angab. */
+  gebrauchtBis?: string;
   /** Erwarteter Liefertermin ('YYYY-MM-DD'), falls eingetragen. */
   liefertermin?: string | null;
   /**
@@ -204,6 +208,7 @@ export function einkaufsliste(
         einheit: (o.materialId ? katalog.get(o.materialId)?.unit : undefined) || o.einheit || undefined,
         wer: o.userName,
         kommission: o.projectNumber,
+        gebrauchtBis: o.gebrauchtBis ?? undefined,
         bestelltAm: o.bestelltAm,
         liefertermin: o.liefertermin ?? null,
       });
@@ -213,6 +218,7 @@ export function einkaufsliste(
     const z = zeile(g, o, o.einheit);
     dazu(z, o.quantity, o.projectNumber);
     z.anforderungen.push(o.id);
+    if (o.gebrauchtBis && !(z.gebrauchtBis && z.gebrauchtBis <= o.gebrauchtBis)) z.gebrauchtBis = o.gebrauchtBis;
     stornoMerken(z, o);
   }
 
@@ -319,6 +325,11 @@ export function bestellMail(o: {
     ),
     gekuerzt: true,
   };
+}
+
+/** „gebraucht bis Fr 27.12.“ — aus dem Korb des Monteurs (D1-C3). */
+export function gebrauchtBisText(tag?: string | null): string {
+  return tag ? `gebraucht bis ${tagKurz(tag)}` : '';
 }
 
 /** „Liefertermin 03.10.2026“, überschritten mit dem Hinweis dazu. */

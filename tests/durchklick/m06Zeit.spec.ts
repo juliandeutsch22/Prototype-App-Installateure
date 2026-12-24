@@ -45,7 +45,7 @@ test('Standardfelder: ausschalten, bestehende Werte ändern ohne Verlust, wieder
   await expect(page.locator('#comment')).toHaveCount(0);
   await expect(page.locator('#travelTime')).toHaveCount(0);
   await page.locator('#endTime').fill('10:00');
-  await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(async () => {
     const { data } = await admin.from('time_entries').select('travel_time,comment,end_time').eq('id', id).single();
     expect(data).toEqual({ travel_time: 25, comment: 'Bestehende Tätigkeit', end_time: '10:00:00' });
@@ -83,7 +83,7 @@ test('Timer: Arbeit, Pause, offline weiter, Stopp und bestätigte normale Buchun
   await context.setOffline(true);
   await page.clock.setFixedTime(new Date('2026-11-05T09:30:00+01:00'));
   await page.getByRole('button', { name: 'Weiterarbeiten' }).click();
-  await expect(page.getByText(/Timer-Schritt auf diesem Gerät vorgemerkt/)).toBeVisible();
+  await expect(page.getByText('Vorgemerkt — wird gesendet, sobald Netz da ist.')).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-11-05T12:00:00+01:00'));
   // Erst wenn der Schritt davor bestätigt ist, geht der nächste hinaus (C4, E90).
   await expect(page.getByRole('region', { name: /Arbeitstag/ })).not.toHaveAttribute('aria-busy', 'true');
@@ -159,7 +159,7 @@ test('Korrekturantrag: Sperre bleibt, Büro führt die tatsächliche Korrektur n
   await expect(fenster.locator('#startTime')).toBeVisible();
   await fenster.getByLabel('Begründung der Entscheidung').fill('Beginn nach Rücksprache berichtigt');
   await fenster.locator('#startTime').fill('08:00');
-  await fenster.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
+  await fenster.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(fenster).not.toBeVisible();
   await expect(async () => {
     expect((await admin.from('time_entries').select('start_time').eq('id', id).single()).data?.start_time).toBe('08:00:00');
@@ -200,7 +200,7 @@ test('Offline-Abschluss: abgelehnte Buchung behält Tätigkeiten und lässt sich
   await fenster.locator('#comment').fill('Gesicherte Tätigkeit ohne Empfang');
   await fenster.getByRole('button', { name: 'Zeit buchen', exact: true }).click();
   await expect(fenster).not.toBeVisible();
-  await expect(page.getByText(/ · auf diesem Gerät vorgemerkt$/)).toBeVisible();
+  await expect(page.getByText(/\s· auf diesem Gerät vorgemerkt$/)).toBeVisible();
   const { data: person } = await admin.from('users').select('id').eq('company_id', BETRIEB).eq('email', MONTEUR.email).single();
   const id = crypto.randomUUID();
   expect((await admin.from('time_entries').insert({ id, company_id: BETRIEB, user_id: person!.id, user_name: MONTEUR.name,

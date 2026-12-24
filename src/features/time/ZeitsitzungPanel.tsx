@@ -10,7 +10,8 @@ import { useAuth } from '@/app/AuthContext';
 import { grundAus } from '@/lib/fehlerGrund';
 import { timerAbschnittVerwerfen, timerBuchen, letzterTimerEntwurf, timerEntwurfVerwerfen } from '@/lib/db/zeitsitzungen';
 import { dauerText, timerDauer, timerOrtszeit, timerPauseMs, timerVorschlaege, type TimerVorschlag, type Zeitsitzung } from '@/lib/zeitsitzung';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagKurz } from '@/lib/datum';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
@@ -102,7 +103,7 @@ export default function ZeitsitzungPanel({ profil }: { profil?: AppUser | null }
       for (const index of ziele) {
         if ((await timerAbschnittVerwerfen(s, index, grund.trim())) === 'queued') vorgemerkt = true;
       }
-      if (vorgemerkt) toast.info('Auf diesem Gerät vorgemerkt — wird bei Verbindung gesendet');
+      if (vorgemerkt) toast.info('Vorgemerkt — wird gesendet, sobald Netz da ist.');
       setVerwerfen(null);
       setGrund('');
       setAlleVerwerfen(false);
@@ -115,7 +116,7 @@ export default function ZeitsitzungPanel({ profil }: { profil?: AppUser | null }
   }
 
   return <>
-    <ConfirmDialog open={!!entwurfEntfernen} title="Gesicherten Entwurf entfernen?" message="Die lokal gesicherten Eingaben dieses Versuchs werden entfernt. Vorhandene Buchungen und Aufzeichnungen der Sitzung bleiben erhalten." confirmLabel="Entwurf entfernen" onCancel={() => setEntwurfEntfernen(null)} onConfirm={() => { if (entwurfEntfernen) timerEntwurfVerwerfen(entwurfEntfernen); setEntwurfEntfernen(null); void laden(); }} />
+    <ConfirmDialog open={!!entwurfEntfernen} title="Gesicherten Entwurf entfernen?" message="Die Eingaben dieses Versuchs verschwinden von diesem Gerät. Gebuchte Zeiten und der aufgezeichnete Arbeitstag bleiben." confirmLabel="Entwurf entfernen" onCancel={() => setEntwurfEntfernen(null)} onConfirm={() => { if (entwurfEntfernen) timerEntwurfVerwerfen(entwurfEntfernen); setEntwurfEntfernen(null); void laden(); }} />
     {offen.length > 0 && <Card title="Arbeitstag prüfen" hint="Nach dem Feierabend steht hier, was gebucht wird: je Baustelle eine Zeit von Beginn bis Ende, die Pausen dazwischen eingerechnet. Ein Tipp öffnet das gewohnte Formular, vorbelegt — dort gelten alle Prüfungen, Pflichtfelder und Zuschläge. Was nicht gebucht werden soll, nimmst du mit dem Papierkorb heraus und nennst den Grund; er bleibt nachvollziehbar erhalten. Ein vergessener Timer wird nie automatisch gebucht.">
       {fehler && !verwerfen && <div role="alert" className="mb-3 text-meta text-danger">{fehler} <button type="button" className="link" onClick={() => void laden()}>Erneut laden</button></div>}
       {offen.map((s, nr) => {
@@ -125,33 +126,38 @@ export default function ZeitsitzungPanel({ profil }: { profil?: AppUser | null }
         const pauseMs = timerPauseMs(s);
         return <section key={s.id} className={nr === 0 ? '' : 'mt-4 border-t border-line pt-3'} aria-label={`Arbeitstag ${datumAT(timerOrtszeit(s.segmente[0].von).date)}`}>
           <p className="section-label">
-            {datumAT(timerOrtszeit(s.segmente[0].von).date)} · Arbeit <span className="font-mono">{dauerText(arbeitMs, false)}</span> h
-            {pauseMs > 0 && <> · Pause <span className="font-mono">{dauerText(pauseMs, false)}</span> h</>}
+            <Angaben teile={[
+              tagKurz(timerOrtszeit(s.segmente[0].von).date),
+              <>
+                Arbeit <Nummer>{dauerText(arbeitMs, false)} Std</Nummer>
+                {pauseMs > 0 && <><span className="angaben-abstand"> </span>Pause <Nummer>{dauerText(pauseMs, false)} Std</Nummer></>}
+              </>,
+            ]} />
           </p>
           <List>{vorschlaege.map((v) => {
             // Solange der Stopp unterwegs ist (C4), kennt der Server die Sitzung noch als laufend.
             const kannBuchen = beendet && v.stand === 'offen' && !unterwegs;
             const zeit = `${timerOrtszeit(v.beginn).time}–${v.ende ? timerOrtszeit(v.ende).time : '…'}`;
             const wo = v.baustelle ? namen.get(v.baustelle) ?? v.baustelle : 'Ohne Baustelle';
-            return <ListRow key={v.von} title={zeit}
-              subtitle={`${wo} · ${vorschlagStand(v)}`}
+            return <ListRow key={v.von} title={<Angaben teile={[<Nummer>{zeit}</Nummer>, v.stand === 'offen' && v.pauseMin > 0 && `${v.pauseMin} Min. Pause`]} />}
+              subtitle={<Angaben teile={[wo, vorschlagStand(v)]} />}
               onOeffnen={kannBuchen ? () => oeffnen(s, v) : undefined} pfeil={kannBuchen}>
               {kannBuchen && <LoeschenKnopf label={`${zeit} nicht buchen`} disabled={speichert} onClick={() => { setFehler(null); setAlleVerwerfen(false); setVerwerfen({ id: s.id, vorschlag: v }); }} />}
             </ListRow>;
           })}</List>
           {s.entwuerfe?.filter((d) => !d.wartet).map((d) => <details key={d.kennung} className="my-3 break-words border-t border-line pt-3">
             <summary className="weiteres-kopf text-meta">Gesicherter Entwurf · {datumAusMs(d.angelegtAm)}</summary>
-            <p className="my-2 text-meta text-ink-muted">{d.fehler ?? 'Dieser Entwurf ist noch nicht vom Server bestätigt. Bitte prüfen.'}</p>
+            <p className="my-2 text-meta text-ink-muted">{d.fehler ?? 'Dieser Entwurf ist noch nicht im Büro angekommen. Bitte prüfen.'}</p>
             {d.art === 'buchen' && d.eintrag && <dl className="space-y-1 text-fliess">
               <div><dt className="inline">Datum und Zeit: </dt><dd className="inline">{datumAT(d.eintrag.date)} {d.eintrag.startTime}–{d.eintrag.endTime} · {d.eintrag.breakDuration ?? 0} Min. Pause</dd></div>
               <div><dt className="inline">Baustelle: </dt><dd className="inline">{d.eintrag.projectNumber || 'ohne Zuordnung'}</dd></div>
-              <div><dt className="inline">Weitere Angaben: </dt><dd className="inline">{d.eintrag.travelTime ?? 0} Min. Wegzeit · {d.eintrag.vehiclePlate || 'kein Fahrzeug'} · {d.eintrag.helperName || 'kein Helfername'}{d.eintrag.isHelper ? ' · Helfereinsatz' : ''}{d.eintrag.isEmergency ? ' · Notdienst' : ''}</dd></div>
+              <div><dt className="inline">Weitere Angaben: </dt><dd className="inline">{d.eintrag.travelTime ?? 0} Min. Wegzeit, {d.eintrag.vehiclePlate || 'kein Fahrzeug'}, {d.eintrag.helperName || 'kein Helfername'}{d.eintrag.isHelper ? ', Helfereinsatz' : ''}{d.eintrag.isEmergency ? ', Notdienst' : ''}</dd></div>
               {d.eintrag.comment && <div><dt className="inline">Tätigkeiten: </dt><dd className="inline whitespace-pre-wrap">{d.eintrag.comment}</dd></div>}
               {entwurfAngaben(d).map((text, i) => <div key={i}><dd>{text}</dd></div>)}
             </dl>}
             {d.art === 'verwerfen' && <p className="my-2 text-fliess">Grund: {d.grund}</p>}
-            {s.nurLokal && <p className="my-2 text-meta text-ink-muted">Die Sitzung liegt noch nicht auf dem Server. Modul und Rechte bitte mit der Administration klären. Der gesicherte Entwurf kann als normaler Nachtrag übernommen werden; keine Zeit wird doppelt automatisch gebucht.</p>}
-            {(s.stand === 'laeuft' || s.stand === 'pause') && <p className="my-2 text-meta text-ink-muted">Die Sitzung läuft auf dem Server noch. Bitte zuerst beenden und anschließend den gesicherten Entwurf prüfen.</p>}
+            {s.nurLokal && <p className="my-2 text-meta text-ink-muted">Dieser Arbeitstag kam nicht im Büro an — sag dort Bescheid. Öffne ihn als Nachtrag; doppelt gebucht wird nichts.</p>}
+            {(s.stand === 'laeuft' || s.stand === 'pause') && <p className="my-2 text-meta text-ink-muted">Der Arbeitstag läuft noch. Bitte zuerst beenden, dann den Entwurf prüfen.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {d.art === 'buchen' && !s.segmente[d.segment]?.buchung && (beendet || s.nurLokal || s.stand === 'verworfen') && <Button variant="secondary" onClick={() => setAuswahl({ id: s.id, von: d.segment, bis: d.bis ?? d.segment, pauseMin: d.eintrag?.breakDuration ?? 0, entwurf: d, manuell: s.nurLokal || s.stand === 'verworfen' })}>{s.nurLokal || s.stand === 'verworfen' ? 'Als Nachtrag öffnen' : 'Entwurf prüfen'}</Button>}
               <Button variant="ghost" onClick={() => setEntwurfEntfernen(d)}>Gesicherten Entwurf entfernen</Button>
@@ -196,12 +202,12 @@ export default function ZeitsitzungPanel({ profil }: { profil?: AppUser | null }
   </>;
 }
 
-/** Die zweite Zeile einer Zeit: Pause und Stand in einem Satz. */
+/** Der Stand einer Zeit — steht hinter der Baustelle. */
 function vorschlagStand(v: TimerVorschlag): string {
   if (v.stand === 'vorgemerkt') return 'auf diesem Gerät vorgemerkt';
   if (v.stand === 'verworfen') return `nicht gebucht: ${v.grund ?? ''}`;
   if (v.stand === 'gebucht') return 'gebucht';
-  return v.pauseMin > 0 ? `${v.pauseMin} Min. Pause · noch nicht gebucht` : 'noch nicht gebucht';
+  return 'noch nicht gebucht';
 }
 
 function entwurfAngaben(d: TimerEntwurf): string[] {

@@ -191,7 +191,7 @@ describe('Der Lehrling bucht selbst', () => {
     zeichne({ entry: alt });
     await geladen();
     fireEvent.change(screen.getByLabelText(/^Bis/), { target: { value: '14:00' } });
-    await nutzer.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
     // 7 Std. — doppelt gezählt wären es 12.
     await waitFor(() => expect(aendern).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('Berufsschule mit Unterrichtszeit (M1)', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await nutzer.selectOptions(screen.getByLabelText('Status'), 'Berufsschule');
-    await nutzer.type(screen.getByLabelText('Unterricht je Schultag (Std., optional)'), '7,5');
+    await nutzer.type(screen.getByLabelText('Unterricht je Schultag (Std., freiwillig)'), '7,5');
     await nutzer.click(screen.getByRole('button', { name: 'Berufsschule eintragen' }));
     await waitFor(() => expect(eintragen).toHaveBeenCalledWith(expect.objectContaining({ unterrichtMin: 450 })));
   });
@@ -229,7 +229,7 @@ describe('Berufsschule mit Unterrichtszeit (M1)', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await nutzer.selectOptions(screen.getByLabelText('Status'), 'Berufsschule');
-    await nutzer.type(screen.getByLabelText('Unterricht je Schultag (Std., optional)'), 'acht');
+    await nutzer.type(screen.getByLabelText('Unterricht je Schultag (Std., freiwillig)'), 'acht');
     await nutzer.click(screen.getByRole('button', { name: 'Berufsschule eintragen' }));
     expect(await screen.findByText(/keine Stundenzahl/)).toBeInTheDocument();
     expect(eintragen).not.toHaveBeenCalled();
@@ -245,7 +245,7 @@ describe('Berufsschule mit Wegzeit (A9)', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await nutzer.selectOptions(screen.getByLabelText('Status'), 'Berufsschule');
-    await nutzer.type(screen.getByLabelText('Weg Schule–Betrieb je Schultag (Std., optional)'), '0:45');
+    await nutzer.type(screen.getByLabelText('Weg Schule–Betrieb je Schultag (Std., freiwillig)'), '0:45');
     await nutzer.click(screen.getByRole('button', { name: 'Berufsschule eintragen' }));
     await waitFor(() => expect(eintragen).toHaveBeenCalledWith(expect.objectContaining({ wegzeitMin: 45 })));
   });
@@ -254,7 +254,7 @@ describe('Berufsschule mit Wegzeit (A9)', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await nutzer.selectOptions(screen.getByLabelText('Status'), 'Berufsschule');
-    await nutzer.type(screen.getByLabelText('Weg Schule–Betrieb je Schultag (Std., optional)'), '5');
+    await nutzer.type(screen.getByLabelText('Weg Schule–Betrieb je Schultag (Std., freiwillig)'), '5');
     await nutzer.click(screen.getByRole('button', { name: 'Berufsschule eintragen' }));
     expect(await screen.findByText(/Wegzeit liegt zwischen 0 und 4 Stunden/)).toBeInTheDocument();
     expect(eintragen).not.toHaveBeenCalled();

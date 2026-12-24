@@ -9,6 +9,45 @@ const MONTHS = [
 
 const DOW = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
+/**
+ * DER KOPF EINES KALENDERS (D1-B7, Durchsicht 23.11.2026): ‹ Zeitraum ›, und
+ * rechts zurück zu heute, sobald man woanders ist — derselbe über dem Monat
+ * und über der Team-Woche. Vorher saßen die Pfeile im Monat an den Rändern des
+ * Blatts und in der Team-Woche am Titel, und zurück zu heute führte nur dort.
+ */
+export function KalenderKopf({ titel, klein, zurueck, vor, onBlaettern, heute, onHeute }: {
+  titel: string;
+  klein?: string;
+  /** Namen der Pfeile für die Vorlesehilfe. */
+  zurueck: string;
+  vor: string;
+  onBlaettern: (delta: number) => void;
+  /** Name des Wegs zurück — nur mit `onHeute`. */
+  heute?: string;
+  /** Fehlt, solange der heutige Zeitraum dasteht. */
+  onHeute?: () => void;
+}) {
+  return (
+    <div className="planung-woche">
+      <IconButton label={zurueck} onClick={() => onBlaettern(-1)}>
+        <Icon name="zurueck" size={22} />
+      </IconButton>
+      <div className="planung-titelblock">
+        <h2 className="planung-titel">{titel}</h2>
+        {klein && <p className="planung-kw">{klein}</p>}
+      </div>
+      <IconButton label={vor} onClick={() => onBlaettern(1)}>
+        <Icon name="weiter" size={22} />
+      </IconButton>
+      {onHeute && (
+        <IconButton rund className="planung-heute" label={heute ?? 'Zurück zu heute'} onClick={onHeute}>
+          <Icon name="heute" size={20} />
+        </IconButton>
+      )}
+    </div>
+  );
+}
+
 interface MonthCalendarProps {
   year: number;
   month: number; // 0-basiert
@@ -32,6 +71,12 @@ interface MonthCalendarProps {
    * (Urlaub im Monat, 17 H). Eine Karte in der Karte wäre ein Kasten zu viel.
    */
   ohneRahmen?: boolean;
+  /**
+   * EINGEKLAPPT ZUR WOCHE DES GEWÄHLTEN TAGES (D1-C6) — am Handy, damit unter
+   * dem Kalender gleich steht, was an dem Tag ist. Geblättert wird dann
+   * wochenweise; „Ganzer Monat“ klappt ihn wieder auf.
+   */
+  woche?: { onBlaettern: (delta: number) => void; onGanzerMonat: () => void };
 }
 
 /**
@@ -55,6 +100,7 @@ export default function MonthCalendar({
   marks,
   markLabel = (n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`,
   ohneRahmen = false,
+  woche,
 }: MonthCalendarProps) {
   const today = todayStr();
   const first = new Date(year, month, 1);
@@ -65,6 +111,14 @@ export default function MonthCalendar({
   const cells: (string | null)[] = Array(lead).fill(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(localDateStr(new Date(year, month, d)));
   while (cells.length % 7 !== 0) cells.push(null);
+  // Die Woche zeigt sieben Tage, auch über den Monatswechsel hinweg.
+  const eineWoche = woche && selected ? selected : null;
+  if (eineWoche) {
+    const tag = new Date(`${eineWoche}T00:00:00`);
+    const montag = tag.getDate() - ((tag.getDay() + 6) % 7);
+    cells.splice(0, cells.length, ...Array.from({ length: 7 }, (_, i) => localDateStr(new Date(tag.getFullYear(), tag.getMonth(), montag + i))));
+  }
+  const heuteDa = eineWoche ? cells.includes(today) : today.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`);
 
   return (
     /*
@@ -74,27 +128,20 @@ export default function MonthCalendar({
     */
     <div className={ohneRahmen ? 'border-b border-line' : 'panel monatskalender rounded-lg overflow-hidden'}>
       {/*
-        BLÄTTERN OHNE RAHMEN (E74, 10.11.2026): ‹ › als schlichte Zeichen mit
-        44 px Tastfläche, wie in der Wochenleiste. Gerahmt (E72, R8) standen
-        drei Kästchen in einer Reihe; jetzt rahmen die Pfeile den Monat ein.
-      */}
-      {/*
         IN GANZEN ZELLEN (E76, 10.11.2026): Kopf 48 px, Wochentage 24 px, jede
         Woche 72 px — zusammen immer ein Vielfaches der Rasterzelle, bei vier,
         fünf oder sechs Wochen. Mit 61 + 33 + 58 px je Woche rundete der
         Taktgeber das Blatt mit einem leeren Streifen unter der letzten Woche
         auf („unten eine Lücke, kein schöner Abschluss“).
       */}
-      <div className="flex h-12 items-center justify-between border-b border-line px-2">
-        <IconButton label="Vorheriger Monat" onClick={() => onShiftMonth(-1)}>
-          <Icon name="zurueck" size={22} />
-        </IconButton>
-        <span className="font-semibold text-ink">
-          {MONTHS[month]} {year}
-        </span>
-        <IconButton label="Nächster Monat" onClick={() => onShiftMonth(1)}>
-          <Icon name="weiter" size={22} />
-        </IconButton>
+      <div className="flex h-12 items-center border-b border-line px-1">
+        <KalenderKopf
+          titel={`${MONTHS[month]} ${year}`}
+          zurueck={eineWoche ? 'Vorherige Woche' : 'Vorheriger Monat'}
+          vor={eineWoche ? 'Nächste Woche' : 'Nächster Monat'}
+          onBlaettern={eineWoche ? woche!.onBlaettern : onShiftMonth}
+          onHeute={heuteDa ? undefined : () => onSelect(today)}
+        />
       </div>
 
       <div className="grid h-6 grid-cols-7 border-b border-line bg-surface-2">
@@ -217,6 +264,21 @@ export default function MonthCalendar({
           );
         })}
       </div>
+      {eineWoche && (
+        <button
+          type="button"
+          className="flex h-12 w-full items-center justify-center gap-2 border-t border-line text-fliess text-accent-deep"
+          onClick={(e) => {
+            const kalender = e.currentTarget.parentElement;
+            woche!.onGanzerMonat();
+            // Der Knopf verschwindet mit dem Aufklappen — weiter geht es am gewählten Tag.
+            requestAnimationFrame(() => kalender?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }));
+          }}
+        >
+          Ganzer Monat
+          <Icon name="chevron" size={16} />
+        </button>
+      )}
     </div>
   );
 }

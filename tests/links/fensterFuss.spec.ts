@@ -48,7 +48,7 @@ const akteAendern = (unterMehr: boolean): Weg => async (page, breite) => {
 const PAKET_18 = 'Paket 18: Fuß der „Neu“-Fenster';
 const FAELLE: Fall[] = [
   { fenster: 'Neuer Eintrag', pfad: '/time', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Zeit buchen', nur: 390 },
-  { fenster: 'Eintrag bearbeiten', pfad: '/time', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Änderungen speichern', nur: 390 },
+  { fenster: 'Eintrag bearbeiten', pfad: '/time', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Speichern', nur: 390 },
   { fenster: 'Zeit erfassen', pfad: '/accounting', weg: async (page) => { await page.getByRole('button', { name: 'Zeit erfassen', exact: true }).first().click(); }, haupt: 'Zeit buchen' },
   { fenster: 'Kunde bearbeiten (Akte)', pfad: '/customers/k1', weg: akteAendern(false), haupt: 'Speichern' },
   { fenster: 'Baustelle bearbeiten (Akte)', pfad: '/admin-projects/p1', weg: akteAendern(true), haupt: 'Speichern' },
@@ -64,7 +64,7 @@ const FAELLE: Fall[] = [
   { fenster: 'Neue Wartung', pfad: '/wartungen', weg: 'haupt', haupt: 'Speichern', ausnahme: { 390: PAKET_18, 1440: PAKET_18 } },
   // Beim Bau gefunden, nicht in der Liste des Plans:
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt', ausnahme: { 390: 'Paket 18: Fenster der Wartung' } },
-  { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen', ausnahme: { 390: 'Paket 14: Retoure' } },
+  { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen' },
   { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390, ausnahme: { 390: 'Paket 19: Urlaub und Sonderurlaub' } },
 ];
 

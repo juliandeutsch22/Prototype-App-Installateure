@@ -665,11 +665,11 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
   */
   if (/\/src\/lib\/db\/(pg\/)?users\.ts$/.test(id)) return 'gemeinsam';
   /*
-    EBENSO DIE BEGLEITZEILE (`Angaben`, `Nummer`, Paket 13): ein halbes Kilobyte,
-    das nach und nach jede Seite braucht. Als eigene Datei holte die Startseite
-    71 statt 70 — und jede weitere Ansicht ebenfalls eine mehr.
+    DIE BEGLEITZEILE UND DIE TABLET-FRAGE EBENSO (Pakete 13 und 14): wenige Zeilen, die
+    fast jede Ansicht einbindet. Als eigene Dateien holte die Startseite eine
+    mehr, als das Budget erlaubt.
   */
-  if (id.endsWith('/src/components/Angaben.tsx')) return 'gemeinsam';
+  if (/\/src\/(components\/Angaben\.tsx|lib\/useAbTablet\.ts)$/.test(id)) return 'gemeinsam';
   return vomEinsteigErreichbar(id, meta) ? 'gemeinsam' : undefined;
 }
 

@@ -5,7 +5,7 @@ import { bestandAmOrt, bestandBeobachten } from '@/lib/db/lagerorte';
 import { katalogNachIds } from '@/lib/db/materials';
 import type { WithId } from '@/lib/db/core';
 import type { Lagerbestand, Lagerort, Material } from '@/types';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge } from '@/lib/menge';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { List, ListRow } from '@/components/ListRow';
@@ -90,7 +90,7 @@ function FahrzeugBestand({
     <Card
       title={`Mein ${ortName(ort)}`}
       hint={darfZurueck
-        ? 'Was im Fahrzeug liegt. Was übrig ist, lagern Sie mit „Zurücklagern“ ins Hauptlager zurück — beide Bestände ändern sich in einem Zug.'
+        ? 'Was im Fahrzeug liegt. Was übrig ist, lagerst du mit „Zurücklagern“ ins Hauptlager zurück — beide Bestände ändern sich in einem Zug.'
         : 'Was im Fahrzeug liegt — nur zum Lesen. Zurück ins Hauptlager bucht das Lager.'}
       buendig
     >
@@ -103,7 +103,7 @@ function FahrzeugBestand({
       ) : (
         <List>
           {zeilen.map(({ b, m }) => (
-            <ListRow key={m.id} title={m.name} wert={`${fmtMenge(Number(b.menge))} ${m.unit ?? 'Stk'}`}>
+            <ListRow key={m.id} title={m.name} wert={menge(Number(b.menge), m.unit ?? 'Stk')}>
               {darfZurueck && (
                 <Button variant="secondary" aria-label={`${m.name} zurücklagern`} onClick={() => setZurueck({ b, m })}>
                   Zurücklagern

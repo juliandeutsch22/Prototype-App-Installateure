@@ -72,7 +72,7 @@ import { todayStr } from '@/lib/time';
 import Adressfilter from '@/components/Adressfilter';
 import { ANFORDERUNGS_FILTER, bekannt, type AnforderungsFilter } from '@/features/dashboard/start/ziele';
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig, wienerTag } from './anforderungStand';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagKurz } from '@/lib/datum';
 import { lieferterminText } from './einkauf';
 import RetoureFenster, { type RetoureVorbelegt } from './RetoureFenster';
 import { useLagerorte } from './useLagerorte';
@@ -1012,12 +1012,19 @@ export default function AdminOrdersView() {
     ist oft das Einzige, was die Projektleitung wirklich lesen muss („bis
     Donnerstag", „Kiste im Keller").
   */
-  const notiz = (o: WithId<MaterialOrder>) =>
-    o.note ? (
-      <span className="mt-1 block text-meta text-ink">
-        <span className="font-normal">Notiz:</span> {o.note}
-      </span>
-    ) : null;
+  const notiz = (o: WithId<MaterialOrder>) => (
+    <>
+      {/* „Bis wann“ aus dem Korb des Monteurs (D1-C3) — danach richtet sich, was das Lager zuerst holt. */}
+      {o.gebrauchtBis && o.status !== 'Erledigt' && (
+        <span className="mt-1 block text-meta text-ink">Gebraucht bis {tagKurz(o.gebrauchtBis)}</span>
+      )}
+      {o.note && (
+        <span className="mt-1 block text-meta text-ink">
+          <span className="font-normal">Notiz:</span> {o.note}
+        </span>
+      )}
+    </>
+  );
 
   /** Woher das Material kommt — Lager oder Einkauf samt Großhändler. */
   const beschaffungMarke = (o: WithId<MaterialOrder>) =>
@@ -1395,6 +1402,12 @@ export default function AdminOrdersView() {
                   {offen.isUrgent && <> <Warnung stufe="dringend">Eil</Warnung></>}
                 </dd>
               </div>
+              {offen.gebrauchtBis && (
+                <div className="angabe">
+                  <dt>Gebraucht bis</dt>
+                  <dd>{tagKurz(offen.gebrauchtBis)}</dd>
+                </div>
+              )}
               {offen.condition && (
                 <div className="angabe">
                   <dt>Zustand</dt>

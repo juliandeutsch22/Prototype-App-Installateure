@@ -103,6 +103,11 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   pflicht?: boolean;
   /** Welche Tastatur am Telefon aufgeht — nach der Art des Feldes (`lib/tastatur.ts`, Regel in `style.md`). */
   tastatur?: Tastatur;
+  /**
+   * Fester Text vor der Eingabe, im selben Rahmen („WN-“ vor dem Kennzeichen).
+   * Er gehört nicht zum Wert und steht deshalb auch nicht im Namen des Felds.
+   */
+  vorsatz?: string;
 }
 
 /**
@@ -113,23 +118,33 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * bleibt, der Text daneben ist immer deutsch — `zeitfeldDeutsch`). Für die
  * Vorlesehilfe ist die Zeile ausgeblendet: sie liest den Wert im Feld.
  */
-export function InputField({ label, id, pflicht, tastatur, className = '', ...rest }: InputFieldProps) {
+export function InputField({ label, id, pflicht, tastatur, vorsatz, className = '', ...rest }: InputFieldProps) {
   const zeitfeld = istZeitfeld(rest.type);
   // Auch ohne `value` (ungesteuertes Feld) folgt die Zeile der Eingabe.
   const [eigenerWert, setEigenerWert] = useState(String(rest.defaultValue ?? ''));
   const wert = rest.value !== undefined ? String(rest.value ?? '') : eigenerWert;
   const deutsch = zeitfeld && !geraetZeigtDeutsch(rest.type as 'date') ? zeitfeldDeutsch(wert, rest.type as 'date') : '';
+  const eingabe = (
+    <input
+      id={id}
+      aria-required={pflicht || undefined}
+      className={`${fieldBase} ${vorsatz ? 'flex-1 rounded-l-none' : ''} ${className}`}
+      {...(tastatur && TASTATUR[tastatur])}
+      {...rest}
+      onChange={zeitfeld && rest.value === undefined ? (e) => { setEigenerWert(e.target.value); rest.onChange?.(e); } : rest.onChange}
+    />
+  );
   return (
     <div className="flex flex-col gap-1.5">
       <Beschriftung label={label} pflicht={pflicht} id={id} />
-      <input
-        id={id}
-        aria-required={pflicht || undefined}
-        className={`${fieldBase} ${className}`}
-        {...(tastatur && TASTATUR[tastatur])}
-        {...rest}
-        onChange={zeitfeld && rest.value === undefined ? (e) => { setEigenerWert(e.target.value); rest.onChange?.(e); } : rest.onChange}
-      />
+      {vorsatz ? (
+        <div className="flex">
+          <span aria-hidden="true" className="flex shrink-0 items-center rounded-l border border-r-0 border-line-strong bg-surface-2 px-3 text-base text-ink-muted">
+            {vorsatz}
+          </span>
+          {eingabe}
+        </div>
+      ) : eingabe}
       {deutsch && <p className="feld-deutsch" aria-hidden="true">{deutsch}</p>}
     </div>
   );

@@ -32,6 +32,7 @@ import AnhangBild from './AnhangBild';
 import PersonWahl from './PersonWahl';
 import { useLangDruck } from './langDruck';
 import { alsKasten, leistenPlatz, type Kasten } from './leistenPlatz';
+import { useTastaturOffen } from './useTastaturOffen';
 import { irgendwas, moeglichkeiten, textKopieren, type Handlung } from './moeglichkeiten';
 import { mitReaktion } from './reaktionen';
 
@@ -123,7 +124,7 @@ type Eintrag = { id: string; eigene: boolean; von: string; zeit: string } & (
  *
  * DIE FÜNF ZUSTÄNDE mit Text, nicht mit Farbe:
  *   - „wird gesendet“ (läuft), solange der Server noch nicht geantwortet hat;
- *   - „auf diesem Gerät vorgemerkt, wird gesendet“ (offen) — im
+ *   - „Auf diesem Gerät vorgemerkt, wird gesendet“ (offen) — im
  *     Ausgangsfach, auch nach einem Neustart der App;
  *   - „Nicht gesendet: …“ (Fehler) mit „Erneut senden“;
  *   - „bearbeitet“ und „Nachricht gelöscht“.
@@ -420,6 +421,8 @@ export default function Gespraech({
   }, [anzahl, kanal, nachrichten, ansEnde]);
   // Ein Bild, das nachlädt, schiebt den Verlauf — wer unten war, bleibt unten.
   const bildGeladen = useCallback(() => { if (untenRef.current) ansEnde(false); }, [ansEnde]);
+
+  useTastaturOffen(eingabe);
 
   // Wie hoch die Eingabe gerade ist — am Telefon hält der Verlauf unten so viel frei (sie steht dort fest).
   const chatRef = useRef<HTMLElement>(null);
@@ -898,7 +901,7 @@ export default function Gespraech({
             <div className="nachricht-ziel">
               <span className="sr-only">Du: </span>
               {e.w.text && <span className="nachricht-text">{e.w.text}</span>}
-              <span className="nachricht-meta"><Zustand stand="offen">auf diesem Gerät vorgemerkt, wird gesendet</Zustand></span>
+              <span className="nachricht-meta"><Zustand stand="offen">Auf diesem Gerät vorgemerkt, wird gesendet</Zustand></span>
             </div>
           </div>
         )}

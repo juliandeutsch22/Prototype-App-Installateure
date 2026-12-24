@@ -98,9 +98,9 @@ describe('Buchung aufteilen', () => {
     const stunden = within(dialog).getAllByLabelText('Stunden');
     fireEvent.change(stunden[0], { target: { value: '2' } });
     fireEvent.change(stunden[1], { target: { value: '1,5' } });
-    expect(within(dialog).getByText(/07:00–12:30 · 05:00 Std\. · 30 Min\. Pause/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/12:30–14:30 · 02:00 Std\./)).toBeInTheDocument();
-    expect(within(dialog).getByText(/14:30–16:00 · 01:30 Std\./)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(/07:00–12:30 05:00 Std 30 Min\. Pause/);
+    expect(dialog).toHaveTextContent(/12:30–14:30 02:00 Std/);
+    expect(dialog).toHaveTextContent(/14:30–16:00 01:30 Std/);
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aufteilen' }));
     await waitFor(() => expect(aufteilen).toHaveBeenCalledWith('t1', [
@@ -151,8 +151,8 @@ describe('Buchung aufteilen', () => {
     await within(dialog).findAllByLabelText('Stunden');
     fireEvent.change(within(dialog).getAllByLabelText('Stunden')[0], { target: { value: '3' } });
     const zeilen = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
-    expect(zeilen[0]).toMatch(/B-1.*20:00–01:00 · 04:30 Std\. · 30 Min\. Pause/);
-    expect(zeilen[1]).toMatch(/Folgetag 01:00–04:00 · 03:00 Std\./);
+    expect(zeilen[0]).toMatch(/B-1.*20:00–01:00 04:30 Std 30 Min\. Pause/);
+    expect(zeilen[1]).toMatch(/Folgetag 01:00–04:00 03:00 Std/);
   });
 
   it('Gegenprobe: mit ungespeicherter Änderung erst speichern', () => {

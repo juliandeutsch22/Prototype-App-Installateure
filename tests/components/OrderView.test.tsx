@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handlung, handlungDa } from './handlung';
 import { MemoryRouter } from 'react-router-dom';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Material, MaterialOrder, Project } from '@/types';
@@ -79,7 +79,7 @@ vi.mock('@/lib/db/materials', () => ({
       const treffer = katalogTreffer(begriff);
       return { zeilen: treffer.slice(0, anzahl), gesamt: treffer.length };
     };
-    if (abosFehler.material) return Promise.reject(new Error('Katalog nicht lesbar'));
+    if (abosFehler.material) return Promise.reject(new TypeError('Failed to fetch'));
     if (katalogHalten) return new Promise((fertig) => { katalogSenden = () => fertig(ergebnis()); });
     return Promise.resolve(ergebnis());
   },
@@ -237,7 +237,7 @@ describe('Meine Anforderungen beim Laden', () => {
     try {
       zeige();
       await baustelleFeld();
-      expect(screen.queryByText('Keine offenen Bestellungen.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Keine offenen Anforderungen.')).not.toBeInTheDocument();
       expect(screen.queryByText(/Meine Anforderungen \(0\)/)).not.toBeInTheDocument();
       // Der Katalog steht schon — dann zeigt ein Platzhalter, dass hier noch etwas kommt.
       await waitFor(() => expect(within(screen.getByRole('region', { name: 'Meine Anforderungen' })).getByRole('status')).toBeInTheDocument());
@@ -309,7 +309,7 @@ describe('Material anfordern — der Warenkorb', () => {
     await userEvent.type(screen.getByLabelText('Menge'), '30');
     await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'm');
     await userEvent.click(knopf);
-    expect(screen.getByText(/×30 m/)).toBeInTheDocument();
+    expect(screen.getByText('30 m')).toHaveClass('nummer');
     await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
     await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
     expect(anlegen.mock.calls[0][1]).toMatchObject({ materialName: 'Rohr 22', quantity: 30, einheit: 'm' });
@@ -337,10 +337,10 @@ describe('Material anfordern — der Warenkorb', () => {
     zeige();
     // Die Zeile steht mit dem Katalog, und der kommt seit dem 18.10.2026 als Antwort des Servers.
     const raster = (await screen.findByLabelText('Bezeichnung')).closest('.grid') as HTMLElement;
-    // Seit E74 steht der Petrol-Kreis in jeder Breite in derselben Reihe — die Namensspalte schrumpft weiter.
-    // Seit M8 mit der Einheit zwischen Menge und Kreis — die Namensspalte schrumpft weiter.
-    expect(raster.className).toContain('grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_auto]');
-    expect(raster.className).toContain('sm:grid-cols-[minmax(0,1fr)_6rem_7rem_auto]');
+    // Am Handy steht die Bezeichnung in eigener Zeile (D1-A9); der Kreis bleibt in der Reihe mit Menge und Einheit (E74, M8).
+    expect(raster.className).toContain('grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]');
+    expect(raster.firstElementChild).toHaveClass('col-span-3', 'md:col-span-1');
+    expect(raster.className).toContain('md:grid-cols-[minmax(0,1fr)_6rem_7rem_auto]');
     expect(raster.className).not.toMatch(/grid-cols-\[1fr/);
   });
 
@@ -365,6 +365,39 @@ describe('Material anfordern — der Warenkorb', () => {
       'Bitte bis Donnerstag',
       'Bitte bis Donnerstag',
     ]);
+  });
+
+  /*
+    „BIS WANN“ (D1-C3, Durchsicht 23.11.2026): ein eigenes, freiwilliges Datum
+    an der Anforderung statt „bis Freitag“ in der Notiz.
+    GEGENPROBE (gesehen): ohne das Feld fehlt „Bis wann?“ im Korb.
+  */
+  it('schickt „Bis wann?“ mit jeder Position mit und leert das Feld danach', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: /Dichtung .* in die Liste/ }));
+    fireEvent.change(screen.getByLabelText('Bis wann? (freiwillig)'), { target: { value: '2199-05-03' } });
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    expect(anlegen.mock.calls.map((c) => (c[1] as { gebrauchtBis?: string }).gebrauchtBis)).toEqual(['2199-05-03', '2199-05-03']);
+  });
+
+  it('bleibt gleich: ohne „Bis wann?“ geht die Anforderung mit einem Tipp hinaus, ohne das Feld', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+    expect(anlegen.mock.calls[0][1]).not.toHaveProperty('gebrauchtBis');
+  });
+
+  it('ein vergangener Tag geht nicht hinaus', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
+    fireEvent.change(screen.getByLabelText('Bis wann? (freiwillig)'), { target: { value: '2020-01-02' } });
+    await userEvent.click(handlung({ name: /^Anforderung \(\d+\) abschicken$/ }));
+    expect(await screen.findByText(/„Bis wann“ liegt in der Vergangenheit/)).toBeInTheDocument();
+    expect(anlegen).not.toHaveBeenCalled();
   });
 
   it('nimmt eine frei eingetippte Menge', async () => {
@@ -500,7 +533,7 @@ describe('Material anfordern — wenn das Absenden teilweise scheitert', () => {
     await waitFor(() => expect(screen.getByText(/konnten nicht gesendet werden/)).toBeInTheDocument());
 
     // Genau eine Zeile blieb übrig — die gescheiterte.
-    expect(await screen.findByRole('heading', { name: 'Anforderung (1) — noch nicht abgeschickt' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Anforderung (1)' })).toBeInTheDocument();
     expect(handlung({ name: /Dichtung .* entfernen/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kupferrohr 15mm entfernen/ })).not.toBeInTheDocument();
   });
@@ -532,7 +565,7 @@ describe('Material anfordern — wenn das Absenden teilweise scheitert', () => {
 
     await waitFor(() => expect(rollen).toHaveBeenCalled());
     expect(rollen.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Meine Anforderungen' }));
-    expect(screen.queryByRole('heading', { name: /noch nicht abgeschickt/ })).toBeNull();
+    expect(screen.queryByText('noch nicht abgeschickt')).toBeNull();
   });
 });
 
@@ -563,7 +596,7 @@ describe('Material anfordern — der Warenkorb auf einem geteilten Tablet', () =
     );
     expect(localStorage.getItem('senklot.warenkorb:perl')).toBeNull();
     // Mit dem ersten Artikel erscheint die Karte.
-    expect(screen.getByRole('heading', { name: /^Anforderung \(1\) — noch nicht abgeschickt/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Anforderung (1)' })).toBeInTheDocument();
   });
 
   it('holt den eigenen Korb nach einem Neustart zurück', async () => {
@@ -577,8 +610,9 @@ describe('Material anfordern — der Warenkorb auf einem geteilten Tablet', () =
     );
     zeige();
 
-    expect(await screen.findByRole('heading', { name: 'Anforderung (1) — noch nicht abgeschickt' })).toBeInTheDocument();
-    expect(screen.getByText('×7')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Anforderung (1)' })).toBeInTheDocument();
+    // Die Einheit kennt der Katalog, der Korb merkt sie nicht.
+    expect(await screen.findByText('7 m')).toBeInTheDocument();
   });
 });
 
@@ -1098,7 +1132,7 @@ describe('Material anfordern — die eigene Verfolgung', () => {
     ];
     zeige();
 
-    expect(await screen.findByText('Keine offenen Bestellungen.')).toBeInTheDocument();
+    expect(await screen.findByText('Keine offenen Anforderungen.')).toBeInTheDocument();
     const erledigt = screen.getByRole('heading', { name: 'Erledigt (1)' }).closest('section')!;
     expect(within(erledigt).getByText('Retoure')).toBeInTheDocument();
   });
@@ -1125,7 +1159,7 @@ describe('Mengen je Einheit', () => {
     const feld = screen.getByRole('textbox', { name: /Menge m für Kupferrohr 15mm in der Liste/ });
     await userEvent.clear(feld);
     await userEvent.type(feld, '2,5');
-    expect((await screen.findAllByText('×2,5')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('2,5 m')).toBeInTheDocument();
   });
   it('Gegenprobe: bei Stück bleibt „1,5“ draußen — die Liste behält 1', async () => {
     zeige();
@@ -1134,8 +1168,8 @@ describe('Mengen je Einheit', () => {
     await userEvent.clear(feld);
     await userEvent.type(feld, '1,5');
     expect(feld.closest('.mengen-wahl')).toHaveClass('mengen-wahl-fehler');
-    expect(screen.getAllByText('×1').length).toBeGreaterThan(0);
-    expect(screen.queryByText('×1,5')).toBeNull();
+    expect(screen.getByText('1 Stk')).toBeInTheDocument();
+    expect(screen.queryByText('1,5 Stk')).toBeNull();
   });
 });
 
@@ -1144,14 +1178,14 @@ describe('Freie Menge', () => {
   it('„2 Stk frei (knapp)“ statt „Lager: 3 Stk“, wenn eines zugesagt ist', async () => {
     lagerStand = new Map([['m2', { bestand: 3, zugesagt: 1, geplant: 0, frei: 2 }]]);
     zeige();
-    expect(await screen.findByText(/2 Stk frei \(knapp\)/)).toBeInTheDocument();
+    expect((await screen.findByText('2 Stk')).closest('.stand')).toHaveTextContent('2 Stk frei (knapp)');
     lagerStand = null;
   });
 
   it('Gegenprobe: ohne Zahlen der Datenbank steht der Bestand', async () => {
     lagerStand = null;
     zeige();
-    expect(await screen.findByText(/Lager: 3 Stk/)).toBeInTheDocument();
+    expect((await screen.findByText('3 Stk')).closest('.stand')).toHaveTextContent('Lager: 3 Stk');
   });
 });
 
@@ -1160,8 +1194,10 @@ describe('Warenkorb-Beschriftung', () => {
   it('„In die Liste“ sammelt nur, erst „Anforderung abschicken“ sendet', async () => {
     zeige();
     await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
-    expect(screen.getByRole('heading', { name: /noch nicht abgeschickt/ })).toBeInTheDocument();
-    expect(screen.getByText(/Erst mit „Anforderung abschicken“ geht sie an die Verwaltung/)).toBeInTheDocument();
+    // Im Kopf der Karte; der Satz darunter ist entfallen, seit „Abschicken“ dabei im Bild bleibt (D1-T11).
+    const karte = screen.getByRole('heading', { name: 'Anforderung (1)' }).closest('section')!;
+    expect(within(karte).getByText('noch nicht abgeschickt')).toHaveClass('stand-offen');
+    expect(anlegen).not.toHaveBeenCalled();
     expect(handlung({ name: /^Anforderung \(\d+\) abschicken$/ })).toBeInTheDocument();
   });
 
@@ -1175,7 +1211,7 @@ describe('Warenkorb-Beschriftung', () => {
     await userEvent.click(handlung({ name: /Kupferrohr 15mm in die Liste/ }));
     const leiste = screen.getByRole('region', { name: 'Warenkorb' });
     expect(leiste).toHaveClass('korb');
-    expect(within(leiste).getByText('1 Artikel ohne Baustelle')).toBeInTheDocument();
+    expect(leiste.querySelector('.korb-titel')).toHaveTextContent('1 Artikel ohne Baustelle');
     expect(handlung({ name: 'Anforderung (1) abschicken' }, leiste)).toBeInTheDocument();
     expect(handlung({ name: 'Liste leeren' }, leiste)).toBeInTheDocument();
     // „noch nicht abgeschickt“ ist ein Zustand der Linie, mit dem Zeichen für „offen“ (E47).
@@ -1187,10 +1223,10 @@ describe('Warenkorb-Beschriftung', () => {
     await userEvent.selectOptions(await baustelleFeld(), '2026-042');
     await userEvent.click(await waitFor(() => handlung({ name: /Kupferrohr 15mm in die Liste/ })));
     const leiste = screen.getByRole('region', { name: 'Warenkorb' });
-    expect(within(leiste).getByText('1 Artikel für Familie Huber')).toBeInTheDocument();
+    expect(leiste.querySelector('.korb-titel')).toHaveTextContent('1 Artikel für Familie Huber');
     await userEvent.selectOptions(await baustelleFeld(), '2026-099');
     await userEvent.click(handlung({ name: /Dichtung .* in die Liste/ }));
-    expect(within(leiste).getByText('2 Artikel für 2 Baustellen')).toBeInTheDocument();
+    expect(leiste.querySelector('.korb-titel')).toHaveTextContent('2 Artikel für 2 Baustellen');
   });
 
   it('meldet einen Teilfehler an der Leiste, an der abgeschickt wurde', async () => {
@@ -1312,7 +1348,7 @@ describe('Material anfordern — Rückgabe sichtbar', () => {
   it('„Material zurückgeben“ steht als Zeile auf der Seite, das „⋯“ entfällt', async () => {
     zeige();
     expect(await waitFor(() => handlung({ name: /^Material zurückgeben/ }))).toBeInTheDocument();
-    expect(screen.getByText(/Übrig von der Baustelle\? Zurück ans Lager/)).toBeInTheDocument();
+    expect(screen.getByText('Übriges zurück ans Lager')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen für Material' })).toBeNull();
   });
 
@@ -1373,7 +1409,7 @@ describe('Material anfordern — Knöpfe und Fluchten der Linie (E72)', () => {
     await userEvent.clear(feld);
     await userEvent.type(feld, 'abc');
     expect(feld.closest('.mengen-wahl')).toHaveClass('mengen-wahl-fehler');
-    expect(screen.getAllByText('×1').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 m')).toBeInTheDocument();
   });
   it('die Suche steht als Listenleiste mit Lupe im Blatt „Katalog“', async () => {
     zeige();
@@ -1493,11 +1529,11 @@ describe('Zuletzt angefordert (C5, E89)', () => {
     ];
     zeige('/material?projekt=2026-042');
     const b = within(await block());
-    expect(b.getByText('Für diese Baustelle')).toBeInTheDocument();
+    expect(b.getByText('diese Baustelle')).toBeInTheDocument();
     expect(await b.findByText('Hanf 100 g')).toBeInTheDocument();
     const zeilen = b.getAllByRole('listitem').map((z) => z.textContent ?? '');
     expect(zeilen[0]).toMatch(/^Hanf 100 g/);
-    expect(zeilen[1]).toMatch(/^Kupferrohr 15mm.*zuletzt 6 m/);
+    expect(zeilen[1]).toMatch(/^Kupferrohr 15mm.*zuletzt\s+6\sm/);
     // Die Dichtung gehört zu einer anderen Baustelle.
     expect(b.queryByText('Dichtung 1/2"')).toBeNull();
     await userEvent.click(b.getByRole('button', { name: 'Hanf 100 g in die Liste' }));
@@ -1513,7 +1549,7 @@ describe('Zuletzt angefordert (C5, E89)', () => {
     ];
     zeige();
     const b = within(await block());
-    expect(b.getByText('In den letzten 4 Wochen')).toBeInTheDocument();
+    expect(b.getByText('letzte 4 Wochen')).toBeInTheDocument();
     expect(b.getByText('Kupferrohr 15mm')).toBeInTheDocument();
     expect(b.queryByText('Dichtung 1/2"')).toBeNull();
   });
@@ -1573,7 +1609,7 @@ describe('V10 Material — Zustände und Auswahl', () => {
     abosFehler = { eigene: true };
     zeige();
     expect(await screen.findByText('Deine Anforderungen konnten nicht geladen werden.')).toBeInTheDocument();
-    expect(screen.queryByText('Keine offenen Bestellungen.')).toBeNull();
+    expect(screen.queryByText('Keine offenen Anforderungen.')).toBeNull();
     expect(screen.queryByText('Noch nichts erledigt.')).toBeNull();
     // Keine Zahl im Titel, die nach „null Anforderungen“ aussieht.
     expect(screen.queryByText('Meine Anforderungen (0)')).toBeNull();
@@ -1581,7 +1617,7 @@ describe('V10 Material — Zustände und Auswahl', () => {
 
   it('gleich geblieben: ohne Anforderungen stehen beide Leeren wie bisher', async () => {
     zeige();
-    expect(await screen.findByText('Keine offenen Bestellungen.')).toBeInTheDocument();
+    expect(await screen.findByText('Keine offenen Anforderungen.')).toBeInTheDocument();
     expect(screen.getByText('Noch nichts erledigt.')).toBeInTheDocument();
   });
 
@@ -1589,7 +1625,7 @@ describe('V10 Material — Zustände und Auswahl', () => {
     eigene = [eigen({ status: 'Offen' })];
     zeige('/material?reiter=meine&status=Abholbereit');
     expect(await screen.findByText('Gerade ist nichts abholbereit.')).toBeInTheDocument();
-    expect(screen.queryByText('Keine offenen Bestellungen.')).toBeNull();
+    expect(screen.queryByText('Keine offenen Anforderungen.')).toBeNull();
   });
 
   it('der Kreis ist eine Linie, kein gefüllter Kreis; liegt der Artikel in der Liste, steht die Menge in der ausgewählten Zeile', async () => {

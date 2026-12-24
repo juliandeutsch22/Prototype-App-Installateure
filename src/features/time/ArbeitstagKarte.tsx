@@ -285,7 +285,7 @@ export default function ArbeitstagKarte({ vorschlag, aufStart = false, handZeit 
         )}
       </BottomSheet>
 
-      <BottomSheet open={verwerfen} onClose={() => setVerwerfen(false)} label="Zeitsitzung verwerfen" titel="Zeitsitzung verwerfen" auchBreit>
+      <BottomSheet open={verwerfen} onClose={() => setVerwerfen(false)} label="Arbeitstag verwerfen" titel="Arbeitstag verwerfen" auchBreit>
         {verwerfen && s && (
           <form
             className="space-y-3"

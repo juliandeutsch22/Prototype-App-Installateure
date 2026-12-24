@@ -1,7 +1,7 @@
 import type { VorgemerkterSchein } from '@/features/worksheets/vorgemerkt';
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -420,7 +420,7 @@ describe('Handwerksschein', () => {
 
     await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
 
-    expect(await screen.findByText(/keine Zeit gebucht/)).toBeInTheDocument();
+    expect(await screen.findByText(/Noch keine Zeit\./)).toBeInTheDocument();
     expect(callScheinVorbereiten).toHaveBeenCalledTimes(2);
   });
 
@@ -443,7 +443,7 @@ describe('Handwerksschein', () => {
     it('faengt leer an und sagt, dass es von Hand dazukommt', async () => {
       zeichne();
       expect(await screen.findByText(/Verbautes Material \(0\)/)).toBeInTheDocument();
-      expect(screen.getByText(/Noch kein Material eingetragen/)).toBeInTheDocument();
+      expect(screen.getByText(/Noch kein Material\./)).toBeInTheDocument();
     });
 
     it('nimmt eine freie Zeile auf — fuer alles, was nicht im Lager steht', async () => {
@@ -702,7 +702,7 @@ describe('Handwerksschein', () => {
       expect(await screen.findByText(/nicht aufgefrischt/)).toBeInTheDocument();
       // Die Summe steht in der Kartenüberschrift: 300 Minuten aus dem
       // Entwurf, nicht 0 aus einer fehlgeschlagenen Abfrage.
-      expect(screen.getByText(/Zeiten am .* · 05:00/)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Zeiten' }).closest('.karte-kopf')).toHaveTextContent('05:00 Std');
     });
 
     it('öffnet KEINEN unterschriebenen Schein', async () => {
@@ -800,8 +800,8 @@ describe('Handwerksschein', () => {
       screen.getByRole('button', { name: 'Unterschreiben und abschließen' }),
     ).toBeDisabled();
     // Und sagt, was genau fehlt — statt den Knopf kommentarlos zu sperren.
-    expect(await screen.findByText(/^Zum Abschließen fehlen:/)).toHaveTextContent(
-      'Unterschrift Monteur, Unterschrift Kunde, Name des Kunden',
+    expect(await screen.findByRole('button', { name: /^Es fehlt:/ })).toHaveTextContent(
+      'Es fehlt: Unterschrift Monteur, Name des Kunden, Unterschrift Kunde',
     );
   });
 });
@@ -1456,7 +1456,41 @@ describe('Schrittfolge', () => {
     expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toBeDisabled();
   });
 
-  it('springt aus der Zusammenfassung mit „Ändern“ in den Schritt', async () => {
+  /*
+    DER GESPERRTE KNOPF NENNT, WAS FEHLT, UND FÜHRT HIN (D1-C4). Welche der
+    acht Sperren wie heißt, prüft `abschlussSperre.test.ts`; hier der Weg.
+    GEGENPROBE (gesehen): ohne die Zeile gibt es keinen Knopf „Es fehlt: …“.
+  */
+  it('„Es fehlt: …“ steht über dem Abschluss in der Leiste und führt zum Feld', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    // Vor dem letzten Schritt steht nichts davon da: „Weiter“ sperrt nie.
+    expect(screen.queryByRole('button', { name: /^Es fehlt:/ })).toBeNull();
+    await zuSchritt(nutzer, 'Unterschrift');
+    unterschreiben();
+    const zeile = await screen.findByRole('button', { name: 'Es fehlt: Name des Kunden' });
+    expect(zeile.closest('.aktionsleiste')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toHaveAccessibleDescription('Es fehlt: Name des Kunden');
+    await nutzer.click(zeile);
+    expect(screen.getByLabelText(/Kunde \(Name/)).toHaveFocus();
+    await nutzer.type(screen.getByLabelText(/Kunde \(Name/), 'Frau Huber');
+    expect(screen.queryByRole('button', { name: /^Es fehlt:/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toBeEnabled();
+  });
+
+  it('„Es fehlt: Zeit … übernehmen“ springt in den Schritt der Zeiten', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByRole('link', { name: /Hauptstraße 12/ });
+    await nutzer.type(screen.getByLabelText('Bis'), '15:30');
+    await zuSchritt(nutzer, 'Unterschrift');
+    await nutzer.click(screen.getByRole('button', { name: /^Es fehlt: Zeit 08:00–15:30 übernehmen/ }));
+    expect(aktuell()).toBe('1 Zeiten');
+    expect(screen.getByRole('button', { name: 'Zeile hinzufügen' })).toHaveFocus();
+  });
+
+  it('springt aus der Zusammenfassung mit „Ändern“ in den Schritt — die ganze Zeile ist das Ziel', async () => {
     const nutzer = userEvent.setup();
     zeichne();
     await screen.findByRole('link', { name: /Hauptstraße 12/ });
@@ -1470,6 +1504,8 @@ describe('Schrittfolge', () => {
     expect(screen.getByText('Keine Zeit auf dem Schein')).toBeInTheDocument();
     expect(screen.getByText(/0 Fotos · ohne Notiz/)).toBeInTheDocument();
 
+    // D1-A14. GEGENPROBE (gesehen): vorher reagierte nur der Stift, die Zeile trug kein Ziel.
+    expect(screen.getByRole('button', { name: 'Material ändern' })).toHaveClass('zeile-ziel');
     await nutzer.click(screen.getByRole('button', { name: 'Material ändern' }));
     expect(aktuell()).toBe('2 Material');
     expect(
@@ -1651,7 +1687,7 @@ describe('Schrittfolge', () => {
       // Ein Tipp auf die Leiste genügt, um vom Vormittag in die Unterschrift zu kommen.
       await zuSchritt(nutzer, 'Unterschrift');
       expect(screen.getByText('1 Position')).toBeInTheDocument();
-      expect(screen.getByText('05:00 Std')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Zeiten ändern' }).closest('li')).toHaveTextContent('05:00 Std');
       expect(screen.getByText('1 Person')).toBeInTheDocument();
       expect(screen.getByText(/0 Fotos · mit Notiz/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Entwurf aktualisieren' })).toBeInTheDocument();
@@ -1786,7 +1822,7 @@ describe('Schrittfolge', () => {
     // Alles zugleich zu sehen, in der Reihenfolge wie immer.
     const titel = [
       'Baustelle und Tag',
-      /^Zeiten am /,
+      'Zeiten',
       /^Verbautes Material/,
       'Ergänzungen',
       /^Fotos \(/,
@@ -2031,7 +2067,8 @@ describe('Prüflauf 25.09.2026', () => {
       fireEvent.change(screen.getByLabelText('Leistungsdatum'), {
         target: { value: '2026-01-15' },
       });
-      await screen.findByText(/Zeiten am 15\.01\.2026/);
+      // Der Tag steht im Feld; der Kartentitel nennt ihn nicht noch einmal (D1-T12).
+      expect(screen.getByLabelText('Leistungsdatum')).toHaveValue('2026-01-15');
       await screen.findByRole('button', { name: 'Zeile Max Mustermann entfernen' });
 
       await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
@@ -2056,7 +2093,7 @@ describe('Prüflauf 25.09.2026', () => {
       expect(
         await screen.findByText(/Bitte eine Menge größer als 0 eintragen/),
       ).toBeInTheDocument();
-      expect(screen.getByText(/Zum Abschließen fehlen: Menge bei „Dichtung“/)).toBeInTheDocument();
+      expect(screen.getByText(/Es fehlt: Menge bei „Dichtung“/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Unterschreiben und abschließen' })).toBeDisabled();
 
       await nutzer.clear(screen.getByLabelText('Menge'));
@@ -2112,7 +2149,7 @@ describe('Linie „Lot“', () => {
   it('steht in einer Spalte — Baustelle bis Unterschriften', async () => {
     zeichne();
     await screen.findByRole('link', { name: /Hauptstraße 12/ });
-    for (const titel of ['Baustelle und Tag', /^Zeiten am /, /^Verbautes Material/, 'Unterschriften']) {
+    for (const titel of ['Baustelle und Tag', 'Zeiten', /^Verbautes Material/, 'Unterschriften']) {
       expect(screen.getByRole('heading', { name: titel }).closest('.formular')).not.toBeNull();
     }
   });
@@ -2317,6 +2354,9 @@ describe('Schein am Handy (D8, E90)', () => {
     expect(screen.queryByRole('combobox', { name: 'Baustelle' })).toBeNull();
     expect(screen.queryByText('Deine Einsätze an diesem Tag')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Baustelle und Tag' })).toBeNull();
+    // D1-A7: der Name ist der Kartentitel, „ändern“ steht in seinem Kopf. GEGENPROBE (gesehen): vorher im Körper.
+    expect(screen.getByRole('heading', { name: 'Familie Huber' }).closest('.karte-kopf')).toContainElement(aendern);
+    expect(within(aendern.closest<HTMLElement>('.karte')!).getAllByText('Familie Huber')).toHaveLength(1);
     await nutzer.click(aendern);
     expect(screen.getByRole('combobox', { name: 'Baustelle' })).toBeInTheDocument();
     expect(screen.getByText('Deine Einsätze an diesem Tag')).toBeInTheDocument();
@@ -2400,7 +2440,7 @@ describe('Zweiter Schein am selben Tag (P5)', () => {
     const nutzer = userEvent.setup();
     zeichne();
     const liste = await screen.findByRole('region', { name: 'Nicht auf diesem Schein' });
-    expect(liste).toHaveTextContent(/07:00–12:00 · steht schon auf einem unterschriebenen Schein dieses Tages/);
+    expect(liste).toHaveTextContent(/07:00–12:00 steht schon auf einem unterschriebenen Schein dieses Tages/);
     await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
     await waitFor(() => expect(createWorkSheet).toHaveBeenCalled());
     expect(createWorkSheet.mock.calls[0][1].zeiten).toEqual([nachmittag]);
@@ -2424,7 +2464,7 @@ describe('Zweiter Schein am selben Tag (P5)', () => {
     zeichne();
     const kreuze = await screen.findAllByRole('button', { name: 'Zeile Max Mustermann entfernen' });
     await nutzer.click(kreuze[0]);
-    expect(await screen.findByText(/07:00–12:00 · hier weggenommen/)).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Nicht auf diesem Schein' })).toHaveTextContent(/07:00–12:00 hier weggenommen/);
     await nutzer.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }));
     await waitFor(() => expect(createWorkSheet).toHaveBeenCalled());
     expect(createWorkSheet.mock.calls[0][1].zeiten).toEqual([nachmittag]);
@@ -2440,7 +2480,7 @@ describe('Zweiter Schein am selben Tag (P5)', () => {
     callScheinVorbereiten.mockResolvedValue({ zeiten: [vormittag, nachmittag, spaeter], gebuchtAm: [500, 600, 2000], aufSchein: [] });
     const nutzer = userEvent.setup();
     zeichne('/worksheet?entwurf=e1');
-    expect(await screen.findByText(/07:00–12:00 · hier weggenommen/)).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Nicht auf diesem Schein' })).toHaveTextContent(/07:00–12:00 hier weggenommen/);
     await nutzer.click(screen.getByRole('button', { name: 'Entwurf aktualisieren' }));
     await waitFor(() => expect(updateWorkSheetDraft).toHaveBeenCalled());
     expect(updateWorkSheetDraft.mock.calls[0][1].zeiten).toEqual([nachmittag, spaeter]);

@@ -22,7 +22,7 @@ import { vorgemerkteNachrichten, NACHRICHT_TABELLE } from '@/lib/db/pg/nachricht
 import { AUFRUFE_OHNE_EMPFANG, EIMER_OHNE_EMPFANG } from '@/lib/sync/supabaseSender';
 import type { Vormerkung } from '@/lib/sync/ausgangsfach';
 import {
-  dateiPruefen, erwaehnteIn, exportDateiname, groesseText, istBild, kuerzel, sendetMitTaste, tagText, tagVon, uhrText, zeitText,
+  dateiPruefen, erwaehnteIn, exportDateiname, groesseText, istBild, kuerzel, sendetMitTaste, tagText, tagVon, titelTeile, uhrText, zeitKurz, zeitText,
 } from '@/features/nachrichten/text';
 import { meldungenZeile, nachrichtenZeile, ungeleseneNachrichten } from '@/features/dashboard/start/regeln';
 
@@ -110,6 +110,22 @@ describe('Texte im Gespräch', () => {
     expect(zeitText('2026-10-01T06:15:00Z', jetzt)).toBe('01.10.2026 08:15');
   });
 
+  // D1-I14/T21. GEGENPROBE (gesehen): vorher stand in der Zeile `zeitText` — „01.10.2026 08:15“.
+  it('kurz im Postfach: Uhrzeit heute, „gestern“, der Wochentag in dieser Woche, sonst der Tag', () => {
+    expect(zeitKurz('2026-11-08T08:41:00Z', jetzt)).toBe('09:41');
+    expect(zeitKurz('2026-11-07T17:02:00Z', jetzt)).toBe('gestern');
+    expect(zeitKurz('2026-11-04T06:15:00Z', jetzt)).toBe('Mi');
+    // Vor genau einer Woche stünde derselbe Wochentag wie heute da — dort beginnt das Datum.
+    expect(zeitKurz('2026-11-01T06:15:00Z', jetzt)).toBe('01.11.');
+    expect(zeitKurz('2025-12-24T06:15:00Z', jetzt)).toBe('24.12.2025');
+  });
+
+  it('trennt die Nummer vom Namen — nur bei Baustellen', () => {
+    expect(titelTeile({ art: 'baustelle', titel: 'B-1 · Badsanierung · Huber' })).toEqual({ nummer: 'B-1', name: 'Badsanierung · Huber' });
+    expect(titelTeile({ art: 'baustelle', titel: 'B-1' })).toEqual({ nummer: null, name: 'B-1' });
+    expect(titelTeile({ art: 'runde', titel: 'Büro · Lager' })).toEqual({ nummer: null, name: 'Büro · Lager' });
+  });
+
   it('Größe, Bild, Dateiprüfung', () => {
     expect(groesseText(830 * 1024)).toBe('830 KB');
     expect(groesseText(2.4 * 1024 * 1024)).toBe('2,4 MB');
@@ -145,8 +161,8 @@ describe('Trenner, Uhrzeit und Kürzel im Verlauf', () => {
   it('rechnet in Wiener Zeit: 23:30 UTC am 7. ist in Wien schon der 8.', () => {
     expect(tagVon('2026-11-07T23:30:00Z')).toBe('2026-11-08');
     expect(tagText('2026-11-07T12:00:00Z', jetzt)).toBe('Gestern');
-    expect(tagText('2026-11-05T12:00:00Z', jetzt)).toBe('Donnerstag, 5. November');
-    expect(tagText('2025-12-24T12:00:00Z', jetzt)).toBe('Mittwoch, 24. Dezember 2025');
+    expect(tagText('2026-11-05T12:00:00Z', jetzt)).toBe('Donnerstag, 05.11.');
+    expect(tagText('2025-12-24T12:00:00Z', jetzt)).toBe('Mittwoch, 24.12.2025');
   });
 
   it('die Uhrzeit an der Nachricht in Wiener Zeit', () => {
