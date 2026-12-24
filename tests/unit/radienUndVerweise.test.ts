@@ -8,7 +8,7 @@ import { quelldateien, ohneKommentare } from './quelltext';
   benannte kleine Werte: `--radius-zeichen` (4 px) und `--radius-strich`
   (2 px, Tagesstriche der Mitarbeiterübersicht).
 
-  Gegenprobe: am Stand davor meldet die Prüfung 29 Regeln in fünf Dateien und
+  Gegenprobe: am Stand davor meldet die Prüfung 33 Regeln in vier Dateien und
   zwei Klassen in `MonthCalendar.tsx`.
 */
 const STILE = ['src/index.css', ...readdirSync('src/styles').filter((d) => d.endsWith('.css')).map((d) => `src/styles/${d}`)];
