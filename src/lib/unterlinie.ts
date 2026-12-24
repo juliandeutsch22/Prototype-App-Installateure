@@ -3,7 +3,8 @@ import { DAUER, EASE, kannBewegen } from './bewegung';
 /**
  * DIE UNTERLINIE GLEITET ZUM GEWÄHLTEN REITER (Plan 15.11.2026, B5).
  *
- * Reiter, Ansichten und Filter tragen ihre Markierung als Kante unten. Beim
+ * Reiter tragen ihre Markierung als Kante unten, Ansichten und Filter
+ * (`.segment`, seit V11) als Fläche — die gleitet auf demselben Weg. Beim
  * Wechsel sprang sie: links aus, rechts an — dass beide Ansichten
  * zusammengehören, sagte nichts. Jetzt fährt ein Strich von der alten zur
  * neuen Stelle, und erst dort übernimmt die Kante des Reiters wieder.
@@ -49,17 +50,28 @@ function kennung(leiste: HTMLElement): string {
   return [...leiste.children].filter((k) => !k.hasAttribute('data-unterlinie')).map((k) => k.textContent?.trim() ?? '').join('|');
 }
 
+/** Luft zwischen dem Rahmen des Segments und der Fläche der Auswahl (`.segment-an::before`). */
+const SEGMENT_LUFT = 3;
+
 function gleiten(leiste: HTMLElement, von: HTMLElement | DOMRect, zu: HTMLElement): void {
   const s = getComputedStyle(zu);
+  const flaeche = leiste.classList.contains('segment');
   const dicke = parseFloat(s.borderBottomWidth) || 0;
-  if (!dicke) return;
+  if (!dicke && !flaeche) return;
   const a = lageIn(von instanceof HTMLElement ? von.getBoundingClientRect() : von, leiste);
   const b = lageIn(zu.getBoundingClientRect(), leiste);
   if (!b.breite || !a.breite) return;
   const strich = document.createElement('span');
   strich.setAttribute('data-unterlinie', '');
   strich.setAttribute('aria-hidden', 'true');
-  Object.assign(strich.style, {
+  if (flaeche) {
+    const hoehe = zu.getBoundingClientRect().height;
+    strich.className = 'segment-gleiter';
+    Object.assign(strich.style, {
+      left: `${b.links + SEGMENT_LUFT}px`, top: `${b.unten - hoehe + SEGMENT_LUFT}px`,
+      width: `${b.breite - 2 * SEGMENT_LUFT}px`, height: `${hoehe - 2 * SEGMENT_LUFT}px`,
+    });
+  } else Object.assign(strich.style, {
     position: 'absolute', left: `${b.links}px`, top: `${b.unten - dicke}px`, width: `${b.breite}px`, height: `${dicke}px`,
     background: s.borderBottomColor, pointerEvents: 'none', transformOrigin: 'left', zIndex: '1',
   });

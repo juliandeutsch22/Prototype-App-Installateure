@@ -96,13 +96,10 @@
   .plankopf-titel > h1 { min-width: 0; overflow-wrap: anywhere; }
   /* Die kleine Skizze neben dem Titel: nur am Handy, wo das Schriftfeld ohne Endfeld bricht. */
   /*
-    DAS SCHRIFTFELD IN GANZEN ZELLEN (E33). Jedes Feld ist zehn Zellen breit
-    (am Tablet sechs, am Handy sieben), jede Zeile darin eine Zelle hoch;
-    so liegt jede Feldlinie auf einer Rasterlinie. Die Linien über und
-    zwischen den Feldern sind gezeichnet (`::before`), damit sie die Höhe
-    nicht um einen Pixel verlängern; die Kontur unten liegt außen an der
-    Kante, also auf der Linie darunter. Dort hängt das Lineal, ohne Platz zu
-    nehmen.
+    DAS SCHRIFTFELD IN GLEICHEN FELDERN (V11). Jede Zeile ist eine Zelle
+    hoch (E33); die Felder teilen sich die Breite zu gleichen Teilen. Mit
+    fester Breite blieb am Schreibtisch rechts ein leeres Stück, und am
+    Tablet stand das vierte Feld allein in einer zweiten Reihe.
   */
   /* Rechts schließt eine Linie das Feld (E76): oben und unten liefen die Linien bis zur Kante und endeten dort im Raster. */
   /*
@@ -113,7 +110,7 @@
   */
   .schriftfeld { position: relative; display: flex; margin-top: 1.5rem; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: none; }
   .schriftfeld .lage-zeile { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 0 -1px; padding: 0; }
-  .schriftfeld .lage-punkt { position: relative; flex: 0 0 240px; min-width: 0; border-left: 1px solid var(--border); }
+  .schriftfeld .lage-punkt { position: relative; flex: 1 1 0; min-width: 0; border-left: 1px solid var(--border); }
   .schriftfeld .lage-punkt::before, .schriftfeld-skizze::before { content: none; }
   /*
     DIE OBERE LINIE GEHT DURCH (Auftrag 02.11.2026). Die Felder haben feste
@@ -159,18 +156,16 @@
   .plankopf .lineal { display: none; }
   .lineal { height: 6px; margin-bottom: -6px; background-image: linear-gradient(90deg, var(--border-strong) 1px, transparent 1px), linear-gradient(90deg, var(--border-strong) 1px, transparent 1px); background-size: 24px 6px, 6px 3px; background-repeat: repeat-x, repeat-x; background-position: 0 0, 0 0; }
   /*
-    AM TABLET SIEBEN ZELLEN JE FELD wie am Handy, mit 12 px Polster, die
-    Skizze vier (Auftrag 02.11.2026). Mit sechs Zellen und 24 px Polster
-    blieben 96 px für den Text: „November 2026“ und „€ 1 234,56“ liefen über
-    die Feldlinie, „Tage ohne Buchung“ wurde abgeschnitten. Drei Felder und
-    die Skizze passen in eine Reihe; ein viertes bricht um wie am Handy.
+    AM TABLET HÖCHSTENS DREI FELDER JE REIHE, mit 12 px Polster: „November
+    2026“ und „€ 1 234,56“ liefen sonst über die Feldlinie. Vier stehen zwei
+    und zwei, fünf und sechs in Dreierreihen; die zweite Reihe trennt eine Linie.
   */
   @media (min-width: 760px) and (max-width: 1199px) {
-    .schriftfeld .lage-punkt { flex-basis: 168px; }
+    .schriftfeld .lage-punkt { flex-basis: 33%; box-shadow: 0 -1px 0 var(--border); }
+    .schriftfeld .lage-zeile[data-felder='4'] > .lage-punkt { flex-basis: 50%; }
     .schriftfeld .lage-eintrag { padding: 0.75rem; }
     /* Die Dachzeile in 12 px (E97, vorher 10,5) braucht hier weniger Sperrung: mit 0,1 em fehlten „Bezahlt im November“ 11 px. */
     .schriftfeld .lage-name { letter-spacing: 0.04em; }
-    .schriftfeld-skizze { flex-basis: 96px; }
   }
   /*
     AM HANDY EINE RUHIGE LISTE STATT DES SCHRIFTFELDS (D1, E86; Auftrag

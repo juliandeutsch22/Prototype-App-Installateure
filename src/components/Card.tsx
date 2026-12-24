@@ -78,7 +78,10 @@ export default function Card({
   /* Auf einer Seite wandert die Erklärung in „Hilfe zu dieser Seite“ (Regel 11). */
   const inSeitenhilfe = useSeitenHilfe(title ?? '', title ? hint : undefined);
   /* Die Hilfe kennt die Karte ohne Zahl — die gehört zum Stand, nicht zur Erklärung. */
-  const kopfText = gliedert ? (anzahl != null ? `${title} (${anzahl})` : title) : (
+  const kopfText = gliedert ? (
+    // Ein Titel, kein Abschnitt: die Zahl steht ruhig daneben, nie in Klammern (style.md § 4); vorgelesen bleibt der Satz.
+    <>{title}{anzahl != null && <><span className="karte-anzahl" aria-hidden="true">{anzahl}</span><span className="sr-only">{` (${anzahl})`}</span></>}</>
+  ) : (
     /*
       DER ABSCHNITTSKOPF DES PLANS (V11): Achskreis, Titel, Linie bis zum Rand
       — wie im `Abschnitt`. Vorgelesen, gesucht und kopiert wird der Satz von

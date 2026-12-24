@@ -44,15 +44,16 @@ export function KopierenKnopf(props: Eigen) {
 }
 
 /**
- * ETWAS NEUES IN DIESE LISTE (E76, 10.11.2026): der Petrol-Kreis mit Plus im
- * Kopf einer Karte — „Termin anlegen“, „Top anlegen“, „Neues Material“. Vorher
+ * ETWAS NEUES IN DIESE LISTE (E76, 10.11.2026; Kontur seit V11): der Kreis
+ * mit Plus im Kopf einer Karte. Gefüllt ist nur die Hauptaktion der Seite —
+ * auf der Liegenschaft riefen sonst drei Flächen gleich laut. Er steht — „Termin anlegen“, „Top anlegen“, „Neues Material“. Vorher
  * stand dort ein gerahmter Wortknopf, der am Handy unter den Titel rutschte.
  * Der Name kommt als `aria-label` und `title`. Die Hauptaktion einer Seite im
  * Seitenkopf bleibt das Wort (Knopfart D).
  */
 export function NeuKnopf({ label, laeuft = false, disabled, ...rest }: Eigen) {
   return (
-    <IconButton rund label={label} disabled={disabled || laeuft} aria-busy={laeuft || undefined} {...rest}>
+    <IconButton rund="kontur" label={label} disabled={disabled || laeuft} aria-busy={laeuft || undefined} {...rest}>
       <Icon name="plus" size={20} />
     </IconButton>
   );

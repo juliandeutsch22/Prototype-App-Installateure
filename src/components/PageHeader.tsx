@@ -9,6 +9,7 @@ import { mitListenAdresse } from '@/lib/listenAdresse';
 import { useKopfTitel } from './KopfTitel';
 import { aktionSymbol, useEinziehen } from './useEinziehen';
 import Icon from './Icon';
+import { useAmHandy } from '@/lib/breiten';
 
 /*
   DIE SKIZZE JE BEREICH (Planlinie, Seitenplan). Zentral nach der Adresse der
@@ -68,10 +69,11 @@ type Unterzeile =
  *   Stand       die Kennzahlen der Seite als ruhige Zeile (E24)
  *   rechts      „Hilfe zu dieser Seite“, das ⋯ der Seite, die Hauptaktion
  *
- * AM HANDY GEHT DIE HAUPTAKTION IN DEN DAUMENBEREICH: eine feste Leiste über
- * der unteren Navigation (`.daumen`). Oben rechts wäre sie mit einer Hand
- * nicht zu erreichen. Der Inhalt bekommt dafür unten Platz (`.inhalt:has(.daumen)`),
- * damit die Leiste kein Feld verdeckt.
+ * AM HANDY (V11) steht Neues als Plus neben dem Titel und verdeckt nichts;
+ * rollt der Kopf weg, wartet es als Kreis im Daumenbereich (`useEinziehen`).
+ * Eine Aktion, die ihr Wort braucht („Wareneingang“, „Rechnung stellen“),
+ * und jede Aktion einer Akte steht mit ihrem Wort unter dem Titel — so hat
+ * der Name die ganze Breite.
  *
  * DER STAND GEHÖRT ZUM KOPF (E24, 25.10.2026). Als eigener Streifen zwischen
  * zwei Linien stand er zwischen Kopf und Arbeit und machte aus einem Block
@@ -109,10 +111,9 @@ export default function PageHeader({
   /** Ortszeile über dem Titel. */
   ort?: ReactNode;
   /**
-   * Die EINE Hauptaktion der Seite — am Handy kompakt rechts unten im
-   * Daumenbereich (Muster 1 und 2 der Hauptaktion, U1). Ein Knopf, keine
-   * Gruppe: zwei Knöpfe im Daumenbereich wurden am Handy zu zwei halben
-   * Balken (Baustellenakte). Den Nebenweg einer Akte trägt `AktenKopf.zweit`,
+   * Die EINE Hauptaktion der Seite (Muster 1 und 2 der Hauptaktion, U1). Ein
+   * Knopf, keine Gruppe: zwei Knöpfe nebeneinander wurden am Handy zu zwei
+   * halben Balken (Baustellenakte). Den Nebenweg einer Akte trägt `AktenKopf.zweit`,
    * Seltenes das ⋯ (`mehr`). Die Wächter in `bedienregeln.test.ts` prüfen das.
    */
   action?: ReactElement | false | null;
@@ -135,8 +136,7 @@ export default function PageHeader({
    */
   skizze?: SkizzenMotiv | false;
   /**
-   * Ein Weg, der nur ab dem Tablet im Kopf steht und am Handy NICHT in den
-   * Daumenbereich rückt (Start: „Einsatzplanung“ — dort ist die untere Leiste
+   * Ein Weg, der nur ab dem Tablet im Kopf steht (Start: „Einsatzplanung“ — dort ist die untere Leiste
    * schon der Weg).
    */
   nebenAktion?: ReactElement | false | null;
@@ -162,13 +162,15 @@ export default function PageHeader({
   const anmelden = useContext(UnterreiterAnmeldung);
   // Vor dem Zeichnen: sonst stünde die Leiste einen Augenblick doppelt.
   useLayoutEffect(() => anmelden?.(), [anmelden]);
-  // Am Handy zieht sich die schwebende Hauptaktion beim Rollen zum Symbol zusammen (B9).
   const daumen = useRef<HTMLDivElement>(null);
-  const symbol = aktionSymbol(action);
+  const amHandy = useAmHandy();
+  // In einer Akte sagte ein bloßes Plus nicht, was entsteht („Einsatz planen“): dort bleibt das Wort.
+  const symbol = zurueck ? null : aktionSymbol(action);
+  const mitWort = amHandy && !symbol;
   useEinziehen(daumen, !!symbol);
   return (
     <div className="plankopf">
-      <div className="seitenkopf">
+      <div className="seitenkopf" data-akte={zurueck ? '' : undefined}>
         {zurueck ? (
           <p className="seitenkopf-ort"><Link to={mitListenAdresse(zurueck.to)} className="seitenkopf-zurueck">← {zurueck.text}</Link></p>
         ) : ort ? <p className="seitenkopf-ort">{ort}</p> : imRouter ? <OrtAusDemMenue /> : null}
@@ -193,8 +195,8 @@ export default function PageHeader({
             <SeitenHilfeKnopf seite={title} einleitung={hilfe} beschreibung={beschreibung} />
             {mehr}
             {nebenAktion}
-            {action && (
-              <div ref={daumen} className="daumen">
+            {action && !mitWort && (
+              <div ref={daumen} className="daumen" data-symbol={symbol ?? undefined} data-ruhig={symbol && istRuhig(action) ? '' : undefined}>
                 {action}
                 {symbol && <span className="daumen-symbol" aria-hidden="true"><Icon name={symbol} size={22} /></span>}
               </div>
@@ -204,6 +206,7 @@ export default function PageHeader({
         {auskunft && <div className="seitenkopf-meta">{auskunft}</div>}
         {/* Ein Satz, der die Seite nur beschreibt, steht in ihrer Hilfe (D1, E86; seit V11 auf jeder Breite). */}
         {subtitle && !beschreibung && <div className="seitenkopf-meta">{subtitle}</div>}
+        {action && mitWort && <div className="seitenkopf-aktion">{action}</div>}
       </div>
       {/*
         Die Reiter des Bereichs, gleich unter dem Titel: sie sagen, welche Seite
@@ -224,6 +227,9 @@ export default function PageHeader({
     </div>
   );
 }
+
+/** Ein Zweitknopf als Hauptaktion („Antrag stellen“, solange Anträge warten): sein Plus steht dunkel auf hell. */
+const istRuhig = (aktion: ReactElement) => (aktion.props as { variant?: string }).variant === 'secondary';
 
 /*
   Die Skizze im Endfeld des Schriftfelds, ab dem Tablet. Am Handy keine:

@@ -403,7 +403,7 @@ export const fahrzeugBestand = alsLeer([
 ]);
 
 /* Zahlen, die vorher fest in den Attrappen standen — im leeren Bestand null. */
-export const offenePosten = LEER ? { urlaub: 0, anforderungen: 0, mahnungen: 0, nachrichten: 0 } : { urlaub: 1, anforderungen: 2, mahnungen: 1 };
+export const offenePosten = LEER ? { urlaub: 0, anforderungen: 0, mahnungen: 0, nachrichten: 0, eingaenge: 0 } : { urlaub: 3, anforderungen: 2, mahnungen: 2, nachrichten: 2, eingaenge: 2 };
 export const unverrechnet = alsLeer([{ projectNumber: 'B-2026-0147', kunde: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118', minuten: 1622, aeltester: '2026-09-15', juengster: '2026-11-12' }]);
 
 /* Papierkorb mit Inhalt (`?fall=papierkorb`, M01d): je ein verworfener Schein und ein verworfenes Angebot. */

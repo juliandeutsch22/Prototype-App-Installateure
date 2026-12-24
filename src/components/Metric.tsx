@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Wert } from './Wert';
 import RollZahl from './RollZahl';
@@ -78,7 +78,8 @@ function istNullWert(value: ReactNode): boolean {
 
 export function MetricRow({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <ul className="lage-zeile" aria-label={label}>
+    // Die Zahl der Felder bestimmt am Tablet die Ordnung: vier als zwei mal zwei, nie drei und eins.
+    <ul className="lage-zeile" aria-label={label} data-felder={Children.toArray(children).length}>
       {children}
     </ul>
   );

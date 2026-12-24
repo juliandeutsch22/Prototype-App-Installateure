@@ -1,8 +1,8 @@
 /**
  * Die offenen Posten für die Abzeichen im Menü.
  *
- * VIER ZAHLEN AUS EINER ABFRAGE, und das ist der Punkt: je Seitenwechsel vier
- * einzelne Abfragen zu stellen wäre dieselbe Auskunft zum vierfachen Preis.
+ * FÜNF ZAHLEN AUS EINER ABFRAGE, und das ist der Punkt: je Seitenwechsel fünf
+ * einzelne Abfragen zu stellen wäre dieselbe Auskunft zum fünffachen Preis.
  *
  * Der Rückgabewert kennt `undefined` — „nicht bekannt". Scheitert die Abfrage,
  * zeigt das Menü KEIN Abzeichen statt einer Null: eine Null behauptet, es

@@ -1,55 +1,32 @@
 import { Children, isValidElement, useEffect, type ReactNode, type RefObject } from 'react';
 
 /**
- * DIE SCHWEBENDE HAUPTAKTION ZIEHT SICH BEIM ROLLEN ZUSAMMEN (Plan 15.11.2026, B9).
+ * DIE HAUPTAKTION WARTET BEIM ROLLEN IM DAUMENBEREICH (B9; V11, 24.12.2026).
  *
- * Am Handy schwebt die Hauptaktion rechts unten über dem Inhalt (`.daumen`).
- * Beim Lesen einer langen Liste deckte „Neue Rechnung“ mit 146 × 48 px die
- * Zeilen darunter ab. Rollt man nach unten, zieht sie sich zum runden
- * Symbol zusammen (48 px); rollt man zurück, geht sie wieder auf. Sie
- * bleibt die ganze Zeit dieselbe Schaltfläche mit demselben Namen — nur die
- * sichtbare Fläche ändert sich (`clip-path`, keine Layoutänderung).
+ * Am Handy steht das Neue als Plus oben rechts im Seitenkopf, wie am iPhone
+ * üblich. Vorher schwebte es dort, wo man liest: „Neue Baustelle“ lag mit
+ * 146 × 48 px über Adresse, Telefon und Betrag, kaum dass die Seite offen
+ * war. Rollt der Seitenkopf aus dem Bild, kommt derselbe Knopf als 48-px-
+ * Kreis unten rechts wieder — erreichbar mit dem Daumen, ohne zurückzurollen.
  *
- * Nur dort, wo sie wirklich schwebt (`position: fixed`, Handy) und wo es
- * ein Symbol gibt, das für sie stehen kann (`einziehbar`). Steht sie im
- * Seitenkopf (Tablet, Schreibtisch, oder am Handy neben Timer und Korb),
- * bleibt alles, wie es war.
+ * Es bleibt die ganze Zeit eine Schaltfläche mit einem Namen; nur ihre Lage
+ * wechselt (`data-eingezogen`, Stil in `lot-bewegung.css`). Der Platz im
+ * Kopf bleibt dabei stehen, sonst spränge die Seite unter dem Finger.
  */
 export function useEinziehen(ref: RefObject<HTMLElement>, einziehbar: boolean): void {
   useEffect(() => {
     const el = ref.current;
-    if (!el || !einziehbar || typeof window === 'undefined') return;
-    let letzte = window.scrollY;
-    let bild = 0;
-    const pruefen = () => {
-      bild = 0;
-      const y = window.scrollY;
-      if (getComputedStyle(el).position !== 'fixed' || y < 64) {
-        el.removeAttribute('data-eingezogen');
-        letzte = y;
-        return;
-      }
-      /*
-        Erst ab einer kleinen Strecke: ein Zittern des Fingers ist keine
-        Richtung. Zum Aufgehen braucht es etwas mehr (E95): am Ende eines
-        Schwungs federt iOS ein paar Pixel zurück — das öffnete den Knopf,
-        kaum dass er zu war.
-      */
-      if (y > letzte + 8) {
-        // Wie viel links abfällt, damit rechts der 48-px-Kreis bleibt (ohne calc() im Stil, Linie 0.2).
-        const knopf = el.querySelector<HTMLElement>(':scope > :not(.daumen-symbol)');
-        if (knopf) el.style.setProperty('--daumen-einzug', `${Math.max(0, knopf.offsetWidth - 48)}px`);
-        el.setAttribute('data-eingezogen', '');
-      }
-      else if (y < letzte - 16) el.removeAttribute('data-eingezogen');
-      else return;
-      letzte = y;
-    };
-    const rollen = () => { if (!bild) bild = requestAnimationFrame(pruefen); };
-    window.addEventListener('scroll', rollen, { passive: true });
+    if (!el || !einziehbar || typeof IntersectionObserver === 'undefined') return;
+    const kopf = document.querySelector('.kopfzeile');
+    const oben = kopf ? Math.round(kopf.getBoundingClientRect().height) : 0;
+    const beobachter = new IntersectionObserver((staende) => {
+      // Der letzte Stand zählt: der Browser liefert gesammelt, ältester zuerst (wie `useKopfTitel`).
+      const e = staende[staende.length - 1];
+      el.toggleAttribute('data-eingezogen', !e.isIntersecting && e.boundingClientRect.top < oben);
+    }, { rootMargin: `-${oben}px 0px 0px 0px` });
+    beobachter.observe(el);
     return () => {
-      window.removeEventListener('scroll', rollen);
-      if (bild) cancelAnimationFrame(bild);
+      beobachter.disconnect();
       el.removeAttribute('data-eingezogen');
     };
   }, [ref, einziehbar]);
@@ -69,8 +46,8 @@ function textVon(knoten: ReactNode): string {
  * Neuer Kunde), seit E95 auch „… planen“, „… anlegen“, „… erfassen“ und
  * „Antrag stellen“ („Einsatz planen“ zog sich in der Einsatzplanung nicht
  * zusammen). Andere Aktionen („Wareneingang“, „Abweichungen buchen“,
- * „Bearbeiten“) haben kein Zeichen, das sie ohne Wort trüge — sie ziehen
- * sich nicht zusammen.
+ * „Bearbeiten“) haben kein Zeichen, das sie ohne Wort trüge — sie stehen am
+ * Handy mit ihrem Wort unter dem Titel.
  */
 export function aktionSymbol(aktion: ReactNode): 'plus' | null {
   const text = textVon(aktion).trim();

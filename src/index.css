@@ -208,8 +208,6 @@
   --raster-neben: #f3f6f6;
   --raster-haupt: #e6edee;
   --shadow-insel: 0 4px 12px -4px #0f455224;
-  /* Schatten der schwebenden Hauptaktion als Filter (B9): er folgt der sichtbaren Form beim Zusammenziehen. */
-  --schatten-daumen: #0f455233;
 }
 
 /*
@@ -287,7 +285,6 @@
     --raster-neben: #0f2226;
     --raster-haupt: #152c31;
     --shadow-insel: 0 4px 12px -4px #00000080;
-    --schatten-daumen: #00000080;
   }
 }
 
@@ -1458,17 +1455,20 @@ textarea {
   .schritt-jetzt i { height: 3px; margin-top: 0.5625rem; background: var(--accent-deep); }
   .schritt-jetzt i::after { content: ''; position: absolute; left: 0; top: -0.75rem; width: 9px; height: 14px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   .schritt-jetzt { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
-  /* Ansichten und Filter tragen dieselbe ruhige Unterstreichung wie die Register. */
-  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75rem; border-bottom: 1px solid var(--border); background: transparent; }
-  /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */
-  .segment > * { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.375rem; text-align: center; hyphens: auto; font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); border-bottom: 2px solid transparent; }
   /*
-    V10 (13.11.2026): ab dem Tablet kompakte Texttabs in ihrer Breite, links
-    beginnend, mit präziser Unterlinie — keine über die Zeile gestreckten
-    Segmente. Am Handy teilen sie sich die Breite weiter (Daumen, kein Rollen).
+    ANSICHTEN UND FILTER ALS SEGMENT (V11). Mit derselben Unterlinie wie die
+    Reiter eines Bereichs standen zwei gleiche Reihen untereinander, und man
+    sah nicht, welche die Seite wechselt und welche nur die Liste filtert.
+    Jetzt ein Rahmen, die Auswahl als ruhige Fläche darin — wie am iPhone. Der
+    Rahmen ist eine Kontur nach innen: Höhe und Tastfläche bleiben 44 px.
   */
-  @media (min-width: 760px) { .segment { grid-auto-columns: max-content; justify-content: start; gap: 1.5rem; } .segment > * { padding: 0 0.25rem; } }
-  .segment > .segment-an { color: var(--ink-deep); border-bottom-color: var(--petrol); font-weight: var(--gewicht-titel); }
+  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: var(--radius); outline: 1px solid var(--border-strong); outline-offset: -1px; background: var(--surface); }
+  /* Auch ein kurzes Wort („Alle“) hat 44 px Tastfläche in der Breite (E72, R3). */
+  .segment > button { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.625rem; text-align: center; hyphens: auto; font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); }
+  /* Ab dem Tablet in der Breite der Wörter, links beginnend; am Handy teilen sie sich die Breite (Daumen, kein Rollen). */
+  @media (min-width: 760px) { .segment { grid-auto-columns: max-content; width: fit-content; max-width: 100%; } .segment > button { padding: 0 1rem; } }
+  .segment > .segment-an { color: var(--ink-deep); font-weight: var(--gewicht-titel); }
+  .segment > .segment-an::before, .segment > .segment-gleiter { content: ''; position: absolute; inset: 0.1875rem; z-index: -1; border-radius: var(--radius-sm); background: var(--auswahl); }
 
   /*
     EIN ROLLBEHÄLTER IST BEZUGSRAHMEN. Eine `sr-only`-Beschriftung im Kopf

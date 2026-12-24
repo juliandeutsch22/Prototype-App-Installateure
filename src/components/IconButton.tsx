@@ -11,8 +11,11 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * schlicht: ohne Rahmen, für Handlungen an einer Sache, die jeder kennt.
    * Den gerahmten Symbolknopf (E72, R8) gibt es nicht mehr — gerahmt wird nur
    * noch eine Gruppe, die mit einem Feld eine Einheit bildet (`MengenWahl`).
+   *
+   * `kontur` (V11): derselbe Kreis ohne Füllung, für alles neben der
+   * Hauptaktion — gefüllt ist höchstens ein Knopf je Ansicht.
    */
-  rund?: boolean;
+  rund?: boolean | 'kontur';
 }
 
 /**
@@ -32,7 +35,7 @@ export default function IconButton({
     default: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
     danger: 'text-ink-muted hover:bg-danger-bg hover:text-danger',
   };
-  const gestalt = rund ? 'symbol-rund' : tones[tone];
+  const gestalt = rund ? `symbol-rund${rund === 'kontur' ? ' symbol-kontur' : ''}` : tones[tone];
   // `data-icon` ist das Kennzeichen fuer ListRow: Symbolknoepfe bekommen dort
   // NICHT die kompakte Textbehandlung, sonst schruempfte das Symbol mit.
   return (

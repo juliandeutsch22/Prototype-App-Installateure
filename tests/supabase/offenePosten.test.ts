@@ -33,6 +33,7 @@ async function posten(k: Konto, heute = HEUTE) {
     urlaub: Number(z.urlaub),
     anforderungen: Number(z.anforderungen),
     mahnungen: Number(z.mahnungen),
+    eingaenge: Number(z.eingaenge),
   };
 }
 
@@ -50,6 +51,17 @@ async function anforderung(betrieb: string, uid: string, status = 'Offen') {
     quantity: 3, status, transaction_type: 'order', user_id: uid,
   });
   if (error) throw new Error(error.message);
+}
+
+/** Ein Eingang (V11): offen, oder schon beantwortet — dann zählt er nicht mehr. */
+async function eingang(betrieb: string, beantwortet = false) {
+  const { data, error } = await admin.from('auftragseingaenge')
+    .insert({ company_id: betrieb, anliegen: 'Heizkörper bleibt kalt', quelle: 'telefon' }).select('id').single();
+  if (error) throw new Error(error.message);
+  if (beantwortet) {
+    const { error: f } = await admin.from('auftragseingaenge').update({ stand: 'abgelehnt', abgelehnt_grund: 'kein Termin', abgelehnt_am: new Date().toISOString() }).eq('id', data.id);
+    if (f) throw new Error(f.message);
+  }
 }
 
 let nummer = 0;
@@ -88,22 +100,27 @@ beforeAll(async () => {
   // Nicht fällig: das Zahlungsziel läuft noch.
   await rechnung(BETRIEB, { payment_status: 'Offen', due_date: '2026-12-01' });
 
+  await eingang(BETRIEB);
+  await eingang(BETRIEB);
+  await eingang(BETRIEB, true);
+
   // Der fremde Betrieb hat von allem etwas — nichts davon darf hier zählen.
   await antrag(FREMD, fremdChef.uid);
   await anforderung(FREMD, fremdChef.uid);
   await rechnung(FREMD);
+  await eingang(FREMD);
 }, 180_000);
 
 describe('Was die Geschäftsführung sieht', () => {
-  it('zählt alle drei Arten — und nur die offenen', async () => {
-    expect(await posten(chef)).toEqual({ urlaub: 2, anforderungen: 1, mahnungen: 1 });
+  it('zählt alle Arten — und nur die offenen', async () => {
+    expect(await posten(chef)).toEqual({ urlaub: 2, anforderungen: 1, mahnungen: 1, eingaenge: 2 });
   });
 
   it('und nichts aus einem fremden Betrieb', async () => {
     // Der fremde Betrieb hat je einen offenen Posten jeder Art. Stünde hier
     // eine höhere Zahl, wäre die Mandantentrennung gebrochen — und zwar an
     // einer Stelle, an der niemand sie vermutet.
-    expect(await posten(fremdChef)).toEqual({ urlaub: 1, anforderungen: 1, mahnungen: 1 });
+    expect(await posten(fremdChef)).toEqual({ urlaub: 1, anforderungen: 1, mahnungen: 1, eingaenge: 1 });
   });
 });
 
@@ -115,17 +132,17 @@ describe('Wer welche Zahl gar nicht erst bekommt', () => {
       dich"; seine Anträge liegen bei jemand anderem. Zählte der Zeilenschutz
       allein, stünde hier eine 2 — er DARF seine eigenen ja lesen.
     */
-    expect(await posten(anton)).toEqual({ urlaub: 0, anforderungen: 0, mahnungen: 0 });
+    expect(await posten(anton)).toEqual({ urlaub: 0, anforderungen: 0, mahnungen: 0, eingaenge: 0 });
   });
 
   it('die Buchhaltung zählt Mahnungen und Urlaub, aber keine Anforderungen', async () => {
-    expect(await posten(buch)).toEqual({ urlaub: 2, anforderungen: 0, mahnungen: 1 });
+    expect(await posten(buch)).toEqual({ urlaub: 2, anforderungen: 0, mahnungen: 1, eingaenge: 2 });
   });
 
   it('die Verwaltung zählt Anforderungen, aber keine Mahnungen', async () => {
     // Rechnungen darf sie nicht einmal lesen; eine Zahl darüber wäre eine
     // Auskunft über Geld, die ihr nicht zusteht.
-    expect(await posten(verw)).toEqual({ urlaub: 0, anforderungen: 1, mahnungen: 0 });
+    expect(await posten(verw)).toEqual({ urlaub: 0, anforderungen: 1, mahnungen: 0, eingaenge: 2 });
   });
 });
 

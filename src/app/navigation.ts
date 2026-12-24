@@ -199,7 +199,7 @@ export const NAV: NavItem[] = [
     darf auf der Seite nur die Führung (wie „Neue Baustelle“). Teil der
     Baustellen, einzeln abschaltbar.
   */
-  { path: '/eingaenge', label: 'Auftragseingang', short: 'Eingang', reiter: 'Eingang', icon: 'eingang', roles: ['Verwaltung', 'Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'baustellen.auftragseingang' },
+  { path: '/eingaenge', label: 'Auftragseingang', short: 'Eingang', reiter: 'Eingang', icon: 'eingang', roles: ['Verwaltung', 'Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'baustellen.auftragseingang', hinweis: 'eingaenge' },
   { path: '/assignments', label: 'Einsatzplanung', short: 'Planung', icon: 'calendar', roles: LEAD, group: 'Planung', modul: 'einsatzplanung' },
   // Wer angelegt wird und welche Rolle er bekommt, ist Eigentümersache und
   // nicht Sache der Bauleitung: mit dieser Ansicht vergibt man Rechte.
@@ -650,6 +650,8 @@ export function hinweisWort(art: keyof OffenePosten, anzahl: number): string {
       return eins ? 'fällige Mahnung' : 'fällige Mahnungen';
     case 'nachrichten':
       return eins ? 'ungelesene Nachricht' : 'ungelesene Nachrichten';
+    case 'eingaenge':
+      return eins ? 'offener Eingang' : 'offene Eingänge';
   }
 }
 

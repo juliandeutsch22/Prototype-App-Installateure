@@ -40,7 +40,7 @@ export function KalenderKopf({ titel, klein, zurueck, vor, onBlaettern, heute, o
         <Icon name="weiter" size={22} />
       </IconButton>
       {onHeute && (
-        <IconButton rund className="planung-heute" label={heute ?? 'Zurück zu heute'} onClick={onHeute}>
+        <IconButton rund="kontur" className="planung-heute" label={heute ?? 'Zurück zu heute'} onClick={onHeute}>
           <Icon name="heute" size={20} />
         </IconButton>
       )}
