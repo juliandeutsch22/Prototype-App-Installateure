@@ -2479,6 +2479,13 @@ export interface Invoice {
   mahnfrist?: string;
   /** Die auf der letzten Mahnung ausgewiesenen Spesen, in Euro. */
   mahnspesen?: number;
+  /**
+   * Der Betrieb fordert die offenen Mahnkosten nicht mehr (Paket 24, G-8) —
+   * ein Vermerk mit Grund, kein Zahlungseingang. Gilt für die Mahnungen bis
+   * dahin; eine neue fordert wieder.
+   */
+  mahnkostenVerzichtAm?: number | null;
+  mahnkostenVerzichtGrund?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -2574,6 +2581,15 @@ export interface Mahnung {
   gemahntVon?: string | null;
   gemahntVonName?: string | null;
   angelegtAm?: number;
+  /**
+   * Zurückgenommen (Paket 24, G-7) — das Schreiben bleibt, zählt aber in
+   * keiner Rechnung mehr. Setzt nur `mahnung_zuruecknehmen`. Wer aus
+   * Mahnungen rechnet, nimmt `gueltigeMahnungen`.
+   */
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
 }
 
 /** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */

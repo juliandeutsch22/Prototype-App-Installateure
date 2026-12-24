@@ -67,3 +67,52 @@ Rechnungen dasselbe, Lesen schreibt nichts, die ältere Fassung darf schreiben. 
 **Grenze.** Die Datenausleitung des ganzen Betriebs gibt die gespeicherten Zeilen, also auch den
 gespeicherten Stand: sie ist die Kopie der Daten, nicht ihre Auswertung (fachlich; Fälligkeit und Zahlungen
 stehen daneben).
+
+## G-7 — eine Mahnung zurücknehmen
+
+**Gebaut.** `mahnung_zuruecknehmen` (`20261227020000_mahnung_zuruecknehmen.sql`) nimmt die jüngste gültige
+Mahnung mit Pflichtgrund zurück und stellt die Rechnung auf den Stand davor. Die Zeile bleibt (Tag, Grund,
+Person; Verlauf, Datenauskunft, Löschen einer Person). Oberfläche: „Zurücknehmen …“ im Fenster der Rechnung,
+Kennzeichen am Schreiben und im Belegarchiv. Wer mahnen darf, darf zurücknehmen; der Support nicht.
+
+**Alte Stufen ohne Zeile in `mahnungen`.** Reihenfolge: vorige gültige Zeile; sonst `stand_vorher`, das jedes
+Mahnen ab jetzt festhält; sonst eine Stufe tiefer mit leerem Tag, leerer Frist und leeren Spesen. Eine
+Stufe ganz ohne Schreiben lässt sich nicht zurücknehmen — es gibt nichts, woran der Vermerk stünde.
+
+**Wer Mahnungen liest.** Zwei Wächter mit Listen „rechnet“ und „nennt alle“: `tests/unit/mahnungenLesestellen`
+(App: zwei Abfragen, vier Leser) und `tests/supabase/mahnungenLesestellen` (Endstand der Datenbank: fünf
+Funktionen rechnen, zwei nennen alle, zwei tragen nur das Wort, eine Sicht).
+
+**Ältere App-Fassung.** Sie rechnet zurückgenommene Kosten noch mit; die Datenbank weist das Schreiben ab.
+Falsch gefordert wird nichts, nach dem Neuladen geht es.
+
+## G-8 — offene Mahnkosten bleiben sichtbar
+
+**Gebaut.** `mahnkosten_offen()` (`20261227030000_mahnkosten_offen.sql`) nennt bezahlte Rechnungen, deren letzte
+gültige Mahnung mehr fordert, als an Mahnkosten einging. Abschnitt „Rechnung bezahlt, Mahnkosten offen“
+unter „Zu mahnen“, Auswahl „Mahnkosten offen“, Zeile in Liste und Fenster. „Zahlung eintragen“ füllt den Betrag
+vor; „Verzichten …“ ist ein Vermerk mit Grund an der Rechnung, keine Buchung, und lässt sich aufheben.
+
+**Anders als im Papier: gerechnet statt gespeichert.** Eine Spalte `mahnforderung_offen` wäre für den Bestand
+leer gewesen oder hätte ihn umgeschrieben, und sie wäre neben `app.mahnforderung` eine zweite Rechnung
+desselben Betrags. So erscheinen auch die Fälle von früher.
+
+**Bleibt gleich.** Mahnlauf, „Offen“ und „Überfällig“ zählen diese Beträge nicht (eigener Fall in `InvoicesView`).
+
+**Leistungsbudget.** Die Rechnungsansicht lag damit bei 135,8 von 135 KB. Die Grenze bleibt; Storno-Rückfragen
+und die neuen Rückfragen laden beim ersten Öffnen nach — 134,4 KB. Für den Rest des Pakets sind es 0,6 KB.
+
+## Prüfungen zu N-G-6, G-7 und G-8 an der Datenbank
+
+Gelaufen in einem eigenen Probecontainer mit dem Schema der örtlichen Datenbank und den drei Migrationen,
+**nicht** in der gemeinsamen Datenbank (dort lief Paket 23). Ohne Realtime, Speicher und Edge Functions.
+
+| Was | Ergebnis | Gegenprobe |
+|---|---|---|
+| N-G-6: acht Dateien rund um Rechnung, Zahlung, Schein | 84 grün | Funktionen auf das gespeicherte Wort zurück: 2 rot |
+| G-7, G-8: `mahnungZuruecknehmen`, `mahnkostenEinModell`, `mahnungenLesestellen` | 28 grün | ohne den Filter auf zurückgenommene: 4 rot |
+| App: `InvoicesView` | 446 grün | Oberfläche von vorher: 9 der 12 neuen rot; ohne `gueltigeMahnungen`: 3 rot |
+| App: Rechnen, Archiv, Wächter | grün | ohne `gueltigeMahnungen`: 4 rot |
+
+`modulGeld`, `personLoeschen` und `supportEinblickWaechter` sind bewusst nachgezogen: Zahlungsziel in der Zukunft,
+neuer Zähler der Auskunft, neue lesende Funktion (im Einblick dasselbe wie im Betrieb).

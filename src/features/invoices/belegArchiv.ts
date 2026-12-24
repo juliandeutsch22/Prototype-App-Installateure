@@ -5,6 +5,7 @@ import { csvZelle } from '@/lib/csvZelle';
 import { buildInvoiceCsv, invoiceCsvFilename } from './exportDateien';
 import { druckAngaben } from './nachdruck';
 import { mitAussteller, type AusstellerAngaben } from '@/lib/aussteller';
+import { gueltigeMahnungen } from './mahnung';
 import { stornoDateiname } from './stornoPdf';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ZipSchreiber } from '@/lib/zip';
@@ -294,8 +295,13 @@ export async function belegArchiv(o: {
     } else {
       const grund = dateiname(`${mahnungDateiname({ invoiceNumber: m.inhalt.rechnung.nummer }, m.inhalt.stufe).replace(/\.pdf$/, '')}_${m.datum}`);
       // Dieselbe Stufe zweimal am selben Tag: beide Schreiben gingen hinaus, beide gehören hinein.
-      const name = vergeben.has(grund) ? `${grund}_${m.id.slice(0, 8)}` : grund;
-      vergeben.add(name);
+      const eindeutig = vergeben.has(grund) ? `${grund}_${m.id.slice(0, 8)}` : grund;
+      // Zurückgenommen (G-7): das Schreiben ging womöglich hinaus und gehört dazu — am Namen erkennbar, damit es niemand für gültig hält.
+      const name = m.zurueckgenommenAm ? `${eindeutig}_zurueckgenommen` : eindeutig;
+      if (m.zurueckgenommenAm) {
+        hinweise.push(`${m.inhalt.rechnung.nummer}: ${STUFE[m.stufe] ?? 'Mahnung'} vom ${datumAT(m.datum)} wurde zurückgenommen (${m.zurueckgenommenGrund ?? 'ohne Grund'}).`);
+      }
+      vergeben.add(eindeutig);
       const blob = await mahnungPdfAusInhalt(firmaVon(m.ausstellerStand), m.inhalt);
       zip.hinzufuegen(`Mahnungen/${name}.pdf`, await bytes(blob));
       mahnungenZahl += 1;
@@ -314,7 +320,7 @@ export async function belegArchiv(o: {
     Erkannt an der letzten Stufe der Rechnung, zu der keine Mahnung mit
     derselben Stufe am selben Tag gespeichert ist.
   */
-  const gespeichert = new Set((o.mahnungen ?? []).map((m) => `${m.invoiceId}|${m.stufe}|${m.datum}`));
+  const gespeichert = new Set(gueltigeMahnungen(o.mahnungen ?? []).map((m) => `${m.invoiceId}|${m.stufe}|${m.datum}`));
   for (const g of gemahnt) {
     if (!gespeichert.has(`${g.id}|${g.mahnstufe}|${g.gemahntAm}`)) {
       hinweise.push(`${g.invoiceNumber}: ${STUFE[g.mahnstufe ?? 0] ?? 'Mahnung'} vom ${datumAT(g.gemahntAm!)} entstand, bevor Senklot Mahnungen einzeln speicherte — kein PDF, nur die Zeile in ${MAHNUNGEN_CSV}.`);

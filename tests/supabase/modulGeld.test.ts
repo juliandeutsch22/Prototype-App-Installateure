@@ -203,6 +203,8 @@ describe('Rechnung anlegen', () => {
     const id = await rechnungAnlegen(BETRIEB, rechnung({
       linkedEntries: [b!.id as string],
       linkedWorkSheets: [],
+      // Ziel in der Zukunft: seit Paket 24 (N-G-6) kommt der Stand beim Lesen aus dem Tag.
+      dueDate: `${JAHR + 1}-05-14`,
     }));
 
     const [r] = await rechnungen.listUnpaidInvoices(BETRIEB);

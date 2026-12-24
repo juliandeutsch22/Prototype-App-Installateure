@@ -878,7 +878,7 @@ Ende unter „Mit Welle 3 entfallen“.
   (F13, „Nicht Rechnungen betreffend“). Grund fachlich und liegt bei jemand
   anderem (Steuerberatung): Senklot führt keine Eingangsrechnungen und keine
   Buchhaltung.
-- **Per Mail geht nur die jüngste Mahnung einer Rechnung** (F16). Grund
+- **Per Mail geht nur die jüngste, nicht zurückgenommene Mahnung einer Rechnung** (F16, G-7). Grund
   fachlich: eine ältere Stufe nach einer neueren nähme die Mahnung zurück.
 - **Keine Mahnung per Mail nach Bezahlung oder Storno** (F16). Grund
   fachlich: die Forderung besteht nicht mehr.
@@ -1310,6 +1310,23 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).
 - **Anhänge einer abgelehnten Nachricht gingen verloren** (stand nie in dieser Übersicht) —
   entfallen mit dem Nachzug zu S-5; es bleibt die Sieben-Tage-Grenze oben.
+
+### Paket 24, Mahnen (24.12.2026)
+
+- **Zurücknehmen lässt sich nur die jüngste Mahnung, nicht nach einem Storno und nicht nach einem
+  Eingang auf Mahnkosten** (G-7). Grund fachlich: jede Mahnung baut auf der vorigen auf, und ein
+  Eingang braucht die Forderung, auf die er gebucht ist. Ist er falsch, wird zuerst er gelöscht.
+- **Nach dem Zurücknehmen bleiben Mahntag, Frist und Spesen einer Stufe von vor dem 10.10.2026 leer**,
+  wenn vor Paket 24 weitergemahnt wurde. Grund: Altdaten — die Angaben standen nur an der Rechnung
+  und sind überschrieben; geraten wird nicht.
+- **Eine Stufe von vor dem 10.10.2026 selbst lässt sich nicht zurücknehmen** (G-7). Grund: Altdaten —
+  es gibt kein gespeichertes Schreiben, an dem Tag, Grund und Person stehen könnten.
+- **Offene Mahnkosten einer bezahlten Rechnung werden nicht weiter gemahnt** (G-8). Grund fachlich:
+  gemahnt wird die Rechnung, und die ist bezahlt; ob der Betrieb nur die Kosten einfordert oder
+  verzichtet, entscheidet er selbst.
+
+**Entfallen** (standen nie in dieser Übersicht): „Eine Mahnung lässt sich nicht zurücknehmen“ und
+„Offene Mahnkosten verschwinden mit der Bezahlung der Rechnung“.
 
 ### Mit P-9 entfallen (24.12.2026)
 

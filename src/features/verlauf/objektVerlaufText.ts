@@ -201,6 +201,9 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['cancelled_at', 'Storniert am', zeitpunkt],
     ['storno_nummer', 'Stornorechnung', text],
     ['storno_am', 'Stornorechnung am', zeitpunkt],
+    // Paket 24 (G-8): Vermerk, kein Eingang — wer verzichtet hat, steht am Eintrag.
+    ['mahnkosten_verzicht_am', 'Auf Mahnkosten verzichtet am', zeitpunkt],
+    ['mahnkosten_verzicht_grund', 'Grund des Verzichts', text],
   ],
   zahlung: [
     ['datum', 'Datum', datum],
@@ -415,6 +418,9 @@ function quellenEintrag(z: ObjektVerlaufZeile): { titel: string; zeilen: string[
       zeilen.push(`Mahndatum ${datum(a.datum, {})}`, `Frist ${datum(a.frist, {})}`);
       if (Number(a.spesen) > 0) zeilen.push(`Spesen ${geld(a.spesen, {})}`);
       return { titel: `Gemahnt (Stufe ${String(a.stufe)})`, zeilen };
+    case 'mahnung_zurueckgenommen':
+      zeilen.push(`Mahnung vom ${datum(a.datum, {})}`, `Grund: ${String(a.grund)}`);
+      return { titel: `Mahnung zurückgenommen (Stufe ${String(a.stufe)})`, zeilen };
     case 'ausgefuehrt':
       zeilen.push(`Am ${datum(a.am, {})}`);
       if (!leer(a.baustelle)) zeilen.push(`Baustelle ${String(a.baustelle)}`);

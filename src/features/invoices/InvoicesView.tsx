@@ -114,9 +114,10 @@ import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
 import BuchhaltungsExport, { type ExportBau } from './BuchhaltungsExport';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
-import StornoFenster from './StornoFenster';
 import ZahlungFenster from './ZahlungFenster';
-import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
+import RechnungDetail, { mahnungZeile, type RechnungAktion } from './RechnungDetail';
+import { useMahnkostenOffen } from './MahnungFolgen';
+import type { MahnFolge } from './MahnFolgeFenster';
 import { mitBeleg } from './mitBeleg';
 /*
   Die E-Rechnung bleibt fest eingebunden: sie teilt sich `ebinterface.ts` mit
@@ -136,18 +137,23 @@ import { mahnungPdfBlob, mahnungPdfLaden, rechnungPdfBlob, rechnungPdfLaden } fr
 */
 const BelegMailDialog = lazy(() => import('@/features/belegMail/BelegMailDialog'));
 const BankgarantieDialog = lazy(() => import('./BankgarantieDialog'));
+// Paket 24: Mahnung zurücknehmen, auf Mahnkosten verzichten — ebenso selten; dafür kam auch der Storno heraus (135,8 KB vorher).
+const StornoFenster = lazy(() => import('./StornoFenster'));
+const MahnFolgeFenster = lazy(() => import('./MahnFolgeFenster'));
 import {
   listenKopf,
   BEREICHE,
   FILTERSTATI,
   GekuerzteListe,
+  MAHNKOSTEN_OFFEN,
+  STANDWAHL,
   rechnungsGruppen,
   RechnungsGruppe,
   type RechnungsFilter,
 } from './RechnungsListe';
 import ZahlFeld, { ZahlWertFeld, ZahlZelle } from '@/components/ZahlFeld';
 import { leseZahl, preisAlsText, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
-import { letzteMahnforderung, mahnkostenVorschlag } from './mahnung';
+import { juengsteMahnung, letzteMahnforderung, mahnkostenRest, mahnkostenVorschlag } from './mahnung';
 import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
@@ -466,7 +472,8 @@ export default function InvoicesView() {
   const sicht = bekannt(RECHNUNGS_SICHTEN, suchparameter.get('sicht'));
   const filter: RechnungsFilter = (() => {
     const status = suchparameter.get('status');
-    if (status && (FILTERSTATI as readonly string[]).includes(status)) return status as RechnungsFilter;
+    // „Mahnkosten offen“ nur, wer sie laden darf — der Projektleitung bliebe eine leere Liste.
+    if (status && (nurLesen ? FILTERSTATI as readonly string[] : STANDWAHL).includes(status)) return status as RechnungsFilter;
     const ansicht = suchparameter.get('ansicht');
     if (BEREICHE.some((b) => b.wert === ansicht)) return ansicht as RechnungsFilter;
     return suchparameter.get('suche') ? 'alle' : 'offen';
@@ -477,7 +484,7 @@ export default function InvoicesView() {
         const neu = new URLSearchParams(alt);
         neu.delete('status');
         neu.delete('ansicht');
-        neu.set((FILTERSTATI as readonly string[]).includes(f) ? 'status' : 'ansicht', f);
+        neu.set((STANDWAHL as readonly string[]).includes(f) ? 'status' : 'ansicht', f);
         return neu;
       },
       { replace: true },
@@ -503,6 +510,10 @@ export default function InvoicesView() {
   const [eRechnungFuer, setERechnungFuer] = useState<{ inv: WithId<Invoice>; storno: boolean } | null>(null);
   // Einmal geöffnet, bleiben die nachgeladenen Fenster stehen — ihr Schließen läuft wie bisher.
   const garantieGeladen = useEinmal(!!garantieFuer);
+  /** Mahnung zurücknehmen, auf Mahnkosten verzichten oder den Verzicht aufheben (G-7, G-8). */
+  const [mahnFolge, setMahnFolge] = useState<MahnFolge | null>(null);
+  const mahnFolgeGeladen = useEinmal(!!mahnFolge);
+  const stornoGeladen = useEinmal(!!(toCancel || ersetzenFrage || aufheben || stornoBeleg));
   /** Die Rechnung, die gerade per Mail hinausgeht (F16). */
   const [mailFuer, setMailFuer] = useState<WithId<Invoice> | null>(null);
   /** Die gespeicherte Mahnung, die gerade per Mail hinausgeht — mit ihrer Rechnung (F16, Nacharbeit). */
@@ -1128,10 +1139,19 @@ export default function InvoicesView() {
     return [...alle.values()].sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
   }, [invoices, offeneRechnungen]);
 
+  /*
+    BEZAHLT, ABER MAHNKOSTEN OFFEN (G-8). Neu geholt mit den offenen
+    Forderungen: die laden bei jeder Änderung an irgendeiner Rechnung nach,
+    also auch nach einer Zahlung oder einem Verzicht auf einem anderen Gerät.
+  */
+  const mahnkosten = useMahnkostenOffen(nurLesen ? undefined : user?.companyId, offeneRechnungen);
+
   const visible = useMemo(() => {
     const heute = todayStr();
     const q = suchbegriff.toLowerCase();
-    const basis = filter === 'offen' || filter === 'Überfällig' ? mitOffenen : sorted;
+    const basis = filter === 'offen' || filter === 'Überfällig' ? mitOffenen
+      // Über alle, nicht nur die geladenen — wie „Offen“ und „Überfällig“.
+      : filter === MAHNKOSTEN_OFFEN ? mahnkosten.zeilen.map((z) => z.rechnung) : sorted;
     const grund = !q
       ? basis
       : serverTreffer ??
@@ -1149,9 +1169,11 @@ export default function InvoicesView() {
           // „Überfällig" zeigt auch die angezahlten, deren Ziel vorbei ist.
           : filter === 'Überfällig'
             ? istUeberfaellig(i, heute)
-            : i.paymentStatus === filter,
+            : filter === MAHNKOSTEN_OFFEN
+              ? mahnkosten.jeRechnung.has(i.id)
+              : i.paymentStatus === filter,
     );
-  }, [sorted, mitOffenen, filter, suchbegriff, serverTreffer]);
+  }, [sorted, mitOffenen, mahnkosten.zeilen, mahnkosten.jeRechnung, filter, suchbegriff, serverTreffer]);
   /*
     DIE KENNZAHLEN RECHNEN MIT DEM REST, nicht mit dem Rechnungsbetrag.
 
@@ -1238,7 +1260,7 @@ export default function InvoicesView() {
   /** Weder die jüngsten Rechnungen noch die offenen Forderungen kamen: Offen und Überfällig hätten keine Grundlage. */
   const forderungenOhneGrundlage = zahlenBereit && forderungenFehler && listeFehler;
   const stundenFertig = offeneStunden !== null || stundenFehler;
-  const basisBereit = zahlenBereit && (nurLesen || (scheineFertig && stundenFertig));
+  const basisBereit = zahlenBereit && (nurLesen || (scheineFertig && stundenFertig && mahnkosten.fertig));
 
   const stats = useMemo(() => {
     let offen = 0;
@@ -1296,7 +1318,8 @@ export default function InvoicesView() {
    * Änderbar bleibt er trotzdem — sonst wäre die Teilzahlung, wegen der es
    * diesen Dialog gibt, die mühsamste Eingabe darin.
    */
-  const zahlungOeffnen = async (inv: Invoice & { id: string }) => {
+  // `mahnkosten`: die Rechnung ist bezahlt, offen sind nur sie (G-8) — dann sind sie der Betrag.
+  const zahlungOeffnen = async (inv: Invoice & { id: string }, mahnkostenBetrag = 0) => {
     if (zahlungsVersuch.current.rechnung !== inv.id) neuerZahlungsVersuch(inv.id);
     setZahlungFuer(inv);
     setZahlungen(null);
@@ -1330,7 +1353,7 @@ export default function InvoicesView() {
         offen, ist er der Betrag.
       */
       const ruecklass = offenerRuecklass(inv);
-      const vorschlag = ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
+      const vorschlag = rest <= 0 ? mahnkostenBetrag : ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
       /*
         KOMMA UND ZWEI STELLEN, OHNE TAUSENDERPUNKT (Durchsicht 23.11.2026,
         D3-6): vorher stand „22104.6“ im Feld. Ein Tausenderpunkt wäre die
@@ -2865,15 +2888,17 @@ export default function InvoicesView() {
   }
 
   /*
-    DIE MAHNUNGEN DER OFFENEN RECHNUNG — nur, wenn sie gemahnt ist. Neu
-    geholt, sobald eine weitere Stufe dazukommt (`gemahntAm`, `mahnstufe`):
-    sonst fehlte die gerade erzeugte Mahnung in der Liste.
+    DIE MAHNUNGEN DER OFFENEN RECHNUNG. Neu geholt, sobald eine Stufe
+    dazukommt oder zurückgenommen wird (`gemahntAm`, `mahnstufe`): sonst
+    fehlte die gerade erzeugte Mahnung in der Liste. Auch ohne Mahnstufe —
+    eine zurückgenommene Mahnung steht nur hier (G-7).
   */
   const detailId = detailFuer?.id;
   const detailStand = detailId
     ? [...invoices, ...offeneRechnungen].find((i) => i.id === detailId) ?? detailFuer
     : null;
-  const detailMahnKey = detailStand?.mahnstufe ? `${detailId}|${detailStand.mahnstufe}|${detailStand.gemahntAm ?? ''}` : null;
+  // Die Projektleitung darf keine Mahnungen lesen — sie wird gar nicht erst gefragt.
+  const detailMahnKey = detailId && !nurLesen ? `${detailId}|${detailStand?.mahnstufe ?? 0}|${detailStand?.gemahntAm ?? ''}` : null;
   useEffect(() => {
     if (!user || !detailId || !detailMahnKey) {
       setDetailMahnungen(null);
@@ -2897,8 +2922,7 @@ export default function InvoicesView() {
     if (!user) return;
     try {
       const liste = await listMahnungenZurRechnung(user.companyId, inv.id);
-      const juengste = [...liste].sort((x, y) => y.stufe - x.stufe || y.datum.localeCompare(x.datum)
-        || (y.angelegtAm ?? 0) - (x.angelegtAm ?? 0))[0];
+      const juengste = juengsteMahnung(liste);
       if (!juengste) {
         toast.error(`Zu ${inv.invoiceNumber} ist keine Mahnung gespeichert.`);
         return;
@@ -3076,7 +3100,8 @@ export default function InvoicesView() {
   }, [abdeckungFehler, unverrechnetDB, offeneLeistung, offeneStunden, company?.modules]);
 
   const zeigtUnverrechnet = !nurLesen && nichtVerrechnet.length > 0;
-  const zeigtMahnlauf = !nurLesen && !forderungenFehler && (lauf.zeilen.length > 0 || lauf.ausgereizt.length > 0);
+  const zeigtMahnlauf = !nurLesen && !forderungenFehler
+    && (lauf.zeilen.length > 0 || lauf.ausgereizt.length > 0 || mahnkosten.zeilen.length > 0);
   /*
     Ein Weg von außen (`?zeige=…`) landet bei seiner Karte, nicht oben über
     der Liste — einmal, sobald sie da ist; danach rollt die Seite nicht mehr
@@ -3480,6 +3505,11 @@ export default function InvoicesView() {
             Guthaben des Kunden: {euro(stand.guthaben)} — zurückzuzahlen
           </span>
         )}
+        {mahnkosten.jeRechnung.has(inv.id) && (
+          <span className="rechnung-angabe text-warning">
+            Mahnkosten offen: <span className="whitespace-nowrap">{euro(mahnkosten.jeRechnung.get(inv.id)!)}</span>
+          </span>
+        )}
         {inv.cancellationNote && (
           <span className="rechnung-angabe">
             Storno: {inv.cancellationNote}
@@ -3572,6 +3602,10 @@ export default function InvoicesView() {
     Einträge, dieselben Bedingungen, dieselben Beschriftungen; „Ansehen“ ist
     das Fenster selbst, „PDF erneut laden“ sein Knopf „PDF laden“.
   */
+  /** Was an Mahnkosten offen ist, aus den Mahnungen des offenen Fensters — 0, solange sie laden oder fehlen. */
+  const mahnkostenVon = (inv: WithId<Invoice>) =>
+    (nurLesen || detailMahnungen?.fuer !== inv.id ? 0 : mahnkostenRest(detailMahnungen.liste, inv));
+
   const rechnungAktionen = (inv: WithId<Invoice>): RechnungAktion[] => {
     const pdf: RechnungAktion = { label: 'PDF laden', onSelect: () => void redownload(inv) };
     /*
@@ -3594,6 +3628,9 @@ export default function InvoicesView() {
     // Die E-Rechnung verschickt, wer verrechnet; die Projektleitung liest nur.
     if (nurLesen) return [pdf];
     const stand = zahlstand(inv);
+    // Erst wenn die Rechnung selbst bezahlt ist; vorher gehören die Mahnkosten zur Forderung.
+    const beglichen = inv.paymentStatus === 'Bezahlt' || inv.paymentStatus === 'Überzahlt';
+    const nurMahnkosten = beglichen ? mahnkostenVon(inv) : 0;
     return [
       /*
         ZAHLUNG ERFASSEN STATT „AUF BEZAHLT SETZEN".
@@ -3620,7 +3657,7 @@ export default function InvoicesView() {
             : inv.paymentStatus === 'Bezahlt' || inv.paymentStatus === 'Überzahlt'
               ? 'Weitere Zahlung erfassen …'
               : 'Zahlung erfassen',
-        onSelect: ausDemFenster(() => void zahlungOeffnen(inv)),
+        onSelect: ausDemFenster(() => void zahlungOeffnen(inv, nurMahnkosten)),
         haupt: imArbeitsstand(inv),
       },
       /*
@@ -3642,6 +3679,16 @@ export default function InvoicesView() {
             label: `${TEXTE[Math.min(inv.mahnstufe ?? 1, 3) as 1 | 2 | 3].titel} per Mail senden …`,
             onSelect: ausDemFenster(() => void mahnungMailOeffnen(inv)),
           }]
+        : []),
+      /*
+        AUF DIE MAHNKOSTEN VERZICHTEN (G-8) — und es sich anders überlegen.
+        Nicht im Supporteinblick: auf Geld verzichtet nur der Betrieb.
+      */
+      ...(nurMahnkosten > 0 && !einblick
+        ? [{ label: 'Auf Mahnkosten verzichten …', onSelect: ausDemFenster(() => setMahnFolge({ art: 'verzichten', inv, offen: nurMahnkosten })) }]
+        : []),
+      ...(inv.mahnkostenVerzichtAm && !einblick && mahnkostenVon({ ...inv, mahnkostenVerzichtAm: null }) > 0 && nurMahnkosten <= 0
+        ? [{ label: 'Verzicht auf Mahnkosten aufheben …', onSelect: ausDemFenster(() => setMahnFolge({ art: 'aufheben', inv })) }]
         : []),
       /*
         DIE BANKGARANTIE (seit 10.10.2026): nur, wo ein Rücklass offen ist —
@@ -3952,6 +3999,14 @@ export default function InvoicesView() {
         </Hinweiszeile>
       )}
 
+      {mahnkosten.fehler && (
+        <Hinweiszeile stufe="warn" role="status">
+          <p>
+            <strong>Offene Mahnkosten konnten nicht geladen werden.</strong> Bitte die Seite neu laden.
+          </p>
+        </Hinweiszeile>
+      )}
+
       {/*
         NEBENEINANDER AM SCHREIBTISCH (E98): zwei zugeklappte Karten über die
         ganze Breite untereinander waren zwei Streifen mit je einer Zeile.
@@ -3967,6 +4022,9 @@ export default function InvoicesView() {
           kundeDerRechnung={kundeDerRechnung}
           setDetailFuer={setDetailFuer}
           mahnenOeffnen={mahnenOeffnen}
+          mahnkosten={mahnkosten.zeilen}
+          zahlungOeffnen={(inv, offen) => void zahlungOeffnen(inv, offen)}
+          verzichten={einblick ? undefined : (inv, offen) => setMahnFolge({ art: 'verzichten', inv, offen })}
         />
       )}
       {zeigtUnverrechnet && (
@@ -5633,13 +5691,13 @@ export default function InvoicesView() {
                sieben Werten passten Segmente am Handy nicht in eine Zeile. */
             zusatz={
               <SelectField id="invfilter" label="" aria-label="Rechnungen nach Status filtern"
-                value={(FILTERSTATI as readonly string[]).includes(filter) ? filter : 'alle'}
+                value={(STANDWAHL as readonly string[]).includes(filter) ? filter : 'alle'}
                 onChange={(e) => {
                   vorDerSuche.current = null;
                   filterSetzen(e.target.value === 'alle' ? 'alle' : (e.target.value as RechnungsFilter));
                 }}>
                 <option value="alle">Jeder Stand</option>
-                {FILTERSTATI.map((st) => <option key={st} value={st}>{st}</option>)}
+                {(nurLesen ? FILTERSTATI : STANDWAHL).map((st) => <option key={st} value={st}>{st}</option>)}
               </SelectField>
             }
           />
@@ -5771,27 +5829,6 @@ export default function InvoicesView() {
         />
       )}
 
-      <StornoFenster
-        aufheben={aufheben}
-        setAufheben={setAufheben}
-        stornoBeleg={stornoBeleg}
-        setStornoBeleg={setStornoBeleg}
-        stornorechnungDrucken={stornorechnungDrucken}
-        toCancel={toCancel}
-        setToCancel={setToCancel}
-        cancelNote={cancelNote}
-        setCancelNote={setCancelNote}
-        stornoFolge={stornoFolge}
-        stornoAbgezogen={stornoAbgezogen}
-        stornoPrueftNoch={stornoPrueftNoch}
-        setStundenStand={setStundenStand}
-        ersetzenFrage={ersetzenFrage}
-        setErsetzenFrage={setErsetzenFrage}
-        ersetzenGrund={ersetzenGrund}
-        setErsetzenGrund={setErsetzenGrund}
-        ersetzenVorbereiten={ersetzenVorbereiten}
-      />
-
       {/*
         DAS SEITENFENSTER ZEIGT DEN STAND VON JETZT, nicht den vom Antippen:
         nach einer Zahlung oder einem Storno stünden sonst die alten
@@ -5799,7 +5836,7 @@ export default function InvoicesView() {
       */}
       {(() => {
         const kopf = detailFuer
-          ? [...invoices, ...(serverTreffer ?? []), ...(zahlSicht?.zeilen ?? []), ...offeneRechnungen]
+          ? [...invoices, ...(serverTreffer ?? []), ...(zahlSicht?.zeilen ?? []), ...offeneRechnungen, ...mahnkosten.zeilen.map((z) => z.rechnung)]
             .find((i) => i.id === detailFuer.id) ?? detailFuer
           : null;
         /*
@@ -5822,11 +5859,15 @@ export default function InvoicesView() {
             onClose={() => setDetailFuer(null)}
             aktionen={inv && geladen?.inv ? rechnungAktionen(inv) : []}
             mahnungen={inv && detailMahnungen?.fuer === inv.id
-              ? detailMahnungen.liste.map((m): MahnungZeile => ({
-                  id: m.id, titel: TEXTE[m.stufe as Mahnstufe]?.titel ?? 'Mahnung', datum: m.datum, frist: m.frist,
-                  von: m.gemahntVonName,
+              ? detailMahnungen.liste.map((m) => ({
+                  ...mahnungZeile(m),
+                  // Nur die jüngste gültige (G-7); im Supporteinblick und nach einem Storno nicht — die Datenbank wiese es ab.
+                  ...(m.id === juengsteMahnung(detailMahnungen.liste)?.id && !nurLesen && !einblick && inv.paymentStatus !== 'Storniert'
+                    ? { onZuruecknehmen: ausDemFenster(() => setMahnFolge({ art: 'zuruecknehmen', inv, mahnung: m })) }
+                    : {}),
                 }))
               : []}
+            mahnkostenOffen={inv ? mahnkostenVon(inv) : 0}
             onMahnungLaden={(id) => void mahnungErneutLaden(id)}
             verlauf={inv && user && verlaufSichtbar(user.role, 'rechnung', !!einblick)
               ? <ObjektVerlauf companyId={user.companyId} objektart="rechnung" objektId={inv.id} />
@@ -5836,6 +5877,29 @@ export default function InvoicesView() {
       })()}
       <Suspense fallback={null}>
       {garantieGeladen && <BankgarantieDialog inv={garantieFuer} onClose={() => setGarantieFuer(null)} />}
+      {stornoGeladen && (
+        <StornoFenster
+          aufheben={aufheben}
+          setAufheben={setAufheben}
+          stornoBeleg={stornoBeleg}
+          setStornoBeleg={setStornoBeleg}
+          stornorechnungDrucken={stornorechnungDrucken}
+          toCancel={toCancel}
+          setToCancel={setToCancel}
+          cancelNote={cancelNote}
+          setCancelNote={setCancelNote}
+          stornoFolge={stornoFolge}
+          stornoAbgezogen={stornoAbgezogen}
+          stornoPrueftNoch={stornoPrueftNoch}
+          setStundenStand={setStundenStand}
+          ersetzenFrage={ersetzenFrage}
+          setErsetzenFrage={setErsetzenFrage}
+          ersetzenGrund={ersetzenGrund}
+          setErsetzenGrund={setErsetzenGrund}
+          ersetzenVorbereiten={ersetzenVorbereiten}
+        />
+      )}
+      {mahnFolgeGeladen && <MahnFolgeFenster folge={mahnFolge} onClose={() => setMahnFolge(null)} />}
       <EbInterfaceDialog
         inv={eRechnungFuer?.inv ?? null}
         storno={eRechnungFuer?.storno ?? false}

@@ -10,11 +10,12 @@ import Button from '@/components/Button';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { aktionenNachRang } from './aktionenNachRang';
 import { euro, euroBetrag } from '@/lib/betrag';
-import { datumAT } from '@/lib/datum';
+import { datumAT, datumAusMs } from '@/lib/datum';
 import { menge, prozent } from '@/lib/menge';
-import type { Invoice } from '@/types';
+import type { Invoice, Mahnung } from '@/types';
 import { zahlstand, zahlstandWort } from './zahlstand';
 import { todayStr } from '@/lib/time';
+import { TEXTE, type Mahnstufe } from './mahnung';
 import { detailSummen } from './detailSummen';
 import { Messlatte } from '@/components/Lotwege';
 import StatusBadge from '@/components/StatusBadge';
@@ -34,6 +35,25 @@ export interface MahnungZeile {
   frist: string;
   /** Wer gemahnt hat — fehlt bei Mahnungen von vor dem 24.10.2026. */
   von?: string | null;
+  /** Zurückgenommen (G-7): wann, von wem und warum — das Schreiben bleibt ladbar. */
+  zurueckgenommen?: string | null;
+  /** Nur an der jüngsten gültigen und nur, wer mahnen darf. */
+  onZuruecknehmen?: () => void;
+}
+
+/** Eine gespeicherte Mahnung als Zeile — dieselbe auf der Rechnungsseite und in der Kundenakte. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function mahnungZeile(m: Mahnung): MahnungZeile {
+  return {
+    id: m.id,
+    titel: TEXTE[m.stufe as Mahnstufe]?.titel ?? 'Mahnung',
+    datum: m.datum,
+    frist: m.frist,
+    von: m.gemahntVonName,
+    zurueckgenommen: m.zurueckgenommenAm
+      ? `Zurückgenommen am ${datumAusMs(m.zurueckgenommenAm)}${m.zurueckgenommenVonName ? ` von ${m.zurueckgenommenVonName}` : ''}: ${m.zurueckgenommenGrund ?? ''}`
+      : null,
+  };
 }
 
 /** Eine Handlung an der Rechnung — wie früher ein Eintrag im ⋯ der Zeile. */
@@ -118,6 +138,7 @@ export default function RechnungDetail({
   aktionen,
   mahnungen = [],
   onMahnungLaden,
+  mahnkostenOffen = 0,
   verlauf,
   belegLaedt = false,
   belegFehler = false,
@@ -138,6 +159,8 @@ export default function RechnungDetail({
   mahnungen?: MahnungZeile[];
   /** Das Schreiben einer Mahnung erneut als PDF — so, wie es hinausging. */
   onMahnungLaden?: (id: string) => void;
+  /** Was von der letzten Mahnung an Spesen und Zinsen offen ist (`mahnkostenRest`, G-8). */
+  mahnkostenOffen?: number;
   /**
    * Der Änderungsverlauf der Rechnung samt Zahlungen und Mahnungen (M01b),
    * zugeklappt am Ende. Von außen, weil nur der Aufrufer weiß, ob die Rolle
@@ -358,6 +381,11 @@ export default function RechnungDetail({
             {zeile('Guthaben des Kunden', stand.guthaben > 0 ? euro(stand.guthaben) : null, true)}
             {/* Begleichen die Mahnung, nicht die Rechnung (09.11.2026) — darum neben „Bezahlt“, nicht darin. */}
             {zeile('Mahnspesen und Zinsen bezahlt', (inv.mahnkostenBetrag ?? 0) > 0 ? euro(inv.mahnkostenBetrag!) : null, true)}
+            {/* Bleibt stehen, auch wenn die Rechnung selbst bezahlt ist (G-8). */}
+            {zeile('Mahnkosten offen', mahnkostenOffen > 0 && inv.paymentStatus !== 'Storniert' ? euro(mahnkostenOffen) : null, true)}
+            {zeile('Auf Mahnkosten verzichtet', mahnkostenOffen <= 0 && inv.mahnkostenVerzichtAm
+              ? `am ${datumAusMs(inv.mahnkostenVerzichtAm)}: ${inv.mahnkostenVerzichtGrund ?? ''}`
+              : null)}
             {zeile('Gemahnt', inv.mahnstufe
               ? `Stufe ${inv.mahnstufe}${inv.gemahntAm ? ` am ${datumAT(inv.gemahntAm)}` : ''}${inv.mahnfrist ? `, Frist bis ${datumAT(inv.mahnfrist)}` : ''}`
               : null)}
@@ -388,9 +416,15 @@ export default function RechnungDetail({
                       <span className="block text-meta text-ink-muted">
                         Frist bis {datumAT(m.frist)}{m.von ? ` · gemahnt von ${m.von}` : ''}
                       </span>
+                      {m.zurueckgenommen && <span className="block text-meta text-ink-muted">{m.zurueckgenommen}</span>}
                     </span>
                     <span className="link shrink-0 self-center">PDF laden</span>
                   </button>
+                  {m.onZuruecknehmen && (
+                    <button type="button" className="link inline-flex min-h-touch items-center text-meta" onClick={m.onZuruecknehmen}>
+                      Zurücknehmen …
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

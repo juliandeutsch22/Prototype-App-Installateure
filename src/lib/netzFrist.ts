@@ -128,6 +128,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'lieferant_vorschlag',
   'lieferant_vorschlag_grund',
   'liegenschaften_suche',
+  'mahnkosten_offen',
   'materialdeckung',
   'mein_zustand',
   'mein_zweiter_faktor',

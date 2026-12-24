@@ -92,6 +92,7 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   lieferant_vorschlag: (f) => ({ p_material: f.artikel }),
   lieferant_vorschlag_grund: (f) => ({ p_material: f.artikel }),
   liegenschaften_suche: () => ({ p_betrieb: W }),
+  mahnkosten_offen: () => ({}),
   materialdeckung: () => ({ p_von: HEUTE, p_bis: tag(7) }),
   mein_zustand: () => ({}),
   mein_zweiter_faktor: () => ({}),
@@ -170,6 +171,8 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'naechste_kundennummer', 'rechnungen_des_kunden', 'support_bereiche', 'preisspruenge',
   // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
   'baustelle_materialstand', 'ruest_angefordert',
+  // Offene Mahnkosten der Rechnungsliste (Paket 24, G-8) — lesen ja, verzichten nur der Betrieb.
+  'mahnkosten_offen',
   // Die Suche der Listen.
   'suche_auftragseingaenge', 'suche_customers', 'suche_invoices', 'suche_material_orders', 'suche_projects',
   'suche_wartungen', 'suche_work_sheets',
@@ -334,6 +337,16 @@ beforeAll(async () => {
     id: rechnung, company_id: W, invoice_number: `RE-${JAHR}-0001`, project_number: nummer, project_id: projekt, customer_id: kunde.id,
     customer_name: 'Wächter Familie Huber', invoice_date: tag(-40), due_date: tag(-26), total_netto: 100, total_vat: 20,
     total_brutto: 120, payment_status: 'Offen', art: 'schluss',
+  }));
+  // Bezahlt, aber die Mahnspesen fehlen — sonst sähe auch der Administrator bei `mahnkosten_offen` nichts (Paket 24, G-8).
+  const gemahnt = crypto.randomUUID();
+  await pflicht(admin.from('invoices').insert({
+    id: gemahnt, company_id: W, invoice_number: `RE-${JAHR}-0002`, project_number: nummer, customer_id: kunde.id, customer_name: 'Wächter Familie Huber',
+    invoice_date: tag(-90), due_date: tag(-76), total_netto: 100, total_vat: 20, total_brutto: 120, payment_status: 'Offen',
+  }));
+  await pflicht(admin.from('invoices').update({ mahnstufe: 1, gemahnt_am: tag(-70), mahnfrist: tag(-63), mahnspesen: 5 }).eq('id', gemahnt));
+  await pflicht(admin.from('zahlungseingaenge').insert({
+    company_id: W, invoice_id: gemahnt, datum: tag(-60), betrag: 120, art: 'Überweisung', erfasst_von_name: 'Wächter',
   }));
   const angebot = (await pflicht(admin.from('quotes').insert({
     company_id: W, quote_number: `AN-${JAHR}-0001`, customer_name: 'Wächter Familie Huber', customer_id: kunde.id,

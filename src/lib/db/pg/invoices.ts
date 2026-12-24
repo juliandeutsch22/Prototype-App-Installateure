@@ -14,7 +14,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Invoice, InvoiceDiscount, Mahnung, MahnungInhalt, RechnungsKopf, WorkSheet } from '@/types';
-import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, type WithId } from './kern';
+import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
 import { PRAEFIX_VORGABE } from '@/lib/praefixe';
@@ -1031,9 +1031,54 @@ export async function mahnungFesthalten(
   return data as string;
 }
 
+/** Die jüngste Mahnung zurücknehmen (G-7) — Stufe, Tag, Frist und Spesen setzt die Datenbank auf den Stand davor. */
+export async function mahnungZuruecknehmen(mahnungId: string, grund: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnung_zuruecknehmen', { p_mahnung: mahnungId, p_grund: grund });
+  if (error) throw new Error(error.message);
+}
+
+/** Eine beglichene Rechnung, auf der nur noch Mahnspesen und Zinsen offen sind (G-8). */
+export interface MahnkostenOffen {
+  rechnung: WithId<RechnungsKopf>;
+  /** Was die letzte gültige Mahnung gefordert hat. */
+  gefordert: number;
+  offen: number;
+}
+
+/**
+ * Beglichene Rechnungen mit offenen Mahnkosten, älteste Mahnung zuerst —
+ * über alle, nicht nur die geladenen: gerade die älteren sieht sonst niemand.
+ */
+export async function mahnkostenOffen(companyId: string): Promise<MahnkostenOffen[]> {
+  // Blättert: was niemand einträgt oder erlässt, sammelt sich über die Jahre an.
+  const geholt = await rpcAlle<{ invoice_id: string; gefordert: number | string; offen: number | string }>('mahnkosten_offen');
+  const zeilen = [...new Map(geholt.map((z) => [z.invoice_id, z])).values()];
+  if (zeilen.length === 0) return [];
+  const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
+    wo: [{ art: 'in', feld: 'id', werte: zeilen.map((z) => z.invoice_id) }],
+    spalten: KOPF_SPALTEN,
+  });
+  const nachId = new Map(koepfe.map((k) => [k.id, kopfAlsRechnung(k)]));
+  return zeilen.flatMap((z) => {
+    const rechnung = nachId.get(z.invoice_id);
+    return rechnung ? [{ rechnung, gefordert: Number(z.gefordert), offen: Number(z.offen) }] : [];
+  });
+}
+
+/** Auf die offenen Mahnkosten einer beglichenen Rechnung verzichten — Vermerk mit Grund, kein Eingang (G-8). */
+export async function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnkosten_verzichten', { p_invoice: rechnungId, p_grund: grund });
+  if (error) throw new Error(error.message);
+}
+
+export async function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnkosten_verzicht_aufheben', { p_invoice: rechnungId });
+  if (error) throw new Error(error.message);
+}
+
 const MAHNUNGEN = 'mahnungen';
 
-/** Die Mahnungen eines Zeitraums, nach ihrem Tag — für das Belegarchiv, ohne Grenze. */
+/** ALLE Mahnungen eines Zeitraums, nach ihrem Tag — für das Belegarchiv, ohne Grenze; auch zurückgenommene, dort gekennzeichnet. */
 export function listMahnungenInRange(companyId: string, von: string, bis: string) {
   return abfragen<Mahnung>(MAHNUNGEN, companyId, {
     wo: [
@@ -1044,7 +1089,7 @@ export function listMahnungenInRange(companyId: string, von: string, bis: string
   });
 }
 
-/** Die Mahnungen einer Rechnung, älteste zuerst — für das erneute Laden. */
+/** ALLE Mahnungen einer Rechnung, älteste zuerst, auch zurückgenommene — gerechnet wird nur mit `gueltigeMahnungen`. */
 export async function listMahnungenZurRechnung(companyId: string, invoiceId: string) {
   const alle = await abfragen<Mahnung>(MAHNUNGEN, companyId, {
     wo: [{ art: 'gleich', feld: 'invoiceId', wert: invoiceId }],

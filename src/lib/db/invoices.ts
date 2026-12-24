@@ -188,6 +188,24 @@ export function mahnungFesthalten(
   return pg.mahnungFesthalten(id, daten);
 }
 
+export function mahnungZuruecknehmen(mahnungId: string, grund: string): Promise<void> {
+  return pg.mahnungZuruecknehmen(mahnungId, grund);
+}
+
+export type { MahnkostenOffen } from './pg/invoices';
+
+export function mahnkostenOffen(companyId: string): Promise<pg.MahnkostenOffen[]> {
+  return pg.mahnkostenOffen(companyId);
+}
+
+export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
+  return pg.mahnkostenVerzichten(rechnungId, grund);
+}
+
+export function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {
+  return pg.mahnkostenVerzichtAufheben(rechnungId);
+}
+
 export function listMahnungenInRange(companyId: string, von: string, bis: string): Promise<WithId<Mahnung>[]> {
   return pg.listMahnungenInRange(companyId, von, bis);
 }

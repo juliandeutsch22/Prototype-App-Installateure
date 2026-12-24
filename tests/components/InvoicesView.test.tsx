@@ -104,6 +104,11 @@ const klaerung = vi.fn<(kennung: string) => Promise<unknown>>(async () => { thro
 const mahnung = vi.fn();
 /** Die gespeicherten Mahnungen einer Rechnung (seit 10.10.2026). */
 const gespeicherteMahnungen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+/** Beglichene Rechnungen mit offenen Mahnkosten (Paket 24, G-8) — ab Werk keine. */
+const offeneMahnkosten = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+const zuruecknehmen = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const verzichten = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const verzichtAufheben = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const reihenfolge: string[] = [];
 
 /*
@@ -275,6 +280,10 @@ vi.mock('@/lib/db/invoices', async () => {
       return mahnung(...a);
     },
     listMahnungenZurRechnung: (...a: unknown[]) => gespeicherteMahnungen(...a),
+    mahnkostenOffen: (...a: unknown[]) => offeneMahnkosten(...a),
+    mahnungZuruecknehmen: (...a: unknown[]) => zuruecknehmen(...a),
+    mahnkostenVerzichten: (...a: unknown[]) => verzichten(...a),
+    mahnkostenVerzichtAufheben: (...a: unknown[]) => verzichtAufheben(...a),
     cancelInvoice: vi.fn(async () => undefined),
     reactivateInvoice: vi.fn(async () => undefined),
     deleteInvoice: vi.fn(async () => undefined),
@@ -585,6 +594,8 @@ beforeEach(() => {
   mahnFirma.mockClear();
   mahnung.mockClear();
   gespeicherteMahnungen.mockClear().mockImplementation(async () => []);
+  offeneMahnkosten.mockClear().mockImplementation(async () => []);
+  for (const f of [zuruecknehmen, verzichten, verzichtAufheben]) f.mockReset().mockResolvedValue(undefined);
   mahnungPdf.mockClear().mockImplementation(async () => {
     mahnFolge.push('pdf');
     return new Blob(['%PDF'], { type: 'application/pdf' });
@@ -1620,11 +1631,12 @@ describe('Eine überfällige Rechnung mahnen', () => {
     expect(alt).not.toHaveTextContent('gemahnt von');
   });
 
-  it('Gegenprobe: eine nie gemahnte Rechnung fragt keine Mahnungen ab und zeigt keine', async () => {
+  // Gefragt wird seit Paket 24 auch ohne Mahnstufe: eine zurückgenommene Mahnung steht nur in dieser Liste (G-7).
+  it('Gegenprobe: eine nie gemahnte Rechnung zeigt keine Mahnungen', async () => {
     rechnungen = [UEBERFAELLIG];
     await menue();
     expect(await waitFor(() => handlung({ name: /erzeugen/ }))).toBeInTheDocument();
-    expect(gespeicherteMahnungen).not.toHaveBeenCalled();
+    await waitFor(() => expect(gespeicherteMahnungen).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('region', { name: 'Mahnungen' })).not.toBeInTheDocument();
   });
 
@@ -5298,13 +5310,14 @@ describe('Paket 5a — die Rechnungsliste', () => {
       expect(within(d).getByText('Diese Rechnung ist storniert. Eine Zahlung hierauf wird zum Guthaben des Kunden.')).toBeInTheDocument();
     });
 
-    it('Gleichbleiben: ohne Mahnung kein Feld für Mahnspesen, und keine Abfrage der Mahnungen', async () => {
+    it('Gleichbleiben: ohne Mahnung kein Feld für Mahnspesen, und der Dialog fragt keine Mahnungen ab', async () => {
       rechnungen = [{ ...gemahnt, mahnstufe: 0, mahnspesen: 0 } as Invoice & { id: string }];
       const d = await dialog();
       await within(d).findByLabelText(/^Betrag/);
       await waitFor(() => expect(listZahlungen).toHaveBeenCalled());
       expect(within(d).queryByLabelText(/^Davon Mahnspesen und Zinsen/)).toBeNull();
-      expect(gespeicherteMahnungen).not.toHaveBeenCalled();
+      // Die eine Abfrage kommt aus dem Fenster der Rechnung (Paket 24, G-7), nicht aus dem Zahlungsdialog.
+      expect(gespeicherteMahnungen).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -7497,5 +7510,186 @@ describe('Buchhaltungs-Export: Zeitraum und Dateien (Paket 15, D3-C5/D3-P5)', ()
     }
     await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
     expect(await screen.findByLabelText('Summen des Zeitraums')).toBeInTheDocument();
+  });
+});
+
+/*
+  EINE MAHNUNG ZURÜCKNEHMEN (Paket 24, G-7) und OFFENE MAHNKOSTEN (G-8).
+  Gegenprobe: ohne die Änderung gibt es weder „Zurücknehmen …“ noch den
+  Abschnitt, den Filter und die Zeile „Mahnkosten offen“.
+*/
+describe('Mahnung zurücknehmen (G-7)', () => {
+  const inhalt = (stufe: number, kosten = 0) => ({
+    titel: 'x', stufe, rechnung: { nummer: 'RE-2026-0077' }, offen: 1200, kosten, zinsen: 0, forderung: kosten, zeilen: [],
+  });
+  const erste = { id: 'm1', invoiceId: 'r7', stufe: 1, datum: '2026-08-10', frist: '2026-08-17', spesen: 5, inhalt: inhalt(1, 5), angelegtAm: 1 };
+  const zweite = { id: 'm2', invoiceId: 'r7', stufe: 2, datum: '2026-08-20', frist: '2026-08-27', spesen: 10, inhalt: inhalt(2, 15), angelegtAm: 2 };
+  const zurueck = { ...zweite, zurueckgenommenAm: Date.UTC(2026, 7, 21, 10), zurueckgenommenGrund: 'Zahlung war schon da', zurueckgenommenVonName: 'Bettina Buch' };
+  const gemahnt = {
+    id: 'r7', companyId: 'perl', invoiceNumber: 'RE-2026-0077', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-07-01', dueDate: '2026-07-15', totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2,
+    paymentStatus: 'Offen', mahnstufe: 2, gemahntAm: '2026-08-20', mahnfrist: '2026-08-27', mahnspesen: 10,
+  } as unknown as Invoice & { id: string };
+
+  it('nur die jüngste, mit Grund — ohne Grund bleibt der Dialog offen und nichts geschieht', async () => {
+    gespeicherteMahnungen.mockImplementation(async () => [erste, zweite]);
+    rechnungen = [gemahnt];
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0077');
+    const knoepfe = await within(fenster).findAllByRole('button', { name: 'Zurücknehmen …' });
+    expect(knoepfe).toHaveLength(1);
+    expect(knoepfe[0].closest('li')).toHaveTextContent('Mahnung vom 20.08.2026');
+    await userEvent.click(knoepfe[0]);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Mahnung zurücknehmen?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte einen Grund angeben');
+    expect(zuruecknehmen).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Zahlung war schon da');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(zuruecknehmen).toHaveBeenCalledWith('m2', 'Zahlung war schon da'));
+    expect(await screen.findByText('Mahnung zurückgenommen')).toBeInTheDocument();
+  });
+
+  it('danach steht das Schreiben als zurückgenommen da und bleibt ladbar — auch ohne Mahnstufe', async () => {
+    gespeicherteMahnungen.mockImplementation(async () => [{ ...erste, zurueckgenommenAm: Date.UTC(2026, 7, 21, 10), zurueckgenommenGrund: 'Falsche Rechnung', zurueckgenommenVonName: 'Bettina Buch' }]);
+    rechnungen = [{ ...gemahnt, mahnstufe: 0, gemahntAm: undefined, mahnfrist: undefined, mahnspesen: undefined }];
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0077');
+    const zeile = await within(fenster).findByRole('button', { name: 'Zahlungserinnerung vom 10.08.2026 als PDF laden' });
+    expect(zeile).toHaveTextContent('Zurückgenommen am 21.08.2026 von Bettina Buch: Falsche Rechnung');
+    expect(within(fenster).queryByRole('button', { name: 'Zurücknehmen …' })).toBeNull();
+    expect(handlung({ name: 'Zahlungserinnerung erzeugen' })).toBeInTheDocument();
+  });
+
+  it('per Mail geht die jüngste gültige, nicht die zurückgenommene', async () => {
+    gespeicherteMahnungen.mockImplementation(async () => [erste, zurueck]);
+    rechnungen = [{ ...gemahnt, mahnstufe: 1, gemahntAm: '2026-08-10', mahnfrist: '2026-08-17' }];
+    versandListe.mockClear();
+    zeige();
+    await rechnungOeffnen('RE-2026-0077');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Zahlungserinnerung per Mail senden …' })));
+    await waitFor(() => expect(versandListe).toHaveBeenCalledWith('perl', 'mahnung', 'm1'));
+  });
+
+  it('das nächste Schreiben fordert die zurückgenommenen Kosten nicht mit', async () => {
+    kunden = [{ id: 'k1', companyId: 'perl', name: 'Familie Huber', kundenart: 'privat' }] as unknown as typeof kunden;
+    gespeicherteMahnungen.mockImplementation(async () => [erste, zurueck]);
+    rechnungen = [{ ...gemahnt, mahnstufe: 1, gemahntAm: '2026-08-10', mahnfrist: '2026-08-17' }];
+    zeige();
+    await rechnungOeffnen('RE-2026-0077');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
+    // Nur die 5 € der gültigen Erinnerung kommen aus früheren Schreiben.
+    expect(await screen.findByText(/davon € 5,00 aus früheren Schreiben/)).toBeInTheDocument();
+  });
+
+  it('nicht nach einem Storno', async () => {
+    gespeicherteMahnungen.mockImplementation(async () => [erste, zweite]);
+    rechnungen = [{ ...gemahnt, paymentStatus: 'Storniert', cancellationNote: 'x' }];
+    zeige('/invoices?ansicht=alle');
+    const fenster = await rechnungOeffnen('RE-2026-0077');
+    await within(fenster).findByRole('button', { name: /Mahnung vom 20\.08\.2026/ });
+    expect(within(fenster).queryByRole('button', { name: 'Zurücknehmen …' })).toBeNull();
+  });
+});
+
+describe('Offene Mahnkosten (G-8)', () => {
+  beforeEach(kartenAufgeklappt);
+  const bezahlt = {
+    id: 'r8', companyId: 'perl', invoiceNumber: 'RE-2026-0088', projectNumber: '2026-042', customerName: 'Baumeister Gruber',
+    invoiceDate: '2026-07-01', dueDate: '2026-07-15', totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2,
+    paymentStatus: 'Bezahlt', bezahltBetrag: 1200, mahnstufe: 2, gemahntAm: '2026-08-20', mahnfrist: '2026-08-27', mahnspesen: 10,
+  } as unknown as Invoice & { id: string };
+  const mahnung2 = { id: 'm2', invoiceId: 'r8', stufe: 2, datum: '2026-08-20', frist: '2026-08-27', spesen: 10, angelegtAm: Date.UTC(2026, 7, 20),
+    inhalt: { titel: 'Mahnung', stufe: 2, rechnung: { nummer: 'RE-2026-0088' }, offen: 1213.16, kosten: 10, zinsen: 3.16, zeilen: [] } };
+  const offen = () => offeneMahnkosten.mockImplementation(async () => [{ rechnung: bezahlt, gefordert: 13.16, offen: 13.16 }]);
+  beforeEach(() => {
+    bisherigeZahlungen = [{ id: 'z1', invoiceId: 'r8', datum: '2026-08-25', betrag: 1200, art: 'Überweisung' }] as typeof bisherigeZahlungen;
+    gespeicherteMahnungen.mockImplementation(async () => [mahnung2]);
+  });
+
+  it('stehen in einem eigenen Abschnitt, auch wenn die Rechnung nicht geladen ist — Mahnlauf und Kennzahlen zählen sie nicht', async () => {
+    const zuMahnen = { ...bezahlt, id: 'o1', invoiceNumber: 'RE-2026-0100', customerName: 'Familie Huber', paymentStatus: 'Offen', bezahltBetrag: 0, mahnstufe: 0, gemahntAm: undefined, mahnfrist: undefined, totalBrutto: 300 } as unknown as Invoice & { id: string };
+    offene = [zuMahnen];
+    offen();
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: /^Zu mahnen \(1\)/ })).closest('section')!;
+    const kopf = within(karte).getByRole('heading', { name: /Rechnung bezahlt, Mahnkosten offen/ });
+    expect(kopf).toBeInTheDocument();
+    expect(within(karte).getByText('RE-2026-0088')).toBeInTheDocument();
+    expect(karte).toHaveTextContent(/€\s13,16/);
+    expect(karte.querySelector('.rechnungen-summe')).toHaveTextContent(/€\s300,00 offen/);
+    // „Mahnen“ nur an der offenen, nicht an der bezahlten.
+    expect(within(karte).getAllByRole('button', { name: 'Mahnen' })).toHaveLength(1);
+  });
+
+  it('„Zahlung eintragen“ schlägt genau die Mahnkosten vor und verbucht sie als solche', async () => {
+    offen();
+    createZahlungAufgeteilt.mockClear();
+    zeige();
+    await screen.findByRole('heading', { name: /Rechnung bezahlt, Mahnkosten offen/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Zahlung eintragen' }));
+    const d = await screen.findByRole('dialog', { name: /Zahlungen — RE-2026-0088/ });
+    expect(within(d).getByLabelText(/^Betrag/)).toHaveValue('13,16');
+    expect(await within(d).findByLabelText(/^Davon Mahnspesen und Zinsen/)).toHaveValue('13,16');
+    await userEvent.click(within(d).getByRole('button', { name: 'Zahlung eintragen' }));
+    await waitFor(() => expect(createZahlungAufgeteilt).toHaveBeenCalled());
+    expect(createZahlungAufgeteilt.mock.calls[0].slice(1)).toEqual([expect.objectContaining({ invoiceId: 'r8', betrag: 0 }), { mahnkosten: 13.16 }]);
+  });
+
+  it('„Verzichten“ verlangt einen Grund und bucht nichts', async () => {
+    offen();
+    createZahlung.mockClear();
+    zeige();
+    await screen.findByRole('heading', { name: /Rechnung bezahlt, Mahnkosten offen/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Verzichten …' }));
+    const d = await screen.findByRole('dialog', { name: 'Auf Mahnkosten verzichten?' });
+    await userEvent.type(within(d).getByLabelText(/^Grund/), 'Stammkunde');
+    await userEvent.click(within(d).getByRole('button', { name: 'Verzichten' }));
+    await waitFor(() => expect(verzichten).toHaveBeenCalledWith('r8', 'Stammkunde'));
+    expect(createZahlung).not.toHaveBeenCalled();
+  });
+
+  it('der Filter „Mahnkosten offen“ zeigt genau sie, über alle Rechnungen', async () => {
+    rechnungen = [{ ...bezahlt, id: 'r9', invoiceNumber: 'RE-2026-0089', mahnstufe: 0 } as Invoice & { id: string }];
+    offen();
+    zeige('/invoices?ansicht=alle');
+    await screen.findByText(/RE-2026-0089/);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rechnungen nach Status filtern' }), 'Mahnkosten offen');
+    await waitFor(() => expect(screen.queryByText(/RE-2026-0089/)).toBeNull());
+    expect(await screen.findByText(/Mahnkosten offen:/)).toHaveTextContent(/€\s13,16/);
+  });
+
+  it('das Fenster nennt sie — nach dem Verzicht den Grund, und er lässt sich aufheben', async () => {
+    rechnungen = [bezahlt];
+    zeige('/invoices?ansicht=alle');
+    let fenster = await rechnungOeffnen('RE-2026-0088');
+    expect(await within(fenster).findByText('Mahnkosten offen')).toBeInTheDocument();
+    expect(handlung({ name: 'Auf Mahnkosten verzichten …' })).toBeInTheDocument();
+    cleanup();
+
+    rechnungen = [{ ...bezahlt, mahnkostenVerzichtAm: Date.UTC(2026, 7, 28, 10), mahnkostenVerzichtGrund: 'Stammkunde' }];
+    zeige('/invoices?ansicht=alle');
+    fenster = await rechnungOeffnen('RE-2026-0088');
+    expect(await within(fenster).findByText('am 28.08.2026: Stammkunde')).toBeInTheDocument();
+    expect(within(fenster).queryByText('Mahnkosten offen')).toBeNull();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Verzicht auf Mahnkosten aufheben …' })));
+    const d = await screen.findByRole('dialog', { name: 'Verzicht aufheben?' });
+    await userEvent.click(within(d).getByRole('button', { name: 'Verzicht aufheben' }));
+    await waitFor(() => expect(verzichtAufheben).toHaveBeenCalledWith('r8'));
+  });
+
+  it('lassen sie sich nicht laden, sagt es eine Zeile', async () => {
+    offeneMahnkosten.mockImplementation(async () => { throw new Error('weg'); });
+    zeige();
+    expect(await screen.findByText('Offene Mahnkosten konnten nicht geladen werden.')).toBeInTheDocument();
+  });
+
+  it('gleich bleibt: ohne offene Mahnkosten keine Karte und kein Abschnitt', async () => {
+    rechnungen = [{ ...bezahlt, mahnkostenBetrag: 13.16 }];
+    zeige('/invoices?ansicht=alle');
+    await screen.findByText(/RE-2026-0088/);
+    expect(screen.queryByText(/^Zu mahnen/)).toBeNull();
+    expect(screen.queryByText(/Mahnkosten offen:/)).toBeNull();
   });
 });

@@ -21,4 +21,5 @@ export const KOPF_SPALTEN = [
   'ruecklass_betrag', 'ruecklass_bis', 'ruecklass_garantie_am', 'ruecklass_garantie_bank', 'ruecklass_garantie_nr',
   'ruecklass_garantie_bis', 'aussteller_stand', 'storno_aussteller_stand', 'mahnkosten_betrag', 'skonto_zugesagt',
   'erstellungsversuch', 'storno_bezahlt', 'material_je_ausgabe',
+  'mahnkosten_verzicht_am', 'mahnkosten_verzicht_grund',
 ].join(',');

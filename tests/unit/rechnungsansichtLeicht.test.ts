@@ -18,6 +18,12 @@ describe('Rechnungsansicht: seltene Fenster nachgeladen', () => {
     expect(q).toMatch(/const BankgarantieDialog = lazy\(\(\) => import\('\.\/BankgarantieDialog'\)\);/);
     expect(q).not.toMatch(/^import BelegMailDialog|^import BankgarantieDialog/m);
   });
+  // Paket 24: mit G-7/G-8 waren es 135,8 KB; Storno und die Rückfragen zur Mahnung nachgeladen 134,4 KB.
+  it('ebenso Storno und die Rückfragen zur Mahnung', () => {
+    expect(q).toMatch(/const StornoFenster = lazy\(\(\) => import\('\.\/StornoFenster'\)\);/);
+    expect(q).toMatch(/const MahnFolgeFenster = lazy\(\(\) => import\('\.\/MahnFolgeFenster'\)\);/);
+    expect(q).not.toMatch(/^import StornoFenster|^import MahnFolgeFenster/m);
+  });
   it('die E-Rechnung bleibt fest eingebunden (Begründung oben)', () => {
     expect(q).toMatch(/^import EbInterfaceDialog from '\.\/EbInterfaceDialog';/m);
   });

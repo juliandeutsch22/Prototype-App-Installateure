@@ -382,6 +382,7 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   anforderungen_fuer_andere_erfasst: VERMERK,
   abholbereit_trotz_fehlbestand: VERMERK,
   mahnungen_ausgestellt: { auf: 'Mahnungen' },
+  mahnungen_zurueckgenommen: { auf: 'Mahnungen' },
   betriebsurlaube_angelegt: VERMERK,
   einkaufsposten_angelegt: VERMERK,
   plaene_hochgeladen: { sofort: 'plaene_hochgeladen' },
