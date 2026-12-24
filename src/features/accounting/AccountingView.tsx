@@ -100,14 +100,14 @@ function abschlussText(a: Pick<Monatsabschluss, 'aktion' | 'am' | 'vonName'>): s
   return `${a.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(localDateStr(new Date(a.am)))}${a.vonName ? ` von ${a.vonName}` : ''}`;
 }
 
-/** „Austritt von Anna Huber: ohne → 16.10.2026, am 03.12.2026 von Petra Perl“ */
+/** „Austritt von Anna Huber: bisher ohne, jetzt 16.10.2026 (03.12.2026, Petra Perl)“ */
 function aenderungText(a: AbschlussAenderung): string {
   const wert = (tag: string | null) => (tag ? datumAT(tag) : 'ohne');
   const wer = a.name ?? 'Ausgeschiedene Person';
   const was = a.feld === 'angelegt'
     ? `${wer} neu angelegt, Zeitkonto ab ${wert(a.neu)}`
-    : `${{ eintritt: 'Eintritt', app_start_date: 'Saldo-Start', austritt: 'Austritt' }[a.feld]} von ${wer}: ${wert(a.alt)} → ${wert(a.neu)}`;
-  return `${was}, am ${datumAT(localDateStr(new Date(a.am)))}${a.von ? ` von ${a.von}` : ''}`;
+    : `${{ eintritt: 'Eintritt', app_start_date: 'Saldo-Start', austritt: 'Austritt' }[a.feld]} von ${wer}: bisher ${wert(a.alt)}, jetzt ${wert(a.neu)}`;
+  return `${was} (${datumAT(localDateStr(new Date(a.am)))}${a.von ? `, ${a.von}` : ''})`;
 }
 
 /** Was im Seitenfenster gerade steht, wenn es nicht die Person ist. */
@@ -1362,7 +1362,7 @@ export default function AccountingView() {
               WARUM DIESE UNTERSCHEIDUNG. „Keine aktiven Mitarbeiter mit
               Zeitkonto" stand hier auch dann, wenn der Betrieb sehr wohl
               Benutzer hat — nur eben keinen, der ein Zeitkonto FÜHRT.
-              Die Administration tut das nie, die Geschäftsführung nur, wenn
+              Geschäftsführung und Administration tun das nur, wenn
               es in ihrer Benutzerakte eingeschaltet ist (siehe
               `fuehrtZeitkonto`); ohne das erscheinen sie hier nicht, auch
               nicht mit eigenen Buchungen.
@@ -1375,7 +1375,7 @@ export default function AccountingView() {
             {alleRows.length === 0
               ? users.length === 0
                 ? 'Noch keine Benutzer angelegt.'
-                : 'Kein Konto erscheint in dieser Auswertung. Hier steht, wer ein Zeitkonto führt: Monteure, Verwaltung, Buchhaltung und Projektleiter, die Geschäftsführung nur, wenn es in ihrer Benutzerakte eingeschaltet ist. Der Administrator steht hier nie.'
+                : 'Kein Konto erscheint in dieser Auswertung. Hier steht, wer ein Zeitkonto führt: Monteure, Verwaltung, Buchhaltung und Projektleiter, Geschäftsführung und Administrator nur, wenn es in ihrer Benutzerakte eingeschaltet ist.'
               : suche
                 ? `Kein Mitarbeiter passt zu „${suche}“.`
                 : 'Alle Zeitkonten sind vollständig.'}

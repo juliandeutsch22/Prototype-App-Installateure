@@ -854,7 +854,7 @@ export default function TimeView() {
                 Datenlücke; rot dargestellt behauptete er das Gegenteil. */}
             {/*
               Die Saldo-Kachel nur fuer alle, die ein Zeitkonto FUEHREN (siehe
-              `fuehrtZeitkonto`). Wer keines hat — die Administration, eine
+              `fuehrtZeitkonto`). Wer keines hat — Administration oder
               Geschaeftsfuehrung ohne Zeitkonto —, sah dort dauerhaft „— Kein
               Startdatum konfiguriert", was wie ein Einrichtungsfehler aussieht,
               den niemand beheben kann. Buchen koennen sie trotzdem.

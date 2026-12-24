@@ -508,7 +508,7 @@ export interface AppUser {
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
   rechnungenLesen?: boolean;
-  /** Nur Geschäftsführung: führt ein Zeitkonto (siehe `fuehrtZeitkonto`). */
+  /** Nur Geschäftsführung und Administrator: führt ein Zeitkonto (siehe `fuehrtZeitkonto`). */
   fuehrtZeitkonto?: boolean;
   createdAt?: number;
 }

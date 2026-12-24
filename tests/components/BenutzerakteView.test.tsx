@@ -847,6 +847,21 @@ describe('Kunden pflegen und Zeitkonto', () => {
     expect(profilAendern.mock.calls[0][1]).toMatchObject({ fuehrtZeitkonto: true, kundenPflegen: false });
   });
 
+  // Grenze 11 (Paket 21). GEGENPROBE: solange `mitZeitkontoWahl` nur die Geschäftsführung kennt, rot.
+  it('lässt auch beim Administrator das Zeitkonto wählen', async () => {
+    gefunden = person({ uid: 'u2', name: 'Ada Admin', role: 'Administrator' });
+    // Die Akte eines Administrators bearbeitet nur ein Administrator.
+    angemeldet = { uid: 'ad9', companyId: 'perl', name: 'Admin', role: 'Administrator' };
+    zeige();
+    await bearbeite();
+    const schalter = await screen.findByRole('switch', { name: 'Führt ein Zeitkonto' });
+    expect(schalter).not.toBeChecked();
+    await userEvent.click(schalter);
+    await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ role: 'Administrator', fuehrtZeitkonto: true });
+  });
+
   it('nimmt die Freigabe beim Wechsel zum Monteur mit weg', async () => {
     gefunden = person({ uid: 'u2', role: 'Verwaltung', kundenPflegen: true });
     zeige();

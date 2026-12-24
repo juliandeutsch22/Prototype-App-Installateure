@@ -847,9 +847,9 @@ function StammdatenFormular({
       <div className="space-y-4 border-t border-line pt-4">
         <p className="section-label">Zeitkonto</p>
         {/*
-          Nur die Geschäftsführung wählt: der angestellte Geschäftsführer hat
-          ein Soll, der Inhaber meist nicht. Für alle anderen legt die Rolle
-          es fest (siehe `fuehrtZeitkonto`).
+          Nur Geschäftsführung und Administration wählen: der angestellte
+          Geschäftsführer hat ein Soll, der Inhaber meist nicht. Für alle
+          anderen legt die Rolle es fest (siehe `fuehrtZeitkonto`).
         */}
         {mitZeitkontoWahl(entwurf.role) && (
           <div className="flex flex-wrap items-center gap-2">
@@ -861,7 +861,7 @@ function StammdatenFormular({
                 onChange={(wert) => setze('fuehrtZeitkonto', wert)}
               />
             </div>
-            <InfoHint about="Zeitkonto der Geschäftsführung">
+            <InfoHint about="Zeitkonto">
               Mit Zeitkonto gibt es ein Soll und einen Saldo, die Person steht in der
               Mitarbeiterübersicht, und die Startseite meldet Tage ohne Buchung. Ohne Zeitkonto
               kann sie trotzdem Zeit buchen.

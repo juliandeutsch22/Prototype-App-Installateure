@@ -522,8 +522,7 @@ describe('Mitarbeiteruebersicht — die leere Liste erklaert sich', () => {
     );
 
     expect(await screen.findByText(/Kein Konto erscheint in dieser Auswertung/)).toBeInTheDocument();
-    expect(screen.getByText(/Der Administrator steht hier nie/)).toBeInTheDocument();
-    expect(screen.getByText(/Geschäftsführung nur, wenn es in ihrer Benutzerakte eingeschaltet ist/)).toBeInTheDocument();
+    expect(screen.getByText(/Geschäftsführung und Administrator nur, wenn es in ihrer Benutzerakte eingeschaltet ist/)).toBeInTheDocument();
   });
 
   /*
@@ -567,8 +566,20 @@ describe('Mitarbeiteruebersicht — die leere Liste erklaert sich', () => {
     expect(await personKnopf('Julian Deutsch')).toBeInTheDocument();
   });
 
-  it('und die Administration nie — auch nicht mit gesetztem Haken', async () => {
-    benutzer = [{ ...gf, id: 'ad', uid: 'ad', name: 'Ada Admin', role: 'Administrator', fuehrtZeitkonto: true }];
+  it('die Administration nur, wenn ihr Zeitkonto eingeschaltet ist (Grenze 11)', async () => {
+    const ada: AppUser = { ...gf, id: 'ad', uid: 'ad', name: 'Ada Admin', role: 'Administrator' };
+    benutzer = [{ ...ada, fuehrtZeitkonto: true }];
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AccountingView />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await personKnopf('Ada Admin')).toBeInTheDocument();
+    cleanup();
+    zwischenspeicherLeeren();
+    benutzer = [{ ...ada, fuehrtZeitkonto: false }];
     render(
       <MemoryRouter>
         <ToastProvider>
@@ -2131,7 +2142,7 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     zeichneSeite('/accounting?monat=2026-07');
     expect(await screen.findByText(/Seit dem Abschluss hat sich eine Angabe geändert/)).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Anzeigen' }));
-    expect(screen.getByText('Austritt von Anna Huber: ohne → 16.07.2026, am 20.08.2026 von Petra Perl')).toBeVisible();
+    expect(screen.getByText('Austritt von Anna Huber: bisher ohne, jetzt 16.07.2026 (20.08.2026, Petra Perl)')).toBeVisible();
     danachLaden.mockResolvedValue([]);
   });
 

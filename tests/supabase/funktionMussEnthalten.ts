@@ -103,7 +103,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'public.zeitkonto_salden(uuid)',
-    merkmale: ['app.zeitkonto_monate_gemerkt('],
-    warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000)',
+    merkmale: ['app.zeitkonto_monate_gemerkt(', 'u.role in (\'Geschäftsführung\', \'Administrator\') and u.fuehrt_zeitkonto'],
+    warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000); Zeitkonto für Administratoren (20261228032000)',
   },
 ];

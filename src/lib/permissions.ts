@@ -179,10 +179,11 @@ export const canExtendTimeEntry = (r: Role) =>
  * trotzdem mit „17 Tage fehlen“. Jetzt:
  *
  *   Monteur, Verwaltung, Buchhaltung, Projektleitung — ja.
- *   Administration — nein. Sie ist eine Funktion im System, kein
- *                    Arbeitsverhältnis mit Stundensoll.
  *   Geschäftsführung — je Person, in der Benutzerakte. Der angestellte
  *                    Geschäftsführer hat ein Soll, der Inhaber meist nicht.
+ *   Administration — ebenso je Person (Paket 21, Grenze 11). Die Rolle ist
+ *                    eine Funktion im System, aber im kleinen Betrieb trägt
+ *                    sie oft eine angestellte Person. Ohne den Schalter nein.
  *
  * Wer ein Zeitkonto führt, erscheint auch in der Mitarbeiterübersicht, und
  * nur ihn mahnt die Startseite wegen fehlender Tage. Beides war früher eine
@@ -191,7 +192,7 @@ export const canExtendTimeEntry = (r: Role) =>
 export const fuehrtZeitkonto = (p: { role: Role; fuehrtZeitkonto?: boolean }) =>
   p.role === 'Mitarbeiter' || p.role === 'Verwaltung' || p.role === 'Buchhaltung'
   || p.role === 'Projektleiter'
-  || (p.role === 'Geschäftsführung' && p.fuehrtZeitkonto === true);
+  || ((p.role === 'Geschäftsführung' || p.role === 'Administrator') && p.fuehrtZeitkonto === true);
 
 /**
  * Wer Kunden anlegen, ändern, löschen und aus einer Datei übernehmen darf.

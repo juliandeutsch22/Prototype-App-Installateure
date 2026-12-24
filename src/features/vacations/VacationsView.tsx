@@ -969,9 +969,8 @@ export default function VacationsView() {
       });
       if (entscheidung === 'Genehmigt') {
         /*
-          „IM ZEITKONTO" NUR, WO ES EINES GIBT (Launch-Check, M4): die
-          Administration führt keines, und die Meldung behauptete trotzdem
-          eines. Eingetragen werden die Tage auch dort — als Beleg der
+          „IM ZEITKONTO" NUR, WO ES EINES GIBT (Launch-Check, M4): eine
+          Administration ohne Zeitkonto las hier trotzdem von einem. Eingetragen werden die Tage auch dort — als Beleg der
           Abwesenheit, der die Buchung an diesen Tagen sperrt.
         */
         const antragsteller = belegschaft.find((u) => u.uid === antrag.userId);
@@ -1422,11 +1421,9 @@ export default function VacationsView() {
       {error && <ErrorState message={error} />}
 
       {/*
-        OHNE ZEITKONTO KEIN RESTURLAUB (Testbericht 30.09.2026, G13). Die
-        Administration führt keines — sie ist eine Funktion im System, kein
-        Arbeitsverhältnis (`fuehrtZeitkonto`); ebenso die Geschäftsführung,
-        wenn es in ihrer Akte aus ist. Vorher stand bei ihr trotzdem ein
-        Resturlaub, gerechnet aus der Vorgabe von 25 Tagen.
+        OHNE ZEITKONTO KEIN RESTURLAUB (Testbericht 30.09.2026, G13):
+        Administration und Geschäftsführung, wenn es in ihrer Akte aus ist
+        (`fuehrtZeitkonto`). Vorher stand bei ihnen trotzdem ein Resturlaub, gerechnet aus der Vorgabe von 25 Tagen.
       */}
       {/*
         ALLES OBEN ERST MIT SEINEN DATEN (Analyse 10.10.2026): Resturlaub,

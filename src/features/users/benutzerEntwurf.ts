@@ -198,7 +198,7 @@ export const mitLagerFreigaben = (r: Role) => r === 'Verwaltung';
 /** „Rechnungen lesen“ — nur für die Projektleitung angeboten (M38). */
 export const mitRechnungsFreigabe = (r: Role) => r === 'Projektleiter';
 /** Für welche Rolle das Zeitkonto wählbar ist — die anderen legt die Rolle fest. */
-export const mitZeitkontoWahl = (r: Role) => r === 'Geschäftsführung';
+export const mitZeitkontoWahl = (r: Role) => r === 'Geschäftsführung' || r === 'Administrator';
 
 export function leererEntwurf(): BenutzerEntwurf {
   return {
