@@ -24,6 +24,8 @@ Lohn-CSV. **Alle sechs und der Verdacht sind mit einer roten Prüfung am Code vo
 5. **Angaben im eigenen Antrag** (`20261224008000`): Name, Tage, Stunden und Zeitguthaben setzt beim
    Anlegen die Datenbank, den Namen auch an der eigenen Zeitbuchung. Den Namen nachträglich zu ändern
    weist sie ab. Bestehende Zeilen, die Dienstrolle und Einträge des Büros für andere bleiben unberührt.
+   Wird eine Buchung von vor einer Umbenennung aufgeteilt, behalten ihre Teile den Namen, der an diesem
+   Tag schon steht.
 6. **Offener Nachweis** (`20261224009000`): die Löschvorschau nennt offene Anträge mit Nachweis unter
    „Zuerst entscheiden“, „Jetzt löschen“ ist gesperrt, und die Datenbank weist die Löschung ab. Das
    Entscheiden entfernt die Datei wie bisher. Die Auskunft sagt, dass ein Nachweis gespeichert ist, ohne
@@ -37,7 +39,9 @@ Lohn-CSV. **Alle sechs und der Verdacht sind mit einer roten Prüfung am Code vo
 - `tests/supabase/urlaubUndPersonendaten.test.ts`: Funde 1, 4, 5, 6 samt „bleibt gleich“.
 - `VacationsView.test.tsx`, `Datenauskunft.test.tsx`: was auf der Seite steht.
 - Nachgetragen: `funktionMussEnthalten.ts`, `migrationenTextersatz.test.ts`, `supportEinblickWaechter.test.ts`
-  (dem Support verschlossen), `funktionsgrenzen.test.ts`, `netzFrist.ts`.
+  (dem Support verschlossen), `funktionsgrenzen.test.ts`, `typenSpalten.test.ts`, `netzFrist.ts`.
+- Angepasst: `zeitAufteilen.test.ts` legt eine Person mit dem Namen an, den sie an ihrer Buchung erwartet;
+  den frei mitgeschickten nimmt die Datenbank nicht mehr an.
 
 ## Nicht gebaut, mit Grund
 
