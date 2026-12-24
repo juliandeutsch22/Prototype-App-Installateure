@@ -20,8 +20,8 @@ let antwort: () => Promise<Response> = async () => new Response('{}', { status: 
 
 /*
   OHNE ECHTZEIT, wie in `ausgangsfachFrist.test.ts`: der Client sucht beim
-  Anlegen ein WebSocket; Node 20 der CI hat keines eingebaut, dort scheiterte
-  schon `createClient`. Geprüft wird nur der Weg über `fetch`.
+  Anlegen ein WebSocket, und Node 20 (die CI bis zum 23.12.2026) hat keines
+  eingebaut. Geprüft wird nur der Weg über `fetch`.
 */
 class KeinWebSocket {
   constructor() {
