@@ -62,7 +62,7 @@ test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({
 
   await anmelden(page, MONTEUR.email);
 
-  await menue(page, 'Handwerksscheine', 'Scheine');
+  await menue(page, 'Handwerksscheine');
   await page.getByRole('link', { name: 'Neuer Schein' }).first().click();
 
   /*
@@ -260,7 +260,7 @@ test('Im Keller ohne Netz: Schein mit Foto unterschrieben, mit dem Netz angekomm
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Handwerksscheine', 'Scheine');
+  await menue(page, 'Handwerksscheine');
   await page.getByRole('link', { name: 'Neuer Schein' }).first().click();
   await page.getByLabel('Baustelle', { exact: true }).selectOption(BAUSTELLE.nummer);
   await expect(page.getByRole('heading', { name: /^Fotos \(/ })).toBeVisible();

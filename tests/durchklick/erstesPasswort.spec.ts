@@ -83,7 +83,8 @@ test('Wer über den Link kommt, vergibt ein Passwort — und kommt damit wieder 
     erscheint, sagt noch nichts; dass das Passwort danach TRÄGT, ist die
     Frage, an der der alte Stand gescheitert ist.
   */
-  await page.getByRole('button', { name: /Abmelden/ }).first().click();
+  await page.getByRole('button', { name: /Profil öffnen$/ }).locator('visible=true').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible({ timeout: 20_000 });
 
   await page.getByLabel('E-Mail').fill(email);

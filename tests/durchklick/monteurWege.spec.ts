@@ -45,7 +45,7 @@ test.afterEach(abraeumen);
 test('Weg 3: „Ich brauche Material für morgen“ — der Tag steht an der Anforderung und in der Liste der Führung', async ({ page, browser }) => {
   test.setTimeout(120_000);
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   await page.getByRole('combobox', { name: /Für welche Baustelle/ }).selectOption(BAUSTELLE.nummer);
   await page.getByRole('button', { name: `${ARTIKEL.name} in die Liste`, exact: true }).click();
   // Der Tipp auf den Korb holt Tag und Notiz ins Bild, „Abschicken“ bleibt darunter stehen.
@@ -103,7 +103,7 @@ test('Weg 6: „Wo muss ich morgen hin und wen rufe ich an?“ — Plan, morgen,
   })).error).toBeNull();
 
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Mein Einsatzplan', 'Plan');
+  await menue(page, 'Mein Einsatzplan');
   const kalender = page.locator('.monatskalender');
   await expect(kalender).toBeVisible({ timeout: 15_000 });
   // Am Monatsletzten liegt morgen im nächsten Monat.

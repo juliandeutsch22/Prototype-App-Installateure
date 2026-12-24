@@ -11,12 +11,11 @@ import { anmelden } from './helfer';
  * - beim Laden steht das Lot ohne Fahrt am aktiven Punkt;
  * - herab sinkt es stetig, federt höchstens 3 px nach und hängt dann mittig
  *   neben dem Punkt; das Seil reicht vom Haken bis an das Blei;
- * - der Haken sitzt auf der Höhe von „Start“: dort hängt das Blei ohne Seil
+ * - der Haken sitzt auf der Höhe von „Heute“: dort hängt das Blei ohne Seil
  *   (E39, 03.11.2026);
  * - herauf wird es stetig eingeholt, ohne Überschwingen;
  * - ein zweiter Klick mitten in der Fahrt führt ohne Sprung zum neuen Ziel;
- * - ohne aktiven Punkt ist das Seil eingeholt und das Blei ausgeblendet —
- *   am Haken neben „Start“ sähe „Start“ sonst aktiv aus;
+ * - jede Seite hängt an ihrem Bereich, auch eine ohne eigenen Reiter;
  * - mit „Bewegung reduzieren“ gibt es keine Fahrt.
  * Gemessen wird gegen die Aufhängung: die Leiste rollt, wenn ein Punkt
  * außerhalb des Bilds angetippt wird, und Aufhängung und Blei rollen mit.
@@ -103,15 +102,15 @@ for (const { name, width, height } of [
     // Beim Laden: ohne Fahrt am Ziel.
     const amStart = await lage(page);
     haengtRichtig(amStart);
-    // Bei „Start“ hängt das Blei ohne Seil direkt am Haken.
-    expect(amStart.seilLaenge, 'bei „Start“ kein Seil').toBeLessThan(1);
+    // Bei „Heute“ hängt das Blei ohne Seil direkt am Haken.
+    expect(amStart.seilLaenge, 'bei „Heute“ kein Seil').toBeLessThan(1);
     expect(amStart.bleiSichtbar).toBe('1');
-    expect(await page.locator('aside .navi-punkt-aktiv svg path').getAttribute('d'), 'Start trägt den Grundriss, kein zweites Lot')
+    expect(await page.locator('aside .navi-punkt-aktiv svg path').getAttribute('d'), '„Heute“ trägt den Grundriss, kein zweites Lot')
       .not.toContain('L5.6 11.4');
 
-    // Herab zu den Handwerksscheinen.
+    // Herab zum Lager, dem letzten Bereich.
     const start = (await lage(page)).bleiOben;
-    const { werte: herab } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /Handwerksscheine|Scheine/ }).click());
+    const { werte: herab } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /^Lager/ }).click());
     const unten = await lage(page);
     haengtRichtig(unten);
     expect(unten.bleiOben).toBeGreaterThan(start + 100);
@@ -123,8 +122,8 @@ for (const { name, width, height } of [
     const bisTief = herab.slice(0, herab.indexOf(tiefster) + 1);
     bisTief.forEach((y, i) => { if (i > 0) expect(y, `Bild ${i} herab`).toBeGreaterThanOrEqual(bisTief[i - 1] - 0.5); });
 
-    // Herauf zu den Baustellen: nur aufwärts, kein Überschwingen.
-    const { werte: herauf } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /^Baustellen$|^Baust/ }).first().click());
+    // Herauf zur Planung: nur aufwärts, kein Überschwingen.
+    const { werte: herauf } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /^Planung/ }).click());
     const oben = await lage(page);
     haengtRichtig(oben);
     herauf.forEach((y, i) => { if (i > 0) expect(y, `Bild ${i} herauf`).toBeLessThanOrEqual(herauf[i - 1] + 0.5); });
@@ -132,9 +131,9 @@ for (const { name, width, height } of [
 
     // Mitten in der Fahrt ein neues Ziel: weiter ohne Sprung, am Ende richtig.
     const umgelenkt = await fahrtAufzeichnen(page, async () => {
-      await page.locator('aside.navi').getByRole('link', { name: /Wartungen|Wartung/ }).click();
+      await page.locator('aside.navi').getByRole('link', { name: /^Lager/ }).click();
       await page.waitForTimeout(90);
-      await page.locator('aside.navi').getByRole('link', { name: /^Start$/ }).click();
+      await page.locator('aside.navi').getByRole('link', { name: /^Heute/ }).click();
     });
     haengtRichtig(await lage(page));
     /*
@@ -149,17 +148,13 @@ for (const { name, width, height } of [
       expect(Math.abs(y - umgelenkt.werte[i - 1]), `Bild ${i} (${Math.round(dt)} ms): kein Sprung`).toBeLessThan(3.5 * dt + 8);
     });
 
-    // Ohne aktiven Punkt („Meine Baustellen“ steht für die Geschäftsführung nicht im Menü): eingeholt.
+    // Auch eine Seite, die für diese Rolle kein Reiter ist, hängt am Bereich, zu dem sie gehört (V11): ein Lot ohne Punkt gibt es angemeldet nicht mehr.
     await page.goto('/my-projects');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
-    const ohne = await lage(page);
-    expect(ohne.punktMitte).toBeNull();
-    expect(ohne.seilLaenge, 'Seil eingeholt').toBeLessThan(1);
-    await expect.poll(async () => (await lage(page)).bleiSichtbar, { message: 'nur der Haken bleibt' }).toBe('0');
-
-    // Wieder ein aktiver Punkt: das Blei ist wieder da.
-    await page.locator('aside.navi').getByRole('link', { name: /^Start$/ }).click();
-    await expect.poll(async () => (await lage(page)).bleiSichtbar).toBe('1');
+    await expect(page.locator('aside .navi-punkt-aktiv')).toContainText('Aufträge');
+    await expect.poll(async () => (await lage(page)).laeuft).toBe(0);
+    haengtRichtig(await lage(page));
+    expect((await lage(page)).bleiSichtbar).toBe('1');
   });
 }
 
@@ -170,7 +165,7 @@ test('mit „Bewegung reduzieren“ springt das Lot ohne Fahrt', async ({ page }
   await anmelden(page, CHEFIN.email);
   await page.goto('/');
   await expect(page.locator('aside .navi-punkt-aktiv')).toBeVisible({ timeout: 15_000 });
-  const { werte: fahrt } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /Handwerksscheine/ }).click());
+  const { werte: fahrt } = await fahrtAufzeichnen(page, () => page.locator('aside.navi').getByRole('link', { name: /^Lager/ }).click());
   const l = await lage(page);
   haengtRichtig(l);
   // Höchstens die Lage vor und nach dem Klick — keine Zwischenstände.

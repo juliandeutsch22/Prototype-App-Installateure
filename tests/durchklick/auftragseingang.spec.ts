@@ -87,7 +87,7 @@ test('die Verwaltung erfasst, die Führung macht daraus eine Baustelle — die A
 
   // 1. Die Verwaltung nimmt den Anruf an.
   await anmelden(page, VERWALTUNG.email);
-  await menue(page, 'Auftragseingang', 'Eingang');
+  await menue(page, 'Auftragseingang');
   await expect(page.getByRole('heading', { level: 1, name: 'Auftragseingang' })).toBeVisible();
   await page.getByRole('button', { name: 'Neuer Eingang' }).click();
   const fenster = page.getByRole('dialog', { name: 'Neuer Eingang' });

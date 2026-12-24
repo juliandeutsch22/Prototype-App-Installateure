@@ -24,7 +24,7 @@ test('Die Zeiterfassung ist vorab geholt, der Wechsel lädt sie nicht noch einma
   await expect.poll(() => geholt.length, { timeout: 30_000 }).toBeGreaterThan(0);
   const vorher = geholt.length;
 
-  await menue(page, 'Zeiterfassung', 'Zeit');
+  await menue(page, 'Zeiterfassung');
   await expect(page.getByRole('heading', { level: 1, name: 'Zeiterfassung' })).toBeVisible();
   expect(geholt.length).toBe(vorher);
   // Ohne Wartezeit kein Balken.

@@ -20,7 +20,7 @@ test.beforeEach(async () => {
 test('Ein Monteur legt Material in den Korb und sendet es ab', async ({ page }) => {
   await anmelden(page, MONTEUR.email);
 
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   await page.getByRole('button', { name: new RegExp(`${ARTIKEL.name} in die Liste`) }).click();
   await page.getByRole('button', { name: /^Anforderung \(\d+\) abschicken$/ }).click();
 
@@ -46,7 +46,7 @@ test('Ein Monteur legt Material in den Korb und sendet es ab', async ({ page }) 
 */
 test('Ein Tipp auf den Kreis legt eines hinein, danach steht die Menge an derselben Stelle, auf jeder Breite', async ({ page }) => {
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   const zeile = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `${ARTIKEL.name} in die Liste` }) });
   const kreis = page.getByRole('button', { name: `${ARTIKEL.name} in die Liste`, exact: true });
   const mehr = page.getByRole('button', { name: `${ARTIKEL.name} in die Liste (eines mehr)` });
@@ -124,7 +124,7 @@ test('Ein Tipp auf den Kreis legt eines hinein, danach steht die Menge an dersel
 */
 test('Die Warenkorb-Leiste liegt als Blatt auf dem Raster, am Handy als Insel über der Navigation', async ({ page }) => {
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   await page.getByRole('button', { name: `${ARTIKEL.name} in die Liste`, exact: true }).click();
   const leiste = page.getByRole('region', { name: 'Warenkorb' });
   await expect(leiste).toBeVisible();
@@ -219,7 +219,7 @@ test('Ein Monteur gibt übriges Material über die sichtbare Zeile zurück', asy
   const vorher = await bestand();
 
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Material anfordern', 'Material');
+  await menue(page, 'Material anfordern');
   await page.getByRole('button', { name: /^Material zurückgeben/ }).click();
 
   const fenster = page.getByRole('dialog', { name: 'Material zurückgeben' });

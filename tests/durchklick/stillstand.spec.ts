@@ -45,7 +45,7 @@ test('Steht die Erneuerung der Anmeldung still, geht der Seitenwechsel trotzdem 
   const erneuern = await ersteFesthalten(page, /\/auth\/v1\/token\?grant_type=refresh_token/);
 
   const geladen = page.waitForResponse((r) => r.url().includes('/rest/v1/') && r.status() < 300, { timeout: 45_000 });
-  await menue(page, 'Zeiterfassung', 'Zeit');
+  await menue(page, 'Zeiterfassung');
   await expect(page.getByRole('heading', { level: 1, name: 'Zeiterfassung' })).toBeVisible({ timeout: 45_000 });
   await geladen;
   // Die festgehaltene wurde aufgegeben und die Erneuerung wiederholt.

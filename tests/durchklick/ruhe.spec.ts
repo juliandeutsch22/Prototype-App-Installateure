@@ -84,20 +84,18 @@ test.afterAll(async () => {
   await admin.from('material_orders').delete().eq('company_id', BETRIEB).eq('note', 'ruhe');
 });
 
-const LEITUNG: [string, string?][] = [
-  ['Rechnungen'], ['Benutzerverwaltung', 'Benutzer'], ['Lager'], ['Urlaub'], ['Handwerksscheine', 'Scheine'], ['Einsatzplanung', 'Planung'],
-];
+const LEITUNG = ['Rechnungen', 'Benutzerverwaltung', 'Lager', 'Urlaub', 'Handwerksscheine', 'Einsatzplanung'];
 
 test('Die Seiten der Leitung springen nicht und zeigen keine vorläufigen Werte', async ({ page }) => {
   test.setTimeout(240_000);
   await anmelden(page, CHEFIN.email);
   await verzoegern(page);
   const befunde: string[] = [];
-  for (const [name, kurz] of LEITUNG) {
+  for (const name of LEITUNG) {
     // Von „Mein Konto“ aus, damit jede Seite ein echter Wechsel ist.
     await page.evaluate(() => { window.history.pushState({}, '', '/settings/meldungen'); window.dispatchEvent(new PopStateEvent('popstate')); });
     await page.waitForTimeout(800);
-    const m = await messen(page, () => menue(page, name, kurz));
+    const m = await messen(page, () => menue(page, name));
     const v = vorlaeufig(m.schnapp);
     if (m.cls >= 0.1) befunde.push(`${name}: Verschiebung ${m.cls.toFixed(3)}`);
     if (v.length) befunde.push(`${name}: vorläufig ${v.join(' | ')}`);
@@ -110,10 +108,10 @@ test('Die Seiten des Monteurs springen nicht und zeigen keine vorläufigen Werte
   await anmelden(page, MONTEUR.email);
   await verzoegern(page);
   const befunde: string[] = [];
-  for (const [name, kurz] of [['Zeiterfassung', 'Zeit'], ['Material anfordern', 'Material'], ['Urlaub']] as [string, string?][]) {
+  for (const name of ['Zeiterfassung', 'Material anfordern', 'Urlaub']) {
     await page.evaluate(() => { window.history.pushState({}, '', '/settings/meldungen'); window.dispatchEvent(new PopStateEvent('popstate')); });
     await page.waitForTimeout(800);
-    const m = await messen(page, () => menue(page, name, kurz));
+    const m = await messen(page, () => menue(page, name));
     const v = vorlaeufig(m.schnapp);
     if (m.cls >= 0.1) befunde.push(`${name}: Verschiebung ${m.cls.toFixed(3)}`);
     if (v.length) befunde.push(`${name}: vorläufig ${v.join(' | ')}`);
@@ -134,7 +132,7 @@ test('Zurück zur Startseite: sofort der letzte Stand statt Platzhaltern', async
   await verzoegern(page);
   await page.evaluate(() => { window.history.pushState({}, '', '/settings/meldungen'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await expect(page.locator('[data-geladen]')).toHaveCount(0);
-  await menue(page, 'Start');
+  await menue(page, 'Heute');
   await expect(page.locator('[data-geladen="ja"]')).toHaveCount(1, { timeout: 250 });
   await expect(page.locator('[data-geladen="nein"]')).toHaveCount(0);
 });

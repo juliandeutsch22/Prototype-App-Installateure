@@ -87,7 +87,7 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   // 2. Die Führung legt die Liegenschaft an — angemeldet erst jetzt, mit eingeschaltetem Modul.
   const chefin = await (await browser.newContext()).newPage();
   await anmelden(chefin, CHEFIN.email);
-  await menue(chefin, 'Liegenschaften', 'Häuser');
+  await menue(chefin, 'Liegenschaften');
   await expect(chefin.getByRole('heading', { level: 1, name: 'Liegenschaften' })).toBeVisible({ timeout: 20_000 });
   await chefin.getByRole('button', { name: 'Neue Liegenschaft' }).click();
   const neu = chefin.getByRole('dialog', { name: 'Neue Liegenschaft' });

@@ -78,7 +78,7 @@ test('Zwei Kataloge mit derselben Nummer: offen, zuordnen, günstigster im Artik
   expect(ek).toEqual({ einkaufspreis: 9 });
 
   // Im Artikelblatt: der Vergleich mit „günstigster“.
-  await page.getByRole('button', { name: 'Katalog', exact: true }).click();
+  await page.locator('nav.bereichs-reiter').getByRole('link', { name: 'Katalog', exact: true }).click();
   await page.locator('#msearch').fill('LV-1');
   await page.getByRole('button', { name: 'Kugelhahn Alpha' }).click();
   const lieferanten = page.getByRole('region', { name: 'Lieferanten' });
