@@ -289,6 +289,8 @@ export default function DashboardView() {
           scheinVerweis={scheinVerweis}
           planVerweis={planVerweis}
           titel="Dein Einsatz heute"
+          // Wer vor allem plant, hat seine Einsätze als Zeilen daneben.
+          kompakt={rolle !== 'monteur'}
           zeitAn={zeitAn}
           // Mit Start/Stopp trägt am Handy die Karte „Arbeitstag“ den Weg zur Zeit — nur wenn sie auch dasteht (E68).
           timerAn={timerAn && !ausgeblendet(wahl, BEREICH_ARBEITSTAG)}
@@ -299,7 +301,7 @@ export default function DashboardView() {
     </>
   );
   const stand = seite.kennzahlen.some((k) => !k.leer) ? <Kennzahlen werte={seite.kennzahlen} /> : null;
-  // Die Zahlen nach dem, was heute eine Uhrzeit hat, und vor den langen Blättern (eigener Einsatz, Mannschaft).
+  // Die Zahlen nach dem, was heute eine Uhrzeit hat, und vor den langen Blättern (eigener Einsatz).
   const tagesKontext = (
     <>
       {tagZeigen && termine.length > 0 && (
@@ -310,27 +312,33 @@ export default function DashboardView() {
       {tagZeigen && seite.heute?.art === 'liste' && (
         <HeuteListe zusatz={seite.heute.zusatz} zeilen={seite.heute.zeilen} verweis={seite.heute.verweis} />
       )}
-      {tagZeigen && seite.heute?.art === 'leitung' && (
-        <HeuteLeitung
-          heute={heute}
-          abwesend={data.abwesendHeute ?? []}
-          tag={data.heuteBetrieb ?? []}
-          abwesenheitUnklar={!!data.abwesenheitUnklar}
-          onErneut={() => void abfrage.refetch()}
-          vorschau={user ? {
-            betrieb: user.companyId,
-            projekte: data.projekte ?? [],
-            namen: data.belegschaftNamen ?? [],
-            materialAn,
-            baustelleSichtbar: darf('/admin-projects'),
-            // Im Einblick des Supports nur lesen — wie in der Planung selbst.
-            darfBearbeiten: !einblick && darf(ZIEL.tag(heute)),
-          } : undefined}
-        />
-      )}
     </>
   );
-  const hatKontext = !!stand || (tagZeigen && ((!monteurMitEinsatz && eigene.length > 0) || termine.length > 0 || !!seite.heute));
+  /*
+    „WER IST WO“ ÜBER DIE GANZE BREITE (V11), unter Aufgaben und Stand: eine
+    Tagesleiste braucht Platz für zehn Stunden, und in der rechten Spalte
+    stand sie als Letztes unter allem anderen.
+  */
+  const werIstWo = tagZeigen && seite.heute?.art === 'leitung' && (
+    <HeuteLeitung
+      heute={heute}
+      abwesend={data.abwesendHeute ?? []}
+      tag={data.heuteBetrieb ?? []}
+      plan={data.tagesplan ?? []}
+      abwesenheitUnklar={!!data.abwesenheitUnklar}
+      onErneut={() => void abfrage.refetch()}
+      vorschau={user ? {
+        betrieb: user.companyId,
+        projekte: data.projekte ?? [],
+        namen: data.belegschaftNamen ?? [],
+        materialAn,
+        baustelleSichtbar: darf('/admin-projects'),
+        // Im Einblick des Supports nur lesen — wie in der Planung selbst.
+        darfBearbeiten: !einblick && darf(ZIEL.tag(heute)),
+      } : undefined}
+    />
+  );
+  const hatKontext = !!stand || (tagZeigen && ((!monteurMitEinsatz && eigene.length > 0) || termine.length > 0 || seite.heute?.art === 'liste'));
   // Auch Ausgeblendetes, das ansteht, ist kein „Heute liegt nichts an“ (E68).
   const hatBedarf = seite.abschnitte.length > 0 || seite.ausgeblendet.length > 0;
 
@@ -372,7 +380,8 @@ export default function DashboardView() {
             <RowMenu about="Startseite" items={[{ label: 'Startseite anpassen …', onSelect: () => setAnpassen(true) }]} />
           )}
           nebenAktion={darf('/assignments/woche') ? (
-            <Link to="/assignments/woche" className="start-planaktion start-hauptaktion">Einsatzplanung</Link>
+            // Kontur: ein Weg, der auch in der Leiste steht, ist keine Hauptaktion (V11).
+            <Link to="/assignments/woche" className="start-planaktion">Einsatzplanung</Link>
           ) : undefined}
         />
       </div>
@@ -416,7 +425,7 @@ export default function DashboardView() {
           <StandBlatt><SkeletonMetrics /></StandBlatt>
         </div>
       ) : (
-        <div className="wert-erscheint space-y-3 lg:space-y-5">
+        <div className="wert-erscheint space-y-6">
           <div className={hatKontext ? 'start-rahmen' : 'start-einspaltig'}>
             <div className="start-arbeit start-breit">
               {monteurMitEinsatz && eigenerEinsatz}
@@ -458,6 +467,7 @@ export default function DashboardView() {
               <aside className="start-kontext" aria-label={tagZeigen ? 'Dein Tagesüberblick' : 'Dein Stand'}>{tagesKontext}</aside>
             )}
           </div>
+          {werIstWo}
         </div>
       )}
 

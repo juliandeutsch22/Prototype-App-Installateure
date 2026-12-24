@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '@/components/Icon';
 import OhneUmbruch from '@/components/OhneUmbruch';
+import StartKarte from './StartKarte';
 import { summe, type Abschnitt, type Ton, type Zeile } from './abschnitte';
 import { ausgeblendetText } from './einrichtung';
 
@@ -149,44 +150,33 @@ export default function Handlungsbedarf({
   const nurWoche = !!woche && jetzt.length === 0;
   const zahl = summe(nurWoche ? abschnitte : jetzt);
   return (
-    <section className="panel karte start-karte start-aufgaben" aria-labelledby="zu-erledigen-titel">
-      <header className="karte-kopf start-karte-kopf">
-        <h2 id="zu-erledigen-titel" className="titel-karte">
-          {/*
-            EINE SCHREIBWEISE FÜR ANZAHLEN IN TITELN (D12, E86): die Zahl in
-            Klammern nach dem Titel, wie überall in der App („Positionen (3)“).
-          */}
-          {`Braucht dich ${nurWoche ? 'diese Woche' : 'heute'} (${zahl})`}
-        </h2>
-      </header>
-      <div className="karte-buendig start-karte-inhalt">
-        {jetzt.map((a) => <AbschnittBlock key={a.key} a={a} />)}
-        {woche && !nurWoche && (
-          <button type="button" className="start-weiter start-wartet w-full text-left" aria-expanded={wocheOffen} onClick={() => setWocheOffen((o) => !o)}>
-            {wocheOffen ? 'weniger anzeigen' : `${woche.anzahl} ${woche.anzahl === 1 ? 'weiteres, das' : 'weitere, die'} warten ${woche.anzahl === 1 ? 'kann' : 'können'}`}
+    <StartKarte className="start-aufgaben" titel={`Braucht dich ${nurWoche ? 'diese Woche' : 'heute'}`} anzahl={zahl}>
+      {jetzt.map((a) => <AbschnittBlock key={a.key} a={a} />)}
+      {woche && !nurWoche && (
+        <button type="button" className="start-weiter start-wartet w-full text-left" aria-expanded={wocheOffen} onClick={() => setWocheOffen((o) => !o)}>
+          {wocheOffen ? 'weniger anzeigen' : `${woche.anzahl} ${woche.anzahl === 1 ? 'weiteres, das' : 'weitere, die'} warten ${woche.anzahl === 1 ? 'kann' : 'können'}`}
+        </button>
+      )}
+      {/* Aufgeklappt gleich alle: ein zweites „und N weitere“ darunter wäre ein Tipp zu viel. */}
+      {woche && (nurWoche || wocheOffen) && (
+        <AbschnittBlock a={nurWoche ? woche : alleZeilen(woche)} ohneKopf={nurWoche} />
+      )}
+      {abschnitte.length === 0 && (
+        <p className="start-ausgeblendet-leer">In den eingeblendeten Themen steht nichts an.</p>
+      )}
+      {ausgeblendet.length > 0 && (
+        <>
+          <button type="button" className="start-weiter w-full text-left" aria-expanded={zeigen} onClick={() => setZeigen((z) => !z)}>
+            {ausgeblendetText(ausgeblendet.length, summe(ausgeblendet), !!zaehlwort)} · {zeigen ? 'verbergen' : 'anzeigen'}
           </button>
-        )}
-        {/* Aufgeklappt gleich alle: ein zweites „und N weitere“ darunter wäre ein Tipp zu viel. */}
-        {woche && (nurWoche || wocheOffen) && (
-          <AbschnittBlock a={nurWoche ? woche : alleZeilen(woche)} ohneKopf={nurWoche} />
-        )}
-        {abschnitte.length === 0 && (
-          <p className="start-ausgeblendet-leer">In den eingeblendeten Themen steht nichts an.</p>
-        )}
-        {ausgeblendet.length > 0 && (
-          <>
-            <button type="button" className="start-weiter w-full text-left" aria-expanded={zeigen} onClick={() => setZeigen((z) => !z)}>
-              {ausgeblendetText(ausgeblendet.length, summe(ausgeblendet), !!zaehlwort)} · {zeigen ? 'verbergen' : 'anzeigen'}
-            </button>
-            {zeigen && (
-              <div aria-label="Ausgeblendet">
-                {ausgeblendet.map((a) => <AbschnittBlock key={`aus-${a.key}`} a={a} />)}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+          {zeigen && (
+            <div aria-label="Ausgeblendet">
+              {ausgeblendet.map((a) => <AbschnittBlock key={`aus-${a.key}`} a={a} />)}
+            </div>
+          )}
+        </>
+      )}
+    </StartKarte>
   );
 }
 

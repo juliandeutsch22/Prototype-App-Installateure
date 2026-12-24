@@ -18,6 +18,7 @@ import type { FensterStart } from './EinsatzFenster';
 import { lokalesDatum } from './wochenplan';
 import { tagKurz, type Brett, type Gruppe } from './planTypen';
 import { kurzname, kurzPerson } from './kurzname';
+import { useSpaltenrast } from './spaltenrast';
 import { ortAus } from './wochenTermine';
 import {
   balkenBilden,
@@ -181,17 +182,18 @@ export default function MonatsAnsicht({
   /*
     AM TABLET ROLLT DER MONAT SEITLICH (V11): 31 Tage auf 640 px waren 16 px
     breit — zu schmal für einen Finger und für jede Beschriftung. Wie in der
-    Woche steht heute beim Öffnen und nach dem Blättern neben der
-    Namensspalte; wo alles passt (Schreibtisch), geschieht nichts.
+    Woche beginnt die Ansicht auf einer Spaltenkante, mit heute neben der
+    Namensspalte; am Monatsende stehen die Tage davor mit da, statt dass acht
+    Tage auf die ganze Breite gezogen würden. Wo alles passt (Schreibtisch),
+    geschieht nichts.
   */
-  const huelle = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const el = huelle.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
-    const kopf = el.querySelector<HTMLElement>('[data-heute]');
-    const ecke = el.querySelector<HTMLElement>('.mo-ecke');
-    el.scrollLeft = kopf ? Math.max(0, kopf.offsetLeft - (ecke?.offsetWidth ?? 0)) : 0;
-  }, [erster, heute, sicht]);
+  const huelle = useSpaltenrast<HTMLDivElement>(`${erster}|${heute}|${sicht}`, '', {
+    flaeche: '.mo-flaeche',
+    ecke: '.mo-ecke',
+    tage: '.mo-ecke ~ button',
+    ziele: ['[data-heute]'],
+    hoechstens: 52,
+  });
 
   /* ── Namen ── */
   const namen = useMemo(() => new Map(staff.map((u) => [u.uid, u.name])), [staff]);

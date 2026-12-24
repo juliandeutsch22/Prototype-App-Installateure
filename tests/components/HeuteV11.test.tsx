@@ -41,7 +41,7 @@ describe('Braucht dich heute (V11)', () => {
 
   it('was warten kann, steht einen Tipp entfernt — dann gleich alles; der Titel zählt nur, was heute braucht', async () => {
     zeige([HEUTE, WOCHE]);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Braucht dich heute \(1\)$/);
+    expect(screen.getByRole('heading', { level: 2, name: 'Braucht dich heute (1)' })).toBeInTheDocument();
     expect(screen.queryByText('Budget')).toBeNull();
     const knopf = screen.getByRole('button', { name: '4 weitere, die warten können' });
     expect(knopf).toHaveAttribute('aria-expanded', 'false');
@@ -57,7 +57,11 @@ describe('Braucht dich heute (V11)', () => {
 
   it('liegt nur für die Woche etwas an, steht es offen da, und der Titel verspricht kein „heute“', () => {
     zeige([WOCHE]);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Braucht dich diese Woche \(4\)$/);
+    expect(screen.getByRole('heading', { level: 2, name: 'Braucht dich diese Woche (4)' })).toBeInTheDocument();
+    // Sichtbar steht die Zahl im Achskreis wie auf jeder Seite, nicht noch einmal in Klammern.
+    const kopf = screen.getByRole('heading', { level: 2 });
+    expect(kopf.querySelector('.achskreis')).toHaveTextContent(/^4$/);
+    expect(kopf.querySelector('.abschnitt-linie')).not.toBeNull();
     expect(screen.getByText('Budget')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /warten/ })).toBeNull();
     // Der Rest klappt wie bisher auf.

@@ -496,11 +496,10 @@ describe('E72 Team und Verwaltung', () => {
     expect(START).not.toContain('.start-wie-zuletzt');
     expect(START).not.toContain('grid-template-columns: minmax(0, 1fr) 15rem');
     expect(START).toContain('.start-rahmen { grid-template-columns: minmax(0, 1fr) 19.5rem; gap: 1.5rem; }');
-    // Seit Paket 13 fließt der Zusatz in beiden Spalten mit dem Titel, nicht nur in der Kontextspalte.
-    expect(START).toContain('.start-seite .start-karte-kopf h2 { display: block; font-size: 1rem; line-height: 1.5rem; }');
-    expect(START).toContain('.start-kontext .start-karte-kopf h2 { font-size: var(--groesse-begleit); line-height: 1.375rem; }');
+    // V11: die Köpfe sind Achsköpfe wie an jeder Karte; der Zusatz steht im Titel und folgt ihm in beiden Spalten.
+    expect(quelle('src/features/dashboard/start/StartKarte.tsx')).toMatch(/className="karte-achse-titel">[\s\S]*className="start-karte-zusatz"/);
+    expect(START).not.toContain('.start-karte-kopf h2 {');
     expect(START).toMatch(/\.start-einsatz-name\.kein-trennen, \.start-einsatz-titel\.kein-trennen \{ hyphens: auto;/);
-    expect(START).toContain('.start-kontext .einsatz-knoepfe { flex-direction: column; }');
   });
 
   /* V10 (13.11.2026): das Blatt trägt Kontur und Radius statt der gezeichneten Linie; der Taktgeber richtet es weiter aus. */

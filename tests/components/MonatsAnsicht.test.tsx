@@ -700,25 +700,29 @@ describe('Monat — Planlinie', () => {
 */
 describe('Monat — rollende Hülle am Tablet', () => {
   it('rollt Kopf und Zeilen gemeinsam und stellt heute neben die Namensspalte', () => {
-    const maß = (name: 'scrollWidth' | 'clientWidth' | 'offsetLeft' | 'offsetWidth', wert: (el: HTMLElement) => number) => {
-      const alt = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
-      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get() { return wert(this as HTMLElement); } });
-      return () => { if (alt) Object.defineProperty(HTMLElement.prototype, name, alt); else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]; };
-    };
-    const zurueck = [
-      maß('scrollWidth', (el) => (el.classList.contains('mo-huelle') ? 1484 : 0)),
-      maß('clientWidth', (el) => (el.classList.contains('mo-huelle') ? 672 : 0)),
-      maß('offsetLeft', (el) => (el.hasAttribute('data-heute') ? 384 : 0)),
-      maß('offsetWidth', (el) => (el.classList.contains('mo-ecke') ? 120 : 0)),
-    ];
+    // jsdom misst nicht: Namensspalte 120 px, Tage 44 px, 552 px Platz daneben.
+    const breiten = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const breite = this.classList.contains('mo-ecke') ? 120 : this.matches('.mo-ecke ~ button') ? 44 : 0;
+      return { width: breite, height: 0, left: 0, top: 0, right: breite, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const platz = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('mo-huelle') ? 672 : 0;
+    });
     try {
       const { container } = zeige();
       const huelle = container.querySelector<HTMLElement>('.mo-huelle')!;
       expect(huelle.querySelector('.mo-ecke')).not.toBeNull();
       expect(huelle.querySelector('[role="group"]')).not.toBeNull();
-      expect(huelle.scrollLeft).toBe(264);
+      const tage = [...huelle.querySelectorAll('.mo-ecke ~ button')];
+      const heute = tage.findIndex((t) => t.hasAttribute('data-heute'));
+      expect(heute).toBeGreaterThan(0);
+      // Der Rollweg reicht: heute steht vorne, die Breite bleibt die aus dem Stil. Das Monatsende prüft `spaltenrast.test.ts`.
+      expect((tage.length - heute) * 44).toBeGreaterThanOrEqual(552);
+      expect(huelle.scrollLeft).toBe(heute * 44);
+      expect(huelle.querySelector<HTMLElement>('.mo-flaeche')!.style.minWidth).toBe('');
     } finally {
-      zurueck.forEach((z) => z());
+      breiten.mockRestore();
+      platz.mockRestore();
     }
   });
 

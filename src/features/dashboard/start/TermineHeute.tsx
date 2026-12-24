@@ -12,8 +12,10 @@ export default function TermineHeute({ termine, planVerweis }: { termine: Termin
   if (termine.length === 0) return null;
   return (
     <StartKarte
+      // Darunter: neben „Deine Termine heute“ bräche der Verweis am Handy um.
+      verweisUnten
       titel="Deine Termine heute"
-      zusatz={String(termine.length)}
+      anzahl={termine.length}
       verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
     >
       <ul className="start-terminfolge">

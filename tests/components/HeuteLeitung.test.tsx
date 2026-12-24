@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { Assignment, Project } from '@/types';
 import type { MonatsQuelle } from '@/features/assignments/monatsQuelle';
 import HeuteLeitung, { type EinsatzVorschauGrund } from '@/features/dashboard/start/HeuteLeitung';
-import type { TagesBaustelle } from '@/features/dashboard/start/regeln';
+import type { PlanPerson, TagesBaustelle } from '@/features/dashboard/start/regeln';
 
 /*
   „DIE MANNSCHAFT HEUTE“: EIN EINSATZ ÖFFNET SEINE VORSCHAU (E98).
@@ -17,6 +17,9 @@ import type { TagesBaustelle } from '@/features/dashboard/start/regeln';
 const HEUTE = '2026-11-18';
 const tag: TagesBaustelle[] = [
   { projectNumber: 'B-2026-0147', customerName: 'Wohnungseigentümergemeinschaft Hauptstraße', namen: ['Max Monteur'], fehlen: [], unbesetzt: false },
+];
+const plan: PlanPerson[] = [
+  { uid: 'u1', name: 'Max Monteur', einsaetze: [{ id: 'a1', projectNumber: 'B-2026-0147', customerName: 'Wohnungseigentümergemeinschaft Hauptstraße', von: '07:00', bis: '15:30' }] },
 ];
 const projekt = { id: 'p1', projectNumber: 'B-2026-0147', customerName: 'Wohnungseigentümergemeinschaft Hauptstraße', address: 'Hauptstraße 112, 1100 Wien' } as Project;
 const einsatz = {
@@ -48,7 +51,7 @@ function zeigen(vorschau?: EinsatzVorschauGrund) {
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
-        <Route path="/" element={<HeuteLeitung heute={HEUTE} abwesend={[{ uid: 'u2', name: 'Eva Krank', grund: 'Krank', bis: HEUTE, zeiten: null }]} tag={tag} vorschau={vorschau} />} />
+        <Route path="/" element={<HeuteLeitung heute={HEUTE} abwesend={[{ uid: 'u2', name: 'Eva Krank', grund: 'Krank', bis: HEUTE, zeiten: null }]} tag={tag} plan={plan} vorschau={vorschau} />} />
         <Route path="*" element={<Ort />} />
       </Routes>
     </MemoryRouter>,

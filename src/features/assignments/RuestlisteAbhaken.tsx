@@ -8,6 +8,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { localDateStr, todayStr } from '@/lib/time';
 import { fmtMenge } from '@/lib/belegLayout';
 import { useToastWennDa } from '@/components/Toast';
+import { Nummer } from '@/components/Angaben';
 import InfoHint from '@/components/InfoHint';
 import { useSeitenHilfe } from '@/components/SeitenHilfe';
 import { canAccess } from '@/app/navigation';
@@ -44,11 +45,6 @@ interface Props {
   /** Darf hier abgehakt werden? Sonst nur anzeigen. */
   abhakbar?: boolean;
   /**
-   * Höchstens so viele Zeilen, der Rest hinter „und N weitere“ (Startseite,
-   * Nachtest 01.10.2026). Ohne Angabe alle.
-   */
-  max?: number;
-  /**
    * Wer für diesen Einsatz eingeteilt ist (`uids` der Rüstliste) — für die
    * Wahl des Fahrzeugs beim Abhaken (M04a). Ohne Angabe stehen das eigene
    * Fahrzeug und Poolfahrzeuge zur Wahl; die Datenbank prüft ohnehin selbst.
@@ -62,13 +58,11 @@ export default function RuestlisteAbhaken({
   positionen,
   geladen,
   abhakbar = true,
-  max,
   eingeteilt,
 }: Props) {
   const { user, company } = useAuth();
   // Ohne Meldungsträger (etwa in einer Einzelprüfung) bleibt es beim Haken.
   const toast = useToastWennDa();
-  const [alle, setAlle] = useState(false);
   /*
     ES GILT DER GELADENE STAND, DARÜBER NUR DIE EIGENEN TIPPS (Prüfung
     24.12.2026). Vorher galt der Stand vom ersten Anzeigen, und der war beim
@@ -186,17 +180,20 @@ export default function RuestlisteAbhaken({
   }
 
   return (
-    // Zeilen mit Linien statt eines Kastens im Einsatz (Designlinie „Fassung 3").
-    <div className="mt-3">
-      <p className="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <span className="flex items-center">
-          <span className="section-label">Material</span>
-          {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
+    /*
+      EINE ZEILE MIT DEM STAND, DIE SICH ÖFFNET (V11): beim Beladen braucht
+      man die Liste, den Rest des Tages nur die Antwort, ob alles im Bus ist.
+      Offen steht sie ganz da — ein „und N weitere“ darin wäre ein zweiter
+      Tipp für dieselbe Frage.
+    */
+    <details className="ruestliste">
+      <summary className="weiteres-kopf ruestliste-kopf">
+        <span>Material</span>{' '}
+        <span className="ruestliste-stand">
+          {offen === 0 ? 'Alles eingeladen' : <><Nummer>{positionen.length - offen}</Nummer> von <Nummer>{positionen.length}</Nummer> eingeladen</>}
         </span>
-        <span className="text-meta text-ink-muted">
-          {offen === 0 ? 'Alles eingeladen' : `noch ${offen} von ${positionen.length}`}
-        </span>
-      </p>
+      </summary>
+      {abhakbar && !inHilfe && <InfoHint about="der Haken">{HAKEN_REGEL}</InfoHint>}
       {abhakbar && quellen.orte.length > 0 && (
         <div className="pb-2">
           <SelectField
@@ -210,8 +207,8 @@ export default function RuestlisteAbhaken({
           </SelectField>
         </div>
       )}
-      <ul className="divide-y divide-line border-y border-line">
-        {(max && !alle ? positionen.slice(0, max) : positionen).map((p) => {
+      <ul className="divide-y divide-line border-t border-line">
+        {positionen.map((p) => {
           const eintrag = oertlich[p.id];
           const id = `rl-${projectNumber}-${p.id}`;
           return (
@@ -264,16 +261,6 @@ export default function RuestlisteAbhaken({
           );
         })}
       </ul>
-      {max != null && positionen.length > max && (
-        <button
-          type="button"
-          aria-expanded={alle}
-          onClick={() => setAlle((a) => !a)}
-          className="flex min-h-touch w-full items-center border-b border-line text-left text-fliess font-semibold text-ink-deep"
-        >
-          {alle ? 'weniger anzeigen' : `und ${positionen.length - max} weitere`}
-        </button>
-      )}
       {/*
         DER WEG ZUR RETOURE (23.10.2026): der Verweis öffnet die Rückgabe mit
         dieser Baustelle — sobald etwas eingeladen ist, kann etwas übrig sein.
@@ -294,6 +281,6 @@ export default function RuestlisteAbhaken({
           {fehler}
         </p>
       )}
-    </div>
+    </details>
   );
 }

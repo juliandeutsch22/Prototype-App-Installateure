@@ -65,7 +65,9 @@ export function PlanungsSeitenkopf({
  * „Woche | Monat | Tag“. Ein Wechsel nach „Tag“ (und von dort zurück) ist
  * ein neuer Eintrag im Verlauf, wie vorher der Reiter; Woche und Monat
  * wechselt die Seite selbst (`onWocheMonat`), damit der gezeigte Zeitraum
- * mitgeht.
+ * mitgeht. Umrandet (`.planung-zeit`, V11): daneben steht „Personen |
+ * Baustellen“, und ohne Rahmen lasen sich beide als eine Leiste mit fünf
+ * Reitern.
  */
 export function AnsichtWahl({
   ansicht,
@@ -76,20 +78,22 @@ export function AnsichtWahl({
 }) {
   const navigate = useNavigate();
   return (
-    <Segmente
-      name="Zeitraum"
-      werte={[
-        { wert: 'woche', text: 'Woche' },
-        { wert: 'monat', text: 'Monat' },
-        { wert: 'tag', text: 'Tag' },
-      ]}
-      wert={ansicht}
-      onChange={(neu: PlanAnsicht) => {
-        if (neu === ansicht) return;
-        if (neu === 'tag') navigate('/assignments/tag', { state: ANSICHTSWECHSEL });
-        else if (onWocheMonat) onWocheMonat(neu);
-        else navigate(neu === 'monat' ? '/assignments/woche?ansicht=monat' : '/assignments/woche', { state: ANSICHTSWECHSEL });
-      }}
-    />
+    <div className="planung-zeit">
+      <Segmente
+        name="Zeitraum"
+        werte={[
+          { wert: 'woche', text: 'Woche' },
+          { wert: 'monat', text: 'Monat' },
+          { wert: 'tag', text: 'Tag' },
+        ]}
+        wert={ansicht}
+        onChange={(neu: PlanAnsicht) => {
+          if (neu === ansicht) return;
+          if (neu === 'tag') navigate('/assignments/tag', { state: ANSICHTSWECHSEL });
+          else if (onWocheMonat) onWocheMonat(neu);
+          else navigate(neu === 'monat' ? '/assignments/woche?ansicht=monat' : '/assignments/woche', { state: ANSICHTSWECHSEL });
+        }}
+      />
+    </div>
   );
 }
