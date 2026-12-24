@@ -43,11 +43,12 @@ async function senden(seite: Page, text: string) {
   await feld.fill(text);
   /*
     ERST WENN DER TEXT IM FELD STEHT, WIRD GESENDET (E97). In der CI stand
-    einmal (WebKit, 17.11.2026) das Feld nach `fill` leer, „Senden“ blieb
-    gesperrt und der Weg lief nach drei Minuten ab — ohne zu sagen, ob der
-    Text nie ankam oder danach verschwand. Lokal in 52 Läufen nicht
-    nachzustellen. So meldet ein nächstes Mal genau diesen Schritt; es wird
-    nichts wiederholt und nichts überdeckt.
+    zweimal (WebKit, 17.11. und 24.12.2026) das Feld nach `fill` leer. Der
+    Grund lag in der App: das Blatt „Neue Nachricht“ gab den Fokus erst nach
+    seiner Schließbewegung an den Knopf zurück und nahm ihn dem Feld weg, in
+    das schon getippt wurde (`fokusFalle.ts`, Prüfung in
+    `Fokusfalle.test.tsx`). Die Prüfung hier bleibt; es wird nichts
+    wiederholt und nichts überdeckt.
   */
   await expect(feld, 'der Text steht im Feld, bevor gesendet wird').toHaveValue(text);
   await seite.getByRole('button', { name: 'Senden' }).click();
