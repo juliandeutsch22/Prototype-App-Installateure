@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import RowMenu from '@/components/RowMenu';
@@ -105,7 +106,7 @@ export default function MusterBedienung() {
       </NeuFormular>
 
       <BottomSheet open={fenster} onClose={() => setFenster(false)} label="Schein-Entwurf (Muster)" auchBreit titel="Schein-Entwurf">
-        <p className="text-fliess">Familie Huber · 15.11.2026 · Regie · 6:30 Std</p>
+        <p className="text-fliess"><Angaben teile={['Familie Huber', '15.11.2026', 'Regie', <Nummer>06:30 Std</Nummer>]} /></p>
         <div className="mt-4">
           <Fensteraktionen
             about="Schein-Entwurf (Muster)"

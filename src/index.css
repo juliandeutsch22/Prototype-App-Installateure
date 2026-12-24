@@ -1421,6 +1421,16 @@ textarea {
   }
   /* Nummern und Namen mit Bindestrich brechen nicht am Bindestrich um (U8). */
   .nr { white-space: nowrap; }
+  /*
+    GEMESSENES IN BEGLEITZEILEN (`Nummer`, E-V3): Mono in der Größe der Zeile,
+    ohne Rahmen. `line-height: 1`, damit die andere Schrift die Zeile nicht
+    höher macht — die Zeilenhöhe gibt der Text darum herum. Das Leerzeichen
+    in Mono ist so breit wie eine Ziffer; enger gesetzt bleibt „240 m“ eine
+    Angabe und der Abstand zur nächsten der größere.
+  */
+  .nummer { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; word-spacing: -0.2em; }
+  /* Fester Abstand statt des Punkts (`Angaben`, E-B18). Das Polster steht HINTER dem Leerzeichen: bricht die Zeile dort, bleibt es oben und rückt die nächste nicht ein. */
+  .angaben-abstand { padding-right: 0.5rem; }
 }
 
 /*
