@@ -1162,6 +1162,7 @@ export default function TimeView() {
           vorbelegung={editing ? null : vorbelegung}
           // Tagessoll und Verteilung für die Rückfrage zum Jugendschutz (Runde 3, M2).
           besitzerProfil={profile}
+          abgeschlossen={abgeschlossen}
           onSaved={() => {
             setEditing(null);
             // Die Vorbelegung ist verbraucht. Bliebe sie stehen, käme sie
@@ -1210,6 +1211,7 @@ export default function TimeView() {
               vorbelegung={editing ? null : vorbelegung}
               // Tagessoll und Verteilung für die Rückfrage zum Jugendschutz (Runde 3, M2).
               besitzerProfil={profile}
+              abgeschlossen={abgeschlossen}
               onSaved={() => { nachSpeichern(); formularSchliessen(); }}
               onCancel={formularSchliessen}
               /*

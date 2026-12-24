@@ -46,7 +46,7 @@ export default function MonatsabschlussEinstellung() {
   return (
     <Card
       title="Monatsabschluss der Zeiten"
-      hint="Eingeschaltet schließen Buchhaltung, Geschäftsführung oder Administration in der Mitarbeiterübersicht einen vergangenen Monat ab — etwa nach dem Lohnexport. Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen, auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer noch etwas ändern muss, stellt einen Korrekturantrag; das Büro setzt ihn um. Den Korrekturantrag gibt es mit dem Modul „Korrekturanträge“ (Einstellungen → Module); ist es aus, öffnet das Büro den Monat mit Grund wieder. Ein abgeschlossener Monat lässt sich mit Grund wieder öffnen; Abschluss und Öffnen stehen mit Name und Zeit im Verlauf. Ausgeschaltet gilt kein Abschluss — wie bisher."
+      hint="Eingeschaltet schließen Buchhaltung, Geschäftsführung oder Administration in der Mitarbeiterübersicht einen vergangenen Monat ab — etwa nach dem Lohnexport. Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen, auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer dort noch eine Arbeitszeit ändern, nachtragen oder löschen muss, stellt einen Korrekturantrag; das Büro setzt ihn um. Für eine Krankmeldung oder einen Urlaub öffnet das Büro den Monat wieder. Den Korrekturantrag gibt es mit dem Modul „Korrekturanträge“ (Einstellungen → Module); ist es aus, öffnet das Büro den Monat mit Grund wieder. Ein abgeschlossener Monat lässt sich mit Grund wieder öffnen; Abschluss und Öffnen stehen mit Name und Zeit im Verlauf. Ausgeschaltet gilt kein Abschluss — wie bisher."
     >
       <div className="formular">
         <Schalter

@@ -1313,3 +1313,10 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   nie in dieser Übersicht) — `scheine_ohne_buchung` prüft alle unterschriebenen Scheine. Es bleibt die
   fachliche Grenze: verglichen werden Tag und Name, eine Abkürzung („F. Huber“) findet die Buchung
   nicht. Grund: der Schein trägt den Namen als Text; geraten wird nicht.
+
+### Neu mit Paket 21, Zeit und Personal (24.12.2026)
+
+- **Krankmeldung, Urlaub und Berufsschule lassen sich in einem abgeschlossenen Monat nicht über den
+  Korrekturantrag nachtragen, nur Arbeitszeit** (Z-6). Grund: fachlich — jeder dieser Vorgänge hat seinen
+  eigenen Weg mit eigener Entscheidung und kann mehrere Tage betreffen; das Büro öffnet den Monat dafür
+  mit Grund wieder.

@@ -9,7 +9,8 @@ import { istAn } from '@/lib/module';
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
 import type { AppUser, TimeEntry } from '@/types';
-import { korrekturBuchungLaden, zeitkorrekturBeantragen, zeitkorrekturEntscheiden, zeitkorrekturenLaden, zeitkorrekturLaden, type Zeitkorrektur, type KorrekturBuchung } from '@/lib/db/zeitkorrekturen';
+import { korrekturBuchungLaden, nachtragWerte, zeitkorrekturBeantragen, zeitkorrekturEntscheiden, zeitkorrekturenLaden, zeitkorrekturLaden, type Zeitkorrektur, type KorrekturBuchung } from '@/lib/db/zeitkorrekturen';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import BottomSheet from '@/components/BottomSheet';
@@ -19,16 +20,23 @@ import { useToast } from '@/components/Toast';
 import TimeForm from './TimeForm';
 import Schalter from '@/components/Schalter';
 
+/** Was der Antrag will — „ändern“ ist der Normalfall und steht nicht eigens da. */
+const ARTNAME = { aendern: null, nachtrag: 'Nachtrag', loeschen: 'Löschen' } as const;
 const STANDNAME = { offen: 'Offen', umgesetzt: 'Umgesetzt', abgelehnt: 'Abgelehnt', zurueckgezogen: 'Zurückgezogen' } as const;
+
+/** Gehört die Zeile zu Antrag, Meldung oder Rechnung, wird sie dort entfernt — dieselbe Grenze wie `app.zeit_korrektur_grenzen`. */
+const loeschbar = (e: TimeEntry) => !e.isBilled && !e.vacationId && !e.krankmeldungId && !e.freistellungId
+  && e.status !== 'Dienstverhinderung' && e.status !== 'Pflegefreistellung' && e.status !== 'Unbezahlt';
 
 export function KorrekturAnfordern({ eintrag }: { eintrag: TimeEntry }) {
   const { company } = useAuth(); const toast = useToast();
+  const [loeschen, setLoeschen] = useState(false);
   const [offen, setOffen] = useState(false); const [wunsch, setWunsch] = useState('');
   const [id, setId] = useState(() => crypto.randomUUID()); const [speichert, setSpeichert] = useState(false); const [fehler, setFehler] = useState<string | null>(null);
   if (!istAn(company?.modules, 'zeiterfassung.korrekturantraege')) return null;
   async function senden() {
     setSpeichert(true); setFehler(null);
-    try { await zeitkorrekturBeantragen(eintrag.id!, wunsch, id); toast.success('Korrektur beim Büro angefragt'); setOffen(false); setWunsch(''); setId(crypto.randomUUID()); window.dispatchEvent(new Event('senklot:zeitkorrektur')); }
+    try { await zeitkorrekturBeantragen(eintrag.id!, wunsch, id, loeschen); toast.success(loeschen ? 'Löschen beim Büro angefragt' : 'Korrektur beim Büro angefragt'); setOffen(false); setWunsch(''); setLoeschen(false); setId(crypto.randomUUID()); window.dispatchEvent(new Event('senklot:zeitkorrektur')); }
     catch (e) { setFehler(grundAus(e, 'Der Antrag konnte nicht gesendet werden.')); } finally { setSpeichert(false); }
   }
   return <><Button variant="ghost" onClick={() => setOffen(true)}>Korrektur anfragen</Button>
@@ -43,7 +51,10 @@ export function KorrekturAnfordern({ eintrag }: { eintrag: TimeEntry }) {
       */}
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (wunsch.trim() && !speichert) void senden(); }}>
         <p className="text-fliess">{datumAT(eintrag.date)} · {eintrag.startTime && eintrag.endTime ? `${eintrag.startTime}–${eintrag.endTime}` : eintrag.status}. Rechnungssperren und Abwesenheitsanträge bleiben geschützt.</p>
-        <InputField id="korrektur-wunsch" label="Was soll berichtigt werden und warum? (keine Diagnose)" required pflicht value={wunsch} onChange={(e) => setWunsch(e.target.value)} />
+        {loeschbar(eintrag) && <Schalter id="korrektur-loeschen" label="Die Buchung soll ganz weg" an={loeschen} onChange={(wert) => setLoeschen(wert)} />}
+        {loeschen
+          ? <InputField id="korrektur-wunsch" label="Warum soll sie weg? (keine Diagnose)" required pflicht value={wunsch} onChange={(e) => setWunsch(e.target.value)} />
+          : <InputField id="korrektur-wunsch" label="Was soll berichtigt werden und warum? (keine Diagnose)" required pflicht value={wunsch} onChange={(e) => setWunsch(e.target.value)} />}
         {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
         <div className="fuss-aktionen">
           <Button type="button" variant="secondary" onClick={() => setOffen(false)}>Abbrechen</Button>
@@ -52,6 +63,8 @@ export function KorrekturAnfordern({ eintrag }: { eintrag: TimeEntry }) {
       </form>
     </BottomSheet>, document.body)}</>;
 }
+const spanne = (e: Partial<TimeEntry>) => (e.startTime && e.endTime ? `${e.startTime}–${e.endTime}` : e.status ?? '');
+
 export default function Zeitkorrekturen() {
   const { user, company } = useAuth(); const toast = useToast();
   const [antraege, setAntraege] = useState<Zeitkorrektur[]>([]); const [fehler, setFehler] = useState<string | null>(null);
@@ -102,7 +115,7 @@ export default function Zeitkorrekturen() {
   }, [auswahl, firma]);
   if (!user || (!an && !antraege.length && !ausUrl)) return null;
   const buero = canEditTime(user.role);
-  async function entscheiden(stand: string, eintrag?: Partial<TimeEntry>) {
+  async function entscheiden(stand: string, eintrag?: Partial<TimeEntry> | 'loeschen') {
     if (!auswahl || speichert) return; setSpeichert(true); setFehler(null);
     try { await zeitkorrekturEntscheiden(auswahl.id, stand, grund, eintrag, buchung?.korrekturStand); toast.success('Korrekturantrag entschieden'); schliessen(); window.dispatchEvent(new Event('senklot:zeitkorrektur')); }
     catch (e) { setFehler(grundAus(e, 'Der Antrag konnte nicht entschieden werden.')); throw e; } finally { setSpeichert(false); }
@@ -111,21 +124,29 @@ export default function Zeitkorrekturen() {
     {an && <Schalter id="korrekturen-erledigte" label="Auch entschiedene Anträge zeigen" an={auchErledigte} onChange={(wert) => setAuchErledigte(wert)} />}
     {(fehler || linkFehler) && <p role="alert" className="text-meta text-danger">{fehler ?? linkFehler}</p>}
     {!antraege.length && <p className="mt-3 text-fliess text-ink-muted">Keine offenen Korrekturanträge.</p>}
-    <List>{antraege.map((a) => <ListRow key={a.id} title={`${datumAT(a.datum)} · ${String(a.vorher.user_name ?? '')}`} subtitle={`${a.wunsch} · ${STANDNAME[a.stand]}`} onOeffnen={() => setAuswahl(a)} ausgewaehlt={auswahl?.id === a.id} pfeil />)}</List>
+    <List>{antraege.map((a) => <ListRow key={a.id} title={`${datumAT(a.datum)} · ${String(a.vorher.user_name ?? '')}`} subtitle={<Angaben teile={[ARTNAME[a.art ?? 'aendern'], a.wunsch, STANDNAME[a.stand]]} />} onOeffnen={() => setAuswahl(a)} ausgewaehlt={auswahl?.id === a.id} pfeil />)}</List>
     {createPortal(<BottomSheet open={!!auswahl} onClose={schliessen} label="Korrekturantrag" titel="Korrekturantrag" auchBreit breit>
       {auswahl && <>
-        <p className="mb-3">{datumAT(auswahl.datum)} · {auswahl.wunsch}</p>
+        <p className="mb-3"><Angaben teile={[datumAT(auswahl.datum), ARTNAME[auswahl.art ?? 'aendern'], auswahl.wunsch]} /></p>
+        {/* Was gebucht würde — die antragstellende Person sieht es ohne die Maske des Büros. */}
+        {auswahl.art === 'nachtrag' && !(buero && auswahl.stand === 'offen') && <p className="mb-3 text-fliess">{spanne(nachtragWerte(auswahl))}</p>}
         {auswahl.entscheidung && <p className="mb-3 text-fliess">Entscheidung: {auswahl.entscheidung}</p>}
         {auswahl.stand === 'offen' && <>
           <InputField id="korrektur-entscheidung" label={buero ? 'Begründung der Entscheidung' : 'Grund für das Zurückziehen'} required pflicht value={grund} onChange={(e) => setGrund(e.target.value)} />
           {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
           {buero && <>
-            <p className="my-3 text-meta text-ink-muted">Stand und Abwesenheiten werden im ursprünglichen Vorgang geändert. Danach die tatsächlich durchgeführte Korrektur bestätigen.</p>
-            {/* Dieselbe Grenze wie `zeit_korrektur_entscheiden`: nur Arbeitszeit und Zeitausgleich ohne Antrag oder Meldung. */}
-            {buchung && besitzer && !buchung.isBilled && !buchung.vacationId && !buchung.krankmeldungId && !buchung.freistellungId && (buchung.status === 'Anwesend' || buchung.status === 'Zeitausgleich') ?
-              <TimeForm ownerRole={besitzer.role} besitzerProfil={besitzer} key={buchung.id} entry={buchung} speichernMit={(werte) => entscheiden('umgesetzt', werte)} onSaved={() => undefined} onCancel={schliessen} /> :
-              <p className="my-3 text-meta text-ink-muted">Die Buchung ist gesperrt, stammt aus einer Abwesenheit oder wurde bereits entfernt. Eine protokollierte Entfernung lässt sich als durchgeführte Korrektur bestätigen. Sonst zuerst den ursprünglichen Vorgang prüfen: <Link className="link" to="/invoices">Rechnungen</Link> · <Link className="link" to="/vacations">Abwesenheiten</Link>. Danach den Antrag erneut öffnen.</p>}
-            <div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button><Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
+            {auswahl.art === 'nachtrag' ? besitzer && !buchung &&
+              /* `staff` mit genau dieser Person: geprüft wird gegen IHREN Tag, gebucht auf sie. */
+              <TimeForm key={auswahl.id} staff={[besitzer]} besitzerProfil={besitzer} vorbelegung={{ ...nachtragWerte(auswahl), userId: besitzer.uid }} knopf="Nachtrag buchen"
+                speichernMit={(werte) => entscheiden('umgesetzt', werte)} onSaved={() => undefined} onCancel={schliessen} /> :
+            auswahl.art === 'loeschen' ? besitzer && <p className="my-3 text-fliess">{buchung ? `${spanne(buchung)}${buchung.customerName ? ` · ${buchung.customerName}` : ''}` : 'Die Buchung ist schon weg. Ist das Löschen im Verlauf, lässt es sich als durchgeführt bestätigen.'}</p> : <>
+              <p className="my-3 text-meta text-ink-muted">Stand und Abwesenheiten werden im ursprünglichen Vorgang geändert. Danach die tatsächlich durchgeführte Korrektur bestätigen.</p>
+              {/* Dieselbe Grenze wie `zeit_korrektur_entscheiden`: nur Arbeitszeit und Zeitausgleich ohne Antrag oder Meldung. */}
+              {buchung && besitzer && !buchung.isBilled && !buchung.vacationId && !buchung.krankmeldungId && !buchung.freistellungId && (buchung.status === 'Anwesend' || buchung.status === 'Zeitausgleich') ?
+                <TimeForm ownerRole={besitzer.role} besitzerProfil={besitzer} key={buchung.id} entry={buchung} speichernMit={(werte) => entscheiden('umgesetzt', werte)} onSaved={() => undefined} onCancel={schliessen} /> :
+                <p className="my-3 text-meta text-ink-muted">Die Buchung ist gesperrt, stammt aus einer Abwesenheit oder wurde bereits entfernt. Eine protokollierte Entfernung lässt sich als durchgeführte Korrektur bestätigen. Sonst zuerst den ursprünglichen Vorgang prüfen: <Link className="link" to="/invoices">Rechnungen</Link> · <Link className="link" to="/vacations">Abwesenheiten</Link>. Danach den Antrag erneut öffnen.</p>}
+            </>}
+            <div className="mt-3 flex flex-wrap gap-2">{auswahl.art === 'loeschen' && buchung && loeschbar(buchung) && <Button variant="danger" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt', 'loeschen').catch(() => undefined)}>Buchung löschen</Button>}<Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button><Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
           </>}
           {auswahl.userId === user.uid && <Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('zurueckgezogen').catch(() => undefined)}>Antrag zurückziehen</Button>}
         </>}

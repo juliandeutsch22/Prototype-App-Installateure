@@ -49,7 +49,8 @@ import { praefixeVon, ohneKennzeichenVorsatz, mitKennzeichenVorsatz } from '@/li
 import { grundAus } from '@/lib/fehlerGrund';
 import { zahlAlsText } from '@/lib/zahl';
 import { mitFrist } from '@/lib/frist';
-import { aktiveModule } from '@/lib/module';
+import { aktiveModule, istAn } from '@/lib/module';
+import { zeitNachtragBeantragen } from '@/lib/db/zeitkorrekturen';
 import AufteilenDialog from './AufteilenDialog';
 import { aufteilenGeht } from './aufteilen';
 import { einfuegenPlan, einfuegenText } from './einfuegen';
@@ -137,6 +138,14 @@ interface Props {
    * das Büro für jemanden, kommt es aus `staff`.
    */
   besitzerProfil?: AppUser | null;
+  /**
+   * Die abgeschlossenen Monate („2026-10“). Fällt eine neue eigene Zeit in
+   * einen davon, geht sie als Nachtrag ans Büro statt in eine Abweisung der
+   * Datenbank — mit allem, was schon eingetippt ist (Z-6).
+   */
+  abgeschlossen?: ReadonlySet<string>;
+  /** Eigener Text am Hauptknopf — das Büro bucht mit derselben Maske einen beantragten Nachtrag. */
+  knopf?: string;
 }
 
 /** Formular zur manuellen Zeiterfassung (portiert aus der Legacy-Zeitform). */
@@ -152,6 +161,8 @@ export default function TimeForm({
   besitzerProfil,
   speichernMit,
   baustelleFrei = false,
+  abgeschlossen,
+  knopf,
 }: Props) {
   const { user, company } = useAuth();
   const toast = useToast();
@@ -487,6 +498,17 @@ export default function TimeForm({
   const schuleWaehlbar = !isEdit && fuerLehrling;
   const alsBerufsschule = !isEdit && status === 'Berufsschule';
 
+  /*
+    IM ABGESCHLOSSENEN MONAT NACHTRAGEN (Z-6). Arbeitszeit beantragt die Maske
+    beim Büro; Krank, Urlaub und Berufsschule haben eigene Wege, die denselben
+    abgeschlossenen Monat achten — dafür öffnet ihn das Büro wieder.
+  */
+  const monatZu = !isEdit && !speichernMit && !!abgeschlossen?.has(date.slice(0, 7));
+  const alsNachtrag = monatZu && status === 'Anwesend' && istAn(company?.modules, 'zeiterfassung.korrekturantraege');
+  const [nachtragGrund, setNachtragGrund] = useState('');
+  // Bleiben bis zum Erfolg gleich: nochmal gesendet ist es derselbe Antrag.
+  const [nachtragIds, setNachtragIds] = useState(() => ({ antrag: crypto.randomUUID(), buchung: crypto.randomUUID() }));
+
   /**
    * Die Baustellen laedt `BaustellenSelect` selbst — samt Lade-, Fehler- und
    * Leerzustand. Hier bleibt nur der DATENSATZ der gewaehlten Baustelle
@@ -631,7 +653,7 @@ export default function TimeForm({
         : null,
     [isEdit, zeitGeaendert, angefasst, vorbelegung, umDenTag, status, mitZeiten, canHaveProject, projectNumber, startTime, endTime, date],
   );
-  const einfuegbar = !speichernMit && einfuegen?.art === 'geht' ? einfuegen.aenderungen : null;
+  const einfuegbar = !speichernMit && !monatZu && einfuegen?.art === 'geht' ? einfuegen.aenderungen : null;
   /*
     Was das Buchen sperrt — die Überschneidung nicht, wenn sie sich einfügen
     lässt. Geht es nicht, sagt der Grund warum; auch bei einer Überschneidung
@@ -762,6 +784,23 @@ export default function TimeForm({
     // Die Arbeitstage, die am ersten Tag gelten (Z3).
     const fuer = target ?? besitzerProfil;
     return zeitraumFrage(art, date, bis, fuer ? arbeitszeitAm(fuer, date).workDays : undefined, rows);
+  }
+
+  /** Nach dem Buchen: was nur für diese eine Zeit galt, geht weg — Tag, Zeiten und Baustelle bleiben. */
+  function maskeLeeren() {
+    setComment('');
+    /*
+      ZUSCHLÄGE GELTEN FÜR EINEN EINSATZ, nicht für den nächsten
+      (Testbericht 30.09.2026, G18): der Notdienst blieb nach dem Buchen
+      angehakt und wäre mit der nächsten Buchung mitgegangen.
+    */
+    setNachtAbwahl(false);
+    setNachtGrund('');
+    setIsEmergency(false);
+    // Die Angaben gelten für diese Buchung, nicht für die nächste.
+    setZfRoh({});
+    setAngefasst(false);
+    setGebucht((n) => n + 1);
   }
 
   /**
@@ -1064,10 +1103,19 @@ export default function TimeForm({
       if (speichernMit) {
         const stand = await speichernMit(payload);
         // Aus dem Timer gebucht: die Zeit ist die eigene (B5).
-        const weiter = isEdit ? undefined : scheinNachBuchung(payload.projectNumber ?? '', payload.date ?? date);
-        if (payload.projectNumber && !isEdit) zuletztMerken(user.companyId, user.uid, payload.projectNumber);
+        // Bucht das Büro einen Nachtrag (`target`), ist es weder seine Baustelle noch sein Schein.
+        const eigene = !isEdit && !target;
+        const weiter = eigene ? scheinNachBuchung(payload.projectNumber ?? '', payload.date ?? date) : undefined;
+        if (payload.projectNumber && eigene) zuletztMerken(user.companyId, user.uid, payload.projectNumber);
         if (stand === 'queued') toast.info(vorgemerktMeldung('Zeit vorgemerkt'), weiter);
         else toast.success(isEdit ? 'Eintrag aktualisiert' : 'Zeit gebucht', weiter);
+      } else if (alsNachtrag) {
+        await zeitNachtragBeantragen(nachtragIds.antrag, nachtragIds.buchung, payload, nachtragGrund.trim());
+        toast.success('Nachtrag beim Büro angefragt');
+        window.dispatchEvent(new Event('senklot:zeitkorrektur'));
+        setNachtragIds({ antrag: crypto.randomUUID(), buchung: crypto.randomUUID() });
+        setNachtragGrund('');
+        maskeLeeren();
       } else if (isEdit && einfuegbar) {
         // Die anderen Buchungen ändern sich mit — am Stück (`zeit_einfuegen` mit der Kennung).
         await zeitEinfuegen({ ...payload, userId: entry.userId, userName: entry.userName, source: 'manual' as const }, entry.id);
@@ -1107,19 +1155,7 @@ export default function TimeForm({
           else toast.success(target ? `Zeit für ${target.name} gebucht` : 'Zeit gebucht', weiter);
         }
         if (!target) zuletztMerken(user.companyId, user.uid, neu.projectNumber);
-        setComment('');
-        /*
-          ZUSCHLÄGE GELTEN FÜR EINEN EINSATZ, nicht für den nächsten
-          (Testbericht 30.09.2026, G18): der Notdienst blieb nach dem Buchen
-          angehakt und wäre mit der nächsten Buchung mitgegangen.
-        */
-        setNachtAbwahl(false);
-        setNachtGrund('');
-        setIsEmergency(false);
-        // Die Angaben gelten für diese Buchung, nicht für die nächste.
-        setZfRoh({});
-        setAngefasst(false);
-        setGebucht((n) => n + 1);
+        maskeLeeren();
       }
       onSaved();
     } catch (err) {
@@ -1341,6 +1377,14 @@ export default function TimeForm({
       {sperre && (angefasst || isEdit) && (
         <Hinweiszeile stufe="warn" role="alert">
           <p>{sperre}</p>
+        </Hinweiszeile>
+      )}
+      {monatZu && (
+        <Hinweiszeile>
+          <p>
+            Der Monat {date.slice(5, 7)}/{date.slice(0, 4)} ist abgeschlossen.{' '}
+            {alsNachtrag ? 'Das Büro prüft deinen Nachtrag und bucht ihn.' : 'Das Büro kann ihn wieder öffnen.'}
+          </p>
         </Hinweiszeile>
       )}
       {/* Kein Fehler, sondern was beim Buchen geschieht — auch gleich beim Nachtragen eines Scheins. */}
@@ -1832,6 +1876,16 @@ export default function TimeForm({
       {/* Über dem Fuß, nicht darunter (E72): der Fuß klebt unten. */}
       {loeschen && <div>{loeschen}</div>}
 
+      {alsNachtrag && (
+        <InputField
+          id="nachtragGrund"
+          label="Warum wird nachgetragen? (keine Diagnose)"
+          value={nachtragGrund}
+          onChange={(e) => setNachtragGrund(e.target.value)}
+          required
+          pflicht
+        />
+      )}
       {/*
         DIE KNÖPFE KLEBEN AM TELEFON UNTEN (Designlinie „Fassung 3"): das
         Formular ist länger als der Bildschirm, und wer „Weitere Angaben"
@@ -1851,8 +1905,10 @@ export default function TimeForm({
         }
         rechts={
           <Button type="submit" loading={saving} disabled={(!!sperre && (angefasst || isEdit)) || gesperrt}>
-            {isEdit
+            {knopf ?? (isEdit
               ? 'Speichern'
+              : alsNachtrag
+                ? 'Nachtrag beantragen'
               : einfuegbar
                 ? 'Zeit einfügen'
               : alsKrankmeldung
@@ -1861,7 +1917,7 @@ export default function TimeForm({
                   ? 'Urlaub eintragen'
                   : alsBerufsschule
                     ? 'Berufsschule eintragen'
-                    : 'Zeit buchen'}
+                    : 'Zeit buchen')}
           </Button>
         }
       />

@@ -98,8 +98,8 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'public.zeit_korrektur_entscheiden(uuid,text,text,jsonb,timestamptz)',
-    merkmale: ['app.monatsabschluss_korrektur'],
-    warum: 'Merker des Monatsabschlusses (Textersatz 20261116022000)',
+    merkmale: ['app.monatsabschluss_korrektur', 'app.zeit_nachtrag_umsetzen(', 'app.zeit_loeschung_umsetzen('],
+    warum: 'Merker des Monatsabschlusses (Textersatz 20261116022000); Nachtrag und Löschen (20261228010000, Z-6)',
   },
   {
     funktion: 'public.zeitkonto_salden(uuid)',

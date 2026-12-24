@@ -344,3 +344,302 @@ describe('Monatsabschluss und Verrechnung (Z-1, N-Z-1)', () => {
     expect(nachher.is_night_work).toBe(true);
   });
 });
+
+/*
+  NACHTRAGEN UND LÖSCHEN ÜBER DEN KORREKTURANTRAG (Z-6, Durchsicht 23.11.2026).
+
+  Nachgestellt: Oktober abgeschlossen, ein Tag vergessen und einer doppelt —
+  die Meldung verweist auf den Korrekturantrag, der konnte aber nur ändern.
+
+  JE GRENZE EINE PRÜFUNG (Vorgabe der Gegenprüfung): die Wächter an
+  `time_entries` sehen `security definer`-Funktionen nicht; ohne die Grenzen in
+  der Funktion ginge jede dieser Buchungen durch.
+
+  GEGENPROBE: ohne `20261228010000_korrekturantrag_nachtrag_loeschen.sql` ist
+  jeder Fall außer den „bleibt gleich“-Fällen rot (Funktion bzw. Angabe fehlt).
+*/
+describe('Korrekturantrag: nachtragen und löschen (Z-6)', () => {
+  const B = `abschluss-nachtrag-${randomUUID().slice(0, 6)}`;
+  let buch: Konto;
+  let zweites: Konto;
+  let monteur: Konto;
+  let jung: Konto;
+  let db: Client;
+  const TAG = '2026-10-15';
+  const buchung = (o: Record<string, unknown> = {}) => ({
+    date: TAG, status: 'Anwesend', start_time: '07:00', end_time: '15:30', break_duration: 30, comment: 'Bad Huber', ...o,
+  });
+  const anlegen = async (k: Konto, o: Record<string, unknown> = {}) => {
+    const id = randomUUID();
+    const { error } = await admin.from('time_entries').insert({ id, company_id: B, user_id: k.uid, user_name: 'Person', ...buchung(o) });
+    if (error) throw new Error(error.message);
+    return id;
+  };
+  const nachtrag = (k: Konto, eintrag: Record<string, unknown>, id = randomUUID(), kennung = randomUUID(), wunsch = 'Tag vergessen') =>
+    k.client.rpc('zeit_nachtrag_beantragen', { p_id: id, p_buchung: kennung, p_eintrag: eintrag, p_wunsch: wunsch });
+  const loeschung = (k: Konto, eintrag: string, id = randomUUID()) =>
+    k.client.rpc('zeit_korrektur_beantragen', { p_id: id, p_eintrag: eintrag, p_wunsch: 'Doppelt gebucht', p_art: 'loeschen' });
+  const entscheiden = (k: Konto, id: string, eintrag: Record<string, unknown> | null, stand = 'umgesetzt') =>
+    k.client.rpc('zeit_korrektur_entscheiden', { p_id: id, p_stand: stand, p_grund: 'Geprüft', p_eintrag: eintrag });
+  const zeile = async (id: string) => (await admin.from('time_entries').select('*').eq('id', id).maybeSingle()).data;
+  const stand = async (id: string) => (await admin.from('zeitkorrekturen').select('stand').eq('id', id).single()).data?.stand;
+
+  beforeAll(async () => {
+    db = new Client({ connectionString: process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+    await db.connect();
+    await betriebAnlegen(B);
+    buch = await konto(B, 'Buchhaltung', 'nt-buch');
+    zweites = await konto(B, 'Geschäftsführung', 'nt-chefin');
+    monteur = await konto(B, 'Mitarbeiter', 'nt-monteur');
+    jung = await konto(B, 'Mitarbeiter', 'nt-jung');
+    for (const k of [buch, monteur, jung]) {
+      await admin.from('users').update({ app_start_date: '2026-01-01', eintritt: '2026-01-01' }).eq('id', k.uid);
+    }
+    await admin.from('geburtsdaten').insert({ company_id: B, user_id: jung.uid, geburtsdatum: '2010-01-01' });
+    await admin.from('companies').update({ zeit_monatsabschluss: true, modules: { 'zeiterfassung.korrekturantraege': true } }).eq('id', B);
+    const { error } = await buch.client.rpc('zeit_monat_abschliessen', { p_monat: '2026-10-01' });
+    if (error) throw new Error(error.message);
+  }, 60_000);
+  afterAll(async () => { await db?.end(); });
+
+  it('ein vergessener Tag kommt über den Antrag ins Zeitkonto — auf die Person, die ihn beantragt hat', async () => {
+    const id = randomUUID();
+    const kennung = randomUUID();
+    expect((await nachtrag(monteur, buchung(), id, kennung)).error).toBeNull();
+    // Dieselbe Anfrage noch einmal (die Antwort kam nicht an): kein zweiter Antrag.
+    expect((await nachtrag(monteur, buchung(), id, kennung)).data).toBe(id);
+    expect(await zeile(kennung)).toBeNull();
+    // Das Büro berichtigt das Ende gleich mit.
+    expect((await entscheiden(buch, id, buchung({ end_time: '16:00' }))).error).toBeNull();
+    const z = await zeile(kennung);
+    expect(z).toMatchObject({
+      user_id: monteur.uid, date: TAG, status: 'Anwesend', start_time: '07:00:00', end_time: '16:00:00',
+      break_duration: 30, comment: 'Bad Huber', is_billed: false, last_edited_by_uid: buch.uid,
+    });
+    expect(await stand(id)).toBe('umgesetzt');
+    // Zweimal entschieden bleibt einmal gebucht.
+    expect((await entscheiden(buch, id, buchung({ end_time: '16:00' }))).error).toBeNull();
+    const { count } = await admin.from('time_entries').select('id', { count: 'exact', head: true }).eq('company_id', B).eq('date', TAG);
+    expect(count).toBe(1);
+  });
+
+  it('eine doppelte Buchung geht über den Antrag weg — und der Verlauf hält sie fest', async () => {
+    const eintrag = await anlegen(monteur, { date: '2026-10-16' });
+    const id = randomUUID();
+    expect((await loeschung(monteur, eintrag, id)).error).toBeNull();
+    expect((await entscheiden(buch, id, { loeschen: true })).error).toBeNull();
+    expect(await zeile(eintrag)).toBeNull();
+    expect(await stand(id)).toBe('umgesetzt');
+    const { rows } = await db.query("select von_uid from public.zeitbuchung_verlauf where eintrag_id = $1 and art = 'geloescht'", [eintrag]);
+    expect(rows).toEqual([{ von_uid: buch.uid }]);
+  });
+
+  it('nach der Entscheidung ist der Monat wieder zu — auch in derselben Transaktion', async () => {
+    const eintrag = await anlegen(monteur, { date: '2026-10-19' });
+    const id = randomUUID();
+    await loeschung(monteur, eintrag, id);
+    await db.query('begin');
+    try {
+      await db.query('set local role authenticated');
+      await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({
+        sub: buch.uid, role: 'authenticated', app_metadata: { company_id: B, role: 'Buchhaltung', active: true },
+      })]);
+      await db.query("select public.zeit_korrektur_entscheiden($1, 'umgesetzt', 'Geprüft', '{\"loeschen\": true}')", [id]);
+      await expect(db.query('delete from public.time_entries where user_id = $1 and date = $2', [monteur.uid, TAG]))
+        .rejects.toMatchObject({ code: '23514' });
+    } finally {
+      await db.query('rollback');
+    }
+  });
+
+  describe('Grenzen beim Nachtrag', () => {
+    const faelle: Array<[string, Record<string, unknown>]> = [
+      ['Krank (krank_nur_ueber_meldung)', { status: 'Krank' }],
+      ['eine Krankmeldung am JSON', { krankmeldung_id: randomUUID() }],
+      ['Urlaub (urlaub_nur_ueber_antrag)', { status: 'Urlaub' }],
+      ['ein Urlaubsantrag am JSON', { vacation_id: randomUUID() }],
+      ['Zeitausgleich (zeitausgleich_vier_augen)', { status: 'Zeitausgleich' }],
+      ['Dienstverhinderung (freistellung_nur_ueber_antrag)', { status: 'Dienstverhinderung' }],
+      ['Pflegefreistellung', { status: 'Pflegefreistellung' }],
+      ['unbezahlter Urlaub', { status: 'Unbezahlt' }],
+      ['ein Sonderurlaub am JSON', { freistellung_id: randomUUID() }],
+      ['Berufsschule (berufsschule_nur_ueber_eintrag)', { status: 'Berufsschule' }],
+      ['eine verrechnete Zeit', { is_billed: true }],
+      ['eine Rechnungsnummer', { invoice_number: 'R-1' }],
+    ];
+    it.each(faelle)('%s: weder zu beantragen noch umzusetzen', async (_name, o) => {
+      expect((await nachtrag(monteur, buchung({ date: '2026-10-20', ...o }))).error?.code).toBe('42501');
+      // Auch das Büro bucht es nicht über einen erlaubten Antrag.
+      const id = randomUUID();
+      const kennung = randomUUID();
+      expect((await nachtrag(monteur, buchung({ date: '2026-10-20' }), id, kennung)).error).toBeNull();
+      expect((await entscheiden(buch, id, buchung({ date: '2026-10-20', ...o }))).error?.code).toBe('42501');
+      expect(await zeile(kennung)).toBeNull();
+      expect(await stand(id)).toBe('offen');
+    });
+
+    it('im offenen Monat bucht jeder selbst — kein Antrag', async () => {
+      expect((await nachtrag(monteur, buchung({ date: '2026-11-03' }))).error?.code).toBe('22023');
+    });
+
+    it('ohne Begründung, ohne Uhrzeit und ohne Anmeldung kein Antrag', async () => {
+      expect((await nachtrag(monteur, buchung(), randomUUID(), randomUUID(), ' ')).error?.code).toBe('22023');
+      expect((await nachtrag(monteur, buchung({ end_time: null }))).error?.code).toBe('22023');
+    });
+
+    it('die Buchung einer anderen Person lässt sich nicht unterschieben — Kennung und Person setzt die Datenbank', async () => {
+      const id = randomUUID();
+      const kennung = randomUUID();
+      expect((await nachtrag(monteur, buchung({ date: '2026-10-21', user_id: jung.uid, id: randomUUID() }), id, kennung)).error).toBeNull();
+      const { data } = await admin.from('zeitkorrekturen').select('user_id, entwurf').eq('id', id).single();
+      expect(data!.user_id).toBe(monteur.uid);
+      expect(Object.keys(data!.entwurf)).not.toContain('user_id');
+      expect((await entscheiden(buch, id, buchung({ date: '2026-10-21', user_id: jung.uid }))).error).toBeNull();
+      expect((await zeile(kennung))!.user_id).toBe(monteur.uid);
+    });
+
+    it('überschneidet sich der Nachtrag, bleibt der Antrag offen', async () => {
+      await anlegen(monteur, { date: '2026-10-22' });
+      const id = randomUUID();
+      await nachtrag(monteur, buchung({ date: '2026-10-22', start_time: '14:00', end_time: '17:00' }), id);
+      expect((await entscheiden(buch, id, buchung({ date: '2026-10-22', start_time: '14:00', end_time: '17:00' }))).error?.code).toBe('23P01');
+      expect(await stand(id)).toBe('offen');
+    });
+
+    it('„bereits durchgeführt“ gilt nur, wenn an dem Tag seither gebucht wurde', async () => {
+      const id = randomUUID();
+      await nachtrag(monteur, buchung({ date: '2026-10-23' }), id);
+      expect((await entscheiden(buch, id, null)).error?.code).toBe('22023');
+      await anlegen(monteur, { date: '2026-10-23' });
+      expect((await entscheiden(buch, id, null)).error).toBeNull();
+    });
+
+    it('der Monteur setzt seinen Nachtrag nicht selbst um', async () => {
+      const id = randomUUID();
+      await nachtrag(monteur, buchung({ date: '2026-10-26' }), id);
+      expect((await entscheiden(monteur, id, buchung({ date: '2026-10-26' }))).error?.code).toBe('42501');
+      expect((await entscheiden(monteur, id, null, 'zurueckgezogen')).error).toBeNull();
+    });
+  });
+
+  describe('Grenzen beim Löschen', () => {
+    /** Ein offener Löschantrag auf eine Zeile, die erst danach die gesperrte Eigenschaft bekommt: so greift auch die Entscheidung. */
+    const gesperrt = async (tag: string, spalte: string, wert: unknown, aendern: Record<string, unknown> = {}) => {
+      const eintrag = await anlegen(monteur, { date: tag });
+      const id = randomUUID();
+      expect((await loeschung(monteur, eintrag, id)).error).toBeNull();
+      const { error } = await admin.from('time_entries').update({ [spalte]: wert, ...aendern }).eq('id', eintrag);
+      expect(error).toBeNull();
+      const { data } = await admin.from('time_entries').select('updated_at').eq('id', eintrag).single();
+      const r = await buch.client.rpc('zeit_korrektur_entscheiden', {
+        p_id: id, p_stand: 'umgesetzt', p_grund: 'Geprüft', p_eintrag: { loeschen: true }, p_geaendert_am: data!.updated_at,
+      });
+      expect(await zeile(eintrag)).not.toBeNull();
+      // Und schon der Antrag auf so eine Zeile wird abgewiesen.
+      await entscheiden(buch, id, null, 'abgelehnt');
+      return { entscheidung: r.error?.code, antrag: (await loeschung(monteur, eintrag)).error?.code };
+    };
+
+    it('ein Tag einer Krankmeldung (krank_nur_ueber_meldung)', async () => {
+      const meldung = randomUUID();
+      const { error } = await admin.from('krankmeldungen').insert({ id: meldung, company_id: B, user_id: monteur.uid, user_name: 'Person', von: '2026-10-01', bis: '2026-10-01' });
+      expect(error).toBeNull();
+      expect(await gesperrt('2026-10-01', 'krankmeldung_id', meldung)).toEqual({ entscheidung: '42501', antrag: '42501' });
+    });
+
+    it('ein Tag eines Urlaubsantrags (urlaub_nur_ueber_antrag)', async () => {
+      const urlaub = randomUUID();
+      const { error } = await admin.from('vacations').insert({ id: urlaub, company_id: B, user_id: monteur.uid, user_name: 'Person', von: '2026-10-02', bis: '2026-10-02', tage: 1, status: 'Genehmigt' });
+      expect(error).toBeNull();
+      expect(await gesperrt('2026-10-02', 'vacation_id', urlaub)).toEqual({ entscheidung: '42501', antrag: '42501' });
+    });
+
+    it('ein Tag eines Sonderurlaubs (freistellung_nur_ueber_antrag)', async () => {
+      expect(await gesperrt('2026-10-05', 'status', 'Dienstverhinderung', { start_time: null, end_time: null })).toEqual({ entscheidung: '42501', antrag: '42501' });
+    });
+
+    it('eine verrechnete Zeit', async () => {
+      expect(await gesperrt('2026-10-06', 'is_billed', true, { invoice_number: 'R-1' })).toEqual({ entscheidung: '42501', antrag: '42501' });
+    });
+
+    it('der eigene Zeitausgleich, wenn jemand anderer entscheidet (zeitausgleich_vier_augen)', async () => {
+      const eintrag = await anlegen(buch, { date: '2026-10-07', status: 'Zeitausgleich', start_time: null, end_time: null, break_duration: 0 });
+      const id = randomUUID();
+      expect((await loeschung(buch, eintrag, id)).error).toBeNull();
+      expect((await entscheiden(buch, id, { loeschen: true })).error?.code).toBe('42501');
+      expect(await zeile(eintrag)).not.toBeNull();
+      // Wer anderer im Büro darf es.
+      expect((await entscheiden(zweites, id, { loeschen: true })).error).toBeNull();
+      expect(await zeile(eintrag)).toBeNull();
+    });
+
+    it('die gesperrte Bürobuchung einer Jugendlichen löscht nur das Büro (jugendschutz_buerobuchung)', async () => {
+      const eintrag = randomUUID();
+      const { error } = await admin.from('time_entries').insert({
+        id: eintrag, company_id: B, user_id: jung.uid, user_name: 'Person', angelegt_von: buch.uid,
+        ...buchung({ date: '2026-10-08', start_time: '06:00', end_time: '16:30' }),
+      });
+      expect(error).toBeNull();
+      const id = randomUUID();
+      // Darum bitten darf sie; umsetzen nur das Büro.
+      expect((await loeschung(jung, eintrag, id)).error).toBeNull();
+      expect((await entscheiden(jung, id, { loeschen: true })).error?.code).toBe('42501');
+      expect(await zeile(eintrag)).not.toBeNull();
+      expect((await entscheiden(buch, id, { loeschen: true })).error).toBeNull();
+      expect(await zeile(eintrag)).toBeNull();
+    });
+
+    it('ein Berufsschultag lässt sich löschen, aber nicht umbauen (berufsschule_nur_ueber_eintrag)', async () => {
+      const eintrag = await anlegen(jung, { date: '2026-10-09', status: 'Berufsschule', start_time: null, end_time: null, break_duration: 0 });
+      const id = randomUUID();
+      expect((await loeschung(jung, eintrag, id)).error).toBeNull();
+      expect((await entscheiden(buch, id, { end_time: '12:00' })).error?.code).toBe('22023');
+      expect((await entscheiden(buch, id, { loeschen: true })).error).toBeNull();
+      expect(await zeile(eintrag)).toBeNull();
+    });
+
+    it('hat sich die Buchung inzwischen geändert, wird nicht gelöscht', async () => {
+      const eintrag = await anlegen(monteur, { date: '2026-10-12' });
+      const id = randomUUID();
+      await loeschung(monteur, eintrag, id);
+      await admin.from('time_entries').update({ end_time: '14:00' }).eq('id', eintrag);
+      expect((await entscheiden(buch, id, { loeschen: true })).error?.code).toBe('22023');
+      expect(await zeile(eintrag)).not.toBeNull();
+    });
+
+    it('eine fremde Buchung ist nicht zu beantragen', async () => {
+      const eintrag = await anlegen(monteur, { date: '2026-10-13' });
+      expect((await loeschung(jung, eintrag)).error?.code).toBe('42501');
+    });
+  });
+
+  it('bleibt gleich: ohne Antrag bucht und löscht im abgeschlossenen Monat niemand', async () => {
+    const eintrag = await anlegen(monteur, { date: '2026-10-27' });
+    for (const k of [monteur, buch]) {
+      expect((await k.client.from('time_entries').delete().eq('id', eintrag)).error?.code).toBe('23514');
+      expect((await k.client.from('time_entries').insert({
+        id: randomUUID(), company_id: B, user_id: k.uid, user_name: 'Person', ...buchung({ date: '2026-10-28' }),
+      })).error?.code).toBe('23514');
+    }
+  });
+
+  it('bleibt gleich: der Änderungsantrag der bisherigen App (drei Angaben) — und er nimmt nur, was er bisher nahm', async () => {
+    const eintrag = await anlegen(monteur, { date: '2026-10-29' });
+    const id = randomUUID();
+    expect((await monteur.client.rpc('zeit_korrektur_beantragen', { p_id: id, p_eintrag: eintrag, p_wunsch: 'Ende 15:00' })).error).toBeNull();
+    expect((await admin.from('zeitkorrekturen').select('art, entwurf').eq('id', id).single()).data).toEqual({ art: 'aendern', entwurf: null });
+    // Ein Änderungsantrag löscht nicht.
+    await entscheiden(buch, id, { loeschen: true });
+    expect(await zeile(eintrag)).not.toBeNull();
+    expect((await entscheiden(buch, id, { end_time: '15:00' })).error).toBeNull();
+    expect((await zeile(eintrag))!.end_time).toBe('15:00:00');
+  });
+
+  it('Modul aus: weder Nachtrag noch Löschantrag', async () => {
+    const eintrag = await anlegen(monteur, { date: '2026-10-30' });
+    await admin.from('companies').update({ modules: { 'zeiterfassung.korrekturantraege': false } }).eq('id', B);
+    expect((await nachtrag(monteur, buchung({ date: '2026-10-28' }))).error?.code).toBe('22023');
+    expect((await loeschung(monteur, eintrag)).error?.code).toBe('22023');
+    await admin.from('companies').update({ modules: { 'zeiterfassung.korrekturantraege': true } }).eq('id', B);
+  });
+});

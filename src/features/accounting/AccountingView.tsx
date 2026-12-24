@@ -1482,7 +1482,7 @@ export default function AccountingView() {
         title={`${monatsName} abschließen?`}
         confirmLabel="Abschließen"
         confirmTone="primary"
-        message="Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen — auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer noch etwas ändern muss, stellt einen Korrekturantrag. Der Monat lässt sich mit Grund wieder öffnen."
+        message="Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen — auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer noch eine Arbeitszeit ändern, nachtragen oder löschen muss, stellt einen Korrekturantrag. Der Monat lässt sich mit Grund wieder öffnen."
         onCancel={() => setAbschlussFrage(null)}
         onConfirm={async () => {
           try {
