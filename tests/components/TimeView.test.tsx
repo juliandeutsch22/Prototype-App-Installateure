@@ -1395,6 +1395,53 @@ describe('Zeiterfassung am Handy (C6, E90)', () => {
   });
 
   /*
+    DIE WOCHE AUF EINEN BLICK (V11): sieben Tage, der fehlende mit Wort, die
+    Summe steht nur noch dort. „Heute“ ist Dienstag, der 01.09.2026.
+    Gegenprobe: ohne die Karte fehlt die Liste (rot).
+  */
+  it('V11: sieben Tage mit Stunden, Abwesenheit und dem Tag, der fehlt — die Summe steht einmal', async () => {
+    alsHandy();
+    eintraege = [
+      eintrag({ id: 'heute', date: '2026-09-01' }),
+      eintrag({ id: 'schule', date: '2026-09-02', status: 'Berufsschule', startTime: undefined, endTime: undefined }),
+      eintrag({ id: 'alt', date: '2026-08-28' }),
+    ];
+    zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Diese Woche' })).closest('section') as HTMLElement;
+    await waitFor(() => expect(within(karte).getByText('fehlt')).toBeInTheDocument());
+    const tage = within(karte).getAllByRole('img');
+    expect(tage).toHaveLength(7);
+    expect(tage[0]).toHaveAccessibleName(/^Mo 31\.08\. · keine Buchung · Soll 8:00$/);
+    expect(tage[1]).toHaveAccessibleName(/^Di 01\.09\. · 07:00–15:00 · 8:00 Std/);
+    expect(tage[2]).toHaveAccessibleName(/Berufsschule/);
+    expect(tage[5]).toHaveAccessibleName(/frei/);
+    // Nur diese Woche: der Freitag davor zählt nicht mit; Soll bis gestern.
+    expect(karte).toHaveTextContent('08:00 von 08:00 Soll bisher');
+    expect(screen.getAllByText('Diese Woche')).toHaveLength(1);
+    // Kein Tag gibt vor, ein Knopf zu sein.
+    expect(within(within(karte).getByRole('list')).queryByRole('button')).toBeNull();
+  });
+
+  it('V11: ohne Stammdatenblatt steht kein Soll und kein „fehlt“ da — nur, was gebucht ist', async () => {
+    alsHandy();
+    profilFehlerWerfen = true;
+    eintraege = [eintrag({ id: 'heute', date: '2026-09-01' })];
+    zeige();
+    await screen.findByRole('alert');
+    const karte = screen.getByRole('heading', { name: 'Diese Woche' }).closest('section') as HTMLElement;
+    expect(karte).toHaveTextContent('08:00');
+    expect(within(karte).queryByText('fehlt')).toBeNull();
+    expect(karte.textContent).not.toContain('Soll');
+  });
+
+  it('bleibt gleich: ab dem Tablet steht die Summe im Stand, ohne die Karte', async () => {
+    eintraege = [eintrag({ id: 'heute', date: '2026-09-01' })];
+    zeige();
+    await screen.findByText('Diese Woche');
+    expect(screen.queryByRole('heading', { name: 'Diese Woche' })).toBeNull();
+  });
+
+  /*
     U7 (15.11.2026): am Handy trägt die Zeile keinen Papierkorb mehr; Löschen
     steht im Blatt der Buchung — mit derselben Rückfrage. Ab dem Tablet
     bleibt der Papierkorb an der Zeile (Prüfung „löscht …“ oben).

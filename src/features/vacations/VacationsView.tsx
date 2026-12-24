@@ -788,6 +788,12 @@ export default function VacationsView() {
   const zuEntscheiden = wartet && ((buero && (freiZuEntscheiden ?? offeneFrei) > 0)
     || (darfEntscheiden && offene.some((v) => v.userId !== user?.uid || !andereEntscheiden)));
   const leise = zuEntscheiden && !amHandy;
+  /*
+    EINER IST GEFÜLLT, DER NÄCHSTE (V11): bei drei wartenden Anträgen riefen
+    drei gefüllte Knöpfe gleich laut. Entschieden wird von oben nach unten —
+    ist der erste weg, rückt der gefüllte nach.
+  */
+  const naechsterAntrag = darfEntscheiden ? offene.find((v) => v.userId !== user?.uid || !andereEntscheiden)?.id : undefined;
   function nachEinreichen() {
     formularLeeren();
     setNeuOffen(false);
@@ -1195,6 +1201,7 @@ export default function VacationsView() {
                 ) : (
                   <>
                     <Button
+                      variant={v.id === naechsterAntrag ? 'primary' : 'secondary'}
                       loading={arbeitet === v.id}
                       onClick={() => entscheiden(v, 'Genehmigt')}
                     >
@@ -1305,7 +1312,9 @@ export default function VacationsView() {
   const genehmigtKarte = darfEntscheiden ? (
     <Card
       id="genehmigt-offen"
-      title={`Genehmigt, noch nicht vorbei${Array.isArray(genehmigt) ? ` (${genehmigt.length}${genehmigt.length >= genehmigtGrenze ? '+' : ''})` : ''}`}
+      title="Genehmigt, noch nicht vorbei"
+      // Dass es mehr gibt, als geladen ist, sagt „Weitere laden“ unter der Liste.
+      anzahl={Array.isArray(genehmigt) ? genehmigt.length : null}
       hint="Genehmigter Urlaub und Zeitausgleich, der heute läuft oder noch kommt. Eine Zeile öffnet den Antrag: Kürzen (später weg, früher zurück, einen Tag streichen) oder ganz zurücknehmen, jeweils mit Grund — er steht im Verlauf des Antrags und geht an die Person. Ein gestrichener Tag mitten im Urlaub teilt den Antrag in zwei. Betriebsurlaub steht hier nicht; er wird im Reiter „Betriebsurlaub“ geändert."
       buendig
     >
@@ -1465,7 +1474,7 @@ export default function VacationsView() {
         <div className="zeit-raster">
           <div id="wartende-antraege" className="zeit-spalte zeit-spalte-wartend">
             {darfEntscheiden && offene.length > 0 && offeneKarte}
-            {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} />}
+            {buero && offeneFrei > 0 && <FreistellungenBestaetigen user={user} company={company} onWartend={setFreiZuEntscheiden} leise={!!naechsterAntrag} />}
           </div>
           {darfEntscheiden && (
             <div className="zeit-spalte">

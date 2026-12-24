@@ -68,6 +68,7 @@ import { offeneAngaben } from '@/lib/zeitfelder';
 import { useFeldsatz, useFeldwerte } from './useZeitfelder';
 import ZeitfeldAngaben from './ZeitfeldAngaben';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
+import WocheAufEinenBlick from './WocheAufEinenBlick';
 import NochNichtGesendet from './NochNichtGesendet';
 import { entwurfAlsEintrag, zeitEntwurfEntfernen, type ZeitEntwurf } from '@/lib/zeitEntwuerfe';
 
@@ -907,7 +908,8 @@ export default function TimeView() {
               }
             />
             )}
-            <Metric label="Diese Woche" value={fmtMin(thisWeekMin)} bereit={!loading} />
+            {/* Am Handy steht die Summe über den sieben Tagen — zweimal dieselbe Zahl sagte nichts mehr (V11). */}
+            {!amHandy && <Metric label="Diese Woche" value={fmtMin(thisWeekMin)} bereit={!loading} />}
             {/*
               NUR WENN ES WELCHE GIBT. Eine Kachel, die bei den allermeisten
               dauerhaft „0:00" zeigt, nimmt auf dem Telefon die Breite weg, die
@@ -1135,6 +1137,8 @@ export default function TimeView() {
 
 
       <Zeitkorrekturen key={`korrekturen:${user?.uid}@${user?.companyId}:${user?.role}`} />
+
+      {amHandy && !error && <WocheAufEinenBlick profil={profile} eintraege={entries} halbeTage={halbeTage} bereit={!loading} />}
 
       {/* Formular und eigene Einträge nebeneinander, wo beide Platz haben (lot-zeit.css). */}
       <div className="zeit-raster zeit-raster-buchen">
