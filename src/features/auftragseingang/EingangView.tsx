@@ -28,6 +28,10 @@ import type { WithId } from '@/lib/db/core';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Aktenspalten from '@/components/Aktenspalten';
+import Angaben from '@/components/Angaben';
+import { AdresseLink, MailLink, TelefonLink } from '@/components/Kontakt';
+import Icon from '@/components/Icon';
+import LotZeichnung, { type LotMotiv } from '@/components/LotZeichnung';
 import Button from '@/components/Button';
 import KnopfLink from '@/components/KnopfLink';
 import BottomSheet from '@/components/BottomSheet';
@@ -58,6 +62,14 @@ import {
 } from './eingangText';
 
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
+/** Ein Weg aus dem offenen Eingang — nur, was Rolle und Module erlauben. */
+interface EingangWeg {
+  motiv: LotMotiv;
+  name: string;
+  unter: string;
+  onClick: () => void;
+}
+
 const LAEDT = { zustand: 'laedt' } as const;
 
 /** Wohin der Eingang führte — Baustelle oder Angebot, mit Nummer, soweit lesbar. */
@@ -78,12 +90,14 @@ interface Ziel {
  * EIN EINGANG AUF SEINER SEITE (M02b) — mit Adresse, damit Baustelle, Angebot
  * und Kunde darauf verweisen können.
  *
- * DER NÄCHSTE SCHRITT IST DIE HAUPTAKTION (eine je Seite): offen für die
- * Führung „Baustelle anlegen“, für das übrige Büro „Bearbeiten“; abgelehnt
- * „Wieder öffnen“; übernommen der Weg zur Baustelle bzw. zum Angebot. Was
- * seltener ist — Angebot statt Baustelle, Besichtigung, Kunde anlegen,
- * ablehnen, löschen — liegt im „⋯“ des Seitenkopfs. Was die Rolle nicht darf,
- * steht nicht da; die Grenze ziehen die Funktionen der Datenbank.
+ * OFFEN FRAGT DIE SEITE „WAS SOLL DARAUS WERDEN?“ (V11, 24.12.2026) und legt
+ * die Wege nebeneinander: Baustelle, Angebot, Besichtigung, darunter das
+ * Ablehnen. Vorher stand die Baustelle als gefüllter Knopf im Kopf und der
+ * Rest im „⋯“ — das sah nach einer Vorgabe aus, wo eine Wahl ist. Sonst ist
+ * der nächste Schritt die Hauptaktion: abgelehnt „Wieder öffnen“, übernommen
+ * der Weg zur Baustelle bzw. zum Angebot. Was seltener ist — Kunde anlegen,
+ * bearbeiten, löschen — liegt im „⋯“ des Seitenkopfs. Was die Rolle nicht
+ * darf, steht nicht da; die Grenze ziehen die Funktionen der Datenbank.
  */
 export default function EingangView() {
   const { id } = useParams<{ id: string }>();
@@ -279,18 +293,25 @@ export default function EingangView() {
     if (aktion !== 'kunde') weiter(aktion);
   }
 
+  const wege: EingangWeg[] = [];
+  if (offen && fuehrung) {
+    wege.push({ motiv: 'bau', name: 'Baustelle anlegen', unter: 'Der Auftrag ist klar', onClick: () => void mitPruefung('baustelle') });
+    if (angeboteAn) wege.push({ motiv: 'beleg', name: 'Angebot anlegen', unter: 'Zuerst einen Preis nennen', onClick: () => void mitPruefung('angebot') });
+  }
+  if (besichtigungMoeglich && e.customerId) {
+    wege.push({ motiv: 'plan', name: 'Besichtigung vereinbaren', unter: 'Zuerst vor Ort ansehen', onClick: () => setBesichtigung(true) });
+  }
+  const ablehnen = () => { setGrund(''); setFrage('ablehnen'); };
+
   const menue: RowMenuItem[] = [];
-  if (offen && fuehrung && angeboteAn) menue.push({ label: 'Angebot anlegen', onSelect: () => void mitPruefung('angebot') });
-  if (besichtigungMoeglich && e.customerId) menue.push({ label: 'Besichtigung vereinbaren', onSelect: () => setBesichtigung(true) });
   if (offen && buero && neuerKunde && kundePflegen) menue.push({ label: 'Kunde anlegen', onSelect: () => void mitPruefung('kunde') });
   if (offen && fuehrung) menue.push({ label: 'Bearbeiten', onSelect: () => setBearbeiten(true) });
-  if (offen && buero) menue.push({ label: 'Ablehnen', onSelect: () => { setGrund(''); setFrage('ablehnen'); } });
+  // Ohne einen Weg daneben (etwa die Buchhaltung) bleibt das Ablehnen im Menü.
+  if (offen && buero && wege.length === 0) menue.push({ label: 'Ablehnen', onSelect: ablehnen });
   if ((offen || e.stand === 'abgelehnt') && fuehrung) menue.push({ label: 'Löschen', danger: true, onSelect: () => setFrage('loeschen') });
 
   const hauptaktion = (() => {
-    if (offen && fuehrung) {
-      return <Button loading={busy} onClick={() => void mitPruefung('baustelle')}>Baustelle anlegen</Button>;
-    }
+    if (offen && fuehrung) return undefined;
     if (offen && buero) return <Button onClick={() => setBearbeiten(true)}>Bearbeiten</Button>;
     if ((e.stand === 'abgelehnt' || zielWeg || imPapierkorb) && buero) {
       return (
@@ -371,6 +392,7 @@ export default function EingangView() {
     </Card>
   );
 
+  const neukundeAnschrift = [e.neukundeStrasse?.trim(), [e.neukundePlz?.trim(), e.neukundeOrt?.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const angaben = (
     <Card title="Angaben" id="eingang-angaben">
       <dl className="beleg-angaben grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -381,11 +403,18 @@ export default function EingangView() {
         </Angabe>
         {neuerKunde && (
           <Angabe wort="Anschrift und Kontakt des neuen Kunden">
-            {[e.neukundeStrasse, [e.neukundePlz, e.neukundeOrt].filter(Boolean).join(' '), e.neukundeTelefon, e.neukundeEmail]
-              .filter((x) => x && x.trim()).join(' · ')}
+            {(neukundeAnschrift || e.neukundeTelefon?.trim() || e.neukundeEmail?.trim()) && (
+              <Angaben
+                teile={[
+                  neukundeAnschrift && <AdresseLink adresse={neukundeAnschrift} />,
+                  e.neukundeTelefon?.trim() && <TelefonLink nummer={e.neukundeTelefon} name={e.neukundeName} />,
+                  e.neukundeEmail?.trim() && <MailLink adresse={e.neukundeEmail} />,
+                ]}
+              />
+            )}
           </Angabe>
         )}
-        <Angabe wort="Ort des Einsatzes">{e.ort}</Angabe>
+        <Angabe wort="Ort des Einsatzes">{e.ort?.trim() ? <AdresseLink adresse={e.ort} /> : null}</Angabe>
         {/* M02c: Liegenschaft und Top — als Weg zur Akte, wer sie öffnen darf. */}
         {liegenschaftenAn && e.liegenschaftId && (
           <Angabe wort="Liegenschaft">
@@ -395,13 +424,45 @@ export default function EingangView() {
           </Angabe>
         )}
         <Angabe wort="Ansprechpartner vor Ort">
-          {[e.ansprechpartnerName, e.ansprechpartnerTelefon].filter((x) => x && x.trim()).join(' · ')}
+          {(e.ansprechpartnerName?.trim() || e.ansprechpartnerTelefon?.trim()) && (
+            <Angaben teile={[e.ansprechpartnerName?.trim(), e.ansprechpartnerTelefon?.trim() && <TelefonLink nummer={e.ansprechpartnerTelefon} name={e.ansprechpartnerName} />]} />
+          )}
         </Angabe>
         <Angabe wort="Quelle">{QUELLE_TEXT[e.quelle]}</Angabe>
         <Angabe wort="Nummer des Auftraggebers">{e.auftraggeberNummer}</Angabe>
         <Angabe wort="Dringlichkeit">{DRINGLICHKEIT_TEXT[e.dringlichkeit]}</Angabe>
         <Angabe wort="Wunschtermin">{e.wunschtermin ? datumAT(e.wunschtermin) : null}</Angabe>
       </dl>
+    </Card>
+  );
+
+  const entscheiden = wege.length > 0 && (
+    <Card title="Was soll daraus werden?" id="eingang-wege">
+      <div className="eingang-wege">
+        {/* Der Name des Knopfs ist die Handlung allein, der Satz darunter seine Beschreibung. */}
+        {wege.map((w) => (
+          <button
+            key={w.motiv}
+            type="button"
+            className="eingang-weg"
+            disabled={busy}
+            onClick={w.onClick}
+            aria-labelledby={`eingang-weg-${w.motiv}`}
+            aria-describedby={`eingang-weg-${w.motiv}-unter`}
+          >
+            <span className="eingang-weg-bild"><LotZeichnung motiv={w.motiv} art="hinweis" /></span>
+            <span className="eingang-weg-text">
+              <span id={`eingang-weg-${w.motiv}`} className="eingang-weg-name">{w.name}</span>
+              <span id={`eingang-weg-${w.motiv}-unter`} className="eingang-weg-unter">{w.unter}</span>
+            </span>
+            <Icon name="weiter" size={16} className="zeile-pfeil" />
+          </button>
+        ))}
+      </div>
+      <p className="eingang-ablehnen">
+        Passt nicht zu uns?
+        <Button variant="ghost" groesse="klein" disabled={busy} onClick={ablehnen}>Ablehnen</Button>
+      </p>
     </Card>
   );
 
@@ -445,8 +506,9 @@ export default function EingangView() {
       )}
 
       <Aktenspalten
-        telefon={[stand, anliegen, angaben]}
-        links={[anliegen, angaben]}
+        // Zu entscheiden ist mit dem Anliegen vor Augen — der bisherige Verlauf steht dann dahinter.
+        telefon={entscheiden ? [anliegen, entscheiden, angaben, stand] : [stand, anliegen, angaben]}
+        links={[anliegen, entscheiden, angaben]}
         rechts={[stand]}
       />
 

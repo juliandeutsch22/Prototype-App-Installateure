@@ -144,10 +144,9 @@ test('ein zweiter Eingang wird zum Angebot, ein dritter abgelehnt', async ({ pag
   await erfasst('Doppelt gemeldeter Wasserschaden');
   await anmelden(page, CHEFIN.email);
 
-  // Zum Angebot: über das ⋯ des Seitenkopfs.
+  // Zum Angebot: der zweite Weg unter „Was soll daraus werden?“ (V11).
   await eingangOeffnen(page, 'Angebot für ein neues Bad');
-  await page.getByRole('button', { name: /^Weitere Aktionen für Eingang/ }).click();
-  await page.getByRole('menuitem', { name: 'Angebot anlegen' }).click();
+  await page.getByRole('button', { name: 'Angebot anlegen' }).click();
   await page.getByRole('dialog', { name: 'Angebot anlegen?' }).getByRole('button', { name: 'Angebot anlegen' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByRole('link', { name: /^Aus Eingang EG-/ })).toBeVisible({ timeout: 20_000 });
@@ -156,8 +155,7 @@ test('ein zweiter Eingang wird zum Angebot, ein dritter abgelehnt', async ({ pag
 
   // Abgelehnt: mit Grund — danach unter „Abgelehnt“.
   await eingangOeffnen(page, 'Doppelt gemeldeter Wasserschaden');
-  await page.getByRole('button', { name: /^Weitere Aktionen für Eingang/ }).click();
-  await page.getByRole('menuitem', { name: 'Ablehnen' }).click();
+  await page.getByRole('button', { name: 'Ablehnen' }).click();
   const frage = page.getByRole('dialog', { name: 'Eingang ablehnen?' });
   await expect(frage.getByRole('button', { name: 'Ablehnen' })).toBeDisabled();
   await frage.getByLabel('Grund').fill('Schon unter anderem Eingang erfasst');
