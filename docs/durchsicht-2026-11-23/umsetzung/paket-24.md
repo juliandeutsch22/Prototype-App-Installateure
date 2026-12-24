@@ -1,7 +1,7 @@
 # Paket 24 — Geld: Umsetzung
 
-Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Der Rest des Pakets (K-1 c, G-12 mit N-G-3, G-9, G-11,
-G-3, G-10, G-13 mit K-1 d, E-B15) folgt getrennt.
+Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Teil 2: siehe unten. G-3, G-10 Teil 2, G-13 mit K-1 d und E-B15
+folgen getrennt.
 
 ## G-17 — das PDF eines Belegs ist wieder herstellbar
 
@@ -116,3 +116,35 @@ Gelaufen in einem eigenen Probecontainer mit dem Schema der örtlichen Datenbank
 
 `modulGeld`, `personLoeschen` und `supportEinblickWaechter` sind bewusst nachgezogen: Zahlungsziel in der Zukunft,
 neuer Zähler der Auskunft, neue lesende Funktion (im Einblick dasselbe wie im Betrieb).
+
+# Teil 2
+
+## G-11 — Zahlungsziel, Skonto und Nachlass je Kunde
+
+**Gebaut.** Fünf Spalten am Kunden (`20261227050000_kunden_konditionen.sql`), leer heißt „wie der Betrieb“, Skonto
+0 % heißt „keiner“. Gepflegt in Kundenliste und Akte, gewählt beim Zusammenführen (Satz und Frist je als
+eine Wahl), genannt im Verlauf, geleert beim Löschen der Person. Rechnung: `kundenVorgabe`
+(`src/features/invoices/konditionen.ts`) setzt Zahlungsziel und Skonto vor den Betrieb; die Vorschau sagt „laut Kunde“,
+eine Abweichung misst sich am Kunden. Angebot: der Nachlass des Kunden, sichtbar bei den Summen, mit „weglassen“.
+
+**Anders als im Papier: der Nachlass nur nach Aufwand.** Bei Pauschale, Einheitspreis und Anzahlung steht der Preis im
+Angebot, das den Nachlass schon trägt. Ein zweiter Abzug auf der Rechnung widerspräche dem Vereinbarten.
+
+**Wann nichts überschrieben wird.** Was von Hand geändert ist, bleibt beim Neu-Zusammenstellen; der Ersatz einer
+stornierten Rechnung übernimmt deren Angaben; ein geöffneter Angebotsentwurf behält, was er trägt.
+
+**Grenze 36 geprüft.** Keine Sätze je Kunde, keine Beträge in „Zu verrechnen“ — nichts nachzuziehen, im
+Grenzen-Dokument steht der Grund.
+
+**Grenze.** Die Übernahme von Kunden aus einer Datei liest die Angaben nicht: im Plan nicht vorgesehen, der
+Aufbau der Datei ist ein eigenes Thema.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `konditionen`, `kundenZusammenfuehren` (App) | grün | siehe nächste Zeile |
+| `InvoicesView`, `QuotesView`, `KundenakteView`, `CustomersView` | grün | Vorgabe des Kunden ausgeschaltet: 13 der 17 Fälle rot |
+| `kundeUmbenennenFelder`, `kundenZusammenfuehren` (Probecontainer) | 27 grün | ohne die Migration: Spalten fehlen, rot |
+
+**Leistungsbudget.** Die Ansicht lag mit den neuen Feldern bei 135,7 KB. Was „Zeitraum zusammenstellen“ zeigt
+(`ExportErgebnis.tsx`), kommt jetzt mit den Dateien des Exports in deren vorhandenem Baustein: 119,8 KB. Gesamt
+260 von 260 Bausteinen — ein weiterer eigener Baustein ginge nur, wenn ein anderer wegfällt.

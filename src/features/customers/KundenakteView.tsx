@@ -57,6 +57,8 @@ import { adresseZeile, angabenZuPruefen, mailFehler } from '@/lib/adresse';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { uidNormalisieren, uidSperrt } from '@/lib/uid';
+import { konditionenEntwurf, konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
+import KonditionenFelder from './KonditionenFelder';
 import UidVies from './UidVies';
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
 import { zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
@@ -271,6 +273,11 @@ export default function KundenakteView() {
     const uidFalsch = uidSperrt(entwurf.vatId, kundeDaten?.vatId);
     if (uidFalsch) {
       setSpeicherFehler(uidFalsch);
+      return;
+    }
+    const konditionenFalsch = konditionenFehler(entwurf);
+    if (konditionenFalsch) {
+      setSpeicherFehler(konditionenFalsch);
       return;
     }
     // PLZ und E-Mail mit Rückfrage (Runde 6, M6) — nur, was sich geändert hat.
@@ -914,6 +921,7 @@ function alsEntwurf(k: Customer): NewCustomer {
     email: k.email ?? '',
     vatId: k.vatId ?? '',
     kundenart: k.kundenart ?? null,
+    ...konditionenEntwurf(k),
     notes: k.notes ?? '',
     active: k.active !== false,
   };
@@ -942,6 +950,7 @@ function StammdatenLesen({ k }: { k: Customer }) {
     <AktenAngabe wort="Kundenart">{k.kundenart === 'unternehmen' ? 'Unternehmen' : k.kundenart === 'privat' ? 'Privatperson' : <Warnung>Kundenart prüfen</Warnung>}</AktenAngabe>
     <AktenAngabe wort="UID-Nummer">{k.vatId}</AktenAngabe>
     {k.lieferantennummer && <AktenAngabe wort="Unsere Lieferantennummer">{k.lieferantennummer}</AktenAngabe>}
+    {konditionenTexte(k).length > 0 && <AktenAngabe wort="Konditionen">{konditionenTexte(k).join(', ')}</AktenAngabe>}
   </AktenAngaben></>;
 }
 
@@ -1029,6 +1038,9 @@ function StammdatenFormular({
             vatId={entwurf.vatId}
             onChange={({ kundenart, vatId }) => setEntwurf({ ...entwurf, kundenart: kundenart || null, vatId })}
           />
+        </Gruppe>
+        <Gruppe name="Zahlungsziel, Skonto, Nachlass">
+          <KonditionenFelder idPrefix="k-kond" wert={entwurf} onChange={(neu) => setEntwurf({ ...entwurf, ...neu })} />
         </Gruppe>
       </div>
 

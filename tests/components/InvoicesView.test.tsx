@@ -326,6 +326,7 @@ vi.mock('@/lib/db/projects', () => ({
 let kunden: Array<{
   id?: string; name: string; vatId?: string; address?: string;
   plz?: string; ort?: string; adressePruefen?: boolean; kundenart?: 'privat' | 'unternehmen' | null;
+  zahlungszielTage?: number; skontoProzent?: number; skontoTage?: number; nachlassProzent?: number; nachlassBezeichnung?: string;
 }> = [];
 /*
   KUNDEN WIE AUS DEM STAMM: mit PLZ, Ort und Kundenart (Runde 3, M9/M10) —
@@ -6470,6 +6471,112 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
     expect(abweichung?.textContent).toContain('Skonto 3 % in 10 Tagen (Betrieb keines)');
     expect(abweichung?.textContent).toContain('USt 10 % (Betrieb 20 %)');
     expect(abweichung?.textContent).not.toContain('Helfer');
+  });
+
+  /*
+    G-11 (Durchsicht 23.11.2026): Zahlungsziel, Skonto und Nachlass des
+    Kunden sind die Vorgabe. Gegenprobe: ohne `kundenVorgabe` gelten 14 Tage,
+    kein Skonto und der volle Betrag — die ersten drei Fälle sind dann rot.
+  */
+  describe('die Vorgabe des Kunden (G-11)', () => {
+    const HUBER = {
+      id: 'k1', name: 'Familie Huber', address: 'Bergweg 3, 2700 Wiener Neustadt',
+      zahlungszielTage: 30, skontoProzent: 3, skontoTage: 10, nachlassProzent: 5, nachlassBezeichnung: 'Stammkunde',
+    };
+    const GRUBER = { id: 'k2', name: 'Baumeister Gruber', address: 'Hauptplatz 1, 2700 Wiener Neustadt' };
+    const mitBaustellen = async (projekte: Partial<Project>[], lauf: () => Promise<void>) => {
+      const db = await import('@/lib/db/projects');
+      vi.mocked(db.listActiveProjects).mockImplementation(async () => projekte.map((p) => ({ ...PROJEKT, ...p })));
+      try { await lauf(); } finally { vi.mocked(db.listActiveProjects).mockImplementation(async () => [PROJEKT]); }
+    };
+    const wert = (zeile: string) =>
+      within(screen.getByRole('region', { name: 'Zahlung' })).getByText(zeile).nextElementSibling?.textContent ?? '';
+
+    it('kommt auf die Rechnung, und die Vorschau sagt, woher sie kommt', async () => {
+      kunden = [HUBER];
+      const bestaetigen = await bisZurVorschau();
+      expect(wert('Zahlungsziel')).toBe('30 Tage, bis 01.10.2026 — laut Kunde');
+      expect(wert('Skonto')).toMatch(/^3 % bei Zahlung bis 11\.09\.2026: €\s18,60 — laut Kunde$/);
+      expect(screen.getByLabelText('Rabatt %')).toHaveValue('5');
+      expect(screen.getByLabelText('Rabatt — Bezeichnung')).toHaveValue('Stammkunde');
+      // Vereinbart ist keine Abweichung.
+      expect(screen.queryByText(/Abweichend/)).toBeNull();
+      await userEvent.click(bestaetigen);
+      await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+      // 8 h × 68 € = 544,00; 5 % Nachlass = 27,20 → 516,80 netto, 620,16 brutto.
+      expect(lege.mock.calls[0][0]).toMatchObject({
+        dueDate: '2026-10-01', skontoProzent: 3, skontoBis: '2026-09-11',
+        discount: { mode: 'percent', value: 5, label: 'Stammkunde' }, totalNetto: 516.8, totalBrutto: 620.16,
+      });
+    });
+
+    it('ein Skonto von 0 % heißt: dieser Kunde bekommt keinen, auch wenn der Betrieb einen zusagt', async () => {
+      firma.rates = { ...firma.rates, skontoProzent: 2, skontoTage: 7 };
+      kunden = [{ id: 'k1', name: 'Familie Huber', skontoProzent: 0 }];
+      await bisZurVorschau();
+      expect(wert('Skonto')).toBe('keines — laut Kunde');
+      expect(wert('Zahlungsziel')).toBe('14 Tage, bis 15.09.2026');
+    });
+
+    it('was von der Vorgabe des Kunden abweicht, steht dort — gemessen am Kunden', async () => {
+      kunden = [HUBER];
+      await bisZurVorschau();
+      fireEvent.change(feld('Zahlungsziel (Tage)'), { target: { value: '14' } });
+      expect(wert('Zahlungsziel')).toBe('14 Tage, bis 15.09.2026');
+      expect(screen.getByText('Abweichend von der Vorgabe').closest('p')?.textContent).toContain('Zahlungsziel 14 Tage (Kunde 30 Tage)');
+    });
+
+    it('der Wechsel der Baustelle setzt auf den Kunden bzw. den Betrieb zurück (G-2)', async () => {
+      kunden = [HUBER, GRUBER];
+      await mitBaustellen([{}, { id: 'p2', projectNumber: '2026-043', customerName: 'Baumeister Gruber' }], async () => {
+        zeige();
+        await neueRechnung();
+        await screen.findByRole('option', { name: /2026-043/ });
+        await baustelle('2026-042');
+        expect(konditionen()).toEqual({ ...BETRIEB, ziel: '30', skonto: '3', frist: '10' });
+        await zusammenstellen();
+        await baustelle('2026-043');
+        expect(konditionen()).toEqual(BETRIEB);
+        await zusammenstellen();
+        expect(screen.getByLabelText('Rabatt %')).toHaveValue('');
+        await baustelle('2026-042');
+        expect(konditionen()).toMatchObject({ ziel: '30' });
+      });
+    });
+
+    it('neu zusammenstellen überschreibt nichts, was von Hand geändert wurde', async () => {
+      kunden = [HUBER];
+      await bisZurVorschau();
+      fireEvent.change(feld('Zahlungsziel (Tage)'), { target: { value: '21' } });
+      await userEvent.clear(screen.getByLabelText('Rabatt %'));
+      await zusammenstellen();
+      expect(konditionen().ziel).toBe('21');
+      expect(screen.getByLabelText('Rabatt %')).toHaveValue('');
+    });
+
+    it('eine Anzahlung trägt den vereinbarten Betrag — der Nachlass geht nicht ab', async () => {
+      (firma as { rechnungsarten?: boolean }).rechnungsarten = true;
+      kunden = [HUBER];
+      zeige();
+      await neueRechnung();
+      await baustelle('2026-042');
+      await zusammenstellen();
+      expect(screen.getByLabelText('Rabatt %')).toHaveValue('5');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: /Art der Rechnung/ }), 'anzahlung');
+      await userEvent.click(handlung({ name: 'Anzahlung vorbereiten' }));
+      await waitFor(() => expect(screen.getByLabelText('Rabatt %')).toHaveValue(''));
+      expect(konditionen().ziel).toBe('30');
+      delete (firma as { rechnungsarten?: boolean }).rechnungsarten;
+    });
+
+    it('bleibt gleich: ein Kunde ohne Angaben rechnet wie der Betrieb', async () => {
+      kunden = [{ id: 'k1', name: 'Familie Huber' }];
+      await bisZurVorschau();
+      expect(wert('Zahlungsziel')).toBe('14 Tage, bis 15.09.2026');
+      expect(wert('Skonto')).toBe('keines');
+      expect(screen.getByLabelText('Rabatt %')).toHaveValue('');
+      expect(screen.queryByText(/laut Kunde|Abweichend/)).toBeNull();
+    });
   });
 });
 

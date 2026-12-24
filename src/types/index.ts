@@ -1010,6 +1010,17 @@ export interface Customer {
    * Verzugszinsen und Mahnpauschale. Ohne Angabe gilt: wer eine UID hat.
    */
   kundenart?: 'privat' | 'unternehmen' | null;
+  /*
+    VORGABEN FÜR NEUE RECHNUNGEN AN DIESEN KUNDEN (G-11, Durchsicht
+    23.11.2026). Leer heißt „wie der Betrieb“ — siehe `lib/kundenKonditionen.ts`.
+  */
+  zahlungszielTage?: number | null;
+  /** 0 ist eine Angabe: dieser Kunde bekommt keinen Skonto. */
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
+  /** Nachlass in Prozent auf das Netto — für Angebote und Regierechnungen. */
+  nachlassProzent?: number | null;
+  nachlassBezeichnung?: string | null;
   notes?: string;
   active?: boolean;
   createdAt?: number;

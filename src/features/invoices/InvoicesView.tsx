@@ -38,7 +38,8 @@ import {
 import { imArbeitsstand, istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
 import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
 import { skontoZumAusgleich } from './skonto';
-import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
+import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from './konditionen';
+import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
 import { useKundenFuer } from '@/features/customers/useKundenFuer';
@@ -79,7 +80,7 @@ import { geltenderSatz, pruefeReverseCharge } from './reverseCharge';
 import { istUnternehmerKunde, uidFehler, uidNormalisieren } from '@/lib/uid';
 import { pruefeEmpfaengerUid } from './empfaengerUid';
 import {
-  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten, INVOICE_DEFAULTS,
+  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten,
   type AssembledInvoice,
 } from './assemble';
 import {
@@ -758,7 +759,6 @@ export default function InvoicesView() {
   };
   // Startwert sind die Sätze des Betriebs aus den Einstellungen; für den
   // Einzelfall lassen sie sich hier noch abweichend setzen.
-  const [rates, setRates] = useState({ ...INVOICE_DEFAULTS });
   /*
     NUR FÜR DIESE RECHNUNG HEISST: DANACH WIEDER DIE DES BETRIEBS (Durchsicht
     15.11.2026, G1). Vorher blieben angepasste Sätze bis zum Neuladen stehen
@@ -767,7 +767,18 @@ export default function InvoicesView() {
     Schließen des Formulars oder dem Wechsel zu einer anderen Baustelle.
   */
   const betriebSaetze = useMemo(() => betriebsKonditionen(company?.rates), [company]);
-  const konditionenZuruecksetzen = () => setRates(betriebSaetze);
+  const [rates, setRates] = useState(betriebSaetze);
+  /*
+    DIE VORGABE DES KUNDEN GEHT DER DES BETRIEBS VOR (G-11). Unberührt sind die
+    Sätze, solange sie noch DASSELBE Objekt sind wie die letzte Vorgabe — jede
+    Eingabe und jeder Ersatz baut ein neues. So zieht die Vorgabe nach, wenn
+    die Baustelle wechselt oder der Kunde erst später geladen ist, und
+    überschreibt nie, was jemand von Hand geändert hat.
+  */
+  const vorgabe = useRef(betriebSaetze);
+  const konditionenZuruecksetzen = () => setRates(vorgabe.current);
+  /** Für diese Baustelle ist der Nachlass des Kunden schon vorbelegt — wer ihn herausnimmt, bekommt ihn beim Neu-Zusammenstellen nicht zurück. */
+  const nachlassFuer = useRef('');
   /*
     ALLES, WAS ZUR RECHNUNG GEHÖRT, DIE GERADE ENTSTEHT (Durchsicht
     23.11.2026, G-2 und N-G-5): Sätze, Rabatt, „Bauleistung“, UID,
@@ -780,6 +791,7 @@ export default function InvoicesView() {
   */
   const rechnungsangabenZuruecksetzen = () => {
     konditionenZuruecksetzen();
+    nachlassFuer.current = '';
     setDiscount({ mode: 'percent', value: '', label: '' });
     setReverseCharge(false);
     setKundenUid('');
@@ -883,7 +895,6 @@ export default function InvoicesView() {
   const [exportBis, setExportBis] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).bis);
 
   useEffect(() => {
-    if (company?.rates) setRates(betriebsKonditionen(company.rates));
     setSteuerbefreiung(company?.steuerbefreiungVorgabe ?? '');
   }, [company]);
 
@@ -1610,6 +1621,13 @@ export default function InvoicesView() {
     const p = projects.find((x) => x.projectNumber === projectNumber);
     return p ? kundeZu(p.customerId, p.customerName) : undefined;
   })();
+  const { zahlungszielTage, skontoProzent, skontoTage } = kundeDerVorschau ?? {};
+  useEffect(() => {
+    const vorher = vorgabe.current;
+    const jetzt = kundenVorgabe(betriebSaetze, { zahlungszielTage, skontoProzent, skontoTage });
+    vorgabe.current = jetzt;
+    setRates((r) => (r === vorher ? jetzt : r));
+  }, [betriebSaetze, zahlungszielTage, skontoProzent, skontoTage]);
   const uidWeichtAb =
     !!kundeDerVorschau && !!uidNormalisieren(kundenUid) && !uidFormFehler
     && uidNormalisieren(kundenUid) !== uidNormalisieren(kundeDerVorschau.vatId);
@@ -2136,16 +2154,30 @@ export default function InvoicesView() {
       Angebot), steht er ab jetzt auch im Rabattfeld. Vorher ging er bei der
       ersten Änderung einer Position verloren (P2-09).
     */
-    const eigenerRabatt = assembled.discount;
-    if (eigenerRabatt) {
+    const baustelle = projects.find((x) => x.projectNumber === projectNumber);
+    const treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
+    let gilt = assembled.discount ?? rabatt;
+    /*
+      DER NACHLASS DES KUNDEN (G-11) gilt, was nach Aufwand entsteht. Pauschale,
+      Einheitspreis und Anzahlung tragen den Preis des Angebots — dort ist er
+      schon vereinbart, und ein zweiter Abzug widerspräche dem Angebot.
+    */
+    if (!assembled.discount) {
+      const vomKunden = nachlassDesKunden(treffer);
+      const nachAufwand = art !== 'anzahlung' && (baustelle?.billingMode ?? 'Regie') === 'Regie';
+      if (nachAufwand && !rabatt && nachlassFuer.current !== projectNumber) gilt = vomKunden;
+      else if (!nachAufwand && nachlassFuer.current === projectNumber && gleicherRabatt(rabatt, vomKunden)) gilt = null;
+      if (gilt !== rabatt) nachlassFuer.current = gilt ? projectNumber : '';
+    }
+    if (gilt !== rabatt) {
       setDiscount({
-        mode: eigenerRabatt.mode,
+        mode: gilt?.mode ?? 'percent',
         // Ein Textfeld mit zentraler Lesung (M15): mit Komma, wie man schreibt.
-        value: zahlAlsText(eigenerRabatt.value),
-        label: eigenerRabatt.label ?? '',
+        value: gilt ? zahlAlsText(gilt.value) : '',
+        label: gilt?.label ?? '',
       });
     }
-    setPreview(recalc(assembled, assembled.positions, satz, eigenerRabatt ?? rabatt));
+    setPreview(recalc(assembled, assembled.positions, satz, gilt));
     setLeistungVon(assembled.leistung?.von ?? '');
     setLeistungBis(assembled.leistung?.bis ?? '');
     setGewaehlteAbzuege([]);
@@ -2162,7 +2194,7 @@ export default function InvoicesView() {
       const teilText = art === 'schluss' ? teilrechnungenText(derBaustelle, projectNumber) : null;
       if (teilText) {
         setPreview((p) => (p
-          ? recalc(p, [{ label: teilText, qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'text' }, ...p.positions], satz, eigenerRabatt ?? rabatt)
+          ? recalc(p, [{ label: teilText, qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'text' }, ...p.positions], satz, gilt)
           : p));
       }
       /*
@@ -2188,8 +2220,6 @@ export default function InvoicesView() {
       aus den Stammdaten kopiert und damit verlässlich gleich geschrieben.
       Findet sich nichts, bleibt das Feld leer und will ausgefüllt werden.
     */
-    const baustelle = projects.find((x) => x.projectNumber === projectNumber);
-    const treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
     setKundenUid(treffer?.vatId?.trim() ?? '');
     setUidInKunden(true);
     /*
@@ -2241,6 +2271,8 @@ export default function InvoicesView() {
     });
     setReverseCharge(!!alt.reverseCharge);
     setSteuerbefreiung(alt.steuerbefreiung ?? company?.steuerbefreiungVorgabe ?? '');
+    // Auch „kein Rabatt“ der alten Rechnung ist ihre Angabe.
+    nachlassFuer.current = alt.projectNumber;
     setDiscount(alt.discount
       ? { mode: alt.discount.mode, value: zahlAlsText(alt.discount.value), label: alt.discount.label ?? '' }
       : { mode: 'percent', value: '', label: '' });
@@ -3211,7 +3243,13 @@ export default function InvoicesView() {
       : null),
     [summen, rates, art, ruecklass],
   );
-  const konditionenAbweichend = useMemo(() => konditionenAbweichungen(rates, betriebSaetze), [rates, betriebSaetze]);
+  const konditionenAbweichend = useMemo(
+    () => konditionenAbweichungen(rates, betriebSaetze, kundeDerVorschau),
+    [rates, betriebSaetze, kundeDerVorschau],
+  );
+  /** Steht die Angabe beim Kunden, sagt die Vorschau es — sonst sähe 30 statt 14 Tagen wie ein Versehen aus. */
+  const lautKunde = (an: boolean) => (an ? ' — laut Kunde' : '');
+  const skontoLautKunde = skontoProzent != null && skontoProzent === (rates.skontoProzent ?? 0) && (skontoTage ?? undefined) === rates.skontoTage;
 
   /*
     OHNE POSITIONEN ODER ÜBER NULL EURO GIBT ES KEINE RECHNUNG (Prüflauf
@@ -4295,9 +4333,10 @@ export default function InvoicesView() {
               <InfoHint about="die Konditionen dieser Rechnung">
                 Die Änderung gilt nur für diese Rechnung. Stundensätze und Zuschläge wirken beim
                 (erneuten) Zusammenstellen; Zahlungsziel, Skonto und Umsatzsteuer stehen gleich unter
-                den Summen der Vorschau, samt Hinweis, wo sie vom Betrieb abweichen. Nach dem
-                Ausstellen, beim Verwerfen, Schließen oder Wechsel der Baustelle gelten wieder die
-                Sätze des Betriebs aus den Einstellungen.
+                den Summen der Vorschau, samt Hinweis, wo sie von der Vorgabe abweichen. Vorgabe sind
+                die Sätze des Betriebs aus den Einstellungen; Zahlungsziel, Skonto und Nachlass aus
+                der Kundenakte gehen ihnen vor. Nach dem Ausstellen, beim Verwerfen, Schließen oder
+                Wechsel der Baustelle gilt wieder die Vorgabe.
               </InfoHint>
             </p>
             <FormGrid>
@@ -4883,17 +4922,17 @@ export default function InvoicesView() {
                 <div className="rechnung-detail-zeile">
                   <dt className="shrink-0 text-ink-muted">Zahlungsziel</dt>
                   <dd className="text-right text-ink">
-                    {`${rates.dueDays} ${rates.dueDays === 1 ? 'Tag' : 'Tage'}, bis ${datumAT(zahlungsAngaben.zahlungsziel)}`}
+                    {`${rates.dueDays} ${rates.dueDays === 1 ? 'Tag' : 'Tage'}, bis ${datumAT(zahlungsAngaben.zahlungsziel)}${lautKunde(zahlungszielTage === rates.dueDays)}`}
                   </dd>
                 </div>
                 <div className="rechnung-detail-zeile">
                   <dt className="shrink-0 text-ink-muted">Skonto</dt>
                   <dd className="text-right text-ink">
                     {zahlungsAngaben.skonto
-                      ? `${prozent(zahlungsAngaben.skonto.skontoProzent)} bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}`
+                      ? `${prozent(zahlungsAngaben.skonto.skontoProzent)} bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}${lautKunde(skontoLautKunde)}`
                       : zahlungsAngaben.skontoNichtFuerArt
                         ? 'keines — Skonto gibt es nur auf Rechnung und Schlussrechnung'
-                        : 'keines'}
+                        : `keines${lautKunde(skontoLautKunde)}`}
                   </dd>
                 </div>
                 {ruecklassArt && (
@@ -4918,7 +4957,7 @@ export default function InvoicesView() {
               </dl>
               {konditionenAbweichend.length > 0 && (
                 <p className="text-fliess text-ink">
-                  <Warnung>Abweichend vom Betrieb</Warnung>{' '}
+                  <Warnung>{konditionenAbweichend.some((t) => t.includes('(Kunde ')) ? 'Abweichend von der Vorgabe' : 'Abweichend vom Betrieb'}</Warnung>{' '}
                   {aufzaehlung(konditionenAbweichend)}
                 </p>
               )}
@@ -5352,8 +5391,13 @@ export default function InvoicesView() {
                 <InfoHint about="der Rabatt">
                   Der Rabatt geht auf das NETTO, nicht auf das Brutto — die Umsatzsteuer bemisst
                   sich am tatsächlich vereinbarten Entgelt. Die Bezeichnung steht auf der
-                  Rechnung; bleibt sie leer, erscheint dort nur „Rabatt“.
+                  Rechnung; bleibt sie leer, erscheint dort nur „Rabatt“. Ein Nachlass aus der
+                  Kundenakte steht bei Regie schon hier; Pauschale, Einheitspreis und Anzahlung
+                  tragen den Preis des Angebots.
                 </InfoHint>
+                {rabatt && gleicherRabatt(rabatt, nachlassDesKunden(kundeDerVorschau)) && (
+                  <span className="text-meta text-ink-muted">laut Kunde</span>
+                )}
               </div>
               <InputField
                 id="disc-label"
