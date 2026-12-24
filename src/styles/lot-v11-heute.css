@@ -106,7 +106,7 @@
   .tagesleiste-stunde { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--border); }
   .tagesleiste-ziffer { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
   .tagesleiste-lot { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--accent-deep); }
-  .tagesleiste-lot::after { content: ''; position: absolute; left: -3px; bottom: -0.375rem; width: 7px; height: 10px; background: var(--accent-deep); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .tagesleiste-lot::after { content: ''; position: absolute; left: -3px; bottom: -0.375rem; width: 7px; height: 11px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   .tagesleiste-jetzt { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--accent-deep); white-space: nowrap; }
   .tagesleiste-person { display: grid; grid-template-columns: 10rem minmax(0, 1fr); column-gap: 1rem; align-items: center; border-top: 1px solid var(--border); }
   .tagesleiste-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-block: 0.375rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text); overflow-wrap: anywhere; }

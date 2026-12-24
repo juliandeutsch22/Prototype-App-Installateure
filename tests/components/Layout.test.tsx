@@ -263,6 +263,22 @@ describe('Die Abzeichen für offene Posten', () => {
     expect(await screen.findByRole('button', { name: 'Mehr' })).toBeInTheDocument();
   });
 
+  // Gegenprobe: dort stand der innere Name „Team“, während Leiste und Ortszeile „Zeit“ sagen.
+  it('nennt im Blatt „Mehr“ einen Bereich wie Leiste und Ortszeile', async () => {
+    const vorher = NUTZER.role;
+    NUTZER.role = 'Projektleiter';
+    try {
+      zeige();
+      await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
+      const blatt = screen.getByRole('dialog', { name: 'Weitere Bereiche' });
+      const koepfe = [...blatt.querySelectorAll('.mehr-gruppe')].map((k) => k.textContent);
+      expect(koepfe).toContain('Zeit');
+      expect(koepfe).not.toContain('Team');
+    } finally {
+      NUTZER.role = vorher;
+    }
+  });
+
   it('holt die Zahlen bei jedem Seitenwechsel neu', async () => {
     /*
       DER ZEITPUNKT IST MIT ABSICHT DIESER. Wer einen Posten erledigt, bleibt

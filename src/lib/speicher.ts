@@ -40,7 +40,8 @@ const JE_NUTZER_LOKAL = [
   'senklot.sitzung.', 'senklot.letzteFirma.', 'senklot.warenkorb:', 'senklot.nachrichtZurueck.', 'senklot.sicherungErinnert.',
   'senklot.scheinBegonnen.',
 ];
-const JE_NUTZER_SITZUNG = ['senklot.einblick'];
+// Dazu die noch offene Passwortvergabe nach einem Link (`auth/pg/sitzung.ts`).
+const JE_NUTZER_SITZUNG = ['senklot.einblick', 'senklot.passwortLink'];
 
 function speicher(art: 'local' | 'session'): Storage | null {
   try {

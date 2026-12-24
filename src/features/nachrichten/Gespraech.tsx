@@ -270,9 +270,10 @@ export default function Gespraech({
       const fotos = fotoAbholen(kanal);
       if (fotos.length) dateienGewaehlt(fotos);
     };
+    const beiMeldung = (e: Event) => { if ((e as CustomEvent<string>).detail === kanal) holen(); };
     holen();
-    window.addEventListener(FOTO_LIEGT, holen);
-    return () => window.removeEventListener(FOTO_LIEGT, holen);
+    window.addEventListener(FOTO_LIEGT, beiMeldung);
+    return () => window.removeEventListener(FOTO_LIEGT, beiMeldung);
   }, [kanal, dateienGewaehlt]);
 
   useEffect(() => {

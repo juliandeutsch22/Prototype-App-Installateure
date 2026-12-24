@@ -303,7 +303,7 @@
   */
   .lot-zeichen { position: relative; display: inline-block; flex: none; width: 10px; height: 2.125rem; }
   .lot-zeichen::before { content: ''; position: absolute; left: 4.5px; top: 0; width: 1px; height: 1.25rem; background: currentColor; }
-  .lot-zeichen::after { content: ''; position: absolute; left: 2px; top: 1.25rem; width: 6px; height: 10px; background: currentColor; clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .lot-zeichen::after { content: ''; position: absolute; left: 2px; top: 1.25rem; width: 6px; height: 10px; background: currentColor; -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   /* Beim Laden pendelt das Lot zweimal aus; bei reduzierter Bewegung steht es still. */
   .lot-pendel { color: var(--accent-deep); transform-origin: 50% 0; animation: lot-pendeln 600ms ease-in-out 2; }
   @keyframes lot-pendeln { 0% { transform: rotate(0deg); } 25% { transform: rotate(12deg); } 75% { transform: rotate(-8deg); } 100% { transform: rotate(0deg); } }
@@ -358,7 +358,7 @@
   .unten-lot { display: none; }
   .unten-gleiter .unten-lot, .unten-punkt-aktiv .unten-lot { display: block; position: absolute; top: 0; left: 50%; width: 6px; height: 0.6875rem; margin-left: -3px; color: var(--accent-deep); }
   .unten-gleiter .unten-lot::before, .unten-punkt-aktiv .unten-lot::before { content: ''; position: absolute; left: 2.5px; top: 0; width: 1px; height: 0.25rem; background: currentColor; }
-  .unten-gleiter .unten-lot::after, .unten-punkt-aktiv .unten-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 0.4375rem; background: currentColor; clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
+  .unten-gleiter .unten-lot::after, .unten-punkt-aktiv .unten-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 9px; background: currentColor; -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
 
   /* ── B5 Gruppenkopf mit Achskreis ─────────────────────────────────────── */
   /*

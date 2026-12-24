@@ -8,7 +8,7 @@ import { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBerei
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
-import { offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
+import { offeneSumme, offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { tageWortDativ, todayStr } from '@/lib/time';
 import type { Assignment, Invoice } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -181,7 +181,7 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
   onOeffnen: (id: string) => void;
 }) {
   const gueltig = Array.isArray(rechnungen) ? rechnungen.filter((r) => r.paymentStatus !== 'Storniert') : [];
-  const offen = gueltig.reduce((s, r) => s + offenerRest(r), 0);
+  const offen = offeneSumme(gueltig);
   const gestellt = gueltig.reduce((s, r) => s + (Number(r.totalBrutto) || 0), 0);
   const heute = todayStr();
   const juengste = [...gueltig].sort((a, b) => (b.invoiceDate ?? '').localeCompare(a.invoiceDate ?? '')).slice(0, 3);

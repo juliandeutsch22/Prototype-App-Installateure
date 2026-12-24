@@ -38,17 +38,6 @@ export type RechnungsFilter = Bereich | (typeof FILTERSTATI)[number];
 /** Höchstens so viele Zeilen je Gruppe, dann „und N weitere anzeigen“ (Regel 4). */
 export const GRUPPE_HOECHSTENS = 20;
 
-/**
- * Gehört die Rechnung zum Arbeitsstand? Ja, solange der Kunde noch etwas
- * schuldet oder der Betrieb ihm etwas zurückzahlen muss — ein Guthaben auf
- * einer stornierten Rechnung ist Arbeit, auch wenn der Stand „Storniert“ heisst.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function imArbeitsstand(inv: Invoice): boolean {
-  if (zahlstand(inv).guthaben > 0) return true;
-  return inv.paymentStatus === 'Offen' || inv.paymentStatus === 'Überfällig' || inv.paymentStatus === 'Teilbezahlt';
-}
-
 export interface Gruppe {
   schluessel: string;
   /** Ohne Titel: die Ansicht ist schon die Gruppe (eine einzige). */

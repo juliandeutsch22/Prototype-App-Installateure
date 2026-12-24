@@ -2043,6 +2043,15 @@ describe('Genehmigt, noch nicht vorbei (Z1)', () => {
     antraege.push(urlaubDesMonteurs);
   });
 
+  // Gegenprobe: vorher stand dort „(100)“ — die Ladegrenze, nicht die Anzahl.
+  it('gibt es mehr, als geladen ist, steht keine Zahl im Titel', async () => {
+    for (let i = 0; i < 99; i += 1) antraege.push({ ...urlaubDesMonteurs, id: `v-${i}` });
+    zeichne();
+    expect(await screen.findByText(/Weitere laden/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Genehmigt, noch nicht vorbei/ })).not.toHaveTextContent('100');
+    expect(document.getElementById('genehmigt-offen')!.querySelector('.achskreis')).toBeNull();
+  });
+
   it('die Buchhaltung nimmt den genehmigten Urlaub des Monteurs zurück — mit Grund', async () => {
     const nutzer = userEvent.setup();
     zeichne();

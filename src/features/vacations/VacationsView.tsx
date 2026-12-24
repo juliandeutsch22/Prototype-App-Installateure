@@ -1312,8 +1312,8 @@ export default function VacationsView() {
     <Card
       id="genehmigt-offen"
       title="Genehmigt, noch nicht vorbei"
-      // Dass es mehr gibt, als geladen ist, sagt „Weitere laden“ unter der Liste.
-      anzahl={Array.isArray(genehmigt) ? genehmigt.length : null}
+      // Gibt es mehr, als geladen ist, steht keine Zahl: die Ladegrenze läse sich wie die Gesamtzahl. „Weitere laden“ steht unter der Liste.
+      anzahl={Array.isArray(genehmigt) && genehmigt.length < genehmigtGrenze ? genehmigt.length : null}
       hint="Genehmigter Urlaub und Zeitausgleich, der heute läuft oder noch kommt. Eine Zeile öffnet den Antrag: Kürzen (später weg, früher zurück, einen Tag streichen) oder ganz zurücknehmen, jeweils mit Grund — er steht im Verlauf des Antrags und geht an die Person. Ein gestrichener Tag mitten im Urlaub teilt den Antrag in zwei. Betriebsurlaub steht hier nicht; er wird im Reiter „Betriebsurlaub“ geändert."
       buendig
     >

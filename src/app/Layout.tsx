@@ -752,7 +752,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           {mehr.map((item, i) => (
             <Fragment key={item.path}>
             {/* Mehrere Seiten eines Bereichs stehen unter seinem Namen, wie in der Leiste am Schreibtisch; eine einzelne braucht keinen. */}
-            {item.group !== mehr[i - 1]?.group && mehr[i + 1]?.group === item.group && <p className="mehr-gruppe">{item.group}</p>}
+            {item.group !== mehr[i - 1]?.group && mehr[i + 1]?.group === item.group && <p className="mehr-gruppe">{groups.find((b) => b.group === item.group)?.label ?? item.group}</p>}
             <NavLink
               to={item.path}
               onClick={() => setMoreOpen(false)}

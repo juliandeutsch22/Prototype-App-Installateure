@@ -36,7 +36,7 @@ import {
   listZahlungen, listZahlungenImZeitraum, createZahlung, createZahlungAufgeteilt, createZahlungMitSkonto,
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
-import { istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
+import { imArbeitsstand, istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
 import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
 import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
@@ -142,7 +142,6 @@ import {
   BEREICHE,
   FILTERSTATI,
   GekuerzteListe,
-  imArbeitsstand,
   rechnungsGruppen,
   RechnungsGruppe,
   type RechnungsFilter,

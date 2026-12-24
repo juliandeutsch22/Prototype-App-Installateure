@@ -130,7 +130,7 @@ export const NAV: NavItem[] = [
   // Rollenprüfung (perl-installateur-web-app.html:1954, in der Git-Geschichte).
   { path: '/time', label: 'Zeiterfassung', short: 'Zeit', reiter: 'Zeiten', icon: 'clock', roles: ALL, group: 'Team' },
   /*
-   * MATERIAL SIND DREI EIGENE BEREICHE, KEIN REITER MIT UNTERREITERN.
+   * MATERIAL SIND DREI EIGENE SEITEN, KEINE MIT UNTERREITERN.
    *
    * Sie waren eine Zeit lang unter „Material" zusammengefasst, weil es
    * thematisch eines ist. Aus dem Betrieb kam die klare Rückmeldung, dass das
@@ -140,8 +140,8 @@ export const NAV: NavItem[] = [
    * tut, sucht es dort, wo es hingehört — und nicht hinter einem Unterreiter
    * in einem fremden Bereich.
    *
-   * Deshalb auch verschiedene Gruppen: Anfordern ist Außendienst, das
-   * Abarbeiten und der Bestand sind Verwaltung.
+   * Seit V11 stehen sie als drei Reiter im Bereich „Lager“, jeder mit einem
+   * Tipp erreichbar — nicht einer hinter dem anderen.
    */
   { path: '/material', label: 'Material anfordern', short: 'Material', reiter: 'Anfordern', icon: 'package', roles: ['Mitarbeiter', 'Verwaltung', ...LEAD], group: 'Lager', modul: 'material' },
   // Nur REINE Mitarbeiter — Admin/GF sehen alle Baustellen über die

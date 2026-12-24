@@ -4,7 +4,7 @@
  * `shared/forderungen.ts` — dieselbe Fassung rechnet die Edge Function der
  * Startseite (`startseite-forderungen`). Hier nur weitergereicht.
  */
-import { istUeberfaellig, mahnbar, type RechnungsKopf } from '@shared/forderungen';
+import { cent, istUeberfaellig, mahnbar, offenerRest, zahlstand, type RechnungsKopf } from '@shared/forderungen';
 import { tageZwischen } from '@shared/urlaubAliquot';
 
 export {
@@ -16,6 +16,20 @@ export {
   istUeberfaellig,
   type Zahlstand,
 } from '@shared/forderungen';
+
+/**
+ * Gehört die Rechnung zum Arbeitsstand? Ja, solange der Kunde noch etwas
+ * schuldet oder der Betrieb ihm etwas zurückzahlen muss — ein Guthaben auf
+ * einer stornierten Rechnung ist Arbeit, auch wenn der Stand „Storniert“ heisst.
+ */
+export function imArbeitsstand(inv: Parameters<typeof zahlstand>[0]): boolean {
+  if (zahlstand(inv).guthaben > 0) return true;
+  return inv.paymentStatus === 'Offen' || inv.paymentStatus === 'Überfällig' || inv.paymentStatus === 'Teilbezahlt';
+}
+
+/** Was von mehreren Rechnungen offen ist. Eine alte „Bezahlt“ ohne erfassten Betrag ist bezahlt und zählt nicht. */
+export const offeneSumme = (rechnungen: readonly Parameters<typeof offenerRest>[0][]): number =>
+  cent(rechnungen.reduce((s, r) => s + (r.paymentStatus === 'Bezahlt' ? 0 : offenerRest(r)), 0));
 
 /**
  * WIE DER ZUSTAND EINER RECHNUNG HEISST — in Liste, Fenster und Kundenakte

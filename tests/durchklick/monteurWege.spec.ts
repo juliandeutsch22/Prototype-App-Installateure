@@ -73,14 +73,9 @@ test('Weg 3: „Ich brauche Material für morgen“ — der Tag steht an der Anf
 test('Weg 5: „Ich will den Freitag frei“ — ein Antrag über einen Tag', async ({ page }) => {
   const { fr } = werktageVoraus(8);
   await anmelden(page, MONTEUR.email);
-  if (amHandy(page)) {
-    // Nicht `menue`: auch die Startseite dahinter führt zum Urlaub, und deren Zeile läge unter dem Blatt.
-    await page.getByRole('button', { name: /^Mehr/ }).click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Urlaub' }).click();
-    await page.getByRole('button', { name: 'Antrag stellen', exact: true }).click();
-  } else {
-    await menue(page, 'Urlaub');
-  }
+  // Seit V11 ein Reiter neben den Zeiten, auch am Handy: Zeit, Urlaub, „Antrag stellen“.
+  await menue(page, 'Urlaub');
+  if (amHandy(page)) await page.getByRole('button', { name: 'Antrag stellen', exact: true }).click();
   await expect(page).toHaveURL(/\/vacations/);
   await page.getByRole('combobox', { name: 'Art' }).selectOption('Urlaub');
   await page.locator('#uvon').fill(fr);

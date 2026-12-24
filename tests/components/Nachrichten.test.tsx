@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -117,6 +117,7 @@ vi.mock('@/app/AuthContext', () => ({
   useAuth: () => ({ user: { uid: 'ich', companyId: 'perl', role: rolle, name: 'Max Monteur' }, company: { id: 'perl', name: 'Perl' }, einblick }),
 }));
 
+const { fotoAbholen, fotoUebergeben } = await import('@/features/nachrichten/fotoUebergabe');
 const { default: NachrichtenView } = await import('@/features/nachrichten/NachrichtenView');
 
 const zeige = (pfad = '/nachrichten/k1') => render(
@@ -682,6 +683,31 @@ describe('Das Gespräch, ruhiger Lesefluss (E71, V10)', () => {
     expect(feld).toHaveValue('Zeile\nnoch eine');
     await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
     await waitFor(() => expect(senden).toHaveBeenCalledTimes(1));
+  });
+});
+
+/*
+  „FOTO MACHEN“ HINTER DEM PLUS, WÄHREND EIN ANDERES GESPRÄCH OFFEN IST
+  (24.12.2026). Gegenprobe (gesehen): griff das offene Gespräch bei jeder
+  Meldung zu, war das Bild weg, bevor das richtige aufging — ohne ein Wort.
+*/
+describe('Ein Foto auf dem Weg in ein Gespräch', () => {
+  const bild = new File(['x'], 'foto.jpg', { type: 'image/jpeg' });
+
+  it('das offene Gespräch räumt ein Bild für ein anderes nicht weg', async () => {
+    zeige();
+    await screen.findByRole('textbox', { name: 'Nachricht' });
+    act(() => fotoUebergeben('k3', [bild]));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(fotoAbholen('k3')).toEqual([bild]);
+    expect(screen.queryByText('foto.jpg')).toBeNull();
+  });
+
+  it('bleibt gleich: ist das gemeinte Gespräch schon offen, liegt das Bild gleich im Eingabefeld', async () => {
+    zeige();
+    await screen.findByRole('textbox', { name: 'Nachricht' });
+    act(() => fotoUebergeben('k1', [bild]));
+    expect(await screen.findByText('foto.jpg')).toBeInTheDocument();
   });
 });
 

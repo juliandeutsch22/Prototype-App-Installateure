@@ -12,7 +12,8 @@ let liegt: { kanal: string; dateien: File[] } | null = null;
 
 export function fotoUebergeben(kanal: string, dateien: File[]): void {
   liegt = { kanal, dateien };
-  window.dispatchEvent(new Event(FOTO_LIEGT));
+  // Mit dem Ziel: ein anderes, noch offenes Gespräch griffe sonst zu und räumte das Bild weg, bevor das richtige aufgeht.
+  window.dispatchEvent(new CustomEvent<string>(FOTO_LIEGT, { detail: kanal }));
 }
 
 /** Nimmt das Foto heraus. Für ein anderes Gespräch bleibt nichts liegen: es gehörte zu dem Weg, der nicht zu Ende ging. */

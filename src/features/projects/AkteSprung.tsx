@@ -6,7 +6,7 @@ import type { AktenTerminStand } from '@/components/AktenTerminVorschau';
 import { cent, euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { localDateStr } from '@/lib/time';
-import { istUeberfaellig, mahnbar, offenerRest } from '@/features/invoices/zahlstand';
+import { istUeberfaellig, mahnbar, offeneSumme } from '@/features/invoices/zahlstand';
 import { artName } from '@/features/termine/terminText';
 import type { BaustellenDokument, Invoice, Quote, Termin } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -137,7 +137,7 @@ export default function AkteSprung({ scheine, offeneScheine, scheineJeSeite, pla
       const gueltig = rechnungen.filter((r) => r.paymentStatus !== 'Storniert');
       if (gueltig.length === 0) return { unter: 'noch keine', to: wege.rechnung, aktion: wege.rechnung && 'Stellen' };
       const spaet = cent(gueltig.reduce((s, r) => s + (istUeberfaellig(r, heute) ? mahnbar(r, heute).rest : 0), 0));
-      const offen = cent(gueltig.reduce((s, r) => s + offenerRest(r), 0));
+      const offen = offeneSumme(gueltig);
       return {
         anzahl: gueltig.length, onOeffnen,
         unter: spaet > 0 ? <Warnung stufe="dringend">{euro(spaet)} überfällig</Warnung> : offen > 0 ? `${euro(offen)} offen` : 'nichts offen',

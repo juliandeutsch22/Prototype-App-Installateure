@@ -3,7 +3,7 @@ import MarkenBand from '@/components/MarkenBand';
 import EinblickProtokoll from '@/components/EinblickProtokoll';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
-import { beiPasswortRuecksetzung, startpasswortOffen } from '@/lib/auth/sitzung';
+import { beiPasswortRuecksetzung, passwortRuecksetzungErledigt, startpasswortOffen } from '@/lib/auth/sitzung';
 import { istBenutzerkonto } from '@shared/benutzername';
 import { RequireAuth, RequireRole, RequireModul, RequireNav } from './guards';
 import { KONTOAUSZUG_ROLLEN } from './navigation';
@@ -41,22 +41,22 @@ import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
   dem ersten Bild für jeden, der nicht angemeldet ist).
 */
 import LoginPage from '@/features/auth/LoginPage';
-import { ansicht, nebenbei } from '@/lib/ansichten';
+import { ansicht, nebenbei, vollstaendig } from '@/lib/ansichten';
 import { inDerselbenGruppe } from '@/features/settings/gruppen';
 // Ausserhalb der Anmeldung: das Impressum muss jeder lesen können, auch ohne Konto.
 const ImpressumView = lazy(() => import('@/features/recht/ImpressumView'));
 const DatenschutzView = lazy(() => import('@/features/recht/DatenschutzView'));
 const AngebotAnnahmeSeite = lazy(() => import('@/features/angebotAnnahme/AngebotAnnahmeSeite'));
 /*
-  NICHT NACHGELADEN. Die Passwortmaske steht am Anfang jeder Kette — nach dem
-  Rücksetzlink UND unter „Mein Konto". Ein Nachladen ausgerechnet dort wäre
-  ein zusätzlicher Schritt an der Stelle, an der jemand gerade nicht
-  weiterkommt; sie ist dafür klein genug.
+  PASSWORTVERGABE UND ZWEITER FAKTOR ERST BEI BEDARF (V11). Bis dahin waren
+  beide fest eingebunden; der gemeinsame Baustein war an seiner Grenze, und
+  fast niemand braucht sie beim Start. Dass sie nachgeladen werden, darf aber
+  niemanden aufhalten: mit Frist und Neuladen wie jede Ansicht
+  (`vollstaendig`), und die offene Vergabe nach einem Link übersteht das
+  Neuladen (`beiPasswortRuecksetzung`).
 */
-// Beide braucht nur, wer gerade ein Passwort vergibt oder einen zweiten Faktor hat (V11: der gemeinsame Baustein war an seiner Grenze).
-const PasswortAendern = lazy(() => import('@/features/auth/PasswortAendern'));
-// Ebenso fest eingebunden: sie steht direkt nach dem Passwort (Runde 3, H1).
-const ZweiFaktorTor = lazy(() => import('@/features/auth/ZweiFaktorTor'));
+const PasswortAendern = lazy(() => vollstaendig(import('@/features/auth/PasswortAendern')));
+const ZweiFaktorTor = lazy(() => vollstaendig(import('@/features/auth/ZweiFaktorTor')));
 const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
 /*
   DIE ERINNERUNG AN GESICHERTE SCHEINE KOMMT NACH DEM START (K-6, 30.11.2026).
@@ -219,7 +219,13 @@ function AppInhalt() {
   if (neueCodes || (!loading && zweiterFaktor !== 'keiner')) {
     return (
       <ErrorBoundary ohneMelden>
-        <Suspense fallback={<LoadingState label="Wird geladen …" />}>
+        {/* Auch beim Warten ein Ausgang: der Knopf der Seite selbst kommt erst mit ihr. */}
+        <Suspense fallback={(
+          <div className="p-6">
+            <LoadingState label="Wird geladen …" />
+            <button type="button" className="link inline-flex min-h-touch items-center text-meta" onClick={() => void signOut()}>Abmelden</button>
+          </div>
+        )}>
           <ZweiFaktorTor
             bedarf={zweiterFaktor}
             codes={neueCodes}
@@ -251,7 +257,7 @@ function AppInhalt() {
               erstmalig
               nachStartpasswort={passwortFaellig === 'start'}
               benutzerkonto={istBenutzerkonto(user?.email)}
-              onFertig={() => setPasswortFaellig(false)}
+              onFertig={() => { passwortRuecksetzungErledigt(); setPasswortFaellig(false); }}
             />
           </Suspense>
         </ErrorBoundary>

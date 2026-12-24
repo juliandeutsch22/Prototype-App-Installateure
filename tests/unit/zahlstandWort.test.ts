@@ -4,7 +4,7 @@
  * Stand und half sich mit einer eigenen Warnung daneben.
  */
 import { describe, it, expect } from 'vitest';
-import { rechnungenWort, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
+import { offeneSumme, rechnungenWort, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { kundenOrt } from '@/features/customers/kundenOrt';
 import type { Invoice } from '@/types';
 
@@ -25,6 +25,12 @@ describe('zahlstandWort und tageUeberfaellig', () => {
     expect(zahlstandWort(r({ paymentStatus: 'Bezahlt', bezahltBetrag: 1200 }), HEUTE)).toBe('Bezahlt');
     expect(zahlstandWort(r({ paymentStatus: 'Storniert' }), HEUTE)).toBe('Storniert');
     expect(tageUeberfaellig(r({ dueDate: '2026-09-15' }), HEUTE)).toBeNull();
+  });
+
+  // Gegenprobe: ohne die Ausnahme standen in der Akte 1.200 € offen, die längst bezahlt sind.
+  it('offen ist, was der Kunde noch schuldet — eine alte „Bezahlt“ ohne erfassten Betrag nicht', () => {
+    expect(offeneSumme([r({ paymentStatus: 'Bezahlt' })])).toBe(0);
+    expect(offeneSumme([r({ paymentStatus: 'Bezahlt' }), r({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 400 }), r({})])).toBe(2000);
   });
 
   it('die Anzahl steht im richtigen Wort', () => {

@@ -98,10 +98,10 @@ describe('Woche: heute als dunkler Kopf und warme Spalte (V10)', () => {
     expect(regel(planung, '.wp-kopf-heute :is(.kopf-tag, .kopf-warnung, .kopf-termine), .wp-kopf-schmal-heute .kopf-tag')).toMatch(/color: var\(--auf-dunkel\)/);
   });
 
-  it('das Senkblei im Kopf: Faden und Raute, ohne Klickfläche — im dunklen Kopf in der leisen hellen Schrift', () => {
+  it('das Senkblei im Kopf: Faden und Blei, ohne Klickfläche — im dunklen Kopf in der leisen hellen Schrift', () => {
     expect(regel(planung, '.spalten-lot')).toMatch(/pointer-events: none/);
     expect(regel(planung, '.spalten-lot::before')).toMatch(/width: 1px;.*background: var\(--accent-deep\)/);
-    expect(regel(planung, '.spalten-lot::after')).toMatch(/clip-path: polygon\(50% 0, 100% 40%, 50% 100%, 0 40%\)/);
+    expect(regel(planung, '.spalten-lot::after')).toMatch(/ mask: var\(--blei-form\)/);
     expect(planung).toMatch(/:is\(\.wp-kopf-heute, \.wp-kopf-schmal-heute, \.mo-kopf-heute\) \.spalten-lot::after \{ background: var\(--auf-dunkel-leise\); \}/);
   });
 

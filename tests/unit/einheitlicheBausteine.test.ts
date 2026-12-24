@@ -99,6 +99,13 @@ describe('Abstände im Takt', () => {
     expect(LOT).toContain(".mehr-gruppe::after { content: ''; flex: 1; height: 1px; background: var(--border); }");
   });
 
+  // E101: „überall dieselbe Form“. Gegenprobe: an sechs Stellen stand noch die Raute.
+  it('das Senkblei hat überall dieselbe Form', () => {
+    for (const datei of readdirSync('src/styles').filter((d) => d.endsWith('.css'))) {
+      expect(readFileSync(`src/styles/${datei}`, 'utf8'), datei).not.toMatch(/polygon\(50% 0, 100% 40%/);
+    }
+  });
+
   it('der Untertext einer Blattzeile ohne Zusatzabstand — zwei Textzeilen ergeben genau 72 px', () => {
     expect(BLATT).toMatch(/\.zeile-meta \{ line-height: 1\.5rem; margin-top: 0; \}/);
   });
