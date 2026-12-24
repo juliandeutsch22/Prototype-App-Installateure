@@ -110,7 +110,8 @@ export default function RechnungenLesen() {
       <PageHeader
         ort="Geld"
         title="Rechnungen"
-        subtitle="Die Rechnungen deiner Baustellen — nur lesen."
+        // Eine Einschränkung, keine Beschreibung — sie bleibt sichtbar.
+        auskunft="Die Rechnungen deiner Baustellen — nur lesen."
       />
       <Card buendig>
         <Listenleiste

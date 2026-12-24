@@ -45,7 +45,7 @@ function schriftgroessen() {
 */
 const EIGENE_GROESSE: Record<string, string> = {
   // Titel
-  '.titel-karte': 'Titel', '.karte-kopf h2': 'Titel', '.seitenkopf h1': 'Titel', '.akten-kopf .seitenkopf h1': 'Titel',
+  '.titel-karte': 'Titel', '.karte-kopf h2:not(.karte-achse)': 'Titel', '.schnellwahl-titel': 'Titel', '.seitenkopf h1': 'Titel', '.akten-kopf .seitenkopf h1': 'Titel',
   '.gespraech-kopf .seitenkopf h1': 'Titel', '.fenster-titel': 'Titel', '.chat-kopf-titel': 'Titel', '.kopfzeile-titel': 'Titel',
   '.unterschrift-blatt-titel': 'Titel', '.start-leer h2': 'Titel', '.lot-erstnutzung h2': 'Titel', '.lot-ablage-text h3': 'Titel',
   '.start-seite .start-karte-kopf h2': 'Titel',

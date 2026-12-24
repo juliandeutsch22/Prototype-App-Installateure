@@ -527,11 +527,14 @@ export interface BereichsReiterEintrag {
  * keine eigenen Menüpunkte sind und bisher hinter einem ⋯ oder in einer
  * zweiten Reiterzeile standen: die Team-Woche, der Kontoauszug, Katalog und
  * Inventur des Lagers. Rechte und Adressen sind die der Seiten selbst.
+ *
+ * `einspielen` und `zuordnen` sagen, ob dieses Konto die Ansicht öffnen darf:
+ * sonst stünde bei einer eingetippten Adresse ein Reiter über dem Bestand.
  */
 export function reiterFuer(
   bereich: BereichEintrag,
   role: Role,
-  schalter?: Partial<Record<NonNullable<Unterseite['nurMitSchalter']>, boolean>>,
+  schalter?: Partial<Record<NonNullable<Unterseite['nurMitSchalter']> | 'einspielen' | 'zuordnen', boolean>>,
   suche = '',
 ): BereichsReiterEintrag[] {
   const lager = new URLSearchParams(suche).get('reiter');
@@ -549,8 +552,8 @@ export function reiterFuer(
         // F14: Zähllisten je Ort — die Inventur des ganzen Lagers oder Fahrzeugs.
         { to: '/lager?reiter=inventur', label: 'Inventur' },
         // Einspielen und Zuordnen erreicht man über das ⋯; solange sie offen sind, stehen sie als Reiter da — sonst wäre keiner markiert (G28).
-        ...(lager === 'import' ? [{ to: '/lager?reiter=import', label: 'Einspielen' }] : []),
-        ...(lager === 'zuordnen' ? [{ to: '/lager?reiter=zuordnen', label: 'Zuordnen' }] : []),
+        ...(lager === 'import' && schalter?.einspielen ? [{ to: '/lager?reiter=import', label: 'Einspielen' }] : []),
+        ...(lager === 'zuordnen' && schalter?.zuordnen ? [{ to: '/lager?reiter=zuordnen', label: 'Zuordnen' }] : []),
       ];
     }
     return [seite];

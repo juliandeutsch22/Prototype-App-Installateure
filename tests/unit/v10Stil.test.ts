@@ -731,11 +731,11 @@ describe('V10 Einstellungen und Hülle', () => {
   const PLATTFORM = ohneKommentare(stil('lot-plattform.css'));
   const regel = (css: string, sel: string) => new RegExp(`\\n\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*\\}`).exec(css)?.[0] ?? '';
 
-  it('das Blatt „Mehr“ gliedert in zwei Listen — Zeilen unter Linien, keine Kachelwand', () => {
+  it('das Blatt „Mehr“ ist eine Liste mit Suche zuoberst — Zeilen unter Linien, keine Kachelwand', () => {
     const layout = quelle('src/app/Layout.tsx');
-    expect(layout).toContain("titel: 'Planung & Arbeit'");
-    expect(layout).toContain("'Vertrieb & Verwaltung'");
-    expect(layout).toContain('className="mehr-liste"');
+    // V11 (E101): die Bereiche sind so wenige, dass eine Liste reicht; die Suche steht davor.
+    expect(layout.indexOf('className="mehr-suche"')).toBeGreaterThan(0);
+    expect(layout.indexOf('className="mehr-liste"')).toBeGreaterThan(layout.indexOf('className="mehr-suche"'));
     const liste = regel(PLATTFORM, '.mehr-liste');
     expect(liste).toContain('flex-direction: column');
     expect(liste).not.toMatch(/grid|box-shadow|background/);

@@ -117,7 +117,7 @@ function Wege({ onSchliessen }: { onSchliessen: () => void }) {
 function Inhalt({ zeichen, titel, unter }: { zeichen: IconName; titel: string; unter: string }): ReactNode {
   return (
     <>
-      <Icon name={zeichen} size={22} aria-hidden />
+      <Icon name={zeichen} size={22} className="schnellwahl-zeichen" aria-hidden />
       <span className="schnellwahl-text">
         <span className="schnellwahl-wort">{titel}</span>
         <span className="schnellwahl-unter">{unter}</span>

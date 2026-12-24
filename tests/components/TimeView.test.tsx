@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { AppUser, TimeEntry, Role, WorkSheet } from '@/types';
 import TimeView from '@/features/time/TimeView';
@@ -1369,6 +1369,28 @@ describe('Zeiterfassung am Handy (C6, E90)', () => {
         </ToastProvider>
       </MemoryRouter>,
     );
+    expect(await screen.findByRole('dialog', { name: 'Neuer Eintrag' })).toBeInTheDocument();
+  });
+
+  /*
+    V11: „Zeit nachtragen“ hinter dem Plus der Fußinsel, während man schon auf
+    „Zeit“ steht. Dieselbe Adresse, ein neuer Aufruf — ohne den Hörer auf den
+    Aufruf bliebe der Tipp ohne Wirkung (Gegenprobe: ohne ihn rot).
+  */
+  it('V11: der Weg hinter dem Plus öffnet das Blatt auch, wenn man schon hier ist', async () => {
+    alsHandy();
+    render(
+      <MemoryRouter initialEntries={['/time']}>
+        <ToastProvider>
+          <Link to="/time" state={{ vonHand: true }}>Zeit nachtragen</Link>
+          <Link to="/time">Nur Zeit</Link>
+          <TimeView />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Nur Zeit' }));
+    expect(screen.queryByRole('dialog', { name: 'Neuer Eintrag' })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Zeit nachtragen' }));
     expect(await screen.findByRole('dialog', { name: 'Neuer Eintrag' })).toBeInTheDocument();
   });
 

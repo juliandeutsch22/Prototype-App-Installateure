@@ -51,7 +51,7 @@ export default function AktenKopf({ title, zurueck, zurueckText, meta, action, z
     der man kam. Die Art der Akte sagt der Rückweg mit („Zur Kundenliste“).
   */
   return <header className="akten-kopf">
-    <PageHeader zurueck={{ to: zurueck, text: zurueckText }} title={title} subtitle={meta}
+    <PageHeader zurueck={{ to: zurueck, text: zurueckText }} title={title} auskunft={meta}
       action={action || undefined}
       nebenAktion={zweit && !amHandy ? <Button variant="secondary" onClick={zweit.onSelect}>{zweit.label}</Button> : undefined}
       stempel={stempel} stempelZusatz={standWort} stand={stand} skizze={false}

@@ -55,9 +55,16 @@ const WEG_WORT: Record<WegStand, string> = { erledigt: 'erledigt', jetzt: 'jetzt
 export function Weg({ name, schritte }: { name: string; schritte: WegSchritt[] }) {
   return (
     <ol className="weg" aria-label={name}>
-      {schritte.map((s) => (
+      {schritte.map((s, i) => (
         <li key={s.name} className="weg-schritt" data-stand={s.stand} aria-current={s.stand === 'jetzt' ? 'step' : undefined}>
-          <span className="weg-zeichen" aria-hidden="true">{s.stand === 'erledigt' && <Icon name="haken" size={14} />}</span>
+          <span
+            className="weg-spur"
+            aria-hidden="true"
+            data-links={i === 0 ? undefined : s.stand === 'offen' ? 'offen' : 'gegangen'}
+            data-rechts={i === schritte.length - 1 ? undefined : schritte[i + 1].stand === 'offen' ? 'offen' : 'gegangen'}
+          >
+            <span className="weg-zeichen">{s.stand === 'erledigt' && <Icon name="haken" size={14} />}</span>
+          </span>
           {s.to ? <Link to={s.to} className="weg-name">{s.name}</Link> : <span className="weg-name">{s.name}</span>}
           <span className="sr-only">{`, ${WEG_WORT[s.stand]}`}</span>
           {s.zusatz && <span className="weg-zusatz">{s.zusatz}</span>}

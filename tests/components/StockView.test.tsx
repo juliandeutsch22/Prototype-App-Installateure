@@ -4,7 +4,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
-import type { Material, MaterialOrder } from '@/types';
+import type { Material, MaterialOrder, Role } from '@/types';
+import BereichsReiter from '@/app/BereichsReiter';
+import { aktiverReiter, navGroupsForRole, reiterFuer } from '@/app/navigation';
+import { darfKatalogEinspielen } from '@/lib/permissions';
+import { useModul } from '@/lib/useModule';
 import type { WithId } from '@/lib/db/core';
 import StockView from '@/features/orders/StockView';
 import { listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
@@ -174,11 +178,23 @@ function zeige(adresse = '/lager') {
   return render(
     <MemoryRouter initialEntries={[adresse]}>
       <ToastProvider>
+        <LagerReiter />
         <StockView />
         <Adresse />
       </ToastProvider>
     </MemoryRouter>,
   );
+}
+
+/** Die Reiter des Bereichs „Lager“, wie die Hülle sie unter den Titel setzt (V11, `Layout`). */
+function LagerReiter() {
+  const ort = useLocation();
+  const user = authWert.user as { role: Role };
+  const einspielen = darfKatalogEinspielen(user);
+  const zuordnenAn = useModul('material.katalogversionen');
+  const lager = navGroupsForRole(user.role).find((b) => b.group === 'Lager')!;
+  const reiter = reiterFuer(lager, user.role, { einspielen, zuordnen: einspielen && zuordnenAn }, ort.search);
+  return <BereichsReiter name="Lager" reiter={reiter} aktiv={aktiverReiter(reiter, ort.pathname, ort.search)!} />;
 }
 
 /** Zeigt die aktuelle Adresse — damit ein Test den Reiter darin sieht. */
@@ -854,7 +870,7 @@ describe('Wer den Katalog einspielen darf', () => {
 
   it('zeigt der Verwaltung den Eintrag nicht', async () => {
     zeige();
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toBeInTheDocument();
     // M04a (bewusst nachgezogen): die Lagerorte pflegt, wer das Lager führt — auch die Verwaltung.
     expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Kommissionsware aus dem Lager nehmen …']);
   });
@@ -877,8 +893,8 @@ describe('Wer den Katalog einspielen darf', () => {
     authWert = CHEFIN;
     zeige('/lager?reiter=import');
     expect(await screen.findByText('Katalog einspielen (Inhalt)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Einspielen' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('link', { name: 'Einspielen' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bestand' })).not.toHaveAttribute('aria-current');
     // Die Überschrift bringt die (hier nachgestellte) Karte des Einspielens selbst mit.
     expect(screen.queryByRole('heading', { name: 'Katalog einspielen' })).toBeNull();
   });
@@ -886,13 +902,13 @@ describe('Wer den Katalog einspielen darf', () => {
   it('Runde 6, G28: ohne Einspielen gibt es den Reiter nicht', async () => {
     authWert = CHEFIN;
     zeige('/lager?reiter=katalog');
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('button', { name: 'Einspielen' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Einspielen' })).toBeNull();
   });
 
   it('Gegenprobe: die Verwaltung kommt auch über die Adresse nicht hinein', async () => {
     zeige('/lager?reiter=import');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Katalog einspielen (Inhalt)')).toBeNull();
   });
 
@@ -914,28 +930,26 @@ describe('Wer den Katalog einspielen darf', () => {
 describe('Reiter in der Adresse', () => {
   it('ein Klick auf „Katalog“ schreibt ?reiter=katalog', async () => {
     zeige();
-    // Seit dem Umbau Segmente „Bestand | Katalog“ statt Reiter.
-    await userEvent.click(await screen.findByRole('button', { name: 'Katalog' }));
+    // Seit V11 Reiter des Bereichs, je eine eigene Adresse.
+    await userEvent.click(await screen.findByRole('link', { name: 'Katalog' }));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=katalog');
-    expect(screen.getByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('die Adresse öffnet den Reiter — und Unbekanntes landet beim Bestand', async () => {
     zeige('/lager?reiter=katalog');
-    expect(await screen.findByRole('button', { name: 'Katalog' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('Gegenprobe: ein unbekannter Reiter gilt als Bestand', async () => {
     zeige('/lager?reiter=irgendwas');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
   });
 
-  // E72: die Bereiche stehen schmal links in der Listenleiste, nicht über die ganze Breite gestreckt.
-  it('die Bereiche stehen in einer Listenleiste wie in den Anforderungen (E72)', async () => {
+  it('im Lager selbst steht keine zweite Reiterzeile (V11)', async () => {
     zeige();
-    const bestand = await screen.findByRole('button', { name: 'Bestand' });
-    expect(bestand.closest('.listenleiste-reiter')).not.toBeNull();
-    expect(bestand.closest('.anf-leiste')).not.toBeNull();
+    await screen.findByRole('link', { name: 'Bestand' });
+    expect(screen.queryByRole('group', { name: 'Bereich' })).toBeNull();
   });
 });
 
@@ -1044,13 +1058,13 @@ describe('Offene Lieferantenartikel', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Offene Lieferantenartikel' }));
     expect(await screen.findByText('Offene Lieferantenartikel (Inhalt)')).toBeInTheDocument();
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=zuordnen');
-    expect(screen.getByRole('button', { name: 'Zuordnen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Zuordnen' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('die Verwaltung ohne Freigabe sieht weder Eintrag noch Reiter — auch nicht über die Adresse', async () => {
     authWert = VERWALTUNG;
     zeige('/lager?reiter=zuordnen');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Offene Lieferantenartikel (Inhalt)')).toBeNull();
     expect(await seitenMenue()).not.toContain('Offene Lieferantenartikel');
   });
@@ -1061,7 +1075,7 @@ describe('Offene Lieferantenartikel', () => {
       company: { id: 'perl', name: 'Perl Installationen', modules: { 'material.katalogversionen': false } },
     } as typeof CHEFIN;
     zeige('/lager?reiter=zuordnen');
-    expect(await screen.findByRole('button', { name: 'Bestand' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     // „Lagerorte …“ (M04a) hängt an seiner eigenen Unterfähigkeit, nicht an dieser.
     expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Katalog einspielen', 'Kommissionsware aus dem Lager nehmen …']);
   });
@@ -1175,7 +1189,7 @@ describe('Lager — Reiter „Inventur“ (F14)', () => {
 
   it('der Reiter ist von „Bestand“ aus erreichbar', async () => {
     zeige();
-    await userEvent.click(handlung({ name: /Inventur/ }, await screen.findByRole('group', { name: 'Bereich' })));
+    await userEvent.click(await screen.findByRole('link', { name: 'Inventur' }));
     expect(screen.getByTestId('adresse').textContent).toBe('/lager?reiter=inventur');
   });
 

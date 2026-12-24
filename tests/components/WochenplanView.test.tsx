@@ -270,7 +270,6 @@ describe('Einsatzplanung — Seite (Runde 4, Auftrag 4.1)', () => {
   it('heißt „Einsatzplanung“, mit Umschalter „Woche | Monat | Tag“ statt der Reiter', async () => {
     zeige();
     expect(await screen.findByRole('heading', { level: 1, name: 'Einsatzplanung' })).toBeInTheDocument();
-    expect(screen.getByText('Wer ist wann auf welcher Baustelle?')).toBeInTheDocument();
     // Gegenprobe: der alte Titel steht nicht mehr da.
     expect(screen.queryByRole('heading', { name: 'Wochenplan' })).toBeNull();
     const wahl = within(screen.getByRole('group', { name: 'Zeitraum' }));
@@ -290,6 +289,8 @@ describe('Einsatzplanung — Seite (Runde 4, Auftrag 4.1)', () => {
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: 'Hilfe zu dieser Seite' }));
     expect(await screen.findByText(/Kopf eines Tages öffnet das Seitenfenster\s+„Tag“/)).toBeInTheDocument();
+    // Seit V11 steht auch die Beschreibung der Seite hier statt unter dem Titel.
+    expect(screen.getByText('Wer ist wann auf welcher Baustelle?')).toBeInTheDocument();
     expect(screen.getByText(/zeigt Einsätze, nicht gebuchte Zeiten/)).toBeInTheDocument();
   });
 });

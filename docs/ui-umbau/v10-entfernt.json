@@ -1154,5 +1154,19 @@
     "ziel": "ConfirmDialog",
     "seit": "2026-11-29",
     "grund": "Titel je Inhalt (Prüfung 24.12.2026, Schein): „Noch nicht gesendet“, liegt nur ein begonnener Schein da, „Noch nicht gespeichert“. Derselbe Dialog beim Abmelden."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "knopf",
+    "text": "Abmelden",
+    "seit": "2026-11-29",
+    "grund": "E101 (24.12.2026): der Knopf stand zweimal, im Fuß der Leiste und im Profil. Die Person unten in der Leiste öffnet seither auf jeder Breite dasselbe Profil; dort steht er weiter."
+  },
+  {
+    "datei": "src/app/Layout.tsx",
+    "art": "knopf",
+    "text": "Problem melden",
+    "seit": "2026-11-29",
+    "grund": "E101 (24.12.2026): der Knopf stand zweimal, im Fuß der Leiste und im Profil. Die Person unten in der Leiste öffnet seither auf jeder Breite dasselbe Profil; dort steht er weiter."
   }
 ]

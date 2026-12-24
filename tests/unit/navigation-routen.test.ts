@@ -487,7 +487,7 @@ describe('Der Auftragseingang (M02b)', () => {
 });
 
 /*
-  DIE LIEGENSCHAFTEN (M02c): ein Eintrag in „Aufträge“ neben den Kunden, für
+  DIE LIEGENSCHAFTEN (M02c): ein Reiter neben den Kunden (Bereich „Kunden“, V11), für
   dieselben Rollen. Er hängt an der Unterfähigkeit `kunden.liegenschaften`,
   die ab Werk aus ist — dann sind Eintrag UND Adresse zu; die Akte
   (`/liegenschaften/:id`) hängt an derselben Prüfung wie die Liste.
@@ -495,9 +495,9 @@ describe('Der Auftragseingang (M02b)', () => {
 describe('Die Liegenschaften (M02c)', () => {
   const AN = { 'kunden.liegenschaften': true };
 
-  it('steht für das Büro in „Aufträge“ — dieselben Rollen wie die Kunden', () => {
+  it('steht für das Büro bei den Kunden — dieselben Rollen wie die Kunden', () => {
     const eintrag = NAV.find((i) => i.path === '/liegenschaften')!;
-    expect(eintrag.group).toBe('Aufträge');
+    expect(eintrag.group).toBe('Kunden');
     expect(eintrag.modul).toBe('kunden.liegenschaften');
     expect([...eintrag.roles].sort()).toEqual([...rollen('/customers')].sort());
     expect(eintrag.roles).not.toContain('Mitarbeiter');

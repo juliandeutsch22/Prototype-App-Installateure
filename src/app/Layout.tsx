@@ -52,6 +52,8 @@ import { useToastWennDa } from '@/components/Toast';
 import { offeneVormerkungen } from '@/lib/db/pg/ohneEmpfang';
 import { gesichertAnzahl } from '@/lib/scheinSicherung';
 import { begonneneScheine } from '@/features/worksheets/begonnen';
+import { darfKatalogEinspielen } from '@/lib/permissions';
+import { useModul } from '@/lib/useModule';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 
 /**
@@ -111,6 +113,7 @@ type SuchfensterArt = typeof import('./Suchfenster').default;
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, company, signOut, einblick } = useAuth();
   const navigate = useNavigate();
+  const zuordnenAn = useModul('material.katalogversionen');
   const [moreOpen, setMoreOpen] = useState(false);
   const [plusOffen, setPlusOffen] = useState(false);
   const [profilOpen, setProfilOpen] = useState(false);
@@ -447,7 +450,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     keine Reiter — dort führt der Weg zurück.
   */
   const aktiverBereich = groups.find((b) => b.group === bereichDesPfads(ort.pathname));
-  const reiter = aktiverBereich ? reiterFuer(aktiverBereich, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, ort.search) : [];
+  const einspielen = darfKatalogEinspielen(user);
+  const reiter = aktiverBereich
+    ? reiterFuer(aktiverBereich, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle, einspielen, zuordnen: einspielen && zuordnenAn }, ort.search)
+    : [];
   const reiterHier = reiter.length > 1 ? aktiverReiter(reiter, ort.pathname, ort.search) : undefined;
   const bereichsKopf = aktiverBereich && aktiverBereich.group !== 'Heute'
     ? {
@@ -562,7 +568,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <nav className="flex flex-col gap-0.5" aria-label="Hauptnavigation">
           {arbeit.map(naviEintrag)}
         </nav>
-          <nav className="navi-letzte" aria-label="Weitere Bereiche">
+          <nav className="navi-letzte" aria-label="Nachrichten und Einstellungen">
             {weitere.map(naviEintrag)}
           </nav>
         </div>

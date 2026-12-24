@@ -53,6 +53,7 @@ vi.mock('@/lib/ansichten', async (original) => ({
 }));
 
 const { default: Layout } = await import('@/app/Layout');
+const { navForRole, tabBarForRole } = await import('@/app/navigation');
 const { postenZuruecksetzen } = await import('@/app/offenePosten');
 
 function zeige() {
@@ -102,7 +103,7 @@ describe('Wessen Marke in der Hülle steht', () => {
 
   it('trägt die Produktmarke klein am Fuss der Seitenleiste', async () => {
     /*
-      Nicht oben und nicht gross: sie steht HINTER dem Abmelden, in der
+      Nicht oben und nicht gross: sie steht HINTER der Person, in der
       Fusszeile der Navigation. Dort konkurriert sie mit nichts — und wer
       anruft, hat trotzdem ein Wort für die Software.
     */
@@ -115,10 +116,10 @@ describe('Wessen Marke in der Hülle steht', () => {
       NICHT NUR „IRGENDWO IN DER SEITENLEISTE" — das war die erste Fassung
       dieser Prüfung, und eine Mutation, die die Marke nach OBEN neben das
       Betriebslogo setzt, blieb damit unbemerkt. Geprüft wird die
-      Reihenfolge: sie steht HINTER dem Abmelden, also im Fuss.
+      Reihenfolge: sie steht HINTER der Person, also im Fuss.
     */
-    const abmelden = within(seitenleiste!).getByRole('button', { name: 'Abmelden' });
-    const folgt = abmelden.compareDocumentPosition(marke) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const person = within(seitenleiste!).getByRole('button', { name: /Profil öffnen/ });
+    const folgt = person.compareDocumentPosition(marke) & Node.DOCUMENT_POSITION_FOLLOWING;
     expect(folgt).toBeTruthy();
 
     /* Die feste Bildhöhe bleibt kleiner als die Betriebsmarke darüber.
@@ -159,26 +160,26 @@ describe('Die Abzeichen für offene Posten', () => {
   const zahlen = (urlaub = 0, anforderungen = 0, mahnungen = 0, nachrichten = 0) =>
     ({ urlaub, anforderungen, mahnungen, nachrichten });
 
-  /** Die Zeile eines Menüpunkts in der Seitenleiste. */
+  /** Die Zeile eines Bereichs in der Seitenleiste (V11): Urlaub liegt in „Team“, Anforderungen in „Lager“, Mahnungen in „Geld“. */
   function zeile(label: string): HTMLElement {
     const aside = document.querySelector('aside')!;
     return within(aside).getByRole('link', { name: new RegExp(label) });
   }
 
-  it('hängt die Zahl an den Menüpunkt, zu dem sie gehört', async () => {
+  it('hängt die Zahl an den Bereich, zu dem sie gehört', async () => {
     ladenMock.mockResolvedValue(zahlen(3, 0, 0));
     zeige();
 
-    await waitFor(() => expect(zeile('Urlaub')).toHaveTextContent('3'));
-    expect(within(zeile('Urlaub')).getByText('3 offene Urlaubsanträge')).toBeInTheDocument();
+    await waitFor(() => expect(zeile('Team')).toHaveTextContent('3'));
+    expect(within(zeile('Team')).getByText('3 offene Urlaubsanträge')).toBeInTheDocument();
 
     /*
       UND NUR DORT. Stünde dieselbe Zahl an jedem Eintrag, wäre sie keine
       Auskunft mehr, sondern Zierrat — und niemand wüsste, wohin er klicken
       soll.
     */
-    expect(zeile('Rechnungen')).not.toHaveTextContent('3');
-    expect(zeile('Anforderungen')).not.toHaveTextContent('3');
+    expect(zeile('Geld')).not.toHaveTextContent('3');
+    expect(zeile('Lager')).not.toHaveTextContent('3');
   });
 
   it('nennt den Posten in der Einzahl, wenn es einer ist', async () => {
@@ -188,7 +189,7 @@ describe('Die Abzeichen für offene Posten', () => {
     zeige();
 
     await waitFor(() =>
-      expect(within(zeile('Urlaub')).getByText('1 offener Urlaubsantrag')).toBeInTheDocument());
+      expect(within(zeile('Team')).getByText('1 offener Urlaubsantrag')).toBeInTheDocument());
   });
 
   // Testbericht 30.09.2026, G32 — der Vorleser las „Anforderungen1 offene …“.
@@ -200,7 +201,7 @@ describe('Die Abzeichen für offene Posten', () => {
     // der Umgebung (jsdom setzt einen, weil es kein CSS kennt); dass das Komma
     // zwischen Wort und Zahl steht, entscheidet die App.
     const link = await within(aside).findByRole('link', {
-      name: /^Anforderungen\s*,\s*1 offene Materialanforderung$/,
+      name: /^Lager\s*,\s*1 offene Materialanforderung$/,
     });
     expect(link).toBeInTheDocument();
   });
@@ -209,8 +210,8 @@ describe('Die Abzeichen für offene Posten', () => {
     ladenMock.mockResolvedValue(zahlen(0, 0, 2));
     zeige();
 
-    await waitFor(() => expect(zeile('Rechnungen')).toHaveTextContent('2'));
-    expect(zeile('Urlaub')).not.toHaveTextContent(/\d/);
+    await waitFor(() => expect(zeile('Geld')).toHaveTextContent('2'));
+    expect(zeile('Team')).not.toHaveTextContent(/\d/);
   });
 
   it('zeigt nichts, wenn sich die Zahlen nicht sagen lassen', async () => {
@@ -223,8 +224,8 @@ describe('Die Abzeichen für offene Posten', () => {
     zeige();
 
     await waitFor(() => expect(ladenMock).toHaveBeenCalled());
-    expect(zeile('Urlaub')).not.toHaveTextContent(/\d/);
-    expect(zeile('Rechnungen')).not.toHaveTextContent(/\d/);
+    expect(zeile('Team')).not.toHaveTextContent(/\d/);
+    expect(zeile('Geld')).not.toHaveTextContent(/\d/);
   });
 
   it('bringt am Telefon zusammen, was der Knopf „Mehr“ verdeckt', async () => {
@@ -233,8 +234,7 @@ describe('Die Abzeichen für offene Posten', () => {
       Meldung hinter einem Knopf, den man nur öffnet, wenn man ohnehin schon
       etwas sucht — genau der Zustand, den die Abzeichen beenden sollen.
 
-      Die Geschäftsführung hat unten Start, Planung, Baustellen und
-      Rechnungen; Urlaub und Anforderungen liegen unter „Mehr". 3 + 2 = 5.
+      Die Geschäftsführung hat unten Heute, Planung, Aufträge und Geld; Urlaub und Anforderungen liegen unter „Mehr". 3 + 2 = 5.
     */
     ladenMock.mockResolvedValue(zahlen(3, 2, 7));
     zeige();
@@ -274,24 +274,32 @@ describe('Die Abzeichen für offene Posten', () => {
     zeige();
     await waitFor(() => expect(ladenMock).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(zeile('Rechnungen'));
+    await userEvent.click(zeile('Geld'));
 
     await waitFor(() => expect(ladenMock).toHaveBeenCalledTimes(2));
   });
 });
 
 describe('Hilfe und Rechtliches in der Hülle', () => {
-  it('bietet „Problem melden“ und die Rechtsseiten in Seitenleiste und Profilblatt', async () => {
+  /*
+    EIN ORT FÜR ALLES, WAS DIE PERSON BETRIFFT (E101): bis V11 standen
+    „Problem melden“, Hell/Dunkel, Abmelden und die Rechtstexte zweimal da.
+    Jetzt öffnen Kopfinsel (Handy) und Leiste (Tablet, Schreibtisch) dasselbe
+    Profil — geprüft wird, dass von beiden Wegen aus alles erreichbar ist.
+  */
+  it.each([0, 1])('bietet „Problem melden“, Abmelden, Darstellung und die Rechtsseiten im Profil — Weg %i', async (weg) => {
     const nutzer = userEvent.setup();
     zeige();
-    // Seitenleiste
-    expect(await screen.findByRole('button', { name: 'Problem melden' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Impressum' })).toHaveLength(1);
-    // Profilblatt am Telefon (Kopfzeile) — am Tablet öffnet es dieselben Initialen in der Leiste.
-    expect(screen.getAllByRole('button', { name: /Profil öffnen/ })).toHaveLength(2);
-    await nutzer.click(screen.getAllByRole('button', { name: /Profil öffnen/ })[0]);
-    expect(screen.getAllByRole('button', { name: 'Problem melden' })).toHaveLength(2);
-    expect(screen.getAllByRole('link', { name: 'Datenschutz' })).toHaveLength(2);
+    const wege = await screen.findAllByRole('button', { name: /Profil öffnen/ });
+    expect(wege).toHaveLength(2);
+    expect(wege[1].closest('aside')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Problem melden' })).toBeNull();
+    await nutzer.click(wege[weg]);
+    const profil = screen.getByRole('dialog', { name: 'Profil' });
+    expect(within(profil).getByRole('button', { name: 'Problem melden' })).toBeInTheDocument();
+    expect(within(profil).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    expect(within(profil).getByRole('switch', { name: 'Dunkle Darstellung' })).toBeInTheDocument();
+    for (const recht of ['Impressum', 'Datenschutz']) expect(within(profil).getByRole('link', { name: recht })).toBeInTheDocument();
   });
 
   it('nennt den Eintrag im Profilblatt wie die Seite, auf die er führt (P4-17)', async () => {
@@ -310,19 +318,19 @@ describe('Hilfe und Rechtliches in der Hülle', () => {
 });
 
 describe('Leiste am Tablet (Linie „Lot“, Protokoll Abschnitt 5)', () => {
-  it('trägt Symbol und Kurztext — der Vorleser hört trotzdem den ganzen Namen', async () => {
+  it('trägt Symbol und Kurztext — der Vorleser hört den ganzen Namen genau einmal', async () => {
     /*
-      Bei 834 px stand bis zum Umbau die volle Seitenleiste, und lange Namen
-      wie „Mitarbeiterübersicht" kämpften um jeden Pixel (P4-13). Am Tablet
-      steht jetzt die schmale Leiste mit dem Kurztext; der lange Name bleibt
-      für den Schreibtisch und für die Vorlesehilfe.
+      Am Tablet steht die schmale Leiste mit dem Kurztext; der lange Name
+      bleibt für den Schreibtisch und für die Vorlesehilfe. Seit V11 stehen
+      dort Bereiche, deren Kurz- und Langname meist gleich sind — umso eher
+      hörte man das Wort ohne `aria-hidden` doppelt.
     */
     zeige();
     const aside = (await screen.findByRole('img', { name: 'Senklot' })).closest('aside')!;
-    const zeile = within(aside).getByRole('link', { name: 'Mitarbeiterübersicht' });
-    expect(within(zeile).getByText('Mitarbeiterübersicht').className).toBe('navi-text-lang');
-    const kurz = within(zeile).getByText('Übersicht');
-    expect(kurz.className).toBe('navi-text-kurz');
+    const zeile = within(aside).getByRole('link', { name: 'Aufträge' });
+    expect(zeile.querySelector('.navi-text-lang')).toHaveTextContent('Aufträge');
+    const kurz = zeile.querySelector('.navi-text-kurz')!;
+    expect(kurz).toHaveTextContent('Aufträge');
     expect(kurz).toHaveAttribute('aria-hidden', 'true');
   });
 });
@@ -334,7 +342,7 @@ describe('Zum Inhalt (offene Punkte C6)', () => {
         <Layout>
           <Routes>
             <Route path="/" element={<p>Start</p>} />
-            <Route path="/time" element={<input aria-label="Beginn" autoFocus />} />
+            <Route path="/customers" element={<input aria-label="Beginn" autoFocus />} />
             <Route path="*" element={<p>Andere Seite</p>} />
           </Routes>
         </Layout>
@@ -359,7 +367,7 @@ describe('Zum Inhalt (offene Punkte C6)', () => {
     const nav = screen.getAllByRole('navigation', { name: 'Hauptnavigation' })[0];
     const ziel = within(nav)
       .getAllByRole('link')
-      .find((a) => !['/', '/time'].includes(a.getAttribute('href') ?? ''))!;
+      .find((a) => !['/', '/customers'].includes(a.getAttribute('href') ?? ''))!;
     await nutzer.click(ziel);
     await waitFor(() => expect(main).toHaveFocus());
   });
@@ -368,7 +376,7 @@ describe('Zum Inhalt (offene Punkte C6)', () => {
     const nutzer = userEvent.setup();
     zeigeMitSeiten();
     const nav = screen.getAllByRole('navigation', { name: 'Hauptnavigation' })[0];
-    await nutzer.click(within(nav).getAllByRole('link').find((a) => a.getAttribute('href') === '/time')!);
+    await nutzer.click(within(nav).getAllByRole('link').find((a) => a.getAttribute('href') === '/customers')!);
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Beginn' })).toHaveFocus());
   });
 });
@@ -380,8 +388,8 @@ describe('Navigation aufgeräumt (Paket 1)', () => {
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
     const blatt = await screen.findByRole('navigation', { name: 'Weitere Bereiche' });
-    // Die Geschäftsführung hat unten Start, Planung, Baustellen und Rechnungen.
-    for (const unten of ['Start', 'Einsatzplanung', 'Baustellen', 'Rechnungen']) {
+    // Die Geschäftsführung hat unten Heute, Planung, Aufträge und Geld — samt den Seiten, die dort Reiter sind.
+    for (const unten of ['Heute', 'Einsatzplanung', 'Baustellen', 'Angebote', 'Rechnungen', 'Nachkalkulation']) {
       expect(within(blatt).queryByRole('link', { name: new RegExp(`^${unten}`) })).toBeNull();
     }
     // Gegenprobe: was unten fehlt, steht im Blatt.
@@ -389,22 +397,19 @@ describe('Navigation aufgeräumt (Paket 1)', () => {
     expect(within(blatt).getByRole('link', { name: /^Einstellungen/ })).toBeInTheDocument();
   });
 
-  it('nennt die Startseite „Start“ und stellt die Einstellungen ans Ende der Seitenleiste', async () => {
+  it('beginnt mit „Heute“; Nachrichten und Einstellungen stehen unter einer Linie danach', async () => {
     zeige();
     const aside = document.querySelector('aside')!;
-    await within(aside).findByRole('link', { name: /^Start/ });
-    expect(within(aside).queryByRole('link', { name: /Dashboard/ })).toBeNull();
+    await within(aside).findByRole('link', { name: /^Heute/ });
     const nav = within(aside).getByRole('navigation', { name: 'Hauptnavigation' });
-    const links = within(nav).getAllByRole('link');
-    // Die Einstellungen stehen unter einer Linie nach allen Gruppen — in der rollenden Liste, nicht im festen Fuß (D1-A19).
-    const fuss = within(aside).getByRole('navigation', { name: 'Einstellungen' });
-    expect(within(fuss).getByRole('link', { name: /^Einstellungen/ })).toBeInTheDocument();
-    expect(nav.compareDocumentPosition(fuss) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(fuss.closest('.navi-rollt')).not.toBeNull();
-    expect(within(aside).getByRole('button', { name: 'Abmelden' }).closest('.navi-rollt')).toBeNull();
-    expect(within(nav).queryByRole('link', { name: /^Einstellungen/ })).toBeNull();
-    // Gegenprobe: Start bleibt der erste Eintrag.
-    expect(links[0]).toHaveTextContent('Start');
+    expect(within(nav).getAllByRole('link').map((a) => a.querySelector('.navi-text-lang')!.textContent))
+      .toEqual(['Heute', 'Planung', 'Aufträge', 'Kunden', 'Geld', 'Team', 'Lager']);
+    // In der rollenden Liste, nicht im festen Fuß (D1-A19) — dort steht nur die Person.
+    const weitere = within(aside).getByRole('navigation', { name: 'Nachrichten und Einstellungen' });
+    expect(within(weitere).getAllByRole('link').map((a) => a.querySelector('.navi-text-lang')!.textContent)).toEqual(['Nachrichten', 'Einstellungen']);
+    expect(nav.compareDocumentPosition(weitere) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(weitere.closest('.navi-rollt')).not.toBeNull();
+    expect(within(aside).getByRole('button', { name: /Profil öffnen/ }).closest('.navi-rollt')).toBeNull();
   });
 });
 
@@ -460,52 +465,43 @@ describe('Strg + K (Linie „Lot“)', () => {
 });
 
 /*
-  E72 (09.11.2026): im Blatt „Mehr“ steht „Einstellungen“ abgesetzt unter
-  einer Linie, nicht als letzter Punkt von „Material“; im Profil trägt der
-  Darstellungsschalter eine sichtbare Beschriftung, die mitschaltet.
+  E72 (09.11.2026), E101 (24.12.2026): das Blatt „Mehr“ ist eine Liste mit
+  der Suche zuoberst; im Profil trägt der Darstellungsschalter eine sichtbare
+  Beschriftung, die mitschaltet.
 */
 describe('Navigation und Profil am Telefon (E72)', () => {
-  /*
-    V10 (13.11.2026): das Blatt „Mehr“ zeigt zwei Listen, „Planung & Arbeit“
-    und „Vertrieb & Verwaltung“; „Einstellungen“ steht in der zweiten. Hat
-    eine Rolle dort nichts außer den Einstellungen (Monteur), steht die
-    Zeile ohne Überschrift unter einer Linie wie bisher (E72, N5).
-  */
-  it('gliedert das Blatt „Mehr“ in „Planung & Arbeit“ und „Vertrieb & Verwaltung“ (V10)', async () => {
+  it('das Blatt „Mehr“ und die Fußinsel führen zusammen auf jede Seite der Rolle — keine doppelt, keine fehlt', async () => {
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
     const blatt = await screen.findByRole('navigation', { name: 'Weitere Bereiche' });
-    const arbeit = within(blatt).getByRole('group', { name: 'Planung & Arbeit' });
-    const verwaltung = within(blatt).getByRole('group', { name: 'Vertrieb & Verwaltung' });
-    expect(within(arbeit).getByRole('link', { name: /^Urlaub/ })).toBeInTheDocument();
-    expect(within(arbeit).getByRole('link', { name: /^Zeiterfassung/ })).toBeInTheDocument();
-    expect(within(verwaltung).getByRole('link', { name: /^Kunden/ })).toBeInTheDocument();
-    expect(within(verwaltung).getByRole('link', { name: /^Einstellungen/ })).toBeInTheDocument();
-    // Gegenprobe: kein Eintrag steht doppelt, keiner fehlt gegenüber der Seitenleiste ohne die untere Leiste.
-    expect(within(arbeit).queryByRole('link', { name: /^Kunden/ })).toBeNull();
-    const imBlatt = within(blatt).getAllByRole('link').map((a) => a.getAttribute('href'));
+    const imBlatt = within(blatt).getAllByRole('link').map((a) => a.getAttribute('href')!);
     expect(new Set(imBlatt).size).toBe(imBlatt.length);
-    const aside = document.querySelector('aside')!;
-    const unten = [...document.querySelectorAll('nav.unten a')].map((a) => a.getAttribute('href'));
-    const alle = within(aside).getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h && !['/_muster', '/impressum', '/datenschutz'].includes(h));
-    expect([...imBlatt, ...unten].sort()).toEqual([...new Set(alle)].sort());
+    // Was unten ein Bereich ist, trägt seine Seiten als Reiter; der Rest steht im Blatt.
+    const { unten } = tabBarForRole('Geschäftsführung');
+    const unterReitern = unten.flatMap((b) => b.items.map((i) => i.path));
+    expect([...imBlatt, ...unterReitern].sort()).toEqual(navForRole('Geschäftsführung').map((i) => i.path).sort());
   });
 
-  it('beim Monteur steht „Mein Konto“ mit dem Personenzeichen ohne Überschrift unter einer Linie (D1-B14)', async () => {
+  it('die Suche steht zuoberst im Blatt „Mehr“ und öffnet „Suchen oder springen“', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
+    const blatt = await screen.findByRole('dialog', { name: 'Weitere Bereiche' });
+    const suche = within(blatt).getByRole('button', { name: /^Kunde, Baustelle, Rechnung/ });
+    expect(suche.compareDocumentPosition(within(blatt).getByRole('navigation')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(suche);
+    expect(await screen.findByRole('dialog', { name: 'Suchen oder springen' })).toBeInTheDocument();
+  });
+
+  it('beim Monteur steht „Mein Konto“ mit dem Personenzeichen statt „Einstellungen“ (D1-B14)', async () => {
     const vorher = NUTZER.role;
     NUTZER.role = 'Mitarbeiter';
     try {
       zeige();
       await userEvent.click(await screen.findByRole('button', { name: /^Mehr/ }));
       const blatt = await screen.findByRole('navigation', { name: 'Weitere Bereiche' });
-      expect(within(blatt).queryByRole('group', { name: 'Vertrieb & Verwaltung' })).toBeNull();
       const konto = within(blatt).getByRole('link', { name: /^Mein Konto/ });
       expect(konto.querySelector('[data-symbol="/settings/meldungen"]')).not.toBeNull();
       expect(within(blatt).queryByRole('link', { name: /^Einstellungen/ })).toBeNull();
-      const gruppe = konto.parentElement!.parentElement!;
-      expect(gruppe.className).toContain('border-t');
-      // Gleich geblieben: die erste Liste (mit Überschrift) bekommt keine Linie darüber.
-      expect((blatt.firstElementChild as HTMLElement).className).not.toContain('border-t');
     } finally {
       NUTZER.role = vorher;
     }
@@ -543,23 +539,23 @@ describe('Aktiver Menüpunkt beim einzelnen Schein', () => {
   const seitenleistenPunkt = (name: RegExp) =>
     within(document.querySelector('aside')!).getByRole('link', { name });
 
-  it('auf /worksheet und /worksheet/… steht „Handwerksscheine“ aktiv', async () => {
+  it('auf /worksheet steht der Bereich „Aufträge“ aktiv', async () => {
     zeigeAuf('/worksheet');
-    expect((await screen.findAllByRole('link', { name: /^Handwerksscheine/ })).length).toBeGreaterThan(0);
-    expect(seitenleistenPunkt(/^Handwerksscheine/).className).toBe('navi-punkt-aktiv');
+    expect((await screen.findAllByRole('link', { name: /^Aufträge/ })).length).toBeGreaterThan(0);
+    expect(seitenleistenPunkt(/^Aufträge/).className).toBe('navi-punkt-aktiv');
     expect(document.querySelectorAll('aside .navi-punkt-aktiv')).toHaveLength(1);
   });
 
   it('auf einem bestehenden Schein ebenso', async () => {
     zeigeAuf('/worksheet/s1');
-    await screen.findAllByRole('link', { name: /^Handwerksscheine/ });
-    expect(seitenleistenPunkt(/^Handwerksscheine/).className).toBe('navi-punkt-aktiv');
+    await screen.findAllByRole('link', { name: /^Aufträge/ });
+    expect(seitenleistenPunkt(/^Aufträge/).className).toBe('navi-punkt-aktiv');
   });
 
-  it('gleich geblieben: auf einer anderen Seite ist „Handwerksscheine“ nicht aktiv, der eigene Punkt schon', async () => {
+  it('gleich geblieben: auf einer anderen Seite ist „Aufträge“ nicht aktiv, der eigene Bereich schon', async () => {
     zeigeAuf('/customers');
-    await screen.findAllByRole('link', { name: /^Handwerksscheine/ });
-    expect(seitenleistenPunkt(/^Handwerksscheine/).className).toBe('navi-punkt');
+    await screen.findAllByRole('link', { name: /^Aufträge/ });
+    expect(seitenleistenPunkt(/^Aufträge/).className).toBe('navi-punkt');
     expect(seitenleistenPunkt(/^Kunden/).className).toBe('navi-punkt-aktiv');
   });
 });

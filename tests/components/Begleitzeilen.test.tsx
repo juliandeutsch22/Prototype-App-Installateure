@@ -133,7 +133,6 @@ describe('PageHeader.auskunft — eine Angabe, die sich ändert (D3-T1)', () => 
     const { container } = kopf({ title: 'Kontoauszug', auskunft: 'george-2026-11.csv' });
     const meta = container.querySelector('.seitenkopf-meta')!;
     expect(meta).toHaveTextContent('george-2026-11.csv');
-    expect(meta).not.toHaveClass('seitenkopf-meta-beschreibung');
     expect(container.querySelector('.seitenkopf-zeile')!.nextElementSibling).toBe(meta);
   });
 
@@ -150,16 +149,16 @@ describe('PageHeader.auskunft — eine Angabe, die sich ändert (D3-T1)', () => 
     expect(screen.queryByRole('button', { name: 'Hilfe zu dieser Seite' })).toBeNull();
   });
 
-  it('bleibt gleich: eine Beschreibung steht im Kopf (am Handy ausgeblendet) und in der Hilfe', async () => {
+  it('eine Beschreibung steht in der Hilfe, nicht im Kopf (seit V11 auf jeder Breite)', async () => {
     const { container } = kopf({ title: 'Lager', subtitle: 'Bestände führen' });
-    expect(container.querySelector('.seitenkopf-meta')).toHaveClass('seitenkopf-meta-beschreibung');
+    expect(container.querySelector('.seitenkopf-meta')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Hilfe zu dieser Seite' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Bestände führen');
   });
 
   it('bleibt gleich: Angaben aus Bausteinen bleiben überall stehen und kommen nicht in die Hilfe', () => {
     const { container } = kopf({ title: 'Akte', subtitle: <span>Hauptplatz 1</span> });
-    expect(container.querySelector('.seitenkopf-meta')).not.toHaveClass('seitenkopf-meta-beschreibung');
+    expect(container.querySelector('.seitenkopf-meta')).toHaveTextContent('Hauptplatz 1');
     expect(screen.queryByRole('button', { name: 'Hilfe zu dieser Seite' })).toBeNull();
   });
 

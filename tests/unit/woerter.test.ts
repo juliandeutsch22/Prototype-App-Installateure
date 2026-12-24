@@ -119,9 +119,11 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Zählliste“ für das Zählen vieler, „Bestand berichtigen“ für einen Artikel',
     trifft: muster(/Inventur(?!protokoll)/),
     heute: {
+      // V11: der Reiter steht seither in der Navigation statt im Lager selbst.
+      'src/app/navigation.ts': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/MaterialCatalog.tsx': 3,
-      'src/features/orders/StockView.tsx': 5,
+      'src/features/orders/StockView.tsx': 4,
       'src/features/orders/ZaehllisteView.tsx': 4,
       'src/features/recht/auskunftDatei.ts': 1,
       'src/lib/module.ts': 1,

@@ -3766,9 +3766,10 @@ export default function InvoicesView() {
       <PageHeader
         ort="Geld"
         title="Rechnungen"
-        subtitle={nurLesen
-          ? 'Die Rechnungen deiner Baustellen — zum Lesen'
-          : 'Aus Baustellen erzeugen, Zahlung verfolgen, stornieren'}
+        // Die Einschränkung auf das Lesen bleibt sichtbar, die Beschreibung steht in der Hilfe.
+        {...(nurLesen
+          ? { auskunft: 'Die Rechnungen deiner Baustellen — zum Lesen' }
+          : { subtitle: 'Aus Baustellen erzeugen, Zahlung verfolgen, stornieren' })}
         hilfe={nurLesen
           ? 'Eine Zeile antippen öffnet die Rechnung mit Positionen, Summen und Zahlstand. „Bezahlt im Monat“ zählt die Zahlungseingänge seit dem Monatsersten, ohne Skonto.'
           : 'Eine Zeile antippen öffnet die Rechnung — dort stehen Zahlung erfassen, Mahnen, PDF und Storno. „Bezahlt im Monat“ zählt die Zahlungseingänge seit dem Monatsersten, ohne Skonto.'}

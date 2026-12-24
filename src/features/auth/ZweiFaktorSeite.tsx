@@ -53,7 +53,8 @@ export default function ZweiFaktorSeite({
       <PageHeader
         ort="Anmeldung"
         title="Zwei-Faktor-Anmeldung"
-        subtitle={
+        // Was jetzt zu tun ist, keine Beschreibung der Seite — es steht offen da.
+        auskunft={
           bedarf === 'einrichten'
             ? 'Für dieses Konto ist ein zweiter Faktor Pflicht. Richte ihn jetzt ein — danach geht es weiter.'
             : mitWiederherstellung

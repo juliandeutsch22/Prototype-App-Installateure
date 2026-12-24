@@ -46,10 +46,10 @@
   .schnellwahl-titel { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; color: var(--ink-deep); }
   .schnellwahl-fuer { margin: 0.125rem 0 0.5rem; color: var(--text-muted); font-size: var(--groesse-inhalt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .schnellwahl-weg { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; padding: 0.625rem 0.25rem; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--motion-press) var(--ease-response); }
-  .schnellwahl-weg > svg:first-child { flex: none; color: var(--accent-deep); }
+  .schnellwahl-zeichen { flex: none; color: var(--accent-deep); }
   .schnellwahl-weg:hover, .schnellwahl-weg:active { background: var(--hover-flaeche); }
   .schnellwahl-text { flex: 1; min-width: 0; }
-  .schnellwahl-wort { display: block; font-size: 1rem; line-height: 1.5rem; }
+  .schnellwahl-wort { display: block; font-size: var(--groesse-inhalt); line-height: 1.5rem; }
   .schnellwahl-unter { display: block; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   @media (prefers-reduced-motion: reduce) { .unten-plus-flaeche { transition: none; } .unten-plus:active > .unten-plus-flaeche { transform: none; } }
 
@@ -87,11 +87,14 @@
   */
   .weg { display: flex; list-style: none; margin: 0; padding: 0; }
   .weg-schritt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.375rem; text-align: center; color: var(--text-muted); }
-  .weg-schritt + .weg-schritt::before { content: ''; position: absolute; top: 0.625rem; right: calc(50% + 1rem); left: calc(-50% + 1rem); height: 1px; background: var(--border-strong); }
-  .weg-schritt[data-stand='erledigt'] + .weg-schritt:not([data-stand='offen'])::before { top: calc(0.625rem - 0.5px); height: 2px; background: var(--accent-deep); }
-  .weg-zeichen { display: flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--surface); }
-  .weg-schritt[data-stand='erledigt'] > .weg-zeichen { border-color: var(--accent-deep); background: var(--accent-deep); }
-  .weg-schritt[data-stand='jetzt'] > .weg-zeichen { width: 13px; height: 1.25rem; border: 0; border-radius: 0; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
+  /* Die Linie geht in zwei Hälften links und rechts am Zeichen vorbei; außen ist sie leer. */
+  .weg-spur { display: flex; align-items: center; gap: 0.375rem; align-self: stretch; height: 1.25rem; }
+  .weg-spur::before, .weg-spur::after { content: ''; flex: 1; height: 1px; }
+  .weg-spur[data-links='offen']::before, .weg-spur[data-rechts='offen']::after { background: var(--border-strong); }
+  .weg-spur[data-links='gegangen']::before, .weg-spur[data-rechts='gegangen']::after { height: 2px; background: var(--accent-deep); }
+  .weg-zeichen { display: flex; flex: none; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 1.5px solid var(--border-strong); background: var(--surface); }
+  .weg-schritt[data-stand='erledigt'] .weg-zeichen { border-color: var(--accent-deep); background: var(--accent-deep); color: var(--surface); }
+  .weg-schritt[data-stand='jetzt'] .weg-zeichen { width: 13px; height: 1.25rem; border: 0; border-radius: 0; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
   .weg-name { max-width: 100%; overflow-wrap: anywhere; font-size: var(--groesse-begleit); line-height: 1.25rem; }
   .weg-schritt[data-stand='jetzt'] > .weg-name { color: var(--ink-deep); font-weight: 500; }
   .weg-schritt[data-stand='erledigt'] > .weg-name { color: var(--text); }

@@ -193,6 +193,14 @@ describe('Der Zähler — die Zahl am Menüpunkt', () => {
     expect(klassen).toContain('text-navi');
   });
 
+  it('neben einem Reiter ist sie eine bloße Ziffer — vorgelesen wird derselbe Satz (V11)', () => {
+    const { container } = render(<Zaehler anzahl={128} was="offene Anforderungen" auf="ruhig" />);
+    expect(container.firstElementChild).toHaveClass('zahl-ruhig');
+    expect((container.firstElementChild as HTMLElement).className).not.toMatch(/bg-/);
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent('99+');
+    expect(container.querySelector('.sr-only')!.textContent).toBe(', 128 offene Anforderungen');
+  });
+
   it('sagt dem Vorleser, wovon die Zahl handelt', () => {
     // „Urlaub 3" ist keine Auskunft. Die Ziffer selbst ist deshalb
     // `aria-hidden`, damit sie nicht zweimal kommt.

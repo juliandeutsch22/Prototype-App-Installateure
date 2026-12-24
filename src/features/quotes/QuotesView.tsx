@@ -1196,9 +1196,9 @@ export default function QuotesView() {
       <PageHeader
         title="Angebote"
         // A6: die Zahl der offenen aus derselben Abfrage wie die Liste „Offen“.
-        subtitle={zahlen
-          ? `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'} · kalkulieren, versenden, in einen Auftrag überführen`
-          : 'Kalkulieren, versenden, in einen Auftrag überführen'}
+        {...(zahlen
+          ? { auskunft: `${zahlen.offen} ${zahlen.offen === 1 ? 'offenes Angebot' : 'offene Angebote'}` }
+          : { subtitle: 'Kalkulieren, versenden, in einen Auftrag überführen' })}
         // Eine Hilfe je Seite (Testbericht Runde 5, G8) — der Wortlaut aus dem Handbuch.
         hilfe={
           <>

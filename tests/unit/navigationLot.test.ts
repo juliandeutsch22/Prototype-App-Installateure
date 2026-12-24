@@ -118,8 +118,8 @@ describe('Die Bereiche', () => {
 });
 
 describe('Die Reiter eines Bereichs', () => {
-  const reiter = (rolle: Role, name: string, mehr: { alle?: boolean; suche?: string; module?: Record<string, boolean> } = {}) =>
-    reiterFuer(navGroupsForRole(rolle, mehr.module).find((b) => b.group === name)!, rolle, { wochenplanFuerAlle: !!mehr.alle }, mehr.suche);
+  const reiter = (rolle: Role, name: string, mehr: { alle?: boolean; suche?: string; module?: Record<string, boolean>; einspielen?: boolean } = {}) =>
+    reiterFuer(navGroupsForRole(rolle, mehr.module).find((b) => b.group === name)!, rolle, { wochenplanFuerAlle: !!mehr.alle, einspielen: mehr.einspielen }, mehr.suche);
   const worte = (l: { label: string }[]) => l.map((r) => r.label);
 
   it('Kontoauszug nur für die, die Zahlungen verbuchen', () => {
@@ -136,9 +136,13 @@ describe('Die Reiter eines Bereichs', () => {
     expect(aktiverReiter(l, '/lager', '?reiter=inventur')?.label).toBe('Inventur');
     // Ein fremder Wert in der Adresse zeigt den Bestand — wie die Seite.
     expect(aktiverReiter(l, '/lager', '?reiter=quatsch')?.label).toBe('Bestand');
-    const offen = reiter('Geschäftsführung', 'Lager', { suche: '?reiter=import' });
+    const offen = reiter('Geschäftsführung', 'Lager', { suche: '?reiter=import', einspielen: true });
     expect(worte(offen)).toContain('Einspielen');
     expect(aktiverReiter(offen, '/lager', '?reiter=import')?.label).toBe('Einspielen');
+    // Gegenprobe: wer nicht einspielen darf, sieht bei eingetippter Adresse den Bestand — und keinen Reiter dafür.
+    const ohneRecht = reiter('Verwaltung', 'Lager', { suche: '?reiter=import' });
+    expect(worte(ohneRecht)).not.toContain('Einspielen');
+    expect(aktiverReiter(ohneRecht, '/lager', '?reiter=import')?.label).toBe('Bestand');
   });
 
   it('die Team-Woche nur, wenn der Betrieb sie freigibt', () => {

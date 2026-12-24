@@ -219,7 +219,7 @@ function Editor({ art, verlauf, geaendert, zurueck }: {
       <PageHeader
         ort={<button type="button" className="seitenkopf-zurueck" onClick={() => (geaendertGegenBasis ? setWegGehen(true) : zurueck())}>← Rechtstexte</button>}
         title={NAME[art]}
-        subtitle={
+        auskunft={
           e ? `Entwurf vom ${datum(e.geaendertAm)} — es gilt ${g ? `Fassung ${g.nummer}` : 'noch keine Fassung'}`
             : g ? `Es gilt Fassung ${g.nummer} vom ${datum(g.veroeffentlichtAm)}` : 'Noch keine Fassung'
         }

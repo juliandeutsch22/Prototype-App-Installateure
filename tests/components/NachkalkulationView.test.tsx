@@ -472,8 +472,9 @@ describe('Mit Kostensätzen', () => {
  */
 describe('Material im Ergebnis', () => {
   // Testbericht 30.09.2026, G26 — die Überschrift nennt, was abgezogen wird.
-  it('sagt schon in der Unterzeile: Erlös gegen Personal- und Materialkosten (G26)', async () => {
+  it('sagt in der Hilfe zuoberst: Erlös gegen Personal- und Materialkosten (G26; seit V11 dort)', async () => {
     zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Hilfe zu dieser Seite' }));
     expect(await screen.findByText('Erlös gegen Personal- und Materialkosten — je Baustelle')).toBeInTheDocument();
   });
 

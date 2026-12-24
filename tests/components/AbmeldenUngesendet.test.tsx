@@ -66,8 +66,10 @@ function zeige() {
   );
 }
 
-function seitenleiste() {
-  return within(screen.getAllByRole('complementary')[0] ?? document.body);
+/** Abmelden steht im Profil, das die Person unten in der Leiste öffnet (E101). */
+async function abmeldenAntippen(nutzer: ReturnType<typeof userEvent.setup>) {
+  await nutzer.click(within(document.querySelector('aside')!).getByRole('button', { name: /Profil öffnen/ }));
+  await nutzer.click(within(await screen.findByRole('dialog', { name: 'Profil' })).getByRole('button', { name: 'Abmelden' }));
 }
 
 beforeEach(() => {
@@ -80,7 +82,7 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
   it('meldet ohne offene Vormerkung sofort ab — keine Nachfrage', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
     // Gezählt wird nur, was dem angemeldeten Konto gehört.
@@ -91,7 +93,7 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
     offeneVormerkungen.mockResolvedValue(2);
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('2 Vorgänge liegen noch ungesendet auf diesem Gerät (Zeitbuchung, Anforderung oder Handwerksschein)');
@@ -102,7 +104,7 @@ describe('Abmelden mit ungesendeten Buchungen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(signOut).not.toHaveBeenCalled();
 
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     await nutzer.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trotzdem abmelden' }),
     );
@@ -119,7 +121,7 @@ describe('Abmelden mit nicht angekommenen Scheinen (P-1)', () => {
     gesichertAnzahl.mockResolvedValue(1);
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Ein Handwerksschein, den der Server nicht angenommen hat, liegt samt Unterschriften nur auf diesem Gerät. Nach dem Abmelden siehst du ihn erst wieder, wenn du dich hier anmeldest.');
     expect(dialog).not.toHaveTextContent('ungesendet');
@@ -134,7 +136,7 @@ describe('Abmelden mit nicht angekommenen Scheinen (P-1)', () => {
     gesichertAnzahl.mockResolvedValue(2);
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Ein Vorgang liegt noch ungesendet');
     expect(dialog).toHaveTextContent('2 Handwerksscheine, die der Server nicht angenommen hat, liegen');
@@ -151,7 +153,7 @@ describe('Abmelden: zuerst als PDF ausgeben (K-6)', () => {
     gesichertAnzahl.mockResolvedValue(1);
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     const dialog = await screen.findByRole('dialog');
     await nutzer.click(within(dialog).getByRole('button', { name: 'Zuerst als PDF ausgeben' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -163,7 +165,7 @@ describe('Abmelden: zuerst als PDF ausgeben (K-6)', () => {
     offeneVormerkungen.mockResolvedValue(1);
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: 'Zuerst als PDF ausgeben' })).toBeNull();
   });
@@ -185,7 +187,7 @@ describe('Abmelden mit einem begonnenen Handwerksschein', () => {
     localStorage.setItem('senklot.scheinBegonnen.perl.m1', JSON.stringify([schein]));
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Ein begonnener Handwerksschein ist noch nicht gespeichert. Diese Eingaben löscht das Abmelden.');
     expect(dialog).not.toHaveTextContent('Noch nicht gesendet');
@@ -196,7 +198,7 @@ describe('Abmelden mit einem begonnenen Handwerksschein', () => {
     localStorage.setItem('senklot.scheinBegonnen.perl.m2', JSON.stringify([schein]));
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(seitenleiste().getAllByRole('button', { name: 'Abmelden' })[0]);
+    await abmeldenAntippen(nutzer);
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 });
