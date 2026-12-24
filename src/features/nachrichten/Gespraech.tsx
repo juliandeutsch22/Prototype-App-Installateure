@@ -234,12 +234,19 @@ export default function Gespraech({
     [kanal],
   );
 
+  /*
+    NUR DER WECHSEL DES GESPRÄCHS LEERT DAS EINGABEFELD, nicht „Erneut
+    versuchen“: das holt den Verlauf neu, und ein zurückgeholter Text (S-5)
+    liegt dann nirgends sonst mehr (Durchsicht Dezember 2026).
+  */
   useEffect(() => {
-    setUnterwegs([]);
     setText('');
     setDateien([]);
     // Mit dem Eingabefeld leert sich auch, was darin aus dem Merker kam — der Merker selbst bleibt (S-5).
     ausDemMerker.current.clear();
+  }, [kanal]);
+  useEffect(() => {
+    setUnterwegs([]);
     void laden(false);
     void wartendeLaden();
   }, [laden, wartendeLaden, versuch]);
@@ -249,7 +256,7 @@ export default function Gespraech({
     der Server eine vorgemerkte Nachricht dieses Gesprächs nicht angenommen,
     liegt ihr Text im Merker (`zurueckgelegt.ts`). Beim Öffnen — und sofort,
     wenn das Gespräch gerade offen ist — kommt er ins Eingabefeld; was dort
-    schon steht, bleibt davor. Nach dem Effekt darüber, der beim Wechsel
+    schon steht, bleibt davor. Nach dem Effekt oben, der beim Wechsel
     des Gesprächs das Feld leert — sonst leerte er den Text gleich wieder.
 
     IST DAS GESPRÄCH GESCHLOSSEN (oft der Grund der Ablehnung), gibt es kein
@@ -286,11 +293,14 @@ export default function Gespraech({
     if (!uid) return undefined;
     let weg = false;
     const merker = ausDemMerker.current;
+    /** Schon vergeben, aber noch nicht im Eingabefeld — bricht der Lauf ab, muss der nächste sie holen dürfen. */
+    const unfertig = new Set<string>();
     const holen = async () => {
       const liste = await zurueckgelegteAnhaenge(uid, kanal).catch(() => [] as ZurueckgelegterAnhang[]);
       const neu: NeueDatei[] = [];
       const bleiben: ZurueckgelegterAnhang[] = [];
       for (const a of liste) {
+        if (weg) return;
         if ([...merker.values()].includes(a.schluessel)) continue;
         if (a.inhalt) {
           neu.push({
@@ -302,6 +312,7 @@ export default function Gespraech({
             ...(a.vorschau ? { vorschau: { id: a.vorschau.id, inhalt: new Blob([a.vorschau.inhalt], { type: a.vorschau.inhaltsart }) } } : {}),
           });
           merker.set(a.id, a.schluessel);
+          unfertig.add(a.id);
           continue;
         }
         if (gesperrt) { bleiben.push(a); continue; }
@@ -313,14 +324,17 @@ export default function Gespraech({
             vorschau = await anhangZurueckholen(eimer, a.hochgeladen.vorschauPfad)
               .then((b) => ({ id: crypto.randomUUID(), inhalt: b }), () => undefined);
           }
+          if (weg) return;
           const id = crypto.randomUUID();
           neu.push({ id, name: a.name, inhalt, vorbereitet: true, ...(vorschau ? { vorschau } : {}) });
           merker.set(id, a.schluessel);
+          unfertig.add(id);
         } catch {
           bleiben.push(a);
         }
       }
       if (weg) return;
+      for (const d of neu) unfertig.delete(d.id);
       if (neu.length) setDateien((alt) => [...alt, ...neu]);
       setNochAufDemServer(bleiben);
     };
@@ -330,10 +344,11 @@ export default function Gespraech({
     window.addEventListener('online', anstoss);
     return () => {
       weg = true;
+      for (const id of unfertig) merker.delete(id);
       window.removeEventListener(NACHRICHT_ZURUECKGELEGT, anstoss);
       window.removeEventListener('online', anstoss);
     };
-  // `versuch`: das Neuladen leert das Eingabefeld — dann kommen die Anhänge noch einmal.
+  // `versuch`: was beim ersten Mal nicht zu holen war, bekommt mit „Erneut versuchen“ einen zweiten Anlauf.
   }, [uid, kanal, gesperrt, privat, companyId, versuch]);
 
   /** Die Merker der Anhänge räumen, die jetzt anderswo sicher sind (gesendet, vorgemerkt) oder bewusst entfernt wurden. */

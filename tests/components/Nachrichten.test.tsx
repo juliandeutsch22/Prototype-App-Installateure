@@ -824,6 +824,58 @@ describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
 });
 
 /*
+  Durchsicht Dezember 2026, Nachschlag: „Erneut versuchen“ lädt den Verlauf
+  neu — und leerte dabei das Eingabefeld, auch den Text aus dem Merker, der
+  dort schon geräumt war. GEGENPROBE (gesehen): am alten Stand sind die ersten
+  beiden Fälle rot.
+*/
+describe('„Erneut versuchen“ lässt das Eingabefeld stehen', () => {
+  beforeEach(() => { globalThis.indexedDB = new IDBFactory(); });
+  afterEach(() => { ohneNetz = false; localStorage.clear(); });
+
+  it('ein zurückgeholter Text und Getipptes bleiben', async () => {
+    ohneNetz = true;
+    localStorage.setItem('senklot.nachrichtZurueck.ich.k1', 'Bin um 10 dort');
+    zeige();
+    const feld = await screen.findByRole('textbox', { name: 'Nachricht' });
+    await waitFor(() => expect(feld).toHaveValue('Bin um 10 dort'));
+    await userEvent.type(feld, ', mit Leiter');
+    ohneNetz = false;
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await screen.findByRole('list', { name: 'Verlauf' });
+    expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('Bin um 10 dort, mit Leiter');
+  });
+
+  it('eine selbst gewählte Datei bleibt, ein zurückgeholter Anhang steht genau einmal da', async () => {
+    ohneNetz = true;
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a1', name: 'schaden.pdf', inhalt: new Uint8Array(7).buffer, inhaltsart: 'application/pdf' }]);
+    zeige();
+    expect(await screen.findByLabelText('Anhänge')).toHaveTextContent('schaden.pdf');
+    const wahl = [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].find((i) => !i.hasAttribute('capture'))!;
+    await userEvent.upload(wahl, new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(screen.getByLabelText('Anhänge')).toHaveTextContent('plan.pdf'));
+    ohneNetz = false;
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await screen.findByRole('list', { name: 'Verlauf' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByLabelText('Anhänge')).toHaveTextContent('plan.pdf');
+    expect(screen.getAllByRole('button', { name: 'schaden.pdf entfernen' })).toHaveLength(1);
+  });
+
+  it('bleibt gleich: ein hochgeladener Anhang, der nicht zu holen war, wird dabei noch einmal geholt', async () => {
+    ohneNetz = true;
+    zurueckholenErgebnis = new Error('gestört');
+    await anhaengeZuruecklegen('ich', 'k1', [{ nachricht: 'n0', id: 'a2', name: 'plan.pdf', hochgeladen: {} }]);
+    zeige();
+    await screen.findByText(/1 Anhang der abgelehnten Nachricht liegt schon hochgeladen/);
+    ohneNetz = false;
+    zurueckholenErgebnis = new Blob(['%PDF'], { type: 'application/pdf' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByLabelText('Anhänge')).toHaveTextContent('plan.pdf');
+  });
+});
+
+/*
   S-5, NACHZUG 29.11.2026: die Anhänge der abgelehnten Nachricht kommen mit
   ins Eingabefeld, „Senden“ schickt sie wieder mit. Der Merker räumt erst,
   wenn sie gesendet (oder vorgemerkt) oder bewusst entfernt sind.
