@@ -2206,3 +2206,135 @@ describe('V10 Planung: nicht geladene Abwesenheiten sehen nicht wie freie Kapazi
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
   });
 });
+
+/*
+  EINER FÄLLT AUS (D4-C1, Durchsicht 23.11.2026): vom Einsatz zur
+  Krankmeldung und vom „fehlt“ zum Ersatz. Getauscht wird über
+  `einsatz_umplanen`, nicht über Löschen und Anlegen.
+*/
+describe('Einsatzplanung — Krank melden und Ersetzen (D4-C1)', () => {
+  const krank = (bis = MITTWOCH) => { abwesend = [{ userId: 'u1', von: MITTWOCH, bis, grund: 'Krank' }]; };
+  const leiste = () => within(tabelle().getByRole('toolbar', { name: /Einsatz Familie Huber, Max Mustermann, 02\.09\./ }));
+  const namen = () => leiste().getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+  const ersatz = () => within(screen.getByRole('dialog', { name: 'Einsatz ersetzen' }));
+
+  it('fehlt jemand, steht „Ersetzen“ in der Leiste; ein Tipp auf einen Freien tauscht — ohne „Rückgängig“', async () => {
+    einsaetze = [EINSATZ_MAX];
+    krank();
+    umplane.mockImplementation(async () => ({ id: 'a1', anderswo: false }));
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    expect(namen()).toEqual(['Bearbeiten', 'Ersetzen …', 'Verschieben …', 'Auf Do 03.09. kopieren', 'Entfernen …']);
+    await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
+    expect(ersatz().getByText(/fehlt an diesem Tag \(Krank\)/)).toBeInTheDocument();
+    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false]]);
+    expect(entferne).not.toHaveBeenCalled();
+    expect(speichere).not.toHaveBeenCalled();
+    expect(await screen.findByText('Erna Beispiel statt Max Mustermann: Familie Huber, Mittwoch 02.09.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Einsatz ersetzen' })).toBeNull();
+  });
+
+  it('nur wer frei ist, steht zur Wahl; dieselbe Einstufung zuerst, stundenweise Abwesenheit daneben', async () => {
+    leute = [
+      mk('u1', 'Max Mustermann'), mk('u2', 'Erna Beispiel'), mk('u4', 'Vera Verplant'), mk('u5', 'Udo Urlaub'),
+      { ...mk('u3', 'Anton Helfer'), einstufung: 'helfer' } as AppUser,
+    ];
+    einsaetze = [EINSATZ_MAX, { ...EINSATZ_MAX, id: 'a4', userId: 'u4', userName: 'Vera Verplant' }];
+    abwesend = [
+      { userId: 'u1', von: MITTWOCH, bis: MITTWOCH, grund: 'Krank' },
+      { userId: 'u5', von: MITTWOCH, bis: MITTWOCH, grund: 'Urlaub' },
+      { userId: 'u2', von: MITTWOCH, bis: MITTWOCH, grund: 'ZA', zeiten: '13:00–17:00' },
+    ];
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
+    expect(ersatz().getAllByRole('listitem').map((z) => z.textContent)).toEqual([
+      'Erna BeispielFacharbeiter · ZA 13:00–17:00',
+      'Anton HelferHelfer',
+    ]);
+  });
+
+  it('fehlt die Person länger, gehen die weiteren Tage mit — was nicht geht, steht in der Meldung', async () => {
+    einsaetze = [
+      EINSATZ_MAX,
+      { ...EINSATZ_MAX, id: 'a2', date: '2026-09-03' },
+      { ...EINSATZ_MAX, id: 'a3', date: '2026-09-04' },
+      // Am Freitag steht Erna schon anderswo.
+      { ...EINSATZ_MAX, id: 'b1', date: '2026-09-04', userId: 'u2', userName: 'Erna Beispiel', projectNumber: '2026-099' },
+    ];
+    krank('2026-09-04');
+    umplane.mockImplementation(async (id: unknown) => ({ id: String(id), anderswo: false }));
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
+    await userEvent.click(ersatz().getByRole('switch', { name: /Auch am .*03\.09\..*04\.09\./ }));
+    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await screen.findByText(/Nicht ersetzt: .*04\.09\. \(Erna Beispiel ist da nicht frei\)/);
+    expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false], ['a2', '2026-09-03', 'u2', false]]);
+  });
+
+  it('Gegenprobe: ohne den Schalter bleibt es bei dem einen Tag', async () => {
+    einsaetze = [EINSATZ_MAX, { ...EINSATZ_MAX, id: 'a2', date: '2026-09-03' }];
+    krank('2026-09-04');
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
+    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    await waitFor(() => expect(umplane.mock.calls).toEqual([['a1', MITTWOCH, 'u2', false]]));
+  });
+
+  it('weist die Datenbank ab, bleibt das Fenster offen und nennt den Grund', async () => {
+    einsaetze = [EINSATZ_MAX];
+    krank();
+    umplane.mockImplementation(async () => { throw new Error('Erna Beispiel ist am 02.09.2026 abwesend (Urlaub)'); });
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(leiste().getByRole('button', { name: 'Ersetzen …' }));
+    await userEvent.click(ersatz().getByRole('button', { name: /Erna Beispiel/ }));
+    expect(await ersatz().findByRole('alert')).toHaveTextContent('Erna Beispiel ist am 02.09.2026 abwesend (Urlaub)');
+  });
+
+  it('auch in „Einsatz bearbeiten“ ganz oben: wer fehlt, mit „ersetzen …“', async () => {
+    einsaetze = [EINSATZ_MAX];
+    krank();
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(leiste().getByRole('button', { name: 'Bearbeiten' }));
+    const f = within(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' }));
+    expect(await f.findByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();
+    await userEvent.click(f.getByRole('button', { name: 'Max Mustermann ersetzen …' }));
+    expect(ersatz().getByRole('button', { name: /Erna Beispiel/ })).toBeInTheDocument();
+  });
+
+  it('das Büro meldet vom Einsatz aus krank: die Urlaubsseite bekommt Person und Tag', async () => {
+    authWert.user.role = 'Geschäftsführung';
+    einsaetze = [EINSATZ_MAX];
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    expect(namen()).toEqual(['Bearbeiten', 'Verschieben …', 'Auf Do 03.09. kopieren', 'Krank melden …', 'Entfernen …']);
+    await userEvent.click(leiste().getByRole('button', { name: 'Krank melden …' }));
+    expect(gefahren).toEqual({ zu: '/vacations?reiter=krank', zustand: { person: 'u1', tag: MITTWOCH } });
+    await userEvent.click(screen.getByRole('button', { name: /Einsatzplanung/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Krankmeldung erfassen' }));
+    expect(gefahren).toEqual({ zu: '/vacations?reiter=krank', zustand: { tag: MITTWOCH } });
+  });
+
+  it('Gegenprobe: die Projektleitung, ein Betrieb ohne Urlaubsmodul und der Einblick bekommen den Weg nicht', async () => {
+    einsaetze = [EINSATZ_MAX];
+    const ohne = async () => {
+      const { unmount } = zeige();
+      await screen.findByRole('row', { name: /Max Mustermann/ });
+      expect(screen.queryAllByRole('button', { name: 'Krank melden …' })).toEqual([]);
+      unmount();
+    };
+    await ohne();
+    authWert.user.role = 'Geschäftsführung';
+    authWert.company = { id: 'perl', name: 'Perl Installationen', modules: { urlaub: false } } as typeof authWert.company;
+    await ohne();
+    authWert.company = { id: 'perl', name: 'Perl Installationen' };
+    authWert.einblick = true;
+    await ohne();
+  });
+});

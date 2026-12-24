@@ -96,9 +96,9 @@ describe('entfernen über mehrere Tage', () => {
     expect((await admin.from('einsatz_material').select('id').eq('company_id', B)).data).toEqual([]);
   });
 
-  it('der Monteur darf nicht; mehr als 62 Tage und „fragen“ weist die Funktion ab', async () => {
+  it('der Monteur darf nicht; mehr als ein Jahr und „fragen“ weist die Funktion ab', async () => {
     expect((await anton.client.rpc('einsatz_folgetage_entfernen', { p_von: '2027-12-07', p_bis: '2027-12-08', p_baustelle: BAU })).error?.code).toBe('42501');
-    expect((await planer.client.rpc('einsatz_folgetage_entfernen', { p_von: '2027-12-01', p_bis: '2028-03-01', p_baustelle: BAU })).error?.code).toBe('22023');
+    expect((await planer.client.rpc('einsatz_folgetage_entfernen', { p_von: '2027-12-01', p_bis: '2028-12-01', p_baustelle: BAU })).error?.code).toBe('22023');
     expect((await planer.client.rpc('einsatz_folgetage_entfernen', { p_von: '2027-12-07', p_bis: '2027-12-08', p_baustelle: BAU, p_ruestliste: 'fragen' })).error?.code).toBe('22023');
   });
 });

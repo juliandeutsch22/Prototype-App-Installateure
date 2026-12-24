@@ -191,6 +191,7 @@ export default function EinsatzFormular({
   karten,
   onGespeichert,
   onNachsehen,
+  onErsetzen,
   onLoeschen,
   fussNeben,
 }: {
@@ -231,6 +232,11 @@ export default function EinsatzFormular({
   onGespeichert?: () => void;
   /** Die Seite soll ihre Abwesenheiten neu holen — beim Speichern zeigte sich, dass sie veraltet sind (P-4). */
   onNachsehen?: () => void;
+  /**
+   * Wer an diesem Einsatz fehlt, lässt sich ersetzen (D4-C1) — das Fenster dazu
+   * öffnet die Seite. Ohne die Angabe (Einblick des Supports) steht nur, wer fehlt.
+   */
+  onErsetzen?: (a: WithId<Assignment>) => void;
   /**
    * Im Seitenfenster: die gespeicherten Einsätze dieser Baustelle einzeln
    * löschen. Erst nach der Rückfrage im Fenster; ein Fehlschlag wirft.
@@ -636,6 +642,8 @@ export default function EinsatzFormular({
     bis ihn jemand ausdrücklich herausnimmt.
   */
   const ausserhalb = existingForProject.filter((a) => !staff.some((u) => u.uid === a.userId));
+  /** Hier gespeichert eingeteilt, aber ganztags weg. */
+  const fehlende = existingForProject.filter((a) => imUrlaub.has(a.userId));
   const bleiben = ausserhalb.filter((a) => !herausgenommen.has(a.userId));
   const selectedCount = staff.filter((u) => picks[u.uid]?.on).length + bleiben.length;
   /**
@@ -775,7 +783,7 @@ export default function EinsatzFormular({
       return;
     }
     if (mehrereTage && tageEinschliesslich(date, bisTag) > FOLGETAGE_HOECHSTENS) {
-      setError(`Über höchstens ${FOLGETAGE_HOECHSTENS} Tage auf einmal — weiter reicht die Prüfung der Abwesenheiten nicht.`);
+      setError(`Über höchstens ${FOLGETAGE_HOECHSTENS} Tage auf einmal, also ein Jahr. Stimmt die Jahreszahl?`);
       return;
     }
     setSaving(true);
@@ -1062,6 +1070,29 @@ export default function EinsatzFormular({
         }}
       />
       {!karten && terminHinweis}
+
+      {/*
+        FEHLT JEMAND, DER HIER SCHON EINGETEILT IST (D4-C1), steht es ganz
+        oben: das Formular ist lang, und die Warnung vor dem Speichern-Knopf
+        sah am Handy nur, wer bis dorthin rollte. „Ersetzen“ ändert den
+        gespeicherten Einsatz sofort — deshalb nicht, solange hier eine
+        ungespeicherte Einteilung steht; dann führt die Auswahl unten zum Ziel.
+      */}
+      {fehlende.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn">
+            <p>
+              <strong>Eingeteilt, fehlt an diesem Tag:</strong>{' '}
+              {fehlende.map((a) => `${a.userName || nameVon(a.userId)} (${imUrlaub.get(a.userId)})`).join(', ')}
+            </p>
+            {onErsetzen && !bearbeitet.einteilung && fehlende.map((a) => (
+              <button key={a.id} type="button" className="link-hinweis min-h-touch" onClick={() => onErsetzen(a)}>
+                {a.userName || nameVon(a.userId)} ersetzen …
+              </button>
+            ))}
+          </Hinweiszeile>
+        </div>
+      )}
 
       {projectNumber && istAbgeschlossen(projects, projectNumber) && (
         <div className="mt-3">

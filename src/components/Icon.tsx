@@ -50,7 +50,8 @@ export type IconName =
   | 'kopieren'
   | 'markieren'
   | 'melden'
-  | 'verschieben';
+  | 'verschieben'
+  | 'krank';
 
 // Schlichte Linien-Icons (24×24, currentColor). Bewusst sachlich, kein Zierwerk.
 // Ausserhalb der Navigation nur, wo das Zeichen mehr sagt als das Wort:
@@ -174,6 +175,8 @@ const paths: Record<IconName, string> = {
   markieren: 'M9 4h6M9 20h6M12 4v16',
   // Einen Einsatz auf einen anderen Tag oder zu einer anderen Person setzen (E88): das Kreuz mit vier Pfeilen.
   verschieben: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  // Krank melden, im Wochenplan am Einsatz (D4-C1): ein Fieberthermometer.
+  krank: 'M10 13.5V5.5a2 2 0 0 1 4 0v8a4 4 0 1 1-4 0ZM12 9v8',
   // Schieberegler statt Zahnrad: passt zur Linienführung der übrigen Icons
   // und meint hier genau das, was der Screen tut — Werte einstellen.
   settings:

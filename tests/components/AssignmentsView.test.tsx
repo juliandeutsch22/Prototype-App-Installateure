@@ -131,11 +131,13 @@ vi.mock('@/lib/db/assignments', () => ({
     return loeschenScheitert ? Promise.reject(new Error('kein Netz')) : Promise.resolve();
   },
   einsatzFolgetageEntfernen: (...a: unknown[]) => folgeEntfernen(...a),
+  einsatzUmplanen: (...a: unknown[]) => umplane(...a),
   einsatzFolgetage: (...a: unknown[]) => {
     folgetage(...a);
     return folgeFehler ? Promise.reject(new Error('kein Netz')) : Promise.resolve(folgeAntwort);
   },
 }));
+const umplane = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ id: 'e1', anderswo: false, ruestliste: null }));
 /* Entfernen über mehrere Tage (V13) — geprüft wird die Datenbank in einsatzFolgetageAendern.test.ts. */
 const folgeEntfernen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => [
   { datum: '2026-09-02', entfernt: 1, ruestliste: null, inArbeit: 0 },
@@ -1755,14 +1757,14 @@ describe('Einsatzplanung — mehrere Tage', () => {
     expect(screen.queryByText(/Nicht an jedem Tag wie gewählt/)).toBeNull();
   });
 
-  it('verlangt ein Ende nach dem ersten Tag und höchstens 62 Tage', async () => {
+  it('verlangt ein Ende nach dem ersten Tag und höchstens ein Jahr', async () => {
     await waehleMax();
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
     expect(await screen.findByText(/„bis einschließlich“ nach dem ersten Tag/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('bis einschließlich'), '2026-11-02');
+    await userEvent.type(screen.getByLabelText('bis einschließlich'), '2027-09-02');
     await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
-    expect(await screen.findByText(/höchstens 62 Tage/)).toBeInTheDocument();
+    expect(await screen.findByText(/höchstens 366 Tage/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
     expect(folgetage).not.toHaveBeenCalled();
   });
@@ -1875,5 +1877,42 @@ describe('Tag planen — lädt die Woche, zählt den Monat', () => {
     // Auch außerhalb der geladenen Woche.
     expect(screen.getByRole('button', { name: /^Donnerstag, 3\. September, 1 Baustelle geplant$/ })).toBeInTheDocument();
     expect(zaehlungen).toEqual(['2026-09-01…2026-09-30']);
+  });
+});
+
+describe('Einer fällt aus — Ersetzen (D4-C1)', () => {
+  const MAX_HEUTE = { id: 'e1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string };
+
+  it('in der Liste des Tages steht, wer fehlt, mit „Ersetzen“ — der Freie übernimmt denselben Einsatz', async () => {
+    umplane.mockClear();
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: null, zeiten: null }];
+    zeige();
+    expect(await screen.findByText('fehlt an diesem Tag (abwesend)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Max Mustermann ersetzen' }));
+    const f = within(screen.getByRole('dialog', { name: 'Einsatz ersetzen' }));
+    await userEvent.click(f.getByRole('button', { name: /Erna Beispiel/ }));
+    expect(umplane.mock.calls).toEqual([['e1', HEUTE, 'u2', false]]);
+    expect(loesche).not.toHaveBeenCalled();
+    expect(speichere).not.toHaveBeenCalled();
+  });
+
+  it('Gegenprobe: wer da ist oder nur stundenweise weg, wird nicht als fehlend gezeigt', async () => {
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: 'ZA', zeiten: '13:00–17:00' }];
+    zeige();
+    await screen.findByRole('button', { name: 'Einsatz von Max Mustermann löschen' });
+    expect(screen.queryByText(/fehlt an diesem Tag/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /ersetzen/i })).toBeNull();
+  });
+
+  it('nicht, solange im Formular eine ungespeicherte Einteilung steht — dort führt die Auswahl zum Ziel', async () => {
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: 'Urlaub', zeiten: null }];
+    zeige({ datum: HEUTE, projectNumber: '2026-042' });
+    expect(await screen.findByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Erna Beispiel/ }));
+    expect(screen.queryByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeNull();
+    expect(screen.getByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();
   });
 });

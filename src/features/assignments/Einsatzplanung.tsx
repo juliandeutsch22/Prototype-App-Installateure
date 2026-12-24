@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { darfTermineSchreiben, isGF } from '@/lib/permissions';
+import { canEditTime, darfTermineSchreiben, isGF } from '@/lib/permissions';
 import { einsatzEntfernen, einsatzFolgetageEntfernen, einsatzUmplanen } from '@/lib/db/assignments';
 import FolgetageWahl from './FolgetageWahl';
 import { ABGESCHLOSSEN_KURZ, istAbgeschlossen, entferntBericht, folgetageGueltig, tagDanach, type FolgetageStand } from './folgetage';
@@ -11,12 +11,14 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import VerschiebenFenster from './VerschiebenFenster';
+import ErsatzFenster, { type Freier } from './ErsatzFenster';
 import { useZiehen } from './useZiehen';
 import { aendertEtwas, umplanText, type Last } from './umplanen';
 import type { EinsatzAktionen } from './WochenEintraege';
-import { todayStr } from '@/lib/time';
+import { getAustrianHolidayName, todayStr } from '@/lib/time';
 import { baustelleInAuswahl } from '@/lib/baustellenTitel';
 import type { Assignment, Project, Termin } from '@/types';
+import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -128,6 +130,8 @@ export default function Einsatzplanung() {
   const [offen, setOffen] = useState<string | null>(null);
   const [verschieben, setVerschieben] = useState<{ a: Assignment; titel: string } | null>(null);
   const [entfernen, setEntfernen] = useState<{ a: Assignment; titel: string } | null>(null);
+  /** „Ersetzen“ (D4-C1): der Einsatz, dessen Person fehlt. Liegt über dem Fenster, aus dem es kam. */
+  const [ersetzen, setErsetzen] = useState<WithId<Assignment> | null>(null);
   /**
    * Die Rückfrage der Datenbank beim Letzten eines Paares (P2): was mit der
    * Rüstliste geschehen soll. Gehört zum offenen „Entfernen“ und geht mit ihm.
@@ -230,7 +234,20 @@ export default function Einsatzplanung() {
     weist alle anderen ab, und im Einblick fehlen die Abwesenheiten. Nur in
     der Woche: der Monat zeigt Balken, keine Einsätze.
   */
-  const planen = !!user && isGF(user.role) && !einblick && ansicht === 'woche';
+  const darfUmplanen = !!user && isGF(user.role) && !einblick;
+  const planen = darfUmplanen && ansicht === 'woche';
+  /*
+    KRANKMELDUNG AUS DEM PLAN (D4-C1): wer sie erfassen darf, entscheidet
+    weiter die Urlaubsseite (Büro und Spitze) — hier steht nur der kurze Weg
+    dorthin, mit Person und Tag. Die Projektleitung bekommt ihn nicht: ihr
+    zeigt die App Krankenstände nirgends als solche.
+  */
+  const urlaubAn = useModul('urlaub');
+  const darfKrank = !!user && canEditTime(user.role) && urlaubAn && !einblick;
+  const zurKrankmeldung = useCallback(
+    (vorwahl: { person?: string; tag: string }) => navigate('/vacations?reiter=krank', { state: vorwahl }),
+    [navigate],
+  );
   const nameVon = useCallback(
     (uid: string) => d.users.find((u) => u.uid === uid)?.name ?? d.einsaetze.find((a) => a.userId === uid)?.userName ?? 'Mitarbeiter',
     [d.users, d.einsaetze],
@@ -244,12 +261,22 @@ export default function Einsatzplanung() {
   const umplanen = useCallback(
     async (a: Assignment, titel: string, nachTag: string, nachPerson: string, kopieren: boolean): Promise<string | null> => {
       setOffen(null);
+      /*
+        ZURÜCK NUR, WO ES EIN ZURÜCK GIBT: auf jemanden, der fehlt, oder auf
+        einen Tag, an dem zu ist, weist die Datenbank ab. Dort stand bisher
+        „Rückgängig“ und endete in einer Fehlermeldung.
+      */
+      const zurueckGeht = kopieren || (
+        !d.brett.get(a.userId)?.get(a.date)?.imUrlaub
+        && !d.zuFuer(a.userId, a.date)
+        && (nachTag === a.date || (!d.zuAm.has(a.date) && !getAustrianHolidayName(new Date(`${a.date}T00:00:00`))))
+      );
       try {
         const r = await einsatzUmplanen(a.id, nachTag, nachPerson, kopieren);
         const text = umplanText({ kopieren, titel, vonPerson: nameVon(a.userId), nachPerson: nameVon(nachPerson), nachTag, anderswo: r.anderswo })
           + umzugText(r.ruestliste)
           + (istAbgeschlossen(d.projects, a.projectNumber) ? ` · ${ABGESCHLOSSEN_KURZ}` : '');
-        toast.success(text, {
+        toast.success(text, !zurueckGeht ? undefined : {
           label: 'Rückgängig',
           onClick: () => {
             /*
@@ -274,7 +301,7 @@ export default function Einsatzplanung() {
         return grund;
       }
     },
-    [nameVon, toast, d.projects],
+    [nameVon, toast, d.projects, d.brett, d.zuFuer, d.zuAm],
   );
 
   const { griff, schatten } = useZiehen({
@@ -311,11 +338,13 @@ export default function Einsatzplanung() {
             onVerschieben: (a, titel) => { setOffen(null); setVerschieben({ a, titel }); },
             onKopieren: (a, titel, nach) => { void umplanen(a, titel, nach, a.userId, true); },
             onEntfernen: (a, titel) => { setOffen(null); setEntfernen({ a, titel }); },
+            onErsetzen: (a) => { setOffen(null); setErsetzen(a); },
+            onKrank: darfKrank ? (a) => zurKrankmeldung({ person: a.userId, tag: a.date }) : undefined,
             griff,
             offen,
           }
         : undefined,
-    [planen, d.einsaetze, umplanen, griff, offen],
+    [planen, d.einsaetze, umplanen, griff, offen, darfKrank, zurKrankmeldung],
   );
 
   /**
@@ -393,6 +422,13 @@ export default function Einsatzplanung() {
     abwesenheitUnklar: d.abwesenheitUnklar,
   };
   const termineDes = (tag: string) => d.termineAm(tag);
+  const titelVon = (a: Assignment) => d.projects.find((p) => p.projectNumber === a.projectNumber)?.customerName ?? a.projectNumber;
+  /** Die Freien eines Tages, wie sie überall in der Planung gezählt werden (`proTag`). */
+  const freieAm = (tag: string): Freier[] =>
+    (d.proTag.get(tag)?.freiIds ?? []).flatMap((uid) => {
+      const person = d.users.find((u) => u.uid === uid);
+      return person ? [{ person, zusatz: d.brett.get(uid)?.get(tag)?.abwesendText }] : [];
+    });
 
   /*
     DER GANZE PLAN IM EIGENEN KALENDER (Plan 10.4, PR B) — nur für die, die
@@ -405,6 +441,7 @@ export default function Einsatzplanung() {
   const menue = [
     // Nur wer Termine schreiben darf — wie „Termin anlegen“ im Seitenfenster „Tag“.
     ...(darf ? [{ label: 'Termin anlegen', onSelect: () => setFenster({ art: 'termin', termin: null, datum: kopfTag }) }] : []),
+    ...(darfKrank ? [{ label: 'Krankmeldung erfassen', onSelect: () => zurKrankmeldung({ tag: kopfTag }) }] : []),
     ...(aboMoeglich ? [{ label: 'Im eigenen Kalender …', onSelect: () => setFenster({ art: 'kalender' }) }] : []),
   ];
 
@@ -460,8 +497,8 @@ export default function Einsatzplanung() {
               anderen Tag; mit gedrückter Alt-Taste wird kopiert. Am Tablet hebst du ihn mit langem
               Drücken an und ziehst dann. Beim Darüberfahren (am Tablet und Handy nach langem
               Drücken) steht am Einsatz eine Leiste: Bearbeiten, Verschieben, Auf den nächsten
-              Werktag kopieren, Entfernen. Nach jedem Verschieben und Kopieren gibt es
-              „Rückgängig“. Feiertag, Betriebsurlaub, Abwesenheit und dieselbe Person zweimal auf
+              Werktag kopieren, Entfernen. Nach dem Verschieben und Kopieren gibt es „Rückgängig“ —
+              außer der Einsatz käme damit zu jemandem zurück, der fehlt. Feiertag, Betriebsurlaub, Abwesenheit und dieselbe Person zweimal auf
               derselben Baustelle werden abgewiesen, mit Grund; wer dort wirklich arbeitet (etwa
               Notdienst am Feiertag), plant über „Einsatz planen“. Eine Baustelle unter „Noch
               einzuplanen“ ziehst du am Schreibtisch auf Person und Tag — das Formular öffnet mit
@@ -470,6 +507,13 @@ export default function Einsatzplanung() {
               Pfeil klappst du sie ein, dann hat der Plan die ganze Woche; das bleibt so, bis du
               sie wieder aufklappst. Fährst du beim Ziehen an den Rand des Plans oder des
               Fensters, rollt er mit — je näher am Rand, desto schneller.
+            </p>
+            <p className="mt-2">
+              Fällt jemand aus: Am Einsatz steht dann „fehlt“, und in seiner Leiste „Ersetzen“ —
+              ebenso oben in „Einsatz bearbeiten“. Das Fenster nennt die Freien des Tages; ein Tipp
+              übernimmt Aufgabe, Uhrzeit und Rüstliste. Fehlt die Person noch länger, gehen die
+              weiteren Tage auf derselben Baustelle mit.
+              {darfKrank && ' „Krank melden“ am Einsatz und „Krankmeldung erfassen“ im ⋯ führen zur Krankmeldung, mit Person und Tag.'}
             </p>
           </>
         }
@@ -694,6 +738,7 @@ export default function Einsatzplanung() {
           betriebsurlaube={d.betriebsurlaube}
           termine={d.termine}
           onNachsehen={d.nachsehen}
+          onErsetzen={darfUmplanen ? setErsetzen : undefined}
           onClose={() => setFenster(null)}
           onTagAnsehen={(datum, projectNumber) => setFenster({ art: 'tag', datum, projectNumber })}
         />
@@ -772,6 +817,25 @@ export default function Einsatzplanung() {
           abgeschlossen={istAbgeschlossen(d.projects, verschieben.a.projectNumber)}
           onUmplanen={(tag, person, kopieren) => umplanen(verschieben.a, verschieben.titel, tag, person, kopieren)}
           onClose={() => setVerschieben(null)}
+        />
+      )}
+      {ersetzen && (
+        <ErsatzFenster
+          key={ersetzen.id}
+          einsatz={ersetzen}
+          titel={titelVon(ersetzen)}
+          fehlt={{
+            name: nameVon(ersetzen.userId),
+            person: d.users.find((u) => u.uid === ersetzen.userId),
+            grund: d.brett.get(ersetzen.userId)?.get(ersetzen.date)?.abwesendText ?? null,
+          }}
+          freie={freieAm(ersetzen.date)}
+          weitere={d.einsaetze
+            .filter((x) => x.userId === ersetzen.userId && x.projectNumber === ersetzen.projectNumber
+              && x.date > ersetzen.date && d.brett.get(x.userId)?.get(x.date)?.imUrlaub)
+            .sort((x, y) => x.date.localeCompare(y.date))
+            .map((x) => ({ einsatz: x, frei: (uid) => !!d.proTag.get(x.date)?.freiIds.includes(uid) }))}
+          onClose={() => setErsetzen(null)}
         />
       )}
       <ConfirmDialog

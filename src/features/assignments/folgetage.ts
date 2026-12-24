@@ -3,8 +3,8 @@ import type { Project } from '@/types';
 import { fmtDay } from './einsatzDaten';
 import { getAustrianHolidayName } from '@/lib/time';
 
-/** Höchstens so viele Tage je Speichern — das Fenster der Abwesenheitsprüfung (`einsatz_folgetage`). */
-export const FOLGETAGE_HOECHSTENS = 62;
+/** Höchstens ein Jahr je Speichern, gegen vertippte Jahreszahlen (`einsatz_folgetage`, Grenze 23). */
+export const FOLGETAGE_HOECHSTENS = 366;
 
 /** Ein Tag nach `iso` ('YYYY-MM-DD'), ohne Zeitzone: gerechnet wird mit Kalendertagen. */
 export function tagDanach(iso: string, n = 1): string {

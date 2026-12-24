@@ -451,11 +451,13 @@ function KrankmeldungInhalt({
  * Der Büro-Reiter: Krankmeldungen erfassen (etwa nach einem Anruf) und die
  * laufenden und jüngeren im Blick.
  */
-export function KrankenstaendeReiter({ companyId, meinName, planung }: {
+export function KrankenstaendeReiter({ companyId, meinName, planung, vorwahl }: {
   companyId: string;
   meinName: string;
   /** V1: ob die Einsatzplanung an ist und ob der Sprung in den Plan angeboten wird. */
   planung?: { an: boolean; darfPlanen: boolean };
+  /** Aus dem Wochenplan (D4-C1): wer und ab wann — im Formular schon gewählt. */
+  vorwahl?: { person?: string; tag?: string } | null;
 }) {
   const toast = useToast();
   const [leute, setLeute] = useState<AppUser[]>([]);
@@ -466,9 +468,9 @@ export function KrankenstaendeReiter({ companyId, meinName, planung }: {
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — die Runde lädt sie neu.
   const runde = useAktualisierungsRunde();
 
-  const [wer, setWer] = useState('');
-  const [von, setVon] = useState(todayStr());
-  const [bis, setBis] = useState(todayStr());
+  const [wer, setWer] = useState(vorwahl?.person ?? '');
+  const [von, setVon] = useState(vorwahl?.tag ?? todayStr());
+  const [bis, setBis] = useState(vorwahl?.tag ?? todayStr());
   const [notiz, setNotiz] = useState('');
   /** Die zuletzt erfasste Krankmeldung — für „an N Tagen eingeteilt“ (V1). */
   const [erfasst, setErfasst] = useState<{ uid: string; name: string; von: string; bis: string } | null>(null);

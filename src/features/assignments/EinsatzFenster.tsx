@@ -42,6 +42,7 @@ export default function EinsatzFenster({
   betriebsurlaube,
   termine,
   onNachsehen,
+  onErsetzen,
   onClose,
   onTagAnsehen,
 }: {
@@ -57,6 +58,7 @@ export default function EinsatzFenster({
   betriebsurlaube: Betriebsurlaub[];
   termine: Termin[];
   onNachsehen?: () => void;
+  onErsetzen?: (a: WithId<Assignment>) => void;
   onClose: () => void;
   /**
    * „Ganzen Tag ansehen“: das Seitenfenster „Tag“ mit Terminen und allen
@@ -106,6 +108,7 @@ export default function EinsatzFenster({
           bereit={listenDa}
           onGespeichert={onClose}
           onNachsehen={onNachsehen}
+          onErsetzen={onErsetzen}
           onLoeschen={(a, wahl) => deleteAssignment(a.id, wahl)}
           /*
             DER GANZE TAG BLEIBT EINEN TIPP ENTFERNT: Termine, alle Einsätze

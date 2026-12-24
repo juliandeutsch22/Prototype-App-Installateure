@@ -186,7 +186,7 @@ vi.mock('@/app/AuthContext', () => ({
 
 const { default: VacationsView } = await import('@/features/vacations/VacationsView');
 
-function zeichne(start = '/vacations') {
+function zeichne(start: string | { pathname: string; search?: string; state?: unknown } = '/vacations') {
   return render(
     <MemoryRouter initialEntries={[start]}>
       <ToastProvider>
@@ -2367,5 +2367,32 @@ describe('Urlaubsseite nach Paket 19', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'Genehmigen' }));
     await waitFor(() => expect(callUrlaubEntscheiden).toHaveBeenCalledTimes(1));
     expect(callUrlaubEntscheiden.mock.calls[0][0]).toMatchObject({ vacationId: 'w1', entscheidung: 'Genehmigt' });
+  });
+});
+
+describe('Krankmeldung aus dem Wochenplan (D4-C1)', () => {
+  const ausDemPlan = { pathname: '/vacations', search: '?reiter=krank', state: { person: 'm1', tag: '2026-10-21' } };
+
+  it('öffnet den Reiter „Krankenstände“ mit Person und Tag', async () => {
+    rolle = { ...rolle, uid: 'b1', role: 'Buchhaltung' };
+    zeichne(ausDemPlan);
+    await waitFor(() => expect(screen.getByLabelText(/^Mitarbeiter/)).toHaveValue('m1'));
+    expect(screen.getByLabelText(/^Krank ab/)).toHaveValue('2026-10-21');
+    expect(screen.getByLabelText(/^Voraussichtlich bis/)).toHaveValue('2026-10-21');
+    await userEvent.click(screen.getByRole('button', { name: 'Krankmeldung erfassen' }));
+    await waitFor(() => expect(krankmeldungSpeichern).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'm1', von: '2026-10-21', bis: '2026-10-21' })));
+  });
+
+  it('Gegenprobe: ohne die Adresse beginnt die Seite bei den Anträgen; wer nicht erfassen darf, bekommt den Reiter nicht', async () => {
+    rolle = { ...rolle, uid: 'b1', role: 'Buchhaltung' };
+    const { unmount } = zeichne();
+    await screen.findByLabelText('Von');
+    expect(screen.queryByLabelText(/^Krank ab/)).toBeNull();
+    unmount();
+    rolle = { ...rolle, uid: 'm1', role: 'Mitarbeiter' };
+    zeichne(ausDemPlan);
+    await screen.findByLabelText('Von');
+    expect(screen.queryByLabelText(/^Krank ab/)).toBeNull();
   });
 });

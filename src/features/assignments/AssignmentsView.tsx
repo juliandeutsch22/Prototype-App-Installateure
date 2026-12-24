@@ -22,6 +22,7 @@ import { terminKopf } from '@/features/termine/terminText';
 import { todayStr } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { Project, AppUser, Assignment, Betriebsurlaub, Termin } from '@/types';
+import Button from '@/components/Button';
 import Card from '@/components/Card';
 import { Marke } from '@/components/Badge';
 import { Stempel } from '@/components/Planlinie';
@@ -35,6 +36,8 @@ import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/S
 import { einsatzZeit } from './einsatzZeit';
 import { STUFEN_IM_EINSATZ, stufeAnzahl, stufeImEinsatz } from './stufeImEinsatz';
 import EinsatzFormular from './EinsatzFormular';
+import ErsatzFenster from './ErsatzFenster';
+import { betriebZuFuer } from './besetzung';
 import { AnsichtWahl, PlanungsSeitenkopf } from './PlanungsKopf';
 import { tagOrt } from './planungKopf';
 import { abwesendAm, fmtDay, gleicherTagImMonat, useRuestlistenDesTages } from './einsatzDaten';
@@ -156,6 +159,8 @@ export default function AssignmentsView() {
   const [urlaubFehlt, setUrlaubFehlt] = useState(false);
   const [betriebsurlaubFehlt, setBetriebsurlaubFehlt] = useState(false);
   const [abwesendVersuch, setAbwesendVersuch] = useState(0);
+  /** „Ersetzen“ (D4-C1): der Einsatz, dessen Person an diesem Tag fehlt. */
+  const [ersetzen, setErsetzen] = useState<WithId<Assignment> | null>(null);
   const [toDelete, setToDelete] = useState<WithId<Assignment> | null>(null);
   /** Die Frage nach der Rüstliste beim Letzten des Paares (P2) — gehört zum offenen Löschen. */
   const [ruestFrage, setRuestFrage] = useState<{ frage: RuestlisteFrage; wahl: 'aufloesen' | 'behalten' | null } | null>(null);
@@ -346,7 +351,7 @@ export default function AssignmentsView() {
   );
 
   /** Wer am gewählten Tag den GANZEN Tag fehlt (für Lücke und Filter „unbesetzt“). */
-  const { imUrlaub } = useMemo(() => abwesendAm(urlaube, date), [urlaube, date]);
+  const { imUrlaub, teilweiseWeg } = useMemo(() => abwesendAm(urlaube, date), [urlaube, date]);
 
   /**
    * Wer hat an diesem Tag ueberhaupt keinen Einsatz — auf KEINER Baustelle?
@@ -456,6 +461,7 @@ export default function AssignmentsView() {
               betriebsurlaube={betriebsurlaube}
               termineDesTages={termineDesTages}
               onNachsehen={nachsehen}
+              onErsetzen={einblick ? undefined : setErsetzen}
               tagesListen={tagesListen}
               bereit={einsaetzeDa && listenDa}
               karten={{ titel: `Einsatz planen — ${fmtDay(date)}` }}
@@ -595,10 +601,18 @@ export default function AssignmentsView() {
                             key={a.id}
                             title={a.userName}
                             subtitle={
-                              a.comment?.trim() && a.comment.trim() !== aufgabe ? a.comment : undefined
+                              [
+                                imUrlaub.has(a.userId) ? `fehlt an diesem Tag (${imUrlaub.get(a.userId)})` : null,
+                                a.comment?.trim() && a.comment.trim() !== aufgabe ? a.comment : null,
+                              ].filter(Boolean).join(' · ') || undefined
                             }
                             zustand={stufeVon(a) !== 'Facharbeiter' ? <Marke>{stufeVon(a)}</Marke> : undefined}
                           >
+                            {!einblick && imUrlaub.has(a.userId) && (
+                              <Button variant="secondary" aria-label={`${a.userName} ersetzen`} onClick={() => setErsetzen(a)}>
+                                Ersetzen …
+                              </Button>
+                            )}
                             <LoeschenKnopf label={`Einsatz von ${a.userName} löschen`} onClick={() => setToDelete(a)} />
                           </ListRow>
                         ))}
@@ -642,6 +656,32 @@ export default function AssignmentsView() {
         </div>
       </div>
 
+      {ersetzen && (
+        <ErsatzFenster
+          key={ersetzen.id}
+          einsatz={ersetzen}
+          titel={projects.find((p) => p.projectNumber === ersetzen.projectNumber)?.customerName ?? ersetzen.projectNumber}
+          fehlt={{
+            name: ersetzen.userName || 'Mitarbeiter',
+            person: users.find((u) => u.uid === ersetzen.userId),
+            grund: imUrlaub.get(ersetzen.userId) ?? null,
+          }}
+          freie={nichtEingeteilt
+            .filter((u) => !betriebZuFuer(betriebsurlaube, u.uid, date))
+            .map((u) => ({ person: u, zusatz: teilweiseWeg.get(u.uid) }))}
+          // Der Tag kennt die ganze Woche: dieselbe Person, dieselbe Baustelle, noch immer weg.
+          weitere={wochenEinsaetze
+            .filter((x) => x.userId === ersetzen.userId && x.projectNumber === ersetzen.projectNumber
+              && x.date > ersetzen.date && abwesendAm(urlaube, x.date).imUrlaub.has(x.userId))
+            .sort((x, y) => x.date.localeCompare(y.date))
+            .map((x) => ({
+              einsatz: x,
+              frei: (uid) => !wochenEinsaetze.some((y) => y.date === x.date && y.userId === uid)
+                && !abwesendAm(urlaube, x.date).imUrlaub.has(uid) && !betriebZuFuer(betriebsurlaube, uid, x.date),
+            }))}
+          onClose={() => setErsetzen(null)}
+        />
+      )}
       <ConfirmDialog
         open={!!toDelete}
         title="Einsatz löschen?"

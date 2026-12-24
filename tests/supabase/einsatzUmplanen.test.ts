@@ -117,6 +117,29 @@ describe('abgewiesen, mit Grund — und nichts geändert', () => {
     expect((await zeile(id))?.date).toBe('2027-12-06');
   });
 
+  it('D4-C1: bleibt der Tag, übernimmt am Feiertag jemand anderer — wer selbst fehlt, nicht', async () => {
+    const id = await einsatz(monteur.uid, 'Max Monteur', '2027-12-08');
+    const { error } = await umplanen(planer, id, '2027-12-08', kollegin.uid);
+    expect(error).toBeNull();
+    expect(await zeile(id)).toMatchObject({ user_id: kollegin.uid, date: '2027-12-08', comment: 'Bad', zeit_von: '07:00:00' });
+    await admin.from('vacations').insert({
+      company_id: BETRIEB, user_id: monteur.uid, user_name: 'Max Monteur', von: '2027-12-08', bis: '2027-12-08', tage: 1, status: 'Genehmigt',
+    });
+    expect((await umplanen(planer, id, '2027-12-08', monteur.uid)).error?.message).toMatch(/abwesend \(Urlaub\)/);
+    // Bleibt gleich: am Feiertag dazukopieren weist sie weiter ab.
+    expect((await umplanen(planer, id, '2027-12-08', chefin.uid, true)).error?.message).toMatch(/ist Feiertag/);
+  });
+
+  it('D4-C1: im Betriebsurlaub springt nur ein, wer davon ausgenommen ist', async () => {
+    const id = await einsatz(monteur.uid, 'Max Monteur', '2027-12-10');
+    await admin.from('betriebsurlaube').insert({
+      company_id: BETRIEB, von: '2027-12-10', bis: '2027-12-10', bezeichnung: 'Inventur', ausgenommen: [kollegin.uid],
+    });
+    expect((await umplanen(planer, id, '2027-12-10', chefin.uid)).error?.message).toMatch(/Betriebsurlaub \(Inventur\)/);
+    expect((await umplanen(planer, id, '2027-12-10', kollegin.uid)).error).toBeNull();
+    expect((await zeile(id))?.user_id).toBe(kollegin.uid);
+  });
+
   it('ganztags abwesend', async () => {
     await admin.from('vacations').insert({
       company_id: BETRIEB, user_id: kollegin.uid, user_name: 'Erna Kollegin', von: '2027-12-09', bis: '2027-12-09', tage: 1, status: 'Genehmigt',
