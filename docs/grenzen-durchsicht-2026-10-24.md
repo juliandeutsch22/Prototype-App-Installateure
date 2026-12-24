@@ -1204,6 +1204,14 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
   Bestand schon vorher. Grund: Entscheidung steht an — die volle Tastatur kostete einen Tipp mehr bei
   jeder Zahlung; Paket 15 baut den Dialog und löst es dort.
 
+### Neu mit der Prüfung vom 24.12.2026 und Paket 13
+
+- **Wird ein Austritt aufgehoben, bucht Senklot einen Betriebsurlaub in einem abgeschlossenen Monat
+  nicht nach.** Grund: fachlich — ein abgeschlossener Monat ändert sich nur über einen Korrekturantrag.
+- **Bestehende Anträge mit falschem Namen oder falschen Tagen werden nicht berichtigt.** Grund: Altdaten.
+- **Ziehen zum Aktualisieren gibt es nicht in Fenstern mit Eingabefeld und nicht in Blättern am
+  Handy.** Grund: Datenverlust; am Handy schließt derselbe Zug das Blatt.
+
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser
