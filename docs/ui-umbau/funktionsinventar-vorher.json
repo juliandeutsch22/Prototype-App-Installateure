@@ -3321,7 +3321,7 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Art",
   "ziel": "SelectField"
@@ -3333,7 +3333,7 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Auf Rechnung",
   "ziel": "SelectField"
@@ -3351,7 +3351,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Betrag",
   "ziel": "InputField"
@@ -3375,25 +3375,25 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "beschriftung",
   "text": "Bis",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Datum",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Davon Mahnspesen und Zinsen (€)",
   "ziel": "ZahlFeld"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Den Rest von {…} als Skonto ausgleichen",
   "ziel": "Schalter"
@@ -3411,7 +3411,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "beschriftung",
   "text": "Grund (erscheint in der Liste)",
   "ziel": "InputField"
@@ -3423,7 +3423,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "beschriftung",
   "text": "Grund des Stornos (erscheint in der Liste)",
   "ziel": "InputField"
@@ -3435,7 +3435,7 @@
   "ziel": "ZahlWertFeld"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Hinweis",
   "ziel": "InputField"
@@ -3465,7 +3465,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "beschriftung",
   "text": "Neue Frist",
   "ziel": "InputField"
@@ -3507,7 +3507,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Richtung",
   "ziel": "SelectField"
@@ -3561,13 +3561,13 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "beschriftung",
   "text": "Von",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Zahlung vom {…} löschen",
   "ziel": "LoeschenKnopf"
@@ -3579,7 +3579,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "beschriftung",
   "text": "Zurückgezahlt (€)|Betrag (€)",
   "ziel": "ZahlFeld"
@@ -3590,12 +3590,12 @@
   "text": "{…} ({…})"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "blatt",
   "text": "Buchhaltungs-Export"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "blatt",
   "text": "Mahnlauf ({…})"
  },
@@ -3665,48 +3665,48 @@
   "text": "Stornorechnung als E-Rechnung …"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "hinweis",
   "text": "{…} — {…}|Mahnen",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornieren nicht möglich|Rechnung stornieren?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornieren und neu ausstellen?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Storno aufheben?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/StornoFenster.tsx",
   "art": "hinweis",
   "text": "Stornorechnung ausstellen?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "hinweis",
   "text": "Zahlungen — {…}|Zahlungen",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Als CSV herunterladen"
  },
@@ -3746,7 +3746,7 @@
   "text": "Bis {…} neu zusammenstellen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Buchungsstapel für BMD"
  },
@@ -3756,12 +3756,12 @@
   "text": "Erneut laden"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Guthaben umbuchen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/ZahlungFenster.tsx",
   "art": "knopf",
   "text": "Ja, löschen"
  },
@@ -3771,7 +3771,7 @@
   "text": "Jetzt prüfen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "knopf",
   "text": "Mahnen"
  },
@@ -3831,12 +3831,12 @@
   "text": "Verwerfen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Zahlungen und Skonto für BMD"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/BuchhaltungsExport.tsx",
   "art": "knopf",
   "text": "Zeitraum zusammenstellen"
  },
@@ -3918,7 +3918,7 @@
   "ziel": "/settings/firma"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/Mahnen.tsx",
   "art": "verweis",
   "text": "in der Kundenakte festlegen",
   "ziel": "/customers/{…}"

@@ -58,6 +58,12 @@ describe('Funktionsinventar V10', () => {
   2.338 Bedienstellen). Sinkt eine Zahl, braucht es einen Eintrag mit Grund in
   `docs/ui-umbau/v10-entfernt.json` — mit `"seit": "2026-11-29"`, dem Tag
   dieser Vorher-Datei: die Einträge der V10 davor gelten nur für die Prüfung oben.
+
+  VERSCHOBEN IST NICHT ENTFERNT (Paket 7, L-12). Zieht ein Fenster wörtlich in
+  eine eigene Datei, sinkt hier die Zahl der alten Datei, obwohl nichts fehlt.
+  Ein Eintrag in `v10-entfernt.json` wäre falsch, und in der neuen Datei zählte
+  danach niemand mehr mit. Deshalb steht in der Vorher-Datei bei genau den
+  gewanderten Einträgen die neue Datei — geändert ist nur das Feld `datei`.
 */
 type EntferntSeit = Entfernt & { seit?: string };
 const VORHER_ROH: Eintrag[] = JSON.parse(readFileSync('docs/ui-umbau/funktionsinventar-vorher.json', 'utf8'));
