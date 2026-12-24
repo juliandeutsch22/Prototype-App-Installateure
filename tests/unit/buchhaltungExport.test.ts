@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildInvoiceCsv, exportVorwahl, exportZeitraum, findeLuecken, invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
+import { buildInvoiceCsv, findeLuecken, invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
+import { exportVorwahl, exportZeitraum } from '@/features/invoices/exportZeitraum';
 import type { Customer, Invoice } from '@/types';
 
 /**

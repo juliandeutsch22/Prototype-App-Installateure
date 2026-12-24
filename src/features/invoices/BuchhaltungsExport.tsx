@@ -17,8 +17,11 @@ import { useToast } from '@/components/Toast';
 import { euro } from '@/lib/betrag';
 import { todayStr } from '@/lib/time';
 import { isTopLevel } from '@/lib/permissions';
-import { bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, type Abgezogene } from './bmdExport';
-import { buildInvoiceCsv, exportZeitraum, invoiceCsvFilename, type ExportWahl } from './buchhaltungExport';
+import type { Abgezogene } from './bmdExport';
+import { exportZeitraum, type ExportWahl } from './exportZeitraum';
+
+/** Die Funktionen, die aus dem Zeitraum die Dateien machen — nachgeladen, siehe `exportDateien.ts`. */
+export type ExportBau = typeof import('./exportDateien');
 
 const ZEITRAEUME: readonly { wert: ExportWahl; text: string }[] = [
   { wert: 'vormonat', text: 'Vormonat' },
@@ -59,6 +62,7 @@ export default function BuchhaltungsExport({
   setExportLaeuft,
   exportFehler,
   setExportFehler,
+  exportBau,
   exportZeilen,
   setExportZeilen,
   exportZahlungen,
@@ -81,6 +85,7 @@ export default function BuchhaltungsExport({
   setExportLaeuft: (laeuft: boolean) => void;
   exportFehler: string | null;
   setExportFehler: (fehler: null) => void;
+  exportBau: ExportBau | null;
   exportZeilen: WithId<Invoice>[] | null;
   setExportZeilen: (zeilen: null) => void;
   exportZahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
@@ -169,7 +174,10 @@ export default function BuchhaltungsExport({
         )}
       </div>
       {exportFehler && <div className="mt-3"><ErrorState message={exportFehler} /></div>}
-      {exportZeilen !== null && (() => {
+      {exportZeilen !== null && exportBau && (() => {
+        const {
+          bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, buildInvoiceCsv, invoiceCsvFilename,
+        } = exportBau;
         const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher);
         return (
           <>

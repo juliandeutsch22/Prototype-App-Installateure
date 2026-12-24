@@ -99,7 +99,7 @@ import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler, anzahlungVorschau } from './an
 import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
-import { exportVorwahl, exportZeitraum } from './buchhaltungExport';
+import { exportVorwahl, exportZeitraum } from './exportZeitraum';
 import { todayStr, localDateStr, fmtDauer, tageWort } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
@@ -111,7 +111,7 @@ import IconButton from '@/components/IconButton';
 import WachsendesTextfeld from '@/components/WachsendesTextfeld';
 import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
-import BuchhaltungsExport from './BuchhaltungsExport';
+import BuchhaltungsExport, { type ExportBau } from './BuchhaltungsExport';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
 import StornoFenster from './StornoFenster';
 import ZahlungFenster from './ZahlungFenster';
@@ -360,6 +360,7 @@ export default function InvoicesView() {
     Liste nach Datum — ein Export für einen älteren Monat lieferte damit eine
     leere Datei, die wie ein Erfolg aussah.
   */
+  const [exportBau, setExportBau] = useState<ExportBau | null>(null);
   const [exportZeilen, setExportZeilen] = useState<WithId<Invoice>[] | null>(null);
   /** Die Nummern des Jahres vor dem Zeitraum — für die Lückenprüfung an seiner Grenze (G8). */
   const [exportVorher, setExportVorher] = useState<string[]>([]);
@@ -3283,7 +3284,8 @@ export default function InvoicesView() {
         ÜBER ALLE ZEITRÄUME, nicht nur über den gewählten: die Anzahlung liegt
         typischerweise Monate vor der Schlussrechnung.
       */
-      const [zeilen, fehlAbzug, vorher] = await Promise.all([
+      const [bau, zeilen, fehlAbzug, vorher] = await Promise.all([
+        import('./exportDateien'),
         listInvoicesInRange(user.companyId, exportVon, exportBis),
         schlussrechnungenOhneAbzug(),
         rechnungsnummernVorZeitraum(user.companyId, exportVon),
@@ -3301,6 +3303,13 @@ export default function InvoicesView() {
       setKunden((alt) => [...new Map([...alt, ...kundenDerZeilen].map((k) => [k.id, k])).values()]);
       setExportVorArten(vorArten);
       setExportVorher(vorher);
+      /*
+        Kommt der Baustein nicht an, meldet Vite das über ein eigenes Ereignis und
+        liefert `undefined` (`lib/nachladen.ts`). Dann gilt der Export als nicht
+        geladen — sonst stünde da nichts: weder Dateien noch ein Fehler.
+      */
+      if (!bau) throw new Error('Baustein des Exports fehlt');
+      setExportBau(bau);
       setExportZeilen(zeilen);
       setOhneAbzug(fehlAbzug);
       /*
@@ -5679,6 +5688,7 @@ export default function InvoicesView() {
           setExportLaeuft={setExportLaeuft}
           exportFehler={exportFehler}
           setExportFehler={setExportFehler}
+          exportBau={exportBau}
           exportZeilen={exportZeilen}
           setExportZeilen={setExportZeilen}
           exportZahlungen={exportZahlungen}

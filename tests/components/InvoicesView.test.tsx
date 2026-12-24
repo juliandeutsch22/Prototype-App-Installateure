@@ -1,6 +1,6 @@
 import { RechnungsAntwortUnklar } from '@/lib/rechnungsAntwort';
 import { handlung } from './handlung';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { euro } from '@/lib/betrag';
 import userEvent from '@testing-library/user-event';
@@ -2680,6 +2680,9 @@ const zusammenstellen = async () => {
   await userEvent.click(await waitFor(() => handlung({ name: 'Dieser Monat' })));
   await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
 };
+
+// Der Baustein der Dateien kommt sonst beim ersten Zusammenstellen dazu — unter Last länger, als die Prüfung wartet.
+beforeAll(() => import('@/features/invoices/exportDateien'));
 
 describe('Der Buchhaltungs-Export', () => {
   const journal = (nr: string, datum: string): Invoice & { id: string } =>
@@ -7248,5 +7251,21 @@ describe('Buchhaltungs-Export: Zeitraum und Dateien (Paket 15, D3-C5/D3-P5)', ()
     expect([...summen.querySelectorAll('div')].map((d) => d.textContent)).toEqual(['Rechnungen0', `Netto${euro(0)}`, `Brutto${euro(0)}`]);
     const zeile = handlung({ name: 'Rechnungsausgangsbuch laden' }).closest('li')!;
     expect(zeile).toHaveTextContent(invoiceCsvFilename('2026-09-01', '2026-09-30'));
+  });
+
+  // Der Baustein der Dateien kommt erst mit dem Zeitraum (`exportDateien.ts`).
+  it('kommt der Baustein der Dateien nicht an, steht die Meldung da — und keine leere Zusammenstellung', async () => {
+    imZeitraum = [];
+    vi.doMock('@/features/invoices/exportDateien', () => { throw new Error('Failed to fetch dynamically imported module'); });
+    try {
+      zeige();
+      await zusammenstellen();
+      expect(await screen.findByText(/Der Zeitraum konnte nicht geladen werden/)).toBeInTheDocument();
+      expect(screen.queryByLabelText('Summen des Zeitraums')).toBeNull();
+    } finally {
+      vi.doUnmock('@/features/invoices/exportDateien');
+    }
+    await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+    expect(await screen.findByLabelText('Summen des Zeitraums')).toBeInTheDocument();
   });
 });
