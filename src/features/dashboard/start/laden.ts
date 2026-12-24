@@ -65,6 +65,7 @@ import { baustellenTitel } from '@/lib/baustellenTitel';
 import { besetzung, betriebZuFuer, ganztagsWeg } from '@/features/assignments/besetzung';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
 import { einsatzZeit } from '@/features/assignments/einsatzZeit';
+import { nachBeginn } from '@/features/assignments/aktuellerEinsatz';
 import { montagDer, wocheAb } from '@/features/assignments/wochenplan';
 import { offeneNachtraege, NACHTRAG_TAGE, type OffenerNachtrag } from '@/features/worksheets/zeitNachtrag';
 import { auffaelligBis, unverrechneteStundenZeilen } from '@/features/worksheets/unverrechnet';
@@ -126,7 +127,8 @@ export interface EinsatzZeile {
   asHelper: boolean;
   comment?: string;
   zeit?: string | null;
-  /** Wann er endet — woran die Startseite den laufenden erkennt. */
+  /** Beginn und Ende — woran die Startseite Reihenfolge und den laufenden erkennt. */
+  von?: string | null;
   bis?: string | null;
   material?: RuestPosition[];
   geladen?: NonNullable<EinsatzMaterial['geladen']>;
@@ -429,13 +431,14 @@ export async function persoenlich(
             asHelper: !!a.asHelper,
             comment: a.comment,
             zeit: einsatzZeit(a),
+            von: a.zeitVon?.slice(0, 5),
             bis: a.zeitBis?.slice(0, 5),
             material: liste?.positionen,
             geladen: liste?.geladen ?? {},
           };
         })
         // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
-        .sort((a, b) => (a.zeit ?? '99').localeCompare(b.zeit ?? '99'));
+        .sort(nachBeginn);
     } else {
       out.heuteEigene = [];
     }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PlanPerson } from '@/features/dashboard/start/regeln';
 import { lage, marken, reihen, skala } from '@/features/dashboard/start/stundenskala';
-import { aktuellerEinsatz } from '@/features/assignments/aktuellerEinsatz';
+import { aktuellerEinsatz, nachBeginn } from '@/features/assignments/aktuellerEinsatz';
 
 const e = (id: string, von: string | null, bis: string | null): PlanPerson['einsaetze'][number] => ({ id, projectNumber: `B-${id}`, customerName: id, von, bis });
 const person = (...einsaetze: PlanPerson['einsaetze']): PlanPerson => ({ uid: 'u', name: 'Max', einsaetze });
@@ -44,5 +44,15 @@ describe('welcher Einsatz jetzt gilt', () => {
   it('ohne Ende gilt er bis zum Abend; ohne Einsatz die erste Stelle', () => {
     expect(aktuellerEinsatz([{ bis: '10:00' }, { bis: null }, { bis: '17:00' }], '20:00')).toBe(1);
     expect(aktuellerEinsatz([], '08:00')).toBe(0);
+  });
+  it('„ab 07:00“ gilt, bis der nächste beginnt — nicht den ganzen Tag', () => {
+    const offen = [{ von: '07:00' }, { von: '10:00', bis: '12:00' }, { von: '14:00' }];
+    expect(aktuellerEinsatz(offen, '09:59')).toBe(0);
+    expect(aktuellerEinsatz(offen, '10:00')).toBe(1);
+    expect(aktuellerEinsatz(offen, '19:00')).toBe(2);
+  });
+  it('gereiht nach Beginn: „ab 07:00“ vor „08:00–12:00“, „bis“ zuerst, ohne Uhrzeit zuletzt', () => {
+    const tag2 = [{ n: 'ganztags' }, { n: '16', von: '16:00', bis: '18:00' }, { n: 'ab 7', von: '07:00' }, { n: '8', von: '08:00', bis: '12:00' }, { n: 'bis 9', bis: '09:00' }];
+    expect([...tag2].sort(nachBeginn).map((e) => e.n)).toEqual(['bis 9', 'ab 7', '8', '16', 'ganztags']);
   });
 });

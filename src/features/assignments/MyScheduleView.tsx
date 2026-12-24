@@ -16,7 +16,7 @@ import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
 import EinsatzKarte, { EinsatzKlappzeile, type EinsatzDaten } from './EinsatzKarte';
-import { aktuellerEinsatz, uhrzeit } from './aktuellerEinsatz';
+import { aktuellerEinsatz, nachBeginn, uhrzeit } from './aktuellerEinsatz';
 import PlaeneListe from '@/features/projects/PlaeneListe';
 import { planeVon, usePlaene } from '@/features/projects/usePlaene';
 import type { AppUser, Assignment, Project, Vacation, EinsatzMaterial, Termin } from '@/types';
@@ -58,6 +58,9 @@ interface EinsatzplanStand {
   ruestlisten: { fuer: string; liste: WithId<EinsatzMaterial>[] };
   personen: AppUser[];
 }
+
+/** Beginn und Ende eines Einsatzes, ohne Sekunden. */
+const spanne = (a: Assignment) => ({ von: a.zeitVon?.slice(0, 5), bis: a.zeitBis?.slice(0, 5) });
 
 /** Der Tag aus der Adresse (`?tag=2026-11-23`, etwa aus „Meine Baustellen“) — oder `null`. */
 function tagAusAdresse(tag: string | null): string | null {
@@ -343,10 +346,10 @@ export default function MyScheduleView() {
 
   const visible = useMemo(
     // Wie auf der Startseite nach Uhrzeit, ohne Uhrzeit zuletzt.
-    () => rows.filter((a) => a.date === selected).sort((a, b) => (einsatzZeit(a) ?? '99').localeCompare(einsatzZeit(b) ?? '99')),
+    () => rows.filter((a) => a.date === selected).sort((a, b) => nachBeginn(spanne(a), spanne(b))),
     [rows, selected],
   );
-  const vollerEinsatz = selected === todayStr() ? aktuellerEinsatz(visible.map((a) => ({ bis: a.zeitBis?.slice(0, 5) })), uhrzeit(new Date())) : 0;
+  const vollerEinsatz = selected === todayStr() ? aktuellerEinsatz(visible.map(spanne), uhrzeit(new Date())) : 0;
 
   /**
    * Die Rüstlisten des gewählten Tages.
