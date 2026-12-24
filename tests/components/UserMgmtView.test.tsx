@@ -149,6 +149,14 @@ describe('Die Zahl der Benutzer', () => {
     await act(async () => liste.liefern(leute));
     expect(await screen.findByRole('heading', { name: `Benutzer (${leute.length})` })).toBeInTheDocument();
   });
+
+  it('V11: die Rollen tragen den Achskreis, das Blatt darüber nur seinen Titel (Gegenprobe: vorher auch er)', async () => {
+    leute = [person({ uid: 'u2', name: 'Erna Beispiel' })];
+    zeige();
+    const kopf = await screen.findByRole('heading', { name: 'Benutzer (1)' });
+    expect(kopf.querySelector('.achskreis')).toBeNull();
+    expect(document.querySelector('.abschnitt .achskreis')).toHaveTextContent('1');
+  });
 });
 
 describe('Benutzerverwaltung — das Zeitkonto', () => {

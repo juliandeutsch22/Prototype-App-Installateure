@@ -1508,7 +1508,7 @@ describe('Sonderurlaub (Plan 10.3)', () => {
       belegschaft = [monteur, { ...monteur, uid: 'b1', id: 'b1', name: 'Frau Wagner', role: 'Buchhaltung' }];
     };
 
-    const karte = () => screen.getByRole('heading', { name: 'Sonderurlaub und Arztbesuche bestätigen' }).closest('section') as HTMLElement;
+    const karte = () => screen.getByRole('heading', { name: /^Sonderurlaub und Arztbesuche bestätigen/ }).closest('section') as HTMLElement;
 
     // Stufe 3: beim zweiten Besuch stehen die Anträge sofort da, frisch geholt wird im Hintergrund.
     it('beim zweiten Besuch stehen die Anträge sofort da', async () => {
@@ -1523,7 +1523,7 @@ describe('Sonderurlaub (Plan 10.3)', () => {
       const vorher = vi.mocked(listBestaetigteFreistellungenAb).mock.calls.length;
       vi.mocked(listBestaetigteFreistellungenAb).mockImplementationOnce(() => new Promise(() => undefined) as never);
       zeichne();
-      await screen.findByRole('heading', { name: 'Sonderurlaub und Arztbesuche bestätigen' });
+      await screen.findByRole('heading', { name: /^Sonderurlaub und Arztbesuche bestätigen/ });
       expect(within(karte()).getByRole('button', { name: 'Bestätigen' })).toBeInTheDocument();
       expect(within(karte()).queryByRole('status')).toBeNull();
       await waitFor(() => expect(vi.mocked(listBestaetigteFreistellungenAb).mock.calls.length).toBeGreaterThan(vorher));
@@ -2156,6 +2156,43 @@ describe('Urlaubsseite nach Paket 19', () => {
     await screen.findByRole('button', { name: 'Genehmigen' });
     expect(gefuellt()).toEqual(['Genehmigen']);
     expect(screen.getByRole('button', { name: 'Antrag einreichen' })).toBeInTheDocument();
+  });
+
+  /*
+    V11: EIN GEFÜLLTER KNOPF JE ANSICHT — der nächste Antrag. Gegenprobe:
+    vorher waren hier alle vier gefüllt (rot).
+  */
+  it('V11: warten mehrere, trägt nur der nächste den gefüllten Knopf — auch über Urlaub und Sonderurlaub hinweg', async () => {
+    chef();
+    offen();
+    offen({ id: 'w2', von: '2026-12-01', bis: '2026-12-02', tage: 2 });
+    freistellungen = [frei, { ...frei, id: 'f2', von: '2026-11-17', bis: '2026-11-17' }];
+    zeichne();
+    expect(await screen.findAllByRole('button', { name: 'Bestätigen' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Genehmigen' })).toHaveLength(2);
+    expect(gefuellt()).toEqual(['Genehmigen']);
+    expect(screen.getAllByRole('button', { name: 'Genehmigen' })[0].className).toMatch(/bg-brand/);
+  });
+
+  it('V11: warten nur Sonderurlaube, trägt dort der erste den gefüllten Knopf', async () => {
+    chef();
+    freistellungen = [frei, { ...frei, id: 'f2', von: '2026-11-17', bis: '2026-11-17' }];
+    zeichne();
+    expect(await screen.findAllByRole('button', { name: 'Bestätigen' })).toHaveLength(2);
+    await waitFor(() => expect(gefuellt()).toEqual(['Bestätigen']));
+  });
+
+  it('V11: die Zahl steht im Achskreis — bei Sonderurlaub und Genehmigtem wie bei den offenen Anträgen', async () => {
+    chef();
+    offen();
+    offen({ id: 'g1', status: 'Genehmigt', von: '2026-12-01', bis: '2026-12-02', tage: 2 });
+    freistellungen = [frei];
+    zeichne();
+    await screen.findByRole('button', { name: 'Bestätigen' });
+    for (const name of [/^Offene Anträge \(1\)$/, /^Sonderurlaub und Arztbesuche bestätigen \(1\)$/, /^Genehmigt, noch nicht vorbei \(1\)$/]) {
+      const kopf = await screen.findByRole('heading', { name });
+      expect(kopf.querySelector('.achskreis')).toHaveTextContent('1');
+    }
   });
 
   it('bleibt gleich: wartet nichts, ist „Antrag einreichen“ die gefüllte Hauptaktion', async () => {
