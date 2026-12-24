@@ -11,7 +11,9 @@ import {
   type ScheinVerrechnung,
   scheineNeu,
   scheineGesehen,
-  listSignedWorkSheetsInRange,
+  scheineOhneBuchung,
+  type OhneBuchungStand,
+  type ScheinOhneBuchung,
   listWorkSheetsInRange,
   searchWorkSheets,
   listWorkSheetsForProject,
@@ -29,18 +31,13 @@ import { unterschriftOhneBild } from './scheinVollstaendig';
 import Fotostreifen from './Fotostreifen';
 import NichtAngekommen from './NichtAngekommen';
 import Nachladen from '@/components/Nachladen';
-import { listEntriesInRange } from '@/lib/db/timeEntries';
 import { belegFirma } from '@/lib/db/aussteller';
-import {
-  scheineOhneBuchung,
-  minutenOhneBuchung,
-  nochNichtGeprueft,
-  OFFEN_AB_TAGEN,
-} from './fehlendeZeitbuchung';
+import { OFFEN_AB_TAGEN } from './fehlendeZeitbuchung';
 import { deuteSuche, suchHinweis } from './scheinSuche';
 import { isGF, canWriteWorkSheet, canEditTime, canInvoice } from '@/lib/permissions';
 import { fmtDauer, tageWort, todayStr } from '@/lib/time';
-import type { TimeEntry, WorkSheet } from '@/types';
+import { useModul } from '@/lib/useModule';
+import type { WorkSheet } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
 import Angaben, { Nummer } from '@/components/Angaben';
@@ -82,35 +79,23 @@ const STAND = SCHEIN_STAND;
 /**
  * Wie viele Handwerksscheine auf einmal geholt werden.
  *
- * Bewusst niedrig: ein unterschriebener Schein wiegt rund 70 KB, weil er die
- * beiden Unterschriftsbilder mitträgt. Die Zahl ist hier keine Frage der
- * Übersicht, sondern der Leitung.
+ * Die jüngsten fünfzig reichen für den Alltag; ältere holt „Weitere Scheine
+ * laden“ oder die Suche. Was über ALLE Scheine gelten muss — nicht verrechnet,
+ * Stunden ohne Buchung —, fragt die Datenbank.
  */
 const SCHEINE_JE_SEITE = 50;
 
-/** Eine Zeitbuchung, soweit die Prüfung „Stunden ohne Buchung“ sie braucht. */
-type Buchungszeile = Pick<TimeEntry, 'date' | 'status' | 'projectNumber' | 'userName'>;
 /** Was die Liste zuletzt geladen hat — für den zweiten Besuch (`useGemerkt`). */
 interface ScheinlisteStand {
   scheine: WithId<WorkSheet>[];
-  buchungen: Buchungszeile[];
-  buchungenStand: { fuer: string; ok: boolean };
+  /** Stunden ohne Buchung über alle Scheine (P-9), älteste zuerst — so weit geholt. */
+  ohneBuchung: OhneBuchungGeladen;
   /** Die unverrechneten Scheine über alle (P3), älteste zuerst — so weit geholt (L22). */
   unverrechnet: UnverrechnetGeladen;
 }
 
-/**
- * Wie viele Scheine die tiefe Prüfung höchstens holt.
- *
- * Dieselbe Rechnung wie oben, nur über einen längeren Zeitraum: rund 70 KB je
- * unterschriebenem Schein. Hundertfünfzig sind knapp elf Megabyte — viel für
- * eine Ansicht, vertretbar für einen bewussten Griff am Bürorechner. Wird die
- * Grenze erreicht, sagt die Karte es; sie schneidet nicht still ab.
- */
-const PRUEF_GRENZE = 150;
-
-/** Zeiträume, die sich prüfen lassen. */
-const PRUEF_ZEITRAEUME = [30, 90, 365];
+/** Wie viele Treffer die Suche auf dem Server höchstens holt; wird die Grenze erreicht, steht es da. */
+const SUCH_GRENZE = 150;
 
 /**
  * Wie viele Zeilen eine Gruppe zeigt, bevor „und N weitere“ kommt (Linie
@@ -200,8 +185,11 @@ function Gruppe<T>({ eintraege, zeile, weitere }: {
   );
 }
 
-/** Wie viele unverrechnete Scheine die Liste zuerst holt: so viele, wie die Gruppe zeigt (L22). */
-const UNVERRECHNET_ERSTE = GRUPPE_MAX;
+/** Wie viele unverrechnete Scheine und Scheine ohne Buchung zuerst geholt werden: so viele, wie die Gruppe zeigt (L22, P-9). */
+const ERSTE_SEITE = GRUPPE_MAX;
+
+/** Der Stand der Prüfung mit den geholten Scheinen; `geholt` zählt wie bei „Nicht verrechnet“ mit, was sich verschoben hat. */
+type OhneBuchungGeladen = OhneBuchungStand & { geholt: number };
 
 /** Die geholten unverrechneten Scheine, älteste zuerst, mit dem Stand über alle (L22). */
 interface UnverrechnetGeladen {
@@ -228,19 +216,30 @@ async function unverrechnetHolen(companyId: string, ab: number, anzahl: number) 
 }
 
 export default function WorkSheetsListView() {
-  const { user, company } = useAuth();
+  const { user, company, einblick } = useAuth();
+  const zeiterfassungAn = useModul('zeiterfassung');
   const toast = useToast();
   const navigate = useNavigate();
   const [suchparameter, setSuchparameter] = useSearchParams();
   const markiert = suchparameter.get('markiert');
+  /*
+    WER „STUNDEN OHNE BUCHUNG“ SIEHT: `canEditTime` — die Rolle, die fremde
+    Zeiteinträge sehen UND anlegen darf. Nur mit der Zeiterfassung (ohne sie
+    stünde jeder Schein als ungebucht da) und nicht im Einblick des Supports:
+    Zeitbuchungen sind ihm verschlossen, geprüft würde gegen nichts.
+  */
+  const darfZeitenSehen = !!user && canEditTime(user.role) && zeiterfassungAn && !einblick;
+  const filterWert = bekannt(SCHEIN_FILTER, suchparameter.get('filter'));
+  const adressFilter = filterWert === 'ohne-buchung' && !darfZeitenSehen ? null : filterWert;
+  /** P-9: nur „Stunden ohne Buchung“ — von der Startseite. Die Karte trägt dann die Seite allein. */
+  const nurOhneBuchung = adressFilter === 'ohne-buchung';
   /*
     „Nicht verrechnet“ aus der Adresse (Startseite, Nachtest 01.10.2026):
     unterschriebene Scheine auf keiner gültigen Rechnung — dieselbe Rechnung
     wie unter Rechnungen und auf der Startseite, über dieselben jüngsten
     Scheine. „…-alt“: nur die über vier Wochen.
   */
-  const adressFilter = bekannt(SCHEIN_FILTER, suchparameter.get('filter'));
-  const nurUnverrechnet = adressFilter === 'neu-eingegangen' ? null : adressFilter;
+  const nurUnverrechnet = adressFilter === 'nicht-verrechnet' || adressFilter === 'nicht-verrechnet-alt' ? adressFilter : null;
   /** V9: die seit dem letzten Ansehen unterschriebenen Scheine — von der Startseite. */
   const nurNeu = adressFilter === 'neu-eingegangen';
   /*
@@ -276,25 +275,21 @@ export default function WorkSheetsListView() {
   }
 
   /*
-    DER LETZTE STAND (Stufe 3, `lib/zwischenspeicher.ts`): Liste, Buchungen
-    des geprüften Zeitraums und Verrechnung stehen beim zweiten Besuch
+    DER LETZTE STAND (Stufe 3, `lib/zwischenspeicher.ts`): Liste, Stunden
+    ohne Buchung und Verrechnung stehen beim zweiten Besuch
     sofort da; frisch geholt wird im Hintergrund. Nur beim Aufbau — nach
     einer Aktion oder „Weitere laden“ lädt die Liste wie bisher sichtbar.
   */
   const { anfang, merken } = useGemerkt<ScheinlisteStand>(
-    user ? schluessel('scheinliste', user, mitVerrechnung, canEditTime(user.role)) : null,
+    user ? schluessel('scheinliste', user, mitVerrechnung, darfZeitenSehen) : null,
   );
   const [scheine, setScheine] = useState<WithId<WorkSheet>[]>(() => anfang?.scheine ?? []);
   /*
-    WIE WEIT DIE LISTE ZURÜCKREICHT — und hier wiegt jeder Datensatz schwer.
-
-    Ein unterschriebener Schein trägt zwei Unterschriftsbilder als PNG im
-    Dokument; nachgemessen sind das rund 70 KB je Schein. Hundert Scheine
-    waren damit knapp sieben Megabyte, bei jedem Öffnen dieser Ansicht. Fünfzig
-    decken bei einem Fünf-Mann-Betrieb gut einen Monat ab, und wer weiter
-    zurück muss, lädt nach — sichtbar, statt es nie zu erfahren.
+    WIE WEIT DIE LISTE ZURÜCKREICHT: fünfzig decken bei einem Fünf-Mann-Betrieb
+    gut einen Monat ab, und wer weiter zurück muss, lädt nach — sichtbar, statt
+    es nie zu erfahren.
   */
-  // „Nicht verrechnet“ kommt seit P3 aus einer eigenen Abfrage über alle Scheine — die Liste braucht dafür nicht mehr.
+  // „Nicht verrechnet“ (P3) und „Stunden ohne Buchung“ (P-9) kommen aus eigenen Abfragen über alle Scheine — die Liste braucht dafür nicht mehr.
   const grenzeAnfang = SCHEINE_JE_SEITE;
   const [grenze, setGrenze] = useState(grenzeAnfang);
   const [loading, setLoading] = useState(() => anfang?.scheine === undefined);
@@ -362,15 +357,16 @@ export default function WorkSheetsListView() {
   );
   /*
     NACH EINER ÄNDERUNG (Aktion, angekommener Schein, Ziehen zum
-    Aktualisieren) ist auch „nicht verrechnet“ neu zu fragen — eine Runde
-    weiter. Das erste Laden und „Weitere Scheine laden“ zählen nicht: die
-    Abfrage über alle hängt nicht an den jüngsten Scheinen. Vorher hing sie an
-    deren Kennungen und lief beim Öffnen zweimal (Durchsicht 15.11.2026).
+    Aktualisieren) sind auch „nicht verrechnet“ und „Stunden ohne Buchung“
+    neu zu fragen — eine Runde weiter. Das erste Laden und „Weitere Scheine
+    laden“ zählen nicht: die Abfragen über alle hängen nicht an den jüngsten
+    Scheinen. Vorher hingen sie an deren Kennungen und liefen beim Öffnen
+    zweimal (Durchsicht 15.11.2026).
   */
-  const [verrechnungRunde, setVerrechnungRunde] = useState(0);
+  const [fragRunde, setFragRunde] = useState(0);
   const neuLaden = useMemo(
     () => (stehenLassen = false) => {
-      setVerrechnungRunde((r) => r + 1);
+      setFragRunde((r) => r + 1);
       return laden(stehenLassen);
     },
     [laden],
@@ -431,143 +427,93 @@ export default function WorkSheetsListView() {
     unterschrieben beim Kunden — und wird nie gebucht, also nie verrechnet
     und nie aufgezeichnet.
 
-    GELADEN WIRD NUR FÜR DIE, DIE ES AUCH DÜRFEN. `canEditTime` ist genau
-    die Rolle, die fremde Zeiteinträge sehen UND anlegen darf; für alle
-    anderen bliebe die Abfrage an den Regeln hängen und produzierte nichts
-    als einen Fehler in einer Ansicht, die sie sonst benutzen können.
+    ÜBER ALLE SCHEINE, AUS DER DATENBANK (P-9, Durchsicht 23.11.2026). Bis
+    dahin prüfte der Browser die geladenen fünfzig gegen die Buchungen ihres
+    Zeitraums, auf Knopfdruck bis zu 150 — gerade der ALTE Schein, den
+    niemand mehr von selbst nachbucht, lag außerhalb. Jetzt kommen Zahl,
+    Minuten und die ältesten zwanzig in einer Antwort; „weitere anzeigen“
+    holt die nächsten. `null`: noch unbekannt; `'fehler'`: nicht gekommen —
+    dann steht das da, nicht „alle Stunden gebucht“.
   */
-  const [buchungen, setBuchungen] = useState<Buchungszeile[]>(() => anfang?.buchungen ?? []);
-  const darfZeitenSehen = user ? canEditTime(user.role) : false;
-  /*
-    FÜR WELCHEN ZEITRAUM DIE BUCHUNGEN GELADEN SIND — und ob überhaupt
-    (Analyse 10.10.2026). Vorher prüfte die Karte gegen die noch leere
-    Liste, solange sie lud: zuerst „49 Scheine ohne Buchung“ samt Namen der
-    Monteure, Sekunden später 31. Scheiterte die Abfrage, blieb der falsche
-    Vorwurf sogar stehen. Jetzt prüft sie erst mit den Buchungen genau
-    dieses Zeitraums.
-  */
-  const [buchungenStand, setBuchungenStand] = useState<{ fuer: string; ok: boolean } | null>(
-    () => anfang?.buchungenStand ?? null,
+  const [ohneBuchungDB, setOhneBuchungDB] = useState<OhneBuchungGeladen | 'fehler' | null>(
+    () => anfang?.ohneBuchung ?? null,
   );
-
-  /*
-    WIE WEIT DIE PRÜFUNG ZURÜCKREICHT — und warum das eine Wahl ist.
-
-    Zuerst über die Scheine, die die Liste ohnehin geladen hat: das kostet
-    keine zusätzliche Abfrage und deckt den Alltag ab. Gerade der ALTE Schein
-    ist aber der teure — was vier Monate zurückliegt, bucht niemand mehr von
-    selbst nach, und der lag ausserhalb der geladenen fünfzig.
-
-    Weiter zurück wird deshalb auf Anforderung geprüft, nicht bei jedem
-    Aufruf. Ein unterschriebener Schein trägt zwei Unterschriftsbilder als PNG
-    im Dokument, rund 70 KB je Stück; ein Jahr wären schnell zwanzig
-    Megabyte. Das ist als bewusster Griff des Büros vertretbar, als stiller
-    Nebeneffekt beim Öffnen eines Reiters nicht.
-  */
-  const [tiefePruefung, setTiefePruefung] = useState<number | null>(null);
-  const [tiefeScheine, setTiefeScheine] = useState<WithId<WorkSheet>[] | null>(null);
-  const [pruefungLaeuft, setPruefungLaeuft] = useState(false);
-
-  /** Die Scheine, über die geprüft wird: die tiefe Prüfung schlägt die Liste. */
-  const pruefBasis = tiefeScheine ?? scheine;
-
-  /* Der Zeitraum für die Buchungen folgt der Prüfbasis, nicht dem Kalender:
-     ein fester Monat holte entweder zu wenig oder viel zu viel. */
-  const zeitraum = useMemo(() => {
-    const tage = pruefBasis
-      .filter((s) => s.status === 'Unterschrieben')
-      .map((s) => s.datum)
-      .sort();
-    if (tage.length === 0) return null;
-    return { von: tage[0], bis: tage[tage.length - 1] };
-  }, [pruefBasis]);
-
-  const zeitraumSchluessel = zeitraum ? `${zeitraum.von}|${zeitraum.bis}` : '';
+  const ohneBuchungBisher = useRef(0);
+  ohneBuchungBisher.current = ohneBuchungDB && ohneBuchungDB !== 'fehler' ? ohneBuchungDB.geholt : 0;
+  const [ohneBuchungLaedt, setOhneBuchungLaedt] = useState(false);
+  // Am Betrieb, nicht am Benutzerobjekt: gefragt wird je Runde einmal.
+  const pruefBetrieb = darfZeitenSehen ? user.companyId : null;
   useEffect(() => {
-    if (!user || !darfZeitenSehen || !zeitraum) {
-      setBuchungen([]);
+    if (!pruefBetrieb) {
+      setOhneBuchungDB(null);
       return;
     }
-    let abgemeldet = false;
-    const fuer = `${zeitraum.von}|${zeitraum.bis}`;
-    listEntriesInRange(user.companyId, zeitraum.von, zeitraum.bis)
-      .then((rows) => {
-        if (!abgemeldet) {
-          setBuchungen(rows);
-          setBuchungenStand({ fuer, ok: true });
-          merken({ buchungen: rows, buchungenStand: { fuer, ok: true } });
-        }
+    let weg = false;
+    // Nach einer Änderung so weit, wie schon geholt war — die Karte schrumpft nicht unter dem Finger.
+    scheineOhneBuchung(todayStr(), 0, Math.max(ERSTE_SEITE, ohneBuchungBisher.current))
+      .then((antwort) => {
+        if (weg) return;
+        const neu = { ...antwort, geholt: antwort.seite.length };
+        setOhneBuchungDB(neu);
+        merken({ ohneBuchung: neu });
       })
-      /*
-        STILL SCHEITERN, ABER NUR HIER. Die Scheinliste ist das, wofür diese
-        Seite da ist; sie darf nicht wegen einer Zusatzauswertung mit einer
-        Fehlermeldung stehenbleiben. Bleibt die Abfrage aus, sagt die Karte
-        das, statt gegen eine leere Liste zu prüfen.
-      */
-      .catch(() => {
-        if (!abgemeldet) setBuchungenStand({ fuer, ok: false });
-      });
+      // Still: die Scheinliste ist, wofür die Seite da ist. Die Karte sagt, dass sie nicht prüfen konnte.
+      .catch(() => { if (!weg) setOhneBuchungDB('fehler'); });
     return () => {
-      abgemeldet = true;
+      weg = true;
     };
-  }, [user, darfZeitenSehen, zeitraum, merken]);
-
-  /** Weiter zurück prüfen — auf Anforderung, mit gewähltem Zeitraum. */
-  async function tieferPruefen(tage: number) {
-    if (!user) return;
-    setPruefungLaeuft(true);
+  }, [pruefBetrieb, fragRunde, merken]);
+  /** Die nächsten Scheine ohne Buchung — erst, wenn jemand sie sehen will. */
+  async function ohneBuchungWeiter() {
+    if (!ohneBuchungDB || ohneBuchungDB === 'fehler') return;
+    const bisher = ohneBuchungDB;
+    setOhneBuchungLaedt(true);
     try {
-      const bis = todayStr();
-      const von = new Date(Date.parse(`${bis}T00:00:00Z`) - tage * 86_400_000)
-        .toISOString()
-        .slice(0, 10);
-      setTiefeScheine(await listSignedWorkSheetsInRange(user.companyId, von, bis, PRUEF_GRENZE));
-      setTiefePruefung(tage);
-    } catch {
-      // Auch hier still: die Liste darunter bleibt benutzbar. Der Zustand
-      // bleibt auf dem alten Stand, statt fälschlich „nichts offen" zu sagen.
-      setTiefeScheine(null);
-      setTiefePruefung(null);
+      const neu = await scheineOhneBuchung(todayStr(), bisher.geholt, SCHEINE_JE_SEITE);
+      const schon = new Set(bisher.seite.map((x) => x.id));
+      setOhneBuchungDB({
+        ...neu,
+        seite: [...bisher.seite, ...neu.seite.filter((x) => !schon.has(x.id))],
+        geholt: bisher.geholt + neu.seite.length,
+      });
+    } catch (e) {
+      setError(grundAus(e, 'Die weiteren Scheine konnten nicht geladen werden.'));
     } finally {
-      setPruefungLaeuft(false);
+      setOhneBuchungLaedt(false);
     }
   }
 
-  /** Erst mit den Scheinen UND den Buchungen genau dieses Zeitraums ist ein Befund einer. */
-  const pruefungBereit = !loading && (!zeitraum || buchungenStand?.fuer === zeitraumSchluessel);
-  const pruefungFehler = pruefungBereit && !!zeitraum && buchungenStand?.ok === false;
   /*
     DIE LISTE WARTET BEIM ERSTEN ÖFFNEN AUF DIE PRÜFUNG darüber: kam deren
     Ergebnis später, schob es die ganze Liste nach unten (gemessen 0,5 —
-    fünfmal Googles Grenze). Nur beim ersten Mal: „Weiter zurück prüfen“
-    lässt die Liste stehen.
+    fünfmal Googles Grenze). Nur beim ersten Mal: „Weitere Scheine laden“
+    lässt die Karte stehen.
   */
   const [erstePruefungDa, setErstePruefungDa] = useState(false);
+  const pruefungBereit = ohneBuchungDB !== null && (!loading || erstePruefungDa);
   useEffect(() => {
     if (pruefungBereit) setErstePruefungDa(true);
   }, [pruefungBereit]);
   const listeZeigen = !darfZeitenSehen || pruefungBereit || erstePruefungDa;
 
-  const ohneBuchung = useMemo(
-    () => (darfZeitenSehen ? scheineOhneBuchung(pruefBasis, buchungen, todayStr()) : []),
-    [darfZeitenSehen, pruefBasis, buchungen],
-  );
+  const pruefungFehler = ohneBuchungDB === 'fehler';
+  const ohneBuchung = ohneBuchungDB && ohneBuchungDB !== 'fehler' ? ohneBuchungDB : null;
+  const ohneBuchungAnzahl = ohneBuchung?.anzahl ?? 0;
+  const ohneBuchungRest = ohneBuchung ? Math.max(0, ohneBuchung.anzahl - ohneBuchung.geholt) : 0;
   /*
     DER PLATZ DER PRÜFUNG WIRD EINMAL ENTSCHIEDEN, mit ihrem ersten Ergebnis:
-    fände „1 Jahr“ etwas, spränge die Karte sonst unter dem Finger nach oben.
+    fände die nächste Frage etwas, spränge die Karte sonst unter dem Finger
+    nach oben.
   */
   const [pruefungsplatz, setPruefungsplatz] = useState<'oben' | 'unten' | null>(null);
-  const platzJetzt = !pruefungBereit || pruefungFehler || ohneBuchung.length > 0 ? 'oben' : 'unten';
+  const platzJetzt = !pruefungBereit || pruefungFehler || ohneBuchungAnzahl > 0 ? 'oben' : 'unten';
   useEffect(() => {
     if (pruefungBereit) setPruefungsplatz((alt) => alt ?? platzJetzt);
   }, [pruefungBereit, platzJetzt]);
   const ohneBuchungOben = (pruefungsplatz ?? platzJetzt) === 'oben';
 
   /** Unterschriebene Scheine der letzten Tage — noch nicht geprüft (H2). */
-  const zuJung = useMemo(
-    () => (darfZeitenSehen ? nochNichtGeprueft(pruefBasis, todayStr()) : 0),
-    [darfZeitenSehen, pruefBasis],
-  );
+  const zuJung = ohneBuchung?.zuJung ?? 0;
 
   const verworfene = useMemo(
     () => scheine.filter((s) => s.status === 'Verworfen').length,
@@ -612,10 +558,10 @@ export default function WorkSheetsListView() {
     try {
       const gefunden =
         absicht.art === 'baustelle'
-          ? await listWorkSheetsForProject(user.companyId, absicht.nummer, PRUEF_GRENZE)
+          ? await listWorkSheetsForProject(user.companyId, absicht.nummer, SUCH_GRENZE)
           : absicht.art === 'zeitraum'
-            ? await listWorkSheetsInRange(user.companyId, absicht.von, absicht.bis, PRUEF_GRENZE)
-            : await searchWorkSheets(user.companyId, absicht.text, PRUEF_GRENZE);
+            ? await listWorkSheetsInRange(user.companyId, absicht.von, absicht.bis, SUCH_GRENZE)
+            : await searchWorkSheets(user.companyId, absicht.text, SUCH_GRENZE);
       let offen: Set<string> | null = null;
       if (nurUnverrechnet) {
         const unterschrieben = gefunden.filter((s) => s.status === 'Unterschrieben');
@@ -659,7 +605,7 @@ export default function WorkSheetsListView() {
     derselben Liste.
 
     Gefragt wird beim Öffnen einmal und nach jeder Änderung wieder
-    (`verrechnungRunde`: Storno, angekommener Schein, Ziehen zum
+    (`fragRunde`: Storno, angekommener Schein, Ziehen zum
     Aktualisieren) — so weit, wie schon geholt war. `null`: noch unbekannt;
     `'fehler'`: nicht gekommen — dann steht das da, nicht „keiner
     unverrechnet“.
@@ -678,7 +624,7 @@ export default function WorkSheetsListView() {
     let weg = false;
     Promise.all([
       scheineUnverrechnetStand(auffaelligBis(todayStr())),
-      unverrechnetHolen(user.companyId, 0, Math.max(UNVERRECHNET_ERSTE, geholtBisher.current)),
+      unverrechnetHolen(user.companyId, 0, Math.max(ERSTE_SEITE, geholtBisher.current)),
     ])
       .then(([stand, seite]) => {
         if (weg) return;
@@ -690,7 +636,7 @@ export default function WorkSheetsListView() {
     return () => {
       weg = true;
     };
-  }, [user, mitVerrechnung, verrechnungRunde, merken]);
+  }, [user, mitVerrechnung, fragRunde, merken]);
   /** Die nächsten unverrechneten Scheine — erst, wenn jemand sie sehen will. */
   async function unverrechnetWeiter() {
     if (!user || !unverrechnetDB || unverrechnetDB === 'fehler') return;
@@ -825,7 +771,7 @@ export default function WorkSheetsListView() {
     er unterschrieben ist. Solange gesucht wird, stehen die Segmente deshalb
     nicht da — sie würden eine Eingrenzung versprechen, die nicht gilt.
   */
-  const offeneAnsicht = ansicht === 'offen' && !suche.trim() && !nurUnverrechnet && !nurNeu;
+  const offeneAnsicht = ansicht === 'offen' && !suche.trim() && !adressFilter;
   const entwuerfe = useMemo(() => scheine.filter((s) => s.status === 'Entwurf'), [scheine]);
   const verworfenListe = useMemo(() => scheine.filter((s) => s.status === 'Verworfen'), [scheine]);
 
@@ -839,8 +785,8 @@ export default function WorkSheetsListView() {
   */
   const [nachgeschlagen, setNachgeschlagen] = useState<WithId<WorkSheet> | null>(null);
   const geladenHat = useMemo(
-    () => !!offen && [...scheine, ...(tiefeScheine ?? []), ...(treffer ?? [])].some((s) => s.id === offen),
-    [offen, scheine, tiefeScheine, treffer],
+    () => !!offen && [...scheine, ...(treffer ?? [])].some((s) => s.id === offen),
+    [offen, scheine, treffer],
   );
   useEffect(() => {
     if (!offen || loading || geladenHat || nachgeschlagen?.id === offen) return;
@@ -856,15 +802,15 @@ export default function WorkSheetsListView() {
     };
   }, [offen, loading, geladenHat, nachgeschlagen]);
 
-  /** Der Schein im Seitenfenster: aus der Liste, der tiefen Prüfung, der Suche oder nachgeschlagen. */
+  /** Der Schein im Seitenfenster: aus der Liste, der Suche oder nachgeschlagen. */
   const offenerSchein = useMemo(
     () =>
       offen
-        ? [...scheine, ...(tiefeScheine ?? []), ...(treffer ?? []), ...(nachgeschlagen ? [nachgeschlagen] : [])].find(
+        ? [...scheine, ...(treffer ?? []), ...(nachgeschlagen ? [nachgeschlagen] : [])].find(
             (s) => s.id === offen,
           ) ?? null
         : null,
-    [offen, scheine, tiefeScheine, treffer, nachgeschlagen],
+    [offen, scheine, treffer, nachgeschlagen],
   );
 
   async function pdfAusgeben(liste: WithId<WorkSheet>) {
@@ -1010,17 +956,15 @@ export default function WorkSheetsListView() {
     zu prüfen (die Prüfung „Stunden ohne Buchung“ geht über Scheine); Leiste
     und Prüfkarte kommen mit dem ersten Schein.
   */
-  const ersterSchein = !loading && !error && scheine.length === 0 && !suchend && !nurUnverrechnet && !nurNeu;
+  const ersterSchein = !loading && !error && scheine.length === 0 && !suchend && !adressFilter;
 
   /*
     NUR FÜRS BÜRO — `canEditTime` ist die Rolle, die fremde Zeiteinträge
     lesen UND anlegen darf. Für alle anderen wäre die Karte eine Liste
     ohne Handhabe.
 
-    SIE STEHT AUCH DA, WENN NICHTS OFFEN IST: sie trägt eine HANDLUNG,
-    weiter zurück prüfen. Verschwände sie bei null Befunden, gäbe es keinen
-    Weg mehr zu der Prüfung, die den alten — und damit teuren — Schein
-    überhaupt erst findet.
+    SIE STEHT AUCH DA, WENN NICHTS OFFEN IST: sonst wüsste niemand, ob
+    geprüft wurde oder ob die Prüfung ausgefallen ist.
 
     MIT BEFUND STEHT SIE ÜBER DER SCHEINLISTE, weil sie eine Frist hat: eine
     Stunde, die niemand bucht, wird nie verrechnet und fehlt zugleich in der
@@ -1031,7 +975,7 @@ export default function WorkSheetsListView() {
   const ohneBuchungKarte = darfZeitenSehen && !ersterSchein ? (
     <Card
       title="Stunden ohne Buchung"
-      anzahl={pruefungBereit && !pruefungFehler ? ohneBuchung.length : null}
+      anzahl={pruefungBereit && ohneBuchung ? ohneBuchung.anzahl : null}
       hint={
         <>
           <strong>Was hier steht.</strong> Unterschriebene Handwerksscheine, auf denen Zeit
@@ -1070,21 +1014,6 @@ export default function WorkSheetsListView() {
           hat; Groß- und Kleinschreibung spielen keine Rolle, eine Abkürzung („F. Huber“)
           findet die Buchung aber nicht. Deshalb steht hier „keine Buchung gefunden“ und
           nicht „nicht gebucht“.
-          <br />
-          <br />
-          <strong>Woher die Daten stammen.</strong> Zunächst aus den unten geladenen
-          Scheinen und den Zeiteinträgen desselben Zeitraums — das kostet keine zusätzliche
-          Abfrage. Mit „Weiter zurück prüfen“ wird stattdessen gezielt über alle
-          unterschriebenen Scheine des gewählten Zeitraums geprüft; darüber steht jedes Mal,
-          worauf sich das Ergebnis stützt.
-          <br />
-          <br />
-          <strong>Warum das nicht automatisch passiert.</strong> Ein unterschriebener Schein
-          trägt zwei Unterschriftsbilder im Dokument, rund 70 KB je Stück — ein Jahr wären
-          schnell zwanzig Megabyte. Als bewusster Griff am Bürorechner ist das in Ordnung,
-          als stiller Nebeneffekt beim Öffnen eines Reiters nicht. Aus demselben Grund holt
-          die Prüfung höchstens {PRUEF_GRENZE} Scheine; wird die Grenze erreicht, steht es
-          da, statt still zu wirken.
         </>
       }
       buendig
@@ -1096,100 +1025,52 @@ export default function WorkSheetsListView() {
       ) : pruefungFehler ? (
         <div className="px-4 pb-3 pt-3">
           <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>
-            Geprüft wird deshalb nicht — sonst stünde jeder Schein als „ohne Buchung“ da. Bitte die
-            Seite neu laden.
+            Das heißt nicht, dass alle Stunden gebucht sind. Bitte die Seite neu laden.
           </p>}>
-            <p><strong>Die Zeitbuchungen dieses Zeitraums konnten nicht geladen werden.</strong></p>
+            <p><strong>Die Stunden ohne Buchung konnten nicht geprüft werden.</strong></p>
           </Hinweiszeile>
         </div>
       ) : (<>
       {/*
         KNAPP, WENN NICHTS OFFEN IST (Auftrag 04.11.2026: „das Fenster
-        erscheint so unnötig groß“). Bis dahin standen untereinander die
-        Prüfbasis, „Weiter zurück prüfen“ mit seinen Knöpfen und ein
-        Leerzustand mit eigenem Block — rund 300 px für die Auskunft „nichts
-        offen“. Jetzt: das Ergebnis in einer Zeile, darunter worauf es sich
-        stützt, und „Weiter zurück prüfen“ daneben (am Handy darunter).
-        Die Karte bleibt — sie trägt die Handlung, weiter zurück zu prüfen.
+        erscheint so unnötig groß“): das Ergebnis in einer Zeile, darunter
+        worauf es sich stützt.
       */}
       <div className="ohne-buchung-kopf">
-        <div className="min-w-0">
-          {ohneBuchung.length === 0 ? (
-            /* Eine Zeile, wenn nichts offen ist (D5, E86) — was genau geprüft wird, sagt die Hilfe. */
-            <p className="text-fliess text-ink">Alle Stunden gebucht.</p>
-          ) : minutenOhneBuchung(ohneBuchung) > 0 && (
-            <p className="text-fliess text-ink">
-              <strong>{fmtDauer(minutenOhneBuchung(ohneBuchung))}</strong> stehen unterschrieben
-              beim Kunden und in keiner Zeiterfassung.
-            </p>
-          )}
-          {/*
-            WORAUF SICH DIE PRÜFUNG STÜTZT, steht sichtbar da — sonst hiesse
-            „nichts offen" mal „im letzten Monat" und mal „im letzten Jahr",
-            ohne dass es jemand unterscheiden könnte.
-          */}
-          <p className="mt-1 text-meta text-ink-muted">
-            {tiefePruefung
-              ? `Geprüft über die letzten ${tiefePruefung} Tage (${pruefBasis.length} unterschriebene Scheine).`
-              : scheine.length === 1
-                ? 'Geprüft über den einen geladenen Schein dieser Liste.'
-                : `Geprüft über die ${scheine.length} geladenen Scheine dieser Liste.`}
-            {tiefeScheine && tiefeScheine.length >= PRUEF_GRENZE && (
-              <>
-                {' '}
-                <strong className="text-warning">
-                  Die Grenze von {PRUEF_GRENZE} Scheinen ist erreicht — ältere sind nicht dabei.
-                </strong>
-              </>
-            )}
-            {zuJung > 0 &&
-              ` ${zuJung === 1 ? 'Ein Schein' : `${zuJung} Scheine`} der letzten ${OFFEN_AB_TAGEN} Tage ${
-                zuJung === 1 ? 'ist' : 'sind'
-              } noch nicht dabei — gebucht wird oft erst am Morgen darauf.`}
+        {ohneBuchungAnzahl === 0 ? (
+          /* Eine Zeile, wenn nichts offen ist (D5, E86) — was genau geprüft wird, sagt die Hilfe. */
+          <p className="text-fliess text-ink">Alle Stunden gebucht.</p>
+        ) : !!ohneBuchung?.minuten && (
+          <p className="text-fliess text-ink">
+            <strong>{fmtDauer(ohneBuchung.minuten)}</strong> stehen unterschrieben
+            beim Kunden und in keiner Zeiterfassung.
           </p>
-        </div>
-
-        {/*
-          Beschriftung und Knöpfe brechen nur ZWISCHEN einander um, nie
-          mitten durch die Reihe: am Telefon stand die Auswahl sonst
-          halb neben, halb unter der Beschriftung. `klein` nimmt den
-          Knöpfen Polsterung und Schriftgrösse, nicht die Höhe.
-        */}
-        <div className="ohne-buchung-weiter">
-          <span className="whitespace-nowrap text-meta text-ink-muted">Weiter zurück prüfen:</span>
-          <span className="flex flex-wrap items-center gap-2">
-            {PRUEF_ZEITRAEUME.map((tage) => (
-              <Button
-                key={tage}
-                groesse="klein"
-                variant="secondary"
-                className="pruef-zeitraum"
-                aria-pressed={tiefePruefung === tage}
-                disabled={pruefungLaeuft}
-                onClick={() => void tieferPruefen(tage)}
-              >
-                {tage === 365 ? '1 Jahr' : `${tage} Tage`}
-              </Button>
-            ))}
-            {pruefungLaeuft && <span className="text-meta text-ink-muted">Wird geprüft …</span>}
-          </span>
-        </div>
+        )}
+        <p className="mt-1 text-meta text-ink-muted">
+          Geprüft über alle unterschriebenen Scheine.
+          {zuJung > 0 &&
+            ` ${zuJung === 1 ? 'Ein Schein' : `${zuJung} Scheine`} der letzten ${OFFEN_AB_TAGEN} Tage ${
+              zuJung === 1 ? 'ist' : 'sind'
+            } noch nicht dabei.`}
+        </p>
       </div>
 
-      {ohneBuchung.length > 0 && (
+      {ohneBuchung && ohneBuchung.seite.length > 0 && (
         /*
           Die Zeile führt zum SCHEIN, nicht direkt in ein Zeitformular: wer
           eine fremde Stunde nachträgt, muss vorher sehen, was auf dem Beleg
           steht — Spanne, Tätigkeit, Helferhaken. Ein leeres Formular
           verleitete zum Schätzen.
 
-          DAS FENSTER ZEIGT AUCH DEN ALTEN SCHEIN. Bis zum Umbau klappte
-          „Schein ansehen“ ihn unten in der Liste auf — einen Schein aus der
-          tiefen Prüfung, der nicht unter den geladenen stand, also gar nicht.
+          DAS FENSTER ZEIGT AUCH DEN ALTEN SCHEIN, der nicht unter den
+          geladenen steht: er wird nachgeschlagen (`getWorkSheet`).
         */
-        <Gruppe
-          eintraege={ohneBuchung}
-          zeile={({ schein, zeilen, tage }) => (
+        <Gruppe<ScheinOhneBuchung>
+          eintraege={ohneBuchung.seite}
+          weitere={ohneBuchungRest > 0
+            ? { anzahl: ohneBuchungRest, laedt: ohneBuchungLaedt, onMehr: () => void ohneBuchungWeiter() }
+            : undefined}
+          zeile={({ zeilen, tage, ...schein }) => (
             <ListRow
               key={schein.id}
               onOeffnen={() => setOffen(schein.id)}
@@ -1276,9 +1157,9 @@ export default function WorkSheetsListView() {
             {darfZeitenSehen && (
               <Metric
                 label="Ohne Buchung"
-                value={ohneBuchung.length}
-                tone={ohneBuchung.length > 0 ? 'warning' : 'default'}
-                hint={ohneBuchung.length === 1 ? 'Schein prüfen' : 'Scheine prüfen'}
+                value={ohneBuchungAnzahl}
+                tone={ohneBuchungAnzahl > 0 ? 'warning' : 'default'}
+                hint={ohneBuchungAnzahl === 1 ? 'Schein prüfen' : 'Scheine prüfen'}
                 bereit={pruefungBereit && !pruefungFehler}
               />
             )}
@@ -1286,9 +1167,17 @@ export default function WorkSheetsListView() {
         ) : undefined}
       />
 
-      {ohneBuchungOben && ohneBuchungKarte}
+      {ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
 
-      {!listeZeigen ? (
+      {/*
+        NUR DIE PRÜFUNG (P-9): von der Startseite her steht sie allein da. Die
+        Scheinliste darunter wiederholte dieselben Scheine ohne den Grund.
+      */}
+      {nurOhneBuchung ? (<>
+        <Adressfilter text="Stunden ohne Buchung" parameter={['filter']} />
+        {error && <ErrorState message={error} />}
+        {ohneBuchungKarte}
+      </>) : !listeZeigen ? (
         <SkeletonList rows={6} />
       ) : (<>
       {adressFilter && (
@@ -1372,10 +1261,10 @@ export default function WorkSheetsListView() {
                   <p className="text-fliess text-ink">
                     <strong>{sichtbar.length}</strong>{' '}
                     {sichtbar.length === 1 ? 'Schein' : 'Scheine'} vom Server zu „{trefferZu}".
-                    {treffer && treffer.length >= PRUEF_GRENZE && (
+                    {treffer && treffer.length >= SUCH_GRENZE && (
                       <span className="text-warning">
                         {' '}
-                        Die Grenze von {PRUEF_GRENZE} ist erreicht — ältere sind nicht dabei.
+                        Die Grenze von {SUCH_GRENZE} ist erreicht — ältere sind nicht dabei.
                       </span>
                     )}{' '}
                     <button
@@ -1521,7 +1410,7 @@ export default function WorkSheetsListView() {
       </Card>
       </>)}
 
-      {!ohneBuchungOben && ohneBuchungKarte}
+      {!ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
 
       {/*
         DER SCHEIN IM SEITENFENSTER (Regel 8): alle Angaben und alle Aktionen,

@@ -175,14 +175,22 @@ describe('Durchstich 8: zwei Betriebe nebeneinander', () => {
       Prüfung fremde Buchungen mit, meldete sie bei A nichts — und die
       fehlende Stunde bliebe für immer unverrechnet.
     */
-    const { scheineOhneBuchung } = await import('@/features/worksheets/fehlendeZeitbuchung');
-
-    const scheinA = {
-      id: 'sa', companyId: PERL, projectNumber: NUMMER, customerName: 'Familie Huber',
-      datum: '2026-06-22', status: 'Unterschrieben', abrechnung: 'Regie',
-      zeiten: [{ datum: '2026-06-22', mitarbeiter: 'Franz Gruber', minuten: 480 }],
-      material: [], erstelltVonUid: monteurA.uid, erstelltVonName: 'Max Mustermann',
-    } as never;
+    // Seit P-9 vergleicht die Datenbank (`scheine_ohne_buchung`) — also ein echter Schein, erst Entwurf, dann unterschrieben.
+    const { scheineOhneBuchung } = await import('@/lib/db/workSheets');
+    const pflicht = async (p: PromiseLike<{ error: { message: string } | null }>) => {
+      const { error } = await p;
+      if (error) throw new Error(error.message);
+    };
+    const schein = crypto.randomUUID();
+    await pflicht(admin.from('work_sheets').delete().in('company_id', [PERL, GRUBER]));
+    await pflicht(admin.from('work_sheets').insert({
+      id: schein, company_id: PERL, project_number: NUMMER, customer_name: 'Familie Huber', datum: '2026-06-22',
+      status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: monteurA.uid, erstellt_von_name: 'Max Mustermann',
+    }));
+    await pflicht(admin.from('work_sheet_hours').insert({
+      company_id: PERL, work_sheet_id: schein, position: 0, datum: '2026-06-22', mitarbeiter: 'Franz Gruber', minuten: 480,
+    }));
+    await pflicht(admin.from('work_sheets').update({ status: 'Unterschrieben' }).eq('id', schein));
 
     // Betrieb B bucht an diesem Tag, Betrieb A nicht.
     clientEinreichen(monteurB.client);
@@ -196,9 +204,12 @@ describe('Durchstich 8: zwei Betriebe nebeneinander', () => {
     const eigeneBuchungen = await zeiten.listEntriesInRange(PERL, '2026-06-22', '2026-06-22');
     expect(eigeneBuchungen).toHaveLength(0);
 
-    const befunde = scheineOhneBuchung([scheinA], eigeneBuchungen as TimeEntry[], '2026-06-30');
-    expect(befunde).toHaveLength(1);
-    expect(befunde[0].zeilen[0].art).toBe('keine');
+    const befunde = await scheineOhneBuchung('2026-06-30', 0, 20);
+    expect(befunde).toMatchObject({ anzahl: 1, minuten: 480 });
+    expect(befunde.seite[0]).toMatchObject({ id: schein, zeilen: [{ name: 'Franz Gruber', art: 'keine' }] });
+    // Und im anderen Betrieb steht davon nichts.
+    clientEinreichen(buchB.client);
+    expect(await scheineOhneBuchung('2026-06-30', 0, 20)).toMatchObject({ anzahl: 0, seite: [] });
   }, 180_000);
 
   it('lässt den Monteur des einen Betriebs nicht an die Zeiten des anderen', async () => {

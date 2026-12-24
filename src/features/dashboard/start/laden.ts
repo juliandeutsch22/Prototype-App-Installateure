@@ -39,7 +39,7 @@ import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { listGarantienEndenIn, listInvoicesByIds, scheineUnverrechnetStand, type GarantieRechnung } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
-import { listOwnWorkSheetsSince, scheineNeu, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
+import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
 import { listOffeneWiderrufe, listUeberLinkAngenommen, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
@@ -180,6 +180,8 @@ export interface StartDaten {
   unverrechnet?: UnverrechneteScheine;
   /** Regiebaustellen mit unverrechneten Stunden, älteste zuerst (seit 23.10.2026). */
   offeneStunden?: OffeneStundenZeile[];
+  /** Scheine, deren Stunden in der Zeiterfassung fehlen — über alle (P-9). */
+  ohneBuchung?: { anzahl: number; minuten: number };
   zahlungenHeute?: ZahlungHeute[];
   bezahltImMonat?: { summe: number; anzahl: number };
   // Team
@@ -553,7 +555,7 @@ async function knappeArtikel(grenze: number | null): Promise<KnappStand> {
 
 export async function buchhaltung(
   k: Kontext,
-  was: { rechnungen: boolean; scheine: boolean },
+  was: { rechnungen: boolean; scheine: boolean; ohneBuchung?: boolean },
 ): Promise<Partial<StartDaten>> {
   const { user, heute, company } = k;
   const out: Partial<StartDaten> = {};
@@ -605,6 +607,13 @@ export async function buchhaltung(
         // gezählt in der Datenbank (L22), denn die Zeile nennt nur Zahl und Alter.
         const { anzahl, alt } = await scheineUnverrechnetStand(auffaelligBis(heute));
         return { anzahl, alt };
+      }, undefined);
+    })() : undefined,
+    // Ohne Zeiterfassung stünde jeder Schein als ungebucht da — dann wird nicht gefragt (P-9).
+    was.ohneBuchung && istAn(company?.modules, 'zeiterfassung') ? (async () => {
+      out.ohneBuchung = await still(async () => {
+        const { anzahl, minuten } = await scheineOhneBuchung(heute, 0, 0);
+        return { anzahl, minuten };
       }, undefined);
     })() : undefined,
   ]);

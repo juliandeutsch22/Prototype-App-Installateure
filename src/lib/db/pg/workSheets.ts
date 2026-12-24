@@ -242,33 +242,6 @@ export async function listOwnWorkSheetsSince(
 }
 
 /**
- * UNTERSCHRIEBENE Scheine eines Zeitraums — für die Prüfung des Büros auf
- * Stunden, die nie gebucht wurden.
- *
- * Nur `Unterschrieben`: ein Entwurf ist noch in Arbeit, ein Storno
- * zurückgezogen, ein verworfener nie beim Kunden gewesen. Für keinen davon
- * wäre eine fehlende Buchung ein Befund.
- */
-export async function listSignedWorkSheetsInRange(
-  companyId: string,
-  von: string,
-  bis: string,
-  max = 150,
-) {
-  const koepfe = await abfragen<KopfZeile>(SCHEINE, companyId, {
-    spalten: LISTENKOPF,
-    wo: [
-      { art: 'gleich', feld: 'status', wert: 'Unterschrieben' },
-      { art: 'ab', feld: 'datum', wert: von },
-      { art: 'bis', feld: 'datum', wert: bis },
-    ],
-    sortiere: { feld: 'datum', absteigend: true },
-    grenze: max,
-  });
-  return zusammensetzen(koepfe, companyId);
-}
-
-/**
  * Die Scheine EINER Baustelle — neueste zuerst.
  *
  * OHNE GRENZE, wenn keine verlangt ist (offene Punkte C3). Rechnung und
@@ -557,6 +530,74 @@ export async function scheineNeu(): Promise<NeuerSchein[]> {
 export async function scheineGesehen(): Promise<void> {
   const { error } = await derClient().rpc('scheine_gesehen');
   if (error) throw new Error(error.message);
+}
+
+/** Eine Person auf einem Schein, zu der die Buchung fehlt oder woanders steht. */
+export interface FehlendeZeile {
+  /** Der Name, wie er auf dem Schein steht. */
+  name: string;
+  /** Summe der Scheinminuten dieser Person auf diesem Schein. */
+  minuten: number;
+  /**
+   * `keine` — an diesem Tag gar keine Anwesenheit gebucht. Die Stunden
+   * fehlen vollständig: nicht verrechenbar, nicht aufgezeichnet.
+   *
+   * `andereBaustelle` — es gibt eine Buchung an diesem Tag, aber auf eine
+   * andere Baustelle. Die Arbeitszeit ist damit aufgezeichnet; falsch ist
+   * nur die Zuordnung, und die entscheidet, wem die Stunde verrechnet wird.
+   */
+  art: 'keine' | 'andereBaustelle';
+  /** Bei `andereBaustelle`: worauf stattdessen gebucht wurde. */
+  gebuchtAuf?: string[];
+}
+
+/** Ein unterschriebener Schein mit Stunden ohne Buchung — nur, was die Zeile zeigt. */
+export interface ScheinOhneBuchung {
+  id: string;
+  projectNumber: string;
+  customerName: string;
+  datum: string;
+  /** Tage seit dem Leistungsdatum. */
+  tage: number;
+  zeilen: FehlendeZeile[];
+}
+
+/** „Stunden ohne Buchung“ über ALLE Scheine: der Stand und eine Seite, älteste zuerst. */
+export interface OhneBuchungStand {
+  /** Wie viele Scheine insgesamt — nicht nur auf dieser Seite. */
+  anzahl: number;
+  /** Nur die Minuten der Art `keine` — das ist die Zeit, die nirgends steht. */
+  minuten: number;
+  /** Unterschriebene Scheine mit Zeit, die für die Prüfung noch zu jung sind (H2). */
+  zuJung: number;
+  seite: ScheinOhneBuchung[];
+}
+
+/**
+ * Unterschriebene Scheine, deren Stunden in der Zeiterfassung fehlen
+ * (`scheine_ohne_buchung`, P-9). `heute` gibt die App mit, damit Browser und
+ * Datenbank nie an verschiedenen Tagen stehen. Mit `anzahl` 0 kommen nur die
+ * Zahlen — für die Startseite.
+ */
+export async function scheineOhneBuchung(heute: string, ab: number, anzahl: number): Promise<OhneBuchungStand> {
+  const { data, error } = await derClient().rpc('scheine_ohne_buchung', { p_heute: heute, p_ab: ab, p_anzahl: anzahl });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as {
+    anzahl?: number; minuten?: number; zu_jung?: number;
+    seite?: {
+      id: string; project_number: string; customer_name: string; datum: string; tage: number;
+      zeilen: { name: string; minuten: number; art: FehlendeZeile['art']; gebucht_auf: string[] | null }[];
+    }[];
+  };
+  return {
+    anzahl: Number(d.anzahl ?? 0),
+    minuten: Number(d.minuten ?? 0),
+    zuJung: Number(d.zu_jung ?? 0),
+    seite: (d.seite ?? []).map((z) => ({
+      id: z.id, projectNumber: z.project_number, customerName: z.customer_name, datum: z.datum, tage: z.tage,
+      zeilen: z.zeilen.map(({ gebucht_auf, ...rest }) => ({ ...rest, ...(gebucht_auf ? { gebuchtAuf: gebucht_auf } : {}) })),
+    })),
+  };
 }
 
 /** Wie ein Schein verrechnet ist — für den Storno (P4, `schein_verrechnung`). */

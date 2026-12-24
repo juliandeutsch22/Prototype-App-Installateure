@@ -1281,3 +1281,10 @@ Betrieb.
   entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).
 - **Anhänge einer abgelehnten Nachricht gingen verloren** (stand nie in dieser Übersicht) —
   entfallen mit dem Nachzug zu S-5; es bleibt die Sieben-Tage-Grenze oben.
+
+### Mit P-9 entfallen (24.12.2026)
+
+- **„Stunden ohne Buchung“ sah nur die 50 geladenen Scheine, auf Knopfdruck höchstens 150** (stand
+  nie in dieser Übersicht) — `scheine_ohne_buchung` prüft alle unterschriebenen Scheine. Es bleibt die
+  fachliche Grenze: verglichen werden Tag und Name, eine Abkürzung („F. Huber“) findet die Buchung
+  nicht. Grund: der Schein trägt den Namen als Text; geraten wird nicht.

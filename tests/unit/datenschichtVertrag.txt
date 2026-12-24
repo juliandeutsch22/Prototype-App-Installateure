@@ -137,7 +137,6 @@ src/lib/db/workSheets.ts#fotosAmEntwurf: (id: string, fotos: WorkSheetFoto[]) =>
 src/lib/db/workSheets.ts#getWorkSheet: (id: string) => Promise<WithId<WorkSheet> | undefined>
 src/lib/db/workSheets.ts#listOwnWorkSheetsSince: (companyId: string, uid: string, abDatum: string, max?: number) => Promise<WithId<WorkSheet>[]>
 src/lib/db/workSheets.ts#listRecentWorkSheets: (companyId: string, max?: number) => Promise<WithId<WorkSheet>[]>
-src/lib/db/workSheets.ts#listSignedWorkSheetsInRange: (companyId: string, von: string, bis: string, max?: number) => Promise<WithId<WorkSheet>[]>
 src/lib/db/workSheets.ts#listWorkSheetsForProject: (companyId: string, projectNumber: string, max?: number) => Promise<WithId<WorkSheet>[]>
 src/lib/db/workSheets.ts#listWorkSheetsInRange: (companyId: string, von: string, bis: string, max?: number) => Promise<WithId<WorkSheet>[]>
 src/lib/db/workSheets.ts#restoreWorkSheetDraft: (id: string) => Promise<void>
