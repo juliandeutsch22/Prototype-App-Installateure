@@ -100,7 +100,7 @@
   /* Bereit: der Start als großer Kreis, daneben Titel und Baustelle. Drei Rasterzellen hoch (E75). */
   .arbeitstag-start { display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; padding-right: 2rem; }
   .arbeitstag-start-text { display: flex; flex-direction: column; min-width: 0; }
-  .arbeitstag-start-titel { font-size: 1.0625rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .arbeitstag-start-titel { font-size: 1.125rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
 
   /*
     DIE VERWEISE UNTEN („Zeit von Hand eintragen“, „… wartet auf die
