@@ -42,6 +42,15 @@ test('D2-A5: die Auswahl „Top“ der Liegenschaft steht über ihren Zeilen (vo
   expect(await feld.evaluate((f) => Math.round(f.getBoundingClientRect().left - f.closest('.karte')!.getBoundingClientRect().left))).toBe(24);
 });
 
+test('V-1: auch „Deine erste Wartung.“ mit Zeichnung hält am Handy den Rand des Blatts (vorher 8 px)', async ({ page }) => {
+  const rand = () => page.locator('.karte .lot-erstnutzung').first().evaluate((el) => Math.round(el.getBoundingClientRect().left - el.closest('.karte')!.getBoundingClientRect().left - el.closest('.karte')!.clientLeft + parseFloat(getComputedStyle(el).paddingLeft)));
+  await oeffnen(page, '/wartungen', 390, { extra: '&bestand=leer' });
+  expect(await rand()).toBe(16);
+  // Bleibt gleich: bei den Rechnungen stand er schon richtig (E98) — einmal gerechnet, nicht doppelt.
+  await oeffnen(page, '/invoices', 390, { extra: '&bestand=leer' });
+  expect(await rand()).toBe(16);
+});
+
 test('V-2, D3-11: Kästchen und Schritt der Arbeitszeile auf der Flucht (vorher 20 und 16), 44 px Tastfläche', async ({ page }) => {
   await oeffnen(page, '/anforderungen', 1440);
   const messen = () => page.locator('.arbeitszeile:has(> .arbeitszeile-wahl):has(> .arbeitszeile-schritt)').first().evaluate((z) => {

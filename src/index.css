@@ -1068,8 +1068,11 @@ textarea {
     Auch der Leerzustand mit Zeichnung (E98, 18.11.2026): er steht mittig
     mit eigenem Polster von 8 px am Handy — in einer bündigen Karte begann
     „Rechnungen entstehen aus Baustellen …“ damit 4 px links vom Titel.
+    Wo immer er in der Karte steht (Paket 9): „Deine erste Wartung.“ steckt
+    in einem Rahmen und fiel durch die Regel.
   */
-  .karte-buendig > :is(.leer-satz, .lade-liste, .hinweiszeile, .lot-erstnutzung),
+  .karte-buendig > :is(.leer-satz, .lade-liste, .hinweiszeile),
+  .karte-buendig .lot-erstnutzung,
   .karte-buendig > .border-t > :is(.leer-satz, .lade-liste, .hinweiszeile) { padding-inline: var(--blatt-rand); }
   /*
     Auch der knappe Satz in einer Gruppe (`.leer`: „Kein offener Entwurf.“,
