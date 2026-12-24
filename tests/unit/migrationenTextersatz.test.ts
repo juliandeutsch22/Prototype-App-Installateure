@@ -74,6 +74,13 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       'Prüfung 24.12.2026, Fund 1: Neufassung vom Endstand (pg_get_functiondef) nach dem Textersatz auf die Arbeitstage zum Datum; '
       + 'funktionMussEnthalten.ts hält app.urlaubstage_person und app.tagesanteil fest.',
   },
+  {
+    funktion: 'public.baustellen_liste',
+    migration: '20261224021000_baustellen_geteilt.sql',
+    grund:
+      'V11: ein Parameter kommt dazu, deshalb neu angelegt; der Betrieb steht wie nach dem Textersatz aus 20261130012000 '
+      + '(coalesce(app.betrieb(), app.supportbetrieb())), supportAnsehenListen.test.ts und funktionMussEnthalten.ts halten das fest.',
+  },
 ];
 
 interface Ereignis {

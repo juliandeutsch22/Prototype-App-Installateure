@@ -26,6 +26,11 @@ export interface MussEnthalten {
 
 export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   {
+    funktion: 'public.baustellen_liste(date,text,text,text[],boolean,text,jsonb,integer)',
+    merkmale: ['app.supportbetrieb()'],
+    warum: 'Der Support liest die Liste während einer Freigabe (Textersatz 20261130012000) — neu angelegt in 20261224021000 (V11)',
+  },
+  {
     funktion: 'public.urlaub_entscheiden(uuid,text,text,text)',
     merkmale: ['app.urlaubstage_person('],
     warum: 'Arbeitstage zum Datum (Z3, 20261116020000; nach dem Rückfall Z-2 wieder in 20261130010000)',

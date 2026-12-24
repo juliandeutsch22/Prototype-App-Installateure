@@ -72,16 +72,16 @@ describe('In der Liste', () => {
 });
 
 describe('Startseite: offene Eingänge', () => {
-  it('Anzahl und Dringlichkeit — rot bei einem Notfall, Bernstein bei dringend, sonst leise', () => {
+  it('Anzahl und Dringlichkeit — rot bei einem Notfall, Bernstein bei dringend, sonst nur der Schritt', () => {
     expect(eingaengeZeile({ offen: 3, dringend: 2, notfall: 1 })).toEqual({
       key: 'eingaenge', titel: '3 offene Eingänge', detail: 'davon 1 Notfall, 2 dringend',
-      status: { text: 'Notfall', ton: 'fehl' }, to: '/eingaenge',
+      status: { text: 'Notfall', ton: 'fehl' }, schritt: 'Ansehen', to: '/eingaenge',
     });
     expect(eingaengeZeile({ offen: 1, dringend: 1, notfall: 0 })).toMatchObject({
       titel: '1 offener Eingang', detail: 'davon 1 dringend', status: { ton: 'warn' },
     });
     expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 2 })?.detail).toBe('davon 2 Notfälle');
-    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 0 })).toMatchObject({ detail: 'keiner dringend', status: { ton: 'leise' } });
+    expect(eingaengeZeile({ offen: 2, dringend: 0, notfall: 0 })).toMatchObject({ detail: 'keiner dringend', status: undefined, schritt: 'Ansehen' });
   });
 
   it('ohne offene kein Abschnitt', () => {

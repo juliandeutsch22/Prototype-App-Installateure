@@ -1,3 +1,4 @@
+import { tagOrtszeile } from '@/lib/datum';
 import { lokalesDatum, montagDer, wocheAb } from './wochenplan';
 
 /*
@@ -74,8 +75,7 @@ export function wochenOrt(montag: string): string[] {
 
 /** Die Ortszeile eines Tages, in der Folge von „Heute“: „Donnerstag, 24. Dezember“, „KW 52“. */
 export function tagOrt(iso: string): string[] {
-  const tag = new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
-  return [tag, `KW ${kalenderwoche(iso)}`];
+  return [tagOrtszeile(iso), `KW ${kalenderwoche(iso)}`];
 }
 
 /** Die Ortszeile eines Monats: seine Wochen („KW 49 bis 53“) — Name und Jahr stehen in der Steuerung. */

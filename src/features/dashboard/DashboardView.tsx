@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { useModul } from '@/lib/useModule';
 import ArbeitstagKarte from '@/features/time/ArbeitstagKarte';
-import { todayStr, getISOWeek } from '@/lib/time';
+import { localDateStr, todayStr, getISOWeek } from '@/lib/time';
+import { tagOrtszeile } from '@/lib/datum';
 import { getAustrianHolidayName } from '@shared/feiertage';
 import Angaben from '@/components/Angaben';
 import {
@@ -256,7 +257,7 @@ export default function DashboardView() {
   const kopf = (() => {
     const d = new Date();
     return {
-      datum: d.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }),
+      datum: tagOrtszeile(localDateStr(d)),
       kw: getISOWeek(d).week,
       feiertag: getAustrianHolidayName(d),
     };

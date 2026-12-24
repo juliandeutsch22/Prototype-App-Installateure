@@ -40,7 +40,7 @@ describe('U11 · Baustellenliste: Zustand und Budget in fester Anordnung', () =>
   it('die Zustände untereinander links, das Budget immer rechts', () => {
     expect(festeOrdnung(lies('src/styles/lot-auftraege.css'))).toBe(true);
     // Die Regel greift nur, wenn die Liste ihre Gruppen so nennt.
-    expect(lies('src/features/projects/AdminProjectsView.tsx')).toContain('<section key={status} aria-label={status} className="baustellen-gruppe">');
+    expect(lies('src/features/projects/AdminProjectsView.tsx')).toContain('<section key={gruppe} aria-label={titel} className="baustellen-gruppe">');
   });
 
   it('Gegenprobe: der alte Stand (Zustand und Wert im Fluss) fiele auf', () => {
