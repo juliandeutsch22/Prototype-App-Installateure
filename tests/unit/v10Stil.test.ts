@@ -84,9 +84,12 @@ describe('V10 App-Hülle', () => {
     }
   });
 
-  it('die Hauptaktion am Handy steht kompakt rechts, ohne Balkenfläche', () => {
-    expect(LOT).toMatch(/\.daumen \{ display: flex; justify-content: flex-end;[^}]*background: none; border: 0;/);
-    expect(LOT).toContain('.daumen > * { flex: none;');
+  // V11: das Neue steht am Handy als Plus im Seitenkopf und schwebt erst nach dem Wegrollen (Browser: `links/bewegungen.spec.ts`, B9).
+  it('die Hauptaktion am Handy ist ein 44-px-Plus im Kopf, schwebend ein Kreis von 48 px — nie ein Balken', () => {
+    expect(LOT).toMatch(/\.daumen\[data-symbol\] \{[^}]*width: 2\.75rem; height: 2\.75rem;/);
+    const kreis = /\.daumen\[data-eingezogen\] > \* \{([^}]*)\}/.exec(readFileSync('src/styles/lot-bewegung.css', 'utf8'))![1];
+    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;/);
+    expect(LOT).not.toMatch(/\.daumen \{[^}]*position: fixed/);
   });
 
   it('die Meldung trägt keine rote Kante', () => {

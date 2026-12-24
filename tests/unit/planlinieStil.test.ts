@@ -116,11 +116,12 @@ describe('B12 Raster — das Zeichenblatt der Arbeitsfläche (E32)', () => {
     expect(lot).toContain('@media (min-width: 1200px) { .inhalt { padding: 1.5rem 2.5rem; } }');
   });
 
-  it('Zeilen, Umschalter und die Kontextspalte legen keine eigene Fläche — sie liegen im Blatt oder auf dem Raster', () => {
+  it('Zeilen und die Kontextspalte legen keine eigene Fläche — sie liegen im Blatt oder auf dem Raster', () => {
     const INDEX = readFileSync('src/index.css', 'utf8');
     expect(INDEX).toMatch(/\n {2}\.karte \{[^}]*background: transparent;/);
     expect(INDEX).toMatch(/\n {2}\.zeile \{[^}]*background: transparent;/);
-    expect(INDEX).toMatch(/\n {2}\.segment \{[^}]*background: transparent;/);
+    // Der Umschalter hat seit V11 einen Rahmen und deckt darin das Raster: er ist ein Bedienteil wie ein Feld.
+    expect(INDEX).toMatch(/\n {2}\.segment \{[^}]*outline: 1px solid var\(--border-strong\);[^}]*background: var\(--surface\);/);
     expect(readFileSync('src/styles/lot.css', 'utf8')).toMatch(/\.arbeitszeile \{[^}]*background: transparent;/);
     const ue = stil('lot-uebersicht.css');
     for (const k of ['.ue-liste', '.ue-liste-woche', '.ue-vergleich', '.ue-zeile', '.mw-zeile', '.mw-zelle-frei']) {
@@ -234,17 +235,19 @@ describe('Abstand zur Linie und die obere Linie des Schriftfelds (02.11.2026)', 
     expect(regel('.schriftfeld .lage-zeile::after')).toContain('content: none;');
   });
 
-  it('am Tablet sieben Zellen je Feld mit 12 px Polster rundum; die Skizze hält Abstand zu den Feldlinien', () => {
+  it('am Tablet höchstens drei Felder je Reihe, vier zwei und zwei, mit 12 px Polster', () => {
     const tablet = PLANLINIE.slice(PLANLINIE.indexOf('@media (min-width: 760px) and (max-width: 1199px)'));
     const block = tablet.slice(0, tablet.indexOf('\n  }'));
-    expect(block).toContain('.schriftfeld .lage-punkt { flex-basis: 168px; }');
+    expect(block).toContain('.schriftfeld .lage-punkt { flex-basis: 33%;');
+    expect(block).toContain(".schriftfeld .lage-zeile[data-felder='4'] > .lage-punkt { flex-basis: 50%; }");
     expect(block).toContain('.schriftfeld .lage-eintrag { padding: 0.75rem; }');
     // V10: keine Skizze im Schriftfeld — Illustrationen gehören in echte Leerzustände.
     expect(regel('.schriftfeld-skizze')).toContain('display: none;');
   });
 
-  it('gleich geblieben: am Schreibtisch zehn Zellen je Feld mit 24 px Polster seitlich', () => {
-    expect(regel('.schriftfeld .lage-punkt')).toContain('flex: 0 0 240px;');
+  // V11: feste 240 px ließen rechts ein leeres Feld stehen; jetzt teilen sich die Felder die Breite.
+  it('am Schreibtisch gleich breite Felder über die ganze Breite', () => {
+    expect(regel('.schriftfeld .lage-punkt')).toContain('flex: 1 1 0;');
   });
 
   /*

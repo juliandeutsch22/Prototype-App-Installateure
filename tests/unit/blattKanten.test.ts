@@ -206,9 +206,11 @@ describe('Die Kontur der Blätter liegt zwischen Blatt und Seite (S1)', () => {
   });
 
   it('was frei auf der Seite klebt, liegt über der Kontur: Sprungleiste, Speicherleiste, Warenkorb', () => {
+    // Seit V11 schwebt die Hauptaktion erst nach dem Wegrollen des Kopfs.
+    const KREIS = '.huelle:not(:has(.timer-leiste-telefon .timer-leiste, .korb)) .daumen[data-eingezogen] > *';
     const z = (selektor: string) => schwebende().find((s) => s.selektor === selektor)?.z ?? NaN;
     // Gegenprobe: mit der Kontur auf 11 sind Sprungleiste (5) und Leiste (10) rot.
-    for (const s of ['.sprungleiste', '.aktionsleiste', '.korb', '.rt-aktionen', '.timer-leiste-breit', '.daumen']) {
+    for (const s of ['.sprungleiste', '.aktionsleiste', '.korb', '.rt-aktionen', '.timer-leiste-breit', KREIS]) {
       expect(z(s), s).toBeGreaterThan(ebene('--ebene-blattkontur'));
     }
   });

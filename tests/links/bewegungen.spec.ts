@@ -390,9 +390,10 @@ test.describe('B5 Unterlinie gleitet', () => {
       expect(Math.max(...da.map(Math.abs))).toBeGreaterThan(8);
       expect(da[da.length - 1]).toBe(0);
     }
-    // Am Ende: kein Strich mehr, die Kante gehört wieder dem Reiter — wie vorher.
+    // Am Ende: kein Strich mehr, die Kante gehört wieder dem Reiter — im Segment (V11) die Fläche dem Filter.
     expect(Number.isNaN(striche[striche.length - 1])).toBe(true);
-    const kante = await wahl.evaluate((el) => getComputedStyle(el).borderBottomColor);
+    const kante = await wahl.evaluate((el) => (el.classList.contains('segment-an')
+      ? getComputedStyle(el, '::before').backgroundColor : getComputedStyle(el).borderBottomColor));
     expect(kante).not.toBe('rgba(0, 0, 0, 0)');
   });
 });
@@ -617,54 +618,78 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   });
 });
 
-test.describe('B9 Schwebende Hauptaktion', () => {
+test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbereich (V11)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   const rollen = (page: Page, y: number) => page.evaluate((y) => new Promise<void>((fertig) => {
     window.scrollTo(0, y);
     requestAnimationFrame(() => requestAnimationFrame(() => fertig()));
   }), y);
-  /** Was liegt links und rechts im Knopf oben? Der Knopf selbst — oder etwas darunter. */
-  const treffer = (page: Page) => page.evaluate(() => {
+  /** Wo steht der Knopf, und trifft ein Tipp auf seine Mitte und seine Ränder ihn wirklich? */
+  const knopf = (page: Page) => page.evaluate(() => {
     const k = document.querySelector<HTMLElement>('.daumen > :not(.daumen-symbol)')!;
     const r = k.getBoundingClientRect();
+    const unten = document.querySelector('.unten')!.getBoundingClientRect();
     const an = (x: number) => k.contains(document.elementFromPoint(x, r.top + r.height / 2));
-    return { links: an(r.left + 8), rechts: an(r.right - 24) };
+    return {
+      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right),
+      lage: r.bottom <= unten.top && r.top > innerHeight / 2 ? 'daumen' : r.bottom < innerHeight / 4 && r.top > 0 ? 'kopf' : `${Math.round(r.top)}`,
+      trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
+    };
   });
+  const IM_KOPF = { breite: 44, hoehe: 44, rechts: 16, lage: 'kopf', trifft: true };
+  const ALS_KREIS = { breite: 48, hoehe: 48, rechts: 16, lage: 'daumen', trifft: true };
 
-  test('zieht sich beim Rollen nach unten zum Symbol zusammen und geht beim Hochrollen wieder auf', async ({ page }) => {
+  /*
+    Vorher lag „Neue Rechnung“ mit 146 × 48 px über den Zeilen, kaum dass die
+    Seite offen war. Gegenprobe: ohne die Regeln in `lot-bewegung.css` rollt
+    der Knopf mit dem Kopf aus dem Bild (rot), mit dem Stand davor steht er
+    schon in Ruhe im Daumenbereich (rot).
+  */
+  test('in Ruhe über nichts, nach dem Wegrollen des Kopfs unten rechts — und zurück', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/invoices'));
     const daumen = page.locator('.daumen');
     await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    /*
-      Erst rollen, wenn die Seite ruht (30.11.2026): in der CI zog sich der
-      Knopf einmal nicht zusammen (WebKit, das Merkmal kam in 10 s nie). Die
-      Ursache ist lokal — auch unter Last — nicht nachgestellt; gerollt wird
-      jetzt wie in den übrigen Prüfungen erst nach dem Nachladen.
-    */
     await beobachterBereit(page);
     await page.waitForLoadState('networkidle');
+    expect(await knopf(page)).toEqual(IM_KOPF);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+    const hoehe = await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height);
     await rollen(page, 600);
     await expect(daumen).toHaveAttribute('data-eingezogen', '');
-    await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
+    await page.waitForTimeout(400);
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+    // Sein Platz im Kopf bleibt stehen: die Seite springt nicht unter dem Finger.
+    expect(await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height)).toBe(hoehe);
     // Derselbe Knopf mit demselben Namen — im Kreis bedienbar.
     await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toHaveCount(1);
-    await rollen(page, 300);
+    await rollen(page, 0);
     await expect(daumen).not.toHaveAttribute('data-eingezogen');
-    await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: true, rechts: true });
+    await page.waitForTimeout(100);
+    expect(await knopf(page)).toEqual(IM_KOPF);
   });
 
-  test('mit reduzierter Bewegung wechselt der Ausschnitt sofort', async ({ page }) => {
+  test('mit reduzierter Bewegung steht der Kreis sofort da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/invoices'));
     await expect(page.locator('.daumen').getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
+    await beobachterBereit(page);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
     await rollen(page, 600);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
+    await expect(page.locator('.daumen')).toHaveAttribute('data-eingezogen', '');
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+  });
+
+  test('eine Aktion mit Wort steht unter dem Titel und schwebt nie', async ({ page }) => {
+    await page.goto(pfad('/lager'));
+    const aktion = page.locator('.seitenkopf-aktion').getByRole('button', { name: 'Wareneingang' });
+    await expect(aktion).toBeVisible();
+    await beobachterBereit(page);
+    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+    await rollen(page, 600);
+    await page.waitForTimeout(100);
+    await expect(aktion).not.toBeInViewport();
   });
 
   /*
@@ -700,8 +725,8 @@ test.describe('B9 Schwebende Hauptaktion', () => {
     await expect(daumen).toHaveAttribute('data-eingezogen', '');
     await expect(daumen.locator('.daumen-symbol')).toHaveCSS('opacity', '1');
     await page.waitForTimeout(300);
-    expect(await treffer(page)).toEqual({ links: false, rechts: true });
-    await rollen(page, 300);
+    expect(await knopf(page)).toEqual(ALS_KREIS);
+    await rollen(page, 0);
     await expect(daumen).not.toHaveAttribute('data-eingezogen');
   });
 

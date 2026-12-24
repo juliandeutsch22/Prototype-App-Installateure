@@ -151,7 +151,7 @@ test.describe('Läuft der Arbeitstag', () => {
     const mit = (await page.getByRole('link', { name: 'Neuer Schein' }).first().boundingBox())!;
     expect(mit.y).toBeLessThan(844 / 3);
     // Über der Navigation steht nur noch eine Leiste: kein fester Daumenbereich mehr.
-    const fest = await page.locator('.daumen').evaluateAll((d) => d.filter((e) => getComputedStyle(e).display !== 'contents' && getComputedStyle(e).position === 'fixed').map((e) => e.outerHTML.slice(0, 120)));
+    const fest = await page.locator('.daumen, .daumen > *').evaluateAll((d) => d.filter((e) => getComputedStyle(e).position === 'fixed').map((e) => e.outerHTML.slice(0, 120)));
     expect(fest).toEqual([]);
     // Der Titel bricht nicht für den Knopf: er steht ganz in einer Zeile.
     const titel = (await page.getByRole('heading', { level: 1 }).boundingBox())!;

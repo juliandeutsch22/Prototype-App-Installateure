@@ -81,7 +81,7 @@ for (let teil = 0; teil < TEILE; teil++) {
           await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('main details').forEach((d) => { d.open = true; }));
           for (const k of (await page.locator('main .ue-projekte button[aria-expanded="false"], main .karte button[aria-expanded="false"]:not([aria-haspopup])').all()).slice(0, 8)) await k.click({ timeout: 1500 }).catch(() => undefined);
         } else {
-          const ziel = page.locator(zustand === 'zeile' ? 'main .zeile .zeile-ziel, main .mo-balken' : '.seitenkopf-rechts .daumen :is(button, a)').locator('visible=true').first();
+          const ziel = page.locator(zustand === 'zeile' ? 'main .zeile .zeile-ziel, main .mo-balken' : '.seitenkopf .daumen :is(button, a)').locator('visible=true').first();
           if (!(await ziel.count())) continue;
           await ziel.click({ timeout: 5000 }).catch(() => undefined);
         }

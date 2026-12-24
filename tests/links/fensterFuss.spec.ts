@@ -86,7 +86,7 @@ const ruhig = async (page: Page) => {
 async function oeffnen(page: Page, f: Pick<Fall, 'pfad' | 'rolle' | 'weg'>, breite: number): Promise<Locator> {
   await page.goto(`./?pfad=${encodeURIComponent(f.pfad)}&rolle=${encodeURIComponent(f.rolle ?? 'Administrator')}`, { waitUntil: 'networkidle' });
   await ruhig(page);
-  if (f.weg === 'haupt') await page.locator('.seitenkopf-rechts .daumen button').first().click();
+  if (f.weg === 'haupt') await page.locator('.seitenkopf .daumen button').first().click();
   else if (f.weg === 'zeile') await page.locator('main .zeile .zeile-ziel:visible').first().click();
   else await f.weg(page, breite);
   const fenster = page.getByRole('dialog');
