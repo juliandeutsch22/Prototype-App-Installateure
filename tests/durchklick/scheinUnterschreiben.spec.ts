@@ -238,7 +238,8 @@ test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({
   das Netz dann ohne `online`-Ereignis; der Schein geht mit dem
   Nachsehen jede Minute hinaus.
 */
-const SERVER = /^http:\/\/127\.0\.0\.1:54321\//;
+const API = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
+const SERVER = (url: URL) => url.href.startsWith(`${API}/`);
 async function funkloch(page: Page, context: BrowserContext, webkit: boolean, an: boolean) {
   if (!webkit) return context.setOffline(an);
   if (an) await page.route(SERVER, (r) => r.abort('internetdisconnected'));

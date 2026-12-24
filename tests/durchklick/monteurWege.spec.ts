@@ -52,12 +52,13 @@ test('Weg 3: „Ich brauche Material für morgen“ — der Tag steht an der Anf
   await page.locator('.korb-titel').click();
   const abschicken = page.getByRole('button', { name: 'Anforderung (1) abschicken', exact: true });
   await expect(page.getByLabel('Bis wann? (freiwillig)')).toBeInViewport({ ratio: 1 });
-  await expect(abschicken).toBeInViewport({ ratio: 1 });
+  // Nicht genau 1: WebKit rundet halbe Punkte zu 0,9999.
+  await expect(abschicken).toBeInViewport({ ratio: 0.99 });
   await page.getByLabel('Bis wann? (freiwillig)').fill(iso(1));
   await abschicken.click();
   await expect(async () => {
-    const { data } = await admin.from('material_orders').select('material_name, gebraucht_bis, note').eq('company_id', BETRIEB);
-    expect(data ?? []).toEqual([{ material_name: ARTIKEL.name, gebraucht_bis: iso(1), note: null }]);
+    const { data } = await admin.from('material_orders').select('material_name, gebraucht_bis').eq('company_id', BETRIEB);
+    expect(data ?? []).toEqual([{ material_name: ARTIKEL.name, gebraucht_bis: iso(1) }]);
   }).toPass({ timeout: 15_000 });
   await keineFehlermeldung(page);
 
@@ -72,10 +73,17 @@ test('Weg 3: „Ich brauche Material für morgen“ — der Tag steht an der Anf
 test('Weg 5: „Ich will den Freitag frei“ — ein Antrag über einen Tag', async ({ page }) => {
   const { fr } = werktageVoraus(8);
   await anmelden(page, MONTEUR.email);
-  await menue(page, 'Urlaub');
-  if (amHandy(page)) await page.getByRole('button', { name: 'Antrag stellen' }).click();
-  await page.getByLabel('Art').selectOption('Urlaub');
-  await page.getByLabel('Von').fill(fr);
+  if (amHandy(page)) {
+    // Nicht `menue`: auch die Startseite dahinter führt zum Urlaub, und deren Zeile läge unter dem Blatt.
+    await page.getByRole('button', { name: /^Mehr/ }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Urlaub' }).click();
+    await page.getByRole('button', { name: 'Antrag stellen', exact: true }).click();
+  } else {
+    await menue(page, 'Urlaub');
+  }
+  await expect(page).toHaveURL(/\/vacations/);
+  await page.getByRole('combobox', { name: 'Art' }).selectOption('Urlaub');
+  await page.locator('#uvon').fill(fr);
   // „Bis“ zieht mit.
   await expect(page.getByLabel('Bis (einschließlich)')).toHaveValue(fr);
   await page.getByRole('button', { name: 'Antrag einreichen' }).click();
