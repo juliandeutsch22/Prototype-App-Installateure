@@ -54,6 +54,18 @@ Firmendaten steht die Leiste am Schreibtisch weiter unter dem Bild.
 `fokusForm.spec.ts` steht unter `tests/links` und nicht in `fokusRahmen.spec.ts` (so der Plan): dort
 geht es um jedes Element vieler Seiten, und die Vorschau zeigt sie ohne Datenbank.
 
+**Endläufe (24.12.2026, bei stark belegtem Rechner):**
+- Einheit: 9.504 von 9.510 grün. Rot: sechs Fälle in `LagerorteLager.test.tsx`, alle „timed out in
+  5000ms“; einzeln dreimal grün, so schnell wie im Stand davor (11 s, davor 12 s).
+- Bau samt Leistungswächter grün: gemeinsamer Baustein 99,6 KB (Grenze 100), 257 Bausteine (260).
+- Links, Chromium: 236 grün, 1 rot — „Kunde bearbeiten (Akte)“ bei 390 px in der neuen
+  `fensterFuss.spec.ts`. Fehler der Prüfung, nicht der App: sie suchte „Bearbeiten“ unter ⋯, beim
+  Kunden ist es die Hauptaktion. Berichtigt, danach alle 46 Fälle der Datei grün.
+- Links, WebKit (`webkit-premium`): 66 grün, 29 übersprungen, 1 rot — „B2 Zeile verschwindet“
+  (`bewegungen.spec.ts`); wiederholt 10 von 10 grün, im Stand davor ebenso.
+- Durchklick (betroffene Dateien, vier Projekte): 65 grün, 1 rot — `nachrichten.spec.ts` „Suche in den
+  Nachrichten“ in WebKit, Seite nach 15 s noch weiß; wiederholt 6 von 6 grün.
+
 **Ausnahmelisten — die Seitenpakete streichen ihre Einträge:**
 - Fuß im Bild: „Neuer Kunde“, „Kunde bearbeiten“ (Liste), „Neue Baustelle“, „Neue Wartung“ (18). Beim
   Bau dazugekommen, nicht im Plan: „Wartung“ bei 390 px (18), „Material zurückgeben“ bei 390 px (14),
