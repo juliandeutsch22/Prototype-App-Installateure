@@ -154,7 +154,7 @@ export default function KontoauszugView() {
         bewegungen.map((buchung, i) => ({ buchung, kennung: kennungen[i] })),
         rechnungen,
         erfasst.map((z) => ({ invoiceId: z.invoiceId, datum: z.datum, betrag: z.betrag })),
-        new Set(verbucht.keys()),
+        verbucht,
       );
       setDaten({ auszug, datei, rechnungen, vorschlaege });
       setAuswahl(new Set(vorschlaege.filter((v) => v.stufe === 'passt').map((v) => v.kennung)));

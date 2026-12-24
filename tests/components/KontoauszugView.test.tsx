@@ -276,6 +276,16 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
     expect(within(f).getByText(/offen bleiben €\s70,00/)).toBeInTheDocument();
   });
 
+  it('G6: eine nur teilweise zugeordnete Bewegung nennt beim neuen Einlesen den Rest', async () => {
+    const { kontoauszugSchonVerbucht } = await import('@/lib/db/kontoauszug');
+    vi.mocked(kontoauszugSchonVerbucht).mockImplementationOnce(async (k) => new Map(k.map((x) => [x, { am: 1, rest: 50 }])));
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Maria Huber;120,00;EUR;RE-2026-1001'));
+    await screen.findByRole('heading', { name: /Schon erfasst \(1\)/ });
+    expect(screen.getByText(/Verbucht sind €\s70,00; €\s50,00 sind keiner Rechnung zugeordnet/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('bleibt gleich: „Schon erfasst“ nennt den Grund an der Zeile — sie öffnet kein Fenster und hat kein Kästchen', async () => {
     const { kontoauszugSchonVerbucht } = await import('@/lib/db/kontoauszug');
     vi.mocked(kontoauszugSchonVerbucht).mockImplementationOnce(async (k) => new Map(k.map((x) => [x, { am: 1 }])) as never);

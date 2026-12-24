@@ -41,14 +41,21 @@ export async function kontoauszugVerbuchen(posten: ZuVerbuchen[]): Promise<Verbu
   return ergebnisse;
 }
 
+/** Eine schon verbuchte Bewegung; `rest` ist, was davon keiner Rechnung zugeordnet wurde (Dezember 2026, G6). */
+export interface SchonVerbucht { am: number; von?: string; rest?: number }
+
 /** Welche dieser Kennungen schon verbucht sind — ein lesender Aufruf (`LESENDE_FUNKTIONEN`). */
-export async function kontoauszugSchonVerbucht(kennungen: string[]): Promise<Map<string, { am: number; von?: string }>> {
-  const raus = new Map<string, { am: number; von?: string }>();
+export async function kontoauszugSchonVerbucht(kennungen: string[]): Promise<Map<string, SchonVerbucht>> {
+  const raus = new Map<string, SchonVerbucht>();
   for (let i = 0; i < kennungen.length; i += JE_AUFRUF) {
     const { data, error } = await derClient().rpc('kontoauszug_schon_verbucht', { p_kennungen: kennungen.slice(i, i + JE_AUFRUF) });
     if (error) throw new Error(error.message);
-    for (const z of (data as { kennung: string; verbucht_am: string; verbucht_von_name: string | null }[] | null) ?? []) {
-      raus.set(z.kennung, { am: Date.parse(z.verbucht_am), ...(z.verbucht_von_name ? { von: z.verbucht_von_name } : {}) });
+    for (const z of (data as { kennung: string; verbucht_am: string; verbucht_von_name: string | null; rest?: number }[] | null) ?? []) {
+      raus.set(z.kennung, {
+        am: Date.parse(z.verbucht_am),
+        ...(z.verbucht_von_name ? { von: z.verbucht_von_name } : {}),
+        ...(Number(z.rest) > 0 ? { rest: Number(z.rest) } : {}),
+      });
     }
   }
   return raus;
