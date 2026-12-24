@@ -1384,6 +1384,30 @@ describe('Was schon in der Liste liegt', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     expect(screen.getByRole('textbox', { name: /Menge .* für Kupferrohr 15mm in der Liste/ })).toHaveValue('2');
   });
+  /*
+    PRÜFUNG 24.12.2026: „Rückgängig“ verglich Artikel und Baustelle. Frei
+    Getipptes trägt keinen Artikel und galt deshalb als dasselbe wie jede
+    andere freie Zeile — was nach dem Leeren dazukam, verschwand.
+  */
+  it('„Rückgängig“ holt die geleerte Liste zurück und lässt stehen, was seither dazukam', async () => {
+    zeige();
+    await userEvent.selectOptions(await baustelleFeld(), '2026-042');
+    const frei = async (name: string) => {
+      const knopf = handlung({ name: 'In die Liste' });
+      await userEvent.type(screen.getByLabelText('Bezeichnung'), name);
+      await userEvent.click(knopf);
+    };
+    const korb = () => (JSON.parse(localStorage.getItem('senklot.warenkorb:perl:u1') ?? '[]') as { materialName: string; quantity: number }[])
+      .map((z) => `${z.quantity} × ${z.materialName}`);
+    await frei('Eckventil');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Kupferrohr 15mm in die Liste' })));
+    await userEvent.click(handlung({ name: 'Liste leeren' }));
+    await frei('Siphon');
+    await userEvent.click(handlung({ name: 'Kupferrohr 15mm in die Liste' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(korb()).toEqual(['1 × Eckventil', '1 × Kupferrohr 15mm', '1 × Siphon', '1 × Kupferrohr 15mm']);
+    expect(screen.getByText('insgesamt 2 m in der Liste')).toBeInTheDocument();
+  });
   it('steht nach einem Neustart wieder da', async () => {
     localStorage.setItem(
       'senklot.warenkorb:perl:u1',

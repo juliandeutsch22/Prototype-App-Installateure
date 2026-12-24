@@ -80,8 +80,8 @@ export function meineAbwesenheit(vonIso: string, bisIso: string): Promise<pg.Abw
 
 export type { Abwesenheit } from './pg/vacations';
 
-export function createVacation(companyId: string, v: NewVacation): Promise<string> {
-  return pg.createVacation(companyId, v);
+export function createVacation(companyId: string, v: NewVacation, kennung?: string): Promise<string> {
+  return pg.createVacation(companyId, v, kennung);
 }
 
 export function deleteVacation(id: string): Promise<void> {

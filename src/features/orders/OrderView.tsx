@@ -830,13 +830,15 @@ export default function OrderView() {
                 /*
                   RÜCKGÄNGIG IN DER MELDUNG (F15): die Liste liegt nur auf
                   diesem Gerät, nichts ist gesendet — sie kommt genau so
-                  zurück. Was inzwischen neu dazukam, bleibt dahinter stehen.
+                  zurück. Was inzwischen neu dazukam, bleibt dahinter stehen
+                  — verglichen wird die Zeile, nicht der Artikel: frei
+                  Getipptes trägt keinen und fiel sonst weg (24.12.2026).
                 */
                 const vorher = cart;
                 korbAendern(() => []);
                 toast.info(vorher.length === 1 ? 'Liste geleert — 1 Artikel' : `Liste geleert — ${vorher.length} Artikel`, {
                   label: 'Rückgängig',
-                  onClick: () => korbAendern((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.materialId === z.materialId && v.projectNumber === z.projectNumber))]),
+                  onClick: () => korbAendern((jetzt) => [...vorher, ...jetzt.filter((z) => !vorher.some((v) => v.id === z.id))]),
                 });
               }}
             >

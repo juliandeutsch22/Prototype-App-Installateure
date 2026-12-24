@@ -171,6 +171,22 @@ describe('Erst ansehen, dann übernehmen', () => {
   });
 });
 
+// Prüfung 24.12.2026: brach es nach dem Anlegen ab, stand der Großhändler nach dem zweiten Versuch doppelt.
+it('ein zweiter Versuch legt den neuen Großhändler nicht noch einmal an', async () => {
+  lieferantAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+  zeige();
+  await userEvent.selectOptions(await screen.findByLabelText('Lieferant'), '');
+  await userEvent.type(screen.getByLabelText(/^Name des Lieferanten/), 'Holter');
+  for (const n of [1, 2]) {
+    await userEvent.upload(screen.getByLabelText('DATANORM-Datei'), datei(SAUBER));
+    await waitFor(() => expect(lieferantAnlegen).toHaveBeenCalledTimes(n));
+  }
+  await screen.findByText('Probelauf');
+  const [eins, zwei] = lieferantAnlegen.mock.calls.map((c: unknown[]) => c[3]);
+  expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+  expect(zwei).toBe(eins);
+});
+
 describe('Wenn die Felder anders stehen als erwartet', () => {
   it('sperrt die Übernahme, statt falsche Preise einzuspielen', async () => {
     /*

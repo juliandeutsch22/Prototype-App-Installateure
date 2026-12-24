@@ -35,7 +35,7 @@ const monteur: AppUser = {
  * Mit Parametern TYPISIERT, nicht benannt: sonst leitet TypeScript ein leeres
  * Tupel ab und der Zugriff auf `mock.calls[0][0]` scheitert im Build.
  */
-const createVacation = vi.fn<(a0: string, a1: unknown) => Promise<string>>(async () => 'v-neu');
+const createVacation = vi.fn<(a0: string, a1: unknown, a2?: string) => Promise<string>>(async () => 'v-neu');
 
 /**
  * Entschieden wird SERVERSEITIG. Der Browser schickt nur, welcher Antrag wie
@@ -70,7 +70,7 @@ vi.mock('@/lib/db/vacations', () => ({
   listOwnVacations: vi.fn(async (_b: string, uid: string) => antraege.filter((v) => v.userId === uid)),
   mitGebuchtenTeilen: vi.fn(async (liste: Vacation[]) => liste),
   listOpenVacations: vi.fn(async () => antraege.filter((v) => v.status === 'Beantragt')),
-  createVacation: (c: string, v: unknown) => createVacation(c, v),
+  createVacation: (c: string, v: unknown, k?: string) => createVacation(c, v, k),
   deleteVacation: (id: string) => deleteVacation(id),
   /*
     DAS ENTSCHEIDEN LAG BIS ZUM 19.09. IN `lib/functions.ts`, weil es unter
@@ -2223,6 +2223,61 @@ describe('Urlaubsseite nach Paket 19', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
     const meldung = await screen.findByRole('alert');
     expect(screen.getByRole('button', { name: 'Antrag einreichen' }).closest('form')).toContainElement(meldung);
+  });
+
+  /*
+    PRÜFUNG 24.12.2026: kam nur die Antwort nicht an, stand der Antrag nach dem
+    zweiten Versuch doppelt beim Büro. Die Datenbank erkennt ihn an der Kennung
+    (`neuanlageKennung.test.ts`).
+  */
+  describe('ein zweiter Versuch', () => {
+    const einreichen = () => userEvent.click(screen.getByRole('button', { name: 'Antrag einreichen' }));
+
+    it('trägt dieselbe Kennung, der nächste Antrag eine neue', async () => {
+      createVacation.mockRejectedValueOnce(new Error('Failed to fetch'));
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2026-11-02');
+      await datum('Bis (einschließlich)', '2026-11-06');
+      await einreichen();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByLabelText('Von')).not.toHaveValue('2026-11-02'));
+      await datum('Von', '2026-11-09');
+      await datum('Bis (einschließlich)', '2026-11-10');
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(3));
+      const [eins, zwei, drei] = createVacation.mock.calls.map((c) => c[2]);
+      expect(eins).toMatch(/^[0-9a-f-]{36}$/);
+      expect(zwei).toBe(eins);
+      expect(drei).not.toBe(eins);
+    });
+
+    it('mit anderem Zeitraum: nennt den schon eingereichten, holt ihn in die Liste und reicht dann den neuen ein', async () => {
+      createVacation.mockRejectedValueOnce(new Error('Failed to fetch'));
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2026-11-02');
+      await datum('Bis (einschließlich)', '2026-11-06');
+      await einreichen();
+      await screen.findByRole('alert');
+      // Der erste kam doch an, die Seite weiß es noch nicht.
+      antraege.push({ id: createVacation.mock.calls[0][2], companyId: 'perl', userId: 'm1', userName: 'Max Mustermann', von: '2026-11-02', bis: '2026-11-06', tage: 5, status: 'Beantragt' } as never);
+      createVacation.mockRejectedValueOnce(Object.assign(new Error('Der Antrag vom 02.11. – 06.11. (Urlaub) ist vom ersten Versuch schon eingereicht.'), { code: 'SL409' }));
+      await datum('Bis (einschließlich)', '2026-11-13');
+      await datum('Von', '2026-11-09');
+      await einreichen();
+      expect(await screen.findByText(/ist vom ersten Versuch schon eingereicht/)).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /02\.11\.2026 – 06\.11\.2026/ })).toBeInTheDocument();
+      // Das Getippte steht noch da; der nächste Tipp ist ein eigener Antrag.
+      expect(screen.getByLabelText('Von')).toHaveValue('2026-11-09');
+      await einreichen();
+      await waitFor(() => expect(createVacation).toHaveBeenCalledTimes(3));
+      const [eins, zwei, drei] = createVacation.mock.calls.map((c) => c[2]);
+      expect(zwei).toBe(eins);
+      expect(drei).not.toBe(eins);
+    });
   });
 
   it('bleibt gleich: Resturlaub, Beantragt und „nach Genehmigung“ rechnen wie bisher — auch mit Zeitausgleich daneben', async () => {

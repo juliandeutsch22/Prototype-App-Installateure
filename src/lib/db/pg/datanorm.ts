@@ -128,8 +128,9 @@ export function lieferantAnlegen(
   companyId: string,
   name: string,
   client?: SupabaseClient,
+  kennung?: string,
 ): Promise<string> {
-  return anlegen('suppliers', companyId, { name, active: true }, client);
+  return anlegen('suppliers', companyId, { name, active: true }, client, kennung);
 }
 
 export function rabattsaetze(

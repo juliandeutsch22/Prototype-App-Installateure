@@ -26,9 +26,9 @@ vi.mock('@/lib/db/pg/kern', () => ({
       }),
     },
   }),
-  anlegen: async () => {
+  einfuegenFallsNeu: async () => {
     if (zeileScheitert) throw new Error('Zeile abgewiesen');
-    return 'neue-id';
+    return true;
   },
   loeschen: async (_t: string, id: string) => {
     geloeschteZeilen.push(id);
