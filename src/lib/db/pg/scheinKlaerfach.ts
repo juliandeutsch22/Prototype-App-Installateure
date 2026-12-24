@@ -121,15 +121,23 @@ export function klaerfaelleHochladen(uid: string | null, client?: SupabaseClient
   if (laufend) return laufend;
   laufend = (async () => {
     let n = 0;
-    for (const g of await gesicherteScheine(uid).catch(() => [] as GesicherterSchein[])) {
-      // Nur die eigenen: ohne Konto (Vorgänge von vor P1-05) meldet niemand für einen anderen.
-      if (g.uid !== uid || g.klaerfallId) continue;
-      try {
-        await klaerfallMelden(g, client);
-        await gesichertEntfernen(g);
-        n += 1;
-      } catch {
-        // Bleibt auf dem Gerät — nichts geht verloren.
+    /*
+      Kam während des Hochladens etwas zur Kopie dazu, geht sie gleich noch
+      einmal hinauf: wer das Neue gesichert hat, bekam auf seinen Anstoß nur
+      diesen laufenden Lauf zurück. Der Server ergänzt denselben Fall.
+    */
+    for (let nochmal = true; nochmal;) {
+      nochmal = false;
+      for (const g of await gesicherteScheine(uid).catch(() => [] as GesicherterSchein[])) {
+        // Nur die eigenen: ohne Konto (Vorgänge von vor P1-05) meldet niemand für einen anderen.
+        if (g.uid !== uid || g.klaerfallId) continue;
+        try {
+          await klaerfallMelden(g, client);
+          if (await gesichertEntfernen(g)) n += 1;
+          else nochmal = true;
+        } catch {
+          // Bleibt auf dem Gerät — nichts geht verloren.
+        }
       }
     }
     return n;

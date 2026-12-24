@@ -221,6 +221,62 @@ describe('Ins Klärfach (K-6)', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  /*
+    Durchsicht Dezember 2026, Fund 6: während die abgelehnte Speicherung
+    hochgeladen wird, lehnt der Server auch das Unterschreiben ab, und es kommt
+    zur selben Kopie. Der Lauf nahm die Kopie danach nach ihrem Schlüssel weg —
+    mit der Unterschrift, die nie hochgeladen war.
+    GEGENPROBE (gesehen): am alten Stand ist der erste Fall rot (ein Aufruf,
+    Kopie weg).
+  */
+  const vorgang = (folge: number, funktion: string, parameter: Record<string, unknown> = {}) => ({
+    zeile: 's1', tabelle: 'work_sheets', art: 'aufruf' as const, versuche: 0, angelegt: 1_778_000_000_000 + folge, uid: 'm1', folge,
+    daten: { funktion, parameter: { p_id: 's1', ...parameter } },
+  });
+  const namen = (aufruf: unknown) => ((aufruf as { p_vorgaenge: { daten: { funktion: string } }[] }).p_vorgaenge).map((v) => v.daten.funktion);
+
+  it('kommt während des Hochladens die Unterschrift dazu, geht sie im selben Lauf hinterher — nicht verloren', async () => {
+    await scheinSichern([vorgang(1, 'schein_speichern')], 'verworfen');
+    const aufrufe: unknown[] = [];
+    const c = {
+      rpc: async (_f: string, p: unknown) => {
+        aufrufe.push(p);
+        if (aufrufe.length === 1) {
+          await scheinSichern([vorgang(2, 'schein_unterschreiben', { p_monteur: monteur, p_kunde: kunde })], 'verworfen');
+          // Der Anstoß dazu trifft auf den laufenden Lauf und bekommt nur diesen zurück.
+          void klaerfaelleHochladen('m1', c);
+        }
+        return { data: 'f1', error: null };
+      },
+    } as unknown as SupabaseClient;
+    expect(await klaerfaelleHochladen('m1', c)).toBe(1);
+    expect(aufrufe.map(namen)).toEqual([['schein_speichern'], ['schein_speichern', 'schein_unterschreiben']]);
+    expect(await gesicherteScheine('m1')).toEqual([]);
+  });
+
+  it('scheitert das Nachreichen, bleibt die ganze Kopie samt Unterschrift auf dem Gerät', async () => {
+    await scheinSichern([vorgang(1, 'schein_speichern')], 'verworfen');
+    let n = 0;
+    const c = {
+      rpc: async () => {
+        n += 1;
+        if (n > 1) return { data: null, error: { message: 'Failed to fetch' } };
+        await scheinSichern([vorgang(2, 'schein_unterschreiben', { p_monteur: monteur, p_kunde: kunde })], 'verworfen');
+        return { data: 'f1', error: null };
+      },
+    } as unknown as SupabaseClient;
+    await klaerfaelleHochladen('m1', c);
+    expect((await gesicherteScheine('m1'))[0].vorgaenge.map((v) => v.folge)).toEqual([1, 2]);
+  });
+
+  it('bleibt gleich: ein PDF-Vermerk während des Hochladens hält die Kopie nicht fest', async () => {
+    const g = await sichern('s1', 'p'.repeat(64));
+    const rpc = vi.fn(async () => { await gesichertPdfVermerken(g); return { data: 'f1', error: null }; });
+    expect(await klaerfaelleHochladen('m1', { rpc } as unknown as SupabaseClient)).toBe(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(await gesicherteScheine('m1')).toEqual([]);
+  });
+
   it('ein Fall aus dem Klärfach steht in derselben Form da wie eine Kopie', () => {
     expect(ausKlaerfall({ id: 'f1', scheinId: 's1', gemeldetVon: 'm1', gemeldetVonName: 'Max', grund: 'g', gemeldetAm: 5, vorgaenge: [] }))
       .toEqual({ schluessel: 'klaerfach|f1', kennung: 's1', uid: 'm1', grund: 'g', gesichertAm: 5, vorgaenge: [], klaerfallId: 'f1', gemeldetVonName: 'Max' });
