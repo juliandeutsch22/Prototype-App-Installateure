@@ -111,7 +111,23 @@ nach ihrer Größe.
 
 ## Läufe
 
-LÄUFE
+- `tsc`: 0 Fehler. `npm run lint`: 0.
+- Ganzer Einheitslauf (608 Dateien): 9546 von 9549 grün, **3 rot**: `lotRegelnQuelltext` (mein
+  `font-medium` in der Musterkarte, behoben) sowie `appZeichen` und `PlattformLot` (5-s-Grenze unter
+  Last). Alle drei Dateien danach einzeln grün (46 von 46). Der ganze Lauf ist seither nicht wiederholt;
+  nach der letzten Änderung an `datum.ts` und `tastatur.ts` liefen die elf betroffenen Dateien (85 von 85).
+- Linkssuite Chromium: 180 grün, **2 rot** (`bewegungen.spec.ts` B10 „zuklappen“ und F15 „Wischen“).
+  F15 allein dreimal grün. B10 fällt auch auf dem unveränderten Ausgangsstand (8 von 10 rot, hier 9 von 10):
+  bestand vor diesem Paket, offen.
+- Bau: in Ordnung: 279,7 KB vor dem ersten Bild, 256 Bausteine, Rechnungen 133,9 KB,
+  gemeinsamer Baustein 99,99 KB.
+- Nicht gelaufen: Linkssuite in WebKit, Durchklick und Datenbankprüfungen (keine Änderung an Datenbank,
+  Edge Functions oder Inhaltsregel).
+
+**Leistungsbudget:** Der gemeinsame Baustein liegt mit diesem Paket fast an seiner Grenze von 100 KB
+(Zuwachs rund 0,4 KB). Kommen die Pakete 9 und 11 dazu, reicht das voraussichtlich nicht. Die Grenze
+bleibt; entlasten würde, `PasswortAendern` (geschätzt −1,4 KB) und `ZweiFaktorEinrichten` (geschätzt
+−1,1 KB) erst bei Bedarf zu laden.
 
 ## Nicht gebaut, mit Grund
 - **Die Ansichten** (Plan 9.3): Umbenennungen, Formate, Tastaturen und Fehlertexte je Seite.
