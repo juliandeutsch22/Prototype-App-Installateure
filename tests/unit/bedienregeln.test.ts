@@ -91,7 +91,7 @@ function einstellungsDateien(): string[] {
   return [...alle].sort();
 }
 
-const FENSTER = new Set(['BottomSheet', 'ConfirmDialog', 'AktenBearbeiten', 'NeuFormular', 'Speicherleiste', 'Fensteraktionen']);
+const FENSTER = new Set(['BottomSheet', 'ConfirmDialog', 'AktenBearbeiten', 'FormularFenster', 'NeuFormular', 'Speicherleiste', 'Fensteraktionen']);
 
 /** Knöpfe, die „… speichern“ heißen und nicht in der Speicherleiste oder einem Fenster stehen. */
 function speichernImFluss(datei: string, text?: string): string[] {
@@ -149,7 +149,7 @@ describe('U1 · Muster 3: Formular und Einstellung speichern über die Speicherl
 /* ── U4: Knöpfe eines Fensters ──────────────────────────────────────────── */
 
 /** Bausteine, deren Inhalt ein Fenster ist. */
-const FENSTER_BAUSTEINE = new Set(['BottomSheet', 'AktenBearbeiten', 'NeuFormular']);
+const FENSTER_BAUSTEINE = new Set(['BottomSheet', 'AktenBearbeiten', 'FormularFenster', 'NeuFormular']);
 
 /** Die Musterseite zeigt die Knopfgestalten absichtlich nebeneinander. */
 const NICHT_GEPRUEFT = ['src/features/muster/'];
@@ -291,5 +291,119 @@ describe('U2 · „Neu …“ öffnet am Handy ein Blatt von unten', () => {
     expect(neuAufDerSeite('alt.tsx', benutzer)).toHaveLength(1);
     const zeit = `export const X = () => <div>{!amHandy && (<Card title={editing ? 'Eintrag bearbeiten' : 'Neuen Eintrag erfassen'} />)}</div>;`;
     expect(neuAufDerSeite('neu.tsx', zeit)).toEqual([]);
+  });
+});
+
+/* ── Wo ein ⋯ stehen darf (Paket 9, Durchsicht 23.11.2026) ──────────────── */
+
+/*
+  DAS ⋯ HAT VIER ORTE UND NICHT MEHR: im Seitenkopf (`mehr`), im Fuß eines
+  Fensters (`weitere` der `Fensteraktionen`), in einem Fenster und an einer
+  Zeile (`ListRow`). Steht es irgendwo im Inhalt, weiß niemand, wovon es das
+  Weitere ist. Eine Zuweisung wird bis zu ihren Verwendungen verfolgt
+  (`const mehr = <RowMenu …/>`), ein eigener Baustein ebenso
+  (`<RechnungenMenue />` in `mehr`).
+*/
+const MEHR_ORTE = new Set(['mehr', 'weitere']);
+/** Der Baustein selbst: er setzt das ⋯ aus `weitere` zusammen. */
+const MEHR_BAUSTEIN = 'src/components/Fensteraktionen.tsx';
+/** Die Musterseite zeigt das ⋯ auch für sich. */
+const MEHR_MUSTER = 'src/features/muster/';
+/**
+ * Benannte Ausnahme (E-R4, `style.md`): an der Angebotsakte stehen die
+ * nächsten Schritte im Blatt „Nächster Schritt“ — das ⋯ dort trägt nur, was
+ * zu diesem Schritt gehört, nicht die Aktionen der Akte (die stehen im
+ * Seitenkopf).
+ */
+const MEHR_AUSNAHMEN: Record<string, string> = {
+  'src/features/quotes/AngebotView.tsx': 'die nächsten Schritte am Angebot',
+};
+
+type Quellen = Record<string, string>;
+
+function umgebendeFunktion(n: ts.Node): string | null {
+  for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
+    if (ts.isFunctionDeclaration(p) && p.name) return p.name.text;
+    if ((ts.isArrowFunction(p) || ts.isFunctionExpression(p)) && ts.isVariableDeclaration(p.parent) && ts.isIdentifier(p.parent.name)) return p.parent.name.text;
+  }
+  return null;
+}
+
+/** Steht die Stelle an einem der vier Orte? Sonst `null` — oder der Name, unter dem sie weitergereicht wird. */
+function mehrOrt(e: ts.Node): 'ja' | { name: string; art: 'variable' | 'baustein' } | null {
+  for (let n: ts.Node | undefined = e.parent; n; n = n.parent) {
+    if (ts.isJsxAttribute(n) && MEHR_ORTE.has(n.name.getText())) return 'ja';
+    if (istElement(n) && (FENSTER_BAUSTEINE.has(tagName(n)) || tagName(n) === 'ListRow')) return 'ja';
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && !(n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)))) {
+      return { name: n.name.text, art: 'variable' };
+    }
+  }
+  const f = umgebendeFunktion(e);
+  return f && /^[A-Z]/.test(f) ? { name: f, art: 'baustein' } : null;
+}
+
+/** Alle ⋯, die an keinem der vier Orte ankommen. `quellen` ersetzt für die Gegenprobe den Bestand. */
+export function mehrAmFalschenOrt(quellen?: Quellen): string[] {
+  const dateien = quellen ? Object.keys(quellen) : tsxDateien();
+  const inhalt = (d: string) => quellen?.[d];
+  const pruefen = (datei: string, e: ts.Node, tiefe = 0): boolean => {
+    const wo = mehrOrt(e);
+    if (wo === 'ja') return true;
+    if (!wo || tiefe > 4) return false;
+    if (wo.art === 'variable') {
+      const verwendet: ts.Node[] = [];
+      const gehen = (n: ts.Node) => {
+        if (ts.isIdentifier(n) && n.text === wo.name && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n) && !ts.isJsxAttribute(n.parent) && !ts.isPropertyAssignment(n.parent)) verwendet.push(n);
+        ts.forEachChild(n, gehen);
+      };
+      gehen(baum(datei, inhalt(datei)));
+      return verwendet.length > 0 && verwendet.every((v) => pruefen(datei, v, tiefe + 1));
+    }
+    const stellen = dateien.flatMap((d) => elemente(d, inhalt(d)).filter((x) => tagName(x) === wo.name).map((x) => [d, x] as const));
+    return stellen.length > 0 && stellen.every(([d, x]) => pruefen(d, x, tiefe + 1));
+  };
+  return dateien
+    .filter((d) => d !== MEHR_BAUSTEIN && !d.startsWith(MEHR_MUSTER))
+    .flatMap((d) => elemente(d, inhalt(d)).filter((e) => tagName(e) === 'RowMenu').filter((e) => !pruefen(d, e)))
+    .map((e) => `${ort(e)}: ${attribut(e as Element, 'about') ? (attribut(e as Element, 'about') as ts.Node).getText().slice(0, 60) : ''}`);
+}
+
+describe('⋯ steht nur im Seitenkopf, im Fuß, im Fenster und an der Zeile', () => {
+  const istAusnahme = (fund: string) => Object.entries(MEHR_AUSNAHMEN).some(([datei, text]) => fund.startsWith(`${datei}:`) && fund.includes(text));
+
+  it('kein ⋯ mitten im Inhalt — außer der benannten Ausnahme', () => {
+    const funde = mehrAmFalschenOrt();
+    expect(funde.filter((f) => !istAusnahme(f))).toEqual([]);
+    // Die Ausnahme gibt es noch, genau einmal — sonst gehört sie gestrichen.
+    expect(funde.filter(istAusnahme)).toHaveLength(Object.keys(MEHR_AUSNAHMEN).length);
+  }, 60_000);
+
+  it('Gegenprobe: ein ⋯ im Kartenkopf, im Text oder über eine Variable dorthin fällt auf', () => {
+    const datei = 'src/x.tsx';
+    const menue = '<RowMenu about="x" items={[]} />';
+    const falsch = [
+      `export const X = () => <Card title="B" action={${menue}} />;`,
+      `export const X = () => <div>${menue}</div>;`,
+      `export function X() { const m = a ? ${menue} : undefined; return <div><PageHeader title="B" mehr={m} />{m}</div>; }`,
+      // Ein eigener Baustein, der an einer Stelle im Inhalt landet.
+      `function Menue() { return ${menue}; } export const X = () => <div><PageHeader title="B" mehr={<Menue />} /><Menue /></div>;`,
+    ];
+    for (const quelle of falsch) expect(mehrAmFalschenOrt({ [datei]: quelle }), quelle).toHaveLength(1);
+  });
+
+  it('bleibt erlaubt: die vier Orte, auch über eine Variable und einen eigenen Baustein', () => {
+    const menue = '<RowMenu about="x" items={[]} />';
+    const richtig = [
+      `export const X = () => <PageHeader title="B" mehr={a ? ${menue} : undefined} />;`,
+      `export function X() { const m = a ? ${menue} : undefined; return <PageHeader title="B" mehr={b ? m : undefined} />; }`,
+      `export const X = () => <ListRow title="B">{darf && ${menue}}</ListRow>;`,
+      `export const X = () => <BottomSheet open label="x" onClose={z}><div>${menue}</div></BottomSheet>;`,
+    ];
+    for (const quelle of richtig) expect(mehrAmFalschenOrt({ 'src/x.tsx': quelle }), quelle).toEqual([]);
+    // Über zwei Dateien, wie `RechnungenMenue`.
+    expect(mehrAmFalschenOrt({
+      'src/menue.tsx': `export default function Menue() { return ${menue}; }`,
+      'src/seite.tsx': 'export const X = () => <PageHeader title="B" mehr={<Menue />} />;',
+    })).toEqual([]);
   });
 });
