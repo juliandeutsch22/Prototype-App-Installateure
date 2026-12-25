@@ -49,7 +49,7 @@ export default function UrlaubHinweise({ hinweise, company, onGelesen }: {
         // Ganz offen: der Wortlaut ist der Hinweis selbst. Hinter „Anzeigen“ hätte ihn vielleicht niemand gelesen.
         <Hinweiszeile offenWeil="Der Wortlaut ist der gesetzliche Hinweis; nur gelesen zählt er.">
           {neu.map((j) => (
-            <p key={j.hinweis.id}><b>Urlaub aus {j.hinweis.urlaubsjahr}:</b> {hinweisText(j, company?.name)}</p>
+            <p key={j.hinweis.id} className="mt-2 first:mt-0"><b>Urlaub aus {j.hinweis.urlaubsjahr}:</b> {hinweisText(j, company?.name)}</p>
           ))}
           <GelesenKnopf ids={neu.map((j) => j.hinweis.id)} onGelesen={onGelesen} />
         </Hinweiszeile>

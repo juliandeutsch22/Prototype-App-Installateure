@@ -28,7 +28,7 @@ interface Stand {
 function hinweisStand(h: UrlaubHinweis): string {
   const wie = h.anlass === 'ausserhalb' ? 'außerhalb der App erteilt' : 'von Senklot erteilt';
   const gelesen = h.anlass === 'ausserhalb' ? null : h.gelesenAm ? `gelesen am ${datumAT(localDateStr(new Date(h.gelesenAm)))}` : 'noch nicht gelesen';
-  return [`am ${datumAT(h.erteiltAm)} ${wie}`, gelesen, h.rechtzeitig ? null : 'zu spät, der Urlaub bleibt'].filter(Boolean).join(', ');
+  return [`am ${datumAT(h.erteiltAm)} ${wie}`, gelesen, h.rechtzeitig ? null : 'zu spät'].filter(Boolean).join(', ');
 }
 
 /**
@@ -99,7 +99,10 @@ export default function UrlaubHinweiseKarte({ person, regel, halbeTage, eintritt
                     <>
                       <Angaben teile={[
                         bis < heute ? 'nicht verjährt, weil kein rechtzeitiger Hinweis festgehalten ist'
-                          : g.offen > 0 && `verjährt mit Ablauf des ${datumAT(bis)}`,
+                          // Mit einem Hinweis, der zu spät kam, bleibt der Urlaub — dann darf hier kein Ablauf stehen.
+                          : g.offen > 0 && (h.length > 0 && h.every((x) => !x.rechtzeitig)
+                            ? 'verjährt nicht, der Hinweis kam zu spät'
+                            : `verjährt mit Ablauf des ${datumAT(bis)}`),
                         g.jahr < stand.jahr && h.length === 0 && bis >= heute && 'noch kein Hinweis',
                       ]} />
                       {h.map((x) => <span key={x.id} className="mt-1 block text-meta text-ink-muted">Hinweis {hinweisStand(x)}{x.vermerk ? ` — ${x.vermerk}` : ''}</span>)}

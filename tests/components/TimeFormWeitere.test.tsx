@@ -167,7 +167,7 @@ describe('Weitere Angaben', () => {
     const nutzer = userEvent.setup();
     const { unmount } = zeichne();
     await nutzer.click(zeile());
-    expect(screen.getByText('Die Wegzeit zählt nicht als Arbeitszeit.')).toBeVisible();
+    expect(screen.getByText('Zählt nicht als Arbeitszeit.')).toBeVisible();
     await nutzer.click(screen.getByRole('button', { name: 'Was bedeutet Wegzeit?' }));
     expect(screen.getByText(/Beginnt die Arbeit im Betrieb, gehört die Fahrt zur Baustelle in Von–Bis/)).toBeVisible();
     unmount();
@@ -175,10 +175,10 @@ describe('Weitere Angaben', () => {
     firma.wegzeitVerlauf = [{ ab: '2026-01-01', zaehlt: true }];
     const buchung = { id: 'e1', date: '2026-09-23', status: 'Anwesend', startTime: '07:00', endTime: '15:30', projectNumber: 'B-1', userId: 'u1' } as TimeEntry & { id: string };
     const neu = zeichne({ entry: buchung });
-    expect(screen.getByText('Die Wegzeit zählt zur Arbeitszeit.')).toBeInTheDocument();
+    expect(screen.getByText('Zählt zur Arbeitszeit.')).toBeInTheDocument();
     neu.unmount();
     // Eine gespeicherte Buchung mit Wegzeit behält, was an ihr steht.
     zeichne({ entry: { ...buchung, travelTime: 30, wegzeitZaehlt: false } });
-    expect(screen.getByText('Die Wegzeit zählt nicht als Arbeitszeit.')).toBeInTheDocument();
+    expect(screen.getByText('Zählt nicht als Arbeitszeit.')).toBeInTheDocument();
   });
 });

@@ -1839,6 +1839,14 @@ describe('Offener Urlaub, Hinweise und Urlaubsjahr je Person', () => {
     expect(karte).toHaveTextContent('noch kein Hinweis');
   });
 
+  it('ein Hinweis, der zu spät kam: kein Ablauf, der Urlaub bleibt', async () => {
+    urlaubHinweise = [hinweis({ rechtzeitig: false, erteiltAm: '2026-10-05' })];
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('verjährt nicht, der Hinweis kam zu spät');
+    expect(karte).not.toHaveTextContent('mit Ablauf des 31.12.2026');
+  });
+
   it('nach der Frist: ohne Hinweis bleiben die Tage, mit Hinweis sind sie weg', async () => {
     vi.setSystemTime(new Date(2027, 0, 4, 10));
     const karte = await oeffne();

@@ -1200,15 +1200,25 @@ export default function TimeForm({
   const weitereFelder = (
     <>
       <FormGrid>
-        {standardAn('travelTime') && <InputField
-          id="travelTime"
-          label="Wegzeit (Min.)"
-          type="number"
-          tastatur="ganz"
-          min="0"
-          value={travelTime}
-          onChange={(e) => setTravelTime(e.target.value)}
-        />}
+        {standardAn('travelTime') && <div>
+          <InputField
+            id="travelTime"
+            label="Wegzeit (Min.)"
+            type="number"
+            tastatur="ganz"
+            min="0"
+            value={travelTime}
+            onChange={(e) => setTravelTime(e.target.value)}
+            {...(status === 'Anwesend' ? { 'aria-describedby': 'travelTime-zaehlt' } : {})}
+          />
+          {/* Am Feld, nicht am Ende der Angaben (Z-14): die Fahrt ab dem Betrieb steht sonst hier und fehlt in der Arbeitszeit. */}
+          {status === 'Anwesend' && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
+              <span id="travelTime-zaehlt">{wegzeitZaehlt ? 'Zählt zur Arbeitszeit.' : 'Zählt nicht als Arbeitszeit.'}</span>
+              <InfoHint about="Wegzeit">{WEGZEIT_HILFE}</InfoHint>
+            </div>
+          )}
+        </div>}
         {/*
           DER BEZIRK STEHT FEST DAVOR statt als Platzhalter — getippt wurde er
           mal mit, mal ohne Bindestrich, mal gar nicht. Welcher, legt jeder
@@ -1241,15 +1251,6 @@ export default function TimeForm({
         onChange={(e) => setHelperName(e.target.value)}
       />}
 
-      {/* Was in das Feld gehört und ob es zählt (Z-14): die Fahrt ab dem Betrieb steht sonst hier und fehlt in der Arbeitszeit. */}
-      {standardAn('travelTime') && status === 'Anwesend' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-meta text-ink-muted">
-            {wegzeitZaehlt ? 'Die Wegzeit zählt zur Arbeitszeit.' : 'Die Wegzeit zählt nicht als Arbeitszeit.'}
-          </p>
-          <InfoHint about="Wegzeit">{WEGZEIT_HILFE}</InfoHint>
-        </div>
-      )}
       {/* Eine Gruppe mit Linie oben statt eines getönten Kastens in der Karte. */}
       {canHaveProject && standardAn('isEmergency') && <fieldset className="border-t border-line pt-2">
         <legend className="pr-2 section-label">Zuschläge</legend>
