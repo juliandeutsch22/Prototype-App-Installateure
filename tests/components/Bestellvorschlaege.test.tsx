@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Bestellvorschlag } from '@/lib/db/materialdeckung';
 import Bestellvorschlaege from '@/features/orders/Bestellvorschlaege';
-import { bestellFehler, vorschlagGrundText, vorschlagGruppen } from '@/features/orders/bestellvorschlag';
+import { bestellFehler, vorschlagGrund, vorschlagGruppen } from '@/features/orders/bestellvorschlag';
 
 /**
  * BESTELLVORSCHLÄGE (M04b, E14/G03) — Ansicht über der Einkaufsliste.
@@ -59,7 +59,9 @@ describe('Bestellvorschläge', () => {
     expect(await screen.findByRole('checkbox', { name: 'Absperrventil übernehmen' })).toBeChecked();
     const koepfe = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(koepfe).toEqual(['Bacher', 'Frauenthal', 'Ohne Großhändler']);
-    expect(screen.getByText('Frei 2 Stk, Mindestmenge 5 Stk · bis Sollbestand 12 Stk · in Schritten zu 5 Stk')).toBeInTheDocument();
+    // Höchstens ein Punkt je Zeile (Punktregel): die dritte Angabe beginnt eine neue.
+    expect(screen.getByText('Frei 2 Stk, Mindestmenge 5 Stk · bis Sollbestand 12 Stk')).toBeInTheDocument();
+    expect(screen.getByText('in Schritten zu 5 Stk')).toBeInTheDocument();
     expect(screen.getByText('Für Rüstlisten und Zusagen fehlen 3 Stk')).toBeInTheDocument();
     expect(screen.getAllByRole('textbox', { name: 'Menge (Stk)' })).toHaveLength(3);
     expect(screen.getByRole('button', { name: '3 Vorschläge übernehmen' })).toBeInTheDocument();
@@ -113,7 +115,7 @@ describe('Bestellvorschläge', () => {
 describe('Bausteine', () => {
   it('Gruppen und Grund', () => {
     expect(vorschlagGruppen(liste).map((g) => g.name)).toEqual(['Bacher', 'Frauenthal', 'Ohne Großhändler']);
-    expect(vorschlagGrundText(V({ materialId: 'x', name: 'X', zulauf: 4 }))).toBe('Frei 2 Stk, Mindestmenge 5 Stk · 4 Stk schon auf der Einkaufsliste');
+    expect(vorschlagGrund(V({ materialId: 'x', name: 'X', zulauf: 4 }))).toEqual(['Frei 2 Stk, Mindestmenge 5 Stk', '4 Stk schon auf der Einkaufsliste']);
   });
 
   it('Sollbestand nie unter der Mindestmenge, Verpackungseinheit in Stück ganz — wie die Datenbank', () => {

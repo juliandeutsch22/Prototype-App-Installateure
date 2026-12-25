@@ -158,6 +158,12 @@ export default function Einkaufsliste({
   const [katalog, setKatalog] = useState<Map<string, Pick<Material, 'articleNumber' | 'unit' | 'verpackungseinheit'>>>(new Map());
   /** Die Nummer je Artikel und Großhändler (M03a) — bestellt wird mit der des Großhändlers. */
   const [nummern, setNummern] = useState<Map<string, string>>(new Map());
+  /**
+   * Für welche Artikel Katalog und Nummern schon gefragt sind. Vorher lässt sich
+   * nicht bestellen: der Beleg hält fest, was dasteht, und die Artikelnummer
+   * käme nie mehr nach.
+   */
+  const [gefragt, setGefragt] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
   /**
@@ -212,18 +218,19 @@ export default function Einkaufsliste({
   useEffect(() => {
     let weg = false;
     const ids = materialIds ? materialIds.split('|') : [];
-    void katalogFuer(company.id, ids)
+    const artikel = katalogFuer(company.id, ids)
       .then((k) => {
         if (!weg) setKatalog(k);
       })
       // Ohne Katalog stehen Name und Menge trotzdem da — nur ohne Art.-Nr.
       .catch(() => undefined);
-    void lieferantenNummern(company.id, ids)
+    const jeHaendler = lieferantenNummern(company.id, ids)
       .then((n) => {
         if (!weg) setNummern(n);
       })
       // Ohne sie steht die Artikelnummer des Stamms, wie bisher.
       .catch(() => undefined);
+    void Promise.all([artikel, jeHaendler]).then(() => { if (!weg) setGefragt(materialIds); });
     return () => {
       weg = true;
     };
@@ -465,7 +472,7 @@ export default function Einkaufsliste({
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                       <Button
                         variant="secondary"
-                        disabled={laeuft !== null || !h}
+                        disabled={laeuft !== null || !h || gefragt !== materialIds}
                         onClick={() => setBestellen({ supplierId: g.supplierId!, offen: true })}
                       >
                         Bestellen …
@@ -600,7 +607,7 @@ export default function Einkaufsliste({
         confirmLabel="Geliefert"
         confirmTone="primary"
         message={lieferung
-          ? `${fmtMenge(lieferung.o.menge)}${lieferung.o.einheit ? ` ${lieferung.o.einheit}` : ''} × ${lieferung.o.bezeichnung} — ${
+          ? `${mengeText(lieferung.o.menge, lieferung.o.einheit)} ${lieferung.o.bezeichnung} — ${
             lieferung.o.art === 'lager' ? 'geht ins Lager' : 'die Anforderung wird abholbereit'}. Das ist der Wareneingang — im Lager nicht noch einmal einbuchen.`
           : ''}
         gesperrt={!lieferung || teilwahl(lieferung.menge, lieferung.o.menge).art === 'fehler'
@@ -622,7 +629,7 @@ export default function Einkaufsliste({
               ? undefined
               : 'Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.'),
             w.art === 'teil'
-              ? `${fmtMenge(menge)} × ${f.o.bezeichnung} geliefert — der Rest bleibt bestellt`
+              ? `${mengeText(menge, f.o.einheit)} ${f.o.bezeichnung} geliefert — der Rest bleibt bestellt`
               : f.o.art === 'lager'
                 ? `${f.o.bezeichnung} ist da ${imLager}`
                 : `${f.o.bezeichnung} ist da — abholbereit`,
@@ -724,7 +731,7 @@ export default function Einkaufsliste({
         title="Bestellung stornieren?"
         confirmLabel="Stornieren"
         message={storno
-          ? `${fmtMenge(storno.o.menge)}${storno.o.einheit ? ` ${storno.o.einheit}` : ''} × ${storno.o.bezeichnung} kommt nicht. `
+          ? `${mengeText(storno.o.menge, storno.o.einheit)} ${storno.o.bezeichnung} kommt nicht. `
             + 'Die Zeile steht danach wieder unter „Zu bestellen“ — dort neu bestellen oder von der Liste nehmen. Der Grund steht im Verlauf.'
           : ''}
         gesperrt={!storno || storno.grund.trim() === ''}
@@ -763,7 +770,7 @@ export default function Einkaufsliste({
         title="Erwarteter Liefertermin"
         confirmLabel="Speichern"
         confirmTone="primary"
-        message={terminFuer ? `${fmtMenge(terminFuer.menge)}${terminFuer.einheit ? ` ${terminFuer.einheit}` : ''} × ${terminFuer.bezeichnung}` : ''}
+        message={terminFuer ? `${mengeText(terminFuer.menge, terminFuer.einheit)} ${terminFuer.bezeichnung}` : ''}
         onCancel={() => setTerminFuer(null)}
         onConfirm={async () => {
           const o = terminFuer;
@@ -806,7 +813,7 @@ function vorgeschlagen(o: Unterwegs, eingabe: string | null | undefined, teil = 
 }
 
 function bestelltSatz(o: Unterwegs, mitName = false): string {
-  return `Bestellt: ${fmtMenge(o.menge)}${o.einheit ? ` ${o.einheit}` : ''}${mitName ? ` × ${o.bezeichnung}` : ''} — der Artikel zählt in ${o.artikelEinheit}. Wie viel ${o.artikelEinheit} kam?`;
+  return `Bestellt: ${mengeText(o.menge, o.einheit)}${mitName ? ` ${o.bezeichnung}` : ''} — der Artikel zählt in ${o.artikelEinheit}. Wie viel ${o.artikelEinheit} kam?`;
 }
 
 /**
@@ -946,7 +953,7 @@ function LagerPostenFormular({
         angelegtVonUid: meinUid,
         angelegtVonName: meinName,
       }, kennung.current);
-      toast.success(`${fmtMenge(zahl)}${einheit.trim() ? ` ${einheit.trim()}` : ''} × ${name} auf der Einkaufsliste`);
+      toast.success(`${mengeText(zahl, einheit.trim())} ${name} auf der Einkaufsliste`);
       leeren();
       setOffen(false);
       onAngelegt();

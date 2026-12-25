@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Company, EinkaufPosten, MaterialOrder } from '@/types';
@@ -208,7 +208,9 @@ beforeEach(() => {
 
 /** „Bestellen …“ beim Großhändler — das Fenster (M-9, D3-C6). */
 async function bestellFenster() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Bestellen …' }));
+  const knopf = await screen.findByRole('button', { name: 'Bestellen …' });
+  await waitFor(() => expect(knopf).toBeEnabled());
+  await userEvent.click(knopf);
   return screen.findByRole('dialog', { name: 'Bestellen' });
 }
 /** Das ⋯ im Fenster: PDF und Mailprogramm, ohne zu bestellen. */
@@ -844,6 +846,16 @@ describe('Einkaufsliste — die Bestellung als Beleg (M-9)', () => {
     expect(d).toHaveTextContent('Lager, Lagerweg 3');
     expect(d).toHaveTextContent('5 Stk noch offen');
     expect(d).toHaveTextContent('storniert 3 Stk: nicht lieferbar');
+  });
+
+  it('bestellt wird erst, wenn die Artikelnummern da sind — auf dem Beleg kämen sie nie mehr nach', async () => {
+    let fertig: (k: unknown) => void = () => undefined;
+    katalogMap.mockReturnValueOnce(new Promise((ok) => { fertig = ok; }) as never);
+    zeige([anf({ id: 'a' })]);
+    const knopf = await screen.findByRole('button', { name: 'Bestellen …' });
+    expect(knopf).toBeDisabled();
+    await act(async () => fertig(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]])));
+    await waitFor(() => expect(knopf).toBeEnabled());
   });
 
   it('ohne Baustelle keine Lieferung dorthin; eine überholte Liste bestellt nichts', async () => {

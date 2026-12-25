@@ -45,7 +45,7 @@ test('Vorschlag übernehmen, dann zeigen Woche, Tag und Formular dieselbe Fehlme
   // Erst wenn die Vorschläge da sind — vorher stünde dort die Ladeanzeige.
   await expect(unser).toBeChecked();
   const zeile = page.locator('li.zeile', { has: unser });
-  await expect(zeile).toContainText('Frei 2 Stk, Mindestmenge 5 Stk · bis Sollbestand 12 Stk · in Schritten zu 5 Stk');
+  await expect(zeile).toContainText('Frei 2 Stk, Mindestmenge 5 Stk · bis Sollbestand 12 Stk in Schritten zu 5 Stk');
   await expect(zeile.getByLabel(/^Menge/)).toHaveValue('10');
   // Nur diesen übernehmen: was andere Durchläufe im Betrieb vorschlagen lassen, bleibt.
   for (const kasten of await page.getByRole('checkbox', { name: / übernehmen$/ }).all()) {
@@ -56,7 +56,8 @@ test('Vorschlag übernehmen, dann zeigen Woche, Tag und Formular dieselbe Fehlme
   await page.getByRole('button', { name: '1 Vorschlag übernehmen' }).click();
   await expect(page.getByText('1 Vorschlag auf die Einkaufsliste übernommen')).toBeVisible();
   await expect(unser).toHaveCount(0);
-  await expect(page.locator('li.zeile', { hasText: `10 Stk × ${VORSCHLAG_ARTIKEL.name}` })).toBeVisible();
+  // Links der Artikel, rechts die Menge (D3-P8).
+  await expect(page.locator('li.zeile', { hasText: VORSCHLAG_ARTIKEL.name }).filter({ hasText: '10 Stk' })).toBeVisible();
   const { data: posten } = await admin.from('einkauf_posten').select('menge, bestellt_am').eq('material_id', id);
   expect((posten as { menge: number; bestellt_am: string | null }[]).map((p) => [Number(p.menge), p.bestellt_am])).toEqual([[10, null]]);
 

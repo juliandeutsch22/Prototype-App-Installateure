@@ -9,7 +9,7 @@
  */
 import type { MaterialOrder } from '@/types';
 import type { Ausgabe } from '@/features/invoices/ausgegebenesMaterial';
-import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
+import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, SEITE, type WithId } from './kern';
 import { eigeneAenderung } from '../eigeneAenderung';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
@@ -206,11 +206,18 @@ export interface AbholFrage {
  */
 export async function abholenFragen(orderIds: readonly string[]): Promise<Map<string, AbholFrage>> {
   if (orderIds.length === 0) return new Map();
-  const { data, error } = await derClient().rpc('anforderung_abholen_fragen', { p_orders: [...orderIds] });
-  if (error?.code === 'PGRST202') return new Map();
-  if (error) throw new Error(error.message);
-  return new Map(((data ?? []) as Array<{ id: string; artikel: string; einheit: string; verpackungseinheit: number | null }>)
-    .map((z) => [z.id, { artikel: z.artikel, einheit: z.einheit, packung: z.verpackungseinheit == null ? null : Number(z.verpackungseinheit) }]));
+  const fragen = new Map<string, AbholFrage>();
+  // Geblättert: eine still abgeschnittene Antwort hieße, dass die Sammelaktion ohne Frage falsch abbucht.
+  for (let von = 0; ; von += SEITE) {
+    const { data, error } = await derClient().rpc('anforderung_abholen_fragen', { p_orders: [...orderIds] }).range(von, von + SEITE - 1);
+    if (error?.code === 'PGRST202') return new Map();
+    if (error) throw new Error(error.message);
+    const teil = (data ?? []) as Array<{ id: string; artikel: string; einheit: string; verpackungseinheit: number | null }>;
+    for (const z of teil) {
+      fragen.set(z.id, { artikel: z.artikel, einheit: z.einheit, packung: z.verpackungseinheit == null ? null : Number(z.verpackungseinheit) });
+    }
+    if (teil.length < SEITE) return fragen;
+  }
 }
 
 /**

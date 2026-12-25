@@ -57,6 +57,7 @@ as $$
    where a.id = any(p_orders)
      and (app.betriebsmitglied(a.company_id) or app.support_schreibt(a.company_id))
      and (app.hat_rolle(array['Verwaltung', 'Buchhaltung']) or app.ist_fuehrung() or a.user_id = (select auth.uid()))
+   order by a.id
 $$;
 revoke all on function public.anforderung_abholen_fragen(uuid[]) from public, anon;
 grant execute on function public.anforderung_abholen_fragen(uuid[]) to authenticated, service_role;

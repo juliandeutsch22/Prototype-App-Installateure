@@ -4,6 +4,7 @@ import {
   bestellvorschlaegeUebernehmen,
   type Bestellvorschlag,
 } from '@/lib/db/materialdeckung';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { List, ListRow } from '@/components/ListRow';
@@ -13,7 +14,7 @@ import { useToast } from '@/components/Toast';
 import { fmtMenge } from '@/lib/belegLayout';
 import { mengeFehler } from '@/lib/einheit';
 import { grundAus } from '@/lib/fehlerGrund';
-import { vorschlagGruppen, vorschlagGrundText } from './bestellvorschlag';
+import { vorschlagGruppen, vorschlagGrund } from './bestellvorschlag';
 
 /**
  * BESTELLVORSCHLÄGE (M04b, E14/G03) über der Einkaufsliste.
@@ -158,7 +159,7 @@ export default function Bestellvorschlaege({
                       }
                       subtitle={
                         <>
-                          {vorschlagGrundText(v)}
+                          <Angaben teile={vorschlagGrund(v)} />
                           {f && <span className="block text-danger">{f}</span>}
                         </>
                       }

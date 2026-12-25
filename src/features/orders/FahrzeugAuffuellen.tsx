@@ -242,7 +242,7 @@ function Bestueckung({ ort, orte, companyId, lage, laden }: {
 
   return (
     <>
-      <InputField id="bestueckung-suche" label="Artikel hinzufügen" type="search" value={begriff} onChange={(e) => setBegriff(e.target.value)} placeholder="Name oder Artikelnummer" autoComplete="off" />
+      <InputField id="bestueckung-suche" label="Artikel hinzufügen" type="search" tastatur="suche" value={begriff} onChange={(e) => setBegriff(e.target.value)} placeholder="Name oder Artikelnummer" autoComplete="off" />
       {begriff.trim() && (
         ohneNetz ? <Hinweiszeile stufe="fehl" role="alert"><p>Die Suche braucht eine Verbindung.</p></Hinweiszeile>
           : passend.length === 0 ? <p className="text-meta text-ink-muted">{laeuft ? 'Sucht …' : 'Kein passender Artikel, der nicht schon in der Bestückung steht.'}</p>

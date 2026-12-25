@@ -67,7 +67,7 @@ export default function BestellungFenster({ id, company, onSchliessen, onGeaende
   const mail = b?.lieferantEmail && !ganzStorniert
     ? bestellMail({
         an: b.lieferantEmail,
-        betreff: `Bestellung ${b.nummer} · ${company.name}${b.lieferantKundennummer ? ` · Kd.-Nr. ${b.lieferantKundennummer}` : ''}`,
+        betreff: `Bestellung ${b.nummer} von ${company.name}${b.lieferantKundennummer ? ` · Kd.-Nr. ${b.lieferantKundennummer}` : ''}`,
         text: bestellText({
           company, kundennummer: b.lieferantKundennummer, zeilen: belegZeilen(b.zeilen), datum: datumAusMs(b.bestelltAm),
           besteller: b.bestellerName ?? undefined, nummer: b.nummer, lieferort,

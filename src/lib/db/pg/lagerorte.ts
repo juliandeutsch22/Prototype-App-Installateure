@@ -7,7 +7,7 @@
  * Prüfungen geht (Rechte, Betrieb, „kein Ort wird negativ“, Protokoll).
  */
 import type { Fahrzeug, Lagerbestand, Lagerort } from '@/types';
-import { abfragen, derClient, kanalHalten, type WithId } from './kern';
+import { abfragen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
 
 export function listLagerorte(companyId: string): Promise<WithId<Lagerort>[]> {
   return abfragen<Lagerort>('lagerorte', companyId, { sortiere: { feld: 'bezeichnung' } });
@@ -277,9 +277,7 @@ export interface BestueckungsZeile {
 
 /** Die Sollbestückung eines Fahrzeugs mit dem, was darin liegt und im Hauptlager frei ist. */
 export async function bestueckungLage(ortId: string): Promise<BestueckungsZeile[]> {
-  const { data, error } = await derClient().rpc('bestueckung_lage', { p_ort: ortId });
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as Array<Record<string, unknown>>).map((z) => ({
+  return (await rpcAlle<Record<string, unknown>>('bestueckung_lage', { p_ort: ortId })).map((z) => ({
     materialId: String(z.material_id),
     name: String(z.name),
     artikelnummer: z.artikelnummer ? String(z.artikelnummer) : null,
