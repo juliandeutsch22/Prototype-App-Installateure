@@ -74,7 +74,9 @@ export default function TermineKarte({
     if (!companyId) return Promise.resolve([] as Termin[]);
     if (vorgabe.bezug === 'frei') return listTermineImZeitraum(companyId, vorgabe.datum, vorgabe.datum);
     if (vorgabe.bezug === 'baustelle') return listTermineDerBaustelle(companyId, vorgabe.projectNumber);
-    return listTermineDesKunden(companyId, vorgabe.customerId, vorgabe.baustellen.map((b) => b.projectNumber));
+    // In seiner Akte unterscheidet nur die Baustelle; sein Name unter jedem Termin wiederholte die Überschrift (D2-T12).
+    return listTermineDesKunden(companyId, vorgabe.customerId, vorgabe.baustellen.map((b) => b.projectNumber))
+      .then((liste) => liste.map((t) => (t.projectNumber ? { ...t, ortName: '' } : t)));
     // `schluessel` fasst die Vorgabe zusammen — ein neues, gleiches Objekt lädt nicht neu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, schluessel]);

@@ -723,7 +723,11 @@ export default function CustomersView() {
             geladen={suche.trim() ? ohneSuche : kunden.length}
             grenze={grenze}
             einheit="Kunden"
-            onMehr={() => setGrenze((n) => n + KUNDEN_JE_SEITE)}
+            // Ein Weg am Listenende (D2-B11): erst das Geladene ganz zeigen, dann nachladen — und das Nachgeladene steht gleich da.
+            onMehr={sichtbar.length > gezeigt ? undefined : () => {
+              setGrenze((n) => n + KUNDEN_JE_SEITE);
+              setGezeigt(grenze + KUNDEN_JE_SEITE);
+            }}
             /*
               UNTER POSTGRES IST DER SATZ „Die Suche geht nur über diese"
               FALSCH — und eine Auskunft, die einmal danebenlag, wird beim

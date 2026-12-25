@@ -89,24 +89,24 @@ export function beurteile(
   vorlaufTage = VORLAUF_TAGE,
 ): Urteil {
   if (w.aktiv === false) {
-    return { stand: 'ruht', tage: null, text: 'Ruht — kein Termin.' };
+    return { stand: 'ruht', tage: null, text: 'Ruht — kein Termin' };
   }
   if (!w.faelligAm || !ISO.test(w.faelligAm)) {
-    return { stand: 'unklar', tage: null, text: 'Kein Termin hinterlegt.' };
+    return { stand: 'unklar', tage: null, text: 'Kein Termin hinterlegt' };
   }
   const tage = tageZwischen(heute, w.faelligAm);
   if (tage < 0) {
     const d = Math.abs(tage);
-    return { stand: 'überfällig', tage, text: `Seit ${d} ${d === 1 ? 'Tag' : 'Tagen'} überfällig.` };
+    return { stand: 'überfällig', tage, text: `Seit ${d} ${d === 1 ? 'Tag' : 'Tagen'} überfällig` };
   }
   if (tage <= vorlaufTage) {
     return {
       stand: 'fällig',
       tage,
-      text: tage === 0 ? 'Heute fällig.' : `Fällig in ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}.`,
+      text: tage === 0 ? 'Heute fällig' : `Fällig in ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}`,
     };
   }
-  return { stand: 'später', tage, text: `Fällig in ${tage} Tagen.` };
+  return { stand: 'später', tage, text: `Fällig in ${tage} Tagen` };
 }
 
 /** Was jetzt zu tun ist: überfällig und fällig, das Dringendste zuerst. */

@@ -33,6 +33,7 @@ import Icon from '@/components/Icon';
 import Nachladen from '@/components/Nachladen';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { type RowMenuItem } from '@/components/RowMenu';
+import LeerMitSchritt from '@/features/customers/LeerMitSchritt';
 import { naechsterSchritt, neuFuerMenue } from '@/features/customers/neuFuer';
 import AktenHandgriffe from '@/features/customers/AktenHandgriffe';
 import AktenKopf from '@/components/AktenKopf';
@@ -374,11 +375,12 @@ export default function LiegenschaftView() {
     </Card>
   );
 
+  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate, zusatzrechte(user, company)));
   const wartungenKarte = wartungAn ? (
     <Card id="l-wartungen" title="Wartungen" anzahl={wartungen.gesamt || undefined} buendig>
       {wartungen.zustand === 'laedt' ? <SkeletonList rows={1} />
         : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" mehrzahl onRetry={neuLaden} />
-          : wartungen.daten.length === 0 ? <EmptyState>{topFilter ? 'Für dieses Top keine Wartung.' : 'Keine Wartung in dieser Liegenschaft.'}</EmptyState>
+          : wartungen.daten.length === 0 ? <LeerMitSchritt schritte={rest} schritt="Neue Wartung">{topFilter ? 'Für dieses Top keine Wartung.' : 'Keine Wartung in dieser Liegenschaft.'}</LeerMitSchritt>
             : (
               <>
                 <List>
@@ -410,7 +412,6 @@ export default function LiegenschaftView() {
   );
 
   // V3: Baustelle, Angebot, Eingang, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
-  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate, zusatzrechte(user, company)));
   const bearbeiten: RowMenuItem = { label: 'Bearbeiten', onSelect: () => setFenster({ art: 'liegenschaft' }) };
   const menue: RowMenuItem[] = [
     ...rest,

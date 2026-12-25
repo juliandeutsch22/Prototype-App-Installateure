@@ -256,6 +256,14 @@ describe('Anlegen', () => {
     expect(terminAnlegen.mock.calls[0][1]).toMatchObject({ art: 'Besichtigung', projectNumber: null, customerId: 'k1' });
   });
 
+  it('in der Kundenakte steht am Termin die Baustelle, nicht noch einmal der Kunde (D2-T12)', async () => {
+    termine = [LIEFERUNG, { ...LIEFERUNG, id: 't9', art: 'Besichtigung', projectNumber: null, customerId: 'k1' }];
+    zeige({ bezug: 'kunde', customerId: 'k1', baustellen: [{ projectNumber: '2026-042', label: '2026-042' }] });
+    expect(await screen.findByText('2026-042')).toBeInTheDocument();
+    // Ohne Baustelle bleibt der Satz, der genau das sagt.
+    expect(screen.getAllByText(/Familie Huber/).map((x) => x.textContent)).toEqual(['Familie Huber (ohne Baustelle)']);
+  });
+
   it('in der Kundenakte mit Baustelle: vorgewählt ist seine erste', async () => {
     zeige({ bezug: 'kunde', customerId: 'k1', baustellen: [{ projectNumber: '2026-042', label: '2026-042 · Ringstraße 3' }] });
     await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));

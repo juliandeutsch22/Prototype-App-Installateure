@@ -28,6 +28,7 @@ import Nachladen from '@/components/Nachladen';
 import Card from '@/components/Card';
 import AktenBereiche, { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBereiche';
 import AktenKopf from '@/components/AktenKopf';
+import LeerMitSchritt from './LeerMitSchritt';
 import { naechsterSchritt, neuFuerMenue } from './neuFuer';
 import AktenHandgriffe from './AktenHandgriffe';
 import AktenTerminVorschau, { type AktenTerminStand } from '@/components/AktenTerminVorschau';
@@ -368,6 +369,8 @@ export default function KundenakteView() {
     );
   }
 
+  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate, zusatzrechte(user, company)) : [];
+  const { haupt, rest } = naechsterSchritt(neuFuer);
   const vies = (uidGeaendert: boolean) => <UidVies stand={uidPruefungStand} kunde={k} uidGeaendert={uidGeaendert} darfPruefen={!einblick} />;
   const stammdaten = <Card title="Kundendaten" id="k-daten">
     <StammdatenLesen k={k} />
@@ -462,7 +465,7 @@ export default function KundenakteView() {
       ) : wartungen.zustand === 'fehler' ? (
         <TeilFehler was="die Wartungen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : wartungen.daten.length === 0 ? (
-        <EmptyState>Keine Wartungsvereinbarung.</EmptyState>
+        <LeerMitSchritt schritte={rest} schritt="Neue Wartung">Keine Wartungsvereinbarung.</LeerMitSchritt>
       ) : (
         <ul className="divide-y divide-line">
           {wartungen.daten.map((w) => {
@@ -545,7 +548,7 @@ export default function KundenakteView() {
       ) : eingaenge.zustand === 'fehler' ? (
         <TeilFehler was="die Eingänge" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : eingaenge.daten.length === 0 ? (
-        <EmptyState>Noch kein Eingang.</EmptyState>
+        <LeerMitSchritt schritte={rest} schritt="Neuer Eingang">Noch kein Eingang.</LeerMitSchritt>
       ) : (
         <>
           <ul className="akten-belege">
@@ -584,7 +587,7 @@ export default function KundenakteView() {
       ) : angebote.zustand === 'fehler' ? (
         <TeilFehler was="die Angebote" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : angebote.daten.length === 0 ? (
-        <EmptyState>Noch kein Angebot.</EmptyState>
+        <LeerMitSchritt schritte={rest} schritt="Neues Angebot">Noch kein Angebot.</LeerMitSchritt>
       ) : (
         <>
           <ul className="akten-belege">
@@ -637,8 +640,6 @@ export default function KundenakteView() {
     </div>
   ) : null;
 
-  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate, zusatzrechte(user, company)) : [];
-  const { haupt, rest } = naechsterSchritt(neuFuer);
   // Unterwegs ist der Anruf der nächste Schritt; er steht gefüllt unter dem Titel, daneben kein zweiter gefüllter Knopf.
   const anrufZuerst = amHandy && !!k.contactPhone?.trim();
   const bearbeiten = { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) };

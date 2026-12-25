@@ -63,7 +63,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Baustelle anlegen“',
     trifft: muster(/^(Anlegen|Eingang erfassen)$/),
     heute: {
-      'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/materials/OffeneLieferantenartikel.tsx': 1,
     },
     falsch: ['Anlegen', 'Eingang erfassen'],
@@ -141,7 +140,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
       'src/features/assignments/EinsatzFormular.tsx': 2,
-      'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/orders/LagerDialoge.tsx': 1,
       'src/features/orders/LagerorteFenster.tsx': 1,
       'src/features/orders/ZaehllisteView.tsx': 1,
@@ -205,7 +203,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/maintenance/WartungenView.tsx': 2,
       'src/features/materials/Lieferantenvergleich.tsx': 3,
       'src/features/materials/OffeneLieferantenartikel.tsx': 2,
       'src/features/nachrichten/NachrichtenEinstellungen.tsx': 2,

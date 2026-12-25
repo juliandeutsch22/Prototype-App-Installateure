@@ -507,6 +507,26 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
       name: `Kunde ${String(i).padStart(3, '0')}`,
     })) as typeof kunden;
 
+  /** Ein Weg am Listenende (D2-B11): erst das Geladene ganz zeigen, dann nachladen. */
+  const weiterLaden = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+    await nutzer.click(await screen.findByRole('button', { name: /^und \d+ weitere anzeigen$/ }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+  };
+
+  it('ein Weg am Listenende: zugeklappt nur „und 180 weitere anzeigen“, der Satz bleibt; Nachgeladenes steht gleich da (D2-B11)', async () => {
+    searchCustomers.mockImplementation(async (_c, _b, max) => Array.from({ length: max ?? 200 }, (_, i) => ({
+      id: `k${i}`, companyId: 'perl', name: `Kunde ${String(i).padStart(3, '0')}`,
+    })) as typeof kunden);
+    const nutzer = userEvent.setup();
+    zeichne();
+    expect(await screen.findByRole('button', { name: 'und 180 weitere anzeigen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Weitere Kunden laden' })).toBeNull();
+    expect(screen.getByText('200 von möglicherweise mehr geladen.')).toBeInTheDocument();
+    await weiterLaden(nutzer);
+    expect(await screen.findByText('Kunde 399')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).toBeNull();
+  }, 30_000);
+
   it('holt nur eine Seite, nicht den ganzen Bestand', async () => {
     zeichne();
     await screen.findByText('Hausverwaltung Nord');
@@ -534,7 +554,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     */
     searchCustomers.mockResolvedValue(volleSeite());
     zeichne();
-    expect(await screen.findByRole('button', { name: 'Weitere Kunden laden' })).toBeInTheDocument();
+    expect(await screen.findByText('200 von möglicherweise mehr geladen.')).toBeInTheDocument();
     expect(screen.queryByText(/Suche geht nur über diese/)).toBeNull();
   });
 
@@ -552,7 +572,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     const nutzer = userEvent.setup();
     zeichne(`/customers?auswahl=${auswahl}`);
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 200, ''));
-    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+    await weiterLaden(nutzer);
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 400, ''));
     await nutzer.type(screen.getByLabelText('Kunden durchsuchen'), 'Huber');
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 400, 'Huber'));
@@ -563,7 +583,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     searchCustomers.mockResolvedValue(volleSeite());
     const nutzer = userEvent.setup();
     zeichne();
-    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+    await weiterLaden(nutzer);
     await waitFor(() =>
       expect(searchCustomers.mock.calls[searchCustomers.mock.calls.length - 1][2]).toBe(400));
   });
@@ -583,7 +603,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
       begriff.trim() ? [] : volleSeite());
     const nutzer = userEvent.setup();
     zeichne();
-    await screen.findByRole('button', { name: 'Weitere Kunden laden' });
+    await screen.findByText('200 von möglicherweise mehr geladen.');
 
     await nutzer.type(screen.getByLabelText('Kunden durchsuchen'), 'Zzzz');
     expect(await screen.findByText(/Gesucht wurde „.+“ in Name, Adresse und Telefon\./)).toBeInTheDocument();

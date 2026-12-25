@@ -244,6 +244,12 @@ describe('Tops und Beteiligte', () => {
 });
 
 describe('Baustellen je Top', () => {
+  it('ohne Wartung trägt der Leersatz den ersten Schritt (D2-I9)', async () => {
+    zeige(`/liegenschaften/${LID}?bereich=arbeiten`);
+    const satz = await screen.findByText(/^Keine Wartung in dieser Liegenschaft\./);
+    expect(within(satz).getByRole('button', { name: 'Neue Wartung' })).toBeInTheDocument();
+  });
+
   it('zeigt die Baustellen der Liegenschaft mit ihrem Top; der Filter geht an die Abfrage und in die Adresse', async () => {
     const ev = userEvent.setup();
     zeige(`/liegenschaften/${LID}?bereich=arbeiten`);

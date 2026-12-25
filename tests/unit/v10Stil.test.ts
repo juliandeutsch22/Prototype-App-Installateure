@@ -482,8 +482,8 @@ describe('V10 Aufträge', () => {
 
   it('Wartungen: je Zeile höchstens eine gerahmte Nebenhandlung — gefüllt ist nur „Neue Wartung“', () => {
     const w = aDatei('src/features/maintenance/WartungenView.tsx');
-    expect(w).toContain('<Button variant="secondary" onClick={() => einplanenFragen(w)}>Baustelle anlegen</Button>');
-    expect(w).not.toContain('<Button onClick={() => einplanenFragen(w)}>Baustelle anlegen</Button>');
+    expect(w).toContain('<Button variant="secondary" groesse="klein" onClick={() => einplanenFragen(w)}>Einplanen</Button>');
+    expect(w).not.toMatch(/<Button (groesse="klein" )?onClick=\{\(\) => einplanenFragen/);
   });
 
   it('die öffentliche Annahme zeigt Datumswerte mit gleich breiten Ziffern und bleibt ohne App-Hülle', () => {

@@ -524,7 +524,7 @@ describe('Wartungen in der Akte', () => {
     ];
     zeige();
     expect(await screen.findByText('Therme Vaillant ecoTEC')).toBeInTheDocument();
-    expect(screen.getByText('Seit 52 Tagen überfällig.')).toBeInTheDocument();
+    expect(screen.getByText('Seit 52 Tagen überfällig')).toBeInTheDocument();
   });
 
   it('bleibt weg, solange das Modul aus ist', async () => {
@@ -1339,6 +1339,18 @@ describe('Neu für diesen Kunden (V3)', () => {
     expect(menue).toEqual(expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Wartung']));
     expect(menue).not.toContain('Neue Baustelle');
     await nutzer.click(screen.getByRole('menuitem', { name: 'Neues Angebot' }));
+    expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
+  });
+
+  it('ein leeres Blatt trägt seinen ersten Schritt — mit dem Kunden in der Adresse, die Hauptaktion nicht noch einmal (D2-I9)', async () => {
+    const nutzer = userEvent.setup();
+    akte();
+    await nutzer.click(await screen.findByRole('tab', { name: 'Baustellen' }));
+    expect(within(await screen.findByText(/^Noch kein Eingang\./)).getByRole('button', { name: 'Neuer Eingang' })).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('tab', { name: 'Belege' }));
+    const satz = await screen.findByText(/^Noch kein Angebot\./);
+    expect(screen.getAllByRole('button', { name: 'Neue Baustelle' })).toHaveLength(1);
+    await nutzer.click(within(satz).getByRole('button', { name: 'Neues Angebot' }));
     expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
   });
 

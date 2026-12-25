@@ -19,7 +19,6 @@ import { abweichungen, quelldateien, type Bleibt } from './sichtbareTexte';
 const HEUTE: Record<string, number> = {
   'src/features/assignments/AssignmentsView.tsx': 2,
   'src/features/assignments/useWochenDaten.ts': 1,
-  'src/features/maintenance/WartungenView.tsx': 6,
   'src/features/materials/KatalogImport.tsx': 6,
   'src/features/materials/Lieferantenvergleich.tsx': 1,
   'src/features/materials/OffeneLieferantenartikel.tsx': 1,

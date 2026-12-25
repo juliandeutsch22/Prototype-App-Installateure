@@ -118,7 +118,7 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
   it('gleich geblieben: das Wort bleibt, wo eine Entscheidung Folgen hat oder es die Hauptaktion ist', () => {
     // Fensterfuß: Löschen bleibt ein rotes Wort — seit U4 (15.11.2026) im ⋯ des Fensters, mit Rückfrage.
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).toContain("[{ label: 'Löschen', danger: true, onSelect: () => { setLoeschenFuer(s); setOffen(null); } }]");
-    expect(quelle('src/features/maintenance/WartungenView.tsx')).toContain("[{ label: 'Löschen …', onSelect: () => setToDelete(bearbeitet), danger: true }]");
+    expect(quelle('src/features/maintenance/WartungFormular.tsx')).toContain("[{ label: 'Löschen …', onSelect: () => onLoeschen(wartung), danger: true }]");
     // Die Hauptaktion einer Seite und eines Abschnitts.
     expect(quelle('src/features/quotes/AngebotView.tsx')).toMatch(/>\s*PDF laden\s*</);
     expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("const bearbeiten = { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) };");

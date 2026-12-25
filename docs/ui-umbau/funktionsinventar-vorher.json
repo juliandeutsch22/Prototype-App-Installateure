@@ -4508,13 +4508,13 @@
   "ziel": "form"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Anlage",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Baujahr",
   "ziel": "ZahlWertFeld"
@@ -4526,7 +4526,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Der {…} war falsch — berichtigen",
   "ziel": "Schalter"
@@ -4538,13 +4538,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Hersteller",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Hinweis",
   "ziel": "InputField"
@@ -4556,13 +4556,13 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Intervall",
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Nächster Termin",
   "ziel": "InputField"
@@ -4580,7 +4580,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Seriennummer",
   "ziel": "InputField"
@@ -4592,13 +4592,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Typ",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Vereinbarung läuft",
   "ziel": "Schalter"
@@ -4622,7 +4622,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Zuletzt gewartet",
   "ziel": "InputField"
@@ -4633,7 +4633,7 @@
   "text": "Baustelle anlegen"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "eintrag",
   "text": "Löschen …"
  },
@@ -4656,7 +4656,7 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },

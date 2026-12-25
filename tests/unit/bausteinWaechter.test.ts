@@ -48,7 +48,6 @@ const STUFEN: Liste = {
   'src/features/auth/AnmeldeHuelle.tsx ×2': GEWOLLT('der ganze Weg in die App: Seite ohne Seitenkopf, dazu der Satz auf der Bühne'),
   'src/features/muster/MusterView.tsx ×2': GEWOLLT('zeigt die Titelschrift'),
   'src/features/muster/MusterSchreibweise.tsx ×1': GEWOLLT('zeigt die Titelskala: Seite'),
-  'src/features/maintenance/WartungenView.tsx ×1': OFFEN(18, 'V-12: Titel im Wartungsfenster'),
 };
 
 describe('Bausteine statt Handarbeit', () => {

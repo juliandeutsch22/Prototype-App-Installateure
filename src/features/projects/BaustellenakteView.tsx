@@ -811,11 +811,13 @@ export default function BaustellenakteView() {
             </Card>
             {/* Am Handy steht ein leerer Bereich schon als Zeile oben, was in einem Reiter liegt, einen Tipp weiter dort. */}
             {!(amHandy && angeboteStand !== 'fehler' && angebote.length === 0) && angeboteKarte}
-            {nachrichtenAn && <BaustelleNachrichten projektId={b.id} />}
+            {!amHandy && nachrichtenAn && <BaustelleNachrichten projektId={b.id} />}
             {!amHandy && einsatzAn && <EinsaetzeVorschau lage={einsatzLage} namen={(uid) => namen.get(uid)} />}
             {!amHandy && einsatzAn && <AktenTerminVorschau stand={terminStand} bereich="planung" />}
             {materialSichtbar && !(amHandy && (materialLage === null || (materialLage !== 'fehler' && materialLeer(materialLage)))) && <MaterialVorschau stand={materialLage} projectNumber={b.projectNumber} />}
             {rechnungenSichtbar && !(amHandy && (rechnungLage === null || (rechnungLage !== 'fehler' && rechnungLage.every((r) => r.paymentStatus === 'Storniert')))) && <RechnungenVorschau rechnungen={rechnungLage} projectNumber={b.projectNumber} onOeffnen={setOffeneRechnung} />}
+            {/* Am Handy zuletzt (D2-I10): Material und Rechnungen stehen dort nur, wenn es welche gibt. */}
+            {amHandy && nachrichtenAn && <BaustelleNachrichten projektId={b.id} />}
             {!amHandy && scheineSichtbar && <Card title="Jüngste Handwerksscheine" action={<AktenVerweis bereich="dokumente">Alle Scheine</AktenVerweis>}>
               {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" mehrzahl /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
                 : scheinStand.scheine.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es noch keinen Handwerksschein.</EmptyState>

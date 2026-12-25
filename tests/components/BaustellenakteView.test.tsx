@@ -356,6 +356,19 @@ describe('Die Bereiche der Akte am Handy', () => {
     expect(screen.queryByRole('heading', { name: 'Jüngste Handwerksscheine' })).toBeNull();
   }));
 
+  it('die Nachrichten stehen am Handy zuletzt, ihr Knopf im Kopf der Karte (D2-I10, D2-A19)', async () => amHandy(async () => {
+    rechnungen = [RECHNUNG('1', { dueDate: '2020-01-01' })];
+    zeige();
+    await bereiche();
+    const danach = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const nachrichten = screen.getByRole('heading', { name: 'Nachrichten' });
+    expect(danach(await screen.findByRole('heading', { name: 'Rechnungen' }), nachrichten)).toBe(true);
+    expect(danach(await screen.findByRole('heading', { name: 'Material' }), nachrichten)).toBe(true);
+    const knopf = await screen.findByRole('button', { name: 'Nachricht schreiben' });
+    expect(knopf.closest('.karte-kopf')).toBe(nachrichten.closest('.karte-kopf'));
+    expect(knopf.closest('.karte-kopf')).not.toBeNull();
+  }));
+
   it('ein leerer Bereich ist eine Zeile mit seiner Aktion — ohne Null und ohne eigenes Blatt', async () => amHandy(async () => {
     einsaetze = { kommend: [], vorher: [] };
     zeige();
