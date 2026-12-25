@@ -27,7 +27,6 @@ const TABELLE = /<table\b(?![^>]*className="tabelle[\s"])[^>]*>/g;
 const TABELLEN: Liste = {
   'src/features/assignments/WochenRaster.tsx ×2': GEWOLLT('Planungsraster mit eigener Klasse, Köpfe 13 px (E97: dichte Raster)'),
   'src/features/invoices/InvoicesView.tsx ×1': GEWOLLT('Positionen einer Rechnung: Eingabefelder in den Zellen, bis 1.199 px gestapelt; Kopf und Beträge in der Rolle, das Polster von `.tabelle` verschöbe die Felder gegen den Kopf (G2)'),
-  'src/features/settings/SettingsView.tsx ×1': OFFEN(20, 'V-8: Beispielrechnung'),
 };
 
 /* `<label>` mit `text-meta` nur in `Field` (V-11): Farbe, Abstand und Pflichtstern kommen von dort. */
@@ -52,7 +51,6 @@ const STUFEN: Liste = {
   'src/features/muster/MusterSchreibweise.tsx ×3': GEWOLLT('zeigt die Titelskala: Seite, Fenster, Blatt'),
   'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx ×3': OFFEN(18, 'V-12: Kundenseite der Annahme; dazu seit V11 die große Bruttosumme im ersten Blatt'),
   'src/features/maintenance/WartungenView.tsx ×1': OFFEN(18, 'V-12: Titel im Wartungsfenster'),
-  'src/features/plattform/Rechtstexte.tsx ×1': OFFEN(20, 'V-10: Titel in der Vorschau der Rechtstexte'),
 };
 
 describe('Bausteine statt Handarbeit', () => {

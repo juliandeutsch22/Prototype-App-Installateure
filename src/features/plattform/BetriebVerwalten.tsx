@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import Button from '@/components/Button';
+import Angaben from '@/components/Angaben';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import Fensteraktionen from '@/components/Fensteraktionen';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { InputField } from '@/components/Field';
 import { ErrorState } from '@/components/States';
@@ -33,6 +36,8 @@ const AKTION: Record<BetriebProtokollEintrag['aktion'], string> = {
 const zeit = (iso: string) =>
   new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const tag = (iso: string) => new Date(iso).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
 export default function BetriebVerwalten({
   betrieb, geaendert, notzugangOeffnen, onGeloescht,
 }: {
@@ -48,6 +53,7 @@ export default function BetriebVerwalten({
   const [bestaetigung, setBestaetigung] = useState('');
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [deaktivierenFragen, setDeaktivierenFragen] = useState(false);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [uebergabe, setUebergabe] = useState<Uebergabe | null>(null);
   const [protokoll, setProtokoll] = useState<BetriebProtokollEintrag[] | null>(null);
@@ -121,12 +127,16 @@ export default function BetriebVerwalten({
             Push und Nachtlauf ruhen, die Daten sind unverändert.
           </>
         ) : (
-          <>
-            <strong>Aktiv.</strong> Deaktivieren sperrt alle Konten und beendet offene Sitzungen;
-            Push und Nachtlauf ruhen, die Daten bleiben. Jederzeit rückgängig.
-          </>
+          <strong>Aktiv{betrieb.testbetrieb && '.'}</strong>
         )}
         {betrieb.testbetrieb && ' Als Testbetrieb gekennzeichnet: löschbar ohne Übergabe und ohne Frist.'}
+      </p>
+      {/* Stand vorher in jeder Zeile der Liste (D4-T17); gebraucht wird es hier. */}
+      <p className="text-meta text-ink-muted">
+        <Angaben teile={[
+          `angelegt am ${tag(betrieb.angelegtAm)}`,
+          `${betrieb.leitungskonten} ${betrieb.leitungskonten === 1 ? 'Leitungskonto' : 'Leitungskonten'}${betrieb.leitungskonten > 0 ? `, ${betrieb.leitungMitMail} mit E-Mail` : ''}`,
+        ]} />
       </p>
 
       {notzugangOeffnen && <Button variant="ghost" onClick={notzugangOeffnen}>Notzugang öffnen</Button>}
@@ -147,16 +157,19 @@ export default function BetriebVerwalten({
         placeholder="z. B. Kündigung zum 31.10., Antrag vom 01.10."
       />
 
-      <div className="flex flex-wrap gap-2">
-        {!deaktiviert ? (
+      {/*
+        DER ABSCHLUSS NACH DER REGEL DER FENSTER (D4-B8): das Seltene links, die
+        Hauptaktion rechts — beide unter dem Grund, den jeder Schritt braucht.
+        „Deaktivieren“ bleibt ein Knopf und wandert nicht ins ⋯ (E-B20).
+      */}
+      <Fensteraktionen
+        about={betrieb.name}
+        haupt={!deaktiviert ? (
           <Button
             variant="secondary"
             groesse="klein"
             disabled={laeuft || ohneGrund}
-            onClick={() => void schritt(async () => {
-              await betriebDeaktivieren(k, grund.trim());
-              return 'Deaktiviert. Alle Konten sind gesperrt, offene Sitzungen beendet.';
-            })}
+            onClick={() => setDeaktivierenFragen(true)}
           >
             Deaktivieren
           </Button>
@@ -175,13 +188,13 @@ export default function BetriebVerwalten({
             Wieder aktivieren
           </Button>
         )}
-        {/*
+        /*
           NACHTRÄGLICH NUR OHNE ECHTE DATEN (Runde 3, H1): ein Testbetrieb ist
           ohne Übergabe und Frist löschbar. Die Datenbank weist es ab; die
           Maske bietet es dann gar nicht erst an. „Kein Testbetrieb“ geht
           immer.
-        */}
-        {(betrieb.testbetrieb || !betrieb.echteDaten) && (
+        */
+        zweit={(betrieb.testbetrieb || !betrieb.echteDaten) && (
           <Button
             variant="ghost"
             groesse="klein"
@@ -196,7 +209,23 @@ export default function BetriebVerwalten({
             {betrieb.testbetrieb ? 'Kein Testbetrieb' : 'Als Testbetrieb kennzeichnen'}
           </Button>
         )}
-      </div>
+      />
+      {/* Die Folgen stehen dort, wo sie entscheiden: in der Rückfrage, nicht als Absatz über jedem aktiven Betrieb (D4-T17). */}
+      <ConfirmDialog
+        open={deaktivierenFragen}
+        title={`${betrieb.name} deaktivieren?`}
+        message="Alle Konten sind sofort gesperrt, offene Sitzungen enden. Push und Nachtlauf ruhen, die Daten bleiben unverändert. Jederzeit rückgängig."
+        confirmLabel="Betrieb deaktivieren"
+        confirmTone="primary"
+        onCancel={() => setDeaktivierenFragen(false)}
+        onConfirm={async () => {
+          setDeaktivierenFragen(false);
+          await schritt(async () => {
+            await betriebDeaktivieren(k, grund.trim());
+            return 'Deaktiviert. Alle Konten sind gesperrt, offene Sitzungen beendet.';
+          });
+        }}
+      />
       {/* Runde 3, G13: gesperrte Knöpfe sagen, was fehlt. */}
       {ohneGrund && (
         <p className="text-meta text-ink-muted">Für jeden Schritt zuerst oben einen Grund eintragen.</p>
@@ -263,7 +292,8 @@ export default function BetriebVerwalten({
               <div className="flex flex-wrap items-end gap-2">
                 <InputField
                   id={`tage-${k}`}
-                  label="Frist (Tage)"
+                  label="Frist"
+                  einheit="Tage"
                   type="number"
                   inputMode="numeric"
                   min={betrieb.testbetrieb ? 0 : 7}

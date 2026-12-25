@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
@@ -134,7 +135,7 @@ export default function Rechtstexte() {
         <aside className="plattform-kontext" aria-label="So geht es">
           <h2>So geht es</h2>
           <h3>Entwurf</h3>
-          <p>Ändern und speichern, so oft es nötig ist. Den Entwurf sieht nur die Plattform; die Vorschau zeigt ihn wie die Seite.</p>
+          <p>Beliebig oft speichern. Ihn sieht nur die Plattform; die Vorschau zeigt ihn wie die Seite.</p>
           <h3>Veröffentlichen</h3>
           <p>Macht ihn zur nächsten Fassung. Sie gilt sofort auf /impressum bzw. /datenschutz und bleibt unverändert.</p>
           <h3>Rechtlich geprüft</h3>
@@ -243,7 +244,7 @@ function Editor({ art, verlauf, geaendert, zurueck }: {
           )}
           {offen.length > 0 && (
             <Hinweiszeile stufe="warn">
-              <b>{art === 'betreiber' ? 'Leere Felder' : 'Offene Angaben'}:</b> {offen.join(' · ')}
+              <b>{art === 'betreiber' ? 'Leere Felder' : 'Offene Angaben'}:</b> {offen.join(', ')}
               {art !== 'betreiber' && ' — solange sie offen sind, steht auf der Seite „Entwurf“.'}
             </Hinweiszeile>
           )}
@@ -294,10 +295,12 @@ function Editor({ art, verlauf, geaendert, zurueck }: {
                     title={`Fassung ${f.nummer}`}
                     subtitle={
                       <>
-                        veröffentlicht am {datum(f.veroeffentlichtAm)}
-                        {art !== 'betreiber' && (f.geprueft ? ` · geprüft von ${f.geprueftVon}` : ' · nicht rechtlich geprüft')}
-                        {f.neueVerarbeiter.length > 0 && ` · neu: ${f.neueVerarbeiter.join(', ')}`}
-                        {f.hinweisen && ' · Hinweis an alle'}
+                        <Angaben teile={[
+                          `veröffentlicht am ${datum(f.veroeffentlichtAm)}`,
+                          art !== 'betreiber' && (f.geprueft ? `geprüft von ${f.geprueftVon}` : 'nicht rechtlich geprüft'),
+                          f.neueVerarbeiter.length > 0 && `neu: ${f.neueVerarbeiter.join(', ')}`,
+                          f.hinweisen && 'Hinweis an alle',
+                        ]} />
                         {f.id === g?.id && <span className="plattform-zustaende"><Marke>gilt</Marke></span>}
                       </>
                     }
@@ -439,7 +442,8 @@ function Vorschau({ art, inhalt, verlauf }: { art: RechtstextArt; inhalt: Betrei
     <div className="space-y-8">
       {texte.map(([titel, text]) => (
         <div key={titel} className="recht space-y-6 text-fliess leading-relaxed text-ink">
-          {art === 'betreiber' && <h2 className="text-lg text-ink">{titel}</h2>}
+          {/* Zwei Texte untereinander: ihr Name ist ein Bereichstitel (Serife) über den Blatttiteln der Abschnitte (V-10). */}
+          {art === 'betreiber' && <h2 className="titel-karte font-titel font-normal">{titel}</h2>}
           {text ? <RechtInhalt inhalt={text} betreiber={betreiber} /> : <p className="leer">Noch keine Fassung.</p>}
         </div>
       ))}
