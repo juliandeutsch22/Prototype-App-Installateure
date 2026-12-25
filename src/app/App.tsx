@@ -67,6 +67,7 @@ const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
 */
 const SicherungErinnerung = lazy(() => nebenbei(() => import('@/components/SicherungErinnerung')));
 const MusterView = lazy(() => import('@/features/muster/MusterView'));
+const UnbekannteSeite = lazy(() => vollstaendig(import('./UnbekannteSeite')));
 const DashboardView = ansicht('/', () => import('@/features/dashboard/DashboardView'));
 const TimeView = ansicht('/time', () => import('@/features/time/TimeView'));
 const OrderView = ansicht('/material', () => import('@/features/orders/OrderView'));
@@ -154,8 +155,8 @@ function AppInhalt() {
     DIE PLATTFORMSEITE HAT IHRE EIGENE ADRESSE (Testbericht 30.09.2026, G21).
     Sie wird ohne Routen gezeigt; die Adresse blieb deshalb nach dem Anmelden
     auf /login und nach „Einblick beenden“ auf der letzten Unterseite des
-    Betriebs stehen. Läuft ein Einblick, führt die Sammelroute von
-    /plattform ohnehin auf die Startseite.
+    Betriebs stehen. Läuft ein Einblick, führt eine eigene Route von
+    /plattform auf die Startseite.
   */
   useEffect(() => {
     if (!loading && plattformAdmin && !einblick && ort.pathname !== '/plattform' && ort.pathname !== '/_muster'
@@ -678,7 +679,10 @@ function AppRoutes() {
       <Route path="/notifications" element={<Navigate to="/settings/meldungen" replace />} />
       <Route path="/modules" element={<Navigate to="/settings/module" replace />} />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Gleich, wie der Betrieb hereinkam: im Einblick steht die Adresse der Plattform noch da, ein Zeiger auf die Hülle ebenso. */}
+      <Route path="/plattform" element={<Navigate to="/" replace />} />
+      <Route path="/index.html" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<UnbekannteSeite />} />
     </Routes>
   );
 }
