@@ -1,10 +1,11 @@
-import type { Company, Customer, Invoice, RechnungsArt, Vorrechnung } from '@/types';
+import type { Company, Customer, Invoice, RechnungsArt, Rechnungskorrektur, Vorrechnung } from '@/types';
 import { cent, discountLabel, istPreiszeile, rabattAnteil } from './totals';
 import { mitAbzug } from './vorrechnungen';
 import { centBisher, skontoBisher } from './rundungBisher';
 import { aufStellen, euro, euroBetrag } from '@/lib/betrag';
 import { RC_HINWEIS } from './reverseCharge';
 import { stornoBelegTag } from './stornoBelegTag';
+import { ruecklassGrundlageText } from './ruecklass';
 import { ibanNormal } from '@shared/iban';
 import { uidNormalisieren } from '@/lib/uid';
 
@@ -32,6 +33,11 @@ import { uidNormalisieren } from '@/lib/uid';
  *   – Stornorechnung (e-Rechnung.gv.at, „Storno von Rechnungen“): eigene
  *     Nummer, dieselben Beträge mit demselben Vorzeichen, dazu
  *     `CancelledOriginalDocument` mit Nummer, Datum und Art der Rechnung.
+ *   – Rechnungskorrektur (e-Rechnung.gv.at, „Gutschriften“): `CreditMemo` mit
+ *     POSITIVEN Beträgen — dass sie mindern, sagt die Dokumentart —, Zahlart
+ *     `NoPayment` und ein `RelatedDocument` auf die Rechnung. Ihre Aufhebung
+ *     ist der Storno dieses Belegs: derselbe `CreditMemo` mit denselben
+ *     Vorzeichen und `CancelledOriginalDocument`.
  *
  * Geprüft wird VOR dem Erzeugen (`ebiPruefen`). Was die Datei ungültig
  * machte oder beim Empfänger abgewiesen würde, ist ein Fehler und hält sie
@@ -54,6 +60,10 @@ export interface EbiOptionen {
   invoice: Invoice;
   /** Die Stornorechnung statt der Rechnung. */
   storno?: boolean;
+  /** Eine Rechnungskorrektur zu dieser Rechnung (G-10). */
+  korrektur?: Rechnungskorrektur | null;
+  /** Hebt sie eine andere auf: welche. */
+  aufgehoben?: Rechnungskorrektur | null;
   empfaengerArt: EbiEmpfaengerArt;
   /**
    * Die Auftragsreferenz. Beim Bund die Bestellnummer (zehnstellig), die
@@ -223,6 +233,36 @@ interface Beleg {
   abweichungen: string[];
 }
 
+/**
+ * Die Rechnungskorrektur in der Form einer Rechnung: ihre Positionen und
+ * Beträge ohne Vorzeichen, alles Übrige — Kunde, Zeitraum, Steuerbehandlung —
+ * von der Rechnung, die sie berichtigt. So laufen Prüfung und Datei durch
+ * dieselben Zeilen wie bei jeder anderen E-Rechnung.
+ */
+function mitKorrektur(o: EbiOptionen): EbiOptionen {
+  const k = o.korrektur;
+  if (!k) return o;
+  const inv = o.invoice;
+  return {
+    ...o,
+    invoice: {
+      ...inv,
+      invoiceNumber: k.nummer,
+      invoiceDate: k.datum,
+      dueDate: k.datum,
+      ...(inv.reverseCharge ? {} : { vatRate: k.vatRate }),
+      totalNetto: Math.abs(k.netto),
+      totalVat: Math.abs(k.vat),
+      totalBrutto: Math.abs(k.brutto),
+      positions: k.positionen.map((p) => ({ ...p, qty: Math.abs(p.qty), netto: Math.abs(p.netto) })),
+      // Was zur Rechnung gehört und nicht zu dem, was gemindert wird.
+      gesamtNetto: undefined, gesamtVat: undefined, gesamtBrutto: undefined,
+      subtotalNetto: undefined, discount: undefined, discountAmount: undefined,
+      vorrechnungen: undefined, ruecklassArt: undefined, ruecklassBetrag: undefined, skontoProzent: undefined,
+    },
+  };
+}
+
 /** Rechnet den Beleg so aus, wie das PDF ihn zeigt — eine Quelle für Prüfung und Datei. */
 function belegRechnen(o: EbiOptionen): Beleg {
   const inv = o.invoice;
@@ -343,7 +383,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
     ? {
         betrag: cent(inv.ruecklassBetrag),
         bis: inv.ruecklassBis,
-        text: `${inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'} ${String(inv.ruecklassProzent).replace('.', ',')} %, fällig am ${datumAT(inv.ruecklassBis)}`,
+        text: `${inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'} ${String(inv.ruecklassProzent).replace('.', ',')} %${ruecklassGrundlageText(inv)}, fällig am ${datumAT(inv.ruecklassBis)}`,
       }
     : null;
   const zahlbetrag = cent(forderung - (ruecklass?.betrag ?? 0));
@@ -393,14 +433,15 @@ export function auftragsreferenzFehler(art: EbiEmpfaengerArt, ref: string): stri
  * Stornorechnung trägt die Angaben der Rechnung, die sie aufhebt; sie bleibt
  * beim PDF.
  */
-function festgehaltenText(storno: boolean | undefined, schritte: string): string {
-  return storno
-    ? 'Die Stornorechnung trägt die festgehaltenen Angaben der Rechnung und lässt sich nicht mehr ändern — sie geht deshalb als PDF.'
+function festgehaltenText(o: EbiOptionen, schritte: string): string {
+  return o.storno || o.korrektur
+    ? `Die ${o.korrektur ? 'Rechnungskorrektur' : 'Stornorechnung'} trägt die festgehaltenen Angaben der Rechnung und lässt sich nicht mehr ändern — sie geht deshalb als PDF.`
     : `Das ist mit der Rechnung festgehalten und lässt sich hier nicht ändern: ${schritte}.`;
 }
 
 /** Alles, was die Datei ungültig machte oder beim Empfänger abgewiesen würde — und was nur auffällt. */
-export function ebiPruefen(o: EbiOptionen): EbiPruefung {
+export function ebiPruefen(roh: EbiOptionen): EbiPruefung {
+  const o = mitKorrektur(roh);
   const fehler: string[] = [];
   const hinweise: string[] = [];
   const { company, invoice: inv } = o;
@@ -445,7 +486,7 @@ export function ebiPruefen(o: EbiOptionen): EbiPruefung {
   if (!anschriftZerlegen(inv.address)) {
     fehler.push(`${inv.address?.trim()
       ? `Die Anschrift auf der Rechnung („${inv.address.trim()}“) lässt sich nicht in Straße, Postleitzahl und Ort zerlegen.`
-      : 'Auf der Rechnung steht keine Anschrift des Empfängers.'} ${festgehaltenText(o.storno, 'die Anschrift in der Kundenakte berichtigen, dann die Rechnung stornieren und neu ausstellen')}`);
+      : 'Auf der Rechnung steht keine Anschrift des Empfängers.'} ${festgehaltenText(o, 'die Anschrift in der Kundenakte berichtigen, dann die Rechnung stornieren und neu ausstellen')}`);
   }
   if (!uidNormalisieren(inv.customerVatId) && beleg.forderung > UID_EMPFAENGER_AB) {
     hinweise.push(`Über ${euro(UID_EMPFAENGER_AB)} brutto verlangt das Gesetz die UID des Empfängers; ohne sie steht ${OHNE_UID} da.`);
@@ -454,7 +495,7 @@ export function ebiPruefen(o: EbiOptionen): EbiPruefung {
   // Leistungsdatum — Pflichtangabe nach § 11 Abs 1 Z 4 UStG.
   if (!(inv.leistungVon && inv.leistungBis)) {
     if (beleg.art === 'anzahlung') hinweise.push('Ohne Leistungszeitraum: bei einer Anzahlung steht die Leistung noch aus.');
-    else fehler.push(`Das Leistungsdatum oder der Leistungszeitraum fehlt auf der Rechnung (§ 11 Abs 1 Z 4 UStG). ${festgehaltenText(o.storno, 'die Rechnung stornieren und mit Leistungszeitraum neu ausstellen')}`);
+    else fehler.push(`Das Leistungsdatum oder der Leistungszeitraum fehlt auf der Rechnung (§ 11 Abs 1 Z 4 UStG). ${festgehaltenText(o, 'die Rechnung stornieren und mit Leistungszeitraum neu ausstellen')}`);
   }
 
   // Auftragsreferenz und Lieferantennummer über e-Rechnung.gv.at.
@@ -556,9 +597,10 @@ function anschrift(w: Schreiber, name: string, a: Anschrift, kontakt: { email?: 
  * Die E-Rechnung als ebInterface-6.1-XML. Wirft, wenn `ebiPruefen` Fehler
  * findet — eine Datei, die beim Empfänger abgewiesen würde, entsteht nicht.
  */
-export function ebInterfaceXml(o: EbiOptionen): string {
-  const pruefung = ebiPruefen(o);
+export function ebInterfaceXml(roh: EbiOptionen): string {
+  const pruefung = ebiPruefen(roh);
   if (pruefung.fehler.length > 0) throw new Error(pruefung.fehler.join(' '));
+  const o = mitKorrektur(roh);
   const { company, invoice: inv } = o;
   const b = belegRechnen(o);
   const erb = o.empfaengerArt !== 'allgemein';
@@ -570,9 +612,11 @@ export function ebInterfaceXml(o: EbiOptionen): string {
   w.auf('Invoice', {
     xmlns: EBI_NAMENSRAUM,
     GeneratingSystem: 'Senklot',
-    DocumentType: DOKUMENTART[b.art],
+    DocumentType: o.korrektur ? 'CreditMemo' : DOKUMENTART[b.art],
     InvoiceCurrency: 'EUR',
-    DocumentTitle: o.storno ? 'Stornorechnung' : UEBERSCHRIFT[b.art],
+    DocumentTitle: o.korrektur
+      ? (o.korrektur.hebtAuf ? 'Aufhebung einer Rechnungskorrektur' : 'Rechnungskorrektur')
+      : o.storno ? 'Stornorechnung' : UEBERSCHRIFT[b.art],
     Language: 'de',
   });
   w.wert('InvoiceNumber', b.nummer);
@@ -585,6 +629,25 @@ export function ebInterfaceXml(o: EbiOptionen): string {
     w.wert('Comment', `Storniert die ${UEBERSCHRIFT[b.art]} ${inv.invoiceNumber} vom ${datumAT(inv.invoiceDate)} in voller Höhe.`
       + (inv.cancellationNote?.trim() ? ` Grund: ${inv.cancellationNote.trim()}` : ''));
     w.zu('CancelledOriginalDocument');
+  }
+  if (o.korrektur) {
+    if (o.aufgehoben) {
+      w.auf('CancelledOriginalDocument');
+      w.wert('InvoiceNumber', o.aufgehoben.nummer);
+      w.wert('InvoiceDate', o.aufgehoben.datum);
+      w.wert('DocumentType', 'CreditMemo');
+      w.wert('Comment', `Hebt die Rechnungskorrektur ${o.aufgehoben.nummer} vom ${datumAT(o.aufgehoben.datum)} auf. Grund: ${o.korrektur.grund}`);
+      w.zu('CancelledOriginalDocument');
+    }
+    const original = roh.invoice;
+    w.auf('RelatedDocument');
+    w.wert('InvoiceNumber', original.invoiceNumber);
+    w.wert('InvoiceDate', original.invoiceDate);
+    w.wert('DocumentType', DOKUMENTART[b.art]);
+    w.wert('Comment', o.aufgehoben
+      ? `Es gilt wieder die ${UEBERSCHRIFT[b.art]} ${original.invoiceNumber} vom ${datumAT(original.invoiceDate)}.`
+      : `Mindert die ${UEBERSCHRIFT[b.art]} ${original.invoiceNumber} vom ${datumAT(original.invoiceDate)}. Grund: ${o.korrektur.grund}`);
+    w.zu('RelatedDocument');
   }
   for (const v of inv.vorrechnungen ?? []) {
     w.auf('RelatedDocument');
@@ -704,7 +767,7 @@ export function ebInterfaceXml(o: EbiOptionen): string {
 
   // Wie bezahlt wird.
   const iban = ibanNormal(company.iban);
-  if (b.zahlbetrag <= 0) {
+  if (b.zahlbetrag <= 0 || o.korrektur) {
     w.auf('PaymentMethod');
     w.wert('Comment', 'Kein Betrag zu zahlen.');
     w.leer('NoPayment');
@@ -725,7 +788,7 @@ export function ebInterfaceXml(o: EbiOptionen): string {
     w.zu('UniversalBankTransaction');
     w.zu('PaymentMethod');
   }
-  if (!o.storno && b.zahlbetrag > 0) {
+  if (!o.storno && !o.korrektur && b.zahlbetrag > 0) {
     w.auf('PaymentConditions');
     w.wert('DueDate', inv.dueDate);
     if (b.skonto) {
@@ -740,7 +803,7 @@ export function ebInterfaceXml(o: EbiOptionen): string {
   }
 
   const kommentar = [
-    b.art === 'anzahlung' ? 'Anzahlung auf eine noch zu erbringende Leistung.' : '',
+    b.art === 'anzahlung' && !o.korrektur ? 'Anzahlung auf eine noch zu erbringende Leistung.' : '',
     inv.reverseCharge ? RC_HINWEIS : '',
     !inv.reverseCharge && steuerDerRechnung(inv).code === 'E' ? (inv.steuerbefreiung ?? '').trim() : '',
     !erb && inv.bestellnummer?.trim() && ref !== inv.bestellnummer.trim() ? `Ihre Bestellnummer: ${inv.bestellnummer.trim()}` : '',
@@ -752,7 +815,7 @@ export function ebInterfaceXml(o: EbiOptionen): string {
 }
 
 /** Der Dateiname: die Belegnummer, ohne Zeichen, die Dateisysteme nicht mögen. */
-export function ebiDateiname(o: Pick<EbiOptionen, 'invoice' | 'storno'>): string {
-  const nummer = o.storno ? (o.invoice.stornoNummer ?? o.invoice.invoiceNumber) : o.invoice.invoiceNumber;
+export function ebiDateiname(o: Pick<EbiOptionen, 'invoice' | 'storno' | 'korrektur'>): string {
+  const nummer = o.korrektur ? o.korrektur.nummer : o.storno ? (o.invoice.stornoNummer ?? o.invoice.invoiceNumber) : o.invoice.invoiceNumber;
   return `${nummer.replace(/[^A-Za-z0-9._-]+/g, '_')}.xml`;
 }

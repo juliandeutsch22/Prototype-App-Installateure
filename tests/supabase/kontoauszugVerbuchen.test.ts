@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, deaktivieren, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
-import { kontoauszugSchonVerbucht, kontoauszugVerbuchen, type ZuVerbuchen } from '@/lib/db/pg/kontoauszug';
+import { kontoauszugFruehere, kontoauszugSchonVerbucht, kontoauszugVerbuchen, type ZuVerbuchen } from '@/lib/db/pg/kontoauszug';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
@@ -224,6 +224,70 @@ describe('Kontoauszug verbuchen (F13)', () => {
     expect(await kontoauszugVerbuchen([p])).toEqual([{ kennung: p.kennung, ergebnis: 'schon_verbucht' }]);
     // G6: die ganze Abbuchung ist zugeordnet — kein Rest.
     expect((await kontoauszugSchonVerbucht([p.kennung])).get(p.kennung)?.rest).toBeUndefined();
+  });
+
+  /*
+    E-B15 (`20261227140000_ruecklastschrift_kontoauszug.sql`). Ohne die
+    Migration weist die Datenbank die Bewegung mit „0,00 € Guthaben“ ab, und
+    die Suche nach der früheren Zahlung gibt es nicht.
+  */
+  const zurueck = (id: string, betrag: number, teil: Partial<ZuVerbuchen['teile'][number]> = {}): ZuVerbuchen => ({
+    kennung: kennung(), buchungstag: heute(), betrag, richtung: 'aus', rueckbuchung: true, hinweis: 'Kontoauszug: Rücklastschrift Huber',
+    teile: [{ rechnung: id, betrag: 0, skonto: 0, mahnkosten: 0, rueckzahlung: betrag, ...teil }],
+  });
+
+  it('Rücklastschrift: die Zahlung geht als negativer Eingang zurück, die Rechnung ist wieder offen — höchstens, was eingegangen ist', async () => {
+    const r = await rechnung();
+    await kontoauszugVerbuchen([posten(r.id, 1200)]);
+    const zuViel = await kontoauszugVerbuchen([zurueck(r.id, 1300)]);
+    expect(zuViel[0]).toMatchObject({ ergebnis: 'abgewiesen', grund: expect.stringMatching(/höchstens, was eingegangen ist/) });
+    const p = zurueck(r.id, 1200);
+    expect(await kontoauszugVerbuchen([p])).toEqual([{ kennung: p.kennung, ergebnis: 'gebucht' }]);
+    expect(await stand(r.id)).toMatchObject({ status: 'Offen', bezahlt: 0 });
+    expect(await kontoauszugVerbuchen([p])).toEqual([{ kennung: p.kennung, ergebnis: 'schon_verbucht' }]);
+    expect((await kontoauszugSchonVerbucht([p.kennung])).get(p.kennung)?.rest).toBeUndefined();
+    // Bleibt gleich: ohne das Feld gilt weiter die Grenze des Guthabens.
+    const s = await rechnung();
+    await kontoauszugVerbuchen([posten(s.id, 1200)]);
+    const ohne = zurueck(s.id, 1200);
+    delete ohne.rueckbuchung;
+    expect((await kontoauszugVerbuchen([ohne]))[0]).toMatchObject({ ergebnis: 'abgewiesen', grund: expect.stringMatching(/Guthaben/) });
+  });
+
+  it('Rücklastschrift samt Mahnspesen: beide Anteile gehen zurück', async () => {
+    const r = await rechnung();
+    await admin.from('zahlungseingaenge').insert([
+      { company_id: BETRIEB, invoice_id: r.id, datum: heute(), betrag: 1200, art: 'Überweisung' },
+    ]);
+    const { error } = await admin.from('mahnungen').insert({ company_id: BETRIEB, invoice_id: r.id, stufe: 2, datum: heute(), frist: heute(), spesen: 40, inhalt: { forderung: 40 } });
+    expect(error).toBeNull();
+    const ein = await admin.from('zahlungseingaenge').insert({ company_id: BETRIEB, invoice_id: r.id, datum: heute(), betrag: 40, art: 'Mahnkosten' });
+    expect(ein.error).toBeNull();
+    // Von Hand sind es zwei Zeilen, für die Bank war es eine Zahlung über 1.240 €.
+    const gefunden = (await kontoauszugFruehere([1240], [], heute())).filter((z) => z.rechnungId === r.id);
+    expect(gefunden.map((z) => [z.art, z.betrag, z.summe, z.nummer]).sort()).toEqual([['Mahnkosten', 40, 1240, r.nummer], ['Überweisung', 1200, 1240, r.nummer]]);
+    const p = zurueck(r.id, 1240, { rueckzahlung: 1200, mahnkosten: 40 });
+    expect(await kontoauszugVerbuchen([p])).toEqual([{ kennung: p.kennung, ergebnis: 'gebucht' }]);
+    const { data } = await admin.from('invoices').select('bezahlt_betrag, mahnkosten_betrag').eq('id', r.id).single();
+    expect([Number(data!.bezahlt_betrag), Number(data!.mahnkosten_betrag)]).toEqual([0, 0]);
+  });
+
+  it('sucht frühere Zahlungen nach Betrag und nach Nummer — ohne Bargeld und Skonto, nur im eigenen Betrieb, nur mit der Rolle', async () => {
+    const [a, b, bar] = [await rechnung({ skontoProzent: 2, skontoBis: heute() }), await rechnung(), await rechnung()];
+    await kontoauszugVerbuchen([{ kennung: kennung(), buchungstag: heute(), betrag: 1777.77, teile: [
+      { rechnung: a.id, betrag: 1176, skonto: 24, mahnkosten: 0 }, { rechnung: b.id, betrag: 601.77, skonto: 0, mahnkosten: 0 },
+    ] }]);
+    await admin.from('zahlungseingaenge').insert({ company_id: BETRIEB, invoice_id: bar.id, datum: heute(), betrag: 601.77, art: 'Bar' });
+    const zeilen = (z: { rechnungId: string; betrag: number; summe: number }[]) => z.map((x) => [x.rechnungId, x.betrag, x.summe]).sort();
+    // Die ganze Sammelüberweisung über ihre Summe, ein Teil über seinen Betrag, beide mit der Summe der Bank.
+    expect(zeilen(await kontoauszugFruehere([1777.77], [], heute()))).toEqual([[a.id, 1176, 1777.77], [b.id, 601.77, 1777.77]].sort());
+    expect(zeilen(await kontoauszugFruehere([601.77], [], heute()))).toEqual([[b.id, 601.77, 1777.77]]);
+    expect(zeilen(await kontoauszugFruehere([], [a.nummer], heute()))).toEqual([[a.id, 1176, 1777.77]]);
+    expect(await kontoauszugFruehere([], [], heute())).toEqual([]);
+    const { data: alsPl } = await pl.client.rpc('kontoauszug_fruehere', { p_betraege: [601.77], p_nummern: [], p_ab: '2020-01-01' });
+    expect(alsPl).toEqual([]);
+    const { data: alsFremd } = await fremd.client.rpc('kontoauszug_fruehere', { p_betraege: [601.77], p_nummern: [a.nummer], p_ab: '2020-01-01' });
+    expect(alsFremd).toEqual([]);
   });
 
   it('Gegenprobe: eine Abbuchung bucht keinen Eingang, ein Eingang keine Rückzahlung', async () => {

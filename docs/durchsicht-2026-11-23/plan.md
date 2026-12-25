@@ -1766,7 +1766,7 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 15 Rechnungen, Kontoauszug, Nachkalkulation | ausgeliefert 24.12.2026 (PR #477); E-F21 (Wortlaut) offen | `paket-15.md` |
 | 19 Team | ausgeliefert 24.12.2026 (PR #477) | `paket-19.md` |
 | 23 Planung | ausgeliefert 25.12.2026 (PR #480); D4-C1 (c) mit Paket 17 | `paket-23.md` |
-| 24 Geld | Teil 1 und 2 gebaut (G-17, N-G-6, G-7, G-8, G-9, G-10 Teil 1, G-11, G-12, N-G-3, K-1 c); Teil 3 folgt | `paket-24.md` |
+| 24 Geld | Teil 1 und 2 ausgeliefert 25.12.2026 (PR #481); Teil 3 gebaut | `paket-24.md` |
 | Prüfung 24.12.2026: Rücktrittsbelehrung ab 1.10.2026 und drei Rückfälle | ausgeliefert 24.12.2026 (PR #475) | Stand §123.1 |
 | Prüfung 24.12.2026: Urlaub ab Jänner 2027 und Personendaten | ausgeliefert 24.12.2026 (PR #476) | `dezember-urlaub.md` |
 | Prüfung 24.12.2026: Schein, Material, Geld | ausgeliefert 24.12.2026 (PR #477; Skonto nach Rücklastschrift und uneinbringliche Forderung bei der Steuerberatung) | `dezember-schein.md`, `dezember-material.md`, `dezember-geld.md` |

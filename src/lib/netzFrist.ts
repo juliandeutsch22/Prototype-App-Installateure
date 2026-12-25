@@ -120,6 +120,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'katalog_suchen',
   'kennzeichen_aus_buchungen',
   'kollegen',
+  'kontoauszug_fruehere',
   'kontoauszug_schon_verbucht',
   'kunden_zusammenfuehren_vorschau',
   'lager_frei',

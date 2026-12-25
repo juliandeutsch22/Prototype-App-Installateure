@@ -10,10 +10,11 @@ import { ToastProvider } from '@/components/Toast';
 import { invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
 import type { Invoice, Material, Project, TimeEntry, WorkSheet } from '@/types';
 import InvoicesView from '@/features/invoices/InvoicesView';
-import { bankgarantieSetzen, cancelInvoice } from '@/lib/db/invoices';
+import { bankgarantieSetzen, cancelInvoice, ruecklassFaelligStellen } from '@/lib/db/invoices';
 import { updateCustomer } from '@/lib/db/customers';
 import { zurueckhalten } from './zurueckhalten';
 import { localDateStr } from '@/lib/time';
+import { cent } from '@/lib/betrag';
 
 /**
  * Die Rechnungsansicht — bis jetzt ohne eigenen Test, und dabei die Ansicht,
@@ -126,6 +127,13 @@ const offeneMahnkosten = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async ()
 const zuruecknehmen = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 /** Rückgaben auf schon verrechnete Ware (G-10) — im Normalfall keine. */
 const rueckgabenZu = vi.fn<(id?: string) => Promise<unknown[]>>(async () => []);
+const korrekturenZu = vi.fn(async (id: string): Promise<unknown[]> => { void id; return []; });
+/** Rechnet wie `rechnungskorrektur_ausstellen` — die Datenbank setzt Beträge und Nummer. */
+const korrekturAusstellen = vi.fn(async (o: Record<string, unknown>) => {
+  const netto = (o.positionen as { qty: number; unitPrice: number }[]).reduce((s, p) => s + p.qty * p.unitPrice, 0);
+  return { id: 'k1', nummer: 'RE-2026-0100', grund: o.grund, netto: -netto, vat: -netto * 0.2, brutto: -netto * 1.2 } as Record<string, unknown>;
+});
+const korrekturAufheben = vi.fn(async (o: Record<string, unknown>) => { void o; return { id: 'k2', nummer: 'RE-2026-0101' }; });
 const rueckgabeKlaeren = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const rueckgabeOeffnen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const verzichten = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
@@ -296,6 +304,7 @@ vi.mock('@/lib/db/invoices', async () => {
     },
     RECHNUNG_TREFFER: 100,
     bankgarantieSetzen: vi.fn(async () => undefined),
+    ruecklassFaelligStellen: vi.fn(async () => undefined),
     mahnungFesthalten: (...a: unknown[]) => {
       mahnFolge.push('vermerk');
       return mahnung(...a);
@@ -306,6 +315,9 @@ vi.mock('@/lib/db/invoices', async () => {
     rueckgabenNachRechnung: (id?: string) => rueckgabenZu(id),
     rueckgabeKlaeren: (...a: unknown[]) => rueckgabeKlaeren(...a),
     rueckgabeWiederOeffnen: (id: string) => rueckgabeOeffnen(id),
+    listRechnungskorrekturen: (_c: string, id: string) => korrekturenZu(id),
+    rechnungskorrekturAusstellen: (o: Record<string, unknown>) => korrekturAusstellen(o),
+    rechnungskorrekturAufheben: (o: Record<string, unknown>) => korrekturAufheben(o),
     mahnkostenVerzichten: (...a: unknown[]) => verzichten(...a),
     mahnkostenVerzichtAufheben: (...a: unknown[]) => verzichtAufheben(...a),
     zahlstandNeuRechnen: (id: string) => zahlstandNeu(id),
@@ -558,6 +570,13 @@ async function rechnungOeffnen(nummer: string) {
 }
 
 /** Baustelle wählen und die Positionen zusammenstellen lassen. */
+/** Der Satz ist vorbelegt (K-2) — für einen anderen erst leeren. */
+async function ruecklassSatz(satz: string) {
+  const feld = screen.getByLabelText('Rücklass (%)');
+  await userEvent.clear(feld);
+  if (satz) await userEvent.type(feld, satz);
+}
+
 async function bisZurVorschau(art?: string) {
   zeige();
   await neueRechnung();
@@ -2999,6 +3018,168 @@ describe('Der Buchhaltungs-Export', () => {
     });
   });
 
+  /*
+    WIE DER BETRIEB SEINE BÜCHER FÜHRT (G-13 mit K-1 d). Bis dahin buchte jeder
+    Export nach vereinbarten Entgelten; bei einer Einnahmen-Ausgaben-Rechnung
+    steht der Erlös damit im falschen Monat. Gegenprobe: ohne die Änderung
+    fehlen die Einnahmen, und der Buchungsstapel ist frei.
+  */
+  describe('Art der Buchhaltung', () => {
+    const ALLE_KONTEN = [
+      ...KONTEN, { zweck: 'bank', konto: '2800' }, { zweck: 'kassa', konto: '2700' }, { zweck: 'skonto', konto: '4400', steuercode: 'M20' },
+      { zweck: 'anzahlung', konto: '3500', steuercode: 'M20' }, { zweck: 'mahnkosten', konto: '4880' },
+    ];
+    const fuehrt = (buchhaltung?: { ab: number; art: 'soll' | 'ist' | 'einnahmen' }[]) => {
+      (authWert.company as { rates?: unknown }).rates = buchhaltung ? { buchhaltung } : undefined;
+    };
+    const vorherigeSaetze = (authWert.company as { rates?: unknown }).rates;
+    beforeEach(() => {
+      konten = ALLE_KONTEN;
+      imZeitraum = [
+        journal('0001', '2026-09-01'),
+        { ...journal('0002', '2026-08-20'), paymentStatus: 'Storniert', cancelledAt: new Date(2026, 8, 1, 8, 0).getTime() },
+      ];
+      zahlungenImMonat.mockResolvedValue([
+        { id: 'z1', invoiceId: '0001', datum: '2026-09-10', betrag: 1176, art: 'Überweisung' },
+        { id: 'z2', invoiceId: '0001', datum: '2026-09-10', betrag: 24, art: 'Skonto' },
+      ]);
+    });
+    afterEach(() => {
+      zahlungenImMonat.mockResolvedValue([]);
+      (authWert.company as { rates?: unknown }).rates = vorherigeSaetze;
+    });
+
+    /** Lädt jede angebotene Datei einmal und gibt ihren Text zurück, nach dem Namen des Knopfs. */
+    async function dateien(): Promise<Record<string, string>> {
+      const erzeugt = vi.fn<(b: Blob) => string>(() => 'blob:datei');
+      const vorher = [URL.createObjectURL, URL.revokeObjectURL] as const;
+      URL.createObjectURL = erzeugt as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn();
+      const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const texte: Record<string, string> = {};
+      try {
+        await waitFor(() => handlung({ name: 'Rechnungsausgangsbuch laden' }));
+        for (const knopf of screen.getAllByRole('button', { name: /(Rechnungsausgangsbuch|BMD|Zahlungstag) laden$/ })) {
+          if ((knopf as HTMLButtonElement).disabled) continue;
+          erzeugt.mockClear();
+          await userEvent.click(knopf);
+          await waitFor(() => expect(erzeugt).toHaveBeenCalled());
+          texte[knopf.getAttribute('aria-label') ?? knopf.textContent!] = await new Promise<string>((fertig) => {
+            const leser = new FileReader();
+            leser.onload = () => fertig(String(leser.result));
+            leser.readAsText(erzeugt.mock.calls[0][0]);
+          });
+        }
+      } finally {
+        [URL.createObjectURL, URL.revokeObjectURL] = vorher;
+        klick.mockRestore();
+      }
+      return texte;
+    }
+
+    // BLEIBT GLEICH: ohne Einstellung, mit „Soll“ und mit „Ist“ sind es dieselben drei Dateien, Zeichen für Zeichen.
+    it.each([
+      ['ohne Einstellung', undefined], ['Sollbesteuerung', [{ ab: 2020, art: 'soll' as const }]], ['Istbesteuerung', [{ ab: 2020, art: 'ist' as const }]],
+    ])('%s: die drei Dateien wie bisher', async (_name, stufen) => {
+      fuehrt(stufen);
+      zeige();
+      await zusammenstellen();
+      const d = await dateien();
+      expect(Object.keys(d)).toEqual(['Rechnungsausgangsbuch laden', 'Buchungsstapel für BMD laden', 'Zahlungen und Skonto für BMD laden']);
+      expect(d['Rechnungsausgangsbuch laden']).toMatchInlineSnapshot(`
+        "Rechnungsnummer;Rechnungsdatum;Leistung von;Leistung bis;Fälligkeitsdatum;Kunde;UID-Nummer;Baustelle;Netto;USt-Satz %;USt-Betrag;Reverse Charge;Brutto;Zahlungsstatus;Bezahlt;Offener Rest;Storniert;Stornogrund;Rechnungsart;Skonto;Bestellnummer;Rücklass (€);Rücklass fällig am;Rücklass abgelöst am;Mahnspesen und Zinsen bezahlt
+        RE-2026-0001;01.09.2026;;;01.09.2026;Baumeister Gruber;;2026-042;1000,00;20,00;200,00;nein;1200,00;Bezahlt;0,00;1200,00;nein;;einzel;;;;;;
+        RE-2026-0002;01.09.2026;;;;Baumeister Gruber;;2026-042;-1000,00;20,00;-200,00;nein;-1200,00;Storniert;;;Gegenbuchung;;einzel;;;;;;
+
+        Summe (Storni als Gegenbuchung im Stornozeitraum);;;;;;;;0,00;;;;0,00;;;;;;;;;;;;"
+      `);
+      expect(d['Buchungsstapel für BMD laden']).toMatchInlineSnapshot(`
+        "Sollkonto;Habenkonto;Belegdatum;Belegnummer;Buchungstext;Betrag;Steuercode;Kundennummer
+        2000;4000;01.09.2026;RE-2026-0001;Baumeister Gruber / 2026-042;1200,00;M20;2000
+        4000;2000;01.09.2026;RE-2026-0002;Storno RE-2026-0002;1200,00;M20;2000
+        "
+      `);
+      expect(d['Zahlungen und Skonto für BMD laden']).toMatchInlineSnapshot(`
+        "Sollkonto;Habenkonto;Belegdatum;Belegnummer;Buchungstext;Betrag;Steuercode;Kundennummer
+        2800;2000;10.09.2026;RE-2026-0001;Zahlung RE-2026-0001 Baumeister Gruber;1176,00;;2000
+        4400;2000;10.09.2026;RE-2026-0001;Skonto RE-2026-0001 Baumeister Gruber;24,00;M20;2000
+        "
+      `);
+      expect(screen.queryByText(/Wechsel der Buchhaltung/)).toBeNull();
+      expect(screen.queryByText(/Istversteuerer/) !== null).toBe(stufen?.[0].art === 'ist');
+    });
+
+    it('Einnahmen-Ausgaben-Rechnung: Einnahmen nach Zahlungstag statt Buchungsstapel, mit dem Grund', async () => {
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      const d = await dateien();
+      expect(Object.keys(d)).toEqual(['Rechnungsausgangsbuch laden', 'Einnahmen nach Zahlungstag laden', 'Einnahmenstapel für BMD laden']);
+      expect(d['Einnahmen nach Zahlungstag laden']).toContain('10.09.2026;RE-2026-0001;Baumeister Gruber;Überweisung;1176,00;980,00;196,00;20,00;');
+      expect(d['Einnahmen nach Zahlungstag laden']).not.toContain('Skonto');
+      expect(d['Einnahmenstapel für BMD laden']).toContain('2800;4000;10.09.2026;RE-2026-0001;Zahlung RE-2026-0001 Baumeister Gruber;1176,00;M20;');
+      expect(handlung({ name: 'Buchungsstapel für BMD laden' })).toBeDisabled();
+      expect(screen.getByText(/entstehen Erlös und Umsatzsteuer mit der Zahlung\./)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Zahlungen und Skonto für BMD laden' })).toBeNull();
+      expect(screen.getByText(/^Eingenommen im Zeitraum: €\s1.176,00, davon €\s196,00 Umsatzsteuer\.$/)).toBeInTheDocument();
+    });
+
+    it('ohne Kontenrahmen gibt es die Liste, aber keinen Stapel', async () => {
+      konten = [];
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      expect(Object.keys(await dateien())).toEqual(['Rechnungsausgangsbuch laden', 'Einnahmen nach Zahlungstag laden']);
+      expect(screen.queryByRole('button', { name: /BMD/ })).toBeNull();
+    });
+
+    it('fehlt ein Konto, ist der Einnahmenstapel gesperrt und nennt es; die Liste geht', async () => {
+      konten = ALLE_KONTEN.filter((k) => k.zweck !== 'bank');
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      expect(await waitFor(() => handlung({ name: 'Einnahmenstapel für BMD laden' }))).toBeDisabled();
+      expect(screen.getByText(/Für den Einnahmenstapel fehlt:/).closest('p')).toHaveTextContent(/Bankkonto/);
+      expect(handlung({ name: 'Einnahmen nach Zahlungstag laden' })).toBeEnabled();
+    });
+
+    it('nach dem Wechsel: eine Rechnung von davor wird genannt und steht in keiner Summe', async () => {
+      fuehrt([{ ab: 2026, art: 'einnahmen' }]);
+      imZeitraum = [journal('0001', '2026-09-01'), journal('0900', '2025-12-10')];
+      zahlungenImMonat.mockResolvedValue([
+        { id: 'z1', invoiceId: '0001', datum: '2026-09-10', betrag: 120, art: 'Überweisung' },
+        { id: 'z2', invoiceId: '0900', datum: '2026-09-11', betrag: 600, art: 'Überweisung' },
+      ]);
+      zeige();
+      await zusammenstellen();
+      expect((await screen.findByText(/Rechnungen von vor dem Wechsel der Buchhaltung:/)).closest('p')).toHaveTextContent('RE-2026-0900');
+      const d = await dateien();
+      expect(d['Einnahmenstapel für BMD laden']).not.toContain('0900');
+      expect(d['Einnahmen nach Zahlungstag laden']).toContain('bucht die Kanzlei');
+      expect(screen.getByText(/^Eingenommen im Zeitraum: €\s120,00,/)).toBeInTheDocument();
+    });
+
+    it('reicht der Zeitraum über den Wechsel, gibt es nur das Ausgangsbuch', async () => {
+      fuehrt([{ ab: 2027, art: 'einnahmen' }]);
+      zeige();
+      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' }));
+      await userEvent.clear(screen.getByLabelText('Bis'));
+      await userEvent.type(screen.getByLabelText('Bis'), '2027-01-31');
+      await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+      expect(await screen.findByText(/Der Zeitraum reicht über einen Wechsel der Buchhaltung\./)).toBeInTheDocument();
+      expect(Object.keys(await dateien())).toEqual(['Rechnungsausgangsbuch laden']);
+    });
+
+    it('kommen die Zahlungen nicht, steht das da — und nicht „keine Einnahmen“', async () => {
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zahlungenImMonat.mockRejectedValue(new Error('offline'));
+      zeige();
+      await zusammenstellen();
+      expect(await screen.findByText(/konnten nicht geladen werden, die Einnahmen fehlen deshalb/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Einnahmen/ })).toBeNull();
+    });
+  });
+
   it('rechnet nicht über die Liste, sondern holt den Zeitraum', async () => {
     // Die Arbeitsliste ist LEER — und das Journal trotzdem vollständig.
     rechnungen = [];
@@ -4044,7 +4225,7 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
 
   it('lässt keine Rechnung anlegen, die ins Minus liefe', async () => {
     /*
-      Das wäre eine Gutschrift: Zahlungsstand, offene Posten und Mahnlauf
+      Das wäre eine negative Rechnung: Zahlungsstand, offene Posten und Mahnlauf
       rechnen alle mit einer Forderung, die man begleichen kann. Auf null
       gekappt verschwände der Betrag, den der Betrieb zurückschuldet.
     */
@@ -4057,21 +4238,62 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
     expect((bestaetigen as HTMLButtonElement).disabled).toBe(true);
 
     /*
-      DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24). Gegenprobe: vorher
-      stand hier nur, dass es nicht geht — ohne Schritte und ohne Sprung.
+      DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24), seit es sie gibt
+      über die Rechnungskorrektur. Gegenprobe: vorher führten vier Schritte
+      über Storno und Neuausstellung.
     */
-    expect(meldung).toHaveTextContent('Zuerst eine abgezogene Rechnung niedriger neu ausstellen');
+    expect(meldung).toHaveTextContent('Zuerst eine abgezogene Rechnung mit einer Rechnungskorrektur mindern');
     expect(screen.queryByText(/kann diese App noch nicht/)).toBeNull();
     await userEvent.click(within(meldung).getByRole('button', { name: 'Anzeigen' }));
     const schritte = within(meldung).getAllByRole('listitem').map((l) => l.textContent);
-    expect(schritte).toHaveLength(4);
-    expect(schritte[0]).toContain('Stornieren und neu ausstellen');
-    expect(schritte[2]).toContain('Guthaben zurückzahlen');
+    expect(schritte).toHaveLength(3);
+    expect(schritte[0]).toContain('Rechnungskorrektur ausstellen');
+    expect(schritte[1]).toContain('Guthaben daran zurückzahlen');
     // Der Sprung öffnet die Anzahlungsrechnung — die begonnene Schlussrechnung bleibt darunter stehen.
     await userEvent.click(screen.getByRole('button', { name: 'RE-2026-1001 öffnen' }));
     const fenster = await screen.findByRole('dialog', { name: /RE-2026-1001/ });
     await userEvent.click(within(fenster).getAllByRole('button', { name: /schließen/i })[0]);
     expect(screen.getByText(/Die Abzüge übersteigen die Gesamtleistung um/)).toBeInTheDocument();
+  });
+
+  /*
+    DURCHSICHT 23.11.2026, G-3: der Haftrücklass rechnet von der ganzen
+    Leistung, und die Deckungsrücklässe der Teilrechnungen werden fällig.
+  */
+  it('der Haftrücklass rechnet samt den Teilrechnungen, danach werden deren Deckungsrücklässe angeboten', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    const teil = {
+      ...ANZAHLUNG, art: 'teil' as const, linkedEntries: ['z9'], totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+      paymentStatus: 'Teilbezahlt' as const, bezahltBetrag: 1140,
+      ruecklassArt: 'deckung' as const, ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+    };
+    derBaustelle = [teil];
+    const knopf = await bisZurVorschau('schluss');
+    await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    // Vorgabe ohne Einstellung: 2 % vom Brutto (K-2).
+    expect(screen.getByLabelText('Rücklass (%)')).toHaveValue('2');
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const r = lege.mock.calls[0][0] as Invoice;
+    expect(r.ruecklassGrundlage).toBe(cent(1200 + r.totalBrutto));
+    expect(r.ruecklassBetrag).toBe(cent((r.ruecklassGrundlage ?? 0) * 0.02));
+    expect(r.ruecklassBasis).toBe('brutto');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklässe fällig stellen?' }));
+    expect(dialog.getByText(/RE-2026-1001: €\s60,00, bisher fällig am 30\.06\.2027/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Fällig stellen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith([teil.id], '2026-09-15'));
+  });
+
+  it('die Vorschau nennt die Grundlage; ohne offenen Deckungsrücklass kommt keine Frage', async () => {
+    derBaustelle = [{ ...ANZAHLUNG, art: 'teil', linkedEntries: ['z9'], totalNetto: 1000, totalVat: 200, totalBrutto: 1200 }];
+    const knopf = await bisZurVorschau('schluss');
+    await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    const zahlung = screen.getByRole('region', { name: 'Zahlung' });
+    expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent).toMatch(/^Haftrücklass 2 % von €\s[\d.\s]+,\d\d brutto \(ganze Leistung samt Teilrechnungen\): €/);
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog', { name: /Deckungsrückl/ })).toBeNull();
   });
 
   it('bietet keine Rechnung an, die Belege verbraucht hat', async () => {
@@ -4937,9 +5159,9 @@ describe('Rücklass beim Anlegen', () => {
   it('behält einen Haftrücklass ein — Fälligkeit nach drei Jahren vorgeschlagen, Betrag von der ganzen Leistung', async () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    // Systemzeit 01.09.2026 — drei Jahre Gewährleistung.
-    expect(screen.getByLabelText('Fällig am')).toHaveValue('2029-09-01');
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    // Leistung bis 20.08.2026 — drei Jahre Gewährleistung und 30 Tage für die Freigabe (K-2).
+    expect(screen.getByLabelText('Fällig am')).toHaveValue('2029-09-19');
+    await ruecklassSatz('5');
     // Einbehalten und Zahlbetrag stehen seit G1 (15.11.2026) unter den Summen, in „Zahlung“.
     const zahlung = screen.getByRole('region', { name: 'Zahlung' });
     expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent).toMatch(/^Haftrücklass 5 %: €/);
@@ -4947,11 +5169,11 @@ describe('Rücklass beim Anlegen', () => {
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     const r = lege.mock.calls[0][0] as { totalBrutto: number; ruecklassBetrag: number };
-    expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBis: '2029-09-01' });
+    expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBis: '2029-09-19' });
     expect(r.ruecklassBetrag).toBe(Math.round(r.totalBrutto * 5) / 100);
     await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
     expect(pdfAusgabe.mock.calls[0][0]).toMatchObject({
-      ruecklass: { art: 'haft', prozent: 5, betrag: r.ruecklassBetrag, bis: '2029-09-01' },
+      ruecklass: { art: 'haft', prozent: 5, betrag: r.ruecklassBetrag, bis: '2029-09-19' },
     });
   });
 
@@ -4960,18 +5182,20 @@ describe('Rücklass beim Anlegen', () => {
       skontoProzent: 3, skontoTage: 10 };
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '3');
+    await ruecklassSatz('3');
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', skontoProzent: 3 });
     expect(lege.mock.calls[0][0].skontoTage).toBe(10);
-    // Die vorgeschlagene Frist des Rücklasses rechnet ab dem Tag des Geräts — er geht zur Prüfung mit.
-    expect(lege.mock.calls[0][0].invoiceDate).toBe('2026-09-01');
+    // Die Frist rechnet seit K-2 ab dem Ende der Leistung: kein Tag dieses Geräts auf dem Beleg, also geht keiner mit.
+    expect(lege.mock.calls[0][0].invoiceDate).toBeUndefined();
+    expect(lege.mock.calls[0][0].ruecklassBis).toBe('2029-09-19');
   });
 
   it('ohne Satz wird nicht ausgestellt — und es steht da, warum', async () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    await ruecklassSatz('');
     await userEvent.click(knopf);
     expect(await screen.findByText(/Für den Rücklass fehlen Prozentsatz oder eine Fälligkeit/)).toBeInTheDocument();
     expect(lege).not.toHaveBeenCalled();
@@ -5091,6 +5315,53 @@ describe('Rücklass in der Liste', () => {
     await waitFor(() => expect(bankgarantieSetzen).toHaveBeenCalledWith('rl', {
       am: '2026-10-01', bank: 'Raiffeisen', nummer: 'G-77', bis: '2029-07-01',
     }));
+  });
+
+  /*
+    DECKUNGSRÜCKLASS FÄLLIG STELLEN (G-3): später an der Teilrechnung selbst,
+    und wieder zurück. Nicht am Haftrücklass, nicht nach einer Bankgarantie.
+  */
+  it('der offene Deckungsrücklass lässt sich fällig stellen und zurücknehmen', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    rechnungen = [mitRuecklass({ art: 'teil', ruecklassArt: 'deckung' })];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    await rechnungOeffnen('RE-2026-1100');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Deckungsrücklass fällig stellen …' })));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklass fällig stellen' }));
+    expect(dialog.getByText(/laut Rechnung RE-2026-1100 fällig am 01\.07\.2029/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Fällig stellen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith(['rl'], '2026-09-01'));
+  });
+
+  it('ein gestellter Tag lässt sich leeren — dann gilt wieder der auf der Rechnung', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    rechnungen = [mitRuecklass({ art: 'teil', ruecklassArt: 'deckung', ruecklassFaelligGestellt: '2026-08-20' })];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    await rechnungOeffnen('RE-2026-1100');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Fälligkeit des Deckungsrücklasses ändern …' })));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklass fällig stellen' }));
+    await userEvent.clear(dialog.getByLabelText('Fällig am'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith(['rl'], null));
+  });
+
+  it('am Haftrücklass und nach einer Bankgarantie gibt es das Fälligstellen nicht', async () => {
+    rechnungen = [
+      mitRuecklass({}),
+      mitRuecklass({ id: 'g', invoiceNumber: 'RE-2026-1102', art: 'teil', ruecklassArt: 'deckung', ruecklassGarantieAm: '2026-08-15' }),
+    ];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    for (const nr of ['RE-2026-1100', 'RE-2026-1102']) {
+      await rechnungOeffnen(nr);
+      await waitFor(() => handlung({ name: /Bankgarantie/ }));
+      expect(screen.queryByRole('button', { name: /Deckungsrücklass/ })).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: /Deckungsrücklass/ })).toBeNull();
+      const fenster = await screen.findByRole('dialog', { name: new RegExp(nr) });
+      await userEvent.click(within(fenster).getAllByRole('button', { name: /schließen/i })[0]);
+    }
   });
 
   it('Gegenprobe: ohne Rücklass gibt es die Handlung nicht', async () => {
@@ -5867,6 +6138,57 @@ describe('Runde 6, Paket 2', () => {
       expect(within(dialog).getByLabelText(/^Grund/)).toBeInTheDocument();
     });
 
+    /*
+      G-3: mit der Schlussrechnung fällig gestellte Deckungsrücklässe blieben
+      nach ihrem Storno fällig und wurden gemahnt, ohne dass es jemand sah.
+    */
+    const deckung = (rest: Partial<Invoice>) => inv('t', 'RE-2026-1509', {
+      art: 'teil', totalBrutto: 1200, paymentStatus: 'Teilbezahlt', bezahltBetrag: 1140,
+      ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+      ruecklassFaelligGestellt: '2026-09-15', ...rest,
+    });
+    it('Storno der Schlussrechnung nennt die fällig gestellten Deckungsrücklässe und ändert sie nicht selbst (G-3)', async () => {
+      vi.mocked(ruecklassFaelligStellen).mockClear();
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({}), { ...deckung({ ruecklassFaelligGestellt: null }), id: 't2', invoiceNumber: 'RE-2026-1507' }];
+      zeige();
+      const dialog = await stornoOeffnen('RE-2026-1510');
+      expect(await within(dialog).findByText(
+        /Fällig gestellt ist der Deckungsrücklass von RE-2026-1509 \(€\s60,00, fällig 15\.09\.2026\)\. .*„Fälligkeit des Deckungsrücklasses ändern“/)).toBeInTheDocument();
+      await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Falsche Menge');
+      await userEvent.click(handlung({ name: 'Stornieren' }, dialog));
+      await waitFor(() => expect(cancelInvoice).toHaveBeenCalledWith(expect.objectContaining({ id: 's' }), 'Falsche Menge'));
+      expect(ruecklassFaelligStellen).not.toHaveBeenCalled();
+    });
+
+    it('beim Neuausstellen bleiben sie fällig — die neue Schlussrechnung tritt an ihre Stelle (G-3)', async () => {
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({})];
+      zeige();
+      const fenster = await rechnungOeffnen('RE-2026-1510');
+      await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' }, fenster)));
+      const dialog = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+      expect(await within(dialog).findByText(/^Bleibt fällig, .*RE-2026-1509 \(€\s60,00, fällig 15\.09\.2026\)/)).toBeInTheDocument();
+    });
+
+    it('Gleichbleiben: ohne fällig gestellten Rücklass sagt der Storno der Schlussrechnung nichts dazu; lässt es sich nicht prüfen, sagt er das', async () => {
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({ ruecklassFaelligGestellt: null })];
+      const { unmount } = zeige();
+      let dialog = await stornoOeffnen('RE-2026-1510');
+      await waitFor(() => expect(handlung({ name: 'Stornieren' }, dialog)).toBeEnabled());
+      expect(within(dialog).queryByText(/Deckungsrückl/)).toBeNull();
+      unmount();
+      baustellenAbfrageWirft = true;
+      zeige();
+      dialog = await stornoOeffnen('RE-2026-1510');
+      expect(await within(dialog).findByText(/Deckungsrücklässe fällig gestellt sind, ließ sich nicht prüfen/)).toBeInTheDocument();
+      expect(handlung({ name: 'Stornieren' }, dialog)).toBeEnabled();
+    });
+
     it('Gleichbleiben: ohne Schlussrechnung keine Warnung, die Rechnung gibt ihre Belege frei', async () => {
       const teil = inv('t', 'RE-2026-1509', { art: 'teil', linkedEntries: ['z1'], linkedWorkSheets: ['s1'] });
       rechnungen = [teil];
@@ -6560,9 +6882,9 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
 
     // Der Rücklass mindert den Zahlbetrag; der Skonto gilt auf den Zahlbetrag.
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    await ruecklassSatz('5');
     expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent)
-      .toMatch(/^Haftrücklass 5 %: €\s32,64, fällig am 01\.09\.2029$/);
+      .toMatch(/^Haftrücklass 5 %: €\s32,64, fällig am 19\.09\.2029$/);
     expect(within(zahlung).getByText('Zahlbetrag').nextElementSibling?.textContent)
       .toMatch(/^€\s620,16.*mit Skonto €\s607,76$/);
   });
@@ -6870,6 +7192,43 @@ describe('Stornieren und neu ausstellen (V6/F4)', () => {
     await screen.findByText('Ersetzt RE-2026-0040.');
     await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
     await userEvent.click(await waitFor(() => handlung({ name: 'Auf RE-2026-1099 umbuchen' })));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
+  });
+
+  /*
+    G-3: die Frage nach den Deckungsrücklässen geht direkt nach dem Ausstellen
+    auf. Was die Seite daneben meldet — PDF nachholen, Guthaben umbuchen —,
+    muss danach noch dastehen und gehen.
+  */
+  it('Frage nach den Deckungsrücklässen, PDF und Umbuchung stehen einander nicht im Weg (G-3)', async () => {
+    umbuchen.mockClear();
+    authWert.company.rechnungsarten = true;
+    const alt = { ...ALT, art: 'schluss', bezahltBetrag: 300 } as Invoice & { id: string };
+    rechnungen = [alt];
+    derBaustelle = [alt, {
+      ...ALT, id: 't', invoiceNumber: 'RE-2026-0039', art: 'teil', linkedEntries: ['z9'], linkedWorkSheets: [], linkedWartungen: [],
+      totalNetto: 1000, totalVat: 200, totalBrutto: 1200, paymentStatus: 'Teilbezahlt', bezahltBetrag: 1140,
+      ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+    } as Invoice & { id: string }];
+    // Das Fälligkeitsdatum nennt die Datenbank mit.
+    ersetze.mockResolvedValueOnce({ id: 'neu', invoiceNumber: 'RE-2026-1099', invoiceDate: '2026-09-01', dueDate: '2026-09-15' } as never);
+    pdfAusgabe.mockImplementationOnce(() => { throw new Error('PDF kaputt'); });
+    zeige();
+    await rechnungOeffnen('RE-2026-0040');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' })));
+    const frage = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+    await userEvent.type(within(frage).getByLabelText(/Grund/), 'Preis');
+    await userEvent.click(handlung({ name: 'Neue Rechnung vorbereiten' }, frage));
+    await screen.findByText('Ersetzt RE-2026-0040.');
+    await userEvent.click(await waitFor(() => handlung({ name: /Rechnung erstellen/ })));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Deckungsrücklässe fällig stellen?' });
+    expect(screen.getByText(/RE-2026-1099 erstellt — RE-2026-0040 ist storniert/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Deckungsrücklässe/ })).toBeNull());
+    await userEvent.click(handlung({ name: 'PDF erneut laden' }));
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalledTimes(2));
+    await userEvent.click(handlung({ name: 'Auf RE-2026-1099 umbuchen' }));
     await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
   });
 
@@ -7235,7 +7594,7 @@ describe('Die Angaben einer Rechnung gelten nur für diese (G-2, N-G-5)', () => 
   async function angabenSetzen() {
     await userEvent.type(screen.getByLabelText('Rabatt %'), '10');
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    await ruecklassSatz('5');
     await userEvent.click(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' }));
     await userEvent.click(screen.getByRole('switch', { name: /Bauleistung/ }));
   }
@@ -7934,6 +8293,189 @@ describe('Rückgabe nach der Rechnung (G-10)', () => {
     } finally {
       (authWert.user as { role: string }).role = 'Buchhaltung';
     }
+  });
+});
+
+/*
+  RECHNUNGSKORREKTUR (Paket 24, G-10 Teil 2 mit K-10).
+  Gegenprobe: ohne die Änderung gibt es weder den Menüpunkt noch den Abschnitt.
+*/
+describe('Rechnungskorrektur (G-10)', () => {
+  const rechnung = {
+    id: 'r9', companyId: 'perl', invoiceNumber: 'RE-2026-0099', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-07-01', dueDate: '2026-07-15', vatRate: 0.2, paymentStatus: 'Offen',
+    positions: [
+      { art: 'titel', label: 'Bad', qty: 0, unit: '', unitPrice: 0, netto: 0 },
+      { label: 'Thermostatventil', qty: 5, unit: 'Stk', unitPrice: 100, netto: 450, rabattProzent: 10 },
+      { label: 'Montage', qty: 11, unit: 'Std', unitPrice: 50, netto: 550 },
+    ],
+    subtotalNetto: 1000, discount: { mode: 'percent', value: 10 }, discountAmount: 100, totalNetto: 900, totalVat: 180, totalBrutto: 1080,
+  } as unknown as Invoice & { id: string };
+  const beleg = {
+    id: 'k1', companyId: 'perl', invoiceId: 'r9', nummer: 'RE-2026-0100', datum: '2026-08-20', grund: 'Zwei Ventile zurück',
+    positionen: [{ label: 'Thermostatventil', qty: -2, unit: 'Stk', unitPrice: 81, netto: -162 }],
+    vatRate: 0.2, netto: -162, vat: -32.4, brutto: -194.4, erstelltAm: Date.UTC(2026, 7, 20, 10),
+  };
+  const gemindert = {
+    ...rechnung, korrekturNetto: 162, korrekturVat: 32.4, korrekturBrutto: 194.4, korrekturNummern: 'RE-2026-0100', bezahltBetrag: 194.4,
+  } as unknown as Invoice & { id: string };
+  beforeEach(() => {
+    rechnungen = [rechnung];
+    korrekturenZu.mockReset().mockResolvedValue([]);
+    korrekturAusstellen.mockClear();
+    korrekturAufheben.mockClear();
+    rueckgabenZu.mockReset().mockResolvedValue([]);
+  });
+  afterEach(() => { rueckgabenZu.mockReset().mockResolvedValue([]); korrekturenZu.mockReset().mockResolvedValue([]); });
+
+  const oeffnen = async () => {
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Rechnungskorrektur ausstellen …' })));
+    return screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
+  };
+  const setzen = async (feld: HTMLElement, wert: string) => { await userEvent.clear(feld); await userEvent.type(feld, wert); };
+
+  it('eine Position der Rechnung mindern: Preis nach Positions- und Rechnungsrabatt, mit Wirkung vor dem Ausstellen', async () => {
+    const dialog = await oeffnen();
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Was wird gemindert/), within(dialog).getByRole('option', { name: /^Thermostatventil/ }));
+    // 100 € − 10 % der Position − 10 % der Rechnung.
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('81,00');
+    await setzen(within(dialog).getByLabelText(/^Menge/), '2');
+    const wirkung = within(dialog).getByLabelText('Wirkung der Korrektur');
+    expect(wirkung).toHaveTextContent(/Minderung€\s194,40davon USt €\s32,40/);
+    expect(wirkung).toHaveTextContent(/Danach offen€\s885,60/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte einen Grund angeben');
+    expect(korrekturAusstellen).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Zwei Ventile zurück');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({
+      rechnungId: 'r9', grund: 'Zwei Ventile zurück', retouren: [], versuch: expect.any(String),
+      positionen: [{ label: 'Thermostatventil', qty: 2, unit: 'Stk', unitPrice: 81 }],
+    })));
+    expect(await screen.findByText('Rechnungskorrektur RE-2026-0100 ausgestellt')).toBeInTheDocument();
+  });
+
+  it('nicht mehr, als verrechnet ist; ein Nachlass braucht seine Bezeichnung', async () => {
+    const dialog = await oeffnen();
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '900,01');
+    expect(await within(dialog).findByText(/Verrechnet sind noch €\s900,00 netto/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '50');
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte angeben, was gemindert wird');
+    expect(korrekturAusstellen).not.toHaveBeenCalled();
+  });
+
+  it('kam die vorige Eingabe doch an, steht das da statt einer Erfolgsmeldung', async () => {
+    korrekturAusstellen.mockResolvedValueOnce({ id: 'k1', nummer: 'RE-2026-0100', grund: 'früher', netto: -30, vat: -6, brutto: -36 });
+    const dialog = await oeffnen();
+    await userEvent.type(within(dialog).getByLabelText(/^Bezeichnung/), 'Nachlass');
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '50');
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Die vorige Eingabe ist doch angekommen: RE-2026-0100 über €\s36,00/);
+  });
+
+  it('steht an der Rechnung mit Nummer, Grund und Betrag; gemindert ist nicht bezahlt', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0099');
+    const teil = await within(fenster).findByRole('region', { name: 'Rechnungskorrekturen' });
+    await waitFor(() => expect(teil).toHaveTextContent(/RE-2026-0100 vom 20\.08\.2026/));
+    expect(teil).toHaveTextContent('Zwei Ventile zurück');
+    expect(teil).toHaveTextContent(/−€\s194,40/);
+    expect(within(teil).getByRole('button', { name: 'RE-2026-0100 als PDF laden' })).toBeInTheDocument();
+    expect(within(teil).getByRole('button', { name: 'RE-2026-0100 als E-Rechnung' })).toBeInTheDocument();
+    expect(fenster).toHaveTextContent(/Gemindert\s*−€\s194,40/);
+    expect(fenster).toHaveTextContent(/€\s885,60/);
+    expect(fenster).not.toHaveTextContent(/Bezahlt\s*€\s194,40/);
+  });
+
+  it('aufheben: mit Grund und eigenem Beleg; eine aufgehobene lässt sich nicht noch einmal aufheben', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    zeige();
+    await userEvent.click(await within(await rechnungOeffnen('RE-2026-0099')).findByRole('button', { name: 'RE-2026-0100 aufheben' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur aufheben?' });
+    expect(dialog).toHaveTextContent(/steigt damit wieder um €\s194,40/);
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'doch eingebaut');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufheben' }));
+    await waitFor(() => expect(korrekturAufheben).toHaveBeenCalledWith(expect.objectContaining({ korrekturId: 'k1', grund: 'doch eingebaut' })));
+    cleanup();
+    korrekturenZu.mockResolvedValue([beleg, { ...beleg, id: 'k2', nummer: 'RE-2026-0101', datum: '2026-08-21', hebtAuf: 'k1', grund: 'doch eingebaut', netto: 162, vat: 32.4, brutto: 194.4 }]);
+    rechnungen = [{ ...gemindert, korrekturNetto: 0, korrekturVat: 0, korrekturBrutto: 0, bezahltBetrag: 0, korrekturNummern: 'RE-2026-0100, RE-2026-0101' }];
+    zeige();
+    const teil = await within(await rechnungOeffnen('RE-2026-0099')).findByRole('region', { name: 'Rechnungskorrekturen' });
+    await waitFor(() => expect(teil).toHaveTextContent('Aufgehoben am 21.08.2026 mit RE-2026-0101'));
+    expect(teil).toHaveTextContent('hebt RE-2026-0100 auf');
+    expect(within(teil).queryByRole('button', { name: /aufheben$/ })).toBeNull();
+  });
+
+  it('eine offene Rückgabe führt mit Menge und Preis in die Korrektur und ist damit geklärt', async () => {
+    rueckgabenZu.mockResolvedValue([{
+      id: 'o1', rechnungId: 'r9', rechnungNummer: 'RE-2026-0099', kunde: 'Familie Huber', artikel: 'Thermostatventil', einheit: 'Stk',
+      // Der Betrag der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung.
+      menge: 2, netto: 180, am: Date.UTC(2026, 7, 21, 10),
+    }]);
+    zeige();
+    const teil = await within(await rechnungOeffnen('RE-2026-0099')).findByRole('region', { name: 'Rückgaben nach der Rechnung' });
+    await userEvent.click(within(teil).getByRole('button', { name: 'Rechnungskorrektur ausstellen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
+    expect(within(dialog).getByLabelText(/^Bezeichnung/)).toHaveValue('Rückgabe Thermostatventil');
+    expect(within(dialog).getByLabelText(/^Menge/)).toHaveValue('2');
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('81,00');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({ grund: 'Rückgabe von Material', retouren: ['o1'] })));
+  });
+
+  it('stornieren und neu ausstellen erst nach dem Aufheben der Korrektur', async () => {
+    rechnungen = [gemindert];
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Stornieren nicht möglich' });
+    expect(dialog).toHaveTextContent('Sie zuerst an der Rechnung aufheben');
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+  });
+
+  it('die Anzahlung, die eine Schlussrechnung abzieht, wird dort korrigiert', async () => {
+    rechnungen = [{ ...rechnung, art: 'anzahlung' }, {
+      ...rechnung, id: 'r10', invoiceNumber: 'RE-2026-0110', art: 'schluss',
+      vorrechnungen: [{ invoiceId: 'r9', invoiceNumber: 'RE-2026-0099', invoiceDate: '2026-07-01', netto: 900, vat: 180, brutto: 1080 }],
+    } as unknown as Invoice & { id: string }];
+    listInvoicesForProject.mockImplementationOnce(async () => rechnungen as never);
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Rechnungskorrektur ausstellen …' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Korrektur hier nicht möglich' });
+    expect(dialog).toHaveTextContent('gehört deshalb auf eine Korrektur zu RE-2026-0110');
+    expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
+  });
+
+  it('im Supporteinblick sichtbar, aber ohne Ausstellen und Aufheben', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    Object.assign(authWert, { einblick: { stufe: 'lesen' } });
+    try {
+      zeige();
+      const fenster = await rechnungOeffnen('RE-2026-0099');
+      const teil = await within(fenster).findByRole('region', { name: 'Rechnungskorrekturen' });
+      await waitFor(() => expect(teil).toHaveTextContent('RE-2026-0100'));
+      expect(within(teil).queryByRole('button', { name: /aufheben$/ })).toBeNull();
+      expect(screen.queryByText('Rechnungskorrektur ausstellen …')).toBeNull();
+    } finally { delete (authWert as { einblick?: unknown }).einblick; }
+  });
+
+  it('gleich bleibt: ohne Korrektur kein Abschnitt, keine Zeile „Gemindert“ und keine Abfrage', async () => {
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0099');
+    expect(within(fenster).queryByRole('region', { name: 'Rechnungskorrekturen' })).toBeNull();
+    expect(fenster).not.toHaveTextContent('Gemindert');
+    expect(korrekturenZu).not.toHaveBeenCalled();
   });
 });
 

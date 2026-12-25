@@ -2,11 +2,11 @@ import type { Company, Customer, Invoice, Mahnung, Nummernschema, Quote, WorkShe
 import type { GemahnteRechnung } from '@/lib/db/invoices';
 import { csvZelle } from '@/lib/csvZelle';
 // Über den gemeinsamen Baustein des Exports: einzeln geholt, würde daraus ein weiterer (Grenze 260 je Bau).
-import { buildInvoiceCsv, invoiceCsvFilename } from './exportDateien';
+import { buildInvoiceCsv, invoiceCsvFilename, korrekturenImZeitraum } from './exportDateien';
 import { druckAngaben } from './nachdruck';
 import { mitAussteller, type AusstellerAngaben } from '@/lib/aussteller';
 import { gueltigeMahnungen } from './mahnung';
-import { stornoDateiname } from './stornoPdf';
+import { korrekturDateiname, stornoDateiname } from './stornoPdf';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ZipSchreiber } from '@/lib/zip';
 import { datumAT } from '@/lib/datum';
@@ -40,6 +40,8 @@ export interface ArchivErgebnis {
   blob: Blob;
   rechnungen: number;
   stornos: number;
+  /** Rechnungskorrekturen, Aufhebungen eingeschlossen (G-10). */
+  korrekturen: number;
   angebote: number;
   scheine: number;
   mahnungen: number;
@@ -92,6 +94,7 @@ export function ersterBelegTag(rechnungen: Invoice[], bis: string, weitere: stri
     if (r.invoiceDate && r.invoiceDate < erster) erster = r.invoiceDate;
     const s = r.paymentStatus === 'Storniert' ? stornoBelegTag(r) : null;
     if (s && s < erster) erster = s;
+    for (const k of r.korrekturen ?? []) if (k.datum < erster) erster = k.datum;
   }
   return erster;
 }
@@ -137,7 +140,7 @@ export async function belegArchiv(o: {
 }): Promise<ArchivErgebnis> {
   const { company, von, bis } = o;
   const [
-    { generateInvoicePdf }, { buildStornoPdf }, { buildAngebotPdf, angebotDateiname }, { buildWorkSheetPdf },
+    { generateInvoicePdf }, { buildStornoPdf, buildKorrekturPdf }, { buildAngebotPdf, angebotDateiname }, { buildWorkSheetPdf },
     { mahnungPdfAusInhalt, mahnungDateiname, istMahnungInhalt },
   ] = await Promise.all([
     import('./pdf'),
@@ -166,6 +169,9 @@ export async function belegArchiv(o: {
     })
     .sort((a, b) => a.invoiceNumber.localeCompare(b.invoiceNumber, 'de'));
 
+  const korrekturen = korrekturenImZeitraum(o.rechnungen, von, bis)
+    .sort((a, b) => a.k.nummer.localeCompare(b.k.nummer, 'de'));
+
   const angebote = (o.angebote ?? [])
     // Ein verworfener Entwurf (M01d) ist so wenig ein Beleg wie ein Entwurf — er
     // kommt weder ins Archiv noch in den Hinweis; die Liste lässt ihn schon weg.
@@ -190,6 +196,7 @@ export async function belegArchiv(o: {
   const standIds = [...new Set([
     ...imZeitraum.map((i) => i.ausstellerStand),
     ...storniert.map((i) => (i.stornoNummer ? i.stornoAusstellerStand : undefined)),
+    ...korrekturen.map(({ k }) => k.ausstellerStand),
     ...versandt.map((q) => q.ausstellerStand),
     ...(o.scheineVoll ? scheine.map((w) => w.ausstellerStand) : []),
     ...mahnungen.map((m) => m.ausstellerStand),
@@ -212,7 +219,7 @@ export async function belegArchiv(o: {
   */
   const zip = new ZipSchreiber();
   const hinweise: string[] = [];
-  const gesamt = imZeitraum.length + storniert.length + versandt.length + (o.scheineVoll ? scheine.length : 0)
+  const gesamt = imZeitraum.length + storniert.length + korrekturen.length + versandt.length + (o.scheineVoll ? scheine.length : 0)
     + mahnungen.length;
   let fertig = 0;
   const weiter = async () => {
@@ -245,6 +252,14 @@ export async function belegArchiv(o: {
     } else {
       hinweise.push(`${inv.invoiceNumber}: storniert, aber keine Stornorechnung ausgestellt. Der Storno steht im Rechnungsausgangsbuch.`);
     }
+    await weiter();
+  }
+
+  for (const { i, k } of korrekturen) {
+    const blob = await buildKorrekturPdf({
+      company: firmaVon(k.ausstellerStand), invoice: i, korrektur: k, aufgehoben: i.korrekturen?.find((x) => x.id === k.hebtAuf),
+    });
+    zip.hinzufuegen(`Rechnungskorrekturen/${dateiname(korrekturDateiname(k.nummer))}`, await bytes(blob));
     await weiter();
   }
 
@@ -343,6 +358,8 @@ export async function belegArchiv(o: {
     '',
     `Rechnungen als PDF: ${rechnungen}`,
     `Stornorechnungen als PDF: ${stornos}`,
+    // Nur, wo es welche gibt: das Archiv eines Betriebs ohne Korrekturen bleibt Byte für Byte gleich (`belegReferenz.test.ts`).
+    ...(korrekturen.length > 0 ? [`Rechnungskorrekturen als PDF: ${korrekturen.length}`] : []),
     `Rechnungsausgangsbuch: ${invoiceCsvFilename(von, bis)}`,
     `Angebote als PDF: ${angeboteZahl}`,
     `Handwerksscheine als PDF (unterschrieben oder storniert): ${scheineZahl}`,
@@ -365,7 +382,7 @@ export async function belegArchiv(o: {
   zip.hinzufuegen('Hinweise.txt', new TextEncoder().encode(`\uFEFF${text}`));
 
   return {
-    blob: zip.fertig(), rechnungen, stornos,
+    blob: zip.fertig(), rechnungen, stornos, korrekturen: korrekturen.length,
     angebote: angeboteZahl, scheine: scheineZahl, mahnungen: mahnungenZahl, hinweise,
   };
 }

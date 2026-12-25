@@ -24,14 +24,24 @@ export interface ZahlGelesen {
   fehler: string | null;
 }
 
+/** Größer als `ab`, höchstens `bis`. */
+export interface ZahlBereich {
+  ab: number;
+  bis: number;
+}
+
 /**
  * `stellen`: höchstens so viele Nachkommastellen, wie die Spalte speichert
  * (Durchsicht 23.11.2026, N-G-4). Eine Rechnungszeile mit Menge 0,3333 ergab
  * 22,66 €, gespeichert wurde 0,333 — die Zeile ging danach nicht mehr auf.
  * Nullen am Ende zählen nicht („1,1250“ ist 1,125).
+ *
+ * `bereich`: was dieses Feld annimmt, über `ab` bis einschließlich `bis`
+ * (G-3). Ein Prozentsatz außerhalb wurde beim Tippen still zu „leer“, und
+ * gespeichert war die Vorgabe statt der getippten Zahl.
  */
 export function leseZahl(
-  eingabe: string | number | null | undefined, optionen: { negativ?: boolean; stellen?: number } = {},
+  eingabe: string | number | null | undefined, optionen: { negativ?: boolean; stellen?: number; bereich?: ZahlBereich } = {},
 ): ZahlGelesen {
   if (typeof eingabe === 'number') {
     return Number.isFinite(eingabe) ? { wert: eingabe, fehler: null } : { wert: null, fehler: 'Das ist keine Zahl.' };
@@ -103,6 +113,10 @@ export function leseZahl(
       fehler: `„${eingabe}“ hat zu viele Nachkommastellen — hier sind höchstens ${optionen.stellen} möglich.`,
     };
   }
+  const { bereich } = optionen;
+  if (bereich && (wert <= bereich.ab || wert > bereich.bis)) {
+    return { wert: null, fehler: `„${eingabe}“ geht hier nicht — möglich ist mehr als ${zahlAlsText(bereich.ab)} bis ${zahlAlsText(bereich.bis)}.` };
+  }
   return { wert, fehler: null };
 }
 
@@ -144,7 +158,8 @@ export function unlesbareZahlIn(bereich: ParentNode | null | undefined): string 
   if (!bereich) return null;
   for (const feld of Array.from(bereich.querySelectorAll<HTMLInputElement>('input[data-zahl]'))) {
     const stellen = feld.dataset.stellen ? Number(feld.dataset.stellen) : undefined;
-    const { fehler } = leseZahl(feld.value, { negativ: feld.dataset.zahl === 'negativ', stellen });
+    const bereich = feld.dataset.bis ? { ab: Number(feld.dataset.ab), bis: Number(feld.dataset.bis) } : undefined;
+    const { fehler } = leseZahl(feld.value, { negativ: feld.dataset.zahl === 'negativ', stellen, bereich });
     if (fehler) {
       const name = feld.labels?.[0]?.textContent?.trim() || feld.getAttribute('aria-label') || 'Zahl';
       feld.focus();

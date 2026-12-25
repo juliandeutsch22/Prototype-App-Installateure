@@ -8,7 +8,7 @@
  * mit `reactivateInvoice` wieder aufheben. Beide Datenquellen sagen dasselbe
  * — `allow delete: if false` in den Regeln, keine Löschrichtlinie im Schema.
  */
-import type { Invoice, Mahnung, MahnungInhalt, RechnungsKopf } from '@/types';
+import type { Invoice, Mahnung, MahnungInhalt, RechnungsKopf, Rechnungskorrektur } from '@/types';
 import type { WithId } from './core';
 import * as pg from './pg/invoices';
 import type { SchlussOhneAbzug } from './pg/invoices';
@@ -175,6 +175,22 @@ export function stornorechnungAusstellen(inv: WithId<Invoice>, praefix: string):
   return pg.stornorechnungAusstellen(inv, praefix);
 }
 
+export function listRechnungskorrekturen(companyId: string, invoiceId: string): Promise<WithId<Rechnungskorrektur>[]> {
+  return pg.listRechnungskorrekturen(companyId, invoiceId);
+}
+
+export function rechnungskorrekturAusstellen(
+  o: Parameters<typeof pg.rechnungskorrekturAusstellen>[0],
+): Promise<Rechnungskorrektur> {
+  return pg.rechnungskorrekturAusstellen(o);
+}
+
+export function rechnungskorrekturAufheben(
+  o: Parameters<typeof pg.rechnungskorrekturAufheben>[0],
+): Promise<Rechnungskorrektur> {
+  return pg.rechnungskorrekturAufheben(o);
+}
+
 export type { SchlussOhneAbzug } from './pg/invoices';
 
 export function schlussrechnungenOhneAbzug(): Promise<SchlussOhneAbzug[]> {
@@ -210,6 +226,10 @@ export function rueckgabeKlaeren(id: string, vermerk: string): Promise<void> {
 
 export function rueckgabeWiederOeffnen(id: string): Promise<void> {
   return pg.rueckgabeWiederOeffnen(id);
+}
+
+export function ruecklassFaelligStellen(ids: string[], tag: string | null): Promise<void> {
+  return pg.ruecklassFaelligStellen(ids, tag);
 }
 
 export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {

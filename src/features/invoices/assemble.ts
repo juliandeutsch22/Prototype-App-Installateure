@@ -1,4 +1,4 @@
-import type { Material, InvoiceDiscount, InvoiceRates, TimeEntry, WorkSheet } from '@/types';
+import type { Material, Invoice, InvoiceDiscount, InvoiceRates, TimeEntry, WorkSheet } from '@/types';
 import { calcWorkMin } from '@/lib/time';
 import { aufStellen } from '@/lib/betrag';
 import { NACHTZEIT_VORGABE, nachtArbeitMin, type Nachtzeit } from '@/lib/lohnregeln';
@@ -23,6 +23,18 @@ export const INVOICE_DEFAULTS: InvoiceRates = {
   vatRate: 0.2,
   dueDays: 14,
 };
+
+export const RUECKLASS_NAME: Record<NonNullable<Invoice['ruecklassArt']>, string> = {
+  haft: 'Haftrücklass',
+  deckung: 'Deckungsrücklass',
+};
+
+/**
+ * WAS OHNE EINSTELLUNG VORGESCHLAGEN WIRD (K-2): die Sätze, die die ÖNORM
+ * B 2110 nach den Kommentierungen vorsieht, vom Brutto. Ein Vorschlag, keine
+ * Regel — was gilt, bestimmt der Vertrag; je Betrieb und je Rechnung änderbar.
+ */
+export const RUECKLASS_VORGABE = { haft: 2, deckung: 5, basis: 'brutto' } as const;
 
 /**
  * DER STAND DER ZEITBUCHUNGEN, WIE DIE VORSCHAU SIE SAH (Durchsicht

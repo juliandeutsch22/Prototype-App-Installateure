@@ -13,7 +13,7 @@ import MaterialaufschlagFelder from './MaterialaufschlagFelder';
 import { praefixeVon, praefixPutzen, praefixFehler, belegNummer, schemaIm, PRAEFIX_MAX } from '@/lib/praefixe';
 import RechnungsnummernKarte from './RechnungsnummernKarte';
 import { listUsers } from '@/lib/db/users';
-import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
+import { INVOICE_DEFAULTS, RUECKLASS_NAME, RUECKLASS_VORGABE } from '@/features/invoices/assemble';
 import { isTopLevel } from '@/lib/permissions';
 import type { AppUser, InvoiceRates } from '@/types';
 import Card from '@/components/Card';
@@ -487,6 +487,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
         basiszinssatz: rates.basiszinssatz,
         basiszinssatzAb: rates.basiszinssatzAb,
         basiszinssaetze: rates.basiszinssaetze,
+        ruecklassHaft: rates.ruecklassHaft,
+        ruecklassDeckung: rates.ruecklassDeckung,
+        ruecklassBasis: rates.ruecklassBasis,
       });
       await reloadCompany();
       toast.success('Rechnungsvorgaben gespeichert');
@@ -1513,10 +1516,9 @@ function RechnungsvorgabenFelder({
         id="r-skonto"
         label="Skonto (%)"
         placeholder="leer = keines"
+        bereich={{ ab: 0, bis: 99.99 }}
         wert={rates.skontoProzent ?? null}
-        onWert={(wert) =>
-          setRates({ ...rates, skontoProzent: wert !== null && wert > 0 && wert < 100 ? wert : undefined })
-        }
+        onWert={(wert) => setRates({ ...rates, skontoProzent: wert ?? undefined })}
       />
       <InputField
         id="r-skonto-tage"
@@ -1530,6 +1532,35 @@ function RechnungsvorgabenFelder({
           setRates({ ...rates, skontoTage: wert > 0 ? wert : undefined });
         }}
       />
+      {/*
+        RÜCKLASS (K-2): Vorgaben für neue Rechnungen. Leer gilt, was die
+        ÖNORM B 2110 vorsieht; was der Vertrag anders sagt, steht hier für den
+        Betrieb und an jeder Rechnung für die eine.
+      */}
+      {(['haft', 'deckung'] as const).map((art) => {
+        const feld = art === 'haft' ? 'ruecklassHaft' : 'ruecklassDeckung';
+        return (
+          <ZahlWertFeld
+            key={art}
+            id={`r-ruecklass-${art}`}
+            label={`${RUECKLASS_NAME[art]} (%)`}
+            placeholder={`leer = ${RUECKLASS_VORGABE[art]}`}
+            wert={rates[feld] ?? null}
+            // Wer 25 tippt, soll nicht still die Vorgabe bekommen; dieselbe Grenze zieht die Datenbank.
+            bereich={{ ab: 0, bis: 20 }}
+            onWert={(wert) => setRates({ ...rates, [feld]: wert ?? undefined })}
+          />
+        );
+      })}
+      <SelectField
+        id="r-ruecklass-basis"
+        label="Rücklass bemessen von"
+        value={rates.ruecklassBasis ?? RUECKLASS_VORGABE.basis}
+        onChange={(e) => setRates({ ...rates, ruecklassBasis: e.target.value === 'netto' ? 'netto' : undefined })}
+      >
+        <option value="brutto">Rechnungsbetrag brutto</option>
+        <option value="netto">Rechnungsbetrag netto</option>
+      </SelectField>
       {/*
         MAHNSPESEN JE STUFE — ohne Vorgabe.
 

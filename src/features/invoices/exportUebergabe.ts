@@ -2,7 +2,7 @@
  * Das Gedächtnis der Exporte (Durchsicht 23.11.2026, G-9) — reine Rechnung
  * über Vermerke und Nachträge, ohne Datenbank und ohne Anzeige.
  */
-import type { ExportNachtrag, ExportUebergabe, Invoice } from '@/types';
+import type { Buchhaltungsart, BuchhaltungsStufe, ExportNachtrag, ExportUebergabe, Invoice } from '@/types';
 import { csvZelle } from '@/lib/csvZelle';
 import { datumAT } from '@/lib/datum';
 import { stornoBelegTag, wienerTag } from './stornoBelegTag';
@@ -14,6 +14,33 @@ export const DATEI_NAME: Record<ExportArt, string> = {
   buchungen: 'Buchungsstapel für BMD',
   zahlungen: 'Zahlungen und Skonto für BMD',
 };
+
+/** Wie der Betrieb in diesem Jahr seine Bücher führt. Ohne Eintrag die doppelte Buchhaltung, wie seit jeher. */
+export const buchhaltungsartIm = (stufen: readonly BuchhaltungsStufe[] | undefined, jahr: number): Buchhaltungsart =>
+  (stufen ?? []).filter((s) => s.ab <= jahr).sort((a, b) => b.ab - a.ab)[0]?.art ?? 'soll';
+
+export const jahrVon = (tag: string) => Number(tag.slice(0, 4));
+
+/**
+ * Die Art der Buchhaltung für einen Zeitraum — `null`, wenn er über einen
+ * Wechsel zur oder von der Einnahmen-Ausgaben-Rechnung reicht: dieselbe
+ * Zahlung bucht davor und danach anders, eine Datei kann nicht beides sein.
+ */
+export function buchhaltungsartVon(stufen: readonly BuchhaltungsStufe[] | undefined, von: string, bis: string): Buchhaltungsart | null {
+  const art = buchhaltungsartIm(stufen, jahrVon(von));
+  for (let j = jahrVon(von) + 1; j <= jahrVon(bis); j += 1) {
+    if ((buchhaltungsartIm(stufen, j) === 'einnahmen') !== (art === 'einnahmen')) return null;
+  }
+  return art;
+}
+
+/**
+ * Wie eine Datei in diesem Zeitraum heißt. Bei der Einnahmen-Ausgaben-Rechnung
+ * (G-13) gehen die Zahlungen als Einnahmen hinaus, als Liste oder als Stapel —
+ * dieselben Zahlungen, also derselbe Vermerk und dieselben Nachträge.
+ */
+export const dateiName = (art: ExportArt, stufen: readonly BuchhaltungsStufe[] | undefined, von: string, bis: string): string =>
+  (art === 'zahlungen' && buchhaltungsartVon(stufen, von, bis) === 'einnahmen' ? 'Einnahmen nach Zahlungstag' : DATEI_NAME[art]);
 
 /** Die Vermerke, deren Zeitraum sich mit diesem überschneidet. */
 export const uebergabenIm = <U extends ExportUebergabe>(uebergaben: readonly U[], von: string, bis: string): U[] =>

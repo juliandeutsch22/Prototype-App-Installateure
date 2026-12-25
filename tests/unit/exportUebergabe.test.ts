@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { buildBmdCsv, buildBmdZahlungenCsv, type AbgezogeneVon, type Buchungskonto } from '@/features/invoices/bmdExport';
 import { buildInvoiceCsv } from '@/features/invoices/buchhaltungExport';
 import {
-  buildNachtraegeCsv, nachtraegeZu, stornoOhneBeleg, stornoSchonUebergeben, uebergabenIm,
+  buildNachtraegeCsv, DATEI_NAME, dateiName, nachtraegeZu, stornoOhneBeleg, stornoSchonUebergeben, uebergabenIm,
 } from '@/features/invoices/exportUebergabe';
 import type { ExportNachtrag, ExportUebergabe, Invoice, Vorrechnung } from '@/types';
 
@@ -207,5 +207,16 @@ describe('Die Anzahlung bucht mit der Zahlung (K-1 c)', () => {
     expect(e.anzahlungenOhneBuchung).toEqual([]);
     expect(seiten(zahlen([alte], [{ invoiceId: 'a0', datum: '2027-02-15', betrag: 1200, art: 'Überweisung' }])))
       .toEqual([['2800', '2000', 1200, '']]);
+  });
+});
+
+// G-13: bei der Einnahmen-Ausgaben-Rechnung gehen dieselben Zahlungen als Einnahmen hinaus.
+describe('Name der Datei je Art der Buchhaltung', () => {
+  it('Zahlungen heißen dann „Einnahmen nach Zahlungstag“, sonst bleibt jeder Name', () => {
+    const stufen = [{ ab: 2027, art: 'einnahmen' as const }];
+    expect(dateiName('zahlungen', stufen, '2027-01-01', '2027-01-31')).toBe('Einnahmen nach Zahlungstag');
+    expect(dateiName('zahlungen', stufen, '2026-12-01', '2026-12-31')).toBe(DATEI_NAME.zahlungen);
+    expect(dateiName('zahlungen', undefined, '2027-01-01', '2027-01-31')).toBe(DATEI_NAME.zahlungen);
+    expect(dateiName('ausgangsbuch', stufen, '2027-01-01', '2027-01-31')).toBe(DATEI_NAME.ausgangsbuch);
   });
 });

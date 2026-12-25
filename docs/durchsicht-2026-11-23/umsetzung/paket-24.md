@@ -1,7 +1,6 @@
 # Paket 24 — Geld: Umsetzung
 
-Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Teil 2: siehe unten. G-3, G-10 Teil 2, G-13 mit K-1 d und E-B15
-folgen getrennt.
+Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Teil 2 und Teil 3: siehe unten.
 
 ## G-17 — das PDF eines Belegs ist wieder herstellbar
 
@@ -298,3 +297,134 @@ bisher — das liegt am Gerät.
 |---|---|---|
 | `arbeitstag` (Browser, Telefon und Tablet quer), das Fach öffnet absichtlich nicht | grün, 1 neu | `zeitsitzungen.ts` in alter Fassung: in beiden rot |
 | `zeitsitzungenLaden` (Einheit) | grün, 5 neu | der fünfte Fall hält fest, was gleich bleibt |
+
+# Teil 3
+
+## G-3 mit K-2 — Haftrücklass von der ganzen Leistung, Deckungsrücklass mit der Schlussrechnung fällig
+
+**Gebaut** (`20261227110000_ruecklass_ganze_leistung.sql`).
+
+- Der Haftrücklass der Schlussrechnung rechnet von ihr samt den gültigen Teilrechnungen der Baustelle, die ihre
+  Belege selbst verbraucht haben. Vorher rechnete er nur von ihrer eigenen Summe. App (`ruecklassGrundlage`) und
+  Datenbank (`app.ruecklass_teile`) treffen dieselbe Auswahl; eine falsche Grundlage weist `rechnung_anlegen` ab.
+- Grundlage und Bemessung (brutto/netto) sind mit dem Beleg eingefroren; PDF, E-Rechnung, Nachdruck und Fenster nennen
+  sie, wo sie nicht der eigene Rechnungsbetrag ist. Belege von davor tragen keine und bleiben Zeichen für Zeichen gleich.
+- Vorgaben je Betrieb (2 % Haft, 5 % Deckung, brutto), je Rechnung änderbar. Frist: Ende der Leistung, drei Jahre und
+  30 Tage.
+- `ruecklass_faellig_stellen`: nach der Schlussrechnung angeboten, später an der Teilrechnung, zurücknehmbar. Nur nach
+  vorn, nur offen, nicht nach einer Bankgarantie, alle oder keinen, nicht im Supporteinblick.
+- Geräte mit alter Fassung dürfen 30 Tage ab der Auslieferung ohne Grundlage ausstellen, danach heißt es „App neu laden“.
+
+- Wird die Schlussrechnung storniert, nennt die Rückfrage die fällig gestellten Deckungsrücklässe mit Nummer, Betrag
+  und Tag: sie bleiben fällig, bis jemand sie an der Teilrechnung zurücknimmt. Beim Neuausstellen bleiben sie fällig,
+  weil die neue Schlussrechnung an ihre Stelle tritt; auch das steht dort. Umgeschrieben wird nichts von selbst.
+- Ein Prozentsatz außerhalb des Möglichen (Rücklass über 20, Skonto ab 100) steht als Fehler am Feld und lässt sich
+  nicht speichern. Vorher wurde er still zu „leer“, und es galt die Vorgabe.
+
+**Benannte Grenze.** Schon ausgestellte Schlussrechnungen bleiben, wie sie sind (Altdaten).
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `ruecklass` (Einheit) | 21 grün | 3 rot (Bemessung ohne die Teilrechnungen; `mahnbarAb` ohne den fällig gestellten Tag) |
+| `ruecklass`, `rechnungsvorgaben` (Probecontainer) | 18 und 9 grün | 4 rot (mit den Funktionen von vorher) |
+| `InvoicesView` (Grundlage, Angebot nach der Schlussrechnung, Fälligstellen und Zurücknehmen, nicht bei Haft und Bankgarantie) | grün, 5 neu | 2 rot (Teilrechnungen nicht übergeben) |
+| `InvoicesView`: Storno und Neuausstellen einer Schlussrechnung mit fällig gestelltem Rücklass | 3 grün | 3 rot |
+| `InvoicesView`: Frage nach den Deckungsrücklässen neben PDF-Fehler und Umbuchungsangebot | grün | — (war schon richtig, jetzt festgehalten) |
+| `SettingsView`: 25 % Rücklass, 100 % Skonto; 20 % und leer bleiben gleich | 3 grün | 2 rot |
+
+## G-10 Teil 2 mit K-10 — die Rechnungskorrektur
+
+**Gebaut** (`20261227120000_rechnungskorrektur.sql`).
+
+- Eigener Beleg mit Nummer aus dem Rechnungskreis, Tag der Ausstellung, Bezug auf die Rechnung, Positionen und deren
+  Steuersatz. Ausgestellt aus dem Fenster der Rechnung oder aus einer Rückgabe nach der Rechnung, die damit geklärt ist.
+  Aufgehoben wird mit einem zweiten Beleg; gelöscht oder geändert wird nichts.
+- Die Rechnung bleibt eingefroren. `zahlstand_setzen` führt die Minderung neben den Zahlungen; „bezahlt“, offener
+  Betrag, Mahnlauf, Verzugszinsen, Skonto, Rücklass, Kontoauszug, Startseite und Baustellenakte rechnen mit dem, was
+  noch geschuldet ist. War die Rechnung bezahlt, entsteht ein Guthaben, das sich zurückzahlen oder umbuchen lässt.
+- Der Haftrücklass der Schlussrechnung rechnet eine geminderte Teilrechnung gemindert (`app.ruecklass_teile`,
+  `ruecklassGrundlage`); „noch offen“ beim Fälligstellen ist, was nach der Korrektur geschuldet ist.
+- Eine Schlussrechnung zieht eine geminderte Anzahlung nur gemindert ab. Die Meldung „Abzüge übersteigen die
+  Gesamtleistung“ führt jetzt über die Korrektur statt über Storno und Neuausstellung.
+- PDF, ebInterface (`CreditMemo`, bei Aufhebung mit `CancelledOriginalDocument`), Rechnungsausgangsbuch, Buchungsstapel
+  (am Tag der Korrektur, mit dem Steuercode der Rechnung), Belegarchiv, Lückenprüfung, Suche, Nachkalkulation,
+  Datenauskunft und Löschung einer Person. Im Zahlungsstapel steht sie nicht: sie ist kein Geld. Übergabegedächtnis
+  (G-9): vermerkt werden nur abgelaufene Zeiträume, eine Korrektur trägt immer den heutigen Tag — in einen übergebenen
+  Zeitraum kann keine fallen.
+- Ausstellen und Aufheben: Buchhaltung und Leitung, nicht im Supporteinblick.
+
+**Benannte Grenzen** (Grenzen-Dokument): Mehrbetrag ist eine neue Rechnung (fachlich); eine schon abgezogene Anzahlung
+wird an der Schlussrechnung korrigiert (fachlich); Storno erst nach dem Aufheben (rechtlich); ob e-Rechnung.gv.at die
+Datei annimmt, ist nicht erprobt (liegt beim BRZ; die Seiten waren von hier nicht erreichbar).
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `rechnungskorrektur` (Einheit: Zahlstand, Skonto, Mahnung, Abzug, Erlös, beide Exporte, Schema 6.1, PDF, Archiv) | 21 grün | 11 rot (jede Stelle ohne die Korrektur) |
+| `ruecklass` (Einheit, Probecontainer): Grundlage und offener Rücklass nach einer Korrektur, App und Datenbank gleich | 21 und 19 grün | je 1 rot (Teilrechnung ungemindert) |
+| `rechnungskorrektur` (Probecontainer) | 18 grün | 5 rot (Folgeregeln von vorher) |
+| `durchklick/rechnungskorrektur.spec.ts`: ausstellen, PDF, Rest an der Rechnung, aufheben (Chromium, Safari am Schreibtisch und iPad) | grün | den Eintrag im ⋯ gibt es am Stand davor nicht |
+| `InvoicesView`, `BaustellenakteView`, `Suchfenster` | grün, 12 neu | 6 rot (Sperre im Einblick, Storno-Sperre, Akte, Suche) |
+| Menge: 60.000 Rechnungen, 20.000 Korrekturen | Monat 6 ms, eine Rechnung 7 ms, Projektleitung 16 ms, Suche 52 ms | — |
+
+## G-13 mit K-1 d — Soll, Ist oder Einnahmen-Ausgaben-Rechnung
+
+**Gebaut** (`20261227130000_buchhaltungsart.sql`: neuer Schlüssel in `rechnungsvorgaben_speichern`).
+
+- Einstellungen › Kontenrahmen: Art der Buchhaltung mit dem Jahr, ab dem sie gilt. Frühere Einträge bleiben, damit
+  Zeiträume vor einem Wechsel ihre Dateien behalten.
+- Einnahmen-Ausgaben-Rechnung: „Einnahmen nach Zahlungstag“ (CSV mit Netto, Steuer und Summen je Satz) und
+  „Einnahmenstapel für BMD“ statt Buchungs- und Zahlungsstapel; der Buchungsstapel steht gesperrt da, mit dem Grund.
+  Skonto und Rechnungskorrektur schreiben nichts, eine Umbuchung nur bei verschiedener Steuer. Ein Vermerk
+  „Zahlungen“ (G-9) deckt Liste und Stapel.
+- Ist bei doppelter Buchhaltung: dieselben Dateien und ein Satz zur Einstellung in BMD.
+- Zeitraum über einen Wechsel: nur das Ausgangsbuch. Rechnungen von davor werden genannt und nicht gebucht.
+
+**Benannte Grenzen** (Grenzen-Dokument): Übergang, Ist in BMD, Importtest — alle drei liegen bei der Kanzlei.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| Bleibt gleich: ohne Einstellung und mit „Soll“ alle drei Dateien Zeichen für Zeichen | 2 grün | am Stand davor ebenfalls grün, mit demselben festgehaltenen Text |
+| `InvoicesView` „Art der Buchhaltung“ | 9 grün | 7 rot am Stand davor (die beiden oben bleiben grün) |
+| `KontenrahmenView` „Buchhaltung und Umsatzsteuer“ | 4 grün | 4 rot am Stand davor |
+| `einnahmen` (Einheit) | 15 grün | 7 rot (Skonto, Umbuchung, Übergang der Steuerschuld, Mahnkosten, Rückzahlung, Wechsel je zurückgenommen) |
+| `rechnungsvorgaben` (Probecontainer) | 11 grün | 1 rot ohne die Migration |
+
+Danach: Bau mit 260 von 260 Bausteinen, 778 Prüfungen der Rechnungs- und Einstellungsseiten samt Wächtern grün,
+`schema` und `mandantenTrennung` grün. In der Vorschau bei 390 und 1.440 px angesehen: dort schnitt die geschlossene
+Auswahl am Handy das unterscheidende Wort ab, deshalb „(Soll)“ und „(Ist)“.
+
+## E-B15 — Rücklastschrift im Kontoauszug
+
+**Gebaut** (`20261227140000_ruecklastschrift_kontoauszug.sql`).
+
+- Erkannt wird: camt `RvslInd`, Rückgabegrund (`RtrInf`) und Rückgabeschlüssel, MT940 `RC`/`RD` und Code 108/109,
+  in jedem Format das Wort im Text. „Rückzahlung“ und „Rücküberweisung“ zählen nicht: so schreibt der Betrieb selbst.
+- `kontoauszug_fruehere` (lesend) holt die Zahlungen, zu denen sie gehören kann: über den Betrag bis 13 Monate vor der
+  Datei, auch als Summe einer Sammelüberweisung oder von Rechnung und Mahnspesen, und über die Rechnungsnummer. Gefragt
+  wird nur, wenn eine Bewegung danach aussieht.
+- Vorschlag „Bitte prüfen“, nie vorgewählt; verbucht als negativer Eingang mit der Bewegung der Bank
+  (`kontoauszug_verbuchen` mit `rueckbuchung`). Grenze ist, was eingegangen ist, nicht das Guthaben.
+- Von Hand über den Schalter im Fenster „Zuordnung“. Vorgemerktes bleibt gezählt.
+- Kennungen schon verbuchter Bewegungen sind unverändert.
+
+| Prüfung | Ergebnis | Gegenprobe am Stand davor |
+|---|---|---|
+| `kontoauszugLesen`, `kontoauszugAbgleich`, `KontoauszugView`, `vorschauErsatz` | 147 grün | 26 rot |
+| `kontoauszugVerbuchen` (Probecontainer) | 17 grün | 3 rot ohne die Migration |
+| `schema`, `mandantenTrennung`, `supportEinblickWaechter` | grün | — |
+
+Bleibt gleich, je mit eigener Prüfung: Rückzahlung eines Guthabens (auch nach Storno), Abbuchung ohne das neue Feld,
+Kennung einer Abbuchung, keine zusätzliche Abfrage ohne Anzeichen. Gemessen mit 60.000 Zahlungen: 58 ms über 13 Monate,
+319 ms über den ganzen Bestand (kommt im Ablauf nicht vor), 81 ms für 40 Rechnungsnummern.
+
+**Benannte Grenze:** nie vorgewählt (liegt bei den Banken, Grenzen-Dokument).
+
+## Reste aus Paket 3 und 4
+
+- **A-3 (Angebot):** Lässt sich beim Kundenwechsel der Kunde der Baustelle nicht nachladen, sagt es das Formular
+  („Ob … zu diesem Kunden gehört, ließ sich nicht prüfen. Der Nachtrag bleibt; die Annahme prüft es.“). Der Satz geht,
+  sobald das Nachladen gelingt oder der Nachtrag weggenommen wird.
+- **G-4 (Export):** Die Meldung zum fehlenden Bankkonto nennt Überweisungen statt aller Zahlungseingänge.
+
+**Prüfung.** `QuotesView.test.tsx` (drei neue, zwei davon davor rot; der dritte hält die späte Antwort fest), `bmdExport.test.ts` (Wortlaut, davor rot). Bleibt gleich:
+gelingt das Nachladen, löst der andere Kunde den Nachtrag; derselbe Kunde behält ihn.

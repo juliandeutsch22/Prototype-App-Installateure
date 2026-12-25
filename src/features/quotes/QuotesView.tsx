@@ -370,7 +370,7 @@ export default function QuotesView() {
   */
   const [nachtragZu, setNachtragZu] = useState<{ id: string; nummer: string; kundeId?: string | null; kunde?: string } | null>(null);
   /** Warum die Baustelle des Nachtrags nicht (mehr) gilt — ein Satz an der Stelle, wo es geschah (A-3). */
-  const [nachtragHinweis, setNachtragHinweis] = useState<{ text: string; wo: 'kunde' | 'baustelle' } | null>(null);
+  const [nachtragHinweis, setNachtragHinweis] = useState<{ text: string; wo: 'kunde' | 'baustelle'; ungeprueft?: string } | null>(null);
   /*
     ARBEITSANGABEN AUS DEM EINGANG (A8): wer vor Ort aufmacht, wie eilig,
     wann gewünscht. Sie stehen nicht auf dem Angebot beim Kunden; die Annahme
@@ -721,14 +721,17 @@ export default function QuotesView() {
       return;
     }
     if (!user) return;
+    // Die Zuordnung bleibt — die Annahme prüft den Kunden selbst (`app.angebot_annehmen_kern`) —, aber nicht wortlos.
+    const ungeprueft = () => setNachtragHinweis({
+      text: `Ob ${n.nummer} zu diesem Kunden gehört, ließ sich nicht prüfen. Der Nachtrag bleibt; die Annahme prüft es.`, wo: 'kunde', ungeprueft: n.id,
+    });
     listProjectsByIds(user.companyId, [n.id])
       .then(([p]) => {
-        if (!p) return;
+        if (!p) return ungeprueft();
         setNachtragZu((jetzt) => (jetzt?.id === n.id ? { ...jetzt, kundeId: p.customerId ?? null, kunde: p.customerName } : jetzt));
         loesen(p.customerId ?? null, p.customerName);
       })
-      // Scheitert das Nachladen, bleibt die Zuordnung — die Annahme prüft den Kunden selbst (`app.angebot_annehmen_kern`).
-      .catch(() => undefined);
+      .catch(ungeprueft);
   }
 
   /** Einen Entwurf ins Formular holen. */
@@ -1331,7 +1334,10 @@ export default function QuotesView() {
               pflicht
               required
             />
-            {nachtragHinweis?.wo === 'kunde' && <Hinweiszeile role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
+            {/* „Nicht prüfbar“ gilt nur, solange dieser Nachtrag besteht und sein Kunde unbekannt ist — auch wenn die Antwort spät kommt. */}
+            {nachtragHinweis?.wo === 'kunde'
+              && (!nachtragHinweis.ungeprueft || (nachtragZu?.id === nachtragHinweis.ungeprueft && nachtragZu.kundeId === undefined))
+              && <Hinweiszeile role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
             {liegenschaftenAn && user && (
               <LiegenschaftAuswahl
                 companyId={user.companyId}

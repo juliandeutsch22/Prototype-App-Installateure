@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  abgleichen, namePasstZu, nichtZugeordnet, nummerImText, nummernImText, zuordnungFehler,
-  type AbgleichRechnung,
+  abgleichen, geldAuf, namePasstZu, nichtZugeordnet, nummerImText, nummernImText, zuordnungFehler,
+  type AbgleichRechnung, type FruehereZahlung,
 } from '@/features/invoices/kontoauszugAbgleich';
 import type { BankBuchung } from '@/features/invoices/kontoauszugLesen';
 
@@ -466,5 +466,113 @@ describe('G-12: Rechnungsnummern ohne Jahr', () => {
   it('bleibt gleich: ohne durchlaufende Zählung keine Kandidaten ohne Jahr', () => {
     expect(nummernImText('RE 1043 und RE-2026-1050', 'RE')).toEqual(['RE-2026-1050', '2026-1050']);
     expect(nummernImText('RE 1043', 'RE', [{ ab: 2027, beginn: 1, durchlaufend: false }])).toEqual([]);
+  });
+});
+
+/*
+  RÜCKLASTSCHRIFT ZU EINER ERFASSTEN ZAHLUNG (E-B15). Gegenprobe: vorher gab
+  es zu einer Abbuchung ohne Guthaben keinen Vorschlag.
+*/
+describe('Die Bank holt eine Zahlung zurück', () => {
+  const bezahlt = (n: number, rest: Partial<AbgleichRechnung> = {}) => rechnung(n, { bezahltBetrag: 120, paymentStatus: 'Bezahlt', ...rest });
+  const zahlung = (n: number, betrag = 120, rest: Partial<FruehereZahlung> = {}): FruehereZahlung => ({
+    rechnungId: `r${n}`, datum: '2026-10-15', art: 'Überweisung', betrag, gruppe: `g${n}`, summe: betrag, ...rest,
+  });
+  const ab = (betrag: number, zweck: string, rest: Partial<BankBuchung> = {}) => buchung(betrag, zweck, { ausgang: true, ...rest });
+  const rueck = (betrag: number, zweck: string, rest: Partial<BankBuchung> = {}) => ab(betrag, zweck, { rueckbuchung: 'sicher', ...rest });
+  const einer = (b: ReturnType<typeof buchung>, rs: AbgleichRechnung[], zs: FruehereZahlung[], erfasst: { invoiceId: string; datum: string; betrag: number }[] = []) =>
+    abgleichen([b], rs, erfasst, undefined, zs)[0];
+
+  it('Nummer und Betrag: ein Vorschlag zum Prüfen, nie vorgewählt', () => {
+    expect(einer(rueck(120, 'RE-2026-1001'), [bezahlt(1), bezahlt(2)], [zahlung(1), zahlung(2)])).toMatchObject({
+      stufe: 'pruefen', rueckbuchung: true, teile: [{ rechnungId: 'r1', betrag: 0, skonto: 0, mahnkosten: 0, rueckzahlung: 120 }],
+      grund: 'Rechnungsnummer und Betrag passen zur Zahlung vom 15.10.2026 auf RE-2026-1001: die Bank hat sie zurückgeholt.',
+    });
+  });
+
+  it('ohne Nummer nach Betrag und Name; passt der Betrag zu mehreren Rechnungen, wird nicht geraten', () => {
+    const zwei = [bezahlt(1), bezahlt(2, { customerName: 'Bau Meier GmbH' })];
+    expect(einer(rueck(120, 'Retoure', { name: 'Maria Huber' }), zwei, [zahlung(1), zahlung(2)])).toMatchObject({
+      stufe: 'pruefen', teile: [{ rechnungId: 'r1' }], grund: expect.stringMatching(/^Betrag und Name passen/),
+    });
+    expect(einer(rueck(120, 'Retoure'), zwei, [zahlung(1), zahlung(2)])).toMatchObject({ stufe: 'offen', teile: [], rueckbuchung: true, grund: expect.stringMatching(/2 Rechnungen/) });
+    expect(einer(rueck(120, 'Retoure'), zwei, [zahlung(2)])).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'r2' }], grund: expect.stringMatching(/^Nur der Betrag passt/) });
+  });
+
+  it('dieselbe Rate mehrmals auf derselben Rechnung ist eindeutig genug', () => {
+    const r = bezahlt(1, { totalBrutto: 360, bezahltBetrag: 240, paymentStatus: 'Teilbezahlt' });
+    expect(einer(rueck(120, 'x'), [r], [zahlung(1), zahlung(1, 120, { datum: '2026-11-02', gruppe: 'g1b' })]))
+      .toMatchObject({ stufe: 'pruefen', teile: [{ rueckzahlung: 120 }], grund: expect.stringContaining('02.11.2026') });
+  });
+
+  it('der Anteil für Mahnspesen geht mit zurück, eine Sammelüberweisung als Ganzes', () => {
+    const r = bezahlt(1, { mahnkostenBetrag: 10 });
+    const beide = [zahlung(1, 120, { summe: 130 }), zahlung(1, 10, { art: 'Mahnkosten', summe: 130 })];
+    const v = einer(rueck(130, 'RE-2026-1001'), [r], beide);
+    expect(v.teile).toEqual([{ rechnungId: 'r1', betrag: 0, skonto: 0, mahnkosten: 10, rueckzahlung: 120 }]);
+    expect(nichtZugeordnet(v.buchung, v.teile)).toBe(0);
+    const sammel = [zahlung(1, 120, { gruppe: 's', summe: 240 }), zahlung(2, 120, { gruppe: 's', summe: 240 })];
+    expect(einer(rueck(240, 'RE-2026-1001 RE-2026-1002'), [bezahlt(1), bezahlt(2)], sammel).teile.map((t) => [t.rechnungId, t.rueckzahlung]))
+      .toEqual([['r1', 120], ['r2', 120]]);
+  });
+
+  it('schlägt die Bank ihre Spesen auf, bleibt der Rest ohne Zuordnung; ein gebuchter Skonto wird genannt', () => {
+    const v = einer(rueck(121.1, 'RE-2026-1001'), [bezahlt(1, { bezahltBetrag: 120, skontoBetrag: 2.4 })], [zahlung(1, 117.6)]);
+    expect(v).toMatchObject({ stufe: 'pruefen', teile: [{ rueckzahlung: 117.6 }] });
+    expect(v.hinweise.join(' ')).toMatch(/3,50 bleiben ohne Zuordnung, etwa Spesen.*Skonto von €\s2,40 bleibt abgezogen/);
+  });
+
+  it('schon zurückgebucht: nicht noch einmal; am selben Tag von Hand erfasst: erledigt', () => {
+    const offen = rechnung(1);
+    expect(einer(rueck(120, 'RE-2026-1001'), [offen], [zahlung(1)])).toMatchObject({ stufe: 'offen', teile: [], grund: expect.stringMatching(/schon zurückgebucht/) });
+    expect(einer(rueck(120, 'RE-2026-1001'), [offen], [zahlung(1)], [{ invoiceId: 'r1', datum: '2026-11-10', betrag: -120 }]))
+      .toMatchObject({ stufe: 'erledigt', teile: [] });
+  });
+
+  it('eine Zahlung nach der Rückbuchung ist es nicht, und ohne passende Zahlung bleibt sie sichtbar', () => {
+    expect(einer(rueck(120, 'RE-2026-1001'), [bezahlt(1)], [zahlung(1, 120, { datum: '2026-11-11' })])).toMatchObject({ stufe: 'offen', teile: [], rueckbuchung: true });
+    // Nie als Rückzahlung eines Guthabens: das hat der Betrieb nicht angewiesen.
+    expect(einer(rueck(30, 'RE-2026-1001'), [bezahlt(1, { bezahltBetrag: 150, paymentStatus: 'Überzahlt' })], [])).toMatchObject({ stufe: 'offen', teile: [] });
+  });
+
+  it('ohne Kennzeichen der Bank: nur mit Nummer und genauem Betrag, und nur ohne deckendes Guthaben', () => {
+    const v = einer(ab(120, 'RE-2026-1001'), [bezahlt(1)], [zahlung(1)]);
+    expect(v).toMatchObject({ stufe: 'pruefen', rueckbuchung: true, grund: expect.stringMatching(/vermutlich eine Rücklastschrift/) });
+    expect(einer(ab(119, 'RE-2026-1001'), [bezahlt(1)], [zahlung(1)])).toMatchObject({ stufe: 'offen', teile: [] });
+    expect(einer(ab(120, 'Strom'), [bezahlt(1)], [zahlung(1)])).toMatchObject({ stufe: 'fremd', teile: [] });
+    // BLEIBT GLEICH: nach einem Storno zahlt der Betrieb das Guthaben zurück.
+    const storniert = bezahlt(1, { paymentStatus: 'Storniert' });
+    const guthaben = einer(ab(120, 'RE-2026-1001'), [storniert], [zahlung(1)]);
+    expect(guthaben).toMatchObject({ stufe: 'passt', teile: [{ rueckzahlung: 120 }] });
+    expect(guthaben.rueckbuchung).toBeUndefined();
+  });
+
+  it('deutet der Text darauf, geht die erfasste Zahlung vor; ohne sie gilt das Guthaben', () => {
+    const r = bezahlt(1, { bezahltBetrag: 240, paymentStatus: 'Überzahlt' });
+    expect(einer(ab(120, 'Rückbuchung RE-2026-1001', { rueckbuchung: 'vermutet' }), [r], [zahlung(1)])).toMatchObject({ stufe: 'pruefen', rueckbuchung: true });
+    expect(einer(ab(120, 'Rückbuchung RE-2026-1001', { rueckbuchung: 'vermutet' }), [r], []).rueckbuchung).toBeUndefined();
+  });
+
+  it('Zahlung und Rücklastschrift in derselben Datei greifen ineinander', () => {
+    const [ein, aus] = abgleichen([buchung(120, 'RE-2026-1001'), rueck(120, 'RE-2026-1001', { buchungstag: '2026-11-12' })], [rechnung(1)]);
+    expect(ein.stufe).toBe('passt');
+    expect(aus).toMatchObject({ stufe: 'pruefen', rueckbuchung: true, teile: [{ rueckzahlung: 120 }] });
+  });
+
+  it('eine eigene Rückzahlung, die zurückkommt, ist wieder Guthaben; sonst betrifft sie keine Rechnung', () => {
+    const zurueck = (zs: FruehereZahlung[]) => einer(buchung(30, 'Konto erloschen', { rueckbuchung: 'sicher' }), [bezahlt(1)], zs);
+    expect(zurueck([zahlung(1, -30)])).toMatchObject({ stufe: 'pruefen', teile: [{ rechnungId: 'r1', betrag: 30 }] });
+    expect(zurueck([])).toMatchObject({ stufe: 'fremd', teile: [] });
+  });
+
+  it('von Hand: höchstens, was als Geld eingegangen ist', () => {
+    const r = bezahlt(1, { bezahltBetrag: 120, skontoBetrag: 2.4, mahnkostenBetrag: 10 });
+    expect(geldAuf(r)).toBe(117.6);
+    const teil = (rueckzahlung: number, mahnkosten = 0) => [{ rechnungId: 'r1', betrag: 0, skonto: 0, mahnkosten, rueckzahlung }];
+    expect(zuordnungFehler({ betrag: 200, ausgang: true }, teil(117.6, 10), [r], true)).toBeNull();
+    expect(zuordnungFehler({ betrag: 200, ausgang: true }, teil(120), [r], true)).toMatch(/mehr kann die Bank nicht/);
+    expect(zuordnungFehler({ betrag: 200, ausgang: true }, teil(0), [r], true)).toMatch(/ohne Betrag/);
+    // Bleibt gleich: ohne den Schalter gilt das Guthaben.
+    expect(zuordnungFehler({ betrag: 200, ausgang: true }, teil(117.6), [r])).toMatch(/Guthaben/);
   });
 });

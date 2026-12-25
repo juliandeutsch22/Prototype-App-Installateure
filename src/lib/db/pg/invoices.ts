@@ -13,7 +13,9 @@
  * die sich auch nicht mehr wegräumen lässt.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Invoice, InvoiceDiscount, Mahnung, MahnungInhalt, RechnungsKopf, WorkSheet } from '@/types';
+import type {
+  Invoice, InvoiceDiscount, KorrekturPosition, Mahnung, MahnungInhalt, RechnungsKopf, Rechnungskorrektur, WorkSheet,
+} from '@/types';
 import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
@@ -307,7 +309,7 @@ export type GemahnteRechnung = Pick<
 >;
 
 /** Woraus sich der Zahlstand zum Tag des Exports ergibt (`standHeute`). */
-const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am';
+const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,korrektur_brutto,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am,ruecklass_faellig_gestellt';
 
 /**
  * Die Rechnungen, deren LETZTE Mahnung in einen Zeitraum fällt — nur der
@@ -363,7 +365,7 @@ export async function listInvoicesInRange(companyId: string, von: string, bis: s
     Tag ihrer Ausstellung (`stornoBelegTag`), und der kann nach dem Storno
     liegen.
   */
-  const [nachDatum, nachStorno, nachStornorechnung] = await Promise.all([
+  const [nachDatum, nachStorno, nachStornorechnung, korrekturen] = await Promise.all([
     abfragen<KopfZeile>(RECHNUNGEN, companyId, {
       wo: [
         { art: 'ab', feld: 'invoiceDate', wert: von },
@@ -383,6 +385,14 @@ export async function listInvoicesInRange(companyId: string, von: string, bis: s
         { art: 'bis', feld: 'stornoAm', wert: tagVerschoben(bis, 1) },
       ],
     }),
+    // Und die Korrekturen des Zeitraums, gleich wann ihre Rechnung geschrieben wurde (G-10).
+    abfragen<Rechnungskorrektur>(KORREKTUREN, companyId, {
+      wo: [
+        { art: 'ab', feld: 'datum', wert: von },
+        { art: 'bis', feld: 'datum', wert: bis },
+      ],
+      sortiere: { feld: 'datum' },
+    }),
   ]);
   const schon = new Set(nachDatum.map((k) => k.id));
   const dazu = [...nachStorno, ...nachStornorechnung].filter((k) => {
@@ -390,7 +400,19 @@ export async function listInvoicesInRange(companyId: string, von: string, bis: s
     schon.add(k.id);
     return true;
   });
-  return zusammensetzen([...nachDatum, ...dazu], companyId);
+  for (const k of dazu) schon.add(k.id);
+  const korrigiert = await listInvoicesByIds(companyId, korrekturen.map((k) => k.invoiceId).filter((id) => !schon.has(id)));
+  const alle = [...(await zusammensetzen([...nachDatum, ...dazu], companyId)), ...korrigiert];
+  if (korrekturen.length === 0) return alle;
+  // Was eine Aufhebung aufhebt, nennt ihr Beleg mit Nummer und Datum — auch aus einem früheren Zeitraum.
+  const aufgehoben = korrekturen.flatMap((k) => (k.hebtAuf && !korrekturen.some((x) => x.id === k.hebtAuf) ? [k.hebtAuf] : []));
+  const fruehere = aufgehoben.length > 0
+    ? await abfragen<Rechnungskorrektur>(KORREKTUREN, companyId, { wo: [{ art: 'in', feld: 'id', werte: aufgehoben }] })
+    : [];
+  return alle.map((i) => {
+    const eigene = [...fruehere, ...korrekturen].filter((k) => k.invoiceId === i.id);
+    return eigene.length > 0 ? { ...i, korrekturen: eigene } : i;
+  });
 }
 
 /**
@@ -405,7 +427,7 @@ export async function rechnungsnummernVorZeitraum(companyId: string, von: string
   const jahrBeginn = `${Number(von.slice(0, 4)) - (durchlaufend ? 1 : 0)}-01-01`;
   if (von <= jahrBeginn) return [];
   const vortag = tagVerschoben(von, -1);
-  const [rechnungen, stornos] = await Promise.all([
+  const [rechnungen, stornos, korrekturen] = await Promise.all([
     abfragen<{ invoiceNumber: string }>(RECHNUNGEN, companyId, {
       wo: [
         { art: 'ab', feld: 'invoiceDate', wert: jahrBeginn },
@@ -420,6 +442,13 @@ export async function rechnungsnummernVorZeitraum(companyId: string, von: string
       ],
       spalten: 'id,storno_nummer,storno_am,cancelled_at',
     }),
+    abfragen<Pick<Rechnungskorrektur, 'nummer'>>(KORREKTUREN, companyId, {
+      wo: [
+        { art: 'ab', feld: 'datum', wert: jahrBeginn },
+        { art: 'bis', feld: 'datum', wert: vortag },
+      ],
+      spalten: 'id,nummer',
+    }),
   ]);
   // Der Tag der Stornorechnung zählt in Wien (`stornoBelegTag`), die Spalte steht in UTC.
   const tagIn = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date(ms));
@@ -428,6 +457,7 @@ export async function rechnungsnummernVorZeitraum(companyId: string, von: string
     ...stornos
       .filter((r) => r.stornoNummer && r.stornoAm != null && tagIn(r.stornoAm) >= jahrBeginn && tagIn(r.stornoAm) < von)
       .map((r) => r.stornoNummer!),
+    ...korrekturen.map((k) => k.nummer),
   ];
 }
 
@@ -627,7 +657,7 @@ export async function sucheRechnungen(
   // Auch nach der Nummer einer Stornorechnung: sie steht an der stornierten Rechnung.
   if (!begriff.trim()) return [];
   const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
-    suche: { spalten: ['invoice_number', 'storno_nummer', 'customer_name', 'project_number'], begriff },
+    suche: { spalten: ['invoice_number', 'storno_nummer', 'korrektur_nummern', 'customer_name', 'project_number'], begriff },
     sortiere: { feld: 'invoiceDate', absteigend: true },
     grenze: max,
   });
@@ -639,6 +669,7 @@ export interface RechnungsTreffer {
   id: string;
   invoiceNumber: string;
   stornoNummer?: string | null;
+  korrekturNummern?: string | null;
   customerName: string;
   projectNumber: string;
   invoiceDate: string;
@@ -658,8 +689,8 @@ export async function rechnungenNachNummer(
 ): Promise<RechnungsTreffer[]> {
   if (!begriff.trim()) return [];
   return abfragen<RechnungsTreffer>(RECHNUNGEN, companyId, {
-    suche: { spalten: ['invoice_number', 'storno_nummer'], begriff },
-    spalten: 'id,invoice_number,storno_nummer,customer_name,project_number,invoice_date',
+    suche: { spalten: ['invoice_number', 'storno_nummer', 'korrektur_nummern'], begriff },
+    spalten: 'id,invoice_number,storno_nummer,korrektur_nummern,customer_name,project_number,invoice_date',
     sortiere: { feld: 'invoiceDate', absteigend: true },
     grenze: max,
   });
@@ -961,6 +992,12 @@ export function bankgarantieSetzen(id: string, g: Bankgarantie | null): Promise<
   });
 }
 
+/** Deckungsrücklässe auf einen früheren Tag fällig stellen — alle oder keinen; `null` nimmt es zurück (G-3). */
+export async function ruecklassFaelligStellen(ids: string[], tag: string | null): Promise<void> {
+  const { error } = await derClient().rpc('ruecklass_faellig_stellen', { p_rechnungen: ids, p_tag: tag });
+  if (error) throw new Error(error.message);
+}
+
 /**
  * Storniert eine Rechnung und gibt die verknüpften Belege wieder frei — in
  * EINEM Vorgang.
@@ -1004,6 +1041,53 @@ export async function stornorechnungAusstellen(
   });
   if (error) throw new Error(error.message);
   return String((data as { storno_nummer: string }).storno_nummer);
+}
+
+const KORREKTUREN = 'rechnungskorrekturen';
+
+/** Die Korrekturen EINER Rechnung, älteste zuerst — auch aufgehobene samt ihrer Aufhebung. */
+export function listRechnungskorrekturen(companyId: string, invoiceId: string) {
+  return abfragen<Rechnungskorrektur>(KORREKTUREN, companyId, {
+    wo: [{ art: 'gleich', feld: 'invoiceId', wert: invoiceId }],
+    sortiere: { feld: 'erstelltAm' },
+  });
+}
+
+/**
+ * Eine Rechnungskorrektur ausstellen (G-10). Beträge, Steuer und Nummer setzt
+ * die Datenbank. `versuch` ist die Kennung dieses Versuchs vom Gerät: nach
+ * einer verlorenen Antwort entsteht mit derselben kein zweiter Beleg.
+ */
+export async function rechnungskorrekturAusstellen(o: {
+  rechnungId: string;
+  grund: string;
+  positionen: readonly Pick<KorrekturPosition, 'label' | 'qty' | 'unit' | 'unitPrice'>[];
+  praefix: string;
+  versuch: string;
+  /** Rückgaben nach der Rechnung, die damit geklärt sind. */
+  retouren?: readonly string[];
+}): Promise<Rechnungskorrektur> {
+  const { data, error } = await derClient().rpc('rechnungskorrektur_ausstellen', {
+    p_rechnung: o.rechnungId,
+    p_grund: o.grund,
+    p_positionen: o.positionen.map(({ label, qty, unit, unitPrice }) => ({ label, qty, unit, unitPrice })),
+    p_praefix: o.praefix,
+    p_versuch: o.versuch,
+    p_retouren: o.retouren ?? [],
+  });
+  if (error) throw new Error(error.message);
+  return zeileAlsObjekt<Rechnungskorrektur>(KORREKTUREN, data as Record<string, unknown>);
+}
+
+/** Eine falsch ausgestellte Korrektur aufheben — mit einem eigenen Beleg; die Rechnung steht danach wie davor. */
+export async function rechnungskorrekturAufheben(o: {
+  korrekturId: string; grund: string; praefix: string; versuch: string;
+}): Promise<Rechnungskorrektur> {
+  const { data, error } = await derClient().rpc('rechnungskorrektur_aufheben', {
+    p_korrektur: o.korrekturId, p_grund: o.grund, p_praefix: o.praefix, p_versuch: o.versuch,
+  });
+  if (error) throw new Error(error.message);
+  return zeileAlsObjekt<Rechnungskorrektur>(KORREKTUREN, data as Record<string, unknown>);
 }
 
 /** Eine gültige Schlussrechnung, neben der eine nicht abgezogene Vorrechnung steht. */

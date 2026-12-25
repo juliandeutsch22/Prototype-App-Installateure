@@ -8,6 +8,6 @@
  * an, steht dieselbe Meldung wie bei nicht geladenen Rechnungen. Die Anzeige
  * des Zusammengestellten kommt im selben Baustein (Paket 24).
  */
-export { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
+export { buildInvoiceCsv, invoiceCsvFilename, korrekturenImZeitraum } from './buchhaltungExport';
 export { bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv } from './bmdExport';
 export { default as ExportErgebnis } from './ExportErgebnis';

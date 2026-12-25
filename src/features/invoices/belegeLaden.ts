@@ -1,4 +1,4 @@
-import type { Company, Invoice, Mahnung } from '@/types';
+import type { Company, Invoice, Mahnung, Rechnungskorrektur } from '@/types';
 import { belegFirma } from '@/lib/db/aussteller';
 import { grundAus } from '@/lib/fehlerGrund';
 import { druckAngaben } from './nachdruck';
@@ -73,4 +73,15 @@ export async function stornorechnungPdfLaden(company: Company, inv: Invoice): Pr
   const blob = await buildStornoPdf({ company: firma, invoice: inv, nummer });
   const { shareOrDownloadPdf } = await import('@/features/worksheets/worksheetPdf');
   await shareOrDownloadPdf(blob, stornoDateiname(nummer));
+}
+
+/** Eine ausgestellte Rechnungskorrektur als PDF (G-10) — mit den Firmendaten von damals. */
+export async function korrekturPdfLaden(
+  company: Company, inv: Invoice, korrektur: Rechnungskorrektur, aufgehoben?: Rechnungskorrektur | null,
+): Promise<void> {
+  const { buildKorrekturPdf, korrekturDateiname } = await import('./stornoPdf');
+  const firma = await belegFirma(company, korrektur.ausstellerStand ?? undefined);
+  const blob = await buildKorrekturPdf({ company: firma, invoice: inv, korrektur, aufgehoben });
+  const { shareOrDownloadPdf } = await import('@/features/worksheets/worksheetPdf');
+  await shareOrDownloadPdf(blob, korrekturDateiname(korrektur.nummer));
 }

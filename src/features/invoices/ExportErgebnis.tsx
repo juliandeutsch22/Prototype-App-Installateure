@@ -5,7 +5,7 @@ import type { WithId } from '@/lib/db/core';
 import type { ExportStand } from '@/lib/db/exportUebergaben';
 import type { SchlussOhneAbzug } from '@/lib/db/invoices';
 import type { Buchungskonto } from '@/lib/db/konten';
-import type { CurrentUser, Customer, Invoice, Nummernschema, Zahlungseingang } from '@/types';
+import type { BuchhaltungsStufe, CurrentUser, Customer, Invoice, Nummernschema, Zahlungseingang } from '@/types';
 import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import InfoHint from '@/components/InfoHint';
@@ -15,11 +15,16 @@ import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { isTopLevel } from '@/lib/permissions';
 import {
-  ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB, bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, type Abgezogene,
+  ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB, bmdCsvFilename, bmdEinnahmenFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdEinnahmenCsv,
+  buildBmdZahlungenCsv, type Abgezogene,
 } from './bmdExport';
 import { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
+import {
+  beruehrtVorDemWechsel, buildEinnahmenCsv, einnahmenFilename, einnahmenIm, einnahmenSumme, vorDemWechsel,
+  zahlungenVorDemWechsel,
+} from './einnahmen';
 import UebergabeAbschnitt from './UebergabeAbschnitt';
-import { stornoNurHinweis, stornoSchonUebergeben, uebergabenIm, type ExportArt } from './exportUebergabe';
+import { buchhaltungsartVon, stornoNurHinweis, stornoSchonUebergeben, uebergabenIm, type ExportArt } from './exportUebergabe';
 import { wienerTag } from './stornoBelegTag';
 
 export interface ExportErgebnisProps {
@@ -29,6 +34,8 @@ export interface ExportErgebnisProps {
   exportZahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
   exportVorher: string[];
   nummernschema?: Nummernschema[];
+  /** Wie der Betrieb seine Bücher führt, je Jahr (G-13). */
+  buchhaltung?: BuchhaltungsStufe[];
   /** Was die Kanzlei schon bekommen hat (G-9). */
   exportStand: ExportStand;
   setExportStand: (stand: ExportStand) => void;
@@ -56,12 +63,38 @@ function DateiZeile({ name, datei, gesperrt, onLaden, zusatz }: {
 }
 
 /**
+ * Warum es einen Stapel nicht gibt und WO DAS KONTO HINGEHÖRT (Durchsicht
+ * G-4): seit Bar, Karte und „Sonstiges“ ihr eigenes Geldkonto brauchen, trifft
+ * die Sperre auch Betriebe, die bisher einen Stapel bekamen. Der Link steht
+ * nur bei denen, die es eintragen dürfen.
+ */
+function StapelFehlt({ welcher, fehlend, user }: { welcher: string; fehlend: string[]; user: CurrentUser | null }) {
+  return (
+    <li className="export-hinweis">
+      <Hinweiszeile stufe="warn">
+        <p>
+          <strong>Für den {welcher} fehlt:</strong> {fehlend.join('; ')}.
+          {' '}Einzutragen in den Einstellungen
+          {user && (isTopLevel(user.role) || user.role === 'Buchhaltung') ? (
+            <>
+              {' '}unter{' '}
+              <Link to="/settings/konten" className="link-hinweis-weiter">Kontenrahmen</Link>
+            </>
+          ) : ' unter „Kontenrahmen“'}
+          ; bis dahin entsteht keine Datei.
+        </p>
+      </Hinweiszeile>
+    </li>
+  );
+}
+
+/**
  * Was „Zeitraum zusammenstellen“ zeigt: Summen, Befunde und die Dateien. Kommt
  * mit den Funktionen, die sie bauen (`exportDateien.ts`), erst nach dem
  * Holen — beim Öffnen der Rechnungen braucht das niemand (Paket 24).
  */
 export default function ExportErgebnis({
-  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, nummernschema, exportStand, setExportStand, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
+  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, nummernschema, buchhaltung, exportStand, setExportStand, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
 }: ExportErgebnisProps) {
   const toast = useToast();
   const [geladen, setGeladen] = useState<ReadonlySet<ExportArt>>(new Set());
@@ -70,9 +103,30 @@ export default function ExportErgebnis({
     exportZeilen, kunden, exportVon, exportBis, exportVorher, nummernschema, stornoSchonUebergeben(uebergaben, 'ausgangsbuch'),
   );
   const debitorVon = (inv: Invoice) => kundeDerRechnung(inv)?.kundennummer;
-  const b = konten.length > 0
+  /*
+    WIE DER BETRIEB SEINE BÜCHER FÜHRT (G-13). Ohne Eintrag `soll`: dann sind
+    alle Filter hier leer und die drei Dateien, wie sie immer waren. `null`
+    heißt: der Zeitraum reicht über den Wechsel, es gibt nur das Ausgangsbuch.
+  */
+  const art = buchhaltungsartVon(buchhaltung, exportVon, exportBis);
+  const doppelt = art === 'soll' || art === 'ist';
+  const nachId = new Map(exportZeilen.map((r) => [r.id, r]));
+  const abgezogene = (id: string) => exportVorArten.get(id) ?? nachId.get(id);
+  const davor = (r?: Pick<Invoice, 'invoiceDate'>) => !!art && !!r?.invoiceDate && vorDemWechsel(buchhaltung, art, r);
+  const wechsel = art ? beruehrtVorDemWechsel(exportZeilen, exportZahlungen, buchhaltung, art, exportVon, exportBis, (id) => {
+    const a = abgezogene(id);
+    return a?.invoiceDate ? { invoiceDate: a.invoiceDate } : undefined;
+  }) : [];
+  const ein = art === 'einnahmen' && exportZahlungen
+    ? einnahmenIm(exportZahlungen.zahlungen, exportZahlungen.rechnungen, exportVon, exportBis, buchhaltung)
+    : null;
+  const einStapel = ein && konten.length > 0 ? buildBmdEinnahmenCsv(ein, konten, debitorVon) : null;
+  const einSumme = ein && einnahmenSumme(ein.einnahmen.filter((x) => !x.davor));
+  const b = konten.length > 0 && doppelt
     ? buildBmdCsv(
-      exportZeilen, konten, exportVon, exportBis, debitorVon, (id) => exportVorArten.get(id),
+      exportZeilen.filter((r) => !davor(r)), konten, exportVon, exportBis, debitorVon,
+      // Eine Anzahlung aus der Einnahmen-Ausgaben-Rechnung war mit ihrer Zahlung schon Erlös: nichts umzubuchen.
+      (id) => { const a = abgezogene(id); return a && davor({ invoiceDate: a.invoiceDate ?? '' }) ? { ...a, art: 'einzel' } : exportVorArten.get(id); },
       stornoSchonUebergeben(uebergaben, 'buchungen'),
     )
     : null;
@@ -84,16 +138,19 @@ export default function ExportErgebnis({
     sagt, was fehlt. Dass er nur auf Wunsch der Kanzlei
     weitergeht (sonst bucht sie Zahlungen doppelt), steht im „i“.
   */
-  const zs = konten.length > 0 && exportZahlungen
+  const zahlungenDavor = art && exportZahlungen
+    ? zahlungenVorDemWechsel(exportZahlungen.zahlungen, exportZahlungen.rechnungen, buchhaltung, art)
+    : new Set();
+  const zs = konten.length > 0 && exportZahlungen && doppelt
     ? buildBmdZahlungenCsv(
-      exportZahlungen.zahlungen, exportZahlungen.rechnungen, konten, exportVon, exportBis, debitorVon,
+      exportZahlungen.zahlungen.filter((z) => !zahlungenDavor.has(z)), exportZahlungen.rechnungen, konten, exportVon, exportBis, debitorVon,
     )
     : null;
   /** Die Dateien, die es für diesen Zeitraum gibt — nur sie lassen sich übergeben. */
   const vorhanden: ExportArt[] = [
-    ...(e.anzahl > 0 || e.gegenbuchungen > 0 ? ['ausgangsbuch' as const] : []),
+    ...(e.anzahl > 0 || e.gegenbuchungen > 0 || e.korrekturen > 0 ? ['ausgangsbuch' as const] : []),
     ...(b && b.fehlend.length === 0 && b.zeilen.length > 0 ? ['buchungen' as const] : []),
-    ...(zs && zs.fehlend.length === 0 && zs.zeilen.length > 0 ? ['zahlungen' as const] : []),
+    ...((zs && zs.fehlend.length === 0 && zs.zeilen.length > 0) || (ein && ein.einnahmen.length > 0) ? ['zahlungen' as const] : []),
   ];
   /** Dass die Kanzlei sie schon hat, steht an der Datei — dort, wo sie sonst ein zweites Mal hinausgeht. */
   const schonDort = (art: ExportArt) => {
@@ -131,6 +188,46 @@ export default function ExportErgebnis({
           {e.gegenbuchungen > 0 && (
             <p>{`Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}</p>
           )}
+        </div>
+      )}
+      {/* In den Summen darüber mitgezählt (G-10) — ohne den Satz ginge der Vergleich mit den Rechnungen nicht auf. */}
+      {e.korrekturen > 0 && (
+        <p className="mt-1 text-meta text-ink-muted">
+          {`${e.korrekturen === 1 ? 'Eine Rechnungskorrektur' : `${e.korrekturen} Rechnungskorrekturen`} dieser Zeit ${e.korrekturen === 1 ? 'steht' : 'stehen'} mit eigener Nummer ${doppelt ? 'in Ausgangsbuch und Buchungsstapel' : 'im Ausgangsbuch'} und ${e.korrekturen === 1 ? 'ist' : 'sind'} in Netto und Brutto berücksichtigt.`}
+        </p>
+      )}
+      {einSumme && (
+        <p className="mt-1 text-meta text-ink-muted">
+          {`Eingenommen im Zeitraum: ${euro(einSumme.brutto)}, davon ${euro(einSumme.steuer)} Umsatzsteuer.`}
+        </p>
+      )}
+      {art === 'ist' && konten.length > 0 && (
+        <p className="mt-1 text-meta text-ink-muted">
+          Umsatzsteuer nach vereinnahmten Entgelten: Die Kanzlei führt den Betrieb in BMD als Istversteuerer.
+        </p>
+      )}
+      {art === null && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn">
+            <p>
+              <strong>Der Zeitraum reicht über einen Wechsel der Buchhaltung.</strong> Bitte jedes
+              Jahr für sich zusammenstellen; das Ausgangsbuch gibt es trotzdem.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
+      {wechsel.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn" einzelheiten={<p>
+            {art === 'einnahmen'
+              ? 'Der Erlös daraus steht schon seit der Rechnung in den Büchern. Zahlungen darauf stehen in der Liste mit einem Hinweis, aber in keiner Summe und nicht im Stapel; auch ein Storno oder eine Korrektur schreibt dort nichts.'
+              : 'Der Erlös daraus entstand mit der Zahlung und nicht mit der Rechnung. Zahlungen, Storno und Korrektur dazu stehen deshalb in keinem Stapel, und eine abgezogene Anzahlung wird nicht noch einmal umgebucht.'}
+          </p>}>
+            <p>
+              <strong>Rechnungen von vor dem Wechsel der Buchhaltung:</strong> {wechsel.join(', ')}. Wie sie im
+              Übergang zu buchen sind, entscheidet die Kanzlei.
+            </p>
+          </Hinweiszeile>
         </div>
       )}
       {/*
@@ -218,7 +315,7 @@ export default function ExportErgebnis({
           name="Rechnungsausgangsbuch"
           datei={invoiceCsvFilename(exportVon, exportBis)}
           zusatz={schonDort('ausgangsbuch')}
-          gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0}
+          gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0 && e.korrekturen === 0}
           onLaden={() => laden('ausgangsbuch', e.csv, invoiceCsvFilename(exportVon, exportBis), 'Rechnungsausgangsbuch erzeugt')}
         />
         {/*
@@ -227,6 +324,61 @@ export default function ExportErgebnis({
           Betrieb ohne hinterlegten Kontenrahmen soll das Journal
           weiter bekommen, als wäre nichts gewesen.
         */}
+        {art === 'einnahmen' && !ein && (
+          <li className="export-hinweis">
+            <Hinweiszeile stufe="warn">
+              <p>Die Zahlungen des Zeitraums konnten nicht geladen werden, die Einnahmen fehlen deshalb. Bitte noch einmal zusammenstellen.</p>
+            </Hinweiszeile>
+          </li>
+        )}
+        {ein && (
+          <>
+            <DateiZeile
+              name="Einnahmen nach Zahlungstag"
+              datei={einnahmenFilename(exportVon, exportBis)}
+              zusatz={ein.einnahmen.length === 0 ? 'Im Zeitraum gibt es keine Einnahmen.' : schonDort('zahlungen')}
+              gesperrt={ein.einnahmen.length === 0 || ein.ohneRechnung > 0}
+              onLaden={() => laden('zahlungen', buildEinnahmenCsv(ein.einnahmen), einnahmenFilename(exportVon, exportBis), 'Einnahmen erzeugt')}
+            />
+            <InfoHint about="die Einnahmen nach Zahlungstag">
+              Jeder Zahlungseingang und jede Rückzahlung mit Tag, Zahlungsart, Netto und Umsatzsteuer im Satz der
+              Rechnung, dazu Summen je Steuersatz für die Voranmeldung. Skonto steht nicht da: Es ist weniger
+              geflossen, und das ist schon die Einnahme. Mahnspesen und Zinsen tragen keine Umsatzsteuer.
+            </InfoHint>
+            {ein.ohneRechnung > 0 && (
+              <li className="export-hinweis">
+                <Hinweiszeile stufe="warn">
+                  <p>Eine Zahlung gehört zu einer Rechnung, die nicht geladen werden konnte. Bitte noch einmal zusammenstellen.</p>
+                </Hinweiszeile>
+              </li>
+            )}
+          </>
+        )}
+        {einStapel && (
+          <>
+            <DateiZeile
+              name="Einnahmenstapel für BMD"
+              datei={bmdEinnahmenFilename(exportVon, exportBis)}
+              zusatz={einStapel.fehlend.length === 0 && einStapel.zeilen.length === 0 ? 'Im Zeitraum gibt es keine Einnahmen.' : schonDort('zahlungen')}
+              gesperrt={einStapel.fehlend.length > 0 || einStapel.zeilen.length === 0}
+              onLaden={() => laden('zahlungen', einStapel.csv, bmdEinnahmenFilename(exportVon, exportBis), `Einnahmenstapel erzeugt — ${einStapel.zeilen.length} Zeilen`)}
+            />
+            <InfoHint about="der Einnahmenstapel">
+              Je Eingang das Geldkonto an das Erlöskonto im Steuersatz der Rechnung, brutto mit Steuercode;
+              Rückzahlungen umgekehrt. <strong>Nur weitergeben, wenn die Kanzlei die Zahlungen nicht selbst aus
+              dem Kontoauszug bucht</strong> — sonst stehen sie doppelt in den Büchern. Auch dieser Stapel ist
+              vorgebaut: Das endgültige Format legt die Kanzlei nach ihrem Importtest fest.
+            </InfoHint>
+            <DateiZeile
+              name="Buchungsstapel für BMD"
+              datei={bmdCsvFilename(exportVon, exportBis)}
+              zusatz="Bei der Einnahmen-Ausgaben-Rechnung entstehen Erlös und Umsatzsteuer mit der Zahlung."
+              gesperrt
+              onLaden={() => undefined}
+            />
+            {einStapel.fehlend.length > 0 && <StapelFehlt welcher="Einnahmenstapel" fehlend={einStapel.fehlend} user={user} />}
+          </>
+        )}
         {b && (
             <>
               <DateiZeile
@@ -244,7 +396,7 @@ export default function ExportErgebnis({
                 einliest. Anzahlungen gehen auf das Konto der erhaltenen Anzahlungen ihrer
                 Steuerbehandlung — ab {datumAT(ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB)} erst mit ihrer Zahlung, im
                 Zahlungsstapel — und werden mit der Schlussrechnung in den Erlös umgebucht; ein Storno kommt
-                als Gegenbuchung am Stornotag. <strong>Der erste Stapel gehört vor dem
+                als Gegenbuchung am Stornotag, eine Rechnungskorrektur an ihrem Tag. <strong>Der erste Stapel gehört vor dem
                 Import von deiner Kanzlei geprüft</strong> — die Konten stehen in den
                 Einstellungen und stammen von dort, nicht aus dieser App.
               </InfoHint>
@@ -272,29 +424,7 @@ export default function ExportErgebnis({
                 Importtest fest. Die letzte Spalte trägt die Kundennummer, ohne sie das
                 Sammelkonto der Debitoren.
               </InfoHint>
-              {zs && zs.fehlend.length > 0 && (
-                <li className="export-hinweis">
-                  <Hinweiszeile stufe="warn">
-                    <p>
-                      <strong>Für den Zahlungsstapel fehlt:</strong> {zs.fehlend.join('; ')}.
-                      {/*
-                        WO DAS KONTO HINGEHÖRT (Durchsicht G-4): seit Bar, Karte und
-                        „Sonstiges“ ihr eigenes Geldkonto brauchen, trifft die Sperre
-                        auch Betriebe, die bisher einen Stapel bekamen. Der Satz sagt,
-                        wo es einzutragen ist — der Link nur für die, die es dürfen.
-                      */}
-                      {' '}Einzutragen in den Einstellungen
-                      {user && (isTopLevel(user.role) || user.role === 'Buchhaltung') ? (
-                        <>
-                          {' '}unter{' '}
-                          <Link to="/settings/konten" className="link-hinweis-weiter">Kontenrahmen</Link>
-                        </>
-                      ) : ' unter „Kontenrahmen“'}
-                      ; bis dahin entsteht keine Datei.
-                    </p>
-                  </Hinweiszeile>
-                </li>
-              )}
+              {zs && zs.fehlend.length > 0 && <StapelFehlt welcher="Zahlungsstapel" fehlend={zs.fehlend} user={user} />}
               {b.fehlend.length > 0 && (
                 <li className="export-hinweis">
                   <Hinweiszeile stufe="warn">
@@ -312,7 +442,7 @@ export default function ExportErgebnis({
       <UebergabeAbschnitt
         exportVon={exportVon} exportBis={exportBis} exportStand={exportStand} setExportStand={setExportStand}
         vorhanden={vorhanden} geladen={geladen} user={user}
-        zeilen={exportZeilen} zahlungen={exportZahlungen}
+        zeilen={exportZeilen} zahlungen={exportZahlungen} buchhaltung={buchhaltung}
       />
     </>
   );

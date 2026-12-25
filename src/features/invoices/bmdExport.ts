@@ -1,6 +1,8 @@
 import { stornoNummerImExport, stornoTagImExport } from './exportUebergabe';
 import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang, Zahlungsweg } from '@/types';
 import { cent } from '@/lib/betrag';
+import { korrekturenImZeitraum } from './buchhaltungExport';
+import type { Einnahme } from './einnahmen';
 import { csvZelle as cell } from '@/lib/csvZelle';
 
 /**
@@ -218,40 +220,12 @@ function anzahlungskontoWahl(konten: readonly Buchungskonto[], vermisst: (satz: 
   };
 }
 
-/**
- * Baut den Buchungsstapel für einen Zeitraum.
- *
- * STORNIERTE RECHNUNGEN GEHEN MIT, UND ZWAR ZWEIMAL, wenn beides in den
- * Zeitraum fällt: die ursprüngliche Buchung, weil sie stattgefunden hat, und
- * die Stornobuchung mit vertauschten Konten am Stornotag. Eine stornierte
- * Rechnung wegzulassen hiesse, einen Vorgang zu unterschlagen, der einmal in
- * den Büchern stand.
- */
-export function buildBmdCsv(
-  invoices: Invoice[],
-  konten: Buchungskonto[],
-  von: string,
-  bis: string,
-  debitorVon?: DebitorVon,
-  abgezogeneVon?: AbgezogeneVon,
-  /** Rechnungen, deren Gegenbuchung die Kanzlei im Buchungsstapel schon hat (G-9). */
-  schonUebergeben?: ReadonlySet<string>,
-): BmdRechnungen {
-  const erloes = new Map<string, Buchungskonto>();
-  let rc: Buchungskonto | undefined;
-  let debitoren: Buchungskonto | undefined;
-  for (const k of konten) {
-    if (k.zweck === 'erloes') erloes.set(satzSchluessel(k.ustSatz), k);
-    else if (k.zweck === 'reverse_charge') rc = k;
-    else if (k.zweck === 'debitoren') debitoren = k;
-  }
-  const fehlend: string[] = [];
-  const vermisst = (satz: string) => {
-    if (!fehlend.includes(satz)) fehlend.push(satz);
-  };
-
+/** Das Erlöskonto einer Rechnung nach ihrer Steuerbehandlung — für den Buchungs- und den Einnahmenstapel. */
+function erloeskontoWahl(konten: readonly Buchungskonto[], vermisst: (satz: string) => void) {
+  const erloes = new Map(konten.filter((k) => k.zweck === 'erloes').map((k) => [satzSchluessel(k.ustSatz), k]));
+  const rc = konten.find((k) => k.zweck === 'reverse_charge');
   /** Das Gegenkonto einer Rechnung — und `undefined`, wenn es nicht hinterlegt ist. */
-  function gegenkonto(i: Invoice): Buchungskonto | undefined {
+  return function gegenkonto(i: Invoice): Buchungskonto | undefined {
     if (i.reverseCharge) {
       if (!rc) vermisst('Erlöskonto für Bauleistungen mit Übergang der Steuerschuld (§ 19 Abs 1a UStG)');
       return rc;
@@ -274,13 +248,44 @@ export function buildBmdCsv(
     const k = erloes.get(satzSchluessel(i.vatRate));
     if (!k) vermisst(`Erlöskonto für ${prozent(i.vatRate)} Umsatzsteuer`);
     return k;
-  }
+  };
+}
+
+/**
+ * Baut den Buchungsstapel für einen Zeitraum.
+ *
+ * STORNIERTE RECHNUNGEN GEHEN MIT, UND ZWAR ZWEIMAL, wenn beides in den
+ * Zeitraum fällt: die ursprüngliche Buchung, weil sie stattgefunden hat, und
+ * die Stornobuchung mit vertauschten Konten am Stornotag. Eine stornierte
+ * Rechnung wegzulassen hiesse, einen Vorgang zu unterschlagen, der einmal in
+ * den Büchern stand.
+ */
+export function buildBmdCsv(
+  invoices: Invoice[],
+  konten: Buchungskonto[],
+  von: string,
+  bis: string,
+  debitorVon?: DebitorVon,
+  abgezogeneVon?: AbgezogeneVon,
+  /** Rechnungen, deren Gegenbuchung die Kanzlei im Buchungsstapel schon hat (G-9). */
+  schonUebergeben?: ReadonlySet<string>,
+): BmdRechnungen {
+  const debitoren = konten.find((k) => k.zweck === 'debitoren');
+  const fehlend: string[] = [];
+  const vermisst = (satz: string) => {
+    if (!fehlend.includes(satz)) fehlend.push(satz);
+  };
+
+  const gegenkonto = erloeskontoWahl(konten, vermisst);
 
   const anzahlungskonto = anzahlungskontoWahl(konten, vermisst);
 
+  const korrekturen = korrekturenImZeitraum(invoices, von, bis);
+  const mitKorrektur = new Set(korrekturen.map(({ i }) => i));
   const alleImZeitraum = invoices
     .filter((i) => {
       if (i.invoiceDate >= von && i.invoiceDate <= bis) return true;
+      if (mitKorrektur.has(i)) return true;
       // Runde 3, M7: dasselbe Belegdatum wie Liste, PDF, Archiv und Ausgangsbuch.
       const t = stornoTagImExport(i, schonUebergeben);
       return t != null && t >= von && t <= bis;
@@ -402,6 +407,26 @@ export function buildBmdCsv(
     }
 
     /*
+      DIE RECHNUNGSKORREKTUR (G-10): wie die Rechnung, mit vertauschten Konten
+      und demselben Steuercode, an ihrem eigenen Tag — so berichtigt BMD die
+      Umsatzsteuer in dem Monat, in dem sich das Entgelt geändert hat (§ 16
+      Abs 1 UStG). Ihre Aufhebung bucht wieder wie die Rechnung.
+    */
+    for (const k of korrekturen.filter((x) => x.i === i).map((x) => x.k)) {
+      if (!debitoren || !habenKonto) continue;
+      const mindert = k.brutto < 0;
+      zeilen.push({
+        soll: mindert ? habenKonto.konto : debitoren.konto,
+        haben: mindert ? debitoren.konto : habenKonto.konto,
+        belegdatum: datum(k.datum),
+        belegnummer: k.nummer,
+        buchungstext: `${mindert ? 'Rechnungskorrektur' : 'Aufhebung Rechnungskorrektur'} ${k.nummer} zu ${i.invoiceNumber} — ${k.grund}`,
+        betrag: Math.abs(k.brutto),
+        steuercode: habenKonto.steuercode ?? '',
+      });
+    }
+
+    /*
       Die Stornobuchung ist die ursprüngliche mit vertauschten Konten, am
       Belegtag des Stornos (`stornoBelegTag`, Runde 3 M7). Ein negativer Betrag auf der ursprünglichen Seite wäre
       dasselbe Ergebnis — aber keine Buchhaltung kennzeichnet einen Storno so,
@@ -462,7 +487,8 @@ export function buildBmdCsv(
   // Kundennummer, sonst das Sammelkonto der Debitoren (Runde 3, M5).
   const nummer = new Map(imZeitraum.map((i) => [i.invoiceNumber, debitorVon?.(i)?.trim() || '']));
   for (const z of zeilen) {
-    const r = imZeitraum.find((i) => i.invoiceNumber === z.belegnummer || i.stornoNummer === z.belegnummer);
+    const r = imZeitraum.find((i) => i.invoiceNumber === z.belegnummer || i.stornoNummer === z.belegnummer
+      || i.korrekturen?.some((k) => k.nummer === z.belegnummer));
     z.debitor = (r ? nummer.get(r.invoiceNumber) : '') || debitoren?.konto || '';
   }
 
@@ -480,7 +506,7 @@ export function buildBmdCsv(
   Zahlungsstapel fehlt“ — sie nennen das Feld im Kontenrahmen.
 */
 const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
-  Überweisung: { zweck: 'bank', fehlt: 'Bankkonto (für Zahlungseingänge und Rückzahlungen)' },
+  Überweisung: { zweck: 'bank', fehlt: 'Bankkonto (für Überweisungen und überwiesene Rückzahlungen)' },
   Bar: { zweck: 'kassa', fehlt: 'Kassakonto (für Barzahlungen und Rückzahlungen in bar)' },
   Karte: { zweck: 'karte', fehlt: 'Verrechnungskonto für Kartenzahlungen (Bankomat- und Kreditkarte)' },
   Sonstiges: {
@@ -488,6 +514,8 @@ const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
     fehlt: 'Verrechnungskonto für sonstige Zahlungseingänge (Zahlungsart „Sonstiges“: Scheck, Gegenverrechnung)',
   },
 };
+
+const MAHNKOSTEN_FEHLT = 'Konto für bezahlte Mahnspesen und Verzugszinsen (Ertrag)';
 
 /**
  * Zahlungen, Rückzahlungen und Skonto als EIGENER Stapel (Testbericht
@@ -522,6 +550,9 @@ const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
  *   Anzahlungskonto ihrer Steuerbehandlung, mit dessen Steuercode — die Steuer
  *   entsteht mit der Zahlung. Rückzahlung umgekehrt. Bei einer Umbuchung steht
  *   ihr Anzahlungskonto an der Stelle der Debitoren.
+ *
+ * - Rechnungskorrektur (G-10): keine Zeile. Sie ist ein Beleg, kein Geld,
+ *   und steht im Rechnungsstapel.
  *
  * Wie beim Rechnungsstapel: fehlt ein Konto, entsteht keine Datei — auch das
  * Geldkonto einer Zahlungsart, die im Zeitraum vorkommt. Die Bank springt
@@ -571,6 +602,8 @@ export function buildBmdZahlungenCsv(
 
   const zeilen: BmdZeile[] = [];
   for (const z of imZeitraum) {
+    // Kein Geld: die Rechnungskorrektur bucht mit ihrem Beleg im Rechnungsstapel (G-10).
+    if (z.art === 'Rechnungskorrektur') continue;
     const r = nachId.get(z.invoiceId);
     if (!r) {
       vermisst('Eine Zahlung gehört zu einer Rechnung, die nicht geladen werden konnte — bitte erneut laden.');
@@ -627,7 +660,7 @@ export function buildBmdZahlungenCsv(
     if (!geld) continue;
     if (z.art === 'Mahnkosten') {
       if (!mahnkosten) {
-        vermisst('Konto für bezahlte Mahnspesen und Verzugszinsen (Ertrag)');
+        vermisst(MAHNKOSTEN_FEHLT);
         continue;
       }
       const zurueck = z.betrag < 0;
@@ -661,6 +694,81 @@ export function buildBmdZahlungenCsv(
   if (fehlend.length > 0) return { csv: '', zeilen: [], fehlend };
   return { csv: alsCsv(zeilen), zeilen, fehlend };
 }
+
+/**
+ * Der Einnahmenstapel (G-13, K-1 d) — statt Buchungs- und Zahlungsstapel, wenn
+ * der Betrieb eine Einnahmen-Ausgaben-Rechnung führt.
+ *
+ * - Eingang: Geldkonto der Zahlungsart an das Erlöskonto der Rechnung, brutto
+ *   mit dessen Steuercode. Auch eine Anzahlung ist mit ihrer Zahlung Erlös;
+ *   die Schlussrechnung bucht dann nichts um. Rückzahlung umgekehrt.
+ * - Mahnspesen und Zinsen: Geldkonto an das Konto dafür, ohne Umsatzsteuer.
+ * - Umbuchung zwischen verschieden versteuerten Rechnungen: Erlös an Erlös.
+ *   Tragen beide einen Steuercode, zwei Zeilen über das Verrechnungskonto für
+ *   Gegenverrechnung — eine Zeile trägt nur einen Code.
+ *
+ * Skonto, Rechnungskorrektur und Umbuchungen gleicher Steuer schreiben nichts
+ * (`einnahmenIm`). Rechnungen von vor dem Wechsel bucht die Kanzlei.
+ */
+export function buildBmdEinnahmenCsv(
+  { einnahmen, ohneRechnung }: { einnahmen: readonly Einnahme[]; ohneRechnung: number }, konten: Buchungskonto[], debitorVon?: DebitorVon,
+): BmdErgebnis {
+  const fehlend: string[] = [];
+  const vermisst = (satz: string) => {
+    if (!fehlend.includes(satz)) fehlend.push(satz);
+  };
+  if (ohneRechnung > 0) vermisst('Eine Zahlung gehört zu einer Rechnung, die nicht geladen werden konnte — bitte erneut laden.');
+  const konto = (zweck: Kontozweck, fehlt: string) => {
+    const k = konten.find((x) => x.zweck === zweck);
+    if (!k) vermisst(fehlt);
+    return k;
+  };
+  const geldkonto = (weg: Zahlungsweg) => konto(GELDKONTO[weg].zweck, GELDKONTO[weg].fehlt);
+  const erloeskonto = erloeskontoWahl(konten, vermisst);
+
+  const zeilen: BmdZeile[] = [];
+  for (const e of einnahmen) {
+    if (e.davor) continue;
+    const r = e.rechnung;
+    const zurueck = e.brutto < 0;
+    const basis = { belegdatum: datum(e.datum), belegnummer: r.invoiceNumber, betrag: Math.abs(e.brutto), debitor: debitorVon?.(r)?.trim() || '' };
+    if (e.vorgang === 'umbuchung') {
+      // Beide Hälften gemeinsam, an der, die das Guthaben bekommt.
+      const quelle = zurueck ? undefined : einnahmen.find((x) => x !== e && x.umbuchung === e.umbuchung)?.rechnung;
+      const auf = quelle && erloeskonto(r);
+      const von = quelle && erloeskonto(quelle);
+      if (!quelle || !auf || !von) continue;
+      const buchungstext = `Umbuchung Guthaben ${quelle.invoiceNumber} auf ${r.invoiceNumber} ${r.customerName}`;
+      if (von.steuercode && auf.steuercode) {
+        const mitte = konto('zahlung_sonstige', GELDKONTO.Sonstiges.fehlt);
+        if (!mitte) continue;
+        zeilen.push({ ...basis, buchungstext, soll: von.konto, haben: mitte.konto, steuercode: von.steuercode });
+        zeilen.push({ ...basis, buchungstext, soll: mitte.konto, haben: auf.konto, steuercode: auf.steuercode });
+      } else {
+        zeilen.push({ ...basis, buchungstext, soll: von.konto, haben: auf.konto, steuercode: von.steuercode || auf.steuercode || '' });
+      }
+      continue;
+    }
+    const mahnkosten = e.vorgang === 'mahnkosten';
+    const geld = geldkonto(e.weg as Zahlungsweg);
+    const ertrag = mahnkosten ? konto('mahnkosten', MAHNKOSTEN_FEHLT) : erloeskonto(r);
+    if (!geld || !ertrag) continue;
+    const vorgang = mahnkosten
+      ? (zurueck ? 'Rückbuchung Mahnspesen und Zinsen' : 'Mahnspesen und Zinsen')
+      : (zurueck ? 'Rückzahlung' : 'Zahlung');
+    zeilen.push({
+      ...basis,
+      soll: zurueck ? ertrag.konto : geld.konto,
+      haben: zurueck ? geld.konto : ertrag.konto,
+      buchungstext: `${vorgang} ${r.invoiceNumber} ${r.customerName}`,
+      steuercode: ertrag.steuercode ?? '',
+    });
+  }
+  if (fehlend.length > 0) return { csv: '', zeilen: [], fehlend };
+  return { csv: alsCsv(zeilen), zeilen, fehlend };
+}
+
+export const bmdEinnahmenFilename = (von: string, bis: string): string => `Einnahmenstapel_BMD_${von}_bis_${bis}.csv`;
 
 export function bmdZahlungenFilename(von: string, bis: string): string {
   return `Zahlungsstapel_BMD_${von}_bis_${bis}.csv`;

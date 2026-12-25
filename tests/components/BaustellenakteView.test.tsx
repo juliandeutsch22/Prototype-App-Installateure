@@ -1416,6 +1416,14 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(within(karte).getByRole('link', { name: 'Alle Rechnungen' })).toHaveAttribute('href', '/invoices?suche=2026-101');
   });
 
+  it('Rechnungen: „gestellt“ ohne, was eine Rechnungskorrektur gemindert hat (G-10)', async () => {
+    rechnungen = [RECHNUNG('1', { invoiceDate: '2026-10-10', korrekturBrutto: 120, bezahltBetrag: 120 })];
+    zeige();
+    const karte = await block('Rechnungen');
+    await waitFor(() => expect(karte).toHaveTextContent(/Gestellt€\s1\s080,00 brutto · 1 Rechnung/));
+    expect(karte).toHaveTextContent(/Offen€\s1\s080,00/);
+  });
+
   /*
     DERSELBE STAND WIE IN DER RECHNUNGSLISTE (V11, zweite Runde): gespeichert
     ist „Offen“, bis jemand die Rechnungen öffnet. Die Akte sagte „Offen“,

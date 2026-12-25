@@ -196,6 +196,24 @@ async function zeitenOeffnen(page: Page) {
   await mittenImMonat(page);
   await page.goto(pfad('/time'));
   await listeMitZeilen(page);
+  /*
+    ERST MESSEN, WENN DIE SEITE STEHT. Der Saldo im Seitenkopf kommt nach den
+    Zeilen; trifft er während der Messung ein, rückt die Liste mit ihm auf die
+    nächste Rasterlinie — eine Bewegung, die mit dem Auf- und Zuklappen nichts
+    zu tun hat (WebKit unter Last: 826, 815, 0 statt 815, 0).
+  */
+  await expect(page.locator('.plankopf .lage-punkt-laedt')).toHaveCount(0);
+  await page.evaluate(() => new Promise<void>((fertig) => {
+    const lage = () => document.querySelector('.abschnitt')!.getBoundingClientRect().top + window.scrollY;
+    let zuletzt = lage(), ruhig = 0;
+    const bild = () => {
+      const jetzt = lage();
+      ruhig = jetzt === zuletzt ? ruhig + 1 : 0;
+      zuletzt = jetzt;
+      if (ruhig < 5) requestAnimationFrame(bild); else fertig();
+    };
+    requestAnimationFrame(bild);
+  }));
 }
 
 test.describe('B2 Zeile verschwindet', () => {

@@ -115,7 +115,7 @@ const DATEN = {
   },
   lieferantenartikel: { lieferantenNummern: 'new Map()' },
   // Der Abgleich des Kontoauszugs (D3-C0): Köpfe als Liste, schon Verbuchtes als Map.
-  kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()' },
+  kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()', kontoauszugFruehere: '[]' },
   /*
     Der Arbeitstag (B7, 15.11.2026): ein gesendeter Schritt gilt als vorgemerkt —
     sonst holte die Karte gleich danach den leeren Stand und stand wieder auf
@@ -148,6 +148,8 @@ const DATEN = {
   invoices: {
     '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenInRange: '[]',
     mahnkostenOffen: '[]', rueckgabenNachRechnung: '[]', rechnungsnummernVorZeitraum: '[]',
+    // Rechnungskorrekturen (G-10): mit `*` stünden dort Rechnungen als Korrekturen im Fenster.
+    listRechnungskorrekturen: '[]',
   },
   // Übergaben an die Kanzlei (G-9): noch keine — als NOOP stünde im Export ein Ladefehler, den es in der App nicht gibt.
   exportUebergaben: { exportStandLaden: '{ uebergaben: [], nachtraege: [] }', zahlungsstapelMitTag: 'null' },

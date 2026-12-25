@@ -701,7 +701,8 @@ export interface ZahlungHeute {
 
 export function zahlungenHeute(zahlungen: ZahlungHeute[]): Zeile[] {
   return zahlungen
-    .filter((z) => z.art !== 'Skonto')
+    // Skonto und Rechnungskorrektur sind kein Geld, das kam.
+    .filter((z) => z.art !== 'Skonto' && z.art !== 'Rechnungskorrektur')
     .map((z) => {
       const bezahlt = z.rechnung?.paymentStatus === 'Bezahlt' || z.rechnung?.paymentStatus === 'Überzahlt';
       return {

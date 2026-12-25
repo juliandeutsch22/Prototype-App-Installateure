@@ -1,6 +1,6 @@
 import { useEffect, useState, type InputHTMLAttributes } from 'react';
 import { InputField } from './Field';
-import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import { leseZahl, zahlAlsText, type ZahlBereich } from '@/lib/zahl';
 import { TASTATUR, type Tastatur } from '@/lib/tastatur';
 
 type Basis = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'inputMode'>;
@@ -33,6 +33,7 @@ export default function ZahlFeld({
   pflicht,
   negativ,
   tastatur,
+  bereich,
   ...rest
 }: Basis & {
   id: string;
@@ -44,9 +45,11 @@ export default function ZahlFeld({
   negativ?: boolean;
   /** Nur, wo es von der Regel abweicht: `komma` an einem Feld, dessen Minus die seltene Ausnahme ist. */
   tastatur?: Tastatur;
+  /** Was das Feld annimmt; außerhalb steht der Fehler darunter, und gespeichert wird nicht. */
+  bereich?: ZahlBereich;
 }) {
   const [verlassen, setVerlassen] = useState(false);
-  const fehler = verlassen ? leseZahl(String(value ?? ''), { negativ }).fehler : null;
+  const fehler = verlassen ? leseZahl(String(value ?? ''), { negativ, bereich }).fehler : null;
   return (
     <div>
       <InputField
@@ -58,6 +61,8 @@ export default function ZahlFeld({
         autoComplete="off"
         value={String(value ?? '')}
         data-zahl={negativ ? 'negativ' : ''}
+        data-ab={bereich?.ab}
+        data-bis={bereich?.bis}
         aria-invalid={fehler ? true : undefined}
         aria-describedby={fehler ? `${id}-fehler` : undefined}
         {...rest}
@@ -173,6 +178,7 @@ export function ZahlWertFeld({
   negativ,
   pflicht,
   leerAls = null,
+  bereich,
   ...rest
 }: Basis & {
   id: string;
@@ -187,10 +193,12 @@ export function ZahlWertFeld({
    * jemand noch tippt.
    */
   leerAls?: number | null;
+  /** Wie bei `ZahlFeld`: außerhalb geht keine Zahl hinaus. */
+  bereich?: ZahlBereich;
 }) {
   const [text, setText] = useState(zahlAlsText(wert ?? null));
   useEffect(() => {
-    if ((leseZahl(text, { negativ }).wert ?? leerAls) !== (wert ?? null)) setText(zahlAlsText(wert ?? null));
+    if ((leseZahl(text, { negativ, bereich }).wert ?? leerAls) !== (wert ?? null)) setText(zahlAlsText(wert ?? null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wert]);
   return (
@@ -200,10 +208,11 @@ export function ZahlWertFeld({
       label={label}
       pflicht={pflicht}
       negativ={negativ}
+      bereich={bereich}
       value={text}
       onChange={(t) => {
         setText(t);
-        const g = leseZahl(t, { negativ });
+        const g = leseZahl(t, { negativ, bereich });
         if (g.fehler === null) onWert(g.wert);
       }}
     />

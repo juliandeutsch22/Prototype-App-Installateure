@@ -87,6 +87,8 @@ const ZUSATZ: Record<string, (betrieb: string) => Record<string, unknown>> = {
   annahme_agb_dateien: (b) => ({ sha256: (b === A ? 'c' : 'd').repeat(64), bytes: 9, inhalt: '\\x255044462d312e34' }),
   // K-6: die Vorgänge eines Klärfalls sind eine Liste.
   schein_klaerfaelle: () => ({ vorgaenge: '[]' }),
+  // G-10: der Beleg mindert — Positionen als Liste, Beträge mit negativem Vorzeichen und passender Summe.
+  rechnungskorrekturen: () => ({ positionen: '[{}]', vat_rate: 0.2, netto: -100, vat: -20, brutto: -120 }),
   bank_buchungen: () => ({ kennung: Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, '0')).join('') }),
 };
 
@@ -132,6 +134,8 @@ const LOHN_UND_RECHNUNG = ['arbeitszeit_begruendungen', 'freistellungen', 'gebur
   'export_nachtraege', 'export_uebergaben',
   // G-10: wie eine Rückgabe mit dem Kunden geklärt wurde.
   'rueckgaben_geklaert',
+  // G-10 Teil 2: die Korrektur liest wie ihre Rechnung.
+  'rechnungskorrekturen',
   // F16: der Mailversand einer Rechnung liest wie die Rechnung (der eines Angebots wie das Angebot, `belegMail.test.ts`).
   'beleg_versand'];
 /**
@@ -491,6 +495,9 @@ const OHNE_EIGENE_PRUEFUNG: Record<string, string> = {
   'public.kunden_zusammenfuehren_vorschau(p_bleibt uuid, p_geht uuid)':
     'ruft zuerst `app.kunden_zusammenfuehren_pruefen` (beide Kunden im Betrieb des Aufrufers, `app.betriebsmitglied`, '
     + '`app.darf_kunden_pflegen`) und erst danach die Lage',
+  // G-10: Betrieb und Rolle prüft `app.rechnungskorrektur_pruefen` — derselbe erste Schritt für Ausstellen und Aufheben.
+  'public.rechnungskorrektur_ausstellen(p_rechnung uuid, p_grund text, p_positionen jsonb, p_praefix text, p_versuch uuid, p_retouren uuid[])':
+    'ruft zuerst `app.rechnungskorrektur_pruefen` (Buchhaltung oder Spitze, Rechnung im eigenen Betrieb, nicht der Support), bevor etwas geschieht',
   // F14: Betrieb und Rolle prüft `app.inventur_recht` (`app.betriebsmitglied`, Verwaltung oder Führung) als ersten Schritt.
   'public.inventur_artikel_hinzufuegen(p_inventur uuid, p_material uuid)':
     'prüft über `app.inventur_recht` (Betriebsmitglied der Zählliste, Verwaltung oder Führung), bevor etwas geschieht',
