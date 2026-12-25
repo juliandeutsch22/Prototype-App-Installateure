@@ -92,7 +92,7 @@ export default function HeuteEigene({
     <StartKarte
       titel={titel}
       anzahl={einsaetze.length}
-      verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
+      verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Plan' } : undefined}
     >
       {standOhneNetz && <StandOhneNetz text={standOhneNetz} onErneut={onErneut ?? (() => undefined)} />}
       {kompakt ? zeilen(einsaetze) : (

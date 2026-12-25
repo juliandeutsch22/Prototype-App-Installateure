@@ -207,9 +207,9 @@ export function Zaehler({
       </span>
     );
   }
-  // Am Schreibtisch steht die Zahl der Leiste ohne Fläche am Zeilenende (V11), am Tablet als Marke an der Ecke des Symbols.
+  // Am Schreibtisch steht die Zahl der dunklen Leiste ohne Fläche am Zeilenende (V11), am Tablet als Marke an der Ecke des Symbols.
   const ton = auf === 'leiste'
-    ? 'bg-petrol-tief text-white zahl-leiste'
+    ? 'bg-white text-navi zahl-leiste'
     // `petrol-tief` und nicht `brand-fixed`: im dunklen Satz trägt nur der
     // tiefere Ton weisse Schrift mit 4,5:1 (brand-fixed dort 4,3:1).
     : 'bg-petrol-tief text-white';

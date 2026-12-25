@@ -93,7 +93,7 @@ Die terrakottafarbenen V10-Zielwerte gelten nicht mehr.
 | Primärakzent / Petrol (`--brand`) | `#0F4552` | Primäraktionen, aktive Auswahl, Senklotzeichen und wenige Arbeitsmarkierungen |
 | Haupttext (`--text`) | `#13262C` | Titel und primäre Information |
 | Dunkle Arbeitsfläche (`--dunkel-flaeche`) | `#0F3C47` | laufender Arbeitstag, dunkle Schwerpunktkarten |
-| Navigation (`--navi`) | `#F3F6F6` | Desktop-/Tablet-Navigation (E103, vorher `#0F3C47`), Text `#46595E`, gewählt `#13262C` auf `#E1EAEC`, Lot `#0F4552` |
+| Navigation (`--navi`) | `#0F3C47` | Desktop-/Tablet-Navigation |
 | Seitengrund und Blatt (`--bg`, `--surface`) | `#FFFFFF` | Arbeitsgrund und fachliche Arbeitsflächen |
 | App- und Geräteflächen (`--surface-2`) | `#F3F6F6` | eingelassene mobile und Systemflächen |
 | Gedämpfter Text (`--text-muted`) | `#5A6D72` | Metadaten und sekundäre Erklärungen |
@@ -108,7 +108,7 @@ Die terrakottafarbenen V10-Zielwerte gelten nicht mehr.
 | Fehler (`--danger`) | `#B42318` | Statustext und sparsames Symbol |
 | Text auf dunklen Flächen (`--auf-dunkel`) | `#FFFFFF` | Arbeitstag und dunkle Primärflächen; Akzent darauf `#7CC4D2` |
 | Eigene Chatblasen (`--chat-eigen`) | `#E4EEF0` | eigene Nachrichten mit dunklem Text, Kontur `#C6DCE0` |
-| Raster neben / Haupt | `#F3F6F6` / `#E6EDEE` | sehr leise im Arbeitsgrund |
+| Raster neben / Haupt | `#E9F2F4` / `#D1E3E8` | leise, aber erkennbar Petrol (E103; vorher `#F3F6F6` / `#E6EDEE`, das las man als Grau) |
 
 Petrol auf weißem Grund und Weiß auf Petrol liegen weit über AA (über
 11 : 1); gemessen werden alle Paare beider Sätze in `lotGrundwerte.test.ts`.
@@ -182,7 +182,7 @@ Einsatzplanung, dichte Listen, Formulare, Finanzansichten, Fehler-, Offline- und
 
 Der Senklot bleibt als vertikale Lotlinie mit spitzem Körper und Fußlinie erhalten. Auf Desktopseiten wandert er mit dem aktiven Menüpunkt und erscheint zusätzlich dezent am unteren Navigationsrand. Tablet nutzt dieselbe Markierung in der schmalen Navigation. Mobil führt das Zeichen (seit E95 in Petrol) in einer hellen Kopfinsel (seit E93/E94 als weicher Tropfen mit rundem Kragen und Faden, Wortmarke in Source Serif 4; dieselbe Form trägt das Senkblei der Navigation); der aktive Bereich der unteren Navigation erhält eine hinter Icon und Text liegende Auswahlfläche, die beim Wechsel samt Lot zum neuen Punkt gleitet (E95, `lib/untenGleiten.ts`).
 
-Die Desktopnavigation ist schmal, hell und ruhig (E103). Modulicons bleiben als Navigationshilfe erhalten. Personennamen in der Einsatzplanung erscheinen ohne Kürzel-Kreise oder andere Begleitsymbole. Die mobile „Mehr“-Navigation verwendet zwei kompakte, gruppierte Listen für „Planung & Arbeit“ sowie „Vertrieb & Verwaltung“. Rollen- und Modulabhängigkeit bleibt sichtbar und vollständig bedienbar.
+Die Desktopnavigation ist schmal, dunkel und ruhig. Modulicons bleiben als Navigationshilfe erhalten. Personennamen in der Einsatzplanung erscheinen ohne Kürzel-Kreise oder andere Begleitsymbole. Die mobile „Mehr“-Navigation verwendet zwei kompakte, gruppierte Listen für „Planung & Arbeit“ sowie „Vertrieb & Verwaltung“. Rollen- und Modulabhängigkeit bleibt sichtbar und vollständig bedienbar.
 
 ## Steuerungen und Zustände
 
@@ -324,7 +324,7 @@ Baustellen-Kurzbezeichnungen erscheinen zusätzlich in Auswahllisten, in der Zei
 
 ## Responsive Ordnung
 
-Desktop: schmale helle Navigation, kompakte Kennzahlenleiste und höchstens zwei dominante Arbeitszonen. Tablet: schmale Navigation, dieselbe Informationshierarchie und keine gequetschten Desktopspalten. Mobil: eine Aufgabe pro Blickfeld, mindestens 44–48 px für zentrale Touchziele, eingelassene Kopf- und Navigationsinseln sowie kompakte Arbeitszeilen statt verschachtelter Karten.
+Desktop: schmale dunkle Navigation, kompakte Kennzahlenleiste und höchstens zwei dominante Arbeitszonen. Tablet: schmale Navigation, dieselbe Informationshierarchie und keine gequetschten Desktopspalten. Mobil: eine Aufgabe pro Blickfeld, mindestens 44–48 px für zentrale Touchziele, eingelassene Kopf- und Navigationsinseln sowie kompakte Arbeitszeilen statt verschachtelter Karten.
 
 Die bestehenden Produktionsgrenzen bleiben Ausgangspunkt: Handy bis 759 px, Tablet 760–1.199 px, Desktop ab 1.200 px. Übergänge, Zoom, Querformat, lange Inhalte und reale Geräte sind zusätzlich zu prüfen.
 

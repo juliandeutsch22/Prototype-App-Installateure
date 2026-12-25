@@ -56,8 +56,8 @@ import { useModul } from '@/lib/useModule';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 
 /**
- * Die Einträge der Linie „Lot“: in der Navigation `navi-punkt`, in
- * den Blättern (Mehr, Profil) `mehr-punkt`. Der aktive Eintrag trägt
+ * Die Einträge der Linie „Lot“: in der dunklen Navigation `navi-punkt`, in
+ * den hellen Blättern (Mehr, Profil) `mehr-punkt`. Der aktive Eintrag trägt
  * Fläche UND Halbfett — Farbe allein trägt nie eine Information.
  */
 const mehrPunkt = ({ isActive }: { isActive: boolean }) => (isActive ? 'mehr-punkt-aktiv' : 'mehr-punkt');
@@ -604,7 +604,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             und sagt „die App tut nicht", ist „Senklot" das Wort, mit dem das
             Büro den Support anspricht. Der Betrieb bleibt oben.
           */}
-          <p className="navi-marke"><ProduktMarke hoehe={18} /></p>
+          <p className="navi-marke"><ProduktMarke hoehe={18} hell /></p>
         </div>
       </aside>
 

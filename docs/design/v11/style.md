@@ -57,8 +57,8 @@ Fußinsel, „Mehr“, Reiter und Ortszeile lesen daraus. Rollen und abgeschalte
 Module wirken wie bisher; hat eine Rolle in einem Bereich nur eine Seite,
 heißt der Bereich wie sie, und es gibt keine Reiter.
 
-- **Schreibtisch und Tablet:** helle Leiste, eine Spur dunkler als der
-  Grund, das Lot darin in Petrol (E103; im dunklen Satz dunkel), je Bereich eine Zeile mit
+- **Schreibtisch und Tablet:** dunkle Leiste in Petrol, das Lot darin weiß,
+  je Bereich eine Zeile mit
   Zeichen und Zahl dessen, was wartet; unten die Person (öffnet das Profil:
   Darstellung, Problem melden, Rechtstexte, Abmelden).
 - **Handy:** Fußinsel mit höchstens fünf Punkten. Monteurinnen und Monteure

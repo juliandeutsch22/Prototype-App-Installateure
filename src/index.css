@@ -152,13 +152,12 @@
 
   /* Navigation: eigener, etwas tieferer Ton als Petrol, damit der aktive
    * Eintrag (navi-tief) und die Hauptknöpfe (Petrol) nicht verschwimmen. */
-  --navi: #f3f6f6;
-  --navi-tief: #e1eaec;
-  --navi-stark: #13262c;
-  --navi-lot: #0f4552;
-  --navi-text: #46595e;
-  --navi-gruppe: #5a6d72;
-  --navi-linie: #dfe7e9;
+  --navi: #0f3c47;
+  --navi-tief: #0a2f38;
+  --navi-stark: #ffffff;
+  --navi-text: #c6dce0;
+  --navi-gruppe: #8eafb5;
+  --navi-linie: #1e4c57;
 
   /* Radien 8/12. Karten tragen keinen Schatten mehr — Linien statt Karten
    * (Regel 1); nur was über der Seite schwebt, wirft einen. */
@@ -228,8 +227,9 @@
   --chat-eigen: #e4eef0;
   --chat-eigen-text: #13262c;
   --chat-eigen-kontur: #c6dce0;
-  --raster-neben: #f3f6f6;
-  --raster-haupt: #e6edee;
+  /* Petrol, nicht Grau (E103): die alten Töne #f3f6f6 und #e6edee las man als graue Linien. */
+  --raster-neben: #e9f2f4;
+  --raster-haupt: #d1e3e8;
   --shadow-insel: 0 4px 12px -4px #0f455224;
 }
 
@@ -278,7 +278,6 @@
     --navi: #091619;
     --navi-tief: #0f2328;
     --navi-stark: #ffffff;
-    --navi-lot: #c6dce0;
     --navi-text: #9fb9be;
     --navi-gruppe: #7f9ca2;
     --navi-linie: #1b3238;

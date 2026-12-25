@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { kontrast } from '@/lib/kontrast';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -22,13 +23,29 @@ const wert = (s: string, name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+)
 
 describe('V10 Grundwerte', () => {
   // E95 (17.11.2026): wieder das Petrol der Linie „Lot“ — Formen, Radien und Schriften bleiben V10.
-  it('Petrol ist die Primärfarbe, der Zeichentisch weiß, die Navigation eine leise Fläche (E103)', () => {
+  it('Petrol ist die Primärfarbe, der Zeichentisch weiß, die Navigation tiefes Petrol', () => {
     const hell = satz('hell');
     expect(wert(hell, '--brand')).toBe('#0f4552');
     expect(wert(hell, '--bg')).toBe('#ffffff');
     expect(wert(hell, '--surface')).toBe('#ffffff');
-    expect(wert(hell, '--navi')).toBe('#f3f6f6');
+    expect(wert(hell, '--navi')).toBe('#0f3c47');
     expect(wert(hell, '--auswahl')).toBe('#e4eef0');
+  });
+
+  /*
+    Das Raster liest sich als Petrol, nicht als Grau (E103, 25.12.2026):
+    gemessen am Abstand zwischen Rot und Blau. Gegenprobe: die Töne davor.
+  */
+  it('das Raster ist erkennbar Petrol und bleibt leise', () => {
+    const farbigkeit = (h: string) => parseInt(h.slice(5, 7), 16) - parseInt(h.slice(1, 3), 16);
+    const hell = satz('hell');
+    expect(farbigkeit(wert(hell, '--raster-neben')!)).toBeGreaterThanOrEqual(10);
+    expect(farbigkeit(wert(hell, '--raster-haupt')!)).toBeGreaterThanOrEqual(20);
+    expect(farbigkeit('#e6edee')).toBeLessThan(10);
+    // Leise: gedämpfter Text (Ortszeile, Reiter) steht auf Weiß; auch wo ihn eine 1 px breite Linie kreuzt, bleibt er lesbar.
+    const muted = wert(hell, '--text-muted')!;
+    expect(kontrast(wert(hell, '--raster-neben')!, muted)!).toBeGreaterThanOrEqual(4.5);
+    expect(kontrast(wert(hell, '--raster-haupt')!, muted)!).toBeGreaterThanOrEqual(4);
   });
 
   it('der dunkle Satz ist eine eigene Petrol-Welt, keine Inversion — die Primäraktion bleibt Petrol', () => {

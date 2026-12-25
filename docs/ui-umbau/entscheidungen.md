@@ -4586,7 +4586,7 @@ Mikro-Animationen sind weg“.
   Der Kreis ist keine Leiste — er steht bei laufendem Arbeitstag über ihr,
   denn einen Platz im Kopf hat er nicht mehr.
 
-## E103 · Ruhige Überschriften, helle Seitenleiste (25.12.2026)
+## E103 · Ruhige Überschriften, Raster in Petrol (25.12.2026)
 
 Der Auftraggeber zum ersten Zwischenstand von E102: „Diesen Überschriften-Stil
 finde ich alles andere als schön, modern, clean und premium. Generell kann die
@@ -4605,10 +4605,14 @@ das Raster muss bleiben.“ Es gilt:
 - **Zahlen in DM Sans mit gleich breiten Ziffern** statt in IBM Plex Mono: sie
   fluchten weiter untereinander, stehen aber nicht mehr als zweite Schrift in
   jeder Zeile. Mono bleibt für Zeichenfolgen (Prüfsumme, Code, Passwort, Link).
-- **Die Seitenleiste ist im hellen Satz hell** (`--navi` #F3F6F6), dieselbe
-  Fläche wie die Kopf- und Fußinsel am Handy; das Lot darin ist Petrol. Im
-  dunklen Satz bleibt sie, wie sie war.
-- **Dabei behoben:** der Tastaturfokus in Seitenleiste und Kopfzeile war weiß,
-  auf der hellen Kopfinsel also schon vorher kaum zu sehen.
+- **Die Seitenleiste bleibt Petrol** (`--navi` #0F3C47). Eine helle Leiste
+  stand kurz im Entwurf; der Auftraggeber: „Seitenmenü und Raster wieder in
+  Petrol.“
+- **Das Raster ist erkennbar Petrol** (`--raster-neben` #E9F2F4,
+  `--raster-haupt` #D1E3E8). Die Töne davor (#F3F6F6, #E6EDEE) las man als
+  graue Linien.
+- **Dabei behoben:** der Tastaturfokus in der Kopfzeile am Handy war weiß, auf
+  der hellen Kopfinsel also kaum zu sehen.
 
-Verworfen: warmer Papiergrund (#FAF9F5) und ein Grund ohne Raster.
+Verworfen: warmer Papiergrund (#FAF9F5), ein Grund ohne Raster, eine helle
+Seitenleiste.

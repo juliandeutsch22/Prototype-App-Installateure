@@ -774,9 +774,9 @@ describe('Überschriften ohne Zierat (E103)', () => {
     expect(stile).toMatch(/\.abschnitt h3[^{]*\{[^}]*font-size: var\(--titel-gruppe\);[^}]*color: var\(--text-muted\);/);
   });
 
-  it('der Tastaturfokus der hellen Seitenleiste ist nicht weiß', () => {
-    // Gegenprobe: der Ring war `#fff` — auf der hellen Leiste 1,1 : 1.
-    expect(stile).not.toMatch(/\.navi[^{]*:focus-visible[^{]*\{ outline-color: #fff/);
-    expect(stile).not.toMatch(/:where\([^)]*\.(?:navi|kopfzeile)[^)]*\)[^{]*:focus-visible \{ outline-color: #fff/);
+  it('der Tastaturfokus ist weiß in der dunklen Seitenleiste, nicht in der hellen Kopfinsel', () => {
+    // Gegenprobe: vor E103 stand auch `.kopfzeile` in der Regel — auf der hellen Insel 1,1 : 1.
+    expect(stile).toMatch(/:where\(\.navi, [^)]*\)[^{]*:focus-visible \{ outline-color: #fff/);
+    expect(stile).not.toMatch(/:where\([^)]*\.kopfzeile[^)]*\)[^{]*:focus-visible \{ outline-color: #fff/);
   });
 });

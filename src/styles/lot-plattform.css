@@ -12,6 +12,8 @@
   .plattform-marke { display: inline-flex; align-items: center; gap: 0.75rem; min-width: 0; }
   .plattform-markenzusatz { font-size: var(--groesse-klein); line-height: 1rem; color: var(--navi-text); }
   .navi-betrieb .plattform-markenzusatz { margin-top: 0.5rem; }
+  /* In der hellen Kopfinsel (V10) gedämpfte Tinte statt des Tons der dunklen Leiste. */
+  .kopfzeile .plattform-markenzusatz { color: var(--text-muted); }
 
   /* Verborgen statt ausgehängt: einmalige Ergebnisse und Formulare überleben die Bereichswahl. */
   .plattform-bereich[hidden], .plattform-teilseite[hidden] { display: none; }
