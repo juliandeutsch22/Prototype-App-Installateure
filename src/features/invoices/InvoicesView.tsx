@@ -897,8 +897,8 @@ export default function InvoicesView() {
     Paket 29 alle laufenden — und für jede davon ihr Kunde.
   */
   const baustellenNummern = useMemo(
-    () => [projectNumber, ...[...invoices, ...offeneRechnungen].flatMap((i) => (i.customerId || !i.projectNumber ? [] : [i.projectNumber]))],
-    [projectNumber, invoices, offeneRechnungen],
+    () => [projectNumber, ...[...invoices, ...offeneRechnungen, ...(detailFuer ? [detailFuer] : [])].flatMap((i) => (i.customerId || !i.projectNumber ? [] : [i.projectNumber]))],
+    [projectNumber, invoices, offeneRechnungen, detailFuer],
   );
   const { projects, fehler: baustellenFehler, dazu: baustelleDazu } = useBaustellenNachNummer(user?.companyId, baustellenNummern);
   useEffect(() => { if (baustellenFehler) setNebenFehler('Die Baustellen'); }, [baustellenFehler]);
@@ -911,11 +911,12 @@ export default function InvoicesView() {
   */
   const [kunden, setKunden] = useKundenFuer(
     user?.companyId,
-    [...projects.map((p) => p.customerId), ...invoices.map((i) => i.customerId), ...offeneRechnungen.map((i) => i.customerId)],
+    [...projects.map((p) => p.customerId), ...invoices.map((i) => i.customerId), ...offeneRechnungen.map((i) => i.customerId), detailFuer?.customerId],
     [
       ...projects.filter((p) => !p.customerId).map((p) => p.customerName),
       // Verknüpfte kommen über die Kennung; über den Namen nur, wer sonst keine hat.
-      ...[...invoices, ...offeneRechnungen].filter((i) => !i.customerId).map((i) => i.customerName),
+      // Die geöffnete dazu: über Suche, Zahlstand oder Link kann es eine ältere sein, die in keiner der Listen steht.
+      ...[...invoices, ...offeneRechnungen, ...(detailFuer ? [detailFuer] : [])].filter((i) => !i.customerId).map((i) => i.customerName),
     ],
     () => setNebenFehler('Die Kunden'),
   );
@@ -2980,7 +2981,7 @@ export default function InvoicesView() {
       };
       toast.success(`${TEXTE[stufe].titel} erzeugt`, einblick ? undefined : {
         label: 'Per Mail senden',
-        onClick: () => setMahnMail({ inv, m: erzeugt }),
+        onClick: () => void kundeFuerMail(inv).then((da) => { if (da) setMahnMail({ inv, m: erzeugt }); }),
       });
       setMahnFuer(null);
     } catch (err) {
@@ -3024,6 +3025,26 @@ export default function InvoicesView() {
   }, [user?.companyId, detailMahnKey]);
 
   /**
+   * Der Kunde muss da sein, bevor sich das Mailfenster öffnet: es belegt die
+   * Adresse nur einmal vor und sagt sonst „keine Adresse hinterlegt“, obwohl sie
+   * bloß noch kommt. Geht es nicht, steht der Grund da und nichts öffnet sich.
+   */
+  async function kundeFuerMail(inv: WithId<Invoice>): Promise<boolean> {
+    if (!user || kundeZu(inv.customerId, inv.customerName)) return true;
+    try {
+      const geholt = await kundenDazu(user.companyId, [inv.customerId], [inv.customerName]);
+      setKunden((alt) => ohneDoppelte([...alt, ...geholt]));
+      return true;
+    } catch (err) {
+      toast.error(grundAus(err, 'Der Kunde der Rechnung ließ sich nicht laden.'));
+      return false;
+    }
+  }
+  async function mailOeffnen(inv: WithId<Invoice>) {
+    if (await kundeFuerMail(inv)) setMailFuer(inv);
+  }
+
+  /**
    * Die jüngste Mahnung der Rechnung per Mail (F16, Nacharbeit) — frisch
    * gelesen: nur sie lässt die Datenbank hinaus, eine ältere Stufe nach einer
    * neueren nähme die Mahnung zurück.
@@ -3037,7 +3058,7 @@ export default function InvoicesView() {
         toast.error(`Zu ${inv.invoiceNumber} ist keine Mahnung gespeichert.`);
         return;
       }
-      setMahnMail({ inv, m: juengste });
+      if (await kundeFuerMail(inv)) setMahnMail({ inv, m: juengste });
     } catch (err) {
       toast.error(grundAus(err, 'Die Mahnungen der Rechnung ließen sich nicht laden.'));
     }
@@ -3862,7 +3883,7 @@ export default function InvoicesView() {
         und nicht im Supporteinblick (die Mail ist eine Erklärung des Betriebs).
       */
       ...(inv.paymentStatus !== 'Storniert' && !einblick
-        ? [{ label: 'Per Mail senden …', onSelect: ausDemFenster(() => setMailFuer(inv)) }]
+        ? [{ label: 'Per Mail senden …', onSelect: ausDemFenster(() => void mailOeffnen(inv)) }]
         : []),
       ...eRechnung,
       ...(inv.paymentStatus !== 'Storniert'

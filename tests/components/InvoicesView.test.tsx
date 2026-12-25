@@ -4410,6 +4410,51 @@ describe('Rechnungen suchen — über alle, nicht nur die geladenen', () => {
     expect(screen.queryByRole('button', { name: 'Familie Maier RE-2026-1010' })).not.toBeInTheDocument();
   });
 
+  /*
+    Paket 29, L2: geholt werden die Kunden der gezeigten Rechnungen; eine über
+    die Suche geöffnete gehörte nicht dazu. Gegenprobe (gesehen): am Stand davor
+    steht im Fenster „Beim Kunden ist keine Adresse hinterlegt“.
+  */
+  describe('eine ältere, bezahlte Rechnung per Mail', () => {
+    const alt = { ...rechnung('alt', 'RE-2025-1001', 'Familie Huber'), customerId: 'k-huber' };
+    const oeffnen = async () => {
+      rechnungen = [rechnung('neu', 'RE-2026-1010', 'Familie Maier')];
+      suchTreffer = [alt];
+      // Der Beleg kommt beim Öffnen einzeln, auch wenn die Rechnung in keiner geladenen Liste steht.
+      listInvoicesByIds.mockResolvedValueOnce([alt]);
+      zeige('/invoices?suche=RE-2025-1001');
+      await rechnungOeffnen('RE-2025-1001');
+      await userEvent.click(await waitFor(() => handlung({ name: 'Per Mail senden …' })));
+    };
+
+    it('das Fenster belegt die Adresse des Kunden vor', async () => {
+      kunden = [{ id: 'k-huber', name: 'Familie Huber', email: 'huber@example.at' }];
+      await oeffnen();
+      const fenster = within(await screen.findByRole('dialog', { name: /per Mail/ }));
+      expect(fenster.getByLabelText(/^An/)).toHaveValue('huber@example.at');
+      expect(fenster.queryByText(/keine Adresse hinterlegt/)).toBeNull();
+    });
+
+    it('gleich geblieben: hat der Kunde keine Adresse, steht das da', async () => {
+      kunden = [{ id: 'k-huber', name: 'Familie Huber' }];
+      await oeffnen();
+      expect(within(await screen.findByRole('dialog', { name: /per Mail/ })).getByText(/Beim Kunden ist keine Adresse hinterlegt/)).toBeInTheDocument();
+    });
+
+    it('lässt sich der Kunde nicht laden, öffnet sich kein Fenster mit falscher Auskunft', async () => {
+      const db = await import('@/lib/db/customers');
+      kunden = [];
+      vi.mocked(db.listCustomersByIds).mockRejectedValue(new Error('Kunde nicht erreichbar'));
+      try {
+        await oeffnen();
+        expect(await screen.findByText('Kunde nicht erreichbar')).toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: /per Mail/ })).toBeNull();
+      } finally {
+        vi.mocked(db.listCustomersByIds).mockImplementation(async (_c, ids) => kunden.filter((k) => ids.includes(k.id!)) as never);
+      }
+    });
+  });
+
   it('nimmt den Suchbegriff aus der Adresse — so verlinkt die Kundenakte', async () => {
     suchTreffer = [rechnung('alt', 'RE-2025-1001', 'Familie Huber')];
     zeige('/invoices?suche=RE-2025-1001');
