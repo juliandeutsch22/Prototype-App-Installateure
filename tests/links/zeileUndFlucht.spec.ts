@@ -41,6 +41,15 @@ for (const [breite, soll] of [[390, 16], [834, 24], [1440, 24]] as const) {
   });
 }
 
+test('das Zeichen vor einer zweizeiligen Anschrift bleibt so groß wie das vor der Telefonnummer (vorher 13 px)', async ({ page }) => {
+  await oeffnen(page, '/customers/k1', 1440);
+  const breiten = await page.locator('.akten-kontext .link-kontakt').evaluateAll((l) => l.map((a) => ({
+    zeichen: Math.round(a.querySelector('svg')!.getBoundingClientRect().width),
+  })));
+  expect(breiten.length).toBeGreaterThan(2);
+  expect(breiten.map((b) => b.zeichen)).toEqual(breiten.map(() => 16));
+});
+
 test('D2-A5: die Auswahl „Top“ der Liegenschaft steht über ihren Zeilen (vorher 8 px davor)', async ({ page }) => {
   await oeffnen(page, '/liegenschaften/l1', 1440, { rolle: G, extra: '&module=kunden.liegenschaften' });
   await reiter(page, 'Baustellen und Wartungen');

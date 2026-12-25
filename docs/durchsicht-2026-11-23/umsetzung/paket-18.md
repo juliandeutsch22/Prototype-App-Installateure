@@ -99,6 +99,9 @@ Adressen, Berechnungen und Nummernkreise sind unverändert.
   Listenende von Kunden und Wartungen ein Weg — erst das Geladene ganz, dann nachladen —, der Satz von
   `Nachladen` bleibt (D2-T7). **V-12**: das Fenster heißt „Wartung …“, der Kunde ist eine Angabe.
 
+**Dazu gesehen**: das Ortszeichen vor einer zweizeiligen Anschrift schrumpfte auf 13 px und ist jetzt so
+groß wie die anderen (`components/Kontakt.tsx`).
+
 **Fehlertexte, Punktregel, Wörter**: die Ansichten des Bereichs stehen nicht mehr in
 `fehlertextWaechter`, `punktWaechter`, `woerter`, `bausteinWaechter` (V-12) und `formatWaechter`.
 
