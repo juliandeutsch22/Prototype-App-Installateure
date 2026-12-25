@@ -70,6 +70,7 @@ import ZahlFeld from '@/components/ZahlFeld';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import { auftragsumfangZeigen } from './auftragsumfang';
+import VereinbarterUmfang, { umfangAusAngeboten, useLeistungsumfang } from './VereinbarterUmfang';
 import { abschlussReif, baustellenWeg } from './baustellenWeg';
 import { Weg } from '@/components/Lotwege';
 import { nochLeer } from '@/features/quotes/statusFrage';
@@ -330,6 +331,10 @@ export default function BaustellenakteView() {
     };
   }, [companyId, baustellenId, angeboteSichtbar]);
 
+  // Nur für Rollen ohne Angebote eine eigene Anfrage; die anderen haben die Positionen oben schon geladen.
+  const angeboteAn = useModul('angebote');
+  const vereinbart = useLeistungsumfang(baustellenId ? [baustellenId] : [], angeboteSichtbar || !angeboteAn);
+
   /*
     DER EINGANG, AUS DEM DIE BAUSTELLE ENTSTAND (M02b): „Aus Eingang EG-…“
     neben dem Angebot. Scheitert das Laden, fehlt nur der Verweis — wie beim
@@ -582,6 +587,8 @@ export default function BaustellenakteView() {
         {/* Die Herkunft wie in der Angebotsakte (E99): eine Angabe, kein loser Verweis unter der Maßlinie. */}
         {ausEingang && <AktenAngabe wort="Herkunft"><Link to={`/eingaenge/${ausEingang.id}`} className="link inline-flex min-h-touch items-center">Aus Eingang {ausEingang.nummer}</Link></AktenAngabe>}
       </AktenAngaben>
+      {/* A-10: die Positionen ohne Preise. Wer die Angebote liest, hat sie schon und bekommt den Verweis dazu. */}
+      <VereinbarterUmfang umfang={angeboteSichtbar ? umfangAusAngeboten(angenommene) : vereinbart.umfang} mitVerweis={angeboteSichtbar} />
       {(b.billingMode === 'Pauschal' || b.billingMode === 'Einheitspreis') &&
         <PauschalHinweis angebote={angenommene} sichtbar={angeboteSichtbar} art={b.billingMode} baustelleId={darfAendern ? b.id : undefined} />}
       {/*

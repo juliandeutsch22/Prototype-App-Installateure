@@ -600,6 +600,10 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['neuformular', /\/src\/(components\/NeuFormular\.tsx|lib\/formularEntwurf\.ts)$/],
   // Das Fenster zum Bearbeiten und der Abgleich mit dem gespeicherten Stand (Paket 22): die Akten brauchen beides.
   ['bearbeiten', /\/src\/(components\/(FormularFenster|StandRueckfrage)\.tsx|lib\/standabgleich\.ts)$/],
+  // Nach dem Anlegen in die Akte, und „Neu“ aus der Adresse: dieselben Listen brauchen beides (Paket 22).
+  ['anlegen', /\/src\/lib\/(akteVorbereiten|useNeuAusAdresse)\.ts$/],
+  // Verwerfen und die Frist im Papierkorb: Angebot, Angebotsliste, Papierkorb (Paket 22).
+  ['verwerfen', /\/src\/features\/(papierkorb\/papierkorbText|quotes\/verwerfen)\.ts$/],
 ];
 
 /**

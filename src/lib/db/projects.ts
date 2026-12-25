@@ -148,3 +148,9 @@ export function baustellenBudgetLage(abProzent: number): Promise<{ ueber: number
 export function baustellenBeobachten(companyId: string, beiAenderung: () => void): () => void {
   return pg.baustellenBeobachten(companyId, beiAenderung);
 }
+
+export type { Leistungsumfang, UmfangZeile } from './pg/projects';
+/** Was vereinbart ist, ohne Preise — höchstens 500 Baustellen je Anfrage (A-10). */
+export function listLeistungsumfang(projektIds: string[]): Promise<pg.Leistungsumfang[]> {
+  return pg.listLeistungsumfang(projektIds);
+}

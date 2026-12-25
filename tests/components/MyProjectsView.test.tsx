@@ -26,7 +26,11 @@ const listProjectsByNumbers = vi.fn(async (_c: string, n: string[]) =>
 vi.mock('@/lib/db/projects', () => ({
   listProjectsForEmployee: () => listProjectsForEmployee(),
   listProjectsByNumbers: (c: string, n: string[]) => listProjectsByNumbers(c, n),
+  listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
 }));
+/** A-10: der vereinbarte Umfang ohne Preise, eine Anfrage für alle Karten. */
+let umfang: unknown[] = [];
+const listLeistungsumfang = vi.fn(async (ids: string[]) => { void ids; return umfang; });
 vi.mock('@/lib/db/assignments', () => ({
   listUpcomingAssignments: vi.fn(async () => einsaetze),
 }));
@@ -94,6 +98,8 @@ beforeEach(() => {
   module.wert = undefined;
   plaene.wert = [];
   plaeneScheitern = false;
+  umfang = [];
+  listLeistungsumfang.mockClear();
   listProjectsForEmployee.mockClear();
 });
 
@@ -373,5 +379,53 @@ describe('Die Wege an der Baustelle', () => {
     zeichne();
     expect(await screen.findByText('Nächster Einsatz Mo 28.09.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Nächster Einsatz/ })).toBeNull();
+  });
+});
+
+/*
+  A-10 (Durchsicht 23.11.2026): was laut Angebot vereinbart ist. Gegenprobe:
+  ohne `VereinbarterUmfang` auf der Karte ist die erste Prüfung rot.
+*/
+describe('Vereinbarter Umfang (A-10)', () => {
+  const zeile = (label: string, menge: number, einheit: string) => ({ art: 'position', label, menge, einheit, arbeitszeit: false });
+  it('steht an der richtigen Baustelle, zugeklappt mit Zahl, Angebot vor Nachtrag — eine Anfrage für alle', async () => {
+    baustellen = [baustelle(), baustelle({ id: 'p2', projectNumber: '2026-002', customerName: 'Pension Alpenblick' })];
+    umfang = [
+      { projekt: 'p1', angebot: 'q1', nummer: 'AN-2026-0102', nachtrag: false, positionen: [{ art: 'titel', label: 'Bad', menge: 0, einheit: '', arbeitszeit: false }, zeile('Waschtisch', 2, 'Stk'), zeile('Rohr', 7.5, 'm')] },
+      { projekt: 'p1', angebot: 'q2', nummer: 'AN-2026-0110', nachtrag: true, positionen: [zeile('Duschwand', 1, 'Stk')] },
+    ];
+    zeichne();
+    const abschnitt = (await screen.findByText('Vereinbarter Umfang')).closest('details')!;
+    expect(abschnitt).not.toHaveAttribute('open');
+    expect(within(abschnitt).getByText('3 Positionen laut Angebot')).toBeInTheDocument();
+    expect(within(abschnitt).getAllByRole('listitem', { hidden: true }).map((z) => z.textContent)).toEqual([
+      'Bad', 'Waschtisch2\u00a0Stk', 'Rohr7,5\u00a0m', 'Duschwand1\u00a0Stk',
+    ]);
+    // Der Monteur öffnet das Angebot nicht — also kein Verweis darauf.
+    expect(within(abschnitt).queryByRole('link', { hidden: true })).toBeNull();
+    expect(abschnitt.closest('section')).toHaveTextContent('Familie Huber');
+    expect(listLeistungsumfang).toHaveBeenCalledTimes(1);
+    expect([...listLeistungsumfang.mock.calls[0][0]].sort()).toEqual(['p1', 'p2']);
+  });
+
+  it('gleich geblieben: ohne Angebot steht nichts da; mit abgeschaltetem Modul wird nicht gefragt', async () => {
+    baustellen = [baustelle()];
+    const { unmount } = zeichne();
+    expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
+    expect(screen.queryByText('Vereinbarter Umfang')).toBeNull();
+    unmount();
+    listLeistungsumfang.mockClear();
+    module.wert = { angebote: false };
+    zeichne();
+    expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
+    expect(listLeistungsumfang).not.toHaveBeenCalled();
+  });
+
+  it('kommt er nicht, sagt es die Seite — die Baustellen stehen trotzdem da', async () => {
+    baustellen = [baustelle()];
+    listLeistungsumfang.mockRejectedValueOnce(new Error('kein Netz'));
+    zeichne();
+    expect(await screen.findByText(/Der vereinbarte Umfang/)).toBeInTheDocument();
+    expect(screen.getByText('Familie Huber')).toBeInTheDocument();
   });
 });

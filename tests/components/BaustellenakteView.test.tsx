@@ -84,6 +84,7 @@ vi.mock('@/lib/db/projects', () => ({
   listProjectsByIds: () => listProjectsByIds(),
   // Das Rechnungsfenster schlägt Baustelle und Kunde nach (D3-C13).
   listProjectsByNumbers: async () => [],
+  listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
   updateProject: (...a: unknown[]) => updateProject(...(a as [])),
   baustelleUmnummern: (id: string, neu: string) => baustelleUmnummern(id, neu),
   // A11: der geführte Abschluss.
@@ -94,6 +95,8 @@ vi.mock('@/lib/db/projects', () => ({
   baustelleAbschliessen: async (id: string) => { abgeschlossenAkte(id); return {}; },
 }));
 const abgeschlossenAkte = vi.fn();
+/** A-10: der vereinbarte Umfang ohne Preise — nur für Rollen, die die Angebote nicht lesen. */
+const listLeistungsumfang = vi.fn(async (ids: string[]): Promise<unknown[]> => { void ids; return []; });
 vi.mock('@/lib/db/users', () => ({
   listUsers: async () => {
     if (belegschaftWarten) await belegschaftWarten;
@@ -916,6 +919,37 @@ describe('Das Angebot hinter der Baustelle', () => {
     expect(listQuotesForProject).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: /Angebot/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Angebote' })).toBeNull();
+  });
+
+  /*
+    A-10 (Durchsicht 23.11.2026). Gegenprobe: ohne `VereinbarterUmfang` in den
+    Einzelheiten sind beide Prüfungen rot.
+  */
+  it('zeigt den vereinbarten Umfang aus den angenommenen Angeboten mit Verweis — ohne zweite Anfrage (A-10)', async () => {
+    listLeistungsumfang.mockClear();
+    const position = { label: 'Waschtisch', qty: 2, unit: 'Stk', unitPrice: 312.55, netto: 625.1 };
+    angebote = [
+      { id: 'q7', quoteNumber: 'AN-2026-0007', status: 'Angenommen', quoteDate: '2026-09-01', totalNetto: 625.1, positions: [position, { ...position, art: 'text', label: 'wie besprochen' }] },
+      { id: 'q8', quoteNumber: 'AN-2026-0008', status: 'Entwurf', quoteDate: '2026-09-02', totalNetto: 1, positions: [{ ...position, label: 'Entwurfsposition' }] },
+    ] as unknown as typeof angebote;
+    zeige();
+    const abschnitt = (await screen.findByText('Vereinbarter Umfang')).closest('details')!;
+    expect(within(abschnitt).getAllByRole('listitem', { hidden: true }).map((z) => z.textContent)).toEqual(['Waschtisch2\u00a0Stk']);
+    expect(abschnitt).not.toHaveTextContent('312');
+    expect(within(abschnitt).getByRole('link', { name: 'AN-2026-0007', hidden: true })).toHaveAttribute('href', '/quotes/q7');
+    expect(listLeistungsumfang).not.toHaveBeenCalled();
+  });
+
+  it('ohne Zugang zu Angeboten kommt der Umfang ohne Preise aus der Datenbank, ohne Verweis (A-10)', async () => {
+    rolle = 'Verwaltung';
+    nutzer = NUTZER();
+    listLeistungsumfang.mockResolvedValueOnce([{ projekt: BAUSTELLE.id, angebot: 'q7', nummer: 'AN-2026-0007', nachtrag: false,
+      positionen: [{ art: 'position', label: 'Waschtisch', menge: 2, einheit: 'Stk', arbeitszeit: false }] }]);
+    zeige();
+    const abschnitt = (await screen.findByText('Vereinbarter Umfang')).closest('details')!;
+    expect(abschnitt).toHaveTextContent('Waschtisch');
+    expect(within(abschnitt).queryByRole('link', { hidden: true })).toBeNull();
+    expect(listLeistungsumfang).toHaveBeenCalledWith([BAUSTELLE.id]);
   });
 
   it('ohne Angebot sagt die Karte es — und erst, wenn geladen ist (E99)', async () => {

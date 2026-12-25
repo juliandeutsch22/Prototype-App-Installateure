@@ -396,6 +396,34 @@ export async function baustelleAbschliessen(id: string): Promise<AbschlussLage> 
   return lageLesen((data ?? {}) as Record<string, unknown>);
 }
 
+/** Eine Zeile des vereinbarten Umfangs (A-10) — ohne Preis, die Datenbank gibt keinen heraus. */
+export interface UmfangZeile {
+  art: 'position' | 'titel';
+  label: string;
+  menge: number;
+  einheit: string;
+  arbeitszeit: boolean;
+  materialId?: string | null;
+}
+
+/** Ein angenommenes Angebot der Baustelle, gelesen wie die Pläne: auch vom eingeteilten Monteur. */
+export interface Leistungsumfang {
+  projekt: string;
+  angebot: string;
+  nummer: string;
+  nachtrag: boolean;
+  positionen: UmfangZeile[];
+}
+
+/** Der vereinbarte Umfang mehrerer Baustellen in EINER Anfrage (`baustelle_leistungsumfang`). */
+export async function listLeistungsumfang(projektIds: string[]): Promise<Leistungsumfang[]> {
+  const { data, error } = await derClient().rpc('baustelle_leistungsumfang', { p_projekte: projektIds });
+  // Die App ist schon neu, die Datenbank noch nicht: dann gibt es ihn einfach noch nicht.
+  if (error?.code === 'PGRST202') return [];
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Leistungsumfang[];
+}
+
 /** Die Baustellenliste aus der Datenbank (`baustellen_liste`): je Statusgruppe Zahl und gezeigte Seite. */
 export interface BaustellenListe {
   /** `teil` nur bei „Aktiv“ und nur, wenn geteilt gefragt wurde und der Budgetstand sichtbar ist. */

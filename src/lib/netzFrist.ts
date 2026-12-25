@@ -99,6 +99,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'austritt_folgen',
   'auszug_teil',
   'baustelle_abschluss_lage',
+  // A-10 (Durchsicht 23.11.2026): der vereinbarte Umfang ohne Preise.
+  'baustelle_leistungsumfang',
   'baustelle_materialstand',
   'baustelle_ruecktrittsfrist',
   'baustelle_verwendung',

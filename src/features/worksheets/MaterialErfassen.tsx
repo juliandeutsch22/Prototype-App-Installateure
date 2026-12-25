@@ -18,7 +18,9 @@ import Angaben, { Nummer } from '@/components/Angaben';
 import { menge } from '@/lib/menge';
 import { tagKurz } from '@/lib/datum';
 import { wienerTag } from '@/features/orders/anforderungStand';
-import { abgeholtVorschlaege, abgeholtZeitraum, eingeladenVorschlaege, gleicheBaustelle } from './abgeholtVorschlaege';
+import { abgeholtVorschlaege, abgeholtZeitraum, eingeladenVorschlaege, gleicheBaustelle, vereinbartVorschlaege } from './abgeholtVorschlaege';
+import { useLeistungsumfang } from '@/features/projects/VereinbarterUmfang';
+import { WeitereAngaben } from '@/components/LotBausteine';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
 import type { EinsatzMaterial } from '@/types';
 
@@ -68,10 +70,12 @@ interface Props {
   uid?: string;
   /** Baustelle und Tag des Scheins; ohne Baustelle gibt es keine Vorschläge. */
   projectNumber?: string;
+  /** Für den vereinbarten Umfang (A-10); ohne Kennung gibt es ihn nicht. */
+  projektId?: string;
   datum?: string;
 }
 
-export default function MaterialErfassen({ companyId, materials, zeilen, onChange, onOffen, uid, projectNumber, datum }: Props) {
+export default function MaterialErfassen({ companyId, materials, zeilen, onChange, onOffen, uid, projectNumber, projektId, datum }: Props) {
   const [suche, setSuche] = useState('');
   const [freierName, setFreierName] = useState('');
 
@@ -154,6 +158,12 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
     return () => { weg = true; };
   }, [companyId, projectNumber, datum]);
   const eingeladen = useMemo(() => eingeladenVorschlaege(ruestliste, zeilen), [ruestliste, zeilen]);
+  // Kommt der Umfang nicht, fehlen nur die Vorschläge — wie bei der Rüstliste.
+  const { umfang } = useLeistungsumfang(projektId ? [projektId] : []);
+  const vereinbart = useMemo(
+    () => vereinbartVorschlaege(umfang, [...zeilen, ...vorschlaege, ...eingeladen]),
+    [umfang, zeilen, vorschlaege, eingeladen],
+  );
   const einheitVon = (materialId: string | null) =>
     materialId ? materials.find((m) => m.id === materialId)?.unit ?? einheiten.get(materialId) : undefined;
 
@@ -276,6 +286,28 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
             })}
           </List>
         </div>
+      )}
+      {/* Zugeklappt: ein Angebot hat leicht vierzig Zeilen, und verbaut wird an einem Tag ein Teil davon. */}
+      {vereinbart.length > 0 && (
+        <WeitereAngaben titel="Laut Angebot vereinbart" zusatz={vereinbart.length === 1 ? '1 Position' : `${vereinbart.length} Positionen`}>
+          <List>
+            {vereinbart.map((v) => (
+              <ListRow
+                key={v.materialId ?? `frei:${v.name}`}
+                title={v.name}
+                subtitle={<Angaben teile={[<Nummer>{menge(v.menge, v.einheit)}</Nummer>, `Angebot ${v.nummer}`]} />}
+              >
+                <IconButton
+                  rund
+                  label={`${v.name} aus dem Angebot auf den Schein`}
+                  onClick={() => hinzufuegen(v.name, v.einheit, v.materialId ?? undefined, v.menge)}
+                >
+                  <Icon name="in-liste" size={20} />
+                </IconButton>
+              </ListRow>
+            ))}
+          </List>
+        </WeitereAngaben>
       )}
       {abgeholtFehlt && (
         <p className="text-meta text-ink-muted">

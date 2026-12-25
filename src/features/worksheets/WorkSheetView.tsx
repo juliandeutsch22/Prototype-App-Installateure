@@ -24,6 +24,7 @@ import IconButton from '@/components/IconButton';
 import Icon from '@/components/Icon';
 import { knopfKlassen } from '@/components/knopf';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import { useModul } from '@/lib/useModule';
 import { useBaustelleVorbelegung } from '@/features/projects/useBaustelleVorbelegung';
 import { baustelleVorbelegen, VORBELEG_TEXT, zuletztLesen, zuletztMerken, type VorbelegGrund } from '@/lib/baustelleVorbelegen';
 import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
@@ -196,6 +197,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
   const ersetztId = entwurfId ? null : suchparameter.get('ersetzt') ?? neuBegonnen?.ersetzt ?? null;
 
   const [projekt, setProjekt] = useState<WithId<Project> | undefined>();
+  const angeboteAn = useModul('angebote');
   const [projectNumber, setProjectNumber] = useState(neuBegonnen?.projectNumber ?? projektAusUrl);
   const [datum, setDatum] = useState(neuBegonnen?.datum ?? datumAusUrl);
   const [zeiten, setZeiten] = useState<WorkSheetZeit[]>(neuBegonnen?.zeiten ?? []);
@@ -1974,6 +1976,7 @@ function ScheinFormular({ onNeuBeginnen }: { onNeuBeginnen: () => void }) {
                   onOffen={setOffenesMaterial}
                   uid={user?.uid}
                   projectNumber={projectNumber}
+                  projektId={angeboteAn ? projekt?.id : undefined}
                   datum={datum}
                 />
               </Card>
