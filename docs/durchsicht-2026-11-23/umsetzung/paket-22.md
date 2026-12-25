@@ -69,7 +69,7 @@ Angebote unverändert.
 
 ## Leistungsbudget
 
-Vor dem ersten Bild 289,3 KB (Grenze 290), 257 Bausteine (260), `DashboardView` 130,7 KB in 65 Dateien (135 / 70).
+Vor dem ersten Bild 288,7 KB (Grenze 290), 258 Bausteine (260), `DashboardView` 131,7 KB in 66 Dateien (135 / 70).
 Nicht angehoben. Die Zählung für die Startseite liegt bei den Annahme-Links, weil die Startseite diese Datei schon lädt.
 
 ## Benannte Grenzen
