@@ -94,3 +94,13 @@ Zusammen mit Paket 24 waren es wieder 263 Bausteine. Vier Belegregeln (`belegreg
 (`neuformular`) sind deshalb je eine Datei: 258 Bausteine, die schwersten Ansichten bleiben gleich groß
 (Startseite 130,0, Rechnungen 126,3, Baustellenakte 112,5 KB). Eine dritte Gruppe für die Planung hätte der
 Baustellenakte 5 KB aufgeladen und ist deshalb nicht dabei.
+
+## Ganzer Weg im Browser
+
+`tests/durchklick/monatNachtrag.spec.ts` geht den abgeschlossenen Monat von Anfang bis Ende: abschließen mit der Liste
+des Offenen, vergessenen Tag in der gewohnten Maske beantragen, vom Büro buchen (der Monat bleibt zu), ausbezahlte
+Stunden eintragen. In Chromium, am Handy, an beiden Tablets und in Safari.
+
+Beim Prüfen gefunden und behoben: der Zusatz „ausbezahlt … am …“ beim eigenen Saldo konnte nach der Zahl eintreffen;
+am Handy brach die Zeile dann um und schob die Liste. Beides erscheint jetzt zugleich, ohne Auszahlungen (Fehler, kein
+Netz) der Saldo allein (`TimeView.test.tsx`; ohne das Warten rot).
