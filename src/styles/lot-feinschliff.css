@@ -1,29 +1,28 @@
 /*
-  BEWEGUNG V10 (13.11.2026, style.md „Motion und Feedback“): wenige Stufen.
-  Drücken 100 ms, Zustand/Tabs/Navigation 160 ms, Speichern und Ablegen
-  180 ms, Seitenfenster und Sheets 220 ms, Meldung 240 ms. Keine
-  Layoutanimation, kein Bounce; bei reduzierter Bewegung nur Opazität
-  (höchstens 80 ms) oder sofort.
+  BEWEGUNG V10 (13.11.2026, style.md „Motion und Feedback“): wenige Stufen,
+  dieselben wie in `lib/bewegung.ts` (dort steht, warum sie seit 25.12.2026
+  länger sind und die Kurve weicher anfährt). Drücken 100 ms, Zustand/Tabs/
+  Navigation 240 ms, Speichern und Ablegen 260 ms, Seitenfenster und Sheets
+  340 ms, Meldung 300 ms, Hinaus 200 ms. Keine Layoutanimation, kein Bounce;
+  bei reduzierter Bewegung nur Opazität (höchstens 80 ms) oder sofort.
 */
 :root {
   --motion-press: 100ms;
-  --motion-state: 160ms;
-  --motion-bestaetigt: 180ms;
-  --motion-overlay: 220ms;
-  --motion-meldung: 240ms;
-  --motion-exit: 140ms;
-  --motion-route: 160ms;
+  --motion-state: 240ms;
+  --motion-bestaetigt: 260ms;
+  --motion-overlay: 340ms;
+  --motion-meldung: 300ms;
+  --motion-exit: 200ms;
+  --motion-route: 240ms;
   /* B9, seit E95: die schwebende Hauptaktion zieht sich in einem Zug zusammen — etwas länger als ein Zustand, damit der Weg zu sehen ist. */
   --motion-einziehen: 280ms;
   --motion-reduziert: 80ms;
-  --ease-response: cubic-bezier(.22, 1, .36, 1);
+  --ease-response: cubic-bezier(.26, .3, .16, 1);
 }
 @layer components {
   .lot-knopf {
-    transition: background-color var(--motion-press) var(--ease-response), border-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response), opacity var(--motion-press) var(--ease-response), transform var(--motion-press) var(--ease-response);
+    transition: background-color var(--motion-press) var(--ease-response), border-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response), opacity var(--motion-press) var(--ease-response), scale var(--motion-state) var(--ease-response);
   }
-  .lot-knopf:active:not(:disabled):not([aria-disabled=true]) { transform: translateY(1px); }
-  .lot-knopf:disabled { transform: none; }
   /* Eine Prozent-Mindestbreite kollabiert in den automatischen Grid-Spalten
      am Desktop. Feste Wunschbreite + maximale verfügbare Breite bleibt stabil
      und passt beim Gerätewechsel weiterhin in die schmale Spalte. */
@@ -33,9 +32,16 @@
   .lot-overlay[data-phase=schliesst] > [data-lot-inhalt] { animation: lot-ausblenden var(--motion-exit) var(--ease-response) both; }
   .lot-overlay[data-phase=schliesst] { cursor: default; }
   .lot-menue { animation: lot-einblenden var(--motion-state) var(--ease-response) both; }
+  /* Ein Menü wächst aus der Ecke seines Knopfs, eine Meldung kommt vom Rand, an dem sie steht: man sieht, woher. */
+  .lot-menue[role=menu] { transform-origin: 100% var(--menue-ab, 0%); animation: menue-herein var(--motion-state) var(--ease-response) both; }
+  @media (min-width: 760px) { .meldungen { --meldung-ab: 0.75rem; } }
+  .meldung, .meldung-fehler { animation: meldung-herein var(--motion-meldung) var(--ease-response) both; }
+  /* Der Schleier dunkelt ab, statt in einem Bild dunkel zu sein; Suche und Vorschau kommen auf jeder Breite. */
+  .schleier, .schleier-dialog { animation: schleier-herein var(--motion-state) var(--ease-response) backwards; }
+  .suchfenster { animation: such-ein var(--motion-state) var(--ease-response); }
   .weiteres[open] > .weiteres-inhalt { animation: lot-einblenden var(--motion-state) var(--ease-response) both; }
   :where(.segment > button, [role=tab], .reiterleiste a) {
-    transition: color var(--motion-state) var(--ease-response), background-color var(--motion-state) var(--ease-response), border-color var(--motion-state) var(--ease-response);
+    transition: color var(--motion-state) var(--ease-response), background-color var(--motion-state) var(--ease-response), border-color var(--motion-state) var(--ease-response), opacity var(--motion-state) var(--ease-response);
   }
   .lot-speicherstand { min-height: 1.5rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
   .lot-speicherplatz { min-height: 3rem; min-width: 5rem; }
@@ -164,7 +170,7 @@
     Telefon sagt allein das Drücken, dass der Finger getroffen hat. Dieselbe
     leise Fläche wie beim Darüberfahren, nicht die der Auswahl (E92: „Zeigen
     ist nicht Wählen“). Was ausgewählt ist, behält beim Drücken seine Fläche.
-    Knöpfe (`.lot-knopf`) geben oben um 1 px nach.
+    Alles andere Antippbare gibt nach (`lot-druckpunkt.css`).
   */
   :is(.zeile-ganz, .mehr-laden, .start-weiter, .mehr-punkt, .kurz-kopf, .akten-belegzeile, .ue-zeile, .ue-zeile-einfach, .ue-vergleich-zeile, .mw-zeile, .postfach-zeile, .neu-zeile, .wahl-zeile, .zaehl-zeile, .arbeitszeile-schritt, .sammel-text):active:where(:not([aria-current='true'], [aria-pressed='true'], [data-aktiv], [data-gezaehlt], .ue-summe, :disabled)),
   a.akten-baustellenzeile:active { background: var(--hover-flaeche); }
@@ -176,6 +182,9 @@
 @keyframes lot-haken { from { background-size: 0 0; } }
 @keyframes lot-einblenden { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lot-ausblenden { from { opacity: 1; } to { opacity: 0; } }
+@keyframes menue-herein { from { opacity: 0; transform: scale(0.92); } }
+@keyframes meldung-herein { from { opacity: 0; transform: translateY(var(--meldung-ab, -0.75rem)); } }
+@keyframes schleier-herein { from { background-color: transparent; } }
 /* Kontrast auf dunklen Trägern bleibt unabhängig von der Hausfarbe. */
 :root :focus-visible { outline-color: var(--accent-deep); }
 /* Nur auf dunklem Grund weiß: die Kopfinsel am Handy ist hell, dort war der weiße Ring kaum zu sehen (E103). */
@@ -207,7 +216,6 @@
     transition: none !important;
   }
   .lot-overlay > [data-lot-inhalt], .lot-menue, .weiteres[open] > .weiteres-inhalt { animation: none !important; }
-  .lot-knopf:active { transform: none !important; }
   :is(.zeile-ganz, .arbeitszeile-inhalt, .mehr-laden, .start-weiter, .mehr-punkt, .checkbox) { animation: none !important; transition: none !important; }
   :is(.weiteres-kopf, .weiteres-knopf)::after { transition: none !important; }
 }

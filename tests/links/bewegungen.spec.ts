@@ -59,7 +59,14 @@ async function aufzeichnen(page: Page, sel: string, eigenschaft: 'transform' | '
         (B1 „reduzierte Bewegung“: 0 Bilder). Gemessen wird weiter ab dem
         ersten Bild mit Element; das Fenster schützt nur vor dem Hängen.
       */
-      if (t0 < 0 ? performance.now() - start < 15_000 : performance.now() - t0 < (ms as number) && el) requestAnimationFrame(bild);
+      /*
+        BIS DIE BEWEGUNG STEHT, mindestens `ms` (25.12.2026): ein Blatt fährt
+        jetzt 340 ms, und das ab dem ersten gezeichneten Bild. Unter Last ist
+        das nach 420 ms noch nicht zu Ende, und das letzte Bild der Spur wäre
+        nicht das Endbild. Bliebe sie hängen, steht sie nach 5 s noch daneben.
+      */
+      const laeuft = !!el && el.getAnimations().some((a) => a.playState !== 'finished') && performance.now() - t0 < 5000;
+      if (t0 < 0 ? performance.now() - start < 15_000 : (laeuft || performance.now() - t0 < (ms as number)) && el) requestAnimationFrame(bild);
       else w.spurFertig = true;
     };
     const start = performance.now();
@@ -1407,5 +1414,426 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
     await zaehlen(page);
     await ziehen(page, 200);
     expect(await page.evaluate(() => (window as unknown as { aktualisiert: number }).aktualisiert)).toBe(0);
+  });
+});
+
+/*
+  „DIE SCHÖNEN KLEINEN SMOOTHEN MIKRO-ANIMATIONEN SIND WEG, ES WIRKT ALLES SEHR
+  ABGEHAKT“ (Rückmeldung am iPhone, 25.12.2026). Je Bewegung, die damals
+  fehlte, unsichtbar lief oder sprang, eine Prüfung — in beiden Maschinen,
+  mit echtem Tipp. Gemessen wird an der angelegten Bewegung selbst (wohin,
+  wie lange, steht sie am Anfang still), nicht an gemalten Bildern: die hängen
+  am Rechner. Die Gegenprobe steht jeweils dabei.
+*/
+type Fahrt = { wer: string; art: string; dauer: number; anfang: number; von: string; bis: string; traegtLeiste: boolean; folgt: boolean };
+
+/** Ab jetzt jede Bewegung festhalten, die `Element.animate` anlegt — im selben Augenblick, unabhängig von Bildern. */
+async function mitschreiben(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { fahrten: Fahrt[]; mitschrift?: boolean };
+    type Fahrt = { wer: string; art: string; dauer: number; anfang: number; von: string; bis: string; traegtLeiste: boolean; folgt: boolean };
+    w.fahrten = [];
+    if (w.mitschrift) return;
+    w.mitschrift = true;
+    const echt = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, bilder, optionen) {
+      const a = echt.call(this, bilder, optionen);
+      const kf = (a.effect as KeyframeEffect).getKeyframes();
+      const art = ['transform', 'opacity', 'color'].filter((e) => e in kf[0]);
+      // Nach dem laufenden Schritt der App: erst dann steht fest, ob die Bewegung an ihrem Anfang wartet.
+      queueMicrotask(() => {
+        const leiste = document.querySelector('main .bereichs-reiter, main .segment, main [role="tablist"], main .tagwahl');
+        w.fahrten.push({
+          wer: `${this.tagName.toLowerCase()}.${this.getAttribute('class') ?? ''}`, art: art.join('+'),
+          dauer: Number(a.effect!.getTiming().duration), anfang: Number(a.currentTime ?? -1) + (a.playState === 'paused' ? 0 : 1000),
+          von: art.map((e) => String(kf[0][e])).join(' '), bis: art.map((e) => String(kf[kf.length - 1][e])).join(' '),
+          traegtLeiste: !!leiste && this.contains(leiste) && !leiste.contains(this),
+          folgt: !!leiste && !!(leiste.compareDocumentPosition(this) & Node.DOCUMENT_POSITION_FOLLOWING) && !leiste.contains(this),
+        });
+      });
+      return a;
+    };
+  });
+}
+const fahrten = (page: Page) => page.evaluate(() => (window as unknown as { fahrten: Fahrt[] }).fahrten);
+/** Was eine Fläche oder ein Strich fährt. */
+const STRICH = /gleiter|^span\.$/;
+
+test.describe('Auswahl gleitet, ihr Inhalt kommt weich (25.12.2026)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const oeffnen = async (page: Page, wo: string, bewegung: 'no-preference' | 'reduce' = 'no-preference') => {
+    await page.emulateMedia({ reducedMotion: bewegung });
+    await page.goto(pfad(wo));
+    await beobachterBereit(page);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('main .lade-liste')).toHaveCount(0);
+  };
+
+  /*
+    GEGENPROBE: mit dem Stand davor (d5b862e) rot — es fährt nur die Fläche,
+    kein Inhalt blendet ein, und beide Wörter wechseln ihre Farbe hart
+    (`transition: none` an `[data-unterlinie-weg]`).
+  */
+  for (const [wo, wort] of [['/invoices', 'Alle'], ['/worksheets', 'Alle'], ['/vacations', 'Betriebsurlaub'], ['/accounting', 'Woche']] as const) {
+    test(`Segment auf ${wo}: Fläche gleitet, das Wort färbt sich weich, der Inhalt blendet ein`, async ({ page }) => {
+      await oeffnen(page, wo);
+      const ziel = page.locator('main .segment > button').filter({ hasText: wort }).first();
+      await expect(ziel).toBeVisible();
+      await mitschreiben(page);
+      const farbe = page.evaluate((wort) => new Promise<string>((fertig) => {
+        const k = [...document.querySelectorAll<HTMLElement>('main .segment > button')].find((b) => b.textContent!.includes(wort))!;
+        new MutationObserver((_, b) => { if (k.classList.contains('segment-an')) { b.disconnect(); setTimeout(() => fertig(getComputedStyle(k).transitionProperty)); } })
+          .observe(k, { attributes: true });
+      }), wort);
+      await ziel.tap();
+      await expect(ziel).toHaveClass(/segment-an/);
+      expect(await farbe).toContain('color');
+      await expect.poll(async () => (await fahrten(page)).some((f) => f.art === 'opacity' && f.folgt)).toBe(true);
+      const f = await fahrten(page);
+      const flaeche = f.filter((x) => x.wer.includes('segment-gleiter'));
+      expect(flaeche).toHaveLength(1);
+      expect(flaeche[0].von).toMatch(/translateX\(-?\d{2,}/);
+      expect(flaeche[0].bis).toBe('none');
+      // Die Auswahl selbst bleibt stehen und voll sichtbar: nichts blendet, was sie trägt.
+      expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+      await expect(page.locator('main .segment-gleiter')).toHaveCount(0);
+      await expect(page.locator('main [data-unterlinie-weg]')).toHaveCount(0);
+    });
+  }
+
+  /*
+    ERST ZU SEHEN, DANN IN FAHRT. Safari zählt ab dem Anlegen: der Aufbau
+    des ersten Bilds (hier 300 ms) fraß die ganze Bewegung. Gegenprobe:
+    ohne `abErstemBild` steht die Fläche in WebKit im ersten Bild schon am
+    Ziel (Fortschritt 1), und die Bewegung wartet in keiner Maschine.
+  */
+  test('eine Bewegung beginnt mit dem ersten gezeichneten Bild, auch wenn dessen Aufbau lange dauert', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const ersterStand = page.evaluate(() => new Promise<{ wartet: boolean; fortschritt: number }>((fertig) => {
+      new MutationObserver((_, b) => {
+        const fahrt = document.querySelector('main .segment-gleiter')?.getAnimations()[0];
+        if (!fahrt) return;
+        b.disconnect();
+        const wartet = fahrt.playState === 'paused';
+        requestAnimationFrame(() => fertig({ wartet, fortschritt: Number(fahrt.effect!.getComputedTiming().progress) }));
+        const ende = performance.now() + 300;
+        while (performance.now() < ende); // der Aufbau einer großen Liste
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    }));
+    await page.locator('main .segment > button').filter({ hasText: 'Alle' }).first().tap();
+    expect(await ersterStand).toEqual({ wartet: true, fortschritt: 0 });
+    // Und sie wartet nicht für immer.
+    await expect(page.locator('main .segment-gleiter')).toHaveCount(0);
+  });
+
+  /* Gegenprobe: mit dem Stand davor beginnt die zweite Fahrt am zweiten Feld (≈ 110 px neben der Fläche), und zwei Flächen fahren zugleich. */
+  test('mitten in der Fahrt neu getippt fährt die Fläche von dort weiter, wo sie steht', async ({ page }) => {
+    await oeffnen(page, '/admin-projects');
+    const felder = page.locator('main .segment > button');
+    await expect(felder.nth(2)).toBeVisible();
+    // Die erste Fahrt auf halbem Weg anhalten, damit „mitten drin“ nicht vom Rechner abhängt.
+    await page.evaluate(() => {
+      new MutationObserver((_, b) => {
+        const fahrt = document.querySelector('main .segment-gleiter')?.getAnimations()[0];
+        if (!fahrt) return;
+        b.disconnect();
+        fahrt.play = () => undefined;
+        fahrt.pause();
+        fahrt.currentTime = Number(fahrt.effect!.getTiming().duration) * 0.3;
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    });
+    await felder.nth(2).tap();
+    const gleiter = page.locator('main .segment-gleiter');
+    await expect(gleiter).toHaveCount(1);
+    const mitte = (await gleiter.boundingBox())!;
+    const neu = page.evaluate(() => new Promise<{ links: number; anzahl: number }>((fertig) => {
+      const alt = document.querySelector('main .segment-gleiter');
+      new MutationObserver((_, b) => {
+        const g = [...document.querySelectorAll('main .segment-gleiter')].find((x) => x !== alt);
+        const fahrt = g?.getAnimations()[0];
+        if (!g || !fahrt) return;
+        b.disconnect();
+        fahrt.pause();
+        fahrt.currentTime = 0;
+        fertig({ links: g.getBoundingClientRect().left, anzahl: document.querySelectorAll('main .segment-gleiter').length });
+        fahrt.play();
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    }));
+    await felder.nth(1).tap();
+    const start = await neu;
+    expect(start.anzahl).toBe(1);
+    expect(Math.abs(start.links - mitte.x)).toBeLessThan(4);
+    await expect(gleiter).toHaveCount(0);
+    await expect(felder.nth(1)).toHaveClass(/segment-an/);
+  });
+
+  /* Die Leiste entsteht hier mit der Seite neu („Woche“ → „Tag“ wechselt die Adresse). Gegenprobe: davor blendete die ganze Seite samt Segment ein. */
+  test('wechselt die Auswahl die Adresse, bleibt sie stehen und gleitet trotzdem', async ({ page }) => {
+    await oeffnen(page, '/assignments/woche');
+    const tag = page.locator('main .segment > button').filter({ hasText: /^Tag$/ }).first();
+    await expect(tag).toBeVisible();
+    await mitschreiben(page);
+    await tag.tap();
+    await expect(tag).toHaveClass(/segment-an/);
+    await expect.poll(async () => (await fahrten(page)).some((f) => f.wer.includes('segment-gleiter'))).toBe(true);
+    const f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+    expect(f.filter((x) => x.art === 'color').length).toBe(2);
+  });
+
+  /* Gegenprobe: davor sprang die Fläche des Tages in einem Bild. */
+  test('der Tag im Wochenplan: die Fläche gleitet zum neuen Tag', async ({ page }) => {
+    await oeffnen(page, '/assignments/woche');
+    const tage = page.locator('main .tagwahl > button');
+    await expect(tage.first()).toBeVisible();
+    const ziel = page.locator('main .tagwahl > button:not([aria-pressed="true"])').first();
+    await mitschreiben(page);
+    await ziel.tap();
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.wer.includes('tagwahl-gleiter') && f.art === 'transform').length).toBe(1);
+    await expect(page.locator('main .tagwahl-gleiter')).toHaveCount(0);
+  });
+
+  /*
+    REITER EINES BEREICHS (V11: jeder ist eine eigene Seite). Gegenprobe: mit
+    dem Stand davor blendet `.inhalt` samt Kopf und Leiste ein — der Strich
+    fuhr unsichtbar.
+  */
+  test('Reiter eines Bereichs: Leiste und Ortszeile bleiben stehen, der Strich ist zu sehen, der Rest blendet ein — hin und zurück', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const reiter = page.locator('.bereichs-reiter a');
+    await mitschreiben(page);
+    await reiter.nth(1).tap();
+    await expect(reiter.nth(1)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(async () => (await fahrten(page)).some((f) => STRICH.test(f.wer) && f.art === 'transform')).toBe(true);
+    let f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste || /seitenkopf-ort/.test(x.wer))).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+    await expect(page.locator('[data-unterlinie]')).toHaveCount(0);
+    await mitschreiben(page);
+    // Die Vorschau führt die Adresse im Speicher (kein „Zurück“ des Browsers); den Weg ohne Tipp prüft `seitenwechsel.test.ts`.
+    await reiter.nth(0).tap();
+    await expect(reiter.nth(0)).toHaveAttribute('aria-current', 'page');
+    f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+  });
+
+  /* Gegenprobe: davor kam der Bereich ohne jede Bewegung (`hidden` fällt weg, nichts wird eingesetzt). */
+  test('Reiter einer Akte: der Bereich blendet ein', async ({ page }) => {
+    await oeffnen(page, '/customers/k1');
+    await mitschreiben(page);
+    await page.getByRole('tab').nth(1).tap();
+    await expect(page.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.wer.includes('akten-bereich') && f.art === 'opacity').length).toBe(1);
+  });
+
+  /* Gegenprobe: davor stand der Inhalt einer aufgeklappten Karte hart da (ihr Körper ist immer im Bild, `aufklappen.ts` sah nichts Neues). */
+  test('eine Karte, die aufklappt, blendet ihren Inhalt ein', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const knopf = page.locator('.karte-klappe-knopf').first();
+    await expect(knopf).toBeVisible();
+    if (await knopf.getAttribute('aria-expanded') === 'true') await knopf.click();
+    await expect(knopf).toHaveAttribute('aria-expanded', 'false');
+    await page.waitForTimeout(400);
+    await mitschreiben(page);
+    await knopf.click();
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.art === 'transform+opacity').length).toBeGreaterThan(0);
+  });
+
+  /* Gegenprobe: davor sprang ein Inhalt nach 160 ms hart auf die leere Fläche. Die Uhr wird gestellt statt gewartet: unter Last wären es 250 ms. */
+  test('kommt der Inhalt, bevor der Platzhalter zu sehen war, aber nach dem Seitenwechsel, blendet nur er ein', async ({ page }) => {
+    await zeitenOeffnen(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await mitschreiben(page);
+    const geist = await page.evaluate(async () => {
+      const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
+      const eltern = ul.parentElement!;
+      const platz = document.createElement('div');
+      platz.className = 'lade-liste';
+      platz.innerHTML = '<div class="skeleton h-4"></div>';
+      const uhr = performance.now.bind(performance);
+      const start = uhr();
+      performance.now = () => start;
+      eltern.replaceChild(platz, ul);
+      await new Promise((f) => queueMicrotask(() => f(0)));
+      performance.now = () => start + 160;
+      eltern.replaceChild(ul, platz);
+      await new Promise((f) => queueMicrotask(() => f(0)));
+      performance.now = uhr;
+      return !!document.querySelector('.platzhalter-geist');
+    });
+    expect(geist).toBe(false);
+    expect((await fahrten(page)).filter((f) => f.wer.startsWith('ul.') && f.art === 'opacity').length).toBe(1);
+  });
+
+  /* Gegenprobe: davor war alles im nächsten Bild weg, kein Abbild. */
+  test('Menü, Suche und Meldung gehen weich — als stummes Abbild, der Fokus ist sofort zurück', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    await page.evaluate(() => {
+      const w = window as unknown as { gingen: string[] };
+      w.gingen = [];
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) {
+        if (!(n instanceof HTMLElement) || !n.matches('.lot-menue[data-geist], .schleier[data-geist]')) continue;
+        w.gingen.push(`${n.classList[0]} stumm=${n.inert && n.getAttribute('aria-hidden') === 'true'} rollen=${n.matches('[role]') || !!n.querySelector('[role], [id], [aria-modal]')}`);
+      } }).observe(document.body, { childList: true, subtree: true });
+    });
+    const mehr = page.locator('main button[aria-haspopup="menu"]').first();
+    await mehr.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(mehr).toBeFocused();
+    await page.locator('.kopfzeile-suche').click();
+    await expect(page.getByRole('dialog', { name: 'Suchen oder springen' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Suchen oder springen' })).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { gingen: string[] }).gingen)).toEqual([
+      'lot-menue stumm=true rollen=false', 'schleier stumm=true rollen=false',
+    ]);
+    await page.goto(pfad('/', 'Mitarbeiter') + '&module=zeiterfassung.timer');
+    await beobachterBereit(page);
+    const vorher = await page.evaluate(() => {
+      const w = window as unknown as { gingen: string[] };
+      w.gingen = [];
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) if (e.target === document.body && n instanceof HTMLElement && n.matches('.meldung[data-geist]')) w.gingen.push(n.className); })
+        .observe(document.body, { childList: true, subtree: true });
+      return w.gingen.length;
+    });
+    expect(vorher).toBe(0);
+    await page.getByRole('button', { name: 'Arbeitstag starten' }).click();
+    await expect(page.locator('.meldungen .meldung')).toHaveCount(1);
+    await expect(page.locator('.meldungen .meldung')).toHaveCount(0, { timeout: 12_000 });
+    expect(await page.evaluate(() => (window as unknown as { gingen: string[] }).gingen.length)).toBe(1);
+    await expect(page.locator('[data-geist]')).toHaveCount(0);
+  });
+
+  /*
+    DER TAKTGEBER MISST MIT (`takt.ts`): er liest die Oberkante jedes Blatts
+    samt laufender Verschiebung. Ein Blatt, das in einem Aufklapper steckt,
+    blendet deshalb nur; und nirgends ändert eine Bewegung einen Abstand, den
+    er schon gesetzt hat. Gegenprobe: ohne die Regel in `bewegen` bekommt das
+    Blatt 8 px falschen Abstand und behält ihn.
+  */
+  test('ein Blatt in einem Aufklapper wird nicht verschoben und liegt danach auf der Rasterlinie', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    await page.evaluate(() => {
+      const d = document.createElement('details');
+      d.id = 'probe';
+      d.innerHTML = '<summary>Mehr</summary><div id="probe-inhalt"><section class="karte" id="probe-blatt">Ein Blatt</section></div>';
+      document.querySelector('.inhalt')!.append(d);
+      document.querySelector<HTMLElement>('.inhalt')!.style.setProperty('padding-bottom', '20rem');
+    });
+    await mitschreiben(page);
+    // Ein Blatt, das während der Bewegung kommt: der Taktgeber misst mitten im Weg.
+    await page.evaluate(() => new MutationObserver((_, b) => { b.disconnect(); requestAnimationFrame(() => document.querySelector('.inhalt')!.append(document.createElement('div'))); })
+      .observe(document.querySelector('#probe')!, { attributes: true }));
+    await page.locator('#probe > summary').click();
+    await expect.poll(async () => (await fahrten(page)).length).toBeGreaterThan(0);
+    expect((await fahrten(page)).filter((f) => f.wer.startsWith('div.') && f.art !== 'opacity')).toEqual([]);
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running'));
+    const rest = await page.evaluate(() => {
+      const main = document.querySelector<HTMLElement>('main')!;
+      const flaeche = [main, ...main.querySelectorAll<HTMLElement>('*')].find((x) => x.style.getPropertyValue('--takt-breite') && !x.matches('.inhalt')) ?? main;
+      const y = parseFloat(getComputedStyle(flaeche).backgroundPosition.split(' ')[1]) || 0;
+      const lage = document.querySelector('#probe-blatt')!.getBoundingClientRect().top - flaeche.getBoundingClientRect().top - y;
+      return Math.min(((lage % 24) + 24) % 24, 24 - (((lage % 24) + 24) % 24));
+    });
+    expect(rest).toBeLessThan(0.6);
+  });
+
+  for (const [wo, name, tipp] of [['/invoices', 'Reiter', '.bereichs-reiter a:not([aria-current])'], ['/invoices', 'Karte klappt', '.karte-klappe-knopf'], ['/accounting', 'Segment', '.segment > button:not(.segment-an)'], ['/customers/k1', 'Reiter der Akte', '[role="tab"][aria-selected="false"]']] as const) {
+    test(`auf ${wo} misst der Taktgeber während der Bewegung dasselbe wie danach (${name})`, async ({ page }) => {
+      await oeffnen(page, wo);
+      const verlauf = page.evaluate(() => new Promise<{ letzte: string; danach: string; blaetter: number }>((fertig) => {
+        const stand = () => [...document.querySelectorAll<HTMLElement>('.inhalt [data-takt-oben]')].filter((b) => b.getClientRects().length && !b.closest('[data-geist]')).map((b) => `${b.dataset.taktOben}/${b.dataset.taktUnten}`).join(' ');
+        document.addEventListener('click', () => {
+          const bild = () => {
+            const laeuft = document.getAnimations().some((a) => a.playState !== 'finished' && a.effect instanceof KeyframeEffect && !!a.effect.target?.closest('.inhalt, main'));
+            if (laeuft || performance.now() - t0 < 700) { requestAnimationFrame(bild); return; }
+            const letzte = stand();
+            // Alles steht: noch einmal von vorn messen lassen. Bliebe etwas aus der Bewegung hängen, stünde jetzt etwas anderes da.
+            window.dispatchEvent(new Event('resize'));
+            setTimeout(() => fertig({ letzte, danach: stand(), blaetter: stand().split(' ').length }), 300);
+          };
+          const t0 = performance.now();
+          requestAnimationFrame(bild);
+        }, { once: true, capture: true });
+      }));
+      await page.locator(`main ${tipp}`).first().click();
+      const v = await verlauf;
+      expect(v.blaetter).toBeGreaterThan(0);
+      expect(v.letzte).not.toBe('');
+      expect(v.letzte).toBe(v.danach);
+    });
+  }
+
+  /*
+    DRÜCKEN (style.md V11, § 1: „Alles Antippbare gibt beim Drücken nach“).
+    Gegenprobe: davor antworteten acht der zehn Stellen gar nicht.
+  */
+  for (const reduziert of [false, true]) test(`alles Antippbare antwortet, solange der Finger liegt${reduziert ? ' — reduziert: nur mit der Deckkraft' : ''}`, async ({ page }) => {
+    await oeffnen(page, '/invoices', reduziert ? 'reduce' : 'no-preference');
+    // Auch, was es noch gar nicht gibt: ein Knopf ohne jede Klasse.
+    await page.evaluate(() => { const k = document.createElement('button'); k.id = 'kuenftig'; k.textContent = 'Künftiger Knopf'; document.querySelector('main')!.prepend(k); });
+    const stellen: Array<[string, string, 'leiser' | 'kleiner']> = [
+      ['künftiger Knopf', '#kuenftig', 'leiser'],
+      ['Reiter', '.bereichs-reiter a:not([aria-current])', 'leiser'],
+      ['Segment', '.segment > button:not(.segment-an)', 'leiser'],
+      ['Hilfe', '.seitenkopf-hilfe', 'leiser'],
+      ['Zeile', 'main li.zeile .zeile-ziel', 'leiser'],
+      ['⋯', 'main button[aria-haspopup="menu"]', 'kleiner'],
+      ['Suche im Kopf', '.kopfzeile-suche', 'kleiner'],
+      ['Punkt der Fußleiste', '.unten a:not([aria-current]) > .unten-symbol', 'kleiner'],
+    ];
+    for (const [name, sel, wie] of stellen) {
+      const el = page.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      const r = (await el.boundingBox())!;
+      const stand = () => el.evaluate((e) => { const s = getComputedStyle(e); return { deck: Number(s.opacity), mass: s.scale === 'none' ? 1 : Number(s.scale) }; });
+      expect(await stand(), name).toEqual({ deck: 1, mass: 1 });
+      await page.mouse.move(r.x + Math.min(r.width / 2, 40), r.y + r.height / 2);
+      await page.mouse.down();
+      if (wie === 'leiser') await expect.poll(async () => (await stand()).deck, { message: name }).toBeLessThan(0.65);
+      else if (!reduziert) await expect.poll(async () => (await stand()).mass, { message: name }).toBeLessThan(0.95);
+      else { await page.waitForTimeout(150); expect((await stand()).mass, name).toBe(1); }
+      // Daneben loslassen: nichts wird ausgelöst, und es kommt zurück.
+      await page.mouse.move(2, 400);
+      await page.mouse.up();
+      await expect.poll(stand, { message: name }).toEqual({ deck: 1, mass: 1 });
+    }
+  });
+
+  /*
+    „BEWEGUNG REDUZIEREN“ GILT FÜR JEDE DIESER BEWEGUNGEN: keine einzige wird
+    angelegt, kein Abbild, alles steht sofort am Ziel. Gegenprobe: ohne die
+    Frage in `kannBewegen` sind es Dutzende.
+  */
+  test('mit reduzierter Bewegung steht alles sofort am Ziel', async ({ page }) => {
+    await oeffnen(page, '/invoices', 'reduce');
+    await mitschreiben(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { geister: number };
+      w.geister = 0;
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) if (n instanceof HTMLElement && n.matches('[data-geist], [data-unterlinie], .platzhalter-geist, .unten-gleiter')) w.geister++; })
+        .observe(document.body, { childList: true, subtree: true });
+    });
+    /** Bewegungen aus dem Stil: höchstens die 0,01 ms der Grundregel (`index.css`). */
+    const ausDemStil = () => page.evaluate(() => Math.max(0, ...document.getAnimations().map((a) => Number(a.effect!.getTiming().duration))));
+    await page.locator('main .segment > button').filter({ hasText: 'Alle' }).first().tap();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.locator('.bereichs-reiter a').nth(1).tap();
+    await expect(page.locator('.bereichs-reiter a').nth(1)).toHaveAttribute('aria-current', 'page');
+    expect(await page.locator('.inhalt').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await page.locator('.kopfzeile-suche').click();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.suchfenster')).toHaveCount(0);
+    await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.blatt')).toHaveCount(0);
+    expect(await fahrten(page)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { geister: number }).geister)).toBe(0);
   });
 });

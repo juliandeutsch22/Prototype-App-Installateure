@@ -1,4 +1,4 @@
-import { DAUER, EASE, kannBewegen, lagen, nachfolger, nachruecken } from './bewegung';
+import { bewegen, grenzeVon, kannBewegen, lagen, nachfolger, nachruecken } from './bewegung';
 
 /**
  * PLATZHALTER GEHEN IN INHALT ÜBER (Plan 15.11.2026, B8).
@@ -18,15 +18,17 @@ import { DAUER, EASE, kannBewegen, lagen, nachfolger, nachruecken } from './bewe
  * (`index.css`, `.skeleton`) — ein schnelles Laden zeigt ihn nie, und dann
  * gibt es auch nichts überzublenden: der Inhalt steht einfach da. Bei
  * „Bewegung reduzieren“ ebenso.
+ *
+ * DAZWISCHEN BLENDET NUR DER INHALT EIN (25.12.2026). Im Mobilnetz kommen
+ * die Daten oft nach 120 bis 200 ms: der Platzhalter war noch nicht zu sehen,
+ * die Seite aber schon — und eine ganze Liste sprang auf die leere Fläche.
  */
 
 const PLATZHALTER = '.lade-liste';
 /** So lange wartet ein Platzhalter, bevor er sichtbar wird (`.skeleton`, 200 ms Verzögerung). */
 const UNSICHTBAR_MS = 200;
-
-function grenzeVon(el: Element): Element | null {
-  return el.closest('.karte, [role="dialog"], .blatt-inhalt, .fenster-inhalt, .inhalt');
-}
+/** Ab hier hat man die leere Stelle gesehen; davor gehört der Inhalt noch zum Seitenwechsel. */
+const LEER_GESEHEN_MS = 120;
 
 /**
  * Wer schon gerollt hat, bleibt dort (24.12.2026): zum Messen ist der Inhalt
@@ -38,6 +40,10 @@ function rollstandMerken(ab: Element): () => void {
   const stand: Array<[Element, number]> = [];
   for (let el: Element | null = ab; el; el = el.parentElement) if (el.scrollTop > 0) stand.push([el, el.scrollTop]);
   return () => { for (const [el, y] of stand) if (el.scrollTop !== y) el.scrollTop = y; };
+}
+
+function einblenden(neu: HTMLElement[]): void {
+  for (const n of neu) bewegen(n, [{ opacity: 0 }, { opacity: 1 }]);
 }
 
 /** Den Platzhalter einen Augenblick als stummes Bild an seinem alten Platz halten und ausblenden. */
@@ -65,13 +71,12 @@ function ausblenden(eltern: HTMLElement, platzhalter: HTMLElement, danach: Node 
     else n.style.removeProperty('display');
   }
   Object.assign(geist.style, { position: 'absolute', top: `${oben}px`, left: `${links}px`, width: `${breite}px`, margin: '0' });
-  nachruecken(vorher, DAUER.zustand);
+  nachruecken(vorher);
   // Erst jetzt: der Weg der Nachbarn ist der Unterschied im Aufbau, nicht der im Rollstand.
   rollstandZurueck();
-  const weg = geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DAUER.zustand, easing: EASE, fill: 'forwards' });
-  weg.onfinish = () => geist.remove();
-  weg.oncancel = () => geist.remove();
-  for (const n of neu) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DAUER.zustand, easing: EASE });
+  const weg = bewegen(geist, [{ opacity: 1 }, { opacity: 0 }], { fill: 'forwards' });
+  if (weg) weg.onfinish = weg.oncancel = () => geist.remove();
+  einblenden(neu);
 }
 
 /** Den Übergang über `wurzel` halten, bis die Rückgabe aufgerufen wird. */
@@ -86,10 +91,10 @@ export function platzhalterHalten(wurzel: HTMLElement): () => void {
   };
   // Was schon steht, gilt als eben erschienen: so wird höchstens zu wenig übergeblendet, nie zu viel.
   merken(wurzel);
-  const gesehen = (n: Element): boolean => {
+  const stand = (n: Element): number => {
     const p = n.matches(PLATZHALTER) ? n : n.querySelector(PLATZHALTER);
     const t = p ? seit.get(p) : undefined;
-    return t !== undefined && performance.now() - t >= UNSICHTBAR_MS;
+    return t === undefined ? 0 : performance.now() - t;
   };
 
   const beobachter = new MutationObserver((eintraege) => {
@@ -112,8 +117,10 @@ export function platzhalterHalten(wurzel: HTMLElement): () => void {
       if (!neu.length || !weg.length || !kannBewegen(eltern)) continue;
       // Ein neuer Platzhalter für den alten ist kein Inhalt.
       if (neu.some((x) => x.matches(PLATZHALTER) || !!x.querySelector(PLATZHALTER))) continue;
-      const alt = weg.find(({ n }) => (n.matches(PLATZHALTER) || !!n.querySelector(PLATZHALTER)) && gesehen(n));
-      if (alt) ausblenden(eltern, alt.n, alt.danach, neu);
+      const alt = weg.find(({ n }) => stand(n) >= LEER_GESEHEN_MS);
+      if (!alt) continue;
+      if (stand(alt.n) >= UNSICHTBAR_MS) ausblenden(eltern, alt.n, alt.danach, neu);
+      else einblenden(neu);
     }
   });
   beobachter.observe(wurzel, { childList: true, subtree: true });

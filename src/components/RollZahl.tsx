@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { DAUER, EASE, kannBewegen } from '@/lib/bewegung';
+import { bewegen, kannBewegen } from '@/lib/bewegung';
 
 /**
  * EINE ZAHL, DIE SICH ÄNDERT, ROLLT (Plan 15.11.2026, B6).
@@ -44,15 +44,15 @@ export default function RollZahl({ wert, von, className }: {
     geist.className = 'rollzahl-alt';
     geist.textContent = alt;
     el.append(geist);
-    const weg = geist.animate(
+    const weg = bewegen(
+      geist,
       [{ transform: 'none', opacity: 1 }, { transform: `translateY(${hoch ? -100 : 100}%)`, opacity: 0 }],
-      { duration: DAUER.zustand, easing: EASE, fill: 'forwards' },
+      { fill: 'forwards' },
     );
-    weg.onfinish = () => geist.remove();
-    weg.oncancel = () => geist.remove();
-    neu.current.animate(
+    if (weg) weg.onfinish = weg.oncancel = () => geist.remove();
+    bewegen(
+      neu.current,
       [{ transform: `translateY(${hoch ? 100 : -100}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: DAUER.zustand, easing: EASE },
     );
   }, [text]);
   return (
