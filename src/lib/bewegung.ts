@@ -85,13 +85,29 @@ export function abErstemBild(a: Animation | null | undefined): void {
   setTimeout(los, 500);
 }
 
-/** Eine Bewegung abspielen — oder nichts tun, wo sie nicht laufen darf. */
+/** Verschiebt oder staucht dieser Weg in der Senkrechten — ändert er, was `getBoundingClientRect` als Oberkante meldet? */
+const SENKRECHT = /translateY|translate\(|translate3d|scale|matrix/;
+
+/**
+ * Eine Bewegung abspielen — oder nichts tun, wo sie nicht laufen darf.
+ *
+ * REGEL 2 GILT HIER, NICHT BEIM AUFRUFER: was ein Blatt ist oder eines trägt,
+ * blendet nur (und fährt höchstens quer). Der Taktgeber misst die Oberkante
+ * mit der laufenden Verschiebung; aus 8 px Weg würden 8 px falscher Abstand,
+ * und die blieben stehen, weil danach nichts mehr eine neue Messung auslöst.
+ * Ein Abbild (`data-geist`) liegt außerhalb des Flusses und verschiebt nichts.
+ */
 export function bewegen(
   el: Element | null | undefined,
   bilder: Keyframe[] | PropertyIndexedKeyframes,
   optionen: KeyframeAnimationOptions = {},
 ): Animation | null {
   if (!kannBewegen(el)) return null;
+  if (Array.isArray(bilder) && !el.hasAttribute('data-geist') && bilder.some((b) => SENKRECHT.test(String(b.transform ?? ''))) && traegtTakt(el)) {
+    bilder = bilder.map(({ transform: _, ...rest }) => rest);
+    // Nur verschoben, nichts geblendet: dann bleibt es stehen.
+    if (!bilder.some((b) => Object.keys(b).some((k) => k !== 'offset' && k !== 'easing'))) return null;
+  }
   const a = el.animate(bilder, { duration: DAUER.zustand, easing: EASE, ...optionen });
   abErstemBild(a);
   return a;
