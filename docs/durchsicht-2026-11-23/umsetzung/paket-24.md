@@ -191,3 +191,31 @@ Datenbank.
 |---|---|---|
 | `rechnungsdatumServer`, `schlussOhneRest` (Probecontainer) | 15 grün | Fristen und Nachrechnen ausgeschaltet: 6 rot |
 | `InvoicesView` | 460 grün | Tag des Geräts auf dem PDF, Handgriff weg: 2 rot |
+
+## G-9 mit K-1 c — was die Kanzlei schon hat, Anzahlung bucht mit der Zahlung
+
+**G-9 gebaut** (`20261227080000_export_uebergaben.sql`).
+
+- `export_uebergaben`: Datei, Zeitraum, Tag, Person und die Rechnungen, deren Gegenbuchung ohne Stornorechnung darin
+  stand. `export_nachtraege`: jede Zahlung, die in einem übergebenen Zahlungsstapel erfasst, geändert oder gelöscht
+  wird, mit altem und neuem Stand — ein Auslöser schreibt sie, gleich über welchen Weg.
+- `export_uebergeben` vermerkt mehrere Dateien unteilbar und weist ab, wenn sich Zahlungen oder Storni seit dem
+  Zusammenstellen geändert haben. `export_uebergabe_zuruecknehmen` nimmt mit Grund zurück, `zahlung_loeschen` verlangt
+  im übergebenen Zeitraum einen Grund.
+- Ein Storno bucht einmal: Ist seine Gegenbuchung übergeben, bleibt sie an ihrem Tag, der Zeitraum der später
+  entstandenen Stornorechnung nennt sie nur. Der übergebene Zeitraum sieht beim zweiten Mal gleich aus (eigener Test).
+- Datenauskunft und Löschen einer Person kennen beide Tabellen.
+
+**K-1 c gebaut.** `ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB` (1.1.2027, `bmdExport.ts`): Anzahlungsrechnungen ab diesem Datum
+buchen im Rechnungsstapel nichts, ihre Zahlung bucht Geldkonto an Anzahlungskonto mit Steuercode, Rückzahlung und
+Umbuchung umgekehrt. Es zählt das Datum der Rechnung, nicht das der Zahlung: so bucht jede Anzahlung nach einer Regel.
+
+**Anders als im Papier:** nur abgelaufene Zeiträume lassen sich vermerken; auch nachträglich ERFASSTE Zahlungen sind
+Nachträge; „gilt ab“ ist ein festes Datum für alle Betriebe, keine Einstellung — es folgt dem Gesetz, nicht dem Betrieb.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `exportUebergabe` (Einheit) | 19 grün | Anzahlungsregel aus: 7 rot; übergebene Storni übergangen: 2 rot |
+| `exportUebergaben` (Probecontainer) | 9 grün | Auslöser aus: 3 rot |
+| `InvoicesView` (Vermerk, Zurücknehmen, Nachträge, Grund beim Löschen, Hinweise) | grün, 9 neu | Nachfrage und Abschnitt weg: 6 rot |
+| Person, Auskunft, Auszug, Journal, Zahlungen, Skonto, Mahnkosten, Mandantentrennung, Typen, Schema (Probecontainer) | grün bis auf die Speicher-Prüfung, die der Probecontainer nicht kennt | bleibt gleich |

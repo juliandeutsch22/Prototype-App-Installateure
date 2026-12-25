@@ -331,6 +331,18 @@ vi.mock('@/lib/db/zahlungen', () => ({
   // Die Kennzahl „Bezahlt im laufenden Monat“ (G27) liest die Eingänge des Monats.
   listZahlungenImZeitraum: (...a: unknown[]) => zahlungenImMonat(...(a as [])),
 }));
+/** Was die Kanzlei schon hat (Paket 24, G-9). */
+let exportStand: { uebergaben: Record<string, unknown>[]; nachtraege: Record<string, unknown>[] } = { uebergaben: [], nachtraege: [] };
+const exportStandLaden = vi.fn(async () => exportStand);
+const zahlungsstapelMitTag = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
+const exportUebergeben = vi.fn<(o: Record<string, unknown>) => Promise<void>>(async () => undefined);
+const uebergabeZurueck = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+vi.mock('@/lib/db/exportUebergaben', () => ({
+  exportStandLaden: () => exportStandLaden(),
+  zahlungsstapelMitTag: (...a: unknown[]) => zahlungsstapelMitTag(...a),
+  exportUebergeben: (o: Record<string, unknown>) => exportUebergeben(o),
+  exportUebergabeZuruecknehmen: (...a: unknown[]) => uebergabeZurueck(...a),
+}));
 const zahlungenImMonat = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
 /** Guthaben umbuchen (V7). */
 const umbuchen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'u1');
@@ -575,6 +587,7 @@ beforeEach(() => {
   derBaustelle = [];
   baustellenAbfrageWirft = false;
   konten = [];
+  exportStand = { uebergaben: [], nachtraege: [] };
   authWert.company.rechnungsarten = false;
   listInvoicesForProject.mockClear();
   listUnpaidInvoices.mockClear();
@@ -5688,6 +5701,37 @@ describe('Runde 6, Paket 2', () => {
       expect(screen.queryByText(/nicht gelöscht werden/)).toBeNull();
     });
 
+    /* G-9: Gegenprobe — ohne die Nachfrage gibt es kein Feld, und die Löschung ginge ohne Grund hinaus. */
+    it('liegt die Zahlung schon bei der Kanzlei, verlangt das Löschen einen Grund', async () => {
+      const db = await import('@/lib/db/zahlungen');
+      vi.mocked(db.deleteZahlung).mockClear();
+      zahlungsstapelMitTag.mockResolvedValueOnce({ id: 'u1', art: 'zahlungen', uebergebenAm: Date.UTC(2026, 8, 1, 8) });
+      rechnungen = [inv('b', 'RE-2026-1003', { paymentStatus: 'Bezahlt', totalBrutto: 100, bezahltBetrag: 100 })];
+      bisherigeZahlungen = [{ id: 'z1', invoiceId: 'b', datum: '2026-08-30', betrag: 100, art: 'Überweisung' }];
+      zeige('/invoices?ansicht=alle');
+      await rechnungOeffnen('RE-2026-1003');
+      await userEvent.click(await waitFor(() => handlung({ name: 'Weitere Zahlung erfassen …' })));
+      await userEvent.click(await waitFor(() => handlung({ name: /^Zahlung vom .* löschen$/ })));
+      expect(await screen.findByText(/seit 01\.09\.2026 bei der Kanzlei/)).toBeInTheDocument();
+      expect(zahlungsstapelMitTag).toHaveBeenLastCalledWith('perl', '2026-08-30');
+      expect(handlung({ name: 'Ja, löschen' })).toBeDisabled();
+      await userEvent.type(document.getElementById('zahlung-loeschgrund')!, 'Doppelt erfasst');
+      await userEvent.click(handlung({ name: 'Ja, löschen' }));
+      await waitFor(() => expect(db.deleteZahlung).toHaveBeenCalledWith('z1', 'Doppelt erfasst'));
+    });
+
+    it('lässt sich nicht laden, ob sie dort liegt: das Feld steht da, gesperrt wird nichts', async () => {
+      zahlungsstapelMitTag.mockRejectedValueOnce(new Error('offline'));
+      rechnungen = [inv('b', 'RE-2026-1003', { paymentStatus: 'Bezahlt', totalBrutto: 100, bezahltBetrag: 100 })];
+      bisherigeZahlungen = [{ id: 'z1', invoiceId: 'b', datum: '2026-08-30', betrag: 100, art: 'Überweisung' }];
+      zeige('/invoices?ansicht=alle');
+      await rechnungOeffnen('RE-2026-1003');
+      await userEvent.click(await waitFor(() => handlung({ name: 'Weitere Zahlung erfassen …' })));
+      await userEvent.click(await waitFor(() => handlung({ name: /^Zahlung vom .* löschen$/ })));
+      expect(await screen.findByText(/ließ sich nicht laden/)).toBeInTheDocument();
+      expect(handlung({ name: 'Ja, löschen' })).toBeEnabled();
+    });
+
     it('fragt nach, bevor mehr als offen gebucht wird, und bucht dann als Guthaben (G26)', async () => {
       rechnungen = [inv('o', 'RE-2026-1005', { totalBrutto: 100 })];
       bisherigeZahlungen = [];
@@ -7873,5 +7917,124 @@ describe('Zahlstand neu rechnen (Grenze 29)', () => {
     await waitFor(() => handlung({ name: /PDF/ }));
     expect(screen.queryByRole('menuitem', { name: 'Zahlstand neu rechnen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zahlstand neu rechnen' })).toBeNull();
+  });
+});
+
+/*
+  WAS DIE KANZLEI SCHON HAT (Paket 24, G-9) und DIE ANZAHLUNG, DIE MIT DER
+  ZAHLUNG BUCHT (K-1 c). Gegenprobe: ohne die Änderung gibt es weder Vermerk
+  noch Nachträge, und die Gegenbuchung steht im zweiten Zeitraum noch einmal.
+*/
+describe('Export: Übergabe an die Kanzlei (G-9)', () => {
+  const re = (id: string, teil: Partial<Invoice> = {}) => ({
+    id, companyId: 'perl', invoiceNumber: `RE-2026-${id}`, projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-08-10', dueDate: '2026-08-24', totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2,
+    paymentStatus: 'Offen', ...teil,
+  }) as unknown as Invoice & { id: string };
+  const storniert = (teil: Partial<Invoice> = {}) =>
+    re('0901', { paymentStatus: 'Storniert', cancelledAt: Date.UTC(2026, 7, 20, 9), ...teil });
+  const vermerk = (teil: Record<string, unknown> = {}) => ({
+    id: 'u1', companyId: 'perl', art: 'ausgangsbuch', von: '2026-08-01', bis: '2026-08-31', stornoOhneBeleg: [],
+    uebergebenAm: Date.UTC(2026, 8, 1, 6), uebergebenVonName: 'Bettina Buch', ...teil,
+  });
+  const vormonat = async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Vormonat' })));
+    await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+    await screen.findByLabelText('Summen des Zeitraums');
+  };
+  const KONTEN = [
+    { zweck: 'debitoren', konto: '2000' }, { zweck: 'erloes', ustSatz: 0.2, konto: '4000', steuercode: 'M20' },
+  ];
+  beforeEach(() => { exportUebergeben.mockClear(); uebergabeZurueck.mockClear(); listInvoicesByIds.mockClear(); });
+
+  it('vermerkt die gewählten Dateien mit dem, was darin stand', async () => {
+    konten = KONTEN;
+    imZeitraum = [re('0900'), storniert()];
+    await vormonat();
+    await userEvent.click(handlung({ name: 'Als übergeben vermerken …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Als übergeben vermerken?' });
+    // Nichts geladen, also nichts vorgewählt — und ohne Wahl kein Vermerk.
+    expect(within(dialog).getByRole('button', { name: 'Vermerken' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByLabelText('Rechnungsausgangsbuch'));
+    exportStand = { uebergaben: [vermerk()], nachtraege: [] };
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vermerken' }));
+    await waitFor(() => expect(exportUebergeben).toHaveBeenCalledWith(expect.objectContaining({
+      dateien: { ausgangsbuch: ['0901'] }, von: '2026-08-01', bis: '2026-08-31',
+    })));
+    // Danach steht es an der Datei und in der Liste.
+    expect(await screen.findByText('Schon übergeben am 01.09.2026 (01.08.2026 bis 31.08.2026).')).toBeInTheDocument();
+    expect(screen.getByText('01.08.2026 bis 31.08.2026, übergeben am 01.09.2026 von Bettina Buch')).toBeInTheDocument();
+  });
+
+  it('ein laufender Zeitraum lässt sich nicht vermerken', async () => {
+    imZeitraum = [re('0900', { invoiceDate: '2026-09-01' })];
+    zeige();
+    await zusammenstellen();
+    expect(await waitFor(() => handlung({ name: 'Als übergeben vermerken …' }))).toBeDisabled();
+    expect(screen.getByText('Der Zeitraum läuft noch.')).toBeInTheDocument();
+  });
+
+  it('nimmt einen Vermerk zurück — nur mit Grund', async () => {
+    imZeitraum = [re('0900')];
+    exportStand = { uebergaben: [vermerk()], nachtraege: [] };
+    await vormonat();
+    await userEvent.click(handlung({ name: /^Vermerk Rechnungsausgangsbuch vom 01\.09\.2026 zurücknehmen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Vermerk zurücknehmen?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte einen Grund angeben');
+    expect(uebergabeZurueck).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Falscher Monat');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(uebergabeZurueck).toHaveBeenCalledWith('u1', 'Falscher Monat'));
+  });
+
+  it('eine schon übergebene Gegenbuchung wird genannt, nicht noch einmal gebucht', async () => {
+    imZeitraum = [storniert({ invoiceDate: '2026-07-10', cancelledAt: Date.UTC(2026, 6, 30, 9), stornoNummer: 'RE-2026-0950', stornoAm: Date.UTC(2026, 7, 5, 9) })];
+    exportStand = { uebergaben: [vermerk({ von: '2026-07-01', bis: '2026-07-31', stornoOhneBeleg: ['0901'] })], nachtraege: [] };
+    await vormonat();
+    expect(screen.getByText(/Storno schon übergeben:/).closest('p')).toHaveTextContent('RE-2026-0950 zu RE-2026-0901');
+    expect(handlung({ name: 'Rechnungsausgangsbuch laden' })).toBeDisabled();
+  });
+
+  it('zeigt Nachträge mit der Nummer ihrer Rechnung', async () => {
+    imZeitraum = [];
+    exportStand = {
+      uebergaben: [vermerk({ art: 'zahlungen', von: '2026-07-01', bis: '2026-07-31', uebergebenAm: Date.UTC(2026, 7, 3) })],
+      nachtraege: [{
+        id: 'n1', companyId: 'perl', invoiceId: '0900', vorgang: 'geloescht', alt: { datum: '2026-07-12', betrag: 300, art: 'Überweisung' },
+        neu: null, grund: 'Doppelt erfasst', erfasstAm: Date.UTC(2026, 7, 20),
+      }],
+    };
+    listInvoicesByIds.mockResolvedValue([re('0900')]);
+    await vormonat();
+    expect(await screen.findByText('RE-2026-0900: Zahlung gelöscht')).toBeInTheDocument();
+    expect(screen.getByText(/300,00.*vom 12\.07\.2026, Überweisung — Grund: Doppelt erfasst/)).toBeInTheDocument();
+    expect(handlung({ name: 'Nachträge laden' })).toBeEnabled();
+  });
+
+  it('lässt sich nicht laden, was übergeben ist, gibt es keinen Export', async () => {
+    exportStandLaden.mockRejectedValueOnce(new Error('offline'));
+    imZeitraum = [re('0900')];
+    zeige();
+    await zusammenstellen();
+    expect(await screen.findByText(/Der Zeitraum konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Summen des Zeitraums')).toBeNull();
+  });
+
+  it('nennt Anzahlungsrechnungen ab 2027, die nichts buchen, und den Weg der Kanzlei (K-1 c)', async () => {
+    konten = KONTEN;
+    imZeitraum = [re('0900', { art: 'anzahlung', invoiceDate: '2027-01-10' })];
+    zeige();
+    await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' }));
+    fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2027-01-31' } });
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2027-01-01' } });
+    await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+    const satz = (await screen.findByText(/Anzahlungsrechnung ohne Buchung:/)).closest('p')!;
+    expect(satz).toHaveTextContent('RE-2026-0900');
+    await userEvent.click(within(satz.closest<HTMLElement>('.hinweiszeile')!).getByRole('button', { name: /Anzeigen/ }));
+    expect(satz.closest('.hinweiszeile')).toHaveTextContent(/auf „erhaltene Anzahlungen“ — die Rechnungsnummer steht im Verwendungszweck/);
+    expect(handlung({ name: /Buchungsstapel für BMD/ })).toBeDisabled();
+    expect(handlung({ name: 'Rechnungsausgangsbuch laden' })).toBeEnabled();
   });
 });

@@ -84,7 +84,7 @@ export default function RechnungsnummernKarte({ jahr, naechste }: {
       <div className="formular flex flex-col gap-4">
         <Schalter id="nummernDurchlaufend" label="Über die Jahre durchlaufend zählen" an={durchlaufend} onChange={setDurchlaufend} />
         <InputField
-          id="nummernBeginn" type="number" tastatur="ganz" min="1" max={String(HOECHSTENS)}
+          id="nummernBeginn" tastatur="ganz"
           label={durchlaufend ? 'Erste Nummer' : 'Erste Nummer jedes Jahr'}
           value={beginn} onChange={(e) => setBeginn(e.target.value)}
         />

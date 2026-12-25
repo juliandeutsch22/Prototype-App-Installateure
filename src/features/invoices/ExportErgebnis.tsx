@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadCsv } from '@/features/accounting/export';
 import type { WithId } from '@/lib/db/core';
+import type { ExportStand } from '@/lib/db/exportUebergaben';
 import type { SchlussOhneAbzug } from '@/lib/db/invoices';
 import type { Buchungskonto } from '@/lib/db/konten';
 import type { CurrentUser, Customer, Invoice, Nummernschema, Zahlungseingang } from '@/types';
@@ -10,9 +12,15 @@ import InfoHint from '@/components/InfoHint';
 import { ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
 import { euro } from '@/lib/betrag';
+import { datumAT } from '@/lib/datum';
 import { isTopLevel } from '@/lib/permissions';
-import { bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, type Abgezogene } from './bmdExport';
+import {
+  ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB, bmdCsvFilename, bmdZahlungenFilename, buildBmdCsv, buildBmdZahlungenCsv, type Abgezogene,
+} from './bmdExport';
 import { buildInvoiceCsv, invoiceCsvFilename } from './buchhaltungExport';
+import UebergabeAbschnitt from './UebergabeAbschnitt';
+import { stornoNurHinweis, stornoSchonUebergeben, uebergabenIm, type ExportArt } from './exportUebergabe';
+import { wienerTag } from './stornoBelegTag';
 
 export interface ExportErgebnisProps {
   exportVon: string;
@@ -21,6 +29,9 @@ export interface ExportErgebnisProps {
   exportZahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
   exportVorher: string[];
   nummernschema?: Nummernschema[];
+  /** Was die Kanzlei schon bekommen hat (G-9). */
+  exportStand: ExportStand;
+  setExportStand: (stand: ExportStand) => void;
   exportVorArten: ReadonlyMap<string, Abgezogene>;
   ohneAbzug: SchlussOhneAbzug[];
   konten: Buchungskonto[];
@@ -50,10 +61,57 @@ function DateiZeile({ name, datei, gesperrt, onLaden, zusatz }: {
  * Holen — beim Öffnen der Rechnungen braucht das niemand (Paket 24).
  */
 export default function ExportErgebnis({
-  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, nummernschema, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
+  exportVon, exportBis, exportZeilen, exportZahlungen, exportVorher, nummernschema, exportStand, setExportStand, exportVorArten, ohneAbzug, konten, kunden, kundeDerRechnung, user,
 }: ExportErgebnisProps) {
   const toast = useToast();
-  const e = buildInvoiceCsv(exportZeilen, kunden, exportVon, exportBis, exportVorher, nummernschema);
+  const [geladen, setGeladen] = useState<ReadonlySet<ExportArt>>(new Set());
+  const { uebergaben } = exportStand;
+  const e = buildInvoiceCsv(
+    exportZeilen, kunden, exportVon, exportBis, exportVorher, nummernschema, stornoSchonUebergeben(uebergaben, 'ausgangsbuch'),
+  );
+  const debitorVon = (inv: Invoice) => kundeDerRechnung(inv)?.kundennummer;
+  const b = konten.length > 0
+    ? buildBmdCsv(
+      exportZeilen, konten, exportVon, exportBis, debitorVon, (id) => exportVorArten.get(id),
+      stornoSchonUebergeben(uebergaben, 'buchungen'),
+    )
+    : null;
+  /*
+    DER ZAHLUNGSSTAPEL HAT IMMER SEINEN KNOPF (Runde 3, M5).
+    Bis zum 06.10. erschien er nur mit Bank- oder Skontokonto
+    im Kontenrahmen — der Pilotbetrieb fand ihn deshalb nicht,
+    obwohl das Handbuch ihn beschrieb. Jetzt steht er da und
+    sagt, was fehlt. Dass er nur auf Wunsch der Kanzlei
+    weitergeht (sonst bucht sie Zahlungen doppelt), steht im „i“.
+  */
+  const zs = konten.length > 0 && exportZahlungen
+    ? buildBmdZahlungenCsv(
+      exportZahlungen.zahlungen, exportZahlungen.rechnungen, konten, exportVon, exportBis, debitorVon,
+    )
+    : null;
+  /** Die Dateien, die es für diesen Zeitraum gibt — nur sie lassen sich übergeben. */
+  const vorhanden: ExportArt[] = [
+    ...(e.anzahl > 0 || e.gegenbuchungen > 0 ? ['ausgangsbuch' as const] : []),
+    ...(b && b.fehlend.length === 0 && b.zeilen.length > 0 ? ['buchungen' as const] : []),
+    ...(zs && zs.fehlend.length === 0 && zs.zeilen.length > 0 ? ['zahlungen' as const] : []),
+  ];
+  /** Dass die Kanzlei sie schon hat, steht an der Datei — dort, wo sie sonst ein zweites Mal hinausgeht. */
+  const schonDort = (art: ExportArt) => {
+    const u = uebergabenIm(uebergaben, exportVon, exportBis).filter((x) => x.art === art);
+    return u.length > 0
+      ? `Schon übergeben am ${u.map((x) => `${datumAT(wienerTag(x.uebergebenAm))} (${datumAT(x.von)} bis ${datumAT(x.bis)})`).join(', ')}.`
+      : undefined;
+  };
+  const laden = (art: ExportArt, csv: string, datei: string, meldung: string) => {
+    downloadCsv(csv, datei);
+    setGeladen((alt) => new Set([...alt, art]));
+    toast.success(meldung);
+  };
+  // Steht die Gegenbuchung schon in einem übergebenen Zeitraum: einmal nennen, auch wenn beide Dateien sie kennen.
+  const nurHinweis = [...new Set([
+    ...e.stornoSchonUebergeben,
+    ...(b ? stornoNurHinweis(exportZeilen, exportVon, exportBis, stornoSchonUebergeben(uebergaben, 'buchungen')) : []),
+  ])];
   return (
     <>
       {/* Drei Kennwerte statt einer Punktzeile (D3-P5) — verglichen wird mit dem, was die Kanzlei meldet. */}
@@ -117,15 +175,51 @@ export default function ExportErgebnis({
           </Hinweiszeile>
         </div>
       )}
+      {nurHinweis.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile>
+            <p>
+              <strong>Storno schon übergeben:</strong> {nurHinweis.join(', ')}. Die Gegenbuchung stand schon im
+              übergebenen Zeitraum des Stornos und steht hier nicht noch einmal.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
+      {b && b.anzahlungenOhneBuchung.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile einzelheiten={<p>
+            Geht der Zahlungsstapel nicht mit: Zahlungen auf Anzahlungsrechnungen bucht die Kanzlei aus dem
+            Kontoauszug auf „erhaltene Anzahlungen“ — die Rechnungsnummer steht im Verwendungszweck. Die
+            Umsatzsteuer entsteht mit der Zahlung (§ 19 Abs 2 UStG); Anzahlungsrechnungen vor
+            dem {datumAT(ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB)} buchen wie bisher.
+          </p>}>
+            <p>
+              <strong>Anzahlungsrechnung ohne Buchung:</strong> {b.anzahlungenOhneBuchung.join(', ')}. Gebucht
+              wird ihre Zahlung, im Zahlungsstapel.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
+      {b && b.verrechnetUnbezahlt.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn" einzelheiten={<p>
+            Mit der Schlussrechnung ist die Leistung abgerechnet, die Umsatzsteuer dieser Anzahlung bucht der
+            Stapel aber erst mit ihrer Zahlung. Wie die Zeit dazwischen gebucht wird, entscheidet die Kanzlei.
+          </p>}>
+            <p>
+              <strong>Verrechnete Anzahlung nicht ganz bezahlt:</strong> {b.verrechnetUnbezahlt.join(', ')} — bitte
+              der Kanzlei dazusagen.
+            </p>
+          </Hinweiszeile>
+        </div>
+      )}
       <ul className="export-dateien">
         <DateiZeile
           name="Rechnungsausgangsbuch"
           datei={invoiceCsvFilename(exportVon, exportBis)}
+          zusatz={schonDort('ausgangsbuch')}
           gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0}
-          onLaden={() => {
-            downloadCsv(e.csv, invoiceCsvFilename(exportVon, exportBis));
-            toast.success('Rechnungsausgangsbuch erzeugt');
-          }}
+          onLaden={() => laden('ausgangsbuch', e.csv, invoiceCsvFilename(exportVon, exportBis), 'Rechnungsausgangsbuch erzeugt')}
         />
         {/*
           DER BUCHUNGSSTAPEL STEHT NEBEN DEM JOURNAL, nicht an seiner
@@ -133,42 +227,23 @@ export default function ExportErgebnis({
           Betrieb ohne hinterlegten Kontenrahmen soll das Journal
           weiter bekommen, als wäre nichts gewesen.
         */}
-        {konten.length > 0 && (() => {
-          const debitorVon = (inv: Invoice) => kundeDerRechnung(inv)?.kundennummer;
-          const b = buildBmdCsv(
-            exportZeilen, konten, exportVon, exportBis, debitorVon, (id) => exportVorArten.get(id),
-          );
-          /*
-            DER ZAHLUNGSSTAPEL HAT IMMER SEINEN KNOPF (Runde 3, M5).
-            Bis zum 06.10. erschien er nur mit Bank- oder Skontokonto
-            im Kontenrahmen — der Pilotbetrieb fand ihn deshalb nicht,
-            obwohl das Handbuch ihn beschrieb. Jetzt steht er da und
-            sagt, was fehlt. Dass er nur auf Wunsch der Kanzlei
-            weitergeht (sonst bucht sie Zahlungen doppelt), steht im „i“.
-          */
-          const zs = exportZahlungen
-            ? buildBmdZahlungenCsv(
-              exportZahlungen.zahlungen, exportZahlungen.rechnungen, konten, exportVon, exportBis, debitorVon,
-            )
-            : null;
-          return (
+        {b && (
             <>
               <DateiZeile
                 name="Buchungsstapel für BMD"
                 datei={bmdCsvFilename(exportVon, exportBis)}
+                zusatz={schonDort('buchungen')}
                 /* `fehlend` ist heute schon an den leeren Zeilen ablesbar —
                    die Bedingung steht trotzdem da, weil sie die Absicht
                    benennt und nicht auf eine Zusicherung von anderswo baut. */
                 gesperrt={b.fehlend.length > 0 || b.zeilen.length === 0}
-                onLaden={() => {
-                  downloadCsv(b.csv, bmdCsvFilename(exportVon, exportBis));
-                  toast.success(`Buchungsstapel erzeugt — ${b.zeilen.length} Zeilen`);
-                }}
+                onLaden={() => laden('buchungen', b.csv, bmdCsvFilename(exportVon, exportBis), `Buchungsstapel erzeugt — ${b.zeilen.length} Zeilen`)}
               />
               <InfoHint about="der Buchungsstapel">
                 Soll- und Habenkonto je Vorgang, brutto mit Steuercode — so, wie BMD es
                 einliest. Anzahlungen gehen auf das Konto der erhaltenen Anzahlungen ihrer
-                Steuerbehandlung und werden mit der Schlussrechnung in den Erlös umgebucht; ein Storno kommt
+                Steuerbehandlung — ab {datumAT(ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB)} erst mit ihrer Zahlung, im
+                Zahlungsstapel — und werden mit der Schlussrechnung in den Erlös umgebucht; ein Storno kommt
                 als Gegenbuchung am Stornotag. <strong>Der erste Stapel gehört vor dem
                 Import von deiner Kanzlei geprüft</strong> — die Konten stehen in den
                 Einstellungen und stammen von dort, nicht aus dieser App.
@@ -178,12 +253,9 @@ export default function ExportErgebnis({
                   <DateiZeile
                     name="Zahlungen und Skonto für BMD"
                     datei={bmdZahlungenFilename(exportVon, exportBis)}
-                    zusatz={zs.fehlend.length === 0 && zs.zeilen.length === 0 ? 'Im Zeitraum gibt es keine Zahlungen.' : undefined}
+                    zusatz={zs.fehlend.length === 0 && zs.zeilen.length === 0 ? 'Im Zeitraum gibt es keine Zahlungen.' : schonDort('zahlungen')}
                     gesperrt={zs.fehlend.length > 0 || zs.zeilen.length === 0}
-                    onLaden={() => {
-                      downloadCsv(zs.csv, bmdZahlungenFilename(exportVon, exportBis));
-                      toast.success(`Zahlungsstapel erzeugt — ${zs.zeilen.length} Zeilen`);
-                    }}
+                    onLaden={() => laden('zahlungen', zs.csv, bmdZahlungenFilename(exportVon, exportBis), `Zahlungsstapel erzeugt — ${zs.zeilen.length} Zeilen`)}
                   />
                   <InfoHint about="der Zahlungsstapel">
                     Zahlungseingänge (Geldkonto an Debitoren — Bank, Kassa oder Verrechnungskonto,
@@ -235,9 +307,13 @@ export default function ExportErgebnis({
                 </li>
               )}
             </>
-          );
-        })()}
+        )}
       </ul>
+      <UebergabeAbschnitt
+        exportVon={exportVon} exportBis={exportBis} exportStand={exportStand} setExportStand={setExportStand}
+        vorhanden={vorhanden} geladen={geladen} user={user}
+        zeilen={exportZeilen} zahlungen={exportZahlungen}
+      />
     </>
   );
 }

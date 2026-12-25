@@ -116,6 +116,7 @@ import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
 import BuchhaltungsExport, { type ExportBau } from './BuchhaltungsExport';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
+import { exportStandLaden, type ExportStand } from '@/lib/db/exportUebergaben';
 import ZahlungFenster from './ZahlungFenster';
 import RechnungDetail, { mahnungZeile, type RechnungAktion } from './RechnungDetail';
 import { useMahnkostenOffen } from './MahnungFolgen';
@@ -390,6 +391,7 @@ export default function InvoicesView() {
    * Zeitraum liegt — für den Buchungsstapel: nur eine Anzahlung wird
    * umgebucht, und zwar von dem Anzahlungskonto ihrer Steuerbehandlung.
    */
+  const [exportStand, setExportStand] = useState<ExportStand>({ uebergaben: [], nachtraege: [] });
   const [exportVorArten, setExportVorArten] = useState<ReadonlyMap<string, Abgezogene>>(new Map());
   /*
     Der Kontenrahmen des Betriebs — ohne ihn gibt es keinen Buchungsstapel.
@@ -3390,8 +3392,10 @@ export default function InvoicesView() {
         ÜBER ALLE ZEITRÄUME, nicht nur über den gewählten: die Anzahlung liegt
         typischerweise Monate vor der Schlussrechnung.
       */
-      const [bau, zeilen, fehlAbzug, vorher] = await Promise.all([
+      const [bau, stand, zeilen, fehlAbzug, vorher] = await Promise.all([
         import('./exportDateien'),
+        // Was schon bei der Kanzlei liegt (G-9). Ohne ihn stünde eine Gegenbuchung womöglich zweimal: dann lieber kein Export.
+        exportStandLaden(user.companyId),
         listInvoicesInRange(user.companyId, exportVon, exportBis),
         schlussrechnungenOhneAbzug(),
         rechnungsnummernVorZeitraum(
@@ -3418,6 +3422,7 @@ export default function InvoicesView() {
       */
       if (!bau) throw new Error('Baustein des Exports fehlt');
       setExportBau(bau);
+      setExportStand(stand);
       setExportZeilen(zeilen);
       setOhneAbzug(fehlAbzug);
       /*
@@ -3470,7 +3475,10 @@ export default function InvoicesView() {
       const geholt = await listInvoicesByIds(user.companyId, fehlen);
       // Altbestand ohne Art ist `einzel` — so belegt die Datenbank die Spalte vor.
       return new Map(geholt.map((r) => [
-        r.id, { art: r.art ?? 'einzel', reverseCharge: r.reverseCharge, vatRate: r.vatRate },
+        r.id, {
+          art: r.art ?? 'einzel', reverseCharge: r.reverseCharge, vatRate: r.vatRate,
+          invoiceDate: r.invoiceDate, totalBrutto: r.totalBrutto, bezahltBetrag: r.bezahltBetrag,
+        },
       ]));
     } catch {
       return new Map();
@@ -5898,6 +5906,8 @@ export default function InvoicesView() {
           setExportZahlungen={setExportZahlungen}
           exportVorher={exportVorher}
           nummernschema={company?.nummernschema}
+          exportStand={exportStand}
+          setExportStand={setExportStand}
           exportVorArten={exportVorArten}
           ohneAbzug={ohneAbzug}
           konten={konten}

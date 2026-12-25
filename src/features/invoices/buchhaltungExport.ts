@@ -1,3 +1,4 @@
+import { stornoNummerImExport, stornoNurHinweis, stornoTagImExport } from './exportUebergabe';
 import { stornoBelegTag } from './stornoBelegTag';
 import type { Customer, Invoice, Nummernschema } from '@/types';
 import { zahlstand } from './zahlstand';
@@ -171,6 +172,8 @@ export interface RechnungsExport {
    * ausgestellt, trägt sie deren Datum — dann in einem anderen Zeitraum.
    */
   ohneStornorechnung: string[];
+  /** Stornorechnungen des Zeitraums, deren Gegenbuchung schon übergeben ist und hier fehlt (G-9). */
+  stornoSchonUebergeben: string[];
 }
 
 /**
@@ -193,6 +196,8 @@ export function buildInvoiceCsv(
   nummernVorher: string[] = [],
   /** Das Nummernschema des Betriebs (G-12) — ohne es zählt jedes Jahr für sich. */
   schemata?: readonly Nummernschema[],
+  /** Rechnungen, deren Gegenbuchung die Kanzlei im Ausgangsbuch schon hat (G-9). */
+  schonUebergeben?: ReadonlySet<string>,
 ): RechnungsExport {
   const imZeitraum = invoices
     .filter((i) => i.invoiceDate >= von && i.invoiceDate <= bis)
@@ -203,15 +208,14 @@ export function buildInvoiceCsv(
     in welchen Zeitraum er gehört; eine solche Rechnung zählt wie bisher gar
     nicht in die Summe.
   */
-  const storniertIm = (i: Invoice) => {
-    if (i.paymentStatus !== 'Storniert') return false;
-    // Runde 3, M7: dasselbe Belegdatum wie Liste, PDF, Archiv und BMD-Stapel.
-    const tag = stornoBelegTag(i);
-    return tag != null && tag >= von && tag <= bis;
-  };
+  const drin = (tag: string | null) => tag != null && tag >= von && tag <= bis;
+  // Runde 3, M7: dasselbe Belegdatum wie Liste, PDF, Archiv und BMD-Stapel.
+  const storniertIm = (i: Invoice) => i.paymentStatus === 'Storniert' && drin(stornoBelegTag(i));
+  // Nur die BUCHUNG kann schon bei der Kanzlei liegen (G-9); die Nummer der Stornorechnung zählt weiter an ihrem Tag.
+  const gegenbuchungIm = (i: Invoice) => i.paymentStatus === 'Storniert' && drin(stornoTagImExport(i, schonUebergeben));
   const eintraege = [
     ...imZeitraum.map((i) => ({ i, storno: false })),
-    ...invoices.filter(storniertIm).map((i) => ({ i, storno: true })),
+    ...invoices.filter(gegenbuchungIm).map((i) => ({ i, storno: true })),
   ].sort(
     (a, b) =>
       a.i.invoiceNumber.localeCompare(b.i.invoiceNumber, 'de') || Number(a.storno) - Number(b.storno),
@@ -233,6 +237,7 @@ export function buildInvoiceCsv(
     const uid =
       i.customerVatId?.trim() || uidNachName.get(i.customerName.trim().toLowerCase()) || '';
     if (storno) {
+      const stornoNummer = stornoNummerImExport(i, schonUebergeben);
       /*
         DIE GEGENZEILE: dieselbe Rechnung mit negativem Betrag, datiert auf
         den Tag des Stornos. Zahlungsstand und offener Rest gehören zur
@@ -241,8 +246,8 @@ export function buildInvoiceCsv(
       zeilen.push(
         row([
           // Mit Stornorechnung (B7) ist sie der Beleg dieser Zeile; der Grund nennt die Rechnung.
-          i.stornoNummer ?? i.invoiceNumber,
-          fmtDate(stornoBelegTag(i)!),
+          stornoNummer ?? i.invoiceNumber,
+          fmtDate(stornoTagImExport(i, schonUebergeben)!),
           i.leistungVon ? fmtDate(i.leistungVon) : '',
           i.leistungBis ? fmtDate(i.leistungBis) : '',
           '',
@@ -258,7 +263,7 @@ export function buildInvoiceCsv(
           '',
           '',
           'Gegenbuchung',
-          i.stornoNummer
+          stornoNummer
             ? `Stornorechnung zu ${i.invoiceNumber}${i.cancellationNote ? ` — ${i.cancellationNote}` : ''}`
             : (i.cancellationNote ?? ''),
           i.art ?? 'einzel',
@@ -360,6 +365,7 @@ export function buildInvoiceCsv(
     ], nummernVorher, schemata),
     gegenbuchungen: eintraege.filter((e) => e.storno).length,
     ohneStornorechnung: eintraege.filter((e) => e.storno && !e.i.stornoNummer).map((e) => e.i.invoiceNumber),
+    stornoSchonUebergeben: stornoNurHinweis(invoices, von, bis, schonUebergeben),
   };
 }
 

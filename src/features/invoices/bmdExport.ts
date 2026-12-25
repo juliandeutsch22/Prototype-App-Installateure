@@ -1,5 +1,6 @@
-import { stornoBelegTag } from './stornoBelegTag';
+import { stornoNummerImExport, stornoTagImExport } from './exportUebergabe';
 import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang, Zahlungsweg } from '@/types';
+import { cent } from '@/lib/betrag';
 import { csvZelle as cell } from '@/lib/csvZelle';
 
 /**
@@ -72,7 +73,8 @@ export interface BmdZeile {
 export type DebitorVon = (inv: Invoice) => string | null | undefined;
 
 /** Was der Stapel von einer abgezogenen Rechnung wissen muss: Art und Steuerbehandlung. */
-export type Abgezogene = { art?: RechnungsArt } & Pick<Invoice, 'reverseCharge' | 'vatRate'>;
+export type Abgezogene = { art?: RechnungsArt } & Pick<Invoice, 'reverseCharge' | 'vatRate'>
+  & Partial<Pick<Invoice, 'invoiceDate' | 'totalBrutto' | 'bezahltBetrag'>>;
 
 /**
  * Art und Steuerbehandlung einer abgezogenen Rechnung, nach ihrer Kennung —
@@ -93,6 +95,33 @@ export interface BmdErgebnis {
    * Sätze stehen in der Ansicht.
    */
   fehlend: string[];
+}
+
+/**
+ * AB WANN EINE ANZAHLUNG ERST MIT DER ZAHLUNG BUCHT (Kanzleirecherche, K-1 c).
+ *
+ * Die Umsatzsteuer einer Anzahlung entsteht mit ihrer Vereinnahmung, nicht mit
+ * der Rechnung (§ 19 Abs 2 Z 1 lit a UStG). Deshalb bucht die
+ * Anzahlungsrechnung im Rechnungsstapel nichts mehr; ihre Zahlung bucht im
+ * Zahlungsstapel an das Anzahlungskonto, mit dessen Steuercode.
+ *
+ * ES ZÄHLT DAS DATUM DER ANZAHLUNGSRECHNUNG, nicht das der Zahlung. Eine
+ * ältere steht bei der Kanzlei schon als Forderung, ihre Steuer ist gemeldet;
+ * ihre Zahlung gleicht weiter diese Forderung aus. So bucht jede Anzahlung von
+ * Anfang bis Ende nach einer Regel, und ein schon übergebener Zeitraum sieht
+ * beim zweiten Zusammenstellen gleich aus. Der 1. Jänner, damit die Umstellung
+ * auf ein Wirtschaftsjahr fällt und kein Monat beide Regeln mischt.
+ */
+export const ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB = '2027-01-01';
+
+const buchtMitZahlung = (r: Pick<Abgezogene, 'art' | 'invoiceDate'>): boolean =>
+  r.art === 'anzahlung' && r.invoiceDate != null && r.invoiceDate >= ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB;
+
+export interface BmdRechnungen extends BmdErgebnis {
+  /** Anzahlungsrechnungen des Zeitraums, die hier nichts buchen — erst ihre Zahlung (K-1 c). */
+  anzahlungenOhneBuchung: string[];
+  /** Verrechnete Anzahlungen, die noch nicht voll bezahlt sind: ihre Steuer käme erst mit der Zahlung. */
+  verrechnetUnbezahlt: string[];
 }
 
 /*
@@ -146,6 +175,50 @@ const satzSchluessel = (s: number | null | undefined) => (s ?? 0).toFixed(4);
 const prozent = (s: number) => `${(s * 100).toFixed(2).replace(/[.,]?0+$/, '')} %`;
 
 /**
+ * Das Anzahlungskonto einer Anzahlung — gewählt wie das Erlöskonto, nach
+ * ihrer Steuerbehandlung (Durchsicht 09.11.2026).
+ *
+ * Bis dahin ging jede Anzahlung auf das eine Anzahlungskonto mit dessen
+ * Steuercode. Eine Anzahlung mit Übergang der Steuerschuld oder mit 0 %
+ * bekam so 20 % Umsatzsteuer, die niemand schuldet, und die Umbuchung bei
+ * der Schlussrechnung zog vom Konto mehr ab, als darauf stand.
+ */
+function anzahlungskontoWahl(konten: readonly Buchungskonto[], vermisst: (satz: string) => void) {
+  const anzahlungRc = konten.find((k) => k.zweck === 'anzahlung_rc');
+  const altesAnzahlungskonto = konten.find((k) => k.zweck === 'anzahlung' && k.ustSatz == null);
+  const anzahlungen = new Map(
+    konten.filter((k) => k.zweck === 'anzahlung' && k.ustSatz != null).map((k) => [satzSchluessel(k.ustSatz), k]),
+  );
+  /*
+    DAS ANZAHLUNGSKONTO OHNE SATZ (Altbestand bis 09.11.2026) gilt für 20 %.
+    Es war das eine Konto für alle Anzahlungen, im Vorschlag mit M20, und
+    richtig nur für den Normalsatz; die Daten werden nicht umgeschrieben.
+    Ein ausdrücklich für 20 % hinterlegtes Konto geht vor.
+  */
+  const NORMALSATZ = satzSchluessel(0.2);
+  if (altesAnzahlungskonto && !anzahlungen.has(NORMALSATZ)) anzahlungen.set(NORMALSATZ, altesAnzahlungskonto);
+
+  return function anzahlungskonto(r: Pick<Invoice, 'invoiceNumber'> & Abgezogene): Buchungskonto | undefined {
+    if (r.reverseCharge) {
+      if (!anzahlungRc) {
+        vermisst('Konto für erhaltene Anzahlungen auf Bauleistungen mit Übergang der Steuerschuld (§ 19 Abs 1a UStG)');
+      }
+      return anzahlungRc;
+    }
+    if (r.vatRate == null) {
+      vermisst(
+        `Die Rechnung ${r.invoiceNumber} trägt keinen Steuersatz — ohne ihn ist kein Erlöskonto `
+        + 'zuzuordnen. Bitte den Beleg prüfen.',
+      );
+      return undefined;
+    }
+    const k = anzahlungen.get(satzSchluessel(r.vatRate));
+    if (!k) vermisst(`Konto für erhaltene Anzahlungen mit ${prozent(r.vatRate)} Umsatzsteuer`);
+    return k;
+  };
+}
+
+/**
  * Baut den Buchungsstapel für einen Zeitraum.
  *
  * STORNIERTE RECHNUNGEN GEHEN MIT, UND ZWAR ZWEIMAL, wenn beides in den
@@ -161,31 +234,17 @@ export function buildBmdCsv(
   bis: string,
   debitorVon?: DebitorVon,
   abgezogeneVon?: AbgezogeneVon,
-): BmdErgebnis {
+  /** Rechnungen, deren Gegenbuchung die Kanzlei im Buchungsstapel schon hat (G-9). */
+  schonUebergeben?: ReadonlySet<string>,
+): BmdRechnungen {
   const erloes = new Map<string, Buchungskonto>();
-  const anzahlungen = new Map<string, Buchungskonto>();
-  let altesAnzahlungskonto: Buchungskonto | undefined;
   let rc: Buchungskonto | undefined;
-  let anzahlungRc: Buchungskonto | undefined;
   let debitoren: Buchungskonto | undefined;
   for (const k of konten) {
     if (k.zweck === 'erloes') erloes.set(satzSchluessel(k.ustSatz), k);
     else if (k.zweck === 'reverse_charge') rc = k;
-    else if (k.zweck === 'anzahlung') {
-      if (k.ustSatz == null) altesAnzahlungskonto = k;
-      else anzahlungen.set(satzSchluessel(k.ustSatz), k);
-    } else if (k.zweck === 'anzahlung_rc') anzahlungRc = k;
     else if (k.zweck === 'debitoren') debitoren = k;
   }
-  /*
-    DAS ANZAHLUNGSKONTO OHNE SATZ (Altbestand bis 09.11.2026) gilt für 20 %.
-    Es war das eine Konto für alle Anzahlungen, im Vorschlag mit M20, und
-    richtig nur für den Normalsatz; die Daten werden nicht umgeschrieben.
-    Ein ausdrücklich für 20 % hinterlegtes Konto geht vor.
-  */
-  const NORMALSATZ = satzSchluessel(0.2);
-  if (altesAnzahlungskonto && !anzahlungen.has(NORMALSATZ)) anzahlungen.set(NORMALSATZ, altesAnzahlungskonto);
-
   const fehlend: string[] = [];
   const vermisst = (satz: string) => {
     if (!fehlend.includes(satz)) fehlend.push(satz);
@@ -217,48 +276,29 @@ export function buildBmdCsv(
     return k;
   }
 
-  /**
-   * Das Anzahlungskonto einer Anzahlung — gewählt wie das Erlöskonto, nach
-   * ihrer Steuerbehandlung (Durchsicht 09.11.2026).
-   *
-   * Bis dahin ging jede Anzahlung auf das eine Anzahlungskonto mit dessen
-   * Steuercode. Eine Anzahlung mit Übergang der Steuerschuld oder mit 0 %
-   * bekam so 20 % Umsatzsteuer, die niemand schuldet, und die Umbuchung bei
-   * der Schlussrechnung zog vom Konto mehr ab, als darauf stand.
-   */
-  function anzahlungskonto(r: Pick<Invoice, 'invoiceNumber'> & Abgezogene): Buchungskonto | undefined {
-    if (r.reverseCharge) {
-      if (!anzahlungRc) {
-        vermisst('Konto für erhaltene Anzahlungen auf Bauleistungen mit Übergang der Steuerschuld (§ 19 Abs 1a UStG)');
-      }
-      return anzahlungRc;
-    }
-    if (r.vatRate == null) {
-      vermisst(
-        `Die Rechnung ${r.invoiceNumber} trägt keinen Steuersatz — ohne ihn ist kein Erlöskonto `
-        + 'zuzuordnen. Bitte den Beleg prüfen.',
-      );
-      return undefined;
-    }
-    const k = anzahlungen.get(satzSchluessel(r.vatRate));
-    if (!k) vermisst(`Konto für erhaltene Anzahlungen mit ${prozent(r.vatRate)} Umsatzsteuer`);
-    return k;
-  }
+  const anzahlungskonto = anzahlungskontoWahl(konten, vermisst);
 
-  const imZeitraum = invoices
+  const alleImZeitraum = invoices
     .filter((i) => {
       if (i.invoiceDate >= von && i.invoiceDate <= bis) return true;
       // Runde 3, M7: dasselbe Belegdatum wie Liste, PDF, Archiv und Ausgangsbuch.
-      const t = stornoBelegTag(i);
+      const t = stornoTagImExport(i, schonUebergeben);
       return t != null && t >= von && t <= bis;
     })
     .sort((a, b) => a.invoiceNumber.localeCompare(b.invoiceNumber, 'de'));
+  /*
+    EINE ANZAHLUNGSRECHNUNG AB 2027 BUCHT HIER NICHTS (K-1 c), auch ihr Storno
+    nicht: was darauf eingegangen ist, geht als Rückzahlung oder Umbuchung
+    zurück. Sie braucht hier deshalb auch kein Konto.
+  */
+  const imZeitraum = alleImZeitraum.filter((i) => !buchtMitZahlung(i));
 
   if (imZeitraum.length > 0 && !debitoren) {
     vermisst('Sammelkonto für Forderungen aus Lieferungen und Leistungen (Debitoren)');
   }
 
   const zeilen: BmdZeile[] = [];
+  const verrechnetUnbezahlt: string[] = [];
 
   /*
     WIE DIE ANZAHLUNG IN DEN ERLÖS WANDERT — so, wie sie gebucht wurde
@@ -310,6 +350,10 @@ export function buildBmdCsv(
       return undefined;
     }
     if ((abgezogen.art ?? 'einzel') !== 'anzahlung') return undefined;
+    if (buchtMitZahlung(abgezogen) && abgezogen.totalBrutto != null
+      && cent(abgezogen.bezahltBetrag ?? 0) < cent(abgezogen.totalBrutto) && !verrechnetUnbezahlt.includes(v.invoiceNumber)) {
+      verrechnetUnbezahlt.push(v.invoiceNumber);
+    }
     return anzahlungskonto({ ...abgezogen, invoiceNumber: v.invoiceNumber });
   }
 
@@ -363,7 +407,8 @@ export function buildBmdCsv(
       dasselbe Ergebnis — aber keine Buchhaltung kennzeichnet einen Storno so,
       und eine Kanzlei, die ihn übersieht, korrigiert ihn nie.
     */
-    const stornoTag = storniert ? stornoBelegTag(i) : null;
+    const stornoTag = storniert ? stornoTagImExport(i, schonUebergeben) : null;
+    const stornoNummer = stornoNummerImExport(i, schonUebergeben);
     if (stornoTag != null && debitoren && habenKonto) {
       const tag = stornoTag;
       if (tag >= von && tag <= bis) {
@@ -372,8 +417,8 @@ export function buildBmdCsv(
           haben: debitoren.konto,
           belegdatum: datum(tag),
           // Mit Stornorechnung (B7) ist sie der Beleg der Stornobuchung.
-          belegnummer: i.stornoNummer ?? i.invoiceNumber,
-          buchungstext: `${i.stornoNummer ? `Stornorechnung ${i.stornoNummer} zu` : 'Storno'} ${i.invoiceNumber}${i.cancellationNote ? ` — ${i.cancellationNote}` : ''}`,
+          belegnummer: stornoNummer ?? i.invoiceNumber,
+          buchungstext: `${stornoNummer ? `Stornorechnung ${stornoNummer} zu` : 'Storno'} ${i.invoiceNumber}${i.cancellationNote ? ` — ${i.cancellationNote}` : ''}`,
           betrag: i.totalBrutto ?? 0,
           steuercode: habenKonto.steuercode ?? '',
         });
@@ -394,7 +439,7 @@ export function buildBmdCsv(
             soll: gegen.konto,
             haben: anzahlung.konto,
             belegdatum: datum(tag),
-            belegnummer: i.stornoNummer ?? i.invoiceNumber,
+            belegnummer: stornoNummer ?? i.invoiceNumber,
             buchungstext: `Storno: Anzahlung ${v.invoiceNumber} verrechnet`,
             ...umbuchung(v, anzahlung, gegen.steuercode),
           });
@@ -409,7 +454,10 @@ export function buildBmdCsv(
     Zeilen eines Steuersatzes fehlen, importiert sich fehlerfrei und bucht
     einen zu niedrigen Umsatz.
   */
-  if (fehlend.length > 0) return { csv: '', zeilen: [], fehlend };
+  const anzahlungenOhneBuchung = alleImZeitraum
+    .filter((i) => buchtMitZahlung(i) && i.invoiceDate >= von && i.invoiceDate <= bis)
+    .map((i) => i.invoiceNumber);
+  if (fehlend.length > 0) return { csv: '', zeilen: [], fehlend, anzahlungenOhneBuchung, verrechnetUnbezahlt };
 
   // Kundennummer, sonst das Sammelkonto der Debitoren (Runde 3, M5).
   const nummer = new Map(imZeitraum.map((i) => [i.invoiceNumber, debitorVon?.(i)?.trim() || '']));
@@ -418,7 +466,7 @@ export function buildBmdCsv(
     z.debitor = (r ? nummer.get(r.invoiceNumber) : '') || debitoren?.konto || '';
   }
 
-  return { csv: alsCsv(zeilen), zeilen, fehlend };
+  return { csv: alsCsv(zeilen), zeilen, fehlend, anzahlungenOhneBuchung, verrechnetUnbezahlt };
 }
 
 /*
@@ -470,6 +518,11 @@ const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
  *   hat sich kein Geld bewegt — zwei Bankzeilen buchten eine Rückzahlung und
  *   einen Eingang, die es nie gab. Die negative Hälfte schreibt keine Zeile.
  *
+ * - Zahlung auf eine Anzahlungsrechnung ab 2027 (K-1 c): Geldkonto an das
+ *   Anzahlungskonto ihrer Steuerbehandlung, mit dessen Steuercode — die Steuer
+ *   entsteht mit der Zahlung. Rückzahlung umgekehrt. Bei einer Umbuchung steht
+ *   ihr Anzahlungskonto an der Stelle der Debitoren.
+ *
  * Wie beim Rechnungsstapel: fehlt ein Konto, entsteht keine Datei — auch das
  * Geldkonto einer Zahlungsart, die im Zeitraum vorkommt. Die Bank springt
  * nicht ein: genau das war der Fehler (G-4).
@@ -503,6 +556,11 @@ export function buildBmdZahlungenCsv(
     return k;
   }
 
+  const anzahlungskonto = anzahlungskontoWahl(konten, vermisst);
+  /** Woran eine Zahlung auf diese Rechnung bucht: an die Forderung — oder, wo es keine gibt, an die Anzahlung. */
+  const kundenseite = (r: Invoice): Pick<Buchungskonto, 'konto' | 'steuercode'> | undefined =>
+    buchtMitZahlung(r) ? anzahlungskonto(r) : debitoren && { konto: debitoren.konto };
+
   const imZeitraum = zahlungen
     .filter((z) => z.datum >= von && z.datum <= bis)
     .sort((a, b) => a.datum.localeCompare(b.datum));
@@ -526,11 +584,25 @@ export function buildBmdZahlungenCsv(
       if (z.betrag < 0 || !debitoren) continue;
       const gegen = imZeitraum.find((x) => x.umbuchung && x.umbuchung === z.umbuchung && x.betrag < 0);
       const quelle = gegen ? nachId.get(gegen.invoiceId) : undefined;
-      zeilen.push({
-        soll: debitoren.konto, haben: debitoren.konto, belegdatum: datum(z.datum), belegnummer: r.invoiceNumber,
+      const vonKonto = quelle ? kundenseite(quelle) : { konto: debitoren.konto };
+      const aufKonto = kundenseite(r);
+      if (!vonKonto || !aufKonto) continue;
+      const zeile = {
+        belegdatum: datum(z.datum), belegnummer: r.invoiceNumber,
         buchungstext: `Umbuchung Guthaben ${quelle ? `${quelle.invoiceNumber} ` : ''}auf ${r.invoiceNumber} ${r.customerName}`,
-        betrag: Math.abs(z.betrag), steuercode: '', debitor,
-      });
+        betrag: Math.abs(z.betrag), debitor,
+      };
+      const vonCode = vonKonto.steuercode ?? '';
+      const aufCode = aufKonto.steuercode ?? '';
+      if (vonKonto.konto === aufKonto.konto && vonCode === aufCode) {
+        zeilen.push({ ...zeile, soll: vonKonto.konto, haben: aufKonto.konto, steuercode: '' });
+      } else if (vonCode && aufCode) {
+        // Zwei Anzahlungen mit verschiedener Steuer: eine Zeile trägt nur einen Code, also über die Debitoren.
+        zeilen.push({ ...zeile, soll: vonKonto.konto, haben: debitoren.konto, steuercode: vonCode });
+        zeilen.push({ ...zeile, soll: debitoren.konto, haben: aufKonto.konto, steuercode: aufCode });
+      } else {
+        zeilen.push({ ...zeile, soll: vonKonto.konto, haben: aufKonto.konto, steuercode: vonCode || aufCode });
+      }
       continue;
     }
     if (z.art === 'Skonto') {
@@ -571,16 +643,17 @@ export function buildBmdZahlungenCsv(
       });
       continue;
     }
-    if (!debitoren) continue;
+    const kunde = kundenseite(r);
+    if (!kunde) continue;
     const rueck = z.betrag < 0;
     zeilen.push({
-      soll: rueck ? debitoren.konto : geld.konto,
-      haben: rueck ? geld.konto : debitoren.konto,
+      soll: rueck ? kunde.konto : geld.konto,
+      haben: rueck ? geld.konto : kunde.konto,
       belegdatum: datum(z.datum),
       belegnummer: r.invoiceNumber,
       buchungstext: `${rueck ? 'Rückzahlung' : 'Zahlung'} ${r.invoiceNumber} ${text}`,
       betrag: Math.abs(z.betrag),
-      steuercode: '',
+      steuercode: kunde.steuercode ?? '',
       debitor,
     });
   }

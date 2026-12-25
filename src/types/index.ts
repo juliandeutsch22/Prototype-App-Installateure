@@ -2616,6 +2616,43 @@ export interface Mahnung {
   zurueckgenommenVonName?: string | null;
 }
 
+/**
+ * Ein Vermerk „an die Kanzlei übergeben“ (Paket 24, G-9): eine Datei des
+ * Buchhaltungs-Exports mit einem Zeitraum. Schreibt nur `export_uebergeben`.
+ */
+export interface ExportUebergabe {
+  id: string;
+  companyId: string;
+  art: 'ausgangsbuch' | 'buchungen' | 'zahlungen';
+  von: string;
+  bis: string;
+  /** Rechnungen, deren Gegenbuchung ohne Stornorechnung in der Datei stand. */
+  stornoOhneBeleg: string[];
+  uebergebenAm: number;
+  uebergebenVon?: string | null;
+  uebergebenVonName?: string | null;
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
+}
+
+/** Eine Zahlung, die sich in einem schon übergebenen Zeitraum geändert hat (G-9); schreibt nur die Datenbank. */
+export interface ExportNachtrag {
+  id: string;
+  companyId: string;
+  invoiceId: string;
+  /** Mit welcher Übergabe die Kanzlei davon erfuhr; leer = mit der nächsten. */
+  uebergabeId?: string | null;
+  vorgang: 'erfasst' | 'geaendert' | 'geloescht';
+  alt?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  neu?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  grund?: string | null;
+  erfasstAm: number;
+  erfasstVon?: string | null;
+  erfasstVonName?: string | null;
+}
+
 /** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */
 export type Zahlungsweg = 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges';
 

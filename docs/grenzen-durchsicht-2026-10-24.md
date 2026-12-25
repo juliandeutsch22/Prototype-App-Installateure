@@ -1335,6 +1335,22 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 **Entfallen** (standen nie in dieser Übersicht): „Eine Mahnung lässt sich nicht zurücknehmen“ und
 „Offene Mahnkosten verschwinden mit der Bezahlung der Rechnung“.
 
+### Paket 24, Übergabe an die Kanzlei (25.12.2026)
+
+- **Ein Nachtrag steht in keinem Stapel, sondern in einer eigenen Liste** (G-9): geänderte Zahlungen
+  eines schon übergebenen Zeitraums. Grund: liegt bei der Kanzlei — sie entscheidet, ob der übergebene
+  Monat berichtigt oder im laufenden gebucht wird; eine selbst geschriebene Korrekturzeile nähme das vorweg.
+- **Als übergeben vermerken lässt sich nur ein abgelaufener Zeitraum** (G-9). Grund fachlich: was bis zu
+  seinem Ende dazukommt, hätte die Kanzlei nicht.
+- **Was vor Paket 24 übergeben wurde, weiß Senklot nicht** (G-9). Grund: Altdaten — es stand nirgends.
+  Ein vergangener Zeitraum lässt sich nachträglich vermerken; festgehalten wird dann der heutige Stand.
+- **Löscht eine noch nicht neu geladene App eine übergebene Zahlung, steht der Nachtrag ohne Grund da**
+  (G-9). Grund: sie kennt die Frage nicht, und Löschen darf ihr nicht verwehrt werden.
+- **Anzahlungsrechnungen bis 31.12.2026 buchen weiter mit der Rechnung** (K-1 c), auch wenn sie 2027
+  bezahlt werden. Grund: Altdaten — sie stehen bei der Kanzlei schon als Forderung mit Umsatzsteuer.
+- **Eine abgezogene, noch nicht ganz bezahlte Anzahlung ist im Export ein Hinweis** (K-1 c). Grund: liegt
+  bei der Kanzlei — wie ihre Umsatzsteuer zwischen Schlussrechnung und Zahlung gebucht wird, sagt sie.
+
 ### Mit P-9 entfallen (24.12.2026)
 
 - **„Stunden ohne Buchung“ sah nur die 50 geladenen Scheine, auf Knopfdruck höchstens 150** (stand

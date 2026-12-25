@@ -381,6 +381,8 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   annahme_links_widerrufen: { auf: 'Angebote und Annahme-Links' },
   anforderungen_fuer_andere_erfasst: VERMERK,
   abholbereit_trotz_fehlbestand: VERMERK,
+  exporte_uebergeben: { auf: 'Übergaben an die Kanzlei und Nachträge' },
+  export_nachtraege: { auf: 'Übergaben an die Kanzlei und Nachträge' },
   mahnungen_ausgestellt: { auf: 'Mahnungen' },
   mahnungen_zurueckgenommen: { auf: 'Mahnungen' },
   betriebsurlaube_angelegt: VERMERK,
