@@ -41,9 +41,9 @@ Punktketten der Planung sind auf `Angaben` umgestellt; ihre Ausnahmen in `punktW
 
 - **`!eintrag` im Quelltext färbte alles um.** Tailwind liest jedes Wort im Quelltext, auch
   Programmcode: aus `!eintrag` (JavaScript „nicht“) wurde die Klasse „`.eintrag`, aber wichtig“, und die
-  schlug Konflikt, Auswahl und Fokus der Kachel. Behoben mit einer Sperrliste in `tailwind.config.js`;
-  `wichtigFalle.test.ts` hält sie. Dieselbe Falle steht bei `!link`, `!zeile`, `!huelle`, `!inhalt` und
-  `!schalter` in Bereichen anderer Pakete offen — dort nicht untersucht und nicht behoben.
+  schlug Konflikt, Auswahl und Fokus der Kachel. Beim Zusammenführen für alle Klassen behoben: rund
+  vierzig eigene Klassen hatten so eine ungewollte „wichtige“ Fassung. `tailwind.config.js` sperrt jetzt jede
+  Klasse aus unseren Stilen; die übrigen 3.245 Regeln sind unverändert. `wichtigFalle.test.ts` hält es.
 - **Zwei Bausteine mit demselben Klassennamen:** die Angaben im Fenster „Einsatz verschieben“ hießen
   beim Bauen zuerst wie die Kopfzeile der Einsatzkarte auf „Heute“ und hätten sie verstellt. Im Bild
   gesehen, umbenannt; `klasseEinmal.test.ts` meldet so etwas jetzt für alle Stildateien.

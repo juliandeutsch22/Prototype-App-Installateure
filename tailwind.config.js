@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+
 /**
  * EINE FARBROLLE, DIE AUCH MIT DECKKRAFT FUNKTIONIERT.
  *
@@ -57,18 +59,30 @@ function token(name) {
   };
 }
 
+/**
+ * `!eintrag` IST IM QUELLTEXT EINE VERNEINUNG (`if (!eintrag)`), für Tailwind
+ * aber „die Klasse `eintrag`, wichtig“: es legte von jeder Regel mit
+ * `.eintrag` eine Fassung mit `!important` an. In einer Aufzählung
+ * `:is(.eintrag, .eintrag-konflikt)` galt die auch für den Konflikt — „fehlt:
+ * …“ stand im Wochenplan grau statt in Warnfarbe (Paket 17).
+ *
+ * Gesperrt ist deshalb jede Klasse aus unseren Stilen: über dreißig heißen
+ * wie eine Variable (`zeile`, `inhalt`, `link` …), und die nächste käme sonst
+ * wieder unbemerkt dazu. Wichtig macht man eine eigene Klasse im Stil selbst.
+ * Die Klassen von Tailwind (`!p-0`) bleiben erlaubt (`wichtigFalle.test.ts`).
+ */
+function verneinteKlassen() {
+  const wurzel = new URL('./src/', import.meta.url);
+  const stile = readdirSync(new URL('styles/', wurzel)).filter((d) => d.endsWith('.css')).map((d) => `styles/${d}`);
+  const namen = ['index.css', ...stile].flatMap((d) =>
+    [...readFileSync(new URL(d, wurzel), 'utf8').matchAll(/\.([a-z][a-z0-9_-]*)/g)].map((t) => `!${t[1]}`));
+  return [...new Set(namen)];
+}
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
-  /*
-    `!eintrag` IST IM QUELLTEXT EINE VERNEINUNG (`if (!eintrag)`), für Tailwind
-    aber „die Klasse `eintrag`, wichtig“: es legte von jeder Regel mit
-    `.eintrag` eine Fassung mit `!important` an. In einer Aufzählung
-    `:is(.eintrag, .eintrag-konflikt)` galt die auch für den Konflikt — „fehlt:
-    …“ stand im Wochenplan grau statt in Warnfarbe (Paket 17,
-    `wichtigFalle.test.ts`).
-  */
-  blocklist: ['!eintrag'],
+  blocklist: verneinteKlassen(),
   // Gatet alle hover:-Utilities hinter @media (hover: hover), damit Touch
   // (Baustelle) keine klebrigen Hover-Zustände auslöst.
   future: { hoverOnlyWhenSupported: true },

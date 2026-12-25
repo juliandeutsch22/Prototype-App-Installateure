@@ -21,6 +21,13 @@ const bauen = async (blocklist: string[]) => {
   return r.css;
 };
 
+/** Die ganzen Stile der App, wie der Bau sie erzeugt. */
+const ganzeStile = async (blocklist: string[]) => {
+  const css = ['src/index.css', ...readdirSync('src/styles').filter((d) => d.endsWith('.css')).map((d) => `src/styles/${d}`)]
+    .map((d) => readFileSync(d, 'utf8').replace(/@import [^;]+;/g, '')).join('\n');
+  return (await postcss([tailwind({ ...konfig, blocklist } as never)]).process(css, { from: undefined })).css;
+};
+
 describe('`!eintrag` im Quelltext baut keine wichtige Klasse', () => {
   it('mit der Sperre der App nicht — ohne sie schon (Gegenprobe)', async () => {
     const sperre = konfig.blocklist ?? [];
@@ -31,9 +38,28 @@ describe('`!eintrag` im Quelltext baut keine wichtige Klasse', () => {
     expect(await bauen(sperre)).toContain('.eintrag');
   });
 
-  it('der Anlass steht noch im Quelltext — sonst kann die Sperre weg', () => {
+  it('gesperrt ist jede Klasse aus unseren Stilen, nicht aber die von Tailwind', async () => {
+    const sperre = new Set(konfig.blocklist ?? []);
+    for (const k of ['zeile', 'inhalt', 'link', 'schalter', 'huelle', 'arbeitstag']) expect(sperre.has(`!${k}`), k).toBe(true);
+    const css = postcss.parse(await ganzeStile([...sperre]));
+    const eigene: string[] = [];
+    css.walkRules((r) => { for (const t of r.selector.matchAll(/\\!([a-z][\w-]*)/g)) if (sperre.has(`!${t[1]}`)) eigene.push(t[1]); });
+    expect(eigene).toEqual([]);
+    // Bleibt gleich: was im Quelltext mit Absicht wichtig ist, gibt es weiter.
+    const r = await postcss([tailwind({ ...konfig, content: [{ raw: "className='!p-0 !hidden'" }] } as never)]).process('@tailwind utilities;', { from: undefined });
+    expect(r.css).toMatch(/\.\\!p-0/);
+    expect(r.css).toMatch(/\.\\!hidden/);
+  }, 60_000);
+
+  it('Gegenprobe: ohne die Sperre entstehen sie wirklich', async () => {
+    expect(await ganzeStile([])).toMatch(/\.\\!(zeile|inhalt|link)\b/);
+  }, 60_000);
+
+  it('niemand setzt eine eigene Klasse mit Ausrufezeichen — sie fehlte dann', () => {
+    const sperre = new Set(konfig.blocklist ?? []);
     const quellen = (readdirSync('src', { recursive: true }) as string[]).filter((d) => /\.tsx?$/.test(d));
-    expect(quellen.some((d) => /!eintrag\b/.test(readFileSync(`src/${d}`, 'utf8')))).toBe(true);
-    expect(readFileSync('src/styles/lot-planung.css', 'utf8')).toMatch(/:is\(\.eintrag\b/);
+    const gesetzt = quellen.flatMap((d) => [...readFileSync(`src/${d}`, 'utf8').matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)]
+      .flatMap((t) => (t[1] ?? t[2].replace(/\$\{[^}]*\}/g, ' ')).split(/\s+/)).filter((k) => sperre.has(k)).map((k) => `${d}: ${k}`));
+    expect(gesetzt).toEqual([]);
   });
 });
