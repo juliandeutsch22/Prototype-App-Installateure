@@ -163,13 +163,39 @@ async function listeMitZeilen(page: Page) {
   await page.waitForTimeout(700);
 }
 
+/*
+  DIE ZEITERFASSUNG MITTEN IM MONAT (25.12.2026). Sie zeigt den laufenden
+  Monat, und am Monatsersten stehen dort noch keine vier Buchungen: diese
+  Prüfungen warteten dann vergeblich auf ihre Liste. Verschoben wird nur
+  `Date`. Die Uhr von Playwright ersetzte auch `requestAnimationFrame`, und
+  hier wird die Bewegung Bild für Bild gemessen.
+*/
+async function mittenImMonat(page: Page) {
+  await page.addInitScript((soll) => {
+    const Echt = Date;
+    const versatz = Echt.parse(soll) - Echt.now();
+    window.Date = class extends Echt {
+      constructor(...a: unknown[]) {
+        if (a.length) super(...(a as [number]));
+        else super(Echt.now() + versatz);
+      }
+      static now() { return Echt.now() + versatz; }
+    } as DateConstructor;
+  }, '2026-11-25T09:00:00+01:00');
+}
+
+async function zeitenOeffnen(page: Page) {
+  await mittenImMonat(page);
+  await page.goto(pfad('/time'));
+  await listeMitZeilen(page);
+}
+
 test.describe('B2 Zeile verschwindet', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   for (const reduziert of [false, true]) test(`klappt zusammen, Nachbarn rücken nach${reduziert ? ' — reduziert: sofort, dasselbe Endbild' : ''}`, async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: reduziert ? 'reduce' : 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const ergebnis = await page.evaluate(async () => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       const zeilen = [...ul.querySelectorAll<HTMLElement>(':scope > li.zeile')];
@@ -235,8 +261,7 @@ test.describe('B2 Zeile verschwindet', () => {
 
   test('das Abbild ist stumm und nicht bedienbar; der Fokus geht auf die nächste Zeile', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const r = await page.evaluate(() => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       const zeilen = [...ul.querySelectorAll<HTMLElement>(':scope > li.zeile')];
@@ -255,8 +280,7 @@ test.describe('B2 Zeile verschwindet', () => {
 
   test('ein Austausch vieler Zeilen (Filter) bewegt nichts', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const geister = await page.evaluate(() => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       for (const z of [...ul.querySelectorAll(':scope > li.zeile')].slice(0, 4)) z.remove();
@@ -318,8 +342,7 @@ test.describe('B3 Zeile kommt dazu', () => {
 
   test('blendet ein, trägt kurz die Auswahlfläche, Nachbarn rücken von oben nach', async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const { bilder, auswahlRgb } = await einfuegen(page, 'neu');
     // Der Weg nur in Chromium (siehe oben); das Endbild gilt überall.
     if (browserName !== 'webkit') {
@@ -333,16 +356,14 @@ test.describe('B3 Zeile kommt dazu', () => {
 
   test('mit reduzierter Bewegung steht sie sofort da, ohne Markierung', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const { bilder, auswahlRgb } = await einfuegen(page, 'neu');
     expect(bilder.every((b) => b.deck === 1 && b.y === 0 && b.grund !== auswahlRgb)).toBe(true);
   });
 
   test('gleich geblieben: umgestellte Zeilen und das erste Füllen einer Liste werden nicht markiert', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     for (const art of ['umstellen', 'leere-liste'] as const) {
       const { bilder, auswahlRgb } = await einfuegen(page, art);
       expect(bilder.every((b) => b.deck === 1 && b.grund !== auswahlRgb), art).toBe(true);
@@ -577,8 +598,7 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   test('der gesehene Platzhalter blendet aus, während der Inhalt einblendet', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const bilder = await laden(page, 400);
     expect(bilder[0].geist).toBeGreaterThan(0.3);
     expect(bilder[0].inhalt).toBeLessThan(0.7);
@@ -622,8 +642,7 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
 
   test('gleich geblieben: ein schnelles Laden (Platzhalter nie zu sehen) und reduzierte Bewegung zeigen den Inhalt sofort', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     expect((await laden(page, 50)).every((b) => b.geist === null && b.inhalt === 1)).toBe(true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect((await laden(page, 400)).every((b) => b.geist === null && b.inhalt === 1)).toBe(true);
@@ -798,8 +817,7 @@ test.describe('B10 Aufklappen', () => {
   test('zuklappen: der Inhalt klappt als Abbild zusammen, die Woche darunter gleitet hinauf; aufklappen umgekehrt', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const zu = await umschalten(page);
     expect(zu.some((b) => b.geist)).toBe(true);
     expect(Math.max(...zu.map((b) => b.y))).toBeGreaterThan(40);
@@ -811,8 +829,7 @@ test.describe('B10 Aufklappen', () => {
 
   test('mit reduzierter Bewegung klappt es ohne Weg', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     // Vor dem Tipp die alte Lage, danach sofort die neue — kein Bild dazwischen, kein Abbild.
     for (const bilder of [await umschalten(page), await umschalten(page)]) {
       expect(bilder.every((b) => !b.geist)).toBe(true);
@@ -1152,6 +1169,7 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
 test.describe('U7 Zeiterfassung am Handy', () => {
   test('kompakte Zeile, Löschen im Fenster mit derselben Rückfrage', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const zeilen = page.locator('#meine-eintraege li.zeile');
     await expect(zeilen.first()).toBeVisible();
@@ -1181,6 +1199,7 @@ test.describe('U7 Zeiterfassung am Handy', () => {
 
   test('gleich geblieben: ab dem Tablet die Zeile wie bisher, mit Papierkorb', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const erste = page.locator('#meine-eintraege li.zeile').first();
     await expect(erste).toBeVisible();
@@ -1248,6 +1267,7 @@ test.describe('F15 Wischen an der Zeile', () => {
 
   test('Zeiterfassung: nach links gewischt steht „Löschen“, ein Tipp fragt wie bisher nach', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Echte Touchereignisse werden über die Chromium-Schnittstelle eingespeist.');
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const zeile = page.locator('#meine-eintraege li.zeile[data-wischbar]').first();
     await expect(zeile).toBeVisible();
@@ -1295,6 +1315,7 @@ test.describe('F15 Wischen an der Zeile', () => {
 
   test('gleich geblieben: am Schreibtisch keine Wischfläche', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await expect(page.locator('[data-wischbar], .wisch-aktionen')).toHaveCount(0);
@@ -1327,6 +1348,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
   test('als App: von oben gezogen kommt das Zeichen mit, losgelassen holen die Listen nach', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
     await alsApp(page);
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);
@@ -1341,6 +1363,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
   test('ein kurzer Zug oder ein Zug mitten in der Seite holt nichts', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
     await alsApp(page);
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);
@@ -1352,6 +1375,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
 
   test('gleich geblieben: im Browser (eigenes Neuladen) keine zweite Geste', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);
