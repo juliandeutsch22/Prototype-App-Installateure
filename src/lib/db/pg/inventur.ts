@@ -22,6 +22,8 @@ export interface Zaehlliste {
   zustand: 'offen' | 'gebucht';
   angelegtAm: number;
   angelegtVonName: string | null;
+  /** Der Fahrer hat seine Zählung abgegeben (E-B11); leer: niemand oder eine Datenbank ohne die Spalte. */
+  vorgezaehltAm?: number | null;
   gebuchtAm: number | null;
   gebuchtVonName: string | null;
   artikel: number;
@@ -110,6 +112,7 @@ function alsListe(d: Record<string, unknown>): Zaehlliste {
     zustand: d.zustand === 'gebucht' ? 'gebucht' : 'offen',
     angelegtAm: ms(d.angelegt_am) ?? 0,
     angelegtVonName: text(d.angelegt_von_name),
+    vorgezaehltAm: ms(d.vorgezaehlt_am),
     gebuchtAm: ms(d.gebucht_am),
     gebuchtVonName: text(d.gebucht_von_name),
     artikel: Number(d.artikel ?? 0),
@@ -152,7 +155,7 @@ export async function inventurLaden(id: string): Promise<ZaehllisteVoll> {
   const kopf = alsListe({ ...d, ort: d.lagerort_id });
   return {
     id: kopf.id, ort: kopf.ort, ortName: kopf.ortName, imHauptlager: d.ort_art === 'haupt', bezeichnung: kopf.bezeichnung, stichtag: kopf.stichtag, zustand: kopf.zustand,
-    angelegtAm: kopf.angelegtAm, angelegtVonName: kopf.angelegtVonName, gebuchtAm: kopf.gebuchtAm,
+    angelegtAm: kopf.angelegtAm, angelegtVonName: kopf.angelegtVonName, vorgezaehltAm: kopf.vorgezaehltAm, gebuchtAm: kopf.gebuchtAm,
     gebuchtVonName: kopf.gebuchtVonName,
     auswahl: (d.auswahl ?? {}) as ZaehllisteVoll['auswahl'],
     grund: text(d.grund),
@@ -248,4 +251,19 @@ export async function inventurBuchen(
 /** Eine offene Liste verwerfen — gebucht ist nichts. */
 export async function inventurVerwerfen(inventur: string): Promise<void> {
   await rpc<null>('inventur_verwerfen', { p_inventur: inventur });
+}
+
+/** Die offenen Zähllisten des eigenen Fahrzeugs — für den Fahrer, der es vorzählt (E-B11). */
+export async function fahrzeugZaehllisten(ort: string): Promise<Zaehlliste[]> {
+  return (await rpc<Record<string, unknown>[] | null>('fahrzeug_zaehllisten', { p_ort: ort }) ?? []).map(alsListe);
+}
+
+/** Das eigene Fahrzeug zu zählen beginnen — oder auf der offenen Liste weiterzählen. Liefert die Kennung der Liste. */
+export async function fahrzeugZaehlen(ort: string): Promise<string> {
+  return String(await rpc<string>('fahrzeug_zaehlen', { p_ort: ort }));
+}
+
+/** Die Zählung abgeben: geprüft und gebucht wird im Lager. Liefert den Zeitpunkt. */
+export async function inventurAbgeben(inventur: string): Promise<number> {
+  return Date.parse(await rpc<string>('inventur_abgeben', { p_inventur: inventur }));
 }

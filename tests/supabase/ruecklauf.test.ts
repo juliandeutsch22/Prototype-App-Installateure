@@ -127,6 +127,8 @@ beforeAll(async () => {
     erwartet: { bestand_von: 10 }, menge: 4, einheit: 'Stk' } });
   expect(um.error).toBeNull();
   expect(um.data.ergebnis).toBe('ausgefuehrt');
+  // E-B16: was gerade im Fahrzeug liegt, als seine Bestückung.
+  expect((await chef.client.rpc('bestueckung_uebernehmen', { p_ort: busOrt, p_von: busOrt })).data).toBe(1);
   /*
     BESTELLVORSCHLAG (M04b): ein Artikel mit Mindestmenge, Sollbestand und
     Verpackungseinheit, sein Vorschlag übernommen — ein Posten der
@@ -255,6 +257,8 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
       fahrzeuge: (await admin.from('fahrzeuge').select('id, kennzeichen, standardfahrer_uid, aktiv').eq('company_id', BETRIEB).order('id')).data,
       // M-7: wer das Fahrzeug mitfährt.
       fahrer: (await admin.from('fahrzeug_fahrer').select('id, fahrzeug_id, user_id').eq('company_id', BETRIEB).order('id')).data,
+      // E-B16: was in den Fahrzeugen liegen soll.
+      bestueckung: (await admin.from('fahrzeug_bestueckung').select('id, lagerort_id, material_id, soll').eq('company_id', BETRIEB).order('id')).data,
       bestaende: (await admin.from('lagerbestaende').select('lagerort_id, material_id, menge, revision').eq('company_id', BETRIEB).order('lagerort_id')).data,
       bewegungen: (await admin.from('lagerbewegungen').select('id, art, menge, bestand_nachher, lagerort_id, gegenort_id, vorgang')
         .eq('company_id', BETRIEB).order('id')).data,
@@ -269,6 +273,7 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
     const lager = await lagerVorher();
     expect(lager.orte!.map((o) => o.art).sort()).toEqual(['fahrzeug', 'haupt']);
     expect(lager.fahrer).toHaveLength(1);
+    expect(lager.bestueckung).toEqual([expect.objectContaining({ soll: 4 })]);
     expect(lager.bestaende).toEqual([expect.objectContaining({ menge: 4, revision: 1 })]);
     expect(lager.bewegungen!.filter((b) => b.art === 'umlagerung')).toHaveLength(2);
     expect(lager.befehle).toHaveLength(2);

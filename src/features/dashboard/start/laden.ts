@@ -38,6 +38,7 @@ import { materialdeckung } from '@/lib/db/materialdeckung';
 import { deckungJeEinsatz } from '@/features/assignments/materialDeckung';
 import { lagerListe } from '@/lib/db/materials';
 import { knappGrenze } from '@/features/orders/lagerartikel';
+import { inventurListen, type Zaehlliste } from '@/lib/db/inventur';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import {
@@ -185,6 +186,8 @@ export interface StartDaten {
   orders?: MaterialOrder[];
   lagerPosten?: EinkaufPosten[];
   knapp?: KnappStand;
+  /** Zählungen, die Fahrer abgegeben haben und die das Lager noch bucht (E-B11). */
+  vorgezaehlt?: Zaehlliste[];
   // Buchhaltung
   /**
    * Die offenen Forderungen als Zahlen und die ersten je Abschnitt
@@ -576,12 +579,16 @@ export async function lager(
   was: { posten: boolean; bestand: boolean },
 ): Promise<Partial<StartDaten>> {
   const { user } = k;
-  const [orders, posten, bestand] = await Promise.all([
+  const [orders, posten, bestand, vorgezaehlt] = await Promise.all([
     listOpenOrders(user.companyId),
     was.posten ? still(() => listLagerPosten(user.companyId), [] as EinkaufPosten[]) : Promise.resolve([]),
     was.bestand ? knappeArtikel(knappGrenze(k.company)) : Promise.resolve(undefined),
+    // Gefragt wird nur, wo Fahrer überhaupt vorzählen dürfen.
+    was.bestand && k.company?.lagerFahrerZaehlt
+      ? still(() => inventurListen().then((l) => l.filter((z) => z.zustand === 'offen' && z.vorgezaehltAm)), [])
+      : Promise.resolve([]),
   ]);
-  return { orders, lagerPosten: posten, knapp: bestand };
+  return { orders, lagerPosten: posten, knapp: bestand, vorgezaehlt };
 }
 
 async function knappeArtikel(grenze: number | null): Promise<KnappStand> {

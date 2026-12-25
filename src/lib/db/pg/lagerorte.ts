@@ -259,3 +259,51 @@ export async function umlagern(a: UmlagerAuftrag, vorgang: string = crypto.rando
   }
   throw new Error('Ob umgelagert wurde, ist offen — die Verbindung riss ab. Bitte die Bestände neu laden und nachsehen, bevor erneut umgelagert wird.');
 }
+
+/** Ein Artikel der Sollbestückung eines Fahrzeugs und was davon fehlt (E-B16). */
+export interface BestueckungsZeile {
+  materialId: string;
+  name: string;
+  artikelnummer: string | null;
+  einheit: string;
+  soll: number;
+  /** Was gerade im Fahrzeug liegt. */
+  ist: number;
+  /** Bestand im Hauptlager — der erwartete Stand der Umlagerung. */
+  bestand: number;
+  /** Was davon nicht zugesagt ist. */
+  frei: number;
+}
+
+/** Die Sollbestückung eines Fahrzeugs mit dem, was darin liegt und im Hauptlager frei ist. */
+export async function bestueckungLage(ortId: string): Promise<BestueckungsZeile[]> {
+  const { data, error } = await derClient().rpc('bestueckung_lage', { p_ort: ortId });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((z) => ({
+    materialId: String(z.material_id),
+    name: String(z.name),
+    artikelnummer: z.artikelnummer ? String(z.artikelnummer) : null,
+    einheit: String(z.einheit),
+    soll: Number(z.soll),
+    ist: Number(z.ist),
+    bestand: Number(z.bestand),
+    frei: Number(z.frei),
+  }));
+}
+
+/** Wie viel von einem Artikel im Fahrzeug liegen soll — `null` nimmt ihn aus der Bestückung. */
+export async function bestueckungSetzen(ortId: string, materialId: string, soll: number | null): Promise<void> {
+  const { error } = await derClient().rpc('bestueckung_setzen', { p_ort: ortId, p_material: materialId, p_soll: soll });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Die Bestückung eines anderen Fahrzeugs übernehmen — oder mit `vonId ===
+ * ortId`, was gerade darin liegt. Festgelegtes bleibt; zurück kommt, wie
+ * viele Artikel dazukamen.
+ */
+export async function bestueckungUebernehmen(ortId: string, vonId: string): Promise<number> {
+  const { data, error } = await derClient().rpc('bestueckung_uebernehmen', { p_ort: ortId, p_von: vonId });
+  if (error) throw new Error(error.message);
+  return Number(data);
+}

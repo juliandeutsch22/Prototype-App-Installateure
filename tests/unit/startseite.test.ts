@@ -113,6 +113,25 @@ describe('Verbrauch am Schein offen', () => {
   });
 });
 
+/* E-B11 (Paket 25). GEGENPROBE: ohne die Änderung gibt es den Abschnitt nicht. */
+describe('Vorgezählte Fahrzeuge', () => {
+  const umfeld: Umfeld = { rolle: 'verwaltung', heute: HEUTE, jetzt: JETZT, darf: () => true, urlaubEntscheiden: false };
+  const liste = (id: string, am: number) => ({
+    id, ort: 'o', ortName: `Fahrzeug ${id}`, bezeichnung: null, stichtag: null, zustand: 'offen' as const, angelegtAm: 1,
+    angelegtVonName: null, vorgezaehltAm: am, gebuchtAm: null, gebuchtVonName: null, artikel: 8, gezaehlt: 7, abweichend: 0,
+  });
+  it('stehen im Lager, die älteste Abgabe zuerst, und führen in die Zählliste', () => {
+    const a = startseite({ vorgezaehlt: [liste('b', 2e12), liste('a', 1e12)] }, umfeld).abschnitte.find((x) => x.key === 'zaehlung')!;
+    expect(a.zeilen.map((z) => [z.titel, z.detail, z.schritt, z.to])).toEqual([
+      ['Fahrzeug a', '7 von 8 gezählt', 'Prüfen und buchen', '/lager/inventur/a'],
+      ['Fahrzeug b', '7 von 8 gezählt', 'Prüfen und buchen', '/lager/inventur/b'],
+    ]);
+  });
+  it('ohne Abgabe steht nichts da', () => {
+    expect(startseite({ vorgezaehlt: [] }, umfeld).abschnitte.map((x) => x.key)).not.toContain('zaehlung');
+  });
+});
+
 describe('Verwaltung', () => {
   it('offene Anforderungen: Eil zuerst, dann die älteste; „In Bearbeitung“ zählt nicht', () => {
     const a = offeneAnforderungen([

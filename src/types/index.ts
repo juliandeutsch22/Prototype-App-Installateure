@@ -305,6 +305,8 @@ export interface Company {
    * zurück (M04a, M-7). Ab Werk aus: das Lager bucht die Verwaltung oder die Leitung.
    */
   lagerRueckgabeFahrer?: boolean;
+  /** Der Fahrer zählt sein Fahrzeug vor, das Lager prüft und bucht (E-B11). Ab Werk aus. */
+  lagerFahrerZaehlt?: boolean;
   /**
    * Ab welcher Änderung in Prozent der Übernahmebericht eines Katalogs einen
    * Preissprung nennt (M03a, E04). Vorgabe 10; schreibt die Spitze.

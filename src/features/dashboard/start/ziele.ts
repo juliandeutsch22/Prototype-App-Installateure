@@ -29,6 +29,9 @@ export const ZIEL = {
    */
   einkauf: '/anforderungen?reiter=einkauf',
   lagerKnapp: '/lager?filter=knapp',
+  /** Eine Zählliste des Lagers (E-B11: vom Fahrer vorgezählt). */
+  zaehlliste: (id: string) => `/lager/inventur/${q(id)}`,
+  inventur: '/lager?reiter=inventur',
   /** Ein Angebot auf seiner eigenen Seite (dort auch die Baustelle, die daraus entstand). */
   angebot: (id: string) => `/quotes/${q(id)}`,
   angebote: '/quotes',

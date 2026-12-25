@@ -41,6 +41,7 @@ const zaehlen = vi.fn(async (_z: string, menge: number | null) => ({ gezaehlt: m
 const vorschauHolen = vi.fn(async () => vorschau());
 const buchen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ art: 'gebucht', gebucht: 2, abweichend: 1, ueberholt: 0, nichtGezaehlt: 1 }));
 const verwerfen = vi.fn(async () => undefined);
+const abgeben = vi.fn(async () => Date.parse('2026-12-20T09:05:00Z'));
 
 vi.mock('@/lib/db/inventur', () => ({
   inventurLaden: () => laden(),
@@ -48,6 +49,7 @@ vi.mock('@/lib/db/inventur', () => ({
   inventurVorschau: () => vorschauHolen(),
   inventurBuchen: (...a: unknown[]) => buchen(...a),
   inventurVerwerfen: () => verwerfen(),
+  inventurAbgeben: () => abgeben(),
   inventurArtikelHinzufuegen: vi.fn(),
 }));
 vi.mock('@/lib/db/materials', () => ({ sucheKatalog: vi.fn(async () => []) }));
@@ -74,6 +76,50 @@ beforeEach(() => {
   zaehlen.mockClear();
   buchen.mockClear();
   vorschauHolen.mockClear();
+});
+
+/* E-B11 (Paket 25). GEGENPROBE: ohne die Änderung steht auch hier „Abweichungen buchen“, und das Abgeben fehlt. */
+describe('Der Fahrer zählt vor', () => {
+  const alsFahrer = () => render(
+    <MemoryRouter initialEntries={['/material/zaehlen/i1']}>
+      <ToastProvider>
+        <Routes>
+          <Route path="/material/zaehlen/:id" element={<ZaehllisteView vorzaehlen />} />
+          <Route path="/material" element={<p>Material</p>} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+
+  it('gibt ab statt zu buchen — mit Rückfrage, was noch fehlt; die Zählung bleibt änderbar', async () => {
+    const nutzer = userEvent.setup();
+    alsFahrer();
+    await nutzer.click(await screen.findByRole('button', { name: 'Zählung abgeben' }));
+    expect(screen.queryByRole('button', { name: 'Abweichungen buchen' })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Zählung abgeben?' });
+    expect(within(dialog).getByText(/2 Artikel sind noch nicht gezählt/)).toBeInTheDocument();
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Abgeben' }));
+    await waitFor(() => expect(abgeben).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Abgegeben am 20.12.2026/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Muffe: gezählt in Stk' })).toBeEnabled();
+    expect(vorschauHolen).not.toHaveBeenCalled();
+  });
+
+  it('verwerfen kann er nicht, Artikel hinzufügen schon', async () => {
+    const nutzer = userEvent.setup();
+    alsFahrer();
+    await nutzer.click(await screen.findByRole('button', { name: /Weitere Aktionen|Mehr/ }));
+    expect(await screen.findByRole('menuitem', { name: /Artikel hinzufügen/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /verwerfen/ })).not.toBeInTheDocument();
+  });
+
+  it('das Lager sieht, dass abgegeben ist, und bucht wie bisher', async () => {
+    liste = { ...OFFEN(), vorgezaehltAm: Date.parse('2026-12-20T09:05:00Z') };
+    zeigen();
+    expect(await screen.findByText(/Der Fahrer ist fertig/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abweichungen buchen' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /abgeben/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('Zählliste (F14)', () => {

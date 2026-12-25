@@ -28,6 +28,7 @@ import type { AngeboteOffenStand, OffenerWiderruf, UeberLinkAngenommen } from '@
 import type { RueckgabeNachRechnung } from '@/lib/db/invoices';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
 import type { VerbrauchOffenStand } from '@/lib/db/workSheets';
+import type { Zaehlliste } from '@/lib/db/inventur';
 import type { NotzugangMeldung } from '@/lib/db/support';
 import type { OffeneEingaenge } from './laden';
 
@@ -275,6 +276,20 @@ export function unterMindestmenge(stand: KnappStand): Abschnitt | null {
     zeilen,
     weiter: stand.anzahl > zeilen.length ? { to: ZIEL.lagerKnapp } : undefined,
   };
+}
+
+/** Vom Fahrer vorgezählte Fahrzeuge (E-B11): das Lager prüft und bucht — die älteste Abgabe zuerst. */
+export function vorgezaehlteFahrzeuge(listen: readonly Zaehlliste[]): Abschnitt | null {
+  return abschnitt('zaehlung', 'Vorgezählte Fahrzeuge', [...listen]
+    .sort((a, b) => (a.vorgezaehltAm ?? 0) - (b.vorgezaehltAm ?? 0))
+    .map((l) => ({
+      key: `zaehlung-${l.id}`,
+      titel: l.ortName,
+      detail: `${l.gezaehlt} von ${l.artikel} gezählt`,
+      status: { text: `seit ${tagKurzMs(l.vorgezaehltAm!)}`, ton: 'leise' },
+      schritt: 'Prüfen und buchen',
+      to: ZIEL.zaehlliste(l.id),
+    })), ZIEL.inventur);
 }
 
 /** Bestellt, heute erwartet — Anforderungen und eigene Posten des Büros. */

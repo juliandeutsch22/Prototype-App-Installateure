@@ -30,6 +30,7 @@ import Button from '@/components/Button';
 import { Warnung } from '@/components/Badge';
 import Metric, { MetricRow } from '@/components/Metric';
 import PageHeader from '@/components/PageHeader';
+import FahrzeugAuffuellen from './FahrzeugAuffuellen';
 import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
 import { Messlatte } from '@/components/Lotwege';
@@ -145,6 +146,7 @@ export default function StockView() {
   const ortWert = params.get('ort') ?? HAUPTLAGER;
   const weitere = useMemo(() => weitereOrte(lo.orte), [lo.orte]);
   const ort = weitere.some((o) => o.id === ortWert) ? ortWert : HAUPTLAGER;
+  const ortFahrzeug = weitere.find((o) => o.id === ort && o.art === 'fahrzeug');
   const setOrt = (o: string) => {
     const neu = new URLSearchParams(params);
     if (o) neu.set('ort', o);
@@ -553,6 +555,7 @@ export default function StockView() {
             {lo.mitWeiteren && (
               <>
                 {' '}Mit „Ort“ zeigt die Liste, was an einem weiteren Lager oder in einem Fahrzeug liegt.
+                „Auffüllen“ zeigt dort, was auf die Bestückung eines Fahrzeugs fehlt, und lagert es um.
                 Reserviert wird nur gegen das Hauptlager; an einem weiteren Ort ist frei, was dort liegt.
                 Umlagern bucht beide Orte in einem Zug.
               </>
@@ -694,6 +697,19 @@ export default function StockView() {
                   zusatz={ortWahl}
                   suche={{ id: 'stocksearch', wert: search, onChange: setSearch, platzhalter: 'Name, Kategorie oder Art.-Nr.' }}
                 />
+                {/* E-B16: beladen wird, wer das Lager führt — und nur ein Fahrzeug hat eine Bestückung. */}
+                {ortFahrzeug && canProcessOrders(user.role) && (
+                  <FahrzeugAuffuellen
+                    ort={ortFahrzeug}
+                    orte={weitere}
+                    companyId={user.companyId}
+                    stand={ortStand + runde}
+                    onUmgelagert={() => {
+                      setBewegungStand((n) => n + 1);
+                      setOrtStand((n) => n + 1);
+                    }}
+                  />
+                )}
                 <div>
                   {error ? (
                     <div className="px-4 pb-4"><ErrorState message="Der Bestand an diesem Ort konnte nicht geladen werden." onRetry={neuVersuchen} /></div>

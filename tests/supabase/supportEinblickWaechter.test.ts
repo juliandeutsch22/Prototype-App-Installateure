@@ -43,7 +43,7 @@ const tag = (n: number) => {
 
 interface Fx {
   projekt: string; nummer: string; kunde: string; kunde2: string; artikel: string; schein: string;
-  monteur: string; admin: string; ruestliste: string; angebot: string; lagerort: string; inventur: string;
+  monteur: string; admin: string; ruestliste: string; angebot: string; lagerort: string; bus: string; inventur: string;
   vorgang: string; kanal: string; nachricht: string; verrechnet: string; lauf: string;
 }
 
@@ -75,8 +75,10 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   baustellen_stunden: (f) => ({ p_nummern: [f.nummer] }),
   befehl_stand: (f) => ({ p_vorgang: f.vorgang }),
   bestellvorschlaege: () => ({}),
+  bestueckung_lage: (f) => ({ p_ort: f.bus }),
   buchungstage_je_person: () => ({ p_von: tag(-7), p_bis: tag(7) }),
   einsatz_tage: () => ({ p_von: tag(-7), p_bis: tag(7) }),
+  fahrzeug_zaehllisten: (f) => ({ p_ort: f.bus }),
   fehlerprotokoll_plattform: () => ({ p_tage: 30 }),
   inventur_laden: (f) => ({ p_inventur: f.inventur }),
   inventur_listen: () => ({ p_grenze: 20 }),
@@ -177,7 +179,7 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   // Verrechnungsstand der Scheine (S-13) und seine Schwestern.
   'schein_verrechnung', 'scheine_verrechnet', 'scheine_unverrechnet', 'scheine_unverrechnet_baustellen', 'scheine_unverrechnet_stand',
   // Planung, Lager, Katalog, Kunden — wie der Administrator.
-  'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
+  'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'bestueckung_lage', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
   'katalog_nach_namen', 'katalog_suchen', 'katalog_nummern_suche', 'artikel_vergleich', 'liegenschaften_suche',
   'naechste_kundennummer', 'rechnungen_des_kunden', 'support_bereiche', 'preisspruenge',
   // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
@@ -227,6 +229,7 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   baustelle_abschluss_lage: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Abschließen); mit „mitarbeiten“ geht sie (N-S-2)' },
   baustelle_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen einer Baustelle)' },
   artikel_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen/Auslaufen eines Artikels)' },
+  fahrzeug_zaehllisten: { grund: 'Die offene Zählung des eigenen Fahrzeugs (E-B11) — nur für wen es fährt; der Support liest Zähllisten über `inventur_listen`' },
   inventur_vorschau: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Inventur buchen)' },
   kunden_zusammenfuehren_vorschau: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Zusammenführen — „Der Support kann nicht zusammenführen“, Handbuch)' },
   schein_verbrauch_offen: { grund: 'Erinnerung an eine Handlung, die der Support mit „ansehen“ nicht ausführt (Verbrauch am Schein buchen)' },
@@ -411,6 +414,11 @@ beforeAll(async () => {
   await pflicht(admin.from('befehle_vorgaenge').insert({
     company_id: W, vorgang, befehl: 'umlagern', nutzlast_hash: 'x', ergebnis: { ergebnis: 'gebucht' },
   }));
+  // E-B16: ein Fahrzeug mit Bestückung.
+  const fahrzeug = (await pflicht(admin.from('fahrzeuge').insert({ company_id: W, kennzeichen: 'W-WAE1' }).select('id').single()) as { id: string }).id;
+  const bus = (await pflicht(admin.from('lagerorte').select('id').eq('fahrzeug_id', fahrzeug).maybeSingle()) as { id: string } | null)?.id
+    ?? (await pflicht(admin.from('lagerorte').insert({ company_id: W, art: 'fahrzeug', bezeichnung: 'W-WAE1', fahrzeug_id: fahrzeug }).select('id').single()) as { id: string }).id;
+  await pflicht(admin.from('fahrzeug_bestueckung').insert({ company_id: W, lagerort_id: bus, material_id: artikel, soll: 3 }));
   const inventur = (await pflicht(admin.from('inventuren').insert({
     company_id: W, lagerort_id: lagerort, bezeichnung: 'Jahresinventur', stichtag: HEUTE,
   }).select('id').single()) as { id: string }).id;
@@ -429,7 +437,7 @@ beforeAll(async () => {
 
   fx = {
     projekt, nummer, kunde: kunde.id, kunde2: kunde2.id, artikel, schein, monteur: monteur.uid, admin: administrator.uid,
-    ruestliste, angebot, lagerort, inventur, vorgang, kanal, nachricht, verrechnet, lauf,
+    ruestliste, angebot, lagerort, bus, inventur, vorgang, kanal, nachricht, verrechnet, lauf,
   };
 
   freigabe = (await pflicht(administrator.client.from('support_freigaben').insert({

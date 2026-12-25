@@ -1,4 +1,6 @@
 import type { Fahrzeug, Lagerort } from '@/types';
+import type { BestueckungsZeile } from '@/lib/db/lagerorte';
+import { mengeMitKomma } from '@/lib/einheit';
 
 /**
  * Lagerorte in der Oberfläche (M04a, E10) — ohne Datenbank, damit sich die
@@ -84,4 +86,18 @@ export function abhakOrte(
 /** Ein Fahrzeug, wie es in Listen steht: Kennzeichen, dahinter die Bezeichnung. */
 export function fahrzeugText(f: Pick<Fahrzeug, 'kennzeichen' | 'bezeichnung'>): string {
   return f.bezeichnung ? `${f.kennzeichen} · ${f.bezeichnung}` : f.kennzeichen;
+}
+
+/** Was einem Fahrzeug auf seine Sollbestückung fehlt — ohne Rechenreste hinter dem Komma. */
+export function fehltImFahrzeug(z: Pick<BestueckungsZeile, 'soll' | 'ist'>): number {
+  return Math.max(0, Math.round((z.soll - z.ist) * 1000) / 1000);
+}
+
+/**
+ * Was vorgeschlagen wird: das Fehlende, höchstens das Freie im Hauptlager.
+ * Bei ganzen Einheiten abgerundet — ein halbes Stück lagert niemand um.
+ */
+export function auffuellVorschlag(z: BestueckungsZeile): number {
+  const n = Math.min(fehltImFahrzeug(z), z.frei);
+  return mengeMitKomma(z.einheit) ? n : Math.floor(n);
 }

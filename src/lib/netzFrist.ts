@@ -113,8 +113,12 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'baustellen_stunden',
   'befehl_stand',
   'bestellvorschlaege',
+  // E-B16 (Paket 25): was im Fahrzeug fehlt.
+  'bestueckung_lage',
   'buchungstage_je_person',
   'einsatz_tage',
+  // E-B11 (Paket 25): die Zähllisten des eigenen Fahrzeugs.
+  'fahrzeug_zaehllisten',
   'fehlerprotokoll_plattform',
   'inventur_laden',
   'inventur_listen',

@@ -54,3 +54,15 @@ export function inventurBuchen(
 export function inventurVerwerfen(inventur: string): Promise<void> {
   return pg.inventurVerwerfen(inventur);
 }
+
+export function fahrzeugZaehllisten(ort: string): Promise<pg.Zaehlliste[]> {
+  return pg.fahrzeugZaehllisten(ort);
+}
+
+export function fahrzeugZaehlen(ort: string): Promise<string> {
+  return pg.fahrzeugZaehlen(ort);
+}
+
+export function inventurAbgeben(inventur: string): Promise<number> {
+  return pg.inventurAbgeben(inventur);
+}

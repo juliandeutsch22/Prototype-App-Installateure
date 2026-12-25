@@ -64,13 +64,18 @@ export default function FahrzeugeView() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [rueckgabe, setRueckgabe] = useState(false);
-  const [rueckgabeSpeichert, setRueckgabeSpeichert] = useState(false);
+  const [zaehlt, setZaehlt] = useState(false);
+  const [rechteSpeichert, setRechteSpeichert] = useState(false);
   const firma = user?.companyId;
 
   const rueckgabeGespeichert = !!company?.lagerRueckgabeFahrer;
   useEffect(() => {
     setRueckgabe(rueckgabeGespeichert);
   }, [rueckgabeGespeichert]);
+  const zaehltGespeichert = !!company?.lagerFahrerZaehlt;
+  useEffect(() => {
+    setZaehlt(zaehltGespeichert);
+  }, [zaehltGespeichert]);
 
   useEffect(() => {
     if (!firma) return;
@@ -133,17 +138,25 @@ export default function FahrzeugeView() {
     }
   }
 
-  async function rueckgabeSpeichern() {
+  /** Nur, was geändert ist: wer das eine umstellt, schreibt das andere nicht mit. */
+  async function rechteSpeichern() {
     if (!user) return;
-    setRueckgabeSpeichert(true);
+    setRechteSpeichert(true);
     try {
-      await updateCompany(user.companyId, { lagerRueckgabeFahrer: rueckgabe });
+      await updateCompany(user.companyId, {
+        ...(rueckgabe !== rueckgabeGespeichert ? { lagerRueckgabeFahrer: rueckgabe } : {}),
+        ...(zaehlt !== zaehltGespeichert ? { lagerFahrerZaehlt: zaehlt } : {}),
+      });
       await reloadCompany();
-      toast.success(rueckgabe ? 'Fahrer lagern ab jetzt selbst zurück' : 'Zurücklagern bucht wieder das Lager');
+      toast.success(
+        zaehlt !== zaehltGespeichert && rueckgabe !== rueckgabeGespeichert ? 'Rechte der Fahrer gespeichert'
+          : zaehlt !== zaehltGespeichert ? (zaehlt ? 'Fahrer zählen ihr Fahrzeug ab jetzt vor' : 'Fahrzeuge zählt wieder das Lager')
+            : rueckgabe ? 'Fahrer lagern ab jetzt selbst zurück' : 'Zurücklagern bucht wieder das Lager',
+      );
     } catch (err) {
       toast.error(grundAus(err, 'Die Einstellung konnte nicht gespeichert werden.'));
     } finally {
-      setRueckgabeSpeichert(false);
+      setRechteSpeichert(false);
     }
   }
 
@@ -241,8 +254,8 @@ export default function FahrzeugeView() {
       </Card>
 
       <Card
-        title="Rückgabe durch den Fahrer"
-        hint="Heute bucht das Lager die Verwaltung oder die Leitung. Ist das eingeschaltet, lagert, wer das Fahrzeug fährt, Material daraus selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Festlegen darf es die Geschäftsführung."
+        title="Was der Fahrer selbst darf"
+        hint="Das Lager bucht die Verwaltung oder die Leitung. Ist das Zurücklagern eingeschaltet, lagert, wer das Fahrzeug fährt, Material daraus selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Ist das Vorzählen eingeschaltet, zählt er dort sein Fahrzeug und gibt die Zählung ab; geprüft und gebucht wird sie im Lager unter „Inventur“. Festlegen darf es die Geschäftsführung."
       >
         <div className="formular flex flex-col gap-4">
           <Schalter
@@ -252,8 +265,21 @@ export default function FahrzeugeView() {
             gesperrt={!spitze}
             onChange={(wert) => setRueckgabe(wert)}
           />
+          <Schalter
+            id="lagerFahrerZaehlt"
+            label="Der Fahrer zählt sein Fahrzeug vor"
+            beschreibung="Gebucht wird im Lager"
+            an={zaehlt}
+            gesperrt={!spitze}
+            onChange={(wert) => setZaehlt(wert)}
+          />
           {spitze && (
-            <Speicherleiste geaendert={rueckgabe !== rueckgabeGespeichert} speichert={rueckgabeSpeichert} onVerwerfen={() => setRueckgabe(rueckgabeGespeichert)} onSpeichern={() => void rueckgabeSpeichern()} />
+            <Speicherleiste
+              geaendert={rueckgabe !== rueckgabeGespeichert || zaehlt !== zaehltGespeichert}
+              speichert={rechteSpeichert}
+              onVerwerfen={() => { setRueckgabe(rueckgabeGespeichert); setZaehlt(zaehltGespeichert); }}
+              onSpeichern={() => void rechteSpeichern()}
+            />
           )}
         </div>
       </Card>
