@@ -64,7 +64,7 @@ const MONTEUR_WEGE = /(startseiteEinrichten|monteurWege|arbeitstag|handyPaket7|m
   Ausgewählt sind die Wege mit Geld, Belegen und Planung; alle laufen weiter
   auch in Chromium (keiner wird dort herausgenommen).
 */
-const BUERO_GELDWEGE = /(rechnungStellen|eRechnung|pdfAblaeufe|kontoauszug|belegMail|einsatzplanUmplanen|zweiFaktor|angebotLink|kundenRechnung)\.spec\.ts$/;
+const BUERO_GELDWEGE = /(rechnungStellen|eRechnung|pdfAblaeufe|kontoauszug|belegMail|einsatzplanUmplanen|zweiFaktor|angebotLink|kundenRechnung|rechnungskorrektur)\.spec\.ts$/;
 // Buchstabenbreiten auf ganze Pixel wie in der CI (Begründung in `playwright.links.config.ts`).
 const CHROMIUM_START = { args: ['--font-render-hinting=full'], ...(process.env.CHROMIUM_PFAD ? { executablePath: process.env.CHROMIUM_PFAD } : {}) };
 
