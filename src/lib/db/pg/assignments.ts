@@ -337,7 +337,7 @@ export async function baustellenOhneEinsatzStand(heute: string, je: number): Pro
     .rpc('baustellen_ohne_einsatz', { p_heute: heute }, { get: true, count: 'exact' })
     .order('zuletzt', { ascending: true, nullsFirst: true })
     .order('project_number')
-    .limit(je);
+    .range(0, je - 1);
   if (error) throw new Error(error.message);
   const zeilen = (data ?? []) as { project_number: string; zuletzt: string | null }[];
   return {
