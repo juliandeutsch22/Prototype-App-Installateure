@@ -19,7 +19,7 @@ import { datumAT } from '@/lib/datum';
 import type { WithId } from '@/lib/db/core';
 import { createWartung, getWartung, updateWartung, wartungTagBerichtigen, type NewWartung, type WartungAenderung } from '@/lib/db/wartungen';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFensterEntwurf } from '@/lib/formularEntwurf';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { abgeglichenSpeichern, nurGeaendert, uebernommen, type Gruppen, type StandFrage } from '@/lib/standabgleich';
 import { todayStr } from '@/lib/time';
 import type { Wartung } from '@/types';
@@ -144,7 +144,7 @@ export default function WartungFormular({ offen, companyId, wartung, mitLiegensc
       topId: vorbelegt?.liegenschaft ? vorbelegt.topId : '',
     }),
     /** Ein zweiter Versuch nach verlorener Antwort trifft die Wartung des ersten — gehört zum Entwurf. */
-    kennung: undefined as string | undefined,
+    versuch: undefined as Versuch | undefined,
   }));
   const { wert: form, setzen: setForm, geaendert, verwerfen } = useFensterEntwurf(
     `neue-wartung|${start.customerId}|${start.liegenschaftId}|${start.topId}`, start, !wartung);
@@ -184,7 +184,7 @@ export default function WartungFormular({ offen, companyId, wartung, mitLiegensc
     setFehler(falsch);
     if (falsch) return;
     setSpeichert(true);
-    const { kennung: bisher, ...eingabe } = form;
+    const { versuch: bisher, ...eingabe } = form;
     try {
       if (basis) {
         const { ueberholt: neu } = await abgeglichenSpeichern({
@@ -211,8 +211,8 @@ export default function WartungFormular({ offen, companyId, wartung, mitLiegensc
         toast.success('Wartung geändert');
         onGespeichert(basis.id);
       } else {
-        const kennung = bisher ?? crypto.randomUUID();
-        setForm((f) => ({ ...f, kennung }));
+        const versuch = versuchFuer(bisher, form.customerId);
+        setForm((f) => ({ ...f, versuch }));
         const { liegenschaftId, topId, ...felder } = eingabe;
         const id = await createWartung(companyId, {
           ...felder,
@@ -225,7 +225,7 @@ export default function WartungFormular({ offen, companyId, wartung, mitLiegensc
           seriennummer: felder.seriennummer?.trim() || null,
           // M02c: nur mit der Unterfähigkeit.
           ...(mitLiegenschaft ? zuordnungAenderung({ liegenschaftId, topId }, null) : {}),
-        }, kennung);
+        }, versuch.kennung);
         verwerfen();
         onGespeichert(id);
       }
@@ -379,7 +379,7 @@ export default function WartungFormular({ offen, companyId, wartung, mitLiegensc
           </WeitereAngaben>
           <Pflichthinweis />
           <StandRueckfrage frage={standFrage} namen={FELDNAMEN} onEntscheiden={(ja) => {
-            if (ja && standFrage) setForm((f) => ({ ...uebernommen(f, standFrage), kennung: f.kennung }));
+            if (ja && standFrage) setForm((f) => ({ ...uebernommen(f, standFrage), versuch: f.versuch }));
             setStandFrage(null);
           }} />
           {fehler && <ErrorState message={fehler} />}

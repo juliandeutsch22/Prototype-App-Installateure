@@ -8,7 +8,7 @@ import FormularFenster from '@/components/FormularFenster';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFensterEntwurf } from '@/lib/formularEntwurf';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import Schalter from '@/components/Schalter';
 
 /**
@@ -43,7 +43,7 @@ export default function TopFormular({
     notiz: top?.notiz ?? '',
     aktiv: top?.aktiv !== false,
     /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
-    kennung: undefined as string | undefined,
+    versuch: undefined as Versuch | undefined,
   }, !top);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -56,14 +56,15 @@ export default function TopFormular({
     }
     setFehler(null);
     setSpeichert(true);
-    const { kennung = crypto.randomUUID(), ...daten } = f;
+    const { versuch: bisher, ...daten } = f;
     try {
       if (top) {
         await topAendern(top.id, daten);
         toast.success(`${f.bezeichnung.trim()} gespeichert`);
       } else {
-        setF({ ...f, kennung });
-        await topAnlegen(companyId, liegenschaftId, daten, kennung);
+        const versuch = versuchFuer(bisher, f.bezeichnung.trim());
+        setF({ ...f, versuch });
+        await topAnlegen(companyId, liegenschaftId, daten, versuch.kennung);
         verwerfen();
         toast.success(`${f.bezeichnung.trim()} angelegt`);
       }

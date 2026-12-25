@@ -200,7 +200,8 @@ export default function KundeBearbeiten({ companyId, kunde, offen, onSchliessen,
 
   const geaendert = !gleich(entwurf, kundeAlsEntwurf(kunde));
   // Wer mit ungespeicherten Änderungen weggeht, wird gefragt (Testbericht 30.09.2026, M1).
-  const warnung = useUngespeichertWarnung(geaendert);
+  // Nur im offenen Fenster: aus der Liste bleibt der Baustein nach dem Speichern stehen, bis sie neu geladen ist.
+  const warnung = useUngespeichertWarnung(offen && geaendert);
 
   const verwerfen = () => {
     setEntwurf(() => kundeAlsEntwurf(kunde));

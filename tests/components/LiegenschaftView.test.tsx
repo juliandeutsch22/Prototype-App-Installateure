@@ -143,6 +143,33 @@ describe('Tops und Beteiligte', () => {
     expect(drei).not.toBe(eins);
   });
 
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — der erste Eintrag wäre überschrieben.
+  it.each([
+    ['Top anlegen', topAnlegen, /^Bezeichnung/, false],
+    ['Beteiligten eintragen', beteiligterAnlegen, /^Name/, true],
+  ] as const)('%s: ein anderer Name ist ein anderer Eintrag (K4)', async (name, anlegen, feld, frei) => {
+    const ev = userEvent.setup();
+    anlegen.mockClear();
+    anlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    await ev.click(await waitFor(() => handlung({ name })));
+    const form = await screen.findByRole('form', { name });
+    if (frei) {
+      await ev.selectOptions(within(form).getByLabelText(/^Rolle/), 'nutzer');
+      await ev.click(within(form).getByRole('button', { name: 'Freie Angaben' }));
+    }
+    await ev.type(within(form).getByLabelText(feld), 'Neu 1');
+    const senden = () => ev.click(form.querySelector<HTMLButtonElement>('button[type="submit"]')!);
+    await senden();
+    expect(await within(form).findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+    await ev.type(within(form).getByLabelText(feld), '2');
+    await senden();
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    const [eins, zwei] = anlegen.mock.calls.map((c) => c[3]);
+    expect(zwei).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).not.toBe(eins);
+  });
+
   it('zeigt Tops mit Lage und Beteiligte mit Rolle; wer nicht mehr gilt, steht unter „Früher“', async () => {
     zeige();
     expect(await screen.findByRole('heading', { name: 'WHA Hauptstraße 12' })).toBeInTheDocument();

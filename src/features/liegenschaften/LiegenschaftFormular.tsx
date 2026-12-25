@@ -9,7 +9,7 @@ import FormularFenster from '@/components/FormularFenster';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFensterEntwurf } from '@/lib/formularEntwurf';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { liegenschaftFehler } from './liegenschaftText';
 import Schalter from '@/components/Schalter';
 
@@ -42,7 +42,7 @@ export default function LiegenschaftFormular({
     notiz: liegenschaft?.notiz ?? '',
     aktiv: liegenschaft?.aktiv !== false,
     /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
-    kennung: undefined as string | undefined,
+    versuch: undefined as Versuch | undefined,
   }, !liegenschaft);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -52,7 +52,7 @@ export default function LiegenschaftFormular({
     const falsch = liegenschaftFehler(f);
     setFehler(falsch);
     if (falsch) return;
-    const { kennung = crypto.randomUUID(), ...daten }: LiegenschaftEingabe & { kennung?: string } = f;
+    const { versuch: bisher, ...daten }: LiegenschaftEingabe & { versuch?: Versuch } = f;
     setSpeichert(true);
     try {
       if (liegenschaft) {
@@ -61,8 +61,9 @@ export default function LiegenschaftFormular({
         toast.success('Liegenschaft gespeichert');
         onGespeichert(liegenschaft.id);
       } else {
-        setF({ ...f, kennung });
-        const id = await liegenschaftAnlegen(companyId, daten, kennung);
+        const versuch = versuchFuer(bisher, f.bezeichnung.trim());
+        setF({ ...f, versuch });
+        const id = await liegenschaftAnlegen(companyId, daten, versuch.kennung);
         verwerfen();
         onSchliessen();
         toast.success('Liegenschaft angelegt');

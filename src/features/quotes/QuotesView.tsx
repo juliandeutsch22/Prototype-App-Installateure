@@ -74,7 +74,7 @@ import { nachlassAus, nachlassEingabe, nachlassFehler, type NachlassEingabe } fr
 import Gesamtnachlass from './Gesamtnachlass';
 import AngebotVorschau, { AngebotBrutto, AngebotSummen } from './AngebotVorschau';
 import { BEDINGUNGEN_MAX } from './angebotTexte';
-import { useFormularEntwurf } from '@/lib/formularEntwurf';
+import { entwurfAblegen, entwurfLesen, entwurfVerwerfen, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { speicherNutzer } from '@/lib/liveSpeicher';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import Abschnitt from '@/components/Abschnitt';
@@ -94,8 +94,10 @@ interface VorOrt {
 }
 const LEER_VOR_ORT: VorOrt = { name: '', telefon: '', dringlichkeit: '', wunschtermin: '' };
 
-/** Ein angefangenes neues Angebot, beiseitegelegt — samt Kennung und Nummer, damit auch der spätere Versuch dasselbe trifft. */
-interface AngebotEntwurf {
+/** Alles, was im Formular steht — auch der beiseitegelegte Entwurf, samt Kennung und Nummer des ersten Versuchs. */
+interface AngebotStand {
+  customerId: string;
+  /** Fehlt, solange nur die Kennung feststeht — dann lädt `useKunde` ihn. */
   kunde: WithId<Customer> | null;
   address: string;
   validUntil: string;
@@ -109,9 +111,16 @@ interface AngebotEntwurf {
   zeilen: ZeilenEingabe[];
   nachlass: NachlassEingabe | null;
   rabattZu: { kunde: string; nachlass: InvoiceDiscount | null };
+  stundenVorher: number | null;
   fassungVon: WithId<Quote> | null;
-  naechstes: { kennung: string; nummer: string | null };
+  versuch: Versuch | undefined;
 }
+
+/** Was jemand eingeben kann — ohne die nachgeladenen Datensätze und das, was nur zum Speichern mitläuft. */
+const eingabeAus = (s: AngebotStand) => JSON.stringify([
+  s.customerId, s.address, s.validUntil, s.quoteDate, s.notes, s.bedingungen, s.ort.liegenschaftId, s.ort.topId,
+  s.nachtragZu?.id ?? '', s.vorOrt, s.zeilen, s.nachlass,
+]);
 
 /** Leer heißt „nicht angegeben“ — in der Datenbank `null`, keine leere Zeichenkette. */
 function vorOrtFelder(v: VorOrt): Pick<Quote, 'ansprechpartnerName' | 'ansprechpartnerTelefon' | 'dringlichkeit' | 'wunschtermin'> {
@@ -306,17 +315,19 @@ export default function QuotesView() {
   /** Besondere Bedingungen (A-8) — ein neues Angebot beginnt mit denen aus den Einstellungen. */
   const [bedingungen, setBedingungen] = useState(company?.angebotBedingungen ?? '');
   /*
-    HAT JEMAND ETWAS EINGEGEBEN? (D2-B3) Davon hängt ab, ob ein neues Angebot
-    als Entwurf stehen bleibt und ob das Bearbeiten beim Weggehen fragt.
-    Gemeldet von den Feldern selbst, nicht aus einem Vergleich: Vorschläge
-    (Anschrift und Nachlass des Kunden) sind keine Eingabe.
+    DER STAND BEIM ÖFFNEN (D2-B3): leer, vorbelegt aus einer Akte oder das
+    gespeicherte Angebot. Was davon abweicht, ist Eingabe (`beruehrt`) — aus
+    dem Vergleich, nicht von den Feldern gemeldet: ein Vorschlag, der über
+    einen Knopf ins Feld kommt, wurde sonst vergessen.
   */
-  const [beruehrt, setBeruehrt] = useState(false);
-  const entwurf = useFormularEntwurf<AngebotEntwurf | null>('neues-angebot', null);
+  const [anfang, setAnfang] = useState<AngebotStand | null>(null);
+  /** Welcher Entwurf offen ist: je Herkunft einer, sonst verdrängte das Angebot für Huber das angefangene für Berger. */
+  const offenAls = useRef('');
+  /** Zählt die Öffnungen — ein anderes Angebot im offenen Formular beginnt mit frischen Feldern. */
+  const [oeffnung, setOeffnung] = useState(0);
   /** Der Entwurf stand beim Öffnen schon da — nicht, was man gerade tippt. */
   const [vonVorhin, setVonVorhin] = useState(false);
   const [abbrechenFragen, setAbbrechenFragen] = useState(false);
-  const zeilenAendern: typeof setZeilen = (neu) => { setBeruehrt(true); setZeilen(neu); };
   /** Aus welcher Akte das Formular geöffnet wurde — „Abbrechen“ führt dorthin zurück (D2-I3). */
   const herkunft = useRef<string | null>(null);
   /** Ist die Suche im Katalog offen (M18)? */
@@ -341,7 +352,7 @@ export default function QuotesView() {
    * die Antwort nicht an, trifft der zweite Versuch damit das erste Angebot,
    * statt unter der nächsten Nummer noch eines anzulegen.
    */
-  const naechstes = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
+  const versuch = useRef<Versuch | undefined>(undefined);
   /** Der Nachlass auf die Summe: der des Entwurfs oder Vorbilds, sonst der des Kunden (G-11) — und von Hand (A-7). */
   const [nachlass, setNachlass] = useState<NachlassEingabe | null>(null);
   const rabatt = useMemo(() => nachlassAus(nachlass), [nachlass]);
@@ -358,8 +369,13 @@ export default function QuotesView() {
     const { kunde: vorher, nachlass: alt } = rabattZu.current;
     const neu = nachlassDesKunden(kunde);
     rabattZu.current = { kunde: kunde.id, nachlass: neu };
-    if (vorher !== kunde.id) setNachlass((n) => (gleicherRabatt(nachlassAus(n), alt) ? nachlassEingabe(neu) : n));
-  }, [kunde]);
+    if (vorher === kunde.id) return;
+    const nachziehen = (n: NachlassEingabe | null) => (gleicherRabatt(nachlassAus(n), alt) ? nachlassEingabe(neu) : n);
+    setNachlass(nachziehen);
+    // Kam der Kunde mit dem Öffnen, ist auch sein Nachlass keine Eingabe.
+    setAnfang((a) => (a && a.customerId === kunde.id ? { ...a, nachlass: nachziehen(a.nachlass) } : a));
+  // Auch je Öffnung: derselbe Kunde bringt seinen Nachlass in jedes neue Angebot mit.
+  }, [kunde, oeffnung]);
   /** Gespeicherte Stunden eines alten Angebots, dessen Haken abgeleitet wurden. */
   const [stundenVorher, setStundenVorher] = useState<number | null>(null);
   /** Wie weit die Liste geladen ist (siehe `ANGEBOTE_JE_SEITE`). */
@@ -425,7 +441,7 @@ export default function QuotesView() {
   /** Annehmen bleibt bei der Führung — auch wo jemand Angebote schreiben darf (A-13). */
   const darfAnnehmen = user ? isGF(user.role) : false;
   // „Neues Angebot“ aus „Suchen oder springen“ (F15): `?neu` öffnet das Formular — nur, wo der Knopf steht.
-  useNeuAusAdresse(neuOeffnen, darfAendern);
+  useNeuAusAdresse(() => neuOeffnen(), darfAendern);
 
   /*
     „OFFEN“ FRAGT DIE DATENBANK NACH DEM ZUSTAND (A6), seitenweise ab der
@@ -503,119 +519,157 @@ export default function QuotesView() {
   /** Ein Angebot nur aus Titeln und Texten bietet nichts an. */
   const preiszeilen = positionen.some((p) => (p.art ?? 'position') === 'position');
 
-  function formularLeeren() {
-    naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
-    setCustomerId('');
-    setQuoteDate(todayStr());
-    setAddress('');
-    setOrt({ liegenschaftId: '', topId: '' });
-    setLiegenschaft(null);
+  /** Ein neues Angebot, mit dem, was die Herkunft vorgibt. */
+  function frisch(vorgabe: Partial<AngebotStand> = {}): AngebotStand {
+    return {
+      customerId: '', kunde: null, address: '', validUntil: standardGueltigkeit(), quoteDate: todayStr(), notes: '',
+      bedingungen: company?.angebotBedingungen ?? '', ort: { liegenschaftId: '', topId: '' }, liegenschaft: null,
+      nachtragZu: null, vorOrt: LEER_VOR_ORT, zeilen: [{ ...LEERE_ZEILE }], nachlass: null,
+      rabattZu: { kunde: '', nachlass: null }, stundenVorher: null, fassungVon: null, versuch: undefined, ...vorgabe,
+    };
+  }
+
+  const stand = (): AngebotStand => ({
+    customerId, kunde, address, validUntil, quoteDate, notes, bedingungen, ort, liegenschaft, nachtragZu, vorOrt, zeilen,
+    nachlass, rabattZu: rabattZu.current, stundenVorher, fassungVon, versuch: versuch.current,
+  });
+  const beruehrt = formOffen && !!anfang && eingabeAus(stand()) !== eingabeAus(anfang);
+
+  function standSetzen(s: AngebotStand) {
+    versuch.current = s.versuch;
+    rabattZu.current = s.rabattZu;
+    setCustomerId(s.customerId);
+    if (s.kunde) setKunde(s.kunde);
+    setAddress(s.address);
+    setValidUntil(s.validUntil);
+    setQuoteDate(s.quoteDate);
+    setNotes(s.notes);
+    setBedingungen(s.bedingungen);
+    setOrt(s.ort);
+    setLiegenschaft(s.liegenschaft);
+    setNachtragZu(s.nachtragZu);
+    setVorOrt(s.vorOrt);
+    setZeilen(s.zeilen);
+    setNachlass(s.nachlass);
+    setStundenVorher(s.stundenVorher);
+    setFassungVon(s.fassungVon);
     setVorOrtUebernommen(false);
-    setNachtragZu(null);
     setNachtragHinweis(null);
-    setVorOrt(LEER_VOR_ORT);
-    setNotes('');
-    setZeilen([{ ...LEERE_ZEILE }]);
     setKatalogOffen(false);
-    setBearbeitet(null);
     setFremdGeaendert(false);
-    setFassungVon(null);
-    setNachlass(null);
-    rabattZu.current = { kunde: '', nachlass: null };
-    setStundenVorher(null);
-    // Sonst trüge das nächste Angebot die Bindefrist des zuletzt bearbeiteten.
-    setValidUntil(standardGueltigkeit());
-    setBedingungen(company?.angebotBedingungen ?? '');
-    setBeruehrt(false);
-    setVonVorhin(false);
     setError(null);
-    herkunft.current = null;
   }
 
   /*
     EIN ANGEFANGENES ANGEBOT GEHT NICHT VERLOREN (D2-B3, E-F11): „Abbrechen“
-    und das Verlassen der Seite legen es beiseite, „Neues Angebot“ holt es
+    und das Verlassen der Seite legen es beiseite, dieselbe Herkunft holt es
     zurück und sagt es. Vorher blieb es nach „Abbrechen“ wortlos stehen, und
     mit einem Tipp im Menü war es weg.
   */
-  const stand = (): AngebotEntwurf => ({
-    kunde, address, validUntil, quoteDate, notes, bedingungen, ort, liegenschaft, nachtragZu, vorOrt, zeilen, nachlass,
-    rabattZu: rabattZu.current, fassungVon, naechstes: naechstes.current,
-  });
+  function ablegen() {
+    if (beruehrt) entwurfAblegen(offenAls.current, stand());
+    else entwurfVerwerfen(offenAls.current);
+  }
   const beimWeggehen = useRef<() => void>(() => undefined);
   const nutzer = speicherNutzer();
   beimWeggehen.current = () => {
     // Nach dem Abmelden bleibt nichts liegen.
-    if (formOffen && beruehrt && !bearbeitet && speicherNutzer() === nutzer) entwurf.setzen(stand());
+    if (formOffen && !bearbeitet && speicherNutzer() === nutzer) ablegen();
   };
   useEffect(() => () => beimWeggehen.current(), []);
 
-  function neuOeffnen() {
-    const e = entwurf.wert;
-    if (e) {
-      setCustomerId(e.kunde?.id ?? '');
-      setKunde(e.kunde);
-      rabattZu.current = e.rabattZu;
-      naechstes.current = e.naechstes;
-      setAddress(e.address);
-      setValidUntil(e.validUntil);
-      setQuoteDate(e.quoteDate);
-      setNotes(e.notes);
-      setBedingungen(e.bedingungen);
-      setOrt(e.ort);
-      setLiegenschaft(e.liegenschaft);
-      setNachtragZu(e.nachtragZu);
-      setVorOrt(e.vorOrt);
-      setZeilen(e.zeilen);
-      setNachlass(e.nachlass);
-      setFassungVon(e.fassungVon);
-      setBeruehrt(true);
+  /*
+    JEDER WEG INS FORMULAR GEHT HIER DURCH. Es steht auf der Seite, nicht in
+    einem Fenster: „Suchen oder springen“, eine Zeile und jede Adresse
+    erreichen es auch, während es offen ist. Der abgelegte Entwurf kam so in
+    ein Angebot, das gerade bearbeitet wurde, und „Speichern“ überschrieb es.
+    Jetzt: dasselbe bleibt stehen, ein geändertes fragt, ein neues wird
+    beiseitegelegt. Über den Verweis, weil manche Adresse erst nachlädt.
+  */
+  const nachRueckfrage = useRef<(() => void) | null>(null);
+  const wechsel = useRef<(name: string, los: () => void) => void>(() => undefined);
+  wechsel.current = (name, los) => {
+    const oeffnen = () => {
+      offenAls.current = name;
+      los();
+      setOeffnung((n) => n + 1);
+      setFormOffen(true);
+      window.scrollTo?.({ top: 0 });
+    };
+    if (!formOffen) return oeffnen();
+    if (offenAls.current === name) return;
+    if (bearbeitet && beruehrt) {
+      nachRueckfrage.current = oeffnen;
+      setAbbrechenFragen(true);
+      return;
     }
-    setVonVorhin(!!e);
-    setFormOffen(true);
+    if (!bearbeitet) ablegen();
+    oeffnen();
+  };
+
+  function neuOeffnen(name = 'neues-angebot', vorgabe: Partial<AngebotStand> = {}, zurueck: string | null = null) {
+    wechsel.current(name, () => {
+      const neu = frisch(vorgabe);
+      const e = entwurfLesen<AngebotStand>(name);
+      setBearbeitet(null);
+      setAnfang(neu);
+      standSetzen(e ?? neu);
+      setVonVorhin(!!e);
+      herkunft.current = zurueck;
+    });
   }
 
   function schliessen() {
     const zurueck = herkunft.current;
-    formularLeeren();
+    herkunft.current = null;
+    standSetzen(frisch());
+    setBearbeitet(null);
+    setVonVorhin(false);
     setFormOffen(false);
     if (zurueck) einenSchrittZurueck(navigate, zurueck);
+  }
+
+  /** Nach dem Speichern: zu, aber auf der Liste bleiben — der Weg zum Angebot steht in der Meldung. */
+  function fertig() {
+    herkunft.current = null;
+    schliessen();
   }
 
   /** Am gespeicherten Entwurf fragt es, wenn etwas geändert ist; ein neues Angebot wird beiseitegelegt. */
   function abbrechen() {
     if (bearbeitet && beruehrt) {
+      nachRueckfrage.current = null;
       setAbbrechenFragen(true);
       return;
     }
-    if (beruehrt) entwurf.setzen(stand());
+    if (!bearbeitet) ablegen();
     schliessen();
   }
-  const warnung = useUngespeichertWarnung(formOffen && beruehrt && !!bearbeitet);
+  const warnung = useUngespeichertWarnung(beruehrt && !!bearbeitet);
 
-  /** Kunde, Anschrift, Anmerkungen und Positionen eines Angebots ins Formular. */
-  function formularAus(q: WithId<Quote>) {
-    setCustomerId(q.customerId ?? '');
-    setNachlass(nachlassEingabe(q.discount));
-    // Der Rabatt gehört zu diesem Kunden, auch „keiner“ — erst ein anderer Kunde bringt seinen mit.
-    rabattZu.current = { kunde: q.customerId ?? '', nachlass: null };
-    setAddress(q.address ?? '');
-    setNotes(q.notes ?? '');
-    setBedingungen(q.bedingungen ?? '');
-    setBeruehrt(false);
-    setVonVorhin(false);
-    setVorOrt({
-      name: q.ansprechpartnerName ?? '', telefon: q.ansprechpartnerTelefon ?? '',
-      dringlichkeit: q.dringlichkeit ?? '', wunschtermin: q.wunschtermin ?? '',
-    });
-    // Auch eine neue Fassung und eine Kopie stehen in derselben Liegenschaft (M02c).
-    setOrt({ liegenschaftId: q.liegenschaftId ?? '', topId: q.topId ?? '' });
+  /** Ein gespeichertes Angebot als Stand des Formulars. */
+  function standAus(q: WithId<Quote>): AngebotStand {
     const { zeilen: ausAngebot, geraten } = zeilenAus(q);
-    setStundenVorher(geraten ? q.kalkulierteStunden : null);
-    setZeilen(ausAngebot);
-    setError(null);
-    setFormOffen(true);
-    window.scrollTo?.({ top: 0 });
+    return frisch({
+      customerId: q.customerId ?? '',
+      address: q.address ?? '',
+      validUntil: q.validUntil,
+      quoteDate: q.quoteDate || todayStr(),
+      notes: q.notes ?? '',
+      bedingungen: q.bedingungen ?? '',
+      // Auch eine neue Fassung und eine Kopie stehen in derselben Liegenschaft (M02c).
+      ort: { liegenschaftId: q.liegenschaftId ?? '', topId: q.topId ?? '' },
+      nachtragZu: q.projectId && q.projectNumber ? { id: q.projectId, nummer: q.projectNumber } : null,
+      vorOrt: {
+        name: q.ansprechpartnerName ?? '', telefon: q.ansprechpartnerTelefon ?? '',
+        dringlichkeit: q.dringlichkeit ?? '', wunschtermin: q.wunschtermin ?? '',
+      },
+      zeilen: ausAngebot,
+      nachlass: nachlassEingabe(q.discount),
+      // Der Rabatt gehört zu diesem Kunden, auch „keiner“ — erst ein anderer Kunde bringt seinen mit.
+      rabattZu: { kunde: q.customerId ?? '', nachlass: null },
+      stundenVorher: geraten ? q.kalkulierteStunden : null,
+    });
   }
 
   /*
@@ -662,16 +716,21 @@ export default function QuotesView() {
       .catch(ungeprueft);
   }
 
-  /** Einen Entwurf ins Formular holen. */
-  function bearbeiten(q: WithId<Quote>) {
-    herkunft.current = null;
-    formularAus(q);
-    setQuoteDate(q.quoteDate || todayStr());
-    setNachtragZu(q.projectId && q.projectNumber ? { id: q.projectId, nummer: q.projectNumber } : null);
-    setValidUntil(q.validUntil);
-    setFassungVon(null);
+  /** Den gespeicherten Stand eines Entwurfs ins Formular setzen. */
+  function gespeichertenSetzen(q: WithId<Quote>) {
+    const s = standAus(q);
+    setAnfang(s);
+    standSetzen(s);
+    setVonVorhin(false);
     setBearbeitet(q);
-    setFremdGeaendert(false);
+  }
+
+  /** Einen Entwurf ins Formular holen. */
+  function bearbeiten(q: WithId<Quote>, zurueck: string | null = null) {
+    wechsel.current(`bearbeiten|${q.id}`, () => {
+      gespeichertenSetzen(q);
+      herkunft.current = zurueck;
+    });
   }
 
   /**
@@ -680,20 +739,16 @@ export default function QuotesView() {
    * unverändert; das neue bekommt eine eigene Nummer, ein neues Datum und
    * eine neue Gültigkeit.
    */
-  function alsVorlage(q: WithId<Quote>, fassung: boolean) {
-    naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
-    herkunft.current = null;
-    formularAus(q);
-    setQuoteDate(todayStr());
-    // Eine neue Fassung eines Nachtrags bleibt ein Nachtrag; eine Kopie ist ein eigenes Angebot.
-    setNachtragZu(fassung && q.status !== 'Angenommen' && q.projectId && q.projectNumber
-      ? { id: q.projectId, nummer: q.projectNumber }
-      : null);
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    setValidUntil(localDateStr(d));
-    setBearbeitet(null);
-    setFassungVon(fassung ? q : null);
+  function alsVorlage(q: WithId<Quote>, fassung: boolean, zurueck: string | null = null) {
+    const s = standAus(q);
+    neuOeffnen(`neues-angebot|${fassung ? 'fassung' : 'kopie'}|${q.id}`, {
+      ...s,
+      quoteDate: todayStr(),
+      validUntil: standardGueltigkeit(),
+      // Eine neue Fassung eines Nachtrags bleibt ein Nachtrag; eine Kopie ist ein eigenes Angebot.
+      nachtragZu: fassung && q.status !== 'Angenommen' ? s.nachtragZu : null,
+      fassungVon: fassung ? q : null,
+    }, zurueck);
   }
 
   /*
@@ -716,9 +771,10 @@ export default function QuotesView() {
     const id = (zuBearbeiten ?? zuFassen ?? zuKopieren)!;
     let abgebrochen = false;
     function oeffnen(q: WithId<Quote>) {
-      if (zuBearbeiten && q.status === 'Entwurf') bearbeiten(q);
-      else if (zuFassen && q.status !== 'Entwurf') alsVorlage(q, true);
-      else if (zuKopieren) alsVorlage(q, false);
+      const akte = `/quotes/${id}`;
+      if (zuBearbeiten && q.status === 'Entwurf') bearbeiten(q, akte);
+      else if (zuFassen && q.status !== 'Entwurf') alsVorlage(q, true, akte);
+      else if (zuKopieren) alsVorlage(q, false, akte);
     }
     function parameterWeg() {
       // Nur diese drei gehen weg: die gewählte Ansicht der Liste bleibt stehen.
@@ -728,10 +784,7 @@ export default function QuotesView() {
     }
     const geladen = angebote.find((a) => a.id === id);
     if (geladen || !darfAendern) {
-      if (geladen && darfAendern) {
-        oeffnen(geladen);
-        herkunft.current = `/quotes/${id}`;
-      }
+      if (geladen && darfAendern) oeffnen(geladen);
       parameterWeg();
       return;
     }
@@ -739,10 +792,8 @@ export default function QuotesView() {
       try {
         const q = await getQuote(user.companyId, id);
         if (abgebrochen) return;
-        if (q) {
-          oeffnen(q);
-          herkunft.current = `/quotes/${id}`;
-        } else setError('Dieses Angebot gibt es nicht (mehr) — es lässt sich deshalb nicht öffnen.');
+        if (q) oeffnen(q);
+        else setError('Dieses Angebot gibt es nicht (mehr) — es lässt sich deshalb nicht öffnen.');
       } catch (e) {
         if (abgebrochen) return;
         setError(grundAus(e, 'Das Angebot konnte nicht geladen werden.'));
@@ -771,18 +822,15 @@ export default function QuotesView() {
       const v = await neuFuerLaden(user.companyId, neuFuer);
       if (weg) return;
       if (darfAendern) {
-        formularLeeren();
-        if (v.kunde) {
-          setCustomerId(v.kunde.id);
-          setKunde(v.kunde);
-        }
-        setAddress(v.ort);
-        if (v.liegenschaft) {
-          setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
-          setLiegenschaft(v.liegenschaft);
-        }
-        herkunft.current = akteZu(neuFuer);
-        setFormOffen(true);
+        const nachlassVonIhm = nachlassDesKunden(v.kunde);
+        neuOeffnen(`neues-angebot|fuer|${neuFuer.kunde ?? ''}|${neuFuer.liegenschaft ?? ''}|${neuFuer.top ?? ''}`, {
+          ...(v.kunde ? {
+            customerId: v.kunde.id, kunde: v.kunde,
+            nachlass: nachlassEingabe(nachlassVonIhm), rabattZu: { kunde: v.kunde.id, nachlass: nachlassVonIhm },
+          } : {}),
+          address: v.ort,
+          ...(v.liegenschaft ? { ort: { liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' }, liegenschaft: v.liegenschaft } : {}),
+        }, akteZu(neuFuer));
       }
       setSuchParameter(ohneNeuFuer(suchParameter), { replace: true });
     })();
@@ -824,13 +872,12 @@ export default function QuotesView() {
         if (!p) {
           setError('Diese Baustelle gibt es nicht (mehr) — der Nachtrag lässt sich nicht vorbelegen.');
         } else if (darfAendern) {
-          formularLeeren();
-          setCustomerId(p.customerId ?? '');
-          setAddress(p.address ?? '');
-          setOrt({ liegenschaftId: p.liegenschaftId ?? '', topId: p.topId ?? '' });
-          setNachtragZu({ id: p.id, nummer: p.projectNumber, kundeId: p.customerId ?? null, kunde: p.customerName });
-          herkunft.current = `/admin-projects/${p.id}`;
-          setFormOffen(true);
+          neuOeffnen(`neues-angebot|nachtrag|${p.id}`, {
+            customerId: p.customerId ?? '',
+            address: p.address ?? '',
+            ort: { liegenschaftId: p.liegenschaftId ?? '', topId: p.topId ?? '' },
+            nachtragZu: { id: p.id, nummer: p.projectNumber, kundeId: p.customerId ?? null, kunde: p.customerName },
+          }, `/admin-projects/${p.id}`);
         }
       } catch (e) {
         if (!weg) setError(grundAus(e, 'Die Baustelle konnte nicht geladen werden.'));
@@ -880,8 +927,7 @@ export default function QuotesView() {
         stand: bearbeitet.updatedAt,
       });
       toast.success(`Angebot ${bearbeitet.quoteNumber} gespeichert`, zumAngebot(bearbeitet.id));
-      formularLeeren();
-      setFormOffen(false);
+      fertig();
       await laden();
     } catch (e) {
       // Überholter Stand (G3): fragen, statt die fremde Änderung zu überschreiben.
@@ -906,7 +952,7 @@ export default function QuotesView() {
     (feld ?? formularRef.current)?.focus({ preventScroll: true });
     // Nur beim Öffnen — ein gedrehtes Tablet soll den Fokus nicht holen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formOffen]);
+  }, [formOffen, oeffnung]);
 
   /** Strg + Enter drückt den Knopf, nicht die Funktion dahinter: gesperrt bleibt gesperrt (wie in der Rechnung, D3-C11). */
   function hauptaktionPerTaste(e: ReactKeyboardEvent<HTMLDivElement>) {
@@ -923,7 +969,7 @@ export default function QuotesView() {
     try {
       const q = await getQuote(user.companyId, bearbeitet.id);
       if (q?.status !== 'Entwurf') setError('Dieses Angebot ist kein Entwurf mehr — es lässt sich nicht mehr ändern.');
-      else if (uebernehmen) bearbeiten(q);
+      else if (uebernehmen) gespeichertenSetzen(q);
       else setBearbeitet({ ...bearbeitet, updatedAt: q.updatedAt });
       setFremdGeaendert(false);
     } catch (e) {
@@ -942,9 +988,12 @@ export default function QuotesView() {
     }
     setBusy(true);
     setError(null);
+    const name = offenAls.current;
+    const v = { ...versuchFuer(versuch.current, kunde.id) };
+    versuch.current = v;
     try {
-      const nummer = naechstes.current.nummer ?? await reserveQuoteNumber(user.companyId, vorsaetze.angebot);
-      naechstes.current.nummer = nummer;
+      const nummer = v.nummer ?? await reserveQuoteNumber(user.companyId, vorsaetze.angebot);
+      v.nummer = nummer;
       await createQuote(user.companyId, {
         quoteNumber: nummer,
         customerId: kunde.id,
@@ -968,27 +1017,31 @@ export default function QuotesView() {
         ...(nachtragZu ? { projectNumber: nachtragZu.nummer } : {}),
         // M02c: nur mit der Unterfähigkeit — ohne sie entsteht das Angebot wie bisher.
         ...(liegenschaftenAn ? zuordnungAenderung(ort, null) : {}),
-      }, naechstes.current.kennung);
+      }, v.kennung);
       toast.success(
         fassungVon ? `Angebot ${nummer} als neue Fassung von ${fassungVon.quoteNumber} angelegt` : `Angebot ${nummer} angelegt`,
-        zumAngebot(naechstes.current.kennung),
+        zumAngebot(v.kennung),
       );
-      entwurf.verwerfen();
-      formularLeeren();
-      setFormOffen(false);
+      entwurfVerwerfen(name);
+      fertig();
       await laden();
     } catch (err) {
       if ((err as { code?: string }).code === 'SL409') {
         // Der erste Versuch kam an, und jemand hat das Angebot seither geändert: fragen wie beim Bearbeiten (G3).
-        const da = await getQuote(user.companyId, naechstes.current.kennung).catch(() => null);
+        const da = await getQuote(user.companyId, v.kennung).catch(() => null);
         if (da) {
+          // Ab hier ist es das vorhandene Angebot: ein Entwurf mit seiner Kennung überschriebe es später noch einmal.
+          entwurfVerwerfen(name);
+          offenAls.current = `bearbeiten|${da.id}`;
+          setAnfang(standAus(da));
+          setVonVorhin(false);
           setBearbeitet(da);
           setFremdGeaendert(true);
           return;
         }
       }
-      const doppelt = `Die Nummer ${naechstes.current.nummer} ist schon vergeben — bitte noch einmal, dann mit der nächsten.`;
-      if (/duplicate key/i.test((err as Error).message)) naechstes.current.nummer = null;
+      const doppelt = `Die Nummer ${v.nummer} ist schon vergeben — bitte noch einmal, dann mit der nächsten.`;
+      if (/duplicate key/i.test((err as Error).message)) v.nummer = null;
       setError(grundAus(err, 'Das Angebot konnte nicht angelegt werden.', { doppelt }));
     } finally {
       setBusy(false);
@@ -1264,7 +1317,7 @@ export default function QuotesView() {
         }
         action={
           darfAendern && !formOffen ? (
-            <Button onClick={neuOeffnen}>Neues Angebot</Button>
+            <Button onClick={() => neuOeffnen()}>Neues Angebot</Button>
           ) : undefined
         }
       />
@@ -1295,12 +1348,12 @@ export default function QuotesView() {
           }
         >
           <div
+            key={oeffnung}
             ref={formularRef}
             className="angebot-formular"
             role="group"
             aria-label="Angebot kalkulieren"
             tabIndex={-1}
-            onChange={() => setBeruehrt(true)}
             onKeyDown={hauptaktionPerTaste}
           >
           <div className="formular space-y-4">
@@ -1312,8 +1365,10 @@ export default function QuotesView() {
                   className="link -my-3.5 inline-block py-3.5 text-meta"
                   aria-label="Entwurf verwerfen"
                   onClick={() => {
-                    entwurf.verwerfen();
-                    formularLeeren();
+                    entwurfVerwerfen(offenAls.current);
+                    if (anfang) standSetzen(anfang);
+                    setOeffnung((n) => n + 1);
+                    setVonVorhin(false);
                     // Der Knopf verschwindet mit dem Entwurf: der Fokus bleibt im Formular.
                     formularRef.current?.focus({ preventScroll: true });
                   }}
@@ -1368,7 +1423,7 @@ export default function QuotesView() {
                   adresseName="Ort der Leistung"
                   ansprechpartner={{ name: vorOrt.name, telefon: vorOrt.telefon }}
                   onKunde={(k) => kundeWaehlen(k.id, k)}
-                  onAdresse={(a) => { setBeruehrt(true); setAddress(a); }}
+                  onAdresse={setAddress}
                   onAnsprechpartner={(a) => {
                     setVorOrt((v) => ({ ...v, name: a.name, telefon: a.telefon }));
                     setVorOrtUebernommen(true);
@@ -1471,10 +1526,10 @@ export default function QuotesView() {
             rechts als Kunde, Anmerkungen und Knöpfe.
           */}
           <div className="formular mt-6">
-            <PositionenEingabe zeilen={zeilen} setZeilen={zeilenAendern} onKatalog={() => setKatalogOffen(true)} />
+            <PositionenEingabe zeilen={zeilen} setZeilen={setZeilen} onKatalog={() => setKatalogOffen(true)} />
             <Gesamtnachlass
               wert={nachlass}
-              onWert={(neu) => { setBeruehrt(true); setNachlass(neu); }}
+              onWert={setNachlass}
               vorgabe={nachlassVorgabe}
               abzug={summen.discountAmount ?? 0}
             />
@@ -1507,7 +1562,7 @@ export default function QuotesView() {
                 onChange={(e) => setBedingungen(e.target.value)}
               />
               {vorgabeBedingungen && bedingungen.trim() !== vorgabeBedingungen && (
-                <Button type="button" variant="ghost" groesse="klein" onClick={() => { setBeruehrt(true); setBedingungen(vorgabeBedingungen); }}>
+                <Button type="button" variant="ghost" groesse="klein" onClick={() => setBedingungen(vorgabeBedingungen)}>
                   Aus den Einstellungen übernehmen
                 </Button>
               )}
@@ -1589,7 +1644,7 @@ export default function QuotesView() {
           companyId={user.companyId}
           onSchliessen={() => setKatalogOffen(false)}
           onWahl={(m) =>
-            zeilenAendern((v) => [
+            setZeilen((v) => [
               // Eine leere erste Zeile weicht dem Artikel, statt stehen zu bleiben.
               ...v.filter((x) => !istLeereZeile(x)),
               {
@@ -1650,7 +1705,7 @@ export default function QuotesView() {
               aktionImDaumen={erstesAngebot}
               action={
                 erstesAngebot && darfAendern
-                  ? <Button onClick={neuOeffnen}>Neues Angebot</Button>
+                  ? <Button onClick={() => neuOeffnen()}>Neues Angebot</Button>
                   : begriff
                     ? <Button variant="secondary" onClick={() => setSuche('')}>Suche zurücksetzen</Button>
                     : undefined
@@ -1758,7 +1813,7 @@ export default function QuotesView() {
         message="Die Änderungen sind noch nicht gespeichert. Beim Verwerfen wird der gespeicherte Stand wiederhergestellt."
         confirmLabel="Verwerfen"
         onCancel={() => setAbbrechenFragen(false)}
-        onConfirm={() => { setAbbrechenFragen(false); schliessen(); }}
+        onConfirm={() => { setAbbrechenFragen(false); (nachRueckfrage.current ?? schliessen)(); }}
       />
       <ConfirmDialog
         open={!!verwerfenFragen}

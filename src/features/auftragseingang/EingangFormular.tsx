@@ -13,7 +13,7 @@ import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useKunde } from '@/features/customers/useKundenFuer';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFensterEntwurf } from '@/lib/formularEntwurf';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
@@ -123,7 +123,7 @@ export default function EingangFormular({
       /** Die gewählte Liegenschaft — für die Vorschläge (A-11). Beim Ändern erst, wenn sie neu gewählt wird. */
       liegenschaft: ((!eingang && vorbelegt?.liegenschaft) || null) as Liegenschaft | null,
       /** Ein zweiter Versuch nach verlorener Antwort trifft den Eingang des ersten — gehört zum Entwurf. */
-      kennung: undefined as string | undefined,
+      versuch: undefined as Versuch | undefined,
     };
   });
   const { wert: f, setzen: setF, geaendert, verwerfen } = useFensterEntwurf(
@@ -185,9 +185,9 @@ export default function EingangFormular({
         toast.success(`Eingang ${eingang.nummer} gespeichert`);
         onGespeichert(eingang.id);
       } else {
-        const kennung = f.kennung ?? crypto.randomUUID();
-        setze('kennung', kennung);
-        const id = await eingangAnlegen(companyId, daten, kennung);
+        const versuch = versuchFuer(f.versuch, neu ? `neu|${f.neukundeName.trim()}` : f.customerId);
+        setze('versuch', versuch);
+        const id = await eingangAnlegen(companyId, daten, versuch.kennung);
         verwerfen();
         void postenNeuLaden();
         toast.success('Eingang angelegt');

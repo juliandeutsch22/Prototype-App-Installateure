@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { baustelleVerwendung, deleteProject } from '@/lib/db/projects';
@@ -45,12 +45,20 @@ export default function BaustelleLoeschen({ projekt, onClose, onAbschliessen, on
       weg = true;
     };
   }, [id]);
+  /*
+    ABGESCHLOSSEN UND NICHT LÖSCHBAR: zu tun ist nichts mehr. Aus der Liste
+    führt der Knopf zur Baustelle; in ihrer eigenen Akte führte er auf dieselbe
+    Seite — dort bleibt nur „Schließen“.
+  */
+  const inDerAkte = useLocation().pathname === `/admin-projects/${id}`;
   const jetzt = lage && typeof lage === 'object' && lage.id === id ? lage.weg : null;
 
+  const abgeschlossen = projekt?.status === 'Abgeschlossen';
   return (
     <ConfirmDialog
       open={!!projekt}
       title="Baustelle löschen?"
+      nurSchliessen={inDerAkte && jetzt?.art === 'abschliessen' && abgeschlossen}
       message={
         !projekt
           ? ''
@@ -62,9 +70,11 @@ export default function BaustelleLoeschen({ projekt, onClose, onAbschliessen, on
               ? `${baustellenTitel(projekt)} (${projekt.projectNumber}) wird entfernt.${jetzt.mitgehend.length ? ` Mit ihr gehen ${aufzaehlen(jetzt.mitgehend)}.` : ''}`
               : jetzt.art === 'angebot'
                 ? `An ${projekt.projectNumber} hängt das angenommene Angebot ${jetzt.angebot.nummer}, sonst nichts. Gelöscht wird sie über das Angebot: „Annahme zurücknehmen“ öffnet es wieder und nimmt die Baustelle mit.`
-                : `An ${projekt.projectNumber} ${jetzt.grund.length === 1 && /^1 /.test(jetzt.grund[0]) ? 'hängt' : 'hängen'} ${aufzaehlen(jetzt.grund)} — die bleiben nachvollziehbar. Statt sie zu löschen, schließt man sie ab; dann fällt sie aus den Auswahllisten.`
+                : `An ${projekt.projectNumber} ${jetzt.grund.length === 1 && /^1 /.test(jetzt.grund[0]) ? 'hängt' : 'hängen'} ${aufzaehlen(jetzt.grund)} — die bleiben nachvollziehbar. ${abgeschlossen
+                  ? 'Deshalb bleibt sie stehen; abgeschlossen fehlt sie in den Auswahllisten.'
+                  : 'Statt sie zu löschen, schließt man sie ab; dann fällt sie aus den Auswahllisten.'}`
       }
-      confirmLabel={!jetzt || jetzt.art === 'frei' ? 'Löschen' : jetzt.art === 'angebot' ? 'Zum Angebot' : projekt?.status === 'Abgeschlossen' ? 'Zur Baustelle' : 'Abschließen …'}
+      confirmLabel={!jetzt || jetzt.art === 'frei' ? 'Löschen' : jetzt.art === 'angebot' ? 'Zum Angebot' : abgeschlossen ? 'Zur Baustelle' : 'Abschließen …'}
       confirmTone={!jetzt || jetzt.art === 'frei' ? 'danger' : 'primary'}
       gesperrt={lage === 'laedt'}
       onCancel={onClose}

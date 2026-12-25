@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Customer, Quote } from '@/types';
 import { calcTotals } from '@/features/invoices/totals';
@@ -2396,6 +2396,254 @@ describe('Einen Entwurf verlassen (D2-B3, D2-I3)', () => {
     expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/);
     await userEvent.click(oeffnen);
     expect(screen.getByTestId('ort')).toHaveTextContent('/quotes/q8');
+  });
+});
+
+/*
+  GEGENLESUNG (26.12.2026): das Formular steht auf der Seite, nicht in einem
+  Fenster — „Suchen oder springen“ und jede Adresse erreichen es auch, während
+  es offen ist. Der abgelegte Entwurf kam so in das Angebot, das gerade
+  bearbeitet wurde, und „Speichern“ überschrieb es.
+  GEGENPROBE (gesehen, an der Ansicht von vorher): alle bis auf „bleibt gleich“ rot.
+*/
+describe('Ein offenes Formular und der nächste Weg hinein', () => {
+  const ZIELE = {
+    Palette: '/quotes?neu', Berger: '/quotes?neu=fuer&kunde=k2', Moser: '/quotes?neu=fuer&kunde=k3',
+    Nachtrag: '/quotes?baustelle=p9', Nr8: '/quotes?bearbeiten=q8', Fassung: '/quotes?neueFassung=q7', Kopie: '/quotes?kopie=q7',
+  };
+  function Wege() {
+    const n = useNavigate();
+    return (
+      <>
+        {Object.entries(ZIELE).map(([name, zu]) => <button key={name} type="button" onClick={() => n(zu)}>{`Weg ${name}`}</button>)}
+        <output data-testid="ort">{useLocation().pathname + useLocation().search}</output>
+      </>
+    );
+  }
+  const seite = () => render(<MemoryRouter initialEntries={['/quotes']}><ToastProvider><QuotesView /></ToastProvider><Wege /></MemoryRouter>);
+  const weg = (name: keyof typeof ZIELE) => userEvent.click(screen.getByRole('button', { name: `Weg ${name}` }));
+  const feld = () => screen.getAllByLabelText('Bezeichnung')[0];
+  const zu = () => waitFor(() => expect(screen.queryByLabelText('Bezeichnung')).toBeNull());
+  const abbrechen = () => userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+  const kundeDa = async (name: string) => expect(await within(await screen.findByRole('group', { name: 'Kunde' })).findByText(name)).toBeInTheDocument();
+  const FRAGE = { name: 'Ungespeicherte Änderungen verwerfen?' };
+
+  beforeEach(() => {
+    kunden.push(
+      { id: 'k2', companyId: 'perl', name: 'Familie Berger', address: 'Lindenweg 4', nachlassProzent: 5 } as (typeof kunden)[number],
+      { id: 'k3', companyId: 'perl', name: 'Familie Moser', address: 'Am Anger 9' },
+    );
+    entwurfNr8();
+    versendetesAngebot();
+    angebote[1].id = 'q7';
+  });
+  afterEach(() => { kunden.splice(1); });
+
+  it('F1: „Neues Angebot“ beim Bearbeiten beginnt ein neues — der Entwurf überschreibt das bearbeitete nicht', async () => {
+    seite();
+    await formOeffnen();
+    await userEvent.type(feld(), 'Badsanierung');
+    await abbrechen();
+    await weg('Nr8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    expect(feld()).toHaveValue('Therme');
+    await weg('Palette');
+    await waitFor(() => expect(feld()).toHaveValue('Badsanierung'));
+    expect(screen.queryByText('Angebot AN-2026-0008 bearbeiten')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Angebot anlegen' })).toBeInTheDocument();
+  });
+
+  it.each(['Palette', 'Berger', 'Nachtrag', 'Fassung', 'Kopie'] as const)('F1: ist am bearbeiteten etwas geändert, fragt es erst (%s)', async (ziel) => {
+    seite();
+    await weg('Nr8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    await userEvent.type(screen.getByLabelText('Anmerkungen'), 'Zufahrt');
+    await weg(ziel);
+    const frage = await screen.findByRole('dialog', FRAGE);
+    await userEvent.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Zufahrt');
+    expect(screen.getByText('Angebot AN-2026-0008 bearbeiten')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', FRAGE)).toBeNull());
+    await weg(ziel);
+    await userEvent.click(within(await screen.findByRole('dialog', FRAGE)).getByRole('button', { name: 'Verwerfen' }));
+    expect(await screen.findByRole('button', { name: 'Angebot anlegen' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Anmerkungen')).toHaveValue('');
+    expect(updateQuote).not.toHaveBeenCalled();
+  });
+
+  it('F1: ein offenes neues Angebot bleibt stehen, wie es ist — samt allem seit dem letzten Ablegen', async () => {
+    seite();
+    await formOeffnen();
+    await userEvent.type(feld(), 'Bad');
+    await abbrechen();
+    await formOeffnen();
+    await userEvent.type(feld(), 'sanierung');
+    await weg('Palette');
+    expect(feld()).toHaveValue('Badsanierung');
+  });
+
+  it('F1: „Bearbeiten“ nimmt dem angefangenen neuen nichts weg, und dasselbe Angebot öffnet sich nicht noch einmal', async () => {
+    seite();
+    await formOeffnen();
+    await userEvent.type(feld(), 'Badsanierung');
+    await weg('Nr8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    await userEvent.type(screen.getByLabelText('Anmerkungen'), 'Zufahrt');
+    await weg('Nr8');
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/));
+    expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Zufahrt');
+    expect(screen.queryByRole('dialog', FRAGE)).toBeNull();
+    await weg('Palette');
+    await userEvent.click(within(await screen.findByRole('dialog', FRAGE)).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(feld()).toHaveValue('Badsanierung'));
+  });
+
+  it('L1: jede Herkunft hat ihren Entwurf — ein angelegtes Angebot verwirft nur den eigenen', async () => {
+    seite();
+    await weg('Berger');
+    await kundeDa('Familie Berger');
+    await userEvent.type(feld(), 'Für Berger');
+    await abbrechen();
+    await zu();
+    await weg('Moser');
+    await kundeDa('Familie Moser');
+    expect(feld()).toHaveValue('');
+    expect(screen.queryByText(/Entwurf von vorhin/)).toBeNull();
+    await userEvent.type(feld(), 'Für Moser');
+    await userEvent.type(screen.getByLabelText('Menge'), '1');
+    await userEvent.type(screen.getByLabelText('Einzelpreis netto'), '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await zu();
+    expect(createQuote.mock.calls[0][1]).toMatchObject({ customerId: 'k3' });
+    await weg('Berger');
+    await waitFor(() => expect(feld()).toHaveValue('Für Berger'));
+    expect(screen.getByText(/Entwurf von vorhin/)).toBeInTheDocument();
+    // „Entwurf verwerfen“ geht auf das zurück, was die Akte mitgab — nicht auf ein leeres.
+    await userEvent.click(screen.getByRole('button', { name: 'Entwurf verwerfen' }));
+    expect(feld()).toHaveValue('');
+    await kundeDa('Familie Berger');
+    expect(screen.getByLabelText('Ort der Leistung')).toHaveValue('Lindenweg 4');
+    await abbrechen();
+    await zu();
+    await weg('Moser');
+    await kundeDa('Familie Moser');
+    expect(feld()).toHaveValue('');
+  });
+
+  it('L2: gibt es das Angebot schon, bleibt kein Entwurf mit seiner Kennung liegen', async () => {
+    seite();
+    await formOeffnen();
+    await kundeWaehlen(userEvent.setup(), 'Gemeinde Neudorf');
+    await userEvent.type(feld(), 'Pauschale');
+    await userEvent.type(screen.getByLabelText('Menge'), '1');
+    await userEvent.type(screen.getByLabelText('Einzelpreis netto'), '100');
+    createQuote.mockRejectedValueOnce(new Error('Failed to fetch'));
+    const anlegen = () => userEvent.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await anlegen();
+    await screen.findByText(/Keine Verbindung zum Server/);
+    // Beiseitegelegt und wieder geholt: jetzt liegt ein Entwurf im Speicher.
+    await abbrechen();
+    await zu();
+    await formOeffnen();
+    angebote[0].id = createQuote.mock.calls[0][2]!;
+    createQuote.mockRejectedValueOnce(Object.assign(new Error('Angebot wurde inzwischen anderswo geändert.'), { code: 'SL409' }));
+    await anlegen();
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    // Das Getippte weicht vom gespeicherten ab — also fragt „Abbrechen“.
+    await abbrechen();
+    await userEvent.click(within(await screen.findByRole('dialog', FRAGE)).getByRole('button', { name: 'Verwerfen' }));
+    await zu();
+    await formOeffnen();
+    expect(feld()).toHaveValue('');
+    expect(screen.queryByText(/Entwurf von vorhin/)).toBeNull();
+  });
+
+  it('L3: „Kein Nachtrag“ und der Ort aus dem Vorschlag sind Eingaben', async () => {
+    Object.assign(angebote[0], { projectId: 'p9', projectNumber: 'PR-2026-0009', address: '' });
+    seite();
+    await weg('Nr8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    const kopf = [...document.querySelectorAll<HTMLElement>('.weiteres-kopf')].find((k) => /Nachtrag/.test(k.textContent ?? ''))!;
+    await userEvent.click(kopf);
+    await userEvent.click(await screen.findByRole('button', { name: /^Kein Nachtrag/ }));
+    await abbrechen();
+    await userEvent.click(within(await screen.findByRole('dialog', FRAGE)).getByRole('button', { name: 'Verwerfen' }));
+    await zu();
+    await weg('Nr8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    await userEvent.click(await screen.findByRole('button', { name: /Rathausplatz 1/ }));
+    expect(screen.getByLabelText('Ort der Leistung')).toHaveValue('Rathausplatz 1');
+    await abbrechen();
+    expect(await screen.findByRole('dialog', FRAGE)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: was die Akte mitgibt, ist keine Eingabe — auch der Nachlass nicht, der nachlädt', async () => {
+    laufendeDesKunden[0].customerId = 'k2';
+    try {
+      seite();
+      for (const ziel of ['Nachtrag', 'Berger'] as const) {
+        await weg(ziel);
+        await kundeDa('Familie Berger');
+        await abbrechen();
+        await zu();
+        await weg(ziel);
+        await kundeDa('Familie Berger');
+        expect(screen.queryByText(/Entwurf von vorhin/)).toBeNull();
+        await abbrechen();
+        await zu();
+      }
+      // Auch nach „Entwurf verwerfen“ bringt der Kunde seinen Nachlass mit.
+      await weg('Nachtrag');
+      await kundeDa('Familie Berger');
+      const position = async () => {
+        await userEvent.type(feld(), 'Therme');
+        await userEvent.type(screen.getByLabelText('Menge'), '1');
+        await userEvent.type(screen.getByLabelText('Einzelpreis netto'), '1000');
+        expect(await screen.findByText(/5 % laut Kunde: − €\s50,00/)).toBeInTheDocument();
+      };
+      await position();
+      await abbrechen();
+      await zu();
+      await weg('Nachtrag');
+      await userEvent.click(await screen.findByRole('button', { name: 'Entwurf verwerfen' }));
+      expect(feld()).toHaveValue('');
+      await position();
+    } finally {
+      laufendeDesKunden[0].customerId = 'k1';
+    }
+  });
+
+  it('K2: geht das Formular nicht auf, führt „Abbrechen“ auch nirgendwohin zurück', async () => {
+    seite();
+    await formOeffnen();
+    // Versendet: bearbeiten geht nicht, das offene Formular bleibt.
+    Object.assign(angebote[0], { status: 'Versendet' });
+    await weg('Nr8');
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/));
+    await abbrechen();
+    await zu();
+    expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/);
+  });
+
+  it('K4: baut jemand den Entwurf für einen anderen Kunden um, entsteht ein eigenes Angebot', async () => {
+    reserveQuoteNumber.mockResolvedValueOnce('AN-2026-0001').mockResolvedValueOnce('AN-2026-0002');
+    createQuote.mockRejectedValueOnce(new Error('Failed to fetch'));
+    seite();
+    await weg('Moser');
+    await kundeDa('Familie Moser');
+    await userEvent.type(feld(), 'Pauschale');
+    await userEvent.type(screen.getByLabelText('Menge'), '1');
+    await userEvent.type(screen.getByLabelText('Einzelpreis netto'), '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await screen.findByText(/Keine Verbindung zum Server/);
+    await kundeWaehlen(userEvent.setup(), 'Gemeinde Neudorf');
+    await userEvent.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(createQuote).toHaveBeenCalledTimes(2));
+    const [eins, zwei] = createQuote.mock.calls;
+    expect(eins[1]).toMatchObject({ customerId: 'k3', quoteNumber: 'AN-2026-0001' });
+    expect(zwei[1]).toMatchObject({ customerId: 'k1', quoteNumber: 'AN-2026-0002' });
+    expect(zwei[2]).not.toBe(eins[2]);
   });
 });
 

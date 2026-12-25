@@ -19,7 +19,7 @@ import type { WithId } from '@/lib/db/core';
 import { listProjectsForCustomer } from '@/lib/db/customers';
 import { createProject, reserveProjectNumber } from '@/lib/db/projects';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFormularEntwurf } from '@/lib/formularEntwurf';
+import { useFormularEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { praefixeVon } from '@/lib/praefixe';
 import { todayStr } from '@/lib/time';
 import { useModul } from '@/lib/useModule';
@@ -61,10 +61,9 @@ const LEER = {
    * Die Kennung der Baustelle und die Nummer, die der Zähler für sie vergeben
    * hat — ab dem ersten Versuch. Ein zweiter nach verlorener Antwort nimmt
    * beide wieder, sonst stünde dieselbe Baustelle mit der nächsten Nummer
-   * noch einmal da. Beide gehören zum Entwurf und gehen mit ihm.
+   * noch einmal da. Mit einem anderen Kunden ist es eine andere Baustelle.
    */
-  kennung: undefined as string | undefined,
-  vergeben: null as string | null,
+  versuch: undefined as Versuch | undefined,
 };
 
 /**
@@ -144,8 +143,7 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
     }
     setSpeichert(true);
     setFehler(null);
-    const kennung = form.kennung ?? crypto.randomUUID();
-    let vergeben = form.vergeben;
+    const versuch = { ...versuchFuer(form.versuch, form.customerId) };
     // Die Nummer, an der es scheitern kann — nach dem Zähler dessen Nummer.
     let nummer = getippt;
     try {
@@ -157,12 +155,12 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
       */
       if (getippt === vorschlag) {
         // Den Anfangsstand liest die Datenbank selbst (`seedFrom: 0`); `null` heißt „kein Zähler verfügbar“ — dann gilt der Vorschlag.
-        vergeben ??= await reserveProjectNumber(user.companyId, { seedFrom: 0, praefix });
-        nummer = vergeben ?? getippt;
+        versuch.nummer ??= await reserveProjectNumber(user.companyId, { seedFrom: 0, praefix });
+        nummer = versuch.nummer ?? getippt;
       }
-      setForm((f) => ({ ...f, kennung, vergeben }));
-      const { liegenschaft: _l, kennung: _k, vergeben: _v, assigned, managers, ...felder } = form;
-      void _l; void _k; void _v;
+      setForm((f) => ({ ...f, versuch }));
+      const { liegenschaft: _l, versuch: _v, assigned, managers, ...felder } = form;
+      void _l; void _v;
       await createProject(user.companyId, {
         ...felder,
         projectNumber: nummer,
@@ -176,7 +174,7 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
         // Ohne Liegenschaft (oder ohne die Unterfähigkeit) bleibt die Spalte leer.
         liegenschaftId: liegenschaftenAn && form.liegenschaftId ? form.liegenschaftId : undefined,
         topId: liegenschaftenAn && form.liegenschaftId && form.topId ? form.topId : undefined,
-      }, kennung);
+      }, versuch.kennung);
       verwerfen();
       onSchliessen(true);
       // Der nächste Schritt wird angeboten, nicht erzwungen (E-F29).
@@ -184,7 +182,7 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
     } catch (err) {
       // Schon vergeben: der nächste Versuch holt eine neue Nummer.
       const doppelt = /duplicate key/i.test((err as Error).message);
-      setForm((f) => ({ ...f, kennung, vergeben: doppelt ? null : vergeben }));
+      setForm((f) => ({ ...f, versuch: doppelt ? { ...versuch, nummer: null } : versuch }));
       setFehler(grundAus(err, 'Die Baustelle konnte nicht gespeichert werden.', {
         doppelt: `Die Nummer ${nummer} ist schon vergeben — bitte eine andere eintragen.`,
       }));

@@ -1170,6 +1170,56 @@ describe('Neuer Kunde — die Kennung', () => {
     expect(c).not.toBe(a);
   });
 
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — „Familie Weber“ wäre zu „Familie Moser“ geworden.
+  it('ein anderer Name ist ein anderer Kunde (K4)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    createCustomer.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Weber');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await screen.findByText(/Keine Verbindung/);
+    await nutzer.clear(screen.getByLabelText('Name oder Firma'));
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Moser');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2));
+    expect(kennungen()[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+  });
+
+  // F3 der Gegenlesung. GEGENPROBE (gesehen): vorher geschah nichts, und nichts stand da.
+  it('ohne Namen sagt „Kunde anlegen“, was fehlt', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    expect(await screen.findByText(/^Ohne Namen geht es nicht/)).toBeInTheDocument();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
+  /*
+    F2 der Gegenlesung: der Baustein bleibt nach dem Speichern eingehängt, und
+    die neu geladene Liste gab ihm einen anderen Ausgangsstand — der nächste
+    Verweis fragte nach Änderungen, die längst gespeichert waren.
+    GEGENPROBE (gesehen): die Rückfrage steht da.
+  */
+  it('nach dem Speichern aus der Liste fragt der nächste Verweis nicht', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    const zeile = (await screen.findByText('Hausverwaltung Nord')).closest('li')!;
+    await nutzer.click(within(zeile).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }));
+    await nutzer.type(screen.getByLabelText('Notiz'), 'Schlüssel');
+    searchCustomers.mockImplementation(async () => [{ ...kunden[0], notes: 'Schlüssel' }] as never);
+    await nutzer.click(screen.getByRole('button', { name: /peichern$/ }));
+    await screen.findByText('Kunde gespeichert');
+    await waitFor(() => expect(screen.queryByLabelText('Notiz')).toBeNull());
+    await nutzer.click(document.querySelector('a[href="/customers/k1"]')!);
+    expect(screen.queryByRole('dialog', { name: /Ungespeicherte/ })).toBeNull();
+  });
+
   it('nach „Abbrechen“ überschreibt der nächste Kunde den vorigen nicht', async () => {
     const nutzer = userEvent.setup();
     zeichne();

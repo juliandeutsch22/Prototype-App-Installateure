@@ -423,4 +423,25 @@ describe('Eingang erfassen — die Kennung', () => {
     expect(a).toMatch(/^[0-9a-f-]{36}$/);
     expect(b).toBe(a);
   });
+
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — der Eingang des ersten Kunden wäre überschrieben.
+  it('mit einem anderen Kunden ist es ein anderer Eingang (K4)', async () => {
+    const nutzer = userEvent.setup();
+    eingangAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    await nutzer.selectOptions(screen.getByLabelText(/Quelle/), 'telefon');
+    await nutzer.click(screen.getByRole('button', { name: 'Neuer Kunde' }));
+    await nutzer.type(screen.getByLabelText(/^Name/), 'Familie Neu');
+    await nutzer.type(screen.getByLabelText('Telefon'), '0664 9');
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Wasserfleck');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
+    await screen.findByText(/Keine Verbindung/);
+    await nutzer.clear(screen.getByLabelText(/^Name/));
+    await nutzer.type(screen.getByLabelText(/^Name/), 'Familie Anders');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
+    await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(2));
+    const [a, b] = eingangAnlegen.mock.calls.map((c) => c[2]);
+    expect(b).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).not.toBe(a);
+  });
 });

@@ -7,7 +7,7 @@ import BottomSheet from '@/components/BottomSheet';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import FormularFenster from '@/components/FormularFenster';
 import InfoHint from '@/components/InfoHint';
-import { useFormularEntwurf } from '@/lib/formularEntwurf';
+import { useFormularEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useAuth } from '@/app/AuthContext';
 import {
@@ -152,7 +152,7 @@ export default function CustomersView() {
     noch leere Feld.
   */
   const [nummer, setNummer] = useState('');
-  const { wert: form, setzen: setForm, geaendert, verwerfen } = useFormularEntwurf<NewCustomer & { kennung?: string }>(
+  const { wert: form, setzen: setForm, geaendert, verwerfen } = useFormularEntwurf<NewCustomer & { versuch?: Versuch }>(
     'neuer-kunde', useMemo(() => ({ ...LEER, kundennummer: nummer }), [nummer]),
   );
   useEffect(() => {
@@ -349,7 +349,7 @@ export default function CustomersView() {
 
   async function speichernBestaetigt(bestaetigt: { gleichNamig?: boolean; angaben?: boolean }) {
     const trotzdem = !!bestaetigt.gleichNamig;
-    if (!user || !form.name.trim()) return;
+    if (!user) return;
     const falsch = kundeFalsch(form);
     if (falsch) {
       setError(falsch);
@@ -375,7 +375,7 @@ export default function CustomersView() {
       */
       if (!trotzdem) {
         // Der eigene erste Versuch ist kein zweiter Kunde.
-        const gleiche = (await gleichnamigeKunden(user.companyId, form.name)).filter((k) => k.id !== form.kennung);
+        const gleiche = (await gleichnamigeKunden(user.companyId, form.name)).filter((k) => k.id !== form.versuch?.kennung);
         if (gleiche.length > 0) {
           setGleichNamig(gleiche);
           return;
@@ -385,10 +385,12 @@ export default function CustomersView() {
       /*
         DIE KENNUNG GEHÖRT ZUM ENTWURF: ein zweiter Versuch nach verlorener
         Antwort legt nichts Zweites an, auch wenn die Seite dazwischen
-        verlassen wurde. Mit dem Entwurf ist sie wieder weg.
+        verlassen wurde. Mit einem anderen Namen ist es ein anderer Kunde.
       */
-      const { kennung = crypto.randomUUID(), ...kunde } = form;
-      setForm((alt) => ({ ...alt, kennung }));
+      const { versuch: bisher, ...kunde } = form;
+      const versuch = versuchFuer(bisher, form.name.trim());
+      const { kennung } = versuch;
+      setForm((alt) => ({ ...alt, versuch }));
       await createCustomer(user.companyId, { ...kunde, name: form.name.trim() }, kennung);
       // Angeboten, nicht hingeführt (6.5, E-F29): wer drei Kunden hintereinander anlegt, bleibt in der Liste.
       toast.success('Kunde angelegt', { label: 'Akte öffnen', onClick: () => navigate(`/customers/${kennung}`) });

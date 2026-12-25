@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { handlung } from './handlung';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1143,6 +1143,30 @@ describe('Neue Wartung — die Kennung', () => {
     expect(b).toBe(a);
     expect(c).not.toBe(a);
   });
+
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — die Wartung des ersten Kunden wäre überschrieben.
+  it('mit einem anderen Kunden ist es eine andere Wartung (K4)', async () => {
+    kunden.push({ id: 'k2', companyId: 'perl', name: 'Familie Berger' });
+    onTestFinished(() => { kunden.pop(); });
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    createWartung.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+    const fenster = await screen.findByRole('dialog', { name: 'Neue Wartung' });
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', fenster);
+    await nutzer.type(screen.getByLabelText('Anlage'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(handlung({ name: 'Wartung anlegen' })).toBeEnabled());
+    await kundeWaehlen(nutzer, 'Familie Berger', 'Kunde', fenster);
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(2));
+    const [a, b] = createWartung.mock.calls.map((x) => (x as unknown[])[2] as string);
+    expect(b).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).not.toBe(a);
+  });
 });
 
 /* Paket 18 der Durchsicht vom 23.11.2026 (25.12.2026). */
@@ -1289,6 +1313,32 @@ describe('Wartungen: Zeile, Einplanen, Erledigt, Entwurf', () => {
     render(<MemoryRouter initialEntries={['/wartungen?neu=fuer&kunde=k1']}><ToastProvider><WartungenView /></ToastProvider></MemoryRouter>);
     await anlegen();
     expect(await waitFor(() => handlung({ name: 'Zum Kunden' }))).toBeInTheDocument();
+  });
+
+  /*
+    K1 der Gegenlesung: steht die neue Wartung nicht unter den geladenen,
+    geschah auf „Wartung öffnen“ nichts. GEGENPROBE (gesehen): kein Fenster.
+  */
+  it('„Wartung öffnen“ holt eine, die nicht geladen ist — und sagt es, wenn es sie nicht gibt', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    for (const da of [true, false]) {
+      await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+      await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
+      await nutzer.type(await screen.findByLabelText('Anlage'), 'Therme');
+      fireEvent.change(screen.getByLabelText('Nächster Termin'), { target: { value: '2027-03-01' } });
+      getWartung.mockResolvedValue(da ? wartung('neu', 'Hausverwaltung Nord', '2027-03-01', { hinweis: 'weit hinten' }) : null);
+      await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+      await waitFor(() => expect(screen.queryByLabelText('Anlage')).toBeNull());
+      await nutzer.click(await waitFor(() => handlung({ name: 'Wartung öffnen' })));
+      if (da) {
+        const fenster = await screen.findByRole('dialog', { name: 'Wartung' });
+        expect(await within(fenster).findByText('weit hinten')).toBeInTheDocument();
+        await nutzer.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Wartung' })).toBeNull());
+      } else expect(await screen.findByText('Diese Wartung gibt es nicht (mehr).')).toBeInTheDocument();
+    }
   });
 
   it('scheitert das Eintragen, steht der Satz der Stelle da und nicht die Meldung der Datenbank', async () => {

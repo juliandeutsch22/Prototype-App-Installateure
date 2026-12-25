@@ -1886,6 +1886,22 @@ describe('Neue Baustelle — die Kennung', () => {
     expect((lege.mock.calls[1][1] as { projectNumber: string }).projectNumber).toBe('B-2026-0008');
   });
 
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung und Nummer — die Baustelle des ersten Kunden wäre überschrieben.
+  it('mit einem anderen Kunden ist es eine andere Baustelle (K4)', async () => {
+    kundenBestand = [KUNDE, { ...KUNDE, id: 'k9', name: 'Familie Moser' }];
+    reserviere.mockResolvedValueOnce('B-2026-0007').mockResolvedValue('B-2026-0008');
+    anlegeFehler = 'Failed to fetch';
+    zeige();
+    await ausfuellen();
+    await screen.findByText(/Keine Verbindung/);
+    anlegeFehler = null;
+    await kundeWaehlen(userEvent.setup(), 'Familie Moser');
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
+    await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
+    expect(lege.mock.calls[1][1]).toMatchObject({ customerId: 'k9', projectNumber: 'B-2026-0008' });
+    expect(kennungen[1]).not.toBe(kennungen[0]);
+  });
+
   it('nach „Abbrechen“ überschreibt die nächste Baustelle die vorige nicht', async () => {
     reserviere.mockResolvedValueOnce('B-2026-0007').mockResolvedValue('B-2026-0008');
     anlegeFehler = 'Failed to fetch';

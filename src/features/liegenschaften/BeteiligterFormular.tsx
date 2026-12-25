@@ -10,7 +10,7 @@ import { Segmente } from '@/components/LotBausteine';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFensterEntwurf } from '@/lib/formularEntwurf';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { ROLLE_TEXT, beteiligterFehler, topText } from './liegenschaftText';
 
 type Art = 'kunde' | 'frei';
@@ -70,7 +70,7 @@ export default function BeteiligterFormular({
     gueltigAb: beteiligter?.gueltigAb ?? '',
     gueltigBis: beteiligter?.gueltigBis ?? '',
     /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
-    kennung: undefined as string | undefined,
+    versuch: undefined as Versuch | undefined,
   }, !beteiligter);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -100,9 +100,9 @@ export default function BeteiligterFormular({
         await beteiligterAendern(beteiligter.id, daten);
         toast.success('Beteiligter gespeichert');
       } else {
-        const kennung = f.kennung ?? crypto.randomUUID();
-        setze('kennung', kennung);
-        await beteiligterAnlegen(companyId, liegenschaftId, daten, kennung);
+        const versuch = versuchFuer(f.versuch, kunde ? f.customerId : `frei|${f.name.trim()}`);
+        setze('versuch', versuch);
+        await beteiligterAnlegen(companyId, liegenschaftId, daten, versuch.kennung);
         verwerfen();
         toast.success('Beteiligter eingetragen');
       }

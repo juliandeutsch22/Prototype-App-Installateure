@@ -1852,6 +1852,20 @@ describe('Baustelle aus der Akte löschen (D2-B7)', () => {
     expect(await screen.findByRole('dialog', { name: /abschließen/i })).toBeInTheDocument();
     expect(geloeschteBaustelle).not.toHaveBeenCalled();
   });
+
+  // K3 der Gegenlesung. GEGENPROBE (gesehen): Rat zum Abschließen, und „Zur Baustelle“ führte auf dieselbe Seite.
+  it('ist sie schon abgeschlossen, rät der Dialog nicht dazu und bietet nur „Schließen“', async () => {
+    verwendung = { ...NICHTS_DARAN, scheine: 2 };
+    baustellen = [{ ...BAUSTELLE, status: 'Abgeschlossen' }];
+    zeige();
+    const dialog = await loeschen();
+    expect(await dialog.findByText(/Deshalb bleibt sie stehen/)).toBeInTheDocument();
+    expect(dialog.queryByText(/schließt man sie ab/)).toBeNull();
+    expect(dialog.getAllByRole('button').map((b) => b.textContent)).toEqual(['Schließen']);
+    await userEvent.click(dialog.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(geloeschteBaustelle).not.toHaveBeenCalled();
+  });
 });
 
 /*

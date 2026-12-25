@@ -536,6 +536,33 @@ export default function WartungenView() {
     }
   };
 
+  /*
+    AUCH, WAS NICHT GELADEN IST: „Wartung öffnen“ nach dem Anlegen fand nur
+    Zeilen der Liste — ist der Bestand größer als das Geladene, geschah nichts.
+  */
+  const inDerListe = einzelheitenId ? gefiltert.find((w) => w.id === einzelheitenId) ?? wartungen.find((w) => w.id === einzelheitenId) : undefined;
+  const [nachgeholt, setNachgeholt] = useState<WithId<Wartung> | null>(null);
+  const zuHolen = einzelheitenId && !inDerListe ? einzelheitenId : null;
+  useEffect(() => {
+    if (!zuHolen || !companyId) return;
+    let weg = false;
+    getWartung(companyId, zuHolen)
+      .then((w) => {
+        if (weg) return;
+        if (w) setNachgeholt(w);
+        else throw new Error('Diese Wartung gibt es nicht (mehr).');
+      })
+      .catch((e: unknown) => {
+        if (weg) return;
+        toast.error(grundAus(e, 'Die Wartung konnte nicht geladen werden.'));
+        setEinzelheitenId(null);
+      });
+    return () => {
+      weg = true;
+    };
+  }, [zuHolen, companyId, toast]);
+  const einzelheiten = inDerListe ?? (nachgeholt?.id === einzelheitenId ? nachgeholt : null);
+
   if (!user) return null;
   if (error) return <ErrorState message={error} />;
 
@@ -664,10 +691,6 @@ export default function WartungenView() {
       : ansicht === 'anstehend'
         ? `In den nächsten ${VORLAUF_TAGE} Tagen steht keine Wartung an.`
         : 'Noch keine Wartung erfasst.';
-
-  const einzelheiten = einzelheitenId
-    ? (gefiltert.find((w) => w.id === einzelheitenId) ?? wartungen.find((w) => w.id === einzelheitenId) ?? null)
-    : null;
 
   return (
     <div className="space-y-6">
