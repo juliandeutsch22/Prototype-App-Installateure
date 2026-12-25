@@ -77,8 +77,8 @@ export function updateProject(id: string, data: ProjektAenderung, stand?: number
   return pg.updateProject(id, data, stand);
 }
 
-export function baustelleUmnummern(id: string, neu: string): Promise<void> {
-  return pg.baustelleUmnummern(id, neu);
+export function baustelleUmnummern(id: string, neu: string, stand?: number): Promise<number | undefined> {
+  return pg.baustelleUmnummern(id, neu, stand);
 }
 
 export function deleteProject(id: string): Promise<void> {

@@ -59,10 +59,6 @@ export interface StandFrage<E> { frisch: E; strittig: (keyof E)[] }
 /** Nichts geschrieben: der neue Stand, die eigene Eingabe darauf — und die Frage dazu. */
 export interface Ueberholt<T, E> { daten: T; entwurf: E; frage: StandFrage<E> }
 
-export function ueberholt(): Error {
-  return Object.assign(new Error('Inzwischen anderswo geändert.'), { code: UEBERHOLT });
-}
-
 /**
  * Speichern mit Abgleich. `schreiben` schickt die Änderung samt dem Stand von
  * `daten`; meldet die Datenbank ihn als überholt, wird frisch geladen und

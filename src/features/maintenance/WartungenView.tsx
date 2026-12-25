@@ -20,7 +20,7 @@ import { getWartung, wartungEinplanen } from '@/lib/db/wartungen';
 import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
 import { naechsterSchritt } from '@/features/projects/naechsterSchritt';
 import WartungVerlauf from './WartungVerlauf';
-import { abgeglichenSpeichern, nurGeaendert, uebernommen, ueberholt, type Gruppen, type StandFrage } from '@/lib/standabgleich';
+import { abgeglichenSpeichern, nurGeaendert, uebernommen, type Gruppen, type StandFrage } from '@/lib/standabgleich';
 import StandRueckfrage from '@/components/StandRueckfrage';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
@@ -633,14 +633,12 @@ export default function WartungenView() {
           gruppen: GRUPPEN,
           laden,
           schreiben: async (eingabe, grundlage) => {
+            let stand = grundlage.updatedAt;
             // Erst der Tag, dann der Rest: so gibt es nie einen Augenblick mit beiden Ausführungen.
             if (berichtigen && grundlage.zuletztAm && eingabe.zuletztAm && eingabe.zuletztAm !== grundlage.zuletztAm) {
-              // Das Berichtigen vergleicht keinen Stand: vorher nachsehen, danach den neuen nehmen.
-              if (grundlage.updatedAt && (await laden())?.updatedAt !== grundlage.updatedAt) throw ueberholt();
-              await wartungTagBerichtigen(bearbeitet.id, eingabe.zuletztAm);
-              grundlage = (await laden()) ?? grundlage;
+              stand = await wartungTagBerichtigen(bearbeitet.id, eingabe.zuletztAm, stand);
             }
-            await updateWartung(bearbeitet.id, aenderungAus(eingabe, eingabeVon(grundlage), liegenschaftenAn), grundlage.updatedAt);
+            await updateWartung(bearbeitet.id, aenderungAus(eingabe, eingabeVon(grundlage), liegenschaftenAn), stand);
           },
         });
         if (neu) {

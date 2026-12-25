@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { abgeglichenSpeichern, abgleichen, nurGeaendert, uebernommen, ueberholt } from '@/lib/standabgleich';
+import { abgeglichenSpeichern, abgleichen, nurGeaendert, uebernommen } from '@/lib/standabgleich';
 
 /* A-2, N-P-4, N-P-6 (Entscheidung E-F14): nur Geändertes schreiben, bei demselben Feld fragen. */
 interface E { name: string; strasse: string; plz: string; team: string[] }
 const BASIS: E = { name: 'Huber', strasse: 'Ring 1', plz: '2700', team: ['a', 'b'] };
 const ORT = [['strasse', 'plz']] as const;
+/** Wie Datenbank und Datenschicht einen überholten Stand melden. */
+const ueberholt = () => Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
 
 describe('Nur, was geändert wurde', () => {
   it('nimmt das geänderte Feld, eine Gruppe ganz — und eine umgestellte Liste gar nicht', () => {

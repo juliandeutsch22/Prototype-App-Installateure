@@ -61,7 +61,8 @@ let belegschaftWarten: Promise<void> | null = null;
 
 const listProjectsByIds = vi.fn(async () => baustellen);
 const updateProject = vi.fn(async () => undefined);
-const baustelleUmnummern = vi.fn<(a0: string, a1: string) => Promise<void>>(async () => undefined);
+/** Hinterlässt wie die Datenbank einen neuen Stand. */
+const baustelleUmnummern = vi.fn<(a0: string, a1: string, a2?: number) => Promise<number | undefined>>(async () => STAND + 3);
 
 // Termine (Plan 10.4): ohne eigene Prüfung hier leer — geprüft in TermineKarte.test.tsx.
 vi.mock('@/lib/db/termine', () => ({
@@ -86,7 +87,7 @@ vi.mock('@/lib/db/projects', () => ({
   listProjectsByNumbers: async () => [],
   listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
   updateProject: (...a: unknown[]) => updateProject(...(a as [])),
-  baustelleUmnummern: (id: string, neu: string) => baustelleUmnummern(id, neu),
+  baustelleUmnummern: (id: string, neu: string, stand?: number) => baustelleUmnummern(id, neu, stand),
   // A11: der geführte Abschluss.
   baustelleAbschlussLage: async () => ({
     status: 'Aktiv', kommendeEinsaetze: 0, naechsterEinsatz: null, scheinEntwuerfe: 0, offeneAnforderungen: 0,
@@ -645,7 +646,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(baustelleUmnummern).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Nummer ändern' }));
 
-    await vi.waitFor(() => expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110'));
+    await vi.waitFor(() => expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110', STAND));
     await vi.waitFor(() => expect(updateProject).toHaveBeenCalled());
     // Die Nummer geht NICHT noch einmal über den gewöhnlichen Weg.
     expect((updateProject.mock.calls[0] as unknown[])[1]).not.toHaveProperty('projectNumber');
@@ -686,9 +687,28 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Nummer ändern' }));
-    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND));
-    expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110');
+    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 3));
+    expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110', STAND);
     expect(baustelleUmnummern.mock.invocationCallOrder[0]).toBeLessThan(updateProject.mock.invocationCallOrder[0]);
+  });
+
+  it('beim Umnummern überholt: die fremde Änderung bleibt, die Nummer geht auf dem neuen Stand (A-2)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Projektnummer/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '2026-110');
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad');
+    baustelleUmnummern.mockImplementationOnce(async () => {
+      baustellen = [{ ...BAUSTELLE, description: 'neu vom Büro', updatedAt: STAND + 5 }];
+      throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nummer ändern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 3));
+    expect(baustelleUmnummern).toHaveBeenLastCalledWith('b1', '2026-110', STAND + 5);
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Baustelle gespeichert — jetzt 2026-110')).toBeInTheDocument();
   });
 
   /** Einmal „überholt“, und beim neuerlichen Laden steht die Änderung des anderen da. */

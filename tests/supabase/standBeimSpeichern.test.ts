@@ -2,14 +2,15 @@
  * Zwei bearbeiten dieselbe Baustelle, denselben Kunden, dieselbe Wartung,
  * denselben Termin (Durchsicht 23.11.2026, A-2, N-P-4, N-P-6; E-F14) — gegen
  * eine echte Datenbank: der überholte Stand wird abgewiesen, nichts
- * überschrieben. Für den Kunden braucht es `20261229020000_kunde_stand.sql`.
+ * überschrieben. Für den Kunden braucht es `20261229020000_kunde_stand.sql`,
+ * für Nummer und Wartungstag `20261229080000_stand_umnummern_berichtigen.sql`.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { listProjectsByIds, updateProject } from '@/lib/db/pg/projects';
+import { baustelleUmnummern, listProjectsByIds, updateProject } from '@/lib/db/pg/projects';
 import { listCustomersByIds, updateCustomer } from '@/lib/db/pg/customers';
-import { getWartung, updateWartung, wartungErledigt } from '@/lib/db/pg/wartungen';
+import { getWartung, updateWartung, wartungErledigt, wartungTagBerichtigen } from '@/lib/db/pg/wartungen';
 import { getTermin, terminAendern, terminAnlegen } from '@/lib/db/pg/termine';
 
 const BETRIEB = 'stand-a2';
@@ -78,6 +79,31 @@ describe('Wer auf überholtem Stand speichert, überschreibt nichts', () => {
     expect(await getWartung(BETRIEB, id)).toMatchObject({ zuletztAm: '2026-01-15', faelligAm: '2027-01-15', hinweis: 'Schlüssel' });
   });
 
+  it('Nummer der Baustelle: auf überholtem Stand bleibt sie; danach geht es auf dem gemeldeten Stand weiter', async () => {
+    const id = await neu('projects', { project_number: 'A2-N1', customer_id: kundeId, customer_name: 'Huber GmbH', status: 'Aktiv' });
+    const lies = async () => (await listProjectsByIds(BETRIEB, [id]))[0];
+    const offen = await lies();
+    await updateProject(id, { description: 'vom Büro' }, offen.updatedAt);
+    await expect(baustelleUmnummern(id, 'A2-N2', offen.updatedAt)).rejects.toMatchObject({ code: 'SL409' });
+    expect((await lies()).projectNumber).toBe('A2-N1');
+    const danach = await baustelleUmnummern(id, 'A2-N2', (await lies()).updatedAt);
+    expect(danach).toBe((await lies()).updatedAt);
+    await updateProject(id, { bezeichnung: 'Bad' }, danach);
+    expect(await lies()).toMatchObject({ projectNumber: 'A2-N2', bezeichnung: 'Bad', description: 'vom Büro' });
+  });
+
+  it('Tag der Wartung berichtigen: auf überholtem Stand bleibt der Verlauf, wie er ist', async () => {
+    const id = await neu('wartungen', {
+      customer_id: kundeId, customer_name: 'Huber GmbH', anlage: 'Kessel', intervall_monate: 12, zuletzt_am: '2025-02-20', faellig_am: '2026-02-20',
+    });
+    const offen = (await getWartung(BETRIEB, id))!;
+    await updateWartung(id, { hinweis: 'vom Büro' }, offen.updatedAt);
+    await expect(wartungTagBerichtigen(id, '2025-02-10', offen.updatedAt)).rejects.toMatchObject({ code: 'SL409' });
+    expect((await getWartung(BETRIEB, id))!.zuletztAm).toBe('2025-02-20');
+    const danach = await wartungTagBerichtigen(id, '2025-02-10', (await getWartung(BETRIEB, id))!.updatedAt);
+    expect(await getWartung(BETRIEB, id)).toMatchObject({ zuletztAm: '2025-02-10', hinweis: 'vom Büro', updatedAt: danach });
+  });
+
   it('Termin: nur das Geänderte, und nur auf dem gesehenen Stand (N-P-6)', async () => {
     const id = await terminAnlegen(BETRIEB, { art: 'Kundentermin', datum: '2026-06-02', zeitVon: '08:00', projectNumber: 'A2-1', teilnehmer: [chefin.uid], notiz: 'alt' });
     const offen = (await getTermin(BETRIEB, id))!;
@@ -99,6 +125,8 @@ describe('Gleich geblieben', () => {
     expect(error).toBeNull();
     expect((await projekt()).description).toBe('zwei');
     expect((await kunde()).notes).toBe('zwei');
+    const umnummert = await chefin.client.rpc('baustelle_umnummern', { p_projekt: projektId, p_neu: 'A2-1' });
+    expect(umnummert).toMatchObject({ error: null, data: { geaendert: false } });
   });
 
   it('wer Kunden nicht ändern darf, bekommt auch mit Stand den wahren Grund', async () => {

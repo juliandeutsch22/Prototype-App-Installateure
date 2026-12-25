@@ -16,7 +16,7 @@ import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
 import { baustelleUmnummern, listProjectsByIds, updateProject } from '@/lib/db/projects';
 import { BAUSTELLE_GRUPPEN, BAUSTELLE_NAMEN, aenderungAus, alsEntwurf, gleich, stammdatenFehler, type BaustellenEntwurf } from './baustellenEntwurf';
-import { abgeglichenSpeichern, uebernommen, ueberholt, type StandFrage } from '@/lib/standabgleich';
+import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
 import StandRueckfrage from '@/components/StandRueckfrage';
 import BaustellenPlaene from './BaustellenPlaene';
 import BaustellenScheine, { SCHEINE_JE_SEITE, ScheinZeilen, type AktenScheineStand } from './BaustellenScheine';
@@ -451,16 +451,14 @@ export default function BaustellenakteView() {
             sie auf der alten Nummer stehen — genau so war es bis zum 23.09.
           */
           if (eingabe.projectNumber !== grundlage.projectNumber) {
-            // Das Umnummern vergleicht keinen Stand: vorher nachsehen, danach den neuen nehmen.
-            if (stand && (await laden())?.updatedAt !== stand) throw ueberholt();
             try {
-              await baustelleUmnummern(id, eingabe.projectNumber);
+              stand = await baustelleUmnummern(id, eingabe.projectNumber, stand);
             } catch (e) {
-              nummerFehler = grundAus(e, 'Die Nummer konnte nicht geändert werden.');
+              // Ein überholter Stand ist kein Grund gegen die Nummer: der Abgleich versucht es noch einmal.
+              if ((e as { code?: string }).code !== 'SL409') nummerFehler = grundAus(e, 'Die Nummer konnte nicht geändert werden.');
               throw e;
             }
             nummerNeu = true;
-            if (stand) stand = (await laden())?.updatedAt;
           }
           await updateProject(id, aenderungAus(eingabe, alsEntwurf(grundlage), liegenschaftenAn), stand);
         },

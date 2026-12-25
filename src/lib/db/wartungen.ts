@@ -64,8 +64,8 @@ export function wartungErledigt(
 }
 
 /** Den bisherigen Tag der letzten Wartung durch den richtigen ersetzen (Stand 18, G3). */
-export function wartungTagBerichtigen(id: string, am: string): Promise<void> {
-  return pg.wartungTagBerichtigen(id, am);
+export function wartungTagBerichtigen(id: string, am: string, stand?: number): Promise<number | undefined> {
+  return pg.wartungTagBerichtigen(id, am, stand);
 }
 
 export function wartungEingeplant(id: string, projectNumber: string): Promise<void> {

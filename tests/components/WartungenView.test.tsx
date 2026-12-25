@@ -64,7 +64,8 @@ const wartungEingeplant = vi.fn(async () => undefined);
 const wartungEinplanen = vi.fn(async (_id: string, nummer: string | null) => nummer ?? 'B-2026-0015');
 const suchen = vi.fn(async (_c: string, begriff: string) =>
   bestand.filter((w) => `${w.customerName} ${w.anlage} ${w.address ?? ''}`.toLowerCase().includes(begriff.toLowerCase())));
-const wartungTagBerichtigen = vi.fn(async () => undefined);
+/** Hinterlässt wie die Datenbank einen neuen Stand. */
+const wartungTagBerichtigen = vi.fn(async () => 4711);
 /* Die festgehaltenen Ausführungen (17 G) — leer wie bei einer Anlage von vor dem 12.10.2026. */
 const listAusfuehrungen = vi.fn(async (): Promise<{ id: string; companyId: string; wartungId: string; am: string; baustelle?: string }[]> => []);
 
@@ -892,6 +893,7 @@ describe('Den Tag der letzten Wartung berichtigen', () => {
   const haken = () => screen.queryByRole('switch', { name: 'Der 10.04.2025 war falsch — berichtigen' });
 
   it('mit Haken: erst berichtigen, dann speichern', async () => {
+    bestand = bestand.map((w) => ({ ...w, updatedAt: 1000 }));
     const nutzer = userEvent.setup();
     await bearbeiten(nutzer);
     expect(haken()).toBeNull();
@@ -901,7 +903,9 @@ describe('Den Tag der letzten Wartung berichtigen', () => {
     await nutzer.click(handlung({ name: 'Speichern' }));
 
     await waitFor(() => expect(updateWartung).toHaveBeenCalledTimes(1));
-    expect(wartungTagBerichtigen).toHaveBeenCalledWith('w1', '2025-04-01');
+    expect(wartungTagBerichtigen).toHaveBeenCalledWith('w1', '2025-04-01', 1000);
+    // Weiter geht es auf dem Stand, den das Berichtigen hinterlässt — nicht auf einem neu geladenen.
+    expect((updateWartung.mock.calls[0] as unknown[])[2]).toBe(4711);
     expect(wartungTagBerichtigen.mock.invocationCallOrder[0]).toBeLessThan(updateWartung.mock.invocationCallOrder[0]);
   });
 

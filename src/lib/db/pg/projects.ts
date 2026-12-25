@@ -9,6 +9,7 @@ import { PRAEFIX_VORGABE } from '@/lib/praefixe';
 import { BAUSTELLEN_AUSWAHL_GRENZE } from '@/lib/listengrenzen';
 import { abfragen, abonnieren, anlegen, aendern, derClient, kanalHalten, loeschen, type WithId } from './kern';
 import { zeileAlsObjekt } from './felder';
+import { rufMitStand, standAus } from './rufMitStand';
 
 const BAUSTELLEN = 'projects';
 
@@ -190,14 +191,12 @@ export function updateProject(id: string, data: ProjektAenderung, stand?: number
  * und Wartungen tragen die Nummer als Text; ein einfaches `update` der
  * Baustelle liesse sie auf der alten stehen. Die Datenbankfunktion zieht
  * alles in EINEM Schritt nach — oder lehnt mit Grund ab, sobald die Nummer
- * auf einer Rechnung oder einem unterschriebenen Schein steht.
+ * auf einer Rechnung oder einem unterschriebenen Schein steht. Zurück kommt
+ * der Stand danach.
  */
-export async function baustelleUmnummern(id: string, neu: string): Promise<void> {
-  const { error } = await derClient().rpc('baustelle_umnummern', {
-    p_projekt: id,
-    p_neu: neu,
-  });
-  if (error) throw new Error(error.message);
+export async function baustelleUmnummern(id: string, neu: string, stand?: number): Promise<number | undefined> {
+  const ergebnis = await rufMitStand('baustelle_umnummern', { p_projekt: id, p_neu: neu }, stand);
+  return standAus((ergebnis as { stand?: string } | null)?.stand);
 }
 
 export function deleteProject(id: string) {
