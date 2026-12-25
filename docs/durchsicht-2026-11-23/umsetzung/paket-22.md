@@ -57,6 +57,10 @@ stehen nicht da. Der Support wird nicht gefragt.
 - **„abgeschlossen“ in der Baustellenakte** brach am Handy mitten in der Silbe um (die Spalte ist 74 px breit, das Wort
   82). Es bricht jetzt an der Fuge (`baustellenWeg.test.ts`).
 
+- **Die Vorschau stürzte am Handwerksschein ab:** ihr Ersatz für den vereinbarten Umfang lieferte Baustellen statt
+  Angeboten (vier Linkprüfungen rot). Sie zeigt jetzt Beispiele für den Umfang und für „Angebote nachfassen“. Die App
+  selbst war nicht betroffen.
+
 ## Gleich geblieben, je mit eigener Prüfung
 
 Abschluss ohne offenes Angebot und Termin; Speichern ohne Stand; verschiedene Angaben fragen nicht; Entwurf-PDF nimmt

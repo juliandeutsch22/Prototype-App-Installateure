@@ -250,6 +250,19 @@ export const ruestlisten = alsLeer([
   },
 ]);
 
+/** Der vereinbarte Umfang (A-10), wie ihn die Datenbank herausgibt: ohne Preise. */
+export const leistungsumfang = alsLeer([
+  { projekt: 'p1', angebot: 'q0', nummer: 'A-2026-0061', nachtrag: false, positionen: [
+    { art: 'titel' as const, label: 'Heizraum', menge: 0, einheit: '', arbeitszeit: false },
+    { art: 'position' as const, label: 'Heizkreisverteiler 6-fach mit Pumpengruppen liefern und montieren', menge: 1, einheit: 'Stk', arbeitszeit: false },
+    { art: 'position' as const, label: 'Kupferrohr 22 mm samt Dämmung', menge: 48, einheit: 'm', arbeitszeit: false },
+    { art: 'position' as const, label: 'Montagearbeiten', menge: 160, einheit: 'h', arbeitszeit: true },
+  ] },
+  { projekt: 'p1', angebot: 'q9', nummer: 'A-2026-0079', nachtrag: true, positionen: [
+    { art: 'position' as const, label: 'Hydraulischer Abgleich', menge: 1, einheit: 'pausch', arbeitszeit: false },
+  ] },
+]);
+
 export const angebote = alsLeer(mit([
   { id: 'q1', companyId: 'perl', quoteNumber: 'A-2026-0088', customerId: 'k1', customerName: 'Wohnungseigentümergemeinschaft Hauptstraße 112–118', address: 'Hauptstraße 112–118, 2700 Wiener Neustadt', quoteDate: '2026-09-01', validUntil: '2026-10-01', status: 'Versendet', positions: [{ label: 'Heizungstausch inkl. Verteiler und hydraulischem Abgleich', qty: 1, unit: 'pausch', unitPrice: 18400, netto: 18400 }], subtotalNetto: 18400, totalNetto: 18400, totalVat: 3680, totalBrutto: 22080, vatRate: 0.2, kalkulierteStunden: 240 },
   { id: 'q2', companyId: 'perl', quoteNumber: 'A-2026-0089', customerId: 'k3', customerName: 'Familie Huber', quoteDate: '2026-09-10', validUntil: '2026-10-10', status: 'Entwurf', positions: [], subtotalNetto: 0, totalNetto: 0, totalVat: 0, totalBrutto: 0, vatRate: 0.2, kalkulierteStunden: 0 },
