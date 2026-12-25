@@ -60,6 +60,15 @@ function token(name) {
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  /*
+    `!eintrag` IST IM QUELLTEXT EINE VERNEINUNG (`if (!eintrag)`), für Tailwind
+    aber „die Klasse `eintrag`, wichtig“: es legte von jeder Regel mit
+    `.eintrag` eine Fassung mit `!important` an. In einer Aufzählung
+    `:is(.eintrag, .eintrag-konflikt)` galt die auch für den Konflikt — „fehlt:
+    …“ stand im Wochenplan grau statt in Warnfarbe (Paket 17,
+    `wichtigFalle.test.ts`).
+  */
+  blocklist: ['!eintrag'],
   // Gatet alle hover:-Utilities hinter @media (hover: hover), damit Touch
   // (Baustelle) keine klebrigen Hover-Zustände auslöst.
   future: { hoverOnlyWhenSupported: true },
