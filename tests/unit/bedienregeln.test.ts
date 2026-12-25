@@ -256,11 +256,17 @@ function titelTexte(e: Element): string[] {
   return texte;
 }
 
-/** Ist die Stelle nur ab dem Tablet zu sehen (`!amHandy && …`) oder schon ein Fenster? */
+/**
+ * Ist die Stelle nur ab dem Tablet zu sehen (`!amHandy && …`) oder schon ein
+ * Fenster? `!imBlatt` zählt nur, wenn der Wert aus `useFormularPlatz` kommt:
+ * der Hook legt ein Formular am Handy ins Blatt und hält es beim Drehen fest.
+ */
 function amHandyImBlatt(e: Element): boolean {
+  const ausHook = /\{[^}]*\bimBlatt\b[^}]*\}\s*=\s*useFormularPlatz\(/.test(e.getSourceFile().text);
   for (let n: ts.Node | undefined = e.parent; n; n = n.parent) {
     if (istElement(n) && (FENSTER_BAUSTEINE.has(tagName(n)) || tagName(n) === 'ConfirmDialog')) return true;
-    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && /^!\s*amHandy$/.test(n.left.getText())) return true;
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+      && (ausHook ? /^!\s*(amHandy|imBlatt)$/ : /^!\s*amHandy$/).test(n.left.getText())) return true;
   }
   return false;
 }
@@ -291,6 +297,12 @@ describe('U2 · „Neu …“ öffnet am Handy ein Blatt von unten', () => {
     expect(neuAufDerSeite('alt.tsx', benutzer)).toHaveLength(1);
     const zeit = `export const X = () => <div>{!amHandy && (<Card title={editing ? 'Eintrag bearbeiten' : 'Neuen Eintrag erfassen'} />)}</div>;`;
     expect(neuAufDerSeite('neu.tsx', zeit)).toEqual([]);
+  });
+
+  it('`!imBlatt` gilt nur mit dem Platz aus `useFormularPlatz`', () => {
+    const karte = `<div>{!imBlatt && (<Card title="Neuen Eintrag erfassen" />)}</div>`;
+    expect(neuAufDerSeite('hook.tsx', `export const X = () => { const { imBlatt, beruehrt } = useFormularPlatz(offen, zu); return ${karte}; };`)).toEqual([]);
+    expect(neuAufDerSeite('ohne.tsx', `export const X = () => { const imBlatt = false; return ${karte}; };`)).toHaveLength(1);
   });
 });
 
