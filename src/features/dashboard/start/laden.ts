@@ -47,7 +47,7 @@ import {
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
 import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
-import { listOffeneWiderrufe, listUeberLinkAngenommen, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
+import { angeboteOffenStand, listOffeneWiderrufe, listUeberLinkAngenommen, type AngeboteOffenStand, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
 import { meldungenOffen, ungeleseneZahl } from '@/lib/db/nachrichten';
 import { fristStichtag } from '@/lib/papierkorb';
@@ -260,6 +260,8 @@ export interface StartDaten {
   ueberLinkAngenommen?: UeberLinkAngenommen[];
   /** K-4: Widerrufe über den Link, deren Annahme noch steht. */
   offeneWiderrufe?: OffenerWiderruf[];
+  /** A-16: offene Angebote zum Nachfassen — nur für die Führung geladen. */
+  angeboteOffen?: AngeboteOffenStand;
   // Auftragseingang (M02b)
   /** Offene Eingänge, davon dringend und Notfall — gezählt auf dem Server. */
   offeneEingaenge?: OffeneEingaenge;
@@ -325,6 +327,12 @@ export async function termineHeute(k: Kontext): Promise<Partial<StartDaten>> {
 export async function annahmenUeberLink(): Promise<Partial<StartDaten>> {
   const [ueberLinkAngenommen, offeneWiderrufe] = await Promise.all([listUeberLinkAngenommen(), listOffeneWiderrufe()]);
   return { ueberLinkAngenommen, offeneWiderrufe };
+}
+
+/** Offene Angebote zum Nachfassen (A-16): Zahl und die ältesten je Gruppe. */
+export async function angeboteNachfassen(k: Kontext): Promise<Partial<StartDaten>> {
+  const angeboteOffen = await angeboteOffenStand(k.heute, JE_ABSCHNITT);
+  return angeboteOffen ? { angeboteOffen } : {};
 }
 
 /** Für die Buchhaltung: nur die Widerrufe (K-4) — die neuen Annahmen sind Sache der Führung. */

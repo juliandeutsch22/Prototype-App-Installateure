@@ -295,7 +295,10 @@ vi.mock('@/lib/db/einsatzMaterial', () => ({
 const ueberLink: { wert: unknown[] } = { wert: [] };
 /* Widerrufe über den Link (K-4) — eigener Fall unten; sonst keine. */
 const widerrufe: { wert: unknown[] } = { wert: [] };
+/* Offene Angebote zum Nachfassen (A-16) — eigener Fall unten; sonst keine. */
+const angeboteOffen: { wert: unknown } = { wert: undefined };
 vi.mock('@/lib/db/angebotLinks', () => ({
+  angeboteOffenStand: vi.fn(async () => angeboteOffen.wert),
   listUeberLinkAngenommen: vi.fn(async () => ueberLink.wert),
   listOffeneWiderrufe: vi.fn(async () => widerrufe.wert),
 }));
@@ -370,6 +373,7 @@ afterEach(() => {
   termine.wert = [];
   geburt.wert = null;
   ueberLink.wert = [];
+  angeboteOffen.wert = undefined;
   eingaenge.wert = { offen: 0, dringend: 0, notfall: 0 };
   authWert.company = { id: 'perl', name: 'Perl Installationen' };
   rolle.wert = 'Mitarbeiter';
@@ -1377,6 +1381,92 @@ describe('Startseite — vom Kunden widerrufen (K-4)', () => {
       z.unmount();
     }
     widerrufe.wert = [];
+  });
+});
+
+/*
+  ANGEBOTE NACHFASSEN (A-16): abgelaufene und bald ablaufende Bindefristen,
+  liegen gebliebene Entwürfe. Heute ist der 15.09.2026.
+  Gegenprobe (gesehen): ohne das Thema fragt die Startseite nicht — rot.
+*/
+describe('Startseite — Angebote nachfassen (A-16)', () => {
+  const leer = { anzahl: 0, zeilen: [] };
+  const z = (id: string, kunde: string, seit: string) => ({ id, nummer: `AN-2026-00${id.slice(1)}`, kunde, seit });
+  const ALLES = {
+    abgelaufen: { anzahl: 5, zeilen: [z('q11', 'Familie Huber', '2026-09-03'), z('q12', 'Gemeinde Neudorf', '2026-09-10'), z('q13', 'Familie Berger', '2026-09-14')] },
+    bald: { anzahl: 1, zeilen: [z('q21', 'Gasthof Post', '2026-09-15')] },
+    entwurf: { anzahl: 2, zeilen: [z('q31', 'Familie Wolf', '2026-08-30'), z('q32', 'Bäckerei Stein', '2026-09-01')] },
+  };
+
+  it('Projektleitung: je Gruppe eine Zeile mit der Zahl und den ältesten drei — eines öffnet sich gleich, mehrere führen zu ihrer Gruppe', async () => {
+    rolle.wert = 'Projektleiter';
+    angeboteOffen.wert = ALLES;
+    zeichne();
+    const zeilen = within(await screen.findByRole('region', { name: 'Angebote nachfassen' })).getAllByRole('link');
+    expect(zeilen.map((x) => x.getAttribute('href'))).toEqual(['/quotes?gruppe=nachfassen', '/quotes/q21', '/quotes?gruppe=arbeit']);
+    expect(zeilen[0]).toHaveTextContent('5 Angebote abgelaufen');
+    expect(zeilen[0]).toHaveTextContent('Familie Huber, Gemeinde Neudorf, Familie Berger und 2 weitere');
+    expect(zeilen[0]).toHaveTextContent('seit 12 Tagen');
+    expect(zeilen[1]).toHaveTextContent('1 Angebot läuft bald ab');
+    expect(zeilen[1]).toHaveTextContent('AN-2026-0021 · Gasthof Post');
+    expect(zeilen[1]).toHaveTextContent('nur noch heute');
+    expect(zeilen[2]).toHaveTextContent('2 Entwürfe liegen seit über 7 Tagen');
+    const { angeboteOffenStand } = await import('@/lib/db/angebotLinks');
+    expect(angeboteOffenStand).toHaveBeenCalledWith('2026-09-15', 3);
+  });
+
+  it.each(['Geschäftsführung', 'Administrator'])('%s: ein Thema unter „Diese Woche“ — mit den Zahlen, oder genau, wenn es nur eine Gruppe ist', async (r) => {
+    rolle.wert = r;
+    angeboteOffen.wert = ALLES;
+    const eins = zeichne();
+    // Was warten kann, steht einen Tipp entfernt, solange etwas dringend ist (V11).
+    const aufklappen = async () => fireEvent.click(await screen.findByRole('button', { name: /warten k/ }));
+    await aufklappen();
+    const zeile = await screen.findByRole('link', { name: /8 Angebote nachfassen/ });
+    expect(zeile).toHaveAttribute('href', '/quotes');
+    expect(zeile).toHaveTextContent('5 abgelaufen, 1 läuft bald ab, 2 alte Entwürfe');
+    eins.unmount();
+    angeboteOffen.wert = { abgelaufen: leer, bald: leer, entwurf: ALLES.entwurf };
+    zeichne();
+    await aufklappen();
+    expect(await screen.findByRole('link', { name: /2 Entwürfe liegen seit über 7 Tagen/ })).toHaveAttribute('href', '/quotes?gruppe=arbeit');
+  });
+
+  it('gleich geblieben: ohne offenes Angebot steht nichts da; Büro, Monteur und Support fragen nicht, ohne das Modul fragt niemand', async () => {
+    const { angeboteOffenStand } = await import('@/lib/db/angebotLinks');
+    const fertig = () => waitFor(() => expect(document.querySelector('[data-geladen="ja"]')).not.toBeNull());
+    rolle.wert = 'Projektleiter';
+    angeboteOffen.wert = { abgelaufen: leer, bald: leer, entwurf: leer };
+    const ohne = zeichne();
+    await fertig();
+    expect(screen.queryByText('Angebote nachfassen')).toBeNull();
+    ohne.unmount();
+    vi.mocked(angeboteOffenStand).mockClear();
+    angeboteOffen.wert = ALLES;
+    const fragtNicht = async () => {
+      const s = zeichne();
+      await fertig();
+      expect(screen.queryByText(/Angebote nachfassen/)).toBeNull();
+      s.unmount();
+    };
+    for (const r of ['Verwaltung', 'Buchhaltung', 'Mitarbeiter']) {
+      rolle.wert = r;
+      await fragtNicht();
+    }
+    rolle.wert = 'Geschäftsführung';
+    const betrieb = authWert.company;
+    const wert = authWert as { einblick?: unknown };
+    try {
+      authWert.company = { ...betrieb, modules: { angebote: false } };
+      await fragtNicht();
+      authWert.company = betrieb;
+      wert.einblick = { stufe: 'mitarbeiten' };
+      await fragtNicht();
+    } finally {
+      authWert.company = betrieb;
+      delete wert.einblick;
+    }
+    expect(angeboteOffenStand).not.toHaveBeenCalled();
   });
 });
 

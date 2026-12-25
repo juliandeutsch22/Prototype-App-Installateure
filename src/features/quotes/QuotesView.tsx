@@ -877,6 +877,21 @@ export default function QuotesView() {
   }, [neuFuerSchluessel, user]);
 
   /*
+    VON DER STARTSEITE ZU EINER GRUPPE (A-16): `/quotes?gruppe=arbeit` rollt
+    dorthin, sobald die Liste steht — am Handy stehen die Entwürfe sonst unter
+    allem, was beim Kunden liegt. Danach geht der Parameter weg, sonst spränge
+    die Liste bei jeder Rückkehr aus einem Angebot wieder.
+  */
+  const zurGruppe = suchParameter.get('gruppe');
+  useEffect(() => {
+    if (!zurGruppe || loading) return;
+    document.getElementById(`gruppe-${zurGruppe}`)?.scrollIntoView?.({ block: 'start' });
+    const rest = new URLSearchParams(suchParameter);
+    rest.delete('gruppe');
+    setSuchParameter(rest, { replace: true });
+  }, [zurGruppe, loading, suchParameter, setSuchParameter]);
+
+  /*
     AUS DER BAUSTELLENAKTE (A3, F6): `/quotes?baustelle=<id>` öffnet ein
     neues Angebot als Nachtrag dazu — Kunde, Ort und Liegenschaft der
     Baustelle vorbelegt. Der Parameter geht danach weg, sonst öffnete jedes
@@ -1833,8 +1848,8 @@ export default function QuotesView() {
           </div>
         ) : (
           tafel
-            ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} className="angebote-spalte">{gruppe(g)}</div>)}</div>
-            : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map(gruppe)}</div>
+            ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="angebote-spalte sprung-ziel">{gruppe(g)}</div>)}</div>
+            : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="sprung-ziel">{gruppe(g)}</div>)}</div>
         )}
         {/* Während gesucht wird, geht die Suche über alle — Nachladen betrifft dann nichts. */}
         {!loading && !suchbegriff && (

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Customer, Quote } from '@/types';
 import { kundeWaehlen } from './kundenAuswahl';
@@ -1743,6 +1743,39 @@ describe('Mit „Angebote schreiben“ (A-13)', () => {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   }));
+});
+
+/*
+  A-16: die Startseite führt zu einer Gruppe der offenen Angebote.
+  GEGENPROBE: ohne den Sprung rollt nichts, und die Gruppen haben kein Ziel.
+*/
+describe('Von der Startseite zu einer Gruppe (A-16)', () => {
+  const ort = { suche: '' };
+  function Adresse() { ort.suche = useLocation().search; return null; }
+  const mit = (pfad: string) => render(
+    <MemoryRouter initialEntries={[pfad]}><ToastProvider><QuotesView /><Adresse /></ToastProvider></MemoryRouter>,
+  );
+
+  it.each([['am Handy', true], ['am Schreibtisch', false]])('%s: rollt zu den Entwürfen — einmal, der Rest der Adresse bleibt', async (_wo, klein) => {
+    const vorher = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: klein ? !q.includes('min-width') : true, media: q, addEventListener() {}, removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    versendetesAngebot();
+    angebote.push({ ...angebote[0], id: 'q2', quoteNumber: 'AN-2026-0008', status: 'Entwurf' });
+    const gerollt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { gerollt.push(this.id); };
+    try {
+      mit('/quotes?gruppe=arbeit&ansicht=offen');
+      await screen.findByText(/AN-2026-0008/);
+      await waitFor(() => expect(gerollt).toEqual(['gruppe-arbeit']));
+      expect(within(document.getElementById('gruppe-arbeit')!).getByText(/AN-2026-0008/)).toBeInTheDocument();
+      expect(ort.suche).toBe('?ansicht=offen');
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+      window.matchMedia = vorher;
+    }
+  });
 });
 
 describe('Angebotszeile am Handy (E72)', () => {

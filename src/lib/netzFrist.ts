@@ -87,6 +87,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
   'angebot_widerrufe_offen',
+  // A-16 (Durchsicht 23.11.2026): offene Angebote zum Nachfassen.
+  'angebote_offen_stand',
   // N-P-3 (Durchsicht 23.11.2026): fragt nur, ob die Sitzung angemeldet ist.
   'angemeldet_pruefen',
   'annahme_agb_datei',

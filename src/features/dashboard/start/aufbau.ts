@@ -13,6 +13,8 @@ import {
   ueberLinkAngenommenThema,
   offeneWiderrufe,
   offeneWiderrufeThema,
+  angeboteNachfassen,
+  angeboteNachfassenThema,
   offeneEingaenge,
   eingaengeZeile,
   endeUeberschritten,
@@ -475,6 +477,8 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(offeneWiderrufe(d.offeneWiderrufe ?? []), u),
     // Über den Annahme-Link angenommen (M02a): bis jemand aus der Führung das Angebot öffnet.
     erlaubt(ueberLinkAngenommen(d.ueberLinkAngenommen ?? []), u),
+    // A-16: Bindefristen und liegen gebliebene Entwürfe.
+    erlaubt(angeboteNachfassen(d.angeboteOffen, u.heute), u),
     erlaubt(endeUeberschritten(d.projekte ?? [], u.heute), u),
     erlaubt(ohneProjektleitung(d.projekte ?? []), u),
     urlaubAbschnitt(d, u),
@@ -558,6 +562,10 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       schritt: 'Ansehen',
     }));
   }
+
+  // A-16: „Diese Woche“ — nachfassen bringt Aufträge, verfällt aber nicht heute.
+  const nachfassen = angeboteNachfassenThema(d.angeboteOffen, h);
+  if (nachfassen?.to) themen.push(wenn(nachfassen.to, { ...nachfassen, wann: 'woche' }));
 
   /*
     OFFENE EINGÄNGE (M02b): ein Notfall oder ein dringender gehört zu

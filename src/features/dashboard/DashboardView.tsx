@@ -45,6 +45,7 @@ import { angeboteneThemen, geltendeKennzahlen, waehlbareKennzahlen } from './sta
 import { BEREICH_ARBEITSTAG, BEREICH_TAG, ausgeblendet } from './start/bereiche';
 import { grundpfad, ZIEL } from './start/ziele';
 import {
+  angeboteNachfassen,
   annahmenUeberLink,
   widerrufeUeberLink,
   buchhaltung,
@@ -204,6 +205,10 @@ export default function DashboardView() {
       } else if (user.role === 'Buchhaltung' && onlineAnnahmeAn) {
         // K-4: Widerrufe sieht auch, wer Angebote liest und abrechnet.
         bloecke.push(['Widerrufe über den Annahme-Link', () => widerrufeUeberLink()]);
+      }
+      // A-16: abgelaufene und ablaufende Bindefristen, liegen gebliebene Entwürfe. Dem Support sind Angebote verschlossen.
+      if (isGF(user.role) && angeboteAn && !einblick) {
+        bloecke.push(['Angebote zum Nachfassen', () => angeboteNachfassen(k)]);
       }
       /*
         V9: wer keine Rechnungen schreibt, aber Scheine prüft und ablegt
