@@ -98,3 +98,69 @@ duldet sie nicht mehr.
   gespeichert waren.
 - **Ein getipptes Zeichen verschwand** bei den Vorsätzen der Nummernkreise ohne ein Wort; ein Bindestrich
   am Ende ließ sich gar nicht tippen („KD-1“ ging nur eingefügt).
+
+## Nicht gebaut, mit Grund
+
+- **„Zahlungsziel (Tage)“ in der Kundenakte und in der Rechnung, „Stunden (1–24)“ beim Notzugang**
+  behalten die Einheit in der Beschriftung: die ersten beiden liegen in den Paketen der Kunden und des
+  Gelds, „1–24“ ist eine Spanne und keine Einheit.
+- **Mitarbeiterübersicht (D4-A4)**: ihr Leersatz gehört zu Paket 19.
+- **Liste neben dem Inhalt am Tablet**: siehe „Vorzulegen“.
+- **Speicherleiste ab 1.200 px** (E-B23) und **Ort von „Deaktivieren“** (E-B20): Entscheidung, bleibt.
+
+## Prüfungen
+
+Jede neue Prüfung lief am Stand davor (052cede) rot. Module: 20 Dateien 95 rot, 215 grün;
+`Unterreiter`, `Suchfenster`, `MeinKonto`, `EinstellungenUebersicht` 14 rot, 61 grün (zwei davon waren
+vorher schon rot). Browser: `einstellungen.spec.ts` und die neuen Fälle in `schriftskala.spec.ts` 6 rot,
+16 grün. Die grünen halten fest, was gleich bleibt.
+
+**Angepasste Wächter** (die Regel ist dieselbe, der Ort der Angabe ein anderer):
+
+- `tastaturWaechter`, `zahleneingabeQuelle`: die Einheit wird auch aus `einheit="Tage"` gelesen, nicht
+  nur aus „(Tage)“ im Namen. Gegenprobe: „Vollzeit je Woche“ mit „Std.“ als ganze Zahl fällt auf.
+- `formatWaechter`: `einheit="€"` beschriftet ein Feld und ist kein Betrag im Text. Gegenprobe:
+  `{b}€` fällt weiter auf.
+- `punkte.spec.ts`: die Kontaktzeile des Betriebs („Tel … · Mail · Web“) in der Vorschau des Briefkopfs
+  ist ausgenommen. Sie ist eingegebener Text und muss aussehen wie gedruckt.
+- `tastflaeche.spec.ts`: die letzte geduldete Stelle („i“ beim zweiten Faktor) ist berichtigt, die Liste
+  ist leer.
+
+**Läufe am 25.12.2026** (auf dem Zweig `paket-20`, Ausgangsstand 052cede):
+
+| Lauf | Ergebnis |
+| --- | --- |
+| Lint | grün |
+| `tsc` | 1 Fehler, schon am Ausgangsstand: `Lotwege.test.tsx:92` (`gliedert` an `Card`) |
+| `npx vite build` mit Leistungswächter | grün: 289,7 KB vor dem ersten Bild, 259 Bausteine, Startseite 131,4 KB / 65 Dateien |
+| Alle Modulprüfungen (sechs Teile) | 10.855 grün, 28 rot; sechs davon von hier, behoben und nachgelaufen; **22 schon am Ausgangsstand rot** |
+| Links in Chromium: `huelle`, `schriftskala`, `tastflaeche`, `einstellungen`, `nachbarstellen` | 90 grün, 3 rot; eine von hier, behoben (`tastflaeche` 8 von 8) |
+| Links: `links`, `leistung`, `punkte`, `suche` | 78 grün, 1 rot; von hier, behoben |
+| Links: `interaktionen`, `bewegungen`, `premium`, `marke`, `fensterFuss`, `rollen`, `fokus`, `kopfTitel` | 171 grün, 11 rot |
+| Durchklick: `benutzername`, `erstesPasswort`, `lagerorte`, `m06Zeit`, `papierkorb`, `plattform`, `rechtstexte`, `zweiFaktor`, `zeitfelder` | 19 von 19 grün; `zeitfelder` nach Anpassung an die Punktregel |
+| Durchklick: `blattKanten`, `blattKontur`, `rechtLot`, `listenLuft`, `handyInhalt`, `raster`, `flucht`, `ruhe`, `liegenschaften`, `mehrtage` | 40 grün, 2 rot |
+
+**Rot und nicht von hier** (jeweils am Ausgangsstand nachgestellt):
+
+- *Umbau der Überschriften und des Plus:* die 22 Modulprüfungen (`v10Stil` 4, `Lotwege` 3,
+  `schriftskala` 2, `EinstellungenUebersicht` 2, `WorkSheetView` 2, je 1 in `blattKanten`,
+  `planlinieStil`, `Begleitzeilen`, `HeuteV11`, `KontoauszugView`, `KundenakteView`, `LotAbstand`,
+  `PlattformLot`, `VacationsView`) erwarten Achskreis, Versalien, 18 px oder das Plus im Kopf.
+  Ebenso im Browser 13 Fälle: `rollen` 8 (Blatttitel 20 statt 18 px), `bewegungen` B9 3 (Plus als
+  Kreis), `schriftskala` 2 (Namen der Einstufungen in der Planung, 16 px), dazu `handyInhalt` „schwebt
+  die Hauptaktion nicht“.
+- *Schwankend:* `ruhe` „Die Seiten der Leitung springen nicht“ meldet bei „Handwerksscheine“ eine
+  Verschiebung von 0,529. Je sechs Läufe: hier 2 rot, am Ausgangsstand 4 rot. Die Bausteine der
+  Ladeliste rücken um 240 px nach oben; die Seite gehört nicht zu diesem Paket.
+
+**Nicht gelaufen:** WebKit (gibt es hier nicht, prüft die CI), übrige Links und übriger Durchklick, die
+Handy- und Tabletprojekte des Durchklicks, die Datenbankprüfungen (keine Datenbank berührt).
+
+## Texte für Stand, Grenzen und CLAUDE.md (zieht der Hauptlauf nach)
+
+- **CLAUDE.md, Abschnitt „Oberfläche“:** „(Mein Konto → Darstellung und Bewegung)“ → „(Mein Konto →
+  Darstellung)“.
+- **Stand, Abschnitt 11:** Paket 20 erledigt; D4-I2 und D3-P12 gebaut, vorzulegen.
+- **Grenzen:** am Tablet Reiter statt Liste (Platz).
+- **Handbuch:** der Eintrag „25. Dezember: Einstellungen, Anmeldung und Plattform geordnet“ steht, der
+  Stempel mit der Zahl der Prüfungen nicht.
