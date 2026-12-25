@@ -502,7 +502,6 @@ export default function AssignmentsView() {
           */}
           <div className="abschnitt px-0 py-1">
             <h2>{tagLang(date)}</h2>
-            <span className="abschnitt-linie" aria-hidden="true" />
           </div>
           {!imBlatt && (
             <div ref={formular} className="scroll-mt-4 space-y-3 lg:space-y-5">
