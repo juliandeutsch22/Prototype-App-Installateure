@@ -13,6 +13,7 @@
  *  - `timeEntries` haben start/end/Pause; "hours" wird daraus berechnet.
  *    Sprach-Einträge dürfen zusätzlich `hours` direkt setzen.
  */
+import type { UrlaubsjahrAbschnitt } from '@shared/urlaubsjahr';
 import type { Einstufung, FruehereEinstufung, Satzklasse, Stufensaetze } from '@/lib/einstufung';
 import type { Materialaufschlag } from '@/lib/aufschlag';
 import type { ZeitfeldPflicht, ZeitfeldRegel, ZeitfeldRegeln, ZeitfeldTyp, ZeitfeldWert } from '@/lib/zeitfelder';
@@ -172,9 +173,9 @@ export interface Company {
    *
    * `verjaehrung` (Vorgabe) ist die gesetzliche Lesart: der Rest wird
    * übertragen und verjährt zwei Jahre nach dem Jahr, in dem er entstand
-   * (§ 4 Abs 5 UrlG). `stichtag` ist die vereinbarte: übertragen wird
-   * ebenfalls, was aus früheren Jahren offen ist, verfällt aber an
-   * `urlaubStichtag`.
+   * (§ 4 Abs 5 UrlG). Bei `stichtag` erinnert die App zusätzlich, alten
+   * Urlaub bis `urlaubStichtag` zu verbrauchen — abgezogen wird an dem Tag
+   * nichts (seit Z-11; § 12 UrlG lässt keinen früheren Verfall zu).
    *
    * DIE VORGABE IST DAS GESETZ UND NICHT DAS FRÜHERE VERHALTEN. Bis hierher
    * warf die App den Rest am 1. Jänner weg. Das als dritte Wahlmöglichkeit
@@ -284,8 +285,8 @@ export interface Company {
    * Einschalten nur mit eigenem zweiten Faktor.
    */
   zweiFaktorPflicht?: boolean;
-  /** Abweichende Tage je Anlass der Dienstverhinderung (Schlüssel → Arbeitstage), leer = Vorbelegung. */
-  freistellungAnlaesse?: Record<string, number> | null;
+  /** Abweichende Tage je Anlass der Dienstverhinderung (Schlüssel → Arbeitstage) und eigene Anlässe, leer = Vorbelegung. */
+  freistellungAnlaesse?: import('@shared/freistellung').AnlassEinstellung | null;
   /** Ab so vielen Kalendertagen unbezahlt am Stück schlägt die App die Kürzung des Anspruchs vor. */
   kuerzungAbTagen?: number;
   /**
@@ -357,11 +358,23 @@ export interface Company {
    * Bis zum 20.09.2026 war der 1. Jänner fest verdrahtet — für jeden Betrieb
    * mit einem anderen Urlaubsjahr rechnete die App still falsch.
    *
-   * NICHT ABGEBILDET: das Arbeitsjahr je Mitarbeiter (Jahrestag des
-   * Eintritts). Dort hätte jede Person ihren eigenen Stichtag. Das ist eine
-   * benannte Grenze, siehe die Migration.
+   * Rechnet der Betrieb mit dem Arbeitsjahr je Person (`urlaubsjahrVerlauf`),
+   * gilt er nur noch für Personen ohne eingetragenen Eintritt.
    */
   urlaubJahresbeginn?: string;
+  /**
+   * Nach welcher Regel das Urlaubsjahr beginnt, der Reihe nach (Z-11): fester
+   * Tag für alle oder Arbeitsjahr je Person. Leer = der feste Tag von Anfang
+   * an. Geschrieben nur über `urlaubsjahrUmstellen`.
+   */
+  urlaubsjahrVerlauf?: UrlaubsjahrAbschnitt[];
+  /** Worauf der feste Tag beruht (§ 2 Abs 4 UrlG) — mit dem Datum der Vereinbarung. */
+  urlaubsjahrGrundlage?: 'kollektivvertrag' | 'betriebsvereinbarung' | 'einzelvereinbarung' | null;
+  urlaubsjahrVereinbartAm?: string | null;
+  /** Ab wann die Wegzeit zur Arbeitszeit zählt (Z-14). Leer = nie. Geschrieben nur über `wegzeitUmstellen`. */
+  wegzeitVerlauf?: import('@/lib/wegzeit').WegzeitAbschnitt[];
+  /** Wie viele Monate vor der Verjährung spätestens auf alten Urlaub hingewiesen wird (Z-12). */
+  urlaubHinweisVorlauf?: number;
   /**
    * Welche Bereiche der App dieser Betrieb benutzt.
    *
@@ -494,6 +507,8 @@ export interface AppUser {
   initialVacationDays?: number | null;
   appStartDate?: string | null; // 'YYYY-MM-DD' ab dem Soll/Ist gilt
   workDays?: number[]; // 0=So..6=Sa, default [1,2,3,4,5]
+  /** Für die Lohnverrechnung, je Betrieb eindeutig (Z-13). */
+  personalnummer?: string | null;
   /**
    * Der Tag, an dem die Person im Betrieb angefangen hat (Testbericht
    * 30.09.2026, M6) — getrennt vom Saldo-Startdatum, ab dem das Zeitkonto in
@@ -507,6 +522,17 @@ export interface AppUser {
    * deaktiviertes Konto ohne Soll und Saldo da — ein Teilmonat wäre geraten.
    */
   austritt?: string | null;
+  /**
+   * Frühere Dienstverhältnisse, ältestes zuerst (Z-5). Eintritt, Saldo-Start,
+   * Austritt und Startwerte oben sind immer das laufende; ohne Wiedereintritt
+   * ist die Liste leer. Führt die Datenbank; lesbar wie die Startwerte.
+   */
+  fruehereDienste?: FruehererDienst[];
+  /**
+   * NUR IN DER SICHT EINES FRÜHEREN DIENSTVERHÄLTNISSES (`dienstAm`): der Tag,
+   * an dem die Person wieder eingetreten ist, und wann das erfasst wurde.
+   */
+  wiedereintritt?: { ab: string; erfasst: string | null };
   /**
    * Optional: Stunden je Wochentag, Schlüssel wie `workDays` ("0" = Sonntag
    * … "6" = Samstag), etwa ein kurzer Freitag (M5). Ohne Angabe gilt
@@ -540,9 +566,37 @@ export interface AppUser {
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
   rechnungenLesen?: boolean;
-  /** Nur Geschäftsführung: führt ein Zeitkonto (siehe `fuehrtZeitkonto`). */
+  /** Nur Geschäftsführung und Administrator: führt ein Zeitkonto (siehe `fuehrtZeitkonto`). */
   fuehrtZeitkonto?: boolean;
   createdAt?: number;
+}
+
+/** Eine Auszahlung oder Berichtigung am Zeitkonto (Z-3), Tabelle `zeitkonto_buchungen`. */
+export interface ZeitkontoBuchung {
+  id: string;
+  companyId: string;
+  userId: string;
+  /** ISO-Datum */
+  tag: string;
+  /** Mit Vorzeichen: eine Auszahlung steht im Minus. */
+  minuten: number;
+  art: 'ausbezahlt' | 'berichtigt';
+  vermerk?: string | null;
+  vonUid?: string | null;
+  vonName?: string | null;
+  am?: number;
+}
+
+/** Ein beendetes Dienstverhältnis derselben Person — mit seinen eigenen Startwerten (Z-5). */
+export interface FruehererDienst {
+  eintritt: string | null;
+  /** Saldo-Start; ohne ihn führte dieses Dienstverhältnis kein Zeitkonto. */
+  start: string | null;
+  austritt: string;
+  startSaldo: number | null;
+  startUrlaub: number | null;
+  /** Wann der Wiedereintritt erfasst wurde (Zeitstempel). */
+  am: string | null;
 }
 
 /** Ein Eintrag im Verlauf der Arbeitszeit: gilt ab `ab` bis zum nächsten Eintrag. */
@@ -1634,6 +1688,11 @@ export interface TimeEntry {
   endTime?: string; // 'HH:MM'
   breakDuration?: number; // Minuten
   travelTime?: number; // Minuten (Wegzeit)
+  /**
+   * Zählt die Wegzeit dieser Buchung im Zeitkonto als Arbeitszeit? Setzt die
+   * Datenbank aus der Einstellung des Betriebs am Tag der Buchung (Z-14).
+   */
+  wegzeitZaehlt?: boolean;
   /** Direkt gesetzte Stunden (v. a. Sprach-Einträge). Greift nur, wenn keine
    * Zeitspanne (start+end) gesetzt ist — siehe calcWorkMin. */
   hours?: number;
@@ -1850,7 +1909,7 @@ export interface Vacation {
   krankTage?: Array<{ tag: string; anteil: number; am?: string }>;
   /**
    * Keine Spalte: die gebuchten Tage je Abschnitt, wo ein genehmigter Urlaub
-   * über den Jahreswechsel oder den Verfallstag reicht. Hängt
+   * über den Beginn eines Urlaubsjahres reicht. Hängt
    * `mitGebuchtenTeilen` beim Laden an; die Verteilung rechnet damit.
    */
   gebucht?: Array<{ von: string; tage: number }>;
@@ -1927,6 +1986,39 @@ export interface UrlaubsanspruchAnpassung {
 }
 
 /**
+ * urlaub_hinweise/{id} — ein Hinweis vor der Verjährung (Z-12): je Person und
+ * Urlaubsjahr, von der App erteilt oder nachgetragen. Der Nachweis des
+ * Betriebs; ohne rechtzeitigen Hinweis verjährt der Urlaub nicht.
+ */
+export interface UrlaubHinweis {
+  id: string;
+  companyId: string;
+  userId: string;
+  /** Aus welchem Urlaubsjahr die Tage stammen. */
+  urlaubsjahr: number;
+  /** `jahr-2027`: zu Beginn des Urlaubsjahres 2027; `vorlauf`: vor dem Verjährungstag; `ausserhalb`: nachgetragen. */
+  anlass: string;
+  /** Was der Hinweis nannte. */
+  tage: number;
+  /** Was davon noch offen ist — jede Nacht nachgeführt. */
+  offen: number;
+  /** Der letzte Tag, an dem der Urlaub noch genommen werden kann. */
+  verjaehrtAm: string;
+  erteiltAm: string;
+  /** War er beim Erteilen früh genug? Steht fest, auch wenn der Betrieb den Vorlauf später ändert. */
+  rechtzeitig: boolean;
+  gelesenAm?: number | null;
+  vermerk?: string | null;
+  erteiltVonUid?: string | null;
+  erteiltVonName?: string | null;
+  entferntAm?: number | null;
+  entferntVonUid?: string | null;
+  entferntVonName?: string | null;
+  entferntGrund?: string | null;
+  am?: number;
+}
+
+/**
  * freistellungen/{id} — Sonderurlaub (Dienstverhinderung), Pflegefreistellung
  * oder unbezahlter Urlaub (Plan 10.3). Lesen: die Person und das Büro.
  */
@@ -1945,6 +2037,10 @@ export interface Freistellung {
   kindUnter12?: boolean;
   zusatzwoche?: boolean;
   notiz?: string | null;
+  /** Name eines eigenen Anlasses beim Eintragen (Z-9) — gilt auch, wenn der Betrieb ihn später umbenennt. */
+  anlassName?: string | null;
+  /** Vom Büro für die Person eingetragen (Z-9); wer es war, steht in `bestaetigtVonName`. */
+  vomBuero?: boolean;
   status: 'Beantragt' | 'Bestätigt' | 'Abgelehnt' | 'Storniert';
   /** Nur bis zur Entscheidung. */
   nachweisPfad?: string | null;

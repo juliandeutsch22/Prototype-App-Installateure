@@ -29,6 +29,7 @@ const AUSNAHMEN: Record<string, string> = {
   'features/customers/KundenakteView': 'Akte mit Bearbeiten (P1)',
   'features/projects/BaustellenakteView': 'Akte mit Bearbeiten (P1)',
   'features/users/BenutzerakteView': 'Akte mit Bearbeiten (P1)',
+  'features/accounting/MonatAbschliessen': 'Rückfrage vor dem Abschluss: lädt beim Öffnen frisch; ein Neuholen überschriebe geänderte Stunden (verlorene Eingabe)',
   'features/users/GeburtsdatumZeile': 'Zeile der Benutzerakte mit eigenem Eingabefenster (P1)',
   'features/liegenschaften/LiegenschaftView': 'Akte mit Bearbeiten (P1)',
   'features/auftragseingang/EingangView': 'Akte eines Eingangs mit Bearbeiten (P1)',

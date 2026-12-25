@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Freistellung } from '@/types';
+import type { AnlassEinstellung } from '@shared/freistellung';
 import { freistellungZurueckziehen, nachweisEntfernen, nachweisHochladen } from '@/lib/db/freistellungen';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -7,7 +8,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { Zustand, type Stand } from '@/components/Badge';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
-import { ablehnungVermerk, anrechnungVermerk, freistellungWas, freistellungZeitraum, nachweisVermerk, ueberVermerk } from './freistellungText';
+import { ablehnungVermerk, anrechnungVermerk, entschiedenWort, freistellungWas, freistellungZeitraum, nachweisVermerk, ueberVermerk } from './freistellungText';
 import { NachweisWahl } from './FreistellungFormular';
 import { SonderurlaubFenster } from './AntragFenster';
 import { AntragKnoepfe, AntragStand, AntragZeitraum } from './AntragZeile';
@@ -33,7 +34,7 @@ export default function FreistellungListe({
   antraege: Freistellung[];
   companyId: string;
   uid: string;
-  anlaesse?: Record<string, number> | null;
+  anlaesse?: AnlassEinstellung | null;
   onGeaendert: () => void;
 }) {
   const toast = useToast();
@@ -132,7 +133,7 @@ export default function FreistellungListe({
                   {f.notiz && <span className="block">{f.notiz}</span>}
                   {f.entschiedenVonName && (
                     <span className="mt-1 block text-meta text-ink-muted">
-                      {f.status} von {f.entschiedenVonName}
+                      {entschiedenWort(f)} von {f.entschiedenVonName}
                       {f.grund ? ` — ${f.grund}` : ''}
                     </span>
                   )}

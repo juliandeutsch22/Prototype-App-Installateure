@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { antragNachUrlaubsjahr, urlaubsStand, type UrlaubsPosten } from '@/lib/time';
+import { urlaubsStand, type UrlaubsPosten } from '@/lib/time';
+import { antragNachUrlaubsjahr } from '@/lib/urlaubsregeln';
 import { tagesAnteil, urlaubsTage } from '@shared/feiertage';
 
 /**

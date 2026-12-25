@@ -118,14 +118,14 @@ describe('Krankmeldung', () => {
     die Woche vom 16.11. hat keinen Feiertag.
   */
   it('meldet sich der Monteur selbst — nur Arbeitstage, gebuchte Tage bleiben', async () => {
-    // Montag gearbeitet und dann heimgegangen: der Tag bleibt, wie er ist.
+    // Montag gearbeitet und dann heimgegangen: die Buchung bleibt, „Krank“ steht daneben (Z-8, nur am ersten Tag).
     await admin.from('time_entries').insert(buchung(monteur, '2099-11-16'));
     const { data, error } = await krank(monteur, { von: '2099-11-16', bis: '2099-11-22' });
     expect(error).toBeNull();
-    expect(data).toMatchObject({ angelegt: 4, entfernt: 0, uebersprungen: 1 });
+    expect(data).toMatchObject({ angelegt: 5, entfernt: 0, uebersprungen: 0 });
     const tage = await eintraege(monteur, '2099-11-16', '2099-11-22');
-    expect(tage.map((e) => [e.date, e.status])).toEqual([
-      ['2099-11-16', 'Anwesend'],
+    expect(tage.map((e) => [e.date, e.status]).sort()).toEqual([
+      ['2099-11-16', 'Anwesend'], ['2099-11-16', 'Krank'],
       ['2099-11-17', 'Krank'], ['2099-11-18', 'Krank'], ['2099-11-19', 'Krank'], ['2099-11-20', 'Krank'],
     ]);
   });

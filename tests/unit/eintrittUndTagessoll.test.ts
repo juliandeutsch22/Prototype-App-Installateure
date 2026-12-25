@@ -9,8 +9,12 @@
  */
 import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import {
-  calcMonthStats, calcOverallSaldo, hatTagessoll, localDateStr, tagessollStunden,
+  calcOverallSaldo,
+  hatTagessoll,
+  localDateStr,
+  tagessollStunden,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { isAustrianHoliday } from '@shared/feiertage';
 import {
   alsEntwurf, alsProfil, entwurfFehler, gleich, tagessollAusEntwurf, tagessollNachTagen,
@@ -94,7 +98,7 @@ describe('M5 — Tagessoll je Wochentag', () => {
         breakDuration: tag === 5 ? 0 : 30,
       } as TimeEntry);
     }
-    const r = calcOverallSaldo(p, eintraege, true);
+    const r = calcOverallSaldo(p, eintraege, true, []);
     expect(r.saldoH).toBe(0);
     expect(r.daysWithoutEntry).toBe(0);
   });

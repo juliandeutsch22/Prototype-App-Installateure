@@ -68,7 +68,8 @@ describe('Arbeit neben dem Schultag', () => {
 
   it('Gegenprobe: Arbeit neben Krankenstand und Urlaub bleibt gesperrt', async () => {
     const krank = await buero.client.rpc('krankmeldung_speichern', {
-      p_id: null, p_user: lena.uid, p_von: MI, p_bis: MI, p_notiz: null,
+      // Seit Z-8 steht Arbeit am ERSTEN Krankheitstag daneben — geprüft wird der zweite.
+      p_id: null, p_user: lena.uid, p_von: DI, p_bis: MI, p_notiz: null,
     });
     expect(krank.error).toBeNull();
     expect((await arbeit(MI)).error?.message).toMatch(/„Krank"|„Krank“/);

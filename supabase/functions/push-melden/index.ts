@@ -34,6 +34,7 @@ import {
   textAntrag,
   textEntscheidung,
   textKuerzung,
+  textUrlaubHinweis,
   textFreistellungAntrag,
   textFreistellungEntscheidung,
   textKrankmeldung,
@@ -287,6 +288,12 @@ async function auftraegeAnforderung(ereignis: Ereignis): Promise<Auftrag[] | nul
  * `push_empfaenger_abwesenheit`; die Auswahl trifft `notifyLogic.ts`.
  */
 async function auftraegeAbwesenheit(ereignis: Ereignis): Promise<Auftrag[] | null> {
+  // Der Hinweis vor der Verjährung (Z-12) hat keinen Antrag, nur Person und Jahrgänge.
+  if (ereignis.art === 'urlaub-hinweis') {
+    const uid = ereignis.zeile?.user_id;
+    const meldung = textUrlaubHinweis(ereignis.zeile?.hinweise);
+    return typeof uid === 'string' && meldung ? [{ art: 'notifyAbwesenheit', uids: [uid], meldung }] : [];
+  }
   const a = abwesenheitAusZeile(ereignis.zeile);
   const kennung = String(ereignis.zeile?.id ?? '');
   if (!a?.companyId) return null;

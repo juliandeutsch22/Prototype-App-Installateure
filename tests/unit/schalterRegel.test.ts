@@ -102,6 +102,7 @@ const KAESTCHEN: Record<string, { anzahl: number; art: 'Auswahl' | 'Abhaken' | '
   'src/features/users/ArbeitszeitVerlaufKarte.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Arbeitstage der Woche wählen' },
   'src/features/users/UserMgmtView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Arbeitstage der Woche wählen' },
   'src/features/vacations/BetriebsurlaubReiter.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Personen wählen, die vom Betriebsurlaub ausgenommen sind' },
+  'src/features/vacations/FreistellungEintragen.tsx': { anzahl: 1, art: 'Abhaken', grund: 'einen gesehenen Nachweis als geprüft abhaken, wie beim Bestätigen (Z-9)' },
   'src/features/vacations/FreistellungenBestaetigen.tsx': { anzahl: 1, art: 'Abhaken', grund: 'eine Freistellung als geprüft abhaken' },
 };
 

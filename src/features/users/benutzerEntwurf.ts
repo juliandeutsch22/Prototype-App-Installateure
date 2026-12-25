@@ -16,7 +16,8 @@ import {
 } from '@/lib/db/benutzerVorgaben';
 import { leseZahl, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { aliquot, tageZwischen } from '@shared/urlaubAliquot';
-import { todayStr, urlaubsJahrVon, JAHRESBEGINN_VORGABE } from '@/lib/time';
+import { anspruchszeitraum, type Jahresbeginn } from '@shared/urlaubsjahr';
+import { todayStr, JAHRESBEGINN_VORGABE } from '@/lib/time';
 import { LEHRZEIT_MAX, LEHRZEIT_MIN, type Einstufung } from '@/lib/einstufung';
 import { GRENZEN, istJugendlich } from '@/features/accounting/arbeitszeitGrenzen';
 
@@ -75,12 +76,10 @@ export type EintrittAliquot = 'taggenau' | 'zwoelftel';
 export function aliquoterAnspruch(
   jahresanspruch: number,
   eintritt: string,
-  jahresbeginn: string = JAHRESBEGINN_VORGABE,
+  jahresbeginn: Jahresbeginn = JAHRESBEGINN_VORGABE,
   art: EintrittAliquot = 'taggenau',
 ): AliquoterAnspruch {
-  const jahr = urlaubsJahrVon(eintritt, jahresbeginn);
-  const beginn = `${jahr}-${jahresbeginn}`;
-  const naechster = `${jahr + 1}-${jahresbeginn}`;
+  const { von: beginn, bis: naechster } = anspruchszeitraum(eintritt, jahresbeginn);
   const jahresTage = tageZwischen(beginn, naechster);
   const restTage = Math.max(0, Math.min(jahresTage, tageZwischen(eintritt, naechster)));
   // Während das Datum getippt wird, ist es oft noch keines; dann wie bisher.
@@ -165,6 +164,8 @@ export interface BenutzerEntwurf {
   eintritt: string;
   /** Letzter Arbeitstag (E87); leer heisst: kein Austritt. */
   austritt: string;
+  /** Für die Lohnverrechnung (Z-13); leer heisst: keine. */
+  personalnummer: string;
   initialOvertime: string;
   initialVacationDays: string;
   workDays: number[];
@@ -198,7 +199,7 @@ export const mitLagerFreigaben = (r: Role) => r === 'Verwaltung';
 /** „Rechnungen lesen“ — nur für die Projektleitung angeboten (M38). */
 export const mitRechnungsFreigabe = (r: Role) => r === 'Projektleiter';
 /** Für welche Rolle das Zeitkonto wählbar ist — die anderen legt die Rolle fest. */
-export const mitZeitkontoWahl = (r: Role) => r === 'Geschäftsführung';
+export const mitZeitkontoWahl = (r: Role) => r === 'Geschäftsführung' || r === 'Administrator';
 
 export function leererEntwurf(): BenutzerEntwurf {
   return {
@@ -212,6 +213,7 @@ export function leererEntwurf(): BenutzerEntwurf {
     appStartDate: todayStr(),
     eintritt: todayStr(),
     austritt: '',
+    personalnummer: '',
     initialOvertime: '0',
     /*
       LEER UND NICHT VORBELEGT. Beim Überstundensaldo ist 0 die richtige
@@ -243,9 +245,15 @@ export function alsEntwurf(u: AppUser): BenutzerEntwurf {
     // Mit Komma, wie man es tippt (Runde 5, G7: „5.96“ stand neben „8,5“).
     weeklyTargetHours: zahlAlsText(u.weeklyTargetHours ?? DEFAULT_WEEKLY_HOURS),
     yearlyVacationDays: zahlAlsText(u.yearlyVacationDays ?? DEFAULT_VACATION_DAYS),
-    appStartDate: u.appStartDate ?? todayStr(),
-    eintritt: u.eintritt ?? u.appStartDate ?? todayStr(),
+    /*
+      LEER BLEIBT LEER (E-F6, Paket 21): hier stand „heute“. Bei einem Altkonto
+      ohne diese Daten schrieb damit jede Änderung am Namen einen Eintritt und
+      einen Saldo-Start von heute — und davor ließ sich nichts mehr buchen.
+    */
+    appStartDate: u.appStartDate ?? '',
+    eintritt: u.eintritt ?? u.appStartDate ?? '',
     austritt: u.austritt ?? '',
+    personalnummer: u.personalnummer ?? '',
     initialOvertime: zahlAlsText(u.initialOvertime ?? 0),
     initialVacationDays:
       u.initialVacationDays === null || u.initialVacationDays === undefined
@@ -381,6 +389,7 @@ export function alsProfil(e: BenutzerEntwurf): UserProfileInput {
     appStartDate: e.appStartDate || null,
     eintritt: e.eintritt || e.appStartDate || null,
     austritt: e.austritt || null,
+    personalnummer: e.personalnummer.trim() || null,
     tagessoll,
     initialOvertime: zahlOderVorgabe(e.initialOvertime, 0),
     initialVacationDays: zahlOderNull(e.initialVacationDays),
@@ -403,6 +412,22 @@ export function alsProfil(e: BenutzerEntwurf): UserProfileInput {
     // Ohne Lehre wieder „zählt“ — sonst lebte ein „aus“ unsichtbar weiter.
     stundenInsBudget: e.einstufung === 'lehrling' ? e.stundenInsBudget : true,
   };
+}
+
+/**
+ * Was die Akte speichert: das Profil, aber Eintritt und Saldo-Start nur, wenn
+ * sie jemand geändert hat (E-F6). Das Feld „Eintritt“ zeigt ohne eigene Angabe
+ * den Saldo-Start — mitgeschrieben würde aus der Ableitung eine Angabe, die
+ * niemand gemacht hat und die einem später geänderten Saldo-Start nicht folgt.
+ */
+export function alsAenderung(e: BenutzerEntwurf, gespeichert: AppUser): Partial<UserProfileInput> {
+  const profil: Partial<UserProfileInput> = alsProfil(e);
+  const vorher = alsEntwurf(gespeichert);
+  for (const feld of ['eintritt', 'appStartDate'] as const) {
+    if (e[feld] === vorher[feld]) delete profil[feld];
+    else profil[feld] = e[feld] || null;
+  }
+  return profil;
 }
 
 /**

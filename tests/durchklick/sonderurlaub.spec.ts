@@ -71,3 +71,32 @@ test('Sonderurlaub: beantragen, bestätigen, im Zeitkonto', async ({ browser }) 
     ]);
   }).toPass({ timeout: 15_000 });
 });
+
+/** Nach einem Todesfall ruft der Monteur an — das Büro trägt ein, ohne dass er etwas tut (Z-9). */
+test('Sonderurlaub: das Büro trägt ihn für jemanden ein', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await anmelden(page, BUERO.email);
+  await page.goto('/vacations');
+  await page.getByRole('button', { name: 'Für jemanden eintragen' }).click();
+  const fenster = page.getByRole('dialog', { name: 'Für jemanden eintragen' });
+  await fenster.getByLabel('Mitarbeiter').selectOption({ label: MONTEUR.name });
+  await fenster.getByLabel(/^Anlass/).selectOption('tod_eltern');
+  await fenster.getByLabel('Tag des Ereignisses').fill(W.mo);
+  await fenster.getByLabel('Von').fill(W.di);
+  await fenster.getByLabel('Bis (einschließlich)').fill(W.mi);
+  await fenster.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(fenster).toBeHidden({ timeout: 15_000 });
+  await keineFehlermeldung(page);
+
+  const { data } = await admin.from('freistellungen').select('status, vom_buero, bestaetigt_von_name').eq('company_id', BETRIEB);
+  expect(data).toEqual([{ status: 'Bestätigt', vom_buero: true, bestaetigt_von_name: BUERO.name }]);
+  const { data: tage } = await admin.from('time_entries').select('date, status')
+    .eq('company_id', BETRIEB).not('freistellung_id', 'is', null).order('date');
+  expect(tage).toEqual([{ date: W.di, status: 'Dienstverhinderung' }, { date: W.mi, status: 'Dienstverhinderung' }]);
+
+  // Der Monteur sieht, von wem der Eintrag kommt.
+  const monteur = await (await context.browser()!.newContext()).newPage();
+  await anmelden(monteur, MONTEUR.email);
+  await monteur.goto('/vacations');
+  await expect(monteur.getByText(`Eingetragen von ${BUERO.name}`)).toBeVisible({ timeout: 15_000 });
+});

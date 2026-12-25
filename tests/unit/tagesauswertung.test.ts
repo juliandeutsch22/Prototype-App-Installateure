@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  calcCompleteness,
-  calcMonthStats,
   calcWorkMin,
   fmtMin,
   getAustrianHolidayName,
@@ -10,6 +8,7 @@ import {
   tagesAnteil,
   tagessollStunden,
 } from '@/lib/time';
+import { calcCompleteness, calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 import {
   montagDerWoche,

@@ -4,7 +4,7 @@ import BottomSheet from '@/components/BottomSheet';
 import { LotVerlauf, type LotPunkt } from '@/components/LotBausteine';
 import { datumAT, datumAusMs } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
-import { ART_NAME, istArztbesuch } from '@shared/freistellung';
+import { ART_NAME, istArztbesuch, type AnlassEinstellung } from '@shared/freistellung';
 import { ablehnungVermerk, anrechnungVermerk, freistellungWas, freistellungZeitraum, nachweisVermerk, ueberVermerk } from './freistellungText';
 import { tageText, zeitraumText } from './abwesenheitText';
 
@@ -180,7 +180,7 @@ export function SonderurlaubFenster({
   children,
 }: {
   antrag: Freistellung | null;
-  anlaesse?: Record<string, number> | null;
+  anlaesse?: AnlassEinstellung | null;
   stand: ReactNode;
   onClose: () => void;
   children?: ReactNode;
@@ -189,7 +189,16 @@ export function SonderurlaubFenster({
   const punkte: LotPunkt[] = [];
   if (f) {
     const heute = todayStr();
-    punkte.push({ titel: 'Beantragt', zeit: am(f.createdAt), text: f.notiz || undefined });
+    const ueber = f.status === 'Bestätigt' ? ueberVermerk(f) : null;
+    // Beim Arztbesuch: was angerechnet wurde bzw. was aus der Ablehnung wurde (E35).
+    const arzt = anrechnungVermerk(f) ?? ablehnungVermerk(f);
+    // Vom Büro eingetragen (Z-9): Antrag und Bestätigung sind ein Schritt, beantragt hat die Person nichts.
+    punkte.push(f.vomBuero
+      ? {
+        titel: 'Vom Büro eingetragen', zeit: am(f.createdAt),
+        text: zeilen(vonUndGrund(f.bestaetigtVonName), f.notiz, ueber, f.status === 'Bestätigt' && arzt),
+      }
+      : { titel: 'Beantragt', zeit: am(f.createdAt), text: f.notiz || undefined });
     const vermerk = nachweisVermerk(f);
     if (vermerk) punkte.push({ titel: 'Nachweis geprüft', zeit: am(f.nachweisGeprueftAm), text: vermerk });
     if (f.status === 'Beantragt') {
@@ -198,13 +207,10 @@ export function SonderurlaubFenster({
         text: f.nachweisPfad ? 'Nachweis liegt bei — wird nach der Entscheidung gelöscht.' : undefined,
         jetzt: true,
       });
-    } else {
-      if (f.status === 'Storniert' && f.bestaetigtAm) {
+    } else if (!f.vomBuero || f.status !== 'Bestätigt') {
+      if (f.status === 'Storniert' && f.bestaetigtAm && !f.vomBuero) {
         punkte.push({ titel: 'Bestätigt', zeit: am(f.bestaetigtAm), text: vonUndGrund(f.bestaetigtVonName) });
       }
-      const ueber = f.status === 'Bestätigt' ? ueberVermerk(f) : null;
-      // Beim Arztbesuch: was angerechnet wurde bzw. was aus der Ablehnung wurde (E35).
-      const arzt = anrechnungVermerk(f) ?? ablehnungVermerk(f);
       punkte.push({
         titel: f.status,
         zeit: am(f.entschiedenAm),

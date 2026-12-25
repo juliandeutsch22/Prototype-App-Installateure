@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, TimeEntry } from '@/types';
-import type { CompletenessResult, MonthStats } from '@/lib/time';
+import type { CompletenessResult, MonthStats } from '@/lib/monatsauswertung';
 import {
   arbeitszeitAm,
-  calcWorkMin,
+  gezaehlteWegzeit,
+  zeitkontoMin,
   fmtDauer,
   fmtMin,
   getAustrianHolidayName,
@@ -29,6 +30,8 @@ import InfoHint from '@/components/InfoHint';
 import Zeitmarker from '@/features/time/Zeitmarker';
 import AntragKnopf, { FreistellungKnopf } from '@/features/time/AntragKnopf';
 import Gesamtsaldo from './Gesamtsaldo';
+import { summenText, tagDavor, useZeitkontoBuchungen } from './kontoBuchungen';
+import { BuchungEintragen, BuchungsListe } from './ZeitkontoBuchungen';
 import PersonKalender from './PersonKalender';
 import { GrenzListe } from './ArbeitszeitGrenzenKarte';
 import type { GrenzDaten } from './useArbeitszeitGrenzen';
@@ -68,6 +71,7 @@ export default function PersonFenster({
   onCsv,
   onBericht,
   gesamtsaldoH,
+  zeitkontoBuchen,
   zeitfelder,
   deaktiviert = false,
   urlaubUnbekannt = false,
@@ -109,6 +113,11 @@ export default function PersonFenster({
    * G7). `null`: die Seite holt sie gerade. Fehlt sie, lädt das Fenster selbst.
    */
   gesamtsaldoH?: number | null;
+  /**
+   * Auszahlen und berichtigen (Z-3). Fehlt es, steht die Liste nur zum Lesen
+   * da. `ueberstundenMin` nur im Modell „Tagesgrenze“.
+   */
+  zeitkontoBuchen?: { vorgabeTag: string; ueberstundenMin?: number; onGeaendert: () => void };
   onBericht: () => void;
   /** Die freien Zeitfelder (M06b): Werte je Buchung und was offen ist — ohne die Unterfähigkeit nicht da. */
   zeitfelder?: {
@@ -124,6 +133,12 @@ export default function PersonFenster({
   */
   // Ausgeschieden mit Austrittsdatum: Soll und Saldo bis zum letzten Tag (E87); ohne ihn keine Aussage.
   const zeigtSaldo = stats.hasConfig && !(deaktiviert && !u.austritt);
+  // Auszahlungen und Berichtigungen dieses Dienstverhältnisses (Z-3).
+  const [buchungsStand, setBuchungsStand] = useState(0);
+  const [eintragen, setEintragen] = useState(false);
+  const kontoBis = u.wiedereintritt ? tagDavor(u.wiedereintritt.ab) : undefined;
+  const buchungen = useZeitkontoBuchungen(companyId, u.uid, zeigtSaldo ? u.appStartDate : null, kontoBis, buchungsStand);
+  const buchungGeaendert = () => { setBuchungsStand((n) => n + 1); zeitkontoBuchen?.onGeaendert(); };
   const fehlendeId = useId();
   const gezieltFehlend = !!tagVonAussen && completeness.missingDates.includes(tagVonAussen);
   // Eine gezielte Tagesauswahl muss auch am Handy sofort sichtbar sein.
@@ -153,7 +168,9 @@ export default function PersonFenster({
   }, [markiert, fehlendeOffen]);
 
   const einstufung = einstufungText(u, markiert ?? `${jahr}-${String(monat + 1).padStart(2, '0')}-01`) || u.role;
-  const ausgeschieden = deaktiviert && (u.austritt ? `ausgetreten am ${datumAT(u.austritt)}` : 'deaktiviert');
+  const ausgeschieden = deaktiviert && (u.austritt
+    ? `ausgetreten am ${datumAT(u.austritt)}${u.wiedereintritt ? `, wieder da seit ${datumAT(u.wiedereintritt.ab)}` : ''}`
+    : 'deaktiviert');
 
   /*
     DAS SOLL DER FEHLTAGE STEHT EINMAL IM KOPF (D4-T10): „Soll 7:42“ an jeder
@@ -282,7 +299,8 @@ export default function PersonFenster({
         {zeigtSaldo && u.appStartDate && (
           <div className="pf-kennzahl">
             <p className="pf-kennzahl-name">Gesamtsaldo</p>
-            <Gesamtsaldo profil={u} halbeTage={halbeTage} saldoH={gesamtsaldoH} />
+            <Gesamtsaldo profil={u} halbeTage={halbeTage} saldoH={gesamtsaldoH}
+              buchungen={Array.isArray(buchungen) ? summenText(buchungen) : null} />
           </div>
         )}
         {/*
@@ -323,6 +341,7 @@ export default function PersonFenster({
               <p>
                 Ausgetreten am {datumAT(u.austritt)}. Soll und Saldo rechnen bis zu diesem Tag und gehen so in die
                 Monats-CSV. Den Resturlaub beim Austritt (Ersatzleistung) rechnet die Lohnverrechnung.
+                {u.wiedereintritt && ` Seit ${datumAT(u.wiedereintritt.ab)} läuft ein neues Dienstverhältnis mit eigenem Zeitkonto.`}
               </p>
             ) : (
               <p>
@@ -446,7 +465,7 @@ export default function PersonFenster({
                       eine Abwesenheit zeigt nur, was sie mitbringt.
                     */
                     const teile = x.entry.status === 'Anwesend'
-                      ? [<Nummer>{x.zeit ?? '—'}</Nummer>, x.entry.customerName ?? '—']
+                      ? [<Nummer>{x.zeit ?? '—'}</Nummer>, x.entry.customerName ?? '—', gezaehlteWegzeit(x.entry) > 0 && `mit ${fmtMin(gezaehlteWegzeit(x.entry))} Wegzeit`].filter(Boolean)
                       : x.entry.status === 'Berufsschule'
                         ? schultagAngaben(x.entry)
                         : [x.zeit && <Nummer>{x.zeit}</Nummer>].filter(Boolean);
@@ -464,7 +483,7 @@ export default function PersonFenster({
                     />
                   )}
                 </span>
-                <span className="pf-zeile-wert">{x.entry ? fmtMin(calcWorkMin(x.entry)) : '—'}</span>
+                <span className="pf-zeile-wert">{x.entry ? fmtMin(zeitkontoMin(x.entry)) : '—'}</span>
                 {x.entry && <span className="pf-aktionen">{actions(x.entry)}</span>}
               </li>
             );
@@ -475,6 +494,23 @@ export default function PersonFenster({
           </li>
         </ul>
       </section>
+
+      {zeigtSaldo && (
+        <BuchungsListe liste={buchungen} darfAendern={!!zeitkontoBuchen} onNeu={() => setEintragen(true)} onGeaendert={buchungGeaendert} />
+      )}
+      {zeitkontoBuchen && u.appStartDate && (
+        <BuchungEintragen
+          offen={eintragen} uid={u.uid} name={u.name} saldoH={gesamtsaldoH} ab={u.appStartDate} bis={kontoBis}
+          vorgabeTag={kontoBis && kontoBis < zeitkontoBuchen.vorgabeTag ? kontoBis : zeitkontoBuchen.vorgabeTag}
+          ueberstundenMin={zeitkontoBuchen.ueberstundenMin === undefined || !Array.isArray(buchungen) ? undefined
+            // Was in diesem Monat schon ausbezahlt ist, steht nicht noch einmal im Vorschlag — ohne die Liste gibt es deshalb keinen.
+            : zeitkontoBuchen.ueberstundenMin + buchungen
+              .filter((b) => b.art === 'ausbezahlt' && b.tag.startsWith(`${jahr}-${String(monat + 1).padStart(2, '0')}`))
+              .reduce((n, b) => n + b.minuten, 0)}
+          onCancel={() => setEintragen(false)}
+          onFertig={() => { setEintragen(false); buchungGeaendert(); }}
+        />
+      )}
 
       <details className="pf-kontodetails">
         <summary className="weiteres-kopf">Abwesenheiten und Zeitkonto</summary>
@@ -533,7 +569,10 @@ export default function PersonFenster({
           about="Person im Monat"
           haupt={onErfassen ? <Button onClick={() => onErfassen(null)}>Zeit erfassen</Button> : null}
           zweit={<Button variant="secondary" onClick={onCsv}>Monat als CSV</Button>}
-          weitere={[{ label: 'Bericht für Zeitraum', onSelect: onBericht }]}
+          weitere={[
+            { label: 'Bericht für Zeitraum', onSelect: onBericht },
+            ...(zeitkontoBuchen && zeigtSaldo && u.appStartDate ? [{ label: 'Auszahlung eintragen', onSelect: () => setEintragen(true) }] : []),
+          ]}
         />
       </div>
     </div>

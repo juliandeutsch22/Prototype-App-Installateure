@@ -1,5 +1,6 @@
 import type { Vacation } from '@/types';
 import { kuerzen } from '@/lib/db/vacations';
+import { tageGewicht, tageZahl, urlaubsTage } from '@/lib/time';
 import { zeitraumText } from './abwesenheitText';
 
 /**
@@ -9,8 +10,9 @@ import { zeitraumText } from './abwesenheitText';
  * die Maske vorher sagen kann: welche Zeiträume bleiben, und was keine
  * Kürzung wäre. Ein gestrichener Tag mitten im Urlaub teilt den Antrag —
  * die Vorschau zeigt dann beide Teile. Teile ohne Arbeitstag (nur ein
- * Wochenende) lässt die Datenbank fallen; die Vorschau rechnet in
- * Kalendertagen und sagt das nicht voraus.
+ * Wochenende) lässt die Datenbank fallen; mit der Arbeitszeit der Person
+ * sagt die Vorschau das voraus (`kuerzenVorschau`, Paket 21) — mit derselben
+ * Funktion, mit der die Maske „Urlaub beantragen“ die Tage zählt.
  */
 
 /** Ein Kalendertag weiter, als 'YYYY-MM-DD' — ohne Zeitzone. */
@@ -62,6 +64,39 @@ export function kuerzenFehler(
     return 'Der Zeitraum ist unverändert.';
   }
   return null;
+}
+
+/** „1 Arbeitstag“, „4,5 Arbeitstage“. */
+const arbeitstage = (n: number) => `${tageZahl(n)} ${n === 1 ? 'Arbeitstag' : 'Arbeitstage'}`;
+
+/**
+ * Was nach dem Kürzen bleibt, in einem Satz — oder warum es nicht geht.
+ *
+ * `person: null` heißt: ihre Arbeitszeit ist nicht bekannt (noch nicht
+ * geladen, oder ein Monteur entscheidet und liest sie nicht). Dann stehen
+ * nur die Zeiträume da; eine Zahl aus Mo–Fr wäre bei Teilzeit falsch.
+ */
+export function kuerzenVorschau(
+  antrag: Pick<Vacation, 'von' | 'bis' | 'art'>,
+  stand: KuerzenStand,
+  person: Parameters<typeof urlaubsTage>[0] | null,
+  halbeTage: boolean,
+): { fehler: string | null; text: string } {
+  const streichen = stand.streichen ? [stand.streichen] : [];
+  const fehler = kuerzenFehler(antrag, stand.von, stand.bis, streichen);
+  if (fehler) return { fehler, text: '' };
+  const teile = kuerzenTeile(stand.von, stand.bis, streichen);
+  const geteilt = (n: number) => (n > 1 ? ' — der Antrag wird in zwei Teile geteilt.' : '.');
+  if (!person) return { fehler: null, text: `Bleibt: ${teileText(teile)}${geteilt(teile.length)}` };
+  // Zeitausgleich zählt ganze Tage, Urlaub am 24. und 31.12. halbe — wie `urlaub_kuerzen`.
+  const mitTagen = teile
+    .map((t) => ({ ...t, tage: tageGewicht(urlaubsTage(person, t.von, t.bis), halbeTage && antrag.art !== 'Zeitausgleich') }))
+    .filter((t) => t.tage > 0);
+  if (mitTagen.length === 0) return { fehler: 'Es bliebe kein Arbeitstag — dann bitte ganz zurücknehmen.', text: '' };
+  return {
+    fehler: null,
+    text: `Bleibt: ${mitTagen.map((t) => `${zeitraumText(t.von, t.bis)} (${arbeitstage(t.tage)})`).join(' und ')}${geteilt(mitTagen.length)}`,
+  };
 }
 
 /** Was die Maske zum Kürzen hält — kontrolliert, damit auch der Dialog am Tag sie einbetten kann. */

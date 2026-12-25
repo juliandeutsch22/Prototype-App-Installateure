@@ -303,6 +303,7 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['lehrbeginn', 'Lehrbeginn', datum],
     ['lehrzeit_monate', 'Lehrzeit', monate],
     ['stunden_ins_budget', 'Stunden ins Projekt-Budget', janein],
+    ['personalnummer', 'Personalnummer', text],
     ['eintritt', 'Eintrittsdatum', datum],
     ['austritt', 'Austrittsdatum', datum],
     ['kunden_pflegen', 'Kunden pflegen', janein],

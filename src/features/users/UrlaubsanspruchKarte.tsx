@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
-import type { AppUser, UrlaubsanspruchAnpassung } from '@/types';
+import type { AppUser, Company, UrlaubsanspruchAnpassung } from '@/types';
 import { anpassungEntfernen, anspruchAnpassen, listAnpassungen } from '@/lib/db/urlaubsanspruch';
-import { localDateStr, todayStr, urlaubsJahrVon, vorzeichenTage } from '@/lib/time';
+import { localDateStr, tageWort, todayStr, urlaubsJahrVon, vorzeichenTage } from '@/lib/time';
 import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -11,9 +11,12 @@ import { InputField, FormGrid } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
 import { ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import type { Jahresbeginn } from '@shared/urlaubsjahr';
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
-import { leseZahl } from '@/lib/zahl';
+import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import { RUMPFJAHR_GRUND, rumpfjahrVorschlag } from './rumpfjahr';
+import Hinweiszeile from '@/components/Hinweiszeile';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 
 /**
@@ -30,10 +33,15 @@ import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 export default function UrlaubsanspruchKarte({
   person,
   jahresbeginn,
+  company,
+  onGeaendert,
 }: {
   person: AppUser;
-  /** 'MM-DD' — wann das Urlaubsjahr des Betriebs beginnt. */
-  jahresbeginn: string;
+  /** Wann das Urlaubsjahr dieser Person beginnt. */
+  jahresbeginn: Jahresbeginn;
+  company?: Company | null;
+  /** Eine Anpassung kam dazu oder fiel weg — der offene Urlaub ist ein anderer. */
+  onGeaendert?: () => void;
 }) {
   const toast = useToast();
   const laufendesJahr = urlaubsJahrVon(todayStr(), jahresbeginn);
@@ -88,6 +96,7 @@ export default function UrlaubsanspruchKarte({
       setTage('');
       setGrund('');
       setVersuch((v) => v + 1);
+      onGeaendert?.();
     } catch (e) {
       setFehler(grundAus(e, 'Die Anpassung konnte nicht gespeichert werden.'));
     } finally {
@@ -116,10 +125,14 @@ export default function UrlaubsanspruchKarte({
       onClick: () => void anspruchAnpassen({ userId: alt.userId, urlaubsjahr: alt.urlaubsjahr, tage: alt.tage, grund: alt.grund }).then(() => {
         toast.success('Anpassung wieder eingetragen');
         setVersuch((v) => v + 1);
+        onGeaendert?.();
       }, (e) => toast.error(grundAus(e, 'Rückgängig ging nicht.'))),
     });
     setVersuch((v) => v + 1);
+    onGeaendert?.();
   }
+
+  const rumpf = Array.isArray(liste) ? rumpfjahrVorschlag(company, person, liste) : null;
 
   return (
     <Card
@@ -150,6 +163,34 @@ export default function UrlaubsanspruchKarte({
             </ListRow>
           ))}
         </List>
+      )}
+
+      {rumpf && !offen && (
+        <div className="mt-4">
+          <Hinweiszeile
+            einzelheiten={
+              <p>
+                Das Arbeitsjahr ab {datumAT(rumpf.von)} endet mit dem neuen Urlaubsjahr am {datumAT(rumpf.neuerBeginn)}.
+                Für diese Zeit gebührt nur der aliquote Teil (§ 2 Abs 4 UrlG).
+              </p>
+            }
+          >
+            <p>
+              <b>Verkürztes Urlaubsjahr {rumpf.urlaubsjahr}:</b> {tageWort(-rumpf.tage)} weniger.{' '}
+              <button
+                type="button" className="link"
+                onClick={() => {
+                  setJahr(String(rumpf.urlaubsjahr));
+                  setTage(zahlAlsText(rumpf.tage));
+                  setGrund(`${RUMPFJAHR_GRUND} zum ${datumAT(rumpf.neuerBeginn)}`);
+                  setOffen(true);
+                }}
+              >
+                Vorschlag ansehen
+              </button>
+            </p>
+          </Hinweiszeile>
+        </div>
       )}
 
       {offen ? (

@@ -14,6 +14,7 @@ import { datumAT, tagVorlesen } from '@/lib/datum';
 import { menge } from '@/lib/menge';
 import { fmtDauer, fmtStunden, tageWort, tageWortDativ } from '@/lib/time';
 import { baustellenTitel } from '@/lib/baustellenTitel';
+import type { BaldVerjaehrt } from '@/features/vacations/urlaubHinweise';
 import { abschnitt, JE_ABSCHNITT, type Abschnitt, type Zeile } from './abschnitte';
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig } from '@/features/orders/anforderungStand';
 import { BUDGET_AB_PROZENT, endeVorbei, ohneProjektleiter, type BudgetZeile } from '@/features/projects/baustellenLage';
@@ -580,6 +581,18 @@ export function urlaubsantraege(antraege: Vacation[]): Abschnitt | null {
   return abschnitt('urlaub', 'Urlaubsanträge', zeilen, ZIEL.urlaubsantraege);
 }
 
+/** URLAUB, DER BALD VERJÄHRT (Z-12): wer entscheidet, soll ihn noch unterbringen — und sehen, wer den Hinweis nicht gelesen hat. */
+export function urlaubVerjaehrtBald(liste: readonly BaldVerjaehrt[]): Abschnitt | null {
+  const zeilen: Zeile[] = liste.map((b) => ({
+    key: `verjaehrt-${b.id}`,
+    titel: b.name,
+    detail: `${tageWort(b.offen)} aus ${b.urlaubsjahr}${b.gelesen ? '' : ' · Hinweis nicht gelesen'}`,
+    status: { text: `bis ${datumAT(b.verjaehrtAm)}`, ton: 'leise' },
+    to: ZIEL.urlaubVerjaehrt,
+  }));
+  return abschnitt('urlaub-verjaehrt', 'Urlaub, der bald verjährt', zeilen, ZIEL.urlaubVerjaehrt);
+}
+
 /**
  * OFFENER SONDERURLAUB (Plan 10.3) — für Büro und Spitze. Die Art steht da,
  * der Anlass nicht: die Startseite ist kein Ort für Familiendaten. Den
@@ -657,6 +670,12 @@ function korrekturPerson(a: Zeitkorrektur): string {
   return String(a.vorher.user_name ?? '').trim() || 'Korrekturantrag';
 }
 
+/** Worum es geht: eine Buchung berichtigen, eine fehlende nachtragen oder eine löschen (Z-6). */
+function korrekturBetrifft(a: Zeitkorrektur, tag: string): string {
+  if (a.art === 'nachtrag') return `Nachtrag für ${tag}`;
+  return a.art === 'loeschen' ? `Buchung vom ${tag} löschen` : `Buchung vom ${tag}`;
+}
+
 /** Offene Korrekturanträge, der älteste zuerst — wer am längsten wartet, zuerst. */
 export function offeneKorrekturen(antraege: Zeitkorrektur[]): Zeitkorrektur[] {
   return antraege.filter((a) => a.stand === 'offen').sort((a, b) => a.angelegtAm - b.angelegtAm);
@@ -673,7 +692,7 @@ export function korrekturantraege(antraege: Zeitkorrektur[]): Abschnitt | null {
   const zeilen: Zeile[] = offeneKorrekturen(antraege).map((a) => ({
     key: `korrektur-${a.id}`,
     titel: korrekturPerson(a),
-    detail: `Buchung vom ${datumAT(a.datum)} · angefragt ${tagKurzMs(a.angelegtAm)}`,
+    detail: `${korrekturBetrifft(a, datumAT(a.datum))} · angefragt ${tagKurzMs(a.angelegtAm)}`,
     schritt: 'Prüfen',
     to: ZIEL.zeitKorrektur(a.id),
   }));
@@ -687,7 +706,7 @@ export function korrekturThema(antraege: Zeitkorrektur[]): { titel: string; deta
   const erster = offen[0];
   return {
     titel: `${offen.length} ${offen.length === 1 ? 'Korrekturantrag' : 'Korrekturanträge'}`,
-    detail: `ältester: ${korrekturPerson(erster)}, Buchung vom ${tagKurz(erster.datum)}`,
+    detail: `ältester: ${korrekturPerson(erster)}, ${korrekturBetrifft(erster, tagKurz(erster.datum))}`,
     to: offen.length === 1 ? ZIEL.zeitKorrektur(erster.id) : ZIEL.zeit,
   };
 }

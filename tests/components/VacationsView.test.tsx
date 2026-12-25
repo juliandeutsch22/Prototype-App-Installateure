@@ -129,9 +129,15 @@ vi.mock('@/lib/db/freistellungen', () => ({
 
 /** Anpassungen des Urlaubsanspruchs — je Test setzbar. */
 let anpassungen: Array<{ id: string; userId: string; urlaubsjahr: number; tage: number; grund: string }> = [];
+/** Hinweise vor der Verjährung (Z-12) — ohne einen rechtzeitigen verjährt nichts. */
+let urlaubHinweise: Array<Record<string, unknown>> = [];
+const hinweiseGelesen = vi.fn(async (ids: string[]) => { void ids; });
 vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: vi.fn(async (_c: string, uid?: string) =>
     anpassungen.filter((a) => !uid || a.userId === uid)),
+  listUrlaubHinweise: vi.fn(async (_c: string, uid?: string) =>
+    urlaubHinweise.filter((h) => !uid || h.userId === uid)),
+  urlaubHinweiseGelesen: (ids: string[]) => hinweiseGelesen(ids),
 }));
 
 vi.mock('@/lib/db/users', () => ({
@@ -220,6 +226,8 @@ afterEach(() => {
 
 beforeEach(() => {
   anpassungen = [];
+  urlaubHinweise = [];
+  hinweiseGelesen.mockClear();
   freistellungen = [];
   laufendeFrei = [];
   freistellungBeantragen.mockClear();
@@ -1193,11 +1201,11 @@ describe('Resturlaub', () => {
   });
 
   /*
-    AM 1. JÄNNER IST DER ÜBERTRAG NOCH DA (Prüfung 24.12.2026, Fund 2). Bei
-    einem Verfallstag am 31.3. stand hier „25 Tage“ und „5 Tage sind heuer
-    verfallen“ — und beim Genehmigen zu Unrecht „reicht nicht“.
+    DER FRÜHERE VERFALLSTAG ZIEHT NICHTS MEHR AB (Z-11, § 12 UrlG). Dieselben
+    vier Lagen wie in der Prüfung vom 24.12.2026 — nach dem 31. März stand
+    hier „25 Tage“ und „5 Tage sind heuer verfallen“.
   */
-  describe('mit vereinbartem Verfallstag am 31. März', () => {
+  describe('mit dem früheren Verfallstag am 31. März', () => {
     beforeEach(() => {
       vi.setSystemTime(new Date('2027-01-04T10:00:00+01:00'));
       firmaExtra = { urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' };
@@ -1205,38 +1213,72 @@ describe('Resturlaub', () => {
       antraege.push({ ...urlaub('g', '2026-07-06', 20, 'Genehmigt'), bis: '2026-07-31' });
     });
 
-    it('Resturlaub 30, davon 5 bis 31. März — nichts ist verfallen', async () => {
+    it('Resturlaub 30, davon 5 aus dem Vorjahr — vor und nach dem Tag', async () => {
+      const { unmount } = zeichne();
+      expect(await screen.findByText('30 Tage')).toBeInTheDocument();
+      expect(screen.getByText(/5 aus dem vorigen Urlaubsjahr/)).toBeInTheDocument();
+      unmount();
+      vi.setSystemTime(new Date('2027-04-06T10:00:00+02:00'));
       zeichne();
       expect(await screen.findByText('30 Tage')).toBeInTheDocument();
-      expect(screen.getByText(/5 aus dem vorigen Urlaubsjahr, zu nehmen bis 31\.03\.2027/)).toBeInTheDocument();
-      expect(screen.queryByText(/verfallen/)).not.toBeInTheDocument();
-      await datum('Von', '2027-02-01');
-      await datum('Bis (einschließlich)', '2027-02-05');
-      expect(screen.getByText(/danach bleiben 25 Tage/)).toBeInTheDocument();
-      expect(screen.queryByText(/dann verfallen/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/verfallen|verjährt/)).not.toBeInTheDocument();
     });
 
-    it('ein Antrag nach dem Verfallstag zehrt nur vom neuen Anspruch, und die Seite sagt es', async () => {
+    it('ein Antrag im Juni zehrt vom Übertrag', async () => {
       zeichne();
       await screen.findByLabelText('Von');
       await datum('Von', '2027-06-07');
       await datum('Bis (einschließlich)', '2027-06-11');
-      expect(screen.getByText(/danach bleiben 20 Tage/)).toHaveTextContent('der Übertrag von 5 Tage ist dann verfallen');
+      expect(screen.getByText(/danach bleiben 25 Tage/)).not.toHaveTextContent('verjährt');
     });
 
-    it('beim Genehmigen reicht der Übertrag bis zum Verfallstag', async () => {
+    it('beim Genehmigen zählt der Übertrag mit', async () => {
       rolle = { ...rolle, uid: 'chef', name: 'Chefin', role: 'Geschäftsführung', docId: 'chef' };
       antraege.push({ ...urlaub('b', '2027-02-01', 28, 'Beantragt'), bis: '2027-03-10' });
       zeichne();
       expect(await screen.findByText(/Resturlaub: 30 Tage — nach Genehmigung 2 Tage/)).toBeInTheDocument();
       expect(screen.queryByText(/reicht nicht/)).not.toBeInTheDocument();
     });
+  });
 
-    it('nach dem Verfallstag wie bisher: 25, und die 5 sind genannt', async () => {
-      vi.setSystemTime(new Date('2027-04-06T10:00:00+02:00'));
+  describe('Verjährung nur mit Hinweis (Z-12) und Arbeitsjahr (Z-11)', () => {
+    const hinweis = (teil: Record<string, unknown> = {}) => ({
+      id: 'h1', userId: 'm1', urlaubsjahr: 2024, anlass: 'vorlauf', tage: 25, offen: 25,
+      verjaehrtAm: '2026-12-31', erteiltAm: '2026-09-24', rechtzeitig: true, ...teil,
+    });
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2027-01-04T10:00:00+01:00'));
+      eigenesProfil = { ...monteur, appStartDate: '2024-01-01' };
+    });
+
+    it('ohne Hinweis bleiben die Tage aus 2024 stehen, und die Seite sagt warum', async () => {
+      zeichne();
+      expect(await screen.findByText('100 Tage')).toBeInTheDocument();
+      expect(screen.getByText(/25 Tage aus 2024: nicht verjährt, weil kein rechtzeitiger Hinweis festgehalten ist/)).toBeInTheDocument();
+    });
+
+    it('mit rechtzeitigem Hinweis sind sie weg — wie bisher', async () => {
+      urlaubHinweise = [hinweis()];
+      zeichne();
+      expect(await screen.findByText('75 Tage')).toBeInTheDocument();
+      expect(screen.getByText(/mit Jahresbeginn verjährt/)).toHaveTextContent('25 Tage sind mit Jahresbeginn verjährt.');
+    });
+
+    it('der offene Hinweis steht oben; „Gelesen“ hält es fest', async () => {
+      vi.setSystemTime(new Date('2026-10-05T10:00:00+02:00'));
+      urlaubHinweise = [hinweis()];
+      zeichne();
+      expect(await screen.findByText(/25 Tage Urlaub aus dem Urlaubsjahr 2024 offen.*verjährt nach § 4 Abs 5/)).toBeInTheDocument();
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Gelesen' }));
+      await waitFor(() => expect(hinweiseGelesen).toHaveBeenCalledWith(['h1']));
+    });
+
+    it('Arbeitsjahr: bis zum Jahrestag des Eintritts zählt der laufende Anspruch', async () => {
+      firmaExtra = { urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }] };
+      eigenesProfil = { ...monteur, appStartDate: '2026-05-18', eintritt: '2026-05-18' };
       zeichne();
       expect(await screen.findByText('25 Tage')).toBeInTheDocument();
-      expect(screen.getByText(/sind heuer verfallen/)).toHaveTextContent('5 Tage sind heuer verfallen.');
+      expect(screen.getByText('Im Urlaubsjahr bis 17.05.2027')).toBeInTheDocument();
     });
   });
 
@@ -2074,9 +2116,9 @@ describe('Genehmigt, noch nicht vorbei (Z1)', () => {
     await nutzer.click(within(await screen.findByRole('dialog', { name: 'Urlaubsantrag' })).getByRole('button', { name: 'Kürzen' }));
     const dialog = await screen.findByRole('dialog', { name: /Urlaub von Max Mustermann kürzen/ });
     fireEvent.change(within(dialog).getByLabelText('Ende (einschließlich)'), { target: { value: '2026-11-04' } });
-    expect(within(dialog).getByText('Bleibt: 02.11.2026 – 04.11.2026.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bleibt: 02.11.2026 – 04.11.2026 (3 Arbeitstage).')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Einen Tag streichen (freiwillig)'), { target: { value: '2026-11-03' } });
-    expect(within(dialog).getByText(/Bleibt: 02\.11\.2026 und 04\.11\.2026 — der Antrag wird in zwei Teile geteilt/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Bleibt: 02\.11\.2026 \(1 Arbeitstag\) und 04\.11\.2026 \(1 Arbeitstag\) — der Antrag wird in zwei Teile geteilt/)).toBeInTheDocument();
     await nutzer.type(within(dialog).getByLabelText(/Grund/), 'Kommt früher zurück');
     await nutzer.click(within(dialog).getByRole('button', { name: 'Kürzen' }));
     await waitFor(() => expect(urlaubKuerzen).toHaveBeenCalledWith({

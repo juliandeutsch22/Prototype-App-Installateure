@@ -5,7 +5,7 @@ import {
 } from '@/lib/einstufung';
 import { assembleInvoice, INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { rechneBaustelle } from '@/features/costing/nachkalkulation';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { buildMonthCsv } from '@/features/accounting/export';
 import { buchungKonflikt } from '@/lib/tagesbuchungen';
 import { lehreFehler } from '@/features/users/benutzerEntwurf';

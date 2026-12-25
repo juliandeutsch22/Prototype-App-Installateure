@@ -1,10 +1,10 @@
 import { todayStr } from '@/lib/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
-import type { AppUser, KontoUmstellung, UrlaubsanspruchAnpassung } from '@/types';
+import type { AppUser, Company, KontoUmstellung, UrlaubHinweis, UrlaubsanspruchAnpassung } from '@/types';
 import { kunstadresse } from '@shared/benutzername';
 
 /**
@@ -77,7 +77,13 @@ vi.mock('@/lib/auth/sitzung', () => ({
   kontoUmstellen: (uid: string, ziel: Record<string, string>) => umstellen(uid, ziel),
 }));
 
+/** Ohne Angabe wie bisher: fester 1. Jänner. */
+let firma: Partial<Company> | undefined;
 let anpassungen: UrlaubsanspruchAnpassung[] = [];
+/** Hinweise vor der Verjährung (Z-12). */
+let urlaubHinweise: UrlaubHinweis[] = [];
+const hinweisNachtragen = vi.fn<(d: Record<string, unknown>) => Promise<boolean>>(async () => true);
+const hinweisEntfernen = vi.fn<(id: string, grund: string) => Promise<void>>(async () => undefined);
 const anpassen = vi.fn<(d: Record<string, unknown>) => Promise<string>>(async () => 'neu');
 const entfernen = vi.fn<(id: string, grund: string) => Promise<void>>(async () => undefined);
 /* Die Einsätze für „Noch zu tun“ (D4-C3) — ab Werk keine. */
@@ -85,10 +91,19 @@ const einsaetze = vi.fn<(c: string, uid: string, von: string, bis: string) => Pr
 vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsForUserInRange: (c: string, uid: string, von: string, bis: string) => einsaetze(c, uid, von, bis),
 }));
+/* Die genehmigten Urlaube für die Umrechnung bei neuen Arbeitstagen (Z-10). */
+let urlaube: Array<Record<string, unknown>> = [];
+vi.mock('@/lib/db/vacations', () => ({
+  listOwnVacations: async () => urlaube,
+  mitGebuchtenTeilen: async (l: unknown[]) => l,
+}));
 vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: async () => anpassungen,
   anspruchAnpassen: (d: Record<string, unknown>) => anpassen(d),
   anpassungEntfernen: (id: string, grund: string) => entfernen(id, grund),
+  listUrlaubHinweise: async () => urlaubHinweise,
+  urlaubHinweisNachtragen: (d: Record<string, unknown>) => hinweisNachtragen(d),
+  urlaubHinweisEntfernen: (id: string, grund: string) => hinweisEntfernen(id, grund),
 }));
 
 /* Arbeitszeit und Anspruch ab einem Tag (Durchsicht 15.11.2026, Z3). */
@@ -101,7 +116,10 @@ vi.mock('@/lib/db/zeitkonto', () => ({
   urlaubsanspruchAenderungEntfernen: vi.fn(async () => undefined),
   austrittFolgen: (uid: string, tag: string) => folgenLaden(uid, tag),
   zeitsitzungBeendenFuer: (uid: string) => sitzungBeenden(uid),
+  zeitkontoFrueher: async (uid: string) => [{ userId: uid, austritt: '2026-06-30', saldoH: 8.5 }],
+  fruehererDienstBerichtigen: (d: Record<string, unknown>) => dienstBerichtigen(d),
 }));
+const dienstBerichtigen = vi.fn(async (d: Record<string, unknown>) => { void d; });
 /* Was nach dem Austritt noch offen ist (Z2) — ab Werk nichts. */
 const KEINE_FOLGEN = { buchungen: [], urlaub: [], krank: [], freistellungen: [], korrekturen: 0, einsaetze: { anzahl: 0, von: null, bis: null }, sitzung: null };
 let folgen: Record<string, unknown> = KEINE_FOLGEN;
@@ -113,7 +131,7 @@ let angemeldet = {
 };
 /** Gesetzt, wenn der Senklot-Support den Betrieb mitbearbeitet. */
 let einblick: { stufe: string } | null = null;
-vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet, einblick }) }));
+vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet, einblick, company: firma }) }));
 
 const { default: BenutzerakteView } = await import('@/features/users/BenutzerakteView');
 
@@ -169,6 +187,8 @@ beforeEach(() => {
   sitzungBeenden.mockClear();
   passwortMail.mockClear();
   vergeben.mockReset().mockResolvedValue(undefined);
+  urlaubHinweise = [];
+  firma = undefined;
   anpassungen = [];
   anpassen.mockClear();
   entfernen.mockClear();
@@ -253,6 +273,78 @@ describe('Die Stammdaten in der Akte', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(profilAendern).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Austritt liegt vor dem Eintritt/);
+  });
+
+  /*
+    E-F6 (Paket 21): das Formular füllte einen leeren Eintritt und Saldo-Start
+    mit „heute“ und schrieb beides mit, auch wenn nur der Name geändert wurde.
+    GEGENPROBE (gesehen): mit `todayStr()` bzw. ohne `alsAenderung` rot.
+  */
+  it('E-F6: nur der Name geändert — leerer Eintritt und Saldo-Start bleiben leer und gehen nicht mit', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: undefined });
+    zeige();
+    await bearbeite();
+    expect(await screen.findByLabelText(/Eintrittsdatum/)).toHaveValue('');
+    expect(screen.getByLabelText(/Saldo-Startdatum/)).toHaveValue('');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' neu');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ name: 'Erna Beispiel neu' });
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('eintritt');
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('appStartDate');
+  });
+
+  it('E-F6: ein aus dem Saldo-Start abgeleiteter Eintritt wird nicht zur Angabe', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-03-01' });
+    zeige();
+    await bearbeite();
+    expect(await screen.findByLabelText(/Eintrittsdatum/)).toHaveValue('2026-03-01');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' neu');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).not.toHaveProperty('eintritt');
+  });
+
+  it('bleibt gleich: ein geänderter Eintritt und Saldo-Start werden gespeichert', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: undefined });
+    zeige();
+    await bearbeite();
+    const start = await screen.findByLabelText(/Saldo-Startdatum/);
+    const eintritt = screen.getByLabelText(/Eintrittsdatum/);
+    await userEvent.clear(start);
+    await userEvent.type(start, '2026-03-01');
+    await userEvent.clear(eintritt);
+    await userEvent.type(eintritt, '2020-05-04');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ eintritt: '2020-05-04', appStartDate: '2026-03-01' });
+  });
+
+  // N-Z-4. GEGENPROBE: mit dem festen Satz im `catch` rot.
+  it('N-Z-4: weist die Datenbank das Speichern ab, steht ihr Grund da', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-10-05', eintritt: '2020-01-01' });
+    const grund = 'Mit diesem Saldo-Start käme der Betriebsurlaub ab 10.08.2026 ins Zeitkonto, und dieser Monat ist abgeschlossen.';
+    profilAendern.mockRejectedValueOnce(new Error(grund));
+    zeige();
+    await bearbeite();
+    const start = await screen.findByLabelText(/Saldo-Startdatum/);
+    await userEvent.clear(start);
+    await userEvent.type(start, '2026-08-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(grund)).toBeInTheDocument();
+  });
+
+  // Z-13. GEGENPROBE (gesehen): ohne das Feld in `alsProfil` rot.
+  it('Personalnummer: wird gespeichert, und eine schon vergebene wird beim Namen genannt', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel' });
+    profilAendern.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint "users_personalnummer_je_betrieb"'));
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText('Personalnummer'), ' 0017 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Die Personalnummer 0017 hat schon jemand anderer im Betrieb.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenLastCalledWith('u2', expect.objectContaining({ personalnummer: '0017' })));
   });
 
   it('zeigt die Speicherleiste erst bei einer echten Änderung', async () => {
@@ -788,6 +880,21 @@ describe('Kunden pflegen und Zeitkonto', () => {
     expect(profilAendern.mock.calls[0][1]).toMatchObject({ fuehrtZeitkonto: true, kundenPflegen: false });
   });
 
+  // Grenze 11 (Paket 21). GEGENPROBE: solange `mitZeitkontoWahl` nur die Geschäftsführung kennt, rot.
+  it('lässt auch beim Administrator das Zeitkonto wählen', async () => {
+    gefunden = person({ uid: 'u2', name: 'Ada Admin', role: 'Administrator' });
+    // Die Akte eines Administrators bearbeitet nur ein Administrator.
+    angemeldet = { uid: 'ad9', companyId: 'perl', name: 'Admin', role: 'Administrator' };
+    zeige();
+    await bearbeite();
+    const schalter = await screen.findByRole('switch', { name: 'Führt ein Zeitkonto' });
+    expect(schalter).not.toBeChecked();
+    await userEvent.click(schalter);
+    await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ role: 'Administrator', fuehrtZeitkonto: true });
+  });
+
   it('nimmt die Freigabe beim Wechsel zum Monteur mit weg', async () => {
     gefunden = person({ uid: 'u2', role: 'Verwaltung', kundenPflegen: true });
     zeige();
@@ -1187,6 +1294,95 @@ describe('Arbeitszeit und Anspruch ab einem Tag (Durchsicht 15.11.2026, Z3)', ()
     expect(azAendern.mock.calls[0][0]).toMatchObject({ userId: 'u2', ab: '2026-12-01', wochenstunden: 15, arbeitstage: [1, 2, 3] });
   });
 
+  /*
+    Z-10 (Durchsicht 23.11.2026): der Vorschlag beim Wechsel der Arbeitstage.
+    GEGENPROBE: ohne `onUmrechnen(ab)` in der Karte öffnet sich nichts.
+  */
+  describe('Umrechnung des Urlaubs bei anderer Zahl der Arbeitstage', () => {
+    const MO_FR = [1, 2, 3, 4, 5];
+    const zeileAb = (ab: string, arbeitstage: number[]) => ({ ab, wochenstunden: arbeitstage.length * 8, arbeitstage, tagessoll: null });
+    const teilzeit = (over: Partial<AppUser> = {}) => person({
+      uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-01-01', yearlyVacationDays: 25, workDays: MO_FR,
+      arbeitszeitVerlauf: [zeileAb('2026-01-01', MO_FR), zeileAb('2026-07-01', [1, 2, 3])], ...over,
+    } as Partial<AppUser> & { uid: string });
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 5, 15, 10));
+      urlaube = [{ id: 'v1', userId: 'u2', status: 'Genehmigt', art: 'Urlaub', von: '2026-02-02', bis: '2026-02-13', tage: 10 }];
+      anpassen.mockClear(); uaAendern.mockClear();
+    });
+    afterEach(() => { vi.useRealTimers(); urlaube = []; anpassungen = []; });
+
+    it('öffnet sich nach dem Speichern, rechnet vor und trägt erst mit „Übernehmen“ ein', async () => {
+      gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-01-01', workDays: MO_FR, weeklyTargetHours: 40 });
+      azAendern.mockImplementationOnce(async () => { gefunden = teilzeit(); });
+      zeige();
+      await arbeitszeitAendern();
+      const ab = screen.getByLabelText(/Gilt ab/);
+      await userEvent.clear(ab);
+      await userEvent.type(ab, '2026-07-01');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Do' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fr' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Arbeitszeit speichern' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Urlaub auf 3 Arbeitstage umrechnen?' });
+      // 25 − 10 = 15 offen; das halbe Jahr danach mit 15 statt 25 Tagen: 5 weniger.
+      expect(await within(dialog).findByTestId('uu-danach')).toHaveTextContent('Offen am 01.07.2026: 15 Tage, danach 10 Tage.');
+      expect(anpassen).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+      await waitFor(() => expect(uaAendern).toHaveBeenCalledWith('u2', 2027, 15));
+      expect(anpassen.mock.calls).toEqual([[{ userId: 'u2', urlaubsjahr: 2026, tage: -5, grund: 'Umrechnung ab 01.07.2026: 3 statt 5 Arbeitstage' }]]);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('bleibt gleich: „Abbrechen“ ändert nichts; an der Zeile lässt er sich wieder öffnen', async () => {
+      gefunden = teilzeit();
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      const dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      await within(dialog).findByTestId('uu-danach');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(anpassen).not.toHaveBeenCalled();
+      expect(uaAendern).not.toHaveBeenCalled();
+    });
+
+    it('rechnet nicht zweimal um — auch nicht nach einem Abbruch auf halbem Weg', async () => {
+      gefunden = teilzeit({ urlaubsanspruchVerlauf: [{ jahr: 2026, tage: 25 }, { jahr: 2027, tage: 15 }] } as Partial<AppUser>);
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      let dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      expect(await within(dialog).findByLabelText(/^Urlaubsjahr 2026/)).toHaveValue('-5');
+      expect(within(dialog).queryByLabelText(/pro Jahr/)).toBeNull();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      anpassungen = [{ id: 'a', companyId: 'c', userId: 'u2', urlaubsjahr: 2026, tage: -5, grund: 'Umrechnung ab 01.07.2026: 3 statt 5 Arbeitstage' }] as never;
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      expect(await within(dialog).findByText('Der Urlaub ist schon umgerechnet.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
+    });
+
+    it('im Einblick des Supports nicht: er liest weder Urlaube noch Hinweise, der offene Urlaub wäre falsch', async () => {
+      gefunden = teilzeit();
+      einblick = { stufe: 'mitarbeiten' };
+      try {
+        zeige();
+        await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+        expect(await screen.findByRole('button', { name: 'Arbeitszeit ändern' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Urlaub umrechnen' })).toBeNull();
+      } finally { einblick = null; }
+    });
+
+    it('bleibt gleich: andere Stunden an gleich vielen Tagen — kein Vorschlag', async () => {
+      gefunden = teilzeit({ arbeitszeitVerlauf: [zeileAb('2026-01-01', MO_FR), { ...zeileAb('2026-07-01', MO_FR), wochenstunden: 30 }] } as Partial<AppUser>);
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      expect(screen.queryByRole('button', { name: 'Urlaub umrechnen' })).toBeNull();
+    });
+  });
+
   it('der Urlaubsanspruch gilt ab einem Urlaubsjahr — vorbelegt mit dem bisherigen', async () => {
     gefunden = person({ uid: 'u2', name: 'Erna Beispiel', yearlyVacationDays: 25 });
     zeige();
@@ -1357,22 +1553,72 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
     const dialog = await screen.findByRole('dialog', {});
     expect(dialog).toHaveTextContent(/beginnt neu/);
     /*
-      Teil von Z-5 (Durchsicht 23.11.2026): der falsche Satz „das alte
-      Zeitkonto bleibt abgeschlossen“ ist weg; der Dialog sagt, dass die
-      Monate davor ohne Soll rechnen. GEGENPROBE (gesehen): vorher rot.
+      Z-5 (Paket 21): der Wiedereintritt ist ein zweites Dienstverhältnis, die
+      Monate davor bleiben. Vorher warnte der Dialog, sie rechneten danach
+      ohne Soll. GEGENPROBE (gesehen): vorher rot.
     */
-    expect(dialog).not.toHaveTextContent(/bleibt abgeschlossen/);
-    expect(dialog).toHaveTextContent(/die Monate bis zum Austritt rechnen danach ohne Soll/);
+    expect(dialog).not.toHaveTextContent(/rechnen danach ohne Soll/);
+    expect(dialog).toHaveTextContent(/bleibt mit seinen Monaten, Stundennachweisen und Lohn-Dateien, wie es ist/);
     const tag = within(dialog).getByLabelText(/Wiedereintritt/);
     await userEvent.clear(tag);
     await userEvent.type(tag, '2026-06-30');
     expect(within(dialog).getByRole('button', { name: 'Aktivieren' })).toBeDisabled();
     await userEvent.clear(tag);
     await userEvent.type(tag, '2026-10-01');
+    // Im selben Urlaubsjahr ist der Urlaub Pflicht: leer hieße der volle Anspruch ein zweites Mal.
+    expect(within(dialog).getByRole('button', { name: 'Aktivieren' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Anteilig .* 6,3 Tage übernehmen/ }));
+    expect(within(dialog).getByLabelText(/Urlaub im ersten Jahr/)).toHaveValue('6,3');
+    await userEvent.clear(within(dialog).getByLabelText(/Urlaub im ersten Jahr/));
     await userEvent.type(within(dialog).getByLabelText(/Urlaub im ersten Jahr/), '6,25');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aktivieren' }));
     await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', {
       active: true, austritt: null, eintritt: '2026-10-01', appStartDate: '2026-10-01', initialOvertime: 0, initialVacationDays: 6.25,
+    }));
+  });
+
+  it('das Austrittsblatt steht bei „Nach dem Austritt“ — nicht ohne Zeitkonto und nicht im Einblick des Supports (E-B13)', async () => {
+    const wer = { uid: 'u3', name: 'Ausgeschieden', active: false, appStartDate: '2025-01-01', austritt: '2026-06-12' };
+    const knopf = () => screen.queryByRole('button', { name: 'Austrittsblatt (PDF)' });
+    firma = { ...firma, id: 'perl', name: 'Perl Installationen' } as typeof firma;
+    gefunden = person(wer);
+    const erste = zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).not.toBeNull();
+    erste.unmount();
+
+    gefunden = person({ ...wer, role: 'Geschäftsführung' });
+    const zweite = zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).toBeNull();
+    zweite.unmount();
+
+    gefunden = person(wer);
+    einblick = { stufe: 'bearbeiten' };
+    zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).toBeNull();
+    einblick = null;
+  });
+
+  it('frühere Dienstverhältnisse stehen in der Akte — mit dem Stand am Austritt, berichtigen darf nur die Spitze', async () => {
+    gefunden = person({
+      uid: 'u3', name: 'Zurück', appStartDate: '2026-10-01', eintritt: '2026-10-01',
+      fruehereDienste: [{ eintritt: '2025-03-03', start: '2026-02-02', austritt: '2026-06-30', startSaldo: 12, startUrlaub: 7, am: null }],
+    });
+    zeige('u3');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+    const blatt = within((await screen.findByRole('heading', { name: 'Frühere Dienstverhältnisse' })).closest('section')!);
+    expect(blatt.getByText('03.03.2025 – 30.06.2026')).toBeInTheDocument();
+    expect(await blatt.findByText('08:30')).toBeInTheDocument();
+    await userEvent.click(blatt.getByRole('button', { name: 'Dienstverhältnis bis 30.06.2026 berichtigen' }));
+    const dialog = within(await screen.findByRole('dialog', {}));
+    const saldo = dialog.getByLabelText(/Start-Saldo/);
+    await userEvent.clear(saldo);
+    await userEvent.type(saldo, '10');
+    await userEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dienstBerichtigen).toHaveBeenCalledWith({
+      userId: 'u3', austritt: '2026-06-30', neuerAustritt: '2026-06-30', startSaldo: 10, startUrlaub: 7,
     }));
   });
 
@@ -1395,14 +1641,21 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
 */
 describe('Akte: jede Angabe einmal (D4-T8)', () => {
   it('Wochenstunden, Arbeitstage und Urlaubstage stehen nur im Blatt „ab einem Tag“', async () => {
+    // Fester Tag und zehn genommene Tage: der offene Urlaub ist eine andere Angabe und soll hier nicht zufällig gleich groß sein.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 5, 10));
+    urlaube = [{ id: 'v1', userId: 'u2', status: 'Genehmigt', art: 'Urlaub', von: '2026-02-02', bis: '2026-02-13', tage: 10 }];
     gefunden = person({ uid: 'u2', name: 'Erna Beispiel', weeklyTargetHours: 38.5 });
     zeige();
     await screen.findByRole('heading', { name: 'Beschäftigung' });
+    await screen.findByText('Aus 2026: 15 Tage');
     // Alle Bereiche sind montiert — gezählt wird in der ganzen Akte.
     expect(document.body.textContent!.match(/38,5/g)).toHaveLength(1);
     expect(document.body.textContent!.match(/Mo, Di, Mi, Do, Fr/g)).toHaveLength(1);
     expect(document.body.textContent!.match(/25 Tage(?!n)/g)).toHaveLength(1);
     expect(screen.getByText('38,5 Std').closest('section')).toHaveTextContent('Arbeitszeit und Anspruch ab einem Tag');
+    vi.useRealTimers();
+    urlaube = [];
   });
 
   it('bleibt gleich: Zeitkonto und Startwerte stehen in den Zeitkonto-Einstellungen, ein leerer Resturlaub heißt voller Anspruch', async () => {
@@ -1490,13 +1743,14 @@ describe('Akte: Zusätze stehen unter dem Feld (D4-A7)', () => {
     const saldo = dialog.getByLabelText(/Start-Saldo/);
     expect(saldo).toHaveAttribute('inputmode', 'text');
     expect(dialog.getByLabelText(/Urlaub im ersten Jahr/)).toHaveAttribute('inputmode', 'text');
+    await userEvent.type(dialog.getByLabelText(/Urlaub im ersten Jahr/), '-2');
     await userEvent.clear(saldo);
     await userEvent.type(saldo, '-12,5');
     await userEvent.tab();
     // Das Feld wies das Minus beim Verlassen selbst zurück, obwohl die Akte es annimmt.
     expect(dialog.queryByRole('alert')).toBeNull();
     await userEvent.click(dialog.getByRole('button', { name: 'Aktivieren' }));
-    await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', expect.objectContaining({ initialOvertime: -12.5 })));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', expect.objectContaining({ initialOvertime: -12.5, initialVacationDays: -2 })));
   });
 
   it('Anspruch anpassen: das Feld „weniger mit Minus“ zeigt am iPhone eine Tastatur mit Minus', async () => {
@@ -1560,5 +1814,108 @@ describe('Neue Akte: „Noch zu tun“ (D4-C3)', () => {
     await screen.findByRole('heading', { name: 'Beschäftigung' });
     expect(screen.queryByRole('heading', { name: 'Noch zu tun' })).toBeNull();
     expect(einsaetze).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  Z-11/Z-12 (Durchsicht 23.11.2026). GEGENPROBE: ohne die Hinweise in
+  `urlaubsGrundlage` stünden die Tage aus 2024 trotz Hinweis noch offen.
+*/
+describe('Offener Urlaub, Hinweise und Urlaubsjahr je Person', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 5, 10));
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2024-01-01', eintritt: '2020-05-18' });
+    urlaube = [];
+    hinweisNachtragen.mockClear(); hinweisEntfernen.mockClear(); anpassen.mockClear();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const oeffne = async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+    return (await screen.findByRole('heading', { name: /Offener Urlaub und Hinweise/ })).closest('section')!;
+  };
+  const hinweis = (teil: Partial<UrlaubHinweis> = {}): UrlaubHinweis => ({
+    id: 'h1', companyId: 'perl', userId: 'u2', urlaubsjahr: 2024, anlass: 'vorlauf', tage: 25, offen: 25,
+    verjaehrtAm: '2026-12-31', erteiltAm: '2026-09-24', rechtzeitig: true, gelesenAm: null, ...teil,
+  });
+
+  it('nennt je Jahrgang Tage, Verjährung und Hinweise', async () => {
+    urlaubHinweise = [hinweis({ gelesenAm: Date.parse('2026-09-25T08:00:00+02:00') })];
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('verjährt mit Ablauf des 31.12.2026');
+    expect(karte).toHaveTextContent('Hinweis am 24.09.2026 von Senklot erteilt, gelesen am 25.09.2026');
+    expect(karte).toHaveTextContent('Aus 2025: 25 Tage');
+    expect(karte).toHaveTextContent('noch kein Hinweis');
+  });
+
+  it('ein Hinweis, der zu spät kam: kein Ablauf, der Urlaub bleibt', async () => {
+    urlaubHinweise = [hinweis({ rechtzeitig: false, erteiltAm: '2026-10-05' })];
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('verjährt nicht, der Hinweis kam zu spät');
+    expect(karte).not.toHaveTextContent('mit Ablauf des 31.12.2026');
+  });
+
+  it('nach der Frist: ohne Hinweis bleiben die Tage, mit Hinweis sind sie weg', async () => {
+    vi.setSystemTime(new Date(2027, 0, 4, 10));
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('nicht verjährt, weil kein rechtzeitiger Hinweis festgehalten ist');
+    cleanup();
+    urlaubHinweise = [hinweis()];
+    const mit = await oeffne();
+    expect(await within(mit).findByText('Aus 2025: 25 Tage')).toBeInTheDocument();
+    expect(within(mit).queryByText(/Aus 2024/)).toBeNull();
+  });
+
+  it('trägt einen Brief nach und sagt, wenn er zu spät kam', async () => {
+    hinweisNachtragen.mockResolvedValueOnce(false);
+    const karte = await oeffne();
+    await userEvent.click(await within(karte).findByRole('button', { name: 'Hinweis eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hinweis eintragen' });
+    fireEvent.change(within(dialog).getByLabelText(/Erhalten am/), { target: { value: '2026-10-02' } });
+    await userEvent.type(within(dialog).getByLabelText('Vermerk'), 'Brief');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(hinweisNachtragen).toHaveBeenCalledWith(
+      { id: expect.any(String), userId: 'u2', urlaubsjahr: 2024, erteiltAm: '2026-10-02', vermerk: 'Brief' }));
+    expect(await screen.findByText(/kam zu spät für die Frist/)).toBeInTheDocument();
+  });
+
+  it('entfernt nur Nachgetragenes, und nur mit Grund', async () => {
+    urlaubHinweise = [hinweis(), hinweis({ id: 'h2', anlass: 'ausserhalb', erteiltAm: '2026-08-03' })];
+    const karte = await oeffne();
+    const knoepfe = await within(karte).findAllByRole('button', { name: /Nachgetragenen Hinweis/ });
+    expect(knoepfe).toHaveLength(1);
+    await userEvent.click(knoepfe[0]);
+    const dialog = await screen.findByRole('dialog', { name: /entfernen\?/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    expect(await within(dialog).findByText(/mindestens drei Zeichen/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText(/Grund/), 'Falsche Person');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(hinweisEntfernen).toHaveBeenCalledWith('h2', 'Falsche Person'));
+  });
+
+  it('beim Arbeitsjahr zählt der Jahrestag; fehlt der Eintritt, steht es da', async () => {
+    firma = { id: 'perl', name: 'Perl', urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }] };
+    expect(await oeffne()).toHaveTextContent('Laufendes Urlaubsjahr: 18.05.2026 bis 17.05.2027');
+    cleanup();
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2024-01-01' });
+    const ohne = await oeffne();
+    expect(ohne).toHaveTextContent('Laufendes Urlaubsjahr: 01.01.2026 bis 31.12.2026');
+    expect(ohne).toHaveTextContent('Der Eintritt fehlt');
+  });
+
+  it('schlägt nach der Umstellung auf einen festen Tag die Anpassung vor, trägt aber nichts von selbst ein', async () => {
+    firma = {
+      id: 'perl', name: 'Perl', urlaubJahresbeginn: '01-01', urlaubsjahrGrundlage: 'betriebsvereinbarung',
+      urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }, { ab: '2026-10-01', art: 'fest', tag: '01-01' }],
+    };
+    await oeffne();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag ansehen' }));
+    // 18.05.–31.12.2026: 228 von 365 Tagen = 15,62 statt 25.
+    expect(screen.getByLabelText(/Tage/)).toHaveValue('-9,38');
+    expect(anpassen).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,8 @@ export interface UserProfileInput {
   yearlyVacationDays?: number;
   workDays?: number[];
   appStartDate?: string | null;
+  /** Für die Lohnverrechnung (Z-13); `null` = keine. */
+  personalnummer?: string | null;
   /** Echter Eintritt in den Betrieb — getrennt vom Saldo-Start (M6). */
   eintritt?: string | null;
   /** Der letzte Arbeitstag (E87); `null` nimmt ihn zurück. */

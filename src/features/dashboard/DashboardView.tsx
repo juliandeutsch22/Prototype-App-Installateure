@@ -30,6 +30,7 @@ import RowMenu from '@/components/RowMenu';
 import { SkeletonList, SkeletonMetrics } from '@/components/States';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 import LaufWarnung from './LaufWarnung';
+import UrlaubHinweise from '@/features/vacations/UrlaubHinweise';
 import WartungHinweis from './WartungHinweis';
 import Handlungsbedarf from './start/Handlungsbedarf';
 import Kennzahlen, { StandBlatt } from './start/Kennzahlen';
@@ -424,6 +425,8 @@ export default function DashboardView() {
           </p>
         </Hinweiszeile>
       )}
+
+      <UrlaubHinweise hinweise={data.urlaubHinweise ?? []} company={company} onGelesen={() => abfrage.refetch()} />
 
       {/*
         ALLES AUF EINMAL, WENN ALLE BLÖCKE DA SIND (Analyse 10.10.2026).

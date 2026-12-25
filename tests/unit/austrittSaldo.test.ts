@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**
@@ -39,13 +40,13 @@ describe('Austritt am 12.06., Urlaub danach stehen geblieben', () => {
   const ausgetreten = person({ austritt: '2026-06-12' });
 
   it('der Gesamtsaldo ist 0 — der Urlaub nach dem Austritt schreibt nichts gut', () => {
-    expect(calcOverallSaldo(ausgetreten, buchungen(), true)).toMatchObject({ saldoH: 0, daysWithoutEntry: 0 });
+    expect(calcOverallSaldo(ausgetreten, buchungen(), true, [])).toMatchObject({ saldoH: 0, daysWithoutEntry: 0 });
   });
 
   it('auch eine Krankmeldung über den Austritt hinaus zählt nur bis zum Austritt', () => {
     const krank = [...buchungen().filter((e) => e.date <= '2026-06-10'), tag('2026-06-11', 'Krank'), tag('2026-06-12', 'Krank'),
       tag('2026-06-15', 'Krank'), tag('2026-06-16', 'Krank')];
-    expect(calcOverallSaldo(ausgetreten, krank, true).saldoH).toBe(0);
+    expect(calcOverallSaldo(ausgetreten, krank, true, []).saldoH).toBe(0);
   });
 
   it('die Monatsauswertung des Austrittsmonats zählt keinen Urlaubstag danach', () => {
@@ -55,7 +56,7 @@ describe('Austritt am 12.06., Urlaub danach stehen geblieben', () => {
   });
 
   it('bleibt gleich: ohne Austritt schreibt derselbe Urlaub gut wie bisher', () => {
-    expect(calcOverallSaldo(person({ active: true }), buchungen(), true).saldoH).toBeLessThan(0);
+    expect(calcOverallSaldo(person({ active: true }), buchungen(), true, []).saldoH).toBeLessThan(0);
     expect(calcMonthStats(person({ active: true }), buchungen(), buchungen(), 2026, 5, true).urlaubDays).toBe(5);
   });
 });

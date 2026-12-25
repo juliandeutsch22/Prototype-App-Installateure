@@ -16,6 +16,7 @@ import type {
   Role,
   Termin,
   Vacation,
+  UrlaubHinweis,
 } from '@/types';
 import { getUserByUid, listPasswortAnfragen, listUsers } from '@/lib/db/users';
 import { notzugangMeldungen, type NotzugangMeldung } from '@/lib/db/support';
@@ -51,6 +52,8 @@ import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
 import { meldungenOffen, ungeleseneZahl } from '@/lib/db/nachrichten';
 import { fristStichtag } from '@/lib/papierkorb';
 import { listAbwesendInRange, listOpenVacations, meineAbwesenheit, type Abwesenheit } from '@/lib/db/vacations';
+import { listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
+import { baldVerjaehrt, type BaldVerjaehrt } from '@/features/vacations/urlaubHinweise';
 import { listOffeneFreistellungen } from '@/lib/db/freistellungen';
 import { zeitkorrekturenLaden, type Zeitkorrektur } from '@/lib/db/zeitkorrekturen';
 import { listTermineImZeitraum } from '@/lib/db/termine';
@@ -170,6 +173,8 @@ export interface StartDaten {
   letzteBuchung?: LetzteBuchung | null;
   saldo?: SaldoResult | null;
   resturlaub?: { rest: number; anspruch: number } | null;
+  /** Die eigenen Hinweise vor der Verjährung (Z-12). */
+  urlaubHinweise?: UrlaubHinweis[];
   /** Eigene Überschreitungen der Grenzen für Jugendliche, laufender und letzter Monat (Runde 3, M2). */
   eigeneGrenzfaelle?: Grenzfall[];
   // Lager
@@ -198,6 +203,8 @@ export interface StartDaten {
   // Team
   team?: TeamLuecke[];
   antraege?: Vacation[];
+  /** Urlaub, der bald verjährt (Z-12) — für alle, die über Urlaub entscheiden. */
+  baldVerjaehrt?: BaldVerjaehrt[];
   /** Offener Sonderurlaub (Plan 10.3) — fürs Büro und die Spitze. */
   freistellungen?: Freistellung[];
   /**
@@ -505,6 +512,11 @@ export async function persoenlich(
       out.resturlaub = urlaub;
     })());
   }
+  if (profil && fuehrtZeitkonto(profil) && istAn(k.company?.modules, 'urlaub')) {
+    teile.push((async () => {
+      out.urlaubHinweise = await still(() => listUrlaubHinweise(user.companyId, user.uid), []);
+    })());
+  }
   if (was.jugendschutz) {
     teile.push((async () => {
       out.eigeneGrenzfaelle = await eigeneGrenzfaelle(k, profil);
@@ -693,6 +705,11 @@ export async function team(
         });
     })() : undefined,
     was.urlaub ? listOpenVacations(user.companyId, 100).then((a) => { out.antraege = a; }) : undefined,
+    // Still: was bald verjährt, steht auch im Urlaub und kommt morgen wieder — daran soll der Block nicht scheitern.
+    was.urlaub ? still(async () => {
+      const [hinweise, alle] = await Promise.all([listUrlaubHinweise(user.companyId), belegschaftVon(k)]);
+      out.baldVerjaehrt = baldVerjaehrt(hinweise, alle.filter((u) => u.active !== false), k.heute);
+    }, undefined) : undefined,
     was.freistellungen ? listOffeneFreistellungen(user.companyId).then((f) => { out.freistellungen = f; }) : undefined,
     /*
       WER SONST NOCH ENTSCHEIDET — für den eigenen Antrag (Vier Augen). Still:

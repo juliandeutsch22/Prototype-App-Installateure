@@ -170,7 +170,7 @@ const MENGE_BLEIBT: Bleibt = {
   'src/features/users/AustrittFolgen.tsx': [1, 'wie viele Tage gebucht sind („3 × Urlaub“), keine Menge mit Einheit'],
   'src/features/users/UrlaubsanspruchKarte.tsx': [1, 'der Rechenweg der Kürzung in der Hilfe, keine Menge'],
   'src/features/users/UserMgmtView.tsx': [2, 'der Rechenweg des anteiligen Urlaubs: „Jahresanspruch × Monate ÷ 12“'],
-  'src/features/vacations/FreistellungenBestaetigen.tsx': [1, 'der Rechenweg der Kürzung: „Jahresanspruch × Kalendertage ÷ Tage“'],
+  'src/features/vacations/FreistellungTeile.tsx': [1, 'der Rechenweg der Kürzung: „Jahresanspruch × Kalendertage ÷ Tage“'],
 };
 
 /** Das Zeichen hinter der Zahl: „32,00 €“, `{betrag} €`. „78,00 €/h“ bleibt — dort ist es Teil der Einheit. */

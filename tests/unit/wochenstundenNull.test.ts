@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, offeneWerktage, tagessollStunden, wochenstundenVon } from '@/lib/time';
+import { calcOverallSaldo, offeneWerktage, tagessollStunden, wochenstundenVon } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { pflegeWocheMin } from '@shared/freistellung';
 import type { AppUser, TimeEntry } from '@/types';
 
@@ -27,7 +28,7 @@ const krank = { id: 'k1', companyId: 'perl', userId: 'g', date: '2026-06-11', st
 
 describe('0 Wochenstunden', () => {
   it('kein Soll: der Saldo ist die gearbeitete Zeit, und kein Tag fehlt', () => {
-    const s = calcOverallSaldo(gering, [einsatz, krank], true);
+    const s = calcOverallSaldo(gering, [einsatz, krank], true, []);
     expect(s.saldoH).toBe(4);
     expect(s.daysWithoutEntry).toBe(0);
     expect(tagessollStunden(gering, '2026-06-10')).toBe(0);
@@ -51,6 +52,6 @@ describe('0 Wochenstunden', () => {
     expect(pflegeWocheMin(null)).toBe(40 * 60);
     const ohneAngabe = { ...gering, weeklyTargetHours: undefined };
     expect(tagessollStunden(ohneAngabe, '2026-06-10')).toBe(8);
-    expect(calcOverallSaldo(ohneAngabe, [einsatz], true).saldoH).toBeLessThan(-100);
+    expect(calcOverallSaldo(ohneAngabe, [einsatz], true, []).saldoH).toBeLessThan(-100);
   });
 });

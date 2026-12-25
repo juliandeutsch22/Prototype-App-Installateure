@@ -1,6 +1,6 @@
 import type { AppUser, ArbeitszeitAbschnitt, Company, TimeEntry } from '@/types';
 import { fuehrtZeitkonto } from './permissions';
-import { budgetArt } from './einstufung';
+import { anpassungGehoertDazu, sollAbschnitte, vorigerAustritt } from './dienst';
 /*
   DIE VORGABE FÜR URLAUBSTAGE KOMMT AUS EINER QUELLE, NICHT AUS ZWEIEN.
 
@@ -13,7 +13,8 @@ import { budgetArt } from './einstufung';
 import { DEFAULT_VACATION_DAYS as DEFAULT_URLAUBSTAGE } from './db/benutzerVorgaben';
 import { ARZTBESUCH_VERMERK, istArztbesuchTag } from '@shared/freistellung';
 import {
-  arbeitJeTag, calcWorkMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared, schultagGutschriftMin,
+  arbeitJeTag, calcWorkMin, gezaehlteWegzeit, zeitkontoMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared,
+  schultagGutschriftMin, tagesgutschriftMin,
 } from '@shared/arbeitszeit';
 import {
   getAustrianHolidayName,
@@ -26,6 +27,7 @@ import {
   urlaubsTage as urlaubsTageShared,
   werktageImZeitraum,
 } from '@shared/feiertage';
+import { anspruchstage, ersterTag, urlaubsjahrVon, type Jahresbeginn } from '@shared/urlaubsjahr';
 
 /**
  * Feiertage und Arbeitstage stehen in `shared/feiertage.ts`.
@@ -76,33 +78,28 @@ export function urlaubsTage(
   return urlaubsTageShared(user.workDays, vonIso, bisIso);
 }
 
-/** Wie ein Betrieb mit nicht verbrauchtem Urlaub zum Jahreswechsel umgeht. */
-export type UebertragArt = 'verjaehrung' | 'stichtag';
-
+/**
+ * Womit der Resturlaub einer Person gerechnet wird. Übertrag und Verjährung
+ * folgen dem Gesetz; einen Verfallstag, der früher etwas abzieht, gibt es
+ * seit Z-11 nicht mehr (§ 12 UrlG) — er ist jetzt ein Tag zum Erinnern
+ * (`erinnerungstag`).
+ */
 export interface UebertragRegel {
-  art: UebertragArt;
   /**
-   * 'MM-DD' — nur bei `stichtag`. An diesem Tag verfällt, was aus früheren
-   * Jahren offen ist.
+   * Wann das Urlaubsjahr BEGINNT und der neue Anspruch entsteht: für alle am
+   * selben Tag ('MM-DD') oder je Person am Jahrestag ihres Eintritts
+   * (`shared/urlaubsjahr.ts`). Ohne Angabe der 1. Jänner.
    */
-  stichtag?: string | null;
+  jahresbeginn?: Jahresbeginn;
   /**
-   * 'MM-DD' — der Tag, an dem das Urlaubsjahr BEGINNT und der neue Anspruch
-   * entsteht. Ohne Angabe der 1. Jänner.
-   *
-   * WARUM DAS HIERHER GEHÖRT UND NICHT NEBEN DIE REGEL. Beginn und Verfall
-   * sind zwei Enden derselben Sache: der Stichtag liegt IM Urlaubsjahr, und
-   * wo dieses Jahr anfängt, entscheidet, in welchem Kalenderjahr der Stichtag
-   * zu suchen ist. Lägen die beiden getrennt, könnte ein Aufrufer den einen
-   * mitgeben und den anderen vergessen — und bekäme eine Rechnung, die sich
-   * selbst widerspricht.
-   *
-   * WAS OHNE DIESES FELD PASSIERTE: der neue Anspruch entstand fest am
-   * 1. Jänner. Für einen Betrieb, der sein Urlaubsjahr anders führt, kam er
-   * damit zu früh und der Übertrag wurde im falschen Moment gemessen — ohne
-   * Warnung, ohne Einstellung, ohne dass es jemandem auffallen konnte.
+   * Die Urlaubsjahre, auf deren Verjährung RECHTZEITIG hingewiesen wurde
+   * (Z-12). Nur sie verjähren: ohne Hinweis bleibt der Urlaub bestehen (EuGH
+   * C-120/21, OGH 8 ObA 23/23z). `uebertragsRegel` setzt die Liste immer —
+   * wer die Hinweise nicht geladen hat, zieht niemandem etwas ab. Ganz ohne
+   * Angabe gilt jeder Hinweis als erteilt; so rechnen die Prüfungen das
+   * blanke Gesetz.
    */
-  jahresbeginn?: string;
+  hinweise?: readonly number[];
 }
 
 /** Die Vorgabe: das Urlaubsjahr ist das Kalenderjahr. */
@@ -117,21 +114,20 @@ export const JAHRESBEGINN_VORGABE = '01-01';
  * ist die Antwort schlicht die Jahreszahl, und deshalb ändert sich für jeden
  * Betrieb, der nichts einstellt, an keiner einzigen Zahl etwas.
  */
-export function urlaubsJahrVon(iso: string, beginn: string = JAHRESBEGINN_VORGABE): number {
-  const jahr = Number(iso.slice(0, 4));
-  return iso.slice(5, 10) >= beginn ? jahr : jahr - 1;
+export function urlaubsJahrVon(iso: string, beginn: Jahresbeginn = JAHRESBEGINN_VORGABE): number {
+  return urlaubsjahrVon(iso, beginn);
 }
 
 /**
- * Der Tag `mmdd` INNERHALB des Urlaubsjahres `jahr`, als volles Datum.
- *
- * Ein Urlaubsjahr, das nicht am 1. Jänner beginnt, liegt über zwei
- * Kalenderjahren. Der Verfallstag 31. März gehört im Urlaubsjahr 2026
- * (ab 1.7.) damit in den März 2027 — wer hier stur `2026-03-31` bildete,
- * liesse den Stichtag VOR dem Beginn des Jahres liegen, und er träfe nie ein.
+ * Beginn und Ende eines Urlaubsjahres — und ob es nach dem Kalender läuft.
+ * Nur dann sagt eine Jahreszahl allein, was gemeint ist.
  */
-function tagImUrlaubsjahr(jahr: number, mmdd: string, beginn: string): string {
-  return `${mmdd >= beginn ? jahr : jahr + 1}-${mmdd}`;
+export function urlaubsjahrZeitraum(jahr: number, beginn: Jahresbeginn = JAHRESBEGINN_VORGABE): { von: string; bis: string; kalenderjahr: boolean } {
+  const von = ersterTag(jahr, beginn);
+  const d = new Date(`${ersterTag(jahr + 1, beginn)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  const bis = d.toISOString().slice(0, 10);
+  return { von, bis, kalenderjahr: von === `${jahr}-01-01` && bis === `${jahr}-12-31` };
 }
 
 /**
@@ -143,28 +139,34 @@ function tagImUrlaubsjahr(jahr: number, mmdd: string, beginn: string): string {
  */
 export const VERJAEHRUNG_JAHRE = 2;
 
-/** Die Vorgabe: was kein Betrieb eingestellt hat, richtet sich nach dem Gesetz. */
-export const UEBERTRAG_VORGABE: UebertragRegel = { art: 'verjaehrung' };
+/** Die Vorgabe: Kalenderjahr und Verjährung nach dem Gesetz. */
+export const UEBERTRAG_VORGABE: UebertragRegel = {};
+
+export type Urlaubseinstellung = Pick<Company, 'urlaubUebertrag' | 'urlaubStichtag' | 'urlaubJahresbeginn' | 'urlaubsjahrVerlauf'>;
 
 /**
- * Die Übertragsregel aus den Stammdaten des Betriebs.
+ * Wann das Urlaubsjahr DIESER PERSON beginnt.
  *
  * AN EINER STELLE, damit nicht jede Ansicht ihre eigene Lesart von „nicht
- * eingestellt" erfindet. Ein `stichtag` ohne Datum fiele sonst je nach
- * Aufrufer auf „verfällt nie" oder auf einen Absturz zurück; hier fällt er
- * auf das Gesetz zurück, und das ist die einzige Antwort, die niemandem
- * etwas wegnimmt. Die Datenbank lässt diesen Zustand gar nicht erst zu
- * (siehe `companies_urlaub_stichtag_check`) — aber eine Rechnung, die sich
- * darauf VERLÄSST, ist eine Rechnung mit einer Annahme.
+ * eingestellt“ erfindet. Ohne Verlauf gilt der feste Tag des Betriebs, ebenso
+ * ohne Eintritt: ein Jahrestag, den niemand kennt, lässt sich nicht rechnen.
  */
+export function urlaubsjahrBeginn(
+  betrieb: Urlaubseinstellung | null | undefined,
+  person: { eintritt?: string | null } | null | undefined,
+): Jahresbeginn {
+  const tag = betrieb?.urlaubJahresbeginn || JAHRESBEGINN_VORGABE;
+  const verlauf = betrieb?.urlaubsjahrVerlauf ?? [];
+  if (verlauf.length === 0 || !person?.eintritt) return tag;
+  return { eintritt: person.eintritt, tag, verlauf };
+}
+
+/** Die Regel für den Resturlaub einer Person. Verjährt ist damit noch nichts — dazu braucht es ihre Hinweise (`mitHinweisen`). */
 export function uebertragsRegel(
-  betrieb: Pick<Company, 'urlaubUebertrag' | 'urlaubStichtag' | 'urlaubJahresbeginn'> | null | undefined,
+  betrieb: Urlaubseinstellung | null | undefined,
+  person: { eintritt?: string | null } | null | undefined,
 ): UebertragRegel {
-  const jahresbeginn = betrieb?.urlaubJahresbeginn || JAHRESBEGINN_VORGABE;
-  if (betrieb?.urlaubUebertrag === 'stichtag' && betrieb.urlaubStichtag) {
-    return { art: 'stichtag', stichtag: betrieb.urlaubStichtag, jahresbeginn };
-  }
-  return { ...UEBERTRAG_VORGABE, jahresbeginn };
+  return { jahresbeginn: urlaubsjahrBeginn(betrieb, person), hinweise: [] };
 }
 
 /** Was für ein Jahr zur Verfügung steht, was weg ist, was bleibt. */
@@ -186,7 +188,7 @@ export interface UrlaubsStand {
   /** Wie viele der verfügbaren Tage aus früheren Jahren stammen. */
   uebertrag: number;
   /**
-   * Was in diesem Jahr verfallen ist.
+   * Was mit Beginn dieses Jahres verjährt ist.
    *
    * Steht hier, damit es jemand SAGEN kann. Tage, die lautlos verschwinden,
    * sind die Sorte Befund, die erst auffällt, wenn sich jemand beschwert —
@@ -194,22 +196,21 @@ export interface UrlaubsStand {
    */
   verfallen: number;
   /**
-   * Bis wann der Übertrag noch genommen werden kann ('YYYY-MM-DD') — nur bei
-   * einem vereinbarten Verfallstag, der am Bezugstag noch nicht vorbei ist.
-   */
-  uebertragBis: string | null;
-  /**
    * Die Anpassungen dieses Urlaubsjahres zusammen (negativ = weniger). Sie
    * stecken schon im Anspruch; die Zahl steht hier, damit die Ansicht
    * „davon angepasst" sagen kann.
    */
   angepasst: number;
+  /** Der Rest, aufgeteilt nach dem Urlaubsjahr, in dem er entstanden ist — ältestes zuerst. */
+  jahrgaenge: ReadonlyArray<{ jahr: number; offen: number }>;
 }
 
 /** Eine Anpassung des Anspruchs, so weit die Rechnung sie braucht. */
 export interface AnspruchsAnpassung {
   urlaubsjahr: number;
   tage: number;
+  /** Wann eingetragen — nur nach einem Wiedereintritt gebraucht (`anpassungGehoertDazu`). */
+  createdAt?: number;
 }
 
 /** Ein Urlaub, wie ihn beide Aufrufer liefern können: Beginn und Dauer. */
@@ -219,110 +220,10 @@ export interface UrlaubsPosten {
   tage: number;
 }
 
-/**
- * EIN ANTRAG, VERTEILT AUF DIE URLAUBSJAHRE, IN DIE SEINE TAGE FALLEN
- * (Testbericht 30.09.2026, H3).
- *
- * Ein Betriebsurlaub vom 24.12. bis 10.01. hat seine Tage in zwei Jahren.
- * Als ein Posten mit dem Beginn als Datum zählte er ganz zum alten Jahr: die
- * Urlaubsseite zog alle 8 Tage 2026 ab, Lohn-CSV und Mitarbeiterübersicht —
- * die je gebuchtem Tag zählen — richtig nur 4. Zwei Zahlen für dieselbe
- * Frage, und bei einem Eintritt im November ein negativer Rest.
- *
- * DIE FESTGEHALTENE TAGESZAHL BLEIBT DIE SUMME. Sie ist beim Genehmigen
- * gerechnet und soll sich nicht ändern, wenn später die Arbeitstage der
- * Person anders gesetzt werden (siehe `Vacation.tage`). Verteilt wird
- * deshalb so: jedes spätere Jahr bekommt die Tage, die heute in ihm liegen;
- * das Jahr des Beginns bekommt den Rest. Liegt ein Antrag in einem Jahr,
- * kommt genau ein Posten heraus, wie bisher.
- *
- * GEZÄHLT WERDEN DIE GEBUCHTEN TAGE (Prüfung 24.12.2026). Nach dem Kalender
- * verteilt, zählten im Jänner krank gewordene Tage weiter zum neuen Jahr und
- * die im Dezember tatsächlich verbrauchten zu keinem.
- */
-export function antragNachUrlaubsjahr(
-  antrag: UrlaubsAntrag,
-  /*
-    Die Arbeitstage — als feste Liste wie bisher, oder als Person: dann zählt
-    jeder Tag mit den Arbeitstagen, die an ihm gelten (Durchsicht 15.11.2026,
-    Z3b). Wer über den Jahreswechsel Urlaub hat und ab Jänner vier statt fünf
-    Tage arbeitet, bekäme sonst dem neuen Jahr Tage zugeteilt, die dort keine
-    Arbeitstage sind.
-  */
-  workDays: number[] | undefined | (Pick<AppUser, 'workDays'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>),
-  halbeTage: boolean,
-  beginn: string = JAHRESBEGINN_VORGABE,
-  /** Der vereinbarte Verfallstag ('MM-DD'), wenn der Betrieb einen hat: dort wird ebenso geteilt. */
-  stichtag: string | null = null,
-): UrlaubsPosten[] {
-  const tage = Number(antrag.tage) || 0;
-  const bis = antrag.bis || antrag.von;
-  const ersterAbschnitt = urlaubsAbschnitt(antrag.von, beginn, stichtag);
-  if (urlaubsAbschnitt(bis, beginn, stichtag) === ersterAbschnitt) return [{ von: antrag.von, tage }];
-
-  const spaeter = new Map<string, { von: string; tage: number }>();
-  const zuteilen = (von: string, anteil: number) => {
-    const abschnitt = urlaubsAbschnitt(von, beginn, stichtag);
-    if (abschnitt === ersterAbschnitt) return;
-    const bisher = spaeter.get(abschnitt);
-    if (bisher) bisher.tage += anteil;
-    else spaeter.set(abschnitt, { von, tage: anteil });
-  };
-  if (antrag.gebucht?.length) {
-    for (const p of antrag.gebucht) zuteilen(p.von, p.tage);
-  } else {
-    // In Krankenstand umgewandelte Tage stehen nicht mehr in `tage` — sie dürfen auch kein Jahr belasten.
-    const krank = new Set((antrag.krankTage ?? []).map((k) => k.tag));
-    const tageImAntrag = Array.isArray(workDays) || workDays === undefined
-      ? urlaubsTageShared(workDays, antrag.von, bis)
-      : urlaubsTage(workDays, antrag.von, bis);
-    for (const t of tageImAntrag) if (!krank.has(t)) zuteilen(t, tagesAnteil(t, halbeTage));
-  }
-  const teile = [...spaeter.values()];
-  const spaeterSumme = teile.reduce((s, p) => s + p.tage, 0);
-  /*
-    Mehr Tage in den späteren Jahren als der Antrag insgesamt hat, gibt es
-    nur, wenn die Arbeitstage seither mehr geworden sind. Dann wird im
-    Verhältnis gekürzt — die Summe bleibt die genehmigte.
-  */
-  const faktor = spaeterSumme > tage && spaeterSumme > 0 ? tage / spaeterSumme : 1;
-  const gekuerzt = teile.map((p) => ({ von: p.von, tage: Math.round(p.tage * faktor * 100) / 100 }));
-  const rest = Math.round((tage - gekuerzt.reduce((s, p) => s + p.tage, 0)) * 100) / 100;
-  return [{ von: antrag.von, tage: rest }, ...gekuerzt].filter((p) => p.tage > 0);
-}
-
-/** Ein Antrag, so weit seine Verteilung ihn braucht. */
-export interface UrlaubsAntrag {
-  von: string;
-  bis?: string | null;
-  tage: number;
-  /** Wegen Krankheit umgewandelte Tage (§ 5 UrlG) — in `tage` nicht mehr enthalten. */
-  krankTage?: ReadonlyArray<{ tag: string }> | null;
-  /**
-   * Was tatsächlich gebucht ist, je Abschnitt (`urlaub_teile` in der
-   * Datenbank). Nur dort steht, welche Tage beim Genehmigen übersprungen
-   * wurden, weil an ihnen schon etwas gebucht war.
-   */
-  gebucht?: readonly UrlaubsPosten[] | null;
-}
-
-/**
- * In welchen Abschnitt ein Tag fällt: das Urlaubsjahr, bei einem Verfallstag
- * dazu davor oder danach. Was nach dem Verfallstag liegt, kann keinen alten
- * Urlaub mehr verbrauchen — ein Antrag darüber hinweg zählt deshalb wie die
- * gebuchten Tage auf beiden Seiten, sonst sagten Urlaubsseite und Lohn-CSV
- * verschiedene Zahlen.
- */
-function urlaubsAbschnitt(iso: string, beginn: string, stichtag: string | null): string {
-  const jahr = urlaubsJahrVon(iso, beginn);
-  return `${jahr}${stichtag && iso > tagImUrlaubsjahr(jahr, stichtag, beginn) ? ' danach' : ''}`;
-}
-
-/** Liegt dieser Antrag in mehr als einem Abschnitt? Nur dann kommt es auf die Verteilung an. */
-export function reichtUeberAbschnitt(antrag: { von: string; bis?: string | null }, regel: UebertragRegel): boolean {
+/** Liegt dieser Antrag in mehr als einem Urlaubsjahr? Nur dann kommt es auf die Verteilung an. */
+export function reichtUeberJahr(antrag: { von: string; bis?: string | null }, regel: UebertragRegel): boolean {
   const beginn = regel.jahresbeginn ?? JAHRESBEGINN_VORGABE;
-  const stichtag = regel.stichtag ?? null;
-  return urlaubsAbschnitt(antrag.von, beginn, stichtag) !== urlaubsAbschnitt(antrag.bis || antrag.von, beginn, stichtag);
+  return urlaubsJahrVon(antrag.von, beginn) !== urlaubsJahrVon(antrag.bis || antrag.von, beginn);
 }
 
 /** Ein Urlaubsjahrgang: was in einem Jahr entstanden und davon noch offen ist. */
@@ -391,19 +292,26 @@ interface Jahrgang {
  * @param posten Der GANZE Verlauf seit dem Startdatum, nicht nur das Jahr.
  * @param anpassungen Die geltenden Anpassungen der Person, alle Jahre.
  * @param bezugstag Der Tag, für den die Auskunft gilt: heute, beim Antrag
- *   frühestens sein Beginn, in Übersicht und Lohn-CSV das Monatsende. Ein
- *   Verfallstag wirkt erst, wenn er davor liegt — am 1. Jänner ist der
- *   Übertrag noch da. Ohne Angabe gilt das Jahr als vorbei: so hängt keine
+ *   frühestens sein Beginn, in Übersicht und Lohn-CSV das Monatsende. Darauf
+ *   kommt es nur im Umstellungsjahr an: sein zweiter Anspruch zählt erst ab
+ *   seinem Tag. Ohne Angabe gilt das Jahr als vorbei: so hängt keine
  *   Rechnung unbemerkt am Tagesdatum. Jede Ansicht gibt ihn mit.
  */
 export function urlaubsStand(
-  user: Pick<AppUser, 'yearlyVacationDays' | 'initialVacationDays' | 'appStartDate'> & Partial<Pick<AppUser, 'urlaubsanspruchVerlauf'>>,
+  user: Pick<AppUser, 'yearlyVacationDays' | 'initialVacationDays' | 'appStartDate'> & Partial<Pick<AppUser, 'urlaubsanspruchVerlauf' | 'fruehereDienste' | 'wiedereintritt'>>,
   jahr: number,
   posten: readonly UrlaubsPosten[],
   regel: UebertragRegel = UEBERTRAG_VORGABE,
   anpassungen: readonly AnspruchsAnpassung[] = [],
   bezugstag?: string,
 ): UrlaubsStand {
+  /*
+    NACH EINEM WIEDEREINTRITT (Z-5) zählt nur, was zu diesem Dienstverhältnis
+    gehört: der Urlaub des früheren ist mit ihm abgerechnet.
+  */
+  const davor = vorigerAustritt(user);
+  if (davor) posten = posten.filter((p) => p.von > davor);
+  if (davor || user.wiedereintritt) anpassungen = anpassungen.filter((a) => anpassungGehoertDazu(user, a));
   /*
     DER ANSPRUCH JE JAHR (Z3): jeder Jahrgang mit dem Anspruch SEINES
     Urlaubsjahres. Vorher bekam jeder Jahrgang den heutigen Wert — aus 25 → 30
@@ -416,6 +324,16 @@ export function urlaubsStand(
   const angepasstIn = (j: number) =>
     Math.round(anpassungen.reduce((s, a) => (a.urlaubsjahr === j ? s + Number(a.tage) : s), 0) * 100) / 100;
   const angepasst = angepasstIn(jahr);
+  /*
+    IM UMSTELLUNGSJAHR ENTSTEHEN ZWEI ANSPRÜCHE (`shared/urlaubsjahr.ts`).
+    Wer nach dem ersten einsteigt, bekommt nur, was danach noch kommt: der
+    erste steckt im mitgebrachten Bestand oder im Jahresanspruch.
+  */
+  const weitere = (j: number) => {
+    const nach = j === startjahr && start !== null ? start : ersterTag(j, beginn);
+    return anspruchstage(j, beginn)
+      .filter((t) => t > nach && (j < jahr || bezugstag === undefined || t <= bezugstag)).length;
+  };
 
   /*
     „NICHT ANGEGEBEN" UND „NULL TAGE" SIND ZWEI VERSCHIEDENE AUSSAGEN — und
@@ -441,10 +359,11 @@ export function urlaubsStand(
   */
   if (start === null || startjahr > jahr) {
     const genommen = summe(posten.filter((p) => imJahr(p, jahr, beginn)));
-    const anspruch = jahresanspruch(jahr) + angepasst;
+    const anspruch = jahresanspruch(jahr) * (1 + weitere(jahr)) + angepasst;
     return {
       anspruch, genommen, rest: anspruch - genommen,
-      ausAnfangsbestand: false, uebertrag: 0, verfallen: 0, uebertragBis: null, angepasst,
+      ausAnfangsbestand: false, uebertrag: 0, verfallen: 0, angepasst,
+      jahrgaenge: [{ jahr, offen: anspruch - genommen }],
     };
   }
 
@@ -452,7 +371,6 @@ export function urlaubsStand(
   let verfallenImJahr = 0;
   let uebertragInsJahr = 0;
   let genommenImJahr = 0;
-  let uebertragBis: string | null = null;
 
   for (let j = startjahr; j <= jahr; j += 1) {
     /*
@@ -462,12 +380,9 @@ export function urlaubsStand(
       müsste die Grenze ihn ausdrücklich ausnehmen — eine Bedingung mehr für
       dasselbe Ergebnis.
     */
-    let verfallenHier = 0;
-    if (regel.art === 'verjaehrung') {
-      const nach = verfallenLassen(jahrgaenge, j - VERJAEHRUNG_JAHRE);
-      verfallenHier += nach.verfallen;
-      jahrgaenge = nach.bleiben;
-    }
+    const nach = verfallenLassen(jahrgaenge, j - VERJAEHRUNG_JAHRE, regel.hinweise);
+    jahrgaenge = nach.bleiben;
+    if (j === jahr) verfallenImJahr = nach.verfallen;
 
     /*
       Die Anpassung gehört zum Jahrgang, auch im Startjahr mit Anfangsbestand:
@@ -475,9 +390,9 @@ export function urlaubsStand(
       Bestand.
     */
     if (j === startjahr) {
-      jahrgaenge.push({ jahr: j, offen: (bestandAngegeben ? Number(bestand) : jahresanspruch(j)) + angepasstIn(j) });
+      jahrgaenge.push({ jahr: j, offen: (bestandAngegeben ? Number(bestand) : jahresanspruch(j)) + jahresanspruch(j) * weitere(j) + angepasstIn(j) });
     } else {
-      jahrgaenge.push({ jahr: j, offen: jahresanspruch(j) + angepasstIn(j) });
+      jahrgaenge.push({ jahr: j, offen: jahresanspruch(j) * (1 + weitere(j)) + angepasstIn(j) });
     }
 
     if (j === jahr) uebertragInsJahr = summeOffen(jahrgaenge.filter((g) => g.jahr < j));
@@ -499,42 +414,10 @@ export function urlaubsStand(
       .slice()
       .sort((a, b) => (a.von < b.von ? -1 : a.von > b.von ? 1 : 0));
 
-    /*
-      DER STICHTAG LIEGT MITTEN IM JAHR, nicht an seinem Rand. Was bis dahin
-      verbraucht wird, zehrt noch vom alten Jahrgang; was danach kommt, nicht
-      mehr. Die Reihenfolge ist deshalb Teil der Rechnung und kein Detail.
-    */
-    const stichtag = regel.art === 'stichtag' && regel.stichtag
-      ? tagImUrlaubsjahr(j, regel.stichtag, beginn)
-      : null;
-    /*
-      STEHT DER VERFALLSTAG NOCH BEVOR, verfällt nichts (Prüfung 24.12.2026):
-      bis dahin zeigte die Seite schon am 1. Jänner „5 Tage sind heuer
-      verfallen“, obwohl sie bis 31. März zu nehmen waren. Ein schon
-      genehmigter Urlaub danach geht trotzdem nur vom neuen Jahrgang ab — den
-      alten gibt es an jenem Tag nicht mehr.
-    */
-    const trifftZu = stichtag !== null && j !== startjahr;
-    const steht = trifftZu && (bezugstag === undefined || bezugstag > stichtag);
-    if (j === jahr && trifftZu && !steht) uebertragBis = stichtag;
-    let vorbei = false;
-    const amStichtag = () => {
-      vorbei = true;
-      if (!steht) return;
-      const nach = verfallenLassen(jahrgaenge, j);
-      verfallenHier += nach.verfallen;
-      jahrgaenge = nach.bleiben;
-    };
-
     for (const p of desJahres) {
-      if (trifftZu && !vorbei && p.von > stichtag) amStichtag();
-      abbuchen(vorbei ? jahrgaenge.filter((g) => g.jahr >= j) : jahrgaenge, p.tage, j);
+      abbuchen(jahrgaenge, p.tage, j);
       if (j === jahr) genommenImJahr += p.tage;
     }
-
-    if (trifftZu && !vorbei) amStichtag();
-
-    if (j === jahr) verfallenImJahr = verfallenHier;
   }
 
   const rest = summeOffen(jahrgaenge);
@@ -545,18 +428,19 @@ export function urlaubsStand(
     ausAnfangsbestand,
     uebertrag: uebertragInsJahr,
     verfallen: verfallenImJahr,
-    uebertragBis,
     angepasst,
+    jahrgaenge,
   };
 }
 
-const imJahr = (p: UrlaubsPosten, jahr: number, beginn: string) =>
+const imJahr = (p: UrlaubsPosten, jahr: number, beginn: Jahresbeginn) =>
   urlaubsJahrVon(p.von, beginn) === jahr;
 const summe = (p: readonly UrlaubsPosten[]) => p.reduce((s, x) => s + x.tage, 0);
 const summeOffen = (g: readonly Jahrgang[]) => g.reduce((s, x) => s + x.offen, 0);
 
 /**
- * Die Jahrgänge vor `grenze` fallen weg.
+ * Die Jahrgänge vor `grenze` fallen weg — sofern auf ihre Verjährung
+ * rechtzeitig hingewiesen wurde.
  *
  * Verloren geht nur, was noch OFFEN war. Eine Schuld — mehr genommen als da
  * war — geht vom nächsten Jahrgang ab: mit ihrem Jahrgang gestrichen, waren
@@ -564,14 +448,14 @@ const summeOffen = (g: readonly Jahrgang[]) => g.reduce((s, x) => s + x.offen, 0
  * 24.12.2026). Einen nächsten gibt es immer: weg fällt nur, was älter ist als
  * ein Jahrgang, der schon in der Liste steht.
  */
-function verfallenLassen(jahrgaenge: readonly Jahrgang[], grenze: number): { bleiben: Jahrgang[]; verfallen: number } {
+function verfallenLassen(jahrgaenge: readonly Jahrgang[], grenze: number, hinweise?: readonly number[]): { bleiben: Jahrgang[]; verfallen: number } {
   const bleiben: Jahrgang[] = [];
   let verfallen = 0;
   let schuld = 0;
   for (const g of jahrgaenge) {
     const offen = g.offen + schuld;
     schuld = 0;
-    if (g.jahr >= grenze) bleiben.push({ jahr: g.jahr, offen });
+    if (g.jahr >= grenze || (hinweise && !hinweise.includes(g.jahr))) bleiben.push({ jahr: g.jahr, offen });
     else if (offen < 0) schuld = offen;
     else verfallen += offen;
   }
@@ -641,7 +525,7 @@ export function getISOWeek(date: Date): { week: number; year: number } {
  * Hier nur durchgereicht, damit die Aufrufer wie bisher aus `lib/time`
  * importieren.
  */
-export { calcWorkMin };
+export { calcWorkMin, gezaehlteWegzeit, zeitkontoMin };
 
 /**
  * „1 Tag" oder „5 Tage" — die Zahl mit der richtigen Form dahinter.
@@ -793,7 +677,7 @@ export function wochenstundenVon(wert: number | null | undefined): number {
 
 /** Was die Arbeitszeit eines Tages ausmacht — die drei Felder der Person. */
 export type Arbeitszeit = Pick<AppUser, 'weeklyTargetHours' | 'workDays' | 'tagessoll'>;
-type MitVerlauf = Arbeitszeit & Pick<AppUser, 'arbeitszeitVerlauf'>;
+export type MitVerlauf = Arbeitszeit & Pick<AppUser, 'arbeitszeitVerlauf'>;
 
 /**
  * Hat die Arbeitszeit der Person einen Verlauf (Z3)? Ohne ihn gelten die
@@ -886,7 +770,7 @@ export function tagessollStunden(
  * eigenem die Summe je Tag. Getrennt, damit sich für alle, die nichts
  * einstellen, nicht einmal die Rundung einer Kommastelle ändert.
  */
-function sollMinuten(
+export function sollMinuten(
   user: Pick<AppUser, 'weeklyTargetHours' | 'workDays' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf'>>,
   tage: readonly string[],
   halbeTage: boolean,
@@ -916,17 +800,17 @@ function ganztagGutschreiben(e: Pick<TimeEntry, 'status' | 'date' | 'startTime' 
 
 /**
  * Was ein ganztägiger Eintrag gutschreibt, in Minuten — das Tagessoll, am
- * Berufsschultag mit Arbeit danach weniger (`schultagGutschriftMin`, Runde 6,
- * M1). `arbeit` sind die gearbeiteten Minuten je Tag derselben Person.
+ * Berufsschultag mit Arbeit danach und am ersten Krankheitstag mit Arbeit
+ * davor weniger (`tagesgutschriftMin`; Runde 6, M1 und Z-8). `arbeit` sind die gearbeiteten Minuten je Tag derselben Person.
  */
-function ganztagMinuten(
+export function ganztagMinuten(
   user: Pick<AppUser, 'weeklyTargetHours' | 'workDays' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf'>>,
-  e: Pick<TimeEntry, 'status' | 'date' | 'unterrichtMin'>,
+  e: Pick<TimeEntry, 'status' | 'date' | 'unterrichtMin' | 'krankmeldungId'>,
   halbeTage: boolean,
   arbeit: Map<string, number>,
 ): number {
   const soll = tagesAnteil(e.date, halbeTage) * tagessollStunden(user, e.date) * 60;
-  return e.status === 'Berufsschule' ? schultagGutschriftMin(soll, e.unterrichtMin, arbeit.get(e.date) ?? 0) : soll;
+  return tagesgutschriftMin(soll, e, arbeit.get(e.date) ?? 0);
 }
 
 /**
@@ -949,16 +833,24 @@ function freigestelltGutschreiben(e: Pick<TimeEntry, 'status' | 'date' | 'startT
   return e.date < heuteIso ? freigestelltMin(e) : 0;
 }
 
+/** Was der Saldo von einer Buchung am Zeitkonto braucht (`ZeitkontoBuchung`). */
+export type KontoBuchung = { tag: string; minuten: number };
+
 /**
  * Gesamtsaldo Überstunden (docs §4.2).
  * Soll: jeder Kalendertag von appStartDate bis GESTERN, der Arbeitstag und
  * kein Feiertag ist -> dailyH. Ist: Anwesend = gearbeitet, Krank/Urlaub =
- * voller Solltag. saldoH = initial + (Ist − Soll)/60.
+ * voller Solltag. saldoH = initial + (Ist − Soll + Buchungen)/60.
  */
 export function calcOverallSaldo(
   user: AppUser,
   entries: TimeEntry[],
   halbeTage: boolean,
+  /**
+   * Auszahlungen und Berichtigungen (Z-3). Pflicht und ohne Vorgabe: wer sie
+   * vergisst, zeigte sonst still den Stand vor der Auszahlung.
+   */
+  buchungen: readonly KontoBuchung[],
 ): SaldoResult {
   if (!fuehrtZeitkonto(user)) {
     return { saldoH: 0, hasConfig: false, daysWithoutEntry: 0 };
@@ -993,7 +885,8 @@ export function calcOverallSaldo(
    * eigenständig stand, konnte eine der anderen beiden davon abweichen.
    * Genau das war passiert.
    */
-  const pflicht = pflichtTage(user, new Date(`${user.appStartDate}T00:00:00`), new Date());
+  // Nur das laufende Dienstverhältnis: ein früheres ist mit seinem Austritt abgerechnet (Z-5).
+  const pflicht = pflichtTage({ ...user, fruehereDienste: [] }, new Date(`${user.appStartDate}T00:00:00`), new Date());
   /*
     GUTSCHRIFT NUR AN EINEM TAG MIT SOLL (Durchsicht 15.11.2026, Z12). Krank,
     Urlaub, Schule und Freistellung ersetzen das Soll eines Arbeitstags; an
@@ -1007,7 +900,7 @@ export function calcOverallSaldo(
   for (const e of entries) {
     if (e.date < user.appStartDate || e.date > ende) continue;
     bookedDates.add(e.date);
-    if (e.status === 'Anwesend') istMin += calcWorkMin(e);
+    if (e.status === 'Anwesend') istMin += zeitkontoMin(e);
     else if (!sollTage.has(e.date)) continue;
     else if (ganztagGutschreiben(e, heuteIso)) istMin += ganztagMinuten(user, e, halbeTage, arbeit);
     else istMin += freigestelltGutschreiben(e, heuteIso);
@@ -1016,7 +909,8 @@ export function calcOverallSaldo(
   const sollMin = sollMinuten(user, pflicht, halbeTage);
   const daysWithoutEntry = pflicht.filter((d) => !bookedDates.has(d)).length;
 
-  const saldoH = Math.round((initial + (istMin - sollMin) / 60) * 100) / 100;
+  const gebucht = buchungen.reduce((n, b) => (b.tag >= user.appStartDate! ? n + b.minuten : n), 0);
+  const saldoH = Math.round((initial + (istMin - sollMin + gebucht) / 60) * 100) / 100;
   return { saldoH, hasConfig: true, daysWithoutEntry };
 }
 
@@ -1028,7 +922,8 @@ export function calcOverallSaldo(
  * der Arbeitszeit). Diese Fassung bleibt als zweite, unabhängige Rechnung für
  * die Prüfungen der Bilanzsicht `monthly_stats` (die die alte App weiter
  * liest) — sie kennt den Verlauf der Arbeitszeit NICHT und gilt nur für
- * Personen ohne Änderung.
+ * Personen ohne Änderung. Auch „Krank ab Mittag“ (Z-8) kennt die Sicht nicht:
+ * sie zählt Krankheitstage nur.
  *
  * Das Ergebnis muss auf die Minute mit `calcOverallSaldo` übereinstimmen —
  * es ist dieselbe Zahl, nur aus verdichteten Daten. Genau das prüft
@@ -1137,7 +1032,7 @@ export function saldoAusBilanzen(
     // Nichts aus der Zukunft — siehe `calcOverallSaldo`.
     if (e.date < user.appStartDate || e.date > heuteIso) continue;
     gebucht.add(e.date);
-    if (e.status === 'Anwesend') istMin += calcWorkMin(e);
+    if (e.status === 'Anwesend') istMin += zeitkontoMin(e);
     else if (ganztagGutschreiben(e, heuteIso)) istMin += ganztagMinuten(user, e, halbeTage, arbeit);
     else istMin += freigestelltGutschreiben(e, heuteIso);
   }
@@ -1150,367 +1045,6 @@ export function saldoAusBilanzen(
   return { saldoH, hasConfig: true, daysWithoutEntry };
 }
 
-export interface MonthStats {
-  /**
-   * Ist für diesen Mitarbeiter überhaupt ein Eintritt hinterlegt?
-   *
-   * Ohne Eintrittsdatum ist kein Soll berechenbar — die Zahlen sind dann
-   * nicht „null Stunden Rückstand", sondern GAR KEINE AUSSAGE. Ohne diesen
-   * Unterschied zeigte die Ansicht ein sauberes 00:00 und sah damit aus wie
-   * ein gepflegter Datensatz.
-   */
-  hasConfig: boolean;
-  /**
-   * Läuft dieser Monat noch?
-   *
-   * Dann ist das Soll ein Zwischenstand, der jeden Tag wächst — und keine
-   * Monatsbilanz. Die Ansicht muss das sagen, sonst wird eine Zahl vom 10.
-   * für ein Monatsergebnis gehalten.
-   */
-  istLaufend: boolean;
-  weeklyTarget: number;
-  yearlyVacation: number;
-  dailyTargetH: number;
-  workdaysInMonth: number;
-  holidaysInMonth: number;
-  /** Solltage — am 24./31.12. halbe, die Zahl kann also auf ,5 enden. */
-  requiredDays: number;
-  istMin: number;
-  sollMin: number;
-  saldoMin: number;
-  krankDays: number;
-  urlaubDays: number;
-  /**
-   * Stunden Zeitausgleich im Monat, in Minuten — ganztags zum Tagessoll,
-   * stundenweise wie eingetragen. Nur eine AUSKUNFT: im Saldo stecken sie
-   * schon, weil ein ZA-Tag Soll ohne Ist ist.
-   */
-  zaMin: number;
-  /**
-   * Berufsschule im Monat (4.1): Tage, und Stunden zum Tagessoll — für die
-   * Lohn-CSV. Im Saldo stecken sie schon: ein Berufsschultag erfüllt das Soll.
-   */
-  berufsschuleDays: number;
-  berufsschuleMin: number;
-  /** Sonderurlaub (Dienstverhinderung) ganztags im Monat, in Tagen (Plan 10.3). */
-  sonderurlaubDays: number;
-  /** Pflegefreistellung ganztags, in Tagen. */
-  pflegeDays: number;
-  /** Unbezahlter Urlaub, in Tagen — zieht die Lohnverrechnung ab, nicht das Zeitkonto. */
-  unbezahltDays: number;
-  /** Stundenweiser Sonderurlaub und stundenweise Pflegefreistellung, in Minuten. */
-  freigestelltMin: number;
-  /**
-   * Davon angerechnete Arztbesuche, in Minuten (E35). Steckt schon in
-   * `freigestelltMin`; eigens ausgewiesen, weil die Lohnverrechnung die
-   * Entgeltfortzahlung nach § 1154b Abs 5 ABGB / § 8 Abs 3 AngG getrennt vom
-   * übrigen Sonderurlaub sehen will.
-   */
-  arztbesuchMin: number;
-  yearlyUrlaubDays: number;
-  /** Tage, die in diesem Jahr zur Verfügung stehen — siehe `urlaubsStand`. */
-  urlaubsAnspruch: number;
-  /** Stammt der Anspruch aus dem mitgebrachten Bestand? Für die Beschriftung. */
-  urlaubAusAnfangsbestand: boolean;
-  /** Rest am Monatsende (Z5): was am letzten Tag des Monats noch offen ist. */
-  urlaubRest: number;
-  /**
-   * Davon schon verplant (Z5): Urlaubstage nach dem Monat im selben
-   * Urlaubsjahr, die schon genehmigt bzw. gebucht sind.
-   */
-  urlaubVerplant: number;
-  /** Anpassungen des Anspruchs in diesem Urlaubsjahr — steckt schon im Rest. */
-  urlaubAngepasst: number;
-}
-
-/**
- * Monatsauswertung eines Mitarbeiters (Legacy:3061-3111).
- *
- * Das Tagessoll ist `weeklyTarget / workDays.length` — dieselbe Regel wie im
- * Gesamtsaldo (calcOverallSaldo). Der Prototyp teilte hier fest durch 5; bei
- * Teilzeit wichen Mitarbeiter- und Buchhaltungssicht dadurch voneinander ab.
- *
- * Weiterhin legacy-treu: Krank und Urlaub REDUZIEREN hier das Soll, statt zum
- * Ist zu zählen. Das ist die Darstellung, die die Lohnverrechnung erwartet —
- * der Gesamtsaldo schreibt sie stattdessen als vollen Solltag gut. Beide Wege
- * kommen auf dasselbe Ergebnis, zeigen es nur unterschiedlich auf.
- *
- * @param monthEntries Einträge des Nutzers im gewählten Monat
- * @param yearEntries  Einträge des Nutzers im gewählten Jahr (für den Resturlaub)
- * @param month        0-basiert (0 = Jänner)
- */
-export function calcMonthStats(
-  user: Pick<
-    AppUser,
-    'weeklyTargetHours' | 'yearlyVacationDays' | 'workDays' | 'appStartDate' | 'initialVacationDays' | 'tagessoll'
-  > & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'urlaubsanspruchVerlauf' | 'austritt'>>,
-  monthEntries: TimeEntry[],
-  yearEntries: TimeEntry[],
-  year: number,
-  month: number,
-  halbeTage: boolean,
-  urlaub: UrlaubsQuelle = {},
-): MonthStats {
-  /*
-    NACH DEM AUSTRITT ZÄHLT NICHTS MEHR (Z2) — weder Ist noch Urlaub noch
-    Krank; das Soll endet dort ohnehin (`pflichtTage`). Stehen gebliebene
-    Tage danach gingen sonst in Lohn-CSV und Resturlaub.
-  */
-  if (user.austritt) {
-    const bis = user.austritt;
-    monthEntries = monthEntries.filter((e) => e.date <= bis);
-    yearEntries = yearEntries.filter((e) => e.date <= bis);
-    if (urlaub.verlauf) urlaub = { ...urlaub, verlauf: urlaub.verlauf.filter((p) => p.von <= bis) };
-  }
-  /*
-    WOCHENSTUNDEN UND TAGESSOLL DES MONATS (Z3), nicht die von heute: die
-    Werte, die am letzten Tag des Monats galten. Gerechnet wird das Soll
-    weiter je Tag (`pflichtTage`, `sollMinuten`); diese Zahlen stehen in der
-    Zeile „Tagessoll“ und in der Lohn-CSV.
-  */
-  const imMonat = arbeitszeitAm(user, localDateStr(new Date(year, month + 1, 0)));
-  const weeklyTarget = wochenstundenVon(imMonat.weeklyTargetHours);
-
-  const workDays = imMonat.workDays && imMonat.workDays.length ? imMonat.workDays : [1, 2, 3, 4, 5];
-  // Tagessoll über die tatsächlichen Arbeitstage — identisch zu
-  // calcOverallSaldo. Der Prototyp teilte hier fest durch 5; bei einer
-  // 4-Tage-Woche (32 h) ergab das 6,4 h/Tag statt 8,0 h/Tag, und Mitarbeiter
-  // und Buchhaltung sahen für denselben Monat verschiedene Salden.
-  const dailyTargetH = weeklyTarget / workDays.length;
-
-  /**
-   * Die Solltage kommen jetzt aus `pflichtTage` — derselben Quelle wie im
-   * Zeitkonto und in der Lückenprüfung.
-   *
-   * Hier stand die Rechnung vorher ein zweites Mal, und sie zählte den GANZEN
-   * Monat. Für einen abgeschlossenen Monat ist das richtig; für den laufenden
-   * stand dadurch „00:00 von 176:00 · −176:00" — das Monatssoll gegen die
-   * Stunden von zwei Tagen, als hätte jemand drei Wochen verschlafen, die
-   * noch gar nicht stattgefunden haben. Genau so im Betrieb gesehen.
-   *
-   * `pflichtTage` hört bei gestern auf. Ein vergangener Monat liegt komplett
-   * davor und ändert sich damit nicht — das halten die Tests fest.
-   */
-  const monatsStart = new Date(year, month, 1);
-  const monatsEnde = new Date(year, month + 1, 0);
-  const pflichtImMonat = pflichtTage(user, monatsStart, monatsEnde);
-  const workdaysInMonth = pflichtImMonat.length;
-  const holidaysInMonth = feiertageImZeitraum(user, monatsStart, monatsEnde);
-
-  // Krankenstand zählt die Lohnverrechnung in Tagen, wie sie im Kalender
-  // stehen; Urlaub in dem, was er vom Anspruch verbraucht (24./31.12. halb).
-  const krankDays = monthEntries.filter((e) => e.status === 'Krank').length;
-  const urlaubDays = tageGewicht(
-    monthEntries.filter((e) => e.status === 'Urlaub').map((e) => e.date),
-    halbeTage,
-  );
-  /*
-    VOM SOLL GEHT NUR AB, WAS AUCH IM SOLL STECKT. Die Pflichttage reichen im
-    laufenden Monat bis gestern; die Krank- und Urlaubstage des ganzen Monats
-    davon abzuziehen, zog auch die künftigen ab. Gefunden im Prüflauf vom
-    24.09.2026: eine Krankmeldung bis Monatsende machte „Soll bisher" um
-    15 Stunden zu klein und den Saldo um genauso viel zu gut. Aus demselben
-    Grund zählt ein Krank-Tag an einem freien Tag nicht.
-  */
-  const imSoll = new Set(pflichtImMonat);
-  const abwesendImSoll = tageGewicht(
-    [
-      ...new Set(
-        monthEntries
-          .filter((e) => istGanztagsGutschrift(e) && imSoll.has(e.date))
-          .map((e) => e.date),
-      ),
-    ],
-    halbeTage,
-  );
-  const istMin = monthEntries.reduce((s, e) => s + calcWorkMin(e), 0);
-  const zaMin = monthEntries.reduce(
-    (s, e) => s + zeitausgleichMin(e, tagessollStunden(user, e.date) * tagesAnteil(e.date, halbeTage)),
-    0,
-  );
-  const schultage = monthEntries.filter((e) => e.status === 'Berufsschule');
-  const berufsschuleDays = schultage.length;
-  /*
-    DER SCHULTAG MIT ARBEIT DANACH (Runde 6, M1) schreibt weniger als das
-    Tagessoll gut (`schultagGutschriftMin`): die Arbeit füllt zuerst, was der
-    Unterricht offen ließ. Hier, wo ein ganzer Tag das Soll mindert, bleibt
-    der Unterschied als Soll stehen — sonst zählte die Arbeit doppelt.
-  */
-  const arbeit = arbeitJeTag(monthEntries);
-  const schulGutschrift = (e: TimeEntry) =>
-    ganztagMinuten(user, e, halbeTage, arbeit);
-  const berufsschuleMin = Math.round(schultage.reduce((s, e) => s + schulGutschrift(e), 0));
-
-  /*
-    SONDERURLAUB IM MONAT (Plan 10.3) — für Lohn-CSV und Stundennachweis.
-    Ganztags in Tagen je Art; stundenweise in Minuten. Der unbezahlte Urlaub
-    steht eigens da: ihn zieht die Lohnverrechnung ab, das Zeitkonto nicht.
-  */
-  const ganztagsFrei = (status: TimeEntry['status']) =>
-    monthEntries.filter((e) => e.status === status && istGanztagsGutschrift(e)).length;
-  const sonderurlaubDays = ganztagsFrei('Dienstverhinderung');
-  const pflegeDays = ganztagsFrei('Pflegefreistellung');
-  const unbezahltDays = ganztagsFrei('Unbezahlt');
-  const freigestelltImMonat = monthEntries.reduce((s, e) => s + freigestelltMin(e), 0);
-  const arztbesuchImMonat = monthEntries.filter(istArztbesuchTag).reduce((s, e) => s + freigestelltMin(e), 0);
-  // Vom Soll geht nur ab, was im Soll steckt — wie bei den ganzen Tagen.
-  const freigestelltImSoll = monthEntries.filter((e) => imSoll.has(e.date)).reduce((s, e) => s + freigestelltMin(e), 0);
-
-  const requiredDays = Math.max(0, tageGewicht(pflichtImMonat, halbeTage) - abwesendImSoll);
-  /*
-    MIT EIGENEM TAGESSOLL (M5) je Tag: das Soll der Pflichttage minus das der
-    Krank- und Urlaubstage darin. Ohne bleibt die bisherige Rechnung.
-  */
-  const sollGanzeTage = hatTagessoll(user) || hatArbeitszeitVerlauf(user)
-    ? Math.round(
-        Math.max(
-          0,
-          sollMinuten(user, pflichtImMonat, halbeTage) -
-            sollMinuten(
-              user,
-              [...new Set(
-                monthEntries
-                  .filter((e) => istGanztagsGutschrift(e) && imSoll.has(e.date))
-                  .map((e) => e.date),
-              )],
-              halbeTage,
-            ),
-        ),
-      )
-    : Math.round(requiredDays * dailyTargetH * 60);
-  const schulRest = schultage
-    .filter((e) => imSoll.has(e.date))
-    .reduce((s, e) => s + tagesAnteil(e.date, halbeTage) * tagessollStunden(user, e.date) * 60 - schulGutschrift(e), 0);
-  const sollGanzeUndSchule = sollGanzeTage + Math.round(schulRest);
-  const sollMin = freigestelltImSoll > 0 ? Math.max(0, sollGanzeUndSchule - freigestelltImSoll) : sollGanzeUndSchule;
-
-  /*
-    DER RESTURLAUB KOMMT AUS `urlaubsStand` UND WIRD HIER NICHT GERECHNET.
-
-    Hier stand `jahresanspruch - urlaubstage`. Das ist im ersten Jahr falsch:
-    was jemand VOR der Inbetriebnahme genommen hat, steht in keiner
-    Zeiterfassung, und die Zahl war um genau diese Tage zu hoch. Sie geht von
-    hier in die Mitarbeiterübersicht, in die Lohn-CSV und in den
-    Stundennachweis.
-
-    `yearlyUrlaubDays` bleibt daneben stehen und zählt weiter ALLE Urlaubstage
-    des Jahres: es ist eine Beobachtung („so viele Urlaubstage stehen in der
-    App"), kein Anspruch. Die beiden Zahlen dürfen sich im Startjahr
-    unterscheiden, und genau deshalb sind es zwei.
-  */
-  const yearlyUrlaubDays = tageGewicht(
-    yearEntries.filter((e) => e.status === 'Urlaub').map((e) => e.date),
-    halbeTage,
-  );
-  /*
-    DER VERLAUF, NICHT DAS JAHR. Der Anspruch dieses Jahres hängt am Rest des
-    Vorjahres; mit nur den Einträgen des angezeigten Jahres wäre der Übertrag
-    immer null. Wer `verlauf` weglässt, bekommt die Einträge des Jahres — das
-    ist richtig für ein Startjahr und für jeden Aufrufer, der keinen Übertrag
-    kennt, und es ist genau das Verhalten von vorher.
-  */
-  const verlauf = urlaub.verlauf
-    ?? yearEntries
-      .filter((e) => e.status === 'Urlaub')
-      .map((e) => ({ von: e.date, tage: tagesAnteil(e.date, halbeTage) }));
-  /*
-    DER URLAUBSSTAND AM MONATSENDE, nicht „im Kalenderjahr".
-
-    Führt ein Betrieb sein Urlaubsjahr nicht nach dem Kalender, liegt ein
-    Monat unter Umständen in einem anderen Urlaubsjahr als seine Jahreszahl —
-    und ein Monat am Rand sogar in beiden. Gefragt ist hier der Stand, mit dem
-    die Lohnverrechnung diesen Monat abschliesst; das ist der am letzten Tag.
-    Beim Kalenderjahr — der Vorgabe — ist das schlicht `year`.
-  */
-  const urlaubsjahr = urlaubsJahrVon(
-    localDateStr(monatsEnde),
-    urlaub.regel?.jahresbeginn ?? JAHRESBEGINN_VORGABE,
-  );
-  /*
-    DER STAND AM MONATSENDE (Durchsicht 15.11.2026, Z5) — wirklich am
-    Monatsende. Hier gingen alle Urlaubstage des Verlaufs ein, auch die nach
-    dem Monat: im März stand mit zehn genehmigten Tagen im August 15 statt 25,
-    und derselbe Monat trug im April exportiert eine andere Zahl als im
-    Dezember. Was danach im selben Urlaubsjahr schon genehmigt ist, steht
-    eigens als „davon verplant“.
-  */
-  const monatsEndeIso = localDateStr(monatsEnde);
-  const jahresbeginn = urlaub.regel?.jahresbeginn ?? JAHRESBEGINN_VORGABE;
-  const stand = urlaubsStand(user, urlaubsjahr, verlauf.filter((p) => p.von <= monatsEndeIso), urlaub.regel, urlaub.anpassungen, monatsEndeIso);
-  const urlaubVerplant = Math.round(verlauf
-    .filter((p) => p.von > monatsEndeIso && urlaubsJahrVon(p.von, jahresbeginn) === urlaubsjahr)
-    .reduce((s, p) => s + p.tage, 0) * 100) / 100;
-  // Der Jahresanspruch des Urlaubsjahres, in dem der Monat endet (Z3).
-  const yearlyVacation = urlaubsanspruchIm(user, urlaubsjahr);
-
-  // Laufend heißt: der letzte Tag des Monats liegt noch vor uns.
-  const heute = new Date();
-  heute.setHours(0, 0, 0, 0);
-  const istLaufend = monatsEnde >= heute;
-
-  return {
-    hasConfig: !!user.appStartDate,
-    istLaufend,
-    weeklyTarget,
-    yearlyVacation,
-    dailyTargetH,
-    workdaysInMonth,
-    holidaysInMonth,
-    requiredDays,
-    istMin,
-    sollMin,
-    saldoMin: istMin - sollMin,
-    krankDays,
-    urlaubDays,
-    zaMin,
-    berufsschuleDays,
-    berufsschuleMin,
-    sonderurlaubDays,
-    pflegeDays,
-    unbezahltDays,
-    freigestelltMin: freigestelltImMonat,
-    arztbesuchMin: arztbesuchImMonat,
-    yearlyUrlaubDays,
-    urlaubRest: stand.rest,
-    urlaubVerplant,
-    urlaubsAnspruch: stand.anspruch,
-    urlaubAusAnfangsbestand: stand.ausAnfangsbestand,
-    urlaubAngepasst: stand.angepasst,
-  };
-}
-
-/**
- * Woher `calcMonthStats` seinen Urlaubsstand nimmt.
- *
- * Beides ist freiwillig, und das ist Absicht: ohne Angabe rechnet die
- * Funktion wie vorher — Einträge des Jahres, gesetzliche Vorgabe. Damit
- * bleibt jeder bestehende Aufruf gültig UND richtig; nur wer den Übertrag
- * sehen will, muss den Verlauf mitbringen.
- */
-export interface UrlaubsQuelle {
-  /** Alle Urlaubstage seit dem Startdatum — nicht nur die des Jahres. */
-  verlauf?: readonly UrlaubsPosten[];
-  regel?: UebertragRegel;
-  /** Die geltenden Anpassungen des Anspruchs dieser Person. */
-  anpassungen?: readonly AnspruchsAnpassung[];
-}
-
-export type CompletenessStatus = 'complete' | 'today_only' | 'missing';
-
-export interface CompletenessResult {
-  status: CompletenessStatus;
-  missingCount: number;
-  missingDates: string[];
-}
-
-/**
- * Vollständigkeitskontrolle je Mitarbeiter (Legacy:3139-3197). Da es keinen
- * Freigabe-Workflow gibt, ist das die faktische Kontrollinstanz der
- * Geschäftsführung: welcher Arbeitstag wurde nicht gebucht?
- *
- * Geprüft wird von Monatsanfang (bzw. appStartDate, falls später) bis GESTERN
- * — heute zählt nicht als Versäumnis. Feiertage brauchen keinen Eintrag.
- */
 /**
  * Die Tage eines Zeitraums, für die tatsächlich eine ARBEITSPFLICHT besteht.
  *
@@ -1543,10 +1077,18 @@ export interface CompletenessResult {
  *      `workDays`, nicht über eine feste Fünf-Tage-Annahme.
  */
 export function pflichtTage(
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>,
+  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll' | 'fruehereDienste'>>,
   von: Date,
   bis: Date,
 ): string[] {
+  /*
+    NACH EINEM WIEDEREINTRITT (Z-5) hat jedes Dienstverhältnis sein eigenes
+    Soll, vom Beginn bis zum Austritt; die Zeit dazwischen hat keines.
+  */
+  if (user.fruehereDienste?.length) {
+    return sollAbschnitte(user).flatMap((d) =>
+      pflichtTage({ ...user, fruehereDienste: [], appStartDate: d.start, austritt: d.austritt }, von, bis));
+  }
   // Regel 1: ohne Eintritt keine Aussage.
   if (!user.appStartDate) return [];
 
@@ -1614,44 +1156,6 @@ function pflichtTageImVerlauf(verlauf: readonly ArbeitszeitAbschnitt[], start: D
   return tage;
 }
 
-/** Die Feiertage, die in denselben Zeitraum fallen — nur zur Anzeige. */
-export function feiertageImZeitraum(
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>,
-  von: Date,
-  bis: Date,
-): number {
-  if (!user.appStartDate) return 0;
-  const workDays = user.workDays && user.workDays.length ? user.workDays : [1, 2, 3, 4, 5];
-  const start = new Date(von);
-  start.setHours(0, 0, 0, 0);
-  const eintritt = new Date(`${user.appStartDate}T00:00:00`);
-  if (eintritt > start) start.setTime(eintritt.getTime());
-  const heute = new Date();
-  heute.setHours(0, 0, 0, 0);
-  const gestern = new Date(heute);
-  gestern.setDate(heute.getDate() - 1);
-  const ende = new Date(bis);
-  ende.setHours(0, 0, 0, 0);
-  const schluss = gestern < ende ? gestern : ende;
-  // Wie `pflichtTage`: nach dem Austritt (E87) zählt kein Tag mehr.
-  if (user.austritt) {
-    const austritt = new Date(`${user.austritt}T00:00:00`);
-    if (austritt < schluss) schluss.setTime(austritt.getTime());
-  }
-
-  let n = 0;
-  const mitVerlauf = hatArbeitszeitVerlauf(user);
-  for (const tag = new Date(start); tag <= schluss; tag.setDate(tag.getDate() + 1)) {
-    // Mit Verlauf (Z3) die Arbeitstage dieses Tages.
-    const tageHier = mitVerlauf
-      ? (arbeitszeitAm(user as MitVerlauf, localDateStr(tag)).workDays ?? [])
-      : workDays;
-    const arbeitstage = tageHier.length ? tageHier : [1, 2, 3, 4, 5];
-    if (arbeitstage.includes(tag.getDay()) && isAustrianHoliday(tag)) n++;
-  }
-  return n;
-}
-
 /**
  * Welche Pflichttage ohne Buchung geblieben sind.
  *
@@ -1659,7 +1163,7 @@ export function feiertageImZeitraum(
  * darüber, welcher Tag überhaupt zählt, stehen nicht mehr hier.
  */
 export function offeneWerktage(
-  user: Pick<AppUser, 'workDays' | 'appStartDate'>,
+  user: Pick<AppUser, 'workDays' | 'appStartDate'> & Partial<Pick<AppUser, 'fruehereDienste'>>,
   entries: Pick<TimeEntry, 'date'>[],
   von: Date,
   bis: Date,
@@ -1668,81 +1172,12 @@ export function offeneWerktage(
   return pflichtTage(user, von, bis).filter((d) => !gebucht.has(d));
 }
 
-export function calcCompleteness(
-  user: Pick<AppUser, 'workDays' | 'appStartDate'>,
-  monthEntries: TimeEntry[],
-  year: number,
-  month: number,
-): CompletenessResult {
-  const workDays = user.workDays && user.workDays.length ? user.workDays : [1, 2, 3, 4, 5];
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const bookedDates = new Set(monthEntries.map((e) => e.date));
-
-  // Dieselbe Regel wie ueberall sonst, nur auf den Monat angewandt.
-  const missingDates = offeneWerktage(
-    user,
-    monthEntries,
-    new Date(year, month, 1),
-    new Date(year, month + 1, 0),
-  );
-
-  if (missingDates.length > 0) {
-    return { status: 'missing', missingCount: missingDates.length, missingDates };
-  }
-
-  // Alles Vergangene gedeckt — steht heute noch aus?
-  const todayOpen =
-    workDays.includes(today.getDay()) &&
-    !bookedDates.has(localDateStr(today)) &&
-    !isAustrianHoliday(today) &&
-    today.getFullYear() === year &&
-    today.getMonth() === month;
-
-  return { status: todayOpen ? 'today_only' : 'complete', missingCount: 0, missingDates: [] };
-}
-
-export interface ProjectHours {
-  projectNumber: string;
-  /** Facharbeiterminuten — nur diese zählen gegen das Budget. */
-  fachMin: number;
-  /** Helferminuten — kostenneutral für das Budget (Legacy:3684). */
-  helperMin: number;
-  /** Lehrlingsminuten, die nicht ins Budget zählen (`budgetArt`, 03.10.2026). */
-  lehrlingMin: number;
-  entries: TimeEntry[];
-}
-
 /**
  * Vergleichsschlüssel für Projektnummern: gleicht ein historisch gewachsenes
  * `PR-`-Präfix an, damit `2025-001` und `PR-2025-001` dasselbe Projekt sind.
  */
 export function normProjectNumber(nr?: string): string {
   return (nr ?? '').trim().replace(/^PR-/i, '');
-}
-
-/**
- * Gruppiert Zeiteinträge nach Baustelle und trennt Fach- von Helferzeit
- * (Legacy:3510-3549). Nur Anwesenheit mit Projektbezug zählt.
- */
-export function groupProjectHours(entries: TimeEntry[]): ProjectHours[] {
-  const map = new Map<string, ProjectHours>();
-  for (const e of entries) {
-    if (e.status !== 'Anwesend' || !e.projectNumber) continue;
-    const min = calcWorkMin(e);
-    if (min <= 0) continue;
-    const key = normProjectNumber(e.projectNumber);
-    const cur = map.get(key) ?? { projectNumber: key, fachMin: 0, helperMin: 0, lehrlingMin: 0, entries: [] };
-    const art = budgetArt(e);
-    if (art === 'helfer') cur.helperMin += min;
-    else if (art === 'lehrling') cur.lehrlingMin += min;
-    else cur.fachMin += min;
-    cur.entries.push(e);
-    map.set(key, cur);
-  }
-  return [...map.values()].sort((a, b) => a.projectNumber.localeCompare(b.projectNumber));
 }
 
 /**

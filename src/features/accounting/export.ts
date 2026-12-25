@@ -1,7 +1,8 @@
 import { exportSpalten, spaltenKopf, spaltenWert, type ZeitfeldAnzeige, type ZeitfeldWert } from '@/lib/zeitfelder';
 import type { AppUser, TimeEntry } from '@/types';
 import { PETROL } from '@/lib/belegLayout';
-import { calcWorkMin, calcMonthStats, groupProjectHours, type MonthStats } from '@/lib/time';
+import { calcWorkMin, gezaehlteWegzeit, zeitkontoMin } from '@/lib/time';
+import { calcMonthStats, groupProjectHours, type MonthStats } from '@/lib/monatsauswertung';
 import { zuschlagszeit, kennzeichen } from './zuschlaege';
 import { ueberstundenNachTagesgrenze } from './ueberstunden';
 import { nachtArbeitMin, type Nachtzeit, type UeberstundenRegel } from '@/lib/lohnregeln';
@@ -16,7 +17,7 @@ import { EINSTUFUNGEN, istLehrlingssatz, lehrjahr, satzklasse, type EinstufungDe
  * Bewusste Abweichungen vom Legacy, die dort Fehler waren:
  * - Datum durchgängig de-AT mit führender Null (27.08.2026). Das Legacy
  *   mischte de-DE ohne Null (27.8.2026) und de-AT je nach Export.
- * - Arbeitsminuten immer über calcWorkMin (auf 0 begrenzt). Eine der
+ * - Arbeitsminuten immer über calcWorkMin/zeitkontoMin (auf 0 begrenzt). Eine der
  *   CSV-Varianten rechnete ohne Begrenzung und konnte negative Stunden
  *   ausgeben, wenn Ende vor Beginn lag.
  * - JEDES Feld wird escaped, nicht nur der Kommentar. Ein Semikolon im
@@ -35,6 +36,8 @@ const MONTHS = [
   24.09.2026, C1).
 */
 export const BRAND_RGB: [number, number, number] = PETROL;
+
+const WEGZEIT_SPALTE = 'Wegzeit zählt zur Arbeitszeit';
 
 /*
   EINE RUNDUNGSREGEL FÜR MINUTEN (Z8, Durchsicht 15.11.2026).
@@ -136,6 +139,14 @@ function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9äöüÄÖÜß]/g, '_');
 }
 
+/** „Max Huber (Personalnummer 17)“ — der Kopf jeder Datei zu einer Person (Z-13). */
+export function nameMitNummer(u: Pick<AppUser, 'name' | 'personalnummer'>): string {
+  return u.personalnummer ? `${u.name} (Personalnummer ${u.personalnummer})` : u.name;
+}
+
+/** Im Dateinamen dasselbe: zwei Personen mit demselben Namen ergäben sonst zweimal dieselbe Datei. */
+const dateiPerson = (u: AppUser) => safeName(u.personalnummer ? `${u.name}_${u.personalnummer}` : u.name);
+
 /**
  * Die Lohnregeln des Betriebs (Paket 2c): Nachtzeit und Überstundenmodell.
  * Ohne Angabe 22–6 Uhr und Zeitkonto — die Ausleitung wie bisher.
@@ -178,6 +189,11 @@ export interface UserWithEntries {
    * sind Soll, Saldo und Resturlaub keine Aussage: die Felder bleiben leer.
    */
   deaktiviert?: boolean;
+  /**
+   * Das Zeitkonto am Monatsende und die Auszahlungen des Monats (Z-13 Teil 2,
+   * `zeitkontoMonatsende`). Fehlt es an allen Zeilen, fehlen die zwei Spalten.
+   */
+  zeitkonto?: { saldoH: number; ausbezahltMin: number };
 }
 
 /* ------------------------------------------------------------------ */
@@ -209,9 +225,27 @@ export function buildMonthCsv(
   projektEintraege?: TimeEntry[],
   /** Die freien Zeitfelder (M06b) — hinten angehängt. */
   zeitfelder?: ExportZeitfelder,
+  /**
+   * Der Monatsabschluss, wenn der Monat zu ist (Z-7) — als eigene erste
+   * Zeile, damit die Lohnverrechnung sieht, welchen Stand sie hat. Ohne Abschluss ist die Datei zeichengleich wie bisher.
+   */
+  abschluss?: string,
 ): string {
-  const lines: string[] = [];
+  const lines: string[] = abschluss ? [row([abschluss])] : [];
   const felder = feldSpalten(zeitfelder, rows.flatMap((r) => r.monthEntries));
+  /*
+    PERSONALNUMMER (Z-13), in beiden Blöcken ganz hinten und nur, wenn jemand
+    in der Datei eine hat: wer keine führt, bekommt sie Zeichen für Zeichen
+    wie bisher. Auch an den Zeilen oben, denn dort steht sonst nur der Name.
+  */
+  const mitPersonalnummer = rows.some((r) => !!r.user.personalnummer);
+  /*
+    ZÄHLT DIE WEGZEIT (Z-14, K-5)? Je Zeile ja oder nein, damit die
+    Lohnverrechnung die Wegzeitvergütung nach Kollektivvertrag nicht für
+    Minuten rechnet, die schon Arbeitszeit sind. Die Spalte steht hinter allen
+    anderen und nur, wo in der Datei eine Wegzeit zählt.
+  */
+  const mitWegzeit = rows.some((r) => r.monthEntries.some((e) => gezaehlteWegzeit(e) > 0));
 
   lines.push(
     row([
@@ -224,6 +258,8 @@ export function buildMonthCsv(
       'Nacht', 'Notdienst',
       // M06b: die freien Zeitfelder, ganz hinten.
       ...felder.map(spaltenKopf),
+      ...(mitPersonalnummer ? ['Personalnummer'] : []),
+      ...(mitWegzeit ? [WEGZEIT_SPALTE] : []),
     ]),
   );
 
@@ -240,7 +276,7 @@ export function buildMonthCsv(
   const gesamtText = new Map<TimeEntry, string>();
   for (const { user } of rows) {
     const ihre = all.filter((x) => x.user === user).map((x) => x.e);
-    const arbeit = stundenSpalte(ihre.map((e) => calcWorkMin(e)));
+    const arbeit = stundenSpalte(ihre.map((e) => zeitkontoMin(e)));
     const gesamt = stundenSpalte(ihre.map((e) => calcWorkMin(e) + (Number(e.travelTime ?? 0) || 0)));
     ihre.forEach((e, i) => { arbeitText.set(e, arbeit[i]); gesamtText.set(e, gesamt[i]); });
   }
@@ -261,11 +297,13 @@ export function buildMonthCsv(
         travel,
         e.comment ?? '',
         arbeitText.get(e),
-        // Gesamtzeit schließt die Wegzeit ein — nur in diesem Export.
+        // Gesamtzeit ist Arbeit und Wegzeit, einmal gezählt — ob die Wegzeit Arbeitszeit ist oder nicht.
         gesamtText.get(e),
         kennzeichen(nachtArbeitMin(e, lohn.nacht) > 0),
         kennzeichen(e.isEmergency),
         ...felder.map((d) => spaltenWert(d, zeitfelder?.werte.get(e.id)?.[d.id])),
+        ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
+        ...(mitWegzeit ? [travel > 0 ? (gezaehlteWegzeit(e) > 0 ? 'ja' : 'nein') : ''] : []),
       ]),
     );
   }
@@ -278,9 +316,20 @@ export function buildMonthCsv(
     Resturlaub beim Austritt (Ersatzleistung) bleibt der Lohnverrechnung.
   */
   const monatsEnde = `${year}-${String(month + 1).padStart(2, '0')}-31`;
-  const kontoText = (u: AppUser, deaktiviert?: boolean) =>
-    u.austritt && u.austritt <= monatsEnde ? `Austritt ${fmtDate(u.austritt)}` : deaktiviert ? 'deaktiviert' : '';
+  const monatsBeginn = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  const kontoText = (u: AppUser, deaktiviert?: boolean) => {
+    if (u.austritt && u.austritt <= monatsEnde) return `Austritt ${fmtDate(u.austritt)}`;
+    // Ausgetreten und im selben Monat wiedergekommen (Z-5): eine Zeile, beide Tage.
+    const zuletzt = u.fruehereDienste?.slice(-1)[0];
+    const wieder = u.eintritt ?? u.appStartDate;
+    if (zuletzt && wieder && zuletzt.austritt >= monatsBeginn && wieder <= monatsEnde) {
+      return `Austritt ${fmtDate(zuletzt.austritt)}, Wiedereintritt ${fmtDate(wieder)}`;
+    }
+    return deaktiviert ? 'deaktiviert' : '';
+  };
   const mitDeaktivierten = rows.some((r) => kontoText(r.user, r.deaktiviert) !== '');
+  const mitKrankNebenArbeit = rows.some((r) => r.stats.krankNebenArbeitDays > 0);
+  const mitZeitkonto = rows.some((r) => !!r.zeitkonto);
   lines.push('', 'Mitarbeiter-Zusammenfassung');
   lines.push(
     row([
@@ -320,11 +369,22 @@ export function buildMonthCsv(
       // Seit 09.11.2026, ganz hinten und nur, wenn jemand Ausgeschiedener im
       // Monat steht: eine Datei nur mit Aktiven bleibt Spalte für Spalte gleich.
       ...(mitDeaktivierten ? ['Konto'] : []),
+      // Krank ab Mittag (Z-8), ganz hinten und nur, wenn es im Monat einen
+      // solchen Tag gibt: er zählt als Krank-Tag, fortgezahlt wird aber nur
+      // der Rest des Tages.
+      ...(mitKrankNebenArbeit ? ['Krank neben Arbeit(Std)'] : []),
+      /*
+        Seit Paket 21 (Z-3, Z-13), hinten angehängt und immer da, auch mit
+        null: der Stand am Monatsletzten mit allem davor — „Saldo(Std)“ vorne
+        bleibt der des einen Monats.
+      */
+      ...(mitZeitkonto ? ['Ausbezahlt(Std)', 'Zeitkonto am Monatsende(Std)'] : []),
+      ...(mitPersonalnummer ? ['Personalnummer'] : []),
     ]),
   );
   // Das Lehrjahr am letzten Tag des Monats: wechselt es mittendrin, gilt für die Abrechnung der neue Stand.
   const monatsletzter = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`;
-  for (const { user, monthEntries, stats, vorlauf, deaktiviert } of [...rows].sort((a, b) => a.user.name.localeCompare(b.user.name, 'de'))) {
+  for (const { user, monthEntries, stats, vorlauf, deaktiviert, zeitkonto } of [...rows].sort((a, b) => a.user.name.localeCompare(b.user.name, 'de'))) {
     // „davon beides" ist keine Zierde: der Rohrbruch um zwei Uhr früh trägt
     // beide Kennzeichen. Wer Nacht und Notdienst addiert, zählt diese
     // Stunden doppelt — und sähe es der Datei nicht an.
@@ -361,6 +421,13 @@ export function buildMonthCsv(
         hours(stats.arztbesuchMin),
         deaktiviert ? '' : tage(stats.urlaubVerplant),
         ...(mitDeaktivierten ? [kontoText(user, deaktiviert)] : []),
+        ...(mitKrankNebenArbeit ? [hours(stats.krankNebenArbeitMin)] : []),
+        ...(mitZeitkonto ? [
+          zeitkonto ? hours(zeitkonto.ausbezahltMin) : '',
+          // Wie Soll und Saldo: ohne Austrittstag ist der Stand eines deaktivierten Kontos keine Aussage.
+          !zeitkonto || (deaktiviert && !user.austritt) ? '' : hundertstelText(Math.round(zeitkonto.saldoH * 100)),
+        ] : []),
+        ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
       ]),
     );
   }
@@ -457,7 +524,7 @@ export function buildUserCsv(
 ): string {
   const lines: string[] = [];
   const felder = feldSpalten(zeitfelder, monthEntries);
-  lines.push(row([`Zeiterfassung: ${user.name}${deaktiviert ? (user.austritt ? ` (ausgetreten am ${fmtDate(user.austritt)})` : ' (Konto deaktiviert)') : ''}`]));
+  lines.push(row([`Zeiterfassung: ${nameMitNummer(user)}${deaktiviert ? (user.austritt ? ` (ausgetreten am ${fmtDate(user.austritt)})` : ' (Konto deaktiviert)') : ''}`]));
   lines.push(row([`Monat: ${MONTHS[month]} ${year}`]));
   lines.push(
     row([`Wochensoll: ${stats.weeklyTarget} h · Jahresurlaub: ${stats.yearlyVacation} Tage`]),
@@ -473,7 +540,8 @@ export function buildUserCsv(
 
   const sortiert = [...monthEntries].sort((a, b) => a.date.localeCompare(b.date));
   // Die Spalte geht auf das „Ist“ darunter auf (Z8).
-  const arbeit = stundenSpalte(sortiert.map((e) => calcWorkMin(e)));
+  const arbeit = stundenSpalte(sortiert.map((e) => zeitkontoMin(e)));
+  const wegMin = sortiert.reduce((s, e) => s + gezaehlteWegzeit(e), 0);
   for (const [i, e] of sortiert.entries()) {
     lines.push(
       row([
@@ -496,9 +564,15 @@ export function buildUserCsv(
 
   lines.push('');
   lines.push(row(['Ist', `${hours(stats.istMin)} h`]));
+  // Z-14: nur, wo die Wegzeit zur Arbeitszeit zählt — sonst bleibt die Datei Zeile für Zeile gleich.
+  if (wegMin > 0) lines.push(row(['davon Wegzeit', `${hours(wegMin)} h`]));
   lines.push(row(['Soll', deaktiviert && !user.austritt ? '—' : `${hours(stats.sollMin)} h`]));
   lines.push(row(['Saldo', deaktiviert && !user.austritt ? '—' : `${hours(stats.saldoMin)} h`]));
   lines.push(row(['Krank', `${stats.krankDays} Tage`]));
+  // Krank ab Mittag (Z-8): nur, wenn es einen solchen Tag gibt — sonst bleibt die Datei Zeile für Zeile gleich.
+  if (stats.krankNebenArbeitDays > 0) {
+    lines.push(row(['davon neben Arbeit', `${stats.krankNebenArbeitDays} Tage (${hours(stats.krankNebenArbeitMin)} h)`]));
+  }
   lines.push(row(['Urlaub (Monat)', `${tage(stats.urlaubDays)} Tage`]));
   lines.push(row([`Urlaub ${year} gesamt`, `${tage(stats.yearlyUrlaubDays)} Tage`]));
   // Z5: der Stand am Monatsende und, eigens, was danach schon verplant ist.
@@ -543,11 +617,15 @@ export function buildUserCsv(
 }
 
 export function userCsvFilename(user: AppUser, year: number, month: number): string {
-  return `zeiterfassung_${safeName(user.name)}_${String(month + 1).padStart(2, '0')}-${year}.csv`;
+  return `zeiterfassung_${dateiPerson(user)}_${String(month + 1).padStart(2, '0')}-${year}.csv`;
 }
 
 export function hoursPdfFilename(user: AppUser, from: string, to: string): string {
-  return `Stunden_${safeName(user.name)}_${from}_${to}.pdf`;
+  return `Stunden_${dateiPerson(user)}_${from}_${to}.pdf`;
+}
+
+export function austrittsblattFilename(user: AppUser, austritt: string): string {
+  return `Austrittsblatt_${dateiPerson(user)}_${austritt}.pdf`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -573,7 +651,7 @@ export function buildUserProjectCsv(
   }
 
   const lines: string[] = [];
-  lines.push(row([`Projektauswertung: ${user.name}`]));
+  lines.push(row([`Projektauswertung: ${nameMitNummer(user)}`]));
   lines.push(row([`Zeitraum: ${fmtDate(from)} – ${fmtDate(to)}`]));
   lines.push('');
   lines.push(row(['Projektnummer', 'Kunde/Baustelle', 'Einsatztage', 'Gesamtstunden']));
@@ -598,7 +676,7 @@ export function buildUserProjectCsv(
 }
 
 export function userProjectCsvFilename(user: AppUser, from: string, to: string): string {
-  return `Projekte_${safeName(user.name)}_${from}_${to}.csv`;
+  return `Projekte_${dateiPerson(user)}_${from}_${to}.csv`;
 }
 
 /** Hilfsfunktion für den Zeitraum-Export: Einträge eines Nutzers im Bereich. */

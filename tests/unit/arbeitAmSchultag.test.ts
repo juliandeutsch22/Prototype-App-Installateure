@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buchungKonflikt, tageMitEchterDoppelung } from '@/lib/tagesbuchungen';
-import { calcMonthStats, calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { schultagGutschriftMin } from '@shared/arbeitszeit';
 import { bilanzAusEintraegen } from '@shared/monatsbilanz';
 import { tagesauswertung } from '@/features/accounting/tagesauswertung';
@@ -109,7 +110,7 @@ describe('Was der Schultag gutschreibt', () => {
 
 describe('Saldo und Monat mit Arbeit am Schultag', () => {
   it('6 Std. Unterricht und 1:30 Arbeit: kein Plus — die Arbeit füllt das Tagessoll', () => {
-    expect(calcOverallSaldo(LENA, woche(360), false).saldoH).toBe(0);
+    expect(calcOverallSaldo(LENA, woche(360), false, []).saldoH).toBe(0);
     const m = calcMonthStats(LENA, woche(360), woche(360), 2026, 9, false);
     expect(m.saldoMin).toBe(0);
     expect(m.istMin).toBe(3 * 480 + 90); // gearbeitet bleibt gearbeitet (Lohn, Nachkalkulation)
@@ -117,18 +118,18 @@ describe('Saldo und Monat mit Arbeit am Schultag', () => {
   });
 
   it('6 Std. Unterricht und 3 Std. Arbeit: eine Stunde darüber', () => {
-    expect(calcOverallSaldo(LENA, woche(360, '19:00'), false).saldoH).toBe(1);
+    expect(calcOverallSaldo(LENA, woche(360, '19:00'), false, []).saldoH).toBe(1);
     expect(calcMonthStats(LENA, woche(360, '19:00'), [], 2026, 9, false).saldoMin).toBe(60);
   });
 
   it('Gegenprobe: ohne Unterrichtszeit zählt der Schultag mit dem Tagessoll, die Arbeit kommt dazu', () => {
-    expect(calcOverallSaldo(LENA, woche(undefined), false).saldoH).toBe(1.5);
+    expect(calcOverallSaldo(LENA, woche(undefined), false, []).saldoH).toBe(1.5);
     expect(calcMonthStats(LENA, woche(undefined), [], 2026, 9, false).saldoMin).toBe(90);
   });
 
   it('Gegenprobe: ein Schultag ohne Arbeit schreibt das Tagessoll gut, wie bisher', () => {
     const ohne = woche(360).filter((x) => x.startTime !== '16:00');
-    expect(calcOverallSaldo(LENA, ohne, false).saldoH).toBe(0);
+    expect(calcOverallSaldo(LENA, ohne, false, []).saldoH).toBe(0);
     expect(calcMonthStats(LENA, ohne, [], 2026, 9, false).berufsschuleMin).toBe(480);
   });
 
@@ -138,7 +139,7 @@ describe('Saldo und Monat mit Arbeit am Schultag', () => {
     for (const [u, bis] of [[360, '17:30'], [360, '19:00'], [undefined, '17:30']] as const) {
       const alle = woche(u, bis);
       const bilanz = bilanzAusEintraegen('2026-10', alle);
-      const direkt = calcOverallSaldo(LENA, alle, false);
+      const direkt = calcOverallSaldo(LENA, alle, false, []);
       expect(saldoAusBilanzen(LENA, [bilanz], [], false).saldoH).toBeCloseTo(direkt.saldoH, 6);
     }
     expect(bilanzAusEintraegen('2026-10', woche(360)).schultage).toEqual([{ tag: '2026-10-20', unterrichtMin: 360, arbeitMin: 90 }]);

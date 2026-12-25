@@ -15,7 +15,8 @@ import { getUserByUid } from '@/lib/db/users';
 import { getGeburtsdatum } from '@/lib/db/arbeitszeitGrenzen';
 import { buerobuchungGesperrt } from '@/features/accounting/arbeitszeitGrenzen';
 import {
-  calcWorkMin,
+  gezaehlteWegzeit,
+  zeitkontoMin,
   fmtMin,
   fmtDauer,
   calcOverallSaldo,
@@ -30,7 +31,7 @@ import {
 } from '@/lib/time';
 import { tageMitEchterDoppelung } from '@/lib/tagesbuchungen';
 import { canEditTime, fuehrtZeitkonto } from '@/lib/permissions';
-import { abgeschlosseneMonate, listMonatsabschluesse, zeitkontoSaldo } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, listMonatsabschluesse, listZeitkontoBuchungen, zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import { listVerlaufZeitraum } from '@/lib/db/zeitbuchungVerlauf';
 import Aenderungsprotokoll from './Aenderungsprotokoll';
 import type { WithId } from '@/lib/db/core';
@@ -349,7 +350,20 @@ export default function TimeView() {
     placeholderData: keepPreviousData,
     queryFn: () => zeitkontoSaldo(user!.uid),
   });
-  const saldoGeladen = saldoAbfrage.data !== undefined || saldoAbfrage.isError;
+  // Die letzte Auszahlung (Z-3) steht beim Saldo: sonst sähe es aus, als fehlten Stunden. Ohne sie bleibt es beim Saldo.
+  const auszahlungen = useZwischengespeichert({
+    queryKey: user && eintritt ? schluessel('zeitkontoBuchungen', user, eintritt) : ['zeitkontoBuchungen'],
+    enabled: !!user && !!eintritt && !loading,
+    queryFn: () => listZeitkontoBuchungen(user!.companyId, { uid: user!.uid, von: eintritt! }),
+  });
+  const zuletztAusbezahlt = auszahlungen.data?.find((b) => b.art === 'ausbezahlt');
+  /*
+    ZAHL UND ZUSATZ ZUGLEICH: käme „ausbezahlt …“ nach dem Saldo, bräche die
+    Zeile am Handy um und schöbe die Liste unter dem Finger. Gewartet wird nur
+    auf den ersten Versuch — ohne Netz oder nach einem Fehler steht der Saldo allein.
+  */
+  const zusatzUnterwegs = auszahlungen.isFetching && !auszahlungen.isFetched;
+  const saldoGeladen = (saldoAbfrage.data !== undefined && !zusatzUnterwegs) || saldoAbfrage.isError;
 
   /*
     ABGESCHLOSSENE MONATE (Durchsicht 15.11.2026, Z6, E1): dort ist eine
@@ -384,7 +398,7 @@ export default function TimeView() {
   const saldo = useMemo(() => {
     if (!profile) return null;
     // Ohne Saldo-Start rechnet die Datenbank nichts — die App sagt dasselbe wie bisher.
-    if (!profile.appStartDate) return calcOverallSaldo(profile, [], halbeTage);
+    if (!profile.appStartDate) return calcOverallSaldo(profile, [], halbeTage, []);
     return saldoAbfrage.data ?? null;
   }, [profile, saldoAbfrage.data, halbeTage]);
 
@@ -517,7 +531,7 @@ export default function TimeView() {
     const key = weekKey(new Date());
     return entries
       .filter((e) => weekKey(new Date(`${e.date}T00:00:00`)) === key)
-      .reduce((sum, e) => sum + calcWorkMin(e), 0);
+      .reduce((sum, e) => sum + zeitkontoMin(e), 0);
   }, [entries]);
 
   /**
@@ -648,7 +662,7 @@ export default function TimeView() {
     const status = tagesStatusName(e.status, e.comment);
     const zeitTeile: ReactNode[] =
       e.status === 'Anwesend'
-        ? [spanne]
+        ? [spanne, gezaehlteWegzeit(e) > 0 && `mit ${fmtMin(gezaehlteWegzeit(e))} Wegzeit`]
         : e.status === 'Zeitausgleich' || e.status === 'Dienstverhinderung' || e.status === 'Pflegefreistellung'
           ? [status, spanne]
           : [status, e.status === 'Berufsschule' && schultag(e)];
@@ -768,7 +782,7 @@ export default function TimeView() {
           </>
         }
         // Die Stunden rechtsbündig untereinander, wie in jeder Liste der Linie.
-        wert={fmtMin(calcWorkMin(e))}
+        wert={fmtMin(zeitkontoMin(e))}
       >
         {/* Verrechnete Einträge sind Grundlage einer
             verschickten Rechnung und bleiben gesperrt. */}
@@ -854,7 +868,7 @@ export default function TimeView() {
                 Datenlücke; rot dargestellt behauptete er das Gegenteil. */}
             {/*
               Die Saldo-Kachel nur fuer alle, die ein Zeitkonto FUEHREN (siehe
-              `fuehrtZeitkonto`). Wer keines hat — die Administration, eine
+              `fuehrtZeitkonto`). Wer keines hat — Administration oder
               Geschaeftsfuehrung ohne Zeitkonto —, sah dort dauerhaft „— Kein
               Startdatum konfiguriert", was wie ein Einrichtungsfehler aussieht,
               den niemand beheben kann. Buchen koennen sie trotzdem.
@@ -904,7 +918,9 @@ export default function TimeView() {
                   ? profilFehler ? undefined : 'Zeitkonto noch nicht eingerichtet'
                   : saldo.daysWithoutEntry > 0
                     ? `${tageWort(saldo.daysWithoutEntry)} ohne Buchung — unvollständig`
-                    : 'seit Eintritt'
+                    : zuletztAusbezahlt
+                      ? `seit Eintritt · ausbezahlt ${fmtMin(-zuletztAusbezahlt.minuten)} am ${datumAT(zuletztAusbezahlt.tag)}`
+                      : 'seit Eintritt'
               }
             />
             )}
@@ -1162,6 +1178,7 @@ export default function TimeView() {
           vorbelegung={editing ? null : vorbelegung}
           // Tagessoll und Verteilung für die Rückfrage zum Jugendschutz (Runde 3, M2).
           besitzerProfil={profile}
+          abgeschlossen={abgeschlossen}
           onSaved={() => {
             setEditing(null);
             // Die Vorbelegung ist verbraucht. Bliebe sie stehen, käme sie
@@ -1210,6 +1227,7 @@ export default function TimeView() {
               vorbelegung={editing ? null : vorbelegung}
               // Tagessoll und Verteilung für die Rückfrage zum Jugendschutz (Runde 3, M2).
               besitzerProfil={profile}
+              abgeschlossen={abgeschlossen}
               onSaved={() => { nachSpeichern(); formularSchliessen(); }}
               onCancel={formularSchliessen}
               /*
@@ -1262,7 +1280,7 @@ export default function TimeView() {
               </Abschnitt>
             )}
             {byWeek.map(([week, rows], index) => {
-              const weekMin = rows.reduce((sum, e) => sum + calcWorkMin(e), 0);
+              const weekMin = rows.reduce((sum, e) => sum + zeitkontoMin(e), 0);
               return (
                 <div key={week}>
                   {/* Die Woche als aufklappbarer Abschnitt, ihre Summe rechts —

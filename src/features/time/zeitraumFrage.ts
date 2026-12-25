@@ -13,8 +13,8 @@ import type { TimeEntry } from '@/types';
  *
  * DIESELBEN TAGE WIE DIE DATENBANK: Arbeitstage der Person ohne Feiertage
  * (`urlaubsTage` = `app.urlaubstage`), übersprungen wird ein Tag, an dem
- * schon etwas steht — bei der Berufsschule nur, wenn es keine Arbeit ist
- * (seit M1 kommt der Schultag neben gearbeitete Zeit).
+ * schon etwas steht — bei der Berufsschule und am ersten Krankheitstag nur,
+ * wenn es keine Arbeit ist (M1, Z-8: beides steht neben gearbeiteter Zeit).
  */
 export type ZeitraumArt = 'Krank' | 'Urlaub' | 'Berufsschule';
 
@@ -57,9 +57,10 @@ export function zeitraumFrage(
   const anzahl = kalendertage(von, bis);
   const arbeitstage = urlaubsTage(workDays, von, bis);
   const steht = (tag: string) => (gebucht ?? []).filter((e) => e.date === tag);
-  const bleibt = arbeitstage.filter((t) => steht(t).some((e) => art !== 'Berufsschule' || e.status !== 'Anwesend'));
+  const nebenArbeit = (t: string) => art === 'Berufsschule' || (art === 'Krank' && t === von);
+  const bleibt = arbeitstage.filter((t) => steht(t).some((e) => !nebenArbeit(t) || e.status !== 'Anwesend'));
   const neu = arbeitstage.filter((t) => !bleibt.includes(t));
-  const mitArbeit = art === 'Berufsschule' ? neu.filter((t) => steht(t).length > 0) : [];
+  const mitArbeit = neu.filter((t) => steht(t).length > 0);
 
   const kopf = `${tagMonat(von)}–${tagMonat(bis)}${bis.slice(0, 4)}: ${anzahl} Tage`;
   const teile = [
@@ -73,7 +74,9 @@ export function zeitraumFrage(
     teile.push(`${liste(bleibt)} ${bleibt.length === 1 ? 'ist schon gebucht und bleibt' : 'sind schon gebucht und bleiben'}.`);
   }
   if (mitArbeit.length > 0) {
-    teile.push(`An ${liste(mitArbeit)} ist schon Arbeit gebucht — sie bleibt, die Berufsschule kommt dazu.`);
+    teile.push(art === 'Krank'
+      ? `Am ${liste(mitArbeit)} ist schon Arbeit gebucht — sie bleibt, „Krank“ zählt für den Rest des Tages.`
+      : `An ${liste(mitArbeit)} ist schon Arbeit gebucht — sie bleibt, die Berufsschule kommt dazu.`);
   }
   return { titel: `${NAME[art]} über ${anzahl} Tage?`, text: teile.join(' ') };
 }

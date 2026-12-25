@@ -6,14 +6,12 @@ import {
   isWeekend,
   getEasterDate,
   calcOverallSaldo,
-  calcMonthStats,
-  calcCompleteness,
-  groupProjectHours,
   calcBudgetState,
   balkenBreite,
   normProjectNumber,
   localDateStr,
 } from '@/lib/time';
+import { calcMonthStats, calcCompleteness, groupProjectHours } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const entry = (e: Partial<TimeEntry>): TimeEntry =>
@@ -96,11 +94,11 @@ describe('calcOverallSaldo', () => {
     id: 'u', companyId: 'c', uid: 'u', name: 'Max', email: 'm@x.at', role: 'Mitarbeiter',
   };
   it('ohne Startdatum: nur Initialsaldo, hasConfig=false', () => {
-    const r = calcOverallSaldo({ ...base, initialOvertime: 5 }, [], true);
+    const r = calcOverallSaldo({ ...base, initialOvertime: 5 }, [], true, []);
     expect(r).toEqual({ saldoH: 5, hasConfig: false, daysWithoutEntry: 0 });
   });
   it('für GF/Admin (kein Soll/Ist): saldoH 0, hasConfig=false', () => {
-    const r = calcOverallSaldo({ ...base, role: 'Geschäftsführung', appStartDate: '2026-01-01' }, [], true);
+    const r = calcOverallSaldo({ ...base, role: 'Geschäftsführung', appStartDate: '2026-01-01' }, [], true, []);
     expect(r).toEqual({ saldoH: 0, hasConfig: false, daysWithoutEntry: 0 });
   });
 
@@ -112,7 +110,7 @@ describe('calcOverallSaldo', () => {
     start.setDate(start.getDate() - 30);
     const iso = localDateStr(start);
 
-    const r = calcOverallSaldo({ ...base, appStartDate: iso }, [], true);
+    const r = calcOverallSaldo({ ...base, appStartDate: iso }, [], true, []);
     expect(r.hasConfig).toBe(true);
     expect(r.saldoH).toBeLessThan(0);
     // Rund 30 Kalendertage, davon etwa 20 Werktage — die genaue Zahl hängt
@@ -133,7 +131,7 @@ describe('calcOverallSaldo', () => {
         status: 'Anwesend', startTime: '07:00', endTime: '16:00', breakDuration: 60,
       } as TimeEntry);
     }
-    const r = calcOverallSaldo({ ...base, appStartDate: iso }, entries, true);
+    const r = calcOverallSaldo({ ...base, appStartDate: iso }, entries, true, []);
     expect(r.daysWithoutEntry).toBe(0);
   });
 
@@ -145,7 +143,7 @@ describe('calcOverallSaldo', () => {
     const iso = localDateStr(start);
     const r = calcOverallSaldo({ ...base, appStartDate: iso }, [
       { id: 'e', companyId: 'c', userId: 'u', date: iso, status: 'Krank' } as TimeEntry,
-    ], true);
+    ], true, []);
     expect(r.daysWithoutEntry).toBe(0);
   });
 });

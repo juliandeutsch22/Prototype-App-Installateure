@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calcOverallSaldo, calcMonthStats, localDateStr, pflichtTage } from '@/lib/time';
+import { calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**
@@ -101,7 +102,7 @@ function summeDerMonate(user: AppUser, eintraege: TimeEntry[], eintritt: Date, h
 describe('Gesamtsaldo und Monatsauswertung ergeben dieselbe Zeit (C5)', () => {
   it.each([2, 3, 7, 11, 19, 42, 77, 101, 256, 999])('stimmt für Zufallsfall %i überein', (saat) => {
     const { user, eintraege, eintritt, heute } = baueFall(saat);
-    const gesamt = calcOverallSaldo(user, eintraege, true);
+    const gesamt = calcOverallSaldo(user, eintraege, true, []);
     const monate = summeDerMonate(user, eintraege, eintritt, heute);
     // `saldoH` ist auf zwei Stellen gerundet — eine Minute Toleranz.
     expect(Math.abs(gesamt.saldoH * 60 - monate)).toBeLessThanOrEqual(1);

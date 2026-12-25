@@ -70,6 +70,42 @@ describe('Sonderurlaub in den Einstellungen', () => {
     expect(updateCompany).not.toHaveBeenCalled();
   });
 
+  // Z-9. GEGENPROBE: ohne die eigenen Anlässe gibt es den Knopf nicht.
+  it('ein eigener Anlass: mit Tagen und ohne, gespeichert neben den Abweichungen', async () => {
+    firma = { id: 'perl', freistellungAnlaesse: { geburt: 3, eigen_ab12: { name: 'Hochzeit eines Kindes', tage: 1 } } };
+    const nutzer = userEvent.setup();
+    zeige();
+    expect(screen.getByRole('textbox', { name: 'Eigener Anlass' })).toHaveValue('Hochzeit eines Kindes');
+    await nutzer.click(screen.getByRole('button', { name: 'Eigenen Anlass hinzufügen' }));
+    const speichern = screen.getByRole('button', { name: 'Speichern' });
+    await nutzer.click(speichern);
+    expect(await screen.findByText(/Bezeichnung mit 3 bis 80 Zeichen/)).toBeInTheDocument();
+    const neu = screen.getAllByRole('textbox', { name: 'Eigener Anlass' })[1];
+    await nutzer.type(neu, 'hochzeit eines kindes');
+    await nutzer.click(speichern);
+    expect(await screen.findByText('„hochzeit eines kindes“ gibt es schon.')).toBeInTheDocument();
+    expect(updateCompany).not.toHaveBeenCalled();
+    await nutzer.clear(neu);
+    await nutzer.type(neu, 'Blutspende');
+    await nutzer.click(speichern);
+    await waitFor(() => expect(updateCompany).toHaveBeenCalledTimes(1));
+    const anlaesse = updateCompany.mock.calls[0][1].freistellungAnlaesse as Record<string, unknown>;
+    const schluessel = Object.keys(anlaesse).find((k) => k.startsWith('eigen_') && k !== 'eigen_ab12')!;
+    expect(schluessel).toMatch(/^eigen_[a-z0-9]{4,32}$/);
+    expect(anlaesse).toEqual({
+      geburt: 3, eigen_ab12: { name: 'Hochzeit eines Kindes', tage: 1 }, [schluessel]: { name: 'Blutspende' },
+    });
+  });
+
+  it('entfernt einen eigenen Anlass wieder', async () => {
+    firma = { id: 'perl', freistellungAnlaesse: { eigen_ab12: { name: 'Blutspende' } } };
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(screen.getByRole('button', { name: 'Blutspende entfernen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateCompany).toHaveBeenCalledWith('perl', { freistellungAnlaesse: null, kuerzungAbTagen: 14, arztbesuchNachweis: true }));
+  });
+
   it('zeigt die gespeicherten Abweichungen des Betriebs', () => {
     firma = { id: 'perl', freistellungAnlaesse: { geburt: 3 }, kuerzungAbTagen: 21 };
     zeige();

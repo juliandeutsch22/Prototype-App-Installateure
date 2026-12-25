@@ -5,7 +5,7 @@
  * Hier stehen die Regeln, die App und Datenbank teilen: die Anlässe mit
  * ihren Tagen, die Warnungen für die Bestätigenden und das Kontingent der
  * Pflegefreistellung. Die Datenbank prüft die harten Grenzen selbst noch
- * einmal (`freistellung_beantragen`, `freistellung_entscheiden`); was hier
+ * einmal (`app.freistellung_anlegen`, `freistellung_entscheiden`); was hier
  * steht und dort nicht, sind WARNUNGEN, keine Sperren.
  */
 
@@ -57,7 +57,7 @@ export const ZEITNAH_TAGE = 14;
 /** Ab Werk: Kürzungsvorschlag ab so vielen Kalendertagen unbezahlt am Stück. */
 export const KUERZUNG_AB_VORGABE = 14;
 
-export type AnlassRegel = 'proFall' | 'einmalJeJahr' | 'notwendigeZeit';
+export type AnlassRegel = 'proFall' | 'einmalJeJahr' | 'notwendigeZeit' | 'gewaehrt';
 
 export interface Anlass {
   schluessel: string;
@@ -86,15 +86,48 @@ export const ANLAESSE: readonly Anlass[] = [
 ];
 
 /**
- * Die Anlässe des Betriebs: die Vorbelegung, mit den Tagen, die der Betrieb
- * geändert hat (`companies.freistellung_anlaesse`, Schlüssel → Tage). Ein
- * Anlass mit „notwendiger Zeit" bekommt keine Tage.
+ * BEZAHLTE FREISTELLUNG (Z-9): der Betrieb gewährt sie, etwa in der
+ * Kündigungsfrist. Kein Anspruch, kein Kontingent, kein Ereignis; nur das
+ * Büro trägt sie ein (`freistellung_eintragen`). Deshalb steht sie nicht in
+ * `ANLAESSE`: das Antragsformular und die Einstellungen böten sie sonst an.
  */
-export function anlaesseDesBetriebs(abweichend?: Record<string, number> | null): Anlass[] {
-  return ANLAESSE.map((a) => {
-    const t = abweichend?.[a.schluessel];
-    return a.tage !== null && typeof t === 'number' && Number.isFinite(t) && t > 0 ? { ...a, tage: t } : { ...a };
-  });
+export const BEZAHLTE_FREISTELLUNG: Anlass = {
+  schluessel: 'bezahlte_freistellung', name: 'Bezahlte Freistellung', tage: null, regel: 'gewaehrt',
+};
+
+/** Ein eigener Anlass des Betriebs — ohne Tage gilt „die notwendige Zeit“. */
+export interface EigenerAnlass {
+  name: string;
+  tage?: number | null;
+}
+
+/** `companies.freistellung_anlaesse`: Tage je festem Anlass, dazu eigene unter `eigen_…`. */
+export type AnlassEinstellung = Record<string, number | EigenerAnlass>;
+
+export const EIGENER_ANLASS = /^eigen_[a-z0-9]{4,32}$/;
+
+/** Die eigenen Anlässe eines Betriebs, nach Namen. */
+export function eigeneAnlaesse(einstellung?: AnlassEinstellung | null): Anlass[] {
+  return Object.entries(einstellung ?? {})
+    .flatMap(([schluessel, w]): Anlass[] => (EIGENER_ANLASS.test(schluessel) && w !== null && typeof w === 'object'
+      ? [{ schluessel, name: w.name, tage: w.tage ?? null, regel: w.tage == null ? 'notwendigeZeit' : 'proFall' }]
+      : []))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/**
+ * Die Anlässe des Betriebs: die Vorbelegung, mit den Tagen, die der Betrieb
+ * geändert hat (`companies.freistellung_anlaesse`, Schlüssel → Tage), danach
+ * seine eigenen. Ein Anlass mit „notwendiger Zeit" bekommt keine Tage.
+ */
+export function anlaesseDesBetriebs(abweichend?: AnlassEinstellung | null): Anlass[] {
+  return [
+    ...ANLAESSE.map((a) => {
+      const t = abweichend?.[a.schluessel];
+      return a.tage !== null && typeof t === 'number' && Number.isFinite(t) && t > 0 ? { ...a, tage: t } : { ...a };
+    }),
+    ...eigeneAnlaesse(abweichend),
+  ];
 }
 
 export function anlassVon(schluessel: string | null | undefined, anlaesse: readonly Anlass[] = ANLAESSE): Anlass | undefined {
@@ -123,11 +156,11 @@ const zaehlt = (f: FreistellungFuerRegeln) => f.status === 'Beantragt' || f.stat
 /**
  * Derselbe Fall: dieselbe Person, derselbe Anlass, derselbe Ereignistag.
  * Zwei Arzttermine an einem Tag sind zwei Fälle, keine Teilung — wie in
- * `freistellung_beantragen`.
+ * der Datenbank; ebenso zwei bezahlte Freistellungen.
  */
 export function selberFall(a: FreistellungFuerRegeln, b: FreistellungFuerRegeln): boolean {
   return a.art === 'dienstverhinderung' && b.art === 'dienstverhinderung'
-    && a.anlass !== ARZTBESUCH
+    && a.anlass !== ARZTBESUCH && a.anlass !== BEZAHLTE_FREISTELLUNG.schluessel
     && a.userId === b.userId && !!a.anlass && a.anlass === b.anlass
     && !!a.ereignisDatum && a.ereignisDatum === b.ereignisDatum;
 }

@@ -22,7 +22,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
-import { calcOverallSaldo, todayStr } from '@/lib/time';
+import { calcOverallSaldo, pflichtTage, todayStr } from '@/lib/time';
 import { zeitkontoBestand, type BestandPerson } from '../fixtures/zeitkontoBestand';
 import type { ArbeitszeitAbschnitt, TimeEntry } from '@/types';
 
@@ -71,7 +71,7 @@ async function gleichWieApp(): Promise<void> {
   for (const b of bestand.betriebe) {
     const db_ = await salden(b.id);
     for (const p of [...personen.values()].filter((x) => x.companyId === b.id)) {
-      const e = calcOverallSaldo(p, [...buchungen.values()].filter((x) => x.userId === p.uid), halbe.get(b.id)!);
+      const e = calcOverallSaldo(p, [...buchungen.values()].filter((x) => x.userId === p.uid), halbe.get(b.id)!, []);
       expect({ name: p.name, ...db_.get(p.uid) }).toEqual({ name: p.name, saldo: e.saldoH, luecken: e.daysWithoutEntry });
     }
   }
@@ -207,6 +207,56 @@ describe('Saldo mit Zwischenständen = Saldo der App', () => {
     await fuellen();
     expect(Number((await db.query(`select count(*) from app.zeitkonto_monatsstand where rechenstand = 'alte Rechnung'`)).rows[0].count)).toBe(0);
     await db.query('rollback to savepoint stand');
+  });
+});
+
+/*
+  KRANK AB MITTAG (Z-8) LÄSST DEN ALTBESTAND STEHEN: tragen die Krank-Tage
+  des gewachsenen Bestands eine Meldung, ergibt jeder Monat auf die Minute
+  dieselben Zahlen. Erst Arbeit daneben ändert etwas — und nimmt den
+  gespeicherten Monat heraus.
+*/
+describe('Krank ab Mittag (Z-8) und der Altbestand', () => {
+  it('mit Meldung an jedem Krank-Tag dieselben Monate; Arbeit daneben zählt nur einmal', async () => {
+    const p = bestand.personen[0];
+    await db.query('savepoint z8');
+    const monate = async () => (await db.query(
+      `select r.user_id, r.monat::text, r.soll_min::text, r.ist_min::text, r.gutschrift_min::text, r.pflichttage::text, r.ohne_buchung
+         from app.zeitkonto_rechnung(array(select u.id from public.users u where u.company_id = any($1)), '2000-01-01', '2099-12-31') r order by 1, 2`,
+      [bestand.betriebe.map((b) => b.id)])).rows;
+    const vorher = await monate();
+    expect(vorher.length).toBeGreaterThan(100);
+    await db.query('set local session_replication_role = replica');
+    await db.query(
+      `with m as (
+         insert into public.krankmeldungen (company_id, user_id, user_name, von, bis)
+         select distinct t.company_id, t.user_id, 'Z8', t.date, t.date from public.time_entries t
+          where t.company_id = any($1) and t.status = 'Krank' returning id, user_id, von)
+       update public.time_entries t set krankmeldung_id = m.id from m
+        where t.user_id = m.user_id and t.date = m.von and t.status = 'Krank'`, [bestand.betriebe.map((b) => b.id)]);
+    await db.query('set local session_replication_role = origin');
+    expect(await monate()).toEqual(vorher);
+
+    // Ein vergangener Krank-Tag mit Soll: vier Stunden Arbeit daneben, die Summe des Monats bleibt.
+    await fuellen();
+    const tag = [...buchungen.values()].find((e) => e.userId === p.uid && e.status === 'Krank'
+      && pflichtTage(p, new Date(`${e.date}T00:00:00`), new Date(`${e.date}T00:00:00`)).length === 1 && e.date < vorMonaten(2, 1))!.date;
+    const bilanz = async () => (await alsBuero(p.companyId, async () => (await db.query(
+      `select ist_min::float as ist, gutschrift_min::float as gut, saldo_min::float as saldo from public.zeitkonto_monate($1, $1, $2)`,
+      [tag, p.uid])).rows[0])) as { ist: number; gut: number; saldo: number };
+    const davor = await bilanz();
+    await db.query(EINFUEGEN, alsZeile({
+      id: randomUUID(), companyId: p.companyId, userId: p.uid, userName: p.name, date: tag, status: 'Anwesend',
+      startTime: '07:00', endTime: '11:00', breakDuration: 0,
+    } as TimeEntry));
+    const danach = await bilanz();
+    expect({ ist: danach.ist - davor.ist, gut: danach.gut - davor.gut, saldo: danach.saldo - davor.saldo })
+      .toEqual({ ist: 240, gut: -240, saldo: 0 });
+    // Löst sich die Zeile von ihrer Meldung, zählt sie wieder ganz — auch im gespeicherten Monat.
+    await fuellen();
+    await db.query(`update public.time_entries set krankmeldung_id = null where user_id = $1 and date = $2 and status = 'Krank'`, [p.uid, tag]);
+    expect((await bilanz()).saldo - davor.saldo).toBe(240);
+    await db.query('rollback to savepoint z8');
   });
 });
 

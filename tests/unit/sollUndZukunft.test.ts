@@ -13,7 +13,8 @@
  * gestern: 1.–4., 7.–11., 14.–18., 21.–23. — siebzehn.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { objektAlsZeile } from '@/lib/db/pg/felder';
 import type { AppUser, TimeEntry } from '@/types';
 
@@ -74,7 +75,7 @@ describe('Saldo', () => {
   */
   it('schreibt nichts aus der Zukunft gut — und den heutigen Krankentag erst morgen', () => {
     // Gutgeschrieben: 22. und 23. — zwei Tage. Soll: 17 Tage.
-    expect(calcOverallSaldo(monteur, eintraege, true).saldoH).toBe((2 - 17) * 8);
+    expect(calcOverallSaldo(monteur, eintraege, true, []).saldoH).toBe((2 - 17) * 8);
   });
 
   it('rechnet aus den Monatsbilanzen dasselbe', () => {
@@ -91,7 +92,7 @@ describe('Saldo', () => {
     } as TimeEntry;
     const ohneKrankHeute = eintraege.filter((e) => e.date !== '2026-09-24');
     const mit = [...ohneKrankHeute, heuteGearbeitet];
-    expect(calcOverallSaldo(monteur, mit, true).saldoH).toBe((2 - 17) * 8 + 4);
+    expect(calcOverallSaldo(monteur, mit, true, []).saldoH).toBe((2 - 17) * 8 + 4);
     expect(saldoAusBilanzen(monteur, [], mit, true).saldoH).toBe((2 - 17) * 8 + 4);
   });
 });

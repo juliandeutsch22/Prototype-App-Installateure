@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, API, ANON, betriebAnlegen, konto, type Konto } from './helfer';
 import * as zeiten from '@/lib/db/pg/timeEntries';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { groupProjectHours } from '@/lib/time';
+import { groupProjectHours } from '@/lib/monatsauswertung';
 import type { TimeEntry } from '@/types';
 
 const A = 'bstd-a';

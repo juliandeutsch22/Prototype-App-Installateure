@@ -1,5 +1,5 @@
 import type { AppUser } from '@/types';
-import { zeitkontoSalden, zeitkontoSaldo } from '@/lib/db/zeitkonto';
+import { zeitkontoFrueher, zeitkontoSalden, zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import { calcOverallSaldo, type SaldoResult } from '@/lib/time';
 
 /**
@@ -16,7 +16,12 @@ import { calcOverallSaldo, type SaldoResult } from '@/lib/time';
  */
 export async function zeitguthabenLaden(profil: AppUser, halbeTage: boolean): Promise<SaldoResult> {
   // Ohne Saldo-Start gibt es nichts zu rechnen — wie bisher ohne Anfrage.
-  if (!profil.appStartDate) return calcOverallSaldo(profil, [], halbeTage);
+  if (!profil.appStartDate) return calcOverallSaldo(profil, [], halbeTage, []);
+  // Die Sicht eines früheren Dienstverhältnisses (Z-5): sein Stand am Austritt.
+  if (profil.wiedereintritt) {
+    const s = (await zeitkontoFrueher(profil.uid)).find((z) => z.austritt === profil.austritt);
+    return { saldoH: s?.saldoH ?? 0, hasConfig: !!s, daysWithoutEntry: 0 };
+  }
   return zeitkontoSaldo(profil.uid);
 }
 
@@ -38,10 +43,14 @@ export async function gesamtsaldenLaden(
   void halbeTage;
   const mitEintritt = personen.filter((p) => !!p.appStartDate);
   if (mitEintritt.length === 0) return new Map();
-  const alle = await zeitkontoSalden();
+  const [alle, frueher] = await Promise.all([
+    zeitkontoSalden(),
+    // Wer später wiederkam, steht in einem Monat davor mit dem Stand am damaligen Austritt (Z-5).
+    mitEintritt.some((p) => p.wiedereintritt) ? zeitkontoFrueher() : [],
+  ]);
   const salden = new Map<string, number>();
   for (const p of mitEintritt) {
-    const s = alle.get(p.uid);
+    const s = p.wiedereintritt ? frueher.find((z) => z.userId === p.uid && z.austritt === p.austritt) : alle.get(p.uid);
     if (s) salden.set(p.uid, s.saldoH);
   }
   return salden;

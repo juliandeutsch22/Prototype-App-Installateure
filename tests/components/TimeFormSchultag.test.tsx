@@ -145,6 +145,35 @@ describe('M1 — Arbeit nach der Berufsschule', () => {
 });
 
 /*
+  KRANK AB MITTAG (Z-8): neben dem ERSTEN Tag der Meldung lässt sich der
+  Vormittag buchen; war schon der Vortag krank, sagt es die Maske vorher.
+  GEGENPROBE: ohne Z-8 ist auch der erste Tag gesperrt.
+*/
+describe('Z-8 — Arbeit am ersten Krankheitstag', () => {
+  const KRANK: Zeile = { ...SCHULE, id: 'kr1', status: 'Krank', unterrichtMin: null, wegzeitMin: null, krankmeldungId: 'k1', comment: 'Krankmeldung' };
+
+  it('am ersten Tag geht es', async () => {
+    amTag = [KRANK];
+    umfeld = [];
+    geburtsdatum = null;
+    zeichneBuchung();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zeit buchen' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Zeit buchen' }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+  });
+
+  it('am zweiten Tag bleibt es gesperrt', async () => {
+    amTag = [{ ...KRANK, id: 'kr0', date: '2026-10-19' }, KRANK];
+    umfeld = [];
+    zeichneBuchung();
+    await act(async () => { await Promise.resolve(); });
+    await userEvent.click(screen.getByRole('button', { name: 'Zeit buchen' }));
+    expect(await screen.findByText(/„Krank“ eingetragen/)).toBeInTheDocument();
+    expect(anlegen).not.toHaveBeenCalled();
+  });
+});
+
+/*
   TESTBERICHT RUNDE 7, R7-M1: Test Lehrling (Mo–Do 8:30, Fr 6:00 — also bis
   9 Std.) bucht am Di 20.10. in DERSELBEN Maske erst die Berufsschule
   (Unterricht 6, Weg 1), dann Arbeit 16:00–17:30, dann 17:30–19:30. Die

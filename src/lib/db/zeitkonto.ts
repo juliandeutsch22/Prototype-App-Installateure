@@ -2,13 +2,15 @@
  * Das Zeitkonto aus der Datenbank — nur die Weiche, siehe `pg/zeitkonto.ts`.
  */
 export {
-  zeitkontoSalden, zeitkontoSaldo, zeitkontoMonate,
+  zeitkontoSalden, zeitkontoSaldo, zeitkontoMonate, zeitkontoFrueher, fruehererDienstBerichtigen,
+  listZeitkontoBuchungen, zeitkontoBuchungEintragen, zeitkontoBuchungEntfernen, zeitkontoMonatsende,
+  wegzeitUmstellen,
   arbeitszeitAendern, arbeitszeitAenderungEntfernen,
   urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
   austrittFolgen, zeitsitzungBeendenFuer,
-  listMonatsabschluesse, monatAbschliessen, monatOeffnen,
+  listMonatsabschluesse, abschlussAenderungen, monatStand, monatAbschliessen, monatOeffnen,
 } from './pg/zeitkonto';
-export type { ZeitkontoMonat, AustrittFolgen, Monatsabschluss } from './pg/zeitkonto';
+export type { ZeitkontoMonat, AustrittFolgen, Monatsabschluss, MonatOffen, AbschlussAenderung } from './pg/zeitkonto';
 import type { Monatsabschluss } from './pg/zeitkonto';
 
 /**

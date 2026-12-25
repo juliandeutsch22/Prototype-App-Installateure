@@ -125,14 +125,20 @@ vi.mock('@/lib/db/monatsbilanzen', () => ({
 */
 /* Der Monatsabschluss (Z6) — ab Werk führt der Betrieb keinen. */
 let abschluesse: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
+/** Auszahlungen am eigenen Zeitkonto (Z-3). */
+let auszahlungen: Array<{ id: string; tag: string; minuten: number; art: string }> = [];
+/** Hält die Auszahlungen zurück (oder lässt sie scheitern). */
+let auszahlungenHalten: Promise<void> | null = null;
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
   return {
   abgeschlosseneMonate: echt.abgeschlosseneMonate,
   listMonatsabschluesse: async () => abschluesse,
+  listZeitkontoBuchungen: async () => { await auszahlungenHalten; return auszahlungen; },
   zeitkontoSaldo: (uid: string) => {
+    if (auszahlungen.length) return Promise.resolve({ saldoH: 3, hasConfig: true, daysWithoutEntry: 0 });
     listeSeit(uid);
-    return (seitHalten ?? Promise.resolve(eintraege)).then((rows) => calcOverallSaldo({ ...MONTEUR, role: rolle }, rows, true));
+    return (seitHalten ?? Promise.resolve(eintraege)).then((rows) => calcOverallSaldo({ ...MONTEUR, role: rolle }, rows, true, []));
   },
   };
 });
@@ -334,6 +340,22 @@ describe('Zeiterfassung — Abwesenheit schraffiert (Planlinie B11)', () => {
   });
 });
 
+describe('Zeiterfassung — Wegzeit, die zur Arbeitszeit zählt (Z-14)', () => {
+  it('steht an der Zeile und in ihrer Zahl; ohne das Merkmal bleibt beides, wie es war', async () => {
+    eintraege = [
+      eintrag({ id: 'mit', date: '2026-09-01', travelTime: 45, wegzeitZaehlt: true }),
+      eintrag({ id: 'ohne', date: '2026-08-31', travelTime: 45 }),
+    ];
+    zeige();
+    const mit = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
+    expect(mit).toHaveTextContent('mit 00:45 Wegzeit');
+    expect(mit).toHaveTextContent('08:45');
+    const ohne = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
+    expect(ohne).not.toHaveTextContent('Wegzeit');
+    expect(ohne).toHaveTextContent('08:00');
+  });
+});
+
 /*
   LADEN OHNE FALSCHEN SALDO (Analyse 10.10.2026): solange die Buchungen seit
   Eintritt luden, rechnete der Saldo jeden Werktag als fehlend — ein Monteur
@@ -452,6 +474,54 @@ describe('Zeiterfassung — der Saldo erst mit seinen Buchungen', () => {
 });
 
 describe('Zeiterfassung — welcher Weg zum Saldo', () => {
+  // Z-3. GEGENPROBE: ohne den Zusatz steht nur „seit Eintritt“ da.
+  it('nennt die letzte Auszahlung — sonst sähe es aus, als fehlten Stunden', async () => {
+    auszahlungen = [
+      { id: 'b', tag: '2026-05-31', minuten: 60, art: 'berichtigt' },
+      { id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' },
+    ];
+    try {
+      zeige();
+      expect(await screen.findByText('seit Eintritt · ausbezahlt 40:00 am 30.04.2026')).toBeInTheDocument();
+    } finally {
+      auszahlungen = [];
+    }
+  });
+
+  /*
+    Zahl und Zusatz zugleich: ein Zusatz, der nachkommt, bricht am Handy um und
+    schiebt die Liste. GEGENPROBE: ohne das Warten steht „seit Eintritt“ schon da.
+  */
+  it('zeigt den Saldo erst mit der Auszahlung — nicht erst „seit Eintritt“ und dann einen längeren Satz', async () => {
+    let frei!: () => void;
+    auszahlungenHalten = new Promise((r) => { frei = r; });
+    auszahlungen = [{ id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' }];
+    try {
+      zeige();
+      await screen.findByText('Saldo');
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect(screen.queryByText('seit Eintritt')).toBeNull();
+      await act(async () => { frei(); });
+      expect(await screen.findByText('seit Eintritt · ausbezahlt 40:00 am 30.04.2026')).toBeInTheDocument();
+    } finally {
+      auszahlungenHalten = null;
+      auszahlungen = [];
+    }
+  });
+
+  it('kommen die Auszahlungen nicht, steht der Saldo allein da', async () => {
+    auszahlungenHalten = Promise.reject(new Error('kein Netz'));
+    auszahlungenHalten.catch(() => undefined);
+    auszahlungen = [{ id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' }];
+    try {
+      zeige();
+      expect(await screen.findByText('seit Eintritt')).toBeInTheDocument();
+    } finally {
+      auszahlungenHalten = null;
+      auszahlungen = [];
+    }
+  });
+
   it('holt eine Zeile aus der Datenbank — keine Bilanzen, keine Buchungen seit Eintritt (L1)', async () => {
     eintraege = [eintrag({ id: 'e1' })];
     zeige();

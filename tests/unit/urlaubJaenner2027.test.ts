@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  antragNachUrlaubsjahr, calcMonthStats, reichtUeberAbschnitt, urlaubsStand, VERJAEHRUNG_JAHRE,
-  type UebertragRegel, type UrlaubsPosten,
+  reichtUeberJahr,
+  uebertragsRegel,
+  urlaubsStand,
+  VERJAEHRUNG_JAHRE,
+  type UebertragRegel,
+  type UrlaubsPosten,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
+import { antragNachUrlaubsjahr, erinnerungstag } from '@/lib/urlaubsregeln';
 import { resturlaubAus } from '@/features/dashboard/start/eigeneKonten';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
 import { tagesAnteil, urlaubsTage } from '@shared/feiertage';
@@ -24,73 +30,62 @@ const pia = {
   weeklyTargetHours: 40, workDays: [1, 2, 3, 4, 5], ...person,
 } as unknown as AppUser;
 const MO_FR = [1, 2, 3, 4, 5];
-const BIS_MAERZ: UebertragRegel = { art: 'stichtag', stichtag: '03-31' };
-const VERJAEHRUNG: UebertragRegel = { art: 'verjaehrung' };
+/** Ein Betrieb mit dem früheren Verfallstag 31. März — seit Z-11 ein Tag zum Erinnern. */
+const BIS_MAERZ = { urlaubUebertrag: 'stichtag' as const, urlaubStichtag: '03-31' };
+const VERJAEHRUNG: UebertragRegel = {};
 const stand = (jahr: number, posten: UrlaubsPosten[], regel: UebertragRegel, am: string) =>
   urlaubsStand(person, jahr, posten, regel, [], am);
 
 /** 2026 wurden 20 von 25 Tagen genommen. */
 const ZWANZIG: UrlaubsPosten[] = [{ von: '2026-07-06', tage: 20 }];
 
-describe('Fund 2: der Übertrag verfällt am Verfallstag, nicht am 1. Jänner', () => {
-  it('am 2. Jänner sind es 30 Tage, 5 davon aus dem Vorjahr, nutzbar bis 31. März', () => {
-    expect(stand(2027, ZWANZIG, BIS_MAERZ, '2027-01-02')).toMatchObject({
-      rest: 30, anspruch: 30, uebertrag: 5, verfallen: 0, uebertragBis: '2027-03-31',
-    });
+/*
+  FUND 2 IST ÜBERHOLT (Z-11, Kanzlei-Recherche K-9): der Übertrag verfiel erst
+  am 1. Jänner, dann richtig am 31. März — seither gar nicht mehr an einem
+  vereinbarten Tag (§ 12 UrlG). Geblieben ist die Frage dahinter: Startseite,
+  Urlaubsseite und Lohn-CSV sagen dieselbe Zahl.
+*/
+describe('Der frühere Verfallstag zieht nichts mehr ab', () => {
+  const regel = uebertragsRegel(BIS_MAERZ, null);
+
+  it('vor dem 31. März, an ihm und danach bleiben 30 Tage, 5 davon aus dem Vorjahr', () => {
+    for (const am of ['2027-01-02', '2027-03-31', '2027-04-01', '2027-12-31']) {
+      expect(stand(2027, ZWANZIG, regel, am), am).toMatchObject({ rest: 30, anspruch: 30, uebertrag: 5, verfallen: 0 });
+    }
   });
 
-  it('der Verfallstag selbst zählt noch, der Tag danach nicht mehr', () => {
-    expect(stand(2027, ZWANZIG, BIS_MAERZ, '2027-03-31').rest).toBe(30);
-    expect(stand(2027, ZWANZIG, BIS_MAERZ, '2027-04-01')).toMatchObject({ rest: 25, verfallen: 5, uebertragBis: null });
+  it('er ist der Tag zum Erinnern: der nächste ab heute, am Tag selbst noch derselbe', () => {
+    expect(erinnerungstag(BIS_MAERZ, '2027-01-02')).toBe('2027-03-31');
+    expect(erinnerungstag(BIS_MAERZ, '2027-03-31')).toBe('2027-03-31');
+    expect(erinnerungstag(BIS_MAERZ, '2027-04-01')).toBe('2028-03-31');
+    expect(erinnerungstag({ urlaubUebertrag: 'verjaehrung', urlaubStichtag: null }, '2027-01-02')).toBeNull();
+    expect(erinnerungstag({ ...BIS_MAERZ, urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }] }, '2027-01-02')).toBeNull();
   });
 
-  it('was vor dem Verfallstag genommen wird, zehrt vom Übertrag', () => {
-    const posten = [...ZWANZIG, { von: '2027-02-01', tage: 3 }];
-    expect(stand(2027, posten, BIS_MAERZ, '2027-02-10')).toMatchObject({ rest: 27, verfallen: 0 });
-    expect(stand(2027, posten, BIS_MAERZ, '2027-05-01')).toMatchObject({ rest: 25, genommen: 3, verfallen: 2 });
-  });
-
-  it('ein schon genehmigter Urlaub im Sommer nimmt den Übertrag nicht vorweg', () => {
-    const posten = [...ZWANZIG, { von: '2027-07-05', tage: 10 }];
-    expect(stand(2027, posten, BIS_MAERZ, '2027-01-02')).toMatchObject({ rest: 20, verfallen: 0 });
-    // Nach dem Stichtag: 5 verfallen, 10 vom neuen Anspruch.
-    expect(stand(2027, posten, BIS_MAERZ, '2027-04-01')).toMatchObject({ rest: 15, verfallen: 5 });
-  });
-
-  it('Urlaubsjahr ab Juli: der Verfallstag im März liegt im selben Urlaubsjahr', () => {
-    const regel: UebertragRegel = { ...BIS_MAERZ, jahresbeginn: '07-01' };
-    const p = { yearlyVacationDays: 25, initialVacationDays: null, appStartDate: '2025-07-01' };
-    const posten = [{ von: '2025-09-01', tage: 20 }];
-    expect(urlaubsStand(p, 2026, posten, regel, [], '2027-01-10')).toMatchObject({ rest: 30, uebertragBis: '2027-03-31' });
-    expect(urlaubsStand(p, 2026, posten, regel, [], '2027-04-01')).toMatchObject({ rest: 25, verfallen: 5 });
-  });
-
-  it('Lohn-CSV: im Jänner stehen 30, ab April 25 (der Verdacht aus der Prüfung)', () => {
+  it('Lohn-CSV: 30 im Jänner und im April', () => {
     const csv = (monat: number) => {
-      const stats = calcMonthStats(pia, [], [], 2027, monat, true, { regel: BIS_MAERZ, verlauf: ZWANZIG });
+      const stats = calcMonthStats(pia, [], [], 2027, monat, true, { regel, verlauf: ZWANZIG });
       return { stats, person: buildUserCsv(pia, [], stats, 2027, monat, true),
         alle: buildMonthCsv([{ user: pia, monthEntries: [], stats }], 2027, monat, true) };
     };
-    expect(csv(0).stats.urlaubRest).toBe(30);
-    expect(csv(0).person).toMatch(/Rest am Monatsende.*30 Tage/);
-    expect(csv(0).alle).toMatch(/;"?30(,0+)?"?(;|\r?\n)/);
-    expect(csv(2).stats.urlaubRest).toBe(30);
-    expect(csv(3).stats.urlaubRest).toBe(25);
-    expect(csv(3).person).toMatch(/Rest am Monatsende.*25 Tage/);
+    for (const monat of [0, 2, 3]) {
+      expect(csv(monat).stats.urlaubRest).toBe(30);
+      expect(csv(monat).person).toMatch(/Rest am Monatsende.*30 Tage/);
+      expect(csv(monat).alle).toMatch(/;"?30(,0+)?"?(;|\r?\n)/);
+    }
   });
 
-  it('Startseite, Urlaubsseite und Lohn-CSV sagen dieselbe Zahl — auch über den Verfallstag hinweg', () => {
-    const company = { urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' } as Company;
+  it('Startseite, Urlaubsseite und Lohn-CSV sagen dieselbe Zahl', () => {
+    const company = BIS_MAERZ as unknown as Company;
     const antraege = [
       { id: 'a', userId: 'p', art: 'Urlaub', status: 'Genehmigt', von: '2026-07-06', bis: '2026-07-31', tage: 20 },
-      // 3 Tage bis zum Verfallstag, 7 danach (der Ostermontag ist frei).
       { id: 'b', userId: 'p', art: 'Urlaub', status: 'Genehmigt', von: '2027-03-30', bis: '2027-04-09', tage: 9 },
     ] as Vacation[];
     antraege[1] = { ...antraege[1], tage: urlaubsTage(MO_FR, '2027-03-30', '2027-04-09').length };
     const verlauf = antraege.flatMap((a) => urlaubsTage(MO_FR, a.von, a.bis).map((t) => ({ von: t, tage: 1 })));
     for (const [monat, letzter] of [[0, '2027-01-31'], [3, '2027-04-30'], [11, '2027-12-31']] as const) {
-      const s = calcMonthStats(pia, [], [], 2027, monat, true, { regel: BIS_MAERZ, verlauf });
-      expect(resturlaubAus(antraege, pia, company, [], letzter).rest, letzter).toBe(s.urlaubRest - s.urlaubVerplant);
+      const s = calcMonthStats(pia, [], [], 2027, monat, true, { regel, verlauf });
+      expect(resturlaubAus(antraege, pia, company, [], [], letzter).rest, letzter).toBe(s.urlaubRest - s.urlaubVerplant);
     }
   });
 });
@@ -104,11 +99,6 @@ describe('Fund 3: zu viel genommener Urlaub wird nicht geschenkt', () => {
     expect(stand(2027, posten, VERJAEHRUNG, '2027-12-31').rest).toBe(0);
     expect(stand(2028, posten, VERJAEHRUNG, '2028-12-31').rest).toBe(0);
     expect(stand(2029, posten, VERJAEHRUNG, '2029-06-01').rest).toBe(25);
-  });
-
-  it('Verfallstag: 22 vor und nach dem Stichtag', () => {
-    expect(stand(2027, ZUVIEL, BIS_MAERZ, '2027-01-02')).toMatchObject({ rest: 22, verfallen: 0 });
-    expect(stand(2027, ZUVIEL, BIS_MAERZ, '2027-06-01')).toMatchObject({ rest: 22, verfallen: 0 });
   });
 });
 
@@ -157,38 +147,29 @@ describe('Fund 4: gezählt werden die gebuchten Tage', () => {
   });
 
   it('nachgefragt wird nur für Urlaube über eine Grenze', () => {
-    expect(reichtUeberAbschnitt(URLAUB, VERJAEHRUNG)).toBe(true);
-    expect(reichtUeberAbschnitt({ von: '2027-03-29', bis: '2027-04-02' }, VERJAEHRUNG)).toBe(false);
-    expect(reichtUeberAbschnitt({ von: '2027-03-29', bis: '2027-04-02' }, BIS_MAERZ)).toBe(true);
-    expect(reichtUeberAbschnitt({ von: '2027-03-29', bis: '2027-03-31' }, BIS_MAERZ)).toBe(false);
+    expect(reichtUeberJahr(URLAUB, VERJAEHRUNG)).toBe(true);
+    expect(reichtUeberJahr({ von: '2027-03-29', bis: '2027-04-02' }, VERJAEHRUNG)).toBe(false);
+    expect(reichtUeberJahr({ von: '2027-03-29', bis: '2027-04-02' }, { jahresbeginn: '04-01' })).toBe(true);
   });
 });
 
 /**
  * BLEIBT GLEICH. Die Rechnung von vor dem 24.12.2026, hier festgehalten: wo
- * nie jemand im Minus war und kein Verfallstag bevorsteht, darf sich keine
- * Zahl ändern.
+ * nie jemand im Minus war, darf sich keine Zahl ändern.
  */
-function bisher(jahr: number, posten: readonly UrlaubsPosten[], regel: UebertragRegel) {
+function bisher(jahr: number, posten: readonly UrlaubsPosten[]) {
   let g: { jahr: number; offen: number }[] = [];
   let minus = false;
   let verfallen = 0;
   for (let j = 2024; j <= jahr; j += 1) {
-    verfallen = 0;
-    const weg = (grenze: number) => {
-      verfallen += g.filter((x) => x.jahr < grenze).reduce((s, x) => s + Math.max(0, x.offen), 0);
-      g = g.filter((x) => x.jahr >= grenze);
-    };
-    if (regel.art === 'verjaehrung') weg(j - VERJAEHRUNG_JAHRE);
+    verfallen = g.filter((x) => x.jahr < j - VERJAEHRUNG_JAHRE).reduce((s, x) => s + Math.max(0, x.offen), 0);
+    g = g.filter((x) => x.jahr >= j - VERJAEHRUNG_JAHRE);
     g.push({ jahr: j, offen: 25 });
-    let erledigt = regel.art !== 'stichtag' || j === 2024;
     for (const p of posten.filter((x) => Number(x.von.slice(0, 4)) === j)) {
-      if (!erledigt && p.von > `${j}-${regel.stichtag}`) { weg(j); erledigt = true; }
       let rest = p.tage;
       for (const x of g) { const n = Math.min(rest, Math.max(0, x.offen)); x.offen -= n; rest -= n; }
       if (rest > 0) { g[g.length - 1].offen -= rest; minus = true; }
     }
-    if (!erledigt) weg(j);
   }
   return { rest: g.reduce((s, x) => s + x.offen, 0), verfallen, minus };
 }
@@ -209,15 +190,12 @@ describe('Bleibt gleich', () => {
           if (tage > 0) posten.push({ von: `${j}-${monat}-15`, tage });
         }
       }
-      for (const regel of [VERJAEHRUNG, BIS_MAERZ]) {
-        for (let j = 2024; j <= 2029; j += 1) {
-          const alt = bisher(j, posten, regel);
-          if (alt.minus) { mitMinus += 1; continue; }
-          const neu = urlaubsStand(p, j, posten, regel, [], `${j}-12-31`);
-          expect({ rest: neu.rest, verfallen: neu.verfallen }, `${i}/${j}/${regel.art}`)
-            .toEqual({ rest: alt.rest, verfallen: alt.verfallen });
-          verglichen += 1;
-        }
+      for (let j = 2024; j <= 2029; j += 1) {
+        const alt = bisher(j, posten);
+        if (alt.minus) { mitMinus += 1; continue; }
+        const neu = urlaubsStand(p, j, posten, VERJAEHRUNG, [], `${j}-12-31`);
+        expect({ rest: neu.rest, verfallen: neu.verfallen }, `${i}/${j}`).toEqual({ rest: alt.rest, verfallen: alt.verfallen });
+        verglichen += 1;
       }
     }
     expect(verglichen).toBeGreaterThan(3000);

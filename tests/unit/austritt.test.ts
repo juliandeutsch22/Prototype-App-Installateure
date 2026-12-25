@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calcMonthStats, pflichtTage } from '@/lib/time';
+import { pflichtTage } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { eintrittsHinweis } from '@/features/time/eintrittsHinweis';
 import { austrittFehler, alsEntwurf, alsProfil, entwurfFehler, leererEntwurf } from '@/features/users/benutzerEntwurf';
 import { ohneSollAussage, personenImMonat } from '@/features/accounting/personenImMonat';

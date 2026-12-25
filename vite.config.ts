@@ -493,12 +493,14 @@ export function leistungPruefen(m: LeistungsMessung, budget: Leistungsbudget, ba
  */
 function leistungswaechter(): Plugin {
   let melden: (text: string) => void = () => undefined;
+  let ohneAdresse = false;
   return {
     name: 'leistungswaechter',
     apply: 'build',
     configResolved(config) {
       // `this.info` blendet Vite aus; die Zeile soll im Bauprotokoll stehen.
       melden = (text) => config.logger.info(text);
+      ohneAdresse = !config.env?.VITE_SUPABASE_URL;
     },
     // Nach Vites eigener Nacharbeit (Ladehilfe, Liste der Abhängigkeiten): gemessen wird, was ausgeliefert wird.
     generateBundle: { order: 'post', handler(_optionen, bundle) {
@@ -555,6 +557,14 @@ function leistungswaechter(): Plugin {
           `Einstieg ${m.einstiegKB} KB, ${m.bausteine} Bausteine, ${m.importierenEinstieg} binden den Einstieg ein; ` +
           `schwerste Ansichten: ${schwerste}`,
       );
+      /*
+        OHNE ZUGANGSADRESSE MISST DER BAU ZU WENIG (25.12.2026): der Bau streicht
+        dann, was hinter ihr liegt. Örtlich war Paket 21 so im Budget, in der CI
+        darüber. Ausgeliefert wird immer mit Adresse.
+      */
+      if (ohneAdresse) {
+        melden('Leistung: ohne VITE_SUPABASE_URL gebaut — gemessen wird rund 1 KB weniger, als ausgeliefert wird.');
+      }
       if (fehler.length) {
         this.error(`Leistungsbudget überschritten (leistungsbudget.json):\n  - ${fehler.join('\n  - ')}`);
       }
@@ -590,6 +600,15 @@ function vomEinsteigErreichbar(id: string, meta?: SchnittMeta): boolean {
 }
 
 const KLEINTEILE = /\/src\/(components\/(Abschnitt|Card|Fensteraktionen|IconButton|InfoHint|KnopfLink|ListRow|StatusBadge|Symbolknoepfe|Wert)\.tsx|features\/nachrichten\/fotoUebergabe\.ts|features\/vacations\/abwesenheitText\.ts|lib\/(betrag|csvZelle|papierkorb|db\/pg\/suche)\.ts)$/;
+
+/** Zeitkonto, Urlaubsanspruch, Wegzeit und Dienstverhältnisse: dieselben sechs Ansichten brauchen sie. */
+const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegzeit|db\/pg\/(urlaubsanspruch|zeitkonto))\.ts$/;
+
+/** Je zwei bis vier Regeln von 170 bis 700 Byte, die dieselben Ansichten zusammen holen (Pakete 21 und 24). Ohne die Planung: ihre zögen Termine und Abwesenheiten mit, 5 KB mehr in der Baustellenakte. */
+const GEMEINSAM_GEHOLT: [string, RegExp][] = [
+  ['belegregeln', /\/src\/features\/invoices\/(reverseCharge|skonto|stornoBelegTag|zahlstand)\.ts$/],
+  ['neuformular', /\/src\/(components\/NeuFormular\.tsx|lib\/formularEntwurf\.ts)$/],
+];
 
 /**
  * WIE DER BAU IN BAUSTEINE GESCHNITTEN WIRD (L7, 17.11.2026).
@@ -667,7 +686,15 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     ein Dutzend Anfragen je Ansicht für zusammen 4 KB. Zusammen sind sie eine.
     In `gemeinsam` hat es dafür keinen Platz mehr (Grenze 100 KB).
   */
-  return KLEINTEILE.test(id) ? 'kleinteile' : undefined;
+  if (KLEINTEILE.test(id)) return 'kleinteile';
+  /*
+    DIE ZEITREGELN EBENSO (Paket 21): einzeln sechs Dateien von 300 Byte bis
+    4 KB, die Zeiterfassung, Urlaub, Mitarbeiterübersicht, Akte, Startseite und
+    Einstellungen fast immer zusammen holen.
+  */
+  if (ZEITREGELN.test(id)) return 'zeitregeln';
+  // Ebenso Belege und das Fenster „Neu“: zusammen mit Paket 24 waren es sonst 263 Dateien.
+  return GEMEINSAM_GEHOLT.find(([, muster]) => muster.test(id))?.[0];
 }
 
 const KENNUNG = fassungsKennung();

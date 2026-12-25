@@ -10,7 +10,7 @@ test('Die drei Akten behalten ihre Schreibwege und geschützten Entwürfe', asyn
     .eq('company_id', BETRIEB).eq('project_number', BAUSTELLE.nummer).single();
   const { data: kunde, error: kFehler } = await admin.from('customers').select('id, notes')
     .eq('company_id', BETRIEB).eq('name', BAUSTELLE.kunde).single();
-  const { data: person, error: pFehler } = await admin.from('users').select('id, name, role')
+  const { data: person, error: pFehler } = await admin.from('users').select('id, name, role, eintritt, app_start_date')
     .eq('company_id', BETRIEB).eq('email', MONTEUR.email).single();
   expect([bFehler, kFehler, pFehler]).toEqual([null, null, null]);
   await anmelden(page, CHEFIN.email);
@@ -63,6 +63,11 @@ test('Die drei Akten behalten ihre Schreibwege und geschützten Entwürfe', asyn
     await expect(page.getByRole('heading', { name: 'Rechnungen', exact: true })).toBeVisible();
     await keineFehlermeldung(page);
 
+    /*
+      EIN ALTKONTO OHNE EINTRITT UND SALDO-START (E-F6, Paket 21): nur der Name
+      ändert sich, und beides bleibt leer. Vorher wurde daraus „heute“.
+    */
+    expect((await admin.from('users').update({ eintritt: null, app_start_date: null }).eq('id', person!.id)).error).toBeNull();
     await page.goto(`/user-mgmt/${person!.id}`);
     await expect(page.getByRole('tab')).toHaveText(['Profil', 'Arbeitszeit und Urlaub', 'Zugang und Rechte']);
     await (await seitenAktion(page, 'Bearbeiten')).click();
@@ -71,8 +76,8 @@ test('Die drei Akten behalten ihre Schreibwege und geschützten Entwürfe', asyn
     await pFenster.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(pFenster).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Max Monteur · Aktenprüfung' })).toBeVisible();
-    expect((await admin.from('users').select('name, role').eq('id', person!.id).single()).data)
-      .toEqual({ name: 'Max Monteur · Aktenprüfung', role: person!.role });
+    expect((await admin.from('users').select('name, role, eintritt, app_start_date').eq('id', person!.id).single()).data)
+      .toEqual({ name: 'Max Monteur · Aktenprüfung', role: person!.role, eintritt: null, app_start_date: null });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Max Monteur · Aktenprüfung' })).toBeVisible();
     await page.getByRole('tab', { name: 'Arbeitszeit und Urlaub' }).click();
@@ -86,7 +91,7 @@ test('Die drei Akten behalten ihre Schreibwege und geschützten Entwürfe', asyn
     for (const antwort of await Promise.all([
       admin.from('projects').update({ description: baustelle!.description }).eq('company_id', BETRIEB).eq('id', baustelle!.id),
       admin.from('customers').update({ notes: kunde!.notes }).eq('company_id', BETRIEB).eq('id', kunde!.id),
-      admin.from('users').update({ name: person!.name }).eq('company_id', BETRIEB).eq('id', person!.id),
+      admin.from('users').update({ name: person!.name, eintritt: person!.eintritt, app_start_date: person!.app_start_date }).eq('company_id', BETRIEB).eq('id', person!.id),
     ])) expect(antwort.error).toBeNull();
   }
 });

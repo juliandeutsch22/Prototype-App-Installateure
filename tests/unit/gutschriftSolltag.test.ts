@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**
@@ -41,18 +42,18 @@ describe('Krank und Urlaub an einem freien Tag', () => {
 
   it('schreiben im Saldo nichts gut — wie in der Monatsauswertung', () => {
     const eintraege = [...juni(), ...frei];
-    expect(calcOverallSaldo(pia, eintraege, true).saldoH).toBe(0);
+    expect(calcOverallSaldo(pia, eintraege, true, []).saldoH).toBe(0);
     expect(calcMonthStats(pia, eintraege, [], 2026, 5, true).saldoMin).toBe(0);
   });
 
   it('Gegenprobe: an einem Arbeitstag schreibt Krank das Tagessoll gut', () => {
     const eintraege = [...juni().filter((e) => e.date !== '2026-06-15'), tag('2026-06-15', 'Krank')];
-    expect(calcOverallSaldo(pia, eintraege, true).saldoH).toBe(0);
+    expect(calcOverallSaldo(pia, eintraege, true, []).saldoH).toBe(0);
     const ohne = juni().filter((e) => e.date !== '2026-06-15');
-    expect(calcOverallSaldo(pia, ohne, true).saldoH).toBe(-8);
+    expect(calcOverallSaldo(pia, ohne, true, []).saldoH).toBe(-8);
   });
 
   it('der Tag zählt weiter als gebucht — nur nicht als Gutschrift', () => {
-    expect(calcOverallSaldo(pia, [...juni(), ...frei], true).daysWithoutEntry).toBe(0);
+    expect(calcOverallSaldo(pia, [...juni(), ...frei], true, []).daysWithoutEntry).toBe(0);
   });
 });

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { nachtzeitVon, ueberstundenRegelVon } from '@/lib/lohnregeln';
 import { listUsers } from '@/lib/db/users';
-import { listAnpassungen } from '@/lib/db/urlaubsanspruch';
+import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { listProjectsByNumbers } from '@/lib/db/projects';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import {
@@ -19,8 +19,6 @@ import { listFeldwerte } from '@/lib/db/zeitfelder';
 import { offeneAngaben, werteJeBuchung } from '@/lib/zeitfelder';
 import { useFeldsatz, useFeldwerte } from '@/features/time/useZeitfelder';
 import {
-  calcMonthStats,
-  calcCompleteness,
   fmtMin,
   localDateStr,
   offeneWerktage,
@@ -30,9 +28,11 @@ import {
   tagesAnteil,
   todayStr,
 } from '@/lib/time';
+import { calcMonthStats, calcCompleteness } from '@/lib/monatsauswertung';
+import { mitHinweisen } from '@/lib/urlaubsregeln';
 import { einstufungText } from '@/lib/einstufung';
 import type { WithId } from '@/lib/db/core';
-import type { AppUser, Project, TimeEntry, UrlaubsanspruchAnpassung } from '@/types';
+import type { AppUser, Project, TimeEntry, UrlaubHinweis, UrlaubsanspruchAnpassung } from '@/types';
 import { fuehrtZeitkonto } from '@/lib/permissions';
 import { istDeaktiviert, ohneSollAussage, personenImMonat } from './personenImMonat';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -52,6 +52,8 @@ import ArbeitszeitGrenzenKarte from './ArbeitszeitGrenzenKarte';
 import { useArbeitszeitGrenzen } from './useArbeitszeitGrenzen';
 import { montagVon, type Grenzfall } from './arbeitszeitGrenzen';
 import PersonFenster from './PersonFenster';
+import { tagDavor } from './kontoBuchungen';
+import { ueberstundenNachTagesgrenze } from './ueberstunden';
 import UebersichtListe, { type UebersichtZeile } from './UebersichtListe';
 import { TippBereich } from './Streifen';
 import { gesamtsaldenLaden } from '@/features/vacations/zeitguthaben';
@@ -68,8 +70,9 @@ import { wochenTitel } from '@/features/assignments/planungKopf';
 import TimeForm from '@/features/time/TimeForm';
 import { KrankmeldungKarte } from '@/features/vacations/Krankmeldungen';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import MonatAbschliessen from './MonatAbschliessen';
 import { InputField, SelectField } from '@/components/Field';
-import { abgeschlosseneMonate, abschlussStand, listMonatsabschluesse, monatAbschliessen, monatOeffnen, type Monatsabschluss } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, abschlussAenderungen, abschlussStand, listMonatsabschluesse, monatOeffnen, zeitkontoMonatsende, type AbschlussAenderung, type Monatsabschluss } from '@/lib/db/zeitkonto';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
@@ -85,6 +88,7 @@ import {
   entriesInRange,
 } from './export';
 import { datumAT } from '@/lib/datum';
+import { dienstAm } from '@/lib/dienstAm';
 
 const MONTHS = [
   'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -93,6 +97,21 @@ const MONTHS = [
 
 /** Wie viele Jahre die Auswahl zurückreicht — wie bisher: das laufende und vier davor. */
 const JAHRE_ZURUECK = 4;
+
+/** „abgeschlossen am 03.08.2026 von Petra Perl“ — in der Kennzahl und als erste Zeile der Monats-CSV. */
+function abschlussText(a: Pick<Monatsabschluss, 'aktion' | 'am' | 'vonName'>): string {
+  return `${a.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(localDateStr(new Date(a.am)))}${a.vonName ? ` von ${a.vonName}` : ''}`;
+}
+
+/** „Austritt von Anna Huber: bisher ohne, jetzt 16.10.2026 (03.12.2026, Petra Perl)“ */
+function aenderungText(a: AbschlussAenderung): string {
+  const wert = (tag: string | null) => (tag ? datumAT(tag) : 'ohne');
+  const wer = a.name ?? 'Ausgeschiedene Person';
+  const was = a.feld === 'angelegt'
+    ? `${wer} neu angelegt, Zeitkonto ab ${wert(a.neu)}`
+    : `${{ eintritt: 'Eintritt', app_start_date: 'Saldo-Start', austritt: 'Austritt' }[a.feld]} von ${wer}: bisher ${wert(a.alt)}, jetzt ${wert(a.neu)}`;
+  return `${was} (${datumAT(localDateStr(new Date(a.am)))}${a.von ? `, ${a.von}` : ''})`;
+}
 
 /** Was im Seitenfenster gerade steht, wenn es nicht die Person ist. */
 type Aufgabe =
@@ -137,6 +156,7 @@ export default function AccountingView() {
   const { user, company, einblick } = useAuth();
   const zeitAn = useModul('zeiterfassung');
   const timerAn = useModul('zeiterfassung.timer');
+  const urlaubAn = useModul('urlaub');
   /*
     IM SUPPORTZUGANG SIND ZEITBUCHUNGEN VERSCHLOSSEN (Art. 9 DSGVO, in jeder
     Stufe). Gerechnet ergäbe das „11 Tage fehlen, −88:00“ für jeden — ein
@@ -233,6 +253,8 @@ export default function AccountingView() {
   */
   const abschlussAn = company?.zeitMonatsabschluss === true;
   const [abschluesse, setAbschluesse] = useState<Monatsabschluss[]>([]);
+  /** Der Verlauf ist da — vorher ist „noch offen“ keine Aussage. */
+  const [abschlussGeladen, setAbschlussGeladen] = useState(false);
   const [abschlussVersuch, setAbschlussVersuch] = useState(0);
   const [abschlussFrage, setAbschlussFrage] = useState<'abschliessen' | 'oeffnen' | null>(null);
   const [oeffnenGrund, setOeffnenGrund] = useState('');
@@ -240,15 +262,30 @@ export default function AccountingView() {
     if (!user || !abschlussAn) return;
     let weg = false;
     listMonatsabschluesse(user.companyId)
-      .then((rows) => { if (!weg) setAbschluesse(rows); })
+      .then((rows) => { if (!weg) { setAbschluesse(rows); setAbschlussGeladen(true); } })
       .catch(() => { if (!weg) setNebenFehler('Der Stand des Monatsabschlusses'); });
     return () => { weg = true; };
   }, [user, abschlussAn, abschlussVersuch]);
   const abschlussDesMonats = abschlussStand(abschluesse).get(monthPrefix) ?? null;
   const monatAbgeschlossen = abgeschlosseneMonate(abschluesse, abschlussAn).has(monthPrefix);
-  const monatVergangen = monthPrefix < todayStr().slice(0, 7);
   // Wie `zeit_monat_abschliessen`: Buchhaltung, Geschäftsführung, Administration — im Supportzugang nicht.
   const darfAbschliessen = !!user && !imSupport && ['Buchhaltung', 'Geschäftsführung', 'Administrator'].includes(user.role);
+  /*
+    NACH DEM ABSCHLUSS GEÄNDERT (N-Z-3): Eintritt, Austritt und Saldo-Start
+    bleiben änderbar und verschieben das Soll des abgeschlossenen Monats. Das
+    steht hier, sonst weicht die Lohnverrechnung unbemerkt ab.
+  */
+  const [danachGeaendert, setDanachGeaendert] = useState<AbschlussAenderung[]>([]);
+  useEffect(() => {
+    setDanachGeaendert([]);
+    if (!monatAbgeschlossen || !darfAbschliessen) return;
+    let weg = false;
+    abschlussAenderungen(monthPrefix)
+      .then((z) => { if (!weg) setDanachGeaendert(z); })
+      .catch(() => { if (!weg) setNebenFehler('Die Änderungen nach dem Monatsabschluss'); });
+    return () => { weg = true; };
+  }, [monatAbgeschlossen, darfAbschliessen, monthPrefix, abschlussVersuch]);
+  const monatVergangen = monthPrefix < todayStr().slice(0, 7);
   const monatsAnfang = `${monthPrefix}-01`;
   const monatsLetzter = localDateStr(new Date(year, month + 1, 0));
   const ladenVon = [plusTage(monatsAnfang, -7), ...(ansicht === 'woche' ? [montag] : [])].sort()[0];
@@ -445,7 +482,8 @@ export default function AccountingView() {
   const [urlaubFehlerFuer, setUrlaubFehlerFuer] = useState<string | null>(null);
   const [urlaubVersuch, setUrlaubVersuch] = useState(0);
   const fruehesterStart = useMemo(
-    () => users.map((u) => u.appStartDate).filter((d): d is string => !!d).sort()[0] ?? null,
+    () => users.flatMap((u) => [u.appStartDate, ...(u.fruehereDienste ?? []).map((d) => d.start)])
+      .filter((d): d is string => !!d).sort()[0] ?? null,
     [users],
   );
   const urlaubVon = fruehesterStart && fruehesterStart < `${year}-01-01` ? fruehesterStart : `${year}-01-01`;
@@ -493,12 +531,17 @@ export default function AccountingView() {
     deshalb ein sichtbarer Teilfehler, kein stilles Weiterrechnen.
   */
   const [anpassungen, setAnpassungen] = useState<UrlaubsanspruchAnpassung[]>([]);
+  /** Ohne sie verjährt nichts (Z-12) — scheitert das Laden, steht der Urlaub eher zu hoch als zu niedrig da, und die Seite sagt es. */
+  const [hinweise, setHinweise] = useState<UrlaubHinweis[]>([]);
   useEffect(() => {
     if (!user) return;
     let abgemeldet = false;
     listAnpassungen(user.companyId)
       .then((rows) => { if (!abgemeldet) setAnpassungen(rows); })
       .catch(() => { if (!abgemeldet) setNebenFehler('Die Anpassungen des Urlaubsanspruchs'); });
+    listUrlaubHinweise(user.companyId)
+      .then((rows) => { if (!abgemeldet) setHinweise(rows); })
+      .catch(() => { if (!abgemeldet) setNebenFehler('Die Hinweise vor der Verjährung von Urlaub'); });
     return () => { abgemeldet = true; };
   }, [user]);
 
@@ -526,7 +569,6 @@ export default function AccountingView() {
   }, [vollstaendig, grundlage]);
   const bereit = !loading && (vollstaendig || standFuer === grundlage);
 
-  const urlaubsRegel = useMemo(() => uebertragsRegel(company), [company]);
   const halbeTage = dezemberHalbtage(company);
   // Nachtzeit und Überstundenmodell des Betriebs (Paket 2c) für die Ausleitung.
   const lohn = { nacht: nachtzeitVon(company), ueberstunden: ueberstundenRegelVon(company) };
@@ -587,6 +629,8 @@ export default function AccountingView() {
   */
   const [gesamt, setGesamt] = useState<Map<string, number> | 'laedt' | 'fehler'>('laedt');
   const gesamtGeholt = useRef(false);
+  /** Zählt mit jeder Auszahlung oder Berichtigung (Z-3): sie ändert den Saldo, aber keine Buchung im Blick. */
+  const [saldoStand, setSaldoStand] = useState(0);
   const personenStand = mitSaldo
     .map((u) => [u.uid, u.appStartDate, u.austritt, u.weeklyTargetHours, u.initialOvertime, u.workDays?.join(','), JSON.stringify(u.tagessoll ?? null), JSON.stringify(u.arbeitszeitVerlauf ?? null)].join(':'))
     .join('|');
@@ -612,7 +656,7 @@ export default function AccountingView() {
     };
     // Am Inhalt, nicht an der Identität der Arrays (siehe `grenzStand`).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, imSupport, bereit, personenStand, halbeTage, grenzStand]);
+  }, [user, imSupport, bereit, personenStand, halbeTage, grenzStand, saldoStand]);
 
   /** Die eigenen Buchungen je Person — einmal geordnet, nicht je Zeile über alle gefiltert. */
   const eigene = useMemo(() => {
@@ -647,7 +691,7 @@ export default function AccountingView() {
           // und von ihm nur Status und Tag: mehr trägt ein Urlaubstag nicht (L5).
           stats: calcMonthStats(u, monthEntries, (urlaub?.jahr ?? []) as TimeEntry[], year, month, halbeTage, {
             verlauf: (urlaub?.verlauf ?? []).map((e) => ({ von: e.date, tage: tagesAnteil(e.date, halbeTage) })),
-            regel: urlaubsRegel,
+            regel: mitHinweisen(uebertragsRegel(company, u), hinweise.filter((h) => h.userId === u.uid)),
             anpassungen: anpassungen.filter((a) => a.userId === u.uid),
           }),
           // Ohne Austrittsdatum ist ein Tag nach dem Ausscheiden keine Lücke; mit ihm zählt bis dahin jeder Tag (E87).
@@ -657,7 +701,7 @@ export default function AccountingView() {
         };
       });
     },
-    [personen, eigene, monthPrefix, year, month, urlaubJePerson, urlaubsRegel, halbeTage, anpassungen],
+    [personen, eigene, monthPrefix, year, month, urlaubJePerson, company, halbeTage, anpassungen, hinweise],
   );
 
   /**
@@ -740,7 +784,9 @@ export default function AccountingView() {
     if (ansicht !== 'woche') return m;
     const von = new Date(`${wochenTage[0]}T00:00:00`);
     const bis = new Date(`${wochenTage[6]}T00:00:00`);
-    for (const u of personen) {
+    for (const p of personen) {
+      // Die Woche kann über den Monatsrand reichen — die Person also, wie sie an deren Ende beschäftigt war (Z-5).
+      const u = dienstAm(users.find((x) => x.uid === p.uid) ?? p, wochenTage[6]);
       const own = (eigene.get(u.uid) ?? []).filter((e) => e.date >= wochenTage[0] && e.date <= wochenTage[6]);
       m.set(
         u.uid,
@@ -756,7 +802,7 @@ export default function AccountingView() {
       );
     }
     return m;
-  }, [ansicht, personen, eigene, wochenTage, halbeTage, heute, grenzenJePerson]);
+  }, [ansicht, personen, users, eigene, wochenTage, halbeTage, heute, grenzenJePerson]);
 
   const angezeigteSumme = useMemo(() => {
     if (ansicht !== 'woche') return summe;
@@ -916,6 +962,13 @@ export default function AccountingView() {
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
   }, [fensterSchluessel]);
 
+  /** Überstunden und Mehrarbeit eines Monats im Modell „Tagesgrenze“ — dieselben Zahlen wie in der Monats-CSV. */
+  const mitTagesgrenze = lohn.ueberstunden.modell === 'tagesgrenze';
+  function ueberstundenDesMonats(r: (typeof alleRows)[number]): number {
+    const ue = ueberstundenNachTagesgrenze(r.user, r.monthEntries, lohn.ueberstunden, halbeTage, r.vorlauf, lohn.nacht);
+    return ue ? Math.round(ue.fuenfzigMin + ue.hundertMin + (ue.mehrarbeitTeilzeitMin ?? 0)) : 0;
+  }
+
   /** Ohne geladenen Urlaub geht keine CSV hinaus — sie trüge einen falschen Resturlaub (Z7). */
   function urlaubFehltFuerCsv(): boolean {
     if (urlaubBekannt) return false;
@@ -927,11 +980,21 @@ export default function AccountingView() {
     return true;
   }
 
-  function exportMonthCsv() {
+  /** `abschluss`: gleich nach dem Abschließen übergeben, denn der Verlauf lädt dann noch. */
+  async function exportMonthCsv(abschluss = monatAbgeschlossen && abschlussDesMonats ? abschlussText(abschlussDesMonats) : undefined) {
     if (urlaubFehltFuerCsv()) return;
     // Bewusst alleRows: der Monatsexport ist ein Abschluss und darf nicht
     // davon abhaengen, was gerade im Suchfeld steht.
-    downloadCsv(buildMonthCsv(alleRows, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport), monthCsvFilename(year, month));
+    let zeitkonto: Awaited<ReturnType<typeof zeitkontoMonatsende>>;
+    try {
+      zeitkonto = await zeitkontoMonatsende(monthPrefix);
+    } catch {
+      // Ohne den Stand ginge die Datei mit zwei Spalten weniger hinaus — wie beim Urlaub wartet sie lieber.
+      toast.error('Das Zeitkonto am Monatsende konnte nicht geladen werden — bitte die CSV noch einmal herunterladen.');
+      return;
+    }
+    const zeilen = alleRows.map((r) => ({ ...r, zeitkonto: zeitkonto.get(r.user.uid) }));
+    downloadCsv(buildMonthCsv(zeilen, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport, abschluss), monthCsvFilename(year, month));
     toast.success('Monats-CSV heruntergeladen');
   }
 
@@ -1086,7 +1149,7 @@ export default function AccountingView() {
         mehr={
           (rows.length > 0 || (abschlussAn && monatVergangen)) && !imSupport ? (
             <RowMenu about="Mitarbeiterübersicht" items={[
-              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: exportMonthCsv }] : []),
+              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: () => void exportMonthCsv() }] : []),
               ...(abschlussAn && monatVergangen && darfAbschliessen
                 ? [monatAbgeschlossen
                   ? { label: 'Monat wieder öffnen', onSelect: () => { setOeffnenGrund(''); setAbschlussFrage('oeffnen'); } }
@@ -1113,8 +1176,9 @@ export default function AccountingView() {
                   label="Abschluss"
                   value={monatAbgeschlossen ? 'abgeschlossen' : 'offen'}
                   hint={abschlussDesMonats
-                    ? `${abschlussDesMonats.aktion === 'abgeschlossen' ? 'abgeschlossen' : 'wieder geöffnet'} am ${datumAT(abschlussDesMonats.am.slice(0, 10))}${abschlussDesMonats.vonName ? ` von ${abschlussDesMonats.vonName}` : ''}${abschlussDesMonats.grund ? ` — ${abschlussDesMonats.grund}` : ''}`
+                    ? `${abschlussText(abschlussDesMonats)}${abschlussDesMonats.grund ? ` — ${abschlussDesMonats.grund}` : ''}`
                     : 'noch nicht abgeschlossen'}
+                  onOeffnen={darfAbschliessen && !monatAbgeschlossen ? () => setAbschlussFrage('abschliessen') : undefined}
                 />
               )}
               <Metric
@@ -1260,6 +1324,31 @@ export default function AccountingView() {
       )}
 
       {/*
+        DER ABSCHLUSS STAND NUR IM ⋯ (D4-C4): wer den Oktober prüfte, sah
+        „offen“ in der Kennzahl und keinen Weg weiter.
+      */}
+      {abschlussAn && abschlussGeladen && monatVergangen && !monatAbgeschlossen && darfAbschliessen && (
+        <Hinweiszeile>
+          <p>
+            {monatsName} ist noch offen.{' '}
+            <button type="button" className="link" onClick={() => setAbschlussFrage('abschliessen')}>Monat abschließen</button>
+          </p>
+        </Hinweiszeile>
+      )}
+
+      {danachGeaendert.length > 0 && (
+        <Hinweiszeile
+          stufe="warn"
+          einzelheiten={<ul>{danachGeaendert.map((a) => <li key={`${a.userId}${a.feld}${a.am}`}>{aenderungText(a)}</li>)}</ul>}
+        >
+          <p>
+            Seit dem Abschluss {danachGeaendert.length === 1 ? 'hat sich eine Angabe' : `haben sich ${danachGeaendert.length} Angaben`} geändert, die das
+            Soll dieses Monats {danachGeaendert.length === 1 ? 'trifft' : 'treffen'}.{' '}
+          </p>
+        </Hinweiszeile>
+      )}
+
+      {/*
         OFFENE FREIE ANGABEN DES MONATS (M06b): wie viele das Büro ergänzt
         („fehlt“) und wie viele nachzupflegen sind — an der Buchung im Fenster
         der Person steht, welche.
@@ -1301,7 +1390,7 @@ export default function AccountingView() {
               WARUM DIESE UNTERSCHEIDUNG. „Keine aktiven Mitarbeiter mit
               Zeitkonto" stand hier auch dann, wenn der Betrieb sehr wohl
               Benutzer hat — nur eben keinen, der ein Zeitkonto FÜHRT.
-              Die Administration tut das nie, die Geschäftsführung nur, wenn
+              Geschäftsführung und Administration tun das nur, wenn
               es in ihrer Benutzerakte eingeschaltet ist (siehe
               `fuehrtZeitkonto`); ohne das erscheinen sie hier nicht, auch
               nicht mit eigenen Buchungen.
@@ -1314,7 +1403,7 @@ export default function AccountingView() {
             {alleRows.length === 0
               ? users.length === 0
                 ? 'Noch keine Benutzer angelegt.'
-                : 'Kein Konto erscheint in dieser Auswertung. Hier steht, wer ein Zeitkonto führt: Monteure, Verwaltung, Buchhaltung und Projektleiter, die Geschäftsführung nur, wenn es in ihrer Benutzerakte eingeschaltet ist. Der Administrator steht hier nie.'
+                : 'Kein Konto erscheint in dieser Auswertung. Hier steht, wer ein Zeitkonto führt: Monteure, Verwaltung, Buchhaltung und Projektleiter, Geschäftsführung und Administrator nur, wenn es in ihrer Benutzerakte eingeschaltet ist.'
               : suche
                 ? `Kein Mitarbeiter passt zu „${suche}“.`
                 : 'Alle Zeitkonten sind vollständig.'}
@@ -1421,6 +1510,12 @@ export default function AccountingView() {
               onCsv={() => exportUserCsv(personZeile.user)}
               onBericht={() => setExportFor(personZeile.user)}
               gesamtsaldoH={gesamt === 'laedt' ? null : gesamt instanceof Map ? gesamt.get(personZeile.user.uid) : undefined}
+              zeitkontoBuchen={imSupport || (user.role === 'Buchhaltung' && personZeile.user.uid === user.uid) ? undefined : {
+                // Der Monatsletzte, solange er vorbei und der Monat offen ist.
+                vorgabeTag: monatAbgeschlossen || monatsLetzter > todayStr() ? todayStr() : monatsLetzter,
+                ueberstundenMin: mitTagesgrenze ? ueberstundenDesMonats(personZeile) : undefined,
+                onGeaendert: () => setSaldoStand((n) => n + 1),
+              }}
               deaktiviert={personZeile.deaktiviert}
               urlaubUnbekannt={!urlaubBekannt}
               zeitfelder={feldsatz.an ? { definitionen: feldsatz.definitionen, werte: feldwerte.werte, offen: offenFuer } : undefined}
@@ -1477,22 +1572,36 @@ export default function AccountingView() {
         }}
       />
 
-      <ConfirmDialog
+      <MonatAbschliessen
         open={abschlussFrage === 'abschliessen'}
-        title={`${monatsName} abschließen?`}
-        confirmLabel="Abschließen"
-        confirmTone="primary"
-        message="Danach lässt sich in diesem Monat nichts mehr buchen, ändern oder löschen — auch nicht vom Büro und nicht über Urlaub, Krankmeldung oder Timer. Wer noch etwas ändern muss, stellt einen Korrekturantrag. Der Monat lässt sich mit Grund wieder öffnen."
+        monat={monthPrefix}
+        monatsName={monatsName}
+        tageOhneBuchung={bereit && !error ? { tage: offeneTage, personen: luecken } : null}
+        grenzenOhneGrund={grenzDaten.zaehlung.offen}
+        urlaubAn={urlaubAn}
+        ueberstunden={abschlussFrage === 'abschliessen' && mitTagesgrenze
+          ? alleRows.filter((r) => !r.ohneSoll && r.user.appStartDate && !(user.role === 'Buchhaltung' && r.user.uid === user.uid))
+            .map((r) => ({
+              uid: r.user.uid, name: r.user.name, minuten: ueberstundenDesMonats(r),
+              // Wer im selben Monat aus- und wieder eintrat: das Konto, das abgerechnet wird, reicht bis vor den neuen Beginn (Z-5).
+              tag: r.user.wiedereintritt && r.user.wiedereintritt.ab <= monatsLetzter ? tagDavor(r.user.wiedereintritt.ab) : monatsLetzter,
+            })).filter((x) => x.minuten > 0)
+          : null}
+        companyId={user.companyId}
+        onGebucht={() => setSaldoStand((n) => n + 1)}
+        onTage={() => { setAbschlussFrage(null); if (!nurLuecken) filterUmschalten(); }}
+        onGrenzen={() => {
+          setAbschlussFrage(null);
+          // Erst nach dem Schließen: solange der Dialog offen ist, steht die Seite dahinter still.
+          window.setTimeout(() => document.getElementById('arbeitszeitgrenzen')?.scrollIntoView({ block: 'start' }), 0);
+        }}
+        onPerson={(uid) => { setAbschlussFrage(null); setPerson({ uid, tag: null }); }}
         onCancel={() => setAbschlussFrage(null)}
-        onConfirm={async () => {
-          try {
-            await monatAbschliessen(monthPrefix);
-          } catch (e) {
-            throw new Error(grundAus(e, 'Der Monat konnte nicht abgeschlossen werden.'));
-          }
+        onFertig={() => {
           setAbschlussFrage(null);
           setAbschlussVersuch((v) => v + 1);
-          toast.success(`${monatsName} abgeschlossen`);
+          const abschluss = abschlussText({ aktion: 'abgeschlossen', am: new Date().toISOString(), vonName: user.name });
+          toast.success(`${monatsName} abgeschlossen`, rows.length > 0 ? { label: 'Monats-CSV herunterladen', onClick: () => void exportMonthCsv(abschluss) } : undefined);
         }}
       />
 

@@ -15,9 +15,12 @@ import {
   listGenehmigtNochNichtVorbei,
 } from '@/lib/db/vacations';
 import { getUserByUid, listUsers } from '@/lib/db/users';
-import { listAnpassungen } from '@/lib/db/urlaubsanspruch';
+import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { listEigeneFreistellungen, listOffeneFreistellungen } from '@/lib/db/freistellungen';
+import { anspruchstage } from '@shared/urlaubsjahr';
 import { istArztbesuch, type FreistellungArt } from '@shared/freistellung';
+import UrlaubHinweise from './UrlaubHinweise';
+import VerjaehrtBaldKarte from './VerjaehrtBaldKarte';
 import FreistellungFormular from './FreistellungFormular';
 import ArztbesuchFormular from './ArztbesuchFormular';
 import FreistellungListe from './FreistellungListe';
@@ -33,10 +36,12 @@ import {
   todayStr,
   urlaubsTage,
   urlaubsStand,
-  antragNachUrlaubsjahr,
+  tageWort,
   uebertragsRegel,
+  urlaubsanspruchIm,
   urlaubsJahrVon,
-  JAHRESBEGINN_VORGABE,
+  urlaubsjahrZeitraum,
+  type UebertragRegel,
   fmtDauer,
   dezemberHalbtage,
   tageGewicht,
@@ -46,7 +51,8 @@ import {
   vorzeichenTage,
   type SaldoResult,
 } from '@/lib/time';
-import type { AppUser, Betriebsurlaub, Freistellung, Krankmeldung, UrlaubsanspruchAnpassung, Vacation } from '@/types';
+import { antragNachUrlaubsjahr, mitHinweisen, nichtVerjaehrt } from '@/lib/urlaubsregeln';
+import type { AppUser, Betriebsurlaub, Company, Freistellung, Krankmeldung, UrlaubHinweis, UrlaubsanspruchAnpassung, Vacation } from '@/types';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';
 import type { WithId } from '@/lib/db/core';
@@ -138,6 +144,7 @@ interface UrlaubStand {
   eigene: WithId<Vacation>[];
   eigeneFrei: Freistellung[];
   meineAnpassungen: UrlaubsanspruchAnpassung[];
+  meineHinweise: UrlaubHinweis[];
   profil: AppUser | null;
   offene: WithId<Vacation>[];
   /** Genehmigter Urlaub im Zeitraum der offenen Anträge — für „Gleichzeitig im Urlaub“. */
@@ -152,7 +159,7 @@ interface UrlaubStand {
 
 /** Was es braucht, um den Resturlaub eines Antragstellers zu rechnen — oder dass es nicht kam. */
 type AntragstellerStand =
-  | { profil: AppUser; genehmigt: WithId<Vacation>[]; anpassungen: UrlaubsanspruchAnpassung[] }
+  | { profil: AppUser; genehmigt: WithId<Vacation>[]; anpassungen: UrlaubsanspruchAnpassung[]; regel: UebertragRegel }
   | 'fehler';
 
 /*
@@ -224,6 +231,8 @@ export default function VacationsView() {
     Antragsformular und wären sonst erst nach dem Scrollen zu sehen.
   */
   const zuDenOffenen = useRef(adresse.get('reiter') === 'antraege');
+  /** „Urlaub verjährt bald“ von der Startseite führt zu seiner Karte (Z-12). */
+  const zumVerjaehrten = adresse.get('reiter') === 'verjaehrt';
 
   /*
     DER LETZTE STAND (Stufe 3, `lib/zwischenspeicher.ts`): beim zweiten
@@ -241,6 +250,8 @@ export default function VacationsView() {
   const [offeneFrei, setOffeneFrei] = useState(() => anfang?.offeneFrei ?? 0);
   /** Die eigenen Anpassungen des Anspruchs (Elternkarenz, unbezahlter Urlaub). */
   const [meineAnpassungen, setMeineAnpassungen] = useState<UrlaubsanspruchAnpassung[]>(() => anfang?.meineAnpassungen ?? []);
+  /** Die eigenen Hinweise vor der Verjährung: nur mit ihnen verjährt alter Urlaub (Z-12). */
+  const [meineHinweise, setMeineHinweise] = useState<UrlaubHinweis[]>(() => anfang?.meineHinweise ?? []);
   const [offene, setOffene] = useState<WithId<Vacation>[]>(() => anfang?.offene ?? []);
   /*
     WER SONST IN DIESER ZEIT FREI HAT (17 H). Vorher suchte „Gleichzeitig im
@@ -352,11 +363,16 @@ export default function VacationsView() {
   const [eigeneKrank, setEigeneKrank] = useState<WithId<Krankmeldung>[]>(() => anfang?.eigeneKrank ?? []);
   const [betriebsurlaube, setBetriebsurlaube] = useState<WithId<Betriebsurlaub>[]>(() => anfang?.betriebsurlaube ?? []);
 
-  // Über die drei Angaben gemerkt, nicht über den Betrieb: sonst lüde jede Änderung an den Firmendaten die Seite neu.
-  const { art: uebertragArt, stichtag, jahresbeginn } = uebertragsRegel(company);
+  // Nur die Angaben zum Urlaubsjahr, nicht der Betrieb: sonst lüde jede Änderung an den Firmendaten die Seite neu.
+  const jahresangaben = JSON.stringify([company?.urlaubJahresbeginn, company?.urlaubsjahrVerlauf]);
+  const urlaubsjahrDesBetriebs = useMemo(() => {
+    const [urlaubJahresbeginn, urlaubsjahrVerlauf] = JSON.parse(jahresangaben) as [string | undefined, Company['urlaubsjahrVerlauf'] | undefined];
+    return { urlaubJahresbeginn, urlaubsjahrVerlauf };
+  }, [jahresangaben]);
+  /** Die eigene Regel: das Urlaubsjahr dieser Person und die Hinweise, die sie bekommen hat. */
   const regel = useMemo(
-    () => ({ art: uebertragArt, stichtag, jahresbeginn }),
-    [uebertragArt, stichtag, jahresbeginn],
+    () => mitHinweisen(uebertragsRegel(urlaubsjahrDesBetriebs, profil), meineHinweise),
+    [urlaubsjahrDesBetriebs, profil, meineHinweise],
   );
 
   const laden_ = useMemo(
@@ -365,7 +381,7 @@ export default function VacationsView() {
       setLaden(true);
       setError(null);
       try {
-        const [meine, profilDaten, anpassungen, frei] = await Promise.all([
+        const [alle, profilDaten, anpassungen, hinweise, frei] = await Promise.all([
           /*
             MEHR ALS DIE LETZTEN SECHZIG. Die Vorgabe reichte, solange nur das
             laufende Jahr zählte. Für den Übertrag hängt der Anspruch am
@@ -373,12 +389,15 @@ export default function VacationsView() {
             ausgerechnet das Älteste, also genau das, woraus der Übertrag
             kommt. 500 sind bei einem Menschen ein Berufsleben.
           */
-          listOwnVacations(user.companyId, user.uid, 500).then((l) => mitGebuchtenTeilen(l, user.uid, regel)),
+          listOwnVacations(user.companyId, user.uid, 500),
           getUserByUid(user.companyId, user.uid),
           // Nicht still: ohne sie stünde ein zu hoher Resturlaub da.
           listAnpassungen(user.companyId, user.uid),
+          listUrlaubHinweise(user.companyId, user.uid),
           listEigeneFreistellungen(user.companyId, user.uid),
         ]);
+        // Erst mit der Person steht fest, wo ihr Urlaubsjahr wechselt.
+        const meine = await mitGebuchtenTeilen(alle, user.uid, uebertragsRegel(urlaubsjahrDesBetriebs, profilDaten));
         setEigene(meine);
         setEigeneFrei(frei);
         if (buero) {
@@ -388,8 +407,9 @@ export default function VacationsView() {
             .finally(() => setOffeneFreiGeladen(true));
         }
         setMeineAnpassungen(anpassungen);
+        setMeineHinweise(hinweise);
         setProfil(profilDaten ?? null);
-        merken({ eigene: meine, eigeneFrei: frei, meineAnpassungen: anpassungen, profil: profilDaten ?? null });
+        merken({ eigene: meine, eigeneFrei: frei, meineAnpassungen: anpassungen, meineHinweise: hinweise, profil: profilDaten ?? null });
         /*
           NEBENBEI, UND STILL BEI EINEM FEHLER: die eigenen Krankmeldungen und
           der kommende Betriebsurlaub sind Zusatzauskünfte. Scheitern sie,
@@ -436,7 +456,7 @@ export default function VacationsView() {
         setErsterStand(true);
       }
     },
-    [user, darfEntscheiden, buero, company?.vacationApprovers, merken, regel],
+    [user, darfEntscheiden, buero, company?.vacationApprovers, merken, urlaubsjahrDesBetriebs],
   );
 
   useEffect(() => {
@@ -552,7 +572,7 @@ export default function VacationsView() {
       eigene
         // Zeitausgleich geht vom Zeitguthaben ab, nicht vom Urlaub.
         .filter((v) => v.status === 'Genehmigt' && !istZa(v))
-        .flatMap((v) => antragNachUrlaubsjahr(v, profil ?? undefined, halbeTage, regel.jahresbeginn, regel.stichtag)),
+        .flatMap((v) => antragNachUrlaubsjahr(v, profil ?? undefined, halbeTage, regel.jahresbeginn)),
     [eigene, profil, halbeTage, regel],
   );
   const stand = useMemo(
@@ -591,8 +611,7 @@ export default function VacationsView() {
     DER REST IM URLAUBSJAHR DES ANTRAGS. Wer im Dezember für Jänner plant,
     zieht vom neuen Anspruch ab, nicht vom alten — bei einem Urlaubsjahr ab
     Juli entsprechend. Liegt der Antrag im laufenden Jahr, ist es dieselbe
-    Zahl wie oben — außer er beginnt erst nach dem vereinbarten Verfallstag:
-    dann ist der Übertrag weg, und er zehrt nur vom neuen Anspruch.
+    Zahl wie oben.
   */
   const antragsJahr = urlaubsJahrVon(von, regel.jahresbeginn);
   const standZumAntrag = useMemo(
@@ -603,10 +622,8 @@ export default function VacationsView() {
     [antragsJahr, profil, stand, genehmigtePosten, regel, meineAnpassungen, heute, von],
   );
   const restImAntragsjahr = standZumAntrag.rest;
-  /** Was bis zum Beginn des Antrags noch verfällt — sonst passte „danach bleiben“ nicht zum Resturlaub oben. */
-  const verfaelltVorher = regel.art === 'stichtag'
-    ? standZumAntrag.verfallen - (antragsJahr === jahr ? stand.verfallen : 0)
-    : 0;
+  /** Was bis zum Beginn des Antrags noch verjährt — sonst passte „danach bleiben“ nicht zum Resturlaub oben. */
+  const verjaehrtVorher = antragsJahr !== jahr ? standZumAntrag.verfallen : 0;
 
   /**
    * DER RESTURLAUB DER ANTRAGSTELLER — für die, die entscheiden.
@@ -627,18 +644,22 @@ export default function VacationsView() {
     void Promise.all(
       uids.map(async (uid) => {
         try {
-          const [p, urlaube, anpassungen] = await Promise.all([
+          const [p, alle, anpassungen, hinweise] = await Promise.all([
             getUserByUid(user.companyId, uid),
-            listOwnVacations(user.companyId, uid, 500).then((l) => mitGebuchtenTeilen(l, uid, regel)),
+            listOwnVacations(user.companyId, uid, 500),
             listAnpassungen(user.companyId, uid),
+            listUrlaubHinweise(user.companyId, uid),
           ]);
           if (!p) return [uid, 'fehler'] as const;
+          const ihreRegel = uebertragsRegel(urlaubsjahrDesBetriebs, p);
+          const urlaube = await mitGebuchtenTeilen(alle, uid, ihreRegel);
           return [
             uid,
             {
               profil: p,
               genehmigt: urlaube.filter((v) => v.status === 'Genehmigt' && !istZa(v)),
               anpassungen,
+              regel: mitHinweisen(ihreRegel, hinweise),
             },
           ] as const;
         } catch {
@@ -654,7 +675,7 @@ export default function VacationsView() {
     return () => {
       weg = true;
     };
-  }, [user, darfEntscheiden, offene, merken, regel]);
+  }, [user, darfEntscheiden, offene, merken, urlaubsjahrDesBetriebs]);
 
   /** Resturlaub vor und nach diesem Antrag, im Urlaubsjahr seines Beginns. */
   function restZeile(v: WithId<Vacation>) {
@@ -678,12 +699,12 @@ export default function VacationsView() {
       );
     }
     const verteilen = (x: Vacation) =>
-      antragNachUrlaubsjahr(x, a.profil, halbeTage, regel.jahresbeginn, regel.stichtag);
-    const antragsjahr = urlaubsJahrVon(v.von, regel.jahresbeginn);
-    const rest = urlaubsStand(a.profil, antragsjahr, a.genehmigt.flatMap(verteilen), regel, a.anpassungen, spaeterer(heute, v.von)).rest;
+      antragNachUrlaubsjahr(x, a.profil, halbeTage, a.regel.jahresbeginn);
+    const antragsjahr = urlaubsJahrVon(v.von, a.regel.jahresbeginn);
+    const rest = urlaubsStand(a.profil, antragsjahr, a.genehmigt.flatMap(verteilen), a.regel, a.anpassungen, spaeterer(heute, v.von)).rest;
     /* Abgezogen wird, was von diesem Antrag in sein erstes Urlaubsjahr fällt. */
     const imJahr = verteilen(v)
-      .filter((p) => urlaubsJahrVon(p.von, regel.jahresbeginn) === antragsjahr)
+      .filter((p) => urlaubsJahrVon(p.von, a.regel.jahresbeginn) === antragsjahr)
       .reduce((s, p) => s + p.tage, 0);
     const danach = rest - imJahr;
     return (
@@ -702,11 +723,18 @@ export default function VacationsView() {
    * läuft bei einem Urlaubsjahr ab Juli noch das von 2026. Deshalb steht der
    * Zeitraum dann ausgeschrieben da. Beim Kalenderjahr bleibt der Satz, wie
    * er war; eine zusätzliche Angabe wäre dort nur Lärm.
+   *
+   * MIT DEM ARBEITSJAHR JE PERSON steht der letzte Tag da: jede Person hat
+   * einen anderen, und „2026/27“ sagt ihn nicht.
    */
-  const jahresName =
-    regel.jahresbeginn === JAHRESBEGINN_VORGABE
-      ? 'In diesem Jahr'
-      : `Im Urlaubsjahr ${jahr}/${String((jahr + 1) % 100).padStart(2, '0')}`;
+  const urlaubsjahr = urlaubsjahrZeitraum(jahr, regel.jahresbeginn);
+  const jahresName = urlaubsjahr.kalenderjahr
+    ? 'In diesem Jahr'
+    : typeof regel.jahresbeginn === 'string'
+      ? `Im Urlaubsjahr ${jahr}/${String((jahr + 1) % 100).padStart(2, '0')}`
+      : `Im Urlaubsjahr bis ${datumAT(urlaubsjahr.bis)}`;
+
+  const kommtDazu = anspruchstage(jahr, regel.jahresbeginn ?? '01-01').filter((t) => t > heute && t > urlaubsjahr.von);
 
   useEffect(() => {
     if (art !== 'Zeitausgleich' || !profil) return;
@@ -969,9 +997,8 @@ export default function VacationsView() {
       });
       if (entscheidung === 'Genehmigt') {
         /*
-          „IM ZEITKONTO" NUR, WO ES EINES GIBT (Launch-Check, M4): die
-          Administration führt keines, und die Meldung behauptete trotzdem
-          eines. Eingetragen werden die Tage auch dort — als Beleg der
+          „IM ZEITKONTO" NUR, WO ES EINES GIBT (Launch-Check, M4): eine
+          Administration ohne Zeitkonto las hier trotzdem von einem. Eingetragen werden die Tage auch dort — als Beleg der
           Abwesenheit, der die Buchung an diesen Tagen sperrt.
         */
         const antragsteller = belegschaft.find((u) => u.uid === antrag.userId);
@@ -1366,6 +1393,8 @@ export default function VacationsView() {
     </Card>
   ) : null;
 
+  const verjaehrtKarte = darfEntscheiden ? <VerjaehrtBaldKarte companyId={user.companyId} belegschaft={belegschaft} hin={zumVerjaehrten} /> : null;
+
   const REITER: { key: Reiter; label: string }[] = [
     { key: 'antraege', label: 'Anträge' },
     { key: 'krank', label: 'Krankenstände' },
@@ -1422,11 +1451,9 @@ export default function VacationsView() {
       {error && <ErrorState message={error} />}
 
       {/*
-        OHNE ZEITKONTO KEIN RESTURLAUB (Testbericht 30.09.2026, G13). Die
-        Administration führt keines — sie ist eine Funktion im System, kein
-        Arbeitsverhältnis (`fuehrtZeitkonto`); ebenso die Geschäftsführung,
-        wenn es in ihrer Akte aus ist. Vorher stand bei ihr trotzdem ein
-        Resturlaub, gerechnet aus der Vorgabe von 25 Tagen.
+        OHNE ZEITKONTO KEIN RESTURLAUB (Testbericht 30.09.2026, G13):
+        Administration und Geschäftsführung, wenn es in ihrer Akte aus ist
+        (`fuehrtZeitkonto`). Vorher stand bei ihnen trotzdem ein Resturlaub, gerechnet aus der Vorgabe von 25 Tagen.
       */}
       {/*
         ALLES OBEN ERST MIT SEINEN DATEN (Analyse 10.10.2026): Resturlaub,
@@ -1442,6 +1469,8 @@ export default function VacationsView() {
           <p>Für dich führt Senklot kein Zeitkonto — deshalb steht hier kein Resturlaub.</p>
         </Hinweiszeile>
       )}
+
+      {profil && fuehrtZeitkonto(profil) && <UrlaubHinweise hinweise={meineHinweise} company={company} onGelesen={laden_} />}
 
       {/*
         WARTET JEMAND, STEHT DAS OBEN (Analyse 03.10.2026, Paket 2). Wer
@@ -1466,6 +1495,7 @@ export default function VacationsView() {
             <div className="zeit-spalte">
               <UrlaubMonat companyId={user.companyId} ersterTag={offene[0]?.von} />
               {genehmigtKarte}
+              {verjaehrtKarte}
             </div>
           )}
         </div>
@@ -1663,7 +1693,7 @@ export default function VacationsView() {
                   <span className="ml-1">
                     — danach bleiben {tageText(restImAntragsjahr - urlaubsWert)}
                     {antragsJahr !== jahr ? ` im Urlaubsjahr ${antragsJahr}` : ''}
-                    {verfaelltVorher > 0 ? `; der Übertrag von ${tageText(verfaelltVorher)} ist dann verfallen` : ''}.
+                    {verjaehrtVorher > 0 ? `; ${tageText(verjaehrtVorher)} aus früheren Jahren ${verjaehrtVorher === 1 ? 'ist' : 'sind'} dann verjährt` : ''}.
                   </span>
                 )}
                 <InfoHint about="Arbeitstage">
@@ -1719,17 +1749,26 @@ export default function VacationsView() {
               {stand.ausAnfangsbestand
                 ? anspruch > 0 ? null : ' (Restanspruch beim Umstieg).'
                 : stand.uebertrag > 0
-                  ? `${anspruch > 0 ? 'Davon' : ', davon'} ${tageZahl(stand.uebertrag)} aus dem vorigen Urlaubsjahr${
-                      stand.uebertragBis ? `, zu nehmen bis ${datumAT(stand.uebertragBis)}` : ''}.`
+                  ? `${anspruch > 0 ? 'Davon' : ', davon'} ${tageZahl(stand.uebertrag)} aus ${
+                      stand.jahrgaenge[0].jahr < jahr - 1 ? 'früheren Urlaubsjahren' : 'dem vorigen Urlaubsjahr'}.`
                   : anspruch > 0 ? null : '.'}
-              {/* Verfallene Tage werden GENANNT. Sie lautlos abzuziehen wäre
+              {nichtVerjaehrt(stand, jahr).map((g) => (
+                <span key={g.jahr} className="mt-1 block">
+                  {tageWort(g.offen)} aus {g.jahr}: nicht verjährt, weil kein rechtzeitiger Hinweis festgehalten ist.
+                </span>
+              ))}
+              {/* Im Umstellungsjahr entsteht ein zweiter Anspruch (Z-11) — angekündigt, sonst käme er unerklärt dazu. */}
+              {kommtDazu.map((tag) => (
+                <span key={tag} className="mt-1 block">Am {datumAT(tag)} kommen {tageWort(profil ? urlaubsanspruchIm(profil, jahr) : 0)} dazu.</span>
+              ))}
+              {/* Verjährte Tage werden GENANNT. Sie lautlos abzuziehen wäre
                   genau die Sorte Zahl, über die sich jemand später beschwert
                   — und dann ist es ein Streit statt einer Auskunft. */}
               {stand.verfallen > 0 && (
                 <span className="mt-1 block">
                   {/* Mit Komma: seit den halben Dezembertagen kann es „2,5“ sein (Runde 3, G1). */}
                   <span>{tageZahl(stand.verfallen)}</span>
-                  {stand.verfallen === 1 ? ' Tag ist' : ' Tage sind'} heuer verfallen.
+                  {stand.verfallen === 1 ? ' Tag ist' : ' Tage sind'} mit {urlaubsjahr.kalenderjahr ? 'Jahresbeginn' : 'Beginn dieses Urlaubsjahres'} verjährt.
                 </span>
               )}
               {stand.angepasst !== 0 && (
@@ -1780,7 +1819,8 @@ export default function VacationsView() {
               Keine Genehmigung nötig — die Tage stehen sofort im Zeitkonto.
               <InfoHint about="Krankmeldung">
                 Eine Krankmeldung braucht keine Genehmigung: die Tage stehen sofort als „Krank“ im
-                Zeitkonto, und das Büro sieht die Meldung. Ist das Ende noch offen, das
+                Zeitkonto, und das Büro sieht die Meldung. Arbeit am ersten Tag bleibt stehen,
+                „Krank“ füllt den Rest des Tages auf. Ist das Ende noch offen, das
                 voraussichtliche eintragen — ändern geht jederzeit.
               </InfoHint>
             </p>
@@ -1907,6 +1947,7 @@ export default function VacationsView() {
         </div>
       ))}
       {kartenBereit && !wartet && genehmigtKarte}
+      {kartenBereit && !wartet && verjaehrtKarte}
       {buero && kartenBereit && offeneFrei === 0 && (
         <FreistellungenBestaetigen user={user} company={company} />
       )}

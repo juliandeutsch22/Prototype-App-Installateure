@@ -23,7 +23,8 @@ const zeiten = await import('@/lib/db/timeEntries');
 const einsaetzeDb = await import('@/lib/db/assignments');
 const ruestDb = await import('@/lib/db/einsatzMaterial');
 const anforderungenDb = await import('@/lib/db/materialOrders');
-const { calcOverallSaldo, groupProjectHours } = await import('@/lib/time');
+const { calcOverallSaldo } = await import('@/lib/time');
+const { groupProjectHours } = await import('@/lib/monatsauswertung');
 const { bilanzAusEintraegen } = await import('@shared/monatsbilanz');
 
 const BETRIEB = 'durchstich3';
@@ -217,7 +218,7 @@ describe('Durchstich 6: mehrere Baustellen an einem Tag', () => {
       genau eine Stunde Plus — NICHT drei Tage Soll gegen 9 h.
     */
     const saldo = calcOverallSaldo(
-      { ...mitarbeiter, appStartDate: '2026-09-01' } as AppUser, alle, true,
+      { ...mitarbeiter, appStartDate: '2026-09-01' } as AppUser, alle, true, []
     );
     expect(saldo.saldoH).toBeCloseTo(1, 5);
     expect(saldo.daysWithoutEntry).toBe(0);

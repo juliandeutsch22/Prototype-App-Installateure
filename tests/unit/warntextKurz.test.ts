@@ -259,8 +259,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   ],
   'src/features/settings/SettingsView.tsx': [
     ['Noch nicht hinterlegt. Solange beide Felder leer', 'Paket 20: Erklärung der Kostensätze'],
-    ['Der Rest wird übertragen und verjährt zwei Jahre', 'bleibt: Text zur Verjährung (§ 4 Abs 5 UrlG), trägt die Wahl (Plan 6.4)'],
-    ['So rechnet der Vorschlag beim Anlegen einer Pers', 'Paket 20: Erklärung'],
     ['Mahnspesen gelten je Kundenart; Skonto steht mit', 'Paket 20: Erklärung'],
   ],
   'src/features/settings/SupportzugangView.tsx': [

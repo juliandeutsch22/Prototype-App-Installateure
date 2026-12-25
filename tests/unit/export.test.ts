@@ -10,7 +10,7 @@ import {
   entriesInRange,
   type UserWithEntries,
 } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const user = (over: Partial<AppUser> = {}): AppUser =>
@@ -261,5 +261,80 @@ describe('Rundung der Minuten (Z8)', () => {
     const i = kopf.indexOf('Arbeitszeit(Std)');
     expect(csv.split('\n')[1].split(';')[i]).toBe('9,00');
     expect(csv.split('\n')[2].split(';')[i]).toBe('5,00');
+  });
+});
+
+/**
+ * PERSONALNUMMER (Z-13 Teil 1). Zwei gleichnamige Personen waren in der
+ * Lohn-Datei nicht zu trennen. GEGENPROBE (gesehen): ohne die Spalte rot.
+ */
+/*
+  ZEITKONTO AM MONATSENDE (Durchsicht 23.11.2026, Z-13 Teil 2). GEGENPROBE:
+  ohne die zwei Spalten ist der erste Fall rot.
+*/
+describe('Zeitkonto am Monatsende in der Lohn-Datei', () => {
+  const zeile = makeRow([entry()]);
+
+  it('steht mit den Auszahlungen des Monats ganz hinten, vor der Personalnummer', () => {
+    const zeilen = buildMonthCsv([
+      { ...zeile, zeitkonto: { saldoH: -12.35, ausbezahltMin: 2400 } },
+      makeRow([], user({ uid: 'u2', name: 'Ohne Konto', personalnummer: '7', appStartDate: undefined })),
+    ], 2025, 5, true).split('\n');
+    const k = zeilen.findIndex((z) => z.startsWith('Name;Ist(Std)'));
+    expect(zeilen[k].endsWith(';Ausbezahlt(Std);Zeitkonto am Monatsende(Std);Personalnummer')).toBe(true);
+    expect(zeilen[k + 1].endsWith(';40,00;-12,35;')).toBe(true);
+    expect(zeilen[k + 2].endsWith(';;;7')).toBe(true);
+  });
+
+  it('ohne Austrittstag eines deaktivierten Kontos steht kein Stand, wie beim Saldo', () => {
+    const csv = buildMonthCsv([{ ...zeile, deaktiviert: true, zeitkonto: { saldoH: 3, ausbezahltMin: 0 } }], 2025, 5, true);
+    expect(csv.split('\n').find((z) => z.startsWith('Max Mustermann;') && z.endsWith(';0,00;'))).toBeTruthy();
+  });
+
+  it('bleibt gleich: jede Zeile beginnt wie ohne die Spalten', () => {
+    const ohne = buildMonthCsv([zeile], 2025, 5, true).split('\n');
+    const mit = buildMonthCsv([{ ...zeile, zeitkonto: { saldoH: 1, ausbezahltMin: 0 } }], 2025, 5, true).split('\n');
+    expect(mit).toHaveLength(ohne.length);
+    ohne.forEach((z, i) => expect(mit[i].startsWith(z)).toBe(true));
+    expect(ohne.join()).not.toContain('Zeitkonto am Monatsende');
+  });
+});
+
+describe('Personalnummer in der Lohn-Datei', () => {
+  const senior = user({ personalnummer: '0017' });
+  const junior = user({ id: 'u2', uid: 'u2', personalnummer: 'L-4' });
+  const datei = () => buildMonthCsv([
+    makeRow([entry()], senior),
+    makeRow([entry({ id: 'e2', userId: 'u2', date: '2025-06-03', endTime: '12:00', breakDuration: 0 })], junior),
+  ], 2025, 5, true);
+
+  it('trennt zwei Personen mit demselben Namen, in den Zeilen und in der Zusammenfassung', () => {
+    const zeilen = datei().split('\n');
+    expect(zeilen[0].endsWith(';Personalnummer')).toBe(true);
+    expect(zeilen[1]).toMatch(/;02\.06\.2025;.*;0017$/);
+    expect(zeilen[2]).toMatch(/;03\.06\.2025;.*;L-4$/);
+    const ab = zeilen.indexOf('Mitarbeiter-Zusammenfassung');
+    const kopf = zeilen[ab + 1].split(';');
+    expect(kopf[kopf.length - 1]).toBe('Personalnummer');
+    const je = new Map(zeilen.slice(ab + 2, ab + 4).map((z) => { const s = z.split(';'); return [s[kopf.length - 1], s[1]]; }));
+    expect(je).toEqual(new Map([['0017', '9,00'], ['L-4', '5,00']]));
+  });
+
+  it('steht im Kopf und im Namen jeder Datei zu einer Person', () => {
+    const s = makeRow([entry()], senior);
+    expect(buildUserCsv(senior, s.monthEntries, s.stats, 2025, 5, true).split('\n')[0]).toBe('Zeiterfassung: Max Mustermann (Personalnummer 0017)');
+    expect(buildUserProjectCsv(senior, [], '2025-06-01', '2025-06-30').split('\n')[0]).toBe('Projektauswertung: Max Mustermann (Personalnummer 0017)');
+    expect(userCsvFilename(senior, 2025, 5)).not.toBe(userCsvFilename(junior, 2025, 5));
+  });
+
+  it('bleibt gleich: ohne Nummer ist die Datei Zeichen für Zeichen wie bisher; hat nur eine Person eine, bleibt das Feld der anderen leer', () => {
+    const ohne = [makeRow([entry()]), makeRow([entry({ id: 'e2', userId: 'u2', date: '2025-06-03' })], user({ id: 'u2', uid: 'u2' }))];
+    expect(buildMonthCsv(ohne, 2025, 5, true)).not.toContain('Personalnummer');
+    const mit = buildMonthCsv([{ ...ohne[0], user: { ...ohne[0].user, personalnummer: '9' } }, ohne[1]], 2025, 5, true).split('\n');
+    // Die Spalten davor stehen, wo sie standen.
+    buildMonthCsv(ohne, 2025, 5, true).split('\n').forEach((z, i) => {
+      expect([z, `${z};`, `${z};9`, `${z};Personalnummer`]).toContain(mit[i]);
+    });
+    expect(mit[2].endsWith(';')).toBe(true);
   });
 });

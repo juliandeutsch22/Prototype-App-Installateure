@@ -13,9 +13,14 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import {
-  calcMonthStats, calcOverallSaldo, dezemberHalbtage, saldoAusBilanzen, tagesAnteil, tageGewicht,
+  calcOverallSaldo,
+  dezemberHalbtage,
+  saldoAusBilanzen,
+  tagesAnteil,
+  tageGewicht,
   zeitausgleichMin,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { bilanzAusEintraegen } from '@shared/monatsbilanz';
 import { dezemberNachmittagMin, zuschlagszeit } from '@/features/accounting/zuschlaege';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
@@ -132,15 +137,15 @@ describe('Der Saldo', () => {
   it('bis 12 Uhr gearbeitet ist der 24. erfüllt', () => {
     const mit = [...woche, eintrag('2025-12-24', 'Anwesend', { startTime: '07:00', endTime: '11:00' })];
     // Ist 4 × 8 + 4 + ½ Urlaub (4) = 40, Soll 5 × 8 = 40.
-    expect(calcOverallSaldo(ab22, mit, true).saldoH).toBe(0);
+    expect(calcOverallSaldo(ab22, mit, true, []).saldoH).toBe(0);
     // Gegenprobe: als ganze Tage fehlen die vier Stunden bis 16 Uhr.
-    expect(calcOverallSaldo(ab22, mit, false).saldoH).toBe(-4);
+    expect(calcOverallSaldo(ab22, mit, false, []).saldoH).toBe(-4);
   });
 
   it('Urlaub an beiden Tagen hält den Saldo auf null — mit und ohne Regel', () => {
     const mit = [...woche, eintrag('2025-12-24', 'Urlaub')];
-    expect(calcOverallSaldo(ab22, mit, true).saldoH).toBe(0);
-    expect(calcOverallSaldo(ab22, mit, false).saldoH).toBe(0);
+    expect(calcOverallSaldo(ab22, mit, true, []).saldoH).toBe(0);
+    expect(calcOverallSaldo(ab22, mit, false, []).saldoH).toBe(0);
   });
 
   it('aus Monatsbilanzen kommt derselbe Saldo heraus', () => {
@@ -149,7 +154,7 @@ describe('Der Saldo', () => {
     expect(bilanz.abwesendHalbtage).toBe(2);
     for (const halbe of [true, false]) {
       expect(saldoAusBilanzen(ab22, [bilanz], [], halbe).saldoH)
-        .toBe(calcOverallSaldo(ab22, mit, halbe).saldoH);
+        .toBe(calcOverallSaldo(ab22, mit, halbe, []).saldoH);
     }
   });
 });

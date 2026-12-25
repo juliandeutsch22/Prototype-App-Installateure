@@ -1,4 +1,4 @@
-import { calcWorkMin, istGanztagsGutschrift, wienVersatzMin, type Zeitangaben } from '@shared/arbeitszeit';
+import { calcWorkMin, gezaehlteWegzeit, istGanztagsGutschrift, zeitkontoMin, wienVersatzMin, type Zeitangaben } from '@shared/arbeitszeit';
 import { nachtMinutenIn, type Nachtzeit } from '@/lib/lohnregeln';
 import { leseZahl } from '@/lib/zahl';
 import type { ArbeitszeitAbschnitt } from '@/types';
@@ -52,6 +52,13 @@ import type { ArbeitszeitAbschnitt } from '@/types';
  *   - Mit `stichtag` zählt nur, was bis dahin gebucht ist: ein Tag in der
  *     Zukunft ist noch nicht gearbeitet und kein Verstoss.
  *
+ * GEZÄHLTE WEGZEIT (Z-14, K-5): zählt der Betrieb die Wegzeit zur Arbeitszeit,
+ * prüft die App Erwachsene trotzdem an der Zeit ohne sie — Reisezeit darf die
+ * Höchstgrenzen überschreiten (§ 20b AZG) — und nennt sie beim Fall. Für
+ * Jugendliche gibt es diese Ausnahme nicht: bei ihnen zählt sie an Tag und
+ * Woche mit. Ruhezeit, Pause und Nacht hängen an der Uhrzeit, die der Weg
+ * nicht hat.
+ *
  * WIE DIE PAUSE GEZÄHLT WIRD (seit 10.10.2026). Die eingetragene Pause und
  * jede Lücke von mindestens 10 Min. zwischen zwei Buchungen desselben Tages —
  * wer 07:00–12:00 und 12:30–16:00 bucht, hat Mittag gemacht. Kürzere Lücken
@@ -98,6 +105,11 @@ export interface Grenzfall {
   schuleMin?: number;
   /** Am Berufsschultag: so viele Minuten Wegzeit Schule–Betrieb stecken in `ist` (§ 11 Abs 7 KJBG). */
   wegMin?: number;
+  /**
+   * Gezählte Wegzeit an Tag oder Woche (Z-14): bei Erwachsenen NICHT in `ist`
+   * (§ 20b AZG), bei Jugendlichen darin enthalten.
+   */
+  reiseMin?: number;
 }
 
 export const GRENZEN = {
@@ -236,6 +248,8 @@ export function grenzfaelle(
   const schuleJeTag = new Map<string, { min: number; angegeben: boolean }>();
   /** Die Wegzeit Schule–Betrieb je Tag — nur für die Tagesgrenze, nicht für die Woche. */
   const wegJeTag = new Map<string, number>();
+  /** Die Wegzeit, die beim Betrieb zur Arbeitszeit zählt, je Tag. */
+  const reiseJeTag = new Map<string, number>();
   const belegt = new Set<string>();
   const intervalle: Intervall[] = [];
   for (const e of eintraege) {
@@ -256,6 +270,8 @@ export function grenzfaelle(
     if (min <= 0) continue;
     belegt.add(e.date);
     minutenJeTag.set(e.date, (minutenJeTag.get(e.date) ?? 0) + min);
+    const reise = gezaehlteWegzeit(e);
+    if (reise > 0) reiseJeTag.set(e.date, (reiseJeTag.get(e.date) ?? 0) + reise);
     if (e.startTime && e.endTime) {
       const von = zeitpunkt(e.date, e.startTime);
       const bis = zeitpunkt(e.date, e.endTime, e.endTime < e.startTime ? 1 : 0);
@@ -265,9 +281,12 @@ export function grenzfaelle(
   intervalle.sort((a, b) => a.von - b.von);
 
   // 1. Tag
-  for (const [tag, min] of minutenJeTag) {
+  for (const [tag, ohneReise] of minutenJeTag) {
     if (!imZeitraum(tag)) continue;
     const jung = jugendlich(tag);
+    const reise = reiseJeTag.get(tag) ?? 0;
+    const min = jung ? ohneReise + reise : ohneReise;
+    const mitReise = reise > 0 ? { reiseMin: reise } : {};
     const grenze = !jung
       ? GRENZEN.erwachsen.tag
       : (typeof person.andereVerteilung === 'function' ? person.andereVerteilung(tag) : person.andereVerteilung)
@@ -292,7 +311,7 @@ export function grenzfaelle(
         continue;
       }
     }
-    if (min > grenze) faelle.push({ art: 'tag', bezug: tag, jugendlich: jung, ist: min, grenze });
+    if (min > grenze) faelle.push({ art: 'tag', bezug: tag, jugendlich: jung, ist: min, grenze, ...mitReise });
   }
 
   // Die Wochen, die den Zeitraum berühren.
@@ -304,10 +323,11 @@ export function grenzfaelle(
     const jung = jugendlich(montag);
 
     // 2. Woche
-    const summe = tage.reduce((s, t) => s + (minutenJeTag.get(t) ?? 0), 0);
+    const reise = tage.reduce((s, t) => s + (reiseJeTag.get(t) ?? 0), 0);
+    const summe = tage.reduce((s, t) => s + (minutenJeTag.get(t) ?? 0), 0) + (jung ? reise : 0);
     const wochenGrenze = jung ? GRENZEN.jugendlich.woche : GRENZEN.erwachsen.woche;
     if (summe > wochenGrenze) {
-      faelle.push({ art: 'woche', bezug: montag, jugendlich: jung, ist: summe, grenze: wochenGrenze });
+      faelle.push({ art: 'woche', bezug: montag, jugendlich: jung, ist: summe, grenze: wochenGrenze, ...(reise > 0 ? { reiseMin: reise } : {}) });
     }
 
     if (jung) {
@@ -453,6 +473,12 @@ export function kalenderwoche(montag: string): number {
 
 const kurz = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
+/** Die gezählte Wegzeit beim Fall: für Jugendliche steckt sie in der Zahl, für Erwachsene steht sie daneben. */
+function reiseText(f: Grenzfall): string {
+  if (!f.reiseMin) return '';
+  return f.jugendlich ? ` samt ${stdMin(f.reiseMin)} Std. Wegzeit` : ` ohne ${stdMin(f.reiseMin)} Std. Reisezeit`;
+}
+
 /** Was in der Liste steht: was, wann, wie viel — und wogegen. */
 export function grenzText(f: Grenzfall): { titel: string; gesetz: string } {
   switch (f.art) {
@@ -470,13 +496,13 @@ export function grenzText(f: Grenzfall): { titel: string; gesetz: string } {
         };
       }
       return {
-        titel: `${stdMin(f.ist)} Std. am ${kurz(f.bezug)} — höchstens ${f.grenze / 60} Std.`,
-        gesetz: !f.jugendlich ? '§ 9 AZG' : f.grenze > GRENZEN.jugendlich.tag ? '§ 11 Abs 2 KJBG' : '§ 11 KJBG',
+        titel: `${stdMin(f.ist)} Std. am ${kurz(f.bezug)}${reiseText(f)} — höchstens ${f.grenze / 60} Std.`,
+        gesetz: !f.jugendlich ? (f.reiseMin ? '§§ 9, 20b AZG' : '§ 9 AZG') : f.grenze > GRENZEN.jugendlich.tag ? '§ 11 Abs 2 KJBG' : '§ 11 KJBG',
       };
     case 'woche':
       return {
-        titel: `${stdMin(f.ist)} Std. in KW ${kalenderwoche(f.bezug)} — höchstens ${f.grenze / 60} Std.`,
-        gesetz: f.jugendlich ? '§ 11 KJBG' : '§ 9 AZG',
+        titel: `${stdMin(f.ist)} Std. in KW ${kalenderwoche(f.bezug)}${reiseText(f)} — höchstens ${f.grenze / 60} Std.`,
+        gesetz: f.jugendlich ? '§ 11 KJBG' : f.reiseMin ? '§§ 9, 20b AZG' : '§ 9 AZG',
       };
     case 'ruhezeit':
       return {
@@ -623,7 +649,7 @@ export function buerobuchungGesperrt(
   if (e.status !== 'Anwesend' || !istJugendlich(geburtsdatum, e.date)) return null;
   const tagMin = eintraegeDerPerson
     .filter((x) => x.date === e.date && x.status === 'Anwesend')
-    .reduce((s, x) => s + calcWorkMin(x), 0);
+    .reduce((s, x) => s + zeitkontoMin(x), 0);
   if (tagMin > GRENZEN.jugendlich.tag) return 'tag';
   if (nachtMinutenIn(e.startTime, e.endTime, NACHTRUHE_JUGENDLICHE) > 0) return 'nacht';
   return null;

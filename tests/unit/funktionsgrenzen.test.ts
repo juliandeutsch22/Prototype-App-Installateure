@@ -44,6 +44,8 @@ const AUSNAHMEN: Record<string, Ausnahme> = {
   // Je Person, je Zeitraum oder fest klein — wächst nicht mit dem Bestand des Betriebs.
   kollegen: { grund: 'Belegschaft — wächst mit Einstellungen, nicht mit der Zeit; gerufen nur, wenn `users` höchstens eine Zeile liefert' },
   zeitkonto_salden: { grund: 'Eine Zeile je Person (oder genau eine mit `p_user`)' },
+  zeitkonto_monatsende: { grund: 'Eine Zeile je Person' },
+  zeitkonto_frueher: { grund: 'Eine Zeile je früherem Dienstverhältnis einer Person; ohne `p_user` nur die Ausgetretenen, die zurückkamen' },
   zeitkonto_monate: { grund: 'Eine Zeile je Person und Monat im gefragten Zeitraum; der Aufrufer fragt höchstens ein Jahr' },
   urlaub_teile: { grund: 'Je genehmigtem Urlaub einer Person, der über den Jahreswechsel oder Verfallstag reicht, zwei bis drei Zeilen — ein bis zwei solche Urlaube im Jahr' },
   einsatz_tage: { grund: 'Eine Zeile je Tag des gefragten Zeitraums (Monatsansicht)' },

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { handlung } from './handlung';
-import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '@/components/Toast';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { Assignment, MaterialOrder, Project, Termin, TimeEntry } from '@/types';
 import type { BaustellenStunden } from '@/lib/db/timeEntries';
@@ -153,7 +154,12 @@ vi.mock('@/lib/db/projects', () => ({
 }));
 /** Wer heute ganztags weg ist (M33). */
 const abwesend: { wert: { userId: string; von: string; bis: string; grund: string | null; zeiten: string | null }[] } = { wert: [] };
-vi.mock('@/lib/db/urlaubsanspruch', () => ({ listAnpassungen: vi.fn(async () => []) }));
+let urlaubHinweise: Array<Record<string, unknown>> = [];
+vi.mock('@/lib/db/urlaubsanspruch', () => ({
+  listAnpassungen: vi.fn(async () => []),
+  listUrlaubHinweise: vi.fn(async (_c: string, uid?: string) => urlaubHinweise.filter((h) => !uid || h.userId === uid)),
+  urlaubHinweiseGelesen: vi.fn(async () => undefined),
+}));
 vi.mock('@/lib/db/freistellungen', () => ({ listOffeneFreistellungen: vi.fn(async () => []) }));
 // Die Korrekturanträge (M06c): ab Werk ist ihr Schalter aus — eigene Fälle unten.
 vi.mock('@/lib/db/zeitkorrekturen', () => ({ zeitkorrekturenLaden: vi.fn(async () => []) }));
@@ -264,7 +270,7 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     zeitkontoSaldo: vi.fn(async (uid: string) => {
       if (scheitert.persoenlich) throw new Error('kein Netz');
       const profil = await getUserByUid('perl', uid);
-      return calcOverallSaldo(profil!, buchungen, true);
+      return calcOverallSaldo(profil!, buchungen, true, []);
     }),
   };
 });
@@ -1815,3 +1821,40 @@ describe('Startseite — Monteur ohne Netz', () => {
     expect(await gemerkteTage(authWert.user, NETZ)).toEqual([]);
   });
 });
+
+/* Z-12 (Durchsicht 23.11.2026). GEGENPROBE: ohne `urlaubHinweise` im Laden der Startseite fehlt beides. */
+describe('Hinweis vor der Verjährung von Urlaub', () => {
+  const hinweis = (teil: Record<string, unknown> = {}) => ({
+    id: 'h1', userId: 'm1', urlaubsjahr: 2024, anlass: 'vorlauf', tage: 5, offen: 5,
+    verjaehrtAm: '2026-12-31', erteiltAm: '2026-09-01', rechtzeitig: true, ...teil,
+  });
+  afterEach(() => { urlaubHinweise = []; rolle.wert = 'Mitarbeiter'; });
+  const start = () => render(<MemoryRouter><ToastProvider><DashboardView /></ToastProvider></MemoryRouter>);
+
+  it('die Person sieht den Wortlaut und bestätigt ihn', async () => {
+    urlaubHinweise = [hinweis()];
+    start();
+    expect(await screen.findByText(/Du hast noch 5 Tage Urlaub aus dem Urlaubsjahr 2024 offen/)).toBeInTheDocument();
+    const { urlaubHinweiseGelesen } = await import('@/lib/db/urlaubsanspruch');
+    fireEvent.click(screen.getByRole('button', { name: 'Gelesen' }));
+    await waitFor(() => expect(urlaubHinweiseGelesen).toHaveBeenCalledWith(['h1']));
+  });
+
+  it('wer entscheidet, sieht wessen Urlaub bald verjährt', async () => {
+    const { listUsers } = await import('@/lib/db/users');
+    vi.mocked(listUsers).mockImplementation(async () => [{ ...monteur, uid: 'm2', id: 'm2', name: 'Max Muster' }] as never);
+    try {
+      rolle.wert = 'Geschäftsführung';
+      urlaubHinweise = [hinweis({ userId: 'm2' })];
+      start();
+      fireEvent.click(await screen.findByRole('button', { name: /weitere, die warten können/ }));
+      const zeile = await screen.findByRole('link', { name: /Urlaub von 1 Person verjährt bald/ });
+      expect(zeile).toHaveTextContent('Max Muster, ab 31.12.2026');
+      expect(zeile).toHaveAttribute('href', '/vacations?reiter=verjaehrt');
+      expect(screen.queryByRole('button', { name: 'Gelesen' })).toBeNull();
+    } finally {
+      vi.mocked(listUsers).mockImplementation(async () => [monteur]);
+    }
+  });
+});
+

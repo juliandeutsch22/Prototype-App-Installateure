@@ -40,7 +40,7 @@ let rolle: AppUser['role'] = 'Mitarbeiter';
   sobald sich `user` ändert — ein bei jedem Aufruf neues Objekt hiesse
   Neuladen ohne Ende.
 */
-const firma = { id: 'perl', name: 'Perl Installationen', praefixKennzeichen: 'WZ' };
+const firma: { id: string; name: string; praefixKennzeichen: string; wegzeitVerlauf?: Array<{ ab: string; zaehlt: boolean }> } = { id: 'perl', name: 'Perl Installationen', praefixKennzeichen: 'WZ' };
 const auth = new Map<string, { user: AppUser; company: typeof firma }>();
 function authWert() {
   if (!auth.has(rolle)) {
@@ -83,6 +83,7 @@ const offen = () => (zeile().closest('details') as HTMLDetailsElement).open;
 
 beforeEach(() => {
   rolle = 'Mitarbeiter';
+  delete firma.wegzeitVerlauf;
   createTimeEntryOhneEmpfang.mockClear();
 });
 
@@ -160,5 +161,24 @@ describe('Weitere Angaben', () => {
     await nutzer.click(screen.getByLabelText(/Erweiterte Erfassung/));
     expect(screen.queryByText(/^Weitere Angaben/, { selector: 'summary' })).toBeNull();
     expect(screen.getByLabelText('Wegzeit (Min.)')).toBeVisible();
+  });
+
+  it('sagen am Feld, was Wegzeit ist und ob sie zählt (Z-14)', async () => {
+    const nutzer = userEvent.setup();
+    const { unmount } = zeichne();
+    await nutzer.click(zeile());
+    expect(screen.getByText('Zählt nicht als Arbeitszeit.')).toBeVisible();
+    await nutzer.click(screen.getByRole('button', { name: 'Was bedeutet Wegzeit?' }));
+    expect(screen.getByText(/Beginnt die Arbeit im Betrieb, gehört die Fahrt zur Baustelle in Von–Bis/)).toBeVisible();
+    unmount();
+
+    firma.wegzeitVerlauf = [{ ab: '2026-01-01', zaehlt: true }];
+    const buchung = { id: 'e1', date: '2026-09-23', status: 'Anwesend', startTime: '07:00', endTime: '15:30', projectNumber: 'B-1', userId: 'u1' } as TimeEntry & { id: string };
+    const neu = zeichne({ entry: buchung });
+    expect(screen.getByText('Zählt zur Arbeitszeit.')).toBeInTheDocument();
+    neu.unmount();
+    // Eine gespeicherte Buchung mit Wegzeit behält, was an ihr steht.
+    zeichne({ entry: { ...buchung, travelTime: 30, wegzeitZaehlt: false } });
+    expect(screen.getByText('Zählt nicht als Arbeitszeit.')).toBeInTheDocument();
   });
 });

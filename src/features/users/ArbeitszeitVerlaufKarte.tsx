@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Jahresbeginn } from '@shared/urlaubsjahr';
 import type { AppUser } from '@/types';
 import {
   arbeitszeitAendern, arbeitszeitAenderungEntfernen, urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
@@ -15,9 +16,11 @@ import ZahlFeld from '@/components/ZahlFeld';
 import { useToast } from '@/components/Toast';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import { datumAT } from '@/lib/datum';
+import { ersterStart } from '@/lib/dienstAm';
 import { grundAus } from '@/lib/fehlerGrund';
 import { leseZahl } from '@/lib/zahl';
 import TagessollFelder from './TagessollFelder';
+import { umrechnenAnbieten, wechselAm } from './arbeitstageWechsel';
 import {
   alsEntwurf, alsProfil, jugendschutzHinweise, tagessollAusEntwurf, tagessollNachTagen, WEEKDAYS, type BenutzerEntwurf,
 } from './benutzerEntwurf';
@@ -63,14 +66,17 @@ export default function ArbeitszeitVerlaufKarte({
   jahresbeginn,
   darfAendern,
   onGeaendert,
+  onUmrechnen,
   geburtsdatum = null,
 }: {
   person: AppUser;
-  /** 'MM-DD' — wann das Urlaubsjahr des Betriebs beginnt. */
-  jahresbeginn: string;
+  /** Wann das Urlaubsjahr dieser Person beginnt. */
+  jahresbeginn: Jahresbeginn;
   darfAendern: boolean;
   /** Nach dem Speichern: die Akte lädt die Person neu. */
   onGeaendert: () => void;
+  /** Den Vorschlag zur Umrechnung des Urlaubs öffnen (Z-10) — nach dem Speichern anderer Arbeitstage und an der Zeile. */
+  onUmrechnen?: (ab: string) => void;
   /** Für die Rückfrage zum Jugendschutz (Runde 3, M2) — wie beim Speichern der Akte. */
   geburtsdatum?: string | null;
 }) {
@@ -79,7 +85,8 @@ export default function ArbeitszeitVerlaufKarte({
   const verlauf = person.arbeitszeitVerlauf ?? [];
   const anspruchVerlauf = person.urlaubsanspruchVerlauf ?? [];
   const laufendesJahr = urlaubsJahrVon(heute, jahresbeginn);
-  const startJahr = person.appStartDate ? urlaubsJahrVon(person.appStartDate, jahresbeginn) : laufendesJahr;
+  const anfang = ersterStart(person);
+  const startJahr = anfang ? urlaubsJahrVon(anfang, jahresbeginn) : laufendesJahr;
 
   const [arbeitOffen, setArbeitOffen] = useState(false);
   const [ab, setAb] = useState(heute);
@@ -144,6 +151,8 @@ export default function ArbeitszeitVerlaufKarte({
       });
       toast.success(`Arbeitszeit ab ${datumAT(ab)} gespeichert`);
       setArbeitOffen(false);
+      // Ob sich die ZAHL der Arbeitstage geändert hat, sagt der neu geladene Verlauf (`wechselAm`).
+      onUmrechnen?.(ab);
       onGeaendert();
     } catch (e) {
       setFehler(grundAus(e, 'Die Arbeitszeit konnte nicht gespeichert werden.'));
@@ -217,7 +226,7 @@ export default function ArbeitszeitVerlaufKarte({
   }
 
   const rueckwirkend = ab && ab < heute;
-  const vonAnfang = ab && (verlauf.length > 0 ? ab <= verlauf[0].ab : !person.appStartDate || ab <= person.appStartDate);
+  const vonAnfang = ab && (verlauf.length > 0 ? ab <= verlauf[0].ab : !anfang || ab <= anfang);
   /*
     WELCHE ZEILE GILT (D4-T8, Paket 19): dieses Blatt ist die geltende Angabe,
     die Wochenstunden stehen sonst nirgends mehr. Bei mehreren Zeilen sagt die
@@ -231,7 +240,7 @@ export default function ArbeitszeitVerlaufKarte({
     <Card
       title="Arbeitszeit und Anspruch ab einem Tag"
       id="akte-verlauf"
-      hint="Eine Änderung gilt ab ihrem Tag; Soll und Saldo davor bleiben, wie sie waren. Der Urlaubsanspruch gilt für ganze Urlaubsjahre — für einen Teil des Jahres (etwa Teilzeit ab Juli) eine Anpassung des Anspruchs eintragen. Ein Tag vor dem Saldo-Start berichtigt den Anfang."
+      hint="Eine Änderung gilt ab ihrem Tag; Soll und Saldo davor bleiben, wie sie waren. Der Urlaubsanspruch gilt für ganze Urlaubsjahre — ändert sich die Zahl der Arbeitstage mitten im Jahr, schlägt die Seite die Umrechnung vor. Ein Tag vor dem Saldo-Start berichtigt den Anfang."
     >
       <h3 className="text-meta font-normal text-ink-muted">Arbeitszeit</h3>
       <List>
@@ -246,6 +255,9 @@ export default function ArbeitszeitVerlaufKarte({
               e.ab === giltAb ? verlauf.length > 1 && 'gilt jetzt' : e.ab > heute && 'kommt noch',
             ]} />}
           >
+            {darfAendern && onUmrechnen && umrechnenAnbieten(person, e.ab, heute) && (
+              <Button variant="ghost" onClick={() => onUmrechnen(e.ab)}>Urlaub umrechnen</Button>
+            )}
             {darfAendern && i > 0 && (
               <LoeschenKnopf label={`Arbeitszeit ab ${datumAT(e.ab)} zurücknehmen`} onClick={() => setEntfernen({ art: 'arbeitszeit', ab: e.ab })} />
             )}
@@ -375,7 +387,7 @@ export default function ArbeitszeitVerlaufKarte({
         open={!!entfernen}
         title="Änderung zurücknehmen?"
         message={entfernen?.art === 'arbeitszeit'
-          ? `Ab dem ${datumAT(entfernen.ab)} gilt dann wieder die Arbeitszeit davor.`
+          ? `Ab dem ${datumAT(entfernen.ab)} gilt dann wieder die Arbeitszeit davor.${wechselAm(person, entfernen.ab) ? ' Ist der Urlaub dafür schon umgerechnet, bleibt das stehen — unter „Urlaubsanspruch“ und „Urlaubstage pro Jahr“ zurücknehmen.' : ''}`
           : entfernen ? `Ab dem Urlaubsjahr ${entfernen.jahr} gilt dann wieder der Anspruch davor.` : undefined}
         confirmLabel="Zurücknehmen"
         onConfirm={entfernenBestaetigt}

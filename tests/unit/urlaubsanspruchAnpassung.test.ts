@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calcMonthStats, urlaubsStand, vorzeichenTage, type UrlaubsPosten } from '@/lib/time';
+import { urlaubsStand, vorzeichenTage, type UrlaubsPosten } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { resturlaubAus } from '@/features/dashboard/start/eigeneKonten';
 import type { AppUser, Vacation } from '@/types';
 
@@ -21,9 +22,9 @@ describe('Anspruch mit Anpassung', () => {
   it('ohne Anpassungen dasselbe wie ohne den Parameter — für jedes Jahr und jede Regel', () => {
     for (const jahr of [2025, 2026, 2027, 2028]) {
       for (const regel of [
-        { art: 'verjaehrung' as const },
-        { art: 'stichtag' as const, stichtag: '03-31' },
-        { art: 'verjaehrung' as const, jahresbeginn: '07-01' },
+        {},
+        { hinweise: [] },
+        { jahresbeginn: '07-01' },
       ]) {
         const vorher = urlaubsStand(ANNA, jahr, POSTEN, regel);
         expect(urlaubsStand(ANNA, jahr, POSTEN, regel, [])).toEqual(vorher);

@@ -9845,7 +9845,7 @@
   "ziel": "Schalter"
  },
  {
-  "datei": "src/features/settings/SettingsView.tsx",
+  "datei": "src/features/settings/UrlaubsjahrKarte.tsx",
   "art": "beschriftung",
   "text": "Anspruch im Eintrittsjahr",
   "ziel": "SelectField"
@@ -9905,7 +9905,7 @@
   "ziel": "Schalter"
  },
  {
-  "datei": "src/features/settings/SettingsView.tsx",
+  "datei": "src/features/settings/UrlaubsjahrKarte.tsx",
   "art": "beschriftung",
   "text": "Monat",
   "ziel": "SelectField"

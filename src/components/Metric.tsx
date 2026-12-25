@@ -16,6 +16,8 @@ interface MetricProps {
    * („€ 800 überfällig"), ohne Weg dorthin, lässt einen suchen.
    */
   to?: string;
+  /** Statt `to`, wo der Schritt keine eigene Adresse hat (D4-C4: die Rückfrage „Monat abschließen“). */
+  onOeffnen?: () => void;
   /**
    * Ist die Grundlage der Zahl ganz geladen? Ohne steht ein Platzhalter in
    * Zeilenhöhe statt eines Werts, der nur so aussieht wie einer (Analyse
@@ -97,7 +99,7 @@ function rollend(value: ReactNode): ReactNode {
   return value;
 }
 
-export default function Metric({ label, value, hint, tone = 'default', to, bereit, zusatzMuster = 'auf die 00 zuletzt', nurBreit = false }: MetricProps) {
+export default function Metric({ label, value, hint, tone = 'default', to, onOeffnen, bereit, zusatzMuster = 'auf die 00 zuletzt', nurBreit = false }: MetricProps) {
   // Ohne Angabe bleibt die Kennzahl, wie sie war — kein Platzhalter, kein Einblenden.
   const mitLaden = bereit !== undefined;
   const fertig = bereit ?? true;
@@ -140,6 +142,10 @@ export default function Metric({ label, value, hint, tone = 'default', to, berei
         <Link to={to} className="lage-eintrag">
           {inhalt}
         </Link>
+      ) : onOeffnen ? (
+        <button type="button" onClick={onOeffnen} className="lage-eintrag">
+          {inhalt}
+        </button>
       ) : (
         <div className="lage-eintrag">{inhalt}</div>
       )}

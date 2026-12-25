@@ -176,6 +176,7 @@ function sonderwerte(tabelle: string, betrieb: string, besitzer: string, i: numb
   if (tabelle === 'fehlerprotokoll') { s.art = 'fehler'; s.nachricht = 'x'; }
   if (tabelle === 'invoices') { s.project_id = uid(9400 + BETRIEBE.indexOf(betrieb)); s.invoice_number = `RE-${betrieb}-${i}`; }
   if (tabelle === 'support_freigaben') { s.gilt_bis = '2099-01-01T00:00:00Z'; }
+  if (tabelle === 'urlaub_hinweise') { s.anlass = 'vorlauf'; s.urlaubsjahr = 2026; }
   if (tabelle === 'urlaubsanspruch_anpassungen') { s.grund = 'Unbezahlter Urlaub'; s.urlaubsjahr = 2026; }
   return s;
 }

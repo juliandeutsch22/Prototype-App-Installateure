@@ -62,7 +62,7 @@ beforeAll(async () => {
 }, 300_000);
 
 const erwartet = (p: BestandPerson, over: Partial<AppUser> = {}) =>
-  calcOverallSaldo({ ...p, ...over }, bestand.buchungen.filter((e) => e.userId === p.uid), p.halbeTage);
+  calcOverallSaldo({ ...p, ...over }, bestand.buchungen.filter((e) => e.userId === p.uid), p.halbeTage, []);
 
 describe('Saldo aus der Datenbank = Saldo der App', () => {
   it('je Person dieselbe Zahl und dieselben Lücken — eine Anfrage je Betrieb (L2)', async () => {
@@ -78,6 +78,30 @@ describe('Saldo aus der Datenbank = Saldo der App', () => {
           .toEqual({ name: p.name, saldo: e.saldoH, luecken: e.daysWithoutEntry, konfig: e.hasConfig });
       }
     }
+  });
+
+  // Grenze 11 (Paket 21). GEGENPROBE: ohne `20261228032000_zeitkonto_administrator.sql` rot (Saldo 0, keine Lücken).
+  it('ein Administrator mit eingeschaltetem Zeitkonto rechnet wie jeder andere — ohne den Schalter hat er keines', async () => {
+    const b = bestand.betriebe[0];
+    const ada = await konto(b.id, 'Administrator', 'zk-ada');
+    const start = new Date();
+    start.setDate(start.getDate() - 40);
+    const angaben = { app_start_date: localDateStr(start), weekly_target_hours: 40, work_days: [1, 2, 3, 4, 5], initial_overtime: 5 };
+    expect((await admin.from('users').update({ ...angaben, fuehrt_zeitkonto: true }).eq('id', ada.uid)).error).toBeNull();
+    const holen = async () => {
+      const { data, error } = await buero.get(b.id)!.client.rpc('zeitkonto_salden', { p_user: ada.uid });
+      expect(error).toBeNull();
+      return (data as Array<{ saldo_h: number; tage_ohne_buchung: number; hat_konfig: boolean }>)[0];
+    };
+    const person = {
+      uid: ada.uid, id: ada.uid, companyId: b.id, name: 'Ada', role: 'Administrator', active: true, fuehrtZeitkonto: true,
+      appStartDate: angaben.app_start_date, weeklyTargetHours: 40, workDays: [1, 2, 3, 4, 5], initialOvertime: 5,
+    } as unknown as AppUser;
+    const app = calcOverallSaldo(person, [], b.halbeTage, []);
+    expect(app.saldoH).toBeLessThan(0);
+    expect(await holen()).toMatchObject({ saldo_h: app.saldoH, tage_ohne_buchung: app.daysWithoutEntry, hat_konfig: true });
+    await admin.from('users').update({ fuehrt_zeitkonto: false }).eq('id', ada.uid);
+    expect(await holen()).toMatchObject({ saldo_h: 0, tage_ohne_buchung: 0, hat_konfig: false });
   });
 
   it('der Monteur bekommt nur sein eigenes Konto (wie `time_entries_lesen`)', async () => {

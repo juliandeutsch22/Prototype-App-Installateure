@@ -9,10 +9,12 @@ const einzelLaden = vi.fn();
 vi.mock('@/lib/db/zeitkorrekturen', () => ({
   zeitkorrekturenLaden: (...args: unknown[]) => listeLaden(...args),
   zeitkorrekturLaden: (...args: unknown[]) => einzelLaden(...args),
-  korrekturBuchungLaden: vi.fn(), zeitkorrekturBeantragen: vi.fn(), zeitkorrekturEntscheiden: vi.fn(),
+  korrekturBuchungLaden: vi.fn(), zeitkorrekturBeantragen: vi.fn(async () => undefined), zeitkorrekturEntscheiden: vi.fn(async () => undefined),
+  nachtragWerte: (a: { entwurf?: { start: string } }) => ({ date: '2026-10-15', status: 'Anwesend', startTime: a.entwurf?.start, endTime: '15:30' }),
 }));
 vi.mock('@/lib/db/users', () => ({ getUserByUid: vi.fn() }));
-vi.mock('@/features/time/TimeForm', () => ({ default: () => null }));
+const maske = vi.fn();
+vi.mock('@/features/time/TimeForm', () => ({ default: (p: unknown) => { maske(p); return null; } }));
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({
   user: { uid: 'buero', companyId: 'firma', role: 'Buchhaltung' },
   company: { modules: { 'zeiterfassung.korrekturantraege': true } },
@@ -30,7 +32,7 @@ const antrag = (id: string, wunsch: string, stand: Zeitkorrektur['stand']): Zeit
   id, companyId: 'firma', userId: 'ma', eintragId: 'e', datum: '2026-11-05', stand, wunsch,
   vorher: { user_name: 'Max' }, angelegtAm: 0,
 });
-beforeEach(() => { listeLaden.mockReset(); einzelLaden.mockReset(); });
+beforeEach(() => { listeLaden.mockReset(); einzelLaden.mockReset(); maske.mockReset(); });
 it('eine verspätete Antwort überschreibt die zuletzt gewählte Filteransicht nicht', async () => {
   const alle = spaeter<Zeitkorrektur[]>(), offen = spaeter<Zeitkorrektur[]>();
   listeLaden.mockResolvedValueOnce([]).mockReturnValueOnce(alle.antwort).mockReturnValueOnce(offen.antwort);
@@ -111,4 +113,66 @@ it('gleich geblieben: mit Uhrzeit steht Von–Bis im Fenster', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Korrektur anfragen' }));
   expect(await screen.findByRole('dialog')).toHaveTextContent('06.11.2026 · 07:00–15:30.');
+});
+
+/*
+  NACHTRAGEN UND LÖSCHEN (Z-6): der Antrag konnte bisher nur eine vorhandene
+  Buchung ändern — ein Nachtrag stünde als „wurde bereits entfernt“ da.
+*/
+async function oeffnen(a: Zeitkorrektur, buchung: unknown) {
+  const { korrekturBuchungLaden } = await import('@/lib/db/zeitkorrekturen');
+  const { getUserByUid } = await import('@/lib/db/users');
+  vi.mocked(getUserByUid).mockResolvedValue({ uid: 'ma', role: 'Mitarbeiter', name: 'Max' } as never);
+  vi.mocked(korrekturBuchungLaden).mockResolvedValue(buchung as never);
+  listeLaden.mockResolvedValue([a]); einzelLaden.mockResolvedValue(a);
+  zeichnen('/time?korrektur=a1');
+  await screen.findByRole('dialog');
+}
+it('ein Nachtrag öffnet die Maske mit seinen Zeiten, für die Person des Antrags', async () => {
+  const { zeitkorrekturEntscheiden } = await import('@/lib/db/zeitkorrekturen');
+  await oeffnen({ ...antrag('a1', 'Tag vergessen', 'offen'), art: 'nachtrag', entwurf: { start: '07:15' } }, null);
+  await waitFor(() => expect(maske).toHaveBeenCalled());
+  const p = maske.mock.lastCall![0] as { staff: Array<{ uid: string }>; knopf: string; vorbelegung: unknown; entry?: unknown; speichernMit: (w: unknown) => Promise<void> };
+  expect(p).toMatchObject({ knopf: 'Nachtrag buchen', vorbelegung: { startTime: '07:15', userId: 'ma' } });
+  expect(p.staff.map((x) => x.uid)).toEqual(['ma']);
+  expect(p.entry).toBeUndefined();
+  expect(screen.queryByText(/wurde bereits entfernt/)).toBeNull();
+  await act(async () => { await p.speichernMit({ date: '2026-10-15' }); });
+  expect(vi.mocked(zeitkorrekturEntscheiden).mock.lastCall!.slice(0, 4)).toEqual(['a1', 'umgesetzt', '', { date: '2026-10-15' }]);
+});
+it('ein Löschantrag zeigt die Buchung und den Knopf zum Löschen, mit Rückfrage — keine Maske', async () => {
+  const { zeitkorrekturEntscheiden } = await import('@/lib/db/zeitkorrekturen');
+  await oeffnen({ ...antrag('a1', 'Doppelt gebucht', 'offen'), art: 'loeschen' },
+    { id: 'e', date: '2026-11-05', status: 'Anwesend', startTime: '07:00', endTime: '15:30', korrekturStand: 'x' });
+  const knopf = await screen.findByRole('button', { name: 'Buchung löschen …' });
+  expect(knopf).toBeDisabled();
+  // Solange die Buchung da ist, gibt es keine „durchgeführte Korrektur“ zu bestätigen.
+  expect(screen.queryByRole('button', { name: 'Bereits durchgeführte Korrektur bestätigen' })).toBeNull();
+  expect(screen.getByRole('dialog')).toHaveTextContent('07:00–15:30');
+  fireEvent.change(screen.getByLabelText(/Begründung der Entscheidung/), { target: { value: 'stimmt' } });
+  fireEvent.click(knopf);
+  expect(zeitkorrekturEntscheiden).not.toHaveBeenCalledWith('a1', 'umgesetzt', 'stimmt', 'loeschen', 'x');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Löschen' })); });
+  expect(zeitkorrekturEntscheiden).toHaveBeenLastCalledWith('a1', 'umgesetzt', 'stimmt', 'loeschen', 'x');
+  expect(maske).not.toHaveBeenCalled();
+});
+it('Korrektur anfragen: „Die Buchung soll ganz weg“ gibt es nur, wo der Antrag löschen kann', async () => {
+  const { KorrekturAnfordern } = await import('@/features/time/Zeitkorrekturen');
+  const { zeitkorrekturBeantragen } = await import('@/lib/db/zeitkorrekturen');
+  const zeige = (e: Record<string, unknown>) => render(
+    <MemoryRouter><ToastProvider><KorrekturAnfordern eintrag={{ id: 'e1', date: '2026-11-06', status: 'Anwesend', ...e } as never} /></ToastProvider></MemoryRouter>,
+  );
+  for (const e of [{ isBilled: true }, { vacationId: 'v' }, { krankmeldungId: 'k' }, { freistellungId: 'f' }, { status: 'Unbezahlt' }]) {
+    const { unmount } = zeige(e);
+    fireEvent.click(screen.getByRole('button', { name: 'Korrektur anfragen' }));
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('switch'), JSON.stringify(e)).toBeNull();
+    unmount();
+  }
+  zeige({});
+  fireEvent.click(screen.getByRole('button', { name: 'Korrektur anfragen' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Die Buchung soll ganz weg' }));
+  fireEvent.change(screen.getByLabelText(/Warum soll sie weg/), { target: { value: 'Doppelt' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Beim Büro anfragen' })); });
+  expect(vi.mocked(zeitkorrekturBeantragen).mock.lastCall).toEqual(['e1', 'Doppelt', expect.any(String), true]);
 });

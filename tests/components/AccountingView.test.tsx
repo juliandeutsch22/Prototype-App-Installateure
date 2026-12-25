@@ -5,7 +5,8 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import userEvent from '@testing-library/user-event';
-import type { AppUser, Project, TimeEntry } from '@/types';
+import type { AppUser, Project, TimeEntry, ZeitkontoBuchung } from '@/types';
+import type { AbschlussAenderung, MonatOffen } from '@/lib/db/zeitkonto';
 import AccountingView from '@/features/accounting/AccountingView';
 import { saldoMassstab } from '@/features/accounting/saldoMassstab';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
@@ -67,9 +68,12 @@ let benutzer: AppUser[] = [monteur];
 
 /** Anpassungen des Urlaubsanspruchs — je Test setzbar. */
 let anpassungen: Array<{ id: string; userId: string; urlaubsjahr: number; tage: number; grund: string }> = [];
+/** Hinweise vor der Verjährung (Z-12) — ohne einen rechtzeitigen verjährt nichts. */
+let urlaubHinweise: Array<{ id: string; userId: string; urlaubsjahr: number; rechtzeitig: boolean }> = [];
 vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: vi.fn(async (_c: string, uid?: string) =>
     anpassungen.filter((a) => !uid || a.userId === uid)),
+  listUrlaubHinweise: vi.fn(async () => urlaubHinweise),
 }));
 
 vi.mock('@/lib/db/users', () => ({
@@ -125,7 +129,7 @@ vi.mock('@/lib/db/timeEntries', () => ({
   }),
   // Die Summen, wie `baustellen_stunden` sie aus denselben Buchungen bildet.
   stundenDerBaustellen: vi.fn(async () => {
-    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/time')>('@/lib/time');
+    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/monatsauswertung')>('@/lib/monatsauswertung');
     return groupProjectHours(buchungen).map((g) => ({
       projectNumber: g.projectNumber, art: 'fach', minuten: g.fachMin, userId: null, userName: '', zuletzt: '',
     }));
@@ -182,14 +186,30 @@ vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 /* Der Monatsabschluss (Z6) — die Funktionen der Datenbank als Attrappe, die Rechnung echt. */
 const abschliessen = vi.fn(async (monat: string) => { void monat; });
 const oeffnen = vi.fn(async (monat: string, grund: string) => { void monat; void grund; });
+/** Was die Datenbank vor dem Abschluss als offen meldet (Z-7). */
+const standLaden = vi.fn(async (monat: string): Promise<MonatOffen[]> => { void monat; return []; });
+const danachLaden = vi.fn(async (monat: string): Promise<AbschlussAenderung[]> => { void monat; return []; });
+/* Auszahlungen und Berichtigungen am Zeitkonto (Z-3), der Stand am Monatsende (Z-13). */
+let kontoBuchungen: ZeitkontoBuchung[] = [];
+let kontoBuchungenScheitern = false;
+const buchenAmKonto = vi.fn(async (b: Omit<ZeitkontoBuchung, 'companyId'>) => { kontoBuchungen = [{ ...b, companyId: 'perl', vonName: 'Petra Perl' }, ...kontoBuchungen]; });
+const entfernenAmKonto = vi.fn(async (id: string, grund: string) => { void grund; kontoBuchungen = kontoBuchungen.filter((b) => b.id !== id); });
+const monatsendeLaden = vi.fn(async (monat: string) => { void monat; return new Map([['u1', { saldoH: 41.5, ausbezahltMin: 90 }]]); });
 let abschlussVerlauf: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
   return {
     ...echt,
     listMonatsabschluesse: async () => abschlussVerlauf,
+    monatStand: (m: string) => standLaden(m),
+    abschlussAenderungen: (m: string) => danachLaden(m),
     monatAbschliessen: (m: string) => abschliessen(m),
     monatOeffnen: (m: string, g: string) => oeffnen(m, g),
+    listZeitkontoBuchungen: async (_c: string, nur: { uid?: string; von?: string; bis?: string } = {}) => kontoBuchungenScheitern ? Promise.reject(new Error('keine Verbindung')) : kontoBuchungen
+      .filter((b) => (!nur.uid || b.userId === nur.uid) && (!nur.von || b.tag >= nur.von) && (!nur.bis || b.tag <= nur.bis)),
+    zeitkontoBuchungEintragen: (b: Omit<ZeitkontoBuchung, 'companyId'>) => buchenAmKonto(b),
+    zeitkontoBuchungEntfernen: (id: string, g: string) => entfernenAmKonto(id, g),
+    zeitkontoMonatsende: (m: string) => monatsendeLaden(m),
   };
 });
 
@@ -255,6 +275,10 @@ beforeEach(() => {
   zeitfelder.definitionen = [];
   zeitfelder.werte = [];
   anpassungen = [];
+  urlaubHinweise = [];
+  kontoBuchungen = [];
+  buchenAmKonto.mockClear();
+  entfernenAmKonto.mockClear();
   benutzer = [monteur];
   buchungen = eintraege;
   liveSenden = null;
@@ -516,8 +540,7 @@ describe('Mitarbeiteruebersicht — die leere Liste erklaert sich', () => {
     );
 
     expect(await screen.findByText(/Kein Konto erscheint in dieser Auswertung/)).toBeInTheDocument();
-    expect(screen.getByText(/Der Administrator steht hier nie/)).toBeInTheDocument();
-    expect(screen.getByText(/Geschäftsführung nur, wenn es in ihrer Benutzerakte eingeschaltet ist/)).toBeInTheDocument();
+    expect(screen.getByText(/Geschäftsführung und Administrator nur, wenn es in ihrer Benutzerakte eingeschaltet ist/)).toBeInTheDocument();
   });
 
   /*
@@ -561,8 +584,20 @@ describe('Mitarbeiteruebersicht — die leere Liste erklaert sich', () => {
     expect(await personKnopf('Julian Deutsch')).toBeInTheDocument();
   });
 
-  it('und die Administration nie — auch nicht mit gesetztem Haken', async () => {
-    benutzer = [{ ...gf, id: 'ad', uid: 'ad', name: 'Ada Admin', role: 'Administrator', fuehrtZeitkonto: true }];
+  it('die Administration nur, wenn ihr Zeitkonto eingeschaltet ist (Grenze 11)', async () => {
+    const ada: AppUser = { ...gf, id: 'ad', uid: 'ad', name: 'Ada Admin', role: 'Administrator' };
+    benutzer = [{ ...ada, fuehrtZeitkonto: true }];
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AccountingView />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await personKnopf('Ada Admin')).toBeInTheDocument();
+    cleanup();
+    zwischenspeicherLeeren();
+    benutzer = [{ ...ada, fuehrtZeitkonto: false }];
     render(
       <MemoryRouter>
         <ToastProvider>
@@ -687,6 +722,55 @@ describe('Gesamtsaldo neben dem Monatssaldo (Testbericht 30.09.2026, M8)', () =>
 
 
   const zeigeListe = () => render(<MemoryRouter><ToastProvider><AccountingView /></ToastProvider></MemoryRouter>);
+
+  /*
+    AUSZAHLUNG UND BERICHTIGUNG (Durchsicht 23.11.2026, Z-3).
+    GEGENPROBE: ohne den Zähler `saldoStand` holt die Liste ihre Salden nach
+    der Buchung nicht neu — der erste Fall ist rot.
+  */
+  it('eine Auszahlung geht vom Gesamtsaldo ab: eintragen, sehen, entfernen', async () => {
+    await oeffneMitarbeiter();
+    const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await waitFor(() => expect(screen.getByTestId('gesamtsaldo')).toHaveTextContent('-03:15'));
+    expect(within(fenster()).queryByText('Auszahlungen und Berichtigungen')).toBeNull();
+    await nutzer.click(within(fenster()).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Zeitkonto von Neu Eingestellt' });
+    expect(within(dialog).getByRole('button', { name: 'Eintragen' })).toBeDisabled();
+    await nutzer.type(within(dialog).getByLabelText(/Ausbezahlte Stunden/), '1,5');
+    expect(within(dialog).getByTestId('zkb-danach')).toHaveTextContent('Gesamtsaldo -03:15, danach -04:45');
+    const vorher = gesamtsaldenLaden.mock.calls.length;
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(buchenAmKonto).toHaveBeenCalledTimes(1));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ userId: 'u1', tag: '2026-08-31', minuten: -90, art: 'ausbezahlt' });
+    expect(await within(fenster()).findByText('Ausbezahlt am 31.08.2026')).toBeInTheDocument();
+    expect(screen.getByTestId('gesamtsaldo')).toHaveTextContent('darin ausbezahlt -01:30');
+    await act(async () => { vi.advanceTimersByTime(1600); });
+    await waitFor(() => expect(gesamtsaldenLaden.mock.calls.length).toBeGreaterThan(vorher));
+
+    await nutzer.click(within(fenster()).getByRole('button', { name: 'Buchung vom 31.08.2026 entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Buchung entfernen?' });
+    expect(within(frage).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    await nutzer.type(within(frage).getByLabelText(/Grund/), 'Doppelt eingetragen');
+    await nutzer.click(within(frage).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(entfernenAmKonto).toHaveBeenCalledWith(expect.any(String), 'Doppelt eingetragen'));
+    await waitFor(() => expect(within(fenster()).queryByText('Ausbezahlt am 31.08.2026')).toBeNull());
+  });
+
+  it('eine Berichtigung braucht einen Grund und darf ins Plus', async () => {
+    await oeffneMitarbeiter();
+    const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await nutzer.click(within(fenster()).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Zeitkonto von/ });
+    await nutzer.selectOptions(within(dialog).getByLabelText('Was'), 'berichtigt');
+    await nutzer.type(within(dialog).getByLabelText(/^Stunden/), '2');
+    expect(within(dialog).getByRole('button', { name: 'Eintragen' })).toBeDisabled();
+    await nutzer.type(within(dialog).getByLabelText(/Grund/), 'Mit der Kanzlei abgestimmt');
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(buchenAmKonto).toHaveBeenCalledTimes(1));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ minuten: 120, art: 'berichtigt', vermerk: 'Mit der Kanzlei abgestimmt' });
+  });
 
   it('steht im Personenvergleich als eigene Spalte — für alle Personen auf einmal geholt', async () => {
     benutzer = [monteur];
@@ -849,6 +933,23 @@ describe('Mitarbeiteruebersicht — angepasster Urlaubsanspruch (Plan 10.3)', ()
     expect(mit).toMatch(/Anspruch angepasst: −6,25 Tage/);
     const zahl = (t: string) => Number(t.match(/Rest am Monatsende(-?[\d,]+)\s*Tage?/)![1].replace(',', '.'));
     expect(zahl(mit)).toBeCloseTo(zahl(ohne) - 6.25, 2);
+  });
+});
+
+describe('Mitarbeiteruebersicht — Verjährung nur mit Hinweis (Z-12)', () => {
+  it('ein alter Jahrgang zählt, bis ein rechtzeitiger Hinweis festgehalten ist', async () => {
+    benutzer = [{ ...monteur, appStartDate: '2023-01-01' }];
+    const zahl = () => Number((screen.getByTestId('resturlaub').textContent ?? '').match(/Rest am Monatsende(-?[\d,]+)/)![1].replace(',', '.'));
+    await oeffneMitarbeiter();
+    const ohne = zahl();
+    cleanup();
+    urlaubHinweise = [{ id: 'h', userId: 'u1', urlaubsjahr: 2023, rechtzeitig: false }];
+    await oeffneMitarbeiter();
+    expect(zahl()).toBe(ohne);
+    cleanup();
+    urlaubHinweise = [{ id: 'h', userId: 'u1', urlaubsjahr: 2023, rechtzeitig: true }];
+    await oeffneMitarbeiter();
+    expect(zahl()).toBe(ohne - 25);
   });
 });
 
@@ -1855,10 +1956,10 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     csvGeladen.mockClear();
     await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
     const csv = csvGeladen.mock.calls[0][0] as string;
-    expect(csv).toMatch(/davon Arztbesuch\(Std\);davon verplant\(Tage\);Konto\n/);
-    // Ist 16 Stunden, Soll, Saldo und Resturlaub leer, hinten „deaktiviert“.
-    expect(csv).toMatch(/\nAusgeschieden Anton;16,00;;;0;0;;.*;deaktiviert(\n|$)/);
-    expect(csv).toMatch(/\nNeu Eingestellt;80,00;8[0-9],00;.*;(\n|$)/);
+    expect(csv).toMatch(/davon Arztbesuch\(Std\);davon verplant\(Tage\);Konto;Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)\n/);
+    // Ist 16 Stunden, Soll, Saldo und Resturlaub leer, „deaktiviert“; danach das Zeitkonto am Monatsende (Z-13), für dieses Konto leer.
+    expect(csv).toMatch(/\nAusgeschieden Anton;16,00;;;0;0;;.*;deaktiviert;;(\n|$)/);
+    expect(csv).toMatch(/\nNeu Eingestellt;80,00;8[0-9],00;.*;;1,50;41,50(\n|$)/);
   });
 
   /*
@@ -1898,7 +1999,7 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
     const csv = csvGeladen.mock.calls[0][0] as string;
     expect(csv).not.toMatch(/Ausgeschieden Anton|;Konto|deaktiviert/);
-    expect(csv).toMatch(/davon verplant\(Tage\)\n/);
+    expect(csv).toMatch(/davon verplant\(Tage\);Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)\n/);
   });
 });
 
@@ -2017,12 +2118,233 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     await waitFor(() => expect(oeffnen).toHaveBeenCalledWith('2026-07', 'Nachtrag Krankenstand'));
   });
 
+  /*
+    MONAT FERTIG MACHEN (Z-7, D4-C4). GEGENPROBE: mit der alten Rückfrage
+    (fester Text, Kennzahl ohne Weg, CSV ohne Vermerk) sind die nächsten
+    fünf Fälle rot.
+  */
+  const mitAbschluss = () => { authWert.company = { id: 'perl', name: 'Perl Installationen GmbH', zeitMonatsabschluss: true } as never; };
+
+  it('der offene Monat sagt es und führt hin — ebenso die Kennzahl', async () => {
+    mitAbschluss();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Juli 2026 abschließen?' });
+    await nutzer.click(handlung({ name: 'Abbrechen' }, dialog));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await nutzer.click(handlung({ name: /^Abschluss offen/ }));
+    expect(await screen.findByRole('dialog', { name: 'Juli 2026 abschließen?' })).toBeInTheDocument();
+  });
+
+  it('die Rückfrage nennt, was offen ist, je Zeile mit dem Weg dorthin', async () => {
+    mitAbschluss();
+    // Ab Mo 27.07. angestellt und im Juli nichts gebucht: fünf Tage.
+    benutzer = [{ ...monteur, appStartDate: '2026-07-27' }];
+    standLaden.mockResolvedValueOnce([
+      { art: 'zeitausgleich', userId: 'a', name: 'Anna Huber', anzahl: 2 },
+      { art: 'zeitausgleich', userId: 'b', name: 'Max Moser', anzahl: 1 },
+      { art: 'korrektur', userId: 'b', name: 'Max Moser', anzahl: 1 },
+      { art: 'freistellung', userId: 'a', name: 'Anna Huber', anzahl: 1 },
+      { art: 'arbeitstag', userId: 'b', name: 'Max Moser', anzahl: 1 },
+    ]);
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    expect(standLaden).toHaveBeenCalledWith('2026-07');
+    const za = await within(dialog).findByRole('link', { name: '3 Anträge auf Zeitausgleich offen' });
+    expect(za).toHaveAttribute('href', '/vacations?reiter=antraege');
+    expect(within(dialog).getByText('Anna Huber (2), Max Moser')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '1 Korrekturantrag offen' })).toHaveAttribute('href', '/time');
+    expect(within(dialog).getByRole('link', { name: '1 Antrag auf Sonderurlaub offen' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '1 Arbeitstag nicht gebucht' })).toBeInTheDocument();
+    // Die Tage ohne Buchung kommen aus der Seite — dieselbe Zahl wie in der Kennzahl; der Weg ist ihr Filter.
+    await nutzer.click(within(dialog).getByRole('button', { name: '5 Tage ohne Buchung' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('switch', { name: /Nur Tage ohne Buchung/ })).toBeChecked();
+    expect(abschliessen).not.toHaveBeenCalled();
+  });
+
+  it('abschließen geht trotz Offenem — auch wenn die Liste nicht lädt', async () => {
+    mitAbschluss();
+    standLaden.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    expect(await within(dialog).findByText(/Offene Anträge und Arbeitstage/)).toBeInTheDocument();
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    await waitFor(() => expect(abschliessen).toHaveBeenCalledWith('2026-07'));
+  });
+
+  it('nach dem Abschluss gleich die Monats-CSV — mit dem Vermerk in der ersten Zeile', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    await nutzer.click(handlung({ name: 'Abschließen' }, await screen.findByRole('dialog', { name: /abschließen/ })));
+    await nutzer.click(await screen.findByRole('button', { name: 'Monats-CSV herunterladen' }));
+    await waitFor(() => expect(csvGeladen).toHaveBeenCalled());
+    const zeilen = String(csvGeladen.mock.calls[0][0]).split('\n');
+    expect(zeilen[0]).toMatch(/^"?abgeschlossen am \d{2}\.\d{2}\.\d{4} von /);
+    expect(zeilen[1]).toMatch(/Mitarbeiter/);
+  });
+
+  it('die CSV des abgeschlossenen Monats trägt den Vermerk — der Rest ist zeichengleich mit der offenen', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    const laden = async () => {
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await personKnopf('Neu Eingestellt');
+      await screen.findByText(/abgeschlossen am|noch nicht abgeschlossen/);
+      await waitFor(() => expect(screen.queryByText('wird geladen')).toBeNull());
+      await menue(nutzer);
+      await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+      await waitFor(() => expect(csvGeladen).toHaveBeenCalled());
+      const inhalt = String(csvGeladen.mock.calls[0][0]);
+      csvGeladen.mockClear();
+      cleanup();
+      return inhalt;
+    };
+    const offen = await laden();
+    abschlussVerlauf = [{ monat: '2026-07', aktion: 'abgeschlossen', grund: null, vonName: 'Petra Perl', am: '2026-08-03T08:00:00Z' }];
+    const zu = await laden();
+    expect(offen).not.toMatch(/abgeschlossen/);
+    expect(zu.slice(zu.indexOf('\n') + 1)).toBe(offen);
+    expect(zu.split('\n')[0]).toContain('abgeschlossen am 03.08.2026 von Petra Perl');
+  });
+
+  /*
+    Z-3 UND Z-13 TEIL 2. GEGENPROBE: ohne die Schleife über `zuBuchen` ist
+    „bucht erst …“ rot; ohne `catch` im CSV-Weg ginge die Datei ohne die
+    Spalten hinaus.
+  */
+  const mitTagesgrenze = () => { authWert.company = { id: 'perl', name: 'Perl Installationen GmbH', zeitMonatsabschluss: true, ueberstundenModell: 'tagesgrenze' } as never; };
+  const langerJuli = () => {
+    benutzer = [{ ...monteur, appStartDate: '2026-07-01' }];
+    buchungen = [{ ...eintraege[0], id: 'lang', date: '2026-07-06', status: 'Anwesend', startTime: '07:00', endTime: '18:00', breakDuration: 30 } as never];
+  };
+
+  it('Tagesgrenze: der Vorschlag im Fenster zieht ab, was schon ausbezahlt ist — ohne die Liste gibt es keinen', async () => {
+    const vorschlag = async () => {
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await nutzer.click(await personKnopf('Neu Eingestellt'));
+      const f = await screen.findByRole('dialog', { name: /Neu Eingestellt, Juli 2026/ });
+      if (kontoBuchungenScheitern) await within(f).findByText(/Die Liste der Auszahlungen/);
+      else await within(f).findByText('Ausbezahlt am 15.07.2026');
+      await nutzer.click(within(f).getByRole('button', { name: /Weitere Aktionen/ }));
+      await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+      const dialog = await screen.findByRole('dialog', { name: /^Zeitkonto von/ });
+      const text = within(dialog).queryByRole('button', { name: /Überstunden des Monats/ })?.textContent ?? null;
+      cleanup();
+      return text;
+    };
+    mitTagesgrenze(); langerJuli();
+    kontoBuchungen = [{ id: 'b1', companyId: 'perl', userId: 'u1', tag: '2026-07-15', minuten: -60, art: 'ausbezahlt', vonName: 'Petra Perl' } as ZeitkontoBuchung];
+    // 02:30 Überstunden, eine Stunde ist schon ausbezahlt.
+    expect(await vorschlag()).toBe('Überstunden des Monats: 01:30 übernehmen');
+    kontoBuchungenScheitern = true;
+    try { expect(await vorschlag()).toBeNull(); } finally { kontoBuchungenScheitern = false; kontoBuchungen = []; }
+  });
+
+  it('Tagesgrenze: bucht erst die Überstunden je Person als ausbezahlt, dann schließt es ab', async () => {
+    mitTagesgrenze(); langerJuli();
+    const reihe: string[] = [];
+    abschliessen.mockImplementationOnce(async () => { reihe.push('zu'); });
+    buchenAmKonto.mockImplementationOnce(async () => { reihe.push('gebucht'); });
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    const schalter = within(dialog).getByRole('switch', { name: 'Überstunden des Monats als ausbezahlt buchen' });
+    expect(schalter).not.toBeChecked();
+    await nutzer.click(schalter);
+    const feld = await within(dialog).findByLabelText('Neu Eingestellt');
+    expect(Number((feld as HTMLInputElement).value.replace(',', '.'))).toBeGreaterThan(0);
+    await nutzer.clear(feld);
+    await nutzer.type(feld, '2,25');
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    await waitFor(() => expect(reihe).toEqual(['gebucht', 'zu']));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ userId: 'u1', tag: '2026-07-31', minuten: -135, art: 'ausbezahlt', vermerk: 'Überstunden Juli 2026' });
+  });
+
+  it('scheitert eine Buchung, bleibt der Monat offen, und der Dialog sagt es', async () => {
+    mitTagesgrenze(); langerJuli();
+    abschliessen.mockClear();
+    buchenAmKonto.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    await nutzer.click(within(dialog).getByRole('switch', { name: /als ausbezahlt buchen/ }));
+    await within(dialog).findByLabelText('Neu Eingestellt');
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    expect(await within(dialog).findByText(/Der Monat ist noch offen/)).toBeInTheDocument();
+    expect(abschliessen).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: ohne Tagesgrenze und mit ausgeschaltetem Schalter wird nichts gebucht', async () => {
+    langerJuli();
+    for (const mit of [mitAbschluss, mitTagesgrenze]) {
+      mit();
+      abschliessen.mockClear();
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await personKnopf('Neu Eingestellt');
+      await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+      const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+      expect(!!within(dialog).queryByRole('switch', { name: /als ausbezahlt buchen/ })).toBe(mit === mitTagesgrenze);
+      await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+      await waitFor(() => expect(abschliessen).toHaveBeenCalledTimes(1));
+      expect(buchenAmKonto).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it('die Monats-CSV trägt das Zeitkonto am Monatsende — ohne ihn geht keine hinaus', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    monatsendeLaden.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    benutzer = [{ ...monteur, appStartDate: '2026-07-01' }];
+    await personKnopf('Neu Eingestellt');
+    await menue(nutzer);
+    await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+    expect(await screen.findByText(/Zeitkonto am Monatsende konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(csvGeladen).not.toHaveBeenCalled();
+    await menue(nutzer);
+    await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+    await waitFor(() => expect(csvGeladen).toHaveBeenCalledTimes(1));
+    expect(monatsendeLaden).toHaveBeenLastCalledWith('2026-07');
+    const zeilen = String(csvGeladen.mock.calls[0][0]).split('\n');
+    const kopf = zeilen.find((z) => z.startsWith('Name;Ist(Std)'))!;
+    expect(kopf).toMatch(/;Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)$/);
+    expect(zeilen[zeilen.indexOf(kopf) + 1]).toMatch(/;1,50;41,50$/);
+  });
+
+  // N-Z-3. GEGENPROBE: ohne die Hinweiszeile rot.
+  it('nennt am abgeschlossenen Monat, was sich danach geändert hat — am offenen fragt sie nicht', async () => {
+    mitAbschluss();
+    danachLaden.mockClear();
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await screen.findByText('noch nicht abgeschlossen');
+    expect(danachLaden).not.toHaveBeenCalled();
+    cleanup();
+    abschlussVerlauf = [{ monat: '2026-07', aktion: 'abgeschlossen', grund: null, vonName: 'Petra Perl', am: '2026-08-03T08:00:00Z' }];
+    danachLaden.mockResolvedValue([{ userId: 'a', name: 'Anna Huber', feld: 'austritt', alt: null, neu: '2026-07-16', am: '2026-08-20T08:00:00Z', von: 'Petra Perl' }]);
+    zeichneSeite('/accounting?monat=2026-07');
+    expect(await screen.findByText(/Seit dem Abschluss hat sich eine Angabe geändert/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Anzeigen' }));
+    expect(screen.getByText('Austritt von Anna Huber: bisher ohne, jetzt 16.07.2026 (20.08.2026, Petra Perl)')).toBeVisible();
+    danachLaden.mockResolvedValue([]);
+  });
+
   it('bleibt gleich: ohne Monatsabschluss des Betriebs weder Stand noch Menüpunkt', async () => {
     const nutzer = zeichneSeite('/accounting?monat=2026-07');
     await personKnopf('Neu Eingestellt').catch(() => undefined);
     await menue(nutzer);
     expect(screen.queryByRole('menuitem', { name: /Monat abschließen/ })).toBeNull();
     expect(screen.queryByText('noch nicht abgeschlossen')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Monat abschließen' })).toBeNull();
   });
 
   it('der laufende Monat lässt sich nicht abschließen', async () => {

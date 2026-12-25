@@ -1,5 +1,5 @@
 import type { AppUser, TimeEntry } from '@/types';
-import { arbeitszeitAm, calcWorkMin, hatArbeitszeitVerlauf, tagesAnteil, tagessollStunden, wochenstundenVon } from '@/lib/time';
+import { arbeitszeitAm, zeitkontoMin, hatArbeitszeitVerlauf, tagesAnteil, tagessollStunden, wochenstundenVon } from '@/lib/time';
 import { isAustrianHoliday } from '@shared/feiertage';
 import {
   arbeitMinImFenster, fensterSchnitt, NACHTZEIT_VORGABE, type Nachtzeit, type UeberstundenRegel,
@@ -169,7 +169,7 @@ export function ueberstundenNachTagesgrenze(
     const tage = new Map<string, Tag>();
     for (const e of liste) {
       if (e.status !== 'Anwesend' || ohne?.has(e.date)) continue;
-      const min = calcWorkMin(e);
+      const min = zeitkontoMin(e);
       if (min <= 0) continue;
       const t = tage.get(e.date) ?? { min: 0, nacht2006: 0, betriebsNacht: 0, mittag: 0 };
       t.min += min;

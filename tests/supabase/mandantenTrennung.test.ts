@@ -71,6 +71,8 @@ const ZUSATZ: Record<string, (betrieb: string) => Record<string, unknown>> = {
   // Ein anderes Plattformkonto als der Support dieser Prüfung.
   support_zugriffe: () => ({ admin_uid: uid(9671) }),
   termine: () => ({ project_number: 'P-1', customer_id: null }),
+  urlaub_hinweise: () => ({ anlass: 'vorlauf', urlaubsjahr: 2026, tage: 1 }),
+  zeitkonto_buchungen: () => ({ art: 'ausbezahlt', minuten: -60, tag: '2026-10-01' }),
   urlaubsanspruch_anpassungen: () => ({ grund: 'Prüfung', urlaubsjahr: 2026, tage: 1 }),
   // Hashwert und Vorsatz haben eine Form (M02a); der Hashwert ist eindeutig — je Betrieb ein eigener.
   angebot_links: (b) => ({ schluessel_hash: (b === A ? 'a' : 'b').repeat(64), praefix: 'B' }),
@@ -125,7 +127,7 @@ const FUER_ALLE = ['assignments', 'aussteller_staende', 'baustelle_alte_nummern'
 /** Lohn, Zeiten, Abwesenheiten anderer und Rechnungen: Buchhaltung und Spitze. */
 const LOHN_UND_RECHNUNG = ['arbeitszeit_begruendungen', 'freistellungen', 'geburtsdaten', 'invoice_coverage', 'invoice_lines',
   'invoices', 'krankmeldungen', 'mahnungen', 'time_entries', 'urlaubsanspruch_anpassungen', 'vacations', 'zahlungseingaenge',
-  'zeitbuchung_verlauf', 'zeitkonto_anfang',
+  'zeitbuchung_verlauf', 'zeitkonto_anfang', 'zeitkonto_buchungen', 'urlaub_hinweise',
   // M06b: die Werte der freien Zeitfelder — wer die Buchung liest.
   'zeitbuchung_feldwerte', 'zeitsitzungen', 'zeitkorrekturen',
   // F13: verbuchte Bankbewegungen lesen wie die Zahlungseingänge.

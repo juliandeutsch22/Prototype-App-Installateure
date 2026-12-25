@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   urlaubsStand,
-  calcMonthStats,
   uebertragsRegel,
   urlaubsJahrVon,
   type UebertragRegel,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { TimeEntry } from '@/types';
 
 /**
@@ -232,8 +232,7 @@ const anton = {
   appStartDate: '2024-01-01',
 };
 
-const VERJAEHRT: UebertragRegel = { art: 'verjaehrung' };
-const STICHTAG: UebertragRegel = { art: 'stichtag', stichtag: '03-31' };
+const VERJAEHRT: UebertragRegel = {};
 
 describe('Übertrag nach der gesetzlichen Verjährung', () => {
   it('nimmt den Rest ins nächste Jahr mit', () => {
@@ -273,50 +272,28 @@ describe('Übertrag nach der gesetzlichen Verjährung', () => {
   });
 });
 
-describe('Übertrag mit vereinbartem Verfallsstichtag', () => {
+/*
+  VEREINBARTER VERFALLSTAG: seit Z-11 zieht er nichts mehr ab. Ein früherer
+  Verfall als nach § 4 Abs 5 UrlG lässt sich nicht wirksam vereinbaren (§ 12
+  UrlG, Kanzlei-Recherche K-9). Dieselben Fälle wie bisher, jetzt ohne Verlust.
+*/
+describe('Ein vereinbarter Verfallstag zieht nichts ab', () => {
   /** Anton hat 2024 zwanzig von fünfundzwanzig Tagen genommen: fünf bleiben. */
-  const ausZweiundzwanzigVier = { von: '2024-07-01', tage: 20 };
+  const davor = { von: '2024-07-01', tage: 20 };
+  const regel = uebertragsRegel({ urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' }, null);
 
-  it('zehrt ein Urlaub VOR dem Stichtag noch vom alten Jahrgang', () => {
-    /*
-      Am 2. März 2025 stehen Anton 30 Tage zur Verfügung — 25 neue und 5
-      mitgebrachte. Die drei Tage gehen auf den alten Jahrgang, also verfallen
-      am 31.03. nur noch zwei statt fünf. Genau dafür liegt der Stichtag
-      mitten im Jahr und nicht an seinem Rand.
-    */
-    const stand = urlaubsStand(
-      anton, 2025, [ausZweiundzwanzigVier, { von: '2025-03-02', tage: 3 }], STICHTAG,
-    );
-    expect(stand.uebertrag).toBe(5);
-    expect(stand.verfallen).toBe(2);
-    expect(stand.rest).toBe(25);
+  it('ein Urlaub vor dem Tag zehrt vom alten Jahrgang, der Rest davon bleibt', () => {
+    expect(urlaubsStand(anton, 2025, [davor, { von: '2025-03-02', tage: 3 }], regel))
+      .toMatchObject({ uebertrag: 5, verfallen: 0, rest: 27 });
   });
 
-  it('lässt den alten Jahrgang am Stichtag verfallen', () => {
-    // Der Urlaub im Juni kommt zu spät — die fünf Tage aus 2024 sind weg.
-    const stand = urlaubsStand(
-      anton, 2025, [ausZweiundzwanzigVier, { von: '2025-06-02', tage: 3 }], STICHTAG,
-    );
-    expect(stand.verfallen).toBe(5);
-    expect(stand.rest).toBe(22);
+  it('ein Urlaub danach zehrt genauso vom alten Jahrgang', () => {
+    expect(urlaubsStand(anton, 2025, [davor, { von: '2025-06-02', tage: 3 }], regel))
+      .toMatchObject({ verfallen: 0, rest: 27 });
   });
 
-  it('verfällt auch dann, wenn im ganzen Jahr kein Urlaub genommen wurde', () => {
-    /*
-      DER FALL, DEN EINE SCHLEIFE ÜBER DIE URLAUBE VERLIERT. Ohne einen
-      einzigen Eintrag gäbe es keinen Zeitpunkt, an dem der Stichtag
-      „überschritten" wird — und der alte Jahrgang bliebe für immer stehen.
-      Deshalb steht dieselbe Prüfung noch einmal HINTER der Schleife.
-    */
-    const stand = urlaubsStand(anton, 2025, [ausZweiundzwanzigVier], STICHTAG);
-    expect(stand.verfallen).toBe(5);
-    expect(stand.rest).toBe(25);
-  });
-
-  it('greift im Startjahr nicht — davor gibt es nichts zu verfallen', () => {
-    const stand = urlaubsStand(anton, 2024, [{ von: '2024-06-03', tage: 2 }], STICHTAG);
-    expect(stand.verfallen).toBe(0);
-    expect(stand.anspruch).toBe(25);
+  it('ohne Urlaub im ganzen Jahr bleibt alles stehen', () => {
+    expect(urlaubsStand(anton, 2025, [davor], regel)).toMatchObject({ verfallen: 0, rest: 30 });
   });
 });
 
@@ -347,36 +324,20 @@ describe('Ohne Übertragsregel gilt das Gesetz', () => {
 });
 
 describe('Die Regel aus den Stammdaten des Betriebs', () => {
-  it('nimmt den Stichtag, wenn er gesetzt ist', () => {
-    expect(uebertragsRegel({ urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' }))
-      .toEqual({ art: 'stichtag', stichtag: '03-31', jahresbeginn: '01-01' });
+  it('setzt immer eine Liste der Hinweise: ohne geladene verjährt nichts', () => {
+    expect(uebertragsRegel({ urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' }, null))
+      .toEqual({ jahresbeginn: '01-01', hinweise: [] });
   });
 
   it('gibt ohne Angabe das Kalenderjahr als Urlaubsjahr aus', () => {
     // Die Vorgabe ist der häufigste Fall — und die einzige, bei der sich für
     // bestehende Betriebe keine einzige Zahl bewegt.
-    expect(uebertragsRegel(null).jahresbeginn).toBe('01-01');
-    expect(uebertragsRegel({}).jahresbeginn).toBe('01-01');
+    expect(uebertragsRegel(null, null).jahresbeginn).toBe('01-01');
+    expect(uebertragsRegel({}, null).jahresbeginn).toBe('01-01');
   });
 
   it('nimmt den eingestellten Beginn des Urlaubsjahres', () => {
-    expect(uebertragsRegel({ urlaubJahresbeginn: '07-01' }).jahresbeginn).toBe('07-01');
-  });
-
-  it('fällt ohne Einstellung auf das Gesetz zurück', () => {
-    expect(uebertragsRegel(null).art).toBe('verjaehrung');
-    expect(uebertragsRegel({}).art).toBe('verjaehrung');
-  });
-
-  it('fällt auch bei „Stichtag ohne Datum“ auf das Gesetz zurück', () => {
-    /*
-      Die Datenbank lässt diesen Zustand nicht zu. Eine Rechnung, die sich
-      darauf VERLÄSST, hat trotzdem eine Annahme eingebaut — und die Antwort
-      „Gesetz" ist die einzige, die niemandem etwas wegnimmt. „Verfällt nie"
-      wäre zu viel, ein Absturz zu wenig.
-    */
-    expect(uebertragsRegel({ urlaubUebertrag: 'stichtag', urlaubStichtag: null }).art)
-      .toBe('verjaehrung');
+    expect(uebertragsRegel({ urlaubJahresbeginn: '07-01' }, null).jahresbeginn).toBe('07-01');
   });
 });
 
@@ -388,7 +349,7 @@ describe('Ein Urlaubsjahr, das nicht am 1. Jänner beginnt', () => {
     wurde im falschen Moment gemessen. Auf dem Bildschirm stand eine Zahl, die
     richtig aussah.
   */
-  const JULI: UebertragRegel = { art: 'verjaehrung', jahresbeginn: '07-01' };
+  const JULI: UebertragRegel = { jahresbeginn: '07-01' };
   const person = { yearlyVacationDays: 25, initialVacationDays: null, appStartDate: '2026-07-01' };
 
   it('ordnet ein Datum dem Jahr zu, in dem das Urlaubsjahr BEGINNT', () => {
@@ -420,28 +381,6 @@ describe('Ein Urlaubsjahr, das nicht am 1. Jänner beginnt', () => {
     const nachher = urlaubsStand(person, 2027, [{ von: '2027-06-30', tage: 25 }], JULI);
     expect(nachher.rest).toBe(25);
     expect(nachher.genommen).toBe(0);
-  });
-
-  it('sucht den Verfallstag IM Urlaubsjahr und nicht im Kalenderjahr', () => {
-    /*
-      DER FEHLER, DEN DAS ABFÄNGT, KOSTET DEM MITARBEITER TAGE.
-
-      Ein Stichtag 31. März liegt in einem Urlaubsjahr, das am 1. Juli
-      beginnt, im FOLGENDEN Kalenderjahr: das Urlaubsjahr 2027 läuft vom
-      1.7.2027 bis zum 30.6.2028, sein Stichtag ist der 31.3.2028. Wer stur
-      `2027-03-31` bildete, legte den Verfallstag VOR den Beginn des Jahres —
-      dann wäre jeder Urlaub des Jahres „nach dem Stichtag", und der alte
-      Jahrgang verfiele schon beim ersten Antrag im Juli.
-
-      Geprüft wird deshalb mit einem Urlaub DAZWISCHEN: am 1.9.2027 liegt er
-      nach dem falschen und vor dem richtigen Stichtag.
-    */
-    const stichtag: UebertragRegel = { art: 'stichtag', stichtag: '03-31', jahresbeginn: '07-01' };
-    const stand = urlaubsStand(person, 2027, [{ von: '2027-09-01', tage: 5 }], stichtag);
-
-    // Die fünf Tage zehren noch vom alten Jahrgang (ältester zuerst), und erst
-    // am 31.3.2028 verfallen die restlichen zwanzig.
-    expect(stand.verfallen).toBe(20);
   });
 
   it('nimmt das Urlaubsjahr des Startdatums, nicht dessen Jahreszahl', () => {

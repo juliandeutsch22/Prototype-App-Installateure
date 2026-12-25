@@ -84,6 +84,36 @@ describe('Der Schnitt in Bausteine', () => {
     }
   });
 
+  // Gegenprobe: einzeln waren es 263 statt höchstens 260 Bausteine (Paket 21).
+  it('die Zeitregeln sind eine Datei, und der Start holt sie nicht', () => {
+    for (const d of ['dienstAm', 'standardZeitfelder', 'urlaubsregeln', 'wegzeit', 'db/pg/urlaubsanspruch', 'db/pg/zeitkonto']) {
+      expect(bausteinSchnitt(join(W, 'src/lib', `${d}.ts`), meta), d).toBe('zeitregeln');
+    }
+    // Gleich geblieben: die übrige Datenschicht teilt weiter Rollup.
+    expect(bausteinSchnitt(join(W, 'src/lib/db/pg/vacations.ts'), meta)).toBeUndefined();
+    // Was beim Start geladen wird, zöge sie wieder hinein: 100,5 statt höchstens 100 KB.
+    for (const d of ['time.ts', 'dienst.ts']) {
+      expect(readFileSync(join(W, 'src/lib', d), 'utf8'), d).not.toMatch(/from '[^']*\/(dienstAm|urlaubsregeln)'/);
+    }
+  });
+
+  // Gegenprobe: ohne sie 263 statt höchstens 260 Bausteine (Pakete 21 und 24 zusammen).
+  it('kleine Regeln, die dieselben Ansichten holen, sind je eine Datei', () => {
+    const gruppen = {
+      belegregeln: ['features/invoices/reverseCharge.ts', 'features/invoices/skonto.ts', 'features/invoices/stornoBelegTag.ts', 'features/invoices/zahlstand.ts'],
+      neuformular: ['components/NeuFormular.tsx', 'lib/formularEntwurf.ts'],
+    };
+    for (const [name, dateien] of Object.entries(gruppen)) {
+      for (const d of dateien) {
+        expect(readFileSync(join(W, 'src', d), 'utf8').length, d).toBeGreaterThan(0);
+        expect(bausteinSchnitt(join(W, 'src', d), meta), d).toBe(name);
+      }
+    }
+    // Gleich geblieben: große Teile derselben Bereiche teilt weiter Rollup.
+    expect(bausteinSchnitt(join(W, 'src/features/invoices/mahnung.ts'), meta)).toBeUndefined();
+    expect(bausteinSchnitt(join(W, 'src/features/assignments/besetzung.ts'), meta)).toBeUndefined();
+  });
+
   // Gegenprobe: ohne die Regel holte jede Ansicht den Seitenkopf als eigene Datei (2,2 KB mehr je Ansicht).
   it('der Seitenkopf bleibt beim Start; Passwort und zweiter Faktor kommen erst bei Bedarf (V11)', () => {
     for (const d of ['components/PageHeader.tsx', 'components/useEinziehen.ts', 'lib/wortfugen.ts']) {

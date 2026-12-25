@@ -12,13 +12,19 @@ import { datumAT } from '@/lib/datum';
  * still; jetzt sagt die Maske es vorher.
  */
 export function eintrittsHinweis(
-  person: Pick<AppUser, 'eintritt' | 'appStartDate' | 'austritt'> | null | undefined,
+  person: (Pick<AppUser, 'eintritt' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'fruehereDienste'>>) | null | undefined,
   datum: string,
 ): { sperrt: boolean; text: string } | null {
   if (!person || !datum) return null;
   // Ohne eigenen Eintritt gilt der Saldo-Start — so hat ihn die Migration übernommen.
   const eintritt = person.eintritt ?? null;
   const saldoStart = person.appStartDate ?? null;
+  /*
+    IN EINEM FRÜHEREN DIENSTVERHÄLTNIS (Z-5) wird gebucht wie damals: eine
+    Korrektur vor der Endabrechnung zählt in dessen Zeitkonto.
+  */
+  const frueher = (person.fruehereDienste ?? []).find((d) => datum >= (d.eintritt ?? d.start ?? datum) && datum <= d.austritt);
+  if (frueher) return eintrittsHinweis({ eintritt: frueher.eintritt, appStartDate: frueher.start, austritt: frueher.austritt }, datum);
   if (eintritt && datum < eintritt) {
     return {
       sperrt: true,

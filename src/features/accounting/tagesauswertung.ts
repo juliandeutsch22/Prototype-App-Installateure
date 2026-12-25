@@ -1,6 +1,6 @@
 import type { AppUser, TimeEntry } from '@/types';
 import {
-  calcWorkMin,
+  zeitkontoMin,
   fmtDauer,
   fmtMin,
   getAustrianHolidayName,
@@ -13,7 +13,7 @@ import {
   hatArbeitszeitVerlauf,
   tagessollStunden,
 } from '@/lib/time';
-import { freigestelltMin, schultagGutschriftMin } from '@shared/arbeitszeit';
+import { freigestelltMin, tagesgutschriftMin } from '@shared/arbeitszeit';
 import { grenzText, type Grenzfall } from './arbeitszeitGrenzen';
 
 /**
@@ -46,7 +46,7 @@ export interface Tageswert {
   zustand: TagesZustand;
   /** Die Buchungen des Tages, nach Beginn sortiert. */
   eintraege: TimeEntry[];
-  /** Gearbeitete Minuten (`calcWorkMin`), wie im Raster. */
+  /** Gearbeitete Minuten (`zeitkontoMin`), wie im Raster. */
   istMin: number;
   /** Die erste ganztägige oder stundenweise Abwesenheit des Tages. */
   abwesenheit: TimeEntry['status'] | null;
@@ -151,7 +151,7 @@ export function tagesauswertung({
   heute,
   grenzen = [],
 }: {
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'weeklyTargetHours' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'austritt'>>;
+  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'weeklyTargetHours' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'austritt' | 'eintritt' | 'fruehereDienste'>>;
   eintraege: readonly TimeEntry[];
   tage: readonly string[];
   fehlend: Iterable<string>;
@@ -184,9 +184,11 @@ export function tagesauswertung({
     // Mit Verlauf (Z3a) die Arbeitstage dieses Tages.
     const tageHier = hatArbeitszeitVerlauf(user) ? (arbeitszeitAm(user, tag).workDays ?? []) : workDays;
     const arbeitstage = tageHier.length ? tageHier : [1, 2, 3, 4, 5];
-    const frei = !arbeitstage.includes(datum.getDay()) || !!feiertag || (!!user.appStartDate && tag < user.appStartDate);
+    const frei = !arbeitstage.includes(datum.getDay()) || !!feiertag || (!!user.appStartDate && tag < user.appStartDate
+      // In einem früheren Dienstverhältnis (Z-5) war der Tag ein Arbeitstag.
+      && !(user.fruehereDienste ?? []).some((d) => !!d.start && tag >= d.start && tag <= d.austritt));
     const amTag = [...(jeTag.get(tag) ?? [])].sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
-    const istMin = amTag.reduce((s, e) => s + calcWorkMin(e), 0);
+    const istMin = amTag.reduce((s, e) => s + zeitkontoMin(e), 0);
     const abwesend = amTag.find((e) => e.status !== 'Anwesend');
     const anteil = tagesAnteil(tag, halbeTage);
     const tagessollMin = frei ? null : Math.round(anteil * tagessollStunden(user, tag) * 60);
@@ -198,18 +200,18 @@ export function tagesauswertung({
       stundenweise Freistellung zieht ihre Minuten ab. Ungerundet — die
       Monatsauswertung rundet einmal am Ende, die Woche auch.
     */
-    const gutgeschrieben = amTag.some((e) => istGanztagsGutschrift(e));
     /*
-      Ausser am Berufsschultag mit Arbeit danach (Runde 6, M1): dann bleibt
-      vom Soll, was die Arbeit füllt (`schultagGutschriftMin`).
+      Ausser am Berufsschultag mit Arbeit danach (Runde 6, M1) und am ersten
+      Krankheitstag mit Arbeit davor (Z-8): dann bleibt vom Soll, was die
+      Arbeit füllt (`tagesgutschriftMin`).
     */
-    const schule = amTag.find((e) => e.status === 'Berufsschule');
+    const ganze = amTag.filter((e) => istGanztagsGutschrift(e));
     const sollImSaldoMin = !imSoll
       ? 0
-      : gutgeschrieben
-        ? schule && !amTag.some((e) => e !== schule && istGanztagsGutschrift(e))
+      : ganze.length > 0
+        ? ganze.length === 1
           ? anteil * tagessollStunden(user, tag) * 60
-            - schultagGutschriftMin(anteil * tagessollStunden(user, tag) * 60, schule.unterrichtMin, istMin)
+            - tagesgutschriftMin(anteil * tagessollStunden(user, tag) * 60, ganze[0], istMin)
           : 0
         : anteil * tagessollStunden(user, tag) * 60 - amTag.reduce((s, e) => s + freigestelltMin(e), 0);
     const mitZeit = amTag.filter((e) => e.startTime && e.endTime);

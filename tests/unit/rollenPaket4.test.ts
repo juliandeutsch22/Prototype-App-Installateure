@@ -16,9 +16,11 @@ describe('fuehrtZeitkonto', () => {
     ['Geschäftsführung', false, false],
     ['Geschäftsführung', true, true],
     ['Administrator', undefined, false],
-    // Die Administration nie — auch nicht, wenn der Haken aus einer früheren
-    // Rolle stehen geblieben wäre.
-    ['Administrator', true, false],
+    ['Administrator', false, false],
+    // Seit Paket 21 (Grenze 11) wählbar wie bei der Geschäftsführung.
+    ['Administrator', true, true],
+    // Bei den übrigen Rollen entscheidet weiter die Rolle, nicht der Haken.
+    ['Mitarbeiter', false, true],
   ])('%s (Haken %s) → %s', (role, haken, erwartet) => {
     expect(fuehrtZeitkonto({ role, fuehrtZeitkonto: haken })).toBe(erwartet);
   });

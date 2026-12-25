@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
@@ -29,7 +29,7 @@ import { MailLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import {
-  alsEntwurf, alsProfil, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
+  aliquoterAnspruch, alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
   mitRechnungsFreigabe, mitZeitkontoWahl,
   urlaubsfeldName, zahlOderNull, zahlOderVorgabe,
   type BenutzerEntwurf,
@@ -39,7 +39,8 @@ import GeburtsdatumZeile from './GeburtsdatumZeile';
 import NochZuTun from './NochZuTun';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
-import { fmtStunden, tageZahl, todayStr, uebertragsRegel } from '@/lib/time';
+import { dezemberHalbtage, fmtStunden, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsjahrBeginn, urlaubsJahrVon } from '@/lib/time';
+import { istArbeitsjahr } from '@/lib/urlaubsregeln';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { einstufungText, lehrzeitEnde } from '@/lib/einstufung';
 import Datenauskunft from '@/features/recht/Datenauskunft';
@@ -50,8 +51,12 @@ import ZweiterFaktorZuruecksetzen from './ZweiterFaktorZuruecksetzen';
 import PasswortBitte from './PasswortBitte';
 import ArbeitszeitVerlaufKarte from './ArbeitszeitVerlaufKarte';
 import AustrittFolgen from './AustrittFolgen';
-import { leseZahl } from '@/lib/zahl';
+import AustrittsblattKnopf from './AustrittsblattKnopf';
+import FruehereDienste from './FruehereDienste';
+import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import UrlaubHinweiseKarte from './UrlaubHinweiseKarte';
 import UrlaubsanspruchKarte from './UrlaubsanspruchKarte';
+import UrlaubUmrechnen from './UrlaubUmrechnen';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import Schalter from '@/components/Schalter';
@@ -121,6 +126,13 @@ export default function BenutzerakteView() {
   const [geburtsdatumDerPerson, setGeburtsdatumDerPerson] = useState<string | null>(null);
   const [jugendschutz, setJugendschutz] = useState<string[] | null>(null);
 
+  /** Zählt mit jeder Anpassung des Anspruchs: der offene Urlaub darunter rechnet neu. */
+  const [anspruchStand, setAnspruchStand] = useState(0);
+  /** Ab wann neue Arbeitstage gelten, deren Urlaub umzurechnen ist (Z-10) — hier, weil die Karte beim Neuladen verschwindet. */
+  const [umrechnen, setUmrechnen] = useState<string | null>(null);
+  const eintritt = person.zustand === 'bereit' ? person.daten?.eintritt : null;
+  const urlaubsregel = useMemo(() => uebertragsRegel(company, { eintritt }), [company, eintritt]);
+
   const companyId = user?.companyId;
 
   useEffect(() => {
@@ -173,7 +185,7 @@ export default function BenutzerakteView() {
 
   /** `bestaetigt`: die Rückfrage zum Jugendschutz ist beantwortet. */
   async function speichern(bestaetigt = false): Promise<void> {
-    if (!uid || !entwurf) return;
+    if (!uid || !entwurf || !daten) return;
     if (!entwurf.name.trim()) {
       setSpeicherFehler('Ohne Namen geht es nicht — er steht auf jeder Buchung und jedem Schein.');
       return;
@@ -198,14 +210,17 @@ export default function BenutzerakteView() {
         gerechnet worden — die Datenbank machte daraus nun „ab heute“, aber
         ohne dass es jemand gewählt hätte.
       */
-      const { weeklyTargetHours, yearlyVacationDays, workDays, tagessoll, ...ohneArbeitszeit } = alsProfil(entwurf);
+      const { weeklyTargetHours, yearlyVacationDays, workDays, tagessoll, ...ohneArbeitszeit } = alsAenderung(entwurf, daten);
       void weeklyTargetHours; void yearlyVacationDays; void workDays; void tagessoll;
       await updateUserProfile(uid, ohneArbeitszeit);
       setBearbeitet(false);
       toast.success(`${entwurf.name} aktualisiert`);
       setVersuch((v) => v + 1);
-    } catch {
-      setSpeicherFehler('Die Änderungen konnten nicht gespeichert werden.');
+    } catch (e) {
+      // Der Grund der Datenbank (N-Z-4: Betriebsurlaub im abgeschlossenen Monat) — sonst speichert man vergeblich noch einmal.
+      setSpeicherFehler(grundAus(e, 'Die Änderungen konnten nicht gespeichert werden.', {
+        doppelt: `Die Personalnummer ${entwurf.personalnummer.trim()} hat schon jemand anderer im Betrieb.`,
+      }));
     } finally {
       setSpeichert(false);
     }
@@ -260,10 +275,27 @@ export default function BenutzerakteView() {
     samt vollem Urlaubsanspruch der Lücke.
   */
   const wiedereintritt = !!p && p.active === false && !!p.austritt && p.austritt < todayStr();
+  const urlaubsjahrAb = urlaubsjahrBeginn(company, p);
+  /** Mit dem Arbeitsjahr je Person beginnt das neue Urlaubsjahr am Tag der Rückkehr. */
+  const urlaubsjahrDanach = urlaubsjahrBeginn(company, { eintritt: wiederTag });
+  const wiederImSelbenJahr = wiedereintritt && !!p?.austritt && !!wiederTag
+    && urlaubsJahrVon(p.austritt, urlaubsjahrDanach) === urlaubsJahrVon(wiederTag, urlaubsjahrDanach);
+  const wiederUrlaubFehlt = wiederImSelbenJahr && !wiederUrlaub.trim();
+  /** Der Rest des Urlaubsjahres, wie bei einer Neuanlage. */
+  const wiederVorschlag = wiedereintritt && p && /^\d{4}-\d{2}-\d{2}$/.test(wiederTag)
+    ? aliquoterAnspruch(urlaubsanspruchIm(p, urlaubsJahrVon(wiederTag, urlaubsjahrDanach)), wiederTag, urlaubsjahrDanach,
+      company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau').tage
+    : null;
   const wiederFehler = !wiedereintritt || !p?.austritt ? null
     : !wiederTag || wiederTag <= p.austritt ? `Der Wiedereintritt liegt nach dem Austritt am ${datumAT(p.austritt)}.`
       : leseZahl(wiederSaldo, { negativ: true }).fehler ? `Start-Saldo: ${leseZahl(wiederSaldo, { negativ: true }).fehler}`
-        : leseZahl(wiederUrlaub, { negativ: true }).fehler ? `Urlaub: ${leseZahl(wiederUrlaub, { negativ: true }).fehler}` : null;
+        : leseZahl(wiederUrlaub, { negativ: true }).fehler ? `Urlaub: ${leseZahl(wiederUrlaub, { negativ: true }).fehler}`
+          /*
+            IM SELBEN URLAUBSJAHR IST DIE ANGABE PFLICHT (Z-5): leer hieße der
+            volle Jahresanspruch ein zweites Mal, für das Jahr, dessen
+            Anspruch schon mit dem Austritt abgerechnet ist.
+          */
+          : wiederUrlaubFehlt ? '' : null;
   if (!p || !user) {
     return (
       <div className="space-y-6">
@@ -424,9 +456,16 @@ export default function BenutzerakteView() {
   */
   const anspruch = fuehrtZeitkonto(p) ? (
     <div id="akte-urlaub" className="sprung-ziel">
-      <UrlaubsanspruchKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'} />
+      <UrlaubsanspruchKarte person={p} jahresbeginn={urlaubsjahrAb} company={einblick ? null : company} onGeaendert={() => setAnspruchStand((n) => n + 1)} />
     </div>
   ) : null;
+  // Nicht im Einblick des Supports: die Hinweise bleiben ihm verschlossen, und ohne sie sagte die Karte Falsches.
+  const urlaubHinweise = fuehrtZeitkonto(p) && p.active !== false && !einblick ? (
+    <UrlaubHinweiseKarte key={anspruchStand} person={p} regel={urlaubsregel} halbeTage={dezemberHalbtage(company)} eintrittFehlt={istArbeitsjahr(company) && !p.eintritt} />
+  ) : null;
+
+  // Ohne Zeitkonto weiß Senklot weder Stunden noch Urlaub; im Einblick fehlen die Hinweise zum Urlaub (wie oben).
+  const blattMoeglich = fuehrtZeitkonto(p) && !einblick && canAccess(user.role, '/accounting', company?.modules);
 
   const auskunft = zeigtAuskunft(user?.role, !!einblick) ? (
     <div id="akte-datenschutz" className="sprung-ziel">
@@ -474,8 +513,12 @@ export default function BenutzerakteView() {
             )}
             {stammdaten}
             {p.austritt && canAccess(user.role, '/accounting', company?.modules) && (
-              <Card title="Nach dem Austritt" id="akte-austritt">
+              <Card title="Nach dem Austritt" id="akte-austritt"
+                hint={blattMoeglich ? 'Das Austrittsblatt ist für die Lohnverrechnung: Zeitkonto, genommener Urlaub, offene Tage aus Vorjahren und was noch gebucht oder beantragt ist. Den anteiligen Anspruch des laufenden Jahres und die Urlaubsersatzleistung rechnet es nicht.' : undefined}>
                 <AustrittFolgen uid={p.uid} tag={p.austritt} beenden urlaubsweg={urlaubsweg} />
+                {blattMoeglich && company && (
+                  <div className="mt-4"><AustrittsblattKnopf person={{ ...p, austritt: p.austritt }} company={company} /></div>
+                )}
               </Card>
             )}
           </div> },
@@ -487,15 +530,24 @@ export default function BenutzerakteView() {
             zusätzlich im Profil und in den Einstellungen des Zeitkontos.
           */
           <div className="akten-spalte">
-            <ArbeitszeitVerlaufKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'}
-              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} geburtsdatum={geburtsdatumDerPerson} />
+            <ArbeitszeitVerlaufKarte person={p} jahresbeginn={urlaubsjahrAb}
+              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)}
+              // Im Einblick des Supports nicht: Urlaube, Anpassungen und Hinweise sind ihm verschlossen, der Vorschlag rechnete ohne sie.
+              onUmrechnen={einblick ? undefined : setUmrechnen} geburtsdatum={geburtsdatumDerPerson} />
             <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
               <StammdatenLesen p={p} teil="zeitkonto" /></Card>
-            {anspruch}</div> },
+            {!!p.fruehereDienste?.length && (
+              <FruehereDienste person={p} company={blattMoeglich ? company : null} darfAendern={darfAendern && !einblick} onGeaendert={() => setVersuch((v) => v + 1)} />
+            )}
+            {anspruch}{urlaubHinweise}</div> },
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:
           <div className="akten-spalte">{zugang}{auskunft}</div> }] : []),
       ]} />
+      {darfAendern && umrechnen && (
+        <UrlaubUmrechnen person={p} ab={umrechnen} regel={urlaubsregel} halbeTage={dezemberHalbtage(company)}
+          onSchliessen={() => setUmrechnen(null)} onUebernommen={() => { setUmrechnen(null); setVersuch((v) => v + 1); }} />
+      )}
       {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Benutzer bearbeiten" geaendert={geaendert} speichert={speichert}
         onSchliessen={() => setBearbeitet(false)} onVerwerfen={() => { setEntwurf(alsEntwurf(p)); setSpeicherFehler(null); }}>
         <StammdatenFormular
@@ -551,19 +603,12 @@ export default function BenutzerakteView() {
         message={
           p.active === false
             ? wiedereintritt
-              /*
-                DER SATZ STIMMT JETZT (Durchsicht 23.11.2026, Teil von Z-5): hier
-                stand „das alte Zeitkonto bleibt abgeschlossen“. Nachgerechnet
-                bleibt es das nicht — Eintritt und Saldo-Start werden
-                überschrieben, und die Monate davor rechnen danach ohne Soll.
-                Der Umbau (Dienstverhältnisse als Verlauf) folgt in Paket 21;
-                bis dahin sagt der Dialog, was geschieht.
-              */
-              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: neues Eintritts- und Saldo-Startdatum mit eigenen Startwerten — die Zeit dazwischen zählt nicht als Soll. Achtung: die Monate bis zum Austritt rechnen danach ohne Soll (Monatsauswertung, Stundennachweis und Lohn-Datei dieser Zeit stimmen nicht mehr) — was die Lohnverrechnung dafür noch braucht, vorher ausgeben.`
+              // Das frühere Dienstverhältnis hält die Datenbank fest (`app.dienstverhaeltnis_fuehren`, Z-5).
+              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: ein zweites Dienstverhältnis mit eigenem Zeitkonto und eigenem Urlaub — die Zeit dazwischen zählt nicht als Soll. Das bisherige bleibt mit seinen Monaten, Stundennachweisen und Lohn-Dateien, wie es ist.`
               : `${p.name} kann sich danach wieder anmelden.${p.austritt ? ` Das Austrittsdatum (${datumAT(p.austritt)}) liegt noch vor uns und wird entfernt — das Zeitkonto rechnet ohne Unterbrechung weiter.` : ''}`
             : `${p.name} kann sich danach nicht mehr anmelden und bekommt auf keinem Gerät mehr Meldungen. Alle bisherigen Zeiteinträge bleiben erhalten.`
         }
-        gesperrt={p.active !== false ? !!austrittUngueltig : !!wiederFehler}
+        gesperrt={p.active !== false ? !!austrittUngueltig : wiederFehler !== null}
         onCancel={() => setUmschalten(false)}
         onConfirm={async () => {
           const naechster = p.active === false;
@@ -616,9 +661,18 @@ export default function BenutzerakteView() {
             />
             <ZahlFeld id="b-wieder-saldo" label="Start-Saldo (Stunden)" negativ value={wiederSaldo} onChange={setWiederSaldo} />
             <InputField
-              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" tastatur="vorzeichen" placeholder="leer = voller Anspruch"
+              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" tastatur="vorzeichen"
+              pflicht={wiederImSelbenJahr} placeholder={wiederImSelbenJahr ? undefined : 'leer = voller Anspruch'}
               value={wiederUrlaub} onChange={(e) => setWiederUrlaub(e.target.value)}
             />
+            {wiederUrlaubFehlt && (
+              <p className="text-meta text-ink-muted">Für dieses Urlaubsjahr gab es schon einen Anspruch — deshalb bitte angeben, wie viele Tage neu dazukommen.</p>
+            )}
+            {wiederVorschlag !== null && !wiederUrlaub.trim() && (
+              <Button variant="ghost" onClick={() => setWiederUrlaub(zahlAlsText(wiederVorschlag))}>
+                Anteilig bis zum Ende des Urlaubsjahres: {tageZahl(wiederVorschlag)} Tage übernehmen
+              </Button>
+            )}
             {wiederFehler && wiederTag && <p role="alert" className="text-meta text-danger">{wiederFehler}</p>}
           </div>
         )}
@@ -654,6 +708,7 @@ function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'zeitkonto'
         <Angabe wort="Lehrbeginn">{fmtDatum(p.lehrbeginn)}</Angabe>
         <Angabe wort="Lehrzeit bis">{fmtDatum(lehrzeitEnde(p.lehrbeginn, p.lehrzeitMonate))}</Angabe>
       </>}
+      {p.personalnummer && <Angabe wort="Personalnummer"><Nummer>{p.personalnummer}</Nummer></Angabe>}
       <Angabe wort="Eintrittsdatum">{fmtDatum(p.eintritt ?? p.appStartDate)}</Angabe>
       {p.austritt && <Angabe wort="Austrittsdatum">{fmtDatum(p.austritt)}</Angabe>}
     </>}
@@ -774,6 +829,11 @@ function StammdatenFormular({
           <option value="aktiv">Aktiv</option>
           <option value="inaktiv">Deaktiviert</option>
         </SelectField>
+        <InputField
+          id="b-personalnummer" label="Personalnummer" value={entwurf.personalnummer} maxLength={20}
+          placeholder="wie im Lohnprogramm" autoComplete="off"
+          onChange={(e) => setze('personalnummer', e.target.value)}
+        />
       </FormGrid>
 
       <EinstufungFelder form={entwurf} setForm={setEntwurf} idPrefix="b" gespeichert={gespeichert} eintritt={eintritt} />
@@ -846,9 +906,9 @@ function StammdatenFormular({
       <div className="space-y-4 border-t border-line pt-4">
         <p className="section-label">Zeitkonto</p>
         {/*
-          Nur die Geschäftsführung wählt: der angestellte Geschäftsführer hat
-          ein Soll, der Inhaber meist nicht. Für alle anderen legt die Rolle
-          es fest (siehe `fuehrtZeitkonto`).
+          Nur Geschäftsführung und Administration wählen: der angestellte
+          Geschäftsführer hat ein Soll, der Inhaber meist nicht. Für alle
+          anderen legt die Rolle es fest (siehe `fuehrtZeitkonto`).
         */}
         {mitZeitkontoWahl(entwurf.role) && (
           <div className="flex flex-wrap items-center gap-2">
@@ -860,7 +920,7 @@ function StammdatenFormular({
                 onChange={(wert) => setze('fuehrtZeitkonto', wert)}
               />
             </div>
-            <InfoHint about="Zeitkonto der Geschäftsführung">
+            <InfoHint about="Zeitkonto">
               Mit Zeitkonto gibt es ein Soll und einen Saldo, die Person steht in der
               Mitarbeiterübersicht, und die Startseite meldet Tage ohne Buchung. Ohne Zeitkonto
               kann sie trotzdem Zeit buchen.
