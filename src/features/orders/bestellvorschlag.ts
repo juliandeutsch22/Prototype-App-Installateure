@@ -19,19 +19,18 @@ export function vorschlagGruppen(
   );
 }
 
-/** Warum vorgeschlagen wird — in Worten, mit den Zahlen dahinter. */
-export function vorschlagGrundText(v: Bestellvorschlag): string {
+/** Warum vorgeschlagen wird — in Worten, mit den Zahlen dahinter; je Teil eine Angabe (`Angaben`). */
+export function vorschlagGrund(v: Bestellvorschlag): string[] {
   const e = v.einheit ? ` ${v.einheit}` : '';
   const erwartet = v.frei + v.zulauf;
-  const teile = [
+  return [
     v.grund === 'fehlmenge'
       ? `Für Rüstlisten und Zusagen fehlen ${fmtMenge(-erwartet)}${e}`
       : `Frei ${fmtMenge(v.frei)}${e}, Mindestmenge ${fmtMenge(v.mindestmenge ?? 0)}${e}`,
     v.zulauf > 0 ? `${fmtMenge(v.zulauf)}${e} schon auf der Einkaufsliste` : '',
     v.sollbestand != null ? `bis Sollbestand ${fmtMenge(v.sollbestand)}${e}` : '',
     v.verpackungseinheit != null ? `in Schritten zu ${fmtMenge(v.verpackungseinheit)}${e}` : '',
-  ];
-  return teile.filter(Boolean).join(' · ');
+  ].filter(Boolean);
 }
 
 /**

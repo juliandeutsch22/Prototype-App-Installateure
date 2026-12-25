@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
+import type { BestueckungsZeile } from '@/lib/db/pg/lagerorte';
 import type { Lagerbestand, Lagerort, Material } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import StockView from '@/features/orders/StockView';
@@ -70,6 +71,9 @@ vi.mock('@/lib/db/einkauf', () => ({
 }));
 
 const umlagern = vi.fn();
+let bestueckung: BestueckungsZeile[] = [];
+const bestueckungSetzen = vi.fn(async (..._a: unknown[]) => { void _a; });
+const bestueckungUebernehmen = vi.fn(async (..._a: unknown[]) => { void _a; return 2; });
 const listLagerorte = vi.fn(async () => orte);
 const bestandDesArtikels = vi.fn(async (_c: string, id: string) =>
   Object.values(amOrt).flat().filter((b) => b.materialId === id));
@@ -81,6 +85,9 @@ vi.mock('@/lib/db/lagerorte', () => ({
   bestandBeobachten: () => () => undefined,
   umlagern: (...a: unknown[]) => umlagern(...a),
   lagerortSpeichern: vi.fn(),
+  bestueckungLage: async () => bestueckung,
+  bestueckungSetzen: (...a: unknown[]) => bestueckungSetzen(...a),
+  bestueckungUebernehmen: (...a: unknown[]) => bestueckungUebernehmen(...a),
 }));
 
 vi.mock('@/features/orders/MaterialCatalog', () => ({ default: () => <div>Katalogpflege</div> }));
@@ -120,6 +127,9 @@ beforeEach(() => {
     'ort-bus': [{ lagerortId: 'ort-bus', materialId: 'm1', companyId: 'perl', menge: 6, revision: 2 }],
   };
   umlagern.mockReset();
+  bestueckung = [];
+  bestueckungSetzen.mockClear();
+  bestueckungUebernehmen.mockClear();
   inventur.mockClear();
   listLagerorte.mockClear();
   bestandDesArtikels.mockClear();
@@ -297,5 +307,82 @@ describe('Modul aus: nur das Hauptlager', () => {
     expect(within(fenster).queryByRole('button', { name: 'Umlagern' })).not.toBeInTheDocument();
     expect(listLagerorte).not.toHaveBeenCalled();
     expect(bestandDesArtikels).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  E-B16 (Paket 25): FAHRZEUG AUFFÜLLEN. GEGENPROBE: ohne die Änderung gibt es
+  am Fahrzeug weder den Satz noch „Auffüllen …“.
+*/
+describe('Fahrzeug auffüllen', () => {
+  const zeile = (id: string, name: string, rest: Partial<BestueckungsZeile>): BestueckungsZeile => ({
+    materialId: id, name, artikelnummer: null, einheit: 'Stk', soll: 10, ist: 4, bestand: 20, frei: 20, ...rest,
+  });
+  const oeffnen = async (knopf = 'Auffüllen …') => {
+    zeige('/lager?ort=ort-bus');
+    await userEvent.click(await screen.findByRole('button', { name: knopf }));
+    return screen.findByRole('dialog', { name: 'Fahrzeug W-123A auffüllen' });
+  };
+
+  it('zeigt, was fehlt, schlägt höchstens das Freie vor und lagert in einem Zug um', async () => {
+    bestueckung = [
+      zeile('m1', 'Rohr', { einheit: 'm', soll: 10, ist: 4.5 }),
+      zeile('m2', 'Eckventil', { frei: 2 }),
+      zeile('m3', 'Dichtung', { frei: 0 }),
+      zeile('m4', 'Muffe', { ist: 12 }),
+    ];
+    umlagern
+      .mockResolvedValueOnce({ art: 'ausgefuehrt', vorgang: 'v', bestandVon: 14.5, bestandNach: 10 })
+      .mockResolvedValueOnce({ art: 'reserviert', vorgang: 'v2', bestandVon: 20, zugesagt: 19, frei: 1, menge: 2, einheit: 'Stk' });
+    const blatt = await oeffnen();
+    expect(screen.getByText('3 Artikel fehlen auf die Bestückung.')).toBeInTheDocument();
+    expect(within(blatt).getByLabelText('Rohr: umlagern in m')).toHaveValue('5,5');
+    expect(within(blatt).getByLabelText('Eckventil: umlagern in Stk')).toHaveValue('2');
+    expect(within(blatt).getByLabelText('Dichtung: umlagern in Stk')).toHaveValue('');
+    expect(within(blatt).getByText(/im Hauptlager nichts frei/)).toBeInTheDocument();
+    expect(within(blatt).queryByText('Muffe')).not.toBeInTheDocument();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Umlagern' }));
+    await waitFor(() => expect(umlagern).toHaveBeenCalledTimes(2));
+    expect(umlagern.mock.calls[0][0]).toMatchObject({ artikelId: 'm1', vonId: null, nachId: 'ort-bus', menge: 5.5, einheit: 'm', erwartetVon: 20 });
+    // Was nicht ging, steht an der Zeile — Zugesagtes nimmt das Auffüllen nie.
+    expect(umlagern.mock.calls[1][0]).not.toHaveProperty('trotzReserviert');
+    expect(await within(blatt).findByText('Im Hauptlager sind nur 1 Stk frei.')).toBeInTheDocument();
+  });
+
+  it('eine unlesbare Menge: nichts wird umgelagert', async () => {
+    bestueckung = [zeile('m1', 'Rohr', {}), zeile('m2', 'Eckventil', {})];
+    const blatt = await oeffnen();
+    const feld = within(blatt).getByLabelText('Eckventil: umlagern in Stk');
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '1,5');
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Umlagern' }));
+    expect(await within(blatt).findByRole('alert')).toBeInTheDocument();
+    expect(umlagern).not.toHaveBeenCalled();
+  });
+
+  it('ohne Bestückung ist der erste Schritt das Festlegen — auch aus dem, was schon darin liegt', async () => {
+    const blatt = await oeffnen('Bestückung festlegen …');
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(bestueckungUebernehmen).toHaveBeenCalledWith('ort-bus', 'ort-bus'));
+  });
+
+  it('eine Sollmenge speichert beim Verlassen, ein leeres Feld nimmt den Artikel heraus', async () => {
+    bestueckung = [zeile('m1', 'Rohr', { einheit: 'm' })];
+    const blatt = await oeffnen();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Bestückung' }));
+    const feld = within(blatt).getByLabelText('Rohr: soll im Fahrzeug liegen, in m');
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '12,5');
+    await userEvent.tab();
+    await waitFor(() => expect(bestueckungSetzen).toHaveBeenLastCalledWith('ort-bus', 'm1', 12.5));
+    await userEvent.clear(feld);
+    await userEvent.tab();
+    await waitFor(() => expect(bestueckungSetzen).toHaveBeenLastCalledWith('ort-bus', 'm1', null));
+  });
+
+  it('Erhaltung: im Hauptlager und an einem weiteren Lager gibt es kein Auffüllen', async () => {
+    zeige('/lager?ort=ort-aussen');
+    expect(await screen.findByText(/hier liegt nichts/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Auffüllen|Bestückung/ })).not.toBeInTheDocument();
   });
 });

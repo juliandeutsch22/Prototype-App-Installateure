@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Lagerort } from '@/types';
 import { inventurAnlegen, inventurListen, type InventurUmfang, type Zaehlliste } from '@/lib/db/inventur';
 import Card from '@/components/Card';
+import { Zustand } from '@/components/Badge';
 import Angaben from '@/components/Angaben';
 import { Messlatte } from '@/components/Lotwege';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -88,6 +89,8 @@ export default function Zaehllisten({
                   `angelegt ${datumAusMs(l.angelegtAm)}${l.angelegtVonName ? ` von ${l.angelegtVonName}` : ''}`,
                   `gezählt ${zaehlzeitText(l.stichtag)}`,
                 ]} />}
+                // E-B11: der Fahrer ist fertig — jetzt ist das Lager dran.
+                zustand={l.vorgezaehltAm ? <Zustand stand="offen">Vorgezählt {datumAusMs(l.vorgezaehltAm)}</Zustand> : undefined}
                 // Wie weit die Zählung ist, sieht man an der Strecke, ohne die zwei Zahlen zu vergleichen (V11).
                 wert={
                   <span className="zaehl-stand">

@@ -69,7 +69,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Tailwind statt einer Klasse je Element (offene Punkte B10) | Ansicht für Ansicht, wenn sie ohnehin angefasst wird |
 | Lange Namen brechen mitten im Wort in einem Browser ohne deutsches Trennwörterbuch (A16, 24.10.2026) | Die Trennregel gilt überall; das Wörterbuch bringt der Browser mit oder nicht — liegt beim Gerät |
 | Der Rücklauf hält einen Stand beim Einspielen ganz im Speicher des Rechners, auf dem er läuft (N1, 24.10.2026; geprüft mit 288 MB) | Liegt beim Gerät: der Rücklauf läuft im Ernstfall auf dem Rechner eines Menschen, nicht im Projekt; Node bekommt mit `--max-old-space-size` mehr Speicher |
-| „E-Mail an …“ (Bestellung, Angebot) öffnet das Mailprogramm; die App verschickt nichts an Kunden oder Großhändler und führt keinen Versandnachweis (Stand 24.5, Testbericht Runde 6, Hinweis 12) | Sicherheit und Betrieb: gesendet wird aus dem eigenen Postfach, damit Antworten und die gesendete Nachricht beim Betrieb liegen; die App hält keine Zugangsdaten zu diesem Postfach |
+| Der Weg über das eigene Mailprogramm (Bestellung, Angebot, Rechnung) führt keinen Versandnachweis (Stand 24.5; Belege gehen seit F16 aus der App hinaus, Bestellungen seit Paket 25) | Liegt beim Gerät: ob die Nachricht im Mailprogramm abgeschickt wurde, erfährt die App nicht |
 | Planlinie: Felder und Maßlinien ohne geladene Zahl fehlen — kein Schriftfeld auf Angeboten, Kunden, Material anfordern, Anforderungen, Einstellungen; keine Fassungsbuchstaben, „gültig bis“, Wartung „zuletzt → nächste“, Kunde Offen/Umsatz, Wochensummen der Planung, „Heute/Kommend“ der Zeiterfassung (Stand 26, E30) | Fachlich: Die Zahl wird heute nicht geladen. Sie zu laden wäre eine neue Abfrage, und die schließt der Auftrag aus (§ 7.8) |
 | Stillstandsfrist (Stand 29, 01.11.2026): Schreibvorgänge (Speichern, Edge Functions, Hochladen) haben keine Frist | Sicherheit der Daten: ein abgebrochener Schreibvorgang ist auf dem Server womöglich schon geschehen; ein zweiter Versuch legte ihn doppelt an. Lesen und die Erneuerung der Sitzung haben eine Frist, und die hielten Schreibvorgänge bisher mit auf. Ausgenommen ist das Ausgangsfach (09.11.2026): jeder Vorgang darin ist wiederholbar gebaut (Kennung vom Gerät, `upsert`, nur aufgezählte Aufrufe und Eimer), deshalb bricht sein Sender nach 60 s (Hochladen: dazu die Zeit für den Inhalt bei 64 kbit/s) wirklich ab, der Vorgang bleibt liegen und geht in derselben Reihenfolge wieder hinaus — ein hängender Vorgang hält das Fach nicht mehr auf. Auch signierte Dateiadressen und Dateilisten (POST, schreiben nichts) haben seither die Lesefrist |
 | Stillstandsfrist: steht die Erneuerung der Sitzung zweimal hintereinander still, kann der Anmeldedienst sie als wiederverwendet werten und abmelden (Stand 29) | Liegt beim Anmeldedienst: er erkennt so gestohlene Tokens (`refresh_token_reuse_interval`, 10 s). Der erste Wiederholungsversuch liegt innerhalb des Fensters; der schlimmste Fall ist neu anmelden statt endlos warten |
@@ -104,8 +104,8 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Auftragseingang: Angaben zu einem noch nicht angelegten Kunden stehen nicht in dessen Datenauskunft | Datenschutz: über den Namen allein träfe die Auskunft Namensvettern; der Eingang lässt sich löschen oder zum Kunden machen |
 | Auftragseingang: der Vorsatz „EG“ der Eingangsnummer ist nicht einstellbar | Fachlich: die Nummer ist intern und steht auf keinem Beleg, PDF oder Export |
 | Bestellvorschläge (Stand 57, E60): keine Rundung nach einer Verpackungseinheit aus DATANORM | Liegt beim Pilotbetrieb: der Leser ist nicht gegen echte Dateien geprüft (Nachweisregister); die Verpackungseinheit wird am Artikel gepflegt |
-| Bestellvorschläge: Sollbestand am Artikel, nicht je Ort | Fachlich: reserviert und bestellt wird gegen das Hauptlager; ein Fahrzeug füllt man durch Umlagern |
-| Materialbereitschaft: „bestellt“ ist bis M05a, was die Einkaufsliste als bestellt führt, mit ihrem Liefertermin | Fachlich: Bestellbelege mit bestätigtem Termin kommen mit M05a |
+| Bestellvorschläge: Sollbestand am Artikel, nicht je Ort | Fachlich: reserviert und bestellt wird gegen das Hauptlager; ein Fahrzeug hat seit Paket 25 (E-B16) seine eigene Bestückung |
+| Materialbereitschaft: „bestellt“ ist, was die Einkaufsliste als bestellt führt, mit dem Liefertermin der Zeile; seit Paket 25 (M-9) mit Beleg | Fachlich: der bestätigte Termin des Belegs wird an seine offenen Zeilen geschrieben, eine Zeile darf abweichen |
 | Zeitfelder (Stand 58, E61): nur bei Anwesend und Zeitausgleich | Fachlich und Datenschutz: die übrigen Stände entstehen über Meldung oder Antrag; zum Krankenstand gehören keine Zusatzangaben |
 | Zeitfelder: eine verrechnete Buchung nimmt keine Angaben mehr an, auch keine Nachpflege | Fachlich: die Rechnung ist gestellt; erst stornieren |
 | Zeitfelder: Aufteilen und Einfügen kopieren keine Werte, der abgetrennte Teil zeigt „Nachpflege“ | Fachlich: kopierte Kilometer oder Mengen stünden doppelt da |
@@ -663,7 +663,8 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
 - **Verbrauch am Schein nur für Lagerartikel mit Katalogbezug, einmal je
   Schein; Fahrzeuge nur mit eingeschaltetem Modul Lagerorte** (M3). Grund
   fachlich bzw. Einstellung je Betrieb: ohne Katalogartikel gibt es keinen
-  Bestand; eine Korrektur nach dem Buchen geht über die Inventur.
+  Bestand. Seit Paket 25 (Grenze 37) lässt sich die Buchung zurücknehmen,
+  solange der Schein nicht verrechnet ist; danach korrigiert die Inventur.
 - **Menge ändern und Zurückziehen einer Anforderung brauchen Netz** (M5).
   Grund liegt beim Gerät bzw. Netz: beide hängen am aktuellen Stand der
   Anforderung, den ein zweites Gerät inzwischen geändert haben kann. Anfordern
@@ -822,8 +823,10 @@ Ende unter „Mit Welle 3 entfallen“.
   jeder anderen Änderung.
 - **Die Inventur bewertet den Bestand nicht** (F14). Grund liegt bei jemand
   anderem (Steuerberatung) und Datenschutz bzw. Rechte: die Bewertung gehört in
-  die Bilanz, und Einkaufspreise sieht nur die Spitze.
-- **Zählen und buchen nur Verwaltung und Leitung, nicht der Fahrer** (F14).
+  die Bilanz, und Einkaufspreise sieht nur die Spitze. Für die Kanzlei gibt es
+  seit Paket 25 (Grenze 38) das Protokoll als CSV mit Einkaufspreis.
+- **Buchen nur Verwaltung und Leitung, nicht der Fahrer** (F14); vorzählen kann
+  er seit Paket 25, wo der Betrieb es einschaltet (E-B11).
   Grund fachlich: die Kontrolle macht nicht, wer für den Bestand
   verantwortlich ist; dieselben Rollen wie die Einzelinventur.
 - **Der Stichtag einer Zählliste liegt frühestens am 30.09.2026 und höchstens
@@ -1177,11 +1180,8 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 - **„Knapp ohne Mindestmenge“ ist eine Zahl je Betrieb, nicht je Einheit oder Warengruppe**
   (M-15). Grund fachlich: wo eine Einheit oder Warengruppe eine eigene Schwelle braucht, ist die
   Mindestmenge am Artikel die genauere Angabe (entschieden mit M-15, Vorgabe 5).
-- **Offen, kein Grund nach Grundsatz 6 — Punkt für ein Folgepaket:** eine frei getippte
-  Anforderung in anderer Einheit, die direkt aus dem Regal abgeholt wird, bucht weiter die Zahl
-  der Anforderung vom Artikel gleichen Namens ab und wird verknüpft (wie bisher, nicht
-  verschlechtert). Richtig wäre eine Frage nach der Menge in der Einheit des Artikels beim
-  Abholen; das ändert die Abholwege und braucht eine eigene Entscheidung über diese Frage.
+- **Erledigt mit Paket 25:** eine frei getippte Anforderung in anderer Einheit fragt beim Abholen die
+  Menge in der Einheit des Artikels.
 
 ### Paket 8: Vorschau, Bildwerkzeug, Messskripte, Inventar
 
@@ -1462,3 +1462,25 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 - **Die Liste aller Einstellungsseiten neben dem Inhalt gibt es erst am Schreibtisch** (ab 1.200 px); am Tablet
   und Handy stehen die Reiter der eigenen Gruppe und „Übersicht“. Grund: Gerät — bei 834 px blieben neben der Liste
   rund 450 px, Tabellen und zweispaltige Formulare brächen um.
+
+### Neu mit Paket 25, Material (25.12.2026)
+
+- **Verkaufspreise aus der Zeit vor dem Merker gelten als „fest“** (M-5) und ziehen erst mit, wenn sie im Fenster
+  einmal ausgewählt wurden. Grund: Altdaten — aus einem gespeicherten Preis lässt sich nicht ablesen, ob ihn die App
+  gerechnet oder ein Mensch gesetzt hat.
+- **Artikel, die der Großhändler in einer anderen Einheit liefert, als sie im Katalog zählen, werden nicht
+  nachgezogen** (M-5); das Fenster nennt ihre Zahl. Grund: fachlich — das Verhältnis der Einheiten kennt die App nicht.
+- **„Verbrauch offen“ und „Buchung zurücknehmen“ gelten für Scheine, die ab dem 16.11.2026 unterschrieben wurden**
+  (M-6, Grenze 37). Grund: Altdaten — davor fragte kein Schein nach dem Verbrauch, und das Lager hat ihn auf anderen
+  Wegen berichtigt.
+- **Eine Buchung am Schein lässt sich nicht mehr zurücknehmen, wenn der Schein verrechnet ist, der Ort seither gezählt
+  wurde, etwas davon als Retoure zurückkam oder das Fahrzeug stillgelegt ist** (Grenze 37). Grund: rechtlich
+  (verrechneter Beleg) und fachlich (die Zählung oder Retoure hat den Bestand schon berichtigt, es zählte doppelt).
+- **Der Einkaufspreis im Inventurprotokoll ist der vom Tag des Exports, nicht vom Stichtag** (Grenze 38). Grund:
+  liegt bei der Steuerberatung — welcher Wert anzusetzen ist, entscheidet die Bewertung; die Spalte nennt das Datum.
+- **Was vor dem 25.12.2026 als bestellt markiert wurde, hat keinen Bestellbeleg** (M-9). Grund: Altdaten — wohin und in
+  welchem Zug bestellt wurde, ist nicht gespeichert; die Zeilen lassen sich wie bisher abhaken.
+- **Die Bestellung nennt keine Preise** (M-9). Grund: fachlich — den Preis nennt der Großhändler in seiner
+  Bestätigung; Einkaufspreise sieht nicht jeder, der bestellt.
+- **Der Bestellbeleg selbst lässt sich nicht ändern** (M-9). Grund: fachlich — er ist, was hinausging. Eine Zeile
+  wird mit Grund storniert und neu bestellt; der Beleg vermerkt das.

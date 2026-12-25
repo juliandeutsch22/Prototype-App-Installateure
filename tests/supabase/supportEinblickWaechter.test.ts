@@ -43,8 +43,8 @@ const tag = (n: number) => {
 
 interface Fx {
   projekt: string; nummer: string; kunde: string; kunde2: string; artikel: string; schein: string;
-  monteur: string; admin: string; ruestliste: string; angebot: string; lagerort: string; inventur: string;
-  vorgang: string; kanal: string; nachricht: string; verrechnet: string; lauf: string;
+  monteur: string; admin: string; ruestliste: string; angebot: string; lagerort: string; bus: string; inventur: string;
+  vorgang: string; bestellung: string; kanal: string; nachricht: string; verrechnet: string; lauf: string;
 }
 
 /** Die Angaben je Funktion — gültig für den angelegten Betrieb. */
@@ -57,7 +57,10 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   annahme_agb_datei: () => ({ p_sha256: 'a'.repeat(64) }),
   arbeitszeit_vorlauf: () => ({ p_von: tag(-7), p_bis: tag(7) }),
   artikel_vergleich: (f) => ({ p_material: f.artikel }),
+  anforderung_abholen_fragen: () => ({ p_orders: [crypto.randomUUID()] }),
   artikel_verwendung: (f) => ({ p_material: f.artikel }),
+  bestellung_laden: (f) => ({ p_bestellung: f.bestellung }),
+  bestellungen_liste: () => ({ p_anzahl: 20, p_suche: null }),
   arztbesuch_vorschlag: () => ({ p_id: crypto.randomUUID() }),
   ausgegebenes_material: (f) => ({ p_baustelle: f.nummer }),
   ausgegebenes_material_gesamt: (f) => ({ p_baustellen: [f.nummer] }),
@@ -75,8 +78,10 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   baustellen_stunden: (f) => ({ p_nummern: [f.nummer] }),
   befehl_stand: (f) => ({ p_vorgang: f.vorgang }),
   bestellvorschlaege: () => ({}),
+  bestueckung_lage: (f) => ({ p_ort: f.bus }),
   buchungstage_je_person: () => ({ p_von: tag(-7), p_bis: tag(7) }),
   einsatz_tage: () => ({ p_von: tag(-7), p_bis: tag(7) }),
+  fahrzeug_zaehllisten: (f) => ({ p_ort: f.bus }),
   fehlerprotokoll_plattform: () => ({ p_tage: 30 }),
   inventur_laden: (f) => ({ p_inventur: f.inventur }),
   inventur_listen: () => ({ p_grenze: 20 }),
@@ -122,6 +127,7 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   plattform_geloeschte_betriebe: () => ({}),
   plattform_leitung_mit_zweitem_faktor: () => ({ p_company: W }),
   plattform_leitungskonten: () => ({ p_company: W }),
+  verkaufspreise_abweichend: () => ({ p_feste: false }),
   preisspruenge: (f) => ({ p_lauf: f.lauf }),
   preisverlauf: (f) => ({ p_material: f.artikel, p_supplier: null, p_anzahl: 10 }),
   rechnungen_des_kunden: (f) => ({ p_kunde: f.kunde }),
@@ -130,6 +136,7 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   ruest_angefordert: (f) => ({ p_listen: [f.ruestliste] }),
   schein_einkaufspreise: (f) => ({ p_scheine: [f.schein] }),
   schein_loeschbar: (f) => ({ p_id: f.schein }),
+  schein_verbrauch_offen: () => ({}),
   schein_verbrauch_vorschlag: (f) => ({ p_schein: f.schein }),
   schein_verrechnung: (f) => ({ p_id: f.schein }),
   scheine_neu: () => ({}),
@@ -175,7 +182,7 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   // Verrechnungsstand der Scheine (S-13) und seine Schwestern.
   'schein_verrechnung', 'scheine_verrechnet', 'scheine_unverrechnet', 'scheine_unverrechnet_baustellen', 'scheine_unverrechnet_stand',
   // Planung, Lager, Katalog, Kunden — wie der Administrator.
-  'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
+  'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'bestueckung_lage', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
   'katalog_nach_namen', 'katalog_suchen', 'katalog_nummern_suche', 'artikel_vergleich', 'liegenschaften_suche',
   'naechste_kundennummer', 'rechnungen_des_kunden', 'support_bereiche', 'preisspruenge',
   // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
@@ -184,6 +191,8 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'mahnkosten_offen',
   // Rückgaben auf verrechnete Ware (Paket 24, G-10) — lesen ja, klären nur der Betrieb.
   'rueckgaben_nach_rechnung',
+  // Die Bestellungen beim Großhändler (M-9) — wie die Einkaufsliste, ohne Preise.
+  'bestellung_laden', 'bestellungen_liste',
   // Die Suche der Listen.
   'suche_auftragseingaenge', 'suche_customers', 'suche_invoices', 'suche_material_orders', 'suche_projects',
   'suche_wartungen', 'suche_work_sheets',
@@ -225,9 +234,13 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   baustelle_abschluss_lage: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Abschließen); mit „mitarbeiten“ geht sie (N-S-2)' },
   baustelle_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen einer Baustelle)' },
   artikel_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen/Auslaufen eines Artikels)' },
+  anforderung_abholen_fragen: { grund: 'Gehört zum Schreiben (Fenster vor `anforderung_abschliessen`): mit „mitarbeiten“ geht sie, mit „ansehen“ nicht' },
+  fahrzeug_zaehllisten: { grund: 'Die offene Zählung des eigenen Fahrzeugs (E-B11) — nur für wen es fährt; der Support liest Zähllisten über `inventur_listen`' },
   inventur_vorschau: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Inventur buchen)' },
   kunden_zusammenfuehren_vorschau: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Zusammenführen — „Der Support kann nicht zusammenführen“, Handbuch)' },
+  schein_verbrauch_offen: { grund: 'Erinnerung an eine Handlung, die der Support mit „ansehen“ nicht ausführt (Verbrauch am Schein buchen)' },
   schein_verbrauch_vorschlag: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Verbrauch am Schein buchen)' },
+  verkaufspreise_abweichend: { grund: 'Vorschau einer Handlung mit Einkaufspreisen (Verkaufspreise nachziehen, M-5) — wie `verkaufspreise_vorschlagen` nur für wen im Betrieb Einkaufspreise sieht' },
   schein_loeschbar: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Entwurf löschen — die Plattform löscht keinen Schein)' },
   wartung_erledigt_vorschlaege: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Wartung erledigt eintragen; Papier 6: vertretbar)' },
   retoure_rahmen: { grund: 'Gehört zum Schreiben (Fenster vor `retoure_anlegen`): mit „mitarbeiten“ geht er (S-13), mit „ansehen“ nicht' },
@@ -403,10 +416,19 @@ beforeAll(async () => {
   const lauf = (await pflicht(admin.from('datanorm_laeufe').insert({
     company_id: W, supplier_id: lieferant, dateiname: 'wae.001', status: 'uebernommen',
   }).select('id').single()) as { id: string }).id;
+  const bestellung = (await pflicht(admin.from('bestellungen').insert({
+    company_id: W, jahr: JAHR, lfd: 1, nummer: `BE-${JAHR}-0001`, supplier_id: lieferant, lieferant_name: 'Wächter Großhandel', lieferort: 'lager',
+  }).select('id').single()) as { id: string }).id;
+  await pflicht(admin.from('bestellung_zeilen').insert({ company_id: W, bestellung_id: bestellung, position: 1, bezeichnung: 'Wächter Fitting', menge: 5 }));
   const vorgang = crypto.randomUUID();
   await pflicht(admin.from('befehle_vorgaenge').insert({
     company_id: W, vorgang, befehl: 'umlagern', nutzlast_hash: 'x', ergebnis: { ergebnis: 'gebucht' },
   }));
+  // E-B16: ein Fahrzeug mit Bestückung.
+  const fahrzeug = (await pflicht(admin.from('fahrzeuge').insert({ company_id: W, kennzeichen: 'W-WAE1' }).select('id').single()) as { id: string }).id;
+  const bus = (await pflicht(admin.from('lagerorte').select('id').eq('fahrzeug_id', fahrzeug).maybeSingle()) as { id: string } | null)?.id
+    ?? (await pflicht(admin.from('lagerorte').insert({ company_id: W, art: 'fahrzeug', bezeichnung: 'W-WAE1', fahrzeug_id: fahrzeug }).select('id').single()) as { id: string }).id;
+  await pflicht(admin.from('fahrzeug_bestueckung').insert({ company_id: W, lagerort_id: bus, material_id: artikel, soll: 3 }));
   const inventur = (await pflicht(admin.from('inventuren').insert({
     company_id: W, lagerort_id: lagerort, bezeichnung: 'Jahresinventur', stichtag: HEUTE,
   }).select('id').single()) as { id: string }).id;
@@ -425,7 +447,7 @@ beforeAll(async () => {
 
   fx = {
     projekt, nummer, kunde: kunde.id, kunde2: kunde2.id, artikel, schein, monteur: monteur.uid, admin: administrator.uid,
-    ruestliste, angebot, lagerort, inventur, vorgang, kanal, nachricht, verrechnet, lauf,
+    ruestliste, angebot, lagerort, bus, inventur, vorgang, bestellung, kanal, nachricht, verrechnet, lauf,
   };
 
   freigabe = (await pflicht(administrator.client.from('support_freigaben').insert({

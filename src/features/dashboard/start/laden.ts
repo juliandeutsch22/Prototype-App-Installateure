@@ -38,6 +38,7 @@ import { materialdeckung } from '@/lib/db/materialdeckung';
 import { deckungJeEinsatz } from '@/features/assignments/materialDeckung';
 import { lagerListe } from '@/lib/db/materials';
 import { knappGrenze } from '@/features/orders/lagerartikel';
+import type { Zaehlliste } from '@/lib/db/inventur';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import {
@@ -45,7 +46,9 @@ import {
   type GarantieRechnung, type RueckgabeNachRechnung,
 } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
-import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
+import {
+  listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, scheinVerbrauchOffen, zaehleVerworfeneScheine, type VerbrauchOffenStand,
+} from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
 import { angeboteOffenStand, listOffeneWiderrufe, listUeberLinkAngenommen, type AngeboteOffenStand, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
@@ -166,6 +169,8 @@ export interface StartDaten {
   planNachTag?: Map<string, string>;
   nachtraege?: OffenerNachtrag[];
   eigeneOrders?: MaterialOrder[];
+  /** Die eigenen Scheine, deren Verbrauch noch nicht entschieden ist (M-6). */
+  verbrauchOffen?: VerbrauchOffenStand;
   heuteEigene?: EinsatzZeile[];
   /** Ohne Netz kommen die Einsätze aus dem Vorrat am Gerät — mit dem Stand von damals (P-8). */
   standOhneNetz?: string;
@@ -181,6 +186,8 @@ export interface StartDaten {
   orders?: MaterialOrder[];
   lagerPosten?: EinkaufPosten[];
   knapp?: KnappStand;
+  /** Zählungen, die Fahrer abgegeben haben und die das Lager noch bucht (E-B11). */
+  vorgezaehlt?: Zaehlliste[];
   // Buchhaltung
   /**
    * Die offenen Forderungen als Zahlen und die ersten je Abschnitt
@@ -505,6 +512,11 @@ export async function persoenlich(
       out.nachtraege = offeneNachtraege(scheine, eintraege, heute, user.name ?? '');
     })());
   }
+  if (was.scheine && was.material) {
+    teile.push((async () => {
+      out.verbrauchOffen = await still(() => scheinVerbrauchOffen(0, JE_ABSCHNITT), undefined);
+    })());
+  }
   if (was.material) {
     teile.push((async () => {
       out.eigeneOrders = await still(() => listOwnOpenOrders(user.companyId, user.uid), []);
@@ -567,12 +579,16 @@ export async function lager(
   was: { posten: boolean; bestand: boolean },
 ): Promise<Partial<StartDaten>> {
   const { user } = k;
-  const [orders, posten, bestand] = await Promise.all([
+  const [orders, posten, bestand, vorgezaehlt] = await Promise.all([
     listOpenOrders(user.companyId),
     was.posten ? still(() => listLagerPosten(user.companyId), [] as EinkaufPosten[]) : Promise.resolve([]),
     was.bestand ? knappeArtikel(knappGrenze(k.company)) : Promise.resolve(undefined),
+    // Gefragt wird nur, wo Fahrer überhaupt vorzählen dürfen — und nur dort lädt die Startseite den Baustein der Inventur.
+    was.bestand && k.company?.lagerFahrerZaehlt
+      ? still(() => import('@/lib/db/inventur').then((i) => i.inventurListen()).then((l) => l.filter((z) => z.zustand === 'offen' && z.vorgezaehltAm)), [])
+      : Promise.resolve([]),
   ]);
-  return { orders, lagerPosten: posten, knapp: bestand };
+  return { orders, lagerPosten: posten, knapp: bestand, vorgezaehlt };
 }
 
 async function knappeArtikel(grenze: number | null): Promise<KnappStand> {

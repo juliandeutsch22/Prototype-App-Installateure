@@ -17,7 +17,7 @@ export const STICHWORTE: Record<string, string[]> = {
   konten: ['BMD', 'Debitoren', 'Anzahlungen', 'Erlöskonten', 'Steuercodes', 'Bankkonto', 'Kassa', 'Kartenzahlungen', 'Scheck', 'Skonti'],
   support: ['Einblick gewähren', 'Support', 'bisherige Zugänge'],
   zeitfelder: ['Eigene Angaben zur Zeitbuchung', 'Kostenstelle', 'Kilometer', 'Auftragsnummer', 'Pflichtfeld', 'Auswahl', 'Fassung'],
-  fahrzeuge: ['Kennzeichen', 'Standardfahrer', 'Fahrzeuglager', 'Kennzeichen aus Buchungen', 'Rücklagern durch den Fahrer'],
+  fahrzeuge: ['Kennzeichen', 'Standardfahrer', 'Weitere Fahrer', 'Fahrzeuglager', 'Kennzeichen aus Buchungen', 'Rücklagern und Zählen durch den Fahrer'],
   module: ['Bereiche ein- und ausschalten'],
   sicherung: ['Nächtliche Sicherung', 'Daten herunterladen', 'Belegarchiv'],
   papierkorb: ['Verworfene Angebote und Handwerksscheine', 'wiederherstellen', 'endgültig löschen', 'Hinweis nach Tagen', 'Frist'],

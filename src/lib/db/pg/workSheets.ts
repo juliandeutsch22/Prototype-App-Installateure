@@ -879,6 +879,12 @@ export interface VerbrauchStand {
   zeilen: Array<{ materialId: string; name: string; einheit: string; aufSchein: number; vorschlag: number }>;
   /** Die Fahrzeuge, aus denen gebucht werden darf. */
   orte: Array<{ id: string; name: string }>;
+  /**
+   * Nach der Entscheidung (Grenze 37): `null`, sie lässt sich zurücknehmen;
+   * sonst, warum nicht. `undefined`: die Datenbank kennt das Zurücknehmen
+   * noch nicht — dann bietet die App es nicht an.
+   */
+  gesperrt?: string | null;
 }
 
 /**
@@ -904,7 +910,39 @@ export async function scheinVerbrauchVorschlag(scheinId: string): Promise<Verbra
       aufSchein: Number(z.auf_schein) || 0, vorschlag: Number(z.vorschlag) || 0,
     })),
     orte: liste(d.orte).map((o) => ({ id: String(o.id), name: String(o.name) })),
+    gesperrt: d.gesperrt === undefined ? undefined : (d.gesperrt as string | null),
   };
+}
+
+/** Ein unterschriebener Schein, dessen Verbrauch noch niemand entschieden hat (M-6). */
+export interface VerbrauchOffenSchein {
+  id: string;
+  kunde: string;
+  baustelle: string;
+  datum: string;
+  ersteller: string;
+  artikel: Array<{ name: string; einheit: string; menge: number }>;
+}
+
+/** Wie viele Scheine offen sind, und die geholten davon — die ältesten zuerst. */
+export interface VerbrauchOffenStand { anzahl: number; seite: VerbrauchOffenSchein[] }
+
+/** Dem Ersteller seine eigenen, dem Lager und der Leitung alle (`schein_verbrauch_offen`). */
+export async function scheinVerbrauchOffen(ab: number, anzahl: number): Promise<VerbrauchOffenStand> {
+  const { data, error } = await derClient().rpc('schein_verbrauch_offen', { p_ab: ab, p_anzahl: anzahl });
+  if (error) throw new Error(error.message);
+  const d = data as { anzahl: number; seite: VerbrauchOffenSchein[] };
+  return {
+    anzahl: Number(d.anzahl) || 0,
+    seite: d.seite.map((s) => ({ ...s, artikel: s.artikel.map((a) => ({ ...a, menge: Number(a.menge) })) })),
+  };
+}
+
+/** Die Entscheidung zurücknehmen und das Gebuchte zurückbuchen; `false`: das hat schon jemand getan. */
+export async function scheinVerbrauchZuruecknehmen(scheinId: string): Promise<boolean> {
+  const { data, error } = await derClient().rpc('schein_verbrauch_zuruecknehmen', { p_schein: scheinId });
+  if (error) throw new Error(error.message);
+  return (data as { ergebnis?: string } | null)?.ergebnis === 'zurueck';
 }
 
 /**

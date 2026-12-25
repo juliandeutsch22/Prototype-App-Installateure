@@ -29,6 +29,9 @@ export const ZIEL = {
    */
   einkauf: '/anforderungen?reiter=einkauf',
   lagerKnapp: '/lager?filter=knapp',
+  /** Eine Zählliste des Lagers (E-B11: vom Fahrer vorgezählt). */
+  zaehlliste: (id: string) => `/lager/inventur/${q(id)}`,
+  inventur: '/lager?reiter=inventur',
   /** Ein Angebot auf seiner eigenen Seite (dort auch die Baustelle, die daraus entstand). */
   angebot: (id: string) => `/quotes/${q(id)}`,
   angebote: '/quotes',
@@ -93,7 +96,7 @@ export const BAUSTELLEN_FILTER = [
 ] as const;
 export type BaustellenFilter = (typeof BAUSTELLEN_FILTER)[number];
 
-export const SCHEIN_FILTER = ['nicht-verrechnet', 'nicht-verrechnet-alt', 'neu-eingegangen', 'ohne-buchung'] as const;
+export const SCHEIN_FILTER = ['nicht-verrechnet', 'nicht-verrechnet-alt', 'neu-eingegangen', 'ohne-buchung', 'verbrauch-offen'] as const;
 export type ScheinFilter = (typeof SCHEIN_FILTER)[number];
 
 export const RECHNUNGS_SICHTEN = ['mahnung-faellig', 'bezahlt-heute', 'bezahlt-monat'] as const;

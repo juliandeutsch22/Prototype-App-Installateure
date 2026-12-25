@@ -1,5 +1,6 @@
 import { fmtMenge } from '@/lib/belegLayout';
-import { leseZahl } from '@/lib/zahl';
+import { einheitNorm, mengeFehler } from '@/lib/einheit';
+import { leseZahl, zahlAlsText, zahlOder } from '@/lib/zahl';
 
 /**
  * TEILMENGEN (M5/F5, 16.11.2026): wer 6 von 10 abholt oder ausgibt, trägt 6
@@ -26,4 +27,33 @@ export function teilwahl(eingabe: string, angefordert: number): Teilwahl {
 export function abholTeil<T extends { quantity: number }>(o: T, eingabe: string): T {
   const w = teilwahl(eingabe, o.quantity);
   return w.art === 'teil' ? { ...o, quantity: w.menge } : o;
+}
+
+/** Was an der Menge in der Einheit des Artikels nicht stimmt — `null`, wenn sie passt. */
+export function artikelMengeFehler(text: string, einheit: string): string | null {
+  if (!text.trim()) return 'Bitte die Menge eintragen.';
+  return mengeFehler(zahlOder(text, NaN), einheit);
+}
+
+/** Einheiten, die ein Gebinde sind — nur für sie sagt die Verpackungseinheit etwas. */
+const GEBINDE = ['Pkg', 'Rolle', 'Sack', 'Karton', 'Bund', 'Ring', 'Gebinde', 'VE'];
+
+/**
+ * VORSCHLAG FÜR DIE MENGE DES ARTIKELS (M-4): „2 Pkg“ bei einer
+ * Verpackungseinheit von 10 Stk sind 20 Stk. Leer, wo das geraten wäre: keine
+ * Verpackungseinheit am Artikel, oder die Zeile zählt nicht in Gebinden
+ * („3 m“ eines Artikels in Stk).
+ */
+export function mengeAusGebinden(
+  menge: number, einheit: string | null | undefined, packung: number | null | undefined, artikelEinheit: string,
+): string {
+  if (!packung || packung <= 0 || !GEBINDE.includes(einheitNorm(einheit) ?? '')) return '';
+  const wert = Math.round(menge * packung * 1000) / 1000;
+  return mengeFehler(wert, artikelEinheit) ? '' : zahlAlsText(wert);
+}
+
+/** Die Menge einer Zeile, soweit die Eingabe der Teilmenge schon eine ist — für den Vorschlag. */
+export function gebuchteMenge(eingabe: string, ganz: number): number {
+  const w = teilwahl(eingabe, ganz);
+  return w.art === 'teil' ? w.menge : ganz;
 }

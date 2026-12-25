@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders } from '@/lib/permissions';
 import { bestandAmOrt, bestandBeobachten } from '@/lib/db/lagerorte';
+import { fahrzeugZaehlen, fahrzeugZaehllisten, type Zaehlliste } from '@/lib/db/inventur';
 import { katalogNachIds } from '@/lib/db/materials';
 import type { WithId } from '@/lib/db/core';
 import type { Lagerbestand, Lagerort, Material } from '@/types';
 import { menge } from '@/lib/menge';
+import { datumAusMs } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { List, ListRow } from '@/components/ListRow';
@@ -17,10 +21,14 @@ import { UmlagernDialog } from './LagerDialoge';
 
 /**
  * MEIN FAHRZEUG (M04a): was im eigenen Fahrzeug liegt — für den
- * Standardfahrer, nur zum Lesen. Wenn der Betrieb es erlaubt
+ * Standardfahrer und die weiteren Fahrer (M-7), nur zum Lesen. Wenn der Betrieb es erlaubt
  * (`lagerRueckgabeFahrer`), lagert er bei der Rückgabe selbst ins Hauptlager
  * zurück; sonst bucht das Lager. Verwaltung und Leitung dürfen ohnehin
  * umlagern.
+ *
+ * Ebenso zählt er es vor, wo der Betrieb es erlaubt (`lagerFahrerZaehlt`,
+ * E-B11): „Fahrzeug zählen“ beginnt eine Zählliste oder führt auf der offenen
+ * weiter. Gebucht wird im Lager.
  *
  * Ohne eigenes Fahrzeug, ohne „Lagerorte und Fahrzeuglager“ oder wenn die
  * Orte nicht kommen, steht hier nichts.
@@ -37,7 +45,7 @@ export default function MeinFahrzeug() {
   return (
     <>
       {eigene.map((o) => (
-        <FahrzeugBestand key={o.id} ort={o} orte={lo.orte} darfZurueck={darfZurueck} companyId={user.companyId} />
+        <FahrzeugBestand key={o.id} ort={o} orte={lo.orte} darfZurueck={darfZurueck} darfZaehlen={!!company?.lagerFahrerZaehlt} companyId={user.companyId} />
       ))}
     </>
   );
@@ -47,11 +55,13 @@ function FahrzeugBestand({
   ort,
   orte,
   darfZurueck,
+  darfZaehlen,
   companyId,
 }: {
   ort: Lagerort;
   orte: readonly Lagerort[];
   darfZurueck: boolean;
+  darfZaehlen: boolean;
   companyId: string;
 }) {
   const toast = useToast();
@@ -86,14 +96,51 @@ function FahrzeugBestand({
     return () => { weg = true; };
   }, [companyId, ort.id, stand]);
 
+  /*
+    DIE OFFENE ZÄHLUNG DIESES FAHRZEUGS — auch eine, die das Lager angelegt
+    hat. Kommt sie nicht, bleibt der Knopf: er führt auf dieselbe Liste.
+  */
+  const navigate = useNavigate();
+  const [zaehlung, setZaehlung] = useState<Zaehlliste | null>(null);
+  const [beginnt, setBeginnt] = useState(false);
+  useEffect(() => {
+    if (!darfZaehlen) {
+      setZaehlung(null);
+      return;
+    }
+    let weg = false;
+    Promise.resolve()
+      .then(() => fahrzeugZaehllisten(ort.id))
+      .then((l) => { if (!weg) setZaehlung(l[0] ?? null); })
+      .catch(() => undefined);
+    return () => { weg = true; };
+  }, [darfZaehlen, ort.id]);
+  async function zaehlen() {
+    setBeginnt(true);
+    try {
+      navigate(`/material/zaehlen/${await fahrzeugZaehlen(ort.id)}`);
+    } catch (e) {
+      toast.error(grundAus(e, 'Die Zählung konnte nicht begonnen werden.'));
+      setBeginnt(false);
+    }
+  }
+
   return (
     <Card
       title={`Mein ${ortName(ort)}`}
       hint={darfZurueck
         ? 'Was im Fahrzeug liegt. Was übrig ist, lagerst du mit „Zurücklagern“ ins Hauptlager zurück — beide Bestände ändern sich in einem Zug.'
         : 'Was im Fahrzeug liegt — nur zum Lesen. Zurück ins Hauptlager bucht das Lager.'}
+      action={darfZaehlen ? <Button variant="secondary" loading={beginnt} onClick={() => void zaehlen()}>{zaehlung ? 'Weiter zählen' : 'Fahrzeug zählen'}</Button> : undefined}
       buendig
     >
+      {zaehlung && (
+        <p className="px-4 pb-2 text-meta text-ink-muted">
+          {zaehlung.vorgezaehltAm
+            ? `Zählung abgegeben am ${datumAusMs(zaehlung.vorgezaehltAm)} — das Lager prüft und bucht.`
+            : `Zählung begonnen: ${zaehlung.gezaehlt} von ${zaehlung.artikel} gezählt.`}
+        </p>
+      )}
       {fehler ? (
         <div className="px-4 pb-4"><ErrorState message={fehler} /></div>
       ) : zeilen === null ? (

@@ -7,7 +7,7 @@
 import type { InventurErgebnis, ZaehllisteVoll, ZaehllistenZeile } from '@/lib/db/inventur';
 import { fmtMenge } from '@/lib/belegLayout';
 import { csvZelle } from '@/lib/csvZelle';
-import { datumAusMs } from '@/lib/datum';
+import { datumAT, datumAusMs } from '@/lib/datum';
 
 export type ZaehlFilter = 'offen' | 'gezaehlt' | 'alle';
 
@@ -90,16 +90,25 @@ export function protokollTabelle(zeilen: readonly ZaehllistenZeile[]): string[][
   ]);
 }
 
-/** Das Protokoll als CSV (Semikolon, für Excel und die Kanzlei) — Mengen als Zahl mit Komma. */
-export function protokollCsv(liste: ZaehllisteVoll): string {
+/**
+ * Das Protokoll als CSV (Semikolon, für Excel und die Kanzlei) — Mengen als Zahl mit Komma.
+ *
+ * MIT EINKAUFSPREIS (Grenze 38, Paket 25) nur, wenn ihn der Aufrufer mitgibt —
+ * das tut nur die Spitze. Die Spalte nennt den Tag: im Protokoll ist kein
+ * Preis festgehalten, es ist der von heute. Gerechnet wird damit nichts: wie
+ * der Bestand bewertet wird, legt die Kanzlei fest.
+ */
+export function protokollCsv(liste: ZaehllisteVoll, einkauf?: { preise: ReadonlyMap<string, number>; standIso: string }): string {
   const zahl = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));
   const kopf = ['Ort', 'Gezählt', 'Art.-Nr.', 'Artikel', 'Einheit', 'Soll', 'Gezählt (Menge)', 'Abweichung',
-    'Bestand nachher', 'Ergebnis', 'Grund', 'Gezählt von', 'Gezählt am'];
+    'Bestand nachher', 'Ergebnis', 'Grund', 'Gezählt von', 'Gezählt am',
+    ...(einkauf ? [`Einkaufspreis je Einheit (Stand ${datumAT(einkauf.standIso)})`] : [])];
   const zeilen = liste.zeilen.map((z) => [
     liste.ortName, zaehlzeitText(liste.stichtag), z.artikelnummer ?? '', z.name, z.einheit, zahl(z.soll), zahl(z.gezaehlt),
     z.ergebnis === 'gebucht' ? zahl(z.abweichung) : '', zahl(z.bestandNachher), ergebnisText(z),
     z.grund ?? (z.ergebnis === 'gebucht' ? liste.grund ?? '' : ''), z.gezaehltVonName ?? '',
     z.gezaehltAm == null ? '' : datumAusMs(z.gezaehltAm),
+    ...(einkauf ? [zahl(einkauf.preise.get(z.materialId) ?? null)] : []),
   ]);
   return [kopf, ...zeilen].map((r) => r.map(csvZelle).join(';')).join('\r\n');
 }

@@ -241,9 +241,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/nachrichten/Gespraech.tsx': [
     ['… Anhänge der abgelehnten Nachricht liegen schon', 'bleibt: sagt, was mit hochgeladenen Dateien geschieht und bis wann'],
   ],
-  'src/features/orders/Einkaufsliste.tsx': [
-    ['Nichts auf der Einkaufsliste. Fehlt ein Artikel', 'Paket 25: Leersatz mit nächstem Schritt'],
-  ],
   'src/features/plattform/PlattformView.tsx': [
     ['Diesen Link an den Administrator weitergeben — e', 'bleibt: der Link steht nur jetzt da'],
   ],

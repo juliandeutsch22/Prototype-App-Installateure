@@ -12,8 +12,8 @@
  * Ohne Importe — die Function lädt die Kopie in `supabase/functions/_shared/`.
  */
 
-/** Rechnung, Angebot — und die gespeicherte Mahnung einer Rechnung (Zahlungserinnerung, Mahnung, letzte Mahnung). */
-export type BelegArt = 'rechnung' | 'angebot' | 'mahnung';
+/** Rechnung, Angebot, die gespeicherte Mahnung einer Rechnung — und die Bestellung beim Großhändler (M-9). */
+export type BelegArt = 'rechnung' | 'angebot' | 'mahnung' | 'bestellung';
 
 /** Höchstens so viele Empfänger je Mail — ein Kunde, eine Hausverwaltung, ein Planer. Mehr wäre ein Verteiler. */
 export const EMPFAENGER_MAX = 3;
@@ -112,6 +112,7 @@ export const PLATZHALTER: Record<BelegArt, readonly string[]> = {
   rechnung: ['nummer', 'kunde', 'betrag', 'faellig', 'baustelle', 'firma'],
   angebot: ['nummer', 'kunde', 'betrag', 'gueltig_bis', 'link', 'firma'],
   mahnung: ['nummer', 'kunde', 'titel', 'offen', 'frist', 'firma'],
+  bestellung: ['nummer', 'grosshaendler', 'kundennummer', 'lieferort', 'wunschtermin', 'firma'],
 };
 
 /**
@@ -154,6 +155,24 @@ export const STANDARD_VORLAGEN: Record<BelegArt, MailVorlage> = {
       'anbei erhalten Sie unsere {titel} zur Rechnung {nummer}. Offen sind {offen}; bitte begleichen Sie den Betrag samt den im Schreiben genannten Kosten bis {frist}.',
       '',
       'Haben Sie inzwischen bezahlt, betrachten Sie dieses Schreiben bitte als gegenstandslos.',
+      '',
+      'Mit freundlichen Grüßen',
+      '{firma}',
+    ].join('\n'),
+  },
+  // Jede Angabe in ihrer Zeile: was die Bestellung nicht hat (Kundennummer, Wunschtermin), fällt weg.
+  bestellung: {
+    betreff: 'Bestellung {nummer} von {firma}',
+    text: [
+      'Sehr geehrte Damen und Herren,',
+      '',
+      'anbei erhalten Sie unsere Bestellung {nummer}.',
+      '',
+      'Unsere Kundennummer: {kundennummer}',
+      'Lieferort: {lieferort}',
+      'Gewünschter Liefertermin: {wunschtermin}',
+      '',
+      'Bitte bestätigen Sie uns kurz den Eingang und den Liefertermin.',
       '',
       'Mit freundlichen Grüßen',
       '{firma}',
@@ -207,7 +226,7 @@ export function unbekanntePlatzhalter(art: BelegArt, vorlage: string): string[] 
  * die Nummer der Rechnung.
  */
 export function anhangName(art: BelegArt, nummer: string, mahnstufe: 1 | 2 | 3 = 1): string {
-  const wort = art === 'rechnung' ? 'Rechnung' : art === 'angebot' ? 'Angebot'
+  const wort = art === 'rechnung' ? 'Rechnung' : art === 'angebot' ? 'Angebot' : art === 'bestellung' ? 'Bestellung'
     : mahnstufe === 1 ? 'Zahlungserinnerung' : mahnstufe === 2 ? 'Mahnung' : 'Letzte_Mahnung';
   return `${wort}_${nummer.replace(/[^A-Za-z0-9._-]/g, '_')}.pdf`;
 }

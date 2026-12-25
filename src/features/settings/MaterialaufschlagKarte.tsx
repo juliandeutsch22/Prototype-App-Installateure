@@ -54,7 +54,7 @@ export default function MaterialaufschlagKarte({
   return (
     <Card
       title="Materialaufschlag"
-      hint="Prozent auf den Einkaufspreis. Daraus schlägt der Katalog den Verkaufspreis vor; ein eingetragener Verkaufspreis bleibt, wie er ist. Mit dem Plus legst du einen abweichenden Aufschlag je Warengruppe an."
+      hint="Prozent auf den Einkaufspreis. Daraus schlägt der Katalog den Verkaufspreis vor; ein von Hand eingetragener Verkaufspreis bleibt, wie er ist. Was die App gerechnet hat, lässt sich nach einem Preisupdate nachziehen — mit Vorschau, nie von selbst. Mit dem Plus legst du einen abweichenden Aufschlag je Warengruppe an."
       action={<NeuKnopf label="Warengruppe hinzufügen" onClick={() => { setNeu(zeilen.length); setZeilen([...zeilen, { wg: '', prozent: null }]); }} />}
     >
       <div className="formular">

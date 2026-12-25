@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Fahrzeug, Lagerbestand, Lagerort } from '@/types';
 
@@ -39,6 +39,7 @@ vi.mock('@/lib/db/lagerorte', () => ({
   bestandBeobachten: () => () => undefined,
   umlagern: (...a: unknown[]) => umlagern(...a),
   fahrzeugSpeichern: (...a: unknown[]) => fahrzeugSpeichern(...(a as [])),
+  bestueckungLage: vi.fn(), bestueckungSetzen: vi.fn(), bestueckungUebernehmen: vi.fn(),
   kennzeichenAusBuchungen: async () => ausBuchungen,
 }));
 vi.mock('@/lib/db/materials', () => ({
@@ -60,6 +61,13 @@ vi.mock('@/lib/db/materialOrders', () => ({
 vi.mock('@/lib/db/users', () => ({
   listUsers: async () => [{ uid: 'max', name: 'Max Monteur', active: true }, { uid: 'tom', name: 'Tom', active: true }],
 }));
+const fahrzeugZaehlen = vi.fn<(ort: string) => Promise<string>>(async () => 'i9');
+let zaehllisten: unknown[] = [];
+const fahrzeugZaehllisten = vi.fn(async () => zaehllisten);
+vi.mock('@/lib/db/inventur', () => ({
+  fahrzeugZaehlen: (ort: string) => fahrzeugZaehlen(ort),
+  fahrzeugZaehllisten: () => fahrzeugZaehllisten(),
+}));
 const updateCompany = vi.fn(async () => undefined);
 vi.mock('@/lib/db/company', () => ({ updateCompany: (...a: unknown[]) => updateCompany(...(a as [])) }));
 vi.mock('@/components/BaustellenSelect', () => ({ default: () => null }));
@@ -67,12 +75,13 @@ vi.mock('@/components/BaustellenSelect', () => ({ default: () => null }));
 type Rolle = 'Mitarbeiter' | 'Verwaltung' | 'Geschäftsführung';
 let rolle: Rolle = 'Mitarbeiter';
 let rueckgabe = false;
+let zaehlt = false;
 let module: Record<string, boolean> | undefined;
 const reloadCompany = vi.fn(async () => undefined);
 vi.mock('@/app/AuthContext', () => ({
   useAuth: () => ({
     user: { uid: 'max', name: 'Max Monteur', companyId: 'perl', role: rolle },
-    company: { id: 'perl', name: 'Perl', modules: module, lagerRueckgabeFahrer: rueckgabe },
+    company: { id: 'perl', name: 'Perl', modules: module, lagerRueckgabeFahrer: rueckgabe, lagerFahrerZaehlt: zaehlt },
     reloadCompany,
   }),
 }));
@@ -90,6 +99,10 @@ const POS = [{ id: 'a', name: 'Kupferrohr 15', menge: 10, einheit: 'm', material
 beforeEach(() => {
   rolle = 'Mitarbeiter';
   rueckgabe = false;
+  zaehlt = false;
+  zaehllisten = [];
+  fahrzeugZaehlen.mockClear();
+  fahrzeugZaehllisten.mockClear();
   module = undefined;
   orte = [HAUPT, BUS, BUS2];
   fahrzeuge = [
@@ -166,6 +179,37 @@ describe('Mein Fahrzeug', () => {
     expect(umlagern.mock.calls[0][0]).toMatchObject({ artikelId: 'm1', vonId: 'ort-bus', nachId: null, menge: 2, erwartetVon: 6 });
   });
 
+  /* E-B11 (Paket 25). GEGENPROBE: ohne die Änderung gibt es den Knopf nicht. */
+  it('darf der Fahrer vorzählen: „Fahrzeug zählen“ führt auf die Zählliste seines Fahrzeugs', async () => {
+    zaehlt = true;
+    render(<MemoryRouter><ToastProvider><Routes>
+      <Route path="/" element={<MeinFahrzeug />} />
+      <Route path="/material/zaehlen/:id" element={<p>Zählliste</p>} />
+    </Routes></ToastProvider></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Fahrzeug zählen' }));
+    expect(await screen.findByText('Zählliste')).toBeInTheDocument();
+    expect(fahrzeugZaehlen).toHaveBeenCalledWith('ort-bus');
+  });
+
+  it('eine begonnene Zählung steht da, eine abgegebene sagt, dass das Lager dran ist', async () => {
+    zaehlt = true;
+    zaehllisten = [{ id: 'i1', gezaehlt: 3, artikel: 8, vorgezaehltAm: null }];
+    const { unmount } = mit(<MeinFahrzeug />);
+    expect(await screen.findByText('Zählung begonnen: 3 von 8 gezählt.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Weiter zählen' })).toBeInTheDocument();
+    unmount();
+    zaehllisten = [{ id: 'i1', gezaehlt: 8, artikel: 8, vorgezaehltAm: Date.parse('2026-12-20T09:00:00Z') }];
+    mit(<MeinFahrzeug />);
+    expect(await screen.findByText('Zählung abgegeben am 20.12.2026 — das Lager prüft und bucht.')).toBeInTheDocument();
+  });
+
+  it('Erhaltung: ab Werk kein Zählen, und es wird auch nicht danach gefragt', async () => {
+    mit(<MeinFahrzeug />);
+    expect(await screen.findByText('Kupferrohr 15mm')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /zählen/ })).not.toBeInTheDocument();
+    expect(fahrzeugZaehllisten).not.toHaveBeenCalled();
+  });
+
   it('ohne eigenes Fahrzeug steht nichts da', async () => {
     fahrzeuge = fahrzeuge.map((f) => ({ ...f, standardfahrerUid: 'tom' }));
     const { container } = mit(<MeinFahrzeug />);
@@ -191,6 +235,34 @@ describe('Fahrzeuge (Einstellungen)', () => {
     }));
   });
 
+  /* M-7 (Paket 25). GEGENPROBE: ohne die Änderung gibt es das Feld nicht, und die Liste nennt nur den Standardfahrer. */
+  it('weitere Fahrer: stehen in der Liste, werden gewählt und mitgespeichert', async () => {
+    rolle = 'Verwaltung';
+    fahrzeuge = [{ ...fahrzeuge[0], weitereFahrer: ['tom'] }, { ...fahrzeuge[1], weitereFahrer: [] }];
+    mit(<FahrzeugeView />);
+    expect(await screen.findByText('Weitere Fahrer: Tom')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('W-999Z'));
+    const wahl = await screen.findByRole('group', { name: /^Weitere Fahrer/ });
+    // Tom ist hier Standardfahrer — er steht nicht noch einmal zur Wahl.
+    expect(within(wahl).queryByRole('checkbox', { name: 'Tom' })).not.toBeInTheDocument();
+    await userEvent.click(within(wahl).getByRole('checkbox', { name: 'Max Monteur' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(fahrzeugSpeichern).toHaveBeenCalledWith({
+      id: 'f2', kennzeichen: 'W-999Z', bezeichnung: null, standardfahrerUid: 'tom', weitereFahrer: ['max'], aktiv: true,
+    }));
+  });
+
+  it('kennt die Datenbank die Liste noch nicht, fehlt das Feld und nichts wird mitgeschickt', async () => {
+    rolle = 'Verwaltung';
+    mit(<FahrzeugeView />);
+    await userEvent.click(await screen.findByText('W-999Z'));
+    expect(await screen.findByRole('combobox', { name: /^Standardfahrer/ })).toHaveValue('tom');
+    expect(screen.queryByRole('group', { name: /^Weitere Fahrer/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(fahrzeugSpeichern).toHaveBeenCalledTimes(1));
+    expect((fahrzeugSpeichern.mock.calls[0] as unknown[])[0]).not.toHaveProperty('weitereFahrer');
+  });
+
   // D3-T21. Gegenprobe: davor stand das Blatt da und sagte „Kein Kennzeichen aus Buchungen …“.
   it('das Blatt „Kennzeichen aus Buchungen“ steht nur mit Inhalt da', async () => {
     ausBuchungen = [];
@@ -212,6 +284,18 @@ describe('Fahrzeuge (Einstellungen)', () => {
     await userEvent.click(await screen.findByLabelText(/lagert aus seinem Fahrzeug selbst/));
     await userEvent.click(screen.getAllByRole('button', { name: 'Speichern' })[0]);
     await waitFor(() => expect(updateCompany).toHaveBeenCalledWith('perl', { lagerRueckgabeFahrer: true }));
+  });
+
+  it('E-B11: das Vorzählen erlaubt ebenso nur die Geschäftsführung — gespeichert wird nur, was geändert ist', async () => {
+    rolle = 'Verwaltung';
+    const { unmount } = mit(<FahrzeugeView />);
+    expect(await screen.findByLabelText(/^Der Fahrer zählt sein Fahrzeug vor/)).toBeDisabled();
+    unmount();
+    rolle = 'Geschäftsführung';
+    mit(<FahrzeugeView />);
+    await userEvent.click(await screen.findByLabelText(/^Der Fahrer zählt sein Fahrzeug vor/));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Speichern' })[0]);
+    await waitFor(() => expect(updateCompany).toHaveBeenCalledWith('perl', { lagerFahrerZaehlt: true }));
   });
 });
 

@@ -34,6 +34,7 @@ vi.mock('@/lib/db/assignments', async (orig) => ({
 }));
 vi.mock('@/lib/db/workSheets', () => ({
   listOwnWorkSheetsSince: vi.fn(spaeter('scheine')),
+  scheinVerbrauchOffen: vi.fn(async () => { throw new Error('Could not find the function'); }),
   listRecentWorkSheets: vi.fn(async () => []),
   listRecentWorkSheetKoepfe: vi.fn(async () => []),
 }));
@@ -56,5 +57,7 @@ describe('Startseite des Monteurs', () => {
     expect(d.eigeneOrders).toEqual([{ id: 'o1' }]);
     expect(d.nachtraege).toEqual([]);
     expect(d.heuteEigene).toEqual([]);
+    // M-6: eine ältere Datenbank kennt die Frage nicht — die Startseite steht trotzdem.
+    expect(d.verbrauchOffen).toBeUndefined();
   });
 });

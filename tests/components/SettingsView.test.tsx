@@ -61,7 +61,14 @@ let gespeicherteKosten: { fach: number; helper: number; stufen?: Record<string, 
 const kostensaetze = vi.fn(async () => gespeicherteKosten);
 vi.mock('@/lib/db/kosten', () => ({ kostensaetze: () => kostensaetze() }));
 const vorschlagen = vi.fn(async () => ({ gesetzt: 12, ohneEinkauf: 3, ohneAufschlag: 0 }));
-vi.mock('@/lib/db/materials', () => ({ verkaufspreiseVorschlagen: () => vorschlagen() }));
+vi.mock('@/lib/db/materials', () => ({
+  verkaufspreiseVorschlagen: () => vorschlagen(),
+  verkaufspreiseAbweichend: async () => ({
+    gesamt: 1, vonProzent: 20, bisProzent: 20, stand: 's', feste: 0, einheitWeicht: 0,
+    zeilen: [{ id: 'a', name: 'Bogen', artikelnummer: null, einheit: 'Stk', alt: 12.5, neu: 15, prozent: 20 }],
+  }),
+  verkaufspreiseNachziehen: vi.fn(),
+}));
 
 const nummernschemaSetzen = vi.fn<(beginn: number, durchlaufend: boolean) => Promise<number>>(async () => SERVERJAHR + 1);
 
@@ -172,6 +179,15 @@ describe('Materialaufschlag (Testbericht M31)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Verkaufspreise vorschlagen' }));
     await waitFor(() => expect(vorschlagen).toHaveBeenCalled());
     expect((await screen.findAllByText(/12 Verkaufspreise gesetzt — offen: 3 ohne Einkaufspreis/)).length).toBeGreaterThan(0);
+  });
+
+  it('M-5: „nachziehen“ öffnet die Vorschau und speichert dabei keine Sätze', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(screen.getByRole('button', { name: 'Verkaufspreise nachziehen …' }));
+    expect(await screen.findByText(/1 kalkulierter Verkaufspreis passt nicht mehr zum Einkauf \(\+20 %\)/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: '1 Preis nachziehen' }));
+    expect(updateCompany).not.toHaveBeenCalled();
   });
 });
 
