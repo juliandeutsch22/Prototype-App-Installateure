@@ -206,6 +206,8 @@ export interface UrlaubsStand {
    * „davon angepasst" sagen kann.
    */
   angepasst: number;
+  /** Der Rest, aufgeteilt nach dem Urlaubsjahr, in dem er entstanden ist — ältestes zuerst. */
+  jahrgaenge: ReadonlyArray<{ jahr: number; offen: number }>;
 }
 
 /** Eine Anpassung des Anspruchs, so weit die Rechnung sie braucht. */
@@ -456,6 +458,7 @@ export function urlaubsStand(
     return {
       anspruch, genommen, rest: anspruch - genommen,
       ausAnfangsbestand: false, uebertrag: 0, verfallen: 0, uebertragBis: null, angepasst,
+      jahrgaenge: [{ jahr, offen: anspruch - genommen }],
     };
   }
 
@@ -558,6 +561,7 @@ export function urlaubsStand(
     verfallen: verfallenImJahr,
     uebertragBis,
     angepasst,
+    jahrgaenge,
   };
 }
 

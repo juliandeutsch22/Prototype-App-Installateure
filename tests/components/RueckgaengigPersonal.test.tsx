@@ -43,7 +43,7 @@ const person = {
 describe('Rückgängig in der Personalakte', () => {
   it('Arbeitszeit ab einem Tag zurückgenommen — „Rückgängig“ legt sie mit denselben Werten wieder an', async () => {
     const nutzer = userEvent.setup();
-    render(<ToastProvider><ArbeitszeitVerlaufKarte person={person} jahresbeginn="01-01" darfAendern onGeaendert={() => undefined} /></ToastProvider>);
+    render(<ToastProvider><ArbeitszeitVerlaufKarte person={person} jahresbeginn="01-01" darfAendern onGeaendert={() => undefined} onUmrechnen={() => undefined} /></ToastProvider>);
     await nutzer.click(screen.getByRole('button', { name: 'Arbeitszeit ab 01.07.2026 zurücknehmen' }));
     const dialog = await screen.findByRole('dialog');
     await nutzer.click(letzter(within(dialog).getAllByRole('button')));
@@ -54,7 +54,7 @@ describe('Rückgängig in der Personalakte', () => {
 
   it('Anspruch ab einem Urlaubsjahr zurückgenommen — „Rückgängig“ trägt dieselben Tage wieder ein', async () => {
     const nutzer = userEvent.setup();
-    render(<ToastProvider><ArbeitszeitVerlaufKarte person={person} jahresbeginn="01-01" darfAendern onGeaendert={() => undefined} /></ToastProvider>);
+    render(<ToastProvider><ArbeitszeitVerlaufKarte person={person} jahresbeginn="01-01" darfAendern onGeaendert={() => undefined} onUmrechnen={() => undefined} /></ToastProvider>);
     await nutzer.click(screen.getByRole('button', { name: 'Anspruch ab 2026 zurücknehmen' }));
     const dialog = await screen.findByRole('dialog');
     await nutzer.click(letzter(within(dialog).getAllByRole('button')));

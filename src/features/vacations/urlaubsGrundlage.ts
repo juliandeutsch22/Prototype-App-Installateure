@@ -1,0 +1,20 @@
+import type { AppUser, UrlaubsanspruchAnpassung, Vacation } from '@/types';
+import { listAnpassungen } from '@/lib/db/urlaubsanspruch';
+import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
+import type { UebertragRegel } from '@/lib/time';
+
+/**
+ * WORAUS DER RESTURLAUB EINER PERSON ENTSTEHT: ihre genehmigten Urlaube (ohne
+ * Zeitausgleich, der geht vom Zeitguthaben ab) und ihre Anpassungen. Gerechnet
+ * wird daraus mit `antragNachUrlaubsjahr` und `urlaubsStand`.
+ */
+export async function urlaubsGrundlage(person: AppUser, regel: UebertragRegel): Promise<{
+  genehmigt: Vacation[];
+  anpassungen: UrlaubsanspruchAnpassung[];
+}> {
+  const [urlaube, anpassungen] = await Promise.all([
+    listOwnVacations(person.companyId, person.uid, 500).then((l) => mitGebuchtenTeilen(l, person.uid, regel)),
+    listAnpassungen(person.companyId, person.uid),
+  ]);
+  return { genehmigt: urlaube.filter((v) => v.status === 'Genehmigt' && v.art !== 'Zeitausgleich'), anpassungen };
+}

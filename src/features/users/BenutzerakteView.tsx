@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
@@ -39,7 +39,7 @@ import GeburtsdatumZeile from './GeburtsdatumZeile';
 import NochZuTun from './NochZuTun';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
-import { fmtStunden, JAHRESBEGINN_VORGABE, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsJahrVon } from '@/lib/time';
+import { dezemberHalbtage, fmtStunden, JAHRESBEGINN_VORGABE, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsJahrVon } from '@/lib/time';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { einstufungText, lehrzeitEnde } from '@/lib/einstufung';
 import Datenauskunft from '@/features/recht/Datenauskunft';
@@ -53,6 +53,7 @@ import AustrittFolgen from './AustrittFolgen';
 import FruehereDienste from './FruehereDienste';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import UrlaubsanspruchKarte from './UrlaubsanspruchKarte';
+import UrlaubUmrechnen from './UrlaubUmrechnen';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import Schalter from '@/components/Schalter';
@@ -121,6 +122,10 @@ export default function BenutzerakteView() {
   */
   const [geburtsdatumDerPerson, setGeburtsdatumDerPerson] = useState<string | null>(null);
   const [jugendschutz, setJugendschutz] = useState<string[] | null>(null);
+
+  /** Ab wann neue Arbeitstage gelten, deren Urlaub umzurechnen ist (Z-10) — hier, weil die Karte beim Neuladen verschwindet. */
+  const [umrechnen, setUmrechnen] = useState<string | null>(null);
+  const urlaubsregel = useMemo(() => uebertragsRegel(company), [company]);
 
   const companyId = user?.companyId;
 
@@ -507,7 +512,7 @@ export default function BenutzerakteView() {
           */
           <div className="akten-spalte">
             <ArbeitszeitVerlaufKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'}
-              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} geburtsdatum={geburtsdatumDerPerson} />
+              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} onUmrechnen={setUmrechnen} geburtsdatum={geburtsdatumDerPerson} />
             <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
               <StammdatenLesen p={p} teil="zeitkonto" /></Card>
@@ -518,6 +523,10 @@ export default function BenutzerakteView() {
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:
           <div className="akten-spalte">{zugang}{auskunft}</div> }] : []),
       ]} />
+      {darfAendern && umrechnen && (
+        <UrlaubUmrechnen person={p} ab={umrechnen} regel={urlaubsregel} halbeTage={dezemberHalbtage(company)}
+          onSchliessen={() => setUmrechnen(null)} onUebernommen={() => { setUmrechnen(null); setVersuch((v) => v + 1); }} />
+      )}
       {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Benutzer bearbeiten" geaendert={geaendert} speichert={speichert}
         onSchliessen={() => setBearbeitet(false)} onVerwerfen={() => { setEntwurf(alsEntwurf(p)); setSpeicherFehler(null); }}>
         <StammdatenFormular

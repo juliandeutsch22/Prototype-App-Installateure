@@ -85,6 +85,12 @@ const einsaetze = vi.fn<(c: string, uid: string, von: string, bis: string) => Pr
 vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsForUserInRange: (c: string, uid: string, von: string, bis: string) => einsaetze(c, uid, von, bis),
 }));
+/* Die genehmigten Urlaube für die Umrechnung bei neuen Arbeitstagen (Z-10). */
+let urlaube: Array<Record<string, unknown>> = [];
+vi.mock('@/lib/db/vacations', () => ({
+  listOwnVacations: async () => urlaube,
+  mitGebuchtenTeilen: async (l: unknown[]) => l,
+}));
 vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: async () => anpassungen,
   anspruchAnpassen: (d: Record<string, unknown>) => anpassen(d),
@@ -1275,6 +1281,84 @@ describe('Arbeitszeit und Anspruch ab einem Tag (Durchsicht 15.11.2026, Z3)', ()
     await userEvent.click(screen.getByRole('button', { name: 'Arbeitszeit speichern' }));
     await waitFor(() => expect(azAendern).toHaveBeenCalledTimes(1));
     expect(azAendern.mock.calls[0][0]).toMatchObject({ userId: 'u2', ab: '2026-12-01', wochenstunden: 15, arbeitstage: [1, 2, 3] });
+  });
+
+  /*
+    Z-10 (Durchsicht 23.11.2026): der Vorschlag beim Wechsel der Arbeitstage.
+    GEGENPROBE: ohne `onUmrechnen(ab)` in der Karte öffnet sich nichts.
+  */
+  describe('Umrechnung des Urlaubs bei anderer Zahl der Arbeitstage', () => {
+    const MO_FR = [1, 2, 3, 4, 5];
+    const zeileAb = (ab: string, arbeitstage: number[]) => ({ ab, wochenstunden: arbeitstage.length * 8, arbeitstage, tagessoll: null });
+    const teilzeit = (over: Partial<AppUser> = {}) => person({
+      uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-01-01', yearlyVacationDays: 25, workDays: MO_FR,
+      arbeitszeitVerlauf: [zeileAb('2026-01-01', MO_FR), zeileAb('2026-07-01', [1, 2, 3])], ...over,
+    } as Partial<AppUser> & { uid: string });
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 5, 15, 10));
+      urlaube = [{ id: 'v1', userId: 'u2', status: 'Genehmigt', art: 'Urlaub', von: '2026-02-02', bis: '2026-02-13', tage: 10 }];
+      anpassen.mockClear(); uaAendern.mockClear();
+    });
+    afterEach(() => { vi.useRealTimers(); urlaube = []; anpassungen = []; });
+
+    it('öffnet sich nach dem Speichern, rechnet vor und trägt erst mit „Übernehmen“ ein', async () => {
+      gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2026-01-01', workDays: MO_FR, weeklyTargetHours: 40 });
+      azAendern.mockImplementationOnce(async () => { gefunden = teilzeit(); });
+      zeige();
+      await arbeitszeitAendern();
+      const ab = screen.getByLabelText(/Gilt ab/);
+      await userEvent.clear(ab);
+      await userEvent.type(ab, '2026-07-01');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Do' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fr' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Arbeitszeit speichern' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Urlaub auf 3 Arbeitstage umrechnen?' });
+      // 25 − 10 = 15 offen; das halbe Jahr danach mit 15 statt 25 Tagen: 5 weniger.
+      expect(await within(dialog).findByTestId('uu-danach')).toHaveTextContent('Offen am 01.07.2026: 15 Tage, danach 10 Tage.');
+      expect(anpassen).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+      await waitFor(() => expect(uaAendern).toHaveBeenCalledWith('u2', 2027, 15));
+      expect(anpassen.mock.calls).toEqual([[{ userId: 'u2', urlaubsjahr: 2026, tage: -5, grund: 'Umrechnung ab 01.07.2026: 3 statt 5 Arbeitstage' }]]);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('bleibt gleich: „Abbrechen“ ändert nichts; an der Zeile lässt er sich wieder öffnen', async () => {
+      gefunden = teilzeit();
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      const dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      await within(dialog).findByTestId('uu-danach');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(anpassen).not.toHaveBeenCalled();
+      expect(uaAendern).not.toHaveBeenCalled();
+    });
+
+    it('rechnet nicht zweimal um — auch nicht nach einem Abbruch auf halbem Weg', async () => {
+      gefunden = teilzeit({ urlaubsanspruchVerlauf: [{ jahr: 2026, tage: 25 }, { jahr: 2027, tage: 15 }] } as Partial<AppUser>);
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      let dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      expect(await within(dialog).findByLabelText(/^Urlaubsjahr 2026/)).toHaveValue('-5');
+      expect(within(dialog).queryByLabelText(/pro Jahr/)).toBeNull();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      anpassungen = [{ id: 'a', companyId: 'c', userId: 'u2', urlaubsjahr: 2026, tage: -5, grund: 'Umrechnung ab 01.07.2026: 3 statt 5 Arbeitstage' }] as never;
+      await userEvent.click(screen.getByRole('button', { name: 'Urlaub umrechnen' }));
+      dialog = await screen.findByRole('dialog', { name: /umrechnen/ });
+      expect(await within(dialog).findByText('Der Urlaub ist schon umgerechnet.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
+    });
+
+    it('bleibt gleich: andere Stunden an gleich vielen Tagen — kein Vorschlag', async () => {
+      gefunden = teilzeit({ arbeitszeitVerlauf: [zeileAb('2026-01-01', MO_FR), { ...zeileAb('2026-07-01', MO_FR), wochenstunden: 30 }] } as Partial<AppUser>);
+      zeige();
+      await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+      expect(screen.queryByRole('button', { name: 'Urlaub umrechnen' })).toBeNull();
+    });
   });
 
   it('der Urlaubsanspruch gilt ab einem Urlaubsjahr — vorbelegt mit dem bisherigen', async () => {

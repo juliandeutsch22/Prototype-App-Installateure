@@ -1,12 +1,14 @@
 /**
- * Aliquoter Urlaubsanspruch — eine Rechnung für zwei Fragen.
+ * Aliquoter Urlaubsanspruch — eine Rechnung für drei Fragen.
  *
  * 1. Wie viel Anspruch hat jemand, der mitten im Urlaubsjahr eintritt?
  *    (`aliquoterAnspruch` in der Benutzeranlage)
  * 2. Um wie viel sinkt der Anspruch durch einen längeren unbezahlten Urlaub?
  *    (`kuerzungsVorschlag`, Plan 10.3)
+ * 3. Was wird aus dem Urlaub, wenn sich die Zahl der Arbeitstage ändert?
+ *    (`umrechnungsVorschlag`, Z-10)
  *
- * Beide Male: Jahresanspruch × Kalendertage ÷ Tage des Urlaubsjahres, auf
+ * Jedes Mal: Jahresanspruch × Kalendertage ÷ Tage des Urlaubsjahres, auf
  * zwei Stellen. Stünde die Formel zweimal, rundete sie nach der ersten
  * Änderung an einer Stelle anders als an der anderen.
  */
@@ -74,4 +76,67 @@ export function kuerzungsVorschlag(
     ab = ende;
   }
   return teile;
+}
+
+export interface UmrechnungsVorschlag {
+  /** Anpassungen je Urlaubsjahr, älteste zuerst; ein Jahr ohne Änderung fehlt. */
+  anpassungen: Array<{ urlaubsjahr: number; tage: number }>;
+  /** Urlaubstage pro Jahr mit den neuen Arbeitstagen — und ab welchem Urlaubsjahr sie gelten. */
+  jahresanspruch: { ab: number; tage: number };
+}
+
+const halbe = (n: number) => Math.round(n * 2) / 2;
+
+/**
+ * DER URLAUB BEIM WECHSEL DER ARBEITSTAGE (Z-10, Kanzlei-Recherche K-3).
+ *
+ * Der gesetzliche Urlaub sind Wochen; die App führt Tage. Wer von fünf auf
+ * drei Arbeitstage geht, braucht für dieselbe Woche weniger davon.
+ *
+ *  - MEHR ARBEITSTAGE: was am Stichtag offen ist, wird im Verhältnis
+ *    aufgewertet (RS0129703, OGH 9 ObA 20/14b) — auch aus dem laufenden Jahr.
+ *    Damit ist der schon verbrauchte Urlaub vor dem Abzug mit aufgewertet:
+ *    (15 − 6) Tage zu drei Arbeitstagen sind drei Wochen, also 15 Tage zu fünf.
+ *  - WENIGER ARBEITSTAGE: Erworbenes bleibt in Tagen stehen (EuGH C-486/08,
+ *    C-415/12). Weniger wird nur der Teil des laufenden Jahres nach dem
+ *    Stichtag, nach Kalendertagen und auf halbe gerundet.
+ *
+ * Nur ein Vorschlag. Es gibt Betriebe, die günstiger rechnen; übernommen wird
+ * er von Hand.
+ */
+export function umrechnungsVorschlag(e: {
+  /** Ab wann die neuen Arbeitstage gelten. */
+  ab: string;
+  /** 'MM-DD' — wann das Urlaubsjahr beginnt. */
+  beginn: string;
+  tageAlt: number;
+  tageNeu: number;
+  /** Urlaubstage pro Jahr im Urlaubsjahr des Stichtags, mit den alten Arbeitstagen. */
+  jahresanspruch: number;
+  /** Dasselbe für das Urlaubsjahr danach — dort kann schon ein höherer Anspruch eingetragen sein. */
+  folgeanspruch: number;
+  /** Was am Stichtag offen ist, je Jahrgang — das laufende Urlaubsjahr eingeschlossen. */
+  offen: ReadonlyArray<{ jahr: number; offen: number }>;
+}): UmrechnungsVorschlag | null {
+  if (e.tageAlt === e.tageNeu || e.tageAlt <= 0 || e.tageNeu <= 0) return null;
+  const jahr = urlaubsjahrVon(e.ab, e.beginn);
+  const beginn = `${jahr}-${e.beginn}`;
+  const naechster = `${jahr + 1}-${e.beginn}`;
+  const verhaeltnis = e.tageNeu / e.tageAlt;
+  const neu = Math.round(e.jahresanspruch * verhaeltnis);
+  // Beginnen die neuen Arbeitstage mit dem Urlaubsjahr, trägt schon sein Jahresanspruch den Unterschied.
+  const vonBeginnAn = e.ab === beginn;
+  const anpassungen = e.offen
+    .filter((g) => g.jahr < jahr || !vonBeginnAn)
+    .map((g) => ({
+      urlaubsjahr: g.jahr,
+      tage: verhaeltnis > 1
+        ? halbe(Math.max(0, g.offen) * (verhaeltnis - 1))
+        : g.jahr === jahr
+          ? -halbe(aliquot(e.jahresanspruch - neu, tageZwischen(e.ab, naechster), tageZwischen(beginn, naechster)))
+          : 0,
+    }))
+    .filter((a) => a.tage !== 0)
+    .sort((a, b) => a.urlaubsjahr - b.urlaubsjahr);
+  return { anpassungen, jahresanspruch: { ab: vonBeginnAn ? jahr : jahr + 1, tage: vonBeginnAn ? neu : Math.round(e.folgeanspruch * verhaeltnis) } };
 }
