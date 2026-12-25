@@ -8,7 +8,7 @@
  * dem Server, auch über die Beteiligten (`liegenschaften_suche`).
  */
 import type { Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop, Project, Wartung } from '@/types';
-import { abfragen, aendern, anlegen, derClient, loeschen, type WithId } from './kern';
+import { abfragen, aendern, anlegen, derClient, loeschen, zaehlen, type WithId } from './kern';
 import { zeileAlsObjekt } from './felder';
 
 const LIEGENSCHAFTEN = 'liegenschaften';
@@ -18,7 +18,7 @@ const BETEILIGTE = 'liegenschaft_beteiligte';
 /** Wie viele Liegenschaften eine Seite der Liste trägt — „Weitere anzeigen“ holt die nächste. */
 export const LIEGENSCHAFT_SEITE = 50;
 
-/** Wie viele Baustellen bzw. Wartungen die Akte einer Liegenschaft zeigt; sie sagt, wenn die Grenze greift. */
+/** So viele Baustellen bzw. Wartungen lädt die Akte einer Liegenschaft auf einmal — „100 weitere laden“ holt die nächsten. */
 export const AKTE_GRENZE = 100;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -179,33 +179,41 @@ export async function beteiligterZuKunde(id: string): Promise<string> {
   return data;
 }
 
+/** In dieser Liegenschaft, auf Wunsch nur an einem Top — dieselbe Bedingung für Liste und Zahl. */
+const imHaus = (liegenschaftId: string, topId?: string | null) => [
+  { art: 'gleich' as const, feld: 'liegenschaftId', wert: liegenschaftId },
+  ...(topId ? [{ art: 'gleich' as const, feld: 'topId', wert: topId }] : []),
+];
+
 /**
  * Die Baustellen einer Liegenschaft (auf Wunsch nur eines Tops), die
- * jüngste zuerst — mit Obergrenze; die Akte sagt, wenn sie greift.
+ * jüngste zuerst. `max` wächst mit jedem „weitere laden“ der Akte, bis alle
+ * da sind (Grenze 16, 4.10): in einer Wohnanlage ist jede Reparatur eine
+ * Baustelle, und nach hundert endete die Akte.
  */
 export function listBaustellenDerLiegenschaft(
   companyId: string, liegenschaftId: string, topId?: string | null, max = AKTE_GRENZE,
 ): Promise<WithId<Project>[]> {
   return abfragen<Project>('projects', companyId, {
-    wo: [
-      { art: 'gleich', feld: 'liegenschaftId', wert: liegenschaftId },
-      ...(topId ? [{ art: 'gleich' as const, feld: 'topId', wert: topId }] : []),
-    ],
+    wo: imHaus(liegenschaftId, topId),
     sortiere: { feld: 'createdAt', absteigend: true },
     grenze: max,
   });
 }
 
-/** Die Wartungen einer Liegenschaft (auf Wunsch nur eines Tops), nach Fälligkeit — mit Obergrenze. */
+/** Die Wartungen einer Liegenschaft (auf Wunsch nur eines Tops), nach Fälligkeit — `max` wie bei den Baustellen. */
 export function listWartungenDerLiegenschaft(
   companyId: string, liegenschaftId: string, topId?: string | null, max = AKTE_GRENZE,
 ): Promise<WithId<Wartung>[]> {
   return abfragen<Wartung>('wartungen', companyId, {
-    wo: [
-      { art: 'gleich', feld: 'liegenschaftId', wert: liegenschaftId },
-      ...(topId ? [{ art: 'gleich' as const, feld: 'topId', wert: topId }] : []),
-    ],
+    wo: imHaus(liegenschaftId, topId),
     sortiere: { feld: 'faelligAm' },
     grenze: max,
   });
 }
+
+/** Wie viele es wirklich sind — für die Zahl im Kartenkopf und „100 von 143“. */
+export const zaehleBaustellenDerLiegenschaft = (companyId: string, liegenschaftId: string, topId?: string | null) =>
+  zaehlen('projects', companyId, { wo: imHaus(liegenschaftId, topId) });
+export const zaehleWartungenDerLiegenschaft = (companyId: string, liegenschaftId: string, topId?: string | null) =>
+  zaehlen('wartungen', companyId, { wo: imHaus(liegenschaftId, topId) });

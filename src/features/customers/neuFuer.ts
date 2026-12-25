@@ -1,3 +1,4 @@
+import type { NavigateFunction } from 'react-router-dom';
 import type { Customer, Liegenschaft, Role } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { RowMenuItem } from '@/components/RowMenu';
@@ -83,16 +84,30 @@ export function ohneNeuFuer(p: URLSearchParams): URLSearchParams {
 }
 
 /**
+ * ZURÜCK IN DIE AKTE, AUS DER „NEU …“ KAM (D2-I3): wer dort abbricht oder das
+ * Fenster schließt, stand vorher in der Liste und musste den Kunden wieder
+ * suchen. Ein Schritt zurück im Verlauf — die Akte steht direkt davor, samt
+ * ihrem Reiter; nur nach einem Neuladen ohne Verlauf führt die Adresse hin.
+ * Nach dem Anlegen bleibt man, wo der Eintrag steht: angeboten, nicht weggeführt.
+ */
+export function zurueckZurAkte(navigate: NavigateFunction, v: NeuFuer): void {
+  if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+  else if (v.liegenschaft || v.kunde) navigate(v.liegenschaft ? `/liegenschaften/${v.liegenschaft}` : `/customers/${v.kunde}`, { replace: true });
+}
+
+export interface NeuFuerDaten {
+  kunde: WithId<Customer> | null;
+  liegenschaft: Liegenschaft | null;
+  ort: string;
+}
+
+/**
  * Kunde und Liegenschaft der Vorbelegung laden. Was es nicht (mehr) gibt,
  * ist `null` — das Formular öffnet trotzdem, nur ohne diese Angabe.
  * `ort`: wo gearbeitet wird — die Anschrift der Liegenschaft vor der des
  * Kunden (eine Hausverwaltung sitzt woanders als ihre Häuser).
  */
-export async function neuFuerLaden(companyId: string, v: NeuFuer): Promise<{
-  kunde: WithId<Customer> | null;
-  liegenschaft: Liegenschaft | null;
-  ort: string;
-}> {
+export async function neuFuerLaden(companyId: string, v: NeuFuer): Promise<NeuFuerDaten> {
   const [kunden, liegenschaft] = await Promise.all([
     v.kunde ? listCustomersByIds(companyId, [v.kunde]).catch(() => []) : Promise.resolve([]),
     v.liegenschaft ? getLiegenschaft(companyId, v.liegenschaft).catch(() => null) : Promise.resolve(null),

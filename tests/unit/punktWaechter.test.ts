@@ -28,13 +28,11 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 0, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
-  'src/features/liegenschaften/liegenschaftText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/materials/KatalogImport.tsx': { join: 0, ketten: 2, paket: 16 },
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/orders/LagerDialoge.tsx': { join: 1, ketten: 1, paket: 16 },
   'src/features/orders/ZaehllisteView.tsx': { join: 0, ketten: 1, paket: 16 },
   'src/features/orders/inventur.ts': { join: 1, ketten: 0, paket: 16 },
-  'src/features/projects/BaustellenUebersicht.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/quotes/AngebotView.tsx': { join: 2, ketten: 0, paket: 18 },
   'src/features/quotes/KatalogSuche.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/quotes/QuotesView.tsx': { join: 0, ketten: 2, paket: 18 },

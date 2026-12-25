@@ -8,7 +8,6 @@ import type { Liegenschaft } from '@/types';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
-import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
 import { Zustand } from '@/components/Badge';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
@@ -165,7 +164,7 @@ export default function LiegenschaftenView() {
                   to={`/liegenschaften/${l.id}`}
                   title={l.bezeichnung}
                   subtitle={l.anschrift || 'ohne Anschrift'}
-                  zustand={l.aktiv === false ? <Zustand stand="storniert">inaktiv</Zustand> : undefined}
+                  zustand={l.aktiv === false ? <Zustand stand="storniert">Inaktiv</Zustand> : undefined}
                   pfeil
                 />
               ))}
@@ -180,18 +179,8 @@ export default function LiegenschaftenView() {
         )}
       </Card>
 
-      <BottomSheet open={neu} onClose={() => setNeu(false)} label="Neue Liegenschaft" auchBreit titel="Neue Liegenschaft">
-        {neu && (
-          <LiegenschaftFormular
-            companyId={companyId}
-            onGespeichert={(id) => {
-              setNeu(false);
-              navigate(`/liegenschaften/${id}`);
-            }}
-            onAbbrechen={() => setNeu(false)}
-          />
-        )}
-      </BottomSheet>
+      {darfAnlegen && <LiegenschaftFormular companyId={companyId} offen={neu} onSchliessen={() => setNeu(false)}
+        onGespeichert={(id) => navigate(`/liegenschaften/${id}`)} />}
     </div>
   );
 }

@@ -15,7 +15,10 @@ import { useAuth } from '@/app/AuthContext';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
 import { baustelleUmnummern, listProjectsByIds, updateProject } from '@/lib/db/projects';
-import { BAUSTELLE_GRUPPEN, BAUSTELLE_NAMEN, aenderungAus, alsEntwurf, gleich, stammdatenFehler, type BaustellenEntwurf } from './baustellenEntwurf';
+import { BAUSTELLE_GRUPPEN, BAUSTELLE_NAMEN, adresseVomKunden, aenderungAus, alsEntwurf, gleich, stammdatenFehler, type BaustellenEntwurf } from './baustellenEntwurf';
+import BaustelleLoeschen from './BaustelleLoeschen';
+import TeamFelder, { OhneLeitungHinweis } from './TeamFelder';
+import { bewegungReduziert } from '@/lib/bewegung';
 import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
 import StandRueckfrage from '@/components/StandRueckfrage';
 import BaustellenPlaene from './BaustellenPlaene';
@@ -53,7 +56,6 @@ import { endeVorbei } from './baustellenLage';
 import Metric, { MetricRow } from '@/components/Metric';
 import { Masslinie, MasslinieZeile } from '@/components/Planlinie';
 import PageHeader from '@/components/PageHeader';
-import PersonPicker from '@/components/PersonPicker';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import KundenAuswahl from '@/components/KundenAuswahl';
 import { useKunde } from '@/features/customers/useKundenFuer';
@@ -64,7 +66,7 @@ import { AdresseLink, TelefonLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagLang } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import ZahlFeld from '@/components/ZahlFeld';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
@@ -95,6 +97,7 @@ import { useAmHandy } from '@/lib/breiten';
 
 /* Erst beim Öffnen der Akte geladen, nicht mit der Liste mitgeliefert. */
 const BaustellenUebersicht = lazy(() => import('./BaustellenUebersicht'));
+const AkteScheinFenster = lazy(() => import('@/features/worksheets/AkteScheinFenster'));
 
 /** Ein Teil der Akte lädt für sich — ein Fehler nimmt nicht die ganze Seite. */
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
@@ -135,6 +138,8 @@ export default function BaustellenakteView() {
   const [angeboteStand, setAngeboteStand] = useState<'laedt' | 'bereit' | 'fehler'>('laedt');
   // Die Rechnung, deren Fenster offen ist (E99) — wie in der Kundenakte.
   const [offeneRechnung, setOffeneRechnung] = useState<string | null>(null);
+  /** Der Schein, der im Fenster steht (D2-B9). */
+  const [offenerSchein, setOffenerSchein] = useState<string | null>(null);
   /** Der Auftragseingang, aus dem die Baustelle entstand (M02b) — nur mit der Unterfähigkeit. */
   const eingaengeSichtbar = user ? canAccess(user.role, '/eingaenge', company?.modules) : false;
   const [ausEingang, setAusEingang] = useState<{ id: string; nummer: string } | null>(null);
@@ -169,7 +174,12 @@ export default function BaustellenakteView() {
 
   const [entwurf, setEntwurf] = useState<BaustellenEntwurf | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /** Alles, oder nur Team und Leitung (D2-C3) — ein Entwurf, ein Speichern. Beim Hinausfahren bleibt der Ausschnitt stehen. */
   const [bearbeitet, setBearbeitet] = useState(false);
+  const [nurTeam, setNurTeam] = useState(false);
+  const bearbeiten = (team: boolean) => { setNurTeam(team); setBearbeitet(true); };
+  /** Löschen aus der Akte (D2-B7). */
+  const [loeschen, setLoeschen] = useState(false);
   /** Der Stundennachweis für den Kunden (F12) — offen oder nicht. */
   const [nachweisOffen, setNachweisOffen] = useState(false);
   const [terminStand, setTerminStand] = useState<AktenTerminStand>({ termine: null, fehler: false });
@@ -377,37 +387,6 @@ export default function BaustellenakteView() {
   // Wer mit ungespeicherten Änderungen weggeht, wird gefragt (Testbericht 30.09.2026, M1).
   const warnung = useUngespeichertWarnung(geaendert);
 
-  /**
-   * Zur Wahl stehende Monteure. Wer bereits zugeordnet IST, bleibt sichtbar —
-   * auch wenn er inzwischen eine andere Rolle hat oder deaktiviert wurde.
-   * Sonst hinge er unsichtbar an der Baustelle und liesse sich nicht mehr
-   * abwählen. (Dieselbe Regel wie in der Baustellenliste.)
-   */
-  const staff = useMemo(
-    () =>
-      users
-        .filter(
-          (u) =>
-            (u.role === 'Mitarbeiter' && u.active !== false) ||
-            (entwurf?.assignedEmployees ?? []).includes(u.uid),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-    [users, entwurf?.assignedEmployees],
-  );
-
-  /** Die Geschäftsführung steht mit zur Wahl: in kleinen Betrieben fährt sie selbst hinaus. */
-  const leads = useMemo(
-    () =>
-      users
-        .filter(
-          (u) =>
-            ((u.role === 'Projektleiter' || u.role === 'Geschäftsführung') && u.active !== false) ||
-            (entwurf?.projectManagers ?? []).includes(u.uid),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-    [users, entwurf?.projectManagers],
-  );
-
   const namen = useMemo(() => new Map(users.map((u) => [u.uid, u.name])), [users]);
 
   async function stammdatenSpeichern(nummerBestaetigt = false): Promise<void> {
@@ -613,7 +592,7 @@ export default function BaustellenakteView() {
     Lücken, und sahen anders aus als die Rechnungen darunter. Jetzt dieselbe
     Zeile wie in der Kundenakte (Datum, Nummer, Stand, Betrag netto, Pfeil);
     „Nachtrag anlegen“ ist der nächste Schritt im Kopf der Karte wie
-    „Handwerksschein schreiben“ bei den Scheinen (A3, F6: ein Nachtrag bleibt
+    „Schein schreiben“ bei den Scheinen (A3, F6: ein Nachtrag bleibt
     beim Auftrag). Lädt das Angebot nicht, sagt es die Karte — der Knopf
     bleibt, wie vorher der Verweis.
   */
@@ -651,7 +630,8 @@ export default function BaustellenakteView() {
       </AktenAngabe>}
     </AktenAngaben>
   </Card>;
-  const team = <Card title="Team und Leitung" id="b-team">
+  const team = <Card title="Team und Leitung" id="b-team"
+    action={darfAendern && entwurf ? <button type="button" className="link-weiter akten-verweis" onClick={() => bearbeiten(true)}>Ändern</button> : undefined}>
     <AktenAngaben>
       <AktenAngabe wort="Team" breit>{namenDa ? (b.assignedEmployees ?? []).map((u) => namen.get(u) ?? u).join(', ') || 'kein Team'
         : <Wert bereit={false} muster="Monteur Muster, Monteur Muster">{null}</Wert>}</AktenAngabe>
@@ -659,7 +639,7 @@ export default function BaustellenakteView() {
         ? b.projectManagers.map((u) => namen.get(u) ?? u).join(', ') : <span className="text-warning">keine Projektleitung</span>)
         : <Wert bereit={false} muster="Paul Projektleiter">{null}</Wert>}</AktenAngabe>
     </AktenAngaben>
-    {namenDa && !b.projectManagers?.length && <Hinweiszeile stufe="warn"><p>Ohne zugeteilte Projektleitung erreicht eine Eilzustellung für diese Baustelle niemanden. Die Verwaltung wird weiterhin verständigt.</p></Hinweiszeile>}
+    {namenDa && !b.projectManagers?.length && <OhneLeitungHinweis />}
   </Card>;
   const plaene = user ? (
     <Card title="Pläne und Dokumente" id="b-plaene">
@@ -686,7 +666,7 @@ export default function BaustellenakteView() {
           variant="secondary"
           groesse="klein"
         >
-          Handwerksschein schreiben
+          Schein schreiben
         </KnopfLink>
       }
     >
@@ -695,6 +675,9 @@ export default function BaustellenakteView() {
         projectNumber={b.projectNumber}
         verrechnungSehen={canInvoice(user.role)}
         onStand={setScheinStand}
+        runde={versuch}
+        offen={offenerSchein}
+        onOeffnen={setOffenerSchein}
       />
     </Card>
   ) : null;
@@ -761,7 +744,9 @@ export default function BaustellenakteView() {
       <Metric label="Beginn" value={fmtDatum(b.startDate) || '—'} hint={wochentag(b.startDate)} />
       <Metric
         label="Ende geplant"
-        value={fmtDatum(b.endDate) || '—'}
+        // Leer: der Schritt statt des Strichs (D2-T10); die Zelle bleibt, sonst spränge der Kopf.
+        value={fmtDatum(b.endDate) || (darfAendern ? 'festlegen' : '—')}
+        onOeffnen={!b.endDate && darfAendern ? () => bearbeiten(false) : undefined}
         tone={endeVorbei(b, todayStr()) ? 'warning' : 'default'}
         hint={endeVorbei(b, todayStr()) ? 'überschritten' : b.endDate === todayStr() ? 'heute' : wochentag(b.endDate)}
       />
@@ -771,7 +756,7 @@ export default function BaustellenakteView() {
   return (
     <div className="akten-seite">
       {warnung}
-      <AktenKopf zurueck="/admin-projects" zurueckText="Zur Baustellenliste"
+      <AktenKopf zurueck="/admin-projects" zurueckText="Zur Baustellenliste" hilfeZu="Baustellenakte"
         /*
           DER AKTENKOPF ALS PLANKOPF (E30): die Nummer als Stempel neben dem
           Titel, darunter die Anschrift; Abrechnung, Beginn, Ende und Stand im
@@ -794,6 +779,8 @@ export default function BaustellenakteView() {
             ? [{ label: 'Abschließen', onSelect: () => setAbschliessen(true) }] : []),
           ...(user && canEditTime(user.role) && !einblick
             ? [{ label: 'Stundennachweis', onSelect: () => setNachweisOffen(true) }] : []),
+          // Mit derselben Prüfung wie in der Liste: hängt etwas daran, führt sie zum Abschließen.
+          ...(darfAendern ? [{ label: 'Löschen', danger: true, onSelect: () => setLoeschen(true) }] : []),
         ]}
         kontakt={<><TelefonLink nummer={b.contactPhone} name={b.contactName} /><a className="link-weiter akten-verweis" href="#baustelle-kontext">Adresse und Kontakt</a></>}
         /*
@@ -806,9 +793,9 @@ export default function BaustellenakteView() {
           : hauptaktion === 'rechnung' ? <KnopfLink to={`/invoices?neu=${encodeURIComponent(b.projectNumber)}`}>Rechnung stellen</KnopfLink>
           : hauptaktion === 'schein' ? <KnopfLink to={`/worksheet?projekt=${encodeURIComponent(b.projectNumber)}`}>Schein schreiben</KnopfLink>
           : hauptaktion === 'abschliessen' ? <Button onClick={() => setAbschliessen(true)}>Abschließen</Button>
-          : darfAendern ? <Button onClick={() => setBearbeitet(true)}>Bearbeiten</Button>
+          : darfAendern ? <Button onClick={() => bearbeiten(false)}>Bearbeiten</Button>
           : null}
-        zweit={hauptaktion && darfAendern ? { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) } : null}
+        zweit={hauptaktion && darfAendern ? { label: 'Bearbeiten', onSelect: () => bearbeiten(false) } : null}
       />
 
       {nebenFehler && <TeilFehler was={nebenFehler} />}
@@ -830,9 +817,9 @@ export default function BaustellenakteView() {
             {materialSichtbar && !(amHandy && (materialLage === null || (materialLage !== 'fehler' && materialLeer(materialLage)))) && <MaterialVorschau stand={materialLage} projectNumber={b.projectNumber} />}
             {rechnungenSichtbar && !(amHandy && (rechnungLage === null || (rechnungLage !== 'fehler' && rechnungLage.every((r) => r.paymentStatus === 'Storniert')))) && <RechnungenVorschau rechnungen={rechnungLage} projectNumber={b.projectNumber} onOeffnen={setOffeneRechnung} />}
             {!amHandy && scheineSichtbar && <Card title="Jüngste Handwerksscheine" action={<AktenVerweis bereich="dokumente">Alle Scheine</AktenVerweis>}>
-              {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
+              {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" mehrzahl /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
                 : scheinStand.scheine.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es noch keinen Handwerksschein.</EmptyState>
-                : <List><ScheinZeilen scheine={scheinStand.scheine.slice(0, 3)} verrechnet={user && canInvoice(user.role) ? scheinStand.verrechnet : new Set()} /></List>}
+                : <List><ScheinZeilen scheine={scheinStand.scheine.slice(0, 3)} verrechnet={user && canInvoice(user.role) ? scheinStand.verrechnet : new Set()} offen={offenerSchein} onOeffnen={setOffenerSchein} /></List>}
             </Card>}
           </div> },
         ...(scheineKarte ? [{ id: 'dokumente', titel: 'Scheine', sprungziele: ['b-scheine'], inhalt: scheineKarte }] : []),
@@ -841,9 +828,9 @@ export default function BaustellenakteView() {
             : <Card title="Termine"><p className="text-meta text-ink-muted">Die Einsatzplanung ist für diesen Betrieb nicht aktiviert.</p></Card> },
         { id: 'plaene', titel: 'Pläne', sprungziele: ['b-plaene'], inhalt: plaene },
       ]} />
-      {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Baustelle bearbeiten"
+      {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel={nurTeam ? 'Team und Leitung ändern' : 'Baustelle bearbeiten'}
         geaendert={geaendert} speichert={speichert} onSchliessen={() => setBearbeitet(false)} onVerwerfen={verwerfen}>
-        <StammdatenFormular liegenschaftenAn={liegenschaftenAn} entwurf={entwurf} setEntwurf={setEntwurf} staff={staff} leads={leads} namenDa={namenDa}
+        <StammdatenFormular nurTeam={nurTeam} liegenschaftenAn={liegenschaftenAn} entwurf={entwurf} setEntwurf={setEntwurf} users={users} namenDa={namenDa}
           geaendert={geaendert} speichert={speichert} fehler={speicherFehler} onSpeichern={() => void stammdatenSpeichern()}
           rueckfrage={<StandRueckfrage frage={standFrage} namen={BAUSTELLE_NAMEN} onEntscheiden={(ja) => {
             if (ja && standFrage) setEntwurf(uebernommen(entwurf, standFrage));
@@ -870,11 +857,17 @@ export default function BaustellenakteView() {
           onClose={() => setOffeneRechnung(null)}
         />
       )}
+      {scheineSichtbar && <Suspense fallback={null}>
+        <AkteScheinFenster schein={scheinStand.scheine?.find((s) => s.id === offenerSchein) ?? null}
+          onClose={() => setOffenerSchein(null)} onNeuLaden={() => setVersuch((v) => v + 1)} />
+      </Suspense>}
       <BaustelleAbschliessen
         projekt={abschliessen ? b : null}
         onClose={() => setAbschliessen(false)}
         onAbgeschlossen={() => setVersuch((v) => v + 1)}
       />
+      <BaustelleLoeschen projekt={loeschen ? b : null} onClose={() => setLoeschen(false)}
+        onAbschliessen={() => setAbschliessen(true)} onGeloescht={() => navigate('/admin-projects', { replace: true })} />
 
       <ConfirmDialog
         open={!!nummerFragen}
@@ -899,8 +892,7 @@ export default function BaustellenakteView() {
 
 /** Der Wochentag zu einem Tag ('YYYY-MM-DD'), für den Zusatz im Schriftfeld. */
 function wochentag(iso?: string | null): string | undefined {
-  if (!iso) return undefined;
-  return new Intl.DateTimeFormat('de-AT', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+  return iso ? tagLang(iso).split(', ')[0] : undefined;
 }
 
 /** Tage von a bis b, beide als 'YYYY-MM-DD'. */
@@ -950,7 +942,26 @@ function Leistungszeitraum({ beginn, ende, heute, laeuft }: { beginn?: string | 
  * aus den Überschriften; zusätzliche Aufklappzustände würden Felder verstecken.
  */
 function Gruppe({ name, children }: { name: string; children: React.ReactNode }) {
-  return <section className="akten-editor-gruppe"><h3>{name}</h3>{children}</section>;
+  return <section className="akten-editor-gruppe" id={gruppenId(name)}><h3>{name}</h3>{children}</section>;
+}
+const gruppenId = (name: string) => `b-gruppe-${name.toLowerCase().replace(/ /g, '-')}`;
+
+/**
+ * DIE ABSCHNITTE DES LANGEN FORMULARS (D2-I13) — zwanzig Felder am Stück; am
+ * Handy lag „Mannschaft“ vier Bildschirme tief. Gerollt wird im Fenster, ohne
+ * die Adresse zu ändern: ein Anker schlösse die Akte dahinter an einen Reiter.
+ */
+function EditorSprung({ ziele }: { ziele: string[] }) {
+  return (
+    <nav className="editor-sprung" aria-label="Abschnitte">
+      {ziele.map((z) => (
+        <button key={z} type="button" className="sprung-link"
+          onClick={() => document.getElementById(gruppenId(z))?.scrollIntoView({ block: 'start', behavior: bewegungReduziert() ? 'auto' : 'smooth' })}>
+          {z}
+        </button>
+      ))}
+    </nav>
+  );
 }
 
 interface FormularProps {
@@ -958,8 +969,9 @@ interface FormularProps {
   liegenschaftenAn: boolean;
   entwurf: BaustellenEntwurf;
   setEntwurf: (e: BaustellenEntwurf) => void;
-  staff: AppUser[];
-  leads: AppUser[];
+  users: AppUser[];
+  /** Nur der Abschnitt „Mannschaft“ — aus der Karte „Team und Leitung“. */
+  nurTeam: boolean;
   namenDa: boolean;
   geaendert: boolean;
   speichert: boolean;
@@ -983,7 +995,7 @@ interface FormularProps {
  * im Feld steht.
  */
 function StammdatenFormular({
-  liegenschaftenAn, entwurf, setEntwurf, staff, leads, namenDa,
+  nurTeam, liegenschaftenAn, entwurf, setEntwurf, users, namenDa,
   geaendert, speichert, fehler, onSpeichern, onVerwerfen, rueckfrage, gesperrt, angebote, angeboteSichtbar,
 }: FormularProps) {
   const setze = <F extends keyof BaustellenEntwurf>(feld: F, wert: BaustellenEntwurf[F]) =>
@@ -995,9 +1007,17 @@ function StammdatenFormular({
   // A11: „Abgeschlossen“ steht nur zur Wahl, wenn sie es ist — zum Wiederöffnen.
   const istAbgeschlossen = entwurf.status === 'Abgeschlossen';
 
+  const mannschaft = (
+    <Gruppe name="Mannschaft">
+      <TeamFelder idPrefix="akte" users={users} namenDa={namenDa} team={entwurf.assignedEmployees} leitung={entwurf.projectManagers}
+        onTeam={(w) => setze('assignedEmployees', w)} onLeitung={(w) => setze('projectManagers', w)} />
+    </Gruppe>
+  );
+
   return (
     <>
-      <div className="min-w-0">
+      {nurTeam ? mannschaft : <div className="min-w-0">
+        <EditorSprung ziele={['Kunde und Ort', 'Auftrag', 'Zeitraum', 'Mannschaft']} />
         {/* Anrufen und hinfahren, ohne erst aufzuklappen. */}
         <div className="akte-griffe">
           <AdresseLink adresse={entwurf.address} variante="knopf" />
@@ -1026,7 +1046,7 @@ function StammdatenFormular({
                   customerName: gewaehlt?.name ?? entwurf.customerName,
                   // G5: die Anschrift des Kunden als Vorschlag — nur in ein leeres
                   // Feld oder statt des unveränderten Vorschlags des vorigen Kunden.
-                  address: !entwurf.address || entwurf.address === vorher ? (gewaehlt?.address ?? '') : entwurf.address,
+                  address: !entwurf.address || entwurf.address === vorher ? adresseVomKunden(gewaehlt) : entwurf.address,
                 });
               }}
             />
@@ -1055,7 +1075,7 @@ function StammdatenFormular({
           {/* Der Monteur braucht vor Ort vor allem eine Telefonnummer. */}
           <FormGrid>
             <InputField
-              id="b-ansprech" label="Ansprechpartner vor Ort" value={entwurf.contactName}
+              id="b-ansprech" label="Ansprechpartner vor Ort" tastatur="person" value={entwurf.contactName}
               onChange={(e) => setze('contactName', e.target.value)}
             />
             <InputField
@@ -1156,43 +1176,8 @@ function StammdatenFormular({
           <BetriebsurlaubHinweis companyId={companyId} von={entwurf.startDate} bis={entwurf.endDate} />
         </div>
 
-        <Gruppe name="Mannschaft">
-          {!namenDa ? (
-            <SkeletonList rows={4} />
-          ) : (
-            <>
-              <PersonPicker
-                legend="Zugeordnete Mitarbeiter"
-                idPrefix="akte-emp"
-                people={staff.map((u) => ({ uid: u.uid, name: u.name }))}
-                selected={entwurf.assignedEmployees}
-                onChange={(w) => setze('assignedEmployees', w)}
-                emptyHint="Keine aktiven Monteure vorhanden."
-              />
-              <PersonPicker
-                legend="Verantwortliche Projektleitung"
-                idPrefix="akte-lead"
-                people={leads.map((u) => ({ uid: u.uid, name: u.name, hint: u.role }))}
-                selected={entwurf.projectManagers}
-                onChange={(w) => setze('projectManagers', w)}
-                emptyHint="Keine Projektleitung angelegt."
-              />
-            </>
-          )}
-        </Gruppe>
-        {/* Ohne Zuständige läuft eine Eilbestellung ins Leere — das gehört
-            gesagt, nicht erst, wenn ein Monteur wartet. */}
-        {entwurf.projectManagers.length === 0 && (
-          <div className="akte-hinweis">
-            <Hinweiszeile stufe="warn">
-              <p>
-                Ohne zugeteilte Projektleitung erreicht eine Eilzustellung für diese Baustelle
-                niemanden. Die Verwaltung wird weiterhin verständigt.
-              </p>
-            </Hinweiszeile>
-          </div>
-        )}
-      </div>
+        {mannschaft}
+      </div>}
 
       {fehler && <p role="alert" className="mt-4 text-meta text-danger">{fehler}</p>}
 
@@ -1246,7 +1231,7 @@ function PauschalHinweis({
           ? `Den Pauschalpreis legen die angenommenen Angebote ${angebot.quoteNumber} fest (${euro(angebot.totalNetto)} netto zusammen). Die Rechnung übernimmt deren Positionen.`
           : `Den Pauschalpreis legt das angenommene Angebot ${angebot.quoteNumber} fest (${euro(angebot.totalNetto)} netto). Die Rechnung übernimmt dessen Positionen.`
         : sichtbar
-          ? 'Pauschal ohne angenommenes Angebot: der vereinbarte Preis steht noch nirgends. Die Rechnung setzt eine Zeile „Pauschale gemäß Vereinbarung“ mit 0,00 € an — dort den Betrag eintragen. Oder ein Angebot zu dieser Baustelle anlegen und annehmen, dann übernimmt die Rechnung dessen Positionen.'
+          ? 'Pauschal ohne angenommenes Angebot: der vereinbarte Preis steht noch nirgends. Die Rechnung setzt eine Zeile „Pauschale gemäß Vereinbarung“ mit € 0,00 an — dort den Betrag eintragen. Oder ein Angebot zu dieser Baustelle anlegen und annehmen, dann übernimmt die Rechnung dessen Positionen.'
           : 'Den Pauschalpreis legt das angenommene Angebot fest; ohne Angebot trägt ihn das Büro in der Rechnung ein.';
   return (
     <Hinweiszeile stufe={sichtbar && !angebot ? 'warn' : undefined}>

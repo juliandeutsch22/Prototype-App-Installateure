@@ -24,7 +24,7 @@ import { useAmHandy } from '@/lib/breiten';
  * - `weitere` sind die seltenen Handgriffe im ⋯ (F12: Stundennachweis, A11:
  *   Abschließen, V3: Neu für diesen Kunden).
  */
-export default function AktenKopf({ title, zurueck, zurueckText, meta, action, zweit, weitere = [], ueber, kontakt, stempel, stand, standWort }: {
+export default function AktenKopf({ title, zurueck, zurueckText, meta, action, zweit, weitere = [], ueber, kontakt, stempel, stand, standWort, hilfeZu }: {
   title: string; zurueck: string; zurueckText: string;
   meta?: ReactNode;
   /** Die eine Hauptaktion der Akte — ein Knopf, keine Gruppe. */
@@ -42,6 +42,8 @@ export default function AktenKopf({ title, zurueck, zurueckText, meta, action, z
   stand?: ReactNode;
   /** Der Stand als Wort („Aktiv“) neben dem Stempel, am Handy (E86). */
   standWort?: ReactNode;
+  /** „Hilfe: Kundenakte“ statt des Namens, der oben schon steht. */
+  hilfeZu: string;
 }) {
   const amHandy = useAmHandy();
   const imMenue = [...(zweit && amHandy ? [zweit] : []), ...weitere];
@@ -51,7 +53,7 @@ export default function AktenKopf({ title, zurueck, zurueckText, meta, action, z
     der man kam. Die Art der Akte sagt der Rückweg mit („Zur Kundenliste“).
   */
   return <header className="akten-kopf">
-    <PageHeader zurueck={{ to: zurueck, text: zurueckText }} title={title} auskunft={meta}
+    <PageHeader zurueck={{ to: zurueck, text: zurueckText }} title={title} hilfeZu={hilfeZu} auskunft={meta}
       action={action || undefined}
       nebenAktion={zweit && !amHandy ? <Button variant="secondary" onClick={zweit.onSelect}>{zweit.label}</Button> : undefined}
       stempel={stempel} stempelZusatz={standWort} stand={stand} skizze={false}

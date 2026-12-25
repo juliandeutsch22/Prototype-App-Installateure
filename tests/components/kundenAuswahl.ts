@@ -21,6 +21,8 @@ export function kundenAttrappe<K extends KundeArt>(kunden: () => K[]) {
       return kunden().filter((k) => [k.name, k.address].some((x) => x?.toLowerCase().includes(q)));
     }),
     listCustomersByIds: vi.fn(async (_c: string, ids: string[]) => kunden().filter((k) => k.id && ids.includes(k.id))),
+    // Frühere Baustellen als Adressvorschlag einer Firma (D2-C5) — ohne Angabe keine.
+    listProjectsForCustomer: vi.fn(async (_c: string, _id: string): Promise<{ address?: string }[]> => []),
     kundenNachNamen: vi.fn(async (_c: string, namen: readonly string[]) => {
       const gesucht = new Set(namen.map((n) => n.trim().toLowerCase()));
       return kunden().filter((k) => gesucht.has(k.name.trim().toLowerCase()));

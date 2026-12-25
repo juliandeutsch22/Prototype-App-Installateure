@@ -25,6 +25,7 @@ export default function AdresseFeld({
   value,
   onChange,
   vorschlag,
+  bisherige = [],
 }: {
   id: string;
   label: string;
@@ -32,6 +33,8 @@ export default function AdresseFeld({
   onChange: (text: string) => void;
   /** Die Anschrift des gewählten Kunden, falls es eine gibt. */
   vorschlag?: string | null;
+  /** Weitere Adressen zum Antippen, solange das Feld leer ist — die früheren Baustellen des Kunden (D2-C5). */
+  bisherige?: string[];
 }) {
   const ausVorschlag = !!vorschlag?.trim() && value === vorschlag;
   const v = vorschlag?.trim() ?? '';
@@ -63,6 +66,20 @@ export default function AdresseFeld({
           Vom Kunden übernommen. Stimmt die Baustelle nicht damit überein, einfach
           überschreiben.
         </p>
+      )}
+      {/* Leer: anbieten statt eintragen (D2-C5 — Hausverwaltung, Firma). */}
+      {!value.trim() && (v || bisherige.length > 0) && (
+        <div role="group" aria-label="Adressen dieses Kunden" className="mt-1 text-meta">
+          {bisherige.length > 0 && <p className="text-ink-muted">Frühere Baustellen dieses Kunden:</p>}
+          {bisherige.map((a) => (
+            <button key={a} type="button" className="link-hinweis-weiter block min-h-touch text-left" onClick={() => onChange(a)}>{a}</button>
+          ))}
+          {v && (
+            <button type="button" className="link-hinweis-weiter block min-h-touch text-left" onClick={() => onChange(vorschlag ?? '')}>
+              Anschrift des Kunden übernehmen: {v}
+            </button>
+          )}
+        </div>
       )}
       {vermischt && (
         <div role="status" className="mt-1 text-meta text-warning">

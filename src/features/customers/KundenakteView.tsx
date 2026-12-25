@@ -379,7 +379,7 @@ export default function KundenakteView() {
       {baustellen.zustand === 'laedt' ? (
         <SkeletonList rows={2} />
       ) : baustellen.zustand === 'fehler' ? (
-        <TeilFehler was="die Baustellen" onRetry={() => setVersuch((v) => v + 1)} />
+        <TeilFehler was="die Baustellen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : baustellen.daten.length === 0 ? (
         <EmptyState>Noch keine Baustelle zugeordnet.</EmptyState>
       ) : (
@@ -460,7 +460,7 @@ export default function KundenakteView() {
       {wartungen.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : wartungen.zustand === 'fehler' ? (
-        <TeilFehler was="die Wartungen" onRetry={() => setVersuch((v) => v + 1)} />
+        <TeilFehler was="die Wartungen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : wartungen.daten.length === 0 ? (
         <EmptyState>Keine Wartungsvereinbarung.</EmptyState>
       ) : (
@@ -503,7 +503,7 @@ export default function KundenakteView() {
       {rechnungen.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : rechnungen.zustand === 'fehler' ? (
-        <TeilFehler was="die Rechnungen" onRetry={() => setVersuch((v) => v + 1)} />
+        <TeilFehler was="die Rechnungen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : rechnungen.daten.length === 0 ? (
         <EmptyState>Noch keine Rechnung.</EmptyState>
       ) : (
@@ -543,7 +543,7 @@ export default function KundenakteView() {
       {eingaenge.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : eingaenge.zustand === 'fehler' ? (
-        <TeilFehler was="die Eingänge" onRetry={() => setVersuch((v) => v + 1)} />
+        <TeilFehler was="die Eingänge" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : eingaenge.daten.length === 0 ? (
         <EmptyState>Noch kein Eingang.</EmptyState>
       ) : (
@@ -582,7 +582,7 @@ export default function KundenakteView() {
       {angebote.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : angebote.zustand === 'fehler' ? (
-        <TeilFehler was="die Angebote" onRetry={() => setVersuch((v) => v + 1)} />
+        <TeilFehler was="die Angebote" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
       ) : angebote.daten.length === 0 ? (
         <EmptyState>Noch kein Angebot.</EmptyState>
       ) : (
@@ -645,7 +645,7 @@ export default function KundenakteView() {
 
   return (
     <div className="akten-seite akte-kunde">
-      <AktenKopf title={k.name} zurueck="/customers" zurueckText="Zur Kundenliste"
+      <AktenKopf title={k.name} zurueck="/customers" zurueckText="Zur Kundenliste" hilfeZu="Kundenakte"
         /* Die Kundennummer als Stempel neben dem Namen (Planlinie B10); der Zustand bleibt in der Zeile darunter. */
         stempel={k.kundennummer ? `Nr. ${k.kundennummer}` : undefined}
         meta={<span className="akten-identitaet">
@@ -709,7 +709,7 @@ export default function KundenakteView() {
         {/* Zahl und Weg in einer Zeile (D2-T9): Titel, Satz und Verweis sagten dreimal „Wartungen“. */}
         {wartungAn && <Card title="Wartungen" className="akten-kontext-zeile" anzahl={wartungen.zustand === 'bereit' ? wartungen.daten.length : null}
           action={<AktenVerweis bereich="wartung">Öffnen<span className="sr-only">: Wartungen</span></AktenVerweis>}>
-          {wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={() => setVersuch((v) => v + 1)} /> : null}
+          {wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} /> : null}
         </Card>}
       </>} bereiche={[
         { id: 'uebersicht', titel: 'Übersicht', inhalt: <div className="akten-spalte">
@@ -718,7 +718,7 @@ export default function KundenakteView() {
             onRechnung={setOffeneRechnung} offen={offeneRechnung} onErneut={() => setVersuch((v) => v + 1)} />
           <Card title="Aktive Baustellen" action={<AktenVerweis bereich="baustellen">Alle Baustellen</AktenVerweis>}>
             {baustellen.zustand === 'laedt' ? <SkeletonList rows={2} /> : baustellen.zustand === 'fehler'
-              ? <TeilFehler was="die Baustellen" onRetry={() => setVersuch((v) => v + 1)} />
+              ? <TeilFehler was="die Baustellen" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
               : baustellen.daten.filter((p) => p.status !== 'Abgeschlossen').length === 0 ? <EmptyState>Keine aktive Baustelle.</EmptyState>
               : <BaustellenZeilen daten={baustellen.daten.filter((p) => p.status !== 'Abgeschlossen').slice(0, 3)} sichtbar={baustellenSichtbar} />}
           </Card>
@@ -786,8 +786,8 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: 
   const laedt = rechnungen?.zustand === 'laedt' || angebote?.zustand === 'laedt';
   const fehler = rechnungen?.zustand === 'fehler' || angebote?.zustand === 'fehler';
   return <>{laedt && <SkeletonList rows={1} />}
-    {rechnungen?.zustand === 'fehler' && <TeilFehler was="die Rechnungen" />}
-    {angebote?.zustand === 'fehler' && <TeilFehler was="die Angebote" />}
+    {rechnungen?.zustand === 'fehler' && <TeilFehler was="die Rechnungen" mehrzahl />}
+    {angebote?.zustand === 'fehler' && <TeilFehler was="die Angebote" mehrzahl />}
     {!laedt && !fehler && zeilen.length === 0 && <EmptyState>{offen.size > 0 ? 'Keine erledigten Belege.' : 'Noch keine Belege.'}</EmptyState>}
     {/* Dieselbe Zeile wie in der Baustellenakte (E99), mit dem Pfeil am Ende. */}
     <ul className="akten-belege">{zeilen.map((z) => <AktenBelegZeile key={z.key} art={z.art} datum={z.datum} nummer={z.nummer}

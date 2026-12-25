@@ -4355,7 +4355,7 @@
   "text": "Wartungen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
   "art": "eintrag",
   "text": "Entfernen …"
  },
@@ -4365,7 +4365,7 @@
   "text": "Liegenschaft löschen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/TopFormular.tsx",
   "art": "eintrag",
   "text": "Top löschen …"
  },
@@ -4404,12 +4404,12 @@
   "text": "Bearbeiten"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/TopFormular.tsx",
   "art": "knopf",
   "text": "Beteiligten an diesem Top eintragen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
   "art": "knopf",
   "text": "Zum Kunden machen"
  },
@@ -8039,7 +8039,7 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Abrechnung",
   "ziel": "SelectField"
@@ -8051,37 +8051,37 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Ansprechpartner vor Ort",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Baustellenadresse",
   "ziel": "AdresseFeld"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Beginn",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Beschreibung / Auftragsumfang",
   "ziel": "TextareaField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Bezeichnung (freiwillig)",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Ende (geplant)",
   "ziel": "InputField"
@@ -8105,7 +8105,7 @@
   "ziel": "Schalter"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Projektnummer",
   "ziel": "InputField"
@@ -8117,19 +8117,19 @@
   "ziel": "MetricRow"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Status",
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Stundenbudget (kalkuliert)",
   "ziel": "ZahlFeld"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Telefon vor Ort",
   "ziel": "InputField"
@@ -8156,13 +8156,13 @@
   "text": "Schein nachtragen"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleLoeschen.tsx",
   "art": "hinweis",
   "text": "Baustelle löschen?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },
@@ -8192,7 +8192,7 @@
   "text": "Baustellen"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "verweis",
   "text": "Kundenverwaltung",
   "ziel": "/customers"
@@ -12663,7 +12663,7 @@
   "text": "Abbrechen"
  },
  {
-  "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+  "datei": "src/features/worksheets/ScheinEinzelheiten.tsx",
   "art": "knopf",
   "text": "Neu laden"
  },

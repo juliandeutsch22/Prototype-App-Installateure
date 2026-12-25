@@ -1962,5 +1962,95 @@
     "ziel": "/eingaenge/{…}",
     "seit": "2026-11-29",
     "grund": "D2-P9 (Paket 18): der Verweis ist da; die Nummer steht als Stempel in der Belegzeile statt vor dem Anliegen."
+  },
+  {
+    "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Beteiligten eintragen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Beteiligten eintragen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Liegenschaft anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Liegenschaft anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/TopFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Top anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Top anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftenView.tsx",
+    "art": "beschriftung",
+    "text": "Neue Liegenschaft",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Beteiligten ändern|Beteiligten eintragen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Liegenschaft bearbeiten",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Top ändern|Top anlegen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "beschriftung",
+    "text": "Neue Baustelle",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in BaustelleNeu.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "knopf",
+    "text": "Anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Baustelle anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "eintrag",
+    "text": "Schein nachtragen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Schein schreiben“, an derselben Stelle (D2-B6)"
+  },
+  {
+    "datei": "src/features/projects/BaustellenakteView.tsx",
+    "art": "verweis",
+    "text": "Handwerksschein schreiben",
+    "ziel": "/worksheet?projekt={…}",
+    "seit": "2026-11-29",
+    "grund": "heißt „Schein schreiben“, an derselben Stelle (D2-B6)"
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+    "art": "knopf",
+    "text": "PDF",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
   }
 ]

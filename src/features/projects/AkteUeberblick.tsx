@@ -7,7 +7,7 @@ import Icon from '@/components/Icon';
 import { Stempel } from '@/components/Planlinie';
 import { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBereiche';
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
-import { datumAT } from '@/lib/datum';
+import { datumAT, tagKurz } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import { offeneSumme, offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { tageWortDativ, todayStr } from '@/lib/time';
@@ -37,18 +37,15 @@ export interface EinsatzLage {
   vorher: WithId<Assignment>[];
 }
 
-const tagText = (iso: string) =>
-  `${new Intl.DateTimeFormat('de-AT', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`))} ${datumAT(iso)}`;
-
 function TagZeile({ tag }: { tag: { datum: string; leute: string[] } }) {
-  return <><span className="tabular-nums">{tagText(tag.datum)}</span>{tag.leute.length > 0 ? ` · ${tag.leute.join(', ')}` : ''}</>;
+  return <><span className="tabular-nums">{tagKurz(tag.datum)}</span>{tag.leute.length > 0 && <><span className="angaben-abstand"> </span>{tag.leute.join(', ')}</>}</>;
 }
 
 /** In der Übersicht: der nächste und der letzte Einsatztag. */
 export function EinsaetzeVorschau({ lage, namen }: { lage: Laden<EinsatzLage>; namen: (uid: string) => string | undefined }) {
   return (
     <Card title="Einsätze" action={<AktenVerweis bereich="planung">Alle Einsätze</AktenVerweis>}>
-      {lage === 'fehler' ? <TeilFehler was="die Einsätze" />
+      {lage === 'fehler' ? <TeilFehler was="die Einsätze" mehrzahl />
         : lage === null ? <SkeletonList rows={1} />
         : lage.kommend.length + lage.vorher.length === 0 ? <EmptyState>Noch kein Einsatz geplant.</EmptyState>
         : (() => {
@@ -71,7 +68,7 @@ export function EinsaetzeVorschau({ lage, namen }: { lage: Laden<EinsatzLage>; n
  * da, und die Planung zeigt den Rest.
  */
 export function EinsaetzeListe({ lage, namen, grenze }: { lage: Laden<EinsatzLage>; namen: (uid: string) => string | undefined; grenze: number }) {
-  if (lage === 'fehler') return <Card title="Einsätze"><TeilFehler was="die Einsätze" /></Card>;
+  if (lage === 'fehler') return <Card title="Einsätze"><TeilFehler was="die Einsätze" mehrzahl /></Card>;
   if (lage === null) return <Card title="Einsätze"><SkeletonList rows={2} /></Card>;
   const kommend = nachTag(lage.kommend, namen);
   const vorher = nachTag(lage.vorher, namen);
@@ -198,7 +195,7 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
       id="b-rechnungen"
       action={<Link to={`/invoices?suche=${encodeURIComponent(projectNumber)}`} className="link-still link-still-weiter akten-verweis">Alle Rechnungen</Link>}
     >
-      {rechnungen === 'fehler' ? <TeilFehler was="die Rechnungen" />
+      {rechnungen === 'fehler' ? <TeilFehler was="die Rechnungen" mehrzahl />
         : rechnungen === null ? <SkeletonList rows={1} />
         : gueltig.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es noch keine Rechnung.</EmptyState>
         : (

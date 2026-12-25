@@ -1,13 +1,16 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { beteiligterAendern, beteiligterAnlegen, type BeteiligterEingabe } from '@/lib/db/liegenschaften';
 import { BETEILIGTEN_ROLLEN, type BeteiligtenRolle, type LiegenschaftBeteiligter, type LiegenschaftTop } from '@/types';
 import KundenAuswahl from '@/components/KundenAuswahl';
 import Button from '@/components/Button';
-import { FormGrid, InputField, SelectField, TextareaField } from '@/components/Field';
+import { FormGrid, InputField, Pflichthinweis, SelectField, TextareaField } from '@/components/Field';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import FormularFenster from '@/components/FormularFenster';
 import { Segmente } from '@/components/LotBausteine';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useFensterEntwurf } from '@/lib/formularEntwurf';
 import { ROLLE_TEXT, beteiligterFehler, topText } from './liegenschaftText';
 
 type Art = 'kunde' | 'frei';
@@ -29,27 +32,33 @@ export default function BeteiligterFormular({
   tops,
   beteiligter,
   vorgabeTopId,
+  titel,
+  kontakt,
+  offen,
   onGespeichert,
-  onAbbrechen,
-  zusatz,
+  onSchliessen,
+  onEntfernen,
+  onZuKunde,
+  macht,
 }: {
+  offen: boolean;
+  titel: string;
+  /** Wie man ihn erreicht — über dem Formular, damit „anrufen“ nicht erst ein Bearbeiten ist. */
+  kontakt?: ReactNode;
   companyId: string;
   liegenschaftId: string;
   tops: LiegenschaftTop[];
   beteiligter?: LiegenschaftBeteiligter;
   vorgabeTopId?: string;
   onGespeichert: () => void;
-  onAbbrechen: () => void;
-  /**
-   * Weitere Handlungen am Beteiligten („Zum Kunden machen“, „Entfernen“) —
-   * ÜBER dem Fensterfuß, im Formular (E72): danach stünden sie unter einer
-   * klebenden Fußleiste, die bis an die Kante reicht. Knöpfe darin brauchen
-   * `type="button"`.
-   */
-  zusatz?: ReactNode;
+  onSchliessen: () => void;
+  onEntfernen: () => void;
+  /** Aus freien Angaben einen Kunden machen; `macht`, solange es läuft. */
+  onZuKunde: () => void;
+  macht: boolean;
 }) {
   const toast = useToast();
-  const [f, setF] = useState({
+  const { wert: f, setzen: setF, geaendert, verwerfen } = useFensterEntwurf(`neuer-beteiligter-${liegenschaftId}-${vorgabeTopId ?? ''}`, {
     rolle: (beteiligter?.rolle ?? '') as BeteiligtenRolle | '',
     topId: beteiligter?.topId ?? vorgabeTopId ?? '',
     art: (beteiligter && !beteiligter.customerId ? 'frei' : 'kunde') as Art,
@@ -60,11 +69,11 @@ export default function BeteiligterFormular({
     hinweis: beteiligter?.hinweis ?? '',
     gueltigAb: beteiligter?.gueltigAb ?? '',
     gueltigBis: beteiligter?.gueltigBis ?? '',
-  });
+    /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
+    kennung: undefined as string | undefined,
+  }, !beteiligter);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
-  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
-  const kennung = useRef(crypto.randomUUID());
   const setze = <K extends keyof typeof f>(k: K, w: (typeof f)[K]) => setF((alt) => ({ ...alt, [k]: w }));
 
   async function speichern(e: FormEvent) {
@@ -91,9 +100,13 @@ export default function BeteiligterFormular({
         await beteiligterAendern(beteiligter.id, daten);
         toast.success('Beteiligter gespeichert');
       } else {
-        await beteiligterAnlegen(companyId, liegenschaftId, daten, kennung.current);
+        const kennung = f.kennung ?? crypto.randomUUID();
+        setze('kennung', kennung);
+        await beteiligterAnlegen(companyId, liegenschaftId, daten, kennung);
+        verwerfen();
         toast.success('Beteiligter eingetragen');
       }
+      onSchliessen();
       onGespeichert();
     } catch (err) {
       setFehler(grundAus(err, 'Der Beteiligte konnte nicht gespeichert werden.'));
@@ -106,8 +119,12 @@ export default function BeteiligterFormular({
   const angeboten = tops.filter((t) => t.aktiv !== false || t.id === f.topId);
 
   return (
+    <FormularFenster open={offen} titel={titel} art={beteiligter ? 'bearbeiten' : 'neu'}
+      geaendert={geaendert} speichert={speichert} onSchliessen={onSchliessen} onVerwerfen={() => { verwerfen(); setFehler(null); }}>
+    {(abbrechen) => (
     <form onSubmit={(e) => void speichern(e)} className="formular flex flex-col gap-4"
       aria-label={beteiligter ? 'Beteiligten ändern' : 'Beteiligten eintragen'} noValidate>
+      {kontakt}
       <FormGrid>
         <SelectField id="beteiligter-rolle" label="Rolle" pflicht value={f.rolle}
           onChange={(e) => setze('rolle', e.target.value as BeteiligtenRolle | '')}>
@@ -133,7 +150,7 @@ export default function BeteiligterFormular({
             onChange={(id) => setze('customerId', id)} />
         ) : (
           <>
-            <InputField id="beteiligter-name" label="Name" pflicht maxLength={200}
+            <InputField id="beteiligter-name" label="Name" pflicht tastatur="person" maxLength={200}
               value={f.name} onChange={(e) => setze('name', e.target.value)} />
             <FormGrid>
               <InputField id="beteiligter-telefon" label="Telefon" type="tel" maxLength={60}
@@ -155,15 +172,18 @@ export default function BeteiligterFormular({
           onChange={(e) => setze('gueltigBis', e.target.value)} />
       </FormGrid>
 
+      {beteiligter && !beteiligter.customerId && (
+        <Button type="button" variant="secondary" className="self-start" loading={macht} onClick={onZuKunde}>Zum Kunden machen</Button>
+      )}
+      <Pflichthinweis />
       {fehler && <ErrorState message={fehler} />}
-      {zusatz}
-      {/* Der Fensterfuß wie überall (E72, R7): Linie darüber, Abbrechen gerahmt, die Hauptaktion zuletzt. */}
-      <div className="planung-fuss mt-0">
-        <div className="planung-fuss-knoepfe">
-          <Button type="button" variant="secondary" onClick={onAbbrechen} disabled={speichert}>Abbrechen</Button>
-          <Button type="submit" loading={speichert}>{beteiligter ? 'Änderung speichern' : 'Beteiligten eintragen'}</Button>
-        </div>
-      </div>
+      <Fensteraktionen fest about={titel}
+        // U4: das Unumkehrbare im ⋯, die Rückfrage folgt.
+        weitere={beteiligter ? [{ label: 'Entfernen …', danger: true, onSelect: onEntfernen }] : []}
+        zweit={<Button type="button" variant="secondary" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={speichert}>{beteiligter ? 'Speichern' : 'Beteiligten eintragen'}</Button>} />
     </form>
+    )}
+    </FormularFenster>
   );
 }

@@ -755,7 +755,7 @@ export default function CustomersView() {
             <Fensteraktionen
               fest
               about="Neuer Kunde"
-              zweit={<Button type="button" variant="ghost" onClick={abbrechen}>Abbrechen</Button>}
+              zweit={<Button type="button" variant="secondary" onClick={abbrechen}>Abbrechen</Button>}
               haupt={<Button type="submit" loading={speichert}>Kunde anlegen</Button>}
             />
           </form>

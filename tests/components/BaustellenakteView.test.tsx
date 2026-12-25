@@ -87,6 +87,8 @@ vi.mock('@/lib/db/projects', () => ({
   listProjectsByNumbers: async () => [],
   listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
   updateProject: (...a: unknown[]) => updateProject(...(a as [])),
+  baustelleVerwendung: async () => verwendung,
+  deleteProject: async (id: string) => { geloeschteBaustelle(id); },
   baustelleUmnummern: (id: string, neu: string, stand?: number) => baustelleUmnummern(id, neu, stand),
   // A11: der geführte Abschluss.
   baustelleAbschlussLage: async () => ({
@@ -96,6 +98,13 @@ vi.mock('@/lib/db/projects', () => ({
   baustelleAbschliessen: async (id: string) => { abgeschlossenAkte(id); return {}; },
 }));
 const abgeschlossenAkte = vi.fn();
+/** Was an der Baustelle hängt (`baustelle_verwendung`, D2-B7) — ab Werk nichts. */
+const NICHTS_DARAN = {
+  zeitbuchungen: 0, einsaetze: 0, scheine: 0, rechnungen: 0, anforderungen: 0, ruestlisten: 0,
+  dokumente: 0, termine: 0, nachrichten: 0, angebote: [] as { id: string; nummer: string; status: string }[],
+};
+let verwendung = NICHTS_DARAN;
+const geloeschteBaustelle = vi.fn();
 /** A-10: der vereinbarte Umfang ohne Preise — nur für Rollen, die die Angebote nicht lesen. */
 const listLeistungsumfang = vi.fn(async (ids: string[]): Promise<unknown[]> => { void ids; return []; });
 vi.mock('@/lib/db/users', () => ({
@@ -256,6 +265,7 @@ function zeige(id = 'b1') {
       <ToastProvider>
         <Routes>
           <Route path="/admin-projects/:id" element={<BaustellenakteView />} />
+          <Route path="/admin-projects" element={<p>Liste der Baustellen</p>} />
         </Routes>
       </ToastProvider>
     </MemoryRouter>,
@@ -274,6 +284,8 @@ function angabe(wort: string) {
 
 beforeEach(() => {
   baustellen = [BAUSTELLE];
+  verwendung = NICHTS_DARAN;
+  geloeschteBaustelle.mockClear();
   einsaetze = { kommend: [], vorher: [EINSATZ] };
   materialstand = MATERIAL;
   baustelleMaterialstand.mockClear();
@@ -905,7 +917,7 @@ describe('Das Angebot hinter der Baustelle', () => {
     angebote = [{ id: 'q7', quoteNumber: 'AN-2026-0007', quoteDate: '2026-09-01', status: 'Angenommen', totalNetto: 18400 }];
     zeige();
     // E99: als Belegzeile in der Karte „Angebote“ — Datum, Nummer, Stand, Betrag netto, Pfeil.
-    const zeile = await screen.findByRole('link', { name: /^Angebot · 01\.09\.2026\s*AN-2026-0007/ });
+    const zeile = await screen.findByRole('link', { name: /^Angebot\s· 01\.09\.2026\s*AN-2026-0007/ });
     expect(zeile).toHaveAttribute('href', '/quotes/q7');
     expect(zeile).toHaveTextContent(/Angenommen€\s18\s400,00 netto/);
     expect(zeile.querySelector('.zeile-pfeil')).not.toBeNull();
@@ -1224,7 +1236,7 @@ describe('Die Baustellenakte in der Linie „Lot“', () => {
       expect(feld).toHaveTextContent('Beginn 02.03.2026');
       expect(feld).toHaveTextContent(/Ende geplant\s*30\.04\.2026\s*überschritten/);
       expect(feld).toHaveTextContent('Aktiv');
-      expect(await screen.findByRole('link', { name: /^Angebot · 20\.02\.2026\s*AN-2026-0007\s*Angenommen/ })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: /^Angebot\s· 20\.02\.2026\s*AN-2026-0007\s*Angenommen/ })).toBeInTheDocument();
       expect(screen.queryByText('Verlauf der Baustelle')).toBeNull();
       expect(screen.queryByRole('list', { name: 'Verlauf der Baustelle' })).toBeNull();
     } finally {
@@ -1268,7 +1280,7 @@ it('Aktenkontext 04 · behält Kunde und Team neben den Plänen und teilt die Sc
   const kontext = await screen.findByRole('complementary', { name: 'Kontext der Akte' });
   expect(within(kontext).getByRole('link', { name: /Hausverwaltung Nord/ })).toHaveAttribute('href', '/customers/k1');
   const vorschau = await screen.findByRole('heading', { name: 'Jüngste Handwerksscheine' });
-  expect(await within(vorschau.closest('section')!).findByRole('link', { name: /05\.10\.2026/ })).toHaveAttribute('href', '/worksheets?markiert=s1');
+  expect(await within(vorschau.closest('section')!).findByRole('button', { name: /05\.10\.2026/ })).toBeVisible();
   await userEvent.click(screen.getByRole('tab', { name: 'Pläne' }));
   expect(kontext).toBeVisible();
   expect(within(kontext).getByText('Anton Meier, Berta Klein')).toBeVisible();
@@ -1277,20 +1289,43 @@ it('Aktenkontext 04 · behält Kunde und Team neben den Plänen und teilt die Sc
 });
 
 describe('Die Handwerksscheine der Baustelle', () => {
-  it('stehen in der Akte, neueste zuerst, mit Stand, Dauer und dem Weg zum Schein', async () => {
+  it('stehen in der Akte, neueste zuerst, mit Stand und Dauer', async () => {
     scheine = [
       SCHEIN('s2', { datum: '2026-10-07', status: 'Entwurf', unterschriften: undefined }),
       SCHEIN('s1'),
     ];
     zeige();
     const karte = within(await scheinKarte());
-    const zeilen = await karte.findAllByRole('link', { name: /07\.10\.2026|05\.10\.2026/ });
-    expect(zeilen.map((z) => z.getAttribute('href'))).toEqual(['/worksheets?markiert=s2', '/worksheets?markiert=s1']);
+    const zeilen = await karte.findAllByRole('button', { name: /07\.10\.2026|05\.10\.2026/ });
+    expect(zeilen.map((z) => z.textContent)).toEqual([expect.stringContaining('07.10.2026'), expect.stringContaining('05.10.2026')]);
     expect(karte.getByText('Entwurf')).toBeInTheDocument();
     expect(karte.getByText('Unterschrieben')).toBeInTheDocument();
     expect(karte.getByText(/unterschrieben von Frau Huber/)).toBeInTheDocument();
     expect(karte.getAllByText('04:00 Std').length).toBe(2);
     expect(listWorkSheetsForProject).toHaveBeenCalledWith('perl', '2026-101', 20);
+  });
+
+  /*
+    D2-B9: lesen, ohne die Akte zu verlassen; was den Schein ändert, bleibt in
+    der Scheinliste und ist von hier zu erreichen. D2-I7: die Zeile bleibt
+    markiert, solange das Fenster offen ist.
+    GEGENPROBE (gesehen, mit der Zeile von vorher): sie war ein Verweis in die Scheinliste.
+  */
+  it('öffnet den Schein im Fenster der Akte, mit PDF und dem Weg in die Scheine', async () => {
+    scheine = [SCHEIN('s1')];
+    zeige();
+    const karte = await scheinKarte();
+    await userEvent.click(await within(karte).findByRole('button', { name: /05\.10\.2026/ }));
+    const fenster = within(await screen.findByRole('dialog', { name: 'Handwerksschein' }));
+    expect(fenster.getByText(/05\.10\.2026/)).toBeInTheDocument();
+    expect(fenster.getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
+    expect(fenster.getByRole('link', { name: 'In den Scheinen öffnen' })).toHaveAttribute('href', '/worksheets?markiert=s1');
+    expect(fenster.queryByRole('button', { name: /Storn|Verwerfen/ })).toBeNull();
+    expect(karte.querySelector('[aria-current]')).not.toBeNull();
+    await userEvent.click(fenster.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(karte.querySelector('[aria-current]')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Scheine' })).toHaveAttribute('aria-selected', 'true');
   });
 
   /*
@@ -1302,7 +1337,7 @@ describe('Die Handwerksscheine der Baustelle', () => {
     scheine = [SCHEIN('s2', { datum: '2026-10-07', abrechnung: 'Pauschal', zeiten: [] }), SCHEIN('s1')];
     zeige();
     const karte = await scheinKarte();
-    await within(karte).findAllByRole('link', { name: /07\.10\.2026|05\.10\.2026/ });
+    await within(karte).findAllByRole('button', { name: /07\.10\.2026|05\.10\.2026/ });
     const zeilen = [...karte.querySelectorAll('li.zeile')];
     expect(zeilen).toHaveLength(2);
     for (const z of zeilen) {
@@ -1318,7 +1353,7 @@ describe('Die Handwerksscheine der Baustelle', () => {
     aufRechnung = ['s1'];
     zeige();
     const karte = within(await scheinKarte());
-    expect(await karte.findByText('verrechnet')).toBeInTheDocument();
+    expect(await karte.findByText('Verrechnet')).toBeInTheDocument();
     cleanup();
     // Gegenprobe: die Verwaltung liest keine Rechnungen — kein „verrechnet“, keine Abfrage.
     rolle = 'Verwaltung';
@@ -1327,24 +1362,24 @@ describe('Die Handwerksscheine der Baustelle', () => {
     zeige();
     const zweite = within(await scheinKarte());
     expect(await zweite.findByText('Unterschrieben')).toBeInTheDocument();
-    expect(zweite.queryByText('verrechnet')).toBeNull();
+    expect(zweite.queryByText('Verrechnet')).toBeNull();
     expect(scheineAufRechnung).not.toHaveBeenCalled();
   });
 
-  it('sagt, wenn es noch keinen gibt, und bietet „Handwerksschein schreiben“', async () => {
+  it('sagt, wenn es noch keinen gibt, und bietet „Schein schreiben“', async () => {
     zeige();
     const karte = within(await scheinKarte());
     expect(await karte.findByText(/noch keinen Handwerksschein/)).toBeInTheDocument();
-    expect(karte.getByRole('link', { name: 'Handwerksschein schreiben' })).toHaveAttribute('href', '/worksheet?projekt=2026-101');
+    expect(karte.getByRole('link', { name: 'Schein schreiben' })).toHaveAttribute('href', '/worksheet?projekt=2026-101');
   });
 
   it('lädt zwanzig auf einmal und auf Wunsch weitere', async () => {
     scheine = Array.from({ length: 25 }, (_, i) => SCHEIN(`s${i}`, { datum: `2026-09-${String(30 - i).padStart(2, '0')}` }));
     zeige();
     const karte = within(await scheinKarte());
-    expect(await karte.findAllByRole('link', { name: /\.09\.2026/ })).toHaveLength(20);
+    expect(await karte.findAllByRole('button', { name: /\.09\.2026/ })).toHaveLength(20);
     await userEvent.click(karte.getByRole('button', { name: /Weitere/ }));
-    await waitFor(() => expect(karte.getAllByRole('link', { name: /\.09\.2026/ })).toHaveLength(25));
+    await waitFor(() => expect(karte.getAllByRole('button', { name: /\.09\.2026/ })).toHaveLength(25));
     expect(listWorkSheetsForProject).toHaveBeenLastCalledWith('perl', '2026-101', 40);
   });
 
@@ -1506,8 +1541,9 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     zeige();
     const karte = await block('Einsätze');
     await waitFor(() => expect(within(karte).getByText(/05\.01\.2099/)).toBeInTheDocument());
-    expect(karte).toHaveTextContent('05.01.2099 · Anton Meier, Berta Klein');
-    expect(karte).toHaveTextContent('05.10.2026 · Anton Meier');
+    expect(karte).toHaveTextContent('Mo 05.01.2099 Anton Meier, Berta Klein');
+    // Das laufende Jahr steht nicht dabei (`tagKurz`), wie in Planung und Kalender.
+    expect(karte).toHaveTextContent(/Mo 05\.10\.(2026)? Anton Meier/);
     expect(within(karte).getByRole('link', { name: 'Alle Einsätze' })).toHaveAttribute('href', expect.stringContaining('bereich=planung'));
   });
 
@@ -1670,8 +1706,8 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
       </MemoryRouter>,
     );
     const kommend = await screen.findByRole('region', { name: 'Kommend' });
-    await waitFor(() => expect(kommend).toHaveTextContent('05.01.2099 · Berta Klein'));
-    expect(screen.getByRole('region', { name: 'Zuletzt' })).toHaveTextContent('05.10.2026 · Anton Meier');
+    await waitFor(() => expect(kommend).toHaveTextContent('05.01.2099 Berta Klein'));
+    expect(screen.getByRole('region', { name: 'Zuletzt' })).toHaveTextContent(/05\.10\.(2026)? Anton Meier/);
   });
 });
 
@@ -1772,4 +1808,80 @@ describe('Baustelle abschließen (A11)', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     expect(within(await screen.findByLabelText('Status')).getByRole('option', { name: 'Abgeschlossen' })).toBeInTheDocument();
   });
+});
+
+/*
+  D2-B7: löschen aus der Akte, mit derselben Prüfung wie in der Liste.
+  GEGENPROBE (gesehen, mit der Akte von vorher): kein „Löschen“ im ⋯.
+*/
+describe('Baustelle aus der Akte löschen (D2-B7)', () => {
+  const loeschen = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Baustelle/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Löschen' }));
+    return within(await screen.findByRole('dialog', { name: 'Baustelle löschen?' }));
+  };
+
+  it('leer: fragt nach, löscht und führt zur Liste', async () => {
+    zeige();
+    const dialog = await loeschen();
+    expect(geloeschteBaustelle).not.toHaveBeenCalled();
+    await userEvent.click(await dialog.findByRole('button', { name: 'Löschen' }));
+    expect(await screen.findByText('Liste der Baustellen')).toBeInTheDocument();
+    expect(geloeschteBaustelle).toHaveBeenCalledWith('b1');
+  });
+
+  it('hängt etwas daran, nennt der Dialog es und führt zum Abschließen — gelöscht wird nichts', async () => {
+    verwendung = { ...NICHTS_DARAN, scheine: 2 };
+    zeige();
+    const dialog = await loeschen();
+    expect(await dialog.findByText(/hängen? 2 Handwerksscheine/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Abschließen …' }));
+    expect(await screen.findByRole('dialog', { name: /abschließen/i })).toBeInTheDocument();
+    expect(geloeschteBaustelle).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  D2-C3, D2-I11: das Team ändert man, wo es steht. Derselbe Abschnitt wie in
+  „Baustelle bearbeiten“, samt der Warnung ohne Projektleitung.
+  GEGENPROBE (gesehen): vorher gab es in der Karte kein „Ändern“.
+*/
+describe('Team und Leitung an der Akte ändern (D2-C3)', () => {
+  it('öffnet nur Mannschaft und speichert nur, was sich geändert hat', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ändern' }));
+    const fenster = within(await screen.findByRole('dialog', { name: 'Team und Leitung ändern' }));
+    expect(fenster.queryByLabelText('Baustellenadresse')).toBeNull();
+    await userEvent.click(fenster.getByRole('checkbox', { name: /Clara Leiter/ }));
+    expect(fenster.getByText(/Ohne zugeteilte Projektleitung/)).toBeInTheDocument();
+    await userEvent.click(fenster.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateProject).toHaveBeenCalled());
+    expect((updateProject.mock.calls[0] as unknown[])[1]).toEqual({ projectManagers: [] });
+  });
+});
+
+/* D2-I13. GEGENPROBE (gesehen): vorher keine Leiste. */
+it('„Baustelle bearbeiten“ springt zu seinen Abschnitten, ohne die Adresse zu ändern (D2-I13)', async () => {
+  zeige();
+  await bearbeite();
+  const leiste = within(screen.getByRole('navigation', { name: 'Abschnitte' }));
+  const namen = leiste.getAllByRole('button').map((k) => k.textContent);
+  expect(namen).toEqual(['Kunde und Ort', 'Auftrag', 'Zeitraum', 'Mannschaft']);
+  const gerollt: string[] = [];
+  const vorher = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) { gerollt.push(this.querySelector('h3')?.textContent ?? '?'); };
+  try {
+    for (const n of namen) await userEvent.click(leiste.getByRole('button', { name: n! }));
+  } finally { Element.prototype.scrollIntoView = vorher; }
+  expect(gerollt).toEqual(namen);
+});
+
+/* D2-T10. GEGENPROBE (gesehen): vorher ein Strich ohne Weg. */
+it('ohne geplantes Ende führt das Schriftfeld ins Bearbeiten (D2-T10)', async () => {
+  baustellen = [{ ...BAUSTELLE, endDate: undefined }];
+  zeige();
+  await screen.findByText('2026-101', { selector: '.stempel' });
+  const kopf = within(document.querySelector('.akten-kopf') as HTMLElement);
+  await userEvent.click(kopf.getByRole('button', { name: /Ende geplant\s+festlegen/ }));
+  expect(await screen.findByRole('dialog', { name: 'Baustelle bearbeiten' })).toBeInTheDocument();
 });

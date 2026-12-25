@@ -20,7 +20,9 @@ export const ROLLE_TEXT: Record<BeteiligtenRolle, string> = {
 
 /** „Wohnhausanlage Hauptstraße 12 · Top 5“ — was an Baustelle, Wartung und Eingang steht. */
 export function liegenschaftZeile(x: { liegenschaftBezeichnung?: string | null; topBezeichnung?: string | null }): string {
-  return [x.liegenschaftBezeichnung?.trim(), x.topBezeichnung?.trim()].filter(Boolean).join(' · ');
+  const haus = x.liegenschaftBezeichnung?.trim() ?? '';
+  const top = x.topBezeichnung?.trim() ?? '';
+  return haus && top ? `${haus} · ${top}` : haus || top;
 }
 
 /** Ein Top mit Lage, wie es in der Wahl steht: „Top 5 (2. OG)“. */

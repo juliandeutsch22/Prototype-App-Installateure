@@ -465,7 +465,7 @@ describe('Einen Entwurf aufgeben', () => {
     zeichne();
     await screen.findByText(/Familie Huber/);
     const fenster = await oeffne(/Familie Huber/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(within(fenster).queryByRole('button', { name: 'Verwerfen' })).not.toBeInTheDocument();
   });
 });
@@ -585,7 +585,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
       await alle();
       const fenster = await oeffne(/Familie Berger/);
       expect(within(fenster).getByText('Unterschrieben von Berger')).toBeInTheDocument();
-      await userEvent.click(handlung({ name: 'PDF' }, fenster));
+      await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
       await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
       expect(einzeln).toHaveBeenCalledWith('u1');
       expect(vi.mocked(buildWorkSheetPdf).mock.calls[0][0].unterschriften?.kunde?.bild).toBe('data:image/png;base64,AAA');
@@ -602,7 +602,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
     zeichne();
     await alle();
     const fenster = await oeffne(/Familie Berger/);
-    await userEvent.click(handlung({ name: 'PDF' }, fenster));
+    await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
     await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
     expect(vi.mocked(buildWorkSheetPdf).mock.calls[0][1].addressLine).toBe('Hauptplatz 1 · 2700 Wiener Neustadt');
   });
@@ -615,7 +615,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
     zeichne();
     await alle();
     const fenster = await oeffne(/Familie Berger/);
-    await userEvent.click(handlung({ name: 'PDF' }, fenster));
+    await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
     await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
     expect(einzeln).not.toHaveBeenCalledWith('u1');
   });
@@ -1641,7 +1641,7 @@ describe('Ansicht und Seitenfenster', () => {
   it('hat im Fenster alle Aktionen eines Entwurfs', async () => {
     zeichne();
     const fenster = await oeffne(/Familie Huber/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(handlung({ name: 'Verwerfen' }, fenster)).toBeInTheDocument();
     expect(within(fenster).getByRole('link', { name: 'Weiterbearbeiten' })).toHaveAttribute(
       'href',
@@ -1743,7 +1743,7 @@ describe('Ansicht und Seitenfenster', () => {
   it('bietet den Storno dem Monteur nicht an', async () => {
     zeichne('/worksheets?ansicht=alle');
     const fenster = await oeffne(/Familie Berger/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(within(fenster).queryByRole('button', { name: 'Stornieren' })).not.toBeInTheDocument();
   });
 });

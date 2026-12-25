@@ -225,11 +225,13 @@ const authWert = {
 };
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 
+const Ort = () => <output data-testid="ort">{useLocation().pathname}</output>;
 function zeige(adresse = '/admin-projects') {
   return render(
     <MemoryRouter initialEntries={[adresse]}>
       <ToastProvider>
         <AdminProjectsView />
+        <Ort />
       </ToastProvider>
     </MemoryRouter>,
   );
@@ -252,6 +254,9 @@ async function formOeffnen() {
 }
 
 beforeEach(() => {
+  // Der Entwurf von „Neue Baustelle“ liegt im Arbeitsspeicher (D2-B3) — jede Prüfung beginnt ohne.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('chef', 'perl');
   naechsteNummernImJahr.mockReset();
   naechsteNummernImJahr.mockRejectedValue(new Error('offline'));
   loeschFehler = null;
@@ -327,7 +332,7 @@ describe('Baustellen — anlegen', () => {
     await userEvent.clear(feld);
     await userEvent.type(feld, '2026-042');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({
@@ -347,7 +352,7 @@ describe('Baustellen — anlegen', () => {
     expect(screen.getByLabelText('Telefon vor Ort')).toHaveValue('0664 1234567');
     await userEvent.clear(screen.getByLabelText('Ansprechpartner vor Ort'));
     await userEvent.type(screen.getByLabelText('Ansprechpartner vor Ort'), 'Hausmeister Berger');
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({ contactName: 'Hausmeister Berger', contactPhone: '0664 1234567' });
   });
@@ -390,7 +395,7 @@ describe('Baustellen — anlegen', () => {
     await waitFor(() => expect(feld.value).toBe('B-2026-0002'));
 
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     // Stehengelassen heisst: der Zähler vergibt, nicht der Vorschlag.
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(reserviere).toHaveBeenCalledTimes(1);
@@ -413,7 +418,7 @@ describe('Baustellen — anlegen', () => {
     expect(feld.value).toBe('BT-77');
 
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(reserviere).not.toHaveBeenCalled();
     expect(lege.mock.calls[0][1]).toMatchObject({ projectNumber: 'BT-77' });
@@ -427,7 +432,7 @@ describe('Baustellen — anlegen', () => {
     await userEvent.clear(feld);
     await userEvent.type(feld, 'BT-77');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     expect(
       await screen.findByText('Die Nummer BT-77 ist schon vergeben — bitte eine andere eintragen.'),
     ).toBeInTheDocument();
@@ -443,7 +448,7 @@ describe('Baustellen — anlegen', () => {
     await formOeffnen();
     await userEvent.type(await screen.findByLabelText('Projektnummer'), '2026-043');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1].estimatedHours).toBeUndefined();
@@ -455,7 +460,7 @@ describe('Baustellen — anlegen', () => {
     await userEvent.type(await screen.findByLabelText('Projektnummer'), '2026-044');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
     await userEvent.type(screen.getByLabelText(/Stundenbudget/), '40');
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1].estimatedHours).toBe(40);
@@ -468,7 +473,7 @@ describe('Baustellen — anlegen', () => {
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
     await userEvent.type(screen.getByLabelText('Beginn'), '2026-10-05');
     await userEvent.type(screen.getByLabelText('Ende (geplant)'), '2026-10-01');
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     expect(await screen.findByText(/Das Ende \(01\.10\.2026\) liegt vor dem Beginn \(05\.10\.2026\)/)).toBeInTheDocument();
     expect(lege).not.toHaveBeenCalled();
@@ -481,7 +486,7 @@ describe('Baustellen — anlegen', () => {
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
     await userEvent.type(screen.getByLabelText('Beginn'), '2026-10-05');
     await userEvent.type(screen.getByLabelText('Ende (geplant)'), '2026-10-05');
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
   });
@@ -533,7 +538,7 @@ describe('Baustellen — der Weg in die Akte', () => {
 
     await userEvent.type(screen.getByLabelText(/Projektnummer/), '2026-999');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(aendere).not.toHaveBeenCalled();
@@ -576,11 +581,11 @@ describe('Baustellen — löschen', () => {
     const rechts = zeile.lastElementChild as HTMLElement;
     expect(rechts.children.length).toBeLessThanOrEqual(4);
 
-    // „Schein nachtragen" ist nicht weg, es steht im Menü.
+    // „Schein schreiben" ist nicht weg, es steht im Menü.
     await userEvent.click(
       within(zeile).getByRole('button', { name: /Weitere Aktionen für Baustelle 2026-042/ }),
     );
-    expect(await screen.findByRole('menuitem', { name: 'Schein nachtragen' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Schein schreiben' })).toBeInTheDocument();
   });
 
   it('fragt vorher nach', async () => {
@@ -668,7 +673,7 @@ describe('Baustellen — löschen', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Abschließen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Baustelle 2026-042 abschließen?' });
     expect(await within(dialog).findByText('Ein Handwerksschein ist noch Entwurf')).toBeInTheDocument();
-    expect(within(dialog).getByText(/1,5 h Arbeitszeit sind nicht verrechnet/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/01:30 Std Arbeitszeit sind nicht verrechnet/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Rechnung stellen' })).toHaveAttribute('href', '/invoices?neu=2026-042');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem abschließen' }));
     await waitFor(() => expect(abgeschlossen).toHaveBeenCalledWith('p1'));
@@ -993,6 +998,47 @@ describe('Baustelle anlegen wie in der Akte (G3, G4, G5)', () => {
     expect(screen.queryByText(/Vom Kunden übernommen/)).toBeNull();
   });
 
+  /*
+    D2-C5: eine Hausverwaltung sitzt woanders als ihre Häuser. Bleibt gleich:
+    Privatkunde und Kunde ohne Kundenart belegen vor (Fall darüber).
+    GEGENPROBE (gesehen): ohne `adresseVomKunden` steht das Büro im Feld.
+  */
+  it('Unternehmen: die Anschrift wird angeboten, nicht eingetragen (D2-C5)', async () => {
+    kundenBestand = [{ ...MIT_ADRESSE, kundenart: 'unternehmen' }];
+    zeige();
+    await formOeffnen();
+    await kundeWaehlen(userEvent.setup(), KUNDE.name);
+    const adresse = screen.getByLabelText('Baustellenadresse');
+    expect(adresse).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Anschrift des Kunden übernehmen: Hauptstraße 1, 8010 Graz' }));
+    expect(adresse).toHaveValue('Hauptstraße 1, 8010 Graz');
+  });
+
+  it('Unternehmen: die früheren Baustellen stehen als Vorschlag da, jede einmal (D2-C5)', async () => {
+    kundenBestand = [{ ...MIT_ADRESSE, kundenart: 'unternehmen' }];
+    const { listProjectsForCustomer } = await import('@/lib/db/customers');
+    vi.mocked(listProjectsForCustomer).mockResolvedValueOnce([
+      { address: 'Annenstraße 12, 8020 Graz' }, { address: 'Annenstraße 12, 8020 Graz' }, { address: '' }, { address: MIT_ADRESSE.address }, { address: 'Lendplatz 3, 8020 Graz' },
+    ] as never);
+    zeige();
+    await formOeffnen();
+    await kundeWaehlen(userEvent.setup(), KUNDE.name);
+    const gruppe = within(await screen.findByRole('group', { name: 'Adressen dieses Kunden' }));
+    await gruppe.findByRole('button', { name: 'Lendplatz 3, 8020 Graz' });
+    expect(gruppe.getAllByRole('button')).toHaveLength(3);
+    await userEvent.click(gruppe.getByRole('button', { name: 'Annenstraße 12, 8020 Graz' }));
+    expect(screen.getByLabelText('Baustellenadresse')).toHaveValue('Annenstraße 12, 8020 Graz');
+    expect(screen.queryByRole('group', { name: 'Adressen dieses Kunden' })).toBeNull();
+  });
+
+  it('Privatkunde: die Anschrift steht weiter gleich da (D2-C5)', async () => {
+    kundenBestand = [{ ...MIT_ADRESSE, kundenart: 'privat' }];
+    zeige();
+    await formOeffnen();
+    await kundeWaehlen(userEvent.setup(), KUNDE.name);
+    expect(screen.getByLabelText('Baustellenadresse')).toHaveValue('Hauptstraße 1, 8010 Graz');
+  });
+
   it('Gegenprobe: eine schon getippte Adresse überschreibt die Kundenwahl nicht', async () => {
     kundenBestand = [MIT_ADRESSE];
     zeige();
@@ -1010,7 +1056,7 @@ describe('Baustelle anlegen wie in der Akte (G3, G4, G5)', () => {
     await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad 2. OG');
     await userEvent.selectOptions(screen.getByLabelText('Abrechnung'), 'Pauschal');
     expect(screen.getByLabelText('Beschreibung / Auftragsumfang').tagName).toBe('TEXTAREA');
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({ bezeichnung: 'Bad 2. OG', billingMode: 'Pauschal' });
@@ -1021,7 +1067,7 @@ describe('Baustelle anlegen wie in der Akte (G3, G4, G5)', () => {
     await formOeffnen();
     await userEvent.type(await screen.findByLabelText('Projektnummer'), '2026-051');
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
 
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1].bezeichnung).toBeUndefined();
@@ -1200,6 +1246,8 @@ describe('Baustellenliste in der Linie „Lot“', () => {
 
     await formOeffnen();
     expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue('Bad 2. OG');
+    // Und das Fenster sagt es (D2-B3, E-F11).
+    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await formOeffnen();
     expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue('');
@@ -1684,6 +1732,32 @@ describe('Neu für diesen Kunden (V3)', () => {
     expect(await screen.findByRole('button', { name: 'Anderen Kunden wählen' })).toBeInTheDocument();
     expect(screen.getAllByText('Familie Huber').length).toBeGreaterThan(0);
   });
+
+  /* D2-I3. GEGENPROBE (gesehen): vorher blieb man in der Baustellenliste stehen. */
+  it('Abbrechen führt zurück in die Akte, aus der „Neue Baustelle“ kam', async () => {
+    zeige('/admin-projects?neu=fuer&kunde=k1');
+    await screen.findByRole('button', { name: 'Anderen Kunden wählen' });
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent('/customers/k1'));
+  });
+
+  it('bleibt gleich: aus der Liste geöffnet bleibt Abbrechen in der Liste', async () => {
+    zeige();
+    await formOeffnen();
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/admin-projects');
+  });
+
+  it('der halbe Auftrag aus der Liste mischt sich nicht in die Vorbelegung der Akte', async () => {
+    const { unmount } = zeige();
+    await formOeffnen();
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad 2. OG');
+    unmount();
+    zeige('/admin-projects?neu=fuer&kunde=k1');
+    await screen.findByRole('button', { name: 'Anderen Kunden wählen' });
+    expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Entwurf verwerfen' })).toBeNull();
+  });
 });
 
 /*
@@ -1770,9 +1844,13 @@ describe('Nummernvorschlag mit dem Jahr vom Server', () => {
 describe('Neue Baustelle — die Kennung', () => {
   const ausfuellen = async (nummer?: string) => {
     await formOeffnen();
-    if (nummer) await userEvent.type(screen.getByLabelText('Projektnummer'), nummer);
+    if (nummer) {
+      // Der Vorschlag steht auch bei der zweiten Baustelle da — vorher blieb das Feld nach dem Anlegen leer.
+      await userEvent.clear(screen.getByLabelText('Projektnummer'));
+      await userEvent.type(screen.getByLabelText('Projektnummer'), nummer);
+    }
     await kundeWaehlen(userEvent.setup(), KUNDE.name);
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
   };
 
   it('zweiter Versuch: dieselbe Kennung und dieselbe Nummer, der Zähler vergibt keine zweite', async () => {
@@ -1782,7 +1860,7 @@ describe('Neue Baustelle — die Kennung', () => {
     await ausfuellen();
     await screen.findByText(/Keine Verbindung/);
     anlegeFehler = null;
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
     expect(lege.mock.calls.map((c) => (c[1] as { projectNumber: string }).projectNumber)).toEqual(['B-2026-0007', 'B-2026-0007']);
     expect(kennungen[0]).toMatch(/^[0-9a-f-]{36}$/);
@@ -1803,7 +1881,7 @@ describe('Neue Baustelle — die Kennung', () => {
     await ausfuellen();
     await screen.findByText(/B-2026-0007 ist schon vergeben/);
     anlegeFehler = null;
-    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
     expect((lege.mock.calls[1][1] as { projectNumber: string }).projectNumber).toBe('B-2026-0008');
   });

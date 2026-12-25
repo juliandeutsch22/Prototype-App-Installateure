@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import Fensteraktionen from '@/components/Fensteraktionen';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
-  AKTE_GRENZE,
   beteiligterAendern,
   beteiligterEntfernen,
   beteiligterZuKunde,
@@ -15,6 +13,8 @@ import {
   listTops,
   listWartungenDerLiegenschaft,
   topLoeschen,
+  zaehleBaustellenDerLiegenschaft,
+  zaehleWartungenDerLiegenschaft,
 } from '@/lib/db/liegenschaften';
 import { listCustomersByIds } from '@/lib/db/customers';
 import { darfKundenPflegen } from '@/lib/permissions';
@@ -22,14 +22,15 @@ import { useModul } from '@/lib/useModule';
 import { todayStr } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
-import type { Customer, Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop, Project, Wartung } from '@/types';
+import type { Customer, Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import PageHeader from '@/components/PageHeader';
 import Abschnitt from '@/components/Abschnitt';
 import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
-import BottomSheet from '@/components/BottomSheet';
+import Icon from '@/components/Icon';
+import Nachladen from '@/components/Nachladen';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { type RowMenuItem } from '@/components/RowMenu';
 import { naechsterSchritt, neuFuerMenue } from '@/features/customers/neuFuer';
@@ -51,17 +52,29 @@ import TopFormular from './TopFormular';
 import BeteiligterFormular from './BeteiligterFormular';
 import { ROLLE_TEXT, beteiligterName, giltAm, topText, zeitraumText } from './liegenschaftText';
 import { NeuKnopf } from '@/components/Symbolknoepfe';
+import { useNachladbar, type Nachladbar } from './useNachladbar';
 
 type Teil<T> = { zustand: 'laedt' } | { zustand: 'fehler' } | { zustand: 'bereit'; daten: T };
-/** Die Zahl im Kartenkopf — nur, wenn sie stimmt: geladen, nicht leer und nicht an der Grenze abgeschnitten. */
-const zahlVon = (t: Teil<unknown[]>) =>
-  t.zustand === 'bereit' && t.daten.length > 0 && t.daten.length < AKTE_GRENZE ? t.daten.length : undefined;
 const LAEDT = { zustand: 'laedt' } as const;
 
 type Fenster =
   | { art: 'liegenschaft' }
   | { art: 'top'; top?: LiegenschaftTop }
   | { art: 'beteiligter'; beteiligter?: LiegenschaftBeteiligter; vorgabeTopId?: string };
+
+/** Die Zeile öffnet ihr Bearbeiten — der Stift sagt es (D2-A8, E74); getippt wird die ganze Zeile. */
+const STIFT = <Icon name="pencil" size={16} className="zeile-pfeil" />;
+
+/** Unter einer Liste: die Zahl der geladenen und „Weitere … laden“, bis alle da sind. */
+function Rest({ liste, einheit }: { liste: Nachladbar<unknown>; einheit: string }) {
+  return (
+    <div className="blatt-einzug px-4 empty:hidden">
+      {liste.mehrFehler && <TeilFehler was={`Weitere ${einheit}`} mehrzahl />}
+      <Nachladen geladen={liste.daten.length} grenze={liste.grenze} gesamt={liste.gesamt} laeuft={liste.laedtMehr}
+        einheit={einheit} onMehr={liste.mehr} sucheImBrowser={false} />
+    </div>
+  );
+}
 
 /**
  * DIE AKTE EINER LIEGENSCHAFT (M02c, A09).
@@ -71,7 +84,7 @@ type Fenster =
  *   „Entfernen“ (eine echte Löschung samt der Werte im Journal; von selbst
  *   wird nichts gelöscht).
  * - „Baustellen und Wartungen“: was in diesem Haus gemacht wurde, je Top
- *   filterbar (das Top steht in der Adresse, `?top=`).
+ *   filterbar (das Top steht in der Adresse, `?top=`); sie laden nach, bis alle da sind.
  * - „Stammdaten“: Bezeichnung, Anschrift, Notiz und der Änderungsverlauf —
  *   samt dem der Tops und Beteiligten.
  *
@@ -91,10 +104,16 @@ export default function LiegenschaftView() {
   const [tops, setTops] = useState<Teil<LiegenschaftTop[]>>(LAEDT);
   const [beteiligte, setBeteiligte] = useState<Teil<LiegenschaftBeteiligter[]>>(LAEDT);
   const [kunden, setKunden] = useState<Map<string, WithId<Customer>>>(new Map());
-  const [baustellen, setBaustellen] = useState<Teil<WithId<Project>[]>>(LAEDT);
-  const [wartungen, setWartungen] = useState<Teil<WithId<Wartung>[]>>(LAEDT);
   const [versuch, setVersuch] = useState(0);
-  const [fenster, setFenster] = useState<Fenster | null>(null);
+  /*
+    WELCHES FENSTER, UND DAS WIEVIELTE. Beim Schließen bleibt der Gegenstand
+    stehen (das Fenster fährt mit ihm hinaus); jedes Öffnen ist ein neues
+    (`nr` als Schlüssel) und beginnt beim gespeicherten Stand.
+  */
+  const [gezeigt, setGezeigt] = useState<{ f: Fenster; nr: number; offen: boolean } | null>(null);
+  const fenster = gezeigt?.offen ? gezeigt.f : null;
+  const setFenster = (f: Fenster | null) => setGezeigt((alt) => (f ? { f, nr: (alt?.nr ?? 0) + 1, offen: true } : alt && { ...alt, offen: false }));
+  const schliessen = () => setFenster(null);
   const [frage, setFrage] = useState<
     | { art: 'liegenschaft' }
     | { art: 'top'; top: LiegenschaftTop }
@@ -137,21 +156,13 @@ export default function LiegenschaftView() {
   }, [companyId, id, versuch]);
 
   // Baustellen und Wartungen hängen am Filter — sie laden für sich.
-  useEffect(() => {
-    if (!companyId || !id) return;
-    let weg = false;
-    setBaustellen(LAEDT);
-    listBaustellenDerLiegenschaft(companyId, id, topFilter || null)
-      .then((p) => { if (!weg) setBaustellen({ zustand: 'bereit', daten: p }); })
-      .catch(() => { if (!weg) setBaustellen({ zustand: 'fehler' }); });
-    if (wartungAn) {
-      setWartungen(LAEDT);
-      listWartungenDerLiegenschaft(companyId, id, topFilter || null)
-        .then((w) => { if (!weg) setWartungen({ zustand: 'bereit', daten: w }); })
-        .catch(() => { if (!weg) setWartungen({ zustand: 'fehler' }); });
-    }
-    return () => { weg = true; };
-  }, [companyId, id, topFilter, wartungAn, versuch]);
+  const wovon = companyId && id ? `${id}|${topFilter}|${versuch}` : null;
+  const baustellen = useNachladbar(wovon,
+    (max) => listBaustellenDerLiegenschaft(companyId!, id!, topFilter || null, max),
+    () => zaehleBaustellenDerLiegenschaft(companyId!, id!, topFilter || null));
+  const wartungen = useNachladbar(wartungAn ? wovon : null,
+    (max) => listWartungenDerLiegenschaft(companyId!, id!, topFilter || null, max),
+    () => zaehleWartungenDerLiegenschaft(companyId!, id!, topFilter || null));
 
   const topNamen = useMemo(
     () => new Map((tops.zustand === 'bereit' ? tops.daten : []).map((t) => [t.id, t.bezeichnung])),
@@ -204,6 +215,18 @@ export default function LiegenschaftView() {
   const frueher = alleBeteiligten.filter((b) => !!b.gueltigBis && b.gueltigBis < heute);
   const kuenftige = alleBeteiligten.filter((b) => !giltAm(b, heute) && !frueher.includes(b));
 
+  /*
+    WEN ANRUFEN: die Beteiligten der ganzen Liegenschaft mit Nummer, nicht
+    jeder Mieter — in einem Haus mit vierzig Tops wäre das kein Kontext mehr.
+    Mit gewähltem Top kommen seine Beteiligten dazu, zuerst.
+  */
+  const erreichbar = aktuelle
+    .filter((b) => !b.topId || b.topId === topFilter)
+    .map((b) => ({ b, name: beteiligterName(b, kunden), telefon: (b.customerId ? kunden.get(b.customerId)?.contactPhone : b.telefon)?.trim() ?? '' }))
+    .filter((x) => !!x.telefon)
+    .sort((x, y) => Number(!!y.b.topId) - Number(!!x.b.topId))
+    .slice(0, 4);
+
   async function schritt(lauf: () => Promise<void>) {
     setBusy(true);
     setFehler(null);
@@ -253,8 +276,8 @@ export default function LiegenschaftView() {
     ]} />;
     if (pflegen) {
       return (
-        <ListRow key={b.id} title={name} subtitle={unter}
-          onOeffnen={() => setFenster({ art: 'beteiligter', beteiligter: b })} />
+        <ListRow key={b.id} title={name} subtitle={unter} ausgewaehlt={fenster?.art === 'beteiligter' && fenster.beteiligter?.id === b.id}
+          onOeffnen={() => setFenster({ art: 'beteiligter', beteiligter: b })}>{STIFT}</ListRow>
       );
     }
     return (
@@ -268,15 +291,16 @@ export default function LiegenschaftView() {
       action={pflegen ? <NeuKnopf label="Top anlegen" onClick={() => setFenster({ art: 'top' })} /> : undefined}
       buendig>
       {tops.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : tops.zustand === 'fehler' ? <TeilFehler was="die Tops" onRetry={neuLaden} />
+        : tops.zustand === 'fehler' ? <TeilFehler was="die Tops" mehrzahl onRetry={neuLaden} />
           : tops.daten.length === 0 ? <EmptyState>Noch kein Top — eine Liegenschaft ohne Wohnungen braucht keine.</EmptyState>
             : (
               <List>
                 {tops.daten.map((t) => (
                   <ListRow key={t.id} title={t.bezeichnung}
                     subtitle={(t.lage || t.notiz) && <Angaben teile={[t.lage, t.notiz]} />}
-                    zustand={t.aktiv === false ? <Zustand stand="storniert">inaktiv</Zustand> : undefined}
-                    {...(pflegen ? { onOeffnen: () => setFenster({ art: 'top', top: t }) } : {})} />
+                    zustand={t.aktiv === false ? <Zustand stand="storniert">Inaktiv</Zustand> : undefined}
+                    ausgewaehlt={fenster?.art === 'top' && fenster.top?.id === t.id}
+                    {...(pflegen ? { onOeffnen: () => setFenster({ art: 'top', top: t }), children: STIFT } : {})} />
                 ))}
               </List>
             )}
@@ -299,7 +323,7 @@ export default function LiegenschaftView() {
       }
       buendig>
       {beteiligte.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : beteiligte.zustand === 'fehler' ? <TeilFehler was="die Beteiligten" onRetry={neuLaden} />
+        : beteiligte.zustand === 'fehler' ? <TeilFehler was="die Beteiligten" mehrzahl onRetry={neuLaden} />
           : alleBeteiligten.length === 0 ? <EmptyState>Noch niemand eingetragen.</EmptyState>
             : (
               <>
@@ -329,10 +353,10 @@ export default function LiegenschaftView() {
   ) : null;
 
   const baustellenKarte = (
-    <Card id="l-baustellen" title="Baustellen" anzahl={zahlVon(baustellen)} buendig>
+    <Card id="l-baustellen" title="Baustellen" anzahl={baustellen.gesamt || undefined} buendig>
       {filterFeld}
       {baustellen.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : baustellen.zustand === 'fehler' ? <TeilFehler was="die Baustellen" onRetry={neuLaden} />
+        : baustellen.zustand === 'fehler' ? <TeilFehler was="die Baustellen" mehrzahl onRetry={neuLaden} />
           : baustellen.daten.length === 0 ? <EmptyState>{topFilter ? 'Für dieses Top noch keine Baustelle.' : 'Noch keine Baustelle in dieser Liegenschaft.'}</EmptyState>
             : (
               <>
@@ -344,18 +368,16 @@ export default function LiegenschaftView() {
                       {...(baustellenOeffnen ? { to: `/admin-projects/${p.id}`, pfeil: true } : {})} />
                   ))}
                 </List>
-                {baustellen.daten.length >= AKTE_GRENZE && (
-                  <p className="blatt-einzug px-4 pb-3 text-meta text-ink-muted">Die jüngsten {AKTE_GRENZE} — ältere in der Baustellenliste.</p>
-                )}
+                <Rest liste={baustellen} einheit="Baustellen" />
               </>
             )}
     </Card>
   );
 
   const wartungenKarte = wartungAn ? (
-    <Card id="l-wartungen" title="Wartungen" anzahl={zahlVon(wartungen)} buendig>
+    <Card id="l-wartungen" title="Wartungen" anzahl={wartungen.gesamt || undefined} buendig>
       {wartungen.zustand === 'laedt' ? <SkeletonList rows={1} />
-        : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={neuLaden} />
+        : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" mehrzahl onRetry={neuLaden} />
           : wartungen.daten.length === 0 ? <EmptyState>{topFilter ? 'Für dieses Top keine Wartung.' : 'Keine Wartung in dieser Liegenschaft.'}</EmptyState>
             : (
               <>
@@ -363,12 +385,10 @@ export default function LiegenschaftView() {
                   {wartungen.daten.map((w) => (
                     <ListRow key={w.id} title={w.anlage}
                       subtitle={<Angaben teile={[w.customerName, w.topBezeichnung ?? 'ganze Liegenschaft', `Termin ${datumAT(w.faelligAm)}`]} />}
-                      zustand={w.aktiv === false ? <Zustand stand="storniert">ruht</Zustand> : undefined} />
+                      zustand={w.aktiv === false ? <Zustand stand="storniert">Ruht</Zustand> : undefined} />
                   ))}
                 </List>
-                {wartungen.daten.length >= AKTE_GRENZE && (
-                  <p className="blatt-einzug px-4 pb-3 text-meta text-ink-muted">Die ersten {AKTE_GRENZE} nach Termin — alle unter Wartungen.</p>
-                )}
+                <Rest liste={wartungen} einheit="Wartungen" />
               </>
             )}
     </Card>
@@ -397,13 +417,16 @@ export default function LiegenschaftView() {
     ...(pflegen ? [{ label: 'Liegenschaft löschen', danger: true, onSelect: () => setFrage({ art: 'liegenschaft' }) }] : []),
   ];
 
-  const offenerBeteiligter = fenster?.art === 'beteiligter' ? fenster.beteiligter : undefined;
-  const offenesTop = fenster?.art === 'top' ? fenster.top : undefined;
+  /** Was das Fenster zeigt oder beim Hinausfahren noch zeigt. */
+  const inhalt = gezeigt?.f;
+  const offenerBeteiligter = inhalt?.art === 'beteiligter' ? inhalt.beteiligter : undefined;
+  const offenesTop = inhalt?.art === 'top' ? inhalt.top : undefined;
 
   return (
-    <div className="space-y-6">
+    <div className="akten-seite">
       {/* Der Kopf jeder Akte (V11): der nächste Schritt gefüllt, „Bearbeiten“ daneben, Seltenes im ⋯. */}
       <AktenKopf
+        hilfeZu="Liegenschaftsakte"
         zurueck={zurueck.to}
         zurueckText={zurueck.text}
         title={l.bezeichnung}
@@ -411,7 +434,7 @@ export default function LiegenschaftView() {
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{l.anschrift || 'ohne Anschrift'}</span>
-            <Zustand stand={l.aktiv === false ? 'storniert' : 'gut'}>{l.aktiv === false ? 'inaktiv' : 'aktiv'}</Zustand>
+            <Zustand stand={l.aktiv === false ? 'storniert' : 'gut'}>{l.aktiv === false ? 'Inaktiv' : 'Aktiv'}</Zustand>
           </span>
         }
         // Wen anrufen, steht bei den Beteiligten: eine Liegenschaft hat selbst keine Nummer, nur ihren Ort.
@@ -423,7 +446,17 @@ export default function LiegenschaftView() {
       />
       {fehler && <ErrorState message={fehler} />}
 
-      <AktenBereiche kennung="liegenschaft" bereiche={[
+      <AktenBereiche kennung="liegenschaft" kontext={<>
+        {/* Wie in Kunden- und Baustellenakte (D2-B1): was man in jedem Bereich braucht — wohin, wen anrufen, was zu wissen ist. */}
+        <Card title="Anschrift">{l.anschrift?.trim() ? <p><AdresseLink adresse={l.anschrift} /></p>
+          : <p className="text-meta text-ink-muted">nicht hinterlegt</p>}</Card>
+        {erreichbar.length > 0 && <Card title="Erreichbar"><AktenAngaben>
+          {erreichbar.map(({ b, name, telefon }) => <AktenAngabe key={b.id} wort={b.topId ? `${ROLLE_TEXT[b.rolle]}, ${topNamen.get(b.topId) ?? 'Top'}` : ROLLE_TEXT[b.rolle]}>
+            <span className="block">{name}</span><TelefonLink nummer={telefon} name={name} />
+          </AktenAngabe>)}
+        </AktenAngaben></Card>}
+        {l.notiz?.trim() && <Card title="Notiz"><p className="akten-notiz whitespace-pre-line">{l.notiz}</p></Card>}
+      </>} bereiche={[
         { id: 'tops', titel: 'Tops und Beteiligte', sprungziele: ['l-tops', 'l-beteiligte'],
           inhalt: <div className="akten-spalte">{topsKarte}{beteiligteKarte}</div> },
         { id: 'arbeiten', titel: wartungenKarte ? 'Baustellen und Wartungen' : 'Baustellen', sprungziele: ['l-baustellen', 'l-wartungen'],
@@ -431,57 +464,25 @@ export default function LiegenschaftView() {
         { id: 'daten', titel: 'Stammdaten', sprungziele: ['l-daten'], inhalt: stammdaten },
       ]} />
 
-      <BottomSheet open={fenster?.art === 'liegenschaft'} onClose={() => setFenster(null)} label="Liegenschaft bearbeiten" auchBreit titel="Liegenschaft bearbeiten">
-        {fenster?.art === 'liegenschaft' && (
-          <LiegenschaftFormular companyId={companyId} liegenschaft={l}
-            onGespeichert={() => { setFenster(null); neuLaden(); }} onAbbrechen={() => setFenster(null)} />
-        )}
-      </BottomSheet>
-
-      <BottomSheet open={fenster?.art === 'top'} onClose={() => setFenster(null)} label={offenesTop ? 'Top ändern' : 'Top anlegen'} auchBreit
-        titel={offenesTop ? `${offenesTop.bezeichnung} ändern` : 'Top anlegen'}>
-        {fenster?.art === 'top' && (
-          <TopFormular companyId={companyId} liegenschaftId={l.id} top={offenesTop}
-            onGespeichert={() => { setFenster(null); neuLaden(); }} onAbbrechen={() => setFenster(null)}
-            /*
-              Über dem Fensterfuß, nicht darunter (E72): der Fuß klebt unten
-              und reicht bis an die Kante. Löschen rot wie jedes
-              Unumkehrbare (R4); die Rückfrage folgt wie bisher.
-            */
-            zusatz={offenesTop && (
-              // U4: das Unumkehrbare („Top löschen …“) im ⋯, die Rückfrage folgt.
-              <Fensteraktionen
-                about={`Top ${offenesTop.bezeichnung}`}
-                zweit={<Button type="button" variant="secondary" onClick={() => {
-                  setFenster({ art: 'beteiligter', vorgabeTopId: offenesTop.id });
-                }}>Beteiligten an diesem Top eintragen</Button>}
-                weitere={[{ label: 'Top löschen …', danger: true, onSelect: () => setFrage({ art: 'top', top: offenesTop }) }]}
-              />
-            )} />
-        )}
-      </BottomSheet>
-
-      <BottomSheet open={fenster?.art === 'beteiligter'} onClose={() => setFenster(null)}
-        label={offenerBeteiligter ? 'Beteiligten ändern' : 'Beteiligten eintragen'} auchBreit
-        titel={offenerBeteiligter ? beteiligterName(offenerBeteiligter, kunden) : 'Beteiligten eintragen'}>
-        {fenster?.art === 'beteiligter' && (
-          <div className="flex flex-col gap-4">
-            {offenerBeteiligter && <BeteiligterKontakt b={offenerBeteiligter} kunden={kunden} kundenOeffnen={kundenOeffnen} />}
-            <BeteiligterFormular companyId={companyId} liegenschaftId={l.id} tops={topListe}
-              beteiligter={offenerBeteiligter} vorgabeTopId={fenster.vorgabeTopId}
-              onGespeichert={() => { setFenster(null); neuLaden(); }} onAbbrechen={() => setFenster(null)}
-              // Über dem Fensterfuß (E72, wie beim Top); Entfernen rot wie jedes Unumkehrbare (R4).
-              zusatz={offenerBeteiligter && (
-                // U4: das Unumkehrbare („Entfernen …“) im ⋯, die Rückfrage folgt.
-                <Fensteraktionen
-                  about="Beteiligter"
-                  zweit={!offenerBeteiligter.customerId ? <Button type="button" variant="secondary" loading={busy} onClick={() => void zuKunde(offenerBeteiligter)}>Zum Kunden machen</Button> : null}
-                  weitere={[{ label: 'Entfernen …', danger: true, onSelect: () => setFrage({ art: 'beteiligter', beteiligter: offenerBeteiligter }) }]}
-                />
-              )} />
-          </div>
-        )}
-      </BottomSheet>
+      {inhalt?.art === 'liegenschaft' && (
+        <LiegenschaftFormular key={gezeigt?.nr} offen={!!fenster} companyId={companyId} liegenschaft={l}
+          onSchliessen={schliessen} onGespeichert={neuLaden} />
+      )}
+      {inhalt?.art === 'top' && (
+        <TopFormular key={gezeigt?.nr} offen={!!fenster} companyId={companyId} liegenschaftId={l.id} top={offenesTop}
+          onSchliessen={schliessen} onGespeichert={neuLaden}
+          onBeteiligter={() => setFenster({ art: 'beteiligter', vorgabeTopId: offenesTop?.id })}
+          onLoeschen={() => offenesTop && setFrage({ art: 'top', top: offenesTop })} />
+      )}
+      {inhalt?.art === 'beteiligter' && (
+        <BeteiligterFormular key={gezeigt?.nr} offen={!!fenster} companyId={companyId} liegenschaftId={l.id} tops={topListe}
+          titel={offenerBeteiligter ? beteiligterName(offenerBeteiligter, kunden) : 'Beteiligten eintragen'}
+          kontakt={offenerBeteiligter && <BeteiligterKontakt b={offenerBeteiligter} kunden={kunden} kundenOeffnen={kundenOeffnen} />}
+          beteiligter={offenerBeteiligter} vorgabeTopId={inhalt.vorgabeTopId} macht={busy}
+          onSchliessen={schliessen} onGespeichert={neuLaden}
+          onZuKunde={() => offenerBeteiligter && void zuKunde(offenerBeteiligter)}
+          onEntfernen={() => offenerBeteiligter && setFrage({ art: 'beteiligter', beteiligter: offenerBeteiligter })} />
+      )}
 
       <ConfirmDialog
         open={frage?.art === 'beteiligter'}

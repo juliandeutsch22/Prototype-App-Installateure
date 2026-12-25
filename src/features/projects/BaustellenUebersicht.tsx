@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { stundenDerBaustellen, type BaustellenStunden } from '@/lib/db/timeEntries';
-import { calcBudgetState, fmtStd, fmtStunden } from '@/lib/time';
+import { calcBudgetState, fmtDauer, fmtStd, fmtStunden } from '@/lib/time';
 import type { Project } from '@/types';
 import { TeilFehler } from '@/components/States';
 import { Masslinie, MasslinieZeile } from '@/components/Planlinie';
@@ -53,7 +53,7 @@ interface Person {
   — sie ist, was gegen das Budget läuft —, die Beschriftung nennt den Anteil.
 */
 function davonLehrling(min: number): string {
-  return min > 0 ? ` (davon ${fmtStd(min)} h Lehrling)` : '';
+  return min > 0 ? ` (davon ${fmtDauer(min)} Lehrling)` : '';
 }
 
 type Stand =
@@ -112,7 +112,7 @@ export default function BaustellenUebersicht({
     return <p className="text-fliess text-ink-muted">Stunden werden geladen …</p>;
   }
   if (stand.art === 'fehler') {
-    const fehler = <TeilFehler was="die Stunden dieser Baustelle" onRetry={() => setVersuch((v) => v + 1)} />;
+    const fehler = <TeilFehler was="die Stunden dieser Baustelle" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />;
     // Kompakt steht das Budget nur hier (E99) — es bleibt lesbar, auch wenn die Stunden fehlen.
     return kompakt && projekt.estimatedHours
       ? <div className="akten-stunden"><p className="baustelle-summe">Stundenbudget <span className="akten-stunden-zahl">{fmtStunden(projekt.estimatedHours)} h</span></p>{fehler}</div>
@@ -128,7 +128,7 @@ export default function BaustellenUebersicht({
     Jetzt steht es nur hier: mit Budget die Linie bei 0 h, ohne Budget ein Satz.
   */
   if (kompakt && nochNichts && !projekt.estimatedHours) {
-    return <p className="text-fliess text-ink-muted">Noch keine Stunde gebucht · kein Stundenbudget hinterlegt.</p>;
+    return <p className="text-fliess text-ink-muted">Noch keine Stunde gebucht, kein Stundenbudget hinterlegt.</p>;
   }
 
   if (!kompakt && nochNichts) {
@@ -152,19 +152,19 @@ export default function BaustellenUebersicht({
           ist={stand.fachMin / 60}
           soll={projekt.estimatedHours}
           achtung={budget.tone === 'warning'}
-          istText={`${fmtStd(stand.fachMin)} h gebucht${davonLehrling(stand.lehrlingImBudgetMin)}`}
+          istText={`${fmtDauer(stand.fachMin)} gebucht${davonLehrling(stand.lehrlingImBudgetMin)}`}
           // Ohne Buchung ist „verbleibend“ das Budget selbst — einmal genügt (E99).
-          sollText={budget.over || nochNichts ? `Budget ${fmtStunden(projekt.estimatedHours)} h` : `Budget ${fmtStunden(projekt.estimatedHours)} h · ${fmtStd(restMin)} h verbleibend`}
+          sollText={budget.over || nochNichts ? `Budget ${fmtStunden(projekt.estimatedHours)} h` : `Budget ${fmtStunden(projekt.estimatedHours)} h, ${fmtStd(restMin)} h verbleibend`}
           ueberText={`+${fmtStd(restMin)} h über Budget`}
-          name={`${fmtStd(stand.fachMin)} h gebucht von ${fmtStunden(projekt.estimatedHours)} h Budget (${budget.pct} %), ${fmtStd(restMin)} h ${budget.over ? 'über Budget' : 'verbleibend'}`}
+          name={`${fmtDauer(stand.fachMin)} gebucht von ${fmtStunden(projekt.estimatedHours)} h Budget (${budget.pct} %), ${fmtStd(restMin)} h ${budget.over ? 'über Budget' : 'verbleibend'}`}
         />
       </MasslinieZeile>
     ) : (
-      <p className="baustelle-summe"><span className="akten-stunden-zahl">{fmtStd(stand.fachMin)} h</span>
-        {' Arbeitszeit'}{davonLehrling(stand.lehrlingImBudgetMin)}{' · kein Stundenbudget hinterlegt'}</p>
+      <p className="baustelle-summe"><span className="akten-stunden-zahl">{fmtDauer(stand.fachMin)}</span>
+        {' Arbeitszeit'}{davonLehrling(stand.lehrlingImBudgetMin)}{', kein Stundenbudget hinterlegt'}</p>
     )}
-    {stand.helperMin > 0 && <p className="text-meta text-ink-muted">zusätzlich {fmtStd(stand.helperMin)} h Helfer · separat vom Budget</p>}
-    {stand.lehrlingMin > 0 && <p className="text-meta text-ink-muted">+{fmtStd(stand.lehrlingMin)} h Lehrling, nicht im Budget</p>}
+    {stand.helperMin > 0 && <p className="text-meta text-ink-muted">zusätzlich {fmtDauer(stand.helperMin)} Helfer, separat vom Budget</p>}
+    {stand.lehrlingMin > 0 && <p className="text-meta text-ink-muted">+{fmtDauer(stand.lehrlingMin)} Lehrling, nicht im Budget</p>}
     {/* Stunden nach Person als Stückliste (Planlinie B6): Pos, Person, Stunden, Summe über der Doppellinie. */}
     {!nochNichts && <details><summary className="weiteres-kopf">Stunden nach Person</summary>
       <div className="overflow-x-auto">
@@ -174,11 +174,11 @@ export default function BaustellenUebersicht({
             {stand.personen.map((p, i) => <tr key={p.name}>
               <td className="pos">{String(i + 1).padStart(2, '0')}</td>
               <td>{p.name}{(p.lehrlingImBudgetMin > 0 || p.helperMin > 0 || p.lehrlingMin > 0) && <span className="block text-meta text-ink-muted">
-                {davonLehrling(p.lehrlingImBudgetMin).trim()}{p.helperMin > 0 && <> +{fmtStd(p.helperMin)} h Helfer</>}
-                {p.lehrlingMin > 0 && <> +{fmtStd(p.lehrlingMin)} h nicht im Budget</>}</span>}</td>
-              <td className="r">{fmtStd(p.fachMin)} h</td>
+                {davonLehrling(p.lehrlingImBudgetMin).trim()}{p.helperMin > 0 && <> +{fmtDauer(p.helperMin)} Helfer</>}
+                {p.lehrlingMin > 0 && <> +{fmtDauer(p.lehrlingMin)} nicht im Budget</>}</span>}</td>
+              <td className="r">{fmtDauer(p.fachMin)}</td>
             </tr>)}
-            <tr className="summe"><td /><td>Summe</td><td className="r">{fmtStd(stand.fachMin)} h</td></tr>
+            <tr className="summe"><td /><td>Summe</td><td className="r">{fmtDauer(stand.fachMin)}</td></tr>
           </tbody>
         </table>
       </div>
@@ -188,7 +188,7 @@ export default function BaustellenUebersicht({
   return (
     <div className="space-y-3">
       <p className="baustelle-summe text-fliess">
-        <span className="font-semibold text-ink">{fmtStd(stand.fachMin)} h</span>
+        <span className="font-semibold text-ink">{fmtDauer(stand.fachMin)}</span>
         <span className="text-ink-muted">
           {projekt.estimatedHours ? ` von ${fmtStunden(projekt.estimatedHours)} h Budget` : ' Arbeitszeit'}
           {davonLehrling(stand.lehrlingImBudgetMin)}
@@ -200,11 +200,11 @@ export default function BaustellenUebersicht({
           dieselbe Baustelle an zwei Stellen auf zwei Prozentwerte.
         */}
         {stand.helperMin > 0 && (
-          <span className="text-ink-muted"> · +{fmtStd(stand.helperMin)} h Helfer</span>
+          <span className="text-ink-muted"><span className="angaben-abstand"> </span>+{fmtDauer(stand.helperMin)} Helfer</span>
         )}
         {/* Lehrlinge, deren Stunden nicht ins Budget zählen (Entscheidung 03.10.2026). */}
         {stand.lehrlingMin > 0 && (
-          <span className="text-ink-muted"> · +{fmtStd(stand.lehrlingMin)} h Lehrling, nicht im Budget</span>
+          <span className="text-ink-muted"><span className="angaben-abstand"> </span>+{fmtDauer(stand.lehrlingMin)} Lehrling, nicht im Budget</span>
         )}
       </p>
 
@@ -241,12 +241,12 @@ export default function BaustellenUebersicht({
             className="inline-flex items-baseline gap-1.5 text-meta"
           >
             <span className="font-semibold text-ink">{p.name}</span>
-            <span className="text-ink-muted">{fmtStd(p.fachMin)} h{davonLehrling(p.lehrlingImBudgetMin)}</span>
+            <span className="text-ink-muted">{fmtDauer(p.fachMin)}{davonLehrling(p.lehrlingImBudgetMin)}</span>
             {p.helperMin > 0 && (
-              <span className="text-ink-muted">+{fmtStd(p.helperMin)} h Helfer</span>
+              <span className="text-ink-muted">+{fmtDauer(p.helperMin)} Helfer</span>
             )}
             {p.lehrlingMin > 0 && (
-              <span className="text-ink-muted">+{fmtStd(p.lehrlingMin)} h nicht im Budget</span>
+              <span className="text-ink-muted">+{fmtDauer(p.lehrlingMin)} nicht im Budget</span>
             )}
           </span>
         ))}

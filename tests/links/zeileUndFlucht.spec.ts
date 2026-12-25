@@ -82,7 +82,7 @@ for (const breite of [390, 834]) {
   test(`D2-A1: ein Knopf im Kartenkopf liegt nie auf dem Titel — ${breite} px (vorher 10 px darüber)`, async ({ page }) => {
     await oeffnen(page, '/admin-projects/p1', breite, { rolle: G });
     await reiter(page, 'Scheine');
-    const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Handwerksschein schreiben' });
+    const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Schein schreiben' });
     await expect(knopf).toBeVisible();
     const lage = await knopf.evaluate((k) => {
       const t = k.closest('.karte-kopf')!.querySelector('.titel-karte')!.getBoundingClientRect();

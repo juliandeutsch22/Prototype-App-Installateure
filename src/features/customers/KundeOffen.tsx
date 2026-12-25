@@ -99,8 +99,8 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
       hint="Was bei diesem Kunden noch zu tun ist: Rechnungen, auf die Geld kommt oder von denen Geld zurückgeht, Angebote, die beim Kunden liegen oder noch Entwurf sind, fällige Wartungen und neue Auftragseingänge."
       action={(rechnungen || angebote) && <AktenVerweis bereich="belege">Alle Belege</AktenVerweis>}>
       {laedt && <SkeletonList rows={1} />}
-      {rechnungen?.zustand === 'fehler' && <TeilFehler was="die Rechnungen" onRetry={onErneut} />}
-      {angebote?.zustand === 'fehler' && <TeilFehler was="die Angebote" onRetry={onErneut} />}
+      {rechnungen?.zustand === 'fehler' && <TeilFehler was="die Rechnungen" mehrzahl onRetry={onErneut} />}
+      {angebote?.zustand === 'fehler' && <TeilFehler was="die Angebote" mehrzahl onRetry={onErneut} />}
       {!laedt && !fehler && anzahl === 0 && <EmptyState>Nichts offen.</EmptyState>}
       {/* Bei einer einzigen Rechnung sagt schon ihre Zeile alles. */}
       {re.length > 1 && summe > 0 && (

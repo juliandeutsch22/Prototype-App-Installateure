@@ -71,7 +71,7 @@ describe('Die Liste', () => {
     expect(screen.getByText('Gasse 1, 1010 Wien')).toBeInTheDocument();
     // Die inaktive steht unter „Alle“-Treffern mit ihrem Zustand.
     expect(screen.getByRole('link', { name: /Haus 2/ })).toBeInTheDocument();
-    expect(screen.getByText('inaktiv')).toBeInTheDocument();
+    expect(screen.getByText('Inaktiv')).toBeInTheDocument();
     expect(listLiegenschaften).toHaveBeenCalledWith('perl', { suche: '', nurAktive: true });
     await nutzerEv.click(zeile);
     expect(screen.getByTestId('adresse')).toHaveTextContent(`/liegenschaften/${l(1).id}`);

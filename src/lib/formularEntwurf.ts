@@ -56,3 +56,17 @@ export function useFormularEntwurf<T>(name: string, leer: T): FormularEntwurf<T>
 
   return { wert, setzen, geaendert: entwuerfe.has(schluessel), verwerfen };
 }
+
+/**
+ * EIN FENSTER FÜR „NEU“ UND „BEARBEITEN“ mit denselben Feldern: beim Anlegen
+ * der Entwurf von oben, beim Ändern der gespeicherte Stand als Anfang — dort
+ * fragt `FormularFenster` beim Schließen, statt einen zweiten Stand zu
+ * behalten. Der Baustein lebt je Öffnen (`key`): der Anfang gilt bis zum
+ * Schließen, auch wenn die Akte dahinter neu lädt.
+ */
+export function useFensterEntwurf<T>(name: string, start: T, neu: boolean): FormularEntwurf<T> {
+  const entwurf = useFormularEntwurf(name, start);
+  const [anfang] = useState(start);
+  const [wert, setWert] = useState(start);
+  return neu ? entwurf : { wert, setzen: setWert, geaendert: !gleich(anfang, wert), verwerfen: () => setWert(anfang) };
+}

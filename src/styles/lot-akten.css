@@ -129,6 +129,11 @@
   /* Unter dem Fensterkopf steht schon eine Linie. */
   .akten-editor-gruppe:first-of-type { border-top: 0; padding-top: 0; }
   .akten-editor-gruppe h3 { margin-bottom: 0; font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  /* Die Abschnitte des langen Formulars (D2-I13): bleiben oben stehen, am Handy waagrecht zu schieben. */
+  .editor-sprung { position: sticky; top: -1rem; z-index: 2; display: flex; overflow-x: auto; margin: -1rem -0.75rem 0.75rem; background: var(--surface); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  @media (min-width: 760px) { .editor-sprung { top: -1.25rem; margin: -1.25rem -0.75rem 0.75rem; } }
+  .editor-sprung .sprung-link { min-height: 2.75rem; border-left: 0; border-bottom: 0; }
+  .akten-editor-gruppe { scroll-margin-top: 3.25rem; }
   .akten-editor .akte-griffe { padding-inline: 0; }
   .akten-baustellen, .akten-belege { list-style: none; margin: 0; padding: 0; }
   /* Einsatztage der Baustelle (E84): je Tag eine Zeile, zwei Rasterzellen hoch wie die übrigen Angaben. */

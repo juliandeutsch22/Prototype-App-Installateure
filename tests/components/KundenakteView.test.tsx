@@ -364,7 +364,7 @@ describe('V11: „Offen“ zuoberst in der Übersicht', () => {
     rechnungenWirft = true;
     zeige();
     const offen = await karte();
-    expect(await within(offen).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(await within(offen).findByText(/^Die Rechnungen konnten/)).toBeInTheDocument();
     expect(within(offen).queryByText('Nichts offen.')).toBeNull();
   });
 });
@@ -932,7 +932,7 @@ describe('Die Rechnungen der Akte', () => {
     rechnungenWirft = true;
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    expect(await within(await screen.findByRole('tabpanel')).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(await within(await screen.findByRole('tabpanel')).findByText(/^Die Rechnungen konnten/)).toBeInTheDocument();
   });
 
   it('zeigt sie nur, wer Rechnungen stellt — die Verwaltung nicht', async () => {

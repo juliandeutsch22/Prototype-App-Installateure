@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { Customer, Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop, Project, Wartung } from '@/types';
 
 /**
@@ -31,18 +32,22 @@ const HV: Customer & { id: string } = { id: 'hv', companyId: 'perl', name: 'Must
 let BETEILIGTE: LiegenschaftBeteiligter[] = [];
 const BAUSTELLE = { id: 'p1', companyId: 'perl', projectNumber: 'B-2026-0001', customerName: 'Muster Hausverwaltung', status: 'Aktiv', topId: 't2', topBezeichnung: 'Top 2' } as Project & { id: string };
 
-const listBaustellen = vi.fn(async (_c: string, _l: string, top: string | null) => (top && top !== 't2' ? [] : [BAUSTELLE]));
+const listBaustellen = vi.fn(async (_c: string, _l: string, top: string | null, _max?: number) => (top && top !== 't2' ? [] : [BAUSTELLE]));
+let baustellenZahl = 1;
 const beteiligterEntfernen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const beteiligterZuKunde = vi.fn<(id: string) => Promise<string>>(async () => 'neuer-kunde');
 const beteiligterAendern = vi.fn<(id: string, d: unknown) => Promise<void>>(async () => undefined);
 const beteiligterAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'b-neu');
 const topAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 't-neu');
+const topAendern = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 vi.mock('@/lib/db/liegenschaften', () => ({
   AKTE_GRENZE: 100,
   getLiegenschaft: vi.fn(async () => L),
   listTops: vi.fn(async () => TOPS),
   listBeteiligte: vi.fn(async () => BETEILIGTE),
-  listBaustellenDerLiegenschaft: (c: string, l: string, t: string | null) => listBaustellen(c, l, t),
+  listBaustellenDerLiegenschaft: (c: string, l: string, t: string | null, max?: number) => listBaustellen(c, l, t, max),
+  zaehleBaustellenDerLiegenschaft: async () => baustellenZahl,
+  zaehleWartungenDerLiegenschaft: async () => 0,
   listWartungenDerLiegenschaft: vi.fn(async () => [] as Wartung[]),
   beteiligterEntfernen: (id: string) => beteiligterEntfernen(id),
   beteiligterZuKunde: (id: string) => beteiligterZuKunde(id),
@@ -51,7 +56,7 @@ vi.mock('@/lib/db/liegenschaften', () => ({
   liegenschaftLoeschen: vi.fn(async () => undefined),
   liegenschaftAendern: vi.fn(async () => undefined),
   topAnlegen: (...a: unknown[]) => topAnlegen(...a),
-  topAendern: vi.fn(async () => undefined),
+  topAendern: (...a: unknown[]) => topAendern(...a),
   topLoeschen: vi.fn(async () => undefined),
 }));
 let gleichnamige: (Customer & { id: string })[] = [];
@@ -84,6 +89,8 @@ const zeige = (start = `/liegenschaften/${LID}`) => render(
 );
 
 beforeEach(() => {
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('gf', 'perl');
   nutzer = { uid: 'gf', companyId: 'perl', role: 'Geschäftsführung', name: 'Carla' };
   gleichnamige = [];
   BETEILIGTE = [
@@ -91,6 +98,7 @@ beforeEach(() => {
     { id: 'b2', companyId: 'perl', liegenschaftId: LID, topId: 't2', rolle: 'nutzer', name: 'Max Mieter', telefon: '0664 1' },
     { id: 'b3', companyId: 'perl', liegenschaftId: LID, topId: 't1', rolle: 'nutzer', name: 'Alt Mieter', gueltigBis: '2020-01-31' },
   ];
+  baustellenZahl = 1;
   listBaustellen.mockClear();
   beteiligterEntfernen.mockClear();
   beteiligterZuKunde.mockClear();
@@ -244,10 +252,97 @@ describe('Baustellen je Top', () => {
     expect(zeile.querySelector('.zeile-meta')).toHaveTextContent('Top 2');
     // V11: der Stand mit seinem Zeichen in der Zustandsspalte statt als Wort im grauen Text.
     expect(within(zeile).getByText('Aktiv')).toHaveClass('stand');
-    expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, null);
+    expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, null, 100);
     await ev.selectOptions(screen.getByLabelText('Top'), 'Top 1 (EG)');
-    await waitFor(() => expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, 't1'));
+    await waitFor(() => expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, 't1', 100));
     expect(await screen.findByText('Für dieses Top noch keine Baustelle.')).toBeInTheDocument();
     expect(screen.getByTestId('adresse')).toHaveTextContent('top=t1');
+  });
+});
+
+/*
+  GRENZE 16 (4.10). Nach hundert Baustellen endete die Akte mit „ältere in der
+  Baustellenliste“ — die aber nicht nach der Liegenschaft filtert.
+  GEGENPROBE (gesehen, Akte von vorher): kein Knopf, die 101. fehlt.
+*/
+describe('Baustellen vollständig (Grenze 16)', () => {
+  const viele = (n: number) => Array.from({ length: n }, (_, i) => ({ ...BAUSTELLE, id: `p${i}`, projectNumber: `B-${i}` }));
+
+  it('sagt, wie viele es sind, und lädt nach, bis alle da sind — was schon dasteht, bleibt', async () => {
+    baustellenZahl = 143;
+    const ev = userEvent.setup();
+    listBaustellen.mockImplementation(async (_c, _l, _t, max) => viele(143).slice(0, max));
+    zeige(`/liegenschaften/${LID}?bereich=arbeiten`);
+    const karte = (await screen.findByText('100 von 143 geladen.')).closest('section') as HTMLElement;
+    expect(within(karte).getByRole('heading', { name: 'Baustellen (143)' })).toBeInTheDocument();
+    expect(within(karte).getAllByRole('listitem')).toHaveLength(100);
+
+    // Scheitert das Nachladen, bleiben die hundert stehen, und derselbe Knopf versucht es noch einmal.
+    listBaustellen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await ev.click(within(karte).getByRole('button', { name: 'Weitere Baustellen laden' }));
+    expect(await within(karte).findByText(/konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(within(karte).getAllByRole('listitem')).toHaveLength(100);
+
+    await ev.click(within(karte).getByRole('button', { name: 'Weitere Baustellen laden' }));
+    await waitFor(() => expect(within(karte).getAllByRole('listitem')).toHaveLength(143));
+    expect(listBaustellen).toHaveBeenLastCalledWith('perl', LID, null, 200);
+    expect(within(karte).queryByRole('button', { name: 'Weitere Baustellen laden' })).toBeNull();
+  });
+
+  it('Erhaltung: bis hundert kein Hinweis und kein Knopf', async () => {
+    baustellenZahl = 3;
+    listBaustellen.mockImplementation(async () => viele(3));
+    zeige(`/liegenschaften/${LID}?bereich=arbeiten`);
+    expect(await screen.findByRole('heading', { name: 'Baustellen (3)' })).toBeInTheDocument();
+    expect(screen.queryByText(/geladen\./)).toBeNull();
+  });
+});
+
+/* D2-B1, D2-A18 (a): dieselbe Form wie Kunden- und Baustellenakte. Gegenprobe: vorher keine Kontextspalte. */
+describe('Kontext der Akte', () => {
+  it('nennt Anschrift und wen man anruft — nicht jeden Mieter', async () => {
+    BETEILIGTE.push({ id: 'b6', companyId: 'perl', liegenschaftId: LID, rolle: 'betreiber', name: 'Haus Technik', telefon: '01 555' });
+    zeige();
+    const kontext = await screen.findByRole('complementary', { name: 'Kontext der Akte' });
+    expect(within(kontext).getByRole('link', { name: /Hauptstraße 12, 1010 Wien/ })).toBeInTheDocument();
+    expect(await within(kontext).findByText('Haus Technik')).toBeInTheDocument();
+    expect(within(kontext).queryByText('Max Mieter')).toBeNull();
+  });
+
+  it('mit gewähltem Top steht sein Mieter dabei', async () => {
+    zeige(`/liegenschaften/${LID}?bereich=arbeiten&top=t2`);
+    const kontext = await screen.findByRole('complementary', { name: 'Kontext der Akte' });
+    expect(await within(kontext).findByText('Max Mieter')).toBeInTheDocument();
+  });
+});
+
+/* E-F11: kein Fenster dieser Akte schließt still über einer Eingabe. Gegenprobe: vorher war alles weg, ohne Frage. */
+describe('Fenster der Akte', () => {
+  it('Ändern: Schließen mit Änderungen fragt; die Zeile bleibt markiert, solange das Fenster offen ist (D2-I7)', async () => {
+    const ev = userEvent.setup();
+    zeige();
+    const zeile = (await waitFor(() => handlung({ name: /Top 2/ }))).closest('li')!;
+    await ev.click(handlung({ name: /Top 2/ }));
+    expect(zeile).toHaveAttribute('aria-current', 'true');
+    const fenster = await screen.findByRole('dialog', { name: 'Top 2 ändern' });
+    await ev.type(within(fenster).getByLabelText('Notiz'), 'Gang links');
+    await ev.click(within(fenster).getByRole('button', { name: 'Schließen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Ungespeicherte Änderungen verwerfen?' });
+    await ev.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    await ev.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(topAendern).toHaveBeenCalledWith('t2', { bezeichnung: 'Top 2', lage: '1. OG', notiz: 'Gang links', aktiv: true }));
+    await waitFor(() => expect(zeile.isConnected && zeile.hasAttribute('aria-current')).toBe(false));
+  });
+
+  it('Anlegen: der Entwurf bleibt, und das Fenster sagt es', async () => {
+    const ev = userEvent.setup();
+    zeige();
+    await ev.click(await waitFor(() => handlung({ name: 'Top anlegen' })));
+    await ev.type(await screen.findByLabelText(/^Bezeichnung/), 'Top 7');
+    await ev.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await ev.click(handlung({ name: 'Top anlegen' }));
+    expect(await screen.findByLabelText(/^Bezeichnung/)).toHaveValue('Top 7');
+    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeInTheDocument();
   });
 });

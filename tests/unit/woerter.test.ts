@@ -54,9 +54,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/^Änderung(en)? speichern$/),
     heute: {
       'src/features/auftragseingang/EingangFormular.tsx': 1,
-      'src/features/liegenschaften/BeteiligterFormular.tsx': 1,
-      'src/features/liegenschaften/LiegenschaftFormular.tsx': 1,
-      'src/features/liegenschaften/TopFormular.tsx': 1,
       'src/features/orders/MaterialCatalog.tsx': 1,
       'src/features/quotes/QuotesView.tsx': 1,
       'src/features/termine/TerminFormular.tsx': 1,
@@ -71,7 +68,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/auftragseingang/EingangFormular.tsx': 2,
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/materials/OffeneLieferantenartikel.tsx': 1,
-      'src/features/projects/AdminProjectsView.tsx': 1,
     },
     falsch: ['Anlegen', 'Eingang erfassen'],
     richtig: ['Baustelle anlegen', 'Neue Baustelle'],
@@ -80,8 +76,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Schein schreiben“; das leere Formular der Liste „Neuer Schein“',
     trifft: muster(/^(Handwerksschein schreiben|Schein nachtragen)$/),
     heute: {
-      'src/features/projects/AdminProjectsView.tsx': 1,
-      'src/features/projects/BaustellenakteView.tsx': 1,
     },
     falsch: ['Handwerksschein schreiben', 'Schein nachtragen'],
     richtig: ['Schein schreiben', 'Neuer Schein'],
@@ -92,8 +86,6 @@ const REGELN: Record<string, Wortregel> = {
     heute: {
       'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 2,
       'src/features/quotes/AngebotView.tsx': 1,
-      'src/features/worksheets/NichtAngekommen.tsx': 1,
-      'src/features/worksheets/WorkSheetsListView.tsx': 1,
     },
     bleibt: {
       'src/features/projects/dokumentKuerzel.ts': [1, 'die Art einer Datei („PDF“, „JPG“), kein Knopf'],
@@ -220,8 +212,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/liegenschaften/LiegenschaftView.tsx': 4,
-      'src/features/liegenschaften/LiegenschaftenView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 2,
       'src/features/materials/Lieferantenvergleich.tsx': 3,
       'src/features/materials/OffeneLieferantenartikel.tsx': 2,
@@ -229,7 +219,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/orders/LagerorteFenster.tsx': 2,
       'src/features/orders/StockView.tsx': 3,
       'src/features/papierkorb/PapierkorbView.tsx': 1,
-      'src/features/projects/BaustellenScheine.tsx': 1,
       'src/features/quotes/AngebotView.tsx': 2,
       'src/features/settings/EinstellungenUebersicht.tsx': 8,
       'src/features/settings/FahrzeugeView.tsx': 1,

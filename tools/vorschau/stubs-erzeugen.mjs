@@ -100,6 +100,8 @@ const DATEN = {
   liegenschaften: {
     listLiegenschaften: '{ zeilen: D.liegenschaften, weiter: null }', listLiegenschaftenByIds: 'D.liegenschaften',
     listTops: 'D.tops', listBeteiligte: 'D.beteiligte',
+    listBaustellenDerLiegenschaft: 'D.baustellen', zaehleBaustellenDerLiegenschaft: 'D.baustellen.length',
+    listWartungenDerLiegenschaft: 'D.wartungen', zaehleWartungenDerLiegenschaft: 'D.wartungen.length',
   },
   /*
     EINKAUF (D3-C0): die Einkaufsliste fragt Katalog, Nummern und Vorschlag

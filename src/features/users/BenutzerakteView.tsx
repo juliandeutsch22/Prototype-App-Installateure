@@ -485,7 +485,7 @@ export default function BenutzerakteView() {
     // Abstände der Designlinie „Fassung 3": 12 px am Telefon, 20 px am Schreibtisch.
     <div className="akten-seite">
       {warnung}
-      <AktenKopf zurueck="/user-mgmt" zurueckText="Zur Benutzerliste" title={p.name}
+      <AktenKopf zurueck="/user-mgmt" zurueckText="Zur Benutzerliste" hilfeZu="Benutzerakte" title={p.name}
         meta={<span className="akten-identitaet"><Marke>{p.role}</Marke>
           {p.active === false && <Zustand stand="storniert">Deaktiviert</Zustand>}</span>}
         /*

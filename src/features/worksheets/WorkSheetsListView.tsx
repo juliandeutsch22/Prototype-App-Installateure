@@ -26,12 +26,10 @@ import {
   type VorgemerkterSchein,
 } from '@/lib/db/workSheets';
 import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
-import { buildWorkSheetPdf, shareOrDownloadPdf } from './worksheetPdf';
-import { unterschriftOhneBild } from './scheinVollstaendig';
-import Fotostreifen from './Fotostreifen';
+import ScheinEinzelheiten from './ScheinEinzelheiten';
+import { scheinPdfAusgeben } from './scheinPdfAusgeben';
 import NichtAngekommen from './NichtAngekommen';
 import Nachladen from '@/components/Nachladen';
-import { belegFirma } from '@/lib/db/aussteller';
 import { OFFEN_AB_TAGEN } from './fehlendeZeitbuchung';
 import { deuteSuche, suchHinweis } from './scheinSuche';
 import { isGF, canWriteWorkSheet, canEditTime, canInvoice, canProcessOrders } from '@/lib/permissions';
@@ -828,29 +826,12 @@ export default function WorkSheetsListView() {
     [offen, scheine, treffer, nachgeschlagen],
   );
 
-  async function pdfAusgeben(liste: WithId<WorkSheet>) {
+  async function pdfAusgeben(s: WithId<WorkSheet>) {
     setBusy(true);
     try {
-      // Die Liste kennt die Unterschriften ohne Bild — fürs PDF den ganzen Schein.
-      const s = unterschriftOhneBild(liste) ? await getWorkSheet(liste.id) : liste;
-      if (!s) throw new Error('Schein nicht gefunden');
-      // Der ganze Firmensatz, nicht nur der Name: der Beleg soll sagen, an
-      // wen der Kunde sich wenden muss — und zwar so, wie er bei der
-      // Unterschrift dastand (seit 24.10.2026).
-      const firma = company ? await belegFirma(company, s.ausstellerStand) : null;
-      const blob = await buildWorkSheetPdf(s, {
-        name: firma?.name ?? 'Installateur',
-        addressLine: firma?.addressLine,
-        contactLine: firma?.contactLine,
-        logoUrl: firma?.logoUrl,
-      });
-      const art = await shareOrDownloadPdf(
-        blob,
-        `Handwerksschein_${s.projectNumber}_${s.datum}.pdf`,
-      );
-      toast.success(art === 'geteilt' ? 'Schein geteilt' : 'PDF gespeichert');
-    } catch {
-      setError('Das PDF konnte nicht erzeugt werden.');
+      toast.success(await scheinPdfAusgeben(s, company));
+    } catch (err) {
+      setError(grundAus(err, 'Das PDF konnte nicht erzeugt werden.'));
     } finally {
       setBusy(false);
     }
@@ -1542,7 +1523,7 @@ export default function WorkSheetsListView() {
                 {(() => {
                   const s = offenerSchein;
                   const eigen = darfDiesen(s);
-                  const pdfKnopf = <Button variant="secondary" loading={busy} onClick={() => pdfAusgeben(s)}>PDF</Button>;
+                  const pdfKnopf = <Button variant="secondary" loading={busy} onClick={() => pdfAusgeben(s)}>PDF laden</Button>;
                   const loeschen = eigen && (s.status === 'Entwurf' || s.status === 'Verworfen')
                     ? [{ label: 'Löschen', danger: true, onSelect: () => { setLoeschenFuer(s); setOffen(null); } }] : [];
                   if (eigen && s.status === 'Entwurf') {
@@ -1645,124 +1626,6 @@ export default function WorkSheetsListView() {
           await neuLaden();
         }}
       />
-    </div>
-  );
-}
-
-/**
- * Die Einzelheiten eines Scheins im Seitenfenster — was bis zum Umbau unter
- * der Zeile aufklappte, in derselben Reihenfolge.
- */
-function ScheinEinzelheiten({
-  schein: s,
-  aktionen,
-  onNeuLaden,
-}: {
-  schein: WithId<WorkSheet>;
-  aktionen: ReactNode;
-  onNeuLaden: () => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Zustand stand={STAND[s.status]}>{s.status}</Zustand>
-          <span className="text-meta text-ink-muted">
-            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
-          </span>
-        </p>
-        <p className="text-meta text-ink-muted">
-          <Angaben teile={['Baustelle', <Nummer>{s.projectNumber}</Nummer>, <Nummer>{fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}</Nummer>]} />
-        </p>
-        {s.unterschriften?.kunde && (
-          <p className="text-meta text-ink-muted">Unterschrieben von {s.unterschriften.kunde.name}</p>
-        )}
-        {s.status === 'Verworfen' && (
-          <p className="text-meta text-ink-muted">
-            Verworfen{s.verworfenVonName ? ` von ${s.verworfenVonName}` : ''} — nicht
-            weiterbearbeitet, nicht gelöscht.
-          </p>
-        )}
-        {s.stornoGrund && (
-          <p className="text-meta text-danger">
-            Storno: {s.stornoGrund}
-            {s.storniertVonName ? ` (${s.storniertVonName})` : ''}
-          </p>
-        )}
-      </div>
-
-      {s.zeiten.length > 0 && (
-        <div>
-          <h3 className="section-label">Zeiten</h3>
-          <ul className="mt-1 space-y-1">
-            {s.zeiten.map((z, i) => (
-              <li key={i} className="text-fliess text-ink">
-                {/* OHNE UHRZEIT KEIN PLATZHALTER (14.11.2026): Zeiten dürfen als
-                    reine Dauer erfasst sein; „Max · — · 08:30 Std“ las sich wie
-                    ein Anzeigefehler. Dann steht nur die Dauer hinter dem Namen. */}
-                <Angaben teile={[
-                  `${z.mitarbeiter}${z.helfer ? ' (Helfer)' : ''}`,
-                  z.von && z.bis && <Nummer>{z.von}–{z.bis}</Nummer>,
-                  <Nummer>{fmtDauer(z.minuten)}</Nummer>,
-                  z.taetigkeit,
-                ]} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {s.material.length > 0 && (
-        <div>
-          <h3 className="section-label">Material</h3>
-          <ul className="mt-1 space-y-1">
-            {s.material.map((m, i) => (
-              <li key={i} className="text-fliess text-ink">
-                {m.menge}× {m.name}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {s.notizen && (
-        <div>
-          <h3 className="section-label">Anmerkungen</h3>
-          <p className="mt-1 text-fliess text-ink">{s.notizen}</p>
-        </div>
-      )}
-      {/*
-        DIE FOTOS werden erst mit dem Fenster geholt — eine Liste, die beim
-        Öffnen zwanzig Bilder nachlädt, ist auf einer Baustelle keine Liste mehr.
-      */}
-      {s.fotos && s.fotos.length > 0 && (
-        <div>
-          <h3 className="section-label">Fotos ({s.fotos.length})</h3>
-          <Fotostreifen fotos={s.fotos} />
-        </div>
-      )}
-      {/*
-        DIE PRÜFSUMME — der eigentliche Manipulationsschutz: mit ihr lässt sich
-        belegen, dass ein vorgelegtes PDF genau das ist, was unterschrieben
-        wurde. Sie entsteht serverseitig kurz NACH dem Unterschreiben, offline
-        erst beim Übertragen; statt die Zeile wegzulassen, sagt sie, dass noch
-        etwas aussteht.
-      */}
-      <div>
-        <h3 className="section-label">Prüfsumme</h3>
-        {s.inhaltHash ? (
-          <p className="mt-1 break-all font-mono text-xs text-ink-muted">{s.inhaltHash}</p>
-        ) : s.status === 'Entwurf' ? (
-          <p className="mt-1 text-meta text-ink-muted">Entsteht mit der Unterschrift.</p>
-        ) : (
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-muted">
-            Wird berechnet — bei fehlender Verbindung erst nach der Übertragung.
-            <Button variant="ghost" onClick={onNeuLaden}>
-              Neu laden
-            </Button>
-          </p>
-        )}
-      </div>
-
-      {aktionen}
     </div>
   );
 }
