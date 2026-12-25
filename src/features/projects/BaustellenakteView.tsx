@@ -7,8 +7,8 @@ import { AktenBelegZeile, EinsaetzeListe, EinsaetzeVorschau, MaterialVorschau, R
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
 import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { baustelleMaterialstand, type Materialstand } from '@/lib/db/projects';
-import { listInvoicesForProject } from '@/lib/db/invoices';
-import type { Invoice } from '@/types';
+import { listInvoiceKoepfeForProject } from '@/lib/db/invoices';
+import type { RechnungsKopf } from '@/types';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import BaustelleAbschliessen from './BaustelleAbschliessen';
 import { useAuth } from '@/app/AuthContext';
@@ -296,7 +296,7 @@ export default function BaustellenakteView() {
   const nummerFuerMaterial = materialSichtbar ? daten?.projectNumber : undefined;
   const nummerFuerRechnungen = rechnungenSichtbar ? daten?.projectNumber : undefined;
   const [materialStand, setMaterialStand] = useState<{ nummer: string; stand: Materialstand | null } | 'fehler' | null>(null);
-  const [rechnungStand, setRechnungStand] = useState<{ nummer: string; rechnungen: WithId<Invoice>[] } | 'fehler' | null>(null);
+  const [rechnungStand, setRechnungStand] = useState<{ nummer: string; rechnungen: WithId<RechnungsKopf>[] } | 'fehler' | null>(null);
   useEffect(() => {
     if (!companyId || !nummerFuerMaterial) return;
     let weg = false;
@@ -308,7 +308,7 @@ export default function BaustellenakteView() {
   useEffect(() => {
     if (!companyId || !nummerFuerRechnungen) return;
     let weg = false;
-    listInvoicesForProject(companyId, nummerFuerRechnungen)
+    listInvoiceKoepfeForProject(companyId, nummerFuerRechnungen)
       .then((rechnungen) => { if (!weg) setRechnungStand({ nummer: nummerFuerRechnungen, rechnungen }); })
       .catch(() => { if (!weg) setRechnungStand('fehler'); });
     return () => { weg = true; };

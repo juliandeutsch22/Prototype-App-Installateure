@@ -347,11 +347,14 @@ export async function rpcAlle<T>(
   name: string,
   argumente: Record<string, unknown> = {},
   client?: SupabaseClient,
+  /** Nur diese Spalten — ohne Angabe alle, wie bei `abfragen`. */
+  spalten?: string,
 ): Promise<T[]> {
   const c = derClient(client);
   const alle: T[] = [];
   for (let von = 0; ; von += SEITE) {
-    const { data, error } = await c.rpc(name, argumente).range(von, von + SEITE - 1);
+    const aufruf = c.rpc(name, argumente);
+    const { data, error } = await (spalten ? aufruf.select(spalten) : aufruf).range(von, von + SEITE - 1);
     if (error) throw new Error(error.message);
     const teil = (data ?? []) as T[];
     alle.push(...teil);

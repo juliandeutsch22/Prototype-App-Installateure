@@ -175,12 +175,16 @@ const RECHNUNG = (id: string, p: Record<string, unknown> = {}) => ({
   paymentStatus: 'Offen', totalNetto: 1000, totalBrutto: 1200, bezahltBetrag: 0, ...p,
 });
 let rechnungen: ReturnType<typeof RECHNUNG>[] = [];
-const listInvoicesForProject = vi.fn(async () => rechnungen);
+const listInvoiceKoepfeForProject = vi.fn(async () => rechnungen);
+/** L-3: die ganze Rechnung holt erst das Fenster. */
+const listInvoicesByIds = vi.fn<(c: string, ids: string[]) => Promise<unknown[]>>(async (_c, ids) =>
+  rechnungen.filter((r) => ids.includes(r.id)).map((r) => ({ ...r, positions: [{ label: 'Therme tauschen', qty: 1, unit: 'Stk', unitPrice: 1000, netto: 1000 }] })));
 /** Mahnungen des Rechnungsfensters (Paket 24, G-7/G-8) — ab Werk keine. */
 const listMahnungenZurRechnung = vi.fn<() => Promise<unknown[]>>(async () => []);
 vi.mock('@/lib/db/invoices', () => ({
   scheineAufRechnung: (c: string, ids: string[]) => scheineAufRechnung(c, ids),
-  listInvoicesForProject: () => listInvoicesForProject(),
+  listInvoiceKoepfeForProject: () => listInvoiceKoepfeForProject(),
+  listInvoicesByIds: (c: string, ids: string[]) => listInvoicesByIds(c, ids),
   listMahnungenZurRechnung: () => listMahnungenZurRechnung(),
   rueckgabenNachRechnung: async () => [],
 }));
@@ -290,7 +294,7 @@ beforeEach(() => {
   materialstand = MATERIAL;
   baustelleMaterialstand.mockClear();
   rechnungen = [];
-  listInvoicesForProject.mockClear();
+  listInvoiceKoepfeForProject.mockClear();
   belegschaft = BELEGSCHAFT;
   nebenladenScheitert = false;
   belegschaftWarten = null;
@@ -385,7 +389,7 @@ describe('Die Bereiche der Akte am Handy', () => {
   it('kam ein Bereich nicht, steht „nicht geladen“ da — nie „keiner“', async () => amHandy(async () => {
     einsaetze = 'fehler';
     angeboteScheitern = true;
-    listInvoicesForProject.mockRejectedValueOnce(new Error('weg'));
+    listInvoiceKoepfeForProject.mockRejectedValueOnce(new Error('weg'));
     zeige();
     const karte = await bereiche();
     for (const name of ['Einsätze und Termine', 'Angebote', 'Rechnungen']) {
@@ -1631,6 +1635,19 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(schritte[2]).not.toHaveTextContent('überfällig');
   });
 
+  /* L-3. GEGENPROBE (gesehen, mit dem Fenster von vorher): `listInvoicesByIds` wird nie gerufen. */
+  it('holt nur Köpfe; das Fenster holt die eine Rechnung', async () => {
+    rechnungen = [RECHNUNG('2'), RECHNUNG('3', { invoiceDate: '2026-10-12' })];
+    listInvoicesByIds.mockClear();
+    zeige();
+    const karte = await block('Rechnungen');
+    const zeile = await within(karte).findByRole('button', { name: /RE-2026-2/ });
+    expect(listInvoicesByIds).not.toHaveBeenCalled();
+    await userEvent.click(zeile);
+    expect(await within(await screen.findByRole('dialog')).findByText('Therme tauschen')).toBeInTheDocument();
+    expect(listInvoicesByIds.mock.calls).toEqual([['perl', ['2']]]);
+  });
+
   /*
     E99, gemeldet: die Rechnungen der Baustellenakte waren „verlinkt ohne
     sichtbaren Button“ und sprangen auf die Rechnungsseite. Jetzt wie in der
@@ -1685,7 +1702,7 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
   });
 
   it('Weg des Auftrags: kamen die Rechnungen nicht, rät die Akte keinen', async () => {
-    listInvoicesForProject.mockRejectedValueOnce(new Error('weg'));
+    listInvoiceKoepfeForProject.mockRejectedValueOnce(new Error('weg'));
     zeige();
     const karte = await block('Rechnungen');
     await waitFor(() => expect(within(karte).getByText(/Rechnungen/, { selector: 'p, p *' })).toBeInTheDocument());
@@ -1701,7 +1718,7 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(screen.queryByRole('heading', { name: 'Rechnungen' })).toBeNull();
     // Ohne Rechnungen auch kein Weg des Auftrags (V11) — und kein leerer Platz dafür.
     expect(document.querySelector('.akten-weg')).toBeNull();
-    expect(listInvoicesForProject).not.toHaveBeenCalled();
+    expect(listInvoiceKoepfeForProject).not.toHaveBeenCalled();
   });
 
   it('Termine: die Einsatztage der Baustelle, kommend und zuletzt', async () => {

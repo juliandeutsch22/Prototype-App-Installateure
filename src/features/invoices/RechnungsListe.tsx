@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice } from '@/types';
+import type { RechnungsKopf } from '@/types';
 import { MehrAnzeigen } from '@/components/LotBausteine';
 import Abschnitt from '@/components/Abschnitt';
 import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlstand } from './zahlstand';
@@ -23,7 +23,7 @@ import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlsta
  */
 
 /** Die Zahlstände, nach denen die Liste genau filtert — auch über `?status=`. */
-export const FILTERSTATI = ['Offen', 'Überfällig', 'Teilbezahlt', 'Bezahlt', 'Überzahlt', 'Storniert'] as const satisfies readonly Invoice['paymentStatus'][];
+export const FILTERSTATI = ['Offen', 'Überfällig', 'Teilbezahlt', 'Bezahlt', 'Überzahlt', 'Storniert'] as const satisfies readonly RechnungsKopf['paymentStatus'][];
 
 /**
  * Beglichen, aber Mahnspesen oder Zinsen offen (G-8) — kein Zahlstand der
@@ -51,11 +51,11 @@ export interface Gruppe {
   schluessel: string;
   /** Ohne Titel: die Ansicht ist schon die Gruppe (eine einzige). */
   titel?: string;
-  rechnungen: WithId<Invoice>[];
+  rechnungen: WithId<RechnungsKopf>[];
 }
 
-const nachNummerAbsteigend = (a: Invoice, b: Invoice) => b.invoiceNumber.localeCompare(a.invoiceNumber);
-const nachDatum = (wann: (i: Invoice) => string | undefined) => (a: Invoice, b: Invoice) =>
+const nachNummerAbsteigend = (a: RechnungsKopf, b: RechnungsKopf) => b.invoiceNumber.localeCompare(a.invoiceNumber);
+const nachDatum = (wann: (i: RechnungsKopf) => string | undefined) => (a: RechnungsKopf, b: RechnungsKopf) =>
   (wann(a) ?? '').localeCompare(wann(b) ?? '') || a.invoiceNumber.localeCompare(b.invoiceNumber);
 
 /**
@@ -70,12 +70,12 @@ const nachDatum = (wann: (i: Invoice) => string | undefined) => (a: Invoice, b: 
  * Jede andere Ansicht bleibt EINE Liste, nach Nummer absteigend — wie bisher.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function rechnungsGruppen(rechnungen: WithId<Invoice>[], gruppiert: boolean, heute: string): Gruppe[] {
+export function rechnungsGruppen(rechnungen: WithId<RechnungsKopf>[], gruppiert: boolean, heute: string): Gruppe[] {
   if (!gruppiert) return [{ schluessel: 'alle', rechnungen: [...rechnungen].sort(nachNummerAbsteigend) }];
-  const ueberfaellig: WithId<Invoice>[] = [];
-  const guthaben: WithId<Invoice>[] = [];
-  const offen: WithId<Invoice>[] = [];
-  const ruecklass: WithId<Invoice>[] = [];
+  const ueberfaellig: WithId<RechnungsKopf>[] = [];
+  const guthaben: WithId<RechnungsKopf>[] = [];
+  const offen: WithId<RechnungsKopf>[] = [];
+  const ruecklass: WithId<RechnungsKopf>[] = [];
   for (const inv of rechnungen) {
     const stand = zahlstand(inv);
     if (istUeberfaellig(inv, heute)) ueberfaellig.push(inv);
@@ -106,7 +106,7 @@ export function rechnungsGruppen(rechnungen: WithId<Invoice>[], gruppiert: boole
  * neun Zeilen. Jetzt steht sie eigens dabei — „8, dazu 1 Stornorechnung“.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function anzahlText(rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): string {
+export function anzahlText(rechnungen: Array<Pick<RechnungsKopf, 'stornoNummer'>>): string {
   const storno = rechnungen.filter((r) => !!r.stornoNummer).length;
   if (storno === 0) return String(rechnungen.length);
   return `${rechnungen.length}, dazu ${storno} ${storno === 1 ? 'Stornorechnung' : 'Stornorechnungen'}`;
@@ -114,7 +114,7 @@ export function anzahlText(rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): st
 
 /** Der Blattkopf der Liste: die Zahl als `anzahl` wie an jedem Kopf — nur mit Stornorechnungen im Titel, dort braucht sie ihren Zusatz. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function listenKopf(titel: string, rechnungen: Array<Pick<Invoice, 'stornoNummer'>>): { title: string; anzahl?: number } {
+export function listenKopf(titel: string, rechnungen: Array<Pick<RechnungsKopf, 'stornoNummer'>>): { title: string; anzahl?: number } {
   return rechnungen.some((r) => !!r.stornoNummer) ? { title: `${titel} (${anzahlText(rechnungen)})` } : { title: titel, anzahl: rechnungen.length };
 }
 
@@ -144,8 +144,8 @@ export function RechnungsGruppe({
   zeile,
 }: {
   titel?: string;
-  rechnungen: WithId<Invoice>[];
-  zeile: (inv: WithId<Invoice>) => ReactNode;
+  rechnungen: WithId<RechnungsKopf>[];
+  zeile: (inv: WithId<RechnungsKopf>) => ReactNode;
 }) {
   return (
     <>

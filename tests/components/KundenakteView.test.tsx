@@ -55,10 +55,20 @@ const listQuotesForCustomer = vi.fn(async () => angebote);
 const listWartungenForCustomer = vi.fn(async () => wartungen);
 let rechnungen: unknown[] = [];
 let rechnungenWirft = false;
-const listInvoicesForCustomer = vi.fn<(a0: string, a1: string) => Promise<unknown[]>>(async () => {
+const listInvoiceKoepfeForCustomer = vi.fn<(a0: string, a1: string) => Promise<unknown[]>>(async () => {
   if (rechnungenWirft) throw new Error('weg');
   return rechnungen;
 });
+/** L-3: die ganze Rechnung kommt erst beim Öffnen; hier ihr Beleg zu dem Kopf aus der Liste. */
+const POSITION = { label: 'Heizkörper montieren', qty: 2, unit: 'Stk', unitPrice: 500, netto: 1000 };
+const listInvoicesByIds = vi.fn<(b: string, ids: string[]) => Promise<unknown[]>>(async (_b, ids) =>
+  ids.map((id) => ({ ...(rechnungen.find((r) => (r as { id: string }).id === id) as object), positions: [POSITION] })));
+const zaehleRechnungenDesKunden = vi.fn<(k: string) => Promise<number>>(async () => 0);
+const rechnungPdfLaden = vi.fn<(c: unknown, inv: unknown) => Promise<void>>(async () => undefined);
+vi.mock('@/features/invoices/belegeLaden', async (echt) => ({
+  ...(await echt<typeof import('@/features/invoices/belegeLaden')>()),
+  rechnungPdfLaden: (c: unknown, inv: unknown) => rechnungPdfLaden(c, inv),
+}));
 /** Wie viele Baustellen beim Umbenennen nachgezogen wurden. */
 let nachgezogen = 0;
 const updateCustomer = vi.fn(async () => nachgezogen);
@@ -90,7 +100,9 @@ vi.mock('@/lib/db/quotes', () => ({
   listQuotesForCustomer: (...a: unknown[]) => listQuotesForCustomer(...(a as [])),
 }));
 vi.mock('@/lib/db/invoices', () => ({
-  listInvoicesForCustomer: (b: string, k: string) => listInvoicesForCustomer(b, k),
+  listInvoiceKoepfeForCustomer: (b: string, k: string) => listInvoiceKoepfeForCustomer(b, k),
+  listInvoicesByIds: (b: string, ids: string[]) => listInvoicesByIds(b, ids),
+  zaehleRechnungenDesKunden: (k: string) => zaehleRechnungenDesKunden(k),
   listMahnungenZurRechnung: async () => [],
   rueckgabenNachRechnung: async () => [],
 }));
@@ -171,7 +183,10 @@ beforeEach(() => {
   wartungen = [];
   rechnungen = [];
   rechnungenWirft = false;
-  listInvoicesForCustomer.mockClear();
+  listInvoiceKoepfeForCustomer.mockClear();
+  listInvoicesByIds.mockClear();
+  zaehleRechnungenDesKunden.mockClear();
+  rechnungPdfLaden.mockClear();
   modulAn = true;
   rolle = 'Geschäftsführung';
   freigabe = false;
@@ -297,7 +312,7 @@ it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur d
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rechnung RE-2026-1001' })).toBeNull());
   await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
   expect(kontext).toBeVisible();
-  expect(listInvoicesForCustomer).toHaveBeenCalledTimes(1);
+  expect(listInvoiceKoepfeForCustomer).toHaveBeenCalledTimes(1);
 });
 
 /*
@@ -893,7 +908,76 @@ describe('Die Rechnungen der Akte', () => {
     // V10 (13.11.2026): der Stand steht oben am Beleg und weiter beim Zahlstand — zweimal im Fenster.
     expect(within(fenster).getAllByText('Teilbezahlt').length).toBeGreaterThanOrEqual(1);
     // A10: ohne Liste der Baustellen — die Datenbank sucht über den Kunden.
-    expect(listInvoicesForCustomer).toHaveBeenCalledWith('perl', 'k1');
+    expect(listInvoiceKoepfeForCustomer).toHaveBeenCalledWith('perl', 'k1');
+  });
+
+  /*
+    L-3: die Akte trägt Köpfe. GEGENPROBE (gesehen, mit dem Fenster von
+    vorher): `listInvoicesByIds` wird nie gerufen, das PDF bekommt eine
+    Rechnung ohne Positionen.
+  */
+  it('holt nur Köpfe; das Fenster holt die eine Rechnung, und das PDF wartet auf sie', async () => {
+    firma = { id: 'perl' };
+    rechnungen = ['r1', 'r2'].map((id, i) => ({
+      id, invoiceNumber: `RE-2026-100${i + 1}`, invoiceDate: '2026-09-10', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen',
+    }));
+    let da: (z: unknown[]) => void = () => undefined;
+    listInvoicesByIds.mockImplementationOnce(() => new Promise((f) => { da = f; }));
+    zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
+    await screen.findByRole('button', { name: /RE-2026-1002/ });
+    expect(listInvoicesByIds).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /RE-2026-1002/ }));
+    const fenster = within(await screen.findByRole('dialog', { name: 'Rechnung RE-2026-1002' }));
+    expect(listInvoicesByIds.mock.calls).toEqual([['perl', ['r2']]]);
+    // Bevor der Beleg da ist: Kopf und Knöpfe stehen schon, die Leistungen sagen, dass sie kommen.
+    expect(fenster.getByText('Rechnungsdatum')).toBeInTheDocument();
+    expect(fenster.getByText('Leistungen werden geladen …')).toBeInTheDocument();
+    await userEvent.click(fenster.getByRole('button', { name: 'PDF laden' }));
+    expect(rechnungPdfLaden).not.toHaveBeenCalled();
+    da([{ ...(rechnungen[1] as object), paymentStatus: 'Bezahlt', positions: [POSITION] }]);
+    expect(await fenster.findByText('Heizkörper montieren')).toBeInTheDocument();
+    expect(fenster.queryByText('Leistungen werden geladen …')).toBeNull();
+    // Der Stand bleibt der aus der Akte; vom Beleg kommen nur seine Teile (`mitBeleg`).
+    await waitFor(() => expect(rechnungPdfLaden).toHaveBeenCalledTimes(1));
+    expect(rechnungPdfLaden.mock.calls[0][1]).toMatchObject({ id: 'r2', paymentStatus: 'Offen', positions: [POSITION] });
+  });
+
+  it('lässt sich der Beleg nicht laden, sagt es das Fenster — ohne PDF, mit neuem Versuch', async () => {
+    firma = { id: 'perl' };
+    rechnungen = [{ id: 'r1', invoiceNumber: 'RE-2026-1001', invoiceDate: '2026-09-10', projectNumber: '2026-001', totalBrutto: 1200, paymentStatus: 'Offen' }];
+    listInvoicesByIds.mockRejectedValueOnce(new Error('weg'));
+    zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
+    await userEvent.click(await screen.findByRole('button', { name: /RE-2026-1001/ }));
+    const fenster = within(await screen.findByRole('dialog', { name: 'Rechnung RE-2026-1001' }));
+    expect(await fenster.findByText(/konnten nicht geladen werden — ohne sie gibt es hier kein PDF\./)).toBeInTheDocument();
+    expect(fenster.queryByRole('button', { name: 'PDF laden' })).toBeNull();
+    expect(fenster.getByRole('button', { name: 'In Rechnungen bearbeiten' })).toBeInTheDocument();
+    await userEvent.click(fenster.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await fenster.findByText('Heizkörper montieren')).toBeInTheDocument();
+    expect(fenster.getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
+  });
+
+  /* GEGENPROBE (gesehen, ohne die Zählung): der Kopf der Karte trägt keine Zahl, der Satz nennt keine. */
+  it('an der Grenze von 500 nennt die Akte, wie viele es insgesamt sind; darunter fragt sie nicht', async () => {
+    const viele = (n: number) => Array.from({ length: n }, (_, i) => ({
+      id: `r${i}`, invoiceNumber: `RE-${1000 + i}`, invoiceDate: '2026-09-10', projectNumber: '2026-001', totalBrutto: 100, paymentStatus: 'Bezahlt',
+    }));
+    rechnungen = viele(499);
+    const { unmount } = zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
+    await screen.findByRole('button', { name: 'Alle 499 zeigen' });
+    expect(zaehleRechnungenDesKunden).not.toHaveBeenCalled();
+    unmount();
+    rechnungen = viele(500);
+    zaehleRechnungenDesKunden.mockResolvedValueOnce(1812);
+    zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mehr zeigen' }));
+    expect(zaehleRechnungenDesKunden).toHaveBeenCalledWith('k1');
+    expect(await screen.findByText(/^Die jüngsten 500 und alle offenen von insgesamt 1\D812 — ältere findet die Suche in den Rechnungen\.$/)).toBeInTheDocument();
+    expect(document.getElementById('k-rechnungen')).toHaveTextContent('1812');
   });
 
   it('trennt Nummer und Datum durch ein echtes Leerzeichen (Runde 3, G4)', async () => {
@@ -945,7 +1029,7 @@ describe('Die Rechnungen der Akte', () => {
     // sie liest per Zeilenschutz keine Angebote.
     await screen.findByText('Kundendaten');
     expect(screen.queryByRole('heading', { name: 'Rechnungen' })).not.toBeInTheDocument();
-    expect(listInvoicesForCustomer).not.toHaveBeenCalled();
+    expect(listInvoiceKoepfeForCustomer).not.toHaveBeenCalled();
   });
 });
 
@@ -1421,10 +1505,10 @@ describe('Gemerkter Stand der Akte (L8)', () => {
   it('bleibt gleich: die Rechnungen laden bei jedem Besuch neu', async () => {
     const erst = zeige();
     await screen.findByRole('heading', { name: /Hausverwaltung Nord/ });
-    await waitFor(() => expect(listInvoicesForCustomer).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(listInvoiceKoepfeForCustomer).toHaveBeenCalledTimes(1));
     erst.unmount();
     zeige();
-    await waitFor(() => expect(listInvoicesForCustomer).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listInvoiceKoepfeForCustomer).toHaveBeenCalledTimes(2));
   });
 });
 
