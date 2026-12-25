@@ -262,3 +262,18 @@ Abgewiesen wird die negative Schlussrechnung wie bisher, in der App und in der D
 
 **Mit berichtigt:** `export_uebergaben` und `export_nachtraege` (G-9) hatten den Riegel gegen Schreiben im
 Supporteinblick nicht; `schema.test.ts` meldete es. Er steht jetzt in `20261227080000`.
+
+## Fund beim Prüfen — eine Abweisung kommt immer an
+
+Am gemeinsamen Stapel blieb „niemand ohne Anmeldung“ (`mitarbeiterAnlegen`) einmal 120 Sekunden ohne Antwort. Die
+Laufzeit der Edge Functions bricht ab („user body write aborted“), wenn eine Function antwortet, während die Daten der
+Anfrage noch unterwegs sind — also bei jeder Abweisung vor dem Lesen. `mitCors` holt den Rest jetzt ab
+(`restAbholen`), das gilt für alle zwölf Functions, die der Browser ruft. Ob es in der Produktion vorkam, ist nicht
+gemessen; die Laufzeit ist dieselbe Bauart. `push-melden` und `nachrichten-aufraeumen` ruft nur die Datenbank, die auf
+die Antwort nicht wartet; `kalender` bekommt keine Daten.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| Abweisung ohne Anmeldung, je 600 Aufrufe mit 20 Zeichen und 20 KB | alle beantwortet | vorher 20 und 40 ohne Antwort |
+| dazu 300 KB (600 Aufrufe) und `beleg-mail` (300) | alle beantwortet | nicht zu Ende gemessen, über 190 Abbrüche |
+| `cors.test.ts` | grün, 2 neu | ohne `restAbholen`: 1 rot; der zweite Fall hält fest, was gleich bleibt |
