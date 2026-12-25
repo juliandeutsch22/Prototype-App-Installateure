@@ -82,8 +82,8 @@ test('Handy: Zählliste anlegen, zählen, Abweichungen buchen, Protokoll', async
 
   // 4. Das Protokoll; Bestand und Bewegungen.
   await expect(page.getByRole('heading', { level: 1, name: 'Inventurprotokoll' })).toBeVisible({ timeout: 20_000 });
-  // Genau der Wert der Zeile: das Fenster davor blendet noch aus und nennt ihn im Satz.
-  await expect(page.getByText('−2 Stk', { exact: true })).toBeVisible();
+  // Der Wert der Protokollzeile: das Fenster davor blendet noch aus und nennt dieselbe Zahl.
+  await expect(page.locator('.zeile-wert').getByText('−2 Stk', { exact: true })).toBeVisible();
   expect(Number((await admin.from('materials').select('stock').eq('id', rohr).single()).data!.stock)).toBe(8);
   expect(Number((await admin.from('materials').select('stock').eq('id', muffe).single()).data!.stock)).toBe(4);
   const { data: bw } = await admin.from('lagerbewegungen').select('material_id, menge, grund').in('material_id', [rohr, muffe]).eq('art', 'inventur');

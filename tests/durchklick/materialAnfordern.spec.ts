@@ -293,7 +293,7 @@ test('Die Führung erfasst eine Retoure für den Monteur, der sie hereinbringt',
   await page.getByRole('button', { name: new RegExp(`^${ARTIKEL.name}`) }).click();
   const anforderung = page.getByRole('dialog', { name: 'Anforderung' });
   await expect(anforderung.getByText('Zurückgebracht von')).toBeVisible();
-  await expect(anforderung.getByText(new RegExp(`^${MONTEUR.name} am `))).toBeVisible();
+  await expect(anforderung.getByText(new RegExp(`^${MONTEUR.name} am\\s`))).toBeVisible();
   await expect(anforderung.locator('div:has(> dt)', { hasText: 'Erfasst von' }).getByText(CHEFIN.name)).toBeVisible();
 
   await keineFehlermeldung(page);
