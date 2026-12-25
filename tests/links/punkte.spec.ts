@@ -37,16 +37,8 @@ const BREITEN = [375, 834, 1440];
 const pfad = (route: string, rolle: string) => `./?pfad=${encodeURIComponent(route)}&rolle=${rolle}`;
 
 type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
-/** Termin in Kürze: „Fr, 25.12. · Lieferung (Aviso) · 07:00–09:00“. */
-const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 17, 18)', jeNachTag: true };
 
-const HEUTE: Record<string, Ausnahme[]> = {
-  '/customers/k1': [TERMIN],
-  '/admin-projects/p1': [TERMIN],
-  '/_muster': [
-    { muster: /^M-\d+ · \d\d\.\d\d\. – \d\d\.\d\d\. · \d+ Einsatztage?/, was: 'Vorschau des Monats, Baustein der Planung (Paket 17)', jeNachTag: true },
-  ],
-};
+const HEUTE: Record<string, Ausnahme[]> = {};
 
 async function ketten(page: Page): Promise<string[]> {
   return (await page.evaluate(punkteMessen, { ab: 2 }) as { punkte: number; text: string }[]).map((f) => f.text.replace(/\u00a0/g, ' '));

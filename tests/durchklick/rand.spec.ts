@@ -17,7 +17,8 @@ import { anmelden, keineFehlermeldung } from './helfer';
  * Änderung meldete diese Prüfung 69 Stellen.
  *
  * Ausgenommen sind zwei Raster, deren Zellen bis an die Linie reichen und
- * ihren Text mittig tragen: der Monat der Planung (31 schmale Tagesspalten)
+ * ihren Text mittig tragen: der Monat der Planung ab 1.200 px (31 schmale
+ * Tagesspalten; darunter zeigt er seit V11 je Woche eine Zeile, Paket 17)
  * und die Woche, die in sich waagrecht rollt — dort liegt Text, der über die
  * Kante hinausgeht, im verdeckten Teil.
  */
@@ -34,7 +35,7 @@ async function zuNah(page: Page): Promise<string[]> {
       '.inhalt .schriftfeld .lage-punkt',
       '.inhalt .schriftfeld-skizze',
     ].join(', ');
-    const AUSGENOMMEN = '.mo-raster, .wp-huelle';
+    const AUSGENOMMEN = window.innerWidth >= 1200 ? '.mo-raster, .wp-huelle' : '.wp-huelle';
     const funde: string[] = [];
     const sichtbar = (el: Element) => {
       for (let e: Element | null = el; e; e = e.parentElement) {
@@ -102,7 +103,7 @@ test('Text und Zeichen stehen nie auf der Linie eines Blatts oder Felds — in d
   expect(einsatz.error).toBeNull();
   expect(termin.error).toBeNull();
   try {
-    const SEITEN = ['/', '/accounting', '/admin-projects', `/admin-projects/${baustelle!.id}`, '/invoices', '/time', '/lager'];
+    const SEITEN = ['/', '/accounting', '/admin-projects', `/admin-projects/${baustelle!.id}`, '/invoices', '/time', '/lager', '/assignments/woche?ansicht=monat'];
     await anmelden(page, CHEFIN.email);
     const fehler: string[] = [];
     for (const breite of BREITEN) {

@@ -160,7 +160,8 @@ export default function EinsatzFenster({
             des Tages, wer frei ist — und von dort „Tag planen“.
           */
           fussNeben={
-            <Button variant="secondary" onClick={() => gespeichert(() => onTagAnsehen(datum, projectNumber || undefined))}>
+            // Am Handy schmaler: mit ⋯ und „Speichern“ bleibt der Fuß auch bei 360 px eine Zeile (D4-A2).
+            <Button variant="secondary" className="max-md:px-2" onClick={() => gespeichert(() => onTagAnsehen(datum, projectNumber || undefined))}>
               Ganzen Tag ansehen
             </Button>
           }

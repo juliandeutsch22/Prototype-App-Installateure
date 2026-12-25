@@ -1571,6 +1571,7 @@ export default function EinsatzFormular({
       onClick={save}
       loading={saving}
       disabled={!projectNumber || !bereit || inzwischenGeaendert || (materialAn && !!offeneRuestzeile)}
+      className={fussNeben ? 'max-md:px-3' : ''}
     >
       Speichern
     </Button>
@@ -1593,7 +1594,7 @@ export default function EinsatzFormular({
       <>
         {/*
           `lg:space-y-4`: ab 1.200 px steht der Fuß ohne Linie und ohne Rand
-          (index.css) — ohne die 16 px klebte „Einsatz speichern“ am Feld
+          (index.css) — ohne die 16 px klebte „Speichern“ am Feld
           „Ende“ (R7). Darunter bringt die Leiste ihren Abstand selbst mit.
         */}
         <Card title={karten.titel}>

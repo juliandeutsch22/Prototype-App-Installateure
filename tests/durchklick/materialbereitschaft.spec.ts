@@ -89,13 +89,14 @@ test('Vorschlag übernehmen, dann zeigen Woche, Tag und Formular dieselbe Fehlme
   const tagFenster = page.getByRole('dialog');
   await expect(tagFenster.getByText('Material fehlt bei 1 Einsatz')).toBeVisible();
   await expect(tagFenster.getByText('Material fehlt: 1 Position')).toBeVisible();
-  await tagFenster.getByRole('button', { name: new RegExp(`\\(${NUMMER}\\) bearbeiten$`) }).click();
+  await tagFenster.getByRole('button', { name: new RegExp(`${NUMMER}$`) }).click();
 
   // Formular: dieselbe Rechnung je Position — 2 aus dem Regal, 10 auf der Liste, es fehlen 8.
   const formular = page.getByRole('dialog', { name: 'Einsatz bearbeiten' });
   await expect(formular.getByText('fehlt 8')).toBeVisible();
   await expect(formular.getByText(/für diese Liste frei: 2/)).toBeVisible();
-  await expect(formular.getByText(/Im Lager fehlen/)).toContainText('Im Lager fehlen 18');
+  // Was fehlt, steht einmal da (D4-T7) — nicht noch einmal als Satz darunter.
+  await expect(formular.getByText(/Im Lager fehlen/)).toHaveCount(0);
   await expect(formular.getByRole('button', { name: 'Anforderung über 8 anlegen' })).toBeVisible();
 
   await keineFehlermeldung(page);

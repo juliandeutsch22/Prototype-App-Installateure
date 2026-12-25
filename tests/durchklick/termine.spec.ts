@@ -32,7 +32,7 @@ test('Lieferung in der Tagesplanung — der Eingeteilte sieht sie in seinem Plan
   const chefin = await (await browser.newContext()).newPage();
   await anmelden(chefin, CHEFIN.email);
   await chefin.goto('/assignments/tag');
-  const karte = chefin.locator('section', { has: chefin.getByRole('heading', { name: /^Termine am/ }) });
+  const karte = chefin.locator('section', { has: chefin.getByRole('heading', { name: 'Termine', exact: true }) });
   await expect(karte.getByText('Keine Termine an diesem Tag.')).toBeVisible({ timeout: 15_000 });
   await karte.getByRole('button', { name: 'Termin anlegen' }).click();
   // Seit der Linie „Lot“ steht das Formular im Seitenfenster (Regel 8).
