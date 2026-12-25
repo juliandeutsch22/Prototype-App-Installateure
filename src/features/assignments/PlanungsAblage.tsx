@@ -3,6 +3,7 @@ import type { OhneEinsatzZeitraum } from '@/lib/db/projects';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
+import { SkeletonList } from '@/components/States';
 import type { Last } from './umplanen';
 import { ABLAGE_SUCHE_AB, ablageZuLesen, ablageZuMerken } from './ablage';
 import type { useOhneEinsatz } from './ohneEinsatz';
@@ -46,12 +47,14 @@ export default function PlanungsAblage({
   uid: string;
 }) {
   const [zu, setZu] = useState(() => ablageZuLesen(uid));
-  const { gesamt, zeilen, suche, gesucht } = stand;
+  const { gesamt, haelt, zeilen, suche, gesucht } = stand;
+  // Eine andere Woche, ihre Zahl kommt gerade: der Platz bleibt, die der vorigen stünde falsch da.
+  const zahl = haelt ? '…' : gesamt;
   const listeId = useId();
   const sucheId = useId();
 
   // Auch solange gesucht wird: sonst verschwände das Feld unter den Fingern.
-  const mitSuche = gesamt >= ABLAGE_SUCHE_AB || suche !== '';
+  const mitSuche = (haelt || gesamt) >= ABLAGE_SUCHE_AB || suche !== '';
 
   const umschalten = () => {
     setZu((alt) => {
@@ -63,10 +66,10 @@ export default function PlanungsAblage({
   if (zu) {
     return (
       <aside className="planung-ablage" data-zu="" aria-label="Noch einzuplanen">
-        <IconButton label={`Noch einzuplanen (${gesamt}) aufklappen`} aria-expanded={false} onClick={umschalten}>
+        <IconButton label={haelt ? 'Noch einzuplanen aufklappen' : `Noch einzuplanen (${gesamt}) aufklappen`} aria-expanded={false} onClick={umschalten}>
           <Icon name="zurueck" size={18} />
         </IconButton>
-        <span className="planung-ablage-zahl" aria-hidden="true">{gesamt}</span>
+        <span className="planung-ablage-zahl" aria-hidden="true">{zahl}</span>
         <span className="planung-ablage-senkrecht" aria-hidden="true">Noch einzuplanen</span>
       </aside>
     );
@@ -82,13 +85,13 @@ export default function PlanungsAblage({
       </div>
       {/* Die Zahl unter dem Titel, nicht daneben: vierstellig passte sie mit dem Knopf nicht in die Breite. */}
       <p className="planung-ablage-hinweis">
-        <span className="planung-ablage-zahl">{gesamt}</span> {gesamt === 1 ? 'Baustelle' : 'Baustellen'} · auf Person und Tag ziehen
+        <span className="planung-ablage-zahl">{zahl}</span> {gesamt === 1 ? 'Baustelle' : 'Baustellen'} · auf Person und Tag ziehen
       </p>
       {mitSuche && (
         <Suchfeld id={sucheId} className="planung-ablage-suche" name="Noch einzuplanen durchsuchen" platzhalter="Baustelle suchen" wert={suche} onChange={stand.setSuche} />
       )}
       <div className="planung-ablage-liste" id={listeId}>
-        {zeilen.length === 0 ? (
+        {haelt ? <SkeletonList rows={3} /> : zeilen.length === 0 ? (
           <p className="planung-ablage-leer">Keine Baustelle passt zu „{gesucht}“.</p>
         ) : (
           <ul>

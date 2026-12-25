@@ -1944,6 +1944,48 @@ describe('Einsatzplanung — Planlinie', () => {
       expect(hinweiszeile(/520 laufende Baustellen ohne Einsatz in dieser Woche: Kunde 000/)).toBeInTheDocument();
     });
 
+    /*
+      Paket 29, K5. Gegenprobe (gesehen): am Stand davor nennt die Zeile in der
+      neuen Woche den Treffer der Suche zur Zahl aller.
+    */
+    it('gesucht und die Woche gewechselt: Zahl und Namen der Hinweiszeile meinen dieselben Baustellen', async () => {
+      vi.mocked(projekte.listActiveProjects).mockImplementation(async () => viele(9));
+      zeige();
+      const a = within(await screen.findByRole('complementary', { name: 'Noch einzuplanen' }));
+      await userEvent.type(a.getByRole('searchbox', { name: 'Noch einzuplanen durchsuchen' }), '2026-105');
+      await waitFor(() => expect(a.getAllByRole('button', { name: /einplanen$/ })).toHaveLength(1));
+      const vorher = hinweiszeile(/9 laufende Baustellen/).textContent;
+      expect(vorher).toMatch(/ und 6 weitere/);
+      await userEvent.click(screen.getByRole('button', { name: 'Woche vor' }));
+      await waitFor(() => expect(hinweiszeile(/9 laufende Baustellen/).textContent).toBe(vorher));
+      // Die Suche selbst bleibt, wie sie war.
+      expect(within(screen.getByRole('complementary', { name: 'Noch einzuplanen' })).getAllByRole('button', { name: /einplanen$/ })).toHaveLength(1);
+    });
+
+    /*
+      Paket 29, K6. Gegenprobe (gesehen): am Stand davor bleibt das Raster der
+      neuen Woche weg, bis diese Antwort da ist.
+    */
+    it('eine andere Woche: das Raster wartet nicht auf „Noch einzuplanen“, und die Ablage behält ihren Platz ohne falsche Zahl', async () => {
+      vi.mocked(projekte.listActiveProjects).mockImplementation(async () => viele(9));
+      zeige();
+      await screen.findByRole('complementary', { name: 'Noch einzuplanen' });
+      let fertig: () => void = () => undefined;
+      vi.mocked(projekte.baustellenOhneEinsatzImZeitraum).mockImplementationOnce(() => new Promise((r) => {
+        fertig = () => r({ gesamt: 2, treffer: 2, zeilen: viele(2) as never });
+      }));
+      await userEvent.click(screen.getByRole('button', { name: 'Woche vor' }));
+      expect(await screen.findByRole('row', { name: /Max Mustermann/ })).toBeInTheDocument();
+      const ablage = screen.getByRole('complementary', { name: 'Noch einzuplanen' });
+      expect(within(ablage).getByText(/auf Person und Tag ziehen/)).toHaveTextContent('… Baustellen');
+      expect(within(ablage).getByRole('searchbox')).toBeInTheDocument();
+      expect(within(ablage).queryByRole('button', { name: /einplanen$/ })).toBeNull();
+      expect(within(ablage).queryByText(/Keine Baustelle passt/)).toBeNull();
+      fertig();
+      await waitFor(() => expect(within(ablage).getByText(/auf Person und Tag ziehen/)).toHaveTextContent('2 Baustellen'));
+      expect(within(ablage).getAllByRole('button', { name: /einplanen$/ })).toHaveLength(2);
+    });
+
     it('einklappen: schmale Leiste mit Zahl, und es bleibt eingeklappt — für diese Person', async () => {
       const { unmount } = zeige();
       const ablage = await screen.findByRole('complementary', { name: 'Noch einzuplanen' });

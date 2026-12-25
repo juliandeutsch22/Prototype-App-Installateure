@@ -4,6 +4,8 @@ import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 
 /** So viele Baustellen stehen unter „Noch einzuplanen“ auf einmal; der Rest kommt mit „weitere anzeigen“. */
 export const ABLAGE_SEITE = 20;
+/** So viele nennt die Hinweiszeile über dem Raster beim Namen. */
+export const HINWEIS_NAMEN = 3;
 
 /**
  * „NOCH EINZUPLANEN“ AUS DER DATENBANK (P-3): gezählt über alle aktiven
@@ -62,14 +64,18 @@ export function useOhneEinsatz(
     if (!companyId || !von || !bis) return;
     let weg = false;
     const zr = `${von}|${bis}`;
-    baustellenOhneEinsatzImZeitraum(von, bis, begriff, gezeigt)
-      .then((stand) => {
+    Promise.all([
+      baustellenOhneEinsatzImZeitraum(von, bis, begriff, gezeigt),
+      /*
+        Die Hinweiszeile nennt die Zahl über alle und die ersten davon. Wird
+        gesucht, sind die gezeigten Zeilen Treffer der Suche und die von vorhin
+        vielleicht aus einer anderen Woche oder schon eingeplant.
+      */
+      begriff ? baustellenOhneEinsatzImZeitraum(von, bis, '', HINWEIS_NAMEN) : null,
+    ])
+      .then(([stand, alle]) => {
         if (weg) return;
-        setAntwort((alt) => ({
-          fuer: zr, begriff, stand,
-          // Die Hinweiszeile nennt die ersten aller, auch während neben dem Raster gesucht wird.
-          erste: begriff && alt?.fuer === zr ? alt.erste : stand.zeilen,
-        }));
+        setAntwort({ fuer: zr, begriff, stand, erste: (alle ?? stand).zeilen });
         setFehlerFuer(null);
         if (!begriff) merken({ stand });
       })
@@ -80,9 +86,19 @@ export function useOhneEinsatz(
 
   const da = fuer !== null && antwort?.fuer === fuer ? antwort : null;
   const fehler = !da && fuer !== null && fehlerFuer === fuer;
+  const wartet = fuer !== null && !da && !fehler;
   return {
-    /** Beantwortet oder gescheitert — vorher wüchse die Ablage erst nach dem Raster dazu. */
-    bereit: fuer === null || !!da || fehler,
+    /**
+     * Beim ersten Laden beantwortet oder gescheitert — vorher wüchse die Ablage
+     * erst nach dem Raster dazu. In jeder weiteren Woche wartet es nicht mehr.
+     */
+    bereit: !wartet || antwort !== null || fehlerFuer !== null,
+    /**
+     * Die Zahl der zuletzt gezeigten Woche, solange die dieser Woche aussteht,
+     * sonst 0. Sie wird nie genannt: mit ihr behalten Ablage, Suchfeld und
+     * Hinweiszeile ihren Platz.
+     */
+    haelt: wartet ? antwort?.stand.gesamt ?? 0 : 0,
     fehler,
     gesamt: da?.stand.gesamt ?? 0,
     erste: da?.erste ?? [],

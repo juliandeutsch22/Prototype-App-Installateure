@@ -41,7 +41,7 @@ import KalenderAboKarte from './KalenderAboKarte';
 import TagFenster from './TagFenster';
 import HandyWoche from './HandyWoche';
 import PlanungsAblage from './PlanungsAblage';
-import { useOhneEinsatz } from './ohneEinsatz';
+import { HINWEIS_NAMEN, useOhneEinsatz } from './ohneEinsatz';
 import { BaustellenWoche, PersonenWoche, type RasterGrund } from './WochenRaster';
 import { AnsichtWahl, PlanungsSeitenkopf } from './PlanungsKopf';
 import { useWochenDaten } from './useWochenDaten';
@@ -400,7 +400,7 @@ export default function Einsatzplanung() {
   const einheit = ansicht === 'monat' ? 'Monat' : 'Woche';
 
   /** Die Ablage neben dem Raster: zum Ziehen, also nur, wo umgeplant wird, und nur in der Sicht „Personen“. */
-  const ablage = planen && sicht === 'personen' && ohneEinsatz.gesamt > 0;
+  const ablage = planen && sicht === 'personen' && (ohneEinsatz.gesamt > 0 || ohneEinsatz.haelt > 0);
 
   const grund: RasterGrund = {
     tage,
@@ -652,11 +652,14 @@ export default function Einsatzplanung() {
             nahm dem Raster ein Viertel der Breite. Dieselbe Liste steht im
             Seitenfenster; sind alle eingeplant, entfällt die Zeile.
           */}
-          {ohneEinsatz.gesamt > 0 && (
+          {(ohneEinsatz.gesamt > 0 || ohneEinsatz.haelt > 0) && (
             // Am Schreibtisch steht die Ablage neben dem Raster (E88) — dort entfällt die Zeile.
             <div className={ablage ? 'planung-hinweiszeile lg:hidden' : 'planung-hinweiszeile'}>
               <p className="hinweis-text">
-                {ohneEinsatz.gesamt === 1 ? '1 laufende Baustelle' : `${ohneEinsatz.gesamt} laufende Baustellen`} ohne
+                {/* Solange die Zahl dieser Woche kommt, steht keine da — die der vorigen wäre falsch. */}
+                {ohneEinsatz.haelt
+                  ? 'Laufende Baustellen'
+                  : ohneEinsatz.gesamt === 1 ? '1 laufende Baustelle' : `${ohneEinsatz.gesamt} laufende Baustellen`} ohne
                 Einsatz in dieser Woche
                 {/*
                   DIE NAMEN ERST AB DEM TABLET (Auftrag 25.10.2026): am Handy
@@ -664,8 +667,8 @@ export default function Einsatzplanung() {
                   hoch. Dort stehen sie einen Tipp weiter im Seitenfenster.
                 */}
                 <span className="hidden md:inline">
-                  : {ohneEinsatz.erste.slice(0, 3).map(mitNummer).join(', ')}
-                  {ohneEinsatz.gesamt > 3 ? ` und ${ohneEinsatz.gesamt - 3} weitere` : ''}
+                  {ohneEinsatz.haelt ? ' …' : `: ${ohneEinsatz.erste.slice(0, HINWEIS_NAMEN).map(mitNummer).join(', ')}`}
+                  {ohneEinsatz.gesamt > HINWEIS_NAMEN ? ` und ${ohneEinsatz.gesamt - HINWEIS_NAMEN} weitere` : ''}
                 </span>
               </p>
               {/* Normale Größe: am Handy steht der Knopf frei unter dem Satz (E72, R3). */}
@@ -794,7 +797,9 @@ export default function Einsatzplanung() {
       {fenster?.art === 'noch' && (
         <BottomSheet open onClose={() => setFenster(null)} label="Noch einzuplanen" auchBreit titel="Noch einzuplanen">
           <p className="fenster-ueber"><Angaben teile={['Laufende Baustellen ohne Einsatz', kopf.titel]} /></p>
-          {ohneEinsatz.gesamt === 0 ? (
+          {ohneEinsatz.haelt ? (
+            <SkeletonList rows={6} />
+          ) : ohneEinsatz.gesamt === 0 ? (
             <EmptyState>Jede laufende Baustelle hat diese Woche einen Einsatz.</EmptyState>
           ) : (
             <>
