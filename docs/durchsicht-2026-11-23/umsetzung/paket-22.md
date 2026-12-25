@@ -50,6 +50,10 @@ stehen nicht da. Der Support wird nicht gefragt.
 - **Rückfrage unter dem Rand:** in der langen Kundenakte wurde „Speichern“ grau, und die Frage dazu stand außerhalb des
   Bildes. Sie rollt jetzt herein (`KundenakteView.test.tsx`, ohne die Änderung 1 rot).
 
+- **Zeitlisten nach zwei Umstellungen (aus Paket 21):** `urlaubsjahr_umstellen` und `wegzeit_umstellen` fehlten in
+  `src/lib/db/schreibt.ts`; ohne Live-Kanal blieben die Listen danach auf dem alten Stand. `schreibt.test.ts` war
+  deshalb schon am Ausgangsstand rot und ist jetzt grün.
+
 ## Gleich geblieben, je mit eigener Prüfung
 
 Abschluss ohne offenes Angebot und Termin; Speichern ohne Stand; verschiedene Angaben fragen nicht; Entwurf-PDF nimmt
