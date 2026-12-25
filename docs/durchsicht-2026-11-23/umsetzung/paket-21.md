@@ -43,3 +43,49 @@ in eine Meldung wie der Anlass. Über das Papier hinaus: auch der Arztbesuch lä
 dieselbe Lücke), und Einträge des Büros bleiben 60 Tage nach ihrem Ende zum Zurücknehmen stehen, weil sie oft erst im
 Nachhinein kommen. Speichert während der Auslieferung noch eine alte App-Fassung die Karte „Sonderurlaub und
 Arztbesuch“, fallen gerade angelegte eigene Anlässe aus der Auswahl; die Einträge behalten ihren Namen.
+
+# Teil 2: Zeitkonto, Urlaubsjahr, Austritt
+
+Z-5, Z-13, Z-3, Z-10, Z-11 mit Z-12, Z-14, E-B13. Migrationen `20261228050000` bis `20261228055000`.
+
+| Punkt | Wie | Prüfung und Gegenprobe |
+|---|---|---|
+| Z-5 | `20261228050000`: beim Wiedereintritt legt ein Trigger das bisherige Dienstverhältnis in `users.fruehere_dienste` ab. App (`src/lib/dienst.ts`) und Datenbank rechnen jeden Tag mit dem Dienstverhältnis, in dem er liegt; die Akte zeigt die früheren und lässt sie berichtigen | `wiedereintritt.test.ts`: Datenbank ohne Trigger 8 von 10 rot; App je Rechenweg 6, 1 und 1 rot. „Bleibt gleich“: ohne frühere Dienste dieselben Zahlen |
+| Z-13 | `20261228051000`: Personalnummer, im Betrieb eindeutig, in Akte, Monats-CSV und Stundennachweis. Die Spalte steht nur da, wenn jemand eine Nummer hat | `personalnummer.test.ts`: ohne Index 2 von 4 rot; `export`: ohne Spalte 1 rot, ohne Nummern zeichengleich |
+| Z-3, Z-13 | `20261228052000`: `zeitkonto_buchungen` (ausbezahlt, berichtigt), nur über zwei Funktionen, entfernen mit Grund. `calcOverallSaldo`, `app.zeitkonto_rechnung` und der Zwischenstand rechnen sie ein. Dialog im Fenster der Person, Schalter im Monatsabschluss (Modell „Tagesgrenze“), Spalten „Ausbezahlt“ und „Zeitkonto am Monatsende“ | `zeitkontoBuchungen.test.ts` 11, ohne die Rechnung 2 rot; `AccountingView`, `export`, `TimeView` je 1 rot. Der Vorschlag im Fenster braucht die geladene Liste: ohne diese Bedingung rot |
+| Z-10 | `umrechnungsVorschlag` in `shared/urlaubAliquot.ts`, `UrlaubUmrechnen.tsx`. Übernommen wird als Anpassung mit Grund und als Anspruch ab dem Folgejahr | `urlaubUmrechnung.test.ts`: ohne Aufwertung 2 von 6 rot; Akte ohne den Aufruf 1 rot |
+| Z-11, Z-12 | `20261228053000` (Urlaubsjahr mit Verlauf je Betrieb), `20261228054000` (`urlaub_hinweise`, nächtlicher Lauf, Nachtragen). `shared/urlaubsjahr.ts` rechnet für App und Edge Function; abgezogen wird ein Jahrgang nur mit rechtzeitigem Hinweis | `urlaubsjahrJePerson.test.ts` mit 500 zufälligen Verläufen je festem Tag gegen die alte Rechnung; `urlaubHinweise.test.ts`: 600 Verläufe und 160 Jahrgänge App = Datenbank; Gegenproben zusammen 6 rot (Datenbank), 3, 1, 10 rot (Rechnung), je 1 bis 2 rot (Ansichten) |
+| Z-14 | `20261228055000`: `companies.wegzeit_verlauf`, Merkmal `time_entries.wegzeit_zaehlt`. Eine Stelle in der App (`src/lib/wegzeit.ts`), dieselbe Regel in Zeitkonto, Tagesarbeit und Jugendschutz der Datenbank | `wegzeitZaehlt.test.ts`: Datenbank je Regel 1 bis 5 rot, App 1 bis 8 rot. „Bleibt gleich“: ohne Schalter jede Zahl und jede Datei |
+| E-B13 | `austrittsblatt.ts` stellt zusammen, `austrittsblattPdf.ts` druckt; Knopf in der Akte und bei früheren Dienstverhältnissen. Fehlt eine Angabe, gibt es kein Blatt | `austrittsblatt.test.ts`: ohne Schnitt am Austritt 4 von 10 rot; `AustrittsblattKnopf.test.tsx` 2 Gegenproben rot |
+
+**Verdachte aus dem Plan.** Z-3 (Timer nimmt die Uhr des Geräts): kein Fehler, gewollt für den Betrieb ohne Netz; die
+Serverzeit steht in `empfangen`. Z-5 (Deaktivieren mit künftigem Austritt): richtig so, seit Z-9 lässt sich die
+Dienstfreistellung eintragen. Z-6 (fester Verfallstag): echter Fehler, mit Z-12 behoben.
+
+Zu Z-10: bei mehr Arbeitstagen wird auch der offene Urlaub des laufenden Jahres aufgewertet (× neu ÷ alt). Die
+Teilformel der Recherche, wörtlich genommen, nähme der Person Wochen: wer drei Tage arbeitet, 6 von 15 Tagen genommen
+hat und auf fünf Tage geht, hat noch drei Wochen offen, also 15 Tage (RS0129703); die Teilformel ergäbe weniger.
+
+Zu Z-11: vom festen Tag auf das Arbeitsjahr läuft der laufende Jahrgang bis zum nächsten Jahrestag des Eintritts
+weiter, dann folgt der volle Anspruch. Die Überschneidung geht zugunsten der Person; das Gesetz kennt eine Kürzung nur
+in der anderen Richtung, und dort schlägt die Akte sie je Person vor. Betriebe mit einem festen Tag haben keinen
+Verlauf und behalten jede Zahl.
+
+Zu Z-12: der Plan sagt „kein Resturlaub ändert sich“, die Recherche K-3 „Abzug nur mit nachweisbarem Hinweis“. Beides
+zugleich geht nicht. Gewählt ist K-3: ein Abzug ohne Hinweis ist nicht wirksam, und die Lohn-CSV nennte eine falsche
+Zahl. Der Resturlaub steigt dadurch bei Betrieben mit Verfallstag und bei Jahrgängen, die ohne Hinweis abgezogen
+waren; das steht als erster Eintrag in „Was ist neu“.
+
+Zu Z-14: der Plan (E-Z14) wollte vor der Antwort der Kanzlei nichts bauen. Mit der Freigabe „wie nach der Recherche
+empfohlen“ gilt K-5: Vorgabe nein, ab einem Tag, ohne Rückwirkung, in der Warnung zur Höchstarbeitszeit als eigene
+Angabe. Die CSV-Spalte steht nur da, wenn in der Datei eine Wegzeit zählt; sonst bliebe die Datei nicht zeichengleich.
+
+Zum Support: im Einblick sind Urlaube, Anpassungen, Hinweise und Zeitkonto verschlossen. Mitarbeiterübersicht und Urlaub
+zeigen dort deshalb keinen Resturlaub. In der Akte rechneten „Urlaub umrechnen“ und der Vorschlag zum verkürzten Jahr
+ohne diese Grundlagen; beide stehen im Einblick nicht mehr da.
+
+Leistungsbudget: mit den neuen Ansichten waren es 263 Bausteine (Grenze 260) und 100,5 KB im gemeinsamen Baustein
+(Grenze 100). Die Grenzen bleiben. Was nur die Ansichten zu Zeit und Urlaub brauchen, liegt jetzt in
+`src/lib/dienstAm.ts` und `src/lib/urlaubsregeln.ts` und mit Zeitkonto, Urlaubsanspruch, Wegzeit und Zeitfeldern im
+Baustein `zeitregeln` (`vite.config.ts`). Gemessen: 259 Bausteine, gemeinsamer Baustein 99,8 KB, vor dem ersten Bild
+289,3 KB. Beim gemeinsamen Baustein bleiben 0,2 KB Luft.

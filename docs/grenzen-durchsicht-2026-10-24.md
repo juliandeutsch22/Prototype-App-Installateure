@@ -322,6 +322,8 @@ Nachtlauf darf nicht wegzuklicken sein.
   liegt bei der Lohnverrechnung (Kanzlei) — die Ersatzleistung für nicht
   verbrauchten Urlaub (§ 10 UrlG) rechnet sie aliquot mit dem Entgelt; eine
   zweite Rechnung in der App stünde neben ihrer und widerspräche ihr.
+  Seit 25.12.2026 gibt es dafür das Austrittsblatt mit den Tatsachen (E-B13,
+  „Neu mit Paket 21“ unten).
 - **Ein wieder geöffneter Eingang verliert die Verbindung zum verworfenen
   Angebot.** Das Journal hält den Wechsel des Stands, nicht den Verweis.
   Grund fachlich: der Verweis auf das Angebot ist seit M02b vom Journal
@@ -1332,3 +1334,30 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 - **Beim Eintragen für jemanden lässt sich kein Nachweis hochladen** (Z-9), nur „geprüft“ abhaken. Grund:
   Datenschutz — die Datei wird mit der Bestätigung gelöscht, und Eintragen und Bestätigen sind hier ein
   Schritt; sie läge nur, um sofort wieder wegzukommen.
+- **Frühere Dienstverhältnisse vor dem 25.12.2026 fehlen** (Z-5). Grund: Altdaten — beim Wiedereintritt
+  wurden Eintritt, Saldo-Start und Startwerte überschrieben; das Änderungsjournal führt sie nur teilweise,
+  und eine geratene Vorgeschichte ergäbe falsche Salden.
+- **Beim Wechsel der Arbeitstage rechnet Senklot den Urlaub nicht von selbst um, es schlägt nur vor** (Z-10). Grund: rechtlich — ob und wie umgerechnet wird, hängt von der Vereinbarung ab; Senklot
+  rechnet vor, der Betrieb entscheidet.
+- **Eine kürzere Verfallsfrist als die gesetzliche gibt es nicht als Einstellung** (Z-12). Grund: rechtlich —
+  sie ist als Vereinbarung nicht wirksam (§ 12 UrlG); lässt ein Kollektivvertrag sie wirksam zu, trägt der
+  Betrieb sie bei der Person als Anpassung mit Grund ein.
+- **Schon abgezogener alter Urlaub erscheint wieder, wenn kein Hinweis festgehalten ist** (Z-12). Grund:
+  rechtlich — ohne nachweisbaren Hinweis verjährt er nicht (EuGH C-120/21, OGH 8 ObA 23/23z). Ein früherer Hinweis
+  per Brief oder E-Mail lässt sich nachtragen.
+- **In den ersten sechs Monaten zeigt Senklot den ganzen Jahresanspruch, nicht den entstandenen Teil**
+  (§ 2 Abs 2 UrlG). Grund: fachlich — geplant wird Urlaub mit dem Jahresanspruch, und ein Vorgriff ist
+  erlaubt, wenn der Betrieb ihn genehmigt; den anteiligen Stand braucht erst die Abrechnung beim Austritt.
+- **Beim Umstellen vom festen Tag auf das Arbeitsjahr können sich zwei Ansprüche überschneiden** (Z-11). Grund:
+  rechtlich — das Gesetz lässt eine Kürzung nur für die Umstellung in die andere Richtung zu (§ 2 Abs 4 UrlG);
+  Senklot nimmt niemandem Tage weg. Bei einem festen Tag aus einer Einzelvereinbarung gibt es deshalb auch
+  keinen Vorschlag für das verkürzte Jahr (K-9).
+- **Ohne eigenen Schalter zählt die Wegzeit nicht als Arbeitszeit** (Z-14). Grund: rechtlich — die Fahrt von zu
+  Hause zur wechselnden Baustelle ist in Österreich nicht abschließend entschieden (K-5); der Betrieb stellt es
+  ab einem Tag um, frühere Zeiten bleiben. Dass die Fahrt ab dem Betrieb in Von–Bis gehört, steht am Feld.
+- **Die Vergütung von Wegzeit nach Kollektivvertrag rechnet Senklot nicht** (Z-14). Grund: liegt bei der
+  Lohnverrechnung; die CSV nennt Wegzeit und gezählte Wegzeit getrennt.
+- **Das Austrittsblatt nennt weder den anteiligen Urlaub des laufenden Jahres noch die Ersatzleistung** (E-B13).
+  Grund: liegt bei der Lohnverrechnung — beides hängt von der Art der Beendigung und vom Entgelt ab (§ 10 UrlG).
+- **Der Support sieht im Einblick keinen Urlaub und kein Zeitkonto**, auch nicht die Umrechnung und die Hinweise.
+  Grund: Datenschutz; ohne die Grundlagen stünde dort eine falsche Zahl.
