@@ -88,6 +88,7 @@ Gegenprobe heißt: dieselbe Prüfung gegen eine Kopie des Stands `052cede`, selb
   `wochenplanTrennung`, `zusammenhang`, `monatHeute`, `handyInhalt`, `planWiderruf`, `objektVerlauf`,
   `leerUnterLeiste`. Rot ist in `handyInhalt` die Lage der Hauptaktion, während der Arbeitstag läuft —
   am Stand `052cede` mit demselben Fehler rot (das runde Plus steht seither unten).
+- Rundgang unter der Inhaltsregel (`pruefen:inhaltsregel`): 18 von 18 grün.
 - Links-Lauf in Chromium und WebKit: rot nur, was am alten Stand ebenso rot ist (Schriftgrößen der
   Überschriften in `rollen` und `schriftskala`, der Kartenkopf in `zeileUndFlucht`, das Plus in
   `bewegungen` am iPhone).
