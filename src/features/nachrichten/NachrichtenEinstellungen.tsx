@@ -135,15 +135,17 @@ export default function NachrichtenEinstellungen() {
         title="Aufbewahrung"
         hint="Gilt für private Gespräche: ist die letzte Nachricht älter als die Frist, löscht der Nachtlauf das ganze Gespräch samt Anhängen. Baustellen-Threads gehören zur Akte und bleiben. Gemeldete Nachrichten bleiben, bis sie hier gelöscht werden."
       >
-        <SelectField
-          id="nachrichten-frist"
-          label="Private Gespräche löschen"
-          value={frist}
-          disabled={speichert}
-          onChange={(e) => void fristSpeichern(e.target.value)}
-        >
-          {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
-        </SelectField>
+        <div className="formular">
+          <SelectField
+            id="nachrichten-frist"
+            label="Private Gespräche löschen"
+            value={frist}
+            disabled={speichert}
+            onChange={(e) => void fristSpeichern(e.target.value)}
+          >
+            {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
+          </SelectField>
+        </div>
       </Card>
 
       <Card title={offene ? `Gemeldete Nachrichten · ${offene} offen` : 'Gemeldete Nachrichten'} buendig>

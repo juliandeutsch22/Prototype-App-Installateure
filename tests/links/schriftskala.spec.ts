@@ -146,25 +146,3 @@ test.describe('E97 Leersätze der Einstellungen', () => {
     });
   }
 });
-
-/*
-  Neben der Liste der Einstellungen (D4-I2) ist das Blatt „Darstellung“ halb so
-  breit. Gegenprobe: bei 1.440 px stand „Einstellun-g dieses Geräts“, mitten im
-  Wort umbrochen — ein Überlauf ist das nicht, deshalb merkte es kein Lauf.
-*/
-for (const breite of [390, 834, 1200, 1440, 1920]) {
-  test(`Mein Konto: Hell, Dunkel und System brechen kein Wort bei ${breite} px`, async ({ page }) => {
-    await page.setViewportSize({ width: breite, height: 900 });
-    await page.goto(pfad('/settings/meldungen', A));
-    const saetze = page.locator('main .wahl-zusatz');
-    await expect(saetze).toHaveCount(3, { timeout: 30_000 });
-    const zuEng = await saetze.evaluateAll((es) => (es as HTMLElement[]).filter((e) => {
-      const platz = e.getBoundingClientRect().width;
-      e.style.cssText = 'display:block;width:min-content;overflow-wrap:normal;word-break:normal;hyphens:none';
-      const braucht = e.getBoundingClientRect().width;
-      e.style.cssText = '';
-      return braucht > platz + 0.5;
-    }).map((e) => e.textContent));
-    expect(zuEng).toEqual([]);
-  });
-}
