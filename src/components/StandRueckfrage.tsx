@@ -32,7 +32,7 @@ export default function StandRueckfrage<E>({ frage, namen, onEntscheiden }: {
           <strong>Inzwischen geändert — übernehmen?</strong> Anderswo geändert, während hier bearbeitet wurde:{' '}
           {was.join(', ') || 'eine dieser Angaben'}. Wer die eigene Eingabe behält, überschreibt das beim Speichern.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => onEntscheiden(true)}>Übernehmen</Button>
           <Button type="button" variant="ghost" onClick={() => onEntscheiden(false)}>Meine Eingabe behalten</Button>
         </div>

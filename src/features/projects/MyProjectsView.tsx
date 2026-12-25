@@ -224,7 +224,7 @@ export default function MyProjectsView() {
               )}
 
               {vereinbart.umfang.some((u) => u.projekt === p.id) && (
-                <div className="mb-vorort">
+                <div className="mt-4">{/* Ohne `mb-vorort`: der Aufklapper bringt seine Linie selbst mit. */}
                   <VereinbarterUmfang umfang={vereinbart.umfang.filter((u) => u.projekt === p.id)} />
                 </div>
               )}
