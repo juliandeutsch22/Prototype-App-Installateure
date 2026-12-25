@@ -317,7 +317,7 @@ describe('Ändern und Löschen', () => {
     const bis = screen.getByLabelText('Zeitfenster bis');
     await userEvent.clear(bis);
     await userEvent.type(bis, '11:00');
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(terminAendern).toHaveBeenCalledTimes(1));
     // Tag und Uhrzeit gehören zusammen; die Teilnehmer gehen seit N-P-6 nicht mehr ungeändert mit.
     expect(terminAendern).toHaveBeenCalledWith('t1', { datum: '2026-06-02', zeitVon: '08:00', zeitBis: '11:00' }, 1000);
@@ -334,7 +334,7 @@ describe('Ändern und Löschen', () => {
     await userEvent.type(screen.getByLabelText('Notiz'), '!');
     terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' }); });
     getTermin.mockResolvedValue({ ...LIEFERUNG, ...fremd, updatedAt: 2000 });
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   }
 
   it('hat inzwischen jemand den Termin verschoben, bleibt das stehen', async () => {
@@ -347,7 +347,7 @@ describe('Ändern und Löschen', () => {
     await notizErgaenzen({ notiz: 'Wannen, 3 Paletten' });
     expect(await screen.findByText(/während hier bearbeitet wurde: Notiz\./)).toBeInTheDocument();
     expect(terminAendern).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Änderung speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(screen.getByLabelText('Notiz')).toHaveValue('Wannen, 3 Paletten');
   });
@@ -359,7 +359,7 @@ describe('Ändern und Löschen', () => {
     await userEvent.type(screen.getByLabelText('Notiz'), '!');
     terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('x'), { code: 'SL409' }); });
     getTermin.mockResolvedValue(null);
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Inzwischen gelöscht — es gibt nichts mehr zu ändern.')).toBeInTheDocument();
   });
 

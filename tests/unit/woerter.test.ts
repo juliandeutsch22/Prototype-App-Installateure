@@ -60,7 +60,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/liegenschaften/TopFormular.tsx': 1,
       'src/features/orders/MaterialCatalog.tsx': 1,
       'src/features/quotes/QuotesView.tsx': 1,
-      'src/features/termine/TerminFormular.tsx': 1,
     },
     falsch: ['Änderung speichern', 'Änderungen speichern'],
     richtig: ['Speichern', 'Sperrfrist speichern'],
