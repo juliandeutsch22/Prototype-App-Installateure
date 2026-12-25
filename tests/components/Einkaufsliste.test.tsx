@@ -472,6 +472,18 @@ describe('Einkaufsliste — die Großhändler pflegen', () => {
 });
 
 describe('Einkaufsliste — eigenes Material des Büros', () => {
+  it('zeigt eine Menge nie im Stempel — der gehört Nummern', async () => {
+    zeige([
+      // Zu bestellen, noch ohne Großhändler (mit der Auswahl daneben), schon bestellt.
+      anf({ id: 'a' }),
+      anf({ id: 'b', supplierId: undefined }),
+      anf({ id: 'c', bestelltAm: '2026-12-01T08:00:00Z' as never }),
+    ]);
+    const mengen = await screen.findAllByText('2 Stk');
+    expect(mengen).toHaveLength(3);
+    for (const m of mengen) expect(m.closest('.zeile-nr')).toBeNull();
+  });
+
   it('steht mit der Anforderung in EINER Zeile, Kommission „Lager“', async () => {
     zeige([anf({ id: 'a', projectNumber: 'B-1' })], undefined, [posten({ id: 'p1' })]);
     const zeile = (await screen.findByText('12 Stk')).closest('li')!;

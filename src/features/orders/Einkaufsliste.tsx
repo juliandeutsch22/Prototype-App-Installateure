@@ -381,6 +381,8 @@ export default function Einkaufsliste({
       ) : (
         gruppen.map((g) => {
           const h = g.supplierId ? nachId.get(g.supplierId) : undefined;
+          // Ohne Großhändler steht in jeder Zeile die Auswahl, wohin sie gehört.
+          const mitAuswahl = !g.supplierId && grosshaendler.length > 0;
           const titel = g.supplierId ? h?.name ?? 'Unbekannter Großhändler' : 'Ohne Großhändler';
           return (
             <Card key={g.supplierId ?? 'ohne'} title={titel}>
@@ -395,20 +397,22 @@ export default function Einkaufsliste({
                       <ListRow
                         key={z.schluessel}
                         title={z.bezeichnung}
-                        // Rechts die Menge (D3-P8). Wo dort noch die Auswahl steht, neben dem Namen wie bei Bestelltem — sonst
-                        // drückt sie am Tablet Auswahl und Papierkorb in zwei Reihen.
-                        {...(!g.supplierId && grosshaendler.length > 0
-                          ? { nummer: mengeText(z.menge, z.einheit) } : { wert: mengeText(z.menge, z.einheit) })}
+                        // Rechts die Menge (D3-P8). Wo dort noch die Auswahl steht, zuerst unter dem Namen wie bei Bestelltem —
+                        // sonst drückt sie am Tablet Auswahl und Papierkorb in zwei Reihen. Nie als Stempel: der gehört Nummern.
+                        wert={mitAuswahl ? undefined : mengeText(z.menge, z.einheit)}
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
                           begleit([
+                            mitAuswahl && <Nummer key="menge">{mengeText(z.menge, z.einheit)}</Nummer>,
                             z.artikelnummer && <span key="nr">Art.-Nr. <Nummer>{z.artikelnummer}</Nummer></span>,
                             ...wofuer(z.kommissionen), gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
                             ...(z.stornos ?? [])])
                         }
                       >
-                        {!g.supplierId && grosshaendler.length > 0 && (
+                        {mitAuswahl && (
+                          // Am Handy nimmt die Auswahl, was der Papierkorb übrig lässt — er stand sonst allein in einer Reihe.
+                          <div className="min-w-0 flex-[1_1_10rem] md:w-72 md:flex-none">
                           <SelectField
                             id={`zuordnen-${z.schluessel}`}
                             label=""
@@ -441,6 +445,7 @@ export default function Einkaufsliste({
                               <option key={x.id} value={x.id}>{x.name}</option>
                             ))}
                           </SelectField>
+                          </div>
                         )}
                         <IconButton
                           label={`${z.bezeichnung} von der Einkaufsliste nehmen`}
@@ -529,8 +534,8 @@ export default function Einkaufsliste({
                           <ListRow
                             key={o.id}
                             title={o.bezeichnung}
-                            nummer={mengeText(o.menge, o.einheit)}
                             subtitle={<Angaben teile={[
+                              <Nummer key="menge">{mengeText(o.menge, o.einheit)}</Nummer>,
                               ...(o.art === 'lager' ? ['fürs Lager', o.notiz] : [o.kommission && wofuer([o.kommission])[0], o.wer]),
                               !b.bestellungId && o.bestelltAm ? `bestellt ${datumKurz(localDateStr(new Date(o.bestelltAm)))}` : '',
                               gebrauchtBisText(o.gebrauchtBis),
