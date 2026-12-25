@@ -9658,7 +9658,7 @@
   "ziel": "ZahlWertFeld"
  },
  {
-  "datei": "src/features/settings/MaterialaufschlagFelder.tsx",
+  "datei": "src/features/settings/MaterialaufschlagKarte.tsx",
   "art": "beschriftung",
   "text": "Warengruppe",
   "ziel": "InputField"
@@ -9993,7 +9993,7 @@
   "text": "Interne Kostensätze"
  },
  {
-  "datei": "src/features/settings/SettingsView.tsx",
+  "datei": "src/features/settings/MaterialaufschlagKarte.tsx",
   "art": "blatt",
   "text": "Materialaufschlag"
  },
