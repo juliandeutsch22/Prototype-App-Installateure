@@ -274,7 +274,8 @@ test.describe('B2 Zeile verschwindet', () => {
         400 ms. Bliebe es wirklich stehen, ist es nach 5 s noch da.
       */
       const ende = performance.now() + 5000;
-      while (ul.querySelector('[data-geist]') && performance.now() < ende) await new Promise((r) => setTimeout(r, 50));
+      // Und der Nachbar: er gleitet für sich, das Abbild kann vor ihm fertig sein (WebKit unter Last: 5 px Rest, 25.12.2026).
+      while ((ul.querySelector('[data-geist]') || nachbar.getAnimations().length > 0) && performance.now() < ende) await new Promise((r) => setTimeout(r, 50));
       const geist = ul.querySelector('[data-geist]');
       return { hoehe, vorher, bilder, geistAmEnde: !!geist, endeOben: inListe() };
     });
