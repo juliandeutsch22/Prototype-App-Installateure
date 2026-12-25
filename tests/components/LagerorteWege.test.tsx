@@ -189,6 +189,34 @@ describe('Fahrzeuge (Einstellungen)', () => {
     }));
   });
 
+  /* M-7 (Paket 25). GEGENPROBE: ohne die Änderung gibt es das Feld nicht, und die Liste nennt nur den Standardfahrer. */
+  it('weitere Fahrer: stehen in der Liste, werden gewählt und mitgespeichert', async () => {
+    rolle = 'Verwaltung';
+    fahrzeuge = [{ ...fahrzeuge[0], weitereFahrer: ['tom'] }, { ...fahrzeuge[1], weitereFahrer: [] }];
+    mit(<FahrzeugeView />);
+    expect(await screen.findByText('Weitere Fahrer: Tom')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('W-999Z'));
+    const wahl = await screen.findByRole('group', { name: /^Weitere Fahrer/ });
+    // Tom ist hier Standardfahrer — er steht nicht noch einmal zur Wahl.
+    expect(within(wahl).queryByRole('checkbox', { name: 'Tom' })).not.toBeInTheDocument();
+    await userEvent.click(within(wahl).getByRole('checkbox', { name: 'Max Monteur' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(fahrzeugSpeichern).toHaveBeenCalledWith({
+      id: 'f2', kennzeichen: 'W-999Z', bezeichnung: null, standardfahrerUid: 'tom', weitereFahrer: ['max'], aktiv: true,
+    }));
+  });
+
+  it('kennt die Datenbank die Liste noch nicht, fehlt das Feld und nichts wird mitgeschickt', async () => {
+    rolle = 'Verwaltung';
+    mit(<FahrzeugeView />);
+    await userEvent.click(await screen.findByText('W-999Z'));
+    expect(await screen.findByRole('combobox', { name: /^Standardfahrer/ })).toHaveValue('tom');
+    expect(screen.queryByRole('group', { name: /^Weitere Fahrer/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(fahrzeugSpeichern).toHaveBeenCalledTimes(1));
+    expect((fahrzeugSpeichern.mock.calls[0] as unknown[])[0]).not.toHaveProperty('weitereFahrer');
+  });
+
   it('das Rücklagern durch den Fahrer erlaubt nur die Geschäftsführung', async () => {
     rolle = 'Verwaltung';
     const { unmount } = mit(<FahrzeugeView />);

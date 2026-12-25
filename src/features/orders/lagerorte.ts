@@ -41,21 +41,28 @@ export function weitereOrte<T extends Lagerort>(orte: readonly T[], art?: 'lager
   return ortReihenfolge(orte.filter((o) => o.aktiv && o.art !== 'haupt' && (!art || o.art === art)));
 }
 
-/** Die Fahrzeuglager der Fahrzeuge, deren Standardfahrer diese Person ist. */
+/** Fährt diese Person das Fahrzeug — als Standardfahrer oder weiterer Fahrer (M-7)? Dieselbe Frage wie `app.faehrt`. */
+const faehrt = (f: Fahrzeug, uid: string): boolean => f.standardfahrerUid === uid || !!f.weitereFahrer?.includes(uid);
+
+/** Die Fahrzeuglager der Fahrzeuge, die diese Person fährt — zuerst die, deren Standardfahrer sie ist. */
 export function eigeneFahrzeugOrte<T extends Lagerort>(
   orte: readonly T[],
   fahrzeuge: readonly Fahrzeug[],
   uid: string,
 ): T[] {
-  const meine = new Set(fahrzeuge.filter((f) => f.aktiv && f.standardfahrerUid === uid).map((f) => f.id));
-  return weitereOrte(orte, 'fahrzeug').filter((o) => !!o.fahrzeugId && meine.has(o.fahrzeugId));
+  const meine = new Map(fahrzeuge.filter((f) => f.aktiv && faehrt(f, uid)).map((f) => [f.id, f.standardfahrerUid === uid ? 0 : 1]));
+  return weitereOrte(orte, 'fahrzeug')
+    .filter((o) => !!o.fahrzeugId && meine.has(o.fahrzeugId))
+    // Die Vorbelegung nimmt das erste: beim Standardfahrer bleibt es sein eigenes.
+    .sort((a, b) => meine.get(a.fahrzeugId!)! - meine.get(b.fahrzeugId!)!);
 }
 
 /**
  * Aus welchen Fahrzeugen beim Abhaken gebucht werden darf — dieselbe Regel
  * wie in `laden_umschalten`: ein Fahrzeug, das ein Eingeteilter oder man
  * selbst fährt, oder ein Poolfahrzeug ohne Standardfahrer; die Leitung aus
- * jedem. Vorgeschlagen wird das eigene Standardfahrzeug, sonst das Hauptlager.
+ * jedem. Vorgeschlagen wird das eigene Standardfahrzeug, sonst eines, das man
+ * mitfährt (M-7), sonst das Hauptlager.
  */
 export function abhakOrte(
   orte: readonly Lagerort[],
@@ -64,11 +71,11 @@ export function abhakOrte(
   eingeteilt: readonly string[],
   fuehrung: boolean,
 ): { orte: Lagerort[]; vorschlag: string } {
-  const fahrer = new Map(fahrzeuge.map((f) => [f.id, f.standardfahrerUid ?? null]));
+  const nachId = new Map(fahrzeuge.map((f) => [f.id, f]));
   const erlaubt = weitereOrte(orte, 'fahrzeug').filter((o) => {
     if (fuehrung) return true;
-    const wer = o.fahrzeugId ? fahrer.get(o.fahrzeugId) : undefined;
-    return wer === null || wer === uid || (!!wer && eingeteilt.includes(wer));
+    const f = o.fahrzeugId ? nachId.get(o.fahrzeugId) : undefined;
+    return !!f && (!f.standardfahrerUid || faehrt(f, uid) || eingeteilt.some((person) => faehrt(f, person)));
   });
   const eigenes = eigeneFahrzeugOrte(erlaubt, fahrzeuge, uid)[0];
   return { orte: erlaubt, vorschlag: eigenes?.id ?? HAUPTLAGER };

@@ -14,7 +14,27 @@ export function listLagerorte(companyId: string): Promise<WithId<Lagerort>[]> {
 }
 
 export function listFahrzeuge(companyId: string): Promise<WithId<Fahrzeug>[]> {
-  return abfragen<Fahrzeug>('fahrzeuge', companyId, { sortiere: { feld: 'kennzeichen' } });
+  return Promise.all([
+    abfragen<Fahrzeug>('fahrzeuge', companyId, { sortiere: { feld: 'kennzeichen' } }),
+    weitereFahrer(companyId),
+  ]).then(([fahrzeuge, weitere]) => (weitere === null ? fahrzeuge : fahrzeuge.map((f) => ({
+    ...f, weitereFahrer: weitere.filter((w) => w.fahrzeugId === f.id).map((w) => w.userId),
+  }))));
+}
+
+/**
+ * Die weiteren Fahrer (M-7) — `null` nur, wenn die Datenbank die Tabelle noch
+ * nicht kennt (die App kann einen Augenblick früher draußen sein als die
+ * Migration). Jeder andere Fehler bleibt einer: eine still leere Liste würde
+ * beim nächsten Speichern des Fahrzeugs alle weiteren Fahrer entfernen.
+ */
+async function weitereFahrer(companyId: string): Promise<{ fahrzeugId: string; userId: string }[] | null> {
+  try {
+    return await abfragen<{ fahrzeugId: string; userId: string }>('fahrzeug_fahrer', companyId, { spalten: 'id, fahrzeug_id, user_id' });
+  } catch (err) {
+    if (/fahrzeug_fahrer/.test(String(err)) && /schema cache|does not exist/.test(String(err))) return null;
+    throw err;
+  }
 }
 
 /** Ein Fahrzeug anlegen (ohne `id`) oder ändern — samt seinem Fahrzeuglager. */
@@ -23,6 +43,8 @@ export async function fahrzeugSpeichern(f: {
   kennzeichen: string;
   bezeichnung?: string | null;
   standardfahrerUid?: string | null;
+  /** Ohne Angabe bleiben die weiteren Fahrer, wie sie sind. */
+  weitereFahrer?: string[];
   aktiv: boolean;
 }): Promise<string> {
   const { data, error } = await derClient().rpc('fahrzeug_speichern', {
@@ -31,6 +53,7 @@ export async function fahrzeugSpeichern(f: {
       kennzeichen: f.kennzeichen,
       bezeichnung: f.bezeichnung ?? null,
       standardfahrer_uid: f.standardfahrerUid ?? null,
+      ...(f.weitereFahrer ? { weitere_fahrer: f.weitereFahrer } : {}),
       aktiv: f.aktiv,
     },
   });

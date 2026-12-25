@@ -934,7 +934,7 @@ export default function OrderView() {
         </List>
       </Card>
 
-      {/* Was im eigenen Fahrzeug liegt (M04a) — nur für den Standardfahrer, sonst nichts. */}
+      {/* Was im eigenen Fahrzeug liegt (M04a) — nur für seine Fahrer, sonst nichts. */}
       <MeinFahrzeug />
 
       <section id="meine-anforderungen" ref={meineRef} className="space-y-3 lg:space-y-5" aria-label="Meine Anforderungen">

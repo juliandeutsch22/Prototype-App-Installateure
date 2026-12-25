@@ -17,7 +17,7 @@ import { UmlagernDialog } from './LagerDialoge';
 
 /**
  * MEIN FAHRZEUG (M04a): was im eigenen Fahrzeug liegt — für den
- * Standardfahrer, nur zum Lesen. Wenn der Betrieb es erlaubt
+ * Standardfahrer und die weiteren Fahrer (M-7), nur zum Lesen. Wenn der Betrieb es erlaubt
  * (`lagerRueckgabeFahrer`), lagert er bei der Rückgabe selbst ins Hauptlager
  * zurück; sonst bucht das Lager. Verwaltung und Leitung dürfen ohnehin
  * umlagern.

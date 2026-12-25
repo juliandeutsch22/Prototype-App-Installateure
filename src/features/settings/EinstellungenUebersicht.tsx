@@ -79,7 +79,7 @@ const STICHWORTE: Record<string, string> = {
   konten: 'BMD, Debitoren, Anzahlungen, Erlöskonten, Steuercodes, Bankkonto, Kassa, Kartenzahlungen, Scheck, Skonti',
   support: 'Einblick gewähren, Support, bisherige Zugänge',
   zeitfelder: 'Eigene Angaben zur Zeitbuchung, Kostenstelle, Kilometer, Auftragsnummer, Pflichtfeld, Auswahl, Fassung',
-  fahrzeuge: 'Kennzeichen, Standardfahrer, Fahrzeuglager, Kennzeichen aus Buchungen, Rücklagern durch den Fahrer',
+  fahrzeuge: 'Kennzeichen, Standardfahrer, weitere Fahrer, Fahrzeuglager, Kennzeichen aus Buchungen, Rücklagern durch den Fahrer',
   module: 'Bereiche ein- und ausschalten',
   sicherung: 'Nächtliche Sicherung, Daten herunterladen, Belegarchiv',
   papierkorb: 'Verworfene Angebote und Handwerksscheine, wiederherstellen, endgültig löschen, Hinweis nach Tagen (Frist)',
@@ -92,7 +92,7 @@ const EINGETEILT = new Set(EINSTELLUNGS_GRUPPEN.flat().flatMap((g) => g.pfade));
 const INHALT: Record<string, string> = {
   meldungen: 'Meldungen, Darstellung und Passwort',
   zeitfelder: 'Eigene Angaben zur Zeitbuchung',
-  fahrzeuge: 'Kennzeichen und Standardfahrer',
+  fahrzeuge: 'Kennzeichen und Fahrer',
   konten: 'Konten für die Kanzlei',
   sicherung: 'Nächtliche Sicherung und Belegarchiv',
   support: 'Einblick gewähren und beenden',

@@ -116,7 +116,7 @@ beforeAll(async () => {
     zweites Hauptlager an noch schreibt er eigene Bewegungen.
   */
   expect((await admin.from('lagerorte').insert({ company_id: BETRIEB, art: 'haupt', bezeichnung: 'Hauptlager' })).error).toBeNull();
-  const fz = await chef.client.rpc('fahrzeug_speichern', { p_fahrzeug: { kennzeichen: 'W-RUECK1', standardfahrer_uid: monteur.uid, aktiv: true } });
+  const fz = await chef.client.rpc('fahrzeug_speichern', { p_fahrzeug: { kennzeichen: 'W-RUECK1', standardfahrer_uid: monteur.uid, weitere_fahrer: [chef.uid], aktiv: true } });
   expect(fz.error).toBeNull();
   const busOrt = (await admin.from('lagerorte').select('id').eq('fahrzeug_id', fz.data).single()).data!.id as string;
   const artikel = await chef.client.from('materials')
@@ -253,6 +253,8 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
     const lagerVorher = async () => ({
       orte: (await admin.from('lagerorte').select('id, art, bezeichnung, fahrzeug_id, aktiv').eq('company_id', BETRIEB).order('id')).data,
       fahrzeuge: (await admin.from('fahrzeuge').select('id, kennzeichen, standardfahrer_uid, aktiv').eq('company_id', BETRIEB).order('id')).data,
+      // M-7: wer das Fahrzeug mitfährt.
+      fahrer: (await admin.from('fahrzeug_fahrer').select('id, fahrzeug_id, user_id').eq('company_id', BETRIEB).order('id')).data,
       bestaende: (await admin.from('lagerbestaende').select('lagerort_id, material_id, menge, revision').eq('company_id', BETRIEB).order('lagerort_id')).data,
       bewegungen: (await admin.from('lagerbewegungen').select('id, art, menge, bestand_nachher, lagerort_id, gegenort_id, vorgang')
         .eq('company_id', BETRIEB).order('id')).data,
@@ -266,6 +268,7 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
     });
     const lager = await lagerVorher();
     expect(lager.orte!.map((o) => o.art).sort()).toEqual(['fahrzeug', 'haupt']);
+    expect(lager.fahrer).toHaveLength(1);
     expect(lager.bestaende).toEqual([expect.objectContaining({ menge: 4, revision: 1 })]);
     expect(lager.bewegungen!.filter((b) => b.art === 'umlagerung')).toHaveLength(2);
     expect(lager.befehle).toHaveLength(2);

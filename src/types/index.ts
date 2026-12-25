@@ -301,8 +301,8 @@ export interface Company {
    */
   papierkorbFristTage?: number | null;
   /**
-   * Der Standardfahrer lagert aus seinem Fahrzeug selbst ins Hauptlager
-   * zurück (M04a). Ab Werk aus: das Lager bucht die Verwaltung oder die Leitung.
+   * Wer das Fahrzeug fährt, lagert daraus selbst ins Hauptlager
+   * zurück (M04a, M-7). Ab Werk aus: das Lager bucht die Verwaltung oder die Leitung.
    */
   lagerRueckgabeFahrer?: boolean;
   /**
@@ -1379,6 +1379,11 @@ export interface Fahrzeug {
   bezeichnung?: string | null;
   /** Wer es gewöhnlich fährt — optional; daraus kommen „Mein Fahrzeug“ und Vorschläge. */
   standardfahrerUid?: string | null;
+  /**
+   * Wer es sonst noch fährt (M-7) — mit denselben Rechten am Bestand.
+   * Leer (`undefined`), solange die Datenbank die Liste noch nicht kennt.
+   */
+  weitereFahrer?: string[];
   aktiv: boolean;
   angelegtAm?: number;
   geaendertAm?: number;

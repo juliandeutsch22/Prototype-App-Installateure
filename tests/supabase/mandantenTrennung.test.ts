@@ -116,7 +116,7 @@ const FUER_ALLE = ['assignments', 'aussteller_staende', 'baustelle_alte_nummern'
     M04a: Orte, Fahrzeuge und der Bestand je Ort — wie der Bestand am
     Artikel (`materials`) für jede Rolle; der Monteur sieht „Mein Fahrzeug“.
   */
-  'fahrzeuge', 'lagerbestaende', 'lagerorte',
+  'fahrzeug_fahrer', 'fahrzeuge', 'lagerbestaende', 'lagerorte',
   /*
     M06b: die Definitionen und Fassungen der freien Zeitfelder — jede Rolle
     bucht, also braucht jede die Maske. Die Werte selbst stehen bei den Zeiten.

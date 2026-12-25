@@ -97,7 +97,9 @@ beforeAll(async () => {
   });
   // M04a: der Monteur ist Standardfahrer eines Fahrzeugs; ein zweites gehört dem Kollegen.
   await einfuegen('fahrzeuge', { company_id: BETRIEB, kennzeichen: 'W-LO-1', standardfahrer_uid: monteur.uid });
-  await einfuegen('fahrzeuge', { company_id: BETRIEB, kennzeichen: 'W-LO-2', standardfahrer_uid: kollege.uid });
+  const zweites = await einfuegen('fahrzeuge', { company_id: BETRIEB, kennzeichen: 'W-LO-2', standardfahrer_uid: kollege.uid });
+  // M-7: das des Kollegen fährt der Monteur mit.
+  await einfuegen('fahrzeug_fahrer', { company_id: BETRIEB, fahrzeug_id: zweites, user_id: monteur.uid });
   // Eine Bewegung im Lager, die er erfasst hat — Buchhaltungsunterlage, sie bleibt (Befund aus F14).
   const artikel = await einfuegen('materials', { company_id: BETRIEB, name: 'Rohr LO', lagerartikel: true, stock: 0 });
   await einfuegen('lagerbewegungen', {
@@ -126,6 +128,7 @@ describe('Eine Person der Belegschaft', () => {
       einstellungen: 1, fehlerprotokoll: 1, einsaetze: 1, ruestlisten: 1, baustellen: 1, termine: 0, geburtsdatum: 0,
       // M04a: als Standardfahrer eingetragen — das geht sofort, das Fahrzeug bleibt.
       standardfahrer: 1,
+      weiterer_fahrer: 1,
       // F13/F16: ihr Name an verbuchten Bankbewegungen und an Belegen per Mail (Prüfungen mit Inhalt:
       // `kontoauszugVerbuchen.test.ts`, `belegMail.test.ts`).
       bank_buchungen: 0, beleg_versand: 0,
@@ -182,6 +185,8 @@ describe('Eine Person der Belegschaft', () => {
       { kennzeichen: 'W-LO-1', standardfahrer_uid: null },
       { kennzeichen: 'W-LO-2', standardfahrer_uid: kollege.uid },
     ]);
+    // M-7: als weiterer Fahrer steht er nirgends mehr.
+    expect(await zaehle('fahrzeug_fahrer', 'user_id', monteur.uid)).toBe(0);
 
     // Die Gegenprobe: was aufbewahrt werden muss, und was dem Kollegen gehört.
     expect(await zaehle('time_entries', 'user_id', monteur.uid)).toBe(1);
@@ -347,6 +352,7 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   monatsbilanzen: { auf: 'Monatsbilanzen' },
   einsaetze: { sofort: 'einsaetze' },
   fahrzeuge_als_standardfahrer: { sofort: 'standardfahrer' },
+  fahrzeuge_als_weiterer_fahrer: { sofort: 'weiterer_fahrer' },
   ruestlisten: { sofort: 'ruestlisten' },
   baustellen: { sofort: 'baustellen' },
   materialanforderungen: { auf: 'Materialanforderungen' },

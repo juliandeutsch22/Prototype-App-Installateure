@@ -72,6 +72,23 @@ describe('Fahrzeuge einer Person', () => {
     expect(abhakOrte(ORTE, FAHRZEUGE, 'chef', [], true).orte.map((o) => o.id)).toEqual(['o-max', 'o-tom', 'o-pool']);
   });
 
+  /*
+    M-7 (Paket 25). GEGENPROBE: ohne `weitereFahrer` in `faehrt` findet Lena
+    kein Fahrzeug, und Toms Bus steht ihr beim Abhaken nicht zur Wahl.
+  */
+  it('weitere Fahrer sehen das Fahrzeug wie der Standardfahrer — ein Dritter nicht', () => {
+    const mit = FAHRZEUGE.map((f) => (f.id === 'f-tom' ? { ...f, weitereFahrer: ['lena', 'max'] } : { ...f, weitereFahrer: [] }));
+    expect(eigeneFahrzeugOrte(ORTE, mit, 'lena').map((o) => o.id)).toEqual(['o-tom']);
+    // Max fährt Toms Bus mit; sein eigener bleibt der erste und damit die Vorbelegung.
+    expect(eigeneFahrzeugOrte([BUS_TOM, BUS_MAX], mit, 'max').map((o) => o.id)).toEqual(['o-max', 'o-tom']);
+    expect(abhakOrte(ORTE, mit, 'max', ['max'], false).vorschlag).toBe('o-max');
+    expect(eigeneFahrzeugOrte(ORTE, mit, 'anna')).toEqual([]);
+    expect(abhakOrte(ORTE, mit, 'lena', ['lena'], false)).toEqual({ orte: [BUS_TOM, POOL], vorschlag: 'o-tom' });
+    // Lena ist eingeteilt: aus dem Bus, den sie mitfährt, hakt auch Anna ab.
+    expect(abhakOrte(ORTE, mit, 'anna', ['anna', 'lena'], false).orte.map((o) => o.id)).toEqual(['o-tom', 'o-pool']);
+    expect(abhakOrte(ORTE, mit, 'anna', ['anna'], false).orte).toEqual([POOL]);
+  });
+
   // Gleich geschrieben ist gleich (ohne Bindestrich, Leerzeichen) prüft die
   // Datenbank selbst: tests/supabase/lagerorte.test.ts.
   it('ein Fahrzeug steht mit Kennzeichen und Bezeichnung in der Liste', () => {

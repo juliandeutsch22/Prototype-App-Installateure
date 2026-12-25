@@ -39,6 +39,8 @@ export const SOFORT_GELOESCHT: Record<string, string> = {
   termine: 'Termine',
   // M04a: das Fahrzeug bleibt, nur ohne Standardfahrer.
   standardfahrer: 'Eintragungen als Standardfahrer eines Fahrzeugs',
+  // M-7: ebenso als weiterer Fahrer.
+  weiterer_fahrer: 'Eintragungen als weiterer Fahrer eines Fahrzeugs',
   // M10/B09: die Nachricht bleibt als Platzhalter „Gelöschtes Konto“, Text und Anhänge gehen.
   nachrichten: 'Eigene Nachrichten (Text und Anhänge)',
   nachrichten_teilnehmer: 'Teilnahmen an Gesprächen',
