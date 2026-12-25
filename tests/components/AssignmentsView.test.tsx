@@ -7,6 +7,9 @@ import type { AppUser, Assignment, EinsatzMaterial, Material, Project, RuestPosi
 import AssignmentsView from '@/features/assignments/AssignmentsView';
 import { listTermineImZeitraum } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
+import { listAbwesendInRange } from '@/lib/db/vacations';
+import { listProjectsByNumbers } from '@/lib/db/projects';
+import { aktualisierenAusloesen } from '@/lib/aktualisieren';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
@@ -128,11 +131,13 @@ vi.mock('@/lib/db/assignments', () => ({
     return loeschenScheitert ? Promise.reject(new Error('kein Netz')) : Promise.resolve();
   },
   einsatzFolgetageEntfernen: (...a: unknown[]) => folgeEntfernen(...a),
+  einsatzUmplanen: (...a: unknown[]) => umplane(...a),
   einsatzFolgetage: (...a: unknown[]) => {
     folgetage(...a);
     return folgeFehler ? Promise.reject(new Error('kein Netz')) : Promise.resolve(folgeAntwort);
   },
 }));
+const umplane = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ id: 'e1', anderswo: false, ruestliste: null }));
 /* Entfernen über mehrere Tage (V13) — geprüft wird die Datenbank in einsatzFolgetageAendern.test.ts. */
 const folgeEntfernen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => [
   { datum: '2026-09-02', entfernt: 1, ruestliste: null, inArbeit: 0 },
@@ -1015,6 +1020,60 @@ describe('Abwesenheiten nicht geladen (P-5)', () => {
   });
 });
 
+/* P-4 (Durchsicht 23.11.2026): auch der offene Tag bleibt aktuell. */
+describe('Der offene Tag bleibt aktuell (P-4)', () => {
+  const plane = async () => {
+    zeige();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
+  };
+  const krank = { userId: 'u1', von: HEUTE, bis: HEUTE, grund: null, zeiten: null };
+
+  it('„Jetzt aktualisieren“ holt Abwesenheiten und Termine neu; die Eingabe bleibt', async () => {
+    await plane();
+    const termineVorher = vi.mocked(listTermineImZeitraum).mock.calls.length;
+    weitereAbwesend = [krank];
+    act(() => aktualisierenAusloesen());
+    expect((await screen.findAllByText(/abwesend/)).length).toBeGreaterThan(0);
+    expect(vi.mocked(listTermineImZeitraum).mock.calls.length).toBe(termineVorher + 1);
+    expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked();
+  });
+
+  it('meldet sich jemand krank, während geplant wird, sagt es die Meldung nach dem Speichern', async () => {
+    await plane();
+    weitereAbwesend = [krank];
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    expect(await screen.findByText(/Einsatz gespeichert — Max Mustermann ist am .* inzwischen abwesend\./)).toBeInTheDocument();
+    expect(speichere).toHaveBeenCalledTimes(1);
+  });
+
+  it('bleibt gleich: wer schon als abwesend dastand, wird nicht noch einmal gemeldet; ohne Antwort zählt das Gespeicherte', async () => {
+    weitereAbwesend = [krank];
+    await plane();
+    await screen.findAllByText(/abwesend/);
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    expect(await screen.findByText('Einsatz gespeichert')).toBeInTheDocument();
+    expect(screen.queryByText(/inzwischen abwesend/)).toBeNull();
+    vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await waitFor(() => expect(speichere).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+});
+
+/* N-P-5: die Baustelle eines geplanten Einsatzes kann inzwischen abgeschlossen sein. */
+describe('Abgeschlossene Baustelle wird benannt (N-P-5)', () => {
+  it('im Formular und in der Meldung nach dem Kopieren', async () => {
+    vi.mocked(listProjectsByNumbers).mockResolvedValueOnce([{ ...PROJEKT, id: 'p9', projectNumber: '2025-900', customerName: 'Altbau Gruber', status: 'Abgeschlossen' } as Project & { id: string }]);
+    einsaetze = [{ id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2025-900', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string }];
+    folgeAntwort = [{ datum: '2026-09-02', ergebnis: 'geplant', eingeteilt: ['Max Mustermann'], abwesend: [], anderswo: [] }];
+    zeige({ datum: HEUTE, projectNumber: '2025-900' });
+    expect(await screen.findByText(/Baustelle ist abgeschlossen\. Einplanen geht trotzdem/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /^Altbau Gruber \(2025-900\) auf .* kopieren$/ }));
+    expect(await screen.findByText(/kopiert · Baustelle ist abgeschlossen/)).toBeInTheDocument();
+  });
+});
+
 describe('Einsatz löschen', () => {
   it('sagt es, wenn das Löschen scheitert', async () => {
     einsaetze = [
@@ -1698,14 +1757,14 @@ describe('Einsatzplanung — mehrere Tage', () => {
     expect(screen.queryByText(/Nicht an jedem Tag wie gewählt/)).toBeNull();
   });
 
-  it('verlangt ein Ende nach dem ersten Tag und höchstens 62 Tage', async () => {
+  it('verlangt ein Ende nach dem ersten Tag und höchstens ein Jahr', async () => {
     await waehleMax();
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
     expect(await screen.findByText(/„bis einschließlich“ nach dem ersten Tag/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('bis einschließlich'), '2026-11-02');
+    await userEvent.type(screen.getByLabelText('bis einschließlich'), '2027-09-02');
     await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
-    expect(await screen.findByText(/höchstens 62 Tage/)).toBeInTheDocument();
+    expect(await screen.findByText(/höchstens 366 Tage/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
     expect(folgetage).not.toHaveBeenCalled();
   });
@@ -1818,5 +1877,44 @@ describe('Tag planen — lädt die Woche, zählt den Monat', () => {
     // Auch außerhalb der geladenen Woche.
     expect(screen.getByRole('button', { name: /^Donnerstag, 3\. September, 1 Baustelle geplant$/ })).toBeInTheDocument();
     expect(zaehlungen).toEqual(['2026-09-01…2026-09-30']);
+  });
+});
+
+describe('Einer fällt aus — Ersetzen (D4-C1)', () => {
+  const MAX_HEUTE = { id: 'e1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string };
+
+  it('in der Liste des Tages steht, wer fehlt, mit „Ersetzen“ — der Freie übernimmt denselben Einsatz', async () => {
+    umplane.mockClear();
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: null, zeiten: null }];
+    zeige();
+    expect(await screen.findByText('fehlt an diesem Tag (abwesend)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Max Mustermann ersetzen' }));
+    const f = within(screen.getByRole('dialog', { name: 'Einsatz ersetzen' }));
+    await userEvent.click(f.getByRole('button', { name: 'Erna Beispiel einteilen' }));
+    expect(umplane.mock.calls).toEqual([['e1', HEUTE, 'u2', false]]);
+    expect(loesche).not.toHaveBeenCalled();
+    expect(speichere).not.toHaveBeenCalled();
+  });
+
+  it('Gegenprobe: wer da ist oder nur stundenweise weg, wird nicht als fehlend gezeigt', async () => {
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: 'ZA', zeiten: '13:00–17:00' }];
+    zeige();
+    await screen.findByRole('button', { name: 'Einsatz von Max Mustermann löschen' });
+    expect(screen.queryByText(/fehlt an diesem Tag/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /ersetzen/i })).toBeNull();
+  });
+
+  it('nicht, solange im Formular eine ungespeicherte Einteilung steht — dort führt die Auswahl zum Ziel', async () => {
+    einsaetze = [MAX_HEUTE];
+    weitereAbwesend = [{ userId: 'u1', von: HEUTE, bis: HEUTE, grund: 'Urlaub', zeiten: null }];
+    zeige({ datum: HEUTE, projectNumber: '2026-042' });
+    expect(await screen.findByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeInTheDocument();
+    // Steht oben schon, wer fehlt, nennt ihn der zweite Hinweis nicht noch einmal.
+    expect(screen.queryByText(/Abwesend an diesem Tag:|Ebenfalls abwesend:/)).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Erna Beispiel/ }));
+    expect(screen.queryByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeNull();
+    expect(screen.getByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();
   });
 });

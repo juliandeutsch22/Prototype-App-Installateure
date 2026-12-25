@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { mittenImMonat } from './uhr';
 
 /**
  * MITARBEITERÜBERSICHT, BENUTZER UND URLAUB (Durchsicht 23.11.2026, Paket 19)
@@ -60,6 +61,8 @@ test.describe('Mitarbeiterübersicht', () => {
 
   for (const [breite, vorher] of [[390, 69], [834, 69]] as const) {
     test(`Person im Monat, ${breite} px: ein Tag ohne Buchung ist eine Zeile zu 45 px (vorher ${vorher}), das Soll steht einmal`, async ({ page }) => {
+      // Am Monatsersten gibt es noch keinen vergangenen Tag ohne Buchung.
+      await mittenImMonat(page);
       await oeffnen(page, '/accounting', breite);
       await page.locator('.ue-vergleich-zeile .ue-person').first().click();
       const schalter = page.locator('.pf-fehltage-schalter');

@@ -41,6 +41,8 @@ export default function EinsatzFenster({
   urlaube,
   betriebsurlaube,
   termine,
+  onNachsehen,
+  onErsetzen,
   onClose,
   onTagAnsehen,
 }: {
@@ -55,6 +57,8 @@ export default function EinsatzFenster({
   urlaube: Abwesenheit[];
   betriebsurlaube: Betriebsurlaub[];
   termine: Termin[];
+  onNachsehen?: () => void;
+  onErsetzen?: (a: WithId<Assignment>) => void;
   onClose: () => void;
   /**
    * „Ganzen Tag ansehen“: das Seitenfenster „Tag“ mit Terminen und allen
@@ -103,6 +107,8 @@ export default function EinsatzFenster({
           // Die Einsätze der Woche sind da, sonst stünde das Fenster nicht offen — die Rüstliste lädt je Tag.
           bereit={listenDa}
           onGespeichert={onClose}
+          onNachsehen={onNachsehen}
+          onErsetzen={onErsetzen}
           onLoeschen={(a, wahl) => deleteAssignment(a.id, wahl)}
           /*
             DER GANZE TAG BLEIBT EINEN TIPP ENTFERNT: Termine, alle Einsätze

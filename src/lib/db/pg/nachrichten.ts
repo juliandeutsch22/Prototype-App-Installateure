@@ -558,6 +558,7 @@ export function abonniereNachrichtenStand(
     filter: `user_id=eq.${uid}`,
     beiAenderung: (n) => cb(String((n.new?.kanal_id ?? n.old?.kanal_id) ?? '') || null),
     beiBereit: () => cb(null),
+    beiEigener: () => cb(null),
     client: derClient(client),
   });
 }

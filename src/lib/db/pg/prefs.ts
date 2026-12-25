@@ -14,6 +14,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { UserPrefs } from '@/types';
 import { derClient, kanalHalten, NACHFASSEN_MS } from './kern';
+import { eigeneAenderung } from '../eigeneAenderung';
 import type { NotifyPrefs } from '../meldungsvorgaben';
 import { zeileAlsObjekt } from './felder';
 
@@ -70,6 +71,7 @@ export function subscribePrefs(
     tabelle: EINSTELLUNGEN,
     filter: `user_id=eq.${uid}`,
     beiAenderung: () => holen(),
+    beiEigener: () => holen(),
     beiBereit: () => {
       holen();
       nachfassen = setTimeout(holen, NACHFASSEN_MS);
@@ -117,6 +119,7 @@ export async function savePrefs(
     { onConflict: 'user_id' },
   );
   if (error) throw new Error(error.message);
+  eigeneAenderung(EINSTELLUNGEN);
 }
 
 /**

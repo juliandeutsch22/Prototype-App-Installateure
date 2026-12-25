@@ -6,7 +6,7 @@ import Schalter from '@/components/Schalter';
  * „AUCH AN DEN FOLGENDEN TAGEN“ BEIM ENTFERNEN (Durchsicht 15.11.2026, V13):
  * eine Woche Bad abzusagen war fünfmal dieselbe Arbeit. Mit dem Haken nimmt
  * das Entfernen dieselbe Person (oder den Einsatz) auch an den Tagen bis
- * einschließlich dem gewählten heraus — höchstens 62 Tage, wie beim Anlegen.
+ * einschließlich dem gewählten heraus — höchstens ein Jahr, wie beim Anlegen.
  */
 
 export default function FolgetageWahl({

@@ -278,9 +278,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   'src/features/worksheets/Fotostreifen.tsx': [
     ['Mindestens ein Bild liegt nicht mehr dort, wo de', 'bleibt: der Beleg ist nicht mehr vollständig belegbar; steht nur im Fehlerfall'],
   ],
-  'src/features/worksheets/WorkSheetsListView.tsx': [
-    ['Geprüft über die letzten … Tage (… unterschriebe', 'bleibt: Geltungsbereich der Prüfung (Plan 6.4, D2-T6)'],
-  ],
   'src/lib/module.ts': [
     ['Private Gespräche zu zweit oder in einer kleinen', 'Paket 20: Beschreibung in der Modulliste; der Hinweis auf §§ 96, 96a ArbVG bleibt'],
     ['Häuser und Anlagen mit Wohnungen bzw. Einheiten', 'Paket 20: Beschreibung in der Modulliste'],

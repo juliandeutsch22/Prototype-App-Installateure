@@ -44,7 +44,8 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Sonderurlaub: Pflegestunden über dem Kontingent warnen statt zu sperren; stundenweise nur bei Vorladung, Musterung und Pflege (Stand 10.3) | Rechtlich bzw. fachlich |
 | Zeit teilen: verrechnete Buchungen nicht teilbar; Pause bleibt als Zahl am längeren Teil (Stand 15.6, 15.10) | Verrechnet ist ein Beleg; die Pause hat keine Uhrzeit in den Daten |
 | Teilen und Einfügen nur mit Verbindung (Stand 15.6, 15.10) | Beide ändern mehrere Buchungen in einem Zug; offline könnte ein zweites Gerät dazwischen schreiben |
-| Handwerksschein ohne jedes Netz neu beginnen (E49, Stand 46) | Datenschutz: Baustelle, Kunde und Adresse kommen vom Server; ein Vorrat aller Baustellen und Kunden im Browser läge auf geteilten Tablets unverschlüsselt. Mit Netz geöffnet, wird der Schein danach ohne Netz geschrieben und unterschrieben |
+| Handwerksschein ohne jedes Netz neu beginnen, außer für die eigenen Einsätze von heute (E49, Stand 46; eingeengt am 24.12.2026, P-8, plan.md 4.10 Nr. 21) | Datenschutz: am Gerät liegen nur die eigenen Einsätze von heute und vom nächsten Arbeitstag, ohne Preise und ohne Kundengeschichte. Ein Vorrat aller Baustellen und Kunden läge auf geteilten Tablets unverschlüsselt. Für jede andere Baustelle gilt weiter: mit Netz geöffnet, wird der Schein danach ohne Netz geschrieben und unterschrieben |
+| Offline-Vorrat der Einsätze: keine eigene Verschlüsselung im Browser, Abhaken der Rüstliste nur mit Netz, im privaten Fenster kein Vorrat (P-8, 24.12.2026) | Sicherheit und Gerät: der Schlüssel läge im selben Browser und schützte nicht mehr als die Bildschirmsperre, die der Betrieb vorschreibt (Handbuch, „Geräte, Bildschirmsperre und Offline-Vorrat“). Der Haken gilt für die ganze Mannschaft; ohne Netz sähe ihn niemand, und zwei Leute lüden doppelt. Private Fenster haben keinen dauerhaften Speicher |
 | Ein vorgemerkter Schein, der anderswo inzwischen UNTERSCHRIEBEN wurde, überschreibt ihn nicht (E49; eingeengt am 29.11.2026, P-1, plan.md 4.10 Nr. 22). Die Eingabe geht dabei nicht verloren: sie liegt samt Unterschriften unter „Nicht angekommen“. Ein inzwischen verworfener Entwurf lässt sich von dort wieder aufnehmen | Fachlich und rechtlich: ein unterschriebener Schein ist ein eingefrorener Beleg; die App meldet es mit dem Grund des Servers |
 | Änderungsprotokoll der Zeitbuchungen erst ab 05.11.2026 (E50, Stand 47) | Altdaten: was davor geändert wurde, ist nirgends festgehalten; die erste Änderung einer älteren Buchung zeigt den Stand davor als alten Wert |
 | Änderungen mit dem Dienstschlüssel stehen nicht im Änderungsprotokoll (E50, Stand 47) | Fachlich: mit ihm laufen nur der Rücklauf einer Sicherung (bringt das Protokoll mit, sonst stünde alles doppelt), das Löschen eines ganzen Betriebs und die Prüfungen; kein Ablauf der App ändert Buchungen mit ihm. Sicherheit: wer den Schlüssel hat, umgeht ohnehin jeden Zeilenschutz — er liegt nur bei den Edge Functions |
@@ -341,15 +342,12 @@ Nachtlauf darf nicht wegzuklicken sein.
   Auslieferung kennt die neue Frage an den Worker nicht und kann bei sehr
   zähem Netz noch einmal hart räumen. Grund: liegt beim alten Code auf dem
   Gerät; ab dieser Fassung tritt es nicht mehr auf.
-- **Einsatz über mehrere Tage: höchstens 62 Tage je Speichern** (E85).
-  Grund fachlich: so weit reicht die Prüfung der Abwesenheiten
-  (`wochenplan_abwesend`); darüber wüsste sie nichts mehr.
+- **Einsatz über mehrere Tage: höchstens ein Jahr (366 Tage) je Speichern** (E85, bis 24.12.2026 waren
+  es 62 Tage). Grund: Sicherheit — eine vertippte Jahreszahl legte sonst Tausende Einsätze an. Eine
+  längere Baustelle bekommt das nächste Jahr mit dem nächsten Speichern.
 - **Die Rüstliste entsteht an den Folgetagen nicht von selbst** (E85); eine
   vorhandene bekommt die neue Mannschaft. Grund fachlich: Material wird
   einmal geladen und verbaut, an jedem Tag stünde es doppelt angefordert.
-- **Push bei geändertem Einsatzplan nur für heute und morgen** (E85). Grund
-  fachlich: spätere Tage stehen im Plan; eine Wochenplanung meldete sich
-  sonst je Tag.
 - **Mehrere Tage und Kopieren nicht im Einblick des Supports** (E85), der
   einzelne Tag schon. Grund: Datenschutz — die Abwesenheiten der Belegschaft
   liest nur der Betrieb; ohne sie würde still jemand im Urlaub eingeteilt.
@@ -360,7 +358,8 @@ Nachtlauf darf nicht wegzuklicken sein.
   Liste — dort plant die Leiste am Einsatz um.
 - **Umplanen auf einen Feiertag wird abgewiesen, auch für Notdienst** (E88).
   Grund: Sicherheit — eine Geste soll dort nicht still landen; bewusst geht
-  es über „Einsatz planen“.
+  es über „Einsatz planen“. Fällt dort jemand aus, der schon eingeteilt ist,
+  geht „Ersetzen“ auch am Feiertag (D4-C1, 24.12.2026).
 - **Entfernen aus dem Wochenplan mit Rückfrage, ohne „Rückgängig“** (E88).
   Grund: Daten — die Zeile ist danach weg; sie wiederherzustellen hieße,
   einen inzwischen vielleicht umgeplanten Einsatz samt Meldung neu anzulegen.
@@ -805,7 +804,7 @@ Ende unter „Mit Welle 3 entfallen“.
 - **Der Support kann nicht zusammenführen** (F9). Grund Sicherheit: das
   Zusammenführen löscht endgültig einen Kunden; das tun nur Mitglieder des
   Betriebs.
-- **Termine der Dublette für heute und morgen lösen beim Zusammenführen die
+- **Termine der Dublette bis zum nächsten Arbeitstag lösen beim Zusammenführen die
   Änderungsmeldung an die Teilnehmer aus** (F9). Grund fachlich: Ort und Name
   des Termins ändern sich tatsächlich; die Teilnehmer erfahren es so wie bei
   jeder anderen Änderung.
@@ -1273,6 +1272,33 @@ dafür den Schalter.
 **Entfallen:** „Bitten um ein neues Passwort: 200 je Stunde über alle Betriebe zusammen“ — gezählt wird je
 Betrieb.
 
+### Neu mit Paket 23 (24.12.2026)
+
+- **Tage nach dem nächsten Arbeitstag der Person melden sich bei einer Planänderung nicht** (P-7).
+  Grund fachlich: eine Wochenplanung meldete sich sonst je Tag; der Plan steht in „Mein Einsatzplan“.
+- **Der eigene Urlaub oder Krankenstand verschiebt den nächsten Arbeitstag nicht: Wird der Tag der
+  Rückkehr früher als am Arbeitstag davor umgeplant, steht das nur im Plan** (P-7). Grund fachlich: wer im Urlaub ist, soll
+  Tage im Voraus nichts Dienstliches aufs Telefon bekommen. Feiertage und Betriebsurlaub werden
+  übersprungen.
+- **Die Meldung zum Einsatzplan kommt nur auf Geräte mit eingeschalteten Meldungen; ob sie erscheint,
+  entscheidet das Telefon** (E69). Grund: Gerät.
+
+- **Im Terminformular sieht die Verwaltung nur bei freigegebenem Wochenplan, wer an dem Tag fehlt** (P-6).
+  Grund: Datenschutz — sonst erführe sie Abwesenheiten, die ihr die App nirgends zeigt.
+- **„Krank melden“ am Einsatz gibt es nur für Büro und Geschäftsführung, nicht für die Projektleitung**
+  (D4-C1). Grund: Datenschutz — Krankmeldungen erfasst, wer die Zeiten führt; der Projektleitung zeigt
+  der Plan nur, dass jemand fehlt.
+- **„Ersetzen“ hat kein „Rückgängig“** (D4-C1). Grund fachlich: zurück hieße, jemanden einzuteilen, der
+  an dem Tag fehlt; das weist die Datenbank ab. Der Einsatz lässt sich weiter umplanen.
+- **Fremde Änderungen an Abwesenheiten und Terminen kommen in den offenen Plan nicht sofort, sondern
+  bei der Rückkehr in die App, beim Öffnen des Einsatzfensters und alle fünf Minuten** (P-4). Grund:
+  Datenschutz — für Krankmeldungen gibt es keinen Kanal, den die Projektleitung hören dürfte. Nach dem
+  Speichern wird der Tag noch einmal gefragt; wer inzwischen fehlt, steht in der Meldung.
+
+**Entfallen:** „Push bei geändertem Einsatzplan nur für heute und morgen“ (E85) — die Meldung reicht bis
+zum nächsten Arbeitstag, am Freitag also bis Montag. „Höchstens 62 Tage je Speichern“ (E85) — die
+Abwesenheiten kommen jetzt für den ganzen Zeitraum auf einmal. „Der Plan merkt sich auch einen Stand
+ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser
@@ -1281,3 +1307,10 @@ Betrieb.
   entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).
 - **Anhänge einer abgelehnten Nachricht gingen verloren** (stand nie in dieser Übersicht) —
   entfallen mit dem Nachzug zu S-5; es bleibt die Sieben-Tage-Grenze oben.
+
+### Mit P-9 entfallen (24.12.2026)
+
+- **„Stunden ohne Buchung“ sah nur die 50 geladenen Scheine, auf Knopfdruck höchstens 150** (stand
+  nie in dieser Übersicht) — `scheine_ohne_buchung` prüft alle unterschriebenen Scheine. Es bleibt die
+  fachliche Grenze: verglichen werden Tag und Name, eine Abkürzung („F. Huber“) findet die Buchung
+  nicht. Grund: der Schein trägt den Namen als Text; geraten wird nicht.

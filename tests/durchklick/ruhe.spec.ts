@@ -23,30 +23,43 @@ import { anmelden, menue } from './helfer';
 const VERZOEGERUNG_MS = 300;
 const LADEN = /wird geladen|wird geprüft|wird noch geladen|lädt|wird zusammengestellt/i;
 
+/*
+  NUR DIE ZIELSEITE ZÄHLT (25.12.2026). Der Weg über die Navigation öffnet
+  erst den Bereich und dann den Reiter: zur Benutzerverwaltung geht es über
+  die Mitarbeiterübersicht. Unter Last stand diese beim Messen noch da, und
+  ihre Zahlen galten als „vorläufig“. Jedes Bild und jede Verschiebung merkt
+  sich deshalb den Seitentitel; außer Betracht bleibt nur, was unter einem
+  ANDEREN Titel geschah. Ohne Titel (die Seite baut sich auf) zählt es mit.
+*/
+interface Ruhe { rucke: Array<{ wert: number; titel: string }>; schnapp: Array<{ text: string; titel: string }>; poll: number }
+
 async function messen(page: Page, wechsel: () => Promise<void>) {
   await page.evaluate(() => {
-    const w = window as unknown as { __ruhe: { cls: number; schnapp: string[]; poll: number } };
-    w.__ruhe = { cls: 0, schnapp: [], poll: 0 };
+    const w = window as unknown as { __ruhe: Ruhe; __titel: () => string };
+    w.__ruhe = { rucke: [], schnapp: [], poll: 0 };
+    w.__titel = () => document.querySelector('main h1')?.textContent?.trim() ?? '';
     new PerformanceObserver((l) => {
       for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-        if (!e.hadRecentInput) w.__ruhe.cls += e.value;
+        if (!e.hadRecentInput) w.__ruhe.rucke.push({ wert: e.value, titel: w.__titel() });
       }
     }).observe({ type: 'layout-shift' });
   });
   await wechsel();
   await page.evaluate(() => {
-    const w = window as unknown as { __ruhe: { schnapp: string[]; poll: number } };
-    w.__ruhe.poll = window.setInterval(() => w.__ruhe.schnapp.push(document.querySelector('main')?.innerText ?? ''), 100);
+    const w = window as unknown as { __ruhe: Ruhe; __titel: () => string };
+    w.__ruhe.poll = window.setInterval(() => w.__ruhe.schnapp.push({ text: document.querySelector('main')?.innerText ?? '', titel: w.__titel() }), 100);
   });
   // Bis die Seite ruht: eine Sekunde lang dasselbe Bild.
   await expect.poll(async () => page.evaluate(() => {
-    const s = (window as unknown as { __ruhe: { schnapp: string[] } }).__ruhe.schnapp;
-    return s.length > 12 && s.slice(-10).every((x) => x === s[s.length - 1]);
+    const s = (window as unknown as { __ruhe: Ruhe }).__ruhe.schnapp;
+    return s.length > 12 && s.slice(-10).every((x) => x.text === s[s.length - 1].text);
   }), { timeout: 30_000, intervals: [250] }).toBe(true);
   return page.evaluate(() => {
-    const w = window as unknown as { __ruhe: { cls: number; schnapp: string[]; poll: number } };
-    clearInterval(w.__ruhe.poll);
-    return { cls: w.__ruhe.cls, schnapp: w.__ruhe.schnapp };
+    const { poll, rucke, schnapp } = (window as unknown as { __ruhe: Ruhe }).__ruhe;
+    clearInterval(poll);
+    const ziel = schnapp[schnapp.length - 1].titel;
+    const hier = (x: { titel: string }) => !x.titel || x.titel === ziel;
+    return { cls: rucke.filter(hier).reduce((s, r) => s + r.wert, 0), schnapp: schnapp.filter(hier).map((x) => x.text) };
   });
 }
 

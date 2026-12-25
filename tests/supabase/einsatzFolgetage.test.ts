@@ -168,10 +168,28 @@ describe('einsatz_folgetage — Rechte und Grenzen', () => {
     expect(danach).toBe(0);
   });
 
-  it('höchstens 62 Tage, Ende nicht vor dem Beginn, Mannschaft und Baustelle nötig', async () => {
-    expect((await folgetage(planer, '2027-12-01', '2028-01-31')).error).toBeNull();
-    await aufraeumen();
-    expect((await folgetage(planer, '2027-12-01', '2028-02-01')).error?.code).toBe('22023');
+  it('ein ganzes Jahr am Stück (Grenze 23) — auch weit hinten wird niemand im Urlaub eingeteilt', async () => {
+    await admin.from('vacations').insert({
+      company_id: BETRIEB, user_id: monteur.uid, user_name: 'Max', von: '2028-08-07', bis: '2028-08-08', tage: 2, status: 'Genehmigt',
+    });
+    const beginn = Date.now();
+    const { data, error } = await folgetage(planer, '2027-12-01', '2028-11-30');
+    expect(error).toBeNull();
+    // Die Datenbank bricht eine Anfrage der App nach acht Sekunden ab.
+    expect(Date.now() - beginn).toBeLessThan(6000);
+    expect(data).toHaveLength(366);
+    const am = (tag: string) => (data as { datum: string; ergebnis: string; abwesend: string[] }[]).find((t) => t.datum === tag)!;
+    expect(am('2028-08-07').abwesend).toHaveLength(1);
+    expect(am('2028-08-08').abwesend).toHaveLength(1);
+    expect(am('2028-08-09').abwesend).toEqual([]);
+    expect(am('2028-10-26').ergebnis).toBe('feiertag');
+    const { count } = await admin.from('assignments').select('id', { count: 'exact', head: true })
+      .eq('company_id', BETRIEB).eq('user_id', monteur.uid).in('date', ['2028-08-07', '2028-08-08']);
+    expect(count).toBe(0);
+  });
+
+  it('höchstens ein Jahr, Ende nicht vor dem Beginn, Mannschaft und Baustelle nötig', async () => {
+    expect((await folgetage(planer, '2027-12-01', '2028-12-01')).error?.code).toBe('22023');
     expect((await folgetage(planer, '2027-12-07', '2027-12-06')).error?.code).toBe('22023');
     expect((await folgetage(planer, '2027-12-06', '2027-12-06', true, [])).error?.code).toBe('22023');
     const ohneBau = await planer.client.rpc('einsatz_folgetage', { p_von: '2027-12-06', p_bis: '2027-12-06', p_baustelle: ' ', p_zeilen: zeilen() });

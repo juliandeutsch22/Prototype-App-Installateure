@@ -26,7 +26,8 @@ export interface BaustellenInfo {
 /**
  * DIE HANDLUNGEN AM EINSATZ (E88): Bearbeiten, Verschieben, Auf nächsten
  * Werktag kopieren, Entfernen — als Leiste beim Darüberfahren, beim Fokus
- * und nach langem Drücken, und das Ziehen selbst. Nur für die Führung im
+ * und nach langem Drücken, und das Ziehen selbst. Dazu (D4-C1) „Ersetzen“,
+ * wo jemand fehlt, und „Krank melden“, wo jemand da sein sollte. Nur für die Führung im
  * eigenen Betrieb (`einsatz_umplanen`); ohne sie steht der Block wie bisher.
  */
 export interface EinsatzAktionen {
@@ -35,6 +36,10 @@ export interface EinsatzAktionen {
   onVerschieben: (a: Assignment, titel: string) => void;
   onKopieren: (a: Assignment, titel: string, nach: string) => void;
   onEntfernen: (a: Assignment, titel: string) => void;
+  /** Die eingeteilte Person fehlt ganztags: jemand Freien übernehmen lassen. */
+  onErsetzen: (a: Assignment, titel: string) => void;
+  /** Nur für die, die Krankmeldungen erfassen dürfen. */
+  onKrank?: (a: Assignment) => void;
   /** Ziehen (`useZiehen`). */
   griff: (last: Last) => HTMLAttributes<HTMLElement> & { 'data-ziehbar': string };
   /** Der angehobene Einsatz (langes Drücken): seine Leiste steht offen. */
@@ -153,6 +158,11 @@ function Einsatzblock({
         <button type="button" className="einsatz-knopf" aria-label="Bearbeiten" title="Bearbeiten" onClick={() => onEinsatz({ datum: tag, projectNumber: b.nummer })}>
           <Icon name="pencil" size={18} />
         </button>
+        {konflikt && (
+          <button type="button" className="einsatz-knopf" aria-label="Ersetzen …" title="Ersetzen …" onClick={() => aktionen.onErsetzen(a, b.name)}>
+            <Icon name="wechsel" size={18} />
+          </button>
+        )}
         <button type="button" className="einsatz-knopf" aria-label="Verschieben …" title="Verschieben …" onClick={() => aktionen.onVerschieben(a, b.name)}>
           <Icon name="verschieben" size={18} />
         </button>
@@ -165,6 +175,11 @@ function Einsatzblock({
         >
           <Icon name="kopieren" size={18} />
         </button>
+        {!konflikt && aktionen.onKrank && (
+          <button type="button" className="einsatz-knopf" aria-label="Krank melden …" title="Krank melden …" onClick={() => aktionen.onKrank!(a)}>
+            <Icon name="krank" size={18} />
+          </button>
+        )}
         <button type="button" className="einsatz-knopf" data-ton="gefahr" aria-label="Entfernen …" title="Entfernen …" onClick={() => aktionen.onEntfernen(a, b.name)}>
           <Icon name="papierkorb" size={18} />
         </button>

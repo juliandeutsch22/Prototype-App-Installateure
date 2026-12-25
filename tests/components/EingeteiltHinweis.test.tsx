@@ -14,6 +14,10 @@ const gefragt = vi.fn();
 vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsForUserInRange: async (...a: unknown[]) => { gefragt(...a); return einsaetze; },
 }));
+let termine: { art: string; datum: string; zeitVon: string | null; zeitBis: string | null }[] | Error = [];
+vi.mock('@/lib/db/termine', () => ({
+  listTermineDerPerson: async () => { if (termine instanceof Error) throw termine; return termine; },
+}));
 
 const { default: EingeteiltHinweis } = await import('@/features/assignments/EingeteiltHinweis');
 
@@ -26,6 +30,7 @@ const zeige = (an = true) => render(
 beforeEach(() => {
   darfPlanen = true;
   einsaetze = [];
+  termine = [];
   gefragt.mockClear();
 });
 
@@ -68,5 +73,26 @@ describe('EingeteiltHinweis (V1)', () => {
     const aus = zeige(false);
     expect(aus.container).toBeEmptyDOMElement();
     expect(gefragt).not.toHaveBeenCalled();
+  });
+
+  /* P-6 (Durchsicht 23.11.2026): die Besichtigung steht in keinem Einsatz. */
+  it('nennt auch die Termine — neben den Einsätzen und allein, mit dem Sprung zum ersten Tag', async () => {
+    einsaetze = [{ date: '2026-09-03', projectNumber: 'B-1' }];
+    termine = [{ art: 'Besichtigung', datum: '2026-09-02', zeitVon: '08:00', zeitBis: null }];
+    const erst = zeige();
+    expect(await screen.findByText('An einem Tag eingeteilt: Do 03.09., 1 Termin (Mi 02.09. ab 08:00 Besichtigung)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Im Plan ansehen' })).toHaveAttribute('href', '/assignments/woche?woche=2026-W36&tag=2026-09-02');
+    erst.unmount();
+    einsaetze = [];
+    termine = ['2026-09-02', '2026-09-03', '2026-09-04'].map((datum) => ({ art: 'Besprechung', datum, zeitVon: null, zeitBis: null }));
+    zeige();
+    expect(await screen.findByText('3 Termine (Mi 02.09. Besprechung, Do 03.09. Besprechung\u00a0…)', { normalizer: (t) => t })).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: kommen keine Termine (Buchhaltung, Netz), steht der Satz wie bisher', async () => {
+    termine = new Error('Failed to fetch');
+    einsaetze = [{ date: '2026-09-03', projectNumber: 'B-1' }];
+    zeige();
+    expect(await screen.findByText('An einem Tag eingeteilt: Do 03.09.')).toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import { istAn } from '@/lib/module';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
   listOwnVacations,
@@ -214,13 +214,15 @@ export default function VacationsView() {
     : false;
   /** Buchhaltung und Spitze: Krankenstände und Betriebsurlaub. */
   const buero = user ? canEditTime(user.role) : false;
-  const [reiter, setReiter] = useState<Reiter>('antraege');
+  const [adresse] = useSearchParams();
+  // „Krankmeldung erfassen“ im Wochenplan (D4-C1) führt gleich auf den Reiter; den hat nur das Büro.
+  const [reiter, setReiter] = useState<Reiter>(() => (buero && adresse.get('reiter') === 'krank' ? 'krank' : 'antraege'));
+  const krankVorwahl = useLocation().state as { person?: string; tag?: string } | null;
   /*
     „Urlaubsanträge →“ von der Startseite (Nachtest 01.10.2026): der Reiter
     Anträge, und die offenen Anträge ins Bild — sie stehen unter dem
     Antragsformular und wären sonst erst nach dem Scrollen zu sehen.
   */
-  const [adresse] = useSearchParams();
   const zuDenOffenen = useRef(adresse.get('reiter') === 'antraege');
 
   /*
@@ -1412,7 +1414,7 @@ export default function VacationsView() {
         <Segmente name="Ansicht" werte={REITER.map((r) => ({ wert: r.key, text: r.label }))} wert={reiter} onChange={setReiter} />
       )}
 
-      {buero && reiter === 'krank' && <KrankenstaendeReiter companyId={user.companyId} meinName={user.name} planung={planung} />}
+      {buero && reiter === 'krank' && <KrankenstaendeReiter companyId={user.companyId} meinName={user.name} planung={planung} vorwahl={krankVorwahl} />}
       {buero && reiter === 'betrieb' && <BetriebsurlaubReiter companyId={user.companyId} meinName={user.name} neuOffen={betriebNeuOffen} onNeuOffen={setBetriebNeuOffen} />}
 
       {(!buero || reiter === 'antraege') && (

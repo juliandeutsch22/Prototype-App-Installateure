@@ -61,6 +61,14 @@
   {
     "datei": "src/features/settings/NotificationSettings.tsx",
     "art": "beschriftung",
+    "text": "Geänderter Einsatzplan für heute und morgen",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "P-7 (24.12.2026): heißt jetzt „Geänderter Einsatzplan bis zum nächsten Arbeitstag“, weil die Meldung am Freitag auch den Montag nennt. Derselbe Schalter, dieselbe Einstellung."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "beschriftung",
     "text": "Mein angefordertes Material ist abholbereit",
     "ziel": "CheckboxField",
     "grund": "U6/E3: dieselbe Beschriftung an einem Schalter (wirkt sofort) statt an einem Kästchen."
@@ -1309,5 +1317,12 @@
     "text": "Neue Zählliste",
     "seit": "2026-11-29",
     "grund": "V11, dritte Runde (24.12.2026): der Knopf ist da, als Hauptaktion im Seitenkopf der Inventur (`StockView.tsx`)."
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+    "art": "knopf",
+    "text": "1 Jahr|{…} Tage",
+    "seit": "2026-11-29",
+    "grund": "P-9 (24.12.2026): „Weiter zurück prüfen“ entfällt — die Karte „Stunden ohne Buchung“ prüft in der Datenbank alle unterschriebenen Scheine (`scheine_ohne_buchung`) statt höchstens 150; „weitere anzeigen“ blättert."
   }
 ]

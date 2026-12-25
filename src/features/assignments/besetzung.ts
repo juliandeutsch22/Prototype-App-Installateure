@@ -1,5 +1,5 @@
 import type { Abwesenheit } from '@/lib/db/vacations';
-import type { Betriebsurlaub } from '@/types';
+import type { Betriebsurlaub, Termin } from '@/types';
 
 /**
  * WER VON DEN EINGETEILTEN FEHLT (Testbericht 30.09.2026, M33).
@@ -26,6 +26,32 @@ export function ganztagsWeg(abwesenheiten: Abwesenheit[], uid: string, tag: stri
  */
 export function betriebZuFuer(betriebsurlaube: Pick<Betriebsurlaub, 'von' | 'bis' | 'ausgenommen'>[], uid: string, tag: string): boolean {
   return betriebsurlaube.some((b) => b.von <= tag && b.bis >= tag && !(b.ausgenommen ?? []).includes(uid));
+}
+
+/**
+ * FEHLT JEMAND BEIM TERMIN (P-6, Durchsicht 23.11.2026)? Ganztags weg heißt
+ * ja. Stundenweise nur, wenn sich die Zeiten überschneiden: wer ab 13 Uhr ZA
+ * hat, ist bei der Besichtigung um 8 dabei. Ohne Uhrzeit am Termin lässt
+ * sich das nicht sagen — dann wird nichts behauptet.
+ */
+export function fehltBeimTermin(
+  abwesenheiten: Abwesenheit[],
+  uid: string,
+  t: Pick<Termin, 'datum' | 'zeitVon' | 'zeitBis'>,
+): Abwesenheit | null {
+  const ganz = ganztagsWeg(abwesenheiten, uid, t.datum);
+  if (ganz) return ganz;
+  // `||`, nicht `??`: im Formular ist eine leere Uhrzeit ein leerer Text.
+  const von = t.zeitVon || t.zeitBis;
+  if (!von) return null;
+  const bis = t.zeitBis || von;
+  return abwesenheiten.find((a) => {
+    if (a.userId !== uid || !a.zeiten || a.von > t.datum || a.bis < t.datum) return false;
+    const [ab, zurueck] = a.zeiten.split('–');
+    if (!ab || !zurueck) return false;
+    // Ein Termin ohne Ende ist ein Zeitpunkt: er liegt in der Abwesenheit oder nicht.
+    return von === bis ? ab <= von && von < zurueck : ab < bis && von < zurueck;
+  }) ?? null;
 }
 
 export interface Besetzung {

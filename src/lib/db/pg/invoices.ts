@@ -257,6 +257,10 @@ function jungeRechnungenHalten<R>(
       anstossen();
       geaendert?.();
     },
+    beiEigener: () => {
+      anstossen();
+      geaendert?.();
+    },
     beiBereit: () => {
       anstossen();
       if (schonBereit) geaendert?.();

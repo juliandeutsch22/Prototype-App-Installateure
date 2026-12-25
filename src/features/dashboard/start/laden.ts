@@ -4,6 +4,7 @@ import { ibanFehler } from '@shared/iban';
 import { firmenbuchFehlt } from '@/lib/firmenbuch';
 import type {
   AppUser,
+  Assignment,
   Company,
   Betriebsurlaub,
   EinkaufPosten,
@@ -29,6 +30,7 @@ import {
   baustellenOhneEinsatz,
 } from '@/lib/db/assignments';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
+import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
 import { listOpenOrders, listOwnOpenOrders } from '@/lib/db/materialOrders';
 import { listLagerPosten } from '@/lib/db/einkauf';
 import { materialdeckung } from '@/lib/db/materialdeckung';
@@ -39,7 +41,7 @@ import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { listGarantienEndenIn, listInvoicesByIds, scheineUnverrechnetStand, type GarantieRechnung } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
-import { listOwnWorkSheetsSince, scheineNeu, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
+import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
 import { listOffeneWiderrufe, listUeberLinkAngenommen, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
@@ -63,7 +65,8 @@ import {
 import { fuehrtZeitkonto, einplanbar } from '@/lib/permissions';
 import { getAustrianHolidayName } from '@shared/feiertage';
 import { baustellenTitel } from '@/lib/baustellenTitel';
-import { besetzung, betriebZuFuer, ganztagsWeg } from '@/features/assignments/besetzung';
+import { besetzung, betriebZuFuer, fehltBeimTermin, ganztagsWeg } from '@/features/assignments/besetzung';
+import { bezugText, terminKopf } from '@/features/termine/terminText';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
 import { einsatzZeit } from '@/features/assignments/einsatzZeit';
 import { nachBeginn } from '@/features/assignments/aktuellerEinsatz';
@@ -84,6 +87,7 @@ import {
   type PlanPerson,
   type TagesBaustelle,
   type FehlenZeile,
+  type TerminFehltZeile,
   type TeamLuecke,
   type UnverrechneteScheine,
   type OffeneStundenZeile,
@@ -157,6 +161,8 @@ export interface StartDaten {
   nachtraege?: OffenerNachtrag[];
   eigeneOrders?: MaterialOrder[];
   heuteEigene?: EinsatzZeile[];
+  /** Ohne Netz kommen die Einsätze aus dem Vorrat am Gerät — mit dem Stand von damals (P-8). */
+  standOhneNetz?: string;
   /** Vorlage für „Wie zuletzt buchen“. */
   letzteBuchung?: LetzteBuchung | null;
   saldo?: SaldoResult | null;
@@ -180,6 +186,8 @@ export interface StartDaten {
   unverrechnet?: UnverrechneteScheine;
   /** Regiebaustellen mit unverrechneten Stunden, älteste zuerst (seit 23.10.2026). */
   offeneStunden?: OffeneStundenZeile[];
+  /** Scheine, deren Stunden in der Zeiterfassung fehlen — über alle (P-9). */
+  ohneBuchung?: { anzahl: number; minuten: number };
   zahlungenHeute?: ZahlungHeute[];
   bezahltImMonat?: { summe: number; anzahl: number };
   // Team
@@ -216,6 +224,8 @@ export interface StartDaten {
   neueScheine?: { id: string; customerName: string; erstelltVonName: string }[];
   /** Einsätze mit ganztags Fehlenden, heute (teilweise) und morgen (V1). */
   eingeteiltFehlen?: FehlenZeile[];
+  /** Dasselbe für Termine: Teilnehmer, die heute oder morgen fehlen (P-6). */
+  termineFehlen?: TerminFehltZeile[];
   abwesendHeute?: Abwesend[];
   /** Wer heute eingeteilt ist, mit seinen Einsätzen — für die Tagesleiste (V11). */
   tagesplan?: PlanPerson[];
@@ -354,6 +364,48 @@ export async function nachrichtenStart(k: Kontext, a: { meldungen: boolean }): P
 
 // ──────────────────────────────────────────────────────────── persönlich ──
 
+/** Die Einsätze eines Tages mit Baustelle und Rüstliste — frisch geladen oder gemerkt. */
+function einsatzZeilen(
+  einsaetze: Assignment[],
+  projekte: Project[],
+  listen: Pick<EinsatzMaterial, 'projectNumber' | 'positionen' | 'geladen'>[],
+): EinsatzZeile[] {
+  return einsaetze
+    .map((a) => {
+      const pr = projekte.find((x) => x.projectNumber === a.projectNumber);
+      const liste = listen.find((l) => l.projectNumber === a.projectNumber);
+      return {
+        id: a.id,
+        date: a.date,
+        projectNumber: a.projectNumber,
+        projectId: pr?.id,
+        customerName: pr ? baustellenTitel(pr) : `Baustelle ${a.projectNumber}`,
+        address: pr?.address,
+        contactName: pr?.contactName,
+        contactPhone: pr?.contactPhone,
+        asHelper: !!a.asHelper,
+        comment: a.comment,
+        zeit: einsatzZeit(a),
+        von: a.zeitVon?.slice(0, 5),
+        bis: a.zeitBis?.slice(0, 5),
+        material: liste?.positionen,
+        geladen: liste?.geladen ?? {},
+      };
+    })
+    // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
+    .sort(nachBeginn);
+}
+
+/**
+ * Kam „Deine Tage und Einsätze“ mangels Netz nicht: die Einsätze von heute aus
+ * dem Vorrat am Gerät (P-8), sonst nichts.
+ */
+export async function einsaetzeOhneNetz({ user, heute }: Kontext, fehler: unknown): Promise<Partial<StartDaten>> {
+  const tag = (await (await einsatzVorrat())?.gemerkteTage(user, fehler))?.find((t) => t.tag === heute);
+  if (!tag?.einsaetze.length) return {};
+  return { heuteEigene: einsatzZeilen(tag.einsaetze, tag.projekte, tag.listen), standOhneNetz: tag.text };
+}
+
 export async function persoenlich(
   k: Kontext,
   was: { material: boolean; scheine: boolean; kennzahlen: boolean; jugendschutz?: boolean },
@@ -368,6 +420,8 @@ export async function persoenlich(
     listOwnEntriesSince(user.companyId, user.uid, ab),
     listUpcomingAssignments(user.companyId, user.uid, heute, 20),
   ]);
+  // Für die Arbeit ohne Netz ans Gerät — nebenbei, die Seite wartet nicht darauf (P-8).
+  void einsatzVorrat().then((v) => v?.einsaetzeMerken(user, einsaetze, was.material));
 
   /*
     DIE TEILE DANACH LAUFEN GLEICHZEITIG (Analyse 09.10.2026, Maßnahme 7).
@@ -418,30 +472,7 @@ export async function persoenlich(
         listProjectsByNumbers(user.companyId, heutige.map((a) => a.projectNumber)),
         was.material ? still(() => listEinsatzMaterialForDate(user.companyId, heute), []) : Promise.resolve([]),
       ]);
-      out.heuteEigene = heutige
-        .map((a) => {
-          const pr = projekte.find((x) => x.projectNumber === a.projectNumber);
-          const liste = listen.find((l) => l.projectNumber === a.projectNumber);
-          return {
-            id: a.id,
-            date: a.date,
-            projectNumber: a.projectNumber,
-            projectId: pr?.id,
-            customerName: pr ? baustellenTitel(pr) : `Baustelle ${a.projectNumber}`,
-            address: pr?.address,
-            contactName: pr?.contactName,
-            contactPhone: pr?.contactPhone,
-            asHelper: !!a.asHelper,
-            comment: a.comment,
-            zeit: einsatzZeit(a),
-            von: a.zeitVon?.slice(0, 5),
-            bis: a.zeitBis?.slice(0, 5),
-            material: liste?.positionen,
-            geladen: liste?.geladen ?? {},
-          };
-        })
-        // Nach Uhrzeit, ohne Uhrzeit zuletzt: „Danach“ ist dann wirklich danach.
-        .sort(nachBeginn);
+      out.heuteEigene = einsatzZeilen(heutige, projekte, listen);
     } else {
       out.heuteEigene = [];
     }
@@ -553,7 +584,7 @@ async function knappeArtikel(grenze: number | null): Promise<KnappStand> {
 
 export async function buchhaltung(
   k: Kontext,
-  was: { rechnungen: boolean; scheine: boolean },
+  was: { rechnungen: boolean; scheine: boolean; ohneBuchung?: boolean },
 ): Promise<Partial<StartDaten>> {
   const { user, heute, company } = k;
   const out: Partial<StartDaten> = {};
@@ -605,6 +636,13 @@ export async function buchhaltung(
         // gezählt in der Datenbank (L22), denn die Zeile nennt nur Zahl und Alter.
         const { anzahl, alt } = await scheineUnverrechnetStand(auffaelligBis(heute));
         return { anzahl, alt };
+      }, undefined);
+    })() : undefined,
+    // Ohne Zeiterfassung stünde jeder Schein als ungebucht da — dann wird nicht gefragt (P-9).
+    was.ohneBuchung && istAn(company?.modules, 'zeiterfassung') ? (async () => {
+      out.ohneBuchung = await still(async () => {
+        const { anzahl, minuten } = await scheineOhneBuchung(heute, 0, 0);
+        return { anzahl, minuten };
       }, undefined);
     })() : undefined,
   ]);
@@ -743,7 +781,7 @@ export async function leitung(
     : undefined;
   // V1: auch morgen — wer dann fehlt, soll die Planung heute schon sehen.
   const morgen = tageVerschoben(heute, 1);
-  const [projekte, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen] = await Promise.all([
+  const [projekte, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen, terminePlan] = await Promise.all([
     projekteZusage,
     belegschaftVon(k),
     was.einsatzplanung ? listAssignmentsForDate(user.companyId, heute) : Promise.resolve([]),
@@ -779,6 +817,7 @@ export async function leitung(
       }, { ohne: undefined, woche: [], zu: null })
       : Promise.resolve({ ohne: undefined, woche: [], zu: null }),
     was.einsatzplanung ? still(() => listAssignmentsForDate(user.companyId, morgen), []) : Promise.resolve([]),
+    was.einsatzplanung ? still(() => listTermineImZeitraum(user.companyId, heute, morgen), []) : Promise.resolve([]),
   ]);
   out.projekte = projekte;
   out.hatVerwaltung = alle.some((u) => u.role === 'Verwaltung' && u.active !== false);
@@ -829,6 +868,21 @@ export async function leitung(
     out.eingeteiltFehlen = abwesendUnklar
       ? []
       : [...fehlenAm(heute, einsaetzeHeute, false), ...fehlenAm(morgen, einsaetzeMorgen, true)];
+    /*
+      AUCH BEIM TERMIN (P-6): die Besichtigung um 8 steht in keinem Einsatz,
+      und wer sie macht, konnte krank sein, ohne dass es jemand sah.
+    */
+    out.termineFehlen = abwesendUnklar ? [] : terminePlan.flatMap((t): TerminFehltZeile[] => {
+      const fehlen = t.teilnehmer.flatMap((uid) => {
+        const weg = fehltBeimTermin(abwesendBekannt, uid, t);
+        return weg ? [{ name: nameVon.get(uid) ?? 'Unbekannt', grund: weg.grund }] : [];
+      });
+      if (fehlen.length === 0) return [];
+      return [{
+        id: t.id, datum: t.datum, kopf: terminKopf(t), ort: bezugText(t), fehlen,
+        unbesetzt: fehlen.length === t.teilnehmer.length,
+      }];
+    });
     if (abwesendUnklar) out.abwesenheitUnklar = true;
 
     out.abwesendHeute = abwesendBekannt

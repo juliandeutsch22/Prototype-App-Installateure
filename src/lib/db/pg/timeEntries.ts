@@ -151,6 +151,7 @@ export function beobachteUrlaubstage(
       if (n.eventType === 'DELETE' || n.new?.status === 'Urlaub' || n.old?.status === 'Urlaub') bald();
     },
     beiBereit: bald,
+    beiEigener: bald,
     client: derClient(),
   });
   return () => {

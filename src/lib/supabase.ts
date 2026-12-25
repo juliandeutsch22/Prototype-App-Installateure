@@ -13,6 +13,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { fetchMitFrist } from './netzFrist';
 import { abweisungMelden } from './abweisung';
+import { schreibenMelden } from './db/schreibt';
 
 let gemerkt: SupabaseClient | null = null;
 
@@ -53,10 +54,53 @@ function zielSpeicher(): Storage {
   }
 }
 
+/**
+ * OHNE NETZ GILT DIE ABGELEGTE SITZUNG WEITER (P-8, 24.12.2026).
+ *
+ * Das Zugangstoken läuft nach einer Stunde ab. Öffnete ein Monteur die App
+ * danach im Keller neu, versuchte supabase-js 25 Sekunden lang zu erneuern und
+ * meldete dann „niemand angemeldet“ — die Anmeldemaske, an der ohne Netz
+ * nichts geht. Abfragen gingen danach ohne Anmeldung hinaus und kamen leer
+ * zurück, sobald der Empfang wieder da war.
+ *
+ * Solange der Dienst nicht erreichbar ist, bekommt supabase-js die Sitzung
+ * deshalb mit einem späteren Ablauf vorgelegt. Abgelegt wird das nie, und es
+ * öffnet nichts: der Server prüft das Token selbst. Weist er die Sitzung ab,
+ * räumt supabase-js sie wie bisher weg.
+ */
+const PAUSE_MS = 60_000; // so lange wiederholt supabase-js einen gescheiterten Versuch ohnehin nicht
+let zuletztGescheitert = -Infinity;
+let zuletztGeantwortet = -Infinity;
+
+function ablaufAufschieben(schluessel: string, roh: string | null): string | null {
+  const jetzt = Date.now();
+  // `onLine === false` allein genügt nicht: manche Rechner melden es fälschlich. Hat der Server gerade geantwortet, stimmt es nicht.
+  const ohneNetz = jetzt - zuletztGescheitert < PAUSE_MS
+    || (navigator.onLine === false && jetzt - zuletztGeantwortet > PAUSE_MS);
+  if (!roh || !ohneNetz || !schluessel.endsWith('-auth-token')) return roh;
+  const sitzung = JSON.parse(roh) as { expires_at?: number };
+  const spaeter = Math.floor(jetzt / 1000) + 180; // knapp über der Schwelle, ab der supabase-js erneuert; bei jedem Lesen neu
+  return (sitzung.expires_at ?? spaeter) < spaeter ? JSON.stringify({ ...sitzung, expires_at: spaeter }) : roh;
+}
+
+/** `fetch`, das sich merkt, ob der Server antwortet — für `ablaufAufschieben`. */
+function erreichbarkeitMerken(basis: typeof fetch): typeof fetch {
+  return async (eingabe, init) => {
+    try {
+      const antwort = await basis(eingabe, init);
+      zuletztGeantwortet = Date.now();
+      return antwort;
+    } catch (e) {
+      if (String(eingabe).includes('grant_type=refresh_token')) zuletztGescheitert = Date.now();
+      throw e;
+    }
+  };
+}
+
 /** Der Adapter, den supabase-js für die Sitzung benutzt. */
 const sitzungsSpeicher = {
   getItem: (schluessel: string) => {
-    try { return zielSpeicher().getItem(schluessel); } catch { return null; }
+    try { return ablaufAufschieben(schluessel, zielSpeicher().getItem(schluessel)); } catch { return null; }
   },
   setItem: (schluessel: string, wert: string) => {
     try { zielSpeicher().setItem(schluessel, wert); } catch { /* egal */ }
@@ -106,7 +150,8 @@ export function supabaseClient(): SupabaseClient {
       App endlos warten zu lassen; Schreiben bleibt unberührt (`netzFrist.ts`).
     */
     // Abgewiesene Antworten der Datenbank stoßen die Frage „lebt die Sitzung noch?“ an (S-6, `abweisung.ts`).
-    global: { fetch: abweisungMelden(fetchMitFrist()) },
+    // Geglückte schreibende Funktionsaufrufe lassen die Live-Listen abgleichen (L-7, `db/schreibt.ts`).
+    global: { fetch: erreichbarkeitMerken(schreibenMelden(abweisungMelden(fetchMitFrist()))) },
     auth: {
       // Die Sitzung überlebt den Neustart der App — wie bei Firebase Auth.
       // WO sie liegt, entscheidet `sitzungsSpeicher` bei jedem Zugriff neu.

@@ -6,13 +6,8 @@
  * gestrichelten Linien. Farben nur aus den Grundwerten (var(--…)).
  */
 @layer components {
-  /*
-    „STUNDEN OHNE BUCHUNG“, KNAPP (04.11.2026): links das Ergebnis und worauf
-    es sich stützt, rechts „Weiter zurück prüfen“ — am Handy darunter.
-    Beschriftung und Knöpfe brechen nur zwischen einander um.
-  */
-  .ohne-buchung-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 0.75rem 1rem; }
-  .ohne-buchung-weiter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+  /* „STUNDEN OHNE BUCHUNG“, KNAPP (04.11.2026): das Ergebnis und worauf es sich stützt. */
+  .ohne-buchung-kopf { padding: 0.75rem 1rem; }
 
   /* ── Schein: die Einsätze des Tages als Auswahl ───────────────────────── */
   /*
@@ -25,14 +20,6 @@
   .schein-einsatz:hover { border-color: var(--auswahl-kontur); }
   .schein-einsatz-an { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--auswahl-kontur); border-radius: var(--radius-sm); background: var(--auswahl); color: var(--ink-deep); font-size: var(--groesse-begleit); font-weight: var(--gewicht-titel); text-align: left; cursor: pointer; }
   .schein-einsatz-haken { flex: none; width: 1rem; height: 1rem; color: var(--accent-deep); }
-
-  /*
-    „WEITER ZURÜCK PRÜFEN“ ALS AUSWAHL (V10): der gewählte Zeitraum ist eine
-    Auswahl, keine Hauptaktion — warme Fläche und feine Kontur statt des
-    gefüllten Akzentknopfs, der neben „Neuer Schein“ als zweite
-    Primäraktion las. Die Rahmenstärke bleibt, nichts springt.
-  */
-  .pruef-zeitraum[aria-pressed='true'] { background: var(--auswahl); border-color: var(--auswahl-kontur); color: var(--ink-deep); }
 
   /*
     „ENTWURF“ LEISE LINKS IN DER ABSCHLUSSZONE (E90, V10): eine Textaktion

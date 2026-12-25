@@ -35,6 +35,30 @@ export async function anmelden(page: Page, email: string): Promise<void> {
 }
 
 /**
+ * Kein Fehler auf der Seite, keine abgelehnte und keine gescheiterte Anfrage.
+ *
+ * WEBKIT MELDET ABGEBROCHENES ALS VERBOTENES (25.12.2026, nachgestellt).
+ * Verlässt die Seite sich selbst, während Voranfragen noch in der
+ * Warteschlange stehen, schreibt es „… due to access control checks“ — als
+ * Seitenfehler, obwohl nichts hinausging und nichts ausfiel. Denselben Satz
+ * schreibt es bei einer wirklich verbotenen oder abgerissenen Verbindung.
+ * Auf den Satz ist also kein Verlass; gezählt wird stattdessen jede Anfrage,
+ * die hinausging und an etwas anderem als einem Abbruch scheiterte.
+ */
+export function ohneFehler(page: Page): string[] {
+  const fehler: string[] = [];
+  page.on('pageerror', (e) => { if (!/ due to access control checks\.$/.test(e.message)) fehler.push(e.message); });
+  page.on('response', (r) => {
+    if (r.status() >= 400 && r.url().includes('/rest/v1/')) fehler.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    const grund = r.failure()?.errorText ?? 'ohne Grund';
+    if (/\/(rest|auth|functions|storage)\/v1\//.test(r.url()) && !/cancelled|ERR_ABORTED/i.test(grund)) fehler.push(`${grund} ${r.url()}`);
+  });
+  return fehler;
+}
+
+/**
  * Keine Fehlermeldung auf dem Bildschirm.
  *
  * Der rote Kasten ist die Stelle, an der die App sagt, dass etwas nicht
@@ -203,4 +227,39 @@ export async function monatMitHeute(page: Page, jetzt = new Date()): Promise<voi
   if (d.toISOString().slice(0, 7) !== heute.slice(0, 7)) {
     await page.getByRole('button', { name: 'Zurück zu diesem Monat' }).click({ timeout: 15_000 });
   }
+}
+
+/** Wirklich auf die Unterschriftsfläche zeichnen — warum, steht im Kopf von `scheinUnterschreiben.spec.ts`. */
+export async function unterschreiben(flaeche: Locator, hoehe: number) {
+  // ERST IN DIE MITTE DES FENSTERS ROLLEN. Die Maus arbeitet mit Koordinaten
+  // des Fensters; liegt das Feld darunter, zeigt der Zeiger ins Leere und es
+  // entsteht kein Strich — ohne dass irgendetwas fehlschlägt. Am Telefon
+  // liegt unten die Tableiste über dem Inhalt; ein Feld, das nur „irgendwie
+  // im Bild" ist, kann darunter stecken. Deshalb mittig.
+  await flaeche.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const kasten = await flaeche.boundingBox();
+  if (!kasten) throw new Error('Unterschriftsfeld nicht sichtbar');
+  const y = kasten.y + kasten.height / 2;
+  // Und nachsehen, dass unter dem Zeiger wirklich das Feld liegt — sonst
+  // zeichnete die Maus auf die Leiste darüber, und die Prüfung fiele erst
+  // Zeilen später mit einer irreführenden Meldung.
+  expect(
+    await flaeche
+      .page()
+      .evaluate(
+        ([x, yy]) => document.elementFromPoint(x, yy)?.tagName,
+        [kasten.x + kasten.width / 2, y] as const,
+      ),
+  ).toBe('CANVAS');
+  await flaeche.page().mouse.move(kasten.x + 20, y);
+  await flaeche.page().mouse.down();
+  // Mehrere Zwischenschritte: ein einzelner Sprung von A nach B hinterlässt
+  // auf manchen Flächen keinen Strich, und dann prüft man ein leeres Bild.
+  for (let i = 1; i <= 8; i += 1) {
+    await flaeche.page().mouse.move(
+      kasten.x + 20 + (kasten.width - 40) * (i / 8),
+      y + (i % 2 === 0 ? hoehe : -hoehe),
+    );
+  }
+  await flaeche.page().mouse.up();
 }

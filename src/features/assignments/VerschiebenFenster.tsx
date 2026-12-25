@@ -5,6 +5,8 @@ import Button from '@/components/Button';
 import { InputField, SelectField } from '@/components/Field';
 import { tagLang } from './wochenTermine';
 import Schalter from '@/components/Schalter';
+import Hinweiszeile from '@/components/Hinweiszeile';
+import { ABGESCHLOSSEN_KURZ } from './folgetage';
 
 /**
  * „VERSCHIEBEN“ (E88): derselbe Schritt wie das Ziehen, ohne Ziehen — für
@@ -19,6 +21,7 @@ export default function VerschiebenFenster({
   einsatz,
   titel,
   personen,
+  abgeschlossen = false,
   onUmplanen,
   onClose,
 }: {
@@ -26,6 +29,8 @@ export default function VerschiebenFenster({
   titel: string;
   /** Wer einplanbar ist. */
   personen: AppUser[];
+  /** Ist die Baustelle abgeschlossen? Dann steht es da (N-P-5); verschieben geht trotzdem. */
+  abgeschlossen?: boolean;
   onUmplanen: (nachTag: string, nachPerson: string, kopieren: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
@@ -60,6 +65,7 @@ export default function VerschiebenFenster({
           ))}
         </SelectField>
         <Schalter id="verschieben-kopieren" label="Kopieren statt verschieben" an={kopieren} onChange={(wert) => setKopieren(wert)} />
+        {abgeschlossen && <Hinweiszeile><p>{ABGESCHLOSSEN_KURZ}. Einplanen geht trotzdem.</p></Hinweiszeile>}
         {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
         <div className="fuss-aktionen">
           <Button type="button" variant="ghost" onClick={onClose}>Abbrechen</Button>

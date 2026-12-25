@@ -48,6 +48,7 @@ export default function BaustellenSelect({
   nummerVorn = false,
   bekannteNummer,
   pausiertGetrennt = false,
+  ohneNetz = false,
 }: {
   companyId: string;
   /**
@@ -80,6 +81,8 @@ export default function BaustellenSelect({
    * geplant — wählbar bleibt sie, nur nicht zwischen den laufenden.
    */
   pausiertGetrennt?: boolean;
+  /** Die Seite bietet die gemerkten Baustellen selbst an (P-8) — dann ist „lässt sich nichts auswählen“ falsch. */
+  ohneNetz?: boolean;
 }) {
   const [projekte, setProjekte] = useState<WithId<Project>[]>([]);
   const [zustand, setZustand] = useState<'laedt' | 'fehler' | 'bereit'>('laedt');
@@ -200,6 +203,9 @@ export default function BaustellenSelect({
       <p className="mt-2 text-meta text-ink-muted">Die aufgezeichnete Zuordnung bleibt erhalten. Weitere Baustellen können erst mit Verbindung geladen werden.</p>
       <Button variant="ghost" onClick={() => setVersuch((v) => v + 1)}>Erneut versuchen</Button>
     </div>;
+  }
+  if (ohneNetz && zustand !== 'bereit') {
+    return <p className="text-meta text-ink-muted">Weitere Baustellen gibt es erst wieder mit Verbindung.</p>;
   }
   if (zustand === 'fehler') {
     return (

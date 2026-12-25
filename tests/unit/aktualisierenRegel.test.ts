@@ -44,7 +44,7 @@ const AUSNAHMEN: Record<string, string> = {
 const LESEN = /^(list|zaehle|get|such|search|lade|hole)[A-Z]|Listen$/;
 const LIVE = /\b(subscribe[A-Z]\w*|abonnieren|beobachte[A-Z]\w*|use\w*Live)\b/;
 const SPEICHER = /\b(useZwischengespeichert|useQuery)\b/;
-const ANGEMELDET = /\b(useBeiAktualisieren|useAktualisierungsRunde)\b/;
+const ANGEMELDET = /\b(useBeiAktualisieren|useAktualisierungsRunde|usePlanRunde)\b/;
 
 export function laedtSelbst(quelle: string): boolean {
   return [...quelle.matchAll(/import\s*\{([^}]*)\}\s*from\s*'@\/lib\/db\/[^']+'/g)]
@@ -94,6 +94,22 @@ describe('Jede selbst ladende Seite holt bei „jetzt aktualisieren“ nach', ()
       return laedtSelbst(q) && !bleibtAktuell(q) && !AUSNAHMEN[s];
     });
     expect(fehlt).toEqual([]);
+  });
+
+  /*
+    IN DER PLANUNG REICHT EIN LIVE-KANAL NICHT (P-4, Durchsicht 23.11.2026):
+    die Einsätze waren live, und daneben blieben Abwesenheiten, Termine und
+    Betriebsurlaub stehen, wie sie beim Öffnen waren. Der Lader ist hier ein
+    Hook, keine Seite — die Regel oben sah ihn nie. Wer im Plan Abwesenheiten
+    lädt, meldet sich mit `usePlanRunde` an; das Formular fragt beim
+    Speichern, `monatsQuelle` lädt die Vorschau beim Öffnen frisch.
+  */
+  it('was in der Einsatzplanung Abwesenheiten lädt, sieht von selbst nach (P-4)', () => {
+    const ordner = 'src/features/assignments';
+    const laden = readdirSync(ordner).filter((n) => /\.tsx?$/.test(n) && !OHNE.test(n) && n !== 'monatsQuelle.ts'
+      && /listAbwesendInRange\(|listBetriebsurlaubeImZeitraum\(/.test(readFileSync(join(ordner, n), 'utf8')));
+    expect(laden.sort()).toEqual(['AssignmentsView.tsx', 'useWochenDaten.ts']);
+    for (const n of laden) expect(ANGEMELDET.test(readFileSync(join(ordner, n), 'utf8')), n).toBe(true);
   });
 
   it('keine Ausnahme ist überholt (die Seite gibt es, sie lädt selbst, und sie ist nicht schon angemeldet)', () => {

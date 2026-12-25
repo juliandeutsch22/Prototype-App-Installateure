@@ -1,9 +1,10 @@
 import type { FolgeEntfernt, FolgeTag } from '@/lib/db/assignments';
+import type { Project } from '@/types';
 import { fmtDay } from './einsatzDaten';
 import { getAustrianHolidayName } from '@/lib/time';
 
-/** Höchstens so viele Tage je Speichern — das Fenster der Abwesenheitsprüfung (`einsatz_folgetage`). */
-export const FOLGETAGE_HOECHSTENS = 62;
+/** Höchstens ein Jahr je Speichern, gegen vertippte Jahreszahlen (`einsatz_folgetage`, Grenze 23). */
+export const FOLGETAGE_HOECHSTENS = 366;
 
 /** Ein Tag nach `iso` ('YYYY-MM-DD'), ohne Zeitzone: gerechnet wird mit Kalendertagen. */
 export function tagDanach(iso: string, n = 1): string {
@@ -79,4 +80,14 @@ export interface FolgetageStand {
 /** Ist die Wahl so, dass entfernt werden kann? Ohne Haken immer. */
 export function folgetageGueltig(tag: string, s: FolgetageStand): boolean {
   return !s.an || (!!s.bis && s.bis > tag && s.bis <= tagDanach(tag, FOLGETAGE_HOECHSTENS - 1));
+}
+
+/*
+  EINSÄTZE AUF ABGESCHLOSSENEN BAUSTELLEN BLEIBEN MÖGLICH (E-F19, Nacharbeit)
+  — aber sie werden benannt: im Formular, beim Kopieren und beim Verschieben.
+*/
+export const ABGESCHLOSSEN_KURZ = 'Baustelle ist abgeschlossen';
+
+export function istAbgeschlossen(projekte: readonly Pick<Project, 'projectNumber' | 'status'>[], nummer: string): boolean {
+  return projekte.some((p) => p.projectNumber === nummer && p.status === 'Abgeschlossen');
 }

@@ -10,6 +10,7 @@
 import type { MaterialOrder } from '@/types';
 import type { Ausgabe } from '@/features/invoices/ausgegebenesMaterial';
 import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
+import { eigeneAenderung } from '../eigeneAenderung';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
 import { anlegenOhneEmpfang as fachAnlegen } from './ohneEmpfang';
@@ -261,6 +262,7 @@ export async function anforderungMengeAendern(orderId: string, menge: number): P
     .is('beschaffung', null)
     .select('id');
   if (error) throw new Error(error.message);
+  eigeneAenderung(ANFORDERUNGEN);
   return (data ?? []).length > 0;
 }
 
@@ -602,6 +604,7 @@ export function anforderungenBeobachten(companyId: string, beiAenderung: () => v
     filter: `company_id=eq.${companyId}`,
     beiAenderung: bald,
     beiBereit: bald,
+    beiEigener: bald,
     client: derClient(),
   });
   return () => {

@@ -50,6 +50,7 @@ vi.mock('@/lib/db/zahlungen', () => ({
 vi.mock('@/lib/db/workSheets', () => ({
   listOwnWorkSheetsSince: vi.fn(async () => []),
   listRecentWorkSheets: vi.fn(spaeter('ganzeScheine')),
+  scheineOhneBuchung: vi.fn((heute: string, ab: number, anzahl: number) => spaeter(`ohneBuchung ${heute} ${ab} ${anzahl}`)()),
 }));
 vi.mock('@/lib/db/projects', () => ({
   listActiveProjects: vi.fn(spaeter('projekte')),
@@ -105,6 +106,28 @@ describe('Startseite: Blöcke fragen gleichzeitig', () => {
     expect(d.bezahltImMonat).toEqual({ summe: 100, anzahl: 1 });
     expect(d.zahlungenHeute?.[0].rechnung).toEqual(expect.objectContaining({ invoiceNumber: 'RE-1' }));
     expect(d.unverrechnet).toEqual({ anzahl: 1, alt: 1 });
+  });
+
+  /*
+    P-9: die Zahl der Scheine mit Stunden ohne Buchung — ohne die Scheine
+    selbst (Seite 0) und gleich mit den anderen Fragen. Ohne Zeiterfassung
+    stünde jeder Schein als ungebucht da; dann wird nicht gefragt.
+  */
+  it('Buchhaltung: fragt die Scheine mit Stunden ohne Buchung gleich mit, nur die Zahlen (P-9)', async () => {
+    const lauf = buchhaltung(k, { rechnungen: false, scheine: true, ohneBuchung: true });
+    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['scheine', 'ohneBuchung 2026-10-10 0 0'])));
+    offen.scheine({ anzahl: 0, alt: 0, aeltester: null });
+    offen['ohneBuchung 2026-10-10 0 0']({ anzahl: 3, minuten: 750, zuJung: 1, seite: [] });
+    expect((await lauf).ohneBuchung).toEqual({ anzahl: 3, minuten: 750 });
+  });
+
+  it('Gegenprobe: ohne Zeiterfassung, im Einblick oder ohne Scheine wird nicht danach gefragt (P-9)', async () => {
+    const ohneModul = { ...k, company: { id: 'c1', name: 'C', modules: { zeiterfassung: false } } as never };
+    for (const lauf of [
+      () => buchhaltung(ohneModul, { rechnungen: false, scheine: false, ohneBuchung: true }),
+      () => buchhaltung(k, { rechnungen: false, scheine: false, ohneBuchung: false }),
+    ]) expect((await lauf()).ohneBuchung).toBeUndefined();
+    expect(gefragt).toEqual([]);
   });
 
   it('Buchhaltung: für „nicht verrechnet“ nur die Köpfe der Scheine — ohne Stunden, Material und Fotos', async () => {

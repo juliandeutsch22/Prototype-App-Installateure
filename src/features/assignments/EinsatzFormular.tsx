@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useAuth } from '@/app/AuthContext';
 import { materialdeckung, type DeckungsDaten } from '@/lib/db/materialdeckung';
 import { einsatzFolgetage, einsatzFolgetageEntfernen, saveAssignments } from '@/lib/db/assignments';
-import { FOLGETAGE_HOECHSTENS, entferntBericht, folgeBericht, folgetageGueltig, tagDanach, tageEinschliesslich, type FolgetageStand } from './folgetage';
+import { ABGESCHLOSSEN_KURZ, FOLGETAGE_HOECHSTENS, istAbgeschlossen, entferntBericht, folgeBericht, folgetageGueltig, tagDanach, tageEinschliesslich, type FolgetageStand } from './folgetage';
 import FolgetageWahl from './FolgetageWahl';
 import { saveEinsatzMaterial } from '@/lib/db/einsatzMaterial';
 import { baustelleRuecktrittsfrist, type Ruecktrittsfrist } from '@/lib/db/angebotLinks';
@@ -10,7 +10,7 @@ import { datumAT } from '@/lib/datum';
 import { PaarGeaendert, type EinteilungsZeile, type ListenZeile, type PaarGrundlage } from '@/lib/db/paarFassung';
 import { entferntText, RuestlisteFrage, type RuestlisteErgebnis, type RuestlisteWahl as Wahl } from '@/lib/db/ruestlisteFrage';
 import RuestlisteWahl from './RuestlisteWahl';
-import type { Abwesenheit } from '@/lib/db/vacations';
+import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
 import { getAustrianHolidayName, isWeekend } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
 import type {
@@ -153,6 +153,9 @@ const MATERIAL_HINWEIS = (
   </>
 );
 
+/** So lange wartet das Speichern höchstens auf die Nachfrage, wer inzwischen fehlt. */
+const NACHFRAGE_HOECHSTENS_MS = 3000;
+
 /**
  * DAS FORMULAR „EINSATZ PLANEN“ — Baustelle, Mannschaft, Aufgabe, Uhrzeit,
  * Rüstliste, ein Knopf zum Speichern.
@@ -187,6 +190,8 @@ export default function EinsatzFormular({
   bereit = true,
   karten,
   onGespeichert,
+  onNachsehen,
+  onErsetzen,
   onLoeschen,
   fussNeben,
 }: {
@@ -225,6 +230,13 @@ export default function EinsatzFormular({
   karten?: { titel: string };
   /** Nach vollständigem Speichern (Einsatz und Rüstliste). */
   onGespeichert?: () => void;
+  /** Die Seite soll ihre Abwesenheiten neu holen — beim Speichern zeigte sich, dass sie veraltet sind (P-4). */
+  onNachsehen?: () => void;
+  /**
+   * Wer an diesem Einsatz fehlt, lässt sich ersetzen (D4-C1) — das Fenster dazu
+   * öffnet die Seite. Ohne die Angabe (Einblick des Supports) steht nur, wer fehlt.
+   */
+  onErsetzen?: (a: WithId<Assignment>) => void;
   /**
    * Im Seitenfenster: die gespeicherten Einsätze dieser Baustelle einzeln
    * löschen. Erst nach der Rückfrage im Fenster; ein Fehlschlag wirft.
@@ -630,6 +642,9 @@ export default function EinsatzFormular({
     bis ihn jemand ausdrücklich herausnimmt.
   */
   const ausserhalb = existingForProject.filter((a) => !staff.some((u) => u.uid === a.userId));
+  /** Hier gespeichert eingeteilt, aber ganztags weg. */
+  const fehlende = existingForProject.filter((a) => imUrlaub.has(a.userId));
+  const weitereAbwesende = [...imUrlaub].filter(([uid]) => !fehlende.some((a) => a.userId === uid));
   const bleiben = ausserhalb.filter((a) => !herausgenommen.has(a.userId));
   const selectedCount = staff.filter((u) => picks[u.uid]?.on).length + bleiben.length;
   /**
@@ -769,7 +784,7 @@ export default function EinsatzFormular({
       return;
     }
     if (mehrereTage && tageEinschliesslich(date, bisTag) > FOLGETAGE_HOECHSTENS) {
-      setError(`Über höchstens ${FOLGETAGE_HOECHSTENS} Tage auf einmal — weiter reicht die Prüfung der Abwesenheiten nicht.`);
+      setError(`Über höchstens ${FOLGETAGE_HOECHSTENS} Tage auf einmal, also ein Jahr. Stimmt die Jahreszahl?`);
       return;
     }
     setSaving(true);
@@ -963,7 +978,27 @@ export default function EinsatzFormular({
    */
   async function abschliessen(meldung: string, rows: Parameters<typeof saveAssignments>[3], angleichen = false) {
     if (!user) return;
+    /*
+      WER INZWISCHEN FEHLT (P-4): die Abwesenheiten der Seite können Minuten
+      alt sein, während sich jemand krank meldet. Nach dem Speichern wird der
+      Tag noch einmal gefragt; stand jemand vorher nicht als abwesend da,
+      sagt es die Meldung und das Formular bleibt zum Ändern stehen.
+      Kommt keine Antwort oder erst nach Sekunden, bleibt es beim
+      Gespeicherten — sie ist nur ein Hinweis und hält niemanden auf. Im
+      Einblick nicht: die Abwesenheiten sieht nur der Betrieb (E85).
+    */
+    const jetztWeg = einblick ? null : await Promise.race([
+      listAbwesendInRange(date, date).then((a) => abwesendAm(a, date).imUrlaub, () => null),
+      new Promise<null>((fertig) => setTimeout(() => fertig(null), NACHFRAGE_HOECHSTENS_MS)),
+    ]);
+    const neuWeg = jetztWeg ? rows.filter((r) => jetztWeg.has(r.userId) && !imUrlaub.has(r.userId)).map((r) => r.userName || 'Mitarbeiter') : [];
+    if (neuWeg.length > 0) onNachsehen?.();
+    const fehlt = neuWeg.length > 0 ? `${neuWeg.join(', ')} ${neuWeg.length === 1 ? 'ist' : 'sind'} am ${fmtDay(date)} inzwischen abwesend.` : null;
     if (!mehrereTage || !bisTag || bisTag <= date) {
+      if (fehlt) {
+        toast.info(`${meldung} — ${fehlt}`);
+        return;
+      }
       toast.success(meldung);
       onGespeichert?.();
       return;
@@ -977,8 +1012,8 @@ export default function EinsatzFormular({
       return;
     }
     toast.success(`${meldung}, dazu ${bericht.geplant === 1 ? 'ein weiterer Tag' : `${bericht.geplant} weitere Tage`}`);
-    if (bericht.zeilen.length > 0) {
-      setFolgeZeilen(bericht.zeilen);
+    if (fehlt || bericht.zeilen.length > 0) {
+      setFolgeZeilen([...(fehlt ? [fehlt] : []), ...bericht.zeilen]);
       return;
     }
     setMehrereTage(false);
@@ -1037,6 +1072,37 @@ export default function EinsatzFormular({
       />
       {!karten && terminHinweis}
 
+      {/*
+        FEHLT JEMAND, DER HIER SCHON EINGETEILT IST (D4-C1), steht es ganz
+        oben: das Formular ist lang, und die Warnung vor dem Speichern-Knopf
+        sah am Handy nur, wer bis dorthin rollte. „Ersetzen“ ändert den
+        gespeicherten Einsatz sofort — deshalb nicht, solange hier eine
+        ungespeicherte Einteilung steht; dann führt die Auswahl unten zum Ziel.
+      */}
+      {fehlende.length > 0 && (
+        <div className="mt-3">
+          <Hinweiszeile stufe="warn">
+            <p>
+              <strong>Eingeteilt, fehlt an diesem Tag:</strong>{' '}
+              {fehlende.map((a) => `${a.userName || nameVon(a.userId)} (${imUrlaub.get(a.userId)})`).join(', ')}
+            </p>
+            {onErsetzen && !bearbeitet.einteilung && fehlende.map((a) => (
+              <Button key={a.id} variant="secondary" className="mt-2 mr-2" onClick={() => onErsetzen(a)}>
+                {a.userName || nameVon(a.userId)} ersetzen …
+              </Button>
+            ))}
+          </Hinweiszeile>
+        </div>
+      )}
+
+      {projectNumber && istAbgeschlossen(projects, projectNumber) && (
+        <div className="mt-3">
+          <Hinweiszeile>
+            <p>{ABGESCHLOSSEN_KURZ}. Einplanen geht trotzdem, etwa für Nacharbeit.</p>
+          </Hinweiszeile>
+        </div>
+      )}
+
       {(holiday || weekend) && (
         <div className="mt-3">
           <Hinweiszeile stufe="warn">
@@ -1094,12 +1160,13 @@ export default function EinsatzFormular({
           </Hinweiszeile>
         </div>
       )}
-      {imUrlaub.size > 0 && (
+      {/* Wer oben schon als eingeteilt und fehlend steht, muss hier nicht noch einmal stehen. */}
+      {weitereAbwesende.length > 0 && (
         <div className="mt-3">
           <Hinweiszeile>
             <p>
-              <strong>Abwesend an diesem Tag:</strong>{' '}
-              {[...imUrlaub].map(([uid, grund]) => `${nameVon(uid)} (${grund})`).join(', ')}
+              <strong>{fehlende.length > 0 ? 'Ebenfalls abwesend:' : 'Abwesend an diesem Tag:'}</strong>{' '}
+              {weitereAbwesende.map(([uid, grund]) => `${nameVon(uid)} (${grund})`).join(', ')}
             </p>
           </Hinweiszeile>
         </div>

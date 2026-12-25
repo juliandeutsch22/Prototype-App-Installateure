@@ -5,6 +5,7 @@
  * im Sperrbildschirm sieht — beides muss stimmen, ohne dass jemand die
  * Datenbank fragt.
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { entferntBericht, folgeBericht, naechsterWerktag, tagDanach, tageEinschliesslich, FOLGETAGE_HOECHSTENS } from '@/features/assignments/folgetage';
 import type { FolgeTag } from '@/lib/db/assignments';
@@ -25,8 +26,11 @@ describe('Kalendertage', () => {
     expect(tageEinschliesslich('2027-03-27', '2027-04-02')).toBe(7);
   });
 
-  it('das Fenster der Abwesenheitsprüfung ist die Grenze je Speichern', () => {
-    expect(FOLGETAGE_HOECHSTENS).toBe(62);
+  // Weicht das Formular von der Datenbank ab, weist sie ab, was das Formular eben noch anbot (Grenze 23).
+  it('das Formular lässt so viele Tage zu wie die Datenbank', () => {
+    const sql = readFileSync('supabase/migrations/20261226030000_einsatz_folgetage_ein_jahr.sql', 'utf8');
+    expect(sql).toContain(`Der Zeitraum geht über höchstens ${FOLGETAGE_HOECHSTENS} Tage'],`);
+    expect(FOLGETAGE_HOECHSTENS).toBe(366);
   });
 });
 
@@ -129,6 +133,51 @@ describe('Push bei geändertem Einsatzplan', () => {
     const mit = textEinsatzplan({ uid: 'u1', heute: [], morgen: [], kundenname: true });
     expect({ ...ohne, body: '' }).toEqual({ ...mit, body: '' });
     expect(ohne.body).toBe(mit.body);
+  });
+
+  /*
+    P-7 (Durchsicht 23.11.2026): am Freitag reicht die Meldung bis Montag.
+    GEGENPROBE (gesehen): mit `textEinsatzplan` von vorher fehlen die
+    weiteren Tage — die ersten drei Fälle rot.
+  */
+  it('P-7: nennt den Wochentag, wenn der nächste Arbeitstag nicht morgen ist', () => {
+    const m = textEinsatzplan({
+      uid: 'u1', stand: '2027-01-08',
+      heute: [{ nr: '2026-014', kunde: 'Huber', von: '07:00', ort: 'Graz' }], morgen: [],
+      weitere: [{
+        datum: '2027-01-11',
+        einsaetze: [{ nr: '2026-020', kunde: 'Maier', von: '06:30', ort: 'Leoben' }],
+        termine: [{ art: 'Besichtigung', wo: 'Gruber', von: '14:00', nr: '', ort: 'Wien' }],
+      }],
+    });
+    expect(m.body).toBe('Heute: 07:00 2026-014 in Graz · Morgen: kein Einsatz · Montag: 06:30 2026-020 in Leoben, Besichtigung 14:00 in Wien');
+    expect(m.body).not.toMatch(/Huber|Maier|Gruber/);
+  });
+
+  it('P-7: mit eingeschalteten Kundennamen auch an den weiteren Tagen; ein leerer Arbeitstag steht da', () => {
+    const m = textEinsatzplan({
+      uid: 'u1', stand: '2027-01-08', heute: [], morgen: [], kundenname: true,
+      weitere: [
+        { datum: '2027-01-10', einsaetze: [{ nr: '2026-020', kunde: 'Maier', von: '10:00', ort: 'Leoben' }], termine: [] },
+        { datum: '2027-01-11', einsaetze: [], termine: [] },
+      ],
+    });
+    expect(m.body).toBe('Heute: kein Einsatz · Morgen: kein Einsatz · Sonntag: 10:00 Maier · Montag: kein Einsatz');
+  });
+
+  it('P-7: ab einer Woche Abstand (Betriebsurlaub) steht das Datum dabei', () => {
+    const am = (datum: string) => textEinsatzplan({
+      uid: 'u1', stand: '2026-12-23', heute: [], morgen: [], weitere: [{ datum, einsaetze: [], termine: [] }],
+    }).body.split(' · ')[2];
+    expect(am('2026-12-29')).toBe('Dienstag: kein Einsatz');
+    expect(am('2026-12-30')).toBe('Mittwoch, 30.12.: kein Einsatz');
+    expect(am('2027-01-07')).toBe('Donnerstag, 07.01.: kein Einsatz');
+  });
+
+  it('P-7, bleibt gleich: ist der nächste Arbeitstag morgen, steht dasselbe da wie vorher', () => {
+    const e = { uid: 'u1', heute: [{ nr: '2026-014', kunde: 'Huber', von: '07:00' }], morgen: [{ nr: '2026-020', kunde: 'Maier' }] };
+    expect(textEinsatzplan({ ...e, stand: '2027-01-11', weitere: [] })).toEqual(textEinsatzplan(e));
+    expect(textEinsatzplan(e).body).toBe('Heute: 07:00 2026-014 · Morgen: 2026-020');
   });
 
   it('abschaltbar je Person, ab Werk an', () => {

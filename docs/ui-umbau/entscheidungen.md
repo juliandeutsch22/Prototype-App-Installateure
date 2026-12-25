@@ -3481,8 +3481,8 @@ als wäre dort etwas versäumt. Entschieden:
   laufenden.
 
 **Grenzen mit Grund:**
-- Höchstens 62 Tage je Speichern: so weit reicht die Prüfung der
-  Abwesenheiten (`wochenplan_abwesend`); darüber wüsste sie nichts mehr.
+- Höchstens ein Jahr je Speichern (bis 24.12.2026: 62 Tage, so weit reichte
+  die Prüfung der Abwesenheiten): Schutz vor vertippten Jahreszahlen.
 - Spätere Tage melden sich nicht per Push: sie stehen im Plan, und eine
   Wochenplanung piepte sonst je Tag (fachlich, so entschieden).
 - Nicht im Einblick des Supports, auch nicht mit „mitarbeiten“

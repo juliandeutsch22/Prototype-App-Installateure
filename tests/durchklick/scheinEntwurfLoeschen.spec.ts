@@ -9,7 +9,8 @@ import { anmelden, imMenue, keineFehlermeldung } from './helfer';
  *
  * Im echten Browser gegen die echte Datenbank und den echten Speicher:
  * - ist nichts offen, ist die Karte „Stunden ohne Buchung“ am Schreibtisch
- *   höchstens 168 px hoch (vorher rund 300), „Weiter zurück prüfen“ steht da;
+ *   höchstens 168 px hoch (vorher rund 300) und ohne Knopf — geprüft wird
+ *   seit P-9 über alle Scheine;
  * - ein Entwurf mit Foto lässt sich aus seinem Fenster löschen: die Zeile ist
  *   weg, in der Datenbank der Schein samt Foto-Zeile, im Speicher die Datei;
  * - ebenso ein verworfener Entwurf;
@@ -64,7 +65,7 @@ async function scheinAnlegen(kunde: string, status: 'Entwurf' | 'Verworfen' | 'U
   return { id, pfad };
 }
 
-test('Stunden ohne Buchung: knapp, wenn nichts offen ist — „Weiter zurück prüfen“ bleibt', async ({ page }) => {
+test('Stunden ohne Buchung: knapp, wenn nichts offen ist — über alle Scheine geprüft', async ({ page }) => {
   test.setTimeout(60_000);
   await scheinAnlegen(KUNDEN[0], 'Entwurf');
   await anmelden(page, CHEFIN.email);
@@ -73,8 +74,9 @@ test('Stunden ohne Buchung: knapp, wenn nichts offen ist — „Weiter zurück p
   const karte = page.locator('section, .karte').filter({ has: page.getByRole('heading', { name: 'Stunden ohne Buchung (0)' }) }).last();
   await expect(karte).toBeVisible({ timeout: 15_000 });
   await expect(karte.getByText('Alle Stunden gebucht.')).toBeVisible();
-  await expect(karte.getByRole('button', { name: '30 Tage' })).toBeVisible();
-  // Vorher rund 300 px; jetzt Kopf und eine Zeile mit den Knöpfen daneben.
+  await expect(karte.getByText('Geprüft über alle unterschriebenen Scheine.')).toBeVisible();
+  await expect(karte.getByRole('button', { name: '30 Tage' })).toHaveCount(0);
+  // Vorher rund 300 px; jetzt Kopf und zwei kurze Zeilen.
   expect((await karte.boundingBox())!.height).toBeLessThanOrEqual(168);
 });
 
