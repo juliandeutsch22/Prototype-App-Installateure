@@ -262,6 +262,8 @@ export default function AdminProjectsView() {
         liegenschaftId: v.liegenschaft?.id ?? '',
         topId: v.liegenschaft ? neuFuer.top ?? '' : '',
       });
+      // Aus der Liegenschaftsakte ist sie schon gewählt — ihre Vorschläge gehören dann auch gleich dazu (A-11).
+      setLiegenschaft(v.liegenschaft);
       setFormOffen(true);
       setSuchparameter(ohneNeuFuer(suchparameter), { replace: true });
     })();

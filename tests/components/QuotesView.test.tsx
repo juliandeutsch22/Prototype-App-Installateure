@@ -83,6 +83,10 @@ vi.mock('@/lib/db/liegenschaften', () => ({
   listLiegenschaften: vi.fn(async () => ({ zeilen: [LIEGENSCHAFT], weiter: null })),
   getLiegenschaft: vi.fn(async () => LIEGENSCHAFT),
   listTops: vi.fn(async () => [{ id: 't2', companyId: 'perl', liegenschaftId: 'l1', bezeichnung: 'Top 2', aktiv: true }]),
+  listBeteiligte: vi.fn(async () => [
+    { id: 'b1', liegenschaftId: 'l1', rolle: 'rechnungsempfaenger', customerId: 'k1' },
+    { id: 'b2', liegenschaftId: 'l1', topId: 't2', rolle: 'nutzer', name: 'Max Mieter', telefon: '0664 1' },
+  ]),
 }));
 /** Der Katalog für „Aus dem Katalog …“ (M18) — gesucht wird auf dem Server. */
 const sucheKatalog = vi.fn<(c: string, b: string) => Promise<unknown[]>>(async () => [
@@ -1618,6 +1622,48 @@ describe('Liegenschaft am Angebot (M02c)', () => {
       await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
       await waitFor(() => expect(createQuote).toHaveBeenCalled());
       expect(createQuote.mock.calls[0][1]).toMatchObject({ liegenschaftId: 'l1', topId: 't2', address: 'Dorfplatz 3, 2000 Neudorf' });
+    } finally {
+      aus();
+    }
+  });
+
+  /*
+    A-11 / E-B9 klein (Durchsicht 23.11.2026). Gegenprobe: ohne
+    `LiegenschaftVorschlaege` im Formular rot.
+  */
+  it('Kunde und Ansprechpartner aus der Liegenschaft übernehmen; „Weitere Angaben“ gehen dafür auf (A-11)', async () => {
+    an();
+    try {
+      const nutzer = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/quotes?neu=fuer&liegenschaft=l1&top=t2']}>
+          <ToastProvider>
+            <QuotesView />
+          </ToastProvider>
+        </MemoryRouter>,
+      );
+      const region = await screen.findByRole('region', { name: 'Vorschläge aus der Liegenschaft' });
+      expect(within(region).getByText(/Kunde: Gemeinde Neudorf/)).toHaveTextContent('Rechnungsempfänger');
+      // Die Anschrift steht schon im Feld — kein Vorschlag, der nichts änderte.
+      expect(region).not.toHaveTextContent('Ort der Leistung');
+      const weitere = screen.getByText(/^Weitere Angaben/).closest('details')!;
+      expect(weitere).not.toHaveAttribute('open');
+      await nutzer.click(within(region).getByRole('button', { name: 'Nutzer des Tops als Ansprechpartner übernehmen' }));
+      expect(weitere).toHaveAttribute('open');
+      expect(screen.getByLabelText('Ansprechpartner vor Ort')).toHaveValue('Max Mieter');
+      await nutzer.click(screen.getByRole('button', { name: 'Gemeinde Neudorf als Kunde übernehmen' }));
+      expect(await screen.findByRole('button', { name: 'Anderen Kunden wählen' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Vorschläge aus der Liegenschaft' })).toBeNull();
+      expect(screen.getByLabelText('Ort der Leistung')).toHaveValue('Dorfplatz 3, 2000 Neudorf');
+      await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Pauschale');
+      await nutzer.type(screen.getByLabelText('Menge'), '1');
+      await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '100');
+      await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+      await waitFor(() => expect(createQuote).toHaveBeenCalled());
+      expect(createQuote.mock.calls[createQuote.mock.calls.length - 1][1]).toMatchObject({
+        customerId: 'k1', customerName: 'Gemeinde Neudorf', liegenschaftId: 'l1', topId: 't2',
+        address: 'Dorfplatz 3, 2000 Neudorf', ansprechpartnerName: 'Max Mieter', ansprechpartnerTelefon: '0664 1',
+      });
     } finally {
       aus();
     }

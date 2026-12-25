@@ -19,7 +19,7 @@ import { menge } from '@/lib/menge';
 import { tagKurz } from '@/lib/datum';
 import { wienerTag } from '@/features/orders/anforderungStand';
 import { abgeholtVorschlaege, abgeholtZeitraum, eingeladenVorschlaege, gleicheBaustelle, vereinbartVorschlaege } from './abgeholtVorschlaege';
-import { useLeistungsumfang } from '@/features/projects/VereinbarterUmfang';
+import { useLeistungsumfang } from '@/features/projects/leistungsumfang';
 import { WeitereAngaben } from '@/components/LotBausteine';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
 import type { EinsatzMaterial } from '@/types';

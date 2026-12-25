@@ -65,8 +65,8 @@ vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 
 const { default: AdminProjectsView } = await import('@/features/projects/AdminProjectsView');
 
-const zeige = () => render(
-  <MemoryRouter initialEntries={['/admin-projects']}>
+const zeige = (adresse = '/admin-projects') => render(
+  <MemoryRouter initialEntries={[adresse]}>
     <ToastProvider>
       <AdminProjectsView />
     </ToastProvider>
@@ -129,6 +129,14 @@ describe('Neue Baustelle mit Liegenschaft', () => {
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({ customerId: 'k1', liegenschaftId: LID });
     expect((lege.mock.calls[0][1] as { topId?: string }).topId).toBeUndefined();
+  });
+
+  /* A-11 (Durchsicht 23.11.2026). Gegenprobe: ohne die mitgegebene Liegenschaft stehen keine Vorschläge da. */
+  it('aus der Liegenschaftsakte stehen die Vorschläge gleich da', async () => {
+    zeige(`/admin-projects?neu=fuer&liegenschaft=${LID}&top=t2`);
+    const vorschlaege = await screen.findByRole('region', { name: 'Vorschläge aus der Liegenschaft' });
+    expect(vorschlaege).toHaveTextContent('Kunde: Muster Hausverwaltung');
+    expect(vorschlaege).toHaveTextContent('Ansprechpartner vor Ort: Max Mieter');
   });
 
   it('„Ohne Liegenschaft“ löst die Wahl wieder', async () => {

@@ -602,6 +602,8 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['bearbeiten', /\/src\/(components\/(FormularFenster|StandRueckfrage)\.tsx|lib\/standabgleich\.ts)$/],
   // Nach dem Anlegen in die Akte, und „Neu“ aus der Adresse: dieselben Listen brauchen beides (Paket 22).
   ['anlegen', /\/src\/lib\/(akteVorbereiten|useNeuAusAdresse)\.ts$/],
+  // Der vereinbarte Umfang: Akte, Meine Baustellen, Schein (Paket 22).
+  ['vereinbart', /\/src\/features\/projects\/(VereinbarterUmfang\.tsx|leistungsumfang\.ts)$/],
   // Verwerfen und die Frist im Papierkorb: Angebot, Angebotsliste, Papierkorb (Paket 22).
   ['verwerfen', /\/src\/features\/(papierkorb\/papierkorbText|quotes\/verwerfen)\.ts$/],
 ];

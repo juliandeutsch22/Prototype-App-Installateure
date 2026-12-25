@@ -26,7 +26,7 @@ import { calcTotals, cent, discountLabel, positionNetto, rabattAnteil, titelSumm
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { todayStr, localDateStr, fmtStunden } from '@/lib/time';
 import { isGF } from '@/lib/permissions';
-import { EINGANG_DRINGLICHKEITEN, type Abrechnungsart, type EingangDringlichkeit, type InvoiceDiscount, type Quote } from '@/types';
+import { EINGANG_DRINGLICHKEITEN, type Abrechnungsart, type Customer, type EingangDringlichkeit, type InvoiceDiscount, type Liegenschaft, type Quote } from '@/types';
 import { DRINGLICHKEIT_TEXT } from '@/features/auftragseingang/eingangText';
 import type { WithId } from '@/lib/db/core';
 import InfoHint from '@/components/InfoHint';
@@ -66,6 +66,7 @@ import { AB_TABLET } from '@/lib/breiten';
 import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
+import LiegenschaftVorschlaege from '@/features/liegenschaften/LiegenschaftVorschlaege';
 import { zuordnungAenderung } from '@/features/liegenschaften/liegenschaftText';
 import AnnahmeZiel from './AnnahmeZiel';
 import { zielBereit, zielVorgabe, type AnnahmeZielWert } from './annahmeZiel';
@@ -356,6 +357,10 @@ export default function QuotesView() {
   /** Liegenschaft und Top (M02c) — nur mit der Unterfähigkeit; die Annahme gibt sie an die Baustelle weiter. */
   const liegenschaftenAn = useModul('kunden.liegenschaften');
   const [ort, setOrt] = useState({ liegenschaftId: '', topId: '' });
+  /** Die gewählte Liegenschaft — für die Vorschläge (A-11). */
+  const [liegenschaft, setLiegenschaft] = useState<Liegenschaft | null>(null);
+  /** Übernommen steht der Ansprechpartner unter „Weitere Angaben“ — die gehen dann auf, sonst verschwände er vor den Augen. */
+  const [vorOrtUebernommen, setVorOrtUebernommen] = useState(false);
   /*
     NACHTRAG ZU EINER BAUSTELLE (A3, F6): das Angebot gehört schon vor der
     Annahme zu ihr — die Akte zeigt es, und die Annahme (auch über den Link)
@@ -641,6 +646,8 @@ export default function QuotesView() {
     setQuoteDate(todayStr());
     setAddress('');
     setOrt({ liegenschaftId: '', topId: '' });
+    setLiegenschaft(null);
+    setVorOrtUebernommen(false);
     setNachtragZu(null);
     setNachtragHinweis(null);
     setVorOrt(LEER_VOR_ORT);
@@ -708,6 +715,16 @@ export default function QuotesView() {
     Baustelle noch nicht bekannt (Entwurf zum Bearbeiten geöffnet), wird sie
     nachgefragt. Ohne Kunden an einer Seite (Altdaten) bleibt sie.
   */
+  function kundeWaehlen(id: string, k: WithId<Customer> | null) {
+    const vorher = kunde?.address;
+    setCustomerId(id);
+    setKunde(k);
+    nachtragZumKunden(id);
+    // Vorschlag, nicht Überschreiben: nur ein leeres Feld oder der
+    // unveränderte Vorschlag des vorigen Kunden wird ersetzt (G3).
+    if (!address || address === vorher) setAddress(k?.address ?? '');
+  }
+
   function nachtragZumKunden(neuerKunde: string) {
     const n = nachtragZu;
     if (!n || !neuerKunde) return;
@@ -842,7 +859,10 @@ export default function QuotesView() {
           setKunde(v.kunde);
         }
         setAddress(v.ort);
-        if (v.liegenschaft) setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
+        if (v.liegenschaft) {
+          setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
+          setLiegenschaft(v.liegenschaft);
+        }
         setValidUntil(standardGueltigkeit());
         setFormOffen(true);
       }
@@ -1322,15 +1342,7 @@ export default function QuotesView() {
               id="anqk"
               value={customerId}
               kunde={kunde}
-              onChange={(id, k) => {
-                const vorher = kunde?.address;
-                setCustomerId(id);
-                setKunde(k);
-                nachtragZumKunden(id);
-                // Vorschlag, nicht Überschreiben: nur ein leeres Feld oder der
-                // unveränderte Vorschlag des vorigen Kunden wird ersetzt (G3).
-                if (!address || address === vorher) setAddress(k?.address ?? '');
-              }}
+              onChange={kundeWaehlen}
               pflicht
               required
             />
@@ -1339,17 +1351,36 @@ export default function QuotesView() {
               && (!nachtragHinweis.ungeprueft || (nachtragZu?.id === nachtragHinweis.ungeprueft && nachtragZu.kundeId === undefined))
               && <Hinweiszeile role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
             {liegenschaftenAn && user && (
-              <LiegenschaftAuswahl
-                companyId={user.companyId}
-                idPrefix="anqliegenschaft"
-                liegenschaftId={ort.liegenschaftId}
-                topId={ort.topId}
-                onChange={(w) => {
-                  setOrt({ liegenschaftId: w.liegenschaftId, topId: w.topId });
-                  // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort der Leistung.
-                  if (w.liegenschaft?.anschrift && !address.trim()) setAddress(w.liegenschaft.anschrift);
-                }}
-              />
+              <>
+                <LiegenschaftAuswahl
+                  companyId={user.companyId}
+                  idPrefix="anqliegenschaft"
+                  liegenschaftId={ort.liegenschaftId}
+                  topId={ort.topId}
+                  onChange={(w) => {
+                    setLiegenschaft(w.liegenschaft);
+                    setOrt({ liegenschaftId: w.liegenschaftId, topId: w.topId });
+                    // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort der Leistung.
+                    if (w.liegenschaft?.anschrift && !address.trim()) setAddress(w.liegenschaft.anschrift);
+                  }}
+                />
+                <LiegenschaftVorschlaege
+                  companyId={user.companyId}
+                  liegenschaft={ort.liegenschaftId ? liegenschaft : null}
+                  topId={ort.topId}
+                  heute={todayStr()}
+                  kundeGewaehlt={customerId}
+                  adresse={address}
+                  adresseName="Ort der Leistung"
+                  ansprechpartner={{ name: vorOrt.name, telefon: vorOrt.telefon }}
+                  onKunde={(k) => kundeWaehlen(k.id, k)}
+                  onAdresse={setAddress}
+                  onAnsprechpartner={(a) => {
+                    setVorOrt((v) => ({ ...v, name: a.name, telefon: a.telefon }));
+                    setVorOrtUebernommen(true);
+                  }}
+                />
+              </>
             )}
             <AdresseFeld
               id="anqadr"
@@ -1366,7 +1397,7 @@ export default function QuotesView() {
             */}
             <WeitereAngaben
               titel={`Weitere Angaben · ${quoteDate !== todayStr() ? `vom ${datumAT(quoteDate)} · ` : ''}gültig bis ${datumAT(validUntil)}${nachtragZu ? ` · Nachtrag zu ${nachtragZu.nummer}` : ''}`}
-              offen={(!!bearbeitet && bearbeitet.validUntil !== standardGueltigkeit()) || !!nachtragZu}
+              offen={(!!bearbeitet && bearbeitet.validUntil !== standardGueltigkeit()) || !!nachtragZu || vorOrtUebernommen}
             >
               {/* A12: das Datum auf dem Angebot — beim Versand bietet die Rückfrage an, es auf heute zu setzen. */}
               <InputField

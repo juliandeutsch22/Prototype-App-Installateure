@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
 import { eingangAendern, eingangAnlegen, type EingangEingabe } from '@/lib/db/auftragseingaenge';
-import { EINGANG_DRINGLICHKEITEN, EINGANG_QUELLEN, type Auftragseingang, type Customer } from '@/types';
+import { EINGANG_DRINGLICHKEITEN, EINGANG_QUELLEN, type Auftragseingang, type Customer, type Liegenschaft } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { listCustomersByIds } from '@/lib/db/customers';
 import KundenAuswahl from '@/components/KundenAuswahl';
@@ -12,7 +12,9 @@ import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
+import { todayStr } from '@/lib/time';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
+import LiegenschaftVorschlaege from '@/features/liegenschaften/LiegenschaftVorschlaege';
 import { zuordnungAenderung } from '@/features/liegenschaften/liegenschaftText';
 import {
   DRINGLICHKEIT_TEXT,
@@ -91,7 +93,7 @@ export default function EingangFormular({
    * Aus der Kunden- oder Liegenschaftsakte (V3): Kunde, Ort und Liegenschaft
    * stehen schon da. Nur beim Erfassen; beim Ändern gilt der Eingang.
    */
-  vorbelegt?: { kunde: WithId<Customer> | null; liegenschaftId?: string; topId?: string; ort: string };
+  vorbelegt?: { kunde: WithId<Customer> | null; liegenschaft?: Liegenschaft | null; topId?: string; ort: string };
   onGespeichert: (id: string) => void;
   onAbbrechen: () => void;
 }) {
@@ -101,9 +103,11 @@ export default function EingangFormular({
     return !eingang && vorbelegt ? { ...a, customerId: vorbelegt.kunde?.id ?? '', ort: vorbelegt.ort } : a;
   });
   const [kunde, setKunde] = useState<WithId<Customer> | null>(() => (!eingang && vorbelegt?.kunde) || null);
-  const [ortWahl, setOrtWahl] = useState(() => (!eingang && vorbelegt?.liegenschaftId
-    ? { liegenschaftId: vorbelegt.liegenschaftId, topId: vorbelegt.topId ?? '' }
+  const [ortWahl, setOrtWahl] = useState(() => (!eingang && vorbelegt?.liegenschaft
+    ? { liegenschaftId: vorbelegt.liegenschaft.id, topId: vorbelegt.topId ?? '' }
     : { liegenschaftId: eingang?.liegenschaftId ?? '', topId: eingang?.topId ?? '' }));
+  /** Die gewählte Liegenschaft — für die Vorschläge (A-11). Beim Ändern erst, wenn sie neu gewählt wird. */
+  const [liegenschaft, setLiegenschaft] = useState<Liegenschaft | null>(() => (!eingang && vorbelegt?.liegenschaft) || null);
   const [fehler, setFehler] = useState<string | null>(null);
   /** Die Kennung des neuen Eingangs: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
   const kennung = useRef(crypto.randomUUID());
@@ -141,6 +145,14 @@ export default function EingangFormular({
       weg = true;
     };
   }, [companyId, gespeicherterKunde]);
+
+  function kundeWaehlen(id: string, k: WithId<Customer> | null) {
+    const anschrift = k?.address ?? '';
+    setKunde(k);
+    // Ein übernommener Vorschlag ist ein vorhandener Kunde, auch wenn gerade „Neuer Kunde“ offen war.
+    setF((alt) => ({ ...alt, kundeArt: 'vorhanden', customerId: id, ort: !alt.ort.trim() || alt.ort === vorschlag ? anschrift : alt.ort }));
+    setVorschlag(anschrift);
+  }
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
@@ -237,12 +249,7 @@ export default function EingangFormular({
             pflicht
             value={f.customerId}
             nurAktive
-            onChange={(id, k) => {
-              const anschrift = k?.address ?? '';
-              setKunde(k);
-              setF((alt) => ({ ...alt, customerId: id, ort: !alt.ort.trim() || alt.ort === vorschlag ? anschrift : alt.ort }));
-              setVorschlag(anschrift);
-            }}
+            onChange={kundeWaehlen}
           />
         ) : (
           <>
@@ -259,17 +266,33 @@ export default function EingangFormular({
       </fieldset>
 
       {mitLiegenschaft && (
-        <LiegenschaftAuswahl
-          companyId={companyId}
-          idPrefix="eingang-liegenschaft"
-          liegenschaftId={ortWahl.liegenschaftId}
-          topId={ortWahl.topId}
-          onChange={(w) => {
-            setOrtWahl({ liegenschaftId: w.liegenschaftId, topId: w.topId });
-            // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort.
-            if (w.liegenschaft?.anschrift) setF((alt) => (alt.ort.trim() ? alt : { ...alt, ort: w.liegenschaft?.anschrift ?? '' }));
-          }}
-        />
+        <>
+          <LiegenschaftAuswahl
+            companyId={companyId}
+            idPrefix="eingang-liegenschaft"
+            liegenschaftId={ortWahl.liegenschaftId}
+            topId={ortWahl.topId}
+            onChange={(w) => {
+              setLiegenschaft(w.liegenschaft);
+              setOrtWahl({ liegenschaftId: w.liegenschaftId, topId: w.topId });
+              // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort.
+              if (w.liegenschaft?.anschrift) setF((alt) => (alt.ort.trim() ? alt : { ...alt, ort: w.liegenschaft?.anschrift ?? '' }));
+            }}
+          />
+          <LiegenschaftVorschlaege
+            companyId={companyId}
+            liegenschaft={ortWahl.liegenschaftId ? liegenschaft : null}
+            topId={ortWahl.topId}
+            heute={todayStr()}
+            kundeGewaehlt={f.kundeArt === 'vorhanden' ? f.customerId : ''}
+            adresse={f.ort}
+            adresseName="Ort des Einsatzes"
+            ansprechpartner={{ name: f.ansprechpartnerName, telefon: f.ansprechpartnerTelefon }}
+            onKunde={(k) => kundeWaehlen(k.id, k)}
+            onAdresse={(a) => setze('ort', a)}
+            onAnsprechpartner={(a) => setF((alt) => ({ ...alt, ansprechpartnerName: a.name, ansprechpartnerTelefon: a.telefon }))}
+          />
+        </>
       )}
       <InputField
         id="eingang-ort"

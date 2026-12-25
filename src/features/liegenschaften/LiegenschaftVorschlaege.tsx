@@ -8,7 +8,9 @@ import Button from '@/components/Button';
 import { ROLLE_TEXT, vorschlaege } from './liegenschaftText';
 
 /**
- * VORSCHLÄGE AUS DER LIEGENSCHAFT beim Anlegen einer Baustelle (M02c).
+ * VORSCHLÄGE AUS DER LIEGENSCHAFT beim Anlegen einer Baustelle (M02c), seit
+ * A-11 (Durchsicht 23.11.2026) auch im Auftragseingang und im Angebot — dort
+ * wählte man die Liegenschaft und suchte ihren Kunden trotzdem von Hand.
  *
  * Kunde aus den Beteiligten (Rechnungsempfänger, Auftraggeber,
  * Hausverwaltung — nur, wer Kunde ist), Ansprechpartner aus dem Nutzer bzw.
@@ -25,6 +27,7 @@ export default function LiegenschaftVorschlaege({
   heute,
   kundeGewaehlt,
   adresse,
+  adresseName = 'Baustellenadresse',
   ansprechpartner,
   onKunde,
   onAdresse,
@@ -37,6 +40,8 @@ export default function LiegenschaftVorschlaege({
   /** Die Kennung des Kunden im Formular — ein schon gewählter Vorschlag steht nicht noch einmal da. */
   kundeGewaehlt: string;
   adresse: string;
+  /** Wie das Adressfeld im Formular heißt. */
+  adresseName?: string;
   ansprechpartner: { name: string; telefon: string };
   onKunde: (kunde: WithId<Customer>) => void;
   onAdresse: (anschrift: string) => void;
@@ -103,9 +108,9 @@ export default function LiegenschaftVorschlaege({
         })}
         {adresseZeile && (
           <li className="flex flex-wrap items-center justify-between gap-2 py-1">
-            <span className="min-w-0 text-fliess text-ink">Baustellenadresse: {adresseZeile}</span>
+            <span className="min-w-0 text-fliess text-ink">{adresseName}: {adresseZeile}</span>
             <Button type="button" variant="secondary" groesse="klein" onClick={() => onAdresse(adresseZeile)}
-              aria-label="Anschrift der Liegenschaft als Baustellenadresse übernehmen">
+              aria-label={`Anschrift der Liegenschaft als ${adresseName} übernehmen`}>
               Übernehmen
             </Button>
           </li>
