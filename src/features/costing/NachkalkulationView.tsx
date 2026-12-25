@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { useAuth } from '@/app/AuthContext';
 import { canAccess, zusatzrechte } from '@/app/navigation';
 import { baustellenListe, type BaustellenListe } from '@/lib/db/projects';
@@ -25,7 +26,7 @@ import KnopfLink from '@/components/KnopfLink';
 import { euro } from '@/lib/betrag';
 import { grundAus } from '@/lib/fehlerGrund';
 import { todayStr } from '@/lib/time';
-import { abfrageSpeicher, schluessel, useZwischengespeichert, useZwischengespeicherte } from '@/lib/zwischenspeicher';
+import { abfrageSpeicher, schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
 
 /** Wie viele Baustellen gleichzeitig gerechnet werden. */
 const BAUSTELLEN_JE_LAUF = 25;
@@ -159,9 +160,10 @@ export default function NachkalkulationView() {
     queryFn: () => rechneBaustellen(companyId, baustellen, kosten as Kostensaetze),
   });
   const auswahl = useMemo(() => auswahlVon(liste.data, status, anzahl[status]), [liste.data, status, anzahl]);
-  const teile = useZwischengespeicherte<NachkalkulationZeile[]>(
-    inTeilen(auswahl).map((b) => ({ ...abfrageFuer(status, b), enabled: !!user && !!kosten })),
-  );
+  // `useQueries` steht hier und nicht bei `useZwischengespeichert`: dort läge es bei jedem Start vor dem ersten Bild (`bausteinSchnitt`).
+  const teile = useQueries({
+    queries: inTeilen(auswahl).map((b) => ({ ...abfrageFuer(status, b), enabled: !!user && !!kosten })),
+  }, abfrageSpeicher) as UseQueryResult<NachkalkulationZeile[], Error>[];
   const fertig = teile.length > 0 && teile.every((t) => t.isSuccess);
   useEffect(() => {
     const [erste] = inTeilen(auswahlVon(liste.data, andere, BAUSTELLEN_JE_LAUF));

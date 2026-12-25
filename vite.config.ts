@@ -663,6 +663,8 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     // Seit dem Umzug der größte Brocken beim Start — und fast nie geändert.
     if (id.includes('/@supabase/')) return 'supabase';
     if (id.includes('/react-dom/') || id.includes('/react-router')) return 'react';
+    // Mehrere Abfragen auf einmal braucht nur die Nachkalkulation (Paket 29): 1,2 KB, die sonst jeder vor dem ersten Bild lädt.
+    if (/\/@tanstack\/.*\/(useQueries|queriesObserver)\.js$/.test(id)) return undefined;
     // Was der Start sonst an Bibliotheken braucht (React selbst, TanStack): zu React — getrennt bänden sie einander im Kreis ein.
     return vomEinsteigErreichbar(id, meta) ? 'react' : undefined;
   }

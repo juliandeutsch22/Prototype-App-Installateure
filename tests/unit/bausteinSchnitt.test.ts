@@ -36,6 +36,9 @@ const KERN = join(W, 'src/lib/db/pg/kern.ts');
 const ANSICHT = join(W, 'src/features/customers/CustomersView.tsx');
 const NUR_ANSICHT = join(W, 'src/features/invoices/totals.ts');
 const QUERY = '/x/node_modules/@tanstack/query-core/build/modern/index.js';
+// Über das Verzeichnis der Bibliothek vom Start aus erreichbar, gebraucht nur von der Nachkalkulation.
+const MEHRERE = ['query-core/build/modern/queriesObserver.js', 'react-query/build/modern/useQueries.js'].map((d) => `/x/node_modules/@tanstack/${d}`);
+const EINE = '/x/node_modules/@tanstack/react-query/build/modern/useQuery.js';
 const PDF = '/x/node_modules/jspdf/dist/jspdf.es.min.js';
 const HILFE = '\0commonjsHelpers.js';
 
@@ -44,6 +47,7 @@ const GRAPH: Record<string, string[]> = {
   [EIN]: [APP, QUERY, HILFE, join(W, 'src/index.css')],
   [APP]: [LAYOUT],
   [LAYOUT]: [KERN],
+  [QUERY]: [...MEHRERE, EINE],
   [ANSICHT]: [KERN, NUR_ANSICHT, PDF],
 };
 const meta = { getModuleInfo: (id: string) => ({ importedIds: GRAPH[id] ?? [] }) };
@@ -139,6 +143,14 @@ describe('Der Schnitt in Bausteine', () => {
     expect(bausteinSchnitt(ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(NUR_ANSICHT, meta)).toBeUndefined();
     expect(bausteinSchnitt(PDF, meta)).toBeUndefined();
+  });
+
+  // Gegenprobe: ohne die Regel 1,2 KB mehr vor dem ersten Bild, für jeden Benutzer.
+  it('„mehrere Abfragen auf einmal“ kommt mit der Nachkalkulation, nicht beim Start (Paket 29)', () => {
+    for (const d of MEHRERE) expect(bausteinSchnitt(d, meta), d).toBeUndefined();
+    expect(readFileSync(join(W, 'src/lib/zwischenspeicher.ts'), 'utf8')).not.toMatch(/useQueries/);
+    // Gleich geblieben: der Rest der Bibliothek.
+    expect(bausteinSchnitt(EINE, meta)).toBe('react');
   });
 
   it('Bibliotheken des Starts und Ladehilfen zu React; Supabase und Firebase eigen', () => {
