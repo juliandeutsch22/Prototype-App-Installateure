@@ -973,7 +973,7 @@ Ende unter „Mit Welle 3 entfallen“.
   Maus und Stift gibt es die Geste nicht; dieselbe Aktion steht an jeder
   Zeile auch anders erreichbar.
 - **Bewegungen** (Gerät, Barrierefreiheit): mit „Bewegung reduzieren“ (Gerät
-  oder Mein Konto → Darstellung und Bewegung) ohne Weg, nur der Zustand.
+  oder Mein Konto → Darstellung) ohne Weg, nur der Zustand.
   Ohne Netz nach dem ersten Bild bleibt die App ohne die Bewegungen der
   Listen (sie laden nach dem ersten Bild nach, L11).
 
@@ -1456,3 +1456,9 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   beides bleibt bei Projektleitung, Geschäftsführung und Administration.
 - **„Angebote nachfassen“ sieht nur die Führung**, nicht wer „Angebote schreiben“ darf (A-16). Grund: fachlich —
   nachgefasst wird von dem, der auch annimmt; in der Liste stehen dieselben Gruppen für beide.
+
+### Neu mit Paket 20, Einstellungen (25.12.2026)
+
+- **Die Liste aller Einstellungsseiten neben dem Inhalt gibt es erst am Schreibtisch** (ab 1.200 px); am Tablet
+  und Handy stehen die Reiter der eigenen Gruppe und „Übersicht“. Grund: Gerät — bei 834 px blieben neben der Liste
+  rund 450 px, Tabellen und zweispaltige Formulare brächen um.
