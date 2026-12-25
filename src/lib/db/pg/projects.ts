@@ -333,8 +333,19 @@ export interface AbschlussLage {
    * unterschriebene Scheine und Arbeitszeit. Rechnerisch steckt es in der
    * Pauschale (darum nicht unter „nicht verrechnet“); war es Zusatzarbeit,
    * ist der Abschluss die letzte Stelle, an der es auffällt. Sonst `null`.
+   * Material (Zahl der Ausgaben) nur für Buchhaltung und Spitze, sonst `null`.
    */
-  nachSchlussrechnung: { scheine: number; minuten: number } | null;
+  nachSchlussrechnung: { scheine: number; minuten: number; material: number | null } | null;
+  /** Termine der Baustelle ab heute (P-12) — sie halten nichts auf. */
+  kommendeTermine: number;
+  /** `JJJJ-MM-TT` */
+  naechsterTermin: string | null;
+  /**
+   * Angebote dieser Baustelle, die noch offen sind (A-6): eine Annahme öffnet
+   * die abgeschlossene Baustelle wieder. `eines`, wenn es genau eines ist.
+   * `null`, wenn die Rolle Angebote nicht liest.
+   */
+  offeneAngebote: { entwuerfe: number; versendet: number; linkOffen: number; eines: { id: string; nummer: string } | null } | null;
 }
 
 function lageLesen(d: Record<string, unknown>): AbschlussLage {
@@ -351,14 +362,24 @@ function lageLesen(d: Record<string, unknown>): AbschlussLage {
     unverrechnetesMaterial: vielleicht('unverrechnetes_material'),
     offeneRechnungen: vielleicht('offene_rechnungen'),
     nachSchlussrechnung: nachSchluss(d.nach_schlussrechnung),
+    kommendeTermine: n('kommende_termine'),
+    naechsterTermin: typeof d.naechster_termin === 'string' ? d.naechster_termin : null,
+    offeneAngebote: angeboteOffen(d.offene_angebote),
   };
 }
 
 /** Fehlt der Schlüssel (ältere Datenbank) oder ist er leer, gibt es nichts zu nennen. */
 function nachSchluss(w: unknown): AbschlussLage['nachSchlussrechnung'] {
   if (!w || typeof w !== 'object') return null;
-  const z = w as { scheine?: unknown; minuten?: unknown };
-  return { scheine: Number(z.scheine) || 0, minuten: Number(z.minuten) || 0 };
+  const z = w as { scheine?: unknown; minuten?: unknown; material?: unknown };
+  return { scheine: Number(z.scheine) || 0, minuten: Number(z.minuten) || 0, material: z.material == null ? null : Number(z.material) || 0 };
+}
+
+/** Wie `nachSchluss`: eine ältere Datenbank kennt den Schlüssel nicht. */
+function angeboteOffen(w: unknown): AbschlussLage['offeneAngebote'] {
+  if (!w || typeof w !== 'object') return null;
+  const z = w as { entwuerfe?: unknown; versendet?: unknown; link_offen?: unknown; eines?: { id: string; nummer: string } | null };
+  return { entwuerfe: Number(z.entwuerfe) || 0, versendet: Number(z.versendet) || 0, linkOffen: Number(z.link_offen) || 0, eines: z.eines ?? null };
 }
 
 export async function baustelleAbschlussLage(id: string): Promise<AbschlussLage> {

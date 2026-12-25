@@ -32,6 +32,8 @@ export const ZIEL = {
   /** Ein Angebot auf seiner eigenen Seite (dort auch die Baustelle, die daraus entstand). */
   angebot: (id: string) => `/quotes/${q(id)}`,
   angebote: '/quotes',
+  /** Die offenen Angebote einer Baustelle — die Suche der Liste kennt ihre Nummer (A-6). */
+  angeboteZu: (baustelle: string) => `/quotes?suche=${q(baustelle)}`,
   /** Der Auftragseingang, offene zuerst (M02b). */
   eingaenge: '/eingaenge',
   rechnungen: '/invoices',
