@@ -3,7 +3,11 @@ import BottomSheet from '@/components/BottomSheet';
 import Button from '@/components/Button';
 import { Warnung } from '@/components/Badge';
 import { List, ListRow } from '@/components/ListRow';
-import { bezugText, terminKopf } from '@/features/termine/terminText';
+import Angaben, { Nummer } from '@/components/Angaben';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import TerminListe from '@/features/termine/TerminListe';
+import { terminKopf } from '@/features/termine/terminText';
+import { zeitJePerson } from './einsatzZeit';
 import { kalenderwoche } from './planungKopf';
 import { stufeImEinsatz } from './stufeImEinsatz';
 import type { Brett, TagStand } from './planTypen';
@@ -11,7 +15,7 @@ import type { FensterStart } from './EinsatzFenster';
 import { feiertagAm, lieferungOhneAnnahme, ruhetag } from './wochenTermine';
 import type { Abwesenheit } from '@/lib/db/vacations';
 import type { MaterialLage } from './materialDeckung';
-import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
+import { NeuKnopf } from '@/components/Symbolknoepfe';
 
 /**
  * DAS SEITENFENSTER „TAG“ (Runde 4, Auftrag 4.3; Entscheidung R4-0, Frage 1):
@@ -80,8 +84,6 @@ export default function TagFenster({
   const titel = `${d.toLocaleDateString('de-AT', { weekday: 'long' })}, ${d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}`;
   const kurz = `${d.toLocaleDateString('de-AT', { weekday: 'short' }).replace('.', '')} ${d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}`;
   const feiertag = feiertagAm(datum);
-  const ueber = [`KW ${kalenderwoche(datum)}`, feiertag, zu].filter(Boolean).join(' · ');
-  const name = (uid: string) => users.find((u) => u.uid === uid)?.name;
   const baustellen = stand?.baustellen ?? [];
   const frei = (stand?.freiIds ?? []).map((uid) => staff.find((u) => u.uid === uid)).filter((u): u is AppUser => !!u);
   const weg = staff
@@ -90,7 +92,7 @@ export default function TagFenster({
 
   return (
     <BottomSheet open onClose={onClose} label={titel} auchBreit titel={titel}>
-      <p className="fenster-ueber">{ueber}</p>
+      <p className="fenster-ueber"><Angaben teile={[`KW ${kalenderwoche(datum)}`, feiertag, zu]} /></p>
 
       <section aria-label={`Termine am ${kurz}`} className="tag-abschnitt">
         <div className="tag-abschnitt-kopf">
@@ -102,20 +104,12 @@ export default function TagFenster({
         {termine.length === 0 ? (
           <p className="tag-leer">Keine Termine an diesem Tag.</p>
         ) : (
-          <List>
-            {termine.map((t) => {
-              const teilnehmer = t.teilnehmer.map(name).filter(Boolean);
-              return (
-                <ListRow
-                  key={t.id}
-                  title={terminKopf(t)}
-                  subtitle={[bezugText(t), teilnehmer.length ? `Teilnehmer: ${teilnehmer.join(', ')}` : null].filter(Boolean).join(' · ')}
-                  zustand={lieferungOhneAnnahme(t, einsaetze, abwesenheiten) ? <Warnung>niemand dort</Warnung> : undefined}
-                  onOeffnen={() => onTermin(t)}
-                />
-              );
-            })}
-          </List>
+          <TerminListe
+            termine={termine}
+            personen={users}
+            onOeffnen={onTermin}
+            zustandVon={(t) => (lieferungOhneAnnahme(t, einsaetze, abwesenheiten) ? <Warnung>niemand dort</Warnung> : undefined)}
+          />
         )}
       </section>
 
@@ -133,18 +127,25 @@ export default function TagFenster({
           <List>
             {baustellen.map((b) => {
               const p = projects.find((x) => x.projectNumber === b.nummer);
+              // Arbeiten mehrere zu verschiedenen Zeiten, steht die Zeit beim Namen — sonst einmal rechts (P-11).
+              const jePerson = zeitJePerson(b.zeiten);
+              const helfer = (n: string) => (b.helfer.includes(n) ? ' (Helfer)' : '');
               const amSelbenTag = termine.filter((t) => t.projectNumber === b.nummer).map(terminKopf);
               return (
                 <ListRow
                   key={b.nummer}
-                  title={[b.name, p?.bezeichnung?.trim()].filter(Boolean).join(' · ')}
+                  title={<Angaben teile={[b.name, p?.bezeichnung?.trim()]} />}
+                  nummer={b.nummer}
+                  wert={!jePerson && b.zeit ? b.zeit : undefined}
+                  onOeffnen={() => onEinsatz({ datum, projectNumber: b.nummer })}
+                  pfeil
                   subtitle={
                     <>
-                      <span className="block">
-                        {[b.nummer, b.zeit ?? 'ganztags', b.namen.map((n) => (b.helfer.includes(n) ? `${n} (Helfer)` : n)).join(', ')]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
+                      {jePerson
+                        ? jePerson.map((z) => (
+                          <span key={z.name} className="block"><Angaben teile={[`${z.name}${helfer(z.name)}`, z.zeit ? <Nummer>{z.zeit}</Nummer> : 'ganztags']} /></span>
+                        ))
+                        : b.namen.length > 0 && <span className="block">{b.namen.map((n) => n + helfer(n)).join(', ')}</span>}
                       {amSelbenTag.length > 0 && <span className="block">Am selben Tag: {amSelbenTag.join('; ')}</span>}
                       {materialFuer?.(b.nummer) && <span className="block">{materialFuer(b.nummer)!.text}</span>}
                       {/* M33: wer eingeteilt ist und fehlt — Bernstein, kein Fehler. */}
@@ -155,9 +156,7 @@ export default function TagFenster({
                       )}
                     </>
                   }
-                >
-                  <BearbeitenKnopf label={`${b.name} (${b.nummer}) bearbeiten`} onClick={() => onEinsatz({ datum, projectNumber: b.nummer })} />
-                </ListRow>
+                />
               );
             })}
           </List>
@@ -202,14 +201,12 @@ export default function TagFenster({
         )}
       </section>
 
-      <div className="planung-fuss">
-        <div className="planung-fuss-knoepfe">
-          <Button variant="secondary" onClick={onInTag}>
-            In „Tag“ öffnen
-          </Button>
-          <Button onClick={() => onEinsatz({ datum })}>Einsatz planen</Button>
-        </div>
-      </div>
+      <Fensteraktionen
+        fest
+        about={titel}
+        zweit={<Button variant="secondary" onClick={onInTag}>In „Tag“ öffnen</Button>}
+        haupt={<Button onClick={() => onEinsatz({ datum })}>Einsatz planen</Button>}
+      />
     </BottomSheet>
   );
 }

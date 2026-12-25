@@ -3,9 +3,11 @@ import { act, fireEvent, render, screen, within, waitFor } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { AppUser, Termin } from '@/types';
 import type { TerminVorgabe } from '@/features/termine/TerminFormular';
 import { kundeWaehlen } from './kundenAuswahl';
+import { handlung, handlungDa } from './handlung';
 
 /**
  * Die Termine an einer Stelle (Plan 10.4): Tagesplanung, Baustellenakte,
@@ -78,6 +80,8 @@ function zeige(vorgabe: TerminVorgabe, titel = 'Termine') {
   );
 }
 
+/** Die ganze Zeile öffnet den Termin (Paket 17, D4-B13) — vorher Stift und Papierkorb. */
+const ZEILE = /^08:00–10:00 Lieferung \(Aviso\)$/;
 const karte = () => screen.getByRole('heading', { name: /Termine/ }).closest('section') as HTMLElement;
 /*
   Seit der Linie „Lot“ steht das Formular im Seitenfenster (Regel 8), nicht
@@ -86,6 +90,9 @@ const karte = () => screen.getByRole('heading', { name: /Termine/ }).closest('se
 const fenster = () => screen.getByRole('dialog');
 
 beforeEach(() => {
+  // Ein Entwurf bleibt nach dem Schließen stehen (D2-B3) — jeder Test beginnt ohne.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('verw', 'perl');
   termine = [];
   abwesend = [];
   rolle = 'Verwaltung';
@@ -98,10 +105,10 @@ describe('Die Liste', () => {
   it('zeigt Art, Zeitfenster, Baustelle, Teilnehmer und Notiz', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' }, 'Termine am Di, 02.06.');
-    expect(await screen.findByText((_, el) => el?.className === 'zeile-titel flex flex-wrap items-center gap-x-2' && el.textContent === 'Lieferung (Aviso) 08:00–10:00')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => !!el?.classList.contains('termin-titel') && el.textContent === '08:00–10:00 Lieferung (Aviso)')).toBeInTheDocument();
     // Die Nummer steht seit E76 in einem eigenen Span, damit sie nicht umbricht.
     const bezug = await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.classList.contains('block') && el.textContent === 'Familie Huber 2026-042');
-    expect(bezug.querySelector('.nummer')).toHaveTextContent('2026-042');
+    expect(bezug.querySelector('.zeile-nr')).toHaveTextContent('2026-042');
     expect(await screen.findByText('Teilnehmer: Anna Monteurin')).toBeInTheDocument();
     expect(screen.getByText('Wannen, 2 Paletten')).toBeInTheDocument();
   });
@@ -120,7 +127,7 @@ describe('Die Liste', () => {
     expect(await screen.findByText('Keine Termine an diesem Tag.')).toBeInTheDocument();
   });
 
-  it('wer nicht schreiben darf, sieht weder Anlegen noch Ändern noch Löschen', async () => {
+  it('wer nicht schreiben darf, sieht weder Anlegen noch Ändern noch Löschen — die Zeile öffnet ihn zum Lesen', async () => {
     rolle = 'Mitarbeiter';
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
@@ -128,13 +135,17 @@ describe('Die Liste', () => {
     expect(screen.queryByRole('button', { name: 'Termin anlegen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ändern$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /löschen$/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: ZEILE }));
+    const f = screen.getByRole('dialog', { name: 'Termin' });
+    expect(within(f).queryByRole('textbox')).toBeNull();
+    expect(handlungDa({ name: /löschen|speichern/ }, f)).toBe(false);
   });
 
   it('die Verwaltung darf — Gegenprobe zum Monteur', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
     expect(await screen.findByRole('button', { name: 'Termin anlegen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ZEILE })).toBeInTheDocument();
   });
 });
 
@@ -292,7 +303,7 @@ describe('Im Seitenfenster (Linie „Lot“, Regel 8)', () => {
   it('Ändern öffnet das Fenster „Termin ändern“', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
     expect(within(screen.getByRole('dialog', { name: 'Termin ändern' })).getByLabelText('Zeitfenster von')).toHaveValue('08:00');
   });
 });
@@ -301,12 +312,12 @@ describe('Ändern und Löschen', () => {
   it('ändert mit den bisherigen Werten im Formular', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
     expect(screen.getByLabelText('Zeitfenster von')).toHaveValue('08:00');
     const bis = screen.getByLabelText('Zeitfenster bis');
     await userEvent.clear(bis);
     await userEvent.type(bis, '11:00');
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(terminAendern).toHaveBeenCalledTimes(1));
     // Tag und Uhrzeit gehören zusammen; die Teilnehmer gehen seit N-P-6 nicht mehr ungeändert mit.
     expect(terminAendern).toHaveBeenCalledWith('t1', { datum: '2026-06-02', zeitVon: '08:00', zeitBis: '11:00' }, 1000);
@@ -319,11 +330,11 @@ describe('Ändern und Löschen', () => {
   async function notizErgaenzen(fremd: Partial<Termin>) {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
     await userEvent.type(screen.getByLabelText('Notiz'), '!');
     terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' }); });
     getTermin.mockResolvedValue({ ...LIEFERUNG, ...fremd, updatedAt: 2000 });
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   }
 
   it('hat inzwischen jemand den Termin verschoben, bleibt das stehen', async () => {
@@ -336,7 +347,7 @@ describe('Ändern und Löschen', () => {
     await notizErgaenzen({ notiz: 'Wannen, 3 Paletten' });
     expect(await screen.findByText(/während hier bearbeitet wurde: Notiz\./)).toBeInTheDocument();
     expect(terminAendern).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Änderung speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(screen.getByLabelText('Notiz')).toHaveValue('Wannen, 3 Paletten');
   });
@@ -344,20 +355,21 @@ describe('Ändern und Löschen', () => {
   it('gibt es ihn nicht mehr, sagt es das', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
     await userEvent.type(screen.getByLabelText('Notiz'), '!');
     terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('x'), { code: 'SL409' }); });
     getTermin.mockResolvedValue(null);
-    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Inzwischen gelöscht — es gibt nichts mehr zu ändern.')).toBeInTheDocument();
   });
 
   it('löscht erst nach der Rückfrage', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* löschen/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
+    await userEvent.click(handlung({ name: 'Termin löschen' }, fenster()));
     expect(terminLoeschen).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /löschen\?/ });
     await userEvent.click(within(dialog).getByRole('button', { name: /Löschen|Bestätigen|OK/ }));
     await waitFor(() => expect(terminLoeschen).toHaveBeenCalledWith('t1'));
   });
@@ -405,20 +417,68 @@ describe('Anlegen über den Zähler `anlegen`', () => {
 */
 describe('Die Liste wie im Tagesfenster (E72)', () => {
   /*
-    E74 (10.11.2026): Ändern und Löschen sind Stift und Papierkorb wie in
-    jeder Zeile — schlicht, der Papierkorb färbt sich beim Antippen rot, die
-    Rückfrage bleibt. Gegenprobe: die Wortknöpfe aus E72 sind rot.
+    EIN TERMIN ÖFFNET ÜBERALL GLEICH (Paket 17, D4-B13): die ganze Zeile mit
+    Pfeil, ohne Stift und Papierkorb. Löschen steht im Fenster — geprüft oben.
+    Gegenprobe (gesehen): am Stand davor gibt es drei Knöpfe je Zeile.
   */
-  it('jeder Termin ist eine Listenzeile mit Stift und Papierkorb (E74)', async () => {
+  it('jeder Termin ist eine Listenzeile, die ihn öffnet', async () => {
     termine = [LIEFERUNG];
     zeige({ bezug: 'frei', datum: '2026-06-02' });
-    const loeschen = await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* löschen/ });
-    expect(loeschen.closest('li')).toHaveClass('zeile');
-    expect(loeschen).toHaveClass('hover:text-danger', 'min-h-touch');
-    expect(loeschen).toHaveTextContent(/^$/);
-    expect(loeschen.querySelector('path')?.getAttribute('d')).toMatch(/^M4 7h16/);
-    const aendern = screen.getByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ });
-    expect(aendern).not.toHaveClass('border-line-strong');
-    expect(aendern.querySelector('path')?.getAttribute('d')).toMatch(/^M5 20h3/);
+    const zeile = (await screen.findByRole('button', { name: ZEILE })).closest('li') as HTMLElement;
+    expect(zeile).toHaveClass('zeile');
+    expect(within(zeile).getAllByRole('button')).toHaveLength(1);
+    expect(zeile.querySelector('.zeile-pfeil')).not.toBeNull();
+  });
+
+  /* D4-P4: untereinander vergleichbar — die Uhrzeit in ihrer Spalte, ohne Uhrzeit „ganztags“. */
+  it('die Uhrzeit steht vorne in ihrer Spalte, in der Akte wie bisher hinter der Art', async () => {
+    termine = [LIEFERUNG, { ...LIEFERUNG, id: 't2', art: 'Abnahme', zeitVon: null, zeitBis: null }];
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await screen.findByRole('button', { name: ZEILE });
+    expect([...karte().querySelectorAll('.termin-spalte')].map((e) => e.textContent)).toEqual(['08:00–10:00', 'ganztags']);
+  });
+
+  it('bleibt gleich: hat keiner eine Uhrzeit, gibt es keine Spalte', async () => {
+    termine = [{ ...LIEFERUNG, zeitVon: null, zeitBis: null }];
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    expect(await screen.findByRole('button', { name: 'Lieferung (Aviso)' })).toBeInTheDocument();
+    expect(karte().querySelector('.termin-spalte')).toBeNull();
+  });
+});
+
+/*
+  UNGESPEICHERTES (Paket 9, nachgezogen in Paket 17; D2-B3, E-F11): Neues
+  bleibt als Entwurf stehen, beim Ändern fragt das Schließen. Gegenprobe
+  (gesehen): am Stand davor war nach dem Schließen beides weg.
+*/
+describe('Ungespeichertes', () => {
+  it('ein neuer Termin steht nach dem Schließen noch da', async () => {
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
+    fireEvent.change(screen.getByLabelText('Notiz'), { target: { value: 'Schlüssel beim Nachbarn' } });
+    await userEvent.click(within(fenster()).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
+    expect(screen.getByLabelText('Notiz')).toHaveValue('Schlüssel beim Nachbarn');
+  });
+
+  it('… und „Abbrechen“ verwirft ihn', async () => {
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
+    fireEvent.change(screen.getByLabelText('Notiz'), { target: { value: 'Schlüssel' } });
+    await userEvent.click(within(fenster()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
+    expect(screen.getByLabelText('Notiz')).toHaveValue('');
+  });
+
+  it('beim Ändern fragt das Schließen — ohne Änderung nicht', async () => {
+    termine = [LIEFERUNG];
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: ZEILE }));
+    await userEvent.type(screen.getByLabelText('Notiz'), '!');
+    await userEvent.click(within(fenster()).getByRole('button', { name: 'Schließen' }));
+    expect(screen.getByRole('dialog', { name: 'Termin ändern' })).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
   });
 });

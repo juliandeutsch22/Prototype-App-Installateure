@@ -2,12 +2,14 @@ import type { HTMLAttributes } from 'react';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import Icon from '@/components/Icon';
 import { naechsterWerktag, type Last } from './umplanen';
+import { wochentagKurz } from './planTypen';
 import { artName } from '@/features/termine/terminText';
 import { alsHelferEingestuft, istLehrling } from './stufeImEinsatz';
 import type { TagBaustelle, Zelle } from './planTypen';
 import type { FensterStart } from './EinsatzFenster';
 import { ortAus, terminOrtKurz, terminZeitKurz } from './wochenTermine';
 import type { MaterialLage } from './materialDeckung';
+import type { gleicherKunde } from './gleicherKunde';
 
 /*
   DIE EINTRÄGE EINER PERSON AN EINEM TAG (Runde 4, Auftrag 4.2 und 4.4) —
@@ -69,11 +71,14 @@ function Einsatzblock({
   lesen,
   onEinsatz,
   aktionen,
+  welche,
 }: {
   person: AppUser;
   tag: string;
   datum: string;
   b: Zelle['baustellen'][number];
+  /** Welche der Baustellen dieses Kunden — nur, wo er zweimal steht (`gleicherKunde`). */
+  welche: string | null;
   aktionen?: EinsatzAktionen;
   info: BaustellenInfo;
   /** Eingeteilt, aber ganztags weg: „Krank“ bzw. „abwesend“. */
@@ -96,6 +101,8 @@ function Einsatzblock({
   const inhalt = (
     <>
       <span className="e-titel">{b.name}</span>
+      {/* Ab 1.200 px sagt es die Nummer darunter — außer im Konflikt, dort steht keine. */}
+      {welche && <span className={konflikt ? 'e-zeile' : 'e-zeile lg:hidden'}>{welche}</span>}
       {konflikt ? (
         // Der Konflikt als Text mit Warnzeichen, nicht als Bernsteinkante (V10).
         <span className="e-zeile e-konflikt">
@@ -153,45 +160,44 @@ function Einsatzblock({
       data-offen={aktionen.offen === a.id ? '' : undefined}
     >
       {knopf(aktionen.griff({ art: 'einsatz', id: a.id, tag, person: person.uid, nummer: b.nummer, titel: b.name }))}
-      {/* Eckig mit Linie rundum, wie die Leiste im Chat (E77) — nur die Zeichen, ihr Name im `title`. */}
+      {/*
+        Eckig mit Linie rundum, wie die Leiste im Chat (E77) — nur die Zeichen,
+        ihr Name im `title`. EIN Tab-Halt, die übrigen Knöpfe mit ← und →
+        (`rasterTasten`): sonst wären es je Einsatz fünf.
+      */}
       <div role="toolbar" aria-label={`Einsatz ${b.name}, ${person.name}, ${datum}`} className="einsatz-leiste">
         <button type="button" className="einsatz-knopf" aria-label="Bearbeiten" title="Bearbeiten" onClick={() => onEinsatz({ datum: tag, projectNumber: b.nummer })}>
           <Icon name="pencil" size={18} />
         </button>
         {konflikt && (
-          <button type="button" className="einsatz-knopf" aria-label="Ersetzen …" title="Ersetzen …" onClick={() => aktionen.onErsetzen(a, b.name)}>
+          <button type="button" className="einsatz-knopf" tabIndex={-1} aria-label="Ersetzen …" title="Ersetzen …" onClick={() => aktionen.onErsetzen(a, b.name)}>
             <Icon name="wechsel" size={18} />
           </button>
         )}
-        <button type="button" className="einsatz-knopf" aria-label="Verschieben …" title="Verschieben …" onClick={() => aktionen.onVerschieben(a, b.name)}>
+        <button type="button" className="einsatz-knopf" tabIndex={-1} aria-label="Verschieben …" title="Verschieben …" onClick={() => aktionen.onVerschieben(a, b.name)}>
           <Icon name="verschieben" size={18} />
         </button>
         <button
           type="button"
           className="einsatz-knopf"
-          aria-label={`Auf ${tagKurzText(nach)} kopieren`}
-          title={`Auf ${tagKurzText(nach)} kopieren`}
+          tabIndex={-1}
+          aria-label={`Auf ${wochentagKurz(nach)} kopieren`}
+          title={`Auf ${wochentagKurz(nach)} kopieren`}
           onClick={() => aktionen.onKopieren(a, b.name, nach)}
         >
           <Icon name="kopieren" size={18} />
         </button>
         {!konflikt && aktionen.onKrank && (
-          <button type="button" className="einsatz-knopf" aria-label="Krank melden …" title="Krank melden …" onClick={() => aktionen.onKrank!(a)}>
+          <button type="button" className="einsatz-knopf" tabIndex={-1} aria-label="Krank melden …" title="Krank melden …" onClick={() => aktionen.onKrank!(a)}>
             <Icon name="krank" size={18} />
           </button>
         )}
-        <button type="button" className="einsatz-knopf" data-ton="gefahr" aria-label="Entfernen …" title="Entfernen …" onClick={() => aktionen.onEntfernen(a, b.name)}>
+        <button type="button" className="einsatz-knopf" data-ton="gefahr" tabIndex={-1} aria-label="Entfernen …" title="Entfernen …" onClick={() => aktionen.onEntfernen(a, b.name)}>
           <Icon name="papierkorb" size={18} />
         </button>
       </div>
     </div>
   );
-}
-
-/** „Mo 16.11.“ — für den Knopf „Auf … kopieren“. */
-function tagKurzText(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  return `${new Intl.DateTimeFormat('de-AT', { weekday: 'short' }).format(d).replace('.', '')} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
 }
 
 /** DER TERMIN-EINTRAG: helles Blatt mit feiner Linie, ohne Markierung; ein Klick öffnet „Termin ändern“. */
@@ -201,10 +207,17 @@ export function TerminEintrag({
   wer,
   darf,
   lesen,
+  baustelle,
   onTermin,
 }: {
   t: Termin;
   datum: string;
+  /**
+   * Der Name in der Zeile davor (Sicht „Baustellen“). Ist der Ort des Termins
+   * derselbe, steht er nicht noch einmal in der Kachel (D4-T12) — `title` und
+   * Vorlesetext nennen ihn weiter.
+   */
+  baustelle?: string;
   /** Für die Vorlesehilfe: in wessen Zelle bzw. an welcher Baustelle. */
   wer: string;
   darf: boolean;
@@ -212,12 +225,18 @@ export function TerminEintrag({
   lesen?: boolean;
   onTermin: (t: Termin) => void;
 }) {
+  const ort = terminOrtKurz(t);
+  const inhalt = (
+    <>
+      <span className="e-titel">{t.art}</span>
+      <span className="e-zeit">{terminZeitKurz(t)}</span>
+      {ort !== baustelle && <span className="e-zeile">{ort}</span>}
+    </>
+  );
   if (lesen) {
     return (
-      <span className="eintrag-termin nur-lesen" title={`${artName(t.art)} · ${terminZeitKurz(t)} · ${terminOrtKurz(t)}`}>
-        <span className="e-titel">{t.art}</span>
-        <span className="e-zeit">{terminZeitKurz(t)}</span>
-        <span className="e-zeile">{terminOrtKurz(t)}</span>
+      <span className="eintrag-termin nur-lesen" title={`${artName(t.art)} · ${terminZeitKurz(t)} · ${ort}`}>
+        {inhalt}
       </span>
     );
   }
@@ -225,15 +244,13 @@ export function TerminEintrag({
     <button
       type="button"
       className="eintrag-termin"
-      title={`${artName(t.art)} · ${terminZeitKurz(t)} · ${terminOrtKurz(t)}`}
-      aria-label={`${artName(t.art)} am ${datum}, ${terminZeitKurz(t)}, ${terminOrtKurz(t)} – ${wer} – ${
+      title={`${artName(t.art)} · ${terminZeitKurz(t)} · ${ort}`}
+      aria-label={`${artName(t.art)} am ${datum}, ${terminZeitKurz(t)}, ${ort} – ${wer} – ${
         darf ? 'Termin ändern' : 'Termin ansehen'
       }`}
       onClick={() => onTermin(t)}
     >
-      <span className="e-titel">{t.art}</span>
-      <span className="e-zeit">{terminZeitKurz(t)}</span>
-      <span className="e-zeile">{terminOrtKurz(t)}</span>
+      {inhalt}
     </button>
   );
 }
@@ -255,11 +272,14 @@ export function PersonEintraege({
   onEinsatz,
   onTermin,
   aktionen,
+  welche,
 }: {
   person: AppUser;
   tag: string;
   datum: string;
   zelle: Zelle | undefined;
+  /** Zwei Baustellen desselben Kunden auseinanderhalten (`gleicherKunde`). */
+  welche: ReturnType<typeof gleicherKunde>;
   aktionen?: EinsatzAktionen;
   /** Der Betrieb hat für diese Person zu. */
   zu: boolean;
@@ -315,6 +335,7 @@ export function PersonEintraege({
         lesen={lesen}
         onEinsatz={onEinsatz}
         aktionen={lesen ? undefined : aktionen}
+        welche={welche(person.uid, tag, b)}
       />,
     );
   }

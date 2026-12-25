@@ -29,12 +29,15 @@ import { Stempel } from '@/components/Planlinie';
 import MonthCalendar, { KalenderLegende } from '@/components/MonthCalendar';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import RowMenu from '@/components/RowMenu';
-import Angaben from '@/components/Angaben';
+import Angaben, { Nummer } from '@/components/Angaben';
+import FormularFenster from '@/components/FormularFenster';
+import { useAmHandy } from '@/lib/breiten';
 import { List, ListRow } from '@/components/ListRow';
 import { useModul } from '@/lib/useModule';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
-import { einsatzZeit } from './einsatzZeit';
+import { einsatzZeit, zeitJePerson } from './einsatzZeit';
+import { tagLang } from './wochenTermine';
 import { STUFEN_IM_EINSATZ, stufeAnzahl, stufeImEinsatz } from './stufeImEinsatz';
 import EinsatzFormular from './EinsatzFormular';
 import ErsatzFenster from './ErsatzFenster';
@@ -56,6 +59,9 @@ import { BearbeitenKnopf, KopierenKnopf, LoeschenKnopf } from '@/components/Symb
  * des Wochenplans (`EinsatzFormular`). Hier bleibt der ganze Tag auf einer
  * Seite: Formular, Termine des Tages und alle Einsätze darunter.
  */
+/** Nichts Ungespeichertes im Formular. */
+const FORMULAR_LEER = { geaendert: false, speichert: false };
+
 export default function AssignmentsView() {
   const { user, company, einblick } = useAuth();
   const toast = useToast();
@@ -177,6 +183,23 @@ export default function AssignmentsView() {
   */
   const materialAn = useModul('material');
   const { listen: tagesListen, geladen: listenDa } = useRuestlistenDesTages(user?.companyId, date, materialAn);
+  /*
+    AM HANDY ZEIGT DIE SEITE ZUERST DEN TAG (D4-A1): Termine und Einsätze
+    begannen erst zwei Bildschirme unter dem leeren Formular. Es kommt dort
+    als Blatt von unten — auch gleich beim Öffnen, wenn Woche oder Startseite
+    eine Baustelle mitgeben.
+  */
+  const amHandy = useAmHandy();
+  const [imBlatt, setImBlatt] = useState(amHandy);
+  const [blatt, setBlatt] = useState(amHandy && !!uebergabe?.projectNumber);
+  const [formularStand, setFormularStand] = useState(FORMULAR_LEER);
+  /*
+    WER DAS GERÄT DREHT, VERLIERT NICHTS: quer ist ein Handy so breit wie ein
+    Tablet. Das Formular wechselt seinen Ort deshalb erst, wenn weder das Blatt
+    offen ist noch etwas Ungespeichertes darin steht.
+  */
+  if (imBlatt !== amHandy && !blatt && !formularStand.geaendert && !formularStand.speichert) setImBlatt(amHandy);
+  const blattZu = () => { setBlatt(false); setFormularStand(FORMULAR_LEER); };
   /** Das Formular — „Bearbeiten“ in der Tagesübersicht springt dorthin. */
   const formular = useRef<HTMLDivElement>(null);
 
@@ -391,6 +414,28 @@ export default function AssignmentsView() {
     }
   }
 
+  const formularAngaben = {
+    date,
+    projectNumber,
+    onProjectNumber: setProjectNumber,
+    users,
+    staff,
+    // Ohne die Einsätze des Tages stünde die Auswahl leer da, als wäre niemand eingeteilt.
+    staffGeladen: belegschaftDa && einsaetzeDa,
+    projects,
+    onProjekt: (p: WithId<Project>) =>
+      setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p])),
+    tagesEinsaetze: dayAssignments,
+    urlaube,
+    betriebsurlaube,
+    termineDesTages,
+    onNachsehen: nachsehen,
+    onErsetzen: einblick ? undefined : setErsetzen,
+    tagesListen,
+    bereit: einsaetzeDa && listenDa,
+  };
+  const blattTitel = dayAssignments.some((a) => a.projectNumber === projectNumber) ? 'Einsatz bearbeiten' : 'Einsatz planen';
+
   return (
     <div className="space-y-3 lg:space-y-5">
       {/*
@@ -405,6 +450,8 @@ export default function AssignmentsView() {
       */}
       <PlanungsSeitenkopf
         ort={tagOrt(date)}
+        // Am Handy öffnet es das Blatt; ab dem Tablet steht das Formular auf der Seite und braucht keinen zweiten Knopf.
+        action={imBlatt ? <Button onClick={() => { setProjectNumber(''); setBlatt(true); }}>Einsatz planen</Button> : undefined}
         mehr={
           // Dasselbe ⋯ wie in Woche und Monat; hier öffnet es das Fenster der Karte „Termine“ für den gewählten Tag.
           user && darfTermineSchreiben(user.role) ? (
@@ -427,10 +474,14 @@ export default function AssignmentsView() {
       {nebenFehler && <TeilFehler was={nebenFehler} />}
       {error && <ErrorState message={error} />}
 
-      {/* Spaltenabstand 2,25 rem: die Karte rechts ragt seit E24 um ihr Polster in den Rand. */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-5 lg:gap-x-9 lg:gap-y-5">
+      {/*
+        SPALTEN IN GANZEN ZELLEN wie im Einsatzplan (V-3): der Kalender 18
+        Zellen, eine Zelle Fuge. Die 2,25 rem Fuge von E24 galten einer Karte,
+        die um ihr Polster in den Rand ragte — das tut seit V10 keine mehr.
+      */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[27rem_minmax(0,1fr)] lg:gap-6">
         {/* Kalender links, Planung rechts — am Telefon untereinander. */}
-        <div className="space-y-3 lg:col-span-2">
+        <div className="space-y-3">
           <MonthCalendar
             year={cursor.year}
             month={cursor.month}
@@ -443,31 +494,20 @@ export default function AssignmentsView() {
           <KalenderLegende anzahl="Baustellen geplant" />
         </div>
 
-        <div className="space-y-3 lg:col-span-3 lg:space-y-5">
-          <div ref={formular} className="scroll-mt-4 space-y-3 lg:space-y-5">
-            <EinsatzFormular
-              date={date}
-              projectNumber={projectNumber}
-              onProjectNumber={setProjectNumber}
-              users={users}
-              staff={staff}
-              // Ohne die Einsätze des Tages stünde die Auswahl leer da, als wäre niemand eingeteilt.
-              staffGeladen={belegschaftDa && einsaetzeDa}
-              projects={projects}
-              onProjekt={(p) =>
-                setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p]))
-              }
-              tagesEinsaetze={dayAssignments}
-              urlaube={urlaube}
-              betriebsurlaube={betriebsurlaube}
-              termineDesTages={termineDesTages}
-              onNachsehen={nachsehen}
-              onErsetzen={einblick ? undefined : setErsetzen}
-              tagesListen={tagesListen}
-              bereit={einsaetzeDa && listenDa}
-              karten={{ titel: `Einsatz planen — ${fmtDay(date)}` }}
-            />
+        <div className="space-y-3 lg:space-y-5">
+          {/*
+            DAS DATUM EINMAL ÜBER DEN BLÄTTERN (D4-T14): bisher trug es jedes
+            der drei im Titel. Bis zum Tablet steht es damit gleich unter dem
+            Kalender, in dem man es gewählt hat.
+          */}
+          <div className="abschnitt px-0 py-1">
+            <h2>{tagLang(date)}</h2>
           </div>
+          {!imBlatt && (
+            <div ref={formular} className="scroll-mt-4 space-y-3 lg:space-y-5">
+              <EinsatzFormular {...formularAngaben} onStand={setFormularStand} karten={{ titel: 'Einsatz planen' }} />
+            </div>
+          )}
 
           {/*
             DIE TERMINE DES TAGES ÜBER DEN EINSÄTZEN (Plan 10.4): „Lieferung
@@ -475,7 +515,7 @@ export default function AssignmentsView() {
             jemand zur Annahme auf der Baustelle steht.
           */}
           <TermineKarte
-            titel={`Termine am ${fmtDay(date)}`}
+            titel="Termine"
             vorgabe={{ bezug: 'frei', datum: date }}
             onTermine={setTermineDesTages}
             runde={runde}
@@ -485,7 +525,7 @@ export default function AssignmentsView() {
           {/* Bündig: jede Baustelle ein Abschnitt mit ihren Leuten darunter,
               statt eines Kastens in der Karte (Linie „Lot“, Regel 1). */}
           {nurUnbesetzt && <Adressfilter text="nur unbesetzte Einsätze" parameter={['filter']} />}
-          <Card title={`${nurUnbesetzt ? 'Unbesetzte Einsätze' : 'Einsätze'} am ${fmtDay(date)}`} buendig>
+          <Card title={nurUnbesetzt ? 'Unbesetzte Einsätze' : 'Einsätze'} buendig>
             {/* Bis der Monat da ist, wäre „Keine Einsätze“ eine Behauptung. */}
             {!einsaetzeDa && !error ? (
               <div className="p-4">
@@ -517,6 +557,8 @@ export default function AssignmentsView() {
                   const geladen = tagesListen.find((l) => l.projectNumber === pn)?.geladen ?? {};
                   const inBearbeitung = pn === projectNumber;
                   const termineDort = termineAuf(pn);
+                  // Arbeiten sie zu verschiedenen Zeiten, steht die Zeit an jeder Person statt einmal im Kopf (P-11).
+                  const jePerson = !!zeitJePerson(rows.map((r) => ({ name: r.userName ?? '', zeit: einsatzZeit(r) })));
                   return (
                     <div key={pn}>
                       <div className="abschnitt flex-wrap">
@@ -526,7 +568,7 @@ export default function AssignmentsView() {
                           <Stempel>{pn}</Stempel>
                         </h3>
                         <span className="flex flex-wrap items-center gap-2">
-                          {einsatzZeit(rows[0]) && <Marke>{einsatzZeit(rows[0])}</Marke>}
+                          {!jePerson && einsatzZeit(rows[0]) && <Nummer>{einsatzZeit(rows[0])}</Nummer>}
                           {zaehlung.map(([stufe, n]) => (
                             <Marke key={stufe}>{stufeAnzahl(stufe, n)}</Marke>
                           ))}
@@ -545,14 +587,15 @@ export default function AssignmentsView() {
                               onClick={() => void aufNaechstenWerktag(pn, rows)}
                             />
                           )}
-                          {inBearbeitung ? (
+                          {inBearbeitung && !imBlatt ? (
                             <span className="text-meta text-ink-muted">wird oben bearbeitet</span>
                           ) : (
                             <BearbeitenKnopf
                               label={`Einsatz ${proj?.customerName ?? pn} (${pn}) bearbeiten`}
                               onClick={() => {
                                 setProjectNumber(pn);
-                                formular.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                                if (imBlatt) setBlatt(true);
+                                else formular.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
                               }}
                             />
                           )}
@@ -605,6 +648,7 @@ export default function AssignmentsView() {
                               key={a.id}
                               title={a.userName}
                               subtitle={fehlt || notiz ? <Angaben teile={[fehlt, notiz]} /> : undefined}
+                              wert={jePerson ? einsatzZeit(a) ?? 'ganztags' : undefined}
                               zustand={stufeVon(a) !== 'Facharbeiter' ? <Marke>{stufeVon(a)}</Marke> : undefined}
                             >
                               {!einblick && imUrlaub.has(a.userId) && (
@@ -655,6 +699,18 @@ export default function AssignmentsView() {
           </Card>
         </div>
       </div>
+
+      {imBlatt && (
+        // Das Schließen fragt bei Ungespeichertem: auf der Seite ging es durch keinen Tipp daneben verloren.
+        <FormularFenster
+          open={blatt} titel={blattTitel} art="bearbeiten"
+          geaendert={formularStand.geaendert} speichert={formularStand.speichert}
+          onSchliessen={blattZu} onVerwerfen={blattZu}
+        >
+          <p className="fenster-ueber">{tagLang(date)}</p>
+          <EinsatzFormular {...formularAngaben} onStand={setFormularStand} onGespeichert={blattZu} />
+        </FormularFenster>
+      )}
 
       {ersetzen && (
         <ErsatzFenster

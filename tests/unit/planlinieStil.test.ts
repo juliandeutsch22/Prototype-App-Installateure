@@ -680,7 +680,6 @@ describe('E72 Aufträge und Planung', () => {
     expect(PLANUNG).toContain('.planung-fuss-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }');
     expect(PLANUNG).not.toMatch(/\.planung-fuss-knoepfe \{[^}]*column-reverse/);
     for (const datei of [
-      'src/features/termine/TerminFormular.tsx',
       'src/features/liegenschaften/LiegenschaftFormular.tsx',
       'src/features/liegenschaften/TopFormular.tsx',
       'src/features/liegenschaften/BeteiligterFormular.tsx',
@@ -689,6 +688,12 @@ describe('E72 Aufträge und Planung', () => {
       const q = quelle(datei);
       // Gegenprobe: `<div className="flex flex-wrap gap-2">` mit der Hauptaktion zuerst und Abbrechen als `ghost`.
       expect(q, datei).toMatch(/<div className="planung-fuss mt-0">\s*<div className="planung-fuss-knoepfe">\s*<Button type="button" variant="secondary" onClick=\{onAbbrechen\}[^\n]*\n\s*<Button type="submit"/);
+    }
+    // Termin, Tag und Einsatz: der feste Fensterfuß, Reihenfolge und Ort hält `Fensteraktionen` (Paket 9, D4-B8).
+    for (const datei of ['termine/TerminFormular', 'assignments/TagFenster', 'assignments/EinsatzFormular', 'assignments/VerschiebenFenster']) {
+      const q = quelle(`src/features/${datei}.tsx`);
+      expect(q, datei).toMatch(/<Fensteraktionen\s+fest/);
+      expect(q, datei).not.toContain('planung-fuss');
     }
     // V10: nicht mehr gestapelt — Nebenhandlung links, Hauptaktion rechts, auch am Handy.
     for (const datei of ['src/features/quotes/QuotesView.tsx', 'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx', 'src/components/ConfirmDialog.tsx']) {
@@ -699,10 +704,9 @@ describe('E72 Aufträge und Planung', () => {
   });
 
   it('Löschen ist rot und normal groß (A4, R4) — in der Zeile seit E74 der Papierkorb', () => {
-    // In der Zeile der Papierkorb (E74); im Fenster bleibt Löschen der rote Wortknopf.
-    expect(quelle('src/features/termine/TerminListe.tsx')).toContain('<LoeschenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />');
-    // Im Fenster seit U4 (15.11.2026) im ⋯, rot und mit Rückfrage.
-    expect(quelle('src/features/termine/TerminFenster.tsx')).toContain("weitere={[{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }]}");
+    // Beim Termin öffnet seit Paket 17 die ganze Zeile (D4-B13); Löschen steht im Fenster, im ⋯, rot und mit Rückfrage (U4).
+    expect(quelle('src/features/termine/TerminListe.tsx')).not.toContain('LoeschenKnopf');
+    expect(quelle('src/features/termine/TerminFenster.tsx')).toContain("weitere={termin ? [{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }] : []}");
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).not.toMatch(/variant="danger"\s+groesse="klein"/);
     const lieg = quelle('src/features/liegenschaften/LiegenschaftView.tsx');
     expect(lieg).toContain("weitere={[{ label: 'Top löschen …', danger: true, onSelect: () => setFrage({ art: 'top', top: offenesTop }) }]}");

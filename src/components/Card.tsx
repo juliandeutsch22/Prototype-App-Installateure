@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import Icon from './Icon';
 import { InfoButton, InfoPanel } from './InfoHint';
 import { useSeitenHilfe } from './SeitenHilfe';
@@ -38,6 +38,8 @@ interface CardProps {
    * Titel bleibt Text (für die Seitenhilfe); `offen` führt die Seite.
    */
   klappe?: { offen: boolean; onUmschalten: () => void; kurz?: ReactNode };
+  /** Jemand tippt etwas ein oder an — für Formulare, die beim Drehen stehen bleiben (`useFormularPlatz`). */
+  onEingabe?: (e: SyntheticEvent<HTMLElement>) => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export default function Card({
   id,
   buendig = false,
   klappe,
+  onEingabe,
 }: CardProps) {
   const [hinweisOffen, setHinweisOffen] = useState(false);
   const hinweisId = useId();
@@ -93,7 +96,7 @@ export default function Card({
   return (
     // `karte` schneidet die Ecken ab, ohne einen Rollbereich aufzumachen
     // (index.css) — sonst klebte die Aktionsleiste eines Formulars nicht.
-    <section id={id} className={`panel karte ${className}`}>
+    <section id={id} className={`panel karte ${className}`} onInput={onEingabe} onClick={onEingabe}>
       {title && (
         <header className="karte-kopf flex-wrap">
           {/* Titel links, Aktion rechts in EINER Zeile — auch am Telefon,

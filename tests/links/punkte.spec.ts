@@ -37,17 +37,10 @@ const BREITEN = [375, 834, 1440];
 const pfad = (route: string, rolle: string) => `./?pfad=${encodeURIComponent(route)}&rolle=${rolle}`;
 
 type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
-/** Termin in Kürze: „Fr, 25.12. · Lieferung (Aviso) · 07:00–09:00“. */
-const TERMIN: Ausnahme = { muster: /^\p{Lu}\p{Ll}, \d\d\.\d\d\. · [^·]+ · \d\d:\d\d–\d\d:\d\d/u, was: 'Terminzeile (Paket 17, 18)', jeNachTag: true };
 
 const HEUTE: Record<string, Ausnahme[]> = {
-  '/customers/k1': [TERMIN],
-  '/admin-projects/p1': [TERMIN],
   // Kein Text der App: die Vorschau „Oben auf jedem Beleg“ zeigt die Kontaktzeile, wie der Betrieb sie eingetragen hat und wie sie gedruckt wird.
   '/settings/firma': [{ muster: /^Tel 02622 12345 · office@perl\.at · www\.perl\.at$/, was: 'Kontaktzeile des Betriebs in der Vorschau des Briefkopfs' }],
-  '/_muster': [
-    { muster: /^M-\d+ · \d\d\.\d\d\. – \d\d\.\d\d\. · \d+ Einsatztage?/, was: 'Vorschau des Monats, Baustein der Planung (Paket 17)', jeNachTag: true },
-  ],
 };
 
 async function ketten(page: Page): Promise<string[]> {

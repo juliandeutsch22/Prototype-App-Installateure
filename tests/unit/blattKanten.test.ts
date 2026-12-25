@@ -167,7 +167,7 @@ describe('Kein Wort über den Rand (E76)', () => {
   });
 
   it('die Baustellennummer im Termin bricht nicht um', () => {
-    expect(q('src/features/termine/TerminListe.tsx')).toContain('<Nummer>{t.projectNumber}</Nummer>');
+    expect(q('src/features/termine/TerminListe.tsx')).toContain('<span className="zeile-nr">{t.projectNumber}</span>');
   });
 });
 

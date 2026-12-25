@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { darfTermineSchreiben } from '@/lib/permissions';
-import { listTermineDerBaustelle, listTermineDesKunden, listTermineImZeitraum, terminLoeschen } from '@/lib/db/termine';
+import { listTermineDerBaustelle, listTermineDesKunden, listTermineImZeitraum } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
 import { todayStr } from '@/lib/time';
 import type { AppUser, Termin } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
-import BottomSheet from '@/components/BottomSheet';
-import ConfirmDialog from '@/components/ConfirmDialog';
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
-import { useToast } from '@/components/Toast';
-import TerminFormular, { type TerminVorgabe } from './TerminFormular';
+import type { TerminVorgabe } from './TerminFormular';
+import TerminFenster from './TerminFenster';
 import TerminListe from './TerminListe';
-import { datumKurz, terminKopf } from './terminText';
 import type { AktenTerminStand } from '@/components/AktenTerminVorschau';
 import { NeuKnopf } from '@/components/Symbolknoepfe';
 
@@ -53,13 +50,17 @@ export default function TermineKarte({
   runde?: number;
 }) {
   const { user } = useAuth();
-  const toast = useToast();
   const heute = todayStr();
   const [termine, setTermine] = useState<Termin[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [personen, setPersonen] = useState<AppUser[]>([]);
-  const [bearbeite, setBearbeite] = useState<Termin | 'neu' | null>(null);
-  const [weg, setWeg] = useState<Termin | null>(null);
+  /*
+    Welcher Termin im Fenster steht (`null` = ein neuer). Er bleibt nach dem
+    Schließen stehen, damit das Fenster mit seinem Inhalt hinausgeht; `runde`
+    baut es bei jedem Öffnen frisch auf.
+  */
+  const [fenster, setFenster] = useState<{ termin: Termin | null; offen: boolean; runde: number }>({ termin: null, offen: false, runde: 0 });
+  const oeffnen = (termin: Termin | null) => setFenster((f) => ({ termin, offen: true, runde: f.runde + 1 }));
   const [fruehere, setFruehere] = useState(false);
   const [versuch, setVersuch] = useState(0);
 
@@ -116,7 +117,7 @@ export default function TermineKarte({
   useEffect(() => { onStand?.({ termine, fehler }); }, [termine, fehler, onStand]);
 
   useEffect(() => {
-    if (anlegen > 0 && darf) setBearbeite('neu');
+    if (anlegen > 0 && darf) oeffnen(null);
     // Nur der neue Zählerstand öffnet — nicht ein Wechsel der Rechte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anlegen]);
@@ -137,39 +138,26 @@ export default function TermineKarte({
     <Card
       title={titel}
       action={
-        darf && bearbeite === null ? (
-          <NeuKnopf label="Termin anlegen" onClick={() => setBearbeite('neu')} />
+        darf ? (
+          <NeuKnopf label="Termin anlegen" onClick={() => oeffnen(null)} />
         ) : undefined
       }
       hint="Termine sind Kundentermine, Besichtigungen, Besprechungen, Abnahmen, Lieferungen (Aviso) und Behördenwege — alles, was kein Einsatz ist. Ein Termin bucht keine Arbeitszeit. Teilnehmer sehen ihn auf der Startseite und in „Mein Einsatzplan“, ebenso wer an diesem Tag auf der Baustelle eingeteilt ist."
     >
       {/*
-        ANLEGEN UND ÄNDERN IM SEITENFENSTER (Linie „Lot“, Regel 8): vorher
-        klappte das Formular oben in der Karte auf und schob die Liste weg.
-        Jetzt bleibt die Liste stehen — am Handy kommt es als Blatt von unten.
+        ANLEGEN, ÄNDERN, LÖSCHEN IM SEITENFENSTER (Linie „Lot“, Regel 8;
+        D4-B13): dasselbe Fenster wie in Woche und Monat. Die Liste bleibt
+        dahinter stehen — am Handy kommt es als Blatt von unten.
       */}
-      <BottomSheet
-        open={bearbeite !== null}
-        onClose={() => setBearbeite(null)}
-        label={bearbeite === 'neu' ? 'Termin anlegen' : 'Termin ändern'}
-        auchBreit
-        titel={bearbeite === 'neu' ? 'Termin anlegen' : 'Termin ändern'}
-      >
-        {bearbeite !== null && (
-          <TerminFormular
-            companyId={companyId}
-            vorgabe={vorgabe}
-            termin={bearbeite === 'neu' ? undefined : bearbeite}
-            personen={personen}
-            heute={heute}
-            onGespeichert={() => {
-              setBearbeite(null);
-              setVersuch((v) => v + 1);
-            }}
-            onAbbrechen={() => setBearbeite(null)}
-          />
-        )}
-      </BottomSheet>
+      <TerminFenster
+        key={fenster.runde}
+        open={fenster.offen}
+        termin={fenster.termin}
+        vorgabe={vorgabe}
+        personen={personen}
+        onClose={() => setFenster((f) => ({ ...f, offen: false }))}
+        onGeaendert={() => setVersuch((v) => v + 1)}
+      />
 
       {termine === null ? (
         <SkeletonList rows={1} />
@@ -185,8 +173,7 @@ export default function TermineKarte({
               personen={personen}
               mitDatum={!tagesansicht}
               ohneBezug={vorgabe.bezug === 'baustelle'}
-              onAendern={darf ? (t) => setBearbeite(t) : undefined}
-              onLoeschen={darf ? (t) => setWeg(t) : undefined}
+              onOeffnen={oeffnen}
             />
           ) : (
             <p className="text-fliess text-ink-muted">Nichts geplant.</p>
@@ -202,32 +189,13 @@ export default function TermineKarte({
                   personen={personen}
                   mitDatum
                   ohneBezug={vorgabe.bezug === 'baustelle'}
-                  onLoeschen={darf ? (t) => setWeg(t) : undefined}
+                  onOeffnen={oeffnen}
                 />
               )}
             </>
           )}
         </>
       )}
-
-      <ConfirmDialog
-        open={!!weg}
-        title="Termin löschen?"
-        message={weg ? `${terminKopf(weg)} am ${datumKurz(weg.datum)} wird entfernt.` : ''}
-        onCancel={() => setWeg(null)}
-        onConfirm={async () => {
-          const t = weg;
-          setWeg(null);
-          if (!t) return;
-          try {
-            await terminLoeschen(t.id);
-            toast.success('Termin gelöscht');
-            setVersuch((v) => v + 1);
-          } catch {
-            toast.error('Der Termin konnte nicht gelöscht werden.');
-          }
-        }}
-      />
     </Card>
   );
 }

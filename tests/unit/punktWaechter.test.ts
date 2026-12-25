@@ -18,13 +18,6 @@ import { punktFunde, quelldateien, type Fund } from './punktQuelle';
 
 const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/components/BaustellenSuche.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/assignments/EinsatzFormular.tsx': { join: 2, ketten: 0, paket: 17 },
-  'src/features/assignments/Einsatzplanung.tsx': { join: 0, ketten: 1, paket: 17 },
-  'src/features/assignments/MonatsAnsicht.tsx': { join: 1, ketten: 1, paket: 17 },
-  'src/features/assignments/RuestlistePlanen.tsx': { join: 1, ketten: 1, paket: 17 },
-  'src/features/assignments/TagFenster.tsx': { join: 4, ketten: 0, paket: 17 },
-  'src/features/assignments/VerschiebenFenster.tsx': { join: 0, ketten: 1, paket: 17 },
-  'src/features/assignments/WochenEintraege.tsx': { join: 1, ketten: 0, paket: 17 },
   'src/features/customers/KundenakteView.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/customers/UidVies.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/customers/kundenCsv.ts': { join: 1, ketten: 0, paket: 18 },
@@ -45,7 +38,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/quotes/KatalogSuche.tsx': { join: 1, ketten: 0, paket: 18 },
   'src/features/quotes/QuotesView.tsx': { join: 0, ketten: 2, paket: 18 },
   'src/features/quotes/annahmeLink.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/termine/terminText.ts': { join: 1, ketten: 0, paket: 17 },
   'src/features/verlauf/objektVerlaufText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 2, paket: 18 },
 };
@@ -56,6 +48,8 @@ const BLEIBT: Record<string, { join: number; ketten: number; grund: string }> = 
   'src/features/accounting/hoursPdf.ts': { join: 1, ketten: 0, grund: 'Stundennachweis als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/features/invoices/ebinterface.ts': { join: 1, ketten: 0, grund: 'E-Rechnung (XML) — Text in einem Datenfeld, kein Bildschirm' },
   'src/features/invoices/pdf.ts': { join: 1, ketten: 0, grund: 'Rechnung als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
+  'src/features/assignments/WochenEintraege.tsx': { join: 1, ketten: 0, grund: 'Hinweistext der Kachel (`title`, `aria-label`) — eine Zeichenkette' },
+  'src/features/termine/terminText.ts': { join: 1, ketten: 0, grund: 'Name eines Termins in Rückfrage und Vorlesetext — eine Zeichenkette; die Liste setzt `Angaben`' },
   'src/lib/baustellenTitel.ts': { join: 2, ketten: 0, grund: 'Eintrag im Auswahlfeld des Geräts (E91): eine Zeichenkette ohne Schrift und Abstand' },
   'src/lib/belegLayout.ts': { join: 1, ketten: 0, grund: 'Absenderzeile im Fenster des Briefs — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
 };

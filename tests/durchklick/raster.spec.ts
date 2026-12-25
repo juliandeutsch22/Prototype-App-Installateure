@@ -72,8 +72,6 @@ const BREITEN = [
   bis ihr Eintrag gestrichen ist.
 */
 const OFFEN: Record<string, string> = {
-  'Schreibtisch /assignments/tag links +10': 'Paket 17: Fünftel der Spalte sind keine ganzen Zellen (`lg:grid-cols-5 lg:gap-x-9`, E24)',
-  'Schreibtisch /assignments/tag rechts -2': 'Paket 17: dieselbe Stelle, der Kalender links',
 };
 
 /** Jede Seite der Navigation, die die Geschäftsführung ohne zugeschaltetes Modul sieht, dazu die Akten und Seiten ohne Menüpunkt. */

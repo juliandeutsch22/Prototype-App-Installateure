@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/app/AuthContext';
 import { canAccess } from '@/app/navigation';
@@ -9,6 +9,7 @@ import type { Abwesenheit } from '@/lib/db/vacations';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import { bezugText } from '@/features/termine/terminText';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
 import { List, ListRow } from '@/components/ListRow';
@@ -432,7 +433,7 @@ export default function MonatsAnsicht({
     kurz: string;
     titel: string;
     /** Zweite Zeile der Namensspalte — in der Sicht „Baustellen“ Nummer · Ort, wie in der Woche. */
-    info?: string;
+    info?: ReactNode;
     stand: { balken: Balken[]; bahnen: number };
     ziel: (tag: string, nummer?: string) => VorschauZiel;
   }) {
@@ -584,7 +585,7 @@ export default function MonatsAnsicht({
             kurz: kurzname(b.name),
             titel: `${b.name} (${b.nummer})`,
             // Zwei Baustellen desselben Kunden standen sonst gleich da (Testbericht Runde 5, G3).
-            info: [b.nummer, ortAus(projects.find((p) => p.projectNumber === b.nummer)?.address)].filter(Boolean).join(' · '),
+            info: <Angaben teile={[<Nummer>{b.nummer}</Nummer>, ortAus(projects.find((p) => p.projectNumber === b.nummer)?.address)]} />,
             stand: baustellenBalken.get(b.nummer) ?? { balken: [], bahnen: 1 },
             ziel: (t) => ({ art: 'baustelle', nummer: b.nummer, name: b.name, tag: t }),
           }),
@@ -708,7 +709,8 @@ export default function MonatsAnsicht({
                     <ListRow
                       key={b.nummer}
                       title={b.name}
-                      subtitle={`${b.nummer} · ${spanne(b.von, b.bis)} · ${b.tage.size} ${b.tage.size === 1 ? 'Einsatztag' : 'Einsatztage'}`}
+                      nummer={b.nummer}
+                      subtitle={<Angaben teile={[spanne(b.von, b.bis), `${b.tage.size} ${b.tage.size === 1 ? 'Einsatztag' : 'Einsatztage'}`]} />}
                       onOeffnen={() =>
                         oeffnen({ ziel: { art: 'baustelle', nummer: b.nummer, name: b.name, tag: b.von }, zeile: `b:${b.nummer}`, anker: null, klickX: null })
                       }
@@ -728,7 +730,7 @@ export default function MonatsAnsicht({
               <>
                 <List>
                   {abwesend.slice(0, abwesendGezeigt).map((v, i) => (
-                    <ListRow key={`${v.userId}-${v.von}-${i}`} title={v.name} subtitle={`${spanne(v.von, v.bis)} · ${v.text}`} />
+                    <ListRow key={`${v.userId}-${v.von}-${i}`} title={v.name} subtitle={<Angaben teile={[spanne(v.von, v.bis), v.text]} />} />
                   ))}
                 </List>
                 <MehrAnzeigen anzahl={Math.max(0, abwesend.length - abwesendGezeigt)} onClick={() => setAbwesendGezeigt((x) => x + SEITE)} />

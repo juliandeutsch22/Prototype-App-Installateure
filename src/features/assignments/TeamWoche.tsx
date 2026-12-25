@@ -63,7 +63,6 @@ export default function TeamWoche() {
     heute,
     markiert: null,
     schmal,
-    proTag: d.proTag,
     freiJeTag: d.freiJeTag,
     zuAm: d.zuAm,
     einsaetze: d.einsaetze,

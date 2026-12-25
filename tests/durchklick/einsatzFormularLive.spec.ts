@@ -49,7 +49,7 @@ test('Fremde Änderungen: woanders bleibt alles stehen, am selben Paar fragt das
   const aufgabe = page.getByLabel('Kommentar / Aufgabe');
   await aufgabe.fill('Vorwand setzen');
   const hinweis = page.getByText(/Inzwischen geändert/);
-  const speichern = page.getByRole('button', { name: /speichern$/ }).first();
+  const speichern = page.getByRole('button', { name: 'Speichern', exact: true });
 
   // ---- 1. Ein anderer Tag derselben Baustelle, mit Rüstliste
   expect((await admin.from('assignments').insert({

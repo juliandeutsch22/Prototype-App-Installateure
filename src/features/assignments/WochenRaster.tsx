@@ -1,13 +1,16 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import { EmptyState } from '@/components/States';
-import { tagKurz, type Brett, type Gruppe, type TagStand } from './planTypen';
+import { tagKurz, type Brett, type Gruppe } from './planTypen';
 import type { FensterStart } from './EinsatzFenster';
 import { GruppenKopf } from './PlanRaster';
 import { useSpaltenrast } from './spaltenrast';
 import { PersonEintraege, TerminEintrag, type BaustellenInfo, type EinsatzAktionen } from './WochenEintraege';
 import Icon from '@/components/Icon';
 import type { MaterialLage } from './materialDeckung';
+import { einsatzZeit, zeitJePerson } from './einsatzZeit';
+import { gleicherKunde } from './gleicherKunde';
+import { rasterTasten } from './rasterTasten';
 import {
   feiertagAm,
   lieferungOhneAnnahme,
@@ -41,7 +44,6 @@ interface RasterGrund {
   markiert: string | null;
   /** Samstag, Sonntag, Feiertag ohne Einsatz und Termin. */
   schmal: Set<string>;
-  proTag: Map<string, TagStand>;
   freiJeTag: Map<string, number>;
   zuAm: Map<string, string>;
   einsaetze: Assignment[];
@@ -86,6 +88,13 @@ function zellenKlasse(tag: string, g: RasterGrund): string {
   if (tag === g.heute) return 'wp-zelle-heute';
   return ruhetag(tag) || g.zuAm.has(tag) ? 'wp-zelle-ruhe' : 'wp-zelle';
 }
+
+/**
+ * EIN TAB-HALT JE ZEILE (D4-C2), wie im Monatsraster: heute, sonst der erste
+ * Tag. Vorher war jede Zelle einer — bei zwölf Personen 84 Mal Tab bis unter
+ * den Plan. Zu den übrigen Tagen führen die Pfeiltasten (`rasterTasten`).
+ */
+const tabTag = (g: RasterGrund) => (g.tage.includes(g.heute) ? g.heute : g.tage[0]);
 
 /** Spalten und Mindestbreite — beides aus der Zahl der breiten Tage. */
 function Spalten({ g }: { g: RasterGrund }) {
@@ -293,12 +302,16 @@ export function PersonenWoche({
 }) {
   const mitKoepfen = gruppen.length > 1;
   const huelle = useHeuteImBild(g);
+  const welche = useMemo(
+    () => gleicherKunde(brett, g.tage, (nr) => infoFuer(g.tage[0], nr).projekt?.bezeichnung),
+    [brett, g.tage, infoFuer],
+  );
   return (
     <div ref={huelle} data-mitrollen="" className={g.aktionen ? 'wp-huelle wp-huelle-planen' : 'wp-huelle'} role="region" aria-label="Wochenplan seitlich und nach unten scrollen" tabIndex={0}>
       <table aria-label="Wochenplan als Tabelle" className={tabellenKlasse(g)}>
         <Spalten g={g} />
         <TagesKopf ecke="Mitarbeiter" g={g} />
-        <tbody>
+        <tbody onKeyDown={g.lesen ? undefined : rasterTasten}>
           {gruppen.map((gr) => {
             const offen = !zu.has(gr.name);
             return (
@@ -319,7 +332,7 @@ export function PersonenWoche({
                         </span>
                       </th>
                       {g.tage.map((tag) => (
-                        <PersonenZelle key={tag} u={u} tag={tag} g={g} brett={brett} zuFuer={zuFuer} infoFuer={infoFuer} />
+                        <PersonenZelle key={tag} u={u} tag={tag} g={g} brett={brett} zuFuer={zuFuer} infoFuer={infoFuer} welche={welche} />
                       ))}
                     </tr>
                   ))}
@@ -339,8 +352,10 @@ function PersonenZelle({
   brett,
   zuFuer,
   infoFuer,
+  welche,
 }: {
   u: AppUser;
+  welche: ReturnType<typeof gleicherKunde>;
   tag: string;
   g: RasterGrund;
   brett: Brett;
@@ -386,12 +401,13 @@ function PersonenZelle({
               zu={zu}
               termine={termine}
               infoFuer={(nr) => infoFuer(tag, nr)}
+              welche={welche}
               darf={g.lesen ? false : g.darf}
               lesen={!!g.lesen}
               onEinsatz={g.onEinsatz}
               onTermin={g.onTermin}
               aktionen={g.lesen ? undefined : g.aktionen}
-                  />
+            />
           </div>
         )}
       </td>
@@ -408,6 +424,7 @@ function PersonenZelle({
       <button
         type="button"
         className="zelle-planen"
+        tabIndex={tag === tabTag(g) ? 0 : -1}
         onClick={() => g.onEinsatz({ datum: tag, person: u.uid })}
         aria-label={`${u.name}, ${tagLang(tag)}: ${zustand} – Einsatz planen`}
       >
@@ -429,11 +446,12 @@ function PersonenZelle({
             zu={zu}
             termine={termine}
             infoFuer={(nr) => infoFuer(tag, nr)}
+            welche={welche}
             darf={g.darf}
             onEinsatz={g.onEinsatz}
             onTermin={g.onTermin}
             aktionen={g.aktionen}
-              />
+          />
         </div>
       )}
     </td>
@@ -480,7 +498,7 @@ export function BaustellenWoche({
       <table aria-label="Wochenplan nach Baustellen" className={tabellenKlasse(g)}>
         <Spalten g={g} />
         <TagesKopf ecke="Baustelle" g={g} />
-        <tbody>
+        <tbody onKeyDown={g.lesen ? undefined : rasterTasten}>
           {sortiert.map(([nummer, name]) => {
             const p = projects.find((x) => x.projectNumber === nummer);
             const ort = ortAus(p?.address);
@@ -501,18 +519,24 @@ export function BaustellenWoche({
                   const schmal = g.schmal.has(tag);
                   const weg = (uid: string) => !!brett.get(uid)?.get(tag)?.imUrlaub;
                   const fehlen = hier.filter((a) => weg(a.userId));
-                  const zeit = g.proTag.get(tag)?.baustellen.find((b) => b.nummer === nummer)?.zeit ?? null;
+                  // Wer da ist, mit seiner Uhrzeit; sind sie verschieden, steht sie je Person (P-11).
+                  const zeiten = hier
+                    .filter((a) => !weg(a.userId))
+                    .map((a) => ({ name: personKurz(nameVon(a.userId, a.userName)), zeit: einsatzZeit(a) }));
+                  const jePerson = zeitJePerson(zeiten);
                   const material = hier.length > 0 ? g.materialFuer?.(tag, nummer) : undefined;
                   const volleNamen = hier.map((a) => {
                     const n = nameVon(a.userId, a.userName);
                     const grund = brett.get(a.userId)?.get(tag)?.abwesendText;
-                    return weg(a.userId) ? `${n} fehlt${grund && grund !== 'abwesend' ? ` (${grund})` : ''}` : a.asHelper ? `${n} (Helfer)` : n;
+                    if (weg(a.userId)) return `${n} fehlt${grund && grund !== 'abwesend' ? ` (${grund})` : ''}`;
+                    return `${a.asHelper ? `${n} (Helfer)` : n}${jePerson ? ` ${einsatzZeit(a) ?? 'ganztags'}` : ''}`;
                   });
                   return (
                     <td key={tag} className={zellenKlasse(tag, g)}>
                       <button
                         type="button"
                         className="zelle-planen"
+                        tabIndex={tag === tabTag(g) ? 0 : -1}
                         onClick={() => g.onEinsatz({ datum: tag, projectNumber: nummer })}
                         aria-label={`${name} (${nummer}) am ${datum} einplanen`}
                       >
@@ -530,23 +554,31 @@ export function BaustellenWoche({
                               title={[volleNamen.join(', '), material?.text].filter(Boolean).join(' · ')}
                               aria-label={`${name} (${nummer}) am ${datum} bearbeiten – ${volleNamen.join(', ')}${material ? `, ${material.text}` : ''}`}
                             >
-                              <span className="e-titel">
-                                {hier.map((a) => personKurz(nameVon(a.userId, a.userName))).join(', ')}
-                              </span>
+                              {jePerson ? (
+                                jePerson.map((l, i) => (
+                                  <span key={i} className="e-titel">
+                                    {l.name} <span className="e-zeit">{l.zeit ?? 'ganztags'}</span>
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="e-titel">
+                                  {hier.map((a) => personKurz(nameVon(a.userId, a.userName))).join(', ')}
+                                </span>
+                              )}
                               {fehlen.length > 0 ? (
                                 // Wer fehlt, steht als Text mit Warnzeichen da (V10), nicht als Bernsteinkante.
                                 <span className="e-zeile e-konflikt">
                                   <Icon name="warnung" size={12} />
                                   {`${fehlen.map((a) => personKurz(nameVon(a.userId, a.userName))).join(', ')} fehlt`}
                                 </span>
-                              ) : (
-                                <span className="e-zeile">{zeit ?? 'ganztags'}</span>
+                              ) : !jePerson && (
+                                <span className="e-zeile">{zeiten[0].zeit ?? 'ganztags'}</span>
                               )}
                               {material && <span className="e-zeile">{material.text}</span>}
                             </button>
                           )}
                           {termineHier.map((t) => (
-                            <TerminEintrag key={t.id} t={t} datum={datum} wer={name} darf={g.darf} onTermin={g.onTermin} />
+                            <TerminEintrag key={t.id} t={t} datum={datum} wer={name} baustelle={name} darf={g.darf} onTermin={g.onTermin} />
                           ))}
                         </div>
                       )}

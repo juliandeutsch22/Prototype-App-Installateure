@@ -1,5 +1,6 @@
 import type { AppUser } from '@/types';
 import { stufeImEinsatz } from './stufeImEinsatz';
+import type { PersonZeit } from './einsatzZeit';
 
 /*
   Was der Wochen- und der Monatsplan je Person, Tag und Baustelle wissen.
@@ -24,7 +25,10 @@ export interface TagBaustelle {
   namen: string[];
   helfer: string[];
   fehlen: string[];
+  /** Die Uhrzeit der Anwesenden — gilt nur für alle, wenn `zeitJePerson(zeiten)` nichts meldet (P-11). */
   zeit: string | null;
+  /** Je anwesender Person ihre Uhrzeit. */
+  zeiten: PersonZeit[];
 }
 
 /** Ein Tag zusammengefasst. */
@@ -84,4 +88,10 @@ export function tagKurz(iso: string): { wochentag: string; datum: string } {
   const text = { wochentag: WOCHENTAG.format(d), datum: TAG_MONAT.format(d) };
   schonGeschrieben.set(iso, text);
   return text;
+}
+
+/** „Mo 16.11.“ — für „Auf … kopieren“. */
+export function wochentagKurz(iso: string): string {
+  const { wochentag, datum } = tagKurz(iso);
+  return `${wochentag.replace('.', '')} ${datum}`;
 }

@@ -105,12 +105,16 @@ describe('Funktionsinventar je Datei (Regel 3)', () => {
     expect(JE_DATEI_BEGRUENDET.filter((e) => !da.has(schl(e)) || !e.grund || e.grund.trim().length < 15)).toEqual([]);
   });
 
+  /** Die „Speichern“-Knöpfe, die es schon vorher gab: fehlt einer, der erst jetzt so heißt (Einsatz, Paket 17), vermisst ihn zu Recht niemand. */
+  const speichernVonVorher = () => jetzt.filter((e) => e.art === 'knopf' && e.text === 'Speichern'
+    && VORHER_ROH.some((v) => v.datei === e.datei && v.art === 'knopf' && v.text === 'Speichern'));
+
   /*
     Gegenprobe 1 (Plan, Paket 8): einer der „Speichern“-Knöpfe fehlt → rot, die Prüfung ohne Datei bleibt grün.
     Der Plan zählt 16 — das ist die Vorher-Datei der V10; heute stehen roh 11 im Quelltext (E100).
   */
   it('Gegenprobe: fehlt einer der „Speichern“-Knöpfe, fällt es auf', () => {
-    const speichern = jetzt.filter((e) => e.art === 'knopf' && e.text === 'Speichern');
+    const speichern = speichernVonVorher();
     expect(speichern.length).toBeGreaterThanOrEqual(10);
     const ohneEinen = jetzt.filter((e) => e !== speichern[0]);
     const fehlt = fehlendJeDatei(VORHER_ROH, ohneEinen, JE_DATEI_BEGRUENDET);
@@ -139,7 +143,7 @@ describe('Funktionsinventar je Datei (Regel 3)', () => {
   });
 
   it('Gegenprobe: ein begründeter Eintrag mit „seit“ deckt genau eine fehlende Bedienstelle', () => {
-    const speichern = jetzt.filter((e) => e.art === 'knopf' && e.text === 'Speichern');
+    const speichern = speichernVonVorher();
     const ohneEinen = jetzt.filter((e) => e !== speichern[0]);
     const grund = { ...speichern[0], grund: 'Probe: der Knopf wandert in den Fuß des Fensters', seit: SEIT };
     expect(fehlendJeDatei(VORHER_ROH, ohneEinen, [...JE_DATEI_BEGRUENDET, grund])).toHaveLength(basis);

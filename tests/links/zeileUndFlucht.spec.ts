@@ -175,7 +175,8 @@ test('D1-A1: das Wort der Wischaktion steht in einer Zeile (vorher „Lösche|n�
 test('D1-A3: im Blatt mit Titel 16 px Luft unter der Linie (vorher 0); „Mehr“ ohne Titel bleibt ohne', async ({ page }) => {
   await oeffnen(page, '/time', 390, { rolle: 'Mitarbeiter' });
   await page.locator('.daumen button').click();
-  await expect(page.locator('.fenster-kopf + .blatt-inhalt')).toHaveCSS('padding-top', '16px');
+  // Beide Formen des Blatts: ein Formular, das beim Drehen stehen bleibt, ist auch am Handy das Fenster (`auchBreit`).
+  await expect(page.locator('.fenster-kopf + :is(.blatt-inhalt, .fenster-inhalt)')).toHaveCSS('padding-top', '16px');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.unten').getByRole('button', { name: /Mehr/ }).click();

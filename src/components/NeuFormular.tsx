@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import BottomSheet from './BottomSheet';
 import Card from './Card';
 import InfoHint from './InfoHint';
-import { useAmHandy } from '@/lib/breiten';
+import { useFormularPlatz } from '@/lib/breiten';
 
 /**
  * „NEU …“ AM HANDY IMMER ALS BLATT VON UNTEN (U2, Durchsicht 15.11.2026).
@@ -17,7 +17,8 @@ import { useAmHandy } from '@/lib/breiten';
  * Seitenkopf („Antrag stellen“, „Benutzer anlegen“) öffnet dieses Blatt.
  * Ab dem Tablet steht das Formular wie bisher als Blatt auf der Seite, wo
  * neben dem Bestand Platz ist. Dasselbe Formular, nie zweimal im DOM —
- * zwei Fassungen hätten zwei Stände (`useAmHandy`).
+ * zwei Fassungen hätten zwei Stände. Wer mitten im Ausfüllen das Gerät
+ * dreht, behält Platz und Eingabe (`useFormularPlatz`).
  *
  * `offen` und `onSchliessen` gelten nur am Handy; nach dem Speichern schließt
  * die Seite das Blatt selbst (sie weiß, wann es geklappt hat).
@@ -32,8 +33,8 @@ export default function NeuFormular({ titel, offen, onSchliessen, children, clas
   id?: string;
   hint?: ReactNode;
 }) {
-  const amHandy = useAmHandy();
-  if (amHandy) {
+  const { imBlatt, beruehrt } = useFormularPlatz(offen, onSchliessen);
+  if (imBlatt) {
     return (
       <BottomSheet open={offen} onClose={onSchliessen} label={titel} titel={titel} auchBreit>
         {/* Die Erklärung der Karte geht im Blatt nicht verloren: als „i“ am Anfang (im Fenster bleibt es am Platz). */}
@@ -42,5 +43,5 @@ export default function NeuFormular({ titel, offen, onSchliessen, children, clas
       </BottomSheet>
     );
   }
-  return <Card title={titel} className={className} id={id} hint={hint}>{children}</Card>;
+  return <Card title={titel} className={className} id={id} hint={hint} onEingabe={beruehrt}>{children}</Card>;
 }
