@@ -191,7 +191,7 @@ export type { ScheinZeit } from './pg/workSheets';
 export type { WithId };
 export type { VorgemerkterSchein };
 
-export type { VerbrauchStand } from './pg/workSheets';
+export type { VerbrauchOffenSchein, VerbrauchOffenStand, VerbrauchStand } from './pg/workSheets';
 
 /** Verbrauch am Schein, der nicht über eine Ausgabe kam (M3). */
 export function scheinVerbrauchVorschlag(scheinId: string): Promise<pg.VerbrauchStand | null> {
@@ -204,6 +204,16 @@ export function scheinVerbrauchBuchen(
   zeilen: Array<{ materialId: string; menge: number; ortId: string | null }>,
 ): Promise<boolean> {
   return pg.scheinVerbrauchBuchen(scheinId, zeilen);
+}
+
+/** Scheine, deren Verbrauch noch niemand entschieden hat (M-6) — die eigenen, für das Lager alle. */
+export function scheinVerbrauchOffen(ab = 0, anzahl = 20): Promise<pg.VerbrauchOffenStand> {
+  return pg.scheinVerbrauchOffen(ab, anzahl);
+}
+
+/** Die Buchung am Schein zurücknehmen, solange er nicht verrechnet ist (Grenze 37). */
+export function scheinVerbrauchZuruecknehmen(scheinId: string): Promise<boolean> {
+  return pg.scheinVerbrauchZuruecknehmen(scheinId);
 }
 
 /** Die beim Unterschreiben festgehaltenen Einkaufspreise (M8) — `scheinId|materialId`. */

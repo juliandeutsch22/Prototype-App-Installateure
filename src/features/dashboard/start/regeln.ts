@@ -27,6 +27,7 @@ import { ZIEL } from './ziele';
 import type { AngeboteOffenStand, OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import type { RueckgabeNachRechnung } from '@/lib/db/invoices';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
+import type { VerbrauchOffenStand } from '@/lib/db/workSheets';
 import type { NotzugangMeldung } from '@/lib/db/support';
 import type { OffeneEingaenge } from './laden';
 
@@ -121,6 +122,28 @@ export function scheinOhneZeit(nachtraege: OffenerNachtrag[]): Abschnitt | null 
       to: ZIEL.zeit,
     }));
   return abschnitt('nachtrag', 'Schein wartet auf Zeitbuchung', zeilen, ZIEL.zeit);
+}
+
+/**
+ * VERBRAUCH AM SCHEIN OFFEN (M-6): Lagerartikel auf dem eigenen Schein, die
+ * niemand ausgegeben hat — das Fenster des Scheins fragt, woher sie kamen.
+ * Die ältesten zuerst; die Zahl gilt über alle, die Zeilen sind die ersten.
+ */
+export function verbrauchOffenAbschnitt(stand: VerbrauchOffenStand | undefined): Abschnitt | null {
+  if (!stand || stand.anzahl === 0) return null;
+  return {
+    key: 'verbrauch',
+    titel: 'Verbrauch am Schein offen',
+    anzahl: stand.anzahl,
+    zeilen: stand.seite.slice(0, JE_ABSCHNITT).map((s) => ({
+      key: `verbrauch-${s.id}`,
+      titel: s.kunde || `Baustelle ${s.baustelle}`,
+      detail: `Schein vom ${datumAT(s.datum)}`,
+      schritt: 'Klären',
+      to: ZIEL.schein(s.id),
+    })),
+    weiter: stand.anzahl > JE_ABSCHNITT ? { to: ZIEL.scheine('verbrauch-offen') } : undefined,
+  };
 }
 
 export function abholbereitEigen(orders: MaterialOrder[]): Abschnitt | null {

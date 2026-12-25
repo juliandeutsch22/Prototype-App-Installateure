@@ -30,6 +30,7 @@ import {
   scheineZeile,
   stundenZeile,
   ohneBuchungZeile,
+  verbrauchOffenAbschnitt,
   scheinOhneZeit,
   stundenOhneBuchung,
   basiszinsFehlt,
@@ -197,6 +198,7 @@ function monteur(d: StartDaten, u: Umfeld): Startseite {
   const abschnitte = mitInhalt([
     erlaubt(tageOhneBuchung(d.fehlendeTage ?? [], d.planNachTag), u),
     erlaubt(scheinOhneZeit(d.nachtraege ?? []), u),
+    erlaubt(verbrauchOffenAbschnitt(d.verbrauchOffen), u),
     erlaubt(abholbereitEigen(d.eigeneOrders ?? []), u),
     // Nur, wer als Genehmiger eingetragen ist.
     urlaubAbschnitt(d, u),

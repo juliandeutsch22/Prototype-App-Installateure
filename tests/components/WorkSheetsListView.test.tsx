@@ -10,8 +10,9 @@ import type { Role, WorkSheet } from '@/types';
 import { todayStr } from '@/lib/time';
 import { buildWorkSheetPdf } from '@/features/worksheets/worksheetPdf';
 import { zurueckhalten } from './zurueckhalten';
+import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
 import { aktualisierenAusloesen } from '@/lib/aktualisieren';
-import type { OhneBuchungStand } from '@/lib/db/workSheets';
+import type { OhneBuchungStand, VerbrauchOffenSchein } from '@/lib/db/workSheets';
 import { ohneBuchungAntwort, type Buchung } from '../faelle/ohneBuchung';
 
 /**
@@ -137,10 +138,17 @@ vi.mock('@/lib/db/workSheets', () => ({
   scheinVerrechnung: (id: string) => verrechnungLage(id),
   scheinVerbrauchVorschlag: (...a: unknown[]) => verbrauchVorschlag(...a),
   scheinVerbrauchBuchen: (...a: unknown[]) => verbrauchBuchen(...a),
+  scheinVerbrauchOffen: (ab: number, anzahl: number) => verbrauchOffen(ab, anzahl),
+  scheinVerbrauchZuruecknehmen: (id: string) => verbrauchZurueck(id),
 }));
 /** M3: was der Schein über das Ausgegebene hinaus trägt — ohne Vorgabe nichts. */
 const verbrauchVorschlag = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 const verbrauchBuchen = vi.fn<(...a: unknown[]) => Promise<boolean>>(async () => true);
+/** M-6: die Scheine, deren Verbrauch noch niemand entschieden hat — ab Werk keiner. */
+let verbrauchOffenListe: VerbrauchOffenSchein[] = [];
+const verbrauchOffen = vi.fn(async (ab: number, anzahl: number) =>
+  ({ anzahl: verbrauchOffenListe.length, seite: verbrauchOffenListe.slice(ab, ab + anzahl) }));
+const verbrauchZurueck = vi.fn<(id: string) => Promise<boolean>>(async () => true);
 /*
   Die Adressen der Bilder kommen aus Firebase Storage. Geprüft wird hier
   nicht das Laden, sondern was die Ansicht damit tut — und was sie sagt, wenn
@@ -257,6 +265,9 @@ beforeEach(() => {
   authWert.user.role = 'Mitarbeiter';
   aufRechnung = [];
   nurInDerDatenbank = [];
+  verbrauchOffenListe = [];
+  verbrauchOffen.mockClear();
+  verbrauchZurueck.mockClear();
   verrechnungGeholt.mockClear();
   stornieren.mockClear();
   geladen = scheine;
@@ -1876,5 +1887,118 @@ describe('Verbrauch am Schein (M3)', () => {
     await waitFor(() => expect(verbrauchVorschlag).toHaveBeenCalled());
     expect(within(fenster).queryByText(/Nicht über eine Anforderung gekommen/)).toBeNull();
     verbrauchVorschlag.mockResolvedValue(null);
+  });
+});
+
+/*
+  M-6 UND GRENZE 37 (Paket 25). Wer das Fenster nach dem Unterschreiben schloss
+  oder ohne Netz unterschrieb, wurde an die Frage nach dem Verbrauch nie mehr
+  erinnert; war der Ort falsch gewählt, blieb nur die Inventur. Gegenprobe: ohne
+  `VerbrauchOffen.tsx` fällt `?filter=verbrauch-offen` auf die ganze Liste
+  zurück, und das Fenster kennt kein „Buchung zurücknehmen“.
+*/
+describe('Verbrauch offen (M-6)', () => {
+  const offenerVerbrauch = (id: string, kunde: string): VerbrauchOffenSchein => ({
+    id, kunde, baustelle: 'B-002', datum: '2026-11-30', ersteller: 'Max Mustermann',
+    artikel: [{ name: 'Pressfitting 15', einheit: 'Stk', menge: 2 }],
+  });
+
+  it('erinnert den Monteur über der Liste und führt zu den offenen', async () => {
+    verbrauchOffenListe = [offenerVerbrauch('u1', 'Familie Berger'), offenerVerbrauch('u9', 'Familie Steiner')];
+    zeichne();
+    expect(await screen.findByText('Bei 2 Scheinen')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Klären' }));
+    expect(await screen.findByRole('button', { name: /Familie Steiner/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Pressfitting 15')).toHaveLength(2);
+    // Die ganze Liste ist nicht mit dabei.
+    expect(screen.queryByText(/Familie Huber/)).toBeNull();
+  });
+
+  it('ein Tipp öffnet den Schein mit der Frage; nach der Entscheidung ist er weg', async () => {
+    verbrauchOffenListe = [offenerVerbrauch('u1', 'Familie Berger')];
+    verbrauchVorschlag.mockResolvedValue({
+      entschieden: false, gebucht: [], orte: [],
+      zeilen: [{ materialId: 'k1', name: 'Pressfitting 15', einheit: 'Stk', aufSchein: 2, vorschlag: 2 }],
+    });
+    zeichne('/worksheets?filter=verbrauch-offen');
+    const fenster = await oeffne(/Familie Berger/);
+    await within(fenster).findByText(/nicht ausgegeben 2 Stk/);
+    verbrauchOffenListe = [];
+    await userEvent.click(handlung({ name: 'Nichts abbuchen' }, fenster));
+    expect(await screen.findByText('Bei allen Scheinen ist der Verbrauch entschieden.')).toBeInTheDocument();
+    verbrauchVorschlag.mockResolvedValue(null);
+  });
+
+  it('ohne Netz unterschrieben: sobald der Schein angekommen ist, wird neu gefragt', async () => {
+    wartendeScheine.mockResolvedValue([{ id: 'u1', unterschrieben: true } as VorgemerkterSchein]);
+    zeichne();
+    await screen.findByText(/Noch nicht gesendet/);
+    expect(screen.queryByText('Klären')).toBeNull();
+    verbrauchOffenListe = [offenerVerbrauch('u1', 'Familie Berger')];
+    wartendeScheine.mockResolvedValue([]);
+    act(() => { window.dispatchEvent(new Event(FACH_GELEERT)); });
+    expect(await screen.findByText('Bei einem Schein')).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: nichts offen, keine Zeile — und ohne das Material-Modul keine Frage', async () => {
+    zeichne();
+    await screen.findByText(/Familie Huber/);
+    await waitFor(() => expect(verbrauchOffen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Klären')).toBeNull();
+    verbrauchOffen.mockClear();
+    authWert.company = { id: 'perl', name: 'Perl Installationen', modules: { material: false } };
+    zeichne('/worksheets?filter=verbrauch-offen');
+    await screen.findAllByText(/Familie Huber/);
+    expect(verbrauchOffen).not.toHaveBeenCalled();
+  });
+
+  it('kommt keine Antwort, steht die Liste trotzdem', async () => {
+    verbrauchOffen.mockRejectedValueOnce(new Error('Could not find the function'));
+    zeichne();
+    await screen.findByText(/Familie Huber/);
+    expect(screen.queryByText(/Could not find/)).toBeNull();
+  });
+});
+
+describe('Buchung am Schein zurücknehmen (Grenze 37)', () => {
+  const GEBUCHT = {
+    entschieden: true, zeilen: [], orte: [], gesperrt: null as string | null | undefined,
+    gebucht: [{ materialId: 'k1', name: 'Pressfitting 15', einheit: 'Stk', ort: 'Fahrzeug W-1', menge: 2 }],
+  };
+  async function fensterMit(stand: unknown) {
+    verbrauchVorschlag.mockResolvedValue(stand);
+    geladen = [scheine[1]];
+    zeichne();
+    await alle();
+    return oeffne(/Familie Berger/);
+  }
+  afterEach(() => { verbrauchVorschlag.mockResolvedValue(null); });
+
+  it('nennt vor der Bestätigung, was wohin zurückkommt', async () => {
+    const fenster = await fensterMit(GEBUCHT);
+    await userEvent.click(await within(fenster).findByRole('button', { name: 'Buchung zurücknehmen …' }));
+    const frage = await screen.findByRole('dialog', { name: 'Buchung zurücknehmen?' }).catch(() => screen.findByRole('alertdialog'));
+    expect(within(frage).getByText('Fahrzeug W-1')).toBeInTheDocument();
+    expect(verbrauchZurueck).not.toHaveBeenCalled();
+    await userEvent.click(within(frage).getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(verbrauchZurueck).toHaveBeenCalledWith('u1'));
+  });
+
+  it('auch „nichts abgebucht“ lässt sich neu entscheiden', async () => {
+    const fenster = await fensterMit({ ...GEBUCHT, gebucht: [] });
+    expect(await within(fenster).findByText('Nichts vom Lager abgebucht')).toBeInTheDocument();
+    expect(within(fenster).getByRole('button', { name: 'Doch abbuchen …' })).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: gesperrt oder von einer älteren Datenbank — nur, was abgebucht wurde', async () => {
+    const fenster = await fensterMit({ ...GEBUCHT, gesperrt: 'Der Schein ist schon verrechnet — den Bestand berichtigt die Inventur' });
+    expect(await within(fenster).findByText('Pressfitting 15')).toBeInTheDocument();
+    expect(within(fenster).queryByRole('button', { name: /zurücknehmen/ })).toBeNull();
+  });
+
+  it('bleibt gleich: „nichts abgebucht“ ohne Zurücknehmen zeigt keinen Abschnitt', async () => {
+    const fenster = await fensterMit({ ...GEBUCHT, gebucht: [], gesperrt: undefined });
+    await waitFor(() => expect(verbrauchVorschlag).toHaveBeenCalled());
+    expect(within(fenster).queryByText('Nichts vom Lager abgebucht')).toBeNull();
   });
 });

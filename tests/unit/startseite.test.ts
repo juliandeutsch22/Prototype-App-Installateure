@@ -86,6 +86,33 @@ describe('Monteur', () => {
   });
 });
 
+/*
+  M-6 (Paket 25): Scheine, deren Verbrauch noch niemand entschieden hat.
+  Gegenprobe: ohne den Abschnitt fehlt „Verbrauch am Schein offen“.
+*/
+describe('Verbrauch am Schein offen', () => {
+  const umfeld = (teil: Partial<Umfeld> = {}): Umfeld => ({
+    rolle: 'monteur', heute: HEUTE, jetzt: JETZT, darf: () => true, urlaubEntscheiden: false, ...teil,
+  });
+  const offen = (anzahl: number) => ({
+    anzahl,
+    seite: Array.from({ length: Math.min(anzahl, JE_ABSCHNITT) }, (_, i) => (
+      { id: `s${i}`, kunde: `Kunde ${i}`, baustelle: '2026-001', datum: '2026-11-30', ersteller: 'Max', artikel: [] })),
+  });
+
+  it('die Zahl gilt über alle, die Zeilen führen in den Schein, „weitere“ auf die Liste', () => {
+    const a = startseite({ verbrauchOffen: offen(5) }, umfeld()).abschnitte.find((x) => x.key === 'verbrauch')!;
+    expect([a.anzahl, a.zeilen.length, a.weiter]).toEqual([5, JE_ABSCHNITT, { to: '/worksheets?filter=verbrauch-offen' }]);
+    expect(a.zeilen[0]).toMatchObject({ titel: 'Kunde 0', schritt: 'Klären', to: '/worksheets?markiert=s0' });
+    expect(startseite({ verbrauchOffen: offen(2) }, umfeld()).abschnitte[0].weiter).toBeUndefined();
+  });
+
+  it('bleibt gleich: nichts offen, nicht geladen oder ohne das Recht auf die Scheine — kein Abschnitt', () => {
+    for (const d of [{ verbrauchOffen: offen(0) }, {}]) expect(startseite(d, umfeld()).abschnitte).toEqual([]);
+    expect(startseite({ verbrauchOffen: offen(2) }, umfeld({ darf: () => false })).abschnitte).toEqual([]);
+  });
+});
+
 describe('Verwaltung', () => {
   it('offene Anforderungen: Eil zuerst, dann die älteste; „In Bearbeitung“ zählt nicht', () => {
     const a = offeneAnforderungen([

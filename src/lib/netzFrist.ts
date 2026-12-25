@@ -173,6 +173,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'ruest_angefordert',
   'schein_einkaufspreise',
   'schein_loeschbar',
+  // M-6 (Paket 25): offene Verbrauchsentscheidungen.
+  'schein_verbrauch_offen',
   'schein_verbrauch_vorschlag',
   'schein_verrechnung',
   'scheine_neu',

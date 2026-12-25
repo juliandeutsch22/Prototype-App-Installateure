@@ -93,7 +93,7 @@ export const BAUSTELLEN_FILTER = [
 ] as const;
 export type BaustellenFilter = (typeof BAUSTELLEN_FILTER)[number];
 
-export const SCHEIN_FILTER = ['nicht-verrechnet', 'nicht-verrechnet-alt', 'neu-eingegangen', 'ohne-buchung'] as const;
+export const SCHEIN_FILTER = ['nicht-verrechnet', 'nicht-verrechnet-alt', 'neu-eingegangen', 'ohne-buchung', 'verbrauch-offen'] as const;
 export type ScheinFilter = (typeof SCHEIN_FILTER)[number];
 
 export const RECHNUNGS_SICHTEN = ['mahnung-faellig', 'bezahlt-heute', 'bezahlt-monat'] as const;

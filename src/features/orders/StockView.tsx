@@ -37,6 +37,8 @@ import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
+import { scheinVerbrauchOffen } from '@/lib/db/workSheets';
+import { ZIEL } from '@/features/dashboard/start/ziele';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import MaterialCatalog from './MaterialCatalog';
@@ -79,7 +81,7 @@ const JE_SEITE = 20;
  * und wie viel bereits für offene Anforderungen reserviert ist.
  */
 export default function StockView() {
-  const { user, company } = useAuth();
+  const { user, company, einblick } = useAuth();
   /** „Knapp ohne Mindestmenge“ des Betriebs (M-15); `null`: aus. */
   const grenze = knappGrenze(company);
   const toast = useToast();
@@ -312,6 +314,21 @@ export default function StockView() {
       stopp();
     };
   }, [user, merken]);
+
+  /*
+    VERBRAUCH OFFEN (M-6, Paket 25) — die Zahl über alle Scheine, mit dem
+    Schritt dorthin. Im Einblick des Supports nicht: er bucht nichts.
+  */
+  const scheineAn = useModul('scheine') && !einblick;
+  const [verbrauchOffen, setVerbrauchOffen] = useState<number | 'fehler' | null>(null);
+  useEffect(() => {
+    if (!scheineAn) return;
+    let weg = false;
+    scheinVerbrauchOffen(0, 0)
+      .then((s) => { if (!weg) setVerbrauchOffen(s.anzahl); })
+      .catch(() => { if (!weg) setVerbrauchOffen('fehler'); });
+    return () => { weg = true; };
+  }, [scheineAn, runde]);
 
   /*
     DER WARENEINGANG FRAGT IN EINEM DIALOG DER APP, nicht über
@@ -586,6 +603,20 @@ export default function StockView() {
               hint={!error && reserviertArtikel !== null ? 'Artikel' : undefined}
               to={!error && (reserviertArtikel ?? 0) > 0 && filter !== 'reserviert' ? '/lager?filter=reserviert' : undefined}
             />
+            {/*
+              M-6 (Paket 25): Scheine, bei denen offen ist, woher das Material
+              kam — bis dahin ist der Bestand zu hoch.
+            */}
+            {scheineAn && (
+              <Metric
+                label="Verbrauch offen"
+                value={verbrauchOffen === 'fehler' ? '—' : verbrauchOffen ?? 0}
+                bereit={verbrauchOffen !== null}
+                tone={typeof verbrauchOffen === 'number' && verbrauchOffen > 0 ? 'warning' : 'default'}
+                hint={verbrauchOffen === 'fehler' ? 'nicht geladen' : 'Scheine'}
+                to={typeof verbrauchOffen === 'number' && verbrauchOffen > 0 ? ZIEL.scheine('verbrauch-offen') : undefined}
+              />
+            )}
           </MetricRow>
         }
         mehr={

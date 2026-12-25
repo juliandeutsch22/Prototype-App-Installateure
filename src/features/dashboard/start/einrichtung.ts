@@ -91,6 +91,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
   monteur: [
     { key: 'tage', name: 'Tage ohne Buchung' },
     { key: 'nachtrag', name: 'Schein wartet auf Zeitbuchung' },
+    { key: 'verbrauch', name: 'Verbrauch am Schein offen' },
     { key: 'abholbereit', name: 'Material abholbereit' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
     { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },

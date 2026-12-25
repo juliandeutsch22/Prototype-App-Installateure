@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders } from '@/lib/permissions';
-import { scheinVerbrauchBuchen, scheinVerbrauchVorschlag, type VerbrauchStand } from '@/lib/db/workSheets';
+import {
+  scheinVerbrauchBuchen, scheinVerbrauchVorschlag, scheinVerbrauchZuruecknehmen, type VerbrauchStand,
+} from '@/lib/db/workSheets';
 import { menge } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
 import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import InfoHint from '@/components/InfoHint';
 import { List, ListRow } from '@/components/ListRow';
 import { SelectField } from '@/components/Field';
@@ -25,13 +28,19 @@ const NICHT = 'nicht';
  * steht hier je Lagerartikel die Differenz „auf dem Schein, aber nicht
  * ausgegeben“ mit der Wahl, woher sie kam — oder dass sie nicht vom Lager
  * war (beim Händler gekauft). Entschieden wird einmal je Schein; danach
- * steht nur noch, was abgebucht wurde.
+ * steht, was abgebucht wurde. War der Ort falsch gewählt, nimmt „Buchung
+ * zurücknehmen“ es zurück, und der Schein fragt wieder — solange er nicht
+ * verrechnet ist (Grenze 37, Paket 25).
  *
  * Erscheint im Fenster des Scheins: dorthin führt das Unterschreiben, und
  * ein ohne Netz unterschriebener Schein bietet es an, sobald er geöffnet
  * wird. Wer den Schein nicht buchen darf, sieht nichts.
  */
-export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
+export default function VerbrauchAmSchein({ scheinId, onGeaendert }: {
+  scheinId: string;
+  /** Entschieden oder zurückgenommen — die Liste der offenen fragt dann neu. */
+  onGeaendert?: () => void;
+}) {
   const { user } = useAuth();
   const toast = useToast();
   const [stand, setStand] = useState<VerbrauchStand | null>(null);
@@ -40,6 +49,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [neu, setNeu] = useState(0);
+  const [zuruecknehmen, setZuruecknehmen] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -66,15 +76,53 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
   if (!stand) return null;
 
   if (stand.entschieden) {
-    if (stand.gebucht.length === 0) return null;
+    const nichts = stand.gebucht.length === 0;
+    const geht = stand.gesperrt === null;
+    // „Nichts abbuchen“ ist nur noch eine Zeile wert, solange es sich ändern lässt.
+    if (nichts && !geht) return null;
     return (
       <section aria-label="Vom Lager abgebucht" className="space-y-2">
-        <p className="section-label">Vom Lager abgebucht</p>
-        <List>
-          {stand.gebucht.map((g) => (
-            <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={menge(g.menge, g.einheit)} />
-          ))}
-        </List>
+        <p className="flex flex-wrap items-center gap-1">
+          <span className="section-label">{nichts ? 'Nichts vom Lager abgebucht' : 'Vom Lager abgebucht'}</span>
+          {!nichts && stand.gesperrt && <InfoHint about="Buchung am Schein">Die Buchung lässt sich nicht zurücknehmen. {stand.gesperrt}.</InfoHint>}
+        </p>
+        {!nichts && (
+          <List>
+            {stand.gebucht.map((g) => (
+              <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={menge(g.menge, g.einheit)} />
+            ))}
+          </List>
+        )}
+        {geht && (
+          <Button variant="ghost" onClick={() => setZuruecknehmen(true)}>
+            {nichts ? 'Doch abbuchen …' : 'Buchung zurücknehmen …'}
+          </Button>
+        )}
+        <ConfirmDialog
+          open={zuruecknehmen}
+          title={nichts ? 'Neu entscheiden?' : 'Buchung zurücknehmen?'}
+          confirmLabel={nichts ? 'Neu entscheiden' : 'Zurücknehmen'}
+          confirmTone="primary"
+          message={nichts
+            ? 'Der Schein fragt danach wieder, woher das Material kam.'
+            : 'Der Bestand steigt dort wieder um diese Mengen. Danach fragt der Schein neu, woher das Material kam.'}
+          onCancel={() => setZuruecknehmen(false)}
+          onConfirm={async () => {
+            const ok = await scheinVerbrauchZuruecknehmen(scheinId);
+            toast.success(ok ? 'Zurückgenommen' : 'Das hat inzwischen jemand anderes zurückgenommen.');
+            setZuruecknehmen(false);
+            setNeu((n) => n + 1);
+            onGeaendert?.();
+          }}
+        >
+          {!nichts && (
+            <List>
+              {stand.gebucht.map((g) => (
+                <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={menge(g.menge, g.einheit)} />
+              ))}
+            </List>
+          )}
+        </ConfirmDialog>
       </section>
     );
   }
@@ -95,6 +143,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
         ? 'Inzwischen hat jemand anderes entschieden — der Schein zeigt jetzt den Stand.'
         : zeilen.length === 0 ? 'Nichts vom Lager abgebucht' : 'Vom Lager abgebucht');
       setNeu((n) => n + 1);
+      onGeaendert?.();
     } catch (e) {
       setFehler(grundAus(e, 'Das Abbuchen hat nicht geklappt.'));
     } finally {

@@ -45,7 +45,9 @@ import {
   type GarantieRechnung, type RueckgabeNachRechnung,
 } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
-import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
+import {
+  listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, scheinVerbrauchOffen, zaehleVerworfeneScheine, type VerbrauchOffenStand,
+} from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
 import { angeboteOffenStand, listOffeneWiderrufe, listUeberLinkAngenommen, type AngeboteOffenStand, type OffenerWiderruf, type UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import { zaehleOffeneEingaenge } from '@/lib/db/auftragseingaenge';
@@ -166,6 +168,8 @@ export interface StartDaten {
   planNachTag?: Map<string, string>;
   nachtraege?: OffenerNachtrag[];
   eigeneOrders?: MaterialOrder[];
+  /** Die eigenen Scheine, deren Verbrauch noch nicht entschieden ist (M-6). */
+  verbrauchOffen?: VerbrauchOffenStand;
   heuteEigene?: EinsatzZeile[];
   /** Ohne Netz kommen die Einsätze aus dem Vorrat am Gerät — mit dem Stand von damals (P-8). */
   standOhneNetz?: string;
@@ -503,6 +507,11 @@ export async function persoenlich(
       const seit = localDateStr(tageZurueck(NACHTRAG_TAGE));
       const scheine = await still(() => listOwnWorkSheetsSince(user.companyId, user.uid, seit), []);
       out.nachtraege = offeneNachtraege(scheine, eintraege, heute, user.name ?? '');
+    })());
+  }
+  if (was.scheine && was.material) {
+    teile.push((async () => {
+      out.verbrauchOffen = await still(() => scheinVerbrauchOffen(0, JE_ABSCHNITT), undefined);
     })());
   }
   if (was.material) {
