@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Download, type Page } from '@playwright/test';
+import { test, expect, type Download } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR } from './aufbau';
-import { amHandy, anmelden, imMenue, keineFehlermeldung, seitenAktion } from './helfer';
+import { amHandy, anmelden, imMenue, keineFehlermeldung, ohneFehler, seitenAktion } from './helfer';
 
 /**
  * PDF-ABLÄUFE IM ECHTEN BROWSER (Auftrag 14.11.2026: „checke auch die
@@ -17,15 +17,6 @@ import { amHandy, anmelden, imMenue, keineFehlermeldung, seitenAktion } from './
  */
 
 const heute = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' });
-
-function ohneFehler(page: Page): string[] {
-  const fehler: string[] = [];
-  page.on('pageerror', (e) => fehler.push(e.message));
-  page.on('response', (r) => {
-    if (r.status() >= 400 && r.url().includes('/rest/v1/')) fehler.push(`${r.status()} ${r.url()}`);
-  });
-  return fehler;
-}
 
 /** Die Datei ist ein PDF und nennt den Beleg (jsPDF schreibt den Text ungepackt). */
 async function istPdfMit(datei: Download, text: string) {
