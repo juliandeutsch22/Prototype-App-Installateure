@@ -67,4 +67,27 @@ Punktketten der Planung sind auf `Angaben` umgestellt; ihre Ausnahmen in `punktW
 
 Gegenprobe heißt: dieselbe Prüfung gegen eine Kopie des Stands `052cede`, selbst gesehen.
 
-@@PRUEF@@
+| Prüfung | am alten Stand |
+|---|---|
+| Modulprüfungen der Planung, Termine und Fenster (P-11, D4-A1, A2, B6, B8, B13, C2, P4, P5, P9, T6, T7, T14, V-9, D2-B3, E-F11) | 116 von 457 rot |
+| D4-T12: der Termin nennt in der Sicht „Baustellen“ den Ort der Zeile nicht noch einmal | rot |
+| Drehen bei offenem Blatt | rot, sobald die Verriegelung `imBlatt` fehlt |
+| `planungFenster.spec.ts`: Fuß je Fenster und Breite, „Tag“ am Handy, zwei Baustellen eines Kunden | 20 rot; grün bleiben „Termin ändern“ bei 834 und 1.440 px und die Tagesköpfe des Monats (D4-A10 war gebaut) |
+| `rollen.spec.ts` ohne die Ausnahme V-9 | rot mit fünf Beschriftungen (15 statt 13 px) |
+| `wichtigFalle.test.ts`, `klasseEinmal.test.ts` | Gegenprobe steht in der Prüfung selbst |
+
+**Ergebnis am neuen Stand:**
+
+- Modulprüfungen, alle sechs Teile: 10.843 von 10.865 grün. Die 22 roten sind auch am Stand
+  `052cede` rot: sie beschreiben die Überschriften vor dessen Umbau (Zahl im Kreis, Versalien,
+  Schriftgröße). Dasselbe gilt für den einen Typfehler in `Lotwege.test.tsx`, der `npm run build`
+  schon vor dem Bau anhält; `vite build` allein läuft durch.
+- Leistungsbudget eingehalten, nicht angehoben: 288,3 KB vor dem ersten Bild, 259 Bausteine.
+- Durchklick gegen den örtlichen Stapel, 55 von 56 grün: `termine`, `einsatzFormularLive`, `materialbereitschaft`,
+  `mehrtage`, `runde4`, `runde5`, `raster`, `rand`, `blattKanten`, `startEinsatz`, `einsatzplanUmplanen`,
+  `wochenplanTrennung`, `zusammenhang`, `monatHeute`, `handyInhalt`, `planWiderruf`, `objektVerlauf`,
+  `leerUnterLeiste`. Rot ist in `handyInhalt` die Lage der Hauptaktion, während der Arbeitstag läuft —
+  am Stand `052cede` mit demselben Fehler rot (das runde Plus steht seither unten).
+- Links-Lauf in Chromium und WebKit: rot nur, was am alten Stand ebenso rot ist (Schriftgrößen der
+  Überschriften in `rollen` und `schriftskala`, der Kartenkopf in `zeileUndFlucht`, das Plus in
+  `bewegungen` am iPhone).
