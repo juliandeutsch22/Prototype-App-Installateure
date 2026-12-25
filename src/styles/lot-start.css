@@ -46,22 +46,18 @@
   .start-seite .start-karte-kopf { padding: 0.5rem 0 1rem; border: 0; }
   .start-seite .start-karte-inhalt { border: 0; }
   /* Kein zweiter Kreis, wo die Zahl eine Einheit trägt („3 Lieferungen“) — sie steht leiser neben dem Titel. */
-  .start-karte-zusatz { letter-spacing: 0; text-transform: none; color: var(--text-muted); white-space: nowrap; }
+  .start-karte-zusatz { font-size: var(--groesse-inhalt); font-weight: 400; color: var(--text-muted); white-space: nowrap; }
   .start-seite .start-karte-kopf .link-weiter { font-size: var(--groesse-begleit); }
-  /* Am schmalen Handy brauchen Titel und Verweis die ganze Zeile: die Achslinie gibt nach, sonst bricht „Dein Einsatz heute“ um. */
-  .start-karte-kopf .karte-achse:has(+ .link-weiter) > .abschnitt-linie { min-width: 0; }
-  @media (max-width: 759px) { .start-karte-kopf .karte-achse:has(+ .link-weiter) { letter-spacing: 0.06em; } }
   /* Die Blöcke der Kontextspalte trennt Luft, keine Linie (E24). */
   .start-kontext .start-karte { padding-bottom: 1.25rem; }
   .start-kontext .start-karte-kopf { padding-top: 1rem; padding-bottom: 0.75rem; }
   .start-karte-verweis { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0.5rem var(--blatt-rand) 0; font-size: var(--groesse-begleit); }
   .start-seite .start-gruppe { padding-bottom: 0.875rem; }
   /*
-    ABSCHNITTSKÖPFE WIE AUF JEDER SEITE (V11): Zahl im Achskreis, Versalien,
-    Linie — dieselben Werte wie `.abschnitt h3`. Bis dahin standen sie nur
-    hier in normaler Schreibung und lasen sich neben den Karten wie Zeilen.
+    ABSCHNITTSKÖPFE WIE AUF JEDER SEITE: Zahl im Achskreis, Titel, Linie. Die
+    Schrift kommt aus der einen Regel der Stufe „Gruppe“ (lot-planlinie.css).
   */
-  .start-seite .start-abschnitt { display: flex; align-items: center; gap: 0.625rem; padding: 1rem var(--blatt-rand) 0.5rem; background: transparent; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
+  .start-seite .start-abschnitt { display: flex; align-items: center; gap: 0.625rem; padding: 1rem var(--blatt-rand) 0.5rem; background: transparent; }
   .stand-leise-wort { color: var(--text-muted); }
   /*
     IM BLATT EINE ZELLE VOM RAND (Auftrag 02.11.2026). Seit E33 tragen die

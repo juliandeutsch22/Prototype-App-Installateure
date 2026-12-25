@@ -37,7 +37,7 @@
   */
   /* V10 (13.11.2026): ruhig wie die Kontextspalte der Akten — eine feine Linie statt Eckmarken. */
   .plattform-kontext { min-width: 0; padding: 0.75rem 0 1rem 1.375rem; border-left: 1px solid var(--border); background: transparent; }
-  .plattform-kontext h2 { margin-top: 0.5rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
+  .plattform-kontext h2 { margin-top: 0.5rem; font-size: var(--titel-gruppe); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .plattform-kontext h3 { margin-top: 1rem; font-size: var(--groesse-begleit); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .plattform-kontext p { margin-top: 0.25rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text-muted); }
   /* Knöpfe der Kontextspalte sind Zweitknöpfe wie überall (09.11.2026: ohne Polster lag der Text am Rahmen). */

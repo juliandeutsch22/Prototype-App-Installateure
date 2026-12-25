@@ -362,15 +362,19 @@
 
   /* ── B5 Gruppenkopf mit Achskreis ─────────────────────────────────────── */
   /*
-    STATT „Dringend · 2“ die Zahl im Achskreis, der Titel in Versalien und
+    STATT „Dringend · 2“ die Zahl im Achskreis, daneben der Titel und
     eine Achslinie bis zum Rand — wie die Achsen in einem Grundriss.
   */
   .abschnitt { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 1rem 0.5rem; border-top: 0; background: none; }
-  /* V10 (13.11.2026): Versalien und Sperrung bleiben als leise Gruppenmarke wie
-     in der Mappe, aber in 400 — nicht Versal, gesperrt UND kräftig. */
-  .abschnitt h2, .abschnitt h3 { display: flex; align-items: center; gap: 0.625rem; min-width: 0; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
+  /*
+    DIE STUFE „GRUPPE“, AN EINER STELLE (`--titel-gruppe`, index.css). Sechs
+    Abschriften derselben Werte standen in vier Dateien; jede Gruppe nimmt sie
+    jetzt von hier — in Listen, auf der Startseite und auf den Achsen der Pläne.
+  */
+  :is(.abschnitt h2, .abschnitt h3, .abschnitt-kopf, .start-seite .start-abschnitt, .planung-gruppe, .mo-gruppe, .tl-achse) { font-size: var(--titel-gruppe); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .abschnitt h2, .abschnitt h3 { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
   .abschnitt-linie { flex: 1; min-width: 1rem; height: 1px; background: var(--border-strong); }
-  .abschnitt-kopf { display: flex; align-items: center; gap: 0.625rem; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
+  .abschnitt-kopf { display: flex; align-items: center; gap: 0.625rem; }
   .achskreis { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.375rem; height: 1.375rem; padding: 0 0.25rem; border: 1px solid var(--accent-deep); border-radius: 999px; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
   .abschnitt .anzahl-text { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text-muted); }
 

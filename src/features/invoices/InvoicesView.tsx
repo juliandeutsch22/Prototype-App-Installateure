@@ -5854,8 +5854,6 @@ export default function InvoicesView() {
         id="rechnungsliste"
         // Im Arbeitsstand sagen Reiter und Gruppen darunter dasselbe wie der Kopf — er bleibt für die Vorlesehilfe.
         className={filter === 'offen' && !sicht ? 'rechnungsliste rechnungsliste-ohne-kopf' : 'rechnungsliste'}
-        // Die Gruppen darunter tragen den Achskopf; das Blatt einen Titel.
-        gliedert
         {...listenKopf(sicht ? SICHT_TITEL[sicht] : LISTEN_TITEL[filter] ?? `Rechnungen: ${filter}`, liste)}
         /*
           DER TEXT SAGT, WAS GILT (Prüflauf 25.09.2026, P2-20). Hier stand,

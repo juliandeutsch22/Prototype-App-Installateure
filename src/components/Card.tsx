@@ -8,8 +8,8 @@ interface CardProps {
   className?: string;
   title?: string;
   /**
-   * WIE VIELE ES SIND — die Zahl im Achskreis vor dem Titel (V11; vorgelesen
-   * „Zu erledigen (10)“): eine Form für jeden Kartenkopf (E-F1). Rechts im
+   * WIE VIELE ES SIND — ruhig hinter dem Titel, in der Schrift des Gemessenen
+   * (vorgelesen „Zu erledigen (10)“): eine Form für jeden Kartenkopf (E-F1). Rechts im
    * Kopf stehen Verweis, „i“ und der Neu-Knopf, dort konkurrierte sie mit
    * ihnen. `null`, solange geladen wird: „0“ hieße, es gäbe nichts.
    */
@@ -38,12 +38,6 @@ interface CardProps {
    * Titel bleibt Text (für die Seitenhilfe); `offen` führt die Seite.
    */
   klappe?: { offen: boolean; onUmschalten: () => void; kurz?: ReactNode };
-  /**
-   * Das Blatt ist selbst in Abschnitte gegliedert (`Abschnitt` mit eigenem
-   * Achskreis): dann trägt es einen Titel statt eines Abschnittskopfs — zwei
-   * gleiche Zeilen untereinander sagten nicht, welche zu welcher gehört.
-   */
-  gliedert?: boolean;
 }
 
 /**
@@ -70,29 +64,20 @@ export default function Card({
   id,
   buendig = false,
   klappe,
-  gliedert = false,
 }: CardProps) {
   const [hinweisOffen, setHinweisOffen] = useState(false);
   const hinweisId = useId();
   const koerperId = useId();
   /* Auf einer Seite wandert die Erklärung in „Hilfe zu dieser Seite“ (Regel 11). */
   const inSeitenhilfe = useSeitenHilfe(title ?? '', title ? hint : undefined);
-  /* Die Hilfe kennt die Karte ohne Zahl — die gehört zum Stand, nicht zur Erklärung. */
-  const kopfText = gliedert ? (
-    // Ein Titel, kein Abschnitt: die Zahl steht ruhig daneben, nie in Klammern (style.md § 4); vorgelesen bleibt der Satz.
-    <>{title}{anzahl != null && <><span className="karte-anzahl" aria-hidden="true">{anzahl}</span><span className="sr-only">{` (${anzahl})`}</span></>}</>
-  ) : (
-    /*
-      DER ABSCHNITTSKOPF DES PLANS (V11): Achskreis, Titel, Linie bis zum Rand
-      — wie im `Abschnitt`. Vorgelesen, gesucht und kopiert wird der Satz von
-      vorher; der Kreis ist nur sein Bild.
-    */
-    <>
-      {anzahl != null && <span className="achskreis" aria-hidden="true">{anzahl > 999 ? '999+' : anzahl}</span>}
-      <span className="karte-achse-titel">{title}{anzahl != null && <span className="sr-only">{` (${anzahl})`}</span>}</span>
-      <span className="abschnitt-linie" aria-hidden="true" />
-    </>
-  );
+  /*
+    EIN TITEL, KEIN ABSCHNITT (Rangfolge der Überschriften, 25.12.2026): die
+    Zahl steht ruhig daneben, nie in Klammern; vorgelesen bleibt der Satz.
+    Achskreis, Versalien und Linie gehören allein der Gruppe darunter
+    (`Abschnitt`) — trug beides dasselbe Zeichen, sagte es keine Stufe mehr.
+    Die Hilfe kennt die Karte ohne Zahl: die gehört zum Stand.
+  */
+  const kopfText = <>{title}{anzahl != null && <><span className="karte-anzahl" aria-hidden="true">{anzahl}</span><span className="sr-only">{` (${anzahl})`}</span></>}</>;
   const eigenesI = !!hint && !inSeitenhilfe;
 
   /*
@@ -121,7 +106,7 @@ export default function Card({
           <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 [&>a]:inline-flex [&>a]:min-h-touch [&>a]:items-center">
             {/* Das „i" gehört zum Titel, nicht zu den Aktionen — deshalb
                 steht es in derselben Zeile links. */}
-            <h2 className={`${gliedert ? 'titel-karte' : 'karte-achse'}${klappe ? ' karte-klappe' : ''}`}>
+            <h2 className={klappe ? 'titel-karte karte-klappe' : 'titel-karte'}>
               {klappe ? (
                 /*
                   Nach dem Muster der WAI-ARIA-Akkordeons: der Knopf IN der
@@ -136,7 +121,7 @@ export default function Card({
                   aria-controls={koerperId}
                   onClick={klappe.onUmschalten}
                 >
-                  {gliedert ? <span className="min-w-0">{kopfText}</span> : kopfText}
+                  <span className="min-w-0">{kopfText}</span>
                   <Icon name="chevron" size={16} className={`shrink-0 text-ink-placeholder transition-transform ${klappe.offen ? 'rotate-180' : ''}`} />
                 </button>
               ) : kopfText}

@@ -686,7 +686,7 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     an der Zwei-Faktor-Seite; seit die erst bei Bedarf kommt (24.12.2026),
     holte ihn sonst jede Ansicht als eigene Datei nach.
   */
-  if (/\/src\/(components\/(PageHeader\.tsx|useEinziehen\.ts)|lib\/wortfugen\.ts)$/.test(id)) return 'gemeinsam';
+  if (/\/src\/(components\/(PageHeader\.tsx|aktionSymbol\.ts)|lib\/wortfugen\.ts)$/.test(id)) return 'gemeinsam';
   if (vomEinsteigErreichbar(id, meta)) return 'gemeinsam';
   /*
     KLEINTEILE, DIE FAST JEDE ANSICHT BRAUCHT (V11): Zeile, Symbolknopf,

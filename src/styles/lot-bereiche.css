@@ -38,11 +38,11 @@
   }
 
   /*
-    DAS PLUS IN DER MITTE DER INSEL: der einzige gefüllte Knopf dort, 48 px,
-    mit der Rundung der Auswahlfläche.
+    DAS PLUS IN DER MITTE DER INSEL: der einzige gefüllte Knopf dort, 48 px
+    und rund wie jedes Plus der App.
   */
   .unten-plus { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 3.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
-  .unten-plus-flaeche { display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: var(--radius-lg); background: var(--brand); color: var(--brand-fg); transition: transform var(--motion-press) var(--ease-response); }
+  .unten-plus-flaeche { display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: 999px; background: var(--brand); color: var(--brand-fg); transition: transform var(--motion-press) var(--ease-response); }
   .unten-plus:active > .unten-plus-flaeche { transform: scale(0.94); }
   /* Ein gefülltes Plus genügt: das der Insel legt alles an, das der Seite daneben ist Kontur — zwei gleiche mit verschiedener Wirkung verwechselt man. */
   @media (max-width: 759px) {
@@ -60,17 +60,8 @@
   .schnellwahl-unter { display: block; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   @media (prefers-reduced-motion: reduce) { .unten-plus-flaeche { transition: none; } .unten-plus:active > .unten-plus-flaeche { transform: none; } }
 
-  /*
-    DER KOPF EINES BLATTS (V11): Achskreis, Titel, Linie bis zum Rand — die
-    Handschrift des Plans, an einer Stelle für jedes Blatt (`Card`). Ein Blatt,
-    das selbst in Abschnitte gegliedert ist, behält den größeren Titel.
-  */
-  .karte-achse { display: flex; flex: 1 1 auto; align-items: center; gap: 0.625rem; min-width: 0; font-size: var(--groesse-klein); line-height: 1.375rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text); }
-  .karte-achse-titel { min-width: 0; }
-  /* Die Zahl am Titel eines gegliederten Blatts: ruhig daneben, in der Schrift des Gemessenen. */
+  /* Die Zahl am Titel eines Blatts: ruhig daneben, in der Schrift des Gemessenen. */
   .karte-anzahl { margin-left: 0.375rem; font-family: var(--schrift-mono); font-size: var(--groesse-inhalt); font-weight: 400; color: var(--text-muted); }
-  .karte-achse .karte-klappe-knopf { justify-content: flex-start; gap: 0.625rem; letter-spacing: inherit; text-transform: inherit; }
-  .karte-achse > .info-knopf { letter-spacing: 0; text-transform: none; }
 
   /*
     DIE MESSLATTE: wie weit eine Menge gegen ihre Grenze ist, ohne Worte —

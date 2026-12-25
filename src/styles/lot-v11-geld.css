@@ -18,9 +18,9 @@
   @media (max-width: 759px) {
     .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) { grid-template-columns: minmax(0, 180px) minmax(156px, 1fr); }
     .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .karte-klappe-knopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; margin-block: 0; }
-    .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .karte-achse { letter-spacing: 0.04em; }
-    .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .abschnitt-linie { display: none; }
-    .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .achskreis { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; width: auto; height: auto; padding: 0; border: 0; background: none; font-size: var(--groesse-feld); font-weight: 500; line-height: 1.5rem; color: var(--ink-deep); }
+    /* Zwei Felder teilen sich die Breite des Handys: eine Stufe kleiner, sonst bräche „Zu verrechnen“. */
+    .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .titel-karte { font-size: var(--titel-gruppe); line-height: 1.5rem; }
+    .rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .karte-anzahl { display: block; margin-left: 0; font-size: var(--titel-blatt); font-weight: var(--gewicht-zahl); line-height: 1.5rem; color: var(--ink-deep); }
     /* Das ganze Feld öffnet, nicht nur sein Kopf. */
     .rechnungen-arbeit-zwei > .arbeit-zu { position: relative; }
     .rechnungen-arbeit-zwei > .arbeit-zu .karte-klappe-knopf::after { content: ''; position: absolute; inset: 0; }

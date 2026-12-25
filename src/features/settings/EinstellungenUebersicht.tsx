@@ -277,7 +277,7 @@ export default function EinstellungenUebersicht() {
       </div>
 
       {darfFirma && !zusatzDa && sicherOffen && !suche.trim() && (
-        <Card title="Einrichtungsstand" gliedert buendig>
+        <Card title="Einrichtungsstand" buendig>
           <SkeletonList rows={3} />
         </Card>
       )}
@@ -285,7 +285,6 @@ export default function EinstellungenUebersicht() {
       {nochEtwasZuTun && !suche.trim() && (
         <Card
           title="Einrichtungsstand"
-          gliedert
           /*
             „5 von 6 erledigt“ ALS MASSLINIE (Planlinie B2): eine Menge gegen
             ihre Grenze. Der Satz bleibt als Zahl an der Linie stehen.

@@ -41,7 +41,6 @@
     .plankopf-zusatz { display: none; }
   }
   .akten-seite .karte-kopf { padding: 0.75rem 0; }
-  .akten-hauptteil .karte-kopf .titel-karte { font-size: 1.125rem; line-height: 1.625rem; }
   .akten-seite .karte-koerper { padding-inline: 0; }
   .akten-seite .karte-buendig { border-top: 0; }
   .akten-seite .zeile { padding-inline: 0; }
@@ -87,9 +86,8 @@
   .akten-kontext :is(.link-kontakt, .akten-verweis) { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; }
   /* 16 px Zeile + 2 × 14 px Polster = 44 px Tastfläche (E72, R3); vorher 40 px. */
   .akten-kontext .karte-kopf .akten-verweis { font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }
-  /* Die Überschriften der Kontextspalte wie die Felder eines Schriftfelds (Planlinie). */
-  /* Versalien und Sperrung, aber nicht fett (V10: keine Versalien+Sperrung+Fett für Beschriftungen). */
-  .akten-kontext .karte-kopf h2 { font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
+  /* Die Kontextspalte begleitet: ihre Blätter stehen eine Stufe tiefer als die der Arbeit daneben. */
+  .akten-kontext .karte-kopf .titel-karte { font-size: var(--titel-gruppe); line-height: 1.25rem; }
   .akten-kontext .akten-angaben { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; padding: 0; }
   .akten-kontext .akten-angaben dt { margin-bottom: 0.125rem; }
   /*
