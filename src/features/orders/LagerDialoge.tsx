@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lagerbewegung, Lagerort, Material } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { alleLagerbewegungen, lagerEingang, lagerInventur, listLagerbewegungen } from '@/lib/db/materials';
@@ -13,6 +13,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { CheckboxField, InputField, SelectField } from '@/components/Field';
 import { LotVerlauf, MehrAnzeigen } from '@/components/LotBausteine';
+import { SkeletonList } from '@/components/States';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { mengeFehler } from '@/lib/einheit';
 import { fmtMenge } from '@/lib/belegLayout';
@@ -258,7 +259,7 @@ export function WareneingangDialog({
         />
         {bestellungen.length > 0 && (
           <fieldset className="space-y-1">
-            <legend className="text-meta text-ink-muted">Offene Bestellungen — mit dieser Lieferung geliefert</legend>
+            <legend className="feld-legende">Offene Bestellungen — mit dieser Lieferung geliefert</legend>
             {bestellungen.map((b) => (
               <CheckboxField
                 key={b.id}
@@ -444,9 +445,15 @@ export function Bewegungsverlauf({
   artikel,
   stand = 0,
   orte = [],
+  wartet = false,
+  davor,
 }: {
   artikel: WithId<Material>;
   stand?: number;
+  /** Darüber lädt noch etwas: der Verlauf erscheint mit ihm zusammen, statt gleich wieder nach unten zu rücken. */
+  wartet?: boolean;
+  /** Was über dem Verlauf steht und mit ihm erscheint: der Bestand je Ort. */
+  davor?: ReactNode;
   /**
    * Die Orte des Betriebs (M04a). Mit ihnen sagt jede Zeile, an welchem Ort
    * sie den Bestand änderte, und eine Umlagerung, woher bzw. wohin. Ohne sie
@@ -511,17 +518,26 @@ export function Bewegungsverlauf({
   }
 
   const einheit = artikel.unit ?? 'Stk';
-  if (fehler) return <p className="text-meta text-danger">{fehler}</p>;
-  if (zeilen === null) return <p className="text-fliess text-ink-muted">Wird geladen …</p>;
+  if (wartet || (zeilen === null && !fehler)) return <SkeletonList rows={4} />;
+  const rahmen = (inhalt: ReactNode) => (
+    <>
+      {davor}
+      <div>
+        <h3 className="section-label mb-3">Bewegungen</h3>
+        {inhalt}
+      </div>
+    </>
+  );
+  if (fehler || !zeilen) return rahmen(<p className="text-meta text-danger">{fehler}</p>);
   if (zeilen.length === 0) {
-    return (
+    return rahmen(
       <p className="text-fliess text-ink-muted">
         Noch keine Bewegung protokolliert. Das Protokoll beginnt mit dem 30.09.2026; was davor
         geschah, steht nur im Bestand.
-      </p>
+      </p>,
     );
   }
-  return (
+  return rahmen(
     <>
       <LotVerlauf
         name={`Bewegungen: ${artikel.name}`}
@@ -551,7 +567,7 @@ export function Bewegungsverlauf({
       <div className="mt-2">
         <Button variant="ghost" loading={csvLaeuft} onClick={() => void alsCsv()}>Protokoll als CSV</Button>
       </div>
-    </>
+    </>,
   );
 }
 

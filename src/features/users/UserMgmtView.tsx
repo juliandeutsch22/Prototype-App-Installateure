@@ -724,7 +724,7 @@ export default function UserMgmtView() {
               </div>
 
               <fieldset>
-                <legend className="mb-1 text-meta font-normal text-ink">Arbeitstage</legend>
+                <legend className="feld-legende mb-1">Arbeitstage</legend>
                 <div className="flex flex-wrap gap-x-4">
                   {WEEKDAYS.map((d) => (
                     <CheckboxField
@@ -777,7 +777,7 @@ export default function UserMgmtView() {
       )}
 
       {/* Die Zahl erst mit der Liste — vorher stand „Benutzer (0)“ (Analyse 10.10.2026). */}
-      <Card title="Benutzer" anzahl={loading ? undefined : gefiltert.length} buendig gliedert>
+      <Card title="Benutzer" anzahl={loading ? undefined : gefiltert.length} buendig>
         {/*
           SUCHE UND FILTER ÜBER DER LISTE (Linie „Lot“): jede Liste hat eine
           Suche, der Filter steht als Segmente statt als Auswahlliste — drei

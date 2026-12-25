@@ -51,7 +51,7 @@ export default function BaustelleNachrichten({ projektId }: { projektId: string 
               : stand.anzahl === 0 ? 'Noch keine Nachricht zu dieser Baustelle.'
               : <>
                   {stand.anzahl === 1 ? '1 Nachricht' : `${stand.anzahl} Nachrichten`}
-                  {stand.zuletzt && <>, zuletzt <span className="font-mono">{zeitText(stand.zuletzt)}</span></>}
+                  {stand.zuletzt && <>, zuletzt <span className="tabular-nums">{zeitText(stand.zuletzt)}</span></>}
                   {stand.ungelesen > 0 && <> · <span className="text-ink">{stand.ungelesen} neu</span></>}
                 </>}
           </p>

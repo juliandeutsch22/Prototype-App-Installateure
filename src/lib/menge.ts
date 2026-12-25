@@ -7,7 +7,7 @@ const BIS_DREI = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 });
  * bleibt die Zahl allein: „Stk“ zu raten wäre bei Rohr und Kabel falsch.
  *
  * Bis zu drei Nachkommastellen, wie die Datenbank sie führt. Das geschützte
- * Leerzeichen hält beides in einer Zeile. Gesetzt wird die Menge in Plex Mono;
+ * Leerzeichen hält beides in einer Zeile. Gesetzt wird die Menge mit gleich breiten Ziffern;
  * Belege schreiben ihre eigene Form (`belegLayout.ts`, `fmtMenge`).
  */
 export function menge(n: number, einheit?: string | null): string {

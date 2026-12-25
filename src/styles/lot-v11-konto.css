@@ -10,8 +10,8 @@
   }
 
   /* ── Nachrichten ──────────────────────────────────────────────────────── */
-  /* Ungelesenes fällt zuerst auf: kräftiger Kreis, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
-  .postfach-zahl .achskreis { border-width: 1.5px; font-weight: var(--gewicht-zahl); color: var(--accent-deep); }
+  /* Ungelesenes fällt zuerst auf: die gefüllte Marke wie an der Fußinsel, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
+  .postfach-zahl > .postfach-neu { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem; border-radius: var(--radius-pill); background: var(--petrol-tief); color: var(--auf-petrol); font-size: var(--groesse-klein); line-height: 1; font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; }
   /* Der Tageswechsel auf einer Linie über die ganze Breite — im langen Verlauf beim Blättern sofort zu sehen. */
   .verlauf .verlauf-tag { align-self: stretch; align-items: center; gap: 0.75rem; }
   .verlauf .verlauf-tag::before, .verlauf .verlauf-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }

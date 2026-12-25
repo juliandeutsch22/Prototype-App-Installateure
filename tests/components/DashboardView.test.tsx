@@ -1125,7 +1125,7 @@ describe('Startseite — Verweise nur, wohin man darf (P4-15)', () => {
   it('zeigt dem Monteur Einsatzplan und Schein', async () => {
     zeichne();
     const karte = await karteMit(/Einsatz heute/);
-    expect(within(karte).getByRole('link', { name: 'Mein Einsatzplan' })).toHaveAttribute('href', '/my-schedule');
+    expect(within(karte).getByRole('link', { name: 'Mein Plan' })).toHaveAttribute('href', '/my-schedule');
     expect(await scheinKnoepfe(karte)).toEqual({ alle: 2, gefuellt: 1 });
   });
 
@@ -1133,7 +1133,7 @@ describe('Startseite — Verweise nur, wohin man darf (P4-15)', () => {
     rolle.wert = r;
     zeichne();
     const karte = await karteMit('Dein Einsatz heute');
-    expect(within(karte).queryByRole('link', { name: 'Mein Einsatzplan' })).not.toBeInTheDocument();
+    expect(within(karte).queryByRole('link', { name: 'Mein Plan' })).not.toBeInTheDocument();
     expect(within(karte).queryByRole('link', { name: 'Schein schreiben' })).not.toBeInTheDocument();
     await weitereOeffnen(karte);
     expect(within(karte).queryByRole('link', { name: 'Schein schreiben' })).not.toBeInTheDocument();
@@ -1146,7 +1146,7 @@ describe('Startseite — Verweise nur, wohin man darf (P4-15)', () => {
     rolle.wert = 'Projektleiter';
     zeichne();
     const karte = await karteMit('Dein Einsatz heute');
-    expect(within(karte).queryByRole('link', { name: 'Mein Einsatzplan' })).not.toBeInTheDocument();
+    expect(within(karte).queryByRole('link', { name: 'Mein Plan' })).not.toBeInTheDocument();
     // Seine eigenen Einsätze stehen nur als Zeilen neben der Arbeit.
     expect(await scheinKnoepfe(karte)).toEqual({ alle: 2, gefuellt: 0 });
   });

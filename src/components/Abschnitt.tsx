@@ -2,31 +2,29 @@ import type { ReactNode } from 'react';
 import Icon from './Icon';
 
 /*
-  DIE ZAHL IM ACHSKREIS (Planlinie B5, 30.10.2026): statt „Dringend · 2“ steht
-  die Zahl in einem Kreis vor dem Titel, wie die Achsbezeichnung eines
-  Grundrisses, und eine Achslinie läuft bis zum Rand. Nur eine kurze Zahl oder
-  ein Buchstabe passt in den Kreis; ein längerer Zusatz bleibt Text hinter
-  dem Titel.
+  DIE ZAHL STEHT LEISE HINTER DEM NAMEN (E103, 25.12.2026): „Dringend 5“. Im
+  Dokument steht sie davor, damit vorgelesen „5 Dringend“ kommt; nur das Bild
+  dreht die Reihenfolge (`.gruppe-zahl`). Ein längerer Zusatz („3 von 8“)
+  bleibt Text hinter dem Titel.
 */
 function Kopf({ titel, anzahl }: { titel: ReactNode; anzahl?: ReactNode }) {
-  const imKreis = typeof anzahl === 'number' || (typeof anzahl === 'string' && anzahl.length <= 3);
+  const kurz = typeof anzahl === 'number' || (typeof anzahl === 'string' && anzahl.length <= 3);
   return (
     <>
-      {imKreis && <><span className="achskreis">{anzahl}</span>{' '}</>}
+      {kurz && <><span className="gruppe-zahl">{anzahl}</span>{' '}</>}
       <span>{titel}</span>
-      {anzahl != null && !imKreis && <span className="anzahl-text">· {anzahl}</span>}
+      {anzahl != null && !kurz && <span className="anzahl-text">· {anzahl}</span>}
     </>
   );
 }
 
 /**
- * Eine getönte Abschnittszeile INNERHALB einer Karte — statt einer Karte in
+ * Eine Abschnittszeile INNERHALB einer Karte — statt einer Karte in
  * der Karte (Designlinie „Fassung 3", docs/design/linie.md § 7).
  *
  * Zwei weisse Kästen ineinander liessen jede Gruppe gleich laut stehen wie
- * die Karte selbst; eine Zeile mit leichter Tönung und Trennlinie gliedert,
- * ohne einen neuen Rahmen aufzumachen. Die Anzahl steht gedämpft hinter dem
- * Titel („Meine Anträge · 2"), ein Link („Alle ›") rechts.
+ * die Karte selbst; eine leise Zeile gliedert, ohne einen neuen Rahmen
+ * aufzumachen. Ein Link („Alle ›") steht rechts.
  *
  * `h3`, weil der Abschnitt unter dem Kartentitel (`h2`) steht — so bleibt
  * die Gliederung für einen Vorleser dieselbe wie fürs Auge.
@@ -82,7 +80,6 @@ export default function Abschnitt({
               <span className="abschnitt-kopf min-w-0">
                 <Kopf titel={titel} anzahl={anzahl} />
               </span>
-              <span className="abschnitt-linie" aria-hidden="true" />
               {link}
               <Icon
                 name="chevron"
@@ -102,7 +99,6 @@ export default function Abschnitt({
         <h3>
           <Kopf titel={titel} anzahl={anzahl} />
         </h3>
-        <span className="abschnitt-linie" aria-hidden="true" />
         {link}
       </div>
       {children}

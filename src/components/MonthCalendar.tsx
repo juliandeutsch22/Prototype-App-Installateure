@@ -228,7 +228,7 @@ export default function MonthCalendar({
               */}
               {isToday && <span className="tag-lot" aria-hidden="true" />}
               <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs ${
+                className={`flex h-6 w-6 items-center justify-center rounded-full tabular-nums text-xs ${
                   isSelected
                     ? // Auf der Auswahlfläche die Zahl im Akzent, ohne
                       // gefüllten Kreis — die Fläche sagt schon „gewählt“.

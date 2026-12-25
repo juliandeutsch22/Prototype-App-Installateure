@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { kontrast } from '@/lib/kontrast';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,6 +30,22 @@ describe('V10 Grundwerte', () => {
     expect(wert(hell, '--surface')).toBe('#ffffff');
     expect(wert(hell, '--navi')).toBe('#0f3c47');
     expect(wert(hell, '--auswahl')).toBe('#e4eef0');
+  });
+
+  /*
+    Das Raster liest sich als Petrol, nicht als Grau (E103, 25.12.2026):
+    gemessen am Abstand zwischen Rot und Blau. Gegenprobe: die Töne davor.
+  */
+  it('das Raster ist erkennbar Petrol und bleibt leise', () => {
+    const farbigkeit = (h: string) => parseInt(h.slice(5, 7), 16) - parseInt(h.slice(1, 3), 16);
+    const hell = satz('hell');
+    expect(farbigkeit(wert(hell, '--raster-neben')!)).toBeGreaterThanOrEqual(10);
+    expect(farbigkeit(wert(hell, '--raster-haupt')!)).toBeGreaterThanOrEqual(20);
+    expect(farbigkeit('#e6edee')).toBeLessThan(10);
+    // Leise: gedämpfter Text (Ortszeile, Reiter) steht auf Weiß; auch wo ihn eine 1 px breite Linie kreuzt, bleibt er lesbar.
+    const muted = wert(hell, '--text-muted')!;
+    expect(kontrast(wert(hell, '--raster-neben')!, muted)!).toBeGreaterThanOrEqual(4.5);
+    expect(kontrast(wert(hell, '--raster-haupt')!, muted)!).toBeGreaterThanOrEqual(4);
   });
 
   it('der dunkle Satz ist eine eigene Petrol-Welt, keine Inversion — die Primäraktion bleibt Petrol', () => {
@@ -84,11 +101,10 @@ describe('V10 App-Hülle', () => {
     }
   });
 
-  // V11: das Neue steht am Handy als Plus im Seitenkopf und schwebt erst nach dem Wegrollen (Browser: `links/bewegungen.spec.ts`, B9).
-  it('die Hauptaktion am Handy ist ein 44-px-Plus im Kopf, schwebend ein Kreis von 48 px — nie ein Balken', () => {
-    expect(LOT).toMatch(/\.daumen\[data-symbol\] \{[^}]*width: 2\.75rem; height: 2\.75rem;/);
-    const kreis = /\.daumen\[data-eingezogen\] > \* \{([^}]*)\}/.exec(readFileSync('src/styles/lot-bewegung.css', 'utf8'))![1];
-    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;/);
+  // Seit 25.12.2026 schwebt am Handy von Anfang an EIN Kreis (Browser: `links/bewegungen.spec.ts`, B9).
+  it('die Hauptaktion am Handy ist ein schwebender Kreis von 48 px — nie ein Balken, nie ein zweites Plus im Kopf', () => {
+    const kreis = /\.daumen\[data-symbol\] \{([^}]*)\}/.exec(LOT)![1];
+    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;\s*border-radius: 999px;/);
     expect(LOT).not.toMatch(/\.daumen \{[^}]*position: fixed/);
   });
 
@@ -156,9 +172,9 @@ describe('V10 Nachrichten', () => {
     expect(wert(satz('hell'), '--chat-eigen-text')).toBe('#13262c');
   });
 
-  it('der Kopf der Gruppe: Absenderzeichen, Name und Uhrzeit in Plex Mono', () => {
+  it('der Kopf der Gruppe: Absenderzeichen, Name und Uhrzeit mit gleich breiten Ziffern', () => {
     expect(regel('.nachricht-zeichen')).toContain('width: 1.5rem; height: 1.5rem;');
-    expect(regel('.nachricht-uhr')).toContain('font-family: var(--schrift-mono);');
+    expect(regel('.nachricht-uhr')).toContain('font-variant-numeric: tabular-nums');
     const g = quelle('src/features/nachrichten/Gespraech.tsx');
     expect(g).toContain('<div className="nachricht-kopf" aria-hidden="true">');
     expect(g).toContain('<span className="nachricht-zeichen">{kuerzel(name)}</span>');
@@ -331,13 +347,19 @@ describe('V10 Start und Zeit', () => {
     expect(/\bshadow-(sm|md|lg|xl)\b/.test('rounded border shadow-sm transition')).toBe(true);
   });
 
-  /* Bis zur zweiten Runde von V11 in normaler Schreibung — damit sahen sie neben den Karten aus wie Zeilen. */
-  it('Abschnittsköpfe der Startseite tragen die Schreibweise jedes Abschnittskopfs (V11)', () => {
-    const werte = ['font-size: var(--groesse-klein);', 'letter-spacing: 0.1em;', 'text-transform: uppercase;', 'font-weight: 400;'];
-    const muster = regeln(ohneKommentare(quelle('src/styles/lot-planlinie.css'))).find(([s]) => s === '.abschnitt h2, .abschnitt h3')![1];
-    for (const w of werte) {
-      expect(muster, w).toContain(w);
-      expect(koerper(S, '.start-seite .start-abschnitt'), w).toContain(w);
+  /*
+    DIE STUFE „GRUPPE“ STEHT EINMAL (Rangfolge, 25.12.2026): Listen, Startseite
+    und die Achsen der Pläne nehmen dieselbe Regel; keine Datei schreibt sie ab.
+    Gegenprobe: mit dem Stand davor (sechs Abschriften in Versalien) rot.
+  */
+  it('jeder Gruppenkopf nimmt die eine Regel der Stufe „Gruppe“ — keine Abschrift, keine Versalien', () => {
+    const planlinie = ohneKommentare(quelle('src/styles/lot-planlinie.css'));
+    const regel = /:is\(([^)]*\.abschnitt h3[^)]*)\) \{([^}]*)\}/.exec(planlinie)!;
+    expect(regel[1].split(', ').sort()).toEqual(['.abschnitt h2', '.abschnitt h3', '.abschnitt-kopf', '.mo-gruppe', '.planung-gruppe', '.start-seite .start-abschnitt', '.tl-achse']);
+    expect(regel[2]).toContain('font-size: var(--titel-gruppe);');
+    expect(regel[2]).toContain('font-weight: var(--gewicht-titel);');
+    for (const [css, sel] of [[S, '.start-seite .start-abschnitt'], [stil('lot-planung.css'), '.planung-gruppe'], [stil('lot-planung.css'), '.tl-achse'], [stil('lot-monat.css'), '.mo-gruppe']] as const) {
+      expect(koerper(ohneKommentare(css), sel), sel).not.toMatch(/font-size|text-transform|letter-spacing|font-weight/);
     }
   });
 
@@ -373,9 +395,10 @@ describe('V10 Aufträge', () => {
     expect(aRegel(stil('lot-plattform.css'), '.plattform-kontext')).toContain('border-left: 1px solid var(--border);');
     expect(AKTEN).toMatch(/@media \(min-width: 760px\) \{[^}]*\}\s*\.akten-kontext \{ padding-left: 1\.375rem; border-left: 1px solid var\(--border\); \}/);
     expect(aRegel(AUFTRAEGE, '.beleg-kontext')).toContain('padding: 0.75rem 0 1rem 1.375rem; border-left: 1px solid var(--border);');
-    // Gleiche Überschriften: Versalien und Sperrung, aber nicht fett.
-    expect(aRegel(AKTEN, '.akten-kontext .karte-kopf h2')).toContain('font-weight: 400;');
-    expect(aRegel(AUFTRAEGE, '.beleg-kontext .karte-kopf h2')).toContain('font-weight: 400;');
+    // Gleiche Überschriften, eine Stufe unter dem Blatt: die Randspalte ist nie lauter als der Inhalt.
+    for (const [css, sel] of [[AKTEN, '.akten-kontext'], [AUFTRAEGE, '.beleg-kontext']] as const) {
+      expect(aRegel(css, `${sel} .karte-kopf .titel-karte`)).toContain('font-size: var(--titel-neben);');
+    }
     // Gegenprobe: der Stand mit Passermarken fiele auf.
     expect(eckmarken(' min-width: 0; background-color: transparent; background-image: linear-gradient(var(--border-strong), var(--border-strong)); ')).toBe(true);
   });
@@ -390,16 +413,16 @@ describe('V10 Aufträge', () => {
     expect('border-bottom-color: var(--brand); background: var(--auswahl);').toMatch(/background|border-radius|box-shadow/);
   });
 
-  it('Beträge, Stunden, Zeiten und Nummern der Akten stehen in Plex Mono', () => {
+  it('Beträge, Stunden, Zeiten und Nummern der Akten stehen in der Zahlenschrift', () => {
     for (const [css, sel] of [[AKTEN, '.akten-belegbetrag'], [AKTEN, '.akten-stunden-zahl'], [AKTEN, '.akten-termin-zeit'], [AKTEN, '.akten-termin-tag'], [AKTEN, '.akten-zeile-nummer'], [AUFTRAEGE, '.budget-prozent']] as const) {
-      expect(aRegel(css, sel), sel).toContain('font-family: var(--schrift-mono);');
+      expect(aRegel(css, sel), sel).toContain('font-family: var(--schrift-zahl);');
     }
     // Die Einheit unter dem Betrag („netto“) ist Text, nicht Gemessenes.
     expect(aRegel(AKTEN, '.akten-belegbetrag small')).toContain('font-family: var(--schrift-text);');
     // Das Datum des nächsten Termins ohne Farbkante.
     expect(aRegel(AKTEN, '.akten-termin-datum')).toContain('border-left: 1px solid var(--border-strong);');
-    // Gegenprobe: die alte Zeile ohne Mono fiele auf.
-    expect(' font-size: 0.875rem; font-weight: var(--gewicht-zahl); ').not.toContain('font-family: var(--schrift-mono);');
+    // Gegenprobe: die alte Zeile ohne eigene Schrift fiele auf.
+    expect(' font-size: 0.875rem; font-weight: var(--gewicht-zahl); ').not.toContain('font-family: var(--schrift-zahl);');
   });
 
   it('Schein: die gewählte Baustelle ist Auswahl (Fläche, feine Kontur, Häkchen), kein Akzentrahmen', () => {
@@ -559,9 +582,9 @@ describe('V10 Finanzen und Team', () => {
     return i < 0 ? '' : text.slice(i, text.indexOf('}', i) + 1);
   };
 
-  it('am Beleg stehen Beträge in Plex Mono, tabellarisch — der Stand ohne Fläche', () => {
+  it('am Beleg stehen Beträge in der Zahlenschrift, tabellarisch — der Stand ohne Fläche', () => {
     for (const s of ['.rechnung-stand-betrag', '.rechnung-detail-betrag', '.rechnung-detail-wert']) {
-      expect(block(RE, s), s).toContain('font-family: var(--schrift-mono)');
+      expect(block(RE, s), s).toContain('font-family: var(--schrift-zahl)');
       expect(block(RE, s), s).toContain('font-variant-numeric: tabular-nums');
     }
     expect(block(RE, '.rechnung-stand')).not.toMatch(/background/);
@@ -598,10 +621,11 @@ describe('V10 Finanzen und Team', () => {
     expect(/-\d+px 0 var\(--danger\)/.test(alt)).toBe(true);
   });
 
-  it('Spaltenköpfe in Versalien und Sperrung, aber nicht fett dazu (Regel 8)', () => {
+  it('Spaltenköpfe klein und nicht fett, ohne Versalien (Regel 8, E103)', () => {
     const kopf = UE.split('\n').find((z) => z.includes('.ue-kopf-person, .ue-kopf-zahl, .ue-vergleich-kopf {'))!;
-    expect(kopf).toContain('text-transform: uppercase');
+    expect(kopf).toContain('font-size: var(--groesse-klein)');
     expect(kopf).toContain('font-weight: 400');
+    expect(kopf).not.toMatch(/uppercase|letter-spacing/);
   });
 
   it('keine festen Farbwerte in Finanzen und Team — nur Tokens, damit hell und dunkel stimmen', () => {
@@ -684,10 +708,8 @@ describe('V10 Planung', () => {
     }
   });
 
-  it('die Einstufungen sind Abschnittsköpfe wie überall (V11): Versalien mit Sperrung, ohne Gewicht — die Ablage bleibt ein Titel', () => {
-    for (const [css, sel] of [[PLANUNG, '.planung-gruppe'], [PLANUNG, '.tl-achse'], [MONAT, '.mo-gruppe']] as const) {
-      expect(rumpf(css, sel), sel).toMatch(/letter-spacing: 0\.1em; text-transform: uppercase; font-weight: 400;/);
-    }
+  it('die Ablage trägt den Titel eines Blatts, keine Versalien', () => {
+    expect(rumpf(PLANUNG, '.planung-ablage-titel')).toContain('font-size: var(--titel-blatt);');
     expect(rumpf(PLANUNG, '.planung-ablage-titel')).not.toMatch(/text-transform: uppercase|letter-spacing/);
   });
 
@@ -747,9 +769,9 @@ describe('V10 Einstellungen und Hülle', () => {
     expect(/grid|box-shadow|background/.test('\n  .mehr-liste { display: grid; grid-template-columns: repeat(3, 1fr); }')).toBe(true);
   });
 
-  it('Suchtreffer: Auswahl wie überall (Fläche und feine Kontur), Nummern in Mono', () => {
+  it('Suchtreffer: Auswahl wie überall (Fläche und feine Kontur), Nummern in der Zahlenschrift', () => {
     expect(regel(PLATTFORM, '.such-treffer-an')).toContain('background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur)');
-    expect(regel(PLATTFORM, '.such-nummer')).toContain('font-family: var(--schrift-mono)');
+    expect(regel(PLATTFORM, '.such-nummer')).toContain('font-family: var(--schrift-zahl)');
     expect(quelle('src/app/Suchfenster.tsx')).toContain("t.nummer ? 'such-nebeninfo such-nummer' : 'such-nebeninfo'");
   });
 
@@ -875,13 +897,13 @@ describe('Anzeigefehler (14.11.2026)', () => {
     Linie durch „Speichern“. Die Kontur ist jetzt eine innere Linie; sie
     gehört zum Hintergrund und wandert mit.
   */
-  it('die Beschriftung unter einem Listenwert steht in der Textschrift, der Wert selbst in Mono', () => {
+  it('die Beschriftung unter einem Listenwert steht in der Textschrift, der Wert selbst in der Zahlenschrift', () => {
     const INDEX = readFileSync('src/index.css', 'utf8');
     const wert = /\.zeile-wert \{([^}]*)\}/.exec(ohneKommentare(INDEX))?.[1] ?? '';
     const klein = /\.zeile-wert small \{([^}]*)\}/.exec(ohneKommentare(INDEX))?.[1] ?? '';
-    expect(wert).toContain('font-family: var(--schrift-mono);');
+    expect(wert).toContain('font-family: var(--schrift-zahl);');
     expect(klein).toContain('font-family: var(--schrift-text);');
-    // Gegenprobe: ohne eigene Schrift erbte „Budget, nichts gebucht“ die Mono des Werts.
+    // Gegenprobe: ohne eigene Schrift erbte „Budget, nichts gebucht“ die des Werts.
     expect(' display: block; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); ').not.toContain('font-family');
   });
 

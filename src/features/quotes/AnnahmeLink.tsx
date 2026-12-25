@@ -445,7 +445,7 @@ export function AnnahmeLinkAbschnitt({
 
         {frueher.length > 0 && (
           <div>
-            <p className="section-label">Frühere Links</p>
+            <p className="teil-titel">Frühere Links</p>
             <ul className="mt-1 space-y-1 text-meta text-ink-muted">
               {frueher.map((l) => (
                 <li key={l.id}>

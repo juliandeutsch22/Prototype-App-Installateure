@@ -69,7 +69,7 @@ async function zuNah(page: Page): Promise<string[]> {
       bereich.selectNodeContents(n);
       for (const r of bereich.getClientRects()) pruefe(r, el, `„${text.slice(0, 30)}“`);
     }
-    for (const el of inhalt.querySelectorAll('svg, img, .achskreis, .stand, input:not([type=hidden]), select, textarea')) {
+    for (const el of inhalt.querySelectorAll('svg, img, .gruppe-zahl, .stand, input:not([type=hidden]), select, textarea')) {
       if (el.parentElement?.closest('svg') || !sichtbar(el)) continue;
       pruefe(el.getBoundingClientRect(), el, `<${el.tagName.toLowerCase()} ${el.getAttribute('class') ?? ''}>`.slice(0, 50));
     }

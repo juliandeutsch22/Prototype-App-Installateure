@@ -206,8 +206,7 @@ describe('Die Kontur der Blätter liegt zwischen Blatt und Seite (S1)', () => {
   });
 
   it('was frei auf der Seite klebt, liegt über der Kontur: Sprungleiste, Speicherleiste, Warenkorb', () => {
-    // Seit V11 schwebt die Hauptaktion erst nach dem Wegrollen des Kopfs.
-    const KREIS = '.huelle:not(:has(.timer-leiste-telefon .timer-leiste, .korb)) .daumen[data-eingezogen] > *';
+    const KREIS = '.daumen[data-symbol]';
     const z = (selektor: string) => schwebende().find((s) => s.selektor === selektor)?.z ?? NaN;
     // Gegenprobe: mit der Kontur auf 11 sind Sprungleiste (5) und Leiste (10) rot.
     for (const s of ['.sprungleiste', '.aktionsleiste', '.korb', '.rt-aktionen', '.timer-leiste-breit', KREIS]) {
@@ -223,7 +222,7 @@ describe('Die Kontur der Blätter liegt zwischen Blatt und Seite (S1)', () => {
     */
     const IM_BLATT = [
       '.mo-kopfzeile-28, .mo-kopfzeile-29, .mo-kopfzeile-30, .mo-kopfzeile-31', // Kopf im Monatskalender (Blatt)
-      '.mo-ecke, .mo-name', '.mo-gruppe > :is(.gruppe-winkel, .achskreis, .gruppe-name)', // Namensspalte des Monats am Tablet (Blatt, V11)
+      '.mo-ecke, .mo-name', '.mo-gruppe > :is(.gruppe-winkel, .gruppe-name)', // Namensspalte des Monats am Tablet (Blatt, V11)
       '.planung-gruppe', // Gruppenkopf in der Planungstabelle (Blatt)
       '.fenster-inhalt .fensterfuss', // Fuß eines Fensters (Fensteraktionen fest, Paket 9)
       '.planung-fuss', // Fuß der Formulare in Fenster und Blatt von unten

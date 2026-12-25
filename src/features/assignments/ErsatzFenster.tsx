@@ -131,7 +131,7 @@ export default function ErsatzFenster({
           </EmptyState>
         ) : (
           <>
-            <h3 className="text-meta text-ink-muted">Frei an diesem Tag</h3>
+            <h3 className="teil-titel">Frei an diesem Tag</h3>
             <List>
               {sortiert.map(({ person, zusatz }) => (
                 <ListRow

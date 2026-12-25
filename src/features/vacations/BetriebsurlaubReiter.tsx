@@ -245,7 +245,7 @@ export default function BetriebsurlaubReiter({ companyId, meinName, neuOffen = f
             }
           >
             <fieldset id="bu-ausnahmen">
-              <legend className="text-meta text-ink-muted">
+              <legend className="feld-legende">
                 Wer hier angehakt ist, arbeitet in dieser Zeit: kein Urlaub gebucht, in der
                 Planung verfügbar.
               </legend>

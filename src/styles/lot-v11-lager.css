@@ -5,6 +5,22 @@
     „4 Stk frei“ links, „mindestens 10“ rechts, die Strecke darunter: die zwei
     Zahlen stehen an den Enden, an denen sie auf der Strecke liegen.
   */
+  /*
+    AM HANDY ZWEI GRÖSSEN JE ZEILE, IN EINER ORDNUNG (Wunsch des
+    Auftraggebers, 25.12.2026: „uneinheitlich und willkürlich“): Name und
+    Menge in 15 px, alles Begleitende in 13. Die Menge steht vorn, ihr Zustand
+    gleich daneben, die Mindestmenge am Rand — vorher stand „knapp“ als eigene
+    Zeile darüber, und jede Zeile hatte eine andere Zahl von Stufen. Die
+    Hüllen geben ihre Kinder dafür an die Zeile ab, wie bei den Rechnungen.
+  */
+  @media (max-width: 759px) {
+    .zeile-gestapelt > .zeile-stand:has(.lager-masslinie) { align-items: baseline; gap: 0.375rem 0.75rem; margin-top: 0.375rem; }
+    .zeile-stand > .zeile-wert:has(> .lager-masslinie), .zeile-stand .lager-masslinie, .zeile-stand .lager-stand { display: contents; }
+    .zeile-stand:has(.lager-masslinie) > .zeile-zustand { order: 1; }
+    .zeile-stand .lager-stand-soll { order: 2; margin-left: auto; }
+    .zeile-stand .lager-masslinie > .messlatte { order: 3; flex: 1 0 100%; }
+    .zeile-stand .lager-stand-regal { order: 4; flex: 1 0 100%; margin-top: 0; line-height: 1.125rem; }
+  }
   .lager-stand { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
   .lager-stand-soll { font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); white-space: nowrap; }
   .lager-stand-regal { display: block; margin-top: 0.25rem; font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); }

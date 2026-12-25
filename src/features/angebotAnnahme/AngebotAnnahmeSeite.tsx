@@ -317,7 +317,7 @@ function AngebotMitAntwort({
           {q.address?.trim() && q.address.trim() !== anschrift?.trim() && (
             <Angabe wort="Ort der Leistung">{q.address}</Angabe>
           )}
-          {/* Datumswerte als Gemessenes in Plex Mono (V10), wie Beträge und Nummer im Kopf. */}
+          {/* Datumswerte mit gleich breiten Ziffern, wie Beträge und Nummer im Kopf. */}
           <Angabe wort="Angebotsdatum"><span className="mono">{datumAT(q.quoteDate)}</span></Angabe>
           <Angabe wort="Gültig bis"><span className="mono">{datumAT(q.validUntil)}</span></Angabe>
         </dl>
@@ -505,7 +505,7 @@ function Antwort({
         {art === 'annehmen' && (
           /* Unmittelbar vor der Erklärung, hervorgehoben (§ 8 Abs 1 FAGG, K-8 Nr. 5). */
           <div role="group" aria-label="Zusammenfassung">
-            <p className="section-label">Sie nehmen an</p>
+            <p className="teil-titel">Sie nehmen an</p>
             <p className="mt-1 text-lg text-ink-deep">{zusammenfassung(q)}</p>
           </div>
         )}
@@ -735,7 +735,7 @@ function Widerruf({ seite, schluessel, onSeite }: { seite: MitStand; schluessel:
         void bestaetigen();
       }}
     >
-      <p className="section-label">Vertrag widerrufen</p>
+      <p className="teil-titel">Vertrag widerrufen</p>
       <InputField id="widerruf-angebot" label="Angebot" value={seite.stand.angebot.quoteNumber} readOnly />
       <InputField
         id="widerruf-name"

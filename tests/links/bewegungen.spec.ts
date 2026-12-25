@@ -59,7 +59,14 @@ async function aufzeichnen(page: Page, sel: string, eigenschaft: 'transform' | '
         (B1 „reduzierte Bewegung“: 0 Bilder). Gemessen wird weiter ab dem
         ersten Bild mit Element; das Fenster schützt nur vor dem Hängen.
       */
-      if (t0 < 0 ? performance.now() - start < 15_000 : performance.now() - t0 < (ms as number) && el) requestAnimationFrame(bild);
+      /*
+        BIS DIE BEWEGUNG STEHT, mindestens `ms` (25.12.2026): ein Blatt fährt
+        jetzt 340 ms, und das ab dem ersten gezeichneten Bild. Unter Last ist
+        das nach 420 ms noch nicht zu Ende, und das letzte Bild der Spur wäre
+        nicht das Endbild. Bliebe sie hängen, steht sie nach 5 s noch daneben.
+      */
+      const laeuft = !!el && el.getAnimations().some((a) => a.playState !== 'finished') && performance.now() - t0 < 5000;
+      if (t0 < 0 ? performance.now() - start < 15_000 : (laeuft || performance.now() - t0 < (ms as number)) && el) requestAnimationFrame(bild);
       else w.spurFertig = true;
     };
     const start = performance.now();
@@ -139,7 +146,8 @@ test.describe('B1 Blatt von unten', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
     await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
-    await page.waitForTimeout(400);
+    // Gegriffen wird, wo das Blatt dann steht: nach festen 400 ms fuhr es unter Last noch, und die Maus zog ins Leere (CI, WebKit).
+    await expect.poll(() => page.locator('.blatt').evaluate((b) => b.getAnimations().length)).toBe(0);
     const griff = (await page.locator('.blatt-griff').boundingBox())!;
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 8);
     await page.mouse.down();
@@ -675,67 +683,77 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   });
 });
 
-test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbereich (V11)', () => {
+test.describe('B9 Hauptaktion: am Handy ein runder Knopf im Daumenbereich (25.12.2026)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   const rollen = (page: Page, y: number) => page.evaluate((y) => new Promise<void>((fertig) => {
     window.scrollTo(0, y);
     requestAnimationFrame(() => requestAnimationFrame(() => fertig()));
   }), y);
-  /** Wo steht der Knopf, und trifft ein Tipp auf seine Mitte und seine Ränder ihn wirklich? */
+  /** Wo steht der Knopf, wie rund ist er, und trifft ein Tipp auf Mitte und Ränder ihn wirklich? */
   const knopf = (page: Page) => page.evaluate(() => {
     const k = document.querySelector<HTMLElement>('.daumen > :not(.daumen-symbol)')!;
     const r = k.getBoundingClientRect();
     const unten = document.querySelector('.unten')!.getBoundingClientRect();
     const an = (x: number) => k.contains(document.elementFromPoint(x, r.top + r.height / 2));
     return {
-      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right),
-      lage: r.bottom <= unten.top && r.top > innerHeight / 2 ? 'daumen' : r.bottom < innerHeight / 4 && r.top > 0 ? 'kopf' : `${Math.round(r.top)}`,
-      trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
+      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right), ueberNavi: Math.round(unten.top - r.bottom),
+      rund: parseFloat(getComputedStyle(k).borderTopLeftRadius) >= r.width / 2, trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
     };
   });
-  const IM_KOPF = { breite: 44, hoehe: 44, rechts: 16, lage: 'kopf', trifft: true };
-  const ALS_KREIS = { breite: 48, hoehe: 48, rechts: 16, lage: 'daumen', trifft: true };
+  const KREIS = { breite: 48, hoehe: 48, rechts: 16, ueberNavi: 8, rund: true, trifft: true };
 
   /*
-    Vorher lag „Neue Rechnung“ mit 146 × 48 px über den Zeilen, kaum dass die
-    Seite offen war. Gegenprobe: ohne die Regeln in `lot-bewegung.css` rollt
-    der Knopf mit dem Kopf aus dem Bild (rot), mit dem Stand davor steht er
-    schon in Ruhe im Daumenbereich (rot).
+    Vorher stand das Plus eckig im Kopf und kam nach dem Wegrollen als Kreis
+    unten wieder: zwei Formen an zwei Orten. Gegenprobe: mit dem Stand davor
+    ist die erste Messung 44 × 44 px im Kopf (rot).
   */
-  test('in Ruhe über nichts, nach dem Wegrollen des Kopfs unten rechts — und zurück', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const seite of ['/invoices', '/time', '/customers', '/assignments/woche', '/worksheets', '/user-mgmt', '/nachrichten']) {
+    test(`${seite}: derselbe Kreis an derselben Stelle, oben wie gerollt, und kein Plus im Seitenkopf`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(pfad(seite));
+      await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+      // Gemessen, sobald er hereingefedert ist — nicht nach einer festen Zeit, in der er unter Last noch wächst.
+      await expect.poll(() => knopf(page)).toEqual(KREIS);
+      await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+      await rollen(page, 600);
+      expect(await knopf(page)).toEqual(KREIS);
+      await rollen(page, 0);
+      // Im Kopf bleiben Hilfe und ⋯: nichts darin ist gefüllt.
+      const kopf = await page.evaluate(() => {
+        const o = document.querySelector('.seitenkopf')!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>('.seitenkopf :is(button, a).bg-brand')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= o.bottom && r.top >= o.top; }).length;
+      });
+      expect(kopf).toBe(0);
+    });
+  }
+
+  test('das letzte am Seitenende rollt über den Kreis hinaus', async ({ page }) => {
     await page.goto(pfad('/invoices'));
-    const daumen = page.locator('.daumen');
-    await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    await beobachterBereit(page);
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(await knopf(page)).toEqual(IM_KOPF);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    const hoehe = await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height);
-    await rollen(page, 600);
-    await expect(daumen).toHaveAttribute('data-eingezogen', '');
     await page.waitForTimeout(400);
-    expect(await knopf(page)).toEqual(ALS_KREIS);
-    // Sein Platz im Kopf bleibt stehen: die Seite springt nicht unter dem Finger.
-    expect(await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height)).toBe(hoehe);
-    // Derselbe Knopf mit demselben Namen — im Kreis bedienbar.
-    await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toHaveCount(1);
-    await rollen(page, 0);
-    await expect(daumen).not.toHaveAttribute('data-eingezogen');
-    await page.waitForTimeout(100);
-    expect(await knopf(page)).toEqual(IM_KOPF);
+    await rollen(page, 100_000);
+    const m = await page.evaluate(() => {
+      const inhalt = document.querySelector('.inhalt')!;
+      const letzte = Math.max(...[...inhalt.querySelectorAll<HTMLElement>('.karte')].map((k) => k.getBoundingClientRect().bottom));
+      return { letzte, knopf: document.querySelector('.daumen')!.getBoundingClientRect().top };
+    });
+    expect(m.letzte).toBeLessThanOrEqual(m.knopf);
   });
 
-  test('mit reduzierter Bewegung steht der Kreis sofort da', async ({ page }) => {
+  test('er federt einmal mit der Seite herein; mit reduzierter Bewegung steht er sofort da', async ({ page }) => {
+    const laeuft = () => page.locator('.daumen').evaluate((d) => ({ name: getComputedStyle(d).animationName, dauer: parseFloat(getComputedStyle(d).animationDuration) }));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/invoices'));
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+    const mit = await laeuft();
+    expect(mit.name).toBe('daumen-herein');
+    expect(mit.dauer).toBeGreaterThan(0.1);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/invoices'));
-    await expect(page.locator('.daumen').getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    await beobachterBereit(page);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    await rollen(page, 600);
-    await expect(page.locator('.daumen')).toHaveAttribute('data-eingezogen', '');
-    expect(await knopf(page)).toEqual(ALS_KREIS);
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+    expect((await laeuft()).dauer).toBeLessThan(0.02);
   });
 
   test('eine Aktion mit Wort steht unter dem Titel und schwebt nie', async ({ page }) => {
@@ -750,15 +768,11 @@ test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbere
   });
 
   /*
-    E95 (17.11.2026): „auf der Einsatz-planen-Seite ist der Effekt nicht
-    vorhanden, und der mitfliegende Button erscheint zeitverzögert.“ Zwei
-    Ursachen: das Plus kannte nur „Neu …“, und die Weiterleitung von
-    `/assignments` auf `/assignments/woche` galt als Schritt „tiefer“ — die
-    Seite schob sich ein zweites Mal herein, der Knopf wartete darauf
-    (`data-seitenwechsel`). Gegenprobe: mit dem Stand davor steht der Knopf
-    nie eingezogen, und das Gleiten wird während der Weiterleitung gemeldet.
+    E95 (17.11.2026): die Weiterleitung von `/assignments` auf
+    `/assignments/woche` galt als Schritt „tiefer“ — die Seite schob sich ein
+    zweites Mal herein, und der Knopf wartete darauf (`data-seitenwechsel`).
   */
-  test('Einsatzplanung: kein zweites Hereingleiten nach dem Wechsel, und „Einsatz planen“ zieht sich zum Plus zusammen', async ({ page }) => {
+  test('Einsatzplanung: kein zweites Hereingleiten nach dem Wechsel, „Einsatz planen“ ist gleich da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
     await expect(page.locator('.unten')).toBeVisible();
@@ -773,27 +787,21 @@ test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbere
       requestAnimationFrame(schauen);
     });
     await page.locator('.unten').getByText('Planung', { exact: true }).click();
-    const daumen = page.locator('.daumen');
-    await expect(daumen.getByRole('button', { name: 'Einsatz planen' })).toBeVisible();
+    await expect(page.locator('.daumen').getByRole('button', { name: 'Einsatz planen' })).toBeVisible();
     await page.waitForTimeout(1600);
     expect(await page.evaluate(() => (window as unknown as { gleitet: boolean }).gleitet)).toBe(false);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    await rollen(page, 600);
-    await expect(daumen).toHaveAttribute('data-eingezogen', '');
-    await expect(daumen.locator('.daumen-symbol')).toHaveCSS('opacity', '1');
-    await page.waitForTimeout(300);
-    expect(await knopf(page)).toEqual(ALS_KREIS);
-    await rollen(page, 0);
-    await expect(daumen).not.toHaveAttribute('data-eingezogen');
+    expect(await knopf(page)).toEqual(KREIS);
   });
 
-  test('gleich geblieben: am Tablet steht die Aktion im Kopf und zieht sich nie zusammen', async ({ page }) => {
+  test('gleich geblieben: am Tablet steht die Aktion mit ihrem Wort im Kopf und schwebt nicht', async ({ page }) => {
     await page.setViewportSize({ width: 834, height: 1112 });
     await page.goto(pfad('/invoices'));
-    await expect(page.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
+    const aktion = page.getByRole('button', { name: 'Neue Rechnung' });
+    await expect(aktion).toBeVisible();
+    expect((await aktion.boundingBox())!.width).toBeGreaterThan(100);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
     await rollen(page, 600);
-    await expect(page.locator('.daumen')).not.toHaveAttribute('data-eingezogen');
+    await expect(aktion).not.toBeInViewport();
   });
 });
 
@@ -1407,5 +1415,539 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
     await zaehlen(page);
     await ziehen(page, 200);
     expect(await page.evaluate(() => (window as unknown as { aktualisiert: number }).aktualisiert)).toBe(0);
+  });
+});
+
+/*
+  „DIE SCHÖNEN KLEINEN SMOOTHEN MIKRO-ANIMATIONEN SIND WEG, ES WIRKT ALLES SEHR
+  ABGEHAKT“ (Rückmeldung am iPhone, 25.12.2026). Je Bewegung, die damals
+  fehlte, unsichtbar lief oder sprang, eine Prüfung — in beiden Maschinen,
+  mit echtem Tipp. Gemessen wird an der angelegten Bewegung selbst (wohin,
+  wie lange, steht sie am Anfang still), nicht an gemalten Bildern: die hängen
+  am Rechner. Die Gegenprobe steht jeweils dabei.
+*/
+type Fahrt = { wer: string; art: string; dauer: number; anfang: number; von: string; bis: string; traegtLeiste: boolean; folgt: boolean };
+
+/** Ab jetzt jede Bewegung festhalten, die `Element.animate` anlegt — im selben Augenblick, unabhängig von Bildern. */
+async function mitschreiben(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { fahrten: Fahrt[]; mitschrift?: boolean };
+    type Fahrt = { wer: string; art: string; dauer: number; anfang: number; von: string; bis: string; traegtLeiste: boolean; folgt: boolean };
+    w.fahrten = [];
+    if (w.mitschrift) return;
+    w.mitschrift = true;
+    const echt = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, bilder, optionen) {
+      const a = echt.call(this, bilder, optionen);
+      const kf = (a.effect as KeyframeEffect).getKeyframes();
+      const art = ['transform', 'opacity', 'color'].filter((e) => e in kf[0]);
+      // Nach dem laufenden Schritt der App: erst dann steht fest, ob die Bewegung an ihrem Anfang wartet.
+      queueMicrotask(() => {
+        const leiste = document.querySelector('main .bereichs-reiter, main .segment, main [role="tablist"], main .tagwahl');
+        w.fahrten.push({
+          wer: `${this.tagName.toLowerCase()}.${this.getAttribute('class') ?? ''}`, art: art.join('+'),
+          dauer: Number(a.effect!.getTiming().duration), anfang: Number(a.currentTime ?? -1) + (a.playState === 'paused' ? 0 : 1000),
+          von: art.map((e) => String(kf[0][e])).join(' '), bis: art.map((e) => String(kf[kf.length - 1][e])).join(' '),
+          traegtLeiste: !!leiste && this.contains(leiste) && !leiste.contains(this),
+          folgt: !!leiste && !!(leiste.compareDocumentPosition(this) & Node.DOCUMENT_POSITION_FOLLOWING) && !leiste.contains(this),
+        });
+      });
+      return a;
+    };
+  });
+}
+const fahrten = (page: Page) => page.evaluate(() => (window as unknown as { fahrten: Fahrt[] }).fahrten);
+/** Was eine Fläche oder ein Strich fährt. */
+const STRICH = /gleiter|^span\.$/;
+
+test.describe('Auswahl gleitet, ihr Inhalt kommt weich (25.12.2026)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const oeffnen = async (page: Page, wo: string, bewegung: 'no-preference' | 'reduce' = 'no-preference') => {
+    await page.emulateMedia({ reducedMotion: bewegung });
+    await page.goto(pfad(wo));
+    await beobachterBereit(page);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('main .lade-liste')).toHaveCount(0);
+  };
+
+  /*
+    GEGENPROBE: mit dem Stand davor (d5b862e) rot — es fährt nur die Fläche,
+    kein Inhalt blendet ein, und beide Wörter wechseln ihre Farbe hart
+    (`transition: none` an `[data-unterlinie-weg]`).
+  */
+  for (const [wo, wort] of [['/invoices', 'Alle'], ['/worksheets', 'Alle'], ['/vacations', 'Betriebsurlaub'], ['/accounting', 'Woche']] as const) {
+    test(`Segment auf ${wo}: Fläche gleitet, das Wort färbt sich weich, der Inhalt blendet ein`, async ({ page }) => {
+      await oeffnen(page, wo);
+      const ziel = page.locator('main .segment > button').filter({ hasText: wort }).first();
+      await expect(ziel).toBeVisible();
+      await mitschreiben(page);
+      const farbe = page.evaluate((wort) => new Promise<string>((fertig) => {
+        const k = [...document.querySelectorAll<HTMLElement>('main .segment > button')].find((b) => b.textContent!.includes(wort))!;
+        new MutationObserver((_, b) => { if (k.classList.contains('segment-an')) { b.disconnect(); setTimeout(() => fertig(getComputedStyle(k).transitionProperty)); } })
+          .observe(k, { attributes: true });
+      }), wort);
+      await ziel.tap();
+      await expect(ziel).toHaveClass(/segment-an/);
+      expect(await farbe).toContain('color');
+      await expect.poll(async () => (await fahrten(page)).some((f) => f.art === 'opacity' && f.folgt)).toBe(true);
+      const f = await fahrten(page);
+      const flaeche = f.filter((x) => x.wer.includes('segment-gleiter'));
+      expect(flaeche).toHaveLength(1);
+      expect(flaeche[0].von).toMatch(/translateX\(-?\d{2,}/);
+      expect(flaeche[0].bis).toBe('none');
+      // Die Auswahl selbst bleibt stehen und voll sichtbar: nichts blendet, was sie trägt.
+      expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+      await expect(page.locator('main .segment-gleiter')).toHaveCount(0);
+      await expect(page.locator('main [data-unterlinie-weg]')).toHaveCount(0);
+    });
+  }
+
+  /*
+    ERST ZU SEHEN, DANN IN FAHRT. Safari zählt ab dem Anlegen: der Aufbau
+    des ersten Bilds (hier 300 ms) fraß die ganze Bewegung. Gegenprobe:
+    ohne `abErstemBild` steht die Fläche in WebKit im ersten Bild schon am
+    Ziel (Fortschritt 1), und die Bewegung wartet in keiner Maschine.
+  */
+  test('eine Bewegung beginnt mit dem ersten gezeichneten Bild, auch wenn dessen Aufbau lange dauert', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const ersterStand = page.evaluate(() => new Promise<{ wartet: boolean; fortschritt: number }>((fertig) => {
+      new MutationObserver((_, b) => {
+        const fahrt = document.querySelector('main .segment-gleiter')?.getAnimations()[0];
+        if (!fahrt) return;
+        b.disconnect();
+        const wartet = fahrt.playState === 'paused';
+        requestAnimationFrame(() => fertig({ wartet, fortschritt: Number(fahrt.effect!.getComputedTiming().progress) }));
+        const ende = performance.now() + 300;
+        while (performance.now() < ende); // der Aufbau einer großen Liste
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    }));
+    await page.locator('main .segment > button').filter({ hasText: 'Alle' }).first().tap();
+    expect(await ersterStand).toEqual({ wartet: true, fortschritt: 0 });
+    // Und sie wartet nicht für immer.
+    await expect(page.locator('main .segment-gleiter')).toHaveCount(0);
+  });
+
+  /* Gegenprobe: mit dem Stand davor beginnt die zweite Fahrt am zweiten Feld (≈ 110 px neben der Fläche), und zwei Flächen fahren zugleich. */
+  test('mitten in der Fahrt neu getippt fährt die Fläche von dort weiter, wo sie steht', async ({ page }) => {
+    await oeffnen(page, '/admin-projects');
+    const felder = page.locator('main .segment > button');
+    await expect(felder.nth(2)).toBeVisible();
+    // Die erste Fahrt auf halbem Weg anhalten, damit „mitten drin“ nicht vom Rechner abhängt.
+    await page.evaluate(() => {
+      new MutationObserver((_, b) => {
+        const fahrt = document.querySelector('main .segment-gleiter')?.getAnimations()[0];
+        if (!fahrt) return;
+        b.disconnect();
+        fahrt.play = () => undefined;
+        fahrt.pause();
+        fahrt.currentTime = Number(fahrt.effect!.getTiming().duration) * 0.3;
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    });
+    await felder.nth(2).tap();
+    const gleiter = page.locator('main .segment-gleiter');
+    await expect(gleiter).toHaveCount(1);
+    const mitte = (await gleiter.boundingBox())!;
+    const neu = page.evaluate(() => new Promise<{ links: number; anzahl: number }>((fertig) => {
+      const alt = document.querySelector('main .segment-gleiter');
+      new MutationObserver((_, b) => {
+        const g = [...document.querySelectorAll('main .segment-gleiter')].find((x) => x !== alt);
+        const fahrt = g?.getAnimations()[0];
+        if (!g || !fahrt) return;
+        b.disconnect();
+        fahrt.pause();
+        fahrt.currentTime = 0;
+        fertig({ links: g.getBoundingClientRect().left, anzahl: document.querySelectorAll('main .segment-gleiter').length });
+        fahrt.play();
+      }).observe(document.querySelector('main')!, { childList: true, subtree: true });
+    }));
+    await felder.nth(1).tap();
+    const start = await neu;
+    expect(start.anzahl).toBe(1);
+    expect(Math.abs(start.links - mitte.x)).toBeLessThan(4);
+    await expect(gleiter).toHaveCount(0);
+    await expect(felder.nth(1)).toHaveClass(/segment-an/);
+  });
+
+  /* Die Leiste entsteht hier mit der Seite neu („Woche“ → „Tag“ wechselt die Adresse). Gegenprobe: davor blendete die ganze Seite samt Segment ein. */
+  test('wechselt die Auswahl die Adresse, bleibt sie stehen und gleitet trotzdem', async ({ page }) => {
+    await oeffnen(page, '/assignments/woche');
+    const tag = page.locator('main .segment > button').filter({ hasText: /^Tag$/ }).first();
+    await expect(tag).toBeVisible();
+    await mitschreiben(page);
+    await tag.tap();
+    await expect(tag).toHaveClass(/segment-an/);
+    await expect.poll(async () => (await fahrten(page)).some((f) => f.wer.includes('segment-gleiter'))).toBe(true);
+    const f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+    expect(f.filter((x) => x.art === 'color').length).toBe(2);
+  });
+
+  /* Gegenprobe: davor sprang die Fläche des Tages in einem Bild. */
+  test('der Tag im Wochenplan: die Fläche gleitet zum neuen Tag', async ({ page }) => {
+    await oeffnen(page, '/assignments/woche');
+    const tage = page.locator('main .tagwahl > button');
+    await expect(tage.first()).toBeVisible();
+    const ziel = page.locator('main .tagwahl > button:not([aria-pressed="true"])').first();
+    await mitschreiben(page);
+    await ziel.tap();
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.wer.includes('tagwahl-gleiter') && f.art === 'transform').length).toBe(1);
+    await expect(page.locator('main .tagwahl-gleiter')).toHaveCount(0);
+  });
+
+  /*
+    REITER EINES BEREICHS (V11: jeder ist eine eigene Seite). Gegenprobe: mit
+    dem Stand davor blendet `.inhalt` samt Kopf und Leiste ein — der Strich
+    fuhr unsichtbar.
+  */
+  test('Reiter eines Bereichs: Leiste und Ortszeile bleiben stehen, der Strich ist zu sehen, der Rest blendet ein — hin und zurück', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const reiter = page.locator('.bereichs-reiter a');
+    await mitschreiben(page);
+    await reiter.nth(1).tap();
+    await expect(reiter.nth(1)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(async () => (await fahrten(page)).some((f) => STRICH.test(f.wer) && f.art === 'transform')).toBe(true);
+    let f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste || /seitenkopf-ort/.test(x.wer))).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+    await expect(page.locator('[data-unterlinie]')).toHaveCount(0);
+    await mitschreiben(page);
+    // Die Vorschau führt die Adresse im Speicher (kein „Zurück“ des Browsers); den Weg ohne Tipp prüft `seitenwechsel.test.ts`.
+    await reiter.nth(0).tap();
+    await expect(reiter.nth(0)).toHaveAttribute('aria-current', 'page');
+    f = await fahrten(page);
+    expect(f.filter((x) => x.traegtLeiste)).toEqual([]);
+    expect(f.some((x) => x.art === 'opacity' && x.folgt)).toBe(true);
+  });
+
+  /* Gegenprobe: davor kam der Bereich ohne jede Bewegung (`hidden` fällt weg, nichts wird eingesetzt). */
+  test('Reiter einer Akte: der Bereich blendet ein', async ({ page }) => {
+    await oeffnen(page, '/customers/k1');
+    await mitschreiben(page);
+    await page.getByRole('tab').nth(1).tap();
+    await expect(page.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.wer.includes('akten-bereich') && f.art === 'opacity').length).toBe(1);
+  });
+
+  /* Gegenprobe: davor stand der Inhalt einer aufgeklappten Karte hart da (ihr Körper ist immer im Bild, `aufklappen.ts` sah nichts Neues). */
+  test('eine Karte, die aufklappt, blendet ihren Inhalt ein', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    const knopf = page.locator('.karte-klappe-knopf').first();
+    await expect(knopf).toBeVisible();
+    if (await knopf.getAttribute('aria-expanded') === 'true') await knopf.click();
+    await expect(knopf).toHaveAttribute('aria-expanded', 'false');
+    await page.waitForTimeout(400);
+    await mitschreiben(page);
+    await knopf.click();
+    await expect.poll(async () => (await fahrten(page)).filter((f) => f.art === 'transform+opacity').length).toBeGreaterThan(0);
+  });
+
+  /* Gegenprobe: davor sprang ein Inhalt nach 160 ms hart auf die leere Fläche. Die Uhr wird gestellt statt gewartet: unter Last wären es 250 ms. */
+  test('kommt der Inhalt, bevor der Platzhalter zu sehen war, aber nach dem Seitenwechsel, blendet nur er ein', async ({ page }) => {
+    await zeitenOeffnen(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await mitschreiben(page);
+    const geist = await page.evaluate(async () => {
+      const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
+      const eltern = ul.parentElement!;
+      const platz = document.createElement('div');
+      platz.className = 'lade-liste';
+      platz.innerHTML = '<div class="skeleton h-4"></div>';
+      const uhr = performance.now.bind(performance);
+      const start = uhr();
+      performance.now = () => start;
+      eltern.replaceChild(platz, ul);
+      await new Promise((f) => queueMicrotask(() => f(0)));
+      performance.now = () => start + 160;
+      eltern.replaceChild(ul, platz);
+      await new Promise((f) => queueMicrotask(() => f(0)));
+      performance.now = uhr;
+      return !!document.querySelector('.platzhalter-geist');
+    });
+    expect(geist).toBe(false);
+    expect((await fahrten(page)).filter((f) => f.wer.startsWith('ul.') && f.art === 'opacity').length).toBe(1);
+  });
+
+  /* Gegenprobe: davor war alles im nächsten Bild weg, kein Abbild. */
+  test('Menü, Suche und Meldung gehen weich — als stummes Abbild, der Fokus ist sofort zurück', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    await page.evaluate(() => {
+      const w = window as unknown as { gingen: string[] };
+      w.gingen = [];
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) {
+        if (!(n instanceof HTMLElement) || !n.matches('.lot-menue[data-geist], .schleier[data-geist]')) continue;
+        w.gingen.push(`${n.classList[0]} stumm=${n.inert && n.getAttribute('aria-hidden') === 'true'} rollen=${n.matches('[role]') || !!n.querySelector('[role], [id], [aria-modal]')}`);
+      } }).observe(document.body, { childList: true, subtree: true });
+    });
+    const mehr = page.locator('main button[aria-haspopup="menu"]').first();
+    await mehr.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(mehr).toBeFocused();
+    await page.locator('.kopfzeile-suche').click();
+    await expect(page.getByRole('dialog', { name: 'Suchen oder springen' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Suchen oder springen' })).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { gingen: string[] }).gingen)).toEqual([
+      'lot-menue stumm=true rollen=false', 'schleier stumm=true rollen=false',
+    ]);
+    await page.goto(pfad('/', 'Mitarbeiter') + '&module=zeiterfassung.timer');
+    await beobachterBereit(page);
+    const vorher = await page.evaluate(() => {
+      const w = window as unknown as { gingen: string[] };
+      w.gingen = [];
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) if (e.target === document.body && n instanceof HTMLElement && n.matches('.meldung[data-geist]')) w.gingen.push(n.className); })
+        .observe(document.body, { childList: true, subtree: true });
+      return w.gingen.length;
+    });
+    expect(vorher).toBe(0);
+    await page.getByRole('button', { name: 'Arbeitstag starten' }).click();
+    await expect(page.locator('.meldungen .meldung')).toHaveCount(1);
+    await expect(page.locator('.meldungen .meldung')).toHaveCount(0, { timeout: 12_000 });
+    expect(await page.evaluate(() => (window as unknown as { gingen: string[] }).gingen.length)).toBe(1);
+    await expect(page.locator('[data-geist]')).toHaveCount(0);
+  });
+
+  /*
+    DER TAKTGEBER MISST MIT (`takt.ts`): er liest die Oberkante jedes Blatts
+    samt laufender Verschiebung. Ein Blatt, das in einem Aufklapper steckt,
+    blendet deshalb nur; und nirgends ändert eine Bewegung einen Abstand, den
+    er schon gesetzt hat. Gegenprobe: ohne die Regel in `bewegen` bekommt das
+    Blatt 8 px falschen Abstand und behält ihn.
+  */
+  /*
+    DAS FENSTER SPRINGT NICHT NACH (Rückmeldung am iPhone, 25.12.2026: „erscheint
+    sehr sperrig und springt nach dem Laden noch einmal nach“). Oberkante, Höhe
+    und Textlänge des Fensters je Bild, vom Tipp bis es wieder weg ist.
+  */
+  const fensterSpur = (page: Page) => page.evaluate(() => {
+    const w = window as unknown as { __spur: Array<{ oben: number; hoehe: number; text: number }>; __aus: boolean };
+    w.__spur = [];
+    w.__aus = false;
+    const bild = () => {
+      const f = document.querySelector<HTMLElement>('.lot-overlay > [data-lot-inhalt]');
+      if (f) { const r = f.getBoundingClientRect(); w.__spur.push({ oben: Math.round(r.top), hoehe: Math.round(r.height), text: f.innerText.length }); }
+      if (!w.__aus) requestAnimationFrame(bild);
+    };
+    requestAnimationFrame(bild);
+  });
+  const spurHolen = (page: Page) => page.evaluate(() => {
+    const w = window as unknown as { __spur: Array<{ oben: number; hoehe: number; text: number }>; __aus: boolean };
+    w.__aus = true;
+    return w.__spur;
+  });
+
+  test('Artikel im Lager: kommen die Bewegungen später, steht das Fenster schon in seiner Höhe — und fährt so auch hinaus', async ({ page }) => {
+    // Gegenprobe: ohne `useBlattHoehe` wächst es beim Eintreffen, ohne `useBeimSchliessen` fällt es beim Schließen auf seinen Kopf zusammen.
+    await page.route(/vorschau\/db\/(pg\/)?materials\.ts/, async (r) => {
+      const a = await r.fetch();
+      const quelle = await a.text();
+      await r.fulfill({ response: a, body: quelle.replace(/A\([\w$]+\.lagerbewegungen\)/g, (m) => `new Promise((f) => setTimeout(() => f(${m}), 700))`) });
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/lager'));
+    const zeile = page.getByRole('button', { name: 'Kupferrohr 22 mm, Stange 5 m, hart' });
+    await expect(zeile).toBeVisible();
+    await beobachterBereit(page);
+    await fensterSpur(page);
+    await zeile.click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster.locator('.lade-liste')).toHaveCount(1);
+    await expect(fenster.getByText('Wareneingang +8 Stk')).toBeVisible();
+    await page.waitForTimeout(500);
+    const textOffen = await fenster.evaluate((f: HTMLElement) => f.innerText.length);
+    await fenster.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.locator('.lot-overlay')).toHaveCount(0);
+    const spur = await spurHolen(page);
+    expect([...new Set(spur.map((b) => b.hoehe))], 'eine Höhe, von der ersten bis zur letzten Aufnahme').toHaveLength(1);
+    expect(spur[spur.length - 1].text, 'im letzten Bild steht noch alles darin').toBe(textOffen);
+    // Es fährt nur herein und danach nur hinaus: dazwischen kein zweiter Weg.
+    const tiefster = spur.reduce((n, b, i) => (b.oben < spur[n].oben ? i : n), 0);
+    const herein = spur.slice(0, tiefster + 1).map((b) => b.oben);
+    expect(herein.every((o, i) => i === 0 || o <= herein[i - 1])).toBe(true);
+    expect(spur.length).toBeGreaterThan(4);
+  });
+
+  test('wächst ein Blatt sonst, gleitet seine Oberkante an die neue Stelle', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/lager'));
+    await expect(page.locator('.seitenkopf')).toBeVisible();
+    await beobachterBereit(page);
+    await page.locator('.seitenkopf').getByRole('button', { name: /Hilfe/ }).click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster).toBeVisible();
+    await page.waitForTimeout(700);
+    const m = await fenster.evaluate(async (f: HTMLElement) => {
+      const bild = () => new Promise<void>((los) => { requestAnimationFrame(() => los()); });
+      const steht = async () => { do await bild(); while (f.getAnimations().length > 0); };
+      const oben = () => f.getBoundingClientRect().top;
+      // Bei jedem Text gleich: das Blatt zuerst klein machen, dann einmal wachsen lassen.
+      const inhalt = f.querySelector<HTMLElement>('.fenster-inhalt')!;
+      inhalt.style.maxHeight = '160px';
+      await bild();
+      await steht();
+      const vorher = oben();
+      inhalt.style.maxHeight = '300px';
+      const ziel = oben();
+      // Der Beobachter meldet sich nach diesem Bild und vor seinem Zeichnen; das nächste zeigt den Anfang des Wegs.
+      await bild();
+      await bild();
+      const anfang = oben();
+      await steht();
+      return { vorher, ziel, anfang, ende: oben() };
+    });
+    expect(m.vorher - m.ziel).toBeGreaterThan(80);
+    // Gegenprobe: ohne den Beobachter steht schon das nächste Bild am Ziel.
+    expect(Math.abs(m.anfang - m.vorher)).toBeLessThan(1);
+    expect(Math.abs(m.ende - m.ziel)).toBeLessThan(1);
+  });
+
+  test('ein Fenster, das mit seinem Gegenstand verschwindet, fährt trotzdem hinaus — gerollt, wie es stand', async ({ page }) => {
+    // Rechnung, Termin, Einsatz, Anforderung: der Aufrufer nimmt das Fenster aus dem Baum. Vorher war es im nächsten Bild weg.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/invoices'));
+    await expect(page.locator('.zeile-ziel').first()).toBeVisible();
+    await beobachterBereit(page);
+    await page.locator('.zeile-ziel').first().click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster).toBeVisible();
+    await page.waitForTimeout(500);
+    await fenster.locator('.fenster-inhalt').evaluate((i) => { i.scrollTop = 60; });
+    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      const w = window as unknown as { __geist: Array<{ stumm: boolean; rolle: string | null; gerollt: number; weg: string }> };
+      w.__geist = [];
+      new MutationObserver((ein) => { for (const e of ein) for (const n of e.addedNodes) if (n instanceof HTMLElement && n.matches('.lot-overlay[data-geist]')) requestAnimationFrame(() => {
+        const i = n.querySelector<HTMLElement>('[data-lot-inhalt]')!;
+        w.__geist.push({ stumm: n.inert && n.getAttribute('aria-hidden') === 'true', rolle: i.getAttribute('role'), gerollt: Math.round(n.querySelector('.fenster-inhalt')!.scrollTop), weg: getComputedStyle(i).animationName });
+      }); }).observe(document.body, { childList: true, subtree: true });
+    });
+    await fenster.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.locator('.lot-overlay')).toHaveCount(0);
+    const geister = await page.evaluate(() => (window as unknown as { __geist: unknown[] }).__geist);
+    expect(geister).toEqual([{ stumm: true, rolle: null, gerollt: 60, weg: 'blatt-hinaus' }]);
+  });
+
+  test('ein Blatt in einem Aufklapper wird nicht verschoben und liegt danach auf der Rasterlinie', async ({ page }) => {
+    await oeffnen(page, '/invoices');
+    await page.evaluate(() => {
+      const d = document.createElement('details');
+      d.id = 'probe';
+      d.innerHTML = '<summary>Mehr</summary><div id="probe-inhalt"><section class="karte" id="probe-blatt">Ein Blatt</section></div>';
+      document.querySelector('.inhalt')!.append(d);
+      document.querySelector<HTMLElement>('.inhalt')!.style.setProperty('padding-bottom', '20rem');
+    });
+    await mitschreiben(page);
+    // Ein Blatt, das während der Bewegung kommt: der Taktgeber misst mitten im Weg.
+    await page.evaluate(() => new MutationObserver((_, b) => { b.disconnect(); requestAnimationFrame(() => document.querySelector('.inhalt')!.append(document.createElement('div'))); })
+      .observe(document.querySelector('#probe')!, { attributes: true }));
+    await page.locator('#probe > summary').click();
+    await expect.poll(async () => (await fahrten(page)).length).toBeGreaterThan(0);
+    expect((await fahrten(page)).filter((f) => f.wer.startsWith('div.') && f.art !== 'opacity')).toEqual([]);
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running'));
+    const rest = await page.evaluate(() => {
+      const main = document.querySelector<HTMLElement>('main')!;
+      const flaeche = [main, ...main.querySelectorAll<HTMLElement>('*')].find((x) => x.style.getPropertyValue('--takt-breite') && !x.matches('.inhalt')) ?? main;
+      const y = parseFloat(getComputedStyle(flaeche).backgroundPosition.split(' ')[1]) || 0;
+      const lage = document.querySelector('#probe-blatt')!.getBoundingClientRect().top - flaeche.getBoundingClientRect().top - y;
+      return Math.min(((lage % 24) + 24) % 24, 24 - (((lage % 24) + 24) % 24));
+    });
+    expect(rest).toBeLessThan(0.6);
+  });
+
+  for (const [wo, name, tipp] of [['/invoices', 'Reiter', '.bereichs-reiter a:not([aria-current])'], ['/invoices', 'Karte klappt', '.karte-klappe-knopf'], ['/accounting', 'Segment', '.segment > button:not(.segment-an)'], ['/customers/k1', 'Reiter der Akte', '[role="tab"][aria-selected="false"]']] as const) {
+    test(`auf ${wo} misst der Taktgeber während der Bewegung dasselbe wie danach (${name})`, async ({ page }) => {
+      await oeffnen(page, wo);
+      const verlauf = page.evaluate(() => new Promise<{ letzte: string; danach: string; blaetter: number }>((fertig) => {
+        const stand = () => [...document.querySelectorAll<HTMLElement>('.inhalt [data-takt-oben]')].filter((b) => b.getClientRects().length && !b.closest('[data-geist]')).map((b) => `${b.dataset.taktOben}/${b.dataset.taktUnten}`).join(' ');
+        document.addEventListener('click', () => {
+          const bild = () => {
+            const laeuft = document.getAnimations().some((a) => a.playState !== 'finished' && a.effect instanceof KeyframeEffect && !!a.effect.target?.closest('.inhalt, main'));
+            if (laeuft || performance.now() - t0 < 700) { requestAnimationFrame(bild); return; }
+            const letzte = stand();
+            // Alles steht: noch einmal von vorn messen lassen. Bliebe etwas aus der Bewegung hängen, stünde jetzt etwas anderes da.
+            window.dispatchEvent(new Event('resize'));
+            setTimeout(() => fertig({ letzte, danach: stand(), blaetter: stand().split(' ').length }), 300);
+          };
+          const t0 = performance.now();
+          requestAnimationFrame(bild);
+        }, { once: true, capture: true });
+      }));
+      await page.locator(`main ${tipp}`).first().click();
+      const v = await verlauf;
+      expect(v.blaetter).toBeGreaterThan(0);
+      expect(v.letzte).not.toBe('');
+      expect(v.letzte).toBe(v.danach);
+    });
+  }
+
+  /*
+    DRÜCKEN (style.md V11, § 1: „Alles Antippbare gibt beim Drücken nach“).
+    Gegenprobe: davor antworteten acht der zehn Stellen gar nicht.
+  */
+  for (const reduziert of [false, true]) test(`alles Antippbare antwortet, solange der Finger liegt${reduziert ? ' — reduziert: nur mit der Deckkraft' : ''}`, async ({ page }) => {
+    await oeffnen(page, '/invoices', reduziert ? 'reduce' : 'no-preference');
+    // Auch, was es noch gar nicht gibt: ein Knopf ohne jede Klasse.
+    await page.evaluate(() => { const k = document.createElement('button'); k.id = 'kuenftig'; k.textContent = 'Künftiger Knopf'; document.querySelector('main')!.prepend(k); });
+    const stellen: Array<[string, string, 'leiser' | 'kleiner']> = [
+      ['künftiger Knopf', '#kuenftig', 'leiser'],
+      ['Reiter', '.bereichs-reiter a:not([aria-current])', 'leiser'],
+      ['Segment', '.segment > button:not(.segment-an)', 'leiser'],
+      ['Hilfe', '.seitenkopf-hilfe', 'leiser'],
+      ['Zeile', 'main li.zeile .zeile-ziel', 'leiser'],
+      ['⋯', 'main button[aria-haspopup="menu"]', 'kleiner'],
+      ['Suche im Kopf', '.kopfzeile-suche', 'kleiner'],
+      ['Punkt der Fußleiste', '.unten a:not([aria-current]) > .unten-symbol', 'kleiner'],
+    ];
+    for (const [name, sel, wie] of stellen) {
+      const el = page.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      const r = (await el.boundingBox())!;
+      const stand = () => el.evaluate((e) => { const s = getComputedStyle(e); return { deck: Number(s.opacity), mass: s.scale === 'none' ? 1 : Number(s.scale) }; });
+      expect(await stand(), name).toEqual({ deck: 1, mass: 1 });
+      await page.mouse.move(r.x + Math.min(r.width / 2, 40), r.y + r.height / 2);
+      await page.mouse.down();
+      if (wie === 'leiser') await expect.poll(async () => (await stand()).deck, { message: name }).toBeLessThan(0.65);
+      else if (!reduziert) await expect.poll(async () => (await stand()).mass, { message: name }).toBeLessThan(0.95);
+      else { await page.waitForTimeout(150); expect((await stand()).mass, name).toBe(1); }
+      // Daneben loslassen: nichts wird ausgelöst, und es kommt zurück.
+      await page.mouse.move(2, 400);
+      await page.mouse.up();
+      await expect.poll(stand, { message: name }).toEqual({ deck: 1, mass: 1 });
+    }
+  });
+
+  /*
+    „BEWEGUNG REDUZIEREN“ GILT FÜR JEDE DIESER BEWEGUNGEN: keine einzige wird
+    angelegt, kein Abbild, alles steht sofort am Ziel. Gegenprobe: ohne die
+    Frage in `kannBewegen` sind es Dutzende.
+  */
+  test('mit reduzierter Bewegung steht alles sofort am Ziel', async ({ page }) => {
+    await oeffnen(page, '/invoices', 'reduce');
+    await mitschreiben(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { geister: number };
+      w.geister = 0;
+      new MutationObserver((l) => { for (const e of l) for (const n of e.addedNodes) if (n instanceof HTMLElement && n.matches('[data-geist], [data-unterlinie], .platzhalter-geist, .unten-gleiter')) w.geister++; })
+        .observe(document.body, { childList: true, subtree: true });
+    });
+    /** Bewegungen aus dem Stil: höchstens die 0,01 ms der Grundregel (`index.css`). */
+    const ausDemStil = () => page.evaluate(() => Math.max(0, ...document.getAnimations().map((a) => Number(a.effect!.getTiming().duration))));
+    await page.locator('main .segment > button').filter({ hasText: 'Alle' }).first().tap();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.locator('.bereichs-reiter a').nth(1).tap();
+    await expect(page.locator('.bereichs-reiter a').nth(1)).toHaveAttribute('aria-current', 'page');
+    expect(await page.locator('.inhalt').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await page.locator('.kopfzeile-suche').click();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.suchfenster')).toHaveCount(0);
+    await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
+    expect(await ausDemStil()).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.blatt')).toHaveCount(0);
+    expect(await fahrten(page)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { geister: number }).geister)).toBe(0);
   });
 });

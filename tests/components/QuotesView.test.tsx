@@ -2115,6 +2115,7 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
   */
   const NICHT_GEPRUEFT = 'Ob PR-2026-0009 zu diesem Kunden gehört, ließ sich nicht prüfen. Der Nachtrag bleibt; die Annahme prüft es.';
   async function entwurfMitNachtrag() {
+    const vorher = vi.mocked(listProjectsByIds).mock.calls.length;
     angebote.push({
       id: 'q7', companyId: 'perl', quoteNumber: 'AN-2026-0070', customerId: 'k1', customerName: 'Gemeinde Neudorf',
       address: 'Rathausplatz 1', quoteDate: '2026-09-01', validUntil: '2099-01-01', status: 'Entwurf',
@@ -2123,6 +2124,12 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
     } as (typeof angebote)[number]);
     zeichneMitBaustelle('/quotes?bearbeiten=q7');
     expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    /*
+      ERST, WENN DAS FELD „NACHTRAG ZU BAUSTELLE“ SEINEN NAMEN GEHOLT HAT: es
+      ruft dieselbe Abfrage. Kam sein Aufruf unter Last nach dem Einspielen des
+      Fehlers, verbrauchte er ihn, und der Kundenwechsel gelang (25.12.2026).
+    */
+    await waitFor(() => expect(vi.mocked(listProjectsByIds).mock.calls.length).toBeGreaterThan(vorher));
   }
 
   it('lässt sich die Baustelle nicht nachladen, bleibt der Nachtrag — mit einem Satz; „Kein Nachtrag“ nimmt ihn weg', async () => {

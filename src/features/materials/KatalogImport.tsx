@@ -766,7 +766,7 @@ function Preisspruenge({ laufId }: { laufId: string }) {
             title={z.artikel ?? z.bezeichnung}
             subtitle={<Angaben teile={[<>Nr. <Nummer>{z.lieferantenNr}</Nummer></>, `${z.art === 'einkauf' ? 'Einkauf' : 'Liste'} seit ${datumAT(z.seit)}`]} />}
             wert={
-              <span className="font-mono">
+              <span className="tabular-nums">
                 {euroPreis(z.alt)} → {euroPreis(z.neu)} ({z.prozent > 0 ? '+' : '−'}{fmtMenge(Math.abs(z.prozent))} %)
               </span>
             }

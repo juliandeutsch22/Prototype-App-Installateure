@@ -205,7 +205,7 @@ export default function KundenZusammenfuehren({
                   ];
                   return (
                     <fieldset key={feld}>
-                      <legend className="text-meta text-ink">{f.name}</legend>
+                      <legend className="feld-legende">{f.name}</legend>
                       <div className="wahl-gruppe mt-1">
                         {optionen.map((o) => (
                           <label key={o.wert} className="wahl-option">

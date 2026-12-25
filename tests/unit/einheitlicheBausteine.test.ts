@@ -92,10 +92,11 @@ describe('Abstände im Takt', () => {
     expect(regel(LOT, '.such-nebeninfo')).toContain('white-space: nowrap');
   });
 
-  it('die Gruppenköpfe im Mehr-Blatt wie in der Seitenleiste: Versalien, gesperrt, mit Linie', () => {
+  it('die Gruppenköpfe im Mehr-Blatt klein und leise mit Linie — ohne Versalien (E103)', () => {
     const r = regel(LOT, '.mehr-gruppe');
-    expect(r).toContain('text-transform: uppercase');
-    expect(r).toContain('letter-spacing: 0.14em');
+    expect(r).toContain('font-size: var(--groesse-klein);');
+    expect(r).toContain('color: var(--text-muted);');
+    expect(r).not.toMatch(/uppercase|letter-spacing/);
     expect(LOT).toContain(".mehr-gruppe::after { content: ''; flex: 1; height: 1px; background: var(--border); }");
   });
 

@@ -116,7 +116,7 @@ describe('Der Schnitt in Bausteine', () => {
 
   // Gegenprobe: ohne die Regel holte jede Ansicht den Seitenkopf als eigene Datei (2,2 KB mehr je Ansicht).
   it('der Seitenkopf bleibt beim Start; Passwort und zweiter Faktor kommen erst bei Bedarf (V11)', () => {
-    for (const d of ['components/PageHeader.tsx', 'components/useEinziehen.ts', 'lib/wortfugen.ts']) {
+    for (const d of ['components/PageHeader.tsx', 'components/aktionSymbol.ts', 'lib/wortfugen.ts']) {
       expect(bausteinSchnitt(join(W, 'src', d), meta), d).toBe('gemeinsam');
     }
     const app = readFileSync(join(W, 'src/app/App.tsx'), 'utf8');

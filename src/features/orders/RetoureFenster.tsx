@@ -301,7 +301,7 @@ export default function RetoureFenster({
           // Die Wahl steht wie ein ausgefülltes Feld da: weiss mit Haarlinie.
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-surface px-3 py-2">
             <div>
-              <span className="section-label block">Material</span>
+              <span className="teil-titel block">Material</span>
               <span className="font-semibold text-ink">{gewaehlt.name}</span>
               <span className="block text-meta text-ink-muted">
                 {istFrei

@@ -656,7 +656,7 @@ export default function MyScheduleView() {
                       zusatz={liegenschaftenAn && proj && liegenschaftZeile(proj) ? <p className="mt-1 text-fliess text-ink">{liegenschaftZeile(proj)}</p> : undefined}
                       anhang={plaene.zustand === 'bereit' && eigenePlaene.length > 0 ? (
                         <div className="mt-3">
-                          <p className="section-label">Pläne und Dokumente</p>
+                          <p className="teil-titel">Pläne und Dokumente</p>
                           <PlaeneListe dokumente={eigenePlaene} />
                         </div>
                       ) : undefined}

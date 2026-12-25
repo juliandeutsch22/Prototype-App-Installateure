@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface RowMenuItem {
@@ -45,7 +45,7 @@ const RAND = 8;
  */
 export default function RowMenu({ about, items }: RowMenuProps) {
   const [offen, setOffen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; nachOben: boolean } | null>(null);
   const knopf = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -68,6 +68,7 @@ export default function RowMenu({ about, items }: RowMenuProps) {
     const untenPlatz = window.innerHeight - k.bottom;
     const nachOben = hoehe > 0 && untenPlatz < hoehe + RAND;
     setPos({
+      nachOben,
       top: (nachOben ? k.top - hoehe - 4 : k.bottom + 4) + window.scrollY,
       left:
         Math.min(Math.max(RAND, k.right - breite), window.innerWidth - breite - RAND) +
@@ -182,7 +183,7 @@ export default function RowMenu({ about, items }: RowMenuProps) {
             role="menu"
             aria-label={`Aktionen für ${about}`}
             className="lot-menue absolute z-50 min-w-[11rem] overflow-hidden rounded border border-line bg-surface py-1 shadow-lg"
-            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
+            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, '--menue-ab': pos?.nachOben ? '100%' : '0%' } as CSSProperties}
             onKeyDown={imMenue}
           >
             {items.map((i) => {

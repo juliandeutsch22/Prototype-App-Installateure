@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import Button from '@/components/Button';
-import { aktionSymbol } from '@/components/useEinziehen';
+import { aktionSymbol } from '@/components/aktionSymbol';
 
 /* B9: nur eine Hauptaktion mit einem Zeichen, das für sie stehen kann, zieht sich zusammen. */
 describe('aktionSymbol', () => {

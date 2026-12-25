@@ -439,7 +439,7 @@ function Vorschau({ art, inhalt, verlauf }: { art: RechtstextArt; inhalt: Betrei
     <div className="space-y-8">
       {texte.map(([titel, text]) => (
         <div key={titel} className="recht space-y-6 text-fliess leading-relaxed text-ink">
-          {art === 'betreiber' && <h2 className="text-lg text-ink">{titel}</h2>}
+          {art === 'betreiber' && <h2 className="titel-karte">{titel}</h2>}
           {text ? <RechtInhalt inhalt={text} betreiber={betreiber} /> : <p className="leer">Noch keine Fassung.</p>}
         </div>
       ))}

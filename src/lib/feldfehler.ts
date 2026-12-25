@@ -1,4 +1,4 @@
-import { DAUER, kannBewegen } from './bewegung';
+import { DAUER, bewegen } from './bewegung';
 
 /**
  * FEHLER AM FELD: KURZER RUCK, FOKUS HIN (Plan 15.11.2026, B11).
@@ -29,8 +29,8 @@ function schreibtGerade(): boolean {
 }
 
 function rucken(el: HTMLElement): void {
-  if (!kannBewegen(el)) return;
-  el.animate(
+  bewegen(
+    el,
     [{ transform: 'none' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }],
     { duration: DAUER.bestaetigt, easing: 'ease-in-out' },
   );

@@ -59,7 +59,7 @@ describe.each([
     for (const text of ['--navi-text', '--navi-gruppe']) {
       expect(kontrast(t(text), t('--navi'))!, text).toBeGreaterThanOrEqual(AA_NORMAL);
     }
-    expect(kontrast('#ffffff', t('--navi-tief'))!).toBeGreaterThanOrEqual(AA_NORMAL);
+    for (const text of ['--navi-stark', '--navi-text']) expect(kontrast(t(text), t('--navi-tief'))!, text).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
   /*

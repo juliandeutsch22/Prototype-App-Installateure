@@ -1,4 +1,4 @@
-import { DAUER, EASE, kannBewegen, lagen, nachfolger, nachruecken } from './bewegung';
+import { bewegen, geistVon, grenzeVon, kannBewegen, lagen, nachfolger, nachruecken } from './bewegung';
 import { inSeitenRuhe, seitenwechselRuhe } from './seitenRuhe';
 
 /**
@@ -57,29 +57,12 @@ function istZeile(n: Node): n is HTMLElement {
   return n instanceof HTMLElement && n.matches(ZEILE_SELEKTOR) && !n.hasAttribute('data-geist');
 }
 
-/** Wo eine Bewegung endet: das Blatt, das Fenster — sonst die Inhaltsspalte. */
-function grenzeVon(el: Element): Element | null {
-  return el.closest('.karte, [role="dialog"], .blatt-inhalt, .fenster-inhalt, .inhalt');
-}
-
 /** Nach einem Seitenwechsel eine Weile nichts bewegen: dort baut sich die ganze Seite auf (`seitenRuhe.ts`). */
 export const zeilenflussRuhe = seitenwechselRuhe;
 
-/** Das Abbild einer gegangenen Zeile: stumm, nicht bedienbar, ohne Kennungen (keine doppelten `id`). */
-function abbild(zeile: HTMLElement): HTMLElement {
-  const g = zeile.cloneNode(true) as HTMLElement;
-  g.setAttribute('data-geist', '');
-  g.setAttribute('aria-hidden', 'true');
-  g.setAttribute('inert', '');
-  g.removeAttribute('id');
-  for (const el of g.querySelectorAll('[id]')) el.removeAttribute('id');
-  g.style.pointerEvents = 'none';
-  return g;
-}
-
 /** B2: die gegangene Zeile klappt an ihrem alten Platz zusammen, die Nachbarn rücken nach. */
 function zusammenklappen(liste: HTMLElement, zeile: HTMLElement, danach: Node | null): void {
-  const geist = abbild(zeile);
+  const geist = geistVon(zeile);
   liste.insertBefore(geist, danach && danach.parentNode === liste ? danach : null);
   const mit = nachfolger(geist, grenzeVon(liste));
   const vorher = lagen(mit);
@@ -90,14 +73,9 @@ function zusammenklappen(liste: HTMLElement, zeile: HTMLElement, danach: Node | 
     position: 'absolute', top: `${oben}px`, left: `${links}px`, width: `${breite}px`, margin: '0', zIndex: '0',
   });
   geist.style.transformOrigin = 'top';
-  nachruecken(vorher, DAUER.zustand);
-  const a = geist.animate(
-    [{ transform: 'scaleY(1)', opacity: 1 }, { transform: 'scaleY(0)', opacity: 0 }],
-    { duration: DAUER.zustand, easing: EASE, fill: 'forwards' },
-  );
-  const weg = () => geist.remove();
-  a.onfinish = weg;
-  a.oncancel = weg;
+  nachruecken(vorher);
+  const a = bewegen(geist, [{ transform: 'scaleY(1)', opacity: 1 }, { transform: 'scaleY(0)', opacity: 0 }], { fill: 'forwards' });
+  if (a) a.onfinish = a.oncancel = () => geist.remove();
 }
 
 /**
@@ -115,11 +93,8 @@ function einblenden(liste: HTMLElement, zeile: HTMLElement): void {
   const vorher = lagen(mit);
   if (anzeige) zeile.style.setProperty('display', anzeige, vorrang);
   else zeile.style.removeProperty('display');
-  nachruecken(vorher, DAUER.zustand);
-  zeile.animate(
-    [{ opacity: 0, transform: 'translateY(-0.375rem)' }, { opacity: 1, transform: 'none' }],
-    { duration: DAUER.zustand, easing: EASE },
-  );
+  nachruecken(vorher);
+  bewegen(zeile, [{ opacity: 0, transform: 'translateY(-0.375rem)' }, { opacity: 1, transform: 'none' }]);
   if (zeile.matches('li.nachricht')) return;
   const auswahl = getComputedStyle(document.documentElement).getPropertyValue('--auswahl').trim();
   if (!auswahl) return;
@@ -179,10 +154,10 @@ export function zeilenflussHalten(wurzel: HTMLElement): () => void {
       }
     }
     if (!je.size) return;
-    const bewegen = !inSeitenRuhe() && !document.hidden;
+    const darf = !inSeitenRuhe() && !document.hidden;
     for (const [l, { gegangen, neu }] of je) {
       for (const g of gegangen) fokusRetten(g.zeile, l, g.danach, g.davor, zuletzt);
-      if (!bewegen || gegangen.length + neu.length > HOECHSTENS || !kannBewegen(l)) continue;
+      if (!darf || gegangen.length + neu.length > HOECHSTENS || !kannBewegen(l)) continue;
       // Neu ist eine Zeile nur in einer Liste, die schon Zeilen hatte — das erste Füllen ist Laden (B8).
       const schonDa = [...l.children].some((k) => istZeile(k) && !neu.includes(k as HTMLElement));
       /*

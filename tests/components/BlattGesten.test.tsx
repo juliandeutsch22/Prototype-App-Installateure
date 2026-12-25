@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DAUER } from '@/lib/bewegung';
 import BottomSheet from '@/components/BottomSheet';
 import { offeneSperren } from '@/components/hintergrundSperre';
 
@@ -42,7 +43,7 @@ it('nach dem Wegwischen bleibt die Abdunkelung aus; der Versatz springt vor dem 
   expect(dialog.parentElement).toHaveStyle({ opacity: '0' });
   expect(dialog.style.transform).toBe('translateY(160px)');
   expect(offeneSperren()).toBe(1);
-  act(() => vi.advanceTimersByTime(141));
+  act(() => vi.advanceTimersByTime(DAUER.weg + 1));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(offeneSperren()).toBe(0);
 });

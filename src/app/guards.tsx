@@ -24,7 +24,7 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   if (!roles.includes(user.role)) {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
-        <h1 className="text-xl font-semibold text-ink">Kein Zugriff</h1>
+        <h1 className="font-titel text-xl font-normal text-ink-deep">Kein Zugriff</h1>
         <p className="mt-2 text-ink-muted">
           Deine Rolle ({user.role}) hat keinen Zugriff auf diesen Bereich.
         </p>
@@ -55,7 +55,7 @@ export function RequireModul({ id, children }: { id: SchalterId; children: React
   const m = schalter(id);
   return (
     <div className="mx-auto max-w-md p-6 text-center">
-      <h1 className="text-xl font-semibold text-ink">{m?.name ?? 'Dieser Bereich'} ist ausgeschaltet</h1>
+      <h1 className="font-titel text-xl font-normal text-ink-deep">{m?.name ?? 'Dieser Bereich'} ist ausgeschaltet</h1>
       <p className="mt-2 text-ink-muted">
         Der Betrieb benutzt diesen Bereich zurzeit nicht. Vorhandene Daten bleiben
         erhalten — sie sind nur nicht erreichbar, solange das Modul aus ist.

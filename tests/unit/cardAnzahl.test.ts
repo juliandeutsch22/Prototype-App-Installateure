@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { tsxDateien } from './bedienregelnQuelle';
 
 /*
-  DIE ZAHL EINES BLATTS STEHT IM ACHSKREIS (V11). Als „Titel (3)“ geschrieben
-  bliebe sie Text in Versalien, und die Seitenhilfe bekäme mit jeder Zahl einen
+  DIE ZAHL EINES BLATTS STEHT LEISE NEBEN DEM TITEL. Als „Titel (3)“ geschrieben
+  bliebe sie Teil des Titels, und die Seitenhilfe bekäme mit jeder Zahl einen
   neuen Abschnitt.
 */
 const zahlImTitel = (q: string) => [...q.matchAll(/<Card\b[^>]*?\btitle=\{[^}]*`[^`]*\(\$\{(?:[^`{}])*\}\)`/g)].map((m) => m[0].slice(0, 80));

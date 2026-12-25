@@ -11,10 +11,8 @@ import type { Gruppe } from './planTypen';
  * Ein Gruppenkopf (Einstufung) — nur, wenn es mehr als eine Gruppe gibt.
  * Eingeklappt bleiben die Zeilen weg; der Kopf sagt, wie viele es sind.
  *
- * SEIT DER PLANLINIE (B5) die Achse: die Zahl im Achskreis vor dem Namen,
- * dahinter die Achslinie und der Winkel fürs Auf- und Zuklappen. Ersetzt
- * „▾ Facharbeiter · 2“ auf grauer Fläche. Der Name für die Vorlesehilfe
- * bleibt „Facharbeiter · 2“ — so heißt der Knopf wie vorher.
+ * Winkel fürs Auf- und Zuklappen, Name, leise die Zahl (E103), wie jede
+ * Gruppe in der App. Der Name für die Vorlesehilfe ist „Facharbeiter · 2“.
  */
 export function GruppenKopf({
   gruppe,
@@ -37,31 +35,26 @@ export function GruppenKopf({
 }
 
 /**
- * Der Knopf einer Gruppe als Achse — im Raster der Woche und im Monat
- * derselbe, damit beide dieselbe Achse zeigen.
- *
- * DIE ACHSLINIE ZIEHT IN DER WOCHE DIE ZELLE (`.planung-gruppe-zelle`):
- * dort rollt das Raster am Tablet seitlich, und der Knopf bleibt wie die
- * Namensspalte links stehen (`sticky`) — die Linie muss trotzdem bis ans
- * Ende der Tabelle reichen. Im Monat steht sie im Knopf (`linie`); rollt er
- * am Tablet, bleiben Winkel, Zahl und Name stehen (`lot-v11-heute.css`).
+ * Der Knopf einer Gruppe — in der Woche und im Monat derselbe. Rollt der Plan
+ * am Tablet seitlich, bleiben Winkel, Name und Zahl links stehen: in der Woche
+ * der ganze Knopf (`sticky`), im Monat seine Teile (`lot-v11-heute.css`).
  */
 export function GruppenAchse({
   gruppe,
   offen,
   onUmschalten,
-  linie = false,
+  monat = false,
 }: {
   gruppe: Gruppe;
   offen: boolean;
   onUmschalten: () => void;
-  /** Monat: der Knopf ist die ganze Zeile und trägt die Linie selbst. */
-  linie?: boolean;
+  /** Im Monat ist der Knopf die ganze Zeile. */
+  monat?: boolean;
 }) {
   return (
     <button
       type="button"
-      className={linie ? 'mo-gruppe' : 'planung-gruppe'}
+      className={monat ? 'mo-gruppe' : 'planung-gruppe'}
       aria-expanded={offen}
       aria-label={`${gruppe.name} · ${gruppe.leute.length}`}
       onClick={onUmschalten}
@@ -69,11 +62,11 @@ export function GruppenAchse({
       <span className="gruppe-winkel" aria-hidden="true">
         {offen ? '▾' : '▸'}
       </span>
-      <span className="achskreis" aria-hidden="true">
-        {gruppe.leute.length}
+      {/* Die Zahl steht IM Namen: rollt der Monat am Tablet seitlich, bleiben beide zusammen stehen. */}
+      <span className="gruppe-name">
+        {gruppe.name}{' '}
+        <span className="gruppe-zahl" aria-hidden="true">{gruppe.leute.length}</span>
       </span>
-      <span className="gruppe-name">{gruppe.name}</span>
-      {linie && <span className="abschnitt-linie" aria-hidden="true" />}
     </button>
   );
 }

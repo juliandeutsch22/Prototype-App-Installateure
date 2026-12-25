@@ -20,6 +20,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { admin, API, ANON, SERVICE, betriebAnlegen, konto, type Konto } from './helfer';
+import { functionRufen } from './laufzeit';
 import { TEIL_BYTES } from '@shared/ausleitungPlan';
 
 const lauf = promisify(execFile);
@@ -67,7 +68,7 @@ afterAll(async () => {
 
 describe('Ein Stand über 256 MB', () => {
   it('geht vollständig hinaus — in Teilen, keiner über der Teilgrenze', async () => {
-    const r = await fetch(`${API}/functions/v1/daten-ausleitung`, {
+    const r = await functionRufen(`${API}/functions/v1/daten-ausleitung`, {
       method: 'POST',
       headers: { apikey: ANON, Authorization: `Bearer ${chef.token}` },
     });

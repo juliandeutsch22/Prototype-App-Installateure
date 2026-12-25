@@ -74,7 +74,7 @@ export default function ExportDialog({
   return (
     <div
       ref={dialog}
-      className="schleier-dialog focus-visible:outline-none"
+      className="schleier-dialog lot-overlay focus-visible:outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-title"
@@ -83,6 +83,7 @@ export default function ExportDialog({
     >
       <div
         className="dialog max-h-[92vh] overflow-y-auto overscroll-contain"
+        data-lot-inhalt=""
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="export-title" className="titel-karte">

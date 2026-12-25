@@ -4,7 +4,7 @@
   trugen solche Links ihre Klassen von Hand, mit Schatten und Skalierung beim
   Drücken, die die Knöpfe der Linie nicht haben.
 */
-export type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ghost-dark';
+export type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 /**
  * `klein` ist für NEBENKNÖPFE IN EINER ZEILE und Reihen von Schaltern, nicht
@@ -74,12 +74,6 @@ export const variants: Record<Variant, string> = {
     keine Stelle umgeschrieben werden muss und keine anders aussieht.
   */
   ghost: 'border border-line-strong bg-surface font-normal text-ink hover:border-brand-fixed',
-  // Derselbe zurückhaltende Knopf, aber auf einer dunklen Trägerfläche
-  // (Seitenleiste). Eine eigene Spielart statt einer mitgegebenen Klasse:
-  // zwei Textfarben in einem class-Attribut entscheidet nicht die
-  // Reihenfolge im Attribut, sondern die im erzeugten Stylesheet — das
-  // wäre stiller Zufall.
-  'ghost-dark': 'bg-transparent font-normal text-navi-text hover:bg-navi-tief hover:text-white',
 };
 
 /**

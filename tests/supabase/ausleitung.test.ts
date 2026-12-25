@@ -19,6 +19,7 @@ import { Client } from 'pg';
 import {
   admin, API, ANON, SERVICE, betriebAnlegen, konto, buchung, nurStatus, type Konto,
 } from './helfer';
+import { functionRufen } from './laufzeit';
 import { ausleitungsPfad, ausleitungsPraefix } from '@shared/ausleitungPlan';
 
 const FUNKTION = `${API}/functions/v1/daten-ausleitung`;
@@ -32,7 +33,7 @@ let fremderChef: Konto;
 let db: Client;
 
 async function rufen(token: string) {
-  const antwort = await fetch(FUNKTION, {
+  const antwort = await functionRufen(FUNKTION, {
     method: 'POST',
     headers: { apikey: ANON, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ quelle: 'test' }),
@@ -42,7 +43,7 @@ async function rufen(token: string) {
 
 /** Der Weg des Nachtlaufs: mit dem Dienstschlüssel, den Betrieb im Rumpf. */
 async function dienstRuf(rumpf: Record<string, unknown>) {
-  const antwort = await fetch(FUNKTION, {
+  const antwort = await functionRufen(FUNKTION, {
     method: 'POST',
     headers: { apikey: ANON, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(rumpf),
@@ -216,7 +217,7 @@ describe('Wer die Ausleitung auslösen darf', () => {
     und kommt durch.
   */
   it('nimmt den Dienstschlüssel auch mit Leerraum davor', async () => {
-    const antwort = await fetch(FUNKTION, {
+    const antwort = await functionRufen(FUNKTION, {
       method: 'POST',
       headers: {
         apikey: ANON,
@@ -231,7 +232,7 @@ describe('Wer die Ausleitung auslösen darf', () => {
   }, 120_000);
 
   it('ohne Anmeldung niemand', async () => {
-    const antwort = await fetch(FUNKTION, {
+    const antwort = await functionRufen(FUNKTION, {
       method: 'POST',
       headers: { apikey: ANON, 'Content-Type': 'application/json' },
       body: '{}',
@@ -240,7 +241,8 @@ describe('Wer die Ausleitung auslösen darf', () => {
   }, 60_000);
 
   it('der Knopf nimmt nur den EIGENEN Betrieb', async () => {
-    const { daten } = await rufen(fremderChef.token);
+    const { status, daten } = await rufen(fremderChef.token);
+    expect(status, JSON.stringify(daten)).toBe(200);
     expect(daten.companyId).toBe(FREMD);
     // Der fremde Stand liegt in seinem eigenen Verzeichnis.
     expect(daten.pfad.startsWith(ausleitungsPraefix(FREMD))).toBe(true);

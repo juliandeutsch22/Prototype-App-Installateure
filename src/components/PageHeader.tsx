@@ -7,7 +7,7 @@ import { gruppeVon } from '@/app/navigation';
 import { wortfugen } from '@/lib/wortfugen';
 import { mitListenAdresse } from '@/lib/listenAdresse';
 import { useKopfTitel } from './KopfTitel';
-import { aktionSymbol, useEinziehen } from './useEinziehen';
+import { aktionSymbol } from './aktionSymbol';
 import Icon from './Icon';
 import { useAmHandy } from '@/lib/breiten';
 
@@ -69,8 +69,8 @@ type Unterzeile =
  *   Stand       die Kennzahlen der Seite als ruhige Zeile (E24)
  *   rechts      „Hilfe zu dieser Seite“, das ⋯ der Seite, die Hauptaktion
  *
- * AM HANDY (V11) steht Neues als Plus neben dem Titel und verdeckt nichts;
- * rollt der Kopf weg, wartet es als Kreis im Daumenbereich (`useEinziehen`).
+ * AM HANDY schwebt Neues als Kreis mit Plus im Daumenbereich (`.daumen`),
+ * auf jeder Seite an derselben Stelle.
  * Eine Aktion, die ihr Wort braucht („Wareneingang“, „Rechnung stellen“),
  * und jede Aktion einer Akte steht mit ihrem Wort unter dem Titel — so hat
  * der Name die ganze Breite.
@@ -162,12 +162,10 @@ export default function PageHeader({
   const anmelden = useContext(UnterreiterAnmeldung);
   // Vor dem Zeichnen: sonst stünde die Leiste einen Augenblick doppelt.
   useLayoutEffect(() => anmelden?.(), [anmelden]);
-  const daumen = useRef<HTMLDivElement>(null);
   const amHandy = useAmHandy();
   // In einer Akte sagte ein bloßes Plus nicht, was entsteht („Einsatz planen“): dort bleibt das Wort.
   const symbol = zurueck ? null : aktionSymbol(action);
   const mitWort = amHandy && !symbol;
-  useEinziehen(daumen, !!symbol);
   return (
     <div className="plankopf">
       <div className="seitenkopf" data-akte={zurueck ? '' : undefined}>
@@ -196,7 +194,7 @@ export default function PageHeader({
             {mehr}
             {nebenAktion}
             {action && !mitWort && (
-              <div ref={daumen} className="daumen" data-symbol={symbol ?? undefined} data-ruhig={symbol && istRuhig(action) ? '' : undefined}>
+              <div className="daumen" data-symbol={symbol ?? undefined} data-ruhig={symbol && istRuhig(action) ? '' : undefined}>
                 {action}
                 {symbol && <span className="daumen-symbol" aria-hidden="true"><Icon name={symbol} size={22} /></span>}
               </div>

@@ -208,16 +208,16 @@ describe('B1 Plankopf mit Schriftfeld', () => {
   });
 });
 
-describe('B5 Achskreis', () => {
-  it('eine kurze Zahl steht im Kreis vor dem Titel', () => {
+describe('B5 Gruppenkopf', () => {
+  it('eine kurze Zahl ist die Zahl der Gruppe und wird vor dem Namen vorgelesen', () => {
     render(<Abschnitt titel="Dringend" anzahl={2} />);
-    expect(screen.getByText('2')).toHaveClass('achskreis');
+    expect(screen.getByText('2')).toHaveClass('gruppe-zahl');
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('2 Dringend');
   });
 
-  it('Gegenprobe: ein langer Zusatz passt nicht in den Kreis und bleibt Text', () => {
+  it('Gegenprobe: ein langer Zusatz bleibt Text hinter dem Namen', () => {
     render(<Abschnitt titel="Offen" anzahl="3 · € 1 200,00" />);
-    expect(screen.queryByText('3 · € 1 200,00', { selector: '.achskreis' })).toBeNull();
+    expect(screen.queryByText('3 · € 1 200,00', { selector: '.gruppe-zahl' })).toBeNull();
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Offen· 3 · € 1 200,00');
   });
 });
