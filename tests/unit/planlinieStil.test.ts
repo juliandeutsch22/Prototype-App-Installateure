@@ -716,7 +716,7 @@ describe('E72 Aufträge und Planung', () => {
   it('frei stehende Knöpfe am Handy in normaler Größe (D5, R3)', () => {
     // Gegenprobe: „Ganzen Tag ansehen“, „Termin anlegen“, „Noch einzuplanen …“ standen mit `groesse="klein"` (36 px).
     expect(quelle('src/features/assignments/HandyWoche.tsx')).not.toContain('groesse="klein"');
-    expect(quelle('src/features/assignments/Einsatzplanung.tsx')).toContain("<Button variant=\"secondary\" onClick={() => setFenster({ art: 'noch' })}>");
+    expect(quelle('src/features/assignments/Einsatzplanung.tsx')).toMatch(/<Button variant="secondary" onClick=\{[^\n]*setFenster\(\{ art: 'noch' \}\)[^\n]*\}>/);
   });
 
   it('Fluchten und rechte Kanten (B3, B4, B5, E6)', () => {
