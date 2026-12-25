@@ -15,6 +15,7 @@ import {
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import { datumAusMs } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -122,10 +123,15 @@ const TYPNAME = new Map(ZEITFELD_TYPEN.map((t) => [t.wert, t.name]));
 const PFLICHTNAME = new Map(ZEITFELD_PFLICHTEN.map((p) => [p.wert, p.name]));
 
 /** Eine Zeile der Liste: was das Feld ist und für wen. */
-function beschreibung(d: ZeitfeldDefinition): string {
-  const teile = [TYPNAME.get(d.typ) ?? d.typ, PFLICHTNAME.get(d.pflicht) ?? d.pflicht, d.giltStaende.join(', ')];
-  teile.push(d.giltRollen.length === ZEITFELD_ROLLEN.length ? 'alle Rollen' : d.giltRollen.join(', '));
-  return teile.join(' · ');
+function beschreibung(d: ZeitfeldDefinition) {
+  return (
+    <Angaben teile={[
+      TYPNAME.get(d.typ) ?? d.typ,
+      PFLICHTNAME.get(d.pflicht) ?? d.pflicht,
+      d.giltStaende.join(', '),
+      d.giltRollen.length === ZEITFELD_ROLLEN.length ? 'alle Rollen' : d.giltRollen.join(', '),
+    ]} />
+  );
 }
 
 export default function ZeitfelderView() {

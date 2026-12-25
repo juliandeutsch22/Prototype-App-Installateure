@@ -64,7 +64,9 @@ describe('Die Seite „Zeitfelder“', () => {
   it('zeigt die Felder in Gebrauch, die geltende Fassung und die beendeten', async () => {
     zeichne();
     const liste = (await screen.findByText('Kostenstelle')).closest('ul') as HTMLElement;
-    expect(within(liste).getByText('Auswahl · Pflicht beim Buchen · Anwesend · alle Rollen')).toBeInTheDocument();
+    // Vier Angaben, je Zeile ein Punkt (Punktregel, Paket 20).
+    expect(within(liste).getByText('Auswahl · Pflicht beim Buchen')).toBeInTheDocument();
+    expect(within(liste).getByText('Anwesend · alle Rollen')).toBeInTheDocument();
     expect(within(liste).getByText('Kilometer')).toBeInTheDocument();
     expect(screen.getByText(/Fassung 6 · „Kilometer“ angelegt/)).toBeInTheDocument();
     expect(screen.getByText('Abnahme')).toBeInTheDocument();
