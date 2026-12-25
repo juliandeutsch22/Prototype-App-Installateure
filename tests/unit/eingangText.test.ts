@@ -12,6 +12,7 @@ import {
   besichtigungNotiz,
   eingangFehler,
   kundeText,
+  wannKurz,
   zustandVon,
   type EingangFormularStand,
 } from '@/features/auftragseingang/eingangText';
@@ -55,6 +56,13 @@ describe('In der Liste', () => {
     // Übernommen zählt die Dringlichkeit nicht mehr.
     expect(zustandVon({ stand: 'uebernommen', dringlichkeit: 'notfall' })).toEqual({ stand: 'erledigt', text: 'Übernommen' });
     expect(zustandVon({ stand: 'abgelehnt', dringlichkeit: 'dringend' })).toEqual({ stand: 'storniert', text: 'Abgelehnt' });
+  });
+
+  /* D2-T3. GEGENPROBE (gesehen, am Code von vorher): am anderen Tag stand die Uhrzeit dabei. */
+  it('wann: am selben Tag mit Uhrzeit, sonst nur der Tag', () => {
+    const am = new Date(2026, 10, 7, 9, 14).getTime();
+    expect(wannKurz(am, new Date(2026, 10, 7, 15, 0).getTime())).toBe('heute 09:14');
+    expect(wannKurz(am, new Date(2026, 10, 9, 8, 0).getTime())).toBe('Sa 07.11.');
   });
 
   it('für wen — oder dass noch keiner gewählt ist', () => {

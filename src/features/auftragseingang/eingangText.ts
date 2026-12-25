@@ -76,10 +76,10 @@ export interface EingangFormularStand {
  * Auslöser); hier steht es, bevor jemand auf „Speichern“ wartet.
  */
 export function eingangFehler(f: EingangFormularStand): string | null {
-  if (!f.quelle) return 'Bitte angeben, woher der Eingang kam.';
   if (f.kundeArt === 'vorhanden' && !f.customerId) return 'Bitte einen Kunden wählen — oder „Neuer Kunde“.';
   if (f.kundeArt === 'neu' && !f.neukundeName.trim()) return 'Bitte den Namen des neuen Kunden angeben.';
   if (!f.anliegen.trim()) return 'Bitte das Anliegen beschreiben.';
+  if (!f.quelle) return 'Bitte angeben, woher der Eingang kam.';
   if (f.anliegen.length > 4000) return 'Das Anliegen ist zu lang (höchstens 4000 Zeichen).';
   if (f.neukundeEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.neukundeEmail.trim())) {
     return 'Die E-Mail-Adresse des neuen Kunden sieht nicht vollständig aus.';
@@ -107,11 +107,14 @@ export function wannText(ms: number): string {
   });
 }
 
-/** Wann, für eine Zeile der Liste: „heute 09:14“, sonst „Sa 07.11. 09:14“ — Tag und Uhrzeit bleiben beide. */
+/**
+ * Wann, für eine Zeile der Liste: „heute 09:14“, sonst nur der Tag „Sa 07.11.“
+ * (D2-T3) — die Uhrzeit sagt am selben Tag, wie lange jemand wartet; an einem
+ * anderen steht sie auf der Seite des Eingangs.
+ */
 export function wannKurz(ms: number, jetzt = Date.now()): string {
-  const tag = alsFeldzeit(ms).slice(0, 10);
-  const uhr = alsFeldzeit(ms).slice(11);
-  return `${tag === alsFeldzeit(jetzt).slice(0, 10) ? 'heute' : tagKurz(tag, jetzt)} ${uhr}`;
+  const [tag, uhr] = alsFeldzeit(ms).split('T');
+  return tag === alsFeldzeit(jetzt).slice(0, 10) ? `heute ${uhr}` : tagKurz(tag, jetzt);
 }
 
 /** Die Notiz einer Besichtigung aus dem Eingang — Ort, Ansprechpartner, Anliegen. */

@@ -93,7 +93,7 @@ const { default: EingangView } = await import('@/features/auftragseingang/Eingan
 
 function Adresse() {
   const l = useLocation();
-  return <output data-testid="adresse">{l.pathname}</output>;
+  return <output data-testid="adresse">{l.pathname}{l.search}</output>;
 }
 const zeige = () => render(
   <MemoryRouter initialEntries={[`/eingaenge/${ID}`]}>
@@ -189,14 +189,51 @@ describe('Offen — die Führung', () => {
     expect(screen.queryByRole('button', { name: 'Besichtigung vereinbaren' })).toBeNull();
   });
 
-  it('„Angebot anlegen“ legt den Entwurf an und führt zu ihm', async () => {
+  /*
+    A-12: vorher landete man auf der Akte und musste „Bearbeiten“ suchen.
+    GEGENPROBE (gesehen, am Code von vorher): die beiden ersten Fälle sind rot, der dritte bleibt grün.
+  */
+  it.each([
+    ['neu', true, 'Entwurf', '/quotes?bearbeiten=q1'],
+    ['gab es schon, noch Entwurf', false, 'Entwurf', '/quotes?bearbeiten=q1'],
+    ['gab es schon und ist versendet: die Akte', false, 'Versendet', '/quotes/q1'],
+  ])('„Angebot anlegen“ führt ins Formular, wo es etwas zu schreiben gibt — %s', async (_fall, neu, status, ziel) => {
+    const nutzer = userEvent.setup();
+    angebotStatus = status;
+    db.eingangZuAngebot.mockResolvedValueOnce({ quoteId: 'q1', quoteNumber: 'AN-2026-0042', neu });
+    zeige();
+    await weg(nutzer, 'Angebot anlegen');
+    const dialog = await screen.findByRole('dialog', { name: 'Angebot anlegen?' });
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Angebot anlegen' }));
+    expect(await screen.findByTestId('adresse')).toHaveTextContent(new RegExp(`${ziel.replace('?', '\\?')}$`));
+  });
+
+  /*
+    D2-T10, D2-T18. GEGENPROBE (gesehen, am Code von vorher): „Nummer des Auftraggebers — nicht angegeben“
+    stand da, und jeder offene Eingang erklärte sich mit „Wartet darauf …“.
+  */
+  it('eine freiwillige leere Nummer steht nicht da; worauf er wartet, sagt die Hilfe — ohne Kunden sagt es die Seite', async () => {
+    eingang = { ...OFFEN, auftraggeberNummer: undefined };
+    const v = zeige();
+    await wege();
+    expect(screen.queryByText('Nummer des Auftraggebers')).toBeNull();
+    expect(screen.queryByText(/Wartet darauf/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: /Hilfe/ }));
+    expect(await screen.findByText(/wartet darauf, Baustelle oder Angebot zu werden/)).toBeInTheDocument();
+    v.unmount();
+    eingang = { ...OFFEN, customerId: null, kundeName: undefined };
+    zeige();
+    expect(await screen.findByText('Ohne Kunden — bitte einen wählen, bevor er übernommen wird.')).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: „Angebot anlegen“ ruft die Datenbank mit diesem Eingang', async () => {
     const nutzer = userEvent.setup();
     zeige();
     await weg(nutzer, 'Angebot anlegen');
     const dialog = await screen.findByRole('dialog', { name: 'Angebot anlegen?' });
     await nutzer.click(within(dialog).getByRole('button', { name: 'Angebot anlegen' }));
     await waitFor(() => expect(db.eingangZuAngebot).toHaveBeenCalledWith(ID));
-    expect(await screen.findByTestId('adresse')).toHaveTextContent('/quotes/q1');
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/quotes');
   });
 
   it('ein neuer Kunde: die Rückfrage sagt, dass er angelegt wird', async () => {
@@ -260,7 +297,7 @@ describe('Offen — mit „Angebote schreiben“ (A-13)', () => {
     expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();
     await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Angebot anlegen' }));
     await waitFor(() => expect(db.eingangZuAngebot).toHaveBeenCalledWith(ID));
-    expect(await screen.findByTestId('adresse')).toHaveTextContent('/quotes/q1');
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/quotes?bearbeiten=q1');
   });
 
   it('ein neuer Kunde ohne „Kunden pflegen“: der Weg ist gesperrt und sagt, was zu tun ist', async () => {

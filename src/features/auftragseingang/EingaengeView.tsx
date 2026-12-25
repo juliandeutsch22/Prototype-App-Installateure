@@ -10,14 +10,13 @@ import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
-import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
 import { Zustand } from '@/components/Badge';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { bekannt } from '@/features/dashboard/start/ziele';
 import EingangFormular from './EingangFormular';
-import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
+import { neuFuerLaden, neuFuerLesen, ohneNeuFuer, zurueckZurAkte, type NeuFuer } from '@/features/customers/neuFuer';
 import { QUELLE_TEXT, STAENDE, STAND_TEXT, kundeText, wannKurz, zustandVon } from './eingangText';
 
 /**
@@ -52,7 +51,13 @@ export default function EingaengeView() {
   const [versuch, setVersuch] = useState(0);
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — sie holt dann nach.
   useBeiAktualisieren(() => setVersuch((v) => v + 1));
-  const [neu, setNeu] = useState(false);
+  /*
+    DAS FENSTER „NEUER EINGANG“ lebt je Öffnen (`nr`): Zeitpunkt und
+    Vorbelegung gelten ab dann. `fuer` ist die Akte, aus der es kam — dorthin
+    führt das Schließen zurück (D2-I3).
+  */
+  const [neu, setNeu] = useState<{ nr: number; offen: boolean; vorbelegt?: ComponentProps<typeof EingangFormular>['vorbelegt']; fuer?: NeuFuer } | null>(null);
+  const oeffnen = (mehr: Pick<NonNullable<typeof neu>, 'vorbelegt' | 'fuer'> = {}) => setNeu((alt) => ({ nr: (alt?.nr ?? 0) + 1, offen: true, ...mehr }));
   const liegenschaftenAn = useModul('kunden.liegenschaften');
 
   const companyId = user?.companyId;
@@ -61,7 +66,6 @@ export default function EingaengeView() {
     AUS DER KUNDEN- ODER LIEGENSCHAFTSAKTE (V3): „Neuer Eingang“ mit Kunde,
     Ort und Liegenschaft vorbelegt — ohne zweite Kundensuche.
   */
-  const [vorbelegt, setVorbelegt] = useState<ComponentProps<typeof EingangFormular>['vorbelegt'] | null>(null);
   const neuFuer = neuFuerLesen(parameter);
   const neuFuerSchluessel = neuFuer ? JSON.stringify(neuFuer) : null;
   useEffect(() => {
@@ -71,11 +75,10 @@ export default function EingaengeView() {
       const v = await neuFuerLaden(companyId, neuFuer);
       if (weg) return;
       if (darfEingangErfassen(user.role)) {
-        setVorbelegt({
-          kunde: v.kunde, ort: v.ort,
-          ...(v.liegenschaft ? { liegenschaft: v.liegenschaft, topId: neuFuer.top ?? '' } : {}),
+        oeffnen({
+          fuer: neuFuer,
+          vorbelegt: { kunde: v.kunde, ort: v.ort, ...(v.liegenschaft ? { liegenschaft: v.liegenschaft, topId: neuFuer.top ?? '' } : {}) },
         });
-        setNeu(true);
       }
       setParameter(ohneNeuFuer(parameter), { replace: true });
     })();
@@ -157,11 +160,16 @@ export default function EingaengeView() {
         title={kundeText(e)}
         nummer={e.nummer}
         zustand={eilig && <Zustand stand={eilig.stand}>{eilig.text}</Zustand>}
-        // Zuerst, worum es geht; darunter, wo es ist und woher es kam.
+        /*
+          Zuerst, worum es geht — gekürzt, ganz steht es auf der Seite des
+          Eingangs; darunter, wo es ist (D2-T3). Woher er kam, entscheidet hier
+          nichts und steht nur dort — außer mit einer Nummer des Auftraggebers:
+          nach der wird gesucht, also muss der Treffer sie zeigen.
+        */
         subtitle={(
           <>
             <span className="eingang-anliegen">{e.anliegen.trim().split('\n')[0]}</span>{' '}
-            <span className="block"><Angaben teile={[e.ort?.trim(), `${QUELLE_TEXT[e.quelle]}${e.auftraggeberNummer ? ` ${e.auftraggeberNummer}` : ''}`]} /></span>
+            <span className="block"><Angaben teile={[e.ort?.trim(), e.auftraggeberNummer?.trim() && `${QUELLE_TEXT[e.quelle]} ${e.auftraggeberNummer.trim()}`]} /></span>
           </>
         )}
         wert={<time dateTime={new Date(e.eingegangenAm).toISOString()}>{wannKurz(e.eingegangenAm)}</time>}
@@ -184,7 +192,7 @@ export default function EingaengeView() {
             aus den Portalen der Auftraggeber gibt es nicht: dafür fehlen deren Formate.
           </>
         }
-        action={darfErfassen ? <Button onClick={() => setNeu(true)}>Neuer Eingang</Button> : undefined}
+        action={darfErfassen ? <Button onClick={() => oeffnen()}>Neuer Eingang</Button> : undefined}
       />
 
       {/* Ohne Blattkopf: welcher Stand hier steht, sagt der Filter — „Offen“ stand sonst zweimal untereinander. */}
@@ -219,7 +227,7 @@ export default function EingaengeView() {
         )}
         {!fehler && zeilen && zeilen.length > 0 && (
           <>
-            <div className="eingang-liste"><List>{zeilen.map(zeile)}</List></div>
+            <div className="eingang-liste" role="group" aria-label={`${STAND_TEXT[stand]}e Eingänge`}><List>{zeilen.map(zeile)}</List></div>
             {weiter && <MehrAnzeigen anzahl={null} laedt={mehrLaeuft} onClick={() => void mehr()} />}
             {mehrFehler && (
               <div className="px-4 pb-4">
@@ -230,21 +238,23 @@ export default function EingaengeView() {
         )}
       </Card>
 
-      <BottomSheet open={neu} onClose={() => { setNeu(false); setVorbelegt(null); }} label="Neuer Eingang" auchBreit titel="Neuer Eingang">
-        {neu && (
-          <EingangFormular
-            companyId={companyId}
-            mitLiegenschaft={liegenschaftenAn}
-            vorbelegt={vorbelegt ?? undefined}
-            onGespeichert={(id) => {
-              setNeu(false);
-              setVorbelegt(null);
-              navigate(`/eingaenge/${id}`);
-            }}
-            onAbbrechen={() => { setNeu(false); setVorbelegt(null); }}
-          />
-        )}
-      </BottomSheet>
+      {neu && (
+        <EingangFormular
+          key={neu.nr}
+          offen={neu.offen}
+          companyId={companyId}
+          mitLiegenschaft={liegenschaftenAn}
+          vorbelegt={neu.vorbelegt}
+          onGespeichert={(id) => {
+            setNeu({ ...neu, offen: false });
+            navigate(`/eingaenge/${id}`);
+          }}
+          onSchliessen={() => {
+            setNeu({ ...neu, offen: false });
+            if (neu.fuer) zurueckZurAkte(navigate, neu.fuer);
+          }}
+        />
+      )}
     </div>
   );
 }

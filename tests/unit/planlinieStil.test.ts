@@ -681,14 +681,13 @@ describe('E72 Aufträge und Planung', () => {
     expect(PLANUNG).not.toMatch(/\.planung-fuss-knoepfe \{[^}]*column-reverse/);
     for (const datei of [
       'src/features/termine/TerminFormular.tsx',
-      'src/features/auftragseingang/EingangFormular.tsx',
     ]) {
       const q = quelle(datei);
       // Gegenprobe: `<div className="flex flex-wrap gap-2">` mit der Hauptaktion zuerst und Abbrechen als `ghost`.
       expect(q, datei).toMatch(/<div className="planung-fuss mt-0">\s*<div className="planung-fuss-knoepfe">\s*<Button type="button" variant="secondary" onClick=\{onAbbrechen\}[^\n]*\n\s*<Button type="submit"/);
     }
     // Paket 18: die Fenster mit eigenem Entwurf haben den gemeinsamen Fuß; dessen Reihenfolge hält der Baustein.
-    for (const datei of ['liegenschaften/LiegenschaftFormular', 'liegenschaften/TopFormular', 'liegenschaften/BeteiligterFormular', 'customers/CustomersView', 'projects/BaustelleNeu']) {
+    for (const datei of ['auftragseingang/EingangFormular', 'liegenschaften/LiegenschaftFormular', 'liegenschaften/TopFormular', 'liegenschaften/BeteiligterFormular', 'customers/CustomersView', 'projects/BaustelleNeu']) {
       expect(quelle(`src/features/${datei}.tsx`), datei).toMatch(/<Fensteraktionen\s+fest/);
       expect(quelle(`src/features/${datei}.tsx`), datei).toMatch(/zweit=\{<Button type="button" variant="secondary" onClick=\{abbrechen\}[^\n]*>Abbrechen<\/Button>\}/);
     }

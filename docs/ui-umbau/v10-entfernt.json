@@ -2052,5 +2052,36 @@
     "text": "PDF",
     "seit": "2026-11-29",
     "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingaengeView.tsx",
+    "art": "beschriftung",
+    "text": "Neuer Eingang",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in EingangFormular.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangView.tsx",
+    "art": "beschriftung",
+    "text": "Eingang bearbeiten",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in EingangFormular.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Eingang erfassen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Eingang anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangFormular.tsx",
+    "art": "name",
+    "text": "Eingang ändern|Eingang erfassen",
+    "ziel": "form",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Eingang anlegen“, an derselben Stelle (D2-B4)"
   }
 ]

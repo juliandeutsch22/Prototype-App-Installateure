@@ -745,7 +745,7 @@ export default function BaustellenakteView() {
       <Metric
         label="Ende geplant"
         // Leer: der Schritt statt des Strichs (D2-T10); die Zelle bleibt, sonst spränge der Kopf.
-        value={fmtDatum(b.endDate) || (darfAendern ? 'festlegen' : '—')}
+        value={fmtDatum(b.endDate) || (darfAendern ? <span className="text-brand">festlegen</span> : '—')}
         onOeffnen={!b.endDate && darfAendern ? () => bearbeiten(false) : undefined}
         tone={endeVorbei(b, todayStr()) ? 'warning' : 'default'}
         hint={endeVorbei(b, todayStr()) ? 'überschritten' : b.endDate === todayStr() ? 'heute' : wochentag(b.endDate)}

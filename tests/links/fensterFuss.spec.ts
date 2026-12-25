@@ -57,7 +57,7 @@ const FAELLE: Fall[] = [
   { fenster: 'Artikel', pfad: '/lager', weg: 'zeile', haupt: 'Wareneingang' },
   { fenster: 'Handwerksschein', pfad: '/worksheets', weg: 'zeile', haupt: 'Weiterbearbeiten' },
   { fenster: 'Antrag stellen', pfad: '/vacations', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390 },
-  { fenster: 'Neuer Eingang', pfad: '/eingaenge', weg: 'haupt', haupt: 'Eingang erfassen' },
+  { fenster: 'Neuer Eingang', pfad: '/eingaenge', weg: 'haupt', haupt: 'Eingang anlegen' },
   { fenster: 'Einsatz planen', pfad: '/assignments/woche', weg: 'haupt', haupt: 'Einsatz speichern' },
   { fenster: 'Neuer Kunde', pfad: '/customers', weg: 'haupt', haupt: 'Kunde anlegen' },
   { fenster: 'Kunde bearbeiten (Liste)', pfad: '/customers', weg: async (page) => { await zeilenmenue('Bearbeiten')(page); await aendern(page); }, haupt: 'Speichern' },

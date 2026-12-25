@@ -53,7 +53,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'Speichern',
     trifft: muster(/^Änderung(en)? speichern$/),
     heute: {
-      'src/features/auftragseingang/EingangFormular.tsx': 1,
       'src/features/orders/MaterialCatalog.tsx': 1,
       'src/features/quotes/QuotesView.tsx': 1,
       'src/features/termine/TerminFormular.tsx': 1,
@@ -65,7 +64,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Baustelle anlegen“',
     trifft: muster(/^(Anlegen|Eingang erfassen)$/),
     heute: {
-      'src/features/auftragseingang/EingangFormular.tsx': 2,
       'src/features/maintenance/WartungenView.tsx': 1,
       'src/features/materials/OffeneLieferantenartikel.tsx': 1,
     },

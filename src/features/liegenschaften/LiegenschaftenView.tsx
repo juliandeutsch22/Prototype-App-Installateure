@@ -157,6 +157,8 @@ export default function LiegenschaftenView() {
         )}
         {!fehler && zeilen && zeilen.length > 0 && (
           <>
+            {/* Der Blattkopf „Aktive Liegenschaften“ ist weg (D2-B8); der Name bleibt für die Vorlesehilfe. */}
+            <div role="group" aria-label={auswahl === 'aktiv' ? 'Aktive Liegenschaften' : 'Alle Liegenschaften'}>
             <List>
               {zeilen.map((l) => (
                 <ListRow
@@ -169,6 +171,7 @@ export default function LiegenschaftenView() {
                 />
               ))}
             </List>
+            </div>
             {weiter && <MehrAnzeigen anzahl={null} laedt={mehrLaeuft} onClick={() => void mehr()} />}
             {mehrFehler && (
               <div className="px-4 pb-4">

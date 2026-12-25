@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Auftragseingang } from '@/types';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * DAS FORMULAR EINES EINGANGS (M02b, A11): Pflicht sind Quelle, Kunde (ein
@@ -46,12 +47,14 @@ const gespeichert = vi.fn();
 const zeige = (eingang?: Auftragseingang) => render(
   <MemoryRouter>
     <ToastProvider>
-      <EingangFormular companyId="perl" eingang={eingang} jetzt={JETZT} onGespeichert={gespeichert} onAbbrechen={vi.fn()} />
+      <EingangFormular companyId="perl" eingang={eingang} jetzt={JETZT} onGespeichert={gespeichert} onSchliessen={vi.fn()} />
     </ToastProvider>
   </MemoryRouter>,
 );
 
 beforeEach(() => {
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('v1', 'perl');
   eingangAnlegen.mockClear();
   eingangAendern.mockClear();
   gespeichert.mockClear();
@@ -61,16 +64,30 @@ describe('Pflichtangaben', () => {
   it('ohne Quelle, Kunde und Anliegen wird nichts geschickt — ein Satz sagt, was fehlt', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
-    expect(await screen.findByText(/woher der Eingang kam/)).toBeInTheDocument();
-    await nutzer.selectOptions(screen.getByLabelText(/Quelle/), 'telefon');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     expect(await screen.findByText(/einen Kunden wählen/)).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Neuer Kunde' }));
     await nutzer.type(screen.getByLabelText(/^Name/), 'Familie Neu');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     expect(await screen.findByText(/das Anliegen beschreiben/)).toBeInTheDocument();
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Tropft');
+    // Die Quelle bleibt Pflicht ohne Vorgabe (E-F24).
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
+    expect(await screen.findByText(/woher der Eingang kam/)).toBeInTheDocument();
     expect(eingangAnlegen).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  DIE REIHENFOLGE DES GESPRÄCHS (D2-C1): wer, worum, wie eilig. GEGENPROBE
+  (gesehen, am Code von vorher): die Quelle stand vorn, das Anliegen hinter
+  Ort und Ansprechpartner.
+*/
+describe('Reihenfolge der Felder (D2-C1)', () => {
+  it('Kunde, Anliegen, Dringlichkeit — dann Quelle und der Rest', () => {
+    zeige();
+    const kennungen = [...document.querySelectorAll('form input, form select, form textarea')].map((x) => x.id).filter((x) => /^eingang-(kunde|anliegen|dringlichkeit|quelle|auftraggeber|ort)/.test(x));
+    expect(kennungen.map((x) => x.split('-')[1])).toEqual(['kunde', 'anliegen', 'dringlichkeit', 'quelle', 'auftraggeber', 'ort']);
   });
 });
 
@@ -88,8 +105,8 @@ describe('Erfassen', () => {
     await nutzer.type(screen.getByLabelText('Ort'), 'Wien');
     await nutzer.type(screen.getByLabelText('Telefon'), '0664 9');
     await nutzer.type(screen.getByLabelText('Ansprechpartner vor Ort'), 'Hr. Hausmeister');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Wasserfleck an der Decke');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Wasserfleck an der Decke');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(1));
     expect(eingangAnlegen.mock.calls[0][1]).toEqual({
       quelle: 'hausverwaltung', auftraggeberNummer: 'HV-2026-17', customerId: null,
@@ -110,8 +127,8 @@ describe('Erfassen', () => {
     expect(screen.getByLabelText('Ort des Einsatzes')).toHaveValue('Hauptplatz 1, 8010 Graz');
     await nutzer.clear(screen.getByLabelText('Ort des Einsatzes'));
     await nutzer.type(screen.getByLabelText('Ort des Einsatzes'), 'Ferienhaus, 8970 Schladming');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Therme störung');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Therme störung');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(1));
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({
       customerId: 'k1', neukundeName: null, ort: 'Ferienhaus, 8970 Schladming', dringlichkeit: 'normal',
@@ -127,10 +144,10 @@ describe('Ändern', () => {
       kundeName: 'Familie Huber', anliegen: 'Tropft', dringlichkeit: 'normal', eingegangenAm: JETZT, ort: 'Hauptplatz 1, 8010 Graz',
     };
     zeige(E);
-    expect(screen.getByLabelText('Anliegen')).toHaveValue('Tropft');
+    expect(screen.getByLabelText(/^Anliegen/)).toHaveValue('Tropft');
     expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
     await nutzer.selectOptions(screen.getByLabelText('Dringlichkeit'), 'notfall');
-    await nutzer.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(eingangAendern).toHaveBeenCalledTimes(1));
     expect(eingangAendern.mock.calls[0][0]).toBe('e1');
     expect(eingangAendern.mock.calls[0][1]).toMatchObject({ dringlichkeit: 'notfall', customerId: 'k1', quelle: 'email' });
@@ -153,7 +170,7 @@ describe('Vorschläge aus der Liegenschaft (A-11)', () => {
   const formular = (mehr: Record<string, unknown> = {}) => render(
     <MemoryRouter>
       <ToastProvider>
-        <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onAbbrechen={vi.fn()} {...mehr} />
+        <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onSchliessen={vi.fn()} {...mehr} />
       </ToastProvider>
     </MemoryRouter>,
   );
@@ -184,7 +201,7 @@ describe('Vorschläge aus der Liegenschaft (A-11)', () => {
     expect(screen.queryByLabelText(/^Name/)).toBeNull();
     expect(await screen.findByText('Firma Maier')).toBeInTheDocument();
     await nutzer.type(screen.getByLabelText(/Anliegen/), 'Therme tropft');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalled());
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({
       customerId: 'k2', neukundeName: null, liegenschaftId: 'l1', topId: 't2',
@@ -213,7 +230,7 @@ describe('Liegenschaft und Top (M02c)', () => {
     render(
       <MemoryRouter>
         <ToastProvider>
-          <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onAbbrechen={vi.fn()} />
+          <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onSchliessen={vi.fn()} />
         </ToastProvider>
       </MemoryRouter>,
     );
@@ -225,8 +242,8 @@ describe('Liegenschaft und Top (M02c)', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'WHA Hauptstraße 12' }));
     expect(screen.getByLabelText('Ort des Einsatzes')).toHaveValue('Hauptstraße 12, 1010 Wien');
     await nutzer.selectOptions(await screen.findByLabelText('Top'), 'Top 2');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Wasser im Keller');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Wasser im Keller');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(1));
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({ liegenschaftId: 'l1', topId: 't2', ort: 'Hauptstraße 12, 1010 Wien' });
   });
@@ -278,8 +295,8 @@ describe('Der Ort folgt dem Kunden (A7)', () => {
     expect(ort()).toHaveValue('Hauptplatz 1, 8010 Graz');
     await waehle(nutzer, 'Mai', /Firma Maier/);
     expect(ort()).toHaveValue('Lendkai 5, 8020 Graz');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Heizung kalt');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Heizung kalt');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(1));
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({ customerId: 'k2', ort: 'Lendkai 5, 8020 Graz' });
   });
@@ -300,8 +317,8 @@ describe('Der Ort folgt dem Kunden (A7)', () => {
     await nutzer.type(screen.getByLabelText('Straße'), 'Neugasse 3');
     await nutzer.type(screen.getByLabelText('PLZ'), '1010');
     await nutzer.type(screen.getByLabelText('Ort'), 'Wien');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Tropft');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Tropft');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(1));
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({ customerId: null, ort: 'Neugasse 3, 1010 Wien' });
   });
@@ -348,7 +365,7 @@ describe('Der Ort folgt dem Kunden (A7)', () => {
     render(
       <MemoryRouter>
         <ToastProvider>
-          <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onAbbrechen={vi.fn()} />
+          <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onSchliessen={vi.fn()} />
         </ToastProvider>
       </MemoryRouter>,
     );
@@ -368,7 +385,7 @@ describe('Vorbelegt aus der Akte (V3)', () => {
     render(
       <MemoryRouter>
         <ToastProvider>
-          <EingangFormular companyId="perl" jetzt={JETZT} onGespeichert={gespeichert} onAbbrechen={vi.fn()}
+          <EingangFormular companyId="perl" jetzt={JETZT} onGespeichert={gespeichert} onSchliessen={vi.fn()}
             vorbelegt={{ kunde: HUBER as never, ort: HUBER.address }} />
         </ToastProvider>
       </MemoryRouter>,
@@ -376,7 +393,7 @@ describe('Vorbelegt aus der Akte (V3)', () => {
     expect(await screen.findByRole('button', { name: 'Anderen Kunden wählen' })).toBeInTheDocument();
     expect(screen.getByLabelText('Ort des Einsatzes')).toHaveValue('Hauptplatz 1, 8010 Graz');
     await nutzer.selectOptions(screen.getByLabelText(/Quelle/), 'telefon');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Therme tropft');
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Therme tropft');
     await nutzer.click(screen.getByRole('button', { name: /speichern|erfassen|anlegen/i }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalled());
     expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({ customerId: 'k1', ort: 'Hauptplatz 1, 8010 Graz' });
@@ -397,10 +414,10 @@ describe('Eingang erfassen — die Kennung', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Neuer Kunde' }));
     await nutzer.type(screen.getByLabelText(/^Name/), 'Familie Neu');
     await nutzer.type(screen.getByLabelText('Telefon'), '0664 9');
-    await nutzer.type(screen.getByLabelText('Anliegen'), 'Wasserfleck');
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.type(screen.getByLabelText(/^Anliegen/), 'Wasserfleck');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await screen.findByText(/Keine Verbindung/);
-    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang anlegen' }));
     await waitFor(() => expect(eingangAnlegen).toHaveBeenCalledTimes(2));
     const [a, b] = eingangAnlegen.mock.calls.map((c) => c[2]);
     expect(a).toMatch(/^[0-9a-f-]{36}$/);

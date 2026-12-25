@@ -25,8 +25,14 @@
   }
   @media (prefers-reduced-motion: reduce) { .eingang-weg { transition: none; } .eingang-weg:active { transform: none; } }
 
-  /* Eingangsliste: worum es geht, in der Schrift des Inhalts; Ort und Herkunft darunter leiser. */
-  .eingang-anliegen { display: block; color: var(--text); }
+  /*
+    Eingangsliste: worum es geht, in der Schrift des Inhalts — eine Zeile, am
+    Handy zwei (D2-T3). Gekürzt wird nur das Anliegen: die Begleitzeile als
+    Ganzes auf zwei Zeilen nahm bei einem langen den Ort mit.
+  */
+  .eingang-liste .zeile-meta { display: block; overflow: visible; }
+  .eingang-anliegen { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); }
+  @media (min-width: 760px) { .eingang-anliegen { -webkit-line-clamp: 1; } }
   .eingang-liste .zeile-wert { font-size: var(--groesse-begleit); color: var(--text-muted); }
   @media (max-width: 1199px) {
     .eingang-liste .zeile-gestapelt > .zeile-stand { justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; }
