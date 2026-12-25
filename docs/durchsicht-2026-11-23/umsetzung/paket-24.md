@@ -281,3 +281,20 @@ die Antwort nicht wartet; `kalender` bekommt keine Daten.
 Die Linkprüfung fand die Vorschau unvollständig: fünf neue Abfragen lieferten dort nichts statt ihrer Form, und das
 Rechnungsfenster stürzte ab (sechs Prüfungen rot; die App selbst war nicht betroffen). `vorschauErsatz.test.ts` hält die
 Formen jetzt fest, ohne die Einträge ist sie rot.
+
+## Fund beim Prüfen — ein angezeigter Timer-Schritt übersteht das Neuladen
+
+Der Browserweg `arbeitstag` war am Tablet im Querformat einmal rot: „Pause“ stand da, nach dem sofortigen Seitenwechsel
+lief die Uhr weiter, und beim Server war kein Aufruf angekommen. Die Anzeige springt sofort um (C4, E90), im
+Ausgangsfach liegt der Schritt erst, wenn IndexedDB geschrieben hat. Lud die Seite dazwischen neu, war er weg. Der
+Fehler ist älter als dieses Paket und betraf Start, Pause, Weiter, Wechsel, Stopp und Verwerfen.
+
+`timerSenden` merkt den Schritt jetzt vor dem ersten Warten in `localStorage`; `zeitsitzungenLaden` legt ihn ins Fach,
+falls er dort fehlt. Doppelt zählt er nicht: `zeit_timer_befehl` erkennt ihn an `p_befehl`, die Anzeige an der Revision.
+Der Eintrag gehört der Person und dem Betrieb. **Grenze:** ohne `localStorage` (gesperrter Speicher) bleibt es wie
+bisher — das liegt am Gerät.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `arbeitstag` (Browser, Telefon und Tablet quer), das Fach öffnet absichtlich nicht | grün, 1 neu | `zeitsitzungen.ts` in alter Fassung: in beiden rot |
+| `zeitsitzungenLaden` (Einheit) | grün, 5 neu | der fünfte Fall hält fest, was gleich bleibt |
