@@ -400,3 +400,13 @@ Kennung einer Abbuchung, keine zusätzliche Abfrage ohne Anzeichen. Gemessen mit
 319 ms über den ganzen Bestand (kommt im Ablauf nicht vor), 81 ms für 40 Rechnungsnummern.
 
 **Benannte Grenze:** nie vorgewählt (liegt bei den Banken, Grenzen-Dokument).
+
+## Reste aus Paket 3 und 4
+
+- **A-3 (Angebot):** Lässt sich beim Kundenwechsel der Kunde der Baustelle nicht nachladen, sagt es das Formular
+  („Ob … zu diesem Kunden gehört, ließ sich nicht prüfen. Der Nachtrag bleibt; die Annahme prüft es.“). Der Satz geht,
+  sobald das Nachladen gelingt oder der Nachtrag weggenommen wird.
+- **G-4 (Export):** Die Meldung zum fehlenden Bankkonto nennt Überweisungen statt aller Zahlungseingänge.
+
+**Prüfung.** `QuotesView.test.tsx` (drei neue, zwei davon davor rot; der dritte hält die späte Antwort fest), `bmdExport.test.ts` (Wortlaut, davor rot). Bleibt gleich:
+gelingt das Nachladen, löst der andere Kunde den Nachtrag; derselbe Kunde behält ihn.

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -133,6 +133,7 @@ const authWert = {
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 
 const { default: QuotesView } = await import('@/features/quotes/QuotesView');
+const { listProjectsByIds } = await import('@/lib/db/projects');
 
 function zeichne() {
   return render(
@@ -1944,9 +1945,9 @@ describe('Der nächste Schritt nach der Annahme (V4)', () => {
   Satz), und eine fremde Baustelle lässt sich nicht wählen.
 */
 describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
-  function zeichneMitBaustelle() {
+  function zeichneMitBaustelle(ort = '/quotes?baustelle=p9') {
     return render(
-      <MemoryRouter initialEntries={['/quotes?baustelle=p9']}>
+      <MemoryRouter initialEntries={[ort]}>
         <ToastProvider>
           <QuotesView />
         </ToastProvider>
@@ -1988,6 +1989,66 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
     expect(await screen.findByText('PR-2026-0009 gehört zu Gemeinde Neudorf — ein Nachtrag geht nur an eine Baustelle desselben Kunden.'))
       .toBeInTheDocument();
     expect(screen.queryByText(/Nachtrag zu PR-2026-0009/)).toBeNull();
+  });
+
+  /*
+    GESCHEITERTES NACHLADEN (Paket 24). Beim Bearbeiten kennt das Formular den
+    Kunden der Baustelle noch nicht. Gegenprobe: vorher blieb die Zuordnung
+    ohne ein Wort stehen.
+  */
+  const NICHT_GEPRUEFT = 'Ob PR-2026-0009 zu diesem Kunden gehört, ließ sich nicht prüfen. Der Nachtrag bleibt; die Annahme prüft es.';
+  async function entwurfMitNachtrag() {
+    angebote.push({
+      id: 'q7', companyId: 'perl', quoteNumber: 'AN-2026-0070', customerId: 'k1', customerName: 'Gemeinde Neudorf',
+      address: 'Rathausplatz 1', quoteDate: '2026-09-01', validUntil: '2099-01-01', status: 'Entwurf',
+      projectId: 'p9', projectNumber: 'PR-2026-0009', positions: [{ label: 'Therme', qty: 1, unit: 'Stk', unitPrice: 1000, netto: 1000 }],
+      subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, kalkulierteStunden: 0, notes: '',
+    } as (typeof angebote)[number]);
+    zeichneMitBaustelle('/quotes?bearbeiten=q7');
+    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+  }
+
+  it('lässt sich die Baustelle nicht nachladen, bleibt der Nachtrag — mit einem Satz; „Kein Nachtrag“ nimmt ihn weg', async () => {
+    const nutzer = userEvent.setup();
+    await entwurfMitNachtrag();
+    vi.mocked(listProjectsByIds).mockRejectedValueOnce(new Error('kein Netz'));
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    expect(await screen.findByText(NICHT_GEPRUEFT)).toBeInTheDocument();
+    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    await nutzer.click(screen.getByText(/^Weitere Angaben/));
+    await nutzer.click(screen.getByRole('button', { name: /^Kein Nachtrag/ }));
+    expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull();
+  });
+
+  it('scheitert es erst, nachdem der Nachtrag weggenommen ist, steht nichts mehr da', async () => {
+    const nutzer = userEvent.setup();
+    await entwurfMitNachtrag();
+    let scheitern: (e: Error) => void = () => undefined;
+    vi.mocked(listProjectsByIds).mockImplementationOnce(() => new Promise((_ok, nein) => { scheitern = nein; }));
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    await nutzer.click(screen.getByText(/^Weitere Angaben/));
+    await nutzer.click(screen.getByRole('button', { name: /^Kein Nachtrag/ }));
+    await act(async () => scheitern(new Error('kein Netz')));
+    expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull();
+  });
+
+  it('gelingt das Nachladen beim nächsten Kundenwechsel, verschwindet der Satz', async () => {
+    const nutzer = userEvent.setup();
+    await entwurfMitNachtrag();
+    vi.mocked(listProjectsByIds).mockRejectedValueOnce(new Error('kein Netz'));
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    expect(await screen.findByText(NICHT_GEPRUEFT)).toBeInTheDocument();
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    await waitFor(() => expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull());
+    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: gelingt es, löst der andere Kunde den Nachtrag', async () => {
+    const nutzer = userEvent.setup();
+    await entwurfMitNachtrag();
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    expect(await screen.findByText('Nachtrag gelöst — PR-2026-0009 gehört zu Gemeinde Neudorf.')).toBeInTheDocument();
+    expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull();
   });
 
   it('bleibt gleich: derselbe Kunde behält den Nachtrag', async () => {

@@ -506,7 +506,7 @@ export function buildBmdCsv(
   Zahlungsstapel fehlt“ — sie nennen das Feld im Kontenrahmen.
 */
 const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
-  Überweisung: { zweck: 'bank', fehlt: 'Bankkonto (für Zahlungseingänge und Rückzahlungen)' },
+  Überweisung: { zweck: 'bank', fehlt: 'Bankkonto (für Überweisungen und überwiesene Rückzahlungen)' },
   Bar: { zweck: 'kassa', fehlt: 'Kassakonto (für Barzahlungen und Rückzahlungen in bar)' },
   Karte: { zweck: 'karte', fehlt: 'Verrechnungskonto für Kartenzahlungen (Bankomat- und Kreditkarte)' },
   Sonstiges: {

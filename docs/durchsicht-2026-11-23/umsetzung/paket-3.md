@@ -143,9 +143,8 @@ Einspielen der Migration.
 - **N-G-4 für ältere App-Fassungen**: ein Gerät mit altem Stand kann weiter 0,3333 senden;
   G-16 prüft die übergebenen Werte und nimmt es an, gespeichert wird gerundet (Grenze bis
   zum Neuladen; Grund: ältere App, Regel 14).
-- **Offen (Frage)**: A-3 lädt beim Kundenwechsel den Kunden der Baustelle nach, wenn er
-  nicht bekannt ist; scheitert das Nachladen, bleibt die Zuordnung still — die Annahme prüft
-  dann selbst. Ob dort ein Satz stehen soll, ist nicht entschieden.
+- A-3, gescheitertes Nachladen des Kunden der Baustelle: seit Paket 24 (Teil 3) steht dort
+  ein Satz, der Nachtrag bleibt und die Annahme prüft.
 
 ## Für das Zusammenführen
 
