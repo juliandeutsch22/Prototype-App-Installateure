@@ -7,7 +7,7 @@ import type { AppUser, Assignment, Betriebsurlaub, Project, Termin } from '@/typ
 import FormularFenster from '@/components/FormularFenster';
 import { useToast } from '@/components/Toast';
 import { naechsterWerktag } from './umplanen';
-import { tagKurzText } from './WochenEintraege';
+import { wochentagKurz } from './einsatzZeit';
 import Button from '@/components/Button';
 import { SelectField } from '@/components/Field';
 import { useModul } from '@/lib/useModule';
@@ -114,8 +114,8 @@ export default function EinsatzFenster({
     ? [
       { label: 'Verschieben …', onSelect: () => gespeichert(() => aktionen.onVerschieben(hier)) },
       hier.length === 1
-        ? { label: `Auf ${tagKurzText(nach)} kopieren`, onSelect: () => gespeichert(() => aktionen.onKopieren(hier[0], nach)) }
-        : { label: `Auf ${tagKurzText(nach)} kopieren …`, onSelect: () => gespeichert(() => aktionen.onVerschieben(hier, nach)) },
+        ? { label: `Auf ${wochentagKurz(nach)} kopieren`, onSelect: () => gespeichert(() => aktionen.onKopieren(hier[0], nach)) }
+        : { label: `Auf ${wochentagKurz(nach)} kopieren …`, onSelect: () => gespeichert(() => aktionen.onVerschieben(hier, nach)) },
       { label: 'Entfernen …', danger: true, onSelect: () => gespeichert(() => aktionen.onEntfernen(hier)) },
     ]
     : [];

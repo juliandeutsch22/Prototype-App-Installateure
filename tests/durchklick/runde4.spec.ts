@@ -392,7 +392,7 @@ test.describe('Einsatzplanung', () => {
       const blatt = page.getByRole('dialog', { name: 'Alle Einsätze' });
       const einsatz = blatt.getByRole('region', { name: `Einsatz ${BAUSTELLE.kunde} (${BAUSTELLE.nummer})` });
       await expect(einsatz.getByText('ganzer Tag, ohne Uhrzeit')).toBeVisible();
-      await einsatz.getByRole('button', { name: `${BAUSTELLE.kunde} ${BAUSTELLE.nummer}` }).click();
+      await einsatz.getByRole('button', { name: `${BAUSTELLE.kunde} (${BAUSTELLE.nummer}) bearbeiten` }).click();
 
       const fenster = page.getByRole('dialog', { name: 'Einsatz bearbeiten' });
       await fenster.getByLabel('Beginn (optional)').fill('07:00');

@@ -2,6 +2,7 @@ import type { HTMLAttributes } from 'react';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import Icon from '@/components/Icon';
 import { naechsterWerktag, type Last } from './umplanen';
+import { wochentagKurz } from './einsatzZeit';
 import { artName } from '@/features/termine/terminText';
 import { alsHelferEingestuft, istLehrling } from './stufeImEinsatz';
 import type { TagBaustelle, Zelle } from './planTypen';
@@ -180,8 +181,8 @@ function Einsatzblock({
           type="button"
           className="einsatz-knopf"
           tabIndex={-1}
-          aria-label={`Auf ${tagKurzText(nach)} kopieren`}
-          title={`Auf ${tagKurzText(nach)} kopieren`}
+          aria-label={`Auf ${wochentagKurz(nach)} kopieren`}
+          title={`Auf ${wochentagKurz(nach)} kopieren`}
           onClick={() => aktionen.onKopieren(a, b.name, nach)}
         >
           <Icon name="kopieren" size={18} />
@@ -197,12 +198,6 @@ function Einsatzblock({
       </div>
     </div>
   );
-}
-
-/** „Mo 16.11.“ — für den Knopf „Auf … kopieren“. */
-export function tagKurzText(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  return `${new Intl.DateTimeFormat('de-AT', { weekday: 'short' }).format(d).replace('.', '')} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
 }
 
 /** DER TERMIN-EINTRAG: helles Blatt mit feiner Linie, ohne Markierung; ein Klick öffnet „Termin ändern“. */

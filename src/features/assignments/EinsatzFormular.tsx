@@ -1622,7 +1622,7 @@ export default function EinsatzFormular({
   */
   return (
     <div className="space-y-6">
-      <section aria-label="Baustelle und Mitarbeiter">{einteilung}</section>
+      <section aria-label="Einteilung">{einteilung}</section>
       <section aria-label="Aufgabe und Uhrzeit">
         <h3 className="planung-abschnitt">Aufgabe und Uhrzeit</h3>
         <div className="[&>:first-child]:mt-0">{aufgabe}</div>
