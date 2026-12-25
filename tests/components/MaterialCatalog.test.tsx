@@ -535,6 +535,24 @@ describe('Verkaufspreis aus Einkauf plus Aufschlag (M31)', () => {
     expect(screen.getByLabelText(/Verkaufspreis/)).toHaveValue('14,00');
   });
 
+  it('M-5: sagt am Preis, ob ihn die App gerechnet hat', async () => {
+    angemeldet = CHEF;
+    materialien = [{ id: 'm1', companyId: 'perl', name: 'Fitting', stock: 0, verkaufspreis: 14, verkaufspreisKalkuliert: true } as WithId<Material>];
+    const nutzer = userEvent.setup();
+    zeige();
+    await ersterArtikel(nutzer);
+    expect(screen.getByText(/Aus Einkauf und Aufschlag gerechnet/)).toBeInTheDocument();
+  });
+
+  it('M-5: an einem von Hand gesetzten Preis steht nichts dazu', async () => {
+    angemeldet = CHEF;
+    materialien = [{ id: 'm1', companyId: 'perl', name: 'Fitting', stock: 0, verkaufspreis: 14 } as WithId<Material>];
+    const nutzer = userEvent.setup();
+    zeige();
+    await ersterArtikel(nutzer);
+    expect(screen.queryByText(/Aus Einkauf und Aufschlag gerechnet/)).toBeNull();
+  });
+
   it('ohne Aufschlag kein Vorschlag', async () => {
     angemeldet = CHEF;
     materialien = [{ id: 'm1', companyId: 'perl', name: 'Fitting', stock: 0 } as WithId<Material>];

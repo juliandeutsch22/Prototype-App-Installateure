@@ -195,6 +195,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'urlaub_teile',
   'urlaubstage_je_person',
   'verarbeiter_aenderungen',
+  // M-5 (Paket 25): die Vorschau zu „Verkaufspreise nachziehen“.
+  'verkaufspreise_abweichend',
   'wartung_erledigt_vorschlaege',
   'wartungen_faellig_stand',
   'wochenplan_abwesend',

@@ -1229,6 +1229,12 @@ export interface Material {
    */
   verkaufspreis?: number;
   /**
+   * Die App hat den Verkaufspreis aus Einkauf und Aufschlag gerechnet (M-5):
+   * nach einem Preisupdate schlägt sie ihn neu vor. Sonst ist er von Hand
+   * gesetzt und bleibt. Den Merker setzt die Datenbank, die Ansicht liest ihn.
+   */
+  verkaufspreisKalkuliert?: boolean;
+  /**
    * Einkaufspreis netto je Einheit, in Euro — was der BETRIEB zahlt.
    *
    * Die andere Hälfte der Rechnung. Der Verkaufspreis darüber bestimmt den

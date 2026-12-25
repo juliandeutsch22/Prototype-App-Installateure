@@ -32,6 +32,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { useModul } from '@/lib/useModule';
 import { fmtMenge } from '@/lib/belegLayout';
 import { datumAT } from '@/lib/datum';
+import { VerkaufspreiseHinweis } from './VerkaufspreiseNachziehen';
 
 /**
  * Den Artikelkatalog des Grosshändlers einspielen — erst ansehen, dann
@@ -392,6 +393,7 @@ export default function KatalogImport({
         {verlaufAn && fertigerLauf && (bericht.preisspruenge ?? 0) > 0 && (
           <Preisspruenge laufId={fertigerLauf} />
         )}
+        <VerkaufspreiseHinweis />
         <Protokoll laeufe={laeufe} inArbeit={laufInArbeit} onVerwerfen={setVerwerfenFrage} />
         {frage}
       </div>

@@ -110,6 +110,7 @@ const TABELLEN: Record<string, string> = {
   urlaubsanspruch_aendern: 'time_entries',
   urlaubsanspruch_aenderung_entfernen: 'time_entries',
   urlaubsjahr_umstellen: 'time_entries',
+  verkaufspreise_nachziehen: 'materials',
   verkaufspreise_vorschlagen: 'materials',
   wartung_einplanen: 'projects',
   wegzeit_umstellen: 'time_entries',

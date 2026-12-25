@@ -15,6 +15,9 @@ import KatalogImport from '@/features/materials/KatalogImport';
  */
 
 const laufAnlegen = vi.fn();
+// M-5: der Vergleich der Verkaufspreise mit dem neuen Einkauf.
+const abweichend = vi.fn();
+vi.mock('@/lib/db/materials', () => ({ verkaufspreiseAbweichend: (...a: unknown[]) => abweichend(...a), verkaufspreiseNachziehen: vi.fn() }));
 const zeilenSchicken = vi.fn();
 const uebernehmen = vi.fn();
 const rabattsatzSetzen = vi.fn();
@@ -121,6 +124,7 @@ async function einlesen(inhalt: string) {
 beforeEach(() => {
   reihenfolge = [];
   saetze = [];
+  abweichend.mockReset().mockResolvedValue({ gesamt: 0, vonProzent: null, bisProzent: null, stand: '', feste: 0, einheitWeicht: 0, zeilen: [] });
   laufAnlegen.mockReset().mockResolvedValue('lauf-1');
   zeilenSchicken.mockReset().mockResolvedValue(undefined);
   uebernehmen.mockReset().mockResolvedValue({
@@ -273,6 +277,15 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     expect(screen.getByRole('button', { name: /Wird übernommen/ })).toBeInTheDocument();
     weiter();
     expect(await screen.findByText('Übernommen')).toBeInTheDocument();
+  });
+
+  it('M-5: neue Verkaufspreise werden nach der Übernahme vorgeschlagen, nicht im Probelauf', async () => {
+    abweichend.mockResolvedValue({ gesamt: 3, vonProzent: 2, bisProzent: 8, stand: 's', feste: 0, einheitWeicht: 0, zeilen: [] });
+    await einlesen(SAUBER);
+    expect(abweichend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
+    expect(await screen.findByText(/3 kalkulierte Verkaufspreise passen nicht mehr zum Einkauf/)).toBeInTheDocument();
+    expect(screen.getByText('Übernommen')).toBeInTheDocument();
   });
 
   it('nach einem Abbruch setzt „Weiter übernehmen“ beim Rest fort — ohne den Katalog neu zu senden', async () => {
