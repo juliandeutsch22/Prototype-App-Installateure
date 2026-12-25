@@ -61,7 +61,7 @@ const FAELLE: Fall[] = [
   { fenster: 'Einsatz planen', pfad: '/assignments/woche', weg: 'haupt', haupt: 'Einsatz speichern' },
   { fenster: 'Neuer Kunde', pfad: '/customers', weg: 'haupt', haupt: 'Kunde anlegen' },
   { fenster: 'Kunde bearbeiten (Liste)', pfad: '/customers', weg: async (page) => { await zeilenmenue('Bearbeiten')(page); await aendern(page); }, haupt: 'Speichern' },
-  { fenster: 'Neue Baustelle', pfad: '/admin-projects', weg: 'haupt', haupt: 'Anlegen' },
+  { fenster: 'Neue Baustelle', pfad: '/admin-projects', weg: 'haupt', haupt: 'Baustelle anlegen' },
   { fenster: 'Neue Wartung', pfad: '/wartungen', weg: 'haupt', haupt: 'Wartung anlegen' },
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt' },
   { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen' },

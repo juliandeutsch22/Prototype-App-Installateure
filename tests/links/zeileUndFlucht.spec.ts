@@ -34,6 +34,8 @@ for (const [breite, soll] of [[390, 16], [834, 24], [1440, 24]] as const) {
 
   test(`D2-A5: „Weitere Kunden laden“ beginnt auf der Flucht — ${breite} px (vorher ab dem Tablet 16)`, async ({ page }) => {
     await oeffnen(page, '/customers', breite, { extra: '&bestand=gewachsen' });
+    // Seit D2-B11 ein Weg am Listenende: erst das Geladene aufklappen, dann nachladen.
+    await page.getByRole('button', { name: /^und \d+ weitere anzeigen$/ }).click();
     const abstand = await page.getByRole('button', { name: 'Weitere Kunden laden' }).evaluate((k) => Math.round(k.getBoundingClientRect().left - k.closest('.karte')!.getBoundingClientRect().left));
     expect(abstand).toBe(soll);
   });

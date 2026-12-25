@@ -69,7 +69,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/orders/MaterialCatalog.tsx': 3,
   'src/features/orders/lagerartikel.ts': 1,
   'src/features/plattform/BasiszinsZentral.tsx': 1,
-  'src/features/quotes/PositionenTabelle.tsx': 1,
   'src/features/settings/AnnahmeRechtstexte.tsx': 3,
   'src/features/settings/BasiszinsVerlauf.tsx': 1,
   'src/features/settings/KatalogEinstellungenKarte.tsx': 2,

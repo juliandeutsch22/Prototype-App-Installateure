@@ -32,7 +32,7 @@ const HV: Customer & { id: string } = { id: 'hv', companyId: 'perl', name: 'Must
 let BETEILIGTE: LiegenschaftBeteiligter[] = [];
 const BAUSTELLE = { id: 'p1', companyId: 'perl', projectNumber: 'B-2026-0001', customerName: 'Muster Hausverwaltung', status: 'Aktiv', topId: 't2', topBezeichnung: 'Top 2' } as Project & { id: string };
 
-const listBaustellen = vi.fn(async (_c: string, _l: string, top: string | null, _max?: number) => (top && top !== 't2' ? [] : [BAUSTELLE]));
+const listBaustellen = vi.fn<(c: string, l: string, top: string | null, max?: number) => Promise<(Project & { id: string })[]>>(async (_c, _l, top) => (top && top !== 't2' ? [] : [BAUSTELLE]));
 let baustellenZahl = 1;
 const beteiligterEntfernen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const beteiligterZuKunde = vi.fn<(id: string) => Promise<string>>(async () => 'neuer-kunde');

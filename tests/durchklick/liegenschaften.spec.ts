@@ -146,7 +146,7 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await expect(form.getByRole('button', { name: 'Anderen Kunden wählen' })).toBeVisible();
   await vorschlaege.getByRole('button', { name: 'Anschrift der Liegenschaft als Baustellenadresse übernehmen' }).click();
   await expect(form.getByLabel('Baustellenadresse')).toHaveValue('Probegasse 12, 1050 Wien');
-  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await form.getByRole('button', { name: 'Baustelle anlegen', exact: true }).click();
 
   const { data: top2 } = await admin.from('liegenschaft_tops').select('id').eq('liegenschaft_id', haus!.id).eq('bezeichnung', 'Top 2').single();
   await expect.poll(async () => (await admin.from('projects').select('id').eq('liegenschaft_id', haus!.id)).data?.length ?? 0, { timeout: 20_000 }).toBe(1);

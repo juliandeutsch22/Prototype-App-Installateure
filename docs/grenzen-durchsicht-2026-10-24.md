@@ -119,7 +119,6 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Nachrichten: höchstens 20 000 Zeichen je Nachricht, 25 MB je Datei | Technik: Verlauf, Push und Auszug bleiben handhabbar; längere Texte gehen als Datei; dieselbe Dateigrenze wie bei den Baustellendokumenten |
 | Nachrichten: ein neues Gespräch braucht Netz | Technik: die Kennung des Gesprächs vergibt der Server (ein Paar hat genau eines); Nachrichten in bestehenden Gesprächen gehen ohne Netz |
 | Nachrichten: Aufgaben-Threads | Fachlich: kommen mit den Aufgaben (B05, eigenes Paket); der Thread hängt an der Baustelle |
-| Liegenschaften: die Akte zeigt je Liste höchstens 100 Baustellen bzw. Wartungen | Fachlich: die Akte ist ein Überblick; greift die Grenze, sagt sie es |
 
 ## X – Liegt bei jemand anderem
 
@@ -1462,6 +1461,28 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 - **Die Liste aller Einstellungsseiten neben dem Inhalt gibt es erst am Schreibtisch** (ab 1.200 px); am Tablet
   und Handy stehen die Reiter der eigenen Gruppe und „Übersicht“. Grund: Gerät — bei 834 px blieben neben der Liste
   rund 450 px, Tabellen und zweispaltige Formulare brächen um.
+
+### Neu mit Paket 18, Aufträge (25.12.2026)
+
+- **Senklot bringt keinen Mustertext für die Bedingungen des Angebots mit** (A-8). Grund: rechtlich — was der Betrieb
+  vereinbart (Anzahlung, Verzug, AGB), entscheidet er mit seiner Rechtsberatung.
+- **Vor dem 24.10.2026 versendete Angebote behalten die festen Sätze von Senklot**, auch wenn der Betrieb eigene Texte
+  einträgt (A-8). Grund: Altdaten — zu ihnen ist kein Stand der Firmendaten festgehalten, und das PDF von damals trug
+  diese Sätze.
+- **Die Vorschau neben dem Angebotsformular gibt es erst am Schreibtisch** (ab 1.200 px, D2-I4). Grund: Gerät — bei
+  834 px blieben beiden Seiten rund 380 px, die Positionen brächen dort wie am Handy um; vor dem Versand zeigt die
+  Angebotsseite denselben Inhalt.
+- **Der Entwurf eines „Neu“-Fensters überlebt das Schließen und den Seitenwechsel, nicht das Neuladen** (D2-B3). Grund:
+  Datenschutz — in den Fenstern stehen Namen, Anschriften und Telefonnummern; auf dem Gerät werden sie nicht abgelegt.
+
+### Mit Paket 18 entfallen (25.12.2026)
+
+- **Die Liegenschaftsakte zeigte je Liste höchstens 100 Baustellen bzw. Wartungen** (Tabelle B, Grenze 16) — sie lädt
+  nach wie die Kundenakte.
+- **Einleitung und Schlusssatz des Angebots standen fest im Programm** (Grenze 18, stand nie in dieser Übersicht) —
+  je Betrieb einstellbar, dazu Bedingungen je Angebot (A-8).
+- **Die Übersicht der Kundenakte rechnete „offen“ aus höchstens 500 Rechnungen** (stand nie in dieser Übersicht) —
+  `rechnungen_des_kunden_offen` liefert alle offenen (D2-C4).
 
 ### Neu mit Paket 25, Material (25.12.2026)
 
