@@ -1,6 +1,7 @@
 import type { AppUser, Company, UrlaubHinweis } from '@/types';
 import { datumAT } from '@/lib/datum';
-import { erinnerungstag, tageWort } from '@/lib/time';
+import { tageWort } from '@/lib/time';
+import { erinnerungstag } from '@/lib/urlaubsregeln';
 import { tageZwischen } from '@shared/urlaubAliquot';
 
 /** Ab wie vielen Tagen vor dem Erinnerungstag die App bittet, alten Urlaub zu verbrauchen: sechs Wochen. */

@@ -5,7 +5,8 @@ import { urlaubsjahrUmstellen, type UmstellungsFolge } from '@/lib/db/urlaubsans
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
 import { fuehrtZeitkonto } from '@/lib/permissions';
-import { istArbeitsjahr, todayStr } from '@/lib/time';
+import { todayStr } from '@/lib/time';
+import { istArbeitsjahr } from '@/lib/urlaubsregeln';
 import { useInhaltUebernehmen } from '@/lib/useInhaltUebernehmen';
 import Card from '@/components/Card';
 import ConfirmDialog from '@/components/ConfirmDialog';

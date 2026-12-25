@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { austrittsblattInhalt } from '@/features/users/austrittsblatt';
 import type { AustrittFolgen } from '@/lib/db/zeitkonto';
-import { dienstAm } from '@/lib/dienst';
+import { dienstAm } from '@/lib/dienstAm';
 import type { AppUser, Company, ZeitkontoBuchung } from '@/types';
 
 const AUSTRITT = '2026-07-03';

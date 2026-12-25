@@ -24,13 +24,13 @@ import {
   fmtMin,
   localDateStr,
   offeneWerktage,
-  mitHinweisen,
   uebertragsRegel,
   tageWort,
   dezemberHalbtage,
   tagesAnteil,
   todayStr,
 } from '@/lib/time';
+import { mitHinweisen } from '@/lib/urlaubsregeln';
 import { einstufungText } from '@/lib/einstufung';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, Project, TimeEntry, UrlaubHinweis, UrlaubsanspruchAnpassung } from '@/types';
@@ -89,7 +89,7 @@ import {
   entriesInRange,
 } from './export';
 import { datumAT } from '@/lib/datum';
-import { dienstAm } from '@/lib/dienst';
+import { dienstAm } from '@/lib/dienstAm';
 
 const MONTHS = [
   'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni',

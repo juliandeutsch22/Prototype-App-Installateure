@@ -16,7 +16,7 @@ import { clientEinreichen } from '@/lib/db/pg/kern';
 import { getUserByUid, updateUserProfile } from '@/lib/db/pg/users';
 import { arbeitszeitAendern, fruehererDienstBerichtigen, zeitkontoFrueher, zeitkontoMonate, zeitkontoSaldo } from '@/lib/db/pg/zeitkonto';
 import { calcOverallSaldo } from '@/lib/time';
-import { dienstAm } from '@/lib/dienst';
+import { dienstAm } from '@/lib/dienstAm';
 import type { TimeEntry } from '@/types';
 
 const BETRIEB = 'zk-wieder';

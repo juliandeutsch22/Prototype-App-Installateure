@@ -6,6 +6,9 @@ import { GRAU, TINTE } from '@/lib/belegLayout';
 import { firmenZeilen, logoZeichnen } from '@/lib/pdfBriefkopf';
 import type { Blattabschnitt } from './austrittsblatt';
 
+/** Der Inhalt kommt von hier mit: beides braucht nur, wer ein Blatt erzeugt — zusammen eine Datei. */
+export { austrittsblattInhalt } from './austrittsblatt';
+
 /** Das Austrittsblatt als PDF. Eigenes Modul wie `hoursPdf.ts`: jsPDF lädt erst, wer ein Blatt erzeugt. */
 export function austrittsblattPdf(company: Company, abschnitte: readonly Blattabschnitt[], heute: string): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });

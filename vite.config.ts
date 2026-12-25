@@ -591,6 +591,9 @@ function vomEinsteigErreichbar(id: string, meta?: SchnittMeta): boolean {
 
 const KLEINTEILE = /\/src\/(components\/(Abschnitt|Card|Fensteraktionen|IconButton|InfoHint|KnopfLink|ListRow|StatusBadge|Symbolknoepfe|Wert)\.tsx|features\/nachrichten\/fotoUebergabe\.ts|features\/vacations\/abwesenheitText\.ts|lib\/(betrag|csvZelle|papierkorb|db\/pg\/suche)\.ts)$/;
 
+/** Zeitkonto, Urlaubsanspruch, Wegzeit und Dienstverhältnisse: dieselben sechs Ansichten brauchen sie. */
+const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegzeit|db\/pg\/(urlaubsanspruch|zeitkonto))\.ts$/;
+
 /**
  * WIE DER BAU IN BAUSTEINE GESCHNITTEN WIRD (L7, 17.11.2026).
  *
@@ -667,7 +670,13 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     ein Dutzend Anfragen je Ansicht für zusammen 4 KB. Zusammen sind sie eine.
     In `gemeinsam` hat es dafür keinen Platz mehr (Grenze 100 KB).
   */
-  return KLEINTEILE.test(id) ? 'kleinteile' : undefined;
+  if (KLEINTEILE.test(id)) return 'kleinteile';
+  /*
+    DIE ZEITREGELN EBENSO (Paket 21): einzeln sechs Dateien von 300 Byte bis
+    4 KB, die Zeiterfassung, Urlaub, Mitarbeiterübersicht, Akte, Startseite und
+    Einstellungen fast immer zusammen holen.
+  */
+  return ZEITREGELN.test(id) ? 'zeitregeln' : undefined;
 }
 
 const KENNUNG = fassungsKennung();

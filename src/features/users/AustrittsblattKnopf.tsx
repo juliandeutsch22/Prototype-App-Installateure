@@ -28,7 +28,7 @@ export default function AustrittsblattKnopf({ person, company, naechsterStart }:
     try {
       const heute = todayStr();
       const frueher = naechsterStart !== undefined;
-      const [saldo, buchungen, grundlage, folgen, { austrittsblattInhalt }, { austrittsblattPdf }, { austrittsblattFilename }] = await Promise.all([
+      const [saldo, buchungen, grundlage, folgen, { austrittsblattInhalt, austrittsblattPdf }, { austrittsblattFilename }] = await Promise.all([
         frueher
           ? zeitkontoFrueher(person.uid).then((l): SaldoResult => {
             const z = l.find((x) => x.austritt === person.austritt);
@@ -38,7 +38,6 @@ export default function AustrittsblattKnopf({ person, company, naechsterStart }:
         listZeitkontoBuchungen(person.companyId, { uid: person.uid, von: person.appStartDate ?? undefined }),
         urlaubsGrundlage(person, uebertragsRegel(company, person)),
         frueher ? undefined : austrittFolgen(person.uid, person.austritt),
-        import('./austrittsblatt'),
         import('./austrittsblattPdf'),
         import('@/features/accounting/export'),
       ]);

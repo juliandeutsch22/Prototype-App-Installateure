@@ -1,6 +1,6 @@
 import type { AppUser } from '@/types';
 import { fuehrtZeitkonto } from '@/lib/permissions';
-import { dienstAm } from '@/lib/dienst';
+import { dienstAm } from '@/lib/dienstAm';
 import { monatsLetzter } from '@/lib/time';
 
 /**

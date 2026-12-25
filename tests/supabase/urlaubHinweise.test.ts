@@ -20,7 +20,8 @@ import {
   listUrlaubHinweise, urlaubHinweisEntfernen, urlaubHinweisNachtragen, urlaubHinweiseGelesen, urlaubsjahrUmstellen,
 } from '@/lib/db/pg/urlaubsanspruch';
 import { getCompany, updateCompany } from '@/lib/db/pg/company';
-import { mitHinweisen, uebertragsRegel, urlaubsStand } from '@/lib/time';
+import { uebertragsRegel, urlaubsStand } from '@/lib/time';
+import { mitHinweisen } from '@/lib/urlaubsregeln';
 import { anspruchstage, type UrlaubsjahrAbschnitt } from '@shared/urlaubsjahr';
 import { tagesAnteil } from '@shared/feiertage';
 import type { AppUser } from '@/types';

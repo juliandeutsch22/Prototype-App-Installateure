@@ -5,7 +5,7 @@ import { isTopLevel } from '@/lib/permissions';
 import { uidFehler } from '@/lib/uid';
 import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
-import { istArbeitsjahr } from '@/lib/time';
+import { istArbeitsjahr } from '@/lib/urlaubsregeln';
 import { euro } from '@/lib/betrag';
 import { tagImJahr } from '@/lib/datum';
 import { prozent } from '@/lib/menge';

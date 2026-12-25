@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mitHinweisen, nichtVerjaehrt, uebertragsRegel, urlaubsjahrZeitraum, urlaubsStand, type UrlaubsPosten } from '@/lib/time';
+import { uebertragsRegel, urlaubsjahrZeitraum, urlaubsStand, type UrlaubsPosten } from '@/lib/time';
+import { mitHinweisen, nichtVerjaehrt } from '@/lib/urlaubsregeln';
 import { anspruchstage, anspruchszeitraum, urlaubsjahrVon, type BeginnJePerson } from '@shared/urlaubsjahr';
 import { textUrlaubHinweis } from '@shared/notifyLogic';
 import { baldVerjaehrt, erinnerung, hinweisText, offeneJahrgaenge, ungelesen } from '@/features/vacations/urlaubHinweise';

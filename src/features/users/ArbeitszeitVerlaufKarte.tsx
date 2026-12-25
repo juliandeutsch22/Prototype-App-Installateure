@@ -16,7 +16,7 @@ import ZahlFeld from '@/components/ZahlFeld';
 import { useToast } from '@/components/Toast';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import { datumAT } from '@/lib/datum';
-import { ersterStart } from '@/lib/dienst';
+import { ersterStart } from '@/lib/dienstAm';
 import { grundAus } from '@/lib/fehlerGrund';
 import { leseZahl } from '@/lib/zahl';
 import TagessollFelder from './TagessollFelder';

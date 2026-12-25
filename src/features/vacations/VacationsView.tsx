@@ -36,9 +36,6 @@ import {
   todayStr,
   urlaubsTage,
   urlaubsStand,
-  antragNachUrlaubsjahr,
-  mitHinweisen,
-  nichtVerjaehrt,
   tageWort,
   uebertragsRegel,
   urlaubsanspruchIm,
@@ -54,6 +51,7 @@ import {
   vorzeichenTage,
   type SaldoResult,
 } from '@/lib/time';
+import { antragNachUrlaubsjahr, mitHinweisen, nichtVerjaehrt } from '@/lib/urlaubsregeln';
 import type { AppUser, Betriebsurlaub, Company, Freistellung, Krankmeldung, UrlaubHinweis, UrlaubsanspruchAnpassung, Vacation } from '@/types';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Wert } from '@/components/Wert';

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  antragNachUrlaubsjahr, calcMonthStats, erinnerungstag, reichtUeberJahr, uebertragsRegel, urlaubsStand, VERJAEHRUNG_JAHRE,
+import { calcMonthStats, reichtUeberJahr, uebertragsRegel, urlaubsStand, VERJAEHRUNG_JAHRE,
   type UebertragRegel, type UrlaubsPosten,
 } from '@/lib/time';
+import { antragNachUrlaubsjahr, erinnerungstag } from '@/lib/urlaubsregeln';
 import { resturlaubAus } from '@/features/dashboard/start/eigeneKonten';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
 import { tagesAnteil, urlaubsTage } from '@shared/feiertage';

@@ -1,11 +1,11 @@
 import type { AppUser, Company, TimeEntry, ZeitkontoBuchung } from '@/types';
 import type { AustrittFolgen } from '@/lib/db/zeitkonto';
 import { datumAT } from '@/lib/datum';
-import {
-  antragNachUrlaubsjahr, dezemberHalbtage, fmtMin, personAm, tageWort, tagesStatusName, urlaubsJahrVon,
+import { dezemberHalbtage, fmtMin, personAm, tageWort, tagesStatusName, urlaubsJahrVon,
   urlaubsStand, urlaubsjahrZeitraum, VERJAEHRUNG_JAHRE,
-  type AnspruchsAnpassung, type SaldoResult, type UebertragRegel, type UrlaubsAntrag,
+  type AnspruchsAnpassung, type SaldoResult, type UebertragRegel,
 } from '@/lib/time';
+import { antragNachUrlaubsjahr, type UrlaubsAntrag } from '@/lib/urlaubsregeln';
 import { vorigerAustritt } from '@/lib/dienst';
 
 /**

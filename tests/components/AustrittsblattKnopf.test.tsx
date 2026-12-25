@@ -22,7 +22,8 @@ vi.mock('@/features/vacations/urlaubsGrundlage', () => ({
 }));
 const speichern = vi.fn<(name: string) => void>();
 let inhalt: Array<{ titel: string; zeilen: string[][] }> = [];
-vi.mock('@/features/users/austrittsblattPdf', () => ({
+vi.mock('@/features/users/austrittsblattPdf', async () => ({
+  ...(await vi.importActual<object>('@/features/users/austrittsblatt')),
   austrittsblattPdf: (_: unknown, a: typeof inhalt) => { inhalt = a; return { save: speichern }; },
 }));
 const { default: AustrittsblattKnopf } = await import('@/features/users/AustrittsblattKnopf');

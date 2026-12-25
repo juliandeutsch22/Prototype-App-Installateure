@@ -12,7 +12,7 @@ import ZahlFeld from '@/components/ZahlFeld';
 import { datumAT } from '@/lib/datum';
 import { fmtMin, tageWort } from '@/lib/time';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
-import { dienstAm } from '@/lib/dienst';
+import { dienstAm } from '@/lib/dienstAm';
 import AustrittsblattKnopf from './AustrittsblattKnopf';
 import { zahlOderNull } from './benutzerEntwurf';
 

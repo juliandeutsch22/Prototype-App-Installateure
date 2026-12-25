@@ -12,10 +12,10 @@ import { useToast } from '@/components/Toast';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import { urlaubHinweisEntfernen, urlaubHinweisNachtragen } from '@/lib/db/urlaubsanspruch';
 import { datumAT } from '@/lib/datum';
-import {
-  antragNachUrlaubsjahr, localDateStr, tageWort, todayStr, urlaubsJahrVon, urlaubsStand, urlaubsjahrZeitraum,
+import { localDateStr, tageWort, todayStr, urlaubsJahrVon, urlaubsStand, urlaubsjahrZeitraum,
   VERJAEHRUNG_JAHRE, type UebertragRegel,
 } from '@/lib/time';
+import { antragNachUrlaubsjahr } from '@/lib/urlaubsregeln';
 import { urlaubsGrundlage } from '@/features/vacations/urlaubsGrundlage';
 
 interface Stand {

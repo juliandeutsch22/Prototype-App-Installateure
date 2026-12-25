@@ -3,15 +3,14 @@ import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
 import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import {
-  antragNachUrlaubsjahr,
   dezemberHalbtage,
-  mitHinweisen,
   todayStr,
   uebertragsRegel,
   urlaubsJahrVon,
   urlaubsStand,
   type SaldoResult,
 } from '@/lib/time';
+import { antragNachUrlaubsjahr, mitHinweisen } from '@/lib/urlaubsregeln';
 
 /**
  * Saldo und Resturlaub für die Kennzahlen des Monteurs (Startseite, Nachtest

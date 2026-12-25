@@ -18,7 +18,8 @@ import { admin, betriebAnlegen, konto, buchung, type Konto } from './helfer';
 import { getCompany, updateCompany } from '@/lib/db/pg/company';
 import { listUrlaubstage } from '@/lib/db/pg/timeEntries';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { urlaubsStand, erinnerungstag, uebertragsRegel } from '@/lib/time';
+import { urlaubsStand, uebertragsRegel } from '@/lib/time';
+import { erinnerungstag } from '@/lib/urlaubsregeln';
 
 const BETRIEB = 'urlaub-uebertrag';
 

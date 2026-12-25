@@ -1,7 +1,8 @@
 import type { AppUser, UrlaubHinweis, UrlaubsanspruchAnpassung, Vacation } from '@/types';
 import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
-import { mitHinweisen, type UebertragRegel } from '@/lib/time';
+import type { UebertragRegel } from '@/lib/time';
+import { mitHinweisen } from '@/lib/urlaubsregeln';
 
 /**
  * WORAUS DER RESTURLAUB EINER PERSON ENTSTEHT: ihre genehmigten Urlaube (ohne
