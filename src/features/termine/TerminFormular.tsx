@@ -358,8 +358,9 @@ export default function TerminFormular({
         fest
         about={termin ? `${terminKopf(termin)} am ${datumKurz(termin.datum)}` : name}
         weitere={weitere}
-        zweit={<Button type="button" variant="secondary" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
-        haupt={<Button type="submit" loading={speichert} disabled={!!standFrage}>{termin ? 'Änderung speichern' : 'Termin anlegen'}</Button>}
+        // Am Handy schmaler: mit dem ⋯ bleibt der Fuß auch bei 360 px eine Zeile, wie am Einsatz (D4-B8).
+        zweit={<Button type="button" variant="secondary" className="max-md:px-2" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
+        haupt={<Button type="submit" className="max-md:px-2.5" loading={speichert} disabled={!!standFrage}>{termin ? 'Änderung speichern' : 'Termin anlegen'}</Button>}
       />
     </form>
     )}</FormularFenster>

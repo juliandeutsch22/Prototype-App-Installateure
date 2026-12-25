@@ -5,7 +5,7 @@
  */
 export default function EinsatzAngaben({ baustelle, person, tag }: { baustelle: string; person: string; tag: string }) {
   return (
-    <span className="einsatz-angaben">
+    <span className="einsatz-gemeint">
       <span>{baustelle}</span>
       <span>{person}</span>
       <span>{tag}</span>

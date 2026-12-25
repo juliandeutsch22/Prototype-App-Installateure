@@ -10,14 +10,20 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
  * Gegenprobe (gesehen): am Stand davor war der Fuß von „Einsatz planen“ am
  * Handy zwei Zeilen hoch.
  */
-const oeffnen = async (page: Page, pfad: string, breite: number, hoehe = 900) => {
+const oeffnen = async (page: Page, pfad: string, breite: number, hoehe = 900, fall = '') => {
   await page.setViewportSize({ width: breite, height: hoehe });
-  await page.goto(`./?pfad=${encodeURIComponent(pfad)}&rolle=Administrator`, { waitUntil: 'networkidle' });
+  await page.goto(`./?pfad=${encodeURIComponent(pfad)}&rolle=Administrator${fall && `&fall=${fall}`}`, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready.then(() => true));
 };
 const erster = (l: Locator) => l.locator('visible=true').first();
 
 const FENSTER: [string, (page: Page, breite: number) => Promise<void>][] = [
+  ['Termin ändern', async (page, breite) => {
+    // Am Handy zeigt die Woche einen Tag: dort führt der Weg über das Fenster des Tages.
+    if (breite < 760) await erster(page.getByRole('button', { name: 'Ganzen Tag ansehen' })).click();
+    await erster(page.locator(breite < 760 ? '[role=dialog] .termin-titel' : 'button.eintrag-termin')).click();
+    await expect(page.getByRole('dialog', { name: 'Termin ändern' })).toBeVisible();
+  }],
   ['Einsatz bearbeiten', async (page) => { await erster(page.locator('button.eintrag, button.eintrag-konflikt')).click(); }],
   ['Einsatz planen', async (page) => { await erster(page.locator('.seitenkopf .daumen button')).click(); }],
   ['Tag', async (page, breite) => {
@@ -31,7 +37,7 @@ for (const breite of [360, 375, 390, 834, 1440]) {
     test(`Fuß von „${name}“ bei ${breite} px: eine Zeile, höchstens 80 px, nichts läuft hinaus`, async ({ page }) => {
       await oeffnen(page, '/assignments/woche', breite);
       await weg(page, breite);
-      const fuss = page.getByRole('dialog').locator('.fensteraktionen');
+      const fuss = page.getByRole('dialog').last().locator('.fensteraktionen');
       await expect(fuss).toHaveCount(1);
       const m = await fuss.evaluate((f) => {
         const r = f.getBoundingClientRect();
@@ -64,6 +70,20 @@ for (const breite of [834, 1194]) {
     expect(felder.filter(([w]) => w < 44)).toEqual([]);
   });
 }
+
+test('Woche bei 834 px: zwei Baustellen desselben Kunden am selben Tag tragen verschiedenen Text (N-D4-2)', async ({ page }) => {
+  await oeffnen(page, '/assignments/woche', 834, 1112, 'gleicher-kunde');
+  const kacheln = await page.locator('.wp-huelle :is(button.eintrag, button.eintrag-konflikt)').evaluateAll((k) => k.map((b) => {
+    const [, kunde, nummer, tag] = b.getAttribute('aria-label')!.match(/^(.+) \((.+?)\) am (.+?) bearbeiten/)!;
+    return { kunde, nummer, tag, text: (b as HTMLElement).innerText };
+  }));
+  const paare = kacheln.flatMap((a, i) => kacheln.slice(i + 1).filter((b) => b.kunde === a.kunde && b.tag === a.tag && b.nummer !== a.nummer).map((b) => [a, b]));
+  expect(paare.length, 'ohne ein Paar prüft dieser Weg nichts').toBeGreaterThan(0);
+  // Gegenprobe (gesehen): vorher zwei Kacheln mit demselben Kunden und demselben Ort.
+  expect(paare.filter(([a, b]) => a.text === b.text)).toEqual([]);
+  // Welche Baustelle es ist, steht da — nicht nur eine andere Uhrzeit.
+  for (const k of new Set(paare.flat())) expect(k.text).toContain(k.nummer);
+});
 
 test('„Tag“ am Handy: Termine und Einsätze stehen gleich unter dem Kalender, das Formular im Blatt (D4-A1)', async ({ page }) => {
   await oeffnen(page, '/assignments/tag', 390, 844);

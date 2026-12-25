@@ -37,7 +37,11 @@ export default function TerminListe({
   mitAdresse?: boolean;
   /** Öffnet das Fenster „Termin“; ohne ihn ist die Zeile nur zum Lesen. */
   onOeffnen?: (t: Termin) => void;
-  /** Rechts in der Zeile, etwa „niemand dort“ an einer Lieferung. */
+  /**
+   * Was an diesem Termin fehlt, etwa „niemand dort“ an einer Lieferung: unter
+   * der Art, nicht rechts — neben der Zeitspalte blieben der Art am Handy
+   * sonst 100 px, und „Lieferung (Aviso)“ brach um.
+   */
   zustandVon?: (t: Termin) => ReactNode;
 }) {
   const name = (uid: string) => personen.find((p) => p.uid === uid)?.name;
@@ -48,13 +52,13 @@ export default function TerminListe({
         const namen = t.teilnehmer.map(name).filter(Boolean);
         const bezug = !ohneBezug ? bezugText(t) : '';
         const adresse = mitAdresse && t.ortAdresse;
-        const unten = !!bezug || !!adresse || namen.length > 0 || !!t.notiz;
+        const zustand = zustandVon?.(t);
+        const unten = !!zustand || !!bezug || !!adresse || namen.length > 0 || !!t.notiz;
         return (
           <ListRow
             key={t.id}
             onOeffnen={onOeffnen && (() => onOeffnen(t))}
             pfeil={!!onOeffnen}
-            zustand={zustandVon?.(t)}
             title={mitZeit ? (
               <span className="termin-titel">
                 {/* Das Leerzeichen trennt für Vorlesehilfe und Kopieren; die Breite gibt die Spalte. */}
@@ -73,6 +77,7 @@ export default function TerminListe({
             subtitle={
               unten ? (
                 <span className={mitZeit ? 'termin-unter' : 'block'}>
+                  {zustand && <span className="block">{zustand}</span>}
                   {/* Die Baustellennummer bricht nicht um (E76): am Handy stand „B-“ am Zeilenende und „2026-0147“ darunter. */}
                   {bezug && <span className="block">{t.projectNumber ? <>{t.ortName} <span className="zeile-nr">{t.projectNumber}</span></> : bezug}</span>}
                   {adresse && <AdresseLink adresse={t.ortAdresse} className="relative z-[1] text-fliess" />}

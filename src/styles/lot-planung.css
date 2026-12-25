@@ -355,7 +355,7 @@
   .termin-spalte { flex: none; width: 6.25rem; font-weight: 400; color: var(--text); }
   .termin-unter { display: block; padding-left: 7rem; }
   /* Baustelle, Person und Tag untereinander, wo man über einen Einsatz entscheidet (D4-P9). */
-  .einsatz-angaben { display: flex; flex-direction: column; font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text); }
+  .einsatz-gemeint { display: flex; flex-direction: column; font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text); }
   /* Rüstliste im Formular (D4-A14): die Menge rechts, ihre Beschriftung nur für Vorlesehilfe — sichtbar stünde sie in jeder Zeile und schöbe das Feld aus der Flucht. */
   .ruest-menge { flex: none; width: 5.5rem; margin-top: -0.375rem; text-align: right; }
   .ruest-menge label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

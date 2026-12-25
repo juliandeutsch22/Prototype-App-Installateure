@@ -1026,7 +1026,18 @@ describe('Termine in der Einsatzplanung (Runde 4)', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(screen.getByRole('button', { name: 'Baustellen' }));
     const raster = within(screen.getByRole('table', { name: 'Wochenplan nach Baustellen' }));
-    expect(await raster.findByRole('button', { name: /^Lieferung \(Aviso\) am 02\.09\..*Familie Huber – Termin ändern$/ })).toBeInTheDocument();
+    const kachel = await raster.findByRole('button', { name: /^Lieferung \(Aviso\) am 02\.09\..*Familie Huber – Termin ändern$/ });
+    // Die Zeile heißt schon „Familie Huber“ — die Kachel nennt sie nicht noch einmal, Vorlesetext und `title` schon (D4-T12).
+    expect(kachel).not.toHaveTextContent('Familie Huber');
+    expect(kachel.title).toContain('Familie Huber');
+  });
+
+  it('… in der Sicht nach Personen nennt die Kachel die Baustelle weiter', async () => {
+    einsaetze = [EINSATZ_MAX];
+    termineDerWoche = [{ ...LIEFERUNG, teilnehmer: ['u1'] }];
+    zeige();
+    const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
+    expect(await within(zeile).findByRole('button', { name: /^Lieferung \(Aviso\) am 02\.09\./ })).toHaveTextContent('Familie Huber');
   });
 });
 
