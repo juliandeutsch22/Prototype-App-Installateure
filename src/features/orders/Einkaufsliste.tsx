@@ -58,7 +58,7 @@ import { TeilmengeFeld } from './Teilmenge';
 import ArtikelMengeFeld from './ArtikelMengeFeld';
 import { artikelMengeFehler, gebuchteMenge, mengeAusGebinden, teilwahl } from './teilmengeWahl';
 import { mengeFehler } from '@/lib/einheit';
-import { katalogNachNamen } from '@/lib/db/materials';
+import { katalogNachIds, katalogNachNamen } from '@/lib/db/materials';
 import { grundAus } from '@/lib/fehlerGrund';
 import { HAUPTLAGER, ortNameVon } from './lagerorte';
 import { OrtWahl } from './LagerDialoge';
@@ -78,6 +78,9 @@ import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
  * Lager aufzufüllen. Es steht mit „Lager" als Kommission neben den
  * Anforderungen und geht beim Eintreffen ins Lager.
  */
+
+/** Was „Nachbestellen“ im Lager mitgibt: der Artikel und, was bis zum Soll fehlt. */
+export interface Nachbestellung { id: string; menge?: string }
 
 /** Baustellen als Stempel, „Lager“ als Wort — ohne „Kommission“ davor: das sagt schon die Stelle (D3-T16). */
 const wofuer = (kommissionen: readonly string[]): ReactNode[] =>
@@ -124,6 +127,8 @@ export default function Einkaufsliste({
   orte,
   grundZeigen = false,
   ladeStand = 'bereit',
+  nachbestellen,
+  onNachbestellt,
 }: {
   company: Company;
   meinUid: string;
@@ -153,6 +158,10 @@ export default function Einkaufsliste({
    * Auskunft. Die Fehler selbst stehen darüber (AdminOrdersView).
    */
   ladeStand?: 'laedt' | 'teilweise' | 'fehler' | 'bereit';
+  /** „Nachbestellen“ am Artikel im Lager (D3-C13): dieser Artikel soll gleich im Formular stehen. */
+  nachbestellen?: Nachbestellung;
+  /** Er steht dort — die Adresse braucht ihn nicht mehr. */
+  onNachbestellt?: () => void;
 }) {
   const toast = useToast();
   const [katalog, setKatalog] = useState<Map<string, Pick<Material, 'articleNumber' | 'unit' | 'verpackungseinheit'>>>(new Map());
@@ -340,6 +349,8 @@ export default function Einkaufsliste({
         onAngelegt={onLagerGeaendert}
         offen={dazusetzen}
         setOffen={setDazusetzen}
+        nachbestellen={nachbestellen}
+        onNachbestellt={onNachbestellt}
       />
 
       {orte && orte.wahl.length > 0 && gruppen.some((g) => g.unterwegs.length > 0) && (
@@ -842,7 +853,11 @@ function LagerPostenFormular({
   grundZeigen,
   offen,
   setOffen,
+  nachbestellen,
+  onNachbestellt,
 }: {
+  nachbestellen?: Nachbestellung;
+  onNachbestellt?: () => void;
   grundZeigen: boolean;
   /** Auch der leere Zustand der Liste öffnet das Formular (D3-C10). */
   offen: boolean;
@@ -924,6 +939,56 @@ function LagerPostenFormular({
     }
   }
 
+  /*
+    AUS DEM LAGER HIERHER (D3-C13): der Artikel steht schon da, die Menge ist
+    markiert. Das Formular öffnet erst mit ihm — leer geöffnet, rückte darunter
+    gleich darauf die Zeile „Aus dem Katalog“ nach.
+  */
+  const [vorschlag, setVorschlag] = useState<{ id: string | null } | null>(null);
+  const uebernommen = useRef(onNachbestellt);
+  uebernommen.current = onNachbestellt;
+  const { id: artikelAusLager, menge: mengeAusLager } = nachbestellen ?? {};
+  useEffect(() => {
+    if (!artikelAusLager) return;
+    let weg = false;
+    Promise.all([
+      katalogNachIds(companyId, [artikelAusLager]),
+      lieferantVorschlag(companyId, artikelAusLager).catch(() => null),
+    ])
+      .then(([[m], haendler]) => {
+        if (weg) return;
+        if (!m) throw new Error('Den Artikel gibt es im Katalog nicht mehr.');
+        leeren();
+        setGewaehlt(m);
+        setSuche(m.name);
+        setEinheit(m.unit ?? '');
+        if (mengeAusLager) setMenge(mengeAusLager);
+        setVorschlag({ id: haendler });
+        setOffen(true);
+        uebernommen.current?.();
+        requestAnimationFrame(() => {
+          const feld = document.getElementById('lp-menge') as HTMLInputElement | null;
+          feld?.focus();
+          feld?.select();
+        });
+      })
+      .catch((e: unknown) => {
+        if (weg) return;
+        toast.error(grundAus(e, 'Der Artikel konnte nicht übernommen werden.'));
+        uebernommen.current?.();
+      });
+    return () => { weg = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- läuft einmal je Artikel; `leeren` und `toast` sind keine Anlässe
+  }, [companyId, artikelAusLager, mengeAusLager]);
+  // Die Großhändler kommen manchmal erst nach dem Artikel. Einmal vorgeschlagen, wählt der Mensch.
+  useEffect(() => {
+    if (!vorschlag || grosshaendler.length === 0) return;
+    // Gibt es nur einen, ist er gemeint — wie beim Öffnen von Hand.
+    const g = grosshaendler.length === 1 ? grosshaendler[0] : grosshaendler.find((h) => h.id === vorschlag.id);
+    if (g) setBei((b) => b || g.id);
+    setVorschlag(null);
+  }, [vorschlag, grosshaendler]);
+
   /** Mit Katalogartikel seine Einheit — das Feld ist dann gesperrt (M-4). */
   const artikelEinheit = gewaehlt?.unit?.trim() || '';
   const ve = gewaehlt?.verpackungseinheit ?? null;
@@ -983,8 +1048,8 @@ function LagerPostenFormular({
       }
       action={
         !offen ? (
-          <Button
-            variant="ghost"
+          <NeuKnopf
+            label="Eigenes Material dazusetzen"
             onClick={() => {
               // Gibt es nur einen Grosshändler, ist er gemeint — wie bei „Nicht
               // auf Lager". Sonst landete die Zeile unter „Ohne Grosshändler"
@@ -992,9 +1057,7 @@ function LagerPostenFormular({
               if (!bei && grosshaendler.length === 1) setBei(grosshaendler[0].id);
               setOffen(true);
             }}
-          >
-            + Material
-          </Button>
+          />
         ) : undefined
       }
     >
@@ -1018,7 +1081,7 @@ function LagerPostenFormular({
             />
             {gewaehlt ? (
               <p className="mt-1 text-meta text-ink-muted">
-                Aus dem Katalog{gewaehlt.articleNumber ? ` · Art.-Nr. ${gewaehlt.articleNumber}` : ''}
+                <Angaben teile={['Aus dem Katalog', gewaehlt.articleNumber && <Nummer>{gewaehlt.articleNumber}</Nummer>]} />
               </p>
             ) : suche.trim().length >= 2 && !sucht && treffer.length === 0 ? (
               <p className="mt-1 text-meta text-ink-muted">

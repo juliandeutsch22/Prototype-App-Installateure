@@ -47,7 +47,7 @@ import { darfEinkaufSehen } from '@/lib/permissions';
 import { istAn } from '@/lib/module';
 import type { EinkaufPosten, MaterialOrder } from '@/types';
 import Card from '@/components/Card';
-import Angaben, { Nummer } from '@/components/Angaben';
+import Angaben from '@/components/Angaben';
 import Nachladen from '@/components/Nachladen';
 import { Marke, Warnung } from '@/components/Badge';
 import StatusBadge from '@/components/StatusBadge';
@@ -77,14 +77,16 @@ import { todayStr } from '@/lib/time';
 import Adressfilter from '@/components/Adressfilter';
 import { ANFORDERUNGS_FILTER, bekannt, type AnforderungsFilter } from '@/features/dashboard/start/ziele';
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig, wienerTag } from './anforderungStand';
-import { datumAT, tagKurz } from '@/lib/datum';
-import { lieferterminText } from './einkauf';
+import { tagKurz } from '@/lib/datum';
 import RetoureFenster, { type RetoureVorbelegt } from './RetoureFenster';
 import { useLagerorte } from './useLagerorte';
-import { HAUPTLAGER, weitereOrte } from './lagerorte';
+import { HAUPTLAGER, ortNameVon, weitereOrte } from './lagerorte';
 import { OrtWahl } from './LagerDialoge';
 import { listUsers } from '@/lib/db/users';
 import { NeuKnopf } from '@/components/Symbolknoepfe';
+import KnopfLink from '@/components/KnopfLink';
+import { canAccess } from '@/app/navigation';
+import { lagerFrei, type LagerStand } from '@/lib/db/materials';
 
 /** Was ein Filter aus der Adresse zeigt (Startseite, Nachtest 01.10.2026). */
 const FILTER_TEXT: Record<AnforderungsFilter, string> = {
@@ -179,19 +181,14 @@ function gegenbuchungText(g: Gegenbuchung): string {
 }
 
 /** Material und Menge in einem Zug — der Name einer Zeile für Knopf und Vorleser. */
-const mitMenge = (o: MaterialOrder) => `${o.materialName} ×${mengeText(o)}`;
-
-/** Die Menge hinter dem Material, leiser als sein Name. */
-function MengeLeise({ o }: { o: MaterialOrder }) {
-  return <span className="text-ink-muted">×{mengeText(o)}</span>;
-}
+const mitMenge = (o: MaterialOrder) => `${o.materialName}, ${mengeText(o)}`;
 
 /**
  * DIE RÜCKFRAGE BEIM LÖSCHEN nennt die Folge im Bestand. Ohne Gegenbuchung
  * (nichts verbucht) bleibt sie Wort für Wort wie bisher.
  */
 function loeschText(o: MaterialOrder, stand: LoeschStand | { art: 'fehler'; text: string } | null): string {
-  const was = `„${o.materialName}“ ×${mengeText(o)} wird entfernt.`;
+  const was = `„${o.materialName}“ (${mengeText(o)}) wird entfernt.`;
   if (!stand) return `${was} Was das im Bestand bewirkt, wird geprüft …`;
   if (stand.art === 'fehler') return stand.text;
   if (stand.art === 'abgewiesen') return `Löschen geht hier nicht: ${stand.grund}`;
@@ -200,12 +197,12 @@ function loeschText(o: MaterialOrder, stand: LoeschStand | { art: 'fehler'; text
   return `${was} Der Bestand wird um ${stand.gegenbuchung.map(gegenbuchungText).join(', ')} korrigiert — die Gegenbuchung steht im Bewegungsprotokoll.`;
 }
 
-/** Datum und Uhrzeit eines Zeitstempels — für den Verlauf. */
 /** Eine Retoure, die auf die Annahme im Lager wartet (M7) — noch nicht gutgeschrieben. */
 function wartetAufAnnahme(o: Pick<MaterialOrder, 'transactionType' | 'processed'>): boolean {
   return o.transactionType === 'return' && o.processed === false;
 }
 
+/** Datum und Uhrzeit eines Zeitstempels — für den Verlauf. */
 function zeitpunkt(v: unknown): string {
   const ms = toMillis(v);
   if (!ms) return '';
@@ -230,11 +227,8 @@ function verlaufVon(o: MaterialOrder, haendler: string | undefined): LotPunkt[] 
   const punkte: LotPunkt[] = [
     {
       titel: o.transactionType === 'return' ? 'Retoure erfasst' : 'Angefordert',
+      // Wer angefordert und wer erfasst hat, steht oben im Fenster — hier nur, wann (D3-T17).
       zeit: zeitpunkt(o.createdAt),
-      // Hat jemand anderes erfasst (seit 24.10.2026 festgehalten), steht er dabei.
-      text: o.erfasstVonName && o.erfasstVon !== o.userId
-        ? `${o.userName ?? ''}, erfasst von ${o.erfasstVonName}`
-        : o.userName,
     },
   ];
   if (o.transactionType === 'return') {
@@ -255,11 +249,8 @@ function verlaufVon(o: MaterialOrder, haendler: string | undefined): LotPunkt[] 
     punkte.push({ titel: 'Auf der Einkaufsliste', text: haendler ?? 'Großhändler noch offen' });
   }
   if (o.bestelltAm) {
-    punkte.push({
-      titel: 'Beim Großhändler bestellt',
-      zeit: zeitpunkt(o.bestelltAm),
-      text: !o.geliefertAm && o.liefertermin ? lieferterminText(o.liefertermin) : undefined,
-    });
+    // Der Liefertermin steht oben im Fenster, mit Zeichen, wenn er vorbei ist.
+    punkte.push({ titel: 'Beim Großhändler bestellt', zeit: zeitpunkt(o.bestelltAm) });
   }
   // M4: eine stornierte Bestellung mit Grund — auch wenn danach neu bestellt wurde.
   if (o.bestellungStorniertAm) {
@@ -303,7 +294,7 @@ function verlaufVon(o: MaterialOrder, haendler: string | undefined): LotPunkt[] 
   return punkte;
 }
 
-/** Material-Dashboard: Bestellungen abarbeiten, Retouren sichten, Einkauf. */
+/** Material-Dashboard: Anforderungen abarbeiten, Retouren sichten, Einkauf. */
 export default function AdminOrdersView() {
   const { user, company, einblick } = useAuth();
   const toast = useToast();
@@ -380,8 +371,15 @@ export default function AdminOrdersView() {
   const [loeschStand, setLoeschStand] = useState<LoeschStand | { art: 'fehler'; text: string } | null>(null);
   const [adresse, setAdresse] = useSearchParams();
   const tab = reiterAusAdresse(adresse.get('reiter'));
+  /** „Nachbestellen“ im Lager führt hierher (D3-C13) — nach der Übernahme verschwindet es aus der Adresse, sonst öffnete ein Neuladen das Formular noch einmal. */
+  const nachbestellen = adresse.get('nachbestellen');
+  const ohneNachbestellen = (neu: URLSearchParams) => {
+    neu.delete('nachbestellen');
+    neu.delete('menge');
+    return neu;
+  };
   const setTab = (t: Tab) => {
-    const neu = new URLSearchParams(adresse);
+    const neu = ohneNachbestellen(new URLSearchParams(adresse));
     if (t === 'aktiv') neu.delete('reiter');
     else neu.set('reiter', REITER_IN_ADRESSE[t]);
     setAdresse(neu);
@@ -502,7 +500,7 @@ export default function AdminOrdersView() {
         setLoading(false);
       },
       (e) => {
-        setError(e.message);
+        setError(grundAus(e, 'Die Anforderungen konnten nicht geladen werden.'));
         setLoading(false);
       },
     );
@@ -542,7 +540,7 @@ export default function AdminOrdersView() {
         setArbeitLaedt(false);
       },
       (e) => {
-        setArbeitFehler(e.message);
+        setArbeitFehler(grundAus(e, 'Die Anforderungen konnten nicht geladen werden.'));
         setArbeitLaedt(false);
       },
     );
@@ -584,7 +582,7 @@ export default function AdminOrdersView() {
         setLaufend(l);
         setLaufendFehler(null);
       })
-      .catch((e: Error) => { if (!weg) setLaufendFehler(e.message); });
+      .catch((e) => { if (!weg) setLaufendFehler(grundAus(e, 'Die Anforderungen konnten nicht geladen werden.')); });
     return () => { weg = true; };
   }, [user, laufendFilter, projectFilter, jeGruppeSchluessel, laufendRunde, neuLaden]);
   /** Die Zeilen, die „Laufend“ gerade zeigt — für Seitenfenster und Auswahl. */
@@ -802,6 +800,31 @@ export default function AdminOrdersView() {
 
   const haendlerName = (id?: string | null) => (id ? grosshaendler.find((g) => g.id === id)?.name : undefined);
   const offen = offenId ? bekannte.find((o) => o.id === offenId) ?? null : null;
+
+  /*
+    WAS IM HAUPTLAGER FREI IST (D3-C7), zu jeder gezeigten Anforderung, die auf
+    „Aus Lager“ wartet — dieselbe Rechnung, mit der die Datenbank den Schritt
+    zulässt. Vorher erfuhr man erst aus der Abweisung, dass zu wenig da ist.
+    Kein Eintrag: die Antwort steht noch aus, die Zeile hält ihr den Platz frei.
+    `null`: nicht zu laden oder kein Artikel des Katalogs — dann steht nichts da.
+  */
+  const [freiJe, setFreiJe] = useState<ReadonlyMap<string, LagerStand | null>>(new Map());
+  const freiSchluessel = JSON.stringify([...new Set(
+    [...laufendZeilen, ...(serverTreffer ?? []), ...(offen ? [offen] : [])]
+      .filter((o) => o.materialId && schrittFuer(o)?.art === 'auslager')
+      .map((o) => o.materialId as string),
+  )].sort());
+  useEffect(() => {
+    const ids = JSON.parse(freiSchluessel) as string[];
+    if (!user || ids.length === 0) return;
+    let weg = false;
+    const merken = (stand: Map<string, LagerStand> | null) => {
+      if (!weg) setFreiJe((alt) => new Map([...alt, ...ids.map((id) => [id, stand?.get(id) ?? null] as const)]));
+    };
+    void Promise.resolve().then(() => lagerFrei(ids)).then(merken, () => merken(null));
+    return () => { weg = true; };
+    // `laufend`: hat sich eine Anforderung bewegt, hat es auch das Freie.
+  }, [user, freiSchluessel, laufend, lagerStand]);
 
   function fehlerWeg(id: string) {
     setZeilenFehler((f) => {
@@ -1036,48 +1059,93 @@ export default function AdminOrdersView() {
     { key: 'archiv', label: 'Erledigt' },
   ];
 
-  /** Was unter dem Titel einer Anforderung steht — in jedem Reiter gleich. */
-  const meta = (o: WithId<MaterialOrder>) => (
-    <Angaben teile={[
-      o.userName,
-      o.projectNumber && <Nummer>{o.projectNumber}</Nummer>,
-      o.condition && (CONDITION_LABEL[o.condition] ?? o.condition),
-      o.bestelltAm && !o.geliefertAm && o.liefertermin && lieferterminText(o.liefertermin),
-      // Hinweis 7: der Tag, nach dem „seit über 3 Tagen abholbereit“ zählt.
-      o.status === 'Abholbereit' && o.abholbereitSeit && `abholbereit seit ${datumAT(wienerTag(o.abholbereitSeit))}`,
-    ]} />
+  /** Wer und wofür: die Person, die Baustelle als Stempel, bei Retouren der Zustand der Ware — in jedem Reiter gleich. */
+  const wer = (o: WithId<MaterialOrder>) => (
+    <span className="anf-wer">
+      {o.userName && <span className="anf-person">{o.userName}</span>}
+      {o.projectNumber && <span className="zeile-nr">{o.projectNumber}</span>}
+      {o.condition && <span>{CONDITION_LABEL[o.condition] ?? o.condition}</span>}
+    </span>
   );
-
   /*
     DIE NOTIZ BEKOMMT EINE EIGENE ZEILE. Angehängt an Name und Baustelle, im
     selben Grau, ging sie unter — gemeldet als „wird nirgends angezeigt". Sie
     ist oft das Einzige, was die Projektleitung wirklich lesen muss („bis
-    Donnerstag", „Kiste im Keller").
+    Donnerstag", „Kiste im Keller"). Ohne den Vorsatz „Notiz:“ (D3-T17): die
+    eigene Zeile in Textfarbe sagt es; vorgelesen steht er weiter davor.
   */
   const notiz = (o: WithId<MaterialOrder>) => (
-    <>
-      {/* „Bis wann“ aus dem Korb des Monteurs (D1-C3) — danach richtet sich, was das Lager zuerst holt. */}
-      {o.gebrauchtBis && o.status !== 'Erledigt' && (
-        <span className="mt-1 block text-meta text-ink">Gebraucht bis {tagKurz(o.gebrauchtBis)}</span>
-      )}
-      {o.note && (
-        <span className="mt-1 block text-meta text-ink">
-          <span className="font-normal">Notiz:</span> {o.note}
-        </span>
-      )}
-    </>
+    o.note && <span className="anf-zusatz"><span className="sr-only">Notiz: </span>{o.note}</span>
   );
 
-  /** Woher das Material kommt — Lager oder Einkauf samt Großhändler. */
-  const beschaffungMarke = (o: WithId<MaterialOrder>) =>
-    o.beschaffung === 'lager' ? (
-      <Marke>aus Lager</Marke>
-    ) : o.beschaffung === 'einkauf' ? (
-      <Marke>
-        {o.geliefertAm ? 'geliefert' : o.bestelltAm ? 'bestellt' : 'Einkaufsliste'}
-        {haendlerName(o.supplierId) ? ` · ${haendlerName(o.supplierId)}` : ''}
-      </Marke>
-    ) : null;
+  /** Woher das Material kommt, als ein Satz mit dem Großhändler — `null`, solange es niemand entschieden hat. */
+  const beschaffungText = (o: WithId<MaterialOrder>): string | null => {
+    const bei = haendlerName(o.supplierId);
+    if (o.beschaffung === 'lager') return 'Aus Lager';
+    if (o.beschaffung !== 'einkauf') return null;
+    if (o.geliefertAm) return bei ? `Geliefert von ${bei}` : 'Geliefert';
+    if (o.bestelltAm) return bei ? `Bestellt bei ${bei}` : 'Bestellt';
+    return bei ? `Zu bestellen bei ${bei}` : 'Auf der Einkaufsliste';
+  };
+
+  /** Wann die Lieferung kommt. Überfällig trägt das Zeichen (D3-16) — grau zwischen Name und Baustelle las es niemand. */
+  const lieferung = (o: WithId<MaterialOrder>, imFenster = false) => {
+    if (!o.bestelltAm || o.geliefertAm || !o.liefertermin || o.status === 'Erledigt') return null;
+    const tag = tagKurz(o.liefertermin);
+    // Im Fenster steht „Liefertermin“ schon davor.
+    if (istLieferungUeberfaellig(o, todayStr())) {
+      return <Warnung stufe="dringend">{imFenster ? 'Überfällig' : 'Lieferung überfällig'} seit {tag}</Warnung>;
+    }
+    return <span>{imFenster ? tag : `Liefertermin ${tag}`}</span>;
+  };
+
+  /** Reicht das Freie nicht? Erst mit einer Antwort — vorher und ohne Auskunft ist es kein Befund. */
+  const frei = (o: WithId<MaterialOrder>) => (o.materialId ? freiJe.get(o.materialId) : null);
+  const reichtNicht = (o: WithId<MaterialOrder>) => {
+    const f = frei(o);
+    return !!f && f.frei < o.quantity;
+  };
+  /**
+   * „4 Stk frei“ zu einer Anforderung, die auf „Aus Lager“ wartet (D3-C7). Mit
+   * weiteren Lagerorten nennt sie das Hauptlager: nur von dort nimmt der Schritt.
+   */
+  const freiAngabe = (o: WithId<MaterialOrder>) => {
+    if (schrittFuer(o)?.art !== 'auslager') return null;
+    const f = frei(o);
+    if (f === null) return null;
+    if (f === undefined) return <span className="skeleton skeleton-text" data-muster="00 Stk frei" />;
+    const menge = f.frei > 0 ? `${mengeText({ quantity: f.frei, einheit: o.einheit })} frei` : 'Nichts frei';
+    const ort = lo.mitWeiteren ? ` (${ortNameVon(lo.orte, HAUPTLAGER)})` : '';
+    return reichtNicht(o)
+      ? <Warnung>{f.frei > 0 ? `Nur ${menge}` : menge}{ort}</Warnung>
+      : <span>{menge}{ort}</span>;
+  };
+
+  /** Eine Zeile der Arbeitsliste (D3-P7): Material und Menge, Person und Baustelle, der Zustand samt Frist — dazu die Notiz. */
+  const inhalt = (o: WithId<MaterialOrder>) => {
+    const woher = beschaffungText(o);
+    return (
+      <span className="anf-zeile">
+        <span className="anf-name">{o.materialName}</span>
+        <span className="anf-menge">{mengeText(o)}</span>
+        {wer(o)}
+        <span className="anf-stand">
+          {o.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
+          {lieferung(o)}
+          {woher && <span className="anf-woher">{woher}</span>}
+          {/* Hinweis 7: der Tag, nach dem „seit über 3 Tagen abholbereit“ zählt. */}
+          {o.status === 'Abholbereit' && o.abholbereitSeit && <span>Abholbereit seit {tagKurz(wienerTag(o.abholbereitSeit))}</span>}
+          {freiAngabe(o)}
+          {/* „Bis wann“ aus dem Korb des Monteurs (D1-C3) — danach richtet sich, was das Lager zuerst holt. */}
+          {o.gebrauchtBis && o.status !== 'Erledigt' && <span>Gebraucht bis {tagKurz(o.gebrauchtBis)}</span>}
+        </span>
+        <span className="anf-dazu">
+          {notiz(o)}
+          {zeilenFehler[o.id] && <span className="anf-zusatz text-danger" role="alert">{zeilenFehler[o.id]}</span>}
+        </span>
+      </span>
+    );
+  };
 
   /*
     „NICHT AUF LAGER“ AUCH NACH „AUS LAGER“: wer am Regal merkt, dass die
@@ -1107,6 +1175,8 @@ export default function AdminOrdersView() {
       <PageHeader
         title="Anforderungen"
         subtitle="Anforderungen bearbeiten, Rückgaben sichten"
+        // Das Büro fordert auch selbst an (D3-C13, E-F32); am Handy der Kreis im Daumenbereich.
+        action={canAccess(user.role, '/material', company?.modules) && <KnopfLink to="/material">Material anfordern</KnopfLink>}
         hilfe={
           <>
             Laufend steht nach Arbeitsschritt geordnet, Eilzustellungen oben. Eine Zeile öffnet die
@@ -1121,37 +1191,17 @@ export default function AdminOrdersView() {
       />
 
       {/*
-        DIE LISTENLEISTE WIE ÜBER JEDER LISTE (E26; Testbericht Runde 6, G6):
-        die Bereiche links in ihrer Textbreite, die Suche rechts, die Auswahl
-        der Baustelle daneben. Vorher standen die Bereiche gestreckt über der
-        Seite, die Suche erst ab zehn Anforderungen und die Baustelle allein
-        im Kopf der Liste. Die Leiste steht über der Liste und nicht in ihr,
-        weil „Einkauf“ eine eigene Seite mit eigenen Karten ist; dort gibt es
-        nichts zu suchen und keine Baustelle zu wählen, also nur die Bereiche.
+        DIE BEREICHE ÜBER DEN BLÄTTERN, SUCHE UND BAUSTELLE IM BLATT (D3-B14),
+        wie in Rechnungen und Lager: am Handy standen sie über den Bereichen,
+        die sie betreffen. Die Bereiche bleiben draußen, weil „Einkauf“ eine
+        eigene Seite mit eigenen Karten ist — dort gibt es nichts zu suchen.
       */}
-      <div className="anf-leiste">
-        <Listenleiste
-          reiter={
-            <div className="bereichswahl">
-              <Segmente
-                name="Bereich"
-                werte={TABS.map((t) => ({ wert: t.key, text: t.label, anzahl: t.count || undefined }))}
-                wert={tab}
-                onChange={setTab}
-              />
-            </div>
-          }
-          // Der Platzhalter ist kurz genug, dass er neben der Baustelle ganz dasteht (E26); die Notiz nennt die Hilfe.
-          suche={tab !== 'einkauf'
-            ? { id: 'osuche', wert: suche, onChange: setSuche, platzhalter: 'Material, Person, Baustelle' }
-            : undefined}
-          zusatz={tab !== 'einkauf' && tab !== 'retouren' && projectOptions.length > 0 ? (
-            <SelectField id="ofilter" label="" aria-label="Bestellungen nach Baustelle filtern" value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}>
-              <option value="">Alle Baustellen</option>
-              {projectOptions.map((p) => <option key={p} value={p}>{p}</option>)}
-            </SelectField>
-          ) : undefined}
+      <div className="anf-leiste bereichswahl">
+        <Segmente
+          name="Bereich"
+          werte={TABS.map((t) => ({ wert: t.key, text: t.label, anzahl: t.count || undefined }))}
+          wert={tab}
+          onChange={setTab}
         />
       </div>
 
@@ -1162,7 +1212,7 @@ export default function AdminOrdersView() {
       {tab === 'einkauf' && company ? (
         <>
           {arbeitFehler && (
-            <ErrorState message={`Die Anforderungen konnten nicht geladen werden — die Liste zeigt nur das eigene Material. (${arbeitFehler})`} />
+            <ErrorState message="Die Anforderungen konnten nicht geladen werden — die Liste zeigt nur das eigene Material." />
           )}
           {lagerFehler && (
             <ErrorState message="Das eigene Material auf der Einkaufsliste konnte nicht geladen werden — die Liste zeigt nur die Anforderungen." />
@@ -1182,6 +1232,8 @@ export default function AdminOrdersView() {
             onVeraltet={() => setNeuLaden((n) => n + 1)}
             orte={lo.mitWeiteren ? { alle: lo.orte, wahl: weitere } : undefined}
             grundZeigen={grundZeigen}
+            nachbestellen={nachbestellen ? { id: nachbestellen, menge: adresse.get('menge') ?? undefined } : undefined}
+            onNachbestellt={() => setAdresse((a) => ohneNachbestellen(new URLSearchParams(a)), { replace: true })}
             ladeStand={
               arbeitLaedt || !lagerGeladen ? 'laedt'
                 : arbeitFehler && lagerFehler ? 'fehler'
@@ -1213,14 +1265,25 @@ export default function AdminOrdersView() {
           buendig
         >
           {/* Für die Vorlesehilfe bleibt die Überschrift: sonst folgte auf den Seitentitel gleich die dritte Ebene. */}
-          {tab !== 'retouren' && <h2 className="sr-only">{tab === 'archiv' ? 'Erledigt' : 'Offene Bestellungen'}</h2>}
+          {tab !== 'retouren' && <h2 className="sr-only">{tab === 'archiv' ? 'Erledigt' : 'Offene Anforderungen'}</h2>}
+          <Listenleiste
+            // Der Platzhalter ist kurz genug, dass er neben der Baustelle ganz dasteht (E26); die Notiz nennt die Hilfe.
+            suche={{ id: 'osuche', wert: suche, onChange: setSuche, platzhalter: 'Material, Person, Baustelle' }}
+            zusatz={tab !== 'retouren' && projectOptions.length > 0 ? (
+              <SelectField id="ofilter" label="" aria-label="Anforderungen nach Baustelle filtern" value={projectFilter}
+                onChange={(e) => setProjectFilter(e.target.value)}>
+                <option value="">Alle Baustellen</option>
+                {projectOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+              </SelectField>
+            ) : undefined}
+          />
           {suchbegriff && suchFehler && (
-            <p className="px-4 pb-3 text-meta text-warning">
+            <p className="blatt-einzug px-4 pb-3 text-meta text-warning">
               Die Suche über alle Anforderungen ist gerade nicht erreichbar — gezeigt werden Treffer unter den geladenen.
             </p>
           )}
           {serverTreffer && serverTreffer.length >= ANFORDERUNG_TREFFER && (
-            <p className="px-4 pb-3 text-meta text-ink-muted">
+            <p className="blatt-einzug px-4 pb-3 text-meta text-ink-muted">
               Die {ANFORDERUNG_TREFFER} jüngsten Treffer — für ältere genauer suchen.
             </p>
           )}
@@ -1236,13 +1299,13 @@ export default function AdminOrdersView() {
             /* Die Zeichnung nur bei „nichts offen“ im laufenden Bereich und bei einer Suche ohne Treffer. */
             /*
               FILTERLEERE IST KEINE LEERE (V10, 13.11.2026): mit gewählter
-              Baustelle stand „Aktuell keine offenen Bestellungen.“ — als sei im
+              Baustelle stand „Aktuell keine offenen Anforderungen.“ — als sei im
               ganzen Betrieb nichts offen. Jetzt nennt der Satz die Baustelle,
               und „Alle Baustellen“ hebt den Filter auf.
             */
             <EmptyState
               zeichnung={suche ? 'suche' : tab === 'aktiv' && !adressFilter && !projectFilter ? 'lager' : undefined}
-              titel={suche ? 'Keine passenden Bestellungen.' : undefined}
+              titel={suche ? 'Keine passenden Anforderungen.' : undefined}
               action={
                 suche ? <Button variant="secondary" onClick={() => setSuche('')}>Suche zurücksetzen</Button>
                   : projectFilter ? <Button variant="secondary" onClick={() => setProjectFilter('')}>Alle Baustellen</Button>
@@ -1259,7 +1322,7 @@ export default function AdminOrdersView() {
                     ? 'Noch nichts erledigt.'
                     : adressFilter
                       ? 'Zu diesem Filter steht nichts an.'
-                      : 'Aktuell keine offenen Bestellungen.'}
+                      : 'Aktuell keine offenen Anforderungen.'}
             </EmptyState>
           ) : tab === 'aktiv' ? (
             <div>
@@ -1291,23 +1354,7 @@ export default function AdminOrdersView() {
                             // Nach links wischen: derselbe Schritt (F15, „erledigen“), mit derselben Rückfrage wo es eine gibt.
                             wischen={s && !(busyId === o.id || sammelLaeuft) ? [{ text: s.text, name: `${s.text}: ${name}`, onClick: () => schrittEinzeln(o) }] : undefined}
                           >
-                            <span className="zeile-text">
-                              <span className="zeile-titel block">
-                                {o.materialName}{' '}
-                                <MengeLeise o={o} />
-                              </span>
-                              <span className="zeile-meta block">{meta(o)}</span>
-                              {notiz(o)}
-                              {zeilenFehler[o.id] && (
-                                <span className="mt-1 block text-meta text-danger" role="alert">
-                                  {zeilenFehler[o.id]}
-                                </span>
-                              )}
-                            </span>
-                            <span className="anf-marken">
-                              {o.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
-                              {beschaffungMarke(o)}
-                            </span>
+                            {inhalt(o)}
                           </Arbeitszeile>
                         );
                       })}
@@ -1342,14 +1389,7 @@ export default function AdminOrdersView() {
                           schritt={{ text: 'Annehmen …', onClick: () => annahmeOeffnen(o) }}
                           wischen={[{ text: 'Annehmen …', name: `Annehmen …: ${name}`, onClick: () => annahmeOeffnen(o) }]}
                         >
-                          <span className="zeile-text">
-                            <span className="zeile-titel block">
-                              {o.materialName}{' '}
-                              <MengeLeise o={o} />
-                            </span>
-                            <span className="zeile-meta block">{meta(o)}</span>
-                            {notiz(o)}
-                          </span>
+                          {inhalt(o)}
                         </Arbeitszeile>
                       );
                     })}
@@ -1366,39 +1406,29 @@ export default function AdminOrdersView() {
                   <List>
                     {g.zeilen.map((o) => (
                       /*
-                        DER ZUSTAND IN DER FESTEN SPALTE (E27; Testbericht
-                        Runde 6, G6): „Eil“ und die Herkunft standen rechts
-                        hinter dem Zustand und schoben ihn je nach Zeile um
-                        ihre Breite nach links. Jetzt stehen sie als Marken
-                        beim Namen, wie „deaktiviert“ bei den Benutzern, und
-                        rechts steht nur der Zustand vor dem Pfeil.
+                        WIE IM LAUFENDEN (D3-P7): Material, rechts die Menge,
+                        darunter Person und Baustelle, dann woher es kam. Der
+                        Stand „Erledigt“ und „Retoure“ steht nicht an jeder
+                        Zeile: das sagt der Bereich darüber. Vorher standen die
+                        Marken hinter dem Namen und kürzten ihn („Thermostatventil
+                        Heimeier Ecli“).
                       */
                       <ListRow
                         key={o.id}
                         onOeffnen={() => setOffenId(o.id)}
                         ausgewaehlt={offenId === o.id}
-                        title={
-                          <span className="inline-flex flex-wrap items-center gap-x-2">
-                            <span>
-                              {o.materialName}{' '}
-                              <MengeLeise o={o} />
-                            </span>
-                            {o.isUrgent && <Warnung stufe="dringend">Eil</Warnung>}
-                            {beschaffungMarke(o)}
-                          </span>
-                        }
+                        title={o.materialName}
                         subtitle={
                           <>
-                            {meta(o)}
+                            {wer(o)}
+                            {/* Erledigt ist eine Eilzustellung keine Warnung mehr, nur noch eine Angabe. */}
+                            {(o.isUrgent || beschaffungText(o)) && (
+                              <span className="block"><Angaben teile={[o.isUrgent && 'Eil', beschaffungText(o)]} /></span>
+                            )}
                             {notiz(o)}
                           </>
                         }
-                        zustand={
-                          // Wartende Retouren stehen in ihrer eigenen Gruppe darüber.
-                          o.transactionType === 'return'
-                            ? <Marke>Retoure</Marke>
-                            : <StatusBadge status={o.status} />
-                        }
+                        wert={mengeText(o)}
                         pfeil
                       />
                     ))}
@@ -1464,7 +1494,7 @@ export default function AdminOrdersView() {
               </div>
               <div className="angabe">
                 <dt>{offen.transactionType === 'return' ? 'Zurückgebracht von' : 'Angefordert von'}</dt>
-                <dd>{offen.userName || '—'}</dd>
+                <dd>{offen.userName || '—'}{toMillis(offen.createdAt) ? ` am\u00a0${tagKurz(wienerTag(toMillis(offen.createdAt))).replace(' ', '\u00a0')}` : ''}</dd>
               </div>
               {offen.erfasstVonName && offen.erfasstVon !== offen.userId && (
                 <div className="angabe">
@@ -1500,7 +1530,20 @@ export default function AdminOrdersView() {
               {offen.beschaffung && (
                 <div className="angabe">
                   <dt>Beschaffung</dt>
-                  <dd>{beschaffungMarke(offen)}</dd>
+                  {/* Hier der ganze Name des Großhändlers: in der Zeile ist er am Handy gekürzt (D3-10). */}
+                  <dd>{beschaffungText(offen)}</dd>
+                </div>
+              )}
+              {lieferung(offen, true) && (
+                <div className="angabe">
+                  <dt>Liefertermin</dt>
+                  <dd>{lieferung(offen, true)}</dd>
+                </div>
+              )}
+              {freiAngabe(offen) && (
+                <div className="angabe">
+                  <dt>Im Lager</dt>
+                  <dd>{freiAngabe(offen)}</dd>
                 </div>
               )}
             </dl>
@@ -1543,14 +1586,26 @@ export default function AdminOrdersView() {
               } : null;
               const teilweise = s?.art === 'auslager' && busyId !== offen.id ? () => { setOffenId(null); teilFragen(offen, null); } : null;
               const haupt = annehmen ?? schritt;
-              // Die zweite Stelle: der häufigere Nebenweg, sonst bleibt sie leer.
-              const zweit = teilweise
+              const aufDieListe = darfNichtAufLager(offen) && busyId !== offen.id ? () => { setOffenId(null); void fragEinkauf(offen); } : null;
+              /*
+                Die zweite Stelle: der häufigere Nebenweg, sonst bleibt sie leer.
+                Reicht das Freie nicht, ist das die Einkaufsliste (D3-C7) — ein
+                Teil aus dem Lager bleibt im ⋯, und „Aus Lager“ bietet ihn an.
+              */
+              const listeZuerst = !!aufDieListe && s?.art === 'auslager' && reichtNicht(offen);
+              const zweit = listeZuerst
+                ? <Button variant="secondary" onClick={aufDieListe}>Auf die Einkaufsliste</Button>
+                : teilweise
                 ? <Button variant="secondary" onClick={teilweise}>Teilweise aus Lager …</Button>
-                : zurueckgeben && !haupt ? <Button variant="secondary" onClick={zurueckgeben}>Zurückgeben …</Button> : null;
+                : zurueckgeben && !haupt ? <Button variant="secondary" onClick={zurueckgeben}>Zurückgeben …</Button>
+                // Bestellt und geliefert wird im Reiter „Einkauf“ — vorher stand hier nur ein ⋯, und niemand sagte, wo es weitergeht.
+                : !haupt && offen.beschaffung === 'einkauf' && !offen.geliefertAm
+                  ? <Button variant="secondary" onClick={() => { setOffenId(null); setTab('einkauf'); }}>Zum Einkauf</Button> : null;
               const weitere = [
                 ...(annehmen && schritt && s ? [{ label: s.text, onSelect: () => { setOffenId(null); schrittEinzeln(offen); } }] : []),
                 ...(zurueckgeben && haupt ? [{ label: 'Zurückgeben …', onSelect: zurueckgeben }] : []),
-                ...(darfNichtAufLager(offen) && busyId !== offen.id ? [{ label: 'Nicht auf Lager – auf die Einkaufsliste', onSelect: () => { setOffenId(null); void fragEinkauf(offen); } }] : []),
+                ...(listeZuerst && teilweise ? [{ label: 'Teilweise aus Lager …', onSelect: teilweise }] : []),
+                ...(aufDieListe && !listeZuerst ? [{ label: 'Nicht auf Lager – auf die Einkaufsliste', onSelect: aufDieListe }] : []),
                 ...(eiligMoeglich(offen) && busyId !== offen.id ? [{
                   label: offen.isUrgent ? 'Nicht mehr eilig' : 'Als eilig markieren',
                   onSelect: () => {
@@ -1596,7 +1651,7 @@ export default function AdminOrdersView() {
         confirmTone="primary"
         message={
           einkaufFragen
-            ? `„${einkaufFragen.o.materialName}“ ×${mengeText(einkaufFragen.o)} ist nicht im Lager und wird beim Großhändler bestellt.${
+            ? `„${einkaufFragen.o.materialName}“ (${mengeText(einkaufFragen.o)}) ist nicht im Lager und wird beim Großhändler bestellt.${
               einkaufFragen.o.beschaffung === 'lager' ? ' Die Zusage aus dem Lager fällt weg.' : ''}`
             : ''
         }
@@ -1616,7 +1671,7 @@ export default function AdminOrdersView() {
             }
             void postenNeuLaden();
             fehlerWeg(f.o.id);
-            toast.success('Auf der Einkaufsliste');
+            toast.success('Auf der Einkaufsliste', { label: 'Zum Einkauf', onClick: () => setTab('einkauf') });
           } catch (err) {
             toast.error(grundAus(err, 'Das konnte nicht gespeichert werden.'));
           }
@@ -1651,7 +1706,7 @@ export default function AdminOrdersView() {
         confirmLabel="Annehmen"
         confirmTone="primary"
         message={annahme
-          ? `${annahme.o.userName ?? 'Gemeldet'}: „${annahme.o.materialName}“ ×${mengeText(annahme.o)}${annahme.o.projectNumber ? ` von ${annahme.o.projectNumber}` : ''}. `
+          ? `${annahme.o.userName ?? 'Gemeldet'}: „${annahme.o.materialName}“ (${mengeText(annahme.o)})${annahme.o.projectNumber ? ` von ${annahme.o.projectNumber}` : ''}. `
             + 'Gutgeschrieben wird nur Neues. Kam nichts an, statt dessen die Retoure löschen.'
           : ''}
         gesperrt={!annahme || teilwahl(annahme.menge, annahme.o.quantity).art === 'fehler'}
@@ -1706,7 +1761,7 @@ export default function AdminOrdersView() {
         confirmTone="primary"
         message={
           teilAusLager
-            ? `„${teilAusLager.o.materialName}“ ×${mengeText(teilAusLager.o)}: was im Regal liegt, wird abholbereit — der Rest bleibt eine eigene Anforderung.`
+            ? `„${teilAusLager.o.materialName}“ (${mengeText(teilAusLager.o)}): was im Regal liegt, wird abholbereit — der Rest bleibt eine eigene Anforderung.`
             : ''
         }
         gesperrt={!teilAusLager || teilAusLager.menge.trim() === '' || teilwahl(teilAusLager.menge, teilAusLager.o.quantity).art === 'fehler'}
@@ -1752,7 +1807,7 @@ export default function AdminOrdersView() {
 
       <ConfirmDialog
         open={!!toComplete}
-        title="Bestellung abschließen?"
+        title="Anforderung abschließen?"
         confirmLabel="Abschließen"
         confirmTone="primary"
         message={

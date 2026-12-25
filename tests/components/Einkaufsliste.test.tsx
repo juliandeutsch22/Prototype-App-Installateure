@@ -578,7 +578,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
     suchen.mockResolvedValue([KATALOGARTIKEL]);
     vorschlag.mockResolvedValue('gh1');
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     await waitFor(() => expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1'));
@@ -598,7 +598,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
 
   it('nimmt freien Text, wenn der Katalog nichts findet', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Sonderteil XY');
     expect(await screen.findByText(/Nicht im Katalog/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk'); // feste Auswahl seit U5
@@ -613,19 +613,19 @@ describe('Einkaufsliste — Material dazusetzen', () => {
   it('wählt den einzigen Großhändler vor — wie bei „Nicht auf Lager“', async () => {
     // Prüflauf 24.09.2026, L6: sonst landete die Zeile unter „Ohne Grosshändler".
     zeige([], [HOLTER]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1');
   });
 
   it('wählt bei mehreren Großhändlern nichts vor', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     expect(screen.getByLabelText('Großhändler')).toHaveValue('');
   });
 
   it('weist eine Menge von null ab und legt nichts an', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Muffe');
     await userEvent.clear(screen.getByLabelText(/^Menge/));
     await userEvent.type(screen.getByLabelText(/^Menge/), '0');
@@ -670,7 +670,7 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
     vorschlag.mockResolvedValue('gh2');
     vorschlagGrund.mockResolvedValue({ supplierId: 'gh2', grund: 'guenstigster', einkaufspreis: 9.9, stand: '2026-11-01' });
     zeige([], [HOLTER, FRAUENTHAL], [], true);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     expect(await screen.findByText(/Vorgeschlagen: günstigster vergleichbarer Einkaufspreis/)).toHaveTextContent('Stand 01.11.2026');
@@ -683,7 +683,7 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
     suchen.mockResolvedValue([ARTIKEL]);
     vorschlag.mockResolvedValue('gh2');
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     await waitFor(() => expect(screen.getByLabelText('Großhändler')).toHaveValue('gh2'));
@@ -705,7 +705,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
   it('mit Katalogartikel ist die Einheit gesperrt — darunter die Packungen', async () => {
     suchen.mockResolvedValue([MIT_VE]);
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     const feld = await screen.findByLabelText('Einheit');
@@ -720,7 +720,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
 
   it('Gleichbleiben: ohne Katalogartikel bleibt die Einheit frei wählbar', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Sonderteil');
     expect(screen.getByLabelText('Einheit')).not.toBeDisabled();
   });
@@ -812,7 +812,7 @@ describe('Material dazusetzen — die Kennung', () => {
     postenAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
     zeige([]);
     const eintragen = async (name: string) => {
-      await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
       await userEvent.type(screen.getByLabelText(/^Artikel/), name);
       await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk');
       await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));

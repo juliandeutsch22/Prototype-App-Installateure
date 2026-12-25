@@ -329,6 +329,8 @@ export function Arbeitszeile({
       )}
       <button type="button" className="arbeitszeile-inhalt" onClick={onOeffnen}>
         {children}
+        {/* Dass die Zeile ein Fenster öffnet, zeigt der Pfeil wie in jeder Liste (D3-B16). Er steht im Knopf, damit auch er trifft. */}
+        <Icon name="weiter" size={16} className="zeile-pfeil" />
       </button>
       {schritt && (
         <button
