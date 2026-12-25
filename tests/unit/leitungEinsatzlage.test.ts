@@ -22,9 +22,9 @@ vi.mock('@/lib/db/assignments', () => ({
     return [{ userId: 'm1', date: '2026-10-13', projectNumber: 'B-1' }];
   }),
   // Seit P8 entscheidet die Datenbank über alle aktiven Baustellen (`baustellen_ohne_einsatz`).
-  baustellenOhneEinsatz: vi.fn(async (...a: unknown[]) => {
+  baustellenOhneEinsatzStand: vi.fn(async (...a: unknown[]) => {
     gefragt.lage = a;
-    return [{ projectNumber: 'B-2', zuletzt: '2026-09-20' }, { projectNumber: 'B-3' }];
+    return { anzahl: 80, zeilen: [{ projectNumber: 'B-3' }, { projectNumber: 'B-2', zuletzt: '2026-09-20' }] };
   }),
 }));
 vi.mock('@/lib/db/projects', () => ({
@@ -47,16 +47,26 @@ const k = { user: { uid: 'gf', companyId: 'c1', role: 'Geschäftsführung' as co
 describe('Leitung: Einsatzlage statt jedes Einsatzes', () => {
   it('fragt „ohne Einsatz“ die Datenbank für heute — und die Woche allein (P8: dieselbe Quelle wie die Baustellenliste)', async () => {
     await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
-    expect(gefragt.lage).toEqual(['2026-10-13']);
+    // Nur Zahl und die drei gezeigten (L-6). Gegenprobe (gesehen): am Stand davor kommen die Nummern aller.
+    expect(gefragt.lage).toEqual(['2026-10-13', 3]);
     expect(gefragt.tage).toEqual(['c1', '2026-10-12', '2026-10-18']);
   });
 
   it('Gleichbleiben: die Baustellen der Antwort, mit dem letzten Einsatz davor, ganz ohne Einsatz ohne Datum', async () => {
     const d = await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
-    expect(d.ohneEinsatz).toEqual([
-      { projectNumber: 'B-2', zuletzt: '2026-09-20' },
-      { projectNumber: 'B-3', zuletzt: undefined },
-    ]);
+    expect(d.ohneEinsatz).toEqual({ anzahl: 80, zeilen: [{ projectNumber: 'B-3' }, { projectNumber: 'B-2', zuletzt: '2026-09-20' }] });
+    // Geholt wird der Kunde genau dieser.
+    const { listProjectsByNumbers } = await import('@/lib/db/projects');
+    expect(vi.mocked(listProjectsByNumbers).mock.lastCall![1]).toEqual(expect.arrayContaining(['B-3', 'B-2']));
+  });
+
+  it('Gleichbleiben: der Abschnitt nennt die Zahl aller, zeigt die ersten und führt zur Liste', async () => {
+    const { ohneEinsatz } = await import('@/features/dashboard/start/regeln');
+    const a = ohneEinsatz({ anzahl: 80, zeilen: [{ projectNumber: 'B-3' }, { projectNumber: 'B-2', zuletzt: '2026-09-20' }] }, (n) => `Kunde ${n}`)!;
+    expect([a.anzahl, a.zeilen.map((z) => [z.titel, z.status?.text])]).toEqual([80, [['Kunde B-3', 'nie eingeplant'], ['Kunde B-2', expect.stringMatching(/^zuletzt /)]]]);
+    expect(a.weiter).toEqual({ to: expect.stringContaining('ohne-einsatz') });
+    expect(ohneEinsatz({ anzahl: 0, zeilen: [] }, String)).toBeNull();
+    expect(ohneEinsatz(undefined, String)).toBeNull();
   });
 
   it('Gleichbleiben: die Auslastung aus den Einsatztagen der Woche', async () => {
@@ -68,8 +78,8 @@ describe('Leitung: Einsatzlage statt jedes Einsatzes', () => {
 
 describe('P8: kommt die Antwort nicht, fehlt die Zeile', () => {
   it('statt jede aktive Baustelle als „ohne Einsatz“ zu melden', async () => {
-    const { baustellenOhneEinsatz } = await import('@/lib/db/assignments');
-    vi.mocked(baustellenOhneEinsatz).mockRejectedValueOnce(new Error('kein Netz'));
+    const { baustellenOhneEinsatzStand } = await import('@/lib/db/assignments');
+    vi.mocked(baustellenOhneEinsatzStand).mockRejectedValueOnce(new Error('kein Netz'));
     const d = await leitung(k, { einsatzplanung: true, wartung: false, budget: false });
     expect(d.ohneEinsatz).toBeUndefined();
   });

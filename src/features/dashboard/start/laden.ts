@@ -28,7 +28,8 @@ import {
   listAssignmentsForDate,
   listAssignmentsForUserInRange,
   listEinsatztageInRange,
-  baustellenOhneEinsatz,
+  baustellenOhneEinsatzStand,
+  type OhneEinsatzStand,
 } from '@/lib/db/assignments';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
 import { einsatzVorrat } from '@/lib/einsatzVorratLaden';
@@ -229,7 +230,8 @@ export interface StartDaten {
   baustellen?: StartseiteBaustellen;
   /** Am Budgetlimit: Zahlen über alle und die ersten. Fehlt es, ist der Stand unbekannt. */
   budget?: { ueber: number; nah: number; zeilen: BudgetZeile[] };
-  ohneEinsatz?: { projectNumber: string; zuletzt?: string }[];
+  /** Ohne Einsatz in den nächsten 14 Tagen: Zahl über alle und die ersten. */
+  ohneEinsatz?: OhneEinsatzStand;
   /** Einsätze der nächsten sieben Tage, deren Material nicht gedeckt ist (M04b). */
   materialFehlt?: MaterialFehltZeile[];
   /** Fällige Wartungen je Abschnitt: Zahl und die ersten (`wartungen_faellig_stand`). */
@@ -869,7 +871,7 @@ export async function leitung(
           jede Baustelle als „ohne Einsatz“ zu melden).
         */
         const [ohne, woche7, zu] = await Promise.all([
-          still(() => baustellenOhneEinsatz(heute), undefined),
+          still(() => baustellenOhneEinsatzStand(heute, JE_ABSCHNITT), undefined),
           listEinsatztageInRange(user.companyId, woche[0], woche[6]),
           still(() => listBetriebsurlaubeImZeitraum(user.companyId, woche[0], woche[6]), null),
         ]);
@@ -884,8 +886,7 @@ export async function leitung(
   const abwesendBekannt = abwesend ?? [];
   const nameVon = new Map(alle.map((u) => [u.uid, u.name]));
   const fehlt = material ? await material : undefined;
-  // Am längsten nicht mehr dort zuerst — in dieser Reihenfolge zeigt sie die Seite.
-  const ohneVorne = [...(plan.ohne ?? [])].sort((a, b) => (a.zuletzt ?? '').localeCompare(b.zuletzt ?? '')).slice(0, JE_ABSCHNITT);
+  const ohneVorne = plan.ohne?.zeilen ?? [];
   /*
     NAMEN NUR FÜR DAS, WAS DASTEHT: die Einsätze von heute, morgen die mit
     jemandem, der fehlt, und die ersten der beiden Listen darunter.

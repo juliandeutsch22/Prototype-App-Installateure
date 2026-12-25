@@ -476,7 +476,7 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     // M04b: Einsätze der nächsten sieben Tage, deren Material niemand deckt.
     erlaubt(materialFehlt(d.materialFehlt ?? [], titelVon(d)), u),
     erlaubt(budgetNahe(d.budget), u),
-    erlaubt(ohneEinsatz(d.ohneEinsatz ?? [], titelVon(d)), u),
+    erlaubt(ohneEinsatz(d.ohneEinsatz, titelVon(d)), u),
     d.wartungen ? erlaubt(wartungenOhneBaustelle(d.wartungen.ohne, u.heute), u) : null,
     // A9: eingeplante Wartungen bleiben stehen, bis jemand „Erledigt“ einträgt.
     erlaubt(wartungenEingeplant(d.wartungen?.eingeplant ?? { anzahl: 0, ueberfaellig: 0, zeilen: [] }, d.wartungVorschlaege ?? [], u.heute), u),
@@ -859,10 +859,10 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
   ]) {
     if (z?.to) themen.push(wenn(z.to, { key: z.key, wann: 'woche', titel: z.titel, detail: z.detail, status: z.status, schritt: z.schritt }));
   }
-  if ((d.ohneEinsatz ?? []).length) {
+  if (d.ohneEinsatz?.anzahl) {
     themen.push(wenn(ZIEL.baustellen('ohne-einsatz'), {
       key: 'ohne-einsatz', wann: 'woche',
-      titel: `${anzahl(d.ohneEinsatz!.length, 'Baustelle', 'Baustellen')} ohne Einsatz`,
+      titel: `${anzahl(d.ohneEinsatz.anzahl, 'Baustelle', 'Baustellen')} ohne Einsatz`,
       detail: 'in den nächsten 14 Tagen',
       schritt: 'Einplanen',
     }));

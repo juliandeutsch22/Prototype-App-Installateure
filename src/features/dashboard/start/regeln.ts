@@ -19,6 +19,7 @@ import { abschnitt, JE_ABSCHNITT, type Abschnitt, type Zeile } from './abschnitt
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig } from '@/features/orders/anforderungStand';
 import type { BudgetZeile } from '@/features/projects/baustellenLage';
 import type { BaustellenAbschnitt } from '@/lib/db/projects';
+import type { OhneEinsatzStand } from '@/lib/db/assignments';
 
 export type { BudgetZeile };
 export { BUDGET_AB_PROZENT, ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustellenLage';
@@ -894,20 +895,18 @@ export function materialFehlt(liste: MaterialFehltZeile[], titelVon: (nr: string
 }
 
 export function ohneEinsatz(
-  liste: { projectNumber: string; zuletzt?: string }[],
+  stand: OhneEinsatzStand | undefined,
   titelVon: (nr: string) => string,
 ): Abschnitt | null {
-  const zeilen: Zeile[] = [...liste]
-    // Am längsten nicht mehr dort zuerst; nie eingeplante ganz oben.
-    .sort((a, b) => (a.zuletzt ?? '').localeCompare(b.zuletzt ?? ''))
-    .map((x) => ({
-      key: `ohne-${x.projectNumber}`,
-      titel: titelVon(x.projectNumber),
-      detail: x.projectNumber,
-      status: { text: x.zuletzt ? `zuletzt ${tagKurz(x.zuletzt)}` : 'nie eingeplant', ton: 'leise' },
-      to: ZIEL.baustelle(x.projectNumber),
-    }));
-  return abschnitt('ohne-einsatz', 'Ohne Einsatz in den nächsten 14 Tagen', zeilen, ZIEL.baustellen('ohne-einsatz'));
+  if (!stand) return null;
+  const zeilen: Zeile[] = stand.zeilen.map((x) => ({
+    key: `ohne-${x.projectNumber}`,
+    titel: titelVon(x.projectNumber),
+    detail: x.projectNumber,
+    status: { text: x.zuletzt ? `zuletzt ${tagKurz(x.zuletzt)}` : 'nie eingeplant', ton: 'leise' },
+    to: ZIEL.baustelle(x.projectNumber),
+  }));
+  return abschnittMitZahl('ohne-einsatz', 'Ohne Einsatz in den nächsten 14 Tagen', zeilen, stand.anzahl, ZIEL.baustellen('ohne-einsatz'));
 }
 
 /**

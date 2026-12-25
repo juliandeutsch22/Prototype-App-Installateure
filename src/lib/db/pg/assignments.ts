@@ -306,7 +306,7 @@ export async function baustellenEinsatzlage(
 /**
  * DIE AKTIVEN BAUSTELLEN OHNE EINSATZ in den nächsten 14 Tagen
  * (`baustellen_ohne_einsatz`, Durchsicht 15.11.2026, P8) — über alle aktiven
- * Baustellen, in der Datenbank entschieden. Startseite (Zähler) und
+ * Baustellen, in der Datenbank entschieden. Startseite (`baustellenOhneEinsatzStand`) und
  * Baustellenliste (Filter) fragen beide hier; vorher zählte die eine über
  * eine Zeile je Baustelle und die andere über alle Einsätze mit Grenze 3.000.
  */
@@ -323,6 +323,27 @@ export async function baustellenOhneEinsatz(
     if (teil.length < seite) break;
   }
   return alle.map((z) => (z.zuletzt ? { projectNumber: z.project_number, zuletzt: z.zuletzt } : { projectNumber: z.project_number }));
+}
+
+/** Zahl über alle und die ersten, am längsten nicht mehr dort zuerst, nie eingeplante ganz oben. */
+export interface OhneEinsatzStand { anzahl: number; zeilen: { projectNumber: string; zuletzt?: string }[] }
+
+/**
+ * DIESELBE FRAGE FÜR DIE STARTSEITE (L-6, Paket 29): sie zeigt die Zahl und
+ * drei Zeilen, geholt wurden die Nummern aller — bei 120 laufenden 80 Zeilen.
+ */
+export async function baustellenOhneEinsatzStand(heute: string, je: number): Promise<OhneEinsatzStand> {
+  const { data, count, error } = await derClient()
+    .rpc('baustellen_ohne_einsatz', { p_heute: heute }, { get: true, count: 'exact' })
+    .order('zuletzt', { ascending: true, nullsFirst: true })
+    .order('project_number')
+    .limit(je);
+  if (error) throw new Error(error.message);
+  const zeilen = (data ?? []) as { project_number: string; zuletzt: string | null }[];
+  return {
+    anzahl: count ?? zeilen.length,
+    zeilen: zeilen.map((z) => (z.zuletzt ? { projectNumber: z.project_number, zuletzt: z.zuletzt } : { projectNumber: z.project_number })),
+  };
 }
 
 export function listEinsatztageInRange(companyId: string, from: string, to: string, max = 3000) {

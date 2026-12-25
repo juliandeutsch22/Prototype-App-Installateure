@@ -9,6 +9,8 @@
  * Ende, letzter Einsatz der 90 Tage davor).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { clientEinreichen } from '@/lib/db/pg/kern';
+import { baustellenOhneEinsatz, baustellenOhneEinsatzStand } from '@/lib/db/pg/assignments';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 
 const B = 'ohne-einsatz-p8';
@@ -63,6 +65,20 @@ describe('baustellen_ohne_einsatz', () => {
       { project_number: 'OE-LETZTER', zuletzt: '2027-02-20' },
       { project_number: 'OE-NIE', zuletzt: null },
     ]);
+  });
+
+  it('die Startseite bekommt die Zahl aller und nur die ersten: nie eingeplante, dann am längsten nicht mehr dort (L-6)', async () => {
+    clientEinreichen(chef.client);
+    try {
+      expect(await baustellenOhneEinsatzStand(HEUTE, 3)).toEqual({
+        anzahl: 2, zeilen: [{ projectNumber: 'OE-NIE' }, { projectNumber: 'OE-LETZTER', zuletzt: '2027-02-20' }],
+      });
+      expect(await baustellenOhneEinsatzStand(HEUTE, 1)).toEqual({ anzahl: 2, zeilen: [{ projectNumber: 'OE-NIE' }] });
+      // Dieselbe Zahl wie der Filter der Baustellenliste, auf den sie führt.
+      expect(await baustellenOhneEinsatz(HEUTE)).toHaveLength(2);
+    } finally {
+      clientEinreichen(null);
+    }
   });
 
   it('ein Einsatz am 14. Tag zählt noch als kommend, am 15. nicht mehr', async () => {
