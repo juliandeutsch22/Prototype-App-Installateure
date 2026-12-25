@@ -622,6 +622,8 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['planarten', /\/(shared\/stufeImEinsatz|src\/features\/assignments\/planTypen)\.ts$/],
   // Einheiten und „ist das ein Lagerartikel“: Anforderung, Lager und Planung brauchen beides.
   ['artikel', /\/src\/(lib\/einheit|features\/orders\/lagerartikel)\.ts$/],
+  // Filter und Suche aus der Adresse, Baustellen hinter den gezeigten Nummern (Paket 29): die Listen brauchen sie zusammen.
+  ['listenteile', /\/src\/(components\/Adressfilter\.tsx|lib\/useAdressSuche\.ts|features\/projects\/useBaustellenNachNummer\.ts)$/],
 ];
 
 /**
