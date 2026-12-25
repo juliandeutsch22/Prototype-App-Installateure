@@ -146,6 +146,7 @@ const EURO_BLEIBT: Bleibt = {
   'src/features/invoices/mahnung.ts': [1, 'der Zinssatz je Abschnitt, wie ihn auch der Beleg nennt — ein Text für beide'],
   'src/features/invoices/mahnungPdf.ts': [11, BELEG],
   'src/features/invoices/pdf.ts': [3, BELEG],
+  'src/features/invoices/ruecklass.ts': [1, 'die Grundlage des Rücklasses auf PDF und E-Rechnung; die Oberfläche gibt ihre Schreibweise mit'],
   'src/features/invoices/stornoPdf.ts': [2, BELEG],
 };
 const MENGE_HEUTE: Record<string, number> = {

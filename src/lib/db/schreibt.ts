@@ -97,6 +97,7 @@ const TABELLEN: Record<string, string> = {
   retoure_anlegen: ware,
   retoure_annehmen: ware,
   ruestliste_speichern: 'einsatz_material material_orders',
+  ruecklass_faellig_stellen: 'invoices',
   schein_verbrauch_buchen: lager,
   stornorechnung_ausstellen: 'invoices',
   umlagern: lager,

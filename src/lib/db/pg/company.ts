@@ -112,6 +112,9 @@ export type Rechnungsvorgaben = Partial<
     | 'basiszinssatz'
     | 'basiszinssatzAb'
     | 'basiszinssaetze'
+    | 'ruecklassHaft'
+    | 'ruecklassDeckung'
+    | 'ruecklassBasis'
   >
 >;
 
@@ -120,7 +123,7 @@ export type Rechnungsvorgaben = Partial<
  * Basiszinssatz (Testbericht 30.09.2026, H10).
  *
  * Über eine eigene Funktion der Datenbank, nicht über `updateCompany`: die
- * Firma ändert nur die Spitze, und die Buchhaltung soll an genau diese acht
+ * Firma ändert nur die Spitze, und die Buchhaltung soll an genau diese
  * Werte und an keine Stunden- oder Kostensätze. `undefined` wird als `null`
  * geschickt und nimmt den Wert heraus (etwa „kein Skonto“).
  */
@@ -130,7 +133,7 @@ export async function rechnungsvorgabenSpeichern(vorgaben: Rechnungsvorgaben): P
       [
         'dueDays', 'skontoProzent', 'skontoTage', 'mahnspesen',
         'mahnspesenVerbraucher', 'pauschale458', 'basiszinssatz', 'basiszinssatzAb',
-        'basiszinssaetze',
+        'basiszinssaetze', 'ruecklassHaft', 'ruecklassDeckung', 'ruecklassBasis',
       ] as const
     ).map((k) => [k, vorgaben[k] ?? null]),
   );

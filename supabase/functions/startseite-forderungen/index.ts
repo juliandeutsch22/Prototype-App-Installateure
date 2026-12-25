@@ -28,7 +28,8 @@ const SEITE = 1000;
 const SPALTEN = [
   'id', 'invoiceNumber:invoice_number', 'customerName:customer_name', 'invoiceDate:invoice_date', 'dueDate:due_date',
   'totalBrutto:total_brutto', 'customerVatId:customer_vat_id', 'ruecklassArt:ruecklass_art', 'ruecklassBetrag:ruecklass_betrag',
-  'ruecklassBis:ruecklass_bis', 'ruecklassGarantieAm:ruecklass_garantie_am', 'paymentStatus:payment_status',
+  'ruecklassBis:ruecklass_bis', 'ruecklassGarantieAm:ruecklass_garantie_am',
+  'ruecklassFaelligGestellt:ruecklass_faellig_gestellt', 'paymentStatus:payment_status',
   'bezahltBetrag:bezahlt_betrag', 'mahnstufe', 'gemahntAm:gemahnt_am', 'mahnfrist',
 ].join(',');
 

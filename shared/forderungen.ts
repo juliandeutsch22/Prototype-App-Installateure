@@ -27,6 +27,7 @@ export interface Invoice {
   ruecklassBetrag?: number | null;
   ruecklassBis?: string | null;
   ruecklassGarantieAm?: string | null;
+  ruecklassFaelligGestellt?: string | null;
   paymentStatus: 'Offen' | 'Überfällig' | 'Teilbezahlt' | 'Bezahlt' | 'Überzahlt' | 'Storniert';
   bezahltBetrag?: number;
   mahnstufe?: number;
@@ -147,18 +148,18 @@ export function offenerRest(inv: Rechnung): number {
   return zahlstand(inv).rest;
 }
 
-type MitRuecklass = Rechnung & Pick<Invoice, 'dueDate' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'>;
+type MitRuecklass = Rechnung & Pick<Invoice, 'dueDate' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>;
 
 /**
- * Wann der Rücklass fällig ist: am vereinbarten Tag — oder am Tag der Ablöse
- * durch Bankgarantie, wenn der früher liegt (seit 10.10.2026). Dieselbe
- * Regel steht in der Datenbank (`app.mahnbar_ab`).
+ * Wann der Rücklass fällig ist: am vereinbarten Tag — oder früher, durch
+ * Bankgarantie abgelöst (seit 10.10.2026) oder als Deckungsrücklass mit der
+ * Schlussrechnung fällig gestellt (G-3). Dieselbe Regel steht in der
+ * Datenbank (`app.mahnbar_ab`).
  */
-export function ruecklassFaelligAm(inv: Pick<Invoice, 'ruecklassBis' | 'ruecklassGarantieAm'>): string | undefined {
-  const bis = inv.ruecklassBis ?? undefined;
-  const am = inv.ruecklassGarantieAm ?? undefined;
-  if (am && (!bis || am < bis)) return am;
-  return bis;
+export function ruecklassFaelligAm(
+  inv: Pick<Invoice, 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>,
+): string | undefined {
+  return [inv.ruecklassBis, inv.ruecklassGarantieAm, inv.ruecklassFaelligGestellt].filter((t): t is string => !!t).sort()[0];
 }
 
 /**
@@ -214,7 +215,7 @@ export function mahnbar(inv: MitRuecklass, heute: string): { rest: number; faell
  * {@link standHeute}.
  */
 export function istUeberfaellig(
-  inv: Pick<Invoice, 'paymentStatus' | 'dueDate' | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'>,
+  inv: Pick<Invoice, 'paymentStatus' | 'dueDate' | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>,
   heute: string,
 ): boolean {
   // Ein noch nicht fälliger Rücklass ist kein Verzug (seit 05.10.2026).
@@ -301,7 +302,7 @@ export function darfMahnen(
   inv: Pick<
     Invoice,
     'paymentStatus' | 'dueDate' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist'
-    | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'
+    | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'
   >,
   heute: string,
 ): MahnPruefung {

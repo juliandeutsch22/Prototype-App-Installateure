@@ -531,6 +531,21 @@ describe('Bestellnummer und Rücklass im Ausgangsbuch', () => {
     expect(feld('Rücklass (€)')).toBe('60,00');
   });
 
+  it('ein Deckungsrücklass, den die Schlussrechnung abgelöst hat, steht mit seinem Tag da (G-3)', () => {
+    const zeile = (p: object) => {
+      const r = buildInvoiceCsv([{
+        companyId: 'perl', invoiceNumber: 'RE-2026-1511', projectNumber: 'PR-2026-0193', customerName: 'CT Bau', art: 'teil',
+        invoiceDate: '2026-10-06', dueDate: '2026-10-20', totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+        vatRate: 0.2, paymentStatus: 'Teilbezahlt',
+        ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30', ...p,
+      } as never], [], '2026-10-01', '2026-10-31');
+      const [kopf, z] = r.csv.split('\n').map((x) => x.split(';'));
+      return [z[kopf.indexOf('Rücklass fällig am')], z[kopf.indexOf('Rücklass abgelöst am')]];
+    };
+    expect(zeile({ ruecklassFaelligGestellt: '2026-12-01' })).toEqual(['30.06.2027', '01.12.2026']);
+    expect(zeile({})).toEqual(['30.06.2027', '']);
+  });
+
   it('die Gegenbuchung eines Stornos lässt die Ablöse leer, wie den übrigen Rücklass', () => {
     const r = buildInvoiceCsv(
       [{

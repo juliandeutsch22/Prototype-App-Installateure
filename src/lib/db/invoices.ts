@@ -212,6 +212,10 @@ export function rueckgabeWiederOeffnen(id: string): Promise<void> {
   return pg.rueckgabeWiederOeffnen(id);
 }
 
+export function ruecklassFaelligStellen(ids: string[], tag: string | null): Promise<void> {
+  return pg.ruecklassFaelligStellen(ids, tag);
+}
+
 export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
   return pg.mahnkostenVerzichten(rechnungId, grund);
 }

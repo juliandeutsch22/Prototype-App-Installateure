@@ -621,7 +621,7 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   (Grenze 30) schickt die App keines mehr; auch Zahlungsziel und Skontofrist
   rechnet die Datenbank. Ein Gerät mit falscher Uhr stellt damit aus —
   abgewiesen wird nur noch, wenn sein Tag selbst auf den Beleg käme
-  (Leistungsende, vorgeschlagene Frist des Haftrücklasses). Grund rechtlich:
+  (Leistungsende). Grund rechtlich:
   der Beleg ist eingefroren, ein falscher Tag stünde für immer darauf.
 - **Ob die Kanzlei die Umbuchungszeile Debitoren an Debitoren übernimmt oder
   den offenen Posten selbst ausgleicht** (V7). Grund: liegt bei der Kanzlei.

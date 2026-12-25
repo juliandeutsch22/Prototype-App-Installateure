@@ -10,10 +10,11 @@ import { ToastProvider } from '@/components/Toast';
 import { invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
 import type { Invoice, Material, Project, TimeEntry, WorkSheet } from '@/types';
 import InvoicesView from '@/features/invoices/InvoicesView';
-import { bankgarantieSetzen, cancelInvoice } from '@/lib/db/invoices';
+import { bankgarantieSetzen, cancelInvoice, ruecklassFaelligStellen } from '@/lib/db/invoices';
 import { updateCustomer } from '@/lib/db/customers';
 import { zurueckhalten } from './zurueckhalten';
 import { localDateStr } from '@/lib/time';
+import { cent } from '@/lib/betrag';
 
 /**
  * Die Rechnungsansicht — bis jetzt ohne eigenen Test, und dabei die Ansicht,
@@ -296,6 +297,7 @@ vi.mock('@/lib/db/invoices', async () => {
     },
     RECHNUNG_TREFFER: 100,
     bankgarantieSetzen: vi.fn(async () => undefined),
+    ruecklassFaelligStellen: vi.fn(async () => undefined),
     mahnungFesthalten: (...a: unknown[]) => {
       mahnFolge.push('vermerk');
       return mahnung(...a);
@@ -558,6 +560,13 @@ async function rechnungOeffnen(nummer: string) {
 }
 
 /** Baustelle wählen und die Positionen zusammenstellen lassen. */
+/** Der Satz ist vorbelegt (K-2) — für einen anderen erst leeren. */
+async function ruecklassSatz(satz: string) {
+  const feld = screen.getByLabelText('Rücklass (%)');
+  await userEvent.clear(feld);
+  if (satz) await userEvent.type(feld, satz);
+}
+
 async function bisZurVorschau(art?: string) {
   zeige();
   await neueRechnung();
@@ -4074,6 +4083,46 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
     expect(screen.getByText(/Die Abzüge übersteigen die Gesamtleistung um/)).toBeInTheDocument();
   });
 
+  /*
+    DURCHSICHT 23.11.2026, G-3: der Haftrücklass rechnet von der ganzen
+    Leistung, und die Deckungsrücklässe der Teilrechnungen werden fällig.
+  */
+  it('der Haftrücklass rechnet samt den Teilrechnungen, danach werden deren Deckungsrücklässe angeboten', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    const teil = {
+      ...ANZAHLUNG, art: 'teil' as const, linkedEntries: ['z9'], totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+      paymentStatus: 'Teilbezahlt' as const, bezahltBetrag: 1140,
+      ruecklassArt: 'deckung' as const, ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+    };
+    derBaustelle = [teil];
+    const knopf = await bisZurVorschau('schluss');
+    await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    // Vorgabe ohne Einstellung: 2 % vom Brutto (K-2).
+    expect(screen.getByLabelText('Rücklass (%)')).toHaveValue('2');
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const r = lege.mock.calls[0][0] as Invoice;
+    expect(r.ruecklassGrundlage).toBe(cent(1200 + r.totalBrutto));
+    expect(r.ruecklassBetrag).toBe(cent((r.ruecklassGrundlage ?? 0) * 0.02));
+    expect(r.ruecklassBasis).toBe('brutto');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklässe fällig stellen?' }));
+    expect(dialog.getByText(/RE-2026-1001: €\s60,00, bisher fällig am 30\.06\.2027/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Fällig stellen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith([teil.id], '2026-09-15'));
+  });
+
+  it('die Vorschau nennt die Grundlage; ohne offenen Deckungsrücklass kommt keine Frage', async () => {
+    derBaustelle = [{ ...ANZAHLUNG, art: 'teil', linkedEntries: ['z9'], totalNetto: 1000, totalVat: 200, totalBrutto: 1200 }];
+    const knopf = await bisZurVorschau('schluss');
+    await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    const zahlung = screen.getByRole('region', { name: 'Zahlung' });
+    expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent).toMatch(/^Haftrücklass 2 % von €\s[\d.\s]+,\d\d brutto \(ganze Leistung samt Teilrechnungen\): €/);
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog', { name: /Deckungsrückl/ })).toBeNull();
+  });
+
   it('bietet keine Rechnung an, die Belege verbraucht hat', async () => {
     // Ihre Stunden sind gesperrt und stehen in dieser Rechnung gar nicht mehr
     // — ein Abzug zöge sie ein zweites Mal ab.
@@ -4937,9 +4986,9 @@ describe('Rücklass beim Anlegen', () => {
   it('behält einen Haftrücklass ein — Fälligkeit nach drei Jahren vorgeschlagen, Betrag von der ganzen Leistung', async () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    // Systemzeit 01.09.2026 — drei Jahre Gewährleistung.
-    expect(screen.getByLabelText('Fällig am')).toHaveValue('2029-09-01');
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    // Leistung bis 20.08.2026 — drei Jahre Gewährleistung und 30 Tage für die Freigabe (K-2).
+    expect(screen.getByLabelText('Fällig am')).toHaveValue('2029-09-19');
+    await ruecklassSatz('5');
     // Einbehalten und Zahlbetrag stehen seit G1 (15.11.2026) unter den Summen, in „Zahlung“.
     const zahlung = screen.getByRole('region', { name: 'Zahlung' });
     expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent).toMatch(/^Haftrücklass 5 %: €/);
@@ -4947,11 +4996,11 @@ describe('Rücklass beim Anlegen', () => {
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     const r = lege.mock.calls[0][0] as { totalBrutto: number; ruecklassBetrag: number };
-    expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBis: '2029-09-01' });
+    expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', ruecklassProzent: 5, ruecklassBis: '2029-09-19' });
     expect(r.ruecklassBetrag).toBe(Math.round(r.totalBrutto * 5) / 100);
     await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
     expect(pdfAusgabe.mock.calls[0][0]).toMatchObject({
-      ruecklass: { art: 'haft', prozent: 5, betrag: r.ruecklassBetrag, bis: '2029-09-01' },
+      ruecklass: { art: 'haft', prozent: 5, betrag: r.ruecklassBetrag, bis: '2029-09-19' },
     });
   });
 
@@ -4960,18 +5009,20 @@ describe('Rücklass beim Anlegen', () => {
       skontoProzent: 3, skontoTage: 10 };
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '3');
+    await ruecklassSatz('3');
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', skontoProzent: 3 });
     expect(lege.mock.calls[0][0].skontoTage).toBe(10);
-    // Die vorgeschlagene Frist des Rücklasses rechnet ab dem Tag des Geräts — er geht zur Prüfung mit.
-    expect(lege.mock.calls[0][0].invoiceDate).toBe('2026-09-01');
+    // Die Frist rechnet seit K-2 ab dem Ende der Leistung: kein Tag dieses Geräts auf dem Beleg, also geht keiner mit.
+    expect(lege.mock.calls[0][0].invoiceDate).toBeUndefined();
+    expect(lege.mock.calls[0][0].ruecklassBis).toBe('2029-09-19');
   });
 
   it('ohne Satz wird nicht ausgestellt — und es steht da, warum', async () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
+    await ruecklassSatz('');
     await userEvent.click(knopf);
     expect(await screen.findByText(/Für den Rücklass fehlen Prozentsatz oder eine Fälligkeit/)).toBeInTheDocument();
     expect(lege).not.toHaveBeenCalled();
@@ -5091,6 +5142,53 @@ describe('Rücklass in der Liste', () => {
     await waitFor(() => expect(bankgarantieSetzen).toHaveBeenCalledWith('rl', {
       am: '2026-10-01', bank: 'Raiffeisen', nummer: 'G-77', bis: '2029-07-01',
     }));
+  });
+
+  /*
+    DECKUNGSRÜCKLASS FÄLLIG STELLEN (G-3): später an der Teilrechnung selbst,
+    und wieder zurück. Nicht am Haftrücklass, nicht nach einer Bankgarantie.
+  */
+  it('der offene Deckungsrücklass lässt sich fällig stellen und zurücknehmen', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    rechnungen = [mitRuecklass({ art: 'teil', ruecklassArt: 'deckung' })];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    await rechnungOeffnen('RE-2026-1100');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Deckungsrücklass fällig stellen …' })));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklass fällig stellen' }));
+    expect(dialog.getByText(/laut Rechnung RE-2026-1100 fällig am 01\.07\.2029/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Fällig stellen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith(['rl'], '2026-09-01'));
+  });
+
+  it('ein gestellter Tag lässt sich leeren — dann gilt wieder der auf der Rechnung', async () => {
+    vi.mocked(ruecklassFaelligStellen).mockClear();
+    rechnungen = [mitRuecklass({ art: 'teil', ruecklassArt: 'deckung', ruecklassFaelligGestellt: '2026-08-20' })];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    await rechnungOeffnen('RE-2026-1100');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Fälligkeit des Deckungsrücklasses ändern …' })));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deckungsrücklass fällig stellen' }));
+    await userEvent.clear(dialog.getByLabelText('Fällig am'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(ruecklassFaelligStellen).toHaveBeenCalledWith(['rl'], null));
+  });
+
+  it('am Haftrücklass und nach einer Bankgarantie gibt es das Fälligstellen nicht', async () => {
+    rechnungen = [
+      mitRuecklass({}),
+      mitRuecklass({ id: 'g', invoiceNumber: 'RE-2026-1102', art: 'teil', ruecklassArt: 'deckung', ruecklassGarantieAm: '2026-08-15' }),
+    ];
+    zeige();
+    await screen.findByText(/RE-2026-1100/);
+    for (const nr of ['RE-2026-1100', 'RE-2026-1102']) {
+      await rechnungOeffnen(nr);
+      await waitFor(() => handlung({ name: /Bankgarantie/ }));
+      expect(screen.queryByRole('button', { name: /Deckungsrücklass/ })).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: /Deckungsrücklass/ })).toBeNull();
+      const fenster = await screen.findByRole('dialog', { name: new RegExp(nr) });
+      await userEvent.click(within(fenster).getAllByRole('button', { name: /schließen/i })[0]);
+    }
   });
 
   it('Gegenprobe: ohne Rücklass gibt es die Handlung nicht', async () => {
@@ -6560,9 +6658,9 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
 
     // Der Rücklass mindert den Zahlbetrag; der Skonto gilt auf den Zahlbetrag.
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    await ruecklassSatz('5');
     expect(within(zahlung).getByText('Rücklass').nextElementSibling?.textContent)
-      .toMatch(/^Haftrücklass 5 %: €\s32,64, fällig am 01\.09\.2029$/);
+      .toMatch(/^Haftrücklass 5 %: €\s32,64, fällig am 19\.09\.2029$/);
     expect(within(zahlung).getByText('Zahlbetrag').nextElementSibling?.textContent)
       .toMatch(/^€\s620,16.*mit Skonto €\s607,76$/);
   });
@@ -7235,7 +7333,7 @@ describe('Die Angaben einer Rechnung gelten nur für diese (G-2, N-G-5)', () => 
   async function angabenSetzen() {
     await userEvent.type(screen.getByLabelText('Rabatt %'), '10');
     await userEvent.click(screen.getByLabelText('Haftrücklass einbehalten'));
-    await userEvent.type(screen.getByLabelText('Rücklass (%)'), '5');
+    await ruecklassSatz('5');
     await userEvent.click(screen.getByRole('switch', { name: 'Leistungsnachweis anhängen' }));
     await userEvent.click(screen.getByRole('switch', { name: /Bauleistung/ }));
   }

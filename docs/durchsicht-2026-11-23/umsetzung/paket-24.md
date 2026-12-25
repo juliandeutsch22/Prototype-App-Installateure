@@ -262,3 +262,28 @@ Abgewiesen wird die negative Schlussrechnung wie bisher, in der App und in der D
 
 **Mit berichtigt:** `export_uebergaben` und `export_nachtraege` (G-9) hatten den Riegel gegen Schreiben im
 Supporteinblick nicht; `schema.test.ts` meldete es. Er steht jetzt in `20261227080000`.
+
+# Teil 3
+
+## G-3 mit K-2 — Haftrücklass von der ganzen Leistung, Deckungsrücklass mit der Schlussrechnung fällig
+
+**Gebaut** (`20261227110000_ruecklass_ganze_leistung.sql`).
+
+- Der Haftrücklass der Schlussrechnung rechnet von ihr samt den gültigen Teilrechnungen der Baustelle, die ihre
+  Belege selbst verbraucht haben. Vorher rechnete er nur von ihrer eigenen Summe. App (`ruecklassGrundlage`) und
+  Datenbank (`app.ruecklass_teile`) treffen dieselbe Auswahl; eine falsche Grundlage weist `rechnung_anlegen` ab.
+- Grundlage und Bemessung (brutto/netto) sind mit dem Beleg eingefroren; PDF, E-Rechnung, Nachdruck und Fenster nennen
+  sie, wo sie nicht der eigene Rechnungsbetrag ist. Belege von davor tragen keine und bleiben Zeichen für Zeichen gleich.
+- Vorgaben je Betrieb (2 % Haft, 5 % Deckung, brutto), je Rechnung änderbar. Frist: Ende der Leistung, drei Jahre und
+  30 Tage.
+- `ruecklass_faellig_stellen`: nach der Schlussrechnung angeboten, später an der Teilrechnung, zurücknehmbar. Nur nach
+  vorn, nur offen, nicht nach einer Bankgarantie, alle oder keinen, nicht im Supporteinblick.
+- Geräte mit alter Fassung dürfen 30 Tage ab der Auslieferung ohne Grundlage ausstellen, danach heißt es „App neu laden“.
+
+**Benannte Grenze.** Schon ausgestellte Schlussrechnungen bleiben, wie sie sind (Altdaten).
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `ruecklass` (Einheit) | 21 grün | 3 rot (Bemessung ohne die Teilrechnungen; `mahnbarAb` ohne den fällig gestellten Tag) |
+| `ruecklass`, `rechnungsvorgaben` (Probecontainer) | 18 und 9 grün | 4 rot (mit den Funktionen von vorher) |
+| `InvoicesView` (Grundlage, Angebot nach der Schlussrechnung, Fälligstellen und Zurücknehmen, nicht bei Haft und Bankgarantie) | grün, 5 neu | 2 rot (Teilrechnungen nicht übergeben) |

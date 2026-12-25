@@ -307,7 +307,7 @@ export type GemahnteRechnung = Pick<
 >;
 
 /** Woraus sich der Zahlstand zum Tag des Exports ergibt (`standHeute`). */
-const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am';
+const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am,ruecklass_faellig_gestellt';
 
 /**
  * Die Rechnungen, deren LETZTE Mahnung in einen Zeitraum fällt — nur der
@@ -959,6 +959,12 @@ export function bankgarantieSetzen(id: string, g: Bankgarantie | null): Promise<
     ruecklassGarantieNr: g?.nummer?.trim() || null,
     ruecklassGarantieBis: g?.bis || null,
   });
+}
+
+/** Deckungsrücklässe auf einen früheren Tag fällig stellen — alle oder keinen; `null` nimmt es zurück (G-3). */
+export async function ruecklassFaelligStellen(ids: string[], tag: string | null): Promise<void> {
+  const { error } = await derClient().rpc('ruecklass_faellig_stellen', { p_rechnungen: ids, p_tag: tag });
+  if (error) throw new Error(error.message);
 }
 
 /**

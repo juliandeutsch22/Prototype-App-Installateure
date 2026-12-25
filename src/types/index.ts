@@ -451,6 +451,10 @@ export interface InvoiceRates {
    */
   skontoProzent?: number;
   skontoTage?: number;
+  /** Rücklass (K-2): die Vorgabe für neue Rechnungen in Prozent, und wovon er bemessen ist. Ohne Angabe siehe `RUECKLASS_VORGABE`. */
+  ruecklassHaft?: number;
+  ruecklassDeckung?: number;
+  ruecklassBasis?: 'brutto' | 'netto';
 }
 
 /** users/{docId} — Auth-Verknüpfung über `uid`, nicht Doc-ID. */
@@ -2360,6 +2364,14 @@ export interface Invoice {
   ruecklassGarantieBank?: string | null;
   ruecklassGarantieNr?: string | null;
   ruecklassGarantieBis?: string | null;
+  /**
+   * Wovon der Rücklass bemessen ist (G-3) — bei der Schlussrechnung samt den
+   * Teilrechnungen, brutto oder netto (K-2). Leer bei Belegen von davor.
+   */
+  ruecklassGrundlage?: number | null;
+  ruecklassBasis?: 'brutto' | 'netto' | null;
+  /** Der Deckungsrücklass, mit der Schlussrechnung fällig gestellt — früher als `ruecklassBis`. */
+  ruecklassFaelligGestellt?: string | null;
   /**
    * Leistungszeitraum — der Tag oder Zeitraum, über den die Leistung erbracht
    * wurde.

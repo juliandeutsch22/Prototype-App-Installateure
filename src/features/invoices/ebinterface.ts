@@ -5,6 +5,7 @@ import { centBisher, skontoBisher } from './rundungBisher';
 import { aufStellen, euro, euroBetrag } from '@/lib/betrag';
 import { RC_HINWEIS } from './reverseCharge';
 import { stornoBelegTag } from './stornoBelegTag';
+import { ruecklassGrundlageText } from './ruecklass';
 import { ibanNormal } from '@shared/iban';
 import { uidNormalisieren } from '@/lib/uid';
 
@@ -343,7 +344,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
     ? {
         betrag: cent(inv.ruecklassBetrag),
         bis: inv.ruecklassBis,
-        text: `${inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'} ${String(inv.ruecklassProzent).replace('.', ',')} %, fällig am ${datumAT(inv.ruecklassBis)}`,
+        text: `${inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass'} ${String(inv.ruecklassProzent).replace('.', ',')} %${ruecklassGrundlageText(inv)}, fällig am ${datumAT(inv.ruecklassBis)}`,
       }
     : null;
   const zahlbetrag = cent(forderung - (ruecklass?.betrag ?? 0));

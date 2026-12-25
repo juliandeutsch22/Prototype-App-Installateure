@@ -37,7 +37,11 @@ import {
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
 import { imArbeitsstand, istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
-import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
+import {
+  faelligZuStellen, haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag, ruecklassGrundlage, ruecklassGrundlageText,
+  ruecklassVorgabe, type RuecklassBasis,
+} from './ruecklass';
+import type { RuecklassFaellig } from './RuecklassFaelligDialog';
 import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from './konditionen';
 import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
@@ -86,7 +90,7 @@ import {
 } from './assemble';
 import {
   abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
-  schlussNachStorno, teilrechnungenText,
+  schlussNachStorno, teilrechnungenText, gueltigeTeile, hatBelege,
 } from './vorrechnungen';
 import { scheinAbgleich } from './scheinAbgleich';
 import { einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau } from './pauschale';
@@ -510,10 +514,12 @@ export default function InvoicesView() {
   const [zahlungFuer, setZahlungFuer] = useState<(Invoice & { id: string }) | null>(null);
   /** Rücklass durch Bankgarantie ablösen (seit 10.10.2026). */
   const [garantieFuer, setGarantieFuer] = useState<(Invoice & { id: string }) | null>(null);
+  /** Deckungsrücklässe fällig stellen — nach der Schlussrechnung angeboten, sonst an der Teilrechnung (G-3). */
+  const [deckungFaellig, setDeckungFaellig] = useState<RuecklassFaellig | null>(null);
   // Die E-Rechnung (ebInterface) — zur Rechnung oder zu ihrer Stornorechnung.
   const [eRechnungFuer, setERechnungFuer] = useState<{ inv: WithId<Invoice>; storno: boolean } | null>(null);
   // Einmal geöffnet, bleiben die nachgeladenen Fenster stehen — ihr Schließen läuft wie bisher.
-  const garantieGeladen = useEinmal(!!garantieFuer);
+  const garantieGeladen = useEinmal(!!garantieFuer || !!deckungFaellig);
   /** Mahnung zurücknehmen, auf Mahnkosten verzichten oder den Verzicht aufheben (G-7, G-8). */
   const [mahnFolge, setMahnFolge] = useState<MahnFolge | null>(null);
   const mahnFolgeGeladen = useEinmal(!!mahnFolge);
@@ -698,8 +704,16 @@ export default function InvoicesView() {
   const [bestellnummer, setBestellnummer] = useState('');
   /** Haft- oder Deckungsrücklass (seit 05.10.2026) — die Art folgt der Rechnungsart. */
   const [ruecklassAn, setRuecklassAn] = useState(false);
-  const [ruecklassProzent, setRuecklassProzent] = useState<number | null>(null);
-  const [ruecklassBis, setRuecklassBis] = useState('');
+  /*
+    `undefined` heißt „unberührt“: dann gilt die Vorgabe des Betriebs für die
+    jeweilige Art und der Vorschlag aus dem Ende der Leistung — beide folgen,
+    wenn sich Art oder Zeitraum noch ändern (K-2).
+  */
+  const [ruecklassSatz, setRuecklassSatz] = useState<number | null | undefined>(undefined);
+  const [ruecklassTag, setRuecklassTag] = useState<string | undefined>(undefined);
+  const [ruecklassVon, setRuecklassVon] = useState<RuecklassBasis | undefined>(undefined);
+  /** Gültige Teilrechnungen der Baustelle: für die Grundlage des Haftrücklasses und die Deckungsrücklässe danach (G-3). */
+  const [teileDerBaustelle, setTeileDerBaustelle] = useState<WithId<Invoice>[]>([]);
   /**
    * Eine in der Rechnung korrigierte UID auch in den Kundenstamm schreiben
    * (M10). Vorbelegt mit „ja“ (Runde 3, M11): die korrigierte UID landete
@@ -803,8 +817,10 @@ export default function InvoicesView() {
     setUidInKunden(false);
     setBestellnummer('');
     setRuecklassAn(false);
-    setRuecklassProzent(null);
-    setRuecklassBis('');
+    setRuecklassSatz(undefined);
+    setRuecklassTag(undefined);
+    setRuecklassVon(undefined);
+    setTeileDerBaustelle([]);
     setArtWahl('einzel');
     setAbzugsfaehig([]);
     setGewaehlteAbzuege([]);
@@ -2208,6 +2224,7 @@ export default function InvoicesView() {
       const derBaustelle = await listInvoicesForProject(user.companyId, projectNumber);
       const abziehbare = abziehbar(derBaustelle, projectNumber);
       setAbzugsfaehig(abziehbare);
+      setTeileDerBaustelle(gueltigeTeile(derBaustelle, projectNumber));
       /*
         DIE SCHLUSSRECHNUNG NENNT DIE TEILRECHNUNGEN, die sie nicht abzieht
         (Testbericht Runde 6, Hinweis 8) — als Textzeile vorn, siehe
@@ -2302,8 +2319,10 @@ export default function InvoicesView() {
     setUidInKunden(false);
     setBestellnummer(alt.bestellnummer ?? '');
     setRuecklassAn(!!alt.ruecklassArt);
-    setRuecklassProzent(alt.ruecklassProzent ?? null);
-    setRuecklassBis(alt.ruecklassBis ?? '');
+    setRuecklassSatz(alt.ruecklassProzent ?? undefined);
+    setRuecklassTag(alt.ruecklassBis ?? undefined);
+    // Eine Rechnung von vor G-3 trägt keine Bemessung; sie war vom Brutto.
+    setRuecklassVon(alt.ruecklassArt ? alt.ruecklassBasis ?? 'brutto' : undefined);
     setLeistungVon(alt.leistungVon ?? '');
     setLeistungBis(alt.leistungBis ?? '');
     setAppendDetail(!!alt.leistungsnachweis?.length || (alt.linkedEntries?.length ?? 0) > 0);
@@ -2349,6 +2368,7 @@ export default function InvoicesView() {
       const derBaustelle = await listInvoicesForProject(user.companyId, alt.projectNumber);
       const ohneAlte = derBaustelle.map((r) => (r.id === alt.id ? { ...r, paymentStatus: 'Storniert' as const } : r));
       setAbzugsfaehig(abziehbar(ohneAlte, alt.projectNumber));
+      setTeileDerBaustelle(gueltigeTeile(ohneAlte, alt.projectNumber));
       setGewaehlteAbzuege((alt.vorrechnungen ?? []).map((v) => v.invoiceId));
       setAbzugFehler(false);
     } catch {
@@ -2518,12 +2538,12 @@ export default function InvoicesView() {
         ruecklassBetrag: ruecklass?.betrag ?? null,
       });
       /*
-        NUR WO EIN TAG DES GERÄTS AUF DEN BELEG KÄME — als Ende der Leistung
-        oder als vorgeschlagene Frist des Haftrücklasses —, geht er mit: geht
-        die Uhr falsch, weist die Datenbank ab, statt ihn einzufrieren.
+        NUR WO EIN TAG DES GERÄTS AUF DEN BELEG KÄME — als Tag der Leistung —,
+        geht er mit: geht die Uhr falsch, weist die Datenbank ab, statt ihn
+        einzufrieren. Die Frist des Haftrücklasses rechnet seit K-2 ab dem Ende
+        der Leistung und ist damit abgedeckt.
       */
-      const tagVomGeraet = leistungVon === heute || leistungBis === heute
-        || (ruecklass?.art === 'haft' && ruecklass.bis === haftruecklassBisVorschlag(heute));
+      const tagVomGeraet = leistungVon === heute || leistungBis === heute;
 
       /**
        * Nummer JETZT verbindlich ziehen, nicht schon beim Aufbau der Vorschau.
@@ -2603,6 +2623,8 @@ export default function InvoicesView() {
         ruecklassProzent: ruecklass?.prozent ?? null,
         ruecklassBetrag: ruecklass?.betrag ?? null,
         ruecklassBis: ruecklass?.bis || null,
+        ruecklassGrundlage: ruecklass?.grundlage ?? null,
+        ruecklassBasis: ruecklass?.basis ?? null,
         subtotalNetto: beleg.subtotalNetto,
         // null statt undefined: „kein Rabatt" soll als bewusster Wert in der
         // Zeile stehen, nicht als fehlendes Feld.
@@ -2708,7 +2730,7 @@ export default function InvoicesView() {
           customerVatId: uidNormalisieren(kundenUid),
           steuerbefreiung: brauchtBefreiung ? steuerbefreiung.trim() : undefined,
           bestellnummer: bestellnummer.trim() || undefined,
-          ruecklass: ruecklass ? { art: ruecklass.art, prozent: ruecklass.prozent, betrag: ruecklass.betrag, bis: ruecklass.bis } : null,
+          ruecklass: ruecklass ? { art: ruecklass.art, prozent: ruecklass.prozent, betrag: ruecklass.betrag, bis: ruecklass.bis, grundlage: ruecklass.grundlageText() } : null,
           skonto: skonto && { ...skonto, skontoBis: ausgestellt.skontoBis ?? '' },
         });
       };
@@ -2723,6 +2745,14 @@ export default function InvoicesView() {
       if (ausgestellt.invoiceDate && ausgestellt.invoiceDate !== heute) {
         toast.wichtig(`Rechnung ${reserved} trägt das Datum ${datumAT(ausgestellt.invoiceDate)}. Das Datum dieses Geräts (${datumAT(heute)}) stimmt nicht — bitte berichtigen.`);
       }
+      /*
+        MIT DER SCHLUSSRECHNUNG WERDEN DIE DECKUNGSRÜCKLÄSSE FÄLLIG (G-3):
+        angeboten für alle Teilrechnungen der Baustelle, an denen noch einer
+        offen ist — am Fälligkeitstag der Schlussrechnung, vorgewählt.
+      */
+      const tag = ausgestellt.dueDate ?? '';
+      const zuStellen = art === 'schluss' && tag ? faelligZuStellen(teileDerBaustelle, tag) : [];
+      if (zuStellen.length > 0) setDeckungFaellig({ teile: zuStellen, tag, schluss: reserved });
       /*
         WAR AUF DIE ALTE SCHON GEZAHLT, ist das jetzt ein Guthaben — die
         Stornorechnung sagt „verrechnen“. Angeboten wird, es gleich auf die
@@ -3243,22 +3273,28 @@ export default function InvoicesView() {
 
   /**
    * Der Rücklass dieser Rechnung — oder keiner. Grundlage ist die ganze
-   * Leistung, einbehalten wird höchstens, was die Rechnung noch fordert.
+   * Leistung samt den Teilrechnungen (G-3), einbehalten wird höchstens, was
+   * die Rechnung noch fordert.
    */
   const ruecklassArt = ruecklassArtFuer(art);
+  const ruecklassVorschlag = ruecklassArt ? ruecklassVorgabe(betriebSaetze, ruecklassArt) : null;
+  const ruecklassProzent = ruecklassSatz === undefined ? ruecklassVorschlag?.prozent ?? null : ruecklassSatz;
+  const ruecklassBis = ruecklassTag ?? (ruecklassArt === 'haft' ? haftruecklassBisVorschlag(leistungBis || todayStr()) : '');
+  const ruecklassBasis = ruecklassVon ?? ruecklassVorschlag?.basis ?? 'brutto';
   const ruecklass = useMemo(() => {
     if (!ruecklassAn || !ruecklassArt || !summen || !(ruecklassProzent && ruecklassProzent > 0)) return null;
+    const grundlage = ruecklassGrundlage({ art, basis: ruecklassBasis, summen, teile: teileDerBaustelle.filter(hatBelege) });
     return {
       art: ruecklassArt,
       prozent: ruecklassProzent,
-      betrag: ruecklassBetrag({
-        grundlageBrutto: summen.gesamtBrutto,
-        prozent: ruecklassProzent,
-        forderungBrutto: summen.totalBrutto,
-      }),
+      betrag: ruecklassBetrag({ grundlage, prozent: ruecklassProzent, forderungBrutto: summen.totalBrutto }),
       bis: ruecklassBis,
+      basis: ruecklassBasis,
+      grundlage,
+      grundlageText: (betrag?: (n: number) => string) =>
+        ruecklassGrundlageText({ ...summen, ruecklassGrundlage: grundlage, ruecklassBasis }, betrag),
     };
-  }, [ruecklassAn, ruecklassArt, summen, ruecklassProzent, ruecklassBis]);
+  }, [ruecklassAn, ruecklassArt, summen, ruecklassProzent, ruecklassBis, ruecklassBasis, art, teileDerBaustelle]);
 
   /*
     WAS NACH DEM AUSSTELLEN EINGEFROREN IST, STEHT VORHER DA (G1): Zahlungsziel,
@@ -3787,6 +3823,17 @@ export default function InvoicesView() {
         ? [{
             label: inv.ruecklassGarantieAm ? 'Bankgarantie ändern …' : 'Rücklass durch Bankgarantie ablösen …',
             onSelect: ausDemFenster(() => setGarantieFuer(inv)),
+          }]
+        : []),
+      /*
+        DEN DECKUNGSRÜCKLASS FÄLLIG STELLEN (G-3) — angeboten wird es nach der
+        Schlussrechnung; hier geht es auch später und wieder zurück. Nicht nach
+        einer Ablöse durch Bankgarantie und nicht im Supporteinblick.
+      */
+      ...(inv.ruecklassArt === 'deckung' && inv.paymentStatus !== 'Storniert' && !inv.ruecklassGarantieAm && offenerRuecklass(inv) > 0 && !einblick
+        ? [{
+            label: inv.ruecklassFaelligGestellt ? 'Fälligkeit des Deckungsrücklasses ändern …' : 'Deckungsrücklass fällig stellen …',
+            onSelect: ausDemFenster(() => setDeckungFaellig({ teile: [inv], tag: inv.ruecklassFaelligGestellt ?? todayStr() })),
           }]
         : []),
       pdf,
@@ -5001,7 +5048,7 @@ export default function InvoicesView() {
                     <dt className="shrink-0 text-ink-muted">Rücklass</dt>
                     <dd className="text-right text-ink">
                       {ruecklass
-                        ? `${RUECKLASS_NAME[ruecklass.art]} ${prozent(ruecklass.prozent)}: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
+                        ? `${RUECKLASS_NAME[ruecklass.art]} ${prozent(ruecklass.prozent)}${ruecklass.grundlageText(euro)}: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
                         : 'keiner'}
                     </dd>
                   </div>
@@ -5534,17 +5581,16 @@ export default function InvoicesView() {
                       id="ruecklass-an"
                       label={`${RUECKLASS_NAME[ruecklassArt]} einbehalten`}
                       an={ruecklassAn}
-                      onChange={(wert) => {
-                        setRuecklassAn(wert);
-                        if (wert && !ruecklassBis && ruecklassArt === 'haft') {
-                          setRuecklassBis(haftruecklassBisVorschlag(todayStr()));
-                        }
-                      }}
+                      onChange={setRuecklassAn}
                     />
                     <InfoHint about="der Rücklass">
                       Der Kunde behält einen Teil des Betrags ein: der Haftrücklass bis zum Ende der
-                      Gewährleistung (vorgeschlagen sind drei Jahre), der Deckungsrücklass einer
-                      Teilrechnung, bis abgerechnet ist. Die Umsatzsteuer steht voll auf der Rechnung.
+                      Gewährleistung (vorgeschlagen sind drei Jahre ab dem Ende der Leistung und 30 Tage
+                      für die Freigabe, ÖNORM B 2110), der Deckungsrücklass einer Teilrechnung, bis
+                      abgerechnet ist. Der Haftrücklass der Schlussrechnung rechnet von der ganzen Leistung
+                      samt den Teilrechnungen; danach lassen sich deren Deckungsrücklässe fällig stellen.
+                      Satz und Bemessung (brutto oder netto) bestimmt der Vertrag, die Vorgaben stehen in
+                      den Einstellungen. Die Umsatzsteuer steht voll auf der Rechnung.
                       „Zu mahnen“ übergeht den Rücklass bis zur Fälligkeit; 30 Tage davor erinnert die
                       Startseite daran. Ein Skonto gilt auf den Zahlbetrag, also ohne den Rücklass.
                       Löst eine Bankgarantie den Rücklass ab, wird er an diesem Tag fällig (an der
@@ -5558,15 +5604,24 @@ export default function InvoicesView() {
                         label="Rücklass (%)"
                         wert={ruecklassProzent}
                         leerAls={null}
-                        onWert={setRuecklassProzent}
+                        onWert={setRuecklassSatz}
                       />
                       <InputField
                         id="ruecklass-bis"
                         label="Fällig am"
                         type="date"
                         value={ruecklassBis}
-                        onChange={(e) => setRuecklassBis(e.target.value)}
+                        onChange={(e) => setRuecklassTag(e.target.value)}
                       />
+                      <SelectField
+                        id="ruecklass-basis"
+                        label="Bemessen von"
+                        value={ruecklassBasis}
+                        onChange={(e) => setRuecklassVon(e.target.value === 'netto' ? 'netto' : 'brutto')}
+                      >
+                        <option value="brutto">Rechnungsbetrag brutto</option>
+                        <option value="netto">Rechnungsbetrag netto</option>
+                      </SelectField>
                     </FormGrid>
                   )}
                   {/* Betrag und Zahlbetrag stehen seit G1 (15.11.2026) unter den Summen, in „Zahlung“. */}
@@ -6020,7 +6075,13 @@ export default function InvoicesView() {
         );
       })()}
       <Suspense fallback={null}>
-      {garantieGeladen && <BankgarantieDialog inv={garantieFuer} onClose={() => setGarantieFuer(null)} />}
+      {garantieGeladen && (
+        <BankgarantieDialog
+          inv={garantieFuer}
+          faellig={deckungFaellig}
+          onClose={() => { setGarantieFuer(null); setDeckungFaellig(null); }}
+        />
+      )}
       {stornoGeladen && (
         <StornoFenster
           aufheben={aufheben}

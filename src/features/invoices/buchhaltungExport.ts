@@ -146,7 +146,8 @@ const KOPF = [
     „Rücklass fällig am“ bleibt der vereinbarte Tag, wie auf der Rechnung:
     eine Spalte, die je nach Garantie etwas anderes meint, liest niemand
     richtig. Leer, solange nicht abgelöst; eine zurückgenommene Ablöse ist
-    wieder leer.
+    wieder leer. Ein Deckungsrücklass, den die Schlussrechnung abgelöst hat
+    (G-3), steht mit dem Tag da, auf den er fällig gestellt ist.
   */
   'Rücklass abgelöst am',
   /*
@@ -308,7 +309,7 @@ export function buildInvoiceCsv(
         i.bestellnummer ?? '',
         i.ruecklassBetrag ? num(i.ruecklassBetrag) : '',
         i.ruecklassBis ? fmtDate(i.ruecklassBis) : '',
-        i.ruecklassGarantieAm ? fmtDate(i.ruecklassGarantieAm) : '',
+        i.ruecklassGarantieAm ?? i.ruecklassFaelligGestellt ? fmtDate((i.ruecklassGarantieAm ?? i.ruecklassFaelligGestellt)!) : '',
         i.mahnkostenBetrag ? num(i.mahnkostenBetrag) : '',
       ]),
     );

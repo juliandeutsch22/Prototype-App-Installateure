@@ -85,9 +85,9 @@ describe('Die Fachstellen rechnen mit derselben Rundung', () => {
   });
 
   it('Rücklass wie die Datenbank (`rechnung_anlegen`): 7,5 % auf 8,20 € = 0,62 € (vorher 0,61)', () => {
-    expect(ruecklassBetrag({ grundlageBrutto: 8.2, prozent: 7.5, forderungBrutto: 8.2 })).toBe(0.62);
+    expect(ruecklassBetrag({ grundlage: 8.2, prozent: 7.5, forderungBrutto: 8.2 })).toBe(0.62);
     // Bleibt gleich, wo kein Halbcent im Spiel ist.
-    expect(ruecklassBetrag({ grundlageBrutto: 1234.5, prozent: 5, forderungBrutto: 1234.5 })).toBe(61.73);
+    expect(ruecklassBetrag({ grundlage: 1234.5, prozent: 5, forderungBrutto: 1234.5 })).toBe(61.73);
   });
 
   it('Verkaufspreis wie die Datenbank (`verkaufspreise_vorschlagen`): 10,02 € + 25 % = 12,53 € (vorher 12,52)', () => {

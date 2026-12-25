@@ -34,6 +34,14 @@ describe('H10 — Rechnungsvorgaben', () => {
     expect(await rates()).toMatchObject({ fach: 70, helper: 50, dueDays: 21, skontoProzent: 2, basiszinssatz: 1.53 });
   });
 
+  it('und die Vorgaben für den Rücklass (K-2)', async () => {
+    const { error } = await buero.client.rpc('rechnungsvorgaben_speichern', {
+      p_vorgaben: { ruecklassHaft: 3, ruecklassDeckung: 7.5, ruecklassBasis: 'netto' },
+    });
+    expect(error).toBeNull();
+    expect(await rates()).toMatchObject({ fach: 70, ruecklassHaft: 3, ruecklassDeckung: 7.5, ruecklassBasis: 'netto' });
+  });
+
   it('kommt aber nicht an Stundensätze und Steuersatz', async () => {
     const fremd = await buero.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben: { fach: 1 } });
     expect(fremd.error?.message).toMatch(/keine Rechnungsvorgabe/);
@@ -52,6 +60,7 @@ describe('H10 — Rechnungsvorgaben', () => {
   it('weist Unsinn ab', async () => {
     const falsch = [
       { skontoProzent: 150 }, { dueDays: 2.5 }, { mahnspesen: [-5] }, { basiszinssatzAb: '2026-03-01' },
+      { ruecklassHaft: 0 }, { ruecklassDeckung: 25 }, { ruecklassHaft: '2' }, { ruecklassBasis: 'irgendwas' },
     ];
     for (const p_vorgaben of falsch) {
       const { error } = await buero.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben });

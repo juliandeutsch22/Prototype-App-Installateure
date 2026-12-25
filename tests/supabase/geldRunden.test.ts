@@ -99,7 +99,7 @@ describe('Die App rundet wie round(numeric, 2)', () => {
       zugesagterSkonto({ totalBrutto: 106.75, skontoProzent: 2, ruecklassBetrag: null }));
     // `rechnung_anlegen`: Rücklass von der ganzen Leistung.
     expect(Number(await sql('round(8.20 * 7.5 / 100, 2)'))).toBe(
-      ruecklassBetrag({ grundlageBrutto: 8.2, prozent: 7.5, forderungBrutto: 8.2 }));
+      ruecklassBetrag({ grundlage: 8.2, prozent: 7.5, forderungBrutto: 8.2 }));
     // `verkaufspreise_vorschlagen`: Einkaufspreis plus Aufschlag.
     expect(Number(await sql('round(10.02 * (1 + 25::numeric / 100), 2)'))).toBe(
       verkaufspreisVorschlag(10.02, { standard: 25 }));

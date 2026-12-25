@@ -16,6 +16,7 @@ import { datumAT, datumAusMs } from '@/lib/datum';
 import { menge, prozent } from '@/lib/menge';
 import type { Invoice, Mahnung } from '@/types';
 import { zahlstand, zahlstandWort } from './zahlstand';
+import { ruecklassGrundlageText } from './ruecklass';
 import { todayStr } from '@/lib/time';
 import { TEXTE, type Mahnstufe } from './mahnung';
 import { detailSummen } from './detailSummen';
@@ -382,9 +383,12 @@ export default function RechnungDetail({
             {zeile(
               inv.ruecklassArt === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass',
               inv.ruecklassBetrag != null && inv.ruecklassBis
-                ? `${euro(inv.ruecklassBetrag)} (${prozent(inv.ruecklassProzent ?? 0)}), fällig am ${datumAT(inv.ruecklassBis)}`
+                ? `${euro(inv.ruecklassBetrag)} (${prozent(inv.ruecklassProzent ?? 0)}${ruecklassGrundlageText(inv, euro)}), fällig am ${datumAT(inv.ruecklassBis)}`
                 : null,
             )}
+            {zeile('Fällig gestellt', inv.ruecklassFaelligGestellt
+              ? `Deckungsrücklass schon am ${datumAT(inv.ruecklassFaelligGestellt)} fällig, mit der Schlussrechnung`
+              : null)}
             {zeile('Bankgarantie', inv.ruecklassGarantieAm
               ? [
                   `Rücklass abgelöst am ${datumAT(inv.ruecklassGarantieAm)}`,
