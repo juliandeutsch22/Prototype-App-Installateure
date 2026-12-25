@@ -6,7 +6,7 @@ import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspei
 import BottomSheet from '@/components/BottomSheet';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import InfoHint from '@/components/InfoHint';
-import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
+import { Listenleiste, MehrAnzeigen, Segmente, WeitereAngaben } from '@/components/LotBausteine';
 import { useAuth } from '@/app/AuthContext';
 import {
   searchCustomers,
@@ -41,6 +41,8 @@ import { ErrorState, EmptyState, LoadingState, SkeletonList } from '@/components
 import KundenImport, { type KundenImportGriff } from './KundenImport';
 import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { uidSperrt } from '@/lib/uid';
+import { konditionenEntwurf, konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
+import KonditionenFelder from './KonditionenFelder';
 import { grundAus } from '@/lib/fehlerGrund';
 import { angabenZuPruefen, mailFehler, plzFehler } from '@/lib/adresse';
 import { gleichnamigeKunden, rueckfrageText, schluessel } from './gleichnamig';
@@ -64,6 +66,7 @@ const LEER: NewCustomer = {
   email: '',
   vatId: '',
   kundenart: 'privat',
+  ...konditionenEntwurf(),
   notes: '',
   active: true,
 };
@@ -347,6 +350,11 @@ export default function CustomersView() {
     const uidFalsch = uidSperrt(form.vatId, bearbeitet?.vatId);
     if (uidFalsch) {
       setError(uidFalsch);
+      return;
+    }
+    const konditionenFalsch = konditionenFehler(form);
+    if (konditionenFalsch) {
+      setError(konditionenFalsch);
       return;
     }
     /*
@@ -714,6 +722,7 @@ export default function CustomersView() {
                                 email: k.email ?? '',
                                 vatId: k.vatId ?? '',
                                 kundenart: k.kundenart ?? null,
+                                ...konditionenEntwurf(k),
                                 notes: k.notes ?? '',
                                 active: k.active ?? true,
                               });
@@ -831,6 +840,9 @@ export default function CustomersView() {
               setForm({ ...form, kundenart: kundenart || null, vatId })
             }
           />
+          <WeitereAngaben titel="Zahlungsziel, Skonto, Nachlass" zusatz={konditionenTexte(form).join(', ') || 'wie im Betrieb eingestellt'}>
+            <KonditionenFelder idPrefix="kkond" wert={form} onChange={(neu) => setForm({ ...form, ...neu })} />
+          </WeitereAngaben>
           <InputField
             id="knotes"
             label="Notiz"

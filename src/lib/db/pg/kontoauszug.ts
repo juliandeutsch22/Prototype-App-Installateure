@@ -7,6 +7,7 @@
  */
 import type { RechnungsKopf } from '@/types';
 import { abfragen, derClient, type WithId } from './kern';
+import { mitStandHeute } from './invoices';
 
 /** Eine bestätigte Bewegung, wie sie an die Datenbank geht. */
 export interface ZuVerbuchen {
@@ -69,9 +70,9 @@ export async function kontoauszugSchonVerbucht(kennungen: string[]): Promise<Map
  */
 export async function rechnungsKoepfeNachNummer(companyId: string, nummern: string[]): Promise<WithId<RechnungsKopf>[]> {
   if (nummern.length === 0) return [];
-  return abfragen<RechnungsKopf>('invoices', companyId, {
+  return (await abfragen<RechnungsKopf>('invoices', companyId, {
     wo: [{ art: 'in', feld: 'invoiceNumber', werte: [...new Set(nummern)] }],
-  });
+  })).map(mitStandHeute);
 }
 
 /**
@@ -80,7 +81,7 @@ export async function rechnungsKoepfeNachNummer(companyId: string, nummern: stri
  * aber bezahlten Rechnung (`zahlstand().guthaben`).
  */
 export async function rechnungsKoepfeMitGuthaben(companyId: string): Promise<WithId<RechnungsKopf>[]> {
-  return abfragen<RechnungsKopf>('invoices', companyId, {
+  return (await abfragen<RechnungsKopf>('invoices', companyId, {
     oder: 'payment_status.eq.Überzahlt,and(payment_status.eq.Storniert,bezahlt_betrag.gt.0)',
-  });
+  })).map(mitStandHeute);
 }

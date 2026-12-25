@@ -555,6 +555,70 @@ describe('Angebot kalkulieren', () => {
   });
 });
 
+/*
+  G-11 (Durchsicht 23.11.2026): das Angebot nimmt den Nachlass des Kunden.
+  Gegenprobe: ohne die Vorbelegung trägt das Angebot keinen Rabatt.
+*/
+describe('Nachlass laut Kunde (G-11)', () => {
+  let vorher: typeof kunden;
+  beforeEach(() => {
+    vorher = [...kunden];
+    kunden.splice(0, kunden.length,
+      { ...vorher[0], id: 'k1', name: 'Gemeinde Neudorf', nachlassProzent: 5, nachlassBezeichnung: 'Rahmenvertrag' } as (typeof kunden)[number],
+      { ...vorher[0], id: 'k2', name: 'Familie Berger' } as (typeof kunden)[number]);
+  });
+  afterEach(() => { kunden.splice(0, kunden.length, ...vorher); });
+  async function mitPosition(nutzer: ReturnType<typeof userEvent.setup>) {
+    zeichne();
+    await formOeffnen();
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Menge'), '1');
+    await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '1000');
+  }
+
+  it('wird abgezogen, steht im Formular und lässt sich weglassen', async () => {
+    const nutzer = userEvent.setup();
+    await mitPosition(nutzer);
+    expect(await screen.findByText(/Rahmenvertrag 5 % laut Kunde: − €\s50,00/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Rabatt weglassen' }));
+    expect(screen.queryByText(/laut Kunde:/)).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: /Nachlass laut Kunde abziehen/ }));
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await vi.waitFor(() => expect(createQuote).toHaveBeenCalled());
+    expect(createQuote.mock.calls[0][1]).toMatchObject({
+      discount: { mode: 'percent', value: 5, label: 'Rahmenvertrag' }, discountAmount: 50, totalNetto: 950,
+    });
+  });
+
+  it('wechselt mit dem Kunden', async () => {
+    const nutzer = userEvent.setup();
+    await mitPosition(nutzer);
+    await screen.findByText(/laut Kunde:/);
+    await nutzer.click(screen.getByRole('button', { name: 'Anderen Kunden wählen' }));
+    await kundeWaehlen(nutzer, 'Familie Berger');
+    await vi.waitFor(() => expect(screen.queryByText(/laut Kunde/)).toBeNull());
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await vi.waitFor(() => expect(createQuote).toHaveBeenCalled());
+    expect(createQuote.mock.calls[0][1]).toMatchObject({ discount: null, totalNetto: 1000 });
+  });
+
+  it('bleibt gleich: ein geöffneter Entwurf ohne Rabatt bekommt keinen untergeschoben', async () => {
+    angebote.push({
+      id: 'q2', companyId: 'perl', quoteNumber: 'AN-2026-0008', customerId: 'k1', customerName: 'Gemeinde Neudorf',
+      address: 'Rathausplatz 1', quoteDate: '2026-09-01', validUntil: '2026-10-01', status: 'Entwurf',
+      positions: [{ label: 'Therme', qty: 1, unit: 'Stk', unitPrice: 1000, netto: 1000 }],
+      subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, kalkulierteStunden: 0, notes: '',
+    } as (typeof angebote)[number]);
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+    expect(await screen.findByRole('button', { name: /Nachlass laut Kunde abziehen/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await vi.waitFor(() => expect(updateQuote).toHaveBeenCalled());
+    expect((updateQuote.mock.calls[0] as [string, Record<string, unknown>])[1]).toMatchObject({ discount: null, totalNetto: 1000 });
+  });
+});
+
 describe('Die Liste führt zum Angebot', () => {
   it('verlinkt jedes Angebot auf seine eigene Seite', async () => {
     versendetesAngebot();

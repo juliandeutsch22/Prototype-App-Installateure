@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { mahnungInhalt } from '@/features/invoices/mahnungPdf';
 import {
-  hoechsteMahnkosten, letzteMahnforderung, mahnforderungRechnen, mahnkostenVorschlag, mahnspesenBefund, verzugszinsen,
+  gueltigeMahnungen, hoechsteMahnkosten, juengsteMahnung, letzteMahnforderung, mahnforderungRechnen, mahnkostenRest, mahnkostenVorschlag,
+  mahnspesenBefund, verzugszinsen,
 } from '@/features/invoices/mahnung';
 import { zahlstand } from '@/features/invoices/zahlstand';
 import type { Company, Invoice, Mahnung } from '@/types';
@@ -99,5 +100,49 @@ describe('Mahnkosten nach einem Modell (G3)', () => {
     expect(ohne).toMatchObject({ art: 'berechnet', tage: 31, betrag: 3.4 });
     expect(mahnforderungRechnen({ kosten: 10, frueher: [], zinsen: 3.4, bezahlt: 0 }))
       .toEqual({ kosten: 10, kostenFrueher: 0, zinsen: 3.4, forderung: 13.4, bezahlt: 0, offen: 13.4 });
+  });
+});
+
+/*
+  ZURÜCKGENOMMENE MAHNUNGEN ZÄHLEN NICHT (Paket 24, G-7) und was an
+  Mahnkosten offen bleibt (G-8) — dieselben Zahlen wie `app.mahnforderung`
+  und `app.mahnkosten_rest` (tests/supabase/mahnkostenEinModell).
+  Gegenprobe: ohne den Filter fordern die ersten zwei Fälle die Kosten weiter.
+*/
+describe('Zurückgenommene Mahnungen und offene Mahnkosten', () => {
+  const m = (stufe: 1 | 2 | 3, forderung: number, p: Partial<Mahnung> = {}): Mahnung => ({
+    id: `m${stufe}`, companyId: 'perl', invoiceId: 'r1', stufe, datum: `2026-0${stufe + 2}-01`, frist: `2026-0${stufe + 2}-08`, spesen: 5,
+    angelegtAm: stufe * 1000, inhalt: { stufe, kosten: 5, zinsen: 0, forderung } as Mahnung['inhalt'], ...p,
+  });
+  const zurueck = { zurueckgenommenAm: 5000, zurueckgenommenGrund: 'Irrtum' };
+  const inv = { mahnstufe: 2, mahnspesen: 5, mahnkostenBetrag: 0, paymentStatus: 'Bezahlt' as const };
+
+  it('das nächste Schreiben fordert nur die Kosten gültiger Mahnungen mit', () => {
+    expect(mahnforderungRechnen({ kosten: 5, frueher: [m(1, 5), m(2, 10, zurueck)], zinsen: 0, bezahlt: 0 }).kostenFrueher).toBe(5);
+    expect(gueltigeMahnungen([m(1, 5), m(2, 10, zurueck)]).map((x) => x.id)).toEqual(['m1']);
+  });
+
+  it('die letzte Forderung und die jüngste Mahnung sind die gültigen', () => {
+    expect(letzteMahnforderung([m(1, 5), m(2, 10, zurueck)], { mahnstufe: 1, mahnspesen: 5 })).toBe(5);
+    expect(juengsteMahnung([m(1, 5), m(2, 10, zurueck)])?.id).toBe('m1');
+    expect(juengsteMahnung([m(1, 5, zurueck)])).toBeNull();
+    // Alle zurückgenommen, keine Stufe mehr: nichts gefordert. Alte Stufe ohne Schreiben: die Spesen der Rechnung.
+    expect(letzteMahnforderung([m(1, 5, zurueck)], { mahnstufe: 0, mahnspesen: 0 })).toBe(0);
+    expect(letzteMahnforderung([m(2, 10, zurueck)], { mahnstufe: 1, mahnspesen: 7 })).toBe(7);
+  });
+
+  it('offen ist die Forderung abzüglich der Mahnkosten-Eingänge — auch nach Bezahlung, nie nach Storno', () => {
+    const liste = [m(1, 5), m(2, 10)];
+    expect(mahnkostenRest(liste, inv)).toBe(10);
+    expect(mahnkostenRest(liste, { ...inv, mahnkostenBetrag: 4 })).toBe(6);
+    expect(mahnkostenRest(liste, { ...inv, mahnkostenBetrag: 12 })).toBe(0);
+    expect(mahnkostenRest(liste, { ...inv, paymentStatus: 'Storniert' })).toBe(0);
+    expect(mahnkostenRest([], { ...inv, mahnstufe: 0 })).toBe(0);
+    expect(mahnkostenRest([], { ...inv, mahnstufe: 1, mahnspesen: 7 })).toBe(7);
+  });
+
+  it('ein Verzicht gilt für die Mahnungen bis dahin, eine neuere fordert wieder', () => {
+    expect(mahnkostenRest([m(1, 5)], { ...inv, mahnkostenVerzichtAm: 1500 })).toBe(0);
+    expect(mahnkostenRest([m(1, 5), m(2, 10)], { ...inv, mahnkostenVerzichtAm: 1500 })).toBe(10);
   });
 });

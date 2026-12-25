@@ -69,6 +69,31 @@ const ERLAUBT: Readonly<Record<string, string>> = {
 };
 
 /**
+ * DEN UNGELESENEN REST DER ANFRAGE ABHOLEN, BEVOR GEANTWORTET WIRD
+ * (25.12.2026).
+ *
+ * Wer abweist, tut das vor dem Lesen: ohne Anmeldung gehen die Daten der
+ * Anfrage die Function nichts an. Die Laufzeit von Supabase verträgt das
+ * nicht immer — sind die Daten beim Antworten noch unterwegs, bricht sie
+ * mit „user body write aborted“ ab, und die Antwort kommt nie an. Örtlich
+ * gemessen an `mitarbeiter-anlegen`: 20 von 600 Abweisungen blieben ohne
+ * Antwort, bei 20 KB Inhalt 40 von 600. Der Benutzer sieht dann ein
+ * Netzproblem statt der Begründung.
+ *
+ * Gelesen wird Stück für Stück und verworfen, nichts davon aufgehoben. Wie
+ * groß eine Anfrage sein darf, entscheidet weiter die Pforte davor.
+ */
+async function restAbholen(req: Request): Promise<void> {
+  if (!req.body || req.bodyUsed) return;
+  try {
+    const leser = req.body.getReader();
+    while (!(await leser.read()).done) { /* verworfen */ }
+  } catch {
+    // Der Aufrufer hat aufgelegt — dann wartet auch niemand auf die Antwort.
+  }
+}
+
+/**
  * Eine Function so umhüllen, dass sie den Vorabflug beantwortet und JEDE
  * Antwort die Kopfzeilen trägt.
  *
@@ -93,6 +118,7 @@ export function mitCors(
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ERLAUBT });
 
     const antwort = await behandeln(req);
+    await restAbholen(req);
     const kopf = new Headers(antwort.headers);
     for (const [name, wert] of Object.entries(ERLAUBT)) kopf.set(name, wert);
     return new Response(antwort.body, {

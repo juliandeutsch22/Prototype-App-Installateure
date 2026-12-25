@@ -161,7 +161,7 @@ export function useZeitsitzungStand(aktiv = true): ZeitsitzungStand {
     void (async () => {
       let bestaetigt = false;
       try {
-        const stand = await timerSenden(b);
+        const stand = await timerSenden(b, firma, uid);
         if (stand === 'queued') {
           setSitzungen((alt) => {
             timerMerken(firma, uid, alt);

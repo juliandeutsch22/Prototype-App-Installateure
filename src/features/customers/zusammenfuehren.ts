@@ -5,6 +5,7 @@
  * Zusammengeführt wird in der Datenbank (`kunden_zusammenfuehren`).
  */
 import type { Customer } from '@/types';
+import { konditionenTexte, zahlungTexte, type KundenKonditionen } from '@/lib/kundenKonditionen';
 import type {
   KundenUeberNamen,
   KundenZahlen,
@@ -17,7 +18,7 @@ type Kunde = Pick<
   Customer,
   'name' | 'address' | 'contactName' | 'contactPhone' | 'email' | 'vatId' | 'kundennummer' | 'kundenart'
   | 'lieferantennummer' | 'notes' | 'active'
->;
+> & KundenKonditionen;
 
 const KUNDENART: Record<string, string> = { privat: 'Privatperson', unternehmen: 'Unternehmen' };
 
@@ -33,6 +34,16 @@ export const STAMMFELDER: readonly { feld: Stammfeld; name: string; wert: (k: Ku
   { feld: 'contact_phone', name: 'Telefon', wert: (k) => k.contactPhone ?? '' },
   { feld: 'email', name: 'E-Mail', wert: (k) => k.email ?? '' },
   { feld: 'lieferantennummer', name: 'Unsere Lieferantennummer', wert: (k) => k.lieferantennummer ?? '' },
+  // Satz und Frist, Satz und Bezeichnung gehören zusammen — je eine Wahl (G-11).
+  { feld: 'zahlungsziel', name: 'Zahlungsziel', wert: (k) => zahlungTexte({ zahlungszielTage: k.zahlungszielTage }).join('') },
+  {
+    feld: 'skonto', name: 'Skonto',
+    wert: (k) => zahlungTexte({ skontoProzent: k.skontoProzent, skontoTage: k.skontoTage }).join(''),
+  },
+  {
+    feld: 'nachlass', name: 'Nachlass',
+    wert: (k) => konditionenTexte({ nachlassProzent: k.nachlassProzent, nachlassBezeichnung: k.nachlassBezeichnung }).join(''),
+  },
   { feld: 'notes', name: 'Notiz', wert: (k) => k.notes ?? '' },
 ];
 

@@ -128,6 +128,10 @@ const LOHN_UND_RECHNUNG = ['arbeitszeit_begruendungen', 'freistellungen', 'gebur
   'zeitbuchung_feldwerte', 'zeitsitzungen', 'zeitkorrekturen',
   // F13: verbuchte Bankbewegungen lesen wie die Zahlungseingänge.
   'bank_buchungen',
+  // G-9: was die Kanzlei schon hat, liest, wer den Export macht.
+  'export_nachtraege', 'export_uebergaben',
+  // G-10: wie eine Rückgabe mit dem Kunden geklärt wurde.
+  'rueckgaben_geklaert',
   // F16: der Mailversand einer Rechnung liest wie die Rechnung (der eines Angebots wie das Angebot, `belegMail.test.ts`).
   'beleg_versand'];
 /**

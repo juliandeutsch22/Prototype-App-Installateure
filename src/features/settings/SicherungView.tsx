@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { ausleitungJetzt } from '@/lib/db/laeufe';
 import { betriebAuszugDatei } from '@/lib/db/company';
+import { schemaIm } from '@/lib/praefixe';
 import { mitFrist, FristAbgelaufen } from '@/lib/frist';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -171,7 +172,10 @@ export default function SicherungView() {
       const e = await belegArchiv({
         company, rechnungen, kunden, von, bis: z.bis, angebote, scheine, gemahnt, mahnungen,
         // Für die Lückenprüfung an der Grenze zum vorigen Zeitraum (G8).
-        nummernVorher: await rechnungsnummernVorZeitraum(user.companyId, von),
+        nummernVorher: await rechnungsnummernVorZeitraum(
+          user.companyId, von, schemaIm(company?.nummernschema, Number(von.slice(0, 4))).durchlaufend,
+        ),
+        nummernschema: company?.nummernschema,
         scheineVoll: (ids) => getWorkSheetsVoll(user.companyId, ids),
         staende: (ids) => ausstellerStaende(user.companyId, ids),
         fortschritt: (fertig, gesamt) => setArchivStand({ fertig, gesamt }),

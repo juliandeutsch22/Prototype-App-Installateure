@@ -919,10 +919,10 @@ export function kanalHalten(a: KanalAuftrag): () => void {
  * Live-Listen OHNE Zwischenspeicher (Stufe 3).
  *
  * Wo eine Ansicht AUS DER LISTE SELBST SCHREIBT, darf sie keinen alten Stand
- * sehen. Die Rechnungen setzen offene Rechnungen mit überschrittener Frist
- * von selbst auf „Überfällig“; aus einem zehn Minuten alten Stand hätte das
- * eine inzwischen bezahlte oder stornierte Rechnung getroffen. Gewonnen wäre
- * dort ohnehin nichts: die Seite wartet auf ihre offenen Posten.
+ * sehen. An den Rechnungen hängen Mahnen, Zahlung und Storno; ein zehn
+ * Minuten alter Stand böte sie für eine inzwischen bezahlte oder stornierte
+ * Rechnung an. Gewonnen wäre dort ohnehin nichts: die Seite wartet auf ihre
+ * offenen Posten.
  */
 const OHNE_ZWISCHENSPEICHER = new Set(['invoices']);
 

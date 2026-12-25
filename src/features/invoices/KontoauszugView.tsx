@@ -135,7 +135,7 @@ export default function KontoauszugView() {
       // Eingänge und Abbuchungen in einer Liste — die Abbuchungen suchen Guthaben zum Zurückzahlen.
       const bewegungen = [...auszug.eingaenge, ...auszug.ausgaenge];
       const kennungen = await kontoauszugKennungen(bewegungen);
-      const nummern = [...new Set(bewegungen.flatMap((b) => nummernImText(`${b.zweck} ${b.name ?? ''}`, praefix)))];
+      const nummern = [...new Set(bewegungen.flatMap((b) => nummernImText(`${b.zweck} ${b.name ?? ''}`, praefix, company?.nummernschema)))];
       const [offen, genannt, mitGuthaben, erfasst, verbucht] = await Promise.all([
         listUnpaidInvoiceKoepfe(user.companyId),
         rechnungsKoepfeNachNummer(user.companyId, nummern),

@@ -123,8 +123,8 @@ export function listInvoicesForCustomer(companyId: string, customerId: string): 
 }
 
 /** Die Nummern desselben Jahres vor einem Zeitraum — für die Lückenprüfung (G8). */
-export function rechnungsnummernVorZeitraum(companyId: string, von: string): Promise<string[]> {
-  return pg.rechnungsnummernVorZeitraum(companyId, von);
+export function rechnungsnummernVorZeitraum(companyId: string, von: string, durchlaufend = false): Promise<string[]> {
+  return pg.rechnungsnummernVorZeitraum(companyId, von, durchlaufend);
 }
 
 /**
@@ -133,10 +133,10 @@ export function rechnungsnummernVorZeitraum(companyId: string, von: string): Pro
  */
 export function rechnungAusstellen(
   companyId: string,
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: pg.Rechnungsentwurf,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
   zeitStand?: Record<string, number>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<pg.Ausgestellt> {
   return pg.rechnungAusstellen(companyId, inv, nummer, zeitStand);
 }
 
@@ -146,9 +146,9 @@ export type { VersuchGeklaert } from './pg/invoices';
 export function rechnungErsetzen(
   companyId: string,
   alt: { id: string; grund: string },
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: pg.Rechnungsentwurf,
   nummer: { praefix?: string; versuch?: string },
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<pg.Ausgestellt> {
   return pg.rechnungErsetzen(companyId, alt, inv, nummer);
 }
 
@@ -157,18 +157,10 @@ export function rechnungVersuchKlaeren(versuch: string): Promise<pg.VersuchGekla
   return pg.rechnungVersuchKlaeren(versuch);
 }
 
-export type { SetzbarerStand } from './pg/invoices';
-
 export type { Bankgarantie } from './pg/invoices';
 
 export function bankgarantieSetzen(id: string, g: pg.Bankgarantie | null): Promise<void> {
   return pg.bankgarantieSetzen(id, g);
-}
-
-export function updateInvoiceStatus(
-  id: string, paymentStatus: pg.SetzbarerStand,
-): Promise<void> {
-  return pg.updateInvoiceStatus(id, paymentStatus);
 }
 
 export function cancelInvoice(inv: WithId<Invoice>, note: string): Promise<void> {
@@ -194,6 +186,42 @@ export function mahnungFesthalten(
   daten: { stufe: number; gemahntAm: string; frist: string; spesen: number; inhalt: MahnungInhalt },
 ): Promise<string> {
   return pg.mahnungFesthalten(id, daten);
+}
+
+export function mahnungZuruecknehmen(mahnungId: string, grund: string): Promise<void> {
+  return pg.mahnungZuruecknehmen(mahnungId, grund);
+}
+
+export type { MahnkostenOffen } from './pg/invoices';
+
+export function mahnkostenOffen(companyId: string): Promise<pg.MahnkostenOffen[]> {
+  return pg.mahnkostenOffen(companyId);
+}
+
+export type { RueckgabeNachRechnung } from './pg/invoices';
+
+export function rueckgabenNachRechnung(rechnungId?: string): Promise<pg.RueckgabeNachRechnung[]> {
+  return pg.rueckgabenNachRechnung(rechnungId);
+}
+
+export function rueckgabeKlaeren(id: string, vermerk: string): Promise<void> {
+  return pg.rueckgabeKlaeren(id, vermerk);
+}
+
+export function rueckgabeWiederOeffnen(id: string): Promise<void> {
+  return pg.rueckgabeWiederOeffnen(id);
+}
+
+export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
+  return pg.mahnkostenVerzichten(rechnungId, grund);
+}
+
+export function zahlstandNeuRechnen(rechnungId: string): ReturnType<typeof pg.zahlstandNeuRechnen> {
+  return pg.zahlstandNeuRechnen(rechnungId);
+}
+
+export function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {
+  return pg.mahnkostenVerzichtAufheben(rechnungId);
 }
 
 export function listMahnungenInRange(companyId: string, von: string, bis: string): Promise<WithId<Mahnung>[]> {

@@ -10,7 +10,7 @@ import type { Zahlungseingang, Zahlungsweg } from '@/types';
 import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { eigeneAenderung } from '../eigeneAenderung';
-import { abfragen, aendern, loeschen, derClient, type WithId } from './kern';
+import { abfragen, aendern, derClient, type WithId } from './kern';
 import { objektAlsZeile } from './felder';
 
 const ZAHLUNGEN = 'zahlungseingaenge';
@@ -187,9 +187,13 @@ export function updateZahlung(id: string, daten: Partial<NeueZahlung>): Promise<
  * Zahlungseingang ist die Notiz des Betriebs über einen Kontoauszug — wer
  * sich beim Betrag vertippt, muss das geradebiegen können, ohne eine
  * erfundene Gegenbuchung in die Bücher zu schreiben.
+ *
+ * LIEGT SIE SCHON BEI DER KANZLEI (G-9), verlangt die Datenbank einen Grund
+ * und hält die Löschung als Nachtrag für den nächsten Export fest.
  */
-export function deleteZahlung(id: string): Promise<void> {
-  return loeschen(ZAHLUNGEN, id);
+export async function deleteZahlung(id: string, grund?: string): Promise<void> {
+  const { error } = await derClient().rpc('zahlung_loeschen', { p_zahlung: id, p_grund: grund?.trim() || null });
+  if (error) throw new Error(error.message);
 }
 
 export type { WithId };

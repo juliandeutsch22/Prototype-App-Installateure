@@ -135,12 +135,12 @@ export interface Mahnforderung {
 
 export function mahnforderungRechnen(o: {
   kosten: number;
-  /** Die früheren Mahnungen dieser Rechnung — ihre Kosten zählen mit. */
-  frueher: Pick<Mahnung, 'spesen' | 'inhalt'>[];
+  /** Die früheren Mahnungen dieser Rechnung — ihre Kosten zählen mit, außer sie sind zurückgenommen (G-7). */
+  frueher: Pick<Mahnung, 'spesen' | 'inhalt' | 'zurueckgenommenAm'>[];
   zinsen: number;
   bezahlt: number;
 }): Mahnforderung {
-  const kostenFrueher = cent(o.frueher.reduce((s, m) => s + (m.inhalt?.kosten ?? m.spesen ?? 0), 0));
+  const kostenFrueher = cent(gueltigeMahnungen(o.frueher).reduce((s, m) => s + (m.inhalt?.kosten ?? m.spesen ?? 0), 0));
   const forderung = cent(kostenFrueher + o.kosten + o.zinsen);
   const bezahlt = cent(Math.max(o.bezahlt, 0));
   return {
@@ -410,18 +410,48 @@ export function mahnforderungAus(inhalt: Pick<MahnungInhalt, 'kosten' | 'zinsen'
 }
 
 /**
+ * Die Mahnungen, die noch gelten — ohne zurückgenommene (G-7). JEDE Rechnung
+ * aus Mahnungen beginnt hier; eine Stelle ohne diesen Filter forderte Kosten,
+ * die der Betrieb zurückgenommen hat (`mahnungenLesestellen.test.ts`).
+ */
+export function gueltigeMahnungen<T extends Pick<Mahnung, 'zurueckgenommenAm'>>(mahnungen: T[]): T[] {
+  return mahnungen.filter((m) => !m.zurueckgenommenAm);
+}
+
+/** Die jüngste gültige Mahnung — nur sie geht per Mail hinaus, nur sie lässt sich zurücknehmen (wie in der Datenbank). */
+export function juengsteMahnung<T extends Pick<Mahnung, 'stufe' | 'datum' | 'angelegtAm' | 'zurueckgenommenAm'>>(mahnungen: T[]): T | null {
+  return gueltigeMahnungen(mahnungen).sort((x, y) => y.stufe - x.stufe || y.datum.localeCompare(x.datum)
+    || (y.angelegtAm ?? 0) - (x.angelegtAm ?? 0))[0] ?? null;
+}
+
+/**
  * Was die LETZTE Mahnung einer Rechnung an Spesen und Zinsen gefordert hat.
  * Vor dem 10.10.2026 gab es kein gespeichertes Schreiben, nur den Mahnstand an
  * der Rechnung — dann gelten dessen Mahnspesen (wie in der Datenbank).
  */
 export function letzteMahnforderung(
-  mahnungen: Pick<Mahnung, 'datum' | 'angelegtAm' | 'inhalt'>[],
+  mahnungen: Pick<Mahnung, 'datum' | 'angelegtAm' | 'inhalt' | 'zurueckgenommenAm'>[],
   inv: Pick<Invoice, 'mahnstufe' | 'mahnspesen'>,
 ): number {
-  const letzte = [...mahnungen].sort((a, b) =>
+  const letzte = gueltigeMahnungen(mahnungen).sort((a, b) =>
     b.datum.localeCompare(a.datum) || (b.angelegtAm ?? 0) - (a.angelegtAm ?? 0))[0];
   if (letzte) return mahnforderungAus(letzte.inhalt);
   return (inv.mahnstufe ?? 0) > 0 ? cent(inv.mahnspesen ?? 0) : 0;
+}
+
+/**
+ * Was von der letzten gültigen Mahnung an Spesen und Zinsen offen ist (G-8) —
+ * das Gegenstück zu `app.mahnkosten_rest`. Ein Verzicht gilt für die
+ * Mahnungen bis dahin; eine neuere fordert wieder.
+ */
+export function mahnkostenRest(
+  mahnungen: Pick<Mahnung, 'datum' | 'angelegtAm' | 'inhalt' | 'zurueckgenommenAm'>[],
+  inv: Pick<Invoice, 'mahnstufe' | 'mahnspesen' | 'mahnkostenBetrag' | 'mahnkostenVerzichtAm' | 'paymentStatus'>,
+): number {
+  if (inv.paymentStatus === 'Storniert' || !inv.mahnstufe) return 0;
+  const juengste = Math.max(-Infinity, ...gueltigeMahnungen(mahnungen).map((m) => m.angelegtAm ?? -Infinity));
+  if (inv.mahnkostenVerzichtAm && inv.mahnkostenVerzichtAm > juengste) return 0;
+  return Math.max(cent(letzteMahnforderung(mahnungen, inv) - (inv.mahnkostenBetrag ?? 0)), 0);
 }
 
 /**

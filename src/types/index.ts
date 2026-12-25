@@ -42,6 +42,13 @@ export const ROLES: Role[] = [
 /** Quelle eines Eintrags: manuell erfasst oder per KI-Sprachextraktion. */
 export type EntrySource = 'manual' | 'voice';
 
+/** Ein Schema der Rechnungsnummer: ab welchem Jahr, mit welcher ersten Nummer, je Jahr oder durchlaufend. */
+export interface Nummernschema {
+  ab: number;
+  beginn: number;
+  durchlaufend: boolean;
+}
+
 /** companies/{companyId} — Mandanten-Stammdaten + Branding + Rechnungskopf. */
 export interface Company {
   id: string;
@@ -107,6 +114,12 @@ export interface Company {
   praefixAngebot?: string;
   praefixBaustelle?: string;
   praefixKennzeichen?: string;
+  /**
+   * Schema der Rechnungsnummer ab einem Jahr (G-12); leer oder nicht da heißt
+   * wie immer: jedes Jahr ab 1001. Geschrieben nur über
+   * `nummernschemaSetzen` — die Datenbank legt fest, ab wann es gilt.
+   */
+  nummernschema?: Nummernschema[];
 
   /** Stundensätze und Zuschläge, gepflegt von der Geschäftsführung. */
   rates?: InvoiceRates;
@@ -1010,6 +1023,17 @@ export interface Customer {
    * Verzugszinsen und Mahnpauschale. Ohne Angabe gilt: wer eine UID hat.
    */
   kundenart?: 'privat' | 'unternehmen' | null;
+  /*
+    VORGABEN FÜR NEUE RECHNUNGEN AN DIESEN KUNDEN (G-11, Durchsicht
+    23.11.2026). Leer heißt „wie der Betrieb“ — siehe `lib/kundenKonditionen.ts`.
+  */
+  zahlungszielTage?: number | null;
+  /** 0 ist eine Angabe: dieser Kunde bekommt keinen Skonto. */
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
+  /** Nachlass in Prozent auf das Netto — für Angebote und Regierechnungen. */
+  nachlassProzent?: number | null;
+  nachlassBezeichnung?: string | null;
   notes?: string;
   active?: boolean;
   createdAt?: number;
@@ -2365,8 +2389,8 @@ export interface Invoice {
    * ein Schreibversuch von Hand wird abgewiesen.
    *
    * Die einzigen beiden Ausnahmen sind kein Widerspruch: „Überfällig" hängt
-   * am Datum und nicht am Geld, und „Storniert" ist eine Entscheidung des
-   * Betriebs. Beide darf die Ansicht weiterhin setzen.
+   * am Datum und nicht am Geld — es wird beim Lesen gerechnet (`standHeute`,
+   * E-B7) —, und „Storniert" ist eine Entscheidung des Betriebs.
    */
   paymentStatus:
     | 'Offen'
@@ -2466,8 +2490,7 @@ export interface Invoice {
   /**
    * MAHNWESEN — wie oft und wann gemahnt wurde.
    *
-   * Vorher gab es nur den Status „Überfällig". Er wurde beim Öffnen der Liste
-   * gesetzt und angezeigt; das Mahnen selbst führte der Betrieb im Kopf. Ab
+   * Vorher gab es nur den Status „Überfällig"; das Mahnen selbst führte der Betrieb im Kopf. Ab
    * der dritten Stufe geht es hier nicht weiter — was dann folgt, entscheidet
    * ein Mensch mit einem Anwalt oder einem Inkassobüro.
    *
@@ -2480,6 +2503,13 @@ export interface Invoice {
   mahnfrist?: string;
   /** Die auf der letzten Mahnung ausgewiesenen Spesen, in Euro. */
   mahnspesen?: number;
+  /**
+   * Der Betrieb fordert die offenen Mahnkosten nicht mehr (Paket 24, G-8) —
+   * ein Vermerk mit Grund, kein Zahlungseingang. Gilt für die Mahnungen bis
+   * dahin; eine neue fordert wieder.
+   */
+  mahnkostenVerzichtAm?: number | null;
+  mahnkostenVerzichtGrund?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -2575,6 +2605,52 @@ export interface Mahnung {
   gemahntVon?: string | null;
   gemahntVonName?: string | null;
   angelegtAm?: number;
+  /**
+   * Zurückgenommen (Paket 24, G-7) — das Schreiben bleibt, zählt aber in
+   * keiner Rechnung mehr. Setzt nur `mahnung_zuruecknehmen`. Wer aus
+   * Mahnungen rechnet, nimmt `gueltigeMahnungen`.
+   */
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
+}
+
+/**
+ * Ein Vermerk „an die Kanzlei übergeben“ (Paket 24, G-9): eine Datei des
+ * Buchhaltungs-Exports mit einem Zeitraum. Schreibt nur `export_uebergeben`.
+ */
+export interface ExportUebergabe {
+  id: string;
+  companyId: string;
+  art: 'ausgangsbuch' | 'buchungen' | 'zahlungen';
+  von: string;
+  bis: string;
+  /** Rechnungen, deren Gegenbuchung ohne Stornorechnung in der Datei stand. */
+  stornoOhneBeleg: string[];
+  uebergebenAm: number;
+  uebergebenVon?: string | null;
+  uebergebenVonName?: string | null;
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
+}
+
+/** Eine Zahlung, die sich in einem schon übergebenen Zeitraum geändert hat (G-9); schreibt nur die Datenbank. */
+export interface ExportNachtrag {
+  id: string;
+  companyId: string;
+  invoiceId: string;
+  /** Mit welcher Übergabe die Kanzlei davon erfuhr; leer = mit der nächsten. */
+  uebergabeId?: string | null;
+  vorgang: 'erfasst' | 'geaendert' | 'geloescht';
+  alt?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  neu?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  grund?: string | null;
+  erfasstAm: number;
+  erfasstVon?: string | null;
+  erfasstVonName?: string | null;
 }
 
 /** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */

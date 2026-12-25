@@ -24,6 +24,7 @@ export { ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustel
 export { istAbholbereitAlt, istLieferungUeberfaellig };
 import { ZIEL } from './ziele';
 import type { OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
+import type { RueckgabeNachRechnung } from '@/lib/db/invoices';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
 import type { NotzugangMeldung } from '@/lib/db/support';
 import type { OffeneEingaenge } from './laden';
@@ -397,6 +398,24 @@ export function garantieEndet(garantien: GarantieZeile[], heute: string): Abschn
     };
   });
   return abschnitt('garantie', 'Bankgarantie endet', zeilen, ZIEL.rechnungen);
+}
+
+/**
+ * SCHON VERRECHNET UND ZURÜCKGEGEBEN (G-10, Paket 24): der Kunde hat für die
+ * Ware eine Rechnung, das Lager hat sie wieder. Bis jemand vermerkt, wie es
+ * geklärt wurde — bis dahin sagte es nur die Vorschau der nächsten Rechnung,
+ * und nach der Schlussrechnung gibt es keine.
+ */
+export function rueckgabeNachRechnung(rueckgaben: RueckgabeNachRechnung[]): Abschnitt | null {
+  const zeilen: Zeile[] = rueckgaben.map((r) => ({
+    key: `rueckgabe-${r.id}`,
+    titel: r.kunde,
+    detail: `${r.rechnungNummer} · ${menge(r.menge, r.einheit)} ${r.artikel}`,
+    status: { text: `zurück ${tagKurzMs(r.am)}`, ton: 'warn' },
+    schritt: 'Gutschrift klären',
+    to: ZIEL.rechnungOeffnen(r.rechnungNummer, r.rechnungId),
+  }));
+  return abschnitt('rueckgabe', 'Rückgabe nach Rechnung', zeilen, ZIEL.rechnungen);
 }
 
 /*

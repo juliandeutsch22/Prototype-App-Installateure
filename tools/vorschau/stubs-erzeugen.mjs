@@ -144,7 +144,13 @@ const DATEN = {
   },
   // „Zeitraum zusammenstellen“ fragt die Schlussrechnungen ohne Abzug mit; ohne Liste brach die Seite ab (K4, 17.10.2026).
   // Mahnungen sind keine Rechnungen: mit `*` standen drei Zeilen „Mahnung vom “ ohne Datum im Fenster (14.11.2026).
-  invoices: { '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenInRange: '[]' },
+  // Mahnkosten, Rückgaben nach der Rechnung und ältere Nummern (Paket 24) sind Listen: als NOOP stürzte das Rechnungsfenster ab („reading 'length'“, 25.12.2026).
+  invoices: {
+    '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenInRange: '[]',
+    mahnkostenOffen: '[]', rueckgabenNachRechnung: '[]', rechnungsnummernVorZeitraum: '[]',
+  },
+  // Übergaben an die Kanzlei (G-9): noch keine — als NOOP stünde im Export ein Ladefehler, den es in der App nicht gibt.
+  exportUebergaben: { exportStandLaden: '{ uebergaben: [], nachtraege: [] }', zahlungsstapelMitTag: 'null' },
   /*
     Der Papierkorb (M01d) zählt und listet eigens: mit `*` wäre jede Zahl eine
     Liste, und die Seite stünde ohne Inhalt da. Leer, wie in einem Betrieb,

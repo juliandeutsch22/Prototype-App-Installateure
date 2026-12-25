@@ -40,6 +40,8 @@ export const ZIEL = {
   rechnungenUnverrechnet: '/invoices?zeige=unverrechnet',
   rechnungenSicht: (sicht: RechnungsSicht) => `/invoices?sicht=${sicht}`,
   rechnung: (nummer: string) => `/invoices?suche=${q(nummer)}`,
+  /** Mit geöffnetem Fenster — wo die Aufgabe erst dort steht. */
+  rechnungOeffnen: (nummer: string, id: string) => `/invoices?suche=${q(nummer)}&oeffnen=${q(id)}`,
   /** „Neue Rechnung“ mit dieser Baustelle (seit 23.10.2026). */
   rechnungFuer: (baustelle: string) => `/invoices?neu=${q(baustelle)}`,
   scheine: (filter: ScheinFilter) => `/worksheets?filter=${filter}`,

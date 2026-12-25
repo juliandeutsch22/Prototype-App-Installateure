@@ -10,7 +10,8 @@ import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
 import MaterialaufschlagFelder from './MaterialaufschlagFelder';
-import { praefixeVon, praefixPutzen, praefixFehler, belegNummer, PRAEFIX_MAX } from '@/lib/praefixe';
+import { praefixeVon, praefixPutzen, praefixFehler, belegNummer, schemaIm, PRAEFIX_MAX } from '@/lib/praefixe';
+import RechnungsnummernKarte from './RechnungsnummernKarte';
 import { listUsers } from '@/lib/db/users';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { isTopLevel } from '@/lib/permissions';
@@ -246,7 +247,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     return () => {
       weg = true;
     };
-  }, [teil, darfGenehmigerSetzen]);
+  }, [teil, darfGenehmigerSetzen, company?.nummernschema]);
 
   /**
    * Zur Auswahl stehen alle AKTIVEN ausser der Leitung.
@@ -604,6 +605,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     setCostStufen(kostenBasis.stufen);
   };
   const vorsaetzeGespeichert = praefixeVon(company);
+  const nummernJahr = naechste?.jahr ?? new Date().getFullYear();
+  const zaehltDurch = schemaIm(company?.nummernschema, nummernJahr).durchlaufend;
   const vorsaetzeGeaendert = !gleich(vorsaetze, vorsaetzeGespeichert);
   const genehmigerGespeichert = company?.vacationApprovers ?? [];
   const genehmigerGeaendert = !gleich([...genehmiger].sort(), [...genehmigerGespeichert].sort());
@@ -1275,7 +1278,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 */}
                 <p className="text-meta text-ink-muted">
                   {naechste
-                    ? `Nächste: ${belegNummer(vorsaetze[schluessel], naechste.jahr, naechste[schluessel])}`
+                    ? `Nächste: ${belegNummer(vorsaetze[schluessel], schluessel === 'rechnung' && zaehltDurch ? null : naechste.jahr, naechste[schluessel])}`
                     : `z. B. ${belegNummer(vorsaetze[schluessel], new Date().getFullYear(), ab)}`}
                 </p>
               </div>
@@ -1302,13 +1305,16 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           <p className="mt-4 text-meta text-ink-muted">
             Großbuchstaben, Ziffern, Bindestrich, höchstens {PRAEFIX_MAX} Zeichen. Leer heißt
             „kein Vorsatz“ — dann zählt der Kreis als
-            <span> {belegNummer('', naechste?.jahr ?? new Date().getFullYear(), 1001)}</span>.
+            <span> {belegNummer('', nummernJahr, 1001)}</span>.
           </p>
 
           {fehlerBei('nummern')}
           <Speicherleiste geaendert={vorsaetzeGeaendert} speichert={vorsaetzeSpeichert} onVerwerfen={() => setVorsaetze(vorsaetzeGespeichert)} onSpeichern={vorsaetzeSpeichern} speichernText="Nummernkreise speichern" />
           </div>
         </Card>
+      )}
+      {teil === 'nummern' && darfGenehmigerSetzen && (
+        <RechnungsnummernKarte jahr={nummernJahr} naechste={naechste?.rechnung ?? null} />
       )}
 
       {/*

@@ -1,4 +1,4 @@
-import type { Invoice } from '@/types';
+import type { Invoice, Nummernschema } from '@/types';
 import { cent, euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { offenerRuecklass, zahlstand } from './zahlstand';
@@ -189,7 +189,14 @@ export function nummerImText(nummer: string, text: string): 0 | 1 | 2 {
   if (zaehlt(ganz, t, g.every((x) => /^\d/.test(x)))) return 2;
   // Ohne Vorsatz: nur, wenn mindestens Jahr und Nummer bleiben.
   const ziffern = g.slice(g.findIndex((x) => /^\d/.test(x)));
-  if (ziffern.length >= 2 && ziffern.length < g.length) {
+  /*
+    EINE NUMMER OHNE JAHR (G-12, „RE-1043“) hat nur eine Zifferngruppe. Vier
+    Stellen reichen für einen schwachen Hinweis — vorgewählt wird er wie jede
+    Nummer ohne Vorsatz nur, wenn der Betrag passt. Eine Jahreszahl steht zu
+    oft im Verwendungszweck und ist keiner.
+  */
+  const eine = ziffern.length === 1 && ziffern[0].length >= 4 && !/^20\d\d$/.test(ziffern[0]);
+  if ((ziffern.length >= 2 || eine) && ziffern.length < g.length) {
     const kurz = `(?:^|[^A-Z0-9])${ziffern.map(regexSicher).join(TRENNER)}(?![0-9])`;
     if (zaehlt(kurz, t, true)) return 1;
   }
@@ -211,13 +218,24 @@ function ohneVorsatz(nummer: string, stufe: 0 | 1 | 2): boolean {
  * Rechnungen sind — damit der Abgleich auch eine schon bezahlte oder
  * stornierte Rechnung erkennt, auf die jemand (noch einmal) zahlt.
  * Jahr und laufende Nummer, mit dem Vorsatz des Betriebs davor und ohne.
+ * Zählt oder zählte der Betrieb durchlaufend (G-12), auch die Nummer ohne Jahr
+ * — mit Vorsatz; ohne einen nur nach „Rechnung“, „RG“ oder „RNr“, sonst wäre
+ * jede vierstellige Zahl ein Kandidat.
  */
-export function nummernImText(text: string, praefix: string): string[] {
+export function nummernImText(text: string, praefix: string, schemata?: readonly Nummernschema[]): string[] {
   const t = text.toUpperCase();
   const funde = new Set<string>();
   for (const m of t.matchAll(/(?:^|[^0-9])(20\d{2})[\s\-_/.]*(\d{3,6})(?![0-9])/g)) {
     funde.add(praefix ? `${praefix}-${m[1]}-${m[2]}` : `${m[1]}-${m[2]}`);
     funde.add(`${m[1]}-${m[2]}`);
+  }
+  if (schemata?.some((s) => s.durchlaufend)) {
+    const davor = praefix
+      ? gruppen(praefix).map(regexSicher).join(TRENNER)
+      : '(?:RECHNUNG(?:SNUMMER|SNR)?|RG|RE|RNR|NR)';
+    for (const m of t.matchAll(new RegExp(`(?:^|[^A-Z0-9])${davor}${TRENNER}(\\d{4,7})(?![0-9])`, 'g'))) {
+      funde.add(praefix ? `${praefix}-${m[1]}` : m[1]);
+    }
   }
   return [...funde];
 }

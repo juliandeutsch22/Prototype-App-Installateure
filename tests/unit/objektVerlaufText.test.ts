@@ -125,6 +125,16 @@ describe('verlaufEintrag — Anlegen, Löschen, Zahlungen', () => {
 });
 
 describe('verlaufEintrag — vorhandene Verläufe', () => {
+  it('eine zurückgenommene Mahnung nennt Stufe, Tag und Grund (Paket 24, G-7)', () => {
+    expect(verlaufEintrag(zeile({
+      quelle: 'mahnung', objektart: 'rechnung', art: 'mahnung_zurueckgenommen', vonName: 'Berta Büro',
+      aenderungen: { stufe: 2, datum: '2026-11-06', grund: 'Zahlung war schon da' },
+    }))).toMatchObject({
+      titel: 'Mahnung zurückgenommen (Stufe 2) von Berta Büro',
+      zeilen: ['Mahnung vom 06.11.2026', 'Grund: Zahlung war schon da'],
+    });
+  });
+
   it('Mahnung, Wartungsausführung, Kontoumstellung, Urlaubsanpassung in Worten', () => {
     expect(verlaufEintrag(zeile({
       quelle: 'mahnung', objektart: 'rechnung', art: 'gemahnt', vonName: 'Berta Büro',

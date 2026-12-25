@@ -48,7 +48,7 @@ describe('baustellenWeg', () => {
     wenn der gespeicherte Stand schon nachgezogen war.
   */
   it('„überfällig“ steht bei „Rechnung“, mit Warnzeichen und Weg — „Bezahlt“ sagt nur, was bezahlt ist', () => {
-    for (const r of [{ paymentStatus: 'Überfällig' as const }, { paymentStatus: 'Offen' as const, dueDate: '2026-10-01' }, { paymentStatus: 'Teilbezahlt' as const, dueDate: '2026-10-01', bezahltBetrag: 200 }]) {
+    for (const r of [{ paymentStatus: 'Überfällig' as const, dueDate: '2026-10-01' }, { paymentStatus: 'Offen' as const, dueDate: '2026-10-01' }, { paymentStatus: 'Teilbezahlt' as const, dueDate: '2026-10-01', bezahltBetrag: 200 }]) {
       const w = weg({ rechnungen: [r] });
       expect(unter(w[1])).toBe('überfällig');
       expect(gezeichnet(w[1])).toContain('stand-fehl');
@@ -57,7 +57,7 @@ describe('baustellenWeg', () => {
       expect(w[2].to).toBeUndefined();
     }
     // Offene Scheine und Verzug sind zwei Auskünfte — keine verdrängt die andere.
-    expect(unter(weg({ rechnungen: [{ paymentStatus: 'Überfällig' }], offeneScheine: 1 })[1])).toBe('1 Schein offen überfällig');
+    expect(unter(weg({ rechnungen: [{ paymentStatus: 'Überfällig', dueDate: '2026-10-01' }], offeneScheine: 1 })[1])).toBe('1 Schein offen überfällig');
   });
 
   it('Gegenprobe: vor dem Zahlungsziel, bezahlt oder storniert ist nichts überfällig', () => {

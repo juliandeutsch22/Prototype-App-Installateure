@@ -1,8 +1,9 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
+import { zahlungsstapelMitTag } from '@/lib/db/exportUebergaben';
 import { deleteZahlung, guthabenUmbuchen, listZahlungen } from '@/lib/db/zahlungen';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice, RechnungsKopf, Zahlungseingang } from '@/types';
+import type { ExportUebergabe, Invoice, RechnungsKopf, Zahlungseingang } from '@/types';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { FormGrid, InputField, SelectField } from '@/components/Field';
@@ -20,6 +21,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { prozent } from '@/lib/menge';
 import { preisAlsText, zahlOder } from '@/lib/zahl';
 import { zugesagterSkonto } from './skonto';
+import { wienerTag } from './stornoBelegTag';
 import { offenerRuecklass, ruecklassFaelligAm, zahlstand } from './zahlstand';
 
 type Richtung = 'eingang' | 'rueckzahlung';
@@ -119,6 +121,26 @@ export default function ZahlungFenster({
   setUmbuchungLaeuft: (laeuft: boolean) => void;
 }) {
   const toast = useToast();
+  /*
+    LIEGT DIE ZAHLUNG SCHON BEI DER KANZLEI? (G-9) Gefragt wird erst bei der
+    Rückfrage zum Löschen. Lässt es sich nicht laden, steht das Feld für den
+    Grund trotzdem da: die Datenbank weist ohne ihn ab, wenn es so ist.
+  */
+  const [uebergeben, setUebergeben] = useState<ExportUebergabe | 'unbekannt' | null>(null);
+  const [loeschGrund, setLoeschGrund] = useState('');
+  const zumLoeschen = zahlungen?.find((z) => z.id === zLoeschen);
+  const loeschTag = zumLoeschen?.datum;
+  const loeschBetrieb = zahlungFuer?.companyId;
+  useEffect(() => {
+    setUebergeben(null);
+    setLoeschGrund('');
+    if (!zLoeschen || !loeschTag || !loeschBetrieb) return;
+    let weg = false;
+    zahlungsstapelMitTag(loeschBetrieb, loeschTag)
+      .then((u) => { if (!weg) setUebergeben(u); })
+      .catch(() => { if (!weg) setUebergeben('unbekannt'); });
+    return () => { weg = true; };
+  }, [zLoeschen, loeschTag, loeschBetrieb]);
   /** Trägt der Betrag ein Minus, ist es eine Rücklastschrift — auch von Hand getippt. */
   const istRueckbuchung = zRichtung === 'eingang' && zBetrag.trim().startsWith('-');
   /*
@@ -495,12 +517,25 @@ export default function ZahlungFenster({
                   */}
                   {zLoeschen === z.id ? (
                     <>
+                      {/* Liegt der Stapel schon bei der Kanzlei (G-9), geht die Löschung als Nachtrag mit — mit Grund. */}
+                      {uebergeben && (
+                        <div className="basis-full">
+                          <InputField
+                            id="zahlung-loeschgrund" label="Grund" pflicht={uebergeben !== 'unbekannt'} maxLength={500} value={loeschGrund}
+                            onChange={(e) => setLoeschGrund(e.target.value)}
+                            hint={uebergeben === 'unbekannt'
+                              ? 'Ob diese Zahlung schon bei der Kanzlei liegt, ließ sich nicht laden. Wenn ja, braucht die Löschung einen Grund.'
+                              : `Diese Zahlung ist seit ${datumAT(wienerTag(uebergeben.uebergebenAm))} bei der Kanzlei. Die Löschung geht mit dem nächsten Export als Nachtrag mit.`}
+                          />
+                        </div>
+                      )}
                       <Button
                         variant="danger"
+                        disabled={!!uebergeben && uebergeben !== 'unbekannt' && !loeschGrund.trim()}
                         onClick={async () => {
                           setZFehler(null);
                           try {
-                            await deleteZahlung(z.id);
+                            await (loeschGrund.trim() ? deleteZahlung(z.id, loeschGrund.trim()) : deleteZahlung(z.id));
                           } catch (e) {
                             // Ohne Meldung stand die Zeile einfach weiter da (Durchsicht 09.11.2026).
                             setZFehler(grundAus(e, 'Die Zahlung konnte nicht gelöscht werden.'));

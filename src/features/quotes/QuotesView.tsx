@@ -20,7 +20,9 @@ import {
 } from '@/lib/db/quotes';
 import { angebotAnnehmen, annahmeMeldung } from './angebotAnnehmen';
 import { fassungsHinweis } from './fassungen';
-import { calcTotals, cent, positionNetto, rabattAnteil, titelSummen, type InvoicePosition, type PositionsArt } from '@/features/invoices/totals';
+import { prozent } from '@/lib/menge';
+import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
+import { calcTotals, cent, discountLabel, positionNetto, rabattAnteil, titelSummen, type InvoicePosition, type PositionsArt } from '@/features/invoices/totals';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { todayStr, localDateStr, fmtStunden } from '@/lib/time';
 import { isGF } from '@/lib/permissions';
@@ -399,8 +401,22 @@ export default function QuotesView() {
    * statt unter der nächsten Nummer noch eines anzulegen.
    */
   const naechstes = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
-  /** Der Rabatt eines übernommenen Angebots (neue Fassung oder Kopie). */
-  const [rabattVorlage, setRabattVorlage] = useState<InvoiceDiscount | null>(null);
+  /** Der Rabatt des Angebots im Formular: der des Entwurfs oder Vorbilds, sonst der Nachlass des Kunden (G-11). */
+  const [rabatt, setRabatt] = useState<InvoiceDiscount | null>(null);
+  /*
+    DER NACHLASS WECHSELT MIT DEM KUNDEN — aber nur ein unberührter. Einen
+    Rabatt aus einem Vorbild oder ein bewusstes „weglassen“ überschreibt die
+    Vorgabe nicht; ein geöffneter Entwurf behält, was er trägt.
+  */
+  const rabattZu = useRef<{ kunde: string; nachlass: InvoiceDiscount | null }>({ kunde: '', nachlass: null });
+  const nachlassVorgabe = nachlassDesKunden(kunde);
+  useEffect(() => {
+    if (!kunde) return;
+    const { kunde: vorher, nachlass } = rabattZu.current;
+    const neu = nachlassDesKunden(kunde);
+    rabattZu.current = { kunde: kunde.id, nachlass: neu };
+    if (vorher !== kunde.id) setRabatt((r) => (gleicherRabatt(r, nachlass) ? neu : r));
+  }, [kunde]);
   /** Gespeicherte Stunden eines alten Angebots, dessen Haken abgeleitet wurden. */
   const [stundenVorher, setStundenVorher] = useState<number | null>(null);
   /** Wie weit die Liste geladen ist (siehe `ANGEBOTE_JE_SEITE`). */
@@ -548,8 +564,6 @@ export default function QuotesView() {
     [zeilen],
   );
 
-  // Ein Rabatt, den der Entwurf schon trägt, bleibt beim Bearbeiten stehen.
-  const rabatt = bearbeitet ? (bearbeitet.discount ?? null) : rabattVorlage;
   const summen = useMemo(() => calcTotals(positionen, vatRate, rabatt), [positionen, vatRate, rabatt]);
 
   /**
@@ -636,13 +650,17 @@ export default function QuotesView() {
     setBearbeitet(null);
     setFremdGeaendert(false);
     setFassungVon(null);
-    setRabattVorlage(null);
+    setRabatt(null);
+    rabattZu.current = { kunde: '', nachlass: null };
     setStundenVorher(null);
   }
 
   /** Kunde, Anschrift, Anmerkungen und Positionen eines Angebots ins Formular. */
   function formularAus(q: WithId<Quote>) {
     setCustomerId(q.customerId ?? '');
+    setRabatt(q.discount ?? null);
+    // Der Rabatt gehört zu diesem Kunden, auch „keiner“ — erst ein anderer Kunde bringt seinen mit.
+    rabattZu.current = { kunde: q.customerId ?? '', nachlass: null };
     setAddress(q.address ?? '');
     setNotes(q.notes ?? '');
     setVorOrt({
@@ -720,7 +738,6 @@ export default function QuotesView() {
     setNachtragZu(q.projectId && q.projectNumber ? { id: q.projectId, nummer: q.projectNumber } : null);
     setValidUntil(q.validUntil);
     setFassungVon(null);
-    setRabattVorlage(null);
     setBearbeitet(q);
     setFremdGeaendert(false);
   }
@@ -744,7 +761,6 @@ export default function QuotesView() {
     setValidUntil(localDateStr(d));
     setBearbeitet(null);
     setFassungVon(fassung ? q : null);
-    setRabattVorlage(q.discount ?? null);
   }
 
   /*
@@ -956,7 +972,7 @@ export default function QuotesView() {
         validUntil,
         status: 'Entwurf',
         positions: positionen,
-        // Neu: ohne Rabatt; als Fassung oder Kopie der des Vorbilds.
+        // Neu: der Nachlass des Kunden; als Fassung oder Kopie der des Vorbilds.
         discount: rabatt,
         // `calcTotals` liefert `discountAmount` mit — dieselbe Rechnung wie
         // bei der Rechnung selbst, damit beide nie auseinanderlaufen.
@@ -1608,6 +1624,21 @@ export default function QuotesView() {
 
             {/* Die Summen unter der Doppellinie der Stückliste (Planlinie B6), nicht in einem Kasten. */}
             <div className="angebot-summe">
+              {(rabatt || nachlassVorgabe) && (
+                <p className="mb-1 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
+                  {rabatt && (
+                    <span>
+                      {discountLabel(rabatt)}{gleicherRabatt(rabatt, nachlassVorgabe) && ' laut Kunde'}: − {euro(summen.discountAmount ?? 0)}
+                    </span>
+                  )}
+                  {rabatt && <Button variant="ghost" onClick={() => setRabatt(null)}>Rabatt weglassen</Button>}
+                  {nachlassVorgabe && !gleicherRabatt(rabatt, nachlassVorgabe) && (
+                    <Button variant="ghost" onClick={() => setRabatt(nachlassVorgabe)}>
+                      Nachlass laut Kunde abziehen ({prozent(nachlassVorgabe.value)})
+                    </Button>
+                  )}
+                </p>
+              )}
               <p className="text-fliess text-ink">
                 Netto {euro(summen.totalNetto)} · USt {euro(summen.totalVat)} ·{' '}
                 <strong className="font-semibold">Brutto {euro(summen.totalBrutto)}</strong>

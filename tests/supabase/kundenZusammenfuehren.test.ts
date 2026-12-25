@@ -210,6 +210,19 @@ describe('Zusammenführen (F9)', () => {
     expect(vorgang!.aenderungen.zusammengefuehrt.alt).toEqual(expect.objectContaining({ id: d.geht, name: d.nameGeht }));
   });
 
+  it('G-11: Zahlungsziel, Skonto und Nachlass gehen je als Ganzes mit — gewählt wird jedes für sich', async () => {
+    const d = await dublette();
+    const setzen = (id: string, werte: object) => admin.from('customers').update(werte).eq('id', id).throwOnError();
+    await setzen(d.bleibt, { zahlungsziel_tage: 14, skonto_prozent: 2, skonto_tage: 7 });
+    await setzen(d.geht, { zahlungsziel_tage: 30, skonto_prozent: 3, skonto_tage: 10, nachlass_prozent: 5, nachlass_bezeichnung: 'Stammkunde' });
+    const v = await vorschauAls(chefin, d.bleibt, d.geht);
+    await kundenZusammenfuehren(d.bleibt, d.geht, { skonto: 'geht', nachlass: 'geht' }, v.stand);
+    const { data: k } = await admin.from('customers').select('*').eq('id', d.bleibt).single();
+    expect(k).toMatchObject({
+      zahlungsziel_tage: 14, skonto_prozent: 3, skonto_tage: 10, nachlass_prozent: 5, nachlass_bezeichnung: 'Stammkunde',
+    });
+  });
+
   it('die Datenauskunft des bleibenden Kunden enthält danach, was an der Dublette hing', async () => {
     const d = await dublette();
     const v = await vorschauAls(chefin, d.bleibt, d.geht);

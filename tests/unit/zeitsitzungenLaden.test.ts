@@ -3,17 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Zeitsitzung } from '@/lib/zeitsitzung';
 const antworten: { data: Zeitsitzung[] | null; error: { message: string } | null; count: number | null }[] = [];
 const vorgemerkt = vi.fn(async (): Promise<unknown[]> => []);
-vi.mock('@/lib/db/pg/ohneEmpfang', () => ({ wartendeVorgaenge: () => vorgemerkt(), vorgangOhneEmpfang: vi.fn() }));
+const senden = vi.fn(async (a: unknown): Promise<string> => { void a; return 'confirmed'; });
+const ablegen = vi.fn(async (a: unknown) => { void a; });
+vi.mock('@/lib/db/pg/ohneEmpfang', () => ({ wartendeVorgaenge: () => vorgemerkt(), vorgangOhneEmpfang: (a: unknown) => senden(a), vormerken: (a: unknown) => ablegen(a) }));
 vi.mock('@/lib/db/pg/kern', () => ({ derClient: () => {
   const abfrage = { select: () => abfrage, eq: () => abfrage, neq: () => abfrage, order: () => abfrage, limit: () => abfrage, gt: () => abfrage,
     then: (f: (a: unknown) => unknown) => Promise.resolve(antworten.shift()).then(f) };
   return { from: () => abfrage };
 } }));
-import { timerMerken, zeitsitzungenLaden } from '@/lib/db/zeitsitzungen';
-import { timerEntwurfMerken } from '@/lib/zeitsitzungSpeicher';
+import { timerMerken, timerSenden, zeitsitzungenLaden } from '@/lib/db/zeitsitzungen';
+import { timerEntwurfMerken, timerSchritteLesen, timerSchrittMerken } from '@/lib/zeitsitzungSpeicher';
 const sitzung = (i: number): Zeitsitzung => ({ id: String(i).padStart(6,'0'), company_id: 'c', user_id: 'u', stand: 'beendet', revision: 2,
   segmente: [], aktualisiert_am: '2026-11-08T07:00:00Z', erinnert_am: null, abgeschlossen: false });
-beforeEach(() => { antworten.length = 0; localStorage.clear(); vorgemerkt.mockResolvedValue([]); });
+beforeEach(() => { antworten.length = 0; localStorage.clear(); vorgemerkt.mockReset().mockResolvedValue([]); ablegen.mockClear(); senden.mockClear(); });
 describe('Alle offenen Zeitsitzungen, auch ohne Verbindung', () => {
   it('liest über das Seitenlimit des Servers hinaus, ohne offene Abschnitte zu verlieren', async () => {
     const alle = Array.from({ length: 501 }, (_, i) => sitzung(i));
@@ -51,5 +53,57 @@ describe('Alle offenen Zeitsitzungen, auch ohne Verbindung', () => {
     vorgemerkt.mockResolvedValue([{ uid: 'u', daten: { funktion: 'zeit_timer_zeitraum_buchen', parameter: {}, timer: { uid: 'u', companyId: 'c', kennung: 'k1' } } }]);
     const [geladen] = await zeitsitzungenLaden('c','u');
     expect(geladen.segmente.map((v) => !!v.vorgemerkt)).toEqual([true, false, true, false]);
+  });
+});
+
+/*
+  DIE SEITE LÄDT NEU, WÄHREND DER SCHRITT NOCH ABGELEGT WIRD (25.12.2026).
+  „Pause“ stand schon da, im Ausgangsfach lag sie noch nicht: nach dem
+  Neuladen lief die Uhr weiter. Gefunden im Durchklick unter Last.
+*/
+describe('Ein angezeigter Schritt übersteht das Neuladen im selben Augenblick', () => {
+  const laufend = { ...sitzung(1), stand: 'laeuft' as const, revision: 1, segmente: [{ id: 'seg', art: 'arbeit' as const, von: '2026-11-08T07:00:00Z', baustelle: '' }] };
+  const pause = { p_id: laufend.id, p_befehl: 'cmd', p_revision: 1, p_art: 'pause' as const, p_zeit: '2026-11-08T09:00:00Z', p_baustelle: '' };
+  const imFach = { uid: 'u', daten: { funktion: 'zeit_timer_befehl', parameter: pause } };
+
+  it('steht er noch nicht im Fach, wird er vorgemerkt und gilt gleich', async () => {
+    timerSchrittMerken('c', 'u', pause);
+    ablegen.mockImplementationOnce(async () => { vorgemerkt.mockResolvedValue([imFach]); });
+    antworten.push({ data: [laufend], error: null, count: 1 });
+    expect((await zeitsitzungenLaden('c', 'u'))[0].stand).toBe('pause');
+    expect(ablegen).toHaveBeenCalledWith({ art: 'aufruf', tabelle: 'zeitsitzungen', zeile: laufend.id, daten: { funktion: 'zeit_timer_befehl', parameter: pause } });
+    expect(timerSchritteLesen('c', 'u')).toEqual([]);
+  });
+  it('liegt er schon im Fach, geht er nicht ein zweites Mal hinein', async () => {
+    timerSchrittMerken('c', 'u', pause);
+    vorgemerkt.mockResolvedValue([imFach]);
+    antworten.push({ data: [laufend], error: null, count: 1 });
+    expect((await zeitsitzungenLaden('c', 'u'))[0].stand).toBe('pause');
+    expect(ablegen).not.toHaveBeenCalled();
+    expect(timerSchritteLesen('c', 'u')).toEqual([]);
+  });
+  it('gehört er einer anderen Person am selben Gerät, bleibt er liegen', async () => {
+    timerSchrittMerken('c', 'anders', pause);
+    antworten.push({ data: [laufend], error: null, count: 1 });
+    expect((await zeitsitzungenLaden('c', 'u'))[0].stand).toBe('laeuft');
+    expect(ablegen).not.toHaveBeenCalled();
+    expect(timerSchritteLesen('c', 'anders')).toEqual([pause]);
+  });
+  it('beim Senden ist er gemerkt, bevor irgendetwas wartet, und danach weg — auch nach einer Ablehnung', async () => {
+    let fertig = (): void => undefined;
+    senden.mockImplementationOnce(() => new Promise((ja) => { fertig = () => ja('confirmed'); }));
+    const lauf = timerSenden(pause, 'c', 'u');
+    expect(timerSchritteLesen('c', 'u')).toEqual([pause]);
+    fertig(); await lauf;
+    expect(timerSchritteLesen('c', 'u')).toEqual([]);
+    senden.mockRejectedValueOnce(new Error('abgelehnt'));
+    await expect(timerSenden(pause, 'c', 'u')).rejects.toThrow('abgelehnt');
+    expect(timerSchritteLesen('c', 'u')).toEqual([]);
+  });
+  it('bleibt gleich: ohne offenen Schritt wird nichts vorgemerkt und das Fach nur einmal gelesen', async () => {
+    antworten.push({ data: [laufend], error: null, count: 1 });
+    expect((await zeitsitzungenLaden('c', 'u'))[0].stand).toBe('laeuft');
+    expect(ablegen).not.toHaveBeenCalled();
+    expect(vorgemerkt).toHaveBeenCalledTimes(1);
   });
 });

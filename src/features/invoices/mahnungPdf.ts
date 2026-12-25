@@ -1,4 +1,5 @@
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
@@ -225,6 +226,7 @@ export function istMahnungInhalt(x: unknown): x is MahnungInhalt {
 export async function mahnungPdfAusInhalt(company: Company, i: MahnungInhalt): Promise<Blob> {
   const { default: jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  belegFestlegen(doc, { betrieb: company.id, art: `mahnung-${i.stufe}`, nummer: i.rechnung.nummer, datum: i.datum });
   const rand = RAND;
   const rechts = RECHTS;
 

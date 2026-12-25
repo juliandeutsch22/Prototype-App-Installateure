@@ -32,10 +32,9 @@ src/lib/db/invoices.ts#isInvoiceNumberTaken: (existing: (Pick<Invoice, "invoiceN
 src/lib/db/invoices.ts#listInvoicesInRange: (companyId: string, von: string, bis: string) => Promise<WithId<Invoice>[]>
 src/lib/db/invoices.ts#listUnpaidInvoices: (companyId: string) => Promise<WithId<Invoice>[]>
 src/lib/db/invoices.ts#mahnungFesthalten: (id: string, daten: { stufe: number; gemahntAm: string; frist: string; spesen: number; inhalt: MahnungInhalt; }) => Promise<string>
-src/lib/db/invoices.ts#nextInvoiceNumber: (existing: (Pick<Invoice, "invoiceNumber"> & Partial<Pick<Invoice, "stornoNummer">>)[], praefix?: string) => string
+src/lib/db/invoices.ts#nextInvoiceNumber: (existing: (Pick<Invoice, "invoiceNumber"> & Partial<Pick<Invoice, "stornoNummer">>)[], praefix?: string, schemata?: readonly import("src/types/index").Nummernschema[]) => string
 src/lib/db/invoices.ts#reactivateInvoice: (inv: WithId<Invoice>) => Promise<void>
 src/lib/db/invoices.ts#schlussrechnungenOhneAbzug: () => Promise<SchlussOhneAbzug[]>
-src/lib/db/invoices.ts#updateInvoiceStatus: (id: string, paymentStatus: pg.SetzbarerStand) => Promise<void>
 src/lib/db/laeufe.ts#ausleitungJetzt: () => Promise<pg.AusleitungsBilanz>
 src/lib/db/laeufe.ts#ladeLauf: <A extends LaufArt>(companyId: string, art: A) => Promise<Lauf<A> | undefined>
 src/lib/db/materialOrders.ts#ANFORDERUNG_TREFFER: 100
@@ -145,7 +144,7 @@ src/lib/db/workSheets.ts#signWorkSheet: (id: string, monteur: WorkSheetUnterschr
 src/lib/db/workSheets.ts#updateWorkSheetDraft: (id: string, data: Partial<NewWorkSheet>) => Promise<void>
 src/lib/db/workSheets.ts#vorbereiten: (projectNumber: string, datum: string) => Promise<{ zeiten: pg.ScheinZeit[]; gebuchtAm: number[]; aufSchein: pg.ScheinZeit[]; }>
 src/lib/db/zahlungen.ts#createZahlung: (companyId: string, z: pg.NeueZahlung) => Promise<string>
-src/lib/db/zahlungen.ts#deleteZahlung: (id: string) => Promise<void>
+src/lib/db/zahlungen.ts#deleteZahlung: (id: string, grund?: string) => Promise<void>
 src/lib/db/zahlungen.ts#listZahlungen: (companyId: string, invoiceId: string, max?: number) => Promise<pg.WithId<import("src/types/index").Zahlungseingang>[]>
 src/lib/db/zahlungen.ts#listZahlungenImZeitraum: (companyId: string, von: string, bis: string, max?: number) => Promise<pg.WithId<import("src/types/index").Zahlungseingang>[]>
 src/lib/db/zahlungen.ts#updateZahlung: (id: string, daten: Partial<pg.NeueZahlung>) => Promise<void>

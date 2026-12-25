@@ -431,7 +431,7 @@ export interface ZusammenfuehrenVorschau {
 /** Die Stammfelder, die das Zusammenführen kennt — und ob sie von der Dublette kommen. */
 export type Stammfeld =
   | 'name' | 'anschrift' | 'contact_name' | 'contact_phone' | 'email' | 'vat_id'
-  | 'kundennummer' | 'kundenart' | 'lieferantennummer' | 'notes';
+  | 'kundennummer' | 'kundenart' | 'lieferantennummer' | 'zahlungsziel' | 'skonto' | 'nachlass' | 'notes';
 export type StammfeldHerkunft = 'bleibt' | 'geht' | 'beide';
 
 export type ZusammenfuehrenErgebnis =

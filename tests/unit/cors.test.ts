@@ -69,6 +69,33 @@ describe('Der Vorabflug', () => {
 });
 
 describe('Die Antwort selbst', () => {
+  /** Eine Anfrage, deren Daten erst nach und nach ankommen — `geholt` sagt, wie viele Stücke abgeholt sind. */
+  const anfrage = (stuecke: number) => {
+    const stand = { geholt: 0 };
+    const body = new ReadableStream({
+      pull(c) {
+        if (stand.geholt === stuecke) c.close();
+        else { stand.geholt += 1; c.enqueue(new TextEncoder().encode('x')); }
+      },
+    }, { highWaterMark: 0 });
+    // `duplex` verlangt Node bei einem Datenstrom als Inhalt; der Typ kennt es nicht.
+    return { stand, req: new Request('http://x/f', { method: 'POST', body, duplex: 'half' } as RequestInit) };
+  };
+
+  it('geht bei einer Abweisung erst hinaus, wenn die Anfrage ganz abgeholt ist', async () => {
+    // Sonst bricht die Laufzeit ab, und die Begründung kommt nie an (siehe `restAbholen`).
+    const { stand, req } = anfrage(5);
+    const antwort = await mitCors(async () => new Response('{}', { status: 401 }))(req);
+    expect(antwort.status).toBe(401);
+    expect(stand.geholt).toBe(5);
+  });
+
+  it('bleibt gleich, wo die Function die Anfrage selbst liest', async () => {
+    const { req } = anfrage(3);
+    const antwort = await mitCors(async (r) => new Response(await r.text(), { status: 200 }))(req);
+    expect(await antwort.text()).toBe('xxx');
+  });
+
   it('trägt die Köpfe auch im FEHLERFALL', async () => {
     /*
       Der wichtigere Fall von beiden. Ohne die Köpfe an der Fehlerantwort

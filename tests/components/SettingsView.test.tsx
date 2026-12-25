@@ -44,6 +44,7 @@ vi.mock('@/lib/db/company', () => ({
   updateCompany: (id: string, daten: Record<string, unknown>) => updateCompany(id, daten),
   naechsteNummern: () => naechsteNummern(),
   naechsteNummernImJahr: () => naechsteNummernImJahr(),
+  nummernschemaSetzen: (b: number, d: boolean) => nummernschemaSetzen(b, d),
   rechnungsvorgabenSpeichern: (v: Record<string, unknown>) => rechnungsvorgabenSpeichern(v),
 }));
 vi.mock('@/lib/db/users', () => ({ listUsers: vi.fn(async () => []) }));
@@ -59,6 +60,8 @@ const kostensaetze = vi.fn(async () => gespeicherteKosten);
 vi.mock('@/lib/db/kosten', () => ({ kostensaetze: () => kostensaetze() }));
 const vorschlagen = vi.fn(async () => ({ gesetzt: 12, ohneEinkauf: 3, ohneAufschlag: 0 }));
 vi.mock('@/lib/db/materials', () => ({ verkaufspreiseVorschlagen: () => vorschlagen() }));
+
+const nummernschemaSetzen = vi.fn<(beginn: number, durchlaufend: boolean) => Promise<number>>(async () => SERVERJAHR + 1);
 
 let firma: Partial<Company> = { id: 'perl', name: 'Perl Installationen' };
 
@@ -505,6 +508,35 @@ describe('Drei Unterseiten statt einer (Prüflauf 24.09.2026, D10)', () => {
     zeige('nummern');
     const jahr = new Date().getFullYear();
     expect(await screen.findByText(`z. B. RE-${jahr}-1001`)).toBeInTheDocument();
+  });
+
+  // G-12: ab wann das Schema gilt, sagt die Datenbank — die Meldung nennt es.
+  it('stellt die Zählung der Rechnungsnummern um', async () => {
+    const nutzer = userEvent.setup();
+    zeige('nummern');
+    await screen.findByText(`RE-${SERVERJAHR}-1002`);
+    expect(screen.queryByRole('button', { name: 'Zählung speichern' })).toBeNull();
+    await nutzer.click(screen.getByRole('switch', { name: 'Über die Jahre durchlaufend zählen' }));
+    await nutzer.clear(screen.getByLabelText('Erste Nummer'));
+    await nutzer.click(screen.getByRole('button', { name: 'Zählung speichern' }));
+    expect(await screen.findByText('Die erste Nummer ist eine ganze Zahl ab 1.')).toBeInTheDocument();
+    expect(nummernschemaSetzen).not.toHaveBeenCalled();
+    await nutzer.type(screen.getByLabelText('Erste Nummer'), '1188');
+    await nutzer.click(screen.getByRole('button', { name: 'Zählung speichern' }));
+    expect(await screen.findByText(new RegExp(`gilt ab 1\\. Jänner ${SERVERJAHR + 1}`))).toBeInTheDocument();
+    expect(nummernschemaSetzen).toHaveBeenCalledWith(1188, true);
+  });
+
+  it('eine geplante Umstellung steht mit Jahr und erster Nummer da; heuer zählt es wie bisher', async () => {
+    firma.nummernschema = [{ ab: SERVERJAHR + 1, beginn: 1188, durchlaufend: true }];
+    try {
+      zeige('nummern');
+      expect(await screen.findByText('RE-1188')).toBeInTheDocument();
+      expect(screen.getByText(`RE-${SERVERJAHR}-1002`)).toBeInTheDocument();
+      expect(screen.getByText(`Nächste: RE-${SERVERJAHR}-1002`)).toBeInTheDocument();
+    } finally {
+      delete firma.nummernschema;
+    }
   });
 
   it('zeigt einen Fehler an der Karte, deren Speichern scheiterte', async () => {

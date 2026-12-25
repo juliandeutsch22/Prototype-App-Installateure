@@ -1,6 +1,7 @@
 import type { InvoiceRates, RechnungsArt } from '@/types';
 import { cent, euro } from '@/lib/betrag';
 import { prozent } from '@/lib/menge';
+import type { KundenKonditionen } from '@/lib/kundenKonditionen';
 import { INVOICE_DEFAULTS } from './assemble';
 import { skontoBedingung, zugesagterSkonto } from './skonto';
 
@@ -32,6 +33,21 @@ export function betriebsKonditionen(rates: Partial<InvoiceRates> | null | undefi
   return { ...INVOICE_DEFAULTS, ...(rates ?? {}) };
 }
 
+/**
+ * Die Vorgabe für eine Rechnung an DIESEN Kunden (G-11): seine Angaben vor
+ * denen des Betriebs. Der Skonto ist EIN Feld — ein Satz des Kunden mit der
+ * Frist des Betriebs wäre etwas, das niemand vereinbart hat; 0 % heißt keiner.
+ */
+export function kundenVorgabe(betrieb: InvoiceRates, kunde: KundenKonditionen | null | undefined): InvoiceRates {
+  return {
+    ...betrieb,
+    ...(kunde?.zahlungszielTage != null ? { dueDays: kunde.zahlungszielTage } : {}),
+    ...(kunde?.skontoProzent != null
+      ? { skontoProzent: kunde.skontoProzent || undefined, skontoTage: kunde.skontoTage ?? undefined }
+      : {}),
+  };
+}
+
 /** `n` Tage auf einen ISO-Tag, in UTC gerechnet — ohne Sommerzeitfallen. */
 function tagePlus(isoTag: string, n: number): string {
   return new Date(Date.parse(`${isoTag}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -58,9 +74,15 @@ const gleich = (a: number, b: number) => Math.abs(a - b) < 1e-9;
  *
  * DER SKONTO IST EIN FELD, nicht zwei: 3 % ohne Frist sagt nichts zu, und
  * ein Unterschied nur in der wirkungslosen Hälfte ist keiner.
+ *
+ * Trägt der Kunde eigene Angaben (G-11), ist SEINE Vorgabe der Maßstab: die
+ * vereinbarten 30 Tage sind keine Abweichung, 14 statt ihrer schon.
  */
-export function konditionenAbweichungen(diese: Konditionen, betrieb: Konditionen): string[] {
+export function konditionenAbweichungen(diese: Konditionen, betriebSaetze: InvoiceRates, kunde?: KundenKonditionen | null): string[] {
   const raus: string[] = [];
+  const betrieb: Konditionen = kundenVorgabe(betriebSaetze, kunde);
+  const zielVon = kunde?.zahlungszielTage != null ? 'Kunde' : 'Betrieb';
+  const skontoWer = kunde?.skontoProzent != null ? 'Kunde' : 'Betrieb';
   const satz = (name: string, a: number, b: number) => {
     if (!gleich(a, b)) raus.push(`${name} ${euro(a)}/h (Betrieb ${euro(b)}/h)`);
   };
@@ -72,12 +94,12 @@ export function konditionenAbweichungen(diese: Konditionen, betrieb: Konditionen
   zuschlag('Nachtzuschlag', diese.nightSurcharge, betrieb.nightSurcharge);
   zuschlag('Notdienstzuschlag', diese.emergencySurcharge, betrieb.emergencySurcharge);
   if (diese.dueDays !== betrieb.dueDays) {
-    raus.push(`Zahlungsziel ${tageText(diese.dueDays)} (Betrieb ${tageText(betrieb.dueDays)})`);
+    raus.push(`Zahlungsziel ${tageText(diese.dueDays)} (${zielVon} ${tageText(betrieb.dueDays)})`);
   }
   const sDiese = skontoVon(diese);
   const sBetrieb = skontoVon(betrieb);
   if (!(sDiese === sBetrieb || (sDiese && sBetrieb && gleich(sDiese.prozent, sBetrieb.prozent) && sDiese.tage === sBetrieb.tage))) {
-    raus.push(`Skonto ${skontoText(sDiese)} (Betrieb ${skontoText(sBetrieb)})`);
+    raus.push(`Skonto ${skontoText(sDiese)} (${skontoWer} ${skontoText(sBetrieb)})`);
   }
   if (!gleich(diese.vatRate, betrieb.vatRate)) {
     raus.push(`USt ${anteilText(diese.vatRate)} (Betrieb ${anteilText(betrieb.vatRate)})`);
