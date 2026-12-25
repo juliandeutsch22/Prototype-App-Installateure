@@ -145,8 +145,13 @@ test.describe('Läuft der Arbeitstag', () => {
     const luftUnten = () => page.locator('.inhalt').evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
     const knopf = page.getByRole('link', { name: 'Neuer Schein' }).first();
     await expect(knopf).toBeVisible({ timeout: 15_000 });
+    // Der Kreis wächst beim Erscheinen auf seine Größe; gemessen wird er, wenn er steht.
+    const groesse = async () => {
+      const k = (await knopf.boundingBox())!;
+      return [Math.round(k.width), Math.round(k.height)];
+    };
+    await expect.poll(groesse).toEqual([48, 48]);
     const ohne = (await knopf.boundingBox())!;
-    expect([Math.round(ohne.width), Math.round(ohne.height)]).toEqual([48, 48]);
     expect(ohne.y).toBeGreaterThan(844 / 2);
     expect(await luftUnten()).toBeGreaterThanOrEqual(80);
 
@@ -164,6 +169,7 @@ test.describe('Läuft der Arbeitstag', () => {
       const l = (await leiste.first().boundingBox())!;
       return Math.round(l.y - (k.y + k.height));
     }).toBeGreaterThanOrEqual(4);
+    await expect.poll(groesse).toEqual([48, 48]);
     const mit = (await page.getByRole('link', { name: 'Neuer Schein' }).first().boundingBox())!;
     expect([Math.round(mit.width), Math.round(mit.height), Math.round(mit.x)]).toEqual([48, 48, Math.round(ohne.x)]);
     expect(await luftUnten()).toBeGreaterThanOrEqual(80);
