@@ -35,7 +35,6 @@ const ETIKETTEN: Liste = {
   'src/components/Field.tsx ×1': GEWOLLT('der Baustein selbst'),
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
-  'src/features/customers/KundenakteView.tsx ×1': OFFEN(18, 'V-11: „Notiz“'),
   'src/features/materials/KatalogImport.tsx ×1': OFFEN(16, 'V-11'),
 };
 

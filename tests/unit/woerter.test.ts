@@ -54,7 +54,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/^Änderung(en)? speichern$/),
     heute: {
       'src/features/auftragseingang/EingangFormular.tsx': 1,
-      'src/features/customers/CustomersView.tsx': 1,
       'src/features/liegenschaften/BeteiligterFormular.tsx': 1,
       'src/features/liegenschaften/LiegenschaftFormular.tsx': 1,
       'src/features/liegenschaften/TopFormular.tsx': 1,
@@ -221,9 +220,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/customers/KundenZusammenfuehren.tsx': 2,
-      'src/features/customers/KundenakteView.tsx': 3,
-      'src/features/customers/UidVies.tsx': 2,
       'src/features/liegenschaften/LiegenschaftView.tsx': 4,
       'src/features/liegenschaften/LiegenschaftenView.tsx': 1,
       'src/features/maintenance/WartungenView.tsx': 2,

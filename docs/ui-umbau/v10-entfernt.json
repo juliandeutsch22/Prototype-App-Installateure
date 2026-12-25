@@ -1852,5 +1852,115 @@
     "ziel": "SelectField",
     "seit": "2026-11-29",
     "grund": "M-7/D3-B9 (25.12.2026): das Feld ist da und heißt „Standardfahrer (freiwillig)“, wie das neue „Weitere Fahrer (freiwillig)“ daneben."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "„{…}“ bearbeiten|Neuen Kunden anlegen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "D2-B2/D2-B3 (Paket 18): zwei Fenster statt eines — „Neuen Kunden anlegen“ (`FormularFenster`) und „Kunde bearbeiten“ aus `KundeFormular`, dasselbe wie in der Akte."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "Notiz",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "V-11 (Paket 18): die Notiz ist mehrzeilig wie in der Akte — `TextareaField` in `KundeFormular`."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "Vorschau wird erstellt …",
+    "ziel": "LoadingState",
+    "seit": "2026-11-29",
+    "grund": "E-F9 (Paket 18): Platzhalterzeilen (`SkeletonList`) halten den Platz der Vorschau, statt dass sie nachspringt."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Kunde anlegen",
+    "seit": "2026-11-29",
+    "grund": "D2-B2/D2-B4 (Paket 18): „Kunde anlegen“ im Fenster „Neuen Kunden anlegen“, Ändern endet mit „Speichern“ in `KundeFormular`."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Aktiv — erscheint in den Auswahlfeldern",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): der Schalter „Aktiv“ steht im gemeinsamen Formular `KundeFormular`, Akte und Liste nutzen dasselbe."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Ansprechpartner",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "E-Mail",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Kundennummer (freiwillig)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Name",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Telefon",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Unsere Lieferantennummer bei diesem Kunden (freiwillig)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "hinweis",
+    "text": "Angaben prüfen — trotzdem speichern?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): die Rückfrage steht einmal in `KundeFormular` und gilt für Akte und Liste."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "knopf",
+    "text": "Nur die jüngsten zeigen|Alle {…} zeigen",
+    "seit": "2026-11-29",
+    "grund": "D2-C4 (Paket 18): der Knopf ist da; an der Ladegrenze von 500 heißt er „Mehr zeigen“, weil „Alle 500“ nicht stimmte."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "verweis",
+    "text": "{…} · {…}",
+    "ziel": "/eingaenge/{…}",
+    "seit": "2026-11-29",
+    "grund": "D2-P9 (Paket 18): der Verweis ist da; die Nummer steht als Stempel in der Belegzeile statt vor dem Anliegen."
   }
 ]

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
   listCustomersByIds,
@@ -10,8 +9,6 @@ import {
   zaehleProjekteDesKunden,
   listUnlinkedProjectsByName,
   assignProjectToCustomer,
-  updateCustomer,
-  type NewCustomer,
 } from '@/lib/db/customers';
 import { listQuotesForCustomer } from '@/lib/db/quotes';
 import { listInvoicesForCustomer } from '@/lib/db/invoices';
@@ -29,39 +26,31 @@ import type { Auftragseingang, Customer, Invoice, Project, Quote, Wartung } from
 import type { WithId } from '@/lib/db/core';
 import Nachladen from '@/components/Nachladen';
 import Card from '@/components/Card';
-import Speicherleiste from '@/components/Speicherleiste';
 import AktenBereiche, { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBereiche';
-import AktenBearbeiten from '@/components/AktenBearbeiten';
 import AktenKopf from '@/components/AktenKopf';
 import { naechsterSchritt, neuFuerMenue } from './neuFuer';
 import AktenHandgriffe from './AktenHandgriffe';
 import AktenTerminVorschau, { type AktenTerminStand } from '@/components/AktenTerminVorschau';
 import Hinweiszeile from '@/components/Hinweiszeile';
-import { InputField, FormGrid } from '@/components/Field';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import { Warnung, Zustand } from '@/components/Badge';
+import { Stempel } from '@/components/Planlinie';
 import PageHeader from '@/components/PageHeader';
-import { Hinweislinie } from '@/components/Planlinie';
 import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import StatusBadge from '@/components/StatusBadge';
 import { AdresseLink, TelefonLink, MailLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
+import { baustelleInAuswahl } from '@/lib/baustellenTitel';
 import { grundAus } from '@/lib/fehlerGrund';
+import { RECHNUNGEN_JE_KUNDE } from '@/lib/listengrenzen';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import Datenauskunft from '@/features/recht/Datenauskunft';
 import { zeigtAuskunft } from '@/features/recht/auskunftDatei';
-import AdressteileFelder from '@/components/AdressteileFelder';
-import { adresseZeile, angabenZuPruefen, mailFehler } from '@/lib/adresse';
-import ConfirmDialog from '@/components/ConfirmDialog';
-import KundenartUidFelder from '@/components/KundenartUidFelder';
-import { uidNormalisieren, uidSperrt } from '@/lib/uid';
-import { konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
-import { KUNDE_GRUPPEN, KUNDE_NAMEN, kundeAenderung, kundeAlsEntwurf } from './kundenEntwurf';
-import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
-import StandRueckfrage from '@/components/StandRueckfrage';
-import KonditionenFelder from './KonditionenFelder';
+import { konditionenTexte } from '@/lib/kundenKonditionen';
+import KundeBearbeiten from './KundeFormular';
 import UidVies from './UidVies';
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
 import { zahlstand, zahlstandWort } from '@/features/invoices/zahlstand';
@@ -74,7 +63,6 @@ import useUidVies from './useUidVies';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import KundenLiegenschaften from '@/features/liegenschaften/KundenLiegenschaften';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
-import Schalter from '@/components/Schalter';
 
 /**
  * Die Akte eines Kunden — alles, was der Betrieb über ihn weiss.
@@ -170,23 +158,13 @@ export default function KundenakteView() {
   const [zuordnenLaeuft, setZuordnenLaeuft] = useState<string | null>(null);
   const [versuch, setVersuch] = useState(0);
 
-  // Lesen zeigt den gespeicherten Stand. Erst „Bearbeiten“ öffnet den
-  // vollständigen Entwurf; die bisherigen Speicherregeln bleiben dieselben.
-  const [entwurf, setEntwurf] = useState<NewCustomer | null>(null);
-  const [speichert, setSpeichert] = useState(false);
+  // Lesen zeigt den gespeicherten Stand; „Bearbeiten“ öffnet dasselbe Fenster wie das ⋯ der Kundenliste.
   const [bearbeitet, setBearbeitet] = useState(false);
   /** Der Stundennachweis über alle Baustellen des Kunden (F12). */
   const [nachweisOffen, setNachweisOffen] = useState(false);
   /** Mit einem doppelt angelegten Kunden zusammenführen (F9). */
   const [zusammenfuehrenOffen, setZusammenfuehrenOffen] = useState(false);
   const [terminStand, setTerminStand] = useState<AktenTerminStand>({ termine: null, fehler: false });
-  const [speicherFehler, setSpeicherFehler] = useState<string | null>(null);
-  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (E-F14). */
-  const [standFrage, setStandFrage] = useState<StandFrage<NewCustomer> | null>(null);
-  /** Die eigene Eingabe auf dem neuen Stand — der Wechsel des Stands darf sie nicht verwerfen. */
-  const aufNeuemStand = useRef<NewCustomer | null>(null);
-  /** Runde 6, M6: was an PLZ oder E-Mail nicht stimmt — die Rückfrage „Trotzdem speichern“. */
-  const [angabenFrage, setAngabenFrage] = useState<string[] | null>(null);
 
   const companyId = user?.companyId;
   const darfAendern = user ? darfKundenPflegen(user) : false;
@@ -255,86 +233,6 @@ export default function KundenakteView() {
   const kundeDaten = kunde.zustand === 'bereit' ? kunde.daten : null;
   const kundeName = kundeDaten?.name;
   const uidPruefungStand = useUidVies(kundeDaten);
-
-  /*
-    Der Entwurf folgt dem geladenen Kunden — aber NUR, wenn dieser sich
-    wirklich geändert hat. Liefe er bei jedem Durchlauf mit, überschriebe
-    jedes erneute Zeichnen die halb getippte Eingabe.
-  */
-  useEffect(() => {
-    setEntwurf(kundeDaten ? aufNeuemStand.current ?? kundeAlsEntwurf(kundeDaten) : null);
-    aufNeuemStand.current = null;
-  }, [kundeDaten]);
-
-  const geaendert =
-    entwurf !== null && kundeDaten !== null && !gleich(entwurf, kundeAlsEntwurf(kundeDaten));
-  // Wer mit ungespeicherten Änderungen weggeht, wird gefragt (Testbericht 30.09.2026, M1).
-  const warnung = useUngespeichertWarnung(geaendert);
-
-  async function stammdatenSpeichern(angabenBestaetigt = false): Promise<void> {
-    if (!companyId || !id || !entwurf || !kundeDaten) return;
-    if (!entwurf.name.trim()) {
-      setSpeicherFehler('Ohne Namen geht es nicht — daran hängen Baustellen und Rechnungen.');
-      return;
-    }
-    // Eine falsch geschriebene UID hält auf — nur wenn sie geändert wurde (M10).
-    const uidFalsch = uidSperrt(entwurf.vatId, kundeDaten?.vatId);
-    if (uidFalsch) {
-      setSpeicherFehler(uidFalsch);
-      return;
-    }
-    const konditionenFalsch = konditionenFehler(entwurf);
-    if (konditionenFalsch) {
-      setSpeicherFehler(konditionenFalsch);
-      return;
-    }
-    // PLZ und E-Mail mit Rückfrage (Runde 6, M6) — nur, was sich geändert hat.
-    if (!angabenBestaetigt) {
-      const funde = angabenZuPruefen(entwurf, kundeDaten ?? undefined);
-      if (funde.length > 0) {
-        setAngabenFrage(funde);
-        return;
-      }
-    }
-    setSpeichert(true);
-    setSpeicherFehler(null);
-    try {
-      const { ergebnis: nachgezogen = 0, ueberholt } = await abgeglichenSpeichern({
-        daten: kundeDaten,
-        entwurf,
-        alsEntwurf: kundeAlsEntwurf,
-        gruppen: KUNDE_GRUPPEN,
-        laden: async () => (await listCustomersByIds(companyId, [id]))[0],
-        schreiben: (eingabe, grundlage) =>
-          updateCustomer(companyId, id, kundeAenderung(eingabe, kundeAlsEntwurf(grundlage)), grundlage.updatedAt),
-      });
-      if (ueberholt) {
-        aufNeuemStand.current = ueberholt.entwurf;
-        setKunde({ zustand: 'bereit', daten: ueberholt.daten });
-        setStandFrage(ueberholt.frage);
-        return;
-      }
-      /*
-        WIE VIELE BAUSTELLEN MITGEWANDERT SIND, WIRD GESAGT. Der Kundenname
-        steht als Kopie auf jeder Baustelle; ein Umbenennen zieht sie nach.
-        Das lautlos zu tun hiesse, eine Änderung an fremden Datensätzen zu
-        verschweigen — dieselbe Meldung gab schon die Kundenliste.
-      */
-      setBearbeitet(false);
-      toast.success(
-        nachgezogen > 0
-          ? `Gespeichert, ${nachgezogen} ${nachgezogen === 1 ? 'Baustelle' : 'Baustellen'} nachgezogen`
-          : 'Gespeichert',
-      );
-      // Neu laden: der Name ist der Schlüssel, unter dem Angebote und
-      // namensgleiche Baustellen gesucht werden.
-      setVersuch((v) => v + 1);
-    } catch (err) {
-      setSpeicherFehler(grundAus(err, 'Der Kunde konnte nicht gespeichert werden.'));
-    } finally {
-      setSpeichert(false);
-    }
-  }
 
   useEffect(() => {
     if (!companyId || !id || !kundeName) return;
@@ -428,12 +326,6 @@ export default function KundenakteView() {
 
   if (!user) return null;
 
-  const verwerfen = () => {
-    if (kundeDaten) setEntwurf(kundeAlsEntwurf(kundeDaten));
-    setSpeicherFehler(null);
-    setStandFrage(null);
-  };
-
   if (kunde.zustand === 'laedt') {
     return (
       <div className="space-y-6">
@@ -476,7 +368,7 @@ export default function KundenakteView() {
     );
   }
 
-  const vies = <UidVies stand={uidPruefungStand} kunde={k} uidGeaendert={!!entwurf && uidNormalisieren(entwurf.vatId) !== uidNormalisieren(k.vatId)} darfPruefen={!einblick} />;
+  const vies = (uidGeaendert: boolean) => <UidVies stand={uidPruefungStand} kunde={k} uidGeaendert={uidGeaendert} darfPruefen={!einblick} />;
   const stammdaten = <Card title="Kundendaten" id="k-daten">
     <StammdatenLesen k={k} />
     {/* Wer was wann an den Kundendaten geändert hat (M01b) — auf Klick. */}
@@ -523,7 +415,7 @@ export default function KundenakteView() {
               {namensgleich.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                   <span className="truncate text-fliess text-ink">
-                    {p.projectNumber} · {p.address ?? 'ohne Adresse'}
+                    <Angaben teile={[<Nummer>{p.projectNumber}</Nummer>, p.address ?? 'ohne Adresse']} />
                   </span>
                   {darfBaustellenZuordnen && (
                     <Button
@@ -580,7 +472,7 @@ export default function KundenakteView() {
                 <span className="min-w-0 text-fliess text-ink">
                   {w.anlage}
                   <span className="block text-meta text-ink-muted">
-                    alle {w.intervallMonate} Monate · Termin {fmtDatum(w.faelligAm)}
+                    <Angaben teile={[<Nummer>{`alle ${w.intervallMonate} Monate`}</Nummer>, `Termin ${fmtDatum(w.faelligAm)}`]} />
                   </span>
                 </span>
                 <Zustand
@@ -596,7 +488,7 @@ export default function KundenakteView() {
                             : 'offen'
                   }
                 >
-                  {u.stand === 'ruht' ? 'ruht' : u.text}
+                  {u.stand === 'ruht' ? 'Ruht' : u.text}
                 </Zustand>
               </li>
             );
@@ -606,7 +498,7 @@ export default function KundenakteView() {
     </Card>
   ) : null;
   const rechnungKarte = rechnungenAn && darfRechnungen ? (
-    <Card title="Rechnungen" id="k-rechnungen" anzahl={zahlVon(rechnungen)}>
+    <Card title="Rechnungen" id="k-rechnungen" className="kunde-belege" anzahl={zahlVon(rechnungen, RECHNUNGEN_JE_KUNDE)}>
       {/* Seit A10 hängen die Rechnungen nicht mehr an den geladenen Baustellen. */}
       {rechnungen.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
@@ -616,37 +508,25 @@ export default function KundenakteView() {
         <EmptyState>Noch keine Rechnung.</EmptyState>
       ) : (
         <>
-        <ul className="divide-y divide-line">
+        {/* Dieselbe Belegzeile wie in Übersicht und Baustellenakte (E99, D2-A7) — die Art steht schon im Kartentitel. */}
+        <ul className="akten-belege">
           {(alleRechnungen ? rechnungen.daten : rechnungen.daten.slice(0, RECHNUNGEN_KURZ)).map((r) => (
-            <li key={r.id}>
-              {/* Die ganze Zeile öffnet die Rechnung im Fenster der Akte (Auftrag 03.11.2026). */}
-              <button
-                type="button"
-                className="flex min-h-touch w-full flex-wrap items-center justify-between gap-2 py-2 text-left"
-                onClick={() => setOffeneRechnung(r.id)}
-              >
-              <span className="min-w-0 text-fliess">
-                <span className="link">{r.invoiceNumber}</span>
-                {/* Leerzeichen im Text (Runde 3, G4): sonst las sich
-                    „RE-2026-150706.10.2026“ beim Kopieren und Vorlesen. */}
-                {' '}
-                <span className="ml-1 whitespace-nowrap text-meta text-ink-muted">
-                  {fmtDatum(r.invoiceDate)} · <span className="nr">{r.projectNumber}</span>
-                  {/* Angezahlt: wie viel noch fehlt — „Überfällig“ sagt es nicht. */}
-                  {zahlstand(r).bezahlt > 0 && zahlstand(r).rest > 0 && <span className="ml-3">{euro(zahlstand(r).rest)} offen</span>}
-                </span>
-              </span>
-              <span className="kunde-beleg-stand">
-                <StatusBadge status={zahlstandWort(r, todayStr())} /> <span className="kunde-beleg-betrag">{euro(r.totalBrutto)} brutto</span>
-              </span>
-              </button>
-            </li>
+            <AktenBelegZeile key={r.id} datum={r.invoiceDate} nummer={r.invoiceNumber} zusatz={<Nummer>{r.projectNumber}</Nummer>}
+              betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => setOffeneRechnung(r.id)} offen={offeneRechnung === r.id}
+              stand={<>
+                <StatusBadge status={zahlstandWort(r, todayStr())} />
+                {/* Angezahlt: wie viel noch fehlt — „Überfällig“ sagt es nicht. */}
+                {zahlstand(r).bezahlt > 0 && zahlstand(r).rest > 0 && <span className="block">{euro(zahlstand(r).rest)} offen</span>}
+              </>} />
           ))}
         </ul>
         {rechnungen.daten.length > RECHNUNGEN_KURZ && (
           <Button variant="ghost" className="mt-2" onClick={() => setAlleRechnungen((a) => !a)}>
-            {alleRechnungen ? 'Nur die jüngsten zeigen' : `Alle ${rechnungen.daten.length} zeigen`}
+            {alleRechnungen ? 'Nur die jüngsten zeigen' : rechnungen.daten.length < RECHNUNGEN_JE_KUNDE ? `Alle ${rechnungen.daten.length} zeigen` : 'Mehr zeigen'}
           </Button>
+        )}
+        {alleRechnungen && rechnungen.daten.length >= RECHNUNGEN_JE_KUNDE && (
+          <p className="mt-2 text-meta text-ink-muted">Die jüngsten {RECHNUNGEN_JE_KUNDE} und alle offenen — ältere findet die Suche in den Rechnungen.</p>
         )}
         </>
       )}
@@ -668,17 +548,20 @@ export default function KundenakteView() {
         <EmptyState>Noch kein Eingang.</EmptyState>
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="akten-belege">
             {eingaenge.daten.map((e) => {
               const z = zustandVon(e);
               return (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
-                  <Link to={`/eingaenge/${e.id}`} className="link inline-flex min-h-touch min-w-0 items-center text-fliess">
-                    <span className="truncate">{e.nummer} · {e.anliegen.trim().split('\n')[0] || kundeText(e)}</span>
+                <li key={e.id}>
+                  <Link to={`/eingaenge/${e.id}`} className="akten-belegzeile">
+                    <span className="akten-zeile-inhalt">
+                      <strong className="truncate">{e.anliegen.trim().split('\n')[0] || kundeText(e)}</strong>{' '}
+                      <span><Stempel>{e.nummer}</Stempel><span className="angaben-abstand"> </span>{wannText(e.eingegangenAm)}</span>
+                    </span>
+                    <span className="akten-belegstand"><Zustand stand={z.stand}>{z.text}</Zustand></span>
+                    <span className="akten-belegbetrag" />
+                    <Icon name="weiter" size={16} className="zeile-pfeil akten-belegpfeil" />
                   </Link>
-                  <span className="flex items-center gap-2 text-meta text-ink-muted">
-                    {wannText(e.eingegangenAm)} <Zustand stand={z.stand}>{z.text}</Zustand>
-                  </span>
                 </li>
               );
             })}
@@ -695,7 +578,7 @@ export default function KundenakteView() {
     ? <KundenLiegenschaften companyId={companyId} customerId={k.id} />
     : null;
   const angebotKarte = angeboteAn && darfAngebote ? (
-    <Card title="Angebote" id="k-angebote" anzahl={zahlVon(angebote, ANGEBOTE_HOECHSTENS)}>
+    <Card title="Angebote" id="k-angebote" className="kunde-belege" anzahl={zahlVon(angebote, ANGEBOTE_HOECHSTENS)}>
       {angebote.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : angebote.zustand === 'fehler' ? (
@@ -704,19 +587,10 @@ export default function KundenakteView() {
         <EmptyState>Noch kein Angebot.</EmptyState>
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="akten-belege">
             {angebote.daten.map((q) => (
-              <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
-                <Link
-                  to={`/quotes/${q.id}`}
-                  className="link inline-flex min-h-touch min-w-0 items-center text-fliess"
-                >
-                  <span className="truncate">{q.quoteNumber}</span>
-                </Link>
-                <span className="kunde-beleg-stand">
-                  <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand> <span className="kunde-beleg-betrag">{nochLeer(q) ? 'noch ohne Positionen' : `${euro(q.totalNetto)} netto`}</span>
-                </span>
-              </li>
+              <AktenBelegZeile key={q.id} datum={q.quoteDate} nummer={q.quoteNumber} to={`/quotes/${q.id}`}
+                betrag={nochLeer(q) ? null : q.totalNetto} einheit="netto" stand={<Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>} />
             ))}
           </ul>
           {/* Die Grenze sagen, statt still bei hundert aufzuhören — wie bei den Eingängen. */}
@@ -746,7 +620,7 @@ export default function KundenakteView() {
           baustellen: (baustellen.zustand === 'bereit' ? baustellen.daten : []).map((b) => ({
             projectNumber: b.projectNumber,
             // Mit der Kurzbezeichnung (C3, E91): zwei Baustellen an derselben Adresse unterschied sonst nur die Nummer.
-            label: [b.projectNumber, b.bezeichnung?.trim(), b.address].filter(Boolean).join(' · '),
+            label: baustelleInAuswahl({ ...b, customerName: null, bezeichnung: [b.bezeichnung?.trim(), b.address].filter(Boolean).join(', ') }, true),
           })),
         }}
       />
@@ -771,12 +645,11 @@ export default function KundenakteView() {
 
   return (
     <div className="akten-seite akte-kunde">
-      {warnung}
       <AktenKopf title={k.name} zurueck="/customers" zurueckText="Zur Kundenliste"
         /* Die Kundennummer als Stempel neben dem Namen (Planlinie B10); der Zustand bleibt in der Zeile darunter. */
         stempel={k.kundennummer ? `Nr. ${k.kundennummer}` : undefined}
         meta={<span className="akten-identitaet">
-          <Zustand stand={k.active === false ? 'storniert' : 'gut'}>{k.active === false ? 'inaktiv' : 'aktiv'}</Zustand></span>}
+          <Zustand stand={k.active === false ? 'storniert' : 'gut'}>{k.active === false ? 'Inaktiv' : 'Aktiv'}</Zustand></span>}
         kontakt={<AktenHandgriffe telefon={k.contactPhone} name={k.contactName} email={k.email} adresse={k.address} />}
         // Ohne nächsten Schritt (nur pflegen, nichts anlegen) bleibt „Bearbeiten“ die Hauptaktion — wie an der Baustellenakte.
         action={!anrufZuerst && (haupt ? <Button onClick={haupt.onSelect}>{haupt.label}</Button>
@@ -833,15 +706,16 @@ export default function KundenakteView() {
         <Card title="Rechnungsanschrift">{k.address?.trim() ? <p><AdresseLink adresse={k.address} /></p>
           : <p className="text-meta text-ink-muted">nicht hinterlegt</p>}</Card>
         {k.notes?.trim() && <Card title="Notiz"><p className="akten-notiz whitespace-pre-line">{k.notes}</p></Card>}
-        {wartungAn && <Card title="Wartungen" action={<AktenVerweis bereich="wartung">Wartungen öffnen</AktenVerweis>}>
-          {wartungen.zustand === 'laedt' ? <SkeletonList rows={1} /> : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={() => setVersuch((v) => v + 1)} />
-            : <p className="text-meta text-ink-muted">{wartungen.daten.length} {wartungen.daten.length === 1 ? 'Wartungsvereinbarung' : 'Wartungsvereinbarungen'}</p>}
+        {/* Zahl und Weg in einer Zeile (D2-T9): Titel, Satz und Verweis sagten dreimal „Wartungen“. */}
+        {wartungAn && <Card title="Wartungen" className="akten-kontext-zeile" anzahl={wartungen.zustand === 'bereit' ? wartungen.daten.length : null}
+          action={<AktenVerweis bereich="wartung">Öffnen<span className="sr-only">: Wartungen</span></AktenVerweis>}>
+          {wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={() => setVersuch((v) => v + 1)} /> : null}
         </Card>}
       </>} bereiche={[
         { id: 'uebersicht', titel: 'Übersicht', inhalt: <div className="akten-spalte">
           <KundeOffen rechnungen={rechnungKarte && rechnungen} angebote={angebotKarte && angebote} wartungen={wartungAn ? wartungen : null}
             eingaenge={eingangKarte && eingaenge} eingaengeWeg={`/eingaenge?suche=${encodeURIComponent(k.name)}`}
-            onRechnung={setOffeneRechnung} onErneut={() => setVersuch((v) => v + 1)} />
+            onRechnung={setOffeneRechnung} offen={offeneRechnung} onErneut={() => setVersuch((v) => v + 1)} />
           <Card title="Aktive Baustellen" action={<AktenVerweis bereich="baustellen">Alle Baustellen</AktenVerweis>}>
             {baustellen.zustand === 'laedt' ? <SkeletonList rows={2} /> : baustellen.zustand === 'fehler'
               ? <TeilFehler was="die Baustellen" onRetry={() => setVersuch((v) => v + 1)} />
@@ -850,7 +724,7 @@ export default function KundenakteView() {
           </Card>
           {terminKarte && <AktenTerminVorschau stand={terminStand} bereich="wartung" />}
           {(rechnungKarte || angebotKarte) && <Card title="Jüngste Belege" className="kunde-belege" action={<AktenVerweis bereich="belege">Alle Belege</AktenVerweis>}>
-            <BelegeVorschau rechnungen={rechnungenAn && darfRechnungen ? rechnungen : null} angebote={angeboteAn && darfAngebote ? angebote : null} onRechnung={setOffeneRechnung} />
+            <BelegeVorschau rechnungen={rechnungenAn && darfRechnungen ? rechnungen : null} angebote={angeboteAn && darfAngebote ? angebote : null} onRechnung={setOffeneRechnung} offen={offeneRechnung} />
           </Card>}
         </div> },
         { id: 'baustellen', titel: 'Baustellen', sprungziele: ['k-baustellen', ...(eingangKarte ? ['k-eingaenge'] : []), ...(liegenschaftKarte ? ['k-liegenschaften'] : [])],
@@ -860,33 +734,14 @@ export default function KundenakteView() {
         ...((wartungKarte || termineSichtbar) ? [{ id: 'wartung', titel: wartungKarte && termineSichtbar ? 'Termine und Wartungen' : wartungKarte ? 'Wartungen' : 'Termine', sprungziele: ['k-wartungen', 'k-termine'], inhalt:
           <div className="akten-spalte">{terminKarte || (termineSichtbar && <Card title="Termine"><SkeletonList rows={2} /></Card>)}{wartungKarte}</div> }] : []),
         { id: 'daten', titel: 'Stammdaten', sprungziele: ['k-daten', 'k-auskunft'], inhalt: <div className="akten-spalte">{stammdaten}
-          {!bearbeitet && (k.vatId?.trim() || k.kundenart === 'unternehmen') && <Card>{vies}</Card>}{auskunft}</div> },
+          {!bearbeitet && (k.vatId?.trim() || k.kundenart === 'unternehmen') && <Card>{vies(false)}</Card>}{auskunft}</div> },
       ]} />
-      {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Kunde bearbeiten" geaendert={geaendert} speichert={speichert}
-        onSchliessen={() => setBearbeitet(false)} onVerwerfen={verwerfen}>
-        <StammdatenFormular entwurf={entwurf} setEntwurf={setEntwurf} geaendert={geaendert} speichert={speichert} fehler={speicherFehler}
-          onSpeichern={() => void stammdatenSpeichern()} onVerwerfen={verwerfen} uidPruefung={bearbeitet ? vies : null}
-          rueckfrage={<StandRueckfrage frage={standFrage} namen={KUNDE_NAMEN} onEntscheiden={(ja) => {
-            if (ja && standFrage) setEntwurf(uebernommen(entwurf, standFrage));
-            setStandFrage(null);
-          }} />} gesperrt={!!standFrage} />
-      </AktenBearbeiten>}
-      <ConfirmDialog
-        open={angabenFrage !== null}
-        title="Angaben prüfen — trotzdem speichern?"
-        message="Die Prüfung ist grob — wer es besser weiß, speichert trotzdem. Bis die Angaben berichtigt sind, steht der Kunde unter „Anschrift prüfen“."
-        confirmLabel="Trotzdem speichern"
-        confirmTone="primary"
-        onCancel={() => setAngabenFrage(null)}
-        onConfirm={async () => {
-          setAngabenFrage(null);
-          await stammdatenSpeichern(true);
-        }}
-      >
-        <ul className="space-y-1 text-fliess text-ink">
-          {(angabenFrage ?? []).map((f) => <li key={f}>{f}</li>)}
-        </ul>
-      </ConfirmDialog>
+      {darfAendern && companyId && <KundeBearbeiten companyId={companyId} kunde={k} offen={bearbeitet}
+        onSchliessen={() => setBearbeitet(false)}
+        onStand={(neu) => setKunde({ zustand: 'bereit', daten: neu })}
+        // Neu laden: der Name ist der Schlüssel, unter dem Angebote und namensgleiche Baustellen gesucht werden.
+        onGespeichert={() => setVersuch((v) => v + 1)}
+        uidPruefung={(geaendert) => (bearbeitet ? vies(geaendert) : null)} />}
       {companyId && (
         <AkteRechnungFenster
           inv={offeneRechnung && rechnungen.zustand === 'bereit' ? rechnungen.daten.find((r) => r.id === offeneRechnung) ?? null : null}
@@ -911,11 +766,13 @@ function BaustellenZeilen({ daten, sichtbar }: { daten: WithId<Project>[]; sicht
 }
 
 /** Beide Vorschauen lesen die bereits geladenen Bestände; Netto und Brutto bleiben ausdrücklich getrennt. */
-function BelegeVorschau({ rechnungen, angebote, onRechnung }: {
+function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: {
   rechnungen: Teil<WithId<Invoice>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   /** Eine Rechnung öffnet sich im Fenster der Akte, ein Angebot in seiner eigenen Akte. */
   onRechnung: (id: string) => void;
+  /** Die Rechnung, deren Fenster offen ist. */
+  offen: string | null;
 }) {
   // Was noch offen ist, steht schon oben (`KundeOffen`) — zweimal dieselbe Zeile auf einer Seite sagt nichts dazu.
   const { rechnungen: re, angebote: an } = offeneBelege(rechnungen, angebote);
@@ -934,24 +791,7 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung }: {
     {!laedt && !fehler && zeilen.length === 0 && <EmptyState>{offen.size > 0 ? 'Keine erledigten Belege.' : 'Noch keine Belege.'}</EmptyState>}
     {/* Dieselbe Zeile wie in der Baustellenakte (E99), mit dem Pfeil am Ende. */}
     <ul className="akten-belege">{zeilen.map((z) => <AktenBelegZeile key={z.key} art={z.art} datum={z.datum} nummer={z.nummer}
-      stand={z.stand} betrag={z.betrag} einheit={z.einheit} to={z.to} onOeffnen={z.oeffnen} />)}</ul></>;
-}
-
-/**
- * Hat sich wirklich etwas geändert?
- *
- * Feldweise und nicht über `JSON.stringify`: die Reihenfolge der Schlüssel
- * wäre dort Teil des Vergleichs, und ein Entwurf aus einer anderen Quelle
- * gälte als geändert, obwohl er dasselbe sagt. Der Speichern-Balken erschiene
- * dann, ohne dass jemand etwas getan hat.
- */
-function gleich(a: NewCustomer, b: NewCustomer): boolean {
-  return (Object.keys(a) as (keyof NewCustomer)[]).every((f) => a[f] === b[f]);
-}
-
-/** Im Bearbeitungsfenster sind die Gruppen ohne weiteren Klick offen. */
-function Gruppe({ name, children }: { name: string; children: React.ReactNode }) {
-  return <section className="akten-editor-gruppe"><h3>{name}</h3>{children}</section>;
+      stand={z.stand} betrag={z.betrag} einheit={z.einheit} to={z.to} onOeffnen={z.oeffnen} offen={z.key === `r-${imFenster}`} />)}</ul></>;
 }
 
 /** Die Stammdaten für alle, die sie nicht ändern dürfen. */
@@ -962,138 +802,4 @@ function StammdatenLesen({ k }: { k: Customer }) {
     {k.lieferantennummer && <AktenAngabe wort="Unsere Lieferantennummer">{k.lieferantennummer}</AktenAngabe>}
     {konditionenTexte(k).length > 0 && <AktenAngabe wort="Konditionen">{konditionenTexte(k).join(', ')}</AktenAngabe>}
   </AktenAngaben></>;
-}
-
-interface FormularProps {
-  entwurf: NewCustomer;
-  setEntwurf: (e: NewCustomer) => void;
-  geaendert: boolean;
-  speichert: boolean;
-  fehler: string | null;
-  onSpeichern: () => void;
-  onVerwerfen: () => void;
-  /** „Inzwischen geändert — übernehmen?“; bis zur Entscheidung ist das Speichern gesperrt (E-F14). */
-  rueckfrage: React.ReactNode;
-  gesperrt: boolean;
-  uidPruefung?: React.ReactNode;
-}
-
-/**
- * Dieselben Stammdaten, bearbeitbar.
- *
- * DIE ANRUF- UND KARTENVERWEISE BLEIBEN — und stehen jetzt oben. Ein
- * Eingabefeld allein nähme der Akte genau das, wofür das Büro sie aufmacht:
- * die Nummer antippen und anrufen. Sie folgen dem, was gerade im Feld steht —
- * wer eine Nummer korrigiert, kann sie sofort wählen, ohne vorher zu
- * speichern.
- */
-function StammdatenFormular({
-  entwurf, setEntwurf, geaendert, speichert, fehler, onSpeichern, onVerwerfen, rueckfrage, gesperrt, uidPruefung,
-}: FormularProps) {
-  const setze = (feld: keyof NewCustomer, wert: string | boolean) =>
-    setEntwurf({ ...entwurf, [feld]: wert });
-
-  return (
-    <>
-      <div className="min-w-0">
-        <div className="akte-griffe">
-          <AdresseLink adresse={entwurf.address} variante="knopf" />
-          <TelefonLink nummer={entwurf.contactPhone} name={entwurf.contactName} variante="knopf" />
-          <MailLink adresse={entwurf.email} variante="knopf" />
-        </div>
-        <Gruppe name="Name und Anschrift">
-          <InputField
-            id="k-name" label="Name" pflicht value={entwurf.name}
-            onChange={(e) => setze('name', e.target.value)}
-          />
-          <AdressteileFelder
-            idPrefix="k-adresse"
-            titel="Rechnungsanschrift"
-            wert={entwurf}
-            onChange={(teile) =>
-              setEntwurf({ ...entwurf, ...teile, land: teile.land ?? 'AT', address: adresseZeile({ ...entwurf, ...teile }) })
-            }
-          />
-          <InputField
-            id="k-nummer" label="Kundennummer (freiwillig)" value={entwurf.kundennummer ?? ''}
-            onChange={(e) => setze('kundennummer', e.target.value)}
-          />
-          <InputField
-            id="k-lieferant" label="Unsere Lieferantennummer bei diesem Kunden (freiwillig)"
-            placeholder="für die E-Rechnung, z. B. 50012345"
-            value={entwurf.lieferantennummer ?? ''}
-            onChange={(e) => setze('lieferantennummer', e.target.value)}
-          />
-        </Gruppe>
-        <Gruppe name="Kontakt">
-          <InputField
-            id="k-ansprech" label="Ansprechpartner" value={entwurf.contactName ?? ''}
-            onChange={(e) => setze('contactName', e.target.value)}
-          />
-          <FormGrid>
-            <InputField
-              id="k-telefon" label="Telefon" type="tel" value={entwurf.contactPhone ?? ''}
-              onChange={(e) => setze('contactPhone', e.target.value)}
-            />
-            <InputField
-              id="k-mail" label="E-Mail" type="email" value={entwurf.email ?? ''}
-              aria-invalid={mailFehler(entwurf.email) ? true : undefined}
-              onChange={(e) => setze('email', e.target.value)}
-            />
-          </FormGrid>
-          {/* Die Warnung am Feld als Hinweislinie (Planlinie B8). */}
-          {mailFehler(entwurf.email) && <Hinweislinie stufe="fehl">{mailFehler(entwurf.email)}</Hinweislinie>}
-        </Gruppe>
-        <Gruppe name="Kundenart und UID">
-          <KundenartUidFelder
-            idPrefix="k"
-            kundenart={entwurf.kundenart}
-            vatId={entwurf.vatId}
-            onChange={({ kundenart, vatId }) => setEntwurf({ ...entwurf, kundenart: kundenart || null, vatId })}
-          />
-        </Gruppe>
-        <Gruppe name="Zahlungsziel, Skonto, Nachlass">
-          <KonditionenFelder idPrefix="k-kond" wert={entwurf} onChange={(neu) => setEntwurf({ ...entwurf, ...neu })} />
-        </Gruppe>
-      </div>
-
-      {/* Notiz und Zustand stehen offen: sie sind kurz, und die Notiz ist das,
-          was man vor dem Anruf wissen muss. */}
-      <div className="flex flex-col gap-4 border-t border-line pt-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="k-notiz" className="text-meta font-normal text-ink">Notiz</label>
-          <textarea
-            id="k-notiz"
-            rows={3}
-            className="min-h-touch rounded border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-placeholder focus:border-brand-fixed"
-            value={entwurf.notes ?? ''}
-            onChange={(e) => setze('notes', e.target.value)}
-          />
-        </div>
-
-        {/*
-          DER ZUSTAND IST EIN KÄSTCHEN UND KEIN LÖSCHEN. Ein Kunde mit
-          Baustellen und Rechnungen verschwindet nicht; er wird stillgelegt.
-        */}
-        <Schalter
-          id="k-aktiv"
-          label="Aktiv — erscheint in den Auswahlfeldern"
-          an={entwurf.active !== false}
-          onChange={(wert) => setze('active', wert)}
-        />
-
-      </div>
-      {uidPruefung}
-      {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
-
-        {/*
-          DER BALKEN ERSCHEINT ERST BEI EINER ÄNDERUNG — als Aktionsleiste, wie
-          am Buchungsformular: am Telefon klebt sie ÜBER der Reiterleiste, am
-          Schreibtisch steht sie rechtsbündig unter dem Formular. So ist
-          „Speichern" nach einer Änderung zu erreichen, ohne ans Ende zu rollen.
-        */}
-        {rueckfrage}
-        <Speicherleiste geaendert={geaendert} speichert={speichert} speichernGesperrt={gesperrt} onVerwerfen={onVerwerfen} onSpeichern={onSpeichern} />
-    </>
-  );
 }

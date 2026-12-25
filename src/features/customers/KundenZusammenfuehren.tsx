@@ -197,8 +197,8 @@ export default function KundenZusammenfuehren({
                 {felder.map((feld) => {
                   const f = STAMMFELDER.find((s) => s.feld === feld)!;
                   const optionen: { wert: StammfeldHerkunft; text: string; zusatz: string }[] = [
-                    { wert: 'bleibt', text: f.wert(v.bleibt) || 'nichts eingetragen', zusatz: `von „${v.bleibt.name}“` },
-                    { wert: 'geht', text: f.wert(v.geht) || 'nichts eingetragen', zusatz: `von „${v.geht.name}“` },
+                    { wert: 'bleibt', text: f.wert(v.bleibt) || 'Nichts eingetragen', zusatz: `von „${v.bleibt.name}“` },
+                    { wert: 'geht', text: f.wert(v.geht) || 'Nichts eingetragen', zusatz: `von „${v.geht.name}“` },
                     ...(feld === 'notes' && f.wert(v.bleibt).trim() && f.wert(v.geht).trim()
                       ? [{ wert: 'beide' as const, text: 'Beide behalten', zusatz: 'untereinander, die bleibende zuerst' }]
                       : []),

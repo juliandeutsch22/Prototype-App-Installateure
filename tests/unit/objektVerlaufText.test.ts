@@ -86,7 +86,7 @@ describe('verlaufEintrag — Änderungen', () => {
       'Lehrzeit — → 36 Monate',
       'Wochenstunden 38,5 → 40',
       'Arbeitstage Mo, Di, Mi, Do, Fr → Mo, Di, Mi, Do',
-      'Tagessoll je Wochentag — → Mo 8,5 Std. · Fr 6 Std.',
+      'Tagessoll je Wochentag — → Mo 8,5 Std., Fr 6 Std.',
     ]);
   });
 

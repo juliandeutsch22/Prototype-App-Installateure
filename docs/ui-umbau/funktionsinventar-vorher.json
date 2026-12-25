@@ -2680,7 +2680,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Ansprechpartner",
   "ziel": "InputField"
@@ -2692,19 +2692,19 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "E-Mail",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Kundennummer (freiwillig)",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Name oder Firma",
   "ziel": "InputField"
@@ -2716,13 +2716,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Telefon",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Unsere Lieferantennummer bei diesem Kunden (freiwillig)",
   "ziel": "InputField"
@@ -2759,7 +2759,7 @@
   "text": "Vorlage für den Import herunterladen"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "hinweis",
   "text": "Angaben prüfen — trotzdem speichern?",
   "ziel": "ConfirmDialog"

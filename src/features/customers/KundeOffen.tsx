@@ -51,7 +51,7 @@ export function offeneBelege(rechnungen: Teil<WithId<Invoice>[]> | null, angebot
   };
 }
 
-export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge, eingaengeWeg, onRechnung, onErneut }: {
+export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge, eingaengeWeg, onRechnung, offen, onErneut }: {
   rechnungen: Teil<WithId<Invoice>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   wartungen: Teil<WithId<Wartung>[]> | null;
@@ -60,6 +60,8 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
   eingaengeWeg: string;
   /** Eine Rechnung öffnet sich im Fenster der Akte, ein Angebot in seiner eigenen Akte. */
   onRechnung: (id: string) => void;
+  /** Die Rechnung, deren Fenster offen ist — ihre Zeile bleibt markiert. */
+  offen: string | null;
   onErneut: () => void;
 }) {
   const teile = [rechnungen, angebote, wartungen, eingaenge];
@@ -77,7 +79,7 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
       const stand = zahlstand(r);
       const guthaben = stand.guthaben > 0;
       return <AktenBelegZeile key={`r-${r.id}`} art={guthaben ? 'Rechnung' : 'Rechnung, fällig'} datum={guthaben ? r.invoiceDate : r.dueDate}
-        nummer={r.invoiceNumber} betrag={guthaben ? stand.guthaben : stand.rest} einheit="brutto" onOeffnen={() => onRechnung(r.id)}
+        nummer={r.invoiceNumber} betrag={guthaben ? stand.guthaben : stand.rest} einheit="brutto" onOeffnen={() => onRechnung(r.id)} offen={offen === r.id}
         stand={guthaben ? <Warnung>Guthaben zurückzahlen</Warnung> : <>
           <StatusBadge status={zahlstandWort(r, heute)} />
           {/* Rechts steht der Rest: wovon, sagt die Zeile dazu. */}

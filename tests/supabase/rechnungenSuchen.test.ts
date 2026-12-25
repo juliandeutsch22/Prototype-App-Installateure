@@ -6,9 +6,11 @@
  * eine Rechnung trägt den Namen als Text, nicht die Kundenkennung.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+import { createClient } from '@supabase/supabase-js';
+import { admin, ANON, API, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { listInvoicesForCustomer, sucheRechnungen } from '@/lib/db/pg/invoices';
+import { imArbeitsstand, offeneSumme } from '@/features/invoices/zahlstand';
 
 const BETRIEB = 'rechnungen-suche';
 const FREMD = 'rechnungen-suche-fremd';
@@ -119,5 +121,51 @@ describe('Die Rechnungen eines Kunden', () => {
     // Die Baustelle der Huber-Rechnungen gehört nicht dazu.
     expect(r.every((x) => x.projectNumber !== '2025-007')).toBe(true);
     expect(baustelleHuber).toBeTruthy();
+  });
+
+  /*
+    D2-C4: über 500 Rechnungen fehlte eine alte unbezahlte still in „Offen“.
+    GEGENPROBE: ohne `rechnungen_des_kunden_offen` (20270101010000) weist die
+    Datenbank den Aufruf ab; ohne den zweiten Aufruf fehlen `RE-2019-…`.
+  */
+  it('bei mehr als 500 Rechnungen kommen alle offenen dazu — mit derselben Regel wie `imArbeitsstand`', async () => {
+    const { data: k } = await admin.from('customers').insert({ company_id: BETRIEB, name: 'Hausverwaltung Groß' }).select('id').single();
+    const gross = (k as { id: string }).id;
+    const basis = {
+      company_id: BETRIEB, customer_id: gross, customer_name: 'Hausverwaltung Groß', project_number: '',
+      total_netto: 100, total_vat: 20, total_brutto: 120,
+    };
+    const { error } = await admin.from('invoices').insert(Array.from({ length: 505 }, (_, i) => ({
+      ...basis, invoice_number: `RG-2025-${String(i).padStart(4, '0')}`, invoice_date: '2025-05-02', due_date: '2025-05-16',
+      payment_status: 'Bezahlt', bezahlt_betrag: 120,
+    })));
+    expect(error).toBeNull();
+    const alt = (nr: string, x: Record<string, unknown>) => rechnung(BETRIEB, nr, {
+      ...basis, invoice_date: '2019-02-01', due_date: '2019-02-15', ...x,
+    });
+    await alt('RE-2019-1', { payment_status: 'Offen' });
+    await alt('RE-2019-2', { payment_status: 'Teilbezahlt', bezahlt_betrag: 20 });
+    await alt('RE-2019-3', { payment_status: 'Überzahlt', bezahlt_betrag: 130 });
+    await alt('RE-2019-4', { payment_status: 'Bezahlt', bezahlt_betrag: 120 });
+    await alt('RE-2019-5', { payment_status: 'Storniert' });
+
+    const r = await listInvoicesForCustomer(BETRIEB, gross);
+    const alte = r.filter((x) => x.invoiceDate.startsWith('2019'));
+    expect(alte.map((x) => x.invoiceNumber).sort()).toEqual(['RE-2019-1', 'RE-2019-2', 'RE-2019-3']);
+    expect(alte.every(imArbeitsstand)).toBe(true);
+    // 120 + 100; die Überzahlung ist keine Forderung.
+    expect(offeneSumme(alte)).toBe(220);
+    // Nichts doppelt.
+    expect(new Set(r.map((x) => x.id)).size).toBe(r.length);
+  });
+
+  it('wer keine Rechnungen lesen darf, bekommt auch über die neue Funktion keine; ohne Anmeldung geht sie nicht', async () => {
+    const monteur = await konto(BETRIEB, 'Mitarbeiter', 'rsmont');
+    const m = await monteur.client.rpc('rechnungen_des_kunden_offen', { p_kunde: huber });
+    expect(m.error).toBeNull();
+    expect(m.data).toEqual([]);
+    const fremd = await konto(FREMD, 'Buchhaltung', 'rsfremd');
+    expect((await fremd.client.rpc('rechnungen_des_kunden_offen', { p_kunde: huber })).data).toEqual([]);
+    expect((await createClient(API, ANON, { auth: { persistSession: false } }).rpc('rechnungen_des_kunden_offen', { p_kunde: huber })).error).not.toBeNull();
   });
 });

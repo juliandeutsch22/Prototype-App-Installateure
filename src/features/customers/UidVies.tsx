@@ -1,6 +1,7 @@
 import type { Customer, UidPruefung } from '@/types';
 import { beiViesPruefbar } from '@shared/vies';
 import { uidFehler, uidNormalisieren } from '@/lib/uid';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import { Zustand } from '@/components/Badge';
 import useUidVies, { type UidViesStand } from './useUidVies';
@@ -92,21 +93,27 @@ export default function UidVies({
       {liste === null ? (
         <p className="text-fliess text-ink-muted">Lädt …</p>
       ) : letzte ? (
+        /*
+          EINE ZEILE FÜR DEN ALLTAG, DER NACHWEIS EINEN TIPP DARUNTER (D2-T8,
+          Durchsicht 23.11.2026). Abfrage-ID, Name und Anschrift laut VIES
+          braucht die Betriebsprüfung, nicht der Anruf. FEHLT die ID, bleibt
+          das offen: dann ist der Nachweis unvollständig.
+        */
         <div className="space-y-0.5 text-fliess">
           <p className="flex flex-wrap items-center gap-x-2">
-            <Zustand stand={letzte.gueltig ? 'erledigt' : 'schlecht'}>{letzte.gueltig ? 'gültig' : 'nicht gültig'}</Zustand>
+            <Zustand stand={letzte.gueltig ? 'erledigt' : 'schlecht'}>{letzte.gueltig ? 'Gültig' : 'Nicht gültig'}</Zustand>
             <span className="text-ink">laut VIES am {zeitpunkt(letzte.abgefragtAm)}</span>
           </p>
-          <p className="text-ink-muted">
-            {letzte.abfrageId
-              ? <>Abfrage-ID <span className="nr">{letzte.abfrageId}</span></>
-              : `ohne Abfrage-ID: ${ohneIdGrund(letzte)}`}
-            {letzte.durchName ? ` · gefragt von ${letzte.durchName}` : ''}
-          </p>
-          {(letzte.name || letzte.adresse) && (
-            <p className="whitespace-pre-line text-ink-muted">
-              {[letzte.name, letzte.adresse].filter(Boolean).join('\n')}
-            </p>
+          {!letzte.abfrageId && <p className="text-ink-muted">{`ohne Abfrage-ID: ${ohneIdGrund(letzte)}`}</p>}
+          {(letzte.abfrageId || letzte.durchName || letzte.name || letzte.adresse) && (
+            <details>
+              <summary className="weiteres-kopf">Nachweis anzeigen</summary>
+              <div className="mt-1 space-y-0.5 text-ink-muted">
+                {letzte.abfrageId && <p>Abfrage-ID <span className="nr">{letzte.abfrageId}</span></p>}
+                {letzte.durchName && <p>gefragt von {letzte.durchName}</p>}
+                {(letzte.name || letzte.adresse) && <p className="whitespace-pre-line">{[letzte.name, letzte.adresse].filter(Boolean).join('\n')}</p>}
+              </div>
+            </details>
           )}
         </div>
       ) : (
@@ -132,8 +139,7 @@ export default function UidVies({
           <ul className="mt-1 space-y-0.5 text-ink-muted">
             {fruehere.map((p) => (
               <li key={p.id}>
-                {zeitpunkt(p.abgefragtAm)} · {p.gueltig ? 'gültig' : 'nicht gültig'}
-                {p.abfrageId ? <> · <span className="nr">{p.abfrageId}</span></> : ''}
+                <Angaben teile={[zeitpunkt(p.abgefragtAm), p.gueltig ? 'gültig' : 'nicht gültig', p.abfrageId && <Nummer>{p.abfrageId}</Nummer>]} />
               </li>
             ))}
           </ul>

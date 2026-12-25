@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { kundenEinspielen, kundenVorhanden } from '@/lib/db/customers';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import InfoHint from '@/components/InfoHint';
@@ -8,6 +9,7 @@ import { ErrorState, LoadingState } from '@/components/States';
 import { SelectField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
 import { konditionenTexte } from '@/lib/kundenKonditionen';
+import { grundAus } from '@/lib/fehlerGrund';
 import { dekodiere } from '@/features/materials/datanorm';
 import { liesCsv, pruefeKunden, VORLAGE, type KundenProbelauf } from './kundenCsv';
 
@@ -108,7 +110,7 @@ const KundenImport = forwardRef<KundenImportGriff, { onUebernommen: () => void }
       setProbe(p);
       setDatei(f.name);
     } catch (e) {
-      setFehler((e as Error).message);
+      setFehler(grundAus(e, 'Die Datei konnte nicht gelesen werden.'));
     } finally {
       setBusy(false);
       if (feld.current) feld.current.value = '';
@@ -126,7 +128,7 @@ const KundenImport = forwardRef<KundenImportGriff, { onUebernommen: () => void }
       toast.success(`${r.angelegt} ${r.angelegt === 1 ? 'Kunde' : 'Kunden'} angelegt`);
       onUebernommen();
     } catch (e) {
-      setFehler((e as Error).message);
+      setFehler(grundAus(e, 'Die Kunden konnten nicht angelegt werden.'));
     } finally {
       setBusy(false);
     }
@@ -265,15 +267,12 @@ const KundenImport = forwardRef<KundenImportGriff, { onUebernommen: () => void }
                   <ul className="space-y-2 text-fliess">
                     {neu.slice(0, 5).map(({ zeile, kunde }) => (
                       <li key={zeile}>
-                        <span className="font-normal">{kunde.name}</span>
-                        <span className="text-ink-muted">
-                          {[kunde.address, kunde.contactName, kunde.contactPhone, kunde.email,
-                            kunde.kundennummer ? `Nr. ${kunde.kundennummer}` : undefined,
-                            (kunde.kundenart || ohneArt) === 'privat' ? 'privat' : (kunde.kundenart || ohneArt) === 'unternehmen' ? 'Unternehmen' : undefined,
-                            ...konditionenTexte(kunde)]
-                            .filter(Boolean)
-                            .map((x) => ` · ${x}`)
-                            .join('')}
+                        <span className="block text-ink">{kunde.name}</span>
+                        <span className="block text-ink-muted">
+                          <Angaben teile={[kunde.address, kunde.contactName, kunde.contactPhone, kunde.email,
+                            kunde.kundennummer && `Nr. ${kunde.kundennummer}`,
+                            (kunde.kundenart || ohneArt) === 'privat' ? 'privat' : (kunde.kundenart || ohneArt) === 'unternehmen' ? 'Unternehmen' : null,
+                            ...konditionenTexte(kunde)]} />
                         </span>
                       </li>
                     ))}

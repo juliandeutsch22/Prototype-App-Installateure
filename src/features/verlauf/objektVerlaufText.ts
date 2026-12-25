@@ -61,7 +61,7 @@ const tagessoll: Format = (w) => {
   if (leer(w) || typeof w !== 'object') return '—';
   const soll = w as Record<string, unknown>;
   return WOCHENTAGE.filter(([n]) => soll[String(n)] != null)
-    .map(([n, t]) => `${t} ${ZAHL.format(Number(soll[String(n)]))} Std.`).join(' · ') || '—';
+    .map(([n, t]) => `${t} ${ZAHL.format(Number(soll[String(n)]))} Std.`).join(', ') || '—';
 };
 const einstufung = auswahl(Object.fromEntries(EINSTUFUNGEN.map((e) => [e.wert, e.name])));
 const kundenart = auswahl({ privat: 'Privatperson', unternehmen: 'Unternehmen' });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import StatusBadge from '@/components/StatusBadge';
 import Icon from '@/components/Icon';
@@ -134,26 +135,31 @@ export function MaterialVorschau({ stand, projectNumber }: { stand: Laden<Materi
  * Zeichen wie in jeder Liste (`ListRow pfeil`): diese Zeile öffnet etwas.
  * Mit `onOeffnen` ein Fenster in der Akte, mit `to` eine andere Akte.
  */
-export function AktenBelegZeile({ art, datum, nummer, stand, betrag, einheit, to, onOeffnen }: {
-  art: string;
+export function AktenBelegZeile({ art, datum, nummer, zusatz, stand, betrag, einheit, to, onOeffnen, offen = false }: {
+  /** Fehlt, wo der Kartentitel sie schon sagt („Rechnungen“). */
+  art?: string;
   datum?: string | null;
   nummer: string;
+  /** Neben der Nummer, etwa die Baustelle in der Kundenakte. */
+  zusatz?: ReactNode;
   stand: ReactNode;
   /** `null`: noch ohne Positionen — „€ 0,00“ läse sich wie ein Preis. */
   betrag: number | null;
   einheit: 'brutto' | 'netto';
   to?: string;
   onOeffnen?: () => void;
+  /** Ihr Fenster steht gerade offen: die Zeile bleibt markiert (D2-I7). */
+  offen?: boolean;
 }) {
   const inhalt = <>
     {/* Nummer als Stempel, Stand mit Statuszeichen (Planlinie B10, B3) — wie in den Listen der Belege. */}
-    <span className="akten-zeile-inhalt"><span>{art}{datum ? ` · ${datumAT(datum)}` : ''}</span><span><Stempel>{nummer}</Stempel></span></span>
+    <span className="akten-zeile-inhalt"><span><Angaben teile={[art, datum && datumAT(datum)]} /></span>{' '}<span><Stempel>{nummer}</Stempel>{zusatz && <><span className="angaben-abstand"> </span>{zusatz}</>}</span></span>
     <span className="akten-belegstand">{stand}</span>
     <span className="akten-belegbetrag">{betrag === null ? <small>noch ohne Positionen</small> : <>{euro(betrag)} <small>{einheit}</small></>}</span>
     <Icon name="weiter" size={16} className="zeile-pfeil akten-belegpfeil" />
   </>;
   return <li>{onOeffnen
-    ? <button type="button" className="akten-belegzeile" onClick={onOeffnen}>{inhalt}</button>
+    ? <button type="button" className="akten-belegzeile" aria-current={offen || undefined} onClick={onOeffnen}>{inhalt}</button>
     : <Link className="akten-belegzeile" to={to!}>{inhalt}</Link>}</li>;
 }
 

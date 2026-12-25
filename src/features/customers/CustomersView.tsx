@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useNeuAusAdresse } from '@/lib/useNeuAusAdresse';
 import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import BottomSheet from '@/components/BottomSheet';
 import Fensteraktionen from '@/components/Fensteraktionen';
+import FormularFenster from '@/components/FormularFenster';
 import InfoHint from '@/components/InfoHint';
-import { Listenleiste, MehrAnzeigen, Segmente, WeitereAngaben } from '@/components/LotBausteine';
+import { useFormularEntwurf } from '@/lib/formularEntwurf';
+import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useAuth } from '@/app/AuthContext';
 import {
   searchCustomers,
@@ -15,8 +17,6 @@ import {
   kundenZuPruefenAnzahl,
   naechsteKundennummer,
   createCustomer,
-  listCustomersByIds,
-  updateCustomer,
   deleteCustomer,
   assignProjectToCustomer,
   type NewCustomer,
@@ -30,23 +30,16 @@ import Button from '@/components/Button';
 import RowMenu from '@/components/RowMenu';
 import { Marke, Warnung } from '@/components/Badge';
 import PageHeader from '@/components/PageHeader';
-import { Hinweislinie } from '@/components/Planlinie';
 import Nachladen from '@/components/Nachladen';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import { InputField, FormGrid, Pflichthinweis } from '@/components/Field';
-import AdressteileFelder from '@/components/AdressteileFelder';
+import { Pflichthinweis } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
 import { AdresseLink, TelefonLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
-import { ErrorState, EmptyState, LoadingState, SkeletonList } from '@/components/States';
+import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import KundenImport, { type KundenImportGriff } from './KundenImport';
-import KundenartUidFelder from '@/components/KundenartUidFelder';
-import { uidSperrt } from '@/lib/uid';
-import { konditionenEntwurf, konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
-import KonditionenFelder from './KonditionenFelder';
-import { KUNDE_GRUPPEN, KUNDE_NAMEN, kundeAenderung, kundeAlsEntwurf } from './kundenEntwurf';
-import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
-import StandRueckfrage from '@/components/StandRueckfrage';
+import { konditionenEntwurf } from '@/lib/kundenKonditionen';
+import KundeBearbeiten, { AngabenRueckfrage, KundeFelder, kundeFalsch } from './KundeFormular';
 import { grundAus } from '@/lib/fehlerGrund';
 import { angabenZuPruefen, mailFehler, plzFehler } from '@/lib/adresse';
 import { gleichnamigeKunden, rueckfrageText, schluessel } from './gleichnamig';
@@ -121,6 +114,7 @@ export default function CustomersView() {
     frisch geholt wird im Hintergrund.
   */
   const [suchparameter, setSuchparameter] = useSearchParams();
+  const navigate = useNavigate();
   const sucheInAdresse = suchparameter.get('suche') ?? '';
   const auswahlInAdresse = suchparameter.get('auswahl');
   const auswahl: Auswahl = (AUSWAHL as readonly string[]).includes(auswahlInAdresse ?? '')
@@ -151,8 +145,24 @@ export default function CustomersView() {
       return neu;
     }, { replace: true });
   };
-  const [form, setForm] = useState<NewCustomer>(LEER);
+  /*
+    DIE NÄCHSTE FREIE KUNDENNUMMER GEHÖRT ZUM FRISCHEN FENSTER (M12): sie ist
+    ein Vorschlag, keine Eingabe — sonst hieße schon ein leeres Fenster
+    „Entwurf von vorhin“. Kommt sie erst, während jemand tippt, füllt sie das
+    noch leere Feld.
+  */
+  const [nummer, setNummer] = useState('');
+  const { wert: form, setzen: setForm, geaendert, verwerfen } = useFormularEntwurf<NewCustomer & { kennung?: string }>(
+    'neuer-kunde', useMemo(() => ({ ...LEER, kundennummer: nummer }), [nummer]),
+  );
+  useEffect(() => {
+    if (nummer && geaendert && !form.kundennummer) setForm((alt) => ({ ...alt, kundennummer: nummer }));
+    // Nur, wenn der Vorschlag kommt — ein bewusst geleertes Feld bleibt leer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nummer]);
+  /** Der Kunde im Fenster „Kunde bearbeiten“; `offen` getrennt, damit er beim Hinausfahren stehen bleibt. */
   const [bearbeitet, setBearbeitet] = useState<WithId<Customer> | null>(null);
+  const [bearbeitenOffen, setBearbeitenOffen] = useState(false);
   /*
     DAS FORMULAR STEHT NICHT MEHR OFFEN, SONDERN KLAPPT AUF.
 
@@ -167,7 +177,8 @@ export default function CustomersView() {
 
     Seit der Linie „Lot“ steht das Formular im Seitenfenster (Regel 8): die
     Liste bleibt daneben stehen, und wer das Fenster nur wegklickt, findet
-    einen begonnenen neuen Kunden beim nächsten „Neuer Kunde“ wieder.
+    einen begonnenen neuen Kunden beim nächsten „Neuer Kunde“ wieder — das
+    Fenster sagt es (E-F11).
   */
   const [formOffen, setFormOffen] = useState(false);
   /** Das Seitenfenster „Bestehende Baustellen übernehmen“. */
@@ -175,21 +186,6 @@ export default function CustomersView() {
   /** Der Import wählt seine Datei aus dem ⋯ des Seitenkopfs heraus. */
   const kundenImport = useRef<KundenImportGriff>(null);
 
-  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (E-F14). */
-  const [standFrage, setStandFrage] = useState<StandFrage<NewCustomer> | null>(null);
-
-  const formSchliessen = () => {
-    setFormOffen(false);
-    setBearbeitet(null);
-    setForm(LEER);
-    setStandFrage(null);
-  };
-  /** Die Kennung des nächsten Eintrags: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
-  const kennung = useRef(crypto.randomUUID());
-  // Ein leeres Formular ist der nächste Kunde — angelegt, verworfen oder neu begonnen.
-  useEffect(() => {
-    if (form === LEER) kennung.current = crypto.randomUUID();
-  }, [form]);
   const [speichert, setSpeichert] = useState(false);
   const [toDelete, setToDelete] = useState<WithId<Customer> | null>(null);
   /**
@@ -353,26 +349,15 @@ export default function CustomersView() {
 
   async function speichernBestaetigt(bestaetigt: { gleichNamig?: boolean; angaben?: boolean }) {
     const trotzdem = !!bestaetigt.gleichNamig;
-    // Die Eingabetaste speichert auch — die Rückfrage geht vor.
-    if (!user || !form.name.trim() || standFrage) return;
-    // Eine falsch geschriebene UID hält auf — nur wenn sie geändert wurde (M10).
-    const uidFalsch = uidSperrt(form.vatId, bearbeitet?.vatId);
-    if (uidFalsch) {
-      setError(uidFalsch);
+    if (!user || !form.name.trim()) return;
+    const falsch = kundeFalsch(form);
+    if (falsch) {
+      setError(falsch);
       return;
     }
-    const konditionenFalsch = konditionenFehler(form);
-    if (konditionenFalsch) {
-      setError(konditionenFalsch);
-      return;
-    }
-    /*
-      PLZ UND E-MAIL MIT RÜCKFRAGE (Runde 6, M6): „82“ in Österreich und
-      „…@gmail“ gingen ohne Wort durch, bis die E-Rechnung daran scheiterte.
-      Beim Bearbeiten nur, was sich geändert hat.
-    */
+    // PLZ UND E-MAIL MIT RÜCKFRAGE (Runde 6, M6).
     if (!bestaetigt.angaben) {
-      const funde = angabenZuPruefen(form, bearbeitet ?? undefined);
+      const funde = angabenZuPruefen(form);
       if (funde.length > 0) {
         setAngabenFrage(funde);
         return;
@@ -381,50 +366,34 @@ export default function CustomersView() {
     setSpeichert(true);
     setError(null);
     try {
-      if (bearbeitet) {
-        const { ergebnis: nachgezogen = 0, ueberholt } = await abgeglichenSpeichern({
-          daten: bearbeitet,
-          entwurf: form,
-          alsEntwurf: kundeAlsEntwurf,
-          gruppen: KUNDE_GRUPPEN,
-          laden: async () => (await listCustomersByIds(user.companyId, [bearbeitet.id]))[0],
-          schreiben: (eingabe, grundlage) =>
-            updateCustomer(user.companyId, bearbeitet.id, kundeAenderung(eingabe, kundeAlsEntwurf(grundlage)), grundlage.updatedAt),
-        });
-        if (ueberholt) {
-          setBearbeitet(ueberholt.daten);
-          setForm(ueberholt.entwurf);
-          setStandFrage(ueberholt.frage);
+      /*
+        GLEICHER NAME IST ERLAUBT — MIT RÜCKFRAGE (Testbericht 30.09.2026,
+        M11). Huber und Gruber gibt es oft; vorher wies die Maske jeden
+        zweiten ab, auch mit anderer Adresse. Jetzt sagt sie, wen es schon
+        gibt und wo, und legt auf Bestätigung trotzdem an. Gefragt wird der
+        Server, nicht die geladene Liste: sie kennt den ganzen Bestand.
+      */
+      if (!trotzdem) {
+        // Der eigene erste Versuch ist kein zweiter Kunde.
+        const gleiche = (await gleichnamigeKunden(user.companyId, form.name)).filter((k) => k.id !== form.kennung);
+        if (gleiche.length > 0) {
+          setGleichNamig(gleiche);
           return;
         }
-        toast.success(
-          // Runde 3, G9: sagen, WAS nachgezogen wurde — und nur, wenn sich der Name dort geändert hat.
-          nachgezogen > 0
-            ? `Kunde gespeichert. Der neue Name steht jetzt auch auf ${nachgezogen === 1 ? 'einer Baustelle' : `${nachgezogen} Baustellen`}.`
-            : 'Kunde gespeichert',
-        );
-      } else {
-        /*
-          GLEICHER NAME IST ERLAUBT — MIT RÜCKFRAGE (Testbericht 30.09.2026,
-          M11). Huber und Gruber gibt es oft; vorher wies die Maske jeden
-          zweiten ab, auch mit anderer Adresse. Jetzt sagt sie, wen es schon
-          gibt und wo, und legt auf Bestätigung trotzdem an. Gefragt wird der
-          Server, nicht die geladene Liste: sie kennt den ganzen Bestand.
-        */
-        if (!trotzdem) {
-          // Der eigene erste Versuch ist kein zweiter Kunde.
-          const gleiche = (await gleichnamigeKunden(user.companyId, form.name)).filter((k) => k.id !== kennung.current);
-          if (gleiche.length > 0) {
-            setGleichNamig(gleiche);
-            return;
-          }
-        }
-        // Ohne Leerzeichen am Rand, wie beim Umbenennen — sonst findet ihn die Frage nach Gleichnamigen nicht (A-15).
-        await createCustomer(user.companyId, { ...form, name: form.name.trim() }, kennung.current);
-        toast.success('Kunde angelegt');
       }
-      setForm(LEER);
-      setBearbeitet(null);
+      // Ohne Leerzeichen am Rand, wie beim Umbenennen — sonst findet ihn die Frage nach Gleichnamigen nicht (A-15).
+      /*
+        DIE KENNUNG GEHÖRT ZUM ENTWURF: ein zweiter Versuch nach verlorener
+        Antwort legt nichts Zweites an, auch wenn die Seite dazwischen
+        verlassen wurde. Mit dem Entwurf ist sie wieder weg.
+      */
+      const { kennung = crypto.randomUUID(), ...kunde } = form;
+      setForm((alt) => ({ ...alt, kennung }));
+      await createCustomer(user.companyId, { ...kunde, name: form.name.trim() }, kennung);
+      // Angeboten, nicht hingeführt (6.5, E-F29): wer drei Kunden hintereinander anlegt, bleibt in der Liste.
+      toast.success('Kunde angelegt', { label: 'Akte öffnen', onClick: () => navigate(`/customers/${kennung}`) });
+      verwerfen();
+      setNummer('');
       setFormOffen(false);
       await nachAenderung();
     } catch (err) {
@@ -514,24 +483,18 @@ export default function CustomersView() {
 
   if (!user) return null;
 
+  function uebernahmeSchliessen() {
+    setUebernahme(null);
+    setUebernahmeOffen(false);
+  }
+
   function neuerKunde() {
-    /*
-      EIN BEGONNENER NEUER KUNDE BLEIBT. Das Seitenfenster schliesst auch ein
-      Tipp daneben; das soll nicht das Eingetippte kosten. Verworfen wird
-      erst mit „Abbrechen“ (oder durch „Bearbeiten“ eines anderen Kunden).
-    */
-    if (!bearbeitet && form !== LEER) {
-      setFormOffen(true);
-      return;
-    }
-    setBearbeitet(null);
-    setForm(LEER);
-    setStandFrage(null);
+    setError(null);
     setFormOffen(true);
-    // Die nächste freie Kundennummer als Vorschlag (M12) — scheitert es, bleibt das Feld leer.
+    // Der Vorschlag vom Server — scheitert es, bleibt das Feld leer.
     void Promise.resolve()
       .then(() => naechsteKundennummer())
-      .then((nr) => setForm((f) => (f.kundennummer ? f : { ...f, kundennummer: nr })))
+      .then((nr) => setNummer(nr))
       .catch(() => undefined);
   }
 
@@ -732,9 +695,7 @@ export default function CustomersView() {
                             label: 'Bearbeiten',
                             onSelect: () => {
                               setBearbeitet(k);
-                              setFormOffen(true);
-                              setForm(kundeAlsEntwurf(k));
-                              setStandFrage(null);
+                              setBearbeitenOffen(true);
                             },
                           },
                           { label: 'Löschen', onSelect: () => setToDelete(k), danger: true },
@@ -777,102 +738,41 @@ export default function CustomersView() {
         )}
       </Card>
 
-      {/* Anlegen und Bearbeiten im Seitenfenster (Linie „Lot“, Regel 8). */}
-      <BottomSheet
+      <FormularFenster
         open={darfAendern && formOffen}
-        onClose={() => setFormOffen(false)}
-        label={bearbeitet ? `„${bearbeitet.name}“ bearbeiten` : 'Neuen Kunden anlegen'}
-        auchBreit
-        titel={bearbeitet ? `„${bearbeitet.name}“ bearbeiten` : 'Neuen Kunden anlegen'}
+        titel="Neuen Kunden anlegen"
+        art="neu"
+        geaendert={geaendert}
+        speichert={speichert}
+        onSchliessen={() => setFormOffen(false)}
+        onVerwerfen={() => { verwerfen(); setError(null); }}
       >
-        <form onSubmit={speichern} className="flex flex-col gap-4">
-          <InputField
-            id="kname"
-            label="Name oder Firma"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-            pflicht
-          />
-          {/* Ausdrücklich die RECHNUNGSanschrift (wie in der Akte, Runde 7, R7-G4): die Baustelle hat ihre
-              eigene, und eine Hausverwaltung hat zwanzig davon. */}
-          <AdressteileFelder
-            idPrefix="kadr"
-            titel="Rechnungsanschrift"
-            wert={form}
-            onChange={(teile) => setForm({ ...form, ...teile, land: teile.land ?? 'AT' })}
-          />
-          <InputField
-            id="knr"
-            label="Kundennummer (freiwillig)"
-            placeholder="z. B. 10001"
-            value={form.kundennummer ?? ''}
-            onChange={(e) => setForm({ ...form, kundennummer: e.target.value })}
-          />
-          <InputField
-            id="klief"
-            label="Unsere Lieferantennummer bei diesem Kunden (freiwillig)"
-            placeholder="für die E-Rechnung, z. B. 50012345"
-            value={form.lieferantennummer ?? ''}
-            onChange={(e) => setForm({ ...form, lieferantennummer: e.target.value })}
-          />
-          {/* Einspaltig: das Seitenfenster ist am Tablet 440 px breit. */}
-          <FormGrid cols={1}>
-            <InputField
-              id="kcontact"
-              label="Ansprechpartner"
-              value={form.contactName ?? ''}
-              onChange={(e) => setForm({ ...form, contactName: e.target.value })}
+        {(abbrechen) => (
+          <form onSubmit={speichern} className="flex flex-col gap-4">
+            <div><KundeFelder idPrefix="kneu" wert={form} setzen={setForm} neu /></div>
+            <Pflichthinweis />
+            {error && <ErrorState message={error} />}
+            <Fensteraktionen
+              fest
+              about="Neuer Kunde"
+              zweit={<Button type="button" variant="ghost" onClick={abbrechen}>Abbrechen</Button>}
+              haupt={<Button type="submit" loading={speichert}>Kunde anlegen</Button>}
             />
-            <InputField
-              id="kphone"
-              label="Telefon"
-              value={form.contactPhone ?? ''}
-              onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
-            />
-            <InputField
-              id="kmail"
-              label="E-Mail"
-              type="email"
-              value={form.email ?? ''}
-              aria-invalid={mailFehler(form.email) ? true : undefined}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-            {/* Die Warnung am Feld als Hinweislinie (Planlinie B8). */}
-            {mailFehler(form.email) && <Hinweislinie stufe="fehl">{mailFehler(form.email)}</Hinweislinie>}
-          </FormGrid>
-          <KundenartUidFelder
-            idPrefix="k"
-            kundenart={form.kundenart}
-            vatId={form.vatId}
-            onChange={({ kundenart, vatId }) =>
-              setForm({ ...form, kundenart: kundenart || null, vatId })
-            }
-          />
-          <WeitereAngaben titel="Zahlungsziel, Skonto, Nachlass" zusatz={konditionenTexte(form).join(', ') || 'wie im Betrieb eingestellt'}>
-            <KonditionenFelder idPrefix="kkond" wert={form} onChange={(neu) => setForm({ ...form, ...neu })} />
-          </WeitereAngaben>
-          <InputField
-            id="knotes"
-            label="Notiz"
-            value={form.notes ?? ''}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-          />
-          <Pflichthinweis />
-          {error && <ErrorState message={error} />}
-          <StandRueckfrage frage={standFrage} namen={KUNDE_NAMEN} onEntscheiden={(ja) => {
-            if (ja && standFrage) setForm(uebernommen(form, standFrage));
-            setStandFrage(null);
-          }} />
-          <Fensteraktionen
-            fest
-            about={bearbeitet ? 'Kunde bearbeiten' : 'Neuer Kunde'}
-            // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
-            zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}
-            haupt={<Button type="submit" loading={speichert} disabled={!!standFrage}>{bearbeitet ? 'Änderungen speichern' : 'Kunde anlegen'}</Button>}
-          />
-        </form>
-      </BottomSheet>
+          </form>
+        )}
+      </FormularFenster>
+
+      {darfAendern && bearbeitet && (
+        <KundeBearbeiten
+          key={bearbeitet.id}
+          companyId={user.companyId}
+          kunde={bearbeitet}
+          offen={bearbeitenOffen}
+          onSchliessen={() => setBearbeitenOffen(false)}
+          onStand={setBearbeitet}
+          onGespeichert={() => void nachAenderung()}
+        />
+      )}
 
       {/*
         BESTEHENDE BAUSTELLEN ÜBERNEHMEN — erst die Vorschau, geschrieben wird
@@ -881,10 +781,7 @@ export default function CustomersView() {
       */}
       <BottomSheet
         open={darfBaustellenZuordnen && uebernahmeOffen}
-        onClose={() => {
-          setUebernahmeOffen(false);
-          setUebernahme(null);
-        }}
+        onClose={uebernahmeSchliessen}
         label="Bestehende Baustellen übernehmen"
         auchBreit
         titel="Bestehende Baustellen übernehmen"
@@ -897,7 +794,7 @@ export default function CustomersView() {
           {error && <ErrorState message={error} />}
           {uebernahme === null ? (
             uebernahmeLaeuft ? (
-              <LoadingState label="Vorschau wird erstellt …" />
+              <SkeletonList rows={3} />
             ) : (
               <div>
                 <Button variant="secondary" loading={uebernahmeLaeuft} onClick={uebernahmeVorbereiten}>
@@ -910,17 +807,8 @@ export default function CustomersView() {
               <EmptyState>
                 Alle Baustellen sind bereits einem Kunden zugeordnet. Nichts zu übernehmen.
               </EmptyState>
-              <div className="fuss-aktionen">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setUebernahme(null);
-                    setUebernahmeOffen(false);
-                  }}
-                >
-                  Schließen
-                </Button>
-              </div>
+              <Fensteraktionen fest about="Bestehende Baustellen übernehmen"
+                haupt={<Button variant="secondary" onClick={uebernahmeSchliessen}>Schließen</Button>} />
             </>
           ) : (
             <>
@@ -945,20 +833,12 @@ export default function CustomersView() {
                   </li>
                 ))}
               </ul>
-              <div className="fuss-aktionen">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setUebernahme(null);
-                    setUebernahmeOffen(false);
-                  }}
-                >
-                  Abbrechen
-                </Button>
-                <Button loading={uebernahmeLaeuft} onClick={uebernahmeAusfuehren}>
-                  Übernahme durchführen
-                </Button>
-              </div>
+              <Fensteraktionen
+                fest
+                about="Bestehende Baustellen übernehmen"
+                zweit={<Button variant="ghost" onClick={uebernahmeSchliessen}>Abbrechen</Button>}
+                haupt={<Button loading={uebernahmeLaeuft} onClick={uebernahmeAusfuehren}>Übernahme durchführen</Button>}
+              />
             </>
           )}
         </div>
@@ -977,22 +857,8 @@ export default function CustomersView() {
         }}
       />
 
-      <ConfirmDialog
-        open={angabenFrage !== null}
-        title="Angaben prüfen — trotzdem speichern?"
-        message="Die Prüfung ist grob — wer es besser weiß, speichert trotzdem. Bis die Angaben berichtigt sind, steht der Kunde unter „Anschrift prüfen“."
-        confirmLabel="Trotzdem speichern"
-        confirmTone="primary"
-        onCancel={() => setAngabenFrage(null)}
-        onConfirm={async () => {
-          setAngabenFrage(null);
-          await speichernBestaetigt({ angaben: true });
-        }}
-      >
-        <ul className="space-y-1 text-fliess text-ink">
-          {(angabenFrage ?? []).map((f) => <li key={f}>{f}</li>)}
-        </ul>
-      </ConfirmDialog>
+      <AngabenRueckfrage funde={angabenFrage} onAbbrechen={() => setAngabenFrage(null)}
+        onTrotzdem={async () => { setAngabenFrage(null); await speichernBestaetigt({ angaben: true }); }} />
 
       <ConfirmDialog
         open={!!toDelete}
