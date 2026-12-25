@@ -54,7 +54,7 @@ const wochensumme = (eintraege: TimeEntry[]) => summeDerTage(tagesauswertung({
 
 describe('Krank ab Mittag: gutgeschrieben wird der Rest des Tages', () => {
   it('Gesamtsaldo, Monat und Tagesansicht gehen bei 4 Std. Arbeit auf null auf', () => {
-    expect(calcOverallSaldo(MAX, woche(), true)).toMatchObject({ saldoH: 0, daysWithoutEntry: 0 });
+    expect(calcOverallSaldo(MAX, woche(), true, [])).toMatchObject({ saldoH: 0, daysWithoutEntry: 0 });
     const m = monat(woche());
     expect({ ist: m.istMin, soll: m.sollMin, saldo: m.saldoMin }).toEqual({ ist: 720, soll: 720, saldo: 0 });
     expect(wochensumme(woche())).toEqual({ istMin: 720, sollMin: 720, saldoMin: 0 });
@@ -62,7 +62,7 @@ describe('Krank ab Mittag: gutgeschrieben wird der Rest des Tages', () => {
 
   it('kein Plus durch „Krank“, wenn die Arbeit das Soll übersteigt', () => {
     // 9 Std. gearbeitet, dann krank gemeldet: die eine Stunde ist Arbeit, sonst nichts.
-    expect(calcOverallSaldo(MAX, woche('16:00'), true).saldoH).toBe(1);
+    expect(calcOverallSaldo(MAX, woche('16:00'), true, []).saldoH).toBe(1);
     expect(monat(woche('16:00')).saldoMin).toBe(60);
     expect(wochensumme(woche('16:00')).saldoMin).toBe(60);
     expect(tagesgutschriftMin(480, { status: 'Krank', krankmeldungId: 'k1' }, 540)).toBe(0);
@@ -143,7 +143,7 @@ describe('Bleibt gleich', () => {
       const alt = bestand.buchungen.filter((x) => x.userId === p.uid);
       const mit = alt.map((x) => (x.status === 'Krank' ? { ...x, krankmeldungId: 'k' } : x));
       krankTage += mit.filter((x) => x.krankmeldungId).length;
-      expect(calcOverallSaldo(p, mit, p.halbeTage)).toEqual(calcOverallSaldo(p, alt, p.halbeTage));
+      expect(calcOverallSaldo(p, mit, p.halbeTage, [])).toEqual(calcOverallSaldo(p, alt, p.halbeTage, []));
       for (const m of new Set(alt.map((x) => x.date.slice(0, 7)))) {
         const im = (liste: TimeEntry[]) => liste.filter((x) => x.date.startsWith(m));
         const rechne = (liste: TimeEntry[]) => calcMonthStats(p, im(liste), im(liste), +m.slice(0, 4), +m.slice(5) - 1, p.halbeTage);
@@ -155,7 +155,7 @@ describe('Bleibt gleich', () => {
 
   it('eine alte Zeile „Krank“ ohne Meldung neben Arbeit schreibt weiter das ganze Tagessoll gut', () => {
     const alt = woche().map((x) => ({ ...x, krankmeldungId: undefined }));
-    expect(calcOverallSaldo(MAX, alt, true).saldoH).toBe(4);
+    expect(calcOverallSaldo(MAX, alt, true, []).saldoH).toBe(4);
     expect(monat(alt).saldoMin).toBe(240);
   });
 });

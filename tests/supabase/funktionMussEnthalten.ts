@@ -76,6 +76,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'zeit_monatsabschluesse',   // 20261116022000 Monatsabschluss
       'passwort_anfragen',        // 20261116075000 Passworthilfe
       'nachweis_gespeichert',     // 20261224009000 Nachweis an offenen Anträgen
+      'zeitkonto_buchungen',      // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
     ],
     warum: 'Datenauskunft: die Tabellen der jüngsten Textersätze',
   },
@@ -93,6 +94,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'passwort_anfragen',             // 20261116075000 Passworthilfe
       'nachweis_pfad',                 // 20261224009000 offener Nachweis hält die Löschung auf
       'Vermerke als Bearbeiter an anderen Einträgen', // 20261225060000 vollständiger Bericht (S-12)
+      'Buchungen am Zeitkonto',        // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
     ],
     warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
   },
@@ -103,8 +105,8 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'public.zeitkonto_salden(uuid)',
-    merkmale: ['app.zeitkonto_monate_gemerkt(', 'u.role in (\'Geschäftsführung\', \'Administrator\') and u.fuehrt_zeitkonto'],
-    warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000); Zeitkonto für Administratoren (20261228032000)',
+    merkmale: ['app.zeitkonto_monate_gemerkt(', 'app.zeitkonto_gebucht(', 'u.role in (\'Geschäftsführung\', \'Administrator\') and u.fuehrt_zeitkonto'],
+    warum: 'Zwischenstände des Zeitkontos (Textersatz 20261117012000); Zeitkonto für Administratoren (20261228032000); Auszahlungen (Z-3, 20261228052000)',
   },
   {
     funktion: 'app.ganzer_tag_allein()',

@@ -186,6 +186,11 @@ export interface UserWithEntries {
    * sind Soll, Saldo und Resturlaub keine Aussage: die Felder bleiben leer.
    */
   deaktiviert?: boolean;
+  /**
+   * Das Zeitkonto am Monatsende und die Auszahlungen des Monats (Z-13 Teil 2,
+   * `zeitkontoMonatsende`). Fehlt es an allen Zeilen, fehlen die zwei Spalten.
+   */
+  zeitkonto?: { saldoH: number; ausbezahltMin: number };
 }
 
 /* ------------------------------------------------------------------ */
@@ -312,6 +317,7 @@ export function buildMonthCsv(
   };
   const mitDeaktivierten = rows.some((r) => kontoText(r.user, r.deaktiviert) !== '');
   const mitKrankNebenArbeit = rows.some((r) => r.stats.krankNebenArbeitDays > 0);
+  const mitZeitkonto = rows.some((r) => !!r.zeitkonto);
   lines.push('', 'Mitarbeiter-Zusammenfassung');
   lines.push(
     row([
@@ -355,12 +361,18 @@ export function buildMonthCsv(
       // solchen Tag gibt: er zählt als Krank-Tag, fortgezahlt wird aber nur
       // der Rest des Tages.
       ...(mitKrankNebenArbeit ? ['Krank neben Arbeit(Std)'] : []),
+      /*
+        Seit Paket 21 (Z-3, Z-13), hinten angehängt und immer da, auch mit
+        null: der Stand am Monatsletzten mit allem davor — „Saldo(Std)“ vorne
+        bleibt der des einen Monats.
+      */
+      ...(mitZeitkonto ? ['Ausbezahlt(Std)', 'Zeitkonto am Monatsende(Std)'] : []),
       ...(mitPersonalnummer ? ['Personalnummer'] : []),
     ]),
   );
   // Das Lehrjahr am letzten Tag des Monats: wechselt es mittendrin, gilt für die Abrechnung der neue Stand.
   const monatsletzter = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`;
-  for (const { user, monthEntries, stats, vorlauf, deaktiviert } of [...rows].sort((a, b) => a.user.name.localeCompare(b.user.name, 'de'))) {
+  for (const { user, monthEntries, stats, vorlauf, deaktiviert, zeitkonto } of [...rows].sort((a, b) => a.user.name.localeCompare(b.user.name, 'de'))) {
     // „davon beides" ist keine Zierde: der Rohrbruch um zwei Uhr früh trägt
     // beide Kennzeichen. Wer Nacht und Notdienst addiert, zählt diese
     // Stunden doppelt — und sähe es der Datei nicht an.
@@ -398,6 +410,11 @@ export function buildMonthCsv(
         deaktiviert ? '' : tage(stats.urlaubVerplant),
         ...(mitDeaktivierten ? [kontoText(user, deaktiviert)] : []),
         ...(mitKrankNebenArbeit ? [hours(stats.krankNebenArbeitMin)] : []),
+        ...(mitZeitkonto ? [
+          zeitkonto ? hours(zeitkonto.ausbezahltMin) : '',
+          // Wie Soll und Saldo: ohne Austrittstag ist der Stand eines deaktivierten Kontos keine Aussage.
+          !zeitkonto || (deaktiviert && !user.austritt) ? '' : hundertstelText(Math.round(zeitkonto.saldoH * 100)),
+        ] : []),
         ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
       ]),
     );

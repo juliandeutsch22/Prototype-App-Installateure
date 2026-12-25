@@ -52,6 +52,8 @@ import ArbeitszeitGrenzenKarte from './ArbeitszeitGrenzenKarte';
 import { useArbeitszeitGrenzen } from './useArbeitszeitGrenzen';
 import { montagVon, type Grenzfall } from './arbeitszeitGrenzen';
 import PersonFenster from './PersonFenster';
+import { tagDavor } from './kontoBuchungen';
+import { ueberstundenNachTagesgrenze } from './ueberstunden';
 import UebersichtListe, { type UebersichtZeile } from './UebersichtListe';
 import { TippBereich } from './Streifen';
 import { gesamtsaldenLaden } from '@/features/vacations/zeitguthaben';
@@ -70,7 +72,7 @@ import { KrankmeldungKarte } from '@/features/vacations/Krankmeldungen';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import MonatAbschliessen from './MonatAbschliessen';
 import { InputField, SelectField } from '@/components/Field';
-import { abgeschlosseneMonate, abschlussAenderungen, abschlussStand, listMonatsabschluesse, monatOeffnen, type AbschlussAenderung, type Monatsabschluss } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, abschlussAenderungen, abschlussStand, listMonatsabschluesse, monatOeffnen, zeitkontoMonatsende, type AbschlussAenderung, type Monatsabschluss } from '@/lib/db/zeitkonto';
 import { grundAus } from '@/lib/fehlerGrund';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
@@ -623,6 +625,8 @@ export default function AccountingView() {
   */
   const [gesamt, setGesamt] = useState<Map<string, number> | 'laedt' | 'fehler'>('laedt');
   const gesamtGeholt = useRef(false);
+  /** Zählt mit jeder Auszahlung oder Berichtigung (Z-3): sie ändert den Saldo, aber keine Buchung im Blick. */
+  const [saldoStand, setSaldoStand] = useState(0);
   const personenStand = mitSaldo
     .map((u) => [u.uid, u.appStartDate, u.austritt, u.weeklyTargetHours, u.initialOvertime, u.workDays?.join(','), JSON.stringify(u.tagessoll ?? null), JSON.stringify(u.arbeitszeitVerlauf ?? null)].join(':'))
     .join('|');
@@ -648,7 +652,7 @@ export default function AccountingView() {
     };
     // Am Inhalt, nicht an der Identität der Arrays (siehe `grenzStand`).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, imSupport, bereit, personenStand, halbeTage, grenzStand]);
+  }, [user, imSupport, bereit, personenStand, halbeTage, grenzStand, saldoStand]);
 
   /** Die eigenen Buchungen je Person — einmal geordnet, nicht je Zeile über alle gefiltert. */
   const eigene = useMemo(() => {
@@ -954,6 +958,13 @@ export default function AccountingView() {
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
   }, [fensterSchluessel]);
 
+  /** Überstunden und Mehrarbeit eines Monats im Modell „Tagesgrenze“ — dieselben Zahlen wie in der Monats-CSV. */
+  const mitTagesgrenze = lohn.ueberstunden.modell === 'tagesgrenze';
+  function ueberstundenDesMonats(r: (typeof alleRows)[number]): number {
+    const ue = ueberstundenNachTagesgrenze(r.user, r.monthEntries, lohn.ueberstunden, halbeTage, r.vorlauf, lohn.nacht);
+    return ue ? Math.round(ue.fuenfzigMin + ue.hundertMin + (ue.mehrarbeitTeilzeitMin ?? 0)) : 0;
+  }
+
   /** Ohne geladenen Urlaub geht keine CSV hinaus — sie trüge einen falschen Resturlaub (Z7). */
   function urlaubFehltFuerCsv(): boolean {
     if (urlaubBekannt) return false;
@@ -966,11 +977,20 @@ export default function AccountingView() {
   }
 
   /** `abschluss`: gleich nach dem Abschließen übergeben, denn der Verlauf lädt dann noch. */
-  function exportMonthCsv(abschluss = monatAbgeschlossen && abschlussDesMonats ? abschlussText(abschlussDesMonats) : undefined) {
+  async function exportMonthCsv(abschluss = monatAbgeschlossen && abschlussDesMonats ? abschlussText(abschlussDesMonats) : undefined) {
     if (urlaubFehltFuerCsv()) return;
     // Bewusst alleRows: der Monatsexport ist ein Abschluss und darf nicht
     // davon abhaengen, was gerade im Suchfeld steht.
-    downloadCsv(buildMonthCsv(alleRows, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport, abschluss), monthCsvFilename(year, month));
+    let zeitkonto: Awaited<ReturnType<typeof zeitkontoMonatsende>>;
+    try {
+      zeitkonto = await zeitkontoMonatsende(monthPrefix);
+    } catch {
+      // Ohne den Stand ginge die Datei mit zwei Spalten weniger hinaus — wie beim Urlaub wartet sie lieber.
+      toast.error('Das Zeitkonto am Monatsende konnte nicht geladen werden — bitte die CSV noch einmal herunterladen.');
+      return;
+    }
+    const zeilen = alleRows.map((r) => ({ ...r, zeitkonto: zeitkonto.get(r.user.uid) }));
+    downloadCsv(buildMonthCsv(zeilen, year, month, halbeTage, lohn, entries.filter((e) => e.date.startsWith(monthPrefix)), zfExport, abschluss), monthCsvFilename(year, month));
     toast.success('Monats-CSV heruntergeladen');
   }
 
@@ -1125,7 +1145,7 @@ export default function AccountingView() {
         mehr={
           (rows.length > 0 || (abschlussAn && monatVergangen)) && !imSupport ? (
             <RowMenu about="Mitarbeiterübersicht" items={[
-              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: () => exportMonthCsv() }] : []),
+              ...(rows.length > 0 ? [{ label: 'Monats-CSV', onSelect: () => void exportMonthCsv() }] : []),
               ...(abschlussAn && monatVergangen && darfAbschliessen
                 ? [monatAbgeschlossen
                   ? { label: 'Monat wieder öffnen', onSelect: () => { setOeffnenGrund(''); setAbschlussFrage('oeffnen'); } }
@@ -1486,6 +1506,12 @@ export default function AccountingView() {
               onCsv={() => exportUserCsv(personZeile.user)}
               onBericht={() => setExportFor(personZeile.user)}
               gesamtsaldoH={gesamt === 'laedt' ? null : gesamt instanceof Map ? gesamt.get(personZeile.user.uid) : undefined}
+              zeitkontoBuchen={imSupport || (user.role === 'Buchhaltung' && personZeile.user.uid === user.uid) ? undefined : {
+                // Der Monatsletzte, solange er vorbei und der Monat offen ist.
+                vorgabeTag: monatAbgeschlossen || monatsLetzter > todayStr() ? todayStr() : monatsLetzter,
+                ueberstundenMin: mitTagesgrenze ? ueberstundenDesMonats(personZeile) : undefined,
+                onGeaendert: () => setSaldoStand((n) => n + 1),
+              }}
               deaktiviert={personZeile.deaktiviert}
               urlaubUnbekannt={!urlaubBekannt}
               zeitfelder={feldsatz.an ? { definitionen: feldsatz.definitionen, werte: feldwerte.werte, offen: offenFuer } : undefined}
@@ -1549,6 +1575,16 @@ export default function AccountingView() {
         tageOhneBuchung={bereit && !error ? { tage: offeneTage, personen: luecken } : null}
         grenzenOhneGrund={grenzDaten.zaehlung.offen}
         urlaubAn={urlaubAn}
+        ueberstunden={abschlussFrage === 'abschliessen' && mitTagesgrenze
+          ? alleRows.filter((r) => !r.ohneSoll && r.user.appStartDate && !(user.role === 'Buchhaltung' && r.user.uid === user.uid))
+            .map((r) => ({
+              uid: r.user.uid, name: r.user.name, minuten: ueberstundenDesMonats(r),
+              // Wer im selben Monat aus- und wieder eintrat: das Konto, das abgerechnet wird, reicht bis vor den neuen Beginn (Z-5).
+              tag: r.user.wiedereintritt && r.user.wiedereintritt.ab <= monatsLetzter ? tagDavor(r.user.wiedereintritt.ab) : monatsLetzter,
+            })).filter((x) => x.minuten > 0)
+          : null}
+        companyId={user.companyId}
+        onGebucht={() => setSaldoStand((n) => n + 1)}
         onTage={() => { setAbschlussFrage(null); if (!nurLuecken) filterUmschalten(); }}
         onGrenzen={() => {
           setAbschlussFrage(null);
@@ -1561,7 +1597,7 @@ export default function AccountingView() {
           setAbschlussFrage(null);
           setAbschlussVersuch((v) => v + 1);
           const abschluss = abschlussText({ aktion: 'abgeschlossen', am: new Date().toISOString(), vonName: user.name });
-          toast.success(`${monatsName} abgeschlossen`, rows.length > 0 ? { label: 'Monats-CSV herunterladen', onClick: () => exportMonthCsv(abschluss) } : undefined);
+          toast.success(`${monatsName} abgeschlossen`, rows.length > 0 ? { label: 'Monats-CSV herunterladen', onClick: () => void exportMonthCsv(abschluss) } : undefined);
         }}
       />
 

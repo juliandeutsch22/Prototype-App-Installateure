@@ -77,13 +77,13 @@ describe('Der Wiedereintritt', () => {
       id: e.id, userId: monteur.uid, date: e.date, status: e.status,
       startTime: (e.start_time as string | null)?.slice(0, 5), endTime: (e.end_time as string | null)?.slice(0, 5), breakDuration: e.break_duration,
     }) as TimeEntry);
-    expect(calcOverallSaldo(dienstAm(person, '2026-03-31'), eintraege, true).saldoH).toBe(saldo);
+    expect(calcOverallSaldo(dienstAm(person, '2026-03-31'), eintraege, true, []).saldoH).toBe(saldo);
   });
 
   it('das neue Zeitkonto beginnt mit seinem Startwert und dem neuen Tag', async () => {
     clientEinreichen(buch.client);
     const person = (await getUserByUid(BETRIEB, monteur.uid))!;
-    expect((await zeitkontoSaldo(monteur.uid)).saldoH).toBe(calcOverallSaldo(person, [], true).saldoH);
+    expect((await zeitkontoSaldo(monteur.uid)).saldoH).toBe(calcOverallSaldo(person, [], true, []).saldoH);
   });
 
   it('mit anderer Arbeitszeit ab der Rückkehr bleiben die Monate davor bei der alten', async () => {

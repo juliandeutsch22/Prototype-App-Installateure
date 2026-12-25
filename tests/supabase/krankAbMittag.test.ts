@@ -64,7 +64,7 @@ async function saldo(k: Konto, ab: string): Promise<number> {
       startTime: (z.start_time as string | null)?.slice(0, 5), endTime: (z.end_time as string | null)?.slice(0, 5),
       breakDuration: z.break_duration, hours: z.hours ?? undefined, krankmeldungId: z.krankmeldung_id ?? undefined,
     } as TimeEntry)),
-    false,
+    false, []
   );
   expect({ saldo: Number(db.saldo_h), luecken: db.tage_ohne_buchung }).toEqual({ saldo: app.saldoH, luecken: app.daysWithoutEntry });
   return Number(db.saldo_h);

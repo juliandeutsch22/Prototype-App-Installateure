@@ -5,7 +5,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import userEvent from '@testing-library/user-event';
-import type { AppUser, Project, TimeEntry } from '@/types';
+import type { AppUser, Project, TimeEntry, ZeitkontoBuchung } from '@/types';
 import type { AbschlussAenderung, MonatOffen } from '@/lib/db/zeitkonto';
 import AccountingView from '@/features/accounting/AccountingView';
 import { saldoMassstab } from '@/features/accounting/saldoMassstab';
@@ -186,6 +186,11 @@ const oeffnen = vi.fn(async (monat: string, grund: string) => { void monat; void
 /** Was die Datenbank vor dem Abschluss als offen meldet (Z-7). */
 const standLaden = vi.fn(async (monat: string): Promise<MonatOffen[]> => { void monat; return []; });
 const danachLaden = vi.fn(async (monat: string): Promise<AbschlussAenderung[]> => { void monat; return []; });
+/* Auszahlungen und Berichtigungen am Zeitkonto (Z-3), der Stand am Monatsende (Z-13). */
+let kontoBuchungen: ZeitkontoBuchung[] = [];
+const buchenAmKonto = vi.fn(async (b: Omit<ZeitkontoBuchung, 'companyId'>) => { kontoBuchungen = [{ ...b, companyId: 'perl', vonName: 'Petra Perl' }, ...kontoBuchungen]; });
+const entfernenAmKonto = vi.fn(async (id: string, grund: string) => { void grund; kontoBuchungen = kontoBuchungen.filter((b) => b.id !== id); });
+const monatsendeLaden = vi.fn(async (monat: string) => { void monat; return new Map([['u1', { saldoH: 41.5, ausbezahltMin: 90 }]]); });
 let abschlussVerlauf: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
@@ -196,6 +201,11 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     abschlussAenderungen: (m: string) => danachLaden(m),
     monatAbschliessen: (m: string) => abschliessen(m),
     monatOeffnen: (m: string, g: string) => oeffnen(m, g),
+    listZeitkontoBuchungen: async (_c: string, nur: { uid?: string; von?: string; bis?: string } = {}) => kontoBuchungen
+      .filter((b) => (!nur.uid || b.userId === nur.uid) && (!nur.von || b.tag >= nur.von) && (!nur.bis || b.tag <= nur.bis)),
+    zeitkontoBuchungEintragen: (b: Omit<ZeitkontoBuchung, 'companyId'>) => buchenAmKonto(b),
+    zeitkontoBuchungEntfernen: (id: string, g: string) => entfernenAmKonto(id, g),
+    zeitkontoMonatsende: (m: string) => monatsendeLaden(m),
   };
 });
 
@@ -261,6 +271,9 @@ beforeEach(() => {
   zeitfelder.definitionen = [];
   zeitfelder.werte = [];
   anpassungen = [];
+  kontoBuchungen = [];
+  buchenAmKonto.mockClear();
+  entfernenAmKonto.mockClear();
   benutzer = [monteur];
   buchungen = eintraege;
   liveSenden = null;
@@ -704,6 +717,55 @@ describe('Gesamtsaldo neben dem Monatssaldo (Testbericht 30.09.2026, M8)', () =>
 
 
   const zeigeListe = () => render(<MemoryRouter><ToastProvider><AccountingView /></ToastProvider></MemoryRouter>);
+
+  /*
+    AUSZAHLUNG UND BERICHTIGUNG (Durchsicht 23.11.2026, Z-3).
+    GEGENPROBE: ohne den Zähler `saldoStand` holt die Liste ihre Salden nach
+    der Buchung nicht neu — der erste Fall ist rot.
+  */
+  it('eine Auszahlung geht vom Gesamtsaldo ab: eintragen, sehen, entfernen', async () => {
+    await oeffneMitarbeiter();
+    const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await waitFor(() => expect(screen.getByTestId('gesamtsaldo')).toHaveTextContent('-03:15'));
+    expect(within(fenster()).queryByText('Auszahlungen und Berichtigungen')).toBeNull();
+    await nutzer.click(within(fenster()).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Zeitkonto von Neu Eingestellt' });
+    expect(within(dialog).getByRole('button', { name: 'Eintragen' })).toBeDisabled();
+    await nutzer.type(within(dialog).getByLabelText(/Ausbezahlte Stunden/), '1,5');
+    expect(within(dialog).getByTestId('zkb-danach')).toHaveTextContent('Gesamtsaldo -03:15, danach -04:45');
+    const vorher = gesamtsaldenLaden.mock.calls.length;
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(buchenAmKonto).toHaveBeenCalledTimes(1));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ userId: 'u1', tag: '2026-08-31', minuten: -90, art: 'ausbezahlt' });
+    expect(await within(fenster()).findByText('Ausbezahlt am 31.08.2026')).toBeInTheDocument();
+    expect(screen.getByTestId('gesamtsaldo')).toHaveTextContent('darin ausbezahlt -01:30');
+    await act(async () => { vi.advanceTimersByTime(1600); });
+    await waitFor(() => expect(gesamtsaldenLaden.mock.calls.length).toBeGreaterThan(vorher));
+
+    await nutzer.click(within(fenster()).getByRole('button', { name: 'Buchung vom 31.08.2026 entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Buchung entfernen?' });
+    expect(within(frage).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    await nutzer.type(within(frage).getByLabelText(/Grund/), 'Doppelt eingetragen');
+    await nutzer.click(within(frage).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(entfernenAmKonto).toHaveBeenCalledWith(expect.any(String), 'Doppelt eingetragen'));
+    await waitFor(() => expect(within(fenster()).queryByText('Ausbezahlt am 31.08.2026')).toBeNull());
+  });
+
+  it('eine Berichtigung braucht einen Grund und darf ins Plus', async () => {
+    await oeffneMitarbeiter();
+    const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await nutzer.click(within(fenster()).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Zeitkonto von/ });
+    await nutzer.selectOptions(within(dialog).getByLabelText('Was'), 'berichtigt');
+    await nutzer.type(within(dialog).getByLabelText(/^Stunden/), '2');
+    expect(within(dialog).getByRole('button', { name: 'Eintragen' })).toBeDisabled();
+    await nutzer.type(within(dialog).getByLabelText(/Grund/), 'Mit der Kanzlei abgestimmt');
+    await nutzer.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(buchenAmKonto).toHaveBeenCalledTimes(1));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ minuten: 120, art: 'berichtigt', vermerk: 'Mit der Kanzlei abgestimmt' });
+  });
 
   it('steht im Personenvergleich als eigene Spalte — für alle Personen auf einmal geholt', async () => {
     benutzer = [monteur];
@@ -1872,10 +1934,10 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     csvGeladen.mockClear();
     await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
     const csv = csvGeladen.mock.calls[0][0] as string;
-    expect(csv).toMatch(/davon Arztbesuch\(Std\);davon verplant\(Tage\);Konto\n/);
-    // Ist 16 Stunden, Soll, Saldo und Resturlaub leer, hinten „deaktiviert“.
-    expect(csv).toMatch(/\nAusgeschieden Anton;16,00;;;0;0;;.*;deaktiviert(\n|$)/);
-    expect(csv).toMatch(/\nNeu Eingestellt;80,00;8[0-9],00;.*;(\n|$)/);
+    expect(csv).toMatch(/davon Arztbesuch\(Std\);davon verplant\(Tage\);Konto;Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)\n/);
+    // Ist 16 Stunden, Soll, Saldo und Resturlaub leer, „deaktiviert“; danach das Zeitkonto am Monatsende (Z-13), für dieses Konto leer.
+    expect(csv).toMatch(/\nAusgeschieden Anton;16,00;;;0;0;;.*;deaktiviert;;(\n|$)/);
+    expect(csv).toMatch(/\nNeu Eingestellt;80,00;8[0-9],00;.*;;1,50;41,50(\n|$)/);
   });
 
   /*
@@ -1915,7 +1977,7 @@ describe('Mitarbeiterübersicht — deaktivierte Konten mit Buchungen im Monat',
     await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
     const csv = csvGeladen.mock.calls[0][0] as string;
     expect(csv).not.toMatch(/Ausgeschieden Anton|;Konto|deaktiviert/);
-    expect(csv).toMatch(/davon verplant\(Tage\)\n/);
+    expect(csv).toMatch(/davon verplant\(Tage\);Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)\n/);
   });
 });
 
@@ -2100,6 +2162,7 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
     await nutzer.click(handlung({ name: 'Abschließen' }, await screen.findByRole('dialog', { name: /abschließen/ })));
     await nutzer.click(await screen.findByRole('button', { name: 'Monats-CSV herunterladen' }));
+    await waitFor(() => expect(csvGeladen).toHaveBeenCalled());
     const zeilen = String(csvGeladen.mock.calls[0][0]).split('\n');
     expect(zeilen[0]).toMatch(/^"?abgeschlossen am \d{2}\.\d{2}\.\d{4} von /);
     expect(zeilen[1]).toMatch(/Mitarbeiter/);
@@ -2127,6 +2190,91 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     expect(offen).not.toMatch(/abgeschlossen/);
     expect(zu.slice(zu.indexOf('\n') + 1)).toBe(offen);
     expect(zu.split('\n')[0]).toContain('abgeschlossen am 03.08.2026 von Petra Perl');
+  });
+
+  /*
+    Z-3 UND Z-13 TEIL 2. GEGENPROBE: ohne die Schleife über `zuBuchen` ist
+    „bucht erst …“ rot; ohne `catch` im CSV-Weg ginge die Datei ohne die
+    Spalten hinaus.
+  */
+  const mitTagesgrenze = () => { authWert.company = { id: 'perl', name: 'Perl Installationen GmbH', zeitMonatsabschluss: true, ueberstundenModell: 'tagesgrenze' } as never; };
+  const langerJuli = () => {
+    benutzer = [{ ...monteur, appStartDate: '2026-07-01' }];
+    buchungen = [{ ...eintraege[0], id: 'lang', date: '2026-07-06', status: 'Anwesend', startTime: '07:00', endTime: '18:00', breakDuration: 30 } as never];
+  };
+
+  it('Tagesgrenze: bucht erst die Überstunden je Person als ausbezahlt, dann schließt es ab', async () => {
+    mitTagesgrenze(); langerJuli();
+    const reihe: string[] = [];
+    abschliessen.mockImplementationOnce(async () => { reihe.push('zu'); });
+    buchenAmKonto.mockImplementationOnce(async () => { reihe.push('gebucht'); });
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    const schalter = within(dialog).getByRole('switch', { name: 'Überstunden des Monats als ausbezahlt buchen' });
+    expect(schalter).not.toBeChecked();
+    await nutzer.click(schalter);
+    const feld = await within(dialog).findByLabelText('Neu Eingestellt');
+    expect(Number((feld as HTMLInputElement).value.replace(',', '.'))).toBeGreaterThan(0);
+    await nutzer.clear(feld);
+    await nutzer.type(feld, '2,25');
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    await waitFor(() => expect(reihe).toEqual(['gebucht', 'zu']));
+    expect(buchenAmKonto.mock.calls[0][0]).toMatchObject({ userId: 'u1', tag: '2026-07-31', minuten: -135, art: 'ausbezahlt', vermerk: 'Überstunden Juli 2026' });
+  });
+
+  it('scheitert eine Buchung, bleibt der Monat offen, und der Dialog sagt es', async () => {
+    mitTagesgrenze(); langerJuli();
+    abschliessen.mockClear();
+    buchenAmKonto.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    await personKnopf('Neu Eingestellt');
+    await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+    const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+    await nutzer.click(within(dialog).getByRole('switch', { name: /als ausbezahlt buchen/ }));
+    await within(dialog).findByLabelText('Neu Eingestellt');
+    await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+    expect(await within(dialog).findByText(/Der Monat ist noch offen/)).toBeInTheDocument();
+    expect(abschliessen).not.toHaveBeenCalled();
+  });
+
+  it('bleibt gleich: ohne Tagesgrenze und mit ausgeschaltetem Schalter wird nichts gebucht', async () => {
+    langerJuli();
+    for (const mit of [mitAbschluss, mitTagesgrenze]) {
+      mit();
+      abschliessen.mockClear();
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await personKnopf('Neu Eingestellt');
+      await nutzer.click(await screen.findByRole('button', { name: 'Monat abschließen' }));
+      const dialog = await screen.findByRole('dialog', { name: /abschließen/ });
+      expect(!!within(dialog).queryByRole('switch', { name: /als ausbezahlt buchen/ })).toBe(mit === mitTagesgrenze);
+      await nutzer.click(handlung({ name: 'Abschließen' }, dialog));
+      await waitFor(() => expect(abschliessen).toHaveBeenCalledTimes(1));
+      expect(buchenAmKonto).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it('die Monats-CSV trägt das Zeitkonto am Monatsende — ohne ihn geht keine hinaus', async () => {
+    mitAbschluss();
+    csvGeladen.mockClear();
+    monatsendeLaden.mockRejectedValueOnce(new Error('weg'));
+    const nutzer = zeichneSeite('/accounting?monat=2026-07');
+    benutzer = [{ ...monteur, appStartDate: '2026-07-01' }];
+    await personKnopf('Neu Eingestellt');
+    await menue(nutzer);
+    await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+    expect(await screen.findByText(/Zeitkonto am Monatsende konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(csvGeladen).not.toHaveBeenCalled();
+    await menue(nutzer);
+    await nutzer.click(screen.getByRole('menuitem', { name: 'Monats-CSV' }));
+    await waitFor(() => expect(csvGeladen).toHaveBeenCalledTimes(1));
+    expect(monatsendeLaden).toHaveBeenLastCalledWith('2026-07');
+    const zeilen = String(csvGeladen.mock.calls[0][0]).split('\n');
+    const kopf = zeilen.find((z) => z.startsWith('Name;Ist(Std)'))!;
+    expect(kopf).toMatch(/;Ausbezahlt\(Std\);Zeitkonto am Monatsende\(Std\)$/);
+    expect(zeilen[zeilen.indexOf(kopf) + 1]).toMatch(/;1,50;41,50$/);
   });
 
   // N-Z-3. GEGENPROBE: ohne die Hinweiszeile rot.

@@ -71,7 +71,7 @@ async function gleichWieApp(): Promise<void> {
   for (const b of bestand.betriebe) {
     const db_ = await salden(b.id);
     for (const p of [...personen.values()].filter((x) => x.companyId === b.id)) {
-      const e = calcOverallSaldo(p, [...buchungen.values()].filter((x) => x.userId === p.uid), halbe.get(b.id)!);
+      const e = calcOverallSaldo(p, [...buchungen.values()].filter((x) => x.userId === p.uid), halbe.get(b.id)!, []);
       expect({ name: p.name, ...db_.get(p.uid) }).toEqual({ name: p.name, saldo: e.saldoH, luecken: e.daysWithoutEntry });
     }
   }

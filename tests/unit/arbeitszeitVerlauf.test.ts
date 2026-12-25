@@ -62,7 +62,7 @@ describe('Z3 nachgestellt: eine Änderung der Arbeitszeit rechnete rückwirkend'
     const nachher = calcMonthStats(vollzeit({ weeklyTargetHours: 30 }), eintraege.filter((e) => e.date.startsWith('2025-03')), [], 2025, 2, true);
     expect(nachher.sollMin).not.toBe(vorher.sollMin);
     // Der Gesamtsaldo springt um Hunderte Stunden.
-    expect(calcOverallSaldo(vollzeit({ weeklyTargetHours: 30 }), eintraege, true).saldoH).toBeGreaterThan(500);
+    expect(calcOverallSaldo(vollzeit({ weeklyTargetHours: 30 }), eintraege, true, []).saldoH).toBeGreaterThan(500);
   });
 
   it('mit „gültig ab 1.10.2026“: die Monate davor bleiben, wie sie waren', () => {
@@ -88,9 +88,9 @@ describe('Z3 nachgestellt: eine Änderung der Arbeitszeit rechnete rückwirkend'
     const p = vollzeit({ weeklyTargetHours: 30, arbeitszeitVerlauf: teilzeitAbOktober });
     const tageSeit = pflichtTage(p, new Date('2026-10-01T00:00:00'), new Date()).length;
     // Vorher stand er bei den acht Stunden aus 24./31.12. (halbe Solltage, voll gearbeitet).
-    const vorher = calcOverallSaldo(vollzeit(), eintraege, true).saldoH;
+    const vorher = calcOverallSaldo(vollzeit(), eintraege, true, []).saldoH;
     expect(vorher).toBe(8);
-    expect(calcOverallSaldo(p, eintraege, true).saldoH).toBe(vorher + tageSeit * 2);
+    expect(calcOverallSaldo(p, eintraege, true, []).saldoH).toBe(vorher + tageSeit * 2);
   });
 
   it('weniger Arbeitstage ab einem Tag: Pflicht- und Urlaubstage zählen davor fünf, danach vier Tage', () => {
@@ -155,7 +155,7 @@ describe('bleibt gleich: ohne Änderung der Arbeitszeit ändert sich keine Zahl'
   it('Saldo und Lücken je Person', () => {
     for (const p of bestand.personen) {
       const eigene = bestand.buchungen.filter((e) => e.userId === p.uid);
-      expect(calcOverallSaldo(mitBasis(p), eigene, p.halbeTage)).toEqual(calcOverallSaldo(p, eigene, p.halbeTage));
+      expect(calcOverallSaldo(mitBasis(p), eigene, p.halbeTage, [])).toEqual(calcOverallSaldo(p, eigene, p.halbeTage, []));
     }
   });
 

@@ -30,7 +30,7 @@ import {
 } from '@/lib/time';
 import { tageMitEchterDoppelung } from '@/lib/tagesbuchungen';
 import { canEditTime, fuehrtZeitkonto } from '@/lib/permissions';
-import { abgeschlosseneMonate, listMonatsabschluesse, zeitkontoSaldo } from '@/lib/db/zeitkonto';
+import { abgeschlosseneMonate, listMonatsabschluesse, listZeitkontoBuchungen, zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import { listVerlaufZeitraum } from '@/lib/db/zeitbuchungVerlauf';
 import Aenderungsprotokoll from './Aenderungsprotokoll';
 import type { WithId } from '@/lib/db/core';
@@ -350,6 +350,13 @@ export default function TimeView() {
     queryFn: () => zeitkontoSaldo(user!.uid),
   });
   const saldoGeladen = saldoAbfrage.data !== undefined || saldoAbfrage.isError;
+  // Die letzte Auszahlung (Z-3) steht beim Saldo: sonst sähe es aus, als fehlten Stunden. Ohne sie bleibt es beim Saldo.
+  const auszahlungen = useZwischengespeichert({
+    queryKey: user && eintritt ? schluessel('zeitkontoBuchungen', user, eintritt) : ['zeitkontoBuchungen'],
+    enabled: !!user && !!eintritt && !loading,
+    queryFn: () => listZeitkontoBuchungen(user!.companyId, { uid: user!.uid, von: eintritt! }),
+  });
+  const zuletztAusbezahlt = auszahlungen.data?.find((b) => b.art === 'ausbezahlt');
 
   /*
     ABGESCHLOSSENE MONATE (Durchsicht 15.11.2026, Z6, E1): dort ist eine
@@ -384,7 +391,7 @@ export default function TimeView() {
   const saldo = useMemo(() => {
     if (!profile) return null;
     // Ohne Saldo-Start rechnet die Datenbank nichts — die App sagt dasselbe wie bisher.
-    if (!profile.appStartDate) return calcOverallSaldo(profile, [], halbeTage);
+    if (!profile.appStartDate) return calcOverallSaldo(profile, [], halbeTage, []);
     return saldoAbfrage.data ?? null;
   }, [profile, saldoAbfrage.data, halbeTage]);
 
@@ -904,7 +911,9 @@ export default function TimeView() {
                   ? profilFehler ? undefined : 'Zeitkonto noch nicht eingerichtet'
                   : saldo.daysWithoutEntry > 0
                     ? `${tageWort(saldo.daysWithoutEntry)} ohne Buchung — unvollständig`
-                    : 'seit Eintritt'
+                    : zuletztAusbezahlt
+                      ? `seit Eintritt · ausbezahlt ${fmtMin(-zuletztAusbezahlt.minuten)} am ${datumAT(zuletztAusbezahlt.tag)}`
+                      : 'seit Eintritt'
               }
             />
             )}

@@ -960,16 +960,24 @@ function freigestelltGutschreiben(e: Pick<TimeEntry, 'status' | 'date' | 'startT
   return e.date < heuteIso ? freigestelltMin(e) : 0;
 }
 
+/** Was der Saldo von einer Buchung am Zeitkonto braucht (`ZeitkontoBuchung`). */
+export type KontoBuchung = { tag: string; minuten: number };
+
 /**
  * Gesamtsaldo Überstunden (docs §4.2).
  * Soll: jeder Kalendertag von appStartDate bis GESTERN, der Arbeitstag und
  * kein Feiertag ist -> dailyH. Ist: Anwesend = gearbeitet, Krank/Urlaub =
- * voller Solltag. saldoH = initial + (Ist − Soll)/60.
+ * voller Solltag. saldoH = initial + (Ist − Soll + Buchungen)/60.
  */
 export function calcOverallSaldo(
   user: AppUser,
   entries: TimeEntry[],
   halbeTage: boolean,
+  /**
+   * Auszahlungen und Berichtigungen (Z-3). Pflicht und ohne Vorgabe: wer sie
+   * vergisst, zeigte sonst still den Stand vor der Auszahlung.
+   */
+  buchungen: readonly KontoBuchung[],
 ): SaldoResult {
   if (!fuehrtZeitkonto(user)) {
     return { saldoH: 0, hasConfig: false, daysWithoutEntry: 0 };
@@ -1028,7 +1036,8 @@ export function calcOverallSaldo(
   const sollMin = sollMinuten(user, pflicht, halbeTage);
   const daysWithoutEntry = pflicht.filter((d) => !bookedDates.has(d)).length;
 
-  const saldoH = Math.round((initial + (istMin - sollMin) / 60) * 100) / 100;
+  const gebucht = buchungen.reduce((n, b) => (b.tag >= user.appStartDate! ? n + b.minuten : n), 0);
+  const saldoH = Math.round((initial + (istMin - sollMin + gebucht) / 60) * 100) / 100;
   return { saldoH, hasConfig: true, daysWithoutEntry };
 }
 

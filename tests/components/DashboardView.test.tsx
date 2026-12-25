@@ -263,7 +263,7 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     zeitkontoSaldo: vi.fn(async (uid: string) => {
       if (scheitert.persoenlich) throw new Error('kein Netz');
       const profil = await getUserByUid('perl', uid);
-      return calcOverallSaldo(profil!, buchungen, true);
+      return calcOverallSaldo(profil!, buchungen, true, []);
     }),
   };
 });

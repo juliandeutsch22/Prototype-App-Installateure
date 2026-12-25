@@ -71,7 +71,7 @@ describe('Gewachsener Betrieb', () => {
       .sort((a, b) => a.appStartDate.localeCompare(b.appStartDate))[0];
     expect(Number(g.heute.slice(0, 4)) - Number(p.appStartDate.slice(0, 4))).toBeGreaterThanOrEqual(8);
     const eigene = g.zeiten.filter((z) => z.userId === p.uid) as unknown as TimeEntry[];
-    const saldo = calcOverallSaldo(p as unknown as AppUser, eigene, false);
+    const saldo = calcOverallSaldo(p as unknown as AppUser, eigene, false, []);
     expect(saldo.hasConfig).toBe(true);
     expect(Number.isFinite(saldo.saldoH)).toBe(true);
     // Gebucht wird das Soll und manchmal eine Stunde mehr — ein Saldo, aber kein negativer.

@@ -12,8 +12,9 @@
  * Gelesen wird, was `time_entries_lesen` erlaubt: das eigene Konto, und das
  * Büro alle.
  */
+import type { ZeitkontoBuchung } from '@/types';
 import type { SaldoResult } from '@/lib/time';
-import { derClient } from './kern';
+import { abfragen, derClient } from './kern';
 
 type SaldoZeile = { user_id: string; saldo_h: number | string; tage_ohne_buchung: number; hat_konfig: boolean };
 
@@ -53,6 +54,48 @@ export async function fruehererDienstBerichtigen(daten: {
     p_start_saldo: daten.startSaldo, p_start_urlaub: daten.startUrlaub,
   });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Die geltenden Auszahlungen und Berichtigungen (Z-3), jüngste zuerst — einer
+ * Person oder, ohne `uid`, aller, die der Aufrufer lesen darf.
+ */
+export function listZeitkontoBuchungen(
+  companyId: string, nur: { uid?: string; von?: string; bis?: string } = {},
+): Promise<ZeitkontoBuchung[]> {
+  return abfragen<ZeitkontoBuchung>('zeitkonto_buchungen', companyId, {
+    wo: [
+      { art: 'leer', feld: 'entferntAm' },
+      ...(nur.uid ? [{ art: 'gleich' as const, feld: 'userId', wert: nur.uid }] : []),
+      ...(nur.von ? [{ art: 'ab' as const, feld: 'tag', wert: nur.von }] : []),
+      ...(nur.bis ? [{ art: 'bis' as const, feld: 'tag', wert: nur.bis }] : []),
+    ],
+    sortiere: { feld: 'tag', absteigend: true },
+    grenze: 1000,
+  });
+}
+
+/** `id` vergibt der Aufrufer: ein zweiter Versuch nach einem Abbruch bucht nicht noch einmal. */
+export async function zeitkontoBuchungEintragen(
+  b: Pick<ZeitkontoBuchung, 'id' | 'userId' | 'tag' | 'minuten' | 'art'> & { vermerk?: string },
+): Promise<void> {
+  const { error } = await derClient().rpc('zeitkonto_buchung_eintragen', {
+    p_id: b.id, p_user: b.userId, p_tag: b.tag, p_minuten: b.minuten, p_art: b.art, p_vermerk: b.vermerk ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function zeitkontoBuchungEntfernen(id: string, grund: string): Promise<void> {
+  const { error } = await derClient().rpc('zeitkonto_buchung_entfernen', { p_id: id, p_grund: grund });
+  if (error) throw new Error(error.message);
+}
+
+/** Der Stand am Monatsletzten und was im Monat ausbezahlt wurde, je Person (Z-13). `monat` als 'YYYY-MM'. */
+export async function zeitkontoMonatsende(monat: string): Promise<Map<string, { saldoH: number; ausbezahltMin: number }>> {
+  const { data, error } = await derClient().rpc('zeitkonto_monatsende', { p_monat: `${monat}-01` });
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as Array<{ user_id: string; saldo_h: number | string; ausbezahlt_min: number }>)
+    .map((z) => [z.user_id, { saldoH: Number(z.saldo_h), ausbezahltMin: Number(z.ausbezahlt_min) }]));
 }
 
 /** Eine Monatsbilanz mit dem Soll des Monats — Minuten, `monat` als 'YYYY-MM'. */

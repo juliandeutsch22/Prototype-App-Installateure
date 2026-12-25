@@ -62,7 +62,7 @@ beforeAll(async () => {
 }, 300_000);
 
 const erwartet = (p: BestandPerson, over: Partial<AppUser> = {}) =>
-  calcOverallSaldo({ ...p, ...over }, bestand.buchungen.filter((e) => e.userId === p.uid), p.halbeTage);
+  calcOverallSaldo({ ...p, ...over }, bestand.buchungen.filter((e) => e.userId === p.uid), p.halbeTage, []);
 
 describe('Saldo aus der Datenbank = Saldo der App', () => {
   it('je Person dieselbe Zahl und dieselben Lücken — eine Anfrage je Betrieb (L2)', async () => {
@@ -97,7 +97,7 @@ describe('Saldo aus der Datenbank = Saldo der App', () => {
       uid: ada.uid, id: ada.uid, companyId: b.id, name: 'Ada', role: 'Administrator', active: true, fuehrtZeitkonto: true,
       appStartDate: angaben.app_start_date, weeklyTargetHours: 40, workDays: [1, 2, 3, 4, 5], initialOvertime: 5,
     } as unknown as AppUser;
-    const app = calcOverallSaldo(person, [], b.halbeTage);
+    const app = calcOverallSaldo(person, [], b.halbeTage, []);
     expect(app.saldoH).toBeLessThan(0);
     expect(await holen()).toMatchObject({ saldo_h: app.saldoH, tage_ohne_buchung: app.daysWithoutEntry, hat_konfig: true });
     await admin.from('users').update({ fuehrt_zeitkonto: false }).eq('id', ada.uid);

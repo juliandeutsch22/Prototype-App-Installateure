@@ -268,6 +268,38 @@ describe('Rundung der Minuten (Z8)', () => {
  * PERSONALNUMMER (Z-13 Teil 1). Zwei gleichnamige Personen waren in der
  * Lohn-Datei nicht zu trennen. GEGENPROBE (gesehen): ohne die Spalte rot.
  */
+/*
+  ZEITKONTO AM MONATSENDE (Durchsicht 23.11.2026, Z-13 Teil 2). GEGENPROBE:
+  ohne die zwei Spalten ist der erste Fall rot.
+*/
+describe('Zeitkonto am Monatsende in der Lohn-Datei', () => {
+  const zeile = makeRow([entry()]);
+
+  it('steht mit den Auszahlungen des Monats ganz hinten, vor der Personalnummer', () => {
+    const zeilen = buildMonthCsv([
+      { ...zeile, zeitkonto: { saldoH: -12.35, ausbezahltMin: 2400 } },
+      makeRow([], user({ uid: 'u2', name: 'Ohne Konto', personalnummer: '7', appStartDate: undefined })),
+    ], 2025, 5, true).split('\n');
+    const k = zeilen.findIndex((z) => z.startsWith('Name;Ist(Std)'));
+    expect(zeilen[k].endsWith(';Ausbezahlt(Std);Zeitkonto am Monatsende(Std);Personalnummer')).toBe(true);
+    expect(zeilen[k + 1].endsWith(';40,00;-12,35;')).toBe(true);
+    expect(zeilen[k + 2].endsWith(';;;7')).toBe(true);
+  });
+
+  it('ohne Austrittstag eines deaktivierten Kontos steht kein Stand, wie beim Saldo', () => {
+    const csv = buildMonthCsv([{ ...zeile, deaktiviert: true, zeitkonto: { saldoH: 3, ausbezahltMin: 0 } }], 2025, 5, true);
+    expect(csv.split('\n').find((z) => z.startsWith('Max Mustermann;') && z.endsWith(';0,00;'))).toBeTruthy();
+  });
+
+  it('bleibt gleich: jede Zeile beginnt wie ohne die Spalten', () => {
+    const ohne = buildMonthCsv([zeile], 2025, 5, true).split('\n');
+    const mit = buildMonthCsv([{ ...zeile, zeitkonto: { saldoH: 1, ausbezahltMin: 0 } }], 2025, 5, true).split('\n');
+    expect(mit).toHaveLength(ohne.length);
+    ohne.forEach((z, i) => expect(mit[i].startsWith(z)).toBe(true));
+    expect(ohne.join()).not.toContain('Zeitkonto am Monatsende');
+  });
+});
+
 describe('Personalnummer in der Lohn-Datei', () => {
   const senior = user({ personalnummer: '0017' });
   const junior = user({ id: 'u2', uid: 'u2', personalnummer: 'L-4' });

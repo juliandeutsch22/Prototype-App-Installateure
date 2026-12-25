@@ -98,8 +98,8 @@ describe('Die Monate vor dem Austritt', () => {
 
 describe('Das neue Dienstverhältnis', () => {
   it('beginnt mit eigenem Zeitkonto — der frühere Stand zählt nicht hinein', () => {
-    const neu = calcOverallSaldo(zurueck, buchungen, true);
-    expect(neu).toEqual(calcOverallSaldo({ ...zurueck, fruehereDienste: undefined }, buchungen, true));
+    const neu = calcOverallSaldo(zurueck, buchungen, true, []);
+    expect(neu).toEqual(calcOverallSaldo({ ...zurueck, fruehereDienste: undefined }, buchungen, true, []));
     // 9 Std Anwesenheit, 30 min Pause: je gearbeitetem Tag +0:30.
     const tage = buchungen.filter((e) => e.date >= '2026-10-01' && e.status === 'Anwesend').length;
     expect(neu.saldoH).toBe(tage * 0.5);

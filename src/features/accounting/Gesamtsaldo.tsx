@@ -21,6 +21,7 @@ export default function Gesamtsaldo({
   profil,
   halbeTage,
   saldoH,
+  buchungen,
 }: {
   profil: AppUser;
   halbeTage: boolean;
@@ -32,6 +33,8 @@ export default function Gesamtsaldo({
    * jeder Änderung neu; mit ihrer Zahl zeigen Fenster und Liste dasselbe.
    */
   saldoH?: number | null;
+  /** „darin ausbezahlt −40:00“ (Z-3) — ohne Buchung nichts. */
+  buchungen?: string | null;
 }) {
   const [geladen, setStand] = useState<{ saldoH: number } | 'laedt' | 'fehler'>('laedt');
   // `null`: die Seite holt die Zahl gerade — darauf warten statt doppelt zu laden.
@@ -71,6 +74,7 @@ export default function Gesamtsaldo({
         seit {datumAT(profil.appStartDate)}
         {start !== 0 && <> · darin Start-Saldo {zeichen(Math.round(start * 60))}</>}
       </p>
+      {buchungen && <p className="pf-kennzahl-text">{buchungen}</p>}
     </div>
   );
 }

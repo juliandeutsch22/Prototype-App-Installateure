@@ -125,14 +125,18 @@ vi.mock('@/lib/db/monatsbilanzen', () => ({
 */
 /* Der Monatsabschluss (Z6) — ab Werk führt der Betrieb keinen. */
 let abschluesse: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
+/** Auszahlungen am eigenen Zeitkonto (Z-3). */
+let auszahlungen: Array<{ id: string; tag: string; minuten: number; art: string }> = [];
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
   return {
   abgeschlosseneMonate: echt.abgeschlosseneMonate,
   listMonatsabschluesse: async () => abschluesse,
+  listZeitkontoBuchungen: async () => auszahlungen,
   zeitkontoSaldo: (uid: string) => {
+    if (auszahlungen.length) return Promise.resolve({ saldoH: 3, hasConfig: true, daysWithoutEntry: 0 });
     listeSeit(uid);
-    return (seitHalten ?? Promise.resolve(eintraege)).then((rows) => calcOverallSaldo({ ...MONTEUR, role: rolle }, rows, true));
+    return (seitHalten ?? Promise.resolve(eintraege)).then((rows) => calcOverallSaldo({ ...MONTEUR, role: rolle }, rows, true, []));
   },
   };
 });
@@ -452,6 +456,20 @@ describe('Zeiterfassung — der Saldo erst mit seinen Buchungen', () => {
 });
 
 describe('Zeiterfassung — welcher Weg zum Saldo', () => {
+  // Z-3. GEGENPROBE: ohne den Zusatz steht nur „seit Eintritt“ da.
+  it('nennt die letzte Auszahlung — sonst sähe es aus, als fehlten Stunden', async () => {
+    auszahlungen = [
+      { id: 'b', tag: '2026-05-31', minuten: 60, art: 'berichtigt' },
+      { id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' },
+    ];
+    try {
+      zeige();
+      expect(await screen.findByText('seit Eintritt · ausbezahlt 40:00 am 30.04.2026')).toBeInTheDocument();
+    } finally {
+      auszahlungen = [];
+    }
+  });
+
   it('holt eine Zeile aus der Datenbank — keine Bilanzen, keine Buchungen seit Eintritt (L1)', async () => {
     eintraege = [eintrag({ id: 'e1' })];
     zeige();

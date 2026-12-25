@@ -16,7 +16,7 @@ import { calcOverallSaldo, type SaldoResult } from '@/lib/time';
  */
 export async function zeitguthabenLaden(profil: AppUser, halbeTage: boolean): Promise<SaldoResult> {
   // Ohne Saldo-Start gibt es nichts zu rechnen — wie bisher ohne Anfrage.
-  if (!profil.appStartDate) return calcOverallSaldo(profil, [], halbeTage);
+  if (!profil.appStartDate) return calcOverallSaldo(profil, [], halbeTage, []);
   // Die Sicht eines früheren Dienstverhältnisses (Z-5): sein Stand am Austritt.
   if (profil.wiedereintritt) {
     const s = (await zeitkontoFrueher(profil.uid)).find((z) => z.austritt === profil.austritt);

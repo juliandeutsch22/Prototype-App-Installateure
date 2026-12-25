@@ -194,6 +194,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'zeit_monat_stand',
   'zeitkonto_frueher',
   'zeitkonto_monate',
+  'zeitkonto_monatsende',
   'zeitkonto_salden',
   'zwei_faktor_ohne_faktor',
   'zweiter_faktor_von',

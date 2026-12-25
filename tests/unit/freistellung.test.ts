@@ -169,21 +169,21 @@ describe('Im Zeitkonto', () => {
   }
 
   it('ein ganzer Sonderurlaubstag, ein ganzer Pflegetag und ein unbezahlter Tag erfüllen das Soll wie ein Urlaubstag', () => {
-    const mitUrlaub = calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', 'Urlaub')] }), true).saldoH;
+    const mitUrlaub = calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', 'Urlaub')] }), true, []).saldoH;
     for (const status of ['Dienstverhinderung', 'Pflegefreistellung', 'Unbezahlt'] as const) {
-      expect(calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', status)] }), true).saldoH).toBe(mitUrlaub);
+      expect(calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', status)] }), true, []).saldoH).toBe(mitUrlaub);
     }
   });
 
   it('stundenweise: die Minuten zählen als Soll, nicht als Arbeit', () => {
     // 4 Stunden gearbeitet, 4 Stunden Pflege: ausgeglichen wie ein voller Tag.
-    const voll = calcOverallSaldo(anna, juni({}), true).saldoH;
+    const voll = calcOverallSaldo(anna, juni({}), true, []).saldoH;
     const geteilt = calcOverallSaldo(anna, juni({
       '2026-06-10': [e('2026-06-10', 'Anwesend', '07:00', '11:00'), e('2026-06-10', 'Pflegefreistellung', '12:00', '16:00')],
-    }), true).saldoH;
+    }), true, []).saldoH;
     expect(geteilt).toBe(voll);
     // Gegenprobe: ohne die Pflege fehlen genau die 4 Stunden.
-    const ohne = calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', 'Anwesend', '07:00', '11:00')] }), true).saldoH;
+    const ohne = calcOverallSaldo(anna, juni({ '2026-06-10': [e('2026-06-10', 'Anwesend', '07:00', '11:00')] }), true, []).saldoH;
     expect(ohne).toBe(voll - 4);
   });
 
@@ -198,7 +198,7 @@ describe('Im Zeitkonto', () => {
     const bilanz = bilanzAusEintraegen('2026-06', eintraege.map((x) => ({ ...x })));
     expect(bilanz.freistellungTage).toBe(2);
     expect(bilanz.freigestelltMin).toBe(360);
-    const direkt = calcOverallSaldo(anna, eintraege, true);
+    const direkt = calcOverallSaldo(anna, eintraege, true, []);
     const verdichtet = saldoAusBilanzen(anna, [bilanz], [], true);
     expect(monatVon('2026-06-30')).toBe('2026-06');
     expect(verdichtet.saldoH).toBeCloseTo(direkt.saldoH, 2);

@@ -175,6 +175,7 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   zeitkorrekturen: { angelegt_am: 'zeitpunkt', entschieden_am: 'zeitpunkt' },
   zeitsitzungen: { aktualisiert_am: 'zeitpunkt', erinnert_am: 'zeitpunkt', weiterlaufen_am: 'zeitpunkt' },
   zeitkonto_anfang: { updated_at: 'zeitpunkt' },
+  zeitkonto_buchungen: { am: 'zeitpunkt', entfernt_am: 'zeitpunkt' },
   /* Nur über Funktionen erreichbar (Runde 3, H1); die Zeile steht da, weil die Karte das Schema abbildet. */
   zwei_faktor_codes: { created_at: 'zeitpunkt', ungueltig_am: 'zeitpunkt', verbraucht_am: 'zeitpunkt' },
   zwei_faktor_fehlversuche: { am: 'zeitpunkt' },

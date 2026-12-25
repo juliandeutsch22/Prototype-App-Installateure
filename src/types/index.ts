@@ -526,6 +526,22 @@ export interface AppUser {
   createdAt?: number;
 }
 
+/** Eine Auszahlung oder Berichtigung am Zeitkonto (Z-3), Tabelle `zeitkonto_buchungen`. */
+export interface ZeitkontoBuchung {
+  id: string;
+  companyId: string;
+  userId: string;
+  /** ISO-Datum */
+  tag: string;
+  /** Mit Vorzeichen: eine Auszahlung steht im Minus. */
+  minuten: number;
+  art: 'ausbezahlt' | 'berichtigt';
+  vermerk?: string | null;
+  vonUid?: string | null;
+  vonName?: string | null;
+  am?: number;
+}
+
 /** Ein beendetes Dienstverhältnis derselben Person — mit seinen eigenen Startwerten (Z-5). */
 export interface FruehererDienst {
   eintritt: string | null;

@@ -76,7 +76,7 @@ afterEach(() => {
 describe('Monatsstand auf der Startseite', () => {
   it('belastet keine Tage, die noch nicht waren', () => {
     const user = { ...monteur, appStartDate: monatsStart() };
-    const { saldoH } = calcOverallSaldo(user, [], true);
+    const { saldoH } = calcOverallSaldo(user, [], true, []);
     // Ohne Buchung ist der Saldo negativ — aber hoechstens um die Werktage,
     // die bereits vorbei sind. Am Ersten ist das null.
     const maximalesMinus = werktageBisGestern() * 8;
@@ -88,7 +88,7 @@ describe('Monatsstand auf der Startseite', () => {
     // Vorher lief die Prüfung nur, wenn sie zufällig an einem Ersten lief.
     vi.setSystemTime(new Date('2026-10-01T10:00:00+02:00'));
     const user = { ...monteur, appStartDate: monatsStart() };
-    expect(calcOverallSaldo(user, [], true).saldoH).toBe(0);
+    expect(calcOverallSaldo(user, [], true, []).saldoH).toBe(0);
   });
 
   /**
@@ -110,7 +110,7 @@ describe('Monatsstand auf der Startseite', () => {
     // Solltage bis gestern — dieselbe Zahl wie im Saldo.
     expect(stats.requiredDays).toBe(werktageBisGestern());
     // Und damit derselbe Saldo wie ueber calcOverallSaldo.
-    expect(stats.saldoMin / 60).toBeCloseTo(calcOverallSaldo(user, [], true).saldoH, 2);
+    expect(stats.saldoMin / 60).toBeCloseTo(calcOverallSaldo(user, [], true, []).saldoH, 2);
     // Der laufende Monat ist als solcher erkennbar.
     expect(stats.istLaufend).toBe(true);
   });
@@ -121,7 +121,7 @@ describe('Monatsstand auf der Startseite', () => {
     const user = { ...monteur, appStartDate: monatsStart() };
     const stats = calcMonthStats(user, [], [], 2026, 11, true);
     expect(stats.requiredDays).toBe(6);
-    expect(stats.saldoMin / 60).toBeCloseTo(calcOverallSaldo(user, [], true).saldoH, 2);
+    expect(stats.saldoMin / 60).toBeCloseTo(calcOverallSaldo(user, [], true, []).saldoH, 2);
   });
 
   it('laesst einen ABGESCHLOSSENEN Monat unveraendert', () => {
@@ -164,8 +164,8 @@ describe('Monatsstand auf der Startseite', () => {
       breakDuration: 30,
       travelTime: 0,
     } as TimeEntry;
-    const ohne = calcOverallSaldo(user, [], true).saldoH;
-    const mit = calcOverallSaldo(user, [eintrag], true).saldoH;
+    const ohne = calcOverallSaldo(user, [], true, []).saldoH;
+    const mit = calcOverallSaldo(user, [eintrag], true, []).saldoH;
     // Die Buchung verbessert den Stand um 8,5 h — unabhaengig davon, welcher
     // Tag heute ist. Faellt der Erste auf ein Wochenende, zaehlt sie als
     // reines Plus, sonst gegen das Tagessoll.

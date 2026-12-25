@@ -17,7 +17,7 @@ import type { AppUser, TimeEntry } from '@/types';
 type Eintrag = TimeEntry & { id: string };
 let alle: Eintrag[] = [];
 
-const saldoAusSpeicher = (p: AppUser) => calcOverallSaldo(p, alle.filter((e) => e.userId === p.uid), true);
+const saldoAusSpeicher = (p: AppUser) => calcOverallSaldo(p, alle.filter((e) => e.userId === p.uid), true, []);
 const zeitkontoSalden = vi.fn(async () => new Map(personen.filter((p) => p.appStartDate).map((p) => [p.uid, saldoAusSpeicher(p)])));
 const zeitkontoSaldo = vi.fn(async (uid: string) => saldoAusSpeicher(personen.find((p) => p.uid === uid)!));
 vi.mock('@/lib/db/zeitkonto', () => ({

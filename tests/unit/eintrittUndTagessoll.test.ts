@@ -94,7 +94,7 @@ describe('M5 — Tagessoll je Wochentag', () => {
         breakDuration: tag === 5 ? 0 : 30,
       } as TimeEntry);
     }
-    const r = calcOverallSaldo(p, eintraege, true);
+    const r = calcOverallSaldo(p, eintraege, true, []);
     expect(r.saldoH).toBe(0);
     expect(r.daysWithoutEntry).toBe(0);
   });

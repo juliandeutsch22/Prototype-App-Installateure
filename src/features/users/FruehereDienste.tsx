@@ -82,6 +82,7 @@ export default function FruehereDienste({
         open={offen !== null}
         title="Früheres Dienstverhältnis berichtigen"
         confirmLabel="Speichern"
+        confirmTone="primary"
         message="Ändert Soll und Zeitkonto dieses Dienstverhältnisses, auch in schon ausgegebenen Monaten."
         gesperrt={!austritt || !!fehler}
         onCancel={() => setOffen(null)}
