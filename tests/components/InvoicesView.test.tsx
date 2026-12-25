@@ -378,7 +378,7 @@ vi.mock('@/lib/db/projects', () => {
   };
 });
 let kunden: Array<{
-  id?: string; name: string; vatId?: string; address?: string;
+  id?: string; name: string; email?: string; vatId?: string; address?: string;
   plz?: string; ort?: string; adressePruefen?: boolean; kundenart?: 'privat' | 'unternehmen' | null;
   zahlungszielTage?: number; skontoProzent?: number; skontoTage?: number; nachlassProzent?: number; nachlassBezeichnung?: string;
 }> = [];
@@ -4444,13 +4444,14 @@ describe('Rechnungen suchen — über alle, nicht nur die geladenen', () => {
     it('lässt sich der Kunde nicht laden, öffnet sich kein Fenster mit falscher Auskunft', async () => {
       const db = await import('@/lib/db/customers');
       kunden = [];
+      const wieBisher = vi.mocked(db.listCustomersByIds).getMockImplementation()!;
       vi.mocked(db.listCustomersByIds).mockRejectedValue(new Error('Kunde nicht erreichbar'));
       try {
         await oeffnen();
         expect(await screen.findByText('Kunde nicht erreichbar')).toBeInTheDocument();
         expect(screen.queryByRole('dialog', { name: /per Mail/ })).toBeNull();
       } finally {
-        vi.mocked(db.listCustomersByIds).mockImplementation(async (_c, ids) => kunden.filter((k) => ids.includes(k.id!)) as never);
+        vi.mocked(db.listCustomersByIds).mockImplementation(wieBisher);
       }
     });
   });
