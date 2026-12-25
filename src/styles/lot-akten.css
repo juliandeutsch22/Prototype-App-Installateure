@@ -125,9 +125,9 @@
   .akten-editor { min-width: 0; }
   .akten-editor .aktionsleiste { position: sticky; bottom: 0; margin: 1rem 0 0; padding: 0.75rem 0; border-top: 1px solid var(--border); background: var(--surface); }
   /* Felder einer Gruppe mit 16 px Abstand — vorher stieß „Bezeichnung“ ohne Luft an „Anderen Kunden wählen“. */
-  .akten-editor-gruppe { display: grid; gap: 1rem; border-top: 1px solid var(--border); padding: 1rem 0; }
-  /* Unter dem Fensterkopf steht schon eine Linie. */
-  .akten-editor-gruppe:first-of-type { border-top: 0; padding-top: 0; }
+  .akten-editor-gruppe { display: grid; gap: 1rem; padding: 0 0 1rem; }
+  /* Die erste trägt keine Linie: unter dem Fensterkopf steht schon eine. */
+  .akten-editor-gruppe ~ .akten-editor-gruppe { border-top: 1px solid var(--border); padding-top: 1rem; }
   .akten-editor-gruppe h3 { margin-bottom: 0; font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   /* Die Abschnitte des langen Formulars (D2-I13): bleiben oben stehen, am Handy waagrecht zu schieben. */
   .editor-sprung { position: sticky; top: -1rem; z-index: 2; display: flex; overflow-x: auto; margin: -1rem -0.75rem 0.75rem; background: var(--surface); border-bottom: 1px solid var(--border); scrollbar-width: none; }

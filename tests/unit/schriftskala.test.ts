@@ -62,7 +62,7 @@ const EIGENE_GROESSE: Record<string, string> = {
   // Kennwerte und Uhr
   '.rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .karte-anzahl': 'Kennwert',
   '.arbeitstag-uhr': 'Uhr', '.arbeitstag-uhr small': 'Uhr', '.timer-leiste-uhr': 'Uhr', '.akten-termin-tag': 'Kennwert',
-  '.budget-prozent': 'Kennwert', '.nachkalk-db': 'Kennwert', '.fenster-zahl dd': 'Kennwert', '.pf-kennzahl-wert': 'Kennwert',
+  '.budget-prozent': 'Kennwert', '.nachkalk-db': 'Kennwert', '.fenster-zahl dd': 'Kennwert', '.annahme-summe dd': 'Kennwert', '.pf-kennzahl-wert': 'Kennwert',
   '.ue-vergleich .ue-zahl-stark': 'Kennwert', '.rechnung-stand-betrag': 'Kennwert', '.schriftfeld .lage-wert': 'Kennwert',
   // Zeichen und Kürzel
   '.leiste-zeichen': 'Zeichen', '.nachricht-leiste[data-gross] .leiste-zeichen': 'Zeichen', '.reaktion-zeichen': 'Zeichen',

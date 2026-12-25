@@ -1460,7 +1460,7 @@ export default function WorkSheetsListView() {
                   wäre schlimmer als ein falscher.
                 */
                 <div className="space-y-3 border-t border-line pt-4">
-                  <h3 className="text-base font-medium text-ink-deep">
+                  <h3 className="text-base font-semibold text-ink-deep">
                     Schein stornieren — {stornoFuer.customerName}, {datumAT(stornoFuer.datum)}
                   </h3>
                   <p className="text-meta text-ink-muted">
