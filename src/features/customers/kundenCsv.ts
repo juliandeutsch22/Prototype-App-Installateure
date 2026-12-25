@@ -15,7 +15,9 @@
  * falsche Adresse geht.
  */
 import type { NewCustomer } from '@/lib/db/customers';
+import { konditionenFehler, type KundenKonditionen } from '@/lib/kundenKonditionen';
 import { uidFehler } from '@/lib/uid';
+import { leseZahl } from '@/lib/zahl';
 
 /** Mehr auf einmal ist kein Kundenstamm eines Installationsbetriebs, sondern eine falsche Datei. */
 export const HOECHSTENS = 5000;
@@ -23,7 +25,11 @@ export const HOECHSTENS = 5000;
 type Feld =
   | 'firma' | 'name' | 'vorname' | 'nachname' | 'ansprechpartner'
   | 'adresse' | 'strasse' | 'hausnummer' | 'plz' | 'ort' | 'land'
-  | 'telefon' | 'email' | 'uid' | 'notiz' | 'kundennummer' | 'kundenart';
+  | 'telefon' | 'email' | 'uid' | 'notiz' | 'kundennummer' | 'kundenart'
+  | KonditionsFeld;
+
+/** Zahlungsziel, Skonto und Nachlass (G-11) heißen in der Datei wie am Kunden. */
+type KonditionsFeld = keyof KundenKonditionen;
 
 /**
  * Welche Spaltennamen was bedeuten — verglichen ohne Gross-/Kleinschreibung,
@@ -48,6 +54,11 @@ const NAMEN: Record<Feld, string[]> = {
   kundennummer: ['kundennummer', 'kundennr', 'kdnr'],
   // A12: die Kundenart entscheidet über Zinsen und Mahnspesen — ohne sie stand jeder Import unter „prüfen“.
   kundenart: ['kundenart', 'kundentyp', 'kundengruppe'],
+  zahlungszielTage: ['zahlungsziel', 'zahlungszieltage', 'zahlungszielintagen', 'zahlungsfrist', 'zahlungsfristtage', 'nettotage', 'tagenetto', 'ziel', 'zieltage'],
+  skontoProzent: ['skonto', 'skontoprozent', 'skontoinprozent', 'skontosatz', 'skonto1', 'skontoprozent1'],
+  skontoTage: ['skontotage', 'skontofrist', 'skontofristtage', 'skontofristintagen', 'skontotage1', 'tageskonto'],
+  nachlassProzent: ['nachlass', 'nachlassprozent', 'nachlassinprozent', 'rabatt', 'rabattprozent', 'rabattinprozent', 'rabattsatz', 'kundenrabatt'],
+  nachlassBezeichnung: ['nachlassbezeichnung', 'rabattbezeichnung', 'nachlasstext', 'rabatttext'],
 };
 
 /**
@@ -65,6 +76,42 @@ const ARTEN: Record<string, 'privat' | 'unternehmen'> = {
 export function leseKundenart(wert: string | undefined): 'privat' | 'unternehmen' | null | 'unbekannt' {
   if (!wert?.trim()) return null;
   return ARTEN[spaltenSchluessel(wert)] ?? 'unbekannt';
+}
+
+/** Einheiten, die in der Zelle neben der Zahl stehen dürfen: „30 Tage“, „3 %“. */
+const EINHEIT = { tage: /(\d)\s*(?:tagen?|tg\.?|d)$/i, prozent: /(\d)\s*(?:%|prozent)$/i };
+
+/**
+ * ZAHLUNGSZIEL, SKONTO UND NACHLASS AUS DER DATEI (G-11). Gelesen wie im
+ * Formular: Komma oder Punkt, dieselben Grenzen, dieselben Sätze bei einem
+ * Fehler. Eine leere Zelle heißt „wie der Betrieb“.
+ *
+ * EINE NULL, DIE NICHTS SAGT, IST KEIN FEHLER: Altprogramme schreiben „0“, wo
+ * nichts vereinbart ist. Ein Nachlass von 0 ist keiner, und eine Skontofrist
+ * von 0 ohne Satz ebenso. Ein Skonto von 0 % bleibt dagegen stehen — das
+ * heißt am Kunden „bekommt keinen“.
+ */
+function leseKonditionen(eins: (feld: KonditionsFeld) => string | undefined): KundenKonditionen | string {
+  let fehler: string | null = null;
+  const zahl = (feld: KonditionsFeld, name: string, einheit: RegExp, stellen?: number): number | null => {
+    const g = leseZahl(eins(feld)?.replace(einheit, '$1'), { stellen });
+    if (g.fehler) fehler ??= `${name}: ${g.fehler}`;
+    return g.wert;
+  };
+  const skonto = zahl('skontoProzent', 'Skonto', EINHEIT.prozent, 2);
+  const frist = zahl('skontoTage', 'Skontofrist', EINHEIT.tage);
+  const k: KundenKonditionen = {
+    zahlungszielTage: zahl('zahlungszielTage', 'Zahlungsziel', EINHEIT.tage),
+    skontoProzent: skonto,
+    skontoTage: frist === 0 && !skonto ? null : frist,
+    nachlassProzent: zahl('nachlassProzent', 'Nachlass', EINHEIT.prozent, 2) || null,
+    nachlassBezeichnung: eins('nachlassBezeichnung') ?? null,
+  };
+  if ((k.nachlassBezeichnung?.length ?? 0) > 80) fehler ??= 'Die Bezeichnung des Nachlasses hat höchstens 80 Zeichen.';
+  fehler ??= konditionenFehler(k);
+  if (fehler) return fehler;
+  // Nur, was die Datei nennt: ein Kunde ohne Angabe bleibt „wie der Betrieb“.
+  return Object.fromEntries(Object.entries(k).filter(([, v]) => v !== null));
 }
 
 const FELD_VON = new Map<string, Feld>(
@@ -281,6 +328,11 @@ export function pruefeKunden(zeilen: string[][]): KundenProbelauf {
       falsch(`Kundenart „${artRoh}“ ist weder privat noch Unternehmen`);
       return;
     }
+    const konditionen = leseKonditionen(eins);
+    if (typeof konditionen === 'string') {
+      falsch(konditionen);
+      return;
+    }
 
     kunden.push({
       zeile: nr,
@@ -301,6 +353,7 @@ export function pruefeKunden(zeilen: string[][]): KundenProbelauf {
         ...(eins('plz') ? { plz: eins('plz') } : {}),
         ...(eins('ort') ? { ort: eins('ort') } : {}),
         ...(land ? { land } : {}),
+        ...konditionen,
       },
     });
   });
@@ -310,6 +363,6 @@ export function pruefeKunden(zeilen: string[][]): KundenProbelauf {
 
 /** Die Vorlage zum Herunterladen — mit Strichpunkt, wie Excel in Österreich sie öffnet. */
 export const VORLAGE =
-  'Firma;Vorname;Nachname;Straße;PLZ;Ort;Telefon;E-Mail;UID;Kundenart;Kundennummer;Notiz\r\n' +
-  'Muster Bau GmbH;Anna;Muster;Hauptstraße 1;1010;Wien;+43 1 234567;office@muster.at;ATU12345678;Unternehmen;10001;\r\n' +
-  ';Franz;Huber;Dorfweg 3;3100;St. Pölten;0664 1234567;;;Privat;10002;Schlüssel beim Nachbarn\r\n';
+  'Firma;Vorname;Nachname;Straße;PLZ;Ort;Telefon;E-Mail;UID;Kundenart;Kundennummer;Zahlungsziel (Tage);Skonto (%);Skontofrist (Tage);Nachlass (%);Nachlass-Bezeichnung;Notiz\r\n' +
+  'Muster Bau GmbH;Anna;Muster;Hauptstraße 1;1010;Wien;+43 1 234567;office@muster.at;ATU12345678;Unternehmen;10001;30;3;14;5;Stammkundenrabatt;\r\n' +
+  ';Franz;Huber;Dorfweg 3;3100;St. Pölten;0664 1234567;;;Privat;10002;;;;;;Schlüssel beim Nachbarn\r\n';

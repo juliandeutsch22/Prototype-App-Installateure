@@ -136,13 +136,24 @@ stornierten Rechnung übernimmt deren Angaben; ein geöffneter Angebotsentwurf b
 **Grenze 36 geprüft.** Keine Sätze je Kunde, keine Beträge in „Zu verrechnen“ — nichts nachzuziehen, im
 Grenzen-Dokument steht der Grund.
 
-**Grenze.** Die Übernahme von Kunden aus einer Datei liest die Angaben nicht: im Plan nicht vorgesehen, der
-Aufbau der Datei ist ein eigenes Thema.
+**Nachtrag: Übernahme aus einer Datei** (`20261227100000_kunden_einspielen_konditionen.sql`). `kundenCsv.ts` liest
+Zahlungsziel, Skonto, Skontofrist, Nachlass und dessen Bezeichnung, mit denselben Grenzen und Sätzen wie das
+Formular; Fehler stehen je Zeile im Probelauf, die Vorschau nennt die Werte, die Vorlage hat die Spalten. Die
+Übernahme legt nur neue Kunden an: an bestehenden ändert sie nichts. Eine 0 bei Nachlass oder Frist heißt
+„nichts vereinbart“ (so schreiben es Altprogramme), Skonto 0 % heißt wie in der Akte „bekommt keinen“.
+
+**Nachtrag: der Kunde ist beim Klick noch nicht da.** Wer bei langsamem Netz gleich zusammenstellte, bekam eine
+Rechnung ohne den Nachlass und ohne die UID, ohne Hinweis. Fehlt der Kunde der Baustelle, wird er beim
+Zusammenstellen geholt (`kundenDazu`); geht das nicht, sagt es die Vorschau, und noch einmal zusammenstellen holt
+ihn nach.
 
 | Prüfung | Ergebnis | Gegenprobe |
 |---|---|---|
 | `konditionen`, `kundenZusammenfuehren` (App) | grün | siehe nächste Zeile |
 | `InvoicesView`, `QuotesView`, `KundenakteView`, `CustomersView` | grün | Vorgabe des Kunden ausgeschaltet: 13 der 17 Fälle rot |
+| `InvoicesView` (Kunde kommt erst beim Klick, Laden scheitert) | grün | ohne das Nachholen: beide rot |
+| `kundenCsv`, `KundenImport` | grün | ohne die Änderung an `kundenCsv.ts`: 3 rot |
+| `kundenEinspielen` (Probecontainer) | 6 grün | ohne die Migration: Felder leer, rot |
 | `kundeUmbenennenFelder`, `kundenZusammenfuehren` (Probecontainer) | 27 grün | ohne die Migration: Spalten fehlen, rot |
 
 **Leistungsbudget.** Die Ansicht lag mit den neuen Feldern bei 135,7 KB. Was „Zeitraum zusammenstellen“ zeigt
@@ -246,6 +257,7 @@ Abgewiesen wird die negative Schlussrechnung wie bisher, in der App und in der D
 |---|---|---|
 | `rueckgabeNachRechnung` (Probecontainer) | 10 grün | je eine Regel aus („nach der Rechnung“, Abzug, Schein, Geklärtes, Einheit): je 1 rot |
 | `startseite`, `InvoicesView` (Zeilen, Abschnitt, Vermerk, Meldung mit Weg und Sprung) | grün, 6 neu | Ansicht, Fenster und Startseite in alter Fassung: 6 rot |
+| `InvoicesView` (Supporteinblick: Rückgaben sichtbar, ohne Knöpfe) | grün, Nachtrag | ohne `!einblick` am Aufruf: rot |
 | `supportEinblickWaechter`, `schema`, `schreibt`, `personLoeschen`, `mandantenTrennung` (Probecontainer) | grün bis auf die Speicher-Prüfung | bleibt gleich |
 
 **Mit berichtigt:** `export_uebergaben` und `export_nachtraege` (G-9) hatten den Riegel gegen Schreiben im
