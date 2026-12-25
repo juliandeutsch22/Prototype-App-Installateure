@@ -263,6 +263,18 @@ export async function vorgangOhneEmpfang(
   return stand;
 }
 
+/**
+ * Nur ins Fach legen und das Senden anstoßen, ohne auf den Server zu warten —
+ * für einen Vorgang, den schon ein früherer Seitenaufruf zugesagt hat. Lehnt
+ * der Server ab, meldet es das Fach wie bei jeder Vormerkung.
+ */
+export async function vormerken(auftrag: Omit<Auftrag, 'uid'>, client?: SupabaseClient): Promise<void> {
+  const fach = lager();
+  if (!fach) { await vorgangOhneEmpfang(auftrag, client); return; }
+  await fach.ablegen({ ...auftrag, uid: await besitzer(derClient(client)), versuche: 0, angelegt: Date.now() });
+  void nachsendenJetzt(client).catch(() => undefined);
+}
+
 /** Was auf diesem Gerät für das angemeldete Konto noch wartet — für Anzeigen, nicht für Entscheidungen. */
 export async function wartendeVorgaenge(client?: SupabaseClient): Promise<Vormerkung[]> {
   const fach = lager();
