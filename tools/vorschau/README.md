@@ -99,6 +99,7 @@ Aufnahmen zu ändern; mehrere mit Komma.
 | `papierkorb` | Papierkorb mit Inhalt (`/settings/papierkorb`) | je ein verworfener Schein und ein Angebot |
 | `rechnungenLesen` | Projektleitung mit „Rechnungen lesen“ (`/invoices`, `rolle=Projektleiter`) | die Freigabe steht am eigenen Konto |
 | `abwesenheiten` | Urlaub und Sonderurlaub mit allem, was warten kann (`/vacations`, `/sonderurlaub`): lange Namen, Zeitausgleich in Tagen und Stunden, Sonderurlaub, Arztbesuch, unbezahlter Urlaub; dazu Krankenstände und ein Betriebsurlaub | `urlaube`, `freistellungen`, `krankmeldungen`, `betriebsurlaube` in `daten.ts` |
+| `material` | Material im Büro in jedem Stand (`/anforderungen`, `/lager`): beim Großhändler mit 46 Zeichen Namen bestellt und überfällig, storniert, bereitgestellt, erledigt; Lagerartikel mit fünf Stellen, reserviert, ausgelaufen; Zähllisten; Katalog einspielen samt Bericht (Datei `beispiele/katalog.001` wählen) | `ANFORDERUNGEN_JE_STAND`, `lagerStaende`, `inventurListen`, `artikelVergleich`, `katalogLauf` in `daten.ts` |
 
 Dazu:
 
@@ -208,7 +209,7 @@ node tools/vorschau/messungen.mjs --seite /time --rolle Mitarbeiter --breiten 39
 | `faelle.ts` | Die Zustände über die Adresse (`?fall=`, `?firma=`, `?annahme=`, `?bestand=leer`). |
 | `stubs-erzeugen.mjs` | Liest die Exporte aus `src/lib/db/*.ts` und `src/lib/db/pg/*.ts` und schreibt passende Stubs nach `db/`. Läuft vor jedem Start. Formen, die sich nicht aus dem Namen ableiten lassen, stehen dort in `DATEN` und `FEST` — jede neue Form gehört von Hand in `tests/unit/vorschauErsatz.test.ts`. |
 | `fest/` | Handgeschriebene Stubs (Ausgangsfach, Katalogimport), werden nach dem Erzeugen über `db/` gelegt. |
-| `beispiele/` | Dateien zum Einspielen: `kontoauszug.csv` (George-Form, passt auf die Beispielrechnungen). |
+| `beispiele/` | Dateien zum Einspielen: `kontoauszug.csv` (George-Form, passt auf die Beispielrechnungen), `katalog.001` (DATANORM mit Listen- und Nettopreis, Löschsatz, unbekannter Preisart und einer kaputten Zeile). |
 | `routen.mjs` | Die Routenliste aus `navigation.ts` (`NAV`, `UNTER`) und die Zusätze (Akten, Zustände). |
 | `werkzeug.mjs` | Gemeinsames: Browser, Breiten, hell/dunkel, Warten auf Ruhe. |
 | `bilder.mjs` | Das Bildwerkzeug (oben). |

@@ -77,6 +77,8 @@ const DATEN = {
     ausgegebenesMaterial: 'D.ausgaben',
     // Die offenen Anforderungen samt den zwei Zeilen der Einkaufsliste (D3-C0) — sonst blieb „Einkauf“ leer.
     subscribeOffeneAnforderungen: '[...D.bestellungen, ...D.einkaufszeilen]',
+    // Nur Rückgaben: mit `*` zählte der Reiter „Retouren“ jede Anforderung (Paket 16).
+    subscribeWartendeRetouren: "D.bestellungen.filter((o) => o.transactionType === 'return')",
   },
   /*
     Die Nummernsuche (M03a) liefert eine Map je Artikel; als Liste geraten
@@ -92,7 +94,7 @@ const DATEN = {
   },
   // Die Zähllisten der Inventur (F14): eine leere Liste — der Reiter „Inventur“ zeigt dann „Keine offene Zählliste“.
   // Die Zählliste selbst (Paket 8): als Liste geraten, stürzte `/lager/inventur/:id` ab („reading 'zustand'“).
-  inventur: { inventurListen: '[]', inventurLaden: 'D.zaehlliste', inventurVorschau: 'D.inventurVorschau' },
+  inventur: { inventurListen: 'D.inventurListen', inventurLaden: 'D.zaehlliste', inventurVorschau: 'D.inventurVorschau' },
   /*
     LIEGENSCHAFTEN (Paket 8): eine Seite, die Akte, ihre Tops und Beteiligten.
     Als Liste geraten, stürzte die Akte ab („reading 'replace'“ im Seitenkopf).
@@ -112,7 +114,7 @@ const DATEN = {
     lieferantVorschlag: "D.grosshaendler[0]?.id ?? null",
     lieferantVorschlagGrund: 'null',
   },
-  lieferantenartikel: { lieferantenNummern: 'new Map()' },
+  lieferantenartikel: { lieferantenNummern: 'new Map()', artikelVergleich: 'D.artikelVergleich', offeneLieferantenartikel: '{ gesamt: D.offeneLieferantenartikel.length, zeilen: D.offeneLieferantenartikel }' },
   // Der Abgleich des Kontoauszugs (D3-C0): Köpfe als Liste, schon Verbuchtes als Map.
   kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()', kontoauszugFruehere: '[]' },
   /*
@@ -289,7 +291,7 @@ const FEST = {
   meldungsvorgaben: 'export const PREFS_DEFAULTS = {} as never;\n',
   // `lagerFrei` liefert eine Map je Artikel — ein Feld hätte die Startseite als „nicht geladen“ gemeldet.
   materials: 'export const LOW_STOCK_THRESHOLD = 5;\n' +
-    'export const lagerFrei = () => A(new Map());\n' +
+    'export const lagerFrei = () => A(D.lagerStaende);\n' +
     /*
       SEIT 18.10.2026 holen Lager und „Material anfordern“ vom Server: eine
       Seite mit Gesamtzahl, die Zahl des Katalogs, eine Suche und ein Kanal,
@@ -307,11 +309,14 @@ const FEST = {
     */
     'export const lagerListe = (f) => {\n' +
     '  const q = (f.begriff ?? \'\').trim().toLowerCase();\n' +
-    '  const alle = D.materialien.filter((m) => m.lagerartikel !== false).map((m) => ({ ...m, reserved: 0, geplant: 0, free: m.stock ?? 0 }));\n' +
+    '  const alle = D.materialien.filter((m) => m.lagerartikel !== false).map((m) => ({ ...m, reserved: D.lagerStaende.get(m.id)?.zugesagt ?? 0, geplant: 0, free: D.lagerStaende.get(m.id)?.frei ?? 0 })).filter((m) => !f.nur || f.nur.includes(m.id));\n' +
     '  const treffer = alle.filter((m) => !q || [m.name, m.category, m.articleNumber].some((v) => (v ?? \'\').toLowerCase().includes(q)));\n' +
-    '  return A({ zeilen: treffer.slice(0, f.anzahl), treffer: treffer.length, imLager: alle.length, knapp: 0, knappBestand: 0, fehlt: 0, reserviert: 0, warengruppen: [] });\n' +
+    '  return A({ zeilen: treffer.slice(0, f.anzahl), treffer: treffer.length, imLager: alle.length, knapp: 0, knappBestand: 0, fehlt: 0, reserviert: 0, ...D.lagerZahlen, warengruppen: [] });\n' +
     '};\n' +
     'export const lagerBeobachten = () => () => {};\n',
+  // Was von einem Artikel noch kommt (Dialog „Wareneingang“): als NOOP stand dort „Offene Bestellungen nicht geladen“ (Paket 16).
+  einkauf: 'export const lieferungenFuerArtikel = (_firma: string, materialId: string) => A(D.lieferungenFuer(materialId));\n' +
+    'export const GELIEFERT_ZURUECK_TAGE = 14;\n',
   materialOrders:
     "export const ORDER_STATUS_FLOW = ['Offen', 'In Bearbeitung', 'Abholbereit', 'Erledigt'] as const;\n" +
     /*
