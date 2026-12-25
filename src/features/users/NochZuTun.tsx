@@ -3,7 +3,7 @@ import type { AppUser } from '@/types';
 import { useAktualisierungsRunde } from '@/lib/aktualisieren';
 import { listAssignmentsForUserInRange } from '@/lib/db/assignments';
 import { DEFAULT_WEEKLY_HOURS, DEFAULT_WORK_DAYS } from '@/lib/db/benutzerVorgaben';
-import { plusTage } from '@shared/freistellung';
+import { plusTage } from '@shared/freistellungGrund';
 import { fmtStunden, localDateStr, todayStr, wochenstundenVon } from '@/lib/time';
 import Card from '@/components/Card';
 import { List, ListRow } from '@/components/ListRow';

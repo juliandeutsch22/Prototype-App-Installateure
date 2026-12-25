@@ -6,7 +6,7 @@
  * der Rüstliste; hier ist es EIN Aufruf, der in einer Transaktion läuft.
  */
 import type { Assignment, KalenderAbo, KalenderAboArt } from '@/types';
-import { plusTage } from '@shared/freistellung';
+import { plusTage } from '@shared/freistellungGrund';
 import { abfragen, abonnieren, derClient, kanalHalten, SEITE, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { paarGeaendertAus, type PaarGrundlage } from '../paarFassung';
