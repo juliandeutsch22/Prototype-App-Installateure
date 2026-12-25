@@ -127,12 +127,14 @@ vi.mock('@/lib/db/monatsbilanzen', () => ({
 let abschluesse: Array<{ monat: string; aktion: 'abgeschlossen' | 'geoeffnet'; grund: string | null; vonName: string | null; am: string }> = [];
 /** Auszahlungen am eigenen Zeitkonto (Z-3). */
 let auszahlungen: Array<{ id: string; tag: string; minuten: number; art: string }> = [];
+/** Hält die Auszahlungen zurück (oder lässt sie scheitern). */
+let auszahlungenHalten: Promise<void> | null = null;
 vi.mock('@/lib/db/zeitkonto', async () => {
   const echt = await vi.importActual<typeof import('@/lib/db/zeitkonto')>('@/lib/db/zeitkonto');
   return {
   abgeschlosseneMonate: echt.abgeschlosseneMonate,
   listMonatsabschluesse: async () => abschluesse,
-  listZeitkontoBuchungen: async () => auszahlungen,
+  listZeitkontoBuchungen: async () => { await auszahlungenHalten; return auszahlungen; },
   zeitkontoSaldo: (uid: string) => {
     if (auszahlungen.length) return Promise.resolve({ saldoH: 3, hasConfig: true, daysWithoutEntry: 0 });
     listeSeit(uid);
@@ -482,6 +484,40 @@ describe('Zeiterfassung — welcher Weg zum Saldo', () => {
       zeige();
       expect(await screen.findByText('seit Eintritt · ausbezahlt 40:00 am 30.04.2026')).toBeInTheDocument();
     } finally {
+      auszahlungen = [];
+    }
+  });
+
+  /*
+    Zahl und Zusatz zugleich: ein Zusatz, der nachkommt, bricht am Handy um und
+    schiebt die Liste. GEGENPROBE: ohne das Warten steht „seit Eintritt“ schon da.
+  */
+  it('zeigt den Saldo erst mit der Auszahlung — nicht erst „seit Eintritt“ und dann einen längeren Satz', async () => {
+    let frei!: () => void;
+    auszahlungenHalten = new Promise((r) => { frei = r; });
+    auszahlungen = [{ id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' }];
+    try {
+      zeige();
+      await screen.findByText('Saldo');
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect(screen.queryByText('seit Eintritt')).toBeNull();
+      await act(async () => { frei(); });
+      expect(await screen.findByText('seit Eintritt · ausbezahlt 40:00 am 30.04.2026')).toBeInTheDocument();
+    } finally {
+      auszahlungenHalten = null;
+      auszahlungen = [];
+    }
+  });
+
+  it('kommen die Auszahlungen nicht, steht der Saldo allein da', async () => {
+    auszahlungenHalten = Promise.reject(new Error('kein Netz'));
+    auszahlungenHalten.catch(() => undefined);
+    auszahlungen = [{ id: 'a', tag: '2026-04-30', minuten: -2400, art: 'ausbezahlt' }];
+    try {
+      zeige();
+      expect(await screen.findByText('seit Eintritt')).toBeInTheDocument();
+    } finally {
+      auszahlungenHalten = null;
       auszahlungen = [];
     }
   });
