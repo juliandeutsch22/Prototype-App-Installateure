@@ -76,7 +76,10 @@ vi.mock('@/lib/db/projects', () => ({
   listActiveProjects: () => listActiveProjects(),
   listRecentProjects: () => listActiveProjects(),
   listProjectsByNumbers: () => listProjectsByNumbers(),
+  listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
 }));
+/** A-10: der vereinbarte Umfang der gewählten Baustelle. */
+const listLeistungsumfang = vi.fn(async (ids: string[]): Promise<unknown[]> => { void ids; return []; });
 const listMaterials = vi.fn(async () => materialien);
 vi.mock('@/lib/db/materials', () => ({
   listMaterials: () => listMaterials(),
@@ -296,6 +299,15 @@ describe('Handwerksschein', () => {
     expect(await screen.findByText(/Deine Einsätze an diesem Tag/)).toBeInTheDocument();
     const feld = await screen.findByLabelText<HTMLSelectElement>('Baustelle');
     expect(feld.value).toBe('B-001');
+  });
+
+  it('fragt den vereinbarten Umfang der gewählten Baustelle an und bietet ihn beim Material an (A-10)', async () => {
+    listLeistungsumfang.mockResolvedValue([{ projekt: 'x', angebot: 'q1', nummer: 'AN-2026-0102', nachtrag: false,
+      positionen: [{ art: 'position', label: 'Waschtisch', menge: 2, einheit: 'Stk', arbeitszeit: false }] }]);
+    zeichne();
+    expect(await screen.findByText('Laut Angebot vereinbart')).toBeInTheDocument();
+    expect(listLeistungsumfang.mock.calls.every(([ids]) => ids.length === 1 && !!ids[0])).toBe(true);
+    listLeistungsumfang.mockResolvedValue([]);
   });
 
   it('waehlt NICHT vor, wenn der Monteur auf zwei Baustellen war', async () => {

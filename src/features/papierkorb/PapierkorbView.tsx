@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import { useAuth } from '@/app/AuthContext';
-import { isTopLevel } from '@/lib/permissions';
+import { isGF, isTopLevel } from '@/lib/permissions';
 import { useModul } from '@/lib/useModule';
 import {
   deleteQuote, listVerworfeneAngebote, updateQuote, zaehleVerworfeneAngebote, type AngebotImPapierkorb,
@@ -64,8 +64,10 @@ type Frage = { art: 'angebot'; a: Angebot } | { art: 'schein'; s: Schein };
  * Ausgestellte Belege kommen nie hierher: ein versendetes Angebot wird
  * abgelehnt oder ersetzt, ein unterschriebener Schein storniert.
  *
- * FÜR DIE FÜHRUNG. Der Monteur hat für seine eigenen Scheine weiter den
- * Umschalter „verworfene anzeigen“ in der Scheinliste.
+ * FÜR DIE FÜHRUNG — und wer „Angebote schreiben“ darf (A-13): der sieht nur
+ * die Angebote und holt sie zurück; endgültig löscht die Führung. Der Monteur
+ * hat für seine eigenen Scheine weiter den Umschalter „verworfene anzeigen“
+ * in der Scheinliste.
  *
  * MODULE: Die Angebote stehen nur da, wenn das Modul Angebote an ist, die
  * Scheine nur mit dem Modul Handwerksscheine. Sind beide aus, gibt es die
@@ -75,7 +77,8 @@ export default function PapierkorbView() {
   const { user, company } = useAuth();
   const toast = useToast();
   const angeboteAn = useModul('angebote');
-  const scheineAn = useModul('scheine');
+  const fuehrung = user ? isGF(user.role) : false;
+  const scheineAn = useModul('scheine') && fuehrung;
   const spitze = user ? isTopLevel(user.role) : false;
   const frist = company?.papierkorbFristTage ?? null;
 
@@ -167,9 +170,11 @@ export default function PapierkorbView() {
       >
         Wiederherstellen
       </Button>
-      <Button variant="ghost" disabled={!!laufend} onClick={() => setFrage({ art: 'angebot', a })}>
-        Endgültig löschen
-      </Button>
+      {fuehrung && (
+        <Button variant="ghost" disabled={!!laufend} onClick={() => setFrage({ art: 'angebot', a })}>
+          Endgültig löschen
+        </Button>
+      )}
     </ListRow>
   );
 
@@ -205,12 +210,14 @@ export default function PapierkorbView() {
       <PageHeader
         ort="Einstellungen"
         title="Papierkorb"
-        subtitle="Verworfene Entwürfe wiederherstellen oder löschen"
+        subtitle={fuehrung ? 'Verworfene Entwürfe wiederherstellen oder löschen' : 'Verworfene Entwürfe wiederherstellen'}
         hilfe={
           <>
             Hier liegt, was verworfen wurde: {angeboteAn && 'Angebotsentwürfe'}{angeboteAn && scheineAn && ' und '}
             {scheineAn && 'Entwürfe von Handwerksscheinen'}. Wiederherstellen macht daraus wieder einen Entwurf.
-            Endgültig löschen lässt sich nicht rückgängig machen; beim Schein gehen Zeiten, Material und Fotos mit.
+            {fuehrung
+              ? 'Endgültig löschen lässt sich nicht rückgängig machen; beim Schein gehen Zeiten, Material und Fotos mit.'
+              : 'Endgültig löschen kann die Leitung.'}{' '}
             Ausgestellte Belege kommen nie hierher: ein versendetes Angebot wird abgelehnt oder ersetzt, ein
             unterschriebener Schein storniert. Von selbst wird nichts gelöscht.
           </>

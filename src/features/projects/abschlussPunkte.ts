@@ -1,4 +1,5 @@
 import type { AbschlussLage } from '@/lib/db/projects';
+import { datumAT } from '@/lib/datum';
 import { fmtStd } from '@/lib/time';
 import { ZIEL } from '@/features/dashboard/start/ziele';
 
@@ -28,6 +29,30 @@ export function abschlussPunkte(l: AbschlussLage): AbschlussPunkt[] {
       key: 'anforderungen',
       text: l.offeneAnforderungen === 1 ? 'Eine Materialanforderung ist nicht erledigt' : `${l.offeneAnforderungen} Materialanforderungen sind nicht erledigt`,
       weg: { text: 'Zu den Anforderungen', zu: () => ZIEL.anforderungen('offen') },
+    });
+  }
+  const a = l.offeneAngebote;
+  if (a) {
+    const weg = a.eines
+      ? { text: 'Zum Angebot', zu: () => ZIEL.angebot(a.eines!.id) }
+      : { text: 'Zu den Angeboten', zu: (nr: string) => ZIEL.angeboteZu(nr) };
+    if (a.versendet > 0) {
+      punkte.push({
+        key: 'angebote',
+        text: `${a.versendet === 1 ? 'Ein Angebot liegt' : `${a.versendet} Angebote liegen`} beim Kunden${a.linkOffen > 0 ? ', mit offenem Annahme-Link' : ''}. Nimmt er an, ist die Baustelle wieder aktiv`,
+        weg,
+      });
+    }
+    if (a.entwuerfe > 0) {
+      punkte.push({ key: 'angebotsentwuerfe', text: a.entwuerfe === 1 ? 'Ein Angebot ist noch Entwurf' : `${a.entwuerfe} Angebote sind noch Entwurf`, weg });
+    }
+  }
+  if (l.kommendeTermine > 0) {
+    const tag = l.naechsterTermin ?? '';
+    punkte.push({
+      key: 'termine',
+      text: l.kommendeTermine === 1 ? `Ein Termin am ${datumAT(tag)} bleibt im Plan` : `${l.kommendeTermine} Termine ab ${datumAT(tag)} bleiben im Plan`,
+      weg: { text: 'Im Einsatzplan öffnen', zu: () => ZIEL.tag(tag) },
     });
   }
   if ((l.unverrechneteScheine ?? 0) > 0) {
@@ -66,10 +91,14 @@ export function abschlussPunkte(l: AbschlussLage): AbschlussPunkt[] {
  */
 export function nachSchlussText(l: AbschlussLage): string | null {
   const n = l.nachSchlussrechnung;
-  if (!n || (n.scheine <= 0 && n.minuten <= 0)) return null;
+  if (!n) return null;
+  const material = n.material ?? 0;
   const teile = [
     ...(n.scheine > 0 ? [n.scheine === 1 ? 'ein unterschriebener Schein' : `${n.scheine} unterschriebene Scheine`] : []),
     ...(n.minuten > 0 ? [`${fmtStd(n.minuten)} h Arbeitszeit`] : []),
+    ...(material > 0 ? [material === 1 ? 'eine Materialausgabe' : `${material} Materialausgaben`] : []),
   ];
-  return `Nach der Schlussrechnung dazugekommen: ${teile.join(' und ')} — gilt mit der Pauschale als verrechnet.`;
+  if (teile.length === 0) return null;
+  const letzter = teile.pop();
+  return `Nach der Schlussrechnung dazugekommen: ${teile.length > 0 ? `${teile.join(', ')} und ` : ''}${letzter} — gilt mit der Pauschale als verrechnet.`;
 }

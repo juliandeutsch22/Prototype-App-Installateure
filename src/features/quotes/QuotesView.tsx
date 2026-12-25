@@ -25,8 +25,8 @@ import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { calcTotals, cent, discountLabel, positionNetto, rabattAnteil, titelSummen, type InvoicePosition, type PositionsArt } from '@/features/invoices/totals';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { todayStr, localDateStr, fmtStunden } from '@/lib/time';
-import { isGF } from '@/lib/permissions';
-import { EINGANG_DRINGLICHKEITEN, type Abrechnungsart, type EingangDringlichkeit, type InvoiceDiscount, type Quote } from '@/types';
+import { darfAngeboteSchreiben, isGF } from '@/lib/permissions';
+import { EINGANG_DRINGLICHKEITEN, type Abrechnungsart, type Customer, type EingangDringlichkeit, type InvoiceDiscount, type Liegenschaft, type Quote } from '@/types';
 import { DRINGLICHKEIT_TEXT } from '@/features/auftragseingang/eingangText';
 import type { WithId } from '@/lib/db/core';
 import InfoHint from '@/components/InfoHint';
@@ -66,6 +66,7 @@ import { AB_TABLET } from '@/lib/breiten';
 import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
+import LiegenschaftVorschlaege from '@/features/liegenschaften/LiegenschaftVorschlaege';
 import { zuordnungAenderung } from '@/features/liegenschaften/liegenschaftText';
 import AnnahmeZiel from './AnnahmeZiel';
 import { zielBereit, zielVorgabe, type AnnahmeZielWert } from './annahmeZiel';
@@ -356,6 +357,10 @@ export default function QuotesView() {
   /** Liegenschaft und Top (M02c) — nur mit der Unterfähigkeit; die Annahme gibt sie an die Baustelle weiter. */
   const liegenschaftenAn = useModul('kunden.liegenschaften');
   const [ort, setOrt] = useState({ liegenschaftId: '', topId: '' });
+  /** Die gewählte Liegenschaft — für die Vorschläge (A-11). */
+  const [liegenschaft, setLiegenschaft] = useState<Liegenschaft | null>(null);
+  /** Übernommen steht der Ansprechpartner unter „Weitere Angaben“ — die gehen dann auf, sonst verschwände er vor den Augen. */
+  const [vorOrtUebernommen, setVorOrtUebernommen] = useState(false);
   /*
     NACHTRAG ZU EINER BAUSTELLE (A3, F6): das Angebot gehört schon vor der
     Annahme zu ihr — die Akte zeigt es, und die Annahme (auch über den Link)
@@ -478,7 +483,9 @@ export default function QuotesView() {
     vom Juni rechnet beim Bearbeiten mit dem Satz, mit dem er entstand.
   */
   const vatRate = bearbeitet?.vatRate ?? company?.rates?.vatRate ?? INVOICE_DEFAULTS.vatRate;
-  const darfAendern = user ? isGF(user.role) : false;
+  const darfAendern = user ? darfAngeboteSchreiben(user) : false;
+  /** Annehmen bleibt bei der Führung — auch wo jemand Angebote schreiben darf (A-13). */
+  const darfAnnehmen = user ? isGF(user.role) : false;
   // „Neues Angebot“ aus „Suchen oder springen“ (F15): `?neu` öffnet das Formular — nur, wo der Knopf steht.
   useNeuAusAdresse(() => setFormOffen(true), darfAendern);
 
@@ -641,6 +648,8 @@ export default function QuotesView() {
     setQuoteDate(todayStr());
     setAddress('');
     setOrt({ liegenschaftId: '', topId: '' });
+    setLiegenschaft(null);
+    setVorOrtUebernommen(false);
     setNachtragZu(null);
     setNachtragHinweis(null);
     setVorOrt(LEER_VOR_ORT);
@@ -708,6 +717,16 @@ export default function QuotesView() {
     Baustelle noch nicht bekannt (Entwurf zum Bearbeiten geöffnet), wird sie
     nachgefragt. Ohne Kunden an einer Seite (Altdaten) bleibt sie.
   */
+  function kundeWaehlen(id: string, k: WithId<Customer> | null) {
+    const vorher = kunde?.address;
+    setCustomerId(id);
+    setKunde(k);
+    nachtragZumKunden(id);
+    // Vorschlag, nicht Überschreiben: nur ein leeres Feld oder der
+    // unveränderte Vorschlag des vorigen Kunden wird ersetzt (G3).
+    if (!address || address === vorher) setAddress(k?.address ?? '');
+  }
+
   function nachtragZumKunden(neuerKunde: string) {
     const n = nachtragZu;
     if (!n || !neuerKunde) return;
@@ -842,7 +861,10 @@ export default function QuotesView() {
           setKunde(v.kunde);
         }
         setAddress(v.ort);
-        if (v.liegenschaft) setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
+        if (v.liegenschaft) {
+          setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
+          setLiegenschaft(v.liegenschaft);
+        }
         setValidUntil(standardGueltigkeit());
         setFormOffen(true);
       }
@@ -853,6 +875,21 @@ export default function QuotesView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [neuFuerSchluessel, user]);
+
+  /*
+    VON DER STARTSEITE ZU EINER GRUPPE (A-16): `/quotes?gruppe=arbeit` rollt
+    dorthin, sobald die Liste steht — am Handy stehen die Entwürfe sonst unter
+    allem, was beim Kunden liegt. Danach geht der Parameter weg, sonst spränge
+    die Liste bei jeder Rückkehr aus einem Angebot wieder.
+  */
+  const zurGruppe = suchParameter.get('gruppe');
+  useEffect(() => {
+    if (!zurGruppe || loading) return;
+    document.getElementById(`gruppe-${zurGruppe}`)?.scrollIntoView?.({ block: 'start' });
+    const rest = new URLSearchParams(suchParameter);
+    rest.delete('gruppe');
+    setSuchParameter(rest, { replace: true });
+  }, [zurGruppe, loading, suchParameter, setSuchParameter]);
 
   /*
     AUS DER BAUSTELLENAKTE (A3, F6): `/quotes?baustelle=<id>` öffnet ein
@@ -1164,8 +1201,8 @@ export default function QuotesView() {
     */
     const knapp = (handy || tafel) && darfAendern && !schonAngenommen;
     const nachfassen = q.status === 'Versendet' && abgelaufen(q);
-    const annehmenInsMenue = knapp && (q.status === 'Entwurf' || nachfassen);
-    const fassungInsMenue = knapp && q.status === 'Versendet' && !nachfassen;
+    const annehmenInsMenue = darfAnnehmen && knapp && (q.status === 'Entwurf' || nachfassen);
+    const fassungInsMenue = darfAnnehmen && knapp && q.status === 'Versendet' && !nachfassen;
     const frist = fristZustand(q, heute);
     return (
     <ListRow
@@ -1222,7 +1259,7 @@ export default function QuotesView() {
       {darfAendern && (q.status === 'Versendet' || q.status === 'Entwurf') && (
         schonAngenommen ? (
           <Marke>Fassung {schonAngenommen.quoteNumber} angenommen</Marke>
-        ) : annehmenInsMenue ? null : (
+        ) : annehmenInsMenue || !darfAnnehmen ? null : (
           <Button variant="ghost" loading={busy} onClick={annehmen}>
             Annehmen → Baustelle
           </Button>
@@ -1322,15 +1359,7 @@ export default function QuotesView() {
               id="anqk"
               value={customerId}
               kunde={kunde}
-              onChange={(id, k) => {
-                const vorher = kunde?.address;
-                setCustomerId(id);
-                setKunde(k);
-                nachtragZumKunden(id);
-                // Vorschlag, nicht Überschreiben: nur ein leeres Feld oder der
-                // unveränderte Vorschlag des vorigen Kunden wird ersetzt (G3).
-                if (!address || address === vorher) setAddress(k?.address ?? '');
-              }}
+              onChange={kundeWaehlen}
               pflicht
               required
             />
@@ -1339,17 +1368,36 @@ export default function QuotesView() {
               && (!nachtragHinweis.ungeprueft || (nachtragZu?.id === nachtragHinweis.ungeprueft && nachtragZu.kundeId === undefined))
               && <Hinweiszeile role="status"><p>{nachtragHinweis.text}</p></Hinweiszeile>}
             {liegenschaftenAn && user && (
-              <LiegenschaftAuswahl
-                companyId={user.companyId}
-                idPrefix="anqliegenschaft"
-                liegenschaftId={ort.liegenschaftId}
-                topId={ort.topId}
-                onChange={(w) => {
-                  setOrt({ liegenschaftId: w.liegenschaftId, topId: w.topId });
-                  // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort der Leistung.
-                  if (w.liegenschaft?.anschrift && !address.trim()) setAddress(w.liegenschaft.anschrift);
-                }}
-              />
+              <>
+                <LiegenschaftAuswahl
+                  companyId={user.companyId}
+                  idPrefix="anqliegenschaft"
+                  liegenschaftId={ort.liegenschaftId}
+                  topId={ort.topId}
+                  onChange={(w) => {
+                    setLiegenschaft(w.liegenschaft);
+                    setOrt({ liegenschaftId: w.liegenschaftId, topId: w.topId });
+                    // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort der Leistung.
+                    if (w.liegenschaft?.anschrift && !address.trim()) setAddress(w.liegenschaft.anschrift);
+                  }}
+                />
+                <LiegenschaftVorschlaege
+                  companyId={user.companyId}
+                  liegenschaft={ort.liegenschaftId ? liegenschaft : null}
+                  topId={ort.topId}
+                  heute={todayStr()}
+                  kundeGewaehlt={customerId}
+                  adresse={address}
+                  adresseName="Ort der Leistung"
+                  ansprechpartner={{ name: vorOrt.name, telefon: vorOrt.telefon }}
+                  onKunde={(k) => kundeWaehlen(k.id, k)}
+                  onAdresse={setAddress}
+                  onAnsprechpartner={(a) => {
+                    setVorOrt((v) => ({ ...v, name: a.name, telefon: a.telefon }));
+                    setVorOrtUebernommen(true);
+                  }}
+                />
+              </>
             )}
             <AdresseFeld
               id="anqadr"
@@ -1366,7 +1414,7 @@ export default function QuotesView() {
             */}
             <WeitereAngaben
               titel={`Weitere Angaben · ${quoteDate !== todayStr() ? `vom ${datumAT(quoteDate)} · ` : ''}gültig bis ${datumAT(validUntil)}${nachtragZu ? ` · Nachtrag zu ${nachtragZu.nummer}` : ''}`}
-              offen={(!!bearbeitet && bearbeitet.validUntil !== standardGueltigkeit()) || !!nachtragZu}
+              offen={(!!bearbeitet && bearbeitet.validUntil !== standardGueltigkeit()) || !!nachtragZu || vorOrtUebernommen}
             >
               {/* A12: das Datum auf dem Angebot — beim Versand bietet die Rückfrage an, es auf heute zu setzen. */}
               <InputField
@@ -1800,8 +1848,8 @@ export default function QuotesView() {
           </div>
         ) : (
           tafel
-            ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} className="angebote-spalte">{gruppe(g)}</div>)}</div>
-            : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map(gruppe)}</div>
+            ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="angebote-spalte sprung-ziel">{gruppe(g)}</div>)}</div>
+            : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="sprung-ziel">{gruppe(g)}</div>)}</div>
         )}
         {/* Während gesucht wird, geht die Suche über alle — Nachladen betrifft dann nichts. */}
         {!loading && !suchbegriff && (

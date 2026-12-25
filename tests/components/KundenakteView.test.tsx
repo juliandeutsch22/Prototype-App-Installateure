@@ -22,8 +22,12 @@ import type { Customer, Project, Quote, UidPruefung, Wartung } from '@/types';
  * aussehen lassen.
  */
 
+/** Der Stand, den die Akte beim Speichern mitschickt (A-2, E-F14). */
+const STAND = 1_790_000_000_000;
+
 const KUNDE: Customer & { id: string } = {
   id: 'k1',
+  updatedAt: STAND,
   companyId: 'perl',
   name: 'Hausverwaltung Nord',
   address: 'Ringstraße 3, 2700 Wiener Neustadt',
@@ -571,8 +575,8 @@ describe('Zahlungsziel, Skonto und Nachlass in der Akte (G-11)', () => {
     await bediener.type(screen.getByLabelText('Skontofrist (Tage)'), '10');
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
     await vi.waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({
-      zahlungszielTage: null, skontoProzent: 3, skontoTage: 10, nachlassProzent: null,
-    })));
+      zahlungszielTage: null, skontoProzent: 3, skontoTage: 10,
+    }), STAND));
   });
 });
 
@@ -639,8 +643,49 @@ describe('Die Stammdaten bearbeiten — in der Akte statt woanders', () => {
 
     await screen.findByText(/3 Baustellen nachgezogen/);
     expect(updateCustomer).toHaveBeenCalledWith(
-      'perl', 'k1', expect.objectContaining({ name: 'Hausverwaltung Süd' }),
+      'perl', 'k1', { name: 'Hausverwaltung Süd' }, STAND,
     );
+  });
+
+  it('schickt nur das geänderte Feld — und immer den Namen, damit der Schreibweg bleibt (A-2)', async () => {
+    const bediener = userEvent.setup();
+    zeige();
+    await bearbeite();
+    await bediener.type(await screen.findByLabelText('E-Mail'), 'x');
+    await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith(
+      'perl', 'k1', { name: 'Hausverwaltung Nord', email: 'office@hv-nord.atx' }, STAND,
+    ));
+  });
+
+  it('inzwischen anderswo dieselbe Angabe geändert: fragt nach; eine andere fragt nicht (A-2, E-F14)', async () => {
+    const bediener = userEvent.setup();
+    // GEGENPROBE: ohne das Rollen bleibt die Frage unter der Speicherleiste, und der Knopf ist nur grau.
+    const gerollt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { gerollt.push(this.textContent ?? ''); };
+    zeige();
+    await bearbeite();
+    await bediener.type(await screen.findByLabelText('E-Mail'), 'x');
+    updateCustomer.mockImplementationOnce(async () => {
+      kunden = [{ ...KUNDE, name: 'HV Nord GmbH', email: 'neu@hv-nord.at', updatedAt: STAND + 5 }];
+      throw Object.assign(new Error('Der Kunde wurde inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+    await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/während hier bearbeitet wurde: E-Mail\./)).toBeInTheDocument();
+    expect(updateCustomer).toHaveBeenCalledTimes(1);
+    expect(gerollt.some((t) => t.startsWith('Inzwischen geändert — übernehmen?'))).toBe(true);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    await bediener.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
+    // Der neue Name des anderen geht mit, nicht der alte vom Öffnen — sonst wäre er zurückgesetzt.
+    updateCustomer.mockImplementationOnce(async () => {
+      kunden = [{ ...KUNDE, name: 'HV Nord GmbH', email: 'neu@hv-nord.at', notes: 'neu', updatedAt: STAND + 9 }];
+      throw Object.assign(new Error('Der Kunde wurde inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+    await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateCustomer).toHaveBeenLastCalledWith(
+      'perl', 'k1', { name: 'HV Nord GmbH', email: 'office@hv-nord.atx' }, STAND + 9,
+    ));
+    expect(screen.queryByText('Inzwischen geändert — übernehmen?')).toBeNull();
   });
 
   it('Runde 6, M6: fragt bei einer geänderten PLZ, die nicht passt, nach — und speichert auf Bestätigung', async () => {
@@ -656,7 +701,7 @@ describe('Die Stammdaten bearbeiten — in der Akte statt woanders', () => {
     expect(within(dialog).getByText(/PLZ „82“/)).toBeInTheDocument();
     expect(updateCustomer).not.toHaveBeenCalled();
     await bediener.click(within(dialog).getByRole('button', { name: 'Trotzdem speichern' }));
-    await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({ plz: '82' })));
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({ plz: '82' }), STAND));
   });
 
   it('Runde 6, M6: eine E-Mail ohne Endung wird schon im Feld gemeldet; ein unveränderter Altbestand fragt nicht', async () => {
@@ -958,7 +1003,7 @@ describe('Kundenart und UID in der Akte', () => {
     await bediener.selectOptions(await screen.findByLabelText('Kundenart'), 'unternehmen');
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(updateCustomer).toHaveBeenCalled());
-    expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({ kundenart: 'unternehmen' }));
+    expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({ kundenart: 'unternehmen' }), STAND);
   });
 });
 

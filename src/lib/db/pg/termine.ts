@@ -96,8 +96,13 @@ export function terminAnlegen(companyId: string, t: TerminEingabe, kennung?: str
   return anlegen(TERMINE, companyId, bereinigt(t), undefined, kennung);
 }
 
-export function terminAendern(id: string, t: TerminEingabe): Promise<void> {
-  return aendern(TERMINE, id, bereinigt(t));
+/**
+ * Nur, was in `t` steht, wird geändert (N-P-6). `stand`: das `updatedAt`, auf
+ * dem die Eingabe beruht — ist es überholt, `SL409` (siehe `aendern`).
+ */
+export function terminAendern(id: string, t: Partial<TerminEingabe>, stand?: number): Promise<void> {
+  const zeile = bereinigt(t as TerminEingabe);
+  return aendern(TERMINE, id, Object.fromEntries(Object.keys(t).map((f) => [f, zeile[f]])), undefined, stand);
 }
 
 export function terminLoeschen(id: string): Promise<void> {
@@ -117,7 +122,7 @@ function bereinigt(t: TerminEingabe): Record<string, unknown> {
     zeitBis: leer(t.zeitBis),
     projectNumber: leer(t.projectNumber),
     customerId: leer(t.customerId),
-    teilnehmer: [...new Set(t.teilnehmer)],
+    teilnehmer: [...new Set(t.teilnehmer ?? [])],
     notiz: leer(t.notiz),
   };
 }

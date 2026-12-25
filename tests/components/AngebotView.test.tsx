@@ -93,10 +93,11 @@ vi.mock('@/features/quotes/angebotPdf', () => ({
 }));
 /* F16: per Mail — welches Angebot (Datum!) als PDF hinausgeht und was gesendet wird. */
 const pdfBlob = vi.fn<(o: unknown) => Promise<Blob>>(async () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+const belegMailStand = vi.fn<() => Promise<{ eingerichtet: boolean; absender?: string; datumMitVersand?: boolean }>>();
 const belegPerMail = vi.fn<(a: unknown) => Promise<object>>(async () => ({ versand: 'v1', an: ['amt@neudorf.at'], kopie: 'office@perl.at', angebotVersendet: true }));
 vi.mock('@/lib/db/belegMail', () => ({
   BelegMailNichtEingerichtet: class extends Error {},
-  belegMailStand: vi.fn(async () => ({ eingerichtet: true, absender: 'office@senklot.at' })),
+  belegMailStand: () => belegMailStand(),
   belegPerMail: (a: unknown) => belegPerMail(a),
   listBelegVersand: vi.fn(async () => []),
 }));
@@ -105,7 +106,7 @@ vi.mock('@/lib/db/belegMail', () => ({
   keinen — so, wie jedes Angebot vor dem Paket dastand.
 */
 vi.mock('@/lib/db/angebotLinks', () => ({
-  listAngebotLinks: vi.fn(async () => []),
+  listAngebotLinks: vi.fn(async () => links),
   angebotLinkErzeugen: vi.fn(),
   angebotLinkWiderrufen: vi.fn(),
   angebotLinkGesehen: vi.fn(async () => undefined),
@@ -122,6 +123,10 @@ vi.mock('@/features/quotes/angebotAnnehmen', () => ({
 }));
 
 const rolle = { wert: 'Geschäftsführung' as string };
+/** Freigabe „Angebote schreiben“ (A-13). */
+let angeboteSchreiben = false;
+/** Die Annahme-Links des Angebots — ab Werk keiner. */
+let links: unknown[] = [];
 const authWert = {
   user: {
     uid: 'chef',
@@ -130,6 +135,7 @@ const authWert = {
     get role() {
       return rolle.wert as 'Geschäftsführung';
     },
+    get angeboteSchreiben() { return angeboteSchreiben; },
     companyId: 'perl',
     docId: 'chef',
   },
@@ -182,7 +188,10 @@ beforeEach(() => {
   fassungen = [];
   kundeScheitert = false;
   rolle.wert = 'Geschäftsführung';
+  angeboteSchreiben = false;
+  links = [];
   vorgaengerStand = 'Versendet';
+  belegMailStand.mockReset().mockResolvedValue({ eingerichtet: true, absender: 'office@senklot.at', datumMitVersand: true });
   updateQuote.mockClear();
   deleteQuote.mockClear();
   pdf.mockClear();
@@ -194,7 +203,30 @@ beforeEach(() => {
 
 /* PER MAIL (F16): der Knopf am Schritt, A12 auch hier, und was hinausgeht. */
 describe('Angebot per Mail (F16)', () => {
-  it('Entwurf mit zurückliegendem Datum: erst das Datum auf heute, dann das PDF mit dem neuen Datum, dann senden', async () => {
+  /* N-A-2: das PDF trägt das neue Datum, am Entwurf ändert die App nichts — das macht die Function nach dem Senden. */
+  it('Entwurf mit zurückliegendem Datum: PDF und Versand tragen das neue Datum, gespeichert wird vor dem Senden nichts (N-A-2)', async () => {
+    const nutzer = userEvent.setup();
+    authWert.company = { id: 'perl', name: 'Perl Installationen', belegMailAntwort: 'office@perl.at' };
+    angebot = { ...ANGEBOT, status: 'Entwurf', quoteDate: '2026-09-01', validUntil: '2026-10-01' };
+    pdfBlob.mockClear();
+    belegPerMail.mockClear();
+    belegPerMail.mockRejectedValueOnce(new Error('Der Mailserver hat nicht geantwortet.'));
+    zeige();
+    await nutzer.click(await waitFor(() => handlung({ name: 'Per Mail senden' })));
+    const fenster = await screen.findByRole('dialog', { name: 'Angebot per Mail' });
+    await nutzer.type(within(fenster).getByRole('textbox', { name: /^An/ }), 'amt@neudorf.at');
+    await nutzer.click(await within(fenster).findByRole('button', { name: 'Senden' }));
+    expect(await within(fenster).findByText(/Der Mailserver hat nicht geantwortet/)).toBeInTheDocument();
+    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
+    expect((pdfBlob.mock.calls[0][0] as { quote: { quoteDate: string } }).quote.quoteDate).toBe(heute);
+    expect(belegPerMail.mock.calls[0][0]).toMatchObject({ angebotsdatum: { datum: heute } });
+    // Gescheitert: der Entwurf behält sein Datum, und das Fenster bietet den Schalter weiter an.
+    expect(updateQuote).not.toHaveBeenCalled();
+    expect(within(fenster).getByRole('switch', { name: /statt 01\.09\.2026/ })).toBeChecked();
+  });
+
+  it('gleich geblieben, wenn die Function das noch nicht kann: erst das Datum, dann senden', async () => {
+    belegMailStand.mockResolvedValue({ eingerichtet: true, absender: 'office@senklot.at' });
     const nutzer = userEvent.setup();
     authWert.company = { id: 'perl', name: 'Perl Installationen', belegMailAntwort: 'office@perl.at' };
     angebot = { ...ANGEBOT, status: 'Entwurf', quoteDate: '2026-09-01', validUntil: '2026-10-01' };
@@ -211,7 +243,8 @@ describe('Angebot per Mail (F16)', () => {
     await waitFor(() => expect(belegPerMail).toHaveBeenCalled());
     const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
     expect(updateQuote).toHaveBeenCalledWith(ANGEBOT.id, expect.objectContaining({ quoteDate: heute }));
-    expect(updateQuote.mock.invocationCallOrder[0]).toBeLessThan(pdfBlob.mock.invocationCallOrder[0]);
+    expect(updateQuote.mock.invocationCallOrder[0]).toBeLessThan(belegPerMail.mock.invocationCallOrder[0]);
+    expect(belegPerMail.mock.calls[0][0]).not.toHaveProperty('angebotsdatum');
     expect((pdfBlob.mock.calls[0][0] as { quote: { quoteDate: string } }).quote.quoteDate).toBe(heute);
     expect(belegPerMail.mock.calls[0][0]).toMatchObject({ art: 'angebot', beleg: ANGEBOT.id, an: ['amt@neudorf.at'] });
   });
@@ -907,6 +940,82 @@ async function amHandy(pruefung: () => Promise<void>) {
   DIE HAUPTAKTION FOLGT DEM STAND (V11, zweite Runde). Gegenprobe: vorher war
   in jedem Stand „PDF herunterladen“ der gefüllte Knopf.
 */
+/*
+  A-13: mit „Angebote schreiben“ alles bis zum Versand — Annehmen,
+  Zurücknehmen und der Annahme-Link bleiben bei der Führung.
+  GEGENPROBE: hinge alles an EINER Bedingung wie vorher, stünden hier
+  entweder keine Schritte oder auch „Annehmen“ und „Annahme-Link“.
+*/
+describe('Mit „Angebote schreiben“ (A-13)', () => {
+  const imMenue = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
+    return screen.getAllByRole('menuitem').map((m) => m.textContent);
+  };
+  const alles = () => document.body.textContent ?? '';
+  beforeEach(() => {
+    rolle.wert = 'Verwaltung';
+    angeboteSchreiben = true;
+    authWert.company = { ...authWert.company, modules: { 'angebote.online_annahme': true } };
+  });
+
+  it('Entwurf: bearbeiten, senden, als versendet markieren, ablehnen, kopieren, verwerfen', async () => {
+    angebot = { ...ANGEBOT, status: 'Entwurf' };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Per Mail senden' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Bearbeiten' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Als versendet markieren' })).toBeInTheDocument();
+    expect(alles()).not.toMatch(/Annehmen|Annahme-Link/);
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Als Kopie anlegen', 'Verwerfen']);
+  });
+
+  it('versendet: Neue Fassung und Mail, das PDF als Hauptaktion — kein Annehmen, kein Link', async () => {
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Per Mail senden' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Neue Fassung' })).toBeInTheDocument();
+    expect(alles()).not.toMatch(/Annehmen|Annahme-Link/);
+    expect([...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((x) => x.textContent)).toEqual(['PDF herunterladen']);
+  });
+
+  it('versendet mit offenem Link: sein Stand steht da, zurückziehen und „Zurück in den Entwurf“ nicht', async () => {
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    links = [{
+      id: 'l1', quoteId: ANGEBOT.id, zustand: 'offen', erzeugtAm: Date.parse('2026-10-01T09:00:00Z'), erzeugtVonName: 'Chefin',
+      gueltigBis: '2099-01-01', fassung: 2, abrechnung: 'Pauschal', neuereFassung: null,
+    }];
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Annahme per Link' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /zurückziehen|widerrufen|Neuer Link/i })).toBeNull();
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Als Kopie anlegen']);
+  });
+
+  it('angenommen: senden und kopieren, nicht zurücknehmen; im Papierkorb wiederherstellen', async () => {
+    angebot = { ...ANGEBOT, status: 'Angenommen', projectId: 'p1', projectNumber: 'B-2026-0007' };
+    const { unmount } = zeige();
+    await screen.findByRole('heading', { name: /Positionen \(/ });
+    expect(await imMenue()).toEqual(['Per Mail senden …', 'Als Kopie anlegen']);
+    unmount();
+    angebot = { ...ANGEBOT, status: 'Verworfen', verworfenAm: Date.parse('2026-11-02T09:00:00+01:00') };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zum Papierkorb' })).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: die Führung hat mit offenem Link Annehmen und „Zurück in den Entwurf“', async () => {
+    rolle.wert = 'Projektleiter';
+    angeboteSchreiben = false;
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    links = [{
+      id: 'l1', quoteId: ANGEBOT.id, zustand: 'offen', erzeugtAm: Date.parse('2026-10-01T09:00:00Z'), erzeugtVonName: 'Chefin',
+      gueltigBis: '2099-01-01', fassung: 2, abrechnung: 'Pauschal', neuereFassung: null,
+    }];
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Annehmen → Baustelle' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Annahme per Link' })).toBeInTheDocument();
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Zurück in den Entwurf', 'Als Kopie anlegen']);
+  });
+});
+
 describe('Hauptaktion nach dem Stand', () => {
   const gefuellt = () => [...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((e) => e.textContent);
   const faelle: [string, Partial<Quote>, string][] = [

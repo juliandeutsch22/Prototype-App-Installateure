@@ -111,7 +111,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Zeitfelder: Aufteilen und Einfügen kopieren keine Werte, der abgetrennte Teil zeigt „Nachpflege“ | Fachlich: kopierte Kilometer oder Mengen stünden doppelt da |
 | Zeitfelder: Freitext in einem Feld wird bei der Löschung eines Kunden nicht gefunden | Datenschutz: über den Namen allein träfe es Namensvettern — wie beim Kommentar der Buchung |
 | Liegenschaften (Stand 59, E62): freie Beteiligte (ohne Kundenstamm) haben keine eigene Datenauskunft | Datenschutz: über den Namen allein träfe es Namensvettern; sie lassen sich entfernen (echte Löschung, Journal geleert) oder zum Kunden machen |
-| Liegenschaften: keine abweichende Rechnungsanschrift je Rechnung | Fachlich (Befund 4): eine Rechnung geht an den Kunden der Baustelle; Sammelrechnung kommt mit M13 |
+| Liegenschaften: keine abweichende Rechnungsanschrift je Rechnung, keine Sammelrechnung über mehrere Baustellen | **Offen, kein gültiger Grund** (E-B9): „kommt mit M13“ ist entfallen, der Auftraggeber entscheidet. Seit Paket 22 wird der Beteiligte „Rechnungsempfänger“ beim Anlegen von Eingang, Angebot und Baustelle zuerst als Kunde vorgeschlagen |
 | Nachrichten (Stand 61, E64): keine Ende-zu-Ende-Verschlüsselung | Sicherheit/Technik: Schlüssel über mehrere Geräte, Vormerkung ohne Netz, Push-Vorschau, Meldeweg und Löschfristen schlössen sie aus; vertraulich ist das Gespräch gegenüber Betrieb, Kollegen, Support und Plattform, die App behauptet nirgends mehr |
 | Nachrichten: ein Rücklauf aus der Sicherung bringt keine privaten Gespräche zurück | Datenschutz: die Führung lädt Sicherung und Auszug herunter; private Gespräche gehören den Teilnehmern. Die Sicherung der Datenbank durch den Betreiber bleibt unberührt |
 | Nachrichten: ob eine Betriebsvereinbarung nötig ist | Liegt beim Betrieb (Betriebsrat, Kanzlei; ArbVG §§ 96, 96a); die App weist beim Einschalten darauf hin und verzichtet auf Lesebestätigung, Online-Status und Auswertung |
@@ -332,7 +332,8 @@ Nachtlauf darf nicht wegzuklicken sein.
 - **Die Verwaltung sieht beim Eingang nicht, dass sein Angebot im
   Papierkorb liegt,** und damit auch „Wieder öffnen“ nicht; Führung und
   Buchhaltung sehen beides. Grund: Rechte — die Verwaltung liest keine
-  Angebote.
+  Angebote. Seit Paket 22 gilt das nur noch ohne die Freigabe „Angebote
+  schreiben“ (A-13): mit ihr sieht die Verwaltung beides.
 - **Offene Korrekturanträge bei ausgeschaltetem Schalter** stehen nicht auf
   der Startseite, bleiben aber unter „Zeiterfassung“ abschließbar. Grund
   fachlich: ein ausgeschaltetes Modul meldet sich nicht auf der Startseite.
@@ -1441,3 +1442,17 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Grund: liegt bei der Lohnverrechnung — beides hängt von der Art der Beendigung und vom Entgelt ab (§ 10 UrlG).
 - **Der Support sieht im Einblick keinen Urlaub und kein Zeitkonto**, auch nicht die Umrechnung und die Hinweise.
   Grund: Datenschutz; ohne die Grundlagen stünde dort eine falsche Zahl.
+
+### Neu mit Paket 22, Auftragskette (25.12.2026)
+
+- **Vor der Auslieferung von Paket 22 versendete Angebote haben keinen festgehaltenen Empfänger** (A-5). Grund:
+  Altdaten — die Anschrift von damals ist nirgends gespeichert, und die Produktion wird nicht umgeschrieben. Ihr PDF
+  nimmt den Namen, der am Angebot steht, und die heutige Anschrift und UID.
+- **Steht ein Preis in der Bezeichnung einer Angebotsposition, sieht ihn auch der Monteur** im „Vereinbarten Umfang“
+  (A-10). Grund: fachlich — die Bezeichnung ist der Text der Leistung; Preise, Rabatte, Summen und Textzeilen
+  gehen nicht mit.
+- **Mit „Angebote schreiben“ lässt sich ein Angebot nicht annehmen und kein Annahme-Link erzeugen oder
+  zurückziehen** (A-13). Grund: rechtlich — die Annahme schließt den Vertrag, und der Link trägt die Rechtstexte;
+  beides bleibt bei Projektleitung, Geschäftsführung und Administration.
+- **„Angebote nachfassen“ sieht nur die Führung**, nicht wer „Angebote schreiben“ darf (A-16). Grund: fachlich —
+  nachgefasst wird von dem, der auch annimmt; in der Liste stehen dieselben Gruppen für beide.

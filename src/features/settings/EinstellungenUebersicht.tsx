@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@/app/AuthContext';
-import { unterseitenFuer } from '@/app/navigation';
+import { unterseitenFuer, zusatzrechte } from '@/app/navigation';
 import { isTopLevel } from '@/lib/permissions';
 import { uidFehler } from '@/lib/uid';
 import { ibanFehler } from '@shared/iban';
@@ -196,11 +196,11 @@ export default function EinstellungenUebersicht() {
   const seiten = useMemo(
     () =>
       user
-        ? unterseitenFuer('/settings', user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, company?.modules).filter(
+        ? unterseitenFuer('/settings', user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, company?.modules, zusatzrechte(user, company)).filter(
             (s) => s.pfad !== 'uebersicht',
           )
         : [],
-    [user, company?.wochenplanFuerAlle, company?.modules],
+    [user, company],
   );
 
   const treffer = useMemo(() => {

@@ -103,6 +103,7 @@ const kundenAdressePruefen = vi.fn<Pruefliste>(async () => pruefListe());
 const kundenOhneKundenart = vi.fn<Pruefliste>(async () => ohneArtListe());
 const kundenZuPruefenAnzahl = vi.fn<(c: string) => Promise<{ adressePruefen: number; ohneKundenart: number }>>(async () => ({ adressePruefen: 3, ohneKundenart: 2 }));
 vi.mock('@/lib/db/customers', () => ({
+  kundenNachNamen: vi.fn(async () => []),
   searchCustomers: (c: string, begriff: string, max?: number) =>
     searchCustomers(c, begriff, max),
   createCustomer: (...a: unknown[]) => createCustomer(...(a as [])),

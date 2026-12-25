@@ -79,8 +79,8 @@ describe('Katalog der Themen', () => {
     expect(keys.length).toBeGreaterThan(20);
     // Genau eines fehlt mit Absicht: dass der Support ohne Freigabe im Betrieb war, blendet niemand aus (S-4).
     expect(keys.filter((k) => !leitung.has(k))).toEqual(['notzugang']);
-    // Die Zeilen, die als Thema übernommen werden (Nachrichten, Meldungen, Eingang, nicht verrechnete Scheine und Stunden).
-    for (const k of ['nachrichten', 'nachricht-meldungen', 'eingaenge', 'scheine', 'stunden', 'ohne-buchung']) expect(leitung.has(k), k).toBe(true);
+    // Die Zeilen, die als Thema übernommen werden (Nachrichten, Meldungen, Eingang, nicht verrechnete Scheine und Stunden, Angebote zum Nachfassen).
+    for (const k of ['nachrichten', 'nachricht-meldungen', 'eingaenge', 'scheine', 'stunden', 'ohne-buchung', 'angebote']) expect(leitung.has(k), k).toBe(true);
   });
 
   /*

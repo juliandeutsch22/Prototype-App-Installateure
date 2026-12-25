@@ -562,6 +562,8 @@ export interface AppUser {
   stundenInsBudget?: boolean;
   /** Freigabe „Kunden pflegen“ — wirkt für Verwaltung und Buchhaltung (siehe `darfKundenPflegen`). */
   kundenPflegen?: boolean;
+  /** Freigabe „Angebote schreiben“ (A-13) — wie oben, siehe `darfAngeboteSchreiben`. */
+  angeboteSchreiben?: boolean;
   /** Freigaben seit 30.09.2026 (M37, M38) — wirken nur in der passenden Rolle. */
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
@@ -630,6 +632,8 @@ export interface CurrentUser {
   docId: string;
   /** Aus der eigenen Zeile in `users`; die Grenze zieht die Datenbank. */
   kundenPflegen?: boolean;
+  /** Freigabe „Angebote schreiben“ (A-13) — wie oben, siehe `darfAngeboteSchreiben`. */
+  angeboteSchreiben?: boolean;
   /** Freigaben seit 30.09.2026 (M37, M38) — wirken nur in der passenden Rolle. */
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
@@ -766,6 +770,8 @@ export interface Quote {
   verworfenVonName?: string | null;
   /** Firmendaten beim Versand (`aussteller_staende`, seit 24.10.2026); ein Entwurf hat keine. Setzt nur die Datenbank. */
   ausstellerStand?: string;
+  /** Der Empfänger beim Versand (A-5); fehlt beim Entwurf und bei Angeboten von vorher. Setzt nur die Datenbank. */
+  empfaengerStand?: { name?: string | null; address?: string | null; vatId?: string | null } | null;
   /**
    * Wann der Status so gesetzt wurde — hält die Datenbank fest (17 G,
    * 12.10.2026). Ältere Angebote haben keinen Zeitpunkt.
@@ -1110,6 +1116,8 @@ export interface Customer {
   notes?: string;
   active?: boolean;
   createdAt?: number;
+  /** Letzte Änderung — der Stand, auf dem eine Eingabe beruht (E-F14). */
+  updatedAt?: number;
 }
 
 
@@ -1187,6 +1195,8 @@ export interface Project {
   /** Wunschtermin des Kunden aus dem Eingang (A8), `JJJJ-MM-TT`. */
   wunschtermin?: string | null;
   createdAt?: number;
+  /** Letzte Änderung — der Stand, auf dem eine Eingabe beruht (E-F14). */
+  updatedAt?: number;
 }
 
 /**

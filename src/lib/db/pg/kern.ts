@@ -632,12 +632,19 @@ function pruefeTreffer(tabelle: string, anzahl: number | null): void {
   }
 }
 
-/** Aktualisiert; companyId wird NICHT verändert. */
+/**
+ * Aktualisiert; companyId wird NICHT verändert.
+ *
+ * `stand`: das `updatedAt`, auf dem die Eingabe beruht (E-F14). Steht in der
+ * Datenbank ein anderes, wird nichts geschrieben und `SL409` gemeldet. Auf
+ * Millisekunden verglichen, genauer führt die App Zeitpunkte nicht.
+ */
 export async function aendern(
   tabelle: string,
   id: string,
   daten: Record<string, unknown>,
   client?: SupabaseClient,
+  stand?: number,
 ): Promise<void> {
   const c = derClient(client);
   const { companyId: _weg, ...rest } = daten;
@@ -650,11 +657,15 @@ export async function aendern(
     Schreibvorgang ebenso stillschweigend hingenommen.
   */
   if (Object.keys(zeile).length === 0) return;
-  const { error, count } = await c
+  let aenderung = c
     .from(tabelle)
     .update(zeile, { count: 'exact' })
     .eq('id', id);
+  if (stand) aenderung = aenderung.gte('updated_at', new Date(stand).toISOString()).lt('updated_at', new Date(stand + 1).toISOString());
+  const { error, count } = await aenderung;
   if (error) throw new Error(error.message);
+  // Ob überholt, gelöscht oder nicht erlaubt, klärt das neuerliche Laden (`lib/standabgleich.ts`).
+  if (stand && count === 0) throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
   pruefeTreffer(tabelle, count);
   eigeneAenderung(tabelle);
 }

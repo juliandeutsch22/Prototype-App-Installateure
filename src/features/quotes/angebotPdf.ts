@@ -46,11 +46,30 @@ export interface AngebotPdfOptionen {
   company: Company;
   quote: Quote;
   /**
-   * Der Kunde aus den Stammdaten — für die Anschrift. Fehlt er (gelöscht,
-   * nicht geladen), steht der Name aus dem Angebot da und als Anschrift der
-   * Ort der Leistung.
+   * Der Kunde aus den Stammdaten — für die Anschrift eines Entwurfs. Fehlt er
+   * (gelöscht, nicht geladen), steht der Name aus dem Angebot da und als
+   * Anschrift der Ort der Leistung.
    */
   kunde?: Pick<Customer, 'name' | 'address' | 'vatId'> | null;
+}
+
+/**
+ * AN WEN DAS ANGEBOT GEHT (Durchsicht 23.11.2026, A-5). Der Entwurf zeigt den
+ * Kunden von heute; ab dem Versand gilt der festgehaltene Stand. Vorher
+ * wanderte jede Änderung an der Kundenakte rückwirkend auf Angebote, die
+ * längst beim Kunden lagen.
+ *
+ * Angebote von vor dem Stand: Der Name am Angebot war seit jeher fest, also
+ * gilt er; Anschrift und UID von damals hat niemand festgehalten — da bleibt
+ * nur die heutige.
+ */
+function empfaengerVon(q: Quote, kunde: AngebotPdfOptionen['kunde']) {
+  if (q.status === 'Entwurf' || q.status === 'Verworfen') {
+    return { name: kunde?.name || q.customerName, adresse: kunde?.address, uid: kunde?.vatId };
+  }
+  const stand = q.empfaengerStand;
+  if (stand) return { name: stand.name || q.customerName, adresse: stand.address ?? undefined, uid: stand.vatId ?? undefined };
+  return { name: q.customerName || kunde?.name, adresse: kunde?.address, uid: kunde?.vatId };
 }
 
 export async function buildAngebotPdf(o: AngebotPdfOptionen) {
@@ -68,13 +87,10 @@ export async function buildAngebotPdf(o: AngebotPdfOptionen) {
     Mutter, das Zinshaus). Der Ort der Leistung steht deshalb eigens unter dem
     Titel.
   */
-  const anschrift = o.kunde?.address?.trim() || q.address;
+  const an = empfaengerVon(q, o.kunde);
+  const anschrift = an.adresse?.trim() || q.address;
   briefkopf(doc, company);
-  empfaenger(doc, company, {
-    name: o.kunde?.name || q.customerName,
-    adresse: anschrift,
-    uid: o.kunde?.vatId,
-  });
+  empfaenger(doc, company, { name: an.name, adresse: anschrift, uid: an.uid });
   kopfdaten(doc, [
     ['Angebotsnummer', q.quoteNumber],
     ['Angebotsdatum', fmtDatum(q.quoteDate)],

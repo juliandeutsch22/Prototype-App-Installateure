@@ -87,6 +87,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
   'angebot_widerrufe_offen',
+  // A-16 (Durchsicht 23.11.2026): offene Angebote zum Nachfassen.
+  'angebote_offen_stand',
   // N-P-3 (Durchsicht 23.11.2026): fragt nur, ob die Sitzung angemeldet ist.
   'angemeldet_pruefen',
   'annahme_agb_datei',
@@ -99,6 +101,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'austritt_folgen',
   'auszug_teil',
   'baustelle_abschluss_lage',
+  // A-10 (Durchsicht 23.11.2026): der vereinbarte Umfang ohne Preise.
+  'baustelle_leistungsumfang',
   'baustelle_materialstand',
   'baustelle_ruecktrittsfrist',
   'baustelle_verwendung',

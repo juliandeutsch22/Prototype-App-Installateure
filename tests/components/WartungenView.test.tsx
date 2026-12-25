@@ -55,6 +55,7 @@ const wartung = (
 let bestand: (Wartung & { id: string })[] = [];
 
 const listWartungen = vi.fn(async () => bestand);
+const getWartung = vi.fn(async (_c: string, id: string): Promise<(Wartung & { id: string }) | null> => bestand.find((w) => w.id === id) ?? null);
 const wartungErledigt = vi.fn(async () => undefined);
 const createWartung = vi.fn(async () => 'neu');
 const updateWartung = vi.fn(async () => undefined);
@@ -63,7 +64,8 @@ const wartungEingeplant = vi.fn(async () => undefined);
 const wartungEinplanen = vi.fn(async (_id: string, nummer: string | null) => nummer ?? 'B-2026-0015');
 const suchen = vi.fn(async (_c: string, begriff: string) =>
   bestand.filter((w) => `${w.customerName} ${w.anlage} ${w.address ?? ''}`.toLowerCase().includes(begriff.toLowerCase())));
-const wartungTagBerichtigen = vi.fn(async () => undefined);
+/** Hinterlässt wie die Datenbank einen neuen Stand. */
+const wartungTagBerichtigen = vi.fn(async () => 4711);
 /* Die festgehaltenen Ausführungen (17 G) — leer wie bei einer Anlage von vor dem 12.10.2026. */
 const listAusfuehrungen = vi.fn(async (): Promise<{ id: string; companyId: string; wartungId: string; am: string; baustelle?: string }[]> => []);
 
@@ -78,7 +80,7 @@ vi.mock('@/lib/db/wartungen', () => ({
   wartungTagBerichtigen: (...a: unknown[]) => wartungTagBerichtigen(...(a as [])),
   listAusfuehrungen: () => listAusfuehrungen(),
   // A9: der Sprung von der Startseite holt die Wartung einzeln.
-  getWartung: async (_c: string, id: string) => bestand.find((w) => w.id === id) ?? null,
+  getWartung: (c: string, id: string) => getWartung(c, id),
   /* Die Suche des Servers: hier über den Bestand, wie die Datenbank mitten im Wort. */
   searchWartungen: (c: string, b: string) => suchen(c, b),
 }));
@@ -179,7 +181,10 @@ beforeEach(() => {
   listWartungen.mockClear();
   wartungErledigt.mockClear();
   createWartung.mockClear();
-  updateWartung.mockClear();
+  updateWartung.mockReset();
+  updateWartung.mockResolvedValue(undefined);
+  getWartung.mockReset();
+  getWartung.mockImplementation(async (_c, id) => bestand.find((w) => w.id === id) ?? null);
   wartungEingeplant.mockClear();
   wartungEinplanen.mockClear();
   suchen.mockClear();
@@ -815,10 +820,61 @@ describe('Eine Wartung mit Anlagendaten bearbeiten', () => {
     await nutzer.click(handlung({ name: 'Speichern' }));
 
     await waitFor(() => expect(updateWartung).toHaveBeenCalled());
-    expect((updateWartung.mock.calls[0] as unknown[])[1]).toMatchObject({
-      hinweis: 'Schlüssel beim Nachbarn',
-      hersteller: 'Vaillant', typ: 'ecoTEC plus', seriennummer: '21184500', baujahr: 2018, preis: 149,
-    });
+    // Seit N-P-4 geht nur mit, was geändert wurde — die Anlagendaten bleiben dadurch, wie sie sind.
+    expect((updateWartung.mock.calls[0] as unknown[])[1]).toEqual({ hinweis: 'Schlüssel beim Nachbarn' });
+  });
+});
+
+/*
+  „ERLEDIGT“ EINES KOLLEGEN BLEIBT (Durchsicht 23.11.2026, N-P-4). Das
+  Formular schrieb alles zurück, was beim Öffnen dastand: ein geänderter
+  Hinweis setzte die Fälligkeit wieder auf den alten Tag, und die gewartete
+  Anlage stand wieder als überfällig da.
+*/
+describe('Gleichzeitig bearbeitet und erledigt (N-P-4)', () => {
+  const VORHER = { customerId: 'k1', zuletztAm: '2025-04-10', address: 'Hauptplatz 1', updatedAt: 1000 };
+  const NACHHER = { ...VORHER, zuletztAm: '2026-10-19', updatedAt: 2000 };
+  async function oeffnen(nutzer: ReturnType<typeof userEvent.setup>) {
+    bestand = [wartung('w1', 'Bäckerei Stein', '2026-04-10', VORHER)];
+    zeichne();
+    await nutzer.click(await waitFor(() => handlung({ name: /Bäckerei Stein/ })));
+    await nutzer.click(handlung({ name: 'Bearbeiten' }, await screen.findByRole('dialog', { name: 'Wartung' })));
+    updateWartung.mockImplementationOnce(async () => { throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' }); });
+    getWartung.mockResolvedValue(wartung('w1', 'Bäckerei Stein', '2027-10-19', NACHHER));
+  }
+
+  it('ein geänderter Hinweis lässt die Fälligkeit in Ruhe und fragt nicht', async () => {
+    const nutzer = userEvent.setup();
+    await oeffnen(nutzer);
+    await nutzer.type(screen.getByLabelText('Hinweis'), 'Schlüssel');
+    await nutzer.click(handlung({ name: 'Speichern' }));
+    await waitFor(() => expect(updateWartung).toHaveBeenCalledTimes(2));
+    expect(updateWartung).toHaveBeenLastCalledWith('w1', { hinweis: 'Schlüssel' }, 2000);
+    expect(screen.queryByText('Inzwischen geändert — übernehmen?')).toBeNull();
+  });
+
+  it('wer selbst am Termin geändert hat, wird gefragt', async () => {
+    const nutzer = userEvent.setup();
+    await oeffnen(nutzer);
+    fireEvent.change(screen.getByLabelText('Nächster Termin'), { target: { value: '2026-11-20' } });
+    await nutzer.click(handlung({ name: 'Speichern' }));
+    expect(await screen.findByText(/während hier bearbeitet wurde: Zuletzt gewartet, Nächster Termin\./)).toBeInTheDocument();
+    expect(updateWartung).toHaveBeenCalledTimes(1);
+    await nutzer.click(handlung({ name: 'Übernehmen' }));
+    expect(screen.getByLabelText('Nächster Termin')).toHaveValue('2027-10-19');
+    expect(screen.getByLabelText('Zuletzt gewartet')).toHaveValue('2026-10-19');
+  });
+
+  it('ein geleerter Standort wird wirklich leer', async () => {
+    const nutzer = userEvent.setup();
+    await oeffnen(nutzer);
+    updateWartung.mockReset();
+    updateWartung.mockResolvedValue(undefined);
+    await nutzer.clear(screen.getByLabelText(/^Standort/));
+    await nutzer.click(handlung({ name: 'Speichern' }));
+    await waitFor(() => expect(updateWartung).toHaveBeenCalledTimes(1));
+    // Weggelassen hieße „nicht ändern“ — die Akte meldete „geändert“, und die Adresse stand weiter da.
+    expect((updateWartung.mock.calls[0] as unknown[])[1]).toMatchObject({ address: null });
   });
 });
 
@@ -837,6 +893,7 @@ describe('Den Tag der letzten Wartung berichtigen', () => {
   const haken = () => screen.queryByRole('switch', { name: 'Der 10.04.2025 war falsch — berichtigen' });
 
   it('mit Haken: erst berichtigen, dann speichern', async () => {
+    bestand = bestand.map((w) => ({ ...w, updatedAt: 1000 }));
     const nutzer = userEvent.setup();
     await bearbeiten(nutzer);
     expect(haken()).toBeNull();
@@ -846,7 +903,9 @@ describe('Den Tag der letzten Wartung berichtigen', () => {
     await nutzer.click(handlung({ name: 'Speichern' }));
 
     await waitFor(() => expect(updateWartung).toHaveBeenCalledTimes(1));
-    expect(wartungTagBerichtigen).toHaveBeenCalledWith('w1', '2025-04-01');
+    expect(wartungTagBerichtigen).toHaveBeenCalledWith('w1', '2025-04-01', 1000);
+    // Weiter geht es auf dem Stand, den das Berichtigen hinterlässt — nicht auf einem neu geladenen.
+    expect((updateWartung.mock.calls[0] as unknown[])[2]).toBe(4711);
     expect(wartungTagBerichtigen.mock.invocationCallOrder[0]).toBeLessThan(updateWartung.mock.invocationCallOrder[0]);
   });
 

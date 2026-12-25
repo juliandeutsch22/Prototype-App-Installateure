@@ -220,8 +220,8 @@ function AngebotMitAntwort({
     try {
       await downloadAngebotPdf({
         company: firmaAus(stand),
-        quote: q,
-        kunde: stand.kunde ? { name: stand.kunde.name ?? q.customerName, address: stand.kunde.address, vatId: stand.kunde.vatId } : null,
+        // Der Schnappschuss des Links ist der Empfänger — das PDF zeigt denselben wie diese Seite (A-5).
+        quote: { ...q, empfaengerStand: stand.kunde ?? null },
       });
     } catch {
       setPdfFehler('Das PDF konnte nicht erzeugt werden. Bitte erneut versuchen.');

@@ -435,6 +435,26 @@ describe('Rollen im eigenen Betrieb', () => {
     for (const [lage, anspruch] of LAGEN.slice(0, ROLLEN.length)) ist[lage] = (await lesbarImBetrieb(anspruch)).sort();
     expect(ist).toEqual(LESBAR);
   }, 300_000);
+
+  /*
+    A-13: „Angebote schreiben“ öffnet der Verwaltung genau die Angebote und
+    was an ihnen hängt, sonst keine Tabelle — und auch damit nichts von B.
+    GEGENPROBE: ohne die Migration fehlt die Spalte, rot.
+  */
+  it('mit „Angebote schreiben“ liest die Verwaltung die Angebote dazu, sonst nichts — und nichts von B', async () => {
+    const [lage, anspruch] = LAGEN.find(([l]) => l === 'Verwaltung')!;
+    await db.query('savepoint recht');
+    try {
+      await db.query('update public.users set angebote_schreiben = true where id = $1', [PERSON_A.Verwaltung]);
+      expect((await lesbarImBetrieb(anspruch)).sort())
+        .toEqual([...LESBAR.Verwaltung, 'angebot_links', 'annahme_agb_dateien', 'quote_lines', 'quotes'].sort());
+      for (const t of ['quotes', 'quote_lines', 'angebot_links', 'annahme_agb_dateien', 'beleg_versand']) {
+        expect(await durchgelassen(t, anspruch), `${t} — ${lage}`).toEqual([]);
+      }
+    } finally {
+      await db.query('rollback to savepoint recht');
+    }
+  }, 300_000);
 });
 
 /** Sichten, die angemeldete Konten lesen dürfen und die nicht mit den Rechten des Lesers laufen. */

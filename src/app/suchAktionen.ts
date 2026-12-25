@@ -1,6 +1,6 @@
 import type { Company, CurrentUser } from '@/types';
 import { canAccess, zusatzrechte } from './navigation';
-import { canWriteWorkSheet, darfKundenPflegen, isGF } from '@/lib/permissions';
+import { canWriteWorkSheet, darfAngeboteSchreiben, darfKundenPflegen, isGF } from '@/lib/permissions';
 import { istAn } from '@/lib/module';
 
 /**
@@ -40,7 +40,7 @@ export function suchAktionen(user: CurrentUser | null | undefined, company: Comp
     darf('/material') && { text: 'Material anfordern', auch: 'Bestellen Anforderung', ziel: '/material' },
     darf('/worksheets') && canWriteWorkSheet(r) && { text: 'Neuer Schein', auch: 'Handwerksschein Regieschein', ziel: '/worksheet' },
     darf('/invoices') && r !== 'Projektleiter' && { text: 'Neue Rechnung', auch: 'Rechnung erstellen stellen', ziel: '/invoices?neu' },
-    darf('/quotes') && isGF(r) && { text: 'Neues Angebot', auch: 'Angebot erstellen', ziel: '/quotes?neu' },
+    darf('/quotes') && darfAngeboteSchreiben(user) && { text: 'Neues Angebot', auch: 'Angebot erstellen', ziel: '/quotes?neu' },
     darf('/customers') && darfKundenPflegen(user) && { text: 'Neuer Kunde', auch: 'Kunde anlegen', ziel: '/customers?neu' },
     darf('/admin-projects') && isGF(r) && { text: 'Neue Baustelle', auch: 'Baustelle anlegen Auftrag', ziel: '/admin-projects?neu' },
     darf('/wartungen') && isGF(r) && { text: 'Neue Wartung', auch: 'Wartung anlegen', ziel: '/wartungen?neu' },

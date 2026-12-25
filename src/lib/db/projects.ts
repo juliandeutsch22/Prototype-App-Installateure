@@ -73,12 +73,12 @@ export function createProject(companyId: string, p: NewProject, kennung?: string
 /** Was beim Ändern mitgeht — `null` leert Abrechnungsart und Stundenbudget (siehe `pg/projects.ts`). */
 export type ProjektAenderung = pg.ProjektAenderung;
 
-export function updateProject(id: string, data: ProjektAenderung): Promise<void> {
-  return pg.updateProject(id, data);
+export function updateProject(id: string, data: ProjektAenderung, stand?: number): Promise<void> {
+  return pg.updateProject(id, data, stand);
 }
 
-export function baustelleUmnummern(id: string, neu: string): Promise<void> {
-  return pg.baustelleUmnummern(id, neu);
+export function baustelleUmnummern(id: string, neu: string, stand?: number): Promise<number | undefined> {
+  return pg.baustelleUmnummern(id, neu, stand);
 }
 
 export function deleteProject(id: string): Promise<void> {
@@ -147,4 +147,10 @@ export function baustellenBudgetLage(abProzent: number): Promise<{ ueber: number
 /** Meldet Änderungen an den Baustellen — siehe `pg.baustellenBeobachten`. */
 export function baustellenBeobachten(companyId: string, beiAenderung: () => void): () => void {
   return pg.baustellenBeobachten(companyId, beiAenderung);
+}
+
+export type { Leistungsumfang, UmfangZeile } from './pg/projects';
+/** Was vereinbart ist, ohne Preise — höchstens 500 Baustellen je Anfrage (A-10). */
+export function listLeistungsumfang(projektIds: string[]): Promise<pg.Leistungsumfang[]> {
+  return pg.listLeistungsumfang(projektIds);
 }

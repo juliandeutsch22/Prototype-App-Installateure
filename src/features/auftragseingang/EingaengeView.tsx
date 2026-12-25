@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { listEingaenge, zaehleOffeneEingaenge, type EingangZeiger } from '@/lib/db/auftragseingaenge';
 import { darfEingangErfassen } from '@/lib/permissions';
 import { useModul } from '@/lib/useModule';
-import type { Auftragseingang, Customer, EingangStand } from '@/types';
-import type { WithId } from '@/lib/db/core';
+import type { Auftragseingang, EingangStand } from '@/types';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Angaben from '@/components/Angaben';
@@ -62,7 +61,7 @@ export default function EingaengeView() {
     AUS DER KUNDEN- ODER LIEGENSCHAFTSAKTE (V3): „Neuer Eingang“ mit Kunde,
     Ort und Liegenschaft vorbelegt — ohne zweite Kundensuche.
   */
-  const [vorbelegt, setVorbelegt] = useState<{ kunde: WithId<Customer> | null; liegenschaftId?: string; topId?: string; ort: string } | null>(null);
+  const [vorbelegt, setVorbelegt] = useState<ComponentProps<typeof EingangFormular>['vorbelegt'] | null>(null);
   const neuFuer = neuFuerLesen(parameter);
   const neuFuerSchluessel = neuFuer ? JSON.stringify(neuFuer) : null;
   useEffect(() => {
@@ -74,7 +73,7 @@ export default function EingaengeView() {
       if (darfEingangErfassen(user.role)) {
         setVorbelegt({
           kunde: v.kunde, ort: v.ort,
-          ...(v.liegenschaft ? { liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' } : {}),
+          ...(v.liegenschaft ? { liegenschaft: v.liegenschaft, topId: neuFuer.top ?? '' } : {}),
         });
         setNeu(true);
       }

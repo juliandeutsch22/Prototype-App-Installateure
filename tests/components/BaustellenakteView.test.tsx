@@ -19,8 +19,12 @@ import { kundeWaehlen } from './kundenAuswahl';
  * zweiten die grössere Hälfte der Belegschaft hängt.
  */
 
+/** Der Stand, den die Akte beim Speichern mitschickt (A-2, E-F14). */
+const STAND = 1_790_000_000_000;
+
 const BAUSTELLE: Project & { id: string } = {
   id: 'b1',
+  updatedAt: STAND,
   companyId: 'perl',
   projectNumber: '2026-101',
   customerId: 'k1',
@@ -57,7 +61,8 @@ let belegschaftWarten: Promise<void> | null = null;
 
 const listProjectsByIds = vi.fn(async () => baustellen);
 const updateProject = vi.fn(async () => undefined);
-const baustelleUmnummern = vi.fn<(a0: string, a1: string) => Promise<void>>(async () => undefined);
+/** Hinterlässt wie die Datenbank einen neuen Stand. */
+const baustelleUmnummern = vi.fn<(a0: string, a1: string, a2?: number) => Promise<number | undefined>>(async () => STAND + 3);
 
 // Termine (Plan 10.4): ohne eigene Prüfung hier leer — geprüft in TermineKarte.test.tsx.
 vi.mock('@/lib/db/termine', () => ({
@@ -80,8 +85,9 @@ vi.mock('@/lib/db/projects', () => ({
   listProjectsByIds: () => listProjectsByIds(),
   // Das Rechnungsfenster schlägt Baustelle und Kunde nach (D3-C13).
   listProjectsByNumbers: async () => [],
+  listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids),
   updateProject: (...a: unknown[]) => updateProject(...(a as [])),
-  baustelleUmnummern: (id: string, neu: string) => baustelleUmnummern(id, neu),
+  baustelleUmnummern: (id: string, neu: string, stand?: number) => baustelleUmnummern(id, neu, stand),
   // A11: der geführte Abschluss.
   baustelleAbschlussLage: async () => ({
     status: 'Aktiv', kommendeEinsaetze: 0, naechsterEinsatz: null, scheinEntwuerfe: 0, offeneAnforderungen: 0,
@@ -90,6 +96,8 @@ vi.mock('@/lib/db/projects', () => ({
   baustelleAbschliessen: async (id: string) => { abgeschlossenAkte(id); return {}; },
 }));
 const abgeschlossenAkte = vi.fn();
+/** A-10: der vereinbarte Umfang ohne Preise — nur für Rollen, die die Angebote nicht lesen. */
+const listLeistungsumfang = vi.fn(async (ids: string[]): Promise<unknown[]> => { void ids; return []; });
 vi.mock('@/lib/db/users', () => ({
   listUsers: async () => {
     if (belegschaftWarten) await belegschaftWarten;
@@ -482,6 +490,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ contactName: 'Herr Huber' }),
+      STAND,
     );
   });
 
@@ -504,6 +513,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ estimatedHours: null }),
+      STAND,
     );
   });
 
@@ -516,10 +526,11 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ billingMode: null }),
+      STAND,
     );
   });
 
-  it('Gegenprobe: unverändertes Budget und Abrechnung bleiben beim Speichern erhalten', async () => {
+  it('schickt nur das geänderte Feld — Budget und Abrechnung bleiben, wie sie sind (A-2)', async () => {
     zeige();
     await bearbeite();
     await userEvent.type(await screen.findByLabelText(/Baustellenadresse/), '!');
@@ -527,7 +538,8 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
 
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
-      expect.objectContaining({ estimatedHours: 40, billingMode: 'Pauschal' }),
+      { address: 'Ringstraße 3, 2700 Wiener Neustadt!' },
+      STAND,
     );
   });
 
@@ -537,7 +549,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad 2. OG');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
-      expect(updateProject).toHaveBeenCalledWith('b1', expect.objectContaining({ bezeichnung: 'Bad 2. OG' })),
+      expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad 2. OG' }, STAND),
     );
   });
 
@@ -587,6 +599,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ billingMode: 'Regie' }),
+      STAND,
     );
   });
 
@@ -602,6 +615,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ customerId: 'k2', customerName: 'Bäckerei Süd' }),
+      STAND,
     );
   });
 
@@ -632,7 +646,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(baustelleUmnummern).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Nummer ändern' }));
 
-    await vi.waitFor(() => expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110'));
+    await vi.waitFor(() => expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110', STAND));
     await vi.waitFor(() => expect(updateProject).toHaveBeenCalled());
     // Die Nummer geht NICHT noch einmal über den gewöhnlichen Weg.
     expect((updateProject.mock.calls[0] as unknown[])[1]).not.toHaveProperty('projectNumber');
@@ -662,6 +676,94 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     await vi.waitFor(() => expect(updateProject).toHaveBeenCalled());
     expect(baustelleUmnummern).not.toHaveBeenCalled();
     expect(screen.queryByText(/Projektnummer ändern\?/)).not.toBeInTheDocument();
+  });
+
+  it('Nummer und ein anderes Feld: erst die Nummer, dann nur das Feld (A-2)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Projektnummer/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '2026-110');
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nummer ändern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 3));
+    expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110', STAND);
+    expect(baustelleUmnummern.mock.invocationCallOrder[0]).toBeLessThan(updateProject.mock.invocationCallOrder[0]);
+  });
+
+  it('beim Umnummern überholt: die fremde Änderung bleibt, die Nummer geht auf dem neuen Stand (A-2)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Projektnummer/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '2026-110');
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad');
+    baustelleUmnummern.mockImplementationOnce(async () => {
+      baustellen = [{ ...BAUSTELLE, description: 'neu vom Büro', updatedAt: STAND + 5 }];
+      throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nummer ändern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 3));
+    expect(baustelleUmnummern).toHaveBeenLastCalledWith('b1', '2026-110', STAND + 5);
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Baustelle gespeichert — jetzt 2026-110')).toBeInTheDocument();
+  });
+
+  /** Einmal „überholt“, und beim neuerlichen Laden steht die Änderung des anderen da. */
+  const inzwischenGeaendert = (fremd: Partial<Project>) => {
+    updateProject.mockImplementationOnce(async () => {
+      baustellen = [{ ...BAUSTELLE, ...fremd, updatedAt: STAND + 5 }];
+      throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+  };
+
+  it('inzwischen anderswo dasselbe Feld geändert: fragt nach, statt still zu überschreiben (A-2, E-F14)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Bezeichnung/);
+    await userEvent.type(feld, 'Bad');
+    inzwischenGeaendert({ bezeichnung: 'Küche', description: 'neu vom Büro' });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Inzwischen geändert — übernehmen?')).toBeInTheDocument();
+    expect(screen.getByText(/während hier bearbeitet wurde: Bezeichnung\./)).toBeInTheDocument();
+    // Bis zur Entscheidung geht nichts hinaus; die eigene Eingabe steht noch da, die andere Änderung ist geholt.
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(feld).toHaveValue('Bad');
+    expect(screen.getByLabelText(/Beschreibung/)).toHaveValue('neu vom Büro');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 5));
+  });
+
+  it('„Übernehmen“ holt den anderen Stand; was sonst getippt ist, bleibt', async () => {
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad');
+    await userEvent.type(screen.getByLabelText(/Baustellenadresse/), '!');
+    inzwischenGeaendert({ bezeichnung: 'Küche' });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue('Küche');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith(
+      'b1', { address: 'Ringstraße 3, 2700 Wiener Neustadt!' }, STAND + 5,
+    ));
+  });
+
+  it('gleich geblieben: verschiedene Felder fragen nicht — beide Änderungen bleiben stehen', async () => {
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad');
+    inzwischenGeaendert({ status: 'Pausiert', estimatedHours: 60 });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 5));
+    expect(screen.queryByText('Inzwischen geändert — übernehmen?')).toBeNull();
+    expect(await screen.findByText('Baustelle gespeichert')).toBeInTheDocument();
   });
 
   it('verwirft die Änderung auf Wunsch wieder', async () => {
@@ -837,6 +939,37 @@ describe('Das Angebot hinter der Baustelle', () => {
     expect(listQuotesForProject).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: /Angebot/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Angebote' })).toBeNull();
+  });
+
+  /*
+    A-10 (Durchsicht 23.11.2026). Gegenprobe: ohne `VereinbarterUmfang` in den
+    Einzelheiten sind beide Prüfungen rot.
+  */
+  it('zeigt den vereinbarten Umfang aus den angenommenen Angeboten mit Verweis — ohne zweite Anfrage (A-10)', async () => {
+    listLeistungsumfang.mockClear();
+    const position = { label: 'Waschtisch', qty: 2, unit: 'Stk', unitPrice: 312.55, netto: 625.1 };
+    angebote = [
+      { id: 'q7', quoteNumber: 'AN-2026-0007', status: 'Angenommen', quoteDate: '2026-09-01', totalNetto: 625.1, positions: [position, { ...position, art: 'text', label: 'wie besprochen' }] },
+      { id: 'q8', quoteNumber: 'AN-2026-0008', status: 'Entwurf', quoteDate: '2026-09-02', totalNetto: 1, positions: [{ ...position, label: 'Entwurfsposition' }] },
+    ] as unknown as typeof angebote;
+    zeige();
+    const abschnitt = (await screen.findByText('Vereinbarter Umfang')).closest('details')!;
+    expect(within(abschnitt).getAllByRole('listitem', { hidden: true }).map((z) => z.textContent)).toEqual(['Waschtisch2\u00a0Stk']);
+    expect(abschnitt).not.toHaveTextContent('312');
+    expect(within(abschnitt).getByRole('link', { name: 'AN-2026-0007', hidden: true })).toHaveAttribute('href', '/quotes/q7');
+    expect(listLeistungsumfang).not.toHaveBeenCalled();
+  });
+
+  it('ohne Zugang zu Angeboten kommt der Umfang ohne Preise aus der Datenbank, ohne Verweis (A-10)', async () => {
+    rolle = 'Verwaltung';
+    nutzer = NUTZER();
+    listLeistungsumfang.mockResolvedValueOnce([{ projekt: BAUSTELLE.id, angebot: 'q7', nummer: 'AN-2026-0007', nachtrag: false,
+      positionen: [{ art: 'position', label: 'Waschtisch', menge: 2, einheit: 'Stk', arbeitszeit: false }] }]);
+    zeige();
+    const abschnitt = (await screen.findByText('Vereinbarter Umfang')).closest('details')!;
+    expect(abschnitt).toHaveTextContent('Waschtisch');
+    expect(within(abschnitt).queryByRole('link', { hidden: true })).toBeNull();
+    expect(listLeistungsumfang).toHaveBeenCalledWith([BAUSTELLE.id]);
   });
 
   it('ohne Angebot sagt die Karte es — und erst, wenn geladen ist (E99)', async () => {

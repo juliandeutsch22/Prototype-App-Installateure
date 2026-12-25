@@ -5,6 +5,7 @@ import type { Wartung, WartungAusfuehrung } from '@/types';
 import type { WithId } from './core';
 import * as pg from './pg/wartungen';
 
+export type WartungAenderung = pg.WartungAenderung;
 export type NewWartung = Omit<Wartung, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
 export function listWartungen(companyId: string, max = 500): Promise<WithId<Wartung>[]> {
@@ -47,8 +48,8 @@ export function createWartung(companyId: string, w: NewWartung, kennung?: string
   return pg.createWartung(companyId, w, kennung);
 }
 
-export function updateWartung(id: string, data: Partial<NewWartung>): Promise<void> {
-  return pg.updateWartung(id, data);
+export function updateWartung(id: string, data: pg.WartungAenderung, stand?: number): Promise<void> {
+  return pg.updateWartung(id, data, stand);
 }
 
 export function deleteWartung(id: string): Promise<void> {
@@ -63,8 +64,8 @@ export function wartungErledigt(
 }
 
 /** Den bisherigen Tag der letzten Wartung durch den richtigen ersetzen (Stand 18, G3). */
-export function wartungTagBerichtigen(id: string, am: string): Promise<void> {
-  return pg.wartungTagBerichtigen(id, am);
+export function wartungTagBerichtigen(id: string, am: string, stand?: number): Promise<number | undefined> {
+  return pg.wartungTagBerichtigen(id, am, stand);
 }
 
 export function wartungEingeplant(id: string, projectNumber: string): Promise<void> {

@@ -1,3 +1,4 @@
+import { WEICHES_TRENNZEICHEN } from '@/lib/wortfugen';
 import type { Invoice, Project, Quote } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { WegSchritt } from '@/components/Lotwege';
@@ -64,7 +65,8 @@ export function baustellenWeg({ baustelle, angenommen, rechnungen, offeneScheine
     {
       name: 'Baustelle',
       fertig: baustelle.status === 'Abgeschlossen',
-      zusatz: baustelle.status === 'Abgeschlossen' ? 'abgeschlossen'
+      // Am Handy fehlt dem Wort je nach Breite bis zu 8 px: dann bricht es an der Fuge, nicht mitten in der Silbe.
+      zusatz: baustelle.status === 'Abgeschlossen' ? `abge${WEICHES_TRENNZEICHEN}schlossen`
         : baustelle.status === 'Pausiert' ? 'pausiert'
         : baustelle.startDate ? `ab ${datumKurz(baustelle.startDate)}` : undefined,
     },

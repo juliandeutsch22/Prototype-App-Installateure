@@ -9,7 +9,7 @@ import { nachtragFolge, ruecknahmeFolge } from '@/features/projects/baustelleVer
 import { TextareaField } from '@/components/Field';
 import { listCustomersByIds } from '@/lib/db/customers';
 import { belegFirma } from '@/lib/db/aussteller';
-import { isGF } from '@/lib/permissions';
+import { darfAngeboteSchreiben, isGF } from '@/lib/permissions';
 import { praefixeVon } from '@/lib/praefixe';
 import { todayStr } from '@/lib/time';
 import { useAmHandy } from '@/lib/breiten';
@@ -149,7 +149,9 @@ export default function AngebotView() {
   const liegenschaftenAn = useModul('kunden.liegenschaften');
 
   const companyId = user?.companyId;
-  const darfAendern = user ? isGF(user.role) : false;
+  const darfAendern = user ? darfAngeboteSchreiben(user) : false;
+  /** Annehmen, Zurücknehmen und der Annahme-Link bleiben bei der Führung (A-13). */
+  const fuehrung = user ? isGF(user.role) : false;
   const baustellenSichtbar = user ? canAccess(user.role, '/admin-projects', company?.modules) : false;
   /** Der Auftragseingang, aus dem das Angebot entstand (M02b) — nur mit der Unterfähigkeit. */
   const eingaengeSichtbar = user ? canAccess(user.role, '/eingaenge', company?.modules) : false;
@@ -247,7 +249,6 @@ export default function AngebotView() {
     angenommenes Angebot, geht der Hinweis auf der Startseite. Scheitert das,
     bleibt er höchstens sieben Tage stehen — kein Grund, die Seite zu stören.
   */
-  const fuehrung = user ? isGF(user.role) : false;
   useEffect(() => {
     if (links.zustand !== 'bereit' || !fuehrung || einblick) return;
     for (const l of links.daten) {
@@ -448,7 +449,7 @@ export default function AngebotView() {
   const abgelaufen = offen && q.validUntil < todayStr();
   /* Ein neuer Annahme-Link: wo heute versendet oder angenommen werden kann (M02a). */
   const linkNeuMoeglich = offen && !nachbarn.angenommen;
-  const linkMoeglich = linkNeuMoeglich && darfAendern && onlineAnnahme && !einblick;
+  const linkMoeglich = linkNeuMoeglich && fuehrung && onlineAnnahme && !einblick;
   const linkListe = links.zustand === 'bereit' ? links.daten : [];
   /*
     K-4: DER KUNDE HAT ÜBER „VERTRAG WIDERRUFEN“ WIDERRUFEN. Das Angebot
@@ -508,7 +509,7 @@ export default function AngebotView() {
       { art: 'bearbeiten' as const, label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`, onSelect: () => navigate(`/quotes?bearbeiten=${q.id}`) },
       { art: 'versenden' as const, label: 'Als versendet markieren', laeuft: busy, onSelect: () => { setDatumHeute(true); setWechselFrage({ q, frage: statusFrage(q, 'versenden') }); } },
     ] : []),
-    ...(offen && !nachbarn.angenommen ? [
+    ...(fuehrung && offen && !nachbarn.angenommen ? [
       { art: 'annehmen' as const, label: 'Annehmen → Baustelle', laeuft: busy, onSelect: () => { setAbrechnung('Pauschal'); setZiel(zielVorgabe(q)); setAnnehmenFragen(true); } },
     ] : []),
     /*
@@ -736,7 +737,7 @@ export default function AngebotView() {
   const annahmeLink = linkListe.length > 0 ? (
     <AnnahmeLinkAbschnitt
       links={linkListe}
-      darfAendern={darfAendern && !einblick}
+      darfAendern={fuehrung && !einblick}
       modulAn={onlineAnnahme}
       neuMoeglich={linkNeuMoeglich}
       onNeu={() => setLinkDialog(true)}
@@ -776,7 +777,8 @@ export default function AngebotView() {
           ? [{ label: 'Als abgelehnt markieren', onSelect: () => setWechselFrage({ q, frage: statusFrage(q, 'ablehnen') }) }]
           : []),
         // A5: der Rückweg, solange der Kunde den Link nicht geöffnet hat (die Datenbank prüft dasselbe).
-        ...(q.status === 'Versendet' && !linkGesehen
+        // Ein offener Link ginge dabei zurück — das bleibt bei der Führung (A-13).
+        ...(q.status === 'Versendet' && !linkGesehen && (fuehrung || !linkListe.some((l) => l.zustand === 'offen'))
           ? [{ label: 'Zurück in den Entwurf', onSelect: () => setWechselFrage({ q, frage: statusFrage(q, 'zurueckInEntwurf') }) }]
           : []),
         // A5: eine im Büro vermerkte Ablehnung lässt sich zurücknehmen — die des Kunden über den Link nicht.
@@ -784,7 +786,7 @@ export default function AngebotView() {
           ? [{ label: 'Ablehnung zurücknehmen', onSelect: () => setWechselFrage({ q, frage: statusFrage(q, 'ablehnungZurueck') }) }]
           : []),
         // A1: der Rückweg aus „Angenommen“ — nicht rot im Menü, die Rückfrage sagt, was geschieht.
-        ...(q.status === 'Angenommen'
+        ...(q.status === 'Angenommen' && fuehrung
           ? [{ label: 'Annahme zurücknehmen', onSelect: () => { setRuecknahmeGrund(''); setRuecknahme(true); } }]
           : []),
         // F16: auch ein angenommenes Angebot geht auf Wunsch noch einmal als Kopie hinaus.
@@ -882,7 +884,7 @@ export default function AngebotView() {
             <b>Vom Kunden widerrufen</b> — {widerrufText.replace('Widerruf des Kunden über den Annahme-Link ', '')}. Bitte die
             Annahme zurücknehmen.
           </p>
-          {darfAendern && !einblick && (
+          {fuehrung && !einblick && (
             <button
               type="button"
               className="link-hinweis min-h-touch"
@@ -953,6 +955,8 @@ export default function AngebotView() {
       {mail && company && kunde.zustand === 'bereit' && (() => {
         const neuesDatum = !mail.nachLink && q.status === 'Entwurf' && mailDatumHeute ? datumAufHeute(q, todayStr()) : null;
         const gilt = neuesDatum ? { ...q, ...neuesDatum } : q;
+        // Der beim Senden frisch gelesene Stand — auf ihm beruht ein vorab gesetztes Datum.
+        let gelesen = q;
         return (
           <BelegMailDialog
             key={`${q.id}-${mail.geaendert ?? 0}`}
@@ -983,15 +987,20 @@ export default function AngebotView() {
                 setMail({ ...mail, geaendert: (mail.geaendert ?? 0) + 1 });
                 throw new Error(GEAENDERT);
               }
+              gelesen = frisch;
               const quote = neuesDatum ? { ...frisch, ...neuesDatum } : frisch;
-              if (neuesDatum) {
-                await updateQuote(q.id, { ...neuesDatum, stand: frisch.updatedAt });
-                // Scheitert das Senden danach, ist das neue Datum trotzdem gespeichert.
-                setAngebot({ zustand: 'bereit', daten: quote });
-              }
               // Ein Entwurf mit den heutigen Firmendaten — der Versand hält genau diese fest.
               return angebotPdfBlob({ company: await belegFirma(company, quote.ausstellerStand), quote, kunde: kunde.daten });
             }}
+            // Scheitert das Senden, behält der Entwurf sein Datum (N-A-2).
+            angebotsdatum={neuesDatum ? {
+              datum: neuesDatum.quoteDate!,
+              gueltigBis: neuesDatum.validUntil,
+              vorher: async () => {
+                await updateQuote(q.id, { ...neuesDatum, stand: gelesen.updatedAt });
+                setAngebot({ zustand: 'bereit', daten: { ...gelesen, ...neuesDatum } });
+              },
+            } : undefined}
             pdfLaden={() => void pdf(gilt)}
             zusatz={<>
               {mail.geaendert && <Hinweiszeile stufe="warn" role="alert"><p>{GEAENDERT}</p></Hinweiszeile>}

@@ -49,7 +49,7 @@ export interface BelegMailWerte {
   frist?: string;
 }
 
-type Stand = { art: 'pruefe' } | { art: 'bereit'; absender: string } | { art: 'nicht' } | { art: 'fehler'; text: string };
+type Stand = { art: 'pruefe' } | { art: 'bereit'; absender: string; datumMitVersand: boolean } | { art: 'nicht' } | { art: 'fehler'; text: string };
 
 export default function BelegMailDialog({
   open,
@@ -59,6 +59,7 @@ export default function BelegMailDialog({
   werte,
   kundenEmail,
   pdfErzeugen,
+  angebotsdatum,
   pdfLaden,
   zusatz,
 }: {
@@ -71,6 +72,12 @@ export default function BelegMailDialog({
   kundenEmail?: string;
   /** Das PDF, genau wie beim „PDF laden“. Läuft erst beim Senden. */
   pdfErzeugen: () => Promise<Blob>;
+  /**
+   * Das neue Angebotsdatum, das im PDF steht (N-A-2). Es gilt am Angebot erst,
+   * wenn die Mail hinausging: Das macht die Function. `vorher` ist der Weg für
+   * eine Function, die das noch nicht kann.
+   */
+  angebotsdatum?: { datum: string; gueltigBis: string; vorher: () => Promise<void> };
   /** Der bisherige Weg: das PDF herunterladen. */
   pdfLaden: () => void;
   /** Was nur dieser Beleg braucht, über den Knöpfen (z. B. „Angebotsdatum auf heute“). */
@@ -100,7 +107,7 @@ export default function BelegMailDialog({
     let weg = false;
     setStand({ art: 'pruefe' });
     belegMailStand()
-      .then((s) => { if (!weg) setStand(s.eingerichtet ? { art: 'bereit', absender: s.absender ?? '' } : { art: 'nicht' }); })
+      .then((s) => { if (!weg) setStand(s.eingerichtet ? { art: 'bereit', absender: s.absender ?? '', datumMitVersand: s.datumMitVersand === true } : { art: 'nicht' }); })
       .catch((e) => { if (!weg) setStand({ art: 'fehler', text: grundAus(e, 'Ob der Mailversand eingerichtet ist, ließ sich nicht klären.') }); });
     if (betrieb) {
       listBelegVersand(betrieb, art, belegId)
@@ -125,8 +132,11 @@ export default function BelegMailDialog({
         setFehler('Das PDF ist größer als 6 MB — zu groß für eine Mail aus der App. Bitte das PDF laden und selbst senden.');
         return;
       }
+      const nachVersand = stand.art === 'bereit' && stand.datumMitVersand;
+      if (angebotsdatum && !nachVersand) await angebotsdatum.vorher();
       const r = await belegPerMail({
         art, beleg: belegId, an: empfaenger.adressen, kopie, betreff: betreff.trim(), text, pdf, mitLink: !!werte.link && text.includes(werte.link),
+        ...(angebotsdatum && nachVersand ? { angebotsdatum: { datum: angebotsdatum.datum, gueltigBis: angebotsdatum.gueltigBis } } : {}),
       });
       toast.success(`${belegWort} ${werte.nummer} an ${r.an.join(', ')} gesendet${r.kopie ? ' — Kopie an den Betrieb' : ''}`);
       if (r.hinweis) toast.error(r.hinweis);

@@ -5,7 +5,7 @@ import type { Abrechnungsart } from '@/types';
 import * as pg from './pg/angebotLinks';
 
 export type {
-  AngebotLink, AngebotLinkZustand, MailStand, NeuerAngebotLink, OffenerWiderruf, Ruecktrittsfrist, UeberLinkAngenommen,
+  AngeboteOffenStand, AngebotLink, AngebotLinkZustand, AngebotsGruppe, MailStand, NeuerAngebotLink, OffenerWiderruf, Ruecktrittsfrist, UeberLinkAngenommen,
 } from './pg/angebotLinks';
 
 export function listAngebotLinks(angebotId: string): Promise<pg.AngebotLink[]> {
@@ -35,6 +35,11 @@ export function angebotLinkGesehen(linkId: string): Promise<void> {
 /** Widerrufe über den Link, deren Annahme noch steht — für die Startseite. */
 export function listOffeneWiderrufe(): Promise<pg.OffenerWiderruf[]> {
   return pg.listOffeneWiderrufe();
+}
+
+/** Für die Startseite der Führung: offene Angebote zum Nachfassen (A-16). */
+export function angeboteOffenStand(heute: string, anzahl: number): Promise<pg.AngeboteOffenStand | undefined> {
+  return pg.angeboteOffenStand(heute, anzahl);
 }
 
 /** Für das Einsatzformular: früheste Arbeit nach der Rücktrittsfrist (K-4). */

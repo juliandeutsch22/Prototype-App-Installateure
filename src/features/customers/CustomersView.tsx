@@ -15,6 +15,7 @@ import {
   kundenZuPruefenAnzahl,
   naechsteKundennummer,
   createCustomer,
+  listCustomersByIds,
   updateCustomer,
   deleteCustomer,
   assignProjectToCustomer,
@@ -43,6 +44,9 @@ import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { uidSperrt } from '@/lib/uid';
 import { konditionenEntwurf, konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
 import KonditionenFelder from './KonditionenFelder';
+import { KUNDE_GRUPPEN, KUNDE_NAMEN, kundeAenderung, kundeAlsEntwurf } from './kundenEntwurf';
+import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
+import StandRueckfrage from '@/components/StandRueckfrage';
 import { grundAus } from '@/lib/fehlerGrund';
 import { angabenZuPruefen, mailFehler, plzFehler } from '@/lib/adresse';
 import { gleichnamigeKunden, rueckfrageText, schluessel } from './gleichnamig';
@@ -171,10 +175,14 @@ export default function CustomersView() {
   /** Der Import wählt seine Datei aus dem ⋯ des Seitenkopfs heraus. */
   const kundenImport = useRef<KundenImportGriff>(null);
 
+  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (E-F14). */
+  const [standFrage, setStandFrage] = useState<StandFrage<NewCustomer> | null>(null);
+
   const formSchliessen = () => {
     setFormOffen(false);
     setBearbeitet(null);
     setForm(LEER);
+    setStandFrage(null);
   };
   /** Die Kennung des nächsten Eintrags: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
   const kennung = useRef(crypto.randomUUID());
@@ -345,7 +353,8 @@ export default function CustomersView() {
 
   async function speichernBestaetigt(bestaetigt: { gleichNamig?: boolean; angaben?: boolean }) {
     const trotzdem = !!bestaetigt.gleichNamig;
-    if (!user || !form.name.trim()) return;
+    // Die Eingabetaste speichert auch — die Rückfrage geht vor.
+    if (!user || !form.name.trim() || standFrage) return;
     // Eine falsch geschriebene UID hält auf — nur wenn sie geändert wurde (M10).
     const uidFalsch = uidSperrt(form.vatId, bearbeitet?.vatId);
     if (uidFalsch) {
@@ -373,7 +382,21 @@ export default function CustomersView() {
     setError(null);
     try {
       if (bearbeitet) {
-        const nachgezogen = await updateCustomer(user.companyId, bearbeitet.id, form);
+        const { ergebnis: nachgezogen = 0, ueberholt } = await abgeglichenSpeichern({
+          daten: bearbeitet,
+          entwurf: form,
+          alsEntwurf: kundeAlsEntwurf,
+          gruppen: KUNDE_GRUPPEN,
+          laden: async () => (await listCustomersByIds(user.companyId, [bearbeitet.id]))[0],
+          schreiben: (eingabe, grundlage) =>
+            updateCustomer(user.companyId, bearbeitet.id, kundeAenderung(eingabe, kundeAlsEntwurf(grundlage)), grundlage.updatedAt),
+        });
+        if (ueberholt) {
+          setBearbeitet(ueberholt.daten);
+          setForm(ueberholt.entwurf);
+          setStandFrage(ueberholt.frage);
+          return;
+        }
         toast.success(
           // Runde 3, G9: sagen, WAS nachgezogen wurde — und nur, wenn sich der Name dort geändert hat.
           nachgezogen > 0
@@ -396,7 +419,8 @@ export default function CustomersView() {
             return;
           }
         }
-        await createCustomer(user.companyId, form, kennung.current);
+        // Ohne Leerzeichen am Rand, wie beim Umbenennen — sonst findet ihn die Frage nach Gleichnamigen nicht (A-15).
+        await createCustomer(user.companyId, { ...form, name: form.name.trim() }, kennung.current);
         toast.success('Kunde angelegt');
       }
       setForm(LEER);
@@ -502,6 +526,7 @@ export default function CustomersView() {
     }
     setBearbeitet(null);
     setForm(LEER);
+    setStandFrage(null);
     setFormOffen(true);
     // Die nächste freie Kundennummer als Vorschlag (M12) — scheitert es, bleibt das Feld leer.
     void Promise.resolve()
@@ -708,24 +733,8 @@ export default function CustomersView() {
                             onSelect: () => {
                               setBearbeitet(k);
                               setFormOffen(true);
-                              setForm({
-                                name: k.name,
-                                address: k.address ?? '',
-                                strasse: k.strasse ?? '',
-                                plz: k.plz ?? '',
-                                ort: k.ort ?? '',
-                                land: k.land ?? 'AT',
-                                kundennummer: k.kundennummer ?? '',
-                                lieferantennummer: k.lieferantennummer ?? '',
-                                contactName: k.contactName ?? '',
-                                contactPhone: k.contactPhone ?? '',
-                                email: k.email ?? '',
-                                vatId: k.vatId ?? '',
-                                kundenart: k.kundenart ?? null,
-                                ...konditionenEntwurf(k),
-                                notes: k.notes ?? '',
-                                active: k.active ?? true,
-                              });
+                              setForm(kundeAlsEntwurf(k));
+                              setStandFrage(null);
                             },
                           },
                           { label: 'Löschen', onSelect: () => setToDelete(k), danger: true },
@@ -851,12 +860,16 @@ export default function CustomersView() {
           />
           <Pflichthinweis />
           {error && <ErrorState message={error} />}
+          <StandRueckfrage frage={standFrage} namen={KUNDE_NAMEN} onEntscheiden={(ja) => {
+            if (ja && standFrage) setForm(uebernommen(form, standFrage));
+            setStandFrage(null);
+          }} />
           <Fensteraktionen
             fest
             about={bearbeitet ? 'Kunde bearbeiten' : 'Neuer Kunde'}
             // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
             zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}
-            haupt={<Button type="submit" loading={speichert}>{bearbeitet ? 'Änderungen speichern' : 'Kunde anlegen'}</Button>}
+            haupt={<Button type="submit" loading={speichert} disabled={!!standFrage}>{bearbeitet ? 'Änderungen speichern' : 'Kunde anlegen'}</Button>}
           />
         </form>
       </BottomSheet>

@@ -207,6 +207,37 @@ export async function listOffeneWiderrufe(): Promise<OffenerWiderruf[]> {
   }));
 }
 
+/** Eine Gruppe offener Angebote zum Nachfassen: die Zahl über alle, die Zeilen nur die ältesten. */
+export interface AngebotsGruppe {
+  anzahl: number;
+  /** `seit`: Ende der Bindefrist, beim Entwurf der Tag, an dem er angelegt wurde. */
+  zeilen: { id: string; nummer: string; kunde: string; seit: string }[];
+}
+
+/** Offene Angebote zum Nachfassen (`angebote_offen_stand`, A-16) — kein Angebot steht in zwei Gruppen. */
+export interface AngeboteOffenStand {
+  /** Versendet, die Bindefrist ist vorbei. */
+  abgelaufen: AngebotsGruppe;
+  /** Versendet, die Bindefrist endet heute oder in den nächsten sieben Tagen. */
+  bald: AngebotsGruppe;
+  /** Entwurf, vor mehr als sieben Tagen angelegt. */
+  entwurf: AngebotsGruppe;
+}
+
+/**
+ * Steht hier und nicht bei den Angeboten, weil die Startseite diese Datei
+ * ohnehin lädt: der ganze Zugriff auf Angebote käme sonst mit jedem Öffnen mit.
+ */
+export async function angeboteOffenStand(heute: string, anzahl: number): Promise<AngeboteOffenStand | undefined> {
+  const { data, error } = await derClient().rpc('angebote_offen_stand', { p_heute: heute, p_anzahl: anzahl });
+  // Die App ist schon neu, die Datenbank noch nicht: dann gibt es das Thema einfach noch nicht.
+  if (error?.code === 'PGRST202') return undefined;
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as Partial<AngeboteOffenStand>;
+  const leer: AngebotsGruppe = { anzahl: 0, zeilen: [] };
+  return { abgelaufen: d.abgelaufen ?? leer, bald: d.bald ?? leer, entwurf: d.entwurf ?? leer };
+}
+
 /** Für die Planung: die Rücktrittsfrist eines Verbrauchers, der ohne Verlangen nach § 10 annahm (oder widerrief). */
 export interface Ruecktrittsfrist {
   angebot: string;

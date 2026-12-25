@@ -1,4 +1,5 @@
 import type { EinsatzMaterial, MaterialOrder } from '@/types';
+import type { Leistungsumfang } from '@/lib/db/projects';
 import type { MaterialZeile } from './materialZeilen';
 
 /**
@@ -116,6 +117,43 @@ export function eingeladenVorschlaege(
     else je.set(k, { materialId: p.materialId ?? null, name: p.name, einheit: p.einheit || undefined, menge, von: haken.von });
   }
   return [...je.values()].sort((a, b) => a.name.localeCompare(b.name, 'de-AT'));
+}
+
+/**
+ * „LAUT ANGEBOT VEREINBART“ AM SCHEIN (A-10, Durchsicht 23.11.2026).
+ *
+ * Die Positionen der angenommenen Angebote dieser Baustelle, ohne Preise. Nur
+ * was Material sein kann: Arbeitsstunden und Pauschalen gehören nicht in die
+ * Materialliste. Was schon auf dem Schein steht oder oben als abgeholt bzw.
+ * eingeladen vorgeschlagen ist, steht hier nicht noch einmal.
+ */
+export interface VereinbartVorschlag {
+  materialId: string | null;
+  name: string;
+  einheit?: string;
+  menge: number;
+  nummer: string;
+}
+
+const KEIN_MATERIAL = /^(h|std\.?|stunden?|pauschale?|psch\.?|pa\.?)$/i;
+
+export function vereinbartVorschlaege(
+  umfang: readonly Leistungsumfang[],
+  schonDa: readonly { materialId?: string | null; name: string }[],
+): VereinbartVorschlag[] {
+  const drauf = new Set(schonDa.map((z) => schluessel(z.materialId, z.name)));
+  const je = new Map<string, VereinbartVorschlag>();
+  for (const u of umfang) {
+    for (const p of u.positionen) {
+      if (p.art !== 'position' || p.arbeitszeit || !(p.menge > 0) || KEIN_MATERIAL.test(p.einheit.trim())) continue;
+      const k = schluessel(p.materialId, p.label);
+      if (drauf.has(k)) continue;
+      const da = je.get(k);
+      if (da) da.menge = Math.round((da.menge + p.menge) * 1000) / 1000;
+      else je.set(k, { materialId: p.materialId ?? null, name: p.label, einheit: p.einheit || undefined, menge: p.menge, nummer: u.nummer });
+    }
+  }
+  return [...je.values()];
 }
 
 /** Dieselbe Baustelle — mit oder ohne „PR-“, ohne Rücksicht auf die Schreibweise. */

@@ -42,14 +42,19 @@ let ruestlisten: unknown[] = [];
 const tagLaden = vi.fn(async (...a: unknown[]) => { void a; return ruestlisten; });
 vi.mock('@/lib/db/einsatzMaterial', () => ({ listEinsatzMaterialForDate: (...a: unknown[]) => tagLaden(...a) }));
 
+/** A-10: der vereinbarte Umfang der Baustelle — ohne Kennung wird nicht gefragt. */
+let umfang: unknown[] = [];
+const listLeistungsumfang = vi.fn(async (ids: string[]) => { void ids; return umfang; });
+vi.mock('@/lib/db/projects', () => ({ listLeistungsumfang: (ids: string[]) => listLeistungsumfang(ids) }));
+
 const { default: MaterialErfassen } = await import('@/features/worksheets/MaterialErfassen');
 
-function Schein({ start = [], projectNumber = '2026-042' }: { start?: MaterialZeile[]; projectNumber?: string }) {
+function Schein({ start = [], projectNumber = '2026-042', projektId }: { start?: MaterialZeile[]; projectNumber?: string; projektId?: string }) {
   const [zeilen, setZeilen] = useState<MaterialZeile[]>(start);
   return (
     <>
       <MaterialErfassen companyId="perl" materials={[ROHR]} zeilen={zeilen} onChange={setZeilen}
-        uid="u1" projectNumber={projectNumber} datum="2026-11-13" />
+        uid="u1" projectNumber={projectNumber} projektId={projektId} datum="2026-11-13" />
       <output aria-label="Zeilen">{zeilen.map((z) => `${z.menge}×${z.name}${z.einheit ? ` ${z.einheit}` : ''}`).join(' | ')}</output>
     </>
   );
@@ -172,5 +177,65 @@ describe('Für diesen Einsatz eingeladen (V5)', () => {
     render(<Schein />);
     await waitFor(() => expect(tagLaden).toHaveBeenCalled());
     expect(screen.queryByText('Für diesen Einsatz eingeladen')).toBeNull();
+  });
+});
+
+/*
+  A-10 (Durchsicht 23.11.2026): was laut Angebot vereinbart ist, als dritte
+  Vorschlagsquelle. Gegenprobe: ohne den Abschnitt in `MaterialErfassen` rot.
+*/
+describe('„Laut Angebot vereinbart“ am Schein (A-10)', () => {
+  const zeile = (p: Record<string, unknown>) => ({ art: 'position', menge: 1, einheit: 'Stk', arbeitszeit: false, materialId: null, ...p });
+  beforeEach(() => {
+    listLeistungsumfang.mockClear();
+    antwort = [];
+    ruestlisten = [];
+    umfang = [
+      { projekt: 'p1', angebot: 'q1', nummer: 'AN-2026-0102', nachtrag: false, positionen: [
+        { art: 'titel', label: 'Bad', menge: 0, einheit: '', arbeitszeit: false },
+        zeile({ label: 'Kupferrohr 15mm', menge: 6, einheit: 'm', materialId: 'm1' }),
+        zeile({ label: 'Waschtisch', menge: 2 }),
+        zeile({ label: 'Montage', menge: 8, einheit: 'h', arbeitszeit: true }),
+        zeile({ label: 'Altes Bad abtragen', einheit: 'Pauschale' }),
+      ] },
+      { projekt: 'p1', angebot: 'q2', nummer: 'AN-2026-0110', nachtrag: true, positionen: [zeile({ label: 'waschtisch ' })] },
+    ];
+  });
+
+  it('nur Material, zusammengezählt über Angebot und Nachtrag; ein Tipp übernimmt Menge und Einheit', async () => {
+    const nutzer = userEvent.setup();
+    render(<Schein projektId="p1" />);
+    const abschnitt = (await screen.findByText('Laut Angebot vereinbart')).closest('details')!;
+    expect(abschnitt).not.toHaveAttribute('open');
+    expect(listLeistungsumfang).toHaveBeenCalledWith(['p1']);
+    expect(within(abschnitt).getAllByRole('button', { hidden: true }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Kupferrohr 15mm aus dem Angebot auf den Schein', 'Waschtisch aus dem Angebot auf den Schein',
+    ]);
+    expect(zeilen()).toBe('');
+    await nutzer.click(screen.getByText('Laut Angebot vereinbart'));
+    await nutzer.click(within(abschnitt).getByRole('button', { name: 'Waschtisch aus dem Angebot auf den Schein', hidden: true }));
+    expect(zeilen()).toBe('3×Waschtisch Stk');
+    // Was drauf ist, steht nicht mehr da.
+    expect(within(abschnitt).queryByRole('button', { name: /Waschtisch/, hidden: true })).toBeNull();
+  });
+
+  it('was schon als abgeholt vorgeschlagen ist, steht nicht zweimal da', async () => {
+    antwort = [abgeholt({})];
+    render(<Schein projektId="p1" />);
+    await block();
+    const abschnitt = (await screen.findByText('Laut Angebot vereinbart')).closest('details')!;
+    await waitFor(() => expect(within(abschnitt).queryByText('Kupferrohr 15mm')).toBeNull());
+    expect(within(abschnitt).getByText('Waschtisch')).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: ohne Baustelle keine Anfrage; kommt der Umfang nicht, fehlt nur der Vorschlag', async () => {
+    const { unmount } = render(<Schein />);
+    expect(listLeistungsumfang).not.toHaveBeenCalled();
+    unmount();
+    listLeistungsumfang.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(<Schein projektId="p1" />);
+    await waitFor(() => expect(listLeistungsumfang).toHaveBeenCalled());
+    expect(screen.queryByText('Laut Angebot vereinbart')).toBeNull();
+    expect(screen.getByLabelText('Artikel aus dem Lager')).toBeInTheDocument();
   });
 });

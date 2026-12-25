@@ -260,6 +260,115 @@ describe('Der Abschluss zählt wie die Rechnungsansicht (A-1, P-10, E-B2)', () =
 });
 
 /*
+  OFFENE ANGEBOTE UND KOMMENDE TERMINE (A-6, P-12, Paket 22), dazu Material
+  nach der Schlussrechnung.
+
+  GEGENPROBE: ohne `20261229010000_abschluss_angebote_termine_material.sql`
+  fehlen die Schlüssel, und alle Fälle bis auf „bleibt gleich“ sind rot.
+*/
+describe('Der Abschluss kennt offene Angebote und kommende Termine (A-6, P-12)', () => {
+  let angebotLauf = 0;
+
+  async function angebot(b: { id: string; nummer: string }, extra: Record<string, unknown> = {}) {
+    angebotLauf += 1;
+    const nummer = `AB-AN-${Date.now()}-${angebotLauf}`;
+    const { data, error } = await chefin.client.rpc('angebot_speichern', {
+      p_id: null,
+      p_kopf: {
+        quote_number: nummer, customer_name: 'Familie Ende', quote_date: heute(), valid_until: tagPlus(30),
+        status: 'Entwurf', subtotal_netto: 100, total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 20,
+        kalkulierte_stunden: 2, project_number: b.nummer, ...extra,
+      },
+      p_positionen: [{ label: 'Zusatzheizkörper', qty: 1, unit: 'Stk', unit_price: 100, netto: 100, ist_arbeitszeit: false }],
+    });
+    if (error) throw new Error(error.message);
+    return { id: String(data), nummer };
+  }
+
+  const termin = async (b: { nummer: string }, tag: string) => {
+    const { error } = await admin.from('termine').insert({
+      company_id: A, art: 'Abnahme', datum: tag, project_number: b.nummer, teilnehmer: [monteur.uid], angelegt_von_name: 'M',
+    });
+    if (error) throw new Error(error.message);
+  };
+
+  it('A-6: Entwurf und versendetes Angebot, offener Link; bei genau einem dessen Kennung', async () => {
+    const b = await baustelle();
+    const a1 = await angebot(b, { status: 'Versendet' });
+    expect((await lage(b.id)).data).toMatchObject({
+      offene_angebote: { entwuerfe: 0, versendet: 1, link_offen: 0, eines: { id: a1.id, nummer: a1.nummer } },
+    });
+    const link = await chefin.client.rpc('angebot_link_erzeugen', {
+      p_angebot: a1.id, p_gueltig_bis: tagPlus(20), p_abrechnung: 'Pauschal', p_praefix: 'PR',
+    });
+    expect(link.error).toBeNull();
+    await angebot(b);
+    expect((await lage(b.id)).data).toMatchObject({
+      offene_angebote: { entwuerfe: 1, versendet: 1, link_offen: 1, eines: null },
+    });
+  });
+
+  it('A-6: angenommen, abgelehnt, verworfen und fremde Baustellen zählen nicht', async () => {
+    const b = await baustelle();
+    const andere = await baustelle();
+    const weg = await angebot(b, { status: 'Versendet' });
+    expect((await chefin.client.from('quotes').update({ status: 'Abgelehnt' }).eq('id', weg.id)).error).toBeNull();
+    await angebot(andere, { status: 'Versendet' });
+    expect((await lage(b.id)).data).toMatchObject({ offene_angebote: { entwuerfe: 0, versendet: 0, link_offen: 0, eines: null } });
+  });
+
+  it('P-12: Termine ab heute mit dem nächsten Tag — vergangene nicht; abschließen geht trotzdem', async () => {
+    const b = await baustelle();
+    await termin(b, tagPlus(9));
+    await termin(b, tagPlus(4));
+    await termin(b, tagPlus(-4));
+    await angebot(b, { status: 'Versendet' });
+    expect((await lage(b.id)).data).toMatchObject({ kommende_termine: 2, naechster_termin: tagPlus(4) });
+    const fertig = await abschliessen(b.id);
+    expect(fertig.error).toBeNull();
+    expect(fertig.data).toMatchObject({ status: 'Abgeschlossen', kommende_termine: 2 });
+  });
+
+  it('Material nach der Schlussrechnung steht in der eigenen Zeile — Ausgaben ja, Rückgaben und Verrechnetes nein', async () => {
+    const b = await baustelle({ billing_mode: 'Pauschal', project_managers: [pl.uid] });
+    const ausgabe = async (extra: Record<string, unknown>) => {
+      const id = crypto.randomUUID();
+      const { error } = await admin.from('material_orders').insert({
+        id, company_id: A, project_id: b.id, project_number: b.nummer, material_name: 'Rohr', quantity: 2,
+        status: 'Erledigt', transaction_type: 'order', user_id: monteur.uid, user_name: 'M', ...extra,
+      });
+      if (error) throw new Error(error.message);
+      return id;
+    };
+    const vorher = await ausgabe({ erledigt_am: `${tagPlus(-12)}T09:00:00Z` });
+    const re = crypto.randomUUID();
+    const r = await admin.from('invoices').insert({
+      id: re, company_id: A, project_id: b.id, invoice_number: `AB-REM-${Date.now()}`, project_number: b.nummer,
+      customer_name: 'Familie Ende', invoice_date: tagPlus(-5), due_date: tagPlus(9), total_netto: 100, total_vat: 20,
+      total_brutto: 120, payment_status: 'Bezahlt', art: 'schluss', leistung_von: tagPlus(-20), leistung_bis: tagPlus(-5),
+    });
+    expect(r.error).toBeNull();
+    expect((await admin.from('invoice_coverage').insert({ company_id: A, invoice_id: re, art: 'material_order', ziel_id: vorher })).error).toBeNull();
+    expect((await lage(b.id)).data).toMatchObject({ nach_schlussrechnung: { scheine: 0, minuten: 0, material: 0 } });
+    await ausgabe({ erledigt_am: `${tagPlus(-2)}T09:00:00Z` });
+    await ausgabe({ transaction_type: 'return' });
+    expect((await lage(b.id)).data).toMatchObject({
+      unverrechnetes_material: 0, nach_schlussrechnung: { scheine: 0, minuten: 0, material: 1 },
+    });
+    // Material sieht wie bisher nur Buchhaltung und Spitze.
+    expect((await lage(b.id, pl)).data).toMatchObject({ nach_schlussrechnung: { scheine: 0, minuten: 0, material: null } });
+  });
+
+  it('bleibt gleich: ohne Angebote und Termine dieselben Zahlen wie bisher', async () => {
+    const b = await baustelle();
+    expect((await lage(b.id)).data).toMatchObject({
+      status: 'Aktiv', kommende_einsaetze: 0, naechster_einsatz: null, schein_entwuerfe: 0, offene_anforderungen: 0,
+      unverrechnete_scheine: 0, unverrechnete_minuten: 0, unverrechnetes_material: 0, offene_rechnungen: 0, nach_schlussrechnung: null,
+    });
+  });
+});
+
+/*
   N-S-2: IM SUPPORTZUGANG MIT „MITARBEITEN“ scheiterten Lage und Abschluss an
   „Ausgegebenes Material sieht nur, wer Rechnungen schreibt“ — der Zähler rief
   `public.ausgegebenes_material`, das den Betrieb nur aus dem Token nimmt. Er

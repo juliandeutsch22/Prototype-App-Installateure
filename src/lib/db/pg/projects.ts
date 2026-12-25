@@ -9,6 +9,7 @@ import { PRAEFIX_VORGABE } from '@/lib/praefixe';
 import { BAUSTELLEN_AUSWAHL_GRENZE } from '@/lib/listengrenzen';
 import { abfragen, abonnieren, anlegen, aendern, derClient, kanalHalten, loeschen, type WithId } from './kern';
 import { zeileAlsObjekt } from './felder';
+import { rufMitStand, standAus } from './rufMitStand';
 
 const BAUSTELLEN = 'projects';
 
@@ -120,7 +121,7 @@ export async function reserveProjectNumber(
   return String(data);
 }
 
-export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt'>;
+export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
 /**
  * EIN LEERES DATUM IST KEIN DATUM.
@@ -170,7 +171,8 @@ export type ProjektAenderung = Omit<Partial<Project>, 'billingMode' | 'estimated
   estimatedHours?: number | null;
 };
 
-export function updateProject(id: string, data: ProjektAenderung) {
+/** `stand`: das `updatedAt`, auf dem die Eingabe beruht — ist es überholt, `SL409` (siehe `aendern`). */
+export function updateProject(id: string, data: ProjektAenderung, stand?: number) {
   /*
     BEIM ÄNDERN REICHT WEGLASSEN NICHT. Wer ein eingetragenes Datum wieder
     LEERT, will es los sein — ein weggelassenes Feld bliebe in der Datenbank
@@ -179,7 +181,7 @@ export function updateProject(id: string, data: ProjektAenderung) {
   */
   const rein: Record<string, unknown> = { ...data };
   for (const feld of DATUMSFELDER) if (rein[feld] === '') rein[feld] = null;
-  return aendern(BAUSTELLEN, id, rein as Partial<Project>);
+  return aendern(BAUSTELLEN, id, rein as Partial<Project>, undefined, stand);
 }
 
 /**
@@ -189,14 +191,12 @@ export function updateProject(id: string, data: ProjektAenderung) {
  * und Wartungen tragen die Nummer als Text; ein einfaches `update` der
  * Baustelle liesse sie auf der alten stehen. Die Datenbankfunktion zieht
  * alles in EINEM Schritt nach — oder lehnt mit Grund ab, sobald die Nummer
- * auf einer Rechnung oder einem unterschriebenen Schein steht.
+ * auf einer Rechnung oder einem unterschriebenen Schein steht. Zurück kommt
+ * der Stand danach.
  */
-export async function baustelleUmnummern(id: string, neu: string): Promise<void> {
-  const { error } = await derClient().rpc('baustelle_umnummern', {
-    p_projekt: id,
-    p_neu: neu,
-  });
-  if (error) throw new Error(error.message);
+export async function baustelleUmnummern(id: string, neu: string, stand?: number): Promise<number | undefined> {
+  const ergebnis = await rufMitStand(stand, (mit) => derClient().rpc('baustelle_umnummern', { p_projekt: id, p_neu: neu, ...mit }));
+  return standAus((ergebnis as { stand?: string } | null)?.stand);
 }
 
 export function deleteProject(id: string) {
@@ -333,8 +333,19 @@ export interface AbschlussLage {
    * unterschriebene Scheine und Arbeitszeit. Rechnerisch steckt es in der
    * Pauschale (darum nicht unter „nicht verrechnet“); war es Zusatzarbeit,
    * ist der Abschluss die letzte Stelle, an der es auffällt. Sonst `null`.
+   * Material (Zahl der Ausgaben) nur für Buchhaltung und Spitze, sonst `null`.
    */
-  nachSchlussrechnung: { scheine: number; minuten: number } | null;
+  nachSchlussrechnung: { scheine: number; minuten: number; material: number | null } | null;
+  /** Termine der Baustelle ab heute (P-12) — sie halten nichts auf. */
+  kommendeTermine: number;
+  /** `JJJJ-MM-TT` */
+  naechsterTermin: string | null;
+  /**
+   * Angebote dieser Baustelle, die noch offen sind (A-6): eine Annahme öffnet
+   * die abgeschlossene Baustelle wieder. `eines`, wenn es genau eines ist.
+   * `null`, wenn die Rolle Angebote nicht liest.
+   */
+  offeneAngebote: { entwuerfe: number; versendet: number; linkOffen: number; eines: { id: string; nummer: string } | null } | null;
 }
 
 function lageLesen(d: Record<string, unknown>): AbschlussLage {
@@ -351,14 +362,24 @@ function lageLesen(d: Record<string, unknown>): AbschlussLage {
     unverrechnetesMaterial: vielleicht('unverrechnetes_material'),
     offeneRechnungen: vielleicht('offene_rechnungen'),
     nachSchlussrechnung: nachSchluss(d.nach_schlussrechnung),
+    kommendeTermine: n('kommende_termine'),
+    naechsterTermin: typeof d.naechster_termin === 'string' ? d.naechster_termin : null,
+    offeneAngebote: angeboteOffen(d.offene_angebote),
   };
 }
 
 /** Fehlt der Schlüssel (ältere Datenbank) oder ist er leer, gibt es nichts zu nennen. */
 function nachSchluss(w: unknown): AbschlussLage['nachSchlussrechnung'] {
   if (!w || typeof w !== 'object') return null;
-  const z = w as { scheine?: unknown; minuten?: unknown };
-  return { scheine: Number(z.scheine) || 0, minuten: Number(z.minuten) || 0 };
+  const z = w as { scheine?: unknown; minuten?: unknown; material?: unknown };
+  return { scheine: Number(z.scheine) || 0, minuten: Number(z.minuten) || 0, material: z.material == null ? null : Number(z.material) || 0 };
+}
+
+/** Wie `nachSchluss`: eine ältere Datenbank kennt den Schlüssel nicht. */
+function angeboteOffen(w: unknown): AbschlussLage['offeneAngebote'] {
+  if (!w || typeof w !== 'object') return null;
+  const z = w as { entwuerfe?: unknown; versendet?: unknown; link_offen?: unknown; eines?: { id: string; nummer: string } | null };
+  return { entwuerfe: Number(z.entwuerfe) || 0, versendet: Number(z.versendet) || 0, linkOffen: Number(z.link_offen) || 0, eines: z.eines ?? null };
 }
 
 export async function baustelleAbschlussLage(id: string): Promise<AbschlussLage> {
@@ -372,6 +393,34 @@ export async function baustelleAbschliessen(id: string): Promise<AbschlussLage> 
   const { data, error } = await derClient().rpc('baustelle_abschliessen', { p_projekt: id });
   if (error) throw new Error(error.message);
   return lageLesen((data ?? {}) as Record<string, unknown>);
+}
+
+/** Eine Zeile des vereinbarten Umfangs (A-10) — ohne Preis, die Datenbank gibt keinen heraus. */
+export interface UmfangZeile {
+  art: 'position' | 'titel';
+  label: string;
+  menge: number;
+  einheit: string;
+  arbeitszeit: boolean;
+  materialId?: string | null;
+}
+
+/** Ein angenommenes Angebot der Baustelle, gelesen wie die Pläne: auch vom eingeteilten Monteur. */
+export interface Leistungsumfang {
+  projekt: string;
+  angebot: string;
+  nummer: string;
+  nachtrag: boolean;
+  positionen: UmfangZeile[];
+}
+
+/** Der vereinbarte Umfang mehrerer Baustellen in EINER Anfrage (`baustelle_leistungsumfang`). */
+export async function listLeistungsumfang(projektIds: string[]): Promise<Leistungsumfang[]> {
+  const { data, error } = await derClient().rpc('baustelle_leistungsumfang', { p_projekte: projektIds });
+  // Die App ist schon neu, die Datenbank noch nicht: dann gibt es ihn einfach noch nicht.
+  if (error?.code === 'PGRST202') return [];
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Leistungsumfang[];
 }
 
 /** Die Baustellenliste aus der Datenbank (`baustellen_liste`): je Statusgruppe Zahl und gezeigte Seite. */

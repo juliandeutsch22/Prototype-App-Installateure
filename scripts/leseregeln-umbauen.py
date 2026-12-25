@@ -25,6 +25,7 @@ OHNE_ZEILE = {
     'auth.uid', 'app.ist_fuehrung', 'app.ist_buch_oder_spitze', 'app.ist_spitze',
     'app.ist_plattform', 'app.rolle', 'app.hat_rolle', 'app.darf_einkauf_sehen',
     'app.darf_katalog_einspielen', 'app.darf_kunden_pflegen', 'app.darf_rechnungen_lesen',
+    'app.darf_angebote_schreiben',
 }
 
 

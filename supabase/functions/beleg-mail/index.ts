@@ -79,7 +79,8 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
   const { einstellung, fehler: halb } = smtpEinstellung(Deno.env.toObject());
   // Nur nachfragen: ob die App den Knopf zeigt oder gleich den bisherigen Weg.
   if (e?.pruefen === true) {
-    return antwort({ eingerichtet: !!einstellung, ...(einstellung ? { absender: einstellung.absender } : {}) });
+    // `datumMitVersand`: diese Fassung setzt das Angebotsdatum selbst, nach dem Senden (N-A-2) — die App fragt danach.
+    return antwort({ eingerichtet: !!einstellung, ...(einstellung ? { absender: einstellung.absender } : {}), datumMitVersand: true });
   }
   if (!einstellung) {
     // Was fehlt, steht im Protokoll der Function — für den Betreiber, nicht für den Betrieb.
@@ -128,6 +129,32 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     return fehler(String(v?.message ?? 'Abgewiesen.'), statusAus(String(v?.code ?? ''), vorbereitet.status));
   }
 
+  const festhalten = (ok: boolean, grund: string, serverAntwort = '') => fetch(`${URL_BASIS}/rest/v1/rpc/beleg_versand_festhalten`, {
+    method: 'POST', headers: alsDienst,
+    body: JSON.stringify({ p_id: v.id, p_ok: ok, p_fehler: grund || null, p_server_antwort: serverAntwort || null }),
+  });
+
+  /*
+    DAS NEUE ANGEBOTSDATUM (N-A-2) steht im PDF, am Angebot aber erst, wenn die
+    Mail hinausging: hier nur vorgemerkt, gesetzt mit `beleg_versand_festhalten`.
+    Lässt es sich nicht vormerken, geht nichts hinaus — sonst stünde beim Kunden
+    ein anderes Datum als im Betrieb.
+  */
+  const datum = e.angebotsdatum as { datum?: unknown; gueltigBis?: unknown } | undefined;
+  if (art === 'angebot' && datum) {
+    const r = await fetch(`${URL_BASIS}/rest/v1/rpc/beleg_versand_angebotsdatum`, {
+      method: 'POST',
+      headers: { apikey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_id: v.id, p_datum: datum.datum ?? null, p_gueltig_bis: datum.gueltigBis ?? null }),
+    });
+    if (!r.ok) {
+      const g = await r.json().catch(() => null) as { message?: string; code?: string } | null;
+      const text = String(g?.message ?? 'Das Angebotsdatum ließ sich nicht setzen.');
+      await festhalten(false, text);
+      return fehler(text, statusAus(String(g?.code ?? ''), r.status));
+    }
+  }
+
   const nachricht = mimeNachricht({
     von: { adresse: einstellung.absender, name: v.firma },
     antwortAn: v.antwort,
@@ -160,10 +187,7 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     verbindung?.schliessen();
   }
 
-  const fest = await fetch(`${URL_BASIS}/rest/v1/rpc/beleg_versand_festhalten`, {
-    method: 'POST', headers: alsDienst,
-    body: JSON.stringify({ p_id: v.id, p_ok: ok, p_fehler: grund || null, p_server_antwort: serverAntwort || null }),
-  });
+  const fest = await festhalten(ok, grund, serverAntwort);
   const festgehalten = await fest.json().catch(() => null) as { angebot_vorher?: string | null } | null;
 
   if (!ok) return fehler(smtpFehlerText(gescheitert), 502);

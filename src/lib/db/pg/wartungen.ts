@@ -11,6 +11,7 @@ import type { Wartung, WartungAusfuehrung } from '@/types';
 import { naechsterTermin } from '@/features/maintenance/wartungsplan';
 import { abfragen, anlegen, aendern, derClient, loeschen, type WithId } from './kern';
 import { zeileAlsObjekt } from './felder';
+import { rufMitStand, standAus } from './rufMitStand';
 
 const WARTUNGEN = 'wartungen';
 const AUSFUEHRUNGEN = 'wartung_ausfuehrungen';
@@ -124,13 +125,17 @@ export function listWartungenForCustomer(companyId: string, customerId: string, 
 
 export type NewWartung = Omit<Wartung, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
+/** Beim Ändern heißt `null` „leeren“; weggelassen bleibt das Feld, wie es ist (siehe `updateProject`). */
+export type WartungAenderung = { [F in keyof NewWartung]?: NewWartung[F] | null };
+
 /** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
 export function createWartung(companyId: string, w: NewWartung, kennung?: string): Promise<string> {
   return anlegen(WARTUNGEN, companyId, w, undefined, kennung);
 }
 
-export function updateWartung(id: string, data: Partial<NewWartung>): Promise<void> {
-  return aendern(WARTUNGEN, id, data);
+/** `stand`: das `updatedAt`, auf dem die Eingabe beruht — ist es überholt, `SL409` (siehe `aendern`). */
+export function updateWartung(id: string, data: WartungAenderung, stand?: number): Promise<void> {
+  return aendern(WARTUNGEN, id, data, undefined, stand);
 }
 
 export function deleteWartung(id: string): Promise<void> {
@@ -183,11 +188,10 @@ export async function wartungErledigt(
  * (Stand 18, G3). War „zuletzt gewartet“ ein Tippfehler, stünde der falsche
  * Tag sonst als zweite Ausführung im Verlauf. Die Datenbank ersetzt die
  * Ausführung am bisherigen Tag durch die am richtigen und setzt den Tag —
- * in einem Schritt (`wartung_tag_berichtigen`).
+ * in einem Schritt (`wartung_tag_berichtigen`). Zurück kommt der Stand danach.
  */
-export async function wartungTagBerichtigen(id: string, am: string): Promise<void> {
-  const { error } = await derClient().rpc('wartung_tag_berichtigen', { p_wartung: id, p_am: am });
-  if (error) throw new Error(error.message);
+export async function wartungTagBerichtigen(id: string, am: string, stand?: number): Promise<number | undefined> {
+  return standAus(await rufMitStand(stand, (mit) => derClient().rpc('wartung_tag_berichtigen', { p_wartung: id, p_am: am, ...mit })));
 }
 
 /**

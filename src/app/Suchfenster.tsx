@@ -103,7 +103,7 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
         auch: item.zeichen === KONTO_ZEICHEN ? 'Einstellungen' : undefined,
       },
       // Wer nur sein Konto hat, sähe es sonst zweimal: als Seite und als ihre einzige Unterseite.
-      ...(item.zeichen === KONTO_ZEICHEN ? [] : unterseitenFuer(item.path, user.role, schalter, company?.modules)).map((u) => ({
+      ...(item.zeichen === KONTO_ZEICHEN ? [] : unterseitenFuer(item.path, user.role, schalter, company?.modules, zusatz)).map((u) => ({
         schluessel: `${item.path}/${u.pfad}`,
         gruppe: 'Seiten' as const,
         text: u.label,

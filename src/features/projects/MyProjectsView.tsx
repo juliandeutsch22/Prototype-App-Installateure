@@ -20,6 +20,8 @@ import { MehrAnzeigen } from '@/components/LotBausteine';
 import { LoadingState, ErrorState, EmptyState, TeilFehler } from '@/components/States';
 import PlaeneListe from './PlaeneListe';
 import { planeVon, usePlaene } from './usePlaene';
+import VereinbarterUmfang from './VereinbarterUmfang';
+import { useLeistungsumfang } from './leistungsumfang';
 import { baustellenTitel } from '@/lib/baustellenTitel';
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
@@ -121,6 +123,9 @@ export default function MyProjectsView() {
     user?.companyId,
     active.map((p) => p.id),
   );
+  // A-10: was laut Angebot vereinbart ist, ohne Preise.
+  const angeboteAn = useModul('angebote');
+  const vereinbart = useLeistungsumfang(active.map((p) => p.id), !angeboteAn);
 
   return (
     <div className="space-y-3 lg:space-y-5">
@@ -135,6 +140,7 @@ export default function MyProjectsView() {
       ) : (
         <div className="space-y-3 lg:space-y-5">
           {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" onRetry={plaeneNeu} />}
+          {vereinbart.fehler && <TeilFehler was="Der vereinbarte Umfang" onRetry={vereinbart.neuLaden} />}
           {active.slice(0, gezeigt).map((p) => (
             <Card
               key={p.id}
@@ -214,6 +220,12 @@ export default function MyProjectsView() {
               {p.description && (
                 <div className="mb-vorort">
                   <p className="whitespace-pre-line text-ink">{p.description}</p>
+                </div>
+              )}
+
+              {vereinbart.umfang.some((u) => u.projekt === p.id) && (
+                <div className="mt-4">{/* Ohne `mb-vorort`: der Aufklapper bringt seine Linie selbst mit. */}
+                  <VereinbarterUmfang umfang={vereinbart.umfang.filter((u) => u.projekt === p.id)} />
                 </div>
               )}
 

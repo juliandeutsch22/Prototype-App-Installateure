@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -34,7 +34,10 @@ vi.mock('@/lib/db/liegenschaften', () => ({
   listLiegenschaften: vi.fn(async () => ({ zeilen: [LIEGENSCHAFT], weiter: null })),
   getLiegenschaft: vi.fn(async () => LIEGENSCHAFT),
   listTops: vi.fn(async () => [{ id: 't2', companyId: 'perl', liegenschaftId: 'l1', bezeichnung: 'Top 2', aktiv: true }]),
+  listBeteiligte: vi.fn(async () => beteiligte),
 }));
+/** A-11: die Beteiligten der Liegenschaft — leer heißt auch „darf sie nicht lesen“. */
+let beteiligte: Record<string, unknown>[] = [];
 
 const { default: EingangFormular } = await import('@/features/auftragseingang/EingangFormular');
 
@@ -141,6 +144,69 @@ describe('Ändern', () => {
   ist; gespeichert werden beide Kennungen. Ohne Unterfähigkeit kein Feld und
   keine Angabe (die Fälle oben, unverändert).
 */
+/*
+  A-11 / E-B9 klein (Durchsicht 23.11.2026): Kunde, Ort und Ansprechpartner aus
+  der Liegenschaft, wie beim Anlegen einer Baustelle. Gegenprobe: ohne
+  `LiegenschaftVorschlaege` im Formular sind die ersten beiden Prüfungen rot.
+*/
+describe('Vorschläge aus der Liegenschaft (A-11)', () => {
+  const formular = (mehr: Record<string, unknown> = {}) => render(
+    <MemoryRouter>
+      <ToastProvider>
+        <EingangFormular companyId="perl" jetzt={JETZT} mitLiegenschaft onGespeichert={gespeichert} onAbbrechen={vi.fn()} {...mehr} />
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  const region = () => screen.findByRole('region', { name: 'Vorschläge aus der Liegenschaft' });
+  beforeEach(() => {
+    beteiligte = [
+      { id: 'b1', liegenschaftId: 'l1', rolle: 'hausverwaltung', customerId: 'k1' },
+      { id: 'b2', liegenschaftId: 'l1', rolle: 'rechnungsempfaenger', customerId: 'k2' },
+      { id: 'b3', liegenschaftId: 'l1', topId: 't2', rolle: 'nutzer', name: 'Max Mieter', telefon: '0664 1' },
+    ];
+  });
+
+  it('Rechnungsempfänger zuerst; „Übernehmen“ macht aus „Neuer Kunde“ den vorhandenen, der Ort der Liegenschaft bleibt', async () => {
+    const nutzer = userEvent.setup();
+    formular();
+    await nutzer.selectOptions(screen.getByLabelText(/Quelle/), 'telefon');
+    await nutzer.click(screen.getByRole('button', { name: 'Neuer Kunde' }));
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Liegenschaft (freiwillig)' }), 'Haupt');
+    await nutzer.click(await screen.findByRole('button', { name: 'WHA Hauptstraße 12' }));
+    await nutzer.selectOptions(await screen.findByLabelText('Top'), 't2');
+    expect(within(await region()).getAllByRole('listitem').map((z) => z.textContent)).toEqual([
+      expect.stringContaining('Kunde: Firma MaierRechnungsempfänger'),
+      expect.stringContaining('Kunde: Familie HuberHausverwaltung'),
+      expect.stringContaining('Max Mieter'),
+    ]);
+    await nutzer.click(within(await region()).getByRole('button', { name: 'Firma Maier als Kunde übernehmen' }));
+    await nutzer.click(within(await region()).getByRole('button', { name: 'Nutzer des Tops als Ansprechpartner übernehmen' }));
+    expect(screen.queryByLabelText(/^Name/)).toBeNull();
+    expect(await screen.findByText('Firma Maier')).toBeInTheDocument();
+    await nutzer.type(screen.getByLabelText(/Anliegen/), 'Therme tropft');
+    await nutzer.click(screen.getByRole('button', { name: 'Eingang erfassen' }));
+    await waitFor(() => expect(eingangAnlegen).toHaveBeenCalled());
+    expect(eingangAnlegen.mock.calls[0][1]).toMatchObject({
+      customerId: 'k2', neukundeName: null, liegenschaftId: 'l1', topId: 't2',
+      ort: 'Hauptstraße 12, 1010 Wien', ansprechpartnerName: 'Max Mieter', ansprechpartnerTelefon: '0664 1',
+    });
+  });
+
+  it('aus der Liegenschaftsakte stehen sie gleich da', async () => {
+    formular({ vorbelegt: { kunde: null, liegenschaft: LIEGENSCHAFT, topId: '', ort: LIEGENSCHAFT.anschrift } });
+    expect(within(await region()).getByRole('button', { name: 'Firma Maier als Kunde übernehmen' })).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: ohne Beteiligte (oder ohne Leserecht) kein Abschnitt; ohne Liegenschaft auch nicht', async () => {
+    beteiligte = [];
+    formular({ vorbelegt: { kunde: null, liegenschaft: LIEGENSCHAFT, topId: '', ort: LIEGENSCHAFT.anschrift } });
+    expect(await screen.findByLabelText('Top')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/werden geladen/)).toBeNull());
+    expect(screen.queryByText('Vorschläge aus der Liegenschaft')).toBeNull();
+    expect(screen.queryByText(/konnten nicht geladen werden/)).toBeNull();
+  });
+});
+
 describe('Liegenschaft und Top (M02c)', () => {
   it('wählen, der Ort aus der Liegenschaft, beide Kennungen gehen mit', async () => {
     const nutzer = userEvent.setup();

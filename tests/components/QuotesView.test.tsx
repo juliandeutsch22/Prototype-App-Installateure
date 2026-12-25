@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Customer, Quote } from '@/types';
 import { kundeWaehlen } from './kundenAuswahl';
@@ -83,6 +83,10 @@ vi.mock('@/lib/db/liegenschaften', () => ({
   listLiegenschaften: vi.fn(async () => ({ zeilen: [LIEGENSCHAFT], weiter: null })),
   getLiegenschaft: vi.fn(async () => LIEGENSCHAFT),
   listTops: vi.fn(async () => [{ id: 't2', companyId: 'perl', liegenschaftId: 'l1', bezeichnung: 'Top 2', aktiv: true }]),
+  listBeteiligte: vi.fn(async () => [
+    { id: 'b1', liegenschaftId: 'l1', rolle: 'rechnungsempfaenger', customerId: 'k1' },
+    { id: 'b2', liegenschaftId: 'l1', topId: 't2', rolle: 'nutzer', name: 'Max Mieter', telefon: '0664 1' },
+  ]),
 }));
 /** Der Katalog für „Aus dem Katalog …“ (M18) — gesucht wird auf dem Server. */
 const sucheKatalog = vi.fn<(c: string, b: string) => Promise<unknown[]>>(async () => [
@@ -118,7 +122,8 @@ const authWert = {
     uid: 'chef',
     email: 'chefin@perl.at',
     name: 'Julian Deutsch',
-    role: 'Geschäftsführung' as const,
+    role: 'Geschäftsführung' as string,
+    angeboteSchreiben: false,
     companyId: 'perl',
     docId: 'chef',
   },
@@ -1623,6 +1628,48 @@ describe('Liegenschaft am Angebot (M02c)', () => {
     }
   });
 
+  /*
+    A-11 / E-B9 klein (Durchsicht 23.11.2026). Gegenprobe: ohne
+    `LiegenschaftVorschlaege` im Formular rot.
+  */
+  it('Kunde und Ansprechpartner aus der Liegenschaft übernehmen; „Weitere Angaben“ gehen dafür auf (A-11)', async () => {
+    an();
+    try {
+      const nutzer = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/quotes?neu=fuer&liegenschaft=l1&top=t2']}>
+          <ToastProvider>
+            <QuotesView />
+          </ToastProvider>
+        </MemoryRouter>,
+      );
+      const region = await screen.findByRole('region', { name: 'Vorschläge aus der Liegenschaft' });
+      expect(within(region).getByText(/Kunde: Gemeinde Neudorf/)).toHaveTextContent('Rechnungsempfänger');
+      // Die Anschrift steht schon im Feld — kein Vorschlag, der nichts änderte.
+      expect(region).not.toHaveTextContent('Ort der Leistung');
+      const weitere = screen.getByText(/^Weitere Angaben/).closest('details')!;
+      expect(weitere).not.toHaveAttribute('open');
+      await nutzer.click(within(region).getByRole('button', { name: 'Nutzer des Tops als Ansprechpartner übernehmen' }));
+      expect(weitere).toHaveAttribute('open');
+      expect(screen.getByLabelText('Ansprechpartner vor Ort')).toHaveValue('Max Mieter');
+      await nutzer.click(screen.getByRole('button', { name: 'Gemeinde Neudorf als Kunde übernehmen' }));
+      expect(await screen.findByRole('button', { name: 'Anderen Kunden wählen' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Vorschläge aus der Liegenschaft' })).toBeNull();
+      expect(screen.getByLabelText('Ort der Leistung')).toHaveValue('Dorfplatz 3, 2000 Neudorf');
+      await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Pauschale');
+      await nutzer.type(screen.getByLabelText('Menge'), '1');
+      await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '100');
+      await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+      await waitFor(() => expect(createQuote).toHaveBeenCalled());
+      expect(createQuote.mock.calls[createQuote.mock.calls.length - 1][1]).toMatchObject({
+        customerId: 'k1', customerName: 'Gemeinde Neudorf', liegenschaftId: 'l1', topId: 't2',
+        address: 'Dorfplatz 3, 2000 Neudorf', ansprechpartnerName: 'Max Mieter', ansprechpartnerTelefon: '0664 1',
+      });
+    } finally {
+      aus();
+    }
+  });
+
   it('eine neue Fassung übernimmt Liegenschaft und Top', async () => {
     an();
     try {
@@ -1663,6 +1710,76 @@ describe('Liegenschaft am Angebot (M02c)', () => {
   „Neue Fassung“ fehlt im Menü. Ab dem Tablet (und ohne `matchMedia`) bleibt
   alles wie bisher — das prüft der Test „zeigt beim versendeten Angebot …“.
 */
+/*
+  A-13: mit „Angebote schreiben“ die Liste samt Formular, ohne Annehmen.
+  GEGENPROBE: hängt beides an derselben Bedingung, ist der erste Test rot.
+*/
+describe('Mit „Angebote schreiben“ (A-13)', () => {
+  const als = async (role: string, angeboteSchreiben: boolean, lauf: () => Promise<void>) => {
+    Object.assign(authWert.user, { role, angeboteSchreiben });
+    try { await lauf(); } finally { Object.assign(authWert.user, { role: 'Geschäftsführung', angeboteSchreiben: false }); }
+  };
+
+  it('Verwaltung: neues Angebot, bearbeiten, versenden, verwerfen — kein „Annehmen → Baustelle“', () => als('Verwaltung', true, async () => {
+    versendetesAngebot();
+    angebote.push({ ...angebote[0], id: 'q2', quoteNumber: 'AN-2026-0008', status: 'Entwurf' });
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText(/AN-2026-0008/);
+    expect(screen.queryByText('Annehmen → Baustelle')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Neue Fassung' })).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0008/ }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Als versendet markieren', 'Als abgelehnt markieren', 'Verwerfen']);
+    await nutzer.keyboard('{Escape}');
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot AN-2026-0008 bearbeiten' }));
+    expect(await screen.findByText('Angebot AN-2026-0008 bearbeiten')).toBeInTheDocument();
+  }));
+
+  it('gleich geblieben: ohne die Freigabe sieht die Buchhaltung die Liste und ändert nichts', () => als('Buchhaltung', false, async () => {
+    versendetesAngebot();
+    zeichne();
+    await screen.findByText(/AN-2026-0007/);
+    for (const name of ['Neues Angebot', 'Neue Fassung', 'Annehmen → Baustelle', /^Weitere Aktionen/]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  }));
+});
+
+/*
+  A-16: die Startseite führt zu einer Gruppe der offenen Angebote.
+  GEGENPROBE: ohne den Sprung rollt nichts, und die Gruppen haben kein Ziel.
+*/
+describe('Von der Startseite zu einer Gruppe (A-16)', () => {
+  const ort = { suche: '' };
+  function Adresse() { ort.suche = useLocation().search; return null; }
+  const mit = (pfad: string) => render(
+    <MemoryRouter initialEntries={[pfad]}><ToastProvider><QuotesView /><Adresse /></ToastProvider></MemoryRouter>,
+  );
+
+  it.each([['am Handy', true], ['am Schreibtisch', false]])('%s: rollt zu den Entwürfen — einmal, der Rest der Adresse bleibt', async (_wo, klein) => {
+    const vorher = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: klein ? !q.includes('min-width') : true, media: q, addEventListener() {}, removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    versendetesAngebot();
+    angebote.push({ ...angebote[0], id: 'q2', quoteNumber: 'AN-2026-0008', status: 'Entwurf' });
+    const gerollt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { gerollt.push(this.id); };
+    try {
+      mit('/quotes?gruppe=arbeit&ansicht=offen');
+      await screen.findByText(/AN-2026-0008/);
+      await waitFor(() => expect(gerollt).toEqual(['gruppe-arbeit']));
+      expect(within(document.getElementById('gruppe-arbeit')!).getByText(/AN-2026-0008/)).toBeInTheDocument();
+      // Die Adresse folgt eine Runde nach dem Rollen; gerollt wird trotzdem nur das eine Mal.
+      await waitFor(() => expect(ort.suche).toBe('?ansicht=offen'));
+      expect(gerollt).toEqual(['gruppe-arbeit']);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+      window.matchMedia = vorher;
+    }
+  });
+});
+
 describe('Angebotszeile am Handy (E72)', () => {
   const vorher = window.matchMedia;
   const handy = () => {

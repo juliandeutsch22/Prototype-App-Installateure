@@ -3,7 +3,7 @@ import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspei
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
-import { canAccess } from '@/app/navigation';
+import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
   listCustomersByIds,
   listProjectsForCustomer,
@@ -57,7 +57,10 @@ import { adresseZeile, angabenZuPruefen, mailFehler } from '@/lib/adresse';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { uidNormalisieren, uidSperrt } from '@/lib/uid';
-import { konditionenEntwurf, konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
+import { konditionenFehler, konditionenTexte } from '@/lib/kundenKonditionen';
+import { KUNDE_GRUPPEN, KUNDE_NAMEN, kundeAenderung, kundeAlsEntwurf } from './kundenEntwurf';
+import { abgeglichenSpeichern, uebernommen, type StandFrage } from '@/lib/standabgleich';
+import StandRueckfrage from '@/components/StandRueckfrage';
 import KonditionenFelder from './KonditionenFelder';
 import UidVies from './UidVies';
 import AkteRechnungFenster from '@/features/invoices/AkteRechnungFenster';
@@ -178,6 +181,10 @@ export default function KundenakteView() {
   const [zusammenfuehrenOffen, setZusammenfuehrenOffen] = useState(false);
   const [terminStand, setTerminStand] = useState<AktenTerminStand>({ termine: null, fehler: false });
   const [speicherFehler, setSpeicherFehler] = useState<string | null>(null);
+  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (E-F14). */
+  const [standFrage, setStandFrage] = useState<StandFrage<NewCustomer> | null>(null);
+  /** Die eigene Eingabe auf dem neuen Stand — der Wechsel des Stands darf sie nicht verwerfen. */
+  const aufNeuemStand = useRef<NewCustomer | null>(null);
   /** Runde 6, M6: was an PLZ oder E-Mail nicht stimmt — die Rückfrage „Trotzdem speichern“. */
   const [angabenFrage, setAngabenFrage] = useState<string[] | null>(null);
 
@@ -194,7 +201,7 @@ export default function KundenakteView() {
     gab. Und ein Link auf die Baustellenliste führte Verwaltung und
     Buchhaltung auf „Kein Zugriff" (Prüflauf 25.09.2026, P4-03).
   */
-  const darfAngebote = user ? canAccess(user.role, '/quotes', company?.modules) : false;
+  const darfAngebote = user ? canAccess(user.role, '/quotes', company?.modules, zusatzrechte(user, company)) : false;
   const baustellenSichtbar = user ? canAccess(user.role, '/admin-projects', company?.modules) : false;
   // Der Auftragseingang (M02b): Rolle und Unterfähigkeit, dieselbe Frage wie die Navigation.
   const eingaengeSichtbar = user ? canAccess(user.role, '/eingaenge', company?.modules) : false;
@@ -255,16 +262,17 @@ export default function KundenakteView() {
     jedes erneute Zeichnen die halb getippte Eingabe.
   */
   useEffect(() => {
-    setEntwurf(kundeDaten ? alsEntwurf(kundeDaten) : null);
+    setEntwurf(kundeDaten ? aufNeuemStand.current ?? kundeAlsEntwurf(kundeDaten) : null);
+    aufNeuemStand.current = null;
   }, [kundeDaten]);
 
   const geaendert =
-    entwurf !== null && kundeDaten !== null && !gleich(entwurf, alsEntwurf(kundeDaten));
+    entwurf !== null && kundeDaten !== null && !gleich(entwurf, kundeAlsEntwurf(kundeDaten));
   // Wer mit ungespeicherten Änderungen weggeht, wird gefragt (Testbericht 30.09.2026, M1).
   const warnung = useUngespeichertWarnung(geaendert);
 
   async function stammdatenSpeichern(angabenBestaetigt = false): Promise<void> {
-    if (!companyId || !id || !entwurf) return;
+    if (!companyId || !id || !entwurf || !kundeDaten) return;
     if (!entwurf.name.trim()) {
       setSpeicherFehler('Ohne Namen geht es nicht — daran hängen Baustellen und Rechnungen.');
       return;
@@ -291,7 +299,21 @@ export default function KundenakteView() {
     setSpeichert(true);
     setSpeicherFehler(null);
     try {
-      const nachgezogen = await updateCustomer(companyId, id, entwurf);
+      const { ergebnis: nachgezogen = 0, ueberholt } = await abgeglichenSpeichern({
+        daten: kundeDaten,
+        entwurf,
+        alsEntwurf: kundeAlsEntwurf,
+        gruppen: KUNDE_GRUPPEN,
+        laden: async () => (await listCustomersByIds(companyId, [id]))[0],
+        schreiben: (eingabe, grundlage) =>
+          updateCustomer(companyId, id, kundeAenderung(eingabe, kundeAlsEntwurf(grundlage)), grundlage.updatedAt),
+      });
+      if (ueberholt) {
+        aufNeuemStand.current = ueberholt.entwurf;
+        setKunde({ zustand: 'bereit', daten: ueberholt.daten });
+        setStandFrage(ueberholt.frage);
+        return;
+      }
       /*
         WIE VIELE BAUSTELLEN MITGEWANDERT SIND, WIRD GESAGT. Der Kundenname
         steht als Kopie auf jeder Baustelle; ein Umbenennen zieht sie nach.
@@ -405,6 +427,12 @@ export default function KundenakteView() {
   }, [companyId, id, wartungAn, versuch, merken]);
 
   if (!user) return null;
+
+  const verwerfen = () => {
+    if (kundeDaten) setEntwurf(kundeAlsEntwurf(kundeDaten));
+    setSpeicherFehler(null);
+    setStandFrage(null);
+  };
 
   if (kunde.zustand === 'laedt') {
     return (
@@ -735,7 +763,7 @@ export default function KundenakteView() {
     </div>
   ) : null;
 
-  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate) : [];
+  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate, zusatzrechte(user, company)) : [];
   const { haupt, rest } = naechsterSchritt(neuFuer);
   // Unterwegs ist der Anruf der nächste Schritt; er steht gefüllt unter dem Titel, daneben kein zweiter gefüllter Knopf.
   const anrufZuerst = amHandy && !!k.contactPhone?.trim();
@@ -835,9 +863,13 @@ export default function KundenakteView() {
           {!bearbeitet && (k.vatId?.trim() || k.kundenart === 'unternehmen') && <Card>{vies}</Card>}{auskunft}</div> },
       ]} />
       {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Kunde bearbeiten" geaendert={geaendert} speichert={speichert}
-        onSchliessen={() => setBearbeitet(false)} onVerwerfen={() => { setEntwurf(alsEntwurf(k)); setSpeicherFehler(null); }}>
+        onSchliessen={() => setBearbeitet(false)} onVerwerfen={verwerfen}>
         <StammdatenFormular entwurf={entwurf} setEntwurf={setEntwurf} geaendert={geaendert} speichert={speichert} fehler={speicherFehler}
-          onSpeichern={() => void stammdatenSpeichern()} onVerwerfen={() => setEntwurf(alsEntwurf(k))} uidPruefung={bearbeitet ? vies : null} />
+          onSpeichern={() => void stammdatenSpeichern()} onVerwerfen={verwerfen} uidPruefung={bearbeitet ? vies : null}
+          rueckfrage={<StandRueckfrage frage={standFrage} namen={KUNDE_NAMEN} onEntscheiden={(ja) => {
+            if (ja && standFrage) setEntwurf(uebernommen(entwurf, standFrage));
+            setStandFrage(null);
+          }} />} gesperrt={!!standFrage} />
       </AktenBearbeiten>}
       <ConfirmDialog
         open={angabenFrage !== null}
@@ -905,28 +937,6 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung }: {
       stand={z.stand} betrag={z.betrag} einheit={z.einheit} to={z.to} onOeffnen={z.oeffnen} />)}</ul></>;
 }
 
-/** Die Felder, die die Akte bearbeitet — dieselben, die das Anlegen kennt. */
-function alsEntwurf(k: Customer): NewCustomer {
-  return {
-    name: k.name ?? '',
-    address: k.address ?? '',
-    strasse: k.strasse ?? '',
-    plz: k.plz ?? '',
-    ort: k.ort ?? '',
-    land: k.land ?? 'AT',
-    kundennummer: k.kundennummer ?? '',
-    lieferantennummer: k.lieferantennummer ?? '',
-    contactName: k.contactName ?? '',
-    contactPhone: k.contactPhone ?? '',
-    email: k.email ?? '',
-    vatId: k.vatId ?? '',
-    kundenart: k.kundenart ?? null,
-    ...konditionenEntwurf(k),
-    notes: k.notes ?? '',
-    active: k.active !== false,
-  };
-}
-
 /**
  * Hat sich wirklich etwas geändert?
  *
@@ -962,6 +972,9 @@ interface FormularProps {
   fehler: string | null;
   onSpeichern: () => void;
   onVerwerfen: () => void;
+  /** „Inzwischen geändert — übernehmen?“; bis zur Entscheidung ist das Speichern gesperrt (E-F14). */
+  rueckfrage: React.ReactNode;
+  gesperrt: boolean;
   uidPruefung?: React.ReactNode;
 }
 
@@ -975,7 +988,7 @@ interface FormularProps {
  * speichern.
  */
 function StammdatenFormular({
-  entwurf, setEntwurf, geaendert, speichert, fehler, onSpeichern, onVerwerfen, uidPruefung,
+  entwurf, setEntwurf, geaendert, speichert, fehler, onSpeichern, onVerwerfen, rueckfrage, gesperrt, uidPruefung,
 }: FormularProps) {
   const setze = (feld: keyof NewCustomer, wert: string | boolean) =>
     setEntwurf({ ...entwurf, [feld]: wert });
@@ -1079,7 +1092,8 @@ function StammdatenFormular({
           Schreibtisch steht sie rechtsbündig unter dem Formular. So ist
           „Speichern" nach einer Änderung zu erreichen, ohne ans Ende zu rollen.
         */}
-        <Speicherleiste geaendert={geaendert} speichert={speichert} onVerwerfen={onVerwerfen} onSpeichern={onSpeichern} />
+        {rueckfrage}
+        <Speicherleiste geaendert={geaendert} speichert={speichert} speichernGesperrt={gesperrt} onVerwerfen={onVerwerfen} onSpeichern={onSpeichern} />
     </>
   );
 }

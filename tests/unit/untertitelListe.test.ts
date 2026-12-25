@@ -113,6 +113,7 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
     ['<Bausteine>', 'Angaben'],
   ],
   'src/features/papierkorb/PapierkorbView.tsx': [
+    ['Verworfene Entwürfe wiederherstellen', 'Beschreibung'],
     ['Verworfene Entwürfe wiederherstellen oder löschen', 'Beschreibung'],
   ],
   'src/features/plattform/PlattformView.tsx': [

@@ -24,7 +24,7 @@ export { ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustel
 
 export { istAbholbereitAlt, istLieferungUeberfaellig };
 import { ZIEL } from './ziele';
-import type { OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
+import type { AngeboteOffenStand, OffenerWiderruf, UeberLinkAngenommen } from '@/lib/db/angebotLinks';
 import type { RueckgabeNachRechnung } from '@/lib/db/invoices';
 import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartungen';
 import type { NotzugangMeldung } from '@/lib/db/support';
@@ -1247,3 +1247,72 @@ export function meldungenZeile(offen: number | undefined): Zeile | null {
   };
 }
 
+/*
+  ANGEBOTE NACHFASSEN (A-16): was die Bindefrist hinter sich hat, was sie in
+  den nächsten sieben Tagen erreicht, und Entwürfe, die seit über einer Woche
+  liegen — etwa aus einem Eingang, der damit schon als übernommen gilt. Je
+  Gruppe EINE Zeile mit der Zahl über alle und den ältesten drei; ein
+  einzelnes Angebot öffnet sich gleich, mehrere führen zu ihrer Gruppe in
+  der Liste. Kein Angebot steht in zwei Gruppen.
+*/
+const wenige = (namen: string[], von: number) => namen.join(', ') + (von > namen.length ? ` und ${von - namen.length} weitere` : '');
+
+function angebotsZeilen(s: AngeboteOffenStand | undefined, heute: string): { menge: number; kurz: string; zeile: Zeile }[] {
+  if (!s) return [];
+  const teile = [
+    {
+      key: 'angebote-abgelaufen', gruppe: s.abgelaufen, liste: 'nachfassen' as const, schritt: 'Nachfassen',
+      titel: (n: number) => (n === 1 ? '1 Angebot abgelaufen' : `${n} Angebote abgelaufen`),
+      kurz: (n: number) => `${n} abgelaufen`,
+      status: (seit: string) => `seit ${tageWortDativ(tageZwischen(seit, heute))}`,
+    },
+    {
+      key: 'angebote-bald', gruppe: s.bald, liste: 'wartet' as const, schritt: 'Nachfassen',
+      titel: (n: number) => (n === 1 ? '1 Angebot läuft bald ab' : `${n} Angebote laufen bald ab`),
+      kurz: (n: number) => (n === 1 ? '1 läuft bald ab' : `${n} laufen bald ab`),
+      status: (seit: string) => (seit === heute ? 'nur noch heute' : `bis ${tagKurz(seit)}`),
+    },
+    {
+      key: 'angebote-entwurf', gruppe: s.entwurf, liste: 'arbeit' as const, schritt: 'Fertigstellen',
+      titel: (n: number) => (n === 1 ? '1 Entwurf liegt seit über 7 Tagen' : `${n} Entwürfe liegen seit über 7 Tagen`),
+      kurz: (n: number) => (n === 1 ? '1 alter Entwurf' : `${n} alte Entwürfe`),
+      status: (seit: string) => `seit ${tageWortDativ(tageZwischen(seit, heute))}`,
+    },
+  ];
+  return teile.filter((t) => t.gruppe.anzahl > 0 && t.gruppe.zeilen.length > 0).map(({ key, gruppe: g, liste, schritt, titel, kurz, status }) => ({
+    menge: g.anzahl,
+    kurz: kurz(g.anzahl),
+    zeile: {
+      key,
+      titel: titel(g.anzahl),
+      detail: g.anzahl === 1 ? `${g.zeilen[0].nummer} · ${g.zeilen[0].kunde}` : wenige(g.zeilen.map((z) => z.kunde), g.anzahl),
+      // Der Zustand des ältesten — bei mehreren ist er der dringendste.
+      status: { text: status(g.zeilen[0].seit), ton: 'warn' as const },
+      schritt,
+      to: g.anzahl === 1 ? ZIEL.angebot(g.zeilen[0].id) : ZIEL.angeboteGruppe(liste),
+    },
+  }));
+}
+
+/** Für die Projektleitung: eine Zeile je Gruppe. */
+export function angeboteNachfassen(s: AngeboteOffenStand | undefined, heute: string): Abschnitt | null {
+  return abschnitt('angebote', 'Angebote nachfassen', angebotsZeilen(s, heute).map((g) => g.zeile), ZIEL.angebote);
+}
+
+/**
+ * Für Geschäftsführung und Administration: EIN Thema. Betrifft es nur eine
+ * Gruppe, sagt die Zeile das Genaue; sonst stehen die Zahlen da, und sie
+ * führt zur Liste der offenen.
+ */
+export function angeboteNachfassenThema(s: AngeboteOffenStand | undefined, heute: string): Zeile | null {
+  const gruppen = angebotsZeilen(s, heute);
+  if (gruppen.length === 0) return null;
+  if (gruppen.length === 1) return { ...gruppen[0].zeile, key: 'angebote' };
+  return {
+    key: 'angebote',
+    titel: `${gruppen.reduce((n, g) => n + g.menge, 0)} Angebote nachfassen`,
+    detail: gruppen.map((g) => g.kurz).join(', '),
+    schritt: 'Ansehen',
+    to: ZIEL.angebote,
+  };
+}

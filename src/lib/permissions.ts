@@ -96,9 +96,9 @@ export const darfTermineSchreiben = (r: Role) => isGF(r) || isVerw(r);
 export const darfEingangErfassen = (r: Role) => r !== 'Mitarbeiter';
 
 /**
- * Einen Eingang zur Baustelle oder zum Angebot machen — und löschen: die
- * Führung, wie „Neue Baustelle“ und „Neues Angebot“ (`eingang_zu_baustelle`,
- * `eingang_zu_angebot`, `auftragseingaenge_loeschen`).
+ * Einen Eingang zur Baustelle machen — und löschen: die Führung, wie „Neue
+ * Baustelle“ (`eingang_zu_baustelle`, `auftragseingaenge_loeschen`). Zum
+ * Angebot macht ihn, wer Angebote schreibt (`darfAngeboteSchreiben`).
  */
 export const darfEingangUmwandeln = (r: Role) => isGF(r);
 
@@ -208,6 +208,16 @@ export const fuehrtZeitkonto = (p: { role: Role; fuehrtZeitkonto?: boolean }) =>
 export const darfKundenPflegen = (p: { role: Role; kundenPflegen?: boolean }) =>
   isGF(p.role)
   || ((p.role === 'Verwaltung' || p.role === 'Buchhaltung') && p.kundenPflegen === true);
+
+/**
+ * Wer Angebote schreibt und versendet (A-13): die Führung immer, Verwaltung
+ * und Buchhaltung mit der Freigabe „Angebote schreiben“ — die Grenze zieht
+ * `app.darf_angebote_schreiben()`. Annehmen, Zurücknehmen, der Annahme-Link
+ * und das endgültige Löschen bleiben bei der Führung (`isGF`).
+ */
+export const darfAngeboteSchreiben = (p: { role: Role; angeboteSchreiben?: boolean }) =>
+  isGF(p.role)
+  || ((p.role === 'Verwaltung' || p.role === 'Buchhaltung') && p.angeboteSchreiben === true);
 
 /**
  * DIE FREIGABEN FÜR LAGER UND PROJEKTLEITUNG (Testbericht 30.09.2026, M37,

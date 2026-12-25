@@ -122,7 +122,7 @@ export async function listUnlinkedProjectsByName(
   return (data ?? []).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z));
 }
 
-export type NewCustomer = Omit<Customer, 'id' | 'companyId' | 'createdAt'>;
+export type NewCustomer = Omit<Customer, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
 /** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
 export function createCustomer(companyId: string, c: NewCustomer, kennung?: string) {
@@ -142,6 +142,8 @@ export async function updateCustomer(
   companyId: string,
   id: string,
   data: Partial<NewCustomer>,
+  /** Das `updatedAt`, auf dem die Eingabe beruht — ist es überholt, `SL409` (E-F14). */
+  stand?: number,
 ) {
   /*
    * `companyId` bleibt in der Signatur und wird hier nicht mehr gebraucht.
@@ -155,16 +157,22 @@ export async function updateCustomer(
   void companyId;
 
   if (data.name === undefined) {
-    await aendern(KUNDEN, id, data);
+    await aendern(KUNDEN, id, data, undefined, stand);
     return 0;
   }
   const c = derClient();
   const { data: anzahl, error } = await c.rpc('kunde_umbenennen', {
     p_kunde: id,
     p_name: data.name,
-    p_rest: objektAlsZeile(KUNDEN, { ...data, name: undefined }),
+    /*
+      DER STAND REIST IN `p_rest` MIT, als `updated_at`: das Feld hat die
+      Funktion immer schon übergangen, statt es zu speichern. Eine Datenbank
+      ohne den Vergleich (`20261229020000`) nimmt den Aufruf deshalb wie
+      bisher; ein eigener Parameter wäre dort eine unbekannte Funktion.
+    */
+    p_rest: { ...objektAlsZeile(KUNDEN, { ...data, name: undefined }), ...(stand ? { updated_at: new Date(stand).toISOString() } : {}) },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return Number(anzahl ?? 0);
 }
 
