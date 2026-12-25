@@ -35,6 +35,30 @@ export async function anmelden(page: Page, email: string): Promise<void> {
 }
 
 /**
+ * Kein Fehler auf der Seite, keine abgelehnte und keine gescheiterte Anfrage.
+ *
+ * WEBKIT MELDET ABGEBROCHENES ALS VERBOTENES (25.12.2026, nachgestellt).
+ * Verlässt die Seite sich selbst, während Voranfragen noch in der
+ * Warteschlange stehen, schreibt es „… due to access control checks“ — als
+ * Seitenfehler, obwohl nichts hinausging und nichts ausfiel. Denselben Satz
+ * schreibt es bei einer wirklich verbotenen oder abgerissenen Verbindung.
+ * Auf den Satz ist also kein Verlass; gezählt wird stattdessen jede Anfrage,
+ * die hinausging und an etwas anderem als einem Abbruch scheiterte.
+ */
+export function ohneFehler(page: Page): string[] {
+  const fehler: string[] = [];
+  page.on('pageerror', (e) => { if (!/ due to access control checks\.$/.test(e.message)) fehler.push(e.message); });
+  page.on('response', (r) => {
+    if (r.status() >= 400 && r.url().includes('/rest/v1/')) fehler.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    const grund = r.failure()?.errorText ?? 'ohne Grund';
+    if (/\/(rest|auth|functions|storage)\/v1\//.test(r.url()) && !/cancelled|ERR_ABORTED/i.test(grund)) fehler.push(`${grund} ${r.url()}`);
+  });
+  return fehler;
+}
+
+/**
  * Keine Fehlermeldung auf dem Bildschirm.
  *
  * Der rote Kasten ist die Stelle, an der die App sagt, dass etwas nicht
