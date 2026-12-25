@@ -234,19 +234,21 @@ export default function NachrichtenView() {
         />
       )}
 
-      {breit ? (
-        <div className="nachrichten-raster">
-          <Postfach aktiv={kanal} direktAn={direktAn} />
-          {gespraech ?? (
-            /* Im selben Blatt wie der Posteingang, keine Karte in der Karte (E71). */
-            <div className="chat chat-leer">
-              <p>Links ein Gespräch wählen — oder mit „Neue Nachricht“ eines beginnen.</p>
-            </div>
-          )}
-        </div>
-      ) : imGespraech ? gespraech : (
-        <Postfach direktAn={direktAn} />
-      )}
+      {/*
+        EIN AUFBAU FÜR BEIDE BREITEN: quer ist ein Handy so breit wie ein
+        Tablet. Stünde das Gespräch dort an einer anderen Stelle, baute React
+        es beim Drehen neu auf — die angefangene Nachricht wäre weg (25.12.2026).
+      */}
+      <div className={breit ? 'nachrichten-raster' : undefined}>
+        {(breit || !imGespraech) && <Postfach aktiv={kanal} direktAn={direktAn} />}
+        {gespraech}
+        {breit && !gespraech && (
+          /* Im selben Blatt wie der Posteingang, keine Karte in der Karte (E71). */
+          <div className="chat chat-leer">
+            <p>Links ein Gespräch wählen — oder mit „Neue Nachricht“ eines beginnen.</p>
+          </div>
+        )}
+      </div>
 
       <NeueNachricht open={neu} onClose={() => setNeu(false)} direktAn={direktAn} personen={personen} />
 

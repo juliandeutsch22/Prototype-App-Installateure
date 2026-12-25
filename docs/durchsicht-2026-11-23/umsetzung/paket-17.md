@@ -47,6 +47,10 @@ Punktketten der Planung sind auf `Angaben` umgestellt; ihre Ausnahmen in `punktW
 - **Zwei Bausteine mit demselben Klassennamen:** die Angaben im Fenster „Einsatz verschieben“ hießen
   beim Bauen zuerst wie die Kopfzeile der Einsatzkarte auf „Heute“ und hätten sie verstellt. Im Bild
   gesehen, umbenannt; `klasseEinmal.test.ts` meldet so etwas jetzt für alle Stildateien.
+- **Beim Drehen des Handys ging die Eingabe verloren.** Quer ist ein Handy breiter als 760 px und wechselt die
+  Fassung; Zeiterfassung, Urlaub, Sonderurlaub, Arztbesuch, Benutzer und die angefangene Nachricht wurden dabei neu
+  aufgebaut. `useFormularPlatz` (`breiten.ts`) hält den Platz, solange das Blatt offen oder das Formular angefasst
+  ist; das Gespräch steht in beiden Breiten an derselben Stelle. `drehen.spec.ts`: am alten Stand 10 von 12 rot.
 - **Termin-Fenster:** Fenster und Formular darin trugen denselben Namen und wurden doppelt vorgelesen;
   den Namen trägt jetzt nur das Fenster.
 
