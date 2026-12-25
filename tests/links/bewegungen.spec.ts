@@ -425,7 +425,9 @@ test.describe('B7 Arbeitstag Start/Pause/Stopp', () => {
           const k = a.querySelector('.arbeitstag-knoepfe .rund-knopf');
           w.tag.push({ stand: a.dataset.stand, deck: Number(getComputedStyle(lauf!).opacity), knopf: k ? getComputedStyle(k).transform : '—' });
         }
-        if (t0 < 0 || performance.now() - t0 < 300) requestAnimationFrame(bild); else w.tagFertig = true;
+        // Endbild nach dem Ende der Bewegungen, nicht nach Uhrzeit (wie B8); die laufende Uhr hat kein Ende und zählt nicht.
+        const laeuft = a.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect?.getTiming().iterations !== Infinity);
+        if (t0 < 0 || performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else w.tagFertig = true;
       };
       requestAnimationFrame(bild);
     });
@@ -472,7 +474,8 @@ test.describe('B4 Speichern bestätigt', () => {
         const p = document.querySelector('.lot-knopf[data-zustand=gespeichert] svg path');
         if (p && t0 < 0) t0 = performance.now();
         if (p) w.haken.push(parseFloat(getComputedStyle(p).strokeDashoffset) || 0);
-        if (t0 < 0 || performance.now() - t0 < 200) requestAnimationFrame(bild); else w.hakenFertig = true;
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8). Nur was läuft: der fertige Haken hält sein Endbild und zählte sonst weiter.
+        if (t0 < 0 || performance.now() - t0 < (p?.getAnimations().some((x) => x.playState === 'running') ? 5000 : 200)) requestAnimationFrame(bild); else w.hakenFertig = true;
       };
       requestAnimationFrame(bild);
       /*
@@ -562,7 +565,9 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
       const bild = () => {
         const g = eltern.querySelector<HTMLElement>('.platzhalter-geist');
         bilder.push({ geist: g ? Number(getComputedStyle(g).opacity) : null, inhalt: Number(getComputedStyle(ul).opacity) });
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Das Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit: unter Last fehlte nach 300 ms das letzte Bild (25.12.2026). Bliebe etwas stehen, ist es nach 5 s noch da.
+        const laeuft = !!g || ul.getAnimations().some((x) => x.playState === 'running');
+        if (performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
@@ -854,7 +859,8 @@ test.describe('B11 Fehler am Feld', () => {
       const bild = () => {
         const t = getComputedStyle(feld).transform;
         lagen.push(t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41);
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8).
+        if (performance.now() - t0 < (feld.getAnimations().some((x) => x.playState === 'running') ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
