@@ -18,11 +18,21 @@ const BAUSTELLEN = 'projects';
  * (`baustellen_auswahl`): zuerst die zugeteilten und geleiteten, dann die in
  * den letzten 90 Tagen gebuchten oder eingeteilten, dann die jüngsten — für
  * `fuer`, sonst für das eigene Konto. Den Betrieb bestimmt die Datenbank.
+ *
+ * ALS GET, wie die Funktionen der Startseite und der Planung unten:
+ * postgrest-js wiederholt nach einem Aussetzer nur GET. Vorher waren es
+ * Tabellenabfragen; als POST hieße es schon nach einem einzigen verlorenen
+ * Aufruf „konnte nicht geladen werden“.
  */
 export async function listActiveProjects(
   _companyId: string, max = BAUSTELLEN_AUSWAHL_GRENZE, fuer?: string,
 ): Promise<WithId<Project>[]> {
-  const { data, error } = await derClient().rpc('baustellen_auswahl', { p_anzahl: max, p_fuer: fuer ?? null });
+  const { data, error } = await derClient().rpc(
+    'baustellen_auswahl',
+    // Ohne Person weggelassen: in der Adresse stünde sonst der Text „null“.
+    { p_anzahl: max, ...(fuer ? { p_fuer: fuer } : {}) },
+    { get: true },
+  );
   if (error) throw new Error(error.message);
   return ((data ?? []) as Record<string, unknown>[]).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z));
 }
@@ -507,7 +517,7 @@ export interface StartseiteBaustellen {
  * Baustellen 500“, und im Abschnitt fehlten beliebige.
  */
 export async function startseiteBaustellen(heute: string, je: number): Promise<StartseiteBaustellen> {
-  const { data, error } = await derClient().rpc('startseite_baustellen', { p_heute: heute, p_je: je });
+  const { data, error } = await derClient().rpc('startseite_baustellen', { p_heute: heute, p_je: je }, { get: true });
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as Record<string, unknown>;
   const teil = (w: unknown): BaustellenAbschnitt => {
@@ -561,7 +571,7 @@ export async function baustellenOhneEinsatzImZeitraum(
 ): Promise<OhneEinsatzZeitraum> {
   const { data, error } = await derClient().rpc('baustellen_ohne_einsatz_zeitraum', {
     p_von: von, p_bis: bis, p_suche: suche, p_anzahl: anzahl,
-  });
+  }, { get: true });
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as { gesamt?: number; treffer?: number; zeilen?: Record<string, unknown>[] };
   return {

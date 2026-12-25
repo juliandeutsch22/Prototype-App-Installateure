@@ -665,7 +665,10 @@ export interface ZuletztAngefordert {
 
 /** Die zuletzt selbst angeforderten Katalogartikel (`zuletzt_angefordert`) — über alle eigenen Anforderungen, nie über fremde. */
 export async function zuletztAngefordert(projectNumber: string, tage: number, anzahl: number): Promise<ZuletztAngefordert> {
-  const { data, error } = await derClient().rpc('zuletzt_angefordert', { p_projekt: projectNumber, p_tage: tage, p_anzahl: anzahl });
+  // Als GET: nur das wiederholt postgrest-js nach einem Aussetzer.
+  const { data, error } = await derClient().rpc(
+    'zuletzt_angefordert', { p_projekt: projectNumber, p_tage: tage, p_anzahl: anzahl }, { get: true },
+  );
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as { fuer_baustelle?: boolean; artikel?: { material_id: string; menge: number | null; am: string | null }[] };
   return {
