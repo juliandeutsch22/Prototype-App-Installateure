@@ -195,7 +195,7 @@ export function updateProject(id: string, data: ProjektAenderung, stand?: number
  * der Stand danach.
  */
 export async function baustelleUmnummern(id: string, neu: string, stand?: number): Promise<number | undefined> {
-  const ergebnis = await rufMitStand('baustelle_umnummern', { p_projekt: id, p_neu: neu }, stand);
+  const ergebnis = await rufMitStand(stand, (mit) => derClient().rpc('baustelle_umnummern', { p_projekt: id, p_neu: neu, ...mit }));
   return standAus((ergebnis as { stand?: string } | null)?.stand);
 }
 

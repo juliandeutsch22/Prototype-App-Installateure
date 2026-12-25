@@ -21,7 +21,7 @@ export default function VereinbarterUmfang({ umfang, mitVerweis = false }: {
           </p>
           <ul className="mt-1 divide-y divide-line">
             {u.positionen.map((p, i) => p.art === 'titel'
-              ? <li key={i} className="py-2 text-fliess font-medium text-ink-deep">{p.label}</li>
+              ? <li key={i} className="py-2 text-fliess font-semibold text-ink-deep">{p.label}</li>
               : (
                 <li key={i} className="flex items-baseline justify-between gap-4 py-2 text-fliess text-ink">
                   <span className="min-w-0 whitespace-pre-line break-words">{p.label}</span>

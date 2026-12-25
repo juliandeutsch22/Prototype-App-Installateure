@@ -191,7 +191,7 @@ export async function wartungErledigt(
  * in einem Schritt (`wartung_tag_berichtigen`). Zurück kommt der Stand danach.
  */
 export async function wartungTagBerichtigen(id: string, am: string, stand?: number): Promise<number | undefined> {
-  return standAus(await rufMitStand('wartung_tag_berichtigen', { p_wartung: id, p_am: am }, stand));
+  return standAus(await rufMitStand(stand, (mit) => derClient().rpc('wartung_tag_berichtigen', { p_wartung: id, p_am: am, ...mit })));
 }
 
 /**
