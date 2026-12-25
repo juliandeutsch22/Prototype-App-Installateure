@@ -7,6 +7,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import { InputField } from '@/components/Field';
 import { ErrorState } from '@/components/States';
 import { LotVerlauf } from '@/components/LotBausteine';
+import { datumAusMs } from '@/lib/datum';
 import {
   betriebAktivieren, betriebDeaktivieren, betriebLoeschen, betriebProtokoll, betriebUebergabe,
   loeschungAbbrechen, loeschungPlanen, testbetriebSetzen,
@@ -35,8 +36,6 @@ const AKTION: Record<BetriebProtokollEintrag['aktion'], string> = {
 
 const zeit = (iso: string) =>
   new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-const tag = (iso: string) => new Date(iso).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export default function BetriebVerwalten({
   betrieb, geaendert, notzugangOeffnen, onGeloescht,
@@ -134,7 +133,7 @@ export default function BetriebVerwalten({
       {/* Stand vorher in jeder Zeile der Liste (D4-T17); gebraucht wird es hier. */}
       <p className="text-meta text-ink-muted">
         <Angaben teile={[
-          `angelegt am ${tag(betrieb.angelegtAm)}`,
+          `angelegt am ${datumAusMs(Date.parse(betrieb.angelegtAm))}`,
           `${betrieb.leitungskonten} ${betrieb.leitungskonten === 1 ? 'Leitungskonto' : 'Leitungskonten'}${betrieb.leitungskonten > 0 ? `, ${betrieb.leitungMitMail} mit E-Mail` : ''}`,
         ]} />
       </p>

@@ -109,7 +109,9 @@ describe('Die Liste für den Support', () => {
     expect(screen.getByText('Zeit buchen hängt')).toBeInTheDocument();
     expect(screen.getByText(/Hans Monteur · hans@perl\.at/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Technische Fehler (2)' })).toBeInTheDocument();
-    expect(screen.getByText(/2× · zuletzt/)).toBeInTheDocument();
+    // Die Anzahl ist Gemessenes: fester Abstand statt Punkt (Punktregel, Paket 20).
+    expect(screen.getByText('2×')).toBeInTheDocument();
+    expect(screen.getByText(/zuletzt am 24\.09\.2026/)).toBeInTheDocument();
     expect(screen.getByText(/2 betroffen/)).toBeInTheDocument();
     expect(screen.getByText('Absturz')).toBeInTheDocument();
   });
