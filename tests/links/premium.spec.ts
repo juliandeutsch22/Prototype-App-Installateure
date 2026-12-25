@@ -145,7 +145,8 @@ for (const width of [320, 1440]) {
     await expect(saved).toBeDisabled(); await expect(saved).toHaveCSS('opacity', '1');
     expect(Math.abs((await saved.boundingBox())!.width - before.width)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // Der Sprung von Schreibtisch auf Handy braucht in WebKit bis zu drei Bilder, bis die Handy-Ansicht steht.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }
 
