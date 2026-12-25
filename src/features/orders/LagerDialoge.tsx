@@ -18,6 +18,7 @@ import { mengeFehler } from '@/lib/einheit';
 import { fmtMenge } from '@/lib/belegLayout';
 import { datumAusMs } from '@/lib/datum';
 import { HAUPTLAGER, ortName, ortNameVon } from './lagerorte';
+import { bestellNummern } from '@/lib/db/bestellungen';
 import { eingangsBestellungen, eingangVerteilen, type EingangsBestellung } from './einkauf';
 
 /**
@@ -87,13 +88,13 @@ export function OrtWahl({
 const ANDERER = '__anderer';
 
 /** Wie eine angebotene Bestellung heißt: Menge, für wen, bei wem. */
-function bestellungLabel(b: EingangsBestellung, haendler: (id?: string | null) => string, einheit: string): string {
+function bestellungLabel(b: EingangsBestellung, haendler: (id?: string | null) => string, einheit: string, nummer?: string): string {
   const wofuer = b.art === 'anforderung'
     ? [b.wer, b.kommission].filter(Boolean).join(' · ') || 'Anforderung'
     : 'fürs Lager';
   const bei = haendler(b.supplierId);
   return `${fmtMenge(b.menge)} ${b.einheit || einheit} · ${wofuer}${bei ? ` · ${bei}` : ''}${
-    b.bestelltAm ? ` · bestellt ${datumAusMs(b.bestelltAm)}` : ''}`;
+    b.bestelltAm ? ` · bestellt ${datumAusMs(b.bestelltAm)}` : ''}${nummer ? ` · ${nummer}` : ''}`;
 }
 
 /** Was mit der Menge geschieht — vor dem Buchen, als ein Satz. */
@@ -149,6 +150,7 @@ export function WareneingangDialog({
   /** Die offenen Bestellungen dieses Artikels, in der Reihenfolge, in der sie erledigt werden. */
   const [bestellungen, setBestellungen] = useState<EingangsBestellung[]>([]);
   const [gewaehlt, setGewaehlt] = useState<ReadonlySet<string>>(new Set());
+  const [nummern, setNummern] = useState<ReadonlyMap<string, string>>(new Map());
   /** In den letzten Tagen schon als geliefert gebucht: Menge und Lieferschein. */
   const [schonGeliefert, setSchonGeliefert] = useState<Array<{ id: string; menge: number; schein?: string | null; am?: number | null }>>([]);
   /** Konnten die Bestellungen nicht geladen werden, sagt der Dialog es. */
@@ -179,6 +181,9 @@ export function WareneingangDialog({
         setBestellungen(offen);
         // Vorgehakt: wer eine Lieferung einbucht, hat in aller Regel genau diese Bestellung bekommen.
         setGewaehlt(new Set(offen.map((b) => b.id)));
+        // M-9: die Nummer steht auch auf dem Lieferschein. Ohne sie bleibt das Datum, wie bisher.
+        const belege = offen.map((b) => b.bestellungId).filter((id): id is string => !!id);
+        if (belege.length > 0) void bestellNummern(companyId, belege).then((n) => { if (!weg) setNummern(n); }).catch(() => undefined);
         setSchonGeliefert(l.geliefert.map((z) => ({
           id: z.id,
           menge: Number('quantity' in z ? z.quantity : z.menge) || 0,
@@ -263,7 +268,7 @@ export function WareneingangDialog({
               <CheckboxField
                 key={b.id}
                 id={`eingang-bestellung-${b.id}`}
-                label={bestellungLabel(b, haendler, einheit)}
+                label={bestellungLabel(b, haendler, einheit, b.bestellungId ? nummern.get(b.bestellungId) : undefined)}
                 checked={gewaehlt.has(b.id)}
                 onChange={(e) => {
                   const neu = new Set(gewaehlt);

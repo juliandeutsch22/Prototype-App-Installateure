@@ -399,6 +399,8 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   mahnungen_zurueckgenommen: { auf: 'Mahnungen' },
   betriebsurlaube_angelegt: VERMERK,
   einkaufsposten_angelegt: VERMERK,
+  // M-9: der Beleg bleibt, der Name des Bestellers geht sofort.
+  bestellungen_ausgeloest: VERMERK,
   plaene_hochgeladen: { sofort: 'plaene_hochgeladen' },
   kataloge_eingespielt: VERMERK,
   lieferantenartikel_zugeordnet: { sofort: 'lieferantenartikel_zugeordnet' },

@@ -255,7 +255,7 @@ export default function FahrzeugeView() {
 
       <Card
         title="Was der Fahrer selbst darf"
-        hint="Das Lager bucht die Verwaltung oder die Leitung. Ist das Zurücklagern eingeschaltet, lagert, wer das Fahrzeug fährt, Material daraus selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Ist das Vorzählen eingeschaltet, zählt er dort sein Fahrzeug und gibt die Zählung ab; geprüft und gebucht wird sie im Lager unter „Inventur“. Festlegen darf es die Geschäftsführung."
+        hint="Das Lager bucht die Verwaltung oder die Leitung. Ist das Zurücklagern eingeschaltet, lagert, wer das Fahrzeug fährt, Material daraus selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Ist das Vorzählen eingeschaltet, zählt er dort sein Fahrzeug und gibt die Zählung ab; geprüft und gebucht wird sie im Lager. Festlegen darf es die Geschäftsführung."
       >
         <div className="formular flex flex-col gap-4">
           <Schalter
@@ -311,7 +311,7 @@ export default function FahrzeugeView() {
             />
             <SelectField
               id="fahrzeug-fahrer"
-              label="Standardfahrer (optional)"
+              label="Standardfahrer (freiwillig)"
               value={entwurf.standardfahrerUid}
               onChange={(e) => setEntwurf({ ...entwurf, standardfahrerUid: e.target.value })}
             >
@@ -320,7 +320,7 @@ export default function FahrzeugeView() {
             </SelectField>
             {entwurf.weitereFahrer && (
               <PersonPicker
-                legend="Weitere Fahrer (optional)"
+                legend="Weitere Fahrer (freiwillig)"
                 idPrefix="fahrzeug-weitere"
                 // Wer schon eingetragen ist, bleibt zu sehen — auch mit stillgelegtem Konto, sonst ließe er sich nicht entfernen.
                 people={personen

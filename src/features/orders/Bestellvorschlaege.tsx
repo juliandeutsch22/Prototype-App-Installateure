@@ -8,7 +8,7 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { List, ListRow } from '@/components/ListRow';
 import { ZahlWertFeld } from '@/components/ZahlFeld';
-import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
+import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtMenge } from '@/lib/belegLayout';
 import { mengeFehler } from '@/lib/einheit';
@@ -31,11 +31,14 @@ import { vorschlagGruppen, vorschlagGrundText } from './bestellvorschlag';
 export default function Bestellvorschlaege({
   stand,
   onUebernommen,
+  onLeer,
 }: {
   /** Ändert sich, wenn die Einkaufsliste sich geändert hat — dann neu rechnen. */
   stand: number;
   /** Posten sind dazugekommen — die Einkaufsliste neu laden. */
   onUebernommen: () => void;
+  /** Nichts vorzuschlagen — das Blatt fällt weg, die Seite sagt es leise am Ende (D3-T16). */
+  onLeer: (leer: boolean) => void;
 }) {
   const toast = useToast();
   const [liste, setListe] = useState<Bestellvorschlag[] | null | 'fehler'>(null);
@@ -53,16 +56,18 @@ export default function Bestellvorschlaege({
       .then((l) => {
         if (weg) return;
         setListe(l);
+        onLeer(l.length === 0);
         setAb(new Set());
         setMengen(new Map());
       })
       .catch(() => {
+        if (!weg) onLeer(false);
         if (!weg) setListe('fehler');
       });
     return () => {
       weg = true;
     };
-  }, [stand]);
+  }, [stand, onLeer]);
 
   const gruppen = useMemo(() => (Array.isArray(liste) ? vorschlagGruppen(liste) : []), [liste]);
   const gewaehlt = Array.isArray(liste) ? liste.filter((v) => !ab.has(v.materialId)) : [];
@@ -96,6 +101,11 @@ export default function Bestellvorschlaege({
     }
   }
 
+  /*
+    EIN BLATT, DAS MEIST NICHTS TRÄGT, STEHT NICHT VOR DER LISTE (D3-T16):
+    ohne Vorschlag gibt es keines, und bis die Rechnung da ist, auch nicht.
+  */
+  if (liste === null || (Array.isArray(liste) && liste.length === 0)) return null;
   return (
     <Card
       title="Bestellvorschläge"
@@ -111,12 +121,8 @@ export default function Bestellvorschlaege({
       }
     >
       {fehler && <div className="mb-3"><ErrorState message={fehler} /></div>}
-      {liste === null ? (
-        <SkeletonList rows={2} />
-      ) : liste === 'fehler' ? (
+      {liste === 'fehler' ? (
         <ErrorState message="Die Bestellvorschläge konnten nicht geladen werden." />
-      ) : liste.length === 0 ? (
-        <EmptyState>Nichts vorzuschlagen — kein Artikel unter der Mindestmenge, keine Fehlmenge.</EmptyState>
       ) : (
         <>
           {gruppen.map((g) => (

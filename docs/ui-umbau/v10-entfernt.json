@@ -1402,5 +1402,66 @@
     "text": "Anschrift der Liegenschaft als Baustellenadresse übernehmen",
     "seit": "2026-11-29",
     "grund": "A-11 (25.12.2026): der Knopf ist da und heißt an der Baustelle unverändert so; im Eingang und im Angebot nennt er das Feld dort („Ort des Einsatzes“, „Ort der Leistung“), der Name ist deshalb zusammengesetzt."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "beschriftung",
+    "text": "Erwarteter Liefertermin (freiwillig)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "M-9 (25.12.2026): das Feld heißt unverändert so und steht im Fenster „Bestellen“ (`BestellenFenster.tsx`)."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "hinweis",
+    "text": "Als bestellt markieren?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "M-9 (25.12.2026): die Rückfrage ist das Fenster „Bestellen“ — es legt die Bestellung mit Nummer an."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "knopf",
+    "text": "Als bestellt markieren",
+    "seit": "2026-11-29",
+    "grund": "M-9/D3-C6 (25.12.2026): eine Hauptaktion je Großhändler, „Bestellen …“; im Fenster dann „Bestellt“."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "knopf",
+    "text": "PDF",
+    "seit": "2026-11-29",
+    "grund": "M-9/D3-C6 (25.12.2026): „PDF laden“ am Beleg, „PDF ohne Bestellung laden“ im ⋯ des Fensters „Bestellen“."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "verweis",
+    "text": "E-Mail an {…}",
+    "ziel": "{…}",
+    "seit": "2026-11-29",
+    "grund": "M-9/D3-C6 (25.12.2026): „Per Mail senden …“ und „im Mailprogramm öffnen“ am Beleg, vor der Bestellung im ⋯ des Fensters „Bestellen“."
+  },
+  {
+    "datei": "src/features/settings/FahrzeugeView.tsx",
+    "art": "beschriftung",
+    "text": "Der Standardfahrer lagert aus seinem Fahrzeug selbst ins Hauptlager zurück",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "M-7 (25.12.2026): der Schalter ist da; er heißt „Der Fahrer lagert …“, weil es je Fahrzeug mehrere Fahrer gibt."
+  },
+  {
+    "datei": "src/features/settings/FahrzeugeView.tsx",
+    "art": "blatt",
+    "text": "Rückgabe durch den Fahrer",
+    "seit": "2026-11-29",
+    "grund": "E-B11 (25.12.2026): die Karte heißt „Was der Fahrer selbst darf“ und trägt auch „Der Fahrer zählt sein Fahrzeug vor“."
+  },
+  {
+    "datei": "src/features/settings/FahrzeugeView.tsx",
+    "art": "beschriftung",
+    "text": "Standardfahrer (optional)",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "M-7/D3-B9 (25.12.2026): das Feld ist da und heißt „Standardfahrer (freiwillig)“, wie das neue „Weitere Fahrer (freiwillig)“ daneben."
   }
 ]

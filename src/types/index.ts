@@ -1326,6 +1326,8 @@ export interface EinkaufPosten {
   angelegtVonUid?: string | null;
   angelegtVonName?: string | null;
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9) — leer, wenn ohne einen bestellt wurde. */
+  bestellungId?: string | null;
   geliefertAm?: number | null;
   /** Erwarteter Liefertermin ('YYYY-MM-DD') — nur an bestellten Posten. */
   liefertermin?: string | null;
@@ -1544,6 +1546,8 @@ export interface MaterialOrder {
   supplierId?: string | null;
   /** Wann die Einkaufsliste mit dieser Zeile hinausging. */
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9) — leer, wenn ohne einen bestellt wurde. */
+  bestellungId?: string | null;
   /** Wann die Ware eingetroffen ist — ab da liegt sie im Lager. */
   geliefertAm?: number | null;
   /** Bis wann das Material gebraucht wird ('YYYY-MM-DD') — freiwillig, vom Besteller im Korb (D1-C3). */

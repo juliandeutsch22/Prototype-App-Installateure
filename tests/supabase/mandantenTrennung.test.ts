@@ -174,7 +174,9 @@ const SPITZE = ['betrieb_kostensaetze', 'datanorm_laeufe', 'datanorm_zeilen', 'k
   seit M03a, die Lieferantenartikel: Nummer und Bezeichnung des Großhändlers
   für die Bestellung, ohne Preise.
 */
-const EINKAUF = ['einkauf_posten', 'lieferantenartikel'];
+const EINKAUF = ['einkauf_posten', 'lieferantenartikel',
+  // M-9 (Paket 25): die Bestellung als Beleg liest, wer bestellt.
+  'bestellungen', 'bestellung_zeilen'];
 
 /*
   K-6 (Kanzlei-Recherche 29.11.2026): das Klärfach nicht angekommener Scheine

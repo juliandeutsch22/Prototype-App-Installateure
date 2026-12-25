@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Company, EinkaufPosten, Lagerort, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import {
-  alsBestelltMarkieren,
   artikelSuchen,
   bestellungStornieren,
   geliefert,
@@ -11,7 +10,6 @@ import {
   grosshaendlerZuordnen,
   katalogFuer,
   lagerPostenAnlegen,
-  lagerPostenBestellt,
   lagerPostenLoeschen,
   lagerPostenZuordnen,
   lieferantenNummern,
@@ -20,39 +18,41 @@ import {
   vonEinkaufslisteNehmen,
   type Grosshaendler,
 } from '@/lib/db/einkauf';
+import { bestellNummern } from '@/lib/db/bestellungen';
 import VorschlagGrund from './VorschlagGrund';
 import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import { localDateStr, todayStr } from '@/lib/time';
-import { datumAT } from '@/lib/datum';
+import { datumAT, datumKurz } from '@/lib/datum';
+import { menge as mengeText } from '@/lib/menge';
 import { postenNeuLaden } from '@/app/offenePosten';
 import Card from '@/components/Card';
-import Angaben from '@/components/Angaben';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import InfoHint from '@/components/InfoHint';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EinheitFeld from '@/components/EinheitFeld';
-import { Marke } from '@/components/Badge';
+import { Warnung } from '@/components/Badge';
 import { List, ListRow } from '@/components/ListRow';
 import { InputField, SelectField, FormGrid } from '@/components/Field';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtMenge } from '@/lib/belegLayout';
 import {
-  bestellMail,
-  bestellText,
   anmerkungText,
   einkaufsliste,
   gebrauchtBisText,
+  LAGER_KOMMISSION,
   lieferterminText,
   namensSchluessel,
   nichtAlleGetroffen,
   type EinkaufsGruppe,
-  type EinkaufsZeile,
   type Unterwegs,
 } from './einkauf';
-import { downloadBestellungPdf } from './bestellungPdf';
+import BestellenFenster from './BestellenFenster';
+import BestellungFenster from './BestellungFenster';
+import BestellungenListe from './BestellungenListe';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { TeilmengeFeld } from './Teilmenge';
 import ArtikelMengeFeld from './ArtikelMengeFeld';
@@ -67,9 +67,9 @@ import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
 /**
  * Die Einkaufsliste im Reiter „Einkauf" der Anforderungen.
  *
- * Oben je Grosshändler, was zu bestellen ist — zusammengefasst, mit PDF,
- * E-Mail an den Vertreter und „Als bestellt markieren". Darunter, was
- * bestellt ist und noch nicht da; „Geliefert" bucht die Ware ins Lager und
+ * Oben je Grosshändler, was zu bestellen ist — zusammengefasst, mit der einen
+ * Handlung „Bestellen …“ (M-9: sie legt den Beleg an). Darunter, was
+ * bestellt ist und noch nicht da, je Bestellung unter ihrer Nummer; „Geliefert" bucht die Ware ins Lager und
  * macht die Anforderung abholbereit — Kommissionsware (ein Artikel, den das
  * Lager nicht führt) geht dabei nicht in den Bestand (M6). Ganz unten die Grosshändler selbst:
  * ohne Bestelladresse keine E-Mail.
@@ -79,16 +79,33 @@ import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
  * Anforderungen und geht beim Eintreffen ins Lager.
  */
 
-const fmtTag = (ms?: number | null) =>
-  ms
-    ? new Date(ms).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    : '';
+/** Baustellen als Stempel, „Lager“ als Wort — ohne „Kommission“ davor: das sagt schon die Stelle (D3-T16). */
+const wofuer = (kommissionen: readonly string[]): ReactNode[] =>
+  kommissionen.map((k) => (k === LAGER_KOMMISSION ? k : <Nummer key={k}>{k}</Nummer>));
 
-const heuteAnzeige = () =>
-  new Date().toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const ueberfaellig = (o: Unterwegs) => !!o.liefertermin && o.liefertermin < todayStr();
 
-function zeilenText(z: EinkaufsZeile): string {
-  return `${fmtMenge(z.menge)}${z.einheit ? ` ${z.einheit}` : ''} × ${z.bezeichnung}`;
+/** Der Termin einer bestellten Zeile — überschritten mit Zeichen, nicht nur als Wort (D3-16). */
+function terminAngabe(o: Unterwegs): ReactNode {
+  const text = lieferterminText(o.liefertermin);
+  return ueberfaellig(o) ? <Warnung key="termin" stufe="dringend">{text}</Warnung> : text;
+}
+
+/**
+ * Was bestellt ist, je Bestellung (M-9) — was ohne Beleg bestellt wurde, in
+ * einem Abschnitt für sich. Überfälliges zuerst, in der Bestellung wie unter
+ * den Bestellungen; sonst bleibt die Reihenfolge der Liste.
+ */
+function jeBestellung(unterwegs: readonly Unterwegs[]): { bestellungId: string | null; zeilen: Unterwegs[] }[] {
+  const je = new Map<string | null, Unterwegs[]>();
+  for (const o of unterwegs) {
+    const k = o.bestellungId ?? null;
+    je.set(k, [...(je.get(k) ?? []), o]);
+  }
+  const zuerst = (faellig: boolean) => (faellig ? 0 : 1);
+  return [...je]
+    .map(([bestellungId, zeilen]) => ({ bestellungId, zeilen: [...zeilen].sort((a, b) => zuerst(ueberfaellig(a)) - zuerst(ueberfaellig(b))) }))
+    .sort((a, b) => zuerst(ueberfaellig(a.zeilen[0])) - zuerst(ueberfaellig(b.zeilen[0])));
 }
 
 /** Lagerposten tragen oft gar keine Angabe — dann gibt es auch die Zeile nicht. */
@@ -143,9 +160,16 @@ export default function Einkaufsliste({
   const [nummern, setNummern] = useState<Map<string, string>>(new Map());
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
-  const [bestelltFragen, setBestelltFragen] = useState<EinkaufsGruppe | null>(null);
-  /** Der erwartete Liefertermin im Dialog „Als bestellt markieren" — freiwillig. */
-  const [termin, setTermin] = useState('');
+  /**
+   * Bei wem gerade bestellt wird. Das Fenster bleibt nach dem Schließen
+   * bestehen, damit ein angefangener Lieferort beim nächsten Öffnen noch dasteht.
+   */
+  const [bestellen, setBestellen] = useState<{ supplierId: string; offen: boolean } | null>(null);
+  /** Die Bestellung, deren Beleg offen ist. */
+  const [beleg, setBeleg] = useState<string | null>(null);
+  /** Steigt mit jeder Änderung — die Liste der Bestellungen lädt dann neu. */
+  const [stand, setStand] = useState(0);
+  const [dazusetzen, setDazusetzen] = useState(false);
   /** Die bestellte Zeile, deren Liefertermin gerade geändert wird. */
   const [terminFuer, setTerminFuer] = useState<Unterwegs | null>(null);
   const [terminNeu, setTerminNeu] = useState('');
@@ -248,6 +272,31 @@ export default function Einkaufsliste({
   );
   const nachId = useMemo(() => new Map(grosshaendler.map((g) => [g.id, g])), [grosshaendler]);
 
+  /** Die Nummern der Bestellungen, die noch unterwegs sind. Ohne sie steht das Datum da. */
+  const belegIds = useMemo(
+    () => [...new Set(gruppen.flatMap((g) => g.unterwegs.map((o) => o.bestellungId ?? '')).filter(Boolean))].sort().join('|'),
+    [gruppen],
+  );
+  const [belegNummern, setBelegNummern] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!belegIds) return;
+    let weg = false;
+    void bestellNummern(company.id, belegIds.split('|'))
+      .then((n) => { if (!weg) setBelegNummern(n); })
+      .catch(() => undefined);
+    return () => { weg = true; };
+  }, [company.id, belegIds]);
+
+  const bestellGruppe = bestellen ? gruppen.find((g) => g.supplierId === bestellen.supplierId && g.zuBestellen.length > 0) : undefined;
+  const bestellHaendler = bestellen ? nachId.get(bestellen.supplierId) : undefined;
+
+  /** Etwas an den Zeilen hat sich geändert: Zähler, eigene Posten und Bestellungen neu. */
+  function neuGelesen() {
+    void postenNeuLaden();
+    onLagerGeaendert();
+    setStand((n) => n + 1);
+  }
+
   /** `was` gibt einen Satz zurück, wenn es nicht alles traf (`nichtAlleGetroffen`). */
   async function tun(schluessel: string, was: () => Promise<string | undefined | void>, erfolg: string) {
     setLaeuft(schluessel);
@@ -256,9 +305,8 @@ export default function Einkaufsliste({
       const hinweis = await was();
       // „Zurück von der Liste" macht eine Anforderung wieder offen — der
       // Zähler am Menü soll das gleich wissen, nicht erst beim nächsten Laden.
-      void postenNeuLaden();
       // Die eigenen Posten kommen nicht über das Live-Abo der Anforderungen.
-      onLagerGeaendert();
+      neuGelesen();
       if (hinweis) {
         toast.info(hinweis);
         onVeraltet();
@@ -283,6 +331,8 @@ export default function Einkaufsliste({
         meinName={meinName}
         grosshaendler={grosshaendler}
         onAngelegt={onLagerGeaendert}
+        offen={dazusetzen}
+        setOffen={setDazusetzen}
       />
 
       {orte && orte.wahl.length > 0 && gruppen.some((g) => g.unterwegs.length > 0) && (
@@ -304,9 +354,19 @@ export default function Einkaufsliste({
           ) : ladeStand === 'teilweise' ? (
             <p className="text-fliess text-ink-muted">Im Geladenen steht nichts auf der Einkaufsliste — ein Teil fehlt, siehe oben.</p>
           ) : (
-          <EmptyState>
+          <EmptyState
+            action={!dazusetzen && (
+              <Button variant="secondary" onClick={() => {
+                setDazusetzen(true);
+                // Das Formular steht darüber: dorthin, statt es suchen zu lassen.
+                requestAnimationFrame(() => document.getElementById('lp-artikel')?.focus());
+              }}>
+                Material dazusetzen
+              </Button>
+            )}
+          >
             Nichts auf der Einkaufsliste. Fehlt ein Artikel im Lager, bei der Anforderung auf
-            „Nicht auf Lager“ tippen — oder oben Material dazusetzen.
+            „Nicht auf Lager“ tippen — oder Material dazusetzen.
           </EmptyState>
           )}
         </Card>
@@ -315,22 +375,6 @@ export default function Einkaufsliste({
         gruppen.map((g) => {
           const h = g.supplierId ? nachId.get(g.supplierId) : undefined;
           const titel = g.supplierId ? h?.name ?? 'Unbekannter Großhändler' : 'Ohne Großhändler';
-          const text = h
-            ? bestellText({
-                company,
-                kundennummer: h.customerNumber,
-                zeilen: g.zuBestellen,
-                datum: heuteAnzeige(),
-                besteller: meinName,
-              })
-            : '';
-          const mail = h?.bestellEmail
-            ? bestellMail({
-                an: h.bestellEmail,
-                betreff: `Bestellung ${company.name}${h.customerNumber ? ` · Kd.-Nr. ${h.customerNumber}` : ''}`,
-                text,
-              })
-            : null;
           return (
             <Card key={g.supplierId ?? 'ohne'} title={titel} gliedert>
               {h?.customerNumber && (
@@ -343,17 +387,13 @@ export default function Einkaufsliste({
                     {g.zuBestellen.map((z) => (
                       <ListRow
                         key={z.schluessel}
-                        title={
-                          <span>
-                            <span>{zeilenText(z)}</span>
-                            {z.artikelnummer && (
-                              <span className="ml-2 text-meta text-ink-muted">Art.-Nr. {z.artikelnummer}</span>
-                            )}
-                          </span>
-                        }
+                        title={z.bezeichnung}
+                        wert={mengeText(z.menge, z.einheit)}
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
-                          begleit([z.kommissionen.length ? `Kommission ${z.kommissionen.join(', ')}` : '', gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
+                          begleit([
+                            z.artikelnummer && <span key="nr">Art.-Nr. <Nummer>{z.artikelnummer}</Nummer></span>,
+                            ...wofuer(z.kommissionen), gebrauchtBisText(z.gebrauchtBis), anmerkungText(z),
                             // M4: warum die Zeile wieder hier steht.
                             ...(z.stornos ?? [])])
                         }
@@ -422,56 +462,18 @@ export default function Einkaufsliste({
                   </List>
 
                   {g.supplierId ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                       <Button
                         variant="secondary"
-                        loading={laeuft === `pdf-${g.supplierId}`}
-                        onClick={() =>
-                          void tun(
-                            `pdf-${g.supplierId}`,
-                            () =>
-                              downloadBestellungPdf({
-                                company,
-                                grosshaendler: {
-                                  name: titel,
-                                  customerNumber: h?.customerNumber,
-                                  contactLine: h?.contactLine,
-                                },
-                                zeilen: g.zuBestellen,
-                                datum: heuteAnzeige(),
-                                besteller: meinName,
-                                isoDatum: localDateStr(new Date()),
-                              }),
-                            'PDF erstellt',
-                          )
-                        }
+                        disabled={laeuft !== null || !h}
+                        onClick={() => setBestellen({ supplierId: g.supplierId!, offen: true })}
                       >
-                        PDF
+                        Bestellen …
                       </Button>
-                      {mail ? (
-                        <a
-                          href={mail.href}
-                          className="inline-flex min-h-touch items-center rounded border border-line-strong bg-surface px-4 py-2 text-fliess font-normal text-ink hover:border-brand-fixed"
-                        >
-                          E-Mail an {h?.bestellEmail}
-                        </a>
-                      ) : (
+                      {h && !h.bestellEmail && (
                         <span className="text-meta text-ink-muted">
                           Keine Bestelladresse — unten beim Großhändler eintragen.
                         </span>
-                      )}
-                      <Button
-                        variant="ghost"
-                        disabled={laeuft !== null}
-                        onClick={() => setBestelltFragen(g)}
-                      >
-                        Als bestellt markieren
-                      </Button>
-                      {mail?.gekuerzt && (
-                        <p className="w-full text-meta text-warning">
-                          Die Liste ist für eine E-Mail zu lang — die Mail sagt „siehe Anhang“.
-                          Bitte das PDF anhängen.
-                        </p>
                       )}
                     </div>
                   ) : (
@@ -498,51 +500,62 @@ export default function Einkaufsliste({
                       </Button>
                     )}
                   </h3>
-                  <List>
-                    {g.unterwegs.map((o) => (
-                      <ListRow
-                        key={o.id}
-                        title={
-                          <span>
-                            {fmtMenge(o.menge)}
-                            {o.einheit ? ` ${o.einheit}` : ''} × {o.bezeichnung}
-                          </span>
-                        }
-                        subtitle={<Angaben teile={[
-                          o.art === 'lager' ? 'fürs Lager' : o.wer,
-                          o.art === 'lager' ? o.notiz : o.kommission,
-                          o.bestelltAm ? `bestellt ${fmtTag(o.bestelltAm)}` : '',
-                          gebrauchtBisText(o.gebrauchtBis),
-                          lieferterminText(o.liefertermin),
-                        ]} />}
-                      >
-                        <Button
-                          variant="ghost"
-                          disabled={laeuft !== null}
-                          onClick={() => {
-                            setTerminNeu(o.liefertermin ?? '');
-                            setTerminFuer(o);
-                          }}
-                        >
-                          {o.liefertermin ? 'Termin ändern' : 'Termin'}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          disabled={laeuft !== null}
-                          onClick={() => setStorno({ o, grund: '' })}
-                        >
-                          Stornieren …
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          loading={laeuft === o.id}
-                          onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '', artikelMenge: null })}
-                        >
-                          Geliefert …
-                        </Button>
-                      </ListRow>
-                    ))}
-                  </List>
+                  {jeBestellung(g.unterwegs).map((b) => (
+                    <div key={b.bestellungId ?? 'ohne'}>
+                      {b.bestellungId && (
+                        <p className="text-meta text-ink-muted">
+                          <button
+                            type="button"
+                            className="link min-h-touch"
+                            onClick={() => setBeleg(b.bestellungId)}
+                          >
+                            Bestellung <Nummer>{belegNummern.get(b.bestellungId) ?? ''}</Nummer>
+                          </button>
+                          {b.zeilen[0].bestelltAm ? ` vom ${datumKurz(localDateStr(new Date(b.zeilen[0].bestelltAm)))}` : ''}
+                        </p>
+                      )}
+                      <List>
+                        {b.zeilen.map((o) => (
+                          <ListRow
+                            key={o.id}
+                            title={o.bezeichnung}
+                            nummer={mengeText(o.menge, o.einheit)}
+                            subtitle={<Angaben teile={[
+                              ...(o.art === 'lager' ? ['fürs Lager', o.notiz] : [o.kommission && wofuer([o.kommission])[0], o.wer]),
+                              !b.bestellungId && o.bestelltAm ? `bestellt ${datumKurz(localDateStr(new Date(o.bestelltAm)))}` : '',
+                              gebrauchtBisText(o.gebrauchtBis),
+                              terminAngabe(o),
+                            ]} />}
+                          >
+                            <Button
+                              variant="ghost"
+                              disabled={laeuft !== null}
+                              onClick={() => {
+                                setTerminNeu(o.liefertermin ?? '');
+                                setTerminFuer(o);
+                              }}
+                            >
+                              {o.liefertermin ? 'Termin ändern' : 'Termin'}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              disabled={laeuft !== null}
+                              onClick={() => setStorno({ o, grund: '' })}
+                            >
+                              Stornieren …
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              loading={laeuft === o.id}
+                              onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '', artikelMenge: null })}
+                            >
+                              Geliefert …
+                            </Button>
+                          </ListRow>
+                        ))}
+                      </List>
+                    </div>
+                  ))}
                 </div>
               )}
             </Card>
@@ -556,64 +569,30 @@ export default function Einkaufsliste({
         onGeaendert={onGrosshaendlerGeaendert}
       />
 
-      <ConfirmDialog
-        open={!!bestelltFragen}
-        title="Als bestellt markieren?"
-        confirmLabel="Bestellt"
-        confirmTone="primary"
-        message={
-          bestelltFragen
-            ? `${bestelltFragen.zuBestellen.length} ${bestelltFragen.zuBestellen.length === 1 ? 'Position' : 'Positionen'} bei ${
-                (bestelltFragen.supplierId && nachId.get(bestelltFragen.supplierId)?.name) || 'diesem Großhändler'
-              } ${bestelltFragen.zuBestellen.length === 1 ? 'gilt dann als bestellt und wartet' : 'gelten dann als bestellt und warten'} auf die Lieferung.`
-            : ''
-        }
-        onCancel={() => {
-          setBestelltFragen(null);
-          setTermin('');
-        }}
-        onConfirm={async () => {
-          const g = bestelltFragen;
-          const datum = termin;
-          setBestelltFragen(null);
-          setTermin('');
-          if (!g) return;
-          const anforderungen = g.zuBestellen.flatMap((z) => z.anforderungen);
-          const posten = g.zuBestellen.flatMap((z) => z.posten);
-          await tun(
-            `bestellt-${g.supplierId}`,
-            async () => {
-              const bestellteA = await alsBestelltMarkieren(anforderungen);
-              const bestellteP = await lagerPostenBestellt(posten);
-              /*
-                Erst bestellt, dann der Termin: die Datenbank nimmt ihn nur an
-                einer bestellten Zeile an. Und nur an den Zeilen, die DIESER
-                Aufruf bestellt hat — was inzwischen jemand anderes bestellt
-                hat, behält seinen Termin (R7-M3).
-              */
-              if (datum && bestellteA.length + bestellteP.length > 0) {
-                await lieferterminSetzen(bestellteA, bestellteP, datum);
-              }
-              return nichtAlleGetroffen(
-                bestellteA.length + bestellteP.length,
-                anforderungen.length + posten.length,
-                'Inzwischen von jemand anderem bestellt',
-                (rest) => `${bestellteA.length + bestellteP.length} als bestellt markiert — ${rest} hatte inzwischen jemand anderes bestellt.`,
-              );
-            },
-            datum ? `Als bestellt markiert — Liefertermin ${datumAT(datum)}` : 'Als bestellt markiert',
-          );
-        }}
-      >
-        <InputField
-          id="einkauf-liefertermin"
-          label="Erwarteter Liefertermin (freiwillig)"
-          type="date"
-          min={todayStr()}
-          value={termin}
-          onChange={(e) => setTermin(e.target.value)}
+      <BestellungenListe stand={stand} onOeffnen={setBeleg} />
+
+      {bestellen && bestellHaendler && (
+        <BestellenFenster
+          key={bestellen.supplierId}
+          open={bestellen.offen && !!bestellGruppe}
+          company={company}
+          meinName={meinName}
+          gruppe={bestellGruppe ?? { supplierId: bestellen.supplierId, zuBestellen: [], unterwegs: [] }}
+          haendler={bestellHaendler}
+          onSchliessen={() => setBestellen({ ...bestellen, offen: false })}
+          onBestellt={(id) => {
+            setBestellen({ ...bestellen, offen: false });
+            neuGelesen();
+            if (id) setBeleg(id);
+          }}
+          onHinweis={(text) => {
+            toast.info(text);
+            neuGelesen();
+            onVeraltet();
+          }}
         />
-      </ConfirmDialog>
+      )}
+      <BestellungFenster id={beleg} company={company} onSchliessen={() => setBeleg(null)} onGeaendert={neuGelesen} />
 
       <ConfirmDialog
         open={!!lieferung}
@@ -846,8 +825,13 @@ function LagerPostenFormular({
   grosshaendler,
   onAngelegt,
   grundZeigen,
+  offen,
+  setOffen,
 }: {
   grundZeigen: boolean;
+  /** Auch der leere Zustand der Liste öffnet das Formular (D3-C10). */
+  offen: boolean;
+  setOffen: (offen: boolean) => void;
   companyId: string;
   meinUid: string;
   meinName: string;
@@ -855,7 +839,6 @@ function LagerPostenFormular({
   onAngelegt: () => void;
 }) {
   const toast = useToast();
-  const [offen, setOffen] = useState(false);
   const [suche, setSuche] = useState('');
   const [treffer, setTreffer] = useState<MitNummer<WithId<Material>>[]>([]);
   const [sucht, setSucht] = useState(false);
@@ -1156,18 +1139,20 @@ function GrosshaendlerPflege({
       hint={
         <>
           Wohin die Einkaufsliste geht. Die <strong>Bestelladresse</strong> ist meist die des
-          Vertreters oder des Bestellbüros — an sie öffnet „E-Mail“ eine fertige Nachricht.
+          Vertreters oder des Bestellbüros — an sie geht die Bestellung per Mail.
           Großhändler aus dem Katalogimport stehen hier schon; es fehlt oft nur die Adresse.
         </>
       }
       action={
-        bearbeitet === null ? (
+        bearbeitet === null && grosshaendler.length > 0 ? (
           <NeuKnopf label="Großhändler anlegen" onClick={() => oeffnen(null)} />
         ) : undefined
       }
     >
       {grosshaendler.length === 0 && bearbeitet === null && (
-        <EmptyState>Noch kein Großhändler angelegt.</EmptyState>
+        <EmptyState action={<Button variant="secondary" onClick={() => oeffnen(null)}>Großhändler anlegen</Button>}>
+          Noch kein Großhändler angelegt.
+        </EmptyState>
       )}
       {grosshaendler.length > 0 && (
         <List>
@@ -1175,12 +1160,13 @@ function GrosshaendlerPflege({
             <ListRow
               key={h.id}
               title={h.name}
-              subtitle={<Angaben teile={[
-                h.customerNumber ? `Kd.-Nr. ${h.customerNumber}` : '',
-                h.bestellEmail || 'keine Bestelladresse',
-              ]} />}
+              subtitle={(
+                <span className="block lg:grid lg:grid-cols-2 lg:gap-x-6">
+                  <span className="block">{h.customerNumber ? <>Kundennummer <Nummer>{h.customerNumber}</Nummer></> : 'ohne Kundennummer'}</span>
+                  <span className="block">{h.bestellEmail ? `Bestellungen an ${h.bestellEmail}` : 'ohne Bestelladresse'}</span>
+                </span>
+              )}
             >
-              {!h.bestellEmail && <Marke>ohne E-Mail</Marke>}
               <BearbeitenKnopf label={`${h.name} bearbeiten`} onClick={() => oeffnen(h)} />
             </ListRow>
           ))}

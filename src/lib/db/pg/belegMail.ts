@@ -95,6 +95,10 @@ export interface BelegVersand {
   vonName?: string | null;
 }
 
+const BELEG_SPALTE: Record<BelegArt, string> = {
+  rechnung: 'invoiceId', mahnung: 'mahnungId', angebot: 'quoteId', bestellung: 'bestellungId',
+};
+
 /**
  * Die letzten Versände eines Belegs, der jüngste zuerst. Bei einer Rechnung
  * auch die ihrer Mahnungen (sie tragen die Rechnung mit) — so sieht das Büro
@@ -102,7 +106,7 @@ export interface BelegVersand {
  */
 export function listBelegVersand(companyId: string, art: BelegArt, belegId: string): Promise<BelegVersand[]> {
   return abfragen<BelegVersand>('beleg_versand', companyId, {
-    wo: [{ art: 'gleich', feld: art === 'rechnung' ? 'invoiceId' : art === 'mahnung' ? 'mahnungId' : 'quoteId', wert: belegId }],
+    wo: [{ art: 'gleich', feld: BELEG_SPALTE[art], wert: belegId }],
     sortiere: { feld: 'angefragtAm', absteigend: true },
     grenze: 20,
   });

@@ -202,6 +202,10 @@ vi.mock('@/lib/db/einkauf', () => ({
   lieferantVorschlagGrund: () => Promise.resolve(null),
 }));
 
+/** Bestellvorschläge (M04b): ab Werk keine — das Blatt fällt dann weg (D3-T16). */
+const vorschlaege = vi.fn<() => Promise<unknown[]>>(async () => []);
+vi.mock('@/lib/db/materialdeckung', () => ({ bestellvorschlaege: () => vorschlaege(), bestellvorschlaegeUebernehmen: vi.fn() }));
+
 const authWert = {
   user: { uid: 'pl', companyId: 'perl', name: 'Planer', role: 'Projektleiter' as const },
   company: { id: 'perl', name: 'Perl Installationen' },
@@ -1189,7 +1193,7 @@ describe('Anforderungen — Lager oder Einkauf', () => {
     zeige();
     expect(await bereich(/^Einkauf 1$/)).toBeInTheDocument();
     await userEvent.click(await bereich(/^Einkauf/));
-    expect(await screen.findByText('25 m × Kupferrohr 15')).toBeInTheDocument();
+    expect((await screen.findByText('Kupferrohr 15')).closest('li')).toHaveTextContent('25 m');
     expect(screen.getByText(/fürs Lager/)).toBeInTheDocument();
   });
 
@@ -1746,5 +1750,30 @@ describe('Herkunft beim Abschließen im Lager (M8)', () => {
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
     await waitFor(() => expect(statusSetzen).toHaveBeenCalled());
     expect(statusSetzen.mock.calls[0][2]).not.toHaveProperty('herkunft');
+  });
+});
+
+/* D3-T16 (Paket 25). Gegenprobe: vorher stand vor der Einkaufsliste ein Blatt „Bestellvorschläge“ ohne Vorschläge. */
+describe('Einkauf — Bestellvorschläge nur, wenn es welche gibt', () => {
+  const einkauf = () => render(
+    <MemoryRouter initialEntries={['/anforderungen?reiter=einkauf']}><ToastProvider><AdminOrdersView /></ToastProvider></MemoryRouter>,
+  );
+
+  it('keine: kein Blatt vorweg, ein leiser Satz am Ende', async () => {
+    einkauf();
+    const satz = await screen.findByText(/^Keine Bestellvorschläge/);
+    expect(screen.queryByRole('heading', { name: /^Bestellvorschläge/ })).toBeNull();
+    const liste = await screen.findByText(/Nichts auf der Einkaufsliste/);
+    expect(liste.compareDocumentPosition(satz) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('bleibt gleich: gibt es welche, stehen sie vor der Liste', async () => {
+    vorschlaege.mockResolvedValueOnce([{
+      materialId: 'm1', name: 'Kupferrohr 15mm', einheit: 'm', bestand: 2, frei: 2, reserviert: 0, unterwegs: 0,
+      mindestmenge: 5, sollbestand: 12, menge: 10, gruende: ['mindestmenge'],
+    }]);
+    einkauf();
+    expect(await screen.findByRole('heading', { name: /^Bestellvorschläge/ })).toBeInTheDocument();
+    expect(screen.queryByText(/^Keine Bestellvorschläge/)).toBeNull();
   });
 });

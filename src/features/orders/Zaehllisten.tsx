@@ -90,7 +90,7 @@ export default function Zaehllisten({
                   `gezählt ${zaehlzeitText(l.stichtag)}`,
                 ]} />}
                 // E-B11: der Fahrer ist fertig — jetzt ist das Lager dran.
-                zustand={l.vorgezaehltAm ? <Zustand stand="offen">vorgezählt {datumAusMs(l.vorgezaehltAm)}</Zustand> : undefined}
+                zustand={l.vorgezaehltAm ? <Zustand stand="offen">Vorgezählt {datumAusMs(l.vorgezaehltAm)}</Zustand> : undefined}
                 // Wie weit die Zählung ist, sieht man an der Strecke, ohne die zwei Zahlen zu vergleichen (V11).
                 wert={
                   <span className="zaehl-stand">

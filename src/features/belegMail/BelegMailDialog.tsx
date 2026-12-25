@@ -47,6 +47,11 @@ export interface BelegMailWerte {
   /** Mahnung: der offene Rest der Rechnung und die Frist des Schreibens. */
   offen?: string;
   frist?: string;
+  /** Bestellung (M-9): was der Großhändler braucht. */
+  grosshaendler?: string;
+  kundennummer?: string;
+  lieferort?: string;
+  wunschtermin?: string;
 }
 
 type Stand = { art: 'pruefe' } | { art: 'bereit'; absender: string; datumMitVersand: boolean } | { art: 'nicht' } | { art: 'fehler'; text: string };
@@ -99,6 +104,8 @@ export default function BelegMailDialog({
   const [fehler, setFehler] = useState<string | null>(null);
   const [frueher, setFrueher] = useState<BelegVersand[]>([]);
   const antwort = company?.belegMailAntwort ?? null;
+  /** Rechnung, Angebot und Mahnung gehen an den Kunden, die Bestellung an den Großhändler. */
+  const anHaendler = art === 'bestellung';
   // Nur die Kennung: ein neues Objekt für dieselbe Person darf die Abfragen nicht erneut auslösen.
   const betrieb = user?.companyId;
 
@@ -149,7 +156,7 @@ export default function BelegMailDialog({
     }
   }
 
-  const belegWort = art === 'rechnung' ? 'Rechnung' : art === 'angebot' ? 'Angebot' : (werte.titel ?? 'Mahnung');
+  const belegWort = art === 'rechnung' ? 'Rechnung' : art === 'angebot' ? 'Angebot' : art === 'bestellung' ? 'Bestellung' : (werte.titel ?? 'Mahnung');
   const titel = `${belegWort} per Mail`;
   const bisherigerWeg = (
     <div className="fuss-aktionen">
@@ -180,7 +187,7 @@ export default function BelegMailDialog({
         {stand.art !== 'nicht' && !antwort && (
           <Hinweiszeile stufe="warn">
             <p>
-              Für den Versand fehlt die Antwortadresse des Betriebs — dorthin antwortet der Kunde, und dorthin geht die
+              Für den Versand fehlt die Antwortadresse des Betriebs — dorthin antwortet {anHaendler ? 'der Großhändler' : 'der Kunde'}, und dorthin geht die
               Kopie.{' '}
               {user && isTopLevel(user.role)
                 ? <Link to="/settings/rechnung" className="link">In den Rechnungsvorgaben eintragen</Link>
@@ -202,7 +209,9 @@ export default function BelegMailDialog({
             aria-describedby="beleg-mail-an-hinweis"
           />
           <p id="beleg-mail-an-hinweis" className="mt-1 text-meta text-ink-muted">
-            {kundenEmail ? 'Aus dem Kunden vorbelegt. ' : 'Beim Kunden ist keine Adresse hinterlegt. '}
+            {kundenEmail
+              ? `Aus dem ${anHaendler ? 'Großhändler' : 'Kunden'} vorbelegt. `
+              : `${anHaendler ? 'Beim Großhändler' : 'Beim Kunden'} ist keine Adresse hinterlegt. `}
             Bis zu drei Adressen, durch Komma getrennt.
           </p>
         </div>

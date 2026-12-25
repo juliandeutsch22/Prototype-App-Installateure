@@ -50,6 +50,11 @@ export interface BestellungPdfOptionen {
   /** TT.MM.JJJJ */
   datum: string;
   besteller?: string;
+  /** Der Beleg (M-9) — ohne ihn ist es die Liste vor dem Bestellen. */
+  nummer?: string;
+  lieferort?: string;
+  /** TT.MM.JJJJ */
+  wunschtermin?: string;
 }
 
 export async function buildBestellungPdf(o: BestellungPdfOptionen) {
@@ -66,13 +71,14 @@ export async function buildBestellungPdf(o: BestellungPdfOptionen) {
     // der Stamm vom Grosshändler nicht, und sie sagt dem Vertreter, wer gemeint ist.
     adresse: o.grosshaendler.contactLine ?? undefined,
   });
-  const kopf: [string, string][] = [['Datum', o.datum]];
+  const kopf: [string, string][] = [...(o.nummer ? [['Bestellnummer', o.nummer] as [string, string]] : []), ['Datum', o.datum]];
   if (o.grosshaendler.customerNumber?.trim()) {
     kopf.push(['Kundennummer', o.grosshaendler.customerNumber.trim()]);
   }
   if (o.besteller?.trim()) kopf.push(['Bestellt von', o.besteller.trim()]);
+  if (o.wunschtermin) kopf.push(['Wunschtermin', o.wunschtermin]);
   kopfdaten(doc, kopf);
-  titel(doc, 'Bestellung');
+  titel(doc, o.nummer ? `Bestellung ${o.nummer}` : 'Bestellung');
 
   doc.setFontSize(10).setTextColor(...TINTE);
   doc.text('Wir bestellen folgende Artikel:', RAND, TABELLE_AB);
@@ -99,6 +105,13 @@ export async function buildBestellungPdf(o: BestellungPdfOptionen) {
   let y = nachTabelle(doc);
   y = platzFuer(doc, y, 12);
   doc.setFontSize(9.5).setFont('helvetica', 'normal').setTextColor(...TINTE);
+  if (o.lieferort) {
+    // Wohin geliefert wird, steht direkt unter der Ware — lange Angaben brechen um.
+    const zeilen = doc.splitTextToSize(`Lieferort: ${o.lieferort}`, 210 - 2 * RAND) as string[];
+    y = platzFuer(doc, y, zeilen.length * 4.5 + 14);
+    doc.text(zeilen, RAND, y);
+    y += zeilen.length * 4.5 + 2.5;
+  }
   doc.text('Bitte um kurze Bestätigung mit Liefertermin. Vielen Dank.', RAND, y);
 
   fusszeilen(doc, o.company);
@@ -112,5 +125,5 @@ export function bestellungDateiname(grosshaendler: string, isoDatum: string): st
 }
 
 export async function downloadBestellungPdf(o: BestellungPdfOptionen & { isoDatum: string }) {
-  (await buildBestellungPdf(o)).save(bestellungDateiname(o.grosshaendler.name, o.isoDatum));
+  (await buildBestellungPdf(o)).save(o.nummer ? `Bestellung_${o.nummer}.pdf` : bestellungDateiname(o.grosshaendler.name, o.isoDatum));
 }

@@ -46,6 +46,8 @@ const TABELLEN: Record<string, string> = {
   baustelle_umnummern: `${plan} projects time_entries`,
   berufsschule_eintragen: 'time_entries',
   bestand_anpassen: 'materials',
+  bestellung_anlegen: 'material_orders',
+  bestellung_termin_setzen: 'material_orders',
   betriebsurlaub_anlegen: 'time_entries',
   betriebsurlaub_loeschen: 'time_entries',
   datanorm_uebernehmen: 'materials',

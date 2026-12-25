@@ -69,6 +69,8 @@ export interface Unterwegs {
   kommission?: string;
   notiz?: string;
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9). */
+  bestellungId?: string | null;
   /** Bis wann die Baustelle es braucht ('YYYY-MM-DD'), falls der Monteur es angab. */
   gebrauchtBis?: string;
   /** Erwarteter Liefertermin ('YYYY-MM-DD'), falls eingetragen. */
@@ -212,6 +214,7 @@ export function einkaufsliste(
         kommission: o.projectNumber,
         gebrauchtBis: o.gebrauchtBis ?? undefined,
         bestelltAm: o.bestelltAm,
+        ...(o.bestellungId ? { bestellungId: o.bestellungId } : {}),
         liefertermin: o.liefertermin ?? null,
       });
       continue;
@@ -241,6 +244,7 @@ export function einkaufsliste(
         kommission: LAGER_KOMMISSION,
         notiz: p.notiz ?? undefined,
         bestelltAm: p.bestelltAm,
+        ...(p.bestellungId ? { bestellungId: p.bestellungId } : {}),
         liefertermin: p.liefertermin ?? null,
       });
       continue;
@@ -274,11 +278,16 @@ export function bestellText(o: {
   zeilen: EinkaufsZeile[];
   datum: string;
   besteller?: string;
+  /** Der Beleg (M-9): Nummer, Lieferort und Wunschtermin, wie sie auch auf dem PDF stehen. */
+  nummer?: string;
+  lieferort?: string;
+  wunschtermin?: string;
 }): string {
+  const kunde = o.kundennummer ? ` (Kundennummer ${o.kundennummer})` : '';
   const kopf = [
     'Sehr geehrte Damen und Herren,',
     '',
-    `wir bestellen am ${o.datum}${o.kundennummer ? ` (Kundennummer ${o.kundennummer})` : ''}:`,
+    o.nummer ? `unsere Bestellung ${o.nummer} vom ${o.datum}${kunde}:` : `wir bestellen am ${o.datum}${kunde}:`,
     '',
   ];
   const zeilen = o.zeilen.map((z) => {
@@ -287,7 +296,12 @@ export function bestellText(o: {
     const kommission = z.kommissionen.length ? ` (Kommission ${z.kommissionen.join(', ')})` : '';
     return `- ${menge} × ${nr}${z.bezeichnung}${kommission}${anmerkungText(z, ' – ')}`;
   });
+  const angaben = [
+    o.lieferort ? `Lieferort: ${o.lieferort}` : '',
+    o.wunschtermin ? `Gewünschter Liefertermin: ${o.wunschtermin}` : '',
+  ].filter(Boolean);
   const fuss = [
+    ...(angaben.length ? ['', ...angaben] : []),
     '',
     'Bitte um kurze Bestätigung mit Liefertermin.',
     '',
@@ -373,6 +387,8 @@ export interface EingangsBestellung {
   kommission?: string;
   supplierId?: string | null;
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9). */
+  bestellungId?: string | null;
 }
 
 /**
@@ -394,6 +410,7 @@ export function eingangsBestellungen(
       id: o.id, art: 'anforderung', menge: Number(o.quantity) || 0, einheit: o.einheit ?? undefined,
       wer: o.userName || undefined, kommission: o.projectNumber || undefined,
       supplierId: o.supplierId ?? null, bestelltAm: o.bestelltAm,
+      ...(o.bestellungId ? { bestellungId: o.bestellungId } : {}),
     }))
     .sort(frueher);
   const p = posten
@@ -401,6 +418,7 @@ export function eingangsBestellungen(
     .map((x): EingangsBestellung => ({
       id: x.id, art: 'lager', menge: Number(x.menge) || 0, einheit: x.einheit ?? undefined,
       kommission: LAGER_KOMMISSION, supplierId: x.supplierId ?? null, bestelltAm: x.bestelltAm,
+      ...(x.bestellungId ? { bestellungId: x.bestellungId } : {}),
     }))
     .sort(frueher);
   return [...a, ...p];

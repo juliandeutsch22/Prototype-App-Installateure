@@ -44,7 +44,7 @@ const tag = (n: number) => {
 interface Fx {
   projekt: string; nummer: string; kunde: string; kunde2: string; artikel: string; schein: string;
   monteur: string; admin: string; ruestliste: string; angebot: string; lagerort: string; bus: string; inventur: string;
-  vorgang: string; kanal: string; nachricht: string; verrechnet: string; lauf: string;
+  vorgang: string; bestellung: string; kanal: string; nachricht: string; verrechnet: string; lauf: string;
 }
 
 /** Die Angaben je Funktion — gültig für den angelegten Betrieb. */
@@ -59,6 +59,8 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   artikel_vergleich: (f) => ({ p_material: f.artikel }),
   anforderung_abholen_fragen: () => ({ p_orders: [crypto.randomUUID()] }),
   artikel_verwendung: (f) => ({ p_material: f.artikel }),
+  bestellung_laden: (f) => ({ p_bestellung: f.bestellung }),
+  bestellungen_liste: () => ({ p_anzahl: 20, p_suche: null }),
   arztbesuch_vorschlag: () => ({ p_id: crypto.randomUUID() }),
   ausgegebenes_material: (f) => ({ p_baustelle: f.nummer }),
   ausgegebenes_material_gesamt: (f) => ({ p_baustellen: [f.nummer] }),
@@ -189,6 +191,8 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'mahnkosten_offen',
   // Rückgaben auf verrechnete Ware (Paket 24, G-10) — lesen ja, klären nur der Betrieb.
   'rueckgaben_nach_rechnung',
+  // Die Bestellungen beim Großhändler (M-9) — wie die Einkaufsliste, ohne Preise.
+  'bestellung_laden', 'bestellungen_liste',
   // Die Suche der Listen.
   'suche_auftragseingaenge', 'suche_customers', 'suche_invoices', 'suche_material_orders', 'suche_projects',
   'suche_wartungen', 'suche_work_sheets',
@@ -412,6 +416,10 @@ beforeAll(async () => {
   const lauf = (await pflicht(admin.from('datanorm_laeufe').insert({
     company_id: W, supplier_id: lieferant, dateiname: 'wae.001', status: 'uebernommen',
   }).select('id').single()) as { id: string }).id;
+  const bestellung = (await pflicht(admin.from('bestellungen').insert({
+    company_id: W, jahr: JAHR, lfd: 1, nummer: `BE-${JAHR}-0001`, supplier_id: lieferant, lieferant_name: 'Wächter Großhandel', lieferort: 'lager',
+  }).select('id').single()) as { id: string }).id;
+  await pflicht(admin.from('bestellung_zeilen').insert({ company_id: W, bestellung_id: bestellung, position: 1, bezeichnung: 'Wächter Fitting', menge: 5 }));
   const vorgang = crypto.randomUUID();
   await pflicht(admin.from('befehle_vorgaenge').insert({
     company_id: W, vorgang, befehl: 'umlagern', nutzlast_hash: 'x', ergebnis: { ergebnis: 'gebucht' },
@@ -439,7 +447,7 @@ beforeAll(async () => {
 
   fx = {
     projekt, nummer, kunde: kunde.id, kunde2: kunde2.id, artikel, schein, monteur: monteur.uid, admin: administrator.uid,
-    ruestliste, angebot, lagerort, bus, inventur, vorgang, kanal, nachricht, verrechnet, lauf,
+    ruestliste, angebot, lagerort, bus, inventur, vorgang, bestellung, kanal, nachricht, verrechnet, lauf,
   };
 
   freigabe = (await pflicht(administrator.client.from('support_freigaben').insert({

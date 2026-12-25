@@ -114,6 +114,9 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'baustellen_ohne_einsatz',
   'baustellen_stunden',
   'befehl_stand',
+  // M-9 (Paket 25): die Bestellungen beim Großhändler.
+  'bestellung_laden',
+  'bestellungen_liste',
   'bestellvorschlaege',
   // E-B16 (Paket 25): was im Fahrzeug fehlt.
   'bestueckung_lage',

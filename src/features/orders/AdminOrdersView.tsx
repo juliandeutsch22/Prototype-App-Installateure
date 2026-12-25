@@ -312,6 +312,7 @@ export default function AdminOrdersView() {
     nur für wen sie sehen darf, und nur mit dem Lieferantenvergleich.
   */
   const grundZeigen = !!user && darfEinkaufSehen(user) && istAn(company?.modules, 'material.lieferantenvergleich');
+  const [vorschlaegeLeer, setVorschlaegeLeer] = useState(false);
   // Bestellvorschläge (M04b) — mit Modul, nicht im Supportzugang (die Rechnung sieht nur der Betrieb).
   const vorschlaegeAn = istAn(company?.modules, 'material.bestellvorschlaege') && !einblick;
   /** „Retoure erfassen“ im Reiter Retouren — im Seitenfenster wie bei „Material anfordern“. */
@@ -1167,7 +1168,7 @@ export default function AdminOrdersView() {
             <ErrorState message="Das eigene Material auf der Einkaufsliste konnte nicht geladen werden — die Liste zeigt nur die Anforderungen." />
           )}
           {vorschlaegeAn && (
-            <Bestellvorschlaege stand={lagerStand} onUebernommen={() => setLagerStand((n) => n + 1)} />
+            <Bestellvorschlaege stand={lagerStand} onUebernommen={() => setLagerStand((n) => n + 1)} onLeer={setVorschlaegeLeer} />
           )}
           <Einkaufsliste
             company={company}
@@ -1188,6 +1189,11 @@ export default function AdminOrdersView() {
                     : 'bereit'
             }
           />
+          {vorschlaegeAn && vorschlaegeLeer && (
+            <p className="text-meta text-ink-muted">
+              Keine Bestellvorschläge — kein Artikel unter der Mindestmenge, keine Fehlmenge.
+            </p>
+          )}
         </>
       ) : (
         <Card

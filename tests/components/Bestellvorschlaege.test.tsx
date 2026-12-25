@@ -42,10 +42,12 @@ beforeEach(() => {
   ];
 });
 
+const leer = vi.fn();
 function zeige(onUebernommen = vi.fn()) {
+  leer.mockClear();
   render(
     <ToastProvider>
-      <Bestellvorschlaege stand={0} onUebernommen={onUebernommen} />
+      <Bestellvorschlaege stand={0} onUebernommen={onUebernommen} onLeer={leer} />
     </ToastProvider>,
   );
   return onUebernommen;
@@ -99,10 +101,11 @@ describe('Bestellvorschläge', () => {
     expect(screen.getByRole('button', { name: '3 Vorschläge übernehmen' })).toBeDisabled();
   });
 
-  it('nichts vorzuschlagen: ein Satz, kein Knopf', async () => {
+  it('nichts vorzuschlagen: kein Blatt vor der Liste (D3-T16) — die Seite erfährt es', async () => {
     liste = [];
     zeige();
-    expect(await screen.findByText(/Nichts vorzuschlagen/)).toBeInTheDocument();
+    await waitFor(() => expect(leer).toHaveBeenCalledWith(true));
+    expect(screen.queryByText('Bestellvorschläge')).toBeNull();
     expect(screen.queryByRole('button', { name: /übernehmen/ })).toBeNull();
   });
 });

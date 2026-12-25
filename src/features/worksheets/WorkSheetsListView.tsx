@@ -1177,7 +1177,7 @@ export default function WorkSheetsListView() {
         ) : undefined}
       />
 
-      {ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
+      {ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
 
       {/*
         NUR DIE PRÜFUNG (P-9): von der Startseite her steht sie allein da. Die
@@ -1427,7 +1427,7 @@ export default function WorkSheetsListView() {
       </Card>
       </>)}
 
-      {!ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
+      {!ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
 
       {/*
         DER SCHEIN IM SEITENFENSTER (Regel 8): alle Angaben und alle Aktionen,

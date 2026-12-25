@@ -144,6 +144,14 @@ beforeAll(async () => {
     posten: [{ artikel: ventil.data!.id, menge: 12, lieferant: null, erwartet: { menge: 12 } }] } });
   expect(ueber.error).toBeNull();
   expect(ueber.data.angelegt).toHaveLength(1);
+  // M-9: der Posten geht mit einem Beleg hinaus — Bestellung, Zeile und die Verknüpfung kommen mit zurück.
+  const gh = (await admin.from('suppliers').insert({ company_id: BETRIEB, name: 'Rücklauf Großhandel' }).select('id').single()).data!.id as string;
+  const posten = (await admin.from('einkauf_posten').update({ supplier_id: gh }).eq('company_id', BETRIEB).select('id').single()).data!.id as string;
+  const bestellt = await chef.client.rpc('bestellung_anlegen', {
+    p_vorgang: crypto.randomUUID(), p_supplier: gh, p_lieferort: 'lager',
+    p_zeilen: [{ bezeichnung: 'Rücklaufventil', menge: 12, einheit: 'Stk', kommissionen: ['Lager'], posten: [posten] }],
+  });
+  expect(bestellt.error).toBeNull();
 
   /*
     EIN OFFENER ANNAHME-LINK (M02a): die Sicherung bringt ihn samt Hashwert
@@ -267,8 +275,10 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
       // M04b: Sollbestand und Verpackungseinheit am Artikel, der übernommene Vorschlag als Posten.
       vorschlag: (await admin.from('materials').select('id, mindestmenge, sollbestand, verpackungseinheit')
         .eq('company_id', BETRIEB).eq('name', 'Rücklaufventil')).data,
-      posten: (await admin.from('einkauf_posten').select('id, material_id, menge, supplier_id, angelegt_von_uid, bestellt_am')
+      posten: (await admin.from('einkauf_posten').select('id, material_id, menge, supplier_id, angelegt_von_uid, bestellt_am, bestellung_id, bestellung_zeile_id')
         .eq('company_id', BETRIEB).order('id')).data,
+      // M-9: der Beleg mit seiner Zeile.
+      bestellungen: (await admin.from('bestellungen').select('*, bestellung_zeilen(*)').eq('company_id', BETRIEB)).data,
     });
     const lager = await lagerVorher();
     expect(lager.orte!.map((o) => o.art).sort()).toEqual(['fahrzeug', 'haupt']);
@@ -276,9 +286,10 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
     expect(lager.bestueckung).toEqual([expect.objectContaining({ soll: 4 })]);
     expect(lager.bestaende).toEqual([expect.objectContaining({ menge: 4, revision: 1 })]);
     expect(lager.bewegungen!.filter((b) => b.art === 'umlagerung')).toHaveLength(2);
-    expect(lager.befehle).toHaveLength(2);
+    expect(lager.befehle).toHaveLength(3);
     expect(lager.vorschlag).toEqual([expect.objectContaining({ mindestmenge: 5, sollbestand: 12, verpackungseinheit: 6 })]);
-    expect(lager.posten).toEqual([expect.objectContaining({ menge: 12, bestellt_am: null })]);
+    expect(lager.posten).toEqual([expect.objectContaining({ menge: 12, bestellung_id: lager.bestellungen![0].id })]);
+    expect(lager.bestellungen).toEqual([expect.objectContaining({ lfd: 1, bestellung_zeilen: [expect.objectContaining({ menge: 12 })] })]);
 
     /*
       2. Ausleiten — mit dem Token eines Menschen, also der Knopf aus den
