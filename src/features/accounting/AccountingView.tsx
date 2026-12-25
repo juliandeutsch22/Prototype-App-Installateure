@@ -86,6 +86,7 @@ import {
   entriesInRange,
 } from './export';
 import { datumAT } from '@/lib/datum';
+import { dienstAm } from '@/lib/dienst';
 
 const MONTHS = [
   'Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -479,7 +480,8 @@ export default function AccountingView() {
   const [urlaubFehlerFuer, setUrlaubFehlerFuer] = useState<string | null>(null);
   const [urlaubVersuch, setUrlaubVersuch] = useState(0);
   const fruehesterStart = useMemo(
-    () => users.map((u) => u.appStartDate).filter((d): d is string => !!d).sort()[0] ?? null,
+    () => users.flatMap((u) => [u.appStartDate, ...(u.fruehereDienste ?? []).map((d) => d.start)])
+      .filter((d): d is string => !!d).sort()[0] ?? null,
     [users],
   );
   const urlaubVon = fruehesterStart && fruehesterStart < `${year}-01-01` ? fruehesterStart : `${year}-01-01`;
@@ -774,7 +776,9 @@ export default function AccountingView() {
     if (ansicht !== 'woche') return m;
     const von = new Date(`${wochenTage[0]}T00:00:00`);
     const bis = new Date(`${wochenTage[6]}T00:00:00`);
-    for (const u of personen) {
+    for (const p of personen) {
+      // Die Woche kann über den Monatsrand reichen — die Person also, wie sie an deren Ende beschäftigt war (Z-5).
+      const u = dienstAm(users.find((x) => x.uid === p.uid) ?? p, wochenTage[6]);
       const own = (eigene.get(u.uid) ?? []).filter((e) => e.date >= wochenTage[0] && e.date <= wochenTage[6]);
       m.set(
         u.uid,
@@ -790,7 +794,7 @@ export default function AccountingView() {
       );
     }
     return m;
-  }, [ansicht, personen, eigene, wochenTage, halbeTage, heute, grenzenJePerson]);
+  }, [ansicht, personen, users, eigene, wochenTage, halbeTage, heute, grenzenJePerson]);
 
   const angezeigteSumme = useMemo(() => {
     if (ansicht !== 'woche') return summe;

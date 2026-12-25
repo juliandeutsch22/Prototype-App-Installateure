@@ -283,8 +283,17 @@ export function buildMonthCsv(
     Resturlaub beim Austritt (Ersatzleistung) bleibt der Lohnverrechnung.
   */
   const monatsEnde = `${year}-${String(month + 1).padStart(2, '0')}-31`;
-  const kontoText = (u: AppUser, deaktiviert?: boolean) =>
-    u.austritt && u.austritt <= monatsEnde ? `Austritt ${fmtDate(u.austritt)}` : deaktiviert ? 'deaktiviert' : '';
+  const monatsBeginn = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  const kontoText = (u: AppUser, deaktiviert?: boolean) => {
+    if (u.austritt && u.austritt <= monatsEnde) return `Austritt ${fmtDate(u.austritt)}`;
+    // Ausgetreten und im selben Monat wiedergekommen (Z-5): eine Zeile, beide Tage.
+    const zuletzt = u.fruehereDienste?.slice(-1)[0];
+    const wieder = u.eintritt ?? u.appStartDate;
+    if (zuletzt && wieder && zuletzt.austritt >= monatsBeginn && wieder <= monatsEnde) {
+      return `Austritt ${fmtDate(zuletzt.austritt)}, Wiedereintritt ${fmtDate(wieder)}`;
+    }
+    return deaktiviert ? 'deaktiviert' : '';
+  };
   const mitDeaktivierten = rows.some((r) => kontoText(r.user, r.deaktiviert) !== '');
   const mitKrankNebenArbeit = rows.some((r) => r.stats.krankNebenArbeitDays > 0);
   lines.push('', 'Mitarbeiter-Zusammenfassung');

@@ -101,7 +101,10 @@ vi.mock('@/lib/db/zeitkonto', () => ({
   urlaubsanspruchAenderungEntfernen: vi.fn(async () => undefined),
   austrittFolgen: (uid: string, tag: string) => folgenLaden(uid, tag),
   zeitsitzungBeendenFuer: (uid: string) => sitzungBeenden(uid),
+  zeitkontoFrueher: async (uid: string) => [{ userId: uid, austritt: '2026-06-30', saldoH: 8.5 }],
+  fruehererDienstBerichtigen: (d: Record<string, unknown>) => dienstBerichtigen(d),
 }));
+const dienstBerichtigen = vi.fn(async (d: Record<string, unknown>) => { void d; });
 /* Was nach dem Austritt noch offen ist (Z2) — ab Werk nichts. */
 const KEINE_FOLGEN = { buchungen: [], urlaub: [], krank: [], freistellungen: [], korrekturen: 0, einsaetze: { anzahl: 0, von: null, bis: null }, sitzung: null };
 let folgen: Record<string, unknown> = KEINE_FOLGEN;
@@ -1431,22 +1434,48 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
     const dialog = await screen.findByRole('dialog', {});
     expect(dialog).toHaveTextContent(/beginnt neu/);
     /*
-      Teil von Z-5 (Durchsicht 23.11.2026): der falsche Satz „das alte
-      Zeitkonto bleibt abgeschlossen“ ist weg; der Dialog sagt, dass die
-      Monate davor ohne Soll rechnen. GEGENPROBE (gesehen): vorher rot.
+      Z-5 (Paket 21): der Wiedereintritt ist ein zweites Dienstverhältnis, die
+      Monate davor bleiben. Vorher warnte der Dialog, sie rechneten danach
+      ohne Soll. GEGENPROBE (gesehen): vorher rot.
     */
-    expect(dialog).not.toHaveTextContent(/bleibt abgeschlossen/);
-    expect(dialog).toHaveTextContent(/die Monate bis zum Austritt rechnen danach ohne Soll/);
+    expect(dialog).not.toHaveTextContent(/rechnen danach ohne Soll/);
+    expect(dialog).toHaveTextContent(/bleibt mit seinen Monaten, Stundennachweisen und Lohn-Dateien, wie es ist/);
     const tag = within(dialog).getByLabelText(/Wiedereintritt/);
     await userEvent.clear(tag);
     await userEvent.type(tag, '2026-06-30');
     expect(within(dialog).getByRole('button', { name: 'Aktivieren' })).toBeDisabled();
     await userEvent.clear(tag);
     await userEvent.type(tag, '2026-10-01');
+    // Im selben Urlaubsjahr ist der Urlaub Pflicht: leer hieße der volle Anspruch ein zweites Mal.
+    expect(within(dialog).getByRole('button', { name: 'Aktivieren' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Anteilig .* 6,3 Tage übernehmen/ }));
+    expect(within(dialog).getByLabelText(/Urlaub im ersten Jahr/)).toHaveValue('6,3');
+    await userEvent.clear(within(dialog).getByLabelText(/Urlaub im ersten Jahr/));
     await userEvent.type(within(dialog).getByLabelText(/Urlaub im ersten Jahr/), '6,25');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aktivieren' }));
     await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', {
       active: true, austritt: null, eintritt: '2026-10-01', appStartDate: '2026-10-01', initialOvertime: 0, initialVacationDays: 6.25,
+    }));
+  });
+
+  it('frühere Dienstverhältnisse stehen in der Akte — mit dem Stand am Austritt, berichtigen darf nur die Spitze', async () => {
+    gefunden = person({
+      uid: 'u3', name: 'Zurück', appStartDate: '2026-10-01', eintritt: '2026-10-01',
+      fruehereDienste: [{ eintritt: '2025-03-03', start: '2026-02-02', austritt: '2026-06-30', startSaldo: 12, startUrlaub: 7, am: null }],
+    });
+    zeige('u3');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+    const blatt = within((await screen.findByRole('heading', { name: 'Frühere Dienstverhältnisse' })).closest('section')!);
+    expect(blatt.getByText('03.03.2025 – 30.06.2026')).toBeInTheDocument();
+    expect(await blatt.findByText('08:30')).toBeInTheDocument();
+    await userEvent.click(blatt.getByRole('button', { name: 'Dienstverhältnis bis 30.06.2026 berichtigen' }));
+    const dialog = within(await screen.findByRole('dialog', {}));
+    const saldo = dialog.getByLabelText(/Start-Saldo/);
+    await userEvent.clear(saldo);
+    await userEvent.type(saldo, '10');
+    await userEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dienstBerichtigen).toHaveBeenCalledWith({
+      userId: 'u3', austritt: '2026-06-30', neuerAustritt: '2026-06-30', startSaldo: 10, startUrlaub: 7,
     }));
   });
 
@@ -1564,13 +1593,14 @@ describe('Akte: Zusätze stehen unter dem Feld (D4-A7)', () => {
     const saldo = dialog.getByLabelText(/Start-Saldo/);
     expect(saldo).toHaveAttribute('inputmode', 'text');
     expect(dialog.getByLabelText(/Urlaub im ersten Jahr/)).toHaveAttribute('inputmode', 'text');
+    await userEvent.type(dialog.getByLabelText(/Urlaub im ersten Jahr/), '-2');
     await userEvent.clear(saldo);
     await userEvent.type(saldo, '-12,5');
     await userEvent.tab();
     // Das Feld wies das Minus beim Verlassen selbst zurück, obwohl die Akte es annimmt.
     expect(dialog.queryByRole('alert')).toBeNull();
     await userEvent.click(dialog.getByRole('button', { name: 'Aktivieren' }));
-    await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', expect.objectContaining({ initialOvertime: -12.5 })));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalledWith('u3', expect.objectContaining({ initialOvertime: -12.5, initialVacationDays: -2 })));
   });
 
   it('Anspruch anpassen: das Feld „weniger mit Minus“ zeigt am iPhone eine Tastatur mit Minus', async () => {

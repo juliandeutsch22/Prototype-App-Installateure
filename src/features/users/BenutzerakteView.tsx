@@ -29,7 +29,7 @@ import { MailLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import {
-  alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
+  aliquoterAnspruch, alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
   mitRechnungsFreigabe, mitZeitkontoWahl,
   urlaubsfeldName, zahlOderNull, zahlOderVorgabe,
   type BenutzerEntwurf,
@@ -39,7 +39,7 @@ import GeburtsdatumZeile from './GeburtsdatumZeile';
 import NochZuTun from './NochZuTun';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
-import { fmtStunden, tageZahl, todayStr, uebertragsRegel } from '@/lib/time';
+import { fmtStunden, JAHRESBEGINN_VORGABE, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsJahrVon } from '@/lib/time';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { einstufungText, lehrzeitEnde } from '@/lib/einstufung';
 import Datenauskunft from '@/features/recht/Datenauskunft';
@@ -50,7 +50,8 @@ import ZweiterFaktorZuruecksetzen from './ZweiterFaktorZuruecksetzen';
 import PasswortBitte from './PasswortBitte';
 import ArbeitszeitVerlaufKarte from './ArbeitszeitVerlaufKarte';
 import AustrittFolgen from './AustrittFolgen';
-import { leseZahl } from '@/lib/zahl';
+import FruehereDienste from './FruehereDienste';
+import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import UrlaubsanspruchKarte from './UrlaubsanspruchKarte';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
@@ -261,10 +262,25 @@ export default function BenutzerakteView() {
     samt vollem Urlaubsanspruch der Lücke.
   */
   const wiedereintritt = !!p && p.active === false && !!p.austritt && p.austritt < todayStr();
+  const urlaubsjahrAb = company?.urlaubJahresbeginn ?? JAHRESBEGINN_VORGABE;
+  const wiederImSelbenJahr = wiedereintritt && !!p?.austritt && !!wiederTag
+    && urlaubsJahrVon(p.austritt, urlaubsjahrAb) === urlaubsJahrVon(wiederTag, urlaubsjahrAb);
+  const wiederUrlaubFehlt = wiederImSelbenJahr && !wiederUrlaub.trim();
+  /** Der Rest des Urlaubsjahres, wie bei einer Neuanlage. */
+  const wiederVorschlag = wiedereintritt && p && /^\d{4}-\d{2}-\d{2}$/.test(wiederTag)
+    ? aliquoterAnspruch(urlaubsanspruchIm(p, urlaubsJahrVon(wiederTag, urlaubsjahrAb)), wiederTag, urlaubsjahrAb,
+      company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau').tage
+    : null;
   const wiederFehler = !wiedereintritt || !p?.austritt ? null
     : !wiederTag || wiederTag <= p.austritt ? `Der Wiedereintritt liegt nach dem Austritt am ${datumAT(p.austritt)}.`
       : leseZahl(wiederSaldo, { negativ: true }).fehler ? `Start-Saldo: ${leseZahl(wiederSaldo, { negativ: true }).fehler}`
-        : leseZahl(wiederUrlaub, { negativ: true }).fehler ? `Urlaub: ${leseZahl(wiederUrlaub, { negativ: true }).fehler}` : null;
+        : leseZahl(wiederUrlaub, { negativ: true }).fehler ? `Urlaub: ${leseZahl(wiederUrlaub, { negativ: true }).fehler}`
+          /*
+            IM SELBEN URLAUBSJAHR IST DIE ANGABE PFLICHT (Z-5): leer hieße der
+            volle Jahresanspruch ein zweites Mal, für das Jahr, dessen
+            Anspruch schon mit dem Austritt abgerechnet ist.
+          */
+          : wiederUrlaubFehlt ? '' : null;
   if (!p || !user) {
     return (
       <div className="space-y-6">
@@ -493,6 +509,9 @@ export default function BenutzerakteView() {
             <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
               <StammdatenLesen p={p} teil="zeitkonto" /></Card>
+            {!!p.fruehereDienste?.length && (
+              <FruehereDienste person={p} darfAendern={darfAendern && !einblick} onGeaendert={() => setVersuch((v) => v + 1)} />
+            )}
             {anspruch}</div> },
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:
           <div className="akten-spalte">{zugang}{auskunft}</div> }] : []),
@@ -552,19 +571,12 @@ export default function BenutzerakteView() {
         message={
           p.active === false
             ? wiedereintritt
-              /*
-                DER SATZ STIMMT JETZT (Durchsicht 23.11.2026, Teil von Z-5): hier
-                stand „das alte Zeitkonto bleibt abgeschlossen“. Nachgerechnet
-                bleibt es das nicht — Eintritt und Saldo-Start werden
-                überschrieben, und die Monate davor rechnen danach ohne Soll.
-                Der Umbau (Dienstverhältnisse als Verlauf) folgt in Paket 21;
-                bis dahin sagt der Dialog, was geschieht.
-              */
-              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: neues Eintritts- und Saldo-Startdatum mit eigenen Startwerten — die Zeit dazwischen zählt nicht als Soll. Achtung: die Monate bis zum Austritt rechnen danach ohne Soll (Monatsauswertung, Stundennachweis und Lohn-Datei dieser Zeit stimmen nicht mehr) — was die Lohnverrechnung dafür noch braucht, vorher ausgeben.`
+              // Das frühere Dienstverhältnis hält die Datenbank fest (`app.dienstverhaeltnis_fuehren`, Z-5).
+              ? `${p.name} ist am ${datumAT(p.austritt!)} ausgetreten. Der Wiedereintritt beginnt neu: ein zweites Dienstverhältnis mit eigenem Zeitkonto und eigenem Urlaub — die Zeit dazwischen zählt nicht als Soll. Das bisherige bleibt mit seinen Monaten, Stundennachweisen und Lohn-Dateien, wie es ist.`
               : `${p.name} kann sich danach wieder anmelden.${p.austritt ? ` Das Austrittsdatum (${datumAT(p.austritt)}) liegt noch vor uns und wird entfernt — das Zeitkonto rechnet ohne Unterbrechung weiter.` : ''}`
             : `${p.name} kann sich danach nicht mehr anmelden und bekommt auf keinem Gerät mehr Meldungen. Alle bisherigen Zeiteinträge bleiben erhalten.`
         }
-        gesperrt={p.active !== false ? !!austrittUngueltig : !!wiederFehler}
+        gesperrt={p.active !== false ? !!austrittUngueltig : wiederFehler !== null}
         onCancel={() => setUmschalten(false)}
         onConfirm={async () => {
           const naechster = p.active === false;
@@ -617,9 +629,18 @@ export default function BenutzerakteView() {
             />
             <ZahlFeld id="b-wieder-saldo" label="Start-Saldo (Stunden)" negativ value={wiederSaldo} onChange={setWiederSaldo} />
             <InputField
-              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" tastatur="vorzeichen" placeholder="leer = voller Anspruch"
+              id="b-wieder-urlaub" label="Urlaub im ersten Jahr" tastatur="vorzeichen"
+              pflicht={wiederImSelbenJahr} placeholder={wiederImSelbenJahr ? undefined : 'leer = voller Anspruch'}
               value={wiederUrlaub} onChange={(e) => setWiederUrlaub(e.target.value)}
             />
+            {wiederUrlaubFehlt && (
+              <p className="text-meta text-ink-muted">Für dieses Urlaubsjahr gab es schon einen Anspruch — deshalb bitte angeben, wie viele Tage neu dazukommen.</p>
+            )}
+            {wiederVorschlag !== null && !wiederUrlaub.trim() && (
+              <Button variant="ghost" onClick={() => setWiederUrlaub(zahlAlsText(wiederVorschlag))}>
+                Anteilig bis zum Ende des Urlaubsjahres: {tageZahl(wiederVorschlag)} Tage übernehmen
+              </Button>
+            )}
             {wiederFehler && wiederTag && <p role="alert" className="text-meta text-danger">{wiederFehler}</p>}
           </div>
         )}

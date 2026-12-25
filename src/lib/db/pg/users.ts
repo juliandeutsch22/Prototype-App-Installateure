@@ -19,7 +19,7 @@
  *           keine Lücke; die Ansicht unterscheidet die beiden nicht, aber der
  *           Vertrag tut es.
  */
-import type { AppUser, KontoUmstellung } from '@/types';
+import type { AppUser, FruehererDienst, KontoUmstellung } from '@/types';
 import { abfragen, derClient, aendern, type WithId } from './kern';
 import { eigeneAenderung } from '../eigeneAenderung';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
@@ -44,7 +44,11 @@ const BELEGSCHAFT = 'users';
   Formular, das stattdessen leere Felder zeigte, schriebe beim Speichern 0
   über den hinterlegten Stand.
 */
-type Anfang = { userId: string; initialOvertime: number | null; initialVacationDays: number | null };
+type Anfang = {
+  userId: string; initialOvertime: number | null; initialVacationDays: number | null;
+  /** Frühere Dienstverhältnisse (Z-5) — mit ihren Startwerten, deshalb ebenfalls hier. */
+  fruehere?: FruehererDienst[] | null;
+};
 
 async function anfaenge(companyId: string, ids: readonly string[]): Promise<Map<string, Anfang>> {
   if (ids.length === 0) return new Map();
@@ -59,6 +63,8 @@ function mitAnfang(zeile: WithId<Zeile>, anfang: Anfang | undefined): WithId<Zei
     ...zeile,
     initialOvertime: anfang?.initialOvertime != null ? Number(anfang.initialOvertime) : undefined,
     initialVacationDays: anfang?.initialVacationDays != null ? Number(anfang.initialVacationDays) : undefined,
+    // Nur, wenn es welche gibt: für alle anderen bleibt der Datensatz, wie er war.
+    ...(anfang?.fruehere?.length ? { fruehereDienste: anfang.fruehere } : {}),
   };
 }
 

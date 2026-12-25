@@ -151,7 +151,7 @@ export function tagesauswertung({
   heute,
   grenzen = [],
 }: {
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'weeklyTargetHours' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'austritt'>>;
+  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'weeklyTargetHours' | 'tagessoll'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'austritt' | 'eintritt' | 'fruehereDienste'>>;
   eintraege: readonly TimeEntry[];
   tage: readonly string[];
   fehlend: Iterable<string>;
@@ -184,7 +184,9 @@ export function tagesauswertung({
     // Mit Verlauf (Z3a) die Arbeitstage dieses Tages.
     const tageHier = hatArbeitszeitVerlauf(user) ? (arbeitszeitAm(user, tag).workDays ?? []) : workDays;
     const arbeitstage = tageHier.length ? tageHier : [1, 2, 3, 4, 5];
-    const frei = !arbeitstage.includes(datum.getDay()) || !!feiertag || (!!user.appStartDate && tag < user.appStartDate);
+    const frei = !arbeitstage.includes(datum.getDay()) || !!feiertag || (!!user.appStartDate && tag < user.appStartDate
+      // In einem früheren Dienstverhältnis (Z-5) war der Tag ein Arbeitstag.
+      && !(user.fruehereDienste ?? []).some((d) => !!d.start && tag >= d.start && tag <= d.austritt));
     const amTag = [...(jeTag.get(tag) ?? [])].sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
     const istMin = amTag.reduce((s, e) => s + calcWorkMin(e), 0);
     const abwesend = amTag.find((e) => e.status !== 'Anwesend');

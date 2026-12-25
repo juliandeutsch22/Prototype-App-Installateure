@@ -15,6 +15,7 @@ import ZahlFeld from '@/components/ZahlFeld';
 import { useToast } from '@/components/Toast';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
 import { datumAT } from '@/lib/datum';
+import { ersterStart } from '@/lib/dienst';
 import { grundAus } from '@/lib/fehlerGrund';
 import { leseZahl } from '@/lib/zahl';
 import TagessollFelder from './TagessollFelder';
@@ -79,7 +80,8 @@ export default function ArbeitszeitVerlaufKarte({
   const verlauf = person.arbeitszeitVerlauf ?? [];
   const anspruchVerlauf = person.urlaubsanspruchVerlauf ?? [];
   const laufendesJahr = urlaubsJahrVon(heute, jahresbeginn);
-  const startJahr = person.appStartDate ? urlaubsJahrVon(person.appStartDate, jahresbeginn) : laufendesJahr;
+  const anfang = ersterStart(person);
+  const startJahr = anfang ? urlaubsJahrVon(anfang, jahresbeginn) : laufendesJahr;
 
   const [arbeitOffen, setArbeitOffen] = useState(false);
   const [ab, setAb] = useState(heute);
@@ -217,7 +219,7 @@ export default function ArbeitszeitVerlaufKarte({
   }
 
   const rueckwirkend = ab && ab < heute;
-  const vonAnfang = ab && (verlauf.length > 0 ? ab <= verlauf[0].ab : !person.appStartDate || ab <= person.appStartDate);
+  const vonAnfang = ab && (verlauf.length > 0 ? ab <= verlauf[0].ab : !anfang || ab <= anfang);
   /*
     WELCHE ZEILE GILT (D4-T8, Paket 19): dieses Blatt ist die geltende Angabe,
     die Wochenstunden stehen sonst nirgends mehr. Bei mehreren Zeilen sagt die

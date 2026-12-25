@@ -192,6 +192,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'wochenplan_abwesend',
   'zeit_abschluss_aenderungen',
   'zeit_monat_stand',
+  'zeitkonto_frueher',
   'zeitkonto_monate',
   'zeitkonto_salden',
   'zwei_faktor_ohne_faktor',

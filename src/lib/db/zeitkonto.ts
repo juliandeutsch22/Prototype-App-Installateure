@@ -2,7 +2,7 @@
  * Das Zeitkonto aus der Datenbank — nur die Weiche, siehe `pg/zeitkonto.ts`.
  */
 export {
-  zeitkontoSalden, zeitkontoSaldo, zeitkontoMonate,
+  zeitkontoSalden, zeitkontoSaldo, zeitkontoMonate, zeitkontoFrueher, fruehererDienstBerichtigen,
   arbeitszeitAendern, arbeitszeitAenderungEntfernen,
   urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
   austrittFolgen, zeitsitzungBeendenFuer,

@@ -476,6 +476,17 @@ export interface AppUser {
    */
   austritt?: string | null;
   /**
+   * Frühere Dienstverhältnisse, ältestes zuerst (Z-5). Eintritt, Saldo-Start,
+   * Austritt und Startwerte oben sind immer das laufende; ohne Wiedereintritt
+   * ist die Liste leer. Führt die Datenbank; lesbar wie die Startwerte.
+   */
+  fruehereDienste?: FruehererDienst[];
+  /**
+   * NUR IN DER SICHT EINES FRÜHEREN DIENSTVERHÄLTNISSES (`dienstAm`): der Tag,
+   * an dem die Person wieder eingetreten ist, und wann das erfasst wurde.
+   */
+  wiedereintritt?: { ab: string; erfasst: string | null };
+  /**
    * Optional: Stunden je Wochentag, Schlüssel wie `workDays` ("0" = Sonntag
    * … "6" = Samstag), etwa ein kurzer Freitag (M5). Ohne Angabe gilt
    * Wochenstunden durch Arbeitstage — siehe `tagessollStunden`.
@@ -511,6 +522,18 @@ export interface AppUser {
   /** Nur Geschäftsführung und Administrator: führt ein Zeitkonto (siehe `fuehrtZeitkonto`). */
   fuehrtZeitkonto?: boolean;
   createdAt?: number;
+}
+
+/** Ein beendetes Dienstverhältnis derselben Person — mit seinen eigenen Startwerten (Z-5). */
+export interface FruehererDienst {
+  eintritt: string | null;
+  /** Saldo-Start; ohne ihn führte dieses Dienstverhältnis kein Zeitkonto. */
+  start: string | null;
+  austritt: string;
+  startSaldo: number | null;
+  startUrlaub: number | null;
+  /** Wann der Wiedereintritt erfasst wurde (Zeitstempel). */
+  am: string | null;
 }
 
 /** Ein Eintrag im Verlauf der Arbeitszeit: gilt ab `ab` bis zum nächsten Eintrag. */

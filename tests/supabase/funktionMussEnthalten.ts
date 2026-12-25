@@ -113,8 +113,8 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'app.zeitkonto_rechnung(uuid[],date,date)',
-    merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0"],
-    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag',
+    merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0", 'za.fruehere'],
+    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag; frühere Dienstverhältnisse (Z-5, 20261228050000)',
   },
   {
     funktion: 'app.freistellung_anlegen(public.users,boolean,text,text,date,date,date,time,time,boolean,boolean,text)',
@@ -130,5 +130,25 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     funktion: 'public.freistellung_entscheiden(uuid,text,text,boolean,jsonb,text,text,numeric,text,text)',
     merkmale: ['app.urlaubstage_person(', "f.anlass <> 'bezahlte_freistellung'"],
     warum: 'Zwei bezahlte Freistellungen an einem Tag sind keine Teilung (Z-9, Textersatz 20261228045000)',
+  },
+  {
+    funktion: 'app.nicht_vor_eintritt()',
+    merkmale: ['za.fruehere'],
+    warum: 'Buchen in einem früheren Dienstverhältnis (Z-5, Textersatz 20261228050000)',
+  },
+  {
+    funktion: 'public.zeitkonto_monate(date,date,uuid)',
+    merkmale: ['za.fruehere', 'app.zeitkonto_monate_gemerkt('],
+    warum: 'Monatsbilanzen früherer Dienstverhältnisse (Z-5, Textersatz 20261228050000) neben den Zwischenständen',
+  },
+  {
+    funktion: 'public.zeit_abschluss_aenderungen(date)',
+    merkmale: ['za.fruehere'],
+    warum: 'Ein Wiedereintritt trifft keinen Monat davor (Z-5, Textersatz 20261228050000)',
+  },
+  {
+    funktion: 'app.arbeitszeit_basis(public.users,date)',
+    merkmale: ['app.erster_saldo_start(p_person)'],
+    warum: '„Von Anfang an“ beginnt mit dem ersten Dienstverhältnis (Z-5, Textersatz 20261228050000)',
   },
 ];

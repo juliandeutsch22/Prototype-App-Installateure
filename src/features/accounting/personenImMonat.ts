@@ -1,5 +1,7 @@
 import type { AppUser } from '@/types';
 import { fuehrtZeitkonto } from '@/lib/permissions';
+import { dienstAm } from '@/lib/dienst';
+import { monatsLetzter } from '@/lib/time';
 
 /**
  * Wer in der Mitarbeiterübersicht eines Monats steht.
@@ -9,6 +11,10 @@ import { fuehrtZeitkonto } from '@/lib/permissions';
  * wird deaktiviert; seine letzten Stunden, Krankenstände und Urlaube gehören
  * trotzdem in die Lohnabrechnung des Monats. Ohne Buchung im Monat bleibt
  * ein deaktiviertes Konto weg: es ist dann kein Teil dieses Monats.
+ *
+ * JEDE PERSON, WIE SIE AM MONATSENDE BESCHÄFTIGT WAR (`dienstAm`, Z-5): wer
+ * später wiederkam, steht in den Monaten davor als ausgetreten da — mit dem
+ * Soll, dem Saldo und der Zeile in der Lohn-Datei von damals.
  */
 export function personenImMonat(
   users: readonly AppUser[],
@@ -16,7 +22,8 @@ export function personenImMonat(
   /** 'YYYY-MM' — wer in diesem Monat austritt, gehört dazu, auch ohne Buchung (E87). */
   monat?: string,
 ): AppUser[] {
-  return users
+  const amMonatsende = monat ? users.map((u) => dienstAm(u, monatsLetzter(`${monat}-01`))) : users;
+  return amMonatsende
     .filter((u) => fuehrtZeitkonto(u) && (u.active !== false || gebuchtImMonat.has(u.uid) || (!!monat && austrittIm(u, monat))))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }

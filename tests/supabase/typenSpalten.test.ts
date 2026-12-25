@@ -60,6 +60,8 @@ const TABELLE_VON: Record<string, string> = {
 const OHNE_SPALTE: Record<string, string> = {
   'Vacation.gebucht': 'beim Laden angehängt (`mitGebuchtenTeilen`): die gebuchten Tage je Urlaubsjahr aus `urlaub_teile`',
   'AppUser.uid': 'ist `users.id`',
+  'AppUser.fruehereDienste': 'Spalte `zeitkonto_anfang.fruehere` (geschützt wie die Startwerte)',
+  'AppUser.wiedereintritt': 'keine Daten: die Sicht eines früheren Dienstverhältnisses (`dienstAm`)',
   'Quote.positions': 'Tabelle `quote_lines`',
   'Quote.discount': 'Spalten `discount_*`',
   'Invoice.positions': 'Tabelle `invoice_lines`',

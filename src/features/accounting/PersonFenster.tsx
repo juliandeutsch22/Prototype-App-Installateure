@@ -153,7 +153,9 @@ export default function PersonFenster({
   }, [markiert, fehlendeOffen]);
 
   const einstufung = einstufungText(u, markiert ?? `${jahr}-${String(monat + 1).padStart(2, '0')}-01`) || u.role;
-  const ausgeschieden = deaktiviert && (u.austritt ? `ausgetreten am ${datumAT(u.austritt)}` : 'deaktiviert');
+  const ausgeschieden = deaktiviert && (u.austritt
+    ? `ausgetreten am ${datumAT(u.austritt)}${u.wiedereintritt ? `, wieder da seit ${datumAT(u.wiedereintritt.ab)}` : ''}`
+    : 'deaktiviert');
 
   /*
     DAS SOLL DER FEHLTAGE STEHT EINMAL IM KOPF (D4-T10): „Soll 7:42“ an jeder
@@ -323,6 +325,7 @@ export default function PersonFenster({
               <p>
                 Ausgetreten am {datumAT(u.austritt)}. Soll und Saldo rechnen bis zu diesem Tag und gehen so in die
                 Monats-CSV. Den Resturlaub beim Austritt (Ersatzleistung) rechnet die Lohnverrechnung.
+                {u.wiedereintritt && ` Seit ${datumAT(u.wiedereintritt.ab)} läuft ein neues Dienstverhältnis mit eigenem Zeitkonto.`}
               </p>
             ) : (
               <p>

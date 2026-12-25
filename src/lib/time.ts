@@ -1,5 +1,6 @@
 import type { AppUser, ArbeitszeitAbschnitt, Company, TimeEntry } from '@/types';
 import { fuehrtZeitkonto } from './permissions';
+import { anpassungGehoertDazu, sollAbschnitte, vorigerAustritt, zwischenDiensten } from './dienst';
 import { budgetArt } from './einstufung';
 /*
   DIE VORGABE FÜR URLAUBSTAGE KOMMT AUS EINER QUELLE, NICHT AUS ZWEIEN.
@@ -211,6 +212,8 @@ export interface UrlaubsStand {
 export interface AnspruchsAnpassung {
   urlaubsjahr: number;
   tage: number;
+  /** Wann eingetragen — nur nach einem Wiedereintritt gebraucht (`anpassungGehoertDazu`). */
+  createdAt?: number;
 }
 
 /** Ein Urlaub, wie ihn beide Aufrufer liefern können: Beginn und Dauer. */
@@ -398,13 +401,20 @@ interface Jahrgang {
  *   Rechnung unbemerkt am Tagesdatum. Jede Ansicht gibt ihn mit.
  */
 export function urlaubsStand(
-  user: Pick<AppUser, 'yearlyVacationDays' | 'initialVacationDays' | 'appStartDate'> & Partial<Pick<AppUser, 'urlaubsanspruchVerlauf'>>,
+  user: Pick<AppUser, 'yearlyVacationDays' | 'initialVacationDays' | 'appStartDate'> & Partial<Pick<AppUser, 'urlaubsanspruchVerlauf' | 'fruehereDienste' | 'wiedereintritt'>>,
   jahr: number,
   posten: readonly UrlaubsPosten[],
   regel: UebertragRegel = UEBERTRAG_VORGABE,
   anpassungen: readonly AnspruchsAnpassung[] = [],
   bezugstag?: string,
 ): UrlaubsStand {
+  /*
+    NACH EINEM WIEDEREINTRITT (Z-5) zählt nur, was zu diesem Dienstverhältnis
+    gehört: der Urlaub des früheren ist mit ihm abgerechnet.
+  */
+  const davor = vorigerAustritt(user);
+  if (davor) posten = posten.filter((p) => p.von > davor);
+  if (davor || user.wiedereintritt) anpassungen = anpassungen.filter((a) => anpassungGehoertDazu(user, a));
   /*
     DER ANSPRUCH JE JAHR (Z3): jeder Jahrgang mit dem Anspruch SEINES
     Urlaubsjahres. Vorher bekam jeder Jahrgang den heutigen Wert — aus 25 → 30
@@ -994,7 +1004,8 @@ export function calcOverallSaldo(
    * eigenständig stand, konnte eine der anderen beiden davon abweichen.
    * Genau das war passiert.
    */
-  const pflicht = pflichtTage(user, new Date(`${user.appStartDate}T00:00:00`), new Date());
+  // Nur das laufende Dienstverhältnis: ein früheres ist mit seinem Austritt abgerechnet (Z-5).
+  const pflicht = pflichtTage({ ...user, fruehereDienste: [] }, new Date(`${user.appStartDate}T00:00:00`), new Date());
   /*
     GUTSCHRIFT NUR AN EINEM TAG MIT SOLL (Durchsicht 15.11.2026, Z12). Krank,
     Urlaub, Schule und Freistellung ersetzen das Soll eines Arbeitstags; an
@@ -1252,7 +1263,7 @@ export function calcMonthStats(
   user: Pick<
     AppUser,
     'weeklyTargetHours' | 'yearlyVacationDays' | 'workDays' | 'appStartDate' | 'initialVacationDays' | 'tagessoll'
-  > & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'urlaubsanspruchVerlauf' | 'austritt'>>,
+  > & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'urlaubsanspruchVerlauf' | 'austritt' | 'eintritt' | 'fruehereDienste' | 'wiedereintritt'>>,
   monthEntries: TimeEntry[],
   yearEntries: TimeEntry[],
   year: number,
@@ -1271,6 +1282,8 @@ export function calcMonthStats(
     yearEntries = yearEntries.filter((e) => e.date <= bis);
     if (urlaub.verlauf) urlaub = { ...urlaub, verlauf: urlaub.verlauf.filter((p) => p.von <= bis) };
   }
+  // Zwischen Austritt und Rückkehr (Z-5) ebenso wenig: dort bestand kein Dienstverhältnis.
+  if (user.fruehereDienste?.length) monthEntries = monthEntries.filter((e) => !zwischenDiensten(user, e.date));
   /*
     WOCHENSTUNDEN UND TAGESSOLL DES MONATS (Z3), nicht die von heute: die
     Werte, die am letzten Tag des Monats galten. Gerechnet wird das Soll
@@ -1559,10 +1572,18 @@ export interface CompletenessResult {
  *      `workDays`, nicht über eine feste Fünf-Tage-Annahme.
  */
 export function pflichtTage(
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>,
+  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll' | 'fruehereDienste'>>,
   von: Date,
   bis: Date,
 ): string[] {
+  /*
+    NACH EINEM WIEDEREINTRITT (Z-5) hat jedes Dienstverhältnis sein eigenes
+    Soll, vom Beginn bis zum Austritt; die Zeit dazwischen hat keines.
+  */
+  if (user.fruehereDienste?.length) {
+    return sollAbschnitte(user).flatMap((d) =>
+      pflichtTage({ ...user, fruehereDienste: [], appStartDate: d.start, austritt: d.austritt }, von, bis));
+  }
   // Regel 1: ohne Eintritt keine Aussage.
   if (!user.appStartDate) return [];
 
@@ -1632,10 +1653,15 @@ function pflichtTageImVerlauf(verlauf: readonly ArbeitszeitAbschnitt[], start: D
 
 /** Die Feiertage, die in denselben Zeitraum fallen — nur zur Anzeige. */
 export function feiertageImZeitraum(
-  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll'>>,
+  user: Pick<AppUser, 'workDays' | 'appStartDate' | 'austritt'> & Partial<Pick<AppUser, 'arbeitszeitVerlauf' | 'weeklyTargetHours' | 'tagessoll' | 'fruehereDienste'>>,
   von: Date,
   bis: Date,
 ): number {
+  // Wie `pflichtTage`: je Dienstverhältnis.
+  if (user.fruehereDienste?.length) {
+    return sollAbschnitte(user).reduce((n, d) =>
+      n + feiertageImZeitraum({ ...user, fruehereDienste: [], appStartDate: d.start, austritt: d.austritt }, von, bis), 0);
+  }
   if (!user.appStartDate) return 0;
   const workDays = user.workDays && user.workDays.length ? user.workDays : [1, 2, 3, 4, 5];
   const start = new Date(von);
@@ -1675,7 +1701,7 @@ export function feiertageImZeitraum(
  * darüber, welcher Tag überhaupt zählt, stehen nicht mehr hier.
  */
 export function offeneWerktage(
-  user: Pick<AppUser, 'workDays' | 'appStartDate'>,
+  user: Pick<AppUser, 'workDays' | 'appStartDate'> & Partial<Pick<AppUser, 'fruehereDienste'>>,
   entries: Pick<TimeEntry, 'date'>[],
   von: Date,
   bis: Date,

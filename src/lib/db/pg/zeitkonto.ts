@@ -36,6 +36,25 @@ export async function zeitkontoSaldo(uid: string): Promise<SaldoResult> {
   return zeile ? alsSaldo(zeile) : { saldoH: 0, hasConfig: false, daysWithoutEntry: 0 };
 }
 
+/** Das Zeitkonto früherer Dienstverhältnisse an ihrem letzten Tag (Z-5). */
+export async function zeitkontoFrueher(uid?: string): Promise<Array<{ userId: string; austritt: string; saldoH: number }>> {
+  const { data, error } = await derClient().rpc('zeitkonto_frueher', { p_user: uid ?? null });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<{ user_id: string; austritt: string; saldo_h: number | string }>)
+    .map((z) => ({ userId: z.user_id, austritt: z.austritt, saldoH: Number(z.saldo_h) }));
+}
+
+/** Austritt oder Startwerte eines früheren Dienstverhältnisses berichtigen (Geschäftsführung, Administration). */
+export async function fruehererDienstBerichtigen(daten: {
+  userId: string; austritt: string; neuerAustritt: string; startSaldo: number | null; startUrlaub: number | null;
+}): Promise<void> {
+  const { error } = await derClient().rpc('frueheres_dienstverhaeltnis_berichtigen', {
+    p_user: daten.userId, p_austritt: daten.austritt, p_neuer_austritt: daten.neuerAustritt,
+    p_start_saldo: daten.startSaldo, p_start_urlaub: daten.startUrlaub,
+  });
+  if (error) throw new Error(error.message);
+}
+
 /** Eine Monatsbilanz mit dem Soll des Monats — Minuten, `monat` als 'YYYY-MM'. */
 export interface ZeitkontoMonat {
   userId: string;
