@@ -100,12 +100,39 @@ test.describe('B1 Blatt von unten', () => {
     await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
     const dialog = page.getByRole('dialog', { name: 'Weitere Bereiche', exact: true });
     await expect(dialog).toBeVisible();
-    await page.waitForTimeout(400);
-    await aufzeichnen(page, '.blatt', 'transform', 300);
+    /*
+      AN DER FAHRT GEMESSEN, NICHT AN GEZEICHNETEN BILDERN (25.12.2026): unter
+      Last fielen die 200 ms ganz zwischen zwei Bilder. Sobald das Schließen
+      beginnt, wird die Fahrt kurz an Anfang, Mitte und Ende gestellt und
+      zurück. Steht das Blatt dann nicht mehr da oder fährt es nicht, bleibt
+      die Messung leer. Gegenprobe: ohne die Regel zu `data-phase=schliesst`
+      in `lot-bewegung.css` ist sie es.
+    */
+    await page.evaluate(() => {
+      const w = window as unknown as { weg: number[] | null };
+      w.weg = null;
+      new MutationObserver((eintraege) => {
+        for (const e of eintraege) {
+          const flaeche = e.target as HTMLElement;
+          const blatt = flaeche.dataset.phase === 'schliesst' ? flaeche.querySelector(':scope > .blatt') : null;
+          const fahrt = blatt?.getAnimations().find((a) => (a as CSSAnimation).animationName === 'blatt-hinaus');
+          if (!blatt || !fahrt) continue;
+          const jetzt = fahrt.currentTime;
+          const dauer = Number(fahrt.effect!.getComputedTiming().duration);
+          w.weg = [0, 0.5, 1].map((teil) => { fahrt.currentTime = dauer * teil; return new DOMMatrix(getComputedStyle(blatt).transform).m42; });
+          fahrt.currentTime = jetzt;
+        }
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-phase'] });
+    });
+    const hoehe = (await page.locator('.blatt').boundingBox())!.height;
     await page.keyboard.press('Escape');
-    const s = (await spur(page)).filter(([, m]) => m !== '—').map(([, m]) => versatz(m)[1]);
-    expect(Math.max(...s)).toBeGreaterThan(100);
     await expect(dialog).toHaveCount(0);
+    const weg = await page.evaluate(() => (window as unknown as { weg: number[] | null }).weg);
+    expect(weg).toHaveLength(3);
+    expect(weg![0]).toBe(0);
+    expect(weg![1]).toBeGreaterThan(20);
+    expect(weg![1]).toBeLessThan(hoehe);
+    expect(weg![2]).toBeCloseTo(hoehe, 0);
   });
 
   test('weggezogen fährt es aus der Lage des Fingers weiter, ohne zurückzuspringen', async ({ page, browserName }) => {
@@ -117,7 +144,8 @@ test.describe('B1 Blatt von unten', () => {
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 8);
     await page.mouse.down();
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 168, { steps: 10 });
-    await aufzeichnen(page, '.blatt', 'transform', 300);
+    // Bis das Blatt weg ist, nicht 300 ms lang: unter Last kam das Loslassen erst danach an. Die Zahl schützt nur vor dem Hängen.
+    await aufzeichnen(page, '.blatt', 'transform', 10_000);
     await page.mouse.up();
     const s = (await spur(page)).filter(([, m]) => m !== '—').map(([, m]) => versatz(m)[1]);
     // Der Weg nur in Chromium (siehe oben); dass das Blatt zugeht, überall.
