@@ -34,5 +34,6 @@ export function useZuletztAngefordert(projectNumber: string, stand: readonly unk
       .catch(() => { if (!weg) setAntwort((alt) => (alt.fuer === projectNumber ? alt : { fuer: projectNumber, ...LEER })); });
     return () => { weg = true; };
   }, [projectNumber, stand]);
-  return antwort;
+  // Bis die Antwort für diese Baustelle da ist, nichts: unter „Zuletzt für diese Baustelle“ stünden sonst die Artikel der vorigen.
+  return antwort.fuer === projectNumber ? antwort : LEER;
 }

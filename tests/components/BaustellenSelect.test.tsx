@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { Project } from '@/types';
@@ -217,6 +217,25 @@ describe('Baustellenauswahl — Reihenfolge (Launch-Check 25.09.2026, R2)', () =
     const { container } = render(<BaustellenSelect companyId="perl" value="" onChange={() => undefined} />);
     await screen.findByText('Berger (B-4)');
     expect([...container.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Laufende Baustellen']);
+  });
+
+  // Paket 29, K1. Gegenprobe (gesehen): am Stand davor verschwindet das Feld, und es steht nur noch der Ladefehler da.
+  it('scheitert das Nachladen für eine andere Person, bleibt die brauchbare Liste stehen', async () => {
+    listActiveProjects.mockResolvedValueOnce(drei).mockRejectedValueOnce(new Error('weg'));
+    const bild = (uid: string) => <BaustellenSelect companyId="perl" value="" onChange={() => undefined} meineUid={uid} />;
+    const { rerender } = render(bild('max'));
+    await screen.findByText('Aigner (B-3)');
+    rerender(bild('eva'));
+    await waitFor(() => expect(listActiveProjects).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(beschriftungen()).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+  });
+
+  it('gleich geblieben: scheitert schon das erste Laden, steht der Fehler da', async () => {
+    listActiveProjects.mockRejectedValueOnce(new Error('weg'));
+    render(<BaustellenSelect companyId="perl" value="" onChange={() => undefined} meineUid="max" />);
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
   });
 
   it('ohne eigene Baustelle bleibt es bei einer Gruppe', async () => {

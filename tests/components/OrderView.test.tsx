@@ -1058,6 +1058,18 @@ describe('Nachträglich eilig (17 F)', () => {
     await waitFor(() => expect(eiligSetzen).toHaveBeenCalledWith('o1', true));
   });
 
+  // Paket 29, K4. Gegenprobe (gesehen): am Stand davor heißt es „keine Projektleitung zugeteilt“, obwohl nur der Datensatz fehlt.
+  it('kommt der Datensatz der Baustelle nicht, behauptet sie nicht „keine Projektleitung“', async () => {
+    projekte = [];
+    eigene = [eigen({})];
+    zeige();
+    await oeffnen('Kupferrohr 15mm');
+    await userEvent.click(handlung({ name: 'Als eilig markieren' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Als eilig markieren?' }));
+    expect(dialog.getByText(/Ist der Baustelle eine Projektleitung zugeteilt, wird sie verständigt/)).toBeInTheDocument();
+    expect(dialog.queryByText(/keine Projektleitung/)).toBeNull();
+  });
+
   it('ohne Projektleitung an der Baustelle sagt sie das vorher — wie beim Anlegen', async () => {
     projekte = [OHNE_LEITUNG];
     eigene = [eigen({ projectNumber: '2026-099' })];

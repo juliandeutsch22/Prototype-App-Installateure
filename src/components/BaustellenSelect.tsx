@@ -124,7 +124,8 @@ export default function BaustellenSelect({
         setAngeschnitten(!gewichen && baustellenAuswahlAbgeschnitten(rows));
         setZustand('bereit');
       } catch {
-        if (!verworfen) setZustand('fehler');
+        // Steht schon eine Liste da, bleibt sie: nur die Reihenfolge gilt noch der vorigen Person, wählen und suchen geht weiter.
+        if (!verworfen) setZustand((z) => (z === 'bereit' ? z : 'fehler'));
       }
     })();
     return () => {

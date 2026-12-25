@@ -304,11 +304,19 @@ export default function OrderView() {
    * erreicht? Wenn nicht, sagt die Oberflaeche das VOR dem Absenden — sonst
    * wartet der Monteur auf jemanden, der nie verstaendigt wurde.
    */
-  const leitungDa = useMemo(() => {
-    if (!projectNumber) return false;
-    const p = projects.find((x) => x.projectNumber === projectNumber);
-    return (p?.projectManagers ?? []).length > 0;
-  }, [projects, projectNumber]);
+  /** Hat die Baustelle eine Projektleitung? `null`, solange ihr Datensatz fehlt — das ist nicht „keine“. */
+  const leitungVon = (nummer: string): boolean | null => {
+    const p = projects.find((x) => x.projectNumber === nummer);
+    return p ? (p.projectManagers ?? []).length > 0 : null;
+  };
+  /** Wen „Eilig“ erreicht — dieselbe Auskunft wie beim Anlegen („Eilzustellung“): ohne Projektleitung niemanden. */
+  const eilFolge = (nummer = ''): string => {
+    const leitung = leitungVon(nummer);
+    if (leitung === null) return '. Ist der Baustelle eine Projektleitung zugeteilt, wird sie verständigt.';
+    return leitung
+      ? ', und die Projektleitung der Baustelle wird verständigt — sie kann es auf dem Weg mitnehmen.'
+      : '. Dieser Baustelle ist keine Projektleitung zugeteilt — eine Eilmeldung erreicht dort niemanden.';
+  };
 
 
   /*
@@ -603,7 +611,7 @@ export default function OrderView() {
             </p>
           )}
         </div>
-        {projectNumber && urgent && !leitungDa && (
+        {projectNumber && urgent && leitungVon(projectNumber) === false && (
           <Hinweiszeile stufe="warn">
             <p>
               Dieser Baustelle ist keine Projektleitung zugeteilt — die Eilmeldung erreicht
@@ -1196,10 +1204,7 @@ export default function OrderView() {
         message={
           !eilFrage
             ? ''
-            : // Dieselbe Auskunft wie beim Anlegen („Eilzustellung“): ohne Projektleitung erreicht die Meldung niemanden.
-              (projects.find((p) => p.projectNumber === eilFrage.projectNumber)?.projectManagers ?? []).length > 0
-              ? `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor, und die Projektleitung der Baustelle wird verständigt — sie kann es auf dem Weg mitnehmen.`
-              : `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor. Dieser Baustelle ist keine Projektleitung zugeteilt — eine Eilmeldung erreicht dort niemanden.`
+            : `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor${eilFolge(eilFrage.projectNumber)}`
         }
         onCancel={() => setEilFrage(null)}
         onConfirm={async () => {
