@@ -82,8 +82,7 @@ export default function HeuteEigene({
   const gruppe = (name: string, liste: EinsatzZeile[]) => (
     <>
       <h3 className="start-abschnitt">
-        <span className="achskreis">{liste.length}</span> <span>{name}</span>
-        <span className="abschnitt-linie" aria-hidden="true" />
+        <span className="gruppe-zahl">{liste.length}</span> <span>{name}</span>
       </h3>
       {zeilen(liste)}
     </>

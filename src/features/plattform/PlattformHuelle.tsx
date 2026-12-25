@@ -11,7 +11,7 @@ import { taktHalten } from '@/lib/takt';
  * Bis hierher stand das Plattformkonto in einer eigenen Form: ein dunkles
  * Band oben, Reiter darunter, die Seite weiß, eine grau gefüllte Spalte —
  * der Stand vor „Raster und Blätter“ (E33). Jetzt trägt es dieselbe Hülle wie
- * die App: am Tablet und Schreibtisch die dunkle Seitenleiste mit dem Lot am
+ * die App: am Tablet und Schreibtisch die Seitenleiste mit dem Lot am
  * Seil, am Handy die schmale Kopfzeile und die Reiterleiste unten, der
  * Inhalt auf dem Raster, Listen und Formulare als Blätter.
  *
@@ -124,7 +124,7 @@ export default function PlattformHuelle({
       <aside className="navi">
         <SeilLotFuer ziel={bereich} />
         <div className="navi-betrieb">
-          <ProduktMarke hoehe={30} hell />
+          <ProduktMarke hoehe={30} />
           <p className="plattform-markenzusatz">Plattform</p>
         </div>
         <nav className="flex flex-col gap-0.5" aria-label="Bereiche der Plattform">

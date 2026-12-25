@@ -14,20 +14,20 @@
   .bereichs-reiter > a.bereichs-reiter-an { color: var(--text); font-weight: 500; border-bottom-color: var(--accent-deep); }
   /* Am Handy ohne eigenen Abstand: der Titel ist zwei Zellen hoch und hält ihn schon. 12 px standen neben dem Raster — der Takt schob das Blatt darunter um die übrigen 12 weiter. */
   @media (max-width: 759px) { .plankopf > .bereichs-reiter { margin-top: 0; } }
-  .zahl-ruhig { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-muted); }
+  .zahl-ruhig { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--text-muted); }
 
   /* Die Zahl am Schreibtisch: Ziffer am Zeilenende, ohne Fläche. */
-  @media (min-width: 1200px) { .navi-zahl > .zahl-dunkel { padding: 0; background: none; color: inherit; font-family: var(--schrift-mono); font-size: var(--groesse-begleit); font-weight: 400; } }
+  @media (min-width: 1200px) { .navi-zahl > .zahl-leiste { padding: 0; background: none; color: inherit; font-family: var(--schrift-zahl); font-size: var(--groesse-begleit); font-weight: 400; } }
 
   /* Nachrichten und Einstellungen: unter einer Linie, gleich nach den Bereichen der Arbeit. */
   .navi-letzte { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); }
 
   /* Die Person am Fuß der Leiste: ein Knopf für alles, was sie betrifft. */
   .navi-konto { display: flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 3rem; padding: 0.375rem 0.25rem; border: 0; border-radius: var(--radius); background: none; color: var(--navi-text); text-align: left; cursor: pointer; }
-  .navi-konto:hover { background: var(--navi-tief); color: #ffffff; }
-  .navi-konto:active { background: var(--navi-tief); color: #ffffff; }
+  .navi-konto:hover { background: var(--navi-tief); color: var(--navi-stark); }
+  .navi-konto:active { background: var(--navi-tief); color: var(--navi-stark); }
   .navi-konto-text { display: none; }
-  .navi-konto-name { font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: 500; color: #ffffff; }
+  .navi-konto-name { font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: 500; color: var(--navi-stark); }
   .navi-konto-rolle { font-size: var(--groesse-begleit); line-height: 1.125rem; }
   .navi-konto-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .navi-marke { display: none; }
@@ -50,7 +50,7 @@
     .huelle:has(.unten-plus) .daumen-symbol { color: var(--accent-deep); }
   }
 
-  .schnellwahl-titel { margin: 0; font-size: var(--titel-blatt); line-height: var(--titel-blatt-zeile); font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .schnellwahl-titel { margin: 0; font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: var(--titel-blatt-zeile); font-weight: 400; color: var(--ink-deep); }
   .schnellwahl-fuer { margin: 0.125rem 0 0.5rem; color: var(--text-muted); font-size: var(--groesse-inhalt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .schnellwahl-weg { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; padding: 0.625rem 0.25rem; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--motion-press) var(--ease-response); }
   .schnellwahl-zeichen { flex: none; color: var(--accent-deep); }
@@ -61,7 +61,7 @@
   @media (prefers-reduced-motion: reduce) { .unten-plus-flaeche { transition: none; } .unten-plus:active > .unten-plus-flaeche { transform: none; } }
 
   /* Die Zahl am Titel eines Blatts: ruhig daneben, in der Schrift des Gemessenen. */
-  .karte-anzahl { margin-left: 0.375rem; font-family: var(--schrift-mono); font-size: var(--groesse-inhalt); font-weight: 400; color: var(--text-muted); }
+  .karte-anzahl { margin-left: 0.375rem; font-family: var(--schrift-zahl); font-size: var(--groesse-inhalt); font-weight: 400; color: var(--text-muted); }
 
   /*
     DIE MESSLATTE: wie weit eine Menge gegen ihre Grenze ist, ohne Worte —

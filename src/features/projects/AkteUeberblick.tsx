@@ -40,7 +40,7 @@ const tagText = (iso: string) =>
   `${new Intl.DateTimeFormat('de-AT', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`))} ${datumAT(iso)}`;
 
 function TagZeile({ tag }: { tag: { datum: string; leute: string[] } }) {
-  return <><span className="font-mono">{tagText(tag.datum)}</span>{tag.leute.length > 0 ? ` · ${tag.leute.join(', ')}` : ''}</>;
+  return <><span className="tabular-nums">{tagText(tag.datum)}</span>{tag.leute.length > 0 ? ` · ${tag.leute.join(', ')}` : ''}</>;
 }
 
 /** In der Übersicht: der nächste und der letzte Einsatztag. */
@@ -111,13 +111,13 @@ export function MaterialVorschau({ stand, projectNumber }: { stand: Laden<Materi
           ? <EmptyState>Für diese Baustelle ist noch kein Material angefordert oder verbaut.</EmptyState>
           : (
             <AktenAngaben>
-              <AktenAngabe wort="Angefordert, offen"><span className="font-mono">{stand.angefordert}</span></AktenAngabe>
-              <AktenAngabe wort="Abholbereit"><span className="font-mono">{stand.abholbereit}</span></AktenAngabe>
-              <AktenAngabe wort="Abgeholt"><span className="font-mono">{stand.abgeholt}</span></AktenAngabe>
-              <AktenAngabe wort="Zurückgebracht"><span className="font-mono">{stand.zurueck}</span></AktenAngabe>
+              <AktenAngabe wort="Angefordert, offen"><span className="tabular-nums">{stand.angefordert}</span></AktenAngabe>
+              <AktenAngabe wort="Abholbereit"><span className="tabular-nums">{stand.abholbereit}</span></AktenAngabe>
+              <AktenAngabe wort="Abgeholt"><span className="tabular-nums">{stand.abgeholt}</span></AktenAngabe>
+              <AktenAngabe wort="Zurückgebracht"><span className="tabular-nums">{stand.zurueck}</span></AktenAngabe>
               <AktenAngabe wort="Laut Scheinen verbaut" breit>
                 {stand.positionen === 0 ? 'noch nichts'
-                  : <><span className="font-mono">{stand.positionen}</span> {stand.positionen === 1 ? 'Position' : 'Positionen'} auf <span className="font-mono">{stand.scheineMitMaterial}</span> {stand.scheineMitMaterial === 1 ? 'Schein' : 'Scheinen'}</>}
+                  : <><span className="tabular-nums">{stand.positionen}</span> {stand.positionen === 1 ? 'Position' : 'Positionen'} auf <span className="tabular-nums">{stand.scheineMitMaterial}</span> {stand.scheineMitMaterial === 1 ? 'Schein' : 'Scheinen'}</>}
               </AktenAngabe>
             </AktenAngaben>
           )}
@@ -199,9 +199,9 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
           <>
             <AktenAngaben>
               <AktenAngabe wort="Gestellt">
-                <span className="font-mono">{euro(gestellt)}</span> brutto · {gueltig.length === 1 ? '1 Rechnung' : `${gueltig.length} Rechnungen`}
+                <span className="tabular-nums">{euro(gestellt)}</span> brutto · {gueltig.length === 1 ? '1 Rechnung' : `${gueltig.length} Rechnungen`}
               </AktenAngabe>
-              <AktenAngabe wort="Offen"><span className="font-mono">{euro(offen)}</span></AktenAngabe>
+              <AktenAngabe wort="Offen"><span className="tabular-nums">{euro(offen)}</span></AktenAngabe>
             </AktenAngaben>
             <ul className="akten-belege">
               {juengste.map((r) => <AktenBelegZeile key={r.id} art="Rechnung" datum={r.invoiceDate} nummer={r.invoiceNumber}

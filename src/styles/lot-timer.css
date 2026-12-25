@@ -49,7 +49,7 @@
   /* Der einzige Akzent der laufenden Karte: aufgehellt, damit er auf dem Dunkel sichtbar bleibt (6,1 : 1 hell, 7,2 : 1 dunkel). */
   .arbeitstag[data-stand='laeuft'] .arbeitstag-punkt { background: var(--auf-dunkel-akzent); }
   [data-stand='pause'] .arbeitstag-punkt { background: var(--warning); }
-  .arbeitstag-uhr { margin: 0.25rem 0 0; font-family: var(--schrift-mono); font-size: 2.5rem; font-weight: var(--gewicht-zahl); line-height: 3rem; letter-spacing: -0.02em; color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .arbeitstag-uhr { margin: 0.25rem 0 0; font-family: var(--schrift-zahl); font-size: 2.5rem; font-weight: var(--gewicht-zahl); line-height: 3rem; letter-spacing: -0.02em; color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .arbeitstag-uhr small { font-size: 1.25rem; letter-spacing: 0; color: var(--text-muted); }
   .arbeitstag[data-stand='laeuft'] .arbeitstag-uhr { color: var(--auf-dunkel); }
   .arbeitstag[data-stand='laeuft'] .arbeitstag-uhr small { color: var(--auf-dunkel-leise); }
@@ -91,7 +91,7 @@
   .arbeitstag-baustelle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
   .arbeitstag[data-stand='laeuft'] .arbeitstag-baustelle { color: var(--auf-dunkel); }
   .arbeitstag-baustelle-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .arbeitstag-baustelle-nr { flex: none; font-family: var(--schrift-mono); font-size: var(--groesse-klein); color: var(--text-muted); }
+  .arbeitstag-baustelle-nr { flex: none; font-family: var(--schrift-zahl); font-size: var(--groesse-klein); color: var(--text-muted); }
   .arbeitstag[data-stand='laeuft'] .arbeitstag-baustelle-nr { color: var(--auf-dunkel-leise); }
   /* Bei einem langen Namen stauchte die Zeile Gebäude und Pfeil von 16 auf 5,8 px; kürzen soll nur der Name (E82). */
   .arbeitstag-baustelle svg { flex: none; }
@@ -105,7 +105,7 @@
   /* Bereit: der Start als großer Kreis, daneben Titel und Baustelle. Drei Rasterzellen hoch (E75). */
   .arbeitstag-start { display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; padding-right: 2rem; }
   .arbeitstag-start-text { display: flex; flex-direction: column; min-width: 0; }
-  .arbeitstag-start-titel { font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .arbeitstag-start-titel { font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: 400; color: var(--ink-deep); }
 
   /*
     DIE VERWEISE UNTEN („Zeit von Hand eintragen“, „… wartet auf die
@@ -168,11 +168,11 @@
   .timer-leiste-telefon:empty { padding: 0; }
   .timer-leiste-telefon > .timer-leiste { pointer-events: auto; border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); box-shadow: var(--shadow-insel); }
   .timer-leiste-breit { display: none; }
-  /* 48 px samt Kontur: 2 + 44 + 2 px. Deckend; die Uhr in Plex Mono, tabellarisch. */
+  /* 48 px samt Kontur: 2 + 44 + 2 px. Deckend; die Uhr mit gleich breiten Ziffern, damit sie beim Zählen nicht wandert. */
   .timer-leiste { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.125rem 0.125rem 0.125rem 1rem; background: var(--surface); }
   .timer-leiste-text { flex: 1; display: flex; align-items: center; gap: 0.625rem; min-width: 0; min-height: 2.75rem; color: var(--text); text-decoration: none; }
   .timer-leiste-text:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
-  .timer-leiste-uhr { font-family: var(--schrift-mono); font-size: 1.0625rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .timer-leiste-uhr { font-family: var(--schrift-zahl); font-size: 1.0625rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .timer-leiste-was { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--groesse-begleit); color: var(--text-muted); }
   .timer-platz { height: var(--timer-hoehe, 0px); }
 

@@ -107,28 +107,29 @@ describe('E97 Schriftskala', () => {
     for (const g of schriftgroessen().filter((x) => !x.wert.startsWith('var(--groesse-'))) {
       const grund = Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1];
       if (grund === 'Navigation' || grund === 'Kürzel' || grund === 'Zeichen') continue;
-      expect(rem(g.wert), `${g.datei} ${g.selektor}`).toBeGreaterThanOrEqual(1);
+      // Die Gruppe steht seit E103 mit 15 px auf der Stufe des Inhalts und unterscheidet sich durch Ton und Gewicht.
+      expect(rem(g.wert), `${g.datei} ${g.selektor}`).toBeGreaterThanOrEqual(0.9375);
     }
   });
 
   /*
     DIE TITELSKALA NACH ROLLEN (E-V2, V-B2, Durchsicht 23.11.2026): Seite 30/28,
-    Blatt und Fenster 20, Gruppe 16 (seit 25.12.2026, vorher Blatt 18). Vorher standen zwölf Größen zwischen 16
+    Blatt und Fenster 22, Neben 17, kleiner Kopf 16, Gruppe 15 (E103). Vorher standen zwölf Größen zwischen 16
     und 30 px nebeneinander. Was abweicht, steht hier mit Grund — wie in
     `style.md`, „Titelskala“. Gegenprobe: mit dem Stand davor sind
     `.lot-erstnutzung h2` (22 und 19), `.arbeitstag-start-titel` und
     `.antrag-zeitraum` (17) und Tailwinds `xl` (22) rot.
   */
-  const TITEL_ROLLEN = [1.875, 1.75, 1.25, 1];
+  const TITEL_ROLLEN = [1.875, 1.75, 1.375, 1.0625, 1, 0.9375];
   const TITEL_AUSNAHMEN: Record<string, [number[], string]> = {
     '.akten-kopf .seitenkopf h1': [[1.5], 'Akte am Handy: neben Ort, Nummer und Handlungen reicht die Breite nicht für 28 px'],
     '.seitenkopf h1': [[1.5], 'Grundwert vor den Breiten — jede Breite setzt danach 30 oder 28 px'],
-    '.start-einsatz-titel': [[1.375], 'die Trennregel für lange Namen ist auf diese Größe abgestimmt'],
-    '.planung-titel': [[1.0625], 'der Titelblock hat eine feste Mindestbreite, sonst springen die Pfeile beim Blättern'],
+    '.chat-kopf-titel': [[1.25], 'der Name im Kopf des Gesprächs steht neben Rückweg und Werkzeugen in einer Zeile'],
+    '.gespraech-kopf .seitenkopf h1': [[1.25], 'derselbe Kopf am Handy'],
     '.anmelde-buehne-satz': [[1.5], 'ein Bildtext neben der Anmeldung, kein Titel einer Seite'],
   };
 
-  it('Titelskala: jeder Titel nimmt eine Rolle — Seite 30/28, Blatt und Fenster 20, Gruppe 16', () => {
+  it('Titelskala: jeder Titel nimmt eine Rolle — Seite 30/28, Blatt und Fenster 22, Neben 17, Gruppe 15', () => {
     const titel = schriftgroessen().filter((g) => !g.wert.startsWith('var(') &&
       Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1] === 'Titel');
     expect(titel.length).toBeGreaterThan(20);
@@ -142,7 +143,7 @@ describe('E97 Schriftskala', () => {
   it('Titelskala: Tailwinds Titelstufen sind dieselben Rollen', () => {
     const konfig = readFileSync('tailwind.config.js', 'utf8');
     const wert = (stufe: string) => new RegExp(`^\\s*'?${stufe}'?: \\['([\\d.]+)rem'`, 'm').exec(konfig)?.[1];
-    expect(['3xl', '2xl', 'xl', 'lg'].map((s) => Number(wert(s)))).toEqual([1.875, 1.75, 1.25, 1.125]);
+    expect(['3xl', '2xl', 'xl', 'lg'].map((s) => Number(wert(s)))).toEqual([1.875, 1.75, 1.375, 1.125]);
   });
 
   it('bleibt gleich: Einsatzname, Planungstitel und die Höhe von „Arbeitstag starten“ (E75)', () => {
@@ -152,7 +153,7 @@ describe('E97 Schriftskala', () => {
     // Drei Rasterzellen: die Zeile bleibt 24 px hoch, gleich wie groß die Schrift ist.
     expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start \{[^}]*min-height: 4\.5rem;/);
     expect(lies('lot-timer.css')).toMatch(/\.arbeitstag-start-titel \{[^}]*line-height: 1\.5rem;/);
-    // Serif trägt nur der Seitentitel, der Gesprächskopf und die Unterschrift im großen Blatt.
+    // Der Gesprächskopf steht in der Serife wie jeder Seitentitel.
     expect(lies('lot-nachrichten.css')).toMatch(/\.chat-kopf-titel \{[^}]*font-family: var\(--schrift-titel\)/);
   });
 

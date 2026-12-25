@@ -41,8 +41,8 @@ describe('Startseite — Statuszeichen je Ton', () => {
     expect(klasse('2 Personen')).toBe('stand stand-info');
   });
 
-  it('die Zahl des Abschnitts steht im Achskreis', () => {
+  it('die Zahl des Abschnitts ist die Zahl der Gruppe', () => {
     const { container } = zeige();
-    expect(container.querySelector('h3 .achskreis')).toHaveTextContent('7');
+    expect(container.querySelector('h3 .gruppe-zahl')).toHaveTextContent('7');
   });
 });

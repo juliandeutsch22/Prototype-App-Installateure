@@ -26,7 +26,7 @@
   .beleg-kontext .karte { background: none; border-top: 0; }
   .beleg-kontext .karte-kopf { min-height: 0; padding: 1.25rem 0 0.5rem; }
   .beleg-kontext .karte-koerper { padding: 0; }
-  .beleg-kontext .karte-kopf .titel-karte { font-size: var(--titel-gruppe); line-height: 1.25rem; }
+  .beleg-kontext .karte-kopf .titel-karte { font-size: var(--titel-neben); line-height: 1.25rem; }
   .beleg-kontext .beleg-angaben { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; }
   .beleg-kontext .beleg-angaben dt { font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); margin-bottom: 0.125rem; }
   .beleg-kontext :is(.beleg-angaben dd, .karte-koerper > p) { margin-top: 0; font-size: var(--groesse-inhalt); line-height: 1.25rem; }
@@ -112,6 +112,6 @@
   .budget-ring { flex: none; width: 7rem; height: 7rem; }
   .budget-grund { fill: none; stroke: var(--border); stroke-width: 4; }
   .budget-anteil { fill: none; stroke: currentColor; stroke-width: 4; }
-  .budget-prozent { display: block; font-family: var(--schrift-mono); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; }
+  .budget-prozent { display: block; font-family: var(--schrift-zahl); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; }
 }
 

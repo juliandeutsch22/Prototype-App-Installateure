@@ -69,8 +69,8 @@ describe('Weg', () => {
 
 /*
   DIE RANGFOLGE (25.12.2026): Blatt und Gruppe trugen dieselbe Zeile mit Kreis
-  und Linie. Gegenprobe: mit dem Stand davor trägt der Kartentitel den
-  Achskreis — beide Prüfungen sind rot.
+  und Linie. Gegenprobe: mit dem Stand davor trägt der Kartentitel das Zeichen
+  der Gruppe — beide Prüfungen sind rot.
 */
 describe('Der Kopf einer Karte', () => {
   it('ist ein Titel mit ruhiger Zahl und liest denselben Satz wie bisher vor', () => {
@@ -78,7 +78,7 @@ describe('Der Kopf einer Karte', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Offene Aufgaben (4)' })).toHaveClass('titel-karte');
     expect(container.querySelector('.karte-anzahl')).toHaveTextContent('4');
     expect(container.querySelector('.karte-anzahl')).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelector('.achskreis, .abschnitt-linie')).toBeNull();
+    expect(container.querySelector('.gruppe-zahl, .abschnitt-linie')).toBeNull();
   });
 
   it('eine Null ist eine Auskunft, keine Zahl ist keine', () => {
@@ -88,11 +88,12 @@ describe('Der Kopf einer Karte', () => {
     expect(container.querySelector('.karte-anzahl')).toBeNull();
   });
 
-  it('gleich geblieben: die Gruppe im Blatt trägt Kreis und Linie, das Blatt keine von beiden', () => {
+  // Gegenprobe zu E103: davor lief hinter dem Namen eine Linie bis zum Rand.
+  it('die Gruppe im Blatt trägt ihre Zahl und keine Linie; das Blatt liest seine Zahl weiter vor', () => {
     const { container } = render(<Card title="Artikel" anzahl={1200}><Abschnitt titel="Knapp" anzahl={1200} /></Card>);
-    expect(container.querySelectorAll('.achskreis')).toHaveLength(1);
-    expect(container.querySelector('.achskreis')).toHaveTextContent('1200');
-    expect(container.querySelectorAll('.abschnitt-linie')).toHaveLength(1);
+    expect(container.querySelectorAll('.gruppe-zahl')).toHaveLength(1);
+    expect(container.querySelector('.gruppe-zahl')).toHaveTextContent('1200');
+    expect(container.querySelector('.abschnitt-linie')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Artikel (1200)' })).toBeInTheDocument();
   });
 });

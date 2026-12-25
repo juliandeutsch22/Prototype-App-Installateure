@@ -54,7 +54,7 @@
     eigentümergemeinschaft Hauptstraße …“ drei Zeilen statt zwei.
   */
   .schein-baustelle .titel-karte { flex: 1 1 0; }
-  @media (max-width: 759px) { .schein-baustelle .titel-karte { font-size: var(--titel-gruppe); } }
+  @media (max-width: 759px) { .schein-baustelle .titel-karte { font-size: var(--titel-neben); } }
 
   /* ── Schein: Foto entfernen (das Kreuz auf dem Bild) ──────────────────── */
   /* Eigener heller Grund mit Linie statt Schatten — auf einem dunklen Foto
@@ -64,7 +64,7 @@
   /* „Neu zeichnen“ an der Beschriftung des Felds: Textaktion mit 44 px Tastfläche, ohne Rahmen (V10). */
   .unterschrift-neu { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--accent-deep); font-size: var(--groesse-begleit); cursor: pointer; }
   /* Das Blatt zum Unterschreiben: Titel als Serife wie jeder Fenstertitel, regulär (V10: 400/500, nie 600). */
-  .unterschrift-blatt-titel { margin: 0; font-family: var(--schrift-titel); font-size: 1.25rem; line-height: 1.75rem; font-weight: 400; color: var(--ink-deep); }
+  .unterschrift-blatt-titel { margin: 0; font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.75rem; font-weight: 400; color: var(--ink-deep); }
   /* Sekundär links, Hauptschritt rechts, eine Zeile, eine Höhe (Auftrag 11.4). */
   .unterschrift-blatt-aktionen { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
   .unterschrift-blatt-aktionen > * { flex: none; }

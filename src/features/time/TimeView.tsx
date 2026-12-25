@@ -1265,7 +1265,7 @@ export default function TimeView() {
             {kommend.length > 0 && (
               <Abschnitt
                 titel="Kommende Wochen"
-                /* Die Zahl der Einträge im Achskreis (Planlinie B5) statt „· 5 Einträge“. */
+                /* Die Zahl der Einträge leise hinter der Woche statt „· 5 Einträge“. */
                 anzahl={kommend.length}
                 link={
                   <span className="whitespace-nowrap text-meta text-ink-muted">

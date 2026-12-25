@@ -15,14 +15,13 @@ import { sitzungVermutlich } from './lib/supabase';
 import { hauptstilBereit } from './lib/hauptstil';
 import { fassungSetzen } from './lib/fassung';
 // V10 (13.11.2026): DM Sans für die Bedienung, Source Serif 4 für größere Titel,
-// IBM Plex Mono für alles Gemessene — alle drei self-gehostet (kein Google-CDN,
+// IBM Plex Mono für Prüfsummen, Codes und Links (E103) — alle drei self-gehostet (kein Google-CDN,
 // keine IP-Übermittlung, DSGVO; die CSP lässt keine fremden Schriften zu).
 import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/source-serif-4/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
 import './index.css';
 
 // Die Fassung kommt aus dem Bau und steht nur hier (siehe lib/fassung.ts, L7) — vor allem anderen.

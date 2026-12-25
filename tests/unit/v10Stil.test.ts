@@ -22,12 +22,12 @@ const wert = (s: string, name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+)
 
 describe('V10 Grundwerte', () => {
   // E95 (17.11.2026): wieder das Petrol der Linie „Lot“ — Formen, Radien und Schriften bleiben V10.
-  it('Petrol ist die Primärfarbe, der Zeichentisch weiß, die Navigation tiefes Petrol', () => {
+  it('Petrol ist die Primärfarbe, der Zeichentisch weiß, die Navigation eine leise Fläche (E103)', () => {
     const hell = satz('hell');
     expect(wert(hell, '--brand')).toBe('#0f4552');
     expect(wert(hell, '--bg')).toBe('#ffffff');
     expect(wert(hell, '--surface')).toBe('#ffffff');
-    expect(wert(hell, '--navi')).toBe('#0f3c47');
+    expect(wert(hell, '--navi')).toBe('#f3f6f6');
     expect(wert(hell, '--auswahl')).toBe('#e4eef0');
   });
 
@@ -155,9 +155,9 @@ describe('V10 Nachrichten', () => {
     expect(wert(satz('hell'), '--chat-eigen-text')).toBe('#13262c');
   });
 
-  it('der Kopf der Gruppe: Absenderzeichen, Name und Uhrzeit in Plex Mono', () => {
+  it('der Kopf der Gruppe: Absenderzeichen, Name und Uhrzeit mit gleich breiten Ziffern', () => {
     expect(regel('.nachricht-zeichen')).toContain('width: 1.5rem; height: 1.5rem;');
-    expect(regel('.nachricht-uhr')).toContain('font-family: var(--schrift-mono);');
+    expect(regel('.nachricht-uhr')).toContain('font-variant-numeric: tabular-nums');
     const g = quelle('src/features/nachrichten/Gespraech.tsx');
     expect(g).toContain('<div className="nachricht-kopf" aria-hidden="true">');
     expect(g).toContain('<span className="nachricht-zeichen">{kuerzel(name)}</span>');
@@ -380,7 +380,7 @@ describe('V10 Aufträge', () => {
     expect(aRegel(AUFTRAEGE, '.beleg-kontext')).toContain('padding: 0.75rem 0 1rem 1.375rem; border-left: 1px solid var(--border);');
     // Gleiche Überschriften, eine Stufe unter dem Blatt: die Randspalte ist nie lauter als der Inhalt.
     for (const [css, sel] of [[AKTEN, '.akten-kontext'], [AUFTRAEGE, '.beleg-kontext']] as const) {
-      expect(aRegel(css, `${sel} .karte-kopf .titel-karte`)).toContain('font-size: var(--titel-gruppe);');
+      expect(aRegel(css, `${sel} .karte-kopf .titel-karte`)).toContain('font-size: var(--titel-neben);');
     }
     // Gegenprobe: der Stand mit Passermarken fiele auf.
     expect(eckmarken(' min-width: 0; background-color: transparent; background-image: linear-gradient(var(--border-strong), var(--border-strong)); ')).toBe(true);
@@ -396,16 +396,16 @@ describe('V10 Aufträge', () => {
     expect('border-bottom-color: var(--brand); background: var(--auswahl);').toMatch(/background|border-radius|box-shadow/);
   });
 
-  it('Beträge, Stunden, Zeiten und Nummern der Akten stehen in Plex Mono', () => {
+  it('Beträge, Stunden, Zeiten und Nummern der Akten stehen in der Zahlenschrift', () => {
     for (const [css, sel] of [[AKTEN, '.akten-belegbetrag'], [AKTEN, '.akten-stunden-zahl'], [AKTEN, '.akten-termin-zeit'], [AKTEN, '.akten-termin-tag'], [AKTEN, '.akten-zeile-nummer'], [AUFTRAEGE, '.budget-prozent']] as const) {
-      expect(aRegel(css, sel), sel).toContain('font-family: var(--schrift-mono);');
+      expect(aRegel(css, sel), sel).toContain('font-family: var(--schrift-zahl);');
     }
     // Die Einheit unter dem Betrag („netto“) ist Text, nicht Gemessenes.
     expect(aRegel(AKTEN, '.akten-belegbetrag small')).toContain('font-family: var(--schrift-text);');
     // Das Datum des nächsten Termins ohne Farbkante.
     expect(aRegel(AKTEN, '.akten-termin-datum')).toContain('border-left: 1px solid var(--border-strong);');
-    // Gegenprobe: die alte Zeile ohne Mono fiele auf.
-    expect(' font-size: 0.875rem; font-weight: var(--gewicht-zahl); ').not.toContain('font-family: var(--schrift-mono);');
+    // Gegenprobe: die alte Zeile ohne eigene Schrift fiele auf.
+    expect(' font-size: 0.875rem; font-weight: var(--gewicht-zahl); ').not.toContain('font-family: var(--schrift-zahl);');
   });
 
   it('Schein: die gewählte Baustelle ist Auswahl (Fläche, feine Kontur, Häkchen), kein Akzentrahmen', () => {
@@ -565,9 +565,9 @@ describe('V10 Finanzen und Team', () => {
     return i < 0 ? '' : text.slice(i, text.indexOf('}', i) + 1);
   };
 
-  it('am Beleg stehen Beträge in Plex Mono, tabellarisch — der Stand ohne Fläche', () => {
+  it('am Beleg stehen Beträge in der Zahlenschrift, tabellarisch — der Stand ohne Fläche', () => {
     for (const s of ['.rechnung-stand-betrag', '.rechnung-detail-betrag', '.rechnung-detail-wert']) {
-      expect(block(RE, s), s).toContain('font-family: var(--schrift-mono)');
+      expect(block(RE, s), s).toContain('font-family: var(--schrift-zahl)');
       expect(block(RE, s), s).toContain('font-variant-numeric: tabular-nums');
     }
     expect(block(RE, '.rechnung-stand')).not.toMatch(/background/);
@@ -604,10 +604,11 @@ describe('V10 Finanzen und Team', () => {
     expect(/-\d+px 0 var\(--danger\)/.test(alt)).toBe(true);
   });
 
-  it('Spaltenköpfe in Versalien und Sperrung, aber nicht fett dazu (Regel 8)', () => {
+  it('Spaltenköpfe klein und nicht fett, ohne Versalien (Regel 8, E103)', () => {
     const kopf = UE.split('\n').find((z) => z.includes('.ue-kopf-person, .ue-kopf-zahl, .ue-vergleich-kopf {'))!;
-    expect(kopf).toContain('text-transform: uppercase');
+    expect(kopf).toContain('font-size: var(--groesse-klein)');
     expect(kopf).toContain('font-weight: 400');
+    expect(kopf).not.toMatch(/uppercase|letter-spacing/);
   });
 
   it('keine festen Farbwerte in Finanzen und Team — nur Tokens, damit hell und dunkel stimmen', () => {
@@ -751,9 +752,9 @@ describe('V10 Einstellungen und Hülle', () => {
     expect(/grid|box-shadow|background/.test('\n  .mehr-liste { display: grid; grid-template-columns: repeat(3, 1fr); }')).toBe(true);
   });
 
-  it('Suchtreffer: Auswahl wie überall (Fläche und feine Kontur), Nummern in Mono', () => {
+  it('Suchtreffer: Auswahl wie überall (Fläche und feine Kontur), Nummern in der Zahlenschrift', () => {
     expect(regel(PLATTFORM, '.such-treffer-an')).toContain('background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur)');
-    expect(regel(PLATTFORM, '.such-nummer')).toContain('font-family: var(--schrift-mono)');
+    expect(regel(PLATTFORM, '.such-nummer')).toContain('font-family: var(--schrift-zahl)');
     expect(quelle('src/app/Suchfenster.tsx')).toContain("t.nummer ? 'such-nebeninfo such-nummer' : 'such-nebeninfo'");
   });
 
@@ -879,13 +880,13 @@ describe('Anzeigefehler (14.11.2026)', () => {
     Linie durch „Speichern“. Die Kontur ist jetzt eine innere Linie; sie
     gehört zum Hintergrund und wandert mit.
   */
-  it('die Beschriftung unter einem Listenwert steht in der Textschrift, der Wert selbst in Mono', () => {
+  it('die Beschriftung unter einem Listenwert steht in der Textschrift, der Wert selbst in der Zahlenschrift', () => {
     const INDEX = readFileSync('src/index.css', 'utf8');
     const wert = /\.zeile-wert \{([^}]*)\}/.exec(ohneKommentare(INDEX))?.[1] ?? '';
     const klein = /\.zeile-wert small \{([^}]*)\}/.exec(ohneKommentare(INDEX))?.[1] ?? '';
-    expect(wert).toContain('font-family: var(--schrift-mono);');
+    expect(wert).toContain('font-family: var(--schrift-zahl);');
     expect(klein).toContain('font-family: var(--schrift-text);');
-    // Gegenprobe: ohne eigene Schrift erbte „Budget, nichts gebucht“ die Mono des Werts.
+    // Gegenprobe: ohne eigene Schrift erbte „Budget, nichts gebucht“ die des Werts.
     expect(' display: block; font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); ').not.toContain('font-family');
   });
 

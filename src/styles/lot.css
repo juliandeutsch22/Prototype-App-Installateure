@@ -61,7 +61,7 @@
     .seitenkopf:not([data-akte], .gespraech-kopf *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-zeile { display: contents; }
     /* Enger gesperrt: „Donnerstag, 24. Dezember · KW 52“ steht neben Hilfe und ⋯ in einer Zeile; bricht ein langer Zeitraum doch, stehen beide Zeilen dicht. */
-    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; line-height: 1rem; letter-spacing: 0.06em; margin-block: -0.5rem; min-height: 1.5rem; align-content: center; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; line-height: 1rem; margin-block: -0.5rem; min-height: 1.5rem; align-content: center; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) .seitenkopf-rechts { grid-area: 1 / 2; margin-block: -0.75rem; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) .plankopf-titel { grid-area: 2 / 1 / auto / -1; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) > :is(.seitenkopf-meta, .seitenkopf-aktion) { grid-column: 1 / -1; }
@@ -147,7 +147,7 @@
   .symbol-kontur:active:not(:disabled)::before { background: var(--auswahl); z-index: -1; }
   .symbol-kontur { isolation: isolate; }
   .symbol-kontur:disabled { background: none; color: var(--text-muted); }
-  .fenster-titel { font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .fenster-titel { font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: 400; color: var(--ink-deep); }
   .fenster-inhalt { min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; max-height: 70vh; padding-top: 1rem; }
   @media (min-width: 760px) { .fenster-inhalt { flex: 1; max-height: none; padding: 1.25rem; } }
   .fenster-griff { padding: 0.75rem 1rem 0.25rem; cursor: grab; touch-action: none; }
@@ -412,8 +412,8 @@
  *   Tablet 760–1199 px       schmale Leiste: Symbol und Kurztext
  *   Handy bis 759 px         Kopfzeile mit Betrieb und Profil, untere Leiste
  *
- * Die Navigation ist dunkel (`--navi`), damit die Hausmarke des Betriebs —
- * meist ein helles Logo — auf ihr steht wie bisher.
+ * Die Navigation ist hell (`--navi`, E103): eine Spur dunkler als der Grund,
+ * dieselbe Fläche wie Kopf- und Fußinsel am Handy. Das Lot trägt Petrol.
  */
 @layer components {
   .huelle { display: flex; flex-direction: column; min-height: 100%; }
@@ -421,7 +421,7 @@
 
   .navi { display: none; }
   @media (min-width: 760px) {
-    .navi { display: flex; flex-direction: column; gap: 2px; flex: none; width: 5.75rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 0.75rem 0.375rem; background: var(--navi); color: var(--navi-text); scrollbar-width: thin; }
+    .navi { display: flex; flex-direction: column; gap: 2px; flex: none; width: 5.75rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 0.75rem 0.375rem; background: var(--navi); box-shadow: inset -1px 0 0 var(--navi-linie); color: var(--navi-text); scrollbar-width: thin; }
   }
   @media (min-width: 1200px) { .navi { width: 14.5rem; padding: 1.25rem 0.75rem; } }
 
@@ -436,10 +436,10 @@
   .navi-letzte { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 0.75rem; }
 
   .navi-betrieb { display: none; }
-  @media (min-width: 1200px) { .navi-betrieb { display: block; margin: 0 0.625rem 0.75rem; color: #ffffff; } }
+  @media (min-width: 1200px) { .navi-betrieb { display: block; margin: 0 0.625rem 0.75rem; color: var(--navi-stark); } }
 
   .navi-suche { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; margin: 0 0 0.75rem; padding: 0 0.625rem; border: 0; border-radius: var(--radius); background: var(--navi-tief); color: var(--navi-text); font-size: var(--groesse-klein); cursor: pointer; text-align: left; }
-  .navi-suche:hover { color: #ffffff; }
+  .navi-suche:hover { color: var(--navi-stark); }
   @media (min-width: 1200px) { .navi-suche { justify-content: space-between; font-size: var(--groesse-inhalt); } }
   .navi-taste { display: none; }
   @media (min-width: 1200px) { .navi-taste { display: inline; font-size: var(--groesse-klein); border: 1px solid var(--navi-linie); border-radius: var(--radius-zeichen); padding: 0 0.375rem; } }
@@ -464,8 +464,8 @@
     .navi-punkt, .navi-punkt-aktiv { padding-left: 0.125rem; padding-right: 0.125rem; }
     .navi-punkt-aktiv .navi-text-kurz { font-weight: 400; }
   }
-  .navi-punkt:hover { color: #ffffff; }
-  .navi-punkt-aktiv { background: var(--navi-tief); color: #ffffff; font-weight: var(--gewicht-titel); }
+  .navi-punkt:hover { color: var(--navi-stark); }
+  .navi-punkt-aktiv { background: var(--navi-tief); color: var(--navi-stark); font-weight: var(--gewicht-titel); }
   @media (min-width: 1200px) {
     .navi-punkt, .navi-punkt-aktiv { flex-direction: row; gap: 0.75rem; padding: 0.5625rem 0.625rem; font-size: var(--groesse-inhalt); line-height: 1.375rem; text-align: left; }
   }
@@ -497,7 +497,7 @@
   .navi-fuss { flex: none; margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); display: flex; flex-direction: column; gap: 2px; }
   .navi-person { display: none; }
   @media (min-width: 1200px) { .navi-person { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.625rem; min-width: 0; } }
-  .navi-person-name { font-size: 0.875rem; font-weight: var(--gewicht-titel); color: #ffffff; }
+  .navi-person-name { font-size: 0.875rem; font-weight: var(--gewicht-titel); color: var(--navi-stark); }
   .navi-person-rolle { font-size: var(--groesse-klein); color: var(--navi-text); }
   .navi-profil { display: flex; justify-content: center; padding: 0.5rem 0; border: 0; background: none; cursor: pointer; }
   @media (min-width: 1200px) { .navi-profil { display: none; } }
@@ -641,8 +641,8 @@
   @media (min-width: 760px) { .neue-fassung { left: auto; right: 1rem; bottom: 1rem; max-width: 24rem; border-color: var(--border); border-radius: var(--radius-lg); } }
 
   /* ── Blatt „Mehr“ und Profil ─────────────────────────────────────────── */
-  /* Gruppenköpfe wie in der Seitenleiste (E72): Versalien, gesperrt, mit Linie — dieselbe Ordnung auf jedem Gerät. */
-  .mehr-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.75rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
+  /* Gruppenköpfe wie in der Seitenleiste (E72): klein, leise, mit Linie — dieselbe Ordnung auf jedem Gerät. */
+  .mehr-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.75rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; font-weight: 400; color: var(--text-muted); }
   .mehr-gruppe::after { content: ''; flex: 1; height: 1px; background: var(--border); }
   .mehr-punkt, .mehr-punkt-aktiv { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0.5rem 0.75rem; border-radius: var(--radius); color: var(--text); text-decoration: none; background: none; border: 0; width: 100%; text-align: left; font-size: var(--groesse-inhalt); cursor: pointer; }
   .mehr-punkt:hover { background: var(--hover-flaeche); }

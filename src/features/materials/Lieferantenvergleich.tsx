@@ -145,7 +145,7 @@ export default function Lieferantenvergleich({
                   ) : null}
                 </span>
               }
-              wert={<span className="font-mono">{preisText(z)}</span>}
+              wert={<span className="tabular-nums">{preisText(z)}</span>}
             >
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-fliess">
                 <dt className="text-ink-muted">Nummer</dt>
@@ -164,14 +164,14 @@ export default function Lieferantenvergleich({
                 {z.listenpreis != null && (
                   <>
                     <dt className="text-ink-muted">Listenpreis</dt>
-                    <dd className="font-mono">
+                    <dd className="tabular-nums">
                       {euroPreis(z.listenpreis)}
                       {z.rabattProzent != null && ` − ${fmtMenge(z.rabattProzent)} %`}
                     </dd>
                   </>
                 )}
                 <dt className="text-ink-muted">Einkaufspreis</dt>
-                <dd className="font-mono">
+                <dd className="tabular-nums">
                   {z.einkaufspreis != null ? `${euroPreis(z.einkaufspreis)}${einheit ? ` je ${einheit}` : ''}` : '—'}
                 </dd>
                 <dt className="text-ink-muted">Stand</dt>
@@ -179,7 +179,7 @@ export default function Lieferantenvergleich({
                 {z.ean && (
                   <>
                     <dt className="text-ink-muted">EAN</dt>
-                    <dd className="font-mono">{z.ean}</dd>
+                    <dd className="tabular-nums">{z.ean}</dd>
                   </>
                 )}
                 <dt className="text-ink-muted">Identität</dt>
@@ -299,7 +299,7 @@ function Verlauf({ materialId, supplierId, lieferant }: { materialId: string; su
         punkte={zeilen.slice(0, gezeigt).map((v, i) => ({
           jetzt: i === 0,
           titel: (
-            <span className="font-mono">
+            <span className="tabular-nums">
               {v.einkaufspreis != null ? euroPreis(v.einkaufspreis) : v.listenpreis != null ? `Liste ${euroPreis(v.listenpreis)}` : 'ohne Preis'}
               {v.aenderungProzent != null &&
                 (v.aenderungProzent === 0 ? ' · unverändert' : ` · ${v.aenderungProzent > 0 ? '+' : '−'}${fmtMenge(Math.abs(v.aenderungProzent))} %`)}

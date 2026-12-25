@@ -8,9 +8,10 @@ import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mj
   dieselbe Zeile in 12 px, kleiner als der Inhalt darunter. Hier zählt, was der
   Browser zeichnet — auch auf Seiten, die später dazukommen (`routenListe`):
 
-  1. Blatt 20, Gruppe 16, Teil 15 px; keine Überschrift ist kleiner.
-  2. Versalien sind keine Überschrift, sondern Beschriftung.
-  3. Achskreis und Linie gehören der Gruppe, nie dem Titel eines Blatts.
+  1. Blatt 22 px in der Serife, Gruppe und Teil 15 px; keine Überschrift ist kleiner.
+  2. Keine Versalien (E103).
+  3. Die Zahl der Gruppe steht nie am Titel eines Blatts, und die Gruppe ist
+     leiser als das Blatt: Unterschied aus Schrift, Größe und Ton.
   4. Keine Überschrift ist kleiner als der Text, der auf sie folgt.
 
   Gegenprobe: mit dem Stand davor ist jede Seite mit einer Karte rot (1 bis 3).
@@ -42,10 +43,10 @@ async function befunde(page: Page): Promise<string[]> {
       if (getComputedStyle(h).textTransform === 'uppercase') aus.add(`${name}: Versalien`);
       const imRand = h.closest('.akten-kontext, .beleg-kontext, .plattform-kontext, .schein-baustelle, .rechnungen-arbeit-zwei, [role="dialog"]');
       if (h.matches('.titel-karte')) {
-        if (!imRand && g !== 20) aus.add(`${name}: Blatt in ${g} px statt 20`);
-        if (h.querySelector('.achskreis, .abschnitt-linie')) aus.add(`${name}: Blatt trägt das Zeichen der Gruppe`);
+        if (!imRand && (g !== 22 || !getComputedStyle(h).fontFamily.includes('Serif'))) aus.add(`${name}: Blatt in ${g} px ${getComputedStyle(h).fontFamily.split(',')[0]} statt 22 px Serife`);
+        if (h.querySelector('.gruppe-zahl')) aus.add(`${name}: Blatt trägt das Zeichen der Gruppe`);
       } else if (h.closest('.abschnitt') || h.matches('.start-abschnitt')) {
-        if (g !== 16) aus.add(`${name}: Gruppe in ${g} px statt 16`);
+        if (g !== 15) aus.add(`${name}: Gruppe in ${g} px statt 15`);
       }
       const danach = h.nextElementSibling;
       if (danach && !danach.matches('h1, h2, h3, h4') && zeichnet(danach) && !danach.querySelector('input, select, textarea, .lage-wert, .fenster-zahl')) {

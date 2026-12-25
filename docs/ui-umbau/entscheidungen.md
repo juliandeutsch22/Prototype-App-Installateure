@@ -4585,3 +4585,30 @@ Mikro-Animationen sind weg“.
 - **E86 gilt weiter für Leisten:** über der Navigation steht höchstens eine.
   Der Kreis ist keine Leiste — er steht bei laufendem Arbeitstag über ihr,
   denn einen Platz im Kopf hat er nicht mehr.
+
+## E103 · Ruhige Überschriften, helle Seitenleiste (25.12.2026)
+
+Der Auftraggeber zum ersten Zwischenstand von E102: „Diesen Überschriften-Stil
+finde ich alles andere als schön, modern, clean und premium. Generell kann die
+App mehr das Feeling von der Claude-App widerspiegeln.“ Ein Entwurf dazu mit
+cremefarbenem Grund und ohne Raster wurde verworfen: „Kein Creme-Hintergrund,
+das Raster muss bleiben.“ Es gilt:
+
+- **Weißer Grund und Raster bleiben** (E33, E95), ebenso Petrol und der
+  Taktgeber.
+- **Achskreis und Achslinie entfallen**, überall. Die Zahl einer Gruppe steht
+  leise hinter dem Namen („Dringend 5“); vorgelesen bleibt „5 Dringend“.
+- **Keine Versalien und keine Sperrung mehr**, auch nicht in Spaltenköpfen,
+  Ortszeile und Plankopf.
+- **Blatt und Fenster in Source Serif 4, 22 px**, die Gruppe 15 px gedämpft.
+  Ersetzt die Größen aus E102 (20 px DM Sans, 16 px mit Kreis und Linie).
+- **Zahlen in DM Sans mit gleich breiten Ziffern** statt in IBM Plex Mono: sie
+  fluchten weiter untereinander, stehen aber nicht mehr als zweite Schrift in
+  jeder Zeile. Mono bleibt für Zeichenfolgen (Prüfsumme, Code, Passwort, Link).
+- **Die Seitenleiste ist im hellen Satz hell** (`--navi` #F3F6F6), dieselbe
+  Fläche wie die Kopf- und Fußinsel am Handy; das Lot darin ist Petrol. Im
+  dunklen Satz bleibt sie, wie sie war.
+- **Dabei behoben:** der Tastaturfokus in Seitenleiste und Kopfzeile war weiß,
+  auf der hellen Kopfinsel also schon vorher kaum zu sehen.
+
+Verworfen: warmer Papiergrund (#FAF9F5) und ein Grund ohne Raster.

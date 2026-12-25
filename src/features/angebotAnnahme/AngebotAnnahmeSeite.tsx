@@ -317,7 +317,7 @@ function AngebotMitAntwort({
           {q.address?.trim() && q.address.trim() !== anschrift?.trim() && (
             <Angabe wort="Ort der Leistung">{q.address}</Angabe>
           )}
-          {/* Datumswerte als Gemessenes in Plex Mono (V10), wie Beträge und Nummer im Kopf. */}
+          {/* Datumswerte mit gleich breiten Ziffern, wie Beträge und Nummer im Kopf. */}
           <Angabe wort="Angebotsdatum"><span className="mono">{datumAT(q.quoteDate)}</span></Angabe>
           <Angabe wort="Gültig bis"><span className="mono">{datumAT(q.validUntil)}</span></Angabe>
         </dl>

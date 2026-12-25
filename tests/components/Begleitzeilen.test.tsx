@@ -71,14 +71,14 @@ describe('Angaben — der Verbinder kennt die Höchstzahl', () => {
   });
 });
 
-describe('Nummer — Mono in der Größe der Zeile, ohne Rahmen', () => {
+describe('Nummer — gleich breite Ziffern in der Größe der Zeile, ohne Rahmen', () => {
   const css = readFileSync('src/index.css', 'utf8');
   const regel = /\.nummer \{([^}]*)\}/.exec(css)?.[1] ?? '';
 
-  it('trägt eine eigene Klasse: Mono, nie umgebrochen, ohne Rahmen und ohne eigene Schriftgröße', () => {
+  it('trägt eine eigene Klasse: gleich breite Ziffern, nie umgebrochen, ohne Rahmen und ohne eigene Schriftgröße', () => {
     const { container } = render(<Nummer>RE-2026-1498</Nummer>);
     expect(container.querySelector('.nummer')).toHaveTextContent('RE-2026-1498');
-    expect(regel).toContain('font-family: var(--schrift-mono)');
+    expect(regel).toContain('font-variant-numeric: tabular-nums');
     expect(regel).toContain('white-space: nowrap');
     expect(regel).not.toMatch(/font-size|border|padding/);
   });

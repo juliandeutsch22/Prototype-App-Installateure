@@ -47,7 +47,7 @@
     so lesen sich die vier Teile als ein Block statt als lose Stücke.
   */
   .lot-erstnutzung { display: flex; flex-direction: column; align-items: center; max-width: 34rem; margin: 0 auto; padding: 3.5rem 1rem 4rem; text-align: center; }
-  .lot-erstnutzung h2 { font-size: 1.25rem; line-height: 1.75rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
+  .lot-erstnutzung h2 { font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.75rem; font-weight: 400; color: var(--ink-deep); text-wrap: balance; hyphens: manual; }
   .lot-erstnutzung p { max-width: 40ch; margin-top: .5rem; font-size: var(--groesse-inhalt); line-height: 1.5rem; color: var(--text-muted); text-wrap: pretty; hyphens: manual; }
   .lot-erstnutzung .lot-naechster-schritt { margin-top: 1.5rem; }
   .lot-naechster-schritt { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
@@ -142,8 +142,8 @@
   .navi-schalter { gap: 0; cursor: pointer; }
   .navi-schalter .darstellung-schalter { align-self: center; margin: -0.5625rem -0.25rem; }
   .navi .darstellung-schiene { border-color: var(--navi-gruppe); background: var(--navi-linie); }
-  .navi .darstellung-griff { background: var(--navi-text); color: var(--navi); }
-  .navi .darstellung-schalter:hover .darstellung-schiene { border-color: #fff; }
+  .navi .darstellung-griff { background: var(--navi-lot); color: var(--navi); }
+  .navi .darstellung-schalter:hover .darstellung-schiene { border-color: var(--navi-lot); }
 }
 /*
   ANTIPPEN UND KLEINE BESTÄTIGUNGEN (09.11.2026). Am Telefon gibt es kein
@@ -181,11 +181,11 @@
 /* Der äußere Suchrahmen zeigt den Fokus für Lupe und Eingabe gemeinsam.
    Der globale Feld-Schatten gehört hier nicht noch einmal ins Innere. */
 .listenleiste-suche input:focus { outline: none; box-shadow: none; }
-:root :where(.navi, .kopfzeile, .meldung, .meldung-fehler) :where(button, a, input):focus-visible { outline-color: #fff; }
+:root :where(.meldung, .meldung-fehler) :where(button, a, input):focus-visible { outline-color: #fff; }
 /*
   AUCH AUF DEN ÜBRIGEN DUNKLEN FLÄCHEN WEISS (E-B22, Durchsicht 23.11.2026):
   der laufende Arbeitstag, der Kopf des heutigen Tags und der Sprunglink, der
-  über der dunklen Navigation aufgeht. Dort stand Petrol auf Petrol — 1,1 : 1,
+  auf dunkler Fläche aufgeht. Dort stand Petrol auf Petrol — 1,1 : 1,
   für die Tastatur unsichtbar. Der Tageskopf füllt seine Zelle ganz: sein Ring
   steht innen, sonst läge er halb auf dem Tag daneben, hell neben dunkel.
 */

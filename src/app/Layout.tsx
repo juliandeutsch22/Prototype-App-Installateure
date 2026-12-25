@@ -56,8 +56,8 @@ import { useModul } from '@/lib/useModule';
 import { rolleAnzeige } from '@/lib/rolleAnzeige';
 
 /**
- * Die Einträge der Linie „Lot“: in der dunklen Navigation `navi-punkt`, in
- * den hellen Blättern (Mehr, Profil) `mehr-punkt`. Der aktive Eintrag trägt
+ * Die Einträge der Linie „Lot“: in der Navigation `navi-punkt`, in
+ * den Blättern (Mehr, Profil) `mehr-punkt`. Der aktive Eintrag trägt
  * Fläche UND Halbfett — Farbe allein trägt nie eine Information.
  */
 const mehrPunkt = ({ isActive }: { isActive: boolean }) => (isActive ? 'mehr-punkt-aktiv' : 'mehr-punkt');
@@ -98,7 +98,7 @@ function ZeilenHinweis(
  * eine Zahl, heißt sie wie dort („offener Urlaubsantrag“) — sonst weiß, wer
  * sie vorgelesen bekommt, nicht, was offen ist.
  */
-function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten?: OffenePosten; auf?: 'hell' | 'dunkel' }) {
+function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten?: OffenePosten; auf?: 'insel' | 'leiste' }) {
   const mit = bereich.items.filter((i) => i.hinweis);
   if (!mit.length) return null;
   const n = hinweisSumme(mit, posten);
@@ -501,7 +501,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <NaviSymbol pfad={zeichen.zeichen ?? zeichen.path} ersatz={zeichen.icon} size={18} />
         <span className="navi-text-lang">{b.label}</span>
         <span className="navi-text-kurz" aria-hidden="true">{b.short}</span>
-        <span className="navi-zahl"><BereichZahl bereich={b} posten={posten} auf="dunkel" /></span>
+        <span className="navi-zahl"><BereichZahl bereich={b} posten={posten} auf="leiste" /></span>
       </Link>
     );
   };
@@ -604,7 +604,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             und sagt „die App tut nicht", ist „Senklot" das Wort, mit dem das
             Büro den Support anspricht. Der Betrieb bleibt oben.
           */}
-          <p className="navi-marke"><ProduktMarke hoehe={18} hell /></p>
+          <p className="navi-marke"><ProduktMarke hoehe={18} /></p>
         </div>
       </aside>
 

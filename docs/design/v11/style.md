@@ -10,8 +10,9 @@ gilt V11. Der Entwurf liegt als Bilder in `entwurf/` — Orientierung, keine
 ## Leitidee
 
 Senklot sieht aus wie der Plan eines Handwerkers, nicht wie eine
-Büro-Software von der Stange: ein leises Raster, Achskreise mit Zahlen, dünne
-Maßlinien, Mono für Gemessenes und das Senkblei, das zeigt, wo man steht.
+Büro-Software von der Stange: ein leises Raster, dünne Maßlinien,
+gleich breite Ziffern und das Senkblei, das zeigt, wo man steht. Alles andere
+ist ruhig: Rang entsteht aus Schrift, Größe und Ton, nicht aus Zeichen (E103).
 Ruhig und schmal, nicht bunt und nicht klobig: Farbe trägt Bedeutung, keine
 Dekoration.
 
@@ -56,7 +57,8 @@ Fußinsel, „Mehr“, Reiter und Ortszeile lesen daraus. Rollen und abgeschalte
 Module wirken wie bisher; hat eine Rolle in einem Bereich nur eine Seite,
 heißt der Bereich wie sie, und es gibt keine Reiter.
 
-- **Schreibtisch und Tablet:** dunkle Leiste, je Bereich eine Zeile mit
+- **Schreibtisch und Tablet:** helle Leiste, eine Spur dunkler als der
+  Grund, das Lot darin in Petrol (E103; im dunklen Satz dunkel), je Bereich eine Zeile mit
   Zeichen und Zahl dessen, was wartet; unten die Person (öffnet das Profil:
   Darstellung, Problem melden, Rechtstexte, Abmelden).
 - **Handy:** Fußinsel mit höchstens fünf Punkten. Monteurinnen und Monteure
@@ -66,7 +68,7 @@ heißt der Bereich wie sie, und es gibt keine Reiter.
 
 ## 3 · Der Seitenkopf
 
-Von oben: Ortszeile in Versalien (der Bereich; auf „Heute“ das Datum, in der
+Von oben: Ortszeile, 13 px und leise (der Bereich; auf „Heute“ das Datum, in der
 Planung die Kalenderwoche), Titel in Source Serif 4, rechts die eine
 Hauptaktion. Dann die Reiter des Bereichs, dann der Stand (Plankopf). Eine
 Beschreibung der Seite steht nie offen da, sie ist „Hilfe zu dieser Seite“.
@@ -92,29 +94,29 @@ Auswahl als ruhige Fläche darin. Zwei gleich aussehende Leisten untereinander
 gibt es nicht. Eine Zahl am Reiter sagt, was dort auf jemanden wartet, nie wie
 viel es insgesamt gibt.
 
-## 3a · Die Rangfolge der Überschriften (E102)
+## 3a · Die Rangfolge der Überschriften (E102, ruhiger seit E103)
 
-Jede Stufe hat eine Größe **und** ein Merkmal, das nur ihr gehört. Die Werte
+Jede Stufe unterscheidet sich durch Schrift, Größe **und** Ton — ohne Kreis,
+ohne Linie, ohne Versalien. Die Werte
 stehen als Tokens in `src/index.css`, jede Stufe in einer Regel.
 
 | Stufe | Schrift | Merkmal | Baustein |
 |---|---|---|---|
 | **Seite** | 28 px, ab dem Tablet 30 | Source Serif 4 | `PageHeader` |
-| **Blatt**, Fenster | 20 px, 500 | steht allein, Zahl ruhig daneben | `Card`, `StartKarte`, `.fenster-titel` |
-| **Gruppe** | 16 px, 500 | Achskreis und Linie | `Abschnitt`, Achsen der Pläne |
-| **Teil** | 15 px, 500 | ohne Zeichen | `.teil-titel` |
+| **Blatt**, Fenster | 22 px | Source Serif 4, Zahl leise dahinter | `Card`, `StartKarte`, `.fenster-titel` |
+| **Neben**, Randspalte, halbes Blatt | 17 px | Source Serif 4 | `--titel-neben` |
+| **Gruppe** | 15 px, 500 | gedämpft, Zahl leise dahinter | `Abschnitt`, Gruppen der Pläne |
+| **Teil** | 15 px, 500 | Tinte | `.teil-titel` |
 
-- **Versalien sind keine Überschrift**, nur Beschriftung: Ortszeile über dem
-  Seitentitel, Spaltenköpfe, Namen über einem Wert.
-- Keine Überschrift ist kleiner oder blasser als der Text, der auf sie folgt.
-- Die Randspalte einer Akte trägt ihre Blätter eine Stufe leiser (16 px).
+- **Keine Versalien, keine Sperrung** — auch nicht in Spaltenköpfen und über
+  Werten (`planlinieStil.test.ts`).
+- Keine Überschrift ist kleiner als der Text, der auf sie folgt.
 - Wächter: `tests/links/rangfolge.spec.ts` misst jede Seite, auch künftige.
 
 ## 4 · Die Zeichen des Plans
 
 | Zeichen | Heißt | Baustein |
 |---|---|---|
-| **Achskreis** mit Zahl, Titel, Linie bis zum Rand | „so viele sind es“ — Kopf einer Gruppe, nie eines Blatts | `Abschnitt` |
 | **Senkblei** | „hier stehst du“ — Bereich, Schritt, Tag, Stand | `--blei-form`, `Weg`, `Messlatte lot`, `LotVerlauf` |
 | **Weg** | Angebot, Baustelle, Rechnung, Bezahlt | `Weg` (`components/Lotwege.tsx`) |
 | **Messlatte** | Menge gegen Grenze, ohne Beschriftung, in Zeilen und Karten | `Messlatte` |
@@ -125,7 +127,9 @@ stehen als Tokens in `src/index.css`, jede Stufe in einer Regel.
 - Höchstens **ein** Senkblei je Aussage und Ansicht; ein Schmucklot gibt es
   nicht.
 - Eine Zahl im Titel ist `anzahl`, nie Text in Klammern (`cardAnzahl.test.ts`).
-- Plex Mono nur für Beträge, Zeiten, Mengen, Nummern.
+- Zahlen stehen in DM Sans mit gleich breiten Ziffern (`--schrift-zahl`). Plex
+  Mono nur für Zeichenfolgen, die man Zeichen für Zeichen liest: Prüfsumme,
+  Code, Startpasswort, Link (`font-mono`).
 - Kein Zeichen trägt eine Aussage allein: der Stand steht immer als Text
   daneben oder, wo kein Platz ist, im Namen für die Vorlesehilfe.
 

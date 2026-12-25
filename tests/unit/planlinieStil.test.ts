@@ -81,7 +81,7 @@ describe('B4 Lot in der Navigation', () => {
     expect(PLANLINIE).not.toContain('.navi-lot');
   });
 
-  it('V10: der aktive Punkt trägt das Lot und eine leise aufgehellte Fläche (Mappe S. 20)', () => {
+  it('V10: der aktive Punkt trägt das Lot und eine leise abgesetzte Fläche (Mappe S. 20)', () => {
     // Gegenprobe: der Stand der Planlinie (`background: none`) ist rot.
     expect(regel('.navi-punkt-aktiv')).toContain('background: var(--navi-tief)');
     expect(PLANLINIE).toContain('.navi-blei');
@@ -167,6 +167,17 @@ describe('B12 Raster — das Zeichenblatt der Arbeitsfläche (E32)', () => {
 });
 
 describe('Schrift', () => {
+  /*
+    E103: Mono liest man Zeichen für Zeichen — Prüfsumme, Code, Startpasswort,
+    Link. Zahlen stehen in der Textschrift mit gleich breiten Ziffern.
+    Gegenprobe: vorher nahmen rund siebzig Regeln `--schrift-mono`.
+  */
+  it('Zahlen stehen in der Textschrift; Mono nimmt im Stil niemand mehr, nur einzelne Zeichenfolgen (`font-mono`)', () => {
+    const index = readFileSync('src/index.css', 'utf8');
+    expect(index).toContain('--schrift-zahl: var(--schrift-text);');
+    expect(`${ALLE_STILE}\n${index}`).not.toContain('font-family: var(--schrift-mono)');
+  });
+
   it('IBM Plex Mono kommt aus dem eigenen Paket, nicht aus dem Netz', () => {
     const start = readFileSync('src/main.tsx', 'utf8');
     expect(start).toContain("import '@fontsource/ibm-plex-mono/latin-400.css'");
@@ -729,5 +740,43 @@ describe('E72 Aufträge und Planung', () => {
     expect(eingang).toContain('zusatz={feldzeitAT(f.eingegangenAm)}');
     expect(quelle('src/features/customers/CustomersView.tsx')).toContain('subtitle="Ansprechpartner, Baustellen und Belege"');
     expect(quelle('src/features/worksheets/WorkSheetView.tsx')).toContain(": 'Zeiten, Material und Unterschrift vor Ort'");
+  });
+});
+
+/*
+  RUHIG (E103, 25.12.2026): „diesen Überschriften-Stil finde ich alles andere als
+  modern, clean und premium“. Kreis, Linie, Versalien und Sperrung sind weg;
+  Rang entsteht aus Schrift, Größe und Ton. Gegenprobe: davor trugen elf Regeln
+  Versalien, und `.abschnitt-linie` stand in fünf Bausteinen.
+*/
+describe('Überschriften ohne Zierat (E103)', () => {
+  const ohne = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+  const stile = ohne(`${ALLE_STILE}\n${readFileSync('src/index.css', 'utf8')}`);
+
+  it('keine Versalien und keine weite Sperrung im Stil', () => {
+    expect(stile).not.toMatch(/text-transform:\s*uppercase/);
+    expect(stile.match(/letter-spacing: 0\.(?:0[2-9]|[1-9])\d*em/g) ?? []).toEqual([]);
+  });
+
+  it('kein Kreis um die Zahl, keine Linie hinter dem Namen — in Stil und Bausteinen', () => {
+    const quellen = readdirSync('src', { recursive: true, withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith('.tsx'))
+      .map((d) => readFileSync(join(d.parentPath, d.name), 'utf8')).join('\n');
+    for (const alt of ['achskreis', 'abschnitt-linie']) {
+      expect(stile, alt).not.toContain(alt);
+      expect(quellen, alt).not.toContain(alt);
+    }
+    expect(stile).toMatch(/\.gruppe-zahl \{ order: 1;(?![^}]*border)/);
+  });
+
+  it('Blatttitel in der Serife, Gruppe gedämpft: zwei Stufen, die man nicht verwechselt', () => {
+    expect(stile).toMatch(/\.titel-karte \{[^}]*font-family: var\(--schrift-titel\);[^}]*font-weight: 400;/);
+    expect(stile).toMatch(/\.abschnitt h3[^{]*\{[^}]*font-size: var\(--titel-gruppe\);[^}]*color: var\(--text-muted\);/);
+  });
+
+  it('der Tastaturfokus der hellen Seitenleiste ist nicht weiß', () => {
+    // Gegenprobe: der Ring war `#fff` — auf der hellen Leiste 1,1 : 1.
+    expect(stile).not.toMatch(/\.navi[^{]*:focus-visible[^{]*\{ outline-color: #fff/);
+    expect(stile).not.toMatch(/:where\([^)]*\.(?:navi|kopfzeile)[^)]*\)[^{]*:focus-visible \{ outline-color: #fff/);
   });
 });

@@ -31,7 +31,7 @@
     .start-stand .lage-punkt { flex: none; border-left: 0; }
     .start-stand .lage-punkt + .lage-punkt { border-top: 1px solid var(--border); }
     .start-stand .lage-eintrag { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; height: auto; padding: 0.75rem var(--blatt-rand); }
-    .start-stand .lage-name { font-size: var(--groesse-inhalt); letter-spacing: 0; text-transform: none; color: var(--text); }
+    .start-stand .lage-name { font-size: var(--groesse-inhalt); color: var(--text); }
     .start-stand .lage-wert { font-size: var(--groesse-inhalt); text-align: right; }
     .start-stand .lage-zusatz { grid-column: 1 / -1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
   }
@@ -96,7 +96,7 @@
 
   /* ── Heute: „Wer ist wo“ ──────────────────────────────────────────────── */
   .start-kreise { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; }
-  .start-kreise-mehr { font-family: var(--schrift-mono); font-size: var(--groesse-klein); color: var(--text-muted); }
+  .start-kreise-mehr { font-family: var(--schrift-zahl); font-size: var(--groesse-klein); color: var(--text-muted); }
   /*
     DIE TAGESLEISTE: links die Namen, rechts der Tag. Das Feld mit Stunden
     und Lot liegt hinter allen Zeilen; die Balken stehen in Prozent darauf.
@@ -104,10 +104,10 @@
   .tagesleiste { position: relative; margin-inline: var(--blatt-rand); padding: 2rem 0 0.75rem; }
   .tagesleiste-feld { position: absolute; top: 0; bottom: 0.75rem; left: 11rem; right: 0.5rem; pointer-events: none; }
   .tagesleiste-stunde { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--border); }
-  .tagesleiste-ziffer { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
+  .tagesleiste-ziffer { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-zahl); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--text-muted); white-space: nowrap; }
   .tagesleiste-lot { position: absolute; top: 1.75rem; bottom: 0; width: 1px; background: var(--accent-deep); }
   .tagesleiste-lot::after { content: ''; position: absolute; left: -3px; bottom: -0.375rem; width: 7px; height: 11px; background: var(--accent-deep); -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
-  .tagesleiste-jetzt { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--accent-deep); white-space: nowrap; }
+  .tagesleiste-jetzt { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 0.25rem; font-family: var(--schrift-zahl); font-size: var(--groesse-klein); line-height: 1.25rem; color: var(--accent-deep); white-space: nowrap; }
   .tagesleiste-person { display: grid; grid-template-columns: 10rem minmax(0, 1fr); column-gap: 1rem; align-items: center; border-top: 1px solid var(--border); }
   .tagesleiste-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-block: 0.375rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text); overflow-wrap: anywhere; }
   /* Rechts so viel Luft wie im Feld der Stunden: die letzte Uhrzeit steht mittig auf ihrer Linie und käme sonst an den Rand des Blatts. */
@@ -139,10 +139,9 @@
     .mo-kopf, .mo-kopf-we, .mo-kopf-heute, .mo-kopf-gewaehlt { font-size: var(--groesse-begleit); line-height: 1.125rem; }
     .mo-wt { display: block; }
     .mo-wt-kurz { display: none; }
-    /* Winkel, Zahl und Name bleiben stehen; ihr Rand in Blattfarbe deckt die Achse, die darunter durchläuft. */
-    .mo-gruppe > :is(.gruppe-winkel, .achskreis, .gruppe-name) { position: sticky; z-index: 1; background: var(--surface); box-shadow: 0 0 0 0.625rem var(--surface); }
+    /* Winkel und Name samt Zahl bleiben stehen, deckend. */
+    .mo-gruppe > :is(.gruppe-winkel, .gruppe-name) { position: sticky; z-index: 1; background: var(--surface); }
     .mo-gruppe > .gruppe-winkel { left: 0.625rem; }
-    .mo-gruppe > .achskreis { left: 2rem; }
-    .mo-gruppe > .gruppe-name { left: 4rem; }
+    .mo-gruppe > .gruppe-name { left: 1.75rem; }
   }
 }

@@ -84,7 +84,7 @@ export default {
       // Titel nach Rollen (E-V2, style.md „Titelskala“): `lg` ein hervorgehobener
       // Wert, `xl` Blatt, Fenster und Sperrseite, `2xl`/`3xl` Seite am Handy und ab dem Tablet.
       lg: ['1.125rem', { lineHeight: '1.6rem' }],
-      xl: ['1.25rem', { lineHeight: '1.75rem' }],
+      xl: ['1.375rem', { lineHeight: '1.75rem' }],
       '2xl': ['1.75rem', { lineHeight: '2.1rem' }],
       '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
     },

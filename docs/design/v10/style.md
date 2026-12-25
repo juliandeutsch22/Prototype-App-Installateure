@@ -12,7 +12,7 @@ Funktionsumfang, Reihenfolge der Abläufe, Rollen, Rechte und fachliche Zuständ
 
 - `DM Sans` für Bedienung, Labels, Fließtext, Namen und allgemeine Produktinformation.
 - `Source Serif 4` für größere redaktionelle Seiten- und Bereichstitel; reguläres Gewicht statt schwerer Displaytypografie.
-- `IBM Plex Mono` für Beträge, Zeiten, Datumswerte, Projektnummern, Mengen und kompakte gemessene Werte.
+- Beträge, Zeiten, Datumswerte, Projektnummern und Mengen in `DM Sans` mit gleich breiten Ziffern (`--schrift-zahl`, seit E103; vorher `IBM Plex Mono`). `IBM Plex Mono` nur für Zeichenfolgen wie Prüfsumme, Code und Startpasswort. Wo weiter unten „Plex Mono“ für einen Wert stand, gilt die Zahlenschrift.
 
 Die Schriften sind in der Produktionsanwendung lokal beziehungsweise zuverlässig selbst gehostet bereitzustellen. Metriken und Fallbacks sind so zu wählen, dass Schrift laden keinen Layoutsprung erzeugt. Serifen bleiben eine Titelentscheidung: kleine Bedienung, Tabellen, Formulare, Zeitwerte und kompakte Metadaten bleiben sachlich und schnell lesbar.
 
@@ -22,12 +22,12 @@ Vier Stufen, je eine Rolle, gleich am Handy und am Schreibtisch (`--groesse-*` i
 
 | Stufe | Rolle |
 |---|---|
-| 12 px (`--groesse-klein`, `text-xs`) | Dachzeile über einer Gruppe, versale Köpfe, Zähler, Einheit, Nummernstempel, Köpfe der Raster, Zeitmarken im Chat |
+| 12 px (`--groesse-klein`, `text-xs`) | Dachzeile über einem Wert, Spaltenköpfe, Zähler, Einheit, Nummernstempel, Köpfe der Raster, Zeitmarken im Chat |
 | 13 px (`--groesse-begleit`, `text-meta`) | Beschriftung über Wert und Feld, Meta-Zeile, Hinweis und Fehler am Feld, Zustand, Verweis, Filter, kleine Knöpfe; Einträge und Namen in den dichten Rastern |
 | 15 px (`--groesse-inhalt`, `text-fliess`) | Inhalt: Text, Werte, Namen, Leer- und Ladesätze, Knöpfe, Menüs, Reiter, Tabellen — die Grundschrift |
 | 16 px (`--groesse-feld`, `text-base`) | Eingabefelder (iOS zoomt darunter) und der Text einer Nachricht |
 
-Eigene Größen nur für Titel (Titelskala unten), große Kennwerte und Uhr, Zeichen, Namenskürzel und die Navigation. Gemessenes in Plex Mono nimmt dieselben Stufen (Wert 15, Begleitwert 13, Nummer 12). Wächter: `tests/unit/schriftskala.test.ts`, im Browser `tests/links/schriftskala.spec.ts`; messen: `node tools/vorschau/schriften.mjs`.
+Eigene Größen nur für Titel (Titelskala unten), große Kennwerte und Uhr, Zeichen, Namenskürzel und die Navigation. Gemessenes nimmt dieselben Stufen (Wert 15, Begleitwert 13, Nummer 12). Wächter: `tests/unit/schriftskala.test.ts`, im Browser `tests/links/schriftskala.spec.ts`; messen: `node tools/vorschau/schriften.mjs`.
 
 ### Titelskala nach Rollen (E-V2, Durchsicht 23.11.2026)
 
@@ -36,8 +36,10 @@ Die Titel stehen neben der Schriftskala und haben ihre eigenen Rollen. Vorher wa
 | Rolle | Größe | Wo |
 |---|---|---|
 | Seite | 30 px, am Handy 28 px, Source Serif 4 regulär | Seitentitel (`.seitenkopf h1`, `text-3xl`, `text-2xl`) |
-| Blatt und Fenster | 20 px, 500 (`--titel-blatt`; Blatt bis 25.12.2026 18 px) | Kartentitel (`.titel-karte`), Titel eines Fensters (`.fenster-titel`), „Arbeitstag starten“, Leerseite mit Zeichnung, Fehlertafel und Sperrseite (`text-xl`) |
-| Gruppe | 16 px, 500 (`--titel-gruppe`) | Abschnitt einer Liste mit Achskreis und Linie (`Abschnitt`), Achsen der Pläne, Karten in einem Fenster, der Zeitraum eines Antrags, die Ablage der Dokumente |
+| Blatt und Fenster | 22 px, Source Serif 4 regulär (`--titel-blatt`, E103) | Kartentitel (`.titel-karte`), Titel eines Fensters (`.fenster-titel`), „Arbeitstag starten“, Leerseite mit Zeichnung, Fehlertafel und Sperrseite (`text-xl`) |
+| Neben | 17 px, Source Serif 4 regulär (`--titel-neben`) | Randspalte einer Akte, halbe Blätter am Handy |
+| Kleiner Kopf | 16 px, 500 | Name in der Mitarbeiterübersicht, Vorschau eines Tags, Zeitraum eines Antrags, Ablage der Dokumente, Kopfzeile am Handy |
+| Gruppe | 15 px, 500, gedämpft (`--titel-gruppe`) | Abschnitt einer Liste (`Abschnitt`), Gruppen der Pläne |
 | Teil | 15 px, 500 | Kopf eines Teils in Formular und Fenster (`.teil-titel`) |
 
 Benannte Ausnahmen — sie bleiben, jede mit Grund:
@@ -67,7 +69,7 @@ Jede Größe hat eine Schreibweise und eine Quelle in `src/lib/`. Eine Ansicht f
 | Menge | „12 Stk“ — Zahl und Einheit, kein Malzeichen; ohne bekannte Einheit die Zahl allein | `menge` (`menge.ts`) |
 
 - **Das Jahr steht nur da, wenn es nicht das laufende ist** — in der Zeitliste an der Buchung vom Dezember, in der Planung am Einsatz im Jänner. Es zählt das Jahr in Wien. Der Wochentag trägt nie einen Punkt.
-- **Ein Wert, der für sich steht, steht in Plex Mono und rechts** (Betrag, Menge). Im Satz bleibt er in DM Sans.
+- **Ein Wert, der für sich steht, steht rechts** (Betrag, Menge), mit gleich breiten Ziffern.
 - **Die laufende Uhr des Arbeitstags** („0:00:00“) ist keine Dauerangabe und bleibt, wie sie ist.
 
 Wächter: `tests/unit/formatWaechter.test.ts`, `tests/unit/eurozeichen.test.ts`. Die Wörter dazu stehen in [`woerter.md`](woerter.md) (Wächter `tests/unit/woerter.test.ts`).
@@ -91,7 +93,7 @@ Die terrakottafarbenen V10-Zielwerte gelten nicht mehr.
 | Primärakzent / Petrol (`--brand`) | `#0F4552` | Primäraktionen, aktive Auswahl, Senklotzeichen und wenige Arbeitsmarkierungen |
 | Haupttext (`--text`) | `#13262C` | Titel und primäre Information |
 | Dunkle Arbeitsfläche (`--dunkel-flaeche`) | `#0F3C47` | laufender Arbeitstag, dunkle Schwerpunktkarten |
-| Navigation (`--navi`) | `#0F3C47` | Desktop-/Tablet-Navigation, Text `#C6DCE0` |
+| Navigation (`--navi`) | `#F3F6F6` | Desktop-/Tablet-Navigation (E103, vorher `#0F3C47`), Text `#46595E`, gewählt `#13262C` auf `#E1EAEC`, Lot `#0F4552` |
 | Seitengrund und Blatt (`--bg`, `--surface`) | `#FFFFFF` | Arbeitsgrund und fachliche Arbeitsflächen |
 | App- und Geräteflächen (`--surface-2`) | `#F3F6F6` | eingelassene mobile und Systemflächen |
 | Gedämpfter Text (`--text-muted`) | `#5A6D72` | Metadaten und sekundäre Erklärungen |
@@ -180,7 +182,7 @@ Einsatzplanung, dichte Listen, Formulare, Finanzansichten, Fehler-, Offline- und
 
 Der Senklot bleibt als vertikale Lotlinie mit spitzem Körper und Fußlinie erhalten. Auf Desktopseiten wandert er mit dem aktiven Menüpunkt und erscheint zusätzlich dezent am unteren Navigationsrand. Tablet nutzt dieselbe Markierung in der schmalen Navigation. Mobil führt das Zeichen (seit E95 in Petrol) in einer hellen Kopfinsel (seit E93/E94 als weicher Tropfen mit rundem Kragen und Faden, Wortmarke in Source Serif 4; dieselbe Form trägt das Senkblei der Navigation); der aktive Bereich der unteren Navigation erhält eine hinter Icon und Text liegende Auswahlfläche, die beim Wechsel samt Lot zum neuen Punkt gleitet (E95, `lib/untenGleiten.ts`).
 
-Die Desktopnavigation ist schmal, dunkel und ruhig. Modulicons bleiben als Navigationshilfe erhalten. Personennamen in der Einsatzplanung erscheinen ohne Kürzel-Kreise oder andere Begleitsymbole. Die mobile „Mehr“-Navigation verwendet zwei kompakte, gruppierte Listen für „Planung & Arbeit“ sowie „Vertrieb & Verwaltung“. Rollen- und Modulabhängigkeit bleibt sichtbar und vollständig bedienbar.
+Die Desktopnavigation ist schmal, hell und ruhig (E103). Modulicons bleiben als Navigationshilfe erhalten. Personennamen in der Einsatzplanung erscheinen ohne Kürzel-Kreise oder andere Begleitsymbole. Die mobile „Mehr“-Navigation verwendet zwei kompakte, gruppierte Listen für „Planung & Arbeit“ sowie „Vertrieb & Verwaltung“. Rollen- und Modulabhängigkeit bleibt sichtbar und vollständig bedienbar.
 
 ## Steuerungen und Zustände
 
@@ -286,7 +288,7 @@ Wächter: im Quelltext `tests/unit/punktWaechter.test.ts`, im Browser bei 375, 8
 ### Kartenkopf und Gruppenkopf
 
 - **Die Zahl steht in Klammern am Kartentitel** („Zu erledigen (10)“, `Card.anzahl`; E-F1). „noch 1 von 2“ an der Rüstliste und „3 Rechnungen“ im Kopf (E99) bleiben.
-- **Gruppenköpfe haben zwei Rollen (E-F2)**, beide bleiben: in Listen und Menüs die leise Versalmarke, 12 px, 400, gesperrt (`Abschnitt`, Gruppen im „Mehr“-Blatt); auf Startseite und Planung die normale Schreibweise, 13 px, 500 (`.start-abschnitt`, `.planung-gruppe`). Kein Gruppenkopf, sondern Beschriftung im Fenster: der Titel eines Abschnitts mit 15 px, 500 und die Dachzeile über einem Wert mit 12 px, 500 (`section-label`).
+- **Gruppenköpfe haben eine Form (E103, ersetzt E-F2):** 15 px, 500, gedämpft, in Listen, auf der Startseite und in der Planung. Nur die Gruppen im „Mehr“-Blatt sind kleiner (12 px, mit Linie). Kein Gruppenkopf, sondern Beschriftung im Fenster: der Titel eines Abschnitts mit 15 px, 500 und die Dachzeile über einem Wert mit 12 px, 500 (`section-label`).
 
 ## Einsatzplanung · E88 bleibt fachlich maßgeblich
 
@@ -322,7 +324,7 @@ Baustellen-Kurzbezeichnungen erscheinen zusätzlich in Auswahllisten, in der Zei
 
 ## Responsive Ordnung
 
-Desktop: schmale dunkle Navigation, kompakte Kennzahlenleiste und höchstens zwei dominante Arbeitszonen. Tablet: schmale Navigation, dieselbe Informationshierarchie und keine gequetschten Desktopspalten. Mobil: eine Aufgabe pro Blickfeld, mindestens 44–48 px für zentrale Touchziele, eingelassene Kopf- und Navigationsinseln sowie kompakte Arbeitszeilen statt verschachtelter Karten.
+Desktop: schmale helle Navigation, kompakte Kennzahlenleiste und höchstens zwei dominante Arbeitszonen. Tablet: schmale Navigation, dieselbe Informationshierarchie und keine gequetschten Desktopspalten. Mobil: eine Aufgabe pro Blickfeld, mindestens 44–48 px für zentrale Touchziele, eingelassene Kopf- und Navigationsinseln sowie kompakte Arbeitszeilen statt verschachtelter Karten.
 
 Die bestehenden Produktionsgrenzen bleiben Ausgangspunkt: Handy bis 759 px, Tablet 760–1.199 px, Desktop ab 1.200 px. Übergänge, Zoom, Querformat, lange Inhalte und reale Geräte sind zusätzlich zu prüfen.
 
@@ -364,8 +366,8 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 ## Zeile, Suche und kleine Werte · Paket 9 (24.12.2026)
 
 - **Flucht:** Was in einem Blatt steht, beginnt auf der Kante seines Titels (`--blatt-rand`: 24 px, am Handy 16) — auch ein knapper Leersatz, das Kästchen einer Arbeitszeile, „Weitere … laden“ und die erste Spalte einer Tabelle; Beträge und Schritte enden auf derselben Flucht rechts. Wächter: `tests/durchklick/flucht.spec.ts`, `tests/links/zeileUndFlucht.spec.ts`.
-- **Tabelle:** jede Tabelle trägt die Klasse `tabelle`; ihr Kopf ist eine Marke (12 px, versal, 400). Eigene Spaltenabstände stehen als zweite Klasse daneben (`rechnung-stueckliste`), nicht statt ihrer.
-- **Kennwert im Fenster:** Plex Mono, 17/24 px. Größer ist nur der eine Wert, der die Auskunft des Fensters ist (Deckungsbeitrag).
+- **Tabelle:** jede Tabelle trägt die Klasse `tabelle`; ihr Kopf ist eine Marke (12 px, 400, ohne Versalien). Eigene Spaltenabstände stehen als zweite Klasse daneben (`rechnung-stueckliste`), nicht statt ihrer.
+- **Kennwert im Fenster:** 17/24 px. Größer ist nur der eine Wert, der die Auskunft des Fensters ist (Deckungsbeitrag).
 - **Suche:** ein Baustein (`Suchfeld`) für jede Suche auf einer Seite: Lupe, Feld, ein Rahmen, der ganz zum Tippen da ist. Felder, die eine Baustelle, einen Kunden, eine Person oder einen Artikel in ein Formular wählen, sind Formularfelder und nicht gemeint. Bricht die Listenleiste am Tablet um, nimmt die Suche die ganze Zeile.
 - **Verweis:** 500, wer weiterführt oder etwas tut; 400, was Kontaktdaten sind.
 - **Zeilenhöhe:** Zwei Höhen derselben Schriftstufe stehen nicht untereinander. Eine feste Höhe je Stufe gibt es nicht (E-V1; der Zeilentakt 48/72 px aus E33 geht vor).
@@ -388,11 +390,11 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 
 - **Einsatz und Baustelle, dieselben Wege:** Am Handy trägt jeder Einsatz im Einsatzplan und jede Karte in „Meine Baustellen“ unten die dreigeteilte Leiste der Startseite („Anfordern | Nachricht | Schein“), Linie bis an den Blattrand. „Zeit erfassen“ bleibt im Einsatzplan ein eigener Knopf darüber. Ab dem Tablet stehen dieselben Wege als Knopf und Verweise.
 - **Kalender:** Ein Kopf für Monat und Woche: Pfeil, Titel, Pfeil in fester Reihe links; „Zurück zu heute“ rechts, nur wenn heute nicht im Bild ist. Am Handy klappt der Monat nach dem Tipp auf einen Tag auf dessen Woche ein, die Liste des Tages steht im Bild. Die Legende steht in der Hilfe; den Namen eines Feiertags zeigt der gewählte Tag.
-- **Zeitzeile:** Stunden aller Zeilen enden auf einer Kante, auch neben einem Papierkorb. Tag in DM Sans, Uhrzeit in Plex Mono, dazwischen Abstand.
+- **Zeitzeile:** Stunden aller Zeilen enden auf einer Kante, auch neben einem Papierkorb. Zwischen Tag und Uhrzeit steht Abstand.
 - **Korb:** Solange etwas in der Liste liegt, bleibt „Anforderung (n) abschicken“ im Bild — am Handy als schwebende Insel mit 8 px Luft über der Fußinsel (Radius 24 px), darunter liegt die Liste mit „Bis wann?“ und der Notiz.
 - **Gesperrte Hauptaktion:** Der Knopf nennt darüber, was fehlt („Es fehlt: …“); jeder Punkt ist ein Verweis, der das Feld ins Bild holt. Jede Bedingung, die sperrt, wird genannt (`abschlussSperre.ts`).
 - **Klebende Leiste neben schmalen Blättern:** Sie endet mit den Blättern darüber, nicht mit der Seite.
-- **Postfach:** Der Name ist der Titel und wird nicht abgeschnitten; die Baustellennummer steht in Plex Mono vor der Vorschau. Zeit kurz: heute die Uhrzeit, dann „gestern“, der Wochentag, der Tag; Vorlesehilfen hören das volle Datum.
+- **Postfach:** Der Name ist der Titel und wird nicht abgeschnitten; die Baustellennummer steht vor der Vorschau. Zeit kurz: heute die Uhrzeit, dann „gestern“, der Wochentag, der Tag; Vorlesehilfen hören das volle Datum.
 - **Offene Tastatur im Gespräch:** Die Fußinsel weicht, die Eingabe steht über der Tastatur.
 - Wächter: `tests/links/monteurWege.spec.ts`, `tests/durchklick/monteurWege.spec.ts`, `tests/unit/abschlussSperre.test.ts`.
 
@@ -412,5 +414,5 @@ Die Screens weisen die grundsätzliche visuelle und strukturelle Abbildbarkeit d
 - **Benutzerakte:** Ein Zusatz zur Beschriftung steht als Hinweis unter dem Feld (`Field hint`), nie in Klammern dahinter: nebeneinander liegende Felder stehen sonst nicht auf einer Linie. Was ab einem Tag gilt (Wochenstunden, Arbeitstage, Urlaub), steht nur im Blatt mit diesem Tag. Ein Datum, das selten gebraucht wird und zur Person gehört (Geburtsdatum), ist eine Zeile „hinterlegt“ oder „nicht hinterlegt“ und öffnet auf Wunsch.
 - **Urlaub, Reihenfolge:** Was auf eine Entscheidung wartet, steht zusammen oben — Urlaub, Sonderurlaub, Arztbesuch —, danach Kalender und Genehmigtes, dann das Eigene. Wartet nichts, steht das Eigene oben und „Kein Antrag wartet“ unten.
 - **Eine gefüllte Hauptaktion:** Hat jemand etwas zu entscheiden, sind „Genehmigen“ und „Bestätigen“ gefüllt, der Weg zum eigenen Antrag ist gerahmt. Im Blatt am Handy bleibt „Antrag einreichen“ gefüllt, es ist eine eigene Fläche.
-- **Ein Antrag in der Zeile** (`AntragZeile.tsx`): Der Wert („10 Tage“, „16:00 Std“) steht in Plex Mono am rechten Rand, in allen Zeilen einer Liste an derselben Stelle. Ist der Zeitraum der Titel (eigene Anträge), steht er in Mono und der Stand unter dem Wert; ist der Name der Titel, steht der Zeitraum als Datum einer Meta-Zeile in DM Sans (E-V3). Die Anmerkung hat ihre eigene Zeile.
+- **Ein Antrag in der Zeile** (`AntragZeile.tsx`): Der Wert („10 Tage“, „16:00 Std“) steht am rechten Rand, in allen Zeilen einer Liste an derselben Stelle. Ist der Zeitraum der Titel (eigene Anträge), steht der Stand unter dem Wert; ist der Name der Titel, steht der Zeitraum als Datum in der Meta-Zeile (E-V3). Die Anmerkung hat ihre eigene Zeile.
 - **Was beim Absenden schiefgeht,** steht im Formular über seinem Knopf, nicht über der Seite: am Handy läge es hinter dem Blatt.

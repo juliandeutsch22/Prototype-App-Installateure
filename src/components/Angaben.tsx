@@ -2,14 +2,14 @@ import { Fragment, isValidElement, type ReactNode } from 'react';
 
 /**
  * GEMESSENES IN EINER BEGLEITZEILE (E-V3, Paket 11 der Durchsicht vom
- * 23.11.2026): Nummer, Uhrzeit, Stunden, Menge, Betrag — in Plex Mono, in der
- * Schriftgröße der Zeile, ohne Rahmen und nie umgebrochen. Das Datum einer
- * Meta-Zeile gehört nicht hierher, es bleibt in DM Sans.
+ * 23.11.2026): Nummer, Uhrzeit, Stunden, Menge, Betrag — mit gleich breiten
+ * Ziffern in der Schriftgröße der Zeile, ohne Rahmen und nie umgebrochen. Das
+ * Datum einer Meta-Zeile gehört nicht hierher.
  *
  * NICHT DER STEMPEL UND NICHT `.nr`. Der Stempel (`ListRow nummer`,
  * `.zeile-nr`) ist gerahmt und steht nur an der einen Nummer neben dem Titel;
  * `.nr` heißt allein „nicht am Bindestrich umbrechen“ und liegt auch auf
- * Telefonnummern, Mengen und Datum — eine Schrift dort träfe sie alle.
+ * Telefonnummern, Mengen und Datum.
  */
 export function Nummer({ children }: { children: ReactNode }) {
   return <span className="nummer">{children}</span>;

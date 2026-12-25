@@ -45,9 +45,9 @@ describe('Lot: vollständige Plattformabläufe über Bereichswechsel', () => {
     await u.click(screen.getByRole('button', { name: 'Deaktiviert' }));
     expect(await screen.findByRole('button', { name: /Beta Haustechnik \(beta\)/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Alpha Technik \(alpha\)/ })).toBeNull();
-    // V11: die Zahl im Achskreis; wie viele es insgesamt sind, bleibt daneben stehen (davor Text in Klammern).
+    // V11: die Zahl als Zahl der Gruppe; wie viele es insgesamt sind, bleibt daneben stehen (davor Text in Klammern).
     const kopf = screen.getByRole('heading', { name: 'Betriebe (1)' });
-    expect(kopf.querySelector('.achskreis')).toHaveTextContent('1');
+    expect(kopf.querySelector('.gruppe-zahl')).toHaveTextContent('1');
     expect(within(kopf.closest('section')!).getByText('von 2')).toBeVisible();
     await u.type(screen.getByRole('searchbox', { name: 'Betrieb suchen' }), 'alpha');
     expect(screen.getByRole('button', { name: /Alpha Technik \(alpha\)/ })).toBeVisible();

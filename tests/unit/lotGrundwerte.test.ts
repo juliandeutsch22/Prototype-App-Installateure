@@ -59,7 +59,9 @@ describe.each([
     for (const text of ['--navi-text', '--navi-gruppe']) {
       expect(kontrast(t(text), t('--navi'))!, text).toBeGreaterThanOrEqual(AA_NORMAL);
     }
-    expect(kontrast('#ffffff', t('--navi-tief'))!).toBeGreaterThanOrEqual(AA_NORMAL);
+    for (const text of ['--navi-stark', '--navi-text']) expect(kontrast(t(text), t('--navi-tief'))!, text).toBeGreaterThanOrEqual(AA_NORMAL);
+    // Das Lot ist ein Zeichen: 3:1 (WCAG 1.4.11).
+    expect(kontrast(t('--navi-lot'), t('--navi'))!).toBeGreaterThanOrEqual(3);
   });
 
   /*

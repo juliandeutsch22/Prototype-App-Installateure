@@ -72,7 +72,7 @@
   --ink-deep: #13262c;
   /* Links und Häkchen: Petrol wie im Entwurf. */
   --accent-deep: #0f4552;
-  /* Der helle Ton auf der dunklen Navigation (Avatar, Zähler). */
+  /* Der helle Ton auf dunklen Flächen. */
   --accent-bright: #c6dce0;
 
   --bg: #ffffff;
@@ -82,30 +82,34 @@
   --gewicht-zahl: 500;
   /*
     SCHRIFTEN V10 (13.11.2026): DM Sans für Bedienung und Text, Source Serif 4
-    regulär für größere Seiten- und Bereichstitel, IBM Plex Mono für alles
-    Gemessene. Titel und Hervorhebungen 500; 600 trägt nur der Firmenname.
+    regulär für Seiten- und Blatttitel. IBM Plex Mono setzt seit E103 nur noch
+    Zeichenfolgen, die man Zeichen für Zeichen liest (Prüfsumme, Code,
+    Startpasswort, Link). Hervorhebungen 500; 600 trägt nur der Firmenname.
   */
   --schrift-text: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --schrift-titel: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;
   --gewicht-titel: 500;
   /*
-    DIE RANGFOLGE DER ÜBERSCHRIFTEN (25.12.2026). Blatt und Gruppe trugen seit
-    V11 dieselbe Zeile — 12 px, Versalien, Achskreis, Linie —, beide kleiner
-    als die Zeilen darunter: „Braucht dich heute“ und „Dringend“ sahen gleich
-    aus. Jede Stufe hat jetzt eine Größe UND ein Merkmal, das nur ihr gehört:
+    DIE RANGFOLGE DER ÜBERSCHRIFTEN (E102, ruhiger seit E103, 25.12.2026).
+    Bis dahin trugen Blatt und Gruppe dieselbe Zeile — 12 px, Versalien, Kreis,
+    Linie —, beide kleiner als die Zeilen darunter: „Braucht dich heute“ und
+    „Dringend“ sahen gleich aus. Jede Stufe unterscheidet sich jetzt durch
+    Schrift, Größe und Ton, ohne Zeichen und ohne Großbuchstaben:
 
       Seite    28/30 px, Source Serif 4       (`.seitenkopf h1`)
-      Blatt    20 px, DM Sans 500             (`.titel-karte`, `.fenster-titel`)
-      Gruppe   16 px, Achskreis und Linie     (`Abschnitt` und die Achsen der Pläne)
-      Teil     15 px, DM Sans 500, ohne Zeichen (`.teil-titel` in Formular und Fenster)
+      Blatt    22 px, Source Serif 4          (`.titel-karte`, `.fenster-titel`)
+      Neben    17 px, Source Serif 4          (Kontextspalten, halbe Blätter)
+      Gruppe   15 px, DM Sans 500, gedämpft   (`Abschnitt` und die Gruppen der Pläne)
+      Teil     15 px, DM Sans 500, Tinte      (`.teil-titel` in Formular und Fenster)
 
-    Versalien sind keine Überschrift mehr, sondern nur Beschriftung: der Ort
-    über dem Seitentitel, Spaltenköpfe, die Namen über einem Wert.
+    Eine Zahl steht leise HINTER dem Titel, in jeder Stufe gleich.
   */
-  --titel-blatt: 1.25rem;
+  --titel-blatt: 1.375rem;
   --titel-blatt-zeile: 1.75rem;
-  --titel-gruppe: 1rem;
-  /* Alles Gemessene — Nummern, Beträge, Stunden, Mengen — in IBM Plex Mono (Planlinie, E30). */
+  --titel-neben: 1.0625rem;
+  --titel-gruppe: 0.9375rem;
+  /* Alles Gemessene — Nummern, Beträge, Stunden, Mengen — in der Textschrift mit gleich breiten Ziffern (E103): untereinander fluchtet es wie in Mono, liest sich aber als Teil der Zeile. */
+  --schrift-zahl: var(--schrift-text);
   --schrift-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /*
     DIE SCHRIFTSKALA NACH ROLLEN (E97, 17.11.2026). Vorher standen für
@@ -148,11 +152,13 @@
 
   /* Navigation: eigener, etwas tieferer Ton als Petrol, damit der aktive
    * Eintrag (navi-tief) und die Hauptknöpfe (Petrol) nicht verschwimmen. */
-  --navi: #0f3c47;
-  --navi-tief: #0a2f38;
-  --navi-text: #c6dce0;
-  --navi-gruppe: #8eafb5;
-  --navi-linie: #1e4c57;
+  --navi: #f3f6f6;
+  --navi-tief: #e1eaec;
+  --navi-stark: #13262c;
+  --navi-lot: #0f4552;
+  --navi-text: #46595e;
+  --navi-gruppe: #5a6d72;
+  --navi-linie: #dfe7e9;
 
   /* Radien 8/12. Karten tragen keinen Schatten mehr — Linien statt Karten
    * (Regel 1); nur was über der Seite schwebt, wirft einen. */
@@ -271,6 +277,8 @@
     --info-bg: #12262b;
     --navi: #091619;
     --navi-tief: #0f2328;
+    --navi-stark: #ffffff;
+    --navi-lot: #c6dce0;
     --navi-text: #9fb9be;
     --navi-gruppe: #7f9ca2;
     --navi-linie: #1b3238;
@@ -632,19 +640,6 @@ select:not([multiple]):not([size]) {
     border-radius: var(--radius-lg);
   }
 
-  /*
-   * DIE DUNKLE TRÄGERFLÄCHE — flach, in der Farbe des App-Zeichens.
-   *
-   * Hier lagen ein Verlauf und ein Mint-Cyan-Schleier darüber, „damit das
-   * Dunkel nicht flach wirkt wie Druckfarbe". Genau das soll es jetzt: das
-   * Senklot steht auf einer Fläche, und die Leiste, die es trägt, ist
-   * dieselbe Fläche. `--brand-fixed` und nicht `--brand`, damit sie auch bei
-   * einem Betrieb mit eigener Hausfarbe die Farbe des Produkts behält.
-   */
-  .panel-dark {
-    background-color: var(--navi);
-    color: #ffffff;
-  }
 
   /*
    * DAS KÄSTCHEN. Ein eigenes, weil das des Browsers keines ist, das man
@@ -735,9 +730,11 @@ select:not([multiple]):not([size]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  font-family: var(--schrift-titel);
   font-size: var(--titel-blatt);
   line-height: var(--titel-blatt-zeile);
-  font-weight: var(--gewicht-titel);
+  font-weight: 400;
+  letter-spacing: -0.005em;
   color: var(--ink-deep);
 }
 
@@ -1106,7 +1103,7 @@ textarea {
   .karte-klappe { flex: 1 1 auto; min-width: 0; }
   .karte-klappe-knopf { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.75rem; margin-block: -0.75rem; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   .karte-fuss { border-top: 1px solid var(--border); padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; font-size: var(--groesse-begleit); }
-  /* Der Gruppenkopf (Achskreis, Achslinie) steht in lot-planlinie.css (E30). */
+  /* Der Gruppenkopf steht in lot-planlinie.css (E30). */
   .abschnitt + ul > .zeile:first-child, .abschnitt + div > ul > .zeile:first-child { border-top: 1px solid var(--border); }
   .karte-koerper > .abschnitt { margin-inline: -1rem; }
   .karte-buendig > .abschnitt:first-child { border-top: 0; }
@@ -1266,14 +1263,14 @@ textarea {
     unter der Beschreibung mit 24.
   */
   .zeile-meta .text-meta { line-height: inherit; }
-  /* Beträge, Stunden, Mengen in Mono (Planlinie B12): gleich breite Ziffern fluchten untereinander. */
-  .zeile-wert { font-size: var(--groesse-inhalt); font-weight: 400; font-family: var(--schrift-mono); white-space: nowrap; text-align: right; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
-  /* Die Beschriftung unter dem Wert ist ein Wort, keine Messung: Textschrift wie bei den Beträgen (V10, 14.11.2026; vorher erbte sie Mono). */
+  /* Beträge, Stunden, Mengen (Planlinie B12): gleich breite Ziffern fluchten untereinander. */
+  .zeile-wert { font-size: var(--groesse-inhalt); font-weight: 400; font-family: var(--schrift-zahl); white-space: nowrap; text-align: right; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  /* Die Beschriftung unter dem Wert ist ein Wort, keine Messung: normale Ziffern, leiser. */
   .zeile-wert small { display: block; font-family: var(--schrift-text); font-size: var(--groesse-begleit); font-weight: 400; color: var(--text-muted); }
   .zeile-pfeil { color: var(--text-muted); flex: none; width: 1rem; height: 1rem; }
   /* Die Nummer grau neben dem fetten Namen, ohne Klammer, nie umgebrochen (Design-Entwurf, Punkt 3). */
-  /* Die Nummer neben dem Namen als Nummernstempel (Planlinie B10): Mono, gesperrt, feiner Rahmen. */
-  .zeile-nr { font-weight: 400; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.125rem; letter-spacing: 0.04em; padding: 0.0625rem 0.375rem; border: 1px solid var(--border-strong); vertical-align: 1px; }
+  /* Die Nummer neben dem Namen als Nummernstempel (Planlinie B10): feiner Rahmen. */
+  .zeile-nr { font-weight: 400; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--schrift-zahl); font-size: var(--groesse-klein); line-height: 1.125rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--border-strong); vertical-align: 1px; }
   /*
     Der Zustand in einer festen Spalte: ab dem Tablet gleich breit in jeder
     Zeile, damit Punkt und Wort untereinander fluchten und die Beträge
@@ -1395,8 +1392,8 @@ textarea {
     -webkit-mask: var(--zeichen-warnung) center / contain no-repeat;
     mask: var(--zeichen-warnung) center / contain no-repeat;
   }
-  /* U10, E5: der Wert eines Datums- oder Zeitfelds deutsch darunter — gemessen, also in Plex Mono, leise. */
-  .feld-deutsch { margin: 0; font-family: var(--schrift-mono); font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  /* U10, E5: der Wert eines Datums- oder Zeitfelds deutsch darunter — gleich breite Ziffern, leise. */
+  .feld-deutsch { margin: 0; font-family: var(--schrift-zahl); font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   /* U9: „Anzeigen“ unter dem einen Satz, 44 px Tastfläche; die Einzelheiten darunter im selben Ton. */
   .hinweiszeile-anzeigen { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .hinweiszeile-einzelheiten { margin-bottom: 0.25rem; }
@@ -1565,13 +1562,11 @@ textarea {
   /* Nummern und Namen mit Bindestrich brechen nicht am Bindestrich um (U8). */
   .nr { white-space: nowrap; }
   /*
-    GEMESSENES IN BEGLEITZEILEN (`Nummer`, E-V3): Mono in der Größe der Zeile,
-    ohne Rahmen. `line-height: 1`, damit die andere Schrift die Zeile nicht
-    höher macht — die Zeilenhöhe gibt der Text darum herum. Das Leerzeichen
-    in Mono ist so breit wie eine Ziffer; enger gesetzt bleibt „240 m“ eine
-    Angabe und der Abstand zur nächsten der größere.
+    GEMESSENES IN BEGLEITZEILEN (`Nummer`, E-V3): gleich breite Ziffern in der
+    Größe der Zeile, ohne Rahmen und nie umgebrochen. `line-height: 1`: die
+    Zeilenhöhe gibt der Text darum herum.
   */
-  .nummer { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; word-spacing: -0.2em; }
+  .nummer { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
   /* Fester Abstand statt des Punkts (`Angaben`, E-B18). Das Polster steht HINTER dem Leerzeichen: bricht die Zeile dort, bleibt es oben und rückt die nächste nicht ein. */
   .angaben-abstand { padding-right: 0.5rem; }
 }
