@@ -13,6 +13,8 @@ import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mj
   3. Die Zahl der Gruppe steht nie am Titel eines Blatts, und die Gruppe ist
      leiser als das Blatt: Unterschied aus Schrift, Größe und Ton.
   4. Keine Überschrift ist kleiner als der Text, der auf sie folgt.
+  5. Die Beschriftung einer Feldgruppe (`.feld-legende`) ist keine Überschrift:
+     sie sieht aus wie jede Feldbeschriftung und steht über Feldern.
 
   Gegenprobe: mit dem Stand davor ist jede Seite mit einer Karte rot (1 bis 3).
 */
@@ -33,11 +35,21 @@ async function befunde(page: Page): Promise<string[]> {
       for (let t = lauf.nextNode(); t; t = lauf.nextNode()) if (t.textContent!.trim() && zeichnet(t.parentElement!)) g = Math.max(g, px(t.parentElement!));
       return g;
     };
+    // Der Ton, den eine Feldbeschriftung trägt (`Field.tsx`), so wie ihn der Browser rechnet.
+    const probe = document.body.appendChild(document.createElement('label'));
+    probe.className = 'text-meta font-normal text-ink-muted';
+    const beschriftung = getComputedStyle(probe).color;
+    probe.remove();
     for (const h of document.querySelectorAll<HTMLElement>('.inhalt :is(h2, h3, h4, legend), [role="dialog"] :is(h2, h3, h4, legend)')) {
       // Rechtstexte und Belegvorschau sind Dokumente mit eigener Schrift.
       if (!zeichnet(h) || h.closest('.beleg, [data-beleg]')) continue;
       const g = groesse(h);
       if (!g) continue;
+      if (h.matches('legend.feld-legende')) {
+        const s = getComputedStyle(h);
+        if (g !== 13 || s.fontWeight !== '400' || s.color !== beschriftung) aus.add(`Feldgruppe „${h.textContent!.trim().slice(0, 40)}“: ${g} px, ${s.fontWeight}, ${s.color} — nicht wie eine Feldbeschriftung`);
+        continue;
+      }
       const name = `${h.tagName.toLowerCase()} „${h.textContent!.trim().slice(0, 40)}“`;
       if (g < 15) aus.add(`${name}: ${g} px — kleiner als der Inhalt`);
       if (getComputedStyle(h).textTransform === 'uppercase') aus.add(`${name}: Versalien`);

@@ -41,6 +41,7 @@ Die Titel stehen neben der Schriftskala und haben ihre eigenen Rollen. Vorher wa
 | Kleiner Kopf | 16 px, 500 | Name in der Mitarbeiterübersicht, Vorschau eines Tags, Zeitraum eines Antrags, Ablage der Dokumente, Kopfzeile am Handy |
 | Gruppe | 15 px, 500, gedämpft (`--titel-gruppe`) | Abschnitt einer Liste (`Abschnitt`), Gruppen der Pläne |
 | Teil | 15 px, 500 | Kopf eines Teils in Formular und Fenster (`.teil-titel`) |
+| Feldgruppe | 13 px, 400, gedämpft (`.feld-legende`) | Beschriftung über mehreren Feldern (Adresse, Mitarbeiter, Arbeitstage): sieht aus wie jede Feldbeschriftung, kein Titel |
 
 Benannte Ausnahmen — sie bleiben, jede mit Grund:
 

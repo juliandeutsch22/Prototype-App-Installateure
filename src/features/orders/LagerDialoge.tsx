@@ -259,7 +259,7 @@ export function WareneingangDialog({
         />
         {bestellungen.length > 0 && (
           <fieldset className="space-y-1">
-            <legend className="text-meta text-ink-muted">Offene Bestellungen — mit dieser Lieferung geliefert</legend>
+            <legend className="feld-legende">Offene Bestellungen — mit dieser Lieferung geliefert</legend>
             {bestellungen.map((b) => (
               <CheckboxField
                 key={b.id}

@@ -782,6 +782,20 @@ select:not([multiple]):not([size]) {
 }
 
 /*
+ * DIE BESCHRIFTUNG EINER FELDGRUPPE (Adresse, Mitarbeiter, Arbeitstage) ist
+ * kein Kopf, sondern dasselbe wie die Beschriftung eines Felds daneben — also
+ * auch gleich groß und gleich leise. Vorher waren es drei Tonwerte und zwei
+ * Stärken. Jede sichtbare `legend` ist entweder das oder ein Teil (Wächter:
+ * `tests/unit/schriftskala.test.ts`).
+ */
+.feld-legende {
+  font-size: var(--groesse-begleit);
+  line-height: 1.125rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/*
  * ZIFFERN MIT FESTER BREITE — ÜBERALL, nicht mehr Stelle für Stelle.
  *
  * Zahlen stehen hier in Spalten übereinander — Salden, Stunden, Beträge. In

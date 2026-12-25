@@ -174,6 +174,27 @@ describe('E97 Schriftskala', () => {
     expect(block![1]).toMatch(/base: \['var\(--groesse-feld\)'/);
   });
 
+  // Gegenprobe: vorher trugen 13 Feldgruppen `text-meta` in drei Tonwerten und zwei Stärken.
+  it('jede sichtbare `legend` ist die Beschriftung einer Feldgruppe oder der Kopf eines Teils (25.12.2026)', () => {
+    const treffer: string[] = [];
+    let gezaehlt = 0;
+    const gehe = (d: string) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const p = join(d, e.name);
+        if (e.isDirectory()) { gehe(p); continue; }
+        if (!e.name.endsWith('.tsx')) continue;
+        for (const [ganz, klasse] of readFileSync(p, 'utf8').matchAll(/<legend(?: className="([^"]*)")?/g)) {
+          gezaehlt += 1;
+          const k = (klasse ?? '').split(' ');
+          if (!['feld-legende', 'section-label', 'anpassen-titel', 'sr-only'].some((x) => k.includes(x)) || k.some((x) => /^(text|font)-/.test(x))) treffer.push(`${p}: ${ganz}`);
+        }
+      }
+    };
+    gehe('src');
+    expect(gezaehlt).toBeGreaterThan(25);
+    expect(treffer).toEqual([]);
+  });
+
   it('keine Klasse `text-sm` im Code — sie stand an 660 Stellen für Begleitung und Inhalt zugleich', () => {
     const dateien: string[] = [];
     const gehe = (d: string) => {
