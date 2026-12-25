@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -53,6 +53,10 @@ vi.mock('@/lib/db/inventur', () => ({
   inventurArtikelHinzufuegen: vi.fn(),
 }));
 vi.mock('@/lib/db/materials', () => ({ sucheKatalog: vi.fn(async () => []) }));
+const einkauf = vi.fn(async (_b: string, ids: readonly string[]) => new Map(ids.map((id) => [id, 2.5])));
+vi.mock('@/lib/db/kosten', () => ({ einkaufspreise: (b: string, ids: readonly string[]) => einkauf(b, ids) }));
+const csv = vi.fn<(inhalt: string, name: string) => void>();
+vi.mock('@/features/accounting/export', async (alt) => ({ ...(await alt<object>()), downloadCsv: (i: string, n: string) => csv(i, n) }));
 const NUTZER = { uid: 'v', name: 'Vera', role: 'Verwaltung', companyId: 'b', docId: 'v' };
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: NUTZER, company: { id: 'b', name: 'Betrieb' } }) }));
 
@@ -119,6 +123,34 @@ describe('Der Fahrer zählt vor', () => {
     expect(await screen.findByText(/Der Fahrer ist fertig/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abweichungen buchen' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /abgeben/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Protokoll mit Einkaufspreis (Grenze 38)', () => {
+  const menue = async () => {
+    liste = { ...OFFEN(), zustand: 'gebucht', gebuchtAm: 1, zeilen: [zeile('z1', 'Muffe', { gezaehlt: 5, ergebnis: 'gebucht', soll: 5, abweichung: 0, bestandNachher: 5 })] };
+    zeigen();
+    await userEvent.click(await screen.findByRole('button', { name: /Weitere Aktionen|Mehr/ }));
+  };
+  afterEach(() => { NUTZER.role = 'Verwaltung'; });
+
+  it('die Spitze bekommt einen eigenen Eintrag', async () => {
+    NUTZER.role = 'Geschäftsführung';
+    await menue();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Protokoll als CSV mit Einkaufspreis' }));
+    await waitFor(() => expect(csv).toHaveBeenCalledTimes(1));
+    expect(einkauf).toHaveBeenCalledWith('b', ['m-z1']);
+    expect(csv.mock.calls[0][0]).toMatch(/Einkaufspreis je Einheit.*\r\n.*;2,5$/);
+  });
+
+  it('Erhaltung: die Verwaltung sieht ihn nicht, ihr Protokoll bleibt ohne Preise', async () => {
+    csv.mockClear();
+    einkauf.mockClear();
+    await menue();
+    expect(screen.queryByRole('menuitem', { name: /Einkaufspreis/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Protokoll als CSV' }));
+    expect(csv.mock.calls[0][0]).not.toMatch(/Einkaufspreis/);
+    expect(einkauf).not.toHaveBeenCalled();
   });
 });
 

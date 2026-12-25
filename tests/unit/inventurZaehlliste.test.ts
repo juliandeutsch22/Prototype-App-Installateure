@@ -107,6 +107,13 @@ describe('Zählliste und Protokoll', () => {
     expect(zeilen[4]).toBe('Fahrzeug W-1A;je Artikel beim Eintragen;A-4;Band;Stk;;;;;nicht gezählt — Bestand unverändert;;;');
   });
 
+  /* Grenze 38 (Paket 25). GEGENPROBE: ohne die Änderung bleibt die Spalte aus; ohne Preise ist die Datei Wort für Wort die bisherige (Fall darüber). */
+  it('mit Einkaufspreis: eine Spalte mehr, mit dem Tag — unbekannte Preise bleiben leer, gerechnet wird nichts', () => {
+    const zeilen = protokollCsv(GEBUCHT, { preise: new Map([['m-1', 3.456], ['m-2', 1]]), standIso: '2026-12-31' }).split('\r\n');
+    expect(zeilen.map((z) => z.split(';').pop())).toEqual(['Einkaufspreis je Einheit (Stand 31.12.2026)', '3,456', '1', '', '']);
+    expect(zeilen.map((z) => z.split(';').slice(0, -1).join(';'))).toEqual(protokollCsv(GEBUCHT).split('\r\n'));
+  });
+
   it('der Dateiname ist im Download-Ordner erkennbar', () => {
     expect(inventurDateiname('Inventurprotokoll', 'Fahrzeug W-1A', '2026-12-31', 'pdf')).toBe('Inventurprotokoll_Fahrzeug_W-1A_2026-12-31.pdf');
   });

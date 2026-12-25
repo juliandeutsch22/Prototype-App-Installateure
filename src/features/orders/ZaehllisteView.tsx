@@ -13,6 +13,8 @@ import {
   type ZaehllisteVoll,
   type ZaehllistenZeile,
 } from '@/lib/db/inventur';
+import { einkaufspreise } from '@/lib/db/kosten';
+import { isTopLevel } from '@/lib/permissions';
 import { useKatalogSuche } from './useKatalogSuche';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
@@ -139,6 +141,17 @@ export default function ZaehllisteView({ vorzaehlen = false }: { vorzaehlen?: bo
     }
   }
 
+  async function csvMitEinkauf() {
+    if (!user) return;
+    try {
+      const preise = await einkaufspreise(user.companyId, liste.zeilen.map((z) => z.materialId));
+      const heute = heuteIso();
+      downloadCsv(protokollCsv(liste, { preise, standIso: heute }), inventurDateiname('Inventurprotokoll', liste.ortName, heute, 'csv'));
+    } catch (e) {
+      toast.error(grundAus(e, 'Die Einkaufspreise konnten nicht geladen werden.'));
+    }
+  }
+
   if (liste.zustand === 'gebucht') {
     const zaehl = (e: ZaehllistenZeile['ergebnis']) => liste.zeilen.filter((z) => z.ergebnis === e).length;
     const abweichend = liste.zeilen.filter((z) => z.ergebnis === 'gebucht' && z.abweichung).length;
@@ -165,6 +178,10 @@ export default function ZaehllisteView({ vorzaehlen = false }: { vorzaehlen?: bo
                   label: 'Protokoll als CSV',
                   onSelect: () => downloadCsv(protokollCsv(liste), inventurDateiname('Inventurprotokoll', liste.ortName, heuteIso(), 'csv')),
                 },
+                // Grenze 38: eigener Eintrag, damit die Preise nicht unbemerkt in einer Datei stehen, die weitergeht.
+                ...(user && isTopLevel(user.role)
+                  ? [{ label: 'Protokoll als CSV mit Einkaufspreis', onSelect: () => void csvMitEinkauf() }]
+                  : []),
               ]}
             />
           }
