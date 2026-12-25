@@ -163,8 +163,8 @@ describe('Der Posteingang', () => {
     zeige('/nachrichten');
     const zeile = await screen.findByRole('link', { name: /B-12, Familie Huber/ });
     expect(zeile.closest('li')).toHaveTextContent('2 neu');
-    // V11: zu sehen ist die Zahl als Zahl der Gruppe, vorgelesen wird „2 neu“ (davor stand nur der Text da).
-    expect(zeile.closest('li')!.querySelector('.postfach-zahl .gruppe-zahl')).toHaveTextContent(/^2$/);
+    // V11: zu sehen ist nur die Zahl, vorgelesen wird „2 neu“ (davor stand nur der Text da).
+    expect(zeile.closest('li')!.querySelector('.postfach-zahl > .postfach-neu')).toHaveTextContent(/^2$/);
     expect(zeile.closest('li')).toHaveTextContent('Anna Huber: Wasser ist abgedreht');
     expect(screen.queryByRole('button', { name: 'Direkt' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Baustellen' })).toBeInTheDocument();

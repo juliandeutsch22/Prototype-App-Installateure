@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { DAUER, bewegen, kannBewegen } from '@/lib/bewegung';
 
-/** Ein Platzhalter für eine Liste (`States.tsx`): hier kommt gleich mehr. */
-const PLATZHALTER = '.lade-liste';
+/**
+ * Ein Platzhalter für eine längere Liste (`SkeletonList`, ab drei Zeilen). Wo
+ * nur eine Zeile nachkommt (eine Krankmeldung), stünde das Blatt sonst hoch und leer da.
+ */
+const PLATZHALTER = '.lade-liste > [aria-hidden] > :nth-child(3)';
 
 /**
  * DIE HÖHE EINES BLATTS SPRINGT NICHT (25.12.2026, Wunsch des Auftraggebers).
@@ -11,7 +14,7 @@ const PLATZHALTER = '.lade-liste';
  * dem Öffnen etwas nach (die Bewegungen eines Artikels), war es im nächsten
  * Bild 300 px höher — mitten im Hereinfahren oder kurz danach.
  *
- *   1. LÄDT DARIN EINE LISTE, nimmt es von Anfang an seine volle Höhe und
+ *   1. LÄDT DARIN EINE LÄNGERE LISTE, nimmt es von Anfang an seine volle Höhe und
  *      behält sie: es fährt einmal herein, und der Inhalt blendet darin ein.
  *      Erkannt am Platzhalter, damit kein Fenster daran denken muss.
  *   2. ÄNDERT SICH DIE HÖHE SONST (ein Feld klappt auf, eine Meldung kommt),

@@ -930,24 +930,24 @@ export default function StockView() {
               orte={lo.an ? lo.orte : []}
               wartet={ortMengen(artikel.id) === null && !orteFehlen}
               davor={lo.an && weitere.length > 0 && (
-                  <div>
-                    <h3 className="section-label mb-1">Bestand je Ort</h3>
-                    <dl className="divide-y divide-line border-y border-line">
-                      <div className="flex min-h-touch items-center justify-between gap-3 py-2">
-                        <dt>{ortNameVon(lo.orte, HAUPTLAGER)}</dt>
-                        <dd className="zeile-wert">{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
-                      </div>
-                      {ortReihenfolge(lo.orte)
-                        .filter((o) => o.art !== 'haupt' && (ortMengen(artikel.id)?.get(o.id) ?? 0) > 0)
-                        .map((o) => (
-                          <div key={o.id} className="flex min-h-touch items-center justify-between gap-3 py-2">
-                            <dt>{ortNameVon(lo.orte, o.id)}{o.aktiv ? '' : ' (stillgelegt)'}</dt>
-                            <dd className="zeile-wert">{fmtMenge(ortMengen(artikel.id)?.get(o.id) ?? 0)} {artikel.unit ?? 'Stk'}</dd>
-                          </div>
-                        ))}
-                    </dl>
-                    {orteFehlen && <p className="pt-1 text-fliess text-ink-muted">Der Bestand an den weiteren Orten konnte nicht geladen werden.</p>}
-                  </div>
+                <div>
+                  <h3 className="section-label mb-1">Bestand je Ort</h3>
+                  <dl className="divide-y divide-line border-y border-line">
+                    <div className="flex min-h-touch items-center justify-between gap-3 py-2">
+                      <dt>{ortNameVon(lo.orte, HAUPTLAGER)}</dt>
+                      <dd className="zeile-wert">{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
+                    </div>
+                    {ortReihenfolge(lo.orte)
+                      .filter((o) => o.art !== 'haupt' && (ortMengen(artikel.id)?.get(o.id) ?? 0) > 0)
+                      .map((o) => (
+                        <div key={o.id} className="flex min-h-touch items-center justify-between gap-3 py-2">
+                          <dt>{ortNameVon(lo.orte, o.id)}{o.aktiv ? '' : ' (stillgelegt)'}</dt>
+                          <dd className="zeile-wert">{fmtMenge(ortMengen(artikel.id)?.get(o.id) ?? 0)} {artikel.unit ?? 'Stk'}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {orteFehlen && <p className="pt-1 text-fliess text-ink-muted">Der Bestand an den weiteren Orten konnte nicht geladen werden.</p>}
+                </div>
               )}
             />
           </div>

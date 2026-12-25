@@ -346,7 +346,7 @@ Bewegung erklärt Herkunft, Ziel und Ergebnis; sie ist keine eigene Darstellungs
 
 - Navigation, wandernder Senklot, Reiter und Segmente: 240 ms (E104, vorher 160).
 - Drag-and-drop: Zielmarkierung etwa 120 ms; Ablegen und Einrasten etwa 260 ms.
-- Seitenfenster, Bottom Sheets und Akte: etwa 340 ms, aus ihrer räumlichen Richtung; hinaus 200 ms.
+- Seitenfenster, Bottom Sheets und Akte: etwa 340 ms, aus ihrer räumlichen Richtung; hinaus 200 ms, mit vollem Inhalt. Kommt eine längere Liste nach, steht das Blatt von Anfang an in voller Höhe; sonst gleitet seine Oberkante (E105).
 - Arbeitstag: etwa 240–260 ms für Zustand und Label; kein permanenter Timer-Puls.
 - Speichern: etwa 260 ms nach bestätigtem Schreiben; Toast etwa 300 ms, mit Rückgängig nur dort, wo fachlich erlaubt.
 - Offline, Laden und Fehler: 0–150 ms; Skeleton statt Scheinleere, persistente Offline-Information und ruhige Fehleraktion.

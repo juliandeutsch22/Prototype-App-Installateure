@@ -76,3 +76,31 @@ for (const breite of [390, 1440]) for (let teil = 0; teil < TEILE; teil++) {
     expect(fehler).toEqual([]);
   });
 }
+
+/*
+  DIE ZEILE IM LAGER (Rückmeldung am iPhone, 25.12.2026: „die Schriftgrößen
+  sehen uneinheitlich und willkürlich aus“). Eine Zeile trägt zwei Größen: 15 px
+  für Name und Menge, 13 px für alles, was sie begleitet — in EINER Schrift.
+  Gegenprobe: vorher standen Menge und Artikelnummer in der breiteren
+  IBM Plex Mono neben dem Namen, und die Auswahl des Orts war 48 px hoch.
+*/
+for (const breite of [390, 834, 1280]) test(`Lager bei ${breite} px: eine Schrift und zwei Größen je Zeile, Ort, Suche und Reiter gleich hoch`, async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: breite, height: 900 });
+  await page.goto(adresse(baseURL!, { pfad: '/lager', abfrage: {} }, 'Administrator'));
+  const name = page.getByRole('button', { name: 'Kupferrohr 22 mm, Stange 5 m, hart' });
+  await expect(name).toBeVisible();
+  const groessen = await page.locator('.zeile:has(.zeile-ziel)').evaluateAll((zeilen) => zeilen.map((z) => {
+    const g = new Set<string>();
+    const lauf = document.createTreeWalker(z, NodeFilter.SHOW_TEXT);
+    for (let t = lauf.nextNode(); t; t = lauf.nextNode()) {
+      const e = t.parentElement!;
+      const k = e.getBoundingClientRect();
+      if (t.textContent!.trim() && k.width > 2 && k.height > 2 && !e.closest('.sr-only')) g.add(`${getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')} ${getComputedStyle(e).fontSize}`);
+    }
+    return [...g].sort().reverse();
+  }));
+  expect(groessen.length).toBeGreaterThan(1);
+  for (const g of groessen) expect(g).toEqual(['DM Sans 15px', 'DM Sans 13px']);
+  const hoehen = await page.locator('.listenleiste').first().locator('select, .listenleiste-suche, .segment').evaluateAll((e) => e.map((x) => x.getBoundingClientRect().height));
+  expect(hoehen).toEqual([44, 44, 44]);
+});

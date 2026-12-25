@@ -4637,3 +4637,24 @@ zählt ab dem Anlegen, und am Handy dauerte der Aufbau der Seite länger als die
 - **Bewegt wird nur `transform` und `opacity`**, ein Blatt wird nie in der
   Höhe verschoben (sonst mäße der Taktgeber falsch). „Bewegung reduzieren“
   schaltet alles ab, bedienbar bleibt alles während der Bewegung.
+
+## E105 · Fenster springen nicht nach, die Lagerzeile trägt eine Schrift (25.12.2026)
+
+Der Auftraggeber zum Lager am iPhone: „Die Schriftgrößen sehen sehr
+uneinheitlich und willkürlich aus“, das Fenster eines Artikels „erscheint sehr
+sperrig und springt nach dem Laden noch einmal nach“. Es gilt für jedes Fenster:
+
+- **Lädt darin eine längere Liste, steht das Blatt von Anfang an in voller
+  Höhe.** Ändert sich die Höhe sonst, gleitet die Oberkante (`useBlattHoehe`).
+- **Beim Schließen bleibt der Inhalt stehen, bis das Fenster draußen ist.**
+  Bisher verschwand er sofort und das Blatt fiel im ersten Bild auf seinen Kopf
+  zusammen (`useBeimSchliessen`). Fenster, die mit ihrem Gegenstand aus der
+  Seite gehen (Rechnung, Termin, Einsatz), fahren als stummes Abbild hinaus.
+- **Angaben zum Gegenstand stehen als Begleitzeile unter dem Titel**
+  (`BottomSheet.unterzeile`), nicht als erste Zeile im Inhalt.
+- **Artikel im Lager:** Kennzahlen mit Einheit und ohne Linien, dann die
+  Aktionen, dann Bestand je Ort und Bewegungen, die gemeinsam kommen.
+- **Zeile im Lager:** 15 px für Name und Menge, 13 px für alles andere, alles
+  in der Textschrift. Unruhig machte sie nicht die Zahl der Größen, sondern die
+  zweite, breitere Schrift an Menge und Artikelnummer (E103). In
+  jeder Listenleiste sind Reiter, Auswahl und Suche 44 px hoch.

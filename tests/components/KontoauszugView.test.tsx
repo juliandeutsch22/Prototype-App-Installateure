@@ -295,7 +295,7 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
       '12.11.2026;Unbekannt GmbH;77,70;EUR;Danke',
     ));
     await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
-    expect(screen.getAllByRole('heading', { name: /\(1\)$/ }).map((h) => /[A-Z][^(]+(?= \(1\))/.exec(h.textContent ?? '')?.[0]))
+    expect(screen.getAllByRole('heading', { name: /\(1\)$/ }).map((h) => /([A-Z].+?)1 \(1\)/.exec(h.textContent ?? '')?.[1]))
       .toEqual(['Bitte prüfen', 'Zugeordnet', 'Ohne Zuordnung']);
   });
 

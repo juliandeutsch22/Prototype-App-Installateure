@@ -96,7 +96,10 @@ describe('Card.anzahl — die Zahl in Klammern am Titel (E-F1)', () => {
 
   it('eine 0 ist eine Auskunft; solange geladen wird (`null`), steht keine Zahl', () => {
     const { rerender } = render(<Card title="Zu erledigen" anzahl={0}>Inhalt</Card>);
-    expect(screen.getByRole('heading')).toHaveTextContent('Zu erledigen (0)');
+    expect(screen.getByRole('heading', { name: 'Zu erledigen (0)' })).toBeInTheDocument();
+    // Zu sehen ist nur die Zahl; die Klammer hört, wer sich die Seite vorlesen lässt (E103).
+    expect(document.querySelector('.karte-anzahl')).toHaveTextContent(/^0$/);
+    expect(document.querySelector('.karte-anzahl')).toHaveAttribute('aria-hidden', 'true');
     rerender(<Card title="Zu erledigen" anzahl={null}>Inhalt</Card>);
     expect(screen.getByRole('heading').textContent).toBe('Zu erledigen');
   });
