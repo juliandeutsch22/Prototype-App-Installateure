@@ -26,7 +26,7 @@
  * einen lückenlosen Zahlenkreis in zwei Schreibweisen, und genau der muss
  * weiter durchzählen.
  */
-import type { Company } from '@/types';
+import type { Company, Nummernschema } from '@/types';
 
 /**
  * Was ein Vorsatz tragen darf.
@@ -116,15 +116,38 @@ export function praefixFehler(wert: string): string | null {
 /**
  * Eine Belegnummer: `RE-2026-1001`, ohne Vorsatz `2026-1001`.
  *
- * Die Jahreszahl und die vierstellige laufende Nummer sind NICHT einstellbar.
- * Das wäre die nächste Stufe und hat ihren Preis: Lückenprüfung im
- * Buchhaltungsexport, Sortierung und Nummernvergabe müssten dann jede Form
- * beherrschen. Solange niemand danach fragt, ist ein Format, das alle
- * beherrschen, mehr wert als eines, das alles kann.
+ * Ohne Jahr (`null`) zählt der Kreis über die Jahre durch: `RE-1043` — nur
+ * bei Rechnungen und nur, wenn der Betrieb es so eingestellt hat (G-12).
  */
-export function belegNummer(praefix: string, jahr: number, lfd: number): string {
-  const zahl = `${jahr}-${String(lfd).padStart(4, '0')}`;
-  return praefix ? `${praefix}-${zahl}` : zahl;
+export function belegNummer(praefix: string, jahr: number | null, lfd: number): string {
+  const zahl = String(lfd).padStart(4, '0');
+  return [praefix, jahr, zahl].filter((x) => x !== '' && x !== null).join('-');
+}
+
+/**
+ * Das Schema der Rechnungsnummern in einem Jahr — der letzte Eintrag, der
+ * davor beginnt; ohne Eintrag jedes Jahr ab 1001. Dieselbe Regel wie
+ * `app.rechnungskreis` in der Datenbank, die die Nummer vergibt.
+ */
+export function schemaIm(schemata: readonly Nummernschema[] | undefined, jahr: number): Omit<Nummernschema, 'ab'> {
+  const gilt = [...(schemata ?? [])].filter((s) => s.ab <= jahr).sort((a, b) => b.ab - a.ab)[0];
+  return { beginn: gilt?.beginn ?? 1001, durchlaufend: gilt?.durchlaufend ?? false };
+}
+
+/** Eine Rechnungsnummer in ihre Teile zerlegt; `jahr` null = durchlaufender Kreis. */
+export interface NummernTeile { vorsatz: string; jahr: string | null; lfd: number }
+
+/**
+ * Zu welchem Kreis gehört eine Rechnungsnummer? `null`, wenn sie in keinen
+ * passt. Eine Nummer ohne Jahr zählt nur, wenn der Betrieb durchlaufend zählt
+ * oder zählte — sonst ist sie von Hand oder aus einem anderen Programm.
+ */
+export function nummernTeile(nummer: string, schemata?: readonly Nummernschema[]): NummernTeile | null {
+  const mitJahr = /^(.*?)(\d{4})-(\d+)$/.exec(nummer.trim());
+  if (mitJahr) return { vorsatz: mitJahr[1], jahr: mitJahr[2], lfd: Number(mitJahr[3]) };
+  if (!schemata?.some((s) => s.durchlaufend)) return null;
+  const ohneJahr = /^(|.*-)(\d+)$/.exec(nummer.trim());
+  return ohneJahr && { vorsatz: ohneJahr[1], jahr: null, lfd: Number(ohneJahr[2]) };
 }
 
 /**

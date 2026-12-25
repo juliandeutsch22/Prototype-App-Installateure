@@ -34,7 +34,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Altbestand: Scheinzeilen vor dem 24.10. ohne Katalogkennung, Anforderungen ohne Erledigt-Zeitpunkt, Mahnungen vor dem 10.10. ohne Schreiben, ältere Verlaufseinträge ohne Tage, Buchungen vor dem Jugendschutz ohne Anleger, profillose Konten ohne Herkunftsnachweis, doppelte Baustellen aus der Zeit davor (T-19/T-22, 15.9, 18, 12.3, Prüfbericht 2) | Altdaten: nachtragen hieße, Produktionsdaten umzuschreiben, und das geschieht nicht. Die App erfindet keine Werte |
 | Abgleich Schein ↔ Ausgabe und Preis über den Namen bei freien Zeilen (T-22, T-26) | Eine freie Zeile hat keinen Katalogartikel |
 | Hinweise statt automatischem Abzug in der Rechnungsvorschau (T-21) | Fachlich: ob Material ein zweites Mal hingehört, weiß nur das Büro |
-| Unverrechnete Stunden mit den Sätzen des Betriebs, nicht mit einem nur für eine Rechnung geänderten Satz (T-20) | Fachlich: dieser Satz entsteht erst beim Schreiben der Rechnung |
+| Unverrechnete Stunden mit den Sätzen des Betriebs, nicht mit einem nur für eine Rechnung geänderten Satz (T-20) | Fachlich: dieser Satz entsteht erst beim Schreiben der Rechnung. „Zu verrechnen“ nennt Stunden, keine Beträge; der Satz entscheidet nur, ob Lehrlingsstunden mit Satz 0 zählen. Zahlungsziel, Skonto und Nachlass je Kunde (G-11) ändern daran nichts, Stundensätze je Kunde gibt es nicht |
 | Unterschriebene und stornierte Handwerksscheine lassen sich nicht löschen, nur Entwürfe (E42, Stand 39) | Rechtlich: ein unterschriebener Schein ist ein Beleg und gehört aufbewahrt (§ 132 BAO); auf ihm stehen Rechnungen |
 | Der Supportzugang löscht keine Schein-Entwürfe (E42) | Sicherheit: Löschen ist endgültig; der Support hilft, er räumt nicht im Bestand des Betriebs |
 | Arbeitszeitgrenzen: eine Lücke gilt als Pause; ein Tag ohne Uhrzeit wird auf die Pause nicht geprüft; vor dem ersten Buchungstag zählt die Woche mit null (Stand 15.3) | Die Angabe fehlt in den Daten; geschätzt wird nichts |
@@ -606,7 +606,8 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
 - **Bestehende Schlussrechnungen mit Rest 0 bleiben „Offen“**, bis ihr
   Zahlstand neu gerechnet wird (G4). Grund Altdaten: ein Nachrechnen aller
   Rechnungen änderte Produktionszeilen; neue stehen gleich nach dem
-  Ausstellen als „Bezahlt“.
+  Ausstellen als „Bezahlt“. **Seit Paket 24 schließt der Betrieb sie selbst**
+  (Grenze 29): „Zahlstand neu rechnen“ im Menü der einzelnen Rechnung.
 - **Ältere Rechnungen haben keinen gespeicherten Leistungsnachweis; ihr
   Nachdruck bleibt ohne** (G6). Grund Altdaten: was damals angehängt war,
   ist nirgends festgehalten.
@@ -616,7 +617,12 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   Grund Altdaten: ihre Summe wurde beim Festhalten nicht gespeichert.
 - **Die Oberfläche bietet kein abweichendes Rechnungsdatum an** (G5). Grund
   rechtlich: das Ausstellungsdatum ist der Tag der Ausstellung. Übernahmen
-  und Prüfungen setzen ein Datum ausdrücklich in der Datenbank.
+  und Prüfungen setzen ein Datum ausdrücklich in der Datenbank. Seit Paket 24
+  (Grenze 30) schickt die App keines mehr; auch Zahlungsziel und Skontofrist
+  rechnet die Datenbank. Ein Gerät mit falscher Uhr stellt damit aus —
+  abgewiesen wird nur noch, wenn sein Tag selbst auf den Beleg käme
+  (Leistungsende, vorgeschlagene Frist des Haftrücklasses). Grund rechtlich:
+  der Beleg ist eingefroren, ein falscher Tag stünde für immer darauf.
 - **Ob die Kanzlei die Umbuchungszeile Debitoren an Debitoren übernimmt oder
   den offenen Posten selbst ausgleicht** (V7). Grund: liegt bei der Kanzlei.
 - **Ein noch nicht neu geladenes Gerät schreibt Umbuchungen im
@@ -640,11 +646,15 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   mit „Kommissionsware aus dem Lager nehmen …“ herausnimmt (M6). Grund
   Altdaten: ob ein Artikel geführt werden soll, entscheidet der Betrieb, nicht
   eine Rechnung über alte Lieferungen.
-- **Eine Gutschrift an den Kunden ist in der App ein Hinweis** (M7);
-  Rechnungspositionen kennen keine negative Menge und keinen negativen Preis.
-  Grund fachlich und rechtlich: eine ausgestellte Rechnung wird über Storno
-  und neue Rechnung berichtigt — seit V6 in einem Zug mit „Stornieren und neu
-  ausstellen“.
+- **Eine Gutschrift an den Kunden ist in der App ein Hinweis** (M7; berichtigt
+  mit Paket 24, G-10). Von Hand lässt sich keine Position mit negativer Menge
+  oder negativem Preis eintragen; technisch gibt es negative Zeilen schon, beim
+  Abzug bezahlter Teile einer Pauschale (`pauschale.ts`). Grund fachlich und
+  rechtlich: eine ausgestellte Rechnung wird über Storno und neue Rechnung
+  berichtigt — seit V6 in einem Zug mit „Stornieren und neu ausstellen“. Seit
+  Paket 24 bleibt die Rückgabe auf der Startseite und an der Rechnung stehen,
+  bis sie richtiggestellt oder als geklärt vermerkt ist. Ein eigener Beleg
+  „Rechnungskorrektur“ (G-10, Teil 2) wartet auf die Kanzlei (K-10).
 - **Die Höchstmenge einer Retoure kennt nur das in der App Ausgegebene** (M7);
   Ware von woanders wird ohne Baustelle erfasst, die Meldung sagt das. Grund
   fachlich: anderswo bezogene Ware ist nicht belegt.
@@ -849,8 +859,12 @@ Ende unter „Mit Welle 3 entfallen“.
   die Domain der Plattform als Absender; das Postfach liegt beim Betreiber.
 - **Text und PDF einer Mail werden nicht gespeichert** (F16), nur Zeitpunkt,
   Person, Empfänger, Betreff, Name, Größe und Prüfsumme des Anhangs. Grund
-  Datenschutz und fachlich: das PDF entsteht aus dem Beleg jederzeit gleich,
-  die Prüfsumme belegt den Stand.
+  Datenschutz. Die Prüfsumme lässt sich seit Paket 24 (G-17) nachrechnen:
+  Rechnung, Stornorechnung, Mahnung und Angebot tragen Datum und Kennung aus
+  dem Beleg statt der Uhrzeit des Abrufs. Byte für Byte gleich bleibt das PDF,
+  solange auch die Stammdaten des Betriebs und die Gestaltung der Belege
+  gleich bleiben. Für Mails von vorher geht es nicht (Altdaten: im PDF stand
+  eine Zufallszahl).
 - **Ohne Antwortadresse des Betriebs geht keine Mail hinaus** (F16). Grund
   Datenschutz: Antworten der Kunden landeten sonst beim Betreiber.
 - **Grenzen gegen Mailflut** (F16): je Person 30 Mails in der Stunde, je
@@ -875,7 +889,7 @@ Ende unter „Mit Welle 3 entfallen“.
   (F13, „Nicht Rechnungen betreffend“). Grund fachlich und liegt bei jemand
   anderem (Steuerberatung): Senklot führt keine Eingangsrechnungen und keine
   Buchhaltung.
-- **Per Mail geht nur die jüngste Mahnung einer Rechnung** (F16). Grund
+- **Per Mail geht nur die jüngste, nicht zurückgenommene Mahnung einer Rechnung** (F16, G-7). Grund
   fachlich: eine ältere Stufe nach einer neueren nähme die Mahnung zurück.
 - **Keine Mahnung per Mail nach Bezahlung oder Storno** (F16). Grund
   fachlich: die Forderung besteht nicht mehr.
@@ -1307,6 +1321,47 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   entfallen mit P-1 (Tabelle B, Zeile E49, eingeengt).
 - **Anhänge einer abgelehnten Nachricht gingen verloren** (stand nie in dieser Übersicht) —
   entfallen mit dem Nachzug zu S-5; es bleibt die Sieben-Tage-Grenze oben.
+
+### Paket 24, Mahnen (24.12.2026)
+
+- **Zurücknehmen lässt sich nur die jüngste Mahnung, nicht nach einem Storno und nicht nach einem
+  Eingang auf Mahnkosten** (G-7). Grund fachlich: jede Mahnung baut auf der vorigen auf, und ein
+  Eingang braucht die Forderung, auf die er gebucht ist. Ist er falsch, wird zuerst er gelöscht.
+- **Nach dem Zurücknehmen bleiben Mahntag, Frist und Spesen einer Stufe von vor dem 10.10.2026 leer**,
+  wenn vor Paket 24 weitergemahnt wurde. Grund: Altdaten — die Angaben standen nur an der Rechnung
+  und sind überschrieben; geraten wird nicht.
+- **Eine Stufe von vor dem 10.10.2026 selbst lässt sich nicht zurücknehmen** (G-7). Grund: Altdaten —
+  es gibt kein gespeichertes Schreiben, an dem Tag, Grund und Person stehen könnten.
+- **Offene Mahnkosten einer bezahlten Rechnung werden nicht weiter gemahnt** (G-8). Grund fachlich:
+  gemahnt wird die Rechnung, und die ist bezahlt; ob der Betrieb nur die Kosten einfordert oder
+  verzichtet, entscheidet er selbst.
+
+**Entfallen** (standen nie in dieser Übersicht): „Eine Mahnung lässt sich nicht zurücknehmen“ und
+„Offene Mahnkosten verschwinden mit der Bezahlung der Rechnung“.
+
+### Paket 24, Übergabe an die Kanzlei (25.12.2026)
+
+- **Ein Nachtrag steht in keinem Stapel, sondern in einer eigenen Liste** (G-9): geänderte Zahlungen
+  eines schon übergebenen Zeitraums. Grund: liegt bei der Kanzlei — sie entscheidet, ob der übergebene
+  Monat berichtigt oder im laufenden gebucht wird; eine selbst geschriebene Korrekturzeile nähme das vorweg.
+- **Als übergeben vermerken lässt sich nur ein abgelaufener Zeitraum** (G-9). Grund fachlich: was bis zu
+  seinem Ende dazukommt, hätte die Kanzlei nicht.
+- **Was vor Paket 24 übergeben wurde, weiß Senklot nicht** (G-9). Grund: Altdaten — es stand nirgends.
+  Ein vergangener Zeitraum lässt sich nachträglich vermerken; festgehalten wird dann der heutige Stand.
+- **Löscht eine noch nicht neu geladene App eine übergebene Zahlung, steht der Nachtrag ohne Grund da**
+  (G-9). Grund: sie kennt die Frage nicht, und Löschen darf ihr nicht verwehrt werden.
+- **Anzahlungsrechnungen bis 31.12.2026 buchen weiter mit der Rechnung** (K-1 c), auch wenn sie 2027
+  bezahlt werden. Grund: Altdaten — sie stehen bei der Kanzlei schon als Forderung mit Umsatzsteuer.
+- **Eine abgezogene, noch nicht ganz bezahlte Anzahlung ist im Export ein Hinweis** (K-1 c). Grund: liegt
+  bei der Kanzlei — wie ihre Umsatzsteuer zwischen Schlussrechnung und Zahlung gebucht wird, sagt sie.
+
+### Paket 24, Rückgabe nach der Rechnung (25.12.2026)
+
+- **Erkannt wird ein Artikel am Katalogeintrag oder am gleichen Namen** (G-10). Steckt er in einer
+  Pauschale oder steht er mit anderem Text auf der Rechnung, erscheint die Rückgabe nicht. Grund:
+  fachlich — geraten wird nicht, eine falsche Zeile schickte den Betrieb zum Kunden.
+- **Der genannte Betrag ist der der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung** (G-10).
+  Grund: fachlich — was der Kunde bekommt, vereinbart der Betrieb; die Zeile sagt, worum es geht.
 
 ### Mit P-9 entfallen (24.12.2026)
 

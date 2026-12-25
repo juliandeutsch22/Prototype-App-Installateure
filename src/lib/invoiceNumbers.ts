@@ -1,5 +1,6 @@
 import type { Invoice } from '@/types';
-import { belegNummer, hoechsteLfdImJahr, lfdNummerVon, PRAEFIX_VORGABE } from './praefixe';
+import type { Nummernschema } from '@/types';
+import { belegNummer, hoechsteLfdImJahr, lfdNummerVon, nummernTeile, PRAEFIX_VORGABE, schemaIm } from './praefixe';
 
 /**
  * Rechnungsnummern — reine Rechenregeln, ohne Datenbank.
@@ -69,7 +70,8 @@ export function formatInvoiceNumber(
 /**
  * VORSCHLAG für die nächste Rechnungsnummer — nur zur Anzeige.
  *
- * Startet bei 1001, sofern noch nichts existiert — läuft aber NICHT auf 1000
+ * Startet beim Beginn, den der Betrieb eingestellt hat (ab Werk 1001), sofern
+ * noch nichts existiert — läuft aber NICHT auf 1000
  * hoch, wenn ein Betrieb bereits einen niedrigeren Nummernkreis nutzt: sonst
  * entstünden Lücken in der fortlaufenden Nummerierung, die steuerlich
  * begründet werden müssten.
@@ -82,6 +84,7 @@ export function formatInvoiceNumber(
 export function nextInvoiceNumber(
   existing: MitKreis[],
   praefix = PRAEFIX_VORGABE.rechnung,
+  schemata?: readonly Nummernschema[],
 ): string {
   /*
     NUR DIE NUMMERN DIESES JAHRES — so zählt auch die Datenbank
@@ -90,8 +93,14 @@ export function nextInvoiceNumber(
     Feld, als die Rechnung danach trägt.
   */
   const jahr = new Date().getFullYear();
-  const max = hoechsteLfdImJahr(kreisNummern(existing), jahr);
-  return formatInvoiceNumber(max > 0 ? max + 1 : 1001, jahr, praefix);
+  const { beginn, durchlaufend } = schemaIm(schemata, jahr);
+  const max = durchlaufend
+    ? Math.max(0, ...kreisNummern(existing).map((n) => {
+      const teile = nummernTeile(n, schemata);
+      return teile && teile.jahr === null ? teile.lfd : 0;
+    }))
+    : hoechsteLfdImJahr(kreisNummern(existing), jahr);
+  return belegNummer(praefix, durchlaufend ? null : jahr, max > 0 ? max + 1 : beginn);
 }
 
 /** Prüft, ob eine Nummer bereits vergeben ist (Stornos und Stornorechnungen zählen mit). */

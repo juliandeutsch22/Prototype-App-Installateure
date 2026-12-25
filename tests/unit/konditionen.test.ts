@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from '@/features/invoices/konditionen';
+import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from '@/features/invoices/konditionen';
+import { euro } from '@/lib/betrag';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
+import { gleicherRabatt, konditionenEntwurf, konditionenFehler, konditionenTexte, nachlassDesKunden } from '@/lib/kundenKonditionen';
 
 /**
  * Konditionen einer entstehenden Rechnung (Durchsicht 15.11.2026, G1): der
@@ -97,5 +99,64 @@ describe('zahlungsbedingungen', () => {
     });
     expect(z.skonto?.betrag).toBe(2.14);
     expect(z.zahlbetragMitSkonto).toBe(104.61);
+  });
+});
+
+describe('Vorgabe des Kunden (G-11): Rechnung vor Kunde vor Betrieb', () => {
+  const MIT_SKONTO = { ...BETRIEB, skontoProzent: 2, skontoTage: 7 };
+
+  it('was der Kunde trägt, geht vor; der Rest bleibt beim Betrieb', () => {
+    expect(kundenVorgabe(MIT_SKONTO, { zahlungszielTage: 30 })).toEqual({ ...MIT_SKONTO, dueDays: 30 });
+    expect(kundenVorgabe(MIT_SKONTO, { skontoProzent: 3, skontoTage: 14 })).toEqual({ ...MIT_SKONTO, skontoProzent: 3, skontoTage: 14 });
+    // Zahlungsziel 0 ist „sofort“, keine leere Angabe.
+    expect(kundenVorgabe(MIT_SKONTO, { zahlungszielTage: 0 }).dueDays).toBe(0);
+  });
+
+  it('Skonto 0 % heißt keiner — und nicht „wie der Betrieb“', () => {
+    const v = kundenVorgabe(MIT_SKONTO, { skontoProzent: 0 });
+    expect(v.skontoProzent ?? 0).toBe(0);
+    expect(v.skontoTage).toBeUndefined();
+  });
+
+  it('bleibt gleich: ohne Angaben gilt der Betrieb, Feld für Feld', () => {
+    expect(kundenVorgabe(MIT_SKONTO, undefined)).toEqual(MIT_SKONTO);
+    expect(kundenVorgabe(MIT_SKONTO, konditionenEntwurf())).toEqual(MIT_SKONTO);
+    expect(konditionenAbweichungen(MIT_SKONTO, MIT_SKONTO, konditionenEntwurf())).toEqual([]);
+  });
+
+  it('die Rechnung geht vor: gemessen wird am Kunden, wo er etwas trägt', () => {
+    const kunde = { zahlungszielTage: 30, skontoProzent: 0 };
+    expect(konditionenAbweichungen(kundenVorgabe(MIT_SKONTO, kunde), MIT_SKONTO, kunde)).toEqual([]);
+    expect(konditionenAbweichungen({ ...MIT_SKONTO, fach: 60 }, MIT_SKONTO, kunde)).toEqual([
+      `Facharbeiter ${euro(60)}/h (Betrieb ${euro(68)}/h)`,
+      'Zahlungsziel 14 Tage (Kunde 30 Tage)',
+      'Skonto 2 % in 7 Tagen (Kunde keines)',
+    ]);
+  });
+
+  it('der Nachlass wird ein Rabatt in Prozent, die Bezeichnung steht auf dem Beleg', () => {
+    expect(nachlassDesKunden({ nachlassProzent: 5, nachlassBezeichnung: ' Stammkunde ' })).toEqual({ mode: 'percent', value: 5, label: 'Stammkunde' });
+    expect(nachlassDesKunden({ zahlungszielTage: 30 })).toBeNull();
+    expect(gleicherRabatt({ mode: 'percent', value: 5 }, { mode: 'percent', value: 5, label: '' })).toBe(true);
+    expect(gleicherRabatt({ mode: 'percent', value: 5 }, null)).toBe(false);
+    expect(gleicherRabatt(null, null)).toBe(true);
+  });
+
+  it('halbe Angaben werden als Satz abgewiesen, bevor die Datenbank es tut', () => {
+    expect(konditionenFehler(konditionenEntwurf())).toBeNull();
+    expect(konditionenFehler({ zahlungszielTage: 30, skontoProzent: 3, skontoTage: 10, nachlassProzent: 5 })).toBeNull();
+    expect(konditionenFehler({ skontoProzent: 0 })).toBeNull();
+    expect(konditionenFehler({ skontoProzent: 3 })).toMatch(/Frist/);
+    expect(konditionenFehler({ skontoTage: 10 })).toMatch(/Skonto in Prozent/);
+    expect(konditionenFehler({ zahlungszielTage: 400 })).toMatch(/365/);
+    expect(konditionenFehler({ nachlassProzent: 100 })).toMatch(/Nachlass/);
+    expect(konditionenFehler({ nachlassBezeichnung: 'Stammkunde' })).toMatch(/Nachlass in Prozent/);
+  });
+
+  it('in Worten, für Akte und Zusammenführen', () => {
+    expect(konditionenTexte({ zahlungszielTage: 1, skontoProzent: 3, skontoTage: 10, nachlassProzent: 5, nachlassBezeichnung: 'Stammkunde' }))
+      .toEqual(['Zahlungsziel 1 Tag', 'Skonto 3 % in 10 Tagen', 'Nachlass 5 % (Stammkunde)']);
+    expect(konditionenTexte({ skontoProzent: 0 })).toEqual(['kein Skonto']);
+    expect(konditionenTexte({})).toEqual([]);
   });
 });

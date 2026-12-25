@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
@@ -142,6 +143,7 @@ export function generateInvoicePdf(opts: {
   );
   const forderung = summen.totalBrutto;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  belegFestlegen(doc, { betrieb: company.id, art: 'rechnung', nummer: invoiceNumber, datum: invoiceDate });
 
   briefkopf(doc, company);
   empfaenger(doc, company, {

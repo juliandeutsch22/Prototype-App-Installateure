@@ -13,8 +13,10 @@
  * ABSICHTLICH ändert. Ohne die Variable prüft die Datei dagegen und läuft im
  * gewöhnlichen Unit-Lauf mit.
  *
- * DETERMINISMUS. jsPDF schreibt das Erstellungsdatum und eine zufällige
- * Dateikennung in jede Datei, das ZIP die Uhrzeit jeder Datei. Die Uhr steht
+ * DETERMINISMUS. Rechnung, Storno, Mahnung und Angebot tragen Datum und
+ * Kennung aus dem Beleg (G-17, `belegFestlegen`; `belegPdfFest.test.ts`). In
+ * Schein und Stundennachweis schreibt jsPDF das Erstellungsdatum und eine
+ * zufällige Dateikennung, das ZIP die Uhrzeit jeder Datei. Die Uhr steht
  * deshalb fest (`vi.setSystemTime`, nur `Date` — Zeitgeber laufen normal, das
  * Archiv wartet zwischendurch auf sie), und `Math.random` liefert eine feste
  * Folge. Damit sind auch die PDFs Byte für Byte gleich; gehasht wird die

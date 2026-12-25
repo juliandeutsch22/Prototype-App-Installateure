@@ -42,6 +42,8 @@ const TABELLE_VON: Record<string, string> = {
   Invoice: 'invoices',
   Zahlungseingang: 'zahlungseingaenge',
   Mahnung: 'mahnungen',
+  ExportUebergabe: 'export_uebergaben',
+  ExportNachtrag: 'export_nachtraege',
   Wartung: 'wartungen',
   BaustellenDokument: 'project_documents',
   Auftragseingang: 'auftragseingaenge',

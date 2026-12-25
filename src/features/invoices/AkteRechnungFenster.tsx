@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import RechnungDetail, { type MahnungZeile, type RechnungAktion } from '@/features/invoices/RechnungDetail';
+import RechnungDetail, { mahnungZeile, type RechnungAktion } from '@/features/invoices/RechnungDetail';
 import { mahnungPdfLaden, rechnungPdfLaden, stornorechnungPdfLaden } from '@/features/invoices/belegeLaden';
-import { TEXTE, type Mahnstufe } from '@/features/invoices/mahnung';
+import { mahnkostenRest } from '@/features/invoices/mahnung';
 import { listMahnungenZurRechnung } from '@/lib/db/invoices';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
@@ -42,11 +42,12 @@ export default function AkteRechnungFenster({
   const { user, einblick } = useAuth();
   const [mahnungen, setMahnungen] = useState<{ fuer: string; liste: WithId<Mahnung>[] } | null>(null);
 
-  // Die Mahnungen nur, wenn gemahnt ist — wie auf der Rechnungsseite.
+  // Auch ohne Mahnstufe: eine zurückgenommene Mahnung steht nur in dieser Liste (G-7) — wie auf der Rechnungsseite.
   const id = inv?.id;
-  const gemahnt = !!inv?.mahnstufe;
+  // Die Projektleitung liest keine Mahnungen; aus der leeren Antwort entstünde eine falsche Zahl.
+  const darfMahnungen = user?.role !== 'Projektleiter';
   useEffect(() => {
-    if (!id || !gemahnt) {
+    if (!id || !darfMahnungen) {
       setMahnungen(null);
       return;
     }
@@ -56,7 +57,7 @@ export default function AkteRechnungFenster({
       // Ohne Liste bleibt die Zeile „Gemahnt“ — die Rechnung selbst ist lesbar.
       .catch(() => { if (!weg) setMahnungen(null); });
     return () => { weg = true; };
-  }, [companyId, id, gemahnt]);
+  }, [companyId, id, darfMahnungen]);
 
   const laden = (was: () => Promise<void>, fehler: string) => () => {
     void was().catch((err: unknown) => toast.error(grundAus(err, fehler)));
@@ -80,10 +81,8 @@ export default function AkteRechnungFenster({
       inv={inv}
       onClose={onClose}
       aktionen={aktionen}
-      mahnungen={liste.map((m): MahnungZeile => ({
-        id: m.id, titel: TEXTE[m.stufe as Mahnstufe]?.titel ?? 'Mahnung', datum: m.datum, frist: m.frist,
-        von: m.gemahntVonName,
-      }))}
+      mahnungen={liste.map(mahnungZeile)}
+      mahnkostenOffen={inv && mahnungen?.fuer === inv.id ? mahnkostenRest(liste, inv) : 0}
       onMahnungLaden={company ? (mid) => {
         const m = liste.find((x) => x.id === mid);
         if (m) laden(() => mahnungPdfLaden(company, m), 'Die Mahnung konnte nicht geladen werden.')();

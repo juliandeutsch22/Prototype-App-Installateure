@@ -78,6 +78,12 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
       email: 'huber@example.at',
       vatId: 'DE123456789',
       kundenart: 'unternehmen',
+      // G-11: die Vorgaben für neue Rechnungen.
+      zahlungszielTage: 30,
+      skontoProzent: 2.5,
+      skontoTage: 10,
+      nachlassProzent: 5,
+      nachlassBezeichnung: 'Stammkunde',
       notes: 'Notiz A2',
       active: false,
     };
@@ -97,6 +103,11 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
       email: 'huber@example.at',
       vat_id: 'DE123456789',
       kundenart: 'unternehmen',
+      zahlungsziel_tage: 30,
+      skonto_prozent: 2.5,
+      skonto_tage: 10,
+      nachlass_prozent: 5,
+      nachlass_bezeichnung: 'Stammkunde',
       notes: 'Notiz A2',
       active: false,
     };
@@ -110,6 +121,27 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
     // Und so, wie die Akte nach dem Speichern neu lädt.
     const [k] = await listCustomersByIds(BETRIEB, [id]);
     expect(k.lieferantennummer).toBe('50012345');
+    expect(k).toMatchObject({ zahlungszielTage: 30, skontoProzent: 2.5, skontoTage: 10, nachlassProzent: 5, nachlassBezeichnung: 'Stammkunde' });
+  });
+
+  it('G-11: geleerte Konditionen heißen wieder „wie der Betrieb“, halbe weist die Datenbank ab', async () => {
+    const id = await kundeAnlegen();
+    const name = `A2 Kond ${id.slice(0, 6)}`;
+    await updateCustomer(BETRIEB, id, { name, zahlungszielTage: 30, skontoProzent: 0, nachlassProzent: 5 });
+    expect(await zeile(id)).toMatchObject({ zahlungsziel_tage: 30, skonto_prozent: 0, skonto_tage: null, nachlass_prozent: 5 });
+    await updateCustomer(BETRIEB, id, { name, zahlungszielTage: null, skontoProzent: null, nachlassProzent: null });
+    expect(await zeile(id)).toMatchObject({ zahlungsziel_tage: null, skonto_prozent: null, nachlass_prozent: null });
+    for (const halb of [{ skontoProzent: 3 }, { skontoTage: 10 }, { zahlungszielTage: -1 }, { nachlassProzent: 100 }, { nachlassBezeichnung: 'ohne Satz' }]) {
+      await expect(updateCustomer(BETRIEB, id, { name, ...halb }), JSON.stringify(halb)).rejects.toThrow(/customers_konditionen/);
+    }
+  });
+
+  it('bleibt gleich: eine ältere App-Fassung schickt die Konditionen nicht mit — sie bleiben stehen', async () => {
+    const id = await kundeAnlegen();
+    const name = `A2 Alt ${id.slice(0, 6)}`;
+    await updateCustomer(BETRIEB, id, { name, zahlungszielTage: 30, skontoProzent: 3, skontoTage: 10 });
+    await updateCustomer(BETRIEB, id, { name, notes: 'nur die Notiz' });
+    expect(await zeile(id)).toMatchObject({ zahlungsziel_tage: 30, skonto_prozent: 3, skonto_tage: 10, notes: 'nur die Notiz' });
   });
 
   it('geleerte Felder bleiben leer — wie die Maske sie schickt', async () => {

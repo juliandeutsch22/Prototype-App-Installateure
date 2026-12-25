@@ -22,7 +22,7 @@ export type Aktenart = Exclude<Objektart, OhneAkte>;
 
 export type ObjektVerlaufArt =
   | 'angelegt' | 'geaendert' | 'geloescht'
-  | 'gemahnt' | 'ausgefuehrt' | 'konto_umgestellt' | 'urlaubsanspruch_angepasst' | 'urlaubsanspruch_entfernt'
+  | 'gemahnt' | 'mahnung_zurueckgenommen' | 'ausgefuehrt' | 'konto_umgestellt' | 'urlaubsanspruch_angepasst' | 'urlaubsanspruch_entfernt'
   // K7: eine zweite Leitung hat den zweiten Faktor zurückgesetzt.
   | 'zweiter_faktor_zurueckgesetzt'
   // F16: Rechnung oder Angebot per Mail — gesendet, gescheitert oder (noch) ohne Rückmeldung.

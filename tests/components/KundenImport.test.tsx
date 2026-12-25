@@ -122,6 +122,26 @@ describe('Kunden aus einer Datei', () => {
   });
 });
 
+/* G-11: die Vorgaben aus der Datei stehen in der Vorschau und gehen mit. */
+describe('Konditionen beim Einlesen (G-11)', () => {
+  it('nennt Zahlungsziel, Skonto und Nachlass in der Vorschau und übernimmt sie', async () => {
+    vorhanden.mockResolvedValue([]);
+    einspielen.mockResolvedValue({ angelegt: 1, uebersprungen: 0 });
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.upload(screen.getByLabelText('CSV-Datei'), datei(
+      'Name;Zahlungsziel;Skonto;Skontofrist;Nachlass\nBauträger;60;3;14;5\nFalsch;400;;;\n'));
+    expect(await screen.findByText(/Zahlungsziel 60 Tage · Skonto 3\s%\s?in 14 Tagen · Nachlass 5\s%/)).toBeInTheDocument();
+    expect(screen.getByText('Zeile 3: Das Zahlungsziel geht von 0 bis 365 Tagen.')).toBeInTheDocument();
+    expect(screen.getByText(/Skontofrist → Skontofrist/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: '1 Kunden übernehmen' }));
+    await waitFor(() => expect(einspielen).toHaveBeenCalledTimes(1));
+    expect(einspielen.mock.calls[0][0][0]).toMatchObject({
+      zahlungszielTage: 60, skontoProzent: 3, skontoTage: 14, nachlassProzent: 5,
+    });
+  });
+});
+
 /* A12 (Durchsicht 15.11.2026): die Kundenart für alle ohne Angabe in einem Zug, statt jede Akte einzeln. */
 describe('Kundenart beim Einlesen (A12)', () => {
   it('setzt die gewählte Kundenart bei denen ohne Angabe — wer eine hat, behält sie', async () => {

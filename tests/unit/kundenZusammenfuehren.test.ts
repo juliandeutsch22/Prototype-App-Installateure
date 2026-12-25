@@ -65,6 +65,15 @@ describe('Stammfelder beim Zusammenführen', () => {
     // Bleibt gleich: ohne UID keine Einwände.
     expect(wahlFehler(privat, geht, { vat_id: 'bleibt' })).toBeNull();
   });
+
+  it('G-11: Zahlungsziel, Skonto und Nachlass stehen je als eine Wahl da', () => {
+    const a = { ...bleibt, zahlungszielTage: 30, skontoProzent: 2, skontoTage: 7 };
+    const b = { ...geht, zahlungszielTage: 30, skontoProzent: 0, nachlassProzent: 5, nachlassBezeichnung: 'Stammkunde' };
+    expect(unterschiede(a, b).filter((f) => !unterschiede(bleibt, geht).includes(f))).toEqual(['skonto', 'nachlass']);
+    expect(vorgabeWahl(a, b)).toMatchObject({ skonto: 'bleibt', nachlass: 'geht' });
+    expect(wertDanach('skonto', a, b, { skonto: 'geht' })).toBe('kein Skonto');
+    expect(wertDanach('nachlass', a, b, { nachlass: 'geht' })).toBe('Nachlass 5 % (Stammkunde)');
+  });
 });
 
 describe('Was wandert und was gesagt wird', () => {

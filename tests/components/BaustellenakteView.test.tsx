@@ -159,9 +159,13 @@ const RECHNUNG = (id: string, p: Record<string, unknown> = {}) => ({
 });
 let rechnungen: ReturnType<typeof RECHNUNG>[] = [];
 const listInvoicesForProject = vi.fn(async () => rechnungen);
+/** Mahnungen des Rechnungsfensters (Paket 24, G-7/G-8) — ab Werk keine. */
+const listMahnungenZurRechnung = vi.fn<() => Promise<unknown[]>>(async () => []);
 vi.mock('@/lib/db/invoices', () => ({
   scheineAufRechnung: (c: string, ids: string[]) => scheineAufRechnung(c, ids),
   listInvoicesForProject: () => listInvoicesForProject(),
+  listMahnungenZurRechnung: () => listMahnungenZurRechnung(),
+  rueckgabenNachRechnung: async () => [],
 }));
 
 /*
@@ -1455,6 +1459,25 @@ describe('Übersicht: Einsätze, Material, Rechnungen (E84)', () => {
     expect(within(fenster).getByText('RE-2026-2')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  /*
+    Paket 24 (G-7, G-8): dasselbe Fenster nennt offene Mahnkosten; eine
+    zurückgenommene Mahnung zählt nicht mit. Gegenprobe: vorher fehlte die Zeile.
+  */
+  it('das Fenster der Akte nennt offene Mahnkosten — ohne die zurückgenommene Mahnung', async () => {
+    const m = (p: object) => ({ invoiceId: '2', stufe: 1, datum: '2026-10-20', frist: '2026-10-27', spesen: 5, angelegtAm: 1,
+      inhalt: { titel: 'x', stufe: 1, rechnung: { nummer: 'RE-2026-2' }, offen: 105, kosten: 5, zinsen: 0, forderung: 5, zeilen: [] }, ...p });
+    listMahnungenZurRechnung.mockResolvedValueOnce([
+      m({ id: 'm1' }),
+      m({ id: 'm2', stufe: 2, datum: '2026-10-30', angelegtAm: 2, zurueckgenommenAm: 3, zurueckgenommenGrund: 'Irrtum',
+        inhalt: { titel: 'x', stufe: 2, rechnung: { nummer: 'RE-2026-2' }, offen: 115, kosten: 10, zinsen: 0, forderung: 15, zeilen: [] } }),
+    ]);
+    rechnungen = [RECHNUNG('2', { invoiceDate: '2026-10-10', paymentStatus: 'Bezahlt', mahnstufe: 1, mahnspesen: 5, gemahntAm: '2026-10-20' })];
+    zeige();
+    await userEvent.click(await within(await block('Rechnungen')).findByRole('button', { name: /RE-2026-2/ }));
+    const fenster = await screen.findByRole('dialog');
+    expect((await within(fenster).findByText('Mahnkosten offen')).parentElement).toHaveTextContent(/€\s5,00/);
   });
 
   /*

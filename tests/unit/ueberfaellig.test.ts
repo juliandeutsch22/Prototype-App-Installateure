@@ -21,12 +21,18 @@ describe('istUeberfaellig', () => {
     expect(istUeberfaellig(r({ paymentStatus: 'Teilbezahlt', bezahltBetrag: 400, dueDate: HEUTE }), HEUTE)).toBe(false);
   });
 
-  it('erkennt eine offene Rechnung mit abgelaufenem Ziel, bevor die Liste den Stand umstellt', () => {
+  it('erkennt eine offene Rechnung mit abgelaufenem Ziel, auch wenn „Offen“ gespeichert ist', () => {
     expect(istUeberfaellig(r({}), HEUTE)).toBe(true);
   });
 
-  it('nimmt den Stand „Überfällig“ beim Wort, solange etwas offen ist', () => {
-    expect(istUeberfaellig(r({ paymentStatus: 'Überfällig', dueDate: '2099-01-01' }), HEUTE)).toBe(true);
+  /*
+    E-B7: DAS DATUM ENTSCHEIDET, nicht das gespeicherte Wort. Bis Paket 24
+    galt ein gespeichertes „Überfällig“ auch vor dem Ziel — die Rechnung stand
+    dann unter „Überfällig“, und Mahnen lehnte sie ab („noch nicht abgelaufen“).
+  */
+  it('ein gespeichertes „Überfällig“ zählt vor dem Ziel nicht', () => {
+    expect(istUeberfaellig(r({ paymentStatus: 'Überfällig', dueDate: '2099-01-01' }), HEUTE)).toBe(false);
+    expect(istUeberfaellig(r({ paymentStatus: 'Überfällig' }), HEUTE)).toBe(true);
   });
 
   it('nie bei bezahlt, überzahlt oder storniert', () => {

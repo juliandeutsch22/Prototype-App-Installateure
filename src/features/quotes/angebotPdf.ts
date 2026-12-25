@@ -1,5 +1,6 @@
 import type { Company, Customer, Quote } from '@/types';
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
@@ -59,6 +60,7 @@ export async function buildAngebotPdf(o: AngebotPdfOptionen) {
   ]);
   const { company, quote: q } = o;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  belegFestlegen(doc, { betrieb: company.id, art: 'angebot', nummer: q.quoteNumber, datum: q.quoteDate });
 
   /*
     DIE ANSCHRIFT DES KUNDEN, NICHT DER ORT DER LEISTUNG. Das Angebot geht an

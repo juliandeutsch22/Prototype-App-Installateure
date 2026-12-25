@@ -14,11 +14,13 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Invoice, InvoiceDiscount, Mahnung, MahnungInhalt, RechnungsKopf, WorkSheet } from '@/types';
-import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, type WithId } from './kern';
+import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
 import { PRAEFIX_VORGABE } from '@/lib/praefixe';
 import { RechnungsAntwortUnklar } from '@/lib/rechnungsAntwort';
+import { standHeute } from '@shared/forderungen';
+import { todayStr } from '@/lib/time';
 
 const RECHNUNGEN = 'invoices';
 const POSITIONEN = 'invoice_lines';
@@ -69,9 +71,19 @@ interface Abdeckungszeile {
  * holt sonst je Rechnung zwei — und der Buchhaltungs-Export läuft über
  * Hunderte.
  */
+/**
+ * „ÜBERFÄLLIG“ ENTSTEHT BEIM LESEN (E-B7, N-G-6), hier für jede Rechnung, die
+ * in die App kommt — Listen, Akten, Suche, Kontoauszug, Exporte und Archiv.
+ * Gespeichert steht oft noch „Offen“; darauf verlässt sich keine Stelle
+ * dahinter. `rechnungLesestellen.test.ts` hält jede Abfrage hierauf fest.
+ */
+export function mitStandHeute<T extends Parameters<typeof standHeute>[0]>(kopf: T): T {
+  return { ...kopf, paymentStatus: standHeute(kopf, todayStr()) };
+}
+
 /** Der Kopf als Rechnung, ohne Positionen und Abdeckung. */
 function kopfAlsRechnung(k: WithId<KopfZeile>): WithId<RechnungsKopf> {
-  const { discountMode, discountValue, discountLabel, ...rest } = k;
+  const { discountMode, discountValue, discountLabel, ...rest } = mitStandHeute(k);
   const kopf = rest as WithId<RechnungsKopf>;
   /*
     Drei Spalten, ein Feld. Ein Rabatt ist entweder ein Anteil oder ein
@@ -294,21 +306,25 @@ export type GemahnteRechnung = Pick<
   'id' | 'invoiceNumber' | 'customerName' | 'projectNumber' | 'totalBrutto' | 'paymentStatus' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist' | 'mahnspesen'
 >;
 
+/** Woraus sich der Zahlstand zum Tag des Exports ergibt (`standHeute`). */
+const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,ruecklass_betrag,ruecklass_bis,ruecklass_garantie_am';
+
 /**
  * Die Rechnungen, deren LETZTE Mahnung in einen Zeitraum fällt — nur der
  * Kopf, ohne Grenze. Nach dem Tag der Mahnung, nicht der Rechnung: eine
  * Rechnung vom Dezember, im Januar gemahnt, gehört mit der Mahnung ins neue
  * Jahr.
  */
-export function listGemahntInRange(companyId: string, von: string, bis: string) {
-  return abfragen<GemahnteRechnung>(RECHNUNGEN, companyId, {
-    spalten: 'id,invoice_number,customer_name,project_number,total_brutto,payment_status,mahnstufe,gemahnt_am,mahnfrist,mahnspesen',
+export async function listGemahntInRange(companyId: string, von: string, bis: string) {
+  const zeilen = await abfragen<GemahnteRechnung & Pick<Invoice, 'dueDate'>>(RECHNUNGEN, companyId, {
+    spalten: `id,invoice_number,customer_name,project_number,total_brutto,mahnstufe,gemahnt_am,mahnfrist,mahnspesen,${STAND_SPALTEN}`,
     wo: [
       { art: 'ab', feld: 'gemahntAm', wert: von },
       { art: 'bis', feld: 'gemahntAm', wert: bis },
     ],
     sortiere: { feld: 'gemahntAm' },
   });
+  return zeilen.map(mitStandHeute);
 }
 
 /** Was die Startseite von einer Rechnung mit Bankgarantie braucht. */
@@ -381,10 +397,12 @@ export async function listInvoicesInRange(companyId: string, von: string, bis: s
  * Die Rechnungs- und Stornonummern desselben Jahres VOR einem Zeitraum —
  * für die Lückenprüfung an der Grenze zweier Exporte (Durchsicht 15.11.2026,
  * G8). Nur die Nummern und was es braucht, um eine Stornorechnung ihrem Tag
- * zuzuordnen; das Jahr hat so viele Rechnungen, wie es hat.
+ * zuzuordnen; das Jahr hat so viele Rechnungen, wie es hat. Zählt der Betrieb
+ * durchlaufend (G-12), endet der Kreis nicht mit dem Jahr: dann kommt das
+ * Vorjahr dazu, sonst bliebe eine Lücke am Jahreswechsel unbemerkt.
  */
-export async function rechnungsnummernVorZeitraum(companyId: string, von: string): Promise<string[]> {
-  const jahrBeginn = `${von.slice(0, 4)}-01-01`;
+export async function rechnungsnummernVorZeitraum(companyId: string, von: string, durchlaufend = false): Promise<string[]> {
+  const jahrBeginn = `${Number(von.slice(0, 4)) - (durchlaufend ? 1 : 0)}-01-01`;
   if (von <= jahrBeginn) return [];
   const vortag = tagVerschoben(von, -1);
   const [rechnungen, stornos] = await Promise.all([
@@ -686,6 +704,30 @@ export async function listInvoicesForCustomer(
 export type NewInvoice = Omit<Invoice, 'id' | 'companyId' | 'createdAt'>;
 
 /**
+ * Eine Rechnung, wie die Ansicht sie zum Ausstellen gibt: ohne Nummer und
+ * ohne Tage. Datum, Zahlungsziel und Skontofrist rechnet die Datenbank aus der
+ * Vereinbarung in Tagen (Grenze 30) — ein Gerät mit falscher Uhr stellt so
+ * trotzdem richtig aus. Feste Tage nehmen Übernahme und Prüfungen; ein
+ * mitgeschicktes `invoiceDate` muss sonst der heutige Tag sein.
+ */
+export type Rechnungsentwurf = Omit<NewInvoice, 'invoiceNumber' | 'invoiceDate' | 'dueDate'> & {
+  invoiceDate?: string;
+  dueDate?: string;
+  zahlungszielTage?: number;
+  skontoTage?: number | null;
+};
+
+/** Was die Datenbank zu einer ausgestellten Rechnung sagt — diese Tage gehören auf den Beleg. */
+export interface Ausgestellt {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate?: string;
+  dueDate?: string;
+  skontoBis?: string;
+  bereits?: boolean;
+}
+
+/**
  * Ein leeres Datumsfeld ist NICHT angegeben, nicht „der 1. Jänner".
  *
  * In der App heisst „nicht angegeben" ein Leerstring — so gibt es ein
@@ -714,11 +756,12 @@ function leerAlsNull(wert: string | undefined): string | null | undefined {
  * nächsten neuen Feld auseinander, und eine Rechnung verlöre es still.
  */
 function anlegeDaten(
-  inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string },
+  inv: Rechnungsentwurf,
   zeitStand?: Record<string, number>,
 ) {
   const {
-    positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen, ...roh
+    positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen,
+    zahlungszielTage, skontoTage, ...roh
   } = inv;
   const kopf = {
     ...roh,
@@ -747,6 +790,8 @@ function anlegeDaten(
       discount_mode: discount?.mode ?? null,
       discount_value: discount?.value ?? null,
       discount_label: discount?.label ?? null,
+      // Grenze 30: Tage statt Daten — keine Spalten, die Datenbank rechnet daraus (`app.rechnungsfristen`).
+      ...(zahlungszielTage != null ? { zahlungsziel_tage: zahlungszielTage, skonto_tage: skontoTage ?? null } : {}),
       /*
         G-5: die Minuten je Zeitbuchung, wie die Vorschau sie sah — ein
         eigener Schlüssel im Kopf, nie in `p_belege` (dort liest die
@@ -791,11 +836,11 @@ function anlegeDaten(
  */
 export async function rechnungAusstellen(
   companyId: string,
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: Rechnungsentwurf,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
   /** G-5: Minuten je Zeitbuchung aus der Vorschau (`zeitbuchungenMinuten`) — die Datenbank vergleicht sie. */
   zeitStand?: Record<string, number>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   void companyId;
   return ausstellenAufruf('rechnung_ausstellen', {
     ...anlegeDaten(inv, zeitStand),
@@ -816,7 +861,7 @@ export async function rechnungAusstellen(
 async function ausstellenAufruf(
   funktion: 'rechnung_ausstellen' | 'rechnung_ersetzen',
   args: Record<string, unknown>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   const { data, error } = await derClient().rpc(funktion, args)
     .then((antwort) => antwort, () => { throw new RechnungsAntwortUnklar(); });
   if (error) {
@@ -830,11 +875,15 @@ async function ausstellenAufruf(
       || typeof data.invoice_number !== 'string' || !data.invoice_number.trim()) {
     throw new RechnungsAntwortUnklar();
   }
-  const r = data as { id: string; invoice_number: string; invoice_date?: string; bereits?: boolean };
+  const r = data as {
+    id: string; invoice_number: string; invoice_date?: string; due_date?: string | null; skonto_bis?: string | null; bereits?: boolean;
+  };
   return {
     id: String(r.id),
     invoiceNumber: String(r.invoice_number),
     ...(typeof r.invoice_date === 'string' ? { invoiceDate: r.invoice_date } : {}),
+    ...(typeof r.due_date === 'string' ? { dueDate: r.due_date } : {}),
+    ...(typeof r.skonto_bis === 'string' ? { skontoBis: r.skonto_bis } : {}),
     ...(r.bereits === true ? { bereits: true } : {}),
   };
 }
@@ -849,9 +898,9 @@ async function ausstellenAufruf(
 export async function rechnungErsetzen(
   companyId: string,
   alt: { id: string; grund: string },
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: Rechnungsentwurf,
   nummer: { praefix?: string; versuch?: string },
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   void companyId;
   return ausstellenAufruf('rechnung_ersetzen', {
     p_alt: alt.id,
@@ -895,17 +944,6 @@ export async function rechnungVersuchKlaeren(versuch: string): Promise<VersuchGe
   throw new RechnungsAntwortUnklar();
 }
 
-/**
- * Den Fälligkeitsstand setzen — und NUR den.
- *
- * „Bezahlt", „Teilbezahlt" und „Überzahlt" stehen hier bewusst nicht zur
- * Auswahl: sie ergeben sich aus den Zahlungseingängen, und die Datenbank
- * weist einen Schreibversuch von Hand ab (`app.rechnung_eingefroren`). Ein
- * Aufruf, der dort scheitert, gehört gar nicht erst in den Typ — sonst sieht
- * die Ansicht eine Möglichkeit, die es nicht gibt.
- */
-export type SetzbarerStand = Extract<Invoice['paymentStatus'], 'Offen' | 'Überfällig'>;
-
 /** Die Ablöse eines Rücklasses durch Bankgarantie — oder `null`, um sie zurückzunehmen. */
 export interface Bankgarantie {
   am: string;
@@ -921,13 +959,6 @@ export function bankgarantieSetzen(id: string, g: Bankgarantie | null): Promise<
     ruecklassGarantieNr: g?.nummer?.trim() || null,
     ruecklassGarantieBis: g?.bis || null,
   });
-}
-
-export function updateInvoiceStatus(
-  id: string,
-  paymentStatus: SetzbarerStand,
-): Promise<void> {
-  return aendern(RECHNUNGEN, id, { paymentStatus });
 }
 
 /**
@@ -1008,9 +1039,9 @@ export async function schlussrechnungenOhneAbzug(): Promise<SchlussOhneAbzug[]> 
  * als gemahnt da, ohne dass je ein Schreiben entstanden wäre, und die
  * nächste Stufe begänne bei zwei.
  *
- * „Überfällig“ setzt die Datenbank nur aus „Offen“: bei einer angezahlten
- * Rechnung sagt „Teilbezahlt“ mehr, und den Stand bestimmen dort die
- * Zahlungseingänge.
+ * „Überfällig“ schreibt die Datenbank dabei nur aus „Offen“ — für ältere
+ * App-Fassungen; gelesen wird der Stand aus Fälligkeit und Rest
+ * (`mitStandHeute`).
  */
 export async function mahnungFesthalten(
   id: string,
@@ -1033,9 +1064,111 @@ export async function mahnungFesthalten(
   return data as string;
 }
 
+/** Die jüngste Mahnung zurücknehmen (G-7) — Stufe, Tag, Frist und Spesen setzt die Datenbank auf den Stand davor. */
+export async function mahnungZuruecknehmen(mahnungId: string, grund: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnung_zuruecknehmen', { p_mahnung: mahnungId, p_grund: grund });
+  if (error) throw new Error(error.message);
+}
+
+/** Eine beglichene Rechnung, auf der nur noch Mahnspesen und Zinsen offen sind (G-8). */
+export interface MahnkostenOffen {
+  rechnung: WithId<RechnungsKopf>;
+  /** Was die letzte gültige Mahnung gefordert hat. */
+  gefordert: number;
+  offen: number;
+}
+
+/**
+ * Beglichene Rechnungen mit offenen Mahnkosten, älteste Mahnung zuerst —
+ * über alle, nicht nur die geladenen: gerade die älteren sieht sonst niemand.
+ */
+export async function mahnkostenOffen(companyId: string): Promise<MahnkostenOffen[]> {
+  // Blättert: was niemand einträgt oder erlässt, sammelt sich über die Jahre an.
+  const geholt = await rpcAlle<{ invoice_id: string; gefordert: number | string; offen: number | string }>('mahnkosten_offen');
+  const zeilen = [...new Map(geholt.map((z) => [z.invoice_id, z])).values()];
+  if (zeilen.length === 0) return [];
+  const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
+    wo: [{ art: 'in', feld: 'id', werte: zeilen.map((z) => z.invoice_id) }],
+    spalten: KOPF_SPALTEN,
+  });
+  const nachId = new Map(koepfe.map((k) => [k.id, kopfAlsRechnung(k)]));
+  return zeilen.flatMap((z) => {
+    const rechnung = nachId.get(z.invoice_id);
+    return rechnung ? [{ rechnung, gefordert: Number(z.gefordert), offen: Number(z.offen) }] : [];
+  });
+}
+
+/** Eine Rückgabe auf Ware, die der Kunde schon verrechnet bekam (G-10). */
+export interface RueckgabeNachRechnung {
+  id: string;
+  rechnungId: string;
+  rechnungNummer: string;
+  kunde: string;
+  artikel: string;
+  einheit: string;
+  /** Was zu viel verrechnet ist — höchstens die zurückgegebene Menge. */
+  menge: number;
+  /** Dieser Teil zum Preis der Rechnung; bei einer geklärten nicht mehr gerechnet. */
+  netto?: number;
+  /** Wann das Lager sie angenommen hat. */
+  am: number;
+  geklaertAm?: number;
+  geklaertVonName?: string;
+  vermerk?: string;
+}
+
+/** Offen über alle Baustellen — oder mit Rechnung alles zu ihr, auch das Geklärte. */
+export async function rueckgabenNachRechnung(rechnungId?: string): Promise<RueckgabeNachRechnung[]> {
+  const zeilen = await rpcAlle<{
+    retoure_id: string; invoice_id: string; invoice_number: string; customer_name: string; artikel: string; einheit: string | null;
+    menge: number | string; netto: number | string | null; am: string;
+    geklaert_am: string | null; geklaert_von_name: string | null; vermerk: string | null;
+  }>('rueckgaben_nach_rechnung', { p_invoice: rechnungId ?? null });
+  return zeilen.map((z) => ({
+    id: z.retoure_id, rechnungId: z.invoice_id, rechnungNummer: z.invoice_number, kunde: z.customer_name,
+    artikel: z.artikel, einheit: z.einheit || 'Stk', menge: Number(z.menge), am: Date.parse(z.am),
+    ...(z.netto != null ? { netto: Number(z.netto) } : {}),
+    ...(z.geklaert_am ? { geklaertAm: Date.parse(z.geklaert_am) } : {}),
+    ...(z.geklaert_von_name ? { geklaertVonName: z.geklaert_von_name } : {}),
+    ...(z.vermerk ? { vermerk: z.vermerk } : {}),
+  }));
+}
+
+/** Vermerken, wie die Rückgabe mit dem Kunden geklärt wurde — sie verschwindet damit von der Startseite. */
+export async function rueckgabeKlaeren(id: string, vermerk: string): Promise<void> {
+  const { error } = await derClient().rpc('rueckgabe_klaeren', { p_retoure: id, p_vermerk: vermerk });
+  if (error) throw new Error(error.message);
+}
+
+export async function rueckgabeWiederOeffnen(id: string): Promise<void> {
+  const { error } = await derClient().rpc('rueckgabe_wieder_oeffnen', { p_retoure: id });
+  if (error) throw new Error(error.message);
+}
+
+/** Auf die offenen Mahnkosten einer beglichenen Rechnung verzichten — Vermerk mit Grund, kein Eingang (G-8). */
+export async function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnkosten_verzichten', { p_invoice: rechnungId, p_grund: grund });
+  if (error) throw new Error(error.message);
+}
+
+export async function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {
+  const { error } = await derClient().rpc('mahnkosten_verzicht_aufheben', { p_invoice: rechnungId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Den Zahlstand EINER Rechnung neu rechnen (Grenze 29) — für ältere
+ * Schlussrechnungen mit Rest null, die „Offen“ stehen. Gibt den neuen Stand zurück.
+ */
+export async function zahlstandNeuRechnen(rechnungId: string): Promise<Invoice['paymentStatus']> {
+  const { data, error } = await derClient().rpc('zahlstand_neu_rechnen', { p_invoice: rechnungId });
+  if (error) throw new Error(error.message);
+  return data as Invoice['paymentStatus'];
+}
+
 const MAHNUNGEN = 'mahnungen';
 
-/** Die Mahnungen eines Zeitraums, nach ihrem Tag — für das Belegarchiv, ohne Grenze. */
+/** ALLE Mahnungen eines Zeitraums, nach ihrem Tag — für das Belegarchiv, ohne Grenze; auch zurückgenommene, dort gekennzeichnet. */
 export function listMahnungenInRange(companyId: string, von: string, bis: string) {
   return abfragen<Mahnung>(MAHNUNGEN, companyId, {
     wo: [
@@ -1046,7 +1179,7 @@ export function listMahnungenInRange(companyId: string, von: string, bis: string
   });
 }
 
-/** Die Mahnungen einer Rechnung, älteste zuerst — für das erneute Laden. */
+/** ALLE Mahnungen einer Rechnung, älteste zuerst, auch zurückgenommene — gerechnet wird nur mit `gueltigeMahnungen`. */
 export async function listMahnungenZurRechnung(companyId: string, invoiceId: string) {
   const alle = await abfragen<Mahnung>(MAHNUNGEN, companyId, {
     wo: [{ art: 'gleich', feld: 'invoiceId', wert: invoiceId }],

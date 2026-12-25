@@ -25,6 +25,15 @@ import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlsta
 /** Die Zahlstände, nach denen die Liste genau filtert — auch über `?status=`. */
 export const FILTERSTATI = ['Offen', 'Überfällig', 'Teilbezahlt', 'Bezahlt', 'Überzahlt', 'Storniert'] as const satisfies readonly Invoice['paymentStatus'][];
 
+/**
+ * Beglichen, aber Mahnspesen oder Zinsen offen (G-8) — kein Zahlstand der
+ * Rechnung, deshalb nicht unter `FILTERSTATI`: „Offen“ zählt sie weiter nicht mit.
+ */
+export const MAHNKOSTEN_OFFEN = 'Mahnkosten offen';
+
+/** Was die Auswahl nach Stand anbietet, in dieser Reihenfolge. */
+export const STANDWAHL = [...FILTERSTATI, MAHNKOSTEN_OFFEN] as const;
+
 /** Die drei Ansichten der Segmente; die genaue Auswahl nach Stand kommt dazu. */
 export type Bereich = 'offen' | 'erledigt' | 'alle';
 // eslint-disable-next-line react-refresh/only-export-components
@@ -33,7 +42,7 @@ export const BEREICHE: readonly { wert: Bereich; text: string }[] = [
   { wert: 'erledigt', text: 'Erledigt' },
   { wert: 'alle', text: 'Alle' },
 ];
-export type RechnungsFilter = Bereich | (typeof FILTERSTATI)[number];
+export type RechnungsFilter = Bereich | (typeof STANDWAHL)[number];
 
 /** Höchstens so viele Zeilen je Gruppe, dann „und N weitere anzeigen“ (Regel 4). */
 export const GRUPPE_HOECHSTENS = 20;

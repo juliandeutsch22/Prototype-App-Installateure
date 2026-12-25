@@ -433,3 +433,38 @@ describe('G-1: Nummer ohne Vorsatz, Datum und fremde Kennung im Zweck', () => {
     expect(b.stufe).toBe('passt');
   });
 });
+
+/*
+  G-12: zählt der Betrieb durchlaufend, steht kein Jahr in der Nummer. Ohne
+  die Anpassung fand der Abgleich eine schon bezahlte „RE-1043“ nicht mehr,
+  und „1043“ allein gar nicht.
+*/
+describe('G-12: Rechnungsnummern ohne Jahr', () => {
+  const DURCH = [{ ab: 2027, beginn: 1000, durchlaufend: true }];
+  const re = rechnung(1, { id: 'r1043', invoiceNumber: 'RE-1043', customerName: 'Gruber', totalBrutto: 900 });
+
+  it('mit Vorsatz ganz, ohne nur als schwacher Hinweis', () => {
+    expect(nummerImText('RE-1043', 'Rechnung RE 1043 danke')).toBe(2);
+    expect(nummerImText('RE-1043', 'RE1043')).toBe(2);
+    expect(nummerImText('RE-1043', 'Rechnung 1043')).toBe(1);
+    expect(nummerImText('RE-1043', 'RE-10430')).toBe(0);
+    expect(nummerImText('RE-2027', 'Wartung 2027')).toBe(0);
+    expect(nummerImText('RE-0043', 'Top 43')).toBe(0);
+  });
+
+  it('vorgewählt mit Vorsatz; ohne ihn nur, wenn der Betrag passt', () => {
+    expect(abgleichen([buchung(900, 'RE-1043')], [re])[0]).toMatchObject({ stufe: 'passt', teile: [{ rechnungId: 'r1043', betrag: 900 }] });
+    expect(abgleichen([buchung(900, 'Rechnung 1043')], [re])[0].stufe).toBe('passt');
+    expect(abgleichen([buchung(100, 'Kundennummer 1043')], [re])[0].stufe).toBe('pruefen');
+  });
+
+  it('Kandidaten: beide Formen, solange beide im Umlauf sind', () => {
+    expect(nummernImText('RE 1043 und RE-2026-1050', 'RE', DURCH)).toEqual(['RE-2026-1050', '2026-1050', 'RE-1043', 'RE-2026']);
+    expect(nummernImText('Rechnung Nr. 1043, Tel 0316 4711', '', DURCH)).toEqual(['1043']);
+  });
+
+  it('bleibt gleich: ohne durchlaufende Zählung keine Kandidaten ohne Jahr', () => {
+    expect(nummernImText('RE 1043 und RE-2026-1050', 'RE')).toEqual(['RE-2026-1050', '2026-1050']);
+    expect(nummernImText('RE 1043', 'RE', [{ ab: 2027, beginn: 1, durchlaufend: false }])).toEqual([]);
+  });
+});

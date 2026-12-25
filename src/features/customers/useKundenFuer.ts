@@ -3,6 +3,24 @@ import type { Customer } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { kundenNachNamen, listCustomersByIds } from '@/lib/db/customers';
 
+/** Was doppelt kommt, zählt einmal — der spätere Stand gilt. */
+export const ohneDoppelte = (kunden: WithId<Customer>[]) => [...new Map(kunden.map((k) => [k.id, k])).values()];
+
+/** Kunden nach Kennung und nach Namen (kleingeschrieben verglichen); leere Angaben zählen nicht. */
+export async function kundenDazu(
+  companyId: string,
+  ids: readonly (string | undefined | null)[],
+  namen: readonly (string | undefined | null)[],
+): Promise<WithId<Customer>[]> {
+  const i = ids.filter((x): x is string => !!x);
+  const n = namen.map((x) => (x ?? '').trim().toLowerCase()).filter(Boolean);
+  const [a, b] = await Promise.all([
+    i.length ? listCustomersByIds(companyId, i) : [],
+    n.length ? kundenNachNamen(companyId, n) : [],
+  ]);
+  return ohneDoppelte([...a, ...b]);
+}
+
 /**
  * GENAU DIE KUNDEN, DIE EINE ANSICHT BRAUCHT (Ladezeit, 19.10.2026).
  *
@@ -46,13 +64,10 @@ export function useKundenFuer(
       Nicht verworfen, wenn sich die Liste inzwischen geändert hat: dazugelegt
       wird nur, und was einmal geholt ist, stimmt auch für den nächsten Stand.
     */
-    Promise.all([
-      neueIds.length ? listCustomersByIds(companyId, neueIds) : Promise.resolve([]),
-      neueNamen.length ? kundenNachNamen(companyId, neueNamen) : Promise.resolve([]),
-    ])
-      .then(([a, b]) => {
+    kundenDazu(companyId, neueIds, neueNamen)
+      .then((neu) => {
         if (!aktiv.current) return;
-        setKunden((alt) => [...new Map([...alt, ...a, ...b].map((k) => [k.id, k])).values()]);
+        setKunden((alt) => ohneDoppelte([...alt, ...neu]));
       })
       .catch(() => {
         // Beim nächsten Stand noch einmal versuchen.

@@ -344,3 +344,51 @@ export function nachTabelle(doc: jsPDF, abstand = 12): number {
   const letzte = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable;
   return (letzte?.finalY ?? 120) + abstand;
 }
+
+/** Was einen Beleg eindeutig macht — daraus entsteht seine Dateikennung. */
+export interface BelegKennung {
+  betrieb: string;
+  /** `rechnung`, `storno`, `mahnung-2`, `angebot` … — zwei Belege zu einer Nummer sind zwei Dateien. */
+  art: string;
+  nummer: string;
+  /** Der Tag auf dem Beleg (JJJJ-MM-TT). */
+  datum: string;
+}
+
+/**
+ * 32 Hexadezimalzeichen aus einem Text: vier Durchgänge FNV-1a (32 Bit).
+ *
+ * KEIN SICHERHEITSMERKMAL, nur eine Kennung, die für denselben Beleg gleich
+ * bleibt. `crypto.subtle` rechnete ein Promise, und das Rechnungs-PDF
+ * entsteht synchron.
+ */
+function kennungAusText(text: string): string {
+  let hex = '';
+  for (let lauf = 0; lauf < 4; lauf++) {
+    let h = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(`${lauf}|${text}`)) h = Math.imul(h ^ byte, 0x01000193) >>> 0;
+    hex += h.toString(16).padStart(8, '0');
+  }
+  return hex;
+}
+
+/**
+ * Erstellungsdatum und Dateikennung des PDFs aus dem Beleg (G-17).
+ *
+ * jsPDF schreibt sonst die Uhrzeit von jetzt und eine Zufallszahl in jede
+ * Datei: zwei Abrufe derselben Rechnung hatten verschiedene Prüfsummen, und
+ * die im Versandprotokoll liess sich nie nachrechnen. So entsteht aus
+ * demselben Beleg, denselben Stammdaten und derselben Gestaltung dieselbe
+ * Datei.
+ *
+ * MITTAG IN WELTZEIT, als fester Text: ein `Date` schriebe jsPDF in der
+ * Zeitzone des Geräts, und derselbe Beleg wäre am Handy im Urlaub ein anderer.
+ *
+ * EIN TAG, DEN DAS PDF-FORMAT NICHT KENNT, darf keinen Beleg verhindern —
+ * jsPDF wirft dann. Die Kennung bleibt auch in diesem Fall fest.
+ */
+export function belegFestlegen(doc: jsPDF, k: BelegKennung): void {
+  doc.setFileId(kennungAusText([k.betrieb, k.art, k.nummer, k.datum].join('|')));
+  if (!/^20[0-2]\d-(0\d|1[0-2])-([0-2]\d|3[01])$/.test(k.datum)) return;
+  doc.setCreationDate(`D:${k.datum.replace(/-/g, '')}120000+00'00'`);
+}

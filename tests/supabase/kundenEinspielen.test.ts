@@ -71,6 +71,29 @@ describe('Übernahme', () => {
     expect(await namen(FREMD)).toEqual(['Maier GmbH']);
   });
 
+  /* G-11: Zahlungsziel, Skonto und Nachlass aus der Datei. */
+  it('schreibt die Konditionen in ihre Felder — und lässt bestehende Kunden, wie sie sind', async () => {
+    const lies = async (name: string) => (await admin.from('customers')
+      .select('zahlungsziel_tage, skonto_prozent, skonto_tage, nachlass_prozent, nachlass_bezeichnung')
+      .eq('company_id', BETRIEB).eq('name', name).single()).data;
+    await admin.from('customers').update({ zahlungsziel_tage: 21 }).eq('company_id', BETRIEB).eq('name', 'Familie Huber');
+    const r = await kundenEinspielen([
+      { ...kunde('Bauträger X'), zahlungszielTage: 60, skontoProzent: 3, skontoTage: 14, nachlassProzent: 2.5, nachlassBezeichnung: 'Rahmenvertrag' },
+      { ...kunde('Ohne Angabe Y') },
+      { ...kunde('Familie Huber'), zahlungszielTage: 90, nachlassProzent: 10 },
+    ]);
+    expect(r).toEqual({ angelegt: 2, uebersprungen: 1 });
+    expect(await lies('Bauträger X')).toEqual({
+      zahlungsziel_tage: 60, skonto_prozent: 3, skonto_tage: 14, nachlass_prozent: 2.5, nachlass_bezeichnung: 'Rahmenvertrag',
+    });
+    const leer = { skonto_prozent: null, skonto_tage: null, nachlass_prozent: null, nachlass_bezeichnung: null };
+    expect(await lies('Ohne Angabe Y')).toEqual({ zahlungsziel_tage: null, ...leer });
+    expect(await lies('Familie Huber')).toEqual({ zahlungsziel_tage: 21, ...leer });
+    // Was die Regel am Kunden abweist, weist sie auch hier ab — und dann kommt keiner.
+    await expect(kundenEinspielen([kunde('Gut Z'), { ...kunde('Schlecht Z'), zahlungszielTage: 400 }])).rejects.toThrow();
+    expect(await namen()).not.toContain('Gut Z');
+  });
+
   it('schreibt alle oder keinen', async () => {
     await expect(kundenEinspielen([kunde('Gültig OG'), kunde('   ')])).rejects.toThrow('braucht einen Namen');
     expect(await namen()).not.toContain('Gültig OG');

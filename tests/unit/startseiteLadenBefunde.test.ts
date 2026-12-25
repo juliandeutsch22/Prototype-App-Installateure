@@ -51,6 +51,7 @@ vi.mock('@/lib/db/invoices', () => ({
   listUnpaidInvoiceKoepfe: vi.fn(async () => []),
   listInvoicesByIds: vi.fn(async () => []),
   listGarantienEndenIn: vi.fn(async () => []),
+  rueckgabenNachRechnung: vi.fn(async () => []),
   scheineUnverrechnetStand: (bis: string) => scheineUnverrechnetStand(bis),
 }));
 vi.mock('@/lib/db/zahlungen', () => ({ listZahlungenImZeitraum: vi.fn(async () => []) }));

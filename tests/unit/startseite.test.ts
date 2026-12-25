@@ -855,6 +855,46 @@ describe('Sonderurlaub auf der Startseite (Plan 10.3)', () => {
 });
 
 /*
+  RÜCKGABE NACH DER RECHNUNG (G-10, Paket 24): bis sie geklärt ist, bei
+  Buchhaltung und Leitung. Gegenprobe: ohne den Abschnitt bleibt beides leer.
+*/
+describe('Rückgabe nach Rechnung', () => {
+  const umfeldB = (rolle: Umfeld['rolle']): Umfeld => ({
+    rolle, heute: HEUTE, jetzt: JETZT, darf: () => true, urlaubEntscheiden: false,
+  });
+  const r = (nr: number) => ({
+    id: `o${nr}`, rechnungId: `r${nr}`, rechnungNummer: `RE-${nr}`, kunde: 'Familie Huber', artikel: 'Muffe', einheit: 'Stk',
+    menge: 2, netto: 24, am: Date.UTC(2026, 8, 20 + nr, 10),
+  });
+
+  it('Buchhaltung: je Rückgabe eine Zeile, die die Rechnung öffnet', () => {
+    const a = startseite({ rueckgaben: [r(1), r(2)] }, umfeldB('buchhaltung')).abschnitte.find((x) => x.key === 'rueckgabe')!;
+    expect(a).toMatchObject({ titel: 'Rückgabe nach Rechnung', anzahl: 2 });
+    expect(a.zeilen[0]).toMatchObject({
+      titel: 'Familie Huber', status: { text: 'zurück 21.09.', ton: 'warn' }, schritt: 'Gutschrift klären', to: '/invoices?suche=RE-1&oeffnen=r1',
+    });
+    expect(a.zeilen[0].detail).toMatch(/^RE-1 · 2\sStk Muffe$/);
+  });
+
+  it('Leitung: eine Zeile — bei einer mit Sprung zur Rechnung, bei mehreren zur Liste', () => {
+    const thema = (liste: ReturnType<typeof r>[]) =>
+      startseite({ rueckgaben: liste }, umfeldB('leitung')).abschnitte.flatMap((x) => x.zeilen).find((z) => z.key === 'rueckgabe');
+    expect(thema([r(1)])).toMatchObject({ titel: '1 Rückgabe nach Rechnung', to: '/invoices?suche=RE-1&oeffnen=r1' });
+    // Mehr, als ein Abschnitt zeigt: gezählt werden alle.
+    expect(thema(Array.from({ length: 9 }, (_, i) => r(i + 1)))).toMatchObject({ titel: '9 Rückgaben nach Rechnung', to: '/invoices' });
+  });
+
+  it('gleich bleibt: ohne Rückgabe steht nichts da', () => {
+    for (const rolle of ['buchhaltung', 'leitung'] as const) {
+      for (const d of [{}, { rueckgaben: [] }]) {
+        const s = startseite(d, umfeldB(rolle));
+        expect(s.abschnitte.some((x) => x.key === 'rueckgabe' || x.zeilen.some((z) => z.key === 'rueckgabe'))).toBe(false);
+      }
+    }
+  });
+});
+
+/*
   BANKGARANTIE ENDET (10.10.2026). Endet die Garantie, mit der ein Rücklass
   abgelöst wurde, gehört die Urkunde zurück — sonst verrechnet die Bank
   weiter. 30 Tage davor „endet“, bis 30 Tage danach „Urkunde zurückfordern“.

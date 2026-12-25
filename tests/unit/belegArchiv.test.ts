@@ -317,6 +317,24 @@ describe('Belegarchiv: Angebote, Handwerksscheine, Mahnungen (seit 10.10.2026)',
     expect(new TextDecoder().decode(dateien.get('Hinweise.txt'))).toContain('Mahnungen als PDF: 2');
   });
 
+  // Paket 24 (G-7). Gegenprobe: ohne die Kennzeichnung hieße die Datei wie eine gültige Mahnung.
+  it('eine zurückgenommene Mahnung bleibt dabei — am Namen und in den Hinweisen erkennbar, und sie belegt den Mahnstand nicht', async () => {
+    const gemahnt = [{
+      id: 'r1', invoiceNumber: 'RE-2026-0001', customerName: 'Hausverwaltung Nord', projectNumber: 'B-1',
+      totalBrutto: 720, paymentStatus: 'Offen', mahnstufe: 2, gemahntAm: '2026-04-20', mahnfrist: '2026-05-04', mahnspesen: 10,
+    }] as GemahnteRechnung[];
+    const e = await belegArchiv({
+      company: firma, rechnungen: [], kunden: [], ...JAHR, gemahnt,
+      mahnungen: [mahnung('m2', { zurueckgenommenAm: Date.UTC(2026, 3, 21), zurueckgenommenGrund: 'Zahlung war schon da' })],
+    });
+    const namen = [...(await entpacken(e.blob)).keys()].filter((n) => n.startsWith('Mahnungen/'));
+    expect(namen).toEqual(['Mahnungen/Mahnung_RE-2026-0001_2026-04-20_zurueckgenommen.pdf']);
+    expect(e.hinweise).toEqual([
+      'RE-2026-0001: Mahnung vom 20.04.2026 wurde zurückgenommen (Zahlung war schon da).',
+      expect.stringContaining('entstand, bevor Senklot Mahnungen einzeln speicherte'),
+    ]);
+  });
+
   it('Gegenprobe: ausserhalb des Zeitraums nicht dabei, unlesbarer Inhalt genannt, gleicher Name nicht überschrieben', async () => {
     const e = await belegArchiv({
       company: firma, rechnungen: [], kunden: [], ...JAHR,

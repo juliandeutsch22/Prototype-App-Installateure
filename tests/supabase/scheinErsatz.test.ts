@@ -31,12 +31,12 @@ async function schein(status: string, p: { ersetzt?: string; betrieb?: string } 
   return id;
 }
 
-async function rechnung(scheine: string[], payment_status = 'Offen'): Promise<string> {
+async function rechnung(scheine: string[], payment_status = 'Offen', due_date = '2099-10-29'): Promise<string> {
   const id = crypto.randomUUID();
   laufend += 1;
   const { error } = await admin.from('invoices').insert({
     id, company_id: B, invoice_number: `RE-2026-${laufend}`, project_number: 'SE-1', customer_name: 'Familie Huber',
-    invoice_date: '2026-10-15', due_date: '2026-10-29', total_netto: 100, total_vat: 20, total_brutto: 120,
+    invoice_date: '2026-10-15', due_date, total_netto: 100, total_vat: 20, total_brutto: 120,
     payment_status, art: 'einzel',
   });
   if (error) throw new Error(error.message);
@@ -82,6 +82,14 @@ describe('vor dem Storno: schein_verrechnung', () => {
     expect(error).toBeNull();
     const nummer = (await admin.from('invoices').select('invoice_number').eq('id', r).single()).data?.invoice_number;
     expect(data).toEqual({ verrechnet: true, grund: 'rechnung', rechnungen: [{ nummer, zahlung: 'Offen' }] });
+  });
+
+  // N-G-6 (E-B7): gespeichert steht „Offen“, das Ziel ist vorbei. Ohne `20261227010000_rechnungsstand_heute.sql` steht hier „Offen“.
+  it('nach dem Zahlungsziel heißt sie „Überfällig“, auch wenn niemand die Rechnungsliste geöffnet hat', async () => {
+    const s = await schein('Unterschrieben');
+    await rechnung([s], 'Offen', '2026-10-29');
+    const { data } = await chef.client.rpc('schein_verrechnung', { p_id: s });
+    expect((data as { rechnungen: { zahlung: string }[] }).rechnungen.map((r) => r.zahlung)).toEqual(['Überfällig']);
   });
 
   it('die Projektleitung ohne Freigabe erfährt DASS, nicht welche Rechnung', async () => {

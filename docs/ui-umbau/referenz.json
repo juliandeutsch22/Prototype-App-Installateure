@@ -2,15 +2,15 @@
   "hinweis": "Erzeugt von tests/unit/belegReferenz.test.ts aus festen Testdaten (Uhr 07.10.2026 10:00, feste Zufallsfolge). Neu schreiben nur bei absichtlicher Änderung eines Belegs: REFERENZ_SCHREIBEN=1.",
   "dateien": {
     "rechnung.pdf": {
-      "sha256": "7be65277284fe9a89d7ff323f96b0531122b1387fd04117ca360f49bc7a94c05",
+      "sha256": "9c23eb499a1e0243cd3d30a31e970a388e58bd336121b6c74946c5c75a6ac1c3",
       "bytes": 13509
     },
     "stornorechnung.pdf": {
-      "sha256": "5c488926cf12607a79b137c839afba147d419b8ebbc11d6bd6a102680a8b9dd3",
+      "sha256": "8e71ce40f1f14e4d71df70584b01652e058d860dca1bcc341b72076edad1f679",
       "bytes": 7858
     },
     "mahnung.pdf": {
-      "sha256": "f1d061a1d1d1f28cf864220a45245831728d109dfedaa8e1af020c61e92ce05d",
+      "sha256": "253298b42944fe1f3e20fb9dfce641fd70a192683586286457f8a46a5fc84330",
       "bytes": 8248
     },
     "handwerksschein.pdf": {
@@ -38,7 +38,7 @@
       "bytes": 1306
     },
     "belegarchiv.zip": {
-      "sha256": "2641044b67975539753a5a2b55b225aecc19550b0872db4e9a128ed76d034084",
+      "sha256": "04c92ba7d1e1fdf819e4a9297bbb513babe52d2d1211dac91e77e20b112f5651",
       "bytes": 49001
     }
   }
