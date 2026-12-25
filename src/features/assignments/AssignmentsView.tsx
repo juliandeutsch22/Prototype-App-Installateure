@@ -59,6 +59,9 @@ import { BearbeitenKnopf, KopierenKnopf, LoeschenKnopf } from '@/components/Symb
  * des Wochenplans (`EinsatzFormular`). Hier bleibt der ganze Tag auf einer
  * Seite: Formular, Termine des Tages und alle Einsätze darunter.
  */
+/** Nichts Ungespeichertes im Formular. */
+const FORMULAR_LEER = { geaendert: false, speichert: false };
+
 export default function AssignmentsView() {
   const { user, company, einblick } = useAuth();
   const toast = useToast();
@@ -187,8 +190,16 @@ export default function AssignmentsView() {
     eine Baustelle mitgeben.
   */
   const amHandy = useAmHandy();
-  const [blatt, setBlatt] = useState(!!uebergabe?.projectNumber);
-  const [blattStand, setBlattStand] = useState({ geaendert: false, speichert: false });
+  const [imBlatt, setImBlatt] = useState(amHandy);
+  const [blatt, setBlatt] = useState(amHandy && !!uebergabe?.projectNumber);
+  const [formularStand, setFormularStand] = useState(FORMULAR_LEER);
+  /*
+    WER DAS GERÄT DREHT, VERLIERT NICHTS: quer ist ein Handy so breit wie ein
+    Tablet. Das Formular wechselt seinen Ort deshalb erst, wenn weder das Blatt
+    offen ist noch etwas Ungespeichertes darin steht.
+  */
+  if (imBlatt !== amHandy && !blatt && !formularStand.geaendert && !formularStand.speichert) setImBlatt(amHandy);
+  const blattZu = () => { setBlatt(false); setFormularStand(FORMULAR_LEER); };
   /** Das Formular — „Bearbeiten“ in der Tagesübersicht springt dorthin. */
   const formular = useRef<HTMLDivElement>(null);
 
@@ -440,7 +451,7 @@ export default function AssignmentsView() {
       <PlanungsSeitenkopf
         ort={tagOrt(date)}
         // Am Handy öffnet es das Blatt; ab dem Tablet steht das Formular auf der Seite und braucht keinen zweiten Knopf.
-        action={amHandy ? <Button onClick={() => { setProjectNumber(''); setBlatt(true); }}>Einsatz planen</Button> : undefined}
+        action={imBlatt ? <Button onClick={() => { setProjectNumber(''); setBlatt(true); }}>Einsatz planen</Button> : undefined}
         mehr={
           // Dasselbe ⋯ wie in Woche und Monat; hier öffnet es das Fenster der Karte „Termine“ für den gewählten Tag.
           user && darfTermineSchreiben(user.role) ? (
@@ -493,9 +504,9 @@ export default function AssignmentsView() {
             <h2>{tagLang(date)}</h2>
             <span className="abschnitt-linie" aria-hidden="true" />
           </div>
-          {!amHandy && (
+          {!imBlatt && (
             <div ref={formular} className="scroll-mt-4 space-y-3 lg:space-y-5">
-              <EinsatzFormular {...formularAngaben} karten={{ titel: 'Einsatz planen' }} />
+              <EinsatzFormular {...formularAngaben} onStand={setFormularStand} karten={{ titel: 'Einsatz planen' }} />
             </div>
           )}
 
@@ -577,14 +588,14 @@ export default function AssignmentsView() {
                               onClick={() => void aufNaechstenWerktag(pn, rows)}
                             />
                           )}
-                          {inBearbeitung && !amHandy ? (
+                          {inBearbeitung && !imBlatt ? (
                             <span className="text-meta text-ink-muted">wird oben bearbeitet</span>
                           ) : (
                             <BearbeitenKnopf
                               label={`Einsatz ${proj?.customerName ?? pn} (${pn}) bearbeiten`}
                               onClick={() => {
                                 setProjectNumber(pn);
-                                if (amHandy) setBlatt(true);
+                                if (imBlatt) setBlatt(true);
                                 else formular.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
                               }}
                             />
@@ -690,15 +701,15 @@ export default function AssignmentsView() {
         </div>
       </div>
 
-      {amHandy && (
+      {imBlatt && (
         // Das Schließen fragt bei Ungespeichertem: auf der Seite ging es durch keinen Tipp daneben verloren.
         <FormularFenster
           open={blatt} titel={blattTitel} art="bearbeiten"
-          geaendert={blattStand.geaendert} speichert={blattStand.speichert}
-          onSchliessen={() => setBlatt(false)} onVerwerfen={() => setBlatt(false)}
+          geaendert={formularStand.geaendert} speichert={formularStand.speichert}
+          onSchliessen={blattZu} onVerwerfen={blattZu}
         >
           <p className="fenster-ueber">{tagLang(date)}</p>
-          <EinsatzFormular {...formularAngaben} onStand={setBlattStand} onGespeichert={() => setBlatt(false)} />
+          <EinsatzFormular {...formularAngaben} onStand={setFormularStand} onGespeichert={blattZu} />
         </FormularFenster>
       )}
 

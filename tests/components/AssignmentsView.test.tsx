@@ -1971,6 +1971,32 @@ describe('Tag am Handy: der Bestand zuerst, planen im Blatt (D4-A1)', () => {
     await userEvent.click(blatt().getByRole('button', { name: 'Schließen' }));
     expect(screen.getAllByRole('dialog')).toHaveLength(2);
   });
+
+  /*
+    DREHEN VERLIERT NICHTS: quer ist ein Handy breiter als 760 px. GEGENPROBE
+    (gesehen): ohne `imBlatt` verschwand das Blatt beim Drehen mitsamt der
+    Eingabe, und auf der Seite stand ein leeres Formular.
+  */
+  it('wer das Handy mit offenem Blatt dreht, behält Blatt und Eingabe — danach steht das Formular auf der Seite', async () => {
+    let breit = false;
+    const melden = new Set<() => void>();
+    window.matchMedia = ((q: string) => ({
+      get matches() { return q.includes('760') && breit; }, media: q,
+      addEventListener: (_: string, f: () => void) => melden.add(f), removeEventListener: (_: string, f: () => void) => melden.delete(f),
+    })) as unknown as typeof window.matchMedia;
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Einsatz planen' }));
+    await userEvent.selectOptions(await blatt().findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.type(blatt().getByRole('textbox', { name: 'Kommentar / Aufgabe' }), 'Vorwand');
+    act(() => { breit = true; melden.forEach((f) => f()); });
+    expect(blatt().getByRole('textbox', { name: 'Kommentar / Aufgabe' })).toHaveValue('Vorwand');
+    // Gespeichert oder verworfen, gilt wieder die Breite.
+    await userEvent.click(await blatt().findByRole('checkbox', { name: /^Max Mustermann/ }));
+    await userEvent.click(blatt().getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('combobox', { name: /Baustelle/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einsatz planen' })).toBeNull();
+  });
 });
 
 describe('Tag ab dem Tablet', () => {
