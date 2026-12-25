@@ -36,12 +36,12 @@ as $$
       from (
         select a.project_number, a.date as tag
           from public.assignments a, wer
-         where a.company_id = wer.betrieb and a.user_id = wer.person and a.date >= current_date - 90
+         where a.company_id = wer.betrieb and a.user_id = wer.person and a.date >= (now() at time zone 'Europe/Vienna')::date - 90
         union all
         select t.project_number, t.date
           from public.time_entries t, wer
          where wer.mit_zeiten and t.company_id = wer.betrieb and t.user_id = wer.person
-           and t.date >= current_date - 90 and t.project_number is not null
+           and t.date >= (now() at time zone 'Europe/Vienna')::date - 90 and t.project_number is not null
       ) x
      group by x.project_number
   )
