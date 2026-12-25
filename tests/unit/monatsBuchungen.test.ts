@@ -108,7 +108,7 @@ describe('N-L-3: die Monatsbuchungen mit benannten Spalten', () => {
   });
 
   it('Gegenprobe: ohne eines der gelesenen Felder sähe der Vergleich den Unterschied', () => {
-    const ohneKommentar = SCHMAL.map(({ comment: _weg, ...r }) => r as TimeEntry);
+    const ohneKommentar = SCHMAL.map((e) => ({ ...e, comment: undefined }) as TimeEntry);
     expect(dateien(ohneKommentar).nachweis).not.toBe(dateien(VOLL).nachweis);
     expect(dateien(ohneKommentar).person).not.toBe(dateien(VOLL).person);
   });

@@ -6,8 +6,8 @@ import { useModul } from '@/lib/useModule';
 import { updateCompany, naechsteNummernImJahr, rechnungsvorgabenSpeichern, type NaechsteNummernImJahr } from '@/lib/db/company';
 import BelegMailEinstellungen from './BelegMailEinstellungen';
 import AnnahmeRechtstexte from './AnnahmeRechtstexte';
-import { kostensaetze } from '@/lib/db/kosten';
-import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
+import { kostensaetze, type Kostensaetze } from '@/lib/db/kosten';
+import { kostensaetzeAm, STUFEN, satzName, stufeLeerHeisst, type KostenAenderung, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
 import MaterialaufschlagKarte from './MaterialaufschlagKarte';
 import { VerkaufspreiseFenster } from '@/features/materials/VerkaufspreiseNachziehen';
@@ -27,6 +27,8 @@ import LagerKnappKarte from './LagerKnappKarte';
 import SonderurlaubKarte from './SonderurlaubKarte';
 import UrlaubsjahrKarte from './UrlaubsjahrKarte';
 import WegzeitKarte from './WegzeitKarte';
+import KostensatzVerlauf, { KostensatzZuruecknehmen, KostenGiltAb } from './KostensatzVerlauf';
+import { kostenGespeichert, type KostenGilt } from './kostenGilt';
 import BasiszinsVerlauf from './BasiszinsVerlauf';
 import Button from '@/components/Button';
 import Speicherleiste from '@/components/Speicherleiste';
@@ -39,6 +41,8 @@ import { useToast } from '@/components/Toast';
 import { WeitereAngaben } from '@/components/LotBausteine';
 import { ErrorState } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
+import { datumAT } from '@/lib/datum';
+import { todayStr } from '@/lib/time';
 import { euro, euroBetrag } from '@/lib/betrag';
 import { mahnspesenBefund } from '@/features/invoices/mahnung';
 import { unlesbareZahlIn, zahlOder } from '@/lib/zahl';
@@ -340,17 +344,23 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   */
   const companyId = user?.companyId;
   const [kostenStand, setKostenStand] = useState(0);
-  /** Die Kostensätze, wie sie gespeichert sind — der Vergleich für die Speicherleiste (U1). */
-  const [kostenBasis, setKostenBasis] = useState<{ satz: { fach: string; helper: string }; stufen: Partial<Record<Stufe, string>> }>({ satz: { fach: '', helper: '' }, stufen: {} });
+  /** Die Kostensätze, wie sie heute gelten — der Vergleich für die Speicherleiste (U1). `kosten`: alles Gespeicherte samt späteren Sätzen (G-15). */
+  const [kostenBasis, setKostenBasis] = useState<{ satz: { fach: string; helper: string }; stufen: Partial<Record<Stufe, string>>; kosten: Kostensaetze | null }>({ satz: { fach: '', helper: '' }, stufen: {}, kosten: null });
+  const heute = todayStr();
+  const [kostenGilt, setKostenGilt] = useState<KostenGilt>({ art: 'ab', ab: heute });
+  /** Die Änderung, nach deren Rücknahme gerade gefragt wird. */
+  const [kostenWeg, setKostenWeg] = useState<KostenAenderung | null>(null);
   useEffect(() => {
     // Nur auf „Sätze und Kosten“: die Kostensätze liest nur die Spitze, und
     // die Buchhaltung auf ihrem Reiter bekäme sonst eine Fehlermeldung.
     if (!companyId || teil !== 'saetze') return;
     let weg = false;
     kostensaetze(companyId)
-      .then((k) => {
-        if (weg || !k) return;
+      .then((alle) => {
+        if (weg || !alle) return;
+        const k = kostensaetzeAm(alle, todayStr());
         const basis = {
+          kosten: alle,
           satz: { fach: String(k.fach).replace('.', ','), helper: String(k.helper).replace('.', ',') },
           stufen: Object.fromEntries(
             Object.entries(k.stufen ?? {}).map(([s, v]) => [s, String(v).replace('.', ',')]),
@@ -359,6 +369,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
         setKostenBasis(basis);
         setCostRates(basis.satz);
         setCostStufen(basis.stufen);
+        setKostenGilt({ art: 'ab', ab: todayStr() });
       })
       // Nicht still leer lassen: leere Felder sähen aus wie „nie hinterlegt".
       .catch((err) => {
@@ -468,6 +479,11 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       setError({ wo: 'saetze', text: unlesbar });
       return;
     }
+    if (kostenFragtAb && kostenGilt.art === 'ab' && !kostenGilt.ab) {
+      setError({ wo: 'saetze', text: 'Bitte angeben, ab wann die neuen Kostensätze gelten.' });
+      document.getElementById('kosten-ab')?.focus();
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -479,22 +495,26 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
         gefülltes Paar ist ebenso wenig eine Entscheidung: ohne Helfersatz
         stünde die Helferstunde mit null Kosten da, also mit voller Marge.
       */
-      const kostenGesetzt = costRates.fach.trim() !== '' && costRates.helper.trim() !== '';
+      /*
+        Und nur, wenn sich an ihnen etwas geändert hat: im Feld steht der Satz
+        von heute — bei einer Änderung „ab“ einem Tag ist das nicht der Satz
+        von Anfang an (G-15).
+      */
+      const kostenGesetzt = kostenVoll && kostenGeaendert;
+      const neu = {
+        fach: num(costRates.fach, 0),
+        helper: num(costRates.helper, 0),
+        // Immer mitgeschickt: ein geleertes Feld soll auch leer ankommen.
+        stufen: Object.fromEntries(
+          STUFEN.filter((s) => (costStufen[s] ?? '').trim() !== '').map((s) => [s, num(costStufen[s] ?? '', 0)]),
+        ),
+      };
       await updateCompany(user.companyId, {
         rates,
         rechnungsarten,
         steuerbefreiungVorgabe: steuerbefreiungVorgabe.trim(),
         ...(kostenGesetzt
-          ? {
-              costRates: {
-                fach: num(costRates.fach, 0),
-                helper: num(costRates.helper, 0),
-                // Immer mitgeschickt: ein geleertes Feld soll auch leer ankommen.
-                stufen: Object.fromEntries(
-                  STUFEN.filter((s) => (costStufen[s] ?? '').trim() !== '').map((s) => [s, num(costStufen[s] ?? '', 0)]),
-                ),
-              },
-            }
+          ? { costRates: kostenBasis.kosten ? kostenGespeichert(kostenBasis.kosten, neu, kostenGilt, heute) : neu }
           : {}),
       });
       await reloadCompany();
@@ -527,16 +547,41 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     setSteuerbefreiungVorgabe(steuerGespeichert);
     setRechnungsarten(artenGespeichert);
   };
-  const saetzeGeaendert = !gleich(rates, ratesGespeichert) || !gleich(costRates, kostenBasis.satz) || !gleich(
+  const kostenGeaendert = !gleich(costRates, kostenBasis.satz) || !gleich(
     Object.fromEntries(Object.entries(costStufen).filter(([, v]) => (v ?? '') !== '')),
     Object.fromEntries(Object.entries(kostenBasis.stufen).filter(([, v]) => (v ?? '') !== '')),
   );
+  const kostenVoll = costRates.fach.trim() !== '' && costRates.helper.trim() !== '';
+  /** Beim ersten Eintragen gilt der Satz von Anfang an; gefragt wird erst bei einer Änderung (G-15). */
+  const kostenFragtAb = kostenVoll && kostenGeaendert && kostenBasis.kosten !== null;
+  const saetzeGeaendert = !gleich(rates, ratesGespeichert) || kostenGeaendert;
   const saetzeVerwerfen = () => {
     setFelderStand((n) => n + 1);
     setRates(ratesGespeichert);
     setCostRates(kostenBasis.satz);
     setCostStufen(kostenBasis.stufen);
+    setKostenGilt({ art: 'ab', ab: heute });
   };
+  /** Eine Änderung mit „gilt ab“ wieder wegnehmen — oder, bei „Rückgängig“, noch einmal eintragen. */
+  async function kostenAenderungenSpeichern(k: Kostensaetze, aenderungen: KostenAenderung[]) {
+    if (!user) return;
+    await updateCompany(user.companyId, { costRates: { fach: k.fach, helper: k.helper, stufen: k.stufen ?? {}, aenderungen } });
+    setKostenStand((n) => n + 1);
+  }
+  async function kostenZuruecknehmen(a: KostenAenderung) {
+    const k = kostenBasis.kosten;
+    if (!k) return;
+    const alle = k.aenderungen ?? [];
+    await kostenAenderungenSpeichern(k, alle.filter((x) => x.ab !== a.ab));
+    setKostenWeg(null);
+    toast.success('Änderung zurückgenommen', {
+      label: 'Rückgängig',
+      onClick: () => void kostenAenderungenSpeichern(k, alle).then(
+        () => toast.success(`Kostensätze ab ${datumAT(a.ab)} wieder eingetragen`),
+        (e) => toast.error(grundAus(e, 'Rückgängig ging nicht.')),
+      ),
+    });
+  }
   const vorsaetzeGespeichert = praefixeVon(company);
   const nummernJahr = naechste?.jahr ?? new Date().getFullYear();
   const zaehltDurch = schemaIm(company?.nummernschema, nummernJahr).durchlaufend;
@@ -863,7 +908,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             <>
               Was eine Arbeitsstunde den Betrieb kostet — nicht, was sie dem Kunden verrechnet
               wird. Grundlage der Nachkalkulation. Üblich sind Lohn plus Lohnnebenkosten plus ein
-              Anteil der Gemeinkosten.
+              Anteil der Gemeinkosten. Eine Änderung gilt ab ihrem Tag: Stunden davor rechnet die
+              Nachkalkulation weiter mit dem Satz, der damals galt.
             </>
           }
         >
@@ -904,7 +950,10 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             ))}
           </FormGrid>
           </WeitereAngaben>
-          {costRates.fach.trim() === '' || costRates.helper.trim() === '' ? (
+          {kostenFragtAb && kostenBasis.kosten && (
+            <KostenGiltAb kosten={kostenBasis.kosten} gilt={kostenGilt} onGilt={setKostenGilt} heute={heute} />
+          )}
+          {!kostenVoll ? (
             /*
               Kein Deckungsbeitrag ohne Kostensatz. Vorher stand hier eine
               Zahl, die aus der Hausnummer 42 gerechnet war — und sie sah
@@ -927,6 +976,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 </span>
               )}
             </p>
+          )}
+          {kostenBasis.kosten && (
+            <KostensatzVerlauf kosten={kostenBasis.kosten} heute={heute} onZuruecknehmen={setKostenWeg} />
           )}
           </div>
         </Card>
@@ -963,24 +1015,30 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           gleichrangiger Knopf für etwas Seltenes.
         */}
         <Speicherleiste geaendert={saetzeGeaendert} speichert={saving} onVerwerfen={saetzeVerwerfen} speichernText="Sätze speichern" />
-        <ConfirmDialog
-          open={zuruecksetzenFragen}
-          title="Auf Standardwerte zurücksetzen?"
-          message="Stundensätze, Zuschläge und Rechnungsvorgaben dieser Seite stehen danach auf den Werten ab Werk. Gespeichert wird erst mit „Sätze speichern“ in der Leiste unten."
-          confirmLabel="Zurücksetzen"
-          confirmTone="primary"
-          onCancel={() => setZuruecksetzenFragen(false)}
-          onConfirm={() => {
-            setRates(INVOICE_DEFAULTS);
-            setFelderStand((n) => n + 1);
-            setZuruecksetzenFragen(false);
-            toast.info('Standardwerte eingesetzt — noch nicht gespeichert');
-          }}
-        />
       </form>
       )}
 
       {/* Außerhalb des Formulars: ein Knopf im Fenster darf die Sätze nicht speichern. */}
+      <ConfirmDialog
+        open={zuruecksetzenFragen}
+        title="Auf Standardwerte zurücksetzen?"
+        message="Stundensätze, Zuschläge und Rechnungsvorgaben dieser Seite stehen danach auf den Werten ab Werk. Gespeichert wird erst mit „Sätze speichern“ in der Leiste unten."
+        confirmLabel="Zurücksetzen"
+        confirmTone="primary"
+        onCancel={() => setZuruecksetzenFragen(false)}
+        onConfirm={() => {
+          setRates(INVOICE_DEFAULTS);
+          setFelderStand((n) => n + 1);
+          setZuruecksetzenFragen(false);
+          toast.info('Standardwerte eingesetzt — noch nicht gespeichert');
+        }}
+      />
+      <KostensatzZuruecknehmen
+        kosten={kostenBasis.kosten}
+        aenderung={kostenWeg}
+        onAbbrechen={() => setKostenWeg(null)}
+        onZuruecknehmen={kostenZuruecknehmen}
+      />
       {teil === 'saetze' && <VerkaufspreiseFenster open={nachziehen} onClose={() => setNachziehen(false)} />}
 
       {/* Katalog und Preisvergleich (M03a): eigene Spalten, eigener Speichern-Knopf. */}

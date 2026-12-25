@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { QueryClient, useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
+import { QueryClient, useQueries, useQuery, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
 import { AUFBEWAHREN_MS, beimNutzerwechsel, liveLeeren, speicherNutzer } from './liveSpeicher';
 
 /**
@@ -87,6 +87,13 @@ export function useZwischengespeichert<T>(
   optionen: UseQueryOptions<T, Error, T, QueryKey>,
 ): UseQueryResult<T, Error> {
   return useQuery(optionen, abfrageSpeicher);
+}
+
+/** Mehrere gleichartige Abfragen — für eine Liste, die in Teilen gerechnet wird: jeder Teil hat seinen eigenen Stand. */
+export function useZwischengespeicherte<T>(
+  abfragen: UseQueryOptions<T, Error, T, QueryKey>[],
+): UseQueryResult<T, Error>[] {
+  return useQueries({ queries: abfragen }, abfrageSpeicher) as UseQueryResult<T, Error>[];
 }
 
 /**

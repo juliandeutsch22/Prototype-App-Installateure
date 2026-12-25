@@ -98,8 +98,14 @@ vi.mock('@/lib/listengrenzen', () => ({
   baustellenAuswahlAbgeschnitten: (z: readonly unknown[], g = 500) => z.length >= g,
 }));
 
+// Wie die Datenbank (G-15): zählt und sucht über alle, holt je Status nur die ersten.
+const listeGefragt = vi.fn();
 vi.mock('@/lib/db/projects', () => ({
-  listRecentProjects: vi.fn(async () => projekte),
+  baustellenListe: async (f: { begriff?: string; anzahl: Record<string, number> }) => {
+    listeGefragt(f);
+    const { baustellenListeAntwort } = await import('../faelle/baustellenStand');
+    return baustellenListeAntwort(projekte, f);
+  },
 }));
 vi.mock('@/lib/db/timeEntries', () => ({
   listEntriesForProjects: (c: string, n: string[]) => listEntriesForProjects(c, n),
@@ -222,6 +228,7 @@ beforeEach(() => {
   listWorkSheetsForProjects.mockClear();
   listInvoicesForProjects.mockClear();
   listQuotesForProjects.mockClear();
+  listeGefragt.mockClear();
 });
 
 describe('Ohne interne Kostensätze', () => {
@@ -645,6 +652,56 @@ describe('Material im Ergebnis', () => {
     expect(gefragt).not.toContain('2026-005');
     expect(listWorkSheetsForProjects.mock.calls[0][1]).toEqual(gefragt);
     expect(listInvoicesForProjects.mock.calls[0][1]).toEqual(gefragt);
+  });
+
+  /*
+    G-15 (Durchsicht 23.11.2026): geholt wurden die jüngsten 300, ohne ein
+    Wort. Gegenprobe (gesehen): am Stand davor gibt es weder Suche noch
+    „weitere anzeigen“ — die 320. Baustelle war nicht zu erreichen.
+  */
+  describe('jede Baustelle ist erreichbar (G-15)', () => {
+    const nr = (i: number) => `2026-${String(i).padStart(3, '0')}`;
+    const viele = () => Array.from({ length: 320 }, (_, i) => projekt(nr(i + 1)));
+
+    it('die Zahl ist die aller; „weitere anzeigen“ rechnet nur die nächsten 25 dazu', async () => {
+      projekte = viele();
+      zeige();
+      await screen.findByText(/Kunde 2026-320/);
+      expect(screen.getByText('die 25 jüngsten von 320')).toBeInTheDocument();
+      expect(listeGefragt.mock.calls[0][0].anzahl).toMatchObject({ Aktiv: 25, Pausiert: 25, Abgeschlossen: 25 });
+      expect(screen.queryByText(/Kunde 2026-295$/)).toBeNull();
+      listEntriesForProjects.mockClear();
+      await userEvent.click(screen.getByRole('button', { name: 'und 295 weitere anzeigen' }));
+      expect(await screen.findByText(/Kunde 2026-295$/)).toBeInTheDocument();
+      // Die ersten bleiben stehen und werden nicht noch einmal gerechnet.
+      expect(screen.getByText(/Kunde 2026-320/)).toBeInTheDocument();
+      expect(listEntriesForProjects).toHaveBeenCalledTimes(1);
+      expect(listEntriesForProjects.mock.calls[0][1]).toEqual(Array.from({ length: 25 }, (_, i) => nr(295 - i)));
+      expect(screen.getByText('die 50 jüngsten von 320')).toBeInTheDocument();
+    });
+
+    it('die Suche findet die älteste und öffnet ihre Aufstellung', async () => {
+      projekte = viele();
+      rechnungen = [rechnung(nr(1), 2000)];
+      zeige();
+      await screen.findByText(/Kunde 2026-320/);
+      const nutzer = userEvent.setup();
+      await nutzer.type(screen.getByRole('searchbox', { name: 'Baustelle suchen' }), '2026-001');
+      // Tausenderpunkt je nach Umgebung als Punkt oder schmales Leerzeichen.
+      expect(await oeffnen(nutzer, nr(1))).toHaveTextContent(/2\D000,00/);
+      expect(screen.queryByText(/Kunde 2026-320/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).toBeNull();
+    });
+
+    it('steht der Treffer in der anderen Auswahl, führt ein Knopf dorthin', async () => {
+      projekte = [projekt('2026-001'), projekt('2026-003', 'Aktiv')];
+      zeige();
+      await screen.findByText(/Kunde 2026-001/);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Baustelle suchen' }), '2026-003');
+      expect(await screen.findByText('Keine Baustelle in dieser Auswahl passt zu „2026-003“.')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Eine unter „Laufend“ ansehen' }));
+      expect(await screen.findByText(/Kunde 2026-003/)).toBeInTheDocument();
+    });
   });
 
   it('rechnet weiter, wenn die Scheine einer Baustelle nicht ladbar sind', async () => {

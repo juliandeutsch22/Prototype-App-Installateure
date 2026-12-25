@@ -13,13 +13,15 @@
  * dasselbe wie „nicht hinterlegt".
  */
 import { abfragen } from './kern';
-import type { Stufensaetze } from '@/lib/einstufung';
+import type { KostenAenderung, Stufensaetze } from '@/lib/einstufung';
 
 export interface Kostensaetze {
   fach: number;
   helper: number;
   /** Kosten je Stufe (Testbericht 4.1) — nur, was eingetragen ist. */
   stufen?: Stufensaetze;
+  /** Spätere Sätze mit ihrem ersten Tag, der früheste zuerst (G-15); davor gelten `fach`, `helper`, `stufen`. */
+  aenderungen?: KostenAenderung[];
 }
 
 /** Nur Zahlen durchlassen: ein leeres Feld heisst „wie Facharbeiter bzw. Helfer“. */
@@ -32,15 +34,29 @@ function stufenAus(roh: unknown): Stufensaetze | undefined {
   return Object.keys(raus).length ? raus : undefined;
 }
 
+function aenderungenAus(roh: unknown): KostenAenderung[] {
+  if (!Array.isArray(roh)) return [];
+  return (roh as Record<string, unknown>[])
+    .map((a) => {
+      const stufen = stufenAus(a.stufen);
+      return { ab: String(a.ab), fach: Number(a.fach), helper: Number(a.helper), ...(stufen ? { stufen } : {}) };
+    })
+    .sort((a, b) => a.ab.localeCompare(b.ab));
+}
+
 export async function kostensaetze(companyId: string): Promise<Kostensaetze | null> {
-  const [zeile] = await abfragen<{ fach: number | null; helper: number | null; stufen?: unknown }>(
+  const [zeile] = await abfragen<{ fach: number | null; helper: number | null; stufen?: unknown; aenderungen?: unknown }>(
     'betrieb_kostensaetze',
     companyId,
     { grenze: 1 },
   );
   if (!zeile || zeile.fach == null || zeile.helper == null) return null;
   const stufen = stufenAus(zeile.stufen);
-  return { fach: Number(zeile.fach), helper: Number(zeile.helper), ...(stufen ? { stufen } : {}) };
+  const aenderungen = aenderungenAus(zeile.aenderungen);
+  return {
+    fach: Number(zeile.fach), helper: Number(zeile.helper),
+    ...(stufen ? { stufen } : {}), ...(aenderungen.length ? { aenderungen } : {}),
+  };
 }
 
 /** Die Einkaufspreise genau dieser Artikel, nach Kennung. */

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { canAccess, zusatzrechte } from '@/app/navigation';
-import { listRecentProjects } from '@/lib/db/projects';
+import { baustellenListe, type BaustellenListe } from '@/lib/db/projects';
 import { margenTon } from './nachkalkulation';
-import { rechneBaustellen, type NachkalkulationZeile } from './nachkalkulationLaden';
+import { rechneBaustellen, schlechtesteZuerst, type NachkalkulationZeile } from './nachkalkulationLaden';
 import NachkalkulationDetail from './NachkalkulationDetail';
 import { erloesHerkunft, marge, lueckenKurz, zeichenVon } from './nachkalkulationText';
 import { kostensaetze, type Kostensaetze } from '@/lib/db/kosten';
@@ -17,13 +17,15 @@ import { Masslinie } from '@/components/Planlinie';
 import PageHeader from '@/components/PageHeader';
 import { List, ListRow } from '@/components/ListRow';
 import Metric, { MetricRow } from '@/components/Metric';
-import { Segmente } from '@/components/LotBausteine';
+import Button from '@/components/Button';
+import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import InfoHint from '@/components/InfoHint';
 import KnopfLink from '@/components/KnopfLink';
 import { euro } from '@/lib/betrag';
 import { grundAus } from '@/lib/fehlerGrund';
-import { abfrageSpeicher, schluessel, useZwischengespeichert } from '@/lib/zwischenspeicher';
+import { todayStr } from '@/lib/time';
+import { abfrageSpeicher, schluessel, useZwischengespeichert, useZwischengespeicherte } from '@/lib/zwischenspeicher';
 
 /** Wie viele Baustellen gleichzeitig gerechnet werden. */
 const BAUSTELLEN_JE_LAUF = 25;
@@ -44,23 +46,28 @@ const GRUPPEN = [
 ] as const;
 
 /**
- * Gehört die Baustelle in die Auswahl? „Laufend“ heißt Aktiv ODER Pausiert
- * (Befund 09.11.2026), wie in der Baustellenwahl (`BaustellenSelect`): eine
- * pausierte Baustelle ist nicht abgeschlossen, und vorher stand sie in
- * keiner der beiden Auswahlen — ihre Zahlen waren nirgends zu sehen.
+ * „Laufend“ heißt Aktiv ODER Pausiert (Befund 09.11.2026), wie in der
+ * Baustellenwahl (`BaustellenSelect`): eine pausierte Baustelle ist nicht
+ * abgeschlossen, und vorher stand sie in keiner der beiden Auswahlen — ihre
+ * Zahlen waren nirgends zu sehen.
  */
-function inAuswahl(p: Pick<Project, 'status'>, status: Auswahl): boolean {
-  return status === 'Aktiv' ? p.status === 'Aktiv' || p.status === 'Pausiert' : p.status === status;
+const STATUS_DER: Record<Auswahl, readonly string[]> = { Aktiv: ['Aktiv', 'Pausiert'], Abgeschlossen: ['Abgeschlossen'] };
+
+/** Wie viele Baustellen eine Auswahl hat — gezählt von der Datenbank, nicht aus den geholten Zeilen. */
+const zahlVon = (liste: BaustellenListe | undefined, status: Auswahl): number =>
+  (liste?.gruppen ?? []).filter((g) => STATUS_DER[status].includes(g.status)).reduce((n, g) => n + g.anzahl, 0);
+
+/** Die Baustellen einer Auswahl, die gerechnet werden: die jüngsten zuerst — abgeschlossene sind dann noch im Gedächtnis. */
+function auswahlVon(liste: BaustellenListe | undefined, status: Auswahl, anzahl: number): WithId<Project>[] {
+  return (liste?.gruppen ?? [])
+    .filter((g) => STATUS_DER[status].includes(g.status))
+    .flatMap((g) => g.zeilen)
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.projectNumber.localeCompare(a.projectNumber))
+    .slice(0, anzahl);
 }
 
-/** Die Baustellen einer Auswahl, die gerechnet werden: die jüngsten zuerst, höchstens 25. */
-function auswahlVon(projekte: readonly WithId<Project>[], status: Auswahl): WithId<Project>[] {
-  return projekte
-    .filter((p) => inAuswahl(p, status))
-    // Abgeschlossene zuerst die jüngsten: sie sind noch im Gedächtnis.
-    .sort((a, b) => b.projectNumber.localeCompare(a.projectNumber))
-    .slice(0, BAUSTELLEN_JE_LAUF);
-}
+const inTeilen = <T,>(alle: readonly T[]): T[][] =>
+  Array.from({ length: Math.ceil(alle.length / BAUSTELLEN_JE_LAUF) }, (_, i) => alle.slice(i * BAUSTELLEN_JE_LAUF, (i + 1) * BAUSTELLEN_JE_LAUF));
 
 /**
  * Nachkalkulation — hat die Baustelle Geld verdient?
@@ -86,66 +93,96 @@ export default function NachkalkulationView() {
     letzte Stand sofort da und wird im Hintergrund nachgesehen, wie auf den
     anderen Seiten (`zwischenspeicher.ts`).
   */
-  const grund = useZwischengespeichert<{ projekte: WithId<Project>[]; kosten: Kostensaetze | null }>({
-    queryKey: user ? schluessel('nachkalkulationGrund', user) : ['nachkalkulationGrund'],
+  const kostenAbfrage = useZwischengespeichert<Kostensaetze | null>({
+    queryKey: user ? schluessel('nachkalkulationKosten', user) : ['nachkalkulationKosten'],
     enabled: !!user,
-    queryFn: async () => {
-      const [projekte, kosten] = await Promise.all([listRecentProjects(companyId, 300), kostensaetze(companyId)]);
-      return { projekte, kosten };
-    },
+    queryFn: () => kostensaetze(companyId),
   });
-  const projekte = useMemo(() => grund.data?.projekte ?? [], [grund.data]);
-  const kosten = grund.data?.kosten ?? null;
+  const kosten = kostenAbfrage.data ?? null;
+
+  const [gewaehlt, setGewaehlt] = useState<Auswahl | null>(null);
+  const [anzahl, setAnzahl] = useState<Record<Auswahl, number>>({ Aktiv: BAUSTELLEN_JE_LAUF, Abgeschlossen: BAUSTELLEN_JE_LAUF });
+  const [suche, setSuche] = useState('');
+  const [begriff, setBegriff] = useState('');
+  useEffect(() => {
+    // Kurz nach dem letzten Tastendruck: jeder Treffer wird auch gerechnet.
+    const t = setTimeout(() => setBegriff(suche.trim()), suche.trim() ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [suche]);
+  // Eine neue Suche beginnt wieder oben.
+  useEffect(() => setAnzahl({ Aktiv: BAUSTELLEN_JE_LAUF, Abgeschlossen: BAUSTELLEN_JE_LAUF }), [begriff]);
+
+  /*
+    ALLE BAUSTELLEN SIND ERREICHBAR (G-15, Durchsicht 23.11.2026). Vorher
+    kamen die jüngsten 300, ohne dass es jemand sagte: ein Betrieb mit vielen
+    Kleinaufträgen erreicht das in einem Jahr, und was davor lag, gab es hier
+    nicht. Jetzt zählt und sucht die Datenbank über alle, mit derselben
+    Funktion wie die Baustellenliste; geholt wird nur, was gerechnet wird.
+  */
+  const liste = useZwischengespeichert<BaustellenListe>({
+    queryKey: user ? schluessel('nachkalkulationBaustellen', user, begriff, anzahl) : ['nachkalkulationBaustellen'],
+    enabled: !!user,
+    queryFn: () => baustellenListe({
+      heute: todayStr(),
+      status: 'alle',
+      begriff,
+      anzahl: { Aktiv: anzahl.Aktiv, Pausiert: anzahl.Aktiv, Abgeschlossen: anzahl.Abgeschlossen, 'Ohne Status': 0 },
+    }),
+    // Beim Suchen und Nachladen bleibt die Liste stehen, bis die neue da ist.
+    placeholderData: (alt) => alt,
+  });
 
   /*
     OHNE ABGESCHLOSSENE BAUSTELLE BEGINNT DIE ANSICHT BEI DEN LAUFENDEN.
     Ein neuer Betrieb sah sonst „Keine Baustelle in dieser Auswahl", obwohl
     zwei laufende Baustellen Zahlen hätten (Prüflauf 24.09.2026, L7). Hat
-    jemand selbst gewählt, bleibt seine Wahl.
+    jemand selbst gewählt, bleibt seine Wahl — und wer zu suchen beginnt,
+    behält die, die er gerade sieht.
   */
-  const [gewaehlt, setGewaehlt] = useState<Auswahl | null>(null);
   const status: Auswahl = gewaehlt
-    ?? (!projekte.some((x) => x.status === 'Abgeschlossen') && projekte.some((x) => inAuswahl(x, 'Aktiv')) ? 'Aktiv' : 'Abgeschlossen');
+    ?? (zahlVon(liste.data, 'Abgeschlossen') === 0 && zahlVon(liste.data, 'Aktiv') > 0 ? 'Aktiv' : 'Abgeschlossen');
+  const andere: Auswahl = status === 'Aktiv' ? 'Abgeschlossen' : 'Aktiv';
 
   /*
-    EINE ABFRAGE JE AUSWAHL, GEMERKT (Auftrag 04.11.2026: „beim Tabwechsel
-    wird Inhalt oft noch nachgeladen“). Vorher rechnete jeder Wechsel
-    zwischen „Abgeschlossen“ und „Laufend“ alles neu, auch zurück zur eben
-    gesehenen Auswahl. Jetzt hängt das Ergebnis an Auswahl, Baustellen und
-    Kostensätzen; steht die eine Auswahl, wird die andere im Hintergrund
-    gerechnet — der Wechsel zeigt sie sofort.
+    EINE ABFRAGE JE 25 BAUSTELLEN, GEMERKT (Auftrag 04.11.2026: „beim
+    Tabwechsel wird Inhalt oft noch nachgeladen“). Vorher rechnete jeder
+    Wechsel zwischen „Abgeschlossen“ und „Laufend“ alles neu, auch zurück zur
+    eben gesehenen Auswahl. Jetzt hängt das Ergebnis an Auswahl, Baustellen
+    und Kostensätzen; steht die eine Auswahl, wird die andere im Hintergrund
+    gerechnet — der Wechsel zeigt sie sofort. „Weitere anzeigen“ rechnet nur
+    die nächsten 25 dazu.
   */
-  const abfrageFuer = (st: Auswahl) => {
-    const baustellen = auswahlVon(projekte, st);
-    return {
-      queryKey: user
-        ? schluessel('nachkalkulation', user, st, baustellen.map((p) => `${p.id}:${p.projectNumber}`), kosten)
-        : ['nachkalkulation'],
-      queryFn: () => rechneBaustellen(companyId, baustellen, kosten as Kostensaetze),
-    };
-  };
-  const auswahl = useMemo(() => auswahlVon(projekte, status), [projekte, status]);
-  const ergebnis = useZwischengespeichert<NachkalkulationZeile[]>({
-    ...abfrageFuer(status),
-    enabled: !!user && !!kosten && auswahl.length > 0,
+  const abfrageFuer = (st: Auswahl, baustellen: WithId<Project>[]) => ({
+    queryKey: user
+      ? schluessel('nachkalkulation', user, st, baustellen.map((p) => `${p.id}:${p.projectNumber}`), kosten)
+      : ['nachkalkulation'],
+    queryFn: () => rechneBaustellen(companyId, baustellen, kosten as Kostensaetze),
   });
-  const andere: Auswahl = status === 'Aktiv' ? 'Abgeschlossen' : 'Aktiv';
-  const andereDa = auswahlVon(projekte, andere).length > 0;
+  const auswahl = useMemo(() => auswahlVon(liste.data, status, anzahl[status]), [liste.data, status, anzahl]);
+  const teile = useZwischengespeicherte<NachkalkulationZeile[]>(
+    inTeilen(auswahl).map((b) => ({ ...abfrageFuer(status, b), enabled: !!user && !!kosten })),
+  );
+  const fertig = teile.length > 0 && teile.every((t) => t.isSuccess);
   useEffect(() => {
-    if (!user || !kosten || !ergebnis.isSuccess || !andereDa) return;
+    const [erste] = inTeilen(auswahlVon(liste.data, andere, BAUSTELLEN_JE_LAUF));
+    if (!user || !kosten || !fertig || !erste) return;
     // Schlägt das Vorrechnen fehl, rechnet der Wechsel selbst und sagt es dann.
-    abfrageSpeicher.ensureQueryData(abfrageFuer(andere)).catch(() => undefined);
+    abfrageSpeicher.ensureQueryData(abfrageFuer(andere, erste)).catch(() => undefined);
     // Am Inhalt hängen, nicht an der Identität der Funktion.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, kosten, ergebnis.isSuccess, andere, andereDa, projekte]);
+  }, [user, kosten, fertig, andere, liste.data]);
 
-  const ergebnisse = useMemo<NachkalkulationZeile[] | null>(
-    () => (auswahl.length === 0 ? [] : ergebnis.data ?? null),
-    [auswahl.length, ergebnis.data],
-  );
-  const fehler = grund.isError
-    ? grundAus(grund.error, 'Baustellen oder Kostensätze konnten nicht geladen werden.')
-    : ergebnis.isError
+  // Was gerechnet ist, steht da; ein weiterer Teil kommt dazu, ohne die Liste wegzunehmen.
+  const gerechnet = teile.flatMap((t) => (t.data ? [t.data] : []));
+  const ergebnisse: NachkalkulationZeile[] | null = auswahl.length === 0
+    // Beim Suchen steht noch die vorige Antwort da: „nichts gefunden“ gilt erst mit der neuen.
+    ? (liste.data && !liste.isPlaceholderData ? [] : null)
+    : gerechnet.length ? gerechnet.flat().sort(schlechtesteZuerst) : null;
+  const grundFehler = kostenAbfrage.isError ? kostenAbfrage : liste.isError ? liste : null;
+  const teilFehler = teile.filter((t) => t.isError);
+  const fehler = grundFehler
+    ? grundAus(grundFehler.error, 'Baustellen oder Kostensätze konnten nicht geladen werden.')
+    : teilFehler.length > 0
       ? 'Zeiten, Rechnungen, Angebote oder Materialpreise der Baustellen konnten nicht geladen werden.'
       : null;
   /*
@@ -153,7 +190,10 @@ export default function NachkalkulationView() {
     Abfrage noch einmal — die Grundlage, wenn sie fehlt, sonst das Ergebnis.
     Vorher stand nur „Das hat nicht geklappt“ ohne Weg weiter.
   */
-  const nochmal = () => void (grund.isError ? grund.refetch() : ergebnis.refetch());
+  const nochmal = () => {
+    if (grundFehler) void grundFehler.refetch();
+    else for (const t of teilFehler) void t.refetch();
+  };
 
   /** Die Baustelle im Seitenfenster — über ihre Nummer, damit ein neuer Stand sie mitnimmt. */
   const [offen, setOffen] = useState<string | null>(null);
@@ -169,16 +209,17 @@ export default function NachkalkulationView() {
     Minus gezogen, und eine solche Zahl wäre eine neue Rechnung, keine
     Darstellung.
   */
-  const zaehlung = useMemo(() => {
-    const z = { schlecht: 0, achtung: 0, ruht: 0 };
-    for (const k of ergebnisse ?? []) {
-      const t = margenTon(k);
-      if (t === 'schlecht' || t === 'achtung' || t === 'ruht') z[t] += 1;
-    }
-    return z;
-  }, [ergebnisse]);
-  const zahlInAuswahl = projekte.filter((p) => inAuswahl(p, status)).length;
-  const loading = grund.isPending;
+  const zaehlung = { schlecht: 0, achtung: 0, ruht: 0 };
+  for (const k of ergebnisse ?? []) {
+    const t = margenTon(k);
+    if (t === 'schlecht' || t === 'achtung' || t === 'ruht') zaehlung[t] += 1;
+  }
+  const zahlInAuswahl = zahlVon(liste.data, status);
+  const zahlAndere = begriff ? zahlVon(liste.data, andere) : 0;
+  const loading = kostenAbfrage.isPending || liste.isPending;
+  /** Scheitert eine Suche oder „weitere anzeigen“, bleibt die Seite stehen und der Fehler steht in der Karte. */
+  const ersteFrage = !begriff && Object.values(anzahl).every((n) => n === BAUSTELLEN_JE_LAUF);
+  const rechnetNoch = liste.isPlaceholderData || teile.some((t) => t.isPending);
 
   if (!user) return null;
 
@@ -232,7 +273,7 @@ export default function NachkalkulationView() {
             <SkeletonList rows={4} />
           </div>
         </Card>
-      ) : grund.isError && !grund.data ? (
+      ) : (kostenAbfrage.isError && kostenAbfrage.data === undefined) || (liste.isError && !liste.data && ersteFrage) ? (
         /* Nicht geladen ist nicht „Kostensätze fehlen“: das wäre ein falscher Weg in die Einstellungen. */
         <ErrorState message={fehler ?? 'Die Nachkalkulation konnte nicht geladen werden.'} onRetry={nochmal} />
       ) : !kosten ? (
@@ -275,22 +316,34 @@ export default function NachkalkulationView() {
             was sich MIT der Auswahl ändert, bleibt sichtbar: das ist keine
             Erklärung, sondern eine Aussage über das, was gerade dasteht.
           */}
+          <Listenleiste
+            reiter={
+              <Segmente
+                name="Baustellen"
+                werte={[
+                  { wert: 'Abgeschlossen', text: 'Abgeschlossen' },
+                  { wert: 'Aktiv', text: 'Laufend' },
+                ]}
+                wert={status}
+                onChange={setGewaehlt}
+              />
+            }
+            suche={{
+              id: 'nachkalk-suche',
+              wert: suche,
+              onChange: (t) => { setGewaehlt(status); setSuche(t); },
+              platzhalter: 'Kunde, Nummer oder Adresse',
+              name: 'Baustelle suchen',
+            }}
+          />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Segmente
-              name="Baustellen"
-              werte={[
-                { wert: 'Abgeschlossen', text: 'Abgeschlossen' },
-                { wert: 'Aktiv', text: 'Laufend' },
-              ]}
-              wert={status}
-              onChange={setGewaehlt}
-            />
             <InfoHint about="die Auswahl">
               Ein <strong>laufender</strong> Stand ist ein Zwischenstand: es kommen noch
               Stunden dazu, und die Marge kann sich noch drehen. Laufend sind aktive und
               pausierte Baustellen. Bei{' '}
               <strong>abgeschlossenen</strong> Baustellen steht das Ergebnis fest. Gerechnet
-              werden jeweils die {BAUSTELLEN_JE_LAUF} jüngsten.
+              werden zuerst die {BAUSTELLEN_JE_LAUF} jüngsten, weitere auf Wunsch; die Suche geht
+              über alle Baustellen des Betriebs.
             </InfoHint>
             {status === 'Aktiv' && (
               <p className="text-meta text-warning">Zwischenstand — es kommen noch Stunden dazu.</p>
@@ -309,7 +362,15 @@ export default function NachkalkulationView() {
                 {fehler ? <ErrorState message={fehler} onRetry={nochmal} /> : <SkeletonList rows={4} />}
               </div>
             ) : ergebnisse.length === 0 ? (
-              <EmptyState>Keine Baustelle in dieser Auswahl.</EmptyState>
+              <EmptyState
+                action={zahlAndere > 0 && (
+                  <Button variant="secondary" onClick={() => setGewaehlt(andere)}>
+                    {`${zahlAndere === 1 ? 'Eine' : zahlAndere} unter „${andere === 'Aktiv' ? 'Laufend' : 'Abgeschlossen'}“ ansehen`}
+                  </Button>
+                )}
+              >
+                {begriff ? `Keine Baustelle in dieser Auswahl passt zu „${begriff}“.` : 'Keine Baustelle in dieser Auswahl.'}
+              </EmptyState>
             ) : (
               <>
                 {/*
@@ -387,6 +448,11 @@ export default function NachkalkulationView() {
                 </List>
                 </Abschnitt>
                 ))}
+                <MehrAnzeigen
+                  anzahl={Math.max(0, zahlInAuswahl - auswahl.length)}
+                  laedt={rechnetNoch}
+                  onClick={() => { setGewaehlt(status); setAnzahl((a) => ({ ...a, [status]: a[status] + BAUSTELLEN_JE_LAUF })); }}
+                />
 
                 {/*
                   „Deckungsbeitrag“ als „Gewinn“ zu lesen ist der naheliegende
