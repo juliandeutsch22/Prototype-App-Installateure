@@ -350,7 +350,6 @@ export default function TimeView() {
     placeholderData: keepPreviousData,
     queryFn: () => zeitkontoSaldo(user!.uid),
   });
-  const saldoGeladen = saldoAbfrage.data !== undefined || saldoAbfrage.isError;
   // Die letzte Auszahlung (Z-3) steht beim Saldo: sonst sähe es aus, als fehlten Stunden. Ohne sie bleibt es beim Saldo.
   const auszahlungen = useZwischengespeichert({
     queryKey: user && eintritt ? schluessel('zeitkontoBuchungen', user, eintritt) : ['zeitkontoBuchungen'],
@@ -358,6 +357,13 @@ export default function TimeView() {
     queryFn: () => listZeitkontoBuchungen(user!.companyId, { uid: user!.uid, von: eintritt! }),
   });
   const zuletztAusbezahlt = auszahlungen.data?.find((b) => b.art === 'ausbezahlt');
+  /*
+    ZAHL UND ZUSATZ ZUGLEICH: käme „ausbezahlt …“ nach dem Saldo, bräche die
+    Zeile am Handy um und schöbe die Liste unter dem Finger. Gewartet wird nur
+    auf den ersten Versuch — ohne Netz oder nach einem Fehler steht der Saldo allein.
+  */
+  const zusatzUnterwegs = auszahlungen.isFetching && !auszahlungen.isFetched;
+  const saldoGeladen = (saldoAbfrage.data !== undefined && !zusatzUnterwegs) || saldoAbfrage.isError;
 
   /*
     ABGESCHLOSSENE MONATE (Durchsicht 15.11.2026, Z6, E1): dort ist eine
