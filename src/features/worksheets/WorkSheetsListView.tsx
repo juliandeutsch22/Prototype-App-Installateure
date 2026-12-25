@@ -34,7 +34,7 @@ import Nachladen from '@/components/Nachladen';
 import { belegFirma } from '@/lib/db/aussteller';
 import { OFFEN_AB_TAGEN } from './fehlendeZeitbuchung';
 import { deuteSuche, suchHinweis } from './scheinSuche';
-import { isGF, canWriteWorkSheet, canEditTime, canInvoice } from '@/lib/permissions';
+import { isGF, canWriteWorkSheet, canEditTime, canInvoice, canProcessOrders } from '@/lib/permissions';
 import { fmtDauer, tageWort, todayStr } from '@/lib/time';
 import { useModul } from '@/lib/useModule';
 import type { WorkSheet } from '@/types';
@@ -45,6 +45,7 @@ import Button from '@/components/Button';
 import { Warnung, Zustand } from '@/components/Badge';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import VerbrauchAmSchein from './VerbrauchAmSchein';
+import { VerbrauchOffenHinweis, VerbrauchOffenKarte } from './VerbrauchOffen';
 import BottomSheet from '@/components/BottomSheet';
 import Abschnitt from '@/components/Abschnitt';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
@@ -230,7 +231,16 @@ export default function WorkSheetsListView() {
   */
   const darfZeitenSehen = !!user && canEditTime(user.role) && zeiterfassungAn && !einblick;
   const filterWert = bekannt(SCHEIN_FILTER, suchparameter.get('filter'));
-  const adressFilter = filterWert === 'ohne-buchung' && !darfZeitenSehen ? null : filterWert;
+  /*
+    M-6 (Paket 25): wer am Schein Verbrauch bucht — der Ersteller seinen, das
+    Lager jeden. Im Einblick des Supports nicht: er bucht nichts.
+  */
+  const materialAn = useModul('material');
+  const verbrauchSehen = !!user && materialAn && !einblick && (canWriteWorkSheet(user.role) || canProcessOrders(user.role));
+  const adressFilter = (filterWert === 'ohne-buchung' && !darfZeitenSehen) || (filterWert === 'verbrauch-offen' && !verbrauchSehen)
+    ? null : filterWert;
+  /** Nur „Verbrauch offen“ — von der Startseite und aus dem Lager. */
+  const nurVerbrauch = adressFilter === 'verbrauch-offen';
   /** P-9: nur „Stunden ohne Buchung“ — von der Startseite. Die Karte trägt dann die Seite allein. */
   const nurOhneBuchung = adressFilter === 'ohne-buchung';
   /*
@@ -1172,7 +1182,7 @@ export default function WorkSheetsListView() {
         ) : undefined}
       />
 
-      {listeZeigen && ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
+      {listeZeigen && ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
 
       {/*
         NUR DIE PRÜFUNG (P-9): von der Startseite her steht sie allein da. Die
@@ -1182,6 +1192,10 @@ export default function WorkSheetsListView() {
         <Adressfilter text="Stunden ohne Buchung" parameter={['filter']} />
         {error && <ErrorState message={error} />}
         {ohneBuchungKarte}
+      </>) : nurVerbrauch ? (<>
+        <Adressfilter text="Verbrauch offen" parameter={['filter']} />
+        {error && <ErrorState message={error} />}
+        <VerbrauchOffenKarte offen={offen} onOeffnen={setOffen} runde={fragRunde} />
       </>) : !listeZeigen ? (
         <SkeletonList rows={6} />
       ) : (<>
@@ -1196,6 +1210,9 @@ export default function WorkSheetsListView() {
 
       {/* P-1 (Durchsicht 23.11.2026): vom Server abgelehnt, samt Unterschriften auf dem Gerät gesichert. */}
       <NichtAngekommen uid={user.uid} darfSchreiben={darfSchreiben} company={company} />
+
+      {/* Das Lager zählt sie im Lager; der Monteur landet nach dem Unterschreiben ohne Netz hier. */}
+      {verbrauchSehen && !canProcessOrders(user.role) && !adressFilter && <VerbrauchOffenHinweis runde={fragRunde} />}
 
       {wartend.length > 0 && (
         <Card
@@ -1415,7 +1432,7 @@ export default function WorkSheetsListView() {
       </Card>
       </>)}
 
-      {!ohneBuchungOben && !nurOhneBuchung && ohneBuchungKarte}
+      {!ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
 
       {/*
         DER SCHEIN IM SEITENFENSTER (Regel 8): alle Angaben und alle Aktionen,
@@ -1499,7 +1516,7 @@ export default function WorkSheetsListView() {
                 <>
                 {/* M3/F10: was der Schein über das Ausgegebene hinaus trägt, vom Lager abbuchen. */}
                 {offenerSchein.status === 'Unterschrieben' && (
-                  <VerbrauchAmSchein key={offenerSchein.id} scheinId={offenerSchein.id} />
+                  <VerbrauchAmSchein key={offenerSchein.id} scheinId={offenerSchein.id} onGeaendert={() => setFragRunde((r) => r + 1)} />
                 )}
                 {/*
                   DIE KNÖPFE DES SCHEINS (U4, Durchsicht 15.11.2026): eine

@@ -26,6 +26,7 @@ const ARTEN: { art: BelegArt; titel: string }[] = [
   { art: 'rechnung', titel: 'Rechnung' },
   { art: 'angebot', titel: 'Angebot' },
   { art: 'mahnung', titel: 'Mahnung' },
+  { art: 'bestellung', titel: 'Bestellung' },
 ];
 
 export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boolean }) {
@@ -34,6 +35,7 @@ export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boo
   const [antwort, setAntwort] = useState('');
   const [vorlagen, setVorlagen] = useState<Record<BelegArt, { betreff: string; text: string }>>({
     rechnung: { betreff: '', text: '' }, angebot: { betreff: '', text: '' }, mahnung: { betreff: '', text: '' },
+    bestellung: { betreff: '', text: '' },
   });
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boo
         rechnung: { betreff: v.rechnung?.betreff ?? '', text: v.rechnung?.text ?? '' },
         angebot: { betreff: v.angebot?.betreff ?? '', text: v.angebot?.text ?? '' },
         mahnung: { betreff: v.mahnung?.betreff ?? '', text: v.mahnung?.text ?? '' },
+        bestellung: { betreff: v.bestellung?.betreff ?? '', text: v.bestellung?.text ?? '' },
       },
     };
   };
@@ -108,13 +111,13 @@ export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boo
         title="Belege per Mail"
         hint={
           <>
-            Rechnungen, Mahnungen und Angebote gehen aus der App per Mail an den Kunden — mit dem PDF im Anhang. Abgesendet wird
-            über die Adresse von Senklot mit dem Namen des Betriebs; der Kunde antwortet an die Antwortadresse, und
+            Rechnungen, Mahnungen und Angebote gehen aus der App per Mail an den Kunden, Bestellungen an den Großhändler — mit dem PDF im Anhang. Abgesendet wird
+            über die Adresse von Senklot mit dem Namen des Betriebs; Antworten gehen an die Antwortadresse, und
             dorthin geht auf Wunsch die Kopie. Leere Vorlagen heißen „Standard“. Platzhalter: bei der Rechnung{' '}
             {PLATZHALTER.rechnung.map((p) => `{${p}}`).join(', ')}; beim Angebot {PLATZHALTER.angebot.map((p) => `{${p}}`).join(', ')};
             bei der Mahnung {PLATZHALTER.mahnung.map((p) => `{${p}}`).join(', ')} — {'{titel}'} ist „Zahlungserinnerung“,
-            „Mahnung“ oder „Letzte Mahnung“.
-            Eine Zeile mit {'{link}'} fällt weg, wenn kein Annahme-Link mitgeht.
+            „Mahnung“ oder „Letzte Mahnung“; bei der Bestellung {PLATZHALTER.bestellung.map((p) => `{${p}}`).join(', ')}.
+            Eine Zeile mit {'{link}'} fällt weg, wenn kein Annahme-Link mitgeht; ebenso jede andere Zeile, deren Angabe fehlt.
           </>
         }
       >
@@ -131,7 +134,7 @@ export default function BelegMailEinstellungen({ bearbeiten }: { bearbeiten: boo
               aria-describedby="beleg-mail-antwort-hinweis"
             />
             <p id="beleg-mail-antwort-hinweis" className={`mt-1 text-meta ${adressGrund ? 'text-danger' : 'text-ink-muted'}`}>
-              {adressGrund ?? 'Ohne Antwortadresse geht kein Beleg per Mail hinaus — sonst landeten Antworten der Kunden bei Senklot.'}
+              {adressGrund ?? 'Ohne Antwortadresse geht kein Beleg per Mail hinaus — sonst landeten die Antworten bei Senklot.'}
             </p>
           </div>
           {ARTEN.map(({ art, titel }) => (

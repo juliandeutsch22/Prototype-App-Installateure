@@ -30,7 +30,6 @@ const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/orders/LagerDialoge.tsx': { join: 1, ketten: 1, paket: 16 },
   'src/features/orders/ZaehllisteView.tsx': { join: 0, ketten: 1, paket: 16 },
-  'src/features/orders/bestellvorschlag.ts': { join: 1, ketten: 0, paket: 25 },
   'src/features/orders/inventur.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/projects/BaustellenUebersicht.tsx': { join: 0, ketten: 1, paket: 18 },
   'src/features/projects/PlaeneListe.tsx': { join: 1, ketten: 0, paket: 18 },

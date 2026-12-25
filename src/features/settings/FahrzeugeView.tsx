@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, SkeletonList, TeilFehler } from '@/components/S
 import { useToast } from '@/components/Toast';
 import { fahrzeugText } from '@/features/orders/lagerorte';
 import Schalter from '@/components/Schalter';
+import PersonPicker from '@/components/PersonPicker';
 
 /**
  * FAHRZEUGE (SHK-Ausbau M04a) — unter Einstellungen, weil hier später die
@@ -41,6 +42,8 @@ interface Entwurf {
   kennzeichen: string;
   bezeichnung: string;
   standardfahrerUid: string;
+  /** `undefined`: die Datenbank kennt die Liste noch nicht — dann fehlt auch das Feld. */
+  weitereFahrer?: string[];
   aktiv: boolean;
 }
 
@@ -61,13 +64,18 @@ export default function FahrzeugeView() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [rueckgabe, setRueckgabe] = useState(false);
-  const [rueckgabeSpeichert, setRueckgabeSpeichert] = useState(false);
+  const [zaehlt, setZaehlt] = useState(false);
+  const [rechteSpeichert, setRechteSpeichert] = useState(false);
   const firma = user?.companyId;
 
   const rueckgabeGespeichert = !!company?.lagerRueckgabeFahrer;
   useEffect(() => {
     setRueckgabe(rueckgabeGespeichert);
   }, [rueckgabeGespeichert]);
+  const zaehltGespeichert = !!company?.lagerFahrerZaehlt;
+  useEffect(() => {
+    setZaehlt(zaehltGespeichert);
+  }, [zaehltGespeichert]);
 
   useEffect(() => {
     if (!firma) return;
@@ -99,6 +107,9 @@ export default function FahrzeugeView() {
   const darf = canProcessOrders(user.role);
   const spitze = isTopLevel(user.role);
 
+  /** Ein neues Fahrzeug beginnt ohne weitere Fahrer — kennt die Datenbank sie noch nicht, fehlt das Feld. */
+  const neuer = (): Entwurf => ({ ...LEER, weitereFahrer: fahrzeuge?.some((f) => !f.weitereFahrer) ? undefined : [] });
+
   async function speichern() {
     if (!entwurf) return;
     setFehler(null);
@@ -113,6 +124,8 @@ export default function FahrzeugeView() {
         kennzeichen: entwurf.kennzeichen.trim(),
         bezeichnung: entwurf.bezeichnung.trim() || null,
         standardfahrerUid: entwurf.standardfahrerUid || null,
+        // Wer Standardfahrer ist, steht nicht noch einmal als weiterer Fahrer.
+        ...(entwurf.weitereFahrer ? { weitereFahrer: entwurf.weitereFahrer.filter((uid) => uid !== entwurf.standardfahrerUid) } : {}),
         aktiv: entwurf.aktiv,
       });
       toast.success(entwurf.id ? `${entwurf.kennzeichen.trim().toUpperCase()} gespeichert` : `${entwurf.kennzeichen.trim().toUpperCase()} angelegt`);
@@ -125,17 +138,25 @@ export default function FahrzeugeView() {
     }
   }
 
-  async function rueckgabeSpeichern() {
+  /** Nur, was geändert ist: wer das eine umstellt, schreibt das andere nicht mit. */
+  async function rechteSpeichern() {
     if (!user) return;
-    setRueckgabeSpeichert(true);
+    setRechteSpeichert(true);
     try {
-      await updateCompany(user.companyId, { lagerRueckgabeFahrer: rueckgabe });
+      await updateCompany(user.companyId, {
+        ...(rueckgabe !== rueckgabeGespeichert ? { lagerRueckgabeFahrer: rueckgabe } : {}),
+        ...(zaehlt !== zaehltGespeichert ? { lagerFahrerZaehlt: zaehlt } : {}),
+      });
       await reloadCompany();
-      toast.success(rueckgabe ? 'Fahrer lagern ab jetzt selbst zurück' : 'Zurücklagern bucht wieder das Lager');
+      toast.success(
+        zaehlt !== zaehltGespeichert && rueckgabe !== rueckgabeGespeichert ? 'Rechte der Fahrer gespeichert'
+          : zaehlt !== zaehltGespeichert ? (zaehlt ? 'Fahrer zählen ihr Fahrzeug ab jetzt vor' : 'Fahrzeuge zählt wieder das Lager')
+            : rueckgabe ? 'Fahrer lagern ab jetzt selbst zurück' : 'Zurücklagern bucht wieder das Lager',
+      );
     } catch (err) {
       toast.error(grundAus(err, 'Die Einstellung konnte nicht gespeichert werden.'));
     } finally {
-      setRueckgabeSpeichert(false);
+      setRechteSpeichert(false);
     }
   }
 
@@ -145,13 +166,14 @@ export default function FahrzeugeView() {
         ort="Einstellungen"
         title="Fahrzeuge"
         subtitle="Kennzeichen, Standardfahrer und je Fahrzeug ein Fahrzeuglager"
-        action={darf ? <Button onClick={() => { setFehler(null); setEntwurf({ ...LEER }); }}>Fahrzeug anlegen</Button> : undefined}
+        action={darf ? <Button onClick={() => { setFehler(null); setEntwurf(neuer()); }}>Fahrzeug anlegen</Button> : undefined}
         hilfe={
           <>
             Jedes Fahrzeug hat ein eigenes Fahrzeuglager. Was dort liegt, steht im Lager unter dem
             Fahrzeug; dorthin kommt es durch Umlagern oder eine Zählung am Ort. Der Standardfahrer sieht
             sein Fahrzeug unter „Material anfordern“ als „Mein Fahrzeug“, und beim Abhaken der Rüstliste
-            wird es vorgeschlagen. Ein Fahrzeug, in dem noch Material liegt, lässt sich nicht stilllegen.
+            wird es vorgeschlagen. Weitere Fahrer dürfen am Bestand des Fahrzeugs dasselbe. Ohne
+            Standardfahrer hakt daraus jeder ab, der eingeteilt ist. Ein Fahrzeug, in dem noch Material liegt, lässt sich nicht stilllegen.
             Das Kennzeichen an der Zeitbuchung bleibt ein freies Feld; die Zeiterfassung schlägt die
             Fahrzeuge nur vor. Steht in einer Buchung ein Kennzeichen, das noch zu keinem Fahrzeug gehört,
             erscheint es hier unter „Kennzeichen aus Buchungen“.
@@ -174,7 +196,14 @@ export default function FahrzeugeView() {
               <ListRow
                 key={f.id}
                 title={fahrzeugText(f)}
-                subtitle={f.standardfahrerUid ? `Standardfahrer: ${namen.get(f.standardfahrerUid) ?? '—'}` : 'ohne Standardfahrer'}
+                subtitle={
+                  <>
+                    {f.standardfahrerUid ? `Standardfahrer: ${namen.get(f.standardfahrerUid) ?? '—'}` : 'ohne Standardfahrer'}
+                    {!!f.weitereFahrer?.length && (
+                      <span className="block">Weitere Fahrer: {f.weitereFahrer.map((uid) => namen.get(uid) ?? '—').sort((a, b) => a.localeCompare(b, 'de')).join(', ')}</span>
+                    )}
+                  </>
+                }
                 zustand={f.aktiv ? undefined : <Zustand stand="erledigt">stillgelegt</Zustand>}
                 onOeffnen={darf ? () => {
                   setFehler(null);
@@ -183,6 +212,7 @@ export default function FahrzeugeView() {
                     kennzeichen: f.kennzeichen,
                     bezeichnung: f.bezeichnung ?? '',
                     standardfahrerUid: f.standardfahrerUid ?? '',
+                    weitereFahrer: f.weitereFahrer,
                     aktiv: f.aktiv,
                   });
                 } : undefined}
@@ -210,7 +240,7 @@ export default function FahrzeugeView() {
                 {darf && (
                   <Button
                     variant="secondary"
-                    onClick={() => { setFehler(null); setEntwurf({ ...LEER, kennzeichen: v.kennzeichen }); }}
+                    onClick={() => { setFehler(null); setEntwurf({ ...neuer(), kennzeichen: v.kennzeichen }); }}
                   >
                     Als Fahrzeug anlegen
                   </Button>
@@ -222,20 +252,33 @@ export default function FahrzeugeView() {
       )}
 
       <Card
-        title="Rückgabe durch den Fahrer"
-        hint="Heute bucht das Lager die Verwaltung oder die Leitung. Ist das eingeschaltet, lagert der Standardfahrer Material aus seinem Fahrzeug selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Festlegen darf es die Geschäftsführung."
+        title="Was der Fahrer selbst darf"
+        hint="Das Lager bucht die Verwaltung oder die Leitung. Ist das Zurücklagern eingeschaltet, lagert, wer das Fahrzeug fährt, Material daraus selbst ins Hauptlager zurück — unter „Mein Fahrzeug“. In andere Fahrzeuge oder Lager umlagern kann er nicht. Ist das Vorzählen eingeschaltet, zählt er dort sein Fahrzeug und gibt die Zählung ab; geprüft und gebucht wird sie im Lager. Festlegen darf es die Geschäftsführung."
       >
         <div className="formular flex flex-col gap-4">
           <Schalter
             id="lagerRueckgabeFahrer"
-            label="Der Standardfahrer lagert aus seinem Fahrzeug selbst ins Hauptlager zurück"
+            label="Der Fahrer lagert aus seinem Fahrzeug selbst ins Hauptlager zurück"
             an={rueckgabe}
             gespeichert={spitze ? rueckgabeGespeichert : undefined}
             gesperrt={!spitze}
             onChange={(wert) => setRueckgabe(wert)}
           />
+          <Schalter
+            id="lagerFahrerZaehlt"
+            label="Der Fahrer zählt sein Fahrzeug vor"
+            beschreibung="Gebucht wird im Lager"
+            an={zaehlt}
+            gesperrt={!spitze}
+            onChange={(wert) => setZaehlt(wert)}
+          />
           {spitze && (
-            <Speicherleiste geaendert={rueckgabe !== rueckgabeGespeichert} speichert={rueckgabeSpeichert} onVerwerfen={() => setRueckgabe(rueckgabeGespeichert)} onSpeichern={() => void rueckgabeSpeichern()} />
+            <Speicherleiste
+              geaendert={rueckgabe !== rueckgabeGespeichert || zaehlt !== zaehltGespeichert}
+              speichert={rechteSpeichert}
+              onVerwerfen={() => { setRueckgabe(rueckgabeGespeichert); setZaehlt(zaehltGespeichert); }}
+              onSpeichern={() => void rechteSpeichern()}
+            />
           )}
         </div>
       </Card>
@@ -267,13 +310,26 @@ export default function FahrzeugeView() {
             />
             <SelectField
               id="fahrzeug-fahrer"
-              label="Standardfahrer (optional)"
+              label="Standardfahrer (freiwillig)"
               value={entwurf.standardfahrerUid}
               onChange={(e) => setEntwurf({ ...entwurf, standardfahrerUid: e.target.value })}
             >
               <option value="">kein Standardfahrer</option>
               {fahrerWahl.map((p) => <option key={p.uid} value={p.uid}>{p.name}</option>)}
             </SelectField>
+            {entwurf.weitereFahrer && (
+              <PersonPicker
+                legend="Weitere Fahrer (freiwillig)"
+                idPrefix="fahrzeug-weitere"
+                // Wer schon eingetragen ist, bleibt zu sehen — auch mit stillgelegtem Konto, sonst ließe er sich nicht entfernen.
+                people={personen
+                  .filter((p) => p.uid !== entwurf.standardfahrerUid && (p.active !== false || entwurf.weitereFahrer!.includes(p.uid)))
+                  .sort((a, b) => a.name.localeCompare(b.name, 'de'))}
+                selected={entwurf.weitereFahrer.filter((uid) => uid !== entwurf.standardfahrerUid)}
+                onChange={(weitereFahrer) => setEntwurf({ ...entwurf, weitereFahrer })}
+                emptyHint="Keine weiteren aktiven Konten."
+              />
+            )}
             {entwurf.id && (
               <Schalter
                 id="fahrzeug-aktiv"

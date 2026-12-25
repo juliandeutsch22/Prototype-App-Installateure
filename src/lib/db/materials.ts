@@ -127,6 +127,16 @@ export function verkaufspreiseVorschlagen(): Promise<{ gesetzt: number; ohneEink
   return pg.verkaufspreiseVorschlagen();
 }
 
+export type { PreisAbweichung, PreisAbweichungen } from './pg/materials';
+/** Welche Verkaufspreise nicht mehr zum Einkauf passen — ändert nichts (M-5). */
+export function verkaufspreiseAbweichend(feste: boolean, von: number, anzahl: number): Promise<pg.PreisAbweichungen> {
+  return pg.verkaufspreiseAbweichend(feste, von, anzahl);
+}
+/** Sie nachziehen — alle kalkulierten der Vorschau oder die gewählten; `null` bei überholter Vorschau (M-5). */
+export function verkaufspreiseNachziehen(was: { stand: string } | { ids: readonly string[] }): Promise<number | null> {
+  return pg.verkaufspreiseNachziehen(was);
+}
+
 /** Inventur mit Grund (M28) — mit Ort an diesem weiteren Lagerort (M04a), sonst im Hauptlager. */
 export function lagerInventur(materialId: string, bestand: number, grund: string, ortId?: string): Promise<number> {
   return pg.lagerInventur(materialId, bestand, grund, ortId);

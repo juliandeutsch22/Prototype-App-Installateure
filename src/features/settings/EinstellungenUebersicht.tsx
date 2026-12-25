@@ -75,7 +75,7 @@ const EINGETEILT = new Set(EINSTELLUNGS_GRUPPEN.flat().flatMap((g) => g.pfade));
 const INHALT: Record<string, string> = {
   meldungen: 'Meldungen, Darstellung und Passwort',
   zeitfelder: 'Eigene Angaben zur Zeitbuchung',
-  fahrzeuge: 'Kennzeichen und Standardfahrer',
+  fahrzeuge: 'Kennzeichen und Fahrer',
   konten: 'Konten für die Kanzlei',
   sicherung: 'Nächtliche Sicherung und Belegarchiv',
   support: 'Einblick gewähren und beenden',

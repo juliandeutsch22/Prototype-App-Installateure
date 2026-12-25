@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
+  inventurAbgeben,
   inventurArtikelHinzufuegen,
   inventurBuchen,
   inventurLaden,
@@ -12,6 +13,8 @@ import {
   type ZaehllisteVoll,
   type ZaehllistenZeile,
 } from '@/lib/db/inventur';
+import { einkaufspreise } from '@/lib/db/kosten';
+import { isTopLevel } from '@/lib/permissions';
 import { useKatalogSuche } from './useKatalogSuche';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
@@ -45,7 +48,8 @@ import {
 
 type Stand = { zustand: 'laedt' } | { zustand: 'fehler'; text: string } | { zustand: 'bereit'; liste: ZaehllisteVoll };
 
-const ZURUECK = { to: '/lager?reiter=inventur', text: 'Zur Inventur' };
+const ZUM_LAGER = { to: '/lager?reiter=inventur', text: 'Zur Inventur' };
+const ZUM_FAHRZEUG = { to: '/material', text: 'Zum Fahrzeug' };
 const uhrzeit = (ms: number) => new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
 const heuteIso = () => new Date().toLocaleDateString('sv-SE');
 
@@ -58,8 +62,13 @@ const heuteIso = () => new Date().toLocaleDateString('sv-SE');
  * Geräte zählen zugleich, und ein abgerissenes Netz kostet höchstens die
  * eine Zeile, die es dann sagt. Die Zahl im System steht beim Zählen nicht
  * da (wer sie sieht, zählt die erwartete); sie erscheint erst beim Prüfen.
+ *
+ * DER FAHRER ZÄHLT VOR (E-B11, Paket 25), wo der Betrieb es erlaubt: dieselbe
+ * Liste, dieselben Zeilen — statt „Abweichungen buchen“ gibt er die Zählung
+ * ab. Prüfen, buchen und verwerfen bleibt im Lager.
  */
-export default function ZaehllisteView() {
+export default function ZaehllisteView({ vorzaehlen = false }: { vorzaehlen?: boolean }) {
+  const ZURUECK = vorzaehlen ? ZUM_FAHRZEUG : ZUM_LAGER;
   const { id = '' } = useParams<{ id: string }>();
   const { user, company } = useAuth();
   const navigate = useNavigate();
@@ -71,6 +80,7 @@ export default function ZaehllisteView() {
   const [pruefen, setPruefen] = useState(false);
   const [hinzufuegen, setHinzufuegen] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
+  const [abgeben, setAbgeben] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -131,6 +141,17 @@ export default function ZaehllisteView() {
     }
   }
 
+  async function csvMitEinkauf() {
+    if (!user) return;
+    try {
+      const preise = await einkaufspreise(user.companyId, liste.zeilen.map((z) => z.materialId));
+      const heute = heuteIso();
+      downloadCsv(protokollCsv(liste, { preise, standIso: heute }), inventurDateiname('Inventurprotokoll', liste.ortName, heute, 'csv'));
+    } catch (e) {
+      toast.error(grundAus(e, 'Die Einkaufspreise konnten nicht geladen werden.'));
+    }
+  }
+
   if (liste.zustand === 'gebucht') {
     const zaehl = (e: ZaehllistenZeile['ergebnis']) => liste.zeilen.filter((z) => z.ergebnis === e).length;
     const abweichend = liste.zeilen.filter((z) => z.ergebnis === 'gebucht' && z.abweichung).length;
@@ -157,6 +178,10 @@ export default function ZaehllisteView() {
                   label: 'Protokoll als CSV',
                   onSelect: () => downloadCsv(protokollCsv(liste), inventurDateiname('Inventurprotokoll', liste.ortName, heuteIso(), 'csv')),
                 },
+                // Grenze 38: eigener Eintrag, damit die Preise nicht unbemerkt in einer Datei stehen, die weitergeht.
+                ...(user && isTopLevel(user.role)
+                  ? [{ label: 'Protokoll als CSV mit Einkaufspreis', onSelect: () => void csvMitEinkauf() }]
+                  : []),
               ]}
             />
           }
@@ -198,8 +223,12 @@ export default function ZaehllisteView() {
         title="Zählliste"
         zurueck={ZURUECK}
         subtitle={untertitel}
-        hilfe="Tipp eine Zeile an und trag ein, was gezählt wurde — die Zahl ist sofort gespeichert, „Weiter“ springt zur nächsten Zeile. Ein leeres Feld nimmt die Zählung zurück. Die Zahl im System erscheint erst unter „Abweichungen buchen“. Was am Ort liegt, aber fehlt, ergänzt „Artikel hinzufügen“."
-        action={<Button onClick={() => setPruefen(true)} disabled={gezaehlt === 0}>Abweichungen buchen</Button>}
+        hilfe={vorzaehlen
+          ? 'Tipp eine Zeile an und trag ein, was gezählt wurde — die Zahl ist sofort gespeichert, „Weiter“ springt zur nächsten Zeile. Ein leeres Feld nimmt die Zählung zurück. Was im Fahrzeug liegt, aber fehlt, ergänzt „Artikel hinzufügen“ unter ⋯. „Zählung abgeben“ meldet dem Lager, dass du fertig bist; dort wird geprüft und gebucht. Bis dahin lässt sich jede Zahl noch ändern.'
+          : 'Tipp eine Zeile an und trag ein, was gezählt wurde — die Zahl ist sofort gespeichert, „Weiter“ springt zur nächsten Zeile. Ein leeres Feld nimmt die Zählung zurück. Die Zahl im System erscheint erst unter „Abweichungen buchen“. Was am Ort liegt, aber fehlt, ergänzt „Artikel hinzufügen“.'}
+        action={vorzaehlen
+          ? <Button onClick={() => setAbgeben(true)} disabled={gezaehlt === 0}>{liste.vorgezaehltAm ? 'Erneut abgeben' : 'Zählung abgeben'}</Button>
+          : <Button onClick={() => setPruefen(true)} disabled={gezaehlt === 0}>Abweichungen buchen</Button>}
         stand={
           <MetricRow>
             <Metric label="Gezählt" value={`${gezaehlt} von ${gesamt}`} />
@@ -212,11 +241,19 @@ export default function ZaehllisteView() {
             items={[
               { label: 'Artikel hinzufügen …', onSelect: () => setHinzufuegen(true) },
               { label: 'Zählliste als PDF', onSelect: () => void pdf('zaehlliste') },
-              { label: 'Zählliste verwerfen …', onSelect: () => setVerwerfen(true) },
+              ...(vorzaehlen ? [] : [{ label: 'Zählliste verwerfen …', onSelect: () => setVerwerfen(true) }]),
             ]}
           />
         }
       />
+      {liste.vorgezaehltAm && (
+        <Hinweiszeile role="status">
+          <p>
+            <b>Abgegeben am {datumAusMs(liste.vorgezaehltAm)}, {uhrzeit(liste.vorgezaehltAm)} Uhr.</b>{' '}
+            {vorzaehlen ? 'Das Lager prüft und bucht.' : 'Der Fahrer ist fertig — jetzt prüfen und buchen.'}
+          </p>
+        </Hinweiszeile>
+      )}
       <div className="anf-leiste">
         <Listenleiste
           reiter={
@@ -236,7 +273,10 @@ export default function ZaehllisteView() {
       </div>
       <Card buendig>
         {gezeigt.length === 0 ? (
-          <EmptyState>{filter === 'offen' && !suche ? 'Alles gezählt — jetzt die Abweichungen buchen.' : 'Keine Zeile passt.'}</EmptyState>
+          <EmptyState>{filter === 'offen' && !suche ? vorzaehlen
+            ? gesamt === 0 ? 'Im System liegt hier nichts. Was im Fahrzeug liegt, ergänzt „Artikel hinzufügen“ unter ⋯.'
+              : liste.vorgezaehltAm ? 'Alles gezählt.' : 'Alles gezählt — jetzt die Zählung abgeben.'
+            : 'Alles gezählt — jetzt die Abweichungen buchen.' : 'Keine Zeile passt.'}</EmptyState>
         ) : (
           <ul className="zaehl-liste" aria-label="Zählliste">
             {gezeigt.map((z) => (
@@ -271,6 +311,22 @@ export default function ZaehllisteView() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={abgeben}
+        title="Zählung abgeben?"
+        message={gezaehlt < gesamt
+          ? `${gesamt - gezaehlt === 1 ? '1 Artikel ist' : `${gesamt - gezaehlt} Artikel sind`} noch nicht gezählt — ihr Bestand bleibt, wie er ist. Das Lager prüft und bucht den Rest.`
+          : 'Das Lager prüft und bucht. Bis dahin lässt sich jede Zahl noch ändern.'}
+        confirmLabel="Abgeben"
+        confirmTone="primary"
+        onCancel={() => setAbgeben(false)}
+        onConfirm={async () => {
+          const wann = await inventurAbgeben(liste.id);
+          setAbgeben(false);
+          setStand((s) => (s.zustand === 'bereit' ? { zustand: 'bereit', liste: { ...s.liste, vorgezaehltAm: wann } } : s));
+          toast.success('Zählung abgegeben — das Lager prüft und bucht.');
+        }}
+      />
       <ConfirmDialog
         open={verwerfen}
         title="Zählliste verwerfen?"

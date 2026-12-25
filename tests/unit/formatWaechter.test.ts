@@ -107,7 +107,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/planTypen.ts': 2,
   'src/features/assignments/planungKopf.ts': 2,
   'src/features/assignments/wochenTermine.ts': 2,
-  'src/features/orders/Einkaufsliste.tsx': 2,
   'src/features/plattform/PlattformView.tsx': 1,
   'src/features/projects/AkteUeberblick.tsx': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
@@ -151,7 +150,6 @@ const EURO_BLEIBT: Bleibt = {
 };
 const MENGE_HEUTE: Record<string, number> = {
   'src/features/orders/AdminOrdersView.tsx': 6,
-  'src/features/orders/Einkaufsliste.tsx': 8,
   'src/features/orders/abschlussText.ts': 1,
   'src/features/worksheets/NichtAngekommen.tsx': 1,
   'src/features/worksheets/WorkSheetsListView.tsx': 1,

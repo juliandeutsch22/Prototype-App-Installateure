@@ -9,7 +9,7 @@
  */
 import type { MaterialOrder } from '@/types';
 import type { Ausgabe } from '@/features/invoices/ausgegebenesMaterial';
-import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
+import { abfragen, abonnieren, anlegenMitKennung, loeschen, derClient, kanalHalten, rpcAlle, SEITE, type WithId } from './kern';
 import { eigeneAenderung } from '../eigeneAenderung';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
@@ -182,6 +182,42 @@ export interface StatusWie {
    * einen zweiten Versuch (Prüfung 24.12.2026).
    */
   erwartet?: number;
+  /**
+   * Beim Abholen einer frei getippten Anforderung in anderer Einheit: wie viel
+   * in der Einheit des Artikels aus dem Regal ging (`abholenFragen`). Nur sie
+   * wird abgebucht.
+   */
+  mengeArtikel?: number;
+}
+
+/** Der Lagerartikel, in dessen Einheit beim Abholen gefragt wird. */
+export interface AbholFrage {
+  artikel: string;
+  einheit: string;
+  /** Wie viele davon eine Packung sind — ein Vorschlag, mehr nicht. */
+  packung: number | null;
+}
+
+/**
+ * BEI WELCHEN ANFORDERUNGEN IST DIE MENGE DES ARTIKELS ZU FRAGEN? Bei frei
+ * getippten, deren Name ein Lagerartikel mit anderer Einheit ist („3 Pkg“,
+ * geführt in Stk) und die direkt aus dem Regal kommen. Kennt die Datenbank
+ * die Frage noch nicht, wird sie nicht gestellt und gebucht wie bisher.
+ */
+export async function abholenFragen(orderIds: readonly string[]): Promise<Map<string, AbholFrage>> {
+  if (orderIds.length === 0) return new Map();
+  const fragen = new Map<string, AbholFrage>();
+  // Geblättert: eine still abgeschnittene Antwort hieße, dass die Sammelaktion ohne Frage falsch abbucht.
+  for (let von = 0; ; von += SEITE) {
+    const { data, error } = await derClient().rpc('anforderung_abholen_fragen', { p_orders: [...orderIds] }).range(von, von + SEITE - 1);
+    if (error?.code === 'PGRST202') return new Map();
+    if (error) throw new Error(error.message);
+    const teil = (data ?? []) as Array<{ id: string; artikel: string; einheit: string; verpackungseinheit: number | null }>;
+    for (const z of teil) {
+      fragen.set(z.id, { artikel: z.artikel, einheit: z.einheit, packung: z.verpackungseinheit == null ? null : Number(z.verpackungseinheit) });
+    }
+    if (teil.length < SEITE) return fragen;
+  }
 }
 
 /**
@@ -209,6 +245,7 @@ export async function updateOrderStatus(
       ...(wie.herkunft ? { p_herkunft: wie.herkunft } : {}),
       ...(wie.menge != null ? { p_menge: wie.menge } : {}),
       ...(wie.menge != null && wie.erwartet != null ? { p_erwartet: wie.erwartet } : {}),
+      ...(wie.mengeArtikel != null ? { p_menge_artikel: wie.mengeArtikel } : {}),
     });
     if (error) throw new Error(error.message);
     return Number(data ?? 0) > 0 ? { art: 'geaendert' } : { art: 'veraltet' };

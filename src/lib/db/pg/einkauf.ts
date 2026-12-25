@@ -269,14 +269,16 @@ export async function bestellungStornieren(ids: string[], grund: string): Promis
 export async function katalogFuer(
   companyId: string,
   materialIds: string[],
-): Promise<Map<string, Pick<Material, 'articleNumber' | 'unit'>>> {
+): Promise<Map<string, Pick<Material, 'articleNumber' | 'unit' | 'verpackungseinheit'>>> {
   const ids = [...new Set(materialIds.filter(Boolean))];
   if (ids.length === 0) return new Map();
   const zeilen = await abfragen<Material>('materials', companyId, {
     wo: [{ art: 'in', feld: 'id', werte: ids }],
     grenze: ids.length,
   });
-  return new Map(zeilen.map((m) => [m.id, { articleNumber: m.articleNumber, unit: m.unit }]));
+  return new Map(zeilen.map((m) => [m.id, {
+    articleNumber: m.articleNumber, unit: m.unit, verpackungseinheit: m.verpackungseinheit ?? null,
+  }]));
 }
 
 /**

@@ -721,6 +721,11 @@ export default function MaterialCatalog({
                     value={form.verkaufspreis}
                     onChange={(t) => setForm({ ...form, verkaufspreis: t })}
                   />
+                  {offenesMaterial?.verkaufspreisKalkuliert && (
+                    <p className="text-meta text-ink-muted">
+                      Aus Einkauf und Aufschlag gerechnet. Von Hand geändert bleibt er fest.
+                    </p>
+                  )}
                   {/*
                     DER VORSCHLAG AUS EINKAUF PLUS AUFSCHLAG (M31) — nur ein
                     Vorschlag: der Verkaufspreis ist die Kalkulation des Betriebs

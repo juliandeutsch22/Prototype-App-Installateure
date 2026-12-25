@@ -116,7 +116,7 @@ const FUER_ALLE = ['assignments', 'aussteller_staende', 'baustelle_alte_nummern'
     M04a: Orte, Fahrzeuge und der Bestand je Ort — wie der Bestand am
     Artikel (`materials`) für jede Rolle; der Monteur sieht „Mein Fahrzeug“.
   */
-  'fahrzeuge', 'lagerbestaende', 'lagerorte',
+  'fahrzeug_bestueckung', 'fahrzeug_fahrer', 'fahrzeuge', 'lagerbestaende', 'lagerorte',
   /*
     M06b: die Definitionen und Fassungen der freien Zeitfelder — jede Rolle
     bucht, also braucht jede die Maske. Die Werte selbst stehen bei den Zeiten.
@@ -174,7 +174,9 @@ const SPITZE = ['betrieb_kostensaetze', 'datanorm_laeufe', 'datanorm_zeilen', 'k
   seit M03a, die Lieferantenartikel: Nummer und Bezeichnung des Großhändlers
   für die Bestellung, ohne Preise.
 */
-const EINKAUF = ['einkauf_posten', 'lieferantenartikel'];
+const EINKAUF = ['einkauf_posten', 'lieferantenartikel',
+  // M-9 (Paket 25): die Bestellung als Beleg liest, wer bestellt.
+  'bestellungen', 'bestellung_zeilen'];
 
 /*
   K-6 (Kanzlei-Recherche 29.11.2026): das Klärfach nicht angekommener Scheine
@@ -522,9 +524,16 @@ const OHNE_EIGENE_PRUEFUNG: Record<string, string> = {
     'ruft zuerst `app.rechnungskorrektur_pruefen` (Buchhaltung oder Spitze, Rechnung im eigenen Betrieb, nicht der Support), bevor etwas geschieht',
   // F14: Betrieb und Rolle prüft `app.inventur_recht` (`app.betriebsmitglied`, Verwaltung oder Führung) als ersten Schritt.
   'public.inventur_artikel_hinzufuegen(p_inventur uuid, p_material uuid)':
-    'prüft über `app.inventur_recht` (Betriebsmitglied der Zählliste, Verwaltung oder Führung), bevor etwas geschieht',
+    'prüft über `app.inventur_zaehlrecht` (Betriebsmitglied der Zählliste, Verwaltung oder Führung, mit E-B11 der Fahrer am eigenen Fahrzeug), bevor etwas geschieht',
   'public.inventur_verwerfen(p_inventur uuid)':
     'prüft über `app.inventur_recht` (Betriebsmitglied der Zählliste, Verwaltung oder Führung), bevor etwas geschieht',
+  // E-B11, E-B16 (Paket 25): geprüft wird in den Helfern, geprüft in `fahrerZaehltVor` und `fahrzeugAuffuellen`.
+  'public.inventur_abgeben(p_inventur uuid)':
+    'prüft über `app.inventur_zaehlrecht` (wie `app.inventur_recht`, dazu wer das Fahrzeug fährt, wenn der Betrieb es erlaubt)',
+  'public.bestueckung_setzen(p_ort uuid, p_material uuid, p_soll numeric)':
+    'prüft über `app.bestueckung_ort` (Arbeitsbetrieb, Verwaltung oder Leitung, Fahrzeug dieses Betriebs), bevor etwas geschieht',
+  'public.bestueckung_uebernehmen(p_ort uuid, p_von uuid)':
+    'prüft über `app.bestueckung_ort` (Arbeitsbetrieb, Verwaltung oder Leitung, Fahrzeug dieses Betriebs), bevor etwas geschieht',
   'public.inventur_vorschau(p_inventur uuid)':
     'prüft über `app.inventur_recht` (Betriebsmitglied der Zählliste, Verwaltung oder Führung), bevor gelesen wird',
 };

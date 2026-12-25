@@ -126,6 +126,7 @@ vi.mock('@/lib/db/materialOrders', () => ({
   createMaterialOrderOhneEmpfang: (...a: unknown[]) => anlegen(...a),
   createReturn: (...a: unknown[]) => retoure(...a),
   updateOrderStatus: (...a: unknown[]) => statusSetzen(...a),
+  abholenFragen: (ids: string[]) => abholFragen(ids),
   anforderungEiligSetzen: (...a: unknown[]) => eiligSetzen(...a),
   anforderungMengeAendern: (...a: unknown[]) => mengeAendern(...a),
   anforderungZurueckziehen: (...a: unknown[]) => zurueckziehen(...a),
@@ -1035,6 +1036,8 @@ describe('Nachträglich eilig (17 F)', () => {
   „ABGEHOLT“ MIT HERKUNFT (C7, E89): solange nichts bereitgestellt oder
   bestellt ist, fragt die Rückfrage, woher die Ware kam, und gibt es weiter.
 */
+/** Paket 25: die Frage nach der Menge in der Einheit des Artikels. */
+const abholFragen = vi.fn<(ids: string[]) => Promise<Map<string, unknown>>>(async () => new Map());
 describe('Abgeholt — aus dem Lager oder vom Händler (C7, E89)', () => {
   const eigen = (rest: Partial<MaterialOrder>) =>
     ({ id: 'o1', companyId: 'perl', materialName: 'Kupferrohr 15mm', quantity: 2, status: 'Offen',
@@ -1072,6 +1075,56 @@ describe('Abgeholt — aus dem Lager oder vom Händler (C7, E89)', () => {
       await waitFor(() => expect(statusSetzen).toHaveBeenCalledTimes(i + 1));
     }
     expect(statusSetzen.mock.calls.map((c) => c[2])).toEqual([{ von: 'Abholbereit' }, { von: 'In Bearbeitung' }]);
+    expect(abholFragen).not.toHaveBeenCalled();
+  });
+
+  /*
+    REST AUS PAKET 6 (Paket 25): „3 Pkg“ frei getippt, im Lager in Stk geführt.
+    GEGENPROBE: am Stand davor fragt niemand, und gebucht werden drei Stück.
+  */
+  it('frei getippt in anderer Einheit: fragt die Menge des Artikels, schlägt sie vor und schickt sie mit', async () => {
+    abholFragen.mockResolvedValueOnce(new Map([['o1', { artikel: 'Pressfitting 15', einheit: 'Stk', packung: 10 }]]));
+    eigene = [eigen({ materialName: 'Pressfitting 15', quantity: 3, einheit: 'Pkg' })];
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Abgeholt' })));
+    const d = within(screen.getByRole('dialog', { name: 'Material abgeholt?' }));
+    const feld = await d.findByLabelText('Aus dem Lager in Stk');
+    expect(feld).toHaveValue('30');
+    expect(d.getByText(/zählt im Lager in Stk.*10 Stk je Packung laut Katalog/)).toBeInTheDocument();
+    // Der Vorschlag zieht mit der Teilmenge mit, die eigene Zahl bleibt.
+    await userEvent.clear(d.getByLabelText('Abgeholt'));
+    await userEvent.type(d.getByLabelText('Abgeholt'), '2');
+    expect(feld).toHaveValue('20');
+    await userEvent.clear(feld);
+    expect(d.getByRole('button', { name: 'Abgeholt' })).toBeDisabled();
+    await userEvent.type(feld, '18');
+    // Vom Händler mitgenommen: nichts abzubuchen, also keine Frage.
+    await userEvent.click(d.getByRole('radio', { name: 'Beim Händler mitgenommen' }));
+    expect(d.queryByLabelText('Aus dem Lager in Stk')).toBeNull();
+    await userEvent.click(d.getByRole('radio', { name: 'Aus dem Lager genommen' }));
+    await userEvent.click(d.getByRole('button', { name: 'Abgeholt' }));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt',
+      { von: 'Offen', herkunft: 'lager', menge: 2, erwartet: 3, mengeArtikel: 18 }));
+  });
+
+  it('kommt keine Antwort, wird nicht geraten: der Knopf bleibt zu, und der Grund steht da', async () => {
+    abholFragen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    eigene = [eigen({ quantity: 3, einheit: 'Pkg' })];
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Abgeholt' })));
+    const d = within(screen.getByRole('dialog', { name: 'Material abgeholt?' }));
+    expect(await d.findByText(/Die Einheit im Lager war nicht zu laden/)).toBeInTheDocument();
+    expect(d.getByRole('button', { name: 'Abgeholt' })).toBeDisabled();
+  });
+
+  it('Gleichbleiben: hat die Datenbank nichts zu fragen, geht die Buchung wie bisher', async () => {
+    eigene = [eigen({ quantity: 3, einheit: 'Pkg' })];
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Abgeholt' })));
+    const d = within(screen.getByRole('dialog', { name: 'Material abgeholt?' }));
+    await waitFor(() => expect(d.getByRole('button', { name: 'Abgeholt' })).toBeEnabled());
+    await userEvent.click(d.getByRole('button', { name: 'Abgeholt' }));
+    await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', { von: 'Offen', herkunft: 'lager' }));
   });
 
   it('erledigt und vom Händler: die Zeile sagt es', async () => {

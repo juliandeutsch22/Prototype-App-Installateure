@@ -10,6 +10,7 @@ import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
 import MaterialaufschlagKarte from './MaterialaufschlagKarte';
+import { VerkaufspreiseFenster } from '@/features/materials/VerkaufspreiseNachziehen';
 import { praefixeVon, praefixPutzen, praefixFehler, belegNummer, schemaIm, PRAEFIX_MAX } from '@/lib/praefixe';
 import RechnungsnummernKarte from './RechnungsnummernKarte';
 import { listUsers } from '@/lib/db/users';
@@ -369,6 +370,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   }, [companyId, kostenStand, teil]);
 
   const [vorschlagLaeuft, setVorschlagLaeuft] = useState(false);
+  /** Das Fenster „Verkaufspreise nachziehen“ (M-5). */
+  const [nachziehen, setNachziehen] = useState(false);
   /** Verkaufspreise aus Einkauf und Aufschlag, nur wo keiner steht (M31). */
   async function preiseVorschlagen() {
     setVorschlagLaeuft(true);
@@ -941,6 +944,14 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               Setzt den Verkaufspreis nur bei Artikeln ohne Preis — mit dem gespeicherten Aufschlag.
             </p>
           </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button type="button" variant="secondary" onClick={() => setNachziehen(true)}>
+                Verkaufspreise nachziehen …
+              </Button>
+              <p className="text-meta text-ink-muted">
+                Zeigt, welche Preise nach einem neuen Einkaufspreis oder Aufschlag nicht mehr passen.
+              </p>
+            </div>
         </MaterialaufschlagKarte>
 
         {fehlerBei('saetze')}
@@ -968,6 +979,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
         />
       </form>
       )}
+
+      {/* Außerhalb des Formulars: ein Knopf im Fenster darf die Sätze nicht speichern. */}
+      {teil === 'saetze' && <VerkaufspreiseFenster open={nachziehen} onClose={() => setNachziehen(false)} />}
 
       {/* Katalog und Preisvergleich (M03a): eigene Spalten, eigener Speichern-Knopf. */}
       {teil === 'saetze' && <KatalogEinstellungenKarte />}

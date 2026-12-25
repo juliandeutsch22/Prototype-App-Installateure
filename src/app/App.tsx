@@ -401,6 +401,8 @@ function AppRoutes() {
         navigation.ts, `RequireNav` liest sie von dort.
       */}
       <Route path="/material" element={<RequireNav path="/material"><OrderView /></RequireNav>} />
+      {/* E-B11: der Fahrer zählt sein Fahrzeug vor. */}
+      <Route path="/material/zaehlen/:id" element={<RequireNav path="/material"><ZaehllisteView vorzaehlen /></RequireNav>} />
       <Route
         path="/anforderungen"
         element={<RequireNav path="/anforderungen"><AdminOrdersView /></RequireNav>}

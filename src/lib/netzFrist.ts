@@ -83,6 +83,8 @@ export type Zugriffsart = keyof typeof FRISTEN;
 export const LESENDE_EDGE_FUNCTIONS: ReadonlySet<string> = new Set(['startseite-forderungen']);
 
 export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
+  // Paket 25: bei welchen beim Abholen die Menge des Artikels zu fragen ist.
+  'anforderung_abholen_fragen',
   'anforderungen_laufend',
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
@@ -112,9 +114,16 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'baustellen_ohne_einsatz',
   'baustellen_stunden',
   'befehl_stand',
+  // M-9 (Paket 25): die Bestellungen beim Großhändler.
+  'bestellung_laden',
+  'bestellungen_liste',
   'bestellvorschlaege',
+  // E-B16 (Paket 25): was im Fahrzeug fehlt.
+  'bestueckung_lage',
   'buchungstage_je_person',
   'einsatz_tage',
+  // E-B11 (Paket 25): die Zähllisten des eigenen Fahrzeugs.
+  'fahrzeug_zaehllisten',
   'fehlerprotokoll_plattform',
   'inventur_laden',
   'inventur_listen',
@@ -173,6 +182,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'ruest_angefordert',
   'schein_einkaufspreise',
   'schein_loeschbar',
+  // M-6 (Paket 25): offene Verbrauchsentscheidungen.
+  'schein_verbrauch_offen',
   'schein_verbrauch_vorschlag',
   'schein_verrechnung',
   'scheine_neu',
@@ -195,6 +206,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'urlaub_teile',
   'urlaubstage_je_person',
   'verarbeiter_aenderungen',
+  // M-5 (Paket 25): die Vorschau zu „Verkaufspreise nachziehen“.
+  'verkaufspreise_abweichend',
   'wartung_erledigt_vorschlaege',
   'wartungen_faellig_stand',
   'wochenplan_abwesend',

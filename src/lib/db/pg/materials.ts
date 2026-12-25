@@ -343,6 +343,44 @@ export async function verkaufspreiseVorschlagen(): Promise<{ gesetzt: number; oh
   return { gesetzt: Number(d.gesetzt), ohneEinkauf: Number(d.ohneEinkauf), ohneAufschlag: Number(d.ohneAufschlag) };
 }
 
+/** Ein Verkaufspreis, der nicht mehr zu Einkauf und Aufschlag passt (M-5). */
+export interface PreisAbweichung {
+  id: string; name: string; artikelnummer: string | null; einheit: string | null;
+  alt: number; neu: number; prozent: number;
+}
+export interface PreisAbweichungen {
+  gesamt: number;
+  vonProzent: number | null;
+  bisProzent: number | null;
+  /** Was die Bestätigung bestätigt — ändert sich dazwischen ein Preis, geschieht nichts. */
+  stand: string;
+  /** Wie viele von Hand gesetzte Preise abweichen; sie folgen nur auf Wahl. */
+  feste: number;
+  /** Kalkulierte, deren Großhändler in anderer Einheit liefert — genannt, nicht nachgezogen (M-3). */
+  einheitWeicht: number;
+  zeilen: PreisAbweichung[];
+}
+
+/** Die Vorschau zu `verkaufspreiseNachziehen` — ändert nichts; seitenweise, größte Änderung zuerst. */
+export async function verkaufspreiseAbweichend(feste: boolean, von: number, anzahl: number): Promise<PreisAbweichungen> {
+  const { data, error } = await derClient().rpc('verkaufspreise_abweichend', { p_feste: feste, p_von: von, p_anzahl: anzahl });
+  if (error) throw new Error(error.message);
+  return data as PreisAbweichungen;
+}
+
+/**
+ * Kalkulierte Verkaufspreise nachziehen (`stand` der Vorschau) — oder genau
+ * die gewählten (`ids`), auch feste. `null`: die Preise haben sich seit der
+ * Vorschau geändert, es ist nichts geschehen.
+ */
+export async function verkaufspreiseNachziehen(was: { stand: string } | { ids: readonly string[] }): Promise<number | null> {
+  const { data, error } = await derClient().rpc('verkaufspreise_nachziehen',
+    'ids' in was ? { p_ids: was.ids } : { p_stand: was.stand });
+  if (error) throw new Error(error.message);
+  const d = data as { ergebnis: string; gesetzt: number };
+  return d.ergebnis === 'veraltet' ? null : Number(d.gesetzt);
+}
+
 /** Inventur: der gezählte Bestand, mit Grund (M28). */
 export async function lagerInventur(materialId: string, bestand: number, grund: string, ortId?: string): Promise<number> {
   const { data, error } = await derClient().rpc('lager_inventur', {

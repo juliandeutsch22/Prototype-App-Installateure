@@ -7,14 +7,34 @@
  * Prüfungen geht (Rechte, Betrieb, „kein Ort wird negativ“, Protokoll).
  */
 import type { Fahrzeug, Lagerbestand, Lagerort } from '@/types';
-import { abfragen, derClient, kanalHalten, type WithId } from './kern';
+import { abfragen, derClient, kanalHalten, rpcAlle, type WithId } from './kern';
 
 export function listLagerorte(companyId: string): Promise<WithId<Lagerort>[]> {
   return abfragen<Lagerort>('lagerorte', companyId, { sortiere: { feld: 'bezeichnung' } });
 }
 
 export function listFahrzeuge(companyId: string): Promise<WithId<Fahrzeug>[]> {
-  return abfragen<Fahrzeug>('fahrzeuge', companyId, { sortiere: { feld: 'kennzeichen' } });
+  return Promise.all([
+    abfragen<Fahrzeug>('fahrzeuge', companyId, { sortiere: { feld: 'kennzeichen' } }),
+    weitereFahrer(companyId),
+  ]).then(([fahrzeuge, weitere]) => (weitere === null ? fahrzeuge : fahrzeuge.map((f) => ({
+    ...f, weitereFahrer: weitere.filter((w) => w.fahrzeugId === f.id).map((w) => w.userId),
+  }))));
+}
+
+/**
+ * Die weiteren Fahrer (M-7) — `null` nur, wenn die Datenbank die Tabelle noch
+ * nicht kennt (die App kann einen Augenblick früher draußen sein als die
+ * Migration). Jeder andere Fehler bleibt einer: eine still leere Liste würde
+ * beim nächsten Speichern des Fahrzeugs alle weiteren Fahrer entfernen.
+ */
+async function weitereFahrer(companyId: string): Promise<{ fahrzeugId: string; userId: string }[] | null> {
+  try {
+    return await abfragen<{ fahrzeugId: string; userId: string }>('fahrzeug_fahrer', companyId, { spalten: 'id, fahrzeug_id, user_id' });
+  } catch (err) {
+    if (/fahrzeug_fahrer/.test(String(err)) && /schema cache|does not exist/.test(String(err))) return null;
+    throw err;
+  }
 }
 
 /** Ein Fahrzeug anlegen (ohne `id`) oder ändern — samt seinem Fahrzeuglager. */
@@ -23,6 +43,8 @@ export async function fahrzeugSpeichern(f: {
   kennzeichen: string;
   bezeichnung?: string | null;
   standardfahrerUid?: string | null;
+  /** Ohne Angabe bleiben die weiteren Fahrer, wie sie sind. */
+  weitereFahrer?: string[];
   aktiv: boolean;
 }): Promise<string> {
   const { data, error } = await derClient().rpc('fahrzeug_speichern', {
@@ -31,6 +53,7 @@ export async function fahrzeugSpeichern(f: {
       kennzeichen: f.kennzeichen,
       bezeichnung: f.bezeichnung ?? null,
       standardfahrer_uid: f.standardfahrerUid ?? null,
+      ...(f.weitereFahrer ? { weitere_fahrer: f.weitereFahrer } : {}),
       aktiv: f.aktiv,
     },
   });
@@ -235,4 +258,50 @@ export async function umlagern(a: UmlagerAuftrag, vorgang: string = crypto.rando
     if (stand) return ergebnisAus(stand);
   }
   throw new Error('Ob umgelagert wurde, ist offen — die Verbindung riss ab. Bitte die Bestände neu laden und nachsehen, bevor erneut umgelagert wird.');
+}
+
+/** Ein Artikel der Sollbestückung eines Fahrzeugs und was davon fehlt (E-B16). */
+export interface BestueckungsZeile {
+  materialId: string;
+  name: string;
+  artikelnummer: string | null;
+  einheit: string;
+  soll: number;
+  /** Was gerade im Fahrzeug liegt. */
+  ist: number;
+  /** Bestand im Hauptlager — der erwartete Stand der Umlagerung. */
+  bestand: number;
+  /** Was davon nicht zugesagt ist. */
+  frei: number;
+}
+
+/** Die Sollbestückung eines Fahrzeugs mit dem, was darin liegt und im Hauptlager frei ist. */
+export async function bestueckungLage(ortId: string): Promise<BestueckungsZeile[]> {
+  return (await rpcAlle<Record<string, unknown>>('bestueckung_lage', { p_ort: ortId })).map((z) => ({
+    materialId: String(z.material_id),
+    name: String(z.name),
+    artikelnummer: z.artikelnummer ? String(z.artikelnummer) : null,
+    einheit: String(z.einheit),
+    soll: Number(z.soll),
+    ist: Number(z.ist),
+    bestand: Number(z.bestand),
+    frei: Number(z.frei),
+  }));
+}
+
+/** Wie viel von einem Artikel im Fahrzeug liegen soll — `null` nimmt ihn aus der Bestückung. */
+export async function bestueckungSetzen(ortId: string, materialId: string, soll: number | null): Promise<void> {
+  const { error } = await derClient().rpc('bestueckung_setzen', { p_ort: ortId, p_material: materialId, p_soll: soll });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Die Bestückung eines anderen Fahrzeugs übernehmen — oder mit `vonId ===
+ * ortId`, was gerade darin liegt. Festgelegtes bleibt; zurück kommt, wie
+ * viele Artikel dazukamen.
+ */
+export async function bestueckungUebernehmen(ortId: string, vonId: string): Promise<number> {
+  const { data, error } = await derClient().rpc('bestueckung_uebernehmen', { p_ort: ortId, p_von: vonId });
+  if (error) throw new Error(error.message);
+  return Number(data);
 }

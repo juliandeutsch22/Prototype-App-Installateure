@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Company, EinkaufPosten, MaterialOrder } from '@/types';
@@ -34,9 +34,11 @@ const stornieren = vi.fn<(...a: unknown[]) => Promise<number>>(async () => 1);
 const nummern = vi.fn<(...a: unknown[]) => Promise<Map<string, string>>>(async () => new Map());
 const vorschlagGrund = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 
+const KATALOG = new Map<string, unknown>([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]]);
+const katalogMap = vi.fn(async () => KATALOG);
+
 vi.mock('@/lib/db/einkauf', () => ({
-  katalogFuer: () =>
-    Promise.resolve(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]])),
+  katalogFuer: () => katalogMap(),
   alsBestelltMarkieren: (...a: unknown[]) => alsBestellt(...a),
   geliefert: (...a: unknown[]) => geliefert(...a),
   teillieferung: (...a: unknown[]) => teilLieferung(...a),
@@ -60,8 +62,42 @@ const nachNamen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => [])
 vi.mock('@/lib/db/materials', () => ({
   katalogNachNamen: (...a: unknown[]) => nachNamen(...a),
 }));
+const pdfBauen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ output: () => new Blob(['%PDF-']) }));
 vi.mock('@/features/orders/bestellungPdf', () => ({
   downloadBestellungPdf: (...a: unknown[]) => pdf(...a),
+  buildBestellungPdf: (...a: unknown[]) => pdfBauen(...a),
+}));
+/**
+ * M-9: der Beleg. Vorgabe ist die Datenbank OHNE Bestellungen (`ohneBeleg`) —
+ * die Prüfungen von vor dem Umbau laufen damit den bisherigen Weg.
+ */
+const anlegen = vi.fn<(...a: unknown[]) => Promise<unknown>>();
+const beleg = vi.fn<(...a: unknown[]) => Promise<unknown>>();
+const belegTermin = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const belegListe = vi.fn<(...a: unknown[]) => Promise<unknown>>();
+const belegNummern = vi.fn<(...a: unknown[]) => Promise<Map<string, string>>>();
+vi.mock('@/lib/db/bestellungen', () => ({
+  bestellungAnlegen: (...a: unknown[]) => anlegen(...a),
+  bestellungLaden: (...a: unknown[]) => beleg(...a),
+  bestellungTerminSetzen: (...a: unknown[]) => belegTermin(...a),
+  bestellungenListe: (...a: unknown[]) => belegListe(...a),
+  bestellNummern: (...a: unknown[]) => belegNummern(...a),
+  letzteLageranschrift: async () => null,
+}));
+vi.mock('@/lib/db/projects', () => ({
+  listProjectsByNumbers: async (_c: string, n: string[]) => [{ id: 'x', projectNumber: n[0], address: 'Ringstraße 9, 4020 Linz' }],
+}));
+vi.mock('@/lib/db/aussteller', () => ({ belegFirma: async (c: unknown) => c }));
+const versandListe = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+const perMail = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ an: ['vertreter@holter.test'], kopie: true }));
+vi.mock('@/lib/db/belegMail', () => ({
+  listBelegVersand: (...a: unknown[]) => versandListe(...a),
+  belegMailStand: async () => ({ eingerichtet: true, absender: 'belege@senklot.test' }),
+  belegPerMail: (...a: unknown[]) => perMail(...a),
+  BelegMailNichtEingerichtet: class extends Error {},
+}));
+vi.mock('@/app/AuthContext', () => ({
+  useAuth: () => ({ user: { uid: 'u-vera', companyId: 'perl', role: 'Verwaltung' }, company: { ...company, belegMailAntwort: 'buero@perl.test' } }),
 }));
 vi.mock('@/app/offenePosten', () => ({ postenNeuLaden: () => Promise.resolve() }));
 
@@ -72,6 +108,16 @@ const HOLTER: WithId<Grosshaendler> = {
   bestellEmail: 'vertreter@holter.test', active: true,
 };
 const FRAUENTHAL: WithId<Grosshaendler> = { id: 'gh2', companyId: 'perl', name: 'Frauenthal', active: true };
+
+const BELEG = {
+  id: 'be1', nummer: 'BE-2026-0003', supplierId: 'gh1', lieferantName: 'Holter', lieferantKundennummer: '4711', lieferantKontakt: null,
+  lieferantEmail: 'vertreter@holter.test', lieferort: 'lager', lieferortText: 'Lagerweg 3', wunschtermin: '2027-01-08',
+  bestaetigterTermin: null, bestelltAm: Date.parse('2026-11-22T09:00:00Z'), bestellerName: 'Petra Büro', ausstellerStand: null,
+  zeilen: [
+    { id: 'z1', position: 1, artikelnummer: 'EV-12', bezeichnung: 'Eckventil 1/2', menge: 10, einheit: 'Stk', kommissionen: ['B-1', 'Lager'],
+      anmerkung: null, storniert: 3, stornoGrund: 'nicht lieferbar', geliefert: 2, offen: 5 },
+  ],
+};
 
 function anf(p: Partial<MaterialOrder> & { id: string }): WithId<MaterialOrder> {
   return {
@@ -119,6 +165,8 @@ function zeige(
 
 beforeEach(() => {
   lagerGeaendert.mockReset();
+  katalogMap.mockReset();
+  katalogMap.mockResolvedValue(KATALOG);
   suchen.mockReset();
   suchen.mockResolvedValue([]);
   vorschlag.mockReset();
@@ -132,6 +180,18 @@ beforeEach(() => {
     f.mockReset();
     f.mockResolvedValue(undefined);
   }
+  anlegen.mockReset();
+  anlegen.mockResolvedValue({ art: 'ohneBeleg' });
+  beleg.mockReset();
+  beleg.mockResolvedValue(BELEG);
+  belegTermin.mockClear();
+  belegListe.mockReset();
+  belegListe.mockResolvedValue({ gesamt: 0, zeilen: [] });
+  belegNummern.mockReset();
+  belegNummern.mockResolvedValue(new Map([['be1', 'BE-2026-0003'], ['be2', 'BE-2026-0004']]));
+  versandListe.mockReset();
+  versandListe.mockResolvedValue([]);
+  perMail.mockClear();
   // Wie die Datenschicht, wenn alles noch auf dem erwarteten Stand stand (R7-M3).
   alsBestellt.mockImplementation(async (ids: string[]) => ids);
   postenBestellt.mockImplementation(async (ids: string[]) => ids);
@@ -145,6 +205,20 @@ beforeEach(() => {
   stornieren.mockReset();
   stornieren.mockResolvedValue(1);
 });
+
+/** „Bestellen …“ beim Großhändler — das Fenster (M-9, D3-C6). */
+async function bestellFenster() {
+  const knopf = await screen.findByRole('button', { name: 'Bestellen …' });
+  await waitFor(() => expect(knopf).toBeEnabled());
+  await userEvent.click(knopf);
+  return screen.findByRole('dialog', { name: 'Bestellen' });
+}
+/** Das ⋯ im Fenster: PDF und Mailprogramm, ohne zu bestellen. */
+async function ohneBestellung(name: RegExp) {
+  const f = await bestellFenster();
+  await userEvent.click(within(f).getByRole('button', { name: /Bestellung bei/ }));
+  return screen.findByRole('menuitem', { name });
+}
 
 /** „Geliefert …“ an einer Zeile, dann im Dialog bestätigen (seit M4 mit Menge und Lieferschein). */
 async function liefern(knopf: HTMLElement, menge?: string, schein?: string) {
@@ -165,9 +239,13 @@ describe('Einkaufsliste — zusammengefasst je Großhändler', () => {
       anf({ id: 'b', projectNumber: 'B-1' }),
       anf({ id: 'c', projectNumber: 'B-1' }),
     ]);
-    expect(await screen.findByText('6 Stk × Eckventil 1/2')).toBeInTheDocument();
-    expect(screen.getByText('Kommission B-1, B-2')).toBeInTheDocument();
-    expect(screen.getByText('Art.-Nr. EV-12')).toBeInTheDocument();
+    const zeile = (await screen.findByText('6 Stk')).closest('li')!;
+    expect(zeile).toHaveTextContent('Eckventil 1/2');
+    // D3-T16: die Baustelle als Stempel, das Wort „Kommission“ entfällt.
+    expect(within(zeile).getByText('B-1')).toHaveClass('nummer');
+    expect(within(zeile).getByText('B-2')).toHaveClass('nummer');
+    expect(zeile).not.toHaveTextContent('Kommission');
+    expect(within(zeile).getByText('EV-12')).toBeInTheDocument();
   });
 
   it('lässt Lagerware, Geliefertes und Retouren weg', async () => {
@@ -181,11 +259,10 @@ describe('Einkaufsliste — zusammengefasst je Großhändler', () => {
 
   it('öffnet die E-Mail an die Bestelladresse, mit Kundennummer und Liste', async () => {
     zeige([anf({ id: 'a' })]);
-    // Der Link steht schon, bevor der Katalog (Art.-Nr., Einheit) geladen ist;
-    // erst danach trägt der Text die volle Zeile. Ohne das Warten hing das
-    // Ergebnis davon ab, wer zuerst fertig ist (CI am 24.09.2026).
-    await screen.findByText('Art.-Nr. EV-12');
-    const link = await screen.findByRole('link', { name: 'E-Mail an vertreter@holter.test' });
+    // Erst mit dem Katalog (Art.-Nr., Einheit) trägt der Text die volle Zeile.
+    // Ohne das Warten hing das Ergebnis davon ab, wer zuerst fertig ist (CI am 24.09.2026).
+    await screen.findByText('EV-12');
+    const link = await ohneBestellung(/Mailprogramm/);
     const href = link.getAttribute('href')!;
     expect(href.startsWith('mailto:vertreter@holter.test?')).toBe(true);
     const text = decodeURIComponent(href.split('&body=')[1]);
@@ -197,26 +274,28 @@ describe('Einkaufsliste — zusammengefasst je Großhändler', () => {
   it('sagt, wenn die Bestelladresse fehlt — statt einen leeren Link anzubieten', async () => {
     zeige([anf({ id: 'a', supplierId: 'gh2' })]);
     await screen.findByText(/Eckventil/);
-    expect(screen.queryByRole('link', { name: /E-Mail an/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Keine Bestelladresse/)).toBeInTheDocument();
+    await ohneBestellung(/PDF ohne Bestellung/);
+    expect(screen.queryByRole('menuitem', { name: /Mailprogramm/ })).not.toBeInTheDocument();
   });
 
-  it('erstellt das PDF mit den Zeilen des Großhändlers', async () => {
+  it('erstellt das PDF mit den Zeilen des Großhändlers — ohne zu bestellen', async () => {
     zeige([anf({ id: 'a' })]);
-    await userEvent.click(await screen.findByRole('button', { name: 'PDF' }));
+    await userEvent.click(await ohneBestellung(/PDF ohne Bestellung/));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     const o = pdf.mock.calls[0][0] as { grosshaendler: { name: string }; zeilen: { menge: number }[] };
     expect(o.grosshaendler.name).toBe('Holter');
     expect(o.zeilen).toHaveLength(1);
+    expect(alsBestellt).not.toHaveBeenCalled();
+    expect(anlegen).not.toHaveBeenCalled();
   });
 });
 
 describe('Einkaufsliste — bestellt und geliefert', () => {
   it('markiert erst nach der Rückfrage alle Anforderungen dahinter als bestellt', async () => {
     zeige([anf({ id: 'a' }), anf({ id: 'b' })]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Als bestellt markieren' }));
+    const dialog = await bestellFenster();
     expect(alsBestellt).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestellt' }));
     await waitFor(() => expect(alsBestellt).toHaveBeenCalledWith(['a', 'b']));
   });
@@ -224,17 +303,14 @@ describe('Einkaufsliste — bestellt und geliefert', () => {
   // Testbericht 30.09.2026, G32 — „1 Position“ / „2 Positionen“ statt „Position(en)“.
   it('zählt in der Rückfrage Positionen in Einzahl und Mehrzahl (G32)', async () => {
     zeige([anf({ id: 'a' }), anf({ id: 'b', materialId: 'm2', materialName: 'Kupferrohr 15' })]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Als bestellt markieren' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('2 Positionen bei Holter gelten dann als bestellt und warten auf die Lieferung.');
+    const dialog = await bestellFenster();
+    expect(dialog).toHaveTextContent('2 Positionen bei Holter.');
     expect(dialog).not.toHaveTextContent('Position(en)');
   });
 
-  it('Gegenprobe: zwei Anforderungen auf denselben Artikel sind „1 Position“ — und das Zeitwort passt (G32)', async () => {
+  it('Gegenprobe: zwei Anforderungen auf denselben Artikel sind „1 Position“ (G32)', async () => {
     zeige([anf({ id: 'a' }), anf({ id: 'b' })]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Als bestellt markieren' }));
-    // Nicht „1 Position … gelten“: Einzahl auch im Zeitwort.
-    expect(await screen.findByRole('dialog')).toHaveTextContent('1 Position bei Holter gilt dann als bestellt und wartet auf die Lieferung.');
+    expect(await bestellFenster()).toHaveTextContent('1 Position bei Holter.');
   });
 
   it('bucht „Geliefert“ je Anforderung — und „Alles geliefert“ für alle', async () => {
@@ -275,8 +351,7 @@ describe('Einkaufsliste — bestellt und geliefert', () => {
 */
 describe('Einkaufsliste — kein Erfolg für einen veralteten Stand (R7-M3)', () => {
   async function bestellen(datum?: string) {
-    await userEvent.click(await screen.findByRole('button', { name: 'Als bestellt markieren' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await bestellFenster();
     if (datum) await userEvent.type(within(dialog).getByLabelText('Erwarteter Liefertermin (freiwillig)'), datum);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestellt' }));
   }
@@ -293,15 +368,15 @@ describe('Einkaufsliste — kein Erfolg für einen veralteten Stand (R7-M3)', ()
   it('teilweise: nennt den Rest — und setzt den Liefertermin nur an den selbst bestellten Zeilen', async () => {
     alsBestellt.mockResolvedValueOnce(['a']);
     zeige([anf({ id: 'a' }), anf({ id: 'b', materialId: 'm2', materialName: 'Kupferrohr 15' })]);
-    await bestellen('2026-11-20');
+    await bestellen('2099-11-20');
     expect(await screen.findByText('1 als bestellt markiert — 1 hatte inzwischen jemand anderes bestellt.')).toBeInTheDocument();
-    expect(termin).toHaveBeenCalledWith(['a'], [], '2026-11-20');
+    expect(termin).toHaveBeenCalledWith(['a'], [], '2099-11-20');
   });
 
   it('Gegenprobe: nichts mehr bestellt — dann auch kein Liefertermin', async () => {
     alsBestellt.mockResolvedValueOnce([]);
     zeige([anf({ id: 'a' })]);
-    await bestellen('2026-11-20');
+    await bestellen('2099-11-20');
     await screen.findByText(/Inzwischen von jemand anderem bestellt/);
     expect(termin).not.toHaveBeenCalled();
   });
@@ -342,7 +417,7 @@ describe('Einkaufsliste — ohne Großhändler', () => {
   it('lässt erst zuordnen, dann bestellen', async () => {
     zeige([anf({ id: 'a', supplierId: null }), anf({ id: 'b', supplierId: null })]);
     expect(await screen.findByText('Ohne Großhändler')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Als bestellt markieren' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bestellen …' })).not.toBeInTheDocument();
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Großhändler für Eckventil 1/2' }),
       'gh2',
@@ -397,23 +472,36 @@ describe('Einkaufsliste — die Großhändler pflegen', () => {
 });
 
 describe('Einkaufsliste — eigenes Material des Büros', () => {
+  it('zeigt eine Menge nie im Stempel — der gehört Nummern', async () => {
+    zeige([
+      // Zu bestellen, noch ohne Großhändler (mit der Auswahl daneben), schon bestellt.
+      anf({ id: 'a' }),
+      anf({ id: 'b', supplierId: undefined }),
+      anf({ id: 'c', bestelltAm: '2026-12-01T08:00:00Z' as never }),
+    ]);
+    const mengen = await screen.findAllByText('2 Stk');
+    expect(mengen).toHaveLength(3);
+    for (const m of mengen) expect(m.closest('.zeile-nr')).toBeNull();
+  });
+
   it('steht mit der Anforderung in EINER Zeile, Kommission „Lager“', async () => {
     zeige([anf({ id: 'a', projectNumber: 'B-1' })], undefined, [posten({ id: 'p1' })]);
-    expect(await screen.findByText('12 Stk × Eckventil 1/2')).toBeInTheDocument();
-    expect(screen.getByText('Kommission B-1, Lager')).toBeInTheDocument();
+    const zeile = (await screen.findByText('12 Stk')).closest('li')!;
+    expect(zeile).toHaveTextContent('Eckventil 1/2');
+    expect(within(zeile).getByText('B-1')).toBeInTheDocument();
+    expect(zeile).toHaveTextContent('Lager');
   });
 
   it('zeigt freies Material mit seiner Einheit und schickt es mit auf die Mail', async () => {
     zeige([], undefined, [posten({ id: 'p1', materialId: null, materialName: 'Kupferrohr 15', menge: 25, einheit: 'm' })]);
-    expect(await screen.findByText('25 m × Kupferrohr 15')).toBeInTheDocument();
-    const href = screen.getByRole('link', { name: /E-Mail an/ }).getAttribute('href')!;
+    expect((await screen.findByText('25 m')).closest('li')).toHaveTextContent('Kupferrohr 15');
+    const href = (await ohneBestellung(/Mailprogramm/)).getAttribute('href')!;
     expect(decodeURIComponent(href.split('&body=')[1])).toContain('- 25 m × Kupferrohr 15 (Kommission Lager)');
   });
 
   it('markiert Anforderungen UND eigene Posten als bestellt', async () => {
     zeige([anf({ id: 'a' })], undefined, [posten({ id: 'p1' })]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Als bestellt markieren' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Bestellt' }));
+    await userEvent.click(within(await bestellFenster()).getByRole('button', { name: 'Bestellt' }));
     await waitFor(() => expect(postenBestellt).toHaveBeenCalledWith(['p1']));
     expect(alsBestellt).toHaveBeenCalledWith(['a']);
     expect(lagerGeaendert).toHaveBeenCalled();
@@ -559,18 +647,18 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
   it('bei jedem Großhändler seine Nummer — ohne eigene die des Stammartikels', async () => {
     nummern.mockResolvedValue(new Map([['m1|gh2', 'FR-77']]));
     zeige([anf({ id: 'a', supplierId: 'gh1' }), anf({ id: 'b', supplierId: 'gh2' })]);
-    expect(await screen.findByText('Art.-Nr. FR-77')).toBeInTheDocument();
-    expect(screen.getByText('Art.-Nr. EV-12')).toBeInTheDocument();
+    expect(await screen.findByText('FR-77')).toBeInTheDocument();
+    expect(screen.getByText('EV-12')).toBeInTheDocument();
     expect(nummern).toHaveBeenCalledWith('perl', ['m1']);
   });
 
   it('die Nummer des Großhändlers geht auf PDF und E-Mail', async () => {
     nummern.mockResolvedValue(new Map([['m1|gh1', 'HO-55']]));
     zeige([anf({ id: 'a' })]);
-    await screen.findByText('Art.-Nr. HO-55');
-    const href = (await screen.findByRole('link', { name: 'E-Mail an vertreter@holter.test' })).getAttribute('href')!;
+    await screen.findByText('HO-55');
+    const href = (await ohneBestellung(/Mailprogramm/)).getAttribute('href')!;
     expect(decodeURIComponent(href.split('&body=')[1])).toContain('Art.-Nr. HO-55 – Eckventil 1/2');
-    await userEvent.click(screen.getByRole('button', { name: 'PDF' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /PDF ohne Bestellung/ }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect((pdf.mock.calls[0][0] as { zeilen: { artikelnummer?: string }[] }).zeilen[0].artikelnummer).toBe('HO-55');
   });
@@ -662,6 +750,40 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await waitFor(() => expect(geliefert).toHaveBeenLastCalledWith(['a', 'p1'], undefined, '', { p1: 20 }));
   });
 
+  /*
+    VORBELEGUNG (M-4, Paket 25). GEGENPROBE: am Stand davor ist das Feld leer,
+    auch wenn der Katalog die Packung kennt.
+  */
+  it('kennt der Artikel seine Packung, steht der Vorschlag im Feld und zieht mit der Teilmenge mit', async () => {
+    katalogMap.mockResolvedValue(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk', verpackungseinheit: 10 }]]));
+    const jetzt = Date.now() as never;
+    zeige([], undefined, [
+      posten({ id: 'p1', menge: 2, einheit: 'Pkg', bestelltAm: jetzt }),
+      posten({ id: 'p2', menge: 3, einheit: 'm', bestelltAm: jetzt }),
+    ]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Geliefert …' }))[0]!);
+    const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
+    const feld = d.getByLabelText('Ins Lager in Stk');
+    await waitFor(() => expect(feld).toHaveValue('20'));
+    expect(d.getByText(/Vorgeschlagen mit 10 Stk je Packung laut Katalog/)).toBeInTheDocument();
+    await userEvent.clear(d.getByLabelText('Geliefert'));
+    await userEvent.type(d.getByLabelText('Geliefert'), '1');
+    expect(feld).toHaveValue('10');
+    await userEvent.type(feld, '{backspace}2');
+    expect(d.queryByText(/Vorgeschlagen/)).toBeNull();
+    await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 1, 2, '', undefined, 12));
+
+    // „Alles geliefert“: Vorschlag, wo er stimmt — bei „3 m“ wird nicht geraten.
+    await userEvent.click(await screen.findByRole('button', { name: 'Alles geliefert …' }));
+    const alle = within(await screen.findByRole('dialog', { name: 'Alles geliefert?' }));
+    const felder = alle.getAllByLabelText('Ins Lager in Stk');
+    expect(felder.map((f) => (f as HTMLInputElement).value)).toEqual(['20', '']);
+    await userEvent.type(felder[1]!, '5');
+    await userEvent.click(alle.getByRole('button', { name: 'Alles geliefert' }));
+    await waitFor(() => expect(geliefert).toHaveBeenLastCalledWith(['p1', 'p2'], undefined, '', { p1: 20, p2: 5 }));
+  });
+
   it('N-M-1: ein freier Posten „3 Pkg Pressfitting 15“ — der Name gehört einem Artikel in Stk', async () => {
     nachNamen.mockResolvedValueOnce([{ id: 'm9', name: 'Pressfitting 15', unit: 'Stk' }]);
     zeige([], undefined, [posten({ id: 'p2', materialId: null, materialName: 'Pressfitting 15', menge: 3, einheit: 'Pkg', bestelltAm: Date.now() as never })]);
@@ -705,5 +827,145 @@ describe('Material dazusetzen — die Kennung', () => {
     expect(a).toMatch(/^[0-9a-f-]{36}$/);
     expect(b).toBe(a);
     expect(c).not.toBe(a);
+  });
+});
+
+/*
+  M-9 (Paket 25): DIE BESTELLUNG ALS BELEG. Gegenprobe: am Stand davor gibt es
+  „Bestellen …“, den Beleg, seine Nummer und die Liste nicht (alles rot).
+*/
+describe('Einkaufsliste — die Bestellung als Beleg (M-9)', () => {
+  it('„Bestellt“ legt den Beleg mit Lieferort und Terminen an und öffnet ihn', async () => {
+    anlegen.mockResolvedValue({ art: 'bestellt', id: 'be1', nummer: 'BE-2026-0003' });
+    zeige([anf({ id: 'a' })], undefined, [posten({ id: 'p1' })]);
+    await screen.findByText('EV-12');
+    const f = within(await bestellFenster());
+    await waitFor(() => expect(f.getByLabelText('Anschrift des Lagers')).toHaveValue('Hauptstraße 1, 1010 Wien'));
+    await userEvent.click(f.getByRole('button', { name: 'Baustelle' }));
+    // Alles für eine Baustelle: ihre Anschrift ist der Vorschlag.
+    await waitFor(() => expect(f.getByRole('textbox', { name: /^Baustelle/ })).toHaveValue('B-1, Ringstraße 9, 4020 Linz'));
+    await userEvent.type(f.getByLabelText('Wunschtermin (freiwillig)'), '2099-01-05');
+    await userEvent.type(f.getByLabelText('Erwarteter Liefertermin (freiwillig)'), '2099-01-07');
+    await userEvent.click(f.getByRole('button', { name: 'Bestellt' }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+    expect(anlegen.mock.calls[0][0]).toMatchObject({
+      vorgang: expect.stringMatching(/^[0-9a-f-]{36}$/), supplierId: 'gh1', lieferort: 'baustelle',
+      lieferortText: 'B-1, Ringstraße 9, 4020 Linz', wunschtermin: '2099-01-05', liefertermin: '2099-01-07',
+      zeilen: [expect.objectContaining({ menge: 12, anforderungen: ['a'], posten: ['p1'] })],
+    });
+    expect(alsBestellt).not.toHaveBeenCalled();
+    const d = await screen.findByRole('dialog', { name: 'Bestellung BE-2026-0003' });
+    expect(d).toHaveTextContent('Lager, Lagerweg 3');
+    expect(d).toHaveTextContent('5 Stk noch offen');
+    expect(d).toHaveTextContent('storniert 3 Stk: nicht lieferbar');
+  });
+
+  it('bestellt wird erst, wenn die Artikelnummern da sind — auf dem Beleg kämen sie nie mehr nach', async () => {
+    let fertig: (k: unknown) => void = () => undefined;
+    katalogMap.mockReturnValueOnce(new Promise((ok) => { fertig = ok; }) as never);
+    zeige([anf({ id: 'a' })]);
+    const knopf = await screen.findByRole('button', { name: 'Bestellen …' });
+    expect(knopf).toBeDisabled();
+    await act(async () => fertig(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]])));
+    await waitFor(() => expect(knopf).toBeEnabled());
+  });
+
+  it('ohne Baustelle keine Lieferung dorthin; eine überholte Liste bestellt nichts', async () => {
+    anlegen.mockResolvedValue({ art: 'veraltet' });
+    zeige([anf({ id: 'a', projectNumber: 'B-1' }), anf({ id: 'b', projectNumber: 'B-2' })]);
+    const f = within(await bestellFenster());
+    await userEvent.click(f.getByRole('button', { name: 'Baustelle' }));
+    await userEvent.type(f.getByRole('textbox', { name: /^Baustelle/ }), ' ');
+    await userEvent.click(f.getByRole('button', { name: 'Bestellt' }));
+    expect(await f.findByRole('alert')).toHaveTextContent('An welche Baustelle');
+    expect(anlegen).not.toHaveBeenCalled();
+    await userEvent.click(f.getByRole('button', { name: 'Lager' }));
+    await userEvent.click(f.getByRole('button', { name: 'Bestellt' }));
+    expect(await screen.findByText(/bestellt ist nichts/)).toBeInTheDocument();
+    expect(veraltet).toHaveBeenCalled();
+  });
+
+  it('ein zweiter Versuch nach verlorener Antwort trägt dieselbe Kennung, eine geänderte Bestellung eine neue', async () => {
+    anlegen.mockRejectedValue(new Error('Failed to fetch'));
+    zeige([anf({ id: 'a' })]);
+    await screen.findByText('EV-12');
+    const f = within(await bestellFenster());
+    await waitFor(() => expect(f.getByLabelText('Anschrift des Lagers')).not.toHaveValue(''));
+    const nochmal = async (n: number) => {
+      await userEvent.click(f.getByRole('button', { name: 'Bestellt' }));
+      await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(n));
+      expect(await f.findByRole('alert')).toBeInTheDocument();
+    };
+    await nochmal(1);
+    await nochmal(2);
+    await userEvent.type(f.getByLabelText('Wunschtermin (freiwillig)'), '2099-01-05');
+    await nochmal(3);
+    const [x, y, z] = anlegen.mock.calls.map((c) => (c[0] as { vorgang: string }).vorgang);
+    expect(y).toBe(x);
+    expect(z).not.toBe(x);
+  });
+
+  it('bestellte Zeilen stehen unter ihrer Bestellung, ohne Beleg wie bisher; Überfälliges zuerst und mit Zeichen (D3-16)', async () => {
+    const am = Date.parse('2026-11-22T09:00:00Z') as never;
+    zeige([
+      anf({ id: 'alt', materialName: 'Altes Rohr', materialId: '', bestelltAm: am }),
+      anf({ id: 'a', materialName: 'Pünktlich', materialId: '', bestelltAm: am, bestellungId: 'be1', liefertermin: '2099-01-01' }),
+      anf({ id: 'b', materialName: 'Zu spät', materialId: '', bestelltAm: am, bestellungId: 'be2', liefertermin: '2020-01-01' }),
+      anf({ id: 'c', materialName: 'Daneben', materialId: '', bestelltAm: am, bestellungId: 'be1' }),
+    ]);
+    await screen.findByText('BE-2026-0003');
+    const namen = screen.getAllByRole('button', { name: 'Geliefert …' }).map((k) => k.closest('li')!.textContent!);
+    expect(namen.map((t) => /^(Altes Rohr|Pünktlich|Zu spät|Daneben)/.exec(t)?.[1])).toEqual(['Zu spät', 'Altes Rohr', 'Pünktlich', 'Daneben']);
+    const marken = screen.getAllByText(/überschritten/);
+    expect(marken).toHaveLength(1);
+    expect(marken[0]).toHaveClass('stand-fehl');
+    // Das Datum steht einmal: an der Bestellung, bei Altzeilen in der Zeile.
+    expect(namen[1]).toContain('bestellt 22.11.');
+    expect(namen[2]).not.toContain('bestellt 22.11.');
+    // „Geliefert …“, „Stornieren …“ und „Termin“ bleiben in der Zeile (E-W1).
+    expect(screen.getAllByRole('button', { name: 'Stornieren …' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Termin/ })).toHaveLength(4);
+  });
+
+  it('aus dem Beleg: PDF mit Nummer, Mailprogramm mit vollem Text, Versand über „Belege per Mail“, ein Termin für alles', async () => {
+    belegListe.mockResolvedValue({ gesamt: 1, zeilen: [{ id: 'be1', nummer: 'BE-2026-0003', lieferant: 'Holter', bestelltAm: BELEG.bestelltAm,
+      besteller: 'Petra Büro', bestaetigterTermin: null, positionen: 1, offen: 1, storniert: 0 }] });
+    zeige([]);
+    const zeile = (await screen.findByText('BE-2026-0003')).closest('li')!;
+    expect(zeile).toHaveTextContent('1 von 1 offen');
+    await userEvent.click(within(zeile).getByRole('button'));
+    const d = within(await screen.findByRole('dialog', { name: 'Bestellung BE-2026-0003' }));
+    await userEvent.click(d.getByRole('button', { name: 'PDF laden' }));
+    await waitFor(() => expect(pdf).toHaveBeenCalledWith(expect.objectContaining({
+      nummer: 'BE-2026-0003', lieferort: 'Lager, Lagerweg 3', wunschtermin: '08.01.2027',
+      zeilen: [expect.objectContaining({ menge: 10, anmerkungen: ['davon storniert: 3\u00a0Stk'] })],
+    })));
+    const text = decodeURIComponent(d.getByRole('link', { name: 'im Mailprogramm öffnen' }).getAttribute('href')!.split('&body=')[1]);
+    expect(text).toContain('unsere Bestellung BE-2026-0003 vom 22.11.2026 (Kundennummer 4711):');
+    expect(text).toContain('Lieferort: Lager, Lagerweg 3');
+    await userEvent.click(d.getByRole('button', { name: /Aktionen.*Bestellung BE-2026-0003|Bestellung BE-2026-0003/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Liefertermin eintragen …' }));
+    const t = within(await screen.findByRole('dialog', { name: 'Liefertermin der Bestellung' }));
+    await userEvent.type(t.getByLabelText(/^Liefertermin/), '2099-02-01');
+    await userEvent.click(t.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(belegTermin).toHaveBeenCalledWith('be1', '2099-02-01'));
+    await userEvent.click(await d.findByRole('button', { name: 'Per Mail senden …' }));
+    const m = within(await screen.findByRole('dialog', { name: 'Bestellung per Mail' }));
+    expect(m.getByLabelText(/^An/)).toHaveValue('vertreter@holter.test');
+    expect(m.getByLabelText(/^Betreff/)).toHaveValue('Bestellung BE-2026-0003 von Perl Installationen');
+    expect((m.getByLabelText(/^Text/) as HTMLTextAreaElement).value).toContain('Lieferort: Lager, Lagerweg 3');
+    await waitFor(() => expect(m.getByRole('button', { name: 'Senden' })).toBeEnabled());
+    await userEvent.click(m.getByRole('button', { name: 'Senden' }));
+    await waitFor(() => expect(perMail).toHaveBeenCalledWith(expect.objectContaining({ art: 'bestellung', beleg: 'be1', mitLink: false })));
+  });
+
+  it('Leerzustände tragen den ersten Schritt (D3-C10); „ohne Bestelladresse“ steht einmal (D3-T16)', async () => {
+    zeige([], [FRAUENTHAL]);
+    expect(screen.queryByText('Bestellungen')).toBeNull();
+    const gh = (await screen.findByText('Frauenthal')).closest('li')!;
+    expect(gh).toHaveTextContent('ohne Bestelladresse');
+    expect(gh).not.toHaveTextContent('ohne E-Mail');
+    await userEvent.click(screen.getByRole('button', { name: 'Material dazusetzen' }));
+    expect(await screen.findByLabelText(/^Artikel/)).toBeInTheDocument();
   });
 });

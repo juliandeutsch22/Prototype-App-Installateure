@@ -130,6 +130,12 @@ vi.mock('@/lib/db/einkauf', () => ({
   GELIEFERT_ZURUECK_TAGE: 14,
 }));
 
+/** M-6: wie viele Scheine ohne Entscheidung über den Verbrauch. */
+const verbrauchOffen = vi.fn<(ab: number, anzahl: number) => Promise<{ anzahl: number; seite: never[] }>>(async () => ({ anzahl: 0, seite: [] }));
+vi.mock('@/lib/db/workSheets', () => ({
+  scheinVerbrauchOffen: (ab: number, anzahl: number) => verbrauchOffen(ab, anzahl),
+}));
+
 // Der Katalogreiter hat einen eigenen Test; hier steht er nur im Weg.
 vi.mock('@/features/orders/MaterialCatalog', () => ({
   default: () => <div>Katalogpflege</div>,
@@ -1369,5 +1375,30 @@ describe('Lager — der Wareneingang findet jeden Katalogartikel (M-8)', () => {
     } finally {
       nummernSuche.mockImplementation(async () => new Map());
     }
+  });
+});
+
+/*
+  M-6 (Paket 25): offene Verbrauchsentscheidungen am Schein. Gegenprobe: ohne
+  die Kennzahl gibt es im Lager keinen Hinweis darauf.
+*/
+describe('Verbrauch offen im Lager (M-6)', () => {
+  it('zählt die Scheine und führt zu ihnen', async () => {
+    verbrauchOffen.mockResolvedValueOnce({ anzahl: 3, seite: [] });
+    zeige();
+    const ziel = await screen.findByRole('link', { name: /Verbrauch offen\s+3/ });
+    expect(ziel).toHaveAttribute('href', '/worksheets?filter=verbrauch-offen');
+  });
+
+  it('ohne offene kein Verweis; antwortet die Datenbank nicht, keine Null', async () => {
+    zeige();
+    await waitFor(() => expect(screen.getByText('Verbrauch offen').closest('li')).toHaveTextContent('0'));
+    expect(screen.queryByRole('link', { name: /Verbrauch offen/ })).toBeNull();
+  });
+
+  it('nicht geladen heißt nicht null', async () => {
+    verbrauchOffen.mockRejectedValueOnce(new Error('weg'));
+    zeige();
+    await waitFor(() => expect(screen.getByText('Verbrauch offen').closest('li')).toHaveTextContent('nicht geladen'));
   });
 });

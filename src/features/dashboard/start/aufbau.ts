@@ -30,6 +30,8 @@ import {
   scheineZeile,
   stundenZeile,
   ohneBuchungZeile,
+  verbrauchOffenAbschnitt,
+  vorgezaehlteFahrzeuge,
   scheinOhneZeit,
   stundenOhneBuchung,
   basiszinsFehlt,
@@ -197,6 +199,7 @@ function monteur(d: StartDaten, u: Umfeld): Startseite {
   const abschnitte = mitInhalt([
     erlaubt(tageOhneBuchung(d.fehlendeTage ?? [], d.planNachTag), u),
     erlaubt(scheinOhneZeit(d.nachtraege ?? []), u),
+    erlaubt(verbrauchOffenAbschnitt(d.verbrauchOffen), u),
     erlaubt(abholbereitEigen(d.eigeneOrders ?? []), u),
     // Nur, wer als Genehmiger eingetragen ist.
     urlaubAbschnitt(d, u),
@@ -282,6 +285,7 @@ function verwaltung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(bestelltUeberfaellig(orders, u.heute), u),
     erlaubt(abholbereitAlt(orders, u.jetzt), u),
     d.knapp ? erlaubt(unterMindestmenge(d.knapp), u) : null,
+    erlaubt(vorgezaehlteFahrzeuge(d.vorgezaehlt ?? []), u),
     urlaubAbschnitt(d, u),
     u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     erlaubt(ungeleseneNachrichten(d.ungeleseneNachrichten), u),
@@ -915,6 +919,14 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         titel: `${anzahl(d.knapp.anzahl, 'Artikel', 'Artikel')} unter Mindestmenge`,
         detail: d.knapp.ersterNachName ?? '',
         schritt: 'Nachbestellen',
+      }));
+    }
+    if (d.vorgezaehlt?.length) {
+      themen.push(wenn(ZIEL.inventur, {
+        key: 'zaehlung', wann: 'woche',
+        titel: `${anzahl(d.vorgezaehlt.length, 'Fahrzeug', 'Fahrzeuge')} vorgezählt`,
+        detail: d.vorgezaehlt[0].ortName,
+        schritt: 'Prüfen und buchen',
       }));
     }
   }

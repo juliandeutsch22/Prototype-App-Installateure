@@ -301,10 +301,12 @@ export interface Company {
    */
   papierkorbFristTage?: number | null;
   /**
-   * Der Standardfahrer lagert aus seinem Fahrzeug selbst ins Hauptlager
-   * zurück (M04a). Ab Werk aus: das Lager bucht die Verwaltung oder die Leitung.
+   * Wer das Fahrzeug fährt, lagert daraus selbst ins Hauptlager
+   * zurück (M04a, M-7). Ab Werk aus: das Lager bucht die Verwaltung oder die Leitung.
    */
   lagerRueckgabeFahrer?: boolean;
+  /** Der Fahrer zählt sein Fahrzeug vor, das Lager prüft und bucht (E-B11). Ab Werk aus. */
+  lagerFahrerZaehlt?: boolean;
   /**
    * Ab welcher Änderung in Prozent der Übernahmebericht eines Katalogs einen
    * Preissprung nennt (M03a, E04). Vorgabe 10; schreibt die Spitze.
@@ -1229,6 +1231,12 @@ export interface Material {
    */
   verkaufspreis?: number;
   /**
+   * Die App hat den Verkaufspreis aus Einkauf und Aufschlag gerechnet (M-5):
+   * nach einem Preisupdate schlägt sie ihn neu vor. Sonst ist er von Hand
+   * gesetzt und bleibt. Den Merker setzt die Datenbank, die Ansicht liest ihn.
+   */
+  verkaufspreisKalkuliert?: boolean;
+  /**
    * Einkaufspreis netto je Einheit, in Euro — was der BETRIEB zahlt.
    *
    * Die andere Hälfte der Rechnung. Der Verkaufspreis darüber bestimmt den
@@ -1318,6 +1326,8 @@ export interface EinkaufPosten {
   angelegtVonUid?: string | null;
   angelegtVonName?: string | null;
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9) — leer, wenn ohne einen bestellt wurde. */
+  bestellungId?: string | null;
   geliefertAm?: number | null;
   /** Erwarteter Liefertermin ('YYYY-MM-DD') — nur an bestellten Posten. */
   liefertermin?: string | null;
@@ -1373,6 +1383,11 @@ export interface Fahrzeug {
   bezeichnung?: string | null;
   /** Wer es gewöhnlich fährt — optional; daraus kommen „Mein Fahrzeug“ und Vorschläge. */
   standardfahrerUid?: string | null;
+  /**
+   * Wer es sonst noch fährt (M-7) — mit denselben Rechten am Bestand.
+   * Leer (`undefined`), solange die Datenbank die Liste noch nicht kennt.
+   */
+  weitereFahrer?: string[];
   aktiv: boolean;
   angelegtAm?: number;
   geaendertAm?: number;
@@ -1531,6 +1546,8 @@ export interface MaterialOrder {
   supplierId?: string | null;
   /** Wann die Einkaufsliste mit dieser Zeile hinausging. */
   bestelltAm?: number | null;
+  /** Der Beleg, mit dem bestellt wurde (M-9) — leer, wenn ohne einen bestellt wurde. */
+  bestellungId?: string | null;
   /** Wann die Ware eingetroffen ist — ab da liegt sie im Lager. */
   geliefertAm?: number | null;
   /** Bis wann das Material gebraucht wird ('YYYY-MM-DD') — freiwillig, vom Besteller im Korb (D1-C3). */

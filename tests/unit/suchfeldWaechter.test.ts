@@ -24,6 +24,7 @@ const AUSWAHL: Record<string, string> = {
   'src/features/materials/OffeneLieferantenartikel.tsx': 'eigenen Artikel zum Lieferantenartikel wählen',
   'src/features/muster/MusterSchreibweise.tsx': 'Musterseite: Tastatur eines Auswahlfelds',
   'src/features/muster/MusterV10.tsx': 'Musterseite: Auswahlfeld im Formular',
+  'src/features/orders/FahrzeugAuffuellen.tsx': 'Artikel in die Bestückung des Fahrzeugs wählen',
   'src/features/orders/RetoureFenster.tsx': 'Artikel zum Zurückgeben wählen',
   'src/features/orders/StockView.tsx': 'Artikel für Wareneingang und Umbuchung wählen',
   'src/features/orders/ZaehllisteView.tsx': 'Artikel in die Zählliste aufnehmen',

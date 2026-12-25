@@ -148,6 +148,8 @@ export default async function aufbau(): Promise<void> {
     'angebot_links', 'quotes',
     // M04b: die Posten der Einkaufsliste vor den Artikeln, auf die sie zeigen.
     'einkauf_posten',
+    // Paket 25: die Bestellungen — nach den Zeilen, die auf sie zeigen, vor den Großhändlern.
+    'bestellungen',
     // Lager je Ort (T-16): Bewegungen und Bestände hängen am Artikel.
     'lagerbewegungen', 'lagerbestaende',
     'rabattsaetze', 'materials', 'projects',
