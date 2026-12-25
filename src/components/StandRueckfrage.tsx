@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import Button from './Button';
 import Hinweiszeile from './Hinweiszeile';
 import type { StandFrage } from '@/lib/standabgleich';
@@ -13,18 +14,29 @@ export default function StandRueckfrage<E>({ frage, namen, onEntscheiden }: {
   namen: Partial<Record<keyof E, string | null>>;
   onEntscheiden: (uebernehmen: boolean) => void;
 }) {
+  /*
+    INS BILD HOLEN: im langen Formular steht sie unter dem Rand, während die
+    Speicherleiste unten klebt. Man tippte „Speichern“, der Knopf wurde grau,
+    und nichts sagte warum (im Browser gesehen, 25.12.2026).
+  */
+  const ort = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (frage) ort.current?.scrollIntoView?.({ block: 'center' });
+  }, [frage]);
   if (!frage) return null;
   const was = [...new Set(frage.strittig.map((f) => namen[f]).filter(Boolean))];
   return (
-    <Hinweiszeile stufe="warn" role="alert">
-      <p>
-        <strong>Inzwischen geändert — übernehmen?</strong> Anderswo geändert, während hier bearbeitet wurde:{' '}
-        {was.join(', ') || 'eine dieser Angaben'}. Wer die eigene Eingabe behält, überschreibt das beim Speichern.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" onClick={() => onEntscheiden(true)}>Übernehmen</Button>
-        <Button type="button" variant="ghost" onClick={() => onEntscheiden(false)}>Meine Eingabe behalten</Button>
-      </div>
-    </Hinweiszeile>
+    <div ref={ort}>
+      <Hinweiszeile stufe="warn" role="alert">
+        <p>
+          <strong>Inzwischen geändert — übernehmen?</strong> Anderswo geändert, während hier bearbeitet wurde:{' '}
+          {was.join(', ') || 'eine dieser Angaben'}. Wer die eigene Eingabe behält, überschreibt das beim Speichern.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => onEntscheiden(true)}>Übernehmen</Button>
+          <Button type="button" variant="ghost" onClick={() => onEntscheiden(false)}>Meine Eingabe behalten</Button>
+        </div>
+      </Hinweiszeile>
+    </div>
   );
 }

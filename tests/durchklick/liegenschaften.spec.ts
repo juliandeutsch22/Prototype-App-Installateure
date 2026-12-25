@@ -12,6 +12,8 @@ import { anmelden, keineFehlermeldung, menue } from './helfer';
  * 3. Sie legt eine Baustelle für Top 2 an; der Kunde wird aus der
  *    Hausverwaltung vorgeschlagen und übernommen.
  * 4. In der Akte der Liegenschaft steht die Baustelle unter Top 2.
+ * 5. Der Auftragseingang macht dieselben Vorschläge (A-11): mit der Liegenschaft
+ *    ist der Kunde ein Tipp, ohne ihn zu suchen.
  *
  * Der Administrator bekommt ein eigenes Konto: der Aufbau der Durchklicks
  * kennt nur Monteur, Buchhaltung und Geschäftsführung, und die Module
@@ -27,6 +29,7 @@ async function aufraeumen() {
   const ids = (haeuser ?? []).map((h) => h.id as string);
   if (ids.length) {
     // Erst was auf die Liegenschaft zeigt, dann sie selbst (samt Tops und Beteiligten).
+    await admin.from('auftragseingaenge').delete().in('liegenschaft_id', ids);
     await admin.from('projects').delete().in('liegenschaft_id', ids);
     await admin.from('liegenschaften').delete().in('id', ids);
   }
@@ -166,5 +169,20 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await baustellen.getByLabel('Top').selectOption({ label: 'Top 1 (EG)' });
   await expect(baustellen.getByText('Für dieses Top noch keine Baustelle.')).toBeVisible({ timeout: 20_000 });
   await expect(baustellen.getByText(String(bau!.project_number))).toHaveCount(0);
+
+  // 5. Ein Anruf der Hausverwaltung: mit der Liegenschaft kommt der Kunde als Vorschlag, der Ort steht schon da.
+  await chefin.goto('/eingaenge');
+  await chefin.getByRole('button', { name: 'Neuer Eingang' }).click();
+  const eingang = chefin.getByRole('dialog', { name: 'Neuer Eingang' });
+  await eingang.getByLabel(/Quelle/).selectOption('telefon');
+  await eingang.getByRole('searchbox', { name: 'Liegenschaft (freiwillig)' }).fill('Probegasse');
+  await eingang.getByRole('button', { name: HAUS, exact: true }).click();
+  await expect(eingang.getByLabel('Ort des Einsatzes')).toHaveValue('Probegasse 12, 1050 Wien', { timeout: 20_000 });
+  await eingang.getByRole('region', { name: 'Vorschläge aus der Liegenschaft' }).getByRole('button', { name: `${HV} als Kunde übernehmen` }).click({ timeout: 20_000 });
+  await eingang.getByLabel('Anliegen').fill('Steigleitung undicht');
+  await eingang.getByRole('button', { name: 'Eingang erfassen' }).click();
+  await expect(chefin).toHaveURL(/\/eingaenge\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  expect((await admin.from('auftragseingaenge').select('kunde_name, ort, anliegen').eq('liegenschaft_id', haus!.id)).data)
+    .toEqual([{ kunde_name: HV, ort: 'Probegasse 12, 1050 Wien', anliegen: 'Steigleitung undicht' }]);
   await keineFehlermeldung(chefin);
 });

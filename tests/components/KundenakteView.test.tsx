@@ -660,6 +660,9 @@ describe('Die Stammdaten bearbeiten — in der Akte statt woanders', () => {
 
   it('inzwischen anderswo dieselbe Angabe geändert: fragt nach; eine andere fragt nicht (A-2, E-F14)', async () => {
     const bediener = userEvent.setup();
+    // GEGENPROBE: ohne das Rollen bleibt die Frage unter der Speicherleiste, und der Knopf ist nur grau.
+    const gerollt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { gerollt.push(this.textContent ?? ''); };
     zeige();
     await bearbeite();
     await bediener.type(await screen.findByLabelText('E-Mail'), 'x');
@@ -670,6 +673,8 @@ describe('Die Stammdaten bearbeiten — in der Akte statt woanders', () => {
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/während hier bearbeitet wurde: E-Mail\./)).toBeInTheDocument();
     expect(updateCustomer).toHaveBeenCalledTimes(1);
+    expect(gerollt.some((t) => t.startsWith('Inzwischen geändert — übernehmen?'))).toBe(true);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
     await bediener.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
     // Der neue Name des anderen geht mit, nicht der alte vom Öffnen — sonst wäre er zurückgesetzt.
     updateCustomer.mockImplementationOnce(async () => {
