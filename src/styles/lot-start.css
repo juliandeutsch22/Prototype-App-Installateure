@@ -22,8 +22,8 @@
     MIT TIMER IST ER DER WEG ZUR ZEIT (D7, E90): am Handy fällt „Zeit
     erfassen“ unten weg — die Karte „Arbeitstag“ trägt dafür „Zeit von Hand
     eintragen“. Ohne Timer bleibt der Knopf. Ab dem Tablet steht er weiter im
-    Seitenkopf. Stärker gewählt als die Regel, die ihn bei laufender Leiste
-    in den Kopf holt (`lot.css`).
+    Seitenkopf. Stärker gewählt als die Regel, die ihn am Handy schweben lässt
+    (`lot.css`).
   */
   @media (max-width: 759px) {
     .huelle .inhalt .start-seite .daumen:has(> .start-zeit-mit-timer) { display: none; }
