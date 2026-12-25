@@ -758,22 +758,22 @@ function Vorschau({ artikel, bisher }: { artikel: DatanormArtikel[]; bisher: Rea
     <table className="tabelle import-vorschau">
       <thead>
         <tr>
-          <th scope="col">Art.-Nr.</th>
+          <th scope="col" className="import-anfang">Art.-Nr.</th>
           <th scope="col">Bezeichnung</th>
           <th scope="col">Einheit</th>
           <th scope="col">Preisart</th>
-          <th scope="col" className="r">Preis</th>
+          <th scope="col" className="r import-ende">Preis</th>
         </tr>
       </thead>
       <tbody>
         {zeilen.map((z) => (
           <tr key={z.schluessel}>
-            <td className="whitespace-nowrap"><Nummer>{z.nummer}</Nummer></td>
+            <td className="import-anfang whitespace-nowrap"><Nummer>{z.nummer}</Nummer></td>
             <td>{z.name}{z.weichtAb && <span className="mt-1 block">{z.weichtAb}</span>}</td>
             <td className="whitespace-nowrap">{z.einheit}</td>
             {/* „Preisart“ sagt schon die Spalte. */}
             <td className="whitespace-nowrap">{z.art === PREISART.unbekannt ? 'Unbekannt' : z.art}</td>
-            <td className="r whitespace-nowrap">
+            <td className="r import-ende whitespace-nowrap">
               {z.preis}
               {/* Unter dem neuen Preis: eine eigene Spalte hatte am Tablet keinen Platz und brach mitten in der Zahl. */}
               {z.bisher && <span className="block text-meta text-ink-muted">bisher {z.bisher}</span>}

@@ -131,7 +131,7 @@
   }
   /* Ein Feld mit seinem „i“ daneben: das Zeichen steht auf der Mitte des Felds, die Erklärung klappt darunter auf. */
   .feld-mit-hilfe { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 0.5rem; }
-  .feld-mit-hilfe > :first-child { flex: 1 1 10rem; min-width: 0; }
+  .feld-mit-hilfe > div { flex: 1 1 10rem; min-width: 0; }
   .feld-mit-hilfe > button { margin-block: 0 2px; }
 
   /* ── Seitenfenster: Angaben, Kennzahlen, Aktionen ─────────────────────── */

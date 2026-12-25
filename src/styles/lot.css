@@ -238,7 +238,7 @@
   @media (max-width: 759px) {
     .arbeitszeile-inhalt { position: relative; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding-right: 1.75rem; }
     /* Untereinander gesetzt hätte der Pfeil eine eigene Zeile: er steht rechts, mittig zum Inhalt (D3-B16). */
-    .arbeitszeile-inhalt > .zeile-pfeil { position: absolute; right: 0; top: calc(50% - 0.5rem); }
+    .arbeitszeile-inhalt > .zeile-pfeil { position: absolute; top: 0; right: 0; bottom: 0; margin-block: auto; }
   }
   /*
     AM HANDY DER TEXT ÜBER DIE VOLLE BREITE, DIE AKTIONEN DARUNTER (U8,

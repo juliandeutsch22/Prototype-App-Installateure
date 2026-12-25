@@ -46,6 +46,11 @@ Listen der Wächter gestrichen (`fehlertextWaechter` 6, `punktWaechter` 5, `form
 `bausteinWaechter` 1, `warntextKurz` 2, `woerter` 17). Gewollt und mit Grund benannt bleiben das Wort „Inventur“ für
 den Reiter, den Seitentitel und das gebuchte Protokoll.
 
+**Leistungsbudget**: der Zweig lag mit 290,8 KB vor dem ersten Bild über der Grenze (290). Regeln, die nur eine
+Ansicht braucht, kommen jetzt mit ihr (`src/styles/ansicht-anforderungen.css`, `-katalogimport.css`, `-zaehlliste.css`);
+der Start ist damit so groß wie vor dem Paket. Der Weg steht den übrigen Ansichten offen (Vermerk in `vite.config.ts`),
+die Grenze ist nicht angehoben. `lotGrundwerte.test.ts` prüft diese Dateien mit.
+
 ## Schon erledigt oder überholt
 
 - **D3-B18** (Kennzahl als Baustein), **die Anrede „Sie“ in `ZaehllisteView`**: erledigt vor diesem Paket.

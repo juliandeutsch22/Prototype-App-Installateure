@@ -28,7 +28,7 @@
 */
 @media (max-width: 759px) {
   .anf-seite .arbeitszeile-inhalt { padding-right: 0; }
-  .anf-seite .arbeitszeile-inhalt > .zeile-pfeil { top: max(calc(50% - 0.5rem), 2.125rem); }
+  .anf-seite .arbeitszeile-inhalt > .zeile-pfeil { top: 1.5rem; }
   :is(.anf-wer, .anf-stand, .anf-dazu) { padding-right: 1.75rem; }
 }
 /* Der Platz des Schritts bleibt auch ohne Knopf frei, sonst liefen die Spalten je Zeile auseinander. */

@@ -10,9 +10,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { kontrast, AA_NORMAL } from '@/lib/kontrast';
 
 const css = readFileSync('src/index.css', 'utf8');
-/** Alle Bausteine: lot.css und die Seitenbausteine je Paket (lot-*.css). */
+/** Alle Bausteine: lot.css, die Seitenbausteine je Paket (lot-*.css) und was eine Ansicht selbst mitbringt (ansicht-*.css). */
 const lot = readdirSync('src/styles')
-  .filter((n) => /^lot(-[a-z]+)?\.css$/.test(n))
+  .filter((n) => /^(lot(-[a-z]+)?|ansicht-[a-z]+)\.css$/.test(n))
   .map((n) => readFileSync(`src/styles/${n}`, 'utf8'))
   .join('\n');
 
