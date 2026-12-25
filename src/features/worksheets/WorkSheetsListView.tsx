@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import KnopfLink from '@/components/KnopfLink';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
   listRecentWorkSheets,
@@ -33,6 +33,7 @@ import Nachladen from '@/components/Nachladen';
 import { OFFEN_AB_TAGEN } from './fehlendeZeitbuchung';
 import { deuteSuche, suchHinweis } from './scheinSuche';
 import { isGF, canWriteWorkSheet, canEditTime, canInvoice, canProcessOrders } from '@/lib/permissions';
+import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { fmtDauer, tageWort, todayStr } from '@/lib/time';
 import { useModul } from '@/lib/useModule';
 import type { WorkSheet } from '@/types';
@@ -265,6 +266,9 @@ export default function WorkSheetsListView() {
   const verrechnungSehen = !!user && canInvoice(user.role);
   const mitVerrechnung = !!nurUnverrechnet || verrechnungSehen;
   const darfStornieren = user ? isGF(user.role) : false;
+  const breit = useSchreibtisch();
+  /** Der Papierkorb (Einstellungen) steht der Leitung offen. */
+  const papierkorbSehen = !!user && isGF(user.role);
   /*
     DIE PROJEKTLEITUNG BEGINNT BEI „ALLE“ (K4, Entscheidung 18.10.2026):
     sie darf stornieren, sieht aber keine Rechnungen — ihr „Offen“ zeigt nur
@@ -356,7 +360,7 @@ export default function WorkSheetsListView() {
         setScheine(neu);
         if (grenze === grenzeAnfang) merken({ scheine: neu });
       } catch (e) {
-        setError((e as Error).message);
+        setError(grundAus(e, 'Die Handwerksscheine konnten nicht geladen werden.'));
       } finally {
         setLoading(false);
       }
@@ -587,7 +591,7 @@ export default function WorkSheetsListView() {
     } catch (e) {
       // Sichtbar, nicht still: wer sucht, wartet auf eine Antwort. „Nichts
       // gefunden" wäre hier die falsche — es wurde gar nicht gesucht.
-      setError((e as Error).message);
+      setError(grundAus(e, 'Die Suche auf dem Server ist fehlgeschlagen.'));
       setTreffer(null);
     } finally {
       setSucheLaeuft(false);
@@ -664,7 +668,7 @@ export default function WorkSheetsListView() {
         geholt: bisher.geholt + seite.geholt,
       });
     } catch (e) {
-      setError((e as Error).message);
+      setError(grundAus(e, 'Weitere unverrechnete Scheine konnten nicht geladen werden.'));
     } finally {
       setUnverrechnetLaedt(false);
     }
@@ -874,15 +878,18 @@ export default function WorkSheetsListView() {
     return (
       <ListRow
         key={s.id}
-        wert={fmtDauer(gesamt)}
+        wert={breit ? <><span className="schein-datum">{datumAT(s.datum)}</span>{' '}{fmtDauer(gesamt)}</> : fmtDauer(gesamt)}
         zustand={mitStand ? <Zustand stand={STAND[s.status]}>{s.status}</Zustand> : undefined}
         onOeffnen={() => setOffen(s.id)}
         ausgewaehlt={offen === s.id}
+        // Die Zeile öffnet den Schein (D2-A8, E99) — der Knopf daneben bleibt, wo er ist.
+        pfeil
         title={s.customerName}
         nummer={s.projectNumber}
         subtitle={
           <>
-            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
+            {/* Nach dem Datum wird gesucht (E91): am Schreibtisch eine Spalte vor der Dauer, sonst vorn in der Begleitzeile (D2-P4). */}
+            <Angaben teile={[!breit && datumAT(s.datum), s.abrechnung]} />
             {s.unterschriften?.kunde && (
               <span className="mt-1 block text-meta text-ink-muted">
                 Unterschrieben von {s.unterschriften.kunde.name}
@@ -936,9 +943,10 @@ export default function WorkSheetsListView() {
     einem Link (Prüflauf 25.09.2026, P4-12). Seit E72 (09.11.2026) mit
     `KnopfLink`: die von Hand nachgebauten Klassen trugen Schatten, halbfette
     Schrift und Skalierung, die der Zweitknopf „PDF“ daneben nicht hat.
+    In der Größe der anderen Knöpfe einer Zeile (D2-A19).
   */
   const weiterbearbeitenLink = (s: WithId<WorkSheet>) => (
-    <KnopfLink to={`/worksheet?entwurf=${s.id}`} variant="secondary">
+    <KnopfLink to={`/worksheet?entwurf=${s.id}`} variant="secondary" groesse="klein" className="schein-weiter">
       Weiterbearbeiten
     </KnopfLink>
   );
@@ -1234,6 +1242,7 @@ export default function WorkSheetsListView() {
               : scheine.length - verworfene
         }
         buendig
+        className="schein-liste"
       >
         {/*
           SUCHE UND ANSICHT ÜBER DER LISTE (Regel 4, Listenleiste). Beim
@@ -1401,6 +1410,16 @@ export default function WorkSheetsListView() {
             weitere={filterGanz ? unverrechnetMehr : undefined}
           />
         )}
+        {/*
+          D2-C14: „Verwerfen“ sagt „in den Papierkorb gelegt“; wer dort
+          nachsehen darf, findet hier den Weg. Wieder aufnehmen lässt sich der
+          Entwurf auch hier, unter „verworfene Entwürfe anzeigen“.
+        */}
+        {ansicht === 'alle' && !loading && !suchend && !adressFilter && papierkorbSehen && (
+          <p className="angebote-leer border-t border-line">
+            Verworfene Entwürfe liegen im <Link to="/settings/papierkorb" className="link -my-3 inline-block py-3 text-meta">Papierkorb</Link>.
+          </p>
+        )}
         {!loading && (
           <Nachladen
             geladen={scheine.length}
@@ -1441,7 +1460,7 @@ export default function WorkSheetsListView() {
                   wäre schlimmer als ein falscher.
                 */
                 <div className="space-y-3 border-t border-line pt-4">
-                  <h3 className="text-base font-semibold text-ink-deep">
+                  <h3 className="text-base font-medium text-ink-deep">
                     Schein stornieren — {stornoFuer.customerName}, {datumAT(stornoFuer.datum)}
                   </h3>
                   <p className="text-meta text-ink-muted">
@@ -1459,7 +1478,7 @@ export default function WorkSheetsListView() {
                   />
                   <div className="fuss-aktionen">
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => {
                         setStornoFuer(null);
                         setStornoGrund('');
@@ -1569,8 +1588,8 @@ export default function WorkSheetsListView() {
         title="Entwurf verwerfen"
         message={
           verwerfenFuer
-            ? `${verwerfenFuer.customerName}, ${datumAT(verwerfenFuer.datum)} · ` +
-              `${fmtDauer(verwerfenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))} · ` +
+            ? `${verwerfenFuer.customerName}, ${datumAT(verwerfenFuer.datum)}, ` +
+              `${fmtDauer(verwerfenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))}, ` +
               `${verwerfenFuer.material.length} Materialposten. Der Entwurf verschwindet aus ` +
               'der Arbeitsliste, bleibt aber erhalten und lässt sich wieder aufnehmen.'
             : undefined
@@ -1609,9 +1628,9 @@ export default function WorkSheetsListView() {
         title={loeschenFuer?.status === 'Verworfen' ? 'Verworfenen Entwurf löschen' : 'Entwurf löschen'}
         message={
           loeschenFuer
-            ? `${loeschenFuer.customerName}, ${datumAT(loeschenFuer.datum)} · ` +
-              `${fmtDauer(loeschenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))} · ` +
-              `${loeschenFuer.material.length} Materialposten · ` +
+            ? `${loeschenFuer.customerName}, ${datumAT(loeschenFuer.datum)}, ` +
+              `${fmtDauer(loeschenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))}, ` +
+              `${loeschenFuer.material.length} Materialposten, ` +
               `${(loeschenFuer.fotos ?? []).length === 1 ? '1 Foto' : `${(loeschenFuer.fotos ?? []).length} Fotos`}. ` +
               'Der Entwurf wird samt Zeiten, Material und Fotos endgültig gelöscht und lässt sich nicht zurückholen.'
             : undefined

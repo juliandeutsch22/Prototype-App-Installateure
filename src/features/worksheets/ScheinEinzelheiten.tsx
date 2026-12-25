@@ -29,13 +29,14 @@ export default function ScheinEinzelheiten({
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Zustand stand={SCHEIN_STAND[s.status]}>{s.status}</Zustand>
-          <span className="text-meta text-ink-muted">
-            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
-          </span>
         </p>
-        <p className="text-meta text-ink-muted">
-          <Angaben teile={['Baustelle', <Nummer>{s.projectNumber}</Nummer>, <Nummer>{fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}</Nummer>]} />
-        </p>
+        {/* Je Wert sein Wort (D1-P14) — als Kette aus Datum, Regie, Nummer und Stunden musste man raten, was was ist. */}
+        <dl className="beleg-angaben grid grid-cols-2 gap-x-6 gap-y-3 py-2">
+          <Angabe wort="Datum"><Nummer>{datumAT(s.datum)}</Nummer></Angabe>
+          <Angabe wort="Abrechnung">{s.abrechnung}</Angabe>
+          <Angabe wort="Baustelle"><Nummer>{s.projectNumber}</Nummer></Angabe>
+          <Angabe wort="Stunden"><Nummer>{fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}</Nummer></Angabe>
+        </dl>
         {s.unterschriften?.kunde && (
           <p className="text-meta text-ink-muted">Unterschrieben von {s.unterschriften.kunde.name}</p>
         )}
@@ -106,14 +107,12 @@ export default function ScheinEinzelheiten({
         belegen, dass ein vorgelegtes PDF genau das ist, was unterschrieben
         wurde. Sie entsteht serverseitig kurz NACH dem Unterschreiben, offline
         erst beim Übertragen; statt die Zeile wegzulassen, sagt sie, dass noch
-        etwas aussteht.
+        etwas aussteht. Am Entwurf steht nichts aus — er hat keine (D1-T15).
       */}
-      <div>
+      {(s.inhaltHash || s.status === 'Unterschrieben' || s.status === 'Storniert') && <div>
         <h3 className="section-label">Prüfsumme</h3>
         {s.inhaltHash ? (
           <p className="mt-1 break-all font-mono text-xs text-ink-muted">{s.inhaltHash}</p>
-        ) : s.status === 'Entwurf' ? (
-          <p className="mt-1 text-meta text-ink-muted">Entsteht mit der Unterschrift.</p>
         ) : (
           <p className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-muted">
             Wird berechnet — bei fehlender Verbindung erst nach der Übertragung.
@@ -122,9 +121,18 @@ export default function ScheinEinzelheiten({
             </Button>
           </p>
         )}
-      </div>
+      </div>}
 
       {aktionen}
+    </div>
+  );
+}
+
+function Angabe({ wort, children }: { wort: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-meta text-ink-muted">{wort}</dt>
+      <dd className="mt-0.5 text-fliess text-ink">{children}</dd>
     </div>
   );
 }
