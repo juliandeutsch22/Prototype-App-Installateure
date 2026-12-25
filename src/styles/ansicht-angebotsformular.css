@@ -28,7 +28,8 @@
   .angebot-formular > .formular { grid-column: 1; }
   .angebot-formular .weiteres-zusatz { flex-basis: auto; margin-left: auto; }
   .angebot-vorschau { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 1.5rem; }
-  .angebot-vorschau > div { max-height: calc(100vh - 5rem); }
+  /* Überschrift und Abstand oben (3,5rem) dazu: die Summen am Ende bleiben ab 470 px Fensterhöhe ganz im Bild. */
+  .angebot-vorschau > div { max-height: 88vh; }
   .angebot-vorschau tfoot { position: sticky; bottom: 0; background: var(--surface); }
 }
 
