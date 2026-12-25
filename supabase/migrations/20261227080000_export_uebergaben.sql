@@ -91,6 +91,16 @@ create policy export_nachtraege_lesen on public.export_nachtraege for select to 
   (company_id = (select app.lesebetrieb()) and (select app.ist_buch_oder_spitze()))
   or company_id = (select app.supportbetrieb()));
 
+-- Riegel wie an jeder Tabelle eines Betriebs: ein Supportzugang mit „ansehen“ schreibt nichts.
+drop trigger if exists support_schreibt_nicht on public.export_uebergaben;
+create trigger support_schreibt_nicht
+  before insert or update or delete on public.export_uebergaben
+  for each row execute function app.support_schreibt_nicht();
+drop trigger if exists support_schreibt_nicht on public.export_nachtraege;
+create trigger support_schreibt_nicht
+  before insert or update or delete on public.export_nachtraege
+  for each row execute function app.support_schreibt_nicht();
+
 /** Liegt dieser Tag in einem übergebenen Zahlungsstapel? */
 create or replace function app.zahlungstag_uebergeben(p_betrieb text, p_tag date)
 returns boolean
