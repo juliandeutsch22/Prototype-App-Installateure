@@ -51,7 +51,7 @@ describe('Lesestellen des Rechnungsstands', () => {
   it('der Wächter sieht die Lesestellen überhaupt — und die Ausnahme hat ihre Aufrufer', () => {
     const laden = LESEND.filter((f) => /abfragen<[\s\S]*?>\((?:RECHNUNGEN|'invoices')|rechnungen_des_kunden/.test(f.text)).map((f) => f.name);
     expect(laden).toEqual(expect.arrayContaining([
-      'subscribeRecentInvoiceKoepfe', 'listInvoicesInRange', 'listInvoicesForProject', 'listInvoicesForCustomer',
+      'subscribeRecentInvoiceKoepfe', 'listInvoicesInRange', 'listInvoicesForProject', 'listInvoiceKoepfeForProject', 'listInvoiceKoepfeForCustomer',
       'listGemahntInRange', 'sucheRechnungen', 'rechnungsKoepfeNachNummer', 'rechnungsKoepfeMitGuthaben',
     ]));
     const rufer = LESEND.filter((f) => /unbezahlteKoepfe\(companyId\)/.test(f.text) && f.name !== 'unbezahlteKoepfe');

@@ -13,7 +13,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { listInvoicesForCustomer, listInvoicesInRange, listUnpaidInvoiceKoepfe } from '@/lib/db/pg/invoices';
+import { listInvoiceKoepfeForCustomer, listInvoicesInRange, listUnpaidInvoiceKoepfe } from '@/lib/db/pg/invoices';
 import { standWieAlteApp } from './rechnungFuerPruefung';
 import { standHeute } from '@shared/forderungen';
 
@@ -82,7 +82,7 @@ describe('Der Stand einer Rechnung, wie er heute gilt', () => {
   });
 
   it('jeder Weg der App nennt ihn — Kundenakte, Export, offene Rechnungen', async () => {
-    expect(gelesen(await listInvoicesForCustomer(BETRIEB, kunde))).toEqual(soll());
+    expect(gelesen(await listInvoiceKoepfeForCustomer(BETRIEB, kunde))).toEqual(soll());
     expect(gelesen(await listInvoicesInRange(BETRIEB, wien(-60), HEUTE))).toEqual(soll());
     expect(soll()).toMatchObject(gelesen(await listUnpaidInvoiceKoepfe(BETRIEB)));
   });

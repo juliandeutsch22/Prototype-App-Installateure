@@ -10,7 +10,7 @@
  *
  * Die Abfragen sind dieselben wie in der App bzw. in den Datenbankfunktionen
  * (`datanorm_uebernehmen`, `app.lager_zugesagt`, `app.ruest_reserviert`,
- * `subscribeInvoices`, `listInvoicesForProject`, `listInvoicesForCustomer`,
+ * `subscribeInvoices`, `listInvoicesForProject`, `listInvoiceKoepfeForCustomer`,
  * `listRecentWorkSheets`).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';

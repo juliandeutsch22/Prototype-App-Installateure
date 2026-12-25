@@ -176,6 +176,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'preisverlauf',
   'rechnungen_des_kunden',
   'rechnungen_des_kunden_offen',
+  'rechnungen_des_kunden_zahl',
   'rechtstexte_aktuell',
   'retoure_rahmen',
   // G-10 (Paket 24): Rückgaben auf schon verrechnete Ware.

@@ -132,6 +132,7 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   preisverlauf: (f) => ({ p_material: f.artikel, p_supplier: null, p_anzahl: 10 }),
   rechnungen_des_kunden: (f) => ({ p_kunde: f.kunde }),
   rechnungen_des_kunden_offen: (f) => ({ p_kunde: f.kunde }),
+  rechnungen_des_kunden_zahl: (f) => ({ p_kunde: f.kunde }),
   rechtstexte_aktuell: () => ({}),
   retoure_rahmen: (f) => ({ p_baustelle: f.nummer, p_material: f.artikel, p_name: 'Wächter Fitting' }),
   ruest_angefordert: (f) => ({ p_listen: [f.ruestliste] }),
@@ -185,7 +186,7 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   // Planung, Lager, Katalog, Kunden — wie der Administrator.
   'baustellen_einsatzlage', 'baustellen_ohne_einsatz', 'bestueckung_lage', 'einsatz_tage', 'inventur_laden', 'inventur_listen',
   'katalog_nach_namen', 'katalog_suchen', 'katalog_nummern_suche', 'artikel_vergleich', 'liegenschaften_suche',
-  'naechste_kundennummer', 'rechnungen_des_kunden', 'rechnungen_des_kunden_offen', 'support_bereiche', 'preisspruenge',
+  'naechste_kundennummer', 'rechnungen_des_kunden', 'rechnungen_des_kunden_offen', 'rechnungen_des_kunden_zahl', 'support_bereiche', 'preisspruenge',
   // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
   'baustelle_materialstand', 'ruest_angefordert',
   // Offene Mahnkosten der Rechnungsliste (Paket 24, G-8) — lesen ja, verzichten nur der Betrieb.

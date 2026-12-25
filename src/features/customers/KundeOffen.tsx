@@ -14,7 +14,7 @@ import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { anstehende, beurteile } from '@/features/maintenance/wartungsplan';
 import { cent, euro } from '@/lib/betrag';
 import { todayStr } from '@/lib/time';
-import type { Auftragseingang, Invoice, Quote, Wartung } from '@/types';
+import type { Auftragseingang, Quote, RechnungsKopf, Wartung } from '@/types';
 import type { WithId } from '@/lib/db/core';
 
 /**
@@ -39,11 +39,11 @@ const HOECHSTENS = 5;
 
 const daten = <T,>(t: Teil<T[]> | null): T[] => (t?.zustand === 'bereit' ? t.daten : []);
 
-export interface OffeneBelege { rechnungen: WithId<Invoice>[]; angebote: WithId<Quote>[] }
+export interface OffeneBelege { rechnungen: WithId<RechnungsKopf>[]; angebote: WithId<Quote>[] }
 
 /** Rechnungen nach Dringlichkeit, dann Angebote: was beim Kunden liegt, danach die eigenen Entwürfe — je das älteste zuerst. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function offeneBelege(rechnungen: Teil<WithId<Invoice>[]> | null, angebote: Teil<WithId<Quote>[]> | null): OffeneBelege {
+export function offeneBelege(rechnungen: Teil<WithId<RechnungsKopf>[]> | null, angebote: Teil<WithId<Quote>[]> | null): OffeneBelege {
   return {
     rechnungen: rechnungsGruppen(daten(rechnungen).filter(imArbeitsstand), true, todayStr()).flatMap((g) => g.rechnungen),
     angebote: daten(angebote).filter((q) => q.status === 'Versendet' || q.status === 'Entwurf')
@@ -52,7 +52,7 @@ export function offeneBelege(rechnungen: Teil<WithId<Invoice>[]> | null, angebot
 }
 
 export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge, eingaengeWeg, onRechnung, offen, onErneut }: {
-  rechnungen: Teil<WithId<Invoice>[]> | null;
+  rechnungen: Teil<WithId<RechnungsKopf>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   wartungen: Teil<WithId<Wartung>[]> | null;
   eingaenge: Teil<WithId<Auftragseingang>[]> | null;

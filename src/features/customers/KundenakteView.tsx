@@ -11,7 +11,7 @@ import {
   assignProjectToCustomer,
 } from '@/lib/db/customers';
 import { listQuotesForCustomer } from '@/lib/db/quotes';
-import { listInvoicesForCustomer } from '@/lib/db/invoices';
+import { listInvoiceKoepfeForCustomer, zaehleRechnungenDesKunden } from '@/lib/db/invoices';
 import { listWartungenForCustomer } from '@/lib/db/wartungen';
 import { listEingaengeDesKunden } from '@/lib/db/auftragseingaenge';
 import { kundeText, zustandVon, wannText } from '@/features/auftragseingang/eingangText';
@@ -22,7 +22,7 @@ import TermineKarte from '@/features/termine/TermineKarte';
 import { beurteile } from '@/features/maintenance/wartungsplan';
 import { todayStr } from '@/lib/time';
 import { useAmHandy } from '@/lib/breiten';
-import type { Auftragseingang, Customer, Invoice, Project, Quote, Wartung } from '@/types';
+import type { Auftragseingang, Customer, Project, Quote, RechnungsKopf, Wartung } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Nachladen from '@/components/Nachladen';
 import Card from '@/components/Card';
@@ -46,6 +46,7 @@ import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/S
 import { baustelleInAuswahl } from '@/lib/baustellenTitel';
 import { grundAus } from '@/lib/fehlerGrund';
 import { RECHNUNGEN_JE_KUNDE } from '@/lib/listengrenzen';
+import { menge } from '@/lib/menge';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import Datenauskunft from '@/features/recht/Datenauskunft';
@@ -148,7 +149,9 @@ export default function KundenakteView() {
   const [baustellenZahl, setBaustellenZahl] = useState<number | null>(() => gemerkt?.baustellenZahl ?? null);
   const [namensgleich, setNamensgleich] = useState<WithId<Project>[]>(() => gemerkt?.namensgleich ?? []);
   const [angebote, setAngebote] = useState<Teil<WithId<Quote>[]>>(() => ausGemerkt(gemerkt, 'angebote'));
-  const [rechnungen, setRechnungen] = useState<Teil<WithId<Invoice>[]>>(LAEDT);
+  const [rechnungen, setRechnungen] = useState<Teil<WithId<RechnungsKopf>[]>>(LAEDT);
+  /** Wie viele es insgesamt sind — nur an der Grenze gefragt; darunter ist es die Länge der Liste. */
+  const [rechnungenGesamt, setRechnungenGesamt] = useState<number | null>(null);
   /** Alle Rechnungen zeigen — sonst die jüngsten fünf; die Akte soll lesbar bleiben. */
   const [alleRechnungen, setAlleRechnungen] = useState(false);
   /** Die Rechnung im Fenster der Akte — als Kennung: nach dem Neuladen zeigt es den frischen Stand. */
@@ -302,8 +305,14 @@ export default function KundenakteView() {
     if (!companyId || !id || !rechnungenAn || !darfRechnungen) return;
     let weg = false;
     setRechnungen(LAEDT);
-    listInvoicesForCustomer(companyId, id)
-      .then((r) => !weg && setRechnungen({ zustand: 'bereit', daten: r }))
+    setRechnungenGesamt(null);
+    listInvoiceKoepfeForCustomer(companyId, id)
+      .then((r) => {
+        if (weg) return;
+        setRechnungen({ zustand: 'bereit', daten: r });
+        // Ohne die Zahl bleibt der Satz unter der Liste — er sagt, dass ältere fehlen.
+        if (r.length >= RECHNUNGEN_JE_KUNDE) zaehleRechnungenDesKunden(id).then((n) => !weg && setRechnungenGesamt(n)).catch(() => undefined);
+      })
       .catch(() => !weg && setRechnungen({ zustand: 'fehler' }));
     return () => {
       weg = true;
@@ -501,7 +510,7 @@ export default function KundenakteView() {
     </Card>
   ) : null;
   const rechnungKarte = rechnungenAn && darfRechnungen ? (
-    <Card title="Rechnungen" id="k-rechnungen" className="kunde-belege" anzahl={zahlVon(rechnungen, RECHNUNGEN_JE_KUNDE)}>
+    <Card title="Rechnungen" id="k-rechnungen" className="kunde-belege" anzahl={zahlVon(rechnungen, RECHNUNGEN_JE_KUNDE) ?? rechnungenGesamt ?? undefined}>
       {/* Seit A10 hängen die Rechnungen nicht mehr an den geladenen Baustellen. */}
       {rechnungen.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
@@ -529,7 +538,7 @@ export default function KundenakteView() {
           </Button>
         )}
         {alleRechnungen && rechnungen.daten.length >= RECHNUNGEN_JE_KUNDE && (
-          <p className="mt-2 text-meta text-ink-muted">Die jüngsten {RECHNUNGEN_JE_KUNDE} und alle offenen — ältere findet die Suche in den Rechnungen.</p>
+          <p className="mt-2 text-meta text-ink-muted">Die jüngsten {RECHNUNGEN_JE_KUNDE} und alle offenen{rechnungenGesamt !== null && ` von insgesamt ${menge(rechnungenGesamt)}`} — ältere findet die Suche in den Rechnungen.</p>
         )}
         </>
       )}
@@ -768,7 +777,7 @@ function BaustellenZeilen({ daten, sichtbar }: { daten: WithId<Project>[]; sicht
 
 /** Beide Vorschauen lesen die bereits geladenen Bestände; Netto und Brutto bleiben ausdrücklich getrennt. */
 function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: {
-  rechnungen: Teil<WithId<Invoice>[]> | null;
+  rechnungen: Teil<WithId<RechnungsKopf>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   /** Eine Rechnung öffnet sich im Fenster der Akte, ein Angebot in seiner eigenen Akte. */
   onRechnung: (id: string) => void;
