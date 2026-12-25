@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { mittenImMonat } from './uhr';
 
 /*
   RECHNUNG STELLEN UND KONTOAUSZUG AM BILD (Paket 15 der Durchsicht vom
@@ -27,6 +28,8 @@ const kanten = (page: Page, waehler: string) => page.locator(waehler).evaluateAl
 
 for (const breite of BREITEN) {
   test(`Rechnung stellen bei ${breite} px: nichts ragt hinaus, alle Beträge enden an einer Kante, Felder in 16 px`, async ({ page }) => {
+    // Verrechnet wird, was im laufenden Monat gebucht ist: am Monatsersten wäre das eine Position.
+    await mittenImMonat(page);
     await oeffnen(page, '/invoices', breite);
     await page.getByRole('button', { name: 'Neue Rechnung', exact: true }).first().click();
     await page.locator('#invproj').selectOption('B-2026-0147');
