@@ -65,8 +65,9 @@ describe('Die Seite „Zeitfelder“', () => {
     zeichne();
     const liste = (await screen.findByText('Kostenstelle')).closest('ul') as HTMLElement;
     // Vier Angaben, je Zeile ein Punkt (Punktregel, Paket 20).
-    expect(within(liste).getByText('Auswahl · Pflicht beim Buchen')).toBeInTheDocument();
-    expect(within(liste).getByText('Anwesend · alle Rollen')).toBeInTheDocument();
+    const kostenstelle = screen.getByText('Kostenstelle').closest('li') as HTMLElement;
+    expect(within(kostenstelle).getByText('Auswahl · Pflicht beim Buchen')).toBeInTheDocument();
+    expect(within(kostenstelle).getByText('Anwesend · alle Rollen')).toBeInTheDocument();
     expect(within(liste).getByText('Kilometer')).toBeInTheDocument();
     expect(screen.getByText(/Fassung 6 · „Kilometer“ angelegt/)).toBeInTheDocument();
     expect(screen.getByText('Abnahme')).toBeInTheDocument();

@@ -61,8 +61,8 @@ test('Datenschutz und Impressum: Blatttitel in der Größe der App', async ({ pa
 
 /*
   Neben der Liste der Einstellungen (D4-I2) ist das Blatt „Darstellung“ halb so
-  breit. Gegenprobe: bei 1.440 px stand „Einstellun-g dieses Geräts“, mitten im
-  Wort umbrochen — ein Überlauf ist das nicht, deshalb merkte es kein Lauf.
+  breit. Gegenprobe: am Stand davor bei 1.200 px, mit der Liste bei 1.440 px stand
+  „Einstellun-g dieses Geräts“ — kein Überlauf, deshalb merkte es kein Lauf.
 */
 for (const breite of [390, 834, 1200, 1440, 1920]) {
   test(`Mein Konto: Hell, Dunkel und System brechen kein Wort bei ${breite} px`, async ({ page }) => {

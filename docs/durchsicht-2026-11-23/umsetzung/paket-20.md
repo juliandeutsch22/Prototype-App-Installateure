@@ -89,3 +89,12 @@ duldet sie nicht mehr.
   Am Handy stehen die Kundenarten untereinander, dort ist es die sichtbare Reihenfolge; und wer
   einträgt, legt die drei Stufen einer Kundenart fest. Zeilenweise spräche nur das Lesen am
   Schreibtisch dafür.
+
+## Fehler, die dabei behoben wurden
+
+- **„Darstellung“ bei 1.200 px**: „Einstellun-g dieses Geräts“ stand mitten im Wort umbrochen, seit die
+  Blätter dort zweispaltig sind.
+- **„Verwerfen“ beim Materialaufschlag** ließ die Zeilen der Warengruppen stehen, obwohl sie nicht
+  gespeichert waren.
+- **Ein getipptes Zeichen verschwand** bei den Vorsätzen der Nummernkreise ohne ein Wort; ein Bindestrich
+  am Ende ließ sich gar nicht tippen („KD-1“ ging nur eingefügt).
