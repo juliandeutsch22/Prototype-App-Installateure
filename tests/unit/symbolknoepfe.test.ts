@@ -82,14 +82,11 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       ['src/features/time/TimeView.tsx', 'LoeschenKnopf', /<Button variant="ghost" onClick=\{\(\) => setToDelete\(e\)\}>/],
       ['src/features/accounting/PersonFenster.tsx', 'BearbeitenKnopf', /<Button variant="ghost" onClick=\{\(\) => onBearbeiten\(e\)\}>/],
       ['src/features/accounting/PersonFenster.tsx', 'LoeschenKnopf', /<Button variant="ghost" onClick=\{\(\) => onLoeschen\(e\)\}>/],
-      ['src/features/termine/TerminListe.tsx', 'BearbeitenKnopf', /<Button variant="secondary" onClick=\{\(\) => onAendern\(t\)\}/],
-      ['src/features/termine/TerminListe.tsx', 'LoeschenKnopf', /<Button variant="danger" onClick=\{\(\) => onLoeschen\(t\)\}/],
       ['src/features/quotes/QuotesView.tsx', 'BearbeitenKnopf', /<Button variant="ghost" disabled=\{busy\} onClick=\{\(\) => bearbeiten\(q\)\}>/],
       ['src/features/worksheets/WorkSheetsListView.tsx', 'PdfKnopf', /<Button variant="ghost" loading=\{busy\} onClick=\{\(\) => pdfAusgeben\(s\)\}>/],
       ['src/features/maintenance/WartungenView.tsx', 'BearbeitenKnopf', /<Button variant="ghost" onClick=\{\(\) => formOeffnen\(w\)\}>/],
       ['src/features/assignments/AssignmentsView.tsx', 'LoeschenKnopf', /aria-label=\{`Einsatz von \$\{a\.userName\} löschen`\}/],
       ['src/features/assignments/AssignmentsView.tsx', 'BearbeitenKnopf', /groesse="klein"\s+onClick=\{\(\) => \{\s+setProjectNumber\(pn\)/],
-      ['src/features/assignments/TagFenster.tsx', 'BearbeitenKnopf', /<Button\s+variant="secondary"\s+groesse="klein"\s+aria-label=\{`\$\{b\.name\}/],
       ['src/features/vacations/Krankmeldungen.tsx', 'LoeschenKnopf', /onClick=\{\(\) => setLoeschen\(k\)\}\s*>\s*Löschen/],
       ['src/features/vacations/BetriebsurlaubReiter.tsx', 'LoeschenKnopf', /<Button variant="ghost" onClick=\{\(\) => setLoeschen\(b\)\}>Löschen/],
       ['src/features/vacations/ArztbesuchFormular.tsx', 'LoeschenKnopf', />Entfernen<\/Button>/],
@@ -109,6 +106,11 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
       expect(q, `${datei}: ${knopf}`).toContain(`<${knopf}`);
       expect(q, `${datei}: alter Wortknopf`).not.toMatch(alt);
     }
+    // Termine und die Einsätze im Tag-Fenster auch nicht mehr: ganze Zeile mit Pfeil (Paket 17, D4-B13, D4-P9).
+    expect(quelle('src/features/termine/TerminListe.tsx')).toMatch(/pfeil=\{!!onOeffnen\}/);
+    expect(quelle('src/features/termine/TerminListe.tsx')).not.toMatch(/<(Button|BearbeitenKnopf|LoeschenKnopf)\b/);
+    expect(quelle('src/features/assignments/TagFenster.tsx')).toMatch(/onOeffnen=\{\(\) => onEinsatz\(\{ datum, projectNumber: b\.nummer \}\)\}\s+pfeil/);
+    expect(quelle('src/features/assignments/TagFenster.tsx')).not.toMatch(/<BearbeitenKnopf\b/);
     // Die Zusammenfassung des Scheins braucht gar keinen Knopf mehr: die ganze Zeile führt hin (D1-A14).
     const schein = quelle('src/features/worksheets/Schrittfolge.tsx');
     expect(schein).toContain('onOeffnen={() => onAendern(z.schritt, z.name)}');

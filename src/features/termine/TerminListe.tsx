@@ -1,21 +1,22 @@
+import type { ReactNode } from 'react';
 import type { AppUser, Termin } from '@/types';
 import { AdresseLink } from '@/components/Kontakt';
 import { List, ListRow } from '@/components/ListRow';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { tagKurz } from '@/lib/datum';
-import { artName, bezugText, terminKopf, terminZeit } from './terminText';
-import { BearbeitenKnopf, LoeschenKnopf } from '@/components/Symbolknoepfe';
+import { artName, bezugText, terminZeit } from './terminText';
 
 /**
- * Termine untereinander: Art und Uhrzeit, woran er hängt, wer teilnimmt, die
- * Notiz. Ändern und Löschen nur für die, die schreiben dürfen.
+ * Termine untereinander: Uhrzeit, Art, woran er hängt, wer teilnimmt, die
+ * Notiz. Eine Liste für alle Orte — Tag, Tag-Fenster, Akten, Einsatzplan.
  *
- * EIN MUSTER MIT DEM TAGESFENSTER (E72, 09.11.2026): die Liste war eigens
- * gebaut — eigener Takt (`py-2`), Knöpfe, die je nach Länge der Notiz
- * sprangen, „Löschen“ klein 4 px neben „Ändern“. Jetzt ist jeder Termin eine
- * `ListRow` wie im Seitenfenster „Tag“: Zeilenhöhe und Linien im Takt der
- * Blätter, die Knöpfe rechts in der Zeile mit 44 px Tastfläche, „Löschen“
- * rot wie jedes Unumkehrbare (R4) — die Rückfrage folgt wie bisher.
+ * EIN TERMIN ÖFFNET ÜBERALL GLEICH (Paket 17, D4-B13): die ganze Zeile, mit
+ * Pfeil. Vorher in der Woche die Kachel, im Tag-Fenster die Zeile ohne
+ * Zeichen, hier Stift und Papierkorb. Ändern und Löschen stehen im Fenster.
+ *
+ * DIE UHRZEIT IN IHRER SPALTE (D4-P4): „Lieferung (Aviso) · 08:00–10:00“ ließ
+ * sich untereinander nicht vergleichen. Nicht in Listen über mehrere Tage:
+ * dort steht der Tag vorne, und beides nebeneinander ist am Handy zu breit.
  */
 export default function TerminListe({
   termine,
@@ -23,8 +24,8 @@ export default function TerminListe({
   mitDatum = false,
   ohneBezug = false,
   mitAdresse = false,
-  onAendern,
-  onLoeschen,
+  onOeffnen,
+  zustandVon,
 }: {
   termine: Termin[];
   personen: Pick<AppUser, 'uid' | 'name'>[];
@@ -34,10 +35,13 @@ export default function TerminListe({
   ohneBezug?: boolean;
   /** Für den, der hinfährt: die Adresse, antippbar. */
   mitAdresse?: boolean;
-  onAendern?: (t: Termin) => void;
-  onLoeschen?: (t: Termin) => void;
+  /** Öffnet das Fenster „Termin“; ohne ihn ist die Zeile nur zum Lesen. */
+  onOeffnen?: (t: Termin) => void;
+  /** Rechts in der Zeile, etwa „niemand dort“ an einer Lieferung. */
+  zustandVon?: (t: Termin) => ReactNode;
 }) {
   const name = (uid: string) => personen.find((p) => p.uid === uid)?.name;
+  const mitZeit = !mitDatum && termine.some(terminZeit);
   return (
     <List>
       {termine.map((t) => {
@@ -48,7 +52,16 @@ export default function TerminListe({
         return (
           <ListRow
             key={t.id}
-            title={
+            onOeffnen={onOeffnen && (() => onOeffnen(t))}
+            pfeil={!!onOeffnen}
+            zustand={zustandVon?.(t)}
+            title={mitZeit ? (
+              <span className="termin-titel">
+                {/* Das Leerzeichen trennt für Vorlesehilfe und Kopieren; die Breite gibt die Spalte. */}
+                <span className="termin-spalte">{terminZeit(t) ? <Nummer>{terminZeit(t)}</Nummer> : 'ganztags'}</span>{' '}
+                <span>{artName(t.art)}</span>
+              </span>
+            ) : (
               <span>
                 <Angaben teile={[
                   mitDatum && <span className="nr">{tagKurz(t.datum)}</span>,
@@ -56,23 +69,19 @@ export default function TerminListe({
                   terminZeit(t) && <Nummer>{terminZeit(t)}</Nummer>,
                 ]} />
               </span>
-            }
+            )}
             subtitle={
               unten ? (
-                <>
+                <span className={mitZeit ? 'termin-unter' : 'block'}>
                   {/* Die Baustellennummer bricht nicht um (E76): am Handy stand „B-“ am Zeilenende und „2026-0147“ darunter. */}
-                  {bezug && <span className="block">{t.projectNumber ? <Angaben teile={[t.ortName, <Nummer>{t.projectNumber}</Nummer>]} /> : bezug}</span>}
+                  {bezug && <span className="block">{t.projectNumber ? <>{t.ortName} <span className="zeile-nr">{t.projectNumber}</span></> : bezug}</span>}
                   {adresse && <AdresseLink adresse={t.ortAdresse} className="relative z-[1] text-fliess" />}
                   {namen.length > 0 && <span className="block">Teilnehmer: {namen.join(', ')}</span>}
                   {t.notiz && <span className="block whitespace-pre-line text-ink">{t.notiz}</span>}
-                </>
+                </span>
               ) : undefined
             }
-          >
-            {/* Stift und Papierkorb wie in jeder Zeile (E74); die Rückfrage vor dem Löschen bleibt beim Aufrufer. */}
-            {onAendern && <BearbeitenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} ändern`} onClick={() => onAendern(t)} />}
-            {onLoeschen && <LoeschenKnopf label={`${terminKopf(t)} am ${tagKurz(t.datum)} löschen`} onClick={() => onLoeschen(t)} />}
-          </ListRow>
+          />
         );
       })}
     </List>

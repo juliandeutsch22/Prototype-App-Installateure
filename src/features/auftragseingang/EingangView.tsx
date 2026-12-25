@@ -532,26 +532,26 @@ export default function EingangView() {
         )}
       </BottomSheet>
 
-      <BottomSheet open={besichtigung} onClose={() => setBesichtigung(false)} label="Besichtigung vereinbaren" auchBreit titel="Besichtigung vereinbaren">
-        {besichtigung && e.customerId && (
-          <TerminFormular
-            companyId={companyId}
-            vorgabe={{ bezug: 'kunde', customerId: e.customerId, baustellen: [] }}
-            personen={personen}
-            heute={todayStr()}
-            vorbelegt={{ art: 'Besichtigung', datum: e.wunschtermin ?? undefined, notiz: besichtigungNotiz(e) }}
-            onGespeichert={(terminNeu) => {
-              setBesichtigung(false);
-              void schritt(async () => {
-                // Der Eingang bleibt offen und zeigt den Termin.
-                if (terminNeu) await eingangTerminSetzen(e.id, terminNeu);
-                neuLaden();
-              });
-            }}
-            onAbbrechen={() => setBesichtigung(false)}
-          />
-        )}
-      </BottomSheet>
+      {e.customerId && (
+        <TerminFormular
+          open={besichtigung}
+          titel="Besichtigung vereinbaren"
+          companyId={companyId}
+          vorgabe={{ bezug: 'kunde', customerId: e.customerId, baustellen: [] }}
+          personen={personen}
+          heute={todayStr()}
+          vorbelegt={{ art: 'Besichtigung', datum: e.wunschtermin ?? undefined, notiz: besichtigungNotiz(e) }}
+          onGespeichert={(terminNeu) => {
+            setBesichtigung(false);
+            void schritt(async () => {
+              // Der Eingang bleibt offen und zeigt den Termin.
+              if (terminNeu) await eingangTerminSetzen(e.id, terminNeu);
+              neuLaden();
+            });
+          }}
+          onSchliessen={() => setBesichtigung(false)}
+        />
+      )}
 
       <ConfirmDialog
         open={dublette !== null}

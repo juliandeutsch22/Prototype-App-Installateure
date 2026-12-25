@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Fensteraktionen from '@/components/Fensteraktionen';
 import { useAuth } from '@/app/AuthContext';
 import { darfTermineSchreiben } from '@/lib/permissions';
 import { terminLoeschen } from '@/lib/db/termine';
@@ -9,34 +8,33 @@ import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { AdresseLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
-import TerminFormular from './TerminFormular';
+import TerminFormular, { type TerminVorgabe } from './TerminFormular';
 import { artName, bezugText, datumKurz, terminKopf, terminZeit } from './terminText';
 
 /**
- * EIN TERMIN IM SEITENFENSTER der Einsatzplanung (Runde 4, Auftrag 4.4):
- * „Termin ändern“ aus dem Raster, dem Tageskopf oder dem Monat, „Termin
- * anlegen“ aus dem Seitenfenster „Tag“.
+ * EIN TERMIN IM SEITENFENSTER — „Termin anlegen“, „Termin ändern“ und, wer nur
+ * sehen darf, dieselben Angaben als Text. Seit Paket 17 (D4-B13) überall
+ * dasselbe: aus dem Raster, dem Tageskopf und dem Monat der Einsatzplanung
+ * (Runde 4, Auftrag 4.4) wie aus der Karte „Termine“ in Tag, Baustellen- und
+ * Kundenakte. Ein Fenster, ein Schreibweg, ein Löschen mit Rückfrage.
  *
- * DASSELBE FORMULAR WIE „TERMINE AM …“ IN „TAG PLANEN“ (`TerminFormular` mit
- * der Vorgabe des Tages) und dasselbe Löschen mit Rückfrage wie in
- * `TermineKarte` — kein zweiter Schreibweg. Die Terminkarte selbst bleibt in
- * Tag planen, Baustellen- und Kundenakte, wie sie ist.
- *
- * WER NUR SEHEN DARF, SIEHT NUR (Auftrag 1.5): dasselbe Fenster, die Angaben
- * als Text, ohne Speichern und ohne Löschen. Was jemand sieht, entscheidet
- * wie überall der Zeilenschutz der Datenbank.
+ * WER NUR SEHEN DARF, SIEHT NUR (Auftrag 1.5): ohne Speichern und ohne
+ * Löschen. Was jemand sieht, entscheidet wie überall der Zeilenschutz der
+ * Datenbank.
  */
 export default function TerminFenster({
+  open = true,
   termin,
-  datum,
+  vorgabe,
   personen,
   onClose,
   onGeaendert,
 }: {
+  open?: boolean;
   /** Der Termin zum Ändern bzw. Lesen; ohne ihn wird angelegt. */
   termin: Termin | null;
-  /** Für „Termin anlegen“: der Tag, an dem er stehen soll. */
-  datum: string;
+  /** Woran der Termin hängt: der Tag, die Baustelle oder der Kunde. */
+  vorgabe: TerminVorgabe;
   personen: AppUser[];
   onClose: () => void;
   /** Gespeichert oder gelöscht — die Seite lädt die Termine neu. */
@@ -48,15 +46,35 @@ export default function TerminFenster({
   if (!user) return null;
 
   const darf = darfTermineSchreiben(user.role);
-  const titel = !termin ? 'Termin anlegen' : darf ? 'Termin ändern' : 'Termin';
   const name = (uid: string) => personen.find((p) => p.uid === uid)?.name;
 
-  return (
-    <BottomSheet open onClose={onClose} label={titel} auchBreit titel={titel}>
-      {darf ? (
+  const loeschen = termin && (
+    <ConfirmDialog
+      open={loeschFrage}
+      title="Termin löschen?"
+      message={`${terminKopf(termin)} am ${datumKurz(termin.datum)} wird entfernt.`}
+      onCancel={() => setLoeschFrage(false)}
+      onConfirm={async () => {
+        setLoeschFrage(false);
+        try {
+          await terminLoeschen(termin.id);
+          toast.success('Termin gelöscht');
+          onGeaendert();
+          onClose();
+        } catch {
+          toast.error('Der Termin konnte nicht gelöscht werden.');
+        }
+      }}
+    />
+  );
+
+  if (darf) {
+    return (
+      <>
         <TerminFormular
+          open={open}
           companyId={user.companyId}
-          vorgabe={{ bezug: 'frei', datum: termin?.datum ?? datum }}
+          vorgabe={vorgabe}
           termin={termin ?? undefined}
           personen={personen}
           heute={todayStr()}
@@ -64,22 +82,18 @@ export default function TerminFenster({
             onGeaendert();
             onClose();
           }}
-          onAbbrechen={onClose}
-          zusatz={
-            termin && (
-              /*
-                ÜBER DEM FENSTERFUSS, NICHT DARUNTER (E72): der Fuß klebt
-                unten und reicht bis an die Kante. Das Unumkehrbare steht im ⋯
-                (U4), nicht als roter Knopf; die Rückfrage folgt wie bisher.
-              */
-              <Fensteraktionen
-                about={`${terminKopf(termin)} am ${datumKurz(termin.datum)}`}
-                weitere={[{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }]}
-              />
-            )
-          }
+          onSchliessen={onClose}
+          // Das Unumkehrbare im ⋯ (U4), nicht als roter Knopf; die Rückfrage folgt.
+          weitere={termin ? [{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }] : []}
         />
-      ) : termin ? (
+        {loeschen}
+      </>
+    );
+  }
+
+  return (
+    <BottomSheet open={open} onClose={onClose} label="Termin" auchBreit titel="Termin">
+      {termin ? (
         /* LESEANSICHT: dieselben Angaben wie im Formular, als Text. */
         <dl className="termin-lesen">
           <dt className="termin-lesen-name">Art</dt>
@@ -109,25 +123,6 @@ export default function TerminFenster({
           )}
         </dl>
       ) : null}
-
-      <ConfirmDialog
-        open={loeschFrage}
-        title="Termin löschen?"
-        message={termin ? `${terminKopf(termin)} am ${datumKurz(termin.datum)} wird entfernt.` : ''}
-        onCancel={() => setLoeschFrage(false)}
-        onConfirm={async () => {
-          setLoeschFrage(false);
-          if (!termin) return;
-          try {
-            await terminLoeschen(termin.id);
-            toast.success('Termin gelöscht');
-            onGeaendert();
-            onClose();
-          } catch {
-            toast.error('Der Termin konnte nicht gelöscht werden.');
-          }
-        }}
-      />
     </BottomSheet>
   );
 }

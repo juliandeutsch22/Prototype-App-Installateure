@@ -39,7 +39,7 @@ function zeige(termin: Termin | null) {
   return render(
     <MemoryRouter>
       <ToastProvider>
-        <TerminFenster termin={termin} datum="2026-10-07" personen={PERSONEN} onClose={() => undefined} onGeaendert={() => undefined} />
+        <TerminFenster termin={termin} vorgabe={{ bezug: 'frei', datum: '2026-10-07' }} personen={PERSONEN} onClose={() => undefined} onGeaendert={() => undefined} />
       </ToastProvider>
     </MemoryRouter>,
   );
@@ -93,8 +93,8 @@ describe('Termin anlegen — die Kennung', () => {
     render(
       <MemoryRouter>
         <ToastProvider>
-          <TerminFormular companyId="perl" personen={PERSONEN} heute="2026-10-01" vorgabe={{ bezug: 'baustelle', projectNumber: 'B-1' }}
-            onGespeichert={() => undefined} onAbbrechen={() => undefined} />
+          <TerminFormular open companyId="perl" personen={PERSONEN} heute="2026-10-01" vorgabe={{ bezug: 'baustelle', projectNumber: 'B-1' }}
+            onGespeichert={() => undefined} onSchliessen={() => undefined} />
         </ToastProvider>
       </MemoryRouter>,
     );
