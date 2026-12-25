@@ -19,7 +19,8 @@ Berechnungen sind unverändert. Neu gelesen wird nur, was die Vorschau eines Kat
 
 **Lager und Katalog** (`StockView.tsx`, `MaterialCatalog.tsx`, `LagerDialoge.tsx`)
 
-- **D3-P6**: Artikelnummer als Stempel am Namen, freie Menge und Mindestmenge an der Maßlinie. **D3-14**: „Knapp“ und
+- **D3-P6**: Artikelnummer als Stempel am Namen, freie Menge und Mindestmenge an der Maßlinie. Im Lager und bei den
+  Anforderungen steht der Stempel in 13 statt 12 px: sonst trüge die Zeile wieder drei Größen (Rückmeldung vom iPhone). **D3-14**: „Knapp“ und
   „Fehlt“ mit Wort. **D3-T12**: Kennzahlen nur im Bestand; der Kopf springt beim Reiterwechsel nicht mehr.
   **D3-T13**: Nullwerte fallen weg. **D3-T14, D3-T15**: Erklärsätze hinter dem „i“ am Feld; „* Pflichtfeld“ bleibt.
 - **D3-C13**: „Nachbestellen“ im ⋯ des Artikels öffnet „Material dazusetzen“ mit Artikel und fehlender Menge.

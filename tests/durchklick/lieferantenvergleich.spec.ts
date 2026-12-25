@@ -82,7 +82,8 @@ test('Zwei Kataloge mit derselben Nummer: offen, zuordnen, Günstigster im Artik
   await page.locator('#msearch').fill('LV-1');
   await page.getByRole('button', { name: 'Kugelhahn Alpha' }).click();
   const lieferanten = page.getByRole('region', { name: 'Lieferanten' });
-  await expect(lieferanten.getByText('Lieferanten (2)')).toBeVisible();
+  await expect(lieferanten.getByRole('heading', { name: 'Lieferanten' })).toBeVisible();
+  await expect(lieferanten.locator('details')).toHaveCount(2);
   const beta = lieferanten.locator('details', { hasText: 'Beta Großhandel' });
   await expect(beta.getByText('Günstigster')).toBeVisible();
   await expect(lieferanten.locator('details', { hasText: 'Alpha Großhandel' }).getByText('Günstigster')).toHaveCount(0);

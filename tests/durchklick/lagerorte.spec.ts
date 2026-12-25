@@ -76,7 +76,7 @@ test('Fahrzeug anlegen, umlagern, aus dem Fahrzeug abhaken, Bestand je Ort, Reto
   await umlagern.getByLabel('Nach').selectOption(ort);
   await expect(umlagern.getByLabel('Nach').locator('option:checked')).toHaveText(`Fahrzeug ${KENNZEICHEN} — 0 m`);
   await umlagern.getByLabel(/Menge/).fill('5');
-  await umlagern.getByRole('button', { name: 'Umlagern' }).click();
+  await umlagern.getByRole('button', { name: 'Umlagern', exact: true }).click();
   await expect(chefSeite.getByText(new RegExp(`5 m ${ARTIKEL.name} umgelagert: .+ → Fahrzeug ${KENNZEICHEN}`))).toBeVisible();
   expect([await hauptlager(), await imFahrzeug(ort)]).toEqual([anfang - 5, 5]);
 

@@ -98,7 +98,7 @@ function BestellungAngabe({ b, haendler, einheit, nummer }: { b: EingangsBestell
     <span className="min-w-0 py-1.5">
       <span className="flex flex-wrap items-center gap-x-2">
         <span>{fmtMenge(b.menge)} {b.einheit || einheit} für {b.art === 'anforderung' ? b.wer || 'eine Anforderung' : 'das Lager'}</span>
-        {b.art === 'anforderung' && b.kommission && <span className="zeile-nr">{b.kommission}</span>}
+        {b.art === 'anforderung' && b.kommission && <span className="zeile-nr text-meta">{b.kommission}</span>}
       </span>
       {(haendler || b.bestelltAm || nummer) && (
         <span className="block text-meta text-ink-muted">

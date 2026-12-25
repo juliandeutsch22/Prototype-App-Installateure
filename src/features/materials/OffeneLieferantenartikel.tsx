@@ -13,7 +13,7 @@ import Angaben, { Nummer } from '@/components/Angaben';
 import Button from '@/components/Button';
 import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import { Marke, Zustand } from '@/components/Badge';
+import { Zustand } from '@/components/Badge';
 import { Listenleiste, MehrAnzeigen } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { InputField } from '@/components/Field';
@@ -169,7 +169,7 @@ export default function OffeneLieferantenartikel() {
                   pfeil
                 >
                   {z.vorschlaege.length > 0 && (
-                    <Marke>{z.vorschlaege.length === 1 ? '1 Vorschlag' : `${z.vorschlaege.length} Vorschläge`}</Marke>
+                    <span className="whitespace-nowrap text-meta text-ink-muted">{z.vorschlaege.length === 1 ? '1 Vorschlag' : `${z.vorschlaege.length} Vorschläge`}</span>
                   )}
                 </ListRow>
               ))}

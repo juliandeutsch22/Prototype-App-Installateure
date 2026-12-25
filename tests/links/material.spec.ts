@@ -158,3 +158,42 @@ for (const breite of [390, 834, 1440]) {
     expect(Math.abs(weiter!.y - zuordnen!.y)).toBeLessThan(1);
   });
 }
+
+/*
+  ZWEI GRÖSSEN JE ZEILE, IM GANZEN BEREICH (Rückmeldung am iPhone, 25.12.2026).
+  `rangfolge.spec.ts` hält das für die Bestandszeile; hier dieselbe Regel für
+  Katalog, Zählliste, Einspielen und Anforderungen — samt Stempel am Namen.
+*/
+for (const breite of [390, 1440]) {
+  for (const [pfad, zeilen] of [
+    ['/lager', '.zeile:has(.zeile-ziel)'],
+    ['/lager?reiter=katalog', '.zeile:has(.zeile-ziel)'],
+    ['/lager?reiter=zuordnen', '.zeile'],
+    ['/lager/inventur/i1', '.zaehl-zeile'],
+    ['/anforderungen', '.arbeitszeile'],
+    ['/anforderungen?reiter=einkauf', '.zeile'],
+    ['/anforderungen?reiter=retouren', '.zeile'],
+    ['/anforderungen?reiter=erledigt', '.zeile'],
+    ['/lager?reiter=inventur', '.zeile'],
+  ] as const) {
+    test(`Zeilen bei ${breite} px: 15 und 13 px in einer Schrift, nichts Drittes › ${pfad}`, async ({ page }) => {
+      await oeffnen(page, pfad, breite);
+      const zeile = page.locator('main').locator(zeilen);
+      await expect(zeile.first()).toBeVisible();
+      const arten = await zeile.evaluateAll((alle) => {
+        const g = new Set<string>();
+        for (const z of alle) {
+          const lauf = document.createTreeWalker(z, NodeFilter.SHOW_TEXT);
+          for (let t = lauf.nextNode(); t; t = lauf.nextNode()) {
+            const e = t.parentElement!;
+            const k = e.getBoundingClientRect();
+            const s = getComputedStyle(e);
+            if (t.textContent!.trim() && k.width > 2 && k.height > 2 && !e.closest('.sr-only')) g.add(`${s.fontFamily.split(',')[0].replace(/"/g, '')} ${s.fontSize}`);
+          }
+        }
+        return [...g].sort().reverse();
+      });
+      expect(arten).toEqual(['DM Sans 15px', 'DM Sans 13px']);
+    });
+  }
+}

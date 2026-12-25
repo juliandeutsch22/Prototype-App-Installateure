@@ -77,7 +77,7 @@ test('Handy: Zählliste anlegen, zählen, Abweichungen buchen, Protokoll', async
   await expect(pruefen.getByText('−2 Stk', { exact: true })).toBeVisible();
   await expect(pruefen.getByText('Soll 10, gezählt 8, danach 8 Stk', { exact: true })).toBeVisible();
   await pruefen.getByLabel(`Grund für ${ROHR} (freiwillig)`).fill('Bruch');
-  await pruefen.getByRole('button', { name: 'Buchen' }).click();
+  await pruefen.getByRole('button', { name: 'Buchen', exact: true }).click();
   await expect(page.getByText(/Zählliste gebucht — 1 Abweichung im Bewegungsprotokoll/)).toBeVisible({ timeout: 20_000 });
 
   // 4. Das Protokoll; Bestand und Bewegungen.

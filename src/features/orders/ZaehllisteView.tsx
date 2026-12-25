@@ -172,7 +172,7 @@ export default function ZaehllisteView({ vorzaehlen = false }: { vorzaehlen?: bo
     const zaehl = (e: ZaehllistenZeile['ergebnis']) => liste.zeilen.filter((z) => z.ergebnis === e).length;
     const abweichend = liste.zeilen.filter((z) => z.ergebnis === 'gebucht' && z.abweichung).length;
     return (
-      <div className="space-y-3 lg:space-y-5">
+      <div className="lager-seite space-y-3 lg:space-y-5">
         <PageHeader
           title="Inventurprotokoll"
           zurueck={ZURUECK}
@@ -234,7 +234,7 @@ export default function ZaehllisteView({ vorzaehlen = false }: { vorzaehlen?: bo
   const { gezaehlt, gesamt } = fortschritt(liste.zeilen);
   const gezeigt = zeilenFiltern(liste.zeilen, filter, suche);
   return (
-    <div className="space-y-3 lg:space-y-5">
+    <div className="lager-seite space-y-3 lg:space-y-5">
       <PageHeader
         title="Zählliste"
         zurueck={ZURUECK}

@@ -567,7 +567,7 @@ export default function StockView() {
   };
 
   return (
-    <div className="space-y-3 lg:space-y-5">
+    <div className="lager-seite space-y-3 lg:space-y-5">
       <PageHeader
         title={tab === 'katalog' ? 'Katalog' : tab === 'inventur' ? 'Inventur' : 'Lager'}
         subtitle="Bestände führen und den Materialkatalog pflegen"
