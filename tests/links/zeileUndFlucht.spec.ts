@@ -94,11 +94,12 @@ for (const breite of [390, 834]) {
   });
 }
 
-test('D2-A1 bleibt gleich: ein Textverweis im Kartenkopf macht ihn nicht höher als 60 px (vor V11 72)', async ({ page }) => {
+test('D2-A1 bleibt gleich: ein Textverweis im Kartenkopf macht ihn nicht höher als einen Kopf ohne (72 px, E103)', async ({ page }) => {
   await oeffnen(page, '/customers/k1', 1440);
   const kopf = page.locator('.karte-kopf:has(a:not(.lot-knopf))').locator('visible=true').first();
   const masse = await kopf.evaluate((k) => ({ kopf: k.getBoundingClientRect().height, verweis: k.querySelector('a')!.getBoundingClientRect().height }));
-  expect(masse.kopf).toBe(60);
+  // Mit der Blattgröße 22 px (E103) ist jeder Kopf wieder drei Rasterzellen hoch, wie vor V11.
+  expect(masse.kopf).toBe(72);
   expect(masse.verweis).toBeGreaterThanOrEqual(44);
 });
 

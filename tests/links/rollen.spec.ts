@@ -11,8 +11,9 @@ import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mj
  *
  *   Tabellenkopf `th`          12 px
  *   Beschriftung `dt`          13 px
- *   Blatttitel `.titel-karte`  20 px
+ *   Blatttitel `.titel-karte`  22 px
  *
+ * Der Blatttitel stand bis E103 (25.12.2026) auf 20 px.
  * Gegenprobe: ohne die Liste rot an genau den Stellen, die sie nennt (Lauf
  * vom 24.12.2026: sechs von acht Teilen).
  */
@@ -37,7 +38,7 @@ const OFFEN: { pfad: string; rolle: string; paket: string }[] = [
 async function funde(page: Page): Promise<Fund[]> {
   return page.evaluate(() => {
     const aus: { rolle: string; px: number; wo: string }[] = [];
-    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 20]];
+    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 22]];
     for (const [rolle, waehler, soll] of SOLL) for (const el of document.querySelectorAll<HTMLElement>(waehler)) {
       if (!el.textContent?.trim() || el.closest('.sr-only') || el.getBoundingClientRect().width < 2) continue;
       // Gemessen wird, was gezeichnet ist: die Schrift des Texts, nicht des leeren Kastens darum.
@@ -62,7 +63,7 @@ const ruhig = async (page: Page) => {
 
 const TEILE = 8;
 for (let teil = 0; teil < TEILE; teil++) {
-  test(`Tabellenkopf 12, Beschriftung 13, Blatttitel 20 — Seiten und ihre Fenster, Teil ${teil + 1} von ${TEILE}`, async ({ page, baseURL }) => {
+  test(`Tabellenkopf 12, Beschriftung 13, Blatttitel 22 — Seiten und ihre Fenster, Teil ${teil + 1} von ${TEILE}`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const routen = (await routenListe()) as Route[];
     const fehler = new Set<string>();
