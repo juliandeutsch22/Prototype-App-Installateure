@@ -181,3 +181,9 @@ der Satz der Bibliothek („Edge Function returned a non-2xx status code“). Al
 jetzt durch `grundAus`; der Wächter `fehlertextWaechter` führt sie nicht mehr. Neu übersetzt: Function nicht erreicht,
 zu viele Versuche, dasselbe Passwort wie bisher, zu schwaches Passwort. Steht vor dem Maschinentext ein eigener Satz
 („Das Passwort wurde gesetzt, der Protokolleintrag aber abgewiesen: …“), bleibt dieser stehen.
+
+## Nachtrag: der Korrekturantrag urteilt erst nach dem Laden (25.12.2026)
+
+Beim Bestätigen eines Korrekturantrags stand bis zur Antwort des Servers „Die Buchung ist gesperrt oder nicht mehr
+vorhanden.“ — ein falscher Satz, danach sprang das Fenster auf die Gegenüberstellung um. Jetzt steht dort ein Platz,
+bis die Buchung da ist, und „Bestätigen“ ist so lange gesperrt (`Zeitkorrekturen.tsx`, Prüfung mit Gegenprobe).
