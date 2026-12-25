@@ -78,6 +78,12 @@ describe('baustellenWeg', () => {
     expect(w[1].zusatz).toBe('2 Scheine offen');
   });
 
+  // Am Handy ist die Spalte 74 bis 81 px breit, das Wort 82: ohne Fuge brach es mitten in der Silbe.
+  it('„abgeschlossen“ bricht an der Fuge', () => {
+    const schritt = weg({ baustelle: { status: 'Abgeschlossen' } }).find((s) => s.name === 'Baustelle')!;
+    expect(schritt.zusatz).toBe('abge\u00adschlossen');
+  });
+
   it('das Blei steht nie zweimal, auch wenn vor dem Abschluss alles bezahlt ist', () => {
     expect(kurz({ rechnungen: [{ paymentStatus: 'Bezahlt' }] })).toBe('Baustelle:jetzt Rechnung:erledigt Bezahlt:erledigt');
     expect(weg({ baustelle: { status: 'Pausiert' } })[0].zusatz).toBe('pausiert');
