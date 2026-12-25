@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
 import tailwind from 'tailwindcss';
-import konfig from '../../tailwind.config.js';
+import loadConfig from 'tailwindcss/loadConfig';
+
+const konfig = loadConfig(resolve('tailwind.config.js'));
 
 /**
  * DIE FALLE MIT DEM AUSRUFEZEICHEN (Paket 17). Tailwind liest `!eintrag` in
@@ -20,7 +23,7 @@ const bauen = async (blocklist: string[]) => {
 
 describe('`!eintrag` im Quelltext baut keine wichtige Klasse', () => {
   it('mit der Sperre der App nicht — ohne sie schon (Gegenprobe)', async () => {
-    const sperre = (konfig as { blocklist?: string[] }).blocklist ?? [];
+    const sperre = konfig.blocklist ?? [];
     expect(sperre).toContain('!eintrag');
     expect(await bauen(sperre)).not.toContain('!important');
     expect(await bauen([])).toContain('!important');

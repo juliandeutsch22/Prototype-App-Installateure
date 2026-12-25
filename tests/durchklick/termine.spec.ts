@@ -49,8 +49,8 @@ test('Lieferung in der Tagesplanung — der Eingeteilte sieht sie in seinem Plan
     Lieferung die einzige Zeile — ein zweiter Termin fiele auf.
   */
   await expect(fenster).toBeHidden({ timeout: 15_000 });
-  // Vor Gemessenem steht ein Abstand statt des Punkts (E-B18).
-  await expect(karte.getByRole('listitem')).toContainText(/Lieferung \(Aviso\)\s*08:00–10:00/, { timeout: 15_000 });
+  // Die Uhrzeit steht vorne in ihrer Spalte (D4-P4).
+  await expect(karte.getByRole('listitem')).toContainText(/08:00–10:00\s*Lieferung \(Aviso\)/, { timeout: 15_000 });
   await expect(karte.getByRole('listitem')).toContainText(new RegExp(`${BAUSTELLE.kunde}\\s*${BAUSTELLE.nummer}`));
   await keineFehlermeldung(chefin);
 
@@ -64,7 +64,7 @@ test('Lieferung in der Tagesplanung — der Eingeteilte sieht sie in seinem Plan
   await anmelden(monteur, MONTEUR.email);
   await monteur.goto('/my-schedule');
   const amTag = monteur.getByRole('region', { name: 'Termine an diesem Tag' });
-  await expect(amTag.getByRole('listitem')).toContainText(/Lieferung \(Aviso\)\s*08:00–10:00/, { timeout: 15_000 });
+  await expect(amTag.getByRole('listitem')).toContainText(/08:00–10:00\s*Lieferung \(Aviso\)/, { timeout: 15_000 });
   await expect(amTag.getByText('Wannen, zwei Paletten')).toBeVisible();
   await keineFehlermeldung(monteur);
 });
