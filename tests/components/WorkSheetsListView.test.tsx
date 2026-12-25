@@ -832,7 +832,8 @@ describe('Stunden ohne Buchung', () => {
     ohneBuchungGefragt.mockImplementationOnce(pruefung.antwort);
     zeichne();
     await waitFor(() => expect(pruefung.gefragt).toBe(true));
-    expect(screen.getByText('Stunden ohne Buchung')).toBeInTheDocument();
+    // Die Karte kommt erst mit der Antwort (25.12.2026); bis dahin steht ein Platzhalter für die ganze Seite.
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
     expect(screen.queryByText(/stehen unterschrieben beim Kunden/)).not.toBeInTheDocument();
 
@@ -840,6 +841,34 @@ describe('Stunden ohne Buchung', () => {
     await act(async () => pruefung.liefern({ anzahl: 0, minuten: 0, zuJung: 0, seite: [] }));
     expect(await screen.findByRole('heading', { name: 'Stunden ohne Buchung (0)' })).toBeInTheDocument();
     expect(screen.queryByText(/keine Buchung gefunden/)).not.toBeInTheDocument();
+  });
+
+  /*
+    ALLES AUF EINMAL (25.12.2026). Gegenprobe: vorher standen Prüfkarte und
+    Stand schon da, bevor die zweite Antwort kam — ohne einen Schein verschwand
+    die Karte dann wieder, und die Seite rutschte um 240 px nach oben.
+  */
+  it.each([['Scheine zuerst', true], ['Prüfung zuerst', false]])('Stand, Prüfung und Liste kommen gemeinsam, gleich welche Antwort die erste ist: %s', async (_wie, scheineZuerst) => {
+    authWert.user.role = 'Buchhaltung';
+    const pruefung = zurueckhalten<OhneBuchungStand>();
+    const liste = zurueckhalten<(WorkSheet & { id: string })[]>();
+    ohneBuchungGefragt.mockImplementationOnce(pruefung.antwort);
+    vi.mocked((await import('@/lib/db/workSheets')).listRecentWorkSheets).mockImplementationOnce(liste.antwort as never);
+    zeichne();
+    await waitFor(() => expect(pruefung.gefragt && liste.gefragt).toBe(true));
+    const teile = () => [screen.queryByText('Stunden ohne Buchung'), screen.queryByRole('list', { name: 'Stand der Handwerksscheine' }), screen.queryByLabelText('Scheine durchsuchen')]
+      .map((x) => x !== null);
+    const antworten = [
+      () => liste.liefern([offenerSchein()]),
+      () => pruefung.liefern({ anzahl: 0, minuten: 0, zuJung: 0, seite: [] }),
+    ];
+    if (!scheineZuerst) antworten.reverse();
+    expect(teile()).toEqual([false, false, false]);
+    await act(async () => antworten[0]());
+    expect(teile()).toEqual([false, false, false]);
+    await act(async () => antworten[1]());
+    await screen.findByLabelText('Scheine durchsuchen');
+    expect(teile()).toEqual([true, true, true]);
   });
 
   it('die Liste darunter wartet beim ersten Öffnen auf die Prüfung — und bleibt danach stehen', async () => {
