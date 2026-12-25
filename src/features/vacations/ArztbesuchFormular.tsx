@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Company, Freistellung } from '@/types';
 import { freistellungBeantragen, nachweisHochladen, nachweisPruefen } from '@/lib/db/freistellungen';
-import { ARZTBESUCH } from '@shared/freistellung';
+import { ARZTBESUCH } from '@shared/freistellungGrund';
 import { todayStr } from '@/lib/time';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import Button from '@/components/Button';

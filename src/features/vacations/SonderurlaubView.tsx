@@ -12,7 +12,7 @@ import PageHeader from '@/components/PageHeader';
 import { SelectField } from '@/components/Field';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { istArztbesuch, type FreistellungArt } from '@shared/freistellung';
+import { istArztbesuch, type FreistellungArt } from '@shared/freistellungGrund';
 import type { AppUser, Freistellung } from '@/types';
 import FreistellungFormular from './FreistellungFormular';
 import ArztbesuchFormular from './ArztbesuchFormular';
