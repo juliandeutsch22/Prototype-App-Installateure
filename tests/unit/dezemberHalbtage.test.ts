@@ -13,9 +13,14 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import {
-  calcMonthStats, calcOverallSaldo, dezemberHalbtage, saldoAusBilanzen, tagesAnteil, tageGewicht,
+  calcOverallSaldo,
+  dezemberHalbtage,
+  saldoAusBilanzen,
+  tagesAnteil,
+  tageGewicht,
   zeitausgleichMin,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { bilanzAusEintraegen } from '@shared/monatsbilanz';
 import { dezemberNachmittagMin, zuschlagszeit } from '@/features/accounting/zuschlaege';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';

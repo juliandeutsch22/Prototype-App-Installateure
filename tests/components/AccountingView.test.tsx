@@ -129,7 +129,7 @@ vi.mock('@/lib/db/timeEntries', () => ({
   }),
   // Die Summen, wie `baustellen_stunden` sie aus denselben Buchungen bildet.
   stundenDerBaustellen: vi.fn(async () => {
-    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/time')>('@/lib/time');
+    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/monatsauswertung')>('@/lib/monatsauswertung');
     return groupProjectHours(buchungen).map((g) => ({
       projectNumber: g.projectNumber, art: 'fach', minuten: g.fachMin, userId: null, userName: '', zuletzt: '',
     }));

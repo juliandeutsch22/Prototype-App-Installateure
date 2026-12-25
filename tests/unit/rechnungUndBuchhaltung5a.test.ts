@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildMonthCsv } from '@/features/accounting/export';
 import { mahnspesenBefund, spesenSumme } from '@/features/invoices/mahnung';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const eintrag = (over: Partial<TimeEntry>): TimeEntry =>

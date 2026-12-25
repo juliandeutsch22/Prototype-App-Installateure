@@ -19,8 +19,6 @@ import { listFeldwerte } from '@/lib/db/zeitfelder';
 import { offeneAngaben, werteJeBuchung } from '@/lib/zeitfelder';
 import { useFeldsatz, useFeldwerte } from '@/features/time/useZeitfelder';
 import {
-  calcMonthStats,
-  calcCompleteness,
   fmtMin,
   localDateStr,
   offeneWerktage,
@@ -30,6 +28,7 @@ import {
   tagesAnteil,
   todayStr,
 } from '@/lib/time';
+import { calcMonthStats, calcCompleteness } from '@/lib/monatsauswertung';
 import { mitHinweisen } from '@/lib/urlaubsregeln';
 import { einstufungText } from '@/lib/einstufung';
 import type { WithId } from '@/lib/db/core';

@@ -22,7 +22,8 @@ import {
 } from '@shared/notifyLogic';
 import { entschiedenWort, freistellungWas } from '@/features/vacations/freistellungText';
 import { buchungKonflikt } from '@/lib/tagesbuchungen';
-import { calcMonthStats, calcOverallSaldo, saldoAusBilanzen, localDateStr } from '@/lib/time';
+import { calcOverallSaldo, saldoAusBilanzen, localDateStr } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**

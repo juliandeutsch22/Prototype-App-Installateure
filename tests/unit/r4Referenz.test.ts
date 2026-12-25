@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { generateHoursPdf } from '@/features/accounting/hoursPdf';
 import { buildMonthCsv, buildUserCsv, buildUserProjectCsv, type UserWithEntries } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { gesamtplanDatei } from '../../shared/kalenderIcs';
 import type { AppUser, Company, TimeEntry } from '@/types';
 

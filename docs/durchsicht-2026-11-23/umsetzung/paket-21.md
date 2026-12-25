@@ -95,6 +95,13 @@ Zusammen mit Paket 24 waren es wieder 263 Bausteine. Vier Belegregeln (`belegreg
 (Startseite 130,0, Rechnungen 126,3, Baustellenakte 112,5 KB). Eine dritte Gruppe für die Planung hätte der
 Baustellenakte 5 KB aufgeladen und ist deshalb nicht dabei.
 
+**In der CI doch darüber (25.12.2026):** 100,8 KB im gemeinsamen Baustein und 290,2 KB vor dem ersten Bild. Die Zahlen
+oben waren ohne Zugangsadresse der Datenbank gebaut; dann streicht der Bau, was hinter ihr liegt, und misst rund 1 KB zu
+wenig. Ausgeliefert wird mit Adresse. Die Monatsauswertung der Buchhaltung (`calcMonthStats`, Lückenprüfung, Stunden je
+Baustelle) liegt deshalb jetzt in `src/lib/monatsauswertung.ts` und nicht mehr in dem, was jeder beim Start lädt.
+Gemessen mit Adresse: 98,8 KB, 288,2 KB, 259 Bausteine, Startseite 130,9 KB in 66 Dateien. Gerechnet wird unverändert.
+Fehlt die Adresse beim Bauen, sagt es der Leistungswächter jetzt dazu (`leistungswaechter.test.ts`; ohne den Hinweis rot).
+
 ## Ganzer Weg im Browser
 
 `tests/durchklick/monatNachtrag.spec.ts` geht den abgeschlossenen Monat von Anfang bis Ende: abschließen mit der Liste
@@ -107,4 +114,4 @@ Netz) der Saldo allein (`TimeView.test.tsx`; ohne das Warten rot).
 
 **Einmal rot, nicht nachgestellt:** Im vollen Lauf brach der Aktenweg im lokalen WebKit beim Seitenwechsel mit „WebKit
 encountered an internal error“ ab, danach acht Wiederholungen grün. Text und Stelle passen zur benannten Grenze des
-lokalen WebKit (`grenzen-durchsicht-2026-10-24.md`, Netzwerkprozess); den Nachweis liefert die CI mit dem offiziellen.
+lokalen WebKit (`grenzen-durchsicht-2026-10-24.md`, Netzwerkprozess); in der CI mit dem offiziellen WebKit ist der Weg grün.

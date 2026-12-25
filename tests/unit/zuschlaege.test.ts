@@ -3,7 +3,7 @@ import {
   zuschlagszeit, hatZuschlaege, kennzeichen, type Zuschlagszeit,
 } from '@/features/accounting/zuschlaege';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const LEERE_ZUSCHLAEGE: Zuschlagszeit = {

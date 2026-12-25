@@ -6,14 +6,12 @@ import {
   isWeekend,
   getEasterDate,
   calcOverallSaldo,
-  calcMonthStats,
-  calcCompleteness,
-  groupProjectHours,
   calcBudgetState,
   balkenBreite,
   normProjectNumber,
   localDateStr,
 } from '@/lib/time';
+import { calcMonthStats, calcCompleteness, groupProjectHours } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const entry = (e: Partial<TimeEntry>): TimeEntry =>

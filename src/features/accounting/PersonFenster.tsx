@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, TimeEntry } from '@/types';
-import type { CompletenessResult, MonthStats } from '@/lib/time';
+import type { CompletenessResult, MonthStats } from '@/lib/monatsauswertung';
 import {
   arbeitszeitAm,
   gezaehlteWegzeit,

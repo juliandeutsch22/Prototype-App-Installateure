@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, isAustrianHoliday, localDateStr, monatsLetzter, pflichtTage, urlaubsStand } from '@/lib/time';
+import { calcOverallSaldo, isAustrianHoliday, localDateStr, monatsLetzter, pflichtTage, urlaubsStand } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { zwischenDiensten } from '@/lib/dienst';
 import { dienstAm } from '@/lib/dienstAm';
 import { istDeaktiviert, personenImMonat } from '@/features/accounting/personenImMonat';

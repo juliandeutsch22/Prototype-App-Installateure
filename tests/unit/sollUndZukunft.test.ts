@@ -13,7 +13,8 @@
  * gestern: 1.–4., 7.–11., 14.–18., 21.–23. — siebzehn.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcOverallSaldo, saldoAusBilanzen } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { objektAlsZeile } from '@/lib/db/pg/felder';
 import type { AppUser, TimeEntry } from '@/types';
 

@@ -19,7 +19,8 @@ vi.mock('jspdf-autotable', () => ({
 
 import { calcWorkMin, zeitkontoMin } from '@shared/arbeitszeit';
 import { bilanzAusEintraegen } from '@shared/monatsbilanz';
-import { calcMonthStats, calcOverallSaldo, groupProjectHours } from '@/lib/time';
+import { calcOverallSaldo } from '@/lib/time';
+import { calcMonthStats, groupProjectHours } from '@/lib/monatsauswertung';
 import { nachtArbeitMin, ueberstundenRegelVon } from '@/lib/lohnregeln';
 import { wegzeitZaehltAm } from '@/lib/wegzeit';
 import { buildMonthCsv, buildUserCsv, buildUserProjectCsv, minutenJeEinstufung, type UserWithEntries } from '@/features/accounting/export';
