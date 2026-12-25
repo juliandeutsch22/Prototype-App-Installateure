@@ -66,7 +66,8 @@ Adressen, Berechnungen und Nummernkreise sind unverändert.
   (`AngebotTexte.tsx`, `angebotTexte.ts`). Abweichung: drei statt zwei Spalten an `companies`. Ein
   versendetes Angebot behält die Texte seines Versands, der Annahme-Link trägt die Bedingungen.
 - **A-12**: aus dem Eingang geht es ins Formular, wenn das Angebot neu oder ein Entwurf ist, sonst auf
-  die Akte; die angenommene Akte bietet „Einsatz planen“ und „Anzahlung stellen“.
+  die Akte; die angenommene Akte bietet „Einsatz planen“ und „Anzahlung stellen“ (Baustelle
+  und Art sind im Formular der Rechnung vorgewählt, ergänzt beim Zusammenführen).
 - **D2-A10**: am Handy verdeckt nichts mehr „Annehmen → Baustelle“; Hauptaktion, Verlauf und zweites ⋯
   sind gleich. **D2-A11, D2-P7, D2-P8**: Summen als Summentabelle in einer Schrift. **D2-A17**: Nummern
   brechen nicht um. **D2-T14, D2-T19**: Texte kürzer; die Gründe einer Ablehnung bleiben sichtbar.
@@ -180,9 +181,6 @@ Zehn Befunde, alle am Code nachvollzogen und behoben. Gegenprobe gegen `5d8c4a6`
 
 ## Offen
 
-- **„Anzahlung stellen“** öffnet die neue Rechnung mit der Baustelle; die Art „Anzahlung“ wählt man
-  dort. Vorgewählt wäre sie mit wenigen Zeilen in `InvoicesView.tsx` (`?art=anzahlung` neben `?neu`) — die
-  Datei gehörte nicht zu diesem Paket.
 - `objektVerlaufText.ts` formatiert Zahlen selbst (zwei statt drei Nachkommastellen) und bleibt im
   `formatWaechter`: `menge()` änderte bestehende Verlaufszeilen.
 

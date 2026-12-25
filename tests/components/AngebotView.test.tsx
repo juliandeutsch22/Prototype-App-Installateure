@@ -1087,7 +1087,7 @@ describe('Schritte an der angenommenen Akte (A-12)', () => {
     zeige();
     const p = within(await punkt());
     expect(await p.findByRole('link', { name: 'Einsatz planen' })).toHaveAttribute('href', '/assignments/tag');
-    expect(p.getByRole('link', { name: 'Anzahlung stellen' })).toHaveAttribute('href', '/invoices?neu=B-2026-0001');
+    expect(p.getByRole('link', { name: 'Anzahlung stellen' })).toHaveAttribute('href', '/invoices?neu=B-2026-0001&art=anzahlung');
     // Bleibt gleich: „Baustelle öffnen“ ist die eine gefüllte Hauptaktion.
     expect(screen.getByRole('link', { name: 'Baustelle öffnen' })).toHaveClass('bg-brand');
     expect(screen.getByRole('link', { name: 'Baustelle öffnen' })).toHaveAttribute('href', '/admin-projects/p1');

@@ -35,7 +35,6 @@ import Icon from '@/components/Icon';
 import LotZeichnung, { type LotMotiv } from '@/components/LotZeichnung';
 import Button from '@/components/Button';
 import KnopfLink from '@/components/KnopfLink';
-import BottomSheet from '@/components/BottomSheet';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import RowMenu, { type RowMenuItem } from '@/components/RowMenu';
 import Hinweiszeile from '@/components/Hinweiszeile';

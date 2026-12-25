@@ -609,7 +609,7 @@ export default function AngebotView() {
     stellen. Vorher endete die Akte mit der Baustellennummer, der nächste
     Schritt stand nur in der Meldung nach dem Annehmen. Zur Baustelle führt
     weiter die Hauptaktion oben („Baustelle öffnen“). Eine Anzahlung gibt es nur, wo der Betrieb
-    mit Rechnungsarten arbeitet; gewählt wird sie im Formular der Rechnung.
+    mit Rechnungsarten arbeitet; im Formular der Rechnung ist sie vorgewählt.
   */
   const baustelleFertig = baustelleLaeuft?.id === q.projectId && !baustelleLaeuft?.laeuft;
   const stehtNochNichtFest = !!baustelleZiel && baustelleLaeuft?.id !== q.projectId;
@@ -617,7 +617,7 @@ export default function AngebotView() {
     ...(canAccess(user.role, '/assignments', company?.modules)
       ? [{ label: 'Einsatz planen', to: '/assignments/tag', state: { datum: todayStr(), projectNumber: q.projectNumber } }] : []),
     ...(company?.rechnungsarten && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules)
-      ? [{ label: 'Anzahlung stellen', to: ZIEL.rechnungFuer(q.projectNumber), state: undefined }] : []),
+      ? [{ label: 'Anzahlung stellen', to: ZIEL.anzahlungFuer(q.projectNumber), state: undefined }] : []),
   ] : [];
   const angenommenText = q.projectNumber ? (
     <>

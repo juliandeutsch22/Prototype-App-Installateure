@@ -1086,11 +1086,17 @@ export default function InvoicesView() {
     // Auch ohne Baustelle (`?neu`, F15: „Neue Rechnung“ aus „Suchen oder springen“) — dann wählt man sie im Formular.
     if (neu === null || nurLesen) return;
     if (neu) baustelleWaehlen(neu);
+    // „Anzahlung stellen“ am angenommenen Angebot (A-12) bringt die Art mit; ohne Rechnungsarten zählt sie nicht (`art`).
+    if (suchparameter.get('art') === 'anzahlung') {
+      setArtWahl('anzahlung');
+      setGewaehlteAbzuege([]);
+    }
     setPreview(null);
     erstellenOeffnen();
     setSuchparameter((alt) => {
       const rest = new URLSearchParams(alt);
       rest.delete('neu');
+      rest.delete('art');
       return rest;
     }, { replace: true });
     // Nur beim Ankommen über die Adresse.
