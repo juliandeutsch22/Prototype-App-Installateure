@@ -26,6 +26,10 @@
   /* „Prüfen, ob Meldungen ankommen“ schließt das Blatt ab: der Abstand darunter ist der des Blatts. */
   .konto-gruppen .weiteres { margin: 1rem 0 0; }
 
+  /* Module: die Teile stehen eine Zelle weiter innen, ihre Linien ebenso (D4-I8). */
+  .zeile-teile { margin-left: 12px; border-top: 1px solid var(--border); }
+  @media (min-width: 760px) { .zeile-teile { margin-left: 24px; } }
+
   /* ── Nachrichten ──────────────────────────────────────────────────────── */
   /* Ungelesenes fällt zuerst auf: kräftiger Kreis, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
   .postfach-zahl .achskreis { border-width: 1.5px; font-weight: var(--gewicht-zahl); color: var(--accent-deep); }
