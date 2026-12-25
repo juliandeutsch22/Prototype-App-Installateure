@@ -629,7 +629,7 @@ describe('E72 Aufträge und Planung', () => {
     expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("href: '#kunde-kontext'");
     expect(quelle('src/features/projects/BaustellenakteView.tsx')).toContain('<a className="link-weiter akten-verweis" href="#baustelle-kontext">Adresse und Kontakt</a>');
     // 44 px für „Wartungen öffnen“ im Kopf der Kontextspalte (vorher 40).
-    expect(AKTEN).toContain('.akten-kontext .karte-kopf .akten-verweis { font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }');
+    expect(AKTEN).toContain('.akten-kontext .karte-kopf .akten-verweis { position: relative; font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }');
   });
 
   /* Seit E86 (D6): bis vier gleich breit in einer Zeile, mehr rollen mit auslaufender Kante — nicht mehr zwei Reihen. */
