@@ -356,6 +356,9 @@
   .fuss-aktionen { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
   /* Fensteraktionen (U4): das ⋯ mit dem Seltenen und Unumkehrbaren ganz links, die Knöpfe rechts. */
   .fensteraktionen-mehr { display: inline-flex; margin-right: auto; }
+  /* Über den Knöpfen, volle Breite; ohne Inhalt (die Hinweise sind einzeln bedingt) bleibt keine Lücke. */
+  .fensteraktionen-hinweis { flex: 0 0 100%; }
+  .fensteraktionen-hinweis:empty { display: none; }
   /* In einem Fuß, der schon Linie und Abstand trägt (Person im Monat, Tag im Monat), keine zweite Linie. */
   :is(.pf-fuss, .vorschau-fuss) > .fensteraktionen { flex: 1; border-top: 0; padding-top: 0; }
   /* Unter Kennzahlen, die ihre Linie schon tragen (Lager-Artikel), ebenso keine zweite — der Abstand bleibt (D3-5). */

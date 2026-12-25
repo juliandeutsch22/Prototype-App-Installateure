@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import RowMenu, { type RowMenuItem } from './RowMenu';
 
 /**
@@ -32,7 +32,7 @@ import RowMenu, { type RowMenuItem } from './RowMenu';
  * Stellen, die diesen Baustein (noch) nicht nehmen: keine Knopfreihe mit mehr
  * als zwei Knöpfen, mehr als einer Hauptaktion oder einem Gefahrknopf.
  */
-export default function Fensteraktionen({ haupt, zweit, weitere = [], about, fest = false }: {
+export default function Fensteraktionen({ haupt, zweit, weitere = [], about, fest = false, hinweis }: {
   haupt?: ReactElement | false | null;
   zweit?: ReactElement | false | null;
   weitere?: RowMenuItem[];
@@ -40,11 +40,17 @@ export default function Fensteraktionen({ haupt, zweit, weitere = [], about, fes
   about: string;
   /** Klebt als Fuß am unteren Rand des Fensters. */
   fest?: boolean;
+  /**
+   * Was vor dem Abschluss zu lesen ist (warum der Knopf gesperrt ist, was
+   * beim Speichern schiefging) — steht über den Knöpfen und klebt mit ihnen.
+   */
+  hinweis?: ReactNode;
 }) {
   if (!haupt && !zweit && weitere.length === 0) return null;
   const allein = !!haupt && !zweit && weitere.length === 0;
   return (
     <div className={`fuss-aktionen fensteraktionen${fest ? ` fensterfuss${allein ? ' fensterfuss-allein' : ''}` : ''}`}>
+      {hinweis && <div className="fensteraktionen-hinweis">{hinweis}</div>}
       {weitere.length > 0 && <span className="fensteraktionen-mehr"><RowMenu about={about} items={weitere} /></span>}
       {zweit || null}
       {haupt || null}
