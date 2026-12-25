@@ -50,6 +50,7 @@ import ZweiterFaktorZuruecksetzen from './ZweiterFaktorZuruecksetzen';
 import PasswortBitte from './PasswortBitte';
 import ArbeitszeitVerlaufKarte from './ArbeitszeitVerlaufKarte';
 import AustrittFolgen from './AustrittFolgen';
+import AustrittsblattKnopf from './AustrittsblattKnopf';
 import FruehereDienste from './FruehereDienste';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import UrlaubHinweiseKarte from './UrlaubHinweiseKarte';
@@ -462,6 +463,9 @@ export default function BenutzerakteView() {
     <UrlaubHinweiseKarte key={anspruchStand} person={p} regel={urlaubsregel} halbeTage={dezemberHalbtage(company)} eintrittFehlt={istArbeitsjahr(company) && !p.eintritt} />
   ) : null;
 
+  // Ohne Zeitkonto weiß Senklot weder Stunden noch Urlaub; im Einblick fehlen die Hinweise zum Urlaub (wie oben).
+  const blattMoeglich = fuehrtZeitkonto(p) && !einblick && canAccess(user.role, '/accounting', company?.modules);
+
   const auskunft = zeigtAuskunft(user?.role, !!einblick) ? (
     <div id="akte-datenschutz" className="sprung-ziel">
       <Datenauskunft
@@ -508,8 +512,12 @@ export default function BenutzerakteView() {
             )}
             {stammdaten}
             {p.austritt && canAccess(user.role, '/accounting', company?.modules) && (
-              <Card title="Nach dem Austritt" id="akte-austritt">
+              <Card title="Nach dem Austritt" id="akte-austritt"
+                hint={blattMoeglich ? 'Das Austrittsblatt ist für die Lohnverrechnung: Zeitkonto, genommener Urlaub, offene Tage aus Vorjahren und was noch gebucht oder beantragt ist. Den anteiligen Anspruch des laufenden Jahres und die Urlaubsersatzleistung rechnet es nicht.' : undefined}>
                 <AustrittFolgen uid={p.uid} tag={p.austritt} beenden urlaubsweg={urlaubsweg} />
+                {blattMoeglich && company && (
+                  <div className="mt-4"><AustrittsblattKnopf person={{ ...p, austritt: p.austritt }} company={company} /></div>
+                )}
               </Card>
             )}
           </div> },
@@ -527,7 +535,7 @@ export default function BenutzerakteView() {
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
               <StammdatenLesen p={p} teil="zeitkonto" /></Card>
             {!!p.fruehereDienste?.length && (
-              <FruehereDienste person={p} darfAendern={darfAendern && !einblick} onGeaendert={() => setVersuch((v) => v + 1)} />
+              <FruehereDienste person={p} company={blattMoeglich ? company : null} darfAendern={darfAendern && !einblick} onGeaendert={() => setVersuch((v) => v + 1)} />
             )}
             {anspruch}{urlaubHinweise}</div> },
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:

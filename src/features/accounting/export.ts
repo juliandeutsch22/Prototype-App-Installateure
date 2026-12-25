@@ -623,6 +623,10 @@ export function hoursPdfFilename(user: AppUser, from: string, to: string): strin
   return `Stunden_${dateiPerson(user)}_${from}_${to}.pdf`;
 }
 
+export function austrittsblattFilename(user: AppUser, austritt: string): string {
+  return `Austrittsblatt_${dateiPerson(user)}_${austritt}.pdf`;
+}
+
 /* ------------------------------------------------------------------ */
 /* 4) Projekt-CSV für einen Mitarbeiter und Zeitraum                   */
 /* ------------------------------------------------------------------ */

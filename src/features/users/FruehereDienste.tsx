@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppUser, FruehererDienst } from '@/types';
+import type { AppUser, Company, FruehererDienst } from '@/types';
 import { fruehererDienstBerichtigen, zeitkontoFrueher } from '@/lib/db/zeitkonto';
 import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
@@ -12,6 +12,8 @@ import ZahlFeld from '@/components/ZahlFeld';
 import { datumAT } from '@/lib/datum';
 import { fmtMin, tageWort } from '@/lib/time';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import { dienstAm } from '@/lib/dienst';
+import AustrittsblattKnopf from './AustrittsblattKnopf';
 import { zahlOderNull } from './benutzerEntwurf';
 
 /**
@@ -23,14 +25,20 @@ import { zahlOderNull } from './benutzerEntwurf';
  * eine Endabrechnung wird manchmal später noch richtiggestellt.
  */
 export default function FruehereDienste({
-  person, darfAendern, onGeaendert,
+  person, company, darfAendern, onGeaendert,
 }: {
   person: AppUser;
+  /** Für das Austrittsblatt; ohne Betrieb (Einblick des Supports) keines: ihm fehlen die Hinweise zum Urlaub. */
+  company?: Company | null;
   darfAendern: boolean;
   onGeaendert: () => void;
 }) {
   const toast = useToast();
   const dienste = [...(person.fruehereDienste ?? [])].reverse();
+  const naechsterStart = (d: FruehererDienst) => {
+    const n = (person.fruehereDienste ?? [])[(person.fruehereDienste ?? []).indexOf(d) + 1];
+    return (n ? n.start ?? n.eintritt : person.appStartDate ?? person.eintritt) ?? '';
+  };
   const stand = JSON.stringify(person.fruehereDienste ?? []);
   const [salden, setSalden] = useState<Map<string, number>>(new Map());
   const [offen, setOffen] = useState<FruehererDienst | null>(null);
@@ -66,6 +74,10 @@ export default function FruehereDienste({
                 d.startUrlaub !== null && `Urlaub im ersten Jahr ${tageWort(d.startUrlaub)}`,
               ]} />}
             >
+              {company && (
+                <AustrittsblattKnopf company={company} person={{ ...dienstAm(person, d.austritt), austritt: d.austritt }}
+                  naechsterStart={naechsterStart(d)} />
+              )}
               {darfAendern && (
                 <BearbeitenKnopf label={`Dienstverhältnis bis ${datumAT(d.austritt)} berichtigen`} onClick={() => {
                   setOffen(d);

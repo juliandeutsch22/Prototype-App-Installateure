@@ -1566,6 +1566,30 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
     }));
   });
 
+  it('das Austrittsblatt steht bei „Nach dem Austritt“ — nicht ohne Zeitkonto und nicht im Einblick des Supports (E-B13)', async () => {
+    const wer = { uid: 'u3', name: 'Ausgeschieden', active: false, appStartDate: '2025-01-01', austritt: '2026-06-12' };
+    const knopf = () => screen.queryByRole('button', { name: 'Austrittsblatt (PDF)' });
+    firma = { ...firma, id: 'perl', name: 'Perl Installationen' } as typeof firma;
+    gefunden = person(wer);
+    const erste = zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).not.toBeNull();
+    erste.unmount();
+
+    gefunden = person({ ...wer, role: 'Geschäftsführung' });
+    const zweite = zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).toBeNull();
+    zweite.unmount();
+
+    gefunden = person(wer);
+    einblick = { stufe: 'bearbeiten' };
+    zeige('u3');
+    await screen.findByRole('heading', { name: 'Nach dem Austritt' });
+    expect(knopf()).toBeNull();
+    einblick = null;
+  });
+
   it('frühere Dienstverhältnisse stehen in der Akte — mit dem Stand am Austritt, berichtigen darf nur die Spitze', async () => {
     gefunden = person({
       uid: 'u3', name: 'Zurück', appStartDate: '2026-10-01', eintritt: '2026-10-01',
