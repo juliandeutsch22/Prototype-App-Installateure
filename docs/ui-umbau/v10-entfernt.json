@@ -1869,5 +1869,12 @@
     "text": "Zu den Supportzugängen",
     "seit": "2026-11-29",
     "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/termine/TerminFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Termin anlegen",
+    "seit": "2026-11-29",
+    "grund": "D2-B4 (25.12.2026): derselbe Knopf heißt beim Ändern „Speichern“ wie überall; „Termin anlegen“ bleibt. Kürzer bleibt der Fuß auch am kleinsten Handy eine Zeile."
   }
 ]
