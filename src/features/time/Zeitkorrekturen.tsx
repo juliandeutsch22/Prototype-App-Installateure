@@ -20,6 +20,7 @@ import { InputField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
 import TimeForm from './TimeForm';
 import Schalter from '@/components/Schalter';
+import { SkeletonList } from '@/components/States';
 
 /** Was der Antrag will — „ändern“ ist der Normalfall und steht nicht eigens da. */
 const ARTNAME = { aendern: null, nachtrag: 'Nachtrag', loeschen: 'Löschen' } as const;
@@ -74,7 +75,7 @@ export default function Zeitkorrekturen() {
   const [auchErledigte, setAuchErledigte] = useState(false); const [auswahl, setAuswahl] = useState<Zeitkorrektur | null>(null);
   const [besitzer, setBesitzer] = useState<AppUser | null>(null);
   const [buchung, setBuchung] = useState<KorrekturBuchung | null>(null); const [grund, setGrund] = useState(''); const [speichert, setSpeichert] = useState(false);
-  const [loeschenFragen, setLoeschenFragen] = useState(false);
+  const [geladen, setGeladen] = useState(false); const [loeschenFragen, setLoeschenFragen] = useState(false);
   const [params, setParams] = useSearchParams();
   const ausUrl = params.get('korrektur');
   const firma = user?.companyId;
@@ -109,9 +110,9 @@ export default function Zeitkorrekturen() {
     return () => { ladeNummer.current += 1; window.removeEventListener('senklot:zeitkorrektur', laden); };
   }, [laden]);
   useEffect(() => {
-    let weg = false; setBuchung(null); setBesitzer(null); setGrund('');
+    let weg = false; setBuchung(null); setBesitzer(null); setGrund(''); setGeladen(false);
     if (auswahl && firma) void Promise.all([korrekturBuchungLaden(auswahl.eintragId), getUserByUid(firma, auswahl.userId)])
-      .then(([e, person]) => { if (!weg) { setBuchung(e); setBesitzer(person); } })
+      .then(([e, person]) => { if (!weg) { setBuchung(e); setBesitzer(person); setGeladen(true); } })
       .catch((e) => { if (!weg) setFehler(grundAus(e, 'Die Buchung und das zugehörige Zeitprofil konnten nicht geladen werden.')); });
     return () => { weg = true; };
   }, [auswahl, firma]);
@@ -138,7 +139,12 @@ export default function Zeitkorrekturen() {
           <InputField id="korrektur-entscheidung" label={buero ? 'Begründung der Entscheidung' : 'Grund für das Zurückziehen'} required pflicht value={grund} onChange={(e) => setGrund(e.target.value)} />
           {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
           {buero && <>
-            {auswahl.art === 'nachtrag' ? besitzer && !buchung &&
+            {/*
+              ERST WISSEN, DANN SAGEN: bis Buchung und Zeitprofil da waren,
+              stand hier „Die Buchung ist gesperrt … oder wurde bereits
+              entfernt“ — und das Fenster sprang danach auf die Maske um.
+            */}
+            {!geladen ? !fehler && <SkeletonList rows={3} /> : auswahl.art === 'nachtrag' ? besitzer && !buchung &&
               /* `staff` mit genau dieser Person: geprüft wird gegen IHREN Tag, gebucht auf sie. */
               <TimeForm key={auswahl.id} staff={[besitzer]} besitzerProfil={besitzer} vorbelegung={{ ...nachtragWerte(auswahl), userId: besitzer.uid }} knopf="Nachtrag buchen"
                 speichernMit={(werte) => entscheiden('umgesetzt', werte)} onSaved={() => undefined} onCancel={schliessen} /> :
@@ -150,7 +156,7 @@ export default function Zeitkorrekturen() {
                 <p className="my-3 text-meta text-ink-muted">Die Buchung ist gesperrt, stammt aus einer Abwesenheit oder wurde bereits entfernt. Eine protokollierte Entfernung lässt sich als durchgeführte Korrektur bestätigen. Sonst zuerst den ursprünglichen Vorgang prüfen: <Link className="link" to="/invoices">Rechnungen</Link> · <Link className="link" to="/vacations">Abwesenheiten</Link>. Danach den Antrag erneut öffnen.</p>}
             </>}
             {/* Steht die Buchung noch da, gibt es nichts Durchgeführtes zu bestätigen: dann steht hier das Löschen, mit Rückfrage. */}
-            <div className="mt-3 flex flex-wrap gap-2">{auswahl.art === 'loeschen' && buchung && loeschbar(buchung) ? <Button disabled={!grund.trim() || speichert} onClick={() => setLoeschenFragen(true)}>Buchung löschen …</Button> : <Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button>}<Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
+            <div className="mt-3 flex flex-wrap gap-2">{auswahl.art === 'loeschen' && buchung && loeschbar(buchung) ? <Button disabled={!grund.trim() || speichert} onClick={() => setLoeschenFragen(true)}>Buchung löschen …</Button> : <Button variant="secondary" disabled={!grund.trim() || speichert || (!geladen && !fehler)} onClick={() => void entscheiden('umgesetzt').catch(() => undefined)}>Bereits durchgeführte Korrektur bestätigen</Button>}<Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('abgelehnt').catch(() => undefined)}>Begründet ablehnen</Button></div>
           </>}
           {auswahl.userId === user.uid && <Button variant="secondary" disabled={!grund.trim() || speichert} onClick={() => void entscheiden('zurueckgezogen').catch(() => undefined)}>Antrag zurückziehen</Button>}
         </>}
