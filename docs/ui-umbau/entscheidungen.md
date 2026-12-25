@@ -4616,3 +4616,24 @@ das Raster muss bleiben.“ Es gilt:
 
 Verworfen: warmer Papiergrund (#FAF9F5), ein Grund ohne Raster, eine helle
 Seitenleiste.
+
+## E104 · Weiche Bewegungen, auch im Stromsparmodus (25.12.2026)
+
+Der Auftraggeber: „Die schönen kleinen Mikro-Animationen sind weg, es wirkt
+alles sehr abgehackt“, zum Umschalter „Laufend | Erledigt | Alle“: „wirkt sehr
+statisch“. Gemessen: Die Bewegungen standen im Code, liefen aber nicht. Safari
+zählt ab dem Anlegen, und am Handy dauerte der Aufbau der Seite länger als die
+160 ms der Bewegung. Dazu sprang die Kurve im ersten Bild 42 % des Wegs. Es gilt:
+
+- **Die Uhr läuft ab dem ersten gezeichneten Bild** (`abErstemBild` in
+  `src/lib/bewegung.ts`).
+- **Längere Stufen, weichere Kurve:** Zustand 240 ms, Bestätigung 260,
+  Fenster und Akte 340, hinaus 200, Meldung 300. Auch bei 30 Bildern je
+  Sekunde (Stromsparmodus) ist kein Schritt größer als rund ein Drittel.
+- **Der Umschalter gleitet**, und was darunter wechselt, blendet ein. Ein
+  zweiter Tipp fährt von dort weiter, wo die Markierung gerade steht.
+- **Reiter desselben Bereichs** lassen Ortszeile und Leiste stehen; nur der
+  Inhalt blendet ein. Menü, Suche und Meldung gehen weich hinaus.
+- **Bewegt wird nur `transform` und `opacity`**, ein Blatt wird nie in der
+  Höhe verschoben (sonst mäße der Taktgeber falsch). „Bewegung reduzieren“
+  schaltet alles ab, bedienbar bleibt alles während der Bewegung.

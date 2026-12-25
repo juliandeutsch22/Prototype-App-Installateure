@@ -571,7 +571,7 @@
   /*
     DER GROSSE TITEL SCHRUMPFT IN DIE INSEL (D1-I3, Durchsicht 23.11.2026):
     er kommt in seiner Größe über dem Inhalt (28 px = 1,75-mal 16) von unten
-    und wird klein — 160 ms, nur `transform` und Deckkraft. Rollt er zurück,
+    und wird klein — 240 ms, nur `transform` und Deckkraft. Rollt er zurück,
     blendet der Betrieb ein (`data-war-titel`: nicht beim Laden der Seite).
     Der Rahmen schneidet ab: groß ragte ein langer Titel über Suche und Kürzel.
   */

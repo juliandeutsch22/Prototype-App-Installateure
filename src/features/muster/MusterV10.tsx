@@ -146,9 +146,9 @@ export default function MusterV10() {
 
       <Card title="Bewegung" hint="Mit „Bewegung reduzieren“ am Gerät wechseln Zustände ohne räumliche Bewegung, höchstens mit kurzer Überblendung — Information und Bedienung bleiben vollständig.">
         <ul className="space-y-1 text-fliess">
-          <li>Navigation und Reiter: etwa 160 ms</li>
-          <li>Seitenfenster und Blätter: etwa 220 ms, aus ihrer Richtung</li>
-          <li>Meldung: etwa 240 ms; Speichern erst nach bestätigtem Schreiben</li>
+          <li>Navigation, Reiter und Segmente: etwa 240 ms</li>
+          <li>Seitenfenster und Blätter: etwa 340 ms, aus ihrer Richtung</li>
+          <li>Meldung: etwa 300 ms; Speichern erst nach bestätigtem Schreiben</li>
           <li>Laden, Offline und Fehler: sofort, ohne Verzögerung</li>
         </ul>
       </Card>

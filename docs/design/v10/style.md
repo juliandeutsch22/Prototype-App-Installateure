@@ -344,11 +344,11 @@ Der Composer ist eine einzelne weich gerundete, konturierte Eingabefläche mit A
 
 Bewegung erklärt Herkunft, Ziel und Ergebnis; sie ist keine eigene Darstellungsebene. Eine Erfolgsanimation behauptet niemals einen noch nicht bestätigten Servererfolg. Der Arbeitstag darf seinen lokalen Zustand gemäß E90 sofort zeigen, während die Serverbestätigung im Hintergrund erfolgt.
 
-- Navigation und wandernder Senklot: etwa 160 ms; Tabs: 120–160 ms.
-- Drag-and-drop: Zielmarkierung etwa 120 ms; Ablegen und Einrasten etwa 180 ms.
-- Seitenfenster und Bottom Sheets: etwa 220 ms, aus ihrer räumlichen Richtung.
-- Arbeitstag: etwa 160–180 ms für Zustand und Label; kein permanenter Timer-Puls.
-- Speichern: etwa 180 ms nach bestätigtem Schreiben; Toast etwa 240 ms, mit Rückgängig nur dort, wo fachlich erlaubt.
+- Navigation, wandernder Senklot, Reiter und Segmente: 240 ms (E104, vorher 160).
+- Drag-and-drop: Zielmarkierung etwa 120 ms; Ablegen und Einrasten etwa 260 ms.
+- Seitenfenster, Bottom Sheets und Akte: etwa 340 ms, aus ihrer räumlichen Richtung; hinaus 200 ms.
+- Arbeitstag: etwa 240–260 ms für Zustand und Label; kein permanenter Timer-Puls.
+- Speichern: etwa 260 ms nach bestätigtem Schreiben; Toast etwa 300 ms, mit Rückgängig nur dort, wo fachlich erlaubt.
 - Offline, Laden und Fehler: 0–150 ms; Skeleton statt Scheinleere, persistente Offline-Information und ruhige Fehleraktion.
 
 Reduced Motion entfernt räumliche Bewegung. Der Zustand wechselt sofort oder mit höchstens 80 ms Opazität; Information und Bedienbarkeit bleiben vollständig. Kein Bounce, Parallax, Dauerloop oder blockierender Erfolgszwischenschritt. Die Systemseite „Motion & Feedback“ dokumentiert Einsatzorte und Grenzen.
