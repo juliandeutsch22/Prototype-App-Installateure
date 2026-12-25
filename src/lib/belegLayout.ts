@@ -143,13 +143,14 @@ export function titel(doc: jsPDF, text: string, y = 92): void {
 }
 
 /**
- * Die Fusszeile auf JEDER Seite: Betrieb, Bank, Firmenbuch.
- *
- * Erst am Ende gezeichnet, wenn feststeht, wie viele Seiten es sind — die
- * Seitenzahl steht nur dort, wo es mehr als eine gibt.
+ * Die drei Spalten der Fusszeile: Betrieb, Bank, UID und Firmenbuch. Leere
+ * Angaben fallen heraus. Eigene Funktion, damit die Vorschau in den
+ * Firmendaten dieselben Zeilen zeigt wie das PDF (`BelegVorschau.tsx`).
  */
-export function fusszeilen(doc: jsPDF, company: Company): void {
-  const spalten: string[][] = [
+export function fussSpalten(
+  company: Pick<Company, 'name' | 'addressLine' | 'bankName' | 'iban' | 'bic' | 'vatId' | 'companyRegister' | 'firmenbuchgericht'>,
+): string[][] {
+  return [
     [company.name, company.addressLine],
     [
       company.bankName,
@@ -162,6 +163,16 @@ export function fusszeilen(doc: jsPDF, company: Company): void {
       firmenbuchZeile(company),
     ],
   ].map((s) => s.filter((z): z is string => !!z && z.trim() !== ''));
+}
+
+/**
+ * Die Fusszeile auf JEDER Seite: Betrieb, Bank, Firmenbuch.
+ *
+ * Erst am Ende gezeichnet, wenn feststeht, wie viele Seiten es sind — die
+ * Seitenzahl steht nur dort, wo es mehr als eine gibt.
+ */
+export function fusszeilen(doc: jsPDF, company: Company): void {
+  const spalten = fussSpalten(company);
   const x = [RAND, 88, 146];
   const breite = [64, 54, RECHTS - 146];
   const seiten = doc.getNumberOfPages();

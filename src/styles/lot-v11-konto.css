@@ -26,6 +26,19 @@
   /* „Prüfen, ob Meldungen ankommen“ schließt das Blatt ab: der Abstand darunter ist der des Blatts. */
   .konto-gruppen .weiteres { margin: 1rem 0 0; }
 
+  /* Kopf und Fuß eines Belegs unter den Feldern (D4-I4): ein Stück Papier, so breit wie das Formular. */
+  .beleg-vorschau { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 1.5rem; }
+  .beleg-papier { padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--groesse-begleit); line-height: 1.25rem; overflow-wrap: anywhere; }
+  .beleg-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid; }
+  .beleg-name { font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: var(--gewicht-titel); }
+  .beleg-logo { flex: none; max-width: 40%; height: 3rem; object-fit: contain; }
+  .beleg-fuss { display: grid; gap: 0.5rem 1rem; padding-top: 0.75rem; border-top: 1px solid; }
+  @media (min-width: 760px) { .beleg-fuss { grid-template-columns: 5fr 6fr 5fr; } }
+  /* Die Farbe steht im Feld, neben ihrem Wert (D4-T15). */
+  .farb-feld { position: relative; }
+  .farb-feld input { padding-right: 3rem; }
+  .farb-probe { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 1.5rem; height: 1.5rem; border: 1px solid var(--border-strong); border-radius: 50%; pointer-events: none; }
+
   /* Module: die Teile stehen eine Zelle weiter innen, ihre Linien ebenso (D4-I8). */
   .zeile-teile { margin-left: 12px; border-top: 1px solid var(--border); }
   @media (min-width: 760px) { .zeile-teile { margin-left: 24px; } }
