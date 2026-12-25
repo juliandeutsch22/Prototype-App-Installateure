@@ -251,6 +251,7 @@ Abgewiesen wird die negative Schlussrechnung wie bisher, in der App und in der D
 |---|---|---|
 | `rueckgabeNachRechnung` (Probecontainer) | 10 grün | je eine Regel aus („nach der Rechnung“, Abzug, Schein, Geklärtes, Einheit): je 1 rot |
 | `startseite`, `InvoicesView` (Zeilen, Abschnitt, Vermerk, Meldung mit Weg und Sprung) | grün, 6 neu | Ansicht, Fenster und Startseite in alter Fassung: 6 rot |
+| `InvoicesView` (Supporteinblick: Rückgaben sichtbar, ohne Knöpfe) | grün, Nachtrag | ohne `!einblick` am Aufruf: rot |
 | `supportEinblickWaechter`, `schema`, `schreibt`, `personLoeschen`, `mandantenTrennung` (Probecontainer) | grün bis auf die Speicher-Prüfung | bleibt gleich |
 
 **Mit berichtigt:** `export_uebergaben` und `export_nachtraege` (G-9) hatten den Riegel gegen Schreiben im

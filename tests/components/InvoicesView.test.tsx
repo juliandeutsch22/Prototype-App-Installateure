@@ -7870,6 +7870,19 @@ describe('Rückgabe nach der Rechnung (G-10)', () => {
     await waitFor(() => expect(rueckgabeOeffnen).toHaveBeenCalledWith('o1'));
   });
 
+  /* Der Supporteinblick sieht dasselbe wie der Betrieb, handelt aber nicht. Gegenprobe: ohne `!einblick` am Aufruf stehen beide Knöpfe da. */
+  it('im Supporteinblick: beide Rückgaben sichtbar, aber ohne Knöpfe', async () => {
+    rueckgabenZu.mockResolvedValue([offen, { ...geklaert, id: 'o2', artikel: 'Bogen' }]);
+    Object.assign(authWert, { einblick: { stufe: 'lesen' } });
+    try {
+      zeige();
+      const teil = await abschnitt(await rechnungOeffnen('RE-2026-0099'));
+      expect(teil).toHaveTextContent(/2 Stk Muffe/);
+      expect(teil).toHaveTextContent('Geklärt am 24.08.2026 von Bettina Buch: zurückgezahlt');
+      expect(within(teil).queryAllByRole('button')).toEqual([]);
+    } finally { delete (authWert as { einblick?: unknown }).einblick; }
+  });
+
   it('gleich bleibt: ohne Rückgabe kein Abschnitt, und die Projektleitung wird nicht gefragt', async () => {
     zeige();
     const fenster = await rechnungOeffnen('RE-2026-0099');
