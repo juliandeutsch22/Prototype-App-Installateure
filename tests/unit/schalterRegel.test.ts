@@ -89,6 +89,8 @@ const KAESTCHEN: Record<string, { anzahl: number; art: 'Auswahl' | 'Abhaken' | '
   'src/features/dashboard/start/StartseiteAnpassen.tsx': { anzahl: 2, art: 'Auswahl', grund: 'höchstens vier Kennzahlen aus der Liste wählen' },
   'src/features/invoices/InvoicesView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Teilrechnungen wählen, die von der Schlussrechnung abgehen' },
   'src/features/invoices/KontoauszugView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Buchungen des Kontoauszugs zum Verbuchen wählen' },
+  'src/features/invoices/RuecklassFaelligDialog.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Teilrechnungen wählen, deren Deckungsrücklass die Schlussrechnung fällig macht' },
+  'src/features/invoices/UebergabeAbschnitt.tsx': { anzahl: 1, art: 'Auswahl', grund: 'aus den Dateien des Exports die wählen, die an die Kanzlei gingen' },
   'src/features/muster/MusterSchalter.tsx': { anzahl: 1, art: 'Baustein', grund: 'die Musterseite zeigt das Kästchen neben dem Schalter' },
   'src/features/muster/MusterV10.tsx': { anzahl: 1, art: 'Baustein', grund: 'die Musterseite zeigt das Häkchen der Auswahl' },
   'src/features/orders/Bestellvorschlaege.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Bestellvorschläge zum Übernehmen wählen' },

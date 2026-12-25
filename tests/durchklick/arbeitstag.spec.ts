@@ -106,6 +106,31 @@ test('Arbeitstag: Start auf der Startseite, Leiste unterwegs, Pause, Feierabend,
 });
 
 /*
+  EIN ANGEZEIGTER SCHRITT GILT, auch wenn die Seite im selben Augenblick neu
+  lädt (25.12.2026). „Pause“ steht sofort da, im Ausgangsfach liegt sie erst
+  Millisekunden später; unter Last fiel ein Seitenwechsel genau dazwischen, und
+  die Uhr lief weiter. Hier öffnet das Fach gar nicht: so ist die Lücke immer
+  da. Gegenprobe: ohne `timerSchrittMerken` steht nach dem Neuladen „Läuft“.
+*/
+test('Arbeitstag: die Pause übersteht ein Neuladen im selben Augenblick', async ({ page }) => {
+  await anmelden(page, MONTEUR.email);
+  const karte = page.getByRole('region', { name: 'Arbeitstag' });
+  await karte.getByRole('button', { name: 'Arbeitstag starten', exact: true }).click();
+  await expect(karte.getByText(/^Läuft seit \d\d:\d\d$/)).toBeVisible({ timeout: 15_000 });
+  // Der Start ist beim Server, bevor das Fach zugeht.
+  await expect.poll(async () => (await admin.from('zeitsitzungen').select('stand').eq('company_id', BETRIEB)).data?.[0]?.stand, { timeout: 15_000 }).toBe('laeuft');
+  await page.reload();
+  await expect(karte.getByText(/^Läuft seit \d\d:\d\d$/)).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => { IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest; });
+  await karte.getByRole('button', { name: 'Pause beginnen' }).click();
+  await expect(karte.getByText(/^Pause seit \d\d:\d\d$/)).toBeVisible();
+  await page.reload();
+  await expect(karte.getByText(/^Pause seit \d\d:\d\d$/)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => (await admin.from('zeitsitzungen').select('stand').eq('company_id', BETRIEB)).data?.[0]?.stand, { timeout: 15_000 }).toBe('pause');
+  await keineFehlermeldung(page);
+});
+
+/*
   LANGE BAUSTELLENNAMEN STAUCHEN DIE SYMBOLE NICHT (E82). Bei einem langen
   Namen wurden Gebäude und Pfeil von 16 auf 5,8 px gedrückt — vor dem Start
   wie im laufenden Zustand. Der Name wird im Browser verlängert: geprüft wird

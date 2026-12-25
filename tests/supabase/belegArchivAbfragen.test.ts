@@ -13,7 +13,7 @@ import * as rechnungen from '@/lib/db/pg/invoices';
 import * as angebote from '@/lib/db/pg/quotes';
 import * as scheine from '@/lib/db/pg/workSheets';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { rechnungAusgestellt } from './rechnungFuerPruefung';
+import { rechnungAusgestellt, standWieAlteApp } from './rechnungFuerPruefung';
 import type { WorkSheetUnterschrift } from '@/types';
 
 const BETRIEB = 'archiv-abfr';
@@ -58,7 +58,7 @@ beforeAll(async () => {
 
   // Rechnung vom Dezember, gemahnt im Jänner; eine zweite im Dezember gemahnt.
   ({ id: gemahnt, invoiceNumber: gemahntNummer } = await rechnung('2025-12-01'));
-  await rechnungen.updateInvoiceStatus(gemahnt, 'Überfällig');
+  await standWieAlteApp(gemahnt, 'Überfällig');
   // Stufe 2 nur nach Stufe 1 (seit 11.10.2026) — die erste noch im Dezember.
   await rechnungen.mahnungFesthalten(gemahnt, {
     datumAusdruecklich: true, stufe: 1, gemahntAm: '2025-12-16', frist: '2025-12-30', spesen: 0, inhalt: mahnInhalt(1, '2025-12-16', '2025-12-30'),
@@ -67,7 +67,7 @@ beforeAll(async () => {
     datumAusdruecklich: true, stufe: 2, gemahntAm: '2026-01-12', frist: '2026-01-26', spesen: 10, inhalt: mahnInhalt(2, '2026-01-12', '2026-01-26'),
   });
   const { id: frueh } = await rechnung('2025-11-01');
-  await rechnungen.updateInvoiceStatus(frueh, 'Überfällig');
+  await standWieAlteApp(frueh, 'Überfällig');
   await rechnungen.mahnungFesthalten(frueh, {
     datumAusdruecklich: true, stufe: 1, gemahntAm: '2025-12-15', frist: '2025-12-29', spesen: 0, inhalt: mahnInhalt(1, '2025-12-15', '2025-12-29'),
   });

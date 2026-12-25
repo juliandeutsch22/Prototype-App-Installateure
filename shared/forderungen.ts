@@ -27,8 +27,11 @@ export interface Invoice {
   ruecklassBetrag?: number | null;
   ruecklassBis?: string | null;
   ruecklassGarantieAm?: string | null;
+  ruecklassFaelligGestellt?: string | null;
   paymentStatus: 'Offen' | 'Überfällig' | 'Teilbezahlt' | 'Bezahlt' | 'Überzahlt' | 'Storniert';
   bezahltBetrag?: number;
+  /** Was Rechnungskorrekturen gemindert haben, positiv (G-10). */
+  korrekturBrutto?: number;
   mahnstufe?: number;
   gemahntAm?: string;
   mahnfrist?: string;
@@ -117,7 +120,7 @@ const runde = cent;
  * still aus dem System — der Kunde erinnert sich, der Betrieb nicht.
  */
 export interface Zahlstand {
-  /** Summe aller Eingänge, wie sie die Datenbank geführt hat. */
+  /** Summe aller Eingänge, wie sie die Datenbank geführt hat — ohne Rechnungskorrekturen: gemindert ist nicht bezahlt. */
   bezahlt: number;
   /** Was der Kunde noch schuldet. Nie negativ. */
   rest: number;
@@ -125,16 +128,23 @@ export interface Zahlstand {
   guthaben: number;
 }
 
-type Rechnung = Pick<Invoice, 'totalBrutto' | 'bezahltBetrag' | 'paymentStatus'>;
+type Rechnung = Pick<Invoice, 'totalBrutto' | 'bezahltBetrag' | 'paymentStatus' | 'korrekturBrutto'>;
 
 export function zahlstand(inv: Rechnung): Zahlstand {
-  const bezahlt = runde(inv.bezahltBetrag ?? 0);
+  /*
+    DIE RECHNUNGSKORREKTUR MINDERT DIE FORDERUNG (G-10). Die Datenbank führt
+    sie als Zeile unter den Eingängen, damit offene Posten und Mahnlauf ohne
+    weiteres Zutun stimmen; hier geht sie von beiden Seiten weg. Rest und
+    Guthaben bleiben gleich, „bezahlt“ ist wieder nur, was bezahlt wurde.
+  */
+  const korrektur = inv.korrekturBrutto ?? 0;
+  const bezahlt = runde((inv.bezahltBetrag ?? 0) - korrektur);
   /*
     Eine stornierte Rechnung fordert nichts mehr. Das ist keine Anzeigefrage:
     stünde sie mit ihrem Bruttobetrag in den offenen Posten, mahnte der Lauf
     eine Forderung an, die der Betrieb selbst zurückgenommen hat.
   */
-  const forderung = inv.paymentStatus === 'Storniert' ? 0 : runde(inv.totalBrutto ?? 0);
+  const forderung = inv.paymentStatus === 'Storniert' ? 0 : runde((inv.totalBrutto ?? 0) - korrektur);
   return {
     bezahlt,
     rest: runde(Math.max(forderung - bezahlt, 0)),
@@ -147,18 +157,18 @@ export function offenerRest(inv: Rechnung): number {
   return zahlstand(inv).rest;
 }
 
-type MitRuecklass = Rechnung & Pick<Invoice, 'dueDate' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'>;
+type MitRuecklass = Rechnung & Pick<Invoice, 'dueDate' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>;
 
 /**
- * Wann der Rücklass fällig ist: am vereinbarten Tag — oder am Tag der Ablöse
- * durch Bankgarantie, wenn der früher liegt (seit 10.10.2026). Dieselbe
- * Regel steht in der Datenbank (`app.mahnbar_ab`).
+ * Wann der Rücklass fällig ist: am vereinbarten Tag — oder früher, durch
+ * Bankgarantie abgelöst (seit 10.10.2026) oder als Deckungsrücklass mit der
+ * Schlussrechnung fällig gestellt (G-3). Dieselbe Regel steht in der
+ * Datenbank (`app.mahnbar_ab`).
  */
-export function ruecklassFaelligAm(inv: Pick<Invoice, 'ruecklassBis' | 'ruecklassGarantieAm'>): string | undefined {
-  const bis = inv.ruecklassBis ?? undefined;
-  const am = inv.ruecklassGarantieAm ?? undefined;
-  if (am && (!bis || am < bis)) return am;
-  return bis;
+export function ruecklassFaelligAm(
+  inv: Pick<Invoice, 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>,
+): string | undefined {
+  return [inv.ruecklassBis, inv.ruecklassGarantieAm, inv.ruecklassFaelligGestellt].filter((t): t is string => !!t).sort()[0];
 }
 
 /**
@@ -208,26 +218,47 @@ export function mahnbar(inv: MitRuecklass, heute: string): { rest: number; faell
  * fragten nur den Stand — und führten den Rest einer längst fälligen
  * Rechnung als „offen", also als etwas, das noch Zeit hat.
  *
- * DIE FRAGE IST: gibt es einen Rest, und ist das Zahlungsziel vorbei? Das
- * gilt auch für „Offen": die Liste stellt den Stand beim Öffnen um, die
- * Startseite sieht ihn womöglich vorher.
+ * DIE FRAGE IST: gibt es einen Rest, und ist das Zahlungsziel vorbei? Ob in
+ * der Datenbank „Offen“ oder „Überfällig“ steht, ist gleich (E-B7): das eine
+ * wird mit der Zeit zum anderen, ohne dass jemand schreibt — siehe
+ * {@link standHeute}.
  */
 export function istUeberfaellig(
-  inv: Pick<Invoice, 'paymentStatus' | 'dueDate' | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'>,
+  inv: Pick<Invoice, 'paymentStatus' | 'dueDate' | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'>,
   heute: string,
 ): boolean {
   // Ein noch nicht fälliger Rücklass ist kein Verzug (seit 05.10.2026).
   const m = mahnbar(inv, heute);
-  if (inv.paymentStatus === 'Überfällig') return m.rest > 0;
-  if (inv.paymentStatus !== 'Offen' && inv.paymentStatus !== 'Teilbezahlt') return false;
+  if (inv.paymentStatus !== 'Offen' && inv.paymentStatus !== 'Überfällig' && inv.paymentStatus !== 'Teilbezahlt') return false;
   return !!m.faellig && m.faellig < heute && m.rest > 0;
+}
+
+/**
+ * DER STAND EINER RECHNUNG, WIE ER HEUTE GILT (E-B7, N-G-6).
+ *
+ * „Überfällig“ stand bis Paket 24 erst dann an der Rechnung, wenn jemand mit
+ * Schreibrecht die Rechnungsliste geöffnet hatte: ein Datum läuft ab, ohne
+ * dass jemand etwas tut, und keine Zeile der Datenbank ändert sich davon.
+ * Deshalb rechnet jetzt jedes Lesen — aus Fälligkeit und Rest, nicht aus dem
+ * gespeicherten Wort. Bestand wird nicht umgeschrieben; eine ältere
+ * App-Fassung darf weiter schreiben, ihr Wort zählt nur nicht mehr.
+ *
+ * „TEILBEZAHLT“ BLEIBT, auch nach dem Ziel: der Stand sagt, dass etwas
+ * einging, und Exporte und Auswahl führen ihn so. Ob eine angezahlte
+ * Rechnung überfällig ist, sagt {@link istUeberfaellig}.
+ *
+ * In der Datenbank steht dieselbe Regel als `app.rechnungsstand_heute`.
+ */
+export function standHeute(inv: Parameters<typeof istUeberfaellig>[0], heute: string): Invoice['paymentStatus'] {
+  if (inv.paymentStatus !== 'Offen' && inv.paymentStatus !== 'Überfällig') return inv.paymentStatus;
+  return istUeberfaellig(inv, heute) ? 'Überfällig' : 'Offen';
 }
 
 /**
  * Mahnwesen — was mit einer Rechnung geschieht, die nicht bezahlt wird.
  *
  * WAS ES VORHER GAB: den Status „Überfällig". Er wurde beim Öffnen der
- * Ansicht automatisch gesetzt und dann angezeigt. Mehr nicht — kein
+ * Ansicht automatisch gesetzt (bis Paket 24) und dann angezeigt. Mehr nicht — kein
  * Mahndatum, keine Stufe, kein Schreiben an den Kunden. Der Betrieb sah, dass
  * Geld aussteht, und musste das Mahnen selbst im Kopf führen.
  *
@@ -273,16 +304,14 @@ export interface MahnPruefung {
 /**
  * Darf diese Rechnung gemahnt werden?
  *
- * DIE FÄLLIGKEIT ENTSCHEIDET, nicht der Status. „Überfällig" wird beim Öffnen
- * der Liste gesetzt; wer die Liste heute noch nicht geöffnet hat, hätte sonst
- * eine fällige Rechnung, die sich nicht mahnen lässt. Der Status ist eine
- * Anzeige, das Datum ist die Tatsache.
+ * DIE FÄLLIGKEIT ENTSCHEIDET, nicht das gespeicherte Wort (E-B7): der Status
+ * ist eine Anzeige, das Datum ist die Tatsache.
  */
 export function darfMahnen(
   inv: Pick<
     Invoice,
     'paymentStatus' | 'dueDate' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist'
-    | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm'
+    | 'totalBrutto' | 'bezahltBetrag' | 'ruecklassBetrag' | 'ruecklassBis' | 'ruecklassGarantieAm' | 'ruecklassFaelligGestellt'
   >,
   heute: string,
 ): MahnPruefung {

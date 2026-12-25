@@ -594,6 +594,12 @@ const KLEINTEILE = /\/src\/(components\/(Abschnitt|Card|Fensteraktionen|IconButt
 /** Zeitkonto, Urlaubsanspruch, Wegzeit und Dienstverhältnisse: dieselben sechs Ansichten brauchen sie. */
 const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegzeit|db\/pg\/(urlaubsanspruch|zeitkonto))\.ts$/;
 
+/** Je zwei bis vier Regeln von 170 bis 700 Byte, die dieselben Ansichten zusammen holen (Pakete 21 und 24). Ohne die Planung: ihre zögen Termine und Abwesenheiten mit, 5 KB mehr in der Baustellenakte. */
+const GEMEINSAM_GEHOLT: [string, RegExp][] = [
+  ['belegregeln', /\/src\/features\/invoices\/(reverseCharge|skonto|stornoBelegTag|zahlstand)\.ts$/],
+  ['neuformular', /\/src\/(components\/NeuFormular\.tsx|lib\/formularEntwurf\.ts)$/],
+];
+
 /**
  * WIE DER BAU IN BAUSTEINE GESCHNITTEN WIRD (L7, 17.11.2026).
  *
@@ -676,7 +682,9 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     4 KB, die Zeiterfassung, Urlaub, Mitarbeiterübersicht, Akte, Startseite und
     Einstellungen fast immer zusammen holen.
   */
-  return ZEITREGELN.test(id) ? 'zeitregeln' : undefined;
+  if (ZEITREGELN.test(id)) return 'zeitregeln';
+  // Ebenso Belege und das Fenster „Neu“: zusammen mit Paket 24 waren es sonst 263 Dateien.
+  return GEMEINSAM_GEHOLT.find(([, muster]) => muster.test(id))?.[0];
 }
 
 const KENNUNG = fassungsKennung();

@@ -34,6 +34,14 @@ describe('H10 — Rechnungsvorgaben', () => {
     expect(await rates()).toMatchObject({ fach: 70, helper: 50, dueDays: 21, skontoProzent: 2, basiszinssatz: 1.53 });
   });
 
+  it('und die Vorgaben für den Rücklass (K-2)', async () => {
+    const { error } = await buero.client.rpc('rechnungsvorgaben_speichern', {
+      p_vorgaben: { ruecklassHaft: 3, ruecklassDeckung: 7.5, ruecklassBasis: 'netto' },
+    });
+    expect(error).toBeNull();
+    expect(await rates()).toMatchObject({ fach: 70, ruecklassHaft: 3, ruecklassDeckung: 7.5, ruecklassBasis: 'netto' });
+  });
+
   it('kommt aber nicht an Stundensätze und Steuersatz', async () => {
     const fremd = await buero.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben: { fach: 1 } });
     expect(fremd.error?.message).toMatch(/keine Rechnungsvorgabe/);
@@ -52,6 +60,7 @@ describe('H10 — Rechnungsvorgaben', () => {
   it('weist Unsinn ab', async () => {
     const falsch = [
       { skontoProzent: 150 }, { dueDays: 2.5 }, { mahnspesen: [-5] }, { basiszinssatzAb: '2026-03-01' },
+      { ruecklassHaft: 0 }, { ruecklassDeckung: 25 }, { ruecklassHaft: '2' }, { ruecklassBasis: 'irgendwas' },
     ];
     for (const p_vorgaben of falsch) {
       const { error } = await buero.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben });
@@ -99,6 +108,41 @@ describe('G30 — Basiszinssätze je Halbjahr', () => {
     for (const p_vorgaben of falsch) {
       const { error } = await buero.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben });
       expect(error, JSON.stringify(p_vorgaben)).not.toBeNull();
+    }
+  });
+});
+
+/*
+  Durchsicht 23.11.2026, G-13: wie der Betrieb seine Bücher führt, je Jahr.
+*/
+describe('G-13 — Art der Buchhaltung', () => {
+  const setzen = (k: Konto, buchhaltung: unknown) =>
+    k.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben: { buchhaltung } });
+  const rates = async () =>
+    ((await admin.from('companies').select('rates').eq('id', BETRIEB).single()).data!.rates ?? {}) as Record<string, unknown>;
+
+  it('die Buchhaltung setzt sie; die übrigen Vorgaben bleiben', async () => {
+    const vorher = await rates();
+    expect(vorher).not.toHaveProperty('buchhaltung');
+    const stufen = [{ ab: 2026, art: 'einnahmen' }, { ab: 2028, art: 'ist' }];
+    expect((await setzen(buero, stufen)).error).toBeNull();
+    expect(await rates()).toEqual({ ...vorher, buchhaltung: stufen });
+  });
+
+  it('weist ab: unbekannte Art, kein Jahr, zweimal dasselbe Jahr, Zusätze', async () => {
+    const vorher = await rates();
+    for (const falsch of [
+      'einnahmen', [{ ab: 2027, art: 'cash' }], [{ ab: '2027', art: 'ist' }], [{ ab: 2027.5, art: 'ist' }], [{ ab: 1999, art: 'ist' }],
+      [{ ab: 2027 }], [{ ab: 2027, art: 'ist' }, { ab: 2027, art: 'soll' }], [{ ab: 2027, art: 'ist', x: 1 }],
+    ]) {
+      expect((await setzen(buero, falsch)).error, JSON.stringify(falsch)).not.toBeNull();
+    }
+    expect(await rates()).toEqual(vorher);
+  });
+
+  it('Verwaltung und Monteur dürfen es nicht', async () => {
+    for (const k of [verwaltung, monteur]) {
+      expect((await setzen(k, [{ ab: 2027, art: 'ist' }])).error?.message).toMatch(/pflegen Buchhaltung/);
     }
   });
 });

@@ -41,6 +41,7 @@ vi.mock('@/lib/db/invoices', () => ({
   listUnpaidInvoices: vi.fn(spaeter('ganzeRechnungen')),
   listInvoicesByIds: vi.fn(spaeter('rechnungenDerZahlungen')),
   listGarantienEndenIn: vi.fn(async () => []),
+  rueckgabenNachRechnung: vi.fn(async () => []),
   // „Nicht verrechnet“ über alle Scheine (P3): seit L22 nur Zahl und Alte, gezählt in der Datenbank.
   scheineUnverrechnetStand: vi.fn(spaeter('scheine')),
 }));

@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
-import { rechnungAnlegen } from './rechnungFuerPruefung';
+import { rechnungAnlegen, standWieAlteApp } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice, Vorrechnung } from '@/types';
@@ -191,7 +191,7 @@ describe('H4 — kein Storno ohne Grund', () => {
     const id = await anlegen();
     await expect(rechnungen.cancelInvoice(await lesen(id), '')).rejects.toThrow(/Grund/);
     await expect(rechnungen.cancelInvoice(await lesen(id), '   ')).rejects.toThrow(/Grund/);
-    expect((await lesen(id)).paymentStatus).toBe('Offen');
+    expect((await lesen(id)).paymentStatus).not.toBe('Storniert');
   });
 
   it('mit Grund geht der Storno durch (Gegenprobe)', async () => {
@@ -208,20 +208,20 @@ describe('H5 — „Überfällig“ hängt am Zahlungsziel', () => {
 
   it('vor dem Zahlungsziel lässt sich „Überfällig“ nicht setzen', async () => {
     const id = await anlegen({ invoiceDate: new Date().toISOString().slice(0, 10), dueDate: inZweiWochen() });
-    await expect(rechnungen.updateInvoiceStatus(id, 'Überfällig')).rejects.toThrow(/Zahlungsziel/);
+    await expect(standWieAlteApp(id, 'Überfällig')).rejects.toThrow(/Zahlungsziel/);
     expect((await lesen(id)).paymentStatus).toBe('Offen');
   });
 
   it('nach dem Zahlungsziel schon (Gegenprobe) — und dann nicht mehr zurück auf „Offen“', async () => {
     const id = await anlegen(); // fällig im Mai
-    await rechnungen.updateInvoiceStatus(id, 'Überfällig');
+    await standWieAlteApp(id, 'Überfällig');
     expect((await lesen(id)).paymentStatus).toBe('Überfällig');
-    await expect(rechnungen.updateInvoiceStatus(id, 'Offen')).rejects.toThrow(/überfällig/);
+    await expect(standWieAlteApp(id, 'Offen')).rejects.toThrow(/überfällig/);
   });
 
   it('eine Zahlung ändert den Stand weiter — die Regel betrifft nur den Stand von Hand', async () => {
     const id = await anlegen();
-    await rechnungen.updateInvoiceStatus(id, 'Überfällig');
+    await standWieAlteApp(id, 'Überfällig');
     await zahlungen.createZahlung(BETRIEB, {
       invoiceId: id, datum: `${JAHR}-06-02`, betrag: 1200, art: 'Überweisung',
     });

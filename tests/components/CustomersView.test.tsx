@@ -679,6 +679,29 @@ describe('Kundenart und UID beim Anlegen', () => {
   });
 });
 
+/* G-11: ohne die Prüfung im Speichern käme der rohe Fehler der Datenbank. */
+describe('Zahlungsziel, Skonto und Nachlass beim Anlegen (G-11)', () => {
+  it('halbe Angaben hält das Formular auf, ganze gehen mit', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Neuer Kunde' }))[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Hausverwaltung Ost');
+    await nutzer.click(screen.getByText('Zahlungsziel, Skonto, Nachlass'));
+    await nutzer.type(screen.getByLabelText('Zahlungsziel (Tage)'), '30');
+    await nutzer.type(screen.getByLabelText('Skonto %'), '2,5');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    expect(await screen.findByText('Zum Skonto gehört die Frist in Tagen.')).toBeInTheDocument();
+    expect(createCustomer).not.toHaveBeenCalled();
+    await nutzer.type(screen.getByLabelText('Skontofrist (Tage)'), '10');
+    await nutzer.type(screen.getByLabelText('Nachlass %'), '5');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalled());
+    expect((createCustomer.mock.calls[0] as unknown[])[1]).toMatchObject({
+      zahlungszielTage: 30, skontoProzent: 2.5, skontoTage: 10, nachlassProzent: 5, nachlassBezeichnung: null,
+    });
+  });
+});
+
 /* Runde 3, M10: Altkunden ohne Kundenart finden. */
 describe('Kundenart prüfen', () => {
   it('der Filter zeigt nur Kunden ohne Kundenart, und die Zeile sagt es', async () => {

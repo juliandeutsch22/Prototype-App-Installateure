@@ -88,6 +88,7 @@ vi.mock('@/lib/db/quotes', () => ({
 vi.mock('@/lib/db/invoices', () => ({
   listInvoicesForCustomer: (b: string, k: string) => listInvoicesForCustomer(b, k),
   listMahnungenZurRechnung: async () => [],
+  rueckgabenNachRechnung: async () => [],
 }));
 vi.mock('@/lib/db/wartungen', () => ({
   listWartungenForCustomer: () => listWartungenForCustomer(),
@@ -539,6 +540,39 @@ describe('Wenn es den Kunden nicht gibt', () => {
     kunden = [];
     zeige('gibtsnicht');
     expect(await screen.findByText(/Diesen Kunden gibt es nicht/)).toBeInTheDocument();
+  });
+});
+
+describe('Zahlungsziel, Skonto und Nachlass in der Akte (G-11)', () => {
+  it('stehen in den Kundendaten; ohne Angaben fehlt die Zeile', async () => {
+    rolle = 'Verwaltung';
+    nutzer = NUTZER();
+    kunden = [{ ...KUNDE, zahlungszielTage: 30, skontoProzent: 0, nachlassProzent: 5 }];
+    const { unmount } = zeige();
+    await screen.findByText('Kundendaten');
+    expect(angabe('Konditionen').textContent).toBe('Zahlungsziel 30 Tage, kein Skonto, Nachlass 5 %');
+    unmount();
+    kunden = [KUNDE];
+    zeige();
+    await screen.findByText('Kundendaten');
+    expect(screen.queryByText('Konditionen')).toBeNull();
+  });
+
+  it('lassen sich setzen und wieder leeren; ein halber Skonto wird abgewiesen', async () => {
+    kunden = [{ ...KUNDE, zahlungszielTage: 30 }];
+    const bediener = userEvent.setup();
+    zeige();
+    await bearbeite();
+    await bediener.clear(await screen.findByLabelText('Zahlungsziel (Tage)'));
+    await bediener.type(screen.getByLabelText('Skonto %'), '3');
+    await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Zum Skonto gehört die Frist in Tagen.')).toBeInTheDocument();
+    expect(updateCustomer).not.toHaveBeenCalled();
+    await bediener.type(screen.getByLabelText('Skontofrist (Tage)'), '10');
+    await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({
+      zahlungszielTage: null, skontoProzent: 3, skontoTage: 10, nachlassProzent: null,
+    })));
   });
 });
 

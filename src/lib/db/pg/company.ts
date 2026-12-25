@@ -7,7 +7,7 @@
  * (Geschäftsführung/Administration) und, feldweise, der Trigger
  * `app.firmeneinstellungen_geschuetzt`.
  */
-import type { Company, InvoiceRates } from '@/types';
+import type { BuchhaltungsStufe, Company, InvoiceRates } from '@/types';
 import { derClient } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
@@ -89,6 +89,16 @@ export async function naechsteNummernImJahr(): Promise<NaechsteNummernImJahr> {
   };
 }
 
+/**
+ * Das Schema der Rechnungsnummern umstellen (G-12). Antwort: das Jahr, ab dem
+ * es gilt — heuer nur, solange heuer noch keine Rechnung steht.
+ */
+export async function nummernschemaSetzen(beginn: number, durchlaufend: boolean): Promise<number> {
+  const { data, error } = await derClient().rpc('nummernschema_setzen', { p_beginn: beginn, p_durchlaufend: durchlaufend });
+  if (error) throw new Error(error.message);
+  return Number(data);
+}
+
 /** Die Schlüssel in `rates`, die die Buchhaltung pflegt (Testbericht H10). */
 export type Rechnungsvorgaben = Partial<
   Pick<
@@ -102,6 +112,9 @@ export type Rechnungsvorgaben = Partial<
     | 'basiszinssatz'
     | 'basiszinssatzAb'
     | 'basiszinssaetze'
+    | 'ruecklassHaft'
+    | 'ruecklassDeckung'
+    | 'ruecklassBasis'
   >
 >;
 
@@ -110,7 +123,7 @@ export type Rechnungsvorgaben = Partial<
  * Basiszinssatz (Testbericht 30.09.2026, H10).
  *
  * Über eine eigene Funktion der Datenbank, nicht über `updateCompany`: die
- * Firma ändert nur die Spitze, und die Buchhaltung soll an genau diese acht
+ * Firma ändert nur die Spitze, und die Buchhaltung soll an genau diese
  * Werte und an keine Stunden- oder Kostensätze. `undefined` wird als `null`
  * geschickt und nimmt den Wert heraus (etwa „kein Skonto“).
  */
@@ -120,10 +133,16 @@ export async function rechnungsvorgabenSpeichern(vorgaben: Rechnungsvorgaben): P
       [
         'dueDays', 'skontoProzent', 'skontoTage', 'mahnspesen',
         'mahnspesenVerbraucher', 'pauschale458', 'basiszinssatz', 'basiszinssatzAb',
-        'basiszinssaetze',
+        'basiszinssaetze', 'ruecklassHaft', 'ruecklassDeckung', 'ruecklassBasis',
       ] as const
     ).map((k) => [k, vorgaben[k] ?? null]),
   );
   const { error } = await derClient().rpc('rechnungsvorgaben_speichern', { p_vorgaben });
+  if (error) throw new Error(error.message);
+}
+
+/** Wie der Betrieb seine Bücher führt, je Jahr (G-13) — für sich, damit keine der übrigen Vorgaben mitgeht. */
+export async function buchhaltungSpeichern(buchhaltung: BuchhaltungsStufe[]): Promise<void> {
+  const { error } = await derClient().rpc('rechnungsvorgaben_speichern', { p_vorgaben: { buchhaltung } });
   if (error) throw new Error(error.message);
 }

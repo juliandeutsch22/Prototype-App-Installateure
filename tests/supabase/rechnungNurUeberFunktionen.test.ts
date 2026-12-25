@@ -14,7 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto, mahnInhalt } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
-import { rechnungAnlegen } from './rechnungFuerPruefung';
+import { rechnungAnlegen, standWieAlteApp } from './rechnungFuerPruefung';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
 
@@ -148,7 +148,7 @@ describe('Was auf dem Beleg steht, ist eingefroren', () => {
 
   it('der Fälligkeitsstand und das Mahnwesen bewegen sich weiter', async () => {
     const id = await anlegen();
-    await rechnungen.updateInvoiceStatus(id, 'Überfällig');
+    await standWieAlteApp(id, 'Überfällig');
     await rechnungen.mahnungFesthalten(id, {
       datumAusdruecklich: true, stufe: 1, gemahntAm: '2026-05-20', frist: '2026-05-27', spesen: 10, inhalt: mahnInhalt(1, '2026-05-20', '2026-05-27'),
     });

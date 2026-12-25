@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { ausleitungJetzt } from '@/lib/db/laeufe';
 import { betriebAuszugDatei } from '@/lib/db/company';
+import { schemaIm } from '@/lib/praefixe';
 import { mitFrist, FristAbgelaufen } from '@/lib/frist';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -69,7 +70,7 @@ export default function SicherungView() {
   const [archivWahl, setArchivWahl] = useState('alle');
   const [archivStand, setArchivStand] = useState<{ fertig: number; gesamt: number } | null>(null);
   const [archivErgebnis, setArchivErgebnis] = useState<{
-    rechnungen: number; stornos: number; angebote: number; scheine: number; mahnungen: number; hinweise: number;
+    rechnungen: number; stornos: number; korrekturen: number; angebote: number; scheine: number; mahnungen: number; hinweise: number;
   } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laufStand, setLaufStand] = useState(0);
@@ -171,7 +172,10 @@ export default function SicherungView() {
       const e = await belegArchiv({
         company, rechnungen, kunden, von, bis: z.bis, angebote, scheine, gemahnt, mahnungen,
         // Für die Lückenprüfung an der Grenze zum vorigen Zeitraum (G8).
-        nummernVorher: await rechnungsnummernVorZeitraum(user.companyId, von),
+        nummernVorher: await rechnungsnummernVorZeitraum(
+          user.companyId, von, schemaIm(company?.nummernschema, Number(von.slice(0, 4))).durchlaufend,
+        ),
+        nummernschema: company?.nummernschema,
         scheineVoll: (ids) => getWorkSheetsVoll(user.companyId, ids),
         staende: (ids) => ausstellerStaende(user.companyId, ids),
         fortschritt: (fertig, gesamt) => setArchivStand({ fertig, gesamt }),
@@ -183,7 +187,7 @@ export default function SicherungView() {
       a.click();
       URL.revokeObjectURL(url);
       setArchivErgebnis({
-        rechnungen: e.rechnungen, stornos: e.stornos, angebote: e.angebote, scheine: e.scheine,
+        rechnungen: e.rechnungen, stornos: e.stornos, korrekturen: e.korrekturen, angebote: e.angebote, scheine: e.scheine,
         mahnungen: e.mahnungen, hinweise: e.hinweise.length,
       });
     } catch (e) {
@@ -326,6 +330,7 @@ export default function SicherungView() {
           <p className="mt-3 text-fliess text-ink">
             Im Archiv: {archivErgebnis.rechnungen} {archivErgebnis.rechnungen === 1 ? 'Rechnung' : 'Rechnungen'},{' '}
             {archivErgebnis.stornos} {archivErgebnis.stornos === 1 ? 'Stornorechnung' : 'Stornorechnungen'},{' '}
+            {archivErgebnis.korrekturen > 0 && `${archivErgebnis.korrekturen} ${archivErgebnis.korrekturen === 1 ? 'Rechnungskorrektur' : 'Rechnungskorrekturen'}, `}
             {archivErgebnis.angebote} {archivErgebnis.angebote === 1 ? 'Angebot' : 'Angebote'},{' '}
             {archivErgebnis.scheine} {archivErgebnis.scheine === 1 ? 'Handwerksschein' : 'Handwerksscheine'},{' '}
             {archivErgebnis.mahnungen} {archivErgebnis.mahnungen === 1 ? 'Mahnung' : 'Mahnungen'}

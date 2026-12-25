@@ -219,12 +219,15 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
       const rechnungen = darf('/invoices')
         ? suchModul().then((m) => m.rechnungenNachNummer(user.companyId, b, HOECHSTENS)).then((rs) =>
             rs.map<Treffer>((r) => {
+              const korrektur = (r.korrekturNummern ?? '').split(', ').find((n) => n.toLocaleLowerCase('de-AT').includes(b.toLocaleLowerCase('de-AT')));
               const storno = !!r.stornoNummer && r.stornoNummer.toLocaleLowerCase('de-AT').includes(b.toLocaleLowerCase('de-AT'));
               return {
                 schluessel: `r-${r.id}`, gruppe: 'Rechnungen', text: r.customerName || r.invoiceNumber,
                 zweite: storno
                   ? <Angaben teile={['Storno', <Nummer key="nr">{r.stornoNummer}</Nummer>, r.invoiceDate ? datumAT(r.invoiceDate) : null]} />
-                  : r.invoiceDate ? datumAT(r.invoiceDate) : undefined,
+                  : korrektur
+                    ? <Angaben teile={['Rechnungskorrektur', <Nummer key="nr">{korrektur}</Nummer>, r.invoiceDate ? datumAT(r.invoiceDate) : null]} />
+                    : r.invoiceDate ? datumAT(r.invoiceDate) : undefined,
                 neben: r.invoiceNumber,
                 nummer: true,
                 ziel: nurLesen

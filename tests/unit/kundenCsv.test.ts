@@ -90,6 +90,42 @@ describe('Probelauf', () => {
     expect(k).toMatchObject({ address: 'Weg 1, 1010 Wien', strasse: 'Weg 1', plz: '1010', ort: 'Wien' });
   });
 
+  /* G-11: Zahlungsziel, Skonto und Nachlass standen in der Datei des Altprogramms und blieben liegen. */
+  it('liest Zahlungsziel, Skonto und Nachlass, mit und ohne Einheit in der Zelle', () => {
+    const p = probe(
+      'Name;Zahlungsziel;Skonto %;Skontotage;Rabatt;Rabattbezeichnung\n' +
+      'Hausverwaltung;30 Tage;;;;\nBauträger;60;3 %;14;2,5;Rahmenvertrag\nOhne Skonto;;0;0;0;\nLeer;;;;;',
+    );
+    expect(p.fehler).toEqual([]);
+    expect(p.ignoriert).toEqual([]);
+    expect(p.kunden[0].kunde).toMatchObject({ zahlungszielTage: 30 });
+    expect(p.kunden[1].kunde).toMatchObject({
+      zahlungszielTage: 60, skontoProzent: 3, skontoTage: 14, nachlassProzent: 2.5, nachlassBezeichnung: 'Rahmenvertrag',
+    });
+    // Skonto 0 % ist eine Angabe („bekommt keinen“); eine Null bei Frist und Nachlass sagt nichts.
+    expect(p.kunden[2].kunde.skontoProzent).toBe(0);
+    for (const feld of ['skontoTage', 'nachlassProzent']) expect(p.kunden[2].kunde).not.toHaveProperty(feld);
+    // Ohne Angabe bleibt der Kunde „wie der Betrieb“ — genau wie bei einer Datei ohne diese Spalten.
+    expect(p.kunden[3].kunde).toEqual(probe('Name\nLeer').kunden[0].kunde);
+  });
+
+  it('meldet unmögliche Konditionen je Zeile und übernimmt die übrigen', () => {
+    const p = probe(
+      'Name;Zahlungsziel;Skonto;Skontofrist;Nachlass;Nachlass-Bezeichnung\n' +
+      'A;bald;;;;\nB;400;;;;\nC;;3;;;\nD;;;14;;\nE;;;;120;\nF;;;;;Stammkunde\nG;14,5;;;;\nH;30;2;8;5;',
+    );
+    expect(p.kunden.map((k) => k.kunde.name)).toEqual(['H']);
+    expect(p.fehler.map((f) => [f.zeile, f.grund])).toEqual([
+      [2, 'Zahlungsziel: „bald“ ist keine Zahl.'],
+      [3, 'Das Zahlungsziel geht von 0 bis 365 Tagen.'],
+      [4, 'Zum Skonto gehört die Frist in Tagen.'],
+      [5, 'Zur Skontofrist gehört der Skonto in Prozent.'],
+      [6, 'Der Nachlass muss zwischen 0 und 100 % liegen.'],
+      [7, 'Zur Bezeichnung gehört der Nachlass in Prozent.'],
+      [8, 'Das Zahlungsziel geht von 0 bis 365 Tagen.'],
+    ]);
+  });
+
   it('meldet jede fehlerhafte Zeile mit Zeile und Grund — und übernimmt sie nicht', () => {
     const p = probe(
       'Name;E-Mail;UID\n' +

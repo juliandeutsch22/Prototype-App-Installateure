@@ -15,7 +15,6 @@ import {
   invoiceSeqOf,
   rechnungAusstellen,
   listInvoicesForProject,
-  updateInvoiceStatus,
   stornorechnungAusstellen,
   schlussrechnungenOhneAbzug,
   type SchlussOhneAbzug,
@@ -27,6 +26,7 @@ import {
   RECHNUNG_TREFFER,
   listInvoicesByIds,
   rechnungVersuchKlaeren,
+  zahlstandNeuRechnen,
   rechnungsnummernVorZeitraum,
   rechnungErsetzen,
 } from '@/lib/db/invoices';
@@ -37,12 +37,17 @@ import {
   guthabenUmbuchen,
 } from '@/lib/db/zahlungen';
 import { imArbeitsstand, istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
-import { haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag } from './ruecklass';
+import {
+  faelligGestellte, faelligZuStellen, haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag, ruecklassGrundlage, ruecklassGrundlageText,
+  ruecklassVorgabe, type RuecklassBasis,
+} from './ruecklass';
+import type { RuecklassFaellig } from './RuecklassFaelligDialog';
 import { skontoZumAusgleich } from './skonto';
-import { betriebsKonditionen, konditionenAbweichungen, zahlungsbedingungen } from './konditionen';
+import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from './konditionen';
+import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
-import { useKundenFuer } from '@/features/customers/useKundenFuer';
+import { kundenDazu, ohneDoppelte, useKundenFuer } from '@/features/customers/useKundenFuer';
 import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
 import { listEntriesForProjects, unverrechneteStunden, type OffeneStunden } from '@/lib/db/timeEntries';
@@ -80,12 +85,12 @@ import { geltenderSatz, pruefeReverseCharge } from './reverseCharge';
 import { istUnternehmerKunde, uidFehler, uidNormalisieren } from '@/lib/uid';
 import { pruefeEmpfaengerUid } from './empfaengerUid';
 import {
-  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten, INVOICE_DEFAULTS,
+  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten,
   type AssembledInvoice,
 } from './assemble';
 import {
   abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
-  schlussNachStorno, teilrechnungenText,
+  schlussNachStorno, teilrechnungenText, gueltigeTeile, hatBelege,
 } from './vorrechnungen';
 import { scheinAbgleich } from './scheinAbgleich';
 import { einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau } from './pauschale';
@@ -102,7 +107,7 @@ import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition
 import { exportVorwahl, exportZeitraum } from './exportZeitraum';
 import { todayStr, localDateStr, fmtDauer, tageWort, tageWortDativ } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
+import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -115,9 +120,12 @@ import StatusBadge from '@/components/StatusBadge';
 import { Marke, Warnung } from '@/components/Badge';
 import BuchhaltungsExport, { type ExportBau } from './BuchhaltungsExport';
 import { MahnenFenster, MahnlaufKarte } from './Mahnen';
-import StornoFenster from './StornoFenster';
+import { exportStandLaden, type ExportStand } from '@/lib/db/exportUebergaben';
 import ZahlungFenster from './ZahlungFenster';
-import RechnungDetail, { type MahnungZeile, type RechnungAktion } from './RechnungDetail';
+import RechnungDetail, { mahnungZeile, type RechnungAktion } from './RechnungDetail';
+import { useMahnkostenOffen } from './MahnungFolgen';
+import type { KorrekturFall } from './KorrekturFenster';
+import type { MahnFolge } from './MahnFolgeFenster';
 import { mitBeleg } from './mitBeleg';
 /*
   Die E-Rechnung bleibt fest eingebunden: sie teilt sich `ebinterface.ts` mit
@@ -137,23 +145,28 @@ import { mahnungPdfBlob, mahnungPdfLaden, rechnungPdfBlob, rechnungPdfLaden } fr
 */
 const BelegMailDialog = lazy(() => import('@/features/belegMail/BelegMailDialog'));
 const BankgarantieDialog = lazy(() => import('./BankgarantieDialog'));
+// Paket 24: Mahnung zurücknehmen, auf Mahnkosten verzichten — ebenso selten; dafür kam auch der Storno heraus (135,8 KB vorher).
+const StornoFenster = lazy(() => import('./StornoFenster'));
+const MahnFolgeFenster = lazy(() => import('./MahnFolgeFenster'));
 import {
   listenKopf,
   BEREICHE,
   FILTERSTATI,
   GekuerzteListe,
+  MAHNKOSTEN_OFFEN,
+  STANDWAHL,
   rechnungsGruppen,
   RechnungsGruppe,
   type RechnungsFilter,
 } from './RechnungsListe';
 import ZahlFeld, { ZahlWertFeld, ZahlZelle } from '@/components/ZahlFeld';
 import { leseZahl, preisAlsText, unlesbareZahlIn, zahlAlsText, zahlOder } from '@/lib/zahl';
-import { letzteMahnforderung, mahnkostenVorschlag } from './mahnung';
+import { juengsteMahnung, letzteMahnforderung, mahnkostenRest, mahnkostenVorschlag } from './mahnung';
 import PageHeader from '@/components/PageHeader';
 import RechnungenMenue from './RechnungenMenue';
 import { Masslinie } from '@/components/Planlinie';
 import { Messlatte } from '@/components/Lotwege';
-import { praefixeVon } from '@/lib/praefixe';
+import { praefixeVon, schemaIm } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
 import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -322,8 +335,8 @@ export default function InvoicesView() {
     stehen. Jetzt lädt die Liste nach, sobald sich an einer Rechnung etwas
     tut — hier oder auf einem anderen Gerät.
 
-    ZUSAMMENGEFASST, NICHT GESTAPELT: beim Öffnen stellt die Seite selbst
-    überfällige Rechnungen um, und jede Umstellung ist eine Meldung. Es läuft
+    ZUSAMMENGEFASST, NICHT GESTAPELT: der Kontoauszug verbucht viele
+    Rechnungen in einem Zug, und jede ist eine Meldung. Es läuft
     höchstens eine Nachladung, dazu eine danach für alles, was währenddessen
     kam. Es gilt die zuletzt GESTARTETE Abfrage, die geantwortet hat — käme
     das erste Laden nach einer Nachladung zurück, stünde sonst der ältere
@@ -383,6 +396,7 @@ export default function InvoicesView() {
    * Zeitraum liegt — für den Buchungsstapel: nur eine Anzahlung wird
    * umgebucht, und zwar von dem Anzahlungskonto ihrer Steuerbehandlung.
    */
+  const [exportStand, setExportStand] = useState<ExportStand>({ uebergaben: [], nachtraege: [] });
   const [exportVorArten, setExportVorArten] = useState<ReadonlyMap<string, Abgezogene>>(new Map());
   /*
     Der Kontenrahmen des Betriebs — ohne ihn gibt es keinen Buchungsstapel.
@@ -430,26 +444,32 @@ export default function InvoicesView() {
     abzieht, stand nirgends. Geholt mit den Rechnungen der Baustelle, nicht
     aus der Liste: die Schlussrechnung kann älter sein als die geladenen.
   */
+  /** Rechnungskorrektur ausstellen oder aufheben (G-10). */
+  const [korrektur, setKorrektur] = useState<KorrekturFall | null>(null);
   const [stornoFolge, setStornoFolge] = useState<
-    { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>> } | { fuer: string; fehler: true } | null
+    { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>>; gestellt: WithId<Invoice>[] } | { fuer: string; fehler: true } | null
   >(null);
   useEffect(() => {
-    if (!toCancel || !user || (toCancel.art !== 'anzahlung' && toCancel.art !== 'teil')) {
+    // Die Korrektur stellt dieselbe Frage (G-10): was die Schlussrechnung abzieht, wird dort korrigiert.
+    const betroffen = toCancel ?? (korrektur?.art === 'ausstellen' && korrektur.inv.art !== 'schluss' ? korrektur.inv : null)
+      // Beim Neuausstellen nur die Schlussrechnung: an ihr hängen die fällig gestellten Deckungsrücklässe (G-3).
+      ?? (ersetzenFrage?.art === 'schluss' ? ersetzenFrage : null);
+    if (!betroffen || !user || !(['anzahlung', 'teil', 'schluss'] as unknown[]).includes(betroffen.art)) {
       setStornoFolge(null);
       return;
     }
     let weg = false;
-    const fuer = toCancel.id;
+    const fuer = betroffen.id;
     setStornoFolge(null);
-    listInvoicesForProject(user.companyId, toCancel.projectNumber)
-      .then((r) => { if (!weg) setStornoFolge({ fuer, folge: schlussNachStorno(toCancel, r) }); })
+    listInvoicesForProject(user.companyId, betroffen.projectNumber)
+      .then((r) => { if (!weg) setStornoFolge({ fuer, folge: schlussNachStorno(betroffen, r), gestellt: betroffen.art === 'schluss' ? faelligGestellte(r) : [] }); })
       .catch(() => { if (!weg) setStornoFolge({ fuer, fehler: true }); });
     return () => { weg = true; };
-  }, [toCancel, user]);
+  }, [toCancel, korrektur, ersetzenFrage, user]);
   /** Eine Schlussrechnung zieht die Rechnung ab — dann gibt es keinen Storno. */
   const stornoAbgezogen = !!toCancel && stornoFolge?.fuer === toCancel.id && 'folge' in stornoFolge && !!stornoFolge.folge?.abgezogen;
-  /** Die Rechnungen der Baustelle sind noch unterwegs (nur Anzahlung und Teilrechnung werden geprüft). */
-  const stornoPrueftNoch = !!toCancel && (toCancel.art === 'anzahlung' || toCancel.art === 'teil') && stornoFolge?.fuer !== toCancel.id;
+  /** Die Rechnungen der Baustelle sind noch unterwegs (eine Einzelrechnung wird nicht geprüft). */
+  const stornoPrueftNoch = !!toCancel && (toCancel.art === 'anzahlung' || toCancel.art === 'teil' || toCancel.art === 'schluss') && stornoFolge?.fuer !== toCancel.id;
   /*
     DER FILTER STEHT IN DER ADRESSE (Linie „Lot“, Regel 5) — so lässt sich
     eine Ansicht als Lesezeichen ablegen, und die Startseite verlinkt ihre
@@ -467,7 +487,8 @@ export default function InvoicesView() {
   const sicht = bekannt(RECHNUNGS_SICHTEN, suchparameter.get('sicht'));
   const filter: RechnungsFilter = (() => {
     const status = suchparameter.get('status');
-    if (status && (FILTERSTATI as readonly string[]).includes(status)) return status as RechnungsFilter;
+    // „Mahnkosten offen“ nur, wer sie laden darf — der Projektleitung bliebe eine leere Liste.
+    if (status && (nurLesen ? FILTERSTATI as readonly string[] : STANDWAHL).includes(status)) return status as RechnungsFilter;
     const ansicht = suchparameter.get('ansicht');
     if (BEREICHE.some((b) => b.wert === ansicht)) return ansicht as RechnungsFilter;
     return suchparameter.get('suche') ? 'alle' : 'offen';
@@ -478,7 +499,7 @@ export default function InvoicesView() {
         const neu = new URLSearchParams(alt);
         neu.delete('status');
         neu.delete('ansicht');
-        neu.set((FILTERSTATI as readonly string[]).includes(f) ? 'status' : 'ansicht', f);
+        neu.set((STANDWAHL as readonly string[]).includes(f) ? 'status' : 'ansicht', f);
         return neu;
       },
       { replace: true },
@@ -500,10 +521,18 @@ export default function InvoicesView() {
   const [zahlungFuer, setZahlungFuer] = useState<(Invoice & { id: string }) | null>(null);
   /** Rücklass durch Bankgarantie ablösen (seit 10.10.2026). */
   const [garantieFuer, setGarantieFuer] = useState<(Invoice & { id: string }) | null>(null);
+  /** Deckungsrücklässe fällig stellen — nach der Schlussrechnung angeboten, sonst an der Teilrechnung (G-3). */
+  const [deckungFaellig, setDeckungFaellig] = useState<RuecklassFaellig | null>(null);
   // Die E-Rechnung (ebInterface) — zur Rechnung oder zu ihrer Stornorechnung.
-  const [eRechnungFuer, setERechnungFuer] = useState<{ inv: WithId<Invoice>; storno: boolean } | null>(null);
+  const [eRechnungFuer, setERechnungFuer] = useState<{
+    inv: WithId<Invoice>; storno: boolean; korrektur?: Rechnungskorrektur; aufgehoben?: Rechnungskorrektur;
+  } | null>(null);
   // Einmal geöffnet, bleiben die nachgeladenen Fenster stehen — ihr Schließen läuft wie bisher.
-  const garantieGeladen = useEinmal(!!garantieFuer);
+  const garantieGeladen = useEinmal(!!garantieFuer || !!deckungFaellig);
+  /** Mahnung zurücknehmen, auf Mahnkosten verzichten oder den Verzicht aufheben (G-7, G-8). */
+  const [mahnFolge, setMahnFolge] = useState<MahnFolge | null>(null);
+  const mahnFolgeGeladen = useEinmal(!!mahnFolge);
+  const stornoGeladen = useEinmal(!!(toCancel || ersetzenFrage || aufheben || stornoBeleg || korrektur));
   /** Die Rechnung, die gerade per Mail hinausgeht (F16). */
   const [mailFuer, setMailFuer] = useState<WithId<Invoice> | null>(null);
   /** Die gespeicherte Mahnung, die gerade per Mail hinausgeht — mit ihrer Rechnung (F16, Nacharbeit). */
@@ -643,6 +672,8 @@ export default function InvoicesView() {
   const [wartungVorschlaege, setWartungVorschlaege] = useState<WartungVorschlag[]>([]);
   const [ohneBelege, setOhneBelege] = useState<string | null>(null);
   const [ausgabenFehler, setAusgabenFehler] = useState(false);
+  /** Der Kunde der Baustelle ließ sich beim Zusammenstellen nicht laden — die Vorschau sagt es. */
+  const [kundeFehler, setKundeFehler] = useState(false);
   /*
     Zwei Hinweise zum Material der Scheine (24.10.2026): ein Schein im schon
     abgerechneten Zeitraum, und Entwürfe, deren Material abgezogen ist.
@@ -682,8 +713,16 @@ export default function InvoicesView() {
   const [bestellnummer, setBestellnummer] = useState('');
   /** Haft- oder Deckungsrücklass (seit 05.10.2026) — die Art folgt der Rechnungsart. */
   const [ruecklassAn, setRuecklassAn] = useState(false);
-  const [ruecklassProzent, setRuecklassProzent] = useState<number | null>(null);
-  const [ruecklassBis, setRuecklassBis] = useState('');
+  /*
+    `undefined` heißt „unberührt“: dann gilt die Vorgabe des Betriebs für die
+    jeweilige Art und der Vorschlag aus dem Ende der Leistung — beide folgen,
+    wenn sich Art oder Zeitraum noch ändern (K-2).
+  */
+  const [ruecklassSatz, setRuecklassSatz] = useState<number | null | undefined>(undefined);
+  const [ruecklassTag, setRuecklassTag] = useState<string | undefined>(undefined);
+  const [ruecklassVon, setRuecklassVon] = useState<RuecklassBasis | undefined>(undefined);
+  /** Gültige Teilrechnungen der Baustelle: für die Grundlage des Haftrücklasses und die Deckungsrücklässe danach (G-3). */
+  const [teileDerBaustelle, setTeileDerBaustelle] = useState<WithId<Invoice>[]>([]);
   /**
    * Eine in der Rechnung korrigierte UID auch in den Kundenstamm schreiben
    * (M10). Vorbelegt mit „ja“ (Runde 3, M11): die korrigierte UID landete
@@ -748,7 +787,6 @@ export default function InvoicesView() {
   };
   // Startwert sind die Sätze des Betriebs aus den Einstellungen; für den
   // Einzelfall lassen sie sich hier noch abweichend setzen.
-  const [rates, setRates] = useState({ ...INVOICE_DEFAULTS });
   /*
     NUR FÜR DIESE RECHNUNG HEISST: DANACH WIEDER DIE DES BETRIEBS (Durchsicht
     15.11.2026, G1). Vorher blieben angepasste Sätze bis zum Neuladen stehen
@@ -757,7 +795,18 @@ export default function InvoicesView() {
     Schließen des Formulars oder dem Wechsel zu einer anderen Baustelle.
   */
   const betriebSaetze = useMemo(() => betriebsKonditionen(company?.rates), [company]);
-  const konditionenZuruecksetzen = () => setRates(betriebSaetze);
+  const [rates, setRates] = useState(betriebSaetze);
+  /*
+    DIE VORGABE DES KUNDEN GEHT DER DES BETRIEBS VOR (G-11). Unberührt sind die
+    Sätze, solange sie noch DASSELBE Objekt sind wie die letzte Vorgabe — jede
+    Eingabe und jeder Ersatz baut ein neues. So zieht die Vorgabe nach, wenn
+    die Baustelle wechselt oder der Kunde erst später geladen ist, und
+    überschreibt nie, was jemand von Hand geändert hat.
+  */
+  const vorgabe = useRef(betriebSaetze);
+  const konditionenZuruecksetzen = () => setRates(vorgabe.current);
+  /** Für diese Baustelle ist der Nachlass des Kunden schon vorbelegt — wer ihn herausnimmt, bekommt ihn beim Neu-Zusammenstellen nicht zurück. */
+  const nachlassFuer = useRef('');
   /*
     ALLES, WAS ZUR RECHNUNG GEHÖRT, DIE GERADE ENTSTEHT (Durchsicht
     23.11.2026, G-2 und N-G-5): Sätze, Rabatt, „Bauleistung“, UID,
@@ -770,14 +819,17 @@ export default function InvoicesView() {
   */
   const rechnungsangabenZuruecksetzen = () => {
     konditionenZuruecksetzen();
+    nachlassFuer.current = '';
     setDiscount({ mode: 'percent', value: '', label: '' });
     setReverseCharge(false);
     setKundenUid('');
     setUidInKunden(false);
     setBestellnummer('');
     setRuecklassAn(false);
-    setRuecklassProzent(null);
-    setRuecklassBis('');
+    setRuecklassSatz(undefined);
+    setRuecklassTag(undefined);
+    setRuecklassVon(undefined);
+    setTeileDerBaustelle([]);
     setArtWahl('einzel');
     setAbzugsfaehig([]);
     setGewaehlteAbzuege([]);
@@ -861,19 +913,18 @@ export default function InvoicesView() {
    * Namen, aber nur, wenn der Name eindeutig ist. Zwei „Familie Huber" im
    * Stamm, und die Rechnung ginge an die Anschrift der falschen.
    */
-  function kundeZu(customerId: string | undefined, name: string | undefined) {
-    const verknuepft = customerId ? kunden.find((k) => k.id === customerId) : undefined;
+  function kundeZu(customerId: string | undefined, name: string | undefined, aus = kunden) {
+    const verknuepft = customerId ? aus.find((k) => k.id === customerId) : undefined;
     if (verknuepft) return verknuepft;
     const gesucht = (name ?? '').trim().toLowerCase();
     if (!gesucht) return undefined;
-    const treffer = kunden.filter((k) => k.name.trim().toLowerCase() === gesucht);
+    const treffer = aus.filter((k) => k.name.trim().toLowerCase() === gesucht);
     return treffer.length === 1 ? treffer[0] : undefined;
   }
   const [exportVon, setExportVon] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).von);
   const [exportBis, setExportBis] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).bis);
 
   useEffect(() => {
-    if (company?.rates) setRates(betriebsKonditionen(company.rates));
     setSteuerbefreiung(company?.steuerbefreiungVorgabe ?? '');
   }, [company]);
 
@@ -911,22 +962,6 @@ export default function InvoicesView() {
     );
     return unsub;
   }, [user, grenze, offeneNeuLaden]);
-
-  // Mahnwesen: offene Rechnungen mit überschrittener Frist automatisch auf
-  // "Überfällig" setzen. Ohne das blieb der Status ungenutzt und der Betrieb
-  // sah nie, welche Rechnung angemahnt gehört.
-  useEffect(() => {
-    // Den Status stellt, wer schreiben darf — beim Lesen liefe es nur ins Leere.
-    if (nurLesen) return;
-    const today = todayStr();
-    invoices
-      // Über `istUeberfaellig`: ein Rücklass, der noch nicht fällig ist, ist kein Verzug.
-      .filter((i) => i.paymentStatus === 'Offen' && istUeberfaellig(i, today))
-      // Hier ist Stille richtig: die Umstellung ist eine Nebenleistung, sie
-      // laeuft bei jedem Laden erneut und heilt sich damit selbst. Ein Hinweis
-      // je Rechnung waere Laerm ohne Handlungsmoeglichkeit.
-      .forEach((i) => void updateInvoiceStatus(i.id, 'Überfällig').catch(() => undefined));
-  }, [invoices, nurLesen]);
 
   /*
     NUR FÜRS BÜRO. Der Monteur kommt hier gar nicht her; die Abfrage lädt die
@@ -1145,10 +1180,19 @@ export default function InvoicesView() {
     return [...alle.values()].sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
   }, [invoices, offeneRechnungen]);
 
+  /*
+    BEZAHLT, ABER MAHNKOSTEN OFFEN (G-8). Neu geholt mit den offenen
+    Forderungen: die laden bei jeder Änderung an irgendeiner Rechnung nach,
+    also auch nach einer Zahlung oder einem Verzicht auf einem anderen Gerät.
+  */
+  const mahnkosten = useMahnkostenOffen(nurLesen ? undefined : user?.companyId, offeneRechnungen);
+
   const visible = useMemo(() => {
     const heute = todayStr();
     const q = suchbegriff.toLowerCase();
-    const basis = filter === 'offen' || filter === 'Überfällig' ? mitOffenen : sorted;
+    const basis = filter === 'offen' || filter === 'Überfällig' ? mitOffenen
+      // Über alle, nicht nur die geladenen — wie „Offen“ und „Überfällig“.
+      : filter === MAHNKOSTEN_OFFEN ? mahnkosten.zeilen.map((z) => z.rechnung) : sorted;
     const grund = !q
       ? basis
       : serverTreffer ??
@@ -1166,9 +1210,11 @@ export default function InvoicesView() {
           // „Überfällig" zeigt auch die angezahlten, deren Ziel vorbei ist.
           : filter === 'Überfällig'
             ? istUeberfaellig(i, heute)
-            : i.paymentStatus === filter,
+            : filter === MAHNKOSTEN_OFFEN
+              ? mahnkosten.jeRechnung.has(i.id)
+              : i.paymentStatus === filter,
     );
-  }, [sorted, mitOffenen, filter, suchbegriff, serverTreffer]);
+  }, [sorted, mitOffenen, mahnkosten.zeilen, mahnkosten.jeRechnung, filter, suchbegriff, serverTreffer]);
   /*
     DIE KENNZAHLEN RECHNEN MIT DEM REST, nicht mit dem Rechnungsbetrag.
 
@@ -1231,7 +1277,7 @@ export default function InvoicesView() {
         const storniert = new Set([...bekannt].filter(([, stand]) => stand === 'Storniert').map(([id]) => id));
         const summe = z
           // Eine Umbuchung (V7) ist kein Geld, das kam — sie verschiebt ein Guthaben.
-          .filter((x) => x.art !== 'Skonto' && x.art !== 'Umbuchung' && !storniert.has(x.invoiceId))
+          .filter((x) => x.art !== 'Skonto' && x.art !== 'Umbuchung' && x.art !== 'Rechnungskorrektur' && !storniert.has(x.invoiceId))
           .reduce((s, x) => s + (Number(x.betrag) || 0), 0);
         setBezahltImMonat(cent(summe));
         setBezahltGeladen(true);
@@ -1255,7 +1301,7 @@ export default function InvoicesView() {
   /** Weder die jüngsten Rechnungen noch die offenen Forderungen kamen: Offen und Überfällig hätten keine Grundlage. */
   const forderungenOhneGrundlage = zahlenBereit && forderungenFehler && listeFehler;
   const stundenFertig = offeneStunden !== null || stundenFehler;
-  const basisBereit = zahlenBereit && (nurLesen || (scheineFertig && stundenFertig));
+  const basisBereit = zahlenBereit && (nurLesen || (scheineFertig && stundenFertig && mahnkosten.fertig));
 
   const stats = useMemo(() => {
     let offen = 0;
@@ -1313,7 +1359,8 @@ export default function InvoicesView() {
    * Änderbar bleibt er trotzdem — sonst wäre die Teilzahlung, wegen der es
    * diesen Dialog gibt, die mühsamste Eingabe darin.
    */
-  const zahlungOeffnen = async (inv: Invoice & { id: string }) => {
+  // `mahnkosten`: die Rechnung ist bezahlt, offen sind nur sie (G-8) — dann sind sie der Betrag.
+  const zahlungOeffnen = async (inv: Invoice & { id: string }, mahnkostenBetrag = 0) => {
     if (zahlungsVersuch.current.rechnung !== inv.id) neuerZahlungsVersuch(inv.id);
     setZahlungFuer(inv);
     setZahlungen(null);
@@ -1347,7 +1394,7 @@ export default function InvoicesView() {
         offen, ist er der Betrag.
       */
       const ruecklass = offenerRuecklass(inv);
-      const vorschlag = ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
+      const vorschlag = rest <= 0 ? mahnkostenBetrag : ruecklass > 0 && rest > ruecklass ? cent(rest - ruecklass) : rest;
       /*
         KOMMA UND ZWEI STELLEN, OHNE TAUSENDERPUNKT (Durchsicht 23.11.2026,
         D3-6): vorher stand „22104.6“ im Feld. Ein Tausenderpunkt wäre die
@@ -1571,12 +1618,12 @@ export default function InvoicesView() {
   useEffect(() => {
     if (!preview || !suggestedNumber) return;
     if (invoiceNumber.trim() !== suggestedNumber) return; // von Hand gesetzt
-    const aktuell = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const aktuell = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     if (aktuell !== suggestedNumber) {
       setSuggestedNumber(aktuell);
       setInvoiceNumber(aktuell);
     }
-  }, [invoices, preview, suggestedNumber, invoiceNumber, vorsaetze.rechnung]);
+  }, [invoices, preview, suggestedNumber, invoiceNumber, vorsaetze.rechnung, company?.nummernschema]);
 
   /** Der Rabatt in der Form, in der er gespeichert und gedruckt wird. */
   /**
@@ -1604,6 +1651,13 @@ export default function InvoicesView() {
     const p = projects.find((x) => x.projectNumber === projectNumber);
     return p ? kundeZu(p.customerId, p.customerName) : undefined;
   })();
+  const { zahlungszielTage, skontoProzent, skontoTage } = kundeDerVorschau ?? {};
+  useEffect(() => {
+    const vorher = vorgabe.current;
+    const jetzt = kundenVorgabe(betriebSaetze, { zahlungszielTage, skontoProzent, skontoTage });
+    vorgabe.current = jetzt;
+    setRates((r) => (r === vorher ? jetzt : r));
+  }, [betriebSaetze, zahlungszielTage, skontoProzent, skontoTage]);
   const uidWeichtAb =
     !!kundeDerVorschau && !!uidNormalisieren(kundenUid) && !uidFormFehler
     && uidNormalisieren(kundenUid) !== uidNormalisieren(kundeDerVorschau.vatId);
@@ -2130,16 +2184,47 @@ export default function InvoicesView() {
       Angebot), steht er ab jetzt auch im Rabattfeld. Vorher ging er bei der
       ersten Änderung einer Position verloren (P2-09).
     */
-    const eigenerRabatt = assembled.discount;
-    if (eigenerRabatt) {
+    const baustelle = projects.find((x) => x.projectNumber === projectNumber);
+    /*
+      NOCH NICHT GELADEN IST NICHT DASSELBE WIE „OHNE VORGABE“ (G-11,
+      Nachtrag): Wer bei langsamem Netz gleich zusammenstellte, bekam eine
+      Rechnung ohne den Nachlass des Kunden und ohne seine UID, ohne Hinweis.
+      Fehlt der Kunde hier, wird er geholt; geht das nicht, steht es da.
+    */
+    let treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
+    let nichtGeladen = false;
+    if (!treffer && user && baustelle) {
+      try {
+        const geholt = await kundenDazu(user.companyId, [baustelle.customerId], [baustelle.customerName]);
+        treffer = kundeZu(baustelle.customerId, baustelle.customerName, geholt);
+        setKunden((alt) => ohneDoppelte([...alt, ...geholt]));
+      } catch {
+        nichtGeladen = true;
+      }
+    }
+    setKundeFehler(nichtGeladen);
+    let gilt = assembled.discount ?? rabatt;
+    /*
+      DER NACHLASS DES KUNDEN (G-11) gilt, was nach Aufwand entsteht. Pauschale,
+      Einheitspreis und Anzahlung tragen den Preis des Angebots — dort ist er
+      schon vereinbart, und ein zweiter Abzug widerspräche dem Angebot.
+    */
+    if (!assembled.discount) {
+      const vomKunden = nachlassDesKunden(treffer);
+      const nachAufwand = art !== 'anzahlung' && (baustelle?.billingMode ?? 'Regie') === 'Regie';
+      if (nachAufwand && !rabatt && nachlassFuer.current !== projectNumber) gilt = vomKunden;
+      else if (!nachAufwand && nachlassFuer.current === projectNumber && gleicherRabatt(rabatt, vomKunden)) gilt = null;
+      if (gilt !== rabatt) nachlassFuer.current = gilt ? projectNumber : '';
+    }
+    if (gilt !== rabatt) {
       setDiscount({
-        mode: eigenerRabatt.mode,
+        mode: gilt?.mode ?? 'percent',
         // Ein Textfeld mit zentraler Lesung (M15): mit Komma, wie man schreibt.
-        value: zahlAlsText(eigenerRabatt.value),
-        label: eigenerRabatt.label ?? '',
+        value: gilt ? zahlAlsText(gilt.value) : '',
+        label: gilt?.label ?? '',
       });
     }
-    setPreview(recalc(assembled, assembled.positions, satz, eigenerRabatt ?? rabatt));
+    setPreview(recalc(assembled, assembled.positions, satz, gilt));
     setLeistungVon(assembled.leistung?.von ?? '');
     setLeistungBis(assembled.leistung?.bis ?? '');
     setGewaehlteAbzuege([]);
@@ -2148,6 +2233,7 @@ export default function InvoicesView() {
       const derBaustelle = await listInvoicesForProject(user.companyId, projectNumber);
       const abziehbare = abziehbar(derBaustelle, projectNumber);
       setAbzugsfaehig(abziehbare);
+      setTeileDerBaustelle(gueltigeTeile(derBaustelle, projectNumber));
       /*
         DIE SCHLUSSRECHNUNG NENNT DIE TEILRECHNUNGEN, die sie nicht abzieht
         (Testbericht Runde 6, Hinweis 8) — als Textzeile vorn, siehe
@@ -2156,7 +2242,7 @@ export default function InvoicesView() {
       const teilText = art === 'schluss' ? teilrechnungenText(derBaustelle, projectNumber) : null;
       if (teilText) {
         setPreview((p) => (p
-          ? recalc(p, [{ label: teilText, qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'text' }, ...p.positions], satz, eigenerRabatt ?? rabatt)
+          ? recalc(p, [{ label: teilText, qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'text' }, ...p.positions], satz, gilt)
           : p));
       }
       /*
@@ -2182,8 +2268,6 @@ export default function InvoicesView() {
       aus den Stammdaten kopiert und damit verlässlich gleich geschrieben.
       Findet sich nichts, bleibt das Feld leer und will ausgefüllt werden.
     */
-    const baustelle = projects.find((x) => x.projectNumber === projectNumber);
-    const treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
     setKundenUid(treffer?.vatId?.trim() ?? '');
     setUidInKunden(true);
     /*
@@ -2195,7 +2279,7 @@ export default function InvoicesView() {
       .filter((r) => r.projectNumber === projectNumber && r.bestellnummer?.trim())
       .sort((x, y) => (y.invoiceDate ?? '').localeCompare(x.invoiceDate ?? ''))[0];
     setBestellnummer(letzte?.bestellnummer?.trim() ?? '');
-    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     setSuggestedNumber(vorschlag);
     setInvoiceNumber(vorschlag);
   }
@@ -2235,6 +2319,8 @@ export default function InvoicesView() {
     });
     setReverseCharge(!!alt.reverseCharge);
     setSteuerbefreiung(alt.steuerbefreiung ?? company?.steuerbefreiungVorgabe ?? '');
+    // Auch „kein Rabatt“ der alten Rechnung ist ihre Angabe.
+    nachlassFuer.current = alt.projectNumber;
     setDiscount(alt.discount
       ? { mode: alt.discount.mode, value: zahlAlsText(alt.discount.value), label: alt.discount.label ?? '' }
       : { mode: 'percent', value: '', label: '' });
@@ -2242,8 +2328,10 @@ export default function InvoicesView() {
     setUidInKunden(false);
     setBestellnummer(alt.bestellnummer ?? '');
     setRuecklassAn(!!alt.ruecklassArt);
-    setRuecklassProzent(alt.ruecklassProzent ?? null);
-    setRuecklassBis(alt.ruecklassBis ?? '');
+    setRuecklassSatz(alt.ruecklassProzent ?? undefined);
+    setRuecklassTag(alt.ruecklassBis ?? undefined);
+    // Eine Rechnung von vor G-3 trägt keine Bemessung; sie war vom Brutto.
+    setRuecklassVon(alt.ruecklassArt ? alt.ruecklassBasis ?? 'brutto' : undefined);
     setLeistungVon(alt.leistungVon ?? '');
     setLeistungBis(alt.leistungBis ?? '');
     setAppendDetail(!!alt.leistungsnachweis?.length || (alt.linkedEntries?.length ?? 0) > 0);
@@ -2289,13 +2377,14 @@ export default function InvoicesView() {
       const derBaustelle = await listInvoicesForProject(user.companyId, alt.projectNumber);
       const ohneAlte = derBaustelle.map((r) => (r.id === alt.id ? { ...r, paymentStatus: 'Storniert' as const } : r));
       setAbzugsfaehig(abziehbar(ohneAlte, alt.projectNumber));
+      setTeileDerBaustelle(gueltigeTeile(ohneAlte, alt.projectNumber));
       setGewaehlteAbzuege((alt.vorrechnungen ?? []).map((v) => v.invoiceId));
       setAbzugFehler(false);
     } catch {
       setAbzugsfaehig([]);
       setAbzugFehler(true);
     }
-    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung);
+    const vorschlag = nextInvoiceNumber(invoices, vorsaetze.rechnung, company?.nummernschema);
     setSuggestedNumber(vorschlag);
     setInvoiceNumber(vorschlag);
   }
@@ -2415,17 +2504,18 @@ export default function InvoicesView() {
       return;
     }
     /*
-      EINE NEGATIVE SCHLUSSRECHNUNG IST EINE GUTSCHRIFT, und die gibt es hier
-      noch nicht: Zahlungsstand, offene Posten und Mahnlauf rechnen alle mit
+      EINE NEGATIVE SCHLUSSRECHNUNG WÄRE EINE GUTSCHRIFT, und sie entsteht
+      hier nicht: Zahlungsstand, offene Posten und Mahnlauf rechnen alle mit
       einer Forderung, die man begleichen kann. Abgewiesen statt auf null
       gekappt — gekappt verschwände der Betrag, den der Betrieb dem Kunden
       zurückschuldet, lautlos und zu seinen Gunsten. Die Datenbank weist es
-      ebenso ab; hier steht der Grund, bevor die Nummer verbraucht ist.
+      ebenso ab; hier steht der Grund, bevor die Nummer verbraucht ist. Der
+      Weg, den die App hat, steht bei den Abzügen (G-10).
     */
     if (summen.gutschrift) {
       setError(
-        'Die abgezogenen Rechnungen übersteigen die Gesamtleistung. Das wäre eine Gutschrift, '
-          + 'und die kann diese App noch nicht — bitte im Büro von Hand klären.',
+        'Die Abzüge übersteigen die Gesamtleistung. Zuerst eine abgezogene Rechnung mit niedrigerem Betrag '
+          + 'neu ausstellen — die Schritte stehen bei den Abzügen.',
       );
       return;
     }
@@ -2441,21 +2531,28 @@ export default function InvoicesView() {
     let versuchDiesesAusstellens: OffenerVersuch | null = null;
     try {
       const project = projects.find((p) => p.projectNumber === projectNumber);
-      const invoiceDate = todayStr();
+      const heute = todayStr();
       /*
-        DIESELBE RECHNUNG WIE DIE ZEILE „ZAHLUNG“ DER VORSCHAU (G1): was dort
-        stand, kommt so auf den Beleg. Mit Rücklass gilt der Skonto auf den
-        Zahlbetrag (seit 10.10.2026, `zugesagterSkonto`).
+        KEIN DATUM VOM GERÄT (Grenze 30): an die Datenbank geht die
+        Vereinbarung in Tagen, ihre Antwort trägt Rechnungsdatum, Zahlungsziel
+        und Skontofrist — die kommen auf das PDF. Ob ein Skonto zugesagt ist
+        und wie hoch, sagt dieselbe Rechnung wie die Zeile „Zahlung“ der
+        Vorschau (G1); mit Rücklass gilt er auf den Zahlbetrag.
       */
-      const bedingungen = zahlungsbedingungen({
+      const { skonto } = zahlungsbedingungen({
         konditionen: rates,
-        rechnungsdatum: invoiceDate,
+        rechnungsdatum: heute,
         art,
         forderungBrutto: summen.totalBrutto,
         ruecklassBetrag: ruecklass?.betrag ?? null,
       });
-      const dueDate = bedingungen.zahlungsziel;
-      const skonto = bedingungen.skonto;
+      /*
+        NUR WO EIN TAG DES GERÄTS AUF DEN BELEG KÄME — als Tag der Leistung —,
+        geht er mit: geht die Uhr falsch, weist die Datenbank ab, statt ihn
+        einzufrieren. Die Frist des Haftrücklasses rechnet seit K-2 ab dem Ende
+        der Leistung und ist damit abgedeckt.
+      */
+      const tagVomGeraet = leistungVon === heute || leistungBis === heute;
 
       /**
        * Nummer JETZT verbindlich ziehen, nicht schon beim Aufbau der Vorschau.
@@ -2513,8 +2610,8 @@ export default function InvoicesView() {
         customerName: project?.customerName ?? '–',
         address: anschrift,
         leistungsort,
-        invoiceDate,
-        dueDate,
+        ...(tagVomGeraet ? { invoiceDate: heute } : {}),
+        zahlungszielTage: rates.dueDays,
         // Die Kennung der Wartung gehört in die Abdeckung, nicht auf die Zeile.
         positions: ohneWartungskennung(beleg.positions),
         vatRate: satz,
@@ -2535,6 +2632,8 @@ export default function InvoicesView() {
         ruecklassProzent: ruecklass?.prozent ?? null,
         ruecklassBetrag: ruecklass?.betrag ?? null,
         ruecklassBis: ruecklass?.bis || null,
+        ruecklassGrundlage: ruecklass?.grundlage ?? null,
+        ruecklassBasis: ruecklass?.basis ?? null,
         subtotalNetto: beleg.subtotalNetto,
         // null statt undefined: „kein Rabatt" soll als bewusster Wert in der
         // Zeile stehen, nicht als fehlendes Feld.
@@ -2559,7 +2658,7 @@ export default function InvoicesView() {
         gesamtVat: abzuege.length > 0 ? summen.gesamtVat : undefined,
         gesamtBrutto: abzuege.length > 0 ? summen.gesamtBrutto : undefined,
         skontoProzent: skonto?.skontoProzent ?? null,
-        skontoBis: skonto?.skontoBis ?? null,
+        skontoTage: skonto ? rates.skontoTage : null,
         paymentStatus: 'Offen',
         // Leerstring statt undefined: ein leeres Feld sagt ehrlich
         // „nicht angegeben".
@@ -2579,7 +2678,7 @@ export default function InvoicesView() {
         STORNIEREN UND NEU AUSSTELLEN IN EINEM ZUG (V6): scheitert das
         Ausstellen, bleibt auch der Storno aus — die alte gilt weiter.
       */
-      const { id: neueId, invoiceNumber: reserved } = ersatz
+      const ausgestellt = ersatz
         ? await rechnungErsetzen(user.companyId, { id: ersatz.alt.id, grund: ersatz.grund }, neueRechnung, {
             praefix: vorsaetze.rechnung,
             versuch: versuchDiesesAusstellens.kennung,
@@ -2597,6 +2696,7 @@ export default function InvoicesView() {
             bis zu ihrem Storno gesperrt.
           */
           zeitbuchungenMinuten(beleg.linkedEntries, beleg.entries));
+      const { id: neueId, invoiceNumber: reserved } = ausgestellt;
       const ersetzt = ersatz?.alt;
 
       // Ab jetzt steht die Rechnung. PDF-Ausgabe ist ein unabhängiger Folgeschritt.
@@ -2613,8 +2713,8 @@ export default function InvoicesView() {
           },
           leistungsort,
           invoiceNumber: reserved,
-          invoiceDate,
-          dueDate,
+          invoiceDate: ausgestellt.invoiceDate ?? '',
+          dueDate: ausgestellt.dueDate ?? '',
           // Der GEÄNDERTE Zeitraum, nicht der abgeleitete: auf dem Beleg steht,
           // was im Feld steht.
           assembled: {
@@ -2639,8 +2739,8 @@ export default function InvoicesView() {
           customerVatId: uidNormalisieren(kundenUid),
           steuerbefreiung: brauchtBefreiung ? steuerbefreiung.trim() : undefined,
           bestellnummer: bestellnummer.trim() || undefined,
-          ruecklass: ruecklass ? { art: ruecklass.art, prozent: ruecklass.prozent, betrag: ruecklass.betrag, bis: ruecklass.bis } : null,
-          skonto,
+          ruecklass: ruecklass ? { art: ruecklass.art, prozent: ruecklass.prozent, betrag: ruecklass.betrag, bis: ruecklass.bis, grundlage: ruecklass.grundlageText() } : null,
+          skonto: skonto && { ...skonto, skontoBis: ausgestellt.skontoBis ?? '' },
         });
       };
       try { await pdfErzeugen(); }
@@ -2650,6 +2750,18 @@ export default function InvoicesView() {
       toast.success(ersetzt
         ? `Rechnung ${reserved} erstellt — ${ersetzt.invoiceNumber} ist storniert`
         : `Rechnung ${reserved} erstellt`);
+      // Die Vorschau hat mit dem Tag des Geräts gerechnet — weicht er ab, soll es niemand erst am Beleg merken.
+      if (ausgestellt.invoiceDate && ausgestellt.invoiceDate !== heute) {
+        toast.wichtig(`Rechnung ${reserved} trägt das Datum ${datumAT(ausgestellt.invoiceDate)}. Das Datum dieses Geräts (${datumAT(heute)}) stimmt nicht — bitte berichtigen.`);
+      }
+      /*
+        MIT DER SCHLUSSRECHNUNG WERDEN DIE DECKUNGSRÜCKLÄSSE FÄLLIG (G-3):
+        angeboten für alle Teilrechnungen der Baustelle, an denen noch einer
+        offen ist — am Fälligkeitstag der Schlussrechnung, vorgewählt.
+      */
+      const tag = ausgestellt.dueDate ?? '';
+      const zuStellen = art === 'schluss' && tag ? faelligZuStellen(teileDerBaustelle, tag) : [];
+      if (zuStellen.length > 0) setDeckungFaellig({ teile: zuStellen, tag, schluss: reserved });
       /*
         WAR AUF DIE ALTE SCHON GEZAHLT, ist das jetzt ein Guthaben — die
         Stornorechnung sagt „verrechnen“. Angeboten wird, es gleich auf die
@@ -2736,9 +2848,11 @@ export default function InvoicesView() {
     return verzugszinsen({
       /*
         JEDER TAG AUF DEN BETRAG, DER AN IHM OFFEN WAR (G3): mit den Eingängen
-        auf die Rechnung (ohne Mahnkosten — sie begleichen die Mahnung).
+        auf die Rechnung (ohne Mahnkosten — sie begleichen die Mahnung). Auch
+        ohne Rechnungskorrektur: was gemindert ist, war nie geschuldet und
+        trägt für keinen Tag Zinsen (G-10).
       */
-      zahlungen: zahlungen?.filter((z) => z.art !== 'Mahnkosten').map((z) => ({ datum: z.datum, betrag: z.betrag })),
+      zahlungen: zahlungen?.filter((z) => z.art !== 'Mahnkosten' && z.art !== 'Rechnungskorrektur').map((z) => ({ datum: z.datum, betrag: z.betrag })),
       stufe,
       // Ohne einen Rücklass, der noch nicht fällig ist (seit 05.10.2026).
       rest: mahnbar(inv, datum).rest,
@@ -2882,15 +2996,17 @@ export default function InvoicesView() {
   }
 
   /*
-    DIE MAHNUNGEN DER OFFENEN RECHNUNG — nur, wenn sie gemahnt ist. Neu
-    geholt, sobald eine weitere Stufe dazukommt (`gemahntAm`, `mahnstufe`):
-    sonst fehlte die gerade erzeugte Mahnung in der Liste.
+    DIE MAHNUNGEN DER OFFENEN RECHNUNG. Neu geholt, sobald eine Stufe
+    dazukommt oder zurückgenommen wird (`gemahntAm`, `mahnstufe`): sonst
+    fehlte die gerade erzeugte Mahnung in der Liste. Auch ohne Mahnstufe —
+    eine zurückgenommene Mahnung steht nur hier (G-7).
   */
   const detailId = detailFuer?.id;
   const detailStand = detailId
     ? [...invoices, ...offeneRechnungen].find((i) => i.id === detailId) ?? detailFuer
     : null;
-  const detailMahnKey = detailStand?.mahnstufe ? `${detailId}|${detailStand.mahnstufe}|${detailStand.gemahntAm ?? ''}` : null;
+  // Die Projektleitung darf keine Mahnungen lesen — sie wird gar nicht erst gefragt.
+  const detailMahnKey = detailId && !nurLesen ? `${detailId}|${detailStand?.mahnstufe ?? 0}|${detailStand?.gemahntAm ?? ''}` : null;
   useEffect(() => {
     if (!user || !detailId || !detailMahnKey) {
       setDetailMahnungen(null);
@@ -2914,8 +3030,7 @@ export default function InvoicesView() {
     if (!user) return;
     try {
       const liste = await listMahnungenZurRechnung(user.companyId, inv.id);
-      const juengste = [...liste].sort((x, y) => y.stufe - x.stufe || y.datum.localeCompare(x.datum)
-        || (y.angelegtAm ?? 0) - (x.angelegtAm ?? 0))[0];
+      const juengste = juengsteMahnung(liste);
       if (!juengste) {
         toast.error(`Zu ${inv.invoiceNumber} ist keine Mahnung gespeichert.`);
         return;
@@ -3023,7 +3138,7 @@ export default function InvoicesView() {
       try {
         // Skonto und Umbuchung (V7) sind kein Geld, das kam.
         const zahlungen = (await listZahlungenImZeitraum(user.companyId, von, heute))
-          .filter((z) => z.art !== 'Skonto' && z.art !== 'Umbuchung');
+          .filter((z) => z.art !== 'Skonto' && z.art !== 'Umbuchung' && z.art !== 'Rechnungskorrektur');
         const ids = [...new Set(zahlungen.map((z) => z.invoiceId))];
         const zeilen = ids.length ? await listInvoicesByIds(user.companyId, ids) : [];
         if (!weg) {
@@ -3093,7 +3208,8 @@ export default function InvoicesView() {
   }, [abdeckungFehler, unverrechnetDB, offeneLeistung, offeneStunden, company?.modules]);
 
   const zeigtUnverrechnet = !nurLesen && nichtVerrechnet.length > 0;
-  const zeigtMahnlauf = !nurLesen && !forderungenFehler && (lauf.zeilen.length > 0 || lauf.ausgereizt.length > 0);
+  const zeigtMahnlauf = !nurLesen && !forderungenFehler
+    && (lauf.zeilen.length > 0 || lauf.ausgereizt.length > 0 || mahnkosten.zeilen.length > 0);
   /*
     Ein Weg von außen (`?zeige=…`) landet bei seiner Karte, nicht oben über
     der Liste — einmal, sobald sie da ist; danach rollt die Seite nicht mehr
@@ -3168,22 +3284,28 @@ export default function InvoicesView() {
 
   /**
    * Der Rücklass dieser Rechnung — oder keiner. Grundlage ist die ganze
-   * Leistung, einbehalten wird höchstens, was die Rechnung noch fordert.
+   * Leistung samt den Teilrechnungen (G-3), einbehalten wird höchstens, was
+   * die Rechnung noch fordert.
    */
   const ruecklassArt = ruecklassArtFuer(art);
+  const ruecklassVorschlag = ruecklassArt ? ruecklassVorgabe(betriebSaetze, ruecklassArt) : null;
+  const ruecklassProzent = ruecklassSatz === undefined ? ruecklassVorschlag?.prozent ?? null : ruecklassSatz;
+  const ruecklassBis = ruecklassTag ?? (ruecklassArt === 'haft' ? haftruecklassBisVorschlag(leistungBis || todayStr()) : '');
+  const ruecklassBasis = ruecklassVon ?? ruecklassVorschlag?.basis ?? 'brutto';
   const ruecklass = useMemo(() => {
     if (!ruecklassAn || !ruecklassArt || !summen || !(ruecklassProzent && ruecklassProzent > 0)) return null;
+    const grundlage = ruecklassGrundlage({ art, basis: ruecklassBasis, summen, teile: teileDerBaustelle.filter(hatBelege) });
     return {
       art: ruecklassArt,
       prozent: ruecklassProzent,
-      betrag: ruecklassBetrag({
-        grundlageBrutto: summen.gesamtBrutto,
-        prozent: ruecklassProzent,
-        forderungBrutto: summen.totalBrutto,
-      }),
+      betrag: ruecklassBetrag({ grundlage, prozent: ruecklassProzent, forderungBrutto: summen.totalBrutto }),
       bis: ruecklassBis,
+      basis: ruecklassBasis,
+      grundlage,
+      grundlageText: (betrag?: (n: number) => string) =>
+        ruecklassGrundlageText({ ...summen, ruecklassGrundlage: grundlage, ruecklassBasis }, betrag),
     };
-  }, [ruecklassAn, ruecklassArt, summen, ruecklassProzent, ruecklassBis]);
+  }, [ruecklassAn, ruecklassArt, summen, ruecklassProzent, ruecklassBis, ruecklassBasis, art, teileDerBaustelle]);
 
   /*
     WAS NACH DEM AUSSTELLEN EINGEFROREN IST, STEHT VORHER DA (G1): Zahlungsziel,
@@ -3203,7 +3325,13 @@ export default function InvoicesView() {
       : null),
     [summen, rates, art, ruecklass],
   );
-  const konditionenAbweichend = useMemo(() => konditionenAbweichungen(rates, betriebSaetze), [rates, betriebSaetze]);
+  const konditionenAbweichend = useMemo(
+    () => konditionenAbweichungen(rates, betriebSaetze, kundeDerVorschau),
+    [rates, betriebSaetze, kundeDerVorschau],
+  );
+  /** Steht die Angabe beim Kunden, sagt die Vorschau es — sonst sähe 30 statt 14 Tagen wie ein Versehen aus. */
+  const lautKunde = (an: boolean) => (an ? ' — laut Kunde' : '');
+  const skontoLautKunde = skontoProzent != null && skontoProzent === (rates.skontoProzent ?? 0) && (skontoTage ?? undefined) === rates.skontoTage;
 
   /*
     OHNE POSITIONEN ODER ÜBER NULL EURO GIBT ES KEINE RECHNUNG (Prüflauf
@@ -3331,11 +3459,15 @@ export default function InvoicesView() {
         ÜBER ALLE ZEITRÄUME, nicht nur über den gewählten: die Anzahlung liegt
         typischerweise Monate vor der Schlussrechnung.
       */
-      const [bau, zeilen, fehlAbzug, vorher] = await Promise.all([
+      const [bau, stand, zeilen, fehlAbzug, vorher] = await Promise.all([
         import('./exportDateien'),
+        // Was schon bei der Kanzlei liegt (G-9). Ohne ihn stünde eine Gegenbuchung womöglich zweimal: dann lieber kein Export.
+        exportStandLaden(user.companyId),
         listInvoicesInRange(user.companyId, exportVon, exportBis),
         schlussrechnungenOhneAbzug(),
-        rechnungsnummernVorZeitraum(user.companyId, exportVon),
+        rechnungsnummernVorZeitraum(
+          user.companyId, exportVon, schemaIm(company?.nummernschema, Number(exportVon.slice(0, 4))).durchlaufend,
+        ),
       ]);
       /*
         DIE KUNDEN DIESER RECHNUNGEN, bevor das Ausgangsbuch steht: die UID
@@ -3357,6 +3489,7 @@ export default function InvoicesView() {
       */
       if (!bau) throw new Error('Baustein des Exports fehlt');
       setExportBau(bau);
+      setExportStand(stand);
       setExportZeilen(zeilen);
       setOhneAbzug(fehlAbzug);
       /*
@@ -3409,7 +3542,10 @@ export default function InvoicesView() {
       const geholt = await listInvoicesByIds(user.companyId, fehlen);
       // Altbestand ohne Art ist `einzel` — so belegt die Datenbank die Spalte vor.
       return new Map(geholt.map((r) => [
-        r.id, { art: r.art ?? 'einzel', reverseCharge: r.reverseCharge, vatRate: r.vatRate },
+        r.id, {
+          art: r.art ?? 'einzel', reverseCharge: r.reverseCharge, vatRate: r.vatRate,
+          invoiceDate: r.invoiceDate, totalBrutto: r.totalBrutto, bezahltBetrag: r.bezahltBetrag, korrekturBrutto: r.korrekturBrutto,
+        },
       ]));
     } catch {
       return new Map();
@@ -3468,6 +3604,12 @@ export default function InvoicesView() {
           „Frist 08.10." in Gelb sah aus, als sei noch etwas zu tun
           (Prüflauf 24.09.2026, F14).
         */}
+        {/* Gemindert (G-10): sonst passte der offene Rest nicht zum Betrag daneben. */}
+        {(inv.korrekturBrutto ?? 0) > 0 && (
+          <span className="rechnung-angabe">
+            um {euro(inv.korrekturBrutto!)} gemindert mit <Nummer>{inv.korrekturNummern}</Nummer>
+          </span>
+        )}
         {!!inv.mahnstufe &&
           (['Bezahlt', 'Überzahlt', 'Storniert'].includes(inv.paymentStatus) ? (
             <span className="rechnung-angabe">
@@ -3495,6 +3637,11 @@ export default function InvoicesView() {
         {stand.guthaben > 0 && (
           <span className="rechnung-angabe text-warning">
             Guthaben des Kunden: {euro(stand.guthaben)} — zurückzuzahlen
+          </span>
+        )}
+        {mahnkosten.jeRechnung.has(inv.id) && (
+          <span className="rechnung-angabe text-warning">
+            Mahnkosten offen: <span className="whitespace-nowrap">{euro(mahnkosten.jeRechnung.get(inv.id)!)}</span>
           </span>
         )}
         {inv.cancellationNote && (
@@ -3589,6 +3736,10 @@ export default function InvoicesView() {
     Einträge, dieselben Bedingungen, dieselben Beschriftungen; „Ansehen“ ist
     das Fenster selbst, „PDF erneut laden“ sein Knopf „PDF laden“.
   */
+  /** Was an Mahnkosten offen ist, aus den Mahnungen des offenen Fensters — 0, solange sie laden oder fehlen. */
+  const mahnkostenVon = (inv: WithId<Invoice>) =>
+    (nurLesen || detailMahnungen?.fuer !== inv.id ? 0 : mahnkostenRest(detailMahnungen.liste, inv));
+
   const rechnungAktionen = (inv: WithId<Invoice>): RechnungAktion[] => {
     const pdf: RechnungAktion = { label: 'PDF laden', onSelect: () => void redownload(inv) };
     /*
@@ -3611,6 +3762,9 @@ export default function InvoicesView() {
     // Die E-Rechnung verschickt, wer verrechnet; die Projektleitung liest nur.
     if (nurLesen) return [pdf];
     const stand = zahlstand(inv);
+    // Erst wenn die Rechnung selbst bezahlt ist; vorher gehören die Mahnkosten zur Forderung.
+    const beglichen = inv.paymentStatus === 'Bezahlt' || inv.paymentStatus === 'Überzahlt';
+    const nurMahnkosten = beglichen ? mahnkostenVon(inv) : 0;
     return [
       /*
         ZAHLUNG ERFASSEN STATT „AUF BEZAHLT SETZEN".
@@ -3637,7 +3791,7 @@ export default function InvoicesView() {
             : inv.paymentStatus === 'Bezahlt' || inv.paymentStatus === 'Überzahlt'
               ? 'Weitere Zahlung erfassen …'
               : 'Zahlung erfassen',
-        onSelect: ausDemFenster(() => void zahlungOeffnen(inv)),
+        onSelect: ausDemFenster(() => void zahlungOeffnen(inv, nurMahnkosten)),
         haupt: imArbeitsstand(inv),
       },
       /*
@@ -3661,6 +3815,24 @@ export default function InvoicesView() {
           }]
         : []),
       /*
+        AUF DIE MAHNKOSTEN VERZICHTEN (G-8) — und es sich anders überlegen.
+        Nicht im Supporteinblick: auf Geld verzichtet nur der Betrieb.
+      */
+      ...(nurMahnkosten > 0 && !einblick
+        ? [{ label: 'Auf Mahnkosten verzichten …', onSelect: ausDemFenster(() => setMahnFolge({ art: 'verzichten', inv, offen: nurMahnkosten })) }]
+        : []),
+      ...(inv.mahnkostenVerzichtAm && !einblick && mahnkostenVon({ ...inv, mahnkostenVerzichtAm: null }) > 0 && nurMahnkosten <= 0
+        ? [{ label: 'Verzicht auf Mahnkosten aufheben …', onSelect: ausDemFenster(() => setMahnFolge({ art: 'aufheben', inv })) }]
+        : []),
+      /*
+        NICHTS ZU ZAHLEN, ABER „OFFEN“ (Grenze 29): eine ältere
+        Schlussrechnung, deren Rest null ist. Ein Eingang über null Euro geht
+        nicht; die Datenbank rechnet auf Wunsch nach.
+      */
+      ...(inv.paymentStatus !== 'Storniert' && imArbeitsstand(inv) && stand.rest <= 0 && stand.guthaben <= 0 && !einblick
+        ? [{ label: 'Zahlstand neu rechnen', onSelect: ausDemFenster(() => void zahlstandRechnen(inv)) }]
+        : []),
+      /*
         DIE BANKGARANTIE (seit 10.10.2026): nur, wo ein Rücklass offen ist —
         oder schon abgelöst wurde, dann zum Ändern oder Zurücknehmen.
       */
@@ -3668,6 +3840,17 @@ export default function InvoicesView() {
         ? [{
             label: inv.ruecklassGarantieAm ? 'Bankgarantie ändern …' : 'Rücklass durch Bankgarantie ablösen …',
             onSelect: ausDemFenster(() => setGarantieFuer(inv)),
+          }]
+        : []),
+      /*
+        DEN DECKUNGSRÜCKLASS FÄLLIG STELLEN (G-3) — angeboten wird es nach der
+        Schlussrechnung; hier geht es auch später und wieder zurück. Nicht nach
+        einer Ablöse durch Bankgarantie und nicht im Supporteinblick.
+      */
+      ...(inv.ruecklassArt === 'deckung' && inv.paymentStatus !== 'Storniert' && !inv.ruecklassGarantieAm && offenerRuecklass(inv) > 0 && !einblick
+        ? [{
+            label: inv.ruecklassFaelligGestellt ? 'Fälligkeit des Deckungsrücklasses ändern …' : 'Deckungsrücklass fällig stellen …',
+            onSelect: ausDemFenster(() => setDeckungFaellig({ teile: [inv], tag: inv.ruecklassFaelligGestellt ?? todayStr() })),
           }]
         : []),
       pdf,
@@ -3687,6 +3870,14 @@ export default function InvoicesView() {
               ergibt sich aus Zahlungsziel und Eingängen; die Datenbank lässt
               nichts anderes mehr zu. Die Korrektur ist der Storno.
             */
+            /*
+              WENIGER ALS VERRECHNET (G-10): Rückgabe oder Nachlass, ohne die
+              Rechnung aufzuheben. Nicht im Supporteinblick — einen Beleg
+              stellt der Betrieb aus — und nicht, wo nichts mehr übrig ist.
+            */
+            ...(!einblick && (inv.gesamtNetto ?? inv.totalNetto) > (inv.korrekturNetto ?? 0)
+              ? [{ label: 'Rechnungskorrektur ausstellen …', onSelect: ausDemFenster(() => setKorrektur({ art: 'ausstellen', inv })) }]
+              : []),
             /*
               DIE HÄUFIGSTE KORREKTUR IN EINEM ZUG (V6/F4): falscher Preis,
               falsche Anschrift. Die neue Rechnung kommt mit allem aus dieser
@@ -3739,6 +3930,16 @@ export default function InvoicesView() {
           ]),
     ];
   };
+
+  async function zahlstandRechnen(inv: WithId<Invoice>) {
+    try {
+      const neu = await zahlstandNeuRechnen(inv.id);
+      offeneNeuLaden();
+      toast.success(`Rechnung ${inv.invoiceNumber}: Zahlstand „${neu}“`);
+    } catch (err) {
+      toast.error(grundAus(err, 'Der Zahlstand konnte nicht neu gerechnet werden.'));
+    }
+  }
 
   /** Die Zeile einer Rechnung — und, falls es sie gibt, die ihrer Stornorechnung direkt darunter. */
   const rechnungZeile = (inv: WithId<Invoice>) => (
@@ -3969,6 +4170,14 @@ export default function InvoicesView() {
         </Hinweiszeile>
       )}
 
+      {mahnkosten.fehler && (
+        <Hinweiszeile stufe="warn" role="status">
+          <p>
+            <strong>Offene Mahnkosten konnten nicht geladen werden.</strong> Bitte die Seite neu laden.
+          </p>
+        </Hinweiszeile>
+      )}
+
       {/*
         NEBENEINANDER AM SCHREIBTISCH (E98): zwei zugeklappte Karten über die
         ganze Breite untereinander waren zwei Streifen mit je einer Zeile.
@@ -3984,6 +4193,9 @@ export default function InvoicesView() {
           kundeDerRechnung={kundeDerRechnung}
           setDetailFuer={setDetailFuer}
           mahnenOeffnen={mahnenOeffnen}
+          mahnkosten={mahnkosten.zeilen}
+          zahlungOeffnen={(inv, offen) => void zahlungOeffnen(inv, offen)}
+          verzichten={einblick ? undefined : (inv, offen) => setMahnFolge({ art: 'verzichten', inv, offen })}
         />
       )}
       {zeigtUnverrechnet && (
@@ -4254,9 +4466,10 @@ export default function InvoicesView() {
               <InfoHint about="die Konditionen dieser Rechnung">
                 Die Änderung gilt nur für diese Rechnung. Stundensätze und Zuschläge wirken beim
                 (erneuten) Zusammenstellen; Zahlungsziel, Skonto und Umsatzsteuer stehen gleich unter
-                den Summen der Vorschau, samt Hinweis, wo sie vom Betrieb abweichen. Nach dem
-                Ausstellen, beim Verwerfen, Schließen oder Wechsel der Baustelle gelten wieder die
-                Sätze des Betriebs aus den Einstellungen.
+                den Summen der Vorschau, samt Hinweis, wo sie von der Vorgabe abweichen. Vorgabe sind
+                die Sätze des Betriebs aus den Einstellungen; Zahlungsziel, Skonto und Nachlass aus
+                der Kundenakte gehen ihnen vor. Nach dem Ausstellen, beim Verwerfen, Schließen oder
+                Wechsel der Baustelle gilt wieder die Vorgabe.
               </InfoHint>
             </p>
             <FormGrid>
@@ -4842,17 +5055,17 @@ export default function InvoicesView() {
                 <div className="rechnung-detail-zeile">
                   <dt className="shrink-0 text-ink-muted">Zahlungsziel</dt>
                   <dd className="text-right text-ink">
-                    {`${rates.dueDays} ${rates.dueDays === 1 ? 'Tag' : 'Tage'}, bis ${datumAT(zahlungsAngaben.zahlungsziel)}`}
+                    {`${rates.dueDays} ${rates.dueDays === 1 ? 'Tag' : 'Tage'}, bis ${datumAT(zahlungsAngaben.zahlungsziel)}${lautKunde(zahlungszielTage === rates.dueDays)}`}
                   </dd>
                 </div>
                 <div className="rechnung-detail-zeile">
                   <dt className="shrink-0 text-ink-muted">Skonto</dt>
                   <dd className="text-right text-ink">
                     {zahlungsAngaben.skonto
-                      ? `${prozent(zahlungsAngaben.skonto.skontoProzent)} bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}`
+                      ? `${prozent(zahlungsAngaben.skonto.skontoProzent)} bei Zahlung bis ${datumAT(zahlungsAngaben.skonto.skontoBis)}: ${euro(zahlungsAngaben.skonto.betrag)}${lautKunde(skontoLautKunde)}`
                       : zahlungsAngaben.skontoNichtFuerArt
                         ? 'keines — Skonto gibt es nur auf Rechnung und Schlussrechnung'
-                        : 'keines'}
+                        : `keines${lautKunde(skontoLautKunde)}`}
                   </dd>
                 </div>
                 {ruecklassArt && (
@@ -4860,7 +5073,7 @@ export default function InvoicesView() {
                     <dt className="shrink-0 text-ink-muted">Rücklass</dt>
                     <dd className="text-right text-ink">
                       {ruecklass
-                        ? `${RUECKLASS_NAME[ruecklass.art]} ${prozent(ruecklass.prozent)}: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
+                        ? `${RUECKLASS_NAME[ruecklass.art]} ${prozent(ruecklass.prozent)}${ruecklass.grundlageText(euro)}: ${euro(ruecklass.betrag)}, ${ruecklass.bis ? `fällig am ${datumAT(ruecklass.bis)}` : 'Fälligkeit fehlt'}`
                         : 'keiner'}
                     </dd>
                   </div>
@@ -4877,7 +5090,7 @@ export default function InvoicesView() {
               </dl>
               {konditionenAbweichend.length > 0 && (
                 <p className="text-fliess text-ink">
-                  <Warnung>Abweichend vom Betrieb</Warnung>{' '}
+                  <Warnung>{konditionenAbweichend.some((t) => t.includes('(Kunde ')) ? 'Abweichend von der Vorgabe' : 'Abweichend vom Betrieb'}</Warnung>{' '}
                   {aufzaehlung(konditionenAbweichend)}
                 </p>
               )}
@@ -4963,6 +5176,16 @@ export default function InvoicesView() {
               </Hinweiszeile>
             </div>
           )}
+          {kundeFehler && (
+            <div className="mt-4">
+              <Hinweiszeile stufe="warn" einzelheiten={<p>
+                Zahlungsziel, Skonto, Nachlass und UID stammen deshalb nicht aus der Kundenakte. Noch einmal
+                zusammenstellen holt sie nach.
+              </p>}>
+                <p>Die Angaben des Kunden konnten nicht geladen werden.</p>
+              </Hinweiszeile>
+            </div>
+          )}
           {ausgabenFehler && (
             <div className="mt-4">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
@@ -5033,16 +5256,18 @@ export default function InvoicesView() {
             der Rechnung, die die Ware enthielt. Bisher fiel sie aus der
             Vorschau (nur Offenes über null) — der Kunde bekam keine Gutschrift,
             und niemand erfuhr davon. Eine Position mit Minusmenge kennt die
-            Rechnung nicht (Menge und Preis sind nie negativ); die Gutschrift
-            stellt das Büro aus. Mit dem Anlegen verknüpft diese Rechnung die
-            Retoure (M2) — gesagt wird es hier, beim Zusammenstellen.
+            Rechnung nicht (Menge und Preis sind nie negativ); gemindert wird die
+            frühere, mit einer Rechnungskorrektur (G-10). Mit dem Anlegen verknüpft diese Rechnung die
+            Retoure (M2) — gesagt wird es hier, beim Zusammenstellen; danach
+            bleibt sie an der Rechnung und auf der Startseite stehen (G-10).
           */}
           {gutschriften.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
-                Der Kunde hat diese Ware bezahlt und bekommt eine Gutschrift — oder sie wird mit ihm auf
-                dieser Rechnung vereinbart (etwa als Nachlass). Nach dem Anlegen steht der Hinweis nicht
-                mehr da.
+                Der Kunde hat diese Ware schon verrechnet bekommen. An der Rechnung mit der Ware führt
+                „Rückgaben nach der Rechnung“ zur Rechnungskorrektur — oder sie wird mit ihm auf dieser
+                Rechnung vereinbart (etwa als Nachlass). Nach dem Anlegen steht die Rückgabe weiter an
+                der Rechnung mit der Ware und auf der Startseite, bis dort vermerkt ist, wie sie geklärt wurde.
               </p>}>
                 <p>Zurückgegeben, aber schon verrechnet.</p>
               </Hinweiszeile>
@@ -5135,11 +5360,32 @@ export default function InvoicesView() {
                 </p>
               )}
               {summen?.gutschrift && (
-                <p className="mt-3 text-meta font-normal text-danger" role="alert">
-                  Die Abzüge übersteigen die Gesamtleistung um {euro(-summen.totalBrutto)}. Das
-                  wäre eine Gutschrift, und die kann diese App noch nicht — sie lässt sich hier
-                  nicht anlegen.
-                </p>
+                /*
+                  DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24): seit es
+                  die Rechnungskorrektur gibt, ohne Storno — die Anzahlung
+                  bleibt gültig und wird nur um den Unterschied kleiner.
+                */
+                <div className="mt-3">
+                  <Hinweiszeile stufe="fehl" role="alert" einzelheiten={
+                    <ol className="list-decimal space-y-1 pl-5">
+                      <li>Die abgezogene Rechnung öffnen und mit „Rechnungskorrektur ausstellen“ um den Unterschied mindern.</li>
+                      <li>War sie schon bezahlt: Das Guthaben daran zurückzahlen oder auf eine offene Rechnung umbuchen.</li>
+                      <li>Diese Schlussrechnung neu beginnen — sie zieht dann den geminderten Betrag ab.</li>
+                    </ol>
+                  }>
+                    <p>
+                      Die Abzüge übersteigen die Gesamtleistung um <b>{euro(-summen.totalBrutto)}</b>. Zuerst eine
+                      abgezogene Rechnung mit einer Rechnungskorrektur mindern.
+                    </p>
+                  </Hinweiszeile>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {steuer.passend.filter((r) => abzuege.some((a) => a.invoiceId === r.id)).map((r) => (
+                      <Button key={r.id} variant="secondary" onClick={() => setDetailFuer(r)}>
+                        {r.invoiceNumber} öffnen
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -5311,8 +5557,13 @@ export default function InvoicesView() {
                 <InfoHint about="der Rabatt">
                   Der Rabatt geht auf das NETTO, nicht auf das Brutto — die Umsatzsteuer bemisst
                   sich am tatsächlich vereinbarten Entgelt. Die Bezeichnung steht auf der
-                  Rechnung; bleibt sie leer, erscheint dort nur „Rabatt“.
+                  Rechnung; bleibt sie leer, erscheint dort nur „Rabatt“. Ein Nachlass aus der
+                  Kundenakte steht bei Regie schon hier; Pauschale, Einheitspreis und Anzahlung
+                  tragen den Preis des Angebots.
                 </InfoHint>
+                {rabatt && gleicherRabatt(rabatt, nachlassDesKunden(kundeDerVorschau)) && (
+                  <span className="text-meta text-ink-muted">laut Kunde</span>
+                )}
               </div>
               <InputField
                 id="disc-label"
@@ -5355,17 +5606,16 @@ export default function InvoicesView() {
                       id="ruecklass-an"
                       label={`${RUECKLASS_NAME[ruecklassArt]} einbehalten`}
                       an={ruecklassAn}
-                      onChange={(wert) => {
-                        setRuecklassAn(wert);
-                        if (wert && !ruecklassBis && ruecklassArt === 'haft') {
-                          setRuecklassBis(haftruecklassBisVorschlag(todayStr()));
-                        }
-                      }}
+                      onChange={setRuecklassAn}
                     />
                     <InfoHint about="der Rücklass">
                       Der Kunde behält einen Teil des Betrags ein: der Haftrücklass bis zum Ende der
-                      Gewährleistung (vorgeschlagen sind drei Jahre), der Deckungsrücklass einer
-                      Teilrechnung, bis abgerechnet ist. Die Umsatzsteuer steht voll auf der Rechnung.
+                      Gewährleistung (vorgeschlagen sind drei Jahre ab dem Ende der Leistung und 30 Tage
+                      für die Freigabe, ÖNORM B 2110), der Deckungsrücklass einer Teilrechnung, bis
+                      abgerechnet ist. Der Haftrücklass der Schlussrechnung rechnet von der ganzen Leistung
+                      samt den Teilrechnungen; danach lassen sich deren Deckungsrücklässe fällig stellen.
+                      Satz und Bemessung (brutto oder netto) bestimmt der Vertrag, die Vorgaben stehen in
+                      den Einstellungen. Die Umsatzsteuer steht voll auf der Rechnung.
                       „Zu mahnen“ übergeht den Rücklass bis zur Fälligkeit; 30 Tage davor erinnert die
                       Startseite daran. Ein Skonto gilt auf den Zahlbetrag, also ohne den Rücklass.
                       Löst eine Bankgarantie den Rücklass ab, wird er an diesem Tag fällig (an der
@@ -5379,15 +5629,24 @@ export default function InvoicesView() {
                         label="Rücklass (%)"
                         wert={ruecklassProzent}
                         leerAls={null}
-                        onWert={setRuecklassProzent}
+                        onWert={setRuecklassSatz}
                       />
                       <InputField
                         id="ruecklass-bis"
                         label="Fällig am"
                         type="date"
                         value={ruecklassBis}
-                        onChange={(e) => setRuecklassBis(e.target.value)}
+                        onChange={(e) => setRuecklassTag(e.target.value)}
                       />
+                      <SelectField
+                        id="ruecklass-basis"
+                        label="Bemessen von"
+                        value={ruecklassBasis}
+                        onChange={(e) => setRuecklassVon(e.target.value === 'netto' ? 'netto' : 'brutto')}
+                      >
+                        <option value="brutto">Rechnungsbetrag brutto</option>
+                        <option value="netto">Rechnungsbetrag netto</option>
+                      </SelectField>
                     </FormGrid>
                   )}
                   {/* Betrag und Zahlbetrag stehen seit G1 (15.11.2026) unter den Summen, in „Zahlung“. */}
@@ -5608,8 +5867,7 @@ export default function InvoicesView() {
           'Zuerst steht, was noch offen ist: überfällig, Guthaben zum Zurückzahlen, ' +
           'dann nach Fälligkeit; „Erledigt“ und „Alle“ zeigen den Rest, die Auswahl daneben ' +
           'einen einzelnen Stand. Eine Zeile öffnet die Rechnung mit allen Handlungen. ' +
-          'Der Status „Überfällig“ wird beim Öffnen dieser Ansicht automatisch gesetzt, ' +
-          'sobald das Zahlungsziel überschritten ist. „Teilbezahlt“ und „Bezahlt“ ergeben ' +
+          '„Überfällig“ ist eine Rechnung ab dem Tag nach ihrem Zahlungsziel. „Teilbezahlt“ und „Bezahlt“ ergeben ' +
           'sich aus den erfassten Zahlungen („Zahlung erfassen“ in der Rechnung). ' +
           'Gelöscht wird keine Rechnung — sie bleibt sieben Jahre in den Büchern. Die ' +
           'Korrektur ist der Storno: er behält die Rechnungsnummer (sie darf in der Reihe ' +
@@ -5651,13 +5909,13 @@ export default function InvoicesView() {
                sieben Werten passten Segmente am Handy nicht in eine Zeile. */
             zusatz={
               <SelectField id="invfilter" label="" aria-label="Rechnungen nach Status filtern"
-                value={(FILTERSTATI as readonly string[]).includes(filter) ? filter : 'alle'}
+                value={(STANDWAHL as readonly string[]).includes(filter) ? filter : 'alle'}
                 onChange={(e) => {
                   vorDerSuche.current = null;
                   filterSetzen(e.target.value === 'alle' ? 'alle' : (e.target.value as RechnungsFilter));
                 }}>
                 <option value="alle">Jeder Stand</option>
-                {FILTERSTATI.map((st) => <option key={st} value={st}>{st}</option>)}
+                {(nurLesen ? FILTERSTATI : STANDWAHL).map((st) => <option key={st} value={st}>{st}</option>)}
               </SelectField>
             }
           />
@@ -5780,6 +6038,10 @@ export default function InvoicesView() {
           exportZahlungen={exportZahlungen}
           setExportZahlungen={setExportZahlungen}
           exportVorher={exportVorher}
+          nummernschema={company?.nummernschema}
+          buchhaltung={company?.rates?.buchhaltung}
+          exportStand={exportStand}
+          setExportStand={setExportStand}
           exportVorArten={exportVorArten}
           ohneAbzug={ohneAbzug}
           konten={konten}
@@ -5789,27 +6051,6 @@ export default function InvoicesView() {
         />
       )}
 
-      <StornoFenster
-        aufheben={aufheben}
-        setAufheben={setAufheben}
-        stornoBeleg={stornoBeleg}
-        setStornoBeleg={setStornoBeleg}
-        stornorechnungDrucken={stornorechnungDrucken}
-        toCancel={toCancel}
-        setToCancel={setToCancel}
-        cancelNote={cancelNote}
-        setCancelNote={setCancelNote}
-        stornoFolge={stornoFolge}
-        stornoAbgezogen={stornoAbgezogen}
-        stornoPrueftNoch={stornoPrueftNoch}
-        setStundenStand={setStundenStand}
-        ersetzenFrage={ersetzenFrage}
-        setErsetzenFrage={setErsetzenFrage}
-        ersetzenGrund={ersetzenGrund}
-        setErsetzenGrund={setErsetzenGrund}
-        ersetzenVorbereiten={ersetzenVorbereiten}
-      />
-
       {/*
         DAS SEITENFENSTER ZEIGT DEN STAND VON JETZT, nicht den vom Antippen:
         nach einer Zahlung oder einem Storno stünden sonst die alten
@@ -5817,7 +6058,7 @@ export default function InvoicesView() {
       */}
       {(() => {
         const kopf = detailFuer
-          ? [...invoices, ...(serverTreffer ?? []), ...(zahlSicht?.zeilen ?? []), ...offeneRechnungen]
+          ? [...invoices, ...(serverTreffer ?? []), ...(zahlSicht?.zeilen ?? []), ...offeneRechnungen, ...mahnkosten.zeilen.map((z) => z.rechnung)]
             .find((i) => i.id === detailFuer.id) ?? detailFuer
           : null;
         /*
@@ -5840,12 +6081,29 @@ export default function InvoicesView() {
             onClose={() => setDetailFuer(null)}
             aktionen={inv && geladen?.inv ? rechnungAktionen(inv) : []}
             mahnungen={inv && detailMahnungen?.fuer === inv.id
-              ? detailMahnungen.liste.map((m): MahnungZeile => ({
-                  id: m.id, titel: TEXTE[m.stufe as Mahnstufe]?.titel ?? 'Mahnung', datum: m.datum, frist: m.frist,
-                  von: m.gemahntVonName,
+              ? detailMahnungen.liste.map((m) => ({
+                  ...mahnungZeile(m),
+                  // Nur die jüngste gültige (G-7); im Supporteinblick und nach einem Storno nicht — die Datenbank wiese es ab.
+                  ...(m.id === juengsteMahnung(detailMahnungen.liste)?.id && !nurLesen && !einblick && inv.paymentStatus !== 'Storniert'
+                    ? { onZuruecknehmen: ausDemFenster(() => setMahnFolge({ art: 'zuruecknehmen', inv, mahnung: m })) }
+                    : {}),
                 }))
               : []}
+            mahnkostenOffen={inv ? mahnkostenVon(inv) : 0}
+            onRueckgabe={inv && !nurLesen && !einblick
+              ? (r) => ausDemFenster(() => setMahnFolge({ art: 'rueckgabe', inv, rueckgabe: r }))()
+              : undefined}
             onMahnungLaden={(id) => void mahnungErneutLaden(id)}
+            onKorrektur={inv && geladen?.inv && !nurLesen
+              ? {
+                  eRechnung: (k, aufgehoben) => ausDemFenster(() => setERechnungFuer({ inv, storno: false, korrektur: k, aufgehoben }))(),
+                  // Einen Beleg stellt der Betrieb aus, nicht der Support.
+                  ...(einblick || inv.paymentStatus === 'Storniert' ? {} : {
+                    aufheben: (k) => ausDemFenster(() => setKorrektur({ art: 'aufheben', inv, korrektur: k }))(),
+                    rueckgaben: (rs) => ausDemFenster(() => setKorrektur({ art: 'ausstellen', inv, rueckgaben: rs }))(),
+                  }),
+                }
+              : undefined}
             verlauf={inv && user && verlaufSichtbar(user.role, 'rechnung', !!einblick)
               ? <ObjektVerlauf companyId={user.companyId} objektart="rechnung" objektId={inv.id} />
               : null}
@@ -5853,10 +6111,46 @@ export default function InvoicesView() {
         );
       })()}
       <Suspense fallback={null}>
-      {garantieGeladen && <BankgarantieDialog inv={garantieFuer} onClose={() => setGarantieFuer(null)} />}
+      {garantieGeladen && (
+        <BankgarantieDialog
+          inv={garantieFuer}
+          faellig={deckungFaellig}
+          onClose={() => { setGarantieFuer(null); setDeckungFaellig(null); }}
+        />
+      )}
+      {stornoGeladen && (
+        <StornoFenster
+          aufheben={aufheben}
+          setAufheben={setAufheben}
+          stornoBeleg={stornoBeleg}
+          setStornoBeleg={setStornoBeleg}
+          stornorechnungDrucken={stornorechnungDrucken}
+          toCancel={toCancel}
+          setToCancel={setToCancel}
+          cancelNote={cancelNote}
+          setCancelNote={setCancelNote}
+          stornoFolge={stornoFolge}
+          stornoAbgezogen={stornoAbgezogen}
+          stornoPrueftNoch={stornoPrueftNoch}
+          setStundenStand={setStundenStand}
+          ersetzenFrage={ersetzenFrage}
+          setErsetzenFrage={setErsetzenFrage}
+          ersetzenGrund={ersetzenGrund}
+          setErsetzenGrund={setErsetzenGrund}
+          ersetzenVorbereiten={ersetzenVorbereiten}
+          korrektur={korrektur}
+          setKorrektur={setKorrektur}
+          company={company}
+          betriebsSatz={betriebSaetze.vatRate}
+          praefix={vorsaetze.rechnung}
+        />
+      )}
+      {mahnFolgeGeladen && <MahnFolgeFenster folge={mahnFolge} onClose={() => setMahnFolge(null)} />}
       <EbInterfaceDialog
         inv={eRechnungFuer?.inv ?? null}
         storno={eRechnungFuer?.storno ?? false}
+        korrektur={eRechnungFuer?.korrektur}
+        aufgehoben={eRechnungFuer?.aufgehoben}
         company={company}
         darfKundenPflegen={!!user && darfKundenPflegen(user)}
         onClose={() => setERechnungFuer(null)}

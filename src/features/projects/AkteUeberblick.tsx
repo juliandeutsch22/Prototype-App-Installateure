@@ -182,7 +182,8 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
 }) {
   const gueltig = Array.isArray(rechnungen) ? rechnungen.filter((r) => r.paymentStatus !== 'Storniert') : [];
   const offen = offeneSumme(gueltig);
-  const gestellt = gueltig.reduce((s, r) => s + (Number(r.totalBrutto) || 0), 0);
+  // Ohne, was Rechnungskorrekturen gemindert haben (G-10): sonst ginge „gestellt“ mit „offen“ nicht auf.
+  const gestellt = gueltig.reduce((s, r) => s + (Number(r.totalBrutto) || 0) - (r.korrekturBrutto ?? 0), 0);
   const heute = todayStr();
   const juengste = [...gueltig].sort((a, b) => (b.invoiceDate ?? '').localeCompare(a.invoiceDate ?? '')).slice(0, 3);
   return (

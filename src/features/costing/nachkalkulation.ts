@@ -98,6 +98,8 @@ export interface Nachkalkulation {
   erloesQuelle: 'Rechnungen' | 'Angebot' | 'unbekannt';
   /** Gewährter Skonto, netto — schon vom Erlös abgezogen (G8). */
   skontoNetto: number;
+  /** Was Rechnungskorrekturen gemindert haben, netto — schon vom Erlös abgezogen (G-10). */
+  korrekturNetto: number;
   /** Wie viele gültige (nicht stornierte) Rechnungen den Erlös tragen. */
   rechnungen: number;
   /** Erlös minus Personal- und Materialkosten. VOR Gemeinkosten. */
@@ -210,13 +212,16 @@ export function rechneBaustelle(
     Rechnung — so stimmt es auch bei Reverse Charge und 0 %.
   */
   let skontoNetto = 0;
+  let korrekturNetto = 0;
   if (eigene.length > 0) {
     skontoNetto = cent(eigene.reduce((s, i) => {
       const skonto = i.skontoBetrag ?? 0;
       const brutto = i.totalBrutto ?? 0;
       return skonto > 0 && brutto > 0 ? s + cent(skonto * (i.totalNetto ?? 0) / brutto) : s;
     }, 0));
-    erloes = cent(eigene.reduce((s, i) => s + (i.totalNetto ?? 0), 0) - skontoNetto);
+    // Was eine Rechnungskorrektur gemindert hat, ist nicht verdient (G-10).
+    korrekturNetto = cent(eigene.reduce((s, i) => s + (i.korrekturNetto ?? 0), 0));
+    erloes = cent(eigene.reduce((s, i) => s + (i.totalNetto ?? 0), 0) - skontoNetto - korrekturNetto);
     erloesQuelle = 'Rechnungen';
   } else if (quote && quote.status === 'Angenommen') {
     erloes = quote.totalNetto;
@@ -286,6 +291,7 @@ export function rechneBaustelle(
     erloes,
     erloesQuelle,
     skontoNetto,
+    korrekturNetto,
     rechnungen: eigene.length,
     deckungsbeitrag,
     // Ohne bekannten Erlös gibt es keine Marge — nicht null Prozent, sondern

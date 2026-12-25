@@ -191,11 +191,15 @@ describe('Der Zweitschlüssel und die Beziehungen ohne Kennung', () => {
       `rechnungsversuche_ohne_beleg` (G2, Welle 2): Schlüssel aus Betrieb und
       Versuch. Kein Konto liest sie; nur `rechnung_versuch_klaeren` und
       `rechnung_ausstellen` fragen einen einzelnen Versuch — nie über `abfragen`.
+
+      `rueckgaben_geklaert` (G-10, Paket 24): eine Zeile je Rückgabe, Schlüssel
+      ist die Rückgabe. Die App liest sie nicht direkt; der Vermerk kommt mit
+      der Liste der Rückgaben aus der Datenbankfunktion — nie über `abfragen`.
     */
     expect(rows.map((r) => r.table_name).sort()).toEqual([
       'ausleitung_dateien', 'basiszinssaetze', 'betrieb_zustand', 'betriebsanlagen', 'geburtsdaten', 'lagerbestaende', 'monthly_stats',
       'nachricht_reaktionen', 'nachrichten_teilnehmer', 'number_counters', 'startseite_wahl', 'system_laeufe', 'user_prefs',
-      'rechnungsversuche_ohne_beleg',
+      'rechnungsversuche_ohne_beleg', 'rueckgaben_geklaert',
     ].sort());
   }, 60_000);
 

@@ -531,6 +531,21 @@ describe('Bestellnummer und Rücklass im Ausgangsbuch', () => {
     expect(feld('Rücklass (€)')).toBe('60,00');
   });
 
+  it('ein Deckungsrücklass, den die Schlussrechnung abgelöst hat, steht mit seinem Tag da (G-3)', () => {
+    const zeile = (p: object) => {
+      const r = buildInvoiceCsv([{
+        companyId: 'perl', invoiceNumber: 'RE-2026-1511', projectNumber: 'PR-2026-0193', customerName: 'CT Bau', art: 'teil',
+        invoiceDate: '2026-10-06', dueDate: '2026-10-20', totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+        vatRate: 0.2, paymentStatus: 'Teilbezahlt',
+        ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30', ...p,
+      } as never], [], '2026-10-01', '2026-10-31');
+      const [kopf, z] = r.csv.split('\n').map((x) => x.split(';'));
+      return [z[kopf.indexOf('Rücklass fällig am')], z[kopf.indexOf('Rücklass abgelöst am')]];
+    };
+    expect(zeile({ ruecklassFaelligGestellt: '2026-12-01' })).toEqual(['30.06.2027', '01.12.2026']);
+    expect(zeile({})).toEqual(['30.06.2027', '']);
+  });
+
   it('die Gegenbuchung eines Stornos lässt die Ablöse leer, wie den übrigen Rücklass', () => {
     const r = buildInvoiceCsv(
       [{
@@ -598,5 +613,26 @@ describe('exportZeitraum', () => {
   it('vorgewählt ist bis zum 15. der Vormonat, danach der laufende', () => {
     expect(exportVorwahl('2026-12-15')).toBe('vormonat');
     expect(exportVorwahl('2026-12-16')).toBe('monat');
+  });
+});
+
+/* G-12: die Lückenprüfung folgt dem Nummernschema des Betriebs. */
+describe('Lücken bei durchlaufender Zählung (G-12)', () => {
+  const nr = (invoiceNumber: string) => ({ invoiceNumber });
+  const DURCH = [{ ab: 2027, beginn: 1188, durchlaufend: true }];
+
+  it('ein Kreis über die Jahre: Lücken auch am Jahreswechsel, benannt ohne Jahr', () => {
+    expect(findeLuecken([nr('RE-1201'), nr('RE-1203')], ['RE-1199'], DURCH)).toEqual(['RE-1200', 'RE-1202']);
+    expect(findeLuecken([nr('1201'), nr('1203')], [], DURCH)).toEqual(['1202']);
+  });
+
+  it('keine falsche Lücke im Jahr der Umstellung — die alten Nummern sind ihr eigener Kreis', () => {
+    expect(findeLuecken([nr('RE-1188'), nr('RE-1189')], ['RE-2026-1187'], DURCH)).toEqual([]);
+    expect(findeLuecken([nr('RE-2026-1186'), nr('RE-2026-1187'), nr('RE-1188')], [], DURCH)).toEqual([]);
+  });
+
+  it('bleibt gleich: ohne Einstellung zählt eine Nummer ohne Jahr zu keinem Kreis', () => {
+    expect(findeLuecken([nr('ALT-5'), nr('ALT-9')])).toEqual([]);
+    expect(findeLuecken([nr('RE-2026-1001'), nr('RE-2026-1003'), nr('RE-2027-1001')])).toEqual(['RE-2026-1002']);
   });
 });

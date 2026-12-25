@@ -48,10 +48,14 @@ export function skontoBedingung(o: {
  * Der zugesagte Abzug in Euro, vom ZAHLBETRAG: der Forderung dieses Belegs
  * ohne einen Rücklass (seit 10.10.2026). Der Rücklass wird Jahre später
  * ausgezahlt, ohne Skonto; ohne Rücklass ist es der Rechnungsbetrag wie
- * bisher. Dieselbe Formel prüft die Datenbank (`app.skonto_passt`).
+ * bisher. Eine Rechnungskorrektur mindert ihn mit (G-10): Skonto gibt es auf
+ * das, was der Kunde noch schuldet. Dieselbe Formel prüft die Datenbank
+ * (`app.skonto_passt`).
  */
-export function zugesagterSkonto(inv: Pick<Invoice, 'totalBrutto' | 'skontoProzent' | 'ruecklassBetrag'>): number {
-  const basis = (inv.totalBrutto ?? 0) - (inv.ruecklassBetrag ?? 0);
+export function zugesagterSkonto(
+  inv: Pick<Invoice, 'totalBrutto' | 'skontoProzent' | 'ruecklassBetrag' | 'korrekturBrutto'>,
+): number {
+  const basis = Math.max((inv.totalBrutto ?? 0) - (inv.korrekturBrutto ?? 0) - (inv.ruecklassBetrag ?? 0), 0);
   return inv.skontoProzent ? runde(basis * inv.skontoProzent / 100) : 0;
 }
 
@@ -65,7 +69,7 @@ export function zugesagterSkonto(inv: Pick<Invoice, 'totalBrutto' | 'skontoProze
  */
 export function skontoZumAusgleich(
   inv: Pick<Invoice, 'totalBrutto' | 'bezahltBetrag' | 'paymentStatus' | 'skontoProzent' | 'skontoBis' | 'skontoBetrag'
-    | 'ruecklassBetrag'>,
+    | 'ruecklassBetrag' | 'korrekturBrutto'>,
   datum: string,
   betrag: number,
 ): number | null {

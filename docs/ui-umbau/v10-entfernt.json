@@ -1387,5 +1387,13 @@
     "text": "Urlaubsjahr und Übertrag",
     "seit": "2026-11-29",
     "grund": "Z-11/Z-12 (25.12.2026): die Karte heißt „Urlaubsjahr und Verjährung“ und steht in `UrlaubsjahrKarte.tsx`, mit dem Arbeitsjahr und dem Hinweis vor der Verjährung."
+  },
+  {
+    "datei": "src/features/invoices/KontoauszugView.tsx",
+    "art": "beschriftung",
+    "text": "Rückzahlung (€)|Auf die Rechnung (€)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "E-B15 (25.12.2026): das Feld ist da und heißt unverändert so; bei einer Rücklastschrift trägt es dazu „Von der Rechnung zurück (€)“."
   }
 ]

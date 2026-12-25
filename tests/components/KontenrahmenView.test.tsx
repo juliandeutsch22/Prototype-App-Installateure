@@ -38,8 +38,11 @@ vi.mock('@/lib/db/konten', () => ({
 
 const authWert = {
   user: { uid: 'g1', companyId: 'perl', name: 'Chefin', role: 'Geschäftsführung' as const },
-  company: { id: 'perl', name: 'Perl Installationen' },
+  company: { id: 'perl', name: 'Perl Installationen' } as { id: string; name: string; rates?: { buchhaltung?: unknown } },
+  reloadCompany: vi.fn(async () => undefined),
 };
+const buchhaltung = vi.fn<(b: unknown) => Promise<void>>(async () => undefined);
+vi.mock('@/lib/db/company', () => ({ buchhaltungSpeichern: (b: unknown) => buchhaltung(b) }));
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => authWert }));
 
 function zeige() {
@@ -55,6 +58,8 @@ const speichern = () => screen.getByRole('button', { name: 'Kontenrahmen speiche
 beforeEach(() => {
   gespeichert = [];
   geladen = [];
+  buchhaltung.mockClear();
+  authWert.company.rates = undefined;
   anlegen.mockReset().mockResolvedValue('neu');
   aendern.mockReset().mockResolvedValue(undefined);
   loeschen.mockReset().mockResolvedValue(undefined);
@@ -379,5 +384,64 @@ describe('Speichern noch einmal versuchen', () => {
     await userEvent.click(speichern());
     expect(await screen.findByText(/inzwischen schon ein Konto hinterlegt/)).toBeInTheDocument();
     expect(screen.queryByText(/duplicate key/)).toBeNull();
+  });
+});
+
+/*
+  DURCHSICHT 23.11.2026, G-13 (K-1 d): wie der Betrieb seine Bücher führt.
+  Gegenprobe: vorher gibt es die Karte nicht.
+*/
+describe('Buchhaltung und Umsatzsteuer', () => {
+  const auswahl = () => screen.getByLabelText('Art der Buchhaltung');
+  const speichernKnopf = () => screen.getByRole('button', { name: 'Buchhaltung speichern' });
+  const heuer = new Date().getFullYear();
+
+  it('steht ohne Angabe auf der doppelten Buchhaltung und verlangt nichts', async () => {
+    zeige();
+    await screen.findByLabelText('Art der Buchhaltung');
+    expect(auswahl()).toHaveValue('soll');
+    expect(screen.queryByLabelText('Gilt ab 1. Jänner')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buchhaltung speichern' })).toBeNull();
+  });
+
+  it('ein Wechsel gilt ab heuer, speichert nur die Art — keine Konten — und lässt sich verwerfen', async () => {
+    zeige();
+    await userEvent.selectOptions(await screen.findByLabelText('Art der Buchhaltung'), 'einnahmen');
+    expect(screen.getByLabelText('Gilt ab 1. Jänner')).toHaveValue(String(heuer));
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    expect(auswahl()).toHaveValue('soll');
+    await userEvent.selectOptions(auswahl(), 'einnahmen');
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(buchhaltung).toHaveBeenCalledWith([{ ab: heuer, art: 'einnahmen' }]));
+    expect(gespeichert).toEqual([]);
+  });
+
+  it('was davor galt, bleibt stehen; dasselbe mit anderem Jahr rückt den Eintrag', async () => {
+    authWert.company.rates = { buchhaltung: [{ ab: heuer - 3, art: 'einnahmen' }] };
+    const { unmount } = zeige();
+    expect(await screen.findByLabelText('Art der Buchhaltung')).toHaveValue('einnahmen');
+    await userEvent.selectOptions(auswahl(), 'soll');
+    expect(screen.getByText(/Davor: Einnahmen-Ausgaben-Rechnung\./)).toBeInTheDocument();
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(buchhaltung).toHaveBeenLastCalledWith([{ ab: heuer - 3, art: 'einnahmen' }, { ab: heuer, art: 'soll' }]));
+    unmount();
+
+    zeige();
+    const jahr = await screen.findByLabelText('Gilt ab 1. Jänner');
+    await userEvent.clear(jahr);
+    await userEvent.type(jahr, String(heuer - 1));
+    await userEvent.click(speichernKnopf());
+    await waitFor(() => expect(buchhaltung).toHaveBeenLastCalledWith([{ ab: heuer - 1, art: 'einnahmen' }]));
+  });
+
+  it('ein Jahr, das keines ist, wird nicht gespeichert', async () => {
+    zeige();
+    await userEvent.selectOptions(await screen.findByLabelText('Art der Buchhaltung'), 'ist');
+    const jahr = screen.getByLabelText('Gilt ab 1. Jänner');
+    await userEvent.clear(jahr);
+    await userEvent.type(jahr, '27');
+    await userEvent.click(speichernKnopf());
+    expect(await screen.findByText(/Das Jahr hat vier Stellen/)).toBeInTheDocument();
+    expect(buchhaltung).not.toHaveBeenCalled();
   });
 });

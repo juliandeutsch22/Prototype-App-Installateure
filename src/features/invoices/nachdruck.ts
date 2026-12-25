@@ -1,5 +1,6 @@
 import type { Company, Invoice } from '@/types';
 import type { generateInvoicePdf } from './pdf';
+import { ruecklassGrundlageText } from './ruecklass';
 import { skontoBisher } from './rundungBisher';
 
 export type DruckAngaben = Parameters<typeof generateInvoicePdf>[0];
@@ -78,7 +79,7 @@ export function druckAngaben(company: Company, inv: Invoice): DruckAngaben {
     leistungsort: inv.leistungsort,
     bestellnummer: inv.bestellnummer ?? undefined,
     ruecklass: inv.ruecklassArt && inv.ruecklassProzent && inv.ruecklassBetrag != null && inv.ruecklassBis
-      ? { art: inv.ruecklassArt, prozent: inv.ruecklassProzent, betrag: inv.ruecklassBetrag, bis: inv.ruecklassBis }
+      ? { art: inv.ruecklassArt, prozent: inv.ruecklassProzent, betrag: inv.ruecklassBetrag, bis: inv.ruecklassBis, grundlage: ruecklassGrundlageText(inv) }
       : null,
     art: inv.art,
     vorrechnungen: inv.vorrechnungen,

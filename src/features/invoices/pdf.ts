@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
@@ -104,7 +105,7 @@ export function generateInvoicePdf(opts: {
   /** Die Bestellnummer des Kunden — eine eigene Zeile, wenn angegeben. */
   bestellnummer?: string;
   /** Haft- oder Deckungsrücklass, wie er an der Rechnung steht — oder keiner. */
-  ruecklass?: { art: 'haft' | 'deckung'; prozent: number; betrag: number; bis: string } | null;
+  ruecklass?: { art: 'haft' | 'deckung'; prozent: number; betrag: number; bis: string; grundlage?: string } | null;
   /** Einzel-, Anzahlungs-, Teil- oder Schlussrechnung. Ohne Angabe: einzel. */
   art?: RechnungsArt;
   /**
@@ -142,6 +143,7 @@ export function generateInvoicePdf(opts: {
   );
   const forderung = summen.totalBrutto;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  belegFestlegen(doc, { betrieb: company.id, art: 'rechnung', nummer: invoiceNumber, datum: invoiceDate });
 
   briefkopf(doc, company);
   empfaenger(doc, company, {
@@ -255,7 +257,7 @@ export function generateInvoicePdf(opts: {
   if (rueck) {
     const name = rueck.art === 'deckung' ? 'Deckungsrücklass' : 'Haftrücklass';
     const absatz = doc.splitTextToSize(
-      `${name} ${rueck.prozent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %: ` +
+      `${name} ${rueck.prozent.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %${rueck.grundlage ?? ''}: ` +
         `${euroBetrag(rueck.betrag)} € werden einbehalten und sind am ${fmtDatum(rueck.bis)} fällig.`,
       breite,
     ) as string[];

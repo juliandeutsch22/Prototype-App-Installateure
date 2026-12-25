@@ -218,7 +218,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Die bisherigen Rechnungen dieser Baustelle konnt', 'bleibt: begründet die Sperre — sonst wäre die Schlussrechnung falsch'],
     ['Nicht abziehbar, weil mit Übergang der Steuersch', 'bleibt: begründet die Sperre des Abzugs'],
     ['Nicht abziehbar, weil mit anderem Steuersatz aus', 'bleibt: begründet die Sperre des Abzugs'],
-    ['Die Abzüge übersteigen die Gesamtleistung um … .', 'bleibt: begründet, warum sich die Rechnung nicht anlegen lässt'],
     ['Die Anschrift „ … “ lässt sich nicht in Straße,', 'bleibt: schützt vor einer abgewiesenen E-Rechnung, steht nur im Fehlerfall'],
   ],
   'src/features/materials/KatalogImport.tsx': [

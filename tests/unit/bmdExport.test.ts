@@ -620,7 +620,7 @@ describe('Der Zahlungsstapel', () => {
     ], [r], KONTEN, '2026-05-01', '2026-05-31');
     expect(e.csv).toBe('');
     expect(e.fehlend).toEqual([
-      'Bankkonto (für Zahlungseingänge und Rückzahlungen)',
+      'Bankkonto (für Überweisungen und überwiesene Rückzahlungen)',
       'Konto für gewährte Skonti (Erlösschmälerung)',
     ]);
   });

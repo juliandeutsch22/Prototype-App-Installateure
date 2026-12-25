@@ -7,6 +7,8 @@ import {
   kontoLoeschen,
   type Buchungskonto,
 } from '@/lib/db/konten';
+import { buchhaltungSpeichern } from '@/lib/db/company';
+import type { Buchhaltungsart, BuchhaltungsStufe } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -15,10 +17,11 @@ import Speicherleiste from '@/components/Speicherleiste';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import PageHeader from '@/components/PageHeader';
-import { InputField } from '@/components/Field';
+import { InputField, SelectField } from '@/components/Field';
 import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
+import { todayStr } from '@/lib/time';
 import { zahlOder } from '@/lib/zahl';
 import { ErrorState, SkeletonList } from '@/components/States';
 
@@ -125,8 +128,114 @@ function nachSatz(rows: WithId<Buchungskonto>[], zweck: Buchungskonto['zweck']):
     .map(({ r, satz }) => ({ id: r.id, satz: alsProzent(satz), konto: r.konto, steuercode: r.steuercode ?? '' }));
 }
 
+const BUCHHALTUNG: Record<Buchhaltungsart, { name: string; heisst: string }> = {
+  soll: {
+    // Kurz, weil die geschlossene Auswahl am Handy sonst genau das unterscheidende Wort abschneidet.
+    name: 'Doppelte Buchhaltung (Soll)',
+    heisst: 'Umsatzsteuer nach vereinbarten Entgelten: Erlös und Steuer entstehen mit der Rechnung. So arbeitet Senklot ohne Angabe.',
+  },
+  ist: {
+    name: 'Doppelte Buchhaltung (Ist)',
+    heisst: 'Umsatzsteuer nach vereinnahmten Entgelten. Die Dateien sind dieselben; die Steuer zieht BMD mit der Zahlung, sobald die Kanzlei den Betrieb als Istversteuerer führt.',
+  },
+  einnahmen: {
+    name: 'Einnahmen-Ausgaben-Rechnung',
+    heisst: 'Erlös und Umsatzsteuer entstehen mit der Zahlung. Statt des Buchungsstapels gibt es die Einnahmen nach Zahlungstag, als Liste und als Stapel. Gebraucht werden dafür nur Geldkonten, Erlöskonten und das Konto für Mahnspesen.',
+  },
+};
+
+/** Was zuletzt eingestellt wurde — auch, wenn es erst ab einem späteren Jahr gilt. */
+const letzteStufe = (stufen: readonly BuchhaltungsStufe[] | undefined) => [...(stufen ?? [])].sort((a, b) => b.ab - a.ab)[0];
+
+/**
+ * WIE DER BETRIEB SEINE BÜCHER FÜHRT (Durchsicht 23.11.2026, G-13).
+ *
+ * Mit Jahr, weil ein Wechsel mit dem 1. Jänner gilt und die Zeiträume davor
+ * ihre Dateien behalten. Eine eigene Karte mit eigenem Speichern: sie hängt an
+ * keinem Konto, und die Konten bleiben, wie sie sind.
+ */
+function BuchhaltungKarte({ stufen }: { stufen?: BuchhaltungsStufe[] }) {
+  const { reloadCompany } = useAuth();
+  const toast = useToast();
+  const heuer = todayStr().slice(0, 4);
+  const letzte = letzteStufe(stufen);
+  const gespeichert = { art: letzte?.art ?? 'soll', ab: letzte ? String(letzte.ab) : heuer };
+  const [art, setArt] = useState<Buchhaltungsart>(gespeichert.art);
+  const [ab, setAb] = useState(gespeichert.ab);
+  const [speichert, setSpeichert] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  /*
+    Was davor galt, bleibt stehen; was ab diesem Jahr eingetragen war, ersetzt
+    der neue Eintrag. Bleibt die Art und ändert sich nur das Jahr, war es
+    falsch angegeben: dann rückt der letzte Eintrag, statt doppelt dazustehen.
+  */
+  const frueher = (stufen ?? [])
+    .filter((s) => s.ab < Number(ab) && !(art === letzte?.art && s.ab === letzte.ab))
+    .sort((a, b) => a.ab - b.ab);
+  const davor: Buchhaltungsart = frueher[frueher.length - 1]?.art ?? 'soll';
+
+  async function speichern() {
+    if (!/^20\d\d$/.test(ab)) {
+      setFehler('Das Jahr hat vier Stellen, etwa 2027.');
+      return;
+    }
+    setFehler(null);
+    setSpeichert(true);
+    try {
+      await buchhaltungSpeichern(davor === art ? frueher : [...frueher, { ab: Number(ab), art }]);
+      await reloadCompany();
+      toast.success('Art der Buchhaltung gespeichert');
+    } catch (e) {
+      setFehler(grundAus(e, 'Die Art der Buchhaltung konnte nicht gespeichert werden.'));
+    } finally {
+      setSpeichert(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Buchhaltung und Umsatzsteuer"
+      hint={
+        <>
+          Danach richtet sich, welche Dateien der Buchhaltungs-Export baut. Was für den Betrieb gilt, sagt die
+          Kanzlei: Wer nicht buchführungspflichtig ist, führt meist eine Einnahmen-Ausgaben-Rechnung und
+          versteuert, was eingegangen ist. Ein Wechsel gilt mit dem 1. Jänner; Zeiträume davor bleiben, wie sie
+          waren. Rechnungen aus der Zeit davor, die erst danach bezahlt werden, nennt der Export — wie sie im
+          Übergang zu buchen sind, entscheidet die Kanzlei.
+        </>
+      }
+    >
+      <div className="formular flex flex-col gap-4">
+        <SelectField id="buchhaltung-art" label="Art der Buchhaltung" value={art} onChange={(e) => {
+          const neu = e.target.value as Buchhaltungsart;
+          setArt(neu);
+          // Eine andere Art ist meist ein Wechsel von heuer, keine Berichtigung des alten Eintrags.
+          setAb(neu === gespeichert.art ? gespeichert.ab : heuer);
+        }}>
+          {(Object.keys(BUCHHALTUNG) as Buchhaltungsart[]).map((a) => <option key={a} value={a}>{BUCHHALTUNG[a].name}</option>)}
+        </SelectField>
+        {(letzte || art !== 'soll') && (
+          <InputField id="buchhaltung-ab" tastatur="ganz" label="Gilt ab 1. Jänner" value={ab} onChange={(e) => setAb(e.target.value.trim())} />
+        )}
+        <p className="text-meta text-ink-muted">
+          {BUCHHALTUNG[art].heisst}
+          {frueher.length > 0 && davor !== art && ` Davor: ${BUCHHALTUNG[davor].name}.`}
+        </p>
+        {fehler && <ErrorState message={fehler} />}
+        <Speicherleiste
+          geaendert={art !== gespeichert.art || (!!letzte && ab !== gespeichert.ab)}
+          speichert={speichert}
+          onVerwerfen={() => { setFehler(null); setArt(gespeichert.art); setAb(gespeichert.ab); }}
+          onSpeichern={() => void speichern()}
+          speichernText="Buchhaltung speichern"
+        />
+      </div>
+    </Card>
+  );
+}
+
 export default function KontenrahmenView() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
   const toast = useToast();
   const betrieb = user?.companyId ?? '';
 
@@ -314,9 +423,8 @@ export default function KontenrahmenView() {
     );
   }
 
-  return (
+  const konten = (
     <form className="space-y-6" onSubmit={(e) => void speichern(e)}>
-      <PageHeader ort="Einstellungen" title="Kontenrahmen" subtitle="Welche Konten die Buchhaltung bebucht" />
 
       <Card
         title="Grundkonten"
@@ -678,5 +786,14 @@ export default function KontenrahmenView() {
         speichernText="Kontenrahmen speichern"
       />
     </form>
+  );
+
+  return (
+    <div className="space-y-6">
+      <PageHeader ort="Einstellungen" title="Kontenrahmen" subtitle="Welche Konten die Buchhaltung bebucht" />
+      {/* Neu aufgebaut, sobald ein anderer Stand gespeichert ist — auch von jemand anderem. */}
+      <BuchhaltungKarte key={JSON.stringify(company?.rates?.buchhaltung ?? null)} stufen={company?.rates?.buchhaltung} />
+      {konten}
+    </div>
   );
 }

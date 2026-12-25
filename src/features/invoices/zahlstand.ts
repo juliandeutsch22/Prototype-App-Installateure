@@ -33,8 +33,8 @@ export const offeneSumme = (rechnungen: readonly Parameters<typeof offenerRest>[
 
 /**
  * WIE DER ZUSTAND EINER RECHNUNG HEISST — in Liste, Fenster und Kundenakte
- * derselbe (V11). Der gespeicherte Stand kennt „Überfällig“ nur bei ganz
- * offenen Rechnungen, und das erst, wenn ihn jemand nachgezogen hat; eine
+ * derselbe (V11). Der Stand kennt „Überfällig“ nur bei ganz offenen
+ * Rechnungen (`standHeute`, beim Lesen gerechnet); eine
  * angezahlte bleibt „Teilbezahlt“, auch lang nach dem Ziel. Entscheidend ist
  * das Ziel (`istUeberfaellig`), wie bei Kennzahl und Gruppe.
  */

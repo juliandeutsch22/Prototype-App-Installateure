@@ -89,3 +89,8 @@ Leistungsbudget: mit den neuen Ansichten waren es 263 Bausteine (Grenze 260) und
 `src/lib/dienstAm.ts` und `src/lib/urlaubsregeln.ts` und mit Zeitkonto, Urlaubsanspruch, Wegzeit und Zeitfeldern im
 Baustein `zeitregeln` (`vite.config.ts`). Gemessen: 259 Bausteine, gemeinsamer Baustein 99,8 KB, vor dem ersten Bild
 289,3 KB. Beim gemeinsamen Baustein bleiben 0,2 KB Luft.
+
+Zusammen mit Paket 24 waren es wieder 263 Bausteine. Vier Belegregeln (`belegregeln`) und das Fenster „Neu“
+(`neuformular`) sind deshalb je eine Datei: 258 Bausteine, die schwersten Ansichten bleiben gleich groß
+(Startseite 130,0, Rechnungen 126,3, Baustellenakte 112,5 KB). Eine dritte Gruppe für die Planung hätte der
+Baustellenakte 5 KB aufgeladen und ist deshalb nicht dabei.

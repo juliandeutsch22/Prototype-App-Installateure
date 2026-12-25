@@ -8,6 +8,7 @@ import { todayStr } from '@/lib/time';
 import { euro } from '@/lib/betrag';
 import type { Invoice } from '@/types';
 import { offenerRuecklass } from './zahlstand';
+import RuecklassFaelligDialog, { type RuecklassFaellig } from './RuecklassFaelligDialog';
 
 /**
  * DER RÜCKLASS, ABGELÖST DURCH BANKGARANTIE (seit 10.10.2026).
@@ -21,7 +22,7 @@ import { offenerRuecklass } from './zahlstand';
  *
  * Ohne Datum wird eine erfasste Ablöse zurückgenommen.
  */
-export default function BankgarantieDialog({
+function GarantieFenster({
   inv,
   onClose,
 }: {
@@ -81,5 +82,25 @@ export default function BankgarantieDialog({
         )}
       </div>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * WAS NACH DER AUSSTELLUNG MIT EINEM RÜCKLASS GESCHIEHT — Bankgarantie und
+ * Fälligstellen. Ein Baustein für beide: jeder für sich wäre eine weitere
+ * Datei in einer Anwendung, deren Zahl an Dateien begrenzt ist.
+ */
+export default function BankgarantieDialog({
+  inv, faellig, onClose,
+}: {
+  inv: (Invoice & { id: string }) | null;
+  faellig: RuecklassFaellig | null;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <GarantieFenster inv={inv} onClose={onClose} />
+      <RuecklassFaelligDialog fall={faellig} onClose={onClose} />
+    </>
   );
 }

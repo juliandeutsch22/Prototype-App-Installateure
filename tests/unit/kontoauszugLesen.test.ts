@@ -169,7 +169,7 @@ describe('camt.053', () => {
       stelle: 1, buchungstag: '2026-11-11', valuta: '2026-11-11', betrag: 1234.56,
       name: 'Maria Huber', iban: 'AT611904300234573201', zweck: 'RE-2026-1001 / B-2026- 0007',
     }]);
-    expect(a.nichtBetrachtet).toEqual({ vorgemerkt: 1, rueckbuchungen: 0, fremdwaehrung: 1 });
+    expect(a.nichtBetrachtet).toEqual({ vorgemerkt: 1, fremdwaehrung: 1 });
     // Die Abbuchung mit dem EMPFÄNGER als Gegenseite (Kreditor), nicht dem eigenen Betrieb.
     expect(a.ausgaenge).toEqual([{
       stelle: 2, buchungstag: '2026-11-11', betrag: 89.9, ausgang: true,
@@ -180,11 +180,12 @@ describe('camt.053', () => {
 
   it('teilt eine Sammelbuchung mit eigenen Beträgen in einzelne Eingänge (camt.053.001.08)', () => {
     const a = kontoauszugLesen(CAMT_08_SAMMEL);
-    expect(a.eingaenge.map((e) => [e.betrag, e.name, e.zweck, e.buchungstag])).toEqual([
+    expect(a.eingaenge.filter((e) => !e.rueckbuchung).map((e) => [e.betrag, e.name, e.zweck, e.buchungstag])).toEqual([
       [100, 'Bau Meier GmbH', 'RE20261002', '2026-11-10'],
       [200, 'Hausverwaltung Gruber', 'Rechnung 2026-1003', '2026-11-10'],
     ]);
-    expect(a.nichtBetrachtet.rueckbuchungen).toBe(1);
+    // E-B15: eine Rückbuchung wird gelesen, nicht mehr nur gezählt.
+    expect(a.eingaenge.filter((e) => e.rueckbuchung)).toEqual([expect.objectContaining({ betrag: 10, rueckbuchung: 'sicher' })]);
   });
 
   it('eine XML-Datei, die kein Auszug ist, und eine beschädigte sagen, was zu tun ist', () => {
@@ -286,5 +287,69 @@ describe('Die Kennung einer Bewegung', () => {
     const [x] = await kontoauszugKennungen([{ ...basis, betrag: 10 }]);
     const [y] = await kontoauszugKennungen([{ ...basis, betrag: 10.01 }]);
     expect(x).not.toBe(y);
+  });
+});
+
+/*
+  RÜCKBUCHUNGEN (E-B15). Jede Bank kennzeichnet sie anders: camt mit
+  `RvslInd` oder nur einem Rückgabecode, MT940 mit `RC` oder dem Code 109,
+  CSV nur im Text. Gegenprobe: vorher zählte der Leser die ersten beiden bloß,
+  und die übrigen waren gewöhnliche Abbuchungen.
+*/
+describe('Rückbuchungen erkennen', () => {
+  const camt = (inhalt: string) => kontoauszugLesen(`<Document><BkToCstmrStmt><Stmt>
+    <Acct><Id><IBAN>AT483200000012345864</IBAN></Id></Acct>
+    <Ntry><Amt Ccy="EUR">120.00</Amt><Sts>BOOK</Sts><BookgDt><Dt>2026-11-20</Dt></BookgDt>${inhalt}</Ntry>
+  </Stmt></BkToCstmrStmt></Document>`);
+  const parteien = `<RltdPties><Dbtr><Nm>Maria Huber</Nm></Dbtr><DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>
+    <Cdtr><Nm>Muster Installationen</Nm></Cdtr><CdtrAcct><Id><IBAN>AT483200000012345864</IBAN></Id></CdtrAcct></RltdPties>`;
+
+  it('camt: eine zurückgenommene Gutschrift ist eine Abbuchung mit dem Kunden als Gegenseite', () => {
+    const a = camt(`<CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><NtryDtls><TxDtls>${parteien}<RmtInf><Ustrd>RE-2026-1001</Ustrd></RmtInf></TxDtls></NtryDtls>`);
+    expect(a.eingaenge).toEqual([]);
+    expect(a.ausgaenge).toEqual([expect.objectContaining({
+      betrag: 120, ausgang: true, rueckbuchung: 'sicher', name: 'Maria Huber', iban: 'AT611904300234573201', zweck: 'RE-2026-1001',
+    })]);
+  });
+
+  it('camt: nennt die Bank die Beteiligten andersherum, bleibt der Kunde die Gegenseite', () => {
+    const a = camt(`<CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><NtryDtls><TxDtls>${parteien.replace(/Dbtr/g, 'X').replace(/Cdtr/g, 'Dbtr').replace(/X/g, 'Cdtr')}</TxDtls></NtryDtls>`);
+    expect(a.ausgaenge[0]).toMatchObject({ name: 'Maria Huber', iban: 'AT611904300234573201' });
+  });
+
+  it.each([
+    ['Rückgabegrund', '<NtryDtls><TxDtls><RtrInf><Rsn><Cd>MD06</Cd></Rsn></RtrInf></TxDtls></NtryDtls>'],
+    ['Schlüssel nach ISO 20022', '<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>IDDT</Cd><SubFmlyCd>UPDD</SubFmlyCd></Fmly></Domn></BkTxCd>'],
+    ['Schlüssel der Bank', '<BkTxCd><Prtry><Cd>NRTI+109+00931</Cd></Prtry></BkTxCd>'],
+    ['Wort im Text', '<AddtlNtryInf>SEPA-Rücklastschrift</AddtlNtryInf>'],
+  ])('camt ohne Kennzeichen der Buchung: %s', (_name, inhalt) => {
+    expect(camt(`<CdtDbtInd>DBIT</CdtDbtInd>${inhalt}`).ausgaenge[0].rueckbuchung).toBe('vermutet');
+    // Ein Eingang wird davon nicht berührt — er geht den gewohnten Weg.
+    expect(camt(`<CdtDbtInd>CRDT</CdtDbtInd>${inhalt}`).eingaenge[0].rueckbuchung).toBeUndefined();
+  });
+
+  it('MT940: RC ist eine Abbuchung, RD ein Eingang, Code 109 ein Hinweis', () => {
+    const satz = (kopf: string, text: string) => kontoauszugLesen([':20:X', ':60F:C261110EUR1,00', `:61:2611201120${kopf}120,00NRTINONREF`, `:86:${text}`].join('\n'));
+    expect(satz('RC', '166?20RE-2026-1001').ausgaenge).toEqual([expect.objectContaining({ ausgang: true, rueckbuchung: 'sicher', zweck: 'RE-2026-1001' })]);
+    expect(satz('RD', '116?20Retour').eingaenge).toEqual([expect.objectContaining({ rueckbuchung: 'sicher' })]);
+    expect(satz('D', '109?00SEPA LS?20RE-2026-1001').ausgaenge[0].rueckbuchung).toBe('vermutet');
+    expect(satz('D', '105?00LASTSCHRIFT?20Strom').ausgaenge[0].rueckbuchung).toBeUndefined();
+  });
+
+  it('CSV: am Wort in irgendeiner Spalte — nicht an der eigenen Rückzahlung', () => {
+    const zeile = (text: string) => kontoauszugLesen(`Buchungsdatum;Partnername;Betrag;Währung;Buchungsart;Zahlungsreferenz\n20.11.2026;Maria Huber;-120,00;EUR;${text}`).ausgaenge[0].rueckbuchung;
+    expect(zeile('Rücklastschrift;RE-2026-1001')).toBe('vermutet');
+    expect(zeile('Überweisung;RUECKBUCHUNG RE-2026-1001')).toBe('vermutet');
+    expect(zeile('Überweisung;Rückzahlung Guthaben RE-2026-1001')).toBeUndefined();
+    expect(zeile('Überweisung;Rücküberweisung RE-2026-1001')).toBeUndefined();
+    expect(zeile('Lastschrift;Strom Oktober')).toBeUndefined();
+  });
+
+  it('BLEIBT GLEICH: die Kennung einer Abbuchung ändert sich durch den Hinweis im Text nicht', async () => {
+    const basis = { stelle: 1, buchungstag: '2026-11-20', betrag: 120, zweck: 'Rücklastschrift', ausgang: true as const };
+    const [ohne] = await kontoauszugKennungen([basis]);
+    const [mit, sicher] = [(await kontoauszugKennungen([{ ...basis, rueckbuchung: 'vermutet' }]))[0], (await kontoauszugKennungen([{ ...basis, rueckbuchung: 'sicher' }]))[0]];
+    expect(mit).toBe(ohne);
+    expect(sicher).not.toBe(ohne);
   });
 });

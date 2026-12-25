@@ -86,7 +86,9 @@ const ZAHL_BLEIBT: Bleibt = {
   'src/features/invoices/belegArchiv.ts': [1, BELEG],
   'src/features/invoices/bmdExport.ts': [3, BELEG],
   'src/features/invoices/buchhaltungExport.ts': [2, BELEG],
+  'src/features/invoices/einnahmen.ts': [1, BELEG],
   'src/features/invoices/ebinterface.ts': [3, 'zwei Zahlenformen der E-Rechnung (XML verlangt den Punkt) und der Rücklass-Text darin'],
+  'src/features/invoices/exportUebergabe.ts': [1, 'die Nachträge für die Kanzlei als CSV — Export, dieselbe Form wie im Ausgangsbuch'],
   'src/features/invoices/kontoauszugLesen.ts': [1, 'Teil des Schlüssels, der eine Buchung wiedererkennt — nichts davon wird gezeigt'],
   'src/features/invoices/mahnung.ts': [1, 'der Zinssatz, wie ihn auch der Beleg nennt — ein Text für beide'],
   'src/features/invoices/mahnungPdf.ts': [2, BELEG],
@@ -143,8 +145,9 @@ const EURO_HEUTE: Record<string, number> = {
 };
 const EURO_BLEIBT: Bleibt = {
   'src/features/invoices/mahnung.ts': [1, 'der Zinssatz je Abschnitt, wie ihn auch der Beleg nennt — ein Text für beide'],
-  'src/features/invoices/mahnungPdf.ts': [11, BELEG],
+  'src/features/invoices/mahnungPdf.ts': [12, BELEG],
   'src/features/invoices/pdf.ts': [3, BELEG],
+  'src/features/invoices/ruecklass.ts': [1, 'die Grundlage des Rücklasses auf PDF und E-Rechnung; die Oberfläche gibt ihre Schreibweise mit'],
   'src/features/invoices/stornoPdf.ts': [2, BELEG],
 };
 const MENGE_HEUTE: Record<string, number> = {

@@ -7,6 +7,7 @@
  */
 import type { RechnungsKopf } from '@/types';
 import { abfragen, derClient, type WithId } from './kern';
+import { mitStandHeute } from './invoices';
 
 /** Eine bestätigte Bewegung, wie sie an die Datenbank geht. */
 export interface ZuVerbuchen {
@@ -16,6 +17,8 @@ export interface ZuVerbuchen {
   hinweis?: string;
   /** `aus`: eine Abbuchung — die Teile sind Rückzahlungen eines Guthabens. Ohne Angabe ein Eingang. */
   richtung?: 'ein' | 'aus';
+  /** Bei `aus`: die Bank hat eine Zahlung zurückgeholt — dann gilt, was eingegangen ist, nicht das Guthaben. */
+  rueckbuchung?: true;
   teile: { rechnung: string; betrag: number; skonto: number; mahnkosten: number; rueckzahlung?: number }[];
 }
 
@@ -61,6 +64,31 @@ export async function kontoauszugSchonVerbucht(kennungen: string[]): Promise<Map
   return raus;
 }
 
+/** Eine Zahlung über die Bank, die eine Rückbuchung aufheben kann; `gruppe` und `summe`: was die Bank als eine Bewegung sah. */
+export interface FruehereZahlungZeile {
+  rechnungId: string; nummer: string; datum: string; art: string; betrag: number; gruppe: string; summe: number;
+}
+
+/** Höchstens so lange nach der Zahlung holt eine Bank sie zurück: 13 Monate bei einer nicht autorisierten Lastschrift. */
+const RUECKBUCHUNG_MONATE = 13;
+
+/**
+ * Zahlungen, zu denen eine Rückbuchung gehören kann (E-B15) — über die Beträge,
+ * bis 13 Monate vor der Datei, und über Rechnungsnummern ohne Frist. Ein
+ * lesender Aufruf (`LESENDE_FUNKTIONEN`).
+ */
+export async function kontoauszugFruehere(betraege: number[], nummern: string[], von: string): Promise<FruehereZahlungZeile[]> {
+  if (betraege.length === 0 && nummern.length === 0) return [];
+  const ab = new Date(`${von}T00:00:00Z`);
+  ab.setUTCMonth(ab.getUTCMonth() - RUECKBUCHUNG_MONATE);
+  const { data, error } = await derClient().rpc('kontoauszug_fruehere', {
+    p_betraege: [...new Set(betraege)], p_nummern: [...new Set(nummern)], p_ab: ab.toISOString().slice(0, 10),
+  });
+  if (error) throw new Error(error.message);
+  return ((data as (Omit<FruehereZahlungZeile, 'rechnungId'> & { rechnung: string })[] | null) ?? [])
+    .map(({ rechnung, ...z }) => ({ ...z, rechnungId: rechnung, betrag: Number(z.betrag), summe: Number(z.summe) }));
+}
+
 /**
  * Rechnungen nach Nummer — die Köpfe, ohne Positionen. Für Nummern im
  * Verwendungszweck, die unter den offenen Rechnungen nicht stehen (schon
@@ -69,9 +97,9 @@ export async function kontoauszugSchonVerbucht(kennungen: string[]): Promise<Map
  */
 export async function rechnungsKoepfeNachNummer(companyId: string, nummern: string[]): Promise<WithId<RechnungsKopf>[]> {
   if (nummern.length === 0) return [];
-  return abfragen<RechnungsKopf>('invoices', companyId, {
+  return (await abfragen<RechnungsKopf>('invoices', companyId, {
     wo: [{ art: 'in', feld: 'invoiceNumber', werte: [...new Set(nummern)] }],
-  });
+  })).map(mitStandHeute);
 }
 
 /**
@@ -80,7 +108,7 @@ export async function rechnungsKoepfeNachNummer(companyId: string, nummern: stri
  * aber bezahlten Rechnung (`zahlstand().guthaben`).
  */
 export async function rechnungsKoepfeMitGuthaben(companyId: string): Promise<WithId<RechnungsKopf>[]> {
-  return abfragen<RechnungsKopf>('invoices', companyId, {
+  return (await abfragen<RechnungsKopf>('invoices', companyId, {
     oder: 'payment_status.eq.Überzahlt,and(payment_status.eq.Storniert,bezahlt_betrag.gt.0)',
-  });
+  })).map(mitStandHeute);
 }

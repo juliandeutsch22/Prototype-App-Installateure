@@ -1,10 +1,14 @@
 import { stornoBelegTag } from './stornoBelegTag';
 import {
+  belegFestlegen,
   briefkopf,
   empfaenger,
   fusszeilen,
   GRAU,
   kopfdaten,
+  nachTabelle,
+  platzFuer,
+  positionsTabelle,
   RAND,
   RECHTS,
   TABELLE_AB,
@@ -13,7 +17,7 @@ import {
 } from '@/lib/belegLayout';
 import { RC_HINWEIS } from './reverseCharge';
 import { zahlstand } from './zahlstand';
-import type { Company, Invoice, RechnungsArt } from '@/types';
+import type { Company, Invoice, RechnungsArt, Rechnungskorrektur } from '@/types';
 import { euroBetrag } from '@/lib/betrag';
 
 /**
@@ -72,6 +76,7 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
   */
   // Runde 3, M7: dieselbe Quelle wie Liste, Ausgangsbuch, BMD-Stapel und Archiv.
   const datum = stornoBelegTag({ stornoAm: inv.stornoAm ?? Date.now(), cancelledAt: inv.cancelledAt })!;
+  belegFestlegen(doc, { betrieb: o.company.id, art: 'storno', nummer: o.nummer, datum });
   const storniertAm = inv.cancelledAt != null ? stornoTag(inv.cancelledAt) : undefined;
 
   briefkopf(doc, o.company);
@@ -179,4 +184,103 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
 /** Ein sprechender Dateiname. */
 export function stornoDateiname(nummer: string): string {
   return `Stornorechnung_${nummer}.pdf`;
+}
+
+export interface KorrekturOptionen {
+  company: Company;
+  invoice: Invoice;
+  korrektur: Rechnungskorrektur;
+  /** Die Korrektur, die dieser Beleg aufhebt. */
+  aufgehoben?: Rechnungskorrektur | null;
+}
+
+/**
+ * DIE RECHNUNGSKORREKTUR ALS BELEG (G-10, Kanzleirecherche K-10).
+ *
+ * „RECHNUNGSKORREKTUR“, NICHT „GUTSCHRIFT“: eine Gutschrift ist im
+ * Umsatzsteuergesetz die Abrechnung durch den Kunden (§ 11 Abs 7 UStG). Hier
+ * berichtigt der Betrieb seine eigene Rechnung — mit eigener Nummer, Bezug
+ * auf die Rechnung, den geminderten Positionen und ihrem Steuersatz.
+ *
+ * ANDERS ALS DIE STORNORECHNUNG MIT POSITIONEN: dort ist die ganze Rechnung
+ * aufgehoben, hier muss der Kunde sehen, was genau weniger wird.
+ */
+export async function buildKorrekturPdf(o: KorrekturOptionen): Promise<Blob> {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const { invoice: inv, korrektur: k } = o;
+  const art = ART[inv.art ?? 'einzel'];
+  belegFestlegen(doc, { betrieb: o.company.id, art: 'korrektur', nummer: k.nummer, datum: k.datum });
+
+  briefkopf(doc, o.company);
+  empfaenger(doc, o.company, { name: inv.customerName, adresse: inv.address, uid: inv.customerVatId });
+  const kopf: [string, string][] = [
+    ['Rechnungskorrektur', k.nummer],
+    ['Datum', fmtDatum(k.datum)],
+    [`Zu ${art}`, inv.invoiceNumber],
+    [`${art} vom`, fmtDatum(inv.invoiceDate)],
+    ['Baustelle', inv.projectNumber],
+  ];
+  if (inv.leistungVon && inv.leistungBis) {
+    kopf.push(
+      inv.leistungVon === inv.leistungBis
+        ? ['Leistungsdatum', fmtDatum(inv.leistungVon)]
+        : ['Leistungszeitraum', `${fmtDatum(inv.leistungVon)} – ${fmtDatum(inv.leistungBis)}`],
+    );
+  }
+  kopfdaten(doc, kopf);
+  titel(doc, k.hebtAuf ? 'Aufhebung einer Rechnungskorrektur' : 'Rechnungskorrektur');
+
+  const absatz = (inhalt: string, ab: number): number => {
+    const zeilen = doc.splitTextToSize(inhalt, RECHTS - RAND) as string[];
+    const y = platzFuer(doc, ab, zeilen.length * 5);
+    doc.text(zeilen, RAND, y);
+    return y + zeilen.length * 5;
+  };
+
+  let y = TABELLE_AB + 4;
+  doc.setFontSize(10).setTextColor(...TINTE);
+  y = absatz(
+    k.hebtAuf
+      ? `Hiermit heben wir unsere Rechnungskorrektur${o.aufgehoben ? ` ${o.aufgehoben.nummer} vom ${fmtDatum(o.aufgehoben.datum)}` : ''} zur ${art} ${inv.invoiceNumber} vom ${fmtDatum(inv.invoiceDate)} auf. Es gilt wieder der Betrag davor.`
+      : `Hiermit berichtigen wir die ${art} ${inv.invoiceNumber} vom ${fmtDatum(inv.invoiceDate)}. Das Entgelt mindert sich wie folgt.`,
+    y,
+  );
+  if (inv.bestellnummer?.trim()) y = absatz(`Ihre Bestellnummer: ${inv.bestellnummer.trim()}`, y + 1);
+  y = absatz(`Grund: ${k.grund}`, y + 1);
+
+  const rc = !!inv.reverseCharge;
+  positionsTabelle(doc, autoTable, {
+    positions: k.positionen,
+    fuss: [
+      ['', '', '', 'Netto', euroBetrag(k.netto)],
+      ['', '', '', rc ? 'Umsatzsteuer: Übergang der Steuerschuld' : `USt. ${Math.round(k.vatRate * 100)}%`, rc ? '' : euroBetrag(k.vat)],
+      ['', '', '', k.hebtAuf ? 'Rechnungsbetrag erhöht sich um €' : 'Rechnungsbetrag mindert sich um €', euroBetrag(k.brutto)],
+    ],
+    startY: y + 4,
+  });
+  y = nachTabelle(doc, 10);
+  doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...TINTE);
+
+  if (!k.hebtAuf) {
+    y = absatz(
+      'Ergibt sich daraus ein Guthaben, erstatten wir es Ihnen oder verrechnen es mit einer offenen Rechnung.'
+        + (!rc && k.vat !== 0 ? ' Haben Sie die Umsatzsteuer als Vorsteuer abgezogen, ist der Abzug um den hier ausgewiesenen Betrag zu berichtigen.' : ''),
+      y,
+    );
+  }
+  // Derselbe Steuerhinweis wie auf der Rechnung — der Beleg berichtigt sie.
+  const hinweis = rc ? RC_HINWEIS : (inv.steuerbefreiung ?? '').trim();
+  if (hinweis) {
+    doc.setFont('helvetica', 'bold');
+    absatz(hinweis, y + 4);
+    doc.setFont('helvetica', 'normal');
+  }
+
+  fusszeilen(doc, o.company);
+  return doc.output('blob');
+}
+
+export function korrekturDateiname(nummer: string): string {
+  return `Rechnungskorrektur_${nummer}.pdf`;
 }

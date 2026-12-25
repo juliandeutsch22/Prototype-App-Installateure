@@ -135,10 +135,9 @@ Grundlage: Plan Abschnitt 9 „Paket 4“ mit Vorgabe G-4, Entscheidung 10.4 vom
     dem Satz der Rechnung. Prüfungen: Teilzahlung, Rückzahlung, Reverse Charge, Mahnkosten,
     Umbuchung gleicher/verschiedener Satz; bleibt gleich: alle drei Exporte mit Einstellung 1.
   - Paket 24 kann die Tabelle `GELDKONTO` und `zahlungseingaenge.geldweg` unverändert nutzen.
-- **Offen (nicht stillschweigend entschieden):** der Wortlaut „Bankkonto (für Zahlungseingänge
-  und Rückzahlungen)“ ist geblieben (bestehende Prüfung, bestehende Meldung), obwohl Bar- und
-  Karteneingänge es nicht mehr brauchen; die Meldung erscheint nur noch, wenn eine Überweisung
-  im Zeitraum liegt.
+- Der Wortlaut „Bankkonto (für Zahlungseingänge und Rückzahlungen)“ heißt seit Paket 24
+  (Teil 3) „Bankkonto (für Überweisungen und überwiesene Rückzahlungen)“: Bar- und
+  Karteneingänge brauchen es nicht.
 
 ## Für das Zusammenführen (Edge Functions zu prüfen, Ausnahmen für Wächter anderer Pakete, Reihenfolge)
 

@@ -10,6 +10,7 @@
  * stellen Rechnungen auch für vergangene Tage aus.
  */
 import { rechnungAusstellen, type NewInvoice } from '@/lib/db/pg/invoices';
+import { derClient } from '@/lib/db/pg/kern';
 
 type Vorlage = Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string };
 
@@ -26,4 +27,16 @@ export async function rechnungAusgestellt(
 /** Wie früher `createInvoice`: nur die Kennung. */
 export async function rechnungAnlegen(betrieb: string, vorlage: Vorlage, praefix = 'RE'): Promise<string> {
   return (await rechnungAusgestellt(betrieb, vorlage, praefix)).id;
+}
+
+/**
+ * Das Wort „Überfällig“ (oder „Offen“) speichern, WIE ES APP-FASSUNGEN VOR
+ * PAKET 24 TATEN, sobald jemand die Rechnungsliste öffnete. Seither rechnet
+ * die App den Stand beim Lesen (E-B7) und schreibt ihn nicht mehr — eine
+ * ältere Fassung läuft aber während der Auslieferung weiter, und ihr Weg muss
+ * offen bleiben.
+ */
+export async function standWieAlteApp(id: string, stand: 'Offen' | 'Überfällig'): Promise<void> {
+  const { error } = await derClient().from('invoices').update({ payment_status: stand }).eq('id', id);
+  if (error) throw new Error(error.message);
 }

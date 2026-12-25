@@ -1,11 +1,12 @@
-import type { Company, Customer, Invoice, Mahnung, Quote, WorkSheet } from '@/types';
+import type { Company, Customer, Invoice, Mahnung, Nummernschema, Quote, WorkSheet } from '@/types';
 import type { GemahnteRechnung } from '@/lib/db/invoices';
 import { csvZelle } from '@/lib/csvZelle';
 // Über den gemeinsamen Baustein des Exports: einzeln geholt, würde daraus ein weiterer (Grenze 260 je Bau).
-import { buildInvoiceCsv, invoiceCsvFilename } from './exportDateien';
+import { buildInvoiceCsv, invoiceCsvFilename, korrekturenImZeitraum } from './exportDateien';
 import { druckAngaben } from './nachdruck';
 import { mitAussteller, type AusstellerAngaben } from '@/lib/aussteller';
-import { stornoDateiname } from './stornoPdf';
+import { gueltigeMahnungen } from './mahnung';
+import { korrekturDateiname, stornoDateiname } from './stornoPdf';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ZipSchreiber } from '@/lib/zip';
 import { datumAT } from '@/lib/datum';
@@ -39,6 +40,8 @@ export interface ArchivErgebnis {
   blob: Blob;
   rechnungen: number;
   stornos: number;
+  /** Rechnungskorrekturen, Aufhebungen eingeschlossen (G-10). */
+  korrekturen: number;
   angebote: number;
   scheine: number;
   mahnungen: number;
@@ -91,6 +94,7 @@ export function ersterBelegTag(rechnungen: Invoice[], bis: string, weitere: stri
     if (r.invoiceDate && r.invoiceDate < erster) erster = r.invoiceDate;
     const s = r.paymentStatus === 'Storniert' ? stornoBelegTag(r) : null;
     if (s && s < erster) erster = s;
+    for (const k of r.korrekturen ?? []) if (k.datum < erster) erster = k.datum;
   }
   return erster;
 }
@@ -123,6 +127,8 @@ export async function belegArchiv(o: {
   mahnungen?: Mahnung[];
   /** Die Rechnungsnummern desselben Jahres vor dem Zeitraum — für die Lückenprüfung (G8). */
   nummernVorher?: string[];
+  /** Das Nummernschema des Betriebs (G-12). */
+  nummernschema?: readonly Nummernschema[];
   /** Für die Anzeige „120 von 800“ — die Erzeugung dauert bei vielen Belegen. */
   fortschritt?: (fertig: number, gesamt: number) => void;
   /**
@@ -134,7 +140,7 @@ export async function belegArchiv(o: {
 }): Promise<ArchivErgebnis> {
   const { company, von, bis } = o;
   const [
-    { generateInvoicePdf }, { buildStornoPdf }, { buildAngebotPdf, angebotDateiname }, { buildWorkSheetPdf },
+    { generateInvoicePdf }, { buildStornoPdf, buildKorrekturPdf }, { buildAngebotPdf, angebotDateiname }, { buildWorkSheetPdf },
     { mahnungPdfAusInhalt, mahnungDateiname, istMahnungInhalt },
   ] = await Promise.all([
     import('./pdf'),
@@ -163,6 +169,9 @@ export async function belegArchiv(o: {
     })
     .sort((a, b) => a.invoiceNumber.localeCompare(b.invoiceNumber, 'de'));
 
+  const korrekturen = korrekturenImZeitraum(o.rechnungen, von, bis)
+    .sort((a, b) => a.k.nummer.localeCompare(b.k.nummer, 'de'));
+
   const angebote = (o.angebote ?? [])
     // Ein verworfener Entwurf (M01d) ist so wenig ein Beleg wie ein Entwurf — er
     // kommt weder ins Archiv noch in den Hinweis; die Liste lässt ihn schon weg.
@@ -187,6 +196,7 @@ export async function belegArchiv(o: {
   const standIds = [...new Set([
     ...imZeitraum.map((i) => i.ausstellerStand),
     ...storniert.map((i) => (i.stornoNummer ? i.stornoAusstellerStand : undefined)),
+    ...korrekturen.map(({ k }) => k.ausstellerStand),
     ...versandt.map((q) => q.ausstellerStand),
     ...(o.scheineVoll ? scheine.map((w) => w.ausstellerStand) : []),
     ...mahnungen.map((m) => m.ausstellerStand),
@@ -209,7 +219,7 @@ export async function belegArchiv(o: {
   */
   const zip = new ZipSchreiber();
   const hinweise: string[] = [];
-  const gesamt = imZeitraum.length + storniert.length + versandt.length + (o.scheineVoll ? scheine.length : 0)
+  const gesamt = imZeitraum.length + storniert.length + korrekturen.length + versandt.length + (o.scheineVoll ? scheine.length : 0)
     + mahnungen.length;
   let fertig = 0;
   const weiter = async () => {
@@ -242,6 +252,14 @@ export async function belegArchiv(o: {
     } else {
       hinweise.push(`${inv.invoiceNumber}: storniert, aber keine Stornorechnung ausgestellt. Der Storno steht im Rechnungsausgangsbuch.`);
     }
+    await weiter();
+  }
+
+  for (const { i, k } of korrekturen) {
+    const blob = await buildKorrekturPdf({
+      company: firmaVon(k.ausstellerStand), invoice: i, korrektur: k, aufgehoben: i.korrekturen?.find((x) => x.id === k.hebtAuf),
+    });
+    zip.hinzufuegen(`Rechnungskorrekturen/${dateiname(korrekturDateiname(k.nummer))}`, await bytes(blob));
     await weiter();
   }
 
@@ -294,8 +312,13 @@ export async function belegArchiv(o: {
     } else {
       const grund = dateiname(`${mahnungDateiname({ invoiceNumber: m.inhalt.rechnung.nummer }, m.inhalt.stufe).replace(/\.pdf$/, '')}_${m.datum}`);
       // Dieselbe Stufe zweimal am selben Tag: beide Schreiben gingen hinaus, beide gehören hinein.
-      const name = vergeben.has(grund) ? `${grund}_${m.id.slice(0, 8)}` : grund;
-      vergeben.add(name);
+      const eindeutig = vergeben.has(grund) ? `${grund}_${m.id.slice(0, 8)}` : grund;
+      // Zurückgenommen (G-7): das Schreiben ging womöglich hinaus und gehört dazu — am Namen erkennbar, damit es niemand für gültig hält.
+      const name = m.zurueckgenommenAm ? `${eindeutig}_zurueckgenommen` : eindeutig;
+      if (m.zurueckgenommenAm) {
+        hinweise.push(`${m.inhalt.rechnung.nummer}: ${STUFE[m.stufe] ?? 'Mahnung'} vom ${datumAT(m.datum)} wurde zurückgenommen (${m.zurueckgenommenGrund ?? 'ohne Grund'}).`);
+      }
+      vergeben.add(eindeutig);
       const blob = await mahnungPdfAusInhalt(firmaVon(m.ausstellerStand), m.inhalt);
       zip.hinzufuegen(`Mahnungen/${name}.pdf`, await bytes(blob));
       mahnungenZahl += 1;
@@ -314,14 +337,14 @@ export async function belegArchiv(o: {
     Erkannt an der letzten Stufe der Rechnung, zu der keine Mahnung mit
     derselben Stufe am selben Tag gespeichert ist.
   */
-  const gespeichert = new Set((o.mahnungen ?? []).map((m) => `${m.invoiceId}|${m.stufe}|${m.datum}`));
+  const gespeichert = new Set(gueltigeMahnungen(o.mahnungen ?? []).map((m) => `${m.invoiceId}|${m.stufe}|${m.datum}`));
   for (const g of gemahnt) {
     if (!gespeichert.has(`${g.id}|${g.mahnstufe}|${g.gemahntAm}`)) {
       hinweise.push(`${g.invoiceNumber}: ${STUFE[g.mahnstufe ?? 0] ?? 'Mahnung'} vom ${datumAT(g.gemahntAm!)} entstand, bevor Senklot Mahnungen einzeln speicherte — kein PDF, nur die Zeile in ${MAHNUNGEN_CSV}.`);
     }
   }
 
-  const journal = buildInvoiceCsv(o.rechnungen, o.kunden, von, bis, o.nummernVorher ?? []);
+  const journal = buildInvoiceCsv(o.rechnungen, o.kunden, von, bis, o.nummernVorher ?? [], o.nummernschema);
   if (journal.luecken.length) {
     hinweise.unshift(`Fehlende Nummern im Nummernkreis: ${journal.luecken.join(', ')}.`);
   }
@@ -335,6 +358,8 @@ export async function belegArchiv(o: {
     '',
     `Rechnungen als PDF: ${rechnungen}`,
     `Stornorechnungen als PDF: ${stornos}`,
+    // Nur, wo es welche gibt: das Archiv eines Betriebs ohne Korrekturen bleibt Byte für Byte gleich (`belegReferenz.test.ts`).
+    ...(korrekturen.length > 0 ? [`Rechnungskorrekturen als PDF: ${korrekturen.length}`] : []),
     `Rechnungsausgangsbuch: ${invoiceCsvFilename(von, bis)}`,
     `Angebote als PDF: ${angeboteZahl}`,
     `Handwerksscheine als PDF (unterschrieben oder storniert): ${scheineZahl}`,
@@ -357,7 +382,7 @@ export async function belegArchiv(o: {
   zip.hinzufuegen('Hinweise.txt', new TextEncoder().encode(`\uFEFF${text}`));
 
   return {
-    blob: zip.fertig(), rechnungen, stornos,
+    blob: zip.fertig(), rechnungen, stornos, korrekturen: korrekturen.length,
     angebote: angeboteZahl, scheine: scheineZahl, mahnungen: mahnungenZahl, hinweise,
   };
 }

@@ -3,7 +3,9 @@ import { forderungsStand } from '@shared/forderungen';
 import { istUeberfaellig, mahnbar, offenerRuecklass, ruecklassFaelligAm, zahlstand } from '@/features/invoices/zahlstand';
 import { darfMahnen } from '@/features/invoices/mahnung';
 import { mahnlauf } from '@/features/invoices/mahnlauf';
-import { haftruecklassBisVorschlag, ruecklassArtFuer, ruecklassBetrag } from '@/features/invoices/ruecklass';
+import {
+  faelligZuStellen, haftruecklassBisVorschlag, ruecklassArtFuer, ruecklassBetrag, ruecklassGrundlage, ruecklassGrundlageText, ruecklassVorgabe,
+} from '@/features/invoices/ruecklass';
 import { ruecklaesseBald, ruecklassWirdFaellig } from '@/features/dashboard/start/regeln';
 import { skontoZumAusgleich, zugesagterSkonto } from '@/features/invoices/skonto';
 import type { Invoice } from '@/types';
@@ -41,10 +43,10 @@ const rechnung = (p: Partial<Invoice> = {}): Invoice & { id: string } => ({
 
 describe('Betrag und Vorschläge', () => {
   it('rechnet von der ganzen Leistung, höchstens die Forderung', () => {
-    expect(ruecklassBetrag({ grundlageBrutto: 12000, prozent: 5, forderungBrutto: 12000 })).toBe(600);
+    expect(ruecklassBetrag({ grundlage: 12000, prozent: 5, forderungBrutto: 12000 })).toBe(600);
     // Schlussrechnung: 3 % von 30.000 €, gefordert sind nach den Teilrechnungen nur noch 500 €.
-    expect(ruecklassBetrag({ grundlageBrutto: 30000, prozent: 3, forderungBrutto: 500 })).toBe(500);
-    expect(ruecklassBetrag({ grundlageBrutto: 1234.56, prozent: 2.5, forderungBrutto: 1234.56 })).toBe(30.86);
+    expect(ruecklassBetrag({ grundlage: 30000, prozent: 3, forderungBrutto: 500 })).toBe(500);
+    expect(ruecklassBetrag({ grundlage: 1234.56, prozent: 2.5, forderungBrutto: 1234.56 })).toBe(30.86);
   });
 
   it('Haft auf Rechnung und Schlussrechnung, Deckung auf Teilrechnung, keiner auf Anzahlung', () => {
@@ -52,7 +54,74 @@ describe('Betrag und Vorschläge', () => {
     expect(ruecklassArtFuer('schluss')).toBe('haft');
     expect(ruecklassArtFuer('teil')).toBe('deckung');
     expect(ruecklassArtFuer('anzahlung')).toBeNull();
-    expect(haftruecklassBisVorschlag('2026-10-05')).toBe('2029-10-05');
+    // Drei Jahre Gewährleistung und 30 Tage für die Freigabe (K-2).
+    expect(haftruecklassBisVorschlag('2026-10-05')).toBe('2029-11-04');
+  });
+
+  /*
+    DURCHSICHT 23.11.2026, G-3: 80.000 € in Teilrechnungen und 20.000 € zum
+    Schluss sind 100.000 € Leistung. Vorher rechnete die Schlussrechnung nur
+    von ihren eigenen 20.000 € — 1.000 statt 5.000 € Haftrücklass.
+  */
+  it('die Schlussrechnung rechnet samt den Teilrechnungen, deren Leistung sie nicht mehr enthält', () => {
+    const teile = [
+      { totalNetto: 41666.67, totalBrutto: 50000 },
+      // Vor ihrem eigenen Abzug: die volle Leistung, nicht der Zahlbetrag.
+      { totalNetto: 0, totalBrutto: 0, gesamtNetto: 25000, gesamtBrutto: 30000 },
+    ] as Invoice[];
+    const summen = { gesamtNetto: 16666.67, gesamtBrutto: 20000 };
+    const brutto = ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile });
+    expect(brutto).toBe(100000);
+    expect(ruecklassBetrag({ grundlage: brutto, prozent: 5, forderungBrutto: 20000 })).toBe(5000);
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'netto', summen, teile })).toBe(83333.34);
+    // Gleich bleibt: Einzel- und Teilrechnung rechnen von ihrer eigenen Leistung, die Schlussrechnung ohne Teile auch.
+    expect(ruecklassGrundlage({ art: 'einzel', basis: 'brutto', summen, teile })).toBe(20000);
+    expect(ruecklassGrundlage({ art: 'teil', basis: 'brutto', summen, teile })).toBe(20000);
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile: [] })).toBe(20000);
+    // G-10: eine um 12.000 € berichtigte Teilrechnung zählt nur mehr mit dem Rest — brutto wie netto.
+    const berichtigt = [{ ...teile[0], korrekturNetto: 10000, korrekturBrutto: 12000 }, ...teile.slice(1)];
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile: berichtigt })).toBe(brutto - 12000);
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'netto', summen, teile: berichtigt })).toBe(73333.34);
+  });
+
+  it('der Beleg nennt die Grundlage nur, wo sie nicht sein Rechnungsbetrag ist — alte Belege bleiben, wie sie sind', () => {
+    const eigene = { totalNetto: 16666.67, totalBrutto: 20000 } as Invoice;
+    expect(ruecklassGrundlageText({ ...eigene, ruecklassGrundlage: 100000, ruecklassBasis: 'brutto' }))
+      .toMatch(/^ von 100.000,00 € brutto \(ganze Leistung samt Teilrechnungen\)$/);
+    expect(ruecklassGrundlageText({ ...eigene, ruecklassGrundlage: 16666.67, ruecklassBasis: 'netto' })).toMatch(/^ von 16.666,67 € netto$/);
+    expect(ruecklassGrundlageText({ ...eigene, ruecklassGrundlage: 20000, ruecklassBasis: 'brutto' })).toBe('');
+    expect(ruecklassGrundlageText({ ...eigene, ruecklassGrundlage: null })).toBe('');
+  });
+
+  it('die Vorgaben des Betriebs, sonst 2 % Haft und 5 % Deckung vom Brutto', () => {
+    expect(ruecklassVorgabe(undefined, 'haft')).toEqual({ prozent: 2, basis: 'brutto' });
+    expect(ruecklassVorgabe({}, 'deckung')).toEqual({ prozent: 5, basis: 'brutto' });
+    expect(ruecklassVorgabe({ ruecklassHaft: 3, ruecklassBasis: 'netto' }, 'haft')).toEqual({ prozent: 3, basis: 'netto' });
+  });
+});
+
+/** Der Deckungsrücklass endet mit der Schlussrechnung (G-3, ÖNORM B 2110 Pkt. 8.7.2). */
+describe('Deckungsrücklass fällig stellen', () => {
+  const teil = (p: Partial<Invoice> = {}) => rechnung({ art: 'teil', ruecklassArt: 'deckung', ruecklassBis: '2027-06-30', ...p });
+
+  it('angeboten wird, was offen und erst später fällig ist', () => {
+    expect(faelligZuStellen([teil()], HEUTE)).toHaveLength(1);
+    expect(faelligZuStellen([
+      teil({ bezahltBetrag: 12000 }),
+      teil({ ruecklassGarantieAm: '2026-12-01' }),
+      teil({ ruecklassBis: '2026-10-01' }),
+      teil({ ruecklassFaelligGestellt: '2026-10-01' }),
+      teil({ paymentStatus: 'Storniert' }),
+      rechnung(),
+    ], HEUTE)).toEqual([]);
+  });
+
+  it('danach zählt der frühere Tag — auch für den Mahnlauf; ohne Fälligstellen wie bisher', () => {
+    const offen = { bezahltBetrag: 11400, paymentStatus: 'Teilbezahlt' as const };
+    expect(ruecklassFaelligAm(teil({ ruecklassFaelligGestellt: '2026-10-01' }))).toBe('2026-10-01');
+    expect(istUeberfaellig(teil({ ...offen, ruecklassFaelligGestellt: '2026-10-01' }), HEUTE)).toBe(true);
+    expect(ruecklassFaelligAm(teil())).toBe('2027-06-30');
+    expect(istUeberfaellig(teil(offen), HEUTE)).toBe(false);
   });
 });
 

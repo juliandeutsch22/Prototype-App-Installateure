@@ -40,7 +40,10 @@ import { lagerListe } from '@/lib/db/materials';
 import { knappGrenze } from '@/features/orders/lagerartikel';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
-import { listGarantienEndenIn, listInvoicesByIds, scheineUnverrechnetStand, type GarantieRechnung } from '@/lib/db/invoices';
+import {
+  listGarantienEndenIn, listInvoicesByIds, rueckgabenNachRechnung, scheineUnverrechnetStand,
+  type GarantieRechnung, type RueckgabeNachRechnung,
+} from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
 import { listOwnWorkSheetsSince, scheineNeu, scheineOhneBuchung, zaehleVerworfeneScheine } from '@/lib/db/workSheets';
 import { zaehleVerworfeneAngebote } from '@/lib/db/quotes';
@@ -187,6 +190,8 @@ export interface StartDaten {
   forderungen?: ForderungsStand;
   /** Bankgarantien, die bald enden oder gerade geendet haben (seit 10.10.2026). */
   garantien?: (GarantieRechnung & { id: string })[];
+  /** Schon verrechnete Ware, die zurückkam und noch nicht geklärt ist (G-10). */
+  rueckgaben?: RueckgabeNachRechnung[];
   /** Zahl der unverrechneten Scheine über alle, davon über vier Wochen (L22: gezählt in der Datenbank). */
   unverrechnet?: UnverrechneteScheine;
   /** Regiebaustellen mit unverrechneten Stunden, älteste zuerst (seit 23.10.2026). */
@@ -604,7 +609,7 @@ export async function buchhaltung(
   await Promise.all([
     was.rechnungen ? (async () => {
       const monatsErster = `${heute.slice(0, 7)}-01`;
-      const [forderungen, [zahlungen, rechnungen], garantien] = await Promise.all([
+      const [forderungen, [zahlungen, rechnungen], garantien, rueckgaben] = await Promise.all([
         // Zahlen und die ersten je Abschnitt statt aller offenen Köpfe (B3) — dieselben Regeln, auf dem Server.
         startseiteForderungen(heute, user.companyId),
         // Die Rechnungen hinter den Zahlungen — für Namen, Nummer und den Stand —, sobald die Zahlungen da sind.
@@ -614,12 +619,14 @@ export async function buchhaltung(
         }),
         // Still: fehlt die Erinnerung, bleibt der Rest der Startseite.
         still(() => listGarantienEndenIn(user.companyId, tageVerschoben(heute, -GARANTIE_NACHLAUF_TAGE), tageVerschoben(heute, GARANTIE_VORLAUF_TAGE)), []),
+        still(() => rueckgabenNachRechnung(), []),
       ]);
       out.forderungen = forderungen;
       out.garantien = garantien;
+      out.rueckgaben = rueckgaben;
       const nachId = new Map(rechnungen.map((r) => [r.id, r]));
       // Zahlungen auf eine stornierte Rechnung sind Guthaben, keine beglichene Forderung (M13).
-      const zaehlt = zahlungen.filter((z) => z.art !== 'Skonto' && nachId.get(z.invoiceId)?.paymentStatus !== 'Storniert');
+      const zaehlt = zahlungen.filter((z) => z.art !== 'Skonto' && z.art !== 'Rechnungskorrektur' && nachId.get(z.invoiceId)?.paymentStatus !== 'Storniert');
       out.bezahltImMonat = {
         summe: cent(zaehlt.reduce((s, z) => s + (Number(z.betrag) || 0), 0)),
         anzahl: new Set(zaehlt.map((z) => z.invoiceId)).size,

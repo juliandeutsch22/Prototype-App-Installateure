@@ -12,7 +12,9 @@ import { Warnung } from '@/components/Badge';
 import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { tageWort, todayStr } from '@/lib/time';
+import type { MahnkostenOffen } from '@/lib/db/invoices';
 import { GekuerzteListe } from './RechnungsListe';
+import { MahnkostenAbschnitt } from './MahnungFolgen';
 import { kundenartFehlt } from './empfaenger';
 import type { Mahnlauf } from './mahnlauf';
 import {
@@ -38,6 +40,9 @@ export function MahnlaufKarte({
   kundeDerRechnung,
   setDetailFuer,
   mahnenOeffnen,
+  mahnkosten,
+  zahlungOeffnen,
+  verzichten,
 }: {
   lauf: Mahnlauf;
   arbeitOffen: { mahnlauf: boolean };
@@ -45,6 +50,11 @@ export function MahnlaufKarte({
   kundeDerRechnung: (inv: Invoice) => WithId<Customer> | undefined;
   setDetailFuer: (inv: WithId<Invoice>) => void;
   mahnenOeffnen: (inv: WithId<Invoice>) => void;
+  /** Bezahlte Rechnungen, auf denen nur Mahnkosten offen sind (G-8) — eigener Abschnitt, nie im Lauf mitgezählt. */
+  mahnkosten: MahnkostenOffen[];
+  zahlungOeffnen: (inv: WithId<Invoice>, mahnkosten: number) => void;
+  /** Fehlt im Supporteinblick: auf Geld verzichtet nur der Betrieb. */
+  verzichten?: (inv: WithId<Invoice>, offen: number) => void;
 }) {
   return (
     <Card
@@ -57,7 +67,10 @@ export function MahnlaufKarte({
         'Frist überschritten hat. Verschickt wird einzeln: jede Mahnung erzeugt ihren Beleg ' +
         'und wird an der Rechnung festgehalten. Ab der ersten Mahnung nach der Erinnerung ' +
         'stehen Verzugszinsen und Spesen je Kundenart auf dem Beleg; an Unternehmer nur mit ' +
-        'dem Basiszinssatz des laufenden Halbjahres — fehlt er, sagt es der Dialog.'
+        'dem Basiszinssatz des laufenden Halbjahres — fehlt er, sagt es der Dialog. ' +
+        'Hat der Kunde nur die Rechnung bezahlt und nicht die Mahnspesen und Zinsen, steht sie ' +
+        'in einem eigenen Abschnitt: eintragen, was noch kommt, oder mit Grund verzichten. ' +
+        'Gemahnt wird darauf nicht mehr, und „Offen“ und „Überfällig“ zählen es nicht mit.'
       }
       buendig
       klappe={{
@@ -76,6 +89,12 @@ export function MahnlaufKarte({
                 {lauf.summeSpesen > 0 ? ` · ${euro(lauf.summeSpesen)} Mahnspesen` : ''}
               </>
             ) : 'Heute ist nichts zu mahnen.'}
+            {!arbeitOffen.mahnlauf && mahnkosten.length > 0 && (
+              <>
+                {' '}{mahnkosten.length === 1 ? 'Bei 1 bezahlten Rechnung sind' : `Bei ${mahnkosten.length} bezahlten Rechnungen sind`}{' '}
+                noch Mahnkosten offen.
+              </>
+            )}
             {!arbeitOffen.mahnlauf && lauf.ausgereizt.length > 0 && (
               <>
                 {/* Abstand statt Punkt: eine Warnung ist kein Glied der grauen Zeile (Punktregel). */}
@@ -134,6 +153,8 @@ export function MahnlaufKarte({
           />
         </>
       )}
+
+      <MahnkostenAbschnitt zeilen={mahnkosten} oeffnen={setDetailFuer} zahlung={zahlungOeffnen} verzichten={verzichten} />
 
       {/*
         NACH DER DRITTEN MAHNUNG HÖRT DIE APP AUF. Was folgt — Anwalt,

@@ -84,6 +84,7 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   katalog_suchen: () => ({ p_begriff: 'Wächter', p_anzahl: 20 }),
   kennzeichen_aus_buchungen: () => ({}),
   kollegen: () => ({}),
+  kontoauszug_fruehere: () => ({ p_betraege: [120], p_nummern: [], p_ab: '2026-01-01' }),
   kontoauszug_schon_verbucht: () => ({ p_kennungen: ['unbekannt'] }),
   kunden_zusammenfuehren_vorschau: (f) => ({ p_bleibt: f.kunde, p_geht: f.kunde2 }),
   lager_frei: () => ({}),
@@ -92,6 +93,8 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   lieferant_vorschlag: (f) => ({ p_material: f.artikel }),
   lieferant_vorschlag_grund: (f) => ({ p_material: f.artikel }),
   liegenschaften_suche: () => ({ p_betrieb: W }),
+  mahnkosten_offen: () => ({}),
+  rueckgaben_nach_rechnung: () => ({}),
   materialdeckung: () => ({ p_von: HEUTE, p_bis: tag(7) }),
   mein_naechster_arbeitstag: () => ({}),
   mein_zustand: () => ({}),
@@ -175,6 +178,10 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'naechste_kundennummer', 'rechnungen_des_kunden', 'support_bereiche', 'preisspruenge',
   // Nachtrag 29.11.2026 (20261130015000): Materialstand der Baustellenakte, Mengen der Rüstliste.
   'baustelle_materialstand', 'ruest_angefordert',
+  // Offene Mahnkosten der Rechnungsliste (Paket 24, G-8) — lesen ja, verzichten nur der Betrieb.
+  'mahnkosten_offen',
+  // Rückgaben auf verrechnete Ware (Paket 24, G-10) — lesen ja, klären nur der Betrieb.
+  'rueckgaben_nach_rechnung',
   // Die Suche der Listen.
   'suche_auftragseingaenge', 'suche_customers', 'suche_invoices', 'suche_material_orders', 'suche_projects',
   'suche_wartungen', 'suche_work_sheets',
@@ -208,6 +215,7 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   unverrechnete_stunden: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6); dazu Zeitbuchungen' },
   ausgegebenes_material: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6)' },
   ausgegebenes_material_gesamt: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — wie `ausgegebenes_material`' },
+  kontoauszug_fruehere: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Kontoauszug verbuchen' },
   kontoauszug_schon_verbucht: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Kontoauszug verbuchen' },
   schlussrechnungen_ohne_abzug: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Prüfliste beim Rechnungsschreiben (entschieden 29.11.2026, 20261130015000)' },
   baustelle_abschluss_lage: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Abschließen); mit „mitarbeiten“ geht sie (N-S-2)' },
@@ -344,6 +352,26 @@ beforeAll(async () => {
     id: rechnung, company_id: W, invoice_number: `RE-${JAHR}-0001`, project_number: nummer, project_id: projekt, customer_id: kunde.id,
     customer_name: 'Wächter Familie Huber', invoice_date: tag(-40), due_date: tag(-26), total_netto: 100, total_vat: 20,
     total_brutto: 120, payment_status: 'Offen', art: 'schluss',
+  }));
+  // Verrechnet und danach zurückgegeben — sonst sähe auch der Administrator bei `rueckgaben_nach_rechnung` nichts (Paket 24, G-10).
+  await pflicht(admin.from('invoice_lines').insert({
+    company_id: W, invoice_id: rechnung, position: 0, art: 'position', label: 'Wächter Fitting', qty: 5, unit: 'Stk', unit_price: 20, netto: 100,
+    material_id: artikel,
+  }));
+  await pflicht(admin.from('material_orders').insert({
+    id: crypto.randomUUID(), company_id: W, material_id: artikel, material_name: 'Wächter Fitting', quantity: 1,
+    user_id: monteur.uid, user_name: 'Monteur', status: 'Erledigt', transaction_type: 'return', project_number: nummer, project_id: projekt,
+    processed: true, angenommen_am: new Date(Date.now() + 60_000).toISOString(),
+  }));
+  // Bezahlt, aber die Mahnspesen fehlen — sonst sähe auch der Administrator bei `mahnkosten_offen` nichts (Paket 24, G-8).
+  const gemahnt = crypto.randomUUID();
+  await pflicht(admin.from('invoices').insert({
+    id: gemahnt, company_id: W, invoice_number: `RE-${JAHR}-0002`, project_number: nummer, customer_id: kunde.id, customer_name: 'Wächter Familie Huber',
+    invoice_date: tag(-90), due_date: tag(-76), total_netto: 100, total_vat: 20, total_brutto: 120, payment_status: 'Offen',
+  }));
+  await pflicht(admin.from('invoices').update({ mahnstufe: 1, gemahnt_am: tag(-70), mahnfrist: tag(-63), mahnspesen: 5 }).eq('id', gemahnt));
+  await pflicht(admin.from('zahlungseingaenge').insert({
+    company_id: W, invoice_id: gemahnt, datum: tag(-60), betrag: 120, art: 'Überweisung', erfasst_von_name: 'Wächter',
   }));
   const angebot = (await pflicht(admin.from('quotes').insert({
     company_id: W, quote_number: `AN-${JAHR}-0001`, customer_name: 'Wächter Familie Huber', customer_id: kunde.id,

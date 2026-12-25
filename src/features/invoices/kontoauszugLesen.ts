@@ -24,8 +24,8 @@ import { IBAN_LAENGEN, ibanFehler } from '@shared/iban';
  *     Spalten (ELBA/Raiffeisen, BAWAG/easybank): Datum, Betrag, Währung, Text.
  *
  * Übernommen werden gebuchte Bewegungen in Euro: Eingänge und Abbuchungen
- * (unter ihnen Rückzahlungen an Kunden). Vorgemerkte Bewegungen,
- * Rückbuchungen und fremde Währungen werden gezählt und genannt — nicht still
+ * (unter ihnen Rückzahlungen an Kunden und Rücklastschriften). Vorgemerkte
+ * Bewegungen und fremde Währungen werden gezählt und genannt — nicht still
  * übergangen.
  */
 
@@ -42,6 +42,13 @@ export interface BankBuchung {
    * Gebühr). Fehlt das Feld, ist es ein Eingang.
    */
   ausgang?: true;
+  /**
+   * Die Bank hat eine frühere Buchung zurückgenommen (E-B15). `sicher`: die
+   * Datei führt sie eigens als Rückbuchung (camt `RvslInd`, MT940 `RC`/`RD`).
+   * `vermutet`: nur ein Rückgabecode oder das Wort im Text deutet darauf —
+   * jede Bank kennzeichnet anders, CSV gar nicht.
+   */
+  rueckbuchung?: 'sicher' | 'vermutet';
   /** Die Gegenseite, wenn die Datei sie eigens nennt: beim Eingang der Auftraggeber, bei der Abbuchung der Empfänger. */
   name?: string;
   /** IBAN der Gegenseite, ohne Leerzeichen. */
@@ -66,7 +73,7 @@ export interface Kontoauszug {
   /** Gebuchte Abbuchungen in Euro — der Abgleich sucht darin Rückzahlungen an Kunden. */
   ausgaenge: BankBuchung[];
   /** Was bewusst nicht abgeglichen wird, mit Anzahl. */
-  nichtBetrachtet: { vorgemerkt: number; rueckbuchungen: number; fremdwaehrung: number };
+  nichtBetrachtet: { vorgemerkt: number; fremdwaehrung: number };
   /** Zeilen, die sich nicht lesen ließen — mit Grund, damit niemand glaubt, sie seien mitgekommen. */
   unlesbar: { stelle: number; grund: string }[];
 }
@@ -90,7 +97,20 @@ export function kontoauszugLesen(roh: string): Kontoauszug {
 // Gemeinsames
 // ---------------------------------------------------------------------------
 
-const leer = { vorgemerkt: 0, rueckbuchungen: 0, fremdwaehrung: 0 };
+const leer = { vorgemerkt: 0, fremdwaehrung: 0 };
+
+/*
+  WORAN EINE RÜCKBUCHUNG IM TEXT ZU ERKENNEN IST. Bewusst nicht „Rückzahlung“
+  und „Rücküberweisung“: so schreibt der Betrieb selbst, wenn er ein Guthaben
+  zurückzahlt.
+*/
+const RUECK_WORT = /R(?:Ü|UE|U)CK(?:LAST|BELAST|BUCH|LEITUNG|RUF)|RETOUR|UNPAID|RETURNED/;
+/** Rückgaben im Schlüssel der Bank: ISO 20022 (Lastschrift, Überweisung) und die Codes 108/109 der österreichischen und deutschen Banken. */
+const RUECK_CODE = /^(?:UPDD|PRDD|RCDD|RRTN|RPCR)$/;
+const RUECK_GVC = /(?:^|\+)10[89](?:\+|$)/;
+
+/** Nur bei einer Abbuchung: ein Eingang mit so einem Wort wird wie jeder Eingang zugeordnet. */
+const vermutet = (ausgang: boolean, ja: boolean): Pick<BankBuchung, 'rueckbuchung'> => (ausgang && ja ? { rueckbuchung: 'vermutet' } : {});
 
 /** Leerzeichen zusammenfassen, Ränder weg. */
 function eineZeile(s: string | undefined | null): string {
@@ -211,10 +231,7 @@ function camtLesen(text: string): Kontoauszug {
       nicht.vorgemerkt += 1;
       continue;
     }
-    if (textVon(ntry, 'RvslInd') === 'true') {
-      nicht.rueckbuchungen += 1;
-      continue;
-    }
+    const sicher = /^(?:true|1)$/.test(textVon(ntry, 'RvslInd'));
     const richtung = textVon(ntry, 'CdtDbtInd');
     if (richtung !== 'CRDT' && richtung !== 'DBIT') {
       unlesbar.push({ stelle, grund: 'Soll oder Haben fehlt' });
@@ -222,7 +239,6 @@ function camtLesen(text: string): Kontoauszug {
     }
     const ausgang = richtung === 'DBIT';
     const ziel = ausgang ? ausgaenge : eingaenge;
-    const art = ausgang ? { ausgang: true as const } : {};
     const amt = pfad(ntry, 'Amt');
     const waehrung = amt?.getAttribute('Ccy') ?? 'EUR';
     if (waehrung !== 'EUR') {
@@ -250,13 +266,29 @@ function camtLesen(text: string): Kontoauszug {
     const einzeln = details.length > 1 && betragJe.every((b) => b !== null && b > 0)
       && cent(betragJe.reduce<number>((s, b) => s + (b ?? 0), 0)) === gesamt;
     const nebentext = textVon(ntry, 'AddtlNtryInf');
+    const bankcode = pfad(ntry, 'BkTxCd');
+    const art = (text: string): Pick<BankBuchung, 'ausgang' | 'rueckbuchung'> => ({
+      ...(ausgang ? { ausgang: true as const } : {}),
+      ...(sicher ? { rueckbuchung: 'sicher' as const } : vermutet(ausgang,
+        nachfahren(ntry, 'RtrInf').length > 0
+        || RUECK_CODE.test(textVon(bankcode, 'Domn', 'Fmly', 'SubFmlyCd'))
+        || RUECK_GVC.test(textVon(bankcode, 'Prtry', 'Cd'))
+        || RUECK_WORT.test(text.toUpperCase()))),
+    });
+    // Bei einer Rückbuchung nennt die Datei meist die Beteiligten der ersten Buchung — die Gegenseite steht dann andersherum.
+    const teilVon = (d: Element | undefined, weitere: Element[] = []) => {
+      const teil = camtTeil(d, nebentext, weitere, ausgang !== sicher);
+      return sicher && (!teil.name || (!!konto && teil.iban === konto)) ? camtTeil(d, nebentext, weitere, ausgang) : teil;
+    };
 
     if (einzeln) {
       details.forEach((d, i) => {
-        ziel.push({ stelle, buchungstag, valuta, betrag: betragJe[i]!, ...art, ...camtTeil(d, nebentext, [], ausgang) });
+        const teil = teilVon(d);
+        ziel.push({ stelle, buchungstag, valuta, betrag: betragJe[i]!, ...art(teil.zweck), ...teil });
       });
     } else {
-      ziel.push({ stelle, buchungstag, valuta, betrag: gesamt, ...art, ...camtTeil(details[0], nebentext, details.slice(1), ausgang) });
+      const teil = teilVon(details[0], details.slice(1));
+      ziel.push({ stelle, buchungstag, valuta, betrag: gesamt, ...art(teil.zweck), ...teil });
     }
   }
 
@@ -341,11 +373,9 @@ function mt940Lesen(text: string): Kontoauszug {
       unlesbar.push({ stelle, grund: 'Satz :61: nicht lesbar' });
       continue;
     }
-    if (m[5].startsWith('R')) {
-      nicht.rueckbuchungen += 1;
-      continue;
-    }
-    const ausgang = m[5] === 'D';
+    // „RC“ nimmt eine Gutschrift zurück und ist damit eine Abbuchung, „RD“ umgekehrt.
+    const sicher = m[5].startsWith('R');
+    const ausgang = m[5] === 'D' || m[5] === 'RC';
     if (waehrung !== 'EUR') {
       nicht.fremdwaehrung += 1;
       continue;
@@ -364,7 +394,12 @@ function mt940Lesen(text: string): Kontoauszug {
       unlesbar.push({ stelle, grund: 'Buchungstag oder Betrag fehlt' });
       continue;
     }
-    (ausgang ? ausgaenge : eingaenge).push({ stelle, buchungstag, valuta, betrag, ...(ausgang ? { ausgang: true as const } : {}), ...mt940Text(naechstes) });
+    (ausgang ? ausgaenge : eingaenge).push({
+      stelle, buchungstag, valuta, betrag, ...(ausgang ? { ausgang: true as const } : {}),
+      ...(sicher ? { rueckbuchung: 'sicher' as const } : vermutet(ausgang,
+        /^10[89]\?/.test(naechstes.trim()) || RUECK_WORT.test(naechstes.replace(/\n/g, '').toUpperCase()))),
+      ...mt940Text(naechstes),
+    });
   }
 
   return {
@@ -538,6 +573,8 @@ function csvMitKopf(zeilen: string[][], kopfIndex: number): Kontoauszug {
       ...(datumLesen(wert(z, 'valuta')[0]) ? { valuta: datumLesen(wert(z, 'valuta')[0])! } : {}),
       betrag: Math.abs(betrag),
       ...(betrag < 0 ? { ausgang: true as const } : {}),
+      // Über die ganze Zeile: manche Bank sagt es in einer eigenen Spalte („Buchungsart“).
+      ...vermutet(betrag < 0, RUECK_WORT.test(z.join(' ').toUpperCase())),
       ...(name ? { name } : {}),
       ...(iban ? { iban } : {}),
       zweck,
@@ -627,7 +664,8 @@ function csvOhneKopf(zeilen: string[][]): Kontoauszug {
     const iban = ibanImText(zweck);
     (betrag < 0 ? ausgaenge : eingaenge).push({
       stelle, buchungstag, ...(valuta ? { valuta } : {}), betrag: Math.abs(betrag),
-      ...(betrag < 0 ? { ausgang: true as const } : {}), ...(iban ? { iban } : {}), zweck,
+      ...(betrag < 0 ? { ausgang: true as const } : {}), ...vermutet(betrag < 0, RUECK_WORT.test(z.join(' ').toUpperCase())),
+      ...(iban ? { iban } : {}), zweck,
     });
   });
 
@@ -669,7 +707,8 @@ export async function kontoauszugKennungen(bewegungen: BankBuchung[]): Promise<s
   const gesehen = new Map<string, number>();
   const texte = bewegungen.map((b) => {
     // Abbuchungen mit eigener Vorsilbe: dieselbe Zahl in die Gegenrichtung ist eine andere Bewegung.
-    const grund = [b.ausgang ? 'v1a' : 'v1', b.buchungstag, cent(b.betrag).toFixed(2), b.iban ?? '', b.zweck.replace(/\s+/g, '').toUpperCase()].join('|');
+    // Ebenso, was die Datei als Rückbuchung führt: bis E-B15 bekam es keine Kennung, und die Zählung „#2“ der übrigen bleibt, wie sie war.
+    const grund = [`${b.ausgang ? 'v1a' : 'v1'}${b.rueckbuchung === 'sicher' ? 'r' : ''}`, b.buchungstag, cent(b.betrag).toFixed(2), b.iban ?? '', b.zweck.replace(/\s+/g, '').toUpperCase()].join('|');
     const n = (gesehen.get(grund) ?? 0) + 1;
     gesehen.set(grund, n);
     return n === 1 ? grund : `${grund}#${n}`;

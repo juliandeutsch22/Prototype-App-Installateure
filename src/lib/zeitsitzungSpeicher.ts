@@ -1,5 +1,5 @@
 import type { TimeEntry } from '@/types';
-import type { Zeitsitzung } from './zeitsitzung';
+import type { TimerBefehl, Zeitsitzung } from './zeitsitzung';
 
 export interface TimerEntwurf {
   kennung: string;
@@ -52,6 +52,34 @@ export function timerEntwuerfeLesen(companyId: string, uid: string): TimerEntwur
 }
 export function timerEntwurfEntfernen(d: Pick<TimerEntwurf, 'companyId' | 'uid' | 'kennung'>): void {
   try { localStorage.removeItem(entwurfKey(d)); } catch { /* Ein gesperrter Speicher bleibt unverändert. */ }
+}
+/*
+  DER SCHRITT, DER GERADE ANGEZEIGT WIRD. „Pause“ gilt auf dem Bildschirm
+  sofort (C4), dauerhaft im Ausgangsfach liegt sie erst einige Millisekunden
+  später — IndexedDB schreibt nicht im selben Augenblick. Lud die Seite genau
+  dazwischen neu, war die Pause weg und die Uhr lief weiter. `localStorage`
+  schreibt sofort; der Eintrag überbrückt nur diese Lücke.
+*/
+const schrittPrefix = (companyId: string, uid: string) => `senklot.timerschritt.${uid}@${companyId}.`;
+export function timerSchrittMerken(companyId: string, uid: string, b: TimerBefehl): void {
+  try { localStorage.setItem(schrittPrefix(companyId, uid) + b.p_befehl, JSON.stringify(b)); } catch { /* Ohne Speicher bleibt nur das Ausgangsfach. */ }
+}
+export function timerSchrittEntfernen(companyId: string, uid: string, befehl: string): void {
+  try { localStorage.removeItem(schrittPrefix(companyId, uid) + befehl); } catch { /* Ein gesperrter Speicher bleibt unverändert. */ }
+}
+export function timerSchritteLesen(companyId: string, uid: string): TimerBefehl[] {
+  try {
+    const prefix = schrittPrefix(companyId, uid);
+    const a: TimerBefehl[] = [];
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith(prefix)) continue;
+      try {
+        const b = JSON.parse(localStorage.getItem(k) ?? 'null') as TimerBefehl | null;
+        if (b?.p_id && b.p_befehl === k.slice(prefix.length)) a.push(b);
+      } catch { /* Ein beschädigter Eintrag darf die anderen nicht verdecken. */ }
+    }
+    return a.sort((x, y) => x.p_zeit.localeCompare(y.p_zeit));
+  } catch { return []; }
 }
 /** Nur eine tatsächliche Serverbestätigung entfernt den dazugehörigen Entwurf. */
 export function timerAuftragErgebnis(uid: string | undefined, meta: unknown, daten: unknown, fehler?: string): void {

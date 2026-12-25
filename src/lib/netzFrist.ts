@@ -120,6 +120,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'katalog_suchen',
   'kennzeichen_aus_buchungen',
   'kollegen',
+  'kontoauszug_fruehere',
   'kontoauszug_schon_verbucht',
   'kunden_zusammenfuehren_vorschau',
   'lager_frei',
@@ -128,6 +129,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'lieferant_vorschlag',
   'lieferant_vorschlag_grund',
   'liegenschaften_suche',
+  'mahnkosten_offen',
   'materialdeckung',
   // P-8 (Durchsicht 23.11.2026): bis wohin die eigenen Einsätze am Gerät liegen.
   'mein_naechster_arbeitstag',
@@ -162,6 +164,8 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'rechnungen_des_kunden',
   'rechtstexte_aktuell',
   'retoure_rahmen',
+  // G-10 (Paket 24): Rückgaben auf schon verrechnete Ware.
+  'rueckgaben_nach_rechnung',
   'ruest_angefordert',
   'schein_einkaufspreise',
   'schein_loeschbar',

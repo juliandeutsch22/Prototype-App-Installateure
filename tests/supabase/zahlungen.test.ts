@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { ANON, API, admin, betriebAnlegen, konto, type Konto } from './helfer';
 import * as rechnungen from '@/lib/db/pg/invoices';
-import { rechnungAnlegen } from './rechnungFuerPruefung';
+import { rechnungAnlegen, standWieAlteApp } from './rechnungFuerPruefung';
 import * as zahlungen from '@/lib/db/pg/zahlungen';
 import { clientEinreichen, type WithId } from '@/lib/db/pg/kern';
 import type { Invoice } from '@/types';
@@ -146,7 +146,7 @@ describe('Der Zahlungsstand ergibt sich aus den Eingängen', () => {
 
   it('lässt „Überfällig" weiterhin zu — das hängt am Datum, nicht am Geld', async () => {
     const id = await rechnung();
-    await rechnungen.updateInvoiceStatus(id, 'Überfällig');
+    await standWieAlteApp(id, 'Überfällig');
     expect((await stand(id)).status).toBe('Überfällig');
   });
 
@@ -158,7 +158,7 @@ describe('Der Zahlungsstand ergibt sich aus den Eingängen', () => {
   */
   it('macht aus einer überfälligen Rechnung mit Teilzahlung „Teilbezahlt"', async () => {
     const id = await rechnung();
-    await rechnungen.updateInvoiceStatus(id, 'Überfällig');
+    await standWieAlteApp(id, 'Überfällig');
     await zahlungen.createZahlung(BETRIEB, {
       invoiceId: id, datum: '2026-05-20', betrag: 300, art: 'Überweisung',
     });

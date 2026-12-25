@@ -7,6 +7,7 @@ import Metric, { MetricRow } from '@/components/Metric';
 import { ErrorState, LoadingState } from '@/components/States';
 import { SelectField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
+import { konditionenTexte } from '@/lib/kundenKonditionen';
 import { dekodiere } from '@/features/materials/datanorm';
 import { liesCsv, pruefeKunden, VORLAGE, type KundenProbelauf } from './kundenCsv';
 
@@ -38,7 +39,8 @@ const FELDNAME: Record<string, string> = {
   ansprechpartner: 'Ansprechpartner', adresse: 'Rechnungsanschrift', strasse: 'Adresse (Straße)',
   hausnummer: 'Adresse (Hausnummer)', plz: 'Adresse (PLZ)', ort: 'Adresse (Ort)', land: 'Adresse (Land)',
   telefon: 'Telefon', email: 'E-Mail', uid: 'UID-Nummer', notiz: 'Notiz', kundennummer: 'Kundennummer',
-  kundenart: 'Kundenart',
+  kundenart: 'Kundenart', zahlungszielTage: 'Zahlungsziel', skontoProzent: 'Skonto', skontoTage: 'Skontofrist',
+  nachlassProzent: 'Nachlass', nachlassBezeichnung: 'Nachlass (Bezeichnung)',
 };
 
 /** Was die Kundenliste aus ihrem ⋯ heraus auslöst. */
@@ -152,7 +154,8 @@ const KundenImport = forwardRef<KundenImportGriff, { onUebernommen: () => void }
       <InfoHint about="Kunden aus einer Datei">
         Für den Umstieg: eine CSV-Datei aus dem bisherigen Programm oder aus Excel („Speichern
         unter" → „CSV (Trennzeichen-getrennt)“). Die erste Zeile nennt die Spalten; erkannt
-        werden etwa Firma, Vorname, Nachname, Straße, PLZ, Ort, Telefon, E-Mail, UID und Notiz.
+        werden etwa Firma, Vorname, Nachname, Straße, PLZ, Ort, Telefon, E-Mail, UID, Zahlungsziel,
+        Skonto, Nachlass und Notiz.
         Eingelesen wird die Datei <strong>zuerst nur angesehen</strong> — übernommen wird erst
         auf Bestätigung, und Kunden, die es schon gibt, werden nicht doppelt angelegt. Zu finden
         im ⋯ oben: „Kunden aus einer Datei einlesen“ und die Vorlage.
@@ -266,7 +269,8 @@ const KundenImport = forwardRef<KundenImportGriff, { onUebernommen: () => void }
                         <span className="text-ink-muted">
                           {[kunde.address, kunde.contactName, kunde.contactPhone, kunde.email,
                             kunde.kundennummer ? `Nr. ${kunde.kundennummer}` : undefined,
-                            (kunde.kundenart || ohneArt) === 'privat' ? 'privat' : (kunde.kundenart || ohneArt) === 'unternehmen' ? 'Unternehmen' : undefined]
+                            (kunde.kundenart || ohneArt) === 'privat' ? 'privat' : (kunde.kundenart || ohneArt) === 'unternehmen' ? 'Unternehmen' : undefined,
+                            ...konditionenTexte(kunde)]
                             .filter(Boolean)
                             .map((x) => ` · ${x}`)
                             .join('')}

@@ -61,8 +61,14 @@ export function abziehbar<T extends Invoice>(alle: T[], projectNumber: string): 
       (i.linkedEntries?.length ?? 0) === 0 &&
       (i.linkedOrders?.length ?? 0) === 0 &&
       (i.linkedRuestPositionen?.length ?? 0) === 0 &&
-      (i.linkedWorkSheets?.length ?? 0) === 0,
+      (i.linkedWorkSheets?.length ?? 0) === 0 &&
+      !ganzKorrigiert(i),
   );
+}
+
+/** Von dieser Rechnung ist nach ihren Korrekturen nichts übrig — auch nichts, was abzuziehen wäre (G-10). */
+function ganzKorrigiert(i: Pick<Invoice, 'totalBrutto' | 'korrekturBrutto'>): boolean {
+  return (i.korrekturBrutto ?? 0) > 0 && cent(i.korrekturBrutto!) === cent(i.totalBrutto);
 }
 
 /**
@@ -148,15 +154,20 @@ function gleicherSatz(a: number, b: number): boolean {
  *
  * KOPIE, KEIN VERWEIS: der Abzug muss auch dann noch so dastehen, wie der
  * Kunde ihn bekommen hat, wenn die abgezogene Rechnung später storniert wird.
+ *
+ * GEMINDERT UM IHRE KORREKTUREN (G-10): von einer Anzahlung über 3.000 €, die
+ * um 1.000 € berichtigt ist, sind 2.000 € verrechnet — mehr abzuziehen,
+ * schenkte dem Kunden den berichtigten Teil ein zweites Mal. Ebenso prüft
+ * `app.vorrechnungen_pruefen`.
  */
 export function alsVorrechnung(inv: Invoice): Vorrechnung {
   return {
     invoiceId: inv.id,
     invoiceNumber: inv.invoiceNumber,
     invoiceDate: inv.invoiceDate,
-    netto: inv.totalNetto,
-    vat: inv.totalVat,
-    brutto: inv.totalBrutto,
+    netto: cent(inv.totalNetto - (inv.korrekturNetto ?? 0)),
+    vat: cent(inv.totalVat - (inv.korrekturVat ?? 0)),
+    brutto: cent(inv.totalBrutto - (inv.korrekturBrutto ?? 0)),
   };
 }
 
@@ -186,7 +197,8 @@ export interface MitAbzug {
   /**
    * Gesetzt, wenn die Abzüge die Gesamtleistung übersteigen.
    *
-   * Das wäre eine Gutschrift, und die kann diese App noch nicht: Zahlungsstand,
+   * Dann ist zu viel angezahlt verrechnet; der Weg ist, eine Anzahlung vorher
+   * mit einer Rechnungskorrektur zu mindern (G-10). Eine negative Rechnung gibt es nicht: Zahlungsstand,
    * offene Posten und Mahnlauf rechnen alle mit einer Forderung, die man
    * begleichen kann. Der Fall wird deshalb BENANNT und nicht auf null gekappt
    * — gekappt verschwände der Betrag, den der Betrieb zurückschuldet.
@@ -326,6 +338,28 @@ export function stornoText(
   return `${inv.invoiceNumber} wird storniert; die verknüpften ${genannt} werden wieder freigegeben.${abzug}`;
 }
 
+type TeilMitBelegen = Pick<Invoice, 'art' | 'paymentStatus' | 'projectNumber' | 'invoiceNumber' | 'invoiceDate'
+  | 'leistungBis' | 'linkedEntries' | 'linkedOrders' | 'linkedWorkSheets' | 'linkedRuestPositionen'>;
+
+/** Die gültigen Teilrechnungen der Baustelle, in der Reihenfolge ihres Datums. */
+export function gueltigeTeile<T extends TeilMitBelegen>(rechnungen: T[], projectNumber: string): T[] {
+  const pn = norm(projectNumber);
+  return rechnungen
+    .filter((r) => r.art === 'teil' && r.paymentStatus !== 'Storniert' && norm(r.projectNumber) === pn)
+    .sort((a, b) => (a.invoiceDate ?? '').localeCompare(b.invoiceDate ?? '') || a.invoiceNumber.localeCompare(b.invoiceNumber));
+}
+
+/**
+ * Hat die Teilrechnung ihre Belege selbst verbraucht? Dann steht ihre Leistung
+ * in der Schlussrechnung nicht mehr: sie nennt sie nur, und der Haftrücklass
+ * rechnet sie mit (G-3). Dieselbe Auswahl trifft die Datenbank
+ * (`app.ruecklass_teile`).
+ */
+export function hatBelege(r: TeilMitBelegen): boolean {
+  return ((r.linkedEntries?.length ?? 0) + (r.linkedOrders?.length ?? 0) + (r.linkedRuestPositionen?.length ?? 0)
+    + (r.linkedWorkSheets?.length ?? 0)) > 0;
+}
+
 /**
  * Die Teilrechnungen, die die Schlussrechnung NICHT abzieht, als Textzeile
  * (Testbericht Runde 6, Hinweis 8) — `null`, wenn es keine gibt.
@@ -340,17 +374,11 @@ export function stornoText(
  * oder samt Steuer abziehen muss, klärt die Steuerberatung; die Rechnung
  * selbst rechnet unverändert.
  */
-export function teilrechnungenText(
-  rechnungen: Array<Pick<Invoice, 'art' | 'paymentStatus' | 'projectNumber' | 'invoiceNumber' | 'invoiceDate'
-    | 'leistungBis' | 'linkedEntries' | 'linkedOrders' | 'linkedWorkSheets' | 'linkedRuestPositionen'>>,
+export function teilrechnungenText<T extends TeilMitBelegen>(
+  rechnungen: T[],
   projectNumber: string,
 ): string | null {
-  const pn = norm(projectNumber);
-  const teile = rechnungen
-    .filter((r) => r.art === 'teil' && r.paymentStatus !== 'Storniert' && norm(r.projectNumber) === pn
-      && ((r.linkedEntries?.length ?? 0) + (r.linkedOrders?.length ?? 0) + (r.linkedRuestPositionen?.length ?? 0)
-        + (r.linkedWorkSheets?.length ?? 0)) > 0)
-    .sort((a, b) => (a.invoiceDate ?? '').localeCompare(b.invoiceDate ?? '') || a.invoiceNumber.localeCompare(b.invoiceNumber));
+  const teile = gueltigeTeile(rechnungen, projectNumber).filter(hatBelege);
   if (teile.length === 0) return null;
   const genannt = teile.map((r) =>
     `${r.invoiceNumber} vom ${datumAT(r.invoiceDate)}${r.leistungBis ? ` (Leistung bis ${datumAT(r.leistungBis)})` : ''}`);

@@ -43,6 +43,13 @@ export const ROLES: Role[] = [
 /** Quelle eines Eintrags: manuell erfasst oder per KI-Sprachextraktion. */
 export type EntrySource = 'manual' | 'voice';
 
+/** Ein Schema der Rechnungsnummer: ab welchem Jahr, mit welcher ersten Nummer, je Jahr oder durchlaufend. */
+export interface Nummernschema {
+  ab: number;
+  beginn: number;
+  durchlaufend: boolean;
+}
+
 /** companies/{companyId} — Mandanten-Stammdaten + Branding + Rechnungskopf. */
 export interface Company {
   id: string;
@@ -108,6 +115,12 @@ export interface Company {
   praefixAngebot?: string;
   praefixBaustelle?: string;
   praefixKennzeichen?: string;
+  /**
+   * Schema der Rechnungsnummer ab einem Jahr (G-12); leer oder nicht da heißt
+   * wie immer: jedes Jahr ab 1001. Geschrieben nur über
+   * `nummernschemaSetzen` — die Datenbank legt fest, ab wann es gilt.
+   */
+  nummernschema?: Nummernschema[];
 
   /** Stundensätze und Zuschläge, gepflegt von der Geschäftsführung. */
   rates?: InvoiceRates;
@@ -451,6 +464,25 @@ export interface InvoiceRates {
    */
   skontoProzent?: number;
   skontoTage?: number;
+  /** Rücklass (K-2): die Vorgabe für neue Rechnungen in Prozent, und wovon er bemessen ist. Ohne Angabe siehe `RUECKLASS_VORGABE`. */
+  ruecklassHaft?: number;
+  ruecklassDeckung?: number;
+  ruecklassBasis?: 'brutto' | 'netto';
+  /** Wie der Betrieb seine Bücher führt, je Jahr (G-13). Ohne Eintrag: doppelte Buchhaltung, Umsatzsteuer nach vereinbarten Entgelten. */
+  buchhaltung?: BuchhaltungsStufe[];
+}
+
+/**
+ * `soll`: doppelte Buchhaltung, Umsatzsteuer nach vereinbarten Entgelten;
+ * `ist`: doppelte Buchhaltung, nach vereinnahmten; `einnahmen`:
+ * Einnahmen-Ausgaben-Rechnung, ebenfalls nach vereinnahmten.
+ */
+export type Buchhaltungsart = 'soll' | 'ist' | 'einnahmen';
+
+/** Gilt ab dem 1. Jänner dieses Jahres, bis zum nächsten Eintrag. */
+export interface BuchhaltungsStufe {
+  ab: number;
+  art: Buchhaltungsart;
 }
 
 /** users/{docId} — Auth-Verknüpfung über `uid`, nicht Doc-ID. */
@@ -1064,6 +1096,17 @@ export interface Customer {
    * Verzugszinsen und Mahnpauschale. Ohne Angabe gilt: wer eine UID hat.
    */
   kundenart?: 'privat' | 'unternehmen' | null;
+  /*
+    VORGABEN FÜR NEUE RECHNUNGEN AN DIESEN KUNDEN (G-11, Durchsicht
+    23.11.2026). Leer heißt „wie der Betrieb“ — siehe `lib/kundenKonditionen.ts`.
+  */
+  zahlungszielTage?: number | null;
+  /** 0 ist eine Angabe: dieser Kunde bekommt keinen Skonto. */
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
+  /** Nachlass in Prozent auf das Netto — für Angebote und Regierechnungen. */
+  nachlassProzent?: number | null;
+  nachlassBezeichnung?: string | null;
   notes?: string;
   active?: boolean;
   createdAt?: number;
@@ -2433,6 +2476,14 @@ export interface Invoice {
   ruecklassGarantieNr?: string | null;
   ruecklassGarantieBis?: string | null;
   /**
+   * Wovon der Rücklass bemessen ist (G-3) — bei der Schlussrechnung samt den
+   * Teilrechnungen, brutto oder netto (K-2). Leer bei Belegen von davor.
+   */
+  ruecklassGrundlage?: number | null;
+  ruecklassBasis?: 'brutto' | 'netto' | null;
+  /** Der Deckungsrücklass, mit der Schlussrechnung fällig gestellt — früher als `ruecklassBis`. */
+  ruecklassFaelligGestellt?: string | null;
+  /**
    * Leistungszeitraum — der Tag oder Zeitraum, über den die Leistung erbracht
    * wurde.
    *
@@ -2461,8 +2512,8 @@ export interface Invoice {
    * ein Schreibversuch von Hand wird abgewiesen.
    *
    * Die einzigen beiden Ausnahmen sind kein Widerspruch: „Überfällig" hängt
-   * am Datum und nicht am Geld, und „Storniert" ist eine Entscheidung des
-   * Betriebs. Beide darf die Ansicht weiterhin setzen.
+   * am Datum und nicht am Geld — es wird beim Lesen gerechnet (`standHeute`,
+   * E-B7) —, und „Storniert" ist eine Entscheidung des Betriebs.
    */
   paymentStatus:
     | 'Offen'
@@ -2551,6 +2602,20 @@ export interface Invoice {
    * Rechnungen davor. Nachdruck und Belegarchiv drucken ihn daraus.
    */
   leistungsnachweis?: LeistungsnachweisZeile[] | null;
+  /**
+   * UM SO VIEL IST DIE RECHNUNG GEMINDERT (Rechnungskorrektur, G-10) — die
+   * Summe ihrer Korrekturen, positiv; aufgehobene heben sich heraus. Setzt nur
+   * die Datenbank. Die Beträge der Rechnung selbst bleiben, wie sie auf dem
+   * Beleg stehen; im bezahlten Betrag ist die Minderung enthalten wie ein
+   * Skonto (Zeile „Rechnungskorrektur“ unter den Eingängen).
+   */
+  korrekturNetto?: number;
+  korrekturVat?: number;
+  korrekturBrutto?: number;
+  /** Die Nummern ihrer Korrekturen, mit Komma getrennt — für die Suche. */
+  korrekturNummern?: string | null;
+  /** Die Korrekturen selbst — nur geladen, wo ein Zeitraum zusammengestellt wird (Export, Belegarchiv). */
+  korrekturen?: Rechnungskorrektur[];
   /** Summe der Skonto-Einträge — abgeleitet wie `bezahltBetrag`, darin enthalten. */
   skontoBetrag?: number;
   /**
@@ -2562,8 +2627,7 @@ export interface Invoice {
   /**
    * MAHNWESEN — wie oft und wann gemahnt wurde.
    *
-   * Vorher gab es nur den Status „Überfällig". Er wurde beim Öffnen der Liste
-   * gesetzt und angezeigt; das Mahnen selbst führte der Betrieb im Kopf. Ab
+   * Vorher gab es nur den Status „Überfällig"; das Mahnen selbst führte der Betrieb im Kopf. Ab
    * der dritten Stufe geht es hier nicht weiter — was dann folgt, entscheidet
    * ein Mensch mit einem Anwalt oder einem Inkassobüro.
    *
@@ -2576,6 +2640,13 @@ export interface Invoice {
   mahnfrist?: string;
   /** Die auf der letzten Mahnung ausgewiesenen Spesen, in Euro. */
   mahnspesen?: number;
+  /**
+   * Der Betrieb fordert die offenen Mahnkosten nicht mehr (Paket 24, G-8) —
+   * ein Vermerk mit Grund, kein Zahlungseingang. Gilt für die Mahnungen bis
+   * dahin; eine neue fordert wieder.
+   */
+  mahnkostenVerzichtAm?: number | null;
+  mahnkostenVerzichtGrund?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -2671,10 +2742,95 @@ export interface Mahnung {
   gemahntVon?: string | null;
   gemahntVonName?: string | null;
   angelegtAm?: number;
+  /**
+   * Zurückgenommen (Paket 24, G-7) — das Schreiben bleibt, zählt aber in
+   * keiner Rechnung mehr. Setzt nur `mahnung_zuruecknehmen`. Wer aus
+   * Mahnungen rechnet, nimmt `gueltigeMahnungen`.
+   */
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
+}
+
+/**
+ * Ein Vermerk „an die Kanzlei übergeben“ (Paket 24, G-9): eine Datei des
+ * Buchhaltungs-Exports mit einem Zeitraum. Schreibt nur `export_uebergeben`.
+ */
+export interface ExportUebergabe {
+  id: string;
+  companyId: string;
+  art: 'ausgangsbuch' | 'buchungen' | 'zahlungen';
+  von: string;
+  bis: string;
+  /** Rechnungen, deren Gegenbuchung ohne Stornorechnung in der Datei stand. */
+  stornoOhneBeleg: string[];
+  uebergebenAm: number;
+  uebergebenVon?: string | null;
+  uebergebenVonName?: string | null;
+  zurueckgenommenAm?: number | null;
+  zurueckgenommenGrund?: string | null;
+  zurueckgenommenVon?: string | null;
+  zurueckgenommenVonName?: string | null;
+}
+
+/** Eine Zahlung, die sich in einem schon übergebenen Zeitraum geändert hat (G-9); schreibt nur die Datenbank. */
+export interface ExportNachtrag {
+  id: string;
+  companyId: string;
+  invoiceId: string;
+  /** Mit welcher Übergabe die Kanzlei davon erfuhr; leer = mit der nächsten. */
+  uebergabeId?: string | null;
+  vorgang: 'erfasst' | 'geaendert' | 'geloescht';
+  alt?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  neu?: Pick<Zahlungseingang, 'datum' | 'betrag' | 'art'> | null;
+  grund?: string | null;
+  erfasstAm: number;
+  erfasstVon?: string | null;
+  erfasstVonName?: string | null;
 }
 
 /** Wie Geld tatsächlich geflossen ist — die Zahlungsarten mit einem Geldkonto im Zahlungsstapel. */
 export type Zahlungsweg = 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges';
+
+/** Eine geminderte Position — Menge und Betrag mit dem Vorzeichen des Belegs. */
+export interface KorrekturPosition {
+  label: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  netto: number;
+}
+
+/**
+ * EINE RECHNUNGSKORREKTUR (G-10, K-10): der Beleg des Betriebs, dass der
+ * Kunde weniger schuldet als verrechnet (§ 16 UStG). Unveränderlich; falsch
+ * ausgestellt hebt sie ein zweiter Beleg auf (`hebtAuf`), mit umgekehrtem
+ * Vorzeichen.
+ */
+export interface Rechnungskorrektur {
+  id: string;
+  companyId: string;
+  invoiceId: string;
+  /** Aus dem Rechnungskreis, wie die Stornorechnung. */
+  nummer: string;
+  datum: string;
+  grund: string;
+  positionen: KorrekturPosition[];
+  /** Der Steuersatz der Rechnung; 0 beim Übergang der Steuerschuld. */
+  vatRate: number;
+  netto: number;
+  vat: number;
+  brutto: number;
+  /** Die Korrektur, die dieser Beleg aufhebt. */
+  hebtAuf?: string | null;
+  /** Firmendaten zum Zeitpunkt der Ausstellung (`aussteller_staende`). */
+  ausstellerStand?: string | null;
+  versuch?: string | null;
+  erstelltAm: number;
+  erstelltVon?: string | null;
+  erstelltVonName?: string | null;
+}
 
 export interface Zahlungseingang {
   id: string;
@@ -2698,7 +2854,14 @@ export interface Zahlungseingang {
    * Rechnung desselben Kunden verrechnet — negativ auf der einen, positiv auf
    * der anderen, verbunden über `umbuchung`. Kein Geld hat sich bewegt.
    */
-  art: 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges' | 'Skonto' | 'Mahnkosten' | 'Umbuchung';
+  /*
+   * „Rechnungskorrektur“ (seit 24.12.2026, G-10): die Minderung aus einer
+   * Rechnungskorrektur — kein Geld, sondern weniger Forderung. Entsteht nur mit
+   * ihrem Beleg und lässt sich nicht einzeln ändern oder löschen.
+   */
+  art: 'Überweisung' | 'Bar' | 'Karte' | 'Sonstiges' | 'Skonto' | 'Mahnkosten' | 'Umbuchung' | 'Rechnungskorrektur';
+  /** Der Beleg zu dieser Zeile, nur bei „Rechnungskorrektur“. */
+  korrekturId?: string | null;
   /**
    * Nur bei „Mahnkosten“ (seit 30.11.2026, Durchsicht G-4): wie das Geld
    * gekommen ist. Die Art ist dort schon „Mahnkosten“; ohne dieses Feld ginge

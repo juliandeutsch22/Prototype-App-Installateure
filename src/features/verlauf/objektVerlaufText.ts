@@ -117,6 +117,11 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['ort', 'Ort', text],
     ['land', 'Land', text],
     ['vat_id', 'UID-Nummer', text],
+    ['zahlungsziel_tage', 'Zahlungsziel (Tage)', zahl],
+    ['skonto_prozent', 'Skonto %', zahl],
+    ['skonto_tage', 'Skontofrist (Tage)', zahl],
+    ['nachlass_prozent', 'Nachlass %', zahl],
+    ['nachlass_bezeichnung', 'Nachlass — Bezeichnung', text],
     ['notes', 'Notiz', text],
     ['active', 'Aktiv', janein],
   ],
@@ -193,6 +198,9 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['ruecklass_prozent', 'Rücklass in Prozent', prozent],
     ['ruecklass_betrag', 'Rücklassbetrag', geld],
     ['ruecklass_bis', 'Rücklass fällig am', datum],
+    ['ruecklass_grundlage', 'Rücklass bemessen von', geld],
+    ['ruecklass_basis', 'Bemessung des Rücklasses', auswahl({ brutto: 'Brutto', netto: 'Netto' })],
+    ['ruecklass_faellig_gestellt', 'Rücklass fällig gestellt auf', datum],
     ['ruecklass_garantie_am', 'Bankgarantie am', datum],
     ['ruecklass_garantie_bank', 'Bank der Garantie', text],
     ['ruecklass_garantie_nr', 'Nummer der Garantie', text],
@@ -201,6 +209,9 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['cancelled_at', 'Storniert am', zeitpunkt],
     ['storno_nummer', 'Stornorechnung', text],
     ['storno_am', 'Stornorechnung am', zeitpunkt],
+    // Paket 24 (G-8): Vermerk, kein Eingang — wer verzichtet hat, steht am Eintrag.
+    ['mahnkosten_verzicht_am', 'Auf Mahnkosten verzichtet am', zeitpunkt],
+    ['mahnkosten_verzicht_grund', 'Grund des Verzichts', text],
   ],
   zahlung: [
     ['datum', 'Datum', datum],
@@ -416,6 +427,9 @@ function quellenEintrag(z: ObjektVerlaufZeile): { titel: string; zeilen: string[
       zeilen.push(`Mahndatum ${datum(a.datum, {})}`, `Frist ${datum(a.frist, {})}`);
       if (Number(a.spesen) > 0) zeilen.push(`Spesen ${geld(a.spesen, {})}`);
       return { titel: `Gemahnt (Stufe ${String(a.stufe)})`, zeilen };
+    case 'mahnung_zurueckgenommen':
+      zeilen.push(`Mahnung vom ${datum(a.datum, {})}`, `Grund: ${String(a.grund)}`);
+      return { titel: `Mahnung zurückgenommen (Stufe ${String(a.stufe)})`, zeilen };
     case 'ausgefuehrt':
       zeilen.push(`Am ${datum(a.am, {})}`);
       if (!leer(a.baustelle)) zeilen.push(`Baustelle ${String(a.baustelle)}`);
