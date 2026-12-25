@@ -24,9 +24,7 @@ const GEWOLLT: [RegExp, string][] = [
   [/^button\.reaktion/, 'Reaktion an einer Nachricht 43 × 44 px'],
 ];
 /** Offen — das Paket der Seite berichtigt sie und streicht den Eintrag. */
-const OFFEN: { pfad: string; el: RegExp; paket: string }[] = [ // `pfad` samt Zustand der Vorschau (`?fall=…`)
-  { pfad: '/?fall=faktor-einrichten', el: /^button\.-mx-2\.-my-3.*Authenticator/, paket: '20: „i“ bei der Zwei-Faktor-Einrichtung' },
-];
+const OFFEN: { pfad: string; el: RegExp; paket: string }[] = []; // `pfad` samt Zustand der Vorschau (`?fall=…`)
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
