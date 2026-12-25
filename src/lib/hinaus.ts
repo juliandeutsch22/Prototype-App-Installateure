@@ -7,8 +7,12 @@ import { DAUER, abErstemBild, bewegen, geistVon, kannBewegen } from './bewegung'
  * WIE BEI DEN ZEILEN (`zeilenfluss.ts`): der Baustein ist sofort weg — Fokus,
  * Sperre und Tastatur gelten im selben Augenblick wie bisher, und nichts hält
  * den nächsten Tipp auf. Zu sehen ist für die Dauer des Wegs ein stummes
- * Abbild, das niemand treffen, vorlesen oder anspringen kann. Fenster und
- * Blätter brauchen es nicht: sie führen ihren Weg selbst (`BottomSheet`).
+ * Abbild, das niemand treffen, vorlesen oder anspringen kann.
+ *
+ * FENSTER führen ihren Weg selbst, solange sie da sind (`data-phase`). Rund
+ * zehn hängen aber ganz an ihrem Gegenstand („der gewählte Termin“) und sind
+ * mit ihm aus dem Baum: die waren im nächsten Bild weg. Ihr Abbild fährt
+ * denselben Weg hinaus wie alle anderen.
  *
  * UND WAS KOMMT, BEGINNT AB DEM ERSTEN BILD: die Bewegungen aus dem Stil
  * legt Safari wie alle anderen beim Einsetzen an (`abErstemBild`) — ein
@@ -18,10 +22,42 @@ const MENUE = '.lot-menue[role="menu"]';
 const MELDUNG = '.meldung, .meldung-fehler';
 /** Suche, Vorschau, Exportdialog: ein Schleier, der seinen Weg nicht selbst führt (`data-phase`). */
 const SUCHE = ':is(.schleier, .schleier-dialog):not([data-phase])';
-const GEHT = `${MENUE}, ${MELDUNG}, ${SUCHE}`;
+/** Ein Fenster, das offen war, als es aus dem Baum ging. */
+const FENSTER = '.lot-overlay[data-phase="offen"]';
+const GEHT = `${MENUE}, ${MELDUNG}, ${SUCHE}, ${FENSTER}`;
 const KOMMT = `.lot-overlay, ${GEHT}`;
 
+/** Wo gerollt wurde: ein entferntes Element weiß es nicht mehr, und das Abbild stünde wieder am Anfang. */
+const gerollt = new WeakMap<Element, number>();
+
+/** Was `cloneNode` nicht mitnimmt: Rollstand, Eingaben und Zeichnungen. */
+function uebernehmen(von: HTMLElement, auf: HTMLElement): void {
+  const alt = [von, ...von.querySelectorAll('*')];
+  const neu = [auf, ...auf.querySelectorAll('*')];
+  alt.forEach((a, i) => {
+    const n = neu[i];
+    if (gerollt.has(a)) n.scrollTop = gerollt.get(a) ?? 0;
+    if (a instanceof HTMLCanvasElement && n instanceof HTMLCanvasElement && a.width && a.height) n.getContext('2d')?.drawImage(a, 0, 0);
+    else if (a instanceof HTMLSelectElement && n instanceof HTMLSelectElement) n.selectedIndex = a.selectedIndex;
+    else if (a instanceof HTMLTextAreaElement && n instanceof HTMLTextAreaElement) n.value = a.value;
+    else if (a instanceof HTMLInputElement && n instanceof HTMLInputElement && a.type !== 'file') { n.value = a.value; n.checked = a.checked; }
+  });
+}
+
+function fensterHinaus(weg: HTMLElement, eltern: HTMLElement, danach: Node | null): void {
+  const geist = geistVon(weg);
+  // Der Stil kennt den Weg schon: dieselbe Phase wie bei einem Fenster, das selbst schließt.
+  geist.setAttribute('data-phase', 'schliesst');
+  geist.style.animation = 'none';
+  eltern.insertBefore(geist, danach?.parentNode === eltern ? danach : null);
+  uebernehmen(weg, geist);
+  const a = bewegen(geist, [{ opacity: 1 }, { opacity: 0 }], { duration: DAUER.weg, fill: 'forwards' });
+  if (a) a.onfinish = a.oncancel = () => geist.remove();
+  else geist.remove();
+}
+
 function hinaus(weg: HTMLElement, eltern: HTMLElement, danach: Node | null): void {
+  if (weg.matches(FENSTER)) { fensterHinaus(weg, eltern, danach); return; }
   const geist = geistVon(weg);
   // Ohne ein zweites Hereinkommen: das Abbild steht, wo das Original stand.
   for (const el of [geist, ...geist.querySelectorAll<HTMLElement>('.suchfenster, [data-lot-inhalt]')]) el.style.animation = 'none';
@@ -54,6 +90,11 @@ export function hinausHalten(): () => void {
       }
     }
   });
+  const rollt = (e: Event) => { if (e.target instanceof Element) gerollt.set(e.target, e.target.scrollTop); };
+  document.addEventListener('scroll', rollt, { capture: true, passive: true });
   beobachter.observe(document.body, { childList: true, subtree: true });
-  return () => beobachter.disconnect();
+  return () => {
+    beobachter.disconnect();
+    document.removeEventListener('scroll', rollt, { capture: true });
+  };
 }

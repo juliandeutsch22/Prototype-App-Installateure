@@ -152,6 +152,22 @@
   @media (min-width: 760px) { .fenster-inhalt { flex: 1; max-height: none; padding: 1.25rem; } }
   .fenster-griff { padding: 0.75rem 1rem 0.25rem; cursor: grab; touch-action: none; }
   @media (min-width: 760px) { .fenster-griff { display: none; } }
+  /* Zwei Zeilen teilen sich den Titel: „Kupferrohr 22 mm, Stange 5“ / „m, hart“ trennte die Zahl von ihrer Einheit. */
+  .fenster-titel { text-wrap: balance; }
+  /* Mit Begleitzeile gehört das ✕ zur ersten Zeile des Titels, nicht zur Mitte des Kopfs. */
+  .fenster-kopf:has(.fenster-unterzeile) { align-items: flex-start; }
+  .fenster-kopf:has(.fenster-unterzeile) > .fenster-schliessen { margin-block: -0.75rem; }
+  .fenster-unterzeile { margin-top: 0.125rem; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
+  @media (max-width: 759px) {
+    /* Lädt darin eine Liste, steht das Blatt von Anfang an in voller Höhe (`useBlattHoehe.ts`): es wächst nicht nach. */
+    .blatt[data-hoch] { height: 88vh; }
+    .fenster[data-hoch] { height: 88vh; }
+    .fenster-breit[data-hoch] { height: 88vh; }
+    [data-hoch] > .fenster-inhalt { flex: 1; max-height: none; }
+    [data-hoch] > .blatt-inhalt { flex: 1; max-height: none; }
+    /* Grund unter der Unterkante: wird das Blatt niedriger, sinkt es an seinen Platz — darunter sähe man sonst die Seite. */
+    .lot-overlay > [data-lot-inhalt]:not(.dialog)::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 60vh; background: var(--surface); }
+  }
   /* Eine hohe Rückfrage (offene Tastatur am Handy) rollt in sich, nicht die Seite dahinter. */
   .dialog { width: 100%; max-width: 26rem; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 

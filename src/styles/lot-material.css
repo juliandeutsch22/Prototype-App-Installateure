@@ -126,12 +126,11 @@
   /*
     Ohne Zustand bleibt seine Spalte frei (`lager-ohne-zustand`), damit die
     Linie ab dem Tablet in jeder Zeile an derselben Stelle beginnt. Am Handy
-    steht der Zustand über der Linie und die Linie über die ganze Breite des
-    Texts, wie bei den Rechnungen (E41) — dort braucht es keine leere Spalte.
+    steht der Zustand neben der Menge (`lot-v11-lager.css`) — dort braucht es
+    keine leere Spalte.
   */
   @media (max-width: 759px) {
     .lager-masslinie { width: 100%; }
-    .zeile-stand .zeile-wert:has(> .lager-masslinie) { flex: 1 1 100%; }
     .zeile-zustand:has(> .lager-ohne-zustand) { display: none; }
   }
   /* Der Fortschritt beim Einspielen unter den Knöpfen, so breit wie das Formular. */
@@ -144,7 +143,7 @@
   .angabe dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
 
   /* Kennzahlen eines Artikels: zwei Spalten, auch im schmalen Fenster. */
-  .fenster-zahlen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.25rem; margin: 0; padding: 1rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .fenster-zahlen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.25rem; margin: 0; }
   .fenster-zahl { min-width: 0; }
   .fenster-zahl dt { font-size: var(--groesse-begleit); color: var(--text-muted); }
   /* Ein Kennwert im Fenster hat eine Form (Paket 9, D3-15): 17 px, wie der Betrag am Beleg — vorher 22 px. */

@@ -1715,6 +1715,119 @@ test.describe('Auswahl gleitet, ihr Inhalt kommt weich (25.12.2026)', () => {
     er schon gesetzt hat. Gegenprobe: ohne die Regel in `bewegen` bekommt das
     Blatt 8 px falschen Abstand und behält ihn.
   */
+  /*
+    DAS FENSTER SPRINGT NICHT NACH (Rückmeldung am iPhone, 25.12.2026: „erscheint
+    sehr sperrig und springt nach dem Laden noch einmal nach“). Oberkante, Höhe
+    und Textlänge des Fensters je Bild, vom Tipp bis es wieder weg ist.
+  */
+  const fensterSpur = (page: Page) => page.evaluate(() => {
+    const w = window as unknown as { __spur: Array<{ oben: number; hoehe: number; text: number }>; __aus: boolean };
+    w.__spur = [];
+    w.__aus = false;
+    const bild = () => {
+      const f = document.querySelector<HTMLElement>('.lot-overlay > [data-lot-inhalt]');
+      if (f) { const r = f.getBoundingClientRect(); w.__spur.push({ oben: Math.round(r.top), hoehe: Math.round(r.height), text: f.innerText.length }); }
+      if (!w.__aus) requestAnimationFrame(bild);
+    };
+    requestAnimationFrame(bild);
+  });
+  const spurHolen = (page: Page) => page.evaluate(() => {
+    const w = window as unknown as { __spur: Array<{ oben: number; hoehe: number; text: number }>; __aus: boolean };
+    w.__aus = true;
+    return w.__spur;
+  });
+
+  test('Artikel im Lager: kommen die Bewegungen später, steht das Fenster schon in seiner Höhe — und fährt so auch hinaus', async ({ page }) => {
+    // Gegenprobe: ohne `useBlattHoehe` wächst es beim Eintreffen, ohne `useBeimSchliessen` fällt es beim Schließen auf seinen Kopf zusammen.
+    await page.route(/vorschau\/db\/(pg\/)?materials\.ts/, async (r) => {
+      const a = await r.fetch();
+      const quelle = await a.text();
+      await r.fulfill({ response: a, body: quelle.replace(/A\([\w$]+\.lagerbewegungen\)/g, (m) => `new Promise((f) => setTimeout(() => f(${m}), 700))`) });
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/lager'));
+    const zeile = page.getByRole('button', { name: 'Kupferrohr 22 mm, Stange 5 m, hart' });
+    await expect(zeile).toBeVisible();
+    await beobachterBereit(page);
+    await fensterSpur(page);
+    await zeile.click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster.locator('.lade-liste')).toHaveCount(1);
+    await expect(fenster.getByText('Wareneingang +8 Stk')).toBeVisible();
+    await page.waitForTimeout(500);
+    const textOffen = await fenster.evaluate((f: HTMLElement) => f.innerText.length);
+    await fenster.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.locator('.lot-overlay')).toHaveCount(0);
+    const spur = await spurHolen(page);
+    expect([...new Set(spur.map((b) => b.hoehe))], 'eine Höhe, von der ersten bis zur letzten Aufnahme').toHaveLength(1);
+    expect(spur.at(-1)!.text, 'im letzten Bild steht noch alles darin').toBe(textOffen);
+    // Es fährt nur herein und danach nur hinaus: dazwischen kein zweiter Weg.
+    const tiefster = spur.reduce((n, b, i) => (b.oben < spur[n].oben ? i : n), 0);
+    const herein = spur.slice(0, tiefster + 1).map((b) => b.oben);
+    expect(herein.every((o, i) => i === 0 || o <= herein[i - 1])).toBe(true);
+    expect(spur.length).toBeGreaterThan(4);
+  });
+
+  test('wächst ein Blatt sonst, gleitet seine Oberkante an die neue Stelle', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/lager'));
+    await expect(page.locator('.seitenkopf')).toBeVisible();
+    await beobachterBereit(page);
+    await page.locator('.seitenkopf').getByRole('button', { name: /Hilfe/ }).click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster).toBeVisible();
+    await page.waitForTimeout(700);
+    const m = await fenster.evaluate(async (f: HTMLElement) => {
+      const bild = () => new Promise<void>((los) => { requestAnimationFrame(() => los()); });
+      const steht = async () => { do await bild(); while (f.getAnimations().length > 0); };
+      const oben = () => f.getBoundingClientRect().top;
+      // Bei jedem Text gleich: das Blatt zuerst klein machen, dann einmal wachsen lassen.
+      const inhalt = f.querySelector<HTMLElement>('.fenster-inhalt')!;
+      inhalt.style.maxHeight = '160px';
+      await bild();
+      await steht();
+      const vorher = oben();
+      inhalt.style.maxHeight = '300px';
+      const ziel = oben();
+      // Der Beobachter meldet sich nach diesem Bild und vor seinem Zeichnen; das nächste zeigt den Anfang des Wegs.
+      await bild();
+      await bild();
+      const anfang = oben();
+      await steht();
+      return { vorher, ziel, anfang, ende: oben() };
+    });
+    expect(m.vorher - m.ziel).toBeGreaterThan(80);
+    // Gegenprobe: ohne den Beobachter steht schon das nächste Bild am Ziel.
+    expect(Math.abs(m.anfang - m.vorher)).toBeLessThan(1);
+    expect(Math.abs(m.ende - m.ziel)).toBeLessThan(1);
+  });
+
+  test('ein Fenster, das mit seinem Gegenstand verschwindet, fährt trotzdem hinaus — gerollt, wie es stand', async ({ page }) => {
+    // Rechnung, Termin, Einsatz, Anforderung: der Aufrufer nimmt das Fenster aus dem Baum. Vorher war es im nächsten Bild weg.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/invoices'));
+    await expect(page.locator('.zeile-ziel').first()).toBeVisible();
+    await beobachterBereit(page);
+    await page.locator('.zeile-ziel').first().click();
+    const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
+    await expect(fenster).toBeVisible();
+    await page.waitForTimeout(500);
+    await fenster.locator('.fenster-inhalt').evaluate((i) => { i.scrollTop = 60; });
+    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      const w = window as unknown as { __geist: Array<{ stumm: boolean; rolle: string | null; gerollt: number; weg: string }> };
+      w.__geist = [];
+      new MutationObserver((ein) => { for (const e of ein) for (const n of e.addedNodes) if (n instanceof HTMLElement && n.matches('.lot-overlay[data-geist]')) requestAnimationFrame(() => {
+        const i = n.querySelector<HTMLElement>('[data-lot-inhalt]')!;
+        w.__geist.push({ stumm: n.inert && n.getAttribute('aria-hidden') === 'true', rolle: i.getAttribute('role'), gerollt: Math.round(n.querySelector('.fenster-inhalt')!.scrollTop), weg: getComputedStyle(i).animationName });
+      }); }).observe(document.body, { childList: true, subtree: true });
+    });
+    await fenster.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.locator('.lot-overlay')).toHaveCount(0);
+    const geister = await page.evaluate(() => (window as unknown as { __geist: unknown[] }).__geist);
+    expect(geister).toEqual([{ stumm: true, rolle: null, gerollt: 60, weg: 'blatt-hinaus' }]);
+  });
+
   test('ein Blatt in einem Aufklapper wird nicht verschoben und liegt danach auf der Rasterlinie', async ({ page }) => {
     await oeffnen(page, '/invoices');
     await page.evaluate(() => {

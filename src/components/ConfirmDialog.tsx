@@ -5,7 +5,7 @@ import { istOben, useFokusFalle } from './fokusFalle';
 import { useHintergrundSperre } from './hintergrundSperre';
 import { ImFenster } from './imFenster';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useOverlayAnwesenheit } from '@/lib/useOverlayAnwesenheit';
+import { useBeimSchliessen, useOverlayAnwesenheit } from '@/lib/useOverlayAnwesenheit';
 
 /**
  * Modaler Bestätigungsdialog für nicht-triviale/destruktive Aktionen
@@ -67,6 +67,7 @@ export default function ConfirmDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const bestaetigtLaeuft = useRef(false);
   const { sichtbar, phase } = useOverlayAnwesenheit(open);
+  const gezeigt = useBeimSchliessen(open, { title, message, children, confirmLabel });
   // Tab bleibt im Dialog (Prüflauf 25.09.2026, P4-05). Den Fokus setzt
   // weiterhin `autoFocus` auf „Abbrechen".
   useFokusFalle(dialog, sichtbar);
@@ -119,6 +120,7 @@ export default function ConfirmDialog({
       aria-labelledby={titleId}
       onClick={busy || !open ? undefined : onCancel}
       onClickCapture={(e) => { if (!open) { e.preventDefault(); e.stopPropagation(); } }}
+      onSubmitCapture={(e) => { if (!open) { e.preventDefault(); e.stopPropagation(); } }}
     >
       <div
         className="dialog"
@@ -126,10 +128,10 @@ export default function ConfirmDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="titel-karte">
-          {title}
+          {gezeigt.title}
         </h2>
-        {message && <p className="mt-2 text-meta text-ink-muted">{message}</p>}
-        {children && (
+        {gezeigt.message && <p className="mt-2 text-meta text-ink-muted">{gezeigt.message}</p>}
+        {gezeigt.children && (
           <div
             className="mt-4"
             onKeyDown={mitEnter ? (e) => {
@@ -140,7 +142,7 @@ export default function ConfirmDialog({
               void handleConfirm();
             } : undefined}
           >
-            <ImFenster>{children}</ImFenster>
+            <ImFenster key={gezeigt.runde}>{gezeigt.children}</ImFenster>
           </div>
         )}
         {error && (
@@ -161,7 +163,7 @@ export default function ConfirmDialog({
                 Abbrechen
               </Button>
               <Button variant={confirmTone} onClick={handleConfirm} loading={busy} disabled={gesperrt}>
-                {confirmLabel}
+                {gezeigt.confirmLabel}
               </Button>
             </>
           )}
