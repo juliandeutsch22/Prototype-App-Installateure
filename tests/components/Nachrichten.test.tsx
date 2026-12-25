@@ -6,6 +6,7 @@ import { ToastProvider } from '@/components/Toast';
 import type { KanalKopf, Nachricht, PostfachZeile } from '@/lib/db/nachrichten';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { aktualisierenAusloesen } from '@/lib/aktualisieren';
 import { anhaengeZuruecklegen, zurueckgelegteAnhaenge } from '@/features/nachrichten/zurueckgelegt';
 
 /**
@@ -848,6 +849,46 @@ describe('Eine abgelehnte, vorgemerkte Nachricht (S-5)', () => {
     expect(await screen.findByText(ZU)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Text kopieren' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Nachricht' })).toBeNull();
+  });
+});
+
+/*
+  24.12.2026: „Ziehen zum Aktualisieren“ baute das offene Gespräch neu auf —
+  ein halb getippter Text war weg. Gegenproben: mit dem alten Weg ist das Feld
+  leer; ohne `geladen` in `Gespraech.tsx` fehlt danach der Knopf zu den älteren.
+*/
+describe('Ziehen zum Aktualisieren im offenen Gespräch', () => {
+  it('der getippte Text bleibt, der Verlauf zieht nach', async () => {
+    zeige();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nachricht' }), 'halb getippt');
+    verlaufWert = [nachricht(1, { text: 'Inzwischen gekommen' })];
+    // Wie im Betrieb braucht die Antwort einen Augenblick.
+    const { kanalKopf } = await import('@/lib/db/nachrichten');
+    vi.mocked(kanalKopf).mockImplementationOnce(async () => { await new Promise((r) => { setTimeout(r, 30); }); return kopf(); });
+    act(() => aktualisierenAusloesen());
+    expect(await screen.findByText('Inzwischen gekommen')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('halb getippt');
+  });
+
+  it('war der Verlauf nicht zu laden, kommt er samt älterer Seiten', async () => {
+    const { verlauf } = await import('@/lib/db/nachrichten');
+    ohneNetz = true;
+    zeige();
+    await screen.findByRole('button', { name: 'Erneut versuchen' });
+    ohneNetz = false;
+    vi.mocked(verlauf).mockResolvedValueOnce({ nachrichten: [nachricht(1, { text: 'Wieder da' })], weiter: 'aelter' } as never);
+    act(() => aktualisierenAusloesen());
+    expect(await screen.findByText('Wieder da')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /anzeigen|laden/i })).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: ist das Gespräch selbst nicht zu laden, versucht es das Ziehen noch einmal', async () => {
+    kopfWert = new Error('Failed to fetch');
+    zeige();
+    await screen.findByRole('button', { name: 'Erneut versuchen' });
+    kopfWert = kopf();
+    act(() => aktualisierenAusloesen());
+    expect(await screen.findByRole('textbox', { name: 'Nachricht' })).toBeInTheDocument();
   });
 });
 

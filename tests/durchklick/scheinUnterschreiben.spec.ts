@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, MONTEUR } from './aufbau';
-import { anmelden, keineFehlermeldung, menue } from './helfer';
+import { anmelden, keineFehlermeldung, menue, unterschreiben } from './helfer';
 
 /**
  * Der Handwerksschein mit zwei Unterschriften.
@@ -15,39 +15,6 @@ import { anmelden, keineFehlermeldung, menue } from './helfer';
  * untergeschobenes Bild würde den Teil überspringen, der auf Geräten mit
  * Finger und Stift schon zweimal gebrochen ist.
  */
-async function unterschreiben(flaeche: import('@playwright/test').Locator, hoehe: number) {
-  // ERST IN DIE MITTE DES FENSTERS ROLLEN. Die Maus arbeitet mit Koordinaten
-  // des Fensters; liegt das Feld darunter, zeigt der Zeiger ins Leere und es
-  // entsteht kein Strich — ohne dass irgendetwas fehlschlägt. Am Telefon
-  // liegt unten die Tableiste über dem Inhalt; ein Feld, das nur „irgendwie
-  // im Bild" ist, kann darunter stecken. Deshalb mittig.
-  await flaeche.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  const kasten = await flaeche.boundingBox();
-  if (!kasten) throw new Error('Unterschriftsfeld nicht sichtbar');
-  const y = kasten.y + kasten.height / 2;
-  // Und nachsehen, dass unter dem Zeiger wirklich das Feld liegt — sonst
-  // zeichnete die Maus auf die Leiste darüber, und die Prüfung fiele erst
-  // Zeilen später mit einer irreführenden Meldung.
-  expect(
-    await flaeche
-      .page()
-      .evaluate(
-        ([x, yy]) => document.elementFromPoint(x, yy)?.tagName,
-        [kasten.x + kasten.width / 2, y] as const,
-      ),
-  ).toBe('CANVAS');
-  await flaeche.page().mouse.move(kasten.x + 20, y);
-  await flaeche.page().mouse.down();
-  // Mehrere Zwischenschritte: ein einzelner Sprung von A nach B hinterlässt
-  // auf manchen Flächen keinen Strich, und dann prüft man ein leeres Bild.
-  for (let i = 1; i <= 8; i += 1) {
-    await flaeche.page().mouse.move(
-      kasten.x + 20 + (kasten.width - 40) * (i / 8),
-      y + (i % 2 === 0 ? hoehe : -hoehe),
-    );
-  }
-  await flaeche.page().mouse.up();
-}
 
 test('Ein Monteur schreibt einen Schein und lässt ihn unterschreiben', async ({ page }) => {
   /*

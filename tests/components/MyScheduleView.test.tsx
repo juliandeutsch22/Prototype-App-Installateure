@@ -6,6 +6,7 @@ import { ToastProvider } from '@/components/Toast';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { Assignment, EinsatzMaterial, Project, Termin, Vacation } from '@/types';
 import { zurueckhalten } from './zurueckhalten';
+import { IDBFactory } from 'fake-indexeddb';
 
 /**
  * „Mein Einsatzplan" — die Ansicht, in der der Monteur sieht, wo er in den
@@ -53,6 +54,7 @@ vi.mock('@/lib/db/termine', () => ({
 vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsForUserInRange: vi.fn(async () => EINSAETZE),
   listUpcomingAssignments: vi.fn(async () => kommend.wert ?? EINSAETZE),
+  meinNaechsterArbeitstag: vi.fn(async () => MORGEN),
   kalenderAboStand: vi.fn(async () => null),
   kalenderAboAnlegen: vi.fn(async () => 'x'),
   kalenderAboBeenden: vi.fn(async () => undefined),
@@ -643,5 +645,105 @@ describe('Mein Einsatzplan — am Handy', () => {
     await screen.findByText('Nächste Einsätze');
     // Heute steht oben; darunter genau fünfzehn — vorher hieß es „und 1 weitere“.
     expect(screen.queryByText(/weitere — im Kalender/)).toBeNull();
+  });
+});
+
+/*
+  OHNE NETZ (P-8, Durchsicht 23.11.2026): heute und der nächste Arbeitstag
+  stehen aus dem Vorrat am Gerät da. Der ganze Weg mit dem echten Speicher:
+  einmal mit Netz geladen, App neu geöffnet, kein Netz.
+  Gegenprobe (24.12.2026): ohne das Lesen des Vorrats im Fehlerfall steht die
+  Fehlermeldung statt des Einsatzes da (rot).
+*/
+describe('ohne Netz: die gemerkten Einsätze', () => {
+  const NETZ = new Error('TypeError: Failed to fetch');
+  const db = () => import('@/lib/db/assignments');
+  /** Neu geöffnet: nichts im Arbeitsspeicher, nur der Vorrat am Gerät. */
+  const neuGeoeffnet = () => { zwischenspeicherFuer(null, null); zwischenspeicherFuer('m1', 'perl'); };
+  const netzWeg = async (fehler = NETZ) => {
+    vi.mocked((await db()).listAssignmentsForUserInRange).mockRejectedValue(fehler);
+    vi.mocked((await db()).listUpcomingAssignments).mockRejectedValue(fehler);
+    vi.mocked((await import('@/lib/db/projects')).listProjectsByNumbers).mockRejectedValue(fehler);
+    vi.mocked((await import('@/lib/db/einsatzMaterial')).listEinsatzMaterialForDate).mockRejectedValue(fehler);
+  };
+  const netzDa = async () => {
+    vi.mocked((await db()).listAssignmentsForUserInRange).mockImplementation(async () => EINSAETZE);
+    vi.mocked((await db()).listUpcomingAssignments).mockImplementation(async () => EINSAETZE);
+    vi.mocked((await import('@/lib/db/projects')).listProjectsByNumbers).mockImplementation(async () => BAUSTELLEN as never);
+    vi.mocked((await import('@/lib/db/einsatzMaterial')).listEinsatzMaterialForDate).mockImplementation(async (_c, tag) => (listen[tag] ?? []) as never);
+  };
+  const einmalMitNetz = async () => {
+    listen[HEUTE] = [{
+      id: 'r1', companyId: 'perl', date: HEUTE, projectNumber: 'B-001', uids: ['m1'],
+      positionen: [{ id: 'x1', name: 'Siphon', menge: 2, einheit: 'Stk' }],
+    }];
+    const { gemerkteTage } = await import('@/lib/einsatzVorrat');
+    const { unmount } = zeichne();
+    await waitFor(async () => expect(await gemerkteTage(authWert.user as never, NETZ)).toHaveLength(2));
+    unmount();
+    neuGeoeffnet();
+  };
+  beforeEach(async () => {
+    globalThis.indexedDB = new IDBFactory(); // nur hier — sonst gäbe es in jsdom keine
+    neuGeoeffnet();
+    await netzDa();
+  });
+  afterEach(async () => {
+    await netzDa();
+    zwischenspeicherFuer(null, null);
+    // @ts-expect-error — wie in den übrigen Fällen
+    delete globalThis.indexedDB;
+  });
+
+  it('heute und morgen stehen da, mit dem Stand; die Rüstliste ist zum Lesen da', async () => {
+    await einmalMitNetz();
+    await netzWeg();
+    zeichne();
+    expect(await screen.findByText(/Stand von 08:00 — ohne Verbindung/)).toBeInTheDocument();
+    expect(screen.getByText('Familie Huber')).toBeInTheDocument();
+    expect(screen.queryByText(/Deine Einsätze konnten nicht geladen/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /Siphon/ })).toBeDisabled();
+    expect(screen.getByText('Abhaken geht erst wieder mit Verbindung.')).toBeInTheDocument();
+    // Der nächste Arbeitstag: in der Liste und als eigener Tag.
+    expect(screen.getByText('Gemeinde Neudorf')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /16\. September|Mittwoch, 16/ }));
+    expect(await screen.findByText('Einsätze am Mittwoch, 16.09.')).toBeInTheDocument();
+    expect(screen.getByText(/Stand von 08:00/)).toBeInTheDocument();
+  });
+
+  it('ein Tag, der nicht am Gerät liegt, sagt weiter, dass er nicht geladen ist', async () => {
+    await einmalMitNetz();
+    await netzWeg();
+    zeichne();
+    await screen.findByText(/Stand von 08:00/);
+    fireEvent.click(screen.getByRole('button', { name: /17\. September|Donnerstag, 17/ }));
+    expect(await screen.findByText(/Deine Einsätze konnten nicht geladen|Keine Verbindung|nicht erreichbar/)).toBeInTheDocument();
+    expect(screen.queryByText(/Stand von/)).toBeNull();
+  });
+
+  it('kommt das Netz zurück, zählt nur der frische Stand', async () => {
+    await einmalMitNetz();
+    await netzWeg();
+    zeichne();
+    await screen.findByText(/Stand von 08:00/);
+    await netzDa();
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.queryByText(/Stand von/)).toBeNull());
+    expect(await screen.findByText('Familie Huber')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Siphon/ })).toBeEnabled());
+  });
+
+  it('bleibt gleich: mit Netz und bei jedem anderen Fehler kein gemerkter Stand', async () => {
+    await einmalMitNetz();
+    const { unmount } = zeichne();
+    await screen.findByText('Familie Huber');
+    expect(screen.queryByText(/Stand von/)).toBeNull();
+    unmount();
+    neuGeoeffnet();
+    await netzWeg(new Error('permission denied for table assignments'));
+    zeichne();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Erneut versuchen' }).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Stand von/)).toBeNull();
+    expect(screen.queryByText('Familie Huber')).toBeNull();
   });
 });

@@ -44,9 +44,17 @@ test.describe('E96 Noch einzuplanen als Schublade', () => {
     await expect(page.locator('.planung-ablage-liste .mehr-laden')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Noch einzuplanen einklappen' }).click();
-    const zu = await masse(page);
-    expect(zu.rasterBreite).toBeGreaterThan(offen.rasterBreite);
-    expect(zu.rasterInhalt).toBeLessThanOrEqual(zu.rasterBreite + 1);
+    /*
+      WARTEN, BIS DAS RASTER STEHT: seit V11 stellt ein ResizeObserver seine
+      Breite ein (`spaltenrast.ts`), und der läuft erst mit dem nächsten Bild.
+      Sofort gemessen, war es gegen Ende der Woche noch so breit wie vorher
+      (24.12.2026: 1.472 statt 1.056 px); zu sehen ist das nie.
+    */
+    await expect(async () => {
+      const zu = await masse(page);
+      expect(zu.rasterBreite).toBeGreaterThan(offen.rasterBreite);
+      expect(zu.rasterInhalt).toBeLessThanOrEqual(zu.rasterBreite + 1);
+    }).toPass({ timeout: 10_000 });
     // Gemerkt: neu geladen bleibt sie eingeklappt.
     await page.reload();
     await expect(page.getByRole('button', { name: /Noch einzuplanen \(\d+\) aufklappen/ })).toBeVisible({ timeout: 60_000 });

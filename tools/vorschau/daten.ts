@@ -1,4 +1,5 @@
 import { gewachsenerBetrieb } from '../testbestand/gewachsenerBetrieb';
+import { todayStr } from '@/lib/time';
 import { ANNAHME, FALL, FIRMA_AN, LEER } from './faelle';
 // Die erzeugten Attrappen lesen die Fälle über `D` (z. B. `?fall=fehlertafel` in `zeitkonto`).
 export { FALL };
@@ -10,7 +11,13 @@ export { FALL };
  * Kundenname, die dieser Betrieb wirklich hat — und genau daran zeigen sich
  * Umbrueche. Wer hier „Meier GmbH" einsetzt, misst nichts mehr.
  */
-export const HEUTE = new Date().toISOString().slice(0, 10);
+/*
+ * HEUTE NACH DERSELBEN UHR WIE DIE APP (25.12.2026). Vorher war es der Tag nach
+ * Weltzeit: von Mitternacht bis ein Uhr (im Sommer bis zwei) lagen Einsätze und
+ * Buchungen noch auf gestern, die App zeigte heute — und die Linkprüfung der CI
+ * war rot, sobald sie in dieser Stunde lief.
+ */
+export const HEUTE = todayStr();
 
 /*
   GEWACHSENER BETRIEB (L11): mit \`?bestand=gewachsen\` kommen zu den

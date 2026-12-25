@@ -15,7 +15,8 @@ import { useEffect, useRef, type RefObject } from 'react';
  * - Steht der Fokus beim Tab noch draussen (oder auf dem Behälter selbst),
  *   geht er zum ersten bzw. letzten Element drinnen.
  * - Auf Wunsch holt sie den Fokus beim Öffnen hinein und gibt ihn beim
- *   Schliessen dem zurück, der ihn vorher hatte — meist dem Auslöser.
+ *   Schliessen dem zurück, der ihn vorher hatte — meist dem Auslöser. Nicht,
+ *   wenn inzwischen etwas anderes den Fokus hat.
  *
  * GESTAPELT: liegt ein Dialog über einem anderen (eine Rückfrage aus einem
  * Blatt heraus), fängt nur der oberste. Sonst kämpften zwei Fallen um
@@ -136,7 +137,15 @@ export function useFokusFalle(
       document.removeEventListener('keydown', taste);
       const i = stapel.lastIndexOf(behaelter);
       if (i !== -1) stapel.splice(i, 1);
-      if (optionen.current.zurueckGeben && vorher && vorher !== document.body && vorher.isConnected) {
+      /*
+        WER SCHON WOANDERS WEITERMACHT, BEHÄLT DEN FOKUS (24.12.2026). Ein
+        Blatt geht erst nach seiner Schließbewegung; wer in „Neue Nachricht“
+        eine Person wählte und gleich zu tippen begann, verlor das Feld wieder
+        an den Auslöser. Zurück geht er nur, wenn ihn sonst niemand hat.
+      */
+      const jetzt = document.activeElement;
+      const frei = !jetzt || jetzt === document.body || !!box?.contains(jetzt);
+      if (frei && optionen.current.zurueckGeben && vorher && vorher !== document.body && vorher.isConnected) {
         vorher.focus();
       }
     };

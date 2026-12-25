@@ -425,7 +425,9 @@ test.describe('B7 Arbeitstag Start/Pause/Stopp', () => {
           const k = a.querySelector('.arbeitstag-knoepfe .rund-knopf');
           w.tag.push({ stand: a.dataset.stand, deck: Number(getComputedStyle(lauf!).opacity), knopf: k ? getComputedStyle(k).transform : '—' });
         }
-        if (t0 < 0 || performance.now() - t0 < 300) requestAnimationFrame(bild); else w.tagFertig = true;
+        // Endbild nach dem Ende der Bewegungen, nicht nach Uhrzeit (wie B8); die laufende Uhr hat kein Ende und zählt nicht.
+        const laeuft = a.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect?.getTiming().iterations !== Infinity);
+        if (t0 < 0 || performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else w.tagFertig = true;
       };
       requestAnimationFrame(bild);
     });
@@ -472,7 +474,8 @@ test.describe('B4 Speichern bestätigt', () => {
         const p = document.querySelector('.lot-knopf[data-zustand=gespeichert] svg path');
         if (p && t0 < 0) t0 = performance.now();
         if (p) w.haken.push(parseFloat(getComputedStyle(p).strokeDashoffset) || 0);
-        if (t0 < 0 || performance.now() - t0 < 200) requestAnimationFrame(bild); else w.hakenFertig = true;
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8). Nur was läuft: der fertige Haken hält sein Endbild und zählte sonst weiter.
+        if (t0 < 0 || performance.now() - t0 < (p?.getAnimations().some((x) => x.playState === 'running') ? 5000 : 200)) requestAnimationFrame(bild); else w.hakenFertig = true;
       };
       requestAnimationFrame(bild);
       /*
@@ -562,7 +565,9 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
       const bild = () => {
         const g = eltern.querySelector<HTMLElement>('.platzhalter-geist');
         bilder.push({ geist: g ? Number(getComputedStyle(g).opacity) : null, inhalt: Number(getComputedStyle(ul).opacity) });
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Das Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit: unter Last fehlte nach 300 ms das letzte Bild (25.12.2026). Bliebe etwas stehen, ist es nach 5 s noch da.
+        const laeuft = !!g || ul.getAnimations().some((x) => x.playState === 'running');
+        if (performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
@@ -854,7 +859,8 @@ test.describe('B11 Fehler am Feld', () => {
       const bild = () => {
         const t = getComputedStyle(feld).transform;
         lagen.push(t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41);
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8).
+        if (performance.now() - t0 < (feld.getAnimations().some((x) => x.playState === 'running') ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
@@ -988,23 +994,36 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     fahrenden Abbilds, sonst die des aktiven Punkts — und ob es genau eine
     gibt. Gegenprobe: ohne `untenGleiten.ts` gibt es kein Abbild, die Fläche
     springt in einem Bild von Start nach Rechnungen (kein Zwischenwert, rot).
+    `bisFahrtEnde`: nicht nach fester Zeit aufhören, sondern wenn die Fahrt
+    vorbei ist (höchstens nach `ms`) — unter Last begann sie erst nach 1,5 s.
   */
-  const aufnehmen = (page: Page, ms = 900) => page.evaluate((ms) => {
-    const w = window as unknown as { flaeche: Array<[number, number]>; flaecheFertig: boolean; bahn: string[] | null };
-    w.flaeche = []; w.flaecheFertig = false; w.bahn = null;
+  const aufnehmen = (page: Page, ms = 900, bisFahrtEnde = false) => page.evaluate(({ ms, bisFahrtEnde }) => {
+    const w = window as unknown as { flaeche: Array<[number, number]>; flaecheFertig: boolean; bahn: string[] | null; unterwegs: number };
+    w.flaeche = []; w.flaecheFertig = false; w.bahn = null; w.unterwegs = NaN;
     const t0 = performance.now();
     const sichtbar = (el: Element) => getComputedStyle(el, '::before').visibility !== 'hidden' && getComputedStyle(el, '::before').content !== 'none';
     const bild = () => {
       const abbild = document.querySelector('.unten [data-unten-gleiter]');
       // Die Bahn der Fahrt, wie sie abgespielt wird — unabhängig davon, welche Bilder der Rechner zeichnet.
-      if (abbild && !w.bahn) w.bahn = (abbild.getAnimations()[0]?.effect as KeyframeEffect | null)?.getKeyframes().map((k) => String(k.transform)) ?? null;
-      const aktive = [...document.querySelectorAll('.unten .unten-punkt-aktiv')].filter(sichtbar);
       const mitte = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      if (abbild && !w.bahn) {
+        const fahrt = abbild.getAnimations()[0];
+        w.bahn = (fahrt?.effect as KeyframeEffect | null)?.getKeyframes().map((k) => String(k.transform)) ?? null;
+        // Wo sie nach einem Zehntel der Zeit steht: kurz dorthin gestellt, gemessen, zurückgestellt.
+        if (fahrt) {
+          const jetzt = fahrt.currentTime;
+          fahrt.currentTime = Number(fahrt.effect!.getComputedTiming().duration) / 10;
+          w.unterwegs = mitte(abbild);
+          fahrt.currentTime = jetzt;
+        }
+      }
+      const aktive = [...document.querySelectorAll('.unten .unten-punkt-aktiv')].filter(sichtbar);
       w.flaeche.push([abbild ? mitte(abbild) : aktive.length ? mitte(aktive[0]) : NaN, (abbild ? 1 : 0) + aktive.length]);
-      if (performance.now() - t0 < ms) requestAnimationFrame(bild); else w.flaecheFertig = true;
+      const vorbei = bisFahrtEnde && w.bahn !== null && !abbild;
+      if (!vorbei && performance.now() - t0 < ms) requestAnimationFrame(bild); else w.flaecheFertig = true;
     };
     requestAnimationFrame(bild);
-  }, ms);
+  }, { ms, bisFahrtEnde });
   const lesen = async (page: Page) => {
     await page.waitForFunction(() => (window as unknown as { flaecheFertig: boolean }).flaecheFertig);
     return page.evaluate(() => (window as unknown as { flaeche: Array<[number, number]> }).flaeche);
@@ -1020,15 +1039,20 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
     await beobachterBereit(page);
     const von = await mitteVon(page, 'Heute');
     const nach = await mitteVon(page, 'Geld');
-    // 1,5 s: unter Last kam die neue Seite samt Fahrt nicht sicher in 900 ms.
-    await aufnehmen(page, 1500);
+    await aufnehmen(page, 15_000, true);
     await punkt(page, 'Geld').click();
     const spur = await lesen(page);
     // Immer genau eine Fläche — nie zwei, nie keine.
     expect(spur.every(([, n]) => n === 1)).toBe(true);
     const lagen = spur.map(([x]) => x);
-    // Ein Weg: Zwischenwerte zwischen alter und neuer Stelle.
-    expect(lagen.filter((x) => x > von + 20 && x < nach - 20).length).toBeGreaterThan(2);
+    /*
+      EIN WEG, KEIN SPRUNG: unterwegs steht sie zwischen alter und neuer
+      Stelle. Gemessen an der Fahrt selbst, nicht an der Zahl gezeichneter
+      Bilder: unter Last fiel die ganze Fahrt zwischen zwei Bilder (24.12.2026).
+    */
+    const unterwegs = await page.evaluate(() => (window as unknown as { unterwegs: number }).unterwegs);
+    expect(unterwegs).toBeGreaterThan(von + 20);
+    expect(unterwegs).toBeLessThan(nach - 20);
     // Nie weiter als 4 px über das Ziel hinaus.
     expect(Math.max(...lagen)).toBeLessThanOrEqual(nach + 4.5);
     /*

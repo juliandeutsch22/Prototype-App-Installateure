@@ -29,6 +29,7 @@ import { Stempel } from '@/components/Planlinie';
 import MonthCalendar, { KalenderLegende } from '@/components/MonthCalendar';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import RowMenu from '@/components/RowMenu';
+import Angaben from '@/components/Angaben';
 import { List, ListRow } from '@/components/ListRow';
 import { useModul } from '@/lib/useModule';
 import { useToast } from '@/components/Toast';
@@ -596,26 +597,25 @@ export default function AssignmentsView() {
                         nur, wo das Zeichen mehr sagt als das Wort.
                       */}
                       <List>
-                        {rows.map((a) => (
-                          <ListRow
-                            key={a.id}
-                            title={a.userName}
-                            subtitle={
-                              [
-                                imUrlaub.has(a.userId) ? `fehlt an diesem Tag (${imUrlaub.get(a.userId)})` : null,
-                                a.comment?.trim() && a.comment.trim() !== aufgabe ? a.comment : null,
-                              ].filter(Boolean).join(' · ') || undefined
-                            }
-                            zustand={stufeVon(a) !== 'Facharbeiter' ? <Marke>{stufeVon(a)}</Marke> : undefined}
-                          >
-                            {!einblick && imUrlaub.has(a.userId) && (
-                              <Button variant="secondary" aria-label={`${a.userName} ersetzen`} onClick={() => setErsetzen(a)}>
-                                Ersetzen …
-                              </Button>
-                            )}
-                            <LoeschenKnopf label={`Einsatz von ${a.userName} löschen`} onClick={() => setToDelete(a)} />
-                          </ListRow>
-                        ))}
+                        {rows.map((a) => {
+                          const fehlt = imUrlaub.has(a.userId) && `fehlt an diesem Tag (${imUrlaub.get(a.userId)})`;
+                          const notiz = a.comment?.trim() && a.comment.trim() !== aufgabe && a.comment;
+                          return (
+                            <ListRow
+                              key={a.id}
+                              title={a.userName}
+                              subtitle={fehlt || notiz ? <Angaben teile={[fehlt, notiz]} /> : undefined}
+                              zustand={stufeVon(a) !== 'Facharbeiter' ? <Marke>{stufeVon(a)}</Marke> : undefined}
+                            >
+                              {!einblick && imUrlaub.has(a.userId) && (
+                                <Button variant="secondary" aria-label={`${a.userName} ersetzen`} onClick={() => setErsetzen(a)}>
+                                  Ersetzen …
+                                </Button>
+                              )}
+                              <LoeschenKnopf label={`Einsatz von ${a.userName} löschen`} onClick={() => setToDelete(a)} />
+                            </ListRow>
+                          );
+                        })}
                       </List>
                     </div>
                   );

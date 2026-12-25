@@ -81,10 +81,14 @@ function melden() {
  * als Hintergrundladen — seinetwegen lädt niemand die App neu.
  */
 export function nebenbei(laden: () => Promise<Modul<ComponentType>>): Promise<Modul<ComponentType>> {
-  const ohne: Modul<ComponentType> = { default: () => null };
+  return ohneFolgen(laden).then((m) => m ?? { default: () => null });
+}
+
+/** Dasselbe für einen Baustein ohne Ansicht: `undefined`, wenn er nicht kommt. */
+export function ohneFolgen<M>(laden: () => Promise<M>): Promise<M | undefined> {
   hintergrund += 1;
   return laden()
-    .then((m) => m ?? ohne, () => ohne)
+    .catch(() => undefined)
     .finally(() => { hintergrund -= 1; });
 }
 
