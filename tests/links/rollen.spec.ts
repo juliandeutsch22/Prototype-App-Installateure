@@ -30,7 +30,6 @@ const GEWOLLT: { rolle: string; wo: RegExp; grund: string }[] = [
 ];
 /** Offen — das Paket der Seite berichtigt sie und streicht den Eintrag. */
 const OFFEN: { pfad: string; rolle: string; paket: string }[] = [
-  { pfad: '/assignments/woche?ansicht=monat', rolle: 'dt', paket: '17 (V-9): Einsatz-Vorschau des Monats' },
 ];
 
 async function funde(page: Page): Promise<Fund[]> {

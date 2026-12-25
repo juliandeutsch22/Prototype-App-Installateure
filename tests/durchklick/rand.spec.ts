@@ -17,9 +17,11 @@ import { anmelden, keineFehlermeldung } from './helfer';
  * Änderung meldete diese Prüfung 69 Stellen.
  *
  * Ausgenommen sind zwei Raster, deren Zellen bis an die Linie reichen und
- * ihren Text mittig tragen: der Monat der Planung (31 schmale Tagesspalten)
- * und die Woche, die in sich waagrecht rollt — dort liegt Text, der über die
- * Kante hinausgeht, im verdeckten Teil.
+ * ihren Text mittig tragen: der Monat der Planung (31 schmale Tagesspalten;
+ * von 760 bis 1.199 px rollt er in sich waagrecht) und die Woche, die immer
+ * in sich rollt — dort liegt Text, der über die Kante hinausgeht, im
+ * verdeckten Teil. Gemessen wird der Monat am Handy, wo ihn ein Kalender
+ * ersetzt, und rund um das Raster.
  */
 const MINDESTENS = 8;
 
@@ -102,7 +104,7 @@ test('Text und Zeichen stehen nie auf der Linie eines Blatts oder Felds — in d
   expect(einsatz.error).toBeNull();
   expect(termin.error).toBeNull();
   try {
-    const SEITEN = ['/', '/accounting', '/admin-projects', `/admin-projects/${baustelle!.id}`, '/invoices', '/time', '/lager'];
+    const SEITEN = ['/', '/accounting', '/admin-projects', `/admin-projects/${baustelle!.id}`, '/invoices', '/time', '/lager', '/assignments/woche?ansicht=monat'];
     await anmelden(page, CHEFIN.email);
     const fehler: string[] = [];
     for (const breite of BREITEN) {

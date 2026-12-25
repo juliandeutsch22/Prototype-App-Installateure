@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 
 /**
  * Die drei Breiten der Linie „Lot“ — dieselben Grenzen wie in
@@ -40,4 +40,36 @@ export function useAmHandy(): boolean {
     };
   }, []);
   return handy;
+}
+
+/**
+ * WO STEHT EIN FORMULAR, DAS AM HANDY ALS BLATT KOMMT UND SONST AUF DER SEITE?
+ *
+ * WER DAS GERÄT DREHT, VERLIERT NICHTS (25.12.2026): quer ist ein Handy so
+ * breit wie ein Tablet. Wechselte das Formular dabei seinen Platz, baute
+ * React es neu auf, und alles Eingetippte war weg. Es bleibt deshalb, wo es
+ * ist, solange sein Blatt offen steht oder auf der Seite schon etwas darin
+ * angefasst wurde.
+ *
+ * `beruehrt` gehört an die Karte auf der Seite (`Card`, `onEingabe`). Steht
+ * das Formular nach dem Drehen noch dort und jemand tippt am Handy auf das
+ * Plus, führt es dorthin, statt ein zweites, leeres zu öffnen.
+ */
+export function useFormularPlatz(offen: boolean, onSchliessen: () => void) {
+  const amHandy = useAmHandy();
+  const [imBlatt, setImBlatt] = useState(amHandy);
+  const karte = useRef<HTMLElement | null>(null);
+  if (imBlatt !== amHandy && (imBlatt ? !offen : !karte.current?.isConnected)) setImBlatt(amHandy);
+  const beruehrt = useCallback((e: SyntheticEvent<HTMLElement>) => { karte.current = e.currentTarget; }, []);
+  const vorher = useRef(offen);
+  const schliessen = useRef(onSchliessen);
+  useEffect(() => { schliessen.current = onSchliessen; });
+  useEffect(() => {
+    const aufgemacht = offen && !vorher.current;
+    vorher.current = offen;
+    if (!aufgemacht || imBlatt || !amHandy) return;
+    karte.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    schliessen.current();
+  }, [offen, imBlatt, amHandy]);
+  return { imBlatt, beruehrt };
 }

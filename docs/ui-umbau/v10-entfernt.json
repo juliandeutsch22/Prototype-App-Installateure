@@ -1404,6 +1404,84 @@
     "grund": "A-11 (25.12.2026): der Knopf ist da und heißt an der Baustelle unverändert so; im Eingang und im Angebot nennt er das Feld dort („Ort des Einsatzes“, „Ort der Leistung“), der Name ist deshalb zusammengesetzt."
   },
   {
+    "datei": "src/features/assignments/AssignmentsView.tsx",
+    "art": "blatt",
+    "text": "{…} am {…}",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-C2: der Tag steht einmal als Überschrift über beiden Karten; sie heißen „Termine“ und „Einsätze“ oder „Unbesetzte Einsätze“."
+  },
+  {
+    "datei": "src/features/assignments/EinsatzFenster.tsx",
+    "art": "beschriftung",
+    "text": "Tag",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-A10: beim Bearbeiten heißt das Feld „Tag ansehen“ — es zeigt einen anderen Tag, es verschiebt den Einsatz nicht. Beim Planen heißt es weiter „Tag“."
+  },
+  {
+    "datei": "src/features/assignments/EinsatzFormular.tsx",
+    "art": "knopf",
+    "text": "Einsatz und Rüstliste speichern|Einsatz speichern",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-A2: heißt „Speichern“ und speichert dasselbe (Einsatz und, mit Modul Material, die Rüstliste)."
+  },
+  {
+    "datei": "src/features/assignments/TagFenster.tsx",
+    "art": "beschriftung",
+    "text": "{…} ({…}) bearbeiten",
+    "ziel": "BearbeitenKnopf",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-T21: die ganze Zeile der Baustelle öffnet das Fenster „Einsatz bearbeiten“, der Stift daneben entfällt."
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangView.tsx",
+    "art": "beschriftung",
+    "text": "Besichtigung vereinbaren",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D2-B3: das Fenster ist da und heißt unverändert so; es kommt aus `TerminFenster` mit Entwurf und Rückfrage beim Schließen."
+  },
+  {
+    "datei": "src/features/termine/TermineKarte.tsx",
+    "art": "beschriftung",
+    "text": "Termin anlegen|Termin ändern",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D2-B3: beide Fenster sind da und heißen unverändert so; sie kommen aus `TerminFenster` mit Entwurf und Rückfrage beim Schließen."
+  },
+  {
+    "datei": "src/features/termine/TermineKarte.tsx",
+    "art": "hinweis",
+    "text": "Termin löschen?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-T14: die Rückfrage steht unverändert in `TerminFormular.tsx`, beim ⋯ des Fensters."
+  },
+  {
+    "datei": "src/features/termine/TerminFormular.tsx",
+    "art": "name",
+    "text": "Termin ändern|Termin anlegen",
+    "ziel": "form",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D2-B3: den Namen trägt das Fenster; ein zweiter am Formular darin wurde doppelt vorgelesen."
+  },
+  {
+    "datei": "src/features/termine/TerminListe.tsx",
+    "art": "beschriftung",
+    "text": "{…} am {…} ändern",
+    "ziel": "BearbeitenKnopf",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-T14: die ganze Zeile öffnet den Termin, der Stift daneben entfällt."
+  },
+  {
+    "datei": "src/features/termine/TerminListe.tsx",
+    "art": "beschriftung",
+    "text": "{…} am {…} löschen",
+    "ziel": "LoeschenKnopf",
+    "seit": "2026-11-29",
+    "grund": "Paket 17 (25.12.2026), D4-T14: „Termin löschen …“ steht im ⋯ des Termin-Fensters, mit derselben Rückfrage."
+  },
+  {
     "datei": "src/features/muster/MusterPlanlinie.tsx",
     "art": "blatt",
     "text": "Planlinie · B5 Achskreis und B6 Stückliste",

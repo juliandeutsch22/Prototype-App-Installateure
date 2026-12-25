@@ -1463,6 +1463,13 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   und Handy stehen die Reiter der eigenen Gruppe und „Übersicht“. Grund: Gerät — bei 834 px blieben neben der Liste
   rund 450 px, Tabellen und zweispaltige Formulare brächen um.
 
+### Neu mit Paket 17, Planung (25.12.2026)
+
+- **Ein angefangener Termin überlebt das Schließen des Fensters, nicht aber das Neuladen der App.** Grund:
+  Datenschutz — auf dem Gerät liegen keine Kundendaten.
+- **Die Felder im Monatsraster sind am Tablet 34 px hoch**, der Tageskopf darüber 55 px. Grund: fachlich — der Monat
+  ist als dichtes Raster entschieden (E88); der Tageskopf öffnet denselben Tag.
+
 ### Neu mit Paket 25, Material (25.12.2026)
 
 - **Verkaufspreise aus der Zeit vor dem Merker gelten als „fest“** (M-5) und ziehen erst mit, wenn sie im Fenster

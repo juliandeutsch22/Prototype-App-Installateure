@@ -102,7 +102,6 @@ export default function MusterPlanung() {
     heute: HEUTE,
     markiert: TAGE[3],
     schmal: new Set(TAGE.filter((t) => schmalerTag(t, EINSAETZE, TERMINE))),
-    proTag: PRO_TAG,
     freiJeTag: new Map(TAGE.map((t) => [t, PRO_TAG.get(t)?.frei.length ?? 0])),
     zuAm: new Map(),
     einsaetze: EINSAETZE,

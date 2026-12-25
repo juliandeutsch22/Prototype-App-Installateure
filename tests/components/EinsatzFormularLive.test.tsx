@@ -169,7 +169,7 @@ const ANFANG: Live = {
 const kommentar = () => screen.getByRole('textbox', { name: 'Kommentar / Aufgabe' }) as HTMLInputElement;
 const erna = () => screen.getByRole('checkbox', { name: /^Erna Beispiel/ });
 const max = () => screen.getByRole('checkbox', { name: /^Max Mustermann/ });
-const speichernKnopf = () => screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' });
+const speichernKnopf = () => screen.getByRole('button', { name: 'Speichern' });
 const hinweis = () => screen.queryByText(/Inzwischen geändert/);
 
 /** Was ein Planer in einer Minute zusammenstellt: Erna dazu, neue Aufgabe, Uhrzeit, mehr Eckventile. */
@@ -625,7 +625,7 @@ describe('Einsatzformular — Abweichungen je Person (P7)', () => {
   it('zeigt, wer was hat, und speichert je Person ihren Stand — Neue bekommen die Felder', async () => {
     zeige(ZWEI);
     expect(await screen.findByText(/verschiedene Aufgaben oder Uhrzeiten/)).toBeInTheDocument();
-    expect(screen.getByText(/Erna Beispiel: 13:00–16:00 · „Silikon“/)).toBeInTheDocument();
+    expect(screen.getByText((_, e) => e?.tagName === 'LI' && e.textContent === 'Erna Beispiel: 13:00–16:00 „Silikon“')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: /^Paul Neu/ }));
     expect(screen.getByText(/Aufgabe und Uhrzeit unten gelten für neu Eingeteilte/)).toBeInTheDocument();
     const feld = screen.getByRole('textbox', { name: 'Kommentar / Aufgabe' });
@@ -749,5 +749,36 @@ describe('Einsatzformular — die Fehlmenge und was schon angefordert war', () =
     await userEvent.click(speichernKnopf());
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
     expect(anfordern(0)).toEqual([[3, 4]]);
+  });
+});
+
+/*
+  MATERIAL ZUGEKLAPPT, ABER NIE VERSTECKT (D4-C1 c, Paket 17): im Fenster
+  beginnt die Rüstliste eingeklappt, wenn nichts zu tun ist. Fehlt etwas oder
+  wird neu geplant, steht sie offen. GEGENPROBE (gesehen): am Stand davor gibt
+  es kein Aufklappen, das Feld „Menge“ steht immer da.
+*/
+describe('Material im Fenster', () => {
+  const material = () => screen.getByRole('region', { name: 'Material für diesen Einsatz' }).querySelector('details')!;
+
+  it('am geplanten Einsatz zu, mit den Namen im Kopf — ein Tipp öffnet es', async () => {
+    zeige(ANFANG, HIER, true);
+    await waitFor(() => expect(max()).toBeChecked());
+    await waitFor(() => expect(material()).toHaveTextContent('Material (1)'));
+    expect(material().open).toBe(false);
+    expect(material().querySelector('summary')).toHaveTextContent('Eckventil 1/2');
+    await userEvent.click(material().querySelector('summary')!);
+    expect(material().open).toBe(true);
+  });
+
+  it('auf der Seite steht es wie bisher offen in seinem Blatt', async () => {
+    zeige(ANFANG);
+    expect(await screen.findByRole('textbox', { name: 'Menge' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Material für diesen Einsatz' }).closest('details')).toBeNull();
+  });
+
+  it('beim Neuplanen steht es offen', async () => {
+    zeige({ einsaetze: [], listen: [] }, HIER, true);
+    await waitFor(() => expect(material().open).toBe(true));
   });
 });

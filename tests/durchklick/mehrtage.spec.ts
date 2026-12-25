@@ -48,7 +48,7 @@ test('Über mehrere Tage: der erste Tag und die Werktage danach', async ({ page 
   await expect(page.getByRole('switch', { name: 'nur Werktage' })).toBeChecked();
   const bis = plusTage(heute(), 6);
   await page.getByLabel('bis einschließlich').fill(bis);
-  await page.getByRole('button', { name: /speichern$/ }).first().click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 
   const meldung = page.getByText(/dazu (ein weiterer Tag|\d+ weitere Tage)/);
   await expect(meldung).toBeVisible({ timeout: 15_000 });

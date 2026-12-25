@@ -33,6 +33,9 @@ import TerminFenster from '@/features/termine/TerminFenster';
 import { montagDer, wocheAb, wocheVerschoben } from './wochenplan';
 import { kwSchluessel, monatOrt, monatsTage, monatsTitel, montagAusKw, wochenOrt, wochenTitel } from './planungKopf';
 import MonatsAnsicht from './MonatsAnsicht';
+import { SelectField } from '@/components/Field';
+import EinsatzAngaben from './EinsatzAngaben';
+import Angaben from '@/components/Angaben';
 import EinsatzFenster, { type FensterStart } from './EinsatzFenster';
 import KalenderAboKarte from './KalenderAboKarte';
 import TagFenster from './TagFenster';
@@ -128,8 +131,9 @@ export default function Einsatzplanung() {
   const [handyWahl, setHandyWahl] = useState<string | null>(null);
   /** Umplanen (E88): der angehobene Einsatz, und welches Fenster dafür offen ist. */
   const [offen, setOffen] = useState<string | null>(null);
-  const [verschieben, setVerschieben] = useState<{ a: Assignment; titel: string } | null>(null);
-  const [entfernen, setEntfernen] = useState<{ a: Assignment; titel: string } | null>(null);
+  // Aus dem Fenster „Einsatz bearbeiten“ können es mehrere Eingeteilte sein; dort wählt man, wessen Einsatz gemeint ist.
+  const [verschieben, setVerschieben] = useState<{ einsaetze: WithId<Assignment>[]; titel: string; kopierenNach?: string } | null>(null);
+  const [entfernen, setEntfernen] = useState<{ a: WithId<Assignment>; titel: string; auswahl?: WithId<Assignment>[] } | null>(null);
   /** „Ersetzen“ (D4-C1): der Einsatz, dessen Person fehlt. Liegt über dem Fenster, aus dem es kam. */
   const [ersetzen, setErsetzen] = useState<WithId<Assignment> | null>(null);
   /**
@@ -336,7 +340,7 @@ export default function Einsatzplanung() {
       planen
         ? {
             einsatzVon: (uid, tag, nummer) => d.einsaetze.find((a) => a.userId === uid && a.date === tag && a.projectNumber === nummer),
-            onVerschieben: (a, titel) => { setOffen(null); setVerschieben({ a, titel }); },
+            onVerschieben: (a, titel) => { setOffen(null); setVerschieben({ einsaetze: [a], titel }); },
             onKopieren: (a, titel, nach) => { void umplanen(a, titel, nach, a.userId, true); },
             onEntfernen: (a, titel) => { setOffen(null); setEntfernen({ a, titel }); },
             onErsetzen: (a) => { setOffen(null); setErsetzen(a); },
@@ -408,7 +412,6 @@ export default function Einsatzplanung() {
     heute,
     markiert,
     schmal,
-    proTag: d.proTag,
     freiJeTag: d.freiJeTag,
     zuAm: d.zuAm,
     einsaetze: d.einsaetze,
@@ -491,14 +494,18 @@ export default function Einsatzplanung() {
               ausgewählte ist ganz in Petrol. Ein Termin hat nur die feine graue Linie. Eingeteilt,
               aber abwesend steht mit dem Warnzeichen und „fehlt“ im Einsatz. Wer abwesend ist
               (Urlaub, Krankenstand, Berufsschule, Zeitausgleich) oder wann der Betrieb zu hat,
-              steht schraffiert. Heute hat einen dunklen Kopf über einer leicht getönten Spalte.
+              steht schraffiert. Arbeiten mehrere zu verschiedenen Zeiten auf derselben Baustelle,
+              steht die Uhrzeit bei jedem Namen. Kommt ein Kunde in der Zeile oder am selben Tag mit zwei Baustellen
+              vor, steht die Bezeichnung oder Nummer dabei. Heute hat einen dunklen Kopf über einer leicht getönten Spalte.
             </p>
             <p className="mt-2">
               Umplanen: Am Schreibtisch ziehst du einen Einsatz auf eine andere Person oder einen
               anderen Tag; mit gedrückter Alt-Taste wird kopiert. Am Tablet hebst du ihn mit langem
               Drücken an und ziehst dann. Beim Darüberfahren (am Tablet und Handy nach langem
               Drücken) steht am Einsatz eine Leiste: Bearbeiten, Verschieben, Auf den nächsten
-              Werktag kopieren, Entfernen. Nach dem Verschieben und Kopieren gibt es „Rückgängig“ —
+              Werktag kopieren, Entfernen. Dieselben Schritte stehen im Fenster „Einsatz bearbeiten“
+              unten links im ⋯; dort zeigt das Feld „Tag ansehen“ nur einen anderen Tag, verschoben
+              wird über „Verschieben“. Nach dem Verschieben und Kopieren gibt es „Rückgängig“ —
               außer der Einsatz käme damit zu jemandem zurück, der fehlt. Feiertag, Betriebsurlaub, Abwesenheit und dieselbe Person zweimal auf
               derselben Baustelle werden abgewiesen, mit Grund; wer dort wirklich arbeitet (etwa
               Notdienst am Feiertag), plant über „Einsatz planen“. Eine Baustelle unter „Noch
@@ -508,6 +515,11 @@ export default function Einsatzplanung() {
               Pfeil klappst du sie ein, dann hat der Plan die ganze Woche; das bleibt so, bis du
               sie wieder aufklappst. Fährst du beim Ziehen an den Rand des Plans oder des
               Fensters, rollt er mit — je näher am Rand, desto schneller.
+            </p>
+            <p className="mt-2">
+              Mit der Tastatur: Tab geht in die Zeile, die Pfeiltasten wandern im Plan von Feld zu
+              Feld, Pos1 und Ende an den Anfang und das Ende der Zeile. In der Leiste am Einsatz
+              gehen die Pfeile von Knopf zu Knopf.
             </p>
             <p className="mt-2">
               Fällt jemand aus: Am Einsatz steht dann „fehlt“, und in seiner Leiste „Ersetzen“ —
@@ -575,16 +587,16 @@ export default function Einsatzplanung() {
             </IconButton>
           )}
         </div>
+        {/* Beim Zeitraum, nicht neben „Woche | Monat | Tag“ (D4-B6). Am Handy steht die Tagesliste — dort kein Umschalter (Auftrag 4.7). */}
+        <div className="planung-sicht">
+          <Segmente
+            name="Sicht"
+            werte={[{ wert: 'personen', text: 'Personen' }, { wert: 'baustellen', text: 'Baustellen' }]}
+            wert={sicht}
+            onChange={(s) => aendereAdresse({ sicht: s === 'baustellen' ? 'baustellen' : null })}
+          />
+        </div>
         <div className="planung-wahl">
-          {/* Am Handy steht die Tagesliste — dort kein Umschalter (Auftrag 4.7). */}
-          <div className="hidden md:block">
-            <Segmente
-              name="Sicht"
-              werte={[{ wert: 'personen', text: 'Personen' }, { wert: 'baustellen', text: 'Baustellen' }]}
-              wert={sicht}
-              onChange={(s) => aendereAdresse({ sicht: s === 'baustellen' ? 'baustellen' : null })}
-            />
-          </div>
           {/* Zuletzt, ganz rechts — an derselben Stelle wie in „Tag“ (Runde 5, G9). */}
           <AnsichtWahl ansicht={ansicht} onWocheMonat={zeitraumWechseln} />
         </div>
@@ -742,6 +754,11 @@ export default function Einsatzplanung() {
           onErsetzen={darfUmplanen ? setErsetzen : undefined}
           onClose={() => setFenster(null)}
           onTagAnsehen={(datum, projectNumber) => setFenster({ art: 'tag', datum, projectNumber })}
+          aktionen={darfUmplanen ? {
+            onVerschieben: (einsaetze, kopierenNach) => { setFenster(null); setVerschieben({ einsaetze, titel: titelVon(einsaetze[0]), kopierenNach }); },
+            onKopieren: (a, nach) => { setFenster(null); void umplanen(a, titelVon(a), nach, a.userId, true); },
+            onEntfernen: (einsaetze) => { setFenster(null); setEntfernen({ a: einsaetze[0], titel: titelVon(einsaetze[0]), auswahl: einsaetze }); },
+          } : undefined}
         />
       )}
       {fenster?.art === 'tag' && (
@@ -772,7 +789,7 @@ export default function Einsatzplanung() {
         <TerminFenster
           key={fenster.termin?.id ?? `neu-${fenster.datum}`}
           termin={fenster.termin}
-          datum={fenster.datum}
+          vorgabe={{ bezug: 'frei', datum: fenster.datum }}
           personen={d.users}
           onClose={() => setFenster(null)}
           onGeaendert={d.termineNeuLaden}
@@ -780,7 +797,7 @@ export default function Einsatzplanung() {
       )}
       {fenster?.art === 'noch' && (
         <BottomSheet open onClose={() => setFenster(null)} label="Noch einzuplanen" auchBreit titel="Noch einzuplanen">
-          <p className="fenster-ueber">Laufende Baustellen ohne Einsatz · {kopf.titel}</p>
+          <p className="fenster-ueber"><Angaben teile={['Laufende Baustellen ohne Einsatz', kopf.titel]} /></p>
           {ohneEinsatz.length === 0 ? (
             <EmptyState>Jede laufende Baustelle hat diese Woche einen Einsatz.</EmptyState>
           ) : (
@@ -811,12 +828,13 @@ export default function Einsatzplanung() {
       )}
       {verschieben && (
         <VerschiebenFenster
-          key={verschieben.a.id}
-          einsatz={verschieben.a}
+          key={verschieben.einsaetze[0].id}
+          einsaetze={verschieben.einsaetze}
+          kopierenNach={verschieben.kopierenNach}
           titel={verschieben.titel}
           personen={d.staff.filter((u) => !d.nichtEinplanbar.has(u.uid))}
-          abgeschlossen={istAbgeschlossen(d.projects, verschieben.a.projectNumber)}
-          onUmplanen={(tag, person, kopieren) => umplanen(verschieben.a, verschieben.titel, tag, person, kopieren)}
+          abgeschlossen={istAbgeschlossen(d.projects, verschieben.einsaetze[0].projectNumber)}
+          onUmplanen={(a, tag, person, kopieren) => umplanen(a, verschieben.titel, tag, person, kopieren)}
           onClose={() => setVerschieben(null)}
         />
       )}
@@ -842,7 +860,7 @@ export default function Einsatzplanung() {
       <ConfirmDialog
         open={!!entfernen}
         title="Einsatz entfernen?"
-        message={entfernen ? `${entfernen.titel} · ${nameVon(entfernen.a.userId)} · ${tagLang(entfernen.a.date)}` : undefined}
+        message={entfernen ? <EinsatzAngaben baustelle={entfernen.titel} person={nameVon(entfernen.a.userId)} tag={tagLang(entfernen.a.date)} /> : undefined}
         confirmLabel="Entfernen"
         gesperrt={(!!ruestFrage && !ruestFrage.wahl) || (!!entfernen && !folgetageGueltig(entfernen.a.date, entfernenFolge))}
         onCancel={() => setEntfernen(null)}
@@ -875,6 +893,14 @@ export default function Einsatzplanung() {
           }
         }}
       >
+        {entfernen && entfernen.auswahl && entfernen.auswahl.length > 1 && (
+          <SelectField
+            id="entfernen-wessen" label="Einsatz von" value={entfernen.a.id}
+            onChange={(e) => setEntfernen((alt) => alt && { ...alt, a: alt.auswahl!.find((a) => a.id === e.target.value) ?? alt.a })}
+          >
+            {entfernen.auswahl.map((a) => <option key={a.id} value={a.id}>{nameVon(a.userId)}</option>)}
+          </SelectField>
+        )}
         {entfernen && (
           <FolgetageWahl id="entfernen-folge" tag={entfernen.a.date} stand={entfernenFolge} onStand={setEntfernenFolge} />
         )}

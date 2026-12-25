@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import InfoHint from './InfoHint';
 import { Marke } from './Badge';
 import Button from './Button';
 import Schalter from '@/components/Schalter';
@@ -8,7 +9,7 @@ export interface PickablePerson {
   uid: string;
   name: string;
   /** Zusatz in der Zeile, z. B. die Rolle. */
-  hint?: string;
+  hint?: ReactNode;
   /**
    * Diese Person ist an diesem Tag NICHT frei (Urlaub, schon eingeteilt).
    *
@@ -29,6 +30,8 @@ export interface PickablePerson {
 
 interface PersonPickerProps {
   legend: string;
+  /** Erklärung hinter dem „i“ neben der Beschriftung. */
+  hint?: ReactNode;
   people: PickablePerson[];
   selected: string[];
   onChange: (next: string[]) => void;
@@ -61,6 +64,7 @@ interface PersonPickerProps {
  */
 export default function PersonPicker({
   legend,
+  hint,
   people,
   selected,
   onChange,
@@ -111,6 +115,7 @@ export default function PersonPicker({
       <legend className="feld-legende flex flex-wrap items-center gap-2">
         {legend}
         {selected.length > 0 && <Marke>{selected.length} ausgewählt</Marke>}
+        {hint && <InfoHint about={legend}>{hint}</InfoHint>}
       </legend>
 
       {people.length === 0 ? (

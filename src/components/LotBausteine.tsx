@@ -263,6 +263,7 @@ export function WeitereAngaben({
   offen = false,
   titel = 'Weitere Angaben',
   zusatz,
+  onUmschalten,
   children,
 }: {
   offen?: boolean;
@@ -273,11 +274,16 @@ export function WeitereAngaben({
    * sah aus wie eine Überschrift ohne Inhalt.
    */
   zusatz?: ReactNode;
+  /**
+   * Der Aufrufer führt Auf und Zu selbst (`offen`), etwa weil die Klappe
+   * aufgeht, sobald darin etwas fehlt. Ohne ihn klappt der Browser.
+   */
+  onUmschalten?: () => void;
   children: ReactNode;
 }) {
   return (
     <details className="weiteres" open={offen}>
-      <summary className="weiteres-kopf">
+      <summary className="weiteres-kopf" onClick={onUmschalten && ((e) => { e.preventDefault(); onUmschalten(); })}>
         {titel}
         {zusatz && <span className="weiteres-zusatz">{zusatz}</span>}
       </summary>

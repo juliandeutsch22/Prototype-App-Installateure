@@ -57,7 +57,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
 import TimeForm from './TimeForm';
 import BottomSheet from '@/components/BottomSheet';
-import { useAmHandy } from '@/lib/breiten';
+import { useAmHandy, useFormularPlatz } from '@/lib/breiten';
 import { useModul } from '@/lib/useModule';
 import { KrankmeldungFenster } from '@/features/vacations/Krankmeldungen';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
@@ -576,6 +576,10 @@ export default function TimeView() {
     companyId: user?.companyId, an: feldsatz.an, von: zeitraum.ab, bis: zeitraum.bis, userId: user?.uid, eintraege: entries,
   });
 
+  // Ein neuer Eintrag nur mit eingeschalteter Erfassung; einen vorhandenen öffnen geht weiter.
+  const formularOffen = (erfassungAn && (blatt || !!vorbelegung)) || !!editing;
+  const { imBlatt, beruehrt } = useFormularPlatz(formularOffen, () => setBlatt(false));
+
   if (!user) return null;
 
   /**
@@ -595,8 +599,6 @@ export default function TimeView() {
     ziel.focus({ preventScroll: true });
   };
 
-  // Ein neuer Eintrag nur mit eingeschalteter Erfassung; einen vorhandenen öffnen geht weiter.
-  const formularOffen = (erfassungAn && (blatt || !!vorbelegung)) || !!editing;
   /** Blatt zu: Bearbeiten und Vorbelegung sind damit erledigt, wie nach dem Speichern. */
   const formularSchliessen = () => {
     setBlatt(false);
@@ -1158,9 +1160,10 @@ export default function TimeView() {
 
       {/* Formular und eigene Einträge nebeneinander, wo beide Platz haben (lot-zeit.css). */}
       <div className="zeit-raster zeit-raster-buchen">
-      {!amHandy && (
+      {!imBlatt && (
       <Card
         id="zeit-formular"
+        onEingabe={beruehrt}
         className="zeit-formularkarte"
         title={editing ? 'Eintrag bearbeiten' : 'Neuen Eintrag erfassen'}
       >
@@ -1205,8 +1208,9 @@ export default function TimeView() {
           <p className="text-meta text-ink-muted">Die Zeiterfassung ist ausgeschaltet. Vorhandene Zeiten, Exporte und Änderungsprotokolle bleiben verfügbar.</p>
         </Card>
       )}
-      {amHandy && (
+      {imBlatt && (
         <BottomSheet
+          auchBreit
           open={formularOffen}
           onClose={formularSchliessen}
           label={editing ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}

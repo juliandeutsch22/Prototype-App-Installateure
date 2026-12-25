@@ -4,7 +4,10 @@ import { deleteAssignment } from '@/lib/db/assignments';
 import type { Abwesenheit } from '@/lib/db/vacations';
 import type { WithId } from '@/lib/db/core';
 import type { AppUser, Assignment, Betriebsurlaub, Project, Termin } from '@/types';
-import BottomSheet from '@/components/BottomSheet';
+import FormularFenster from '@/components/FormularFenster';
+import { useToast } from '@/components/Toast';
+import { naechsterWerktag } from './umplanen';
+import { wochentagKurz } from './planTypen';
 import Button from '@/components/Button';
 import { SelectField } from '@/components/Field';
 import { useModul } from '@/lib/useModule';
@@ -17,6 +20,18 @@ export interface FensterStart {
   projectNumber?: string;
   /** Aus der freien Zelle einer Person: sie ist schon gewählt. */
   person?: string;
+}
+
+/**
+ * Was die Leiste am Einsatz im Raster kann, noch einmal im ⋯ des Fensters
+ * (D4-C2): langes Drücken und Überfahren findet nicht jeder. Das Fenster gilt
+ * für alle Eingeteilten der Baustelle; sind es mehrere, wählt man die Person
+ * im nächsten Schritt.
+ */
+export interface FensterAktionen {
+  onVerschieben: (einsaetze: WithId<Assignment>[], kopierenNach?: string) => void;
+  onKopieren: (a: WithId<Assignment>, nach: string) => void;
+  onEntfernen: (einsaetze: WithId<Assignment>[]) => void;
 }
 
 /**
@@ -45,6 +60,7 @@ export default function EinsatzFenster({
   onErsetzen,
   onClose,
   onTagAnsehen,
+  aktionen,
 }: {
   start: FensterStart;
   /** Die Tage, deren Einsätze geladen sind. */
@@ -66,24 +82,53 @@ export default function EinsatzFenster({
    * mit Tag und Baustelle, wie vorher der Knopf hier.
    */
   onTagAnsehen: (datum: string, projectNumber?: string) => void;
+  /** Nur, wer umplanen darf. */
+  aktionen?: FensterAktionen;
 }) {
+  const toast = useToast();
   const { user } = useAuth();
   const materialAn = useModul('material');
   const [datum, setDatum] = useState(start.datum);
   const [projectNumber, setProjectNumber] = useState(start.projectNumber ?? '');
+  const [stand, setStand] = useState({ geaendert: false, speichert: false });
 
   const { listen: tagesListen, geladen: listenDa } = useRuestlistenDesTages(user?.companyId, datum, materialAn);
   // Gleichbleibend, solange sich nichts ändert: daran hängt das Übernehmen ins Formular.
   const tagesEinsaetze = useMemo(() => einsaetze.filter((a) => a.date === datum), [einsaetze, datum]);
   const termineDesTages = useMemo(() => termine.filter((t) => t.datum === datum), [termine, datum]);
 
-  const bearbeiten = !!projectNumber && tagesEinsaetze.some((a) => a.projectNumber === projectNumber);
+  const hier = projectNumber ? tagesEinsaetze.filter((a) => a.projectNumber === projectNumber) : [];
+  const bearbeiten = hier.length > 0;
   const titel = bearbeiten ? 'Einsatz bearbeiten' : 'Einsatz planen';
 
+  /*
+    Diese Wege verlassen das Fenster. Ungespeichertes ginge dabei still
+    verloren — deshalb zuerst speichern (oder über ✕ bewusst verwerfen).
+  */
+  function gespeichert(tun: () => void) {
+    if (stand.geaendert) toast.error('Im Fenster steht noch Ungespeichertes. Bitte zuerst speichern oder verwerfen.');
+    else if (!stand.speichert) tun();
+  }
+  const nach = naechsterWerktag(datum);
+  const weitere = aktionen && bearbeiten
+    ? [
+      { label: 'Verschieben …', onSelect: () => gespeichert(() => aktionen.onVerschieben(hier)) },
+      hier.length === 1
+        ? { label: `Auf ${wochentagKurz(nach)} kopieren`, onSelect: () => gespeichert(() => aktionen.onKopieren(hier[0], nach)) }
+        : { label: `Auf ${wochentagKurz(nach)} kopieren …`, onSelect: () => gespeichert(() => aktionen.onVerschieben(hier, nach)) },
+      { label: 'Entfernen …', danger: true, onSelect: () => gespeichert(() => aktionen.onEntfernen(hier)) },
+    ]
+    : [];
+
   return (
-    <BottomSheet open onClose={onClose} label={titel} auchBreit titel={titel}>
+    // Auch beim Planen fragt das Schließen: gespeichert wird je Tag und Baustelle, ein Entwurf daneben wäre ein zweiter Stand.
+    <FormularFenster
+      open titel={titel} art="bearbeiten" geaendert={stand.geaendert} speichert={stand.speichert}
+      onSchliessen={onClose} onVerwerfen={onClose}
+    >
       <div className="space-y-4">
-        <SelectField id="fenster-tag" label="Tag" value={datum} onChange={(e) => setDatum(e.target.value)}>
+        {/* Am geplanten Einsatz verschiebt das Feld nichts, es zeigt einen anderen Tag — und heißt auch so (D4-C2). */}
+        <SelectField id="fenster-tag" label={bearbeiten ? 'Tag ansehen' : 'Tag'} value={datum} onChange={(e) => setDatum(e.target.value)}>
           {tage.map((t) => (
             <option key={t} value={t}>
               {fmtDay(t)}
@@ -115,12 +160,15 @@ export default function EinsatzFenster({
             des Tages, wer frei ist — und von dort „Tag planen“.
           */
           fussNeben={
-            <Button variant="secondary" onClick={() => onTagAnsehen(datum, projectNumber || undefined)}>
+            // Am Handy schmaler: mit ⋯ und „Speichern“ bleibt der Fuß auch bei 360 px eine Zeile (D4-A2).
+            <Button variant="secondary" className="max-md:px-2" onClick={() => gespeichert(() => onTagAnsehen(datum, projectNumber || undefined))}>
               Ganzen Tag ansehen
             </Button>
           }
+          weitere={weitere}
+          onStand={setStand}
         />
       </div>
-    </BottomSheet>
+    </FormularFenster>
   );
 }

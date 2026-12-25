@@ -101,12 +101,12 @@ test('Der Kalender der Tagesplanung endet mit der letzten Woche an der Kante', a
   expect(m).toEqual({ takt: '0', luecke: 0, woche: 72 });
 });
 
-// Kontur seit V11: gefüllt ist nur die Hauptaktion der Seite, hier „Einsatz speichern“.
+// Kontur seit V11: gefüllt ist nur die Hauptaktion der Seite, hier „Einsatz planen“.
 test('„Termin anlegen“ ist der Kreis neben dem Titel der Karte, auch am Handy', async ({ page }) => {
   await handy(page);
   await anmelden(page, CHEFIN.email);
   await page.goto('/assignments/tag');
-  const kopf = page.locator('.karte-kopf').filter({ has: page.getByRole('heading', { name: /^Termine am/ }) });
+  const kopf = page.locator('.karte-kopf').filter({ has: page.getByRole('heading', { name: 'Termine', exact: true }) });
   const plus = kopf.getByRole('button', { name: 'Termin anlegen' });
   await expect(plus).toHaveClass(/symbol-rund/);
   const masse = () => kopf.evaluate((k) => {
