@@ -321,9 +321,10 @@ describe('Anmelden mit Benutzername', () => {
 
     expect(await screen.findByText(RUECKSETZ_HINWEIS)).toBeInTheDocument();
     expect(RUECKSETZ_HINWEIS).toMatch(/Büro ein neues Startpasswort/);
-    // Zurück auf der Anmeldemaske, kein Kreisel mehr.
-    expect(knopf()).not.toBeDisabled();
+    // Kein Kreisel mehr, und der Weg zurück führt auf die Anmeldemaske.
     expect(screen.queryByRole('button', { name: 'Link anfordern' })).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: 'Zurück zur Anmeldung' }));
+    expect(knopf()).not.toBeDisabled();
   });
 });
 
@@ -357,9 +358,89 @@ describe('V11: Anmeldung und Zwei-Faktor-Seite auf dem Raster', () => {
 
   it('die Zwei-Faktor-Seite auch; „Abmelden“ steht in eigener Zeile', async () => {
     const { default: ZweiFaktorSeite } = await import('@/features/auth/ZweiFaktorSeite');
-    const { container } = render(<ZweiFaktorSeite bedarf="pruefen" onCodes={vi.fn()} onAbmelden={vi.fn()} />);
-    expect(container.querySelector('.hauptflaeche .inhalt .karte')).not.toBeNull();
+    const { container } = render(<MemoryRouter><ZweiFaktorSeite bedarf="pruefen" onCodes={vi.fn()} onAbmelden={vi.fn()} /></MemoryRouter>);
+    expect(container.querySelector('.hauptflaeche .anmelde-karte')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Abmelden' }).closest('p')).toBeNull();
-    expect(screen.getByText(/Weder Telefon noch Code\?/)).toHaveTextContent(/Nummer aus dem Firmenbuch\.$/);
+    // Der seltene Ausweg zugeklappt (D4-T18) — vor der Anmeldung da, sein Text vollständig.
+    const ausweg = screen.getByText('Weder Telefon noch Code?').closest('details')!;
+    expect(ausweg).not.toHaveAttribute('open');
+    expect(ausweg).toHaveTextContent(/Rückruf an die Nummer aus dem Firmenbuch\.$/);
+  });
+});
+
+/*
+  PAKET 20 (Durchsicht 23.11.2026). Gegenprobe: am Stand davor stand die
+  Antwort als Zeile auf der Anmeldemaske (D4-C7), das Passwort ließ sich nicht
+  zeigen, und die Zwischenseiten hatten eine andere Gestalt (D4-B12).
+*/
+describe('D4-C7: Antwort als eigener Zustand, Passwort anzeigen', () => {
+  async function anfordern(kennung: string) {
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(screen.getByRole('button', { name: 'Passwort vergessen?' }));
+    await nutzer.type(screen.getByLabelText(/E-Mail/), kennung);
+    await nutzer.click(screen.getByRole('button', { name: 'Link anfordern' }));
+    await screen.findByRole('status');
+    return nutzer;
+  }
+
+  it('nach „Link anfordern“ steht die Antwort allein da — ohne Anmeldemaske dahinter', async () => {
+    const nutzer = await anfordern('petra@perl.at');
+    expect(screen.getByRole('heading', { level: 1, name: 'Postfach prüfen' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Passwort/)).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: 'Zurück zur Anmeldung' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeInTheDocument();
+    // Die Adresse bleibt stehen — sie gleich noch einmal zu tippen wäre Schikane.
+    expect(screen.getByLabelText(/E-Mail/)).toHaveValue('petra@perl.at');
+    expect(screen.queryByText(RUECKSETZ_HINWEIS)).toBeNull();
+  });
+
+  it('bleibt gleich: dieselbe Seite, ob es das Konto gibt oder nicht', async () => {
+    await anfordern('petra@perl.at');
+    const da = document.querySelector('.anmelde-karte')!.textContent;
+    document.body.innerHTML = '';
+    zuruecksetzen.mockRejectedValueOnce(new Error('user not found'));
+    await anfordern('niemand@perl.at');
+    expect(document.querySelector('.anmelde-karte')!.textContent).toBe(da);
+  });
+
+  it('„Anzeigen“ macht das Passwort lesbar und wieder zu — der Wert bleibt', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    const feld = screen.getByLabelText('Passwort');
+    await nutzer.type(feld, 'geheim');
+    expect(feld).toHaveAttribute('type', 'password');
+    await nutzer.click(screen.getByRole('button', { name: /^Anzeigen/ }));
+    expect(feld).toHaveAttribute('type', 'text');
+    expect(feld).toHaveValue('geheim');
+    await nutzer.click(screen.getByRole('button', { name: /^Verbergen.*Passwort$/ }));
+    expect(feld).toHaveAttribute('type', 'password');
+    expect(anmelden).not.toHaveBeenCalled();
+  });
+
+  it('D4-T19: kein Untersatz über der Anmeldung, das Sternchen bleibt', () => {
+    const { container } = zeige();
+    expect(screen.queryByText(/Mit den Zugangsdaten deines Betriebs/)).toBeNull();
+    expect(container.querySelectorAll('.anmelde-karte [aria-hidden="true"].text-danger')).toHaveLength(2);
+  });
+});
+
+describe('D4-B12: ein Weg, eine Gestalt', () => {
+  it('jede Zwischenseite steht in derselben Hülle; „Abmelden“ bleibt auf jeder', async () => {
+    const { default: ZweiFaktorTor } = await import('@/features/auth/ZweiFaktorTor');
+    const abmelden = vi.fn();
+    const nichts = vi.fn();
+    for (const bedarf of ['pruefen', 'einrichten'] as const) {
+      const { container, unmount } = render(<MemoryRouter><ZweiFaktorTor bedarf={bedarf} codes={null} onCodes={nichts} onCodesFertig={nichts} onAbmelden={abmelden} /></MemoryRouter>);
+      expect(container.querySelector('.anmelde-seite .anmelde-buehne')).not.toBeNull();
+      expect(container.querySelectorAll('.anmelde-karte h1')).toHaveLength(1);
+      expect(container.querySelectorAll('.anmelde-karte .karte')).toHaveLength(0);
+      await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
+      unmount();
+    }
+    expect(abmelden).toHaveBeenCalledTimes(2);
+    const { container } = render(<MemoryRouter><ZweiFaktorTor bedarf="keiner" codes={['AAAA-BBBB']} onCodes={nichts} onCodesFertig={nichts} onAbmelden={abmelden} /></MemoryRouter>);
+    expect(container.querySelector('.anmelde-karte')).toHaveTextContent('AAAA-BBBB');
+    expect(screen.getByRole('button', { name: 'Codes notiert — weiter' })).toBeInTheDocument();
   });
 });

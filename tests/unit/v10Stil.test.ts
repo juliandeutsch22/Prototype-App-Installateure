@@ -771,7 +771,7 @@ describe('V10 Einstellungen und Hülle', () => {
   });
 
   it('Anmeldung ohne dunkles Band, Titel in der Serife; Plattform-Kopf ohne weiße Marke auf heller Insel', () => {
-    const login = ohneKommentare(quelle('src/features/auth/LoginPage.tsx'));
+    const login = ohneKommentare(quelle('src/features/auth/AnmeldeHuelle.tsx') + quelle('src/features/auth/LoginPage.tsx'));
     expect(login).not.toContain('panel-dark');
     expect(login).not.toMatch(/<ProduktMarke[^>]*\bhell\b/);
     expect(login).toMatch(/<h1 className="[^"]*font-titel/);

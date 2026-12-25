@@ -110,7 +110,7 @@
 
   /* ── Anmeldung ────────────────────────────────────────────────────────── */
   /* Die Karte der Anmeldung — eine Fläche mit Rand, ohne Schatten (Linie „Lot“). */
-  .anmelde-karte { width: 100%; max-width: 24rem; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .anmelde-karte { width: 100%; max-width: 24rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .anmelde-seite { display: flex; min-height: 100%; background: var(--bg); }
   .anmelde-spalte { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; }
   .anmelde-buehne { display: none; }

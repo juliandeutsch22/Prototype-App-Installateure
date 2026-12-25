@@ -50,18 +50,20 @@ export default function ZweiFaktorEinrichten({
   if (!faktor) {
     return (
       <div className="space-y-3">
-        <p className="flex flex-wrap items-center gap-2 text-fliess text-ink">
-          Du brauchst eine Authenticator-App am Telefon.
+        <div className="text-fliess text-ink">
+          Du brauchst eine Authenticator-App am Telefon.{' '}
           <InfoHint about="Authenticator-App">
             Etwa Google Authenticator, Microsoft Authenticator oder die Passwörter-App am iPhone. Die
             App zeigt alle 30 Sekunden einen neuen sechsstelligen Code; den gibst du nach dem Passwort
             ein. Ohne das Telefon helfen die Wiederherstellungscodes, die du gleich bekommst.
           </InfoHint>
-        </p>
+        </div>
         {fehler && <ErrorState message={fehler} />}
-        <Button loading={laeuft} onClick={() => void beginnen()}>
-          Einrichtung beginnen
-        </Button>
+        <div className="fuss-aktionen">
+          <Button loading={laeuft} onClick={() => void beginnen()}>
+            Einrichtung beginnen
+          </Button>
+        </div>
       </div>
     );
   }
@@ -89,9 +91,11 @@ export default function ZweiFaktorEinrichten({
         pflicht
       />
       {fehler && <ErrorState message={fehler} />}
-      <Button type="submit" loading={laeuft} disabled={code.replace(/\s/g, '').length !== 6}>
-        Bestätigen
-      </Button>
+      <div className="fuss-aktionen">
+        <Button type="submit" loading={laeuft} disabled={code.replace(/\s/g, '').length !== 6}>
+          Bestätigen
+        </Button>
+      </div>
     </form>
   );
 }
@@ -108,12 +112,12 @@ export function WiederherstellungsCodes({ codes, onWeiter }: { codes: string[]; 
         Wiederherstellungscodes — nur jetzt zu sehen. Ohne Telefon meldest du dich mit einem davon an;
         jeder gilt einmal. Bitte ausdrucken oder sicher ablegen, nicht am Telefon.
       </p>
-      <ul className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-fliess text-ink" aria-label="Wiederherstellungscodes">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 whitespace-nowrap font-mono text-fliess text-ink" aria-label="Wiederherstellungscodes">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2">
+      <div className="fuss-aktionen">
         <Button
           variant="secondary"
           onClick={() => {

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { passwortSetzen } from '@/lib/auth/sitzung';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
+import InfoHint from '@/components/InfoHint';
 import { InputField, FormGrid } from '@/components/Field';
 import { ErrorState } from '@/components/States';
 
@@ -108,31 +109,29 @@ export default function PasswortAendern({
     }
   }
 
-  return (
-    <Card
-      title={erstmalig ? 'Passwort vergeben' : 'Passwort ändern'}
-      hint={
-        <>
-          <strong>Das Passwort gehört zur Anmeldekennung, nicht zum Betrieb.</strong> Wer es
-          ändert, ändert es überall — am Telefon auf der Baustelle ebenso wie am Rechner im Büro.
-          Andere Geräte, auf denen du angemeldet bist, werden dabei abgemeldet; dort meldest du dich mit dem neuen an.
-          <br />
-          <br />
-          <strong>Das Büro kann es nicht nachsehen.</strong> Es steht nirgends im Klartext.{' '}
-          {benutzerkonto
-            ? 'Wer es vergisst, bekommt von der Geschäftsführung oder vom Administrator ein neues Startpasswort.'
-            : 'Wer es vergisst, lässt sich über „Passwort vergessen?“ einen neuen Link schicken.'}
-        </>
-      }
-    >
-      {/* Formular der Linie: höchstens 560 px (Regel 9). */}
+  const hilfe = (
+    <>
+      <strong>Das Passwort gehört zur Anmeldekennung, nicht zum Betrieb.</strong> Wer es
+      ändert, ändert es überall — am Telefon auf der Baustelle ebenso wie am Rechner im Büro.
+      Andere Geräte, auf denen du angemeldet bist, werden dabei abgemeldet; dort meldest du dich mit dem neuen an.
+      <br />
+      <br />
+      <strong>Das Büro kann es nicht nachsehen.</strong> Es steht nirgends im Klartext.{' '}
+      {benutzerkonto
+        ? 'Wer es vergisst, bekommt von der Geschäftsführung oder vom Administrator ein neues Startpasswort.'
+        : 'Wer es vergisst, lässt sich über „Passwort vergessen?“ einen neuen Link schicken.'}
+    </>
+  );
+  const formular = (
+      // Formular der Linie: höchstens 560 px (Regel 9).
       <form onSubmit={speichern} className="formular space-y-4">
         {erstmalig && (
-          <p className="text-meta text-ink-muted">
+          <div className="text-meta text-ink-muted">
             {nachStartpasswort
               ? 'Das Startpasswort kennt auch das Büro. Mit einem eigenen gehört der Zugang nur dir.'
-              : 'Damit kommst du beim nächsten Mal wieder herein. Ohne eigenes Passwort brauchst du jedes Mal einen neuen Link per E-Mail.'}
-          </p>
+              : 'Damit kommst du beim nächsten Mal wieder herein. Ohne eigenes Passwort brauchst du jedes Mal einen neuen Link per E-Mail.'}{' '}
+            <InfoHint about="Passwort vergeben">{hilfe}</InfoHint>
+          </div>
         )}
 
         {!erstmalig && (
@@ -192,10 +191,13 @@ export default function PasswortAendern({
           </p>
         )}
 
-        <Button type="submit" variant="primary" loading={laeuft} disabled={!!hindernis}>
-          {erstmalig ? 'Passwort vergeben' : 'Passwort ändern'}
-        </Button>
+        <div className="fuss-aktionen">
+          <Button type="submit" variant="primary" loading={laeuft} disabled={!!hindernis}>
+            {erstmalig ? 'Passwort vergeben' : 'Passwort ändern'}
+          </Button>
+        </div>
       </form>
-    </Card>
   );
+  // „Willkommen“ bringt Blatt und Titel mit (`AnmeldeHuelle`) — ein zweites Blatt darin wäre eine Karte in der Karte.
+  return erstmalig ? formular : <Card title="Passwort ändern" hint={hilfe}>{formular}</Card>;
 }

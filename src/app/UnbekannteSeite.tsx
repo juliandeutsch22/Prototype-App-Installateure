@@ -22,7 +22,7 @@ export default function UnbekannteSeite() {
     <>
       <Auskunft
         titel="Diese Seite gibt es nicht (mehr)"
-        text={<>Unter <span className="font-mono break-all">{pathname}</span> steht nichts. Der Link ist vielleicht alt oder unvollständig.</>}
+        text={<>Unter <b className="break-all font-medium">{pathname}</b> steht nichts. Der Link ist vielleicht alt oder unvollständig.</>}
         wege={(
           <>
             <Button variant="secondary" onClick={() => setSuche(true)}>Suchen</Button>

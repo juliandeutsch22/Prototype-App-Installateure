@@ -2,14 +2,12 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { InputField } from '@/components/Field';
-import ProduktMarke from '@/components/ProduktMarke';
-import LotZeichnung from '@/components/LotZeichnung';
-import RechtLinks from '@/components/RechtLinks';
 import Button from '@/components/Button';
 import { anmeldeAdresse, istBenutzerkonto, KEIN_MAILKONTO } from '@shared/benutzername';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { ablehnungsText } from './anmeldeAblehnung';
 import Schalter from '@/components/Schalter';
+import AnmeldeHuelle from './AnmeldeHuelle';
 
 /**
  * Anmeldung. Die Produktmarke über dem Formular auf hellem Papier (V10) —
@@ -47,7 +45,14 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /**
+   * Die Antwort auf „Link anfordern“ als eigener Zustand der Seite (D4-C7).
+   * Vorher stand sie als Zeile unter dem Passwortfeld der Anmeldung — wer
+   * gerade um einen Link gebeten hatte, sah wieder die Maske, an der er
+   * gescheitert war, und die Auskunft dazwischen. Der Titel ist für
+   * vorhandene und fehlende Konten derselbe.
+   */
+  const [antwort, setAntwort] = useState<{ titel: string; text: string } | null>(null);
   const [resetMode, setResetMode] = useState(false);
 
   /**
@@ -85,7 +90,6 @@ export default function LoginPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setSubmitting(true);
 
     if (resetMode) {
@@ -106,8 +110,7 @@ export default function LoginPage() {
         */
         try {
           await passwortHilfe(email);
-          setNotice(BITTE_AN_LEITUNG);
-          setResetMode(false);
+          setAntwort({ titel: 'Bitte gesendet', text: BITTE_AN_LEITUNG });
         } catch {
           setError(`Die Bitte ließ sich nicht senden — bitte die Verbindung prüfen und erneut versuchen. ${KEIN_MAILKONTO}`);
         } finally {
@@ -117,8 +120,7 @@ export default function LoginPage() {
       }
       try {
         await resetPassword(email);
-        setNotice(RUECKSETZ_HINWEIS);
-        setResetMode(false);
+        setAntwort({ titel: 'Postfach prüfen', text: RUECKSETZ_HINWEIS });
       } catch {
         /*
           Bewusst dieselbe Meldung wie im Erfolgsfall: sonst ließe sich hier
@@ -127,8 +129,7 @@ export default function LoginPage() {
           `lib/netzFrist.ts`) — der Satz sagt deshalb, was zu tun ist, wenn
           nichts kommt.
         */
-        setNotice(RUECKSETZ_HINWEIS);
-        setResetMode(false);
+        setAntwort({ titel: 'Postfach prüfen', text: RUECKSETZ_HINWEIS });
       } finally {
         setSubmitting(false);
       }
@@ -143,136 +144,92 @@ export default function LoginPage() {
     }
   }
 
+  function wechseln(zuruecksetzen: boolean) {
+    setResetMode(zuruecksetzen);
+    setAntwort(null);
+    setError(null);
+  }
+
+  if (antwort) {
+    return (
+      <AnmeldeHuelle titel={antwort.titel}>
+        <p role="status" className="text-fliess text-ink">{antwort.text}</p>
+        <div className="fuss-aktionen">
+          <Button onClick={() => wechseln(false)}>Zurück zur Anmeldung</Button>
+        </div>
+      </AnmeldeHuelle>
+    );
+  }
+
   return (
-    <div className="anmelde-seite hauptflaeche">
-      {/*
-        DIE BÜHNE AM SCHREIBTISCH (29.10.2026): links eine ruhige Fläche mit
-        Marke und der technischen Zeichnung der Linie, rechts das Formular wie
-        bisher. Vorher stand die schmale Karte allein auf einer großen weißen
-        Fläche. Am Handy und Tablet bleibt es bei der Karte — dort zählt, dass
-        das Formular ohne Umweg oben steht, auf demselben Raster (V11).
-      */}
-      <aside className="anmelde-buehne">
-        <div>
-          <ProduktMarke hoehe={40} className="text-accent-deep" />
-          <p className="anmelde-buehne-ort">Mitarbeiter-Portal</p>
-        </div>
-        <LotZeichnung motiv="bau" art="buehne" />
-        <div>
-          <p className="anmelde-buehne-satz font-titel text-3xl font-normal">Vom Anruf bis zur Rechnung.</p>
-          <p className="anmelde-buehne-fuss">Alles im Lot, auf der Baustelle und im Büro.</p>
-        </div>
-      </aside>
-      <div className="anmelde-spalte">
-        {/* Linie „Lot“: eine Fläche mit Rand, ohne Schatten. */}
-        <div className="anmelde-karte">
+    <AnmeldeHuelle
+      titel={resetMode ? 'Passwort zurücksetzen' : 'Anmelden'}
+      text={resetMode
+        ? 'E-Mail-Adresse eingeben — du bekommst einen Link zugeschickt. '
+          + 'Mit Benutzername geht eine Bitte an die Leitung deines Betriebs; sie gibt dir ein neues Passwort.'
+        : undefined}
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="flex flex-col gap-4">
           {/*
-            V10 (13.11.2026): KEIN DUNKLES BAND MEHR ÜBER DEM FORMULAR. Vor der
-            Anmeldung gibt es keine App-Navigation, also auch keine dunkle
-            Trägerfläche, zu der das Band gehörte. Die Marke steht auf dem
-            hellen Blatt wie auf der Bühne daneben; am Schreibtisch trägt sie
-            die Bühne, hier entfällt sie dann (`.anmelde-markenband`).
+            KEIN `type="email"` MEHR, auch nicht beim Zurücksetzen: der
+            Browser wiese einen Benutzernamen ohne `@` sonst schon vor dem
+            Absenden ab — und der Hinweis, dass es dafür keinen Link gibt,
+            käme nie an. `inputMode` behält die Tastatur mit dem `@`.
           */}
-          <div className="anmelde-markenband px-6 pt-6">
-            <ProduktMarke hoehe={32} />
-            <p className="mt-1 text-meta text-ink-muted">Mitarbeiter-Portal</p>
-          </div>
+          <InputField
+            id="email"
+            label={resetMode ? 'E-Mail' : 'E-Mail oder Benutzername'}
+            type="text"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={resetMode ? 'name@firma.at' : 'name@firma.at oder benutzername'}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            pflicht
+          />
 
-          <form onSubmit={handleSubmit} className="px-6 py-6">
-            {/* Serifentitel wie jeder Seitentitel der App (V10), regulär. */}
-            <h1 className="mb-1 font-titel text-2xl font-normal text-ink-deep">
-              {resetMode ? 'Passwort zurücksetzen' : 'Anmelden'}
-            </h1>
-            <p className="mb-4 text-meta text-ink-muted">
-              {resetMode
-                ? 'E-Mail-Adresse eingeben — du bekommst einen Link zugeschickt. '
-                  + 'Mit Benutzername geht eine Bitte an die Leitung deines Betriebs; sie gibt dir ein neues Passwort.'
-                : 'Mit den Zugangsdaten deines Betriebs anmelden.'}
-            </p>
-
-            <div className="flex flex-col gap-4">
-              {/*
-                KEIN `type="email"` MEHR, auch nicht beim Zurücksetzen: der
-                Browser wiese einen Benutzernamen ohne `@` sonst schon vor dem
-                Absenden ab — und der Hinweis, dass es dafür keinen Link gibt,
-                käme nie an. `inputMode` behält die Tastatur mit dem `@`.
-              */}
+          {!resetMode && (
+            <>
               <InputField
-                id="email"
-                label={resetMode ? 'E-Mail' : 'E-Mail oder Benutzername'}
-                type="text"
-                inputMode="email"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder={resetMode ? 'name@firma.at' : 'name@firma.at oder benutzername'}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="password"
+                label="Passwort"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
                 pflicht
               />
+              <Schalter
+                id="remember"
+                label="Angemeldet bleiben"
+                an={remember}
+                onChange={(wert) => setRemember(wert)}
+              />
+            </>
+          )}
 
-              {!resetMode && (
-                <>
-                  <InputField
-                    id="password"
-                    label="Passwort"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    pflicht
-                  />
-                  <Schalter
-                    id="remember"
-                    label="Angemeldet bleiben"
-                    an={remember}
-                    onChange={(wert) => setRemember(wert)}
-                  />
-                </>
-              )}
-
-              {(error || authError) && (
-                <Hinweiszeile stufe="fehl" role="alert">
-                  <p>{error ?? authError}</p>
-                </Hinweiszeile>
-              )}
-              {notice && (
-                <Hinweiszeile role="status">
-                  <p>{notice}</p>
-                </Hinweiszeile>
-              )}
-
-              <Button
-                type="submit"
-                variant="primary"
-                loading={submitting}
-                className="w-full justify-center"
-              >
-                {resetMode ? 'Link anfordern' : 'Anmelden'}
-              </Button>
-            </div>
-
-            <p className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setResetMode(!resetMode);
-                  setError(null);
-                  setNotice(null);
-                }}
-                className="min-h-touch text-meta text-ink-muted underline underline-offset-2 hover:text-accent-deep"
-              >
-                {resetMode ? 'Zurück zur Anmeldung' : 'Passwort vergessen?'}
-              </button>
-            </p>
-          </form>
+          {(error || authError) && (
+            <Hinweiszeile stufe="fehl" role="alert">
+              <p>{error ?? authError}</p>
+            </Hinweiszeile>
+          )}
         </div>
-        {/* Vor der Anmeldung erreichbar — das Impressum verlangt es (§ 5 ECG). */}
-        <RechtLinks className="text-xs text-ink-muted" />
-      </div>
-    </div>
+
+        <div className="fuss-aktionen">
+          <Button type="submit" variant="primary" loading={submitting}>
+            {resetMode ? 'Link anfordern' : 'Anmelden'}
+          </Button>
+        </div>
+        <button type="button" onClick={() => wechseln(!resetMode)} className="anmelde-nebenweg">
+          {resetMode ? 'Zurück zur Anmeldung' : 'Passwort vergessen?'}
+        </button>
+      </form>
+    </AnmeldeHuelle>
   );
 }
