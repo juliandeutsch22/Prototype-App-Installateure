@@ -67,7 +67,8 @@ export default function ConfirmDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const bestaetigtLaeuft = useRef(false);
   const { sichtbar, phase } = useOverlayAnwesenheit(open);
-  const gezeigt = useBeimSchliessen(open, { title, message, children, confirmLabel });
+  // Der Satz des Aufrufers, kein Fehlertext — deshalb unter eigenem Namen.
+  const { message: satz, ...gezeigt } = useBeimSchliessen(open, { title, message, children, confirmLabel });
   // Tab bleibt im Dialog (Prüflauf 25.09.2026, P4-05). Den Fokus setzt
   // weiterhin `autoFocus` auf „Abbrechen".
   useFokusFalle(dialog, sichtbar);
@@ -130,7 +131,7 @@ export default function ConfirmDialog({
         <h2 id={titleId} className="titel-karte">
           {gezeigt.title}
         </h2>
-        {gezeigt.message && <p className="mt-2 text-meta text-ink-muted">{gezeigt.message}</p>}
+        {satz && <p className="mt-2 text-meta text-ink-muted">{satz}</p>}
         {gezeigt.children && (
           <div
             className="mt-4"

@@ -1760,7 +1760,7 @@ test.describe('Auswahl gleitet, ihr Inhalt kommt weich (25.12.2026)', () => {
     await expect(page.locator('.lot-overlay')).toHaveCount(0);
     const spur = await spurHolen(page);
     expect([...new Set(spur.map((b) => b.hoehe))], 'eine Höhe, von der ersten bis zur letzten Aufnahme').toHaveLength(1);
-    expect(spur.at(-1)!.text, 'im letzten Bild steht noch alles darin').toBe(textOffen);
+    expect(spur[spur.length - 1].text, 'im letzten Bild steht noch alles darin').toBe(textOffen);
     // Es fährt nur herein und danach nur hinaus: dazwischen kein zweiter Weg.
     const tiefster = spur.reduce((n, b, i) => (b.oben < spur[n].oben ? i : n), 0);
     const herein = spur.slice(0, tiefster + 1).map((b) => b.oben);

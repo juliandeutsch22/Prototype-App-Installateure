@@ -442,8 +442,10 @@ describe('E72 Material und Plattform', () => {
   it('Lagerzeile: Maßlinie und Zahlen in derselben festen Breite, Zustand in fester Spalte', () => {
     expect(MAT).toMatch(/\.lager-masslinie \{ display: block; width: 15rem; max-width: 100%; white-space: normal; text-align: left; \}/);
     expect(MAT).toContain('.zeile-zustand:has(> .lager-ohne-zustand) { display: none; }');
-    // Am Handy über die ganze Breite des Texts wie bei den Rechnungen (E41).
-    expect(MAT).toContain('.zeile-stand .zeile-wert:has(> .lager-masslinie) { flex: 1 1 100%; }');
+    // Am Handy steht die Strecke in eigener Zeile über die ganze Breite des Texts, Menge und Zustand darüber (E105).
+    const lager = stil('lot-v11-lager.css');
+    expect(lager).toContain('.zeile-stand .lager-masslinie > .messlatte { order: 3; flex: 1 0 100%; }');
+    expect(lager).toContain('.zeile-stand:has(.lager-masslinie) > .zeile-zustand { order: 1; }');
   });
 
   /*
