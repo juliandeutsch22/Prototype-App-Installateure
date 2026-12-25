@@ -75,6 +75,20 @@ vor dem ersten Bild 290,9 statt 290 KB). Die Startseite lädt den Baustein der I
 Nach dem Zusammenführen mit der neuen Gestaltung und Paket 20 (dort steht, was dafür aus dem Start ging): 289,6 KB vor
 dem ersten Bild, 257 Bausteine, Startseite 133,5 KB in 65 Dateien.
 
+Am auszuliefernden Stand, mit Paket 17 zusammengeführt: 287,3 KB vor dem ersten Bild, 258 Bausteine, Startseite 133,6 KB in 65 Dateien.
+
+## Ergebnis am auszuliefernden Stand
+
+- Typen und Lint ohne Befund, Modulprüfungen 11.037 von 11.037 grün.
+- Datenbankprüfungen: 4.392 grün, 6 rot, keine davon aus diesem Paket. Vier in `pushProbe`: der örtliche Funktionsdienst war in
+  seine Frist gelaufen. Eine in `modulGeld` (Meldung einer neuen Rechnung). Eine in `wienerTag`: der örtliche Stapel trug schon
+  eine Migration von Paket 29, die mit dem Tag in UTC rechnete; dort behoben.
+  Die drei Dateien danach: 49 von 49 grün.
+- Seitenrundgang: Chromium 537 grün, WebKit 101 grün. Rot war „Zeile verschwindet“ (`bewegungen`): Unter Last maß die
+  Prüfung, bevor der Nachbar fertig geglitten war. Sie wartet jetzt darauf; mit künstlich gestreckter Bewegung ist die alte
+  Fassung rot, die neue grün.
+- Durchklick der berührten Wege: Chromium und Tablet 71 grün, WebKit 27 grün.
+
 ## Benannte Grenzen
 
 Mit Grund in `docs/grenzen-durchsicht-2026-10-24.md`, Abschnitt „Paket 25“: Altpreise gelten als fest; andere Liefereinheit
