@@ -908,8 +908,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               genauso aus wie eine echte.
             */
             <p className="mt-3 text-fliess text-ink-muted">
-              Noch nicht hinterlegt. Solange beide Felder leer sind, rechnet die Nachkalkulation
-              nicht und sagt das auch — eine erfundene Zahl wäre schlimmer als keine.
+              Noch nicht hinterlegt. Bis dahin rechnet die Nachkalkulation nicht und sagt das auch.
             </p>
           ) : (
             <p className="mt-3 text-fliess text-ink">

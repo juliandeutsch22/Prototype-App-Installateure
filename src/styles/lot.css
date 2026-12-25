@@ -370,6 +370,8 @@
   .feld-passwort > input { padding-right: 6rem; }
   .feld-passwort > button { position: absolute; inset-block: 0; right: 0; min-width: 2.75rem; padding-inline: 0.75rem; font-size: var(--groesse-begleit); color: var(--accent-deep); }
   .fuss-aktionen { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+  /* Ein einzelner Schritt ohne Formular darüber (Datei herunterladen): rechts wie jeder Abschluss, aber ohne Linie — sie trennte nichts. */
+  .fuss-ohne-linie { padding-top: 0; border-top: 0; }
   /* Fensteraktionen (U4): das ⋯ mit dem Seltenen und Unumkehrbaren ganz links, die Knöpfe rechts. */
   .fensteraktionen-mehr { display: inline-flex; margin-right: auto; }
   /* In einem Fuß, der schon Linie und Abstand trägt (Person im Monat, Tag im Monat), keine zweite Linie. */

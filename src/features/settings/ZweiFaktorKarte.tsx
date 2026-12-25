@@ -161,7 +161,7 @@ export default function ZweiFaktorKarte({
       )}
 
       {betrieb && !stand.plattform && (
-        <div className="mt-4 border-t border-line pt-3">
+        <div className="formular mt-4 border-t border-line pt-3">
           {/* Ein Schalter (U6, E3): die Pflicht gilt sofort für den ganzen Betrieb, es gibt kein „Speichern“. */}
           <Schalter
             id="zf-pflicht"

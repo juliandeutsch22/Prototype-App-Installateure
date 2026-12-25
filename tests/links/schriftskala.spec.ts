@@ -124,3 +124,47 @@ test.describe('E97 dieselbe Rolle in derselben Größe — in den Akten', () => 
     }
   }
 });
+
+/*
+  D4-A4 (Paket 20): auch in den Einstellungen steht ein Leersatz in 15 px — der
+  Lauf oben nimmt 13 px als Stufe der Skala an und merkte es nicht. Gegenprobe:
+  am Stand davor stand der Satz des Supportzugangs in 13 px. „Sie läuft von
+  selbst.“ (Datensicherung) ist ein Hinweis und bleibt bei 13.
+*/
+test.describe('E97 Leersätze der Einstellungen', () => {
+  for (const [route, satz, px] of [
+    ['/settings/support', /^Noch nie Einblick gewährt/, 15],
+    ['/settings/meldungen', /^Seit der Einrichtung wurde noch keine Push-Meldung/, 15],
+    ['/settings/sicherung', /^Sie läuft von selbst/, 13],
+  ] as [string, RegExp, number][]) {
+    test(`${route}: ${px} px`, async ({ page }) => {
+      await page.goto(pfad(route, A));
+      await page.waitForLoadState('networkidle');
+      const p = page.locator('main p').filter({ hasText: satz }).first();
+      await expect(p).toBeAttached({ timeout: 30_000 });
+      expect(await p.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(px);
+    });
+  }
+});
+
+/*
+  Neben der Liste der Einstellungen (D4-I2) ist das Blatt „Darstellung“ halb so
+  breit. Gegenprobe: bei 1.440 px stand „Einstellun-g dieses Geräts“, mitten im
+  Wort umbrochen — ein Überlauf ist das nicht, deshalb merkte es kein Lauf.
+*/
+for (const breite of [390, 834, 1200, 1440, 1920]) {
+  test(`Mein Konto: Hell, Dunkel und System brechen kein Wort bei ${breite} px`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 900 });
+    await page.goto(pfad('/settings/meldungen', A));
+    const saetze = page.locator('main .wahl-zusatz');
+    await expect(saetze).toHaveCount(3, { timeout: 30_000 });
+    const zuEng = await saetze.evaluateAll((es) => (es as HTMLElement[]).filter((e) => {
+      const platz = e.getBoundingClientRect().width;
+      e.style.cssText = 'display:block;width:min-content;overflow-wrap:normal;word-break:normal;hyphens:none';
+      const braucht = e.getBoundingClientRect().width;
+      e.style.cssText = '';
+      return braucht > platz + 0.5;
+    }).map((e) => e.textContent));
+    expect(zuEng).toEqual([]);
+  });
+}

@@ -248,7 +248,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Diesen Link an den Administrator weitergeben — e', 'bleibt: der Link steht nur jetzt da'],
   ],
   'src/features/plattform/Rechtstexte.tsx': [
-    ['Ändern und speichern, so oft es nötig ist. Den E', 'Paket 20: Erklärung neben dem Entwurf'],
     ['Die Geschäftsführung und die Administration jede', 'bleibt: sagt vor dem Veröffentlichen, wen der Text erreicht (Art. 28 DSGVO)'],
   ],
   'src/features/quotes/QuotesView.tsx': [
@@ -263,10 +262,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   ],
   'src/features/settings/LaufStatus.tsx': [
     ['Der Stand liegt im selben Projekt wie die Daten.', 'bleibt: nennt die Grenze der Sicherung'],
-  ],
-  'src/features/settings/SettingsView.tsx': [
-    ['Noch nicht hinterlegt. Solange beide Felder leer', 'Paket 20: Erklärung der Kostensätze'],
-    ['Mahnspesen gelten je Kundenart; Skonto steht mit', 'Paket 20: Erklärung'],
   ],
   'src/features/settings/SupportzugangView.tsx': [
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
@@ -283,8 +278,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Mindestens ein Bild liegt nicht mehr dort, wo de', 'bleibt: der Beleg ist nicht mehr vollständig belegbar; steht nur im Fehlerfall'],
   ],
   'src/lib/module.ts': [
-    ['Private Gespräche zu zweit oder in einer kleinen', 'Paket 20: Beschreibung in der Modulliste; der Hinweis auf §§ 96, 96a ArbVG bleibt'],
-    ['Häuser und Anlagen mit Wohnungen bzw. Einheiten', 'Paket 20: Beschreibung in der Modulliste'],
+    ['Private Gespräche zu zweit oder in einer kleinen', 'bleibt: sagt, dass auch die Geschäftsführung nicht mitliest, und trägt den Hinweis auf §§ 96, 96a ArbVG — beides gehört zur Entscheidung am Schalter'],
   ],
 };
 

@@ -28,7 +28,7 @@ export default function StandardZeitfelder({ darf }: { darf: boolean }) {
   }
   return <Card title="Standardfelder" hint="Die Schalter ändern die Buchungsmaske. Vorhandene Angaben und ihre Wirkung auf Abrechnung und Budget bleiben erhalten. Datum, Person, Stand, Von/Bis und Pause sind notwendige Grundlagen der Zeitrechnung. Nachtzeiten werden weiterhin automatisch ermittelt. Die bestehenden Rollenrechte gelten zusätzlich: ein aktiviertes Feld erweitert keine Berechtigung.">
     <p className="text-meta text-ink-muted">Datum, Person, Stand, Arbeitszeit und Pause bleiben als Grundlage aktiv.</p>
-    <div className="divide-y divide-line">
+    <div className="formular divide-y divide-line">
       {STANDARD_ZEITFELDER.map(({ id, name, grund }) => <div key={id} className="py-3">
         <Schalter id={`standard-${id}`} label={name} an={standardZeitfeldAktiv(felder, id)} gespeichert={standardZeitfeldAktiv(company?.zeitStandardfelder ?? {}, id)} gesperrt={!darf || speichert}
           onChange={(wert) => setFelder((alt) => ({ ...alt, [id]: wert }))} />

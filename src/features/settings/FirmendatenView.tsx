@@ -36,7 +36,7 @@ import Schalter from '@/components/Schalter';
  * Beschriftung („#rrggbb“) — jetzt sagt es der Platzhalter vorher und der
  * Satz am Feld, wenn die Eingabe keine Farbe ist.
  */
-function FarbFeld({ id, label, beispiel, wert, onChange }: { id: string; label: string; beispiel: string; wert: string; onChange: (wert: string) => void }) {
+function FarbFeld({ id, label, placeholder, wert, onChange }: { id: string; label: string; placeholder: string; wert: string; onChange: (wert: string) => void }) {
   const gueltig = hexZuRgb(wert) !== null;
   const falsch = wert.trim() !== '' && !gueltig;
   return (
@@ -45,7 +45,7 @@ function FarbFeld({ id, label, beispiel, wert, onChange }: { id: string; label: 
         <InputField
           id={id}
           label={label}
-          placeholder={beispiel}
+          placeholder={placeholder}
           value={wert}
           aria-invalid={falsch ? true : undefined}
           aria-describedby={falsch ? `${id}-fehler` : undefined}
@@ -53,7 +53,7 @@ function FarbFeld({ id, label, beispiel, wert, onChange }: { id: string; label: 
         />
         {gueltig && <span className="farb-probe" aria-hidden="true" style={{ backgroundColor: wert.trim().startsWith('#') ? wert.trim() : `#${wert.trim()}` }} />}
       </div>
-      {falsch && <Hinweislinie stufe="fehl" id={`${id}-fehler`}>Als # und sechs Stellen, z. B. {beispiel}.</Hinweislinie>}
+      {falsch && <Hinweislinie stufe="fehl" id={`${id}-fehler`}>Als # und sechs Stellen, z. B. {placeholder}.</Hinweislinie>}
     </div>
   );
 }
@@ -639,7 +639,7 @@ export default function FirmendatenView() {
         >
           <div className="formular">
           <FormGrid>
-            <FarbFeld id="fd-brand" label="Hauptfarbe" beispiel="#0f4552" wert={brandColor} onChange={setBrandColor} />
+            <FarbFeld id="fd-brand" label="Hauptfarbe" placeholder="#0f4552" wert={brandColor} onChange={setBrandColor} />
             {/*
               „Schrift darauf" stand zweimal wortgleich da — einmal zur Haupt-,
               einmal zur Akzentfarbe. Auf dem Bildschirm ordnet die Nähe das
@@ -647,9 +647,9 @@ export default function FirmendatenView() {
               und sagt beide Male dasselbe. Jetzt benennt jedes Feld die Farbe,
               zu der es gehört.
             */}
-            <FarbFeld id="fd-brand-fg" label="Schrift auf der Hauptfarbe" beispiel="#ffffff" wert={brandForeground} onChange={setBrandForeground} />
-            <FarbFeld id="fd-accent" label="Akzentfarbe" beispiel="#00778a" wert={accentColor} onChange={setAccentColor} />
-            <FarbFeld id="fd-accent-fg" label="Schrift auf der Akzentfarbe" beispiel="#ffffff" wert={accentForeground} onChange={setAccentForeground} />
+            <FarbFeld id="fd-brand-fg" label="Schrift auf der Hauptfarbe" placeholder="#ffffff" wert={brandForeground} onChange={setBrandForeground} />
+            <FarbFeld id="fd-accent" label="Akzentfarbe" placeholder="#00778a" wert={accentColor} onChange={setAccentColor} />
+            <FarbFeld id="fd-accent-fg" label="Schrift auf der Akzentfarbe" placeholder="#ffffff" wert={accentForeground} onChange={setAccentForeground} />
           </FormGrid>
 
           <div className="mt-4 space-y-3">

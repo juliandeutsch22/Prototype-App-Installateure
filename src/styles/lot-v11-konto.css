@@ -23,6 +23,8 @@
   .bereich-eintrag[aria-current='page'] { background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); font-weight: var(--gewicht-titel); color: var(--accent-deep); }
   /* Neben der Liste reicht der Platz erst später für zwei Spalten. */
   @media (min-width: 1200px) and (max-width: 1439px) { .bereich-rahmen .konto-gruppen { grid-template-columns: minmax(0, 1fr); } }
+  /* In der halben Breite daneben stehen Hell, Dunkel und System untereinander: zu dritt nebeneinander brachen ihre Sätze mitten im Wort. */
+  @media (min-width: 1440px) { .bereich-rahmen .konto-gruppen .wahl-gruppe { grid-template-columns: minmax(0, 1fr); } }
   /* „Prüfen, ob Meldungen ankommen“ schließt das Blatt ab: der Abstand darunter ist der des Blatts. */
   .konto-gruppen .weiteres { margin: 1rem 0 0; }
 

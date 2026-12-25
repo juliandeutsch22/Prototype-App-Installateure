@@ -66,7 +66,8 @@ export default function PushStatus() {
           <p>{u.text}</p>
         </Hinweiszeile>
       ) : (
-        <p className="text-meta text-ink-muted">{u.text}</p>
+        /* Noch nichts angefallen ist ein Leersatz (15 px, E97), „alles durchgegangen“ ein Zustand (13 px). */
+        <p className={`${u.stand === 'unbekannt' ? 'text-fliess' : 'text-meta'} text-ink-muted`}>{u.text}</p>
       )}
       <InfoHint about="Prüfen, ob Meldungen ankommen">
         Stündlich nachgesehen: von den Meldungen, die angestoßen wurden, wie viele haben den Versand nicht verlassen. Keine
