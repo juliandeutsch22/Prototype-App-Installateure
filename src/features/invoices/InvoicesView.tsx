@@ -6039,6 +6039,7 @@ export default function InvoicesView() {
           setExportZahlungen={setExportZahlungen}
           exportVorher={exportVorher}
           nummernschema={company?.nummernschema}
+          buchhaltung={company?.rates?.buchhaltung}
           exportStand={exportStand}
           setExportStand={setExportStand}
           exportVorArten={exportVorArten}

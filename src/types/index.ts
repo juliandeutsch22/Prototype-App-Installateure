@@ -455,6 +455,21 @@ export interface InvoiceRates {
   ruecklassHaft?: number;
   ruecklassDeckung?: number;
   ruecklassBasis?: 'brutto' | 'netto';
+  /** Wie der Betrieb seine Bücher führt, je Jahr (G-13). Ohne Eintrag: doppelte Buchhaltung, Umsatzsteuer nach vereinbarten Entgelten. */
+  buchhaltung?: BuchhaltungsStufe[];
+}
+
+/**
+ * `soll`: doppelte Buchhaltung, Umsatzsteuer nach vereinbarten Entgelten;
+ * `ist`: doppelte Buchhaltung, nach vereinnahmten; `einnahmen`:
+ * Einnahmen-Ausgaben-Rechnung, ebenfalls nach vereinnahmten.
+ */
+export type Buchhaltungsart = 'soll' | 'ist' | 'einnahmen';
+
+/** Gilt ab dem 1. Jänner dieses Jahres, bis zum nächsten Eintrag. */
+export interface BuchhaltungsStufe {
+  ab: number;
+  art: Buchhaltungsart;
 }
 
 /** users/{docId} — Auth-Verknüpfung über `uid`, nicht Doc-ID. */

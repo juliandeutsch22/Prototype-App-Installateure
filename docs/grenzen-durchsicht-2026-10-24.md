@@ -1374,6 +1374,17 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Beträgen, ohne Zahlungsangabe, mit Verweis auf die Rechnung. Diese Angaben stammen aus Suchergebnissen;
   die Seiten selbst waren von hier nicht erreichbar.
 
+### Paket 24, Einnahmen-Ausgaben-Rechnung und Istbesteuerung (25.12.2026)
+
+- **Rechnungen von vor einem Wechsel der Buchhaltung bucht kein Stapel; der Export nennt sie** (G-13, K-1 d).
+  Grund: liegt bei der Kanzlei — Zu- und Abschläge im Übergang (§ 4 Abs 10 EStG) und die Umsatzsteuer beim
+  Wechsel der Besteuerungsart (§ 17 UStG) hängen vom Jahresabschluss ab.
+- **Bei doppelter Buchhaltung nach vereinnahmten Entgelten sind die Dateien dieselben wie bei vereinbarten.**
+  Grund: liegt bei der Kanzlei — BMD verschiebt die Steuer selbst bis zur Zahlung, wenn der Betrieb dort als
+  Istversteuerer geführt ist; ein eigener Steuercode ist nicht belegt.
+- **Der Einnahmenstapel ist vorgebaut wie die beiden anderen Stapel.** Grund: liegt bei der Kanzlei — das
+  endgültige Format legt ihr Importtest fest.
+
 ### Mit P-9 entfallen (24.12.2026)
 
 - **„Stunden ohne Buchung“ sah nur die 50 geladenen Scheine, auf Knopfdruck höchstens 150** (stand

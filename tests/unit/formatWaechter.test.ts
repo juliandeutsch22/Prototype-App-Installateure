@@ -86,6 +86,7 @@ const ZAHL_BLEIBT: Bleibt = {
   'src/features/invoices/belegArchiv.ts': [1, BELEG],
   'src/features/invoices/bmdExport.ts': [3, BELEG],
   'src/features/invoices/buchhaltungExport.ts': [2, BELEG],
+  'src/features/invoices/einnahmen.ts': [1, BELEG],
   'src/features/invoices/ebinterface.ts': [3, 'zwei Zahlenformen der E-Rechnung (XML verlangt den Punkt) und der Rücklass-Text darin'],
   'src/features/invoices/exportUebergabe.ts': [1, 'die Nachträge für die Kanzlei als CSV — Export, dieselbe Form wie im Ausgangsbuch'],
   'src/features/invoices/kontoauszugLesen.ts': [1, 'Teil des Schlüssels, der eine Buchung wiedererkennt — nichts davon wird gezeigt'],

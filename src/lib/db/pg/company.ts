@@ -7,7 +7,7 @@
  * (Geschäftsführung/Administration) und, feldweise, der Trigger
  * `app.firmeneinstellungen_geschuetzt`.
  */
-import type { Company, InvoiceRates } from '@/types';
+import type { BuchhaltungsStufe, Company, InvoiceRates } from '@/types';
 import { derClient } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 
@@ -138,5 +138,11 @@ export async function rechnungsvorgabenSpeichern(vorgaben: Rechnungsvorgaben): P
     ).map((k) => [k, vorgaben[k] ?? null]),
   );
   const { error } = await derClient().rpc('rechnungsvorgaben_speichern', { p_vorgaben });
+  if (error) throw new Error(error.message);
+}
+
+/** Wie der Betrieb seine Bücher führt, je Jahr (G-13) — für sich, damit keine der übrigen Vorgaben mitgeht. */
+export async function buchhaltungSpeichern(buchhaltung: BuchhaltungsStufe[]): Promise<void> {
+  const { error } = await derClient().rpc('rechnungsvorgaben_speichern', { p_vorgaben: { buchhaltung } });
   if (error) throw new Error(error.message);
 }

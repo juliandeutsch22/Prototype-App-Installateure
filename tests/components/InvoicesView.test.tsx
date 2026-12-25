@@ -3018,6 +3018,168 @@ describe('Der Buchhaltungs-Export', () => {
     });
   });
 
+  /*
+    WIE DER BETRIEB SEINE BÜCHER FÜHRT (G-13 mit K-1 d). Bis dahin buchte jeder
+    Export nach vereinbarten Entgelten; bei einer Einnahmen-Ausgaben-Rechnung
+    steht der Erlös damit im falschen Monat. Gegenprobe: ohne die Änderung
+    fehlen die Einnahmen, und der Buchungsstapel ist frei.
+  */
+  describe('Art der Buchhaltung', () => {
+    const ALLE_KONTEN = [
+      ...KONTEN, { zweck: 'bank', konto: '2800' }, { zweck: 'kassa', konto: '2700' }, { zweck: 'skonto', konto: '4400', steuercode: 'M20' },
+      { zweck: 'anzahlung', konto: '3500', steuercode: 'M20' }, { zweck: 'mahnkosten', konto: '4880' },
+    ];
+    const fuehrt = (buchhaltung?: { ab: number; art: 'soll' | 'ist' | 'einnahmen' }[]) => {
+      (authWert.company as { rates?: unknown }).rates = buchhaltung ? { buchhaltung } : undefined;
+    };
+    const vorherigeSaetze = (authWert.company as { rates?: unknown }).rates;
+    beforeEach(() => {
+      konten = ALLE_KONTEN;
+      imZeitraum = [
+        journal('0001', '2026-09-01'),
+        { ...journal('0002', '2026-08-20'), paymentStatus: 'Storniert', cancelledAt: new Date(2026, 8, 1, 8, 0).getTime() },
+      ];
+      zahlungenImMonat.mockResolvedValue([
+        { id: 'z1', invoiceId: '0001', datum: '2026-09-10', betrag: 1176, art: 'Überweisung' },
+        { id: 'z2', invoiceId: '0001', datum: '2026-09-10', betrag: 24, art: 'Skonto' },
+      ]);
+    });
+    afterEach(() => {
+      zahlungenImMonat.mockResolvedValue([]);
+      (authWert.company as { rates?: unknown }).rates = vorherigeSaetze;
+    });
+
+    /** Lädt jede angebotene Datei einmal und gibt ihren Text zurück, nach dem Namen des Knopfs. */
+    async function dateien(): Promise<Record<string, string>> {
+      const erzeugt = vi.fn<(b: Blob) => string>(() => 'blob:datei');
+      const vorher = [URL.createObjectURL, URL.revokeObjectURL] as const;
+      URL.createObjectURL = erzeugt as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn();
+      const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const texte: Record<string, string> = {};
+      try {
+        await waitFor(() => handlung({ name: 'Rechnungsausgangsbuch laden' }));
+        for (const knopf of screen.getAllByRole('button', { name: /(Rechnungsausgangsbuch|BMD|Zahlungstag) laden$/ })) {
+          if ((knopf as HTMLButtonElement).disabled) continue;
+          erzeugt.mockClear();
+          await userEvent.click(knopf);
+          await waitFor(() => expect(erzeugt).toHaveBeenCalled());
+          texte[knopf.getAttribute('aria-label') ?? knopf.textContent!] = await new Promise<string>((fertig) => {
+            const leser = new FileReader();
+            leser.onload = () => fertig(String(leser.result));
+            leser.readAsText(erzeugt.mock.calls[0][0]);
+          });
+        }
+      } finally {
+        [URL.createObjectURL, URL.revokeObjectURL] = vorher;
+        klick.mockRestore();
+      }
+      return texte;
+    }
+
+    // BLEIBT GLEICH: ohne Einstellung, mit „Soll“ und mit „Ist“ sind es dieselben drei Dateien, Zeichen für Zeichen.
+    it.each([
+      ['ohne Einstellung', undefined], ['Sollbesteuerung', [{ ab: 2020, art: 'soll' as const }]], ['Istbesteuerung', [{ ab: 2020, art: 'ist' as const }]],
+    ])('%s: die drei Dateien wie bisher', async (_name, stufen) => {
+      fuehrt(stufen);
+      zeige();
+      await zusammenstellen();
+      const d = await dateien();
+      expect(Object.keys(d)).toEqual(['Rechnungsausgangsbuch laden', 'Buchungsstapel für BMD laden', 'Zahlungen und Skonto für BMD laden']);
+      expect(d['Rechnungsausgangsbuch laden']).toMatchInlineSnapshot(`
+        "Rechnungsnummer;Rechnungsdatum;Leistung von;Leistung bis;Fälligkeitsdatum;Kunde;UID-Nummer;Baustelle;Netto;USt-Satz %;USt-Betrag;Reverse Charge;Brutto;Zahlungsstatus;Bezahlt;Offener Rest;Storniert;Stornogrund;Rechnungsart;Skonto;Bestellnummer;Rücklass (€);Rücklass fällig am;Rücklass abgelöst am;Mahnspesen und Zinsen bezahlt
+        RE-2026-0001;01.09.2026;;;01.09.2026;Baumeister Gruber;;2026-042;1000,00;20,00;200,00;nein;1200,00;Bezahlt;0,00;1200,00;nein;;einzel;;;;;;
+        RE-2026-0002;01.09.2026;;;;Baumeister Gruber;;2026-042;-1000,00;20,00;-200,00;nein;-1200,00;Storniert;;;Gegenbuchung;;einzel;;;;;;
+
+        Summe (Storni als Gegenbuchung im Stornozeitraum);;;;;;;;0,00;;;;0,00;;;;;;;;;;;;"
+      `);
+      expect(d['Buchungsstapel für BMD laden']).toMatchInlineSnapshot(`
+        "Sollkonto;Habenkonto;Belegdatum;Belegnummer;Buchungstext;Betrag;Steuercode;Kundennummer
+        2000;4000;01.09.2026;RE-2026-0001;Baumeister Gruber / 2026-042;1200,00;M20;2000
+        4000;2000;01.09.2026;RE-2026-0002;Storno RE-2026-0002;1200,00;M20;2000
+        "
+      `);
+      expect(d['Zahlungen und Skonto für BMD laden']).toMatchInlineSnapshot(`
+        "Sollkonto;Habenkonto;Belegdatum;Belegnummer;Buchungstext;Betrag;Steuercode;Kundennummer
+        2800;2000;10.09.2026;RE-2026-0001;Zahlung RE-2026-0001 Baumeister Gruber;1176,00;;2000
+        4400;2000;10.09.2026;RE-2026-0001;Skonto RE-2026-0001 Baumeister Gruber;24,00;M20;2000
+        "
+      `);
+      expect(screen.queryByText(/Wechsel der Buchhaltung/)).toBeNull();
+      expect(screen.queryByText(/Istversteuerer/) !== null).toBe(stufen?.[0].art === 'ist');
+    });
+
+    it('Einnahmen-Ausgaben-Rechnung: Einnahmen nach Zahlungstag statt Buchungsstapel, mit dem Grund', async () => {
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      const d = await dateien();
+      expect(Object.keys(d)).toEqual(['Rechnungsausgangsbuch laden', 'Einnahmen nach Zahlungstag laden', 'Einnahmenstapel für BMD laden']);
+      expect(d['Einnahmen nach Zahlungstag laden']).toContain('10.09.2026;RE-2026-0001;Baumeister Gruber;Überweisung;1176,00;980,00;196,00;20,00;');
+      expect(d['Einnahmen nach Zahlungstag laden']).not.toContain('Skonto');
+      expect(d['Einnahmenstapel für BMD laden']).toContain('2800;4000;10.09.2026;RE-2026-0001;Zahlung RE-2026-0001 Baumeister Gruber;1176,00;M20;');
+      expect(handlung({ name: 'Buchungsstapel für BMD laden' })).toBeDisabled();
+      expect(screen.getByText(/entstehen Erlös und Umsatzsteuer mit der Zahlung\./)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Zahlungen und Skonto für BMD laden' })).toBeNull();
+      expect(screen.getByText(/^Eingenommen im Zeitraum: €\s1.176,00, davon €\s196,00 Umsatzsteuer\.$/)).toBeInTheDocument();
+    });
+
+    it('ohne Kontenrahmen gibt es die Liste, aber keinen Stapel', async () => {
+      konten = [];
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      expect(Object.keys(await dateien())).toEqual(['Rechnungsausgangsbuch laden', 'Einnahmen nach Zahlungstag laden']);
+      expect(screen.queryByRole('button', { name: /BMD/ })).toBeNull();
+    });
+
+    it('fehlt ein Konto, ist der Einnahmenstapel gesperrt und nennt es; die Liste geht', async () => {
+      konten = ALLE_KONTEN.filter((k) => k.zweck !== 'bank');
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zeige();
+      await zusammenstellen();
+      expect(await waitFor(() => handlung({ name: 'Einnahmenstapel für BMD laden' }))).toBeDisabled();
+      expect(screen.getByText(/Für den Einnahmenstapel fehlt:/).closest('p')).toHaveTextContent(/Bankkonto/);
+      expect(handlung({ name: 'Einnahmen nach Zahlungstag laden' })).toBeEnabled();
+    });
+
+    it('nach dem Wechsel: eine Rechnung von davor wird genannt und steht in keiner Summe', async () => {
+      fuehrt([{ ab: 2026, art: 'einnahmen' }]);
+      imZeitraum = [journal('0001', '2026-09-01'), journal('0900', '2025-12-10')];
+      zahlungenImMonat.mockResolvedValue([
+        { id: 'z1', invoiceId: '0001', datum: '2026-09-10', betrag: 120, art: 'Überweisung' },
+        { id: 'z2', invoiceId: '0900', datum: '2026-09-11', betrag: 600, art: 'Überweisung' },
+      ]);
+      zeige();
+      await zusammenstellen();
+      expect((await screen.findByText(/Rechnungen von vor dem Wechsel der Buchhaltung:/)).closest('p')).toHaveTextContent('RE-2026-0900');
+      const d = await dateien();
+      expect(d['Einnahmenstapel für BMD laden']).not.toContain('0900');
+      expect(d['Einnahmen nach Zahlungstag laden']).toContain('bucht die Kanzlei');
+      expect(screen.getByText(/^Eingenommen im Zeitraum: €\s120,00,/)).toBeInTheDocument();
+    });
+
+    it('reicht der Zeitraum über den Wechsel, gibt es nur das Ausgangsbuch', async () => {
+      fuehrt([{ ab: 2027, art: 'einnahmen' }]);
+      zeige();
+      await waitFor(() => handlung({ name: 'Zeitraum zusammenstellen' }));
+      await userEvent.clear(screen.getByLabelText('Bis'));
+      await userEvent.type(screen.getByLabelText('Bis'), '2027-01-31');
+      await userEvent.click(handlung({ name: 'Zeitraum zusammenstellen' }));
+      expect(await screen.findByText(/Der Zeitraum reicht über einen Wechsel der Buchhaltung\./)).toBeInTheDocument();
+      expect(Object.keys(await dateien())).toEqual(['Rechnungsausgangsbuch laden']);
+    });
+
+    it('kommen die Zahlungen nicht, steht das da — und nicht „keine Einnahmen“', async () => {
+      fuehrt([{ ab: 2020, art: 'einnahmen' }]);
+      zahlungenImMonat.mockRejectedValue(new Error('offline'));
+      zeige();
+      await zusammenstellen();
+      expect(await screen.findByText(/konnten nicht geladen werden, die Einnahmen fehlen deshalb/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Einnahmen/ })).toBeNull();
+    });
+  });
+
   it('rechnet nicht über die Liste, sondern holt den Zeitraum', async () => {
     // Die Arbeitsliste ist LEER — und das Journal trotzdem vollständig.
     rechnungen = [];

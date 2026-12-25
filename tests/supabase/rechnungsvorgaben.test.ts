@@ -111,3 +111,38 @@ describe('G30 — Basiszinssätze je Halbjahr', () => {
     }
   });
 });
+
+/*
+  Durchsicht 23.11.2026, G-13: wie der Betrieb seine Bücher führt, je Jahr.
+*/
+describe('G-13 — Art der Buchhaltung', () => {
+  const setzen = (k: Konto, buchhaltung: unknown) =>
+    k.client.rpc('rechnungsvorgaben_speichern', { p_vorgaben: { buchhaltung } });
+  const rates = async () =>
+    ((await admin.from('companies').select('rates').eq('id', BETRIEB).single()).data!.rates ?? {}) as Record<string, unknown>;
+
+  it('die Buchhaltung setzt sie; die übrigen Vorgaben bleiben', async () => {
+    const vorher = await rates();
+    expect(vorher).not.toHaveProperty('buchhaltung');
+    const stufen = [{ ab: 2026, art: 'einnahmen' }, { ab: 2028, art: 'ist' }];
+    expect((await setzen(buero, stufen)).error).toBeNull();
+    expect(await rates()).toEqual({ ...vorher, buchhaltung: stufen });
+  });
+
+  it('weist ab: unbekannte Art, kein Jahr, zweimal dasselbe Jahr, Zusätze', async () => {
+    const vorher = await rates();
+    for (const falsch of [
+      'einnahmen', [{ ab: 2027, art: 'cash' }], [{ ab: '2027', art: 'ist' }], [{ ab: 2027.5, art: 'ist' }], [{ ab: 1999, art: 'ist' }],
+      [{ ab: 2027 }], [{ ab: 2027, art: 'ist' }, { ab: 2027, art: 'soll' }], [{ ab: 2027, art: 'ist', x: 1 }],
+    ]) {
+      expect((await setzen(buero, falsch)).error, JSON.stringify(falsch)).not.toBeNull();
+    }
+    expect(await rates()).toEqual(vorher);
+  });
+
+  it('Verwaltung und Monteur dürfen es nicht', async () => {
+    for (const k of [verwaltung, monteur]) {
+      expect((await setzen(k, [{ ab: 2027, art: 'ist' }])).error?.message).toMatch(/pflegen Buchhaltung/);
+    }
+  });
+});

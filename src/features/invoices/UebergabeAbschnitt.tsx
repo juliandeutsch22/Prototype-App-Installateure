@@ -4,7 +4,7 @@ import type { WithId } from '@/lib/db/core';
 import {
   exportStandLaden, exportUebergeben, exportUebergabeZuruecknehmen, type ExportStand,
 } from '@/lib/db/exportUebergaben';
-import type { CurrentUser, ExportUebergabe, Invoice, Zahlungseingang } from '@/types';
+import type { BuchhaltungsStufe, CurrentUser, ExportUebergabe, Invoice, Zahlungseingang } from '@/types';
 import Button from '@/components/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
@@ -15,7 +15,7 @@ import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import {
-  buildNachtraegeCsv, DATEI_NAME, nachtraegeFilename, nachtraegeZu, nachtragVorgang, stornoOhneBeleg, stornoSchonUebergeben,
+  buildNachtraegeCsv, dateiName, nachtraegeFilename, nachtraegeZu, nachtragVorgang, stornoOhneBeleg, stornoSchonUebergeben,
   uebergabenIm, type ExportArt,
 } from './exportUebergabe';
 import { wienerTag } from './stornoBelegTag';
@@ -25,7 +25,7 @@ import { wienerTag } from './stornoBelegTag';
  * 23.11.2026, G-9). Vermerkt wird auf Knopfdruck, nicht beim Laden: eine Datei
  * lädt man auch, um nachzusehen.
  */
-export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, setExportStand, vorhanden, geladen, zeilen, zahlungen, user }: {
+export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, setExportStand, vorhanden, geladen, zeilen, zahlungen, buchhaltung, user }: {
   exportVon: string;
   exportBis: string;
   exportStand: ExportStand;
@@ -36,6 +36,8 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
   geladen: ReadonlySet<ExportArt>;
   zeilen: WithId<Invoice>[];
   zahlungen: { zahlungen: Zahlungseingang[]; rechnungen: WithId<Invoice>[] } | null;
+  /** Wie der Betrieb seine Bücher führt (G-13) — danach heißt die Datei der Zahlungen. */
+  buchhaltung?: BuchhaltungsStufe[];
   user: CurrentUser | null;
 }) {
   const toast = useToast();
@@ -135,12 +137,12 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
             {hier.map((u) => (
               <ListRow
                 key={u.id}
-                title={DATEI_NAME[u.art]}
+                title={dateiName(u.art, buchhaltung, u.von, u.bis)}
                 subtitle={`${datumAT(u.von)} bis ${datumAT(u.bis)}, übergeben am ${datumAT(wienerTag(u.uebergebenAm))}${u.uebergebenVonName ? ` von ${u.uebergebenVonName}` : ''}`}
               >
                 <Button
                   variant="secondary"
-                  aria-label={`Vermerk ${DATEI_NAME[u.art]} vom ${datumAT(wienerTag(u.uebergebenAm))} zurücknehmen`}
+                  aria-label={`Vermerk ${dateiName(u.art, buchhaltung, u.von, u.bis)} vom ${datumAT(wienerTag(u.uebergebenAm))} zurücknehmen`}
                   onClick={() => { setGrund(''); setZurueck(u); }}
                 >
                   Zurücknehmen …
@@ -188,7 +190,7 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
                   return neu;
                 })}
               />
-              {DATEI_NAME[art]}
+              {dateiName(art, buchhaltung, exportVon, exportBis)}
             </label>
           ))}
         </div>
@@ -197,7 +199,7 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
         open={zurueck !== null}
         title="Vermerk zurücknehmen?"
         message={zurueck
-          ? `${DATEI_NAME[zurueck.art]} vom ${datumAT(zurueck.von)} bis ${datumAT(zurueck.bis)} gilt dann als nicht übergeben — die Datei gehört noch einmal zur Kanzlei.`
+          ? `${dateiName(zurueck.art, buchhaltung, zurueck.von, zurueck.bis)} vom ${datumAT(zurueck.von)} bis ${datumAT(zurueck.bis)} gilt dann als nicht übergeben — die Datei gehört noch einmal zur Kanzlei.`
           : undefined}
         confirmLabel="Zurücknehmen"
         confirmTone="primary"

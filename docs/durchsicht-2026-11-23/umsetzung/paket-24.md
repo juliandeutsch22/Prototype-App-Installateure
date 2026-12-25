@@ -348,3 +348,30 @@ Datei annimmt, ist nicht erprobt (liegt beim BRZ; die Seiten waren von hier nich
 | `rechnungskorrektur` (Probecontainer) | 18 grün | 5 rot (Folgeregeln von vorher) |
 | `InvoicesView`, `BaustellenakteView`, `Suchfenster` | grün, 12 neu | 6 rot (Sperre im Einblick, Storno-Sperre, Akte, Suche) |
 | Menge: 60.000 Rechnungen, 20.000 Korrekturen | Monat 6 ms, eine Rechnung 7 ms, Projektleitung 16 ms, Suche 52 ms | — |
+
+## G-13 mit K-1 d — Soll, Ist oder Einnahmen-Ausgaben-Rechnung
+
+**Gebaut** (`20261227130000_buchhaltungsart.sql`: neuer Schlüssel in `rechnungsvorgaben_speichern`).
+
+- Einstellungen › Kontenrahmen: Art der Buchhaltung mit dem Jahr, ab dem sie gilt. Frühere Einträge bleiben, damit
+  Zeiträume vor einem Wechsel ihre Dateien behalten.
+- Einnahmen-Ausgaben-Rechnung: „Einnahmen nach Zahlungstag“ (CSV mit Netto, Steuer und Summen je Satz) und
+  „Einnahmenstapel für BMD“ statt Buchungs- und Zahlungsstapel; der Buchungsstapel steht gesperrt da, mit dem Grund.
+  Skonto und Rechnungskorrektur schreiben nichts, eine Umbuchung nur bei verschiedener Steuer. Ein Vermerk
+  „Zahlungen“ (G-9) deckt Liste und Stapel.
+- Ist bei doppelter Buchhaltung: dieselben Dateien und ein Satz zur Einstellung in BMD.
+- Zeitraum über einen Wechsel: nur das Ausgangsbuch. Rechnungen von davor werden genannt und nicht gebucht.
+
+**Benannte Grenzen** (Grenzen-Dokument): Übergang, Ist in BMD, Importtest — alle drei liegen bei der Kanzlei.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| Bleibt gleich: ohne Einstellung und mit „Soll“ alle drei Dateien Zeichen für Zeichen | 2 grün | am Stand davor ebenfalls grün, mit demselben festgehaltenen Text |
+| `InvoicesView` „Art der Buchhaltung“ | 9 grün | 7 rot am Stand davor (die beiden oben bleiben grün) |
+| `KontenrahmenView` „Buchhaltung und Umsatzsteuer“ | 4 grün | 4 rot am Stand davor |
+| `einnahmen` (Einheit) | 15 grün | 7 rot (Skonto, Umbuchung, Übergang der Steuerschuld, Mahnkosten, Rückzahlung, Wechsel je zurückgenommen) |
+| `rechnungsvorgaben` (Probecontainer) | 11 grün | 1 rot ohne die Migration |
+
+Danach: Bau mit 260 von 260 Bausteinen, 778 Prüfungen der Rechnungs- und Einstellungsseiten samt Wächtern grün,
+`schema` und `mandantenTrennung` grün. In der Vorschau bei 390 und 1.440 px angesehen: dort schnitt die geschlossene
+Auswahl am Handy das unterscheidende Wort ab, deshalb „(Soll)“ und „(Ist)“.

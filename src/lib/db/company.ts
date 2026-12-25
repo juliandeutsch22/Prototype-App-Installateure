@@ -7,7 +7,7 @@
  * schaltet nur die Administration, die Urlaubs-Genehmigenden legt nur die
  * Geschäftsführung fest.
  */
-import type { Company } from '@/types';
+import type { BuchhaltungsStufe, Company } from '@/types';
 import * as pg from './pg/company';
 
 export function getCompany(companyId: string): Promise<Company | null> {
@@ -55,4 +55,9 @@ export type { Rechnungsvorgaben } from './pg/company';
 /** Nur die Rechnungsvorgaben speichern — darf auch die Buchhaltung (Testbericht H10). */
 export function rechnungsvorgabenSpeichern(vorgaben: pg.Rechnungsvorgaben): Promise<void> {
   return pg.rechnungsvorgabenSpeichern(vorgaben);
+}
+
+/** Wie der Betrieb seine Bücher führt, je Jahr (G-13) — darf auch die Buchhaltung. */
+export function buchhaltungSpeichern(buchhaltung: BuchhaltungsStufe[]): Promise<void> {
+  return pg.buchhaltungSpeichern(buchhaltung);
 }
