@@ -85,7 +85,8 @@
   .akten-kontext .akten-notiz { padding: 0; }
   .akten-kontext :is(.link-kontakt, .akten-verweis) { min-height: 0; padding-block: 0.75rem; margin-block: -0.75rem; }
   /* 16 px Zeile + 2 × 14 px Polster = 44 px Tastfläche (E72, R3); vorher 40 px. */
-  .akten-kontext .karte-kopf .akten-verweis { font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }
+  /* `relative`: das Polster reicht unter den Kopf; ohne eigene Lage nähme ihm dort die erste Angabe („Team“) den Tipp ab. */
+  .akten-kontext .karte-kopf .akten-verweis { position: relative; font-size: var(--groesse-begleit); line-height: 1rem; padding-block: 0.875rem; margin-block: -0.875rem; }
   /* Die Kontextspalte begleitet: ihre Blätter stehen eine Stufe tiefer als die der Arbeit daneben. */
   .akten-kontext .karte-kopf .titel-karte { font-size: var(--titel-neben); line-height: 1.25rem; }
   .akten-kontext .akten-angaben { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; padding: 0; }
