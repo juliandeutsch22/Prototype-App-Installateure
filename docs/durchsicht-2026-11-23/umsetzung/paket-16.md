@@ -119,5 +119,6 @@ Sperre der Zählliste 1. Gegen die Datenbank weichen ohne Zulauf drei der zwölf
 | `tests/supabase/nachbestellMenge.test.ts` | 1 ✓ (zwölf Fälle) |
 | Durchklick (`durchgang0`, `inventurZaehlliste`, `lagerorte`, `materialAnfordern`, `materialPaket8`, `materialPaket25`, `materialbereitschaft`) | 17 ✓, 0 ✘ |
 
-Vor der Gegenlesung zuletzt grün und seither unberührt: die übrigen Links-Dateien in Chromium, `katalogEinspielen`,
-`lieferantenvergleich` und `liveAktualisierung` im Durchklick, `tests/supabase/datanorm.test.ts`. Der volle Lauf aller Module steht nach dem Zusammenführen an.
+Nur vor der Gegenlesung gelaufen, dort grün: die übrigen Links-Dateien in Chromium; im Durchklick `katalogEinspielen`,
+`lieferantenvergleich` und `liveAktualisierung`; `tests/supabase/datanorm.test.ts`; in WebKit `bewegungen` und
+`fensterFuss`. Der volle Lauf aller Module steht nach dem Zusammenführen an.
