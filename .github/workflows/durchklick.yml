@@ -174,9 +174,17 @@ jobs:
   # Jeder Link führt dorthin, wo die Rolle hin darf (offene Punkte C1).
   # Läuft gegen die Vorschau mit Beispieldaten, nicht gegen den Stapel —
   # deshalb ohne Supabase und neben den anderen.
+  #
+  # IN ZWEI TEILEN (Paket 28): ein Auftrag brauchte 21 Minuten und war der
+  # längste von allen, und mit der Überlaufmessung (`ueberlauf.spec.ts`)
+  # kämen einige dazu.
   links:
-    name: Links je Rolle
+    name: Links je Rolle ${{ matrix.teil }}/2
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -187,12 +195,12 @@ jobs:
       - name: Browser holen
         run: npx playwright install --with-deps chromium webkit
       - name: Links je Rolle
-        run: npm run pruefen:links
+        run: npm run pruefen:links -- --shard=${{ matrix.teil }}/2
       - name: Bilder und Spuren sichern
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: links-spuren
+          name: links-spuren-${{ matrix.teil }}
           path: |
             test-results/
             playwright-report/

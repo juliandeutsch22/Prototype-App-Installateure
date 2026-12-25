@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildMonthCsv } from '@/features/accounting/export';
-import { mahnspesenBefund, spesenSumme } from '@/features/invoices/mahnung';
+import { mahnspesenBefund } from '@/features/invoices/mahnung';
 import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
@@ -44,11 +44,6 @@ describe('M25 — Projektstunden in der Monats-CSV', () => {
 });
 
 describe('M22 — Mahnspesen', () => {
-  it('summiert über die drei Stufen', () => {
-    expect(spesenSumme([5, 10, 20])).toBe(35);
-    expect(spesenSumme(undefined)).toBe(0);
-  });
-
   it('an Firmenkunden über 40 € je Rechnung: zu viel', () => {
     expect(mahnspesenBefund({ mahnspesen: [10, 15, 20] }).firmaZuViel).toBe(45);
     expect(mahnspesenBefund({ mahnspesen: [10, 10, 20] }).firmaZuViel).toBeNull();

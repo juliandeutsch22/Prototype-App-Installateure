@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 
 /*
@@ -32,7 +32,9 @@ export function kundenAttrappe<K extends KundeArt>(kunden: () => K[]) {
 
 /**
  * Einen Kunden über die Suche wählen — wo die Prüfungen vorher im Auswahlfeld
- * `selectOptions` riefen. Getippt wird der Name; gewählt die Zeile des Treffers.
+ * `selectOptions` riefen. Der Name kommt in EINEM Ereignis: Zeichen für Zeichen
+ * zeichnete jede Taste die ganze Seite neu und kostete unter Last die Frist der
+ * Prüfung (L-13). Das Tippen selbst prüft `KundenAuswahl.test.tsx`.
  */
 export async function kundeWaehlen(nutzer: UserEvent, name: string, label = 'Kunde', bereich?: HTMLElement) {
   const wo = bereich ? within(bereich) : screen;
@@ -46,7 +48,16 @@ export async function kundeWaehlen(nutzer: UserEvent, name: string, label = 'Kun
   const anderer = wo.queryByRole('button', { name: 'Anderen Kunden wählen' });
   if (anderer) await nutzer.click(anderer);
   const feld = wo.getByRole('searchbox', { name: label });
-  await nutzer.clear(feld);
-  await nutzer.type(feld, name);
+  /*
+    Der Suchverzug (300 ms) wird nur für dieses eine Setzen übersprungen: jede
+    Seitenprüfung mit Kundenwahl wartete ihn sonst in echter Zeit ab. Dass er
+    draußen gilt, hält `KundenAuswahl.test.tsx` fest.
+  */
+  const echt = globalThis.setTimeout;
+  const uhr = vi.spyOn(globalThis, 'setTimeout').mockImplementation(
+    ((tun: () => void, ms?: number, ...rest: unknown[]) => echt(tun, ms === 300 ? 0 : ms, ...(rest as []))) as typeof setTimeout,
+  );
+  fireEvent.change(feld, { target: { value: name } });
+  uhr.mockRestore();
   await nutzer.click(await wo.findByRole('button', { name }));
 }

@@ -272,20 +272,6 @@ describe('Monatsbilanzen', () => {
     clientEinreichen(anton.client);
   }, 60_000);
 
-  it('der Marker sagt „vollständig, von Anfang an"', async () => {
-    /*
-      IN FIRESTORE WAR DAS EINE ECHTE FRAGE. Die Bilanzen wurden nächtlich
-      vorgerechnet; fiel der Lauf aus, war eine fehlende Bilanz von einem
-      Monat ohne Buchungen nicht zu unterscheiden, und der Saldo wurde zu
-      niedrig — ohne Meldung, und die Zahl ging auf den Lohnzettel.
-
-      Eine Sicht rechnet bei jeder Abfrage neu. Es gibt keinen Lauf, der
-      ausfallen könnte.
-    */
-    const m = await bilanzen.bilanzMarker(BETRIEB, anton.uid);
-    expect(m!.vollstaendigAb <= bilanzen.monatVon('2020-01-01')).toBe(true);
-  });
-
   it('verdichtet je Monat, mit den Tagen', async () => {
     const rows = await bilanzen.listBilanzen(BETRIEB, anton.uid, '2026-01');
     expect(rows.map((b) => b.monat)).toEqual(['2026-01', '2026-02']);

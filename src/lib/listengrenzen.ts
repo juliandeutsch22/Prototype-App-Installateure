@@ -18,22 +18,15 @@
 /**
  * Wie viele Artikel höchstens geholt werden.
  *
- * BIS HIERHER GAB ES KEINE GRENZE — in sechs Ansichten, vier davon als
- * Live-Abo. Bei ein paar hundert von Hand gepflegten Artikeln ist das
- * harmlos; es wächst nur ohne jedes Signal, und bemerkt würde es an dem Tag,
- * an dem die Anwendung stehen bleibt.
+ * Sie begrenzt nur, was Schein und Einsatzplanung vorab auf das Gerät holen:
+ * Vorschläge ohne Wartezeit und die Namen der schon gewählten Artikel.
  *
- * TAUSEND, nicht mehr: ein von Hand gepflegter Katalog liegt bei einigen
- * hundert Artikeln, die Grenze greift also heute nirgends. Sie ist eine
- * Sicherung, keine Portionierung — und wo sie doch greift, sagt es die
- * Ansicht und lädt auf Knopfdruck nach.
- *
- * WAS SIE NICHT LÖST: einen Datanorm-Import. Ein Großhandelskatalog hat
- * 50.000 bis 500.000 Artikel, und dann ist eine Suche über den geladenen
- * Bestand nutzlos, egal wie hoch die Grenze steht. Dafür braucht es eine
- * serverseitige Suche — eine eigene Entscheidung mit eigenem Preis, siehe
- * `features/projects/baustellenSuche.ts`. Diese Grenze ist die Vorbedingung
- * dafür, nicht der Ersatz.
+ * NICHT, WEIL SIE NIE GREIFT: ein eingespielter Großhandelskatalog hat 50.000
+ * bis 500.000 Artikel, dort greift sie immer. Es fehlt trotzdem nichts, denn
+ * gesucht wird in der Datenbank über den ganzen Katalog (`useKatalogSuche`),
+ * und gewählte Artikel darüber hinaus kommen nach Kennung (`katalogNachIds`).
+ * Tausend sind ein von Hand gepflegter Katalog ganz und beim eingespielten
+ * noch eine kleine Antwort.
  */
 export const KATALOG_GRENZE = 1000;
 
