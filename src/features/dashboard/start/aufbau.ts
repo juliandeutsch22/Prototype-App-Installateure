@@ -39,6 +39,7 @@ import {
   ruecklassWirdFaellig,
   garantieEndet,
   garantienBald,
+  rueckgabeNachRechnung,
   unbesetzteEinsaetze,
   eingeteilteFehlen,
   neueScheineAbschnitt,
@@ -356,6 +357,7 @@ function buchhaltung(d: StartDaten, u: Umfeld): Startseite {
     d.forderungen ? erlaubt(ueberfaelligNichtMahnbar(d.forderungen.ueberfaelligNichtMahnbar, u.heute), u) : null,
     d.forderungen ? erlaubt(ruecklassWirdFaellig(d.forderungen.ruecklassBald), u) : null,
     d.garantien ? erlaubt(garantieEndet(d.garantien, u.heute), u) : null,
+    erlaubt(rueckgabeNachRechnung(d.rueckgaben ?? []), u),
     nichtVerrechnet(d, u),
     // K-4: ein Widerruf über den Link — die Buchhaltung rechnet nichts ab, was nicht mehr gilt.
     erlaubt(offeneWiderrufe(d.offeneWiderrufe ?? []), u),
@@ -631,6 +633,16 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         status: { text: g[0].ruecklassGarantieBis! < h ? `seit ${tagKurz(g[0].ruecklassGarantieBis!)}` : `ab ${tagKurz(g[0].ruecklassGarantieBis!)}`, ton: 'warn' },
       }));
     }
+  }
+  // Schon verrechnete Ware, die zurückkam (G-10) — bei einer führt die Zeile gleich zur Rechnung.
+  const rueck = rueckgabeNachRechnung(d.rueckgaben ?? []);
+  if (rueck) {
+    themen.push(wenn(rueck.anzahl === 1 ? rueck.zeilen[0].to! : ZIEL.rechnungen, {
+      key: 'rueckgabe', wann: 'woche',
+      titel: `${anzahl(rueck.anzahl, 'Rückgabe', 'Rückgaben')} nach Rechnung`,
+      detail: `${rueck.zeilen[0].detail} — Gutschrift klären`,
+      status: rueck.zeilen[0].status,
+    }));
   }
   if (d.basiszinsFehltAb) {
     // Seit Paket 2 (03.10.2026) ein Reiter für Buchhaltung und Leitung.

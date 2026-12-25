@@ -124,6 +124,10 @@ const gespeicherteMahnungen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(asy
 /** Beglichene Rechnungen mit offenen Mahnkosten (Paket 24, G-8) — ab Werk keine. */
 const offeneMahnkosten = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
 const zuruecknehmen = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+/** Rückgaben auf schon verrechnete Ware (G-10) — im Normalfall keine. */
+const rueckgabenZu = vi.fn<(id?: string) => Promise<unknown[]>>(async () => []);
+const rueckgabeKlaeren = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const rueckgabeOeffnen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const verzichten = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const verzichtAufheben = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const reihenfolge: string[] = [];
@@ -299,6 +303,9 @@ vi.mock('@/lib/db/invoices', async () => {
     listMahnungenZurRechnung: (...a: unknown[]) => gespeicherteMahnungen(...a),
     mahnkostenOffen: (...a: unknown[]) => offeneMahnkosten(...a),
     mahnungZuruecknehmen: (...a: unknown[]) => zuruecknehmen(...a),
+    rueckgabenNachRechnung: (id?: string) => rueckgabenZu(id),
+    rueckgabeKlaeren: (...a: unknown[]) => rueckgabeKlaeren(...a),
+    rueckgabeWiederOeffnen: (id: string) => rueckgabeOeffnen(id),
     mahnkostenVerzichten: (...a: unknown[]) => verzichten(...a),
     mahnkostenVerzichtAufheben: (...a: unknown[]) => verzichtAufheben(...a),
     zahlstandNeuRechnen: (id: string) => zahlstandNeu(id),
@@ -4045,8 +4052,26 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
     const bestaetigen = await bisZurVorschau('schluss');
     await userEvent.click(await screen.findByRole('checkbox', { name: /RE-2026-1001/ }));
 
-    expect(screen.getByText(/wäre eine Gutschrift/)).toBeTruthy();
+    const meldung = screen.getByText(/Die Abzüge übersteigen die Gesamtleistung um/).closest('[role="alert"]') as HTMLElement;
+    expect(meldung).toBeTruthy();
     expect((bestaetigen as HTMLButtonElement).disabled).toBe(true);
+
+    /*
+      DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24). Gegenprobe: vorher
+      stand hier nur, dass es nicht geht — ohne Schritte und ohne Sprung.
+    */
+    expect(meldung).toHaveTextContent('Zuerst eine abgezogene Rechnung niedriger neu ausstellen');
+    expect(screen.queryByText(/kann diese App noch nicht/)).toBeNull();
+    await userEvent.click(within(meldung).getByRole('button', { name: 'Anzeigen' }));
+    const schritte = within(meldung).getAllByRole('listitem').map((l) => l.textContent);
+    expect(schritte).toHaveLength(4);
+    expect(schritte[0]).toContain('Stornieren und neu ausstellen');
+    expect(schritte[2]).toContain('Guthaben zurückzahlen');
+    // Der Sprung öffnet die Anzahlungsrechnung — die begonnene Schlussrechnung bleibt darunter stehen.
+    await userEvent.click(screen.getByRole('button', { name: 'RE-2026-1001 öffnen' }));
+    const fenster = await screen.findByRole('dialog', { name: /RE-2026-1001/ });
+    await userEvent.click(within(fenster).getAllByRole('button', { name: /schließen/i })[0]);
+    expect(screen.getByText(/Die Abzüge übersteigen die Gesamtleistung um/)).toBeInTheDocument();
   });
 
   it('bietet keine Rechnung an, die Belege verbraucht hat', async () => {
@@ -7785,6 +7810,81 @@ describe('Mahnung zurücknehmen (G-7)', () => {
     const fenster = await rechnungOeffnen('RE-2026-0077');
     await within(fenster).findByRole('button', { name: /Mahnung vom 20\.08\.2026/ });
     expect(within(fenster).queryByRole('button', { name: 'Zurücknehmen …' })).toBeNull();
+  });
+});
+
+/*
+  RÜCKGABE NACH DER RECHNUNG (Paket 24, G-10 Teil 1).
+  Gegenprobe: ohne die Änderung gibt es weder den Abschnitt noch den Vermerk.
+*/
+describe('Rückgabe nach der Rechnung (G-10)', () => {
+  const rechnung = {
+    id: 'r9', companyId: 'perl', invoiceNumber: 'RE-2026-0099', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-07-01', dueDate: '2026-07-15', totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2,
+    paymentStatus: 'Offen',
+  } as unknown as Invoice & { id: string };
+  const offen = {
+    id: 'o1', rechnungId: 'r9', rechnungNummer: 'RE-2026-0099', kunde: 'Familie Huber', artikel: 'Muffe', einheit: 'Stk',
+    menge: 2, netto: 24, am: Date.UTC(2026, 7, 21, 10),
+  };
+  const geklaert = {
+    ...offen, netto: undefined, geklaertAm: Date.UTC(2026, 7, 24, 10), geklaertVonName: 'Bettina Buch', vermerk: 'zurückgezahlt',
+  };
+  beforeEach(() => {
+    rechnungen = [rechnung];
+    rueckgabenZu.mockReset().mockResolvedValue([]);
+    rueckgabeKlaeren.mockClear();
+    rueckgabeOeffnen.mockClear();
+  });
+  afterEach(() => { rueckgabenZu.mockReset().mockResolvedValue([]); });
+  const abschnitt = (fenster: HTMLElement) => within(fenster).findByRole('region', { name: 'Rückgaben nach der Rechnung' });
+
+  it('steht an der Rechnung und lässt sich nur mit Angabe als geklärt vermerken', async () => {
+    rueckgabenZu.mockResolvedValue([offen]);
+    zeige();
+    const teil = await abschnitt(await rechnungOeffnen('RE-2026-0099'));
+    expect(rueckgabenZu).toHaveBeenCalledWith('r9');
+    expect(teil).toHaveTextContent(/2 Stk Muffe/);
+    expect(teil).toHaveTextContent(/zurück am 21\.08\.2026/);
+    expect(teil).toHaveTextContent(/24,00 netto/);
+    await userEvent.click(within(teil).getByRole('button', { name: 'Als geklärt vermerken …' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Rückgabe geklärt?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Als geklärt vermerken' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte angeben, wie es geklärt wurde');
+    expect(rueckgabeKlaeren).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText(/^Wie geklärt/), 'zurückgezahlt');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Als geklärt vermerken' }));
+    await waitFor(() => expect(rueckgabeKlaeren).toHaveBeenCalledWith('o1', 'zurückgezahlt'));
+    expect(await screen.findByText('Rückgabe als geklärt vermerkt')).toBeInTheDocument();
+  });
+
+  it('geklärt: mit Tag, Namen und Vermerk — und wieder zu öffnen', async () => {
+    rueckgabenZu.mockResolvedValue([geklaert]);
+    zeige();
+    const teil = await abschnitt(await rechnungOeffnen('RE-2026-0099'));
+    expect(teil).toHaveTextContent('Geklärt am 24.08.2026 von Bettina Buch: zurückgezahlt');
+    await userEvent.click(within(teil).getByRole('button', { name: 'Wieder öffnen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rückgabe wieder öffnen?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Wieder öffnen' }));
+    await waitFor(() => expect(rueckgabeOeffnen).toHaveBeenCalledWith('o1'));
+  });
+
+  it('gleich bleibt: ohne Rückgabe kein Abschnitt, und die Projektleitung wird nicht gefragt', async () => {
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0099');
+    await waitFor(() => expect(rueckgabenZu).toHaveBeenCalled());
+    expect(within(fenster).queryByRole('region', { name: 'Rückgaben nach der Rechnung' })).toBeNull();
+    cleanup();
+    rueckgabenZu.mockClear();
+    (authWert.user as { role: string }).role = 'Projektleiter';
+    try {
+      zeige();
+      await rechnungOeffnen('RE-2026-0099');
+      expect(rueckgabenZu).not.toHaveBeenCalled();
+    } finally {
+      (authWert.user as { role: string }).role = 'Buchhaltung';
+    }
   });
 });
 

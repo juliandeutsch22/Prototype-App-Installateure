@@ -186,7 +186,8 @@ export interface MitAbzug {
   /**
    * Gesetzt, wenn die Abzüge die Gesamtleistung übersteigen.
    *
-   * Das wäre eine Gutschrift, und die kann diese App noch nicht: Zahlungsstand,
+   * Das wäre eine Gutschrift; der Weg der App ist, eine abgezogene Rechnung
+   * niedriger neu auszustellen (G-10). Eine negative Rechnung gibt es nicht: Zahlungsstand,
    * offene Posten und Mahnlauf rechnen alle mit einer Forderung, die man
    * begleichen kann. Der Fall wird deshalb BENANNT und nicht auf null gekappt
    * — gekappt verschwände der Betrag, den der Betrieb zurückschuldet.

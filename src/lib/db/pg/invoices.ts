@@ -1098,6 +1098,53 @@ export async function mahnkostenOffen(companyId: string): Promise<MahnkostenOffe
   });
 }
 
+/** Eine Rückgabe auf Ware, die der Kunde schon verrechnet bekam (G-10). */
+export interface RueckgabeNachRechnung {
+  id: string;
+  rechnungId: string;
+  rechnungNummer: string;
+  kunde: string;
+  artikel: string;
+  einheit: string;
+  /** Was zu viel verrechnet ist — höchstens die zurückgegebene Menge. */
+  menge: number;
+  /** Dieser Teil zum Preis der Rechnung; bei einer geklärten nicht mehr gerechnet. */
+  netto?: number;
+  /** Wann das Lager sie angenommen hat. */
+  am: number;
+  geklaertAm?: number;
+  geklaertVonName?: string;
+  vermerk?: string;
+}
+
+/** Offen über alle Baustellen — oder mit Rechnung alles zu ihr, auch das Geklärte. */
+export async function rueckgabenNachRechnung(rechnungId?: string): Promise<RueckgabeNachRechnung[]> {
+  const zeilen = await rpcAlle<{
+    retoure_id: string; invoice_id: string; invoice_number: string; customer_name: string; artikel: string; einheit: string | null;
+    menge: number | string; netto: number | string | null; am: string;
+    geklaert_am: string | null; geklaert_von_name: string | null; vermerk: string | null;
+  }>('rueckgaben_nach_rechnung', { p_invoice: rechnungId ?? null });
+  return zeilen.map((z) => ({
+    id: z.retoure_id, rechnungId: z.invoice_id, rechnungNummer: z.invoice_number, kunde: z.customer_name,
+    artikel: z.artikel, einheit: z.einheit || 'Stk', menge: Number(z.menge), am: Date.parse(z.am),
+    ...(z.netto != null ? { netto: Number(z.netto) } : {}),
+    ...(z.geklaert_am ? { geklaertAm: Date.parse(z.geklaert_am) } : {}),
+    ...(z.geklaert_von_name ? { geklaertVonName: z.geklaert_von_name } : {}),
+    ...(z.vermerk ? { vermerk: z.vermerk } : {}),
+  }));
+}
+
+/** Vermerken, wie die Rückgabe mit dem Kunden geklärt wurde — sie verschwindet damit von der Startseite. */
+export async function rueckgabeKlaeren(id: string, vermerk: string): Promise<void> {
+  const { error } = await derClient().rpc('rueckgabe_klaeren', { p_retoure: id, p_vermerk: vermerk });
+  if (error) throw new Error(error.message);
+}
+
+export async function rueckgabeWiederOeffnen(id: string): Promise<void> {
+  const { error } = await derClient().rpc('rueckgabe_wieder_oeffnen', { p_retoure: id });
+  if (error) throw new Error(error.message);
+}
+
 /** Auf die offenen Mahnkosten einer beglichenen Rechnung verzichten — Vermerk mit Grund, kein Eingang (G-8). */
 export async function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
   const { error } = await derClient().rpc('mahnkosten_verzichten', { p_invoice: rechnungId, p_grund: grund });

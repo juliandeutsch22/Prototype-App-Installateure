@@ -646,11 +646,15 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   mit „Kommissionsware aus dem Lager nehmen …“ herausnimmt (M6). Grund
   Altdaten: ob ein Artikel geführt werden soll, entscheidet der Betrieb, nicht
   eine Rechnung über alte Lieferungen.
-- **Eine Gutschrift an den Kunden ist in der App ein Hinweis** (M7);
-  Rechnungspositionen kennen keine negative Menge und keinen negativen Preis.
-  Grund fachlich und rechtlich: eine ausgestellte Rechnung wird über Storno
-  und neue Rechnung berichtigt — seit V6 in einem Zug mit „Stornieren und neu
-  ausstellen“.
+- **Eine Gutschrift an den Kunden ist in der App ein Hinweis** (M7; berichtigt
+  mit Paket 24, G-10). Von Hand lässt sich keine Position mit negativer Menge
+  oder negativem Preis eintragen; technisch gibt es negative Zeilen schon, beim
+  Abzug bezahlter Teile einer Pauschale (`pauschale.ts`). Grund fachlich und
+  rechtlich: eine ausgestellte Rechnung wird über Storno und neue Rechnung
+  berichtigt — seit V6 in einem Zug mit „Stornieren und neu ausstellen“. Seit
+  Paket 24 bleibt die Rückgabe auf der Startseite und an der Rechnung stehen,
+  bis sie richtiggestellt oder als geklärt vermerkt ist. Ein eigener Beleg
+  „Rechnungskorrektur“ (G-10, Teil 2) wartet auf die Kanzlei (K-10).
 - **Die Höchstmenge einer Retoure kennt nur das in der App Ausgegebene** (M7);
   Ware von woanders wird ohne Baustelle erfasst, die Meldung sagt das. Grund
   fachlich: anderswo bezogene Ware ist nicht belegt.
@@ -1350,6 +1354,14 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   bezahlt werden. Grund: Altdaten — sie stehen bei der Kanzlei schon als Forderung mit Umsatzsteuer.
 - **Eine abgezogene, noch nicht ganz bezahlte Anzahlung ist im Export ein Hinweis** (K-1 c). Grund: liegt
   bei der Kanzlei — wie ihre Umsatzsteuer zwischen Schlussrechnung und Zahlung gebucht wird, sagt sie.
+
+### Paket 24, Rückgabe nach der Rechnung (25.12.2026)
+
+- **Erkannt wird ein Artikel am Katalogeintrag oder am gleichen Namen** (G-10). Steckt er in einer
+  Pauschale oder steht er mit anderem Text auf der Rechnung, erscheint die Rückgabe nicht. Grund:
+  fachlich — geraten wird nicht, eine falsche Zeile schickte den Betrieb zum Kunden.
+- **Der genannte Betrag ist der der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung** (G-10).
+  Grund: fachlich — was der Kunde bekommt, vereinbart der Betrieb; die Zeile sagt, worum es geht.
 
 ### Mit P-9 entfallen (24.12.2026)
 

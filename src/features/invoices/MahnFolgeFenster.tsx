@@ -4,15 +4,65 @@ import type { Invoice, Mahnung } from '@/types';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import { useToast } from '@/components/Toast';
-import { mahnkostenVerzichtAufheben, mahnkostenVerzichten, mahnungZuruecknehmen } from '@/lib/db/invoices';
+import {
+  mahnkostenVerzichtAufheben, mahnkostenVerzichten, mahnungZuruecknehmen, rueckgabeKlaeren, rueckgabeWiederOeffnen,
+  type RueckgabeNachRechnung,
+} from '@/lib/db/invoices';
 import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
+import { menge } from '@/lib/menge';
 import { TEXTE, type Mahnstufe } from './mahnung';
 
 export type MahnFolge =
   | { art: 'zuruecknehmen'; inv: WithId<Invoice>; mahnung: Mahnung }
   | { art: 'verzichten'; inv: WithId<Invoice>; offen: number }
-  | { art: 'aufheben'; inv: WithId<Invoice> };
+  | { art: 'aufheben'; inv: WithId<Invoice> }
+  // Keine Mahnung, aber dieselbe Rückfrage mit Pflichttext — ein eigenes Fenster wäre eine Kopie davon (G-10).
+  | { art: 'rueckgabe'; inv: WithId<Invoice>; rueckgabe: RueckgabeNachRechnung };
+
+/** Titel, Text und Knopf je Rückfrage; `feld` fehlt, wo nichts anzugeben ist. */
+function worte(f: MahnFolge): { titel: string; text: string; knopf: string; feld?: { name: string; beispiel: string } } {
+  const nummer = f.inv.invoiceNumber;
+  switch (f.art) {
+    case 'verzichten':
+      return {
+        titel: 'Auf Mahnkosten verzichten?',
+        text: `${euro(f.offen)} Mahnspesen und Zinsen zu ${nummer} fordert der Betrieb dann nicht mehr. Es wird keine Zahlung gebucht.`,
+        knopf: 'Verzichten',
+        feld: { name: 'Grund', beispiel: 'z. B. Stammkunde' },
+      };
+    case 'aufheben':
+      return {
+        titel: 'Verzicht aufheben?',
+        text: `Die Mahnkosten zu ${nummer} stehen dann wieder als offen da.`,
+        knopf: 'Verzicht aufheben',
+      };
+    case 'rueckgabe': {
+      const ware = `${menge(f.rueckgabe.menge, f.rueckgabe.einheit)} ${f.rueckgabe.artikel}`;
+      return f.rueckgabe.geklaertAm
+        ? {
+            titel: 'Rückgabe wieder öffnen?',
+            text: `${ware} zu ${nummer}: Der Vermerk „${f.rueckgabe.vermerk ?? ''}“ entfällt. Solange die Ware zu viel verrechnet ist, steht sie wieder auf der Startseite.`,
+            knopf: 'Wieder öffnen',
+          }
+        : {
+            titel: 'Rückgabe geklärt?',
+            text: `${ware} zu ${nummer} steht dann nicht mehr auf der Startseite. An der Rechnung und am Zahlstand ändert der Vermerk nichts.`,
+            knopf: 'Als geklärt vermerken',
+            feld: { name: 'Wie geklärt', beispiel: 'z. B. mit der nächsten Rechnung vereinbart' },
+          };
+    }
+    case 'zuruecknehmen':
+      return {
+        titel: `${schreibenVon(f.mahnung)} zurücknehmen?`,
+        text: `${nummer} geht auf den Stand vor dem ${datumAT(f.mahnung.datum)} zurück: Stufe, Frist und Mahnspesen. Das Schreiben bleibt als zurückgenommen an der Rechnung stehen.`,
+        knopf: 'Zurücknehmen',
+        feld: { name: 'Grund', beispiel: 'z. B. Zahlung war schon da' },
+      };
+  }
+}
+
+const schreibenVon = (m: Mahnung) => TEXTE[m.stufe as Mahnstufe]?.titel ?? 'Mahnung';
 
 /** Die Rückfragen dazu — der Grund ist Pflicht, die Datenbank verlangt ihn ebenso; der Dialog bleibt bei einem Fehler offen. */
 export default function MahnFolgeFenster({ folge: offen, onClose }: { folge: MahnFolge | null; onClose: () => void }) {
@@ -26,19 +76,26 @@ export default function MahnFolgeFenster({ folge: offen, onClose }: { folge: Mah
     setZuletzt(offen);
   }, [offen]);
   const folge = offen ?? zuletzt;
-  const nummer = folge?.inv.invoiceNumber ?? '';
-  const schreiben = folge?.art === 'zuruecknehmen' ? TEXTE[folge.mahnung.stufe as Mahnstufe]?.titel ?? 'Mahnung' : '';
+  const wort = folge ? worte(folge) : null;
 
   async function ausfuehren() {
     if (!offen || !folge) return;
     const text = grund.trim();
-    if (folge.art !== 'aufheben' && !text) throw new Error('Bitte einen Grund angeben — er steht an der Rechnung.');
+    if (wort?.feld && !text) {
+      throw new Error(folge.art === 'rueckgabe'
+        ? 'Bitte angeben, wie es geklärt wurde — es steht an der Rechnung.'
+        : 'Bitte einen Grund angeben — er steht an der Rechnung.');
+    }
     if (folge.art === 'zuruecknehmen') {
       await mahnungZuruecknehmen(folge.mahnung.id, text);
-      toast.success(`${schreiben} zurückgenommen`);
+      toast.success(`${schreibenVon(folge.mahnung)} zurückgenommen`);
     } else if (folge.art === 'verzichten') {
       await mahnkostenVerzichten(folge.inv.id, text);
       toast.success(`Auf Mahnkosten verzichtet: ${euro(folge.offen)}`);
+    } else if (folge.art === 'rueckgabe') {
+      if (folge.rueckgabe.geklaertAm) await rueckgabeWiederOeffnen(folge.rueckgabe.id);
+      else await rueckgabeKlaeren(folge.rueckgabe.id, text);
+      toast.success(folge.rueckgabe.geklaertAm ? 'Rückgabe wieder offen' : 'Rückgabe als geklärt vermerkt');
     } else {
       await mahnkostenVerzichtAufheben(folge.inv.id);
       toast.success('Verzicht aufgehoben');
@@ -49,31 +106,19 @@ export default function MahnFolgeFenster({ folge: offen, onClose }: { folge: Mah
   return (
     <ConfirmDialog
       open={!!offen}
-      title={
-        folge?.art === 'verzichten' ? 'Auf Mahnkosten verzichten?'
-          : folge?.art === 'aufheben' ? 'Verzicht aufheben?'
-            : `${schreiben} zurücknehmen?`
-      }
-      message={
-        folge?.art === 'verzichten'
-          ? `${euro(folge.offen)} Mahnspesen und Zinsen zu ${nummer} fordert der Betrieb dann nicht mehr. Es wird keine Zahlung gebucht.`
-          : folge?.art === 'aufheben'
-            ? `Die Mahnkosten zu ${nummer} stehen dann wieder als offen da.`
-            : folge
-              ? `${nummer} geht auf den Stand vor dem ${datumAT(folge.mahnung.datum)} zurück: Stufe, Frist und Mahnspesen. Das Schreiben bleibt als zurückgenommen an der Rechnung stehen.`
-              : undefined
-      }
-      confirmLabel={folge?.art === 'verzichten' ? 'Verzichten' : folge?.art === 'aufheben' ? 'Verzicht aufheben' : 'Zurücknehmen'}
+      title={wort?.titel ?? ''}
+      message={wort?.text}
+      confirmLabel={wort?.knopf}
       confirmTone="primary"
       mitEnter
       onCancel={onClose}
       onConfirm={ausfuehren}
     >
-      {folge && folge.art !== 'aufheben' && (
+      {wort?.feld && (
         <InputField
-          id="mahnfolge-grund" label="Grund" required pflicht maxLength={500} value={grund}
+          id="mahnfolge-grund" label={wort.feld.name} required pflicht maxLength={500} value={grund}
           onChange={(e) => setGrund(e.target.value)}
-          placeholder={folge.art === 'verzichten' ? 'z. B. Stammkunde' : 'z. B. Zahlung war schon da'}
+          placeholder={wort.feld.beispiel}
         />
       )}
     </ConfirmDialog>

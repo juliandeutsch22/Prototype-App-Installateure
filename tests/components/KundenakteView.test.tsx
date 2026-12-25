@@ -88,6 +88,7 @@ vi.mock('@/lib/db/quotes', () => ({
 vi.mock('@/lib/db/invoices', () => ({
   listInvoicesForCustomer: (b: string, k: string) => listInvoicesForCustomer(b, k),
   listMahnungenZurRechnung: async () => [],
+  rueckgabenNachRechnung: async () => [],
 }));
 vi.mock('@/lib/db/wartungen', () => ({
   listWartungenForCustomer: () => listWartungenForCustomer(),

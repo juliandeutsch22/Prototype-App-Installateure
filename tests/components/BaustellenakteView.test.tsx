@@ -165,6 +165,7 @@ vi.mock('@/lib/db/invoices', () => ({
   scheineAufRechnung: (c: string, ids: string[]) => scheineAufRechnung(c, ids),
   listInvoicesForProject: () => listInvoicesForProject(),
   listMahnungenZurRechnung: () => listMahnungenZurRechnung(),
+  rueckgabenNachRechnung: async () => [],
 }));
 
 /*

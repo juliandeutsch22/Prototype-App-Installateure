@@ -2456,17 +2456,18 @@ export default function InvoicesView() {
       return;
     }
     /*
-      EINE NEGATIVE SCHLUSSRECHNUNG IST EINE GUTSCHRIFT, und die gibt es hier
-      noch nicht: Zahlungsstand, offene Posten und Mahnlauf rechnen alle mit
+      EINE NEGATIVE SCHLUSSRECHNUNG WÄRE EINE GUTSCHRIFT, und sie entsteht
+      hier nicht: Zahlungsstand, offene Posten und Mahnlauf rechnen alle mit
       einer Forderung, die man begleichen kann. Abgewiesen statt auf null
       gekappt — gekappt verschwände der Betrag, den der Betrieb dem Kunden
       zurückschuldet, lautlos und zu seinen Gunsten. Die Datenbank weist es
-      ebenso ab; hier steht der Grund, bevor die Nummer verbraucht ist.
+      ebenso ab; hier steht der Grund, bevor die Nummer verbraucht ist. Der
+      Weg, den die App hat, steht bei den Abzügen (G-10).
     */
     if (summen.gutschrift) {
       setError(
-        'Die abgezogenen Rechnungen übersteigen die Gesamtleistung. Das wäre eine Gutschrift, '
-          + 'und die kann diese App noch nicht — bitte im Büro von Hand klären.',
+        'Die Abzüge übersteigen die Gesamtleistung. Zuerst eine abgezogene Rechnung mit niedrigerem Betrag '
+          + 'neu ausstellen — die Schritte stehen bei den Abzügen.',
       );
       return;
     }
@@ -5156,14 +5157,15 @@ export default function InvoicesView() {
             und niemand erfuhr davon. Eine Position mit Minusmenge kennt die
             Rechnung nicht (Menge und Preis sind nie negativ); die Gutschrift
             stellt das Büro aus. Mit dem Anlegen verknüpft diese Rechnung die
-            Retoure (M2) — gesagt wird es hier, beim Zusammenstellen.
+            Retoure (M2) — gesagt wird es hier, beim Zusammenstellen; danach
+            bleibt sie an der Rechnung und auf der Startseite stehen (G-10).
           */}
           {gutschriften.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
                 Der Kunde hat diese Ware bezahlt und bekommt eine Gutschrift — oder sie wird mit ihm auf
-                dieser Rechnung vereinbart (etwa als Nachlass). Nach dem Anlegen steht der Hinweis nicht
-                mehr da.
+                dieser Rechnung vereinbart (etwa als Nachlass). Nach dem Anlegen steht die Rückgabe weiter an
+                der Rechnung mit der Ware und auf der Startseite, bis dort vermerkt ist, wie sie geklärt wurde.
               </p>}>
                 <p>Zurückgegeben, aber schon verrechnet.</p>
               </Hinweiszeile>
@@ -5256,11 +5258,33 @@ export default function InvoicesView() {
                 </p>
               )}
               {summen?.gutschrift && (
-                <p className="mt-3 text-meta font-normal text-danger" role="alert">
-                  Die Abzüge übersteigen die Gesamtleistung um {euro(-summen.totalBrutto)}. Das
-                  wäre eine Gutschrift, und die kann diese App noch nicht — sie lässt sich hier
-                  nicht anlegen.
-                </p>
+                /*
+                  DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24): Storno
+                  mit Neuausstellung, Umbuchen und Rückzahlen gibt es längst —
+                  die Meldung schickte trotzdem ins „Büro von Hand“.
+                */
+                <div className="mt-3">
+                  <Hinweiszeile stufe="fehl" role="alert" einzelheiten={
+                    <ol className="list-decimal space-y-1 pl-5">
+                      <li>Die abgezogene Rechnung öffnen, „Stornieren und neu ausstellen“ wählen und den Betrag senken.</li>
+                      <li>War sie schon bezahlt: Das Guthaben auf die neue Rechnung umbuchen — die App fragt nach dem Ausstellen.</li>
+                      <li>Was übrig bleibt, an der stornierten Rechnung mit „Guthaben zurückzahlen“ buchen.</li>
+                      <li>Diese Schlussrechnung neu beginnen — sie zieht dann den neuen Betrag ab.</li>
+                    </ol>
+                  }>
+                    <p>
+                      Die Abzüge übersteigen die Gesamtleistung um <b>{euro(-summen.totalBrutto)}</b>. Zuerst eine
+                      abgezogene Rechnung niedriger neu ausstellen.
+                    </p>
+                  </Hinweiszeile>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {steuer.passend.filter((r) => abzuege.some((a) => a.invoiceId === r.id)).map((r) => (
+                      <Button key={r.id} variant="secondary" onClick={() => setDetailFuer(r)}>
+                        {r.invoiceNumber} öffnen
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -5956,6 +5980,9 @@ export default function InvoicesView() {
                 }))
               : []}
             mahnkostenOffen={inv ? mahnkostenVon(inv) : 0}
+            onRueckgabe={inv && !nurLesen && !einblick
+              ? (r) => ausDemFenster(() => setMahnFolge({ art: 'rueckgabe', inv, rueckgabe: r }))()
+              : undefined}
             onMahnungLaden={(id) => void mahnungErneutLaden(id)}
             verlauf={inv && user && verlaufSichtbar(user.role, 'rechnung', !!einblick)
               ? <ObjektVerlauf companyId={user.companyId} objektart="rechnung" objektId={inv.id} />

@@ -219,3 +219,34 @@ Nachträge; „gilt ab“ ist ein festes Datum für alle Betriebe, keine Einstel
 | `exportUebergaben` (Probecontainer) | 9 grün | Auslöser aus: 3 rot |
 | `InvoicesView` (Vermerk, Zurücknehmen, Nachträge, Grund beim Löschen, Hinweise) | grün, 9 neu | Nachfrage und Abschnitt weg: 6 rot |
 | Person, Auskunft, Auszug, Journal, Zahlungen, Skonto, Mahnkosten, Mandantentrennung, Typen, Schema (Probecontainer) | grün bis auf die Speicher-Prüfung, die der Probecontainer nicht kennt | bleibt gleich |
+
+## G-10 Teil 1 — der Weg in der Meldung, die Rückgabe nach der Rechnung bleibt sichtbar
+
+**Die Meldung.** Übersteigen die Abzüge die Gesamtleistung, hieß es „das kann diese App noch nicht“. Den Weg gibt es
+aber: abgezogene Rechnung niedriger neu ausstellen, Guthaben umbuchen, Rest zurückzahlen, Schlussrechnung neu
+beginnen. Die Meldung nennt ihn und öffnet die abgezogene Rechnung; die begonnene Vorschau bleibt darunter stehen.
+Abgewiesen wird die negative Schlussrechnung wie bisher, in der App und in der Datenbank.
+
+**Die Rückgabe** (`20261227090000_rueckgabe_nach_rechnung.sql`).
+
+- `rueckgaben_nach_rechnung` rechnet, was zu viel verrechnet ist: Verrechnetes minus was auf der Baustelle blieb,
+  höchstens die Rückgabe. Gerechnet statt gespeichert, darum stehen auch alte Fälle da, und die Zeile verschwindet mit
+  der richtig neu ausgestellten Rechnung.
+- `rueckgabe_klaeren` und `rueckgabe_wieder_oeffnen`: Vermerk mit Pflichttext in `rueckgaben_geklaert`. Er ändert
+  weder Rechnung noch Zahlstand. Lesen dürfen Buchhaltung, Spitze und Support, schreiben nicht der Support.
+- Startseite: Abschnitt bei der Buchhaltung, eine Zeile bei der Leitung, beide abwählbar. Rechnungsfenster: eigener
+  Abschnitt, in Kunden- und Baustellenakte nur zum Lesen.
+- Datenauskunft und Löschen einer Person kennen die Tabelle.
+
+**Benannte Grenzen.** Ein Artikel in einer Pauschale oder mit anderem Text ohne Katalogbezug wird nicht erkannt
+(fachlich: geraten wird nicht). Der Betrag ist der der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung
+(fachlich: wie er sich aufteilt, vereinbart der Betrieb). Bei verschiedenen Einheiten steht die ganze Rückgabe da.
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `rueckgabeNachRechnung` (Probecontainer) | 10 grün | je eine Regel aus („nach der Rechnung“, Abzug, Schein, Geklärtes, Einheit): je 1 rot |
+| `startseite`, `InvoicesView` (Zeilen, Abschnitt, Vermerk, Meldung mit Weg und Sprung) | grün, 6 neu | Ansicht, Fenster und Startseite in alter Fassung: 6 rot |
+| `supportEinblickWaechter`, `schema`, `schreibt`, `personLoeschen`, `mandantenTrennung` (Probecontainer) | grün bis auf die Speicher-Prüfung | bleibt gleich |
+
+**Mit berichtigt:** `export_uebergaben` und `export_nachtraege` (G-9) hatten den Riegel gegen Schreiben im
+Supporteinblick nicht; `schema.test.ts` meldete es. Er steht jetzt in `20261227080000`.

@@ -198,6 +198,20 @@ export function mahnkostenOffen(companyId: string): Promise<pg.MahnkostenOffen[]
   return pg.mahnkostenOffen(companyId);
 }
 
+export type { RueckgabeNachRechnung } from './pg/invoices';
+
+export function rueckgabenNachRechnung(rechnungId?: string): Promise<pg.RueckgabeNachRechnung[]> {
+  return pg.rueckgabenNachRechnung(rechnungId);
+}
+
+export function rueckgabeKlaeren(id: string, vermerk: string): Promise<void> {
+  return pg.rueckgabeKlaeren(id, vermerk);
+}
+
+export function rueckgabeWiederOeffnen(id: string): Promise<void> {
+  return pg.rueckgabeWiederOeffnen(id);
+}
+
 export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
   return pg.mahnkostenVerzichten(rechnungId, grund);
 }

@@ -382,6 +382,7 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   anforderungen_fuer_andere_erfasst: VERMERK,
   abholbereit_trotz_fehlbestand: VERMERK,
   exporte_uebergeben: { auf: 'Übergaben an die Kanzlei und Nachträge' },
+  rueckgaben_geklaert: { auf: 'Geklärte Rückgaben nach der Rechnung' },
   export_nachtraege: { auf: 'Übergaben an die Kanzlei und Nachträge' },
   mahnungen_ausgestellt: { auf: 'Mahnungen' },
   mahnungen_zurueckgenommen: { auf: 'Mahnungen' },
