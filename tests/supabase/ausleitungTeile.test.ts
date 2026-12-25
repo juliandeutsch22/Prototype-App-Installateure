@@ -20,6 +20,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { admin, API, ANON, SERVICE, betriebAnlegen, konto, type Konto } from './helfer';
+import { functionRufen } from './laufzeit';
 import {
   ausleitungsPfad, ausleitungsPraefix, TEIL_BYTES, teilPfad,
 } from '@shared/ausleitungPlan';
@@ -34,7 +35,7 @@ let chef: Konto;
 let db: Client;
 
 async function ausleiten() {
-  const r = await fetch(`${API}/functions/v1/daten-ausleitung`, {
+  const r = await functionRufen(`${API}/functions/v1/daten-ausleitung`, {
     method: 'POST',
     headers: { apikey: ANON, Authorization: `Bearer ${chef.token}` },
   });
