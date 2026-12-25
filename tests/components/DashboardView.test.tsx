@@ -274,11 +274,6 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     }),
   };
 });
-vi.mock('@/lib/db/monatsbilanzen', () => ({
-  bilanzMarker: vi.fn(async () => null),
-  listBilanzen: vi.fn(async () => []),
-  monatVon: (d: string) => d.slice(0, 7),
-}));
 
 /** Die Rüstliste zur ersten Baustelle — Material, das mitkommen soll. */
 const ruestlisten: { wert: unknown[] } = { wert: [] };

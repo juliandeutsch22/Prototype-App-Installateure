@@ -25,14 +25,13 @@ export interface Grosshaendler {
   active: boolean;
 }
 
-/** Wie viele Grosshändler ein Betrieb führt — eine Handvoll, nicht tausend. */
-const GROSSHAENDLER_GRENZE = 200;
-
+/**
+ * ALLE Großhändler (Paket 28): bis 25.12.2026 stand hier eine Grenze von 200,
+ * von der die Ansicht nichts sagte — der 201. fehlte still in jeder Auswahl,
+ * und wer ihn sucht, legt ihn ein zweites Mal an. `abfragen` blättert.
+ */
 export function listGrosshaendler(companyId: string): Promise<WithId<Grosshaendler>[]> {
-  return abfragen<Grosshaendler>('suppliers', companyId, {
-    sortiere: { feld: 'name' },
-    grenze: GROSSHAENDLER_GRENZE,
-  });
+  return abfragen<Grosshaendler>('suppliers', companyId, { sortiere: { feld: 'name' } });
 }
 
 export type GrosshaendlerDaten = Pick<Grosshaendler, 'name' | 'customerNumber' | 'contactLine' | 'bestellEmail'>;
@@ -343,18 +342,14 @@ export async function lieferantVorschlagGrund(materialId: string): Promise<Vorsc
 const POSTEN = 'einkauf_posten';
 
 /**
- * Wie viele offene eigene Posten ein Betrieb hat — eine Einkaufsliste, kein
- * Archiv. Gelieferte fallen heraus, und mehr als ein paar Dutzend offene
- * sind schon viel.
+ * Die offenen eigenen Posten — was noch nicht geliefert ist, und zwar ALLE:
+ * Älteste zuerst und eine stille Grenze von 500 hieß, dass gerade das eben
+ * Aufgeschriebene fehlt (Paket 28).
  */
-const POSTEN_GRENZE = 500;
-
-/** Die offenen eigenen Posten — was noch nicht geliefert ist. */
 export function listLagerPosten(companyId: string): Promise<WithId<EinkaufPosten>[]> {
   return abfragen<EinkaufPosten>(POSTEN, companyId, {
     wo: [{ art: 'leer', feld: 'geliefertAm' }],
     sortiere: { feld: 'createdAt' },
-    grenze: POSTEN_GRENZE,
   });
 }
 

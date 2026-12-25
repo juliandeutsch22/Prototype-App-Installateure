@@ -19,7 +19,7 @@ import { konditionenFehler, type KundenKonditionen } from '@/lib/kundenKondition
 import { uidFehler } from '@/lib/uid';
 import { leseZahl } from '@/lib/zahl';
 
-/** Mehr auf einmal ist kein Kundenstamm eines Installationsbetriebs, sondern eine falsche Datei. */
+/** Schutz vor einer falschen Datei; ein größerer Kundenstamm kommt in mehreren Dateien, die Meldung sagt es. */
 export const HOECHSTENS = 5000;
 
 type Feld =
@@ -246,7 +246,7 @@ export function pruefeKunden(zeilen: string[][]): KundenProbelauf {
 
   const befuellt = daten.filter((z) => z.some((x) => x.trim() !== '')).length;
   if (befuellt > HOECHSTENS) {
-    throw new Error(`Die Datei hat ${befuellt} Zeilen — höchstens ${HOECHSTENS} auf einmal.`);
+    throw new Error(`Die Datei hat ${befuellt} Zeilen — höchstens ${HOECHSTENS} auf einmal. Bitte auf mehrere Dateien aufteilen.`);
   }
 
   const kunden: KundenProbelauf['kunden'] = [];

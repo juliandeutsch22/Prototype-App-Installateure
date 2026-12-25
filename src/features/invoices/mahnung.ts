@@ -62,14 +62,6 @@ export const TEXTE: Record<Mahnstufe, StufenText> = {
 
 
 /**
- * Die Summe der Mahnspesen über alle Stufen — so viel verlangt eine Rechnung
- * höchstens, wenn sie alle drei durchläuft (Testbericht 30.09.2026, M22).
- */
-export function spesenSumme(spesen: number[] | undefined): number {
-  return cent((spesen ?? []).reduce((s, w) => s + (typeof w === 'number' && w > 0 ? w : 0), 0));
-}
-
-/**
  * Was die Maske zu den Mahnspesen sagt (M22): an Firmenkunden höchstens 40 €
  * je Rechnung — die Datenbank weist mehr ab (`companies_mahnspesen_grenze`);
  * an Privatkunden nur eine Warnung über 40 €, denn das Gesetz verlangt

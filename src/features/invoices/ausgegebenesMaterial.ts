@@ -181,16 +181,6 @@ export function materialAbgleich(
   };
 }
 
-/** Nur die Vorschläge — ohne `spaeter` genau wie vor M4. */
-export function materialOhneSchein(
-  ausgaben: Ausgabe[],
-  scheine: Array<Pick<WorkSheet, 'material'>>,
-  katalog: Material[],
-  spaeter?: NachDemStichtag,
-): MaterialVorschlag[] {
-  return materialAbgleich(ausgaben, scheine, katalog, spaeter).vorschlaege;
-}
-
 /**
  * WAS DIE RECHNUNG ALS VERRECHNET FESTHÄLT (M2, 16.11.2026): jede Ausgabe,
  * die ihre Vorschau gesehen hat — übernommen oder nicht, wie bisher. Bis

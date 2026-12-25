@@ -178,28 +178,41 @@ export interface UebernahmeErgebnis {
   veraltet: string[];
 }
 
+/** So viele Vorschläge nimmt die Datenbank je Befehl an (`bestellvorschlaege_uebernehmen`). */
+const VORSCHLAEGE_JE_BEFEHL = 500;
+
 /**
  * Die gewählten Vorschläge auf die Einkaufsliste — ein Befehl mit
  * Vorgangskennung (Vertrag M04a): wiederholt mit derselben Kennung, legt er
  * nichts doppelt an.
+ *
+ * MEHR ALS 500 GEHEN IN MEHREREN BEFEHLEN: vorgewählt sind alle, und wer nach
+ * dem Einspielen eines Katalogs 700 Vorschläge hatte, bekam nur „Höchstens 500
+ * auf einmal“ und hätte 200 einzeln abwählen müssen. Bricht der zweite Befehl
+ * ab, ist der erste gebucht; beim Wiederholen meldet die Datenbank dessen
+ * Artikel als „veraltet“ und legt nichts doppelt an (`erwartet`).
  */
 export async function bestellvorschlaegeUebernehmen(
   vorgang: string,
   posten: { materialId: string; menge: number; lieferantId: string | null; erwartet: number }[],
 ): Promise<UebernahmeErgebnis> {
-  const { data, error } = await derClient().rpc('bestellvorschlaege_uebernehmen', {
-    p_befehl: {
-      vorgang,
-      aktion: 'bestellvorschlaege',
-      posten: posten.map((p) => ({ artikel: p.materialId, menge: p.menge, lieferant: p.lieferantId, erwartet: { menge: p.erwartet } })),
-    },
-  });
-  if (error) throw new Error(error.message);
-  const r = (data ?? {}) as Roh;
+  const gesamt: UebernahmeErgebnis = { angelegt: 0, uebersprungen: [], veraltet: [] };
   const namen = (x: unknown) => ((x ?? []) as Roh[]).map((e) => String(e.name ?? ''));
-  return {
-    angelegt: ((r.angelegt ?? []) as unknown[]).length,
-    uebersprungen: namen(r.uebersprungen),
-    veraltet: namen(r.veraltet),
-  };
+  for (let ab = 0; ab === 0 || ab < posten.length; ab += VORSCHLAEGE_JE_BEFEHL) {
+    const { data, error } = await derClient().rpc('bestellvorschlaege_uebernehmen', {
+      p_befehl: {
+        // Jeder Befehl braucht seine eigene Kennung: dieselbe hieße „schon erledigt“.
+        vorgang: ab === 0 ? vorgang : crypto.randomUUID(),
+        aktion: 'bestellvorschlaege',
+        posten: posten.slice(ab, ab + VORSCHLAEGE_JE_BEFEHL)
+          .map((p) => ({ artikel: p.materialId, menge: p.menge, lieferant: p.lieferantId, erwartet: { menge: p.erwartet } })),
+      },
+    });
+    if (error) throw new Error(error.message);
+    const r = (data ?? {}) as Roh;
+    gesamt.angelegt += ((r.angelegt ?? []) as unknown[]).length;
+    gesamt.uebersprungen.push(...namen(r.uebersprungen));
+    gesamt.veraltet.push(...namen(r.veraltet));
+  }
+  return gesamt;
 }

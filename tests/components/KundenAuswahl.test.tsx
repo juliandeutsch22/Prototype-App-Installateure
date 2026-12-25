@@ -90,6 +90,24 @@ describe('KundenAuswahl', () => {
     expect(screen.getByRole('searchbox', { name: 'Kunde' })).toBeInTheDocument();
   });
 
+  it('wartet 300 ms nach dem letzten Zeichen — eine Abfrage, nicht eine je Taste', () => {
+    // `kundeWaehlen` überspringt den Verzug in den Seitenprüfungen (L-13); hier gilt er.
+    vi.useFakeTimers();
+    try {
+      render(<Formular />);
+      const feld = screen.getByRole('searchbox', { name: 'Kunde' });
+      for (const text of ['h', 'hu', 'hub']) {
+        fireEvent.change(feld, { target: { value: text } });
+        vi.advanceTimersByTime(299);
+        expect(searchCustomers).not.toHaveBeenCalled();
+      }
+      vi.advanceTimersByTime(1);
+      expect(searchCustomers.mock.calls.map((c) => c[1])).toEqual(['hub']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('zeigt höchstens acht Treffer', async () => {
     bestand = Array.from({ length: 30 }, (_, i) => kunde(`k${i}`, `Kunde ${i}`));
     render(<Formular />);

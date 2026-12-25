@@ -229,7 +229,6 @@ const DATEN = {
   },
   offenePosten: { ladeOffenePosten: 'D.offenePosten' },
   laeufe: { ladeLauf: 'null' },
-  monatsbilanzen: { bilanzMarker: 'null' },
   // Monatsabschluss (Z6): eine leere Liste — als NOOP blieben Zeiterfassung und Mitarbeiterübersicht weiß (15.11.2026).
   // Der Saldo der Zeiterfassung (N-D-2, D1-T4): ohne ihn stand „Dein Stammdatenblatt konnte nicht geladen werden“.
   // Der Gesamtsaldo je Person (Durchsicht 23.11.2026, Paket 19): als NOOP stand in jeder Zeile der Mitarbeiterübersicht „—“ und darunter „konnte nicht geladen werden“.
@@ -365,7 +364,6 @@ const FEST = {
     'export const getEingang = (_firma: string, id: string) => A(D.eingaenge.find((e) => e.id === id) ?? null);\n' +
     'export const getEingangZu = () => A(null);\n' +
     "export const zaehleOffeneEingaenge = () => { const offen = D.eingaenge.filter((e) => e.stand === 'offen'); return A({ offen: offen.length, dringend: offen.filter((e) => e.dringlichkeit === 'dringend').length, notfall: offen.filter((e) => e.dringlichkeit === 'notfall').length }); };\n",
-  monatsbilanzen: "export const monatVon = (d: string) => d.slice(0, 7);\n",
   zeitfelder: 'export const gemerkterFeldsatz = () => null;\n',
   // Ohne Wartende der Stand vom Server — gefiltert wie im Vorbild, sonst zeigte die Zeiterfassung die Buchungen aller.
   wartendeZeiten: 'export const mitWartenden = (server: Array<{ id: string; userId: string; date: string }>, _w: unknown, uid: string, imFenster: (d: string) => boolean, ohne?: string) =>\n' +

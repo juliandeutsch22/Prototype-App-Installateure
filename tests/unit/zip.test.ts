@@ -80,7 +80,8 @@ describe('ZIP', () => {
     expect(v.getUint32(ende, true)).toBe(0x06054b50);
     expect(v.getUint16(ende + 10, true)).toBe(65_535);
     expect(v.getUint32(ende - 20, true)).not.toBe(0x07064b50);
-  });
+    // Die 65.535 Einträge SIND die Aussage — sie brauchen allein rund 1,4 s, unter Last ein Mehrfaches.
+  }, 30_000);
 });
 
 /*
@@ -107,7 +108,7 @@ describe('ZIP64', () => {
     const name = new TextDecoder().decode(new Uint8Array(puffer, versatz + 30, v.getUint16(versatz + 26, true)));
     expect(name).toBe('d65536');
     expect(new Uint8Array(puffer)[versatz + 30 + name.length]).toBe(65_536 % 256);
-  });
+  }, 30_000);
 
   it('ein Versatz über 4 GB steht im Zusatzfeld des Verzeichnisses', async () => {
     const s = new ZipSchreiber();

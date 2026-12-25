@@ -162,6 +162,6 @@ describe('Probelauf', () => {
     expect(() => probe('Ort;PLZ\nWien;1010')).toThrow(/keine Spalte für den Namen/);
     expect(() => probe('')).toThrow('Die Datei ist leer.');
     const gross = `Name\n${Array.from({ length: HOECHSTENS + 1 }, (_, i) => `K${i}`).join('\n')}`;
-    expect(() => probe(gross)).toThrow(`höchstens ${HOECHSTENS}`);
+    expect(() => probe(gross)).toThrow(`höchstens ${HOECHSTENS} auf einmal. Bitte auf mehrere Dateien aufteilen.`);
   });
 });

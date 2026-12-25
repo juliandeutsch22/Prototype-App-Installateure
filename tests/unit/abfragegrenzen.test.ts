@@ -116,6 +116,13 @@ const AUSNAHMEN: Record<string, string> = {
   */
   listAngenommeneFuerProjekt: 'Eine Baustelle — ihre angenommenen Angebote (Hauptauftrag und Nachträge)',
   /*
+    GROSSHÄNDLER UND OFFENE EIGENE POSTEN (Paket 28, 25.12.2026): beide hatten
+    eine Grenze (200 und 500), von der die Ansicht nichts sagte. Der Stamm
+    wächst mit den Lieferanten; ein Posten fällt mit der Lieferung heraus.
+  */
+  listGrosshaendler: 'Lieferanten des Betriebs — wachsen mit ihnen, nicht mit der Zeit',
+  listLagerPosten: 'Offene eigene Posten der Einkaufsliste — Geliefertes fällt heraus',
+  /*
     `subscribePrefs` STAND HIER BIS ZUM 19.09. und ist ersatzlos gefallen.
 
     Die Firestore-Fassung hörte mit `onSnapshot` auf ein Dokument — der
