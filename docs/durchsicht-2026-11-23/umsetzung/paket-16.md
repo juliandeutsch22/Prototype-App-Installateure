@@ -106,8 +106,18 @@ Ein Fehler, eine Lücke, drei Kleinigkeiten; alle am Code bestätigt und behoben
 
 Gegenproben, je eine Zeile zurückgedreht: ohne den Zulauf 7 rot, ohne die Rundung auf ganze Stück 1, ohne das Warten auf
 die Posten 1, ohne die Obergrenze 2, ohne den gemeinsamen Zähler der wartenden Fenster 4 (drei davon neu), ohne die
-Sperre der Zählliste 1.
+Sperre der Zählliste 1. Gegen die Datenbank weichen ohne Zulauf drei der zwölf Fälle ab, ohne Rundung zwei.
 
 ## Läufe
 
-LAEUFE
+| Lauf | Ergebnis |
+|---|---|
+| Typen (beide Aufrufe), Lint, Bau mit Zugangsadresse | ohne Befund; 290 KB vor dem ersten Bild, 256 Bausteine |
+| `tests/unit` und 14 Komponentendateien des Bereichs | 6455 ✓, 0 ✘ |
+| Links in Chromium (`material`, `rangfolge`, `bewegungen`) | 127 ✓, 0 ✘ |
+| Links in WebKit (`material`) | 27 ✓, 0 ✘ |
+| `tests/supabase/nachbestellMenge.test.ts` | 1 ✓ (zwölf Fälle) |
+| Durchklick (`durchgang0`, `inventurZaehlliste`, `lagerorte`, `materialAnfordern`, `materialPaket8`, `materialPaket25`, `materialbereitschaft`) | 17 ✓, 0 ✘ |
+
+Vor der Gegenlesung zuletzt grün und seither unberührt: die übrigen Links-Dateien in Chromium, `katalogEinspielen`,
+`lieferantenvergleich` und `liveAktualisierung` im Durchklick, `tests/supabase/datanorm.test.ts`. Der volle Lauf aller Module steht nach dem Zusammenführen an.
