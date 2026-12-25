@@ -35,7 +35,7 @@ Punktketten der Planung sind auf `Angaben` umgestellt; ihre Ausnahmen in `punktW
 
 | Punkt | Stand |
 |---|---|
-| D4-A10 (E-M) | mit V11 gebaut: von 760 bis 1.199 px rollt der Monat seitlich, die Namensspalte klebt, „heute“ steht beim Öffnen im Bild. Gemessen: Tagesköpfe 50 × 55 px bei 834, 51 × 55 bei 1.194; Spalten 50 und 51 px. Neu ist die Prüfung dazu; die Ausnahme in `rand.spec.ts` gilt nur noch ab 1.200 px |
+| D4-A10 (E-M) | mit V11 gebaut: von 760 bis 1.199 px rollt der Monat seitlich, die Namensspalte klebt, „heute“ steht beim Öffnen im Bild. Gemessen: Tagesköpfe 50 × 55 px bei 834, 51 × 55 bei 1.194; Spalten 50 und 51 px. Neu ist die Prüfung dazu; `rand.spec.ts` misst jetzt auch die Seite des Monats (am Handy den Kalender); das Raster selbst bleibt ausgenommen, weil es am Tablet in sich rollt und Text im verdeckten Teil liegt |
 
 ## Unterwegs gefunden
 

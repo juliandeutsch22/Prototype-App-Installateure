@@ -17,10 +17,11 @@ import { anmelden, keineFehlermeldung } from './helfer';
  * Änderung meldete diese Prüfung 69 Stellen.
  *
  * Ausgenommen sind zwei Raster, deren Zellen bis an die Linie reichen und
- * ihren Text mittig tragen: der Monat der Planung ab 1.200 px (31 schmale
- * Tagesspalten; darunter zeigt er seit V11 je Woche eine Zeile, Paket 17)
- * und die Woche, die in sich waagrecht rollt — dort liegt Text, der über die
- * Kante hinausgeht, im verdeckten Teil.
+ * ihren Text mittig tragen: der Monat der Planung (31 schmale Tagesspalten;
+ * von 760 bis 1.199 px rollt er in sich waagrecht) und die Woche, die immer
+ * in sich rollt — dort liegt Text, der über die Kante hinausgeht, im
+ * verdeckten Teil. Gemessen wird der Monat am Handy, wo ihn ein Kalender
+ * ersetzt, und rund um das Raster.
  */
 const MINDESTENS = 8;
 
@@ -35,7 +36,7 @@ async function zuNah(page: Page): Promise<string[]> {
       '.inhalt .schriftfeld .lage-punkt',
       '.inhalt .schriftfeld-skizze',
     ].join(', ');
-    const AUSGENOMMEN = window.innerWidth >= 1200 ? '.mo-raster, .wp-huelle' : '.wp-huelle';
+    const AUSGENOMMEN = '.mo-raster, .wp-huelle';
     const funde: string[] = [];
     const sichtbar = (el: Element) => {
       for (let e: Element | null = el; e; e = e.parentElement) {
