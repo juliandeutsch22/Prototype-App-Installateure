@@ -4,7 +4,7 @@ import { normName } from '@/features/invoices/materialPositionen';
 import { calcWorkMin, normProjectNumber } from '@/lib/time';
 import { KEINE_MATERIALKOSTEN, type Materialkosten } from './materialkosten';
 import type { Stand } from '@/components/Badge';
-import { istLehrlingssatz, kostensatz, satzklasse, type Satzklasse, type Stufensaetze } from '@/lib/einstufung';
+import { istLehrlingssatz, kostensaetzeAm, kostensatz, satzklasse, type KostenAenderung, type Satzklasse, type Stufensaetze } from '@/lib/einstufung';
 
 /**
  * Nachkalkulation: hat die Baustelle Geld verdient?
@@ -57,6 +57,8 @@ export interface KostenSaetze {
   helper: number;
   /** Kosten je Stufe (4.1); leer: Obermonteur wie Facharbeiter, Lehrling wie Helfer. */
   stufen?: Stufensaetze;
+  /** Spätere Sätze mit ihrem ersten Tag (G-15). */
+  aenderungen?: readonly KostenAenderung[];
 }
 
 export interface Nachkalkulation {
@@ -140,14 +142,22 @@ export function rechneBaustelle(
     JE SATZ, NICHT NUR FACHARBEITER UND HELFER (seit 30.09.2026, 4.1). Die
     Stunde eines Lehrlings im 1. Lehrjahr kostet den Betrieb etwas anderes
     als die eines Obermonteurs; der Satz kommt aus der Buchung.
+
+    UND JE ZEITRAUM (G-15): jede Stunde kostet, was an ihrem Tag galt. Vorher
+    rechnete eine Lohnerhöhung auch jede Stunde davor teurer — eine längst
+    abgeschlossene Baustelle bekam im Nachhinein einen anderen
+    Deckungsbeitrag. Mit einem einzigen Satz ist es eine Gruppe wie bisher.
   */
-  const minJe = new Map<Satzklasse, number>();
+  const minJeSatz = new Map<Parameters<typeof kostensatz>[1], Map<Satzklasse, number>>();
   for (const e of entries) {
     if (e.status !== 'Anwesend') continue;
     if (normProjectNumber(e.projectNumber ?? '') !== pn) continue;
     const min = calcWorkMin(e);
     if (min <= 0) continue;
     const k = satzklasse(e);
+    const satz = kostensaetzeAm(kosten, e.date);
+    const minJe = minJeSatz.get(satz) ?? new Map<Satzklasse, number>();
+    minJeSatz.set(satz, minJe);
     minJe.set(k, (minJe.get(k) ?? 0) + min);
   }
 
@@ -158,19 +168,21 @@ export function rechneBaustelle(
   let lehrlingMin = 0;
   let kostenSumme = 0;
   const je = { fach: 0, helfer: 0, lehrling: 0 };
-  for (const [k, min] of minJe) {
-    const posten = stunden(min) * kostensatz(k, kosten);
-    if (k === 'helfer') {
-      helferMin += min;
-      je.helfer += posten;
-    } else if (istLehrlingssatz(k)) {
-      lehrlingMin += min;
-      je.lehrling += posten;
-    } else {
-      fachMin += min;
-      je.fach += posten;
+  for (const [satz, minJe] of minJeSatz) {
+    for (const [k, min] of minJe) {
+      const posten = stunden(min) * kostensatz(k, satz);
+      if (k === 'helfer') {
+        helferMin += min;
+        je.helfer += posten;
+      } else if (istLehrlingssatz(k)) {
+        lehrlingMin += min;
+        je.lehrling += posten;
+      } else {
+        fachMin += min;
+        je.fach += posten;
+      }
+      kostenSumme += posten;
     }
-    kostenSumme += posten;
   }
   const fachStunden = stunden(fachMin);
   const helferStunden = stunden(helferMin);

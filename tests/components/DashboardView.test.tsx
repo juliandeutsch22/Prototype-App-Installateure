@@ -141,11 +141,15 @@ vi.mock('@/lib/db/users', () => ({
 let baustellenUeberschreibung: Project[] | null = null;
 
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () =>
-    baustellenUeberschreibung ??
-    // Wie die echte Abfrage: abgeschlossene Baustellen kommen gar nicht erst zurück.
-    baustellen.filter((p) => p.status === 'Aktiv' || p.status === 'Pausiert'),
-  ),
+  // Zahlen und die ersten je Abschnitt, wie die Datenbank sie gibt (P-3).
+  startseiteBaustellen: vi.fn(async (heute: string, je: number) => {
+    const { baustellenStand } = await import('../faelle/baustellenStand');
+    return baustellenStand(baustellenUeberschreibung ?? baustellen, heute, je);
+  }),
+  startseiteBudget: vi.fn(async (_ab: number, je: number) => {
+    const { budgetAntwort } = await import('../faelle/baustellenStand');
+    return budgetAntwort((baustellenUeberschreibung ?? baustellen).filter((p) => p.status !== 'Abgeschlossen'), zeitenJeBaustelle, je);
+  }),
   listProjectsByNumbers: vi.fn(async (_c: string, nummern: string[]) =>
     baustellen.filter((p) => nummern.includes(p.projectNumber)),
   ),
@@ -168,7 +172,7 @@ vi.mock('@/lib/db/vacations', () => ({
   // Seit P-2 (Durchsicht 23.11.2026) fragt der Monteur seine eigene Abwesenheit — wie die Datenbank nur seine Zeilen.
   meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
-  listOwnVacations: vi.fn(async () => []),
+  listZaehlendeVacations: vi.fn(async () => []),
   mitGebuchtenTeilen: vi.fn(async (liste: unknown[]) => liste),
 }));
 vi.mock('@/lib/db/assignments', () => ({
@@ -179,7 +183,7 @@ vi.mock('@/lib/db/assignments', () => ({
   listAssignmentsInRange: vi.fn(async () => einsaetze),
   listEinsatztageInRange: vi.fn(async () => einsaetze),
   // „Ohne Einsatz“ entscheidet seit P8 die Datenbank (`baustellen_ohne_einsatz`); hier: keine.
-  baustellenOhneEinsatz: vi.fn(async () => []),
+  baustellenOhneEinsatzStand: vi.fn(async () => ({ anzahl: 0, zeilen: [] })),
   // Wie `baustellen_einsatzlage`: je Baustelle der letzte Einsatz vor heute und der nächste ab heute.
   baustellenEinsatzlage: vi.fn(async (_c: string, von: string, heute: string, bis: string) => {
     const lage = new Map<string, { projectNumber: string; zuletzt: string | null; naechster: string | null }>();
@@ -206,7 +210,6 @@ vi.mock('@/lib/db/timeEntries', () => ({
   listOwnEntriesInRange: vi.fn(async () => buchungen),
   listEntriesInRange: vi.fn(async () => buchungen),
   buchungstage: vi.fn(async () => buchungen.map((b) => ({ userId: b.userId, date: b.date }))),
-  stundenDerBaustellen: vi.fn(async () => zeitenJeBaustelle),
 }));
 /** Offene Anforderungen, wie `listOpenOrders` sie liefert. */
 const anforderungen: { wert: MaterialOrder[] } = { wert: [] };

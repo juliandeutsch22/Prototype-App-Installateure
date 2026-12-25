@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { MaterialOrder } from '@/types';
-import { zuletztAngefordert, ZULETZT_ANZAHL } from '@/features/orders/zuletztAngefordert';
+import { ZULETZT_ANZAHL } from '@/features/orders/zuletztAngefordert';
+import { zuletztAngefordert } from '../faelle/zuletztAngefordert';
 import { abgeholtVorschlaege, abgeholtZeitraum } from '@/features/worksheets/abgeholtVorschlaege';
 
 /** Zuletzt angefordert (C5) und Für diese Baustelle abgeholt (C2), E89. */
@@ -11,6 +12,7 @@ const o = (p: Partial<MaterialOrder>) =>
   ({ id: 'x', companyId: 'perl', materialId: 'm1', materialName: 'Rohr', quantity: 1, status: 'Erledigt',
     transactionType: 'order', userId: 'u1', projectNumber: 'A', createdAt: JETZT - TAG, ...p }) as MaterialOrder;
 
+// Die Regel; dass `zuletzt_angefordert` in der Datenbank genauso rechnet, prüft `tests/supabase/zuletztAngefordert.test.ts`.
 describe('zuletztAngefordert', () => {
   it('mit Baustelle: nur deren Artikel, jeder einmal, die letzte Menge', () => {
     const r = zuletztAngefordert([

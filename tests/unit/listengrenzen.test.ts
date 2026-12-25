@@ -57,6 +57,8 @@ describe('Wann der Katalog als abgeschnitten gilt', () => {
  * `listActiveProjects` galt über den Statusfilter als begrenzt. „Wächst nicht
  * mit der Zeit" ist aber nicht dasselbe wie „ist begrenzt": die Zahl der
  * offenen Baustellen wächst mit dem Betrieb und wird nie wieder kleiner.
+ * Seit Paket 29 holt die Auswahl fünfzig, die wahrscheinlichsten zuerst; der
+ * Rest kommt über die Suche darunter (Budget B3, Grenze 56).
  */
 describe('Kunden und laufende Baustellen', () => {
   it('teilen dieselbe Rechnung, nur mit anderer Grenze', () => {
@@ -67,15 +69,14 @@ describe('Kunden und laufende Baustellen', () => {
   });
 
   it('schweigen bei einem gewöhnlichen Betrieb', () => {
-    // Achtzig laufende Baustellen sind viel für einen Installationsbetrieb —
-    // und weit unter der Grenze.
-    expect(baustellenAuswahlAbgeschnitten(new Array(80).fill(0))).toBe(false);
+    // Vierzig laufende Baustellen passen ganz ins Feld: keine Suche darunter.
+    expect(baustellenAuswahlAbgeschnitten(new Array(40).fill(0))).toBe(false);
   });
 
-  it('stehen beide bei fünfhundert', () => {
+  it('stehen bei fünfhundert und fünfzig', () => {
     // Festgehalten, damit eine spätere Änderung eine Entscheidung ist.
     expect(KUNDEN_GRENZE).toBe(500);
-    expect(BAUSTELLEN_AUSWAHL_GRENZE).toBe(500);
+    expect(BAUSTELLEN_AUSWAHL_GRENZE).toBe(50);
     expect(KATALOG_GRENZE).toBe(1000);
   });
 });

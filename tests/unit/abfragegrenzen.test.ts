@@ -46,6 +46,8 @@ const AUSNAHMEN: Record<string, string> = {
     zwanzig Zeilen (stillgelegte bleiben, werden aber nicht mehr). Eine
     Grenze schnitte still einen Ort aus jeder Wahl.
   */
+  // Z-8 (Paket 29): eine Arbeitsliste muss vollständig sein; jeder Antrag wird entschieden und fällt heraus.
+  listOpenVacations: 'Offene Urlaubsanträge — jeder wird genehmigt oder abgelehnt, die Menge leert sich',
   listLagerorte: 'Orte des Betriebs — wachsen mit Lagern und Fahrzeugen, nicht mit der Zeit',
   listFahrzeuge: 'Fuhrpark — wächst mit den Fahrzeugen, nicht mit der Zeit',
   /*

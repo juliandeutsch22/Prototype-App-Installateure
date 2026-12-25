@@ -76,20 +76,17 @@ export function katalogAbgeschnitten(artikel: readonly unknown[], grenze = KATAL
 export const KUNDEN_GRENZE = 500;
 
 /**
- * Wie viele laufende Baustellen höchstens geholt werden.
+ * Wie viele laufende Baustellen ein Auswahlfeld holt (Budget B3).
  *
- * `listActiveProjects` filtert auf „Aktiv" und „Pausiert" und genügte dem
- * Wächter damit — abgeschlossene fallen weg, und die machen mit der Zeit den
- * Grossteil aus. Das stimmt, und es ist trotzdem keine Grenze: die Zahl der
- * OFFENEN Baustellen wächst nicht mit der Zeit, wohl aber mit dem Betrieb,
- * und sie wird nie wieder kleiner.
- *
- * FÜNFHUNDERT, weil hier die Baustellenauswahl beim BUCHEN hängt. Fehlt dort
- * eine Baustelle, bucht der Monteur auf die falsche oder gar nicht — und das
- * ist teurer als eine lange Liste. Die Grenze ist als Sicherung gedacht und
- * greift bei einem Betrieb dieser Grösse nirgends.
+ * Die Zahl der offenen Baustellen wächst mit dem Betrieb und wird nie wieder
+ * kleiner; jede Liste davon schneidet irgendwann ab. Deshalb zählt nicht, wie
+ * hoch die Grenze liegt, sondern WAS vorne steht und wie man zum Rest kommt:
+ * die Datenbank stellt die zugeteilten und die zuletzt gebuchten voran
+ * (`baustellen_auswahl`), und ist die Grenze erreicht, steht unter dem Feld
+ * die Suche über alle (`BaustellenSelect`). Vor Paket 29 waren es
+ * fünfhundert ohne Reihenfolge — darüber fehlten beliebige.
  */
-export const BAUSTELLEN_AUSWAHL_GRENZE = 500;
+export const BAUSTELLEN_AUSWAHL_GRENZE = 50;
 
 export function baustellenAuswahlAbgeschnitten(
   baustellen: readonly unknown[],

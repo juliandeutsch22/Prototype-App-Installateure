@@ -41,6 +41,7 @@ import KalenderAboKarte from './KalenderAboKarte';
 import TagFenster from './TagFenster';
 import HandyWoche from './HandyWoche';
 import PlanungsAblage from './PlanungsAblage';
+import { HINWEIS_NAMEN, useOhneEinsatz } from './ohneEinsatz';
 import { BaustellenWoche, PersonenWoche, type RasterGrund } from './WochenRaster';
 import { AnsichtWahl, PlanungsSeitenkopf } from './PlanungsKopf';
 import { useWochenDaten } from './useWochenDaten';
@@ -68,9 +69,6 @@ import { naechsterArbeitstag, schmalerTag, tagLang } from './wochenTermine';
  * Seitenfenster „Tag“, „Noch einzuplanen“ als Hinweiszeile. Gerechnet wird
  * wie vorher (`useWochenDaten`), mit denselben Abfragen.
  */
-
-/** „Noch einzuplanen“: höchstens so viele, dann „und N weitere“ (Regel 4). */
-const ABLAGE_SEITE = 20;
 
 type Ansicht = 'woche' | 'monat';
 type Sicht = 'personen' | 'baustellen';
@@ -126,7 +124,6 @@ export default function Einsatzplanung() {
   const [fenster, setFenster] = useState<Fenster | null>(null);
   /** Eingeklappte Gruppen im Raster. */
   const [zuGruppen, setZuGruppen] = useState<Set<string>>(new Set());
-  const [ablageGezeigt, setAblageGezeigt] = useState(ABLAGE_SEITE);
   /** Der am Handy gewählte Tag. */
   const [handyWahl, setHandyWahl] = useState<string | null>(null);
   /** Umplanen (E88): der angehobene Einsatz, und welches Fenster dafür offen ist. */
@@ -203,19 +200,17 @@ export default function Einsatzplanung() {
 
   /*
     NOCH EINZUPLANEN (Linie „Lot“, E2): laufende Baustellen ohne einen
-    einzigen Einsatz in dieser Woche — aus den Daten, die die Seite ohnehin
-    hat. Fällige Wartungen kennt der Wochenplan nicht; sie stehen weiter
+    einzigen Einsatz in dieser Woche, gezählt über alle (`useOhneEinsatz`).
+    Pausiert heißt „wird gerade nicht bedient“ — kein Einsatz ist dort kein
+    Versäumnis (B7, E85). Fällige Wartungen kennt der Wochenplan nicht; sie stehen weiter
     unter „Wartungen“.
   */
-  const ohneEinsatz = useMemo(() => {
-    if (ansicht !== 'woche') return [];
-    const geplant = new Set(d.einsaetze.map((a) => a.projectNumber));
-    return d.projects
-      // Pausiert heißt „wird gerade nicht bedient“ — kein Einsatz ist dort kein Versäumnis (B7, E85).
-      // Abgeschlossene stehen nur wegen ihrer schon geplanten Einsätze in der Liste.
-      .filter((p) => !geplant.has(p.projectNumber) && p.status !== 'Pausiert' && p.status !== 'Abgeschlossen')
-      .sort((a, b) => (a.customerName ?? '').localeCompare(b.customerName ?? '', 'de'));
-  }, [ansicht, d.einsaetze, d.projects]);
+  const ohneEinsatz = useOhneEinsatz(
+    user,
+    ansicht === 'woche' ? { von: tage[0], bis: tage[tage.length - 1] } : null,
+    d.einsaetzeFuer === zeitraum ? d.einsaetze.map((a) => a.projectNumber) : null,
+    d.runde,
+  );
 
   /** Samstag, Sonntag, Feiertag ohne Einsatz und Termin — schmal (Auftrag 4.2). */
   const schmal = useMemo(
@@ -405,7 +400,7 @@ export default function Einsatzplanung() {
   const einheit = ansicht === 'monat' ? 'Monat' : 'Woche';
 
   /** Die Ablage neben dem Raster: zum Ziehen, also nur, wo umgeplant wird, und nur in der Sicht „Personen“. */
-  const ablage = planen && sicht === 'personen' && ohneEinsatz.length > 0;
+  const ablage = planen && sicht === 'personen' && (ohneEinsatz.gesamt > 0 || ohneEinsatz.haelt > 0);
 
   const grund: RasterGrund = {
     tage,
@@ -547,6 +542,7 @@ export default function Einsatzplanung() {
       */}
       {d.abwesenheitFehler && <TeilFehler was={d.abwesenheitFehler} onRetry={d.abwesenheitenNeuLaden} />}
       {d.nebenFehler && d.nebenFehler !== d.abwesenheitFehler && <TeilFehler was={d.nebenFehler} />}
+      {ohneEinsatz.fehler && d.nebenFehler !== 'Die Baustellen' && <TeilFehler was="„Noch einzuplanen“" />}
       {material.fehler && <TeilFehler was="Die Materialbereitschaft" />}
       {d.error && <ErrorState message={d.error} />}
 
@@ -602,7 +598,7 @@ export default function Einsatzplanung() {
         </div>
       </div>
 
-      {!d.geladen ? (
+      {!d.geladen || !ohneEinsatz.bereit ? (
         <Card buendig>
           <SkeletonList rows={6} />
         </Card>
@@ -656,11 +652,14 @@ export default function Einsatzplanung() {
             nahm dem Raster ein Viertel der Breite. Dieselbe Liste steht im
             Seitenfenster; sind alle eingeplant, entfällt die Zeile.
           */}
-          {ohneEinsatz.length > 0 && (
+          {(ohneEinsatz.gesamt > 0 || ohneEinsatz.haelt > 0) && (
             // Am Schreibtisch steht die Ablage neben dem Raster (E88) — dort entfällt die Zeile.
             <div className={ablage ? 'planung-hinweiszeile lg:hidden' : 'planung-hinweiszeile'}>
               <p className="hinweis-text">
-                {ohneEinsatz.length === 1 ? '1 laufende Baustelle' : `${ohneEinsatz.length} laufende Baustellen`} ohne
+                {/* Solange die Zahl dieser Woche kommt, steht keine da — die der vorigen wäre falsch. */}
+                {ohneEinsatz.haelt
+                  ? 'Laufende Baustellen'
+                  : ohneEinsatz.gesamt === 1 ? '1 laufende Baustelle' : `${ohneEinsatz.gesamt} laufende Baustellen`} ohne
                 Einsatz in dieser Woche
                 {/*
                   DIE NAMEN ERST AB DEM TABLET (Auftrag 25.10.2026): am Handy
@@ -668,12 +667,12 @@ export default function Einsatzplanung() {
                   hoch. Dort stehen sie einen Tipp weiter im Seitenfenster.
                 */}
                 <span className="hidden md:inline">
-                  : {ohneEinsatz.slice(0, 3).map(mitNummer).join(', ')}
-                  {ohneEinsatz.length > 3 ? ` und ${ohneEinsatz.length - 3} weitere` : ''}
+                  {ohneEinsatz.haelt ? ' …' : `: ${ohneEinsatz.erste.slice(0, HINWEIS_NAMEN).map(mitNummer).join(', ')}`}
+                  {ohneEinsatz.gesamt > HINWEIS_NAMEN ? ` und ${ohneEinsatz.gesamt - HINWEIS_NAMEN} weitere` : ''}
                 </span>
               </p>
               {/* Normale Größe: am Handy steht der Knopf frei unter dem Satz (E72, R3). */}
-              <Button variant="secondary" onClick={() => setFenster({ art: 'noch' })}>
+              <Button variant="secondary" onClick={() => { ohneEinsatz.setSuche(''); setFenster({ art: 'noch' }); }}>
                 Noch einzuplanen …
               </Button>
             </div>
@@ -719,7 +718,7 @@ export default function Einsatzplanung() {
           </Card>
           {ablage && (
             <PlanungsAblage
-              baustellen={ohneEinsatz}
+              stand={ohneEinsatz}
               griff={griff}
               name={baustellenName}
               mitNummer={mitNummer}
@@ -798,12 +797,14 @@ export default function Einsatzplanung() {
       {fenster?.art === 'noch' && (
         <BottomSheet open onClose={() => setFenster(null)} label="Noch einzuplanen" auchBreit titel="Noch einzuplanen">
           <p className="fenster-ueber"><Angaben teile={['Laufende Baustellen ohne Einsatz', kopf.titel]} /></p>
-          {ohneEinsatz.length === 0 ? (
+          {ohneEinsatz.haelt ? (
+            <SkeletonList rows={6} />
+          ) : ohneEinsatz.gesamt === 0 ? (
             <EmptyState>Jede laufende Baustelle hat diese Woche einen Einsatz.</EmptyState>
           ) : (
             <>
               <List>
-                {ohneEinsatz.slice(0, ablageGezeigt).map((p) => (
+                {ohneEinsatz.zeilen.map((p) => (
                   <ListRow
                     key={p.projectNumber}
                     title={baustellenName(p)}
@@ -819,8 +820,8 @@ export default function Einsatzplanung() {
                 ))}
               </List>
               <MehrAnzeigen
-                anzahl={Math.max(0, ohneEinsatz.length - ablageGezeigt)}
-                onClick={() => setAblageGezeigt((n) => n + ABLAGE_SEITE)}
+                anzahl={Math.max(0, ohneEinsatz.treffer - ohneEinsatz.zeilen.length)}
+                onClick={ohneEinsatz.mehr}
               />
             </>
           )}
@@ -933,10 +934,10 @@ export default function Einsatzplanung() {
   );
 }
 
-const baustellenName = (p: Project) => p.customerName ?? p.projectNumber;
+const baustellenName = (p: Pick<Project, 'customerName' | 'projectNumber'>) => p.customerName ?? p.projectNumber;
 
 /** „CT Bau GmbH · Bad (PR-2026-0193)“ — zwei Baustellen desselben Kunden sind sonst nicht zu unterscheiden (Runde 5, G3; Kurzbezeichnung seit C3, E91). */
-const mitNummer = (p: Project) => baustelleInAuswahl(p);
+const mitNummer = (p: Pick<Project, 'customerName' | 'projectNumber' | 'bezeichnung'>) => baustelleInAuswahl(p);
 
 function umschalten(alt: Set<string>, name: string): Set<string> {
   const neu = new Set(alt);

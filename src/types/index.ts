@@ -14,7 +14,7 @@
  *    Sprach-Einträge dürfen zusätzlich `hours` direkt setzen.
  */
 import type { UrlaubsjahrAbschnitt } from '@shared/urlaubsjahr';
-import type { Einstufung, FruehereEinstufung, Satzklasse, Stufensaetze } from '@/lib/einstufung';
+import type { Einstufung, FruehereEinstufung, KostenAenderung, Satzklasse, Stufensaetze } from '@/lib/einstufung';
 import type { Materialaufschlag } from '@/lib/aufschlag';
 import type { ZeitfeldPflicht, ZeitfeldRegel, ZeitfeldRegeln, ZeitfeldTyp, ZeitfeldWert } from '@/lib/zeitfelder';
 
@@ -149,6 +149,8 @@ export interface Company {
     helper: number;
     /** Kosten je Stufe (4.1); leer wie bei den Verrechnungssätzen. */
     stufen?: Stufensaetze;
+    /** Spätere Sätze mit ihrem ersten Tag (G-15); fehlt die Angabe, bleiben die gespeicherten. */
+    aenderungen?: KostenAenderung[];
   };
   /**
    * Wer Urlaubsanträge entscheiden darf — uids, zusätzlich zur Leitung.
@@ -2378,6 +2380,8 @@ export interface Invoice {
   companyId: string;
   invoiceNumber: string; // 'RE-YYYY-NNNN'
   projectNumber: string;
+  /** Der Kunde im Stamm, beim Ausstellen festgehalten; fehlt auf Rechnungen aus der Zeit vor der Verknüpfung. */
+  customerId?: string;
   customerName: string;
   invoiceDate: string;
   dueDate: string;

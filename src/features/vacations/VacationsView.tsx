@@ -5,6 +5,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
   listOwnVacations,
+  listZaehlendeVacations,
   listOpenVacations,
   listApprovedVacationsInRange,
   createVacation,
@@ -92,6 +93,9 @@ import Schalter from '@/components/Schalter';
 /** Wie viele genehmigte Anträge „Genehmigt, noch nicht vorbei“ auf einmal lädt. */
 const GENEHMIGT_JE_SEITE = 100;
 
+/** Wie viele eigene Anträge „Meine Anträge“ auf einmal lädt — die jüngsten; gerechnet wird nie aus dieser Liste. */
+const MEINE_JE_SEITE = 50;
+
 function zeitraum(v: Pick<Vacation, 'von' | 'bis'>): string {
   return zeitraumText(v.von, v.bis);
 }
@@ -142,6 +146,7 @@ type Reiter = 'antraege' | 'krank' | 'betrieb';
 /** Was die Seite zuletzt geladen hat — für den zweiten Besuch (`useGemerkt`). */
 interface UrlaubStand {
   eigene: WithId<Vacation>[];
+  zaehlende: WithId<Vacation>[];
   eigeneFrei: Freistellung[];
   meineAnpassungen: UrlaubsanspruchAnpassung[];
   meineHinweise: UrlaubHinweis[];
@@ -244,6 +249,13 @@ export default function VacationsView() {
     user ? schluessel('urlaub', user, darfEntscheiden, buero) : null,
   );
   const [eigene, setEigene] = useState<WithId<Vacation>[]>(() => anfang?.eigene ?? []);
+  /*
+    WORAUS GERECHNET WIRD (Z-16): alle eigenen Anträge, die genehmigt oder
+    offen sind — nicht die Liste darunter, die nur die jüngsten zeigt.
+  */
+  const [zaehlende, setZaehlende] = useState<WithId<Vacation>[]>(() => anfang?.zaehlende ?? []);
+  /** Wie viele eigene Anträge die Liste holt; „Weitere laden“ erhöht es. */
+  const [meineGrenze, setMeineGrenze] = useState(MEINE_JE_SEITE);
   /** Die eigenen Anträge auf Sonderurlaub (Plan 10.3). */
   const [eigeneFrei, setEigeneFrei] = useState<Freistellung[]>(() => anfang?.eigeneFrei ?? []);
   /** Wie viele Anträge auf Sonderurlaub warten — fürs Büro, entscheidet, wo die Karte steht. */
@@ -348,7 +360,7 @@ export default function VacationsView() {
    */
   const kennung = useRef(crypto.randomUUID());
   function antragKennung(): string {
-    if (eigene.some((v) => v.id === kennung.current)) kennung.current = crypto.randomUUID();
+    if ([...zaehlende, ...eigene].some((v) => v.id === kennung.current)) kennung.current = crypto.randomUUID();
     return kennung.current;
   }
   const [sendet, setSendet] = useState(false);
@@ -381,15 +393,9 @@ export default function VacationsView() {
       setLaden(true);
       setError(null);
       try {
-        const [alle, profilDaten, anpassungen, hinweise, frei] = await Promise.all([
-          /*
-            MEHR ALS DIE LETZTEN SECHZIG. Die Vorgabe reichte, solange nur das
-            laufende Jahr zählte. Für den Übertrag hängt der Anspruch am
-            ganzen Verlauf seit dem Startdatum — und abgeschnitten würde
-            ausgerechnet das Älteste, also genau das, woraus der Übertrag
-            kommt. 500 sind bei einem Menschen ein Berufsleben.
-          */
-          listOwnVacations(user.companyId, user.uid, 500),
+        const [meine, alle, profilDaten, anpassungen, hinweise, frei] = await Promise.all([
+          listOwnVacations(user.companyId, user.uid, meineGrenze),
+          listZaehlendeVacations(user.companyId, user.uid),
           getUserByUid(user.companyId, user.uid),
           // Nicht still: ohne sie stünde ein zu hoher Resturlaub da.
           listAnpassungen(user.companyId, user.uid),
@@ -397,8 +403,9 @@ export default function VacationsView() {
           listEigeneFreistellungen(user.companyId, user.uid),
         ]);
         // Erst mit der Person steht fest, wo ihr Urlaubsjahr wechselt.
-        const meine = await mitGebuchtenTeilen(alle, user.uid, uebertragsRegel(urlaubsjahrDesBetriebs, profilDaten));
+        const rechnen = await mitGebuchtenTeilen(alle, user.uid, uebertragsRegel(urlaubsjahrDesBetriebs, profilDaten));
         setEigene(meine);
+        setZaehlende(rechnen);
         setEigeneFrei(frei);
         if (buero) {
           listOffeneFreistellungen(user.companyId)
@@ -409,7 +416,7 @@ export default function VacationsView() {
         setMeineAnpassungen(anpassungen);
         setMeineHinweise(hinweise);
         setProfil(profilDaten ?? null);
-        merken({ eigene: meine, eigeneFrei: frei, meineAnpassungen: anpassungen, meineHinweise: hinweise, profil: profilDaten ?? null });
+        merken({ eigene: meine, zaehlende: rechnen, eigeneFrei: frei, meineAnpassungen: anpassungen, meineHinweise: hinweise, profil: profilDaten ?? null });
         /*
           NEBENBEI, UND STILL BEI EINEM FEHLER: die eigenen Krankmeldungen und
           der kommende Betriebsurlaub sind Zusatzauskünfte. Scheitern sie,
@@ -435,9 +442,8 @@ export default function VacationsView() {
               merken({ belegschaft: alle, andereEntscheiden: andere });
             })
             .catch(() => setAndereEntscheiden(null));
-          const warten = await listOpenVacations(user.companyId);
-          // Ältester Antrag zuerst: wer am längsten wartet, wartet nicht noch länger.
-          const sortiert = [...warten].sort((a, b) => a.von.localeCompare(b.von));
+          // Der früheste Urlaub zuerst — so kommt die Liste aus der Abfrage.
+          const sortiert = await listOpenVacations(user.companyId);
           // Mit den Anträgen zusammen: sonst erschiene „Gleichzeitig im Urlaub“ erst nach der Karte.
           const spanne = zeitspanne(sortiert);
           const daneben: WithId<Vacation>[] | 'fehler' = spanne
@@ -456,7 +462,7 @@ export default function VacationsView() {
         setErsterStand(true);
       }
     },
-    [user, darfEntscheiden, buero, company?.vacationApprovers, merken, urlaubsjahrDesBetriebs],
+    [user, darfEntscheiden, buero, company?.vacationApprovers, merken, urlaubsjahrDesBetriebs, meineGrenze],
   );
 
   useEffect(() => {
@@ -492,14 +498,11 @@ export default function VacationsView() {
       setOffenerAntragId(id);
       return;
     }
-    if (!darfEntscheiden) {
-      toast.error('Diesen Antrag gibt es nicht mehr, oder er ist nicht deiner.');
-      return;
-    }
+    // Auch der eigene kann älter sein, als die Liste reicht (Z-16) — einen fremden gibt die Datenbank dem Monteur nicht heraus.
     getVacation(user.companyId, id)
       .then((a) => {
-        if (!a) {
-          toast.error('Diesen Antrag gibt es nicht mehr.');
+        if (!a || (!darfEntscheiden && a.userId !== user.uid)) {
+          toast.error(darfEntscheiden ? 'Diesen Antrag gibt es nicht mehr.' : 'Diesen Antrag gibt es nicht mehr, oder er ist nicht deiner.');
           return;
         }
         setGeladenerAntrag(a);
@@ -569,11 +572,11 @@ export default function VacationsView() {
   */
   const genehmigtePosten = useMemo(
     () =>
-      eigene
+      zaehlende
         // Zeitausgleich geht vom Zeitguthaben ab, nicht vom Urlaub.
         .filter((v) => v.status === 'Genehmigt' && !istZa(v))
         .flatMap((v) => antragNachUrlaubsjahr(v, profil ?? undefined, halbeTage, regel.jahresbeginn)),
-    [eigene, profil, halbeTage, regel],
+    [zaehlende, profil, halbeTage, regel],
   );
   const stand = useMemo(
     () =>
@@ -601,10 +604,10 @@ export default function VacationsView() {
   /** Eigene Urlaubsanträge, über die noch niemand entschieden hat. */
   const beantragt = useMemo(
     () =>
-      eigene
+      zaehlende
         .filter((v) => v.status === 'Beantragt' && !istZa(v))
         .reduce((summe, v) => summe + (Number(v.tage) || 0), 0),
-    [eigene],
+    [zaehlende],
   );
 
   /*
@@ -646,7 +649,7 @@ export default function VacationsView() {
         try {
           const [p, alle, anpassungen, hinweise] = await Promise.all([
             getUserByUid(user.companyId, uid),
-            listOwnVacations(user.companyId, uid, 500),
+            listZaehlendeVacations(user.companyId, uid),
             listAnpassungen(user.companyId, uid),
             listUrlaubHinweise(user.companyId, uid),
           ]);
@@ -788,11 +791,11 @@ export default function VacationsView() {
     if (zu) {
       return `Überschneidet sich mit dem Betriebsurlaub „${zu.bezeichnung}“ (${zeitraum(zu)}) — diese Tage sind schon geregelt. Bitte nur die Tage davor oder danach beantragen.`;
     }
-    const antrag = eigene.find(
+    const antrag = zaehlende.find(
       (v) => (v.status === 'Beantragt' || v.status === 'Genehmigt') && v.von <= bisTag && v.bis >= von,
     );
     return antrag ? `Überschneidet sich mit einem Antrag vom ${zeitraum(antrag)} (${antrag.status}).` : null;
-  }, [user, art, zaStundenweise, von, bis, betriebsurlaube, eigene]);
+  }, [user, art, zaStundenweise, von, bis, betriebsurlaube, zaehlende]);
 
   /** Nach dem Absenden steht die Maske für den nächsten Antrag bereit. */
   /*
@@ -1898,6 +1901,11 @@ export default function VacationsView() {
               </ListRow>
             ))}
           </List>
+        )}
+        {eigene.length >= meineGrenze && (
+          <button type="button" className="mehr-laden" onClick={() => setMeineGrenze((n) => n + MEINE_JE_SEITE)}>
+            Weitere laden
+          </button>
         )}
       </Card>
 

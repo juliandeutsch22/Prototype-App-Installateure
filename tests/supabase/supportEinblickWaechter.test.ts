@@ -71,10 +71,15 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   baustelle_materialstand: (f) => ({ p_company: W, p_projekt: f.nummer }),
   baustelle_ruecktrittsfrist: (f) => ({ p_baustelle: f.nummer }),
   baustelle_verwendung: (f) => ({ p_projekt: f.projekt }),
+  baustellen_auswahl: () => ({ p_anzahl: 50 }),
   baustellen_budget_lage: () => ({ p_ab: 0 }),
   baustellen_einsatzlage: () => ({ p_company: W, p_von: tag(-30), p_heute: HEUTE, p_bis: tag(30) }),
   baustellen_liste: () => ({ p_heute: HEUTE }),
   baustellen_ohne_einsatz: () => ({ p_heute: HEUTE }),
+  baustellen_ohne_einsatz_zeitraum: () => ({ p_von: tag(400), p_bis: tag(406) }),
+  startseite_baustellen: () => ({ p_heute: HEUTE, p_je: 3 }),
+  startseite_budget: () => ({ p_ab: 0, p_je: 3 }),
+  zuletzt_angefordert: () => ({}),
   baustellen_stunden: (f) => ({ p_nummern: [f.nummer] }),
   befehl_stand: (f) => ({ p_vorgang: f.vorgang }),
   bestellvorschlaege: () => ({}),
@@ -181,6 +186,8 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
 const LAEUFT_IM_EINBLICK: readonly string[] = [
   // Die Listen der Supportansicht (S-1, M-1, N-S-1 — seit 20261130012000).
   'baustellen_liste', 'lager_liste', 'lager_frei', 'lager_knapp', 'anforderungen_laufend', 'wartungen_faellig_stand',
+  // Startseite, Baustellenauswahl und „Noch einzuplanen“ (Paket 29, P-3) — bis dahin als Liste der Baustellen.
+  'baustellen_auswahl', 'startseite_baustellen', 'baustellen_ohne_einsatz_zeitraum',
   // Verrechnungsstand der Scheine (S-13) und seine Schwestern.
   'schein_verrechnung', 'scheine_verrechnet', 'scheine_unverrechnet', 'scheine_unverrechnet_baustellen', 'scheine_unverrechnet_stand',
   // Planung, Lager, Katalog, Kunden — wie der Administrator.
@@ -227,6 +234,8 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   baustellen_stunden: { grund: 'Zeitbuchungen, Urlaube und Krankenstände sind dem Support verschlossen (Zusage, beide Stufen) — Stunden je Person und Baustelle' },
   kennzeichen_aus_buchungen: { grund: 'Zeitbuchungen, Urlaube und Krankenstände sind dem Support verschlossen (Zusage, beide Stufen) — Kennzeichen aus den Zeitbuchungen' },
   baustellen_budget_lage: { grund: 'Benannte Grenze: kein Budgetstand, keine Buchungen für den Support (Datenschutz)' },
+  startseite_budget: { grund: 'Benannte Grenze: kein Budgetstand, keine Buchungen für den Support (Datenschutz) — wie `baustellen_budget_lage`' },
+  zuletzt_angefordert: { grund: 'Die eigenen Anforderungen eines Kontos (Grenze 44) — der Support hat im Betrieb keine', eigenes: true },
   unverrechnete_stunden: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6); dazu Zeitbuchungen' },
   ausgegebenes_material: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6)' },
   ausgegebenes_material_gesamt: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — wie `ausgegebenes_material`' },

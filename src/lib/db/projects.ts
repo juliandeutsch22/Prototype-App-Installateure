@@ -12,9 +12,9 @@ import * as pg from './pg/projects';
 export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt'>;
 
 export function listActiveProjects(
-  companyId: string, max = BAUSTELLEN_AUSWAHL_GRENZE,
+  companyId: string, max = BAUSTELLEN_AUSWAHL_GRENZE, fuer?: string,
 ): Promise<WithId<Project>[]> {
-  return pg.listActiveProjects(companyId, max);
+  return pg.listActiveProjects(companyId, max, fuer);
 }
 
 export function listProjectsByNumbers(
@@ -153,4 +153,21 @@ export type { Leistungsumfang, UmfangZeile } from './pg/projects';
 /** Was vereinbart ist, ohne Preise — höchstens 500 Baustellen je Anfrage (A-10). */
 export function listLeistungsumfang(projektIds: string[]): Promise<pg.Leistungsumfang[]> {
   return pg.listLeistungsumfang(projektIds);
+}
+
+export type { BaustellenAbschnitt, StartseiteBaustellen, StartseiteBudget, OhneEinsatzZeitraum } from './pg/projects';
+
+/** Die Baustellenzahlen der Startseite (P-3) — siehe `pg.startseiteBaustellen`. */
+export function startseiteBaustellen(heute: string, je: number): Promise<pg.StartseiteBaustellen> {
+  return pg.startseiteBaustellen(heute, je);
+}
+
+/** „Am Budgetlimit“ der Startseite, aktive und pausierte (E-F18) — siehe `pg.startseiteBudget`. */
+export function startseiteBudget(abProzent: number, je: number): Promise<pg.StartseiteBudget> {
+  return pg.startseiteBudget(abProzent, je);
+}
+
+/** „Noch einzuplanen“ — siehe `pg.baustellenOhneEinsatzImZeitraum`. */
+export function baustellenOhneEinsatzImZeitraum(von: string, bis: string, suche: string, anzahl: number): Promise<pg.OhneEinsatzZeitraum> {
+  return pg.baustellenOhneEinsatzImZeitraum(von, bis, suche, anzahl);
 }

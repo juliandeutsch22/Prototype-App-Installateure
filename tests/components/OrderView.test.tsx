@@ -41,7 +41,12 @@ let materialien: WithId<Material>[] = [];
 /** Artikel, die nur über `katalogNachIds` kommen — nicht auf der ersten Seite des Katalogs. */
 let nurNachIds: WithId<Material>[] = [];
 let projekte: Project[] = [];
+/** Baustellen, die nicht in der Auswahl stehen, sondern nur nach ihrer Nummer zu finden sind. */
+let nurNachNummer: Project[] = [];
 let eigene: WithId<MaterialOrder>[] = [];
+/** Eigene Anforderungen, die älter sind als die geladenen — nur die Datenbank kennt sie (Grenze 44). */
+let aelterEigene: WithId<MaterialOrder>[] = [];
+const zuletztGefragt: string[] = [];
 let abosFehler: { material?: boolean; eigene?: boolean; projekte?: boolean } = {};
 
 const anlegen = vi.fn();
@@ -104,7 +109,8 @@ vi.mock('@/lib/db/projects', () => ({
     if (abosFehler.projekte) throw new Error('kein Netz');
     return projekte;
   }),
-  listProjectsByNumbers: vi.fn(async () => projekte),
+  listProjectsByNumbers: vi.fn(async (_c: string, nummern: readonly string[]) =>
+    [...projekte, ...nurNachNummer].filter((p) => nummern.includes(p.projectNumber))),
   listRecentProjects: vi.fn(async () => projekte),
 }));
 
@@ -131,6 +137,13 @@ vi.mock('@/lib/db/materialOrders', () => ({
   anforderungMengeAendern: (...a: unknown[]) => mengeAendern(...a),
   anforderungZurueckziehen: (...a: unknown[]) => zurueckziehen(...a),
   retoureRahmen: (...a: unknown[]) => rahmen(...a),
+  // Wie die Datenbank: dieselbe Regel, über alle eigenen — auch die älteren.
+  zuletztAngefordert: async (nr: string) => {
+    zuletztGefragt.push(nr);
+    if (abosFehler.eigene) throw new Error('nicht lesbar');
+    const { zuletztAngefordert } = await import('../faelle/zuletztAngefordert');
+    return zuletztAngefordert([...eigene, ...aelterEigene], nr, Date.now());
+  },
 }));
 /** M7: was für die Baustelle höchstens zurück kann — ohne Vorgabe nichts. */
 const rahmen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
@@ -202,7 +215,10 @@ beforeEach(() => {
   katalogGeaendert = () => undefined;
   projekte = [MIT_LEITUNG, OHNE_LEITUNG];
   eigene = [];
+  nurNachNummer = [];
   abosFehler = {};
+  aelterEigene = [];
+  zuletztGefragt.length = 0;
   anlegen.mockReset();
   anlegen.mockResolvedValue('confirmed');
   retoure.mockReset();
@@ -732,6 +748,26 @@ describe('Material anfordern — der Warenkorb auf einem geteilten Tablet', () =
     // Die Einheit kennt der Katalog, der Korb merkt sie nicht.
     expect(await screen.findByText('7 m')).toBeInTheDocument();
   });
+
+  /*
+    DIE NAMEN IM KORB KOMMEN NACH NUMMER (L-6), nicht aus der Liste aller
+    laufenden: eine Baustelle, die in der Auswahl nicht vorn steht, heißt im
+    Korb trotzdem nach ihrem Kunden — aktiv, pausiert oder inzwischen
+    abgeschlossen. Gegenprobe (gesehen): mit der Liste der laufenden stehen
+    bei diesen dreien die Nummern.
+  */
+  it('nennt im Korb den Kunden auch bei einer Baustelle, die nicht in der Auswahl steht', async () => {
+    const mk = (nr: string, kunde: string, status: string) => ({ id: nr, companyId: 'perl', projectNumber: nr, customerName: kunde, status, projectManagers: ['pl1'] }) as Project;
+    nurNachNummer = [mk('2025-011', 'Hotel Alpenblick', 'Aktiv'), mk('2025-012', 'Pension Sonne', 'Pausiert'), mk('2025-013', 'Schule Nord', 'Abgeschlossen')];
+    localStorage.setItem('senklot.warenkorb:perl:u1', JSON.stringify(
+      ['2026-042', '2025-011', '2025-012', '2025-013'].map((projectNumber) => ({ materialId: 'm1', materialName: 'Kupferrohr 15mm', quantity: 1, projectNumber, note: '' })),
+    ));
+    zeige();
+    const blatt = (await screen.findByRole('heading', { name: 'Anforderung (4)' })).closest('section, .card, .blatt') as HTMLElement;
+    for (const kunde of ['Familie Huber', 'Hotel Alpenblick', 'Pension Sonne', 'Schule Nord']) {
+      expect((await within(blatt).findAllByText(new RegExp(kunde))).length).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('Material anfordern — Retoure', () => {
@@ -1020,6 +1056,18 @@ describe('Nachträglich eilig (17 F)', () => {
     expect(eiligSetzen).not.toHaveBeenCalled();
     await userEvent.click(handlung({ name: 'Eilig' }, dialog));
     await waitFor(() => expect(eiligSetzen).toHaveBeenCalledWith('o1', true));
+  });
+
+  // Paket 29, K4. Gegenprobe (gesehen): am Stand davor heißt es „keine Projektleitung zugeteilt“, obwohl nur der Datensatz fehlt.
+  it('kommt der Datensatz der Baustelle nicht, behauptet sie nicht „keine Projektleitung“', async () => {
+    projekte = [];
+    eigene = [eigen({})];
+    zeige();
+    await oeffnen('Kupferrohr 15mm');
+    await userEvent.click(handlung({ name: 'Als eilig markieren' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Als eilig markieren?' }));
+    expect(dialog.getByText(/Ist der Baustelle eine Projektleitung zugeteilt, wird sie verständigt/)).toBeInTheDocument();
+    expect(dialog.queryByText(/keine Projektleitung/)).toBeNull();
   });
 
   it('ohne Projektleitung an der Baustelle sagt sie das vorher — wie beim Anlegen', async () => {
@@ -1733,6 +1781,22 @@ describe('Zuletzt angefordert (C5, E89)', () => {
     await userEvent.click(b.getByRole('button', { name: 'Hanf 100 g in die Liste' }));
     expect(b.getByRole('textbox', { name: /für Hanf 100 g in der Liste/ })).toHaveValue('1');
     expect(handlung({ name: /^Anforderung \(1\) abschicken$/ })).toBeInTheDocument();
+  });
+
+  /*
+    GRENZE 44 (Durchsicht 23.11.2026): gerechnet wurde mit den hundert
+    geladenen — auf einer älteren Baustelle standen deshalb die Artikel der
+    letzten vier Wochen. Gegenprobe (gesehen): am Stand davor steht hier
+    „letzte 4 Wochen“.
+  */
+  it('auch, wenn ihre letzte Anforderung nicht mehr in der geladenen Liste steht', async () => {
+    eigene = [eigen({ projectNumber: '2026-099' })];
+    aelterEigene = [eigen({ materialId: 'm2', materialName: 'Dichtung 1/2"', quantity: 4, createdAt: Date.now() - 200 * TAG })];
+    zeige('/material?projekt=2026-042');
+    const b = within(await block());
+    expect(await b.findByText('diese Baustelle')).toBeInTheDocument();
+    expect(await b.findByText('Dichtung 1/2"')).toBeInTheDocument();
+    expect(b.queryByText('Kupferrohr 15mm')).toBeNull();
   });
 
   it('ohne Baustelle: die letzten vier Wochen — Älteres und Retouren nicht', async () => {

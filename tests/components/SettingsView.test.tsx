@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
 import type { Company } from '@/types';
+import type { Kostensaetze } from '@/lib/db/kosten';
+import { todayStr } from '@/lib/time';
 
 /**
  * Die Sätze des Betriebs — und die Falle, die hier stand.
@@ -57,7 +59,7 @@ vi.mock('@/lib/db/basiszins', () => ({ listBasiszinssaetze: vi.fn(async () => []
   Die Kostensätze kommen seit dem 29.09.2026 nicht mit dem Betrieb, sondern
   aus einer eigenen Tabelle, die nur die Spitze liest (offene Punkte B1).
 */
-let gespeicherteKosten: { fach: number; helper: number; stufen?: Record<string, number> } | null = null;
+let gespeicherteKosten: Kostensaetze | null = null;
 const kostensaetze = vi.fn(async () => gespeicherteKosten);
 vi.mock('@/lib/db/kosten', () => ({ kostensaetze: () => kostensaetze() }));
 const vorschlagen = vi.fn(async () => ({ gesetzt: 12, ohneEinkauf: 3, ohneAufschlag: 0 }));
@@ -219,6 +221,8 @@ describe('Interne Kostensätze', () => {
   it('schreibt sie, sobald beide eingetragen sind', async () => {
     const nutzer = userEvent.setup();
     zeige();
+    // Eingeben lässt es sich, sobald feststeht, dass nichts gespeichert ist.
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
     await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
     await nutzer.type(feld('Kosten Helferstunde'), '24');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
@@ -237,6 +241,8 @@ describe('Interne Kostensätze', () => {
     */
     const nutzer = userEvent.setup();
     zeige();
+    // Eingeben lässt es sich, sobald feststeht, dass nichts gespeichert ist.
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
     await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
@@ -250,10 +256,136 @@ describe('Interne Kostensätze', () => {
     expect(feld('Kosten Helferstunde').value).toBe('24');
   });
 
-  it('sagt es, wenn die Kostensätze nicht geladen werden konnten — statt leerer Felder', async () => {
+  /*
+    NICHT GELADEN IST NICHT „NIE HINTERLEGT“ (Paket 29, K2). Gegenprobe
+    (gesehen): am Stand davor stehen leere Felder da, und das Speichern
+    schickt { fach, helper } — in der Datenbank der Satz von Anfang an, also
+    rückwirkend für jede Stunde.
+  */
+  it('sagt es, wenn die Kostensätze nicht geladen werden konnten — statt leerer Felder, und schickt keine mit', async () => {
+    gespeicherteKosten = { fach: 38.5, helper: 24 };
     kostensaetze.mockRejectedValueOnce(new Error('Keine Verbindung.'));
+    const nutzer = userEvent.setup();
     zeige();
-    expect(await screen.findByText(/Keine Verbindung/)).toBeInTheDocument();
+    expect(await screen.findByText(/Der Stand der Kostensätze konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Kosten Facharbeiterstunde')).toBeNull();
+    // Die übrigen Sätze lassen sich weiter speichern.
+    await nutzer.clear(feld('Monteur / Facharbeiter'));
+    await nutzer.type(feld('Monteur / Facharbeiter'), '80');
+    await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+    expect(updateCompany.mock.calls[0][1]).not.toHaveProperty('costRates');
+    // „Erneut versuchen“ bringt den gespeicherten Stand.
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).toBe('38,5'));
+  });
+
+  it('solange sie laden, lässt sich nichts eintragen — danach steht der gespeicherte Satz da', async () => {
+    let fertig: (k: Kostensaetze) => void = () => undefined;
+    kostensaetze.mockReturnValueOnce(new Promise((r) => { fertig = r; }));
+    zeige();
+    expect(feld('Kosten Facharbeiterstunde')).toBeDisabled();
+    fertig({ fach: 38.5, helper: 24 });
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
+    expect(feld('Kosten Facharbeiterstunde').value).toBe('38,5');
+  });
+
+  /*
+    „GILT AB“ (G-15, Durchsicht 23.11.2026). Gegenprobe (gesehen): am Stand
+    davor gibt es das Feld nicht, und die neue Zahl gilt rückwirkend für
+    jede Stunde.
+  */
+  describe('eine Änderung gilt ab einem Tag (G-15)', () => {
+    const bisher: Kostensaetze = { fach: 40, helper: 25, stufen: { obermonteur: 45 } };
+    const kostenGesendet = () => (updateCompany.mock.calls[0][1] as { costRates: unknown }).costRates;
+    const fachAuf = async (wert: string) => {
+      const nutzer = userEvent.setup();
+      await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).not.toBe(''));
+      await nutzer.clear(feld('Kosten Facharbeiterstunde'));
+      await nutzer.type(feld('Kosten Facharbeiterstunde'), wert);
+      return nutzer;
+    };
+
+    it('der bisherige Satz bleibt stehen, der neue kommt mit seinem Tag dazu', async () => {
+      gespeicherteKosten = bisher;
+      zeige();
+      await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).toBe('40'));
+      // Ohne Änderung wird nach keinem Tag gefragt.
+      expect(screen.queryByLabelText(/Gilt ab/)).toBeNull();
+      const nutzer = await fachAuf('47,50');
+      const ab = screen.getByLabelText(/Gilt ab/) as HTMLInputElement;
+      expect(ab.value).toBe(todayStr());
+      fireEvent.change(ab, { target: { value: '2027-01-01' } });
+      expect(screen.getByText('Stunden bis 31.12.2026 rechnen wie bisher.')).toBeInTheDocument();
+      await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+      expect(kostenGesendet()).toEqual({
+        fach: 40, helper: 25, stufen: { obermonteur: 45 },
+        aenderungen: [{ ab: '2027-01-01', fach: 47.5, helper: 25, stufen: { obermonteur: 45 } }],
+      });
+    });
+
+    it('ohne Tag wird nicht gespeichert', async () => {
+      gespeicherteKosten = bisher;
+      zeige();
+      const nutzer = await fachAuf('47,50');
+      fireEvent.change(screen.getByLabelText(/Gilt ab/), { target: { value: '' } });
+      await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+      expect(await screen.findByText('Bitte angeben, ab wann die neuen Kostensätze gelten.')).toBeInTheDocument();
+      expect(updateCompany).not.toHaveBeenCalled();
+    });
+
+    it('berichtigen ändert den Satz von Anfang an, ohne eine Änderung anzulegen', async () => {
+      gespeicherteKosten = bisher;
+      zeige();
+      const nutzer = await fachAuf('41');
+      await nutzer.selectOptions(screen.getByLabelText('Die Änderung'), 'berichtigt den Satz von Anfang an');
+      expect(screen.queryByLabelText(/Gilt ab/)).toBeNull();
+      await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+      expect(kostenGesendet()).toEqual({ fach: 41, helper: 25, stufen: { obermonteur: 45 } });
+    });
+
+    it('im Feld steht der Satz von heute; wer nur die Stundensätze speichert, ändert an den Kosten nichts', async () => {
+      gespeicherteKosten = { ...bisher, aenderungen: [{ ab: '2020-01-01', fach: 43, helper: 27 }] };
+      zeige();
+      await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).toBe('43'));
+      expect(feld('Kosten Obermonteur').value).toBe('');
+      const nutzer = userEvent.setup();
+      await nutzer.type(feld('Obermonteur'), '80');
+      await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+      expect(updateCompany.mock.calls[0][1]).not.toHaveProperty('costRates');
+    });
+
+    it('berichtigen trifft den Satz, der heute gilt — nicht den von Anfang an', async () => {
+      gespeicherteKosten = { ...bisher, aenderungen: [{ ab: '2020-01-01', fach: 43, helper: 27 }] };
+      zeige();
+      const nutzer = await fachAuf('44');
+      await nutzer.selectOptions(screen.getByLabelText('Die Änderung'), 'berichtigt den Satz ab 01.01.2020');
+      await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+      expect(kostenGesendet()).toEqual({
+        fach: 40, helper: 25, stufen: { obermonteur: 45 }, aenderungen: [{ ab: '2020-01-01', fach: 44, helper: 27, stufen: {} }],
+      });
+    });
+
+    it('der Verlauf nennt jeden Satz mit seiner Zeit; eine Änderung lässt sich zurücknehmen', async () => {
+      gespeicherteKosten = { ...bisher, aenderungen: [{ ab: '2020-01-01', fach: 43, helper: 27 }, { ab: '2999-01-01', fach: 50, helper: 30 }] };
+      zeige();
+      const zeile = (text: RegExp) => screen.getByText(text).closest('li') as HTMLElement;
+      await screen.findByRole('heading', { name: 'Verlauf' });
+      expect(zeile(/von Anfang an bis 31\.12\.2019/)).toHaveTextContent(/Facharbeiter €\s40,00/);
+      expect(within(zeile(/von Anfang an/)).queryByRole('button')).toBeNull();
+      expect(zeile(/ab 01\.01\.2020 bis 31\.12\.2998/)).toHaveTextContent('gilt jetzt');
+      expect(zeile(/ab 01\.01\.2999/)).toHaveTextContent('kommt noch');
+      const nutzer = userEvent.setup();
+      await nutzer.click(screen.getByRole('button', { name: 'Kostensätze ab 01.01.2020 zurücknehmen' }));
+      const frage = screen.getByRole('dialog', { name: 'Änderung zurücknehmen?' });
+      expect(frage).toHaveTextContent(/gelten dann wieder die Sätze davor: €\s40,00 und €\s25,00/);
+      await nutzer.click(within(frage).getByRole('button', { name: 'Zurücknehmen' }));
+      await waitFor(() => expect(updateCompany).toHaveBeenCalled());
+      expect(kostenGesendet()).toEqual({ fach: 40, helper: 25, stufen: { obermonteur: 45 }, aenderungen: [{ ab: '2999-01-01', fach: 50, helper: 30 }] });
+      // Rückgängig trägt genau das wieder ein.
+      await nutzer.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+      await waitFor(() => expect(updateCompany).toHaveBeenCalledTimes(2));
+      expect((updateCompany.mock.calls[1][1] as { costRates: { aenderungen: unknown[] } }).costRates.aenderungen).toHaveLength(2);
+    });
   });
 
   it('rechnet den Deckungsbeitrag erst, wenn er etwas aussagt', async () => {
@@ -788,6 +920,8 @@ describe('Auf Standardwerte zurücksetzen', () => {
     expect(dialog).toHaveTextContent(/Gespeichert wird erst mit „Sätze speichern“/);
     await nutzer.click(within(dialog).getByRole('button', { name: 'Zurücksetzen' }));
     expect(await screen.findByText(/Standardwerte eingesetzt — noch nicht gespeichert/)).toBeInTheDocument();
+    // Und das stimmt: der Knopf im Fenster schickt das Formular nicht ab. Gegenprobe (gesehen): vorher speicherte er die Sätze.
+    expect(updateCompany).not.toHaveBeenCalled();
   });
 });
 

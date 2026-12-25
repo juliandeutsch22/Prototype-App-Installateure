@@ -73,7 +73,7 @@ const tageZwischen = (von: string, bis: string) => (Date.parse(bis) - Date.parse
   Zeilen über den ganzen Zeitraum.
 */
 vi.mock('@/lib/db/vacations', () => ({
-  listOwnVacations: vi.fn(async () => [] as Vacation[]),
+  listZaehlendeVacations: vi.fn(async () => [] as Vacation[]),
   listAbwesendInRange: vi.fn(async (von: string, bis: string) => (tageZwischen(von, bis) > 62 ? [] : abwesend.wert)),
   meineAbwesenheit: vi.fn(async () => {
     if (abwesend.fehler) throw new Error('Failed to fetch');
@@ -505,8 +505,8 @@ describe('Name und Nummer (Runde 3, G4)', () => {
 */
 describe('Mein Urlaub — Statuszeichen (Planlinie B3)', () => {
   it('Genehmigt mit Haken, Beantragt als Achtung', async () => {
-    const { listOwnVacations } = await import('@/lib/db/vacations');
-    vi.mocked(listOwnVacations).mockResolvedValueOnce([
+    const { listZaehlendeVacations } = await import('@/lib/db/vacations');
+    vi.mocked(listZaehlendeVacations).mockResolvedValueOnce([
       { id: 'v1', userId: 'm1', von: '2099-07-01', bis: '2099-07-03', tage: 3, status: 'Genehmigt' },
       { id: 'v2', userId: 'm1', von: '2099-08-01', bis: '2099-08-01', tage: 1, status: 'Beantragt' },
     ] as unknown as Vacation[]);

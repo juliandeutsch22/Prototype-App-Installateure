@@ -293,3 +293,53 @@ describe('Genehmigter Urlaub im Zeitraum', () => {
     expect(rows[0].von).toBe('2026-06-24');
   });
 });
+
+/*
+  GROSSE MENGEN (Z-16 und Verdacht Z-8, Durchsicht 23.11.2026). Gegenprobe:
+  mit der früheren Grenze fehlen aus denselben Zeilen die ältesten — und damit
+  Tage im Resturlaub; „Offene Anträge“ endete bei hundert.
+*/
+describe('600 Anträge', () => {
+  const tagNr = (i: number) => new Date(Date.UTC(2020, 0, 1 + i * 3)).toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    await leeren();
+    const zeilen = Array.from({ length: 600 }, (_, i) => ({
+      id: crypto.randomUUID(), company_id: BETRIEB, user_id: anton.uid, user_name: 'Anton',
+      von: tagNr(i), bis: tagNr(i), tage: 1,
+      // Jeder sechste wartet noch, jeder sechste ist abgelehnt.
+      status: i % 6 === 0 ? 'Beantragt' : i % 6 === 1 ? 'Abgelehnt' : 'Genehmigt',
+    }));
+    const { error } = await admin.from('vacations').insert(zeilen);
+    if (error) throw new Error(error.message);
+    clientEinreichen(anton.client);
+  }, 60_000);
+
+  afterAll(leeren);
+
+  it('gerechnet wird aus allen genehmigten und offenen, der älteste eingeschlossen', async () => {
+    const alle = await urlaub.listZaehlendeVacations(BETRIEB, anton.uid);
+    expect(alle.filter((v) => v.status === 'Genehmigt').reduce((s, v) => s + Number(v.tage), 0)).toBe(400);
+    expect(alle.filter((v) => v.status === 'Beantragt')).toHaveLength(100);
+    expect(alle[alle.length - 1]?.von).toBe('2020-01-01');
+    // Gegenprobe: aus der alten Abfrage mit 500 wären es zu wenige.
+    const alt = await urlaub.listOwnVacations(BETRIEB, anton.uid, 500);
+    expect(alt.filter((v) => v.status === 'Genehmigt').length).toBeLessThan(400);
+  });
+
+  it('gleich geblieben: „Meine Anträge“ holt die jüngsten, so viele wie gefragt', async () => {
+    const meine = await urlaub.listOwnVacations(BETRIEB, anton.uid, 50);
+    expect(meine).toHaveLength(50);
+    expect(meine[0].von).toBe(tagNr(599));
+  });
+
+  it('die offenen Anträge kommen alle, der früheste Urlaub zuerst', async () => {
+    const { error } = await admin.from('vacations').update({ status: 'Beantragt' }).eq('company_id', BETRIEB).eq('status', 'Abgelehnt');
+    if (error) throw new Error(error.message);
+    clientEinreichen(chef.client);
+    const offen = await urlaub.listOpenVacations(BETRIEB);
+    expect(offen).toHaveLength(200);
+    expect(offen.map((v) => v.von)).toEqual([...offen.map((v) => v.von)].sort());
+    clientEinreichen(anton.client);
+  });
+});

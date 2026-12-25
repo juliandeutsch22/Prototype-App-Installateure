@@ -1,5 +1,5 @@
 import type { AppUser, Company, UrlaubHinweis, UrlaubsanspruchAnpassung, Vacation } from '@/types';
-import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
+import { listZaehlendeVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
 import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { zeitkontoSaldo } from '@/lib/db/zeitkonto';
 import {
@@ -41,7 +41,7 @@ export async function eigenerResturlaub(
   company: Company | null | undefined,
 ): Promise<{ rest: number; anspruch: number }> {
   const [eigene, anpassungen, hinweise] = await Promise.all([
-    listOwnVacations(companyId, profil.uid, 500)
+    listZaehlendeVacations(companyId, profil.uid)
       .then((l) => mitGebuchtenTeilen(l, profil.uid, uebertragsRegel(company, profil))),
     listAnpassungen(companyId, profil.uid),
     listUrlaubHinweise(companyId, profil.uid),

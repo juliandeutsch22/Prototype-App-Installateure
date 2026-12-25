@@ -170,6 +170,62 @@ describe('Nachkalkulation', () => {
   });
 });
 
+/*
+  G-15 (Durchsicht 23.11.2026): es gab genau einen Kostensatz je Betrieb.
+  Nach der Lohnerhöhung im Jänner rechnete auch jede Stunde des Vorjahres
+  teurer. Gegenprobe (gesehen): am Stand davor kosten die Stunden vor und
+  nach dem Wechsel dasselbe.
+*/
+describe('Kostensätze „gültig ab“ (G-15)', () => {
+  const am = (tag: string, min: number, mehr: Partial<TimeEntry> = {}): TimeEntry => ({ ...zeit(min), id: `${tag}${min}`, date: tag, ...mehr }) as TimeEntry;
+  const mitErhoehung = { ...kosten, stufen: { lj1: 14 }, aenderungen: [{ ab: '2027-01-01', fach: 45, helper: 30, stufen: { lj1: 15 } }] };
+  const kostenDer = (zeiten: TimeEntry[], k: Parameters<typeof rechneBaustelle>[5]) => rechneBaustelle('B-001', 'Huber', zeiten, [rechnung(5000)], undefined, k);
+
+  it('jede Stunde kostet, was an ihrem Tag galt — der erste Tag zählt zum neuen Satz', () => {
+    const k = kostenDer([am('2026-12-31', 600), am('2027-01-01', 600), am('2026-12-30', 300, { isHelper: true }), am('2027-02-01', 300, { isHelper: true })], mitErhoehung);
+    expect(k.personalkosten).toBe(10 * 42 + 10 * 45 + 5 * 28 + 5 * 30);
+    expect(k.personalJe).toEqual({ fach: 870, helfer: 290, lehrling: 0 });
+    // Die Stunden bleiben eine Zahl, über beide Zeiträume.
+    expect(k.fachStunden).toBe(20);
+    expect(k.helferStunden).toBe(10);
+  });
+
+  it('auch je Einstufung; ohne eigenen Satz in der Änderung gilt dort der Helfersatz der Änderung', () => {
+    const lehrling = { satz: 'lj1' } as Partial<TimeEntry>;
+    expect(kostenDer([am('2026-12-31', 60, lehrling), am('2027-01-04', 60, lehrling)], mitErhoehung).personalkosten).toBe(14 + 15);
+    const ohneStufe = { ...mitErhoehung, aenderungen: [{ ab: '2027-01-01', fach: 45, helper: 30 }] };
+    expect(kostenDer([am('2027-01-04', 60, lehrling)], ohneStufe).personalkosten).toBe(30);
+  });
+
+  it('mehrere Änderungen: es gilt die letzte vor dem Tag, gleich in welcher Reihenfolge sie dastehen', () => {
+    const k = { ...kosten, aenderungen: [{ ab: '2028-01-01', fach: 50, helper: 33 }, { ab: '2027-01-01', fach: 45, helper: 30 }] };
+    expect(kostenDer([am('2027-06-01', 60)], k).personalkosten).toBe(45);
+    expect(kostenDer([am('2028-06-01', 60)], k).personalkosten).toBe(50);
+    expect(kostenDer([am('2020-06-01', 60)], k).personalkosten).toBe(42);
+  });
+
+  it('bleibt gleich: ein Betrieb mit einem einzigen Satz rechnet auf den Cent wie bisher', () => {
+    // Krumme Minuten und Sätze: gerundet wird je Satz über alle Tage, nicht je Tag.
+    const krumm = { fach: 41.37, helper: 27.83, stufen: { obermonteur: 48.21, lj2: 13.99 } };
+    const zeiten = Array.from({ length: 40 }, (_, i) => am(`2026-${String((i % 12) + 1).padStart(2, '0')}-10`, 61 + i * 7, {
+      id: `z${i}`, isHelper: i % 5 === 0, satz: i % 7 === 0 ? 'obermonteur' : i % 3 === 0 ? 'lj2' : null,
+    } as Partial<TimeEntry>));
+    // Die Rechnung, wie sie bis Paket 29 dastand: je Satz alle Minuten, auf zwei Stellen, mal Satz.
+    const je = new Map<string, number>();
+    for (const z of zeiten) {
+      const kl = z.isHelper ? 'helfer' : z.satz ?? 'fach';
+      const [h, m] = z.endTime!.split(':').map(Number);
+      je.set(kl, (je.get(kl) ?? 0) + (h * 60 + m - 420));
+    }
+    const satz: Record<string, number> = { fach: 41.37, helfer: 27.83, obermonteur: 48.21, lj2: 13.99 };
+    const erwartet = Math.round([...je].reduce((s, [kl, min]) => s + (Math.round((min / 60) * 100) / 100) * satz[kl], 0) * 100) / 100;
+    expect(kostenDer(zeiten, krumm).personalkosten).toBe(erwartet);
+    expect(kostenDer(zeiten, { ...krumm, aenderungen: [] })).toEqual(kostenDer(zeiten, krumm));
+    // Eine Änderung, die noch bevorsteht, ändert nichts.
+    expect(kostenDer(zeiten, { ...krumm, aenderungen: [{ ab: '2027-01-01', fach: 99, helper: 99 }] })).toEqual(kostenDer(zeiten, krumm));
+  });
+});
+
 describe('Material aus dem Angebot (Launch-Check 25.09.2026, M9)', () => {
   const angebot = {
     status: 'Angenommen',
