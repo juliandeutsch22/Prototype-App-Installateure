@@ -143,9 +143,9 @@ Die Startseite hat nur noch 0,6 KB Luft: das nächste Paket dort muss etwas ausl
 
 **Beim Zusammenführen zu entscheiden:** 1,2 der 1,5 KB vor dem ersten Bild sind `useQueries` aus der Abfragebibliothek; nur die
 Nachkalkulation braucht es. Rollup zieht es in den Baustein `react`, den jeder Start lädt. Ein eigener Baustein hilft, gemessen
-287,7 KB und 258 Bausteine. Gebaut ist das nicht, weil keine neuen nachgeladenen Bausteine entstehen sollten. Es wäre eine Zeile in `bausteinSchnitt`,
-vor der Zeile für React und TanStack:
-`if (/\/@tanstack\/.*\/(useQueries|queriesObserver)\.js$/.test(id)) return 'mehrereAbfragen';`
+287,7 KB und 258 Bausteine. Gebaut ist das nicht, weil keine neuen nachgeladenen Bausteine entstehen sollten. So geht es: Commit `9cebc01`
+wieder anwenden (der Aufruf steht dann in der Nachkalkulation statt in `zwischenspeicher.ts`) und in seiner Regel in `bausteinSchnitt` statt
+`undefined` den Namen `'mehrereAbfragen'` zurückgeben, in der Prüfung dazu ebenso. Nur die Regel zu setzen genügt nicht.
 Der Bau von Paket 16 meldete am 25.12. bereits 290 KB; zusammen liegt es ohne weitere Maßnahme voraussichtlich über der Grenze.
 
 ## Benannte Grenzen
