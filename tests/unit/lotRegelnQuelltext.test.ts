@@ -56,6 +56,16 @@ describe('Gestaltungsregeln im Quelltext', () => {
     ).toEqual([]);
   });
 
+  /*
+    `--brand` ist die Fläche unter weißer Schrift. Als Schrift auf dunklem Grund
+    trägt er zu wenig — „festlegen“ in der Baustellenakte (25.12.2026) war dort
+    kaum zu lesen. Petrole Schrift ist `text-accent-deep`: hell dieselbe Farbe,
+    dunkel die helle.
+  */
+  it('Petrol als Schrift ist text-accent-deep, nie die Flächenfarbe', () => {
+    expect(treffer(/\btext-brand(?![\w-])/)).toEqual([]);
+  });
+
   it('keine Emojis', () => {
     expect(treffer(/\p{Extended_Pictographic}/u)).toEqual([]);
   });
