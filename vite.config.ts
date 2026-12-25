@@ -616,11 +616,11 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['vereinbart', /\/src\/features\/projects\/(VereinbarterUmfang\.tsx|leistungsumfang\.ts)$/],
   // Verwerfen und die Frist im Papierkorb: Angebot, Angebotsliste, Papierkorb (Paket 22).
   ['verwerfen', /\/src\/features\/(papierkorb\/papierkorbText|quotes\/verwerfen)\.ts$/],
-  // Impressum und Datenschutz: zwei Seiten aus denselben 1,4 KB, sie wechseln untereinander (Paket 25).
+  // Impressum und Datenschutz: zwei Seiten aus denselben 1,4 KB, sie wechseln untereinander.
   ['recht', /\/src\/features\/recht\/(DatenschutzView|ImpressumView|RechtSeite)\.tsx$/],
-  // Stufe im Einsatz und Arten der Planung: die eine liest nur die andere (Paket 25).
+  // Stufe im Einsatz und Arten der Planung: die eine liest nur die andere.
   ['planarten', /\/(shared\/stufeImEinsatz|src\/features\/assignments\/planTypen)\.ts$/],
-  // Einheiten und „ist das ein Lagerartikel“: Anforderung, Lager und Planung brauchen beides (Paket 25).
+  // Einheiten und „ist das ein Lagerartikel“: Anforderung, Lager und Planung brauchen beides.
   ['artikel', /\/src\/(lib\/einheit|features\/orders\/lagerartikel)\.ts$/],
 ];
 

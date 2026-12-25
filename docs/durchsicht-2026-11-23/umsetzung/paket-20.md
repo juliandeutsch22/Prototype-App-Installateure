@@ -1,6 +1,7 @@
 # Paket 20 — Einstellungen, Mein Konto, Plattform, Anmeldung, Fehlerseiten: Umsetzung
 
-Gebaut am 25.12.2026. Keine Migration, keine Edge Function, keine Änderung an `shared/`. Einstellungen,
+Gebaut am 25.12.2026. Keine Migration, keine Edge Function; an `shared/` nur ein
+Schnitt fürs Leistungsbudget (unten). Einstellungen,
 Rechte je Blatt, Adressen, Berechnungen und der Weg der Anmeldung sind unverändert.
 
 ## Gebaut (je Kürzel: was, wo)
@@ -164,3 +165,11 @@ Handy- und Tabletprojekte des Durchklicks, die Datenbankprüfungen (keine Datenb
 - **Grenzen:** am Tablet Reiter statt Liste (Platz).
 - **Handbuch:** der Eintrag „25. Dezember: Einstellungen, Anmeldung und Plattform geordnet“ steht, der
   Stempel mit der Zahl der Prüfungen nicht.
+
+## Nachtrag beim Zusammenführen (25.12.2026)
+
+Mit der neuen Gestaltung zusammen lagen 291 KB vor dem ersten Bild (Grenze 290). Die Regeln für Sonderurlaub sind
+deshalb geteilt: `shared/freistellungGrund.ts` (Arten, Namen, Arztbesuch, Tage) bleibt beim Start, Anlässe, Warnungen
+und Kontingent (`shared/freistellung.ts`) holt erst, wer mit Anträgen arbeitet. Berechnungen unverändert, Grenzen des
+Budgets auch. Dazu wartet die Prüfung „Nachtrag nur an eine Baustelle desselben Kunden“ auf das Nachtragsfeld: es
+ruft dieselbe Abfrage und verbrauchte unter Last den eingespielten Fehler.
