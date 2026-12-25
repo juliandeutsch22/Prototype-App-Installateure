@@ -149,7 +149,7 @@ const DATEN = {
   // Mahnungen sind keine Rechnungen: mit `*` standen drei Zeilen „Mahnung vom “ ohne Datum im Fenster (14.11.2026).
   // Mahnkosten, Rückgaben nach der Rechnung und ältere Nummern (Paket 24) sind Listen: als NOOP stürzte das Rechnungsfenster ab („reading 'length'“, 25.12.2026).
   invoices: {
-    '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenInRange: '[]',
+    '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenZuRechnungen: 'new Map()', listMahnungenInRange: '[]',
     mahnkostenOffen: '[]', rueckgabenNachRechnung: '[]', rechnungsnummernVorZeitraum: '[]',
     // Rechnungskorrekturen (G-10): mit `*` stünden dort Rechnungen als Korrekturen im Fenster.
     listRechnungskorrekturen: '[]',

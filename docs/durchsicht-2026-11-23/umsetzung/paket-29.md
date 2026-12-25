@@ -59,6 +59,10 @@ L1 und K1 bis K4 zusammen am Stand davor: 8 rot, 206 grün.
 - **Rechnungsliste:** Bei verknüpften Rechnungen kommt der Kunde jetzt über die Verknüpfung auf der Rechnung, nicht mehr über den
   heutigen Kunden der Baustelle. Wechselt eine Baustelle den Kunden, bleibt die alte Rechnung beim alten.
 
+- **Kontoauszug (Verdacht G-3), beim Zusammenführen:** Die Mahnungen aller gemahnten Rechnungen kommen in einer Abfrage statt in
+  einer je Rechnung (`listMahnungenZuRechnungen`); gerechnet wird wie vorher (`KontoauszugView.test.tsx`,
+  `tests/supabase/mahnungen.test.ts` vergleicht mit der Abfrage je Rechnung).
+
 ## Gleich geblieben, je mit eigener Prüfung
 
 Ein Betrieb mit einem einzigen Kostensatz rechnet auf den Cent wie bisher; Lohn-Datei, CSV und Stundennachweis Byte für
@@ -90,7 +94,7 @@ Eine erste Messung um 17:54 UTC ist verworfen: da lief die Schnittstelle über (
 |---|---|---|
 | Verdacht M-2, `lager_liste` | 1.600 Lagerartikel: 3.227 Puffer, 31 bis 40 ms; 10.000 (in einer zurückgerollten Transaktion): 21.708 bis 21.771 Puffer, 86 bis 146 ms | wächst gleichmäßig mit den Artikeln, kein Knick; kein Handlungsbedarf |
 | Verdacht M-1, Katalogimport | Eine offene Lagerseite fragt höchstens einmal je Sekunde. Bei tausend Fragen zu je 31 bis 40 ms sind das hochgerechnet 31 bis 40 s Rechenzeit in 17 Minuten; mit einem laufenden Import wurde nicht gemessen | rund 3 bis 4 % eines Kerns je offener Seite; kein Handlungsbedarf |
-| Verdacht G-3, Kontoauszug | Eine Abfrage je gemahnter offener Rechnung des Betriebs, alle gleichzeitig: im Messbestand 66 | gehört in eine Abfrage für alle; nicht in meinem Umfang, siehe „Aufgefallen“ |
+| Verdacht G-3, Kontoauszug | Eine Abfrage je gemahnter offener Rechnung des Betriebs, alle gleichzeitig: im Messbestand 66 | beim Zusammenführen behoben, siehe unten |
 | Verdacht L-4, Index | `ausgegebenes_material` liest alle 60.000 Anforderungen des Betriebs: 11.418 bis 14.412 Puffer, 71 bis 84 ms. Mit einem Index auf den Ausdruck 1.017 bis 1.081 Puffer, 22 bis 28 ms (nur in einer zurückgerollten Transaktion) | bestätigt, aber klein: einmal je geöffneter Rechnung |
 | L-4, Schritt 3 (Kleinstdateien unter 4 KB zusammenlegen) | 185 statt 257 Bausteine und 288,4 KB vor dem ersten Bild, aber neun Bausteine binden den Einstieg ein und drei Ansichten liegen mit 147,9, 142,3 und 141,9 KB über 135 KB; der Bau bricht ab | so nicht gangbar |
 
@@ -206,9 +210,8 @@ Nicht gelaufen: der volle Lauf aller Komponenten-, Datenbank- und Browserprüfun
 ## Aufgefallen, nicht gebaut
 
 - **L-4, Schritt 3 ist nicht gangbar:** siehe Tabelle „Nur gemessen“. L-12 ist deshalb nicht angefasst.
-- **Kontoauszug (Verdacht G-3)** fragt je gemahnter Rechnung einzeln (`KontoauszugView.tsx`, um Zeile 165). Den im Auftrag genannten
-  Vermerk zu G-3/G-15 habe ich im Plan nicht als eigenen Vermerk gefunden, nur „Verdacht G-3 (messen)“.
-- **`ausgegebenes_material`** würde mit einem Index auf den Ausdruck rund ein Drittel der Zeit brauchen (Tabelle oben).
+- **`ausgegebenes_material`** würde mit einem Index auf den Ausdruck rund ein Drittel der Zeit brauchen (Tabelle oben). Nicht
+  gebaut: selbst bei 60.000 Anforderungen sind es rund 50 ms je geöffneter Rechnung, der Index kostete bei jeder Buchung.
 - **Startseite „am Budgetlimit“** zählt pausierte mit, die Liste dahinter nur aktive. Das folgt aus E-F18, die Zahlen können also
   voneinander abweichen.
 - `plattform_betriebe` steht in `funktionsgrenzen.test.ts` als Grenze für Paket 29, war aber nicht im Auftrag. `listAnpassungen` (1.000) und

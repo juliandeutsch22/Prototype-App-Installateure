@@ -1305,9 +1305,24 @@ export function listMahnungenInRange(companyId: string, von: string, bis: string
 
 /** ALLE Mahnungen einer Rechnung, älteste zuerst, auch zurückgenommene — gerechnet wird nur mit `gueltigeMahnungen`. */
 export async function listMahnungenZurRechnung(companyId: string, invoiceId: string) {
+  return (await listMahnungenZuRechnungen(companyId, [invoiceId])).get(invoiceId) ?? [];
+}
+
+/**
+ * Dasselbe für viele Rechnungen in EINER Abfrage, je Rechnung geordnet: der
+ * Kontoauszug braucht es für jede gemahnte offene, und eine Abfrage je
+ * Rechnung waren im Messbestand 66 auf einmal (Verdacht G-3, Paket 29).
+ */
+export async function listMahnungenZuRechnungen(companyId: string, invoiceIds: string[]) {
+  const je = new Map<string, WithId<Mahnung>[]>();
+  if (invoiceIds.length === 0) return je;
   const alle = await abfragen<Mahnung>(MAHNUNGEN, companyId, {
-    wo: [{ art: 'gleich', feld: 'invoiceId', wert: invoiceId }],
+    wo: [{ art: 'in', feld: 'invoiceId', werte: invoiceIds }],
     sortiere: { feld: 'datum' },
   });
-  return alle.sort((x, y) => x.datum.localeCompare(y.datum) || (x.angelegtAm ?? 0) - (y.angelegtAm ?? 0));
+  for (const m of alle.sort((x, y) => x.datum.localeCompare(y.datum) || (x.angelegtAm ?? 0) - (y.angelegtAm ?? 0))) {
+    const liste = je.get(m.invoiceId);
+    if (liste) liste.push(m); else je.set(m.invoiceId, [m]);
+  }
+  return je;
 }

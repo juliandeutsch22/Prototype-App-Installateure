@@ -69,6 +69,7 @@ const AUSNAHMEN: Record<string, string> = {
     schnitte still ab: der zwanzigste Plan einer Baustelle fehlte, ohne dass
     es jemand merkt. Die Abfrage blättert stattdessen vollständig.
   */
+  listMahnungenZuRechnungen: 'Begrenzt durch die genannten Rechnungen — wenige Mahnungen je Rechnung, eine fehlende rechnete zu wenig Mahnkosten',
   listDokumente: 'Begrenzt durch die Baustellen auf dem Schirm — eine Handvoll je Baustelle',
   /*
     DIE ARTIKEL IM REGAL, NICHT DER KATALOG (Analyse 09.10.2026). Die

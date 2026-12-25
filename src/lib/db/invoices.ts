@@ -262,4 +262,9 @@ export function listMahnungenZurRechnung(companyId: string, invoiceId: string): 
   return pg.listMahnungenZurRechnung(companyId, invoiceId);
 }
 
+/** Die Mahnungen vieler Rechnungen in einer Abfrage; Rechnungen ohne Mahnung fehlen in der Antwort. */
+export function listMahnungenZuRechnungen(companyId: string, invoiceIds: string[]): Promise<Map<string, WithId<Mahnung>[]>> {
+  return pg.listMahnungenZuRechnungen(companyId, invoiceIds);
+}
+
 export type { WithId };

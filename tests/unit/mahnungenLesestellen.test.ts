@@ -21,7 +21,7 @@ const quellen = ['src', 'shared', 'supabase/functions'].flatMap((ordner) =>
 /** Abfragen auf die Tabelle: über `from(…)`, den Kern (`abfragen`) oder PostgREST. */
 const FRAGT = /(?:from|abfragen(?:<[^>]*>)?|abonnieren(?:<[^>]*>)?)\(\s*(?:MAHNUNGEN\b|'mahnungen')|rest\/v1\/mahnungen/g;
 /** Der Name der Liste in der App — auch als Verweis, damit keine Weitergabe entgeht. */
-const HOLT = /\blistMahnungen(?:ZurRechnung|InRange)\(/g;
+const HOLT = /\blistMahnungen(?:ZurRechnung|ZuRechnungen|InRange)\(/g;
 
 /** Wer die Liste holt, und was mit ihr geschieht. */
 const LESER: Record<string, { zahl: number; muss: RegExp[]; grund: string }> = {
@@ -33,7 +33,7 @@ const LESER: Record<string, { zahl: number; muss: RegExp[]; grund: string }> = {
     zahl: 1, muss: [/mahnkostenRest\(liste, inv\)/], grund: 'Fenster nennt alle, Mahnkosten rechnen',
   },
   'src/features/invoices/KontoauszugView.tsx': {
-    zahl: 1, muss: [/letzteMahnforderung\(mahnungen, r\)/], grund: 'schlägt den Mahnkosten-Anteil vor',
+    zahl: 1, muss: [/letzteMahnforderung\(mahnungen\.get\(r\.id\) \?\? \[\], r\)/], grund: 'schlägt den Mahnkosten-Anteil vor',
   },
   'src/features/settings/SicherungView.tsx': {
     zahl: 1, muss: [], grund: 'Belegarchiv: jedes Schreiben gehört hinein, `belegArchiv` kennzeichnet zurückgenommene',
@@ -75,5 +75,6 @@ describe('Lesestellen der Mahnungen in der App', () => {
     expect(treffer("supabase.from('mahnungen').select('*')", FRAGT)).toBe(1);
     expect(treffer('abfragen<Mahnung>(MAHNUNGEN, companyId, {})', FRAGT)).toBe(1);
     expect(treffer('const l = await listMahnungenZurRechnung(c, id);', HOLT)).toBe(1);
+    expect(treffer('const l = await listMahnungenZuRechnungen(c, ids);', HOLT)).toBe(1);
   });
 });

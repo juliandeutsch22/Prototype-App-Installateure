@@ -21,9 +21,10 @@ const OFFEN = [
     paymentStatus: 'Offen', skontoBetrag: 0, mahnkostenBetrag: 0, mahnstufe: 0 },
 ];
 let offen = OFFEN;
+const listMahnungenZuRechnungen = vi.fn<(firma: string, ids: string[]) => Promise<Map<string, unknown[]>>>(async () => new Map());
 vi.mock('@/lib/db/invoices', () => ({
   listUnpaidInvoiceKoepfe: vi.fn(async () => offen),
-  listMahnungenZurRechnung: vi.fn(async () => []),
+  listMahnungenZuRechnungen: (firma: string, ids: string[]) => listMahnungenZuRechnungen(firma, ids),
 }));
 vi.mock('@/lib/db/zahlungen', () => ({ listZahlungenImZeitraum: vi.fn(async () => []) }));
 
@@ -257,6 +258,25 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
     expect(zeileVon('Maria Huber')).toHaveTextContent(/€\s117,60 \+ Skonto €\s2,40/);
     expect(zeileVon('Meier Nord')).toHaveTextContent(/Teilzahlung — offen bleiben €\s300,00/);
     expect(zeileVon('Meier Süd')).toHaveTextContent(/€\s300,00 \+ Mahnkosten €\s5,00/);
+  });
+
+  it('fragt die Mahnungen aller gemahnten Rechnungen auf einmal, jede behält ihre Forderung', async () => {
+    listMahnungenZuRechnungen.mockClear();
+    offen = [
+      { ...OFFEN[0], mahnstufe: 1, mahnspesen: 5 } as typeof OFFEN[0],
+      { ...OFFEN[1], mahnstufe: 2, mahnspesen: 5 } as typeof OFFEN[0],
+      { ...OFFEN[1], id: 'r3', invoiceNumber: 'RE-2026-1003' },
+    ];
+    listMahnungenZuRechnungen.mockResolvedValueOnce(new Map([
+      ['r1', [{ datum: '2026-11-05', inhalt: { forderung: 7 } }]],
+      ['r2', [{ datum: '2026-11-05', inhalt: { forderung: 9 } }, { datum: '2026-11-08', inhalt: { forderung: 12 } }]],
+    ]));
+    zeige();
+    await dateiWaehlen(zeilen('10.11.2026;Maria Huber;127,00;EUR;RE-2026-1001', '11.11.2026;Meier Nord;612,00;EUR;RE-2026-1002'));
+    await screen.findByRole('heading', { name: /Zugeordnet \(2\)/ });
+    expect(zeileVon('Maria Huber')).toHaveTextContent(/€\s120,00 \+ Mahnkosten €\s7,00/);
+    expect(zeileVon('Meier Nord')).toHaveTextContent(/€\s600,00 \+ Mahnkosten €\s12,00/);
+    expect(listMahnungenZuRechnungen.mock.calls).toEqual([['perl', ['r1', 'r2']]]);
   });
 
   it('bleibt gleich: eine Sammelüberweisung zeigt je Rechnung Nummer, Kunde und Betrag', async () => {
