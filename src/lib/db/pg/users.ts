@@ -161,7 +161,7 @@ export function updateUserProfile(uid: string, p: Partial<UserProfileInput>): Pr
     'name', 'role', 'active', 'weeklyTargetHours', 'yearlyVacationDays',
     'workDays', 'appStartDate', 'eintritt', 'austritt', 'tagessoll', 'initialOvertime', 'initialVacationDays',
     'kundenPflegen', 'fuehrtZeitkonto', 'katalogEinspielen', 'einkaufSehen', 'rechnungenLesen',
-    'einstufung', 'lehrbeginn', 'lehrzeitMonate', 'stundenInsBudget',
+    'einstufung', 'lehrbeginn', 'lehrzeitMonate', 'stundenInsBudget', 'personalnummer',
   ] as const) {
     daten[feld] = p[feld];
   }

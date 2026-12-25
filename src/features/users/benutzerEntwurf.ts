@@ -165,6 +165,8 @@ export interface BenutzerEntwurf {
   eintritt: string;
   /** Letzter Arbeitstag (E87); leer heisst: kein Austritt. */
   austritt: string;
+  /** Für die Lohnverrechnung (Z-13); leer heisst: keine. */
+  personalnummer: string;
   initialOvertime: string;
   initialVacationDays: string;
   workDays: number[];
@@ -212,6 +214,7 @@ export function leererEntwurf(): BenutzerEntwurf {
     appStartDate: todayStr(),
     eintritt: todayStr(),
     austritt: '',
+    personalnummer: '',
     initialOvertime: '0',
     /*
       LEER UND NICHT VORBELEGT. Beim Überstundensaldo ist 0 die richtige
@@ -251,6 +254,7 @@ export function alsEntwurf(u: AppUser): BenutzerEntwurf {
     appStartDate: u.appStartDate ?? '',
     eintritt: u.eintritt ?? u.appStartDate ?? '',
     austritt: u.austritt ?? '',
+    personalnummer: u.personalnummer ?? '',
     initialOvertime: zahlAlsText(u.initialOvertime ?? 0),
     initialVacationDays:
       u.initialVacationDays === null || u.initialVacationDays === undefined
@@ -386,6 +390,7 @@ export function alsProfil(e: BenutzerEntwurf): UserProfileInput {
     appStartDate: e.appStartDate || null,
     eintritt: e.eintritt || e.appStartDate || null,
     austritt: e.austritt || null,
+    personalnummer: e.personalnummer.trim() || null,
     tagessoll,
     initialOvertime: zahlOderVorgabe(e.initialOvertime, 0),
     initialVacationDays: zahlOderNull(e.initialVacationDays),

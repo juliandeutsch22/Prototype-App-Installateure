@@ -317,6 +317,19 @@ describe('Die Stammdaten in der Akte', () => {
     expect(await screen.findByText(grund)).toBeInTheDocument();
   });
 
+  // Z-13. GEGENPROBE (gesehen): ohne das Feld in `alsProfil` rot.
+  it('Personalnummer: wird gespeichert, und eine schon vergebene wird beim Namen genannt', async () => {
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel' });
+    profilAendern.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint "users_personalnummer_je_betrieb"'));
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText('Personalnummer'), ' 0017 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Die Personalnummer 0017 hat schon jemand anderer im Betrieb.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenLastCalledWith('u2', expect.objectContaining({ personalnummer: '0017' })));
+  });
+
   it('zeigt die Speicherleiste erst bei einer echten Änderung', async () => {
     zeige();
     await bearbeite();

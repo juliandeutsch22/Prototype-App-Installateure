@@ -136,6 +136,14 @@ function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9äöüÄÖÜß]/g, '_');
 }
 
+/** „Max Huber (Personalnummer 17)“ — der Kopf jeder Datei zu einer Person (Z-13). */
+export function nameMitNummer(u: Pick<AppUser, 'name' | 'personalnummer'>): string {
+  return u.personalnummer ? `${u.name} (Personalnummer ${u.personalnummer})` : u.name;
+}
+
+/** Im Dateinamen dasselbe: zwei Personen mit demselben Namen ergäben sonst zweimal dieselbe Datei. */
+const dateiPerson = (u: AppUser) => safeName(u.personalnummer ? `${u.name}_${u.personalnummer}` : u.name);
+
 /**
  * Die Lohnregeln des Betriebs (Paket 2c): Nachtzeit und Überstundenmodell.
  * Ohne Angabe 22–6 Uhr und Zeitkonto — die Ausleitung wie bisher.
@@ -217,6 +225,12 @@ export function buildMonthCsv(
 ): string {
   const lines: string[] = abschluss ? [row([abschluss])] : [];
   const felder = feldSpalten(zeitfelder, rows.flatMap((r) => r.monthEntries));
+  /*
+    PERSONALNUMMER (Z-13), in beiden Blöcken ganz hinten und nur, wenn jemand
+    in der Datei eine hat: wer keine führt, bekommt sie Zeichen für Zeichen
+    wie bisher. Auch an den Zeilen oben, denn dort steht sonst nur der Name.
+  */
+  const mitPersonalnummer = rows.some((r) => !!r.user.personalnummer);
 
   lines.push(
     row([
@@ -229,6 +243,7 @@ export function buildMonthCsv(
       'Nacht', 'Notdienst',
       // M06b: die freien Zeitfelder, ganz hinten.
       ...felder.map(spaltenKopf),
+      ...(mitPersonalnummer ? ['Personalnummer'] : []),
     ]),
   );
 
@@ -271,6 +286,7 @@ export function buildMonthCsv(
         kennzeichen(nachtArbeitMin(e, lohn.nacht) > 0),
         kennzeichen(e.isEmergency),
         ...felder.map((d) => spaltenWert(d, zeitfelder?.werte.get(e.id)?.[d.id])),
+        ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
       ]),
     );
   }
@@ -339,6 +355,7 @@ export function buildMonthCsv(
       // solchen Tag gibt: er zählt als Krank-Tag, fortgezahlt wird aber nur
       // der Rest des Tages.
       ...(mitKrankNebenArbeit ? ['Krank neben Arbeit(Std)'] : []),
+      ...(mitPersonalnummer ? ['Personalnummer'] : []),
     ]),
   );
   // Das Lehrjahr am letzten Tag des Monats: wechselt es mittendrin, gilt für die Abrechnung der neue Stand.
@@ -381,6 +398,7 @@ export function buildMonthCsv(
         deaktiviert ? '' : tage(stats.urlaubVerplant),
         ...(mitDeaktivierten ? [kontoText(user, deaktiviert)] : []),
         ...(mitKrankNebenArbeit ? [hours(stats.krankNebenArbeitMin)] : []),
+        ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
       ]),
     );
   }
@@ -477,7 +495,7 @@ export function buildUserCsv(
 ): string {
   const lines: string[] = [];
   const felder = feldSpalten(zeitfelder, monthEntries);
-  lines.push(row([`Zeiterfassung: ${user.name}${deaktiviert ? (user.austritt ? ` (ausgetreten am ${fmtDate(user.austritt)})` : ' (Konto deaktiviert)') : ''}`]));
+  lines.push(row([`Zeiterfassung: ${nameMitNummer(user)}${deaktiviert ? (user.austritt ? ` (ausgetreten am ${fmtDate(user.austritt)})` : ' (Konto deaktiviert)') : ''}`]));
   lines.push(row([`Monat: ${MONTHS[month]} ${year}`]));
   lines.push(
     row([`Wochensoll: ${stats.weeklyTarget} h · Jahresurlaub: ${stats.yearlyVacation} Tage`]),
@@ -567,11 +585,11 @@ export function buildUserCsv(
 }
 
 export function userCsvFilename(user: AppUser, year: number, month: number): string {
-  return `zeiterfassung_${safeName(user.name)}_${String(month + 1).padStart(2, '0')}-${year}.csv`;
+  return `zeiterfassung_${dateiPerson(user)}_${String(month + 1).padStart(2, '0')}-${year}.csv`;
 }
 
 export function hoursPdfFilename(user: AppUser, from: string, to: string): string {
-  return `Stunden_${safeName(user.name)}_${from}_${to}.pdf`;
+  return `Stunden_${dateiPerson(user)}_${from}_${to}.pdf`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -597,7 +615,7 @@ export function buildUserProjectCsv(
   }
 
   const lines: string[] = [];
-  lines.push(row([`Projektauswertung: ${user.name}`]));
+  lines.push(row([`Projektauswertung: ${nameMitNummer(user)}`]));
   lines.push(row([`Zeitraum: ${fmtDate(from)} – ${fmtDate(to)}`]));
   lines.push('');
   lines.push(row(['Projektnummer', 'Kunde/Baustelle', 'Einsatztage', 'Gesamtstunden']));
@@ -622,7 +640,7 @@ export function buildUserProjectCsv(
 }
 
 export function userProjectCsvFilename(user: AppUser, from: string, to: string): string {
-  return `Projekte_${safeName(user.name)}_${from}_${to}.csv`;
+  return `Projekte_${dateiPerson(user)}_${from}_${to}.csv`;
 }
 
 /** Hilfsfunktion für den Zeitraum-Export: Einträge eines Nutzers im Bereich. */

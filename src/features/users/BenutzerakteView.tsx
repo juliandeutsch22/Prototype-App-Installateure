@@ -207,7 +207,9 @@ export default function BenutzerakteView() {
       setVersuch((v) => v + 1);
     } catch (e) {
       // Der Grund der Datenbank (N-Z-4: Betriebsurlaub im abgeschlossenen Monat) — sonst speichert man vergeblich noch einmal.
-      setSpeicherFehler(grundAus(e, 'Die Änderungen konnten nicht gespeichert werden.'));
+      setSpeicherFehler(grundAus(e, 'Die Änderungen konnten nicht gespeichert werden.', {
+        doppelt: `Die Personalnummer ${entwurf.personalnummer.trim()} hat schon jemand anderer im Betrieb.`,
+      }));
     } finally {
       setSpeichert(false);
     }
@@ -676,6 +678,7 @@ function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'zeitkonto'
         <Angabe wort="Lehrbeginn">{fmtDatum(p.lehrbeginn)}</Angabe>
         <Angabe wort="Lehrzeit bis">{fmtDatum(lehrzeitEnde(p.lehrbeginn, p.lehrzeitMonate))}</Angabe>
       </>}
+      {p.personalnummer && <Angabe wort="Personalnummer"><Nummer>{p.personalnummer}</Nummer></Angabe>}
       <Angabe wort="Eintrittsdatum">{fmtDatum(p.eintritt ?? p.appStartDate)}</Angabe>
       {p.austritt && <Angabe wort="Austrittsdatum">{fmtDatum(p.austritt)}</Angabe>}
     </>}
@@ -796,6 +799,11 @@ function StammdatenFormular({
           <option value="aktiv">Aktiv</option>
           <option value="inaktiv">Deaktiviert</option>
         </SelectField>
+        <InputField
+          id="b-personalnummer" label="Personalnummer" value={entwurf.personalnummer} maxLength={20}
+          placeholder="wie im Lohnprogramm" autoComplete="off"
+          onChange={(e) => setze('personalnummer', e.target.value)}
+        />
       </FormGrid>
 
       <EinstufungFelder form={entwurf} setForm={setEntwurf} idPrefix="b" gespeichert={gespeichert} eintritt={eintritt} />

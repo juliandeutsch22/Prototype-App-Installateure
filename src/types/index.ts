@@ -462,6 +462,8 @@ export interface AppUser {
   initialVacationDays?: number | null;
   appStartDate?: string | null; // 'YYYY-MM-DD' ab dem Soll/Ist gilt
   workDays?: number[]; // 0=So..6=Sa, default [1,2,3,4,5]
+  /** Für die Lohnverrechnung, je Betrieb eindeutig (Z-13). */
+  personalnummer?: string | null;
   /**
    * Der Tag, an dem die Person im Betrieb angefangen hat (Testbericht
    * 30.09.2026, M6) — getrennt vom Saldo-Startdatum, ab dem das Zeitkonto in

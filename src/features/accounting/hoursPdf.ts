@@ -8,7 +8,7 @@ import {
 } from '@/lib/time';
 import { freigestelltMin } from '@shared/arbeitszeit';
 import { istArztbesuchTag } from '@shared/freistellung';
-import { BRAND_RGB, fmtDate, hours, stundenSpalte, type ExportZeitfelder } from './export';
+import { BRAND_RGB, fmtDate, hours, nameMitNummer, stundenSpalte, type ExportZeitfelder } from './export';
 import { angabenText } from '@/lib/zeitfelder';
 import { FLAECHE, GRAU, TINTE } from '@/lib/belegLayout';
 import { zuschlagszeit, hatZuschlaege } from './zuschlaege';
@@ -95,7 +95,7 @@ export function generateHoursPdf(opts: {
   doc.line(margin, 30 + logoH, rightX, 30 + logoH);
 
   const meta: [string, string][] = [
-    ['Mitarbeiter:', user.name],
+    ['Mitarbeiter:', nameMitNummer(user)],
     ['Zeitraum:', `${fmtDate(from)} – ${fmtDate(to)}`],
     ['Erstellt am:', new Date().toLocaleDateString('de-AT', {
       day: '2-digit', month: '2-digit', year: 'numeric',
