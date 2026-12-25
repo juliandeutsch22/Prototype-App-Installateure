@@ -2593,7 +2593,15 @@ describe('Ein offenes Formular und der nächste Weg hinein', () => {
         await abbrechen();
         await zu();
       }
-      // Auch nach „Entwurf verwerfen“ bringt der Kunde seinen Nachlass mit.
+    } finally {
+      laufendeDesKunden[0].customerId = 'k1';
+    }
+  });
+
+  it('nach „Entwurf verwerfen“ bringt der Kunde der Akte seinen Nachlass wieder mit', async () => {
+    laufendeDesKunden[0].customerId = 'k2';
+    try {
+      seite();
       await weg('Nachtrag');
       await kundeDa('Familie Berger');
       const position = async () => {

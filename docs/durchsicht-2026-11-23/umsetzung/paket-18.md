@@ -14,7 +14,7 @@ Adressen, Berechnungen und Nummernkreise sind unverändert.
   Liegenschaft“, Top, Beteiligte und „Neues Angebot“ behalten ihren Entwurf und sagen es; gefragt
   wird nur beim Bearbeiten, ein leeres Fenster schließt ohne Frage (`useFensterEntwurf` in
   `lib/formularEntwurf.ts` über dem Baustein aus Paket 9). Die Kennung gegen doppeltes Anlegen liegt
-  im Entwurf: ein zweiter Versuch nach verlorener Antwort trifft denselben Eintrag.
+  im Entwurf: ein zweiter Versuch nach verlorener Antwort trifft denselben Eintrag (für denselben Kunden, K4).
 - **D2-A20**: der Fuß steht in allen vier Fenstern im Bild; Enter im Namensfeld legt weiter an, „*
   Pflichtfeld“ bleibt sichtbar. **D2-B4**: „… anlegen“ und „Speichern“. **V-11 (Teil)**: „Notiz“ ist
   das gemeinsame Feld.
@@ -126,6 +126,36 @@ Danach: 287,3 KB vor dem ersten Bild, Einstieg 7,6 KB, 258 Bausteine; schwerste 
 - Baustellenakte, Karte „Team und Leitung“: „Ändern“ traf der Finger nur auf 40 von 44 px, die erste
   Angabe lag über dem Rand. Gegenprobe: `tastflaeche.spec.ts`, Teil 2.
 - `masslinie.spec.ts` suchte „h gebucht“; die Akte schreibt seit diesem Paket „Std gebucht“.
+
+## Nach der Gegenlesung
+
+Zehn Befunde, alle am Code nachvollzogen und behoben. Gegenprobe gegen `5d8c4a6`: 25 ✘; die Prüfung
+„was die Akte mitgibt, ist keine Eingabe“ ist als „bleibt gleich“ beide Male grün.
+
+- **F1, L1, L3, K2 — Angebotsformular** (`QuotesView.tsx`): es steht auf der Seite, nicht in einem
+  Fenster, und war über „Suchen oder springen“, `?neu`, `?neu=fuer`, `?baustelle=`, `?bearbeiten=`,
+  `?neueFassung=`, `?kopie=` und die Zeilen auch erreichbar, während es offen war. Alle Wege gehen
+  jetzt durch eine Stelle (`wechsel`): dasselbe bleibt stehen, ein geändertes gespeichertes Angebot
+  fragt, ein angefangenes neues wird beiseitegelegt. Der Entwurf heißt nach seiner Herkunft (Kunde,
+  Liegenschaft, Nachtrag, Fassung, Kopie); „Entwurf verwerfen“ geht auf das zurück, was die Akte
+  mitgab. „Geändert“ kommt aus dem Vergleich mit dem Stand beim Öffnen, nicht mehr von den Feldern.
+- **F1, übrige Fenster**: Kunde, Baustelle, Eingang, Wartung und Liegenschaft sind modal, und „Suchen
+  oder springen“ öffnet sich nicht über einem modalen Fenster; ihre Entwürfe liegen je Herkunft. Dort
+  war nichts zu ändern.
+- **F2**: nach dem Speichern aus der Kundenliste fragt nichts mehr nach Änderungen
+  (`KundeFormular.tsx`). Baustellen- und Benutzerakte prüfen schon auf ihren Entwurf, dort nicht möglich.
+- **F3**: „Kunde anlegen“ ohne Namen sagt, was fehlt. Eingang, Wartung, Baustelle, Liegenschaft, Top
+  und Beteiligte melden sich, am Angebot ist der Knopf gesperrt, solange Kunde oder Position fehlt.
+- **L2**: gibt es das Angebot nach verlorener Antwort schon (SL409), bleibt kein Entwurf mit seiner
+  Kennung liegen.
+- **K1**: „Wartung öffnen“ holt nach, was nicht geladen ist.
+- **K3**: ist die Baustelle schon abgeschlossen, rät der Dialog nicht mehr dazu; in ihrer Akte bleibt
+  nur „Schließen“, aus der Liste führt der Knopf zur Baustelle.
+- **K4**: Kennung und Nummer eines Versuchs gelten für den, für den gesendet wurde (`versuchFuer` in
+  `lib/formularEntwurf.ts`) — bei Angebot, Baustelle, Wartung, Eingang und Beteiligten der Kunde. Wo es
+  keinen gibt, der Name oder die Bezeichnung (Kunde, Liegenschaft, Top, freie Angaben). Wer dort nach
+  verlorener Antwort nur einen Tippfehler ausbessert, legt deshalb einen zweiten an: der ist sichtbar
+  und lässt sich zusammenführen oder löschen, ein überschriebener Eintrag nicht.
 
 ## Schon erledigt
 
