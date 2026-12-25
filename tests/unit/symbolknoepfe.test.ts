@@ -120,7 +120,7 @@ describe('Eine Bedeutung, ein Zeichen (E74)', () => {
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).toContain("[{ label: 'Löschen', danger: true, onSelect: () => { setLoeschenFuer(s); setOffen(null); } }]");
     expect(quelle('src/features/maintenance/WartungenView.tsx')).toContain("[{ label: 'Löschen …', onSelect: () => setToDelete(bearbeitet), danger: true }]");
     // Die Hauptaktion einer Seite und eines Abschnitts.
-    expect(quelle('src/features/quotes/AngebotView.tsx')).toMatch(/>\s*PDF herunterladen\s*</);
+    expect(quelle('src/features/quotes/AngebotView.tsx')).toMatch(/>\s*PDF laden\s*</);
     expect(quelle('src/features/customers/KundenakteView.tsx')).toContain("const bearbeiten = { label: 'Bearbeiten', onSelect: () => setBearbeitet(true) };");
     expect(quelle('src/features/customers/KundenakteView.tsx')).toContain('<Button onClick={haupt.onSelect}>{haupt.label}</Button>');
     // Entscheidungen.

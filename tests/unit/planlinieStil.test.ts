@@ -723,7 +723,9 @@ describe('E72 Aufträge und Planung', () => {
     expect(quelle('src/features/assignments/AssignmentsView.tsx')).toContain('<p className="blatt-einzug border-t border-line px-4 py-3 text-meta text-ink-muted">');
     const quotes = quelle('src/features/quotes/QuotesView.tsx');
     expect(quotes).not.toContain('max-w-[48rem]');
-    expect(quotes).toMatch(/<div className="formular mt-6">\s*<h3 className="section-label">Positionen<\/h3>/);
+    // Die Positionen stehen seit Paket 18 in einer eigenen Datei, in derselben Hülle mit demselben Titel.
+    expect(quotes).toMatch(/<div className="formular mt-6">\s*<PositionenEingabe/);
+    expect(quelle('src/features/quotes/PositionenEingabe.tsx')).toContain('<h3 className="section-label">Positionen</h3>');
     const einsatz = quelle('src/features/assignments/EinsatzFormular.tsx');
     expect(einsatz).not.toContain('grid grid-cols-2 gap-4 sm:max-w-sm');
     // Speichern schließt das letzte Blatt ab, statt nach `</Card>` frei zu stehen.

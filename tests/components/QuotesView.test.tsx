@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Customer, Quote } from '@/types';
+import { calcTotals } from '@/features/invoices/totals';
 import { kundeWaehlen } from './kundenAuswahl';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * Das Angebot schließt die Kette nach vorne — und genau eine Zahl daraus
@@ -127,7 +129,7 @@ const authWert = {
     companyId: 'perl',
     docId: 'chef',
   },
-  company: { id: 'perl', name: 'Perl Installationen' },
+  company: { id: 'perl', name: 'Perl Installationen' } as { id: string; name: string; angebotBedingungen?: string },
   loading: false,
   error: null,
   signIn: vi.fn(),
@@ -161,7 +163,14 @@ async function formOeffnen() {
   await userEvent.click((await screen.findAllByRole('button', { name: 'Neues Angebot' }))[0]);
 }
 
+/** Die Kopfzeile von „Weitere Angaben“ als Ganzes: Titel und, was zugeklappt daneben steht. */
+const kopfzeile = (muster: RegExp) => (_: string, el: Element | null) =>
+  !!el?.matches('.weiteres-kopf') && muster.test(el.textContent ?? '');
+
 beforeEach(() => {
+  // Ein angefangenes Angebot überlebt die Seite (D2-B3) — hier beginnt jede Prüfung ohne.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('chef', 'perl');
   annahmeRpc.mockReset().mockResolvedValue({ data: 'B-2026-0012', error: null });
   createQuote.mockClear();
   reserveQuoteNumber.mockClear();
@@ -619,7 +628,7 @@ describe('Nachlass laut Kunde (G-11)', () => {
     zeichne();
     await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
     expect(await screen.findByRole('button', { name: /Nachlass laut Kunde abziehen/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await vi.waitFor(() => expect(updateQuote).toHaveBeenCalled());
     expect((updateQuote.mock.calls[0] as [string, Record<string, unknown>])[1]).toMatchObject({ discount: null, totalNetto: 1000 });
   });
@@ -782,7 +791,7 @@ describe('Einen Entwurf bearbeiten', () => {
     const menge = screen.getByLabelText('Menge', { selector: '#anqqty0' });
     await userEvent.clear(menge);
     await userEvent.type(menge, '20');
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await vi.waitFor(() => expect(updateQuote).toHaveBeenCalled());
     expect(createQuote).not.toHaveBeenCalled();
@@ -808,11 +817,11 @@ describe('Einen Entwurf bearbeiten', () => {
       await userEvent.type(screen.getByLabelText('Anmerkungen'), ' neu');
       updateQuote.mockRejectedValueOnce(Object.assign(new Error('Angebot AN-2026-0008 wurde inzwischen anderswo geändert.'), { code: 'SL409' }));
       getQuote.mockResolvedValueOnce({ ...q, notes: 'Fremde Anmerkung', updatedAt: 222 } as never);
-      await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
       expect(await screen.findByText(/wurde anderswo geändert, während es hier offen war/)).toBeInTheDocument();
       expect(updateQuote.mock.calls[0][1]).toMatchObject({ stand: 111 });
       expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Steigleitung neu');
-      expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     }
 
     it('„Übernehmen“ holt den gespeicherten Stand ins Formular', async () => {
@@ -826,9 +835,9 @@ describe('Einen Entwurf bearbeiten', () => {
     it('„Meine Eingabe behalten“ lässt das Formular stehen und speichert erst auf den nächsten Klick — auf dem neuen Stand', async () => {
       await konflikt();
       await userEvent.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
-      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeEnabled());
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled());
       expect(updateQuote).toHaveBeenCalledTimes(1);
-      await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
       await vi.waitFor(() => expect(updateQuote).toHaveBeenCalledTimes(2));
       expect(updateQuote.mock.calls[1][1]).toMatchObject({ notes: 'Steigleitung neu', stand: 222 });
     });
@@ -848,7 +857,7 @@ describe('Einen Entwurf bearbeiten', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
     expect(screen.getByText(/Kalkulierte Arbeitszeit/)).toHaveTextContent('16 h');
     await userEvent.type(screen.getByLabelText('Anmerkungen'), 'x');
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await vi.waitFor(() => expect(updateQuote).toHaveBeenCalled());
     const daten = updateQuote.mock.calls[0][1] as { kalkulierteStunden: number; positions: { istArbeitszeit?: boolean }[] };
     expect(daten.kalkulierteStunden).toBe(16);
@@ -1176,7 +1185,7 @@ describe('Titel, Text, Rabatt und Katalog (M18)', () => {
     // Die leere erste Zeile ist dem Artikel gewichen.
     expect(screen.getAllByLabelText('Bezeichnung')).toHaveLength(1);
     expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Gastherme 24 kW');
-    expect(screen.getByText(/· aus dem Katalog/)).toBeInTheDocument();
+    expect(screen.getByText(/aus dem Katalog$/, { selector: 'li span' })).toBeInTheDocument();
 
     await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
     await waitFor(() => expect(createQuote).toHaveBeenCalled());
@@ -1198,7 +1207,7 @@ describe('Titel, Text, Rabatt und Katalog (M18)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
     expect(screen.getByLabelText('Titel')).toHaveValue('Bad');
     expect(screen.getByLabelText('Rabatt %')).toHaveValue('10');
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(updateQuote).toHaveBeenCalled());
     const d = updateQuote.mock.calls[0][1] as Quote;
     expect(d.positions.map((p) => [p.art ?? 'position', p.rabattProzent ?? null, p.netto])).toEqual([['titel', null, 0], ['position', 10, 180]]);
@@ -1244,7 +1253,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     expect(screen.getByText('AN-2026-0012')).toBeInTheDocument();
 
     await nutzer.click(screen.getByRole('button', { name: 'Alle' }));
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual([
+    expect(within(screen.getByRole('list')).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Familie Huber AN-2026-0010', 'Gasthof Post AN-2026-0011', 'Bäckerei Pichler AN-2026-0012',
     ]);
     expect(screen.getByRole('heading', { name: /Alle Angebote/ })).toHaveTextContent(/^3\s*Alle Angebote$/);
@@ -1432,7 +1441,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     zeichne();
     await formOeffnen();
     // Zugeklappt nennt die Zeile das Datum schon.
-    expect(screen.getByText(/^Weitere Angaben · gültig bis \d\d\.\d\d\.\d{4}$/)).toBeInTheDocument();
+    expect(screen.getByText(kopfzeile(/^Weitere Angaben ?gültig bis \d\d\.\d\d\.\d{4}$/))).toBeInTheDocument();
     await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
     await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Pauschale');
     await nutzer.type(screen.getByLabelText('Menge'), '1');
@@ -1440,7 +1449,7 @@ describe('Angebote auf der Linie „Lot“', () => {
     const frist = screen.getByLabelText('Gültig bis');
     await nutzer.clear(frist);
     await nutzer.type(frist, '2026-12-31');
-    expect(screen.getByText('Weitere Angaben · gültig bis 31.12.2026')).toBeInTheDocument();
+    expect(screen.getByText(kopfzeile(/^Weitere Angaben ?gültig bis 31\.12\.2026$/))).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
     await waitFor(() => expect(createQuote).toHaveBeenCalled());
     expect((createQuote.mock.calls[0][1] as Quote).validUntil).toBe('2026-12-31');
@@ -1962,7 +1971,7 @@ describe('Nachtrag an eine Baustelle (A3)', () => {
         </ToastProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(await screen.findByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     expect(screen.getByLabelText('Ort der Leistung')).toHaveValue('Schulgasse 2');
     await nutzer.type(screen.getAllByLabelText('Bezeichnung')[0], 'Zusätzlicher Heizkörper');
     await nutzer.type(screen.getAllByLabelText('Menge')[0], '1');
@@ -2017,7 +2026,7 @@ describe('Ansprechpartner, Dringlichkeit und Wunschtermin (A8)', () => {
     expect(screen.getByLabelText('Dringlichkeit')).toHaveValue('dringend');
     await nutzer.clear(screen.getByLabelText('Telefon vor Ort'));
     await nutzer.type(screen.getByLabelText('Telefon vor Ort'), '0664 777');
-    await nutzer.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(updateQuote).toHaveBeenCalled());
     expect(updateQuote.mock.calls[updateQuote.mock.calls.length - 1][1]).toMatchObject({
       ansprechpartnerName: 'Frau Huber', ansprechpartnerTelefon: '0664 777', dringlichkeit: 'dringend', wunschtermin: '2026-11-20',
@@ -2081,10 +2090,10 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
   it('Kundenwechsel löst den Nachtrag — mit einem Satz — und gespeichert wird ohne Baustelle', async () => {
     const nutzer = userEvent.setup();
     zeichneMitBaustelle();
-    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(await screen.findByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     await kundeWaehlen(nutzer, 'Familie Berger');
     expect(await screen.findByText('Nachtrag gelöst — PR-2026-0009 gehört zu Gemeinde Neudorf.')).toBeInTheDocument();
-    expect(screen.queryByText(/Nachtrag zu PR-2026-0009/)).toBeNull();
+    expect(screen.queryByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeNull();
     await nutzer.type(screen.getAllByLabelText('Bezeichnung')[0], 'Heizkörper');
     await nutzer.type(screen.getAllByLabelText('Menge')[0], '1');
     await nutzer.type(screen.getAllByLabelText('Einzelpreis netto')[0], '480');
@@ -2101,11 +2110,11 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
     await formOeffnen();
     await kundeWaehlen(nutzer, 'Familie Berger');
     await nutzer.click(screen.getByText(/^Weitere Angaben/));
-    await nutzer.type(screen.getByRole('searchbox', { name: 'Nachtrag zu Baustelle (optional)' }), 'PR-2026');
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Nachtrag zu Baustelle (freiwillig)' }), 'PR-2026');
     await nutzer.click(await screen.findByText('Gemeinde Neudorf (PR-2026-0009)'));
     expect(await screen.findByText('PR-2026-0009 gehört zu Gemeinde Neudorf — ein Nachtrag geht nur an eine Baustelle desselben Kunden.'))
       .toBeInTheDocument();
-    expect(screen.queryByText(/Nachtrag zu PR-2026-0009/)).toBeNull();
+    expect(screen.queryByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeNull();
   });
 
   /*
@@ -2123,7 +2132,7 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
       subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, kalkulierteStunden: 0, notes: '',
     } as (typeof angebote)[number]);
     zeichneMitBaustelle('/quotes?bearbeiten=q7');
-    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(await screen.findByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     /*
       ERST, WENN DAS FELD „NACHTRAG ZU BAUSTELLE“ SEINEN NAMEN GEHOLT HAT: es
       ruft dieselbe Abfrage. Kam sein Aufruf unter Last nach dem Einspielen des
@@ -2138,7 +2147,7 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
     vi.mocked(listProjectsByIds).mockRejectedValueOnce(new Error('kein Netz'));
     await kundeWaehlen(nutzer, 'Familie Berger');
     expect(await screen.findByText(NICHT_GEPRUEFT)).toBeInTheDocument();
-    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(screen.getByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     await nutzer.click(screen.getByText(/^Weitere Angaben/));
     await nutzer.click(screen.getByRole('button', { name: /^Kein Nachtrag/ }));
     expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull();
@@ -2164,7 +2173,7 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
     expect(await screen.findByText(NICHT_GEPRUEFT)).toBeInTheDocument();
     await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
     await waitFor(() => expect(screen.queryByText(NICHT_GEPRUEFT)).toBeNull());
-    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(screen.getByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
   });
 
   it('bleibt gleich: gelingt es, löst der andere Kunde den Nachtrag', async () => {
@@ -2178,9 +2187,328 @@ describe('Nachtrag nur an eine Baustelle desselben Kunden (A-3)', () => {
   it('bleibt gleich: derselbe Kunde behält den Nachtrag', async () => {
     const nutzer = userEvent.setup();
     zeichneMitBaustelle();
-    expect(await screen.findByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(await screen.findByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
-    expect(screen.getByText(/Nachtrag zu PR-2026-0009/)).toBeInTheDocument();
+    expect(screen.getByText(kopfzeile(/Nachtrag zu PR-2026-0009/))).toBeInTheDocument();
     expect(screen.queryByText(/Nachtrag gelöst/)).toBeNull();
+  });
+});
+
+/*
+  NACHLASS AUF DIE ANGEBOTSSUMME (Durchsicht 23.11.2026, A-7). Vorher kam er
+  nur aus der Kundenakte oder einem Vorbild und ließ sich nur weglassen.
+*/
+describe('Nachlass auf die Summe (A-7)', () => {
+  const entwurf = (mehr: Partial<Quote> = {}) => angebote.push({
+    id: 'q2', companyId: 'perl', quoteNumber: 'AN-2026-0008', customerId: 'k1', customerName: 'Gemeinde Neudorf',
+    address: 'Rathausplatz 1', quoteDate: '2026-09-01', validUntil: '2026-10-01', status: 'Entwurf',
+    positions: [{ label: 'Therme', qty: 1, unit: 'Stk', unitPrice: 1000, netto: 1000, istArbeitszeit: false }],
+    subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, kalkulierteStunden: 0, notes: '', ...mehr,
+  } as (typeof angebote)[number]);
+  const oeffnen = async () => {
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+    await screen.findByText('Gemeinde Neudorf', { selector: '.angebot-formular *' });
+  };
+  const speichern = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateQuote).toHaveBeenCalled());
+    return (updateQuote.mock.calls[0] as [string, Quote])[1];
+  };
+
+  it('3 % Nachlass: Summen wie `calcTotals`, gespeichert mit Bezeichnung', async () => {
+    entwurf();
+    await oeffnen();
+    await userEvent.click(screen.getByRole('button', { name: 'Nachlass hinzufügen' }));
+    await waitFor(() => expect(screen.getByLabelText('Nachlass')).toHaveFocus());
+    await userEvent.type(screen.getByLabelText('Nachlass'), '3');
+    await userEvent.type(screen.getByLabelText('Bezeichnung auf dem Angebot'), 'Nachlass bis Freitag');
+    expect(screen.getByText(/^Nachlass bis Freitag 3 %: − €\s30,00$/)).toBeInTheDocument();
+    const discount = { mode: 'percent' as const, value: 3, label: 'Nachlass bis Freitag' };
+    expect(await speichern()).toMatchObject({ discount, ...calcTotals([{ netto: 1000 }], 0.2, discount) });
+  });
+
+  it('als Betrag: € 150 von der Summe', async () => {
+    entwurf();
+    await oeffnen();
+    await userEvent.click(screen.getByRole('button', { name: 'Nachlass hinzufügen' }));
+    await userEvent.selectOptions(screen.getByLabelText('Nachlass in'), 'amount');
+    await userEvent.type(screen.getByLabelText('Nachlass'), '150');
+    expect(await speichern()).toMatchObject({ discount: { mode: 'amount', value: 150 }, discountAmount: 150, totalNetto: 850, totalBrutto: 1020 });
+  });
+
+  it('Nachlass einer Vorlage lässt sich ändern und entfernen', async () => {
+    entwurf({ discount: { mode: 'percent', value: 5, label: 'Rahmenvertrag' }, discountAmount: 50, totalNetto: 950 });
+    await oeffnen();
+    expect(screen.getByLabelText('Nachlass')).toHaveValue('5');
+    await userEvent.clear(screen.getByLabelText('Nachlass'));
+    await userEvent.type(screen.getByLabelText('Nachlass'), '7,5');
+    expect(screen.getByText(/^Rahmenvertrag 7,5 %: − €\s75,00$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Rabatt weglassen' }));
+    expect(screen.queryByLabelText('Nachlass')).toBeNull();
+    expect(await speichern()).toMatchObject({ discount: null, totalNetto: 1000 });
+  });
+
+  it.each([['percent', '100', /zwischen 0 und 100 %/], ['amount', '1200', /kleiner sein als die Summe/]])(
+    'ein Nachlass, der alles wegnähme (%s), wird gemeldet und nicht gespeichert', async (art, wert, satz) => {
+      entwurf();
+      await oeffnen();
+      await userEvent.click(screen.getByRole('button', { name: 'Nachlass hinzufügen' }));
+      await userEvent.selectOptions(screen.getByLabelText('Nachlass in'), art);
+      await userEvent.type(screen.getByLabelText('Nachlass'), wert);
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText(satz)).toBeInTheDocument();
+      expect(updateQuote).not.toHaveBeenCalled();
+    });
+
+  it('bleibt gleich: ohne Nachlass dieselben Summen und kein Rabatt', async () => {
+    entwurf();
+    await oeffnen();
+    expect(await speichern()).toMatchObject({ discount: null, subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200 });
+  });
+});
+
+/* DIE TASTATUR (D2-C2, D2-I5): öffnen, tippen, Enter, tippen, Strg + Enter. */
+describe('Angebot schreiben ohne Maus (D2-I5)', () => {
+  it('der Fokus steht nach dem Öffnen im Kundenfeld', async () => {
+    zeichne();
+    await formOeffnen();
+    expect(screen.getByLabelText('Kunde')).toHaveFocus();
+  });
+
+  it('Enter im letzten Feld legt die nächste Position an, Strg + Enter legt das Angebot an', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme{Enter}');
+    // In der Bezeichnung tut Enter nichts: der Zeile fehlt noch alles andere.
+    expect(screen.getAllByLabelText('Bezeichnung')).toHaveLength(1);
+    await nutzer.type(screen.getByLabelText('Menge'), '1');
+    await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '900{Enter}');
+    expect(screen.getAllByLabelText('Bezeichnung')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Bezeichnung')[1]).toHaveFocus();
+    await nutzer.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(createQuote).toHaveBeenCalledTimes(1));
+    // Die leere letzte Zeile geht nicht mit.
+    expect((createQuote.mock.calls[0][1] as Quote).positions).toHaveLength(1);
+  });
+
+  it('hinter einer leeren Zeile legt Enter keine zweite an; ohne Kunde drückt Strg + Enter nichts', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    await nutzer.click(screen.getByLabelText('Menge'));
+    await nutzer.keyboard('{Enter}{Control>}{Enter}{/Control}');
+    expect(screen.getAllByLabelText('Bezeichnung')).toHaveLength(1);
+    expect(createQuote).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ein angefangenes Angebot (D2-B3)', () => {
+  it('bleibt über „Abbrechen“ und den Seitenwechsel — und das Formular sagt es', async () => {
+    const nutzer = userEvent.setup();
+    const erste = zeichne();
+    await formOeffnen();
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Badsanierung');
+    await nutzer.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    erste.unmount();
+    zeichne();
+    await formOeffnen();
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Badsanierung');
+    expect(screen.getByText(/Entwurf von vorhin/)).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf verwerfen' }));
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('');
+    expect(screen.queryByText(/Entwurf von vorhin/)).toBeNull();
+  });
+
+  it('auch ohne „Abbrechen“: wer die Seite verlässt, findet es wieder', async () => {
+    const erste = zeichne();
+    await formOeffnen();
+    await userEvent.type(screen.getByLabelText('Bezeichnung'), 'Heizraum');
+    erste.unmount();
+    zeichne();
+    await formOeffnen();
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Heizraum');
+  });
+
+  it('bleibt gleich: ein unberührtes Formular schließt ohne Spur', async () => {
+    zeichne();
+    await formOeffnen();
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await formOeffnen();
+    expect(screen.queryByText(/Entwurf von vorhin/)).toBeNull();
+  });
+});
+
+const entwurfNr8 = (mehr: Partial<Quote> = {}) => angebote.push({
+  id: 'q8', companyId: 'perl', quoteNumber: 'AN-2026-0008', customerId: 'k1', customerName: 'Gemeinde Neudorf',
+  address: 'Rathausplatz 1', quoteDate: '2026-09-01', validUntil: '2026-10-01', status: 'Entwurf',
+  positions: [{ label: 'Therme', qty: 1, unit: 'Stk', unitPrice: 1000, netto: 1000, istArbeitszeit: false }],
+  subtotalNetto: 1000, totalNetto: 1000, totalVat: 200, totalBrutto: 1200, vatRate: 0.2, kalkulierteStunden: 0, notes: '', ...mehr,
+} as (typeof angebote)[number]);
+
+describe('Einen Entwurf verlassen (D2-B3, D2-I3)', () => {
+  const Ort = () => <output data-testid="ort">{useLocation().pathname}</output>;
+  const mitOrt = (adresse: string) => render(
+    <MemoryRouter initialEntries={[adresse]}><ToastProvider><QuotesView /><Ort /></ToastProvider></MemoryRouter>,
+  );
+
+  it('„Abbrechen“ fragt, wenn etwas geändert ist — und verwirft erst dann', async () => {
+    entwurfNr8();
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+    await userEvent.type(screen.getByLabelText('Anmerkungen'), 'Zufahrt über den Hof');
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Ungespeicherte Änderungen verwerfen?' });
+    await userEvent.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Zufahrt über den Hof');
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByLabelText('Anmerkungen')).toBeNull());
+    expect(updateQuote).not.toHaveBeenCalled();
+  });
+
+  it('das nächste neue Angebot trägt nicht die Bindefrist des bearbeiteten', async () => {
+    entwurfNr8();
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+    expect(screen.getByLabelText('Gültig bis')).toHaveValue('2026-10-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await formOeffnen();
+    expect(screen.getByLabelText('Gültig bis')).not.toHaveValue('2026-10-01');
+  });
+
+  it('aus der Angebotsseite geöffnet, führt „Abbrechen“ dorthin zurück', async () => {
+    entwurfNr8();
+    mitOrt('/quotes?bearbeiten=q8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent('/quotes/q8'));
+  });
+
+  it('nach dem Speichern bleibt man in der Liste; die Meldung bietet das Angebot an', async () => {
+    entwurfNr8();
+    mitOrt('/quotes?bearbeiten=q8');
+    await screen.findByText('Angebot AN-2026-0008 bearbeiten');
+    await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    const oeffnen = await screen.findByRole('button', { name: 'Angebot öffnen' });
+    expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/);
+    await userEvent.click(oeffnen);
+    expect(screen.getByTestId('ort')).toHaveTextContent('/quotes/q8');
+  });
+});
+
+/* BESONDERE BEDINGUNGEN (A-8): die Vorgabe des Betriebs, je Angebot änderbar. */
+describe('Bedingungen am Angebot (A-8)', () => {
+  afterEach(() => { delete authWert.company.angebotBedingungen; });
+
+  it('ein neues Angebot beginnt mit der Vorgabe des Betriebs', async () => {
+    authWert.company.angebotBedingungen = 'Stemmarbeiten bauseits.';
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    expect(screen.getByLabelText('Bedingungen')).toHaveValue('Stemmarbeiten bauseits.');
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Menge'), '1');
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(createQuote).toHaveBeenCalled());
+    expect(createQuote.mock.calls[0][1]).toMatchObject({ bedingungen: 'Stemmarbeiten bauseits.' });
+  });
+
+  it('ein Entwurf zeigt seine eigenen; geleert wird gelöscht', async () => {
+    authWert.company.angebotBedingungen = 'Stemmarbeiten bauseits.';
+    entwurfNr8({ bedingungen: 'Gerüst bauseits.' });
+    zeichne();
+    await userEvent.click(await screen.findByRole('button', { name: /^Angebot \S+ bearbeiten$/ }));
+    const feld = screen.getByLabelText('Bedingungen');
+    expect(feld).toHaveValue('Gerüst bauseits.');
+    await userEvent.click(screen.getByRole('button', { name: 'Aus den Einstellungen übernehmen' }));
+    expect(feld).toHaveValue('Stemmarbeiten bauseits.');
+    await userEvent.clear(feld);
+    await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateQuote).toHaveBeenCalled());
+    expect((updateQuote.mock.calls[0] as [string, Quote])[1].bedingungen).toBeNull();
+  });
+
+  it('bleibt gleich: ohne Vorgabe und ohne Eingabe trägt das neue Angebot keine', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    await kundeWaehlen(nutzer, 'Gemeinde Neudorf');
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Menge'), '1');
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(createQuote).toHaveBeenCalled());
+    expect(createQuote.mock.calls[0][1]).not.toHaveProperty('bedingungen');
+  });
+});
+
+describe('Angebot schreiben am Schreibtisch (D2-I4)', () => {
+  const vorher = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => { window.matchMedia = vorher; });
+
+  it('rechts stehen die Positionen und Summen, wie der Kunde sie sieht — und laufen mit', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    const rechts = screen.getByRole('complementary', { name: 'So sieht es der Kunde' });
+    expect(within(rechts).queryByRole('table')).toBeNull();
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Menge'), '2');
+    await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '500');
+    const summe = within(rechts).getByText('Brutto').closest('tr')!;
+    expect(summe).toHaveTextContent(/€\s1\s200,00/);
+    // Die Summen stehen einmal da, nicht zusätzlich links.
+    expect(screen.getAllByText('Brutto')).toHaveLength(1);
+  });
+});
+
+describe('Bis zur Schreibtischbreite', () => {
+  it('Summen als Tabelle, die Bruttozeile erst mit einem Betrag klebend (D2-P7)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await formOeffnen();
+    const brutto = screen.getByText('Brutto').parentElement!;
+    expect(brutto).not.toHaveAttribute('data-klebt');
+    await nutzer.type(screen.getByLabelText('Bezeichnung'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Menge'), '1');
+    await nutzer.type(screen.getByLabelText('Einzelpreis netto'), '1000');
+    expect(brutto).toHaveAttribute('data-klebt');
+    expect(brutto).toHaveTextContent(/€\s1\s200,00/);
+    expect(screen.getByText('USt. 20%').nextElementSibling).toHaveTextContent(/€\s200,00/);
+  });
+});
+
+describe('Was die Angebotszeile sagt (Paket 18)', () => {
+  it('„vom Kunden widerrufen“, solange die Annahme noch steht (§ 13a FAGG)', async () => {
+    entwurfNr8({ status: 'Angenommen' });
+    entwurfNr8({ id: 'q9', quoteNumber: 'AN-2026-0009', status: 'Angenommen' });
+    annahmeRpc.mockResolvedValue({ data: [{ link: 'l1', angebot: 'q8', nummer: 'AN-2026-0008', kunde: 'x', widerrufen_am: '2026-12-01T10:00:00Z' }] as unknown as string, error: null });
+    render(<MemoryRouter initialEntries={['/quotes?ansicht=erledigt']}><ToastProvider><QuotesView /></ToastProvider></MemoryRouter>);
+    const wort = await screen.findByText('Vom Kunden widerrufen');
+    expect(wort.closest('li')).toHaveTextContent('AN-2026-0008');
+    expect(screen.getAllByText('Vom Kunden widerrufen')).toHaveLength(1);
+  });
+
+  it('keine „0 h kalkuliert“; mit Stunden steht es da', async () => {
+    entwurfNr8();
+    entwurfNr8({ id: 'q9', quoteNumber: 'AN-2026-0009', kalkulierteStunden: 6 });
+    zeichne();
+    await screen.findByText('AN-2026-0009');
+    expect(screen.queryByText(/\b0 h kalkuliert/)).toBeNull();
+    expect(screen.getByText(/6 h kalkuliert/)).toBeInTheDocument();
+  });
+
+  it('unter „Erledigt“ führt ein Verweis zum Papierkorb, unter „Offen“ nicht (D2-C14)', async () => {
+    entwurfNr8({ status: 'Angenommen' });
+    render(<MemoryRouter initialEntries={['/quotes?ansicht=erledigt']}><ToastProvider><QuotesView /></ToastProvider></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: 'Papierkorb' })).toHaveAttribute('href', '/settings/papierkorb');
+    await userEvent.click(screen.getByRole('button', { name: /^Offen/ }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Papierkorb' })).toBeNull());
   });
 });

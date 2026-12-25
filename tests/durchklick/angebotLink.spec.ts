@@ -108,7 +108,7 @@ test('Büro erzeugt den Link, der Kunde nimmt am Handy an, das Büro sieht die B
     // Das Angebot als PDF, ohne Anmeldung (14.11.2026: PDF-Abläufe im echten Browser).
     const [datei] = await Promise.all([
       kunde.waitForEvent('download', { timeout: 30_000 }),
-      kunde.getByRole('button', { name: 'Als PDF', exact: true }).click(),
+      kunde.getByRole('button', { name: 'PDF laden', exact: true }).click(),
     ]);
     expect(datei.suggestedFilename()).toBe(`Angebot_${NUMMER}.pdf`);
     const pdf = Buffer.concat(await (await datei.createReadStream()).toArray()).toString('latin1');
@@ -118,7 +118,7 @@ test('Büro erzeugt den Link, der Kunde nimmt am Handy an, das Büro sieht die B
     // Die Rechtstexte lassen sich speichern (§ 11 ECG, K-4).
     const [texte] = await Promise.all([
       kunde.waitForEvent('download', { timeout: 30_000 }),
-      kunde.getByRole('button', { name: 'Als PDF speichern' }).click(),
+      kunde.getByRole('button', { name: 'Rechtstexte als PDF laden' }).click(),
     ]);
     const textePdf = Buffer.concat(await (await texte.createReadStream()).toArray()).toString('latin1');
     expect(textePdf.startsWith('%PDF-')).toBe(true);

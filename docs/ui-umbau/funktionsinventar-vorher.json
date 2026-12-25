@@ -8875,7 +8875,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Bezeichnung",
   "ziel": "InputField"
@@ -8887,13 +8887,13 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Einheit",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Einzelpreis netto",
   "ziel": "ZahlFeld"
@@ -8911,7 +8911,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Menge",
   "ziel": "ZahlFeld"
@@ -8929,7 +8929,7 @@
   "ziel": "AdresseFeld"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Rabatt %",
   "ziel": "ZahlFeld"
@@ -8941,13 +8941,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Text",
   "ziel": "TextareaField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Titel",
   "ziel": "InputField"
@@ -8959,7 +8959,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Zählt als Arbeitszeit ins Stundenbudget",
   "ziel": "Schalter"
@@ -9007,12 +9007,12 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "↑"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "↓"
  },
@@ -9032,7 +9032,7 @@
   "text": "Annehmen → Baustelle"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Aus dem Katalog …"
  },
@@ -9057,7 +9057,7 @@
   "text": "Neues Angebot"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Position hinzufügen"
  },
@@ -9067,12 +9067,12 @@
   "text": "Suche zurücksetzen"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Text hinzufügen"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Titel hinzufügen"
  },

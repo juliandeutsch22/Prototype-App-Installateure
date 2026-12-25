@@ -8,6 +8,7 @@ import { InputField } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
 import { SkeletonList } from '@/components/States';
 import { euro } from '@/lib/betrag';
+import Angaben, { Nummer } from '@/components/Angaben';
 
 /**
  * EINEN ARTIKEL AUS DEM KATALOG INS ANGEBOT ÜBERNEHMEN (Testbericht
@@ -69,6 +70,7 @@ export default function KatalogSuche({
         id="angebot-katalog"
         label="Artikel aus dem Katalog"
         type="search"
+        tastatur="suche"
         placeholder="Name, Art.-Nr. oder Kategorie"
         autoFocus
         value={begriff}
@@ -91,11 +93,11 @@ export default function KatalogSuche({
             <ListRow
               key={m.id}
               title={m.name}
-              subtitle={[
-                m.articleNumber,
+              subtitle={<Angaben teile={[
+                m.articleNumber && <Nummer>{m.articleNumber}</Nummer>,
                 gefundenUeberText(m),
-                m.verkaufspreis != null ? `${euro(m.verkaufspreis)} je ${m.unit || 'Einheit'}` : 'ohne Verkaufspreis',
-              ].filter(Boolean).join(' · ')}
+                m.verkaufspreis != null ? <Nummer>{`${euro(m.verkaufspreis)} je ${m.unit || 'Einheit'}`}</Nummer> : 'ohne Verkaufspreis',
+              ]} />}
             >
               <Button type="button" variant="secondary" aria-label={`${m.name} übernehmen`} onClick={() => { onWahl(m); setZuletzt(m.name); }}>
                 Übernehmen

@@ -148,6 +148,9 @@ test('ein zweiter Eingang wird zum Angebot, ein dritter abgelehnt', async ({ pag
   await eingangOeffnen(page, 'Angebot für ein neues Bad');
   await page.getByRole('button', { name: 'Angebot anlegen' }).click();
   await page.getByRole('dialog', { name: 'Angebot anlegen?' }).getByRole('button', { name: 'Angebot anlegen' }).click();
+  // A-12: gleich ins Formular — ohne Positionen ist auf der Akte nichts zu tun. „Abbrechen“ führt dorthin.
+  await expect(page.getByLabel('Bezeichnung').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByRole('link', { name: /^Aus Eingang EG-/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Angebot für ein neues Bad').first()).toBeVisible();

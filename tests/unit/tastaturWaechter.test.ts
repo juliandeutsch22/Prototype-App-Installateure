@@ -66,8 +66,6 @@ const HEUTE: Record<string, number> = {
   'src/features/orders/StockView.tsx': 1,
   'src/features/orders/ZaehllisteView.tsx': 1,
   'src/features/plattform/PlattformView.tsx': 1,
-  'src/features/quotes/KatalogSuche.tsx': 1,
-  'src/features/quotes/QuotesView.tsx': 1,
   'src/features/settings/FahrzeugeView.tsx': 1,
   'src/features/settings/FirmendatenView.tsx': 3,
   'src/features/settings/SettingsView.tsx': 4,

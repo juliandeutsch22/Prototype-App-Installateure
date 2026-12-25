@@ -125,6 +125,31 @@ describe('Das Angebots-PDF', () => {
     expect(fuss).toContain('Brutto');
   });
 
+  /* A-8: Einleitung, Schluss und Bedingungen je Betrieb bzw. je Angebot. */
+  it('eigene Einleitung und eigener Schlusstext; ohne Einstellung wortgleich wie bisher (A-8)', async () => {
+    const fest = await text();
+    expect(fest).toContain('Vielen Dank für Ihre Anfrage. Wir bieten Ihnen folgende Leistungen an:');
+    expect(fest).toContain('Dieses Angebot ist gültig bis 01.10.2026. Wir freuen uns auf Ihren Auftrag.');
+    const entwurf = { ...angebot, status: 'Entwurf' as const };
+    const eigen = await text({ quote: entwurf, company: { ...firma, angebotEinleitung: 'Danke für den Termin.', angebotSchluss: 'Gilt bis {gueltig_bis}.' } });
+    expect(eigen).toContain('Danke für den Termin.');
+    expect(eigen).toContain('Gilt bis 01.10.2026.');
+    expect(eigen).not.toContain('Vielen Dank für Ihre Anfrage');
+  });
+
+  it('ein versendetes Angebot von vor den festgehaltenen Ständen behält die alten Sätze', async () => {
+    const neu = { ...firma, angebotEinleitung: 'Danke für den Termin.' };
+    expect(await text({ company: neu })).toContain('Vielen Dank für Ihre Anfrage');
+    expect(await text({ company: neu, quote: { ...angebot, ausstellerStand: 's1' } })).toContain('Danke für den Termin.');
+  });
+
+  it('die Bedingungen stehen nach den Anmerkungen; ohne sie kein Abschnitt', async () => {
+    expect(await text()).not.toContain('(Bedingungen)');
+    const s = await text({ quote: { ...angebot, bedingungen: '30 % Anzahlung bei Auftrag.' } });
+    expect(s).toContain('30 % Anzahlung bei Auftrag.');
+    expect(s.indexOf('Bedingungen')).toBeGreaterThan(s.indexOf('Arbeiten nur in den Schulferien.'));
+  });
+
   it('trägt die Anmerkungen', async () => {
     expect(await text()).toContain('Arbeiten nur in den Schulferien.');
   });

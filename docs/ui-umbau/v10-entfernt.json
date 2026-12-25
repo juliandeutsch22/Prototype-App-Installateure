@@ -2083,5 +2083,42 @@
     "ziel": "form",
     "seit": "2026-11-29",
     "grund": "heißt „Speichern“ bzw. „Eingang anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/quotes/QuotesView.tsx",
+    "art": "beschriftung",
+    "text": "Nachtrag zu Baustelle (optional)",
+    "ziel": "BaustellenSuche",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Feld heißt „Nachtrag zu Baustelle (freiwillig)“ (D2-B11)"
+  },
+  {
+    "datei": "src/features/quotes/QuotesView.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Angebot anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Angebot anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "knopf",
+    "text": "Als PDF",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/quotes/AngebotView.tsx",
+    "art": "knopf",
+    "text": "PDF herunterladen",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/quotes/AngebotView.tsx",
+    "art": "verweis",
+    "text": "Aus Eingang {…}",
+    "ziel": "/eingaenge/{…}",
+    "seit": "2026-11-29",
+    "grund": "derselbe Verweis, die Nummer steht ohne Umbruch (D2-A17)"
   }
 ]

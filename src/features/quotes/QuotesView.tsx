@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import OhneUmbruch from '@/components/OhneUmbruch';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { naechsterSchritt } from '@/features/projects/naechsterSchritt';
 import { useAuth } from '@/app/AuthContext';
@@ -20,9 +20,8 @@ import {
 } from '@/lib/db/quotes';
 import { angebotAnnehmen, annahmeMeldung } from './angebotAnnehmen';
 import { fassungsHinweis } from './fassungen';
-import { prozent } from '@/lib/menge';
 import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
-import { calcTotals, cent, discountLabel, positionNetto, rabattAnteil, titelSummen, type InvoicePosition, type PositionsArt } from '@/features/invoices/totals';
+import { calcTotals } from '@/features/invoices/totals';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { todayStr, localDateStr, fmtStunden } from '@/lib/time';
 import { darfAngeboteSchreiben, isGF } from '@/lib/permissions';
@@ -41,8 +40,6 @@ import { fristZustand } from './angebotFrist';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { verwerfenFrage, VERWORFEN_MELDUNG, WIEDERHERGESTELLT_MELDUNG } from './verwerfen';
 import { datumAufHeute, hatPosition, leerNichtAnnehmen, nochLeer, statusFrage, type StatusFrage } from './statusFrage';
-import Icon from '@/components/Icon';
-import IconButton from '@/components/IconButton';
 import RowMenu from '@/components/RowMenu';
 import PageHeader from '@/components/PageHeader';
 import { praefixeVon } from '@/lib/praefixe';
@@ -55,15 +52,15 @@ import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
-import { leseZahl, preisAlsText, zahlAlsText, zahlOder } from '@/lib/zahl';
-import ZahlFeld from '@/components/ZahlFeld';
+import { preisAlsText } from '@/lib/zahl';
 import AdresseFeld from '@/components/AdresseFeld';
 import { useModul } from '@/lib/useModule';
 import BaustellenSuche from '@/components/BaustellenSuche';
 import { listProjectsByIds } from '@/lib/db/projects';
-import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
+import { akteZu, einenSchrittZurueck, neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
 import { AB_TABLET } from '@/lib/breiten';
 import { useSchreibtisch } from '@/lib/useSchreibtisch';
+import { listOffeneWiderrufe } from '@/lib/db/angebotLinks';
 import { getEingangZu } from '@/lib/db/auftragseingaenge';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
 import LiegenschaftVorschlaege from '@/features/liegenschaften/LiegenschaftVorschlaege';
@@ -71,6 +68,15 @@ import { zuordnungAenderung } from '@/features/liegenschaften/liegenschaftText';
 import AnnahmeZiel from './AnnahmeZiel';
 import { zielBereit, zielVorgabe, type AnnahmeZielWert } from './annahmeZiel';
 import KatalogSuche from './KatalogSuche';
+import { LEERE_ZEILE, istLeereZeile, positionenAus, stundenAus, zaehltAlsArbeitszeit, zeilenAus, zeilenFehler, type ZeilenEingabe } from './positionenEingabe';
+import PositionenEingabe from './PositionenEingabe';
+import { nachlassAus, nachlassEingabe, nachlassFehler, type NachlassEingabe } from './gesamtnachlass';
+import Gesamtnachlass from './Gesamtnachlass';
+import AngebotVorschau, { AngebotBrutto, AngebotSummen } from './AngebotVorschau';
+import { BEDINGUNGEN_MAX } from './angebotTexte';
+import { useFormularEntwurf } from '@/lib/formularEntwurf';
+import { speicherNutzer } from '@/lib/liveSpeicher';
+import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import Abschnitt from '@/components/Abschnitt';
 import BottomSheet from '@/components/BottomSheet';
 import Nachladen from '@/components/Nachladen';
@@ -78,111 +84,6 @@ import { Listenleiste, MehrAnzeigen, Segmente, WeitereAngaben } from '@/componen
 import { BearbeitenKnopf } from '@/components/Symbolknoepfe';
 import { akteVorbereiten } from '@/lib/akteVorbereiten';
 import Schalter from '@/components/Schalter';
-
-/**
- * Zahl aus einem Eingabefeld — über die zentrale Lesung (M15). „7.500,50“
- * ergab hier vorher 0; was sich nicht eindeutig lesen lässt, meldet das
- * Feld, und angelegt wird erst, wenn alles lesbar ist.
- */
-function num(v: string): number {
-  return zahlOder(v, 0);
-}
-
-interface ZeilenEingabe {
-  /** Position, Titel oder Text (M18). Titel und Text tragen nur die Bezeichnung. */
-  art: PositionsArt;
-  label: string;
-  qty: string;
-  unit: string;
-  unitPrice: string;
-  /** Rabatt auf diese Position in Prozent, leer = keiner (M18). */
-  rabatt: string;
-  /** Aus dem Katalog übernommen — der Artikel. */
-  materialId?: string | null;
-  /** Zählt diese Zeile als Facharbeiterstunde ins Budget? */
-  istArbeitszeit: boolean;
-  /**
-   * Hat jemand den Haken selbst gesetzt oder entfernt? Solange nicht, folgt
-   * er der Einheit — siehe `istStundenEinheit`.
-   */
-  hakenVonHand?: boolean;
-}
-
-/*
-  DER HAKEN FOLGT DER EINHEIT, BIS JEMAND IHN ANFASST.
-
-  Jede neue Position begann mit „h" und angehaktem „Zählt als Arbeitszeit".
-  Wer die Einheit auf „Stk" änderte, behielt den Haken — und die Armatur
-  zählte als Stunde. Im Probelauf: 16 Stunden Montage plus eine Armatur
-  ergaben ein Budget von 17 h; zwanzig Rohrschellen wären zwanzig Stunden
-  gewesen. Die Ampel der Baustelle misst danach gegen ein Budget, das es nie
-  gab, und bleibt grün, während der Auftrag reisst.
-
-  Wer den Haken von Hand setzt oder entfernt, behält ihn: die
-  Anfahrtspauschale in „h" ist genau der Fall, für den es ihn gibt.
-*/
-function istStundenEinheit(einheit: string): boolean {
-  return /^(h|std\.?|stunden?)$/i.test(einheit.trim());
-}
-
-/*
-  HELFERSTUNDEN SIND KEIN BUDGET DER AMPEL (Prüflauf 25.09.2026, P2-22). Die
-  Budget-Ampel der Baustelle misst die FACHARBEITERzeit (`calcBudgetState`
-  bekommt `fachMin`); eine Zeile „Helferstunden, 10 h" zählte trotzdem von
-  selbst ins Budget, und die Ampel blieb um genau diese Stunden zu lange
-  grün. Der Haken folgt deshalb auch der Bezeichnung — wer ihn von Hand
-  setzt, behält ihn.
-*/
-function zaehltAlsArbeitszeit(einheit: string, bezeichnung: string): boolean {
-  return istStundenEinheit(einheit) && !/helfer/i.test(bezeichnung);
-}
-
-/*
-  NUR STUNDEN SIND ARBEITSZEIT (Runde 6, G24). Der Haken nahm die Menge als
-  Stunden, egal welche Einheit dastand: „1 Pauschale“ mit Haken ergab 1 h
-  Budget. Deshalb gibt es den Haken nur bei einer Stunden-Einheit, und was
-  ein Entwurf von früher bei einer anderen Einheit noch angehakt trägt,
-  zählt nicht. Eine Pauschale bringt kein Budget — die Stunden dazu stehen
-  als eigene Position in h oder als Budget an der Baustelle.
-*/
-function zaehltWirklich(z: Pick<ZeilenEingabe, 'istArbeitszeit' | 'unit'>): boolean {
-  return z.istArbeitszeit && istStundenEinheit(z.unit);
-}
-
-/*
-  EINE NEUE ZEILE BEGINNT OHNE EINHEIT UND OHNE HAKEN (Launch-Check
-  25.09.2026, M7). Mit „h" vorbelegt zählte „1 Heizkörper", bei dem niemand
-  die Einheit anfasste, als Stunde ins Budget (4,5 statt 3,5 h). Wer „h"
-  einträgt, bekommt den Haken wie bisher von selbst.
-*/
-const LEERE_ZEILE: ZeilenEingabe = {
-  art: 'position',
-  label: '',
-  qty: '',
-  unit: '',
-  unitPrice: '',
-  rabatt: '',
-  istArbeitszeit: false,
-};
-
-/** Ein Titel oder ein Text: nur die Bezeichnung (M18). */
-const ohnePreis = (art: 'titel' | 'text'): ZeilenEingabe => ({ ...LEERE_ZEILE, art });
-
-/**
- * Was an einer Zeile nicht stimmt, bevor gespeichert wird: eine unlesbare
- * Zahl (M15) oder ein Rabatt, der keiner ist. `null`, wenn alles passt.
- */
-function zeilenFehler(zeilen: ZeilenEingabe[]): string | null {
-  for (const z of zeilen) {
-    if (z.art !== 'position') continue;
-    const f = leseZahl(z.qty).fehler ?? leseZahl(z.unitPrice).fehler ?? leseZahl(z.rabatt).fehler;
-    if (f) return f;
-    if (z.rabatt.trim() && rabattAnteil(num(z.rabatt)) === null) {
-      return `Der Rabatt bei „${z.label.trim() || 'einer Position'}“ muss zwischen 0 und 100 % liegen.`;
-    }
-  }
-  return null;
-}
 
 /** Die Arbeitsangaben vor Ort (A8) im Formular. */
 interface VorOrt {
@@ -192,6 +93,25 @@ interface VorOrt {
   wunschtermin: string;
 }
 const LEER_VOR_ORT: VorOrt = { name: '', telefon: '', dringlichkeit: '', wunschtermin: '' };
+
+/** Ein angefangenes neues Angebot, beiseitegelegt — samt Kennung und Nummer, damit auch der spätere Versuch dasselbe trifft. */
+interface AngebotEntwurf {
+  kunde: WithId<Customer> | null;
+  address: string;
+  validUntil: string;
+  quoteDate: string;
+  notes: string;
+  bedingungen: string;
+  ort: { liegenschaftId: string; topId: string };
+  liegenschaft: Liegenschaft | null;
+  nachtragZu: { id: string; nummer: string; kundeId?: string | null; kunde?: string } | null;
+  vorOrt: VorOrt;
+  zeilen: ZeilenEingabe[];
+  nachlass: NachlassEingabe | null;
+  rabattZu: { kunde: string; nachlass: InvoiceDiscount | null };
+  fassungVon: WithId<Quote> | null;
+  naechstes: { kennung: string; nummer: string | null };
+}
 
 /** Leer heißt „nicht angegeben“ — in der Datenbank `null`, keine leere Zeichenkette. */
 function vorOrtFelder(v: VorOrt): Pick<Quote, 'ansprechpartnerName' | 'ansprechpartnerTelefon' | 'dringlichkeit' | 'wunschtermin'> {
@@ -383,6 +303,22 @@ export default function QuotesView() {
   */
   const [vorOrt, setVorOrt] = useState<VorOrt>(LEER_VOR_ORT);
   const [zeilen, setZeilen] = useState<ZeilenEingabe[]>([{ ...LEERE_ZEILE }]);
+  /** Besondere Bedingungen (A-8) — ein neues Angebot beginnt mit denen aus den Einstellungen. */
+  const [bedingungen, setBedingungen] = useState(company?.angebotBedingungen ?? '');
+  /*
+    HAT JEMAND ETWAS EINGEGEBEN? (D2-B3) Davon hängt ab, ob ein neues Angebot
+    als Entwurf stehen bleibt und ob das Bearbeiten beim Weggehen fragt.
+    Gemeldet von den Feldern selbst, nicht aus einem Vergleich: Vorschläge
+    (Anschrift und Nachlass des Kunden) sind keine Eingabe.
+  */
+  const [beruehrt, setBeruehrt] = useState(false);
+  const entwurf = useFormularEntwurf<AngebotEntwurf | null>('neues-angebot', null);
+  /** Der Entwurf stand beim Öffnen schon da — nicht, was man gerade tippt. */
+  const [vonVorhin, setVonVorhin] = useState(false);
+  const [abbrechenFragen, setAbbrechenFragen] = useState(false);
+  const zeilenAendern: typeof setZeilen = (neu) => { setBeruehrt(true); setZeilen(neu); };
+  /** Aus welcher Akte das Formular geöffnet wurde — „Abbrechen“ führt dorthin zurück (D2-I3). */
+  const herkunft = useRef<string | null>(null);
   /** Ist die Suche im Katalog offen (M18)? */
   const [katalogOffen, setKatalogOffen] = useState(false);
   /**
@@ -406,21 +342,23 @@ export default function QuotesView() {
    * statt unter der nächsten Nummer noch eines anzulegen.
    */
   const naechstes = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
-  /** Der Rabatt des Angebots im Formular: der des Entwurfs oder Vorbilds, sonst der Nachlass des Kunden (G-11). */
-  const [rabatt, setRabatt] = useState<InvoiceDiscount | null>(null);
+  /** Der Nachlass auf die Summe: der des Entwurfs oder Vorbilds, sonst der des Kunden (G-11) — und von Hand (A-7). */
+  const [nachlass, setNachlass] = useState<NachlassEingabe | null>(null);
+  const rabatt = useMemo(() => nachlassAus(nachlass), [nachlass]);
   /*
     DER NACHLASS WECHSELT MIT DEM KUNDEN — aber nur ein unberührter. Einen
-    Rabatt aus einem Vorbild oder ein bewusstes „weglassen“ überschreibt die
-    Vorgabe nicht; ein geöffneter Entwurf behält, was er trägt.
+    Rabatt aus einem Vorbild, einen eingetragenen oder ein bewusstes
+    „weglassen“ überschreibt die Vorgabe nicht; ein geöffneter Entwurf
+    behält, was er trägt.
   */
   const rabattZu = useRef<{ kunde: string; nachlass: InvoiceDiscount | null }>({ kunde: '', nachlass: null });
   const nachlassVorgabe = nachlassDesKunden(kunde);
   useEffect(() => {
     if (!kunde) return;
-    const { kunde: vorher, nachlass } = rabattZu.current;
+    const { kunde: vorher, nachlass: alt } = rabattZu.current;
     const neu = nachlassDesKunden(kunde);
     rabattZu.current = { kunde: kunde.id, nachlass: neu };
-    if (vorher !== kunde.id) setRabatt((r) => (gleicherRabatt(r, nachlass) ? neu : r));
+    if (vorher !== kunde.id) setNachlass((n) => (gleicherRabatt(nachlassAus(n), alt) ? nachlassEingabe(neu) : n));
   }, [kunde]);
   /** Gespeicherte Stunden eines alten Angebots, dessen Haken abgeleitet wurden. */
   const [stundenVorher, setStundenVorher] = useState<number | null>(null);
@@ -487,7 +425,7 @@ export default function QuotesView() {
   /** Annehmen bleibt bei der Führung — auch wo jemand Angebote schreiben darf (A-13). */
   const darfAnnehmen = user ? isGF(user.role) : false;
   // „Neues Angebot“ aus „Suchen oder springen“ (F15): `?neu` öffnet das Formular — nur, wo der Knopf steht.
-  useNeuAusAdresse(() => setFormOffen(true), darfAendern);
+  useNeuAusAdresse(neuOeffnen, darfAendern);
 
   /*
     „OFFEN“ FRAGT DIE DATENBANK NACH DEM ZUSTAND (A6), seitenweise ab der
@@ -529,13 +467,28 @@ export default function QuotesView() {
           merkenWenn({ angebote: liste, zahlen: null, nachbarn: [] });
         }
       } catch (e) {
-        setError((e as Error).message);
+        setError(grundAus(e, 'Die Angebote konnten nicht geladen werden.'));
       } finally {
         setLoading(false);
       }
     },
     [user, grenze, ansicht, merken],
   );
+  /*
+    WIDERRUFEN NACH § 13a FAGG: das Angebot bleibt „Angenommen“, bis die
+    Führung die Annahme zurücknimmt — in der Liste sah man es ihm nicht an.
+    Scheitert die Abfrage, fehlt nur das Wort; Startseite und Akte sagen es.
+  */
+  const [widerrufen, setWiderrufen] = useState<ReadonlySet<string>>(new Set());
+  const mitAngenommenen = angebote.some((q) => q.status === 'Angenommen');
+  useEffect(() => {
+    if (!mitAngenommenen) return;
+    let weg = false;
+    listOffeneWiderrufe()
+      .then((w) => { if (!weg) setWiderrufen(new Set(w.map((x) => x.angebot))); })
+      .catch(() => undefined);
+    return () => { weg = true; };
+  }, [mitAngenommenen, angebote]);
   // Ziehen zum Aktualisieren (F15): diese Liste lädt selbst — sie holt dann nach.
   useBeiAktualisieren(laden);
 
@@ -544,103 +497,11 @@ export default function QuotesView() {
   }, [laden]);
 
   /** Positionen und Summen — dieselbe Rechnung wie bei der Rechnung selbst. */
-  const positionen: InvoicePosition[] = useMemo(
-    () =>
-      zeilen
-        // Titel und Text zählen mit ihrer Bezeichnung; eine Position braucht eine Menge.
-        .filter((z) => z.label.trim() && (z.art !== 'position' || num(z.qty) > 0))
-        .map((z): InvoicePosition & { istArbeitszeit: boolean } => {
-          if (z.art !== 'position') {
-            return { art: z.art, label: z.label.trim(), qty: 0, unit: '', unitPrice: 0, netto: 0, istArbeitszeit: false };
-          }
-          const qty = num(z.qty);
-          const unitPrice = cent(num(z.unitPrice));
-          const rabattProzent = rabattAnteil(num(z.rabatt));
-          return {
-            label: z.label.trim(),
-            qty,
-            unit: z.unit,
-            unitPrice,
-            netto: positionNetto(qty, unitPrice, rabattProzent),
-            ...(rabattProzent ? { rabattProzent } : {}),
-            ...(z.materialId ? { materialId: z.materialId } : {}),
-            // Gespeichert, damit ein wieder geöffneter Entwurf ihn nicht raten muss.
-            istArbeitszeit: zaehltWirklich(z),
-          };
-        }),
-    [zeilen],
-  );
-
+  const positionen = useMemo(() => positionenAus(zeilen), [zeilen]);
   const summen = useMemo(() => calcTotals(positionen, vatRate, rabatt), [positionen, vatRate, rabatt]);
-
-  /**
-   * Die kalkulierten Facharbeiterstunden — nur aus Zeilen, die tatsächlich
-   * Arbeitszeit sind.
-   *
-   * Eine Anfahrtspauschale kann die Einheit „h" tragen und ist trotzdem keine
-   * Arbeitszeit. Würde man einfach alle Stunden-Zeilen summieren, bekäme die
-   * Baustelle ein zu hohes Budget und die Ampel bliebe grün, während der
-   * Auftrag längst gerissen ist.
-   */
-  const kalkulierteStunden = useMemo(
-    () =>
-      /*
-        NUR ZEILEN, DIE AUCH GESPEICHERT WERDEN (P2-22) — dieselbe Bedingung
-        wie bei `positionen`. Eine Zeile ohne Bezeichnung fällt beim
-        Speichern weg; ihre Stunden standen trotzdem im Budget.
-      */
-      zeilen
-        .filter((z) => z.art === 'position' && zaehltWirklich(z) && z.label.trim() && num(z.qty) > 0)
-        .reduce((s, z) => s + num(z.qty), 0),
-    [zeilen],
-  );
-
+  const kalkulierteStunden = useMemo(() => stundenAus(zeilen), [zeilen]);
   /** Ein Angebot nur aus Titeln und Texten bietet nichts an. */
   const preiszeilen = positionen.some((p) => (p.art ?? 'position') === 'position');
-  /** Die Summe je Titel, an der Stelle der Eingabezeile (nicht der gespeicherten). */
-  const titelSumme = useMemo(() => {
-    const summen = titelSummen(zeilen.map((z) => ({
-      art: z.art,
-      netto: z.art === 'position' && z.label.trim() && num(z.qty) > 0
-        ? positionNetto(num(z.qty), cent(num(z.unitPrice)), rabattAnteil(num(z.rabatt)))
-        : 0,
-    })));
-    return summen;
-  }, [zeilen]);
-
-  /** Eine Zeile um eins nach oben oder unten — ein Titel gehört vor seine Positionen. */
-  function verschieben(i: number, um: -1 | 1) {
-    setZeilen((v) => {
-      const j = i + um;
-      if (j < 0 || j >= v.length) return v;
-      const neu = [...v];
-      [neu[i], neu[j]] = [neu[j], neu[i]];
-      return neu;
-    });
-  }
-
-  function zeilenKnoepfe(i: number) {
-    const was = zeilen[i].art === 'titel' ? 'Titel' : zeilen[i].art === 'text' ? 'Text' : 'Position';
-    return (
-      <div className="flex items-center gap-1">
-        {i > 0 && (
-          <IconButton label={`${was} nach oben`} onClick={() => verschieben(i, -1)}>↑</IconButton>
-        )}
-        {i < zeilen.length - 1 && (
-          <IconButton label={`${was} nach unten`} onClick={() => verschieben(i, 1)}>↓</IconButton>
-        )}
-        {zeilen.length > 1 && (
-          <IconButton
-            label={`${was} entfernen`}
-            tone="danger"
-            onClick={() => setZeilen((v) => v.filter((_, j) => j !== i))}
-          >
-            <Icon name="papierkorb" size={22} />
-          </IconButton>
-        )}
-      </div>
-    );
-  }
 
   function formularLeeren() {
     naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
@@ -659,51 +520,99 @@ export default function QuotesView() {
     setBearbeitet(null);
     setFremdGeaendert(false);
     setFassungVon(null);
-    setRabatt(null);
+    setNachlass(null);
     rabattZu.current = { kunde: '', nachlass: null };
     setStundenVorher(null);
+    // Sonst trüge das nächste Angebot die Bindefrist des zuletzt bearbeiteten.
+    setValidUntil(standardGueltigkeit());
+    setBedingungen(company?.angebotBedingungen ?? '');
+    setBeruehrt(false);
+    setVonVorhin(false);
+    setError(null);
+    herkunft.current = null;
   }
+
+  /*
+    EIN ANGEFANGENES ANGEBOT GEHT NICHT VERLOREN (D2-B3, E-F11): „Abbrechen“
+    und das Verlassen der Seite legen es beiseite, „Neues Angebot“ holt es
+    zurück und sagt es. Vorher blieb es nach „Abbrechen“ wortlos stehen, und
+    mit einem Tipp im Menü war es weg.
+  */
+  const stand = (): AngebotEntwurf => ({
+    kunde, address, validUntil, quoteDate, notes, bedingungen, ort, liegenschaft, nachtragZu, vorOrt, zeilen, nachlass,
+    rabattZu: rabattZu.current, fassungVon, naechstes: naechstes.current,
+  });
+  const beimWeggehen = useRef<() => void>(() => undefined);
+  const nutzer = speicherNutzer();
+  beimWeggehen.current = () => {
+    // Nach dem Abmelden bleibt nichts liegen.
+    if (formOffen && beruehrt && !bearbeitet && speicherNutzer() === nutzer) entwurf.setzen(stand());
+  };
+  useEffect(() => () => beimWeggehen.current(), []);
+
+  function neuOeffnen() {
+    const e = entwurf.wert;
+    if (e) {
+      setCustomerId(e.kunde?.id ?? '');
+      setKunde(e.kunde);
+      rabattZu.current = e.rabattZu;
+      naechstes.current = e.naechstes;
+      setAddress(e.address);
+      setValidUntil(e.validUntil);
+      setQuoteDate(e.quoteDate);
+      setNotes(e.notes);
+      setBedingungen(e.bedingungen);
+      setOrt(e.ort);
+      setLiegenschaft(e.liegenschaft);
+      setNachtragZu(e.nachtragZu);
+      setVorOrt(e.vorOrt);
+      setZeilen(e.zeilen);
+      setNachlass(e.nachlass);
+      setFassungVon(e.fassungVon);
+      setBeruehrt(true);
+    }
+    setVonVorhin(!!e);
+    setFormOffen(true);
+  }
+
+  function schliessen() {
+    const zurueck = herkunft.current;
+    formularLeeren();
+    setFormOffen(false);
+    if (zurueck) einenSchrittZurueck(navigate, zurueck);
+  }
+
+  /** Am gespeicherten Entwurf fragt es, wenn etwas geändert ist; ein neues Angebot wird beiseitegelegt. */
+  function abbrechen() {
+    if (bearbeitet && beruehrt) {
+      setAbbrechenFragen(true);
+      return;
+    }
+    if (beruehrt) entwurf.setzen(stand());
+    schliessen();
+  }
+  const warnung = useUngespeichertWarnung(formOffen && beruehrt && !!bearbeitet);
 
   /** Kunde, Anschrift, Anmerkungen und Positionen eines Angebots ins Formular. */
   function formularAus(q: WithId<Quote>) {
     setCustomerId(q.customerId ?? '');
-    setRabatt(q.discount ?? null);
+    setNachlass(nachlassEingabe(q.discount));
     // Der Rabatt gehört zu diesem Kunden, auch „keiner“ — erst ein anderer Kunde bringt seinen mit.
     rabattZu.current = { kunde: q.customerId ?? '', nachlass: null };
     setAddress(q.address ?? '');
     setNotes(q.notes ?? '');
+    setBedingungen(q.bedingungen ?? '');
+    setBeruehrt(false);
+    setVonVorhin(false);
     setVorOrt({
       name: q.ansprechpartnerName ?? '', telefon: q.ansprechpartnerTelefon ?? '',
       dringlichkeit: q.dringlichkeit ?? '', wunschtermin: q.wunschtermin ?? '',
     });
     // Auch eine neue Fassung und eine Kopie stehen in derselben Liegenschaft (M02c).
     setOrt({ liegenschaftId: q.liegenschaftId ?? '', topId: q.topId ?? '' });
-    /*
-      DER HAKEN „ARBEITSZEIT" STEHT ERST SEIT DEM 24.09. AN DER POSITION.
-      Fehlt er, wird er aus der Einheit abgeleitet — und die Ansicht sagt
-      das, samt der Stundenzahl, die bisher gespeichert war. Sonst würde aus
-      einer Anfahrtspauschale in „h" beim Speichern still Budget.
-    */
-    const geraten = q.positions.some((p) => p.istArbeitszeit === undefined);
+    const { zeilen: ausAngebot, geraten } = zeilenAus(q);
     setStundenVorher(geraten ? q.kalkulierteStunden : null);
-    setZeilen(
-      q.positions.length
-        ? q.positions.map((p) =>
-            p.art === 'titel' || p.art === 'text'
-              ? { ...ohnePreis(p.art), label: p.label }
-              : {
-                  art: 'position' as const,
-                  label: p.label,
-                  qty: zahlAlsText(p.qty),
-                  unit: p.unit,
-                  unitPrice: preisAlsText(p.unitPrice),
-                  rabatt: p.rabattProzent != null ? zahlAlsText(p.rabattProzent) : '',
-                  materialId: p.materialId ?? null,
-                  istArbeitszeit: p.istArbeitszeit ?? zaehltAlsArbeitszeit(p.unit, p.label),
-                  hakenVonHand: p.istArbeitszeit !== undefined,
-                })
-        : [{ ...LEERE_ZEILE }],
-    );
+    setZeilen(ausAngebot);
     setError(null);
     setFormOffen(true);
     window.scrollTo?.({ top: 0 });
@@ -755,6 +664,7 @@ export default function QuotesView() {
 
   /** Einen Entwurf ins Formular holen. */
   function bearbeiten(q: WithId<Quote>) {
+    herkunft.current = null;
     formularAus(q);
     setQuoteDate(q.quoteDate || todayStr());
     setNachtragZu(q.projectId && q.projectNumber ? { id: q.projectId, nummer: q.projectNumber } : null);
@@ -772,6 +682,7 @@ export default function QuotesView() {
    */
   function alsVorlage(q: WithId<Quote>, fassung: boolean) {
     naechstes.current = { kennung: crypto.randomUUID(), nummer: null };
+    herkunft.current = null;
     formularAus(q);
     setQuoteDate(todayStr());
     // Eine neue Fassung eines Nachtrags bleibt ein Nachtrag; eine Kopie ist ein eigenes Angebot.
@@ -817,7 +728,10 @@ export default function QuotesView() {
     }
     const geladen = angebote.find((a) => a.id === id);
     if (geladen || !darfAendern) {
-      if (geladen && darfAendern) oeffnen(geladen);
+      if (geladen && darfAendern) {
+        oeffnen(geladen);
+        herkunft.current = `/quotes/${id}`;
+      }
       parameterWeg();
       return;
     }
@@ -825,8 +739,10 @@ export default function QuotesView() {
       try {
         const q = await getQuote(user.companyId, id);
         if (abgebrochen) return;
-        if (q) oeffnen(q);
-        else setError('Dieses Angebot gibt es nicht (mehr) — es lässt sich deshalb nicht öffnen.');
+        if (q) {
+          oeffnen(q);
+          herkunft.current = `/quotes/${id}`;
+        } else setError('Dieses Angebot gibt es nicht (mehr) — es lässt sich deshalb nicht öffnen.');
       } catch (e) {
         if (abgebrochen) return;
         setError(grundAus(e, 'Das Angebot konnte nicht geladen werden.'));
@@ -865,7 +781,7 @@ export default function QuotesView() {
           setOrt({ liegenschaftId: v.liegenschaft.id, topId: neuFuer.top ?? '' });
           setLiegenschaft(v.liegenschaft);
         }
-        setValidUntil(standardGueltigkeit());
+        herkunft.current = akteZu(neuFuer);
         setFormOffen(true);
       }
       setSuchParameter(ohneNeuFuer(suchParameter), { replace: true });
@@ -913,7 +829,7 @@ export default function QuotesView() {
           setAddress(p.address ?? '');
           setOrt({ liegenschaftId: p.liegenschaftId ?? '', topId: p.topId ?? '' });
           setNachtragZu({ id: p.id, nummer: p.projectNumber, kundeId: p.customerId ?? null, kunde: p.customerName });
-          setValidUntil(standardGueltigkeit());
+          herkunft.current = `/admin-projects/${p.id}`;
           setFormOffen(true);
         }
       } catch (e) {
@@ -930,9 +846,12 @@ export default function QuotesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fuerBaustelle, user]);
 
+  /** Der nächste Schritt — versenden, Link, PDF — steht auf der Angebotsseite (E-F29). */
+  const zumAngebot = (id: string): MeldungAktion => ({ label: 'Angebot öffnen', onClick: () => navigate(`/quotes/${id}`) });
+
   async function aenderungenSpeichern() {
     if (!bearbeitet || !kunde || !preiszeilen) return;
-    const falsch = zeilenFehler(zeilen);
+    const falsch = zeilenFehler(zeilen) ?? nachlassFehler(nachlass, summen.subtotalNetto);
     if (falsch) {
       setError(falsch);
       return;
@@ -952,6 +871,7 @@ export default function QuotesView() {
         vatRate,
         kalkulierteStunden,
         notes,
+        bedingungen: bedingungen.trim() || null,
         ...vorOrtFelder(vorOrt),
         // A3: die Baustelle des Nachtrags — `null` löst eine Zuordnung, die es gab.
         ...(nachtragZu || bearbeitet.projectNumber ? { projectNumber: nachtragZu?.nummer ?? null } : {}),
@@ -959,7 +879,7 @@ export default function QuotesView() {
         ...(liegenschaftenAn ? zuordnungAenderung(ort, bearbeitet) : {}),
         stand: bearbeitet.updatedAt,
       });
-      toast.success(`Angebot ${bearbeitet.quoteNumber} gespeichert`);
+      toast.success(`Angebot ${bearbeitet.quoteNumber} gespeichert`, zumAngebot(bearbeitet.id));
       formularLeeren();
       setFormOffen(false);
       await laden();
@@ -971,6 +891,28 @@ export default function QuotesView() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /*
+    DAS FORMULAR BEKOMMT DEN FOKUS (D2-C2): er lag nach dem Öffnen auf der
+    Seite, und wer mit der Tastatur arbeitet, ging erst durch die ganze
+    Navigation. Ins Kundenfeld — am Handy nur aufs Formular, dort schöbe die
+    Bildschirmtastatur es halb aus dem Bild.
+  */
+  const formularRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!formOffen) return;
+    const feld = handy ? null : document.getElementById('anqk');
+    (feld ?? formularRef.current)?.focus({ preventScroll: true });
+    // Nur beim Öffnen — ein gedrehtes Tablet soll den Fokus nicht holen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formOffen]);
+
+  /** Strg + Enter drückt den Knopf, nicht die Funktion dahinter: gesperrt bleibt gesperrt (wie in der Rechnung, D3-C11). */
+  function hauptaktionPerTaste(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.repeat || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.currentTarget.querySelector<HTMLButtonElement>('button[data-hauptaktion]')?.click();
   }
 
   /** Nach der Rückfrage: den gespeicherten Stand ins Formular holen — oder nur zur Kenntnis nehmen und die Eingabe behalten. */
@@ -993,7 +935,7 @@ export default function QuotesView() {
 
   async function anlegen() {
     if (!user || !kunde || !preiszeilen) return;
-    const falsch = zeilenFehler(zeilen);
+    const falsch = zeilenFehler(zeilen) ?? nachlassFehler(nachlass, summen.subtotalNetto);
     if (falsch) {
       setError(falsch);
       return;
@@ -1020,6 +962,7 @@ export default function QuotesView() {
         vatRate,
         kalkulierteStunden,
         notes,
+        ...(bedingungen.trim() ? { bedingungen: bedingungen.trim() } : {}),
         ...(fassungVon ? { vorgaengerId: fassungVon.id } : {}),
         ...vorOrtFelder(vorOrt),
         ...(nachtragZu ? { projectNumber: nachtragZu.nummer } : {}),
@@ -1028,7 +971,9 @@ export default function QuotesView() {
       }, naechstes.current.kennung);
       toast.success(
         fassungVon ? `Angebot ${nummer} als neue Fassung von ${fassungVon.quoteNumber} angelegt` : `Angebot ${nummer} angelegt`,
+        zumAngebot(naechstes.current.kennung),
       );
+      entwurf.verwerfen();
       formularLeeren();
       setFormOffen(false);
       await laden();
@@ -1097,6 +1042,7 @@ export default function QuotesView() {
     }
   }
 
+  const vorgabeBedingungen = company?.angebotBedingungen?.trim() ?? '';
   const suchbegriff = suche.trim();
   useEffect(() => {
     if (!user || !suchbegriff) {
@@ -1215,11 +1161,15 @@ export default function QuotesView() {
       title={<OhneUmbruch text={q.customerName} />}
       nummer={q.quoteNumber}
       // Ohne Position ist nichts kalkuliert — „€ 0,00“ und „0 h“ läsen sich wie ein Ergebnis.
-      wert={nochLeer(q) ? undefined : `${euro(q.totalBrutto)} brutto`}
+      wert={nochLeer(q) ? undefined : <>{euro(q.totalBrutto)} <small>brutto</small></>}
+      // Mit Knöpfen in der Zeile zeigt schon sie, dass es weitergeht; ohne zeigt es der Pfeil (D2-A8).
+      pfeil={!darfAendern || q.status === 'Angenommen' || q.status === 'Ersetzt'}
       zustand={
         <>
           {/* In „Offen“ sagt die Gruppe, dass es beim Kunden liegt; an der Zeile steht, wie lange noch. */}
           {!(ansicht === 'offen' && q.status === 'Versendet' && frist) && <Zustand stand={STAND[q.status]}>{q.status}</Zustand>}
+          {/* K-4: wie im Kopf der Angebotsseite — bis die Führung die Annahme zurücknimmt. */}
+          {q.status === 'Angenommen' && widerrufen.has(q.id) && <Zustand stand="achtung">Vom Kunden widerrufen</Zustand>}
           {frist && (ansicht === 'offen' || frist.stand === 'achtung') && <Zustand stand={frist.stand}>{frist.text}</Zustand>}
         </>
       }
@@ -1229,7 +1179,7 @@ export default function QuotesView() {
           teile={[
             datumAT(q.quoteDate),
             `gültig bis ${datumAT(q.validUntil)}`,
-            nochLeer(q) ? 'noch ohne Positionen' : `${fmtStunden(q.kalkulierteStunden)} h kalkuliert`,
+            nochLeer(q) ? 'noch ohne Positionen' : q.kalkulierteStunden > 0 ? `${fmtStunden(q.kalkulierteStunden)} h kalkuliert` : null,
             q.projectNumber ? <>Baustelle <span className="nr">{q.projectNumber}</span></> : null,
           ]}
         />
@@ -1314,7 +1264,7 @@ export default function QuotesView() {
         }
         action={
           darfAendern && !formOffen ? (
-            <Button onClick={() => setFormOffen(true)}>Neues Angebot</Button>
+            <Button onClick={neuOeffnen}>Neues Angebot</Button>
           ) : undefined
         }
       />
@@ -1344,7 +1294,34 @@ export default function QuotesView() {
                 : 'Neues Angebot'
           }
         >
+          <div
+            ref={formularRef}
+            className="angebot-formular"
+            role="group"
+            aria-label="Angebot kalkulieren"
+            tabIndex={-1}
+            onChange={() => setBeruehrt(true)}
+            onKeyDown={hauptaktionPerTaste}
+          >
           <div className="formular space-y-4">
+            {vonVorhin && (
+              <Hinweiszeile>
+                Entwurf von vorhin —{' '}
+                <button
+                  type="button"
+                  className="link -my-3.5 inline-block py-3.5 text-meta"
+                  aria-label="Entwurf verwerfen"
+                  onClick={() => {
+                    entwurf.verwerfen();
+                    formularLeeren();
+                    // Der Knopf verschwindet mit dem Entwurf: der Fokus bleibt im Formular.
+                    formularRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  verwerfen
+                </button>
+              </Hinweiszeile>
+            )}
             {fassungVon && (
               <Hinweiszeile>
                 <p>
@@ -1391,7 +1368,7 @@ export default function QuotesView() {
                   adresseName="Ort der Leistung"
                   ansprechpartner={{ name: vorOrt.name, telefon: vorOrt.telefon }}
                   onKunde={(k) => kundeWaehlen(k.id, k)}
-                  onAdresse={setAddress}
+                  onAdresse={(a) => { setBeruehrt(true); setAddress(a); }}
                   onAnsprechpartner={(a) => {
                     setVorOrt((v) => ({ ...v, name: a.name, telefon: a.telefon }));
                     setVorOrtUebernommen(true);
@@ -1413,7 +1390,15 @@ export default function QuotesView() {
               einem Entwurf, dessen Frist schon von der Vorgabe abweicht.
             */}
             <WeitereAngaben
-              titel={`Weitere Angaben · ${quoteDate !== todayStr() ? `vom ${datumAT(quoteDate)} · ` : ''}gültig bis ${datumAT(validUntil)}${nachtragZu ? ` · Nachtrag zu ${nachtragZu.nummer}` : ''}`}
+              zusatz={
+                <Angaben
+                  teile={[
+                    quoteDate !== todayStr() ? <>vom <Nummer>{datumAT(quoteDate)}</Nummer></> : null,
+                    <>gültig bis <Nummer>{datumAT(validUntil)}</Nummer></>,
+                    nachtragZu ? <>Nachtrag zu <span className="nr">{nachtragZu.nummer}</span></> : null,
+                  ]}
+                />
+              }
               offen={(!!bearbeitet && bearbeitet.validUntil !== standardGueltigkeit()) || !!nachtragZu || vorOrtUebernommen}
             >
               {/* A12: das Datum auf dem Angebot — beim Versand bietet die Rückfrage an, es auf heute zu setzen. */}
@@ -1433,7 +1418,7 @@ export default function QuotesView() {
               />
               {/* A8: Arbeitsangaben — die Annahme gibt sie an die Baustelle weiter. */}
               <div className="grid grid-cols-1 gap-x-3 gap-y-4 md:grid-cols-2">
-                <InputField id="anqvorort" label="Ansprechpartner vor Ort" value={vorOrt.name}
+                <InputField id="anqvorort" label="Ansprechpartner vor Ort" tastatur="person" value={vorOrt.name}
                   onChange={(e) => setVorOrt((v) => ({ ...v, name: e.target.value }))} />
                 <InputField id="anqvorortfon" label="Telefon vor Ort" type="tel" value={vorOrt.telefon}
                   onChange={(e) => setVorOrt((v) => ({ ...v, telefon: e.target.value }))} />
@@ -1445,11 +1430,11 @@ export default function QuotesView() {
                 <InputField id="anqwunsch" label="Wunschtermin" type="date" value={vorOrt.wunschtermin}
                   onChange={(e) => setVorOrt((v) => ({ ...v, wunschtermin: e.target.value }))} />
               </div>
-              {/* A3: optional — beim Annehmen lässt sich das Ziel noch ändern. */}
+              {/* A3: freiwillig — beim Annehmen lässt sich das Ziel noch ändern. */}
               <BaustellenSuche
                 companyId={user.companyId}
                 id="anqnachtrag"
-                label="Nachtrag zu Baustelle (optional)"
+                label="Nachtrag zu Baustelle (freiwillig)"
                 value={nachtragZu?.id ?? ''}
                 kundeId={customerId || undefined}
                 hinweisAbgeschlossen="abgeschlossen — wird mit dem Nachtrag wieder aktiv"
@@ -1486,181 +1471,13 @@ export default function QuotesView() {
             rechts als Kunde, Anmerkungen und Knöpfe.
           */}
           <div className="formular mt-6">
-            <h3 className="section-label">Positionen</h3>
-            {/* Linien statt Kästen (Linie „Lot“, Regel 1): keine Karte in der Karte. */}
-            <ul className="mt-2">
-              {zeilen.map((z, i) => z.art !== 'position' ? (
-                /*
-                  TITEL UND TEXT (M18): nur die Bezeichnung. Der Titel zeigt
-                  die Summe der Positionen bis zum nächsten Titel — so steht
-                  sie auch auf dem Angebot.
-                */
-                <li key={i} className="border-t border-line py-3">
-                  {z.art === 'titel' ? (
-                    <InputField
-                      id={`anqlabel${i}`}
-                      label="Titel"
-                      placeholder="z. B. Bad, Heizraum"
-                      value={z.label}
-                      onChange={(e) => setZeilen((v) => v.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                    />
-                  ) : (
-                    <TextareaField
-                      id={`anqlabel${i}`}
-                      label="Text"
-                      rows={2}
-                      value={z.label}
-                      onChange={(e) => setZeilen((v) => v.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                    />
-                  )}
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-meta text-ink-muted">
-                      {z.art === 'titel' ? `Summe ${euro(titelSumme.get(i) ?? 0)}` : 'ohne Preis'}
-                    </span>
-                    {zeilenKnoepfe(i)}
-                  </div>
-                </li>
-              ) : (
-                <li key={i} className="border-t border-line py-3">
-                  <InputField
-                    id={`anqlabel${i}`}
-                    label="Bezeichnung"
-                    value={z.label}
-                    onChange={(e) =>
-                      setZeilen((v) =>
-                        v.map((x, j) =>
-                          j === i
-                            ? {
-                                ...x,
-                                label: e.target.value,
-                                istArbeitszeit: x.hakenVonHand
-                                  ? x.istArbeitszeit
-                                  : zaehltAlsArbeitszeit(x.unit, e.target.value),
-                              }
-                            : x,
-                        ),
-                      )
-                    }
-                  />
-                  {/*
-                    ZWEI SPALTEN AUCH AM TELEFON: vier kurze Zahlenfelder
-                    untereinander machten die Position doppelt so lang wie
-                    nötig (M18 brachte den Rabatt dazu). Ab dem Tablet stehen
-                    alle vier in einer Reihe — eine Position, eine Zeile.
-                  */}
-                  <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-4">
-                    <ZahlFeld
-                      id={`anqqty${i}`}
-                      label="Menge"
-                      value={z.qty}
-                      onChange={(text) =>
-                        setZeilen((v) => v.map((x, j) => (j === i ? { ...x, qty: text } : x)))
-                      }
-                    />
-                    <InputField
-                      id={`anqunit${i}`}
-                      label="Einheit"
-                      placeholder="z. B. h, Stk, m"
-                      value={z.unit}
-                      // Vorbelegt: beim Hineintippen ersetzen statt anhängen (Testbericht 30.09.2026, G2).
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) =>
-                        setZeilen((v) =>
-                          v.map((x, j) =>
-                            j === i
-                              ? {
-                                  ...x,
-                                  unit: e.target.value,
-                                  // Ohne Stunden-Einheit verschwindet der Haken und zählt nicht (G24, `zaehltWirklich`).
-                                  istArbeitszeit: x.hakenVonHand
-                                    ? x.istArbeitszeit
-                                    : zaehltAlsArbeitszeit(e.target.value, x.label),
-                                }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    <ZahlFeld
-                      id={`anqprice${i}`}
-                      label="Einzelpreis netto"
-                      value={z.unitPrice}
-                      onChange={(text) =>
-                        setZeilen((v) =>
-                          v.map((x, j) => (j === i ? { ...x, unitPrice: text } : x)),
-                        )
-                      }
-                      // „4,2“ wird beim Verlassen „4,20“ (Runde 3, G8) — ein Preis liest sich in Cent.
-                      onBlur={() => {
-                        const { wert, fehler } = leseZahl(z.unitPrice);
-                        if (wert == null || fehler) return;
-                        const text = preisAlsText(wert);
-                        if (text !== z.unitPrice) {
-                          setZeilen((v) => v.map((x, j) => (j === i ? { ...x, unitPrice: text } : x)));
-                        }
-                      }}
-                    />
-                    {/* Ein Nachlass auf genau diese Position (M18); leer = keiner. */}
-                    <ZahlFeld
-                      id={`anqrabatt${i}`}
-                      label="Rabatt %"
-                      placeholder="kein"
-                      value={z.rabatt}
-                      onChange={(text) =>
-                        setZeilen((v) => v.map((x, j) => (j === i ? { ...x, rabatt: text } : x)))
-                      }
-                    />
-                  </div>
-                  {/*
-                    Der Haken entscheidet, was als Stundenbudget in die
-                    Baustelle wandert. Eine Anfahrtspauschale kann die Einheit
-                    „h" tragen und ist trotzdem keine Arbeitszeit — würde sie
-                    mitzählen, bekäme die Baustelle ein zu hohes Budget und die
-                    Ampel bliebe grün, während der Auftrag längst gerissen ist.
-                  */}
-                  {istStundenEinheit(z.unit) && (
-                    <div className="mt-2">
-                      <Schalter
-                        id={`zeile-${i}-arbeitszeit`}
-                        label="Zählt als Arbeitszeit ins Stundenbudget"
-                        an={z.istArbeitszeit}
-                        onChange={(wert) =>
-                          setZeilen((v) =>
-                            v.map((x, j) =>
-                              j === i ? { ...x, istArbeitszeit: wert, hakenVonHand: true } : x,
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                  )}
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-meta text-ink-muted">
-                      {euro(positionNetto(num(z.qty), cent(num(z.unitPrice)), rabattAnteil(num(z.rabatt))))}
-                      {z.materialId ? ' · aus dem Katalog' : ''}
-                    </span>
-                    {zeilenKnoepfe(i)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-              <Button
-                variant="ghost"
-                onClick={() => setZeilen((v) => [...v, { ...LEERE_ZEILE }])}
-              >
-                Position hinzufügen
-              </Button>
-              <Button variant="ghost" onClick={() => setKatalogOffen(true)}>
-                Aus dem Katalog …
-              </Button>
-              <Button variant="ghost" onClick={() => setZeilen((v) => [...v, ohnePreis('titel')])}>
-                Titel hinzufügen
-              </Button>
-              <Button variant="ghost" onClick={() => setZeilen((v) => [...v, ohnePreis('text')])}>
-                Text hinzufügen
-              </Button>
-            </div>
+            <PositionenEingabe zeilen={zeilen} setZeilen={zeilenAendern} onKatalog={() => setKatalogOffen(true)} />
+            <Gesamtnachlass
+              wert={nachlass}
+              onWert={(neu) => { setBeruehrt(true); setNachlass(neu); }}
+              vorgabe={nachlassVorgabe}
+              abzug={summen.discountAmount ?? 0}
+            />
           </div>
 
           <div className="formular mt-4 space-y-4">
@@ -1676,44 +1493,42 @@ export default function QuotesView() {
               onChange={(e) => setNotes(e.target.value)}
             />
 
-            {/* Die Summen unter der Doppellinie der Stückliste (Planlinie B6), nicht in einem Kasten. */}
-            <div className="angebot-summe">
-              {(rabatt || nachlassVorgabe) && (
-                <p className="mb-1 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
-                  {rabatt && (
-                    <span>
-                      {discountLabel(rabatt)}{gleicherRabatt(rabatt, nachlassVorgabe) && ' laut Kunde'}: − {euro(summen.discountAmount ?? 0)}
-                    </span>
-                  )}
-                  {rabatt && <Button variant="ghost" onClick={() => setRabatt(null)}>Rabatt weglassen</Button>}
-                  {nachlassVorgabe && !gleicherRabatt(rabatt, nachlassVorgabe) && (
-                    <Button variant="ghost" onClick={() => setRabatt(nachlassVorgabe)}>
-                      Nachlass laut Kunde abziehen ({prozent(nachlassVorgabe.value)})
-                    </Button>
-                  )}
-                </p>
+            <WeitereAngaben
+              titel="Bedingungen"
+              zusatz={!bedingungen.trim() ? 'keine' : bedingungen.trim() === vorgabeBedingungen ? 'laut Einstellungen' : 'eigene für dieses Angebot'}
+            >
+              {/* A-8: stehen auf dem Angebot, beim Kunden am Bildschirm und in der Bestätigung. */}
+              <TextareaField
+                id="anqbedingungen"
+                label="Bedingungen"
+                rows={5}
+                maxLength={BEDINGUNGEN_MAX}
+                value={bedingungen}
+                onChange={(e) => setBedingungen(e.target.value)}
+              />
+              {vorgabeBedingungen && bedingungen.trim() !== vorgabeBedingungen && (
+                <Button type="button" variant="ghost" groesse="klein" onClick={() => { setBeruehrt(true); setBedingungen(vorgabeBedingungen); }}>
+                  Aus den Einstellungen übernehmen
+                </Button>
               )}
-              <p className="text-fliess text-ink">
-                Netto {euro(summen.totalNetto)} · USt {euro(summen.totalVat)} ·{' '}
-                <strong className="font-semibold">Brutto {euro(summen.totalBrutto)}</strong>
-              </p>
-              {/*
-                Die Zahl bleibt sichtbar, die Erklärung dazu nicht: sie steht
-                beim ersten Angebot im Weg und beim fünfzigsten erst recht.
-              */}
-              <p className="mt-1 flex flex-wrap items-center text-meta text-ink-muted">
-                Kalkulierte Arbeitszeit: <strong className="ml-1 font-semibold">{fmtStunden(kalkulierteStunden)} h</strong>
-                <InfoHint about="kalkulierte Arbeitszeit">
-                  Diese Stundenzahl wird beim Annehmen des Angebots zum <strong>Stundenbudget</strong>{' '}
-                  der neuen Baustelle. Daran misst die Auswertung später, ob die Baustelle im Rahmen
-                  geblieben ist — und die Nachkalkulation, was sie verdient hat. Gemessen wird die
-                  Zeit der Facharbeiter; Helferstunden zählen deshalb nicht von selbst mit. Als
-                  Arbeitszeit zählen nur Positionen in Stunden (h, Std.) — eine Pauschale bringt kein
-                  Budget; die Stunden dazu als eigene Position in h führen oder das Budget an der
-                  Baustelle eintragen.
-                </InfoHint>
-              </p>
-            </div>
+            </WeitereAngaben>
+
+            {/*
+              Die Zahl bleibt sichtbar, die Erklärung dazu nicht: sie steht
+              beim ersten Angebot im Weg und beim fünfzigsten erst recht.
+            */}
+            <p className="flex flex-wrap items-center text-meta text-ink-muted">
+              Kalkulierte Arbeitszeit: <strong className="ml-1 font-semibold">{fmtStunden(kalkulierteStunden)} h</strong>
+              <InfoHint about="kalkulierte Arbeitszeit">
+                Diese Stundenzahl wird beim Annehmen des Angebots zum <strong>Stundenbudget</strong>{' '}
+                der neuen Baustelle. Daran misst die Auswertung später, ob die Baustelle im Rahmen
+                geblieben ist — und die Nachkalkulation, was sie verdient hat. Gemessen wird die
+                Zeit der Facharbeiter; Helferstunden zählen deshalb nicht von selbst mit. Als
+                Arbeitszeit zählen nur Positionen in Stunden (h, Std.) — eine Pauschale bringt kein
+                Budget; die Stunden dazu als eigene Position in h führen oder das Budget an der
+                Baustelle eintragen.
+              </InfoHint>
+            </p>
 
             {stundenVorher !== null && (
               <Hinweiszeile stufe="warn" role="status" einzelheiten={<p>
@@ -1725,6 +1540,10 @@ export default function QuotesView() {
               </Hinweiszeile>
             )}
 
+            {!schreibtisch && <AngebotSummen q={{ ...summen, discount: rabatt, vatRate }} />}
+          </div>
+          {!schreibtisch && <AngebotBrutto betrag={summen.totalBrutto} />}
+          <div className="formular mt-4 space-y-4">
             {error && <ErrorState message={error} />}
 
             {fremdGeaendert && (
@@ -1742,26 +1561,19 @@ export default function QuotesView() {
 
             {/* Am Handy untereinander, die Hauptaktion oben und beide gleich breit (E72, R7). */}
             <div className="fuss-aktionen">
-              {/* Der Weg zurück zur Liste. */}
+              {/* Der Weg zurück: in die Liste, oder in die Akte, aus der man kam. */}
+              <Button type="button" variant="secondary" disabled={busy} onClick={abbrechen}>Abbrechen</Button>
               <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  // Ein halb bearbeiteter Entwurf bleibt nicht im Formular stehen.
-                  if (bearbeitet) formularLeeren();
-                  setFormOffen(false);
-                }}
-              >
-                Abbrechen
-              </Button>
-              <Button
+                data-hauptaktion=""
                 onClick={bearbeitet ? aenderungenSpeichern : anlegen}
                 loading={busy}
                 disabled={!customerId || !preiszeilen || fremdGeaendert}
               >
-                {bearbeitet ? 'Änderungen speichern' : 'Angebot anlegen'}
+                {bearbeitet ? 'Speichern' : 'Angebot anlegen'}
               </Button>
             </div>
+          </div>
+          {schreibtisch && <AngebotVorschau q={{ positions: positionen, discount: rabatt, ...summen, vatRate }} />}
           </div>
         </Card>
       )}
@@ -1777,9 +1589,9 @@ export default function QuotesView() {
           companyId={user.companyId}
           onSchliessen={() => setKatalogOffen(false)}
           onWahl={(m) =>
-            setZeilen((v) => [
+            zeilenAendern((v) => [
               // Eine leere erste Zeile weicht dem Artikel, statt stehen zu bleiben.
-              ...v.filter((x) => x.art !== 'position' || x.label.trim() || x.qty.trim() || x.unitPrice.trim()),
+              ...v.filter((x) => !istLeereZeile(x)),
               {
                 ...LEERE_ZEILE,
                 label: m.name,
@@ -1838,7 +1650,7 @@ export default function QuotesView() {
               aktionImDaumen={erstesAngebot}
               action={
                 erstesAngebot && darfAendern
-                  ? <Button onClick={() => setFormOffen(true)}>Neues Angebot</Button>
+                  ? <Button onClick={neuOeffnen}>Neues Angebot</Button>
                   : begriff
                     ? <Button variant="secondary" onClick={() => setSuche('')}>Suche zurücksetzen</Button>
                     : undefined
@@ -1850,6 +1662,12 @@ export default function QuotesView() {
           tafel
             ? <div className="angebote-tafel angebote-schmal">{[...gruppen].reverse().map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="angebote-spalte sprung-ziel">{gruppe(g)}</div>)}</div>
             : <div className={gestapelt ? 'angebote-schmal' : undefined}>{sichtbar.map((g) => <div key={g.id} id={`gruppe-${g.id}`} className="sprung-ziel">{gruppe(g)}</div>)}</div>
+        )}
+        {/* D2-C14: wer hier einen verworfenen Entwurf sucht, findet den Weg. */}
+        {ansicht !== 'offen' && !loading && !erstesAngebot && darfAendern && (
+          <p className="angebote-leer border-t border-line">
+            Verworfene Entwürfe liegen im <Link to="/settings/papierkorb" className="link -my-3 inline-block py-3 text-meta">Papierkorb</Link>.
+          </p>
         )}
         {/* Während gesucht wird, geht die Suche über alle — Nachladen betrifft dann nichts. */}
         {!loading && !suchbegriff && (
@@ -1933,6 +1751,15 @@ export default function QuotesView() {
         umkehrbar, und wer sich an Rot für Umkehrbares gewöhnt, übersieht es
         beim endgültigen Löschen.
       */}
+      {warnung}
+      <ConfirmDialog
+        open={abbrechenFragen}
+        title="Ungespeicherte Änderungen verwerfen?"
+        message="Die Änderungen sind noch nicht gespeichert. Beim Verwerfen wird der gespeicherte Stand wiederhergestellt."
+        confirmLabel="Verwerfen"
+        onCancel={() => setAbbrechenFragen(false)}
+        onConfirm={() => { setAbbrechenFragen(false); schliessen(); }}
+      />
       <ConfirmDialog
         open={!!verwerfenFragen}
         title="Entwurf verwerfen?"

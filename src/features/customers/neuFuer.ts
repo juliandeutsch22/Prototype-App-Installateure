@@ -91,8 +91,19 @@ export function ohneNeuFuer(p: URLSearchParams): URLSearchParams {
  * Nach dem Anlegen bleibt man, wo der Eintrag steht: angeboten, nicht weggeführt.
  */
 export function zurueckZurAkte(navigate: NavigateFunction, v: NeuFuer): void {
+  const akte = akteZu(v);
+  if (akte) einenSchrittZurueck(navigate, akte);
+}
+
+/** Die Akte, aus der die Vorbelegung kam. */
+export function akteZu(v: NeuFuer): string | null {
+  if (v.liegenschaft) return `/liegenschaften/${v.liegenschaft}`;
+  return v.kunde ? `/customers/${v.kunde}` : null;
+}
+
+export function einenSchrittZurueck(navigate: NavigateFunction, ersatz: string): void {
   if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
-  else if (v.liegenschaft || v.kunde) navigate(v.liegenschaft ? `/liegenschaften/${v.liegenschaft}` : `/customers/${v.kunde}`, { replace: true });
+  else navigate(ersatz, { replace: true });
 }
 
 export interface NeuFuerDaten {

@@ -42,8 +42,6 @@
   .stueckliste tfoot td { border-bottom: 0; padding-top: 0.375rem; padding-bottom: 0.375rem; }
   .stueckliste-zwischen td { color: var(--text-muted); }
   .stueckliste tfoot .summe td { padding-top: 0.625rem; color: var(--ink-deep); }
-  /* Die Summe unter der Doppellinie, wo das Formular sie schon zeigt (B6). */
-  .angebot-summe { padding-top: 0.75rem; border-top: 3px double var(--accent-deep); }
 
   /* Kosten gegen Erlös in der Zeile: `.zeile-zahlen` (index.css), mit den Rechnungen gemeinsam. */
   /* Herkunft des Erlöses und fehlende Einkaufspreise: eine Zeile, die Angaben mit Abstand statt Punkt. */

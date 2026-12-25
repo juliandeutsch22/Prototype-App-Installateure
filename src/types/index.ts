@@ -342,6 +342,13 @@ export interface Company {
   annahmeAgbText?: string | null;
   annahmeAgbPdf?: string | null;
   annahmeBelehrung?: string | null;
+  /**
+   * Texte des Angebots (A-8): Einleitung und Schlusstext, leer = die Sätze in
+   * `angebotTexte.ts`; die Bedingungen sind die Vorgabe für ein neues Angebot.
+   */
+  angebotEinleitung?: string | null;
+  angebotSchluss?: string | null;
+  angebotBedingungen?: string | null;
   urlaubUebertrag?: 'verjaehrung' | 'stichtag';
   /**
    * Wie der Vorschlag für das angebrochene erste Urlaubsjahr rechnet:
@@ -823,6 +830,8 @@ export interface Quote {
    */
   kalkulierteStunden: number;
   notes?: string;
+  /** Bedingungen dieses Angebots (A-8): im Entwurf änderbar, auf dem PDF und im Annahme-Link. */
+  bedingungen?: string | null;
   /**
    * Bei Annahme: die Baustelle, die daraus entstanden ist. Vor der Annahme
    * die Baustelle, zu der das Angebot als Nachtrag gehört (A3).

@@ -47,7 +47,7 @@ test('Angebotsentwurf verwerfen, wiederherstellen, wieder verwerfen, endgültig 
   await frage.getByRole('button', { name: 'Verwerfen' }).click();
   await expect(page.getByText('In den Papierkorb gelegt')).toBeVisible();
   await expect(page.getByText(`verworfen von ${CHEFIN.name} am`)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'PDF laden' })).toHaveCount(0);
   expect(await stand()).toEqual({ status: 'Verworfen', verworfen_von_name: CHEFIN.name });
 
   // 2. Im Papierkorb wiederherstellen.

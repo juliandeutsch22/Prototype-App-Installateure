@@ -54,7 +54,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/^Änderung(en)? speichern$/),
     heute: {
       'src/features/orders/MaterialCatalog.tsx': 1,
-      'src/features/quotes/QuotesView.tsx': 1,
       'src/features/termine/TerminFormular.tsx': 1,
     },
     falsch: ['Änderung speichern', 'Änderungen speichern'],
@@ -82,8 +81,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„PDF laden“; „PDF erstellen“ nur, wo erst gerechnet wird',
     trifft: muster(/^(PDF|PDF herunterladen|Als PDF|Als PDF speichern)$/),
     heute: {
-      'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 2,
-      'src/features/quotes/AngebotView.tsx': 1,
     },
     bleibt: {
       'src/features/projects/dokumentKuerzel.ts': [1, 'die Art einer Datei („PDF“, „JPG“), kein Knopf'],
@@ -149,7 +146,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/orders/LagerorteFenster.tsx': 1,
       'src/features/orders/ZaehllisteView.tsx': 1,
       'src/features/orders/Zaehllisten.tsx': 3,
-      'src/features/quotes/QuotesView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 3,
     },
     falsch: ['Notiz (optional)', 'optional', 'Pause (Minuten, optional)'],
@@ -186,7 +182,6 @@ const REGELN: Record<string, Wortregel> = {
     heute: {
       'src/features/customers/KundenImport.tsx': 1,
       'src/features/plattform/PlattformView.tsx': 1,
-      'src/features/quotes/AnnahmeLink.tsx': 1,
       'src/features/settings/MonatsabschlussEinstellung.tsx': 1,
     },
     bleibt: {
@@ -217,7 +212,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/orders/LagerorteFenster.tsx': 2,
       'src/features/orders/StockView.tsx': 3,
       'src/features/papierkorb/PapierkorbView.tsx': 1,
-      'src/features/quotes/AngebotView.tsx': 2,
       'src/features/settings/EinstellungenUebersicht.tsx': 8,
       'src/features/settings/FahrzeugeView.tsx': 1,
       'src/features/settings/ZeitfelderView.tsx': 1,
@@ -304,6 +298,7 @@ const AN_DEN_KUNDEN = [
   'src/features/invoices/pdf.ts',
   'src/features/invoices/stornoPdf.ts',
   'src/features/quotes/angebotPdf.ts',
+  'src/features/quotes/angebotTexte.ts',
   'src/features/quotes/annahmeLink.ts',
   'src/features/worksheets/worksheetPdf.ts',
   'src/lib/belegLayout.ts',
@@ -332,7 +327,7 @@ describe('Anrede (D3-T22, E-D)', () => {
     expect(kunde.filter((t) => DU.test(t.text)).map(stelle)).toEqual([]);
     // Es gibt etwas zu prüfen: Seite, Mails und Belege tragen die Anrede wirklich.
     for (const teil of ['src/features/angebotAnnahme/', 'shared/belegMail.ts', 'shared/annahmeRecht.ts', 'src/features/invoices/pdf.ts',
-      'src/features/invoices/mahnungPdf.ts', 'src/features/invoices/mahnung.ts', 'src/features/quotes/angebotPdf.ts']) {
+      'src/features/invoices/mahnungPdf.ts', 'src/features/invoices/mahnung.ts', 'src/features/quotes/angebotTexte.ts']) {
       expect(kunde.filter((t) => t.datei.startsWith(teil) && siezt(t.text)).length, teil).toBeGreaterThan(0);
     }
   }, 60_000);

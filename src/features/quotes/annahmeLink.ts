@@ -120,7 +120,8 @@ export function rechtText(l: AngebotLink): string {
       : 'kein Beginn vor Fristende verlangt');
     if (l.fristEnde) teile.push(`Rücktrittsfrist bis ${datumAT(l.fristEnde)}`);
   }
-  return teile.join(' · ');
+  // Ein Satz im Büro, keine Kette: vier Angaben mit Komma (Punktregel).
+  return teile.join(', ');
 }
 
 /** Ob die (Eingangs-)Bestätigung hinausging — in Worten fürs Büro. */

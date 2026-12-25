@@ -122,6 +122,7 @@ export function standLesen(roh: unknown): AnnahmeStand {
     customerName: String(a.customerName ?? ''),
     ...(text(a.address) ? { address: text(a.address) } : {}),
     ...(text(a.notes) ? { notes: text(a.notes) } : {}),
+    ...(text(a.bedingungen) ? { bedingungen: text(a.bedingungen) } : {}),
     vatRate: zahl(a.vatRate),
     discount,
     discountAmount: zahl(a.discountAmount),

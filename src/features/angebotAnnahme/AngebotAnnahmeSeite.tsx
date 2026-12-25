@@ -12,6 +12,7 @@ import { Kurzzeile } from '@/components/LotBausteine';
 import { Zustand } from '@/components/Badge';
 import { taktHalten } from '@/lib/takt';
 import { datumAT } from '@/lib/datum';
+import { grundAus } from '@/lib/fehlerGrund';
 import { euro } from '@/lib/betrag';
 import { mitAussteller } from '@/lib/aussteller';
 import { istZeichenbar } from '@/lib/pdfBriefkopf';
@@ -114,7 +115,7 @@ export default function AngebotAnnahmeSeite() {
         const a = await annahmeAnfrage({ aktion: 'abruf', schluessel });
         if (!weg) setSeite(a);
       } catch (e) {
-        if (!weg) setSeite({ zustand: 'fehler', grund: e instanceof Error ? e.message : String(e) });
+        if (!weg) setSeite({ zustand: 'fehler', grund: grundAus(e, '').trim() });
       }
     })();
     return () => {
@@ -169,7 +170,7 @@ export default function AngebotAnnahmeSeite() {
             ) : seite.zustand === 'fehler' ? (
               <>
                 <PageHeader ort="Angebot" title="Angebot" />
-                <ErrorState message={`Das Angebot ließ sich nicht laden. ${seite.grund}`} onRetry={erneut} />
+                <ErrorState message={`Das Angebot ließ sich nicht laden. ${seite.grund}`.trim()} onRetry={erneut} />
               </>
             ) : (
               <AngebotMitAntwort seite={seite} schluessel={schluessel} onSeite={setSeite} />
@@ -240,7 +241,7 @@ function AngebotMitAntwort({
       {/* Von wem das Angebot ist — der Briefkopf des Betriebs, wie auf dem PDF. */}
       <div className="recht-kopf">
         <div className="min-w-0">
-          <p className="text-lg font-semibold text-ink-deep">{firma}</p>
+          <p className="text-base font-semibold text-ink-deep">{firma}</p>
           {[stand.aussteller.addressLine, stand.aussteller.contactLine].filter(Boolean).map((z) => (
             <p key={z} className="text-meta text-ink-muted">{z}</p>
           ))}
@@ -266,7 +267,7 @@ function AngebotMitAntwort({
         SUMME UND NÄCHSTER SCHRITT IN EINEM BLATT (V11): wer den Link aus der
         Mail öffnet, sieht sofort, worum es geht. „Zur Annahme ↓“ bleibt
         Kontur und führt nur hinunter — gefüllt ist allein „Zahlungspflichtig
-        annehmen“, nach allem, was davor zu lesen ist. „Als PDF“ steht hier
+        annehmen“, nach allem, was davor zu lesen ist. „PDF laden“ steht hier
         statt im Seitenkopf: dort schwebte es am Handy über dem Angebot.
       */}
       <Card className="recht-blatt">
@@ -274,7 +275,7 @@ function AngebotMitAntwort({
           <dl className="annahme-werte">
             <div className="annahme-summe">
               <dt>Brutto</dt>
-              <dd className="mono text-3xl">{euro(q.totalBrutto)}</dd>
+              <dd className="mono">{euro(q.totalBrutto)}</dd>
             </div>
             <div>
               <dt>Netto</dt>
@@ -295,7 +296,7 @@ function AngebotMitAntwort({
               </Button>
             )}
             <Button variant={offen ? 'ghost' : 'secondary'} onClick={() => void pdf()} loading={pdfLaeuft}>
-              Als PDF
+              PDF laden
             </Button>
           </div>
         </div>
@@ -317,9 +318,8 @@ function AngebotMitAntwort({
           {q.address?.trim() && q.address.trim() !== anschrift?.trim() && (
             <Angabe wort="Ort der Leistung">{q.address}</Angabe>
           )}
-          {/* Datumswerte mit gleich breiten Ziffern, wie Beträge und Nummer im Kopf. */}
+          {/* Bis wann es gilt, steht im ersten Blatt neben der Summe (D2-T17). */}
           <Angabe wort="Angebotsdatum"><span className="mono">{datumAT(q.quoteDate)}</span></Angabe>
-          <Angabe wort="Gültig bis"><span className="mono">{datumAT(q.validUntil)}</span></Angabe>
         </dl>
       </Card>
 
@@ -330,6 +330,13 @@ function AngebotMitAntwort({
       {q.notes?.trim() && (
         <Card title="Anmerkungen" className="recht-blatt">
           <p className="whitespace-pre-line text-fliess text-ink">{q.notes}</p>
+        </Card>
+      )}
+
+      {/* A-8: Teil des Angebots, das der Kunde annimmt — deshalb vor den Rechtstexten und vor der Erklärung. */}
+      {q.bedingungen?.trim() && (
+        <Card title="Bedingungen" className="recht-blatt">
+          <p className="whitespace-pre-line text-fliess text-ink">{q.bedingungen}</p>
         </Card>
       )}
 
@@ -389,7 +396,7 @@ function Rechtstexte({ recht, firma, nummer, schluessel }: { recht: Recht; firma
     <Card
       title="Rechtstexte"
       className="recht-blatt"
-      action={<Button variant="ghost" onClick={alsPdf}>Als PDF speichern</Button>}
+      action={<Button variant="ghost" aria-label="Rechtstexte als PDF laden" onClick={alsPdf}>PDF laden</Button>}
     >
       <div className="space-y-1">
         {recht.agb && (
@@ -474,7 +481,7 @@ function Antwort({
       if (a.zustand === 'fehler') setFehler(a.grund);
       else onSeite(a);
     } catch (e) {
-      setFehler(`Das hat nicht geklappt — bitte erneut versuchen. ${e instanceof Error ? e.message : ''}`.trim());
+      setFehler(grundAus(e, 'Das hat nicht geklappt — bitte erneut versuchen.'));
     } finally {
       setLaeuft(false);
     }
@@ -506,7 +513,7 @@ function Antwort({
           /* Unmittelbar vor der Erklärung, hervorgehoben (§ 8 Abs 1 FAGG, K-8 Nr. 5). */
           <div role="group" aria-label="Zusammenfassung">
             <p className="teil-titel">Sie nehmen an</p>
-            <p className="mt-1 text-lg text-ink-deep">{zusammenfassung(q)}</p>
+            <p className="mt-1 text-base text-ink-deep">{zusammenfassung(q)}</p>
           </div>
         )}
         <InputField
@@ -709,7 +716,7 @@ function Widerruf({ seite, schluessel, onSeite }: { seite: MitStand; schluessel:
       if (a.zustand === 'fehler') setFehler(a.grund);
       else onSeite(a);
     } catch (e) {
-      setFehler(`Das hat nicht geklappt — bitte erneut versuchen. ${e instanceof Error ? e.message : ''}`.trim());
+      setFehler(grundAus(e, 'Das hat nicht geklappt — bitte erneut versuchen.'));
     } finally {
       setLaeuft(false);
     }
@@ -768,7 +775,7 @@ function Widerruf({ seite, schluessel, onSeite }: { seite: MitStand; schluessel:
         </Hinweiszeile>
       )}
       <div className="fuss-aktionen">
-        <Button type="button" variant="ghost" onClick={() => { setOffen(false); setFehler(null); }}>Abbrechen</Button>
+        <Button type="button" variant="secondary" onClick={() => { setOffen(false); setFehler(null); }}>Abbrechen</Button>
         <Button type="submit" variant="danger" loading={laeuft}>Widerruf bestätigen</Button>
       </div>
     </form>
