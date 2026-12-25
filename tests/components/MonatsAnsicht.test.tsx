@@ -500,9 +500,9 @@ describe('Monat — Sicht „Baustellen“ mit Nummer (Runde 5, G3)', () => {
   it('nennt unter dem Namen Nummer · Ort, wie die Woche', () => {
     zeige({ sicht: 'baustellen' });
     const r = within(screen.getByRole('region', { name: 'Monatsplan nach Baustellen' }));
-    expect(r.getByRole('group', { name: 'CT Bau GmbH' }).querySelector('.mo-name-info')?.textContent).toBe('B-1 · Traun');
+    expect(r.getByRole('group', { name: 'CT Bau GmbH' }).querySelector('.mo-name-info')?.textContent).toBe('B-1 Traun');
     // Ohne Postleitzahl und Ort in der Adresse bleibt der letzte Teil stehen.
-    expect(r.getByRole('group', { name: 'Familie Huber' }).querySelector('.mo-name-info')?.textContent).toBe('B-2 · Ringstraße 3');
+    expect(r.getByRole('group', { name: 'Familie Huber' }).querySelector('.mo-name-info')?.textContent).toBe('B-2 Ringstraße 3');
   });
 
   it('Gegenprobe: die Sicht „Personen“ bleibt einzeilig', () => {
@@ -523,7 +523,8 @@ describe('Monat — Handy (Auftrag 5.4)', () => {
   it('„Baustellen diesen Monat“ bleibt am Handy und öffnet die Vorschau der Baustelle', async () => {
     zeige();
     const liste = within(screen.getByText('Baustellen diesen Monat').closest('section') as HTMLElement);
-    expect(liste.getByText('B-1 · 05.10. – 07.10. · 3 Einsatztage')).toBeInTheDocument();
+    expect(liste.getByText('B-1')).toHaveClass('zeile-nr');
+    expect(liste.getByText('05.10. – 07.10.\u00a0· 3 Einsatztage', { normalizer: (t) => t.trim() })).toBeInTheDocument();
     await userEvent.click(liste.getByText('CT Bau GmbH'));
     expect(vorschau()).toHaveAccessibleName('CT Bau');
     expect(within(vorschau()).getByText('Montag, 05.10.2026')).toBeInTheDocument();

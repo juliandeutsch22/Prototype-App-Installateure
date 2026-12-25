@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import type { AppUser, Termin } from '@/types';
@@ -7,6 +8,7 @@ import { tagKurz, type Brett, type Gruppe, type TagStand } from './planTypen';
 import type { FensterStart } from './EinsatzFenster';
 import { PersonEintraege, type BaustellenInfo, type EinsatzAktionen } from './WochenEintraege';
 import { NeuKnopf } from '@/components/Symbolknoepfe';
+import { gleicherKunde } from './gleicherKunde';
 import {
   feiertagAm,
   lieferungOhneAnnahme,
@@ -81,6 +83,11 @@ export default function HandyWoche({
   abwesenheitUnklar?: boolean;
 }) {
   const termine = termineAm(gewaehlt);
+  // Nur dieser Tag ist zu sehen — nur in ihm können zwei Kacheln gleich aussehen.
+  const welche = useMemo(
+    () => gleicherKunde(brett, [gewaehlt], (nr) => infoFuer(gewaehlt, nr).projekt?.bezeichnung),
+    [brett, gewaehlt, infoFuer],
+  );
   /** Die Gruppen nur mit denen, die an diesem Tag einen Einsatz oder Termin haben. */
   const sichtbar = (gs: Gruppe[]) =>
     gs
@@ -209,6 +216,7 @@ export default function HandyWoche({
               unklar={unklar}
               termine={termine}
               infoFuer={infoFuer}
+              welche={welche}
               darf={darf}
               lesen={lesen}
               ich={ich === u.uid}
@@ -232,6 +240,7 @@ function TagesPerson({
   frei,
   termine,
   infoFuer,
+  welche,
   darf,
   lesen,
   ich,
@@ -251,6 +260,7 @@ function TagesPerson({
   frei: boolean;
   termine: Termin[];
   infoFuer: (tag: string, nummer: string) => BaustellenInfo;
+  welche: ReturnType<typeof gleicherKunde>;
   darf: boolean;
   lesen?: boolean;
   ich: boolean;
@@ -284,6 +294,7 @@ function TagesPerson({
             zu={zu}
             termine={termine}
             infoFuer={(nr) => infoFuer(tag, nr)}
+            welche={welche}
             darf={darf}
             lesen={lesen}
             onEinsatz={onEinsatz}

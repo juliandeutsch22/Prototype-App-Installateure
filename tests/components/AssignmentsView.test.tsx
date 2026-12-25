@@ -295,7 +295,7 @@ describe('Einsatzplanung — speichern', () => {
     zeige();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     const [, datum, baustelle, zeilen] = speichere.mock.calls[0];
@@ -312,7 +312,7 @@ describe('Einsatzplanung — speichern', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
     await userEvent.type(screen.getByLabelText('Beginn (optional)'), '07:30');
     await userEvent.type(screen.getByLabelText('Ende (optional)'), '12:00');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     expect(speichere.mock.calls[0][3][0]).toMatchObject({ zeitVon: '07:30', zeitBis: '12:00' });
@@ -322,7 +322,7 @@ describe('Einsatzplanung — speichern', () => {
     zeige();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     expect(speichere.mock.calls[0][3][0]).toMatchObject({ zeitVon: null, zeitBis: null });
   });
@@ -339,7 +339,7 @@ describe('Einsatzplanung — speichern', () => {
     expect(screen.getByLabelText('Ende (optional)')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'Uhrzeit entfernen' })).toBeNull();
     expect(speichere).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     expect(speichere.mock.calls[0][3][0]).toMatchObject({ zeitVon: null, zeitBis: null });
   });
@@ -363,7 +363,7 @@ describe('Einsatzplanung — speichern', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
     await userEvent.type(screen.getByLabelText('Beginn (optional)'), '12:00');
     await userEvent.type(screen.getByLabelText('Ende (optional)'), '07:30');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/Ende des Einsatzes liegt vor dem Beginn/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
   });
@@ -376,7 +376,7 @@ describe('Einsatzplanung — speichern', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
     await userEvent.click(await screen.findByRole('switch', { name: 'als Helfer' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     expect(speichere.mock.calls[0][3][0].asHelper).toBe(true);
@@ -424,7 +424,7 @@ describe('Einsatzplanung — speichern', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
 
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByText(/Kein Mitarbeiter ausgewählt/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
@@ -636,7 +636,7 @@ describe('Einsatzplanung — Rüstliste', () => {
       Monteur am naechsten Morgen, wenn er ohne Material losfaehrt.
     */
     await userEvent.click(
-      screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }),
+      screen.getByRole('button', { name: 'Speichern' }),
     );
 
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
@@ -693,14 +693,14 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.clear(menge);
     await userEvent.type(menge, '3');
 
-    expect(await screen.findByText(/Im Lager fehlen/)).toBeInTheDocument();
+    expect(await screen.findByText('fehlt 2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Anforderung über 2 anlegen/ }));
     expect(screen.getByText(/Anforderung über 2 wird mit dem Einsatz gespeichert/)).toBeInTheDocument();
     // Noch nichts geschrieben — weder Anforderung noch Liste.
     expect(anforderungAnlegen).not.toHaveBeenCalled();
     expect(ruestSpeichern).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
     const positionen = ruestSpeichern.mock.calls[0][3] as RuestPosition[];
     expect(positionen[0]).toMatchObject({ name: 'Mischbatterie', menge: 3, anfordern: { menge: 2 } });
@@ -718,7 +718,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.type(menge, '3');
     await userEvent.click(screen.getByRole('button', { name: /Anforderung über 2 anlegen/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Doch nicht' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
     expect((ruestSpeichern.mock.calls[0][3] as RuestPosition[])[0].anfordern).toBeUndefined();
   });
@@ -734,7 +734,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.clear(menge);
     await userEvent.type(menge, '3');
     await userEvent.click(await screen.findByRole('button', { name: /Anforderung über 2 anlegen/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
     return (ruestSpeichern.mock.calls[0][3] as RuestPosition[])[0].anfordern!;
   }
@@ -770,7 +770,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
 
     expect(await screen.findByText('Leihgerät Kernbohrer')).toBeInTheDocument();
-    expect(screen.queryByText(/Im Lager fehlen/)).toBeNull();
+    expect(screen.queryByText(/Im Lager fehlen|^fehlt/)).toBeNull();
   });
 
   it('speichert nicht, solange eine freie Zeile nur eingetippt ist', async () => {
@@ -785,7 +785,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     const feld = await screen.findByRole('textbox', { name: /Freie Zeile/ });
     await userEvent.type(feld, 'Leihgerät Kernbohrer');
 
-    const knopf = screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' });
+    const knopf = screen.getByRole('button', { name: 'Speichern' });
     expect(knopf).toBeDisabled();
     expect(screen.getByText(/Noch nicht auf der Rüstliste/).parentElement).toHaveTextContent(
       /„Leihgerät Kernbohrer“/,
@@ -820,7 +820,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }),
+      screen.getByRole('button', { name: 'Speichern' }),
     );
 
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
@@ -850,7 +850,7 @@ describe('Einsatzplanung — Rüstliste', () => {
       screen.getByRole('button', { name: /Eckventil 1\/2 von der Rüstliste nehmen/ }),
     );
     await userEvent.click(
-      screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }),
+      screen.getByRole('button', { name: 'Speichern' }),
     );
 
     await waitFor(() => expect(ruestSpeichern).toHaveBeenCalled());
@@ -865,7 +865,7 @@ describe('Einsatzplanung — Rüstliste', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }),
+      screen.getByRole('button', { name: 'Speichern' }),
     );
 
     await waitFor(() => expect(speichere).toHaveBeenCalled());
@@ -897,7 +897,7 @@ describe('Einsatzplanung — Übergabe vom Wochenplan', () => {
     zeige({ datum: '2026-09-04', projectNumber: '2026-042' });
 
     // Der Kalender steht auf dem übergebenen Tag …
-    expect(await screen.findByText(/Einsatz planen — Fr\., 04\.09\.2026/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Freitag 04.09.' })).toBeInTheDocument();
     // … und die Baustelle ist gewählt, also kommt die vorhandene Planung mit.
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked(),
@@ -906,7 +906,7 @@ describe('Einsatzplanung — Übergabe vom Wochenplan', () => {
 
   it('nimmt ohne Übergabe den heutigen Tag', async () => {
     zeige();
-    expect(await screen.findByText(/Einsatz planen — Di\., 01\.09\.2026/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dienstag 01.09.' })).toBeInTheDocument();
   });
 });
 
@@ -943,7 +943,7 @@ describe('Einsätze am Tag — ansehen und bearbeiten', () => {
   it('zeigt Aufgabe und Material an der Baustelle — nicht erst in der Bearbeitung', async () => {
     geplant();
     zeige();
-    const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
     expect(within(karte).getByText(/WC tauschen, Wasser abdrehen/)).toBeInTheDocument();
     // Die gemeinsame Aufgabe steht EINMAL da, nicht an jeder Person.
     expect(within(karte).getAllByText(/WC tauschen/)).toHaveLength(1);
@@ -957,7 +957,7 @@ describe('Einsätze am Tag — ansehen und bearbeiten', () => {
     geplant();
     const nutzer = userEvent.setup();
     zeige();
-    const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
     await nutzer.click(within(karte).getByRole('button', { name: / bearbeiten$/ }));
 
     // Das Formular übernimmt die vorhandene Planung — sonst löschte das
@@ -975,7 +975,7 @@ describe('Einsätze am Tag — ansehen und bearbeiten', () => {
     geplant();
     einsaetze[1] = { ...einsaetze[1], comment: 'Nur vormittags' };
     zeige();
-    const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
     expect(within(karte).getByText('Nur vormittags')).toBeInTheDocument();
   });
 });
@@ -1042,7 +1042,7 @@ describe('Der offene Tag bleibt aktuell (P-4)', () => {
   it('meldet sich jemand krank, während geplant wird, sagt es die Meldung nach dem Speichern', async () => {
     await plane();
     weitereAbwesend = [krank];
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/Einsatz gespeichert — Max Mustermann ist am .* inzwischen abwesend\./)).toBeInTheDocument();
     expect(speichere).toHaveBeenCalledTimes(1);
   });
@@ -1051,11 +1051,11 @@ describe('Der offene Tag bleibt aktuell (P-4)', () => {
     weitereAbwesend = [krank];
     await plane();
     await screen.findAllByText(/abwesend/);
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Einsatz gespeichert')).toBeInTheDocument();
     expect(screen.queryByText(/inzwischen abwesend/)).toBeNull();
     vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
   });
@@ -1166,7 +1166,8 @@ describe('Rüstliste: Zustand je Position (M04b, E13)', () => {
     zeige();
     await mischbatterie('3');
     expect(await screen.findByText('wird geliefert bis 01.09.')).toBeInTheDocument();
-    expect(screen.getByText(/Im Lager fehlen/)).toHaveTextContent('Im Lager fehlen 2');
+    // Der Zustand sagt es schon: kein zweiter Satz daneben (D4-T7). Gegenprobe (gesehen): vorher stand „Im Lager fehlen 2.“ darunter.
+    expect(screen.queryByText(/Im Lager fehlen/)).toBeNull();
     expect(screen.getByText('Kommt mit der Bestellung für das Lager')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Anforderung über/ })).toBeNull();
     lagerStand = null;
@@ -1178,6 +1179,7 @@ describe('Rüstliste: Zustand je Position (M04b, E13)', () => {
     zeige();
     await mischbatterie('3');
     expect(await screen.findByText('fehlt 2')).toBeInTheDocument();
+    expect(screen.queryByText(/Im Lager fehlen/)).toBeNull();
     expect(screen.getByRole('button', { name: /Anforderung über 2 anlegen/ })).toBeInTheDocument();
     lagerStand = null;
   });
@@ -1190,6 +1192,8 @@ describe('Rüstliste: Zustand je Position (M04b, E13)', () => {
       await mischbatterie('3');
       expect(await screen.findByRole('button', { name: /Anforderung über 2 anlegen/ })).toBeInTheDocument();
       expect(screen.queryByText('fehlt 2')).toBeNull();
+      // Ohne den Zustand trägt der Satz die Auskunft — einer von beiden steht immer da.
+      expect(screen.getByText(/Im Lager fehlen/)).toHaveTextContent('Im Lager fehlen 2');
     } finally {
       authWert.company = { id: 'perl', name: 'Perl Installationen' };
       lagerStand = null;
@@ -1212,8 +1216,7 @@ describe('Rüstliste: Nachbestellung und Reservierung', () => {
     } as EinsatzMaterial & { id: string }];
     zeige();
     await baustelleWaehlen();
-    expect(await screen.findByText(/Im Lager fehlen/)).toBeInTheDocument();
-    expect(screen.getByText('Anforderung angelegt')).toBeInTheDocument();
+    expect(await screen.findByText('Anforderung angelegt')).toBeInTheDocument();
     expect(screen.getByText(/Davon 2 über eine Anforderung/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Anforderung über/ })).toBeNull();
     lagerStand = null;
@@ -1269,7 +1272,7 @@ describe('Einsatzplanung — Einstufung', () => {
     for (const n of namen) await userEvent.click(screen.getByRole('checkbox', { name: n }));
   }
   const speichern = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     return speichere.mock.calls[0][3] as { userId: string; asHelper: boolean }[];
   };
@@ -1322,7 +1325,7 @@ describe('Einsatzplanung — Einstufung', () => {
       { id: 'a4', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u5', userName: 'Otto Ober' },
     ] as (Assignment & { id: string })[];
     zeige();
-    const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
     for (const t of ['1 Facharbeiter', '1 Obermonteur', '1 Helfer', '1 Lehrling']) {
       expect(within(karte).getByText(t)).toBeInTheDocument();
     }
@@ -1341,7 +1344,7 @@ describe('Einsatzplanung — Einstufung', () => {
       { id: 'a6', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann', asHelper: true },
     ] as (Assignment & { id: string })[];
     zeige();
-    const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+    const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
     expect(await within(karte).findByText('1 Lehrling')).toBeInTheDocument();
     expect(within(karte).getByText('2 Helfer')).toBeInTheDocument();
     expect(within(karte).queryByText(/Facharbeiter/)).toBeNull();
@@ -1351,7 +1354,7 @@ describe('Einsatzplanung — Einstufung', () => {
 describe('Termine in der Tagesplanung (Plan 10.4)', () => {
   it('stehen beim gewählten Tag über den Einsätzen — mit „Termin anlegen" für die Planung', async () => {
     zeige({ datum: '2026-09-03' });
-    const titel = await screen.findByRole('heading', { name: /^Termine am / });
+    const titel = await screen.findByRole('heading', { name: 'Termine' });
     expect(within(titel.closest('section')!).getByRole('button', { name: 'Termin anlegen' })).toBeInTheDocument();
     await waitFor(() => expect(listTermineImZeitraum).toHaveBeenCalledWith('perl', '2026-09-03', '2026-09-03'));
   });
@@ -1363,7 +1366,7 @@ describe('Termine in der Tagesplanung (Plan 10.4)', () => {
   */
   it('„Termin anlegen“ im ⋯ des Seitenkopfs öffnet das Fenster der Karte mit dem gewählten Tag', async () => {
     zeige({ datum: '2026-09-03' });
-    await screen.findByRole('heading', { name: /^Termine am / });
+    await screen.findByRole('heading', { name: 'Termine' });
     await userEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen für Einsatzplanung' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Termin anlegen' }));
     expect(within(screen.getByRole('dialog', { name: 'Termin anlegen' })).getByLabelText('Tag')).toHaveValue('2026-09-03');
@@ -1375,7 +1378,7 @@ describe('Termine in der Tagesplanung (Plan 10.4)', () => {
     (authWert.user as { role: string }).role = 'Buchhaltung';
     try {
       zeige({ datum: '2026-09-03' });
-      await screen.findByRole('heading', { name: /^Termine am / });
+      await screen.findByRole('heading', { name: 'Termine' });
       expect(screen.queryByRole('button', { name: 'Weitere Aktionen für Einsatzplanung' })).toBeNull();
     } finally {
       (authWert.user as { role: string }).role = vorher;
@@ -1412,7 +1415,7 @@ describe('Termine am Einsatz (Runde 3, G23)', () => {
     vi.mocked(listTermineImZeitraum).mockResolvedValue([termin({})] as never);
     try {
       zeige();
-      const karte = (await screen.findByText(/Einsätze am/)).closest('section')!;
+      const karte = (await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!;
       expect(await within(karte).findByText(/Am selben Tag:/)).toBeInTheDocument();
       expect(within(karte).getByText(/Am selben Tag:/).closest('p')).toHaveTextContent(/Lieferung.*08:00–10:00/);
     } finally {
@@ -1428,7 +1431,7 @@ describe('Termine am Einsatz (Runde 3, G23)', () => {
     try {
       zeige();
       await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
-      await screen.findByRole('heading', { name: /^Termine am / });
+      await screen.findByRole('heading', { name: 'Termine' });
       await waitFor(() => expect(listTermineImZeitraum).toHaveBeenCalled());
       expect(screen.queryByText(/Am selben Tag/)).not.toBeInTheDocument();
     } finally {
@@ -1451,9 +1454,9 @@ describe('„Tag“ in der Einsatzplanung (Runde 4)', () => {
     expect(wahl.getByRole('button', { name: 'Tag' })).toHaveAttribute('aria-pressed', 'true');
     expect(wahl.getByRole('button', { name: 'Woche' })).toHaveAttribute('aria-pressed', 'false');
     // Der Inhalt bleibt: Formular, Termine, Einsätze.
-    expect(screen.getByRole('heading', { name: /^Einsatz planen — / })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: /^Termine am / })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /^Einsätze am / })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Einsatz planen' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Termine' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Einsätze' })).toBeInTheDocument();
   });
 
   it('der Termin-Hinweis bleibt hier, wo er war — nach dem Hinweis „Wochenende“ (im Seitenfenster steht er davor)', async () => {
@@ -1532,7 +1535,7 @@ describe('Tag planen — Blättern im Monat löscht nichts', () => {
   const PAUL: AppUser = { ...MONTEUR, id: 'u3', uid: 'u3', name: 'Paul Neu' } as AppUser;
   const einsatz = (id: string, date: string, wer: AppUser) =>
     ({ id, companyId: 'perl', date, projectNumber: '2026-042', userId: wer.uid, userName: wer.name }) as Assignment & { id: string };
-  const speichernKnopf = () => screen.getByRole('button', { name: /^Einsatz( und Rüstliste)? speichern$/ });
+  const speichernKnopf = () => screen.getByRole('button', { name: 'Speichern' });
 
   beforeEach(() => {
     personen = [MONTEUR, KOLLEGE, PAUL];
@@ -1556,16 +1559,16 @@ describe('Tag planen — Blättern im Monat löscht nichts', () => {
     expect(speichere.mock.calls.some((c) => c[1] === '2026-09-20')).toBe(false);
     expect(datum).toBe('2026-10-20');
     expect(zeilen.map((z: { userId: string }) => z.userId)).toEqual(['u3']);
-    expect(screen.getByText(/Einsatz planen — Di\., 20\.10\.2026/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dienstag 20.10.' })).toBeInTheDocument();
   });
 
   it('zurückgeblättert stehen die Einsätze des Tages wieder angehakt da', async () => {
     zeige({ datum: '2026-09-20', projectNumber: '2026-042' });
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }));
-    await screen.findByText(/Einsatz planen — Di\., 20\.10\.2026/);
+    await screen.findByRole('heading', { name: 'Dienstag 20.10.' });
     await userEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
-    await screen.findByText(/Einsatz planen — So\., 20\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Sonntag 20.09.' });
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     expect(screen.getByRole('checkbox', { name: /^Erna Beispiel/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /^Paul Neu/ })).not.toBeChecked();
@@ -1573,15 +1576,15 @@ describe('Tag planen — Blättern im Monat löscht nichts', () => {
 
   it('gibt es den Tag im neuen Monat nicht, gilt dessen letzter (31.10. → 30.11.)', async () => {
     zeige({ datum: '2026-10-31' });
-    await screen.findByText(/Einsatz planen — Sa\., 31\.10\.2026/);
+    await screen.findByRole('heading', { name: 'Samstag 31.10.' });
     await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }));
-    expect(await screen.findByText(/Einsatz planen — Mo\., 30\.11\.2026/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Montag 30.11.' })).toBeInTheDocument();
   });
 
   it('speichert nicht, solange die Einsätze der Woche noch nicht da sind — auch nicht beim Einstieg', async () => {
     abo.halten = true;
     zeige({ datum: '2026-09-20', projectNumber: '2026-042' });
-    await screen.findByText(/Einsatz planen — So\., 20\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Sonntag 20.09.' });
     // Keine leere Auswahl, die wie „niemand eingeteilt“ aussieht — und kein Speichern.
     expect(screen.queryByRole('checkbox', { name: /^Paul Neu/ })).toBeNull();
     expect(speichernKnopf()).toBeDisabled();
@@ -1598,7 +1601,7 @@ describe('Tag planen — Blättern im Monat löscht nichts', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     abo.halten = true;
     await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }));
-    await screen.findByText(/Einsatz planen — Di\., 20\.10\.2026/);
+    await screen.findByRole('heading', { name: 'Dienstag 20.10.' });
     expect(speichernKnopf()).toBeDisabled();
     // Die Tagesliste behauptet kein „Keine Einsätze“, solange sie nichts weiß.
     expect(screen.queryByText('Keine Einsätze an diesem Tag.')).toBeNull();
@@ -1628,12 +1631,12 @@ describe('Tag planen — die Rüstliste gehört zum gewählten Tag', () => {
 
     listenAbo.halten = true;
     await userEvent.click(screen.getByRole('button', { name: /^Mittwoch, 2\. September/ }));
-    await screen.findByText(/Einsatz planen — Mi\., 02\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Mittwoch 02.09.' });
     expect(screen.queryByDisplayValue('4')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
 
     await act(async () => listenAbo.offen.find((o) => o.tag === '2026-09-02')!.liefern());
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled());
     expect(screen.queryByText('Eckventil 1/2')).toBeNull();
   });
 });
@@ -1689,7 +1692,7 @@ describe('Tag planen — fremde Änderungen im Betrieb (P1)', () => {
 
     expect(kommentar().value).toBe('Vorwand setzen');
     expect(screen.getByText(/Inzwischen geändert — übernehmen\?/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(kommentar().value).toBe('Silikon');
     // Übernommen wird nur der geänderte Teil: die Rüstliste war nicht betroffen.
@@ -1713,7 +1716,7 @@ describe('Einsatzplanung — mehrere Tage', () => {
   it('Gegenprobe: ohne den Haken bleibt es ein Tag, die Folgetage werden nicht angefasst', async () => {
     await waehleMax();
     expect(screen.queryByLabelText('bis einschließlich')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     expect(folgetage).not.toHaveBeenCalled();
   });
@@ -1724,7 +1727,7 @@ describe('Einsatzplanung — mehrere Tage', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
     expect(screen.getByRole('switch', { name: 'nur Werktage' })).toBeChecked();
     await userEvent.type(screen.getByLabelText('bis einschließlich'), '2026-09-04');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(folgetage).toHaveBeenCalled());
     expect(speichere.mock.calls[0][1]).toBe(HEUTE);
@@ -1745,7 +1748,7 @@ describe('Einsatzplanung — mehrere Tage', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
     await userEvent.click(screen.getByRole('switch', { name: 'nur Werktage' }));
     await userEvent.type(screen.getByLabelText('bis einschließlich'), '2026-09-03');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByText(/Nicht an jedem Tag wie gewählt/)).toBeInTheDocument();
     expect(folgetage.mock.calls[0][5]).toBe(false);
@@ -1760,10 +1763,10 @@ describe('Einsatzplanung — mehrere Tage', () => {
   it('verlangt ein Ende nach dem ersten Tag und höchstens ein Jahr', async () => {
     await waehleMax();
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/„bis einschließlich“ nach dem ersten Tag/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('bis einschließlich'), '2027-09-02');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/höchstens 366 Tage/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
     expect(folgetage).not.toHaveBeenCalled();
@@ -1774,7 +1777,7 @@ describe('Einsatzplanung — mehrere Tage', () => {
     await waehleMax();
     await userEvent.click(screen.getByRole('switch', { name: 'Auch an den folgenden Tagen' }));
     await userEvent.type(screen.getByLabelText('bis einschließlich'), '2026-09-04');
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/Die weiteren Tage sind nicht gespeichert/)).toBeInTheDocument();
     expect(speichere).toHaveBeenCalledTimes(1);
   });
@@ -1826,7 +1829,7 @@ describe('Einsatzplanung — im Einblick des Supports', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     expect(screen.queryByRole('switch', { name: 'Auch an den folgenden Tagen' })).toBeNull();
     expect(screen.queryByRole('button', { name: /kopieren$/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
   });
 
@@ -1861,13 +1864,13 @@ describe('Tag planen — lädt die Woche, zählt den Monat', () => {
 
   it('holt die Einsätze der Woche des Tages, nicht des Monats — Gegenprobe: ein Tag in derselben Woche holt nichts nach', async () => {
     zeige({ datum: '2026-09-16' });
-    await screen.findByText(/Einsatz planen — Mi\., 16\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Mittwoch 16.09.' });
     expect(abo.bereiche).toEqual(['2026-09-14…2026-09-20']);
     await userEvent.click(screen.getByRole('button', { name: /^Freitag, 18\. September/ }));
-    await screen.findByText(/Einsatz planen — Fr\., 18\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Freitag 18.09.' });
     expect(abo.bereiche).toEqual(['2026-09-14…2026-09-20']);
     await userEvent.click(screen.getByRole('button', { name: /^Donnerstag, 3\. September/ }));
-    await screen.findByText(/Einsatz planen — Do\., 03\.09\.2026/);
+    await screen.findByRole('heading', { name: 'Donnerstag 03.09.' });
     expect(abo.bereiche).toEqual(['2026-09-14…2026-09-20', '2026-08-31…2026-09-06']);
   });
 
@@ -1916,5 +1919,83 @@ describe('Einer fällt aus — Ersetzen (D4-C1)', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /^Erna Beispiel/ }));
     expect(screen.queryByRole('button', { name: 'Max Mustermann ersetzen …' })).toBeNull();
     expect(screen.getByText(/Eingeteilt, fehlt an diesem Tag/)).toBeInTheDocument();
+  });
+});
+
+/*
+  AM HANDY ZUERST DER TAG (D4-A1, Paket 17): das Formular stand leer über
+  Terminen und Einsätzen. GEGENPROBE (gesehen, am Stand davor): dort lag das
+  Feld „Baustelle“ schon beim Öffnen auf der Seite, „Einsatz planen“ gab es
+  als Knopf nicht.
+*/
+describe('Tag am Handy: der Bestand zuerst, planen im Blatt (D4-A1)', () => {
+  const MAX_HEUTE = { id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string };
+  const vorher = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => { window.matchMedia = vorher; });
+  const blatt = () => within(screen.getByRole('dialog'));
+
+  it('kein Formular auf der Seite; „Einsatz planen“ öffnet es leer im Blatt, gespeichert schließt es', async () => {
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Termine' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /Baustelle/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Einsatz planen' }));
+    expect(screen.getByRole('dialog', { name: 'Einsatz planen' })).toBeInTheDocument();
+    expect(blatt().getByRole('combobox', { name: /Baustelle/ })).toHaveValue('');
+    await userEvent.selectOptions(blatt().getByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(await blatt().findByRole('checkbox', { name: /^Max Mustermann/ }));
+    await userEvent.click(blatt().getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(speichere).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('kommt man mit einer Baustelle, steht das Blatt schon offen; „Bearbeiten“ in der Liste öffnet es ebenso', async () => {
+    einsaetze = [MAX_HEUTE];
+    zeige({ datum: HEUTE, projectNumber: '2026-042' });
+    expect(await screen.findByRole('dialog', { name: 'Einsatz bearbeiten' })).toBeInTheDocument();
+    await userEvent.click(blatt().getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: /^Einsatz Familie Huber.*bearbeiten$/ }));
+    expect(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' })).toBeInTheDocument();
+    await waitFor(() => expect(blatt().getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
+  });
+
+  it('mit Eingaben fragt das Schließen', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Einsatz planen' }));
+    await userEvent.selectOptions(await blatt().findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.type(blatt().getByRole('textbox', { name: 'Kommentar / Aufgabe' }), 'Vorwand');
+    await userEvent.click(blatt().getByRole('button', { name: 'Schließen' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+  });
+});
+
+describe('Tag ab dem Tablet', () => {
+  it('bleibt gleich: das Formular steht auf der Seite, ohne zweiten Knopf „Einsatz planen“', async () => {
+    zeige();
+    expect(await screen.findByRole('combobox', { name: /Baustelle/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einsatz planen' })).toBeNull();
+    // Der Tag steht einmal über den Blättern, nicht in jedem Titel (D4-T14).
+    expect(screen.getAllByText(/01\.09\./).filter((e) => e.closest('h2'))).toHaveLength(1);
+  });
+
+  it('verschiedene Zeiten stehen bei der Person, dieselbe Zeit einmal an der Baustelle (P-11)', async () => {
+    const zeile = (id: string, userId: string, userName: string, mehr: Partial<Assignment>) =>
+      ({ id, companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId, userName, ...mehr }) as Assignment & { id: string };
+    einsaetze = [zeile('a1', 'u1', 'Max Mustermann', { zeitVon: '07:00', zeitBis: '12:00' }), zeile('a2', 'u2', 'Erna Beispiel', {})];
+    const { unmount } = zeige();
+    const karte = async () => within((await screen.findByRole('heading', { name: 'Einsätze' })).closest('section')!);
+    await (await karte()).findByText('Erna Beispiel');
+    // Gegenprobe (gesehen): vorher stand „07:00–12:00“ einmal für beide.
+    expect((await karte()).getByText('Max Mustermann').closest('li')).toHaveTextContent('07:00–12:00');
+    expect((await karte()).getByText('Erna Beispiel').closest('li')).toHaveTextContent('ganztags');
+    unmount();
+    einsaetze = einsaetze.map((a) => ({ ...a, zeitVon: '07:00', zeitBis: '12:00' }));
+    zeige();
+    await (await karte()).findByText('Erna Beispiel');
+    expect((await karte()).getAllByText('07:00–12:00')).toHaveLength(1);
   });
 });

@@ -11,3 +11,20 @@ export function einsatzZeit(a: { zeitVon?: string | null; zeitBis?: string | nul
   if (bis) return `bis ${bis}`;
   return null;
 }
+
+/** Eine eingeteilte Person mit ihrer Uhrzeit; `null` heißt ganztags. */
+export interface PersonZeit {
+  name: string;
+  zeit: string | null;
+}
+
+/**
+ * DIE UHRZEIT JE PERSON (P-11, Durchsicht 23.11.2026). Bisher stand an der
+ * Baustelle die Zeit des Ersten — kam der eine vormittags und die andere den
+ * ganzen Tag, las man für beide „07:00–12:00“. Gilt für alle dasselbe, steht
+ * weiter EINE Zeit da: dann ist das Ergebnis `null`. Sonst gehört zu jedem
+ * Namen seine eigene.
+ */
+export function zeitJePerson(leute: PersonZeit[]): PersonZeit[] | null {
+  return leute.some((l) => l.zeit !== leute[0].zeit) ? leute : null;
+}

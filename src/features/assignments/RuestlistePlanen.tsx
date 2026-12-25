@@ -4,6 +4,7 @@ import { katalogNachIds } from '@/lib/db/materials';
 import { useKatalogSuche } from '@/features/orders/useKatalogSuche';
 import { gefundenUeberText } from '@/lib/katalogTreffer';
 import type { WithId } from '@/lib/db/core';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
@@ -74,6 +75,8 @@ interface Props {
    * `null` — dieselbe Naht wie am Handwerksschein (`MaterialErfassen`).
    */
   onOffen?: (offen: string | null) => void;
+  /** Meldet, wie viele Positionen nicht rechtzeitig gedeckt sind — das Fenster klappt danach auf (D4-C1 c). */
+  onFehlt?: (anzahl: number) => void;
   /** Der Einsatztag — gegen ihn zählt ein Liefertermin. */
   datum?: string;
   /**
@@ -101,6 +104,7 @@ export default function RuestlistePlanen({
   onVormerken,
   vorgemerkt,
   onOffen,
+  onFehlt,
   datum = '',
   deckung = null,
   zustaende = false,
@@ -158,6 +162,10 @@ export default function RuestlistePlanen({
     () => formularDeckung(datum, positionen, deckung, (id) => nachId.get(id)),
     [datum, positionen, deckung, nachId],
   );
+  const fehltAnzahl = positionen.filter((p) => !eingeladen?.has(p.id) && ['achtung', 'fehler'].includes(deckungJe.get(p.id)?.zustand ?? '')).length;
+  useEffect(() => { onFehlt?.(fehltAnzahl); }, [fehltAnzahl, onFehlt]);
+  // Verschwindet die Liste (andere Baustelle), fehlt auch nichts mehr.
+  useEffect(() => () => onFehlt?.(0), [onFehlt]);
   // Mehr von etwas schon Eingeladenem kommt als eigene Zeile dazu.
   const drin = new Set(positionen.filter((p) => !eingeladen?.has(p.id)).map((p) => p.materialId).filter(Boolean));
   const treffer = suchStand.treffer
@@ -210,56 +218,64 @@ export default function RuestlistePlanen({
             const zustand = zustaende && !fest ? deckungJe.get(p.id) : undefined;
             return (
               <li key={p.id} className="py-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="w-24 shrink-0">
-                    {fest ? (
-                      <span className="text-ink">{fmtMenge(p.menge)}</span>
-                    ) : (
-                      <ZahlWertFeld
-                        id={`rmenge-${p.id}`}
-                        label="Menge"
-                        wert={p.menge}
-                        leerAls={0}
-                        onWert={(n) => mengeSetzen(p.id, n)}
-                      />
-                    )}
-                  </div>
-                  {/* Je Einheit (M27): „2,5 Stk“ fällt auf; null heisst „tippe noch“. */}
-                  {p.menge > 0 && mengeFehler(p.menge, p.einheit ?? artikel?.unit) && (
-                    <p className="basis-full text-meta text-danger">{mengeFehler(p.menge, p.einheit ?? artikel?.unit)}</p>
-                  )}
+                {/*
+                  EINE ZEILENFORM (D4-A14): links, was es ist und was im
+                  Lager liegt, rechts die Menge. Vorher stand die Menge vorne
+                  mit Beschriftung darüber, und jeder Name begann woanders.
+                */}
+                <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 font-normal text-ink">
+                    <p className="flex flex-wrap items-center gap-x-2 font-normal text-ink">
                       {p.name}
                       {p.einheit && <span className="text-meta text-ink-muted">{p.einheit}</span>}
                       {!p.materialId && <Marke>{FREI}</Marke>}
                     </p>
-                    {artikel && !imLager(artikel) && (
-                      <p className="text-meta text-ink-muted">
-                        Nicht im Lager geführt{artikel.category ? ` · ${artikel.category}` : ''}
-                      </p>
-                    )}
-                    {artikel && imLager(artikel) && (
-                      <p className="text-meta text-ink-muted">
-                        Lager: <span>{fmtMenge(artikel.stock ?? 0)}</span>
-                        {deckung?.fuer?.freiVor.has(artikel.id) && (
-                          <> · für diese Liste frei: <span>{fmtMenge(Math.max(da, 0))}</span></>
+                    {/* Abstand statt Kette (D4-P12): Bestand, Freies und Gruppe sind drei Angaben, kein Satz. */}
+                    {artikel && (
+                      <p className="flex flex-wrap gap-x-3 text-meta text-ink-muted">
+                        {imLager(artikel) ? (
+                          <>
+                            <span>Lager: {fmtMenge(artikel.stock ?? 0)}</span>{' '}
+                            {deckung?.fuer?.freiVor.has(artikel.id) && (
+                              <span>für diese Liste frei: {fmtMenge(Math.max(da, 0))}</span>
+                            )}{' '}
+                          </>
+                        ) : (
+                          // Steht es schon im Zustand darunter, hier nicht noch einmal (D4-T7).
+                          !(zustand?.nichtGefuehrt && zustand.fehlt > 0) && <><span>Nicht im Lager geführt</span>{' '}</>
                         )}
-                        {artikel.category ? ` · ${artikel.category}` : ''}
+                        {artikel.category && <span>{artikel.category}</span>}
                       </p>
                     )}
                     {fest && <p className="text-meta text-ink-muted">Schon eingeladen, steht fest</p>}
                   </div>
-                  {!fest && (
-                    <IconButton
-                      label={`${p.name} von der Rüstliste nehmen`}
-                      tone="danger"
-                      onClick={() => onChange(positionen.filter((x) => x.id !== p.id))}
-                    >
-                      <Icon name="papierkorb" size={22} />
-                    </IconButton>
+                  {fest ? (
+                    <span className="nr text-ink">{fmtMenge(p.menge)}</span>
+                  ) : (
+                    <>
+                      <div className="ruest-menge">
+                        <ZahlWertFeld
+                          id={`rmenge-${p.id}`}
+                          label="Menge"
+                          wert={p.menge}
+                          leerAls={0}
+                          onWert={(n) => mengeSetzen(p.id, n)}
+                        />
+                      </div>
+                      <IconButton
+                        label={`${p.name} von der Rüstliste nehmen`}
+                        tone="danger"
+                        onClick={() => onChange(positionen.filter((x) => x.id !== p.id))}
+                      >
+                        <Icon name="papierkorb" size={22} />
+                      </IconButton>
+                    </>
                   )}
                 </div>
+                {/* Je Einheit (M27): „2,5 Stk“ fällt auf; null heisst „tippe noch“. */}
+                {p.menge > 0 && mengeFehler(p.menge, p.einheit ?? artikel?.unit) && (
+                  <p className="mt-1 text-meta text-danger">{mengeFehler(p.menge, p.einheit ?? artikel?.unit)}</p>
+                )}
 
                 {/*
                   DER BESTAND REICHT NICHT — und das ist eine Feststellung,
@@ -286,53 +302,56 @@ export default function RuestlistePlanen({
                     nicht aus dem Regal.
                   </p>
                 )}
-                {fehlt > 0 && (
+                {/*
+                  WAS FEHLT, STEHT EINMAL DA (D4-T7): mit dem Zustand in der
+                  Zeile darüber („fehlt 2“), ohne ihn (Modul aus) als Satz.
+                  Daneben nur noch, was man tun kann oder was schon läuft.
+                */}
+                {fehlt > 0 && !zustand && (
                   <div className="mt-2">
                     <Hinweiszeile stufe="warn">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span>
-                          {artikel && !imLager(artikel) ? (
-                            // Ein Katalogartikel liegt nicht im Regal (M30): er muss bestellt werden.
-                            <>Nicht im Lager — <strong>{fmtMenge(fehlt)}</strong> zu bestellen.</>
-                          ) : (
-                            <>Im Lager fehlen <strong>{fmtMenge(fehlt)}</strong>.</>
-                          )}
-                        </span>
-                        {/*
-                          VORGEMERKT, NICHT SOFORT ANGELEGT (Runde 6, M5): die
-                          Anforderung entsteht beim Speichern, mit der Position
-                          verknüpft. Vorher entstand sie auf den Tipp, noch
-                          bevor es den Einsatz gab, und wusste nichts von der
-                          Liste — Regal und Anforderung gaben dasselbe zweimal
-                          aus. Ein zweiter Tipp legt nichts doppelt an
-                          (Testbericht 30.09.2026, G14): was schon angefordert
-                          ist, zählt ab.
-                        */}
-                        {onVormerken && offen === 0 && (p.angefordert ?? 0) > 0 && (
-                          <span className="text-meta text-ink-muted">Anforderung angelegt</span>
-                        )}
-                        {/* Was das Regal nicht hat, bringt eine Bestellung für das Lager (M04b) — keine zweite Anforderung. */}
-                        {offen === 0 && (p.angefordert ?? 0) === 0 && (d?.ausZulauf ?? 0) > 0 && (
-                          <span className="text-meta text-ink-muted">Kommt mit der Bestellung für das Lager</span>
-                        )}
-                        {onVormerken && offen > 0 && (vorgemerkt?.has(p.id) ? (
-                          <>
-                            <span className="text-fliess text-ink">
-                              Anforderung über {fmtMenge(offen)} wird mit dem Einsatz gespeichert.
-                            </span>
-                            <Button variant="ghost" onClick={() => onVormerken(p.id, null)}>
-                              Doch nicht
-                            </Button>
-                          </>
+                      <p>
+                        {artikel && !imLager(artikel) ? (
+                          // Ein Katalogartikel liegt nicht im Regal (M30): er muss bestellt werden.
+                          <>Nicht im Lager — <strong>{fmtMenge(fehlt)}</strong> zu bestellen.</>
                         ) : (
-                          <Button variant="secondary" onClick={() => onVormerken(p.id, offen)}>
-                            Anforderung über {fmtMenge(offen)} anlegen
-                          </Button>
-                        ))}
-                      </div>
+                          <>Im Lager fehlen <strong>{fmtMenge(fehlt)}</strong>.</>
+                        )}
+                      </p>
                     </Hinweiszeile>
                   </div>
                 )}
+                {/*
+                  VORGEMERKT, NICHT SOFORT ANGELEGT (Runde 6, M5): die
+                  Anforderung entsteht beim Speichern, mit der Position
+                  verknüpft. Vorher entstand sie auf den Tipp, noch
+                  bevor es den Einsatz gab, und wusste nichts von der
+                  Liste — Regal und Anforderung gaben dasselbe zweimal
+                  aus. Ein zweiter Tipp legt nichts doppelt an
+                  (Testbericht 30.09.2026, G14): was schon angefordert
+                  ist, zählt ab.
+                */}
+                {fehlt > 0 && onVormerken && offen === 0 && (p.angefordert ?? 0) > 0 && (
+                  <p className="mt-1 text-meta text-ink-muted">Anforderung angelegt</p>
+                )}
+                {/* Was das Regal nicht hat, bringt eine Bestellung für das Lager (M04b) — keine zweite Anforderung. */}
+                {fehlt > 0 && offen === 0 && (p.angefordert ?? 0) === 0 && (d?.ausZulauf ?? 0) > 0 && (
+                  <p className="mt-1 text-meta text-ink-muted">Kommt mit der Bestellung für das Lager</p>
+                )}
+                {fehlt > 0 && onVormerken && offen > 0 && (vorgemerkt?.has(p.id) ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <span className="text-fliess text-ink">
+                      Anforderung über {fmtMenge(offen)} wird mit dem Einsatz gespeichert.
+                    </span>
+                    <Button variant="ghost" onClick={() => onVormerken(p.id, null)}>
+                      Doch nicht
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="secondary" className="mt-2" onClick={() => onVormerken(p.id, offen)}>
+                    Anforderung über {fmtMenge(offen)} anlegen
+                  </Button>
+                ))}
               </li>
             );
           })}
@@ -369,7 +388,7 @@ export default function RuestlistePlanen({
                   <ListRow
                     key={m.id}
                     title={m.name}
-                    subtitle={[m.category, `Lager: ${fmtMenge(m.stock ?? 0)}`, gefundenUeberText(m)].filter(Boolean).join(' · ')}
+                    subtitle={<Angaben teile={[`Lager: ${fmtMenge(m.stock ?? 0)}`, m.category, gefundenUeberText(m)]} />}
                   >
                     {/* Derselbe Petrol-Kreis wie im Katalog (C1, E89): ein Tipp legt eines hinein, die Menge steht danach in der Zeile oben. */}
                     <IconButton rund label={`${m.name} auf die Rüstliste`} onClick={() => hinzufuegen(m)}>

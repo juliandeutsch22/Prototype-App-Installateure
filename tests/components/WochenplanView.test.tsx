@@ -420,7 +420,8 @@ describe('Wochenplan — planen im Seitenfenster', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(tabelle().getByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09/ }));
     expect(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' })).toBeInTheDocument();
-    expect(fenster().getByRole('combobox', { name: 'Tag' })).toHaveValue(MITTWOCH);
+    // „Tag ansehen“: das Feld zeigt einen anderen Tag, es verschiebt nicht (D4-A10).
+    expect(fenster().getByRole('combobox', { name: 'Tag ansehen' })).toHaveValue(MITTWOCH);
     await waitFor(() => expect(fenster().getByRole('combobox', { name: /Baustelle/ })).toHaveValue('2026-042'));
     await waitFor(() => expect(fenster().getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
     // Im Fenster, nicht mehr woanders hin.
@@ -452,7 +453,7 @@ describe('Wochenplan — planen im Seitenfenster', () => {
     const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(within(zeile).getByRole('button', { name: /Mittwoch 02\.09\.: frei – Einsatz planen/ }));
     await userEvent.selectOptions(await fenster().findByRole('combobox', { name: /Baustelle/ }), '2026-042');
-    await userEvent.click(fenster().getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(fenster().getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     const [, datum, baustelle, zeilen] = speichere.mock.calls[0];
     expect(datum).toBe(MITTWOCH);
@@ -563,11 +564,14 @@ describe('Einsatzplanung — Seitenfenster „Tag“', () => {
     await userEvent.click(kopf(/Mittwoch 02\.09\./));
     const tag = within(screen.getByRole('dialog', { name: 'Mittwoch, 02.09.' }));
     const termine = within(tag.getByRole('region', { name: 'Termine am Mi 02.09.' }));
-    expect(termine.getByRole('button', { name: 'Lieferung (Aviso) · 08:00–10:00' })).toBeInTheDocument();
+    expect(termine.getByRole('button', { name: '08:00–10:00 Lieferung (Aviso)' })).toBeInTheDocument();
     // Die Lieferung hat jemanden auf der Baustelle — kein „niemand dort“.
     expect(termine.queryByText('niemand dort')).toBeNull();
     const einsaetzeAmTag = within(tag.getByRole('region', { name: 'Einsätze' }));
-    expect(einsaetzeAmTag.getByText(/2026-042 · ganztags · Max Mustermann/)).toBeInTheDocument();
+    expect(einsaetzeAmTag.getByText('Max Mustermann')).toBeInTheDocument();
+    expect(einsaetzeAmTag.getByText('2026-042')).toBeInTheDocument();
+    // Ohne Uhrzeit steht keine da — „ganztags“ an jeder Zeile sagte nichts (D4-P9).
+    expect(einsaetzeAmTag.queryByText(/ganztags/)).toBeNull();
     expect(einsaetzeAmTag.getByText('Am selben Tag: Lieferung (Aviso) · 08:00–10:00')).toBeInTheDocument();
     const frei = within(tag.getByRole('region', { name: 'Frei' }));
     expect(frei.getByText('Erna Beispiel')).toBeInTheDocument();
@@ -578,12 +582,12 @@ describe('Einsatzplanung — Seitenfenster „Tag“', () => {
     expect(fenster().getByRole('checkbox', { name: /^Erna Beispiel/ })).toBeChecked();
   });
 
-  it('„Bearbeiten“ an der Baustelle öffnet dasselbe Fenster wie der Block im Raster', async () => {
+  it('die Zeile der Baustelle öffnet dasselbe Fenster wie der Block im Raster', async () => {
     einsaetze = [EINSATZ_MAX];
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(kopf(/Mittwoch 02\.09\./));
-    await userEvent.click(fenster().getByRole('button', { name: 'Familie Huber (2026-042) bearbeiten' }));
+    await userEvent.click(fenster().getByRole('button', { name: 'Familie Huber 2026-042' }));
     expect(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' })).toBeInTheDocument();
     await waitFor(() => expect(fenster().getByRole('combobox', { name: /Baustelle/ })).toHaveValue('2026-042'));
   });
@@ -675,9 +679,10 @@ describe('Wochenplan — zwei Baustellen desselben Kunden (Design-Überarbeitung
     const zeile = await screen.findByRole('row', { name: /Max Mustermann/ });
     const karten = within(zeile).getAllByRole('button', { name: /Familie Huber .* am 02\.09/ });
     expect(karten).toHaveLength(2);
-    expect(karten.map((k) => k.textContent)).toEqual(
-      expect.arrayContaining(['Familie Huber2026-042', 'Familie HuberPR-187']),
-    );
+    // Ab 1.200 px trägt der Fuß die Nummer; darunter blendet er sich aus, und die Zeile davor sagt es (N-D4-2) — jsdom sieht beide.
+    expect(karten.map((k) => k.querySelector('.e-nr')?.textContent).sort()).toEqual(['2026-042', 'PR-187']);
+    expect(karten.map((k) => k.querySelector('.e-zeile')?.textContent).sort()).toEqual(['2026-042', 'PR-187']);
+    expect(karten.every((k) => k.querySelector('.e-zeile')?.classList.contains('lg:hidden'))).toBe(true);
   });
 
   /*
@@ -1351,7 +1356,7 @@ describe('Planung — Monat', () => {
     const erna = within(monat.getByRole('group', { name: 'Erna Beispiel' }));
     expect(erna.getByRole('button', { name: /14\.09\. – .*18\.09\.: abwesend, Urlaub/ })).toBeInTheDocument();
     // Baustellen des Monats als Zeile mit Zeitraum (am Handy).
-    expect(screen.getByText('2026-042 · 02.09. · 1 Einsatztag')).toBeInTheDocument();
+    expect(screen.getByText('02.09. · 1 Einsatztag')).toBeInTheDocument();
     // Ein Tag öffnet die Vorschau, „Zur Woche“ springt in seine Woche — markiert, mit der Woche in der Adresse.
     await userEvent.click(erna.getByRole('button', { name: /^Erna Beispiel, Mo\.? 14\.09\.: / }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Zur Woche' }));
@@ -1453,7 +1458,7 @@ describe('Wochenplan — eingeteilt, aber nicht mehr einplanbar', () => {
     await screen.findByRole('row', { name: /Otto Alt/ });
     await userEvent.click(tabelle().getByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09\.? bearbeiten – Max Mustermann/ }));
     expect(await fenster().findByText(/Außerdem eingeteilt, aber nicht mehr einplanbar: Otto Alt/)).toBeInTheDocument();
-    await userEvent.click(fenster().getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(fenster().getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     const zeilen = speichere.mock.calls[0][3] as Array<{ userId: string }>;
     expect(zeilen.map((z) => z.userId).sort()).toEqual(['u1', 'u3']);
@@ -1467,7 +1472,7 @@ describe('Wochenplan — eingeteilt, aber nicht mehr einplanbar', () => {
     await userEvent.click(tabelle().getByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09\.? bearbeiten – Max Mustermann/ }));
     await userEvent.click(await fenster().findByRole('button', { name: 'Otto Alt aus dem Einsatz nehmen' }));
     expect(fenster().queryByText(/Außerdem eingeteilt/)).toBeNull();
-    await userEvent.click(fenster().getByRole('button', { name: 'Einsatz und Rüstliste speichern' }));
+    await userEvent.click(fenster().getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(speichere).toHaveBeenCalled());
     const zeilen = speichere.mock.calls[0][3] as Array<{ userId: string }>;
     expect(zeilen.map((z) => z.userId)).toEqual(['u1']);
@@ -1777,7 +1782,7 @@ describe('Einsatzplanung am Handy (25.10.2026)', () => {
 
   it('„Woche · Monat · Tag“ am Handy über die volle Breite, ab dem Tablet rechts', () => {
     expect(css).toMatch(/@media \(max-width: 759px\) \{\s*\.planung-wahl \{ order: -1; width: 100%; \}\s*\.planung-zeit \{ flex: 1; \}/);
-    expect(css).toMatch(/@media \(min-width: 760px\) \{ \.planung-wahl \{ margin-left: auto; \} \}/);
+    expect(css).toMatch(/@media \(min-width: 760px\) \{\s*\.planung-wahl \{ margin-left: auto; \}/);
   });
 
   // Gegenprobe: die Zeitspanne trug daneben eine zweite Gestalt (randvoll, Trennstriche, 2 px höher).
@@ -2100,10 +2105,55 @@ describe('Einsatzplanung — Umplanen (E88)', () => {
     await screen.findByRole('row', { name: /Max Mustermann/ });
     await userEvent.click(leiste().getByRole('button', { name: 'Entfernen …' }));
     const d = within(screen.getByRole('dialog', { name: 'Einsatz entfernen?' }));
-    expect(d.getByText(/Familie Huber · Max Mustermann · Mittwoch 02\.09\./)).toBeInTheDocument();
+    // Drei Angaben, drei Zeilen (D4-P9) — nicht eine Kette mit Punkten.
+    expect(['Familie Huber', 'Max Mustermann', 'Mittwoch 02.09.'].map((t) => d.getByText(t).textContent)).toHaveLength(3);
     expect(entferne).not.toHaveBeenCalled();
     await userEvent.click(d.getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(entferne).toHaveBeenCalledWith('a1', 'fragen'));
+  });
+
+  /*
+    DIESELBEN SCHRITTE IM FENSTER (D4-A2, Paket 17): die Leiste am Einsatz
+    findet nur, wer mit der Maus darüberfährt oder lange drückt. Gegenprobe
+    (gesehen): am Stand davor hat das Fenster kein ⋯.
+  */
+  it('im Fenster „Einsatz bearbeiten“ stehen Verschieben, Kopieren und Entfernen im ⋯', async () => {
+    einsaetze = [EINSATZ_MAX];
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(tabelle().getByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09/ }));
+    const f = screen.getByRole('dialog', { name: 'Einsatz bearbeiten' });
+    await userEvent.click(within(f).getByRole('button', { name: /^Weitere Aktionen für/ }));
+    expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Verschieben …', 'Auf Do 03.09. kopieren', 'Entfernen …']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Entfernen …' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Einsatz entfernen?' })).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(entferne).toHaveBeenCalledWith('a1', 'fragen'));
+  });
+
+  it('… und nicht mit Ungespeichertem: erst speichern oder verwerfen', async () => {
+    einsaetze = [EINSATZ_MAX];
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(tabelle().getByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09/ }));
+    const f = within(screen.getByRole('dialog', { name: 'Einsatz bearbeiten' }));
+    await waitFor(() => expect(f.getByRole('checkbox', { name: /^Max Mustermann/ })).toBeChecked());
+    await userEvent.type(f.getByRole('textbox', { name: 'Kommentar / Aufgabe' }), 'x');
+    await userEvent.click(f.getByRole('button', { name: /^Weitere Aktionen für/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Verschieben …' }));
+    expect(await screen.findByText(/steht noch Ungespeichertes/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /verschieben/ })).toBeNull();
+  });
+
+  it('sind zwei eingeteilt, fragt „Entfernen …“ im Fenster, wen — beim Entfernen fällt genau diese Person', async () => {
+    einsaetze = [EINSATZ_MAX, { ...EINSATZ_MAX, id: 'a2', userId: 'u2', userName: 'Erna Beispiel' }];
+    zeige();
+    await screen.findByRole('row', { name: /Max Mustermann/ });
+    await userEvent.click(tabelle().getAllByRole('button', { name: /Familie Huber \(2026-042\) am 02\.09/ })[0]);
+    await userEvent.click(handlung({ name: 'Entfernen …' }, screen.getByRole('dialog', { name: 'Einsatz bearbeiten' })));
+    const d = within(await screen.findByRole('dialog', { name: 'Einsatz entfernen?' }));
+    await userEvent.selectOptions(d.getByRole('combobox', { name: 'Einsatz von' }), 'Erna Beispiel');
+    await userEvent.click(d.getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(entferne).toHaveBeenCalledWith('a2', 'fragen'));
   });
 
   it('P2: beim Letzten mit Rüstliste fragt der Dialog „Rüstliste auflösen?“ und entfernt erst mit der Wahl', async () => {

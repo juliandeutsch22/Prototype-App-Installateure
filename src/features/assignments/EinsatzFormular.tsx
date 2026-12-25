@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { materialdeckung, type DeckungsDaten } from '@/lib/db/materialdeckung';
 import { einsatzFolgetage, einsatzFolgetageEntfernen, saveAssignments } from '@/lib/db/assignments';
@@ -22,8 +22,12 @@ import type {
   RuestPosition,
   Termin,
 } from '@/types';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Aktionsleiste from '@/components/Aktionsleiste';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import { WeitereAngaben } from '@/components/LotBausteine';
+import type { RowMenuItem } from '@/components/RowMenu';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
@@ -153,6 +157,13 @@ const MATERIAL_HINWEIS = (
   </>
 );
 
+const MITARBEITER_HINWEIS = (
+  <>
+    Wer am selben Tag schon auf einer anderen Baustelle eingeteilt ist, trägt den Hinweis am Namen. Eine zusätzliche
+    Einteilung ist möglich; die bestehende bleibt bestehen.
+  </>
+);
+
 /** So lange wartet das Speichern höchstens auf die Nachfrage, wer inzwischen fehlt. */
 const NACHFRAGE_HOECHSTENS_MS = 3000;
 
@@ -194,6 +205,8 @@ export default function EinsatzFormular({
   onErsetzen,
   onLoeschen,
   fussNeben,
+  weitere,
+  onStand,
 }: {
   date: string;
   projectNumber: string;
@@ -246,7 +259,14 @@ export default function EinsatzFormular({
    * Im Seitenfenster: ein Nebenknopf in der Fußleiste neben dem Speichern
    * (Runde 4: „Ganzen Tag ansehen“).
    */
-  fussNeben?: ReactNode;
+  fussNeben?: ReactElement;
+  /** Im Seitenfenster: weitere Handlungen am gespeicherten Einsatz, im ⋯ des Fußes (D4-C2). */
+  weitere?: RowMenuItem[];
+  /**
+   * Steht etwas Ungespeichertes im Formular, wird gerade gespeichert? Das
+   * Fenster darum fragt danach, bevor es schließt (D2-B3).
+   */
+  onStand?: (stand: { geaendert: boolean; speichert: boolean }) => void;
 }) {
   const { user, einblick } = useAuth();
   const toast = useToast();
@@ -380,10 +400,10 @@ export default function EinsatzFormular({
     return existingForProject.map((a) => ({
       userId: a.userId,
       name: a.userName ?? 'Mitarbeiter',
-      text: [
-        a.zeitVon || a.zeitBis ? `${uhr(a.zeitVon) || '…'}–${uhr(a.zeitBis) || '…'}` : 'ganzer Tag',
+      text: <Angaben teile={[
+        a.zeitVon || a.zeitBis ? <Nummer>{`${uhr(a.zeitVon) || '…'}–${uhr(a.zeitBis) || '…'}`}</Nummer> : 'ganzer Tag',
         a.comment?.trim() ? `„${a.comment.trim()}“` : 'ohne Aufgabe',
-      ].join(' · '),
+      ]} />,
     }));
   }, [existingForProject]);
   const jePerson = abweichungen.length > 0 && !angleichen;
@@ -417,6 +437,20 @@ export default function EinsatzFormular({
   const [bearbeitet, setBearbeitet] = useState({ einteilung: false, liste: false });
   const einteilungGetippt = () => setBearbeitet((b) => (b.einteilung ? b : { ...b, einteilung: true }));
   const listeGetippt = () => setBearbeitet((b) => (b.liste ? b : { ...b, liste: true }));
+  const geaendert = bearbeitet.einteilung || bearbeitet.liste || !!offeneRuestzeile;
+  useEffect(() => { onStand?.({ geaendert, speichert: saving }); }, [geaendert, saving, onStand]);
+
+  /*
+    „MATERIAL“ IM FENSTER ZUGEKLAPPT, WENN NICHTS FEHLT (D4-C1 c). Beim
+    Planen steht es offen: dort gehört die Rüstliste zum Schritt. Fehlt etwas
+    oder steht eine halbe Zeile da, ist es offen; klappt es jemand trotzdem
+    zu, sagt der Kopf weiter, was fehlt. `null`: niemand hat geklappt.
+  */
+  const [materialWahl, setMaterialWahl] = useState<boolean | null>(null);
+  const [materialFehlt, setMaterialFehlt] = useState(0);
+  useEffect(() => { setMaterialWahl(null); }, [date, projectNumber]);
+  const materialOffen = !!offeneRuestzeile
+    || (materialWahl ?? (materialFehlt > 0 || existingForProject.length === 0));
 
   /**
    * Vorhandene Planung ins Formular übernehmen, sobald Datum UND Baustelle
@@ -1172,23 +1206,6 @@ export default function EinsatzFormular({
         </div>
       )}
 
-      {/*
-        Ausdrücklich sagen, dass Mehrfach-Einteilung geht. Das Formular
-        speichert je Paar aus Tag und Baustelle; wer das nicht weiß,
-        vermutet hinter dem Speichern ein Überschreiben des ganzen Tages.
-      */}
-      {projectNumber && schonVerplant.size > 0 && (
-        <div className="mt-3">
-          <Hinweiszeile>
-            <p>
-              Einige Mitarbeiter sind heute bereits auf anderen Baustellen eingeteilt (siehe
-              Hinweis am Namen). Eine zusätzliche Einteilung ist möglich — die bestehende
-              bleibt bestehen.
-            </p>
-          </Hinweiszeile>
-        </div>
-      )}
-
       {karten && terminHinweis}
 
       {projectNumber && existingForProject.length > 0 && (
@@ -1239,6 +1256,8 @@ export default function EinsatzFormular({
         ) : (
           <PersonPicker
             legend="Mitarbeiter"
+            // Dass eine zweite Einteilung geht, ist Erklärung und steht nicht mehr als Hinweis über der Liste (D4-T6).
+            hint={MITARBEITER_HINWEIS}
             idPrefix="assign"
             people={staff.map((u) => {
               const andere = schonVerplant.get(u.uid);
@@ -1257,7 +1276,7 @@ export default function EinsatzFormular({
                   wer einteilt, sucht die Freien — bei zwanzig Namen soll er
                   nicht aus dem Fehlen eines Hinweises schliessen müssen.
                 */
-                hint: hinweise.length > 0 ? hinweise.join(' · ') : 'frei',
+                hint: hinweise.length > 0 ? <Angaben teile={hinweise} /> : 'frei',
                 // Genau dieselben zwei Gruende, die schon im Hinweis
                 // stehen — nur maschinenlesbar, damit die Liste sie
                 // sortieren und filtern kann.
@@ -1307,7 +1326,11 @@ export default function EinsatzFormular({
           />
         )}
       </div>
+    </>
+  );
 
+  const aufgabe = (
+    <>
       {abweichungen.length > 0 && (
         <div className="mt-4 space-y-2" role="group" aria-label="Verschiedene Aufgaben und Uhrzeiten">
           <Hinweiszeile>
@@ -1437,6 +1460,7 @@ export default function EinsatzFormular({
           }}
           vorgemerkt={vorgemerkt}
           onOffen={setOffeneRuestzeile}
+          onFehlt={setMaterialFehlt}
           datum={date}
           deckung={deckung}
           zustaende={bereitschaftAn}
@@ -1548,7 +1572,7 @@ export default function EinsatzFormular({
       loading={saving}
       disabled={!projectNumber || !bereit || inzwischenGeaendert || (materialAn && !!offeneRuestzeile)}
     >
-      {materialAn && projectNumber ? 'Einsatz und Rüstliste speichern' : 'Einsatz speichern'}
+      Speichern
     </Button>
   );
   /*
@@ -1575,6 +1599,7 @@ export default function EinsatzFormular({
         <Card title={karten.titel}>
           <div className="lg:space-y-4">
             {einteilung}
+            {aufgabe}
             {!material && speichern}
           </div>
         </Card>
@@ -1596,14 +1621,26 @@ export default function EinsatzFormular({
   */
   return (
     <div className="space-y-6">
-      <div>{einteilung}</div>
+      <section aria-label="Baustelle und Mitarbeiter">{einteilung}</section>
+      <section aria-label="Aufgabe und Uhrzeit">
+        <h3 className="planung-abschnitt">Aufgabe und Uhrzeit</h3>
+        <div className="[&>:first-child]:mt-0">{aufgabe}</div>
+      </section>
       {material && (
         <section aria-label="Material für diesen Einsatz">
-          <h3 className="planung-abschnitt">
-            Material für diesen Einsatz
-            <InfoHint about="Material für diesen Einsatz">{MATERIAL_HINWEIS}</InfoHint>
-          </h3>
-          {material}
+          <WeitereAngaben
+            titel={ruestliste.length > 0 ? `Material (${ruestliste.length})` : 'Material'}
+            zusatz={materialFehlt > 0
+              ? <span className="text-warning">{materialFehlt === 1 ? 'Eine Position ist nicht gedeckt' : `${materialFehlt} Positionen sind nicht gedeckt`}</span>
+              : ruestliste.length > 0 ? ruestliste.map((p) => p.name).join(', ') : 'Noch keine Rüstliste'}
+            offen={materialOffen}
+            onUmschalten={() => setMaterialWahl(!materialOffen)}
+          >
+            <p className="flex flex-wrap items-center gap-2 text-meta text-ink-muted">
+              Rüstliste <InfoHint about="Material für diesen Einsatz">{MATERIAL_HINWEIS}</InfoHint>
+            </p>
+            {material}
+          </WeitereAngaben>
         </section>
       )}
       {/*
@@ -1741,13 +1778,14 @@ export default function EinsatzFormular({
         immer zu sehen, auch bei langer Personenliste und Rüstliste. Daneben
         „Ganzen Tag ansehen“ — der ganze Tag ist einen Tipp entfernt.
       */}
-      <div className="planung-fuss">
-        {speicherHinweise}
-        <div className="planung-fuss-knoepfe">
-          {fussNeben}
-          {speicherKnopf}
-        </div>
-      </div>
+      <Fensteraktionen
+        fest
+        about="diesen Einsatz"
+        hinweis={speicherHinweise}
+        weitere={weitere}
+        zweit={fussNeben}
+        haupt={speicherKnopf}
+      />
     </div>
   );
 }

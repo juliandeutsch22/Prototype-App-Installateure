@@ -324,7 +324,7 @@ test.describe('Einsatzplanung', () => {
     const fenster = page.getByRole('dialog', { name: 'Einsatz planen' });
     await fenster.getByLabel('Baustelle').selectOption(BAUSTELLE.nummer);
     await expect(fenster.getByText(/Am selben Tag auf dieser Baustelle/)).toBeVisible();
-    await fenster.getByRole('button', { name: /^Einsatz( und Rüstliste)? speichern$/ }).click();
+    await fenster.getByRole('button', { name: 'Speichern' }).click();
     await expect(fenster).toBeHidden({ timeout: 20_000 });
 
     // Kein Tag der Woche meldet die Lieferung noch als „ohne Annahme“ ...
@@ -359,7 +359,7 @@ test.describe('Einsatzplanung', () => {
 
       const fenster = page.getByRole('dialog', { name: 'Einsatz bearbeiten' });
       await fenster.getByRole('checkbox', { name: new RegExp(`^${PAULA.name}`) }).check();
-      await fenster.getByRole('button', { name: /^Einsatz( und Rüstliste)? speichern$/ }).click();
+      await fenster.getByRole('button', { name: 'Speichern' }).click();
       await expect(fenster).toBeHidden({ timeout: 20_000 });
 
       await expect(balken(PAULA.name).first()).toBeVisible({ timeout: 20_000 });
@@ -397,7 +397,7 @@ test.describe('Einsatzplanung', () => {
       const fenster = page.getByRole('dialog', { name: 'Einsatz bearbeiten' });
       await fenster.getByLabel('Beginn (optional)').fill('07:00');
       await fenster.getByLabel('Ende (optional)').fill('15:00');
-      await fenster.getByRole('button', { name: /^Einsatz( und Rüstliste)? speichern$/ }).click();
+      await fenster.getByRole('button', { name: 'Speichern' }).click();
       await expect(fenster).toBeHidden({ timeout: 20_000 });
 
       await tagKnopf.click();

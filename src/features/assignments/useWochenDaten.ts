@@ -413,7 +413,7 @@ export function useWochenDaten(tage: string[]) {
     for (const tag of tage) {
       const nachNummer = new Map<string, TagBaustelle>();
       const eintrag = (b: Zelle['baustellen'][number]) => {
-        const e = nachNummer.get(b.nummer) ?? { nummer: b.nummer, name: b.name, namen: [], helfer: [], fehlen: [], zeit: b.zeit };
+        const e = nachNummer.get(b.nummer) ?? { nummer: b.nummer, name: b.name, namen: [], helfer: [], fehlen: [], zeit: b.zeit, zeiten: [] };
         nachNummer.set(b.nummer, e);
         return e;
       };
@@ -451,6 +451,9 @@ export function useWochenDaten(tage: string[]) {
         for (const b of z.baustellen) {
           const e = eintrag(b);
           e.namen.push(u.name);
+          // Wer fehlt, gibt die Uhrzeit nicht vor: die des ersten Anwesenden gilt (P-11).
+          if (e.zeiten.length === 0) e.zeit = b.zeit;
+          e.zeiten.push({ name: u.name, zeit: b.zeit });
           if (b.helfer) e.helfer.push(u.name);
         }
       }
