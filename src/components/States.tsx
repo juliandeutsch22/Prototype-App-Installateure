@@ -158,11 +158,11 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
  * Kundenliste fehlt, ist die Rechnungsliste deswegen nicht weg — sie
  * unsichtbar zu machen wäre eine größere Störung als die, die gemeldet wird.
  */
-export function TeilFehler({ was, onRetry }: { was: string; onRetry?: () => void }) {
+export function TeilFehler({ was, mehrzahl = false, onRetry }: { was: string; /** „Die Tops konnten …“ */ mehrzahl?: boolean; onRetry?: () => void }) {
   return (
     <Hinweiszeile stufe="warn" role="alert">
       <p>
-        {was} konnte nicht geladen werden.{' '}
+        {was[0].toUpperCase() + was.slice(1)} {mehrzahl ? 'konnten' : 'konnte'} nicht geladen werden.{' '}
         {onRetry && (
           /*
             Das Ziel bleibt 44 px hoch, nimmt der Zeile aber keine Höhe: als

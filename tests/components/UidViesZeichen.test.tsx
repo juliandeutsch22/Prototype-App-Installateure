@@ -21,11 +21,11 @@ function stand(gueltig: boolean): UidViesStand {
 describe('UID-Prüfung — Statuszeichen (Planlinie B3)', () => {
   it('gültig trägt den Haken von „erledigt“', () => {
     render(<UidVies kunde={KUNDE} stand={stand(true)} uidGeaendert={false} darfPruefen={false} />);
-    expect(screen.getByText('gültig')).toHaveClass('stand', 'stand-erledigt');
+    expect(screen.getByText('Gültig')).toHaveClass('stand', 'stand-erledigt');
   });
 
   it('Gegenprobe: nicht gültig bleibt überfällig-rot', () => {
     render(<UidVies kunde={KUNDE} stand={stand(false)} uidGeaendert={false} darfPruefen={false} />);
-    expect(screen.getByText('nicht gültig')).toHaveClass('stand', 'stand-fehl');
+    expect(screen.getByText('Nicht gültig')).toHaveClass('stand', 'stand-fehl');
   });
 });

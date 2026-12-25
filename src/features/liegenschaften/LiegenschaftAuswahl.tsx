@@ -147,6 +147,7 @@ export default function LiegenschaftAuswahl({
         id={`${idPrefix}-suche`}
         label="Liegenschaft (freiwillig)"
         type="search"
+        tastatur="suche"
         placeholder="Bezeichnung, Anschrift oder Beteiligte"
         value={begriff}
         onChange={(e) => setBegriff(e.target.value)}

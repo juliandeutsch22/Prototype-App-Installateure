@@ -24,23 +24,23 @@ export default function KonditionenFelder({
       </p>
       <FormGrid>
         <InputField
-          id={`${idPrefix}-ziel`} label="Zahlungsziel (Tage)" type="number" tastatur="ganz" min="0" max="365"
+          id={`${idPrefix}-ziel`} label="Zahlungsziel" einheit="Tage" type="number" tastatur="ganz" min="0" max="365"
           placeholder="wie der Betrieb"
           value={wert.zahlungszielTage == null ? '' : String(wert.zahlungszielTage)}
           onChange={(e) => onChange({ zahlungszielTage: ganz(e.target.value) })}
         />
         <ZahlWertFeld
-          id={`${idPrefix}-skonto`} label="Skonto %" placeholder="0 = kein Skonto"
+          id={`${idPrefix}-skonto`} label="Skonto" einheit="%" placeholder="0 = kein Skonto"
           wert={wert.skontoProzent ?? null}
           onWert={(n) => onChange({ skontoProzent: n })}
         />
         <InputField
-          id={`${idPrefix}-skonto-tage`} label="Skontofrist (Tage)" type="number" tastatur="ganz" min="1" max="365"
+          id={`${idPrefix}-skonto-tage`} label="Skontofrist" einheit="Tage" type="number" tastatur="ganz" min="1" max="365"
           value={wert.skontoTage == null ? '' : String(wert.skontoTage)}
           onChange={(e) => onChange({ skontoTage: ganz(e.target.value) })}
         />
         <ZahlWertFeld
-          id={`${idPrefix}-nachlass`} label="Nachlass %" placeholder="leer = keiner"
+          id={`${idPrefix}-nachlass`} label="Nachlass" einheit="%" placeholder="leer = keiner"
           wert={wert.nachlassProzent ?? null}
           onWert={(n) => onChange({ nachlassProzent: n })}
         />

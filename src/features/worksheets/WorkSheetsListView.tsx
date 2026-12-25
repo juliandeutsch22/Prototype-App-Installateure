@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
 import KnopfLink from '@/components/KnopfLink';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import {
   listRecentWorkSheets,
@@ -26,15 +26,14 @@ import {
   type VorgemerkterSchein,
 } from '@/lib/db/workSheets';
 import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
-import { buildWorkSheetPdf, shareOrDownloadPdf } from './worksheetPdf';
-import { unterschriftOhneBild } from './scheinVollstaendig';
-import Fotostreifen from './Fotostreifen';
+import ScheinEinzelheiten from './ScheinEinzelheiten';
+import { scheinPdfAusgeben } from './scheinPdfAusgeben';
 import NichtAngekommen from './NichtAngekommen';
 import Nachladen from '@/components/Nachladen';
-import { belegFirma } from '@/lib/db/aussteller';
 import { OFFEN_AB_TAGEN } from './fehlendeZeitbuchung';
 import { deuteSuche, suchHinweis } from './scheinSuche';
 import { isGF, canWriteWorkSheet, canEditTime, canInvoice, canProcessOrders } from '@/lib/permissions';
+import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { fmtDauer, tageWort, todayStr } from '@/lib/time';
 import { useModul } from '@/lib/useModule';
 import type { WorkSheet } from '@/types';
@@ -66,6 +65,7 @@ import { SCHEIN_STAND } from './scheinStand';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { PdfKnopf } from '@/components/Symbolknoepfe';
 import Schalter from '@/components/Schalter';
+import '@/styles/ansicht-scheinliste.css';
 
 const STAND = SCHEIN_STAND;
 
@@ -267,6 +267,9 @@ export default function WorkSheetsListView() {
   const verrechnungSehen = !!user && canInvoice(user.role);
   const mitVerrechnung = !!nurUnverrechnet || verrechnungSehen;
   const darfStornieren = user ? isGF(user.role) : false;
+  const breit = useSchreibtisch();
+  /** Der Papierkorb (Einstellungen) steht der Leitung offen. */
+  const papierkorbSehen = !!user && isGF(user.role);
   /*
     DIE PROJEKTLEITUNG BEGINNT BEI „ALLE“ (K4, Entscheidung 18.10.2026):
     sie darf stornieren, sieht aber keine Rechnungen — ihr „Offen“ zeigt nur
@@ -358,7 +361,7 @@ export default function WorkSheetsListView() {
         setScheine(neu);
         if (grenze === grenzeAnfang) merken({ scheine: neu });
       } catch (e) {
-        setError((e as Error).message);
+        setError(grundAus(e, 'Die Handwerksscheine konnten nicht geladen werden.'));
       } finally {
         setLoading(false);
       }
@@ -589,7 +592,7 @@ export default function WorkSheetsListView() {
     } catch (e) {
       // Sichtbar, nicht still: wer sucht, wartet auf eine Antwort. „Nichts
       // gefunden" wäre hier die falsche — es wurde gar nicht gesucht.
-      setError((e as Error).message);
+      setError(grundAus(e, 'Die Suche auf dem Server ist fehlgeschlagen.'));
       setTreffer(null);
     } finally {
       setSucheLaeuft(false);
@@ -666,7 +669,7 @@ export default function WorkSheetsListView() {
         geholt: bisher.geholt + seite.geholt,
       });
     } catch (e) {
-      setError((e as Error).message);
+      setError(grundAus(e, 'Weitere unverrechnete Scheine konnten nicht geladen werden.'));
     } finally {
       setUnverrechnetLaedt(false);
     }
@@ -828,29 +831,12 @@ export default function WorkSheetsListView() {
     [offen, scheine, treffer, nachgeschlagen],
   );
 
-  async function pdfAusgeben(liste: WithId<WorkSheet>) {
+  async function pdfAusgeben(s: WithId<WorkSheet>) {
     setBusy(true);
     try {
-      // Die Liste kennt die Unterschriften ohne Bild — fürs PDF den ganzen Schein.
-      const s = unterschriftOhneBild(liste) ? await getWorkSheet(liste.id) : liste;
-      if (!s) throw new Error('Schein nicht gefunden');
-      // Der ganze Firmensatz, nicht nur der Name: der Beleg soll sagen, an
-      // wen der Kunde sich wenden muss — und zwar so, wie er bei der
-      // Unterschrift dastand (seit 24.10.2026).
-      const firma = company ? await belegFirma(company, s.ausstellerStand) : null;
-      const blob = await buildWorkSheetPdf(s, {
-        name: firma?.name ?? 'Installateur',
-        addressLine: firma?.addressLine,
-        contactLine: firma?.contactLine,
-        logoUrl: firma?.logoUrl,
-      });
-      const art = await shareOrDownloadPdf(
-        blob,
-        `Handwerksschein_${s.projectNumber}_${s.datum}.pdf`,
-      );
-      toast.success(art === 'geteilt' ? 'Schein geteilt' : 'PDF gespeichert');
-    } catch {
-      setError('Das PDF konnte nicht erzeugt werden.');
+      toast.success(await scheinPdfAusgeben(s, company));
+    } catch (err) {
+      setError(grundAus(err, 'Das PDF konnte nicht erzeugt werden.'));
     } finally {
       setBusy(false);
     }
@@ -893,15 +879,18 @@ export default function WorkSheetsListView() {
     return (
       <ListRow
         key={s.id}
-        wert={fmtDauer(gesamt)}
+        wert={breit ? <><span className="schein-datum">{datumAT(s.datum)}</span>{' '}{fmtDauer(gesamt)}</> : fmtDauer(gesamt)}
         zustand={mitStand ? <Zustand stand={STAND[s.status]}>{s.status}</Zustand> : undefined}
         onOeffnen={() => setOffen(s.id)}
         ausgewaehlt={offen === s.id}
+        // Die Zeile öffnet den Schein (D2-A8, E99) — der Knopf daneben bleibt, wo er ist.
+        pfeil
         title={s.customerName}
         nummer={s.projectNumber}
         subtitle={
           <>
-            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
+            {/* Nach dem Datum wird gesucht (E91): am Schreibtisch eine Spalte vor der Dauer, sonst vorn in der Begleitzeile (D2-P4). */}
+            <Angaben teile={[!breit && datumAT(s.datum), s.abrechnung]} />
             {s.unterschriften?.kunde && (
               <span className="mt-1 block text-meta text-ink-muted">
                 Unterschrieben von {s.unterschriften.kunde.name}
@@ -955,9 +944,10 @@ export default function WorkSheetsListView() {
     einem Link (Prüflauf 25.09.2026, P4-12). Seit E72 (09.11.2026) mit
     `KnopfLink`: die von Hand nachgebauten Klassen trugen Schatten, halbfette
     Schrift und Skalierung, die der Zweitknopf „PDF“ daneben nicht hat.
+    In der Größe der anderen Knöpfe einer Zeile (D2-A19).
   */
   const weiterbearbeitenLink = (s: WithId<WorkSheet>) => (
-    <KnopfLink to={`/worksheet?entwurf=${s.id}`} variant="secondary">
+    <KnopfLink to={`/worksheet?entwurf=${s.id}`} variant="secondary" groesse="klein" className="schein-weiter">
       Weiterbearbeiten
     </KnopfLink>
   );
@@ -1253,6 +1243,7 @@ export default function WorkSheetsListView() {
               : scheine.length - verworfene
         }
         buendig
+        className="schein-liste"
       >
         {/*
           SUCHE UND ANSICHT ÜBER DER LISTE (Regel 4, Listenleiste). Beim
@@ -1420,6 +1411,16 @@ export default function WorkSheetsListView() {
             weitere={filterGanz ? unverrechnetMehr : undefined}
           />
         )}
+        {/*
+          D2-C14: „Verwerfen“ sagt „in den Papierkorb gelegt“; wer dort
+          nachsehen darf, findet hier den Weg. Wieder aufnehmen lässt sich der
+          Entwurf auch hier, unter „verworfene Entwürfe anzeigen“.
+        */}
+        {ansicht === 'alle' && !loading && !suchend && !adressFilter && papierkorbSehen && (
+          <p className="angebote-leer border-t border-line">
+            Verworfene Entwürfe liegen im <Link to="/settings/papierkorb" className="link -my-3 inline-block py-3 text-meta">Papierkorb</Link>.
+          </p>
+        )}
         {!loading && (
           <Nachladen
             geladen={scheine.length}
@@ -1478,7 +1479,7 @@ export default function WorkSheetsListView() {
                   />
                   <div className="fuss-aktionen">
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => {
                         setStornoFuer(null);
                         setStornoGrund('');
@@ -1542,7 +1543,7 @@ export default function WorkSheetsListView() {
                 {(() => {
                   const s = offenerSchein;
                   const eigen = darfDiesen(s);
-                  const pdfKnopf = <Button variant="secondary" loading={busy} onClick={() => pdfAusgeben(s)}>PDF</Button>;
+                  const pdfKnopf = <Button variant="secondary" loading={busy} onClick={() => pdfAusgeben(s)}>PDF laden</Button>;
                   const loeschen = eigen && (s.status === 'Entwurf' || s.status === 'Verworfen')
                     ? [{ label: 'Löschen', danger: true, onSelect: () => { setLoeschenFuer(s); setOffen(null); } }] : [];
                   if (eigen && s.status === 'Entwurf') {
@@ -1588,8 +1589,8 @@ export default function WorkSheetsListView() {
         title="Entwurf verwerfen"
         message={
           verwerfenFuer
-            ? `${verwerfenFuer.customerName}, ${datumAT(verwerfenFuer.datum)} · ` +
-              `${fmtDauer(verwerfenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))} · ` +
+            ? `${verwerfenFuer.customerName}, ${datumAT(verwerfenFuer.datum)}, ` +
+              `${fmtDauer(verwerfenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))}, ` +
               `${verwerfenFuer.material.length} Materialposten. Der Entwurf verschwindet aus ` +
               'der Arbeitsliste, bleibt aber erhalten und lässt sich wieder aufnehmen.'
             : undefined
@@ -1628,9 +1629,9 @@ export default function WorkSheetsListView() {
         title={loeschenFuer?.status === 'Verworfen' ? 'Verworfenen Entwurf löschen' : 'Entwurf löschen'}
         message={
           loeschenFuer
-            ? `${loeschenFuer.customerName}, ${datumAT(loeschenFuer.datum)} · ` +
-              `${fmtDauer(loeschenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))} · ` +
-              `${loeschenFuer.material.length} Materialposten · ` +
+            ? `${loeschenFuer.customerName}, ${datumAT(loeschenFuer.datum)}, ` +
+              `${fmtDauer(loeschenFuer.zeiten.reduce((n, z) => n + z.minuten, 0))}, ` +
+              `${loeschenFuer.material.length} Materialposten, ` +
               `${(loeschenFuer.fotos ?? []).length === 1 ? '1 Foto' : `${(loeschenFuer.fotos ?? []).length} Fotos`}. ` +
               'Der Entwurf wird samt Zeiten, Material und Fotos endgültig gelöscht und lässt sich nicht zurückholen.'
             : undefined
@@ -1645,124 +1646,6 @@ export default function WorkSheetsListView() {
           await neuLaden();
         }}
       />
-    </div>
-  );
-}
-
-/**
- * Die Einzelheiten eines Scheins im Seitenfenster — was bis zum Umbau unter
- * der Zeile aufklappte, in derselben Reihenfolge.
- */
-function ScheinEinzelheiten({
-  schein: s,
-  aktionen,
-  onNeuLaden,
-}: {
-  schein: WithId<WorkSheet>;
-  aktionen: ReactNode;
-  onNeuLaden: () => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Zustand stand={STAND[s.status]}>{s.status}</Zustand>
-          <span className="text-meta text-ink-muted">
-            <Angaben teile={[datumAT(s.datum), s.abrechnung]} />
-          </span>
-        </p>
-        <p className="text-meta text-ink-muted">
-          <Angaben teile={['Baustelle', <Nummer>{s.projectNumber}</Nummer>, <Nummer>{fmtDauer(s.zeiten.reduce((n, z) => n + z.minuten, 0))}</Nummer>]} />
-        </p>
-        {s.unterschriften?.kunde && (
-          <p className="text-meta text-ink-muted">Unterschrieben von {s.unterschriften.kunde.name}</p>
-        )}
-        {s.status === 'Verworfen' && (
-          <p className="text-meta text-ink-muted">
-            Verworfen{s.verworfenVonName ? ` von ${s.verworfenVonName}` : ''} — nicht
-            weiterbearbeitet, nicht gelöscht.
-          </p>
-        )}
-        {s.stornoGrund && (
-          <p className="text-meta text-danger">
-            Storno: {s.stornoGrund}
-            {s.storniertVonName ? ` (${s.storniertVonName})` : ''}
-          </p>
-        )}
-      </div>
-
-      {s.zeiten.length > 0 && (
-        <div>
-          <h3 className="section-label">Zeiten</h3>
-          <ul className="mt-1 space-y-1">
-            {s.zeiten.map((z, i) => (
-              <li key={i} className="text-fliess text-ink">
-                {/* OHNE UHRZEIT KEIN PLATZHALTER (14.11.2026): Zeiten dürfen als
-                    reine Dauer erfasst sein; „Max · — · 08:30 Std“ las sich wie
-                    ein Anzeigefehler. Dann steht nur die Dauer hinter dem Namen. */}
-                <Angaben teile={[
-                  `${z.mitarbeiter}${z.helfer ? ' (Helfer)' : ''}`,
-                  z.von && z.bis && <Nummer>{z.von}–{z.bis}</Nummer>,
-                  <Nummer>{fmtDauer(z.minuten)}</Nummer>,
-                  z.taetigkeit,
-                ]} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {s.material.length > 0 && (
-        <div>
-          <h3 className="section-label">Material</h3>
-          <ul className="mt-1 space-y-1">
-            {s.material.map((m, i) => (
-              <li key={i} className="text-fliess text-ink">
-                {m.menge}× {m.name}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {s.notizen && (
-        <div>
-          <h3 className="section-label">Anmerkungen</h3>
-          <p className="mt-1 text-fliess text-ink">{s.notizen}</p>
-        </div>
-      )}
-      {/*
-        DIE FOTOS werden erst mit dem Fenster geholt — eine Liste, die beim
-        Öffnen zwanzig Bilder nachlädt, ist auf einer Baustelle keine Liste mehr.
-      */}
-      {s.fotos && s.fotos.length > 0 && (
-        <div>
-          <h3 className="section-label">Fotos ({s.fotos.length})</h3>
-          <Fotostreifen fotos={s.fotos} />
-        </div>
-      )}
-      {/*
-        DIE PRÜFSUMME — der eigentliche Manipulationsschutz: mit ihr lässt sich
-        belegen, dass ein vorgelegtes PDF genau das ist, was unterschrieben
-        wurde. Sie entsteht serverseitig kurz NACH dem Unterschreiben, offline
-        erst beim Übertragen; statt die Zeile wegzulassen, sagt sie, dass noch
-        etwas aussteht.
-      */}
-      <div>
-        <h3 className="section-label">Prüfsumme</h3>
-        {s.inhaltHash ? (
-          <p className="mt-1 break-all font-mono text-xs text-ink-muted">{s.inhaltHash}</p>
-        ) : s.status === 'Entwurf' ? (
-          <p className="mt-1 text-meta text-ink-muted">Entsteht mit der Unterschrift.</p>
-        ) : (
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-muted">
-            Wird berechnet — bei fehlender Verbindung erst nach der Übertragung.
-            <Button variant="ghost" onClick={onNeuLaden}>
-              Neu laden
-            </Button>
-          </p>
-        )}
-      </div>
-
-      {aktionen}
     </div>
   );
 }

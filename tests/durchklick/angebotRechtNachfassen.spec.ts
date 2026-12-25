@@ -93,6 +93,9 @@ test('Verwaltung mit „Angebote schreiben“: vom Eingang zum versendeten Angeb
   await expect(page.getByRole('button', { name: 'Baustelle anlegen' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Angebot anlegen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Angebot anlegen' }).click();
+  // A-12: gleich ins Formular des Entwurfs; „Abbrechen“ führt auf seine Seite.
+  await expect(page.locator('#anqlabel0')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}/, { timeout: 20_000 });
   const id = /quotes\/([0-9a-f-]{36})/.exec(page.url())![1];
   const stand = async () => (await admin.from('quotes').select('status, quote_number').eq('id', id).single()).data!;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Download } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR } from './aufbau';
-import { amHandy, anmelden, imMenue, keineFehlermeldung, ohneFehler, seitenAktion } from './helfer';
+import { anmelden, imMenue, keineFehlermeldung, ohneFehler, seitenAktion } from './helfer';
 
 /**
  * PDF-ABLÄUFE IM ECHTEN BROWSER (Auftrag 14.11.2026: „checke auch die
@@ -26,7 +26,7 @@ async function istPdfMit(datei: Download, text: string) {
   expect(inhalt).toContain(text);
 }
 
-test('Angebot: „PDF herunterladen“ liefert das Angebot, die Aktion bleibt bedienbar', async ({ page }) => {
+test('Angebot: „PDF laden“ liefert das Angebot, die Aktion bleibt bedienbar', async ({ page }) => {
   const NR = 'A-PDF-0001';
   await admin.from('quotes').delete().eq('company_id', BETRIEB).eq('quote_number', NR);
   const fehler = ohneFehler(page);
@@ -45,7 +45,7 @@ test('Angebot: „PDF herunterladen“ liefert das Angebot, die Aktion bleibt be
     await page.goto(`/quotes/${data!.id}`);
     // Hauptaktion ist beim versendeten Angebot „Annehmen → Baustelle“ (V11); das PDF steht daneben, am Handy im ⋯.
     await expect(page.getByRole('button', { name: 'Annehmen → Baustelle' })).toBeVisible({ timeout: 20_000 });
-    const wort = amHandy(page) ? 'PDF laden' : 'PDF herunterladen';
+    const wort = 'PDF laden';
     const knopf = await seitenAktion(page, wort);
     await expect(knopf).toBeVisible({ timeout: 20_000 });
     const [datei] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), knopf.click()]);

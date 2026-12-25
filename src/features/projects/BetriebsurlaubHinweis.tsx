@@ -1,11 +1,8 @@
+import { datumKurz } from '@/lib/datum';
 import { useEffect, useState } from 'react';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import type { Betriebsurlaub } from '@/types';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
-
-function tag(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' });
-}
 
 /**
  * Fällt die Baustelle in einen Betriebsurlaub? Dann steht es beim Datum.
@@ -50,7 +47,7 @@ export default function BetriebsurlaubHinweis({
     <Hinweiszeile stufe="warn" role="status">
       <p>
         Im Zeitraum liegt Betriebsurlaub:{' '}
-        {treffer.map((b) => `${b.bezeichnung} (${tag(b.von)}–${tag(b.bis)})`).join(', ')}.
+        {treffer.map((b) => `${b.bezeichnung} (${datumKurz(b.von)}–${datumKurz(b.bis)})`).join(', ')}.
         Terminieren geht trotzdem.
       </p>
     </Hinweiszeile>

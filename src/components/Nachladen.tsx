@@ -34,7 +34,11 @@ export default function Nachladen({
   /** Wie viele höchstens geholt wurden. */
   grenze: number;
   laeuft?: boolean;
-  onMehr: () => void;
+  /**
+   * Fehlt, solange die Seite Geladenes noch zugeklappt hält („und 180 weitere
+   * anzeigen“): dann führt EIN Weg weiter (D2-B11), der Satz bleibt stehen.
+   */
+  onMehr?: () => void;
   /** „Kunden", „Baustellen" — im Plural, klein geschrieben. */
   einheit: string;
   /** Läuft die Suche dieser Ansicht nur über das Geladene? */
@@ -65,9 +69,11 @@ export default function Nachladen({
 
   return (
     <div className="nachladen mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-      <Button variant="secondary" loading={laeuft} onClick={onMehr}>
-        Weitere {einheit} laden
-      </Button>
+      {onMehr && (
+        <Button variant="secondary" loading={laeuft} onClick={onMehr}>
+          Weitere {einheit} laden
+        </Button>
+      )}
       <span className="text-meta text-ink-muted">
         {gesamt !== undefined ? `${geladen} von ${gesamt} geladen.` : `${geladen} von möglicherweise mehr geladen.`}
         {sucheImBrowser ? ` ${sucheSatz ?? 'Die Suche geht nur über diese.'}` : ''}

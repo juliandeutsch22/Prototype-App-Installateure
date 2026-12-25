@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   Invoice, InvoiceDiscount, KorrekturPosition, Mahnung, MahnungInhalt, RechnungsKopf, Rechnungskorrektur, WorkSheet,
 } from '@/types';
+import { RECHNUNGEN_JE_KUNDE } from '@/lib/listengrenzen';
 import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
@@ -696,8 +697,7 @@ export async function rechnungenNachNummer(
   });
 }
 
-/** Wie viele Rechnungen die Kundenakte zeigt — die jüngsten zuerst. */
-const RECHNUNGEN_JE_KUNDE = 500;
+
 
 const KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -726,7 +726,17 @@ export async function listInvoicesForCustomer(
   if (!KENNUNG.test(customerId)) return [];
   const { data, error } = await derClient().rpc('rechnungen_des_kunden', { p_kunde: customerId, p_grenze: RECHNUNGEN_JE_KUNDE });
   if (error) throw new Error(error.message);
-  const koepfe = ((data ?? []) as Record<string, unknown>[])
+  const zeilen = (data ?? []) as Record<string, unknown>[];
+  /*
+    AN DER GRENZE KOMMEN ALLE OFFENEN DAZU (D2-C4): sonst fehlte eine
+    unbezahlte Rechnung aus dem Vorjahr still in „Offen“ und in der Summe.
+    Unter der Grenze sind sie schon dabei — dann keine zweite Anfrage.
+  */
+  if (zeilen.length >= RECHNUNGEN_JE_KUNDE) {
+    const da = new Set(zeilen.map((z) => z.id));
+    zeilen.push(...(await rpcAlle<Record<string, unknown>>('rechnungen_des_kunden_offen', { p_kunde: customerId })).filter((z) => !da.has(z.id)));
+  }
+  const koepfe = zeilen
     .filter((z) => z.company_id === companyId)
     .map((z) => zeileAlsObjekt<KopfZeile>(RECHNUNGEN, z));
   return zusammensetzen(koepfe, companyId);

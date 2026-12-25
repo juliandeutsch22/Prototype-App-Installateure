@@ -37,7 +37,7 @@ export function AdresseLink({ adresse, variante = 'text', className = '', kuerze
       rel="noopener noreferrer"
       className={`${gemeinsam} ${stil} ${className}`}
     >
-      <Icon name="pin" size={16} aria-hidden />
+      <Icon name="pin" size={16} className="shrink-0" aria-hidden />
       {/* Der Adresstext selbst ist der Link — „hier klicken" wäre für
           Screenreader wertlos. Der Zusatz sagt, wohin es führt. */}
       <span className={kuerzen ? 'truncate' : undefined}>{adresse}</span>

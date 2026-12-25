@@ -203,7 +203,9 @@ describe('Die Eingänge des Kunden (M02b)', () => {
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Baustellen' }));
     const karte = (await screen.findByText('Auftragseingänge')).closest('section') as HTMLElement;
-    expect(within(karte).getByRole('link', { name: 'EG-2026-0003 · Heizung kalt' })).toHaveAttribute('href', '/eingaenge/e1');
+    expect(within(karte).getByRole('link', { name: /^Heizung kalt EG-2026-0003 / })).toHaveAttribute('href', '/eingaenge/e1');
+    // D2-P9: die Nummer als Stempel — vorher „EG-… · Anliegen“ in einem Verweis.
+    expect(within(karte).getByText('EG-2026-0003')).toHaveClass('stempel');
     expect(within(karte).getByText('Notfall')).toBeInTheDocument();
     expect(within(karte).getByRole('link', { name: 'Im Auftragseingang' })).toHaveAttribute('href', expect.stringMatching(/^\/eingaenge\?suche=/));
     expect(listEingaengeDesKunden).toHaveBeenCalledWith('perl', 'k1', 20);
@@ -247,8 +249,8 @@ it('der Termin aus der Kundenakte nennt bei jeder Baustelle die Kurzbezeichnung'
   await userEvent.click(await screen.findByRole('button', { name: 'Termin anlegen' }));
   const auswahl = await screen.findByRole('combobox', { name: 'Baustelle' });
   expect(within(auswahl).getAllByRole('option').map((o) => o.textContent)).toEqual([
-    '2026-001 · Bad · Ringstraße 3',
-    '2026-002 · Heizung · Ringstraße 3',
+    '2026-001 · Bad, Ringstraße 3',
+    '2026-002 · Heizung, Ringstraße 3',
   ]);
 });
 
@@ -278,7 +280,7 @@ it('Aktenkontext 04 · ordnet die jüngsten Belege nach Datum und erhält Netto-
   expect(vorschau.getAllByRole('listitem').every((z) => z.querySelector('.zeile-pfeil'))).toBe(true);
   expect(vorschau.queryByText('RE-alt')).toBeNull();
   await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
-  expect(screen.getByRole('button', { name: /^RE-alt/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /RE-alt/ })).toBeVisible();
 });
 
 it('Aktenkontext 04 · hält Kontakt und Notiz neben den Belegen und nutzt nur die vorhandene Rechnungsabfrage', async () => {
@@ -362,7 +364,7 @@ describe('V11: „Offen“ zuoberst in der Übersicht', () => {
     rechnungenWirft = true;
     zeige();
     const offen = await karte();
-    expect(await within(offen).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(await within(offen).findByText(/^Die Rechnungen konnten/)).toBeInTheDocument();
     expect(within(offen).queryByText('Nichts offen.')).toBeNull();
   });
 });
@@ -431,7 +433,7 @@ describe('Die Stammdaten für alle, die nur lesen', () => {
   it('weist einen stillgelegten Kunden aus', async () => {
     kunden = [{ ...KUNDE, active: false }];
     zeige();
-    expect(await screen.findByText('inaktiv')).toBeInTheDocument();
+    expect(await screen.findByText('Inaktiv')).toBeInTheDocument();
   });
 
   it('bietet kein einziges Eingabefeld an', async () => {
@@ -522,7 +524,7 @@ describe('Wartungen in der Akte', () => {
     ];
     zeige();
     expect(await screen.findByText('Therme Vaillant ecoTEC')).toBeInTheDocument();
-    expect(screen.getByText('Seit 52 Tagen überfällig.')).toBeInTheDocument();
+    expect(screen.getByText('Seit 52 Tagen überfällig')).toBeInTheDocument();
   });
 
   it('bleibt weg, solange das Modul aus ist', async () => {
@@ -567,12 +569,12 @@ describe('Zahlungsziel, Skonto und Nachlass in der Akte (G-11)', () => {
     const bediener = userEvent.setup();
     zeige();
     await bearbeite();
-    await bediener.clear(await screen.findByLabelText('Zahlungsziel (Tage)'));
-    await bediener.type(screen.getByLabelText('Skonto %'), '3');
+    await bediener.clear(await screen.findByLabelText('Zahlungsziel'));
+    await bediener.type(screen.getByLabelText('Skonto'), '3');
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Zum Skonto gehört die Frist in Tagen.')).toBeInTheDocument();
     expect(updateCustomer).not.toHaveBeenCalled();
-    await bediener.type(screen.getByLabelText('Skontofrist (Tage)'), '10');
+    await bediener.type(screen.getByLabelText('Skontofrist'), '10');
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
     await vi.waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', expect.objectContaining({
       zahlungszielTage: null, skontoProzent: 3, skontoTage: 10,
@@ -641,7 +643,7 @@ describe('Die Stammdaten bearbeiten — in der Akte statt woanders', () => {
     await bediener.type(feld, 'Hausverwaltung Süd');
     await bediener.click(screen.getByRole('button', { name: 'Speichern' }));
 
-    await screen.findByText(/3 Baustellen nachgezogen/);
+    await screen.findByText('Kunde gespeichert. Der neue Name steht jetzt auch auf 3 Baustellen.');
     expect(updateCustomer).toHaveBeenCalledWith(
       'perl', 'k1', { name: 'Hausverwaltung Süd' }, STAND,
     );
@@ -796,7 +798,7 @@ describe('Die Angebote der Akte', () => {
     angebote = viele(100);
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    await screen.findByRole('link', { name: 'AN-2026-0000' });
+    await screen.findByRole('link', { name: /AN-2026-0000/ });
     expect(document.getElementById('k-angebote')).toHaveTextContent('Die jüngsten 100 — ältere findet die Suche in den Angeboten.');
   });
 
@@ -804,7 +806,7 @@ describe('Die Angebote der Akte', () => {
     angebote = viele(99);
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    await screen.findByRole('link', { name: 'AN-2026-0000' });
+    await screen.findByRole('link', { name: /AN-2026-0000/ });
     expect(document.getElementById('k-angebote')).not.toHaveTextContent('Die jüngsten');
   });
 });
@@ -834,8 +836,10 @@ describe('Nur, was die Rolle öffnen darf (Prüflauf 25.09.2026, P4-03)', () => 
     expect(baustelle.querySelector('.zeile-pfeil')).not.toBeNull();
     expect(baustelle).not.toHaveTextContent('→');
     await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
-    const angebot = await screen.findByRole('link', { name: 'A-2026-0007' });
-    expect(angebot.className).toMatch(/\bmin-h-touch\b/);
+    const angebot = await screen.findByRole('link', { name: /A-2026-0007/ });
+    // D2-A7: dieselbe Belegzeile wie überall — 72 px hoch (`.akten-belegzeile`), mit Pfeil.
+    expect(angebot).toHaveClass('akten-belegzeile');
+    expect(angebot.querySelector('.zeile-pfeil')).not.toBeNull();
   });
 
   it('zeigt der Verwaltung die Baustelle als Text und keine Angebotskarte', async () => {
@@ -861,7 +865,7 @@ describe('Nur, was die Rolle öffnen darf (Prüflauf 25.09.2026, P4-03)', () => 
     nutzer = NUTZER();
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    expect(await screen.findByRole('link', { name: 'A-2026-0007' })).toHaveAttribute('href', '/quotes/q1');
+    expect(await screen.findByRole('link', { name: /A-2026-0007/ })).toHaveAttribute('href', '/quotes/q1');
     expect(document.getElementById('k-baustellen')).toHaveTextContent('2026-042');
     expect(document.getElementById('k-baustellen')).toHaveTextContent('Ringstraße 3');
     expect(screen.queryByRole('link', { name: /2026-042/ })).not.toBeInTheDocument();
@@ -877,12 +881,12 @@ describe('Die Rechnungen der Akte', () => {
     }];
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    const zeile = await screen.findByRole('button', { name: /^RE-2026-1001/ });
-    expect(zeile).toHaveTextContent(/Teilbezahlt €\s1.200,00 brutto$/);
+    const zeile = await screen.findByRole('button', { name: /RE-2026-1001/ });
+    expect(zeile).toHaveTextContent(/^10\.09\.2026 RE-2026-1001 2026-001Teilbezahlt€\s1.200,00 brutto$/);
     // V11: der Stand mit seinem Zeichen, wie in jeder Belegzeile — vorher ein Wort im grauen Text.
     expect(within(zeile).getByText('Teilbezahlt')).toHaveClass('stand');
     // Gegenprobe zum alten Weg: kein Verweis mehr, der die Seite wechselt.
-    expect(screen.queryByRole('link', { name: 'RE-2026-1001' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /RE-2026-1001/ })).toBeNull();
     await userEvent.click(zeile);
     const fenster = await screen.findByRole('dialog', { name: 'Rechnung RE-2026-1001' });
     expect(within(fenster).getByText('Rechnungsdatum')).toBeInTheDocument();
@@ -901,7 +905,8 @@ describe('Die Rechnungen der Akte', () => {
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
     const nummer = await within(document.getElementById('k-rechnungen')!).findByText('RE-2026-1001');
-    expect(nummer.parentElement!.textContent).toMatch(/^RE-2026-1001 10\.09\.2026 · 2026-001$/);
+    // Die Baustelle steht weiter bei jeder Rechnung (D2-A7).
+    expect(nummer.closest('.akten-zeile-inhalt')!.textContent).toMatch(/^10\.09\.2026 RE-2026-1001 2026-001$/);
   });
 
   it('zeigt die jüngsten fünf — alle erst auf Wunsch', async () => {
@@ -911,10 +916,10 @@ describe('Die Rechnungen der Akte', () => {
     }));
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    await screen.findByRole('button', { name: /^RE-2026-100/ });
-    expect(screen.getAllByRole('button', { name: /^RE-2026-10/ })).toHaveLength(5);
+    await screen.findByRole('button', { name: /RE-2026-100/ });
+    expect(screen.getAllByRole('button', { name: /RE-2026-10/ })).toHaveLength(5);
     await userEvent.click(screen.getByRole('button', { name: 'Alle 7 zeigen' }));
-    expect(screen.getAllByRole('button', { name: /^RE-2026-10/ })).toHaveLength(7);
+    expect(screen.getAllByRole('button', { name: /RE-2026-10/ })).toHaveLength(7);
   });
 
   it('sagt, wenn es noch keine gibt — und wenn sie nicht geladen werden konnten', async () => {
@@ -927,7 +932,7 @@ describe('Die Rechnungen der Akte', () => {
     rechnungenWirft = true;
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Belege' }));
-    expect(await within(await screen.findByRole('tabpanel')).findByText(/die Rechnungen/)).toBeInTheDocument();
+    expect(await within(await screen.findByRole('tabpanel')).findByText(/^Die Rechnungen konnten/)).toBeInTheDocument();
   });
 
   it('zeigt sie nur, wer Rechnungen stellt — die Verwaltung nicht', async () => {
@@ -1038,7 +1043,7 @@ describe('Prüfung bei VIES (offene Punkte E2)', () => {
     expect(await screen.findByText('Noch nicht bei VIES geprüft.')).toBeInTheDocument();
     await u.click(screen.getByRole('button', { name: 'Bei VIES prüfen' }));
     expect(uidBeiViesPruefen).toHaveBeenCalledWith('k1');
-    expect(await screen.findByText('gültig')).toBeInTheDocument();
+    expect(await screen.findByText('Gültig')).toBeInTheDocument();
     expect(screen.getByText(/laut VIES am 02\.10\.2026, 10:15/)).toBeInTheDocument();
     expect(screen.getByText('WAPIAAAAZ1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut bei VIES prüfen' })).toBeInTheDocument();
@@ -1062,7 +1067,7 @@ describe('Prüfung bei VIES (offene Punkte E2)', () => {
     pruefungen = [PRUEFUNG, { ...PRUEFUNG, id: '0', gueltig: false, abfrageId: null }];
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Stammdaten' }));
-    expect(await screen.findByText('gültig')).toBeInTheDocument();
+    expect(await screen.findByText('Gültig')).toBeInTheDocument();
     expect(screen.getByText('Frühere Abfragen (1)')).toBeInTheDocument();
   });
 
@@ -1130,7 +1135,7 @@ describe('Prüfung bei VIES (offene Punkte E2)', () => {
     pruefungen = [PRUEFUNG];
     zeige();
     await userEvent.click(await screen.findByRole('tab', { name: 'Stammdaten' }));
-    expect(await screen.findByText('gültig')).toBeInTheDocument();
+    expect(await screen.findByText('Gültig')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /VIES prüfen/ })).toBeNull();
   });
 });
@@ -1334,6 +1339,18 @@ describe('Neu für diesen Kunden (V3)', () => {
     expect(menue).toEqual(expect.arrayContaining(['Neuer Eingang', 'Neues Angebot', 'Neue Wartung']));
     expect(menue).not.toContain('Neue Baustelle');
     await nutzer.click(screen.getByRole('menuitem', { name: 'Neues Angebot' }));
+    expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
+  });
+
+  it('ein leeres Blatt trägt seinen ersten Schritt — mit dem Kunden in der Adresse, die Hauptaktion nicht noch einmal (D2-I9)', async () => {
+    const nutzer = userEvent.setup();
+    akte();
+    await nutzer.click(await screen.findByRole('tab', { name: 'Baustellen' }));
+    expect(within(await screen.findByText(/^Noch kein Eingang\./)).getByRole('button', { name: 'Neuer Eingang' })).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('tab', { name: 'Belege' }));
+    const satz = await screen.findByText(/^Noch kein Angebot\./);
+    expect(screen.getAllByRole('button', { name: 'Neue Baustelle' })).toHaveLength(1);
+    await nutzer.click(within(satz).getByRole('button', { name: 'Neues Angebot' }));
     expect(await screen.findByText('Angebote ?neu=fuer&kunde=k1')).toBeInTheDocument();
   });
 

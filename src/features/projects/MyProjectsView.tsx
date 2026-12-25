@@ -139,7 +139,7 @@ export default function MyProjectsView() {
         <Card><EmptyState>Du bist auf keiner laufenden Baustelle und hast keinen kommenden Einsatz. Die Einteilung macht die Projektleitung.</EmptyState></Card>
       ) : (
         <div className="space-y-3 lg:space-y-5">
-          {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" onRetry={plaeneNeu} />}
+          {plaene.zustand === 'fehler' && <TeilFehler was="Die Pläne" mehrzahl onRetry={plaeneNeu} />}
           {vereinbart.fehler && <TeilFehler was="Der vereinbarte Umfang" onRetry={vereinbart.neuLaden} />}
           {active.slice(0, gezeigt).map((p) => (
             <Card

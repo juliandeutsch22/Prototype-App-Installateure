@@ -30,11 +30,16 @@ test('Akte → Handwerksscheine → Schein öffnen → Zurück in die Akte', asy
   await page.getByRole('tab', { name: 'Scheine' }).click();
   const karte = page.locator('#b-scheine');
   await expect(karte.getByRole('heading', { name: 'Handwerksscheine' })).toBeVisible({ timeout: 20_000 });
-  await expect(karte.getByRole('link', { name: 'Handwerksschein schreiben' })).toBeVisible();
-  // Die Zeile: Datum und Abrechnung als Verweis, darunter wer geschrieben hat, daneben der Stand.
+  await expect(karte.getByRole('link', { name: 'Schein schreiben' })).toBeVisible();
+  // Die Zeile: Datum und Abrechnung, darunter wer geschrieben hat, daneben der Stand. Sie öffnet den
+  // Schein in der Akte (D2-B9); der Weg in die Liste steht im Fenster.
   const zeile = karte.getByRole('listitem').filter({ hasText: `geschrieben von ${MONTEUR.name}` });
   await expect(zeile).toContainText('Entwurf');
-  await zeile.getByRole('link', { name: /· Regie$/ }).click();
+  await zeile.getByRole('button', { name: /Regie/ }).click();
+  const fenster = page.getByRole('dialog', { name: 'Handwerksschein' });
+  await expect(fenster).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/admin-projects/${p!.id}`));
+  await fenster.getByRole('link', { name: 'In den Scheinen öffnen' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/worksheets\\?markiert=${ID}`));
   await expect(page.getByRole('dialog', { name: 'Handwerksschein' })).toBeVisible({ timeout: 15_000 });

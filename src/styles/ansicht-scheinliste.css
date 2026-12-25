@@ -1,0 +1,33 @@
+/*
+ * Die Liste der Handwerksscheine — von dieser Ansicht eingebunden und mit ihr geladen
+ * (Leistungsbudget, wie Paket 16): vor dem ersten Bild steht nur, was jede
+ * Seite braucht. Ohne `@layer`, weil Tailwind die Schichten nur aus `index.css`
+ * zusammensetzt. Hier stehen nur Klassen, die es sonst nirgends gibt; ein
+ * Baustein gehört nach lot*.css.
+ */
+/* Klein in der Schrift, nicht in der Tasthöhe: 44 px wie jeder Knopf einer Zeile. */
+.lot-knopf.schein-weiter { min-height: 2.75rem; }
+/*
+  AM SCHREIBTISCH STEHEN DATUM UND DAUER UNTEREINANDER (D2-P4): der Schritt
+  ist in jeder Zeile gleich breit, auch wo nur das PDF-Zeichen steht.
+*/
+@media (min-width: 1200px) {
+  .schein-datum { float: left; }
+  .schein-liste .zeile-wert { width: 11rem; }
+  .schein-liste .zeile-rechts > .lot-knopf:not([data-icon]) { width: 9rem; padding-inline: 0; }
+  .schein-liste .zeile-rechts > [data-icon] { margin-left: 6rem; }
+}
+/*
+  AM HANDY UND TABLET OBEN DER KUNDE ÜBER DIE GANZE ZEILE, darunter Stand,
+  Dauer und der Schritt. Nebeneinander blieb dem Namen ein Drittel, und der
+  Pfeil rutschte bei 375 px allein in eine vierte Reihe. Zeilen, die nur
+  Dauer und PDF-Zeichen tragen, bleiben nebeneinander: das spart eine Reihe.
+*/
+@media (max-width: 1199px) {
+  .schein-liste .zeile:has(.zeile-zustand, .lot-knopf:not([data-icon])) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.25rem 1rem; }
+  .schein-liste .zeile:has(.zeile-zustand, .lot-knopf:not([data-icon])) > .zeile-text { grid-area: 1 / 1 / 2 / -1; margin-right: 1.5rem; }
+  .schein-liste .zeile:has(.zeile-zustand, .lot-knopf:not([data-icon])) > .zeile-rechts { display: contents; }
+  .schein-liste .zeile-rechts > :is(.lot-knopf, [data-icon]) { position: relative; z-index: 1; grid-column: 3; justify-self: end; }
+  .schein-liste .zeile-rechts > [data-icon] { margin-right: -0.875rem; }
+  .schein-liste .zeile-pfeil { grid-row: 1; grid-column: 3; justify-self: end; }
+}

@@ -163,6 +163,11 @@ describe('Bestätigung und Eingangsbestätigung', () => {
     expect(inhalt).toContain('Muster-Widerrufsformular');
     expect(inhalt).toContain('AGB der Firma.');
     expect(inhalt).toContain('Gastherme (Brennwert)');
+    // A-8: angenommen sind auch die Bedingungen — sie stehen im Anhang; ohne sie kein Abschnitt.
+    expect(m.pdf).not.toContainEqual({ art: 'ueberschrift', text: 'Bedingungen' });
+    const mitBedingungen = mailInhalt({ ...DATEN, angebot: { ...DATEN.angebot, bedingungen: '30 % Anzahlung.' } }).pdf;
+    expect(mitBedingungen).toContainEqual({ art: 'ueberschrift', text: 'Bedingungen' });
+    expect(mitBedingungen).toContainEqual({ art: 'absatz', text: '30 % Anzahlung.' });
     expect(mailInhalt({ ...DATEN, verlangt: true }).text).toContain('Ihr Verlangen nach § 10 FAGG:');
   });
 
@@ -211,7 +216,7 @@ describe('Die Wörter fürs Büro', () => {
 
   it('was der Kunde zu den Rechtstexten angab, und ob die Bestätigung hinausging', () => {
     expect(rechtText({ ...basis, zustand: 'angenommen', fassung: 2, verbraucher: true, mitAgb: false, rechtstexteGelesen: true, vorzeitigVerlangt: false, fristEnde: '2026-11-20' }))
-      .toBe('Verbraucher · Belehrung gelesen · kein Beginn vor Fristende verlangt · Rücktrittsfrist bis 20.11.2026');
+      .toBe('Verbraucher, Belehrung gelesen, kein Beginn vor Fristende verlangt, Rücktrittsfrist bis 20.11.2026');
     expect(rechtText({ ...basis, zustand: 'angenommen', fassung: 1 })).toBe('');
     expect(bestaetigungText({ zustand: 'versendet', am: '2026-11-06T13:06:00Z' }, 'm@e.at', 'Bestätigung'))
       .toBe('Bestätigung an m@e.at versendet am 06.11.2026, 14:06');

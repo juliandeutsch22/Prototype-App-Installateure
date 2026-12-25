@@ -1,5 +1,6 @@
 import type { VorgemerkterSchein } from '@/features/worksheets/vorgemerkt';
 import { handlung } from './handlung';
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -13,6 +14,7 @@ import { zurueckhalten } from './zurueckhalten';
 import { FACH_GELEERT } from '@/lib/sync/ausgangsfach';
 import { aktualisierenAusloesen } from '@/lib/aktualisieren';
 import type { OhneBuchungStand, VerbrauchOffenSchein } from '@/lib/db/workSheets';
+import { listRecentWorkSheets } from '@/lib/db/workSheets';
 import { ohneBuchungAntwort, type Buchung } from '../faelle/ohneBuchung';
 
 /**
@@ -360,8 +362,10 @@ describe('Liste der Handwerksscheine', () => {
     expect(link.querySelector('button')).toBeNull();
     expect(link.closest('button')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Weiterbearbeiten' })).not.toBeInTheDocument();
-    // Sieht aus wie der Zweitknopf und behält die Tastfläche.
-    expect(link.className).toMatch(/\bmin-h-touch\b/);
+    // Sieht aus wie der Zweitknopf: in der Größe der anderen Knöpfe einer Zeile (D2-A19), mit deren 44 px Tasthöhe.
+    expect(link.className).toMatch(/\btext-meta\b/);
+    expect(link.className).toMatch(/\bschein-weiter\b/);
+    expect(readFileSync('src/styles/ansicht-scheinliste.css', 'utf8')).toContain('.lot-knopf.schein-weiter { min-height: 2.75rem; }');
     expect(link.className).toMatch(/\bborder-line\b/);
   });
 });
@@ -465,7 +469,7 @@ describe('Einen Entwurf aufgeben', () => {
     zeichne();
     await screen.findByText(/Familie Huber/);
     const fenster = await oeffne(/Familie Huber/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(within(fenster).queryByRole('button', { name: 'Verwerfen' })).not.toBeInTheDocument();
   });
 });
@@ -491,7 +495,7 @@ describe('Einen Entwurf löschen', () => {
     await userEvent.click(handlung({ name: 'Löschen' }, await oeffne(/Familie Huber/)));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Entwurf löschen');
-    expect(dialog).toHaveTextContent(/Familie Huber, 04\.09\.2026 · 02:00 Std · 1 Materialposten · 1 Foto\./);
+    expect(dialog).toHaveTextContent(/Familie Huber, 04\.09\.2026, 02:00 Std, 1 Materialposten, 1 Foto\./);
     expect(dialog).toHaveTextContent('endgültig gelöscht und lässt sich nicht zurückholen');
     expect(loeschen).not.toHaveBeenCalled();
     await userEvent.click(handlung({ name: 'Endgültig löschen' }, dialog));
@@ -585,7 +589,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
       await alle();
       const fenster = await oeffne(/Familie Berger/);
       expect(within(fenster).getByText('Unterschrieben von Berger')).toBeInTheDocument();
-      await userEvent.click(handlung({ name: 'PDF' }, fenster));
+      await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
       await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
       expect(einzeln).toHaveBeenCalledWith('u1');
       expect(vi.mocked(buildWorkSheetPdf).mock.calls[0][0].unterschriften?.kunde?.bild).toBe('data:image/png;base64,AAA');
@@ -602,7 +606,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
     zeichne();
     await alle();
     const fenster = await oeffne(/Familie Berger/);
-    await userEvent.click(handlung({ name: 'PDF' }, fenster));
+    await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
     await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
     expect(vi.mocked(buildWorkSheetPdf).mock.calls[0][1].addressLine).toBe('Hauptplatz 1 · 2700 Wiener Neustadt');
   });
@@ -615,7 +619,7 @@ describe('PDF aus der Liste (Scheinlisten ohne Unterschriftsbilder, 10.10.2026)'
     zeichne();
     await alle();
     const fenster = await oeffne(/Familie Berger/);
-    await userEvent.click(handlung({ name: 'PDF' }, fenster));
+    await userEvent.click(handlung({ name: 'PDF laden' }, fenster));
     await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalled());
     expect(einzeln).not.toHaveBeenCalledWith('u1');
   });
@@ -742,8 +746,8 @@ describe('Fotos am Schein', () => {
 
   it('zeigt gar keinen Fotobereich, wenn es keine gibt', async () => {
     zeichne();
-    await oeffne(/Familie Huber/);
-    expect(screen.getByText('Prüfsumme')).toBeInTheDocument();
+    const fenster = await oeffne(/Familie Huber/);
+    expect(within(fenster).getByText('Abrechnung')).toBeInTheDocument();
     expect(screen.queryByText(/^Fotos/)).not.toBeInTheDocument();
   });
 });
@@ -1641,7 +1645,7 @@ describe('Ansicht und Seitenfenster', () => {
   it('hat im Fenster alle Aktionen eines Entwurfs', async () => {
     zeichne();
     const fenster = await oeffne(/Familie Huber/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(handlung({ name: 'Verwerfen' }, fenster)).toBeInTheDocument();
     expect(within(fenster).getByRole('link', { name: 'Weiterbearbeiten' })).toHaveAttribute(
       'href',
@@ -1743,7 +1747,7 @@ describe('Ansicht und Seitenfenster', () => {
   it('bietet den Storno dem Monteur nicht an', async () => {
     zeichne('/worksheets?ansicht=alle');
     const fenster = await oeffne(/Familie Berger/);
-    expect(handlung({ name: 'PDF' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'PDF laden' }, fenster)).toBeInTheDocument();
     expect(within(fenster).queryByRole('button', { name: 'Stornieren' })).not.toBeInTheDocument();
   });
 });
@@ -2029,5 +2033,80 @@ describe('Buchung am Schein zurücknehmen (Grenze 37)', () => {
     const fenster = await fensterMit({ ...GEBUCHT, gebucht: [], gesperrt: undefined });
     await waitFor(() => expect(verbrauchVorschlag).toHaveBeenCalled());
     expect(within(fenster).queryByText('Nichts vom Lager abgebucht')).toBeNull();
+  });
+});
+
+/* Paket 18 der Durchsicht vom 23.11.2026 (25.12.2026). */
+describe('Zeile und Fenster des Scheins', () => {
+  const breite = (schreibtisch: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: schreibtisch && q.includes('min-width'), media: q, addEventListener: () => {}, removeEventListener: () => {},
+  }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('nennt im Fenster jeden Wert beim Namen statt als Kette (D1-P14)', async () => {
+    zeichne();
+    const fenster = await oeffne(/Familie Huber/);
+    const wert = (wort: string) => within(fenster).getByText(wort, { selector: 'dt' }).nextElementSibling?.textContent;
+    expect([wert('Datum'), wert('Abrechnung'), wert('Baustelle'), wert('Stunden')]).toEqual(['04.09.2026', 'Regie', 'B-001', '00:00 Std']);
+  });
+
+  it('am Entwurf steht keine Prüfsumme — er hat keine (D1-T15)', async () => {
+    zeichne();
+    const fenster = await oeffne(/Familie Huber/);
+    expect(within(fenster).getByText('Entwurf')).toBeInTheDocument();
+    expect(within(fenster).queryByText('Prüfsumme')).toBeNull();
+    expect(within(fenster).queryByText('Entsteht mit der Unterschrift.')).toBeNull();
+  });
+
+  it('bleibt gleich: am unterschriebenen Schein sagt sie, dass sie noch berechnet wird', async () => {
+    zeichne();
+    await alle();
+    const fenster = await oeffne(/Familie Berger/);
+    expect(within(fenster).getByText('Prüfsumme')).toBeInTheDocument();
+    expect(within(fenster).getByText(/Wird berechnet/)).toBeInTheDocument();
+  });
+
+  it('jede Zeile trägt den Pfeil, der Schritt bleibt daneben — ein Tipp wie bisher (D2-A8)', async () => {
+    zeichne();
+    const zeile = (await screen.findByRole('button', { name: /Familie Huber/ })).closest('li') as HTMLElement;
+    expect(zeile.querySelector('.zeile-pfeil')).not.toBeNull();
+    expect(within(zeile).getByRole('link', { name: 'Weiterbearbeiten' })).toHaveAttribute('href', '/worksheet?entwurf=e1');
+  });
+
+  it('am Schreibtisch steht das Datum als Spalte vor der Dauer (D2-P4)', async () => {
+    breite(true);
+    zeichne();
+    const zeile = (await screen.findByRole('button', { name: /Familie Huber/ })).closest('li') as HTMLElement;
+    expect(zeile.querySelector('.zeile-wert')).toHaveTextContent('04.09.2026 00:00 Std');
+    expect(zeile.querySelector('.zeile-meta')).toHaveTextContent(/^Regie$/);
+  });
+
+  it('bleibt gleich: am Handy steht es vorn in der Begleitzeile', async () => {
+    breite(false);
+    zeichne();
+    const zeile = (await screen.findByRole('button', { name: /Familie Huber/ })).closest('li') as HTMLElement;
+    expect(zeile.querySelector('.zeile-meta')).toHaveTextContent('04.09.2026 · Regie');
+    expect(zeile.querySelector('.zeile-wert')).toHaveTextContent(/^00:00 Std$/);
+  });
+
+  it('unter „Alle“ führt ein Verweis zum Papierkorb — wer ihn öffnen darf (D2-C14)', async () => {
+    authWert.user.role = 'Projektleiter';
+    zeichne();
+    await alle();
+    expect(await screen.findByRole('link', { name: 'Papierkorb' })).toHaveAttribute('href', '/settings/papierkorb');
+  });
+
+  it('bleibt gleich: der Monteur sieht keinen Verweis auf eine Seite, die ihm verschlossen ist', async () => {
+    zeichne();
+    await alle();
+    await screen.findByText(/Familie Berger/);
+    expect(screen.queryByRole('link', { name: 'Papierkorb' })).toBeNull();
+  });
+
+  it('lädt die Liste nicht, steht der Satz der Stelle da und nicht die Meldung der Datenbank', async () => {
+    vi.mocked(listRecentWorkSheets).mockRejectedValueOnce(new Error('canceling statement due to statement timeout'));
+    zeichne();
+    expect(await screen.findByText(/Die Handwerksscheine konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.queryByText(/statement timeout/)).toBeNull();
   });
 });

@@ -261,7 +261,7 @@ export function pruefeKunden(zeilen: string[][]): KundenProbelauf {
     const alle = (feld: Feld) =>
       spalten.flatMap((f, j) => (f === feld && werte[j]?.trim() ? [werte[j].trim()] : []));
     const eins = (feld: Feld) => alle(feld)[0];
-    const inhalt = werte.map((x) => x.trim()).filter(Boolean).join(' · ').slice(0, 200);
+    const inhalt = werte.map((x) => x.trim()).filter(Boolean).join(', ').slice(0, 200);
     const falsch = (grund: string) => fehler.push({ zeile: nr, grund, inhalt });
 
     const firma = eins('firma');

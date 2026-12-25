@@ -92,8 +92,8 @@ test('die Verwaltung erfasst, die Führung macht daraus eine Baustelle — die A
   await page.getByRole('button', { name: 'Neuer Eingang' }).click();
   const fenster = page.getByRole('dialog', { name: 'Neuer Eingang' });
   // Ohne Pflichtangaben geht nichts hinaus.
-  await fenster.getByRole('button', { name: 'Eingang erfassen' }).click();
-  await expect(fenster.getByText(/woher der Eingang kam/)).toBeVisible();
+  await fenster.getByRole('button', { name: 'Eingang anlegen' }).click();
+  await expect(fenster.getByText(/einen Kunden wählen/)).toBeVisible();
   await fenster.getByLabel(/Quelle/).selectOption('telefon');
   await fenster.getByLabel('Dringlichkeit').selectOption('dringend');
   await fenster.getByLabel(/Schadensnummer/).fill('HV-4711');
@@ -101,8 +101,8 @@ test('die Verwaltung erfasst, die Führung macht daraus eine Baustelle — die A
   await fenster.getByRole('button', { name: new RegExp(KUNDE) }).click();
   await expect(fenster.getByLabel('Ort des Einsatzes')).toHaveValue('Eingangsgasse 4, 1010 Wien');
   await fenster.getByLabel('Ansprechpartner vor Ort').fill('Hr. Hausmeister');
-  await fenster.getByLabel('Anliegen').fill('Heizung im Stiegenhaus kalt');
-  await fenster.getByRole('button', { name: 'Eingang erfassen' }).click();
+  await fenster.getByLabel(/^Anliegen/).fill('Heizung im Stiegenhaus kalt');
+  await fenster.getByRole('button', { name: 'Eingang anlegen' }).click();
 
   // Angekommen auf dem Eingang, mit Nummer.
   await expect(page).toHaveURL(/\/eingaenge\/[0-9a-f-]{36}$/, { timeout: 20_000 });
@@ -148,6 +148,9 @@ test('ein zweiter Eingang wird zum Angebot, ein dritter abgelehnt', async ({ pag
   await eingangOeffnen(page, 'Angebot für ein neues Bad');
   await page.getByRole('button', { name: 'Angebot anlegen' }).click();
   await page.getByRole('dialog', { name: 'Angebot anlegen?' }).getByRole('button', { name: 'Angebot anlegen' }).click();
+  // A-12: gleich ins Formular — ohne Positionen ist auf der Akte nichts zu tun. „Abbrechen“ führt dorthin.
+  await expect(page.getByLabel('Bezeichnung').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByRole('link', { name: /^Aus Eingang EG-/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Angebot für ein neues Bad').first()).toBeVisible();

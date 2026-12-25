@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { Customer, Liegenschaft, LiegenschaftBeteiligter, LiegenschaftTop } from '@/types';
 import { kundeWaehlen } from './kundenAuswahl';
 
@@ -74,6 +75,8 @@ const zeige = (adresse = '/admin-projects') => render(
 );
 
 beforeEach(() => {
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('gf', 'perl');
   authWert.company = { ...authWert.company, modules: { 'kunden.liegenschaften': true } };
   lege.mockClear();
 });
@@ -111,7 +114,7 @@ describe('Neue Baustelle mit Liegenschaft', () => {
     expect(screen.getByRole('button', { name: 'Anderen Kunden wählen' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Vorschläge aus der Liegenschaft' })).toBeNull();
 
-    await ev.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await ev.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({
       customerId: 'hv', customerName: 'Muster Hausverwaltung', address: 'Hauptstraße 12, 1010 Wien',
@@ -125,7 +128,7 @@ describe('Neue Baustelle mit Liegenschaft', () => {
     await ev.click(await screen.findByRole('button', { name: 'Neue Baustelle' }));
     await liegenschaftWaehlen(ev);
     await kundeWaehlen(ev, 'Familie Huber');
-    await ev.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await ev.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][1]).toMatchObject({ customerId: 'k1', liegenschaftId: LID });
     expect((lege.mock.calls[0][1] as { topId?: string }).topId).toBeUndefined();
@@ -158,7 +161,7 @@ describe('Erhaltung: ohne die Unterfähigkeit', () => {
     await ev.click(await screen.findByRole('button', { name: 'Neue Baustelle' }));
     expect(screen.queryByRole('searchbox', { name: 'Liegenschaft (freiwillig)' })).toBeNull();
     await kundeWaehlen(ev, 'Familie Huber');
-    await ev.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await ev.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
     await waitFor(() => expect(lege).toHaveBeenCalled());
     const daten = lege.mock.calls[0][1] as Record<string, unknown>;
     expect(daten.liegenschaftId).toBeUndefined();

@@ -6,6 +6,7 @@ import { useModul } from '@/lib/useModule';
 import { updateCompany, naechsteNummernImJahr, rechnungsvorgabenSpeichern, type NaechsteNummernImJahr } from '@/lib/db/company';
 import BelegMailEinstellungen from './BelegMailEinstellungen';
 import AnnahmeRechtstexte from './AnnahmeRechtstexte';
+import AngebotTexte from './AngebotTexte';
 import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
@@ -81,6 +82,7 @@ const KOPF: Record<EinstellungsTeil, { titel: string; unter: string }> = {
 export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsTeil }) {
   const { user, company, reloadCompany } = useAuth();
   const onlineAnnahme = useModul('angebote.online_annahme');
+  const angeboteAn = useModul('angebote');
   const toast = useToast();
   const [rates, setRates] = useState<InvoiceRates>(INVOICE_DEFAULTS);
   /** Zählt beim Verwerfen und Zurücksetzen hoch: die Zeilen des Materialaufschlags hält die Karte selbst, sie blieben sonst stehen. */
@@ -725,6 +727,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           <Speicherleiste geaendert={rechnungGeaendert} speichert={saving} onVerwerfen={rechnungVerwerfen} speichernText="Rechnungsvorgaben speichern" />
         </form>
       )}
+
+      {/* A-8: Einleitung, Schlusstext und Bedingungen des Angebots — die Leitung pflegt sie. */}
+      {teil === 'rechnung' && angeboteAn && <AngebotTexte bearbeiten={darfGenehmigerSetzen} />}
 
       {/* F16: Antwortadresse und Vorlagen für Rechnungen, Mahnungen und Angebote per Mail — die Leitung pflegt sie. */}
       {teil === 'rechnung' && <BelegMailEinstellungen bearbeiten={darfGenehmigerSetzen} />}

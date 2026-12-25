@@ -1,8 +1,7 @@
 import { discountLabel, positionsRabattText, titelSummen } from '@/features/invoices/totals';
 import { euro } from '@/lib/betrag';
+import { menge } from '@/lib/menge';
 import type { Quote } from '@/types';
-
-const fmtMenge = (n: number) => new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 }).format(n);
 
 /**
  * DIE POSITIONEN ALS STÜCKLISTE (Planlinie B6): Kopf zwischen zwei Linien,
@@ -52,7 +51,7 @@ export default function PositionenTabelle({ q }: { q: Pick<Quote, 'positions' | 
                 <td>
                   {p.label}
                   <span className="stueckliste-menge">
-                    {fmtMenge(p.qty)} {p.unit} × {euro(p.unitPrice)}
+                    {menge(p.qty, p.unit)} × {euro(p.unitPrice)}
                     {positionsRabattText(p.rabattProzent) ? `, ${positionsRabattText(p.rabattProzent)}` : ''}
                   </span>
                 </td>

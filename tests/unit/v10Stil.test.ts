@@ -482,13 +482,13 @@ describe('V10 Aufträge', () => {
 
   it('Wartungen: je Zeile höchstens eine gerahmte Nebenhandlung — gefüllt ist nur „Neue Wartung“', () => {
     const w = aDatei('src/features/maintenance/WartungenView.tsx');
-    expect(w).toContain('<Button variant="secondary" onClick={() => einplanenFragen(w)}>Baustelle anlegen</Button>');
-    expect(w).not.toContain('<Button onClick={() => einplanenFragen(w)}>Baustelle anlegen</Button>');
+    expect(w).toContain('<Button variant="secondary" groesse="klein" onClick={() => einplanenFragen(w)}>Einplanen</Button>');
+    expect(w).not.toMatch(/<Button (groesse="klein" )?onClick=\{\(\) => einplanenFragen/);
   });
 
-  it('die öffentliche Annahme zeigt Datumswerte in Plex Mono und bleibt ohne App-Hülle', () => {
+  it('die öffentliche Annahme zeigt Datumswerte mit gleich breiten Ziffern und bleibt ohne App-Hülle', () => {
     const a = aDatei('src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx');
-    expect(a).toContain('<Angabe wort="Gültig bis"><span className="mono">{datumAT(q.validUntil)}</span></Angabe>');
+    expect(a).toContain('<Angabe wort="Angebotsdatum"><span className="mono">{datumAT(q.quoteDate)}</span></Angabe>');
     expect(a).not.toMatch(/from '@\/app\/(Layout|Navigation)'/);
   });
 });

@@ -352,7 +352,7 @@ describe('Der Abschnitt „Annahme per Link“', () => {
   it('scheitert das Laden, sagt ein Teilfehler es — das Angebot bleibt lesbar', async () => {
     listAngebotLinks.mockRejectedValueOnce(new Error('kein Netz'));
     zeige();
-    expect(await screen.findByText(/die Annahme-Links/)).toBeInTheDocument();
+    expect(await screen.findByText(/Die Annahme-Links konnten nicht geladen werden/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Positionen (1)' })).toBeInTheDocument();
   });
 });
@@ -398,7 +398,7 @@ describe('Rechtstexte, Bestätigung, Rücknahme und Widerruf (K-4)', () => {
     links = [{ ...ANGENOMMEN, bestaetigung: { zustand: 'versendet', am: '2026-11-05T13:06:00Z' } }];
     zeige();
     const karte = (await screen.findByRole('heading', { name: 'Annahme per Link' })).closest('section')!;
-    expect(within(karte).getByText('Verbraucher · AGB und Belehrung gelesen · kein Beginn vor Fristende verlangt · Rücktrittsfrist bis 19.11.2026'))
+    expect(within(karte).getByText('Verbraucher, AGB und Belehrung gelesen, kein Beginn vor Fristende verlangt, Rücktrittsfrist bis 19.11.2026'))
       .toBeInTheDocument();
     expect(within(karte).getByText('Bestätigung der Annahme an maria@example.at versendet am 05.11.2026, 14:06')).toBeInTheDocument();
     expect(within(karte).queryByRole('button', { name: 'Erneut senden' })).toBeNull();

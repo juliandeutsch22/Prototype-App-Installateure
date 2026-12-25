@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { handlung } from './handlung';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Customer, Role, Wartung } from '@/types';
 import { kundeWaehlen } from './kundenAuswahl';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * Die Wartungsansicht — geprüft wird der ABLAUF, nicht die Liste.
@@ -93,6 +94,8 @@ let baustellen: { projectNumber: string }[] = [];
 const createProject = vi.fn<(a0: string, a1: Record<string, unknown>) => Promise<string>>(
   async () => 'p-neu',
 );
+/** D2-B11: die laufenden Baustellen des Kunden im Dialog „Erledigt“. */
+const laufende = vi.fn<(c: string, kunde: string) => Promise<unknown[]>>(async () => []);
 const listRecentProjects = vi.fn(async () => baustellen);
 const reserveProjectNumber = vi.fn<(a0: string, a1: unknown) => Promise<string | null>>(
   async () => 'B-2026-0015',
@@ -111,6 +114,9 @@ vi.mock('@/lib/db/projects', () => ({
   createProject: (c: string, p: Record<string, unknown>) => createProject(c, p),
   reserveProjectNumber: (c: string, o: unknown) => reserveProjectNumber(c, o),
   // A11: nach „Erledigt“ die eingeplante Baustelle — offen bietet die Meldung das Abschließen an.
+  listLaufendeDesKunden: (c: string, k: string) => laufende(c, k),
+  searchProjects: vi.fn(async () => []),
+  listProjectsByIds: vi.fn(async () => []),
   listProjectsByNumbers: async (_c: string, nummern: string[]) =>
     nummern.map((n) => ({ id: `p-${n}`, companyId: 'perl', projectNumber: n, customerName: 'X', status: 'Aktiv' })),
 }));
@@ -170,6 +176,9 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  // Der Entwurf eines „Neu“-Fensters lebt über das Schließen hinaus — nicht in die nächste Prüfung.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('chef', 'perl');
   rolle = 'Geschäftsführung';
   bestand = [
     wartung('w1', 'Bäckerei Stein', '2026-04-10', { zuletztAm: '2025-04-10' }),
@@ -264,7 +273,7 @@ describe('Wartungen', () => {
     zeichne();
     const an = await anstehendeZeilen();
     // 10. April bis 1. Juni sind 52 Tage.
-    expect(an.getByText('Seit 52 Tagen überfällig.')).toBeTruthy();
+    expect(an.getByText('Seit 52 Tagen überfällig')).toBeTruthy();
   });
 
   it('trägt eine erledigte Wartung ein und rückt den Termin nach', async () => {
@@ -373,9 +382,9 @@ describe('Wartungen', () => {
     await geladen();
 
     await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
-    await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
     await nutzer.type(screen.getByLabelText('Anlage'), 'Therme im Stiegenhaus');
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
 
     expect(createWartung).not.toHaveBeenCalled();
     expect(await screen.findByText(/Ohne Termin wüsste niemand/)).toBeTruthy();
@@ -413,7 +422,7 @@ describe('Wartungen', () => {
     await geladen();
 
     await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
-    await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
     await nutzer.type(screen.getByLabelText('Anlage'), 'Therme');
     await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
     await nutzer.type(screen.getByLabelText('Hersteller'), 'Vaillant');
@@ -421,7 +430,7 @@ describe('Wartungen', () => {
     await nutzer.type(screen.getByLabelText('Seriennummer'), '21184500');
     await nutzer.type(screen.getByLabelText('Baujahr'), '2018');
     await nutzer.type(screen.getByLabelText(/Preis je Wartung/), '149');
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
 
     await waitFor(() => expect(createWartung).toHaveBeenCalled());
     expect((createWartung.mock.calls[0] as unknown[])[1]).toMatchObject({
@@ -439,12 +448,12 @@ describe('Wartungen', () => {
     zeichne();
     await geladen();
     await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
-    await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
     await nutzer.type(screen.getByLabelText('Anlage'), 'Therme');
     await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-12-01');
     expect(screen.getByLabelText('Zuletzt gewartet')).toHaveAttribute('max', HEUTE);
     expect(screen.getByText(/Der Tag liegt in der Zukunft/)).toBeTruthy();
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
     expect(createWartung).not.toHaveBeenCalled();
   });
 
@@ -453,17 +462,17 @@ describe('Wartungen', () => {
     zeichne();
     await geladen();
     await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
-    await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
     await nutzer.type(screen.getByLabelText('Anlage'), 'Therme');
     await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
     await nutzer.type(screen.getByLabelText('Baujahr'), '2030');
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
     expect(createWartung).not.toHaveBeenCalled();
     expect(screen.getAllByText(/Das Baujahr liegt in der Zukunft — höchstens 2026/).length).toBeGreaterThan(0);
 
     await nutzer.clear(screen.getByLabelText('Baujahr'));
     await nutzer.type(screen.getByLabelText('Baujahr'), '2026');
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
     await waitFor(() => expect(createWartung).toHaveBeenCalled());
   });
 });
@@ -489,7 +498,7 @@ describe('Baustelle aus einer Wartung', () => {
     zeichne();
     await screen.findAllByText(/Bäckerei Stein/);
     await vi.waitFor(() => expect(naechsteNummernImJahr).toHaveBeenCalled());
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
     expect(await screen.findByLabelText(/Projektnummer/)).toHaveValue('B-2031-0003');
     expect(screen.getByText('Vorgeschlagen nach dem Schema des Betriebs — änderbar.')).toBeInTheDocument();
   });
@@ -500,7 +509,7 @@ describe('Baustelle aus einer Wartung', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await screen.findAllByText(/Bäckerei Stein/);
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
     expect(await screen.findByLabelText(/Projektnummer/)).toHaveValue('B-2026-0015');
     expect(screen.getByText(/Beispiel nach dem Schema des Betriebs, ohne Verbindung zum Server/)).toBeInTheDocument();
   });
@@ -519,7 +528,7 @@ describe('Baustelle aus einer Wartung', () => {
     zeichne();
 
     await screen.findAllByText(/Bäckerei Stein/);
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
 
     /*
       VORGESCHLAGEN NACH DEM SCHEMA DES BETRIEBS, vergeben aus dem Zähler —
@@ -529,7 +538,7 @@ describe('Baustelle aus einer Wartung', () => {
     const feld = await screen.findByLabelText(/Projektnummer/);
     expect(feld).toHaveValue('B-2026-0015');
 
-    await nutzer.click(handlung({ name: 'Anlegen' }));
+    await nutzer.click(handlung({ name: 'Baustelle anlegen' }));
 
     await vi.waitFor(() => expect(wartungEinplanen).toHaveBeenCalledWith('w1', null, 'B', '2026-04-10'));
     expect(createProject).not.toHaveBeenCalled();
@@ -543,11 +552,11 @@ describe('Baustelle aus einer Wartung', () => {
     const nutzer = userEvent.setup();
     zeichne();
     await screen.findAllByText(/Bäckerei Stein/);
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
     const feld = await screen.findByLabelText(/Projektnummer/);
     await nutzer.clear(feld);
     await nutzer.type(feld, 'HV-Nord-7');
-    await nutzer.click(handlung({ name: 'Anlegen' }));
+    await nutzer.click(handlung({ name: 'Baustelle anlegen' }));
 
     await vi.waitFor(() => expect(wartungEinplanen).toHaveBeenCalledWith('w1', 'HV-Nord-7', 'B', '2026-04-10'));
     expect(reserveProjectNumber).not.toHaveBeenCalled();
@@ -566,12 +575,12 @@ describe('Baustelle aus einer Wartung', () => {
     zeichne();
 
     await screen.findAllByText(/Bäckerei Stein/);
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
 
     const feld = await screen.findByLabelText(/Projektnummer/);
     await nutzer.clear(feld);
     await nutzer.type(feld, '2026-014');
-    await nutzer.click(handlung({ name: 'Anlegen' }));
+    await nutzer.click(handlung({ name: 'Baustelle anlegen' }));
 
     expect(await screen.findByText(/schon vergeben/)).toBeInTheDocument();
     expect(createProject).not.toHaveBeenCalled();
@@ -583,7 +592,7 @@ describe('Baustelle aus einer Wartung', () => {
 
     await screen.findAllByText(/Bäckerei Stein/);
     expect(screen.getAllByText(/Eingeplant auf Baustelle/).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Baustelle anlegen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einplanen' })).not.toBeInTheDocument();
   });
 
   it('füllt den Erledigt-Dialog mit der eingeplanten Baustelle', async () => {
@@ -595,7 +604,10 @@ describe('Baustelle aus einer Wartung', () => {
 
     await screen.findAllByText(/Bäckerei Stein/);
     await nutzer.click((await screen.findAllByRole('button', { name: 'Erledigt' }))[0]);
-    expect(await screen.findByLabelText(/Baustelle/)).toHaveValue('2026-014');
+    const dialog = await screen.findByRole('dialog', { name: 'Wartung erledigt eintragen' });
+    expect(within(dialog).getByText('Bäckerei Stein (2026-014)')).toBeInTheDocument();
+    await nutzer.click(handlung({ name: 'Eintragen' }, dialog));
+    expect(wartungErledigt).toHaveBeenCalledWith('w1', expect.objectContaining({ projectNumber: '2026-014' }));
   });
 
   it('bietet an einer erst im Herbst fälligen Wartung nichts zum Anlegen', async () => {
@@ -609,12 +621,12 @@ describe('Baustelle aus einer Wartung', () => {
     expect(await screen.findByText(/steht keine Wartung an/)).toBeInTheDocument();
     await alleZeigen(nutzer);
     await screen.findAllByText(/Familie Huber/);
-    expect(screen.queryByRole('button', { name: 'Baustelle anlegen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einplanen' })).not.toBeInTheDocument();
     // Auch nicht im Seitenfenster der Anlage, wo alle Schritte stehen.
     await nutzer.click(handlung({ name: /^Familie Huber/ }));
     const fenster = await screen.findByRole('dialog', { name: 'Wartung' });
     expect(handlung({ name: 'Erledigt' }, fenster)).toBeInTheDocument();
-    expect(within(fenster).queryByRole('button', { name: 'Baustelle anlegen' })).toBeNull();
+    expect(within(fenster).queryByRole('button', { name: 'Einplanen' })).toBeNull();
   });
 });
 
@@ -671,6 +683,18 @@ describe('Wartungen auf der Linie „Lot“', () => {
     expect(screen.getAllByRole('button', { name: 'Erledigt' })).toHaveLength(25);
   });
 
+  it('ein Weg am Listenende: erst die Gruppe ganz, dann nachladen — der Satz bleibt (D2-B11)', async () => {
+    const nutzer = userEvent.setup();
+    bestand = Array.from({ length: 200 }, (_, i) => wartung(`u${i}`, `Kunde ${i}`, i < 25 ? '2026-05-01' : '2027-01-01'));
+    zeichne();
+    const satz = '200 von möglicherweise mehr geladen. Die Suche geht nur über diese.';
+    expect(await screen.findByText(satz)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Weitere Vereinbarungen laden' })).toBeNull();
+    await nutzer.click(handlung({ name: 'und 5 weitere anzeigen' }));
+    expect(handlung({ name: 'Weitere Vereinbarungen laden' })).toBeInTheDocument();
+    expect(screen.getByText(satz)).toBeInTheDocument();
+  });
+
   it('zeigt einen Suchfehler mit Wiederholen und verwechselt ihn nicht mit fehlenden Treffern', async () => {
     suchen.mockRejectedValueOnce(new Error('Netz fehlt'));
     zeichne(); await geladen();
@@ -713,11 +737,11 @@ describe('Wartungen auf der Linie „Lot“', () => {
     expect(within(punkte[0]).getByText('10.04.2025')).toBeInTheDocument();
 
     // Gegenprobe zur Herbst-Wartung: die überfällige ohne Baustelle bietet das Anlegen an.
-    expect(handlung({ name: 'Baustelle anlegen' }, fenster)).toBeInTheDocument();
+    expect(handlung({ name: 'Einplanen' }, fenster)).toBeInTheDocument();
     // „Bearbeiten“ steht unter „Steht an“ hier, nicht in der Zeile.
     expect(screen.getAllByRole('button', { name: 'Bearbeiten' })).toHaveLength(1);
     await nutzer.click(handlung({ name: 'Bearbeiten' }, fenster));
-    expect(await screen.findByRole('dialog', { name: 'Wartung ändern' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Wartung bearbeiten' })).toBeInTheDocument();
     expect(screen.getByLabelText('Anlage')).toHaveValue('Therme Vaillant ecoTEC');
   });
 
@@ -759,20 +783,20 @@ describe('Wartungen auf der Linie „Lot“', () => {
     expect(within(fenster).getAllByText('Gewartet')).toHaveLength(1);
   });
 
-  it('trägt je Ansicht ihren zweiten Schritt: „Baustelle anlegen“ unter „Steht an“, „Bearbeiten“ unter „Alle“', async () => {
+  it('trägt je Ansicht ihren zweiten Schritt: „Einplanen“ unter „Steht an“, „Bearbeiten“ unter „Alle“', async () => {
     const nutzer = userEvent.setup();
     zeichne();
     const an = await anstehendeZeilen();
     const zeile = () => screen.getByText(/Bäckerei Stein/).closest('li') as HTMLElement;
-    expect(handlung({ name: 'Baustelle anlegen' }, zeile())).toBeInTheDocument();
+    expect(handlung({ name: 'Einplanen' }, zeile())).toBeInTheDocument();
     expect(an.queryByRole('button', { name: /^Wartung .* bearbeiten$/ })).toBeNull();
 
     await alleZeigen(nutzer);
     expect(handlung({ name: /^Wartung .* bearbeiten$/ }, zeile())).toBeInTheDocument();
-    expect(within(zeile()).queryByRole('button', { name: 'Baustelle anlegen' })).toBeNull();
+    expect(within(zeile()).queryByRole('button', { name: 'Einplanen' })).toBeNull();
     // Ohne Seitenfenster direkt ins Formular — wie vor dem Umbau aus der Karte „Alle Vereinbarungen“.
     await nutzer.click(handlung({ name: /^Wartung .* bearbeiten$/ }, zeile()));
-    expect(await screen.findByRole('dialog', { name: 'Wartung ändern' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Wartung bearbeiten' })).toBeInTheDocument();
   });
 
   it('Gegenprobe: eine ruhende Vereinbarung hat keinen „jetzt“-Punkt', async () => {
@@ -791,7 +815,7 @@ describe('Wartungen auf der Linie „Lot“', () => {
     await nutzer.click(await waitFor(() => handlung({ name: /Bäckerei Stein/ })));
     const fenster = await screen.findByRole('dialog', { name: 'Wartung' });
     expect(within(fenster).getByRole('list', { name: 'Wartungen dieser Anlage' })).toBeInTheDocument();
-    expect(within(fenster).queryByRole('button', { name: /Bearbeiten|Erledigt|Baustelle anlegen/ })).toBeNull();
+    expect(within(fenster).queryByRole('button', { name: /Bearbeiten|Erledigt|Einplanen/ })).toBeNull();
   });
 });
 
@@ -1077,13 +1101,13 @@ describe('Neu für diesen Kunden (V3)', () => {
 });
 
 /* V4 (Durchsicht 15.11.2026): „Jetzt im Einsatzplan einteilen“ führte nicht hin — die Meldung trägt den Sprung. */
-describe('Der nächste Schritt nach „Baustelle anlegen“ (V4)', () => {
+describe('Der nächste Schritt nach „Einplanen“ (V4)', () => {
   it('die Meldung bietet „Einsatz planen“ an', async () => {
     const nutzer = userEvent.setup();
     zeichne();
     await screen.findAllByText(/Bäckerei Stein/);
-    await nutzer.click((await screen.findAllByRole('button', { name: 'Baustelle anlegen' }))[0]);
-    await nutzer.click(await waitFor(() => handlung({ name: 'Anlegen' })));
+    await nutzer.click((await screen.findAllByRole('button', { name: 'Einplanen' }))[0]);
+    await nutzer.click(await waitFor(() => handlung({ name: 'Baustelle anlegen' })));
     expect(await waitFor(() => handlung({ name: 'Einsatz planen' }))).toBeInTheDocument();
   });
 });
@@ -1100,16 +1124,16 @@ describe('Neue Wartung — die Kennung', () => {
     await geladen();
     const ausfuellen = async (anlage: string) => {
       await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
-      await kundeWaehlen(nutzer, 'Hausverwaltung Nord');
+      await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
       await nutzer.type(screen.getByLabelText('Anlage'), anlage);
       await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
-      await nutzer.click(handlung({ name: 'Speichern' }));
+      await nutzer.click(handlung({ name: 'Wartung anlegen' }));
     };
     createWartung.mockRejectedValueOnce(new Error('Failed to fetch'));
     await ausfuellen('Therme');
     await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(handlung({ name: 'Speichern' })).toBeEnabled());
-    await nutzer.click(handlung({ name: 'Speichern' }));
+    await waitFor(() => expect(handlung({ name: 'Wartung anlegen' })).toBeEnabled());
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
     await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByLabelText('Anlage')).toBeNull());
     await ausfuellen('Boiler');
@@ -1118,5 +1142,212 @@ describe('Neue Wartung — die Kennung', () => {
     expect(a).toMatch(/^[0-9a-f-]{36}$/);
     expect(b).toBe(a);
     expect(c).not.toBe(a);
+  });
+
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — die Wartung des ersten Kunden wäre überschrieben.
+  it('mit einem anderen Kunden ist es eine andere Wartung (K4)', async () => {
+    kunden.push({ id: 'k2', companyId: 'perl', name: 'Familie Berger' });
+    onTestFinished(() => { kunden.pop(); });
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    createWartung.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+    const fenster = await screen.findByRole('dialog', { name: 'Neue Wartung' });
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', fenster);
+    await nutzer.type(screen.getByLabelText('Anlage'), 'Therme');
+    await nutzer.type(screen.getByLabelText('Zuletzt gewartet'), '2026-03-15');
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(handlung({ name: 'Wartung anlegen' })).toBeEnabled());
+    await kundeWaehlen(nutzer, 'Familie Berger', 'Kunde', fenster);
+    await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+    await waitFor(() => expect(createWartung).toHaveBeenCalledTimes(2));
+    const [a, b] = createWartung.mock.calls.map((x) => (x as unknown[])[2] as string);
+    expect(b).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b).not.toBe(a);
+  });
+});
+
+/* Paket 18 der Durchsicht vom 23.11.2026 (25.12.2026). */
+describe('Wartungen: Zeile, Einplanen, Erledigt, Entwurf', () => {
+  const zeileVon = async (name: RegExp) => (await screen.findByRole('button', { name })).closest('li') as HTMLElement;
+  const breite = (schreibtisch: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: schreibtisch && q.includes('min-width'), media: q, addEventListener: () => {}, removeEventListener: () => {},
+  }));
+  afterEach(() => vi.unstubAllGlobals());
+  const ganz = { zuletztAm: '2025-04-10', address: 'Hauptplatz 1', hinweis: 'Schlüssel beim Nachbarn', hersteller: 'Vaillant', preis: 149 };
+
+  it('die Zeile trägt Kunde, Anlage, Ort und Stand — der Rest steht im Fenster (D2-T2)', async () => {
+    bestand = [wartung('w1', 'Bäckerei Stein', '2026-04-10', ganz)];
+    const nutzer = userEvent.setup();
+    zeichne();
+    const zeile = await zeileVon(/Bäckerei Stein/);
+    expect(zeile.querySelector('.zeile-titel')).toHaveTextContent(/^Bäckerei Stein$/);
+    expect(zeile.querySelector('.zeile-meta')).toHaveTextContent(/^Therme Vaillant ecoTEC Hauptplatz 1$/);
+    expect(zeile.querySelector('.zeile-zustand')).toHaveTextContent(/^Seit 52 Tagen überfällig$/);
+    expect(zeile.querySelector('.zeile-pfeil')).not.toBeNull();
+    expect(zeile).not.toHaveTextContent(/alle 12 Monate|Schlüssel|149/);
+    await nutzer.click(handlung({ name: /Bäckerei Stein/ }, zeile));
+    const fenster = await screen.findByRole('dialog', { name: 'Wartung' });
+    for (const x of ['alle 12 Monate', 'Schlüssel beim Nachbarn', 'Vaillant', '€ 149,00 netto', '10.04.2025', '10.04.2026']) {
+      expect(within(fenster).getAllByText(x).length, x).toBeGreaterThan(0);
+    }
+    expect(within(fenster).getByRole('heading', { name: 'Wartung Therme Vaillant ecoTEC' })).toBeInTheDocument();
+  });
+
+  it('am Schreibtisch steht der Termin als Spalte, bei einer ruhenden keiner (D2-P1)', async () => {
+    breite(true);
+    const nutzer = userEvent.setup();
+    zeichne();
+    expect((await zeileVon(/Bäckerei Stein/)).querySelector('.zeile-wert')).toHaveTextContent('10.04.2026');
+    await alleZeigen(nutzer);
+    const ruht = await zeileVon(/^Gasthaus Alt/);
+    expect(ruht.querySelector('.zeile-wert')).toHaveTextContent(/^$/);
+    expect(ruht.querySelector('.zeile-zustand')).toHaveTextContent(/^Ruht$/);
+  });
+
+  it('bleibt gleich: „Erledigt“ und der zweite Schritt sind mit einem Tipp erreichbar (D2-A8)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(within(await zeileVon(/Bäckerei Stein/)).getAllByRole('button')[1]);
+    expect(await screen.findByRole('dialog', { name: 'Wartung erledigt eintragen' })).toBeInTheDocument();
+    await nutzer.click(handlung({ name: 'Abbrechen' }));
+    await nutzer.click(within(await zeileVon(/Bäckerei Stein/)).getAllByRole('button')[2]);
+    expect(await screen.findByLabelText(/Projektnummer/)).toBeInTheDocument();
+  });
+
+  it('„Einplanen“ sagt vorher, dass dafür eine Baustelle entsteht (D2-C6)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(handlung({ name: 'Einplanen' }, await zeileVon(/Bäckerei Stein/)));
+    const dialog = await screen.findByRole('dialog', { name: 'Wartung einplanen' });
+    expect(within(dialog).getByText(/Dafür entsteht eine Baustelle/)).toBeInTheDocument();
+    expect(handlung({ name: 'Baustelle anlegen' }, dialog)).toBeInTheDocument();
+  });
+
+  it('„Eintragen“ ist petrol, „Löschen“ bleibt rot (D2-A4)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(handlung({ name: 'Erledigt' }, await zeileVon(/Bäckerei Stein/)));
+    expect(handlung({ name: 'Eintragen' }).className).not.toMatch(/danger/);
+    await nutzer.click(handlung({ name: 'Abbrechen' }));
+
+    await nutzer.click(handlung({ name: /Bäckerei Stein/ }));
+    await nutzer.click(handlung({ name: 'Bearbeiten' }, await screen.findByRole('dialog', { name: 'Wartung' })));
+    const fenster = await screen.findByRole('dialog', { name: /^Wartung (bearbeiten|ändern)$/ });
+    await nutzer.click(within(fenster).getByRole('button', { name: /^Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Löschen …' }));
+    const frage = await screen.findByRole('dialog', { name: 'Wartung löschen?' });
+    expect(handlung({ name: 'Löschen' }, frage).className).toMatch(/danger/);
+  });
+
+  it('die Baustelle zu „Erledigt“ wird aus denen des Kunden gewählt und lässt sich wieder weglassen (D2-B11)', async () => {
+    laufende.mockClear();
+    laufende.mockResolvedValue([{ id: 'p9', companyId: 'perl', projectNumber: 'B-2026-0009', customerName: 'Bäckerei Stein', status: 'Aktiv' }]);
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(handlung({ name: 'Erledigt' }, await zeileVon(/Bäckerei Stein/)));
+    const dialog = await screen.findByRole('dialog', { name: 'Wartung erledigt eintragen' });
+    // Ungefragt sucht der Dialog nichts: er stünde kurz da und wüchse dann.
+    expect(laufende).not.toHaveBeenCalled();
+    await nutzer.click(handlung({ name: 'Baustelle zuordnen' }, dialog));
+    expect(within(dialog).getByLabelText('Baustelle (freiwillig)')).toBeInTheDocument();
+    await nutzer.click(await within(dialog).findByRole('button', { name: /B-2026-0009/ }));
+    await nutzer.click(handlung({ name: 'Ohne Baustelle eintragen' }, dialog));
+    await nutzer.click(handlung({ name: 'Baustelle zuordnen' }, dialog));
+    await nutzer.click(await within(dialog).findByRole('button', { name: /B-2026-0009/ }));
+    await nutzer.click(handlung({ name: 'Eintragen' }, dialog));
+    await waitFor(() => expect(wartungErledigt).toHaveBeenCalledWith('w1', expect.objectContaining({ projectNumber: 'B-2026-0009' })));
+  });
+
+  it('eine angefangene Wartung bleibt beim Schließen stehen, und das Fenster sagt es (D2-B3)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+    await nutzer.type(screen.getByLabelText('Anlage'), 'Therme im Keller');
+    await nutzer.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByLabelText('Anlage')).toBeNull());
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+    expect(screen.getByLabelText('Anlage')).toHaveValue('Therme im Keller');
+    await nutzer.click(screen.getByRole('button', { name: 'Entwurf verwerfen' }));
+    expect(screen.getByLabelText('Anlage')).toHaveValue('');
+  });
+
+  it('beim Bearbeiten fragt das Schließen — ohne Änderung nicht (D2-B3)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    const bearbeiten = async () => {
+      await nutzer.click(handlung({ name: /Bäckerei Stein/ }, await zeileVon(/Bäckerei Stein/)));
+      await nutzer.click(handlung({ name: 'Bearbeiten' }, await screen.findByRole('dialog', { name: 'Wartung' })));
+      await screen.findByLabelText('Hinweis');
+    };
+    await bearbeiten();
+    await nutzer.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByLabelText('Hinweis')).toBeNull());
+    await bearbeiten();
+    await nutzer.type(screen.getByLabelText('Hinweis'), 'x');
+    await nutzer.keyboard('{Escape}');
+    expect(await screen.findByRole('dialog', { name: 'Ungespeicherte Änderungen verwerfen?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Hinweis')).toHaveValue('x');
+  });
+
+  it('nach dem Anlegen bietet die Meldung die Wartung an — aus der Akte den Weg zurück (D2-I3)', async () => {
+    const nutzer = userEvent.setup();
+    const { unmount } = zeichne();
+    await geladen();
+    const anlegen = async () => {
+      await nutzer.type(await screen.findByLabelText('Anlage'), 'Therme');
+      fireEvent.change(screen.getByLabelText('Nächster Termin'), { target: { value: '2027-03-01' } });
+      bestand = [...bestand, wartung('neu', 'Hausverwaltung Nord', '2027-03-01', { hinweis: 'gerade angelegt' })];
+      await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+    };
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+    await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
+    await anlegen();
+    await nutzer.click(await waitFor(() => handlung({ name: 'Wartung öffnen' })));
+    expect(within(await screen.findByRole('dialog', { name: 'Wartung' })).getByText('gerade angelegt')).toBeInTheDocument();
+    unmount();
+
+    render(<MemoryRouter initialEntries={['/wartungen?neu=fuer&kunde=k1']}><ToastProvider><WartungenView /></ToastProvider></MemoryRouter>);
+    await anlegen();
+    expect(await waitFor(() => handlung({ name: 'Zum Kunden' }))).toBeInTheDocument();
+  });
+
+  /*
+    K1 der Gegenlesung: steht die neue Wartung nicht unter den geladenen,
+    geschah auf „Wartung öffnen“ nichts. GEGENPROBE (gesehen): kein Fenster.
+  */
+  it('„Wartung öffnen“ holt eine, die nicht geladen ist — und sagt es, wenn es sie nicht gibt', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await geladen();
+    for (const da of [true, false]) {
+      await nutzer.click(screen.getAllByRole('button', { name: 'Neue Wartung' })[0]);
+      await kundeWaehlen(nutzer, 'Hausverwaltung Nord', 'Kunde', await screen.findByRole('dialog', { name: 'Neue Wartung' }));
+      await nutzer.type(await screen.findByLabelText('Anlage'), 'Therme');
+      fireEvent.change(screen.getByLabelText('Nächster Termin'), { target: { value: '2027-03-01' } });
+      getWartung.mockResolvedValue(da ? wartung('neu', 'Hausverwaltung Nord', '2027-03-01', { hinweis: 'weit hinten' }) : null);
+      await nutzer.click(handlung({ name: 'Wartung anlegen' }));
+      await waitFor(() => expect(screen.queryByLabelText('Anlage')).toBeNull());
+      await nutzer.click(await waitFor(() => handlung({ name: 'Wartung öffnen' })));
+      if (da) {
+        const fenster = await screen.findByRole('dialog', { name: 'Wartung' });
+        expect(await within(fenster).findByText('weit hinten')).toBeInTheDocument();
+        await nutzer.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Wartung' })).toBeNull());
+      } else expect(await screen.findByText('Diese Wartung gibt es nicht (mehr).')).toBeInTheDocument();
+    }
+  });
+
+  it('scheitert das Eintragen, steht der Satz der Stelle da und nicht die Meldung der Datenbank', async () => {
+    wartungErledigt.mockRejectedValueOnce(new Error('violates check constraint "x"'));
+    const nutzer = userEvent.setup();
+    zeichne();
+    await nutzer.click(handlung({ name: 'Erledigt' }, await zeileVon(/Bäckerei Stein/)));
+    await nutzer.click(handlung({ name: 'Eintragen' }));
+    expect(await screen.findByText(/Die Wartung konnte nicht eingetragen werden/)).toBeInTheDocument();
+    expect(screen.queryByText(/violates check/)).toBeNull();
   });
 });

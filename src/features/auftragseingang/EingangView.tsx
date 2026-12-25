@@ -126,7 +126,8 @@ export default function EingangView() {
   const [dublette, setDublette] = useState<{ aktion: 'kunde' | 'baustelle' | 'angebot'; gleiche: WithId<Customer>[] } | null>(null);
   const [abrechnung, setAbrechnung] = useState<Abrechnungsart>('Regie');
   const [grund, setGrund] = useState('');
-  const [bearbeiten, setBearbeiten] = useState(false);
+  /** Das Fenster „Eingang bearbeiten“ — es lebt je Öffnen (`nr`) und zeigt so immer den gespeicherten Stand. */
+  const [bearbeiten, setBearbeiten] = useState({ nr: 0, offen: false });
   const [besichtigung, setBesichtigung] = useState(false);
   const [personen, setPersonen] = useState<AppUser[]>([]);
 
@@ -241,6 +242,7 @@ export default function EingangView() {
   const z = zustandVon(e);
 
   const neuLaden = () => setVersuch((v) => v + 1);
+  const bearbeitenOeffnen = () => setBearbeiten((b) => ({ nr: b.nr + 1, offen: true }));
 
   async function schritt(lauf: () => Promise<void>) {
     setBusy(true);
@@ -311,14 +313,14 @@ export default function EingangView() {
 
   const menue: RowMenuItem[] = [];
   if (offen && buero && neuerKunde && kundePflegen) menue.push({ label: 'Kunde anlegen', onSelect: () => void mitPruefung('kunde') });
-  if (offen && fuehrung) menue.push({ label: 'Bearbeiten', onSelect: () => setBearbeiten(true) });
+  if (offen && fuehrung) menue.push({ label: 'Bearbeiten', onSelect: () => bearbeitenOeffnen() });
   // Ohne einen Weg daneben (etwa die Buchhaltung) bleibt das Ablehnen im Menü.
   if (offen && buero && !wege) menue.push({ label: 'Ablehnen', onSelect: ablehnen });
   if ((offen || e.stand === 'abgelehnt') && fuehrung) menue.push({ label: 'Löschen', danger: true, onSelect: () => setFrage('loeschen') });
 
   const hauptaktion = (() => {
     if (offen && fuehrung) return undefined;
-    if (offen && buero) return <Button onClick={() => setBearbeiten(true)}>Bearbeiten</Button>;
+    if (offen && buero) return <Button onClick={() => bearbeitenOeffnen()}>Bearbeiten</Button>;
     if ((e.stand === 'abgelehnt' || zielWeg || imPapierkorb) && buero) {
       return (
         <Button loading={busy} onClick={() => void schritt(async () => {
@@ -369,7 +371,8 @@ export default function EingangView() {
         }]
       : []),
     e.stand === 'offen'
-      ? { titel: 'Offen', text: ohneKunde ? 'Ohne Kunden — bitte einen wählen, bevor er übernommen wird.' : 'Wartet darauf, Baustelle oder Angebot zu werden.', jetzt: true }
+      // Worauf ein offener Eingang wartet, steht in der Hilfe — es ist bei jedem dasselbe (D2-T18).
+      ? { titel: 'Offen', text: ohneKunde ? 'Ohne Kunden — bitte einen wählen, bevor er übernommen wird.' : undefined, jetzt: true }
       : e.stand === 'abgelehnt'
         ? {
             titel: 'Abgelehnt',
@@ -436,7 +439,8 @@ export default function EingangView() {
           )}
         </Angabe>
         <Angabe wort="Quelle">{QUELLE_TEXT[e.quelle]}</Angabe>
-        <Angabe wort="Nummer des Auftraggebers">{e.auftraggeberNummer}</Angabe>
+        {/* Freiwillig und meist leer — dann steht sie nicht da (D2-T10). */}
+        {e.auftraggeberNummer?.trim() && <Angabe wort="Nummer des Auftraggebers">{e.auftraggeberNummer}</Angabe>}
         <Angabe wort="Dringlichkeit">{DRINGLICHKEIT_TEXT[e.dringlichkeit]}</Angabe>
         <Angabe wort="Wunschtermin">{e.wunschtermin ? datumAT(e.wunschtermin) : null}</Angabe>
       </dl>
@@ -493,6 +497,14 @@ export default function EingangView() {
           </span>
         }
         action={hauptaktion}
+        hilfeZu="Eingang"
+        hilfe={
+          <>
+            Ein offener Eingang wartet darauf, Baustelle oder Angebot zu werden — oder abgelehnt zu
+            werden. Beides lässt sich nachsehen: der Stand zeigt, wann und durch wen, und führt zu
+            dem, was daraus wurde. Ein abgelehnter lässt sich wieder öffnen.
+          </>
+        }
         mehr={menue.length > 0 ? <RowMenu about={`Eingang ${e.nummer}`} items={menue} /> : undefined}
       />
 
@@ -514,23 +526,23 @@ export default function EingangView() {
       )}
 
       <Aktenspalten
-        // Zu entscheiden ist mit dem Anliegen vor Augen — der bisherige Verlauf steht dann dahinter.
-        telefon={entscheiden ? [anliegen, entscheiden, angaben, stand] : [stand, anliegen, angaben]}
+        // Offen zählt, worum es geht (D2-C1); erledigt, was daraus wurde.
+        telefon={offen ? [anliegen, entscheiden, angaben, stand] : [stand, anliegen, angaben]}
         links={[anliegen, entscheiden, angaben]}
         rechts={[stand]}
       />
 
-      <BottomSheet open={bearbeiten} onClose={() => setBearbeiten(false)} label="Eingang bearbeiten" auchBreit titel="Eingang bearbeiten" stempel={e.nummer}>
-        {bearbeiten && (
-          <EingangFormular
-            companyId={companyId}
-            eingang={e}
-            mitLiegenschaft={liegenschaftenAn}
-            onGespeichert={() => { setBearbeiten(false); neuLaden(); }}
-            onAbbrechen={() => setBearbeiten(false)}
-          />
-        )}
-      </BottomSheet>
+      {bearbeiten.nr > 0 && (
+        <EingangFormular
+          key={bearbeiten.nr}
+          offen={bearbeiten.offen}
+          companyId={companyId}
+          eingang={e}
+          mitLiegenschaft={liegenschaftenAn}
+          onGespeichert={() => { setBearbeiten({ ...bearbeiten, offen: false }); neuLaden(); }}
+          onSchliessen={() => setBearbeiten({ ...bearbeiten, offen: false })}
+        />
+      )}
 
       {e.customerId && (
         <TerminFormular
@@ -617,7 +629,16 @@ export default function EingangView() {
           void postenNeuLaden();
           setFrage(null);
           toast.success(r.neu ? `Angebot ${r.quoteNumber} angelegt` : `Das Angebot ${r.quoteNumber} gab es schon`);
+          /*
+            INS FORMULAR, NICHT AUF DIE AKTE (A-12): der Entwurf trägt nur Kunde und
+            Anliegen — jetzt kommen die Positionen. Gab es das Angebot schon und
+            ist es kein Entwurf mehr, bleibt die Akte: geändert wird dort nichts.
+            Sie liegt auch sonst im Verlauf davor: „Abbrechen“ und „Zurück“ führen
+            sonst in den übernommenen Eingang statt auf das neue Angebot.
+          */
+          const entwurf = r.neu || (await getQuote(companyId, r.quoteId).catch(() => null))?.status === 'Entwurf';
           navigate(`/quotes/${r.quoteId}`);
+          if (entwurf) navigate(`/quotes?bearbeiten=${r.quoteId}`);
         }}
       />
 

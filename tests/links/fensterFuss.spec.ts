@@ -26,9 +26,13 @@ type Fall = {
   ausnahme?: Partial<Record<390 | 1440, string>>;
 };
 
-const zeilenmenue = (eintrag: string): Weg => async (page) => {
+const zeilenmenue = (eintrag: string) => async (page: Page) => {
   await page.locator('main .zeile button[aria-haspopup="menu"]').first().click();
   await page.getByRole('menuitem', { name: eintrag, exact: true }).click();
+};
+const aendern = async (page: Page) => {
+  const feld = page.getByRole('dialog').locator('input:visible').first();
+  await feld.fill(`${await feld.inputValue()} neu`);
 };
 /**
  * Bearbeiten einer Akte: die Speicherleiste kommt mit der ersten Änderung.
@@ -40,8 +44,7 @@ const akteAendern: Weg = async (page, breite) => {
     await page.locator('.seitenkopf-rechts button[aria-haspopup="menu"], .plankopf button[aria-haspopup="menu"]').first().click();
     await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
   } else await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
-  const feld = page.getByRole('dialog').locator('input:visible').first();
-  await feld.fill(`${await feld.inputValue()} neu`);
+  await aendern(page);
 };
 
 const FAELLE: Fall[] = [
@@ -54,12 +57,12 @@ const FAELLE: Fall[] = [
   { fenster: 'Artikel', pfad: '/lager', weg: 'zeile', haupt: 'Wareneingang' },
   { fenster: 'Handwerksschein', pfad: '/worksheets', weg: 'zeile', haupt: 'Weiterbearbeiten' },
   { fenster: 'Antrag stellen', pfad: '/vacations', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390 },
-  { fenster: 'Neuer Eingang', pfad: '/eingaenge', weg: 'haupt', haupt: 'Eingang erfassen' },
+  { fenster: 'Neuer Eingang', pfad: '/eingaenge', weg: 'haupt', haupt: 'Eingang anlegen' },
   { fenster: 'Einsatz planen', pfad: '/assignments/woche', weg: 'haupt', haupt: 'Speichern' },
   { fenster: 'Neuer Kunde', pfad: '/customers', weg: 'haupt', haupt: 'Kunde anlegen' },
-  { fenster: 'Kunde bearbeiten (Liste)', pfad: '/customers', weg: zeilenmenue('Bearbeiten'), haupt: 'Änderungen speichern' },
-  { fenster: 'Neue Baustelle', pfad: '/admin-projects', weg: 'haupt', haupt: 'Anlegen' },
-  { fenster: 'Neue Wartung', pfad: '/wartungen', weg: 'haupt', haupt: 'Speichern' },
+  { fenster: 'Kunde bearbeiten (Liste)', pfad: '/customers', weg: async (page) => { await zeilenmenue('Bearbeiten')(page); await aendern(page); }, haupt: 'Speichern' },
+  { fenster: 'Neue Baustelle', pfad: '/admin-projects', weg: 'haupt', haupt: 'Baustelle anlegen' },
+  { fenster: 'Neue Wartung', pfad: '/wartungen', weg: 'haupt', haupt: 'Wartung anlegen' },
   { fenster: 'Wartung', pfad: '/wartungen', weg: 'zeile', haupt: 'Erledigt' },
   { fenster: 'Material zurückgeben', pfad: '/material', rolle: 'Mitarbeiter', weg: 'zeile', haupt: 'Retoure erfassen' },
   { fenster: 'Sonderurlaub: Antrag stellen', pfad: '/sonderurlaub', rolle: 'Mitarbeiter', weg: 'haupt', haupt: 'Antrag einreichen', nur: 390 },

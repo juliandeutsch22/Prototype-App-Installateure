@@ -61,7 +61,7 @@ const tagessoll: Format = (w) => {
   if (leer(w) || typeof w !== 'object') return '—';
   const soll = w as Record<string, unknown>;
   return WOCHENTAGE.filter(([n]) => soll[String(n)] != null)
-    .map(([n, t]) => `${t} ${ZAHL.format(Number(soll[String(n)]))} Std.`).join(' · ') || '—';
+    .map(([n, t]) => `${t} ${ZAHL.format(Number(soll[String(n)]))} Std.`).join(', ') || '—';
 };
 const einstufung = auswahl(Object.fromEntries(EINSTUFUNGEN.map((e) => [e.wert, e.name])));
 const kundenart = auswahl({ privat: 'Privatperson', unternehmen: 'Unternehmen' });
@@ -158,6 +158,7 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['kalkulierte_stunden', 'Kalkulierte Stunden', stunden],
     ...RABATT_UND_SUMMEN,
     ['notes', 'Anmerkungen', text],
+    ['bedingungen', 'Bedingungen', text],
     // M02c: Liegenschaft und Top — die Bezeichnungen; die Kennungen sind ausgenommen.
     ['liegenschaft_bezeichnung', 'Liegenschaft', text],
     ['top_bezeichnung', 'Top', text],

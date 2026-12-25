@@ -4,12 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { canAccess } from '@/app/navigation';
 import { annahmeZuruecknehmen, getQuote, listFassungen, updateQuote } from '@/lib/db/quotes';
-import { baustelleVerwendung } from '@/lib/db/projects';
+import { baustelleVerwendung, listProjectsByIds } from '@/lib/db/projects';
 import { nachtragFolge, ruecknahmeFolge } from '@/features/projects/baustelleVerwendung';
 import { TextareaField } from '@/components/Field';
 import { listCustomersByIds } from '@/lib/db/customers';
 import { belegFirma } from '@/lib/db/aussteller';
-import { darfAngeboteSchreiben, isGF } from '@/lib/permissions';
+import { canInvoice, darfAngeboteSchreiben, isGF } from '@/lib/permissions';
 import { praefixeVon } from '@/lib/praefixe';
 import { todayStr } from '@/lib/time';
 import { useAmHandy } from '@/lib/breiten';
@@ -53,6 +53,11 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT, datumAusMs } from '@/lib/datum';
 import { verworfenText } from '@/features/papierkorb/papierkorbText';
 import { euro } from '@/lib/betrag';
+import { menge } from '@/lib/menge';
+import { ZIEL } from '@/features/dashboard/start/ziele';
+import Angaben from '@/components/Angaben';
+import OhneUmbruch from '@/components/OhneUmbruch';
+import { TelefonLink } from '@/components/Kontakt';
 import { DRINGLICHKEIT_TEXT } from '@/features/auftragseingang/eingangText';
 import Schalter from '@/components/Schalter';
 
@@ -68,8 +73,6 @@ import Schalter from '@/components/Schalter';
  * die die Kundenakte und die Baustelle verlinken können.
  */
 
-const fmtMenge = (n: number) => new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 }).format(n);
-
 const fmtDatum = (iso?: string) =>
   datumAT(iso);
 
@@ -82,7 +85,7 @@ type Schritt = 'bearbeiten' | 'versenden' | 'annehmen' | 'mail' | 'neueFassung';
 /** Was der Kunde vom Angebot liest, samt Stand — daran sieht der Mailversand, ob sich etwas geändert hat (G2). */
 const belegInhalt = (q: Quote) => JSON.stringify([
   q.status, q.quoteNumber, q.customerId, q.customerName, q.address, q.quoteDate, q.validUntil, q.positions,
-  q.discount, q.discountAmount, q.subtotalNetto, q.totalNetto, q.totalVat, q.totalBrutto, q.vatRate, q.notes,
+  q.discount, q.discountAmount, q.subtotalNetto, q.totalNetto, q.totalVat, q.totalBrutto, q.vatRate, q.notes, q.bedingungen,
 ]);
 const GEAENDERT = 'Das Angebot wurde inzwischen geändert oder versendet. Mit diesem Klick ging nichts hinaus; Betreff und Text sind neu ausgefüllt — bitte prüfen und dann senden.';
 
@@ -156,6 +159,25 @@ export default function AngebotView() {
   /** Der Auftragseingang, aus dem das Angebot entstand (M02b) — nur mit der Unterfähigkeit. */
   const eingaengeSichtbar = user ? canAccess(user.role, '/eingaenge', company?.modules) : false;
   const [ausEingang, setAusEingang] = useState<{ id: string; nummer: string } | null>(null);
+
+  /*
+    LÄUFT DIE BAUSTELLE NOCH? Nur dann stehen an der angenommenen Akte die
+    nächsten Schritte (A-12) — wer ein altes Angebot nachschlägt, soll keine
+    abgeschlossene Baustelle einplanen. Scheitert die Abfrage, bleiben sie
+    stehen: sie führen nur hin, entschieden wird dort.
+  */
+  const angenommeneBaustelle = angebot.zustand === 'bereit' && angebot.daten?.status === 'Angenommen' && baustellenSichtbar
+    ? angebot.daten.projectId : undefined;
+  const [baustelleLaeuft, setBaustelleLaeuft] = useState<{ id: string; laeuft: boolean } | null>(null);
+  useEffect(() => {
+    if (!companyId || !angenommeneBaustelle) return;
+    let weg = false;
+    const setzen = (laeuft: boolean) => { if (!weg) setBaustelleLaeuft({ id: angenommeneBaustelle, laeuft }); };
+    listProjectsByIds(companyId, [angenommeneBaustelle]).then(([b]) => setzen(b?.status !== 'Abgeschlossen'), () => setzen(true));
+    return () => {
+      weg = true;
+    };
+  }, [companyId, angenommeneBaustelle, versuch]);
 
   useEffect(() => {
     if (!companyId || !id) return;
@@ -485,7 +507,7 @@ export default function AngebotView() {
       <Metric label="Brutto" value={nochLeer(q) ? '—' : euro(q.totalBrutto)} />
       <Metric label="Netto" value={nochLeer(q) ? '—' : euro(q.totalNetto)} />
       {/* Kurz (E76): „Kalkulierte Arbeitszeit“ passte am Handy und am Tablet nicht ins Feld und endete mit „…“. */}
-      <Metric label="Kalk. Stunden" value={nochLeer(q) && !q.kalkulierteStunden ? '—' : `${fmtMenge(q.kalkulierteStunden)} h`} />
+      <Metric label="Kalk. Stunden" value={nochLeer(q) && !q.kalkulierteStunden ? '—' : menge(q.kalkulierteStunden, 'h')} />
       <Metric label="Gültig bis" value={fmtDatum(q.validUntil)} tone={abgelaufen ? 'warning' : 'default'} />
     </MetricRow>
   );
@@ -534,7 +556,7 @@ export default function AngebotView() {
   ] : [];
   /*
     DIE HAUPTAKTION FOLGT DEM STAND (V11, zweite Runde). Gefüllt stand oben in
-    jedem Stand „PDF herunterladen“; was das Angebot weiterbringt, lag darunter
+    jedem Stand das PDF; was das Angebot weiterbringt, lag darunter
     im Verlauf. Es sind dieselben Schritte unter denselben Bedingungen: ohne
     Position „Bearbeiten“, dann senden, beim Kunden annehmen, nach der Frist
     und nach einer Ablehnung eine neue Fassung. Ist eine andere Fassung schon
@@ -582,6 +604,34 @@ export default function AngebotView() {
     Die Links darin fliessen im Text mit (Polster und Gegenrand für die
     Tastfläche): als eigener Block risse jeder die Zeile auf 44 px auf.
   */
+  /*
+    NACH „ANGENOMMEN“ GEHT ES WEITER (A-12): Leute einteilen, die Anzahlung
+    stellen. Vorher endete die Akte mit der Baustellennummer, der nächste
+    Schritt stand nur in der Meldung nach dem Annehmen. Zur Baustelle führt
+    weiter die Hauptaktion oben („Baustelle öffnen“). Eine Anzahlung gibt es nur, wo der Betrieb
+    mit Rechnungsarten arbeitet; gewählt wird sie im Formular der Rechnung.
+  */
+  const baustelleFertig = baustelleLaeuft?.id === q.projectId && !baustelleLaeuft?.laeuft;
+  const stehtNochNichtFest = !!baustelleZiel && baustelleLaeuft?.id !== q.projectId;
+  const nachAnnahme = baustelleZiel && q.projectNumber ? [
+    ...(canAccess(user.role, '/assignments', company?.modules)
+      ? [{ label: 'Einsatz planen', to: '/assignments/tag', state: { datum: todayStr(), projectNumber: q.projectNumber } }] : []),
+    ...(company?.rechnungsarten && canInvoice(user.role) && canAccess(user.role, '/invoices', company?.modules)
+      ? [{ label: 'Anzahlung stellen', to: ZIEL.rechnungFuer(q.projectNumber), state: undefined }] : []),
+  ] : [];
+  const angenommenText = q.projectNumber ? (
+    <>
+      Baustelle <OhneUmbruch text={q.projectNumber} />
+      {nachAnnahme.length > 0 && (
+        // Bis der Stand da ist, halten die Schritte ihren Platz — der Verlauf darunter rückt nicht nach.
+        <span className={`mt-2 flex min-h-touch flex-wrap items-center gap-2 ${stehtNochNichtFest ? 'invisible' : ''}`}>
+          {baustelleFertig
+            ? <span className="text-meta text-ink-muted">Die Baustelle ist abgeschlossen.</span>
+            : nachAnnahme.map((s) => <KnopfLink key={s.label} to={s.to} state={s.state} variant="secondary">{s.label}</KnopfLink>)}
+        </span>
+      )}
+    </>
+  ) : undefined;
   const punkte: LotPunkt[] = [
     {
       titel: 'Angebot erstellt',
@@ -613,9 +663,7 @@ export default function AngebotView() {
       : q.status === 'Versendet'
         ? {
             titel: 'Versendet',
-            zeit: [q.versendetAm ? `am ${datumAusMs(q.versendetAm)}` : '', `gültig bis ${fmtDatum(q.validUntil)}`]
-              .filter(Boolean)
-              .join(' · '),
+            zeit: <Angaben teile={[q.versendetAm && `am ${datumAusMs(q.versendetAm)}`, `gültig bis ${fmtDatum(q.validUntil)}`]} />,
             text: <>{abgelaufen ? 'Die Bindefrist ist abgelaufen.' : 'Wartet auf die Antwort des Kunden.'}{schritte}</>,
             jetzt: true,
           }
@@ -623,7 +671,7 @@ export default function AngebotView() {
           ? {
               titel: 'Angenommen',
               zeit: q.angenommenAm ? datumAusMs(q.angenommenAm) : undefined,
-              text: q.projectNumber ? `Baustelle ${q.projectNumber}` : undefined,
+              text: angenommenText,
             }
           : q.status === 'Ersetzt'
             ? { titel: 'Ersetzt', text: 'Eine andere Fassung dieses Angebots wurde angenommen.' }
@@ -694,7 +742,7 @@ export default function AngebotView() {
         {/* A8: Arbeitsangaben aus dem Eingang — nicht auf dem Angebot beim Kunden, die Annahme gibt sie weiter. */}
         {(q.ansprechpartnerName || q.ansprechpartnerTelefon) && (
           <Angabe wort="Ansprechpartner vor Ort">
-            {[q.ansprechpartnerName, q.ansprechpartnerTelefon].filter(Boolean).join(' · ')}
+            <Angaben teile={[q.ansprechpartnerName, q.ansprechpartnerTelefon && <TelefonLink nummer={q.ansprechpartnerTelefon} name={q.ansprechpartnerName} />]} />
           </Angabe>
         )}
         {q.dringlichkeit && q.dringlichkeit !== 'normal' && (
@@ -704,22 +752,23 @@ export default function AngebotView() {
         {ausEingang && (
           <Angabe wort="Herkunft">
             <Link to={`/eingaenge/${ausEingang.id}`} className="link inline-flex min-h-touch items-center">
-              Aus Eingang {ausEingang.nummer}
+              Aus Eingang <OhneUmbruch text={ausEingang.nummer} />
             </Link>
           </Angabe>
         )}
         {/* A3: vor der Annahme die Baustelle, an die das Angebot als Nachtrag kommt. */}
-        <Angabe wort={q.status === 'Angenommen' ? (q.nachtrag ? 'Baustelle (Nachtrag)' : 'Baustelle') : q.projectNumber ? 'Nachtrag zu Baustelle' : 'Baustelle'}>
-          {q.projectNumber ? (
-            q.projectId && baustellenSichtbar ? (
+        {/* Ohne Baustelle keine leere Zeile: vor der Annahme gibt es sie einfach noch nicht (D2-T10). */}
+        {q.projectNumber && (
+          <Angabe wort={q.status !== 'Angenommen' ? 'Nachtrag zu Baustelle' : q.nachtrag ? 'Baustelle (Nachtrag)' : 'Baustelle'}>
+            {q.projectId && baustellenSichtbar ? (
               <Link to={`/admin-projects/${q.projectId}`} className="link inline-flex min-h-touch items-center">
-                {q.projectNumber}
+                <OhneUmbruch text={q.projectNumber} />
               </Link>
             ) : (
-              <span>{q.projectNumber}</span>
-            )
-          ) : null}
-        </Angabe>
+              <OhneUmbruch text={q.projectNumber} />
+            )}
+          </Angabe>
+        )}
       </dl>
     </Card>
   );
@@ -756,6 +805,12 @@ export default function AngebotView() {
   const anmerkungen = q.notes?.trim() ? (
     <Card title="Anmerkungen" id="angebot-anmerkungen">
       <p className="whitespace-pre-line text-fliess text-ink">{q.notes}</p>
+    </Card>
+  ) : null;
+  // A-8: wie sie auf dem PDF stehen, nach den Anmerkungen.
+  const bedingungen = q.bedingungen?.trim() ? (
+    <Card title="Bedingungen" id="angebot-bedingungen">
+      <p className="whitespace-pre-line text-fliess text-ink">{q.bedingungen}</p>
     </Card>
   ) : null;
 
@@ -806,7 +861,7 @@ export default function AngebotView() {
 
   const pdfKnopf = (
     <Button variant={pdfIstHaupt ? 'primary' : 'secondary'} onClick={() => void pdf(q)} loading={pdfLaeuft} disabled={kunde.zustand !== 'bereit'}>
-      PDF herunterladen
+      PDF laden
     </Button>
   );
 
@@ -821,9 +876,9 @@ export default function AngebotView() {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{q.customerName}</span>
             <Zustand stand={STAND[q.status]}>{standWort(q.status)}</Zustand>
-            {/* „abgelaufen“ wie in der Liste: am Handy lief die Zeile sonst auf drei Zeilen (E72, D8); „Gültig bis“ steht darunter. */}
-            {abgelaufen && <Zustand stand="achtung">abgelaufen</Zustand>}
-            {widerruf && <Zustand stand="achtung">vom Kunden widerrufen</Zustand>}
+            {/* „Abgelaufen“ kurz wie in der Liste: am Handy lief die Zeile sonst auf drei Zeilen (E72, D8); „Gültig bis“ steht darunter. */}
+            {abgelaufen && <Zustand stand="achtung">Abgelaufen</Zustand>}
+            {widerruf && <Zustand stand="achtung">Vom Kunden widerrufen</Zustand>}
           </span>
         }
         mehr={mehr}
@@ -865,7 +920,7 @@ export default function AngebotView() {
         />
       )}
       {links.zustand === 'fehler' && (
-        <TeilFehler was="die Annahme-Links" onRetry={() => setLinksVersuch((v) => v + 1)} />
+        <TeilFehler was="die Annahme-Links" mehrzahl onRetry={() => setLinksVersuch((v) => v + 1)} />
       )}
       {fehler && <ErrorState message={fehler} />}
 
@@ -911,6 +966,7 @@ export default function AngebotView() {
             { id: 'angebot-angaben', text: 'Angaben' },
             { id: 'angebot-positionen', text: 'Positionen' },
             ...(anmerkungen ? [{ id: 'angebot-anmerkungen', text: 'Anmerkungen' }] : []),
+            ...(bedingungen ? [{ id: 'angebot-bedingungen', text: 'Bedingungen' }] : []),
           ]}
         />
       </div>
@@ -922,8 +978,8 @@ export default function AngebotView() {
         Verlauf mit dem nächsten Schritt und die Angaben.
       */}
       <Aktenspalten
-        telefon={[verlauf, annahmeLink, angaben, positionen, anmerkungen]}
-        links={[positionen, anmerkungen]}
+        telefon={[verlauf, annahmeLink, angaben, positionen, anmerkungen, bedingungen]}
+        links={[positionen, anmerkungen, bedingungen]}
         rechts={[verlauf, annahmeLink, angaben]}
       />
 

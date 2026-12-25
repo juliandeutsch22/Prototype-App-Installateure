@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dateiGroesse } from '@/lib/dateiGroesse';
 import type { BaustellenDokument } from '@/types';
 import type { WithId } from '@/lib/db/core';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import { Marke } from '@/components/Badge';
@@ -141,7 +142,7 @@ export default function PlaeneListe({
               </button>
               {fehler?.id === d.id && <p role="alert" className="text-meta text-danger">{fehler.text}</p>}
               <p className="text-meta text-ink-muted">
-                {[dateiGroesse(d.bytes), datum(d.createdAt), d.hochgeladenVonName].filter(Boolean).join(' · ')}
+                <Angaben teile={[<Nummer>{dateiGroesse(d.bytes)}</Nummer>, datum(d.createdAt), d.hochgeladenVonName]} />
               </p>
               {/*
                 DER ZUSTAND ALS ETIKETT, DIE AKTION ALS VERB (Runde 6, G20):

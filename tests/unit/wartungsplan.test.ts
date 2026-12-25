@@ -111,7 +111,7 @@ describe('beurteile — wie dringend ist die Wartung?', () => {
   it('nennt den heutigen Termin fällig, nicht überfällig', () => {
     const u = beurteile(w(heute), heute);
     expect(u.stand).toBe('fällig');
-    expect(u.text).toBe('Heute fällig.');
+    expect(u.text).toBe('Heute fällig');
   });
 
   /*

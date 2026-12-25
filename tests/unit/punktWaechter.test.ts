@@ -17,28 +17,15 @@ import { describe, it, expect } from 'vitest';
 import { punktFunde, quelldateien, type Fund } from './punktQuelle';
 
 const HEUTE: Record<string, { join: number; ketten: number; paket: number }> = {
-  'src/components/BaustellenSuche.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/customers/KundenakteView.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/customers/UidVies.tsx': { join: 0, ketten: 1, paket: 18 },
-  'src/features/customers/kundenCsv.ts': { join: 1, ketten: 0, paket: 18 },
   // Die Unterzeilen der Startseite (D4-P2): ihre Fassung liegt im Bild vor, umgestellt wird nach der Wahl (`paket-13.md`).
   'src/features/dashboard/start/aufbau.ts': { join: 2, ketten: 0, paket: 13 },
   'src/features/dashboard/start/regeln.ts': { join: 10, ketten: 0, paket: 13 },
   // Export und Zahlungen kamen mit Paket 7 aus der Rechnungsansicht — dieselben Stellen.
-  'src/features/liegenschaften/liegenschaftText.ts': { join: 1, ketten: 0, paket: 18 },
   'src/features/materials/KatalogImport.tsx': { join: 0, ketten: 2, paket: 16 },
   'src/features/materials/datanorm.ts': { join: 1, ketten: 0, paket: 16 },
   'src/features/orders/LagerDialoge.tsx': { join: 1, ketten: 1, paket: 16 },
   'src/features/orders/ZaehllisteView.tsx': { join: 0, ketten: 1, paket: 16 },
   'src/features/orders/inventur.ts': { join: 1, ketten: 0, paket: 16 },
-  'src/features/projects/BaustellenUebersicht.tsx': { join: 0, ketten: 1, paket: 18 },
-  'src/features/projects/PlaeneListe.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/quotes/AngebotView.tsx': { join: 2, ketten: 0, paket: 18 },
-  'src/features/quotes/KatalogSuche.tsx': { join: 1, ketten: 0, paket: 18 },
-  'src/features/quotes/QuotesView.tsx': { join: 0, ketten: 2, paket: 18 },
-  'src/features/quotes/annahmeLink.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/verlauf/objektVerlaufText.ts': { join: 1, ketten: 0, paket: 18 },
-  'src/features/worksheets/WorkSheetsListView.tsx': { join: 0, ketten: 2, paket: 18 },
 };
 
 /** Bleibt auch nach Stufe C — die Regel selbst nimmt es aus, oder es ist kein Bildschirm. */
@@ -74,9 +61,9 @@ describe('Punktregel im Quelltext', () => {
     for (const [datei, e] of Object.entries(BLEIBT)) expect(e.grund.length, datei).toBeGreaterThan(30);
   });
 
-  it('die Musterseite und die Bausteine halten die Regel schon — außer der Suche einer Baustelle', () => {
+  it('die Musterseite und die Bausteine halten die Regel', () => {
     const funde = quelldateien().filter((d) => d.startsWith('src/features/muster/') || d.startsWith('src/components/')).filter((d) => punktFunde(d).length);
-    expect(funde).toEqual(['src/components/BaustellenSuche.tsx']);
+    expect(funde).toEqual([]);
   });
 
   it('Gegenprobe: jede verbotene Form fällt auf', () => {

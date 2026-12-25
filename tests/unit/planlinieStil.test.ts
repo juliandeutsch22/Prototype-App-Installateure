@@ -604,7 +604,7 @@ describe('E72 Aufträge und Planung', () => {
     expect(angebot).toContain("label: 'Bearbeiten', to: `/quotes?bearbeiten=${q.id}`");
     expect(angebot).toContain('<KnopfLink key={sch.label} to={sch.to} variant="secondary">{sch.label}</KnopfLink>');
     const akte = quelle('src/features/projects/BaustellenakteView.tsx');
-    expect(akte).toMatch(/<KnopfLink\s+to=\{`\/worksheet\?projekt=\$\{encodeURIComponent\(b\.projectNumber\)\}`\}\s+variant="secondary"\s+groesse="klein"\s*>\s*Handwerksschein schreiben/);
+    expect(akte).toMatch(/<KnopfLink\s+to=\{`\/worksheet\?projekt=\$\{encodeURIComponent\(b\.projectNumber\)\}`\}\s+variant="secondary"\s+groesse="klein"\s*>\s*Schein schreiben/);
     expect(quelle('src/components/SignaturePad.tsx')).toContain("className={`${knopfKlassen('secondary')} mt-2 shrink-0 lg:hidden`}");
     // Von Hand gebaute Knöpfe: Schatten, halbfett, Skalierung, graue Fläche.
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).not.toContain('shadow-sm transition hover:bg-surface-2 active:scale-[0.98]');
@@ -679,21 +679,16 @@ describe('E72 Aufträge und Planung', () => {
     // V10: Sekundär links, Hauptaktion rechts, nicht gestapelt — Gegenprobe: die Stapelregel von R7 ist rot.
     expect(PLANUNG).toContain('.planung-fuss-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }');
     expect(PLANUNG).not.toMatch(/\.planung-fuss-knoepfe \{[^}]*column-reverse/);
-    for (const datei of [
-      'src/features/liegenschaften/LiegenschaftFormular.tsx',
-      'src/features/liegenschaften/TopFormular.tsx',
-      'src/features/liegenschaften/BeteiligterFormular.tsx',
-      'src/features/auftragseingang/EingangFormular.tsx',
-    ]) {
-      const q = quelle(datei);
-      // Gegenprobe: `<div className="flex flex-wrap gap-2">` mit der Hauptaktion zuerst und Abbrechen als `ghost`.
-      expect(q, datei).toMatch(/<div className="planung-fuss mt-0">\s*<div className="planung-fuss-knoepfe">\s*<Button type="button" variant="secondary" onClick=\{onAbbrechen\}[^\n]*\n\s*<Button type="submit"/);
-    }
     // Termin, Tag und Einsatz: der feste Fensterfuß, Reihenfolge und Ort hält `Fensteraktionen` (Paket 9, D4-B8).
     for (const datei of ['termine/TerminFormular', 'assignments/TagFenster', 'assignments/EinsatzFormular', 'assignments/VerschiebenFenster']) {
       const q = quelle(`src/features/${datei}.tsx`);
       expect(q, datei).toMatch(/<Fensteraktionen\s+fest/);
       expect(q, datei).not.toContain('planung-fuss');
+    }
+    // Paket 18: die Fenster mit eigenem Entwurf haben den gemeinsamen Fuß; dessen Reihenfolge hält der Baustein.
+    for (const datei of ['auftragseingang/EingangFormular', 'liegenschaften/LiegenschaftFormular', 'liegenschaften/TopFormular', 'liegenschaften/BeteiligterFormular', 'customers/CustomersView', 'projects/BaustelleNeu']) {
+      expect(quelle(`src/features/${datei}.tsx`), datei).toMatch(/<Fensteraktionen\s+fest/);
+      expect(quelle(`src/features/${datei}.tsx`), datei).toMatch(/zweit=\{<Button type="button" variant="secondary" onClick=\{abbrechen\}[^\n]*>Abbrechen<\/Button>\}/);
     }
     // V10: nicht mehr gestapelt — Nebenhandlung links, Hauptaktion rechts, auch am Handy.
     for (const datei of ['src/features/quotes/QuotesView.tsx', 'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx', 'src/components/ConfirmDialog.tsx']) {
@@ -708,9 +703,12 @@ describe('E72 Aufträge und Planung', () => {
     expect(quelle('src/features/termine/TerminListe.tsx')).not.toContain('LoeschenKnopf');
     expect(quelle('src/features/termine/TerminFenster.tsx')).toContain("weitere={termin ? [{ label: 'Termin löschen', danger: true, onSelect: () => setLoeschFrage(true) }] : []}");
     expect(quelle('src/features/worksheets/WorkSheetsListView.tsx')).not.toMatch(/variant="danger"\s+groesse="klein"/);
+    expect(quelle('src/features/liegenschaften/TopFormular.tsx')).toContain("weitere={top ? [{ label: 'Top löschen …', danger: true, onSelect: onLoeschen }] : []}");
+    expect(quelle('src/features/liegenschaften/BeteiligterFormular.tsx')).toContain("weitere={beteiligter ? [{ label: 'Entfernen …', danger: true, onSelect: onEntfernen }] : []}");
+    // Beide fragen nach — die Rückfrage steht in der Akte.
     const lieg = quelle('src/features/liegenschaften/LiegenschaftView.tsx');
-    expect(lieg).toContain("weitere={[{ label: 'Top löschen …', danger: true, onSelect: () => setFrage({ art: 'top', top: offenesTop }) }]}");
-    expect(lieg).toContain("weitere={[{ label: 'Entfernen …', danger: true, onSelect: () => setFrage({ art: 'beteiligter', beteiligter: offenerBeteiligter }) }]}");
+    expect(lieg).toContain("setFrage({ art: 'top'");
+    expect(lieg).toContain("setFrage({ art: 'beteiligter'");
   });
 
   it('frei stehende Knöpfe am Handy in normaler Größe (D5, R3)', () => {
@@ -723,7 +721,9 @@ describe('E72 Aufträge und Planung', () => {
     expect(quelle('src/features/assignments/AssignmentsView.tsx')).toContain('<p className="blatt-einzug border-t border-line px-4 py-3 text-meta text-ink-muted">');
     const quotes = quelle('src/features/quotes/QuotesView.tsx');
     expect(quotes).not.toContain('max-w-[48rem]');
-    expect(quotes).toMatch(/<div className="formular mt-6">\s*<h3 className="section-label">Positionen<\/h3>/);
+    // Die Positionen stehen seit Paket 18 in einer eigenen Datei, in derselben Hülle mit demselben Titel.
+    expect(quotes).toMatch(/<div className="formular mt-6">\s*<PositionenEingabe/);
+    expect(quelle('src/features/quotes/PositionenEingabe.tsx')).toContain('<h3 className="section-label">Positionen</h3>');
     const einsatz = quelle('src/features/assignments/EinsatzFormular.tsx');
     expect(einsatz).not.toContain('grid grid-cols-2 gap-4 sm:max-w-sm');
     // Speichern schließt das letzte Blatt ab, statt nach `</Card>` frei zu stehen.

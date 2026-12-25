@@ -122,9 +122,32 @@ describe('Die Seite des Annahme-Links', () => {
     expect(within(blatt).getByText('Brutto').nextSibling).toHaveTextContent(/3.240,00/);
     expect(within(blatt).getByText('Netto').nextSibling).toHaveTextContent(/2.700,00/);
     expect(within(blatt).getByText('Angebot gültig bis')).toBeInTheDocument();
-    expect(within(blatt).getByRole('button', { name: 'Als PDF' })).toBeInTheDocument();
+    expect(within(blatt).getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
     const gefuellt = screen.getAllByRole('button').filter((b) => /(^|\s)bg-(petrol|brand|accent-deep)(\s|$)/.test(b.className)).map((b) => b.textContent);
     expect(gefuellt).toEqual(['Zahlungspflichtig annehmen']);
+  });
+
+  it('„gültig bis“ steht einmal da, die Bedingungen vor den Rechtstexten und der Erklärung (D2-T17, A-8)', async () => {
+    anfrage.mockResolvedValueOnce({ ...OFFEN, stand: { ...OFFEN.stand, angebot: { ...OFFEN.stand.angebot, bedingungen: '30 % Anzahlung bei Auftrag.' } } });
+    zeige();
+    const titel = await screen.findByRole('heading', { name: 'Bedingungen' });
+    expect(screen.getAllByText(/gültig bis/i)).toHaveLength(1);
+    const danach = (el: Element) => !!(titel.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(titel.closest('section')).toHaveTextContent('30 % Anzahlung bei Auftrag.');
+    expect(danach(screen.getByText('Therme im Keller.'))).toBe(false);
+    expect(danach(screen.getByRole('button', { name: 'Zahlungspflichtig annehmen' }))).toBe(true);
+  });
+
+  it('bleibt gleich: ohne Bedingungen keine Karte; ein technischer Fehlertext kommt nicht zum Kunden', async () => {
+    const nutzer = userEvent.setup();
+    anfrage.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    zeige();
+    expect(await screen.findByText(/Das Angebot ließ sich nicht laden\. Keine Verbindung zum Server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    anfrage.mockResolvedValueOnce(OFFEN);
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await screen.findByRole('heading', { name: 'Anmerkungen' });
+    expect(screen.queryByRole('heading', { name: 'Bedingungen' })).toBeNull();
   });
 
   it('nimmt erst mit Name, Bestätigung und Unterschrift an — dann die Bestätigung mit Datum', async () => {
@@ -151,7 +174,7 @@ describe('Die Seite des Annahme-Links', () => {
     expect(await screen.findByText(/Vielen Dank\. Sie haben das Angebot am 06\.11\.2026, 14:05 verbindlich angenommen \(Maria Huber\)\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zahlungspflichtig annehmen' })).toBeNull();
     // Das PDF bleibt.
-    expect(screen.getByRole('button', { name: 'Als PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
   });
 
   it('ein zweiter Aufruf zeigt „Bereits angenommen am …“ — ohne Formular', async () => {
@@ -245,11 +268,11 @@ describe('Die Seite des Annahme-Links', () => {
     expect(screen.queryByRole('button', { name: 'Verbindlich annehmen' })).toBeNull();
   });
 
-  it('„Als PDF“ erzeugt das Angebot aus dem Stand — mit den Firmendaten des Versands', async () => {
+  it('„PDF laden“ erzeugt das Angebot aus dem Stand — mit den Firmendaten des Versands', async () => {
     const nutzer = userEvent.setup();
     anfrage.mockResolvedValueOnce(OFFEN);
     zeige();
-    await nutzer.click(await screen.findByRole('button', { name: 'Als PDF' }));
+    await nutzer.click(await screen.findByRole('button', { name: 'PDF laden' }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect(pdf.mock.calls[0][0]).toMatchObject({
       company: { name: 'Perl Installationen GmbH', addressLine: 'Werkstraße 1, 1100 Wien' },
@@ -278,7 +301,7 @@ describe('Rechtstexte für Verbraucher (K-4)', () => {
     expect(within(texte).getByText('Geschäftsbedingungen von Perl Installationen GmbH')).toBeInTheDocument();
     expect(within(texte).getByText('Belehrung über das Rücktrittsrecht')).toBeInTheDocument();
     expect(within(texte).getByText('Muster-Widerrufsformular', { selector: '.kurz-name' })).toBeInTheDocument();
-    expect(within(texte).getByRole('button', { name: 'Als PDF speichern' })).toBeInTheDocument();
+    expect(within(texte).getByRole('button', { name: 'Rechtstexte als PDF laden' })).toBeInTheDocument();
     expect(texte.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

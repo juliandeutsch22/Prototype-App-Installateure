@@ -7,7 +7,7 @@
  * einzeln prüfen können muss: durch die Ansicht hindurch sähe ein falscher
  * Vergleich nur wie „der Speichern-Balken benimmt sich komisch" aus.
  */
-import type { Abrechnungsart, EingangDringlichkeit, Project } from '@/types';
+import type { Abrechnungsart, Customer, EingangDringlichkeit, Project } from '@/types';
 import type { ProjektAenderung } from '@/lib/db/projects';
 import { gleicherWert, nurGeaendert, type Gruppen } from '@/lib/standabgleich';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
@@ -67,6 +67,17 @@ export function alsEntwurf(p: Project): BaustellenEntwurf {
     liegenschaftId: p.liegenschaftId ?? '',
     topId: p.topId ?? '',
   };
+}
+
+/**
+ * DIE ANSCHRIFT DES KUNDEN ALS VORBELEGUNG DER BAUSTELLE (D2-C5) — beim
+ * Privatkunden ist sie fast immer die Baustelle. Eine Hausverwaltung oder
+ * Firma sitzt woanders als ihre Häuser: dort bietet `AdresseFeld` sie nur an,
+ * sonst fährt jemand zum Büro der Verwaltung. Ohne Kundenart bleibt es bei
+ * der Vorbelegung.
+ */
+export function adresseVomKunden(k: Customer | null | undefined): string {
+  return k?.kundenart === 'unternehmen' ? '' : k?.address ?? '';
 }
 
 /**

@@ -6,6 +6,7 @@ import { SCHEIN_STAND } from '@/features/worksheets/scheinStand';
 import type { WorkSheet } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { List, ListRow } from '@/components/ListRow';
+import Angaben from '@/components/Angaben';
 import { Zustand } from '@/components/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import Nachladen from '@/components/Nachladen';
@@ -20,9 +21,8 @@ import { fmtDauer } from '@/lib/time';
  *
  * NUR ANZEIGE. Geladen wird über die bestehende Abfrage der Baustelle; was
  * jemand sehen darf, entscheidet wie überall der Zeilenschutz. Ein Tipp
- * öffnet den Schein in der Scheinliste (`?markiert=`), wo alle Handgriffe
- * stehen — PDF, Weiterbearbeiten, Storno —, statt sie hier ein zweites Mal
- * zu bauen.
+ * öffnet den Schein im Fenster der Akte (`AkteScheinFenster`, D2-B9) —
+ * lesen und PDF; Weiterbearbeiten und Storno bleiben in der Scheinliste.
  *
  * ZWANZIG AUF EINMAL. Ein unterschriebener Schein trägt zwei
  * Unterschriftsbilder (rund 70 KB); eine lange Baustelle mit hundert
@@ -37,18 +37,29 @@ export interface AktenScheineStand {
   fehler: boolean;
 }
 
+/** Welcher Schein gerade im Fenster steht (seine Zeile ist markiert, D2-I7) und wie man einen öffnet. */
+interface ScheinWahl {
+  offen: string | null;
+  onOeffnen: (id: string) => void;
+}
+
 export default function BaustellenScheine({
   companyId,
   projectNumber,
   verrechnungSehen,
   onStand,
+  runde = 0,
+  offen,
+  onOeffnen,
 }: {
   companyId: string;
   projectNumber: string;
   /** Ob „verrechnet“ gezeigt wird — nur wer Rechnungen lesen darf, wie in der Scheinliste. */
   verrechnungSehen: boolean;
   onStand?: (stand: AktenScheineStand) => void;
-}) {
+  /** Zählt weiter, wenn die Akte neu geladen wird. */
+  runde?: number;
+} & ScheinWahl) {
   const [grenze, setGrenze] = useState(SCHEINE_JE_SEITE);
   const [scheine, setScheine] = useState<WithId<WorkSheet>[] | null>(null);
   const [verrechnet, setVerrechnet] = useState<Set<string>>(new Set());
@@ -88,7 +99,7 @@ export default function BaustellenScheine({
     return () => {
       weg = true;
     };
-  }, [companyId, projectNumber, grenze, verrechnungSehen, versuch]);
+  }, [companyId, projectNumber, grenze, verrechnungSehen, versuch, runde]);
 
   if (fehler && !scheine) {
     return <ErrorState message="Die Handwerksscheine dieser Baustelle konnten nicht geladen werden." onRetry={() => setVersuch((v) => v + 1)} />;
@@ -107,7 +118,7 @@ export default function BaustellenScheine({
         <EmptyState>Zu dieser Baustelle gibt es noch keinen Handwerksschein.</EmptyState>
       ) : (
         <List>
-          <ScheinZeilen scheine={scheine} verrechnet={verrechnungSehen ? verrechnet : new Set()} />
+          <ScheinZeilen scheine={scheine} verrechnet={verrechnungSehen ? verrechnet : new Set()} offen={offen} onOeffnen={onOeffnen} />
         </List>
       )}
       <Nachladen
@@ -122,14 +133,15 @@ export default function BaustellenScheine({
   );
 }
 
-export function ScheinZeilen({ scheine, verrechnet }: { scheine: WithId<WorkSheet>[]; verrechnet: Set<string> }) {
+export function ScheinZeilen({ scheine, verrechnet, offen, onOeffnen }: { scheine: WithId<WorkSheet>[]; verrechnet: Set<string> } & ScheinWahl) {
   return <>{scheine.map((s) => {
     const minuten = s.zeiten.reduce((n, z) => n + z.minuten, 0);
     const istVerrechnet = verrechnet.has(s.id);
     return (
       <ListRow
         key={s.id}
-        to={`/worksheets?markiert=${encodeURIComponent(s.id)}`}
+        onOeffnen={() => onOeffnen(s.id)}
+        ausgewaehlt={offen === s.id}
         /*
           DIESELBE SPALTE AUCH OHNE STUNDEN (E99): ein Pauschal-Schein ohne
           Zeiten ließ den Wert weg, und sein Stand rückte nach rechts — unter
@@ -140,19 +152,15 @@ export function ScheinZeilen({ scheine, verrechnet }: { scheine: WithId<WorkShee
         pfeil
         zustand={
           <Zustand stand={istVerrechnet ? 'ruht' : SCHEIN_STAND[s.status]}>
-            {istVerrechnet ? 'verrechnet' : s.status}
+            {istVerrechnet ? 'Verrechnet' : s.status}
           </Zustand>
         }
-        title={
-          <span>
-            {datumAT(s.datum)} · {s.abrechnung}
-          </span>
-        }
+        title={<Angaben teile={[datumAT(s.datum), s.abrechnung]} />}
         subtitle={
-          <>
-            {s.erstelltVonName ? `geschrieben von ${s.erstelltVonName}` : null}
-            {s.unterschriften?.kunde?.name ? ` · unterschrieben von ${s.unterschriften.kunde.name}` : null}
-          </>
+          <Angaben teile={[
+            s.erstelltVonName && `geschrieben von ${s.erstelltVonName}`,
+            s.unterschriften?.kunde?.name && `unterschrieben von ${s.unterschriften.kunde.name}`,
+          ]} />
         }
       />
     );

@@ -1,11 +1,14 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { topAendern, topAnlegen } from '@/lib/db/liegenschaften';
 import type { LiegenschaftTop } from '@/types';
 import Button from '@/components/Button';
-import { FormGrid, InputField, TextareaField } from '@/components/Field';
+import { FormGrid, InputField, Pflichthinweis, TextareaField } from '@/components/Field';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import FormularFenster from '@/components/FormularFenster';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import Schalter from '@/components/Schalter';
 
 /**
@@ -17,34 +20,33 @@ export default function TopFormular({
   companyId,
   liegenschaftId,
   top,
+  offen,
   onGespeichert,
-  onAbbrechen,
-  zusatz,
+  onSchliessen,
+  onBeteiligter,
+  onLoeschen,
 }: {
+  offen: boolean;
   companyId: string;
   liegenschaftId: string;
   top?: LiegenschaftTop;
   onGespeichert: () => void;
-  onAbbrechen: () => void;
-  /**
-   * Weitere Handlungen am Gegenstand (etwa „Top löschen“) — sie stehen ÜBER
-   * dem Fensterfuß, im Formular (E72): danach stünden sie unter einer
-   * klebenden Fußleiste, die bis an die Kante reicht. Knöpfe darin brauchen
-   * `type="button"`.
-   */
-  zusatz?: ReactNode;
+  onSchliessen: () => void;
+  /** An diesem Top jemanden eintragen. */
+  onBeteiligter: () => void;
+  onLoeschen: () => void;
 }) {
   const toast = useToast();
-  const [f, setF] = useState({
+  const { wert: f, setzen: setF, geaendert, verwerfen } = useFensterEntwurf(`neues-top-${liegenschaftId}`, {
     bezeichnung: top?.bezeichnung ?? '',
     lage: top?.lage ?? '',
     notiz: top?.notiz ?? '',
     aktiv: top?.aktiv !== false,
-  });
+    /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
+    versuch: undefined as Versuch | undefined,
+  }, !top);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
-  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
-  const kennung = useRef(crypto.randomUUID());
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
@@ -54,14 +56,19 @@ export default function TopFormular({
     }
     setFehler(null);
     setSpeichert(true);
+    const { versuch: bisher, ...daten } = f;
     try {
       if (top) {
-        await topAendern(top.id, f);
+        await topAendern(top.id, daten);
         toast.success(`${f.bezeichnung.trim()} gespeichert`);
       } else {
-        await topAnlegen(companyId, liegenschaftId, f, kennung.current);
+        const versuch = versuchFuer(bisher, f.bezeichnung.trim());
+        setF({ ...f, versuch });
+        await topAnlegen(companyId, liegenschaftId, daten, versuch.kennung);
+        verwerfen();
         toast.success(`${f.bezeichnung.trim()} angelegt`);
       }
+      onSchliessen();
       onGespeichert();
     } catch (err) {
       setFehler(grundAus(err, 'Das Top konnte nicht gespeichert werden.', {
@@ -73,6 +80,9 @@ export default function TopFormular({
   }
 
   return (
+    <FormularFenster open={offen} titel={top ? `${top.bezeichnung} ändern` : 'Top anlegen'} art={top ? 'bearbeiten' : 'neu'}
+      geaendert={geaendert} speichert={speichert} onSchliessen={onSchliessen} onVerwerfen={() => { verwerfen(); setFehler(null); }}>
+    {(abbrechen) => (
     <form onSubmit={(e) => void speichern(e)} className="formular flex flex-col gap-4"
       aria-label={top ? 'Top ändern' : 'Top anlegen'} noValidate>
       <FormGrid>
@@ -87,15 +97,18 @@ export default function TopFormular({
         <Schalter id="top-aktiv" label="Aktiv (inaktive stehen nicht mehr zur Wahl)"
           an={f.aktiv} onChange={(wert) => setF({ ...f, aktiv: wert })} />
       )}
+      {top && (
+        <Button type="button" variant="secondary" className="self-start" onClick={onBeteiligter}>Beteiligten an diesem Top eintragen</Button>
+      )}
+      <Pflichthinweis />
       {fehler && <ErrorState message={fehler} />}
-      {zusatz}
-      {/* Der Fensterfuß wie überall (E72, R7): Linie darüber, Abbrechen gerahmt, die Hauptaktion zuletzt. */}
-      <div className="planung-fuss mt-0">
-        <div className="planung-fuss-knoepfe">
-          <Button type="button" variant="secondary" onClick={onAbbrechen} disabled={speichert}>Abbrechen</Button>
-          <Button type="submit" loading={speichert}>{top ? 'Änderung speichern' : 'Top anlegen'}</Button>
-        </div>
-      </div>
+      <Fensteraktionen fest about={`Top ${top?.bezeichnung ?? 'anlegen'}`}
+        // U4: das Unumkehrbare im ⋯, die Rückfrage folgt.
+        weitere={top ? [{ label: 'Top löschen …', danger: true, onSelect: onLoeschen }] : []}
+        zweit={<Button type="button" variant="secondary" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={speichert}>{top ? 'Speichern' : 'Top anlegen'}</Button>} />
     </form>
+    )}
+    </FormularFenster>
   );
 }

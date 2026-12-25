@@ -51,7 +51,7 @@ describe('Abschluss: nach der Schlussrechnung dazugekommen (E-B2)', () => {
     lage = { ...NICHTS, nachSchlussrechnung: { scheine: 1, minuten: 510, material: null } };
     oeffnen();
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText(/Nach der Schlussrechnung dazugekommen: ein unterschriebener Schein und 8,5 h Arbeitszeit/))
+    expect(await within(dialog).findByText(/Nach der Schlussrechnung dazugekommen: ein unterschriebener Schein und 08:30 Std Arbeitszeit/))
       .toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Rechnung stellen' })).toBeInTheDocument();
     // Kein Punkt „nicht verrechnet“ und keine Sperre: der Knopf heißt weiter „Abschließen“.
@@ -69,7 +69,7 @@ describe('Abschluss: nach der Schlussrechnung dazugekommen (E-B2)', () => {
   it('nennt auch Material, das nach der Schlussrechnung ausgegeben wurde (Paket 22)', async () => {
     lage = { ...NICHTS, nachSchlussrechnung: { scheine: 1, minuten: 60, material: 2 } };
     const { unmount } = oeffnen();
-    expect(await screen.findByText(/dazugekommen: ein unterschriebener Schein, 1,0 h Arbeitszeit und 2 Materialausgaben — gilt/)).toBeInTheDocument();
+    expect(await screen.findByText(/dazugekommen: ein unterschriebener Schein, 01:00 Std Arbeitszeit und 2 Materialausgaben — gilt/)).toBeInTheDocument();
     unmount();
     lage = { ...NICHTS, nachSchlussrechnung: { scheine: 0, minuten: 0, material: 1 } };
     oeffnen();

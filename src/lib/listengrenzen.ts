@@ -97,3 +97,6 @@ export function baustellenAuswahlAbgeschnitten(
 ) {
   return abgeschnitten(baustellen, grenze);
 }
+
+/** So viele Rechnungen lädt die Kundenakte — die jüngsten; an der Grenze kommen alle offenen dazu. */
+export const RECHNUNGEN_JE_KUNDE = 500;

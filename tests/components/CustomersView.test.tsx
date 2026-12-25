@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { Customer, Project } from '@/types';
 
 /**
@@ -95,6 +96,7 @@ const searchCustomers = vi.fn<(a0: string, a1: string, a2: number | undefined) =
   darüber, unter Firestore filtert die Datenschicht wie bisher im Browser.
 */
 const updateCustomer = vi.fn(async () => 0);
+const naechsteKundennummer = vi.fn(async () => '10042');
 const deleteCustomer = vi.fn<(c: string, id: string) => Promise<void>>(async () => undefined);
 const pruefListe = () => kunden.filter((k) => (k as { adressePruefen?: boolean }).adressePruefen);
 const ohneArtListe = () => artListe.filter((k) => !k.kundenart);
@@ -104,10 +106,11 @@ const kundenOhneKundenart = vi.fn<Pruefliste>(async () => ohneArtListe());
 const kundenZuPruefenAnzahl = vi.fn<(c: string) => Promise<{ adressePruefen: number; ohneKundenart: number }>>(async () => ({ adressePruefen: 3, ohneKundenart: 2 }));
 vi.mock('@/lib/db/customers', () => ({
   kundenNachNamen: vi.fn(async () => []),
+  listCustomersByIds: vi.fn(async () => kunden),
   searchCustomers: (c: string, begriff: string, max?: number) =>
     searchCustomers(c, begriff, max),
   createCustomer: (...a: unknown[]) => createCustomer(...(a as [])),
-  naechsteKundennummer: vi.fn(async () => '10042'),
+  naechsteKundennummer: () => naechsteKundennummer(),
   kundenAdressePruefen: (c: string, max?: number, begriff?: string) => kundenAdressePruefen(c, max, begriff),
   kundenOhneKundenart: (c: string, max?: number, begriff?: string) => kundenOhneKundenart(c, max, begriff),
   kundenZuPruefenAnzahl: (c: string) => kundenZuPruefenAnzahl(c),
@@ -164,10 +167,14 @@ async function ausDemMenue(eintrag: string) {
 }
 
 beforeEach(() => {
+  // Der Entwurf von „Neuer Kunde“ überlebt den Seitenwechsel (E-F11) — nicht die nächste Prüfung.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('chef', 'perl');
   searchCustomers.mockClear().mockImplementation(async () => kunden);
   kundenAdressePruefen.mockClear().mockImplementation(async () => pruefListe());
   kundenOhneKundenart.mockClear().mockImplementation(async () => ohneArtListe());
   createCustomer.mockClear();
+  updateCustomer.mockClear();
   assignProjectToCustomer.mockClear();
   listUnlinkedProjectsByName.mockClear();
   listProjectsForCustomer.mockClear();
@@ -293,26 +300,57 @@ describe('Kundenverwaltung', () => {
   });
 
   // Runde 3, G9: die Meldung sagt, was nachgezogen wurde.
-  it('sagt nach dem Umbenennen, auf wie vielen Baustellen der neue Name steht', async () => {
+  const bearbeitenAusDerListe = async () => {
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
-    updateCustomer.mockResolvedValueOnce(3);
     zeichne();
     const zeile = (await screen.findByText('Hausverwaltung Nord')).closest('li')!;
     await userEvent.click(within(zeile).getByRole('button', { name: /Weitere Aktionen für Kunde Hausverwaltung Nord/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    return screen.getByRole('dialog', { name: 'Kunde bearbeiten' });
+  };
+
+  it('sagt nach dem Umbenennen, auf wie vielen Baustellen der neue Name steht', async () => {
+    updateCustomer.mockResolvedValueOnce(3);
+    const fenster = await bearbeitenAusDerListe();
+    await userEvent.type(within(fenster).getByLabelText('Name oder Firma'), ' GmbH');
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Kunde gespeichert. Der neue Name steht jetzt auch auf 3 Baustellen.')).toBeInTheDocument();
   });
 
   it('Gegenprobe: ohne geänderten Namen nur „Kunde gespeichert“', async () => {
-    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
-    zeichne();
-    const zeile = (await screen.findByText('Hausverwaltung Nord')).closest('li')!;
-    await userEvent.click(within(zeile).getByRole('button', { name: /Weitere Aktionen für Kunde Hausverwaltung Nord/ }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    const fenster = await bearbeitenAusDerListe();
+    await userEvent.type(within(fenster).getByLabelText('Notiz'), 'Tor 2');
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Kunde gespeichert')).toBeInTheDocument();
     expect(screen.queryByText(/Der neue Name steht/)).toBeNull();
+  });
+
+  /*
+    D2-B2, E-F11: aus der Liste dasselbe Fenster wie in der Akte.
+    GEGENPROBE (Stand vorher): „Aktiv“ fehlte, die Notiz war einzeilig, und
+    das Schließen mit Änderungen fragte nicht.
+  */
+  it('bearbeitet mit allen Feldern der Akte und fragt beim Schließen, wenn etwas geändert ist', async () => {
+    const fenster = await bearbeitenAusDerListe();
+    for (const feld of ['Name oder Firma', 'Straße und Hausnummer', 'PLZ', 'Ort', 'Land', 'Kundennummer (freiwillig)',
+      'Unsere Lieferantennummer bei diesem Kunden (freiwillig)', 'Ansprechpartner', 'Telefon', 'E-Mail', 'Kundenart', 'UID-Nummer',
+      'Zahlungsziel', 'Skonto', 'Skontofrist', 'Nachlass', 'Nachlass — Bezeichnung', 'Notiz']) {
+      expect(within(fenster).getByLabelText(feld), feld).toBeInTheDocument();
+    }
+    expect(within(fenster).getByRole('switch', { name: /^Aktiv/ })).toBeChecked();
+    expect(within(fenster).getByLabelText('Notiz').tagName).toBe('TEXTAREA');
+    // Unberührt schließt es ohne Frage …
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Schließen' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(updateCustomer).not.toHaveBeenCalled();
+  });
+
+  it('… und geändert fragt es', async () => {
+    const fenster = await bearbeitenAusDerListe();
+    await userEvent.type(within(fenster).getByLabelText('Telefon'), '9');
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Schließen' }));
+    expect(await screen.findByText('Ungespeicherte Änderungen verwerfen?')).toBeInTheDocument();
+    expect(updateCustomer).not.toHaveBeenCalled();
   });
 
   it('nennt die Rechnungsanschrift beim Namen — wie in der Akte (Runde 7, R7-G4)', async () => {
@@ -469,6 +507,26 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
       name: `Kunde ${String(i).padStart(3, '0')}`,
     })) as typeof kunden;
 
+  /** Ein Weg am Listenende (D2-B11): erst das Geladene ganz zeigen, dann nachladen. */
+  const weiterLaden = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+    await nutzer.click(await screen.findByRole('button', { name: /^und \d+ weitere anzeigen$/ }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+  };
+
+  it('ein Weg am Listenende: zugeklappt nur „und 180 weitere anzeigen“, der Satz bleibt; Nachgeladenes steht gleich da (D2-B11)', async () => {
+    searchCustomers.mockImplementation(async (_c, _b, max) => Array.from({ length: max ?? 200 }, (_, i) => ({
+      id: `k${i}`, companyId: 'perl', name: `Kunde ${String(i).padStart(3, '0')}`,
+    })) as typeof kunden);
+    const nutzer = userEvent.setup();
+    zeichne();
+    expect(await screen.findByRole('button', { name: 'und 180 weitere anzeigen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Weitere Kunden laden' })).toBeNull();
+    expect(screen.getByText('200 von möglicherweise mehr geladen.')).toBeInTheDocument();
+    await weiterLaden(nutzer);
+    expect(await screen.findByText('Kunde 399')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /weitere anzeigen/ })).toBeNull();
+  }, 30_000);
+
   it('holt nur eine Seite, nicht den ganzen Bestand', async () => {
     zeichne();
     await screen.findByText('Hausverwaltung Nord');
@@ -496,7 +554,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     */
     searchCustomers.mockResolvedValue(volleSeite());
     zeichne();
-    expect(await screen.findByRole('button', { name: 'Weitere Kunden laden' })).toBeInTheDocument();
+    expect(await screen.findByText('200 von möglicherweise mehr geladen.')).toBeInTheDocument();
     expect(screen.queryByText(/Suche geht nur über diese/)).toBeNull();
   });
 
@@ -514,7 +572,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     const nutzer = userEvent.setup();
     zeichne(`/customers?auswahl=${auswahl}`);
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 200, ''));
-    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+    await weiterLaden(nutzer);
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 400, ''));
     await nutzer.type(screen.getByLabelText('Kunden durchsuchen'), 'Huber');
     await waitFor(() => expect(liste()).toHaveBeenLastCalledWith('perl', 400, 'Huber'));
@@ -525,7 +583,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
     searchCustomers.mockResolvedValue(volleSeite());
     const nutzer = userEvent.setup();
     zeichne();
-    await nutzer.click(await screen.findByRole('button', { name: 'Weitere Kunden laden' }));
+    await weiterLaden(nutzer);
     await waitFor(() =>
       expect(searchCustomers.mock.calls[searchCustomers.mock.calls.length - 1][2]).toBe(400));
   });
@@ -545,7 +603,7 @@ describe('Wenn die Kundenliste an ihre Grenze stösst', () => {
       begriff.trim() ? [] : volleSeite());
     const nutzer = userEvent.setup();
     zeichne();
-    await screen.findByRole('button', { name: 'Weitere Kunden laden' });
+    await screen.findByText('200 von möglicherweise mehr geladen.');
 
     await nutzer.type(screen.getByLabelText('Kunden durchsuchen'), 'Zzzz');
     expect(await screen.findByText(/Gesucht wurde „.+“ in Name, Adresse und Telefon\./)).toBeInTheDocument();
@@ -688,13 +746,13 @@ describe('Zahlungsziel, Skonto und Nachlass beim Anlegen (G-11)', () => {
     await nutzer.click((await screen.findAllByRole('button', { name: 'Neuer Kunde' }))[0]);
     await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Hausverwaltung Ost');
     await nutzer.click(screen.getByText('Zahlungsziel, Skonto, Nachlass'));
-    await nutzer.type(screen.getByLabelText('Zahlungsziel (Tage)'), '30');
-    await nutzer.type(screen.getByLabelText('Skonto %'), '2,5');
+    await nutzer.type(screen.getByLabelText('Zahlungsziel'), '30');
+    await nutzer.type(screen.getByLabelText('Skonto'), '2,5');
     await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
     expect(await screen.findByText('Zum Skonto gehört die Frist in Tagen.')).toBeInTheDocument();
     expect(createCustomer).not.toHaveBeenCalled();
-    await nutzer.type(screen.getByLabelText('Skontofrist (Tage)'), '10');
-    await nutzer.type(screen.getByLabelText('Nachlass %'), '5');
+    await nutzer.type(screen.getByLabelText('Skontofrist'), '10');
+    await nutzer.type(screen.getByLabelText('Nachlass'), '5');
     await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
     await waitFor(() => expect(createCustomer).toHaveBeenCalled());
     expect((createCustomer.mock.calls[0] as unknown[])[1]).toMatchObject({
@@ -931,9 +989,28 @@ describe('Kundenliste in der Linie „Lot“', () => {
 
     await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
     expect(screen.getByLabelText('Name oder Firma')).toHaveValue('Familie Gruber');
+    // E-F11: das Fenster sagt, dass es von vorhin ist.
+    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
     expect(screen.getByLabelText('Name oder Firma')).toHaveValue('');
+  });
+
+  it('die vorgeschlagene Kundennummer allein ist kein Entwurf — und füllt das Feld auch, wenn schon jemand tippt', async () => {
+    let kommt!: (nr: string) => void;
+    naechsteKundennummer.mockImplementationOnce(() => new Promise((r) => { kommt = r; }));
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Gruber');
+    kommt('10077');
+    await waitFor(() => expect(screen.getByLabelText('Kundennummer (freiwillig)')).toHaveValue('10077'));
+    await nutzer.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    // Beim nächsten Öffnen die jetzt freie Nummer.
+    await waitFor(() => expect(screen.getByLabelText('Kundennummer (freiwillig)')).toHaveValue('10042'));
+    expect(screen.queryByRole('button', { name: 'Entwurf verwerfen' })).toBeNull();
   });
 
   it('öffnet aus dem ⋯ gleich die Dateiauswahl — ein Tipp mehr als vorher, nicht zwei', async () => {
@@ -1091,6 +1168,56 @@ describe('Neuer Kunde — die Kennung', () => {
     expect(a).toMatch(/^[0-9a-f-]{36}$/);
     expect(b).toBe(a);
     expect(c).not.toBe(a);
+  });
+
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — „Familie Weber“ wäre zu „Familie Moser“ geworden.
+  it('ein anderer Name ist ein anderer Kunde (K4)', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    createCustomer.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Weber');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await screen.findByText(/Keine Verbindung/);
+    await nutzer.clear(screen.getByLabelText('Name oder Firma'));
+    await nutzer.type(screen.getByLabelText('Name oder Firma'), 'Familie Moser');
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2));
+    expect(kennungen()[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(kennungen()[1]).not.toBe(kennungen()[0]);
+  });
+
+  // F3 der Gegenlesung. GEGENPROBE (gesehen): vorher geschah nichts, und nichts stand da.
+  it('ohne Namen sagt „Kunde anlegen“, was fehlt', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText('Hausverwaltung Nord');
+    await nutzer.click(screen.getAllByRole('button', { name: 'Neuer Kunde' })[0]);
+    await nutzer.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
+    expect(await screen.findByText(/^Ohne Namen geht es nicht/)).toBeInTheDocument();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
+  /*
+    F2 der Gegenlesung: der Baustein bleibt nach dem Speichern eingehängt, und
+    die neu geladene Liste gab ihm einen anderen Ausgangsstand — der nächste
+    Verweis fragte nach Änderungen, die längst gespeichert waren.
+    GEGENPROBE (gesehen): die Rückfrage steht da.
+  */
+  it('nach dem Speichern aus der Liste fragt der nächste Verweis nicht', async () => {
+    const nutzer = userEvent.setup();
+    zeichne();
+    const zeile = (await screen.findByText('Hausverwaltung Nord')).closest('li')!;
+    await nutzer.click(within(zeile).getByRole('button', { name: /Weitere Aktionen/ }));
+    await nutzer.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }));
+    await nutzer.type(screen.getByLabelText('Notiz'), 'Schlüssel');
+    searchCustomers.mockImplementation(async () => [{ ...kunden[0], notes: 'Schlüssel' }] as never);
+    await nutzer.click(screen.getByRole('button', { name: /peichern$/ }));
+    await screen.findByText('Kunde gespeichert');
+    await waitFor(() => expect(screen.queryByLabelText('Notiz')).toBeNull());
+    await nutzer.click(document.querySelector('a[href="/customers/k1"]')!);
+    expect(screen.queryByRole('dialog', { name: /Ungespeicherte/ })).toBeNull();
   });
 
   it('nach „Abbrechen“ überschreibt der nächste Kunde den vorigen nicht', async () => {

@@ -71,7 +71,7 @@ describe('Die Liste', () => {
     expect(screen.getByText('Gasse 1, 1010 Wien')).toBeInTheDocument();
     // Die inaktive steht unter „Alle“-Treffern mit ihrem Zustand.
     expect(screen.getByRole('link', { name: /Haus 2/ })).toBeInTheDocument();
-    expect(screen.getByText('inaktiv')).toBeInTheDocument();
+    expect(screen.getByText('Inaktiv')).toBeInTheDocument();
     expect(listLiegenschaften).toHaveBeenCalledWith('perl', { suche: '', nurAktive: true });
     await nutzerEv.click(zeile);
     expect(screen.getByTestId('adresse')).toHaveTextContent(`/liegenschaften/${l(1).id}`);
@@ -143,6 +143,23 @@ describe('Anlegen', () => {
     const [eins, zwei] = (liegenschaftAnlegen.mock.calls as unknown[][]).map((c) => c[2]);
     expect(eins).toMatch(/^[0-9a-f-]{36}$/);
     expect(zwei).toBe(eins);
+  });
+
+  // GEGENPROBE (gesehen): vorher dieselbe Kennung — die erste Liegenschaft wäre überschrieben.
+  it('eine andere Bezeichnung ist eine andere Liegenschaft (K4)', async () => {
+    const nutzerEv = userEvent.setup();
+    liegenschaftAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
+    zeige();
+    await nutzerEv.click(await screen.findByRole('button', { name: 'Neue Liegenschaft' }));
+    await nutzerEv.type(screen.getByLabelText(/^Bezeichnung/), 'WHA');
+    await nutzerEv.click(screen.getByRole('button', { name: 'Liegenschaft anlegen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Keine Verbindung/);
+    await nutzerEv.type(screen.getByLabelText(/^Bezeichnung/), ' Süd');
+    await nutzerEv.click(screen.getByRole('button', { name: 'Liegenschaft anlegen' }));
+    await waitFor(() => expect(liegenschaftAnlegen).toHaveBeenCalledTimes(2));
+    const [eins, zwei] = (liegenschaftAnlegen.mock.calls as unknown[][]).map((c) => c[2]);
+    expect(zwei).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zwei).not.toBe(eins);
   });
 
   it('ohne das Recht „Kunden pflegen“ und im Supporteinblick kein Knopf', async () => {

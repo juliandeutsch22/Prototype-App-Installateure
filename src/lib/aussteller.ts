@@ -15,6 +15,8 @@ import type { Company } from '@/types';
 export const AUSSTELLER_FELDER = [
   'name', 'addressLine', 'strasse', 'plz', 'ort', 'land', 'contactLine', 'logoUrl', 'bankName',
   'iban', 'bic', 'vatId', 'companyRegister', 'firmenbuchgericht',
+  // A-8: die Texte des Angebots — im Stand nur, wenn der Betrieb eigene hatte.
+  'angebotEinleitung', 'angebotSchluss',
 ] as const;
 
 export type AusstellerAngaben = Partial<Record<(typeof AUSSTELLER_FELDER)[number], string | null>>;

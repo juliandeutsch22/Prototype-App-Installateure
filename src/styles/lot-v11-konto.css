@@ -115,6 +115,7 @@
   .annahme-summe { grid-column: 1 / -1; }
   .annahme-werte dt { font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   .annahme-werte dd { color: var(--ink-deep); }
+  .annahme-summe dd { font-size: 1.875rem; line-height: 2.25rem; }
   .annahme-schritte { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   @media (min-width: 760px) {
     .annahme-kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; }
