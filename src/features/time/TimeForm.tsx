@@ -24,6 +24,7 @@ import { berufsschuleEintragen, krankmeldungSpeichern, urlaubEintragen } from '@
 import { ergebnisText } from '@/features/vacations/abwesenheitText';
 import { arbeitszeitAm, todayStr, getAustrianHolidayName, fmtDauer, fmtMin, tageWort, tagessollStunden } from '@/lib/time';
 import { zeitbild, zeitSatz } from './zeitPlausibilitaet';
+import { WEGZEIT_HILFE, wegzeitZaehltAm } from '@/lib/wegzeit';
 import { nachtMinutenIn, nachtzeitText, nachtzeitVon } from '@/lib/lohnregeln';
 import { bearbeitungsvermerk } from './bearbeitungsvermerk';
 import { istAussendienst, canExtendTimeEntry, canEditTime } from '@/lib/permissions';
@@ -709,6 +710,10 @@ export default function TimeForm({
     };
   }, [user, besitzerUid]);
   const jugendlichAmTag = istJugendlich(geburtsdatum, date);
+  /** Zählt die Wegzeit an diesem Tag? Eine gespeicherte Buchung behält, was an ihr steht, solange der Tag bleibt. */
+  const wegzeitZaehlt = entry && entry.date === date && (entry.travelTime ?? 0) > 0
+    ? entry.wegzeitZaehlt === true
+    : wegzeitZaehltAm(company?.wegzeitVerlauf, date);
   const [umfeld, setUmfeld] = useState<WithId<TimeEntry>[] | null>(null);
   useEffect(() => {
     setUmfeld(null);
@@ -754,7 +759,8 @@ export default function TimeForm({
     const rows = frisch ?? umfeld;
     if (!rows) return [];
     const andere = rows.filter((e) => e.id !== entry?.id);
-    const neu = { date, status: 'Anwesend' as const, startTime, endTime, breakDuration: Number(breakDuration) || 0 };
+    const neu = { date, status: 'Anwesend' as const, startTime, endTime, breakDuration: Number(breakDuration) || 0,
+      travelTime: Number(travelTime) || 0, wegzeitZaehlt };
     return grenzfaelleDerBuchung([...andere, neu], date, {
       geburtsdatum: geboren,
       schultagMin: grenzPerson ? (t) => tagessollStunden(grenzPerson, t) * 60 : undefined,
@@ -1235,6 +1241,15 @@ export default function TimeForm({
         onChange={(e) => setHelperName(e.target.value)}
       />}
 
+      {/* Was in das Feld gehört und ob es zählt (Z-14): die Fahrt ab dem Betrieb steht sonst hier und fehlt in der Arbeitszeit. */}
+      {standardAn('travelTime') && status === 'Anwesend' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-meta text-ink-muted">
+            {wegzeitZaehlt ? 'Die Wegzeit zählt zur Arbeitszeit.' : 'Die Wegzeit zählt nicht als Arbeitszeit.'}
+          </p>
+          <InfoHint about="Wegzeit">{WEGZEIT_HILFE}</InfoHint>
+        </div>
+      )}
       {/* Eine Gruppe mit Linie oben statt eines getönten Kastens in der Karte. */}
       {canHaveProject && standardAn('isEmergency') && <fieldset className="border-t border-line pt-2">
         <legend className="pr-2 section-label">Zuschläge</legend>

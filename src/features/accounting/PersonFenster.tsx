@@ -5,7 +5,8 @@ import type { AppUser, TimeEntry } from '@/types';
 import type { CompletenessResult, MonthStats } from '@/lib/time';
 import {
   arbeitszeitAm,
-  calcWorkMin,
+  gezaehlteWegzeit,
+  zeitkontoMin,
   fmtDauer,
   fmtMin,
   getAustrianHolidayName,
@@ -464,7 +465,7 @@ export default function PersonFenster({
                       eine Abwesenheit zeigt nur, was sie mitbringt.
                     */
                     const teile = x.entry.status === 'Anwesend'
-                      ? [<Nummer>{x.zeit ?? '—'}</Nummer>, x.entry.customerName ?? '—']
+                      ? [<Nummer>{x.zeit ?? '—'}</Nummer>, x.entry.customerName ?? '—', gezaehlteWegzeit(x.entry) > 0 && `mit ${fmtMin(gezaehlteWegzeit(x.entry))} Wegzeit`].filter(Boolean)
                       : x.entry.status === 'Berufsschule'
                         ? schultagAngaben(x.entry)
                         : [x.zeit && <Nummer>{x.zeit}</Nummer>].filter(Boolean);
@@ -482,7 +483,7 @@ export default function PersonFenster({
                     />
                   )}
                 </span>
-                <span className="pf-zeile-wert">{x.entry ? fmtMin(calcWorkMin(x.entry)) : '—'}</span>
+                <span className="pf-zeile-wert">{x.entry ? fmtMin(zeitkontoMin(x.entry)) : '—'}</span>
                 {x.entry && <span className="pf-aktionen">{actions(x.entry)}</span>}
               </li>
             );

@@ -529,7 +529,7 @@ describe('Drei Unterseiten statt einer (Prüflauf 24.09.2026, D10)', () => {
     zeige('personal');
     expect(screen.getByRole('heading', { level: 1, name: 'Personal' })).toBeInTheDocument();
     for (const t of [
-      'Urlaubsjahr und Verjährung', 'Wer Urlaub genehmigt', 'Wochenplan und Einsatzplan', '24. und 31. Dezember',
+      'Urlaubsjahr und Verjährung', 'Wegzeit', 'Wer Urlaub genehmigt', 'Wochenplan und Einsatzplan', '24. und 31. Dezember',
     ]) {
       expect(screen.getByText(t)).toBeInTheDocument();
     }

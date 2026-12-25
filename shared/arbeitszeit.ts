@@ -35,6 +35,10 @@ export interface Zeitangaben {
    * Zeitumstellung richtig — ohne ihn rechnet die Formel wie bisher.
    */
   date?: string;
+  /** Die Wegzeit außerhalb von Von–Bis, in Minuten. */
+  travelTime?: number;
+  /** Zählt sie bei dieser Buchung zur Arbeitszeit? Gesetzt von der Datenbank (Z-14). */
+  wegzeitZaehlt?: boolean;
 }
 
 /** Der Tag des letzten Sonntags eines Monats (Monat 0-basiert). */
@@ -180,12 +184,32 @@ export function tagesgutschriftMin(
   return krankAusMeldung(e) ? Math.max(0, sollMin - arbeitMin) : sollMin;
 }
 
+/**
+ * Die Wegzeit, die zur Arbeitszeit zählt — null, solange der Betrieb sie nicht
+ * zählt (Vorgabe) oder die Buchung aus der Zeit davor stammt.
+ */
+export function gezaehlteWegzeit(e: Zeitangaben): number {
+  return e.status === 'Anwesend' && e.wegzeitZaehlt ? Number(e.travelTime ?? 0) || 0 : 0;
+}
+
+/**
+ * Was eine Buchung im ZEITKONTO zählt: Arbeit aus Von–Bis und, wo der Betrieb
+ * es so festgelegt hat, die Wegzeit (Z-14, K-5).
+ *
+ * NEBEN `calcWorkMin`, nicht darin: Baustellenstunden, Handwerksschein,
+ * Rechnung und Nachkalkulation bleiben bei der Zeit vor Ort (E63), und
+ * Nacht- und Zuschlagsstunden hängen an der Uhrzeit, die der Weg nicht hat.
+ */
+export function zeitkontoMin(e: Zeitangaben): number {
+  return calcWorkMin(e) + gezaehlteWegzeit(e);
+}
+
 /** Die gearbeiteten Minuten je Tag (nur „Anwesend“) — für `tagesgutschriftMin`. */
 export function arbeitJeTag(eintraege: ReadonlyArray<Zeitangaben & { date?: string }>): Map<string, number> {
   const m = new Map<string, number>();
   for (const e of eintraege) {
     if (e.status !== 'Anwesend' || !e.date) continue;
-    m.set(e.date, (m.get(e.date) ?? 0) + calcWorkMin(e));
+    m.set(e.date, (m.get(e.date) ?? 0) + zeitkontoMin(e));
   }
   return m;
 }

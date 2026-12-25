@@ -338,6 +338,22 @@ describe('Zeiterfassung — Abwesenheit schraffiert (Planlinie B11)', () => {
   });
 });
 
+describe('Zeiterfassung — Wegzeit, die zur Arbeitszeit zählt (Z-14)', () => {
+  it('steht an der Zeile und in ihrer Zahl; ohne das Merkmal bleibt beides, wie es war', async () => {
+    eintraege = [
+      eintrag({ id: 'mit', date: '2026-09-01', travelTime: 45, wegzeitZaehlt: true }),
+      eintrag({ id: 'ohne', date: '2026-08-31', travelTime: 45 }),
+    ];
+    zeige();
+    const mit = (await screen.findByText('Di 01.09.')).closest('li') as HTMLElement;
+    expect(mit).toHaveTextContent('mit 00:45 Wegzeit');
+    expect(mit).toHaveTextContent('08:45');
+    const ohne = screen.getByText('Mo 31.08.').closest('li') as HTMLElement;
+    expect(ohne).not.toHaveTextContent('Wegzeit');
+    expect(ohne).toHaveTextContent('08:00');
+  });
+});
+
 /*
   LADEN OHNE FALSCHEN SALDO (Analyse 10.10.2026): solange die Buchungen seit
   Eintritt luden, rechnete der Saldo jeden Werktag als fehlend — ein Monteur

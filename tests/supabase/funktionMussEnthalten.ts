@@ -117,8 +117,9 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'app.zeitkonto_rechnung(uuid[],date,date)',
-    merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0", 'za.fruehere'],
-    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag; frühere Dienstverhältnisse (Z-5, 20261228050000)',
+    merkmale: ['b.krankmeldung_id is not null', "b.status = 'Berufsschule' and coalesce(b.unterricht_min, 0) > 0", 'za.fruehere',
+      'case when e.wegzeit_zaehlt', 'case when w.wegzeit_zaehlt'],
+    warum: 'Krank ab Mittag (Z-8, Textersatz 20261228040000) neben der Arbeit am Schultag; frühere Dienstverhältnisse (Z-5, 20261228050000); gezählte Wegzeit (Z-14, 20261228055000)',
   },
   {
     funktion: 'app.freistellung_anlegen(public.users,boolean,text,text,date,date,date,time,time,boolean,boolean,text)',
@@ -177,12 +178,37 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'app.firmeneinstellungen_geschuetzt()',
-    merkmale: ["'app.urlaubsjahr_eigen'"],
-    warum: 'Der Verlauf des Urlaubsjahres entsteht nur über die Umstellung (Z-11, Textersatz 20261228053000)',
+    merkmale: ["'app.urlaubsjahr_eigen'", "'app.wegzeit_eigen'"],
+    warum: 'Die Verläufe von Urlaubsjahr und Wegzeit entstehen nur über ihre Umstellung (Z-11 und Z-14, Textersätze 20261228053000 und 20261228055000)',
   },
   {
     funktion: 'public.betrieb_anlegen(text,text,uuid,text,text,uuid)',
     merkmale: ['"art": "arbeitsjahr"'],
     warum: 'Neue Betriebe beginnen mit dem Arbeitsjahr (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'app.sollrest_minuten(public.users,date,uuid)',
+    merkmale: ['case when e.wegzeit_zaehlt'],
+    warum: 'Was vom Tagessoll offen ist, samt gezählter Wegzeit (Z-14, Textersatz 20261228055000)',
+  },
+  {
+    funktion: 'public.arztbesuch_vorschlag(uuid)',
+    merkmale: ['case when e.wegzeit_zaehlt'],
+    warum: 'Was am Tag gearbeitet ist, samt gezählter Wegzeit (Z-14, Textersatz 20261228055000)',
+  },
+  {
+    funktion: 'app.jugendschutz_gesperrt(uuid)',
+    merkmale: ['case when t.wegzeit_zaehlt'],
+    warum: 'Gezählte Wegzeit gegen die acht Stunden Jugendlicher (Z-14, Textersatz 20261228055000)',
+  },
+  {
+    funktion: 'app.zeitbuchung_protokollieren()',
+    merkmale: ["'wegzeit_zaehlt']"],
+    warum: 'Das abgeleitete Merkmal steht nicht im Protokoll (Z-14, Textersatz 20261228055000)',
+  },
+  {
+    funktion: 'app.nacht_setzen()',
+    merkmale: ["'app.wegzeit_eigen'", 'app.monat_abgeschlossen('],
+    warum: 'Das Umstellen der Wegzeit rechnet die Nacht nicht nach (Z-14, Textersatz 20261228055000)',
   },
 ];

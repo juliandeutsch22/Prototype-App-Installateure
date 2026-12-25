@@ -24,6 +24,7 @@ import KatalogEinstellungenKarte from './KatalogEinstellungenKarte';
 import LagerKnappKarte from './LagerKnappKarte';
 import SonderurlaubKarte from './SonderurlaubKarte';
 import UrlaubsjahrKarte from './UrlaubsjahrKarte';
+import WegzeitKarte from './WegzeitKarte';
 import BasiszinsVerlauf from './BasiszinsVerlauf';
 import Button from '@/components/Button';
 import Speicherleiste from '@/components/Speicherleiste';
@@ -1178,6 +1179,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       )}
 
       {teil === 'personal' && <><TimerEinstellungen /><LohnregelnKarte /></>}
+
+      {/* Nur die Spitze, wie `wegzeit_umstellen` in der Datenbank. */}
+      {teil === 'personal' && darfGenehmigerSetzen && <WegzeitKarte />}
 
       {/* Monatsabschluss der Zeiten (Z6, E1) — nur, wer die Einstellungen des Betriebs ändert. */}
       {teil === 'personal' && darfGenehmigerSetzen && <MonatsabschlussEinstellung />}

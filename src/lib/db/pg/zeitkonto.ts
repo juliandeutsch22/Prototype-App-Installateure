@@ -247,3 +247,15 @@ export async function monatOeffnen(monat: string, grund: string): Promise<void> 
   const { error } = await derClient().rpc('zeit_monat_oeffnen', { p_monat: `${monat}-01`, p_grund: grund });
   if (error) throw new Error(error.message);
 }
+
+/**
+ * Ab `ab` zählt die Wegzeit zur Arbeitszeit oder nicht mehr (Z-14).
+ * `nurPruefen` sagt vorher, wie viele eingetragene Zeiten sich ändern.
+ */
+export async function wegzeitUmstellen(d: { zaehlt: boolean; ab: string; nurPruefen?: boolean }): Promise<{ buchungen: number; personen: number }> {
+  const { data, error } = await derClient().rpc('wegzeit_umstellen', {
+    p_zaehlt: d.zaehlt, p_ab: d.ab, p_nur_pruefen: d.nurPruefen === true,
+  });
+  if (error) throw new Error(error.message);
+  return data as { buchungen: number; personen: number };
+}

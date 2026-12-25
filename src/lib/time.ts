@@ -14,7 +14,7 @@ import { budgetArt } from './einstufung';
 import { DEFAULT_VACATION_DAYS as DEFAULT_URLAUBSTAGE } from './db/benutzerVorgaben';
 import { ARZTBESUCH_VERMERK, istArztbesuchTag } from '@shared/freistellung';
 import {
-  arbeitJeTag, calcWorkMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared, krankAusMeldung,
+  arbeitJeTag, calcWorkMin, gezaehlteWegzeit, zeitkontoMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared, krankAusMeldung,
   schultagGutschriftMin, tagesgutschriftMin,
 } from '@shared/arbeitszeit';
 import {
@@ -643,7 +643,7 @@ export function getISOWeek(date: Date): { week: number; year: number } {
  * Hier nur durchgereicht, damit die Aufrufer wie bisher aus `lib/time`
  * importieren.
  */
-export { calcWorkMin };
+export { calcWorkMin, gezaehlteWegzeit, zeitkontoMin };
 
 /**
  * „1 Tag" oder „5 Tage" — die Zahl mit der richtigen Form dahinter.
@@ -1018,7 +1018,7 @@ export function calcOverallSaldo(
   for (const e of entries) {
     if (e.date < user.appStartDate || e.date > ende) continue;
     bookedDates.add(e.date);
-    if (e.status === 'Anwesend') istMin += calcWorkMin(e);
+    if (e.status === 'Anwesend') istMin += zeitkontoMin(e);
     else if (!sollTage.has(e.date)) continue;
     else if (ganztagGutschreiben(e, heuteIso)) istMin += ganztagMinuten(user, e, halbeTage, arbeit);
     else istMin += freigestelltGutschreiben(e, heuteIso);
@@ -1150,7 +1150,7 @@ export function saldoAusBilanzen(
     // Nichts aus der Zukunft — siehe `calcOverallSaldo`.
     if (e.date < user.appStartDate || e.date > heuteIso) continue;
     gebucht.add(e.date);
-    if (e.status === 'Anwesend') istMin += calcWorkMin(e);
+    if (e.status === 'Anwesend') istMin += zeitkontoMin(e);
     else if (ganztagGutschreiben(e, heuteIso)) istMin += ganztagMinuten(user, e, halbeTage, arbeit);
     else istMin += freigestelltGutschreiben(e, heuteIso);
   }
@@ -1345,7 +1345,7 @@ export function calcMonthStats(
     ],
     halbeTage,
   );
-  const istMin = monthEntries.reduce((s, e) => s + calcWorkMin(e), 0);
+  const istMin = monthEntries.reduce((s, e) => s + zeitkontoMin(e), 0);
   const zaMin = monthEntries.reduce(
     (s, e) => s + zeitausgleichMin(e, tagessollStunden(user, e.date) * tagesAnteil(e.date, halbeTage)),
     0,

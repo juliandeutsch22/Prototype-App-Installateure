@@ -1,6 +1,6 @@
 import type { AppUser, TimeEntry } from '@/types';
 import {
-  calcWorkMin,
+  zeitkontoMin,
   fmtDauer,
   fmtMin,
   getAustrianHolidayName,
@@ -46,7 +46,7 @@ export interface Tageswert {
   zustand: TagesZustand;
   /** Die Buchungen des Tages, nach Beginn sortiert. */
   eintraege: TimeEntry[];
-  /** Gearbeitete Minuten (`calcWorkMin`), wie im Raster. */
+  /** Gearbeitete Minuten (`zeitkontoMin`), wie im Raster. */
   istMin: number;
   /** Die erste ganztägige oder stundenweise Abwesenheit des Tages. */
   abwesenheit: TimeEntry['status'] | null;
@@ -188,7 +188,7 @@ export function tagesauswertung({
       // In einem früheren Dienstverhältnis (Z-5) war der Tag ein Arbeitstag.
       && !(user.fruehereDienste ?? []).some((d) => !!d.start && tag >= d.start && tag <= d.austritt));
     const amTag = [...(jeTag.get(tag) ?? [])].sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
-    const istMin = amTag.reduce((s, e) => s + calcWorkMin(e), 0);
+    const istMin = amTag.reduce((s, e) => s + zeitkontoMin(e), 0);
     const abwesend = amTag.find((e) => e.status !== 'Anwesend');
     const anteil = tagesAnteil(tag, halbeTage);
     const tagessollMin = frei ? null : Math.round(anteil * tagessollStunden(user, tag) * 60);

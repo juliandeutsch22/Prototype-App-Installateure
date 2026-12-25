@@ -1,7 +1,7 @@
 /** Feste Spalten behalten ihren Typ und ihre Bedeutung für Budget und Abrechnung. */
 export const STANDARD_ZEITFELDER = [
   { id: 'projectNumber', name: 'Baustelle', grund: 'Die Zuordnung steuert Baustellenbudget und Rechnungsvorschlag.' },
-  { id: 'travelTime', name: 'Wegzeit', grund: 'Zusätzliche Minuten, getrennt von der Arbeitszeit.' },
+  { id: 'travelTime', name: 'Wegzeit', grund: 'Minuten außerhalb von Von–Bis. Ob sie zur Arbeitszeit zählen, steht unter „Personal“.' },
   { id: 'vehiclePlate', name: 'Fahrzeug', grund: 'Kennzeichen des verwendeten Fahrzeugs.' },
   { id: 'helperName', name: 'Helfername', grund: 'Name einer begleitenden Person.' },
   { id: 'isHelper', name: 'Einsatz als Helfer', grund: 'Steuert Stundensatz und Budgetzuordnung.' },

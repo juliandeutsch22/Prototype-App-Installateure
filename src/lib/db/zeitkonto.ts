@@ -4,6 +4,7 @@
 export {
   zeitkontoSalden, zeitkontoSaldo, zeitkontoMonate, zeitkontoFrueher, fruehererDienstBerichtigen,
   listZeitkontoBuchungen, zeitkontoBuchungEintragen, zeitkontoBuchungEntfernen, zeitkontoMonatsende,
+  wegzeitUmstellen,
   arbeitszeitAendern, arbeitszeitAenderungEntfernen,
   urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
   austrittFolgen, zeitsitzungBeendenFuer,

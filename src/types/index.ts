@@ -358,6 +358,8 @@ export interface Company {
   /** Worauf der feste Tag beruht (§ 2 Abs 4 UrlG) — mit dem Datum der Vereinbarung. */
   urlaubsjahrGrundlage?: 'kollektivvertrag' | 'betriebsvereinbarung' | 'einzelvereinbarung' | null;
   urlaubsjahrVereinbartAm?: string | null;
+  /** Ab wann die Wegzeit zur Arbeitszeit zählt (Z-14). Leer = nie. Geschrieben nur über `wegzeitUmstellen`. */
+  wegzeitVerlauf?: import('@/lib/wegzeit').WegzeitAbschnitt[];
   /** Wie viele Monate vor der Verjährung spätestens auf alten Urlaub hingewiesen wird (Z-12). */
   urlaubHinweisVorlauf?: number;
   /**
@@ -1643,6 +1645,11 @@ export interface TimeEntry {
   endTime?: string; // 'HH:MM'
   breakDuration?: number; // Minuten
   travelTime?: number; // Minuten (Wegzeit)
+  /**
+   * Zählt die Wegzeit dieser Buchung im Zeitkonto als Arbeitszeit? Setzt die
+   * Datenbank aus der Einstellung des Betriebs am Tag der Buchung (Z-14).
+   */
+  wegzeitZaehlt?: boolean;
   /** Direkt gesetzte Stunden (v. a. Sprach-Einträge). Greift nur, wenn keine
    * Zeitspanne (start+end) gesetzt ist — siehe calcWorkMin. */
   hours?: number;

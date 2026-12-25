@@ -1,4 +1,4 @@
-import { arbeitJeTag, calcWorkMin, freigestelltMin, istGanztagsGutschrift, type Zeitangaben } from './arbeitszeit';
+import { arbeitJeTag, freigestelltMin, istGanztagsGutschrift, zeitkontoMin, type Zeitangaben } from './arbeitszeit';
 import { tagesAnteil } from './feiertage';
 
 /**
@@ -123,7 +123,7 @@ export function bilanzAusEintraegen(monat: string, eintraege: EintragDoc[]): Mon
     else if (e.status === 'Berufsschule') berufsschuleTage++;
     else if (istGanztagsGutschrift(e)) freistellungTage++;
     else if (e.status === 'Dienstverhinderung' || e.status === 'Pflegefreistellung') freigestellt += freigestelltMin(e);
-    else anwesendMin += calcWorkMin(e);
+    else anwesendMin += zeitkontoMin(e);
     if (istGanztagsGutschrift(e) && tagesAnteil(e.date, true) < 1) {
       abwesendHalbtage++;
     }

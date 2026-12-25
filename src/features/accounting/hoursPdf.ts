@@ -3,7 +3,7 @@ import { firmenZeilen, logoZeichnen } from '@/lib/pdfBriefkopf';
 import autoTable from 'jspdf-autotable';
 import type { AppUser, Company, TimeEntry } from '@/types';
 import {
-  calcWorkMin, dezemberHalbtage, istGanztagsGutschrift, tageGewicht, tagesAnteil, tagessollStunden, tageZahl,
+  dezemberHalbtage, gezaehlteWegzeit, istGanztagsGutschrift, tageGewicht, tagesAnteil, tagessollStunden, tageZahl, zeitkontoMin,
   zeitausgleichMin,
 } from '@/lib/time';
 import { freigestelltMin } from '@shared/arbeitszeit';
@@ -113,9 +113,9 @@ export function generateHoursPdf(opts: {
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   let totalMin = 0;
   // Die Spalte „Dauer“ geht auf die Gesamtstunden darunter auf (Z8).
-  const dauer = stundenSpalte(sorted.map((e) => calcWorkMin(e)));
+  const dauer = stundenSpalte(sorted.map((e) => zeitkontoMin(e)));
   const body = sorted.map((e, i) => {
-    const wm = calcWorkMin(e);
+    const wm = zeitkontoMin(e);
     totalMin += wm;
     return [
       fmtDate(e.date),
@@ -167,7 +167,9 @@ export function generateHoursPdf(opts: {
   doc.line(margin, y, rightX, y);
 
   doc.setFontSize(10).setFont('helvetica', 'bold').setTextColor(...TINTE);
-  doc.text(`Gesamtstunden: ${hours(totalMin)} h`, margin, y + 6);
+  // Zählt die Wegzeit mit (Z-14), ist die Dauer länger als Von–Bis: der Nachweis sagt, um wie viel.
+  const wegMin = sorted.reduce((s, e) => s + gezaehlteWegzeit(e), 0);
+  doc.text(`Gesamtstunden: ${hours(totalMin)} h${wegMin ? `, davon Wegzeit: ${hours(wegMin)} h` : ''}`, margin, y + 6);
 
   const halbeTage = dezemberHalbtage(company);
   const krank = sorted.filter((e) => e.status === 'Krank').length;

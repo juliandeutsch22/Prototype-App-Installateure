@@ -15,7 +15,8 @@ import { getUserByUid } from '@/lib/db/users';
 import { getGeburtsdatum } from '@/lib/db/arbeitszeitGrenzen';
 import { buerobuchungGesperrt } from '@/features/accounting/arbeitszeitGrenzen';
 import {
-  calcWorkMin,
+  gezaehlteWegzeit,
+  zeitkontoMin,
   fmtMin,
   fmtDauer,
   calcOverallSaldo,
@@ -524,7 +525,7 @@ export default function TimeView() {
     const key = weekKey(new Date());
     return entries
       .filter((e) => weekKey(new Date(`${e.date}T00:00:00`)) === key)
-      .reduce((sum, e) => sum + calcWorkMin(e), 0);
+      .reduce((sum, e) => sum + zeitkontoMin(e), 0);
   }, [entries]);
 
   /**
@@ -655,7 +656,7 @@ export default function TimeView() {
     const status = tagesStatusName(e.status, e.comment);
     const zeitTeile: ReactNode[] =
       e.status === 'Anwesend'
-        ? [spanne]
+        ? [spanne, gezaehlteWegzeit(e) > 0 && `mit ${fmtMin(gezaehlteWegzeit(e))} Wegzeit`]
         : e.status === 'Zeitausgleich' || e.status === 'Dienstverhinderung' || e.status === 'Pflegefreistellung'
           ? [status, spanne]
           : [status, e.status === 'Berufsschule' && schultag(e)];
@@ -775,7 +776,7 @@ export default function TimeView() {
           </>
         }
         // Die Stunden rechtsbündig untereinander, wie in jeder Liste der Linie.
-        wert={fmtMin(calcWorkMin(e))}
+        wert={fmtMin(zeitkontoMin(e))}
       >
         {/* Verrechnete Einträge sind Grundlage einer
             verschickten Rechnung und bleiben gesperrt. */}
@@ -1273,7 +1274,7 @@ export default function TimeView() {
               </Abschnitt>
             )}
             {byWeek.map(([week, rows], index) => {
-              const weekMin = rows.reduce((sum, e) => sum + calcWorkMin(e), 0);
+              const weekMin = rows.reduce((sum, e) => sum + zeitkontoMin(e), 0);
               return (
                 <div key={week}>
                   {/* Die Woche als aufklappbarer Abschnitt, ihre Summe rechts —

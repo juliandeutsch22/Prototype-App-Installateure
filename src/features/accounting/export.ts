@@ -1,7 +1,7 @@
 import { exportSpalten, spaltenKopf, spaltenWert, type ZeitfeldAnzeige, type ZeitfeldWert } from '@/lib/zeitfelder';
 import type { AppUser, TimeEntry } from '@/types';
 import { PETROL } from '@/lib/belegLayout';
-import { calcWorkMin, calcMonthStats, groupProjectHours, type MonthStats } from '@/lib/time';
+import { calcWorkMin, calcMonthStats, gezaehlteWegzeit, groupProjectHours, zeitkontoMin, type MonthStats } from '@/lib/time';
 import { zuschlagszeit, kennzeichen } from './zuschlaege';
 import { ueberstundenNachTagesgrenze } from './ueberstunden';
 import { nachtArbeitMin, type Nachtzeit, type UeberstundenRegel } from '@/lib/lohnregeln';
@@ -16,7 +16,7 @@ import { EINSTUFUNGEN, istLehrlingssatz, lehrjahr, satzklasse, type EinstufungDe
  * Bewusste Abweichungen vom Legacy, die dort Fehler waren:
  * - Datum durchgängig de-AT mit führender Null (27.08.2026). Das Legacy
  *   mischte de-DE ohne Null (27.8.2026) und de-AT je nach Export.
- * - Arbeitsminuten immer über calcWorkMin (auf 0 begrenzt). Eine der
+ * - Arbeitsminuten immer über calcWorkMin/zeitkontoMin (auf 0 begrenzt). Eine der
  *   CSV-Varianten rechnete ohne Begrenzung und konnte negative Stunden
  *   ausgeben, wenn Ende vor Beginn lag.
  * - JEDES Feld wird escaped, nicht nur der Kommentar. Ein Semikolon im
@@ -35,6 +35,8 @@ const MONTHS = [
   24.09.2026, C1).
 */
 export const BRAND_RGB: [number, number, number] = PETROL;
+
+const WEGZEIT_SPALTE = 'Wegzeit zählt zur Arbeitszeit';
 
 /*
   EINE RUNDUNGSREGEL FÜR MINUTEN (Z8, Durchsicht 15.11.2026).
@@ -236,6 +238,13 @@ export function buildMonthCsv(
     wie bisher. Auch an den Zeilen oben, denn dort steht sonst nur der Name.
   */
   const mitPersonalnummer = rows.some((r) => !!r.user.personalnummer);
+  /*
+    ZÄHLT DIE WEGZEIT (Z-14, K-5)? Je Zeile ja oder nein, damit die
+    Lohnverrechnung die Wegzeitvergütung nach Kollektivvertrag nicht für
+    Minuten rechnet, die schon Arbeitszeit sind. Die Spalte steht hinter allen
+    anderen und nur, wo in der Datei eine Wegzeit zählt.
+  */
+  const mitWegzeit = rows.some((r) => r.monthEntries.some((e) => gezaehlteWegzeit(e) > 0));
 
   lines.push(
     row([
@@ -249,6 +258,7 @@ export function buildMonthCsv(
       // M06b: die freien Zeitfelder, ganz hinten.
       ...felder.map(spaltenKopf),
       ...(mitPersonalnummer ? ['Personalnummer'] : []),
+      ...(mitWegzeit ? [WEGZEIT_SPALTE] : []),
     ]),
   );
 
@@ -265,7 +275,7 @@ export function buildMonthCsv(
   const gesamtText = new Map<TimeEntry, string>();
   for (const { user } of rows) {
     const ihre = all.filter((x) => x.user === user).map((x) => x.e);
-    const arbeit = stundenSpalte(ihre.map((e) => calcWorkMin(e)));
+    const arbeit = stundenSpalte(ihre.map((e) => zeitkontoMin(e)));
     const gesamt = stundenSpalte(ihre.map((e) => calcWorkMin(e) + (Number(e.travelTime ?? 0) || 0)));
     ihre.forEach((e, i) => { arbeitText.set(e, arbeit[i]); gesamtText.set(e, gesamt[i]); });
   }
@@ -286,12 +296,13 @@ export function buildMonthCsv(
         travel,
         e.comment ?? '',
         arbeitText.get(e),
-        // Gesamtzeit schließt die Wegzeit ein — nur in diesem Export.
+        // Gesamtzeit ist Arbeit und Wegzeit, einmal gezählt — ob die Wegzeit Arbeitszeit ist oder nicht.
         gesamtText.get(e),
         kennzeichen(nachtArbeitMin(e, lohn.nacht) > 0),
         kennzeichen(e.isEmergency),
         ...felder.map((d) => spaltenWert(d, zeitfelder?.werte.get(e.id)?.[d.id])),
         ...(mitPersonalnummer ? [user.personalnummer ?? ''] : []),
+        ...(mitWegzeit ? [travel > 0 ? (gezaehlteWegzeit(e) > 0 ? 'ja' : 'nein') : ''] : []),
       ]),
     );
   }
@@ -528,7 +539,8 @@ export function buildUserCsv(
 
   const sortiert = [...monthEntries].sort((a, b) => a.date.localeCompare(b.date));
   // Die Spalte geht auf das „Ist“ darunter auf (Z8).
-  const arbeit = stundenSpalte(sortiert.map((e) => calcWorkMin(e)));
+  const arbeit = stundenSpalte(sortiert.map((e) => zeitkontoMin(e)));
+  const wegMin = sortiert.reduce((s, e) => s + gezaehlteWegzeit(e), 0);
   for (const [i, e] of sortiert.entries()) {
     lines.push(
       row([
@@ -551,6 +563,8 @@ export function buildUserCsv(
 
   lines.push('');
   lines.push(row(['Ist', `${hours(stats.istMin)} h`]));
+  // Z-14: nur, wo die Wegzeit zur Arbeitszeit zählt — sonst bleibt die Datei Zeile für Zeile gleich.
+  if (wegMin > 0) lines.push(row(['davon Wegzeit', `${hours(wegMin)} h`]));
   lines.push(row(['Soll', deaktiviert && !user.austritt ? '—' : `${hours(stats.sollMin)} h`]));
   lines.push(row(['Saldo', deaktiviert && !user.austritt ? '—' : `${hours(stats.saldoMin)} h`]));
   lines.push(row(['Krank', `${stats.krankDays} Tage`]));
