@@ -60,10 +60,17 @@ je Zeile; Bestellen über den alten Weg samt Hinweis bei überholtem Stand (R7-M
 
 ## Leistungsbudget
 
-Keine Grenze angehoben. Mit Zugangsadresse gemessen: gemeinsamer Baustein 101,4 KB (Paket 22 ohne die Auslagerung aus
-Paket 21: 101,3 KB, also rund +0,1 KB), vor dem ersten Bild 290,9 KB, 259 von 260 Bausteinen, schwerste Ansicht
-`DashboardView` 134 KB in 67 Dateien. Für sich allein liegt dieser Zweig damit bei zwei Werten über der Grenze (100 und 290 KB);
-`src/lib/monatsauswertung.ts` aus Paket 21 bringt rund 2 KB zurück.
+Keine Grenze angehoben. Mit Zugangsadresse gemessen, zusammengeführt mit Paket 21 und 22 (`833933a`):
+
+| | ohne Paket 25 | mit Paket 25 | Grenze |
+|---|---|---|---|
+| Vor dem ersten Bild | 288,7 KB | 288,9 KB | 290 |
+| Bausteine | 258 | **260** | 260 |
+| Startseite (`DashboardView`) | 131,7 KB in 66 Dateien | 133,9 KB in 67 Dateien | 135 / 70 |
+
+Für sich allein, ohne die Auslagerung aus Paket 21, liegt der Zweig über zwei Grenzen (gemeinsamer Baustein 101,4 statt 100 KB,
+vor dem ersten Bild 290,9 statt 290 KB). Die Startseite lädt den Baustein der Inventur nur, wo Fahrer vorzählen dürfen.
+**Bei den Bausteinen ist keine Luft mehr:** der nächste neue braucht einen, der wegfällt.
 
 ## Benannte Grenzen
 
