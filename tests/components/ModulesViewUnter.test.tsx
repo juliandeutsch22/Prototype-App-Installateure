@@ -71,11 +71,16 @@ const schalter = (name: string) => screen.getByRole('switch', { name });
 beforeEach(() => updateCompany.mockClear());
 
 describe('Unterfähigkeiten auf der Seite „Module“', () => {
-  it('stehen unter ihrem Modul und sagen, wozu sie gehören', () => {
+  // Gegenprobe (D4-I8): davor eine Zeile auf derselben Ebene mit „Teil von …“ — es gab keine eigene Liste.
+  it('stehen eingerückt unter ihrem Modul und sagen, wozu sie gehören', () => {
     zeige();
     expect(schalter('Lagerorte')).toBeChecked();
     expect(schalter('Scannen')).not.toBeChecked();
-    expect(screen.getAllByText('Teil von Material und Lager')).toHaveLength(2);
+    const teile = screen.getByRole('list', { name: 'Teile von Material und Lager' });
+    expect(within(teile).getAllByRole('switch')).toHaveLength(2);
+    expect(teile.closest('.zeile-teile')!.previousElementSibling).toHaveTextContent(/^Material und Lager/);
+    // Das Modul selbst steht nicht in der Liste seiner Teile.
+    expect(within(teile).queryByRole('switch', { name: 'Material und Lager' })).toBeNull();
   });
 
   it('gehen mit dem Modul aus und lassen sich ohne es nicht einschalten', async () => {

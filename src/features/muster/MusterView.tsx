@@ -111,7 +111,7 @@ export default function MusterView() {
         action={<Button onClick={() => setFenster(true)}>Seitenfenster öffnen</Button>}
       />
 
-      {/* Dieselbe Wahl wie unter „Mein Konto → Darstellung und Bewegung“ — die Musterseite prüft beide Sätze. */}
+      {/* Dieselbe Wahl wie unter „Mein Konto → Darstellung“ — die Musterseite prüft beide Sätze. */}
       <Card title="Darstellung" hint="Hell ist Standard. Dunkel und System gelten nur auf diesem Gerät und nur auf ausdrückliche Wahl.">
         <fieldset className="wahl-gruppe">
           <legend className="sr-only">Darstellung</legend>
@@ -136,7 +136,7 @@ export default function MusterView() {
             </div>
           ))}
         </div>
-        {/* V10: Serife nur für größere Titel, regulär; Bedienung in DM Sans; Gemessenes in Plex Mono. */}
+        {/* V10: Serife für Seiten- und Blatttitel, regulär; Bedienung und Zahlen in DM Sans; Zeichenfolgen in Plex Mono. */}
         <p className="mt-4 font-titel text-3xl font-normal text-ink-deep">Seitentitel in Source Serif 4</p>
         <p className="font-titel text-xl font-normal text-ink-deep">Bereichstitel</p>
         <p className="text-fliess">Fließtext und Bedienung in DM Sans</p>

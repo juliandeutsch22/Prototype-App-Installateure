@@ -11,6 +11,7 @@ import { datumAusMs } from '@/lib/datum';
 import { rechtstexteAktuell } from '@/lib/db/rechtstexte';
 import RechtInhalt from './RechtInhalt';
 import { LEERER_BETREIBER, offeneAngaben, standVon, type GeltendeTexte } from './rechtstext';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Der Rahmen für Impressum und Datenschutz.
@@ -22,9 +23,8 @@ import { LEERER_BETREIBER, offeneAngaben, standVon, type GeltendeTexte } from '.
  * IN DER LINIE „LOT“ (04.11.2026, E44): dieselbe Arbeitsfläche wie in der
  * App — das Raster als Zeichentisch, der Text als Blatt darauf, jede Kante
  * auf einer Rasterlinie (derselbe Taktgeber wie im `Layout`), der Seitenkopf
- * wie auf jeder Seite. Die Marke steht hell auf dem Raster wie auf der Bühne
- * der Anmeldung: ohne Seitenleiste fehlt die dunkle Fläche, die sie in der
- * App trägt.
+ * wie auf jeder Seite. Die Marke steht auf dem Raster wie auf der Bühne
+ * der Anmeldung.
  *
  * DER TEXT KOMMT AUS DER DATENBANK (04.11.2026, E45): der Betreiber pflegt
  * ihn in der Plattform, die Seite zeigt die geltende Fassung. „Stand“ ist
@@ -48,7 +48,7 @@ export default function RechtSeite({ titel, art }: { titel: string; art: 'impres
     try {
       setTexte((await rechtstexteAktuell()) ?? {});
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : String(e));
+      setFehler(grundAus(e, 'Der Text konnte nicht geladen werden.'));
     }
   }, []);
   useEffect(() => {

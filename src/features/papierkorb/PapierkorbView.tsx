@@ -16,6 +16,7 @@ import { datumAT } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import { fmtDauer } from '@/lib/time';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import Abschnitt from '@/components/Abschnitt';
@@ -159,8 +160,7 @@ export default function PapierkorbView() {
       nummer={a.quoteNumber}
       wert={euro(a.totalBrutto)}
       zustand={ueberMarke(a.verworfenAm)}
-      subtitle={[a.projectNumber ? `Baustelle ${a.projectNumber}` : a.address, verworfenText(a, jetzt)]
-        .filter(Boolean).join(' · ')}
+      subtitle={<Angaben teile={[a.projectNumber ? `Baustelle ${a.projectNumber}` : a.address, verworfenText(a, jetzt)]} />}
     >
       <Button
         variant="ghost"
@@ -297,9 +297,9 @@ export default function PapierkorbView() {
             ? `${frage.a.quoteNumber} für ${frage.a.customerName} wird samt Positionen endgültig gelöscht. `
               + 'Das lässt sich nicht rückgängig machen.'
             : frage?.art === 'schein'
-              ? `${frage.s.customerName}, ${datumAT(frage.s.datum)} · `
-                + `${fmtDauer(frage.s.zeiten.reduce((n, z) => n + z.minuten, 0))} · `
-                + `${frage.s.material.length} Materialposten · `
+              ? `${frage.s.customerName}, ${datumAT(frage.s.datum)}: `
+                + `${fmtDauer(frage.s.zeiten.reduce((n, z) => n + z.minuten, 0))}, `
+                + `${frage.s.material.length} Materialposten, `
                 + `${fotos(frage.s) === 1 ? '1 Foto' : `${fotos(frage.s)} Fotos`}. `
                 + 'Der Entwurf wird samt Zeiten, Material und Fotos endgültig gelöscht und lässt sich nicht zurückholen.'
               : undefined

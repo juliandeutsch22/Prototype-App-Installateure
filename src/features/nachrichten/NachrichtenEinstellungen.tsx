@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Angaben from '@/components/Angaben';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { useAuth } from '@/app/AuthContext';
 import {
@@ -134,15 +135,17 @@ export default function NachrichtenEinstellungen() {
         title="Aufbewahrung"
         hint="Gilt für private Gespräche: ist die letzte Nachricht älter als die Frist, löscht der Nachtlauf das ganze Gespräch samt Anhängen. Baustellen-Threads gehören zur Akte und bleiben. Gemeldete Nachrichten bleiben, bis sie hier gelöscht werden."
       >
-        <SelectField
-          id="nachrichten-frist"
-          label="Private Gespräche löschen"
-          value={frist}
-          disabled={speichert}
-          onChange={(e) => void fristSpeichern(e.target.value)}
-        >
-          {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
-        </SelectField>
+        <div className="formular">
+          <SelectField
+            id="nachrichten-frist"
+            label="Private Gespräche löschen"
+            value={frist}
+            disabled={speichert}
+            onChange={(e) => void fristSpeichern(e.target.value)}
+          >
+            {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
+          </SelectField>
+        </div>
       </Card>
 
       <Card title={offene ? `Gemeldete Nachrichten · ${offene} offen` : 'Gemeldete Nachrichten'} buendig>
@@ -161,7 +164,7 @@ export default function NachrichtenEinstellungen() {
               <ListRow
                 key={m.id}
                 title={`${m.vonName} an ${m.gemeldetVonName}`}
-                subtitle={[ART_TEXT[m.kanalArt], `gemeldet ${zeitText(m.gemeldetAm)}`, m.textKopie ? m.textKopie.split('\n')[0].slice(0, 80) : 'Anhang'].join(' · ')}
+                subtitle={<Angaben teile={[ART_TEXT[m.kanalArt], `gemeldet ${zeitText(m.gemeldetAm)}`, m.textKopie ? m.textKopie.split('\n')[0].slice(0, 80) : 'Anhang']} />}
                 zustand={m.status === 'offen' ? <Zustand stand="achtung">offen</Zustand> : <Zustand stand="erledigt">erledigt</Zustand>}
                 onOeffnen={() => setOffen(m)}
                 pfeil
@@ -176,9 +179,9 @@ export default function NachrichtenEinstellungen() {
           <div className="space-y-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-fliess">
               <dt className="text-ink-muted">Von</dt><dd>{offen.vonName}</dd>
-              <dt className="text-ink-muted">Gesendet</dt><dd className="font-mono">{zeitText(offen.gesendetAm)}</dd>
+              <dt className="text-ink-muted">Gesendet</dt><dd className="tabular-nums">{zeitText(offen.gesendetAm)}</dd>
               <dt className="text-ink-muted">Gemeldet von</dt><dd>{offen.gemeldetVonName}</dd>
-              <dt className="text-ink-muted">Gemeldet</dt><dd className="font-mono">{zeitText(offen.gemeldetAm)}</dd>
+              <dt className="text-ink-muted">Gemeldet</dt><dd className="tabular-nums">{zeitText(offen.gemeldetAm)}</dd>
               <dt className="text-ink-muted">Gespräch</dt><dd>{ART_TEXT[offen.kanalArt]}</dd>
             </dl>
             {offen.textKopie && (
@@ -192,7 +195,7 @@ export default function NachrichtenEinstellungen() {
                     return <a key={a.pfad} href={url} target="_blank" rel="noreferrer"><img src={url} alt={a.name} className="nachricht-bild" /></a>;
                   }
                   return url
-                    ? <a key={a.pfad} href={url} target="_blank" rel="noreferrer" className="nachricht-datei">{a.name} <span className="font-mono text-xs text-ink-muted">{groesseText(a.bytes)}</span></a>
+                    ? <a key={a.pfad} href={url} target="_blank" rel="noreferrer" className="nachricht-datei">{a.name} <span className="tabular-nums text-xs text-ink-muted">{groesseText(a.bytes)}</span></a>
                     : <span key={a.pfad} className="nachricht-datei">{a.name}</span>;
                 })}
               </div>

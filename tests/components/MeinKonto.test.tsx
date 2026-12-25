@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /**
@@ -19,6 +19,9 @@ const PROFIL = {
 
 const signOut = vi.fn<(ueberall?: boolean) => Promise<void>>(async () => undefined);
 let einblick: object | null = null;
+// Der Stand des Versands (`PushStatus`) — `undefined`: es wurde noch nichts angestoßen.
+let pushLauf: unknown;
+vi.mock('@/lib/db/laeufe', () => ({ ladeLauf: async () => pushLauf }));
 vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: PROFIL, signOut, einblick }) }));
 vi.mock('@/components/Toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock('@/lib/db/prefs', () => ({
@@ -48,29 +51,66 @@ describe('Mein Konto', () => {
     const stelle = (anfang: string) => ueberschriften.findIndex((t) => t.startsWith(anfang));
     const geraet = stelle('Dieses Gerät');
     const auswahl = stelle('Wovon möchtest du erfahren?');
-    const passwort = ueberschriften.indexOf('Passwort');
+    const passwort = stelle('Konto');
     expect(geraet).toBeGreaterThanOrEqual(0);
     expect(auswahl).toBeGreaterThan(geraet);
     expect(passwort).toBeGreaterThan(auswahl);
   });
 
   /*
-    V11 (24.12.2026): Meldungen links, Konto rechts. Gegenprobe: davor stand
-    „Kommen die Meldungen an?“ ganz unten, hinter dem Abmelden.
+    PAKET 20 (D4-I9, D4-T16, D1-T18). Gegenprobe: am Stand davor waren es drei
+    Blätter mit je einem Knopf, der Versand hatte ein eigenes, und die
+    Darstellung hieß „Darstellung und Bewegung“ — alle drei Fälle rot.
   */
-  it('hält zusammen, was zusammengehört: der Versand bei den Meldungen, der Export am Schluss', async () => {
+  async function alsLeitung(pruefen: () => Promise<void> | void) {
     const vorher = PROFIL.role;
     PROFIL.role = 'Geschäftsführung';
     try {
       render(<NotificationSettings />);
       await screen.findByText('Dieses Gerät bekommt noch keine Meldungen.');
-      const titel = ['Dieses Gerät', 'Wovon möchtest du erfahren?', 'Kommen die Meldungen an?', 'Darstellung und Bewegung', 'Passwort', 'Auf allen Geräten', 'Meine Nachrichten'];
-      const da = screen.getAllByRole('heading').map((h) => titel.find((t) => h.textContent?.startsWith(t))).filter(Boolean);
-      expect(da).toEqual(titel);
+      await pruefen();
     } finally {
       PROFIL.role = vorher;
+      pushLauf = undefined;
     }
+  }
+
+  it('ein Blatt „Konto“ mit einer Zeile je Aktion statt dreier Blätter mit je einem Knopf', () => alsLeitung(() => {
+    // Die Zwei-Faktor-Anmeldung bleibt ein eigenes Blatt.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.childNodes[0].textContent)).toEqual(['Dieses Gerät', 'Wovon möchtest du erfahren?', 'Darstellung', 'Zwei-Faktor-Anmeldung', 'Konto']);
+    const blatt = screen.getByRole('heading', { name: 'Konto' }).closest('section')!;
+    expect(within(blatt).getAllByRole('listitem')).toHaveLength(3);
+    // Jede Aktion ist noch da und heißt für Vorleser, was sie tut.
+    for (const name of ['Passwort ändern', 'Auf allen Geräten abmelden', 'Meine Nachrichten exportieren']) {
+      expect(within(blatt).getByRole('button', { name })).toBeInTheDocument();
+    }
+  }));
+
+  it('der Versand steht zugeklappt unter „Dieses Gerät“ — bei einer Störung offen', async () => {
+    await alsLeitung(async () => {
+      const klappe = (await screen.findByText('Prüfen, ob Meldungen ankommen')).closest('details')!;
+      expect(klappe.closest('section')).toHaveTextContent(/^Dieses Gerät/);
+      expect(klappe).not.toHaveAttribute('open');
+    });
+    cleanup();
+    pushLauf = { zuletztVersuch: '2026-11-23T06:00:00Z', erfolg: false, kennzahl: 3, meldung: null };
+    await alsLeitung(async () => {
+      const klappe = (await screen.findByText('Prüfen, ob Meldungen ankommen')).closest('details')!;
+      expect(klappe).toHaveAttribute('open');
+      expect(within(klappe).getByRole('status')).toBeInTheDocument();
+    });
   });
+
+  it('bleibt gleich: der Monteur sieht den Versand nicht und in der Ortszeile keinen Bereich, den er nicht kennt', async () => {
+    const { container } = render(<NotificationSettings />);
+    await screen.findByText('Dieses Gerät bekommt noch keine Meldungen.');
+    expect(screen.queryByText('Prüfen, ob Meldungen ankommen')).toBeNull();
+    expect(container.querySelector('.seitenkopf')).not.toHaveTextContent('Einstellungen');
+  });
+
+  it('die Leitung schon: „Einstellungen“ über „Mein Konto“', () => alsLeitung(() => {
+    expect(document.querySelector('.seitenkopf')).toHaveTextContent('Einstellungen');
+  }));
 
   it('sagt beim Abholbereit, dass auch ein Storno der Bestellung kommt (M11)', async () => {
     // Keine eigene Einstellung: der Monteur soll wissen, woran er sie abschaltet.

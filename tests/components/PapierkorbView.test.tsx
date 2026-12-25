@@ -208,7 +208,7 @@ describe('Die Frist', () => {
     firma = { id: 'perl', name: 'Perl', papierkorbFristTage: 30 };
     const nutzer = userEvent.setup();
     zeige();
-    const feld = await screen.findByRole('textbox', { name: /Papierkorb: Hinweis nach … Tagen/ });
+    const feld = await screen.findByRole('textbox', { name: 'Hinweis nach' });
     expect(feld).toHaveValue('30');
     await nutzer.clear(feld);
     await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -218,7 +218,7 @@ describe('Die Frist', () => {
   it('die Spitze setzt sie in Tagen; leer heißt kein Hinweis; Unsinn wird nicht gespeichert', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    const feld = await screen.findByRole('textbox', { name: /Papierkorb: Hinweis nach … Tagen/ });
+    const feld = await screen.findByRole('textbox', { name: 'Hinweis nach' });
     expect(feld).toHaveValue('');
     // Ohne Änderung keine Speicherleiste (U1).
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
@@ -239,6 +239,6 @@ describe('Die Frist', () => {
   it('zeigt die gespeicherte Frist', async () => {
     firma = { id: 'perl', name: 'Perl', papierkorbFristTage: 14 };
     zeige();
-    expect(await screen.findByRole('textbox', { name: /Papierkorb: Hinweis nach … Tagen/ })).toHaveValue('14');
+    expect(await screen.findByRole('textbox', { name: 'Hinweis nach' })).toHaveValue('14');
   });
 });

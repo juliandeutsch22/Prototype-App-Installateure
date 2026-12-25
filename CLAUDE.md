@@ -39,15 +39,15 @@ Grenze, keine Annahme über „den“ Betrieb.
   Team, Lager; darunter Nachrichten und Einstellungen), alle aus
   `NAV_GROUPS` in `src/app/navigation.ts`. Neue Seiten bekommen einen Platz
   darin, keinen eigenen Menüpunkt.
-- **Zeichen des Plans mit fester Bedeutung:** Achskreis = Anzahl, Senkblei =
+- **Zeichen des Plans mit fester Bedeutung:** Senkblei =
   „hier stehst du“, Weg = Stand eines Auftrags, Messlatte/Maßlinie = Menge
   gegen Grenze, Stempel = Nummer. Nie als Schmuck.
 - Weißer Grund mit leisem Raster, helle Arbeitsblätter mit feiner Kontur
   darauf; Petrol (`--brand`) für Primäraktion, aktive Auswahl und wenige
   Markierungen; keine Karte in einer Karte; jede Seite beginnt mit
   `PageHeader` (eine Hauptaktion, ⋯ nur im Seitenkopf — benannte Ausnahmen
-  in `style.md`); am Handy ist Neues ein Plus im Seitenkopf, das erst nach dem
-  Wegrollen schwebt; Reiter mit Unterlinie wechseln die Seite, ein umrandetes
+  in `style.md`); am Handy ist Neues ein runder Plus-Knopf unten rechts, vom
+  ersten Bild an (E102); Reiter mit Unterlinie wechseln die Seite, ein umrandetes
   `.segment` filtert sie; ganze Zeilen antippbar; Zustände als Text und sparsames Symbol. Ein/Aus heißt
   `Schalter`, Kästchen nur für Auswahl aus einer Liste, Abhaken und
   Bestätigen (E95, `schalterRegel.test.ts`).
@@ -62,10 +62,14 @@ Grenze, keine Annahme über „den“ Betrieb.
   Fehler färben keine Flächen und tragen keine farbige Kante — Text und
   Symbol tragen die Bedeutung. Auswahl = `--auswahl` plus feine Kontur und
   Häkchen. Keine halbtransparenten Farbflächen außer Schleier und Schatten.
-- Schriften lokal: DM Sans (Bedienung), Source Serif 4 regulär (größere
-  Titel), IBM Plex Mono (Gemessenes). Text/Titel in 400/500 (600 nur für
+- **Überschriften sind ruhig (E103):** Seite und Blatt in Source Serif 4,
+  die Gruppe klein und gedämpft, die Zahl leise dahinter. Keine Versalien,
+  keine Sperrung, kein Kreis, keine Linie (`style.md` V11, §3a).
+- Schriften lokal: DM Sans (Bedienung und Zahlen, gleich breite Ziffern),
+  Source Serif 4 regulär (Seiten- und Blatttitel), IBM Plex Mono nur für
+  Zeichenfolgen (Prüfsumme, Code, Passwort, Link). Text/Titel in 400/500 (600 nur für
   den Firmennamen). Hell ist Standard; „Dunkel“ und „System“ auf Wahl
-  (Mein Konto → Darstellung und Bewegung). Kontraste gemessen
+  (Mein Konto → Darstellung). Kontraste gemessen
   (`lotGrundwerte.test.ts`), beide Sätze.
 - Breiten: Handy bis 759 px, Tablet 760–1.199 (`md:`), Schreibtisch ab 1.200 (`lg:`).
 - Markt Österreich. Oberfläche und Code-Kommentare auf Deutsch.

@@ -11,8 +11,9 @@ import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mj
  *
  *   Tabellenkopf `th`          12 px
  *   Beschriftung `dt`          13 px
- *   Blatttitel `.titel-karte`  18 px
+ *   Blatttitel `.titel-karte`  22 px
  *
+ * Der Blatttitel stand bis E103 (25.12.2026) auf 20 px.
  * Gegenprobe: ohne die Liste rot an genau den Stellen, die sie nennt (Lauf
  * vom 24.12.2026: sechs von acht Teilen).
  */
@@ -22,21 +23,19 @@ type Fund = { rolle: string; px: number; wo: string };
 /** Gewollt — bleibt. */
 const GEWOLLT: { rolle: string; wo: RegExp; grund: string }[] = [
   { rolle: 'th', wo: /wochenplan/, grund: 'Köpfe der Wochenraster 13 px (E97: dichte Raster)' },
-  { rolle: 'titel-karte', wo: /kontext/, grund: 'Kontextspalten: 12 px versal (E31, E92)' },
+  { rolle: 'titel-karte', wo: /kontext/, grund: 'Kontextspalten: Gruppenstufe 16 px, damit die Randspalte nicht lauter ist als der Inhalt' },
   { rolle: 'titel-karte', wo: /rückfrage/, grund: 'Titel einer Rückfrage: Gruppenstufe 16 px (Titelskala E-V2)' },
   { rolle: 'titel-karte', wo: /„Runde 4: Monat/, grund: 'Musterseite: Überschrift einer Gruppe von Beispielen, kein Blatt' },
   { rolle: 'dt', wo: /postenname/, grund: 'Name einer Zeile mit Betrag oder Menge daneben (Nachkalkulation, „Bestand je Ort“), keine Beschriftung über einem Wert' },
 ];
 /** Offen — das Paket der Seite berichtigt sie und streicht den Eintrag. */
 const OFFEN: { pfad: string; rolle: string; paket: string }[] = [
-  { pfad: '/impressum', rolle: 'titel-karte', paket: '20 (V-10)' },
-  { pfad: '/datenschutz', rolle: 'titel-karte', paket: '20 (V-10)' },
 ];
 
 async function funde(page: Page): Promise<Fund[]> {
   return page.evaluate(() => {
     const aus: { rolle: string; px: number; wo: string }[] = [];
-    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 18], ['karte-achse', '.karte-achse', 12]];
+    const SOLL: [string, string, number][] = [['th', 'th', 12], ['dt', 'dt', 13], ['titel-karte', '.titel-karte', 22]];
     for (const [rolle, waehler, soll] of SOLL) for (const el of document.querySelectorAll<HTMLElement>(waehler)) {
       if (!el.textContent?.trim() || el.closest('.sr-only') || el.getBoundingClientRect().width < 2) continue;
       // Gemessen wird, was gezeichnet ist: die Schrift des Texts, nicht des leeren Kastens darum.
@@ -61,7 +60,7 @@ const ruhig = async (page: Page) => {
 
 const TEILE = 8;
 for (let teil = 0; teil < TEILE; teil++) {
-  test(`Tabellenkopf 12, Beschriftung 13, Blatttitel 18 — Seiten und ihre Fenster, Teil ${teil + 1} von ${TEILE}`, async ({ page, baseURL }) => {
+  test(`Tabellenkopf 12, Beschriftung 13, Blatttitel 22 — Seiten und ihre Fenster, Teil ${teil + 1} von ${TEILE}`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const routen = (await routenListe()) as Route[];
     const fehler = new Set<string>();

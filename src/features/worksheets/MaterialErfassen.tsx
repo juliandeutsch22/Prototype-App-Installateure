@@ -235,7 +235,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
 
       {vorschlaege.length > 0 && (
         <div>
-          <p className="section-label">Für diese Baustelle abgeholt</p>
+          <p className="teil-titel">Für diese Baustelle abgeholt</p>
           <List>
             {vorschlaege.map((v) => {
               const einheit = einheitVon(v.materialId);
@@ -264,7 +264,7 @@ export default function MaterialErfassen({ companyId, materials, zeilen, onChang
       )}
       {eingeladen.length > 0 && (
         <div>
-          <p className="section-label">Für diesen Einsatz eingeladen</p>
+          <p className="teil-titel">Für diesen Einsatz eingeladen</p>
           <List>
             {eingeladen.map((v) => {
               const einheit = v.einheit ?? einheitVon(v.materialId);

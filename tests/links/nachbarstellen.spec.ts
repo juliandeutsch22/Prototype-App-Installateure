@@ -6,6 +6,8 @@ import { test, expect } from '@playwright/test';
  */
 test('Module: „Betrifft: …“ hat die Zeilenhöhe der Beschreibung darüber (vorher 18 unter 24)', async ({ page }) => {
   await page.goto('./?pfad=%2Fsettings%2Fmodule&rolle=Administrator', { waitUntil: 'networkidle' });
+  // Seit D4-T5 hinter dem Pfeil an der Zeile.
+  await page.getByRole('button', { name: 'Was Material und Lager betrifft' }).click();
   const zeilen = page.locator('.zeile-meta:has(.text-meta)');
   await expect(zeilen.first()).toBeVisible();
   const hoehen = await zeilen.evaluateAll((es) => [...new Set(es.flatMap((e) => [...e.querySelectorAll('span.block')].map((s) => `${getComputedStyle(s).fontSize}/${getComputedStyle(s).lineHeight}`)))]);

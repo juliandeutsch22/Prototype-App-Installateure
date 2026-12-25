@@ -108,6 +108,7 @@ export default function WegzeitKarte() {
           label="Wegzeit zählt zur Arbeitszeit"
           beschreibung={stand || undefined}
           an={an}
+          gespeichert={gespeichert}
           onChange={umschalten}
         />
         {geaendert && (

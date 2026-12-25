@@ -81,6 +81,11 @@ export default function MusterBedienung() {
               onVerwerfen={() => setName(gespeicherterName)}
             />
           </form>
+          <div className="formular space-y-4">
+            <p className="section-label">Feld mit Einheit, Passwort zum Anzeigen</p>
+            <InputField id="muster-einheit" label="Kostensatz Facharbeiter" einheit="€/h" inputMode="decimal" defaultValue="42,50" />
+            <InputField id="muster-passwort" label="Passwort" type="password" autoComplete="off" defaultValue="Musterwort" />
+          </div>
         </div>
       </Card>
 

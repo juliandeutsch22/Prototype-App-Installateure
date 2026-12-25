@@ -486,7 +486,7 @@ export const KERN: Kernbereich[] = [
         */
         id: 'kunden.liegenschaften',
         name: 'Liegenschaften und Tops',
-        zweck: 'Häuser und Anlagen mit Wohnungen bzw. Einheiten und ihren Beteiligten (Eigentümer, Hausverwaltung, Mieter …) — Baustellen, Wartungen und Eingänge je Haus und Top.',
+        zweck: 'Häuser und Anlagen mit Tops und Beteiligten (Eigentümer, Hausverwaltung, Mieter …) — samt Baustellen, Wartungen und Eingängen.',
         standard: false,
         betrifft: [
           'Liegenschaften',

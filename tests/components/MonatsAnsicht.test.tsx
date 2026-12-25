@@ -671,13 +671,13 @@ describe('Monat — Planlinie', () => {
     expect(document.querySelectorAll('.mo-raster .spalten-lot')).toHaveLength(1);
   });
 
-  it('die Einstufung als Achse: Zahl im Achskreis, die Linie bis zum Rand, der Knopf heißt wie vorher', () => {
+  it('die Einstufung: Name und Zahl ohne Linie, der Knopf heißt wie vorher', () => {
     zeige();
     const lehrlinge = raster().getByRole('button', { name: 'Lehrlinge · 1' });
     expect(lehrlinge).toHaveAttribute('aria-expanded', 'true');
-    expect(lehrlinge.querySelector('.achskreis')).toHaveTextContent('1');
-    expect(lehrlinge.querySelector('.abschnitt-linie')).not.toBeNull();
-    expect(raster().getByRole('button', { name: 'Facharbeiter · 2' }).querySelector('.achskreis')).toHaveTextContent('2');
+    expect(lehrlinge.querySelector('.gruppe-zahl')).toHaveTextContent('1');
+    expect(lehrlinge.querySelector('.abschnitt-linie')).toBeNull();
+    expect(raster().getByRole('button', { name: 'Facharbeiter · 2' }).querySelector('.gruppe-zahl')).toHaveTextContent('2');
   });
 
   it('Baustellen ohne Einsatz im Monat: die Zeichnung „plan“; mit Einsatz keine', () => {

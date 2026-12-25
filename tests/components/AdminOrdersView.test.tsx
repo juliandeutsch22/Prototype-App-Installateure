@@ -667,7 +667,7 @@ describe('Anforderungen — die Reihenfolge der Arbeit', () => {
 
     // Nur die Gruppenüberschriften (h3), nicht der Kartentitel darüber.
     const gruppen = await screen.findAllByRole('heading', { level: 3 });
-    // Seit der Planlinie (E30) steht die Anzahl im Achskreis VOR dem Titel;
+    // Seit der Planlinie (E30) steht die Anzahl im Dokument VOR dem Titel;
     // geprüft werden weiter Reihenfolge, Name und Anzahl der Gruppen.
     const titel = gruppen.map((h) => (h.textContent ?? '').replace(/[·\s]/g, ''));
     expect(titel).toEqual(['1Offen', '1Abholbereit']);

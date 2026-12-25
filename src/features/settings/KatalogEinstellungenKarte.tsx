@@ -97,13 +97,15 @@ export default function KatalogEinstellungenKarte() {
         <FormGrid>
           <ZahlFeld
             id="preissprungSchwelle"
-            label="Preissprung ab (%)"
+            label="Preissprung ab"
+            einheit="%"
             value={schwelle}
             onChange={setSchwelle}
           />
           <ZahlFeld
             id="katalogVeraltetTage"
-            label="Preisstand gilt höchstens (Tage)"
+            label="Preisstand gilt höchstens"
+            einheit="Tage"
             value={tage}
             onChange={setTage}
           />

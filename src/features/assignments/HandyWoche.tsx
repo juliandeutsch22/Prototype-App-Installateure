@@ -198,10 +198,9 @@ export default function HandyWoche({
       {lesen && ruhetag(gewaehlt) && sichtbar(gruppen).length === 0 && <p className="tl-person tl-person-letzte tl-leer">Niemand eingeteilt.</p>}
       {(lesen && ruhetag(gewaehlt) ? sichtbar(gruppen) : gruppen).map((g, gi, alle) => (
         <div key={g.name}>
-          {/* Die Einstufung als Achse wie im Raster (Planlinie, B5): Zahl im Achskreis, Name, Achslinie. */}
+          {/* Die Einstufung wie im Raster: Name, leise die Zahl. */}
           <p className="tl-achse">
-            <span className="achskreis">{g.leute.length}</span> <span>{g.name}</span>
-            <span className="abschnitt-linie" aria-hidden="true" />
+            <span className="gruppe-zahl">{g.leute.length}</span> <span>{g.name}</span>
           </p>
           {g.leute.map((u, i) => (
             <TagesPerson

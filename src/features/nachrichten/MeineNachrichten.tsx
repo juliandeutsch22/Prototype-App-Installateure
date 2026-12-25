@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { hatGespraeche, selbstexport } from '@/lib/db/nachrichten';
 import { useModul } from '@/lib/useModule';
-import Card from '@/components/Card';
 import Button from '@/components/Button';
-import { ErrorState } from '@/components/States';
+import InfoHint from '@/components/InfoHint';
+import { ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
 import { exportDateiname } from './text';
@@ -17,6 +17,8 @@ import { exportDateiname } from './text';
  *
  * Steht, solange das Modul an ist — und danach, solange es Gespräche gibt:
  * ausgeschaltet bleiben sie hier exportierbar.
+ *
+ * Eine Zeile im Blatt „Konto“ (D4-I9), kein eigenes Blatt für einen Knopf.
  */
 export default function MeineNachrichten() {
   const { user } = useAuth();
@@ -55,18 +57,18 @@ export default function MeineNachrichten() {
   }
 
   return (
-    <Card
+    <ListRow
       title="Meine Nachrichten"
-      hint="Alle Gespräche, die du lesen darfst, mit jeder Nachricht, die du darin siehst — als Datei nur für dich. Anhänge stehen mit Namen darin; die Dateien selbst öffnest du im Gespräch. Die Datenauskunft der Geschäftsführung enthält von deinen Nachrichten nur Anzahl und Zeitraum."
+      subtitle={fehler ? <span role="alert" className="text-danger">{fehler}</span> : 'Alle deine Gespräche als Datei, nur für dich'}
     >
-      <Button variant="secondary" loading={laeuft} onClick={() => void exportieren()}>
-        Meine Nachrichten exportieren
+      <InfoHint about="Meine Nachrichten">
+        Alle Gespräche, die du lesen darfst, mit jeder Nachricht, die du darin siehst — als Datei nur für dich. Anhänge
+        stehen mit Namen darin; die Dateien selbst öffnest du im Gespräch. Die Datenauskunft der Geschäftsführung enthält
+        von deinen Nachrichten nur Anzahl und Zeitraum.
+      </InfoHint>
+      <Button variant="secondary" loading={laeuft} aria-label="Meine Nachrichten exportieren" onClick={() => void exportieren()}>
+        Exportieren
       </Button>
-      {fehler && (
-        <div className="mt-3">
-          <ErrorState message={fehler} />
-        </div>
-      )}
-    </Card>
+    </ListRow>
   );
 }

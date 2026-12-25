@@ -132,6 +132,25 @@ describe('Die Suche', () => {
     expect(within(liste).getByRole('link', { name: 'Kontenrahmen' })).toHaveAttribute('href', '/settings/konten');
   });
 
+  /*
+    D4-T4: die Trefferzeile nennt das gefundene Wort. Gegenprobe: davor stand
+    dort die ganze Kette (bis 164 Zeichen), und „Mahnung“ fand nichts.
+  */
+  it.each([['kalender', 'Personal', 'Kalender-Abo'], ['mahnung', 'Rechnungsvorgaben', 'Mahnung'], ['dunkel', 'Mein Konto', 'Darstellung hell und dunkel'], ['monatsab', 'Personal', 'Monatsabschluss']])(
+    '„%s“ findet „%s“ und nennt „%s“', async (eingabe, seite, wort) => {
+      zeige();
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Einstellung suchen' }), eingabe);
+      const zeile = within(gruppe('Treffer (1)')).getByRole('listitem');
+      expect(within(zeile).getByRole('link', { name: seite })).toBeInTheDocument();
+      expect(zeile.querySelector('.zeile-meta')).toHaveTextContent(new RegExp(`^${wort}$`));
+    });
+
+  it('beim Treffer im Namen bleibt der gegenwärtige Wert stehen', async () => {
+    zeige();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Einstellung suchen' }), 'firmend');
+    expect(within(gruppe('Treffer (1)')).getByRole('listitem')).toHaveTextContent('Perl Installationen GmbH, Wiener Neustadt');
+  });
+
   it('sagt, wenn nichts passt', async () => {
     zeige();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Einstellung suchen' }), 'Wasserhahn');
@@ -288,14 +307,14 @@ describe('V11: Gruppen und gegenwärtige Werte', () => {
     const ziele = within(alle()).getAllByRole('link').map((l) => l.getAttribute('href')!.replace('/settings/', ''));
     const soll = unterseitenFuer('/settings', 'Administrator').map((s) => s.pfad).filter((p) => p !== 'uebersicht');
     expect([...ziele].sort()).toEqual([...soll].sort());
-    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+    expect(within(alle()).getAllByRole('heading').map((h) => h.firstElementChild?.firstChild?.textContent))
       .toEqual(['Dein Konto', 'Dein Betrieb', 'Geld und Belege', 'Daten und Zugriff']);
   });
 
   it('eine Gruppe ohne Zeile für diese Rolle steht nicht da', () => {
     angemeldet = { ...angemeldet, role: 'Buchhaltung' };
     zeige();
-    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+    expect(within(alle()).getAllByRole('heading').map((h) => h.firstElementChild?.firstChild?.textContent))
       .toEqual(['Dein Konto', 'Geld und Belege']);
   });
 

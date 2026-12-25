@@ -34,7 +34,6 @@ const VORHER_VARIANTE: Record<Variant, string> = {
   danger: 'border border-line-strong bg-surface font-normal text-danger hover:border-danger',
   // Bewusst geändert am 09.11.2026: der Geisterknopf trägt die Gestalt des Zweitknopfs (`knopf.ts`).
   ghost: 'border border-line-strong bg-surface font-normal text-ink hover:border-brand-fixed',
-  'ghost-dark': 'bg-transparent font-normal text-navi-text hover:bg-navi-tief hover:text-white',
 };
 
 const FAELLE = (Object.keys(VORHER_VARIANTE) as Variant[]).flatMap((v) =>

@@ -1,0 +1,54 @@
+/*
+  DER DRUCKPUNKT (V11, style.md 1: „Alles Antippbare gibt beim Drücken nach“;
+  gebaut 25.12.2026). Gemessen antwortete der größte Teil gar nicht: untere
+  Leiste, Reiter, Segment, Suche, Hilfe, Abschnitte, „Arbeitstag starten“,
+  Schalter; Knöpfe rückten um 1 px, eine Zeile färbte sich um 4 % — am Telefon
+  in der Sonne nichts.
+
+  DREI ANTWORTEN, wie am iPhone: Wörter und Zeilen werden leiser (Deckkraft),
+  Knöpfe geben nach, runde Zeichen etwas mehr. Hinein sofort, hinaus
+  weich — die Dauer steht am ruhenden Element, die kurze am
+  gedrückten. Mit `scale` statt `transform`: so stört es keine Bewegung, die
+  gerade `transform` benutzt.
+
+  FÜR ALLES AN EINER STELLE: die erste Regel gilt für jeden Knopf und Link,
+  auch für künftige; `:where` macht sie so schwach, dass jeder Baustein seine
+  eigene Antwort darüberlegen kann. Reiter und Segment werden nur leiser,
+  nie kleiner: der Strich misst sie im Augenblick des Tipps
+  (`lib/unterlinie.ts`).
+*/
+@layer base {
+  :where(button, summary, a[href], [role=button], [role=option]) { transition: opacity var(--motion-state) var(--ease-response); }
+  :where(button, summary, a[href], [role=button], [role=option]):active:where(:not(:disabled, [aria-disabled=true])) { opacity: 0.6; transition-duration: var(--motion-press); }
+}
+@layer components {
+  .lot-knopf:active:not(:disabled):not([aria-disabled=true]) { opacity: 1; scale: 0.97; transition-duration: var(--motion-press); }
+  :is(.symbol-rund, .rund-knopf, .chat-senden, .fenster-schliessen, .kopfzeile-suche, .korb-kreis, .lot-knopf[data-icon]):active:not(:disabled):not([aria-disabled=true]) { opacity: 1; scale: 0.9; transition-duration: var(--motion-press); }
+  /* Die Farbe wie der Knopf, das Nachgeben mit dem weichen Weg zurück. */
+  :is(.symbol-rund, .rund-knopf, .chat-senden, .fenster-schliessen, .kopfzeile-suche, .korb-kreis) {
+    transition: background-color var(--motion-press) var(--ease-response), border-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response), scale var(--motion-state) var(--ease-response);
+  }
+  /* Die schwebende Hauptaktion und das Plus der Fußleiste: Kreis und Zeichen gemeinsam. */
+  .daumen { transition: scale var(--motion-state) var(--ease-response); }
+  .daumen[data-symbol]:active { scale: 0.92; transition-duration: var(--motion-press); }
+  .daumen[data-symbol] > :active { scale: none !important; }
+  /* In der Fußleiste gibt das Zeichen mit dem Wort nach; der Punkt selbst behält sein Maß, die gleitende Fläche misst ihn. */
+  :is(.unten-punkt, .unten-punkt-aktiv) > * { transition: scale var(--motion-state) var(--ease-response); }
+  :is(.unten-punkt, .unten-punkt-aktiv):active { opacity: 1; }
+  :is(.unten-punkt, .unten-punkt-aktiv):active > * { scale: 0.88; transition-duration: var(--motion-press); }
+  .unten-plus:active { opacity: 1; }
+  .schalter:active:not(:disabled) { opacity: 1; }
+  .schalter:active:not(:disabled) .schalter-schiene { scale: 0.94; }
+  /* Eine Zeile färbt sich (`lot-feinschliff.css`) und bleibt, wo sie ist; ihr Wort wird leiser und kommt weich zurück. */
+  :where(.zeile-ganz, .arbeitszeile-inhalt, .mehr-laden, .start-weiter, .mehr-punkt) {
+    transition: background-color var(--motion-press) var(--ease-response), color var(--motion-press) var(--ease-response), opacity var(--motion-state) var(--ease-response);
+  }
+  /* Der große Weg der Auftragsannahme gibt schon selbst nach. */
+  .eingang-weg:active { opacity: 1; }
+  /* Was gezogen wird, trägt der Finger — es wird nicht blasser. */
+  :is(.eintrag, .eintrag-konflikt, .ablage-baustelle):active { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Dann antwortet nur die Deckkraft, ohne Weg. */
+  *:active, *:active > *, .schalter:active .schalter-schiene { scale: none !important; }
+}

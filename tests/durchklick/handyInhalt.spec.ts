@@ -132,16 +132,27 @@ test.describe('Läuft der Arbeitstag', () => {
     await admin.from('companies').update({ modules: {} }).eq('id', BETRIEB);
   });
 
-  test('schwebt die Hauptaktion nicht — unten steht nur die Leiste des Timers', async ({ page }) => {
+  /*
+    E102 (25.12.2026): die Hauptaktion ist am Handy immer der runde Knopf unten
+    rechts. Gegenprobe: davor stand das Plus bei laufender Zeit im Seitenkopf.
+  */
+  test('schwebt der runde Knopf über der Leiste des Timers, ohne sie zu berühren', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize(HANDY);
     await anmelden(page, MONTEUR.email);
     await seite(page, '/worksheets');
-    // Ohne laufenden Arbeitstag: das Plus steht im Seitenkopf, und am Seitenende ist Platz für den schwebenden Kreis (V11).
+    // Ohne laufenden Arbeitstag: der Kreis über der Fußinsel, und am Seitenende ist Platz für ihn.
     const luftUnten = () => page.locator('.inhalt').evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
     const knopf = page.getByRole('link', { name: 'Neuer Schein' }).first();
     await expect(knopf).toBeVisible({ timeout: 15_000 });
-    expect((await knopf.boundingBox())!.y).toBeLessThan(844 / 3);
+    // Der Kreis wächst beim Erscheinen auf seine Größe; gemessen wird er, wenn er steht.
+    const groesse = async () => {
+      const k = (await knopf.boundingBox())!;
+      return [Math.round(k.width), Math.round(k.height)];
+    };
+    await expect.poll(groesse).toEqual([48, 48]);
+    const ohne = (await knopf.boundingBox())!;
+    expect(ohne.y).toBeGreaterThan(844 / 2);
     expect(await luftUnten()).toBeGreaterThanOrEqual(80);
 
     await seite(page, '/');
@@ -150,13 +161,18 @@ test.describe('Läuft der Arbeitstag', () => {
     await expect(karte.getByText(/^Läuft seit \d\d:\d\d$/)).toBeVisible({ timeout: 15_000 });
 
     await seite(page, '/worksheets');
-    await expect(page.getByRole('region', { name: 'Laufender Arbeitstag' }).locator('visible=true')).toBeVisible({ timeout: 15_000 });
+    const leiste = page.getByRole('region', { name: 'Laufender Arbeitstag' }).locator('visible=true');
+    await expect(leiste).toBeVisible({ timeout: 15_000 });
+    // Der Kreis wandert über die Leiste: gleiche Größe, gleicher Rand rechts, nichts überdeckt.
+    await expect.poll(async () => {
+      const k = (await page.getByRole('link', { name: 'Neuer Schein' }).first().boundingBox())!;
+      const l = (await leiste.first().boundingBox())!;
+      return Math.round(l.y - (k.y + k.height));
+    }).toBeGreaterThanOrEqual(4);
+    await expect.poll(groesse).toEqual([48, 48]);
     const mit = (await page.getByRole('link', { name: 'Neuer Schein' }).first().boundingBox())!;
-    expect(mit.y).toBeLessThan(844 / 3);
-    // Über der Navigation steht nur noch eine Leiste: kein Kreis, der schwebt, und kein Platz dafür.
-    expect(await luftUnten()).toBeLessThan(80);
-    const fest = await page.locator('.daumen, .daumen > *').evaluateAll((d) => d.filter((e) => getComputedStyle(e).position === 'fixed').map((e) => e.outerHTML.slice(0, 120)));
-    expect(fest).toEqual([]);
+    expect([Math.round(mit.width), Math.round(mit.height), Math.round(mit.x)]).toEqual([48, 48, Math.round(ohne.x)]);
+    expect(await luftUnten()).toBeGreaterThanOrEqual(80);
     // Der Titel bricht nicht für den Knopf: er steht ganz in einer Zeile.
     const titel = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
     expect(Math.round(titel.height)).toBe(48);

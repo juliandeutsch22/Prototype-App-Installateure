@@ -85,29 +85,62 @@ describe('Die Plattformseite', () => {
     expect(await screen.findByText(/sieht in keinen hinein/)).toBeInTheDocument();
   });
 
-  it('lässt nicht anlegen, solange die Eingabe unbrauchbar ist — und sagt warum', async () => {
-    // Ein Knopf, der nicht geht und nicht sagt warum, ist die unangenehmste
-    // Form einer Fehlermeldung.
+  /*
+    D4-C8: der Knopf ist immer zu drücken; was fehlt, steht am ersten offenen
+    Feld, mit dem Fokus dort. Vorher war er gesperrt, und ein Satz darüber sagte
+    nicht, welches Feld gemeint ist. Angelegt wird mit einer unbrauchbaren
+    Eingabe weiterhin nichts.
+  */
+  it('legt mit unbrauchbarer Eingabe nicht an — der Fehler steht am ersten offenen Feld', async () => {
     const nutzer = userEvent.setup();
     zeige();
     const knopf = screen.getByRole('button', { name: 'Betrieb anlegen' });
-    expect(knopf).toBeDisabled();
-
-    // Vor der ersten Eingabe die Anleitung statt einer Rüge (Prüflauf, D19).
-    expect(screen.getByText(/Alle Felder ausfüllen/)).toBeInTheDocument();
+    expect(knopf).toBeEnabled();
+    // Vor dem ersten Drücken keine Rüge (Prüflauf, D19) und kein Satz, der das Formular erklärt.
+    expect(screen.queryByText(/Alle Felder ausfüllen/)).toBeNull();
     expect(screen.queryByText(/braucht einen Namen/)).toBeNull();
+    expect(screen.getByLabelText(/Name des Betriebs/)).not.toHaveAttribute('placeholder');
 
-    // Der Reihe nach: die Meldung nennt immer den ERSTEN offenen Punkt, sonst
-    // stünden vier Sätze übereinander und keiner sagt, wo man anfängt.
-    await nutzer.type(screen.getByLabelText(/Erster Administrator/), 'P');
-    expect(screen.getByText(/braucht einen Namen/)).toBeInTheDocument();
-    await nutzer.clear(screen.getByLabelText(/Erster Administrator/));
+    await nutzer.click(knopf);
+    const name = screen.getByLabelText(/Name des Betriebs/);
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Der Betrieb braucht einen Namen.');
+    // Nur EINE Meldung, nicht vier übereinander.
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
 
-    await nutzer.type(screen.getByLabelText(/Name des Betriebs/), 'Perl Installationen');
+    // Behoben ist behoben: die Meldung geht, ohne dass man noch einmal drückt.
+    await nutzer.type(name, 'Perl Installationen');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(name).not.toHaveAttribute('aria-invalid');
+
     await nutzer.clear(screen.getByLabelText('Kennung'));
     await nutzer.type(screen.getByLabelText('Kennung'), 'Perl GmbH');
-    expect(screen.getByText(/Kleinbuchstaben, Ziffern und Bindestrichen/)).toBeInTheDocument();
-    expect(knopf).toBeDisabled();
+    await nutzer.click(knopf);
+    expect(screen.getByLabelText('Kennung')).toHaveFocus();
+    expect(screen.getByLabelText('Kennung')).toHaveAccessibleDescription(/Kleinbuchstaben, Ziffern und Bindestrichen/);
+
+    // Der Reihe nach, wie die Felder stehen: zuerst der Name des Administrators, dann dessen E-Mail.
+    await nutzer.clear(screen.getByLabelText('Kennung'));
+    await nutzer.type(screen.getByLabelText('Kennung'), 'perl');
+    await nutzer.click(knopf);
+    expect(screen.getByLabelText(/Erster Administrator/)).toHaveFocus();
+    await nutzer.type(screen.getByLabelText(/Erster Administrator/), 'Petra Perl');
+    await nutzer.click(knopf);
+    expect(screen.getByLabelText(/Dessen E-Mail/)).toHaveFocus();
+    expect(anlegen).not.toHaveBeenCalled();
+    // Fünf Eingaben und fünf Versuche: auf einem vollen Rechner mehr als die üblichen 5 s.
+  }, 30_000);
+
+  // D4-B9: der Rückweg steht wie in den Akten über dem Titel, auf jeder Teilseite genau einmal.
+  it('führt über die Dachzeile zurück, nicht über einen Knopf unter dem Kopf', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    const zurueck = screen.getByRole('button', { name: 'Zu den Betrieben' });
+    expect(zurueck.closest('.seitenkopf-ort')).not.toBeNull();
+    await nutzer.click(zurueck);
+    expect(screen.getByRole('heading', { level: 1, name: 'Betriebe' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zu den Betrieben' })).toBeNull();
   });
 
   it('legt an und zeigt den Rücksetzlink', async () => {
@@ -208,8 +241,9 @@ describe('Die Plattformseite — Betriebe und Kennung (M43, G21)', () => {
       { kennung: 'perl', name: 'Perl Installationen', angelegtAm: '2026-09-01T08:00:00Z', leitungskonten: 1, leitungMitMail: 0, notzugangBis: null },
     ];
     zeige('liste');
-    expect(await screen.findByText(/1 Leitungskonto, 0 mit E-Mail/)).toBeInTheDocument();
-    expect(screen.getByText('keine Leitung mit E-Mail')).toBeInTheDocument();
+    // D4-T17: in der Zeile nur, was abweicht; Anlegedatum und Konten stehen im Fenster.
+    expect(await screen.findByText('keine Leitung mit E-Mail')).toBeInTheDocument();
+    expect(screen.queryByText(/angelegt am|1 Leitungskonto/)).toBeNull();
     await nutzer.click(screen.getByRole('button', { name: 'Perl Installationen für den Notzugang wählen' }));
     expect(screen.getByLabelText('Betrieb')).toHaveValue('perl');
   });
@@ -243,14 +277,17 @@ describe('Die Plattformseite — erster Administrator mit Benutzername (P1)', ()
     expect(screen.getByText(/Das Startpasswort steht nur jetzt hier/)).toBeInTheDocument();
   });
 
-  it('Gegenprobe: ein unbrauchbarer Benutzername sperrt das Anlegen', async () => {
+  it('Gegenprobe: mit einem unbrauchbaren Benutzernamen wird nichts angelegt', async () => {
     const nutzer = userEvent.setup();
     zeige();
     await nutzer.type(screen.getByLabelText(/Name des Betriebs/), 'Perl Installationen');
     await nutzer.type(screen.getByLabelText(/Erster Administrator/), 'Petra Perl');
     await nutzer.selectOptions(screen.getByLabelText('Anmeldung mit'), 'benutzername');
     await nutzer.type(screen.getByLabelText(/^Benutzername/), 'Petra Perl');
-    expect(screen.getByRole('button', { name: 'Betrieb anlegen' })).toBeDisabled();
+    await nutzer.click(screen.getByRole('button', { name: 'Betrieb anlegen' }));
+    expect(screen.getByLabelText(/^Benutzername/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Benutzername/)).toHaveAttribute('aria-invalid', 'true');
+    expect(anlegen).not.toHaveBeenCalled();
   });
 });
 
@@ -265,6 +302,8 @@ describe('Betriebe verwalten im Seitenfenster (Linie „Lot“)', () => {
     await nutzer.click(await screen.findByRole('button', { name: /^Perl Installationen \(perl\)$/ }));
     const fenster = await screen.findByRole('dialog', { name: 'Perl Installationen verwalten' });
     expect(within(fenster).getByLabelText(/Grund \(steht im Protokoll\)/)).toBeInTheDocument();
+    expect(within(fenster).getByText(/1 Leitungskonto, 1 mit E-Mail/)).toBeInTheDocument();
+    expect(within(fenster).getByText(/angelegt am 01\.09\.2026/)).toBeInTheDocument();
     await nutzer.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // Der eigene Knopf „Verwalten“ bleibt als Weg dorthin.

@@ -41,7 +41,7 @@ describe('Basiszinssatz beim Betreiber', () => {
     expect(screen.getByText(/Für das laufende Halbjahr .* ist zentral kein Satz hinterlegt/)).toBeInTheDocument();
 
     await nutzer.selectOptions(screen.getByLabelText('Halbjahr ab'), '2026-07-01');
-    await nutzer.type(screen.getByLabelText('Basiszinssatz (%)'), '1,53');
+    await nutzer.type(screen.getByLabelText('Basiszinssatz'), '1,53');
     await nutzer.click(screen.getByRole('button', { name: 'Satz eintragen' }));
 
     await waitFor(() => expect(setzen).toHaveBeenCalledWith('2026-07-01', 1.53));
@@ -63,7 +63,7 @@ describe('Basiszinssatz beim Betreiber', () => {
     setzen.mockRejectedValueOnce(new Error('Den Basiszinssatz pflegt der Betreiber'));
     render(<BasiszinsZentral />);
     await screen.findByText(/es gelten die Einträge der Betriebe/);
-    await nutzer.type(screen.getByLabelText('Basiszinssatz (%)'), '1');
+    await nutzer.type(screen.getByLabelText('Basiszinssatz'), '1');
     await nutzer.click(screen.getByRole('button', { name: 'Satz eintragen' }));
     expect(await screen.findByText('Den Basiszinssatz pflegt der Betreiber')).toBeInTheDocument();
   });
@@ -104,7 +104,7 @@ describe('Basiszinssatz im Betrieb', () => {
     render(<Betrieb start={{ dueDays: 14 } as InvoiceRates} gemerkt={gemerkt} />);
     await screen.findByText('zentral');
     await nutzer.selectOptions(screen.getByLabelText('Halbjahr ab'), '2025-01-01');
-    await nutzer.type(screen.getByLabelText('Basiszinssatz (%)'), '2,58');
+    await nutzer.type(screen.getByLabelText('Basiszinssatz'), '2,58');
     await nutzer.click(screen.getByRole('button', { name: 'Satz eintragen' }));
     expect(gemerkt).toHaveBeenLastCalledWith(expect.objectContaining({
       basiszinssaetze: [{ ab: '2025-01-01', satz: 2.58 }],

@@ -48,9 +48,9 @@ describe('Name und Nummer', () => {
     expect(container.querySelector('.zeile-nr')).toBeNull();
   });
 
-  it('die Nummer als Stempel (Planlinie B10): normal gesetzt, nie umgebrochen, in Mono und fein gerahmt', () => {
+  it('die Nummer als Stempel (Planlinie B10): normal gesetzt, nie umgebrochen, gleich breite Ziffern, fein gerahmt', () => {
     const css = lesen('src/index.css');
-    expect(css).toMatch(/\.zeile-nr \{ font-weight: 400; color: var\(--text\); white-space: nowrap;[^}]*font-family: var\(--schrift-mono\);[^}]*border: 1px solid var\(--border-strong\);/);
+    expect(css).toMatch(/\.zeile-nr \{ font-weight: 400; color: var\(--text\); white-space: nowrap;[^}]*font-variant-numeric: tabular-nums;[^}]*border: 1px solid var\(--border-strong\);/);
   });
 });
 

@@ -38,7 +38,10 @@ const pfad = (route: string, rolle: string) => `./?pfad=${encodeURIComponent(rou
 
 type Ausnahme = { muster: RegExp; was: string; jeNachTag?: true };
 
-const HEUTE: Record<string, Ausnahme[]> = {};
+const HEUTE: Record<string, Ausnahme[]> = {
+  // Kein Text der App: die Vorschau „Oben auf jedem Beleg“ zeigt die Kontaktzeile, wie der Betrieb sie eingetragen hat und wie sie gedruckt wird.
+  '/settings/firma': [{ muster: /^Tel 02622 12345 · office@perl\.at · www\.perl\.at$/, was: 'Kontaktzeile des Betriebs in der Vorschau des Briefkopfs' }],
+};
 
 async function ketten(page: Page): Promise<string[]> {
   return (await page.evaluate(punkteMessen, { ab: 2 }) as { punkte: number; text: string }[]).map((f) => f.text.replace(/\u00a0/g, ' '));

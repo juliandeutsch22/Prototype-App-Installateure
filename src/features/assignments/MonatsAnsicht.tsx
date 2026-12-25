@@ -595,7 +595,7 @@ export default function MonatsAnsicht({
           const offenG = !zu.has(g.name);
           return (
             <Fragment key={g.name}>
-              {mitKoepfen && <GruppenAchse gruppe={g} offen={offenG} onUmschalten={() => onGruppe(g.name)} linie />}
+              {mitKoepfen && <GruppenAchse gruppe={g} offen={offenG} onUmschalten={() => onGruppe(g.name)} monat />}
               {(offenG || !mitKoepfen) &&
                 g.leute.map((u) =>
                   zeile({

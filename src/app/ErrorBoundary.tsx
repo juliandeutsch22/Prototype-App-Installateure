@@ -3,6 +3,8 @@ import { darfNeuLaden, istNachladeFehler, nachladefehlerHeilen } from '@/lib/nac
 import { huelleErneuernUndNeuLaden } from '@/lib/sw';
 import { FASSUNG } from '@/lib/fassung';
 import { fehlerErfassen } from '@/lib/fehlerprotokoll';
+import Auskunft from '@/components/Auskunft';
+import Button from '@/components/Button';
 import ProblemMelden from '@/components/ProblemMelden';
 
 interface Props {
@@ -129,60 +131,46 @@ export default class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <div className="flex min-h-full items-center justify-center p-6">
-        <div className="panel w-full max-w-md p-6">
-          <h1 className="text-xl font-semibold text-ink">Da ist etwas schiefgelaufen</h1>
-          <p className="mt-2 text-meta text-ink-muted">
-            {istNachladeFehler(error)
-              ? 'Die Ansicht konnte nicht nachgeladen werden — meist, weil es gerade eine neue Fassung gibt. „Zur Startseite“ holt sie. Deine gespeicherten Daten sind davon nicht betroffen.'
-              : 'Die Ansicht konnte nicht geladen werden. Deine gespeicherten Daten sind davon nicht betroffen.'}
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => this.setState({ error: null })}
-              className="min-h-touch rounded-sm bg-brand px-4 py-2 font-semibold text-brand-fg"
-            >
-              Erneut versuchen
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = '/';
-              }}
-              className="min-h-touch rounded-sm border border-line-strong px-4 py-2 font-normal text-ink"
-            >
-              Zur Startseite
-            </button>
-          </div>
-          {/* Hier entsteht die Frage „wem sage ich das?" — die Antwort steht daneben. */}
-          {!this.props.ohneMelden && (
-            <ProblemMelden
-              ausloeser={(oeffnen) => (
-                <button
-                  type="button"
-                  onClick={oeffnen}
-                  className="link mt-3 min-h-touch text-fliess"
-                >
-                  Problem melden
-                </button>
-              )}
-            />
-          )}
-          <details className="mt-4 text-xs text-ink-muted">
-            <summary className="weiteres-kopf">Technische Details</summary>
-            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
-              {error.message}
-            </pre>
-            {/*
-              Die Fassung gehoert in JEDE Fehlermeldung. Ein Bildschirmfoto
-              der Tafel sagt sonst nur, DASS etwas schiefging — nicht, auf
-              welchem Stand. Genau daran ist die letzte Suche haengengeblieben.
-            */}
-            <p className="mt-2">Fassung {FASSUNG}</p>
-          </details>
-        </div>
-      </div>
+      <Auskunft
+        titel="Da ist etwas schiefgelaufen"
+        text={istNachladeFehler(error)
+          ? 'Die Ansicht konnte nicht nachgeladen werden — meist, weil es gerade eine neue Fassung gibt. „Zur Startseite“ holt sie. Deine gespeicherten Daten sind davon nicht betroffen.'
+          : 'Die Ansicht konnte nicht geladen werden. Deine gespeicherten Daten sind davon nicht betroffen.'}
+        wege={(
+          <>
+            {/* Neu laden statt springen: nur so holt der Browser eine neue Fassung. */}
+            <Button variant="secondary" onClick={() => { window.location.href = '/'; }}>Zur Startseite</Button>
+            <Button onClick={() => this.setState({ error: null })}>Erneut versuchen</Button>
+          </>
+        )}
+      >
+        {/* Hier entsteht die Frage „wem sage ich das?" — die Antwort steht daneben. */}
+        {!this.props.ohneMelden && (
+          <ProblemMelden
+            ausloeser={(oeffnen) => (
+              <button
+                type="button"
+                onClick={oeffnen}
+                className="link min-h-touch self-start text-fliess"
+              >
+                Problem melden
+              </button>
+            )}
+          />
+        )}
+        <details className="text-xs text-ink-muted">
+          <summary className="weiteres-kopf">Technische Details</summary>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+            {error.message}
+          </pre>
+          {/*
+            Die Fassung gehoert in JEDE Fehlermeldung. Ein Bildschirmfoto
+            der Tafel sagt sonst nur, DASS etwas schiefging — nicht, auf
+            welchem Stand. Genau daran ist die letzte Suche haengengeblieben.
+          */}
+          <p className="mt-2">Fassung {FASSUNG}</p>
+        </details>
+      </Auskunft>
     );
   }
 }

@@ -16,7 +16,7 @@ function meldeText(ohneMail: boolean): string {
  * „Problem melden" — von überall, wo jemand hängenbleibt.
  *
  * Der Auslöser kommt von aussen, damit der Knopf an jeder Stelle so aussieht
- * wie seine Nachbarn: in der dunklen Seitenleiste anders als im Profilblatt
+ * wie seine Nachbarn: in der Seitenleiste anders als im Profilblatt
  * und dort anders als auf der Fehlertafel.
  *
  * WER ES LIEST, STEHT IM DIALOG, nicht hinter einem „i": wer etwas schreibt,

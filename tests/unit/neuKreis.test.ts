@@ -17,11 +17,9 @@ import { attribut, elemente, ergebnisse, ort, tagName, tsxDateien } from './bedi
 
 const AUSNAHMEN: Record<string, string> = {
   '+ Material': 'src/features/orders/Einkaufsliste.tsx — Paket 16',
-  '+ Anzahlungskonto': 'src/features/settings/KontenrahmenView.tsx — Paket 20',
-  '+ Steuersatz': 'src/features/settings/KontenrahmenView.tsx — Paket 20',
 };
-/** Steht unter seiner Liste und trägt kein „+“: die Regel sieht ihn nicht, umgestellt wird er trotzdem (E-N). */
-const OHNE_WAECHTER = { datei: 'src/features/settings/MaterialaufschlagFelder.tsx', text: 'Warengruppe hinzufügen' };
+/** Stand unter seiner Liste ohne „+“: die allgemeine Regel sah ihn nicht. Seit Paket 20 ist er der Kreis im Kopf (E-N). */
+const OHNE_WAECHTER = { datei: 'src/features/settings/MaterialaufschlagKarte.tsx', text: 'Warengruppe hinzufügen' };
 
 const NEU_WORT = /^(Neue[rns]?\s)|\s(anlegen|hinzufügen|erfassen|eintragen)$/;
 const beschriftung = (e: ts.Node) => ts.isJsxElement(e) ? e.children.map((k) => k.getText()).join(' ').replace(/\s+/g, ' ').trim() : '';
@@ -47,8 +45,10 @@ describe('„Neu in dieser Liste“ ist der Kreis (E76, E-N)', () => {
     expect(funde.map((f) => f.text).sort()).toEqual(Object.keys(AUSNAHMEN).sort());
   }, 60_000);
 
-  it('die Stelle, die der Wächter nicht sieht, gibt es noch', () => {
-    expect(elemente(OHNE_WAECHTER.datei).some((e) => tagName(e) === 'Button' && beschriftung(e) === OHNE_WAECHTER.text)).toBe(true);
+  it('auch die Stelle, die der Wächter nicht sah, ist der Kreis', () => {
+    const alle = elemente(OHNE_WAECHTER.datei);
+    expect(alle.some((e) => tagName(e) === 'Button' && beschriftung(e) === OHNE_WAECHTER.text)).toBe(false);
+    expect(alle.some((e) => tagName(e) === 'NeuKnopf' && JSON.stringify(OHNE_WAECHTER.text) === (attribut(e, 'label') as ts.Node).getText())).toBe(true);
   });
 
   it('Gegenprobe: ein neuer Wortknopf fällt auf, Kreis, Verweis und Knopf im Formular nicht', () => {

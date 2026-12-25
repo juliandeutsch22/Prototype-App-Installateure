@@ -147,7 +147,7 @@ export default function UidVies({
 function Rahmen({ children }: { children: React.ReactNode }) {
   return (
     <div className="mt-4 space-y-2 border-t border-line pt-3">
-      <p className="section-label">Prüfung bei VIES</p>
+      <p className="teil-titel">Prüfung bei VIES</p>
       {children}
     </div>
   );

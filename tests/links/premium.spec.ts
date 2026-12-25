@@ -145,11 +145,13 @@ for (const width of [320, 1440]) {
     await expect(saved).toBeDisabled(); await expect(saved).toHaveCSS('opacity', '1');
     expect(Math.abs((await saved.boundingBox())!.width - before.width)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // Der Sprung von Schreibtisch auf Handy braucht in WebKit bis zu drei Bilder, bis die Handy-Ansicht steht.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }
 
-for (const width of [320, 1440]) test(`Premium: unveränderte Ladebeschriftung lässt dem Spinner seinen Platz ${width}`, async ({ page }) => {
+// „gedrückt“ hält die Verkleinerung des Tippens fest: vorher brach der Knopf um, je nachdem, wie weit sie beim Laden noch war (WebKit 3 von 6 rot).
+for (const [width, gedrueckt] of [[320, false], [1440, false], [1440, true]] as const) test(`Premium: unveränderte Ladebeschriftung lässt dem Spinner seinen Platz ${width}${gedrueckt ? ', gedrückt' : ''}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1000 });
   await page.route('**/tools/vorschau/AuthStub.tsx*', async r => {
     const response = await r.fetch();
@@ -162,6 +164,7 @@ for (const width of [320, 1440]) test(`Premium: unveränderte Ladebeschriftung l
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Anzeige erneut laden', exact: true });
   await page.evaluate(() => document.fonts.ready);
+  if (gedrueckt) await page.addStyleTag({ content: '.lot-knopf { scale: 0.9 !important; transition: none !important; }' });
   const vorher = (await retry.boundingBox())!;
   await retry.click(); await expect(retry).toBeDisabled();
   // Die rotierende Bounding-Box kann einen zusammengedrückten Spinner

@@ -1,7 +1,7 @@
 import type { AppUser } from '@/types';
 import { datumAT } from '@/lib/datum';
 import { urlaubsanspruchIm } from '@/lib/time';
-import { plusTage } from '@shared/freistellung';
+import { plusTage } from '@shared/freistellungGrund';
 
 export interface ArbeitstageWechsel { alt: number; neu: number }
 

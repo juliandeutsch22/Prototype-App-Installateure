@@ -79,6 +79,27 @@ describe('Suchen oder springen', () => {
     expect(screen.getByTestId('ort')).toHaveTextContent('/settings/nummern');
   });
 
+  /*
+    D4-I3: auch über die Wörter ihrer Felder, nach denselben Rechten wie die
+    Seite. Gegenprobe: davor „Nichts gefunden.“
+  */
+  it('findet Einstellungen über ihre Felder und nennt das gefundene Wort', async () => {
+    nutzer = { ...nutzer, role: 'Geschäftsführung' };
+    zeige();
+    await userEvent.type(screen.getByRole('combobox'), 'skonto');
+    const t = screen.getByRole('option', { name: /Rechnungsvorgaben/ });
+    expect(t.querySelector('.such-zweite')).toHaveTextContent(/Einstellungen.*Skonto/);
+  });
+
+  it('und nur, was die Rolle öffnen darf: der Monteur findet „Passwort“ in „Mein Konto“, „Skonto“ nicht', async () => {
+    zeige();
+    await userEvent.type(screen.getByRole('combobox'), 'passwort');
+    expect(screen.getByRole('option', { name: /Mein Konto/ })).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole('combobox'));
+    await userEvent.type(screen.getByRole('combobox'), 'skonto');
+    expect(screen.queryByRole('option', { name: /Rechnungsvorgaben/ })).toBeNull();
+  });
+
   // V10 (13.11.2026): zwei ruhige Zeilen — der Bereich einer Unterseite steht unter ihr, rechts bleibt Platz für Nummern.
   it('eine Unterseite nennt ihren Bereich als zweite Zeile, nicht rechts daneben', async () => {
     nutzer = { ...nutzer, role: 'Geschäftsführung' };

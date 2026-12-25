@@ -24,7 +24,7 @@ import type { ReactNode } from 'react';
  * nie vor dem Ergebnis um. Während gespeichert wird, ist er gesperrt
  * (`laeuft`), damit kein zweiter Wechsel den ersten überholt.
  */
-export default function Schalter({ id, label, beschreibung, an, onChange, gesperrt = false, laeuft = false, labelVerborgen = false, zusatz, 'aria-describedby': beschriebenVon }: {
+export default function Schalter({ id, label, beschreibung, an, onChange, gesperrt = false, laeuft = false, labelVerborgen = false, zusatz, gespeichert, 'aria-describedby': beschriebenVon }: {
   id: string;
   label: ReactNode;
   /** Ein Satz darunter: was der Schalter bewirkt. */
@@ -41,12 +41,19 @@ export default function Schalter({ id, label, beschreibung, an, onChange, gesper
   labelVerborgen?: boolean;
   /** Ein „i“ (`InfoHint`) neben dem Etikett — außerhalb davon, damit es nicht in den Namen des Schalters rutscht. */
   zusatz?: ReactNode;
+  /**
+   * Der gespeicherte Stand, wo erst „Speichern“ gilt (D4-B1). Weicht die Lage
+   * davon ab, sagt die Zeile es selbst: demselben Schalter sieht man sonst
+   * nicht an, ob er schon wirkt oder auf die Speicherleiste wartet.
+   */
+  gespeichert?: boolean;
   /** Ein Satz außerhalb des Schalters, der ihn erklärt (etwa warum er gesperrt ist) — die Vorlesehilfe liest ihn mit. */
   'aria-describedby'?: string;
 }) {
   const aus = gesperrt || laeuft;
+  const offen = gespeichert !== undefined && gespeichert !== an;
   return (
-    <div className={labelVerborgen ? 'schalter-zeile schalter-allein' : 'schalter-zeile'} data-gesperrt={aus || undefined}>
+    <div className={labelVerborgen ? 'schalter-zeile schalter-allein' : 'schalter-zeile'} data-gesperrt={aus || undefined} data-offen={offen || undefined}>
       <label htmlFor={id} className={labelVerborgen ? 'sr-only' : 'schalter-text'}>
         <span className="schalter-name">{label}</span>
         {beschreibung && <span className="schalter-beschreibung">{beschreibung}</span>}
@@ -58,7 +65,7 @@ export default function Schalter({ id, label, beschreibung, an, onChange, gesper
         role="switch"
         aria-checked={an}
         aria-busy={laeuft || undefined}
-        aria-describedby={beschriebenVon}
+        aria-describedby={[beschriebenVon, offen && `${id}-offen`].filter(Boolean).join(' ') || undefined}
         disabled={aus}
         className="schalter"
         onClick={() => onChange(!an)}
@@ -73,6 +80,7 @@ export default function Schalter({ id, label, beschreibung, an, onChange, gesper
           </span>
         </span>
       </button>
+      {offen && <p id={`${id}-offen`} className="schalter-offen">noch nicht gespeichert</p>}
     </div>
   );
 }

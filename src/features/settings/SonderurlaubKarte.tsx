@@ -186,11 +186,14 @@ export default function SonderurlaubKarte() {
           id="arztbesuchNachweis"
           label="Für Arztbesuche eine Bestätigung verlangen"
           an={nachweis}
+          gespeichert={gespeichert.nachweis}
           onChange={(wert) => setNachweis(wert)}
         />
         <InputField
           id="kuerzungAb"
-          label="Kürzung vorschlagen ab (Kalendertage unbezahlt am Stück)"
+          label="Kürzung vorschlagen ab"
+          einheit="Tage"
+          hint="Kalendertage unbezahlt am Stück"
           inputMode="numeric"
           value={ab}
           onChange={(e) => setAb(e.target.value)}

@@ -1129,9 +1129,9 @@ describe('Zeiterfassung — Wochen zum Aufklappen', () => {
     expect(screen.queryByText('Di 18.08.')).toBeNull();
 
     const knoepfe = screen.getAllByRole('button', { expanded: false });
-    // Die Zahl der Einträge steht im Achskreis vor der Woche (Planlinie B5).
+    // Die Zahl der Einträge steht als Zahl der Gruppe.
     const alteWoche = knoepfe.find((k) => /KW 34 \/ 2026/.test(k.textContent ?? ''))!;
-    expect(alteWoche.querySelector('.achskreis')).toHaveTextContent(/^1$/);
+    expect(alteWoche.querySelector('.gruppe-zahl')).toHaveTextContent(/^1$/);
     expect(alteWoche).toHaveTextContent('08:00');
 
     await userEvent.click(alteWoche);
@@ -1182,7 +1182,7 @@ describe('Zeiterfassung — kommende Wochen', () => {
 
     const kopf = screen.getByRole('button', { name: /Kommende Wochen/ });
     expect(kopf).toHaveAttribute('aria-expanded', 'false');
-    expect(kopf.querySelector('.achskreis')).toHaveTextContent(/^2$/);
+    expect(kopf.querySelector('.gruppe-zahl')).toHaveTextContent(/^2$/);
     expect(kopf).toHaveTextContent('bis 04.01.2027');
 
     // Der Abschnitt steht über der laufenden Woche.

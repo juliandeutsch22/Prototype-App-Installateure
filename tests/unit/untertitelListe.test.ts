@@ -48,11 +48,6 @@ const LISTE: Record<string, [text: string, art: Art][]> = {
   'src/features/auftragseingang/EingangView.tsx': [
     ['<Bausteine>', 'Angaben'],
   ],
-  'src/features/auth/ZweiFaktorSeite.tsx': [
-    ['Für dieses Konto ist ein zweiter Faktor Pflicht. Richte ihn jetzt ein — danach geht es weiter.', 'Zustand'],
-    ['Gib einen deiner Wiederherstellungscodes ein. Er gilt einmal; danach richtest du den zweiten Faktor neu ein.', 'Zustand'],
-    ['Gib den sechsstelligen Code aus deiner Authenticator-App ein.', 'Zustand'],
-  ],
   'src/features/costing/NachkalkulationView.tsx': [
     ['Erlös gegen Personal- und Materialkosten — je Baustelle', 'Beschreibung, E25'],
   ],

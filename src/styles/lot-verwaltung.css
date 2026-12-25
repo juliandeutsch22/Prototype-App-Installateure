@@ -36,7 +36,7 @@
   /* Ein Betrag bricht nie um: „€ 1 650,00“ über drei Zeilen läse sich nicht mehr als Zahl. */
   .stueckliste td.r { white-space: nowrap; }
   .stueckliste tbody { border-bottom: 1px solid var(--border-strong); }
-  .stueckliste-menge { display: block; margin-top: 0.125rem; font-family: var(--schrift-mono); font-size: var(--groesse-begleit); line-height: 1rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .stueckliste-menge { display: block; margin-top: 0.125rem; font-family: var(--schrift-zahl); font-size: var(--groesse-begleit); line-height: 1rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .stueckliste-titel td { font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .stueckliste-titel td.r { font-weight: 400; color: var(--text-muted); }
   .stueckliste tfoot td { border-bottom: 0; padding-top: 0.375rem; padding-bottom: 0.375rem; }
@@ -56,7 +56,7 @@
   */
   .nachkalk-detail { display: flex; flex-direction: column; gap: 1.25rem; }
   .nachkalk-kopf { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; }
-  .nachkalk-db { font-family: var(--schrift-mono); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  .nachkalk-db { font-family: var(--schrift-zahl); font-size: 1.5rem; line-height: 2rem; font-weight: var(--gewicht-zahl); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
   .nachkalk-db small { display: block; font-family: var(--schrift-text); font-size: var(--groesse-begleit); line-height: 1.25rem; font-weight: 400; color: var(--text-muted); }
   .nachkalk-gruppe { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; border-top: 1px solid var(--border); padding-top: 1rem; }
   .nachkalk-titel { font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
@@ -64,7 +64,7 @@
   .nachkalk-posten { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; padding-block: 0.625rem; }
   .nachkalk-posten + .nachkalk-posten { border-top: 1px solid var(--border); }
   .nachkalk-posten dt { color: var(--text); }
-  .nachkalk-betrag { font-family: var(--schrift-mono); text-align: right; white-space: nowrap; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  .nachkalk-betrag { font-family: var(--schrift-zahl); text-align: right; white-space: nowrap; color: var(--ink-deep); font-variant-numeric: tabular-nums; }
   .nachkalk-woher { grid-column: 1 / -1; margin-top: 0.125rem; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); overflow-wrap: anywhere; }
   /* Das Ergebnis unter der Doppellinie, wie die Summe einer Stückliste (B6). */
   .nachkalk-posten-summe { border-top: 3px double var(--accent-deep); }
@@ -110,7 +110,7 @@
 
   /* ── Anmeldung ────────────────────────────────────────────────────────── */
   /* Die Karte der Anmeldung — eine Fläche mit Rand, ohne Schatten (Linie „Lot“). */
-  .anmelde-karte { width: 100%; max-width: 24rem; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .anmelde-karte { width: 100%; max-width: 24rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .anmelde-seite { display: flex; min-height: 100%; background: var(--bg); }
   .anmelde-spalte { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; }
   .anmelde-buehne { display: none; }

@@ -94,11 +94,10 @@ function AbschnittBlock({ a, ohneKopf = false }: {
   const rest = a.anzahl - a.zeilen.length;
   return (
     <section aria-label={a.titel} className="start-gruppe">
-      {/* Die Zahl im Achskreis, der Titel auf der Achse (Planlinie B5). */}
+      {/* Der Name der Gruppe, leise dahinter die Zahl; vorgelesen zuerst die Zahl. */}
       {!ohneKopf && (
         <h3 className="start-abschnitt">
-          <span className="achskreis">{a.anzahl}</span> <span>{a.titel}</span>
-          <span className="abschnitt-linie" aria-hidden="true" />
+          <span className="gruppe-zahl">{a.anzahl}</span> <span>{a.titel}</span>
         </h3>
       )}
       <ul>

@@ -149,7 +149,7 @@ export function RechnungsGruppe({
 }) {
   return (
     <>
-      {/* Die Gruppe mit ihrer Zahl im Achskreis (Planlinie B5), wie überall. */}
+      {/* Die Gruppe mit ihrer Zahl, wie überall. */}
       {titel && <Abschnitt titel={titel} anzahl={anzahlText(rechnungen)} />}
       <GekuerzteListe eintraege={rechnungen} zeile={zeile} />
     </>

@@ -266,6 +266,9 @@ export async function passwortSetzen(neu: string, aktuell?: string): Promise<voi
     if (frisch.error) throw new Error(frisch.error.message);
     ({ error } = await aendern());
   }
+  // Der Dienst sagt beides nur auf Englisch, und der Mensch kann beides selbst beheben.
+  if (error?.code === 'same_password') throw new Error('Das neue Passwort ist dasselbe wie das bisherige — bitte ein anderes wählen.');
+  if (error?.code === 'weak_password') throw new Error('Dieses Passwort ist zu leicht zu erraten — bitte ein längeres wählen.');
   if (error) throw new Error(error.message);
 }
 

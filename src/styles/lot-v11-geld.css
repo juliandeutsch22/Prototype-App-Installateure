@@ -38,7 +38,7 @@
     .rechnungen-offen-rot { display: block; }
     .rechnungen-offen-rest { display: none; }
     .schriftfeld .lage-punkt:has(.rechnungen-offen) > .lage-eintrag { display: block; padding: 0.75rem 1rem; }
-    .schriftfeld .lage-punkt:has(.rechnungen-offen) .lage-name { font-size: var(--groesse-klein); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+    .schriftfeld .lage-punkt:has(.rechnungen-offen) .lage-name { font-size: var(--groesse-klein); color: var(--text-muted); }
     .schriftfeld .lage-punkt:has(.rechnungen-offen) .lage-wert { display: block; margin-block: 0.25rem; justify-self: start; text-align: left; }
     .schriftfeld .lage-punkt:has(.rechnungen-offen) .lage-zusatz { display: block; }
   }
@@ -129,7 +129,7 @@
   /* ── Kundenakte ──────────────────────────────────────────────────────── */
   /* „Offen“ zuoberst: die Summe, darunter die Belege, zuletzt Wartung und Eingang als Zeile mit ihrem Weg. */
   .kunde-offen-summe { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); font-size: var(--groesse-inhalt); color: var(--text); }
-  .kunde-offen-summe strong { font-family: var(--schrift-mono); font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kunde-offen-summe strong { font-family: var(--schrift-zahl); font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kunde-offen-rest { padding-top: 0.75rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
   .kunde-offen-verweis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 3rem; border-top: 1px solid var(--border); }
   /* Die letzte Belegzeile trägt schon ihre Linie. */
@@ -149,7 +149,7 @@
 
   /* Beleglisten der Akte: Stand mit seinem Zeichen, der Betrag rechts in einer Flucht. */
   .kunde-beleg-stand { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1.5rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
-  .kunde-beleg-betrag { min-width: 9.5rem; text-align: right; white-space: nowrap; font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; }
+  .kunde-beleg-betrag { min-width: 9.5rem; text-align: right; white-space: nowrap; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; }
 
   @media (max-width: 759px) {
     /* In der zweiten Zeile links der Stand, rechts der Betrag — er stand sonst mitten in der Zeile. */

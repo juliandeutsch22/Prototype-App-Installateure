@@ -7,7 +7,7 @@ import {
   zeitausgleichMin,
 } from '@/lib/time';
 import { freigestelltMin } from '@shared/arbeitszeit';
-import { istArztbesuchTag } from '@shared/freistellung';
+import { istArztbesuchTag } from '@shared/freistellungGrund';
 import { BRAND_RGB, fmtDate, hours, nameMitNummer, stundenSpalte, type ExportZeitfelder } from './export';
 import { angabenText } from '@/lib/zeitfelder';
 import { FLAECHE, GRAU, TINTE } from '@/lib/belegLayout';

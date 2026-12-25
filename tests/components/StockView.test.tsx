@@ -247,9 +247,9 @@ describe('Lager — was ist wirklich frei?', () => {
       expect(await screen.findByText('2 m frei')).toBeInTheDocument();
       // Lagerstand und Reservierung stehen seit dem Umbau als Kennzahlen im Seitenfenster.
       const fenster = await artikelOeffnen();
-      expect(kennzahl(fenster, 'im Lager')).toHaveTextContent('20 m');
-      expect(kennzahl(fenster, 'reserviert')).toHaveTextContent('18');
-      expect(kennzahl(fenster, 'frei')).toHaveTextContent('2');
+      expect(kennzahl(fenster, 'Im Lager')).toHaveTextContent('20 m');
+      expect(kennzahl(fenster, 'Reserviert')).toHaveTextContent('18 m');
+      expect(kennzahl(fenster, 'Frei')).toHaveTextContent('2 m');
     } finally {
       lagerStand.mockImplementation(standAusAnforderungen);
     }

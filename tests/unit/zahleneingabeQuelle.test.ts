@@ -44,7 +44,10 @@ function elementUm(text: string, stelle: number): string {
 
 function beschriftung(element: string): string | null {
   const m = element.match(/(?:label|aria-label)=(?:"([^"]*)"|\{`([^`]*)`\})/);
-  return m ? (m[1] ?? m[2]) : null;
+  if (!m) return null;
+  // Die Einheit steht seit D3-C12 (Paket 20) im Feld statt in Klammern am Namen; gelesen wird beides gleich.
+  const einheit = element.match(/\beinheit="([^"]*)"/)?.[1];
+  return `${m[1] ?? m[2]}${einheit ? ` (${einheit})` : ''}`;
 }
 
 describe('Zahleneingabe (M15)', () => {
@@ -73,6 +76,8 @@ describe('Zahleneingabe (M15)', () => {
     expect(label).toBe('Verkaufspreis netto (€)');
     expect(GANZZAHLIG.test(label!)).toBe(false);
     expect(GANZZAHLIG.test('Zahlungsziel (Tage)')).toBe(true);
+    expect(beschriftung('<InputField label="Zahlungsziel" einheit="Tage" type="number"')).toBe('Zahlungsziel (Tage)');
+    expect(GANZZAHLIG.test(beschriftung('<InputField label="Stufe 1" einheit="€" type="number"')!)).toBe(false);
     expect(GANZZAHLIG.test('Nachtzuschlag %')).toBe(true);
     // Der Durchrechnungszeitraum (17–52 ganze Wochen) — ein Betrag in Wochen gibt es nicht.
     expect(GANZZAHLIG.test('Durchrechnung für den Schnitt von 48 Std. (Wochen)')).toBe(true);

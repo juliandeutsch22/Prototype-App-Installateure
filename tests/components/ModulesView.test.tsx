@@ -69,9 +69,18 @@ describe('Die Liste', () => {
   it('zeigt, was ein Modul betrifft — nicht nur seinen Namen', async () => {
     // „Material und Lager" sagt niemandem, dass damit drei Reiter
     // verschwinden. Die Aufzählung tut es.
+    // Hinter dem Pfeil an der Zeile (D4-T5); Gegenprobe: davor stand sie offen in jeder.
     zeige();
+    expect(screen.queryByText(/^Betrifft:/)).toBeNull();
+    const pfeil = screen.getByRole('button', { name: 'Was Material und Lager betrifft' });
+    await userEvent.click(pfeil);
+    expect(pfeil).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/Betrifft: Material anfordern, Anforderungen, Lager/))
       .toBeInTheDocument();
+    // Schaltet nichts und klappt wieder zu.
+    expect(updateCompany).not.toHaveBeenCalled();
+    await userEvent.click(pfeil);
+    expect(screen.queryByText(/^Betrifft:/)).toBeNull();
   });
 
   it('zählt, wie viele eingeschaltet sind', async () => {
@@ -282,7 +291,7 @@ describe('Immer an: der Kern mit seinen Teilen (M02b)', () => {
     const nutzer = userEvent.setup();
     zeige();
     expect(schalter('Freie Zeitfelder')).toBeChecked();
-    expect(within(schalter('Freie Zeitfelder').closest('li')!).getByText('Teil von Zeiterfassung')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Teile von Zeiterfassung' })).getByRole('switch', { name: 'Freie Zeitfelder' })).toBeInTheDocument();
     await nutzer.click(schalter('Freie Zeitfelder'));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(updateCompany).toHaveBeenCalledWith('perl', { modules: { 'zeiterfassung.freie_zeitfelder': false } }));
@@ -292,7 +301,7 @@ describe('Immer an: der Kern mit seinen Teilen (M02b)', () => {
     const nutzer = userEvent.setup();
     zeige();
     expect(schalter('Auftragseingang')).toBeChecked();
-    expect(screen.getByText('Teil von Baustellen')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Teile von Baustellen' })).getByRole('switch', { name: 'Auftragseingang' })).toBeInTheDocument();
     // Keine Folge, die sich nicht zurückholen ließe — also keine Rückfrage.
     await nutzer.click(schalter('Auftragseingang'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -318,7 +327,7 @@ describe('Liegenschaften als Teil der Kunden (M02c)', () => {
     const nutzer = userEvent.setup();
     zeige();
     expect(schalter('Liegenschaften und Tops')).not.toBeChecked();
-    expect(screen.getByText('Teil von Kunden')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Teile von Kunden' })).getByRole('switch', { name: 'Liegenschaften und Tops' })).toBeInTheDocument();
     await nutzer.click(schalter('Liegenschaften und Tops'));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(updateCompany).toHaveBeenCalledWith('perl', { modules: { 'kunden.liegenschaften': true } }));

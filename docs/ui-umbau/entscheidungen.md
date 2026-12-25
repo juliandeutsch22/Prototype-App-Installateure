@@ -4564,3 +4564,97 @@ Eine dritte Durchsicht am fertigen Stand brachte noch:
 Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
 der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
 „Lotrecht“ (überladen).
+
+## E102 · Rangfolge der Überschriften, ein Plus, Bewegung (25.12.2026)
+
+Der Auftraggeber zur ausgelieferten Linie V11: „Die Überschriften-Hierarchie
+ist unklar und alles sieht gleich aus“, „das Plus oben rechts ist nur halb
+abgerundet, der mitfliegende Button unten rechts ganz rund (das finde ich
+gut). Das war davor besser gelöst ohne den Button oben“, „die kleinen smoothen
+Mikro-Animationen sind weg“.
+
+- **Ursache der gleichen Überschriften:** V11 gab dem Blatt dieselbe Zeile wie
+  der Gruppe darin (12 px, Versalien, Achskreis, Linie), beide kleiner als die
+  Einträge darunter. Jetzt vier Stufen mit je einem eigenen Merkmal: Seite in
+  Serifen, Blatt 20 px, Gruppe 16 px mit Achskreis und Linie, Teil 15 px
+  (`style.md` V11, §3a). Versalien bleiben der Beschriftung vorbehalten.
+  Ersetzt die Achsköpfe am Blatt aus V11 und die 18 px aus E-V2.
+- **Ein Plus, ein Ort, eine Form:** am Handy der runde Knopf unten rechts, vom
+  ersten Bild an. Ersetzt das eckige Plus im Seitenkopf (V11) und das
+  Zusammenziehen beim Rollen (E95). Auch das Plus der Fußinsel ist rund.
+- **E86 gilt weiter für Leisten:** über der Navigation steht höchstens eine.
+  Der Kreis ist keine Leiste — er steht bei laufendem Arbeitstag über ihr,
+  denn einen Platz im Kopf hat er nicht mehr.
+
+## E103 · Ruhige Überschriften, Raster in Petrol (25.12.2026)
+
+Der Auftraggeber zum ersten Zwischenstand von E102: „Diesen Überschriften-Stil
+finde ich alles andere als schön, modern, clean und premium. Generell kann die
+App mehr das Feeling von der Claude-App widerspiegeln.“ Ein Entwurf dazu mit
+cremefarbenem Grund und ohne Raster wurde verworfen: „Kein Creme-Hintergrund,
+das Raster muss bleiben.“ Es gilt:
+
+- **Weißer Grund und Raster bleiben** (E33, E95), ebenso Petrol und der
+  Taktgeber.
+- **Achskreis und Achslinie entfallen**, überall. Die Zahl einer Gruppe steht
+  leise hinter dem Namen („Dringend 5“); vorgelesen bleibt „5 Dringend“.
+- **Keine Versalien und keine Sperrung mehr**, auch nicht in Spaltenköpfen,
+  Ortszeile und Plankopf.
+- **Blatt und Fenster in Source Serif 4, 22 px**, die Gruppe 15 px gedämpft.
+  Ersetzt die Größen aus E102 (20 px DM Sans, 16 px mit Kreis und Linie).
+- **Zahlen in DM Sans mit gleich breiten Ziffern** statt in IBM Plex Mono: sie
+  fluchten weiter untereinander, stehen aber nicht mehr als zweite Schrift in
+  jeder Zeile. Mono bleibt für Zeichenfolgen (Prüfsumme, Code, Passwort, Link).
+- **Die Seitenleiste bleibt Petrol** (`--navi` #0F3C47). Eine helle Leiste
+  stand kurz im Entwurf; der Auftraggeber: „Seitenmenü und Raster wieder in
+  Petrol.“
+- **Das Raster ist erkennbar Petrol** (`--raster-neben` #E9F2F4,
+  `--raster-haupt` #D1E3E8). Die Töne davor (#F3F6F6, #E6EDEE) las man als
+  graue Linien.
+- **Dabei behoben:** der Tastaturfokus in der Kopfzeile am Handy war weiß, auf
+  der hellen Kopfinsel also kaum zu sehen.
+
+Verworfen: warmer Papiergrund (#FAF9F5), ein Grund ohne Raster, eine helle
+Seitenleiste.
+
+## E104 · Weiche Bewegungen, auch im Stromsparmodus (25.12.2026)
+
+Der Auftraggeber: „Die schönen kleinen Mikro-Animationen sind weg, es wirkt
+alles sehr abgehackt“, zum Umschalter „Laufend | Erledigt | Alle“: „wirkt sehr
+statisch“. Gemessen: Die Bewegungen standen im Code, liefen aber nicht. Safari
+zählt ab dem Anlegen, und am Handy dauerte der Aufbau der Seite länger als die
+160 ms der Bewegung. Dazu sprang die Kurve im ersten Bild 42 % des Wegs. Es gilt:
+
+- **Die Uhr läuft ab dem ersten gezeichneten Bild** (`abErstemBild` in
+  `src/lib/bewegung.ts`).
+- **Längere Stufen, weichere Kurve:** Zustand 240 ms, Bestätigung 260,
+  Fenster und Akte 340, hinaus 200, Meldung 300. Auch bei 30 Bildern je
+  Sekunde (Stromsparmodus) ist kein Schritt größer als rund ein Drittel.
+- **Der Umschalter gleitet**, und was darunter wechselt, blendet ein. Ein
+  zweiter Tipp fährt von dort weiter, wo die Markierung gerade steht.
+- **Reiter desselben Bereichs** lassen Ortszeile und Leiste stehen; nur der
+  Inhalt blendet ein. Menü, Suche und Meldung gehen weich hinaus.
+- **Bewegt wird nur `transform` und `opacity`**, ein Blatt wird nie in der
+  Höhe verschoben (sonst mäße der Taktgeber falsch). „Bewegung reduzieren“
+  schaltet alles ab, bedienbar bleibt alles während der Bewegung.
+
+## E105 · Fenster springen nicht nach, die Lagerzeile trägt eine Schrift (25.12.2026)
+
+Der Auftraggeber zum Lager am iPhone: „Die Schriftgrößen sehen sehr
+uneinheitlich und willkürlich aus“, das Fenster eines Artikels „erscheint sehr
+sperrig und springt nach dem Laden noch einmal nach“. Es gilt für jedes Fenster:
+
+- **Lädt darin eine längere Liste, steht das Blatt von Anfang an in voller
+  Höhe.** Ändert sich die Höhe sonst, gleitet die Oberkante (`useBlattHoehe`).
+- **Beim Schließen bleibt der Inhalt stehen, bis das Fenster draußen ist.**
+  Bisher verschwand er sofort und das Blatt fiel im ersten Bild auf seinen Kopf
+  zusammen (`useBeimSchliessen`). Fenster, die mit ihrem Gegenstand aus der
+  Seite gehen (Rechnung, Termin, Einsatz), fahren als stummes Abbild hinaus.
+- **Angaben zum Gegenstand stehen als Begleitzeile unter dem Titel**
+  (`BottomSheet.unterzeile`), nicht als erste Zeile im Inhalt.
+- **Artikel im Lager:** Kennzahlen mit Einheit und ohne Linien, dann die
+  Aktionen, dann Bestand je Ort und Bewegungen, die gemeinsam kommen.
+- **Zeile im Lager:** 15 px für Name und Menge, 13 px für alles andere, alles
+  in der Textschrift. Unruhig machte sie nicht die Zahl der Größen, sondern die
+  zweite, breitere Schrift an Menge und Artikelnummer (E103). In
+  jeder Listenleiste sind Reiter, Auswahl und Suche 44 px hoch.

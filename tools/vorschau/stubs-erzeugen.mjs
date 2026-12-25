@@ -83,8 +83,7 @@ const DATEN = {
     brach das Lager beim Tippen ab (`treffer.keys`, 09.11.2026).
   */
   // Lagerbewegungen sind keine Artikel: mit `*` stand „undefined NaN Stk“ im Artikelfenster (13.11.2026).
-  // `alleLagerbewegungen` (M-12, CSV des Protokolls) ist eine Liste — als NOOP brach der Download ab (29.11.2026).
-  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: '[]', alleLagerbewegungen: '[]', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
+  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: 'D.lagerbewegungen', alleLagerbewegungen: 'D.lagerbewegungen', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
   // Kennzeichen-Vorschläge der Fahrzeuge: eine Liste; als NOOP brach /settings/fahrzeuge ab (13.11.2026).
   lagerorte: {
     kennzeichenAusBuchungen: '[]',

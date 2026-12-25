@@ -2091,7 +2091,7 @@ describe('Genehmigt, noch nicht vorbei (Z1)', () => {
     zeichne();
     expect(await screen.findByText(/Weitere laden/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^Genehmigt, noch nicht vorbei/ })).not.toHaveTextContent('100');
-    expect(document.getElementById('genehmigt-offen')!.querySelector('.achskreis')).toBeNull();
+    expect(document.getElementById('genehmigt-offen')!.querySelector('.gruppe-zahl')).toBeNull();
   });
 
   it('die Buchhaltung nimmt den genehmigten Urlaub des Monteurs zurück — mit Grund', async () => {
@@ -2232,7 +2232,7 @@ describe('Urlaubsseite nach Paket 19', () => {
     await waitFor(() => expect(gefuellt()).toEqual(['Bestätigen']));
   });
 
-  it('V11: die Zahl steht im Achskreis — bei Sonderurlaub und Genehmigtem wie bei den offenen Anträgen', async () => {
+  it('die Zahl steht leise neben dem Titel — bei Sonderurlaub und Genehmigtem wie bei den offenen Anträgen', async () => {
     chef();
     offen();
     offen({ id: 'g1', status: 'Genehmigt', von: '2026-12-01', bis: '2026-12-02', tage: 2 });
@@ -2241,7 +2241,7 @@ describe('Urlaubsseite nach Paket 19', () => {
     await screen.findByRole('button', { name: 'Bestätigen' });
     for (const name of [/^Offene Anträge \(1\)$/, /^Sonderurlaub und Arztbesuche bestätigen \(1\)$/, /^Genehmigt, noch nicht vorbei \(1\)$/]) {
       const kopf = await screen.findByRole('heading', { name });
-      expect(kopf.querySelector('.achskreis')).toHaveTextContent('1');
+      expect(kopf.querySelector('.karte-anzahl')).toHaveTextContent(/^1$/);
     }
   });
 
