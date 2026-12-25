@@ -35,14 +35,17 @@ interface Ruhe { rucke: Array<{ wert: number; titel: string }>; schnapp: Array<{
 
 async function messen(page: Page, wechsel: () => Promise<void>) {
   await page.evaluate(() => {
-    const w = window as unknown as { __ruhe: Ruhe; __titel: () => string };
+    const w = window as unknown as { __ruhe: Ruhe; __titel: () => string; __beobachter?: PerformanceObserver };
     w.__ruhe = { rucke: [], schnapp: [], poll: 0 };
+    // Je Seite einer: die Beobachter der Seiten davor zählten denselben Sprung mit, auf der fünften fünffach.
+    w.__beobachter?.disconnect();
     w.__titel = () => document.querySelector('main h1')?.textContent?.trim() ?? '';
-    new PerformanceObserver((l) => {
+    w.__beobachter = new PerformanceObserver((l) => {
       for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
         if (!e.hadRecentInput) w.__ruhe.rucke.push({ wert: e.value, titel: w.__titel() });
       }
-    }).observe({ type: 'layout-shift' });
+    });
+    w.__beobachter.observe({ type: 'layout-shift' });
   });
   await wechsel();
   await page.evaluate(() => {

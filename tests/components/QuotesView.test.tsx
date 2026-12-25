@@ -1770,7 +1770,9 @@ describe('Von der Startseite zu einer Gruppe (A-16)', () => {
       await screen.findByText(/AN-2026-0008/);
       await waitFor(() => expect(gerollt).toEqual(['gruppe-arbeit']));
       expect(within(document.getElementById('gruppe-arbeit')!).getByText(/AN-2026-0008/)).toBeInTheDocument();
-      expect(ort.suche).toBe('?ansicht=offen');
+      // Die Adresse folgt eine Runde nach dem Rollen; gerollt wird trotzdem nur das eine Mal.
+      await waitFor(() => expect(ort.suche).toBe('?ansicht=offen'));
+      expect(gerollt).toEqual(['gruppe-arbeit']);
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
       window.matchMedia = vorher;
