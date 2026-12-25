@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { getPrefs, savePrefs, PREFS_DEFAULTS } from '@/lib/db/prefs';
 import { getPushState, enablePush, disablePush, pushProbe, type PushState, type ProbeErgebnis } from '@/lib/push';
+import { nurMeinKonto, zusatzrechte } from '@/app/navigation';
 import { canProcessOrders, isGF, isMitarbeiter, isTopLevel } from '@/lib/permissions';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import PageHeader from '@/components/PageHeader';
 import Schalter from '@/components/Schalter';
 import InfoHint from '@/components/InfoHint';
+import { List, ListRow } from '@/components/ListRow';
 import { useToast } from '@/components/Toast';
 import { ErrorState, TeilFehler } from '@/components/States';
 import PushStatus from './PushStatus';
@@ -65,7 +67,7 @@ const PROBE_TEXT: Record<'gesendet' | 'neu-angemeldet' | 'nicht-angemeldet', str
  * Telefon wechselt, verliert sonst unbemerkt seine Meldungen.
  */
 export default function NotificationSettings() {
-  const { user, einblick, reloadCompany, signOut } = useAuth();
+  const { user, company, einblick, reloadCompany, signOut } = useAuth();
   const toast = useToast();
   const [newOrder, setNewOrder] = useState(PREFS_DEFAULTS.notifyNewOrder ?? true);
   const [orderReady, setOrderReady] = useState(PREFS_DEFAULTS.notifyOrderReady ?? true);
@@ -255,7 +257,8 @@ export default function NotificationSettings() {
   return (
     <div className="space-y-6">
       <PageHeader
-        ort="Einstellungen"
+        // Wer unter „Einstellungen“ nur sein Konto hat, kennt den Bereich nicht — im Menü steht dort „Mein Konto“ (D1-B14).
+        ort={nurMeinKonto(user.role, company?.modules, zusatzrechte(user, company)) ? undefined : 'Einstellungen'}
         title="Mein Konto"
         subtitle="Benachrichtigungen, Anmeldung und Passwort"
       />
@@ -269,8 +272,7 @@ export default function NotificationSettings() {
         Jahr. Es steht weiter auf der einzigen Unterseite, die jede Rolle
         sieht, aber hinter einem Knopf. Am Schreibtisch stehen Meldungen und
         Konto nebeneinander (V11): acht breite Blätter mit je einem Knopf
-        waren vor allem Weg. „Kommen die Meldungen an?“ gehört zu den
-        Meldungen, nicht hinter das Abmelden.
+        waren vor allem Weg.
       */}
       <div className="konto-gruppen">
         <div className="space-y-6">
@@ -291,16 +293,16 @@ export default function NotificationSettings() {
             </p>
 
             {(push === 'aus' || push === 'bereit') && (
-              <div className="mt-4">
+              <div className="fuss-aktionen mt-4">
                 {push === 'bereit' ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" loading={probeBusy} disabled={busy} onClick={() => void probeSenden()}>
-                      Probemeldung senden
-                    </Button>
+                  <>
                     <Button variant="ghost" loading={busy} disabled={probeBusy} onClick={() => void geraetAbmelden()}>
                       Auf diesem Gerät abschalten
                     </Button>
-                  </div>
+                    <Button variant="secondary" loading={probeBusy} disabled={busy} onClick={() => void probeSenden()}>
+                      Probemeldung senden
+                    </Button>
+                  </>
                 ) : (
                   <Button loading={busy} onClick={() => void geraetAnmelden()}>
                     Auf diesem Gerät einschalten
@@ -323,6 +325,14 @@ export default function NotificationSettings() {
                 <ErrorState message={error} />
               </div>
             )}
+
+            {/*
+              NUR FÜR DIE FÜHRUNG, aus demselben Grund wie die Lauf-Warnung auf der
+              Startseite: ein Monteur kann an einem gestörten Versand nichts ändern,
+              und „drei Meldungen kamen nicht durch" wäre für ihn eine Beunruhigung
+              ohne Handlungsmöglichkeit.
+            */}
+            {isGF(user.role) && <PushStatus />}
           </Card>
 
           <Card
@@ -330,7 +340,7 @@ export default function NotificationSettings() {
             hint="Die Auswahl gilt für dich auf allen Geräten und wird sofort gespeichert."
           >
             {/* Schalter, keine Kästchen (U6, E3): jede Zeile gilt beim Tippen, es gibt nichts zu speichern. */}
-            <div>
+            <div className="formular">
               {zeigeNeueAnforderung && (
                 <Schalter id="n-new-order" label="Eine neue Materialanforderung geht ein" an={newOrder} onChange={(an) => void speichern({ notifyNewOrder: an })} />
               )}
@@ -440,21 +450,6 @@ export default function NotificationSettings() {
               )}
             </div>
           </Card>
-
-          {/*
-            NUR FÜR DIE FÜHRUNG, aus demselben Grund wie die Lauf-Warnung auf der
-            Startseite: ein Monteur kann an einem gestörten Versand nichts ändern,
-            und „drei Meldungen kamen nicht durch" wäre für ihn eine Beunruhigung
-            ohne Handlungsmöglichkeit.
-          */}
-          {user && isGF(user.role) && (
-            <Card
-              title="Kommen die Meldungen an?"
-              hint="Stündlich nachgesehen: von den Meldungen, die angestoßen wurden, wie viele haben den Versand nicht verlassen. Keine Frist — Push läuft, wenn es etwas zu melden gibt, und ein ruhiger Tag ist kein Befund."
-            >
-              <PushStatus />
-            </Card>
-          )}
         </div>
 
         <div className="space-y-6">
@@ -471,34 +466,44 @@ export default function NotificationSettings() {
             />
           )}
 
-          {passwortOffen ? (
-            <PasswortAendern benutzerkonto={istBenutzerkonto(user?.email)} />
-          ) : (
-            <Card title="Passwort">
-              <Button variant="secondary" onClick={() => setPasswortOffen(true)}>
-                Passwort ändern
-              </Button>
-            </Card>
-          )}
+          {passwortOffen && <PasswortAendern benutzerkonto={istBenutzerkonto(user?.email)} />}
 
           {/*
+            EIN BLATT, EINE ZEILE JE AKTION (D4-I9): „Passwort“, „Auf allen
+            Geräten“ und „Meine Nachrichten“ waren drei Blätter mit je einem
+            Knopf. Offen ersetzt das Formular seine Zeile.
+
             AUF ALLEN GERÄTEN ABMELDEN (Testbericht Runde 6, 8.4; 27.10.2026):
             für das verlorene Telefon. „Abmelden“ im Menü meldet nur dieses Gerät
             ab. Nicht im Einblick des Supports — dort ist das Konto das
             Plattformkonto, und das meldet sich auf seiner eigenen Seite ab.
           */}
-          {!einblick && (
-            <Card
-              title="Auf allen Geräten"
-              hint="„Abmelden“ im Menü meldet nur dieses Gerät ab. Hier endet die Anmeldung auf jedem Gerät sofort, auch hier, und kein Gerät zeigt mehr Meldungen — etwa wenn ein Telefon verloren ging. Danach meldest du dich neu an; auf deinen Geräten kommen die Meldungen mit der nächsten Anmeldung zurück."
-            >
-              <Button variant="secondary" loading={ueberallBusy} onClick={() => void ueberallAbmelden()}>
-                Auf allen Geräten abmelden
-              </Button>
+          {!(passwortOffen && einblick) && (
+            <Card title="Konto" buendig>
+              <List>
+                {!passwortOffen && (
+                  <ListRow title="Passwort">
+                    <Button variant="secondary" aria-label="Passwort ändern" onClick={() => setPasswortOffen(true)}>
+                      Ändern
+                    </Button>
+                  </ListRow>
+                )}
+                {!einblick && (
+                  <ListRow title="Auf allen Geräten" subtitle="Etwa wenn ein Telefon verloren ging">
+                    <InfoHint about="Auf allen Geräten abmelden">
+                      „Abmelden“ im Menü meldet nur dieses Gerät ab. Hier endet die Anmeldung auf jedem Gerät sofort, auch
+                      hier, und kein Gerät zeigt mehr Meldungen — etwa wenn ein Telefon verloren ging. Danach meldest du dich
+                      neu an; auf deinen Geräten kommen die Meldungen mit der nächsten Anmeldung zurück.
+                    </InfoHint>
+                    <Button variant="secondary" loading={ueberallBusy} aria-label="Auf allen Geräten abmelden" onClick={() => void ueberallAbmelden()}>
+                      Abmelden
+                    </Button>
+                  </ListRow>
+                )}
+                {!einblick && <MeineNachrichten />}
+              </List>
             </Card>
           )}
-
-          {!einblick && <MeineNachrichten />}
         </div>
       </div>
     </div>
@@ -512,7 +517,8 @@ const DARSTELLUNGEN: { wert: Darstellung; label: string; zusatz: string }[] = [
 ];
 
 /*
-  DARSTELLUNG UND BEWEGUNG (V10, 13.11.2026): Hell, Dunkel oder wie das
+  DARSTELLUNG (V10, 13.11.2026; der Titel seit Paket 20 ohne „und Bewegung“,
+  D1-T18: zur Bewegung gibt es hier nichts zu wählen): Hell, Dunkel oder wie das
   Gerät. Die Wahl gilt für dieses Gerät auf jeder Seite; der Schalter in der
   Navigation bleibt der schnelle Weg zwischen Hell und Dunkel. Bewegung folgt
   „Bewegung reduzieren“ des Geräts — dann wechseln Zustände ohne räumliche
@@ -522,7 +528,7 @@ function DarstellungKarte() {
   const [darstellung, setDarstellung] = useDarstellung();
   return (
     <Card
-      title="Darstellung und Bewegung"
+      title="Darstellung"
       hint="Gilt für dieses Gerät. „System“ folgt der hellen oder dunklen Einstellung des Geräts, auch wenn sie sich während der Arbeit ändert. Bewegungen folgen „Bewegung reduzieren“ in den Einstellungen des Geräts."
     >
       <fieldset className="wahl-gruppe">

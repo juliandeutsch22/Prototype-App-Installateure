@@ -10,6 +10,7 @@ import { euro } from '@/lib/betrag';
 import { tagImJahr } from '@/lib/datum';
 import { prozent } from '@/lib/menge';
 import { EINSTELLUNGS_GRUPPEN } from './gruppen';
+import { gefundenesStichwort, STICHWORTE } from './stichworte';
 import { aktiveModule, MODULE } from '@/lib/module';
 import { praefixeVon } from '@/lib/praefixe';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
@@ -64,27 +65,9 @@ import { einrichtungZusatzLaden, einrichtungZusatzPunkte, type EinrichtungZusatz
  * einer Reihe Stichwörter musste man lesen, um eine zu finden. Jetzt sagt die
  * Gruppe, wo man sucht, und die zweite Zeile, was gerade gilt — nur aus dem
  * Betrieb und den drei Abfragen oben, keine kommt dazu. Die Stichwörter
- * stehen bei der Suche und in „Hilfe zu dieser Seite“.
+ * stehen in „Hilfe zu dieser Seite“; bei der Suche steht das eine, das
+ * gefunden wurde (`stichworte.ts`).
  */
-
-/** Wonach jemand sucht, der die Unterseite meint — die Wörter ihrer Felder. */
-const STICHWORTE: Record<string, string> = {
-  meldungen: 'Benachrichtigungen, dieses Gerät, Darstellung hell und dunkel, Bewegung, Zwei-Faktor-Anmeldung, Passwort, eigene Nachrichten herunterladen',
-  firma: 'Briefkopf, Anschrift, Logo, UID, Firmenbuch, IBAN, BIC, Bank, Farben',
-  saetze: 'Stundensätze, Einstufung, Zuschläge, Nacht, Notdienst, Kostensätze, Materialaufschlag, Verkaufspreise, Preissprung, Preisvergleich, Katalog veraltet, Lager knapp ohne Mindestmenge',
-  rechnung: 'Umsatzsteuer, Zahlungsziel, Skonto, Mahnspesen, Basiszinssatz, Anzahlungs- und Schlussrechnungen',
-  nummern: 'Rechnungsnummer, Angebotsnummer, Baustellennummer, Kennzeichen des Fuhrparks',
-  personal:
-    'Urlaubsjahr, Arbeitsjahr, Übertrag, Verjährung, Verfallstag, Urlaub genehmigen, Wochenplan, Einsatzplan, Kalender-Abo, 24. und 31. Dezember, Nachtzeit, Überstunden, Sonderurlaub, Arztbesuch',
-  konten: 'BMD, Debitoren, Anzahlungen, Erlöskonten, Steuercodes, Bankkonto, Kassa, Kartenzahlungen, Scheck, Skonti',
-  support: 'Einblick gewähren, Support, bisherige Zugänge',
-  zeitfelder: 'Eigene Angaben zur Zeitbuchung, Kostenstelle, Kilometer, Auftragsnummer, Pflichtfeld, Auswahl, Fassung',
-  fahrzeuge: 'Kennzeichen, Standardfahrer, Fahrzeuglager, Kennzeichen aus Buchungen, Rücklagern durch den Fahrer',
-  module: 'Bereiche ein- und ausschalten',
-  sicherung: 'Nächtliche Sicherung, Daten herunterladen, Belegarchiv',
-  papierkorb: 'Verworfene Angebote und Handwerksscheine, wiederherstellen, endgültig löschen, Hinweis nach Tagen (Frist)',
-  nachrichten: 'Gemeldete Nachrichten, Aufbewahrung privater Gespräche, Löschfrist',
-};
 
 const EINGETEILT = new Set(EINSTELLUNGS_GRUPPEN.flat().flatMap((g) => g.pfade));
 
@@ -134,7 +117,7 @@ function gegenwaertig(pfad: string, c: Company | null | undefined, z: Einrichtun
         ? <>Hinweis nach <Nummer>{c.papierkorbFristTage}</Nummer> {c.papierkorbFristTage === 1 ? 'Tag' : 'Tagen'}</>
         : 'Verworfene Angebote und Scheine';
     default:
-      return INHALT[pfad] ?? STICHWORTE[pfad];
+      return INHALT[pfad] ?? STICHWORTE[pfad]?.join(', ');
   }
 }
 
@@ -206,9 +189,7 @@ export default function EinstellungenUebersicht() {
   const treffer = useMemo(() => {
     const q = suche.trim().toLocaleLowerCase('de');
     if (!q) return seiten;
-    return seiten.filter((s) =>
-      `${s.label} ${STICHWORTE[s.pfad] ?? ''}`.toLocaleLowerCase('de').includes(q),
-    );
+    return seiten.filter((s) => s.label.toLocaleLowerCase('de').includes(q) || gefundenesStichwort(s.pfad, q) !== null);
   }, [seiten, suche]);
 
   // Den Briefkopf pflegt die Spitze; nur sie bekommt den Stand dazu angezeigt.
@@ -328,7 +309,13 @@ export default function EinstellungenUebersicht() {
           ) : (
             <List>
               {treffer.map((s) => (
-                <ListRow key={s.pfad} to={`/settings/${s.pfad}`} title={s.label} subtitle={STICHWORTE[s.pfad]} pfeil />
+                <ListRow
+                  key={s.pfad}
+                  to={`/settings/${s.pfad}`}
+                  title={s.label}
+                  subtitle={gefundenesStichwort(s.pfad, suche) ?? gegenwaertig(s.pfad, company, zusatzDa ? zusatz.daten : null)}
+                  pfeil
+                />
               ))}
             </List>
           )}
@@ -342,7 +329,7 @@ export default function EinstellungenUebersicht() {
                   key={g.titel}
                   title={g.titel}
                   buendig
-                  hint={g.seiten.map((s) => <p key={s.pfad}><b>{s.label}:</b> {STICHWORTE[s.pfad] ?? s.label}</p>)}
+                  hint={g.seiten.map((s) => <p key={s.pfad}><b>{s.label}:</b> {STICHWORTE[s.pfad]?.join(', ') ?? s.label}</p>)}
                 >
                   <List>
                     {g.seiten.map((s) => (

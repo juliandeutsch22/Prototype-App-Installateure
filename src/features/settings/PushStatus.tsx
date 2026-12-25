@@ -3,6 +3,8 @@ import { useAuth } from '@/app/AuthContext';
 import { ladeLauf } from '@/lib/db/laeufe';
 import { pushBeurteilen, type Lauf } from '@shared/laufStatus';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import InfoHint from '@/components/InfoHint';
+import { WeitereAngaben } from '@/components/LotBausteine';
 
 /**
  * Ob die Push-Meldungen ankommen.
@@ -49,12 +51,27 @@ export default function PushStatus() {
   if (!geladen) return null;
 
   const u = pushBeurteilen(lauf);
-  if (u.stand !== 'ueberfaellig') return <p className="text-meta text-ink-muted">{u.text}</p>;
-  // `status`, nicht `alert` — dieselbe Überlegung wie in `LaufStatus`:
-  // wer hier steht, sieht ohnehin hin.
+  const gestoert = u.stand === 'ueberfaellig';
   return (
-    <Hinweiszeile stufe="warn" role="status">
-      <p>{u.text}</p>
-    </Hinweiszeile>
+    /*
+      ZUGEKLAPPT BEI DEM GERÄT, UM DAS ES GEHT (D4-T16): ein eigenes Blatt für
+      einen Satz, der fast immer „in Ordnung“ sagt, war vor allem Weg. Geht
+      etwas nicht hinaus, steht die Warnung offen da — verstecken hieße, sie
+      gerade dann zu verschweigen, wenn sie recht hat.
+    */
+    <WeitereAngaben titel="Prüfen, ob Meldungen ankommen" offen={gestoert}>
+      {gestoert ? (
+        // `status`, nicht `alert` — dieselbe Überlegung wie in `LaufStatus`: wer hier steht, sieht ohnehin hin.
+        <Hinweiszeile stufe="warn" role="status">
+          <p>{u.text}</p>
+        </Hinweiszeile>
+      ) : (
+        <p className="text-meta text-ink-muted">{u.text}</p>
+      )}
+      <InfoHint about="Prüfen, ob Meldungen ankommen">
+        Stündlich nachgesehen: von den Meldungen, die angestoßen wurden, wie viele haben den Versand nicht verlassen. Keine
+        Frist — Push läuft, wenn es etwas zu melden gibt, und ein ruhiger Tag ist kein Befund.
+      </InfoHint>
+    </WeitereAngaben>
   );
 }
