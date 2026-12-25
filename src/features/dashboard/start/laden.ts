@@ -38,7 +38,7 @@ import { materialdeckung } from '@/lib/db/materialdeckung';
 import { deckungJeEinsatz } from '@/features/assignments/materialDeckung';
 import { lagerListe } from '@/lib/db/materials';
 import { knappGrenze } from '@/features/orders/lagerartikel';
-import { inventurListen, type Zaehlliste } from '@/lib/db/inventur';
+import type { Zaehlliste } from '@/lib/db/inventur';
 import { JE_ABSCHNITT } from './abschnitte';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import {
@@ -583,9 +583,9 @@ export async function lager(
     listOpenOrders(user.companyId),
     was.posten ? still(() => listLagerPosten(user.companyId), [] as EinkaufPosten[]) : Promise.resolve([]),
     was.bestand ? knappeArtikel(knappGrenze(k.company)) : Promise.resolve(undefined),
-    // Gefragt wird nur, wo Fahrer überhaupt vorzählen dürfen.
+    // Gefragt wird nur, wo Fahrer überhaupt vorzählen dürfen — und nur dort lädt die Startseite den Baustein der Inventur.
     was.bestand && k.company?.lagerFahrerZaehlt
-      ? still(() => inventurListen().then((l) => l.filter((z) => z.zustand === 'offen' && z.vorgezaehltAm)), [])
+      ? still(() => import('@/lib/db/inventur').then((i) => i.inventurListen()).then((l) => l.filter((z) => z.zustand === 'offen' && z.vorgezaehltAm)), [])
       : Promise.resolve([]),
   ]);
   return { orders, lagerPosten: posten, knapp: bestand, vorgezaehlt };

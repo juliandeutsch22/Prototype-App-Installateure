@@ -395,7 +395,10 @@ export default function Einkaufsliste({
                       <ListRow
                         key={z.schluessel}
                         title={z.bezeichnung}
-                        wert={mengeText(z.menge, z.einheit)}
+                        // Rechts die Menge (D3-P8). Wo dort noch die Auswahl steht, neben dem Namen wie bei Bestelltem — sonst
+                        // drückt sie am Tablet Auswahl und Papierkorb in zwei Reihen.
+                        {...(!g.supplierId && grosshaendler.length > 0
+                          ? { nummer: mengeText(z.menge, z.einheit) } : { wert: mengeText(z.menge, z.einheit) })}
                         subtitle={
                           // Die Anmerkung schon hier, nicht erst nach „bestellt“ (G21): sie geht mit hinaus.
                           begleit([
