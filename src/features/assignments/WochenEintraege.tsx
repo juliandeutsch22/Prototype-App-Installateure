@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react';
 import type { AppUser, Assignment, Project, Termin } from '@/types';
 import Icon from '@/components/Icon';
 import { naechsterWerktag, type Last } from './umplanen';
-import { wochentagKurz } from './einsatzZeit';
+import { wochentagKurz } from './planTypen';
 import { artName } from '@/features/termine/terminText';
 import { alsHelferEingestuft, istLehrling } from './stufeImEinsatz';
 import type { TagBaustelle, Zelle } from './planTypen';

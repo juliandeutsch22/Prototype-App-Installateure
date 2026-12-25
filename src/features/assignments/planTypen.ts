@@ -89,3 +89,9 @@ export function tagKurz(iso: string): { wochentag: string; datum: string } {
   schonGeschrieben.set(iso, text);
   return text;
 }
+
+/** „Mo 16.11.“ — für „Auf … kopieren“. */
+export function wochentagKurz(iso: string): string {
+  const { wochentag, datum } = tagKurz(iso);
+  return `${wochentag.replace('.', '')} ${datum}`;
+}

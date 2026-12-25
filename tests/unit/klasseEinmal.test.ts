@@ -13,6 +13,10 @@ import { describe, expect, it } from 'vitest';
  */
 const GEWOLLT: Record<string, string> = {
   'mo-wt': 'der Monat am Tablet (V11) zeigt den langen Wochentag; seine Regeln stehen bei denen von V11',
+  'mo-wt-kurz': 'dieselbe Stelle: neben dem langen steht dort kein kurzer Wochentag',
+  'ue-filter': 'die Zeiten-Übersicht ordnet ihre Steuerung ab 760 px in eine Zeile (V11), die Gruppen lösen sich dafür auf',
+  'ue-steuerung': 'dieselbe Stelle',
+  'ue-steuerung-rechts': 'dieselbe Stelle',
   'navi-gruppe': 'die Planlinie gestaltet die Gruppenzeile der Leiste neu',
 };
 
@@ -20,7 +24,7 @@ function doppelte(dateien: Record<string, string>): string[] {
   const wo = new Map<string, Set<string>>();
   for (const [datei, inhalt] of Object.entries(dateien)) {
     const ohneKommentar = inhalt.replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of ohneKommentar.matchAll(/(?:^|[{};])\s*(\.[\w-]+(?:\s*,\s*\.[\w-]+)*)\s*\{([^{}]*)\}/g)) {
+    for (const m of ohneKommentar.matchAll(/(?<=^|[{};])\s*(\.[\w-]+(?:\s*,\s*\.[\w-]+)*)\s*\{([^{}]*)\}/g)) {
       if (!/\bdisplay\s*:/.test(m[2])) continue;
       for (const k of m[1].matchAll(/\.([\w-]+)/g)) wo.set(k[1], (wo.get(k[1]) ?? new Set()).add(datei));
     }

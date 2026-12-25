@@ -7,7 +7,7 @@ import type { AppUser, Assignment, Betriebsurlaub, Project, Termin } from '@/typ
 import FormularFenster from '@/components/FormularFenster';
 import { useToast } from '@/components/Toast';
 import { naechsterWerktag } from './umplanen';
-import { wochentagKurz } from './einsatzZeit';
+import { wochentagKurz } from './planTypen';
 import Button from '@/components/Button';
 import { SelectField } from '@/components/Field';
 import { useModul } from '@/lib/useModule';

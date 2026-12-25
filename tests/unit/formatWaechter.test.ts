@@ -101,7 +101,6 @@ const ZAHL_BLEIBT: Bleibt = {
 const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/MonatsKalender.tsx': 1,
   'src/features/assignments/TagFenster.tsx': 4,
-  'src/features/assignments/WochenEintraege.tsx': 1,
   'src/features/assignments/eingeteilt.ts': 2,
   'src/features/assignments/einsatzDaten.ts': 1,
   'src/features/assignments/monatsVorschau.ts': 3,

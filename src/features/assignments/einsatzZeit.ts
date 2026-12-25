@@ -28,9 +28,3 @@ export interface PersonZeit {
 export function zeitJePerson(leute: PersonZeit[]): PersonZeit[] | null {
   return leute.some((l) => l.zeit !== leute[0].zeit) ? leute : null;
 }
-
-/** „Mo 16.11.“ — für den Knopf „Auf … kopieren“. */
-export function wochentagKurz(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  return `${new Intl.DateTimeFormat('de-AT', { weekday: 'short' }).format(d).replace('.', '')} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
-}
