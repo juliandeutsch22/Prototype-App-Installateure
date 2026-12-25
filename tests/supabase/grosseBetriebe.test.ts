@@ -228,6 +228,28 @@ describe('im Support-Einblick', () => {
     expect(auswahl.slice(0, 2)).toEqual([nr(519), nr(518)]);
   });
 
+  /*
+    Paket 29, K7. Mit „mitarbeiten“ gilt der Support als Leitung — ohne die
+    Bedingung stünde die zuletzt gebuchte Baustelle einer Person vorne, obwohl
+    ihm die Stunden verschlossen sind. Gegenprobe (gesehen): am Stand davor
+    enthält die Liste für den Kollegen dessen Baustelle 80.
+  */
+  it('mit „mitarbeiten“ verrät die Reihenfolge nicht, wo jemand gebucht hat', async () => {
+    const helfer = await plattformkonto('p29-mit');
+    const { data: f, error } = await chef.client.from('support_freigaben').insert({
+      company_id: B, gewaehrt_von: chef.uid, grund: 'Planung richten', stufe: 'mitarbeiten', gilt_bis: new Date(Date.now() + 36e5).toISOString(),
+    }).select('id').single();
+    if (error) throw error;
+    await einblickBeginnen(helfer, B, (f as { id: string }).id);
+    clientEinreichen(helfer.client);
+    const fuer = async (k: Konto) => (await baustellen.listActiveProjects(B, 50, k.uid)).map((p) => p.projectNumber);
+    expect(await fuer(kollege)).not.toContain(nr(80));
+    // Gleich geblieben: Zuteilung und Einsätze sieht er, sie ordnen weiter; ebenso die Leitung mit den Stunden.
+    expect((await fuer(monteur)).slice(0, 2).sort()).toEqual([nr(3), nr(400)]);
+    clientEinreichen(chef.client);
+    expect(await fuer(kollege)).toContain(nr(80));
+  });
+
   it('gleich geblieben: ohne begonnenen Einblick nichts, und die Stunden bleiben verschlossen', async () => {
     const ohne = await plattformkonto('p29-ohne');
     clientEinreichen(ohne.client);

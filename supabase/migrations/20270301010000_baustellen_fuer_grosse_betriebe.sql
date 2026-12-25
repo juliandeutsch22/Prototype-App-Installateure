@@ -17,7 +17,9 @@
 
   `p_fuer`: für wen gebucht wird (das Büro erfasst auch für andere). Die
   Zeitbuchungen einer anderen Person zählen nur beim Büro und der Spitze mit;
-  sonst verriete die Reihenfolge, was der Zeilenschutz verbirgt.
+  sonst verriete die Reihenfolge, was der Zeilenschutz verbirgt. Beim Support
+  nie, auch nicht mit „mitarbeiten“: dort gilt er als Leitung
+  (`app.ist_buch_oder_spitze`), die Stunden bleiben ihm verschlossen.
 */
 create or replace function public.baustellen_auswahl(p_anzahl integer default 50, p_fuer uuid default null)
 returns setof public.projects
@@ -29,7 +31,8 @@ as $$
   with wer as (
     select coalesce((select app.lesebetrieb()), (select app.supportbetrieb())) as betrieb,
            coalesce(p_fuer, (select auth.uid())) as person,
-           coalesce(p_fuer, (select auth.uid())) = (select auth.uid()) or (select app.ist_buch_oder_spitze()) as mit_zeiten
+           (select app.lesebetrieb()) is not null
+             and (coalesce(p_fuer, (select auth.uid())) = (select auth.uid()) or (select app.ist_buch_oder_spitze())) as mit_zeiten
   ),
   zuletzt as (
     select x.project_number, max(x.tag) as tag
