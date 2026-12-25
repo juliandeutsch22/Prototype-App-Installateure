@@ -167,10 +167,16 @@ export default function UrlaubsanspruchKarte({
 
       {rumpf && !offen && (
         <div className="mt-4">
-          <Hinweiszeile>
+          <Hinweiszeile
+            einzelheiten={
+              <p>
+                Das Arbeitsjahr ab {datumAT(rumpf.von)} endet mit dem neuen Urlaubsjahr am {datumAT(rumpf.neuerBeginn)}.
+                Für diese Zeit gebührt nur der aliquote Teil (§ 2 Abs 4 UrlG).
+              </p>
+            }
+          >
             <p>
-              <b>Verkürztes Arbeitsjahr {datumAT(rumpf.von)} bis zum neuen Urlaubsjahr am {datumAT(rumpf.neuerBeginn)}:</b>{' '}
-              dafür gebührt nur der aliquote Teil (§ 2 Abs 4 UrlG), also {tageWort(-rumpf.tage)} weniger.{' '}
+              <b>Verkürztes Urlaubsjahr {rumpf.urlaubsjahr}:</b> {tageWort(-rumpf.tage)} weniger.{' '}
               <button
                 type="button" className="link"
                 onClick={() => {
