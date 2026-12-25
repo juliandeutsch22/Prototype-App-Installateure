@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { mittenImMonat } from './uhr';
 
 /**
  * DIE SEITEN DES MONTEURS IM BROWSER (Durchsicht 23.11.2026, Paket 14): was
@@ -139,6 +140,7 @@ test.describe('Meine Zeiteinträge', () => {
   */
   test('die Stunden aller Einträge stehen am Handy an einer Kante', async ({ page }) => {
     await page.setViewportSize(HANDY);
+    await mittenImMonat(page);
     await page.goto('./?pfad=%2Ftime&rolle=Mitarbeiter&module=zeiterfassung.timer,zeiterfassung.korrekturantraege', { waitUntil: 'networkidle' });
     const werte = page.locator('.zeit-liste .zeile-rechts > .zeile-wert');
     await expect.poll(() => werte.count()).toBeGreaterThan(5);

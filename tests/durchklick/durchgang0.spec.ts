@@ -1,8 +1,7 @@
 import { test, expect } from './grund';
 import { getAustrianHolidayName } from '../../shared/feiertage';
-import { type Page } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR, ARTIKEL } from './aufbau';
-import { anmelden, keineFehlermeldung } from './helfer';
+import { anmelden, keineFehlermeldung, ohneFehler } from './helfer';
 
 /**
  * ZWEITER DURCHGANG (Paket 0, 12.11.2026): die Abläufe, die bis dahin keinen
@@ -35,16 +34,6 @@ function montag(jetzt = new Date()): string {
 async function uid(email: string): Promise<string> {
   const { data } = await admin.from('users').select('id').eq('company_id', BETRIEB).eq('email', email).single();
   return (data as { id: string }).id;
-}
-
-/** Kein Fehler auf der Seite und keine abgelehnte Anfrage an die Datenbank. */
-function ohneFehler(page: Page): string[] {
-  const fehler: string[] = [];
-  page.on('pageerror', (e) => fehler.push(e.message));
-  page.on('response', (r) => {
-    if (r.status() >= 400 && r.url().includes('/rest/v1/')) fehler.push(`${r.status()} ${r.url()}`);
-  });
-  return fehler;
 }
 
 test('Urlaub: der Monteur beantragt am Handy, die Chefin genehmigt, der Monteur sieht es', async ({ browser }) => {
