@@ -146,7 +146,8 @@ test.describe('B1 Blatt von unten', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
     await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
-    await page.waitForTimeout(400);
+    // Gegriffen wird, wo das Blatt dann steht: nach festen 400 ms fuhr es unter Last noch, und die Maus zog ins Leere (CI, WebKit).
+    await expect.poll(() => page.locator('.blatt').evaluate((b) => b.getAnimations().length)).toBe(0);
     const griff = (await page.locator('.blatt-griff').boundingBox())!;
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 8);
     await page.mouse.down();
@@ -712,8 +713,8 @@ test.describe('B9 Hauptaktion: am Handy ein runder Knopf im Daumenbereich (25.12
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto(pfad(seite));
       await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
-      await page.waitForTimeout(600);
-      expect(await knopf(page)).toEqual(KREIS);
+      // Gemessen, sobald er hereingefedert ist — nicht nach einer festen Zeit, in der er unter Last noch wächst.
+      await expect.poll(() => knopf(page)).toEqual(KREIS);
       await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
       await rollen(page, 600);
       expect(await knopf(page)).toEqual(KREIS);

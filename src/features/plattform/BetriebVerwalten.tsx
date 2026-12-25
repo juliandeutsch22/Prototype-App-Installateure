@@ -5,7 +5,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { InputField } from '@/components/Field';
-import { ErrorState } from '@/components/States';
+import { ErrorState, SkeletonList } from '@/components/States';
 import { LotVerlauf } from '@/components/LotBausteine';
 import { datumAusMs } from '@/lib/datum';
 import {
@@ -386,10 +386,15 @@ export default function BetriebVerwalten({
         DAS PROTOKOLL ALS LOT (Linie „Lot“, Regel 7). Die Datenbank liefert die
         letzten zehn Schritte, den jüngsten zuerst; gezeigt wird von alt nach
         neu, und der jüngste ist der Stand, an dem der Betrieb gerade steht.
+
+        SEIN PLATZ STEHT VON ANFANG AN (`useBlattHoehe`): am Handy wurde das
+        Blatt sonst höher, sobald das Protokoll kam, und die Knöpfe rutschten
+        unter dem Finger weg — der Tipp auf „Übergabe erstellen“ ging verloren.
       */}
-      {protokoll && protokoll.length > 0 && (
+      {(!protokoll || protokoll.length > 0) && (
         <div className="border-t border-line pt-3">
           <p className="mb-2 text-fliess font-semibold text-ink-deep">Protokoll</p>
+          {!protokoll ? <SkeletonList rows={3} /> : (
           <LotVerlauf
             name={`Protokoll ${betrieb.name}`}
             punkte={[...protokoll].reverse().map((p, i, alle) => ({
@@ -399,6 +404,7 @@ export default function BetriebVerwalten({
               jetzt: i === alle.length - 1,
             }))}
           />
+          )}
         </div>
       )}
     </div>
