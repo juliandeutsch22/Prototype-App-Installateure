@@ -1,6 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test';
 import { MONTEUR } from './aufbau';
-import { anmelden } from './helfer';
+import { anmelden, fensterSteht } from './helfer';
 
 /**
  * ZEITERFASSUNG AM HANDY: DER KNOPF LIEGT BEIM ÖFFNEN ÜBER KEINEM FELD
@@ -44,6 +44,7 @@ test('Zeit buchen: beim Öffnen im Bild, Datum und Status frei, kein Feld hinter
   const datum = formular.getByLabel('Datum', { exact: true });
   await expect(datum).toBeVisible({ timeout: 20_000 });
   await page.waitForLoadState('networkidle');
+  await fensterSteht(formular);
 
   const leiste = formular.locator('.aktionsleiste');
   const hoehe = page.viewportSize()!.height;
