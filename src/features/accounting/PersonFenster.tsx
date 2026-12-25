@@ -502,9 +502,9 @@ export default function PersonFenster({
         <BuchungEintragen
           offen={eintragen} uid={u.uid} name={u.name} saldoH={gesamtsaldoH} ab={u.appStartDate} bis={kontoBis}
           vorgabeTag={kontoBis && kontoBis < zeitkontoBuchen.vorgabeTag ? kontoBis : zeitkontoBuchen.vorgabeTag}
-          ueberstundenMin={zeitkontoBuchen.ueberstundenMin === undefined ? undefined
-            // Was in diesem Monat schon ausbezahlt ist, steht nicht noch einmal im Vorschlag.
-            : zeitkontoBuchen.ueberstundenMin + (Array.isArray(buchungen) ? buchungen : [])
+          ueberstundenMin={zeitkontoBuchen.ueberstundenMin === undefined || !Array.isArray(buchungen) ? undefined
+            // Was in diesem Monat schon ausbezahlt ist, steht nicht noch einmal im Vorschlag — ohne die Liste gibt es deshalb keinen.
+            : zeitkontoBuchen.ueberstundenMin + buchungen
               .filter((b) => b.art === 'ausbezahlt' && b.tag.startsWith(`${jahr}-${String(monat + 1).padStart(2, '0')}`))
               .reduce((n, b) => n + b.minuten, 0)}
           onCancel={() => setEintragen(false)}

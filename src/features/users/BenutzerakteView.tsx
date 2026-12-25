@@ -455,7 +455,7 @@ export default function BenutzerakteView() {
   */
   const anspruch = fuehrtZeitkonto(p) ? (
     <div id="akte-urlaub" className="sprung-ziel">
-      <UrlaubsanspruchKarte person={p} jahresbeginn={urlaubsjahrAb} company={company} onGeaendert={() => setAnspruchStand((n) => n + 1)} />
+      <UrlaubsanspruchKarte person={p} jahresbeginn={urlaubsjahrAb} company={einblick ? null : company} onGeaendert={() => setAnspruchStand((n) => n + 1)} />
     </div>
   ) : null;
   // Nicht im Einblick des Supports: die Hinweise bleiben ihm verschlossen, und ohne sie sagte die Karte Falsches.
@@ -530,7 +530,9 @@ export default function BenutzerakteView() {
           */
           <div className="akten-spalte">
             <ArbeitszeitVerlaufKarte person={p} jahresbeginn={urlaubsjahrAb}
-              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} onUmrechnen={setUmrechnen} geburtsdatum={geburtsdatumDerPerson} />
+              darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)}
+              // Im Einblick des Supports nicht: Urlaube, Anpassungen und Hinweise sind ihm verschlossen, der Vorschlag rechnete ohne sie.
+              onUmrechnen={einblick ? undefined : setUmrechnen} geburtsdatum={geburtsdatumDerPerson} />
             <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
               <StammdatenLesen p={p} teil="zeitkonto" /></Card>

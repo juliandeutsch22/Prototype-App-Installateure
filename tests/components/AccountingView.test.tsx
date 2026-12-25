@@ -191,6 +191,7 @@ const standLaden = vi.fn(async (monat: string): Promise<MonatOffen[]> => { void 
 const danachLaden = vi.fn(async (monat: string): Promise<AbschlussAenderung[]> => { void monat; return []; });
 /* Auszahlungen und Berichtigungen am Zeitkonto (Z-3), der Stand am Monatsende (Z-13). */
 let kontoBuchungen: ZeitkontoBuchung[] = [];
+let kontoBuchungenScheitern = false;
 const buchenAmKonto = vi.fn(async (b: Omit<ZeitkontoBuchung, 'companyId'>) => { kontoBuchungen = [{ ...b, companyId: 'perl', vonName: 'Petra Perl' }, ...kontoBuchungen]; });
 const entfernenAmKonto = vi.fn(async (id: string, grund: string) => { void grund; kontoBuchungen = kontoBuchungen.filter((b) => b.id !== id); });
 const monatsendeLaden = vi.fn(async (monat: string) => { void monat; return new Map([['u1', { saldoH: 41.5, ausbezahltMin: 90 }]]); });
@@ -204,7 +205,7 @@ vi.mock('@/lib/db/zeitkonto', async () => {
     abschlussAenderungen: (m: string) => danachLaden(m),
     monatAbschliessen: (m: string) => abschliessen(m),
     monatOeffnen: (m: string, g: string) => oeffnen(m, g),
-    listZeitkontoBuchungen: async (_c: string, nur: { uid?: string; von?: string; bis?: string } = {}) => kontoBuchungen
+    listZeitkontoBuchungen: async (_c: string, nur: { uid?: string; von?: string; bis?: string } = {}) => kontoBuchungenScheitern ? Promise.reject(new Error('keine Verbindung')) : kontoBuchungen
       .filter((b) => (!nur.uid || b.userId === nur.uid) && (!nur.von || b.tag >= nur.von) && (!nur.bis || b.tag <= nur.bis)),
     zeitkontoBuchungEintragen: (b: Omit<ZeitkontoBuchung, 'companyId'>) => buchenAmKonto(b),
     zeitkontoBuchungEntfernen: (id: string, g: string) => entfernenAmKonto(id, g),
@@ -2223,6 +2224,28 @@ describe('Monatsabschluss in der Mitarbeiterübersicht (Durchsicht 15.11.2026, Z
     benutzer = [{ ...monteur, appStartDate: '2026-07-01' }];
     buchungen = [{ ...eintraege[0], id: 'lang', date: '2026-07-06', status: 'Anwesend', startTime: '07:00', endTime: '18:00', breakDuration: 30 } as never];
   };
+
+  it('Tagesgrenze: der Vorschlag im Fenster zieht ab, was schon ausbezahlt ist — ohne die Liste gibt es keinen', async () => {
+    const vorschlag = async () => {
+      const nutzer = zeichneSeite('/accounting?monat=2026-07');
+      await nutzer.click(await personKnopf('Neu Eingestellt'));
+      const f = await screen.findByRole('dialog', { name: /Neu Eingestellt, Juli 2026/ });
+      if (kontoBuchungenScheitern) await within(f).findByText(/Die Liste der Auszahlungen/);
+      else await within(f).findByText('Ausbezahlt am 15.07.2026');
+      await nutzer.click(within(f).getByRole('button', { name: /Weitere Aktionen/ }));
+      await nutzer.click(await screen.findByRole('menuitem', { name: 'Auszahlung eintragen' }));
+      const dialog = await screen.findByRole('dialog', { name: /^Zeitkonto von/ });
+      const text = within(dialog).queryByRole('button', { name: /Überstunden des Monats/ })?.textContent ?? null;
+      cleanup();
+      return text;
+    };
+    mitTagesgrenze(); langerJuli();
+    kontoBuchungen = [{ id: 'b1', companyId: 'perl', userId: 'u1', tag: '2026-07-15', minuten: -60, art: 'ausbezahlt', vonName: 'Petra Perl' } as ZeitkontoBuchung];
+    // 02:30 Überstunden, eine Stunde ist schon ausbezahlt.
+    expect(await vorschlag()).toBe('Überstunden des Monats: 01:30 übernehmen');
+    kontoBuchungenScheitern = true;
+    try { expect(await vorschlag()).toBeNull(); } finally { kontoBuchungenScheitern = false; kontoBuchungen = []; }
+  });
 
   it('Tagesgrenze: bucht erst die Überstunden je Person als ausbezahlt, dann schließt es ab', async () => {
     mitTagesgrenze(); langerJuli();

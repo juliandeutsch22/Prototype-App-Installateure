@@ -76,7 +76,7 @@ export default function ArbeitszeitVerlaufKarte({
   /** Nach dem Speichern: die Akte lädt die Person neu. */
   onGeaendert: () => void;
   /** Den Vorschlag zur Umrechnung des Urlaubs öffnen (Z-10) — nach dem Speichern anderer Arbeitstage und an der Zeile. */
-  onUmrechnen: (ab: string) => void;
+  onUmrechnen?: (ab: string) => void;
   /** Für die Rückfrage zum Jugendschutz (Runde 3, M2) — wie beim Speichern der Akte. */
   geburtsdatum?: string | null;
 }) {
@@ -152,7 +152,7 @@ export default function ArbeitszeitVerlaufKarte({
       toast.success(`Arbeitszeit ab ${datumAT(ab)} gespeichert`);
       setArbeitOffen(false);
       // Ob sich die ZAHL der Arbeitstage geändert hat, sagt der neu geladene Verlauf (`wechselAm`).
-      onUmrechnen(ab);
+      onUmrechnen?.(ab);
       onGeaendert();
     } catch (e) {
       setFehler(grundAus(e, 'Die Arbeitszeit konnte nicht gespeichert werden.'));
@@ -255,7 +255,7 @@ export default function ArbeitszeitVerlaufKarte({
               e.ab === giltAb ? verlauf.length > 1 && 'gilt jetzt' : e.ab > heute && 'kommt noch',
             ]} />}
           >
-            {darfAendern && umrechnenAnbieten(person, e.ab, heute) && (
+            {darfAendern && onUmrechnen && umrechnenAnbieten(person, e.ab, heute) && (
               <Button variant="ghost" onClick={() => onUmrechnen(e.ab)}>Urlaub umrechnen</Button>
             )}
             {darfAendern && i > 0 && (

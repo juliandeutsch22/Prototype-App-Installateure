@@ -1364,6 +1364,17 @@ describe('Arbeitszeit und Anspruch ab einem Tag (Durchsicht 15.11.2026, Z3)', ()
       expect(within(dialog).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
     });
 
+    it('im Einblick des Supports nicht: er liest weder Urlaube noch Hinweise, der offene Urlaub wäre falsch', async () => {
+      gefunden = teilzeit();
+      einblick = { stufe: 'mitarbeiten' };
+      try {
+        zeige();
+        await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+        expect(await screen.findByRole('button', { name: 'Arbeitszeit ändern' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Urlaub umrechnen' })).toBeNull();
+      } finally { einblick = null; }
+    });
+
     it('bleibt gleich: andere Stunden an gleich vielen Tagen — kein Vorschlag', async () => {
       gefunden = teilzeit({ arbeitszeitVerlauf: [zeileAb('2026-01-01', MO_FR), { ...zeileAb('2026-07-01', MO_FR), wochenstunden: 30 }] } as Partial<AppUser>);
       zeige();
