@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { BUERO, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden } from './helfer';
+import { anmelden, fensterSteht } from './helfer';
 
 /**
  * Barrierefreiheit nach WCAG 2.1 A/AA — axe über jede Seite des eigenen
@@ -96,19 +96,20 @@ test.describe('Barrierefreiheit (axe, WCAG 2.1 AA)', () => {
     ⋯-Menüs aller Rollen hat die Durchsicht vom 12.10.2026 einmal über den
     Testbestand geprüft — ohne weiteren Befund.
   */
+  // Erst wenn das Fenster steht: halb eingeblendet hat jeder Text zu wenig Kontrast.
   test('Hilfe und Suche', async ({ page }) => {
     await anmelden(page, CHEFIN.email);
     const funde: string[] = [];
 
     await laden(page, '/vacations');
     await page.getByRole('button', { name: 'Hilfe zu dieser Seite' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await fensterSteht(page.getByRole('dialog'));
     funde.push(...(await befunde(page, '/vacations Hilfe')));
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page.keyboard.press('Control+k');
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await fensterSteht(page.getByRole('dialog'));
     funde.push(...(await befunde(page, 'Suche')));
     await page.keyboard.press('Escape');
 

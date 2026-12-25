@@ -1755,7 +1755,8 @@ test.describe('Auswahl gleitet, ihr Inhalt kommt weich (25.12.2026)', () => {
     const fenster = page.locator('.lot-overlay:not([data-geist]) > [data-lot-inhalt]');
     await expect(fenster.locator('.lade-liste')).toHaveCount(1);
     await expect(fenster.getByText('Wareneingang +8 Stk')).toBeVisible();
-    await page.waitForTimeout(500);
+    // Der Platzhalter blendet noch aus und zählt so lange mit; auf einem vollen Rechner dauert das länger als eine feste Frist.
+    await expect(fenster.locator('.platzhalter-geist')).toHaveCount(0);
     const textOffen = await fenster.evaluate((f: HTMLElement) => f.innerText.length);
     await fenster.getByRole('button', { name: 'Schließen' }).click();
     await expect(page.locator('.lot-overlay')).toHaveCount(0);
