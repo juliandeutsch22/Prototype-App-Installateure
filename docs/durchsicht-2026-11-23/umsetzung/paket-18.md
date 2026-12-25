@@ -119,6 +119,14 @@ Die Grenzen sind nicht angehoben. Drei Schritte, gemessen mit `npm run build` un
 Danach: 287,3 KB vor dem ersten Bild, Einstieg 7,6 KB, 258 Bausteine; schwerste Ansichten Startseite 133,6 KB in
 65 Dateien, Rechnungen 128,4 KB in 44, Baustellenakte 119,5 KB in 61 (vor dem Paket 290,0 KB und 257).
 
+## Aus den Browserläufen nachgebessert
+
+- Eingang → Angebot: „Abbrechen“ im Formular führte zurück in den übernommenen Eingang. Die Akte des
+  neuen Angebots liegt jetzt im Verlauf davor. Gegenprobe in `EingangView.test.tsx`.
+- Baustellenakte, Karte „Team und Leitung“: „Ändern“ traf der Finger nur auf 40 von 44 px, die erste
+  Angabe lag über dem Rand. Gegenprobe: `tastflaeche.spec.ts`, Teil 2.
+- `masslinie.spec.ts` suchte „h gebucht“; die Akte schreibt seit diesem Paket „Std gebucht“.
+
 ## Schon erledigt
 
 - **D2-C13** mit dem Rechtspaket. **D2-T11**: beide Wege bleiben (Vorgabe).
