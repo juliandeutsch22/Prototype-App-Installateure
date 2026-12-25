@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Auftragseingang } from '@/types';
 
@@ -93,7 +93,8 @@ const { default: EingangView } = await import('@/features/auftragseingang/Eingan
 
 function Adresse() {
   const l = useLocation();
-  return <output data-testid="adresse">{l.pathname}{l.search}</output>;
+  const navigate = useNavigate();
+  return <><output data-testid="adresse">{l.pathname}{l.search}</output><button type="button" onClick={() => navigate(-1)}>Einen Schritt zurück</button></>;
 }
 const zeige = () => render(
   <MemoryRouter initialEntries={[`/eingaenge/${ID}`]}>
@@ -206,6 +207,17 @@ describe('Offen — die Führung', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Angebot anlegen?' });
     await nutzer.click(within(dialog).getByRole('button', { name: 'Angebot anlegen' }));
     expect(await screen.findByTestId('adresse')).toHaveTextContent(new RegExp(`${ziel.replace('?', '\\?')}$`));
+  });
+
+  /* GEGENPROBE (gesehen): ohne die Akte im Verlauf landet der Schritt zurück wieder im Eingang. */
+  it('vom Formular einen Schritt zurück: auf dem neuen Angebot, nicht im übernommenen Eingang', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    await weg(nutzer, 'Angebot anlegen');
+    await nutzer.click(within(await screen.findByRole('dialog', { name: 'Angebot anlegen?' })).getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent('/quotes?bearbeiten=q1'));
+    await nutzer.click(screen.getByRole('button', { name: 'Einen Schritt zurück' }));
+    await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/quotes\/q1$/));
   });
 
   /*

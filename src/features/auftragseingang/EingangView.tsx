@@ -633,9 +633,12 @@ export default function EingangView() {
             INS FORMULAR, NICHT AUF DIE AKTE (A-12): der Entwurf trägt nur Kunde und
             Anliegen — jetzt kommen die Positionen. Gab es das Angebot schon und
             ist es kein Entwurf mehr, bleibt die Akte: geändert wird dort nichts.
+            Sie liegt auch sonst im Verlauf davor: „Abbrechen“ und „Zurück“ führen
+            sonst in den übernommenen Eingang statt auf das neue Angebot.
           */
           const entwurf = r.neu || (await getQuote(companyId, r.quoteId).catch(() => null))?.status === 'Entwurf';
-          navigate(entwurf ? `/quotes?bearbeiten=${r.quoteId}` : `/quotes/${r.quoteId}`);
+          navigate(`/quotes/${r.quoteId}`);
+          if (entwurf) navigate(`/quotes?bearbeiten=${r.quoteId}`);
         }}
       />
 
