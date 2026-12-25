@@ -65,6 +65,7 @@ import { SCHEIN_STAND } from './scheinStand';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { PdfKnopf } from '@/components/Symbolknoepfe';
 import Schalter from '@/components/Schalter';
+import '@/styles/ansicht-scheinliste.css';
 
 const STAND = SCHEIN_STAND;
 

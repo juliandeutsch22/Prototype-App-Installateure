@@ -1,0 +1,34 @@
+/*
+ * Angebot schreiben — von dieser Ansicht eingebunden und mit ihr geladen
+ * (Leistungsbudget, wie Paket 16): vor dem ersten Bild steht nur, was jede
+ * Seite braucht. Ohne `@layer`, weil Tailwind die Schichten nur aus `index.css`
+ * zusammensetzt. Hier stehen nur Klassen, die es sonst nirgends gibt; ein
+ * Baustein gehört nach lot*.css.
+ */
+/*
+  DAS ANGEBOTSFORMULAR (D2-I4, D2-P7, Durchsicht 23.11.2026). Bis zum
+  Schreibtisch eine Spalte; die Bruttosumme klebt über der Reiterleiste und
+  steht am Ende unter USt. Am Schreibtisch rechts daneben, was der Kunde
+  sieht: sie bleibt stehen, während links die Positionen wachsen, und
+  rollt für sich, wenn sie höher wird als das Fenster.
+*/
+.angebot-formular:focus-visible { outline: none; }
+.angebot-formular .weiteres { margin: 0; }
+.angebot-summen { font-size: var(--groesse-inhalt); line-height: 1.375rem; border-top: 1px solid var(--border-strong); padding-top: 0.5rem; }
+.angebot-summen > div, .angebot-brutto { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.25rem; }
+.angebot-summen dt { color: var(--text-muted); min-width: 0; overflow-wrap: anywhere; }
+.angebot-summen dd { flex: none; }
+.angebot-brutto[data-klebt] { position: sticky; bottom: var(--reiter-hoehe, 0px); z-index: 3; }
+.angebot-brutto { max-width: 35rem; margin-top: 0.25rem; padding-block: 0.625rem; background: var(--surface); border-top: 3px double var(--accent-deep); font-size: var(--groesse-inhalt); line-height: 1.375rem; color: var(--ink-deep); }
+.angebot-brutto b { font-weight: 500; }
+/* Mit der Tabulatortaste erreicht, liegt kein Feld unter der klebenden Zeile. */
+.angebot-formular:has(> [data-klebt]) :is(input, select, textarea, button) { scroll-margin-block-end: 8rem; }
+@media (min-width: 1200px) {
+  .angebot-formular { display: grid; grid-template-columns: 35rem minmax(0, 1fr); column-gap: 3rem; align-items: start; }
+  .angebot-formular > .formular { grid-column: 1; }
+  .angebot-formular .weiteres-zusatz { flex-basis: auto; margin-left: auto; }
+  .angebot-vorschau { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 1.5rem; }
+  .angebot-vorschau > div { max-height: calc(100vh - 5rem); }
+  .angebot-vorschau tfoot { position: sticky; bottom: 0; background: var(--surface); }
+}
+

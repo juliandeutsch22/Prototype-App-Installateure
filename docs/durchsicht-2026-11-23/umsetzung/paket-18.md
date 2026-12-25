@@ -105,6 +105,20 @@ groß wie die anderen (`components/Kontakt.tsx`).
 **Fehlertexte, Punktregel, Wörter**: die Ansichten des Bereichs stehen nicht mehr in
 `fehlertextWaechter`, `punktWaechter`, `woerter`, `bausteinWaechter` (V-12) und `formatWaechter`.
 
+## Leistungsbudget
+
+Mit allen Teilen lag der Bau über der Grenze: 290,9 KB vor dem ersten Bild (290) und 261 Bausteine (260).
+Die Grenzen sind nicht angehoben. Drei Schritte, gemessen mit `npm run build` und Zugangsadresse:
+
+- Tailwind las Verneinungen im Quelltext (`!zeile`) als „diese Klasse, wichtig“ und legte 233 Regeln doppelt an.
+  Die Sperre ist die aus Paket 17 (`tailwind.config.js`, `wichtigFalle.test.ts`), wortgleich übernommen.
+- Die Stile der Scheinliste, der Wartungen und des Angebotsformulars kommen mit ihrer Ansicht
+  (`src/styles/ansicht-*.css`), wie seit Paket 16 die des Lagers.
+- Drei kleine Regeln liegen bei Bausteinen, die dieselben Ansichten ohnehin holen (`vite.config.ts`).
+
+Danach: 287,3 KB vor dem ersten Bild, Einstieg 7,6 KB, 258 Bausteine; schwerste Ansichten Startseite 133,6 KB in
+65 Dateien, Rechnungen 128,4 KB in 44, Baustellenakte 119,5 KB in 61 (vor dem Paket 290,0 KB und 257).
+
 ## Schon erledigt
 
 - **D2-C13** mit dem Rechtspaket. **D2-T11**: beide Wege bleiben (Vorgabe).

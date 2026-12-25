@@ -1,0 +1,31 @@
+/*
+ * Wartungen — von dieser Ansicht eingebunden und mit ihr geladen
+ * (Leistungsbudget, wie Paket 16): vor dem ersten Bild steht nur, was jede
+ * Seite braucht. Ohne `@layer`, weil Tailwind die Schichten nur aus `index.css`
+ * zusammensetzt. Hier stehen nur Klassen, die es sonst nirgends gibt; ein
+ * Baustein gehört nach lot*.css.
+ */
+/*
+  WARTUNGSLISTE (D2-T2, D2-P1) — unter 1.200 px steht der Kunde allein in der
+  ersten Zeile, darunter Anlage und Ort, dann der Stand und die Schritte; am
+  Schreibtisch Stand, Termin und Schritte in festen Spalten.
+*/
+.wartung-anlage { color: var(--text); margin-right: 0.75rem; }
+/* Der Ort bricht als Ganzes um, nicht mitten in der Adresse. */
+.wartung-ort { display: inline-block; }
+.wartung-schritte { display: flex; align-items: center; gap: 0.5rem; }
+.wartung-schritte > .lot-knopf:not([data-icon]) { min-height: 2.75rem; }
+@media (max-width: 1199px) {
+  .wartung-liste .zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; }
+  .wartung-liste .zeile-rechts { display: contents; }
+  .wartung-liste .zeile-text { grid-area: 1 / 1 / 2 / -1; margin-right: 1.5rem; }
+  .wartung-liste .zeile-pfeil { grid-area: 1 / 2; justify-self: end; }
+  .wartung-schritte { position: relative; z-index: 1; }
+}
+@media (max-width: 759px) { .wartung-liste :is(.zeile-zustand, .wartung-schritte) { grid-column: 1 / -1; } }
+@media (min-width: 760px) and (max-width: 1199px) { .wartung-schritte { justify-self: end; } }
+@media (min-width: 1200px) {
+  .wartung-liste .zeile-zustand { min-width: 12rem; }
+  .wartung-liste .zeile-wert { min-width: 5rem; }
+  .wartung-schritte { min-width: 11.5rem; }
+}

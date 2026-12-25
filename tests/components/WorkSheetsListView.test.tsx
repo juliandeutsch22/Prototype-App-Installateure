@@ -365,7 +365,7 @@ describe('Liste der Handwerksscheine', () => {
     // Sieht aus wie der Zweitknopf: in der Größe der anderen Knöpfe einer Zeile (D2-A19), mit deren 44 px Tasthöhe.
     expect(link.className).toMatch(/\btext-meta\b/);
     expect(link.className).toMatch(/\bschein-weiter\b/);
-    expect(readFileSync('src/styles/lot-scheine.css', 'utf8')).toContain('.lot-knopf.schein-weiter { min-height: 2.75rem; }');
+    expect(readFileSync('src/styles/ansicht-scheinliste.css', 'utf8')).toContain('.lot-knopf.schein-weiter { min-height: 2.75rem; }');
     expect(link.className).toMatch(/\bborder-line\b/);
   });
 });

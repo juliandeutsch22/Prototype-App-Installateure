@@ -67,6 +67,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { useSchreibtisch } from '@/lib/useSchreibtisch';
 import { euro } from '@/lib/betrag';
 import { BearbeitenKnopf } from '@/components/Symbolknoepfe';
+import '@/styles/ansicht-wartungen.css';
 
 /** Der Stand in einem Wort oder Satz ohne Punkt; eine ruhende Vereinbarung heißt nur so. */
 const standText = (u: { stand: Dringlichkeit; text: string }) => (u.stand === 'ruht' ? 'Ruht' : u.text);

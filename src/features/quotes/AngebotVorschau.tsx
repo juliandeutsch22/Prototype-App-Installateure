@@ -2,6 +2,7 @@ import { discountLabel } from '@/features/invoices/totals';
 import { euro } from '@/lib/betrag';
 import type { Quote } from '@/types';
 import PositionenTabelle from './PositionenTabelle';
+import '@/styles/ansicht-angebotsformular.css';
 
 type Stand = Parameters<typeof PositionenTabelle>[0]['q'];
 
