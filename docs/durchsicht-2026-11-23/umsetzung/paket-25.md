@@ -58,6 +58,13 @@ Fester Preis bleibt bei einer Übernahme; Vorschlag und Abbuchung am Schein; Fah
 zählt nur das Lager; CSV des Protokolls ohne Preis; Abholen in gleicher Einheit; „Geliefert …“, „Stornieren …“ und „Termin“
 je Zeile; Bestellen über den alten Weg samt Hinweis bei überholtem Stand (R7-M3); Text der Mail ohne Bestellung.
 
+## Leistungsbudget
+
+Keine Grenze angehoben. Mit Zugangsadresse gemessen: gemeinsamer Baustein 101,4 KB (Paket 22 ohne die Auslagerung aus
+Paket 21: 101,3 KB, also rund +0,1 KB), vor dem ersten Bild 290,9 KB, 259 von 260 Bausteinen, schwerste Ansicht
+`DashboardView` 134 KB in 67 Dateien. Für sich allein liegt dieser Zweig damit bei zwei Werten über der Grenze (100 und 290 KB);
+`src/lib/monatsauswertung.ts` aus Paket 21 bringt rund 2 KB zurück.
+
 ## Benannte Grenzen
 
 Mit Grund in `docs/grenzen-durchsicht-2026-10-24.md`, Abschnitt „Paket 25“: Altpreise gelten als fest; andere Liefereinheit
