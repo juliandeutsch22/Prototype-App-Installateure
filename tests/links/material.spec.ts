@@ -28,16 +28,21 @@ for (const breite of [390, 834, 1440]) {
     const zustand = page.locator('.arbeitszeile').getByText(NAME_46).locator('visible=true').first();
     await expect(zustand).toBeVisible();
     expect(await ragtHinaus(page)).toEqual([]);
-    // Gekürzt wird mit Auslassung, nie mitten im Wort abgeschnitten.
-    const gekuerzt = await zustand.evaluate((el) => {
-      let e: HTMLElement | null = el as HTMLElement;
-      while (e && !e.classList.contains('arbeitszeile')) {
-        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') return getComputedStyle(e).textOverflow;
-        e = e.parentElement;
+    // Er passt, oder er endet mit Auslassung an der Flucht des Blatts — vorher lief er bei 390 px bis an die Kante und war dort abgeschnitten.
+    const stand = await zustand.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const zeile = el.closest('.arbeitszeile')!;
+      const blatt = el.closest('.karte')!.getBoundingClientRect();
+      let rechts = text.getBoundingClientRect().right;
+      let auslassung = false;
+      for (let e: Element | null = el; e && e !== zeile; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.overflowX !== 'visible' && e.getBoundingClientRect().right < rechts) { rechts = e.getBoundingClientRect().right; auslassung = s.textOverflow === 'ellipsis'; }
       }
-      return 'passt';
+      return { luft: blatt.right - rechts >= 15, ganz: auslassung || rechts === text.getBoundingClientRect().right };
     });
-    expect(['passt', 'ellipsis']).toContain(gekuerzt);
+    expect(stand).toEqual({ luft: true, ganz: true });
     await page.locator('.arbeitszeile', { hasText: NAME_46 }).first().locator('.arbeitszeile-inhalt').click();
     const fenster = page.getByRole('dialog', { name: 'Anforderung' });
     await fensterSteht(fenster);
@@ -64,7 +69,7 @@ test('Artikelwahl am Handy: „Noch nicht im Lager“ nimmt dem Namen nicht die 
   await page.locator('.seitenkopf-aktion').getByRole('button', { name: 'Wareneingang' }).click();
   const wahl = page.getByRole('dialog', { name: 'Artikel wählen' });
   await fensterSteht(wahl);
-  const zeile = wahl.getByRole('button', { name: /Noch nicht im Lager/ });
+  const zeile = wahl.getByRole('button', { name: /noch nicht im Lager/i });
   await expect(zeile).toBeVisible();
   const anteil = await zeile.evaluate((z) => z.querySelector('span')!.getBoundingClientRect().width / z.getBoundingClientRect().width);
   expect(anteil).toBeGreaterThan(0.7);
