@@ -46,7 +46,7 @@ describe('Austrittsblatt erzeugen', () => {
     await waitFor(() => expect(speichern).toHaveBeenCalledWith('Austrittsblatt_Anna_Berger_2026-06-30.pdf'));
     expect(inhalt.map((a) => a.titel)).toEqual(['Dienstverhältnis', 'Zeitkonto', 'Urlaub', 'Nach dem Austritt noch offen']);
     expect(zeitkonto().map(([a, b]) => [a, b])).toEqual([
-      ['Stand am 30.06.2026', '23:30 Std.'], ['Auszahlung am 15.07.2026', '-10:00 Std.'], ['Auszahlung am 15.11.2026', '-01:00 Std.'], ['Verbleibt', '12:30 Std.'],
+      ['Stand am 30.06.2026', '23:30 Std'], ['Auszahlung am 15.07.2026', '-10:00 Std'], ['Auszahlung am 15.11.2026', '-01:00 Std'], ['Verbleibt', '12:30 Std'],
     ]);
   });
 
@@ -63,7 +63,7 @@ describe('Austrittsblatt erzeugen', () => {
     zeige('2026-10-01');
     await klick();
     await waitFor(() => expect(speichern).toHaveBeenCalled());
-    expect(zeitkonto()).toEqual([['Stand am 30.06.2026', '18:30 Std.'], ['Auszahlung am 15.07.2026', '-10:00 Std.'], ['Verbleibt', '08:30 Std.']]);
+    expect(zeitkonto()).toEqual([['Stand am 30.06.2026', '18:30 Std'], ['Auszahlung am 15.07.2026', '-10:00 Std'], ['Verbleibt', '08:30 Std']]);
     expect(db.austrittFolgen).not.toHaveBeenCalled();
     expect(db.zeitkontoSaldo).not.toHaveBeenCalled();
   });

@@ -72,10 +72,10 @@ describe('Zeitkonto auf dem Austrittsblatt', () => {
   it('nennt den Stand am Austrittstag und was danach ausbezahlt wurde', () => {
     const z = teil(blatt({ saldo: { saldoH: 2.5, hasConfig: true, daysWithoutEntry: 2 }, buchungen: [buchung('2026-07-15', -600), buchung('2026-05-31', -120)] }), 'Zeitkonto');
     expect(z.zeilen).toEqual([
-      ['Stand am 03.07.2026', '12:30 Std.'],
-      ['Auszahlung am 15.07.2026', '-10:00 Std.'],
-      ['Verbleibt', '02:30 Std.'],
-      ['Darin schon abgezogen', 'zuletzt ausbezahlt 02:00 Std. am 31.05.2026'],
+      ['Stand am 03.07.2026', '12:30 Std'],
+      ['Auszahlung am 15.07.2026', '-10:00 Std'],
+      ['Verbleibt', '02:30 Std'],
+      ['Darin schon abgezogen', 'zuletzt ausbezahlt 02:00 Std am 31.05.2026'],
       ['Ohne Buchung', '2 Tage, als Minusstunden gezählt'],
     ]);
   });
@@ -83,7 +83,7 @@ describe('Zeitkonto auf dem Austrittsblatt', () => {
   it('vor dem Austritt gilt der Stand von heute, und das Blatt sagt es', () => {
     const b = blatt({ heute: '2026-06-15' });
     expect(teil(b, 'Zeitkonto')).toMatchObject({
-      zeilen: [['Stand am 15.06.2026', '12:30 Std.']], hinweis: 'Der Austritt liegt noch vor uns — bis zum 03.07.2026 ändert sich der Stand.',
+      zeilen: [['Stand am 15.06.2026', '12:30 Std']], hinweis: 'Der Austritt liegt noch vor uns — bis zum 03.07.2026 ändert sich der Stand.',
     });
     expect(teil(b, 'Urlaub').zeilen[3][0]).toBe('Genommen und genehmigt 01.01.2026 – 03.07.2026');
   });
@@ -102,7 +102,7 @@ describe('Was nach dem Austritt noch offen ist', () => {
       krank: [{ id: 'k', von: '2026-07-01', bis: '2026-07-12' }],
     };
     expect(teil(blatt({ folgen: f }), 'Nach dem Austritt noch offen').zeilen).toEqual([
-      ['5 × Urlaub gebucht', '06.07.2026 – 10.07.2026, zählt nicht mehr'],
+      ['Urlaub gebucht', '06.07.2026 – 10.07.2026, 5 Buchungen zählen nicht mehr'],
       ['Urlaub beantragt, nicht entschieden', '03.08.2026 – 07.08.2026'],
       ['Krankmeldung über den Austritt hinaus', '01.07.2026 – 12.07.2026'],
       ['Offene Korrekturanträge', '1'],
@@ -121,7 +121,7 @@ describe('Ein früheres Dienstverhältnis (Z-5)', () => {
     const b = blatt({ person: { ...dienstAm(heute, AUSTRITT), austritt: AUSTRITT }, antraege, folgen: undefined, heute: '2026-11-01' });
     expect(b.map((a) => a.titel)).toEqual(['Dienstverhältnis', 'Zeitkonto', 'Urlaub']);
     expect(teil(b, 'Dienstverhältnis').zeilen).toEqual([
-      ['Name', 'Max Mustermann'], ['Personalnummer', '4711'], ['Eintritt', '01.01.2024'], ['Letzter Arbeitstag', '03.07.2026'], ['Wochenstunden', '38:30 Std.'],
+      ['Name', 'Max Mustermann'], ['Personalnummer', '4711'], ['Eintritt', '01.01.2024'], ['Letzter Arbeitstag', '03.07.2026'], ['Wochenstunden', '38:30 Std'],
     ]);
     expect(teil(b, 'Urlaub').zeilen.slice(3)).toEqual([['Genommen 01.01.2026 – 03.07.2026', '5 Tage, davon 5 Tage aus Vorjahren'], ['Offen aus 2025', '25 Tage']]);
   });

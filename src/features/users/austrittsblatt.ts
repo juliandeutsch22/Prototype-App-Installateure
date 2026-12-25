@@ -1,7 +1,7 @@
 import type { AppUser, Company, TimeEntry, ZeitkontoBuchung } from '@/types';
 import type { AustrittFolgen } from '@/lib/db/zeitkonto';
 import { datumAT } from '@/lib/datum';
-import { dezemberHalbtage, fmtMin, personAm, tageWort, tagesStatusName, urlaubsJahrVon,
+import { dezemberHalbtage, fmtDauer, personAm, tageWort, tagesStatusName, urlaubsJahrVon,
   urlaubsStand, urlaubsjahrZeitraum, VERJAEHRUNG_JAHRE,
   type AnspruchsAnpassung, type SaldoResult, type UebertragRegel,
 } from '@/lib/time';
@@ -26,7 +26,6 @@ export interface Blattabschnitt {
 
 const zeitraum = (von?: string | null, bis?: string | null) =>
   !von ? '' : von === bis || !bis ? datumAT(von) : `${datumAT(von)} – ${datumAT(bis)}`;
-const stunden = (min: number) => `${fmtMin(min)} Std.`;
 const minuten = (h: number) => Math.round(h * 60);
 
 function zeitkonto(austritt: string, heute: string, saldo: SaldoResult, buchungen: readonly ZeitkontoBuchung[]): Blattabschnitt {
@@ -41,10 +40,10 @@ function zeitkonto(austritt: string, heute: string, saldo: SaldoResult, buchunge
   return {
     titel: 'Zeitkonto',
     zeilen: [
-      [`Stand am ${datumAT(austritt > heute ? heute : austritt)}`, stunden(jetzt - danach.reduce((s, b) => s + b.minuten, 0))],
-      ...danach.map((b): [string, string] => [`${was(b)} am ${datumAT(b.tag)}`, stunden(b.minuten)]),
-      ...(danach.length ? [['Verbleibt', stunden(jetzt)] as [string, string]] : []),
-      ...(letzte ? [['Darin schon abgezogen', `zuletzt ausbezahlt ${stunden(-letzte.minuten)} am ${datumAT(letzte.tag)}`] as [string, string]] : []),
+      [`Stand am ${datumAT(austritt > heute ? heute : austritt)}`, fmtDauer(jetzt - danach.reduce((s, b) => s + b.minuten, 0))],
+      ...danach.map((b): [string, string] => [`${was(b)} am ${datumAT(b.tag)}`, fmtDauer(b.minuten)]),
+      ...(danach.length ? [['Verbleibt', fmtDauer(jetzt)] as [string, string]] : []),
+      ...(letzte ? [['Darin schon abgezogen', `zuletzt ausbezahlt ${fmtDauer(-letzte.minuten)} am ${datumAT(letzte.tag)}`] as [string, string]] : []),
       ...(saldo.daysWithoutEntry > 0 ? [['Ohne Buchung', `${tageWort(saldo.daysWithoutEntry)}, als Minusstunden gezählt`] as [string, string]] : []),
     ],
     hinweis: austritt > heute ? `Der Austritt liegt noch vor uns — bis zum ${datumAT(austritt)} ändert sich der Stand.` : undefined,
@@ -109,7 +108,8 @@ function danach(folgen: AustrittFolgen, austritt: string): Blattabschnitt {
   const offen = (status: string) => (status === 'Beantragt' ? 'beantragt, nicht entschieden' : 'genehmigt');
   const zeilen: Array<[string, string]> = [
     ...folgen.buchungen.map((b): [string, string] => [
-      `${b.anzahl} × ${tagesStatusName(b.status as TimeEntry['status'])} gebucht`, `${zeitraum(b.von, b.bis)}, zählt nicht mehr`,
+      `${tagesStatusName(b.status as TimeEntry['status'])} gebucht`,
+      `${zeitraum(b.von, b.bis)}, ${b.anzahl === 1 ? '1 Buchung zählt' : `${b.anzahl} Buchungen zählen`} nicht mehr`,
     ]),
     ...folgen.urlaub.map((u): [string, string] => [`${u.art === 'Zeitausgleich' ? 'Zeitausgleich' : 'Urlaub'} ${offen(u.status)}`, zeitraum(u.von, u.bis)]),
     ...folgen.krank.map((k): [string, string] => ['Krankmeldung über den Austritt hinaus', zeitraum(k.von, k.bis)]),
@@ -143,7 +143,7 @@ export function austrittsblattInhalt(o: {
         ...(person.personalnummer ? [['Personalnummer', person.personalnummer] as [string, string]] : []),
         ['Eintritt', person.eintritt ? datumAT(person.eintritt) : 'nicht eingetragen'],
         ['Letzter Arbeitstag', datumAT(person.austritt)],
-        ...(az.weeklyTargetHours ? [['Wochenstunden', stunden(minuten(az.weeklyTargetHours))] as [string, string]] : []),
+        ...(az.weeklyTargetHours ? [['Wochenstunden', fmtDauer(minuten(az.weeklyTargetHours))] as [string, string]] : []),
       ],
     },
     zeitkonto(person.austritt, heute, o.saldo, o.buchungen),
