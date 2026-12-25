@@ -10,6 +10,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import { useToast } from '@/components/Toast';
 import { datumAT } from '@/lib/datum';
 import { auskunftDateiname, sofortBezeichnung, zeigtAuskunft } from './auskunftDatei';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Datenschutz je Person — Auskunft (Art. 15) und Löschung (Art. 17) — in der
@@ -71,7 +72,7 @@ export default function Datenauskunft({
       toast.success('Datenauskunft heruntergeladen');
     } catch (e) {
       // Die Meldung der Datenbank ist für Menschen geschrieben.
-      setFehler(e instanceof Error ? e.message : 'Die Auskunft konnte nicht erstellt werden.');
+      setFehler(grundAus(e, 'Die Auskunft konnte nicht erstellt werden.'));
     } finally {
       setLaedt(null);
       setTeile(null);
@@ -85,7 +86,7 @@ export default function Datenauskunft({
       setProbe(await personLoeschen(art, id, true));
     } catch (e) {
       // Etwa: „Zuerst das Konto deaktivieren".
-      setFehler(e instanceof Error ? e.message : 'Die Löschung konnte nicht geprüft werden.');
+      setFehler(grundAus(e, 'Die Löschung konnte nicht geprüft werden.'));
     } finally {
       setLaedt(null);
     }

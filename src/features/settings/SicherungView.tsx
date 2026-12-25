@@ -17,6 +17,7 @@ import { getWorkSheetsVoll, listBelegScheineInRange } from '@/lib/db/workSheets'
 import { ausstellerStaende } from '@/lib/db/aussteller';
 import { kundenNachNamen, listCustomersByIds } from '@/lib/db/customers';
 import { todayStr } from '@/lib/time';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Datensicherung und Auskunft.
@@ -99,9 +100,7 @@ export default function SicherungView() {
       setFehler(
         e instanceof FristAbgelaufen
           ? 'Der Lauf hat nicht innerhalb von zwei Minuten geantwortet. Er läuft möglicherweise weiter — bitte später noch einmal nachsehen.'
-          : e instanceof Error
-            ? e.message
-            : 'Die Sicherung konnte nicht erstellt werden.',
+          : grundAus(e, 'Die Sicherung konnte nicht erstellt werden.'),
       );
     } finally {
       setLaeuft(null);
@@ -130,7 +129,7 @@ export default function SicherungView() {
       const gesamt = Object.values((kopf.anzahl ?? {}) as Record<string, number>).reduce((s, n) => s + n, 0);
       toast.success(`${gesamt} Datensätze heruntergeladen`);
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Der Export konnte nicht erstellt werden.');
+      setFehler(grundAus(e, 'Der Export konnte nicht erstellt werden.'));
     } finally {
       setLaeuft(null);
       setTeile(null);
@@ -191,7 +190,7 @@ export default function SicherungView() {
         mahnungen: e.mahnungen, hinweise: e.hinweise.length,
       });
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Das Belegarchiv konnte nicht erstellt werden.');
+      setFehler(grundAus(e, 'Das Belegarchiv konnte nicht erstellt werden.'));
     } finally {
       setLaeuft(null);
       setArchivStand(null);
@@ -223,7 +222,7 @@ export default function SicherungView() {
           </>
         }
       >
-        <div className="space-y-3">
+        <div className="formular space-y-3">
           {/* Der Knopf darunter sagt bereits, was er tut. Uebrig bleibt der
               eine Satz, der jemanden davon abhaelt, ihn fuer noetig zu
               halten — das Warum steht im „i" darueber. */}
@@ -236,9 +235,6 @@ export default function SicherungView() {
             Tag, an dem man sie braucht.
           */}
           <LaufStatus art="ausleitung" stand={laufStand} />
-          <Button onClick={() => void sicherungJetzt()} disabled={laeuft !== null}>
-            {laeuft === 'sicherung' ? 'Sicherung läuft …' : 'Sicherung jetzt erstellen'}
-          </Button>
           {letzte && (
             <p className="text-fliess text-ink">
               Zuletzt gesichert: <strong>{letzte.zeilen}</strong> Datensätze,{' '}
@@ -264,6 +260,12 @@ export default function SicherungView() {
               )}
             </p>
           )}
+          {/* Die Knöpfe stehen rechts am Ende ihres Blatts (D4-B7), unter dem, was der letzte Lauf ergab. */}
+          <div className="fuss-aktionen">
+            <Button onClick={() => void sicherungJetzt()} disabled={laeuft !== null}>
+              {laeuft === 'sicherung' ? 'Sicherung läuft …' : 'Sicherung jetzt erstellen'}
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -277,16 +279,18 @@ export default function SicherungView() {
           </>
         }
       >
-        <div className="space-y-3">
-          {/* Als Knopf mit Rand: ohne Rand stand er da wie ein Satz (Linie „Lot“). */}
-          <Button variant="secondary" onClick={() => void herunterladen()} disabled={laeuft !== null}>
-            {laeuft === 'download' ? 'Wird zusammengestellt …' : 'Alle Daten herunterladen'}
-          </Button>
+        <div className="formular space-y-3">
           {laeuft === 'download' && teile && teile.gesamt > 1 && (
             <p className="text-meta text-ink-muted" role="status">
               Teil {teile.fertig} von {teile.gesamt} abgeholt
             </p>
           )}
+          {/* Als Knopf mit Rand: ohne Rand stand er da wie ein Satz (Linie „Lot“). */}
+          <div className="fuss-aktionen fuss-ohne-linie">
+            <Button variant="secondary" onClick={() => void herunterladen()} disabled={laeuft !== null}>
+              {laeuft === 'download' ? 'Wird zusammengestellt …' : 'Alle Daten herunterladen'}
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -306,7 +310,7 @@ export default function SicherungView() {
           </>
         }
       >
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="formular space-y-4">
           <SelectField
             id="archiv-zeitraum"
             label="Zeitraum"
@@ -318,13 +322,15 @@ export default function SicherungView() {
               <option key={z.wert} value={z.wert}>{z.label}</option>
             ))}
           </SelectField>
-          <Button variant="secondary" onClick={() => void archivErstellen()} disabled={laeuft !== null}>
-            {laeuft === 'archiv'
-              ? archivStand
-                ? `Belege: ${archivStand.fertig} von ${archivStand.gesamt}`
-                : 'Wird zusammengestellt …'
-              : 'Belegarchiv herunterladen'}
-          </Button>
+          <div className="fuss-aktionen fuss-ohne-linie">
+            <Button variant="secondary" onClick={() => void archivErstellen()} disabled={laeuft !== null}>
+              {laeuft === 'archiv'
+                ? archivStand
+                  ? `Belege: ${archivStand.fertig} von ${archivStand.gesamt}`
+                  : 'Wird zusammengestellt …'
+                : 'Belegarchiv herunterladen'}
+            </Button>
+          </div>
         </div>
         {archivErgebnis && (
           <p className="mt-3 text-fliess text-ink">

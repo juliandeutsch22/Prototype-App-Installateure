@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
  * Hell bleibt Standard: draussen in der Sonne ist eine dunkle Oberfläche
  * schlechter lesbar, und ein Telefon, das abends von selbst umschaltet, hätte
  * die App auf der Baustelle am nächsten Morgen dunkel. Wer will, wählt unter
- * „Mein Konto → Darstellung und Bewegung“ ausdrücklich „Dunkel“ oder
+ * „Mein Konto → Darstellung“ ausdrücklich „Dunkel“ oder
  * „System“ — dann folgt die App der Einstellung des Geräts
  * (`prefers-color-scheme`), auch wenn sie sich während der Arbeit ändert.
  * Eine ausdrückliche Wahl hat immer Vorrang.

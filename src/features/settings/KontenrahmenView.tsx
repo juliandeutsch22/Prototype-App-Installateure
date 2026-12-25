@@ -16,6 +16,7 @@ import Button from '@/components/Button';
 import Speicherleiste from '@/components/Speicherleiste';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
+import { NeuKnopf } from '@/components/Symbolknoepfe';
 import PageHeader from '@/components/PageHeader';
 import { InputField, SelectField } from '@/components/Field';
 import InfoHint from '@/components/InfoHint';
@@ -275,6 +276,8 @@ export default function KontenrahmenView() {
   /** Bezahlte Mahnspesen und Verzugszinsen — ein Ertrag, keine Zahlung auf die Rechnung (09.11.2026). */
   const [mahnkosten, setMahnkosten] = useState<Zeile>(LEER);
   const [saetze, setSaetze] = useState<Satzzeile[]>([]);
+  /** Die gerade angelegte Zeile — ihr Feld bekommt den Cursor: der Kreis steht oben im Kopf, die Zeile unten. */
+  const [neu, setNeu] = useState<string | null>(null);
 
   /** Die Felder aus den gespeicherten Konten — beim Laden, nach dem Speichern und für „Verwerfen“ (U1). */
   const ausKonten = (rows: WithId<Buchungskonto>[]) => {
@@ -311,7 +314,7 @@ export default function KontenrahmenView() {
         setGeladen(rows);
         uebernehmen(rows);
       })
-      .catch((e: Error) => setFehler(e.message));
+      .catch((e) => setFehler(grundAus(e, 'Die Konten konnten nicht geladen werden.')));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `uebernehmen` setzt nur Zustand
   }, [betrieb]);
 
@@ -518,6 +521,7 @@ export default function KontenrahmenView() {
             Anzahlungskonto ohne Satz gilt für 20 % und steht deshalb unter 20 %.
           </>
         }
+        action={<NeuKnopf label="Anzahlungskonto hinzufügen" onClick={() => { setNeu(`anzahlung-${anzahlungen.length}`); setAnzahlungen([...anzahlungen, { satz: '', konto: '', steuercode: '' }]); }} />}
       >
         <div className="formular space-y-4">
           <div className="flex flex-wrap items-end gap-x-2 gap-y-3">
@@ -545,7 +549,9 @@ export default function KontenrahmenView() {
               <div className="w-24">
                 <InputField
                   id={`k-anz-satz-${n}`}
-                  label="Steuersatz %"
+                  label="Steuersatz"
+                  einheit="%"
+                  autoFocus={!s.id && neu === `anzahlung-${n}`}
                   inputMode="decimal"
                   value={s.satz}
                   onChange={(e) =>
@@ -586,15 +592,6 @@ export default function KontenrahmenView() {
               </IconButton>
             </div>
           ))}
-        </div>
-        <div className="mt-4">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setAnzahlungen([...anzahlungen, { satz: '', konto: '', steuercode: '' }])}
-          >
-            + Anzahlungskonto
-          </Button>
         </div>
       </Card>
 
@@ -707,6 +704,7 @@ export default function KontenrahmenView() {
       <Card
         title="Erlöskonten je Steuersatz" anzahl={saetze.length}
         hint="Je Steuersatz, den du tatsächlich verrechnest, ein Konto. Was hier fehlt, verhindert den Buchungsstapel für jeden Zeitraum, in dem eine Rechnung mit diesem Satz liegt — gemeldet wird es mit Satz und Klartext."
+        action={<NeuKnopf label="Steuersatz hinzufügen" onClick={() => { setNeu(`satz-${saetze.length}`); setSaetze([...saetze, { satz: '', konto: '', steuercode: '' }]); }} />}
       >
         {saetze.length === 0 ? (
           <p className="text-fliess text-ink-muted">
@@ -720,7 +718,9 @@ export default function KontenrahmenView() {
                 <div className="w-24">
                   <InputField
                     id={`k-satz-${n}`}
-                    label="Satz %"
+                    label="Satz"
+                    einheit="%"
+                    autoFocus={!s.id && neu === `satz-${n}`}
                     inputMode="decimal"
                     value={s.satz}
                     onChange={(e) =>
@@ -763,15 +763,6 @@ export default function KontenrahmenView() {
             ))}
           </div>
         )}
-        <div className="mt-4">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setSaetze([...saetze, { satz: '', konto: '', steuercode: '' }])}
-          >
-            + Steuersatz
-          </Button>
-        </div>
       </Card>
 
       {einwand && <ErrorState message={einwand} />}

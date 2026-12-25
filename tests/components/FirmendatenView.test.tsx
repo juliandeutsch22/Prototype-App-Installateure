@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Company } from '@/types';
+import { fussSpalten } from '@/lib/belegLayout';
+import { firmenZeilen } from '@/lib/pdfBriefkopf';
 
 /**
  * Die Firmendaten — alles, was auf Rechnung, Stundenbericht und
@@ -139,7 +141,7 @@ describe('Speichern', () => {
     await nutzer.type(feld('PLZ'), '8200');
     await nutzer.type(feld('Ort'), 'Gleisdorf');
     await nutzer.type(feld('Firmenbuchgericht'), 'Landesgericht Graz');
-    expect(screen.getByText('Im Briefkopf: Teststraße 1, 8200 Gleisdorf')).toBeInTheDocument();
+    expect(within(screen.getByTestId('vorschau-briefkopf')).getByText('Teststraße 1, 8200 Gleisdorf')).toBeInTheDocument();
     await nutzer.click(speichern());
     expect(updateCompany.mock.calls[0][1]).toMatchObject({
       strasse: 'Teststraße 1', plz: '8200', ort: 'Gleisdorf', land: 'AT', firmenbuchgericht: 'Landesgericht Graz',
@@ -158,7 +160,7 @@ describe('Die Hausfarbe', () => {
     */
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Hauptfarbe (#rrggbb)'), '#ffee00');
+    await nutzer.type(feld('Hauptfarbe'), '#ffee00');
     await nutzer.type(feld('Schrift auf der Hauptfarbe'), '#ffffff');
 
     const meldung = await screen.findByRole('alert');
@@ -169,7 +171,7 @@ describe('Die Hausfarbe', () => {
     // Eine Warnung, die immer dasteht, wird nicht gelesen.
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Hauptfarbe (#rrggbb)'), '#123a5f');
+    await nutzer.type(feld('Hauptfarbe'), '#123a5f');
     await nutzer.type(feld('Schrift auf der Hauptfarbe'), '#ffffff');
 
     expect(screen.queryByRole('alert')).toBeNull();
@@ -180,8 +182,53 @@ describe('Die Hausfarbe', () => {
     // was der Nutzer später überall sieht.
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Hauptfarbe (#rrggbb)'), '#123a5f');
-    expect(await screen.findByText('Hauptfarbe')).toBeInTheDocument();
+    await nutzer.type(feld('Hauptfarbe'), '#123a5f');
+    expect(await screen.findByText('Hauptfarbe', { selector: 'span' })).toBeInTheDocument();
+  });
+});
+
+/*
+  D4-T15: das Format steht nicht mehr in der Beschriftung. Gegenprobe: davor
+  hieß das Feld „Hauptfarbe (#rrggbb)“ und trug weder Probe noch Fehler.
+*/
+describe('Farbe am Feld', () => {
+  it('zeigt die Probe zur gültigen Eingabe — auch ohne #', async () => {
+    const { container } = zeige();
+    expect(container.querySelector('.farb-probe')).toBeNull();
+    await userEvent.type(feld('Hauptfarbe'), '123a5f');
+    expect(container.querySelector('.farb-probe')).toHaveStyle({ backgroundColor: '#123a5f' });
+    expect(feld('Hauptfarbe')).not.toHaveAttribute('aria-invalid');
+  });
+  it('sagt am Feld, wie eine Farbe aussieht, wenn die Eingabe keine ist', async () => {
+    zeige();
+    await userEvent.type(feld('Akzentfarbe'), 'blau');
+    expect(feld('Akzentfarbe')).toHaveAttribute('aria-invalid', 'true');
+    expect(feld('Akzentfarbe')).toHaveAccessibleDescription('Als # und sechs Stellen, z. B. #00778a.');
+  });
+});
+
+/*
+  D4-I4: Kopf und Fuß des Belegs, live — aus denselben Funktionen wie das PDF.
+  Gegenprobe: davor gab es keine Vorschau; und wer hier eigene Zeilen baut,
+  fällt beim Vergleich mit `fussSpalten` und `firmenZeilen` auf.
+*/
+describe('Vorschau auf den Beleg', () => {
+  it('zeigt Kopf und Fuß, wie das PDF sie zeichnet, und folgt der Eingabe', async () => {
+    firma = {
+      ...firma, name: 'Maier OG', strasse: 'Hauptplatz 1', plz: '2700', ort: 'Wiener Neustadt', land: 'AT', contactLine: '02622 1',
+      iban: 'AT611904300234573201', bic: 'BKAUATWW', bankName: 'Raiffeisenbank', vatId: 'ATU12345678', companyRegister: '123456a', firmenbuchgericht: 'Landesgericht Wiener Neustadt',
+    };
+    zeige();
+    const beleg = { ...firma, addressLine: 'Hauptplatz 1, 2700 Wiener Neustadt' } as Company;
+    const zeilen = (id: string) => [...screen.getByTestId(id).querySelectorAll('p')].map((p) => p.textContent);
+    expect(zeilen('vorschau-briefkopf')).toEqual(['Maier OG', ...firmenZeilen(beleg)]);
+    expect(zeilen('vorschau-fuss')).toEqual(fussSpalten(beleg).flat());
+    expect(zeilen('vorschau-fuss')).toContain('IBAN AT61 1904 3002 3457 3201');
+    await userEvent.type(feld('Firmenname'), ' & Sohn');
+    expect(zeilen('vorschau-briefkopf')[0]).toBe('Maier OG & Sohn');
+    expect(zeilen('vorschau-fuss')[0]).toBe('Maier OG & Sohn');
+    // Nur eine Vorschau: gespeichert ist damit nichts.
+    expect(updateCompany).not.toHaveBeenCalled();
   });
 });
 
@@ -234,7 +281,7 @@ describe('Im Firmenbuch eingetragen', () => {
     expect(haken()).toBeChecked();
     expect(haken().disabled).toBe(true);
     expect(screen.getByText(
-      'Eine GmbH ist immer im Firmenbuch eingetragen. Firmenbuchnummer und -gericht gehören auf jede Rechnung.',
+      'Eine GmbH ist immer im Firmenbuch eingetragen.',
     )).toBeInTheDocument();
   });
 

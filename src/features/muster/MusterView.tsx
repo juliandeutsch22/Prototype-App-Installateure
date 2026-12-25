@@ -111,7 +111,7 @@ export default function MusterView() {
         action={<Button onClick={() => setFenster(true)}>Seitenfenster öffnen</Button>}
       />
 
-      {/* Dieselbe Wahl wie unter „Mein Konto → Darstellung und Bewegung“ — die Musterseite prüft beide Sätze. */}
+      {/* Dieselbe Wahl wie unter „Mein Konto → Darstellung“ — die Musterseite prüft beide Sätze. */}
       <Card title="Darstellung" hint="Hell ist Standard. Dunkel und System gelten nur auf diesem Gerät und nur auf ausdrückliche Wahl.">
         <fieldset className="wahl-gruppe">
           <legend className="sr-only">Darstellung</legend>

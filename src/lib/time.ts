@@ -11,7 +11,7 @@ import { anpassungGehoertDazu, sollAbschnitte, vorigerAustritt } from './dienst'
   zweimal die nackte 25.
 */
 import { DEFAULT_VACATION_DAYS as DEFAULT_URLAUBSTAGE } from './db/benutzerVorgaben';
-import { ARZTBESUCH_VERMERK, istArztbesuchTag } from '@shared/freistellung';
+import { ARZTBESUCH_VERMERK, istArztbesuchTag } from '@shared/freistellungGrund';
 import {
   arbeitJeTag, calcWorkMin, gezaehlteWegzeit, zeitkontoMin, freigestelltMin, istGanztagsGutschrift as ganztagsAusShared,
   schultagGutschriftMin, tagesgutschriftMin,

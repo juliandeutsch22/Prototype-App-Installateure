@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import MarkenBand from '@/components/MarkenBand';
+import AnmeldeHuelle from './AnmeldeHuelle';
 import ZweiFaktorSeite from './ZweiFaktorSeite';
 import { WiederherstellungsCodes } from './ZweiFaktorEinrichten';
 
@@ -18,12 +18,10 @@ export default function ZweiFaktorTor({
 }: { codes: string[] | null; onCodesFertig: () => void } & (ComponentProps<typeof ZweiFaktorSeite> | { bedarf: 'keiner'; onCodes: (codes: string[]) => void; onAbmelden: () => void })) {
   if (codes) {
     return (
-      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
-      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
-        <MarkenBand />
-        <h1 className="font-titel text-2xl font-normal text-ink-deep">Zwei-Faktor-Anmeldung eingerichtet</h1>
+      // „Abmelden“ gibt es hier nicht: die Codes sind genau einmal zu sehen, wer hier geht, hat sie verloren.
+      <AnmeldeHuelle titel="Zwei-Faktor-Anmeldung eingerichtet">
         <WiederherstellungsCodes codes={codes} onWeiter={onCodesFertig} />
-      </div></main></div>
+      </AnmeldeHuelle>
     );
   }
   return seite.bedarf === 'keiner' ? null : <ZweiFaktorSeite {...seite} />;

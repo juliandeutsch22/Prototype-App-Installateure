@@ -105,7 +105,8 @@ export default function BasiszinsVerlauf({
           </SelectField>
           <ZahlWertFeld
             id="r-basiszins"
-            label="Basiszinssatz (%)"
+            label="Basiszinssatz"
+            einheit="%"
             negativ
             wert={satz}
             leerAls={null}

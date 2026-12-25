@@ -77,6 +77,7 @@ test('Plattform: E-Mail-Anlage, Bereichswechsel, Übergabe, Frist und Reaktivier
   await expect(fenster.getByRole('button', { name: 'Deaktivieren', exact: true })).toBeDisabled();
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Deaktivierung');
   await fenster.getByRole('button', { name: 'Deaktivieren', exact: true }).click();
+  await page.getByRole('button', { name: 'Betrieb deaktivieren', exact: true }).click();
   await expect(fenster.getByRole('button', { name: 'Wieder aktivieren', exact: true })).toBeVisible();
   await expect(fenster.getByRole('button', { name: 'Löschung planen', exact: true })).toBeDisabled();
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Übergabe');
@@ -84,7 +85,7 @@ test('Plattform: E-Mail-Anlage, Bereichswechsel, Übergabe, Frist und Reaktivier
   await expect(fenster.getByRole('link', { name: /^Daten \(JSON-Zeilen\)/ })).toBeVisible({ timeout: 30_000 });
   await expect(fenster.getByRole('link', { name: 'Verzeichnis der Dateien' })).toBeVisible();
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Löschplanung');
-  await fenster.getByLabel('Frist (Tage)').fill('7');
+  await fenster.getByLabel('Frist', { exact: true }).fill('7');
   await fenster.getByRole('button', { name: 'Löschung planen', exact: true }).click();
   await expect(fenster.getByText('Vor Ablauf der Frist lässt sich nicht löschen.')).toBeVisible();
   await expect(fenster.getByRole('button', { name: 'Endgültig löschen', exact: true })).toHaveCount(0);
@@ -124,9 +125,10 @@ test('Plattform: Benutzername, Notzugang und identitätsgeprüfte Wiederherstell
   fenster = page.getByRole('dialog', { name: `Lot Browser ${kennung} verwalten` });
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Test beendet');
   await fenster.getByRole('button', { name: 'Deaktivieren', exact: true }).click();
+  await page.getByRole('button', { name: 'Betrieb deaktivieren', exact: true }).click();
   await expect(fenster.getByRole('button', { name: 'Wieder aktivieren', exact: true })).toBeVisible();
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Testlöschung planen');
-  await expect(fenster.getByLabel('Frist (Tage)')).toHaveValue('0');
+  await expect(fenster.getByLabel('Frist', { exact: true })).toHaveValue('0');
   await fenster.getByRole('button', { name: 'Löschung planen', exact: true }).click();
   await expect(fenster.getByRole('button', { name: 'Endgültig löschen', exact: true })).toBeVisible();
   await fenster.getByLabel('Grund (steht im Protokoll)').fill('Lokaler Browserlauf: Testlöschung bestätigt');

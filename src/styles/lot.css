@@ -369,7 +369,25 @@
   /* V10 (13.11.2026): auch am Handy Nebenhandlung links, Hauptaktion kompakt
      rechts — nicht mehr gestapelt in voller Breite (R7). Passen beide nicht
      in eine Zeile, rückt die Hauptaktion rechtsbündig darunter. */
+  /*
+    BEIGABE IM FELD (D3-C12, D4-C7): die Einheit hinter der Zahl, „Anzeigen“
+    am Passwort. Sie liegt über dem rechten Rand des Felds, das
+    Polster hält den Wert frei — schmaler bei einem einzelnen Zeichen („€“, „%“).
+  */
+  .feld-beigabe { position: relative; display: flex; }
+  .feld-beigabe > input { flex: 1 1 auto; width: 100%; }
+  .feld-einheit > input { padding-right: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .feld-einheit[data-kurz] > input { padding-right: 2rem; }
+  /* Die Pfeile eines Zahlenfelds stünden zwischen Zahl und Einheit. */
+  .feld-einheit > input[type='number'] { appearance: textfield; }
+  .feld-einheit > input[type='number']::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  .feld-einheit[data-lang] > input { padding-right: 5rem; }
+  .feld-einheit > span { position: absolute; inset-block: 0; right: 0.75rem; display: flex; align-items: center; font-size: var(--groesse-inhalt); color: var(--text-muted); pointer-events: none; }
+  .feld-passwort > input { padding-right: 6rem; }
+  .feld-passwort > button { position: absolute; inset-block: 0; right: 0; min-width: 2.75rem; padding-inline: 0.75rem; font-size: var(--groesse-begleit); color: var(--accent-deep); }
   .fuss-aktionen { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+  /* Ein einzelner Schritt ohne Formular darüber (Datei herunterladen): rechts wie jeder Abschluss, aber ohne Linie — sie trennte nichts. */
+  .fuss-ohne-linie { padding-top: 0; border-top: 0; }
   /* Fensteraktionen (U4): das ⋯ mit dem Seltenen und Unumkehrbaren ganz links, die Knöpfe rechts. */
   .fensteraktionen-mehr { display: inline-flex; margin-right: auto; }
   /* In einem Fuß, der schon Linie und Abstand trägt (Person im Monat, Tag im Monat), keine zweite Linie. */
@@ -415,6 +433,9 @@
   .schalter-zeile[data-gesperrt] .schalter-text { cursor: not-allowed; }
   .schalter-zeile[data-gesperrt] .schalter-name { color: var(--text-muted); }
   .schalter-allein { min-height: 0; padding: 0; flex: none; }
+  /* „noch nicht gespeichert“ (D4-B1) steht in einer eigenen Zeile darunter: der Griff bleibt unter dem Finger, wo er war. */
+  .schalter-zeile[data-offen] { flex-wrap: wrap; row-gap: 0; }
+  .schalter-offen { flex: 0 0 100%; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); animation: lot-einblenden var(--motion-state) var(--ease-response); }
 
   /* ── Musterseite ─────────────────────────────────────────────────────── */
   .muster-farbe { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-size: var(--groesse-begleit); }

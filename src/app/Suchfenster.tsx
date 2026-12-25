@@ -12,6 +12,7 @@ import { useAmHandy } from '@/lib/breiten';
 import { datumAT } from '@/lib/datum';
 import { TASTATUR } from '@/lib/tastatur';
 import { kontoAnzeige } from '@shared/benutzername';
+import { gefundenesStichwort } from '@/features/settings/stichworte';
 import { suchAktionen } from './suchAktionen';
 import type { AppUser } from '@/types';
 
@@ -65,6 +66,8 @@ interface Treffer {
   zustand?: unknown;
   /** Weitere Wörter, unter denen ein Treffer gefunden wird. */
   auch?: string;
+  /** Unterseite der Einstellungen: gefunden wird sie auch unter den Wörtern ihrer Felder (`stichworte.ts`). */
+  einstellung?: string;
 }
 
 const HOECHSTENS = 5;
@@ -101,6 +104,7 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
         schluessel: item.path, gruppe: 'Seiten' as const, text: item.label, ziel: item.path,
         // „Mein Konto“ stand hier bis D1-B14 unter „Einstellungen“ — wer so sucht, findet es weiter.
         auch: item.zeichen === KONTO_ZEICHEN ? 'Einstellungen' : undefined,
+        einstellung: item.zeichen === KONTO_ZEICHEN ? 'meldungen' : undefined,
       },
       // Wer nur sein Konto hat, sähe es sonst zweimal: als Seite und als ihre einzige Unterseite.
       ...(item.zeichen === KONTO_ZEICHEN ? [] : unterseitenFuer(item.path, user.role, schalter, company?.modules, zusatz)).map((u) => ({
@@ -113,6 +117,8 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
         */
         zweite: item.label,
         ziel: `${item.path}/${u.pfad}`,
+        // D4-I3: „Skonto“, „IBAN“ … führen auf die Seite, auf der das Feld steht.
+        einstellung: item.path === '/settings' ? u.pfad : undefined,
       })),
     ]);
   }, [user, company]);
@@ -292,9 +298,18 @@ export default function Suchfenster({ offen, onSchliessen }: { offen: boolean; o
 
   const b = begriff.trim();
   const treffer = useMemo(() => {
-    const s = b ? seiten.filter((t) => passt(t.text, b) || (typeof t.zweite === 'string' && passt(t.zweite, b)) || (t.auch && passt(t.auch, b))) : seiten;
+    const direkt = b ? seiten.filter((t) => passt(t.text, b) || (typeof t.zweite === 'string' && passt(t.zweite, b)) || (t.auch && passt(t.auch, b))) : seiten;
+    /*
+      Danach, was nur über ein Feld gefunden wird — mit dem gefundenen Wort,
+      sonst fragt man sich, warum „Personal“ dasteht. Ab drei Zeichen: „an“
+      steckt in fast jedem Stichwort.
+    */
+    const ueberFelder = b.length < 3 ? [] : seiten.filter((t) => !direkt.includes(t)).flatMap((t) => {
+      const wort = t.einstellung ? gefundenesStichwort(t.einstellung, b) : null;
+      return wort ? [{ ...t, zweite: <Angaben teile={[t.zweite, wort]} /> }] : [];
+    });
     const a = b ? aktionen.filter((t) => passt(t.text, b) || (t.auch && passt(t.auch, b))) : aktionen;
-    return [...a, ...s, ...daten];
+    return [...a, ...direkt, ...ueberFelder, ...daten];
   }, [b, aktionen, seiten, daten]);
 
   useEffect(() => {

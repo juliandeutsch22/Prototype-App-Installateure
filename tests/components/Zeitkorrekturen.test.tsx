@@ -128,6 +128,15 @@ async function oeffnen(a: Zeitkorrektur, buchung: unknown) {
   zeichnen('/time?korrektur=a1');
   await screen.findByRole('dialog');
 }
+it('solange Buchung und Zeitprofil laden, behauptet das Fenster nichts über sie', async () => {
+  let kommt: (b: unknown) => void = () => undefined;
+  await oeffnen(antrag('a1', 'Bitte berichtigen', 'offen'), new Promise((r) => { kommt = r; }));
+  expect(screen.getByRole('dialog').querySelector('.lade-liste')).not.toBeNull();
+  expect(screen.queryByText(/wurde bereits entfernt/)).toBeNull();
+  await act(async () => { kommt(null); await Promise.resolve(); });
+  expect(await screen.findByText(/wurde bereits entfernt/)).toBeInTheDocument();
+  expect(screen.getByRole('dialog').querySelector('.lade-liste')).toBeNull();
+});
 it('ein Nachtrag öffnet die Maske mit seinen Zeiten, für die Person des Antrags', async () => {
   const { zeitkorrekturEntscheiden } = await import('@/lib/db/zeitkorrekturen');
   await oeffnen({ ...antrag('a1', 'Tag vergessen', 'offen'), art: 'nachtrag', entwurf: { start: '07:15' } }, null);

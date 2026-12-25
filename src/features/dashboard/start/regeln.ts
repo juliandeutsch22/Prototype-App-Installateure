@@ -1,5 +1,5 @@
 import type { AppUser, EinkaufPosten, Freistellung, Invoice, MaterialOrder, Project, Vacation } from '@/types';
-import { ART_NAME } from '@shared/freistellung';
+import { ART_NAME } from '@shared/freistellungGrund';
 import { lehrzeitEnde } from '@/lib/einstufung';
 import { canEditTime, darfUrlaubEntscheiden, isTopLevel } from '@/lib/permissions';
 import type { Zeitkorrektur } from '@/lib/db/zeitkorrekturen';

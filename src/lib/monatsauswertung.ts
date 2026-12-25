@@ -12,7 +12,7 @@
 import type { AppUser, TimeEntry } from '@/types';
 import { sollAbschnitte, zwischenDiensten } from './dienst';
 import { budgetArt } from './einstufung';
-import { istArztbesuchTag } from '@shared/freistellung';
+import { istArztbesuchTag } from '@shared/freistellungGrund';
 import { arbeitJeTag, freigestelltMin, krankAusMeldung } from '@shared/arbeitszeit';
 import {
   arbeitszeitAm, calcWorkMin, ganztagMinuten, hatArbeitszeitVerlauf, hatTagessoll, isAustrianHoliday, istGanztagsGutschrift,

@@ -16,6 +16,8 @@ import {
   type SchalterId,
 } from '@/lib/module';
 import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import IconButton from '@/components/IconButton';
 import Schalter from '@/components/Schalter';
 import { Warnung } from '@/components/Badge';
 import PageHeader from '@/components/PageHeader';
@@ -89,6 +91,8 @@ export default function ModulesView() {
   const [error, setError] = useState<string | null>(null);
   /** Was abgeschaltet werden soll und noch bestätigt werden muss — samt dem, was mitgeht und was es nach sich zieht. */
   const [frage, setFrage] = useState<{ id: SchalterId; mit: SchalterId[]; folgen: string[] } | null>(null);
+  /** Bei welchen Zeilen „Betrifft“ aufgeklappt ist. */
+  const [offen, setOffen] = useState<ReadonlySet<SchalterId>>(new Set());
   /** Was eingeschaltet werden soll und vorher einen Hinweis braucht (Direktnachrichten: ArbVG). */
   const [einschalten, setEinschalten] = useState<SchalterId | null>(null);
 
@@ -140,9 +144,13 @@ export default function ModulesView() {
   }
 
   /**
-   * Eine Zeile je Modul und je Unterfähigkeit (N02). Die Unterfähigkeit steht
-   * direkt unter ihrem Modul und sagt, wozu sie gehört; ist das Modul aus, ist
-   * auch sie aus und lässt sich erst mit ihm wieder einschalten.
+   * Eine Zeile je Modul und je Unterfähigkeit (N02); ist das Modul aus, ist
+   * auch die Unterfähigkeit aus und lässt sich erst mit ihm wieder einschalten.
+   *
+   * „BETRIFFT“ HINTER DEM PFEIL (D4-T5): die Aufzählung braucht man vor dem
+   * Umschalten, nicht beim Durchsehen — offen nahm sie bei 24 Zeilen den
+   * meisten Platz. An der Zeile und nicht in der Rückfrage: zwölf Schalter
+   * schalten ohne Rückfrage.
    */
   function zeile(eintrag: Modul | Faehigkeit, zu: Modul | Kernbereich | null) {
     const an = schalterAn.has(eintrag.id);
@@ -165,12 +173,25 @@ export default function ModulesView() {
         }
         subtitle={
           <>
-            {zu && <span className="block">Teil von {zu.name}</span>}
             <span className="block">{eintrag.zweck}</span>
-            <span className="mt-1 block text-meta">Betrifft: {eintrag.betrifft.join(', ')}</span>
+            {offen.has(eintrag.id) && <span id={`betrifft-${eintrag.id}`} className="mt-1 block text-meta">Betrifft: {eintrag.betrifft.join(', ')}</span>}
           </>
         }
       >
+        <IconButton
+          label={`Was ${eintrag.name} betrifft`}
+          // 44 px zum Treffen, 16 px zum Sehen: die leeren Ränder nehmen dem Text am Handy keine Breite.
+          className="-mx-3"
+          aria-expanded={offen.has(eintrag.id)}
+          aria-controls={`betrifft-${eintrag.id}`}
+          onClick={() => setOffen((alt) => {
+            const neu = new Set(alt);
+            if (!neu.delete(eintrag.id)) neu.add(eintrag.id);
+            return neu;
+          })}
+        >
+          <Icon name="chevron" size={16} className={`transition-transform ${offen.has(eintrag.id) ? 'rotate-180' : ''}`} />
+        </IconButton>
         <Schalter
           id={`modul-${eintrag.id}`}
           label={eintrag.name}
@@ -182,6 +203,20 @@ export default function ModulesView() {
         />
       </ListRow>
     );
+  }
+
+  /**
+   * Die Teile eines Moduls eingerückt unter ihm (D4-I8): als 24 gleichrangige
+   * Zeilen zählte die Liste sichtbar anders als „Eingeschaltet: 11 von 11“,
+   * und „Teil von …“ stand in jeder zweiten. Vorgelesen sagt es der Name der Liste.
+   */
+  function teile(zu: Modul | Kernbereich) {
+    if (!zu.unter?.length) return [];
+    return [
+      <li key={`${zu.id}-teile`} className="zeile-teile">
+        <ul aria-label={`Teile von ${zu.name}`}>{zu.unter.map((f) => zeile(f, zu))}</ul>
+      </li>,
+    ];
   }
 
   /**
@@ -227,7 +262,7 @@ export default function ModulesView() {
         buendig
       >
         <List>
-          {KERN.flatMap((k) => [kernZeile(k), ...k.unter.map((f) => zeile(f, k))])}
+          {KERN.flatMap((k) => [kernZeile(k), ...teile(k)])}
         </List>
       </Card>
 
@@ -265,7 +300,7 @@ export default function ModulesView() {
         <List>
           {MODULE.flatMap((m) => [
             zeile(m, null),
-            ...(m.unter ?? []).map((f) => zeile(f, m)),
+            ...teile(m),
           ])}
         </List>
 

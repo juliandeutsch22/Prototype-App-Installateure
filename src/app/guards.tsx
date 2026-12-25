@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import Auskunft from '@/components/Auskunft';
+import KnopfLink from '@/components/KnopfLink';
 import { StartLaden } from '@/components/States';
 import { aktiveSchalter, schalter, type SchalterId } from '@/lib/module';
 import { isAdmin } from '@/lib/permissions';
 import { NAV, canAccess, zusatzrechte } from './navigation';
 import type { Role } from '@/types';
+
+/** Der Weg aus jeder Sackgasse: `/` steht jeder Rolle offen (`navigation.ts`, D4-A3). */
+const ZUR_STARTSEITE = <KnopfLink to="/">Zur Startseite</KnopfLink>;
 
 /** Schützt Routen: ohne Anmeldung -> Login. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -23,12 +28,11 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   if (!user) return <Navigate to="/login" replace />;
   if (!roles.includes(user.role)) {
     return (
-      <div className="mx-auto max-w-md p-6 text-center">
-        <h1 className="font-titel text-xl font-normal text-ink-deep">Kein Zugriff</h1>
-        <p className="mt-2 text-ink-muted">
-          Deine Rolle ({user.role}) hat keinen Zugriff auf diesen Bereich.
-        </p>
-      </div>
+      <Auskunft
+        titel="Kein Zugriff"
+        text={`Deine Rolle (${user.role}) hat keinen Zugriff auf diesen Bereich.`}
+        wege={ZUR_STARTSEITE}
+      />
     );
   }
   return <>{children}</>;
@@ -54,30 +58,35 @@ export function RequireModul({ id, children }: { id: SchalterId; children: React
 
   const m = schalter(id);
   return (
-    <div className="mx-auto max-w-md p-6 text-center">
-      <h1 className="font-titel text-xl font-normal text-ink-deep">{m?.name ?? 'Dieser Bereich'} ist ausgeschaltet</h1>
-      <p className="mt-2 text-ink-muted">
-        Der Betrieb benutzt diesen Bereich zurzeit nicht. Vorhandene Daten bleiben
-        erhalten — sie sind nur nicht erreichbar, solange das Modul aus ist.
-      </p>
-      {/*
-        MODULE SCHALTET NUR DIE ADMINISTRATION — so steht es im Trigger
-        `firmeneinstellungen_geschuetzt`, und `/settings/module` steht nur
-        ihr offen. Der Link ging bis zum Prüflauf vom 25.09.2026 (P3-19) auch
-        an die Geschäftsführung und endete dort bei „Kein Zugriff".
-      */}
-      {isAdmin(user.role) ? (
-        <p className="mt-4">
-          <Link to="/settings/module" className="link-weiter">
-            Unter „Module“ wieder einschalten
-          </Link>
-        </p>
-      ) : (
-        <p className="mt-4 text-meta text-ink-muted">
-          Einschalten kann das der Administrator unter „Module“.
-        </p>
+    <Auskunft
+      titel={`${m?.name ?? 'Dieser Bereich'} ist ausgeschaltet`}
+      text={(
+        <>
+          Der Betrieb benutzt diesen Bereich zurzeit nicht. Vorhandene Daten bleiben
+          erhalten — sie sind nur nicht erreichbar, solange das Modul aus ist.
+        </>
       )}
-    </div>
+      wege={(
+        <>
+          {/*
+            MODULE SCHALTET NUR DIE ADMINISTRATION — so steht es im Trigger
+            `firmeneinstellungen_geschuetzt`, und `/settings/module` steht nur
+            ihr offen. Der Link ging bis zum Prüflauf vom 25.09.2026 (P3-19) auch
+            an die Geschäftsführung und endete dort bei „Kein Zugriff".
+          */}
+          {isAdmin(user.role) ? (
+            <Link to="/settings/module" className="link-weiter auskunft-neben">
+              Unter „Module“ wieder einschalten
+            </Link>
+          ) : (
+            <p className="auskunft-neben text-meta text-ink-muted">
+              Einschalten kann das der Administrator unter „Module“.
+            </p>
+          )}
+          {ZUR_STARTSEITE}
+        </>
+      )}
+    />
   );
 }
 

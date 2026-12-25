@@ -43,16 +43,16 @@ beforeEach(() => {
 describe('Katalog und Preisvergleich', () => {
   it('zeigt die Vorgaben, solange nichts gesetzt ist', () => {
     zeige();
-    expect(screen.getByLabelText('Preissprung ab (%)')).toHaveValue('10');
-    expect(screen.getByLabelText('Preisstand gilt höchstens (Tage)')).toHaveValue('180');
+    expect(screen.getByLabelText('Preissprung ab')).toHaveValue('10');
+    expect(screen.getByLabelText('Preisstand gilt höchstens')).toHaveValue('180');
   });
 
   it('speichert beide Werte — Komma als Dezimalzeichen', async () => {
     auth.company = { id: 'perl', name: 'Perl', preissprungSchwelleProzent: 12.5, katalogVeraltetTage: 90 };
     zeige();
-    expect(screen.getByLabelText('Preissprung ab (%)')).toHaveValue('12,5');
-    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens (Tage)'));
-    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens (Tage)'), '120');
+    expect(screen.getByLabelText('Preissprung ab')).toHaveValue('12,5');
+    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens'));
+    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens'), '120');
     await userEvent.click(screen.getByRole('button', { name: 'Katalog-Einstellungen speichern' }));
     await waitFor(() =>
       expect(updateCompany).toHaveBeenCalledWith('perl', { preissprungSchwelleProzent: 12.5, katalogVeraltetTage: 120 }),
@@ -61,14 +61,14 @@ describe('Katalog und Preisvergleich', () => {
 
   it('weist ab, was die Datenbank abweisen würde', async () => {
     zeige();
-    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens (Tage)'));
-    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens (Tage)'), '0');
+    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens'));
+    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Katalog-Einstellungen speichern' }));
     expect(await screen.findByText(/ganze Tage zwischen 1 und 3650/)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens (Tage)'));
-    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens (Tage)'), '180');
-    await userEvent.clear(screen.getByLabelText('Preissprung ab (%)'));
-    await userEvent.type(screen.getByLabelText('Preissprung ab (%)'), '0');
+    await userEvent.clear(screen.getByLabelText('Preisstand gilt höchstens'));
+    await userEvent.type(screen.getByLabelText('Preisstand gilt höchstens'), '180');
+    await userEvent.clear(screen.getByLabelText('Preissprung ab'));
+    await userEvent.type(screen.getByLabelText('Preissprung ab'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Katalog-Einstellungen speichern' }));
     expect(await screen.findByText(/über 0 und höchstens 1000/)).toBeInTheDocument();
     expect(updateCompany).not.toHaveBeenCalled();

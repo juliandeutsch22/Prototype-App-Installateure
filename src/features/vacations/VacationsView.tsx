@@ -18,7 +18,7 @@ import { getUserByUid, listUsers } from '@/lib/db/users';
 import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { listEigeneFreistellungen, listOffeneFreistellungen } from '@/lib/db/freistellungen';
 import { anspruchstage } from '@shared/urlaubsjahr';
-import { istArztbesuch, type FreistellungArt } from '@shared/freistellung';
+import { istArztbesuch, type FreistellungArt } from '@shared/freistellungGrund';
 import UrlaubHinweise from './UrlaubHinweise';
 import VerjaehrtBaldKarte from './VerjaehrtBaldKarte';
 import FreistellungFormular from './FreistellungFormular';

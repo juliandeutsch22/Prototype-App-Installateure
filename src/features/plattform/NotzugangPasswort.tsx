@@ -4,6 +4,7 @@ import Button from '@/components/Button';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { CheckboxField, InputField, SelectField } from '@/components/Field';
 import { ErrorState } from '@/components/States';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * EIN AUSGESPERRTER BETRIEB BEKOMMT WIEDER EIN PASSWORT (Testbericht
@@ -29,8 +30,8 @@ export default function NotzugangPasswort({ kennung, name }: { kennung: string; 
       .then((k) => {
         if (!weg) setKonten(k);
       })
-      .catch((e: Error) => {
-        if (!weg) setLadeFehler(e.message);
+      .catch((e) => {
+        if (!weg) setLadeFehler(grundAus(e, 'Die Konten ließen sich nicht laden.'));
       });
     return () => {
       weg = true;
@@ -50,7 +51,7 @@ export default function NotzugangPasswort({ kennung, name }: { kennung: string; 
       setRueckruf('');
       setBestaetigt(false);
     } catch (err) {
-      setFehler(err instanceof Error ? err.message : 'Das Passwort wurde nicht gesetzt.');
+      setFehler(grundAus(err, 'Das Passwort wurde nicht gesetzt.'));
     } finally {
       setLaeuft(false);
     }
@@ -97,13 +98,15 @@ export default function NotzugangPasswort({ kennung, name }: { kennung: string; 
             onChange={(e) => setBestaetigt(e.target.checked)}
           />
           {fehler && <ErrorState message={fehler} />}
-          <Button
-            type="submit"
-            loading={laeuft}
-            disabled={!uid || !grund.trim() || !rueckruf.trim() || !bestaetigt}
-          >
-            Startpasswort erzeugen
-          </Button>
+          <div className="fuss-aktionen">
+            <Button
+              type="submit"
+              loading={laeuft}
+              disabled={!uid || !grund.trim() || !rueckruf.trim() || !bestaetigt}
+            >
+              Startpasswort erzeugen
+            </Button>
+          </div>
         </form>
       )}
     </div>

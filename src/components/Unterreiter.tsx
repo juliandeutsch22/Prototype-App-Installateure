@@ -2,9 +2,10 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { UnterreiterAnmeldung, UnterreiterLeiste } from './unterreiterLeiste';
 import { useAuth } from '@/app/AuthContext';
-import { unterseitenFuer, zusatzrechte } from '@/app/navigation';
+import { unterseitenFuer, zusatzrechte, type Unterseite } from '@/app/navigation';
 import { useReiterImBild } from './reiterImBild';
 import { ANSICHTSWECHSEL } from '@/lib/ansichtswechsel';
+import { useSchreibtisch } from '@/lib/useSchreibtisch';
 
 /**
  * Mehrere Ansichten unter EINEM Reiter.
@@ -29,6 +30,7 @@ export default function Unterreiter({
   elemente,
   ohneLeiste = false,
   nachbarn,
+  gruppen,
 }: {
   /** Der Reiterpfad, z. B. `/material`. */
   basis: string;
@@ -47,8 +49,17 @@ export default function Unterreiter({
    * Übersicht haben — sonst fehlte der Weg.
    */
   nachbarn?: (aktiv: string, pfad: string) => boolean;
+  /**
+   * AM SCHREIBTISCH EINE LISTE NEBEN DEM INHALT STATT DER REITER (D4-I2,
+   * D4-C9): alle erlaubten Unterseiten nach Gruppen, immer im Bild — jede ist
+   * einen Klick weit, statt über die Übersicht zwei. Am Handy und Tablet
+   * bleibt es bei den Reitern: neben einer 216 px breiten Liste blieben bei
+   * 834 px rund 450 px für Tabellen und Formulare.
+   */
+  gruppen?: { titel: string; pfade: string[] }[];
 }) {
   const { user, company } = useAuth();
+  const breit = useSchreibtisch();
   const sichtbar = user
     ? unterseitenFuer(basis, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, company?.modules, zusatzrechte(user, company))
     : [];
@@ -101,7 +112,9 @@ export default function Unterreiter({
   */
   const aufUebersicht = ort.pathname.replace(/\/$/, '') === `${basis}/uebersicht`;
   const inLeiste = nachbarn && sichtbar.some((s) => s.pfad === 'uebersicht') ? sichtbar.filter((s) => nachbarn(aktiv, s.pfad)) : sichtbar;
-  const reiter = sichtbar.length > 1 && !ohneLeiste && !aufUebersicht ? (
+  const uebersicht = sichtbar.find((s) => s.pfad === 'uebersicht');
+  const mitListe = !!gruppen && breit && !!uebersicht && !aufUebersicht;
+  const reiter = sichtbar.length > 1 && !ohneLeiste && !aufUebersicht && !mitListe ? (
         <nav
           ref={leiste}
           /*
@@ -159,8 +172,8 @@ export default function Unterreiter({
         </nav>
   ) : null;
 
-  return (
-    <div>
+  const inhalt = (
+    <div className="min-w-0">
       {koepfe === 0 && reiter}
 
       <UnterreiterLeiste.Provider value={reiter}>
@@ -180,6 +193,42 @@ export default function Unterreiter({
           </Routes>
         </UnterreiterAnmeldung.Provider>
       </UnterreiterLeiste.Provider>
+    </div>
+  );
+  if (!gruppen) return inhalt;
+
+  // Was in keiner Gruppe steht, hängt an der letzten — wie auf der Übersicht.
+  const eingeteilt = new Set(gruppen.flatMap((g) => g.pfade));
+  const eintrag = (s: Unterseite) => (
+    <li key={s.pfad}>
+      <NavLink to={`${basis}/${s.pfad}`} state={ANSICHTSWECHSEL} className="bereich-eintrag">{s.label}</NavLink>
+    </li>
+  );
+  /*
+    DER RAHMEN BLEIBT IN JEDER BREITE DERSELBE, nur die Liste kommt und geht:
+    würde der Inhalt dabei neu aufgebaut, verlöre ein halb ausgefülltes
+    Formular beim Drehen des Tablets seine Eingaben.
+  */
+  return (
+    <div className={mitListe ? 'bereich-rahmen' : undefined}>
+      {mitListe && (
+        <nav className="bereich-liste" aria-label="Bereiche">
+          <ul>{eintrag(uebersicht)}</ul>
+          {gruppen.map((g, i) => {
+            const seiten = [
+              ...g.pfade.flatMap((pfad) => sichtbar.filter((s) => s.pfad === pfad)),
+              ...(i === gruppen.length - 1 ? sichtbar.filter((s) => s.pfad !== 'uebersicht' && !eingeteilt.has(s.pfad)) : []),
+            ];
+            return seiten.length > 0 && (
+              <div key={g.titel} role="group" aria-label={g.titel}>
+                <p className="section-label" aria-hidden="true">{g.titel}</p>
+                <ul>{seiten.map(eintrag)}</ul>
+              </div>
+            );
+          })}
+        </nav>
+      )}
+      {inhalt}
     </div>
   );
 }

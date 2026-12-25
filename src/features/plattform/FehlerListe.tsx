@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import { Marke, Warnung } from '@/components/Badge';
 import { EmptyState } from '@/components/States';
@@ -31,10 +32,7 @@ export default function FehlerListe({ zeilen }: { zeilen: ProtokollZeile[] }) {
             {gemeldet.map((m) => (
               <li key={m.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
                 <p className="text-meta text-ink-muted">
-                  {m.createdAt ? `gemeldet am ${zeit(m.createdAt)}` : ''}
-                  {m.betrieb && ` · ${m.betrieb}`}
-                  {m.wer && ` · ${m.wer}`}
-                  {m.pfad && ` · ${m.pfad}`}
+                  <Angaben teile={[m.createdAt && `gemeldet am ${zeit(m.createdAt)}`, m.betrieb, m.wer, m.pfad]} />
                 </p>
                 <p className="whitespace-pre-wrap break-words text-ink">{m.beschreibung}</p>
                 {m.nachricht && (
@@ -58,8 +56,7 @@ export default function FehlerListe({ zeilen }: { zeilen: ProtokollZeile[] }) {
                 <div className="flex flex-wrap items-center gap-2">
                   {g.art === 'absturz' ? <Warnung>Absturz</Warnung> : <Marke>Fehler</Marke>}
                   <span className="text-meta text-ink-muted">
-                    {g.anzahl}× · zuletzt am {zeit(g.zuletzt)}
-                    {g.betroffen > 1 && ` · ${g.betroffen} betroffen`}
+                    <Angaben teile={[<Nummer>{g.anzahl}×</Nummer>, `zuletzt am ${zeit(g.zuletzt)}`, g.betroffen > 1 && `${g.betroffen} betroffen`]} />
                   </span>
                 </div>
                 <p className="break-words font-mono text-fliess text-ink">{g.nachricht}</p>
@@ -70,9 +67,7 @@ export default function FehlerListe({ zeilen }: { zeilen: ProtokollZeile[] }) {
                 <details className="text-xs text-ink-muted">
                   <summary className="weiteres-kopf">Technische Details</summary>
                   <p className="mt-2 break-words">
-                    Erstmals am {zeit(g.zuerst)}
-                    {g.beispiel.betrieb && ` · ${g.beispiel.betrieb}`}
-                    {g.beispiel.wer && ` · zuletzt bei ${g.beispiel.wer}`}
+                    <Angaben teile={[`Erstmals am ${zeit(g.zuerst)}`, g.beispiel.betrieb, g.beispiel.wer && `zuletzt bei ${g.beispiel.wer}`]} />
                   </p>
                   {g.beispiel.geraet && <p className="mt-1 break-words">{g.beispiel.geraet}</p>}
                   {g.beispiel.stapel && (

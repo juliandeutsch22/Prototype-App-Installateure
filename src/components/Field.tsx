@@ -114,6 +114,13 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
    * als das andere (D4-A7).
    */
   hint?: string;
+  /**
+   * Die Einheit als Beigabe am rechten Rand des Felds („€/h“, „%“, „Tage“;
+   * D3-C12). Sie gehört nicht zum Wert — „78“ bleibt „78“ —, steht nicht im
+   * Namen des Felds und wird als Beschreibung mitgelesen. Die Zahl davor
+   * steht rechtsbündig bei ihr.
+   */
+  einheit?: string;
 }
 
 /**
@@ -124,20 +131,25 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * bleibt, der Text daneben ist immer deutsch — `zeitfeldDeutsch`). Für die
  * Vorlesehilfe ist die Zeile ausgeblendet: sie liest den Wert im Feld.
  */
-export function InputField({ label, id, pflicht, tastatur, vorsatz, hint, className = '', ...rest }: InputFieldProps) {
+export function InputField({ label, id, pflicht, tastatur, vorsatz, hint, einheit, className = '', ...rest }: InputFieldProps) {
   const zeitfeld = istZeitfeld(rest.type);
   // Auch ohne `value` (ungesteuertes Feld) folgt die Zeile der Eingabe.
   const [eigenerWert, setEigenerWert] = useState(String(rest.defaultValue ?? ''));
+  const [klartext, setKlartext] = useState(false);
+  const passwort = rest.type === 'password';
   const wert = rest.value !== undefined ? String(rest.value ?? '') : eigenerWert;
   const deutsch = zeitfeld && !geraetZeigtDeutsch(rest.type as 'date') ? zeitfeldDeutsch(wert, rest.type as 'date') : '';
+  // Fehler, Zusatz und Einheit gehören alle zur Ansage — keines verdrängt das andere.
+  const beschrieben = [rest['aria-describedby'], einheit && `${id}-einheit`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
   const eingabe = (
     <input
       id={id}
       aria-required={pflicht || undefined}
-      aria-describedby={hint ? `${id}-hint` : undefined}
       className={`${fieldBase} ${vorsatz ? 'flex-1 rounded-l-none' : ''} ${className}`}
       {...(tastatur && TASTATUR[tastatur])}
       {...rest}
+      type={passwort && klartext ? 'text' : rest.type}
+      aria-describedby={beschrieben}
       onChange={zeitfeld && rest.value === undefined ? (e) => { setEigenerWert(e.target.value); rest.onChange?.(e); } : rest.onChange}
     />
   );
@@ -150,6 +162,23 @@ export function InputField({ label, id, pflicht, tastatur, vorsatz, hint, classN
             {vorsatz}
           </span>
           {eingabe}
+        </div>
+      ) : einheit ? (
+        <div className="feld-beigabe feld-einheit" data-kurz={einheit.length === 1 || undefined} data-lang={einheit.length > 4 || undefined}>
+          {eingabe}
+          <span id={`${id}-einheit`}>{einheit}</span>
+        </div>
+      ) : passwort ? (
+        /*
+          PASSWORT ANZEIGEN (D4-C7): am Telefon mit Handschuhen vertippt man
+          sich blind. Der Knopf steht im Feld; sein Name nennt das Feld, ohne
+          dass eine Suche nach der Beschriftung ihn für das Feld hält.
+        */
+        <div className="feld-beigabe feld-passwort">
+          {eingabe}
+          <button type="button" aria-controls={id} aria-pressed={klartext} onClick={() => setKlartext((k) => !k)}>
+            {klartext ? 'Verbergen' : 'Anzeigen'}<span className="sr-only">: {label}</span>
+          </button>
         </div>
       ) : eingabe}
       {deutsch && <p className="feld-deutsch" aria-hidden="true">{deutsch}</p>}

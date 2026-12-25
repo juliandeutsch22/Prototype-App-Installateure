@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Angaben from '@/components/Angaben';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { useAuth } from '@/app/AuthContext';
 import {
@@ -134,15 +135,17 @@ export default function NachrichtenEinstellungen() {
         title="Aufbewahrung"
         hint="Gilt für private Gespräche: ist die letzte Nachricht älter als die Frist, löscht der Nachtlauf das ganze Gespräch samt Anhängen. Baustellen-Threads gehören zur Akte und bleiben. Gemeldete Nachrichten bleiben, bis sie hier gelöscht werden."
       >
-        <SelectField
-          id="nachrichten-frist"
-          label="Private Gespräche löschen"
-          value={frist}
-          disabled={speichert}
-          onChange={(e) => void fristSpeichern(e.target.value)}
-        >
-          {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
-        </SelectField>
+        <div className="formular">
+          <SelectField
+            id="nachrichten-frist"
+            label="Private Gespräche löschen"
+            value={frist}
+            disabled={speichert}
+            onChange={(e) => void fristSpeichern(e.target.value)}
+          >
+            {FRISTEN.map((f) => <option key={f.wert} value={f.wert}>{f.text}</option>)}
+          </SelectField>
+        </div>
       </Card>
 
       <Card title={offene ? `Gemeldete Nachrichten · ${offene} offen` : 'Gemeldete Nachrichten'} buendig>
@@ -161,7 +164,7 @@ export default function NachrichtenEinstellungen() {
               <ListRow
                 key={m.id}
                 title={`${m.vonName} an ${m.gemeldetVonName}`}
-                subtitle={[ART_TEXT[m.kanalArt], `gemeldet ${zeitText(m.gemeldetAm)}`, m.textKopie ? m.textKopie.split('\n')[0].slice(0, 80) : 'Anhang'].join(' · ')}
+                subtitle={<Angaben teile={[ART_TEXT[m.kanalArt], `gemeldet ${zeitText(m.gemeldetAm)}`, m.textKopie ? m.textKopie.split('\n')[0].slice(0, 80) : 'Anhang']} />}
                 zustand={m.status === 'offen' ? <Zustand stand="achtung">offen</Zustand> : <Zustand stand="erledigt">erledigt</Zustand>}
                 onOeffnen={() => setOffen(m)}
                 pfeil

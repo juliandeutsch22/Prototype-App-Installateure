@@ -114,19 +114,19 @@ beforeEach(() => {
 describe('Sätze je Einstufung (Testbericht 4.1)', () => {
   it('stehen ohne feste Vorgabe da und sagen, was leer heisst', async () => {
     zeige();
-    expect(feld('Obermonteur (€/h)').value).toBe('');
-    expect(feld('Obermonteur (€/h)').placeholder).toBe('leer = Facharbeitersatz');
-    expect(feld('Lehrling, 1. Lehrjahr (€/h)').placeholder).toBe('leer = Helfersatz');
+    expect(feld('Obermonteur').value).toBe('');
+    expect(feld('Obermonteur').placeholder).toBe('leer = Facharbeitersatz');
+    expect(feld('Lehrling, 1. Lehrjahr').placeholder).toBe('leer = Helfersatz');
   });
 
   it('speichert Verrechnungs- und Kostensatz je Stufe, eine 0 als 0', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Lehrling, 1. Lehrjahr (€/h)'), '0');
-    await nutzer.type(feld('Lehrling, 3. Lehrjahr (€/h)'), '42');
-    await nutzer.type(feld('Kosten Facharbeiterstunde (€)'), '38,50');
-    await nutzer.type(feld('Kosten Helferstunde (€)'), '24');
-    await nutzer.type(feld('Kosten Lehrling, 1. Lehrjahr (€)'), '12,40');
+    await nutzer.type(feld('Lehrling, 1. Lehrjahr'), '0');
+    await nutzer.type(feld('Lehrling, 3. Lehrjahr'), '42');
+    await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
+    await nutzer.type(feld('Kosten Helferstunde'), '24');
+    await nutzer.type(feld('Kosten Lehrling, 1. Lehrjahr'), '12,40');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
     const daten = updateCompany.mock.calls[0][1] as { rates: { stufen: unknown }; costRates: unknown };
@@ -137,7 +137,7 @@ describe('Sätze je Einstufung (Testbericht 4.1)', () => {
   it('liest gespeicherte Kosten je Stufe wieder ein', async () => {
     gespeicherteKosten = { fach: 40, helper: 26, stufen: { obermonteur: 45.5 } };
     zeige();
-    await waitFor(() => expect(feld('Kosten Obermonteur (€)').value).toBe('45,5'));
+    await waitFor(() => expect(feld('Kosten Obermonteur').value).toBe('45,5'));
   });
 });
 
@@ -145,13 +145,25 @@ describe('Materialaufschlag (Testbericht M31)', () => {
   it('speichert Standard und Warengruppe als Teil der Sätze', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Standard-Aufschlag (%)'), '25');
+    await nutzer.type(feld('Standard-Aufschlag'), '25');
     await nutzer.click(screen.getByRole('button', { name: 'Warengruppe hinzufügen' }));
     await nutzer.type(feld('Warengruppe'), '1201');
-    await nutzer.type(feld('Aufschlag (%)'), '40');
+    await nutzer.type(feld('Aufschlag'), '40');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
     const daten = updateCompany.mock.calls[0][1] as { rates: { materialaufschlag: unknown } };
     expect(daten.rates.materialaufschlag).toEqual({ standard: 25, warengruppen: { '1201': 40 } });
+  });
+
+  // Der Kreis steht im Kopf, die Zeile unten: ohne den Cursor sähe man am Handy nicht, dass etwas entstanden ist.
+  it('der Kreis im Kopf legt die Zeile an und setzt den Cursor hinein; „Verwerfen“ nimmt sie wieder weg', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    await nutzer.click(screen.getByRole('button', { name: 'Warengruppe hinzufügen' }));
+    expect(feld('Warengruppe')).toHaveFocus();
+    await nutzer.keyboard('1201');
+    await nutzer.type(feld('Aufschlag'), '40');
+    await nutzer.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    expect(screen.queryByLabelText('Warengruppe')).toBeNull();
   });
 
   it('schlägt Verkaufspreise nur auf Knopfdruck vor und sagt, was offen bleibt', async () => {
@@ -166,8 +178,8 @@ describe('Materialaufschlag (Testbericht M31)', () => {
 describe('Interne Kostensätze', () => {
   it('stehen leer da, solange der Betrieb keine hinterlegt hat', async () => {
     zeige();
-    expect(feld('Kosten Facharbeiterstunde (€)').value).toBe('');
-    expect(feld('Kosten Helferstunde (€)').value).toBe('');
+    expect(feld('Kosten Facharbeiterstunde').value).toBe('');
+    expect(feld('Kosten Helferstunde').value).toBe('');
     // Und die Ansicht sagt es auch, statt es nur nicht zu zeigen.
     expect(screen.getByText(/Noch nicht hinterlegt/)).toBeInTheDocument();
   });
@@ -180,8 +192,8 @@ describe('Interne Kostensätze', () => {
     const nutzer = userEvent.setup();
     zeige();
     // Gespeichert wird nach einer Änderung (Speicherleiste, U1) — hier am Stundensatz.
-    await nutzer.clear(feld('Monteur / Facharbeiter (€/h)'));
-    await nutzer.type(feld('Monteur / Facharbeiter (€/h)'), '80');
+    await nutzer.clear(feld('Monteur / Facharbeiter'));
+    await nutzer.type(feld('Monteur / Facharbeiter'), '80');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
     expect(updateCompany).toHaveBeenCalled();
@@ -191,8 +203,8 @@ describe('Interne Kostensätze', () => {
   it('schreibt sie, sobald beide eingetragen sind', async () => {
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Kosten Facharbeiterstunde (€)'), '38,50');
-    await nutzer.type(feld('Kosten Helferstunde (€)'), '24');
+    await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
+    await nutzer.type(feld('Kosten Helferstunde'), '24');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
     expect(updateCompany.mock.calls[0][1]).toMatchObject({
@@ -209,7 +221,7 @@ describe('Interne Kostensätze', () => {
     */
     const nutzer = userEvent.setup();
     zeige();
-    await nutzer.type(feld('Kosten Facharbeiterstunde (€)'), '38,50');
+    await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
     expect(updateCompany.mock.calls[0][1]).not.toHaveProperty('costRates');
@@ -218,8 +230,8 @@ describe('Interne Kostensätze', () => {
   it('zeigt hinterlegte Sätze wieder an, mit Komma', async () => {
     gespeicherteKosten = { fach: 38.5, helper: 24 };
     zeige();
-    await waitFor(() => expect(feld('Kosten Facharbeiterstunde (€)').value).toBe('38,5'));
-    expect(feld('Kosten Helferstunde (€)').value).toBe('24');
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).toBe('38,5'));
+    expect(feld('Kosten Helferstunde').value).toBe('24');
   });
 
   it('sagt es, wenn die Kostensätze nicht geladen werden konnten — statt leerer Felder', async () => {
@@ -252,12 +264,12 @@ describe('Rechnungsvorgaben an einem Ort (Paket 2)', () => {
     zeige('saetze');
     expect(await screen.findByText('Stundensätze')).toBeInTheDocument();
     expect(screen.queryByText('Rechnungsvorgaben')).toBeNull();
-    expect(screen.queryByLabelText('Zahlungsziel (Tage)')).toBeNull();
+    expect(screen.queryByLabelText('Zahlungsziel')).toBeNull();
   });
 
   it('die Leitung pflegt sie unter „Rechnungsvorgaben“ — samt Umsatzsteuer', async () => {
     zeige('rechnung');
-    expect(await screen.findByLabelText('Zahlungsziel (Tage)')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Zahlungsziel')).toBeInTheDocument();
     expect(screen.getByLabelText('Umsatzsteuer')).toBeInTheDocument();
     // Gegenprobe: Stunden- und Kostensätze stehen hier nicht.
     expect(screen.queryByText('Stundensätze')).toBeNull();
@@ -270,7 +282,7 @@ describe('Rechnungsvorgaben an einem Ort (Paket 2)', () => {
   war die Vorgabe, nicht die getippte Zahl. Gegenprobe: vorher ohne Meldung.
 */
 describe('Prozentsätze außerhalb des Möglichen (G-3)', () => {
-  it.each([['Haftrücklass (%)', '25', /„25“ geht hier nicht — möglich ist mehr als 0 bis 20/], ['Skonto (%)', '100', /mehr als 0 bis 99,99/]])(
+  it.each([['Haftrücklass', '25', /„25“ geht hier nicht — möglich ist mehr als 0 bis 20/], ['Skonto', '100', /mehr als 0 bis 99,99/]])(
     '%s: %s wird gemeldet und nicht still verworfen', async (name, wert, satz) => {
       const nutzer = userEvent.setup();
       zeige('rechnung');
@@ -286,9 +298,9 @@ describe('Prozentsätze außerhalb des Möglichen (G-3)', () => {
   it('bleibt gleich: 20 geht, leer gilt die Vorgabe', async () => {
     const nutzer = userEvent.setup();
     zeige('rechnung');
-    await nutzer.type(await screen.findByLabelText('Haftrücklass (%)'), '20');
-    await nutzer.type(screen.getByLabelText('Deckungsrücklass (%)'), '4');
-    await nutzer.clear(screen.getByLabelText('Deckungsrücklass (%)'));
+    await nutzer.type(await screen.findByLabelText('Haftrücklass'), '20');
+    await nutzer.type(screen.getByLabelText('Deckungsrücklass'), '4');
+    await nutzer.clear(screen.getByLabelText('Deckungsrücklass'));
     await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
     await waitFor(() => expect(updateCompany).toHaveBeenCalled());
     const rates = (updateCompany.mock.calls[0][1] as { rates: Record<string, unknown> }).rates;
@@ -589,7 +601,8 @@ describe('Drei Unterseiten statt einer (Prüflauf 24.09.2026, D10)', () => {
     expect(screen.queryByText(`Nächste: RE-${geraet}-1002`)).toBeNull();
     expect(naechsteNummern).not.toHaveBeenCalled();
     // Auch das Beispiel für „kein Vorsatz“ zählt im Jahr des Servers.
-    expect(screen.getByText(`${SERVERJAHR}-1001`)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Nummernkreise und Fuhrpark/ }));
+    expect(screen.getByText(new RegExp(`zählt der Kreis als ${SERVERJAHR}-1001`))).toBeInTheDocument();
   });
 
   it('sagt ausdrücklich „z. B.“, wenn die nächste Nummer nicht geladen werden kann', async () => {
@@ -672,8 +685,8 @@ describe('Rechnungsvorgaben (Reiter der Buchhaltung)', () => {
   it('zeigt nur die Vorgaben — keine Stunden-, Zuschlags- oder Kostensätze', async () => {
     firma = { id: 'perl', name: 'Perl Installationen', rates: { dueDays: 21, skontoProzent: 2, skontoTage: 10 } as Company['rates'] };
     zeige('rechnung');
-    expect(await screen.findByLabelText('Zahlungsziel (Tage)')).toHaveValue(21);
-    expect(screen.getByLabelText('Basiszinssatz (%)')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Zahlungsziel')).toHaveValue(21);
+    expect(screen.getByLabelText('Basiszinssatz')).toBeInTheDocument();
     expect(screen.queryByText('Stundensätze')).not.toBeInTheDocument();
     expect(screen.queryByText('Interne Kostensätze')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Umsatzsteuer')).not.toBeInTheDocument();
@@ -684,7 +697,7 @@ describe('Rechnungsvorgaben (Reiter der Buchhaltung)', () => {
   it('speichert „7.500“ in den Mahnspesen nicht, „12,5“ schon (M15)', async () => {
     const nutzer = userEvent.setup();
     zeige('rechnung');
-    const spesen = await screen.findByLabelText('Mahnung · Privatkunden (€)');
+    const spesen = await screen.findByLabelText('Mahnung · Privatkunden');
     await nutzer.type(spesen, '7.500');
     await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
     // Unter dem Feld und über dem Formular.
@@ -702,7 +715,7 @@ describe('Rechnungsvorgaben (Reiter der Buchhaltung)', () => {
   it('speichert über die eigene Funktion und nicht über den ganzen Betrieb', async () => {
     const nutzer = userEvent.setup();
     zeige('rechnung');
-    const ziel = await screen.findByLabelText('Zahlungsziel (Tage)');
+    const ziel = await screen.findByLabelText('Zahlungsziel');
     await nutzer.clear(ziel);
     await nutzer.type(ziel, '30');
     await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
@@ -725,7 +738,7 @@ describe('Rechnungsvorgaben (Reiter der Buchhaltung)', () => {
     zeige('rechnung');
     expect(await screen.findByText('1,53 %')).toBeInTheDocument();
     await nutzer.selectOptions(screen.getByLabelText('Halbjahr ab'), '2025-01-01');
-    await nutzer.type(screen.getByLabelText('Basiszinssatz (%)'), '2,58');
+    await nutzer.type(screen.getByLabelText('Basiszinssatz'), '2,58');
     await nutzer.click(screen.getByRole('button', { name: 'Satz eintragen' }));
     expect(screen.getByText('2,58 %')).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
@@ -769,10 +782,10 @@ describe('Sätze je Einstufung unter „Weitere Angaben“ (Linie „Lot“)', (
   it('klappt die Sätze je Einstufung zu, solange keiner eingetragen ist', async () => {
     firma = { id: 'perl', name: 'Perl Installationen', rates: { fach: 78, helper: 52 } as never };
     zeige('saetze');
-    await screen.findByLabelText('Monteur / Facharbeiter (€/h)');
+    await screen.findByLabelText('Monteur / Facharbeiter');
     // Gegenprobe zum Umbau: vorher standen die Felder offen in der Karte.
-    expect(aufklapper('Obermonteur (€/h)')).not.toBeNull();
-    expect(aufklapper('Obermonteur (€/h)').open).toBe(false);
+    expect(aufklapper('Obermonteur')).not.toBeNull();
+    expect(aufklapper('Obermonteur').open).toBe(false);
   });
 
   it('öffnet sie, sobald ein Satz je Einstufung gespeichert ist — nichts verschwindet', async () => {
@@ -781,8 +794,8 @@ describe('Sätze je Einstufung unter „Weitere Angaben“ (Linie „Lot“)', (
       rates: { fach: 78, helper: 52, stufen: { obermonteur: 85 } } as never,
     };
     zeige('saetze');
-    await waitFor(() => expect(feld('Obermonteur (€/h)').value).toBe('85'));
-    expect(aufklapper('Obermonteur (€/h)').open).toBe(true);
+    await waitFor(() => expect(feld('Obermonteur').value).toBe('85'));
+    expect(aufklapper('Obermonteur').open).toBe(true);
   });
 });
 
@@ -828,5 +841,86 @@ describe('P10: speichert eine Karte, bleiben Eingaben der anderen stehen', () =>
     firma = { ...firma, wochenplanFuerAlle: true };
     rerender(<ToastProvider><SettingsView teil="personal" /></ToastProvider>);
     await waitFor(() => expect(feld('Alle Mitarbeiter sehen den Wochenplan (nur lesen)')).toBeChecked());
+  });
+});
+
+/*
+  PAKET 20. Gegenprobe: am Stand davor heißen die Felder „Monteur /
+  Facharbeiter (€/h)“, es gibt kein Raster, die Beispielrechnung ist kein
+  Baustein, und die Regel der Vorsätze steht immer da.
+*/
+describe('Paket 20: Einheit im Feld, Raster, Regel erst beim Fehler', () => {
+  it('die Einheit steht als Beigabe da, der Wert bleibt die Zahl (D3-C12)', async () => {
+    const nutzer = userEvent.setup();
+    firma = { id: 'perl', name: 'Perl Installationen', rates: { fach: 78 } as Company['rates'] };
+    zeige();
+    expect(feld('Monteur / Facharbeiter')).toHaveValue('78');
+    expect(feld('Monteur / Facharbeiter')).toHaveAccessibleDescription('€/h');
+    // Bleibt gleich: gespeichert wird die Zahl, getippt „79“.
+    await nutzer.clear(feld('Monteur / Facharbeiter'));
+    await nutzer.type(feld('Monteur / Facharbeiter'), '79');
+    await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+    expect((updateCompany.mock.calls[0][1] as { rates: { fach: number } }).rates.fach).toBe(79);
+  });
+
+  it('die Beispielrechnung ist die Tabelle aus dem Baustein (V-8)', () => {
+    firma = { id: 'perl', name: 'Perl Installationen', rates: { fach: 80, nightSurcharge: 0.5, emergencySurcharge: 1 } as Company['rates'] };
+    zeige();
+    const tabelle = screen.getByRole('table', { name: 'So wird ein Monteur verrechnet' });
+    expect(tabelle).toHaveClass('tabelle');
+    expect([...tabelle.querySelectorAll('tr')].map((z) => z.textContent)).toEqual([
+      'Regulär80,00 €/h', 'Nachtarbeit120,00 €/h', 'Notdienst160,00 €/h', 'Notdienst in der Nacht200,00 €/h',
+    ]);
+  });
+
+  const mahnfelder = () => within(screen.getByRole('group', { name: 'Mahnspesen' })).getAllByRole('textbox').map((f) => f.id);
+
+  it('die Mahnspesen stehen als Raster; beim Tabben bleiben erst alle Firmen-, dann alle Privatfelder (D3-P12)', () => {
+    zeige('rechnung');
+    expect(mahnfelder()).toEqual(['r-mahn-0', 'r-mahn-1', 'r-mahn-2', 'r-mahn-privat-0', 'r-mahn-privat-1', 'r-mahn-privat-2']);
+    expect(screen.getByRole('textbox', { name: 'Letzte Mahnung · Firmenkunden' })).toHaveAccessibleDescription('€');
+  });
+
+  it('mit der Pauschale nach § 458 UGB verliert das Raster die Firmenspalte', async () => {
+    zeige('rechnung');
+    await userEvent.click(screen.getByRole('switch', { name: /Pauschale 40 €/ }));
+    expect(mahnfelder()).toEqual(['r-mahn-privat-0', 'r-mahn-privat-1', 'r-mahn-privat-2']);
+    expect(screen.queryByText('Firmenkunden')).toBeNull();
+  });
+
+  it('der Schalter sagt, dass er noch nicht gespeichert ist — bis man ihn zurückstellt (D4-B1)', async () => {
+    zeige('rechnung');
+    const s = screen.getByRole('switch', { name: /Pauschale 40 €/ });
+    expect(s).not.toHaveAccessibleDescription();
+    await userEvent.click(s);
+    expect(s).toHaveAccessibleDescription('noch nicht gespeichert');
+    await userEvent.click(s);
+    expect(screen.queryByText('noch nicht gespeichert')).toBeNull();
+  });
+
+  it('die Regel der Vorsätze steht da, wenn ein getipptes Zeichen wegfällt (D3-T21)', async () => {
+    const nutzer = userEvent.setup();
+    zeige('nummern');
+    const angebote = feld('Angebote');
+    expect(screen.queryByText(/Möglich sind Großbuchstaben/)).toBeNull();
+    await nutzer.clear(angebote);
+    await nutzer.type(angebote, 'KÜ');
+    expect(angebote).toHaveValue('K');
+    expect(angebote).toHaveAccessibleDescription('Möglich sind Großbuchstaben, Ziffern und Bindestrich, höchstens 6 Zeichen.');
+    await nutzer.type(angebote, 'D');
+    expect(angebote).not.toHaveAccessibleDescription();
+  });
+
+  it('ein Bindestrich lässt sich tippen; am Ende fällt er beim Verlassen weg', async () => {
+    const nutzer = userEvent.setup();
+    zeige('nummern');
+    const angebote = feld('Angebote');
+    await nutzer.clear(angebote);
+    await nutzer.type(angebote, 'kd-1');
+    expect(angebote).toHaveValue('KD-1');
+    await nutzer.clear(angebote);
+    await nutzer.type(angebote, 'kd-');
+    await nutzer.tab();
+    expect(angebote).toHaveValue('KD');
   });
 });

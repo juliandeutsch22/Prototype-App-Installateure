@@ -1409,5 +1409,387 @@
     "text": "Planlinie · B5 Achskreis und B6 Stückliste",
     "seit": "2026-11-29",
     "grund": "E103 (25.12.2026): der Achskreis entfällt; das Musterblatt ist da und heißt „Planlinie · B5 Gruppe und B6 Stückliste“."
+  },
+  {
+    "datei": "src/app/App.tsx",
+    "art": "knopf",
+    "text": "Abmelden",
+    "seit": "2026-11-29",
+    "grund": "D4-B12 (25.12.2026): „Abmelden“ steht auf jeder Zwischenseite der Anmeldung wie vorher, jetzt einmal in `AnmeldeHuelle.tsx`."
+  },
+  {
+    "datei": "src/features/auth/ZweiFaktorSeite.tsx",
+    "art": "knopf",
+    "text": "Abmelden",
+    "seit": "2026-11-29",
+    "grund": "D4-B12 (25.12.2026): „Abmelden“ steht auf jeder Zwischenseite der Anmeldung wie vorher, jetzt einmal in `AnmeldeHuelle.tsx`."
+  },
+  {
+    "datei": "src/features/auth/ZweiFaktorSeite.tsx",
+    "art": "seite",
+    "text": "Zwei-Faktor-Anmeldung",
+    "seit": "2026-11-29",
+    "grund": "D4-B12 (25.12.2026): derselbe Titel steht in der gemeinsamen Hülle der Anmeldung (`AnmeldeHuelle.tsx`, `titel`)."
+  },
+  {
+    "datei": "src/features/auth/PasswortAendern.tsx",
+    "art": "blatt",
+    "text": "Passwort vergeben|Passwort ändern",
+    "seit": "2026-11-29",
+    "grund": "D4-B12 (25.12.2026): „Passwort vergeben“ (erstes Passwort) steht als Titel in der Hülle der Anmeldung, „Passwort ändern“ bleibt das Blatt unter Mein Konto."
+  },
+  {
+    "datei": "src/features/nachrichten/MeineNachrichten.tsx",
+    "art": "blatt",
+    "text": "Meine Nachrichten",
+    "seit": "2026-11-29",
+    "grund": "D4-I9 (25.12.2026): eine Zeile im Blatt „Konto“ mit demselben Namen und demselben Knopf „Meine Nachrichten exportieren“."
+  },
+  {
+    "datei": "src/features/papierkorb/PapierkorbFristKarte.tsx",
+    "art": "beschriftung",
+    "text": "Papierkorb: Hinweis nach … Tagen (leer = kein Hinweis)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-T16 (25.12.2026): das Feld heißt „Hinweis nach“ mit „Tagen“ im Feld und „Leer = kein Hinweis.“ darunter; „Papierkorb“ sagt die Karte."
+  },
+  {
+    "datei": "src/features/plattform/BasiszinsZentral.tsx",
+    "art": "beschriftung",
+    "text": "Basiszinssatz (%)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/plattform/BetriebVerwalten.tsx",
+    "art": "beschriftung",
+    "text": "Frist (Tage)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/BasiszinsVerlauf.tsx",
+    "art": "beschriftung",
+    "text": "Basiszinssatz (%)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/KatalogEinstellungenKarte.tsx",
+    "art": "beschriftung",
+    "text": "Preissprung ab (%)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/KatalogEinstellungenKarte.tsx",
+    "art": "beschriftung",
+    "text": "Preisstand gilt höchstens (Tage)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/KontenrahmenView.tsx",
+    "art": "beschriftung",
+    "text": "Satz %",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/KontenrahmenView.tsx",
+    "art": "beschriftung",
+    "text": "Steuersatz %",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/LohnregelnKarte.tsx",
+    "art": "beschriftung",
+    "text": "{…} (Std.)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/LohnregelnKarte.tsx",
+    "art": "beschriftung",
+    "text": "Durchrechnung für den Schnitt von 48 Std. (Wochen)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/LohnregelnKarte.tsx",
+    "art": "beschriftung",
+    "text": "Vollzeit je Woche (Std.)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/MaterialaufschlagFelder.tsx",
+    "art": "beschriftung",
+    "text": "Aufschlag (%)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung. Die Karte liegt in `MaterialaufschlagKarte.tsx`."
+  },
+  {
+    "datei": "src/features/settings/MaterialaufschlagFelder.tsx",
+    "art": "beschriftung",
+    "text": "Standard-Aufschlag (%)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung. Die Karte liegt in `MaterialaufschlagKarte.tsx`."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "{…} (€/h)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Helfer (€/h)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Kosten {…} (€)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Kosten Facharbeiterstunde (€)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Kosten Helferstunde (€)",
+    "ziel": "ZahlFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Monteur / Facharbeiter (€/h)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Nachtarbeit (%)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Notdienst (%)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Skonto (%)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Skontofrist (Tage)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Zahlungsziel (Tage)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/TimerEinstellungen.tsx",
+    "art": "beschriftung",
+    "text": "Erinnern nach (Minuten)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung."
+  },
+  {
+    "datei": "src/features/settings/SonderurlaubKarte.tsx",
+    "art": "beschriftung",
+    "text": "Kürzung vorschlagen ab (Kalendertage unbezahlt am Stück)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D3-C12 (25.12.2026): das Feld ist da; die Einheit steht im Feld neben der Zahl statt in Klammern in der Beschriftung. „Kalendertage unbezahlt am Stück“ steht darunter."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "{…} · Firmenkunden (€)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-P12 (25.12.2026): dieselben sechs Felder stehen als Raster aus Mahnstufe und Kundenart; „€“ steht im Feld, der Name für die Vorlesehilfe nennt beides."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "{…} · Privatkunden (€)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "D3-P12 (25.12.2026): dieselben sechs Felder stehen als Raster aus Mahnstufe und Kundenart; „€“ steht im Feld, der Name für die Vorlesehilfe nennt beides."
+  },
+  {
+    "datei": "src/features/settings/MaterialaufschlagFelder.tsx",
+    "art": "knopf",
+    "text": "Warengruppe hinzufügen",
+    "seit": "2026-11-29",
+    "grund": "E-N, D3-B15 (25.12.2026): der Knopf ist der Kreis im Kopf des Blatts („Warengruppe hinzufügen“). Die Karte liegt in `MaterialaufschlagKarte.tsx`."
+  },
+  {
+    "datei": "src/features/settings/KontenrahmenView.tsx",
+    "art": "knopf",
+    "text": "+ Anzahlungskonto",
+    "seit": "2026-11-29",
+    "grund": "E-N, D3-B15 (25.12.2026): der Knopf ist der Kreis im Kopf des Blatts („Anzahlungskonto hinzufügen“)."
+  },
+  {
+    "datei": "src/features/settings/KontenrahmenView.tsx",
+    "art": "knopf",
+    "text": "+ Steuersatz",
+    "seit": "2026-11-29",
+    "grund": "E-N, D3-B15 (25.12.2026): der Knopf ist der Kreis im Kopf des Blatts („Steuersatz hinzufügen“)."
+  },
+  {
+    "datei": "src/features/settings/FirmendatenView.tsx",
+    "art": "beschriftung",
+    "text": "Hauptfarbe (#rrggbb)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D4-T15 (25.12.2026): das Feld ist da, mit der Farbe als Probe darin (`FarbFeld`); das Format „#rrggbb“ steht als Beispiel im leeren Feld."
+  },
+  {
+    "datei": "src/features/settings/FirmendatenView.tsx",
+    "art": "beschriftung",
+    "text": "Akzentfarbe (#rrggbb)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D4-T15 (25.12.2026): das Feld ist da, mit der Farbe als Probe darin (`FarbFeld`); das Format „#rrggbb“ steht als Beispiel im leeren Feld."
+  },
+  {
+    "datei": "src/features/settings/FirmendatenView.tsx",
+    "art": "beschriftung",
+    "text": "Schrift auf der Hauptfarbe",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D4-T15 (25.12.2026): das Feld ist da, mit der Farbe als Probe darin (`FarbFeld`); das Format „#rrggbb“ steht als Beispiel im leeren Feld."
+  },
+  {
+    "datei": "src/features/settings/FirmendatenView.tsx",
+    "art": "beschriftung",
+    "text": "Schrift auf der Akzentfarbe",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D4-T15 (25.12.2026): das Feld ist da, mit der Farbe als Probe darin (`FarbFeld`); das Format „#rrggbb“ steht als Beispiel im leeren Feld."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "blatt",
+    "text": "Darstellung und Bewegung",
+    "seit": "2026-11-29",
+    "grund": "D1-T18 (25.12.2026): das Blatt heißt „Darstellung“; eine eigene Wahl für Bewegung gab es darin nie."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "blatt",
+    "text": "Kommen die Meldungen an?",
+    "seit": "2026-11-29",
+    "grund": "D4-T16 (25.12.2026): aufklappbar unter „Dieses Gerät“ als „Prüfen, ob Meldungen ankommen“; offen, sobald etwas nicht durchkam."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "blatt",
+    "text": "Passwort",
+    "seit": "2026-11-29",
+    "grund": "D4-I9 (25.12.2026): eine Zeile im Blatt „Konto“ mit demselben Knopf „Passwort ändern“."
+  },
+  {
+    "datei": "src/features/settings/NotificationSettings.tsx",
+    "art": "blatt",
+    "text": "Auf allen Geräten",
+    "seit": "2026-11-29",
+    "grund": "D4-I9 (25.12.2026): eine Zeile im Blatt „Konto“ mit demselben Knopf „Auf allen Geräten abmelden“."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Betrieben",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Betrieben",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Betrieben",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Supportzugängen",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Supportzugängen",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
+  },
+  {
+    "datei": "src/features/plattform/PlattformView.tsx",
+    "art": "knopf",
+    "text": "Zu den Supportzugängen",
+    "seit": "2026-11-29",
+    "grund": "D4-B9 (25.12.2026): der Rückweg steht als Dachzeile über dem Titel, einmal für alle Teilseiten, mit demselben Namen."
   }
 ]

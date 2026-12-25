@@ -13,6 +13,7 @@ import {
 } from '@/lib/db/support';
 import type { WithId } from '@/lib/db/core';
 import { grundAus } from '@/lib/fehlerGrund';
+import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import PageHeader from '@/components/PageHeader';
@@ -79,8 +80,8 @@ export default function SupportzugangView() {
   }
 
   useEffect(() => {
-    laden().catch((e: Error) => {
-      setFehler(e.message);
+    laden().catch((e) => {
+      setFehler(grundAus(e, 'Die Supportzugänge konnten nicht geladen werden.'));
       setListe([]);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +104,7 @@ export default function SupportzugangView() {
       window.dispatchEvent(new Event(SUPPORT_GEAENDERT));
       toast.success('Einblick gewährt');
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Der Einblick wurde nicht gewährt.'));
     } finally {
       setLaeuft(false);
     }
@@ -133,7 +134,7 @@ export default function SupportzugangView() {
       window.dispatchEvent(new Event(SUPPORT_GEAENDERT));
       toast.success('Zugang beendet');
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Der Zugang wurde nicht beendet.'));
     } finally {
       setLaeuft(false);
     }
@@ -178,25 +179,28 @@ export default function SupportzugangView() {
         {liste === null ? (
           <SkeletonList rows={2} />
         ) : offen ? (
-          <div className="space-y-4">
+          <div className="formular space-y-4">
             <div>
               <p className="text-fliess">
                 <strong>Grund:</strong> {offen.grund}
               </p>
               <p className="mt-1 text-meta text-ink-muted">
-                {offen.notzugang
-                  ? 'Notzugang — vom Support geöffnet, weil der Betrieb nicht selbst freigeben konnte.'
-                  : 'Vom Betrieb gewährt'}{' '}
-                ·{' '}
-                {offen.stufe === 'mitarbeiten'
-                  ? 'Mitarbeiten — er kann auch ändern'
-                  : 'Ansehen — er kann nichts ändern'}{' '}
-                · gilt bis {zeit(offen.giltBis)}
+                <Angaben teile={[
+                  offen.notzugang
+                    ? 'Notzugang — vom Support geöffnet, weil der Betrieb nicht selbst freigeben konnte.'
+                    : 'Vom Betrieb gewährt',
+                  offen.stufe === 'mitarbeiten'
+                    ? 'Mitarbeiten — er kann auch ändern'
+                    : 'Ansehen — er kann nichts ändern',
+                  `gilt bis ${zeit(offen.giltBis)}`,
+                ]} />
               </p>
             </div>
-            <Button variant="danger" loading={laeuft} onClick={() => void beenden(offen.id)}>
-              Zugang sofort beenden
-            </Button>
+            <div className="flex justify-end">
+              <Button variant="danger" loading={laeuft} onClick={() => void beenden(offen.id)}>
+                Zugang sofort beenden
+              </Button>
+            </div>
           </div>
         ) : (
           <form className="formular space-y-4" onSubmit={(e) => void gewaehren(e)}>
@@ -274,9 +278,12 @@ export default function SupportzugangView() {
                 </option>
               ))}
             </SelectField>
-            <Button type="submit" loading={laeuft} disabled={grund.trim() === ''}>
-              Einblick gewähren
-            </Button>
+            {/* Der Hauptknopf steht rechts am Ende des Formulars, wie überall (D4-B7). */}
+            <div className="fuss-aktionen">
+              <Button type="submit" loading={laeuft} disabled={grund.trim() === ''}>
+                Einblick gewähren
+              </Button>
+            </div>
           </form>
         )}
       </Card>
@@ -286,7 +293,7 @@ export default function SupportzugangView() {
         hint="Je Zugang steht hier, WOFÜR er gewährt wurde, WIE LANGE er galt — und welche Bereiche darin geöffnet wurden. Gezählt wird jeder einzelne Aufruf; angehängt wird, geändert nie. Auch wir können hier nichts nachbessern."
       >
         {(liste ?? []).length === 0 ? (
-          <p className="text-meta text-ink-muted">
+          <p className="text-fliess text-ink-muted">
             Noch nie Einblick gewährt. Hier steht später jeder Zugang mit dem, was darin
             angesehen wurde.
           </p>
@@ -353,7 +360,7 @@ export default function SupportzugangView() {
                         ? 'Nichts angesehen.'
                         : `Angesehen: ${dazu
                             .map((b) => `${b.bereich} ${b.anzahl}×`)
-                            .join(' · ')} — zuletzt ${zeit(
+                            .join(', ')} — zuletzt ${zeit(
                             Math.max(...dazu.map((b) => Date.parse(b.zuletzt))),
                           )}`}
                     </p>

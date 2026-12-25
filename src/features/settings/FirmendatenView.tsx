@@ -4,7 +4,9 @@ import { updateCompany } from '@/lib/db/company';
 import { isTopLevel } from '@/lib/permissions';
 import { logoAufbereiten, LogoFehler, dataUrlBytes } from '@/lib/logoAufbereiten';
 import { istZeichenbar } from '@/lib/pdfBriefkopf';
-import { urteil } from '@/lib/kontrast';
+import { hexZuRgb, urteil } from '@/lib/kontrast';
+import type { Company } from '@/types';
+import { BriefkopfVorschau, FussVorschau } from './BelegVorschau';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import BrandLogo from '@/components/BrandLogo';
@@ -28,6 +30,33 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import { bicFehler, ibanAnzeige, ibanFehler, ibanNormal } from '@shared/iban';
 import Schalter from '@/components/Schalter';
+
+/**
+ * Eine Farbe mit Probe im Feld (D4-T15). Das Format stand in der
+ * Beschriftung („#rrggbb“) — jetzt sagt es der Platzhalter vorher und der
+ * Satz am Feld, wenn die Eingabe keine Farbe ist.
+ */
+function FarbFeld({ id, label, placeholder, wert, onChange }: { id: string; label: string; placeholder: string; wert: string; onChange: (wert: string) => void }) {
+  const gueltig = hexZuRgb(wert) !== null;
+  const falsch = wert.trim() !== '' && !gueltig;
+  return (
+    <div>
+      <div className="farb-feld">
+        <InputField
+          id={id}
+          label={label}
+          placeholder={placeholder}
+          value={wert}
+          aria-invalid={falsch ? true : undefined}
+          aria-describedby={falsch ? `${id}-fehler` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {gueltig && <span className="farb-probe" aria-hidden="true" style={{ backgroundColor: wert.trim().startsWith('#') ? wert.trim() : `#${wert.trim()}` }} />}
+      </div>
+      {falsch && <Hinweislinie stufe="fehl" id={`${id}-fehler`}>Als # und sechs Stellen, z. B. {placeholder}.</Hinweislinie>}
+    </div>
+  );
+}
 
 /**
  * Die Stammdaten des Betriebs — was auf Rechnung, Stundenbericht und
@@ -305,6 +334,13 @@ export default function FirmendatenView() {
     }
   }
 
+  // Was die Felder gerade ergeben — in der Form, in der der Beleg den Betrieb liest.
+  const vorschau: Company = {
+    ...company, id: company?.id ?? '', name: name.trim(), addressLine: adresseZeile(adresse) ?? '', contactLine: contactLine.trim(), logoUrl,
+    bankName: bankName.trim(), iban: ibanNormal(iban), bic: ibanNormal(bic), vatId: vatId.trim(),
+    companyRegister: companyRegister.trim(), firmenbuchgericht: firmenbuchgericht.trim(),
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -355,9 +391,6 @@ export default function FirmendatenView() {
             />
             <div className="sm:col-span-2">
               <AdressteileFelder idPrefix="fd-adresse" wert={adresse} onChange={setAdresse} />
-              {adresseZeile(adresse) && (
-                <p className="mt-1 text-meta text-ink-muted">Im Briefkopf: {adresseZeile(adresse)}</p>
-              )}
             </div>
             <InputField
               id="fd-kontakt"
@@ -367,6 +400,7 @@ export default function FirmendatenView() {
               onChange={(e) => setContactLine(e.target.value)}
             />
           </FormGrid>
+          <BriefkopfVorschau betrieb={vorschau} />
           </div>
         </Card>
 
@@ -465,7 +499,7 @@ export default function FirmendatenView() {
 
         <Card
           title="Rechnungsangaben"
-          hint="UID, Firmenbuchnummer und Firmenbuchgericht (§ 14 UGB) stehen im Fuß jedes Belegs, die Bankverbindung im Zahlungshinweis. „Im Firmenbuch eingetragen“ ist vorbelegt nach der Rechtsform im Namen (GmbH, KG, OG, e.U. …); ein eingetragenes Einzelunternehmen ohne Zusatz im Namen setzt den Haken selbst. Dann mahnen Rechnungen und Startseite Firmenbuchnummer und -gericht an. Bei GmbH, FlexCo, AG, SE, KG, OG und Genossenschaft ist der Haken fest gesetzt — außer der Name sagt „in Gründung“ oder „i. G.“."
+          hint="UID, Firmenbuchnummer und Firmenbuchgericht (§ 14 UGB) stehen im Fuß jedes Belegs, die Bankverbindung im Zahlungshinweis. „Im Firmenbuch eingetragen“ ist vorbelegt nach der Rechtsform im Namen (GmbH, KG, OG, e.U. …); ein eingetragenes Einzelunternehmen ohne Zusatz im Namen setzt den Haken selbst. Firmenbuchnummer und -gericht gehören dann auf jede Rechnung; Rechnungen und Startseite mahnen sie an. Bei GmbH, FlexCo, AG, SE, KG, OG und Genossenschaft ist der Haken fest gesetzt — außer der Name sagt „in Gründung“ oder „i. G.“."
         >
           <div className="formular">
           <FormGrid>
@@ -487,14 +521,14 @@ export default function FirmendatenView() {
                 id="fd-firmenbuch"
                 label="Im Firmenbuch eingetragen"
                 an={gesperrt ? true : eingetragen}
+                gespeichert={gesperrt ? undefined : firmenbuchEingetragen(company)}
                 gesperrt={!!gesperrt}
                 aria-describedby={gesperrt || gruendung ? 'fd-firmenbuch-grund' : undefined}
                 onChange={(wert) => setEingetragen(wert)}
               />
               {gesperrt && (
                 <p id="fd-firmenbuch-grund" className="mt-1 text-meta text-ink-muted">
-                  Eine {gesperrt} ist immer im Firmenbuch eingetragen. Firmenbuchnummer und -gericht gehören
-                  auf jede Rechnung.
+                  Eine {gesperrt} ist immer im Firmenbuch eingetragen.
                 </p>
               )}
               {gruendung && (
@@ -579,6 +613,7 @@ export default function FirmendatenView() {
               onChange={(e) => setBankName(e.target.value)}
             />
           </FormGrid>
+          <FussVorschau betrieb={vorschau} />
           </div>
         </Card>
 
@@ -604,13 +639,7 @@ export default function FirmendatenView() {
         >
           <div className="formular">
           <FormGrid>
-            <InputField
-              id="fd-brand"
-              label="Hauptfarbe (#rrggbb)"
-              placeholder="#0f4552"
-              value={brandColor}
-              onChange={(e) => setBrandColor(e.target.value)}
-            />
+            <FarbFeld id="fd-brand" label="Hauptfarbe" placeholder="#0f4552" wert={brandColor} onChange={setBrandColor} />
             {/*
               „Schrift darauf" stand zweimal wortgleich da — einmal zur Haupt-,
               einmal zur Akzentfarbe. Auf dem Bildschirm ordnet die Nähe das
@@ -618,27 +647,9 @@ export default function FirmendatenView() {
               und sagt beide Male dasselbe. Jetzt benennt jedes Feld die Farbe,
               zu der es gehört.
             */}
-            <InputField
-              id="fd-brand-fg"
-              label="Schrift auf der Hauptfarbe"
-              placeholder="#ffffff"
-              value={brandForeground}
-              onChange={(e) => setBrandForeground(e.target.value)}
-            />
-            <InputField
-              id="fd-accent"
-              label="Akzentfarbe (#rrggbb)"
-              placeholder="#00778a"
-              value={accentColor}
-              onChange={(e) => setAccentColor(e.target.value)}
-            />
-            <InputField
-              id="fd-accent-fg"
-              label="Schrift auf der Akzentfarbe"
-              placeholder="#ffffff"
-              value={accentForeground}
-              onChange={(e) => setAccentForeground(e.target.value)}
-            />
+            <FarbFeld id="fd-brand-fg" label="Schrift auf der Hauptfarbe" placeholder="#ffffff" wert={brandForeground} onChange={setBrandForeground} />
+            <FarbFeld id="fd-accent" label="Akzentfarbe" placeholder="#00778a" wert={accentColor} onChange={setAccentColor} />
+            <FarbFeld id="fd-accent-fg" label="Schrift auf der Akzentfarbe" placeholder="#ffffff" wert={accentForeground} onChange={setAccentForeground} />
           </FormGrid>
 
           <div className="mt-4 space-y-3">
@@ -663,12 +674,13 @@ export default function FirmendatenView() {
                   >
                     {bezeichnung}
                   </span>
-                  <span
+                  {/* Was an einer Eingabe nicht stimmt, steht an ihrem Feld; hier nur das Paar. */}
+                  {u.verhaeltnis !== null && <span
                     className={`text-meta ${u.reicht ? 'text-ink-muted' : 'text-warning'}`}
                     role={u.reicht ? undefined : 'alert'}
                   >
                     {u.text}
-                  </span>
+                  </span>}
                 </div>
               );
             })}

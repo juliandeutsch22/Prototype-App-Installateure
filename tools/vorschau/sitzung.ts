@@ -39,8 +39,8 @@ export const zweiterFaktorStand = async () => ({
 const QR_PLATZHALTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 176"><rect width="176" height="176" fill="#eee" stroke="#999"/><text x="88" y="92" font-family="sans-serif" font-size="14" text-anchor="middle" fill="#555">Vorschau</text></svg>')}`;
 export const einrichtenBeginnen = async () => ({ faktorId: 'vorschau', qrCode: QR_PLATZHALTER, geheimnis: 'VORSCHAU-KEIN-GEHEIMNIS' });
 // Nach dem Bestätigen die Wiederherstellungscodes (Paket 8) — mit einer leeren Liste stand dort eine leere Seite.
-export const einrichtenBestaetigen = async () => Array.from({ length: 10 }, (_, i) => `DEMO-KEIN-CODE-${i + 1}`);
-export const neueCodes = async () => Array.from({ length: 10 }, (_, i) => `DEMO-KEIN-CODE-${i + 1}`);
+export const einrichtenBestaetigen = async () => Array.from({ length: 10 }, (_, i) => `DEMO-${String(i + 1).padStart(4, '0')}`);
+export const neueCodes = async () => Array.from({ length: 10 }, (_, i) => `DEMO-${String(i + 1).padStart(4, '0')}`);
 export const codePruefen = async () => {};
 export const codeEinloesen = async () => {};
 export const zweitenFaktorAusschalten = async () => {};

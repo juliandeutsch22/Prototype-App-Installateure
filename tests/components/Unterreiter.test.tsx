@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { unterseitenFuer } from '@/app/navigation';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import type { Role } from '@/types';
@@ -263,5 +264,71 @@ describe('Unterreiter — Leiste unter dem Seitenkopf (E31)', () => {
     const leiste = screen.getByRole('navigation', { name: 'Bereiche' });
     expect(leiste.closest('.plankopf')).toBeNull();
     expect(leiste.compareDocumentPosition(screen.getByText('Meldungen-Inhalt')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/*
+  DIE LISTE NEBEN DEM INHALT AB 1.200 px (D4-I2, Paket 20). Gegenprobe: am
+  Stand davor gibt es `gruppen` nicht — am Schreibtisch stehen die Reiter der
+  eigenen Gruppe, jede andere Seite ist zwei Klicks entfernt.
+*/
+describe('Unterreiter — Liste am Schreibtisch (D4-I2)', () => {
+  const nachbarn = (aktiv: string, pfad: string) => pfad === 'uebersicht' || pfad === aktiv;
+  const GRUPPEN = [{ titel: 'Dein Konto', pfade: ['meldungen'] }, { titel: 'Geld', pfade: ['saetze'] }, { titel: 'Zugriff', pfade: ['module'] }];
+  let melden: Array<() => void> = [];
+  let breit = true;
+  beforeEach(() => {
+    breit = true; melden = [];
+    vi.stubGlobal('matchMedia', (q: string) => ({ get matches() { return q.includes('1200') && breit; }, addEventListener: (_: string, f: () => void) => { melden.push(f); }, removeEventListener: () => undefined }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const mit = (pfad: string, elemente: Record<string, React.ReactNode> = ELEMENTE) => render(
+    <MemoryRouter initialEntries={[pfad]}>
+      <Routes><Route path="/settings/*" element={<Unterreiter basis="/settings" elemente={elemente} nachbarn={nachbarn} gruppen={GRUPPEN} />} /></Routes>
+    </MemoryRouter>,
+  );
+
+  it('zeigt alle erlaubten Seiten nach Gruppen, die offene markiert; ein Klick genügt', async () => {
+    rolle = 'Administrator';
+    mit('/settings/saetze');
+    const liste = await screen.findByRole('navigation', { name: 'Bereiche' });
+    const namen = within(liste).getAllByRole('link').map((l) => l.textContent);
+    // Dieselben Seiten wie `navigation.ts`, nur nach Gruppen geordnet.
+    expect([...namen].sort()).toEqual(unterseitenFuer('/settings', 'Administrator').map((s) => s.label).sort());
+    expect(namen[0]).toBe('Übersicht');
+    expect(within(liste).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Dein Konto', 'Geld', 'Zugriff']);
+    expect(within(liste).getByRole('link', { current: 'page' })).toHaveTextContent('Sätze und Kosten');
+    await userEvent.click(within(liste).getByRole('link', { name: 'Module' }));
+    expect(await screen.findByText('Module-Inhalt')).toBeInTheDocument();
+  });
+
+  it('die Buchhaltung sieht darin nur, was sie öffnen darf', async () => {
+    rolle = 'Buchhaltung';
+    mit('/settings/meldungen');
+    const liste = await screen.findByRole('navigation', { name: 'Bereiche' });
+    expect(within(liste).queryByRole('link', { name: 'Sätze und Kosten' })).toBeNull();
+    expect(within(liste).queryByRole('group', { name: 'Geld' })).toBeNull();
+  });
+
+  it('auf der Übersicht und für den Monteur keine Liste', async () => {
+    rolle = 'Administrator';
+    const { unmount } = mit('/settings');
+    expect(await screen.findByText('Uebersicht-Inhalt')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    unmount();
+    rolle = 'Mitarbeiter';
+    mit('/settings');
+    expect(await screen.findByText('Meldungen-Inhalt')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  it('beim Drehen des Tablets wechselt nur die Navigation — die Eingabe bleibt', async () => {
+    rolle = 'Administrator';
+    mit('/settings/saetze', { ...ELEMENTE, saetze: <input aria-label="Satz" /> });
+    await userEvent.type(await screen.findByLabelText('Satz'), '78');
+    breit = false;
+    act(() => melden.forEach((f) => f()));
+    expect(within(screen.getByRole('navigation', { name: 'Bereiche' })).getAllByRole('link').map((l) => l.textContent)).toEqual(['Übersicht', 'Sätze und Kosten']);
+    expect(screen.getByLabelText('Satz')).toHaveValue('78');
   });
 });
