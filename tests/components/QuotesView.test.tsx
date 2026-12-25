@@ -2490,8 +2490,11 @@ describe('Ein offenes Formular und der nächste Weg hinein', () => {
     await weg('Nr8');
     await screen.findByText('Angebot AN-2026-0008 bearbeiten');
     await userEvent.type(screen.getByLabelText('Anmerkungen'), 'Zufahrt');
+    vi.mocked(window.scrollTo).mockClear();
     await weg('Nr8');
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/quotes$/));
+    // Hinauf zum Formular führt der Weg trotzdem.
+    expect(window.scrollTo).toHaveBeenCalled();
     expect(screen.getByLabelText('Anmerkungen')).toHaveValue('Zufahrt');
     expect(screen.queryByRole('dialog', FRAGE)).toBeNull();
     await weg('Palette');

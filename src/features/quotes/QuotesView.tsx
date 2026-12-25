@@ -597,7 +597,8 @@ export default function QuotesView() {
       window.scrollTo?.({ top: 0 });
     };
     if (!formOffen) return oeffnen();
-    if (offenAls.current === name) return;
+    // Schon offen: nur hinauf dorthin — die Zeile, die es öffnet, steht weit darunter.
+    if (offenAls.current === name) return void window.scrollTo?.({ top: 0 });
     if (bearbeitet && beruehrt) {
       nachRueckfrage.current = oeffnen;
       setAbbrechenFragen(true);
