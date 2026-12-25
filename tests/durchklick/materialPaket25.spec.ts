@@ -175,7 +175,7 @@ test('Der Fahrer zählt vor, das Lager bucht — danach das Fahrzeug nach Bestü
   await lager.getByRole('button', { name: new RegExp(KENNZEICHEN) }).or(lager.getByRole('link', { name: new RegExp(KENNZEICHEN) })).first().click();
   await lager.getByRole('button', { name: 'Abweichungen buchen' }).click();
   await lager.getByRole('dialog', { name: 'Abweichungen buchen' }).getByRole('button', { name: 'Buchen' }).click();
-  await expect(lager.getByText(/Inventur gebucht/)).toBeVisible({ timeout: 20_000 });
+  await expect(lager.getByText(/Zählliste gebucht/)).toBeVisible({ timeout: 20_000 });
   expect(await imBus()).toBe(3);
 
   // Bestückung festlegen und auffüllen.

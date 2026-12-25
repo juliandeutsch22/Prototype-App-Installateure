@@ -5,11 +5,12 @@ import type { WithId } from '@/lib/db/core';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { Masslinie } from '@/components/Planlinie';
+import { Weg } from '@/components/Lotwege';
 import Metric, { MetricRow } from '@/components/Metric';
-import { InputField, SelectField } from '@/components/Field';
+import { Beschriftung, InputField, SelectField } from '@/components/Field';
 import InfoHint from '@/components/InfoHint';
-import { Marke, Warnung } from '@/components/Badge';
-import { ErrorState } from '@/components/States';
+import { Marke, Warnung, Zustand } from '@/components/Badge';
+import { ErrorState, SkeletonList } from '@/components/States';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import IconButton from '@/components/IconButton';
 import Icon from '@/components/Icon';
@@ -20,18 +21,21 @@ import {
   layoutWarnung,
   liesDatanorm,
   ohneDoppelte,
+  type DatanormArtikel,
   type DatanormErgebnis,
 } from './datanorm';
-import { datumAusMs } from '@/lib/datum';
-import { leseZahl, zahlOder } from '@/lib/zahl';
+import { datumAT, datumAusMs } from '@/lib/datum';
+import { einheitNorm } from '@/lib/einheit';
+import { grundAus } from '@/lib/fehlerGrund';
+import { leseZahl, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { euroPreis } from '@/lib/betrag';
 import ZahlFeld from '@/components/ZahlFeld';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { MehrAnzeigen } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
+import { useAbTablet } from '@/lib/useAbTablet';
 import { useModul } from '@/lib/useModule';
 import { fmtMenge } from '@/lib/belegLayout';
-import { datumAT } from '@/lib/datum';
 import { VerkaufspreiseHinweis } from './VerkaufspreiseNachziehen';
 
 /**
@@ -54,6 +58,13 @@ type Schritt = 'datei' | 'probelauf' | 'fertig';
 
 /** Wie viele nicht verstandene Zeilen die Ansicht zeigt. */
 const ZEIGE_ZEILEN = 50;
+/** So viele Artikel zeigt die Vorschau. */
+const VORSCHAU_ZEILEN = 5;
+
+const SCHRITTFOLGE: readonly [Schritt, string][] = [['datei', 'Datei'], ['probelauf', 'Probelauf'], ['fertig', 'Übernommen']];
+
+/** Satzarten, die es gibt, die der Leser aber nicht auswertet — mit ihrem Namen, wo er feststeht. */
+const SATZART: Record<string, string> = { T: 'Langtexte', P: 'Preisänderungen', W: 'Warengruppen' };
 
 export default function KatalogImport({
   onZuordnen,
@@ -83,6 +94,9 @@ export default function KatalogImport({
   const [gelesen, setGelesen] = useState<DatanormErgebnis | null>(null);
   /** Ohne doppelte Artikelnummern (G25) — das zeigt der Probelauf, und nur das wird übernommen. */
   const ergebnis = useMemo(() => (gelesen ? ohneDoppelte(gelesen) : null), [gelesen]);
+  /** Was der Katalog zu den Artikeln der Vorschau heute sagt (D3-C8). */
+  const [bisher, setBisher] = useState<ReadonlyMap<string, dn.BisherigerArtikel>>(new Map());
+  const [satzartenOffen, setSatzartenOffen] = useState(false);
   const [saetze, setSaetze] = useState<Record<string, string>>({});
   const [fortschritt, setFortschritt] = useState<number | null>(null);
   /** Was gerade läuft: Zeilen ins Zwischenlager senden, oder sie in den Stamm übernehmen. */
@@ -113,7 +127,7 @@ export default function KatalogImport({
         setLieferanten(l);
         if (l.length === 1) setLieferant(l[0].id);
       })
-      .catch((e: Error) => setFehler(e.message));
+      .catch((e) => setFehler(grundAus(e, 'Die Großhändler konnten nicht geladen werden.')));
     dn.laeufe(betrieb, 10).then(setLaeufe).catch(() => undefined);
   }, [betrieb]);
 
@@ -165,14 +179,21 @@ export default function KatalogImport({
       const wer = await lieferantWaehlen();
       setDatei({ name: f.name, zeichensatz: roh.zeichensatz });
       setGelesen(e);
+      setSatzartenOffen(false);
 
       // Die schon hinterlegten Sätze in die Felder — sonst tippt der Betrieb
       // bei jedem Katalog dieselben Zahlen neu.
-      const vorhanden = await dn.rabattsaetze(betrieb, wer);
-      setSaetze(Object.fromEntries(vorhanden.map((r) => [r.gruppe, String(r.prozent)])));
+      const [vorhanden, heute] = await Promise.all([
+        dn.rabattsaetze(betrieb, wer),
+        // Der Vergleich ist eine Beigabe: fehlt er, zeigt die Vorschau die Datei wie bisher.
+        dn.bisherigeArtikel(betrieb, wer, ohneDoppelte(e).artikel.slice(0, VORSCHAU_ZEILEN).map((a) => a.artikelnummer))
+          .catch(() => new Map<string, dn.BisherigerArtikel>()),
+      ]);
+      setSaetze(Object.fromEntries(vorhanden.map((r) => [r.gruppe, zahlAlsText(r.prozent)])));
+      setBisher(heute);
       setSchritt('probelauf');
     } catch (e) {
-      setFehler((e as Error).message);
+      setFehler(grundAus(e, 'Die Datei konnte nicht gelesen werden.'));
     } finally {
       setBusy(false);
       if (dateiFeld.current) dateiFeld.current.value = '';
@@ -221,7 +242,7 @@ export default function KatalogImport({
       setSchritt('fertig');
       toast.success('Katalog übernommen');
     } catch (e) {
-      const grund = (e as Error).message;
+      const grund = grundAus(e, 'Der Katalog konnte nicht übernommen werden.');
       setFehler(
         laufInArbeitRef.current
           ? `${grund} — Was bis hierher übernommen ist, bleibt im Katalog; „Weiter übernehmen“ setzt beim Rest fort.`
@@ -245,7 +266,7 @@ export default function KatalogImport({
       await dn.laufVerwerfen(lauf);
     } catch (e) {
       // Als Meldung, nicht als `fehler`: nach der Übernahme steht die Maske nicht, die ihn zeigt.
-      toast.error(`Der Lauf ließ sich nicht verwerfen: ${(e as Error).message}`);
+      toast.error(grundAus(e, 'Der Lauf konnte nicht verworfen werden.'));
       return false;
     } finally {
       dn.laeufe(betrieb, 10).then(setLaeufe).catch(() => undefined);
@@ -317,82 +338,96 @@ export default function KatalogImport({
     </>
   );
 
+  // Immer an derselben Stelle, in jedem der drei Schritte: wo man steht und was noch kommt (D3-C8).
+  const stelle = SCHRITTFOLGE.findIndex(([s]) => s === schritt);
+  const weg = (
+    <div className="import-weg">
+      <Weg
+        name="Katalog einspielen"
+        schritte={SCHRITTFOLGE.map(([s, name], i) => ({
+          name,
+          stand: i < stelle || schritt === 'fertig' ? 'erledigt' : s === schritt ? 'jetzt' : 'offen',
+        }))}
+      />
+    </div>
+  );
+
   if (schritt === 'fertig' && bericht) {
+    const offen = zuordnenAn ? bericht.offenZuzuordnen ?? 0 : 0;
+    const spruenge = verlaufAn ? bericht.preisspruenge ?? 0 : 0;
+    const einheit = bericht.einheitNichtUebernommen ?? 0;
+    const einheitNamen = bericht.einheitNichtUebernommenArtikel ?? [];
     return (
       <div className="space-y-6">
         <Card title="Übernommen">
+          {weg}
           <MetricRow>
             <Metric label="Neu angelegt" value={bericht.angelegt} />
             <Metric label="Aktualisiert" value={bericht.geaendert} />
-            <Metric label="Ausgelaufen" value={bericht.ausgelaufen} />
-            <Metric
-              label="Ohne Einkaufspreis"
-              value={bericht.ohneRabattsatz}
-              tone={bericht.ohneRabattsatz > 0 ? 'warning' : 'default'}
-            />
-            {zuordnenAn && (bericht.offenZuzuordnen ?? 0) > 0 && (
-              <Metric label="Offen zuzuordnen" value={bericht.offenZuzuordnen ?? 0} tone="warning" />
-            )}
-            {verlaufAn && (bericht.preisspruenge ?? 0) > 0 && (
-              <Metric label="Preissprünge" value={bericht.preisspruenge ?? 0} tone="warning" />
-            )}
-            {(bericht.einheitNichtUebernommen ?? 0) > 0 && (
-              <Metric label="Einheit nicht übernommen" value={bericht.einheitNichtUebernommen ?? 0} tone="warning" />
-            )}
+            {bericht.ausgelaufen > 0 && <Metric label="Ausgelaufen" value={bericht.ausgelaufen} />}
+            {bericht.ohneRabattsatz > 0 && <Metric label="Ohne Einkaufspreis" value={bericht.ohneRabattsatz} tone="warning" />}
+            {offen > 0 && <Metric label="Offen zuzuordnen" value={offen} tone="warning" />}
+            {spruenge > 0 && <Metric label="Preissprünge" value={spruenge} tone="warning" />}
+            {einheit > 0 && <Metric label="Einheit nicht übernommen" value={einheit} tone="warning" />}
           </MetricRow>
-          {/*
-            DIE EINHEIT BLIEB STEHEN (M-3): die Datei wollte sie ändern,
-            während Bestand, Anforderungen oder Rüstlisten noch in der alten
-            stehen. Still übernommen, wären aus 20 Stangen 20 Meter geworden —
-            und der neue Einkaufspreis gälte je Meter. Ändern lässt sie sich im
-            Katalog, mit Rückfrage und den Zahlen; der nächste Lauf bringt dann
-            auch den Preis.
-          */}
-          {(bericht.einheitNichtUebernommen ?? 0) > 0 && (
-            <div className="mt-4 text-meta text-ink-muted">
-              <p>
-                Bei {bericht.einheitNichtUebernommen === 1 ? 'einem Artikel' : `${bericht.einheitNichtUebernommen} Artikeln`} bringt
-                der Katalog eine andere Einheit, während noch Bestand oder offene Mengen in der bisherigen
-                stehen. Einheit und Einkaufspreis blieben deshalb, wie sie waren. Im Katalog beim Artikel
-                die Einheit ändern (mit Rückfrage) — der nächste Lauf übernimmt dann auch den Preis.
-              </p>
-              {(bericht.einheitNichtUebernommenArtikel ?? []).length > 0 && (
-                <p className="mt-1">
-                  {(bericht.einheitNichtUebernommenArtikel ?? []).join(', ')}
-                  {(bericht.einheitNichtUebernommen ?? 0) > (bericht.einheitNichtUebernommenArtikel ?? []).length ? ' …' : ''}
-                </p>
+          {(einheit > 0 || bericht.ohneRabattsatz > 0 || offen > 0) && (
+            <ul className="mt-4 space-y-2 text-fliess text-ink">
+              {/*
+                DIE EINHEIT BLIEB STEHEN (M-3): die Datei wollte sie ändern,
+                während Bestand, Anforderungen oder Rüstlisten noch in der alten
+                stehen. Still übernommen, wären aus 20 Stangen 20 Meter geworden —
+                und der neue Einkaufspreis gälte je Meter.
+              */}
+              {einheit > 0 && (
+                <li className="flex flex-wrap items-center gap-x-2">
+                  <span className="min-w-0 flex-1">
+                    Einheit und Einkaufspreis unverändert, weil noch Bestand oder offene Mengen in der
+                    bisherigen Einheit stehen{einheitNamen.length > 0 ? `: ${einheitNamen.join(', ')}${einheit > einheitNamen.length ? ' …' : ''}` : '.'}
+                  </span>
+                  <InfoHint about="die nicht übernommene Einheit">
+                    Ändern lässt sich die Einheit im Katalog beim Artikel, mit einer Rückfrage zu den
+                    Zahlen. Der nächste Lauf übernimmt dann auch den Preis.
+                  </InfoHint>
+                </li>
               )}
-            </div>
+              {bericht.ohneRabattsatz > 0 && (
+                <li className="flex flex-wrap items-center gap-x-2">
+                  <span className="min-w-0 flex-1">
+                    {bericht.ohneRabattsatz === 1 ? '1 Artikel hat' : `${bericht.ohneRabattsatz} Artikel haben`} nur einen
+                    Listenpreis, weil zur Rabattgruppe kein Satz hinterlegt ist.
+                  </span>
+                  <InfoHint about="Artikel ohne Einkaufspreis">
+                    Die Nachkalkulation führt sie weiter als Lücke. Trag den Satz beim nächsten
+                    Einspielen ein — er bleibt gespeichert.
+                  </InfoHint>
+                </li>
+              )}
+              {/*
+                DER HINWEIS NACH DER ÜBERNAHME (M03a, E01): was offen blieb, hat
+                keinen Preis im Vergleich und ändert keinen Artikel, bis jemand
+                zuordnet.
+              */}
+              {offen > 0 && (
+                <li className="flex flex-wrap items-center gap-x-2">
+                  <span className="min-w-0 flex-1">
+                    {offen === 1 ? '1 Artikel ist' : `${offen} Artikel sind`} noch keinem Artikel im Katalog zugeordnet.
+                  </span>
+                  <InfoHint about="offene Lieferantenartikel">
+                    Die Nummer gehört im Katalog schon einem Artikel eines anderen Großhändlers, oder
+                    die Zuordnung wurde von Hand gelöst. Die Preise sind gespeichert; sie gelten, sobald du
+                    zuordnest oder einen neuen Artikel anlegst.
+                  </InfoHint>
+                </li>
+              )}
+            </ul>
           )}
-          {bericht.ohneRabattsatz > 0 && (
-            <p className="mt-4 text-meta text-ink-muted">
-              {bericht.ohneRabattsatz} Artikel stehen mit Listenpreis im Katalog, aber ohne
-              Einkaufspreis — zu ihrer Rabattgruppe ist kein Satz hinterlegt. Die Nachkalkulation
-              führt sie weiter als Lücke.
-            </p>
-          )}
-          {/*
-            DER HINWEIS NACH DER ÜBERNAHME (M03a, E01): was offen blieb, hat
-            keinen Preis im Vergleich und ändert keinen Artikel, bis jemand
-            zuordnet.
-          */}
-          {zuordnenAn && (bericht.offenZuzuordnen ?? 0) > 0 && (
-            <p className="mt-4 text-meta text-ink-muted">
-              {bericht.offenZuzuordnen} Artikel dieses Katalogs tragen eine Nummer, die im Katalog schon
-              einem Artikel eines anderen Großhändlers gehört, oder sind von Hand gelöst. Sie wurden nicht
-              zugeordnet und haben ihre Preise bei sich — ordne sie zu oder lege sie als neue Artikel an.
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={zurueck}>Weiteren Katalog einspielen</Button>
-            {zuordnenAn && onZuordnen && (bericht.offenZuzuordnen ?? 0) > 0 && (
-              <Button variant="secondary" onClick={onZuordnen}>Offene zuordnen</Button>
-            )}
+          {/* Gefüllt ist, was dieser Katalog noch braucht — nicht der nächste. */}
+          <div className="fuss-aktionen mt-4">
+            <Button variant="secondary" onClick={zurueck}>Weiterer Katalog</Button>
+            {onZuordnen && offen > 0 && <Button onClick={onZuordnen}>Offene zuordnen</Button>}
           </div>
         </Card>
-        {verlaufAn && fertigerLauf && (bericht.preisspruenge ?? 0) > 0 && (
-          <Preisspruenge laufId={fertigerLauf} />
-        )}
+        {fertigerLauf && spruenge > 0 && <Preisspruenge laufId={fertigerLauf} />}
         <VerkaufspreiseHinweis />
         <Protokoll laeufe={laeufe} inArbeit={laufInArbeit} onVerwerfen={setVerwerfenFrage} />
         {frage}
@@ -400,10 +435,45 @@ export default function KatalogImport({
     );
   }
 
+  /*
+    DER ABSCHLUSS STEHT IM LETZTEN BLATT (D3-12), die Hauptaktion rechts und am
+    Handy daneben statt darunter. Frei auf dem Raster gehörte er zu nichts.
+    Ein Fehler steht bei dem Knopf, der ihn ausgelöst hat — oben auf der Seite
+    war er am Handy nicht im Bild.
+  */
+  const vorschau = !!ergebnis && ergebnis.artikel.length > 0 && !warnung;
+  const abschluss = schritt === 'probelauf' && zahlen && (
+    <div className="mt-4 space-y-4">
+      {fehler && <ErrorState message={fehler} />}
+      <div className="fuss-aktionen">
+        <Button variant="ghost" onClick={() => void verwerfen()} disabled={busy}>Verwerfen</Button>
+        <Button onClick={() => void uebernehmen()} loading={busy} disabled={!!warnung || zahlen.artikel === 0}>
+          {fortschritt !== null
+            ? `Wird ${phase === 'senden' ? 'übertragen' : 'übernommen'} …`
+            : laufInArbeit
+              ? 'Weiter übernehmen'
+              : `${zahlen.artikel} Artikel übernehmen`}
+        </Button>
+      </div>
+      {/*
+        DER FORTSCHRITT ALS MASSLINIE (Planlinie B2) statt „3 von 10 …“ im
+        Knopf: übertragene Artikel gegen alle der Datei. Die Zahl steht
+        weiter daran; der Knopf sagt nur noch, was gerade geschieht.
+      */}
+      {fortschritt !== null && (
+        <Masslinie
+          ist={fortschritt}
+          soll={zahlen.artikel}
+          istText={`${fortschritt} von ${zahlen.artikel} ${phase === 'senden' ? 'übertragen' : 'übernommen'}`}
+          sollText={`${zahlen.artikel} Artikel`}
+          name={`${fortschritt} von ${zahlen.artikel} Artikeln ${phase === 'senden' ? 'übertragen' : 'übernommen'}`}
+        />
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      {fehler && <ErrorState message={fehler} />}
-
       {schritt === 'datei' && (
         <Card
           title="Katalog einspielen"
@@ -417,6 +487,7 @@ export default function KatalogImport({
             </>
           }
         >
+          {weg}
           <div className="space-y-4">
             {lieferanten.length > 0 && (
               <SelectField
@@ -434,7 +505,7 @@ export default function KatalogImport({
               </SelectField>
             )}
             {lieferant === '' && (
-              <div className="flex flex-wrap items-end gap-x-2">
+              <div className="feld-mit-hilfe">
                 <div className="grow">
                   <InputField
                     id="dn-neu"
@@ -469,9 +540,7 @@ export default function KatalogImport({
               trägt weiter den Namen „DATANORM-Datei“.
             */}
             <div className="flex flex-col items-start gap-2">
-              <label htmlFor="dn-datei" className="text-meta font-normal">
-                DATANORM-Datei
-              </label>
+              <Beschriftung id="dn-datei" label="DATANORM-Datei" />
               <input
                 ref={dateiFeld}
                 id="dn-datei"
@@ -489,6 +558,7 @@ export default function KatalogImport({
                 Datei auswählen
               </Button>
             </div>
+            {fehler && <ErrorState message={fehler} />}
           </div>
         </Card>
       )}
@@ -508,28 +578,39 @@ export default function KatalogImport({
               </>
             }
           >
+            {weg}
+            {/* Nur, was es zu sagen gibt (D3-T20): eine Null ist hier der Normalfall. */}
             <MetricRow>
               <Metric label="Artikel erkannt" value={zahlen.artikel} />
-              <Metric
-                label="Ohne Preis"
-                value={zahlen.ohnePreis}
-                tone={zahlen.ohnePreis > 0 ? 'warning' : 'default'}
-              />
-              <Metric label="Nur Listenpreis" value={zahlen.nurListenpreis} />
-              <Metric
-                // Nicht verstanden ODER doppelt in der Datei (G25) — beides geht nicht in den Katalog.
-                label="Nicht übernommen"
-                value={zahlen.unverstanden}
-                tone={zahlen.unverstanden > 0 ? 'warning' : 'default'}
-              />
+              {zahlen.ohnePreis > 0 && <Metric label="Ohne Preis" value={zahlen.ohnePreis} tone="warning" />}
+              {zahlen.nurListenpreis > 0 && <Metric label="Nur Listenpreis" value={zahlen.nurListenpreis} />}
+              {/* Nicht verstanden ODER doppelt in der Datei (G25) — beides geht nicht in den Katalog. */}
+              {zahlen.unverstanden > 0 && <Metric label="Nicht übernommen" value={zahlen.unverstanden} tone="warning" />}
             </MetricRow>
-            <p className="mt-4 text-meta text-ink-muted">
-              {zahlen.neu} neu · {zahlen.aenderungen} Änderungen · {zahlen.loeschungen}{' '}
-              Löschsätze
-              {zahlen.uebersprungen > 0 && <> · {zahlen.uebersprungen} andere Satzarten</>}
-              {ergebnis.ean.gelesen > 0 && <> · {ergebnis.ean.gelesen} mit EAN</>}
-              {ergebnis.ean.verworfen > 0 && <> · {ergebnis.ean.verworfen} ungültige EAN nicht übernommen</>}
+            <p className="mt-3 text-meta text-ink-muted">
+              {[
+                zahlen.neu > 0 && `${zahlen.neu} neu`,
+                zahlen.aenderungen > 0 && `${zahlen.aenderungen} geändert`,
+                zahlen.loeschungen > 0 && (zahlen.loeschungen === 1 ? '1 läuft aus' : `${zahlen.loeschungen} laufen aus`),
+                ergebnis.ean.gelesen > 0 && `${ergebnis.ean.gelesen} mit EAN`,
+                ergebnis.ean.verworfen > 0 && `${ergebnis.ean.verworfen} ungültige EAN nicht übernommen`,
+              ].filter(Boolean).join(', ')}
             </p>
+            {zahlen.uebersprungen > 0 && (
+              <div className="mt-1 text-meta text-ink-muted">
+                <button type="button" className="link-weiter" aria-expanded={satzartenOffen} onClick={() => setSatzartenOffen((o) => !o)}>
+                  {zahlen.uebersprungen === 1 ? '1 weitere Zeile der Datei' : `${zahlen.uebersprungen} weitere Zeilen der Datei`} {satzartenOffen ? 'ausblenden' : 'anzeigen'}
+                </button>
+                {satzartenOffen && (
+                  <p className="mt-1">
+                    Gehören nicht zum Artikel und wurden nicht gelesen:{' '}
+                    {Object.entries(ergebnis.uebersprungen)
+                      .map(([art, n]) => `${SATZART[art] ?? 'Satzart'} (${art}) ${n}`).join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
+            {!vorschau && !warnung && abschluss}
           </Card>
 
           {warnung && (
@@ -539,6 +620,7 @@ export default function KatalogImport({
                 Die Zeilen unten zeigen, woran es liegt. Schick deinem Großhändler die
                 Rückmeldung, welche DATANORM-Fassung er liefert.
               </p>
+              {abschluss}
             </Card>
           )}
 
@@ -558,21 +640,20 @@ export default function KatalogImport({
                 </>
               }
             >
-              <div className="space-y-3">
+              {/* Zwei Ziffern brauchen kein Feld über die ganze Seite: der Satz steht in der Zeile seiner Gruppe. */}
+              <ul className="rabatt-liste">
                 {gruppen.map(([gruppe, anzahl]) => (
-                  <div key={gruppe} className="flex flex-wrap items-end gap-3">
-                    <div className="min-w-[8rem] grow">
-                      <ZahlFeld
-                        id={`dn-satz-${gruppe || 'ohne'}`}
-                        label={`${gruppe === '' ? 'Ohne Gruppe' : `Gruppe ${gruppe}`} (${anzahl} Artikel)`}
-                        placeholder="Rabatt in % — leer = kein Einkaufspreis"
-                        value={saetze[gruppe] ?? ''}
-                        onChange={(t) => setSaetze({ ...saetze, [gruppe]: t })}
-                      />
-                    </div>
-                  </div>
+                  <li key={gruppe} className="rabatt-zeile">
+                    <ZahlFeld
+                      id={`dn-satz-${gruppe || 'ohne'}`}
+                      label={`${gruppe === '' ? 'Ohne Gruppe' : `Gruppe ${gruppe}`} (${anzahl} Artikel)`}
+                      einheit="%"
+                      value={saetze[gruppe] ?? ''}
+                      onChange={(t) => setSaetze({ ...saetze, [gruppe]: t })}
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             </Card>
           )}
 
@@ -605,59 +686,15 @@ export default function KatalogImport({
             </Card>
           )}
 
-          {ergebnis.artikel.length > 0 && !warnung && (
+          {vorschau && (
             <Card
               title="Vorschau"
-              hint="Die ersten fünf Artikel, so wie sie in den Katalog gingen. Stimmen Bezeichnung, Einheit und Preis hier nicht, stimmen sie auch bei den übrigen nicht."
+              hint="Die ersten fünf Artikel, so wie sie in den Katalog gingen. Stimmen Bezeichnung, Einheit und Preis hier nicht, stimmen sie auch bei den übrigen nicht. „Bisher“ ist der Preis, der heute zu dieser Nummer im Katalog steht."
+              buendig
             >
-              <ul className="space-y-2 text-fliess">
-                {ergebnis.artikel.slice(0, 5).map((a) => (
-                  <li key={`${a.zeile}-${a.artikelnummer}`} className="flex flex-wrap gap-x-2">
-                    <span className="font-normal">{a.name || '(ohne Bezeichnung)'}</span>
-                    <span className="text-ink-muted">
-                      Art.-Nr. {a.artikelnummer}
-                      {a.einheit && ` · ${a.einheit}`}
-                      {a.preis !== undefined &&
-                        ` · ${euroPreis(a.preis)} (${a.preisArt === 'liste' ? 'Liste' : a.preisArt === 'netto' ? 'netto' : 'Preisart unbekannt'})`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <Vorschau artikel={ergebnis.artikel.slice(0, VORSCHAU_ZEILEN)} bisher={bisher} />
+              <div className="import-abschluss">{abschluss}</div>
             </Card>
-          )}
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button
-              onClick={() => void uebernehmen()}
-              loading={busy}
-              disabled={!!warnung || zahlen.artikel === 0}
-              className="w-full sm:w-auto"
-            >
-              {fortschritt !== null
-                ? `Wird ${phase === 'senden' ? 'übertragen' : 'übernommen'} …`
-                : laufInArbeit
-                  ? 'Weiter übernehmen'
-                  : `${zahlen.artikel} Artikel übernehmen`}
-            </Button>
-            <Button variant="ghost" onClick={() => void verwerfen()} disabled={busy} className="w-full sm:w-auto">
-              Verwerfen
-            </Button>
-          </div>
-          {/*
-            DER FORTSCHRITT ALS MASSLINIE (Planlinie B2) statt „3 von 10 …“ im
-            Knopf: übertragene Artikel gegen alle der Datei. Die Zahl steht
-            weiter daran; der Knopf sagt nur noch, was gerade geschieht.
-          */}
-          {fortschritt !== null && (
-            <div className="import-masslinie">
-              <Masslinie
-                ist={fortschritt}
-                soll={zahlen.artikel}
-                istText={`${fortschritt} von ${zahlen.artikel} ${phase === 'senden' ? 'übertragen' : 'übernommen'}`}
-                sollText={`${zahlen.artikel} Artikel`}
-                name={`${fortschritt} von ${zahlen.artikel} Artikeln ${phase === 'senden' ? 'übertragen' : 'übernommen'}`}
-              />
-            </div>
           )}
         </>
       )}
@@ -665,6 +702,85 @@ export default function KatalogImport({
       <Protokoll laeufe={laeufe} inArbeit={laufInArbeit} onVerwerfen={setVerwerfenFrage} />
       {frage}
     </div>
+  );
+}
+
+const PREISART: Record<DatanormArtikel['preisArt'], string> = { liste: 'Listenpreis', netto: 'Nettopreis', unbekannt: 'Preisart unbekannt' };
+
+/**
+ * DIE ERSTEN ARTIKEL DER DATEI, wie sie in den Katalog gingen (D3-C8, D3-P11):
+ * ab dem Tablet eine Tabelle, damit Einheiten und Preise untereinander stehen;
+ * am Handy die Zeile der übrigen Listen, dort bräuchte die Tabelle den Finger
+ * zur Seite. Daneben, was heute im Katalog steht — ein Preis je 100 Stück oder
+ * eine andere Einheit fällt am Vergleich auf, nicht an der Zahl.
+ */
+function Vorschau({ artikel, bisher }: { artikel: DatanormArtikel[]; bisher: ReadonlyMap<string, dn.BisherigerArtikel> }) {
+  const tabelle = useAbTablet();
+  const zeilen = artikel.map((a) => {
+    const alt = bisher.get(a.artikelnummer);
+    // Verglichen wird Gleiches: Liste mit Liste, netto mit Einkauf.
+    const altPreis = a.preisArt === 'liste' ? alt?.listenpreis : a.preisArt === 'netto' ? alt?.einkaufspreis : null;
+    return {
+      schluessel: `${a.zeile}-${a.artikelnummer}`,
+      nummer: a.artikelnummer,
+      name: a.name || '(ohne Bezeichnung)',
+      einheit: a.einheit ?? '—',
+      preis: a.preis === undefined ? '—' : euroPreis(a.preis),
+      art: a.verarbeitung === 'loeschung' ? 'Läuft aus' : a.preis === undefined ? 'Ohne Preis' : PREISART[a.preisArt],
+      bisher: altPreis == null ? null : euroPreis(altPreis),
+      weichtAb: a.einheit && alt?.einheit && einheitNorm(a.einheit) !== einheitNorm(alt.einheit)
+        ? <Warnung>Einheit weicht ab, bisher {alt.einheit}</Warnung>
+        : null,
+    };
+  });
+  if (!tabelle) {
+    return (
+      <List>
+        {zeilen.map((z) => (
+          <ListRow
+            key={z.schluessel}
+            title={z.name}
+            nummer={z.nummer}
+            subtitle={
+              <>
+                <Angaben teile={[z.einheit, z.art, z.bisher && `bisher ${z.bisher}`]} />
+                {z.weichtAb && <span className="mt-1 block">{z.weichtAb}</span>}
+              </>
+            }
+            wert={z.preis}
+          />
+        ))}
+      </List>
+    );
+  }
+  return (
+    <table className="tabelle import-vorschau">
+      <thead>
+        <tr>
+          <th scope="col">Art.-Nr.</th>
+          <th scope="col">Bezeichnung</th>
+          <th scope="col">Einheit</th>
+          <th scope="col">Preisart</th>
+          <th scope="col" className="r">Preis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {zeilen.map((z) => (
+          <tr key={z.schluessel}>
+            <td className="whitespace-nowrap"><Nummer>{z.nummer}</Nummer></td>
+            <td>{z.name}{z.weichtAb && <span className="mt-1 block">{z.weichtAb}</span>}</td>
+            <td className="whitespace-nowrap">{z.einheit}</td>
+            {/* „Preisart“ sagt schon die Spalte. */}
+            <td className="whitespace-nowrap">{z.art === PREISART.unbekannt ? 'Unbekannt' : z.art}</td>
+            <td className="r whitespace-nowrap">
+              {z.preis}
+              {/* Unter dem neuen Preis: eine eigene Spalte hatte am Tablet keinen Platz und brach mitten in der Zahl. */}
+              {z.bisher && <span className="block text-meta text-ink-muted">bisher {z.bisher}</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -683,31 +799,33 @@ function Protokoll({ laeufe, inArbeit, onVerwerfen }: {
 }) {
   if (laeufe.length === 0) return null;
   return (
-    <Card title="Bisher eingespielt">
-      <ul className="space-y-2 text-fliess">
+    <Card title="Bisher eingespielt" buendig>
+      <List>
         {laeufe.map((l) => {
           const u = (l.bericht as { uebernahme?: dn.UebernahmeBericht } | null)?.uebernahme;
+          const fertig = l.status === 'uebernommen';
           return (
-            <li key={l.id} className="flex flex-wrap items-center gap-x-2">
-              <span className="font-normal">{l.dateiname ?? 'ohne Dateiname'}</span>
-              <span className="text-ink-muted">
-                {datumAusMs(l.createdAt)}
-                {l.status === 'uebernommen' && u
-                  ? ` · ${u.angelegt} neu, ${u.geaendert} aktualisiert${u.offenZuzuordnen ? `, ${u.offenZuzuordnen} offen` : ''}`
-                  : l.status === 'verworfen'
-                    ? ' · verworfen'
-                    : ' · nicht abgeschlossen'}
-              </span>
+            <ListRow
+              key={l.id}
+              title={l.dateiname ?? 'ohne Dateiname'}
+              subtitle={<Angaben teile={[
+                datumAusMs(l.createdAt),
+                fertig && u && `${u.angelegt} neu, ${u.geaendert} aktualisiert${u.offenZuzuordnen ? `, ${u.offenZuzuordnen} offen` : ''}`,
+              ]} />}
+              zustand={fertig ? undefined : l.status === 'verworfen'
+                ? <Zustand stand="storniert">Verworfen</Zustand>
+                : <Zustand stand="offen">Nicht abgeschlossen</Zustand>}
+            >
               {/* Liegengeblieben (etwa nach einem Neuladen mitten in der Übernahme): hier verwerfen. */}
               {l.status === 'offen' && l.id !== inArbeit && (
-                <IconButton label={`Lauf „${l.dateiname ?? 'ohne Dateiname'}“ verwerfen`} tone="danger" className="ml-auto" onClick={() => onVerwerfen(l)}>
+                <IconButton label={`Lauf „${l.dateiname ?? 'ohne Dateiname'}“ verwerfen`} tone="danger" onClick={() => onVerwerfen(l)}>
                   <Icon name="papierkorb" size={22} />
                 </IconButton>
               )}
-            </li>
+            </ListRow>
           );
         })}
-      </ul>
+      </List>
     </Card>
   );
 }
@@ -732,8 +850,8 @@ function Preisspruenge({ laufId }: { laufId: string }) {
       .then((s) => {
         if (!weg) setStand(s);
       })
-      .catch((e: Error) => {
-        if (!weg) setFehler(e.message);
+      .catch((e) => {
+        if (!weg) setFehler(grundAus(e, 'Die Preissprünge konnten nicht geladen werden.'));
       });
     return () => {
       weg = true;
@@ -747,14 +865,15 @@ function Preisspruenge({ laufId }: { laufId: string }) {
       const s = await dn.preisspruenge(laufId, stand.zeilen.length, SPRUENGE_JE_SEITE);
       setStand({ ...s, zeilen: [...stand.zeilen, ...s.zeilen] });
     } catch (e) {
-      setFehler((e as Error).message);
+      setFehler(grundAus(e, 'Weitere Preissprünge konnten nicht geladen werden.'));
     } finally {
       setLaedt(false);
     }
   }
 
   if (fehler) return <ErrorState message={fehler} />;
-  if (!stand) return null;
+  // Das Blatt steht gleich da: was darunter folgt, rückt nicht nach.
+  if (!stand) return <Card title="Preissprünge"><SkeletonList rows={3} /></Card>;
   return (
     <Card
       title="Preissprünge" anzahl={stand.gesamt}
@@ -766,11 +885,12 @@ function Preisspruenge({ laufId }: { laufId: string }) {
           <ListRow
             key={z.lieferantenartikelId}
             title={z.artikel ?? z.bezeichnung}
-            subtitle={<Angaben teile={[<>Nr. <Nummer>{z.lieferantenNr}</Nummer></>, `${z.art === 'einkauf' ? 'Einkauf' : 'Liste'} seit ${datumAT(z.seit)}`]} />}
+            nummer={z.lieferantenNr}
+            subtitle={<Angaben teile={[`${z.art === 'einkauf' ? 'Einkauf' : 'Liste'} seit ${datumAT(z.seit)}`]} />}
             wert={
-              <span className="tabular-nums">
+              <Nummer>
                 {euroPreis(z.alt)} → {euroPreis(z.neu)} ({z.prozent > 0 ? '+' : '−'}{fmtMenge(Math.abs(z.prozent))} %)
-              </span>
+              </Nummer>
             }
           />
         ))}

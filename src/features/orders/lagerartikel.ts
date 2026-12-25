@@ -1,3 +1,4 @@
+import { zahlAlsText } from '@/lib/zahl';
 import type { Company, Material } from '@/types';
 
 /**
@@ -55,5 +56,22 @@ export function knappGrenze(company: Pick<Company, 'lagerKnappGrenze'> | null | 
 export function knappRegelText(grenze: number | null): string {
   return grenze === null
     ? 'unter der Mindestmenge (ohne Mindestmenge warnt das Lager nicht)'
-    : `unter der Mindestmenge, ohne Mindestmenge höchstens ${String(grenze).replace('.', ',')} frei`;
+    : `unter der Mindestmenge, ohne Mindestmenge höchstens ${zahlAlsText(grenze)} frei`;
+}
+
+/**
+ * Wie viel beim Nachbestellen fehlt (D3-C13): bis zum Sollbestand, ohne ihn bis
+ * zur Mindestmenge, in ganzen Verpackungen — dieselbe Rechnung wie die
+ * Bestellvorschläge. `null`: nichts fehlt oder es gibt kein Soll; dann trägt
+ * der Mensch die Menge ein.
+ */
+export function nachbestellMenge(
+  frei: number,
+  m: Pick<Material, 'mindestmenge' | 'sollbestand' | 'verpackungseinheit'>,
+): number | null {
+  const fehlt = (m.sollbestand ?? m.mindestmenge ?? 0) - frei;
+  if (!(fehlt > 0) || (m.sollbestand == null && m.mindestmenge == null)) return null;
+  const ve = m.verpackungseinheit;
+  const menge = ve && ve > 0 ? Math.ceil(fehlt / ve - 1e-9) * ve : fehlt;
+  return Math.round(menge * 1000) / 1000;
 }

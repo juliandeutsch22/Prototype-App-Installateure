@@ -65,9 +65,6 @@ const BELEG = 'Beleg oder Datei für die Kanzlei — die Form ist festgehalten u
 const ANSICHTEN = () => quelldateien('src/app', 'src/components', 'src/features');
 
 const ZAHL_HEUTE: Record<string, number> = {
-  'src/features/materials/datanorm.ts': 1,
-  'src/features/orders/MaterialCatalog.tsx': 3,
-  'src/features/orders/lagerartikel.ts': 1,
   'src/features/plattform/BasiszinsZentral.tsx': 1,
   'src/features/quotes/AngebotView.tsx': 1,
   'src/features/quotes/PositionenTabelle.tsx': 1,
@@ -137,7 +134,6 @@ const DAUER_BLEIBT: Bleibt = {
   'src/features/projects/BaustellenUebersicht.tsx': [3, '„verbleibend“ und „über Budget“: der Abstand zum Budget, in Dezimalstunden wie das Budget (E-F3)'],
 };
 const EURO_HEUTE: Record<string, number> = {
-  'src/features/materials/datanorm.ts': 1,
   'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/settings/KontenrahmenView.tsx': 1,
   'src/features/settings/SettingsView.tsx': 5,
@@ -150,8 +146,6 @@ const EURO_BLEIBT: Bleibt = {
   'src/features/invoices/stornoPdf.ts': [2, BELEG],
 };
 const MENGE_HEUTE: Record<string, number> = {
-  'src/features/orders/AdminOrdersView.tsx': 6,
-  'src/features/orders/abschlussText.ts': 1,
   'src/features/worksheets/NichtAngekommen.tsx': 1,
   'src/features/worksheets/WorkSheetsListView.tsx': 1,
 };

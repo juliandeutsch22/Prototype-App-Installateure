@@ -59,8 +59,11 @@ vi.mock('@/lib/db/einkauf', () => ({
 }));
 /** N-M-1: freie Posten mit dem Namen eines Artikels — die Liste schlägt den Namen nach. */
 const nachNamen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+/** D3-C13: der Artikel, mit dem „Nachbestellen“ aus dem Lager kommt. */
+const nachIds = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
 vi.mock('@/lib/db/materials', () => ({
   katalogNachNamen: (...a: unknown[]) => nachNamen(...a),
+  katalogNachIds: (...a: unknown[]) => nachIds(...a),
 }));
 const pdfBauen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ output: () => new Blob(['%PDF-']) }));
 vi.mock('@/features/orders/bestellungPdf', () => ({
@@ -967,5 +970,41 @@ describe('Einkaufsliste — die Bestellung als Beleg (M-9)', () => {
     expect(gh).not.toHaveTextContent('ohne E-Mail');
     await userEvent.click(screen.getByRole('button', { name: 'Material dazusetzen' }));
     expect(await screen.findByLabelText(/^Artikel/)).toBeInTheDocument();
+  });
+});
+
+/*
+  NACHBESTELLEN AUS DEM LAGER (D3-C13, Paket 16). Gegenprobe: ohne die Übernahme
+  öffnet sich kein Formular, der Artikel wäre noch einmal zu suchen (rot).
+*/
+describe('Aus dem Lager nachbestellt', () => {
+  const oeffnen = (fertig: () => void) => render(
+    <ToastProvider>
+      <Einkaufsliste
+        company={company} meinUid="u-vera" meinName="Petra Büro" anforderungen={[]} lagerPosten={[]}
+        grosshaendler={[HOLTER, FRAUENTHAL]} onGrosshaendlerGeaendert={vi.fn()} onLagerGeaendert={lagerGeaendert}
+        onVeraltet={veraltet} nachbestellen={{ id: 'm1', menge: '6,5' }} onNachbestellt={fertig}
+      />
+    </ToastProvider>,
+  );
+
+  it('Artikel, Einheit, Menge und Großhändler stehen schon da; die Adresse wird aufgeräumt', async () => {
+    nachIds.mockResolvedValueOnce([{ id: 'm1', companyId: 'perl', name: 'Eckventil 1/2', unit: 'Stk', stock: 4 }]);
+    vorschlag.mockResolvedValue('gh1');
+    const fertig = vi.fn();
+    oeffnen(fertig);
+    await waitFor(() => expect(screen.getByLabelText(/^Artikel/)).toHaveValue('Eckventil 1/2'));
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('6,5');
+    expect(screen.getByLabelText('Einheit')).toHaveValue('Stk');
+    expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1');
+    expect(fertig).toHaveBeenCalled();
+    // Bestellt ist damit noch nichts.
+    expect(postenAnlegen).not.toHaveBeenCalled();
+  });
+
+  it('gibt es den Artikel nicht mehr, steht der Grund da statt eines leeren Formulars', async () => {
+    nachIds.mockResolvedValueOnce([]);
+    oeffnen(vi.fn());
+    expect(await screen.findByText('Den Artikel gibt es im Katalog nicht mehr.')).toBeInTheDocument();
   });
 });

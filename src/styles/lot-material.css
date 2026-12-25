@@ -178,8 +178,23 @@
     .lager-masslinie { width: 100%; }
     .zeile-zustand:has(> .lager-ohne-zustand) { display: none; }
   }
-  /* Der Fortschritt beim Einspielen unter den Knöpfen, so breit wie das Formular. */
-  .import-masslinie { max-width: 35rem; }
+  /* Katalog einspielen: der Weg steht über dem Inhalt, so breit, dass die drei Schritte zusammengehören. */
+  .import-weg { max-width: 28rem; margin: 0.25rem auto 1.25rem; }
+  /* Die Vorschau beginnt an derselben Kante wie der Titel ihres Blatts, der Abschluss ebenso. */
+  @media (max-width: 1199px) { .tabelle.import-vorschau :is(th, td) { padding-inline: 0.5rem; } }
+  .import-vorschau :is(th, td):first-child { padding-left: var(--blatt-rand); }
+  .import-vorschau :is(th, td):last-child { padding-right: var(--blatt-rand); }
+  .import-abschluss { padding: 0 var(--blatt-rand) 1.5rem; }
+  /* Ein Feld mit seinem „i“ daneben: das Zeichen steht auf der Mitte des Felds, die Erklärung klappt darunter auf. */
+  .feld-mit-hilfe { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 0.5rem; }
+  .feld-mit-hilfe > :first-child { flex: 1 1 10rem; min-width: 0; }
+  .feld-mit-hilfe > button { margin-block: 0 2px; }
+  /* Rabattsätze: Gruppe links, ein Feld für zwei Ziffern rechts in derselben Zeile. */
+  .rabatt-liste { max-width: 28rem; margin: 0; padding: 0; list-style: none; }
+  .rabatt-zeile + .rabatt-zeile { margin-top: 0.5rem; }
+  .rabatt-zeile > div > div:first-child { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+  .rabatt-zeile label { font-size: var(--groesse-inhalt); color: var(--text); }
+  .rabatt-zeile .feld-einheit { flex: none; width: 6rem; }
 
   /* ── Seitenfenster: Angaben, Kennzahlen, Aktionen ─────────────────────── */
   .angaben { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0; }

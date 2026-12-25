@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { aufschlagFuer, verkaufspreisVorschlag } from '@/lib/aufschlag';
-import { imLager, istKnapp, knappGrenze, knappRegelText } from '@/features/orders/lagerartikel';
+import { imLager, istKnapp, knappGrenze, knappRegelText, nachbestellMenge } from '@/features/orders/lagerartikel';
 
 /**
  * Testbericht 30.09.2026, Paket 7c — Katalog und Lager getrennt (M30),
@@ -89,5 +89,25 @@ describe('Katalog und Lager', () => {
   it('die Datenbank führt, was Bestand hat, und lässt Bestand nur im Lager zu', () => {
     expect(MIGRATION).toContain('check (lagerartikel or stock = 0)');
     expect(MIGRATION).toMatch(/if new\.stock <> 0 and \(tg_op = 'INSERT' or new\.stock is distinct from old\.stock\) then\s+new\.lagerartikel := true;/);
+  });
+});
+
+/* D3-C13 (Paket 16). Gegenprobe: ohne die Funktion führt „Nachbestellen“ ohne Menge auf die Einkaufsliste (rot). */
+describe('Wie viel beim Nachbestellen fehlt', () => {
+  it('bis zum Sollbestand, ohne ihn bis zur Mindestmenge — mehr Zugesagtes als Bestand zählt mit', () => {
+    expect(nachbestellMenge(4, { sollbestand: 20, mindestmenge: 10 })).toBe(16);
+    expect(nachbestellMenge(4, { mindestmenge: 10 })).toBe(6);
+    expect(nachbestellMenge(-3, { mindestmenge: 10 })).toBe(13);
+  });
+
+  it('in ganzen Verpackungen, ohne Rundungsfehler', () => {
+    expect(nachbestellMenge(4, { mindestmenge: 10, verpackungseinheit: 25 })).toBe(25);
+    expect(nachbestellMenge(0, { mindestmenge: 0.3, verpackungseinheit: 0.1 })).toBe(0.3);
+    expect(nachbestellMenge(0.1, { mindestmenge: 0.4 })).toBe(0.3);
+  });
+
+  it('ohne Soll oder ohne Bedarf keine Vorgabe — die Menge trägt dann der Mensch ein', () => {
+    expect(nachbestellMenge(0, {})).toBeNull();
+    expect(nachbestellMenge(10, { mindestmenge: 10 })).toBeNull();
   });
 });

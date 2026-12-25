@@ -267,8 +267,8 @@ describe('Lager je Ort', () => {
   it('zählt am gewählten Ort — mit dem Bestand dort als Vorgabe', async () => {
     zeige('/lager?ort=ort-bus');
     await userEvent.click(await waitFor(() => handlung({ name: 'Kupferrohr 15mm' })));
-    await userEvent.click(handlung({ name: 'Inventur' }, await screen.findByRole('dialog', { name: 'Artikel' })));
-    const dialog = await screen.findByRole('dialog', { name: /^Inventur: / });
+    await userEvent.click(handlung({ name: 'Berichtigen' }, await screen.findByRole('dialog', { name: 'Artikel' })));
+    const dialog = await screen.findByRole('dialog', { name: /^Bestand berichtigen: / });
     expect(within(dialog).getByLabelText('Wo gezählt')).toHaveValue('ort-bus');
     expect(within(dialog).getByLabelText(/Gezählter Bestand/)).toHaveValue('6');
     await userEvent.clear(within(dialog).getByLabelText(/Gezählter Bestand/));
@@ -281,8 +281,8 @@ describe('Lager je Ort', () => {
   it('Erhaltung: im Hauptlager zählt die Inventur mit demselben Aufruf wie bisher', async () => {
     zeige();
     await userEvent.click(await waitFor(() => handlung({ name: 'Kupferrohr 15mm' })));
-    await userEvent.click(handlung({ name: 'Inventur' }, await screen.findByRole('dialog', { name: 'Artikel' })));
-    const dialog = await screen.findByRole('dialog', { name: /^Inventur: / });
+    await userEvent.click(handlung({ name: 'Berichtigen' }, await screen.findByRole('dialog', { name: 'Artikel' })));
+    const dialog = await screen.findByRole('dialog', { name: /^Bestand berichtigen: / });
     await userEvent.type(within(dialog).getByLabelText('Grund'), 'Inventur');
     await userEvent.click(handlung({ name: 'Bestand buchen' }, dialog));
     await waitFor(() => expect(inventur).toHaveBeenCalledTimes(1));
@@ -299,7 +299,7 @@ describe('Modul aus: nur das Hauptlager', () => {
     await userEvent.click(handlung({ name: 'Weitere Aktionen für Lager' }));
     // „Kommissionsware aus dem Lager nehmen …“ (M6) hängt nicht an den Lagerorten.
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent))
-      .toEqual(['Inventur …', 'Kommissionsware aus dem Lager nehmen …']);
+      .toEqual(['Bestand berichtigen …', 'Kommissionsware aus dem Lager nehmen …']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(handlung({ name: 'Kupferrohr 15mm' }));
     const fenster = await screen.findByRole('dialog', { name: 'Artikel' });

@@ -118,8 +118,8 @@ describe('Die Bereiche', () => {
 });
 
 describe('Die Reiter eines Bereichs', () => {
-  const reiter = (rolle: Role, name: string, mehr: { alle?: boolean; suche?: string; module?: Record<string, boolean>; einspielen?: boolean } = {}) =>
-    reiterFuer(navGroupsForRole(rolle, mehr.module).find((b) => b.group === name)!, rolle, { wochenplanFuerAlle: !!mehr.alle, einspielen: mehr.einspielen }, mehr.suche);
+  const reiter = (rolle: Role, name: string, mehr: { alle?: boolean; module?: Record<string, boolean>; einspielen?: boolean } = {}) =>
+    reiterFuer(navGroupsForRole(rolle, mehr.module).find((b) => b.group === name)!, rolle, { wochenplanFuerAlle: !!mehr.alle, einspielen: mehr.einspielen });
   const worte = (l: { label: string }[]) => l.map((r) => r.label);
 
   it('Kontoauszug nur für die, die Zahlungen verbuchen', () => {
@@ -129,19 +129,21 @@ describe('Die Reiter eines Bereichs', () => {
     expect(worte(reiterFuer(pl, 'Projektleiter'))).toEqual(['Rechnungen']);
   });
 
-  it('das Lager mit Bestand, Katalog und Inventur; Einspielen und Zuordnen nur, solange sie offen sind', () => {
+  it('das Lager mit Bestand, Katalog und Inventur; Einspielen und Zuordnen unter „Katalog“', () => {
     const l = reiter('Geschäftsführung', 'Lager');
     expect(worte(l)).toEqual(['Anforderungen', 'Bestand', 'Katalog', 'Inventur', 'Anfordern']);
     expect(aktiverReiter(l, '/lager')?.label).toBe('Bestand');
     expect(aktiverReiter(l, '/lager', '?reiter=inventur')?.label).toBe('Inventur');
     // Ein fremder Wert in der Adresse zeigt den Bestand — wie die Seite.
     expect(aktiverReiter(l, '/lager', '?reiter=quatsch')?.label).toBe('Bestand');
-    const offen = reiter('Geschäftsführung', 'Lager', { suche: '?reiter=import', einspielen: true });
-    expect(worte(offen)).toContain('Einspielen');
-    expect(aktiverReiter(offen, '/lager', '?reiter=import')?.label).toBe('Einspielen');
-    // Gegenprobe: wer nicht einspielen darf, sieht bei eingetippter Adresse den Bestand — und keinen Reiter dafür.
-    const ohneRecht = reiter('Verwaltung', 'Lager', { suche: '?reiter=import' });
-    expect(worte(ohneRecht)).not.toContain('Einspielen');
+    // Einspielen und Zuordnen gehören zum Katalog: kein Reiter, der auftaucht und wieder
+    // verschwindet — „Katalog“ bleibt markiert, solange man dort arbeitet (D3-C8).
+    const mitRecht = reiter('Geschäftsführung', 'Lager', { einspielen: true });
+    expect(worte(mitRecht)).toEqual(worte(l));
+    expect(aktiverReiter(mitRecht, '/lager', '?reiter=import')?.label).toBe('Katalog');
+    expect(aktiverReiter(mitRecht, '/lager', '?reiter=quatsch')?.label).toBe('Bestand');
+    // Gegenprobe: wer nicht einspielen darf, sieht bei eingetippter Adresse den Bestand — und den auch markiert.
+    const ohneRecht = reiter('Verwaltung', 'Lager');
     expect(aktiverReiter(ohneRecht, '/lager', '?reiter=import')?.label).toBe('Bestand');
   });
 

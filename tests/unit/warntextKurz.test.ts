@@ -227,14 +227,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Nicht abziehbar, weil mit anderem Steuersatz aus', 'bleibt: begründet die Sperre des Abzugs'],
     ['Die Anschrift „ … “ lässt sich nicht in Straße,', 'bleibt: schützt vor einer abgewiesenen E-Rechnung, steht nur im Fehlerfall'],
   ],
-  'src/features/materials/KatalogImport.tsx': [
-    ['Bei einem Artikel bringt der Katalog eine andere', 'Paket 16: Ergebnis des Einspielens mit dem Weg zur Lösung'],
-    ['… Artikel stehen mit Listenpreis im Katalog, abe', 'Paket 16: Ergebnis des Einspielens'],
-    ['… Artikel dieses Katalogs tragen eine Nummer, di', 'Paket 16: Ergebnis des Einspielens mit dem Weg zur Lösung'],
-  ],
-  'src/features/materials/Lieferantenvergleich.tsx': [
-    ['Für diesen Artikel liegt von keinem Großhändler', 'Paket 16: Leersatz'],
-  ],
   'src/features/muster/MusterUebersicht.tsx': [
     ['Als „heute“ gilt hier … — Darüberfahren zeigt de', 'bleibt: Anleitung der Musterseite zum Ausprobieren'],
   ],

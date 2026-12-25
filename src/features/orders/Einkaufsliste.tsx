@@ -89,9 +89,12 @@ const wofuer = (kommissionen: readonly string[]): ReactNode[] =>
 const ueberfaellig = (o: Unterwegs) => !!o.liefertermin && o.liefertermin < todayStr();
 
 /** Der Termin einer bestellten Zeile — überschritten mit Zeichen, nicht nur als Wort (D3-16). */
-function terminAngabe(o: Unterwegs): ReactNode {
+function terminAngaben(o: Unterwegs): ReactNode[] {
   const text = lieferterminText(o.liefertermin);
-  return ueberfaellig(o) ? <Warnung key="termin" stufe="dringend">{text}</Warnung> : text;
+  const gebraucht = gebrauchtBisText(o.gebrauchtBis);
+  if (!ueberfaellig(o)) return [gebraucht, text];
+  // Vor einem Warnzeichen steht kein Punkt: es trennt selbst, und umgebrochen hing der Punkt am Ende der Zeile davor.
+  return [<span key="termin" className="inline-flex flex-wrap items-center gap-x-3">{gebraucht && <span>{gebraucht}</span>}<Warnung stufe="dringend">{text}</Warnung></span>];
 }
 
 /**
@@ -549,8 +552,7 @@ export default function Einkaufsliste({
                               <Nummer key="menge">{mengeText(o.menge, o.einheit)}</Nummer>,
                               ...(o.art === 'lager' ? ['fürs Lager', o.notiz] : [o.kommission && wofuer([o.kommission])[0], o.wer]),
                               !b.bestellungId && o.bestelltAm ? `bestellt ${datumKurz(localDateStr(new Date(o.bestelltAm)))}` : '',
-                              gebrauchtBisText(o.gebrauchtBis),
-                              terminAngabe(o),
+                              ...terminAngaben(o),
                             ]} />}
                           >
                             <Button

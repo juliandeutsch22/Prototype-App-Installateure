@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Lagerbewegung, Lagerort, Material } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { alleLagerbewegungen, lagerEingang, lagerInventur, listLagerbewegungen } from '@/lib/db/materials';
@@ -6,10 +6,11 @@ import { downloadCsv } from '@/features/accounting/export';
 import { BEWEGUNGSART as ART, bewegungenCsv } from './bewegungsprotokoll';
 import Button from '@/components/Button';
 import { umlagern } from '@/lib/db/lagerorte';
-import { GELIEFERT_ZURUECK_TAGE, listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
+import { GELIEFERT_ZURUECK_TAGE } from '@/lib/db/einkauf';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import ZahlFeld from '@/components/ZahlFeld';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import InfoHint from '@/components/InfoHint';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { CheckboxField, InputField, SelectField } from '@/components/Field';
 import { LotVerlauf, MehrAnzeigen } from '@/components/LotBausteine';
@@ -19,8 +20,8 @@ import { mengeFehler } from '@/lib/einheit';
 import { fmtMenge } from '@/lib/belegLayout';
 import { datumAusMs } from '@/lib/datum';
 import { HAUPTLAGER, ortName, ortNameVon } from './lagerorte';
-import { bestellNummern } from '@/lib/db/bestellungen';
-import { eingangsBestellungen, eingangVerteilen, type EingangsBestellung } from './einkauf';
+import { eingangVerteilen, type EingangsBestellung } from './einkauf';
+import type { EingangsAngebot } from './wareneingang';
 
 /**
  * DIE WAHL EINES LAGERORTS (M04a) — in jedem Dialog dieselbe: das Hauptlager
@@ -88,14 +89,24 @@ export function OrtWahl({
  */
 const ANDERER = '__anderer';
 
-/** Wie eine angebotene Bestellung heißt: Menge, für wen, bei wem. */
-function bestellungLabel(b: EingangsBestellung, haendler: (id?: string | null) => string, einheit: string, nummer?: string): string {
-  const wofuer = b.art === 'anforderung'
-    ? [b.wer, b.kommission].filter(Boolean).join(' · ') || 'Anforderung'
-    : 'fürs Lager';
-  const bei = haendler(b.supplierId);
-  return `${fmtMenge(b.menge)} ${b.einheit || einheit} · ${wofuer}${bei ? ` · ${bei}` : ''}${
-    b.bestelltAm ? ` · bestellt ${datumAusMs(b.bestelltAm)}` : ''}${nummer ? ` · ${nummer}` : ''}`;
+/**
+ * Eine angebotene Bestellung in zwei Zeilen: wie viel und für wen, darunter bei
+ * wem und seit wann. Als eine Kette waren es bis zu fünf Punkte hintereinander.
+ */
+function BestellungAngabe({ b, haendler, einheit, nummer }: { b: EingangsBestellung; haendler: string; einheit: string; nummer?: string }) {
+  return (
+    <span className="min-w-0 py-1.5">
+      <span className="flex flex-wrap items-center gap-x-2">
+        <span>{fmtMenge(b.menge)} {b.einheit || einheit} für {b.art === 'anforderung' ? b.wer || 'eine Anforderung' : 'das Lager'}</span>
+        {b.art === 'anforderung' && b.kommission && <span className="zeile-nr">{b.kommission}</span>}
+      </span>
+      {(haendler || b.bestelltAm || nummer) && (
+        <span className="block text-meta text-ink-muted">
+          <Angaben teile={[haendler, b.bestelltAm && `bestellt ${datumAusMs(b.bestelltAm)}`, nummer && <Nummer>{nummer}</Nummer>]} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Was mit der Menge geschieht — vor dem Buchen, als ein Satz. */
@@ -112,16 +123,16 @@ function verteilungText(menge: number, gewaehlt: readonly EingangsBestellung[], 
 }
 
 export function WareneingangDialog({
-  companyId,
   artikel,
+  angebot,
   onFertig,
   onAbbrechen,
   orte = [],
   zielorte = [],
   ortVorgabe = HAUPTLAGER,
 }: {
-  companyId: string;
   artikel: WithId<Material>;
+  angebot: EingangsAngebot;
   onFertig: (text: string) => void;
   onAbbrechen: () => void;
   /** Alle Orte des Betriebs (M04a) — leer: nur das Hauptlager, wie bisher. */
@@ -141,75 +152,23 @@ export function WareneingangDialog({
     höchstens einmal ein. Erst ein neu geöffneter Dialog ist ein neuer Eingang.
   */
   const [vorgang] = useState(() => crypto.randomUUID());
-  const [vorschlaege, setVorschlaege] = useState<string[]>([]);
-  /** Alle Großhändler (Kennung → Name) — für den Namen an der Bestellung. */
-  const [haendlerNamen, setHaendlerNamen] = useState<ReadonlyMap<string, string>>(new Map());
-  /** Gewählter Großhändler; leer = noch keiner, `ANDERER` = getippt. */
-  const [wahl, setWahl] = useState('');
-  // Wer schon tippte, bevor die Liste kam, verliert seinen Text nicht.
-  const getippt = useRef('');
-  /** Die offenen Bestellungen dieses Artikels, in der Reihenfolge, in der sie erledigt werden. */
-  const [bestellungen, setBestellungen] = useState<EingangsBestellung[]>([]);
-  const [gewaehlt, setGewaehlt] = useState<ReadonlySet<string>>(new Set());
-  const [nummern, setNummern] = useState<ReadonlyMap<string, string>>(new Map());
-  /** In den letzten Tagen schon als geliefert gebucht: Menge und Lieferschein. */
-  const [schonGeliefert, setSchonGeliefert] = useState<Array<{ id: string; menge: number; schein?: string | null; am?: number | null }>>([]);
-  /** Konnten die Bestellungen nicht geladen werden, sagt der Dialog es. */
-  const [bestellungenFehlen, setBestellungenFehlen] = useState(false);
-
-  useEffect(() => {
-    let weg = false;
-    // Ein fehlender Vorschlag hält den Eingang nicht auf — getippt geht immer.
-    Promise.resolve()
-      .then(() => listGrosshaendler(companyId))
-      .then((g) => {
-        if (weg) return;
-        setVorschlaege(g.filter((x) => x.active).map((x) => x.name));
-        setHaendlerNamen(new Map(g.map((x) => [x.id, x.name])));
-        if (getippt.current.trim()) setWahl(ANDERER);
-      })
-      .catch(() => undefined);
-    return () => { weg = true; };
-  }, [companyId]);
-
-  useEffect(() => {
-    let weg = false;
-    Promise.resolve()
-      .then(() => lieferungenFuerArtikel(companyId, artikel.id))
-      .then((l) => {
-        if (weg) return;
-        const offen = eingangsBestellungen(l.anforderungen, l.posten);
-        setBestellungen(offen);
-        // Vorgehakt: wer eine Lieferung einbucht, hat in aller Regel genau diese Bestellung bekommen.
-        setGewaehlt(new Set(offen.map((b) => b.id)));
-        // M-9: die Nummer steht auch auf dem Lieferschein. Ohne sie bleibt das Datum, wie bisher.
-        const belege = offen.map((b) => b.bestellungId).filter((id): id is string => !!id);
-        if (belege.length > 0) void bestellNummern(companyId, belege).then((n) => { if (!weg) setNummern(n); }).catch(() => undefined);
-        setSchonGeliefert(l.geliefert.map((z) => ({
-          id: z.id,
-          menge: Number('quantity' in z ? z.quantity : z.menge) || 0,
-          schein: z.lieferschein,
-          am: z.geliefertAm,
-        })));
-      })
-      .catch(() => { if (!weg) setBestellungenFehlen(true); });
-    return () => { weg = true; };
-  }, [companyId, artikel.id]);
-
-  const haendler = (id?: string | null) => (id ? haendlerNamen.get(id) ?? '' : '');
+  const { bestellungen, nummern, geliefert: schonGeliefert } = angebot;
+  const vorschlaege = angebot.haendler.filter((g) => g.active).map((g) => g.name);
+  const haendler = (id?: string | null) => angebot.haendler.find((g) => g.id === id)?.name ?? '';
+  // Vorgehakt: wer eine Lieferung einbucht, hat in aller Regel genau diese Bestellung bekommen.
+  const [gewaehlt, setGewaehlt] = useState<ReadonlySet<string>>(() => new Set(bestellungen.map((b) => b.id)));
+  /**
+   * Gewählter Großhändler; leer = noch keiner, `ANDERER` = getippt. DER
+   * LIEFERANT AUS DER BESTELLUNG: kommen alle angebotenen vom selben
+   * Großhändler, steht er schon in der Auswahl — die Ware kommt von dort.
+   */
+  const [wahl, setWahl] = useState(() => {
+    const namen = new Set(bestellungen.map((b) => haendler(b.supplierId)));
+    const [einziger] = [...namen];
+    return namen.size === 1 && einziger && vorschlaege.includes(einziger) ? einziger : '';
+  });
   const einheit = artikel.unit ?? 'Stk';
   const auswahl = bestellungen.filter((b) => gewaehlt.has(b.id));
-
-  /*
-    DER LIEFERANT AUS DER BESTELLUNG: kommen alle angebotenen vom selben
-    Großhändler, steht er schon in der Auswahl — die Ware kommt von dort.
-  */
-  useEffect(() => {
-    if (wahl || getippt.current.trim() || bestellungen.length === 0) return;
-    const namen = new Set(bestellungen.map((b) => (b.supplierId ? haendlerNamen.get(b.supplierId) ?? '' : '')));
-    const [einziger] = [...namen];
-    if (namen.size === 1 && einziger && vorschlaege.includes(einziger)) setWahl(einziger);
-  }, [bestellungen, haendlerNamen, vorschlaege, wahl]);
 
   const tippen = vorschlaege.length === 0 || wahl === ANDERER;
   const name = tippen ? lieferant.trim() : wahl;
@@ -233,7 +192,7 @@ export function WareneingangDialog({
     const erledigt = v.ganz.length + (v.teil ? 1 : 0);
     onFertig(
       `${fmtMenge(n)} ${einheit} ${artikel.name} eingebucht${ort ? ` — ${ortNameVon(orte, ort)}` : ''}${
-        erledigt === 1 ? ' · 1 Bestellung geliefert' : erledigt > 1 ? ` · ${erledigt} Bestellungen geliefert` : ''}`,
+        erledigt === 1 ? ', 1 Bestellung geliefert' : erledigt > 1 ? `, ${erledigt} Bestellungen geliefert` : ''}`,
     );
   }
 
@@ -241,11 +200,8 @@ export function WareneingangDialog({
     <ConfirmDialog
       open
       title={`Wareneingang: ${artikel.name}`}
-      message={`${bestellungen.length > 0
-        ? 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll. Gewählte Bestellungen sind damit geliefert — auf der Einkaufsliste ist nichts mehr abzuhaken.'
-        : 'Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im Bewegungsprotokoll.'}${
-        // M-8: ein Katalogartikel aus der Wahl des Wareneingangs — vorher gesagt, nicht erst danach bemerkt.
-        artikel.lagerartikel === false ? ' Der Artikel wird noch nicht im Lager geführt — mit diesem Eingang wird er es.' : ''}`}
+      // M-8: ein Katalogartikel aus der Wahl des Wareneingangs — vorher gesagt, nicht erst danach bemerkt.
+      message={artikel.lagerartikel === false ? 'Der Artikel wird noch nicht im Lager geführt — mit diesem Eingang wird er es.' : undefined}
       confirmLabel="Einbuchen"
       confirmTone="primary"
       onConfirm={buchen}
@@ -255,13 +211,16 @@ export function WareneingangDialog({
         {zielorte.length > 0 && (
           <OrtWahl id="eingang-ort" label="Wohin" alle={orte} wahl={zielorte} wert={ort} onChange={setOrt} />
         )}
-        <ZahlFeld
-          id="eingang-menge"
-          label={`Menge (${artikel.unit ?? 'Stk'})`}
-          pflicht
-          value={menge}
-          onChange={setMenge}
-        />
+        <div className="feld-mit-hilfe">
+          <div className="grow">
+            <ZahlFeld id="eingang-menge" label={`Menge (${einheit})`} pflicht value={menge} onChange={setMenge} />
+          </div>
+          <InfoHint about="der Wareneingang">
+            Die Menge kommt zum Bestand dazu und steht mit Lieferant und Lieferschein im
+            Bewegungsprotokoll. Gewählte Bestellungen sind damit geliefert — auf der Einkaufsliste ist
+            nichts mehr abzuhaken.
+          </InfoHint>
+        </div>
         {bestellungen.length > 0 && (
           <fieldset className="space-y-1">
             <legend className="feld-legende">Offene Bestellungen — mit dieser Lieferung geliefert</legend>
@@ -269,7 +228,7 @@ export function WareneingangDialog({
               <CheckboxField
                 key={b.id}
                 id={`eingang-bestellung-${b.id}`}
-                label={bestellungLabel(b, haendler, einheit, b.bestellungId ? nummern.get(b.bestellungId) : undefined)}
+                label={<BestellungAngabe b={b} haendler={haendler(b.supplierId)} einheit={einheit} nummer={b.bestellungId ? nummern.get(b.bestellungId) : undefined} />}
                 checked={gewaehlt.has(b.id)}
                 onChange={(e) => {
                   const neu = new Set(gewaehlt);
@@ -283,7 +242,7 @@ export function WareneingangDialog({
             </p>
           </fieldset>
         )}
-        {bestellungenFehlen && (
+        {angebot.fehlen && (
           <Hinweiszeile stufe="warn">
             <b>Offene Bestellungen nicht geladen.</b> Eingebucht wird nur der Bestand — eine Bestellung
             dieses Artikels danach auf der Einkaufsliste nicht noch einmal als geliefert buchen.
@@ -318,7 +277,7 @@ export function WareneingangDialog({
             pflicht
             autoComplete="off"
             value={lieferant}
-            onChange={(e) => { getippt.current = e.target.value; setLieferant(e.target.value); }}
+            onChange={(e) => setLieferant(e.target.value)}
           />
         )}
         <InputField
@@ -340,7 +299,7 @@ export function WareneingangDialog({
 }
 
 /**
- * Inventur: der gezählte Bestand, mit Grund (Testbericht 30.09.2026, M28).
+ * „Bestand berichtigen“: der gezählte Bestand, mit Grund (Testbericht 30.09.2026, M28).
  * Vorher liess sich der Bestand im Katalog ohne Grund überschreiben.
  */
 export function InventurDialog({
@@ -390,8 +349,8 @@ export function InventurDialog({
   return (
     <ConfirmDialog
       open
-      title={`Inventur: ${artikel.name}`}
-      message={`Im System stehen ${fmtMenge(imSystem(ort))} ${artikel.unit ?? 'Stk'}${zaehlorte.length > 0 ? ` (${ortNameVon(orte, ort)})` : ''}. Eingetragen wird, was gezählt wurde — mit Grund im Bewegungsprotokoll.`}
+      title={`Bestand berichtigen: ${artikel.name}`}
+      message={`Im System stehen ${fmtMenge(imSystem(ort))} ${artikel.unit ?? 'Stk'}${zaehlorte.length > 0 ? ` (${ortNameVon(orte, ort)})` : ''}.`}
       confirmLabel="Bestand buchen"
       confirmTone="primary"
       onConfirm={buchen}
@@ -411,13 +370,21 @@ export function InventurDialog({
             }}
           />
         )}
-        <ZahlFeld
-          id="inventur-bestand"
-          label={`Gezählter Bestand (${artikel.unit ?? 'Stk'})`}
-          pflicht
-          value={bestand}
-          onChange={setBestand}
-        />
+        <div className="feld-mit-hilfe">
+          <div className="grow">
+            <ZahlFeld
+              id="inventur-bestand"
+              label={`Gezählter Bestand (${artikel.unit ?? 'Stk'})`}
+              pflicht
+              value={bestand}
+              onChange={setBestand}
+            />
+          </div>
+          <InfoHint about="das Berichtigen">
+            Eingetragen wird, was gezählt wurde — nicht der Unterschied. Der alte und der neue Stand
+            stehen mit dem Grund im Bewegungsprotokoll.
+          </InfoHint>
+        </div>
         <InputField
           id="inventur-grund"
           label="Grund"
@@ -537,8 +504,7 @@ export function Bewegungsverlauf({
   if (zeilen.length === 0) {
     return rahmen(
       <p className="text-fliess text-ink-muted">
-        Noch keine Bewegung protokolliert. Das Protokoll beginnt mit dem 30.09.2026; was davor
-        geschah, steht nur im Bestand.
+        Noch keine Bewegung protokolliert.
       </p>,
     );
   }
@@ -691,8 +657,8 @@ export function UmlagernDialog({
         reserviert
           ? `Im ${ortNameVon(orte, HAUPTLAGER)} ist nicht genug frei — ein Teil ist Anforderungen oder Rüstlisten zugesagt. Umgelagert fehlt diese Ware dort, wo sie zugesagt ist. Die Übersteuerung steht im Bewegungsprotokoll.`
           : nurRueckgabe
-            ? `Aus ${ortNameVon(orte, von)} (${zahl(von)}) zurück ins ${ortNameVon(orte, HAUPTLAGER)}. Beide Bestände ändern sich in einem Zug und stehen im Bewegungsprotokoll.`
-            : 'Quelle und Ziel ändern sich in einem Zug — mit je einer Bewegung im Protokoll. Mehr als am Quellort liegt, lässt sich nicht umlagern; Zugesagtes nur nach Rückfrage.'
+            ? `Aus ${ortNameVon(orte, von)} (${zahl(von)}) zurück ins ${ortNameVon(orte, HAUPTLAGER)}.`
+            : undefined
       }
       confirmLabel={reserviert ? 'Trotzdem umlagern' : nurRueckgabe ? 'Zurücklagern' : 'Umlagern'}
       confirmTone={reserviert ? 'danger' : 'primary'}
@@ -723,10 +689,18 @@ export function UmlagernDialog({
             <OrtWahl id="umlagern-nach" label="Nach" alle={orte} wahl={wahl} wert={nach} onChange={setNach} zahl={zahl} />
           </>
         )}
-        <ZahlFeld id="umlagern-menge" label={`Menge (${einheit})`} pflicht value={menge} onChange={setMenge} />
+        <div className="feld-mit-hilfe">
+          <div className="grow">
+            <ZahlFeld id="umlagern-menge" label={`Menge (${einheit})`} pflicht value={menge} onChange={setMenge} />
+          </div>
+          <InfoHint about="das Umlagern">
+            Beide Bestände ändern sich in einem Zug, mit je einer Bewegung im Protokoll. Mehr, als am
+            Ort liegt, lässt sich nicht umlagern; Zugesagtes nur nach Rückfrage.
+          </InfoHint>
+        </div>
         <InputField
           id="umlagern-notiz"
-          label="Notiz (optional)"
+          label="Notiz (freiwillig)"
           placeholder="z. B. für Baustelle Hauptstraße"
           value={notiz}
           onChange={(e) => setNotiz(e.target.value)}

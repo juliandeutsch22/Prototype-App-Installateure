@@ -74,7 +74,7 @@ describe('Die Liste', () => {
     });
     zeige();
     const zeile = (await screen.findByText('Rohr 1')).closest('li')!;
-    expect(within(zeile).getByText('gelöst')).toBeInTheDocument();
+    expect(within(zeile).getByText('Gelöst')).toBeInTheDocument();
     expect(within(zeile).getByText('1 Vorschlag')).toBeInTheDocument();
   });
 });
@@ -118,7 +118,7 @@ describe('Zuordnen', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Als neuen Artikel …' }));
     expect(alsNeu).not.toHaveBeenCalled();
     const frage = await screen.findByRole('dialog', { name: /Als neuen Artikel anlegen/ });
-    await userEvent.click(within(frage).getByRole('button', { name: 'Anlegen' }));
+    await userEvent.click(within(frage).getByRole('button', { name: 'Artikel anlegen' }));
     await waitFor(() => expect(alsNeu).toHaveBeenCalledWith('la2'));
   });
 });

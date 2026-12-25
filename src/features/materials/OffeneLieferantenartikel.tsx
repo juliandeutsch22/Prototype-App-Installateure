@@ -74,8 +74,8 @@ export default function OffeneLieferantenartikel() {
         setGesamt(s.gesamt);
         setFehler(null);
       })
-      .catch((e: Error) => {
-        if (!weg) setFehler(e.message);
+      .catch((e: unknown) => {
+        if (!weg) setFehler(grundAus(e, 'Die offenen Artikel konnten nicht geladen werden.'));
       });
     return () => {
       weg = true;
@@ -158,14 +158,10 @@ export default function OffeneLieferantenartikel() {
                 <ListRow
                   key={z.id}
                   title={z.bezeichnung || z.lieferantenNr}
-                  subtitle={<Angaben teile={[z.lieferant, <>Nr. <Nummer>{z.lieferantenNr}</Nummer></>, z.einheit]} />}
-                  zustand={
-                    z.zuordnung === 'geloest' ? (
-                      <Zustand stand="offen">gelöst</Zustand>
-                    ) : (
-                      <Zustand stand="offen">offen</Zustand>
-                    )
-                  }
+                  nummer={z.bezeichnung ? z.lieferantenNr : undefined}
+                  subtitle={<Angaben teile={[z.lieferant, z.einheit]} />}
+                  // „Offen“ sind hier alle — das sagt der Titel. Nur was jemand von Hand gelöst hat, sagt es.
+                  zustand={z.zuordnung === 'geloest' ? <Zustand stand="offen">Gelöst</Zustand> : undefined}
                   onOeffnen={() => {
                     setArtikelSuche('');
                     setOffen(z);
@@ -251,6 +247,7 @@ export default function OffeneLieferantenartikel() {
                 id="offen-artikel-suche"
                 label="Artikel im Katalog suchen"
                 type="search"
+                tastatur="suche"
                 placeholder="Name oder Artikelnummer"
                 value={artikelSuche}
                 onChange={(e) => setArtikelSuche(e.target.value)}
@@ -298,7 +295,7 @@ export default function OffeneLieferantenartikel() {
       <ConfirmDialog
         open={!!neuFragen}
         title="Als neuen Artikel anlegen?"
-        confirmLabel="Anlegen"
+        confirmLabel="Artikel anlegen"
         confirmTone="primary"
         message={
           neuFragen

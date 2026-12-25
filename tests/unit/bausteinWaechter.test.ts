@@ -36,7 +36,6 @@ const ETIKETTEN: Liste = {
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/customers/KundenakteView.tsx ×1': OFFEN(18, 'V-11: „Notiz“'),
-  'src/features/materials/KatalogImport.tsx ×1': OFFEN(16, 'V-11'),
 };
 
 /* Freie Tailwind-Stufen über der Skala (V-7, V-12): Titel haben Klassen (`titel-karte`, `fenster-titel`, Seitenkopf). */

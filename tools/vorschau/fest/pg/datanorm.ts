@@ -19,3 +19,12 @@ export const BLOCK = 500;
 export const UEBERNAHME_BLOCK = 100;
 export const laufVerwerfen = async () => undefined;
 export const preisspruenge = async () => L?.spruenge ?? { gesamt: 0, schwelle: 0, zeilen: [] };
+/* Zwei Artikel kennt der Katalog schon: einer teurer als bisher, einer bisher in einer anderen Einheit. */
+export type BisherigerArtikel = { einheit: string | null; listenpreis: number | null; einkaufspreis: number | null };
+export const bisherigeArtikel = async (): Promise<Map<string, BisherigerArtikel>> => new Map(L
+  ? [
+    ['0022-5000', { einheit: 'm', listenpreis: 8, einkaufspreis: 4.82 }],
+    ['0093-22', { einheit: 'Stk', listenpreis: 9.2, einkaufspreis: 5.54 }],
+    ['4048482753621', { einheit: 'Stk', listenpreis: null, einkaufspreis: 191 }],
+  ]
+  : []);

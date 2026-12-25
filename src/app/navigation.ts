@@ -534,6 +534,8 @@ export interface BereichsReiterEintrag {
   label: string;
   /** Der Menüeintrag dahinter — er trägt die offene Zahl. */
   item?: NavItem;
+  /** Weitere Adressen, bei denen dieser Reiter markiert ist: Ansichten ohne eigenen Reiter. */
+  auch?: string[];
 }
 
 /**
@@ -543,15 +545,13 @@ export interface BereichsReiterEintrag {
  * Inventur des Lagers. Rechte und Adressen sind die der Seiten selbst.
  *
  * `einspielen` und `zuordnen` sagen, ob dieses Konto die Ansicht öffnen darf:
- * sonst stünde bei einer eingetippten Adresse ein Reiter über dem Bestand.
+ * sonst wäre bei einer eingetippten Adresse „Katalog“ über dem Bestand markiert.
  */
 export function reiterFuer(
   bereich: BereichEintrag,
   role: Role,
   schalter?: Partial<Record<NonNullable<Unterseite['nurMitSchalter']> | 'einspielen' | 'zuordnen', boolean>>,
-  suche = '',
 ): BereichsReiterEintrag[] {
-  const lager = new URLSearchParams(suche).get('reiter');
   return bereich.items.flatMap((item): BereichsReiterEintrag[] => {
     const seite = { to: item.path, label: item.reiter ?? item.label, item };
     if (item.path === '/my-schedule') {
@@ -562,12 +562,21 @@ export function reiterFuer(
     if (item.path === '/lager') {
       return [
         seite,
-        { to: '/lager?reiter=katalog', label: 'Katalog' },
+        /*
+          Einspielen und Zuordnen erreicht man über das ⋯; sie gehören zum
+          Katalog, und der ist dann markiert. Als eigene Reiter schoben sie
+          sich in die Reihe und verschwanden wieder (D3-C8).
+        */
+        {
+          to: '/lager?reiter=katalog',
+          label: 'Katalog',
+          auch: [
+            ...(schalter?.einspielen ? ['/lager?reiter=import'] : []),
+            ...(schalter?.zuordnen ? ['/lager?reiter=zuordnen'] : []),
+          ],
+        },
         // F14: Zähllisten je Ort — die Inventur des ganzen Lagers oder Fahrzeugs.
         { to: '/lager?reiter=inventur', label: 'Inventur' },
-        // Einspielen und Zuordnen erreicht man über das ⋯; solange sie offen sind, stehen sie als Reiter da — sonst wäre keiner markiert (G28).
-        ...(lager === 'import' && schalter?.einspielen ? [{ to: '/lager?reiter=import', label: 'Einspielen' }] : []),
-        ...(lager === 'zuordnen' && schalter?.zuordnen ? [{ to: '/lager?reiter=zuordnen', label: 'Zuordnen' }] : []),
       ];
     }
     return [seite];
@@ -581,7 +590,8 @@ export function reiterFuer(
  */
 export function aktiverReiter(reiter: BereichsReiterEintrag[], pfad: string, suche = ''): BereichsReiterEintrag | undefined {
   const lager = pfad === '/lager' ? new URLSearchParams(suche).get('reiter') : null;
-  return reiter.find((r) => r.to === (lager ? `${pfad}?reiter=${lager}` : pfad))
+  const adresse = lager ? `${pfad}?reiter=${lager}` : pfad;
+  return reiter.find((r) => r.to === adresse || r.auch?.includes(adresse))
     ?? reiter.find((r) => r.to === pfad)
     ?? reiter.find((r) => UNTER[r.to]?.some((u) => pfad === `${r.to}/${u.pfad}`));
 }
