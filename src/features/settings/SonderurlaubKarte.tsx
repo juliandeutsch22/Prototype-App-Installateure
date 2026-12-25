@@ -160,7 +160,7 @@ export default function SonderurlaubKarte() {
                   onChange={(e) => aendern({ name: e.target.value })}
                 />
               </div>
-              <div className="w-28 shrink-0">
+              <div className="w-32 shrink-0">
                 <InputField
                   id={`eigen-tage-${i}`}
                   label="Arbeitstage"
