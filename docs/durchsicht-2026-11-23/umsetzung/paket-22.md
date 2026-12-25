@@ -20,7 +20,7 @@ A-7 und A-8 (Angebotsformular) sind nicht Teil dieses Stands.
 | N-A-1 (mit A-9) | War am Stand davor schon gebaut (`20261130080000`, `paket-annahme-recht.md`): der Annahme-Link meldet Rücknahme und Widerruf vor der Annahme, die Kundenseite zeigt „Nicht mehr beauftragt“ mit Datum | Nur belegt: `annahmeRecht.test.ts`, `AngebotAnnahmeSeite.test.tsx` |
 
 Im Browser: `angebotRechtNachfassen.spec.ts` (A-13, A-16, A-10 mit A-6 und P-12, A-2) und Schritt 5 in
-`liegenschaften.spec.ts` (A-11).
+`liegenschaften.spec.ts` (A-11). Der erste läuft auch in Safari, am Schreibtisch und am Tablet.
 
 Zu A-2: Zusammengehöriges wechselt nur zusammen (Kunde mit Anschrift und Liegenschaft; Ansprechpartner mit Telefon;
 Tag, Intervall und nächster Termin der Wartung). Sonst ergäbe die Straße der einen mit der Postleitzahl der anderen
@@ -53,6 +53,9 @@ stehen nicht da. Der Support wird nicht gefragt.
 - **Zeitlisten nach zwei Umstellungen (aus Paket 21):** `urlaubsjahr_umstellen` und `wegzeit_umstellen` fehlten in
   `src/lib/db/schreibt.ts`; ohne Live-Kanal blieben die Listen danach auf dem alten Stand. `schreibt.test.ts` war
   deshalb schon am Ausgangsstand rot und ist jetzt grün.
+
+- **„abgeschlossen“ in der Baustellenakte** brach am Handy mitten in der Silbe um (die Spalte ist 74 px breit, das Wort
+  82). Es bricht jetzt an der Fuge (`baustellenWeg.test.ts`).
 
 ## Gleich geblieben, je mit eigener Prüfung
 
