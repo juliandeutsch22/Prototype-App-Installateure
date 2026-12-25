@@ -1,4 +1,5 @@
 import { test, expect, type Page, type CDPSession } from '@playwright/test';
+import { mittenImMonat } from './uhr';
 
 /*
   BEWEGUNGEN UND GESTEN (Plan 15.11.2026, Abschnitt 4 B1–B12, F15) im echten
@@ -99,12 +100,39 @@ test.describe('B1 Blatt von unten', () => {
     await page.locator('.unten button').filter({ hasText: 'Mehr' }).click();
     const dialog = page.getByRole('dialog', { name: 'Weitere Bereiche', exact: true });
     await expect(dialog).toBeVisible();
-    await page.waitForTimeout(400);
-    await aufzeichnen(page, '.blatt', 'transform', 300);
+    /*
+      AN DER FAHRT GEMESSEN, NICHT AN GEZEICHNETEN BILDERN (25.12.2026): unter
+      Last fielen die 200 ms ganz zwischen zwei Bilder. Sobald das Schließen
+      beginnt, wird die Fahrt kurz an Anfang, Mitte und Ende gestellt und
+      zurück. Steht das Blatt dann nicht mehr da oder fährt es nicht, bleibt
+      die Messung leer. Gegenprobe: ohne die Regel zu `data-phase=schliesst`
+      in `lot-bewegung.css` ist sie es.
+    */
+    await page.evaluate(() => {
+      const w = window as unknown as { weg: number[] | null };
+      w.weg = null;
+      new MutationObserver((eintraege) => {
+        for (const e of eintraege) {
+          const flaeche = e.target as HTMLElement;
+          const blatt = flaeche.dataset.phase === 'schliesst' ? flaeche.querySelector(':scope > .blatt') : null;
+          const fahrt = blatt?.getAnimations().find((a) => (a as CSSAnimation).animationName === 'blatt-hinaus');
+          if (!blatt || !fahrt) continue;
+          const jetzt = fahrt.currentTime;
+          const dauer = Number(fahrt.effect!.getComputedTiming().duration);
+          w.weg = [0, 0.5, 1].map((teil) => { fahrt.currentTime = dauer * teil; return new DOMMatrix(getComputedStyle(blatt).transform).m42; });
+          fahrt.currentTime = jetzt;
+        }
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-phase'] });
+    });
+    const hoehe = (await page.locator('.blatt').boundingBox())!.height;
     await page.keyboard.press('Escape');
-    const s = (await spur(page)).filter(([, m]) => m !== '—').map(([, m]) => versatz(m)[1]);
-    expect(Math.max(...s)).toBeGreaterThan(100);
     await expect(dialog).toHaveCount(0);
+    const weg = await page.evaluate(() => (window as unknown as { weg: number[] | null }).weg);
+    expect(weg).toHaveLength(3);
+    expect(weg![0]).toBe(0);
+    expect(weg![1]).toBeGreaterThan(20);
+    expect(weg![1]).toBeLessThan(hoehe);
+    expect(weg![2]).toBeCloseTo(hoehe, 0);
   });
 
   test('weggezogen fährt es aus der Lage des Fingers weiter, ohne zurückzuspringen', async ({ page, browserName }) => {
@@ -116,7 +144,8 @@ test.describe('B1 Blatt von unten', () => {
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 8);
     await page.mouse.down();
     await page.mouse.move(griff.x + griff.width / 2, griff.y + 168, { steps: 10 });
-    await aufzeichnen(page, '.blatt', 'transform', 300);
+    // Bis das Blatt weg ist, nicht 300 ms lang: unter Last kam das Loslassen erst danach an. Die Zahl schützt nur vor dem Hängen.
+    await aufzeichnen(page, '.blatt', 'transform', 10_000);
     await page.mouse.up();
     const s = (await spur(page)).filter(([, m]) => m !== '—').map(([, m]) => versatz(m)[1]);
     // Der Weg nur in Chromium (siehe oben); dass das Blatt zugeht, überall.
@@ -163,13 +192,18 @@ async function listeMitZeilen(page: Page) {
   await page.waitForTimeout(700);
 }
 
+async function zeitenOeffnen(page: Page) {
+  await mittenImMonat(page);
+  await page.goto(pfad('/time'));
+  await listeMitZeilen(page);
+}
+
 test.describe('B2 Zeile verschwindet', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   for (const reduziert of [false, true]) test(`klappt zusammen, Nachbarn rücken nach${reduziert ? ' — reduziert: sofort, dasselbe Endbild' : ''}`, async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: reduziert ? 'reduce' : 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const ergebnis = await page.evaluate(async () => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       const zeilen = [...ul.querySelectorAll<HTMLElement>(':scope > li.zeile')];
@@ -235,8 +269,7 @@ test.describe('B2 Zeile verschwindet', () => {
 
   test('das Abbild ist stumm und nicht bedienbar; der Fokus geht auf die nächste Zeile', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const r = await page.evaluate(() => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       const zeilen = [...ul.querySelectorAll<HTMLElement>(':scope > li.zeile')];
@@ -255,8 +288,7 @@ test.describe('B2 Zeile verschwindet', () => {
 
   test('ein Austausch vieler Zeilen (Filter) bewegt nichts', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const geister = await page.evaluate(() => {
       const ul = [...document.querySelectorAll('ul')].find((u) => u.querySelectorAll(':scope > li.zeile').length >= 4)!;
       for (const z of [...ul.querySelectorAll(':scope > li.zeile')].slice(0, 4)) z.remove();
@@ -318,8 +350,7 @@ test.describe('B3 Zeile kommt dazu', () => {
 
   test('blendet ein, trägt kurz die Auswahlfläche, Nachbarn rücken von oben nach', async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const { bilder, auswahlRgb } = await einfuegen(page, 'neu');
     // Der Weg nur in Chromium (siehe oben); das Endbild gilt überall.
     if (browserName !== 'webkit') {
@@ -333,16 +364,14 @@ test.describe('B3 Zeile kommt dazu', () => {
 
   test('mit reduzierter Bewegung steht sie sofort da, ohne Markierung', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const { bilder, auswahlRgb } = await einfuegen(page, 'neu');
     expect(bilder.every((b) => b.deck === 1 && b.y === 0 && b.grund !== auswahlRgb)).toBe(true);
   });
 
   test('gleich geblieben: umgestellte Zeilen und das erste Füllen einer Liste werden nicht markiert', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     for (const art of ['umstellen', 'leere-liste'] as const) {
       const { bilder, auswahlRgb } = await einfuegen(page, art);
       expect(bilder.every((b) => b.deck === 1 && b.grund !== auswahlRgb), art).toBe(true);
@@ -425,7 +454,9 @@ test.describe('B7 Arbeitstag Start/Pause/Stopp', () => {
           const k = a.querySelector('.arbeitstag-knoepfe .rund-knopf');
           w.tag.push({ stand: a.dataset.stand, deck: Number(getComputedStyle(lauf!).opacity), knopf: k ? getComputedStyle(k).transform : '—' });
         }
-        if (t0 < 0 || performance.now() - t0 < 300) requestAnimationFrame(bild); else w.tagFertig = true;
+        // Endbild nach dem Ende der Bewegungen, nicht nach Uhrzeit (wie B8); die laufende Uhr hat kein Ende und zählt nicht.
+        const laeuft = a.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect?.getTiming().iterations !== Infinity);
+        if (t0 < 0 || performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else w.tagFertig = true;
       };
       requestAnimationFrame(bild);
     });
@@ -472,7 +503,8 @@ test.describe('B4 Speichern bestätigt', () => {
         const p = document.querySelector('.lot-knopf[data-zustand=gespeichert] svg path');
         if (p && t0 < 0) t0 = performance.now();
         if (p) w.haken.push(parseFloat(getComputedStyle(p).strokeDashoffset) || 0);
-        if (t0 < 0 || performance.now() - t0 < 200) requestAnimationFrame(bild); else w.hakenFertig = true;
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8). Nur was läuft: der fertige Haken hält sein Endbild und zählte sonst weiter.
+        if (t0 < 0 || performance.now() - t0 < (p?.getAnimations().some((x) => x.playState === 'running') ? 5000 : 200)) requestAnimationFrame(bild); else w.hakenFertig = true;
       };
       requestAnimationFrame(bild);
       /*
@@ -562,7 +594,9 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
       const bild = () => {
         const g = eltern.querySelector<HTMLElement>('.platzhalter-geist');
         bilder.push({ geist: g ? Number(getComputedStyle(g).opacity) : null, inhalt: Number(getComputedStyle(ul).opacity) });
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Das Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit: unter Last fehlte nach 300 ms das letzte Bild (25.12.2026). Bliebe etwas stehen, ist es nach 5 s noch da.
+        const laeuft = !!g || ul.getAnimations().some((x) => x.playState === 'running');
+        if (performance.now() - t0 < (laeuft ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
@@ -572,8 +606,7 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   test('der gesehene Platzhalter blendet aus, während der Inhalt einblendet', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const bilder = await laden(page, 400);
     expect(bilder[0].geist).toBeGreaterThan(0.3);
     expect(bilder[0].inhalt).toBeLessThan(0.7);
@@ -617,8 +650,7 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
 
   test('gleich geblieben: ein schnelles Laden (Platzhalter nie zu sehen) und reduzierte Bewegung zeigen den Inhalt sofort', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     expect((await laden(page, 50)).every((b) => b.geist === null && b.inhalt === 1)).toBe(true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect((await laden(page, 400)).every((b) => b.geist === null && b.inhalt === 1)).toBe(true);
@@ -793,8 +825,7 @@ test.describe('B10 Aufklappen', () => {
   test('zuklappen: der Inhalt klappt als Abbild zusammen, die Woche darunter gleitet hinauf; aufklappen umgekehrt', async ({ page, browserName }) => {
     wegNurInChromium(browserName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     const zu = await umschalten(page);
     expect(zu.some((b) => b.geist)).toBe(true);
     expect(Math.max(...zu.map((b) => b.y))).toBeGreaterThan(40);
@@ -806,8 +837,7 @@ test.describe('B10 Aufklappen', () => {
 
   test('mit reduzierter Bewegung klappt es ohne Weg', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(pfad('/time'));
-    await listeMitZeilen(page);
+    await zeitenOeffnen(page);
     // Vor dem Tipp die alte Lage, danach sofort die neue — kein Bild dazwischen, kein Abbild.
     for (const bilder of [await umschalten(page), await umschalten(page)]) {
       expect(bilder.every((b) => !b.geist)).toBe(true);
@@ -854,7 +884,8 @@ test.describe('B11 Fehler am Feld', () => {
       const bild = () => {
         const t = getComputedStyle(feld).transform;
         lagen.push(t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41);
-        if (performance.now() - t0 < 300) requestAnimationFrame(bild); else fertig();
+        // Endbild nach dem Ende der Bewegung, nicht nach Uhrzeit (wie B8).
+        if (performance.now() - t0 < (feld.getAnimations().some((x) => x.playState === 'running') ? 5000 : 300)) requestAnimationFrame(bild); else fertig();
       };
       requestAnimationFrame(bild);
     });
@@ -1146,6 +1177,7 @@ test.describe('E95 Untere Leiste: die Auswahlfläche gleitet', () => {
 test.describe('U7 Zeiterfassung am Handy', () => {
   test('kompakte Zeile, Löschen im Fenster mit derselben Rückfrage', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const zeilen = page.locator('#meine-eintraege li.zeile');
     await expect(zeilen.first()).toBeVisible();
@@ -1175,6 +1207,7 @@ test.describe('U7 Zeiterfassung am Handy', () => {
 
   test('gleich geblieben: ab dem Tablet die Zeile wie bisher, mit Papierkorb', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const erste = page.locator('#meine-eintraege li.zeile').first();
     await expect(erste).toBeVisible();
@@ -1242,6 +1275,7 @@ test.describe('F15 Wischen an der Zeile', () => {
 
   test('Zeiterfassung: nach links gewischt steht „Löschen“, ein Tipp fragt wie bisher nach', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Echte Touchereignisse werden über die Chromium-Schnittstelle eingespeist.');
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     const zeile = page.locator('#meine-eintraege li.zeile[data-wischbar]').first();
     await expect(zeile).toBeVisible();
@@ -1289,6 +1323,7 @@ test.describe('F15 Wischen an der Zeile', () => {
 
   test('gleich geblieben: am Schreibtisch keine Wischfläche', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await expect(page.locator('[data-wischbar], .wisch-aktionen')).toHaveCount(0);
@@ -1321,6 +1356,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
   test('als App: von oben gezogen kommt das Zeichen mit, losgelassen holen die Listen nach', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
     await alsApp(page);
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);
@@ -1335,6 +1371,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
   test('ein kurzer Zug oder ein Zug mitten in der Seite holt nichts', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
     await alsApp(page);
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);
@@ -1346,6 +1383,7 @@ test.describe('F15 Ziehen zum Aktualisieren', () => {
 
   test('gleich geblieben: im Browser (eigenes Neuladen) keine zweite Geste', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch-Schnittstelle von Chromium.');
+    await mittenImMonat(page);
     await page.goto(pfad('/time', 'Mitarbeiter'));
     await expect(page.locator('#meine-eintraege li.zeile').first()).toBeVisible();
     await zaehlen(page);

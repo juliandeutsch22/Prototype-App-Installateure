@@ -1738,8 +1738,9 @@ aus 4.10 — Prüfung mit Gegenprobe und ‚bleibt gleich‘“ (Bericht 13, Auf
 einer Zeile aus Abschnitt 10.5 hängen, sind als „wartet auf E-B…“ gekennzeichnet und werden bis
 zur Entscheidung nicht gebaut; der Rest des Pakets wartet nicht.
 
-**Stand der Umsetzung (24.12.2026).** Ausgeliefert (PR #472) sind das Vorab, die Stufe A, aus
-Stufe B die Pakete 8 und 12 und, aus den Paketen 18 und 22 vorgezogen, die Annahme per Link nach K-4/K-8; was je Paket gebaut, geprüft und offen ist, steht in der Datei unter
+**Stand der Umsetzung (25.12.2026).** Ausgeliefert sind das Vorab, die Stufen A und B, aus Stufe C
+die Pakete 13, 14, 15 und 19, aus Stufe D das Paket 26 und, aus den Paketen 18 und 22 vorgezogen, die
+Annahme per Link nach K-4/K-8 (PRs #472 bis #479); was je Paket gebaut, geprüft und offen ist, steht in der Datei unter
 `umsetzung/`, zusammengefasst in `docs/stand-2026-10-03.md` §120. Die Spalte „Paket“ in den
 Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist diese Tabelle.
 
@@ -1759,14 +1760,15 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 10 Eine Schreibweise | ausgeliefert 24.12.2026 | `paket-10.md` |
 | 11 Zeilen- und Textregel | ausgeliefert 24.12.2026 (E-B17 wartet auf das Bild) | `paket-11.md` |
 | 27 Auslieferung | ausgeliefert 24.12.2026 | `paket-27.md` |
-| 26 Plattform, Datenschutz, Härtung | gebaut | `paket-26.md` |
-| 13 Hülle und Startseite | gebaut; D4-P2 und D1-B10 warten auf das Bild der neuen Linie | `paket-13.md` |
-| 14 Die Seiten des Monteurs | gebaut; E-B19 offen, D1-I8 und D1-I15 am Gerät | `paket-14.md` |
-| 15 Rechnungen, Kontoauszug, Nachkalkulation | gebaut; E-F21 (Wortlaut) offen | `paket-15.md` |
-| 19 Team | gebaut | `paket-19.md` |
+| 26 Plattform, Datenschutz, Härtung | ausgeliefert 25.12.2026 (PR #479) | `paket-26.md` |
+| 13 Hülle und Startseite | ausgeliefert 24.12.2026 (PR #476); D4-P2 und D1-B10 warten auf das Bild der neuen Linie | `paket-13.md` |
+| 14 Die Seiten des Monteurs | ausgeliefert 24.12.2026 (PR #477); E-B19 offen, D1-I8 und D1-I15 am Gerät | `paket-14.md` |
+| 15 Rechnungen, Kontoauszug, Nachkalkulation | ausgeliefert 24.12.2026 (PR #477); E-F21 (Wortlaut) offen | `paket-15.md` |
+| 19 Team | ausgeliefert 24.12.2026 (PR #477) | `paket-19.md` |
+| 23 Planung | ausgeliefert 25.12.2026 (PR #480); D4-C1 (c) mit Paket 17 | `paket-23.md` |
 | Prüfung 24.12.2026: Rücktrittsbelehrung ab 1.10.2026 und drei Rückfälle | ausgeliefert 24.12.2026 (PR #475) | Stand §123.1 |
-| Prüfung 24.12.2026: Urlaub ab Jänner 2027 und Personendaten | gebaut | `dezember-urlaub.md` |
-| Prüfung 24.12.2026: Schein, Material, Geld | gebaut (Skonto nach Rücklastschrift und uneinbringliche Forderung bei der Steuerberatung) | `dezember-schein.md`, `dezember-material.md`, `dezember-geld.md` |
+| Prüfung 24.12.2026: Urlaub ab Jänner 2027 und Personendaten | ausgeliefert 24.12.2026 (PR #476) | `dezember-urlaub.md` |
+| Prüfung 24.12.2026: Schein, Material, Geld | ausgeliefert 24.12.2026 (PR #477; Skonto nach Rücklastschrift und uneinbringliche Forderung bei der Steuerberatung) | `dezember-schein.md`, `dezember-material.md`, `dezember-geld.md` |
 | Annahme per Link rechtssicher (K-4, K-8, A-9, D2-C13, N-A-1; aus 18 und 22 vorgezogen) | ausgeliefert 24.12.2026; Wortlaut der Muster am 24.12.2026 auf die Fassung ab 1.10.2026 gestellt | `paket-annahme-recht.md` |
 | Kanzleifragen K-1 bis K-10 (Entscheidung 29.11.2026) | recherchiert; gebaut K-1 a (Paket 4), K-4/K-8 (Annahme), K-6 teilweise und K-7 (Paket 5); folgen K-1 b–d, K-2, K-10 (Paket 24), K-3, K-5, K-9 (Paket 21), K-6 P-8 (Paket 23) | `kanzlei-recherche.md` |
 
