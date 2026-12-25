@@ -16,7 +16,7 @@ export default function MusterSchalter() {
   const [halbtage, setHalbtage] = useState(true);
   const [tage, setTage] = useState<string[]>(['Mo', 'Di']);
   return (
-    <Card title="Schalter und Kästchen" hint="Schalter: jedes Ein/Aus einer Einstellung oder Eigenschaft (Module, Meldungen, Aktiv, Darf …, ein Filter der Ansicht) — ob es sofort wirkt oder erst mit „Speichern“. Kästchen: nur für Auswahl aus einer Liste (Personen, Wochentage), Abhaken und eine Bestätigung. Den Zustand des Schalters tragen Lage, Farbe und das Häkchen im Griff.">
+    <Card title="Schalter und Kästchen" hint="Schalter: jedes Ein/Aus einer Einstellung oder Eigenschaft (Module, Meldungen, Aktiv, Darf …, ein Filter der Ansicht) — ob es sofort wirkt oder erst mit „Speichern“. Kästchen: nur für Auswahl aus einer Liste (Personen, Wochentage), Abhaken und eine Bestätigung. Gilt ein Schalter erst mit „Speichern“, sagt die Zeile „noch nicht gespeichert“, solange er vom gespeicherten Stand abweicht. Den Zustand des Schalters tragen Lage, Farbe und das Häkchen im Griff.">
       <div className="space-y-4">
         <div>
           <p className="section-label">Schalter — wirkt sofort</p>
@@ -25,7 +25,7 @@ export default function MusterSchalter() {
         </div>
         <div className="formular">
           <p className="section-label">Schalter — im Formular, gilt mit „Speichern“</p>
-          <Schalter id="muster-schalter-halbtage" label="24. und 31. Dezember als halbe Tage rechnen" an={halbtage} onChange={setHalbtage} />
+          <Schalter id="muster-schalter-halbtage" label="24. und 31. Dezember als halbe Tage rechnen" an={halbtage} gespeichert onChange={setHalbtage} />
         </div>
         <div className="formular">
           <p className="section-label">Kästchen — Auswahl aus einer Liste</p>

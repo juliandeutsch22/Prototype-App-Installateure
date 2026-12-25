@@ -83,7 +83,7 @@ export default function LagerKnappKarte() {
       }
     >
       <div className="formular flex flex-col gap-4">
-        <Schalter id="lagerKnappAn" label="Ohne Mindestmenge warnen" an={an} onChange={setAn} />
+        <Schalter id="lagerKnappAn" label="Ohne Mindestmenge warnen" an={an} gespeichert={gespeichert !== null} onChange={setAn} />
         {an && (
           <ZahlFeld id="lagerKnappGrenze" label="Knapp ab höchstens … frei" value={zahl} onChange={setZahl} />
         )}

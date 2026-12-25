@@ -105,7 +105,8 @@ export default function BasiszinsZentral() {
             </SelectField>
             <ZahlWertFeld
               id="p-basiszins"
-              label="Basiszinssatz (%)"
+              label="Basiszinssatz"
+              einheit="%"
               negativ
               wert={satz}
               leerAls={null}

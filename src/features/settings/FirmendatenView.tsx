@@ -521,6 +521,7 @@ export default function FirmendatenView() {
                 id="fd-firmenbuch"
                 label="Im Firmenbuch eingetragen"
                 an={gesperrt ? true : eingetragen}
+                gespeichert={gesperrt ? undefined : firmenbuchEingetragen(company)}
                 gesperrt={!!gesperrt}
                 aria-describedby={gesperrt || gruendung ? 'fd-firmenbuch-grund' : undefined}
                 onChange={(wert) => setEingetragen(wert)}

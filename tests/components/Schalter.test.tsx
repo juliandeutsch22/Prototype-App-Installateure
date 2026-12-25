@@ -59,4 +59,14 @@ describe('Schalter', () => {
     render(<Schalter id="x" label="Vorschau" an onChange={() => undefined} zusatz={<button type="button">Was bedeutet Vorschau?</button>} />);
     expect(screen.getByRole('switch', { name: 'Vorschau' })).toBeInTheDocument();
   });
+
+  // D4-B1. Gegenprobe: ohne die Eigenschaft (Module, Mein Konto — wirkt sofort) steht nichts da.
+  it('weicht er vom gespeicherten Stand ab, sagt es die Zeile — nicht der Name', () => {
+    const { rerender, container } = render(<Schalter id="x" label="X" an gespeichert={false} onChange={() => undefined} />);
+    expect(screen.getByRole('switch', { name: 'X' })).toHaveAccessibleDescription('noch nicht gespeichert');
+    rerender(<Schalter id="x" label="X" an gespeichert onChange={() => undefined} />);
+    expect(screen.queryByText('noch nicht gespeichert')).toBeNull();
+    rerender(<Schalter id="x" label="X" an onChange={() => undefined} />);
+    expect(container.querySelector('[data-offen]')).toBeNull();
+  });
 });

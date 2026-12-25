@@ -164,7 +164,7 @@ export function InputField({ label, id, pflicht, tastatur, vorsatz, hint, einhei
           {eingabe}
         </div>
       ) : einheit ? (
-        <div className="feld-beigabe feld-einheit" data-kurz={einheit.length === 1 || undefined}>
+        <div className="feld-beigabe feld-einheit" data-kurz={einheit.length === 1 || undefined} data-lang={einheit.length > 4 || undefined}>
           {eingabe}
           <span id={`${id}-einheit`}>{einheit}</span>
         </div>

@@ -245,7 +245,7 @@ export default function LohnregelnKarte() {
         </SelectField>
         <div>
           <InputField
-            id="durchrechnungWochen" label="Durchrechnung für den Schnitt von 48 Std. (Wochen)"
+            id="durchrechnungWochen" label="Durchrechnung für den Schnitt von 48 Std." einheit="Wochen"
             type="number" inputMode="numeric" min={17} max={52}
             value={durchrechnung} onChange={(e) => setDurchrechnung(e.target.value)}
             {...markiert('durchrechnung')}
@@ -265,7 +265,7 @@ export default function LohnregelnKarte() {
         {vollzeitSichtbar && (
           <div>
             <InputField
-              id="vollzeitWochenstunden" label="Vollzeit je Woche (Std.)"
+              id="vollzeitWochenstunden" label="Vollzeit je Woche" einheit="Std."
               inputMode="decimal"
               value={vollzeit} onChange={(e) => setVollzeit(e.target.value)}
               {...markiert('vollzeit')}
@@ -280,6 +280,7 @@ export default function LohnregelnKarte() {
             id="vollzeitVerteilt"
             label="Vollzeit ungleich auf die Tage verteilt"
             an={verteilt}
+            gespeichert={gespeichert.regel.vollzeitVerteilung !== null}
             onChange={(wert) => setVerteilt(wert)}
           />
           {verteilt && (
@@ -288,7 +289,7 @@ export default function LohnregelnKarte() {
                 {WOCHENTAGE.map(([tag, name]) => (
                   <div key={tag}>
                     <InputField
-                      id={`vollzeitTag${tag}`} label={`${name} (Std.)`}
+                      id={`vollzeitTag${tag}`} label={name} einheit="Std."
                       inputMode="decimal"
                       value={tage[tag] ?? ''} onChange={(e) => setTage((alt) => ({ ...alt, [tag]: e.target.value }))}
                       {...markiert(`tag-${tag}`, 'tage')}
@@ -327,12 +328,14 @@ export default function LohnregelnKarte() {
             id="ueberstundenKvMetall"
             label="Zuschläge nach dem KV Metallgewerbe (Arbeiter und Lehrlinge)"
             an={kvMetall}
+            gespeichert={gespeichert.regel.kvMetall}
             onChange={(wert) => setKvMetall(wert)}
           />
           <Schalter
             id="ueberstundenHundert"
             label={kvMetall ? 'Arbeit an Sonn- und Feiertagen als Überstunden mit 100 % — für Angestellte' : 'Arbeit an Sonn- und Feiertagen als Überstunden mit 100 %'}
             an={hundert}
+            gespeichert={gespeichert.regel.hundertSonnFeiertag}
             onChange={(wert) => setHundert(wert)}
           />
         </div>
@@ -342,6 +345,7 @@ export default function LohnregelnKarte() {
           id="kjbgVerteilungKv"
           label="Kollektivvertrag lässt für Jugendliche eine andere Verteilung der Arbeitszeit zu (§ 11 Abs 3 KJBG)"
           an={kjbgKv}
+          gespeichert={gespeichert.kjbgKv}
           onChange={(wert) => setKjbgKv(wert)}
         />
       </div>

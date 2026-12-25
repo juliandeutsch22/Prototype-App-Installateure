@@ -74,7 +74,7 @@ describe('Was hinterlegt ist, steht in den Feldern', () => {
       { id: 'b', companyId: 'perl', zweck: 'debitoren', ustSatz: null, konto: '2000' },
     ];
     zeige();
-    expect(((await screen.findByLabelText('Satz %')) as HTMLInputElement).value).toBe('20');
+    expect(((await screen.findByLabelText('Satz')) as HTMLInputElement).value).toBe('20');
     expect((screen.getByLabelText('Erlöskonto') as HTMLInputElement).value).toBe('4000');
     expect(
       (screen.getByLabelText('Forderungen (Debitorensammelkonto)') as HTMLInputElement).value,
@@ -181,8 +181,8 @@ describe('Was gar nicht erst gespeichert wird', () => {
       { id: 'a', companyId: 'perl', zweck: 'erloes', ustSatz: 0.2, konto: '4000', steuercode: 'M20' },
     ];
     zeige();
-    await userEvent.click(await screen.findByRole('button', { name: '+ Steuersatz' }));
-    const felder = screen.getAllByLabelText('Satz %');
+    await userEvent.click(await screen.findByRole('button', { name: 'Steuersatz hinzufügen' }));
+    const felder = screen.getAllByLabelText('Satz');
     await userEvent.type(felder[1], '20');
     await userEvent.type(screen.getAllByLabelText('Erlöskonto')[1], '4021');
 
@@ -192,18 +192,27 @@ describe('Was gar nicht erst gespeichert wird', () => {
 
   it('weist einen Satz ab, der keiner ist', async () => {
     zeige();
-    await userEvent.click(await screen.findByRole('button', { name: '+ Steuersatz' }));
-    await userEvent.type(screen.getByLabelText('Satz %'), 'zwanzig');
+    await userEvent.click(await screen.findByRole('button', { name: 'Steuersatz hinzufügen' }));
+    await userEvent.type(screen.getByLabelText('Satz'), 'zwanzig');
     await userEvent.type(screen.getByLabelText('Erlöskonto'), '4000');
 
     expect(await screen.findByText(/kein Steuersatz zwischen 0 und 100/)).toBeInTheDocument();
     expect(speichern()).toBeDisabled();
   });
 
-  it('stört sich nicht an einer leeren Zeile, die noch niemand ausgefüllt hat', async () => {
-    // Wer auf „+ Steuersatz" tippt, hat noch nichts falsch gemacht.
+  // Paket 20 (E-N): der Kreis steht im Kopf, die neue Zeile unten — der Cursor zeigt sie.
+  it('der Kreis setzt den Cursor in die neue Zeile', async () => {
     zeige();
-    await userEvent.click(await screen.findByRole('button', { name: '+ Steuersatz' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Steuersatz hinzufügen' }));
+    expect(screen.getByLabelText('Satz')).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Anzahlungskonto hinzufügen' }));
+    expect(screen.getByLabelText('Steuersatz')).toHaveFocus();
+  });
+
+  it('stört sich nicht an einer leeren Zeile, die noch niemand ausgefüllt hat', async () => {
+    // Wer auf „Steuersatz hinzufügen“ tippt, hat noch nichts falsch gemacht.
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Steuersatz hinzufügen' }));
     expect(speichern()).toBeEnabled();
   });
 });
@@ -239,7 +248,7 @@ describe('Erhaltene Anzahlungen je Steuerbehandlung', () => {
   it('zeigt das bisherige Anzahlungskonto ohne Satz unter 20 % — und speichert es mit dem Satz', async () => {
     geladen = [{ id: 'z', companyId: 'perl', zweck: 'anzahlung', ustSatz: null, konto: '3500', steuercode: 'M20' }];
     zeige();
-    expect(((await screen.findByLabelText('Steuersatz %')) as HTMLInputElement).value).toBe('20');
+    expect(((await screen.findByLabelText('Steuersatz')) as HTMLInputElement).value).toBe('20');
     expect((screen.getByLabelText('Anzahlungskonto') as HTMLInputElement).value).toBe('3500');
     // Gespeichert wird mit der nächsten Änderung (Speicherleiste, U1) — hier am Steuercode des Kontos.
     const code = screen.getAllByLabelText(/Steuercode/).find((e) => (e as HTMLInputElement).value === 'M20') as HTMLInputElement;
@@ -258,8 +267,8 @@ describe('Erhaltene Anzahlungen je Steuerbehandlung', () => {
     await userEvent.type(
       await screen.findByLabelText('Anzahlungen auf Bauleistungen mit Übergang der Steuerschuld'), '3505',
     );
-    await userEvent.click(screen.getByRole('button', { name: '+ Anzahlungskonto' }));
-    await userEvent.type(screen.getByLabelText('Steuersatz %'), '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Anzahlungskonto hinzufügen' }));
+    await userEvent.type(screen.getByLabelText('Steuersatz'), '0');
     await userEvent.type(screen.getByLabelText('Anzahlungskonto'), '3509');
     await userEvent.click(speichern());
     await waitFor(() => expect(gespeichert.length).toBe(2));
@@ -272,14 +281,14 @@ describe('Erhaltene Anzahlungen je Steuerbehandlung', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag einsetzen' }));
     expect((screen.getByLabelText('Anzahlungen auf Bauleistungen mit Übergang der Steuerschuld') as HTMLInputElement).value).toBe('3505');
     expect(screen.getAllByLabelText('Anzahlungskonto').map((e) => (e as HTMLInputElement).value)).toEqual(['3500', '3509']);
-    expect(screen.getAllByLabelText('Steuersatz %').map((e) => (e as HTMLInputElement).value)).toEqual(['20', '0']);
+    expect(screen.getAllByLabelText('Steuersatz').map((e) => (e as HTMLInputElement).value)).toEqual(['20', '0']);
   });
 
   it('weist zwei Anzahlungskonten für denselben Steuersatz ab', async () => {
     geladen = [{ id: 'z', companyId: 'perl', zweck: 'anzahlung', ustSatz: 0.2, konto: '3500', steuercode: 'M20' }];
     zeige();
-    await userEvent.click(await screen.findByRole('button', { name: '+ Anzahlungskonto' }));
-    await userEvent.type(screen.getAllByLabelText('Steuersatz %')[1], '20');
+    await userEvent.click(await screen.findByRole('button', { name: 'Anzahlungskonto hinzufügen' }));
+    await userEvent.type(screen.getAllByLabelText('Steuersatz')[1], '20');
     await userEvent.type(screen.getAllByLabelText('Anzahlungskonto')[1], '3520');
     expect(await screen.findByText(/Zwei Anzahlungskonten für denselben Steuersatz/)).toBeInTheDocument();
     expect(speichern()).toBeDisabled();

@@ -1,6 +1,6 @@
 import TimerEinstellungen from './TimerEinstellungen';
 import MonatsabschlussEinstellung from './MonatsabschlussEinstellung';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { useModul } from '@/lib/useModule';
 import { updateCompany, naechsteNummernImJahr, rechnungsvorgabenSpeichern, type NaechsteNummernImJahr } from '@/lib/db/company';
@@ -9,7 +9,7 @@ import AnnahmeRechtstexte from './AnnahmeRechtstexte';
 import { kostensaetze } from '@/lib/db/kosten';
 import { STUFEN, satzName, stufeLeerHeisst, type Stufe } from '@/lib/einstufung';
 import { verkaufspreiseVorschlagen } from '@/lib/db/materials';
-import MaterialaufschlagFelder from './MaterialaufschlagFelder';
+import MaterialaufschlagKarte from './MaterialaufschlagKarte';
 import { praefixeVon, praefixPutzen, praefixFehler, belegNummer, schemaIm, PRAEFIX_MAX } from '@/lib/praefixe';
 import RechnungsnummernKarte from './RechnungsnummernKarte';
 import { listUsers } from '@/lib/db/users';
@@ -82,6 +82,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   const onlineAnnahme = useModul('angebote.online_annahme');
   const toast = useToast();
   const [rates, setRates] = useState<InvoiceRates>(INVOICE_DEFAULTS);
+  /** Zählt beim Verwerfen und Zurücksetzen hoch: die Zeilen des Materialaufschlags hält die Karte selbst, sie blieben sonst stehen. */
+  const [felderStand, setFelderStand] = useState(0);
   const [zuruecksetzenFragen, setZuruecksetzenFragen] = useState(false);
   /** Vorschlag für den Grund der Steuerbefreiung auf Rechnungen mit 0 % (A2). */
   const [steuerbefreiungVorgabe, setSteuerbefreiungVorgabe] = useState('');
@@ -140,6 +142,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   */
   const [vorsaetze, setVorsaetze] = useState(() => praefixeVon(company));
   const [vorsaetzeSpeichert, setVorsaetzeSpeichert] = useState(false);
+  /** Das Feld, in dem gerade ein getipptes Zeichen weggefallen ist. */
+  const [vorsatzGekuerzt, setVorsatzGekuerzt] = useState<keyof typeof vorsaetze | null>(null);
   /*
     WAS DER ZÄHLER ALS NÄCHSTES VERGIBT — nicht ein festes Beispiel. Bis zum
     Launch-Check (25.09.2026, K6) stand hier PR-2026-0001, während schon
@@ -525,6 +529,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     Object.fromEntries(Object.entries(kostenBasis.stufen).filter(([, v]) => (v ?? '') !== '')),
   );
   const saetzeVerwerfen = () => {
+    setFelderStand((n) => n + 1);
     setRates(ratesGespeichert);
     setCostRates(kostenBasis.satz);
     setCostStufen(kostenBasis.stufen);
@@ -562,6 +567,33 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   const bothFach = rates.fach * (1 + rates.nightSurcharge + rates.emergencySurcharge);
   const fehlerBei = (wo: string) =>
     error?.wo === wo ? <div className="mt-3"><ErrorState message={error.text} /></div> : null;
+
+  /*
+    DIE REGEL STEHT ERST DA, WENN SIE ZÄHLT (D3-T21). Sie stand immer unter
+    den Feldern; gebraucht wird sie, wenn ein getipptes Zeichen wegfällt —
+    sonst verschwände es ohne ein Wort.
+  */
+  const vorsatzFeld = (schluessel: keyof typeof vorsaetze) => ({
+    'aria-invalid': vorsatzGekuerzt === schluessel ? true : undefined,
+    'aria-describedby': vorsatzGekuerzt === schluessel ? `vorsatz-${schluessel}-fehler` : undefined,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      const getippt = e.target.value;
+      const geputzt = praefixPutzen(getippt);
+      setVorsatzGekuerzt(/[^A-Z0-9-]/.test(getippt.toUpperCase()) ? schluessel : null);
+      // Ein Strich am Ende bleibt, solange jemand tippt — sonst ließe sich „KD-1“ nicht schreiben. Weg ist er beim Verlassen.
+      const strich = getippt.endsWith('-') && geputzt !== '' && geputzt.length < PRAEFIX_MAX ? '-' : '';
+      setVorsaetze({ ...vorsaetze, [schluessel]: geputzt + strich });
+    },
+    onBlur: () => {
+      setVorsatzGekuerzt(null);
+      setVorsaetze((v) => ({ ...v, [schluessel]: praefixPutzen(v[schluessel]) }));
+    },
+  });
+  const vorsatzFehler = (schluessel: keyof typeof vorsaetze) => vorsatzGekuerzt === schluessel && (
+    <p id={`vorsatz-${schluessel}-fehler`} className="text-meta text-danger" aria-live="polite">
+      Möglich sind Großbuchstaben, Ziffern und Bindestrich, höchstens {PRAEFIX_MAX} Zeichen.
+    </p>
+  );
 
   return (
     <div className="space-y-6">
@@ -631,7 +663,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                   onChange={(e) => setSteuerbefreiungVorgabe(e.target.value)}
                 />
               )}
-              <RechnungsvorgabenFelder rates={rates} setRates={setRates} />
+              <RechnungsvorgabenFelder rates={rates} setRates={setRates} gespeichert={ratesGespeichert} />
             </FormGrid>
             <RechnungsvorgabenHinweis />
 
@@ -649,6 +681,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 id="rechnungsarten"
                 label="Wir stellen Anzahlungs-, Teil- und Schlussrechnungen"
                 an={rechnungsarten}
+                gespeichert={artenGespeichert}
                 onChange={(wert) => setRechnungsarten(wert)}
               />
               <p className="mt-2 flex flex-wrap items-center gap-1 text-meta text-ink-muted">
@@ -680,7 +713,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           >
             <div className="formular">
               <FormGrid>
-                <RechnungsvorgabenFelder rates={rates} setRates={setRates} />
+                <RechnungsvorgabenFelder rates={rates} setRates={setRates} gespeichert={ratesGespeichert} />
               </FormGrid>
               <RechnungsvorgabenHinweis />
             </div>
@@ -706,13 +739,15 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           <FormGrid>
             <ZahlWertFeld
               id="r-fach"
-              label="Monteur / Facharbeiter (€/h)"
+              label="Monteur / Facharbeiter"
+              einheit="€/h"
               wert={rates.fach}
               onWert={(n) => setRates({ ...rates, fach: n ?? 0 })}
             />
             <ZahlWertFeld
               id="r-helper"
-              label="Helfer (€/h)"
+              label="Helfer"
+              einheit="€/h"
               wert={rates.helper}
               onWert={(n) => setRates({ ...rates, helper: n ?? 0 })}
             />
@@ -737,7 +772,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               <ZahlWertFeld
                 key={s}
                 id={`r-stufe-${s}`}
-                label={`${satzName(s)} (€/h)`}
+                label={satzName(s)}
+                einheit="€/h"
                 placeholder={stufeLeerHeisst(s)}
                 wert={rates.stufen?.[s] ?? null}
                 onWert={(n) => {
@@ -761,7 +797,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           <FormGrid>
             <InputField
               id="r-night"
-              label="Nachtarbeit (%)"
+              label="Nachtarbeit"
+              einheit="%"
               type="number"
               min="0"
               step="5"
@@ -770,7 +807,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             />
             <InputField
               id="r-emergency"
-              label="Notdienst (%)"
+              label="Notdienst"
+              einheit="%"
               type="number"
               min="0"
               step="5"
@@ -785,27 +823,22 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           {/* Sofort sehen, was die Sätze bedeuten — Prozentwerte allein sind
               im Kundengespräch wenig greifbar. */}
           <div className="mt-4 overflow-x-auto border-t border-line pt-3">
-            <table className="w-full text-fliess">
+            <table className="tabelle tabelle-eng">
               <caption className="mb-2 text-left section-label">
                 So wird ein Monteur verrechnet
               </caption>
               <tbody>
-                <tr className="rechen-zeile">
-                  <td className="py-1">Regulär</td>
-                  <td className="py-1 text-right font-mono">{euroBetrag(rates.fach)} €/h</td>
-                </tr>
-                <tr className="rechen-zeile">
-                  <td className="py-1">Nachtarbeit</td>
-                  <td className="py-1 text-right font-mono">{euroBetrag(nightFach)} €/h</td>
-                </tr>
-                <tr className="rechen-zeile">
-                  <td className="py-1">Notdienst</td>
-                  <td className="py-1 text-right font-mono">{euroBetrag(emergencyFach)} €/h</td>
-                </tr>
-                <tr>
-                  <td className="py-1">Notdienst in der Nacht</td>
-                  <td className="py-1 text-right font-mono">{euroBetrag(bothFach)} €/h</td>
-                </tr>
+                {([
+                  ['Regulär', rates.fach],
+                  ['Nachtarbeit', nightFach],
+                  ['Notdienst', emergencyFach],
+                  ['Notdienst in der Nacht', bothFach],
+                ] as const).map(([wann, satz]) => (
+                  <tr key={wann}>
+                    <td>{wann}</td>
+                    <td className="r">{euroBetrag(satz)} €/h</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -835,14 +868,16 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           <FormGrid>
             <ZahlFeld
               id="costfach"
-              label="Kosten Facharbeiterstunde (€)"
+              label="Kosten Facharbeiterstunde"
+              einheit="€/h"
               placeholder="noch nicht hinterlegt"
               value={costRates.fach}
               onChange={(t) => setCostRates({ ...costRates, fach: t })}
             />
             <ZahlFeld
               id="costhelper"
-              label="Kosten Helferstunde (€)"
+              label="Kosten Helferstunde"
+              einheit="€/h"
               placeholder="noch nicht hinterlegt"
               value={costRates.helper}
               onChange={(t) => setCostRates({ ...costRates, helper: t })}
@@ -857,7 +892,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               <ZahlFeld
                 key={s}
                 id={`cost-stufe-${s}`}
-                label={`Kosten ${satzName(s)} (€)`}
+                label={`Kosten ${satzName(s)}`}
+                einheit="€/h"
                 placeholder={stufeLeerHeisst(s).replace('satz', 'kosten')}
                 value={costStufen[s] ?? ''}
                 onChange={(t) => setCostStufen({ ...costStufen, [s]: t })}
@@ -882,7 +918,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                   App ohne € (Prüflauf 25.09.2026, P4-11). Dahinter, wie die
                   Sätze auf dieser Seite („60,00 €/h") — `euroBetrag` ist
                   nur die Zahl, siehe src/lib/betrag.ts. */}
-              <strong>{euroBetrag(rates.fach - num(costRates.fach, 0))} €</strong>
+              <strong>{euroBetrag(rates.fach - num(costRates.fach, 0))}{'\u00a0'}€</strong>
               {rates.fach - num(costRates.fach, 0) <= 0 && (
                 <span className="ml-2 text-danger">
                   — der Verrechnungssatz liegt nicht über den Kosten.
@@ -893,21 +929,11 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           </div>
         </Card>
 
-        {/*
-          MATERIALAUFSCHLAG (Testbericht 30.09.2026, M31): vom Einkaufs- zum
-          Verkaufspreis. Ein Vorschlag, keine Regel — der Verkaufspreis ist die
-          Kalkulation des Betriebs und bleibt im Katalog überschreibbar.
-        */}
-        <Card
-          title="Materialaufschlag"
-          hint="Prozent auf den Einkaufspreis. Daraus schlägt der Katalog den Verkaufspreis vor; ein eingetragener Verkaufspreis bleibt, wie er ist."
+        <MaterialaufschlagKarte
+          key={`${felderStand}-${JSON.stringify(company?.rates?.materialaufschlag ?? null)}`}
+          wert={rates.materialaufschlag}
+          onWert={(a) => setRates({ ...rates, materialaufschlag: a })}
         >
-          <div className="formular">
-          <MaterialaufschlagFelder
-            key={JSON.stringify(company?.rates?.materialaufschlag ?? null)}
-            wert={rates.materialaufschlag}
-            onWert={(a) => setRates({ ...rates, materialaufschlag: a })}
-          />
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
             <Button type="button" variant="secondary" loading={vorschlagLaeuft} onClick={() => void preiseVorschlagen()}>
               Verkaufspreise vorschlagen
@@ -916,8 +942,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               Setzt den Verkaufspreis nur bei Artikeln ohne Preis — mit dem gespeicherten Aufschlag.
             </p>
           </div>
-          </div>
-        </Card>
+        </MaterialaufschlagKarte>
 
         {fehlerBei('saetze')}
 
@@ -937,6 +962,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           onCancel={() => setZuruecksetzenFragen(false)}
           onConfirm={() => {
             setRates(INVOICE_DEFAULTS);
+            setFelderStand((n) => n + 1);
             setZuruecksetzenFragen(false);
             toast.info('Standardwerte eingesetzt — noch nicht gespeichert');
           }}
@@ -975,7 +1001,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               <br />
               <br />
               Erlaubt sind Großbuchstaben, Ziffern und Bindestrich, weil der Vorsatz im Dateinamen
-              des Rechnungs-PDFs und in der Buchhaltungs-CSV steht.
+              des Rechnungs-PDFs und in der Buchhaltungs-CSV steht — höchstens {PRAEFIX_MAX} Zeichen. Leer
+              heißt „kein Vorsatz“; dann zählt der Kreis als {belegNummer('', nummernJahr, 1001)}.
             </>
           }
         >
@@ -993,9 +1020,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                   value={vorsaetze[schluessel]}
                   maxLength={PRAEFIX_MAX}
                   placeholder={beispiel}
-                  onChange={(e) =>
-                    setVorsaetze({ ...vorsaetze, [schluessel]: praefixPutzen(e.target.value) })}
+                  {...vorsatzFeld(schluessel)}
                 />
+                {vorsatzFehler(schluessel)}
                 {/*
                   DIE VORSCHAU IST DIE EIGENTLICHE ANTWORT. „RE" sagt niemandem
                   etwas; „RE-2026-1001" beantwortet die Frage, die jemand hat,
@@ -1003,8 +1030,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 */}
                 <p className="text-meta text-ink-muted">
                   {naechste
-                    ? `Nächste: ${belegNummer(vorsaetze[schluessel], schluessel === 'rechnung' && zaehltDurch ? null : naechste.jahr, naechste[schluessel])}`
-                    : `z. B. ${belegNummer(vorsaetze[schluessel], new Date().getFullYear(), ab)}`}
+                    ? `Nächste: ${belegNummer(praefixPutzen(vorsaetze[schluessel]), schluessel === 'rechnung' && zaehltDurch ? null : naechste.jahr, naechste[schluessel])}`
+                    : `z. B. ${belegNummer(praefixPutzen(vorsaetze[schluessel]), new Date().getFullYear(), ab)}`}
                 </p>
               </div>
             ))}
@@ -1016,25 +1043,19 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 value={vorsaetze.kennzeichen}
                 maxLength={PRAEFIX_MAX}
                 placeholder="z. B. WZ"
-                onChange={(e) =>
-                  setVorsaetze({ ...vorsaetze, kennzeichen: praefixPutzen(e.target.value) })}
+                {...vorsatzFeld('kennzeichen')}
               />
+              {vorsatzFehler('kennzeichen')}
               <p className="text-meta text-ink-muted">
                 {vorsaetze.kennzeichen
-                  ? `${vorsaetze.kennzeichen}-12345A`
+                  ? `${praefixPutzen(vorsaetze.kennzeichen)}-12345A`
                   : 'Ohne Vorsatz — im Zeiteintrag steht das ganze Kennzeichen'}
               </p>
             </div>
           </FormGrid>
 
-          <p className="mt-4 text-meta text-ink-muted">
-            Großbuchstaben, Ziffern, Bindestrich, höchstens {PRAEFIX_MAX} Zeichen. Leer heißt
-            „kein Vorsatz“ — dann zählt der Kreis als
-            <span> {belegNummer('', nummernJahr, 1001)}</span>.
-          </p>
-
           {fehlerBei('nummern')}
-          <Speicherleiste geaendert={vorsaetzeGeaendert} speichert={vorsaetzeSpeichert} onVerwerfen={() => setVorsaetze(vorsaetzeGespeichert)} onSpeichern={vorsaetzeSpeichern} speichernText="Nummernkreise speichern" />
+          <Speicherleiste geaendert={vorsaetzeGeaendert} speichert={vorsaetzeSpeichert} onVerwerfen={() => { setVorsatzGekuerzt(null); setVorsaetze(vorsaetzeGespeichert); }} onSpeichern={vorsaetzeSpeichern} speichernText="Nummernkreise speichern" />
           </div>
         </Card>
       )}
@@ -1121,24 +1142,28 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           id="wochenplanFuerAlle"
           label="Alle Mitarbeiter sehen den Wochenplan (nur lesen)"
           an={wochenplanFuerAlle}
+          gespeichert={wochenplanGespeichert.alle}
           onChange={(wert) => setWochenplanFuerAlle(wert)}
         />
         <Schalter
           id="projektleitungImEinsatzplan"
           label="Projektleiter sind im Einsatzplan einteilbar und sehen „Mein Einsatzplan“"
           an={plImPlan}
+          gespeichert={wochenplanGespeichert.pl}
           onChange={(wert) => setPlImPlan(wert)}
         />
         <Schalter
           id="leitungImEinsatzplan"
           label="Geschäftsführung und Administrator sind im Einsatzplan einteilbar und sehen „Mein Einsatzplan“"
           an={leitungImPlan}
+          gespeichert={wochenplanGespeichert.leitung}
           onChange={(wert) => setLeitungImPlan(wert)}
         />
         <Schalter
           id="kalenderAboErlaubt"
           label="Mitarbeiter dürfen ihren Einsatzplan als Kalender abonnieren"
           an={kalenderAbo}
+          gespeichert={wochenplanGespeichert.abo}
           onChange={(wert) => setKalenderAbo(wert)}
         />
         <Schalter
@@ -1146,6 +1171,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           label="Kundennamen in Push-Meldungen zeigen"
           beschreibung="Der Name steht dann auch auf dem gesperrten Bildschirm."
           an={pushKundenname}
+          gespeichert={wochenplanGespeichert.kundenname}
           onChange={(wert) => setPushKundenname(wert)}
         />
         </div>
@@ -1179,6 +1205,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
           id="dezemberHalbtage"
           label="24. und 31. Dezember als halbe Tage rechnen (Normalarbeitszeit bis 12 Uhr)"
           an={dezemberHalbtage}
+          gespeichert={dezemberGespeichert}
           onChange={(wert) => setDezemberHalbtage(wert)}
         />
         {fehlerBei('dezember')}
@@ -1218,15 +1245,23 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
 function RechnungsvorgabenFelder({
   rates,
   setRates,
+  gespeichert,
 }: {
   rates: InvoiceRates;
   setRates: (r: InvoiceRates) => void;
+  gespeichert: InvoiceRates;
 }) {
+  const privat = rates.mahnspesenVerbraucher ?? rates.mahnspesen;
+  const gruppen = [
+    ...(rates.pauschale458 ? [] : [{ kunden: 'Firmenkunden', id: 'r-mahn', werte: rates.mahnspesen, feld: 'mahnspesen' }] as const),
+    { kunden: 'Privatkunden', id: 'r-mahn-privat', werte: privat, feld: 'mahnspesenVerbraucher' },
+  ] as const;
   return (
     <>
       <InputField
         id="r-due"
-        label="Zahlungsziel (Tage)"
+        label="Zahlungsziel"
+              einheit="Tage"
         type="number"
         min="0"
         value={String(rates.dueDays)}
@@ -1239,7 +1274,8 @@ function RechnungsvorgabenFelder({
       */}
       <ZahlWertFeld
         id="r-skonto"
-        label="Skonto (%)"
+        label="Skonto"
+              einheit="%"
         placeholder="leer = keines"
         bereich={{ ab: 0, bis: 99.99 }}
         wert={rates.skontoProzent ?? null}
@@ -1247,7 +1283,8 @@ function RechnungsvorgabenFelder({
       />
       <InputField
         id="r-skonto-tage"
-        label="Skontofrist (Tage)"
+        label="Skontofrist"
+              einheit="Tage"
         type="number"
         min="0"
         placeholder="leer = keines"
@@ -1268,7 +1305,8 @@ function RechnungsvorgabenFelder({
           <ZahlWertFeld
             key={art}
             id={`r-ruecklass-${art}`}
-            label={`${RUECKLASS_NAME[art]} (%)`}
+            label={RUECKLASS_NAME[art]}
+            einheit="%"
             placeholder={`leer = ${RUECKLASS_VORGABE[art]}`}
             wert={rates[feld] ?? null}
             // Wer 25 tippt, soll nicht still die Vorgabe bekommen; dieselbe Grenze zieht die Datenbank.
@@ -1305,44 +1343,50 @@ function RechnungsvorgabenFelder({
         still etwas. Die Pauschale nach § 458 UGB ersetzt bei
         Firmenkunden die Spesen je Stufe; beides zusammen wäre zu viel.
       */}
-      <Schalter
-        id="r-pauschale458"
-        label="Firmenkunden: Pauschale 40 € nach § 458 UGB statt Spesen"
-        an={!!rates.pauschale458}
-        onChange={(wert) => setRates({ ...rates, pauschale458: wert || undefined })}
-      />
-      {!rates.pauschale458 &&
-        (['Erinnerung', 'Mahnung', 'Letzte Mahnung'] as const).map((wort, i) => (
-          <ZahlWertFeld
-            key={`firma-${wort}`}
-            id={`r-mahn-${i}`}
-            label={`${wort} · Firmenkunden (€)`}
-            placeholder="leer = keine"
-            wert={rates.mahnspesen?.[i] || null}
-            onWert={(n) => {
-              const werte = [...(rates.mahnspesen ?? [0, 0, 0])];
-              werte[i] = n ?? 0;
-              setRates({ ...rates, mahnspesen: werte });
-            }}
-          />
+      <div className="feld-breit">
+        <Schalter
+          id="r-pauschale458"
+          label="Firmenkunden: Pauschale 40 € nach § 458 UGB statt Spesen"
+          an={!!rates.pauschale458}
+          gespeichert={!!gespeichert.pauschale458}
+          onChange={(wert) => setRates({ ...rates, pauschale458: wert || undefined })}
+        />
+      </div>
+      {/*
+        EIN RASTER STATT SECHS ÜBERSCHRIFTEN (D3-P12): Stufe als Zeile,
+        Kundenart als Spalte; am Handy zwei Gruppen untereinander. Jedes Feld
+        heißt weiter „Erinnerung · Firmenkunden“ — sichtbar tragen das Zeile
+        und Spalte, vorgelesen das Etikett. Im Dokument stehen erst alle
+        Firmen-, dann alle Privatfelder: beim Tabben bleibt die Reihenfolge,
+        wie sie war (eine Kundenart fertig, dann die andere).
+      */}
+      <div className="feld-breit mahn-raster" role="group" aria-label="Mahnspesen" data-spalten={gruppen.length}>
+        <p className="mahn-titel" aria-hidden="true">Mahnspesen</p>
+        {gruppen.map(({ kunden, id, werte, feld }, spalte) => (
+          <Fragment key={feld}>
+            <p className="mahn-kopf" data-spalte={spalte + 1} aria-hidden="true">{kunden}</p>
+            {(['Erinnerung', 'Mahnung', 'Letzte Mahnung'] as const).map((wort, i) => (
+              <Fragment key={wort}>
+                <p className="mahn-stufe" data-spalte={spalte + 1} data-zeile={i + 1} aria-hidden="true">{wort}</p>
+                <div className="mahn-feld" data-spalte={spalte + 1} data-zeile={i + 1}>
+                  <ZahlWertFeld
+                    id={`${id}-${i}`}
+                    label={`${wort} · ${kunden}`}
+                    einheit="€"
+                    placeholder="keine"
+                    wert={werte?.[i] || null}
+                    onWert={(n) => {
+                      const neu = [...(werte ?? [0, 0, 0])];
+                      neu[i] = n ?? 0;
+                      setRates({ ...rates, [feld]: neu });
+                    }}
+                  />
+                </div>
+              </Fragment>
+            ))}
+          </Fragment>
         ))}
-      {(['Erinnerung', 'Mahnung', 'Letzte Mahnung'] as const).map((wort, i) => {
-        const privat = rates.mahnspesenVerbraucher ?? rates.mahnspesen;
-        return (
-          <ZahlWertFeld
-            key={`privat-${wort}`}
-            id={`r-mahn-privat-${i}`}
-            label={`${wort} · Privatkunden (€)`}
-            placeholder="leer = keine"
-            wert={privat?.[i] || null}
-            onWert={(n) => {
-              const werte = [...(privat ?? [0, 0, 0])];
-              werte[i] = n ?? 0;
-              setRates({ ...rates, mahnspesenVerbraucher: werte });
-            }}
-          />
-        );
-      })}
+      </div>
       {/*
         DIE GRENZE STEHT DA, BEVOR JEMAND SPEICHERT (Testbericht 30.09.2026,
         M22). An Firmenkunden höchstens 40 € je Rechnung — mehr weist die
@@ -1381,11 +1425,9 @@ function RechnungsvorgabenFelder({
   );
 }
 
+/** Was die Vorgaben bewirken — nur in der Hilfe zur Seite (D3-T21), nicht als Satz unter den Feldern. */
 function RechnungsvorgabenHinweis() {
   return (
-    <p className="mt-2 flex flex-wrap items-center gap-1 text-meta text-ink-muted">
-      Mahnspesen gelten je Kundenart; Skonto steht mit Betrag und Frist auf der
-      Rechnung; ab der Mahnung stehen gesetzliche Verzugszinsen auf dem Beleg.
       <InfoHint about="Mahnspesen, Skonto und Verzugszinsen">
         <strong>Mahnspesen</strong> gelten je Stufe, getrennt nach Firmenkunden (mit UID)
         und Privatkunden. An Privatkunden sind nur angemessene, tatsächlich entstandene
@@ -1394,13 +1436,13 @@ function RechnungsvorgabenHinweis() {
         die Mahnkosten bis zu dieser Höhe ab und steht ab der Mahnung auf dem Beleg.
         <br />
         <br />
-        <strong>Skonto</strong> gilt für Rechnungen und Schlussrechnungen, nicht für
-        Anzahlungen; die Frist endet spätestens mit dem Zahlungsziel. Zahlt der Kunde in der
+        <strong>Skonto</strong> steht mit Betrag und Frist auf der Rechnung. Es gilt für Rechnungen
+        und Schlussrechnungen, nicht für Anzahlungen; die Frist endet spätestens mit dem Zahlungsziel. Zahlt der Kunde in der
         Frist den Betrag abzüglich Skonto, gleicht ein Haken beim Erfassen der Zahlung den
         Rest aus. Die Umsatzsteuer darauf berichtigt die Kanzlei beim Buchen der Zahlung.
         <br />
         <br />
-        <strong>Verzugszinsen:</strong> Gerechnet wird vom Zahlungsziel bis zum Tag der Mahnung, auf den offenen Betrag. An
+        <strong>Verzugszinsen</strong> stehen ab der Mahnung auf dem Beleg. Gerechnet wird vom Zahlungsziel bis zum Tag der Mahnung, auf den offenen Betrag. An
         Verbraucher 4 % im Jahr (§ 1000 ABGB), an Unternehmer 9,2 Prozentpunkte über dem
         Basiszinssatz (§ 456 UGB). Als Unternehmer gilt ein Kunde mit UID.
         <br />
@@ -1410,6 +1452,5 @@ function RechnungsvorgabenHinweis() {
         rechnet die Mahnung an Unternehmer keine Zinsen, bis der neue Satz eingetragen ist,
         und sagt das beim Erzeugen.
       </InfoHint>
-    </p>
   );
 }

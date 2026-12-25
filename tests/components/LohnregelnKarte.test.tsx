@@ -126,7 +126,7 @@ describe('Vollzeit je Woche für die Mehrarbeit in Teilzeit (19.10.2026)', () =>
   it('steht bei der Tagesgrenze über dem Tagessoll, ab Werk 38,5, und wird gespeichert', async () => {
     firma = { ...firma, ueberstundenModell: 'tagesgrenze' };
     zeige();
-    const feld = screen.getByLabelText('Vollzeit je Woche (Std.)');
+    const feld = screen.getByLabelText('Vollzeit je Woche');
     expect(feld).toHaveValue('38,5');
     fireEvent.change(feld, { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -136,7 +136,7 @@ describe('Vollzeit je Woche für die Mehrarbeit in Teilzeit (19.10.2026)', () =>
   it('zeigt den gespeicherten Wert mit Komma und nennt die Mehrarbeit in der Hilfe', () => {
     firma = { ...firma, ueberstundenModell: 'tagesgrenze', vollzeitWochenstunden: 38 };
     zeige();
-    expect(screen.getByLabelText('Vollzeit je Woche (Std.)')).toHaveValue('38');
+    expect(screen.getByLabelText('Vollzeit je Woche')).toHaveValue('38');
     fireEvent.click(screen.getByRole('button', { name: 'Was bedeutet Nachtzeit und Überstunden?' }));
     expect(screen.getByText(/Nachtarbeitszulage/)).toHaveTextContent(/zuerst Mehrarbeit \(§ 19d AZG\)/);
   });
@@ -144,7 +144,7 @@ describe('Vollzeit je Woche für die Mehrarbeit in Teilzeit (19.10.2026)', () =>
   it('Gegenprobe: über 40 Std., null oder leer wird nicht gespeichert', async () => {
     firma = { ...firma, ueberstundenModell: 'tagesgrenze' };
     zeige();
-    const feld = screen.getByLabelText('Vollzeit je Woche (Std.)');
+    const feld = screen.getByLabelText('Vollzeit je Woche');
     for (const wert of ['40,5', '0', '']) {
       fireEvent.change(feld, { target: { value: wert } });
       fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -156,7 +156,7 @@ describe('Vollzeit je Woche für die Mehrarbeit in Teilzeit (19.10.2026)', () =>
   it('bleibt gleich: beim Zeitkonto und bei „über 10 Stunden“ steht kein Feld, und es geht nichts mit', async () => {
     firma = { ...firma, ueberstundenModell: 'tagesgrenze', ueberstundenGrenze: 'zehn' };
     zeige();
-    expect(screen.queryByLabelText('Vollzeit je Woche (Std.)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Vollzeit je Woche')).not.toBeInTheDocument();
     // Eine Änderung an anderer Stelle — ohne sie gibt es keine Speicherleiste (U1).
     fireEvent.change(screen.getByLabelText(/Durchrechnung für den Schnitt/), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -173,14 +173,14 @@ describe('Vollzeit je Wochentag', () => {
   const tagesgrenze = () => { firma = { ...firma, ueberstundenModell: 'tagesgrenze' }; };
   const eintragen = (werte: Record<string, string>) => {
     for (const [name, wert] of Object.entries(werte)) {
-      fireEvent.change(screen.getByLabelText(`${name} (Std.)`), { target: { value: wert } });
+      fireEvent.change(screen.getByLabelText(`${name}`), { target: { value: wert } });
     }
   };
 
   it('vier lange Tage und ein kurzer Freitag werden mit der Vollzeit gespeichert', async () => {
     tagesgrenze();
     zeige();
-    expect(screen.queryByLabelText('Montag (Std.)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Montag')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Vollzeit ungleich auf die Tage verteilt'));
     eintragen({ Montag: '8,5', Dienstag: '8,5', Mittwoch: '8,5', Donnerstag: '8,5', Freitag: '4,5' });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -193,8 +193,8 @@ describe('Vollzeit je Wochentag', () => {
     firma = { ...firma, ueberstundenModell: 'tagesgrenze', vollzeitVerteilung: { 1: 8.5, 2: 8.5, 3: 8.5, 4: 8.5, 5: 4.5 } };
     zeige();
     expect(screen.getByLabelText('Vollzeit ungleich auf die Tage verteilt')).toBeChecked();
-    expect(screen.getByLabelText('Freitag (Std.)')).toHaveValue('4,5');
-    expect(screen.getByLabelText('Samstag (Std.)')).toHaveValue('');
+    expect(screen.getByLabelText('Freitag')).toHaveValue('4,5');
+    expect(screen.getByLabelText('Samstag')).toHaveValue('');
   });
 
   it('Gegenprobe: was nicht die Vollzeit ergibt oder über 10 Std. liegt, wird nicht gespeichert', async () => {
@@ -260,22 +260,23 @@ describe('Die Meldung steht beim Feld (Runde 6, G14)', () => {
   };
   /** Liegt die Meldung im selben Feldblock wie das Feld — und nach ihm? */
   const beimFeld = (feld: HTMLElement, meldung: HTMLElement) => {
-    const block = feld.closest('div')!.parentElement!;
+    const block = (feld.closest('.feld-beigabe') ?? feld).closest('.flex-col')!.parentElement!;
     expect(block.contains(meldung)).toBe(true);
     expect(feld.compareDocumentPosition(meldung) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   };
 
   it('ein Tag über 10 Std.: Meldung unter „Montag“, das Feld markiert und verknüpft', async () => {
     verteilen();
-    fireEvent.change(screen.getByLabelText('Montag (Std.)'), { target: { value: '10,5' } });
+    fireEvent.change(screen.getByLabelText('Montag'), { target: { value: '10,5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     const meldung = await screen.findByRole('alert');
     expect(meldung).toHaveTextContent(/Montag: zwischen 0 und 10 Stunden/);
-    const montag = screen.getByLabelText('Montag (Std.)');
+    const montag = screen.getByLabelText('Montag');
     expect(montag).toHaveAttribute('aria-invalid', 'true');
-    expect(montag).toHaveAttribute('aria-describedby', meldung.id);
+    // Dahinter steht die Einheit („Std.“, D3-C12) — die Meldung wird zuerst gelesen.
+    expect(montag.getAttribute('aria-describedby')?.split(' ')[0]).toBe(meldung.id);
     beimFeld(montag, meldung);
-    expect(screen.getByLabelText('Dienstag (Std.)')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('Dienstag')).not.toHaveAttribute('aria-invalid');
     // Nicht mehr unter dem KJBG-Haken: der steht nach der Meldung.
     const haken = screen.getByLabelText(/Kollektivvertrag lässt für Jugendliche/);
     expect(meldung.compareDocumentPosition(haken) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -285,15 +286,15 @@ describe('Die Meldung steht beim Feld (Runde 6, G14)', () => {
   it('stimmt die Summe nicht, sind alle Tage markiert und die Meldung steht unter ihnen', async () => {
     verteilen();
     for (const tag of ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag']) {
-      fireEvent.change(screen.getByLabelText(`${tag} (Std.)`), { target: { value: '8' } });
+      fireEvent.change(screen.getByLabelText(`${tag}`), { target: { value: '8' } });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     const meldung = await screen.findByRole('alert');
     expect(meldung).toHaveTextContent(/ergeben 40 Stunden/);
     for (const tag of ['Montag', 'Sonntag']) {
-      expect(screen.getByLabelText(`${tag} (Std.)`)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText(`${tag}`)).toHaveAttribute('aria-invalid', 'true');
     }
-    const sonntag = screen.getByLabelText('Sonntag (Std.)');
+    const sonntag = screen.getByLabelText('Sonntag');
     expect(sonntag.compareDocumentPosition(meldung) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

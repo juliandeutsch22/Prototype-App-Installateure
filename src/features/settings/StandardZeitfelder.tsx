@@ -30,7 +30,7 @@ export default function StandardZeitfelder({ darf }: { darf: boolean }) {
     <p className="text-meta text-ink-muted">Datum, Person, Stand, Arbeitszeit und Pause bleiben als Grundlage aktiv.</p>
     <div className="divide-y divide-line">
       {STANDARD_ZEITFELDER.map(({ id, name, grund }) => <div key={id} className="py-3">
-        <Schalter id={`standard-${id}`} label={name} an={standardZeitfeldAktiv(felder, id)} gesperrt={!darf || speichert}
+        <Schalter id={`standard-${id}`} label={name} an={standardZeitfeldAktiv(felder, id)} gespeichert={standardZeitfeldAktiv(company?.zeitStandardfelder ?? {}, id)} gesperrt={!darf || speichert}
           onChange={(wert) => setFelder((alt) => ({ ...alt, [id]: wert }))} />
         <p className="mt-1 text-meta text-ink-muted">{grund}</p>
       </div>)}

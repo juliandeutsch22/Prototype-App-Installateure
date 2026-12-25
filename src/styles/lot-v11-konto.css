@@ -39,6 +39,32 @@
   .farb-feld input { padding-right: 3rem; }
   .farb-probe { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 1.5rem; height: 1.5rem; border: 1px solid var(--border-strong); border-radius: 50%; pointer-events: none; }
 
+  /*
+    Mahnspesen (D3-P12): Stufe × Kundenart. Am Handy steht je Kundenart eine
+    Gruppe (Stufe links, Feld rechts), ab 760 px beide nebeneinander — dann
+    genügen die Zeilennamen einmal. Das Etikett jedes Felds ist nur für die
+    Vorlesehilfe da.
+  */
+  .mahn-raster { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: 0.5rem 1rem; align-items: start; }
+  .mahn-titel, .mahn-kopf { grid-column: 1 / -1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  .mahn-kopf { color: var(--text-muted); }
+  .mahn-kopf[data-spalte='2'] { margin-top: 0.75rem; }
+  .mahn-stufe { font-size: var(--groesse-inhalt); line-height: 1.5rem; padding-block: 0.75rem; }
+  .mahn-feld span:has(> label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (min-width: 760px) {
+    .mahn-raster { grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr); }
+    .mahn-raster > * { grid-row: 1; }
+    .mahn-raster > .mahn-titel { grid-column: 1; }
+    .mahn-raster > [data-zeile='1'] { grid-row: 2; }
+    .mahn-raster > [data-zeile='2'] { grid-row: 3; }
+    .mahn-raster > [data-zeile='3'] { grid-row: 4; }
+    .mahn-raster > .mahn-stufe { grid-column: 1; }
+    .mahn-raster > .mahn-stufe[data-spalte='2'] { display: none; }
+    .mahn-raster > :is(.mahn-kopf, .mahn-feld)[data-spalte='1'] { grid-column: 2; }
+    .mahn-raster > :is(.mahn-kopf, .mahn-feld)[data-spalte='2'] { grid-column: 3; }
+    .mahn-kopf[data-spalte='2'] { margin-top: 0; }
+  }
+
   /* Module: die Teile stehen eine Zelle weiter innen, ihre Linien ebenso (D4-I8). */
   .zeile-teile { margin-left: 12px; border-top: 1px solid var(--border); }
   @media (min-width: 760px) { .zeile-teile { margin-left: 24px; } }

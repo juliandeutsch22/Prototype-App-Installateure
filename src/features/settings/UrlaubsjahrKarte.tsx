@@ -276,6 +276,7 @@ export default function UrlaubsjahrKarte({ company, personen, onGespeichert }: {
               label="An einen Tag zum Verbrauch erinnern"
               beschreibung="Sechs Wochen davor bittet die Startseite, alten Urlaub zu verbrauchen. Verfallen lässt ihn der Tag nicht."
               an={e.erinnern}
+              gespeichert={gespeichert.art === 'fest' ? gespeichert.erinnern : undefined}
               onChange={(erinnern) => setze({ erinnern })}
             />
             {e.erinnern && (

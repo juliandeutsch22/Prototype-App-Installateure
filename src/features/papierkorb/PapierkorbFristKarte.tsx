@@ -65,7 +65,9 @@ export default function PapierkorbFristKarte() {
       <div className="formular flex flex-col gap-4">
         <InputField
           id="papierkorbFrist"
-          label="Papierkorb: Hinweis nach … Tagen (leer = kein Hinweis)"
+          label="Hinweis nach"
+          einheit="Tagen"
+          hint="Leer = kein Hinweis."
           inputMode="numeric"
           value={wert}
           onChange={(e) => setWert(e.target.value)}

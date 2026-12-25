@@ -153,7 +153,8 @@ export default function FahrzeugeView() {
             sein Fahrzeug unter „Material anfordern“ als „Mein Fahrzeug“, und beim Abhaken der Rüstliste
             wird es vorgeschlagen. Ein Fahrzeug, in dem noch Material liegt, lässt sich nicht stilllegen.
             Das Kennzeichen an der Zeitbuchung bleibt ein freies Feld; die Zeiterfassung schlägt die
-            Fahrzeuge nur vor.
+            Fahrzeuge nur vor. Steht in einer Buchung ein Kennzeichen, das noch zu keinem Fahrzeug gehört,
+            erscheint es hier unter „Kennzeichen aus Buchungen“.
           </>
         }
       />
@@ -192,16 +193,13 @@ export default function FahrzeugeView() {
         )}
       </Card>
 
-      <Card
-        title="Kennzeichen aus Buchungen"
-        hint="Kennzeichen, die in Zeitbuchungen eingetragen sind und noch zu keinem Fahrzeug gehören — häufigste zuerst. Das ist nur ein Vorschlag: übernommen wird nichts von selbst, und die Buchungen bleiben, wie sie sind."
-        buendig
-      >
-        {vorschlaege === null ? (
-          <div className="px-4 pb-4"><SkeletonList rows={2} /></div>
-        ) : vorschlaege.length === 0 ? (
-          <EmptyState>Kein Kennzeichen aus Buchungen, das noch kein Fahrzeug ist.</EmptyState>
-        ) : (
+      {/* Nur mit Inhalt (D3-T21): ein Blatt, das „keines“ sagt, ist keine Auskunft. Scheitert das Laden, sagt es der Hinweis oben. */}
+      {vorschlaege !== null && vorschlaege.length > 0 && (
+        <Card
+          title="Kennzeichen aus Buchungen"
+          hint="Kennzeichen, die in Zeitbuchungen eingetragen sind und noch zu keinem Fahrzeug gehören — häufigste zuerst. Das ist nur ein Vorschlag: übernommen wird nichts von selbst, und die Buchungen bleiben, wie sie sind."
+          buendig
+        >
           <List>
             {vorschlaege.map((v) => (
               <ListRow
@@ -220,8 +218,8 @@ export default function FahrzeugeView() {
               </ListRow>
             ))}
           </List>
-        )}
-      </Card>
+        </Card>
+      )}
 
       <Card
         title="Rückgabe durch den Fahrer"
@@ -232,6 +230,7 @@ export default function FahrzeugeView() {
             id="lagerRueckgabeFahrer"
             label="Der Standardfahrer lagert aus seinem Fahrzeug selbst ins Hauptlager zurück"
             an={rueckgabe}
+            gespeichert={spitze ? rueckgabeGespeichert : undefined}
             gesperrt={!spitze}
             onChange={(wert) => setRueckgabe(wert)}
           />
