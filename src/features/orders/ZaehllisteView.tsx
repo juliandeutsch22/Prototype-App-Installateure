@@ -542,7 +542,7 @@ function AbweichungenBuchen({
             {abweichend.map((a) => (
               <li key={a.zeile} className="space-y-1.5 border-t border-line pt-3">
                 <p className="flex items-baseline justify-between gap-3 text-fliess text-ink">
-                  <span className="min-w-0 font-medium">{a.name}</span>
+                  <span className="lot-titel min-w-0">{a.name}</span>
                   <Nummer>{abweichungText(a.abweichung, a.einheit)}</Nummer>
                 </p>
                 <p className="text-meta text-ink-muted">

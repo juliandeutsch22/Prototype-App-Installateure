@@ -14,7 +14,7 @@ const basis = { materialName: 'Eckventil', quantity: 5 };
 describe('abschlussText', () => {
   it('aus dem Lager: wird abgezogen', () => {
     expect(abschlussText({ ...basis, beschaffung: 'lager' })).toBe(
-      '„Eckventil“ ×5 wird als erledigt gebucht und vom Lagerbestand abgezogen.',
+      '„Eckventil“ (5) wird als erledigt gebucht und vom Lagerbestand abgezogen.',
     );
   });
 
@@ -35,11 +35,12 @@ describe('abschlussText', () => {
 /*
   M8 (16.11.2026): Mengen in den Rückfragen mit Komma und Einheit — vorher
   „×2.5“ roh eingesetzt und ohne Einheit („Rohr ×30“: Meter oder Stangen?).
+  Seit Paket 16 in Klammern statt mit Malzeichen (`formatWaechter`).
 */
 describe('Menge mit Komma und Einheit (M8)', () => {
   it('schreibt die Menge wie überall, mit Einheit, wenn es eine gibt', () => {
     expect(mengeText({ quantity: 2.5, einheit: 'm' })).toBe('2,5 m');
-    expect(abschlussText({ materialName: 'Rohr', quantity: 2.5, einheit: 'm' })).toMatch(/^„Rohr“ ×2,5 m wird/);
+    expect(abschlussText({ materialName: 'Rohr', quantity: 2.5, einheit: 'm' })).toMatch(/^„Rohr“ \(2,5 m\) wird/);
   });
 
   it('Gleichbleiben: ohne Einheit nur die Zahl', () => {
