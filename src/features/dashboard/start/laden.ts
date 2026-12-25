@@ -728,7 +728,7 @@ export async function team(
           };
         });
     })() : undefined,
-    was.urlaub ? listOpenVacations(user.companyId, 100).then((a) => { out.antraege = a; }) : undefined,
+    was.urlaub ? listOpenVacations(user.companyId).then((a) => { out.antraege = a; }) : undefined,
     // Still: was bald verjährt, steht auch im Urlaub und kommt morgen wieder — daran soll der Block nicht scheitern.
     was.urlaub ? still(async () => {
       const [hinweise, alle] = await Promise.all([listUrlaubHinweise(user.companyId), belegschaftVon(k)]);

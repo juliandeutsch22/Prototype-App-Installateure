@@ -94,7 +94,7 @@ vi.mock('@/lib/db/assignments', () => ({
 /* Die genehmigten Urlaube für die Umrechnung bei neuen Arbeitstagen (Z-10). */
 let urlaube: Array<Record<string, unknown>> = [];
 vi.mock('@/lib/db/vacations', () => ({
-  listOwnVacations: async () => urlaube,
+  listZaehlendeVacations: async () => urlaube,
   mitGebuchtenTeilen: async (l: unknown[]) => l,
 }));
 vi.mock('@/lib/db/urlaubsanspruch', () => ({

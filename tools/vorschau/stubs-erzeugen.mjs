@@ -180,6 +180,7 @@ const DATEN = {
   },
   vacations: {
     listOwnVacations: 'D.urlaube',
+    listZaehlendeVacations: 'D.urlaube.filter((v) => v.status === "Genehmigt" || v.status === "Beantragt")',
     listOpenVacations: 'D.urlaube.filter((v) => v.status === "Beantragt")',
     listApprovedVacationsInRange: 'D.urlaube',
     // „Genehmigt, noch nicht vorbei“ (Z1): was heute noch läuft oder kommt.

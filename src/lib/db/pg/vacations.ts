@@ -18,14 +18,40 @@ const URLAUB = 'vacations';
 /**
  * Die eigenen Anträge, jüngste zuerst.
  *
- * Begrenzt: ein Mitarbeiter sammelt über zehn Jahre vielleicht fünfzig
- * Anträge an, und die Ansicht zeigt seinen Stand, nicht sein Archiv.
+ * Begrenzt, weil es eine Liste zum Lesen ist. Gerechnet wird NIE daraus —
+ * dafür gibt es `listZaehlendeVacations`.
  */
 export function listOwnVacations(companyId: string, uid: string, max = 60) {
   return abfragen<Vacation>(URLAUB, companyId, {
     wo: [{ art: 'gleich', feld: 'userId', wert: uid }],
     sortiere: { feld: 'von', absteigend: true },
     grenze: max,
+  });
+}
+
+/**
+ * WAS VOM URLAUB EINER PERSON ZÄHLT: jeder genehmigte und jeder offene Antrag,
+ * ohne Obergrenze (Z-16, Durchsicht 23.11.2026).
+ *
+ * Der Resturlaub hängt über den Übertrag am ganzen Verlauf seit dem
+ * Saldo-Start. Gerechnet wurde er aus der Liste „Meine Anträge“ mit fester
+ * Grenze — und abgeschnitten fehlte ausgerechnet das Älteste, also das, woraus
+ * der Übertrag kommt: der Rest wurde still zu hoch. Die Liste zeigt weiter nur
+ * die jüngsten; gerechnet wird aus dieser Abfrage. Sie blättert selbst und
+ * holt nur, was Rechnung und Überschneidung brauchen.
+ *
+ * `max` nur, wo nichts gerechnet wird: „Mein Einsatzplan“ zeigt den Urlaub des
+ * gewählten Tages und die kommenden.
+ */
+export function listZaehlendeVacations(companyId: string, uid: string, max?: number) {
+  return abfragen<Vacation>(URLAUB, companyId, {
+    spalten: 'id,company_id,user_id,von,bis,tage,status,art,krank_tage,entschieden_von_name',
+    wo: [
+      { art: 'gleich', feld: 'userId', wert: uid },
+      { art: 'in', feld: 'status', werte: ['Genehmigt', 'Beantragt'] },
+    ],
+    sortiere: { feld: 'von', absteigend: true },
+    ...(max === undefined ? {} : { grenze: max }),
   });
 }
 
@@ -67,11 +93,19 @@ export async function getVacation(companyId: string, id: string) {
   return treffer[0] ?? null;
 }
 
-/** Die offenen Anträge des Betriebs — die Arbeitsliste der Genehmigenden. */
-export function listOpenVacations(companyId: string, max = 100) {
+/**
+ * Die offenen Anträge des Betriebs — die Arbeitsliste der Genehmigenden, der
+ * früheste Urlaub zuerst.
+ *
+ * ALLE (Verdacht Z-8, Durchsicht 23.11.2026). Vorher höchstens hundert, ohne
+ * Reihenfolge und ohne Hinweis: darüber fehlten beliebige Anträge, und die
+ * Karte sagte trotzdem „Offene Anträge (100)“. Es ist eine Liste zum
+ * Abarbeiten; wer wartet, muss darin stehen.
+ */
+export function listOpenVacations(companyId: string) {
   return abfragen<Vacation>(URLAUB, companyId, {
     wo: [{ art: 'gleich', feld: 'status', wert: 'Beantragt' }],
-    grenze: max,
+    sortiere: { feld: 'von' },
   });
 }
 

@@ -168,7 +168,7 @@ vi.mock('@/lib/db/vacations', () => ({
   // Seit P-2 (Durchsicht 23.11.2026) fragt der Monteur seine eigene Abwesenheit — wie die Datenbank nur seine Zeilen.
   meineAbwesenheit: vi.fn(async () => abwesend.wert.filter((a) => a.userId === 'm1')),
   listOpenVacations: vi.fn(async () => []),
-  listOwnVacations: vi.fn(async () => []),
+  listZaehlendeVacations: vi.fn(async () => []),
   mitGebuchtenTeilen: vi.fn(async (liste: unknown[]) => liste),
 }));
 vi.mock('@/lib/db/assignments', () => ({

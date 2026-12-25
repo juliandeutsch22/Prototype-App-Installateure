@@ -117,8 +117,9 @@ src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation, kenn
 src/lib/db/vacations.ts#deleteVacation: (id: string) => Promise<void>
 src/lib/db/vacations.ts#entscheiden: (daten: { vacationId: string; entscheidung: "Genehmigt" | "Abgelehnt" | "Storniert"; grund?: string; entscheiderName?: string; }) => Promise<UrlaubsEntscheidung>
 src/lib/db/vacations.ts#listApprovedVacationsInRange: (companyId: string, vonIso: string, bisIso: string, max?: number) => Promise<WithId<Vacation>[]>
-src/lib/db/vacations.ts#listOpenVacations: (companyId: string, max?: number) => Promise<WithId<Vacation>[]>
+src/lib/db/vacations.ts#listOpenVacations: (companyId: string) => Promise<WithId<Vacation>[]>
 src/lib/db/vacations.ts#listOwnVacations: (companyId: string, uid: string, max?: number) => Promise<WithId<Vacation>[]>
+src/lib/db/vacations.ts#listZaehlendeVacations: (companyId: string, uid: string, max?: number) => Promise<WithId<Vacation>[]>
 src/lib/db/wartungen.ts#createWartung: (companyId: string, w: NewWartung, kennung?: string) => Promise<string>
 src/lib/db/wartungen.ts#deleteWartung: (id: string) => Promise<void>
 src/lib/db/wartungen.ts#listAusfuehrungen: (companyId: string, wartungId: string) => Promise<WithId<WartungAusfuehrung>[]>

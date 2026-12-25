@@ -68,6 +68,8 @@ vi.mock('@/lib/db/vacations', () => ({
   // Nach der GEFRAGTEN Person — die Genehmigenden laden auch die Urlaube
   // der Antragsteller, für deren Resturlaub.
   listOwnVacations: vi.fn(async (_b: string, uid: string) => antraege.filter((v) => v.userId === uid)),
+  listZaehlendeVacations: vi.fn(async (_b: string, uid: string) =>
+    antraege.filter((v) => v.userId === uid && (v.status === 'Genehmigt' || v.status === 'Beantragt'))),
   mitGebuchtenTeilen: vi.fn(async (liste: Vacation[]) => liste),
   listOpenVacations: vi.fn(async () => antraege.filter((v) => v.status === 'Beantragt')),
   createVacation: (c: string, v: unknown, k?: string) => createVacation(c, v, k),
@@ -534,6 +536,71 @@ describe('Urlaub beim Laden', () => {
     expect(screen.getByLabelText('Von')).toBeInTheDocument();
     expect(screen.getByText('Resturlaub')).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(listOwnVacations).mock.calls.length).toBeGreaterThan(vorher));
+  });
+});
+
+/*
+  DIE LISTE ZEIGT DIE JÜNGSTEN, GERECHNET WIRD AUS ALLEN (Z-16, Durchsicht
+  23.11.2026). Vorher eine Abfrage für beides, mit fester Grenze (500).
+  Gegenprobe (am Stand davor gesehen): die ersten beiden Prüfungen sind rot —
+  die Liste zeigte alle siebzig auf einmal, „Weitere laden“ gab es nicht. Dass
+  jenseits der Grenze Tage fehlten, zeigt `modulUrlaub.test.ts` mit 600.
+*/
+describe('Viele eigene Anträge (Z-16)', () => {
+  /** 70 abgelehnte jüngere vor dem einen genehmigten — und eine Abfrage, die ihre Grenze einhält. */
+  async function vieleAntraege() {
+    const { listOwnVacations } = await import('@/lib/db/vacations');
+    antraege.push({ id: 'v-alt', companyId: 'perl', userId: 'm1', userName: 'Max', von: '2026-01-05', bis: '2026-01-09', tage: 5, status: 'Genehmigt' });
+    for (let i = 0; i < 70; i++) {
+      const tag = new Date(Date.UTC(2026, 1, 2 + i)).toISOString().slice(0, 10);
+      antraege.push({ id: `v-${i}`, companyId: 'perl', userId: 'm1', userName: 'Max', von: tag, bis: tag, tage: 1, status: 'Abgelehnt' });
+    }
+    const alt = vi.mocked(listOwnVacations).getMockImplementation()!;
+    vi.mocked(listOwnVacations).mockImplementation((async (_c: string, uid: string, max = 60) =>
+      antraege.filter((v) => v.userId === uid).sort((a, b) => b.von.localeCompare(a.von)).slice(0, max)) as never);
+    return () => vi.mocked(listOwnVacations).mockImplementation(alt);
+  }
+
+  it('der Resturlaub zählt auch den genehmigten, den die Liste nicht mehr zeigt', async () => {
+    const zurueck = await vieleAntraege();
+    try {
+      zeichne();
+      expect(await screen.findByRole('img', { name: /genehmigt: 5 von 25 Tagen/ })).toBeInTheDocument();
+      const meine = screen.getByRole('heading', { name: 'Meine Anträge' }).closest('section') as HTMLElement;
+      expect(within(meine).queryByText(/05\.01/)).toBeNull();
+    } finally { zurueck(); }
+  });
+
+  it('„Weitere laden“ holt die älteren nach', async () => {
+    const zurueck = await vieleAntraege();
+    try {
+      const nutzer = userEvent.setup();
+      zeichne();
+      const meine = (await screen.findByRole('heading', { name: 'Meine Anträge' })).closest('section') as HTMLElement;
+      const zeilen = () => within(meine).getAllByText('Abgelehnt', { exact: false }).length;
+      await waitFor(() => expect(zeilen()).toBe(50));
+      await nutzer.click(within(meine).getByRole('button', { name: 'Weitere laden' }));
+      await waitFor(() => expect(zeilen()).toBe(70));
+      expect(within(meine).queryByRole('button', { name: 'Weitere laden' })).toBeNull();
+    } finally { zurueck(); }
+  });
+
+  it('ein Antrag, der sich mit einem alten genehmigten überschneidet, wird auch dann abgefangen', async () => {
+    const zurueck = await vieleAntraege();
+    try {
+      zeichne();
+      await screen.findByLabelText('Von');
+      await datum('Von', '2026-01-08');
+      await datum('Bis (einschließlich)', '2026-01-12');
+      expect(await screen.findByText(/Überschneidet sich mit einem Antrag/)).toBeInTheDocument();
+    } finally { zurueck(); }
+  });
+
+  it('gleich geblieben: bei wenigen Anträgen steht kein „Weitere laden“', async () => {
+    antraege.push({ id: 'v-1', companyId: 'perl', userId: 'm1', userName: 'Max', von: '2026-07-06', bis: '2026-07-10', tage: 5, status: 'Genehmigt' });
+    zeichne();
+    expect(await screen.findByRole('img', { name: /genehmigt: 5 von 25 Tagen/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Weitere laden' })).toBeNull();
   });
 });
 
