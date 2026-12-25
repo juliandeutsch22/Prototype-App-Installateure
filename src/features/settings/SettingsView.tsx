@@ -23,6 +23,7 @@ import { useInhaltUebernehmen } from '@/lib/useInhaltUebernehmen';
 import KatalogEinstellungenKarte from './KatalogEinstellungenKarte';
 import LagerKnappKarte from './LagerKnappKarte';
 import SonderurlaubKarte from './SonderurlaubKarte';
+import UrlaubsjahrKarte from './UrlaubsjahrKarte';
 import BasiszinsVerlauf from './BasiszinsVerlauf';
 import Button from '@/components/Button';
 import Speicherleiste from '@/components/Speicherleiste';
@@ -56,20 +57,6 @@ function num(v: string, fallback: number): number {
  * Preiserhöhung beim Grundsatz zieht damit automatisch durch. Die Vorschau
  * zeigt sofort, was eine Nacht- oder Notdienststunde tatsächlich kostet.
  */
-/**
- * Monate und die Zahl ihrer Tage — für die Auswahl des Verfallsstichtags.
- *
- * DER 29. FEBRUAR STEHT BEWUSST NICHT ZUR WAHL. Es gibt ihn nur jedes vierte
- * Jahr; ein Verfallstag, der in drei von vier Jahren gar nicht eintritt, ist
- * keine Regel, sondern eine Falle. Dieselbe Grenze zieht die Datenbank.
- */
-const MONATE = [
-  ['01', 'Jänner', 31], ['02', 'Februar', 28], ['03', 'März', 31],
-  ['04', 'April', 30], ['05', 'Mai', 31], ['06', 'Juni', 30],
-  ['07', 'Juli', 31], ['08', 'August', 31], ['09', 'September', 30],
-  ['10', 'Oktober', 31], ['11', 'November', 30], ['12', 'Dezember', 31],
-] as const;
-
 /**
  * Welche Unterseite der Einstellungen diese Ansicht zeigt.
  *
@@ -133,13 +120,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   const [genehmigerSpeichert, setGenehmigerSpeichert] = useState(false);
   const darfGenehmigerSetzen = user ? isTopLevel(user.role) : false;
 
-  /**
-   * Wie nicht verbrauchter Urlaub zum Jahreswechsel behandelt wird.
-   *
-   * Der Stichtag steht als Monat und Tag getrennt, weil ein `<input
-   * type="date">` ein Jahr verlangt — und das Jahr wäre hier eine Lüge: die
-   * Regel wiederholt sich jedes Jahr.
-   */
   const [rechnungsarten, setRechnungsarten] = useState(false);
   const [wochenplanFuerAlle, setWochenplanFuerAlle] = useState(false);
   /** Die Projektleitung im Einsatzplan (M38) — ab Werk aus. */
@@ -151,13 +131,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   const [wochenplanSpeichert, setWochenplanSpeichert] = useState(false);
   const [dezemberHalbtage, setDezemberHalbtage] = useState(true);
   const [dezemberSpeichert, setDezemberSpeichert] = useState(false);
-  const [uebertrag, setUebertrag] = useState<'verjaehrung' | 'stichtag'>('verjaehrung');
-  const [eintrittAliquot, setEintrittAliquot] = useState<'taggenau' | 'zwoelftel'>('taggenau');
-  const [stichtagMonat, setStichtagMonat] = useState('03');
-  const [stichtagTag, setStichtagTag] = useState('31');
-  const [beginnMonat, setBeginnMonat] = useState('01');
-  const [beginnTag, setBeginnTag] = useState('01');
-  const [uebertragSpeichert, setUebertragSpeichert] = useState(false);
   /*
     DIE VIER VORSÄTZE. Was der Betrieb noch nicht festgelegt hat, kommt aus
     `PRAEFIX_VORGABE` — ausser beim Kennzeichen, das hat mit Absicht keine:
@@ -207,26 +180,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     },
   );
   useInhaltUebernehmen(company?.dezemberHalbtage !== false, setDezemberHalbtage);
-  useInhaltUebernehmen(
-    {
-      beginn: company?.urlaubJahresbeginn ?? '01-01',
-      uebertrag: company?.urlaubUebertrag ?? 'verjaehrung',
-      aliquot: company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' as const : 'taggenau' as const,
-      stichtag: company?.urlaubStichtag ?? null,
-    },
-    (w) => {
-      setBeginnMonat(w.beginn.slice(0, 2));
-      setBeginnTag(w.beginn.slice(3, 5));
-      setUebertrag(w.uebertrag);
-      setEintrittAliquot(w.aliquot);
-      if (w.stichtag) {
-        const [m, d] = w.stichtag.split('-');
-        setStichtagMonat(m);
-        setStichtagTag(d);
-      }
-    },
-  );
-
   useEffect(() => {
     if (!user || !darfGenehmigerSetzen) return;
     listUsers(user.companyId).then(setNutzer).catch(() => setNutzer([]));
@@ -296,15 +249,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     }
   }
 
-  /**
-   * WAS HIER NICHT PASSIERT: die Auswahl auf gültige Tage je Monat prüfen.
-   *
-   * Das tut die Datenbank (`companies_urlaub_stichtag_check`), und zwar für
-   * jeden Weg hinein — nicht nur für diese Maske. Die Auswahlfelder bieten
-   * deshalb gar nicht erst den 31. Februar an; käme er doch durch, wiese ihn
-   * der Server ab, und die Meldung stünde hier. Eine Prüfung im Browser
-   * ALLEIN wäre eine Zusage, die niemand einhält.
-   */
   /**
    * Die Vorsätze speichern.
    *
@@ -378,29 +322,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       setError({ wo: 'dezember', text: grundAus(err, 'Die Einstellung zum 24. und 31. Dezember konnte nicht gespeichert werden.') });
     } finally {
       setDezemberSpeichert(false);
-    }
-  }
-
-  async function uebertragSpeichern() {
-    if (!user) return;
-    setUebertragSpeichert(true);
-    setError(null);
-    try {
-      await updateCompany(user.companyId, {
-        urlaubJahresbeginn: `${beginnMonat}-${beginnTag}`,
-        urlaubUebertrag: uebertrag,
-        urlaubEintrittAliquot: eintrittAliquot,
-        // `null` und nicht weglassen: wer von Stichtag auf Verjährung
-        // zurückstellt, muss das alte Datum LOS werden. Ein weggelassenes
-        // Feld liesse es stehen, und die Datenbank wiese den Zustand ab.
-        urlaubStichtag: uebertrag === 'stichtag' ? `${stichtagMonat}-${stichtagTag}` : null,
-      });
-      await reloadCompany();
-      toast.success('Urlaubsjahr gespeichert');
-    } catch (e) {
-      setError({ wo: 'uebertrag', text: grundAus(e, 'Urlaubsjahr und Übertrag konnten nicht gespeichert werden.') });
-    } finally {
-      setUebertragSpeichert(false);
     }
   }
 
@@ -626,27 +547,6 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     setPushKundenname(wochenplanGespeichert.kundenname);
   };
   const dezemberGespeichert = company?.dezemberHalbtage !== false;
-  const urlaubsjahrGespeichert = {
-    beginn: company?.urlaubJahresbeginn ?? '01-01',
-    uebertrag: company?.urlaubUebertrag ?? 'verjaehrung',
-    aliquot: company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau',
-    stichtag: company?.urlaubStichtag ?? null,
-  };
-  // Der Stichtag zählt nur, wenn er gilt: bei „Verjährung“ steht er im Formular, wird aber nicht gespeichert.
-  const urlaubsjahrGeaendert = !gleich(
-    { beginn: `${beginnMonat}-${beginnTag}`, uebertrag, aliquot: eintrittAliquot, stichtag: uebertrag === 'stichtag' ? `${stichtagMonat}-${stichtagTag}` : null },
-    { ...urlaubsjahrGespeichert, stichtag: urlaubsjahrGespeichert.uebertrag === 'stichtag' ? urlaubsjahrGespeichert.stichtag : null },
-  );
-  const urlaubsjahrVerwerfen = () => {
-    setBeginnMonat(urlaubsjahrGespeichert.beginn.slice(0, 2));
-    setBeginnTag(urlaubsjahrGespeichert.beginn.slice(3, 5));
-    setUebertrag(urlaubsjahrGespeichert.uebertrag);
-    setEintrittAliquot(urlaubsjahrGespeichert.aliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau');
-    if (urlaubsjahrGespeichert.stichtag) {
-      setStichtagMonat(urlaubsjahrGespeichert.stichtag.slice(0, 2));
-      setStichtagTag(urlaubsjahrGespeichert.stichtag.slice(3, 5));
-    }
-  };
 
   if (!user) return null;
 
@@ -1042,188 +942,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
       {/* „Knapp ohne Mindestmenge“ je Betrieb (M-15): ebenfalls eine eigene Spalte, eigener Knopf. */}
       {teil === 'saetze' && <LagerKnappKarte />}
 
-      {/*
-        Der Urlaubsübertrag — dieselbe Grenze wie bei den Genehmigenden.
-        `companies_aendern` verlangt ohnehin die Spitze; die Bedingung hier
-        nimmt nur den Weg weg, statt einen Knopf anzubieten, der abgewiesen
-        wird.
-      */}
+      {/* Nur die Spitze: `urlaubsjahr_umstellen` und `companies_aendern` weisen alle anderen ab. */}
       {teil === 'personal' && darfGenehmigerSetzen && (
-        <Card
-          title="Urlaubsjahr und Übertrag"
-          hint={
-            <>
-              Was am Ende des Urlaubsjahrs offen ist, verschwindet nicht. Womit der Betrieb
-              rechnet, steht hier — und danach richtet sich jeder Resturlaub, den die App anzeigt.
-              <br />
-              <br />
-              <strong>Nicht abgebildet:</strong> ein Urlaubsjahr, das für jeden Mitarbeiter am
-              Jahrestag seines Eintritts beginnt. Wer so rechnet, kann den Urlaubsteil dieser App
-              nicht verwenden.
-              <br />
-              <br />
-              <strong>Was die App nicht entscheidet:</strong> ob ein vereinbarter Verfallstag im
-              Einzelfall trägt, ist eine arbeitsrechtliche Frage — die gesetzliche Verjährung steht
-              dem Mitarbeiter unabhängig davon zu. Die Einstellung legt fest, womit die App rechnet,
-              nicht was jemandem zusteht.
-            </>
-          }
-        >
-          {/*
-            DER BEGINN STEHT VOR DEM VERFALL, und das ist keine Anordnung nach
-            Wichtigkeit: der Verfallstag liegt IM Urlaubsjahr. Wo dieses Jahr
-            anfängt, entscheidet, in welchem Kalenderjahr der Verfallstag zu
-            suchen ist. Wer das Zweite einstellt, ohne das Erste gesehen zu
-            haben, stellt es im Blindflug ein.
-
-            BIS ZUM 20.09.2026 GAB ES DIESE ZEILE NICHT. Der Anspruch entstand
-            fest am 1. Jänner — für jeden Betrieb mit einem anderen
-            Urlaubsjahr rechnete die App still falsch.
-          */}
-          <div className="formular">
-          <div className="mb-4 flex flex-wrap items-end gap-3 border-b border-line pb-4">
-            <SelectField
-              id="urlaubsjahr-tag"
-              label="Urlaubsjahr beginnt am"
-              value={beginnTag}
-              onChange={(e) => setBeginnTag(e.target.value)}
-            >
-              {Array.from(
-                { length: MONATE.find((m) => m[0] === beginnMonat)?.[2] ?? 31 },
-                (_, i) => String(i + 1).padStart(2, '0'),
-              ).map((d) => (
-                <option key={d} value={d}>{Number(d)}.</option>
-              ))}
-            </SelectField>
-            <SelectField
-              id="urlaubsjahr-monat"
-              label="Monat"
-              value={beginnMonat}
-              onChange={(e) => {
-                const m = e.target.value;
-                setBeginnMonat(m);
-                const tage = MONATE.find((x) => x[0] === m)?.[2] ?? 31;
-                if (Number(beginnTag) > tage) setBeginnTag(String(tage));
-              }}
-            >
-              {MONATE.map(([wert, name]) => (
-                <option key={wert} value={wert}>{name}</option>
-              ))}
-            </SelectField>
-            <p className="w-full text-meta text-ink-muted">
-              An diesem Tag entsteht der neue Jahresanspruch — beim Kalenderjahr am 1. Jänner.
-            </p>
-          </div>
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">Wie Resturlaub übertragen wird</legend>
-
-            {/*
-              KEIN `min-h-touch` AM PUNKT. Ein 48 px hoher Auswahlpunkt sitzt
-              in seiner Mitte — also auf der zweiten Textzeile statt neben der
-              Überschrift; genau so sah es im Browser aus. Der Fingerbereich
-              ist ohnehin das ganze `label`, und das ist hier zweizeilig und
-              damit von selbst gross genug.
-            */}
-            <label className="flex min-h-touch items-start gap-3 py-1">
-              <input
-                type="radio"
-                name="uebertrag"
-                id="uebertrag-verjaehrung"
-                className="mt-1 h-5 w-5 shrink-0 accent-[color:var(--accent-deep)]"
-                checked={uebertrag === 'verjaehrung'}
-                onChange={() => setUebertrag('verjaehrung')}
-              />
-              <span className="text-fliess">
-                <strong className="text-ink">Gesetzliche Verjährung</strong>
-                <span className="mt-1 block text-ink-muted">
-                  Der Rest wird übertragen und verjährt zwei Jahre nach dem Jahr, in dem er
-                  entstanden ist (§ 4 Abs 5 UrlG). Was 2026 offen bleibt, ist bis Ende 2028
-                  da.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex min-h-touch items-start gap-3 py-1">
-              <input
-                type="radio"
-                name="uebertrag"
-                id="uebertrag-stichtag"
-                className="mt-1 h-5 w-5 shrink-0 accent-[color:var(--accent-deep)]"
-                checked={uebertrag === 'stichtag'}
-                onChange={() => setUebertrag('stichtag')}
-              />
-              <span className="text-fliess">
-                <strong className="text-ink">Vereinbarter Verfallstag</strong>
-                <span className="mt-1 block text-ink-muted">
-                  Der Rest wird übertragen und verfällt an einem festen Tag im Folgejahr.
-                </span>
-              </span>
-            </label>
-          </fieldset>
-
-          {uebertrag === 'stichtag' && (
-            <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
-              <SelectField
-                id="stichtag-tag"
-                label="Verfällt am"
-                value={stichtagTag}
-                onChange={(e) => setStichtagTag(e.target.value)}
-              >
-                {Array.from(
-                  { length: MONATE.find((m) => m[0] === stichtagMonat)?.[2] ?? 31 },
-                  (_, i) => String(i + 1).padStart(2, '0'),
-                ).map((d) => (
-                  <option key={d} value={d}>{Number(d)}.</option>
-                ))}
-              </SelectField>
-              <SelectField
-                id="stichtag-monat"
-                label="Monat"
-                value={stichtagMonat}
-                onChange={(e) => {
-                  const m = e.target.value;
-                  setStichtagMonat(m);
-                  // Vom 31. Jänner auf Februar zu wechseln darf keinen 31.
-                  // Februar stehen lassen — die Datenbank wiese ihn ab, und
-                  // der Grund stünde erst beim Speichern da.
-                  const tage = MONATE.find((x) => x[0] === m)?.[2] ?? 31;
-                  if (Number(stichtagTag) > tage) setStichtagTag(String(tage));
-                }}
-              >
-                {MONATE.map(([wert, name]) => (
-                  <option key={wert} value={wert}>{name}</option>
-                ))}
-              </SelectField>
-            </div>
-          )}
-
-          {/*
-            DER ANSPRUCH IM EINTRITTSJAHR (18.10.2026). Er hängt an derselben
-            Vereinbarung, die das Urlaubsjahr umstellt — deshalb hier und
-            nicht bei den Benutzern. Er ändert nur den Vorschlag bei der
-            Anlage, nie einen gespeicherten Anspruch.
-          */}
-          <div className="mt-4 border-t border-line pt-4">
-            <SelectField
-              id="urlaub-eintritt-aliquot"
-              label="Anspruch im Eintrittsjahr"
-              value={eintrittAliquot}
-              onChange={(e) => setEintrittAliquot(e.target.value === 'zwoelftel' ? 'zwoelftel' : 'taggenau')}
-            >
-              <option value="taggenau">taggenau nach Kalendertagen</option>
-              <option value="zwoelftel">je begonnenem Monat ein Zwölftel (§ 2 Abs 4 Z 1 UrlG)</option>
-            </SelectField>
-            <p className="mt-1 text-meta text-ink-muted">
-              So rechnet der Vorschlag beim Anlegen einer Person, die mitten im Urlaubsjahr eintritt.
-              Was gilt, steht in der Vereinbarung, die das Urlaubsjahr umstellt.
-            </p>
-          </div>
-
-          {fehlerBei('uebertrag')}
-          <Speicherleiste geaendert={urlaubsjahrGeaendert} speichert={uebertragSpeichert} onVerwerfen={urlaubsjahrVerwerfen} onSpeichern={uebertragSpeichern} speichernText="Urlaubsjahr speichern" />
-          </div>
-        </Card>
+        <UrlaubsjahrKarte company={company} personen={nutzer} onGespeichert={reloadCompany} />
       )}
 
       {/*

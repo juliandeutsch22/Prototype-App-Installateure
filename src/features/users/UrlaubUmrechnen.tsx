@@ -11,7 +11,6 @@ import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
 import { antragNachUrlaubsjahr, tageWort, urlaubsanspruchIm, urlaubsJahrVon, urlaubsStand, type UebertragRegel } from '@/lib/time';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
-import { plusTage } from '@shared/freistellung';
 import { umrechnungsVorschlag } from '@shared/urlaubAliquot';
 import { urlaubsGrundlage } from '@/features/vacations/urlaubsGrundlage';
 import { anspruchVorWechsel, umrechnungsAnfang, umrechnungsGrund, wechselAm } from './arbeitstageWechsel';
@@ -54,13 +53,13 @@ export default function UrlaubUmrechnen({ person, ab, regel, halbeTage, onSchlie
     let weg = false;
     setStand('laedt');
     urlaubsGrundlage(person, regel)
-      .then(({ genehmigt, anpassungen }) => {
+      .then(({ genehmigt, anpassungen, regel: genau }) => {
         if (weg) return;
         const beginn = regel.jahresbeginn ?? '01-01';
         // Ein Urlaub über den Stichtag hinweg zählt auf beiden Seiten mit seinen Tagen.
-        const posten = genehmigt.flatMap((v) => antragNachUrlaubsjahr(v, person, halbeTage, beginn, plusTage(ab, -1).slice(5)));
+        const posten = genehmigt.flatMap((v) => antragNachUrlaubsjahr(v, person, halbeTage, beginn, ab));
         const jahr = urlaubsJahrVon(ab, beginn);
-        const s = urlaubsStand(person, jahr, posten.filter((p) => p.von < ab), regel, anpassungen, ab);
+        const s = urlaubsStand(person, jahr, posten.filter((p) => p.von < ab), genau, anpassungen, ab);
         const v = umrechnungsVorschlag({
           ab, beginn, tageAlt: alt, tageNeu: neu, offen: s.jahrgaenge,
           jahresanspruch: anspruchVorWechsel(person, jahr, { alt, neu }).tage,

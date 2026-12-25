@@ -14,6 +14,7 @@ import { datumAT, tagVorlesen } from '@/lib/datum';
 import { menge } from '@/lib/menge';
 import { fmtDauer, fmtStunden, tageWort, tageWortDativ } from '@/lib/time';
 import { baustellenTitel } from '@/lib/baustellenTitel';
+import type { BaldVerjaehrt } from '@/features/vacations/urlaubHinweise';
 import { abschnitt, JE_ABSCHNITT, type Abschnitt, type Zeile } from './abschnitte';
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig } from '@/features/orders/anforderungStand';
 import { BUDGET_AB_PROZENT, endeVorbei, ohneProjektleiter, type BudgetZeile } from '@/features/projects/baustellenLage';
@@ -559,6 +560,18 @@ export function urlaubsantraege(antraege: Vacation[]): Abschnitt | null {
       to: ZIEL.urlaubsantraege,
     }));
   return abschnitt('urlaub', 'Urlaubsanträge', zeilen, ZIEL.urlaubsantraege);
+}
+
+/** URLAUB, DER BALD VERJÄHRT (Z-12): wer entscheidet, soll ihn noch unterbringen — und sehen, wer den Hinweis nicht gelesen hat. */
+export function urlaubVerjaehrtBald(liste: readonly BaldVerjaehrt[]): Abschnitt | null {
+  const zeilen: Zeile[] = liste.map((b) => ({
+    key: `verjaehrt-${b.id}`,
+    titel: b.name,
+    detail: `${tageWort(b.offen)} aus ${b.urlaubsjahr}${b.gelesen ? '' : ' · Hinweis nicht gelesen'}`,
+    status: { text: `bis ${datumAT(b.verjaehrtAm)}`, ton: 'leise' },
+    to: ZIEL.urlaubVerjaehrt,
+  }));
+  return abschnitt('urlaub-verjaehrt', 'Urlaub, der bald verjährt', zeilen, ZIEL.urlaubVerjaehrt);
 }
 
 /**

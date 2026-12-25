@@ -16,7 +16,7 @@ import {
   type FreistellungFuerRegeln,
 } from '@shared/freistellung';
 import { darfUnbezahltEntscheiden, darfUrlaubEntscheiden } from '@/lib/permissions';
-import { arbeitszeitAm, fmtDauer, todayStr, uebertragsRegel, urlaubsTage } from '@/lib/time';
+import { arbeitszeitAm, fmtDauer, todayStr, urlaubsjahrBeginn, urlaubsTage } from '@/lib/time';
 import { useFormularEntwurf } from '@/lib/formularEntwurf';
 import { grundAus } from '@/lib/fehlerGrund';
 import Button from '@/components/Button';
@@ -134,7 +134,7 @@ export default function FreistellungEintragen({ user, company, leute, onEingetra
   const kuerzung = unbezahlt && person && bis >= w.von && kalendertage(w.von, bis) >= (company?.kuerzungAbTagen ?? KUERZUNG_AB_VORGABE)
     ? (w.kuerzung?.fuer === kuerzungFuer
       ? w.kuerzung.zeilen
-      : kuerzungVorschlag(person, w.von, bis, uebertragsRegel(company).jahresbeginn))
+      : kuerzungVorschlag(person, w.von, bis, urlaubsjahrBeginn(company, person)))
     : [];
 
   /** Was vor dem Absenden fehlt — die Datenbank prüft dasselbe noch einmal. */

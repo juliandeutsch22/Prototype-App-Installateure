@@ -39,7 +39,7 @@ import GeburtsdatumZeile from './GeburtsdatumZeile';
 import NochZuTun from './NochZuTun';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
-import { dezemberHalbtage, fmtStunden, JAHRESBEGINN_VORGABE, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsJahrVon } from '@/lib/time';
+import { dezemberHalbtage, fmtStunden, istArbeitsjahr, tageZahl, todayStr, uebertragsRegel, urlaubsanspruchIm, urlaubsjahrBeginn, urlaubsJahrVon } from '@/lib/time';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { einstufungText, lehrzeitEnde } from '@/lib/einstufung';
 import Datenauskunft from '@/features/recht/Datenauskunft';
@@ -52,6 +52,7 @@ import ArbeitszeitVerlaufKarte from './ArbeitszeitVerlaufKarte';
 import AustrittFolgen from './AustrittFolgen';
 import FruehereDienste from './FruehereDienste';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
+import UrlaubHinweiseKarte from './UrlaubHinweiseKarte';
 import UrlaubsanspruchKarte from './UrlaubsanspruchKarte';
 import UrlaubUmrechnen from './UrlaubUmrechnen';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
@@ -123,9 +124,12 @@ export default function BenutzerakteView() {
   const [geburtsdatumDerPerson, setGeburtsdatumDerPerson] = useState<string | null>(null);
   const [jugendschutz, setJugendschutz] = useState<string[] | null>(null);
 
+  /** Zählt mit jeder Anpassung des Anspruchs: der offene Urlaub darunter rechnet neu. */
+  const [anspruchStand, setAnspruchStand] = useState(0);
   /** Ab wann neue Arbeitstage gelten, deren Urlaub umzurechnen ist (Z-10) — hier, weil die Karte beim Neuladen verschwindet. */
   const [umrechnen, setUmrechnen] = useState<string | null>(null);
-  const urlaubsregel = useMemo(() => uebertragsRegel(company), [company]);
+  const eintritt = person.zustand === 'bereit' ? person.daten?.eintritt : null;
+  const urlaubsregel = useMemo(() => uebertragsRegel(company, { eintritt }), [company, eintritt]);
 
   const companyId = user?.companyId;
 
@@ -269,13 +273,15 @@ export default function BenutzerakteView() {
     samt vollem Urlaubsanspruch der Lücke.
   */
   const wiedereintritt = !!p && p.active === false && !!p.austritt && p.austritt < todayStr();
-  const urlaubsjahrAb = company?.urlaubJahresbeginn ?? JAHRESBEGINN_VORGABE;
+  const urlaubsjahrAb = urlaubsjahrBeginn(company, p);
+  /** Mit dem Arbeitsjahr je Person beginnt das neue Urlaubsjahr am Tag der Rückkehr. */
+  const urlaubsjahrDanach = urlaubsjahrBeginn(company, { eintritt: wiederTag });
   const wiederImSelbenJahr = wiedereintritt && !!p?.austritt && !!wiederTag
-    && urlaubsJahrVon(p.austritt, urlaubsjahrAb) === urlaubsJahrVon(wiederTag, urlaubsjahrAb);
+    && urlaubsJahrVon(p.austritt, urlaubsjahrDanach) === urlaubsJahrVon(wiederTag, urlaubsjahrDanach);
   const wiederUrlaubFehlt = wiederImSelbenJahr && !wiederUrlaub.trim();
   /** Der Rest des Urlaubsjahres, wie bei einer Neuanlage. */
   const wiederVorschlag = wiedereintritt && p && /^\d{4}-\d{2}-\d{2}$/.test(wiederTag)
-    ? aliquoterAnspruch(urlaubsanspruchIm(p, urlaubsJahrVon(wiederTag, urlaubsjahrAb)), wiederTag, urlaubsjahrAb,
+    ? aliquoterAnspruch(urlaubsanspruchIm(p, urlaubsJahrVon(wiederTag, urlaubsjahrDanach)), wiederTag, urlaubsjahrDanach,
       company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau').tage
     : null;
   const wiederFehler = !wiedereintritt || !p?.austritt ? null
@@ -448,8 +454,12 @@ export default function BenutzerakteView() {
   */
   const anspruch = fuehrtZeitkonto(p) ? (
     <div id="akte-urlaub" className="sprung-ziel">
-      <UrlaubsanspruchKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'} />
+      <UrlaubsanspruchKarte person={p} jahresbeginn={urlaubsjahrAb} company={company} onGeaendert={() => setAnspruchStand((n) => n + 1)} />
     </div>
+  ) : null;
+  // Nicht im Einblick des Supports: die Hinweise bleiben ihm verschlossen, und ohne sie sagte die Karte Falsches.
+  const urlaubHinweise = fuehrtZeitkonto(p) && p.active !== false && !einblick ? (
+    <UrlaubHinweiseKarte key={anspruchStand} person={p} regel={urlaubsregel} halbeTage={dezemberHalbtage(company)} eintrittFehlt={istArbeitsjahr(company) && !p.eintritt} />
   ) : null;
 
   const auskunft = zeigtAuskunft(user?.role, !!einblick) ? (
@@ -511,7 +521,7 @@ export default function BenutzerakteView() {
             zusätzlich im Profil und in den Einstellungen des Zeitkontos.
           */
           <div className="akten-spalte">
-            <ArbeitszeitVerlaufKarte person={p} jahresbeginn={uebertragsRegel(company).jahresbeginn ?? '01-01'}
+            <ArbeitszeitVerlaufKarte person={p} jahresbeginn={urlaubsjahrAb}
               darfAendern={darfAendern} onGeaendert={() => setVersuch((v) => v + 1)} onUmrechnen={setUmrechnen} geburtsdatum={geburtsdatumDerPerson} />
             <Card title="Zeitkonto-Einstellungen" id="akte-zeitkonto"
               hint="Hier stehen die Einstellungen und Startwerte des Zeitkontos. Die aktuellen Salden und Buchungen stehen in der Mitarbeiterübersicht.">
@@ -519,7 +529,7 @@ export default function BenutzerakteView() {
             {!!p.fruehereDienste?.length && (
               <FruehereDienste person={p} darfAendern={darfAendern && !einblick} onGeaendert={() => setVersuch((v) => v + 1)} />
             )}
-            {anspruch}</div> },
+            {anspruch}{urlaubHinweise}</div> },
         ...((zugang || auskunft) ? [{ id: 'zugang', titel: zugang ? 'Zugang und Rechte' : 'Datenschutz', sprungziele: ['akte-zugang', 'akte-datenschutz'], inhalt:
           <div className="akten-spalte">{zugang}{auskunft}</div> }] : []),
       ]} />

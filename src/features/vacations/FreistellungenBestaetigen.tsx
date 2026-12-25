@@ -25,7 +25,7 @@ import {
   type FreistellungFuerRegeln,
 } from '@shared/freistellung';
 import { darfUnbezahltEntscheiden, darfUrlaubEntscheiden } from '@/lib/permissions';
-import { arbeitszeitAm, fmtDauer, fmtMin, todayStr, uebertragsRegel, urlaubsTage } from '@/lib/time';
+import { arbeitszeitAm, fmtDauer, fmtMin, todayStr, urlaubsjahrBeginn, urlaubsTage } from '@/lib/time';
 import Angaben, { Nummer } from '@/components/Angaben';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -135,7 +135,6 @@ export default function FreistellungenBestaetigen({
   const spitze = darfUnbezahltEntscheiden(user.role);
   // Tage als Urlaub buchen darf nur, wer über Urlaub entscheidet — wie in der Datenbank.
   const urlaubEntscheiden = darfUrlaubEntscheiden(user.role, user.uid, company?.vacationApprovers);
-  const regel = uebertragsRegel(company);
 
   const laden = useCallback(async (stehenLassen: boolean) => {
     setOffene((o) => (stehenLassen && Array.isArray(o) ? o : 'laedt'));
@@ -229,7 +228,7 @@ export default function FreistellungenBestaetigen({
     setKuerzung((bisher) => {
       const neu = { ...bisher };
       for (const f of offene) {
-        if (f.art === 'unbezahlt' && !neu[f.id] && kalendertage(f.von, f.bis) >= ab) neu[f.id] = kuerzungVorschlag(person(f.userId), f.von, f.bis, regel.jahresbeginn);
+        if (f.art === 'unbezahlt' && !neu[f.id] && kalendertage(f.von, f.bis) >= ab) neu[f.id] = kuerzungVorschlag(person(f.userId), f.von, f.bis, urlaubsjahrBeginn(company, person(f.userId)));
       }
       return neu;
     });

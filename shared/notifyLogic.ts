@@ -420,6 +420,26 @@ export function textEntscheidung(a: AbwesenheitDoc, id: string): Meldung {
 }
 
 /**
+ * Vor der Verjährung (Z-12): was aus welchem Jahr noch offen ist und bis
+ * wann. Eine Meldung je Person, auch bei zwei Jahrgängen. Den vollen
+ * Wortlaut zeigt die Startseite, dort bestätigt die Person ihn.
+ */
+export function textUrlaubHinweis(hinweise: unknown): Meldung | null {
+  const zeilen = (Array.isArray(hinweise) ? hinweise : []).flatMap((h) => {
+    const { urlaubsjahr, tage, verjaehrt_am: am, verjaehrt } = (h ?? {}) as Record<string, unknown>;
+    if (typeof urlaubsjahr !== 'number' || typeof am !== 'string') return [];
+    const n = Number(tage);
+    return [`${String(n).replace('.', ',')} ${n === 1 ? 'Tag' : 'Tage'} aus ${urlaubsjahr}${verjaehrt === false ? '' : `, verjährt nach dem ${kurzTag(am)}${am.slice(0, 4)}`}`];
+  });
+  return zeilen.length === 0 ? null : {
+    title: 'Offener Urlaub aus früheren Jahren',
+    body: `${zeilen.join('; ')}. Bitte den Verbrauch vereinbaren.`,
+    link: '/',
+    tag: 'urlaub-hinweis',
+  };
+}
+
+/**
  * Ein genehmigter Urlaub wurde gekürzt (Z1): was bleibt und warum. Ein Tag
  * mitten im Urlaub teilt ihn — dann stehen alle Teile da. Der Sprung führt
  * genau zu diesem Antrag.

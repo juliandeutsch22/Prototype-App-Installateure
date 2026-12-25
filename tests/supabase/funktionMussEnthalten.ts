@@ -77,6 +77,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'passwort_anfragen',        // 20261116075000 Passworthilfe
       'nachweis_gespeichert',     // 20261224009000 Nachweis an offenen Anträgen
       'zeitkonto_buchungen',      // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
+      'urlaub_hinweise',          // 20261228054000 Hinweise vor der Verjährung (Z-12)
     ],
     warum: 'Datenauskunft: die Tabellen der jüngsten Textersätze',
   },
@@ -95,6 +96,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'nachweis_pfad',                 // 20261224009000 offener Nachweis hält die Löschung auf
       'Vermerke als Bearbeiter an anderen Einträgen', // 20261225060000 vollständiger Bericht (S-12)
       'Buchungen am Zeitkonto',        // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
+      'Hinweise vor der Verjährung',   // 20261228054000 Hinweise vor der Verjährung (Z-12)
     ],
     warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
   },
@@ -152,5 +154,35 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     funktion: 'app.arbeitszeit_basis(public.users,date)',
     merkmale: ['app.erster_saldo_start(p_person)'],
     warum: '„Von Anfang an“ beginnt mit dem ersten Dienstverhältnis (Z-5, Textersatz 20261228050000)',
+  },
+  {
+    funktion: 'app.arbeitszeit_heute_nachziehen()',
+    merkmale: ['app.urlaubsjahr_person(u, heute)'],
+    warum: 'Der Anspruch des laufenden Urlaubsjahres je Person (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'app.arbeitszeit_verlauf_fuehren()',
+    merkmale: ['app.urlaubsjahr_person(new, heute)'],
+    warum: 'Der Anspruch des laufenden Urlaubsjahres je Person (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'app.urlaubsanspruch_basis(public.users,integer)',
+    merkmale: ['app.urlaubsjahr_person(p_person, app.erster_saldo_start(p_person))'],
+    warum: 'Das erste Urlaubsjahr je Person (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'public.urlaub_teile(uuid)',
+    merkmale: ['app.urlaubsjahr_person('],
+    warum: 'Teile eines Urlaubs je Urlaubsjahr der Person (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'app.firmeneinstellungen_geschuetzt()',
+    merkmale: ["'app.urlaubsjahr_eigen'"],
+    warum: 'Der Verlauf des Urlaubsjahres entsteht nur über die Umstellung (Z-11, Textersatz 20261228053000)',
+  },
+  {
+    funktion: 'public.betrieb_anlegen(text,text,uuid,text,text,uuid)',
+    merkmale: ['"art": "arbeitsjahr"'],
+    warum: 'Neue Betriebe beginnen mit dem Arbeitsjahr (Z-11, Textersatz 20261228053000)',
   },
 ];

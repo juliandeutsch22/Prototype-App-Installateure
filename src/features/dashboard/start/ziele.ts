@@ -46,6 +46,8 @@ export const ZIEL = {
   schein: (id: string) => `/worksheets?markiert=${q(id)}`,
   luecken: (monat?: string) => `/accounting?filter=luecken${monat ? `&monat=${monat}` : ''}`,
   urlaubsantraege: '/vacations?reiter=antraege',
+  /** Die Karte „Urlaub, der bald verjährt“ (Z-12). */
+  urlaubVerjaehrt: '/vacations?reiter=verjaehrt',
   /** Sonderurlaub ohne das Modul Urlaub (A15, 24.10.2026). */
   sonderurlaub: '/sonderurlaub',
   tag: (datum: string, filter?: 'unbesetzt') =>

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { nachtzeitVon, ueberstundenRegelVon } from '@/lib/lohnregeln';
 import { listUsers } from '@/lib/db/users';
-import { listAnpassungen } from '@/lib/db/urlaubsanspruch';
+import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
 import { listProjectsByNumbers } from '@/lib/db/projects';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import {
@@ -24,6 +24,7 @@ import {
   fmtMin,
   localDateStr,
   offeneWerktage,
+  mitHinweisen,
   uebertragsRegel,
   tageWort,
   dezemberHalbtage,
@@ -32,7 +33,7 @@ import {
 } from '@/lib/time';
 import { einstufungText } from '@/lib/einstufung';
 import type { WithId } from '@/lib/db/core';
-import type { AppUser, Project, TimeEntry, UrlaubsanspruchAnpassung } from '@/types';
+import type { AppUser, Project, TimeEntry, UrlaubHinweis, UrlaubsanspruchAnpassung } from '@/types';
 import { fuehrtZeitkonto } from '@/lib/permissions';
 import { istDeaktiviert, ohneSollAussage, personenImMonat } from './personenImMonat';
 import Hinweiszeile from '@/components/Hinweiszeile';
@@ -531,12 +532,17 @@ export default function AccountingView() {
     deshalb ein sichtbarer Teilfehler, kein stilles Weiterrechnen.
   */
   const [anpassungen, setAnpassungen] = useState<UrlaubsanspruchAnpassung[]>([]);
+  /** Ohne sie verjährt nichts (Z-12) — scheitert das Laden, steht der Urlaub eher zu hoch als zu niedrig da, und die Seite sagt es. */
+  const [hinweise, setHinweise] = useState<UrlaubHinweis[]>([]);
   useEffect(() => {
     if (!user) return;
     let abgemeldet = false;
     listAnpassungen(user.companyId)
       .then((rows) => { if (!abgemeldet) setAnpassungen(rows); })
       .catch(() => { if (!abgemeldet) setNebenFehler('Die Anpassungen des Urlaubsanspruchs'); });
+    listUrlaubHinweise(user.companyId)
+      .then((rows) => { if (!abgemeldet) setHinweise(rows); })
+      .catch(() => { if (!abgemeldet) setNebenFehler('Die Hinweise vor der Verjährung von Urlaub'); });
     return () => { abgemeldet = true; };
   }, [user]);
 
@@ -564,7 +570,6 @@ export default function AccountingView() {
   }, [vollstaendig, grundlage]);
   const bereit = !loading && (vollstaendig || standFuer === grundlage);
 
-  const urlaubsRegel = useMemo(() => uebertragsRegel(company), [company]);
   const halbeTage = dezemberHalbtage(company);
   // Nachtzeit und Überstundenmodell des Betriebs (Paket 2c) für die Ausleitung.
   const lohn = { nacht: nachtzeitVon(company), ueberstunden: ueberstundenRegelVon(company) };
@@ -687,7 +692,7 @@ export default function AccountingView() {
           // und von ihm nur Status und Tag: mehr trägt ein Urlaubstag nicht (L5).
           stats: calcMonthStats(u, monthEntries, (urlaub?.jahr ?? []) as TimeEntry[], year, month, halbeTage, {
             verlauf: (urlaub?.verlauf ?? []).map((e) => ({ von: e.date, tage: tagesAnteil(e.date, halbeTage) })),
-            regel: urlaubsRegel,
+            regel: mitHinweisen(uebertragsRegel(company, u), hinweise.filter((h) => h.userId === u.uid)),
             anpassungen: anpassungen.filter((a) => a.userId === u.uid),
           }),
           // Ohne Austrittsdatum ist ein Tag nach dem Ausscheiden keine Lücke; mit ihm zählt bis dahin jeder Tag (E87).
@@ -697,7 +702,7 @@ export default function AccountingView() {
         };
       });
     },
-    [personen, eigene, monthPrefix, year, month, urlaubJePerson, urlaubsRegel, halbeTage, anpassungen],
+    [personen, eigene, monthPrefix, year, month, urlaubJePerson, company, halbeTage, anpassungen, hinweise],
   );
 
   /**

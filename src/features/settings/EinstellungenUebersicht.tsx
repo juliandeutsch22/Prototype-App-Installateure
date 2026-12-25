@@ -5,6 +5,7 @@ import { isTopLevel } from '@/lib/permissions';
 import { uidFehler } from '@/lib/uid';
 import { ibanFehler } from '@shared/iban';
 import type { Company } from '@/types';
+import { istArbeitsjahr } from '@/lib/time';
 import { euro } from '@/lib/betrag';
 import { tagImJahr } from '@/lib/datum';
 import { prozent } from '@/lib/menge';
@@ -74,7 +75,7 @@ const STICHWORTE: Record<string, string> = {
   rechnung: 'Umsatzsteuer, Zahlungsziel, Skonto, Mahnspesen, Basiszinssatz, Anzahlungs- und Schlussrechnungen',
   nummern: 'Rechnungsnummer, Angebotsnummer, Baustellennummer, Kennzeichen des Fuhrparks',
   personal:
-    'Urlaubsjahr, Übertrag, Verfallstag, Urlaub genehmigen, Wochenplan, Einsatzplan, Kalender-Abo, 24. und 31. Dezember, Nachtzeit, Überstunden, Sonderurlaub, Arztbesuch',
+    'Urlaubsjahr, Arbeitsjahr, Übertrag, Verjährung, Verfallstag, Urlaub genehmigen, Wochenplan, Einsatzplan, Kalender-Abo, 24. und 31. Dezember, Nachtzeit, Überstunden, Sonderurlaub, Arztbesuch',
   konten: 'BMD, Debitoren, Anzahlungen, Erlöskonten, Steuercodes, Bankkonto, Kassa, Kartenzahlungen, Scheck, Skonti',
   support: 'Einblick gewähren, Support, bisherige Zugänge',
   zeitfelder: 'Eigene Angaben zur Zeitbuchung, Kostenstelle, Kilometer, Auftragsnummer, Pflichtfeld, Auswahl, Fassung',
@@ -114,7 +115,7 @@ function gegenwaertig(pfad: string, c: Company | null | undefined, z: Einrichtun
       return teile.map(([wort, vorsatz], i) => <span key={wort}>{i > 0 && ', '}{wort} <Nummer>{vorsatz}</Nummer></span>);
     }
     case 'personal':
-      return `Urlaubsjahr ab ${tagImJahr(c?.urlaubJahresbeginn ?? '01-01')}`;
+      return istArbeitsjahr(c) ? 'Urlaubsjahr nach dem Eintritt' : `Urlaubsjahr ab ${tagImJahr(c?.urlaubJahresbeginn ?? '01-01')}`;
     case 'module':
       return <><Nummer>{aktiveModule(c?.modules).size}</Nummer> von <Nummer>{MODULE.length}</Nummer> Bereichen eingeschaltet</>;
     case 'konten':

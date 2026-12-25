@@ -46,6 +46,8 @@ vi.mock('@/lib/db/company', () => ({
   naechsteNummernImJahr: () => naechsteNummernImJahr(),
   rechnungsvorgabenSpeichern: (v: Record<string, unknown>) => rechnungsvorgabenSpeichern(v),
 }));
+const umstellen = vi.fn<(d: Record<string, unknown>) => Promise<string>>(async () => 'umgestellt');
+vi.mock('@/lib/db/urlaubsanspruch', () => ({ urlaubsjahrUmstellen: (d: Record<string, unknown>) => umstellen(d) }));
 vi.mock('@/lib/db/users', () => ({ listUsers: vi.fn(async () => []) }));
 const { listUsers } = await import('@/lib/db/users');
 // Der zentrale Basiszinssatz (seit 05.10.2026) — hier leer, wie vor ihm.
@@ -415,7 +417,7 @@ describe('Anspruch im Eintrittsjahr (18.10.2026)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Urlaubsjahr speichern' }));
     await waitFor(() => expect(updateCompany).toHaveBeenCalledTimes(1));
     expect(updateCompany.mock.calls[0]).toEqual(['perl', {
-      urlaubJahresbeginn: '01-01', urlaubUebertrag: 'verjaehrung', urlaubEintrittAliquot: 'zwoelftel', urlaubStichtag: null,
+      urlaubUebertrag: 'verjaehrung', urlaubEintrittAliquot: 'zwoelftel', urlaubStichtag: null, urlaubHinweisVorlauf: 3,
     }]);
   });
 
@@ -423,6 +425,61 @@ describe('Anspruch im Eintrittsjahr (18.10.2026)', () => {
     firma = { id: 'perl', name: 'Perl Installationen', urlaubEintrittAliquot: 'zwoelftel' };
     zeige('personal');
     expect((screen.getByLabelText('Anspruch im Eintrittsjahr') as HTMLSelectElement).value).toBe('zwoelftel');
+  });
+});
+
+describe('Urlaubsjahr: Arbeitsjahr je Person oder fester Tag (Z-11)', () => {
+  beforeEach(() => umstellen.mockReset().mockResolvedValue('umgestellt'));
+  const speichern = (n: ReturnType<typeof userEvent.setup>) => n.click(screen.getByRole('button', { name: 'Urlaubsjahr speichern' }));
+
+  it('fragt vor dem Umstellen, was geschieht, und stellt erst mit der Bestätigung um', async () => {
+    const n = userEvent.setup();
+    zeige('personal');
+    await n.click(screen.getByRole('radio', { name: /Arbeitsjahr je Person/ }));
+    await speichern(n);
+    const dialog = await screen.findByRole('dialog', { name: 'Auf das Arbeitsjahr je Person umstellen?' });
+    expect(dialog).toHaveTextContent('Kein Anspruch wird gekürzt');
+    expect(umstellen.mock.calls).toEqual([[expect.objectContaining({ art: 'arbeitsjahr', nurPruefen: true })]]);
+    expect(updateCompany).not.toHaveBeenCalled();
+    await n.click(within(dialog).getByRole('button', { name: 'Umstellen' }));
+    await waitFor(() => expect(updateCompany).toHaveBeenCalledTimes(1));
+    expect(umstellen).toHaveBeenLastCalledWith({ art: 'arbeitsjahr', tag: null, grundlage: null, vereinbartAm: null });
+  });
+
+  it('ein anderer Tag braucht Rechtsgrundlage und Datum; beim Kollektivvertrag genügt die Grundlage', async () => {
+    const n = userEvent.setup();
+    zeige('personal');
+    await n.selectOptions(document.getElementById('urlaubsjahr-monat')!, '07');
+    await speichern(n);
+    expect(await screen.findByText('Bitte angeben, worauf der feste Tag beruht.')).toBeInTheDocument();
+    await n.selectOptions(screen.getByLabelText('Beruht auf'), 'betriebsvereinbarung');
+    await speichern(n);
+    expect(await screen.findByText('Bitte das Datum der Vereinbarung angeben.')).toBeInTheDocument();
+    expect(umstellen).not.toHaveBeenCalled();
+    await n.selectOptions(screen.getByLabelText('Beruht auf'), 'kollektivvertrag');
+    await speichern(n);
+    await waitFor(() => expect(umstellen).toHaveBeenCalledWith({ art: 'fest', tag: '07-01', grundlage: 'kollektivvertrag', vereinbartAm: '' }));
+  });
+
+  it('bleibt gleich: wer nur den Vorlauf ändert, stellt das Urlaubsjahr nicht um', async () => {
+    const n = userEvent.setup();
+    firma = { id: 'perl', name: 'Perl Installationen', urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' };
+    zeige('personal');
+    await n.selectOptions(screen.getByLabelText('Hinweis vor der Verjährung'), '6');
+    await speichern(n);
+    await waitFor(() => expect(updateCompany).toHaveBeenCalledTimes(1));
+    expect(updateCompany.mock.calls[0][1]).toEqual({
+      urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31', urlaubEintrittAliquot: 'taggenau', urlaubHinweisVorlauf: 6,
+    });
+    expect(umstellen).not.toHaveBeenCalled();
+  });
+
+  it('beim Arbeitsjahr nennt sie, bei wem der Eintritt fehlt', async () => {
+    vi.mocked(listUsers).mockResolvedValueOnce([{ uid: 'a', name: 'Anna Berger', role: 'Mitarbeiter', active: true, appStartDate: '2026-01-01' } as never]);
+    firma = { id: 'perl', name: 'Perl Installationen', urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }] };
+    zeige('personal');
+    expect(await screen.findByText(/Bei einer Person fehlt/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Beruht auf')).toBeNull();
   });
 });
 
@@ -458,7 +515,7 @@ describe('Drei Unterseiten statt einer (Prüflauf 24.09.2026, D10)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Sätze und Kosten' })).toBeInTheDocument();
     expect(screen.getByText('Stundensätze')).toBeInTheDocument();
     expect(screen.queryByText('Nummernkreise und Fuhrpark')).toBeNull();
-    expect(screen.queryByText('Urlaubsjahr und Übertrag')).toBeNull();
+    expect(screen.queryByText('Urlaubsjahr und Verjährung')).toBeNull();
     expect(screen.queryByText('Wochenplan und Einsatzplan')).toBeNull();
     unmount();
 
@@ -472,7 +529,7 @@ describe('Drei Unterseiten statt einer (Prüflauf 24.09.2026, D10)', () => {
     zeige('personal');
     expect(screen.getByRole('heading', { level: 1, name: 'Personal' })).toBeInTheDocument();
     for (const t of [
-      'Urlaubsjahr und Übertrag', 'Wer Urlaub genehmigt', 'Wochenplan und Einsatzplan', '24. und 31. Dezember',
+      'Urlaubsjahr und Verjährung', 'Wer Urlaub genehmigt', 'Wochenplan und Einsatzplan', '24. und 31. Dezember',
     ]) {
       expect(screen.getByText(t)).toBeInTheDocument();
     }

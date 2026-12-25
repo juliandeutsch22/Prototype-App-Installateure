@@ -154,6 +154,7 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   termine: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt', zeit_bis: 'uhrzeit', zeit_von: 'uhrzeit' },
   time_entries: { created_at: 'zeitpunkt', end_time: 'uhrzeit', start_time: 'uhrzeit', updated_at: 'zeitpunkt' },
   uid_pruefungen: { abgefragt_am: 'zeitpunkt', am: 'zeitpunkt' },
+  urlaub_hinweise: { am: 'zeitpunkt', entfernt_am: 'zeitpunkt', gelesen_am: 'zeitpunkt' },
   urlaubsanspruch_anpassungen: { created_at: 'zeitpunkt', entfernt_am: 'zeitpunkt', updated_at: 'zeitpunkt' },
   user_prefs: { einsatz_meldung_ab: 'zeitpunkt', scheine_gesehen_bis: 'zeitpunkt', updated_at: 'zeitpunkt' },
   users: { created_at: 'zeitpunkt', updated_at: 'zeitpunkt' },

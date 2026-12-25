@@ -1,10 +1,10 @@
 import { todayStr } from '@/lib/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
-import type { AppUser, KontoUmstellung, UrlaubsanspruchAnpassung } from '@/types';
+import type { AppUser, Company, KontoUmstellung, UrlaubHinweis, UrlaubsanspruchAnpassung } from '@/types';
 import { kunstadresse } from '@shared/benutzername';
 
 /**
@@ -77,7 +77,13 @@ vi.mock('@/lib/auth/sitzung', () => ({
   kontoUmstellen: (uid: string, ziel: Record<string, string>) => umstellen(uid, ziel),
 }));
 
+/** Ohne Angabe wie bisher: fester 1. Jänner. */
+let firma: Partial<Company> | undefined;
 let anpassungen: UrlaubsanspruchAnpassung[] = [];
+/** Hinweise vor der Verjährung (Z-12). */
+let urlaubHinweise: UrlaubHinweis[] = [];
+const hinweisNachtragen = vi.fn<(d: Record<string, unknown>) => Promise<boolean>>(async () => true);
+const hinweisEntfernen = vi.fn<(id: string, grund: string) => Promise<void>>(async () => undefined);
 const anpassen = vi.fn<(d: Record<string, unknown>) => Promise<string>>(async () => 'neu');
 const entfernen = vi.fn<(id: string, grund: string) => Promise<void>>(async () => undefined);
 /* Die Einsätze für „Noch zu tun“ (D4-C3) — ab Werk keine. */
@@ -95,6 +101,9 @@ vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: async () => anpassungen,
   anspruchAnpassen: (d: Record<string, unknown>) => anpassen(d),
   anpassungEntfernen: (id: string, grund: string) => entfernen(id, grund),
+  listUrlaubHinweise: async () => urlaubHinweise,
+  urlaubHinweisNachtragen: (d: Record<string, unknown>) => hinweisNachtragen(d),
+  urlaubHinweisEntfernen: (id: string, grund: string) => hinweisEntfernen(id, grund),
 }));
 
 /* Arbeitszeit und Anspruch ab einem Tag (Durchsicht 15.11.2026, Z3). */
@@ -122,7 +131,7 @@ let angemeldet = {
 };
 /** Gesetzt, wenn der Senklot-Support den Betrieb mitbearbeitet. */
 let einblick: { stufe: string } | null = null;
-vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet, einblick }) }));
+vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet, einblick, company: firma }) }));
 
 const { default: BenutzerakteView } = await import('@/features/users/BenutzerakteView');
 
@@ -178,6 +187,8 @@ beforeEach(() => {
   sitzungBeenden.mockClear();
   passwortMail.mockClear();
   vergeben.mockReset().mockResolvedValue(undefined);
+  urlaubHinweise = [];
+  firma = undefined;
   anpassungen = [];
   anpassen.mockClear();
   entfernen.mockClear();
@@ -1595,14 +1606,21 @@ describe('Austritt in einem Zug und Wiedereintritt (Durchsicht 15.11.2026, Z2)',
 */
 describe('Akte: jede Angabe einmal (D4-T8)', () => {
   it('Wochenstunden, Arbeitstage und Urlaubstage stehen nur im Blatt „ab einem Tag“', async () => {
+    // Fester Tag und zehn genommene Tage: der offene Urlaub ist eine andere Angabe und soll hier nicht zufällig gleich groß sein.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 5, 10));
+    urlaube = [{ id: 'v1', userId: 'u2', status: 'Genehmigt', art: 'Urlaub', von: '2026-02-02', bis: '2026-02-13', tage: 10 }];
     gefunden = person({ uid: 'u2', name: 'Erna Beispiel', weeklyTargetHours: 38.5 });
     zeige();
     await screen.findByRole('heading', { name: 'Beschäftigung' });
+    await screen.findByText('Aus 2026: 15 Tage');
     // Alle Bereiche sind montiert — gezählt wird in der ganzen Akte.
     expect(document.body.textContent!.match(/38,5/g)).toHaveLength(1);
     expect(document.body.textContent!.match(/Mo, Di, Mi, Do, Fr/g)).toHaveLength(1);
     expect(document.body.textContent!.match(/25 Tage(?!n)/g)).toHaveLength(1);
     expect(screen.getByText('38,5 Std').closest('section')).toHaveTextContent('Arbeitszeit und Anspruch ab einem Tag');
+    vi.useRealTimers();
+    urlaube = [];
   });
 
   it('bleibt gleich: Zeitkonto und Startwerte stehen in den Zeitkonto-Einstellungen, ein leerer Resturlaub heißt voller Anspruch', async () => {
@@ -1761,5 +1779,100 @@ describe('Neue Akte: „Noch zu tun“ (D4-C3)', () => {
     await screen.findByRole('heading', { name: 'Beschäftigung' });
     expect(screen.queryByRole('heading', { name: 'Noch zu tun' })).toBeNull();
     expect(einsaetze).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  Z-11/Z-12 (Durchsicht 23.11.2026). GEGENPROBE: ohne die Hinweise in
+  `urlaubsGrundlage` stünden die Tage aus 2024 trotz Hinweis noch offen.
+*/
+describe('Offener Urlaub, Hinweise und Urlaubsjahr je Person', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 5, 10));
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2024-01-01', eintritt: '2020-05-18' });
+    urlaube = [];
+    hinweisNachtragen.mockClear(); hinweisEntfernen.mockClear(); anpassen.mockClear();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const oeffne = async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Arbeitszeit und Urlaub' }));
+    return (await screen.findByRole('heading', { name: /Offener Urlaub und Hinweise/ })).closest('section')!;
+  };
+  const hinweis = (teil: Partial<UrlaubHinweis> = {}): UrlaubHinweis => ({
+    id: 'h1', companyId: 'perl', userId: 'u2', urlaubsjahr: 2024, anlass: 'vorlauf', tage: 25, offen: 25,
+    verjaehrtAm: '2026-12-31', erteiltAm: '2026-09-24', rechtzeitig: true, gelesenAm: null, ...teil,
+  });
+
+  it('nennt je Jahrgang Tage, Verjährung und Hinweise', async () => {
+    urlaubHinweise = [hinweis({ gelesenAm: Date.parse('2026-09-25T08:00:00+02:00') })];
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('verjährt mit Ablauf des 31.12.2026');
+    expect(karte).toHaveTextContent('Hinweis am 24.09.2026 von Senklot erteilt, gelesen am 25.09.2026');
+    expect(karte).toHaveTextContent('Aus 2025: 25 Tage');
+    expect(karte).toHaveTextContent('noch kein Hinweis');
+  });
+
+  it('nach der Frist: ohne Hinweis bleiben die Tage, mit Hinweis sind sie weg', async () => {
+    vi.setSystemTime(new Date(2027, 0, 4, 10));
+    const karte = await oeffne();
+    expect(await within(karte).findByText('Aus 2024: 25 Tage')).toBeInTheDocument();
+    expect(karte).toHaveTextContent('nicht verjährt, weil kein rechtzeitiger Hinweis festgehalten ist');
+    cleanup();
+    urlaubHinweise = [hinweis()];
+    const mit = await oeffne();
+    expect(await within(mit).findByText('Aus 2025: 25 Tage')).toBeInTheDocument();
+    expect(within(mit).queryByText(/Aus 2024/)).toBeNull();
+  });
+
+  it('trägt einen Brief nach und sagt, wenn er zu spät kam', async () => {
+    hinweisNachtragen.mockResolvedValueOnce(false);
+    const karte = await oeffne();
+    await userEvent.click(await within(karte).findByRole('button', { name: 'Hinweis eintragen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hinweis eintragen' });
+    fireEvent.change(within(dialog).getByLabelText(/Erhalten am/), { target: { value: '2026-10-02' } });
+    await userEvent.type(within(dialog).getByLabelText('Vermerk'), 'Brief');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(hinweisNachtragen).toHaveBeenCalledWith(
+      { id: expect.any(String), userId: 'u2', urlaubsjahr: 2024, erteiltAm: '2026-10-02', vermerk: 'Brief' }));
+    expect(await screen.findByText(/kam zu spät für die Frist/)).toBeInTheDocument();
+  });
+
+  it('entfernt nur Nachgetragenes, und nur mit Grund', async () => {
+    urlaubHinweise = [hinweis(), hinweis({ id: 'h2', anlass: 'ausserhalb', erteiltAm: '2026-08-03' })];
+    const karte = await oeffne();
+    const knoepfe = await within(karte).findAllByRole('button', { name: /Nachgetragenen Hinweis/ });
+    expect(knoepfe).toHaveLength(1);
+    await userEvent.click(knoepfe[0]);
+    const dialog = await screen.findByRole('dialog', { name: /entfernen\?/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    expect(await within(dialog).findByText(/mindestens drei Zeichen/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText(/Grund/), 'Falsche Person');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(hinweisEntfernen).toHaveBeenCalledWith('h2', 'Falsche Person'));
+  });
+
+  it('beim Arbeitsjahr zählt der Jahrestag; fehlt der Eintritt, steht es da', async () => {
+    firma = { id: 'perl', name: 'Perl', urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }] };
+    expect(await oeffne()).toHaveTextContent('Laufendes Urlaubsjahr: 18.05.2026 bis 17.05.2027');
+    cleanup();
+    gefunden = person({ uid: 'u2', name: 'Erna Beispiel', appStartDate: '2024-01-01' });
+    const ohne = await oeffne();
+    expect(ohne).toHaveTextContent('Laufendes Urlaubsjahr: 01.01.2026 bis 31.12.2026');
+    expect(ohne).toHaveTextContent('Der Eintritt fehlt');
+  });
+
+  it('schlägt nach der Umstellung auf einen festen Tag die Anpassung vor, trägt aber nichts von selbst ein', async () => {
+    firma = {
+      id: 'perl', name: 'Perl', urlaubJahresbeginn: '01-01', urlaubsjahrGrundlage: 'betriebsvereinbarung',
+      urlaubsjahrVerlauf: [{ ab: null, art: 'arbeitsjahr' }, { ab: '2026-10-01', art: 'fest', tag: '01-01' }],
+    };
+    await oeffne();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschlag ansehen' }));
+    // 18.05.–31.12.2026: 228 von 365 Tagen = 15,62 statt 25.
+    expect(screen.getByLabelText(/Tage/)).toHaveValue('-9,38');
+    expect(anpassen).not.toHaveBeenCalled();
   });
 });

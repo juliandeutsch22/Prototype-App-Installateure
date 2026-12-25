@@ -16,7 +16,8 @@ import {
 } from '@/lib/db/benutzerVorgaben';
 import { leseZahl, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { aliquot, tageZwischen } from '@shared/urlaubAliquot';
-import { todayStr, urlaubsJahrVon, JAHRESBEGINN_VORGABE } from '@/lib/time';
+import { anspruchszeitraum, type Jahresbeginn } from '@shared/urlaubsjahr';
+import { todayStr, JAHRESBEGINN_VORGABE } from '@/lib/time';
 import { LEHRZEIT_MAX, LEHRZEIT_MIN, type Einstufung } from '@/lib/einstufung';
 import { GRENZEN, istJugendlich } from '@/features/accounting/arbeitszeitGrenzen';
 
@@ -75,12 +76,10 @@ export type EintrittAliquot = 'taggenau' | 'zwoelftel';
 export function aliquoterAnspruch(
   jahresanspruch: number,
   eintritt: string,
-  jahresbeginn: string = JAHRESBEGINN_VORGABE,
+  jahresbeginn: Jahresbeginn = JAHRESBEGINN_VORGABE,
   art: EintrittAliquot = 'taggenau',
 ): AliquoterAnspruch {
-  const jahr = urlaubsJahrVon(eintritt, jahresbeginn);
-  const beginn = `${jahr}-${jahresbeginn}`;
-  const naechster = `${jahr + 1}-${jahresbeginn}`;
+  const { von: beginn, bis: naechster } = anspruchszeitraum(eintritt, jahresbeginn);
   const jahresTage = tageZwischen(beginn, naechster);
   const restTage = Math.max(0, Math.min(jahresTage, tageZwischen(eintritt, naechster)));
   // Während das Datum getippt wird, ist es oft noch keines; dann wie bisher.

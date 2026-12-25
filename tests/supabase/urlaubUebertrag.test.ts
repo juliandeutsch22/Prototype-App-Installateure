@@ -18,7 +18,7 @@ import { admin, betriebAnlegen, konto, buchung, type Konto } from './helfer';
 import { getCompany, updateCompany } from '@/lib/db/pg/company';
 import { listUrlaubstage } from '@/lib/db/pg/timeEntries';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { urlaubsStand, uebertragsRegel } from '@/lib/time';
+import { urlaubsStand, erinnerungstag, uebertragsRegel } from '@/lib/time';
 
 const BETRIEB = 'urlaub-uebertrag';
 
@@ -168,7 +168,7 @@ describe('Der Beginn des Urlaubsjahres', () => {
       { yearlyVacationDays: 25, initialVacationDays: null, appStartDate: '2025-07-01' },
       2025,
       verlauf,
-      uebertragsRegel(betrieb),
+      uebertragsRegel(betrieb, null),
     );
     // Alle drei Tage liegen im Urlaubsjahr 2025 — kein Übertrag, 22 offen.
     expect(stand.genommen).toBe(3);
@@ -214,22 +214,17 @@ describe('Der Verlauf über die Jahresgrenze', () => {
       { yearlyVacationDays: 25, initialVacationDays: null, appStartDate: '2025-01-01' },
       2026,
       verlauf,
-      uebertragsRegel(betrieb),
+      uebertragsRegel(betrieb, null),
     );
     expect(stand.uebertrag).toBe(23);
     expect(stand.rest).toBe(47);
   });
 
-  it('und rechnet anders, wenn der Betrieb einen Verfallstag gesetzt hat', async () => {
+  it('und dasselbe, wenn der Betrieb einen Verfallstag eingetragen hat', async () => {
     /*
-      DIE GEGENPROBE, DIE GEFEHLT HAT. Die Prüfung darüber lief gegen einen
-      Betrieb mit gesetzlicher Verjährung — dort ist es gleichgültig, ob
-      `uebertragsRegel` den Stichtag überhaupt liest. Eine Mutation, die ihn
-      ignoriert, blieb deshalb unbemerkt.
-
-      Mit Verfallstag am 31.03.: der Urlaub am 2. März zehrt noch vom
-      Jahrgang 2025, der Rest davon verfällt danach. Statt 47 bleiben 25 —
-      und das ist ein Unterschied, an dem sich nichts vorbeimogeln lässt.
+      SEIT Z-11 ZIEHT DER VERFALLSTAG NICHTS MEHR AB (§ 12 UrlG): vorher
+      blieben hier 25 statt 47. Gespeichert wird er weiter — als Tag, an den
+      die App erinnert.
     */
     clientEinreichen(chef.client);
     await updateCompany(BETRIEB, { urlaubUebertrag: 'stichtag', urlaubStichtag: '03-31' });
@@ -242,10 +237,11 @@ describe('Der Verlauf über die Jahresgrenze', () => {
       { yearlyVacationDays: 25, initialVacationDays: null, appStartDate: '2025-01-01' },
       2026,
       verlauf,
-      uebertragsRegel(betrieb),
+      uebertragsRegel(betrieb, null),
     );
-    expect(stand.rest).toBe(25);
-    expect(stand.verfallen).toBe(22);
+    expect(erinnerungstag(betrieb, '2026-03-02')).toBe('2026-03-31');
+    expect(stand.rest).toBe(47);
+    expect(stand.verfallen).toBe(0);
 
     await updateCompany(BETRIEB, { urlaubUebertrag: 'verjaehrung', urlaubStichtag: null });
   });

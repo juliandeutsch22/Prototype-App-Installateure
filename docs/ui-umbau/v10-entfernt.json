@@ -1356,5 +1356,36 @@
     "ziel": "Schalter",
     "seit": "2026-11-29",
     "grund": "Z-9 (24.12.2026): unverändert da, jetzt aus dem gemeinsamen Baustein `FreistellungTeile.tsx` — derselbe steht auch in „Für jemanden eintragen“."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Monat",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "Z-11 (25.12.2026): beide Tage des Jahres wählt ein gemeinsamer Baustein `TagImJahr` in `UrlaubsjahrKarte.tsx`; die Auswahl steht dort einmal im Quelltext und zweimal auf der Seite."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Urlaubsjahr beginnt am",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "Z-11 (25.12.2026): unverändert da, die Beschriftung geht jetzt an den gemeinsamen Baustein `TagImJahr` in `UrlaubsjahrKarte.tsx`."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "beschriftung",
+    "text": "Verfällt am",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "Z-11 (25.12.2026): heißt „Verbrauchen bis“ und erinnert nur noch — ein kürzerer Verfall als nach § 4 Abs 5 UrlG lässt sich nicht wirksam vereinbaren (§ 12 UrlG)."
+  },
+  {
+    "datei": "src/features/settings/SettingsView.tsx",
+    "art": "blatt",
+    "text": "Urlaubsjahr und Übertrag",
+    "seit": "2026-11-29",
+    "grund": "Z-11/Z-12 (25.12.2026): die Karte heißt „Urlaubsjahr und Verjährung“ und steht in `UrlaubsjahrKarte.tsx`, mit dem Arbeitsjahr und dem Hinweis vor der Verjährung."
   }
 ]

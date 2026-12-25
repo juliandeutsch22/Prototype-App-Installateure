@@ -32,7 +32,7 @@ import {
 } from './benutzerEntwurf';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { DEFAULT_VACATION_DAYS } from '@/lib/db/benutzerVorgaben';
-import { JAHRESBEGINN_VORGABE, tageZahl, todayStr } from '@/lib/time';
+import { tageZahl, todayStr, urlaubsjahrBeginn } from '@/lib/time';
 import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
 import { zahlAlsText } from '@/lib/zahl';
@@ -122,13 +122,13 @@ export default function UserMgmtView() {
    * Ändern des Jahresanspruchs), und an allen dreien mit FRISCHEN Werten —
    * der Zustand von React ist im selben Durchlauf noch der alte.
    */
-  const jahresbeginn = company?.urlaubJahresbeginn ?? JAHRESBEGINN_VORGABE;
   const aliquotArt = company?.urlaubEintrittAliquot === 'zwoelftel' ? 'zwoelftel' : 'taggenau';
   const vorschlag = (datum: string, jahresTage: string) =>
     aliquoterAnspruch(
       zahlOderVorgabe(jahresTage, DEFAULT_VACATION_DAYS),
       datum,
-      jahresbeginn,
+      // Mit dem Arbeitsjahr beginnt das erste Urlaubsjahr am Eintritt: der volle Anspruch.
+      urlaubsjahrBeginn(company, { eintritt: datum }),
       aliquotArt,
     );
 

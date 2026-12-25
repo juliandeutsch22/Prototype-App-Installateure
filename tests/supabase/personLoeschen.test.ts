@@ -339,6 +339,8 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   urlaube_und_zeitausgleich: { auf: 'Urlaube und Zeitausgleich' },
   krankmeldungen: { auf: 'Krankmeldungen' },
   sonderurlaub_und_freistellungen: { auf: 'Sonderurlaub und Freistellungen' },
+  urlaub_hinweise: { auf: 'Hinweise vor der Verjährung von Urlaub' },
+  urlaub_hinweise_nachgetragen: VERMERK,
   zeitkonto_buchungen: { auf: 'Buchungen am Zeitkonto' },
   zeitkonto_gebucht: VERMERK,
   urlaubsanspruch_anpassungen: { auf: 'Anpassungen des Urlaubsanspruchs' },

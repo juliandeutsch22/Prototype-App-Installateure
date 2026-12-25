@@ -10,7 +10,7 @@
  */
 import type { Vacation } from '@/types';
 import { datumKurz } from '@/lib/datum';
-import { reichtUeberAbschnitt, type UebertragRegel } from '@/lib/time';
+import { reichtUeberJahr, type UebertragRegel } from '@/lib/time';
 import { abfragen, aendern, anlegen, derClient, einfuegenFallsNeu, loeschen } from './kern';
 
 const URLAUB = 'vacations';
@@ -31,7 +31,7 @@ export function listOwnVacations(companyId: string, uid: string, max = 60) {
 
 /**
  * DIE GEBUCHTEN TAGE AN DIE GENEHMIGTEN URLAUBE EINER PERSON HÄNGEN, wo einer
- * über den Jahreswechsel oder den Verfallstag reicht (Prüfung 24.12.2026).
+ * über den Beginn eines Urlaubsjahres reicht (Prüfung 24.12.2026).
  *
  * Am Antrag steht nur die Summe. Welche Tage beim Genehmigen übersprungen
  * wurden, weil dort schon etwas gebucht war, steht im Zeitkonto — und das
@@ -44,7 +44,7 @@ export async function mitGebuchtenTeilen<T extends Vacation>(
   urlaube: T[], uid: string, regel: UebertragRegel,
 ): Promise<T[]> {
   const betrifft = (v: Vacation) =>
-    v.status === 'Genehmigt' && v.art !== 'Zeitausgleich' && reichtUeberAbschnitt(v, regel);
+    v.status === 'Genehmigt' && v.art !== 'Zeitausgleich' && reichtUeberJahr(v, regel);
   if (!urlaube.some(betrifft)) return urlaube;
   const { data, error } = await derClient().rpc('urlaub_teile', { p_user: uid });
   if (error) throw new Error(error.message);

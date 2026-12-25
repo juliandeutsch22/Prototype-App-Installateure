@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Jahresbeginn } from '@shared/urlaubsjahr';
 import type { AppUser } from '@/types';
 import {
   arbeitszeitAendern, arbeitszeitAenderungEntfernen, urlaubsanspruchAendern, urlaubsanspruchAenderungEntfernen,
@@ -69,8 +70,8 @@ export default function ArbeitszeitVerlaufKarte({
   geburtsdatum = null,
 }: {
   person: AppUser;
-  /** 'MM-DD' — wann das Urlaubsjahr des Betriebs beginnt. */
-  jahresbeginn: string;
+  /** Wann das Urlaubsjahr dieser Person beginnt. */
+  jahresbeginn: Jahresbeginn;
   darfAendern: boolean;
   /** Nach dem Speichern: die Akte lädt die Person neu. */
   onGeaendert: () => void;

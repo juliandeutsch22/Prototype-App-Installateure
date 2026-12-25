@@ -68,9 +68,12 @@ let benutzer: AppUser[] = [monteur];
 
 /** Anpassungen des Urlaubsanspruchs — je Test setzbar. */
 let anpassungen: Array<{ id: string; userId: string; urlaubsjahr: number; tage: number; grund: string }> = [];
+/** Hinweise vor der Verjährung (Z-12) — ohne einen rechtzeitigen verjährt nichts. */
+let urlaubHinweise: Array<{ id: string; userId: string; urlaubsjahr: number; rechtzeitig: boolean }> = [];
 vi.mock('@/lib/db/urlaubsanspruch', () => ({
   listAnpassungen: vi.fn(async (_c: string, uid?: string) =>
     anpassungen.filter((a) => !uid || a.userId === uid)),
+  listUrlaubHinweise: vi.fn(async () => urlaubHinweise),
 }));
 
 vi.mock('@/lib/db/users', () => ({
@@ -271,6 +274,7 @@ beforeEach(() => {
   zeitfelder.definitionen = [];
   zeitfelder.werte = [];
   anpassungen = [];
+  urlaubHinweise = [];
   kontoBuchungen = [];
   buchenAmKonto.mockClear();
   entfernenAmKonto.mockClear();
@@ -928,6 +932,23 @@ describe('Mitarbeiteruebersicht — angepasster Urlaubsanspruch (Plan 10.3)', ()
     expect(mit).toMatch(/Anspruch angepasst: −6,25 Tage/);
     const zahl = (t: string) => Number(t.match(/Rest am Monatsende(-?[\d,]+)\s*Tage?/)![1].replace(',', '.'));
     expect(zahl(mit)).toBeCloseTo(zahl(ohne) - 6.25, 2);
+  });
+});
+
+describe('Mitarbeiteruebersicht — Verjährung nur mit Hinweis (Z-12)', () => {
+  it('ein alter Jahrgang zählt, bis ein rechtzeitiger Hinweis festgehalten ist', async () => {
+    benutzer = [{ ...monteur, appStartDate: '2023-01-01' }];
+    const zahl = () => Number((screen.getByTestId('resturlaub').textContent ?? '').match(/Rest am Monatsende(-?[\d,]+)/)![1].replace(',', '.'));
+    await oeffneMitarbeiter();
+    const ohne = zahl();
+    cleanup();
+    urlaubHinweise = [{ id: 'h', userId: 'u1', urlaubsjahr: 2023, rechtzeitig: false }];
+    await oeffneMitarbeiter();
+    expect(zahl()).toBe(ohne);
+    cleanup();
+    urlaubHinweise = [{ id: 'h', userId: 'u1', urlaubsjahr: 2023, rechtzeitig: true }];
+    await oeffneMitarbeiter();
+    expect(zahl()).toBe(ohne - 25);
   });
 });
 

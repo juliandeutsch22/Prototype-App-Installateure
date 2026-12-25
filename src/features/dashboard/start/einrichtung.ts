@@ -93,6 +93,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'nachtrag', name: 'Schein wartet auf Zeitbuchung' },
     { key: 'abholbereit', name: 'Material abholbereit' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
+    { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },
     { key: 'nachrichten', name: 'Ungelesene Nachrichten' },
     { key: 'jugendschutz', name: 'Grenzen für Jugendliche' },
   ],
@@ -105,6 +106,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'anf-alt', name: 'Seit über 3 Tagen abholbereit' },
     { key: 'knapp', name: 'Unter Mindestmenge' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
+    { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },
     { key: 'nachrichten', name: 'Ungelesene Nachrichten' },
     { key: 'jugendschutz', name: 'Grenzen für Jugendliche' },
   ],
@@ -120,6 +122,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'luecken', name: 'Personen mit Tagen ohne Buchung' },
     { key: 'basiszins', name: 'Basiszinssatz' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
+    { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },
     { key: 'sonderurlaub', name: 'Sonderurlaub' },
     { key: 'korrektur', name: 'Korrekturanträge' },
     { key: 'eingaenge', name: 'Auftragseingang' },
@@ -143,6 +146,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'ende', name: 'Ende überschritten' },
     { key: 'ohne-leitung', name: 'Baustellen ohne Projektleiter' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
+    { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },
     { key: 'nachrichten', name: 'Ungelesene Nachrichten' },
     { key: 'jugendschutz', name: 'Grenzen für Jugendliche' },
   ],
@@ -166,6 +170,7 @@ export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
     { key: 'fehlen', name: 'Eingeteilte fehlen (heute und morgen)' },
     { key: 'eil', name: 'Eilanforderungen' },
     { key: 'urlaub', name: 'Urlaubsanträge' },
+    { key: 'urlaub-verjaehrt', name: 'Urlaub, der bald verjährt' },
     { key: 'sonderurlaub', name: 'Anträge auf Sonderurlaub' },
     { key: 'korrektur', name: 'Korrekturanträge' },
     { key: 'lieferung-heute', name: 'Erwartete Lieferungen' },
@@ -201,7 +206,7 @@ export function angeboteneThemen(
   rolle: StartRolle,
   r: { urlaubEntscheiden: boolean; korrekturen: boolean },
 ): { key: string; name: string }[] {
-  return THEMEN[rolle].filter((t) => (t.key !== 'urlaub' || r.urlaubEntscheiden) && (t.key !== 'korrektur' || r.korrekturen));
+  return THEMEN[rolle].filter((t) => (!['urlaub', 'urlaub-verjaehrt'].includes(t.key) || r.urlaubEntscheiden) && (t.key !== 'korrektur' || r.korrekturen));
 }
 
 /** „Ausgeblendet: 2 Themen mit 5 Einträgen“ — bei der Leitung ist jedes Thema eine Zeile. */

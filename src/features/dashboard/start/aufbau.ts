@@ -44,6 +44,7 @@ import {
   neueScheineAbschnitt,
   unterMindestmenge,
   urlaubsantraege,
+  urlaubVerjaehrtBald,
   freistellungsantraege,
   urlaubZuEntscheiden,
   sonderurlaubZuBestaetigen,
@@ -66,6 +67,7 @@ import { AUFFAELLIG_AB_TAGEN } from '@/features/worksheets/unverrechnet';
 import { ruecklassFaelligAm } from '@/features/invoices/zahlstand';
 import { euro } from '@/lib/betrag';
 import { fmtDauer, getISOWeek, tageWort, tageWortDativ } from '@/lib/time';
+import { datumAT } from '@/lib/datum';
 import { baustellenTitel } from '@/lib/baustellenTitel';
 
 /**
@@ -195,6 +197,7 @@ function monteur(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(abholbereitEigen(d.eigeneOrders ?? []), u),
     // Nur, wer als Genehmiger eingetragen ist.
     urlaubAbschnitt(d, u),
+    u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     // M10/B09: die eigenen ungelesenen Nachrichten — eine Zeile, leise.
     erlaubt(ungeleseneNachrichten(d.ungeleseneNachrichten), u),
     // Zuletzt und leise: ein Hinweis für Jugendliche, keine Aufgabe (Runde 3, M2).
@@ -277,6 +280,7 @@ function verwaltung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(abholbereitAlt(orders, u.jetzt), u),
     d.knapp ? erlaubt(unterMindestmenge(d.knapp), u) : null,
     urlaubAbschnitt(d, u),
+    u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     erlaubt(ungeleseneNachrichten(d.ungeleseneNachrichten), u),
     eigenerJugendschutz(d, u),
   ]);
@@ -367,6 +371,7 @@ function buchhaltung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(stundenOhneBuchung((d.team ?? []).filter((t) => t.uid !== u.ich)), u),
     erlaubt(basiszinsFehlt(d.basiszinsFehltAb), u),
     urlaubAbschnitt(d, u),
+    u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     // Unbezahlten Urlaub entscheidet die Buchhaltung nicht — er steht hier nicht.
     u.freistellungBestaetigen
       ? erlaubt(freistellungsantraege(sonderurlaubZuBestaetigen(d.freistellungen ?? [], u.ich, d.entscheidenAndere), false, u.sonderurlaubZiel), u)
@@ -471,6 +476,7 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(endeUeberschritten(d.projekte ?? [], u.heute), u),
     erlaubt(ohneProjektleitung(d.projekte ?? []), u),
     urlaubAbschnitt(d, u),
+    u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     erlaubt(ungeleseneNachrichten(d.ungeleseneNachrichten), u),
     eigenerJugendschutz(d, u),
   ]);
@@ -743,6 +749,16 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       titel: anzahl(antraege.length, 'Urlaubsantrag', 'Urlaubsanträge'),
       detail: `frühester: ${erster.userName}, ${tagKurz(erster.von)}`,
       schritt: 'Entscheiden',
+    }));
+  }
+  const bald = u.urlaubEntscheiden ? d.baldVerjaehrt ?? [] : [];
+  if (bald.length) {
+    const ungelesen = bald.filter((b) => !b.gelesen).length;
+    themen.push(wenn(ZIEL.urlaubVerjaehrt, {
+      key: 'urlaub-verjaehrt', wann: 'woche',
+      titel: `Urlaub von ${anzahl(new Set(bald.map((b) => b.name)).size, 'Person', 'Personen')} verjährt bald`,
+      detail: `${aufzaehlen(bald.map((b) => b.name))}, ab ${datumAT(bald[0].verjaehrtAm)}${ungelesen ? ` · ${ungelesen === 1 ? 'ein Hinweis' : `${ungelesen} Hinweise`} nicht gelesen` : ''}`,
+      schritt: 'Ansehen',
     }));
   }
   const frei = u.freistellungBestaetigen

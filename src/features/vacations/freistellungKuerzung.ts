@@ -1,5 +1,6 @@
 import type { AppUser } from '@/types';
 import { kuerzungsVorschlag } from '@shared/urlaubAliquot';
+import type { Jahresbeginn } from '@shared/urlaubsjahr';
 import { DEFAULT_VACATION_DAYS } from '@/lib/db/benutzerVorgaben';
 import { tageZahl, urlaubsanspruchIm, urlaubsJahrVon } from '@/lib/time';
 import { leseZahl } from '@/lib/zahl';
@@ -29,7 +30,7 @@ export interface Kuerzungszeile {
 }
 
 /** Der Vorschlag zur Kürzung des Anspruchs bei unbezahltem Urlaub, je Urlaubsjahr eine Zeile. */
-export function kuerzungVorschlag(person: AppUser | undefined, von: string, bis: string, jahresbeginn = '01-01'): Kuerzungszeile[] {
+export function kuerzungVorschlag(person: AppUser | undefined, von: string, bis: string, jahresbeginn: Jahresbeginn = '01-01'): Kuerzungszeile[] {
   // Der Anspruch des Urlaubsjahres, in dem die Freistellung beginnt (Z3), nicht der von heute.
   const jahresanspruch = person ? urlaubsanspruchIm(person, urlaubsJahrVon(von, jahresbeginn)) : DEFAULT_VACATION_DAYS;
   return kuerzungsVorschlag(jahresanspruch, von, bis, jahresbeginn).map((t) => ({

@@ -13,6 +13,7 @@
  *  - `timeEntries` haben start/end/Pause; "hours" wird daraus berechnet.
  *    Sprach-Einträge dürfen zusätzlich `hours` direkt setzen.
  */
+import type { UrlaubsjahrAbschnitt } from '@shared/urlaubsjahr';
 import type { Einstufung, FruehereEinstufung, Satzklasse, Stufensaetze } from '@/lib/einstufung';
 import type { Materialaufschlag } from '@/lib/aufschlag';
 import type { ZeitfeldPflicht, ZeitfeldRegel, ZeitfeldRegeln, ZeitfeldTyp, ZeitfeldWert } from '@/lib/zeitfelder';
@@ -159,9 +160,9 @@ export interface Company {
    *
    * `verjaehrung` (Vorgabe) ist die gesetzliche Lesart: der Rest wird
    * übertragen und verjährt zwei Jahre nach dem Jahr, in dem er entstand
-   * (§ 4 Abs 5 UrlG). `stichtag` ist die vereinbarte: übertragen wird
-   * ebenfalls, was aus früheren Jahren offen ist, verfällt aber an
-   * `urlaubStichtag`.
+   * (§ 4 Abs 5 UrlG). Bei `stichtag` erinnert die App zusätzlich, alten
+   * Urlaub bis `urlaubStichtag` zu verbrauchen — abgezogen wird an dem Tag
+   * nichts (seit Z-11; § 12 UrlG lässt keinen früheren Verfall zu).
    *
    * DIE VORGABE IST DAS GESETZ UND NICHT DAS FRÜHERE VERHALTEN. Bis hierher
    * warf die App den Rest am 1. Jänner weg. Das als dritte Wahlmöglichkeit
@@ -344,11 +345,21 @@ export interface Company {
    * Bis zum 20.09.2026 war der 1. Jänner fest verdrahtet — für jeden Betrieb
    * mit einem anderen Urlaubsjahr rechnete die App still falsch.
    *
-   * NICHT ABGEBILDET: das Arbeitsjahr je Mitarbeiter (Jahrestag des
-   * Eintritts). Dort hätte jede Person ihren eigenen Stichtag. Das ist eine
-   * benannte Grenze, siehe die Migration.
+   * Rechnet der Betrieb mit dem Arbeitsjahr je Person (`urlaubsjahrVerlauf`),
+   * gilt er nur noch für Personen ohne eingetragenen Eintritt.
    */
   urlaubJahresbeginn?: string;
+  /**
+   * Nach welcher Regel das Urlaubsjahr beginnt, der Reihe nach (Z-11): fester
+   * Tag für alle oder Arbeitsjahr je Person. Leer = der feste Tag von Anfang
+   * an. Geschrieben nur über `urlaubsjahrUmstellen`.
+   */
+  urlaubsjahrVerlauf?: UrlaubsjahrAbschnitt[];
+  /** Worauf der feste Tag beruht (§ 2 Abs 4 UrlG) — mit dem Datum der Vereinbarung. */
+  urlaubsjahrGrundlage?: 'kollektivvertrag' | 'betriebsvereinbarung' | 'einzelvereinbarung' | null;
+  urlaubsjahrVereinbartAm?: string | null;
+  /** Wie viele Monate vor der Verjährung spätestens auf alten Urlaub hingewiesen wird (Z-12). */
+  urlaubHinweisVorlauf?: number;
   /**
    * Welche Bereiche der App dieser Betrieb benutzt.
    *
@@ -1848,7 +1859,7 @@ export interface Vacation {
   krankTage?: Array<{ tag: string; anteil: number; am?: string }>;
   /**
    * Keine Spalte: die gebuchten Tage je Abschnitt, wo ein genehmigter Urlaub
-   * über den Jahreswechsel oder den Verfallstag reicht. Hängt
+   * über den Beginn eines Urlaubsjahres reicht. Hängt
    * `mitGebuchtenTeilen` beim Laden an; die Verteilung rechnet damit.
    */
   gebucht?: Array<{ von: string; tage: number }>;
@@ -1922,6 +1933,39 @@ export interface UrlaubsanspruchAnpassung {
   entferntVonName?: string | null;
   entferntGrund?: string | null;
   createdAt?: number;
+}
+
+/**
+ * urlaub_hinweise/{id} — ein Hinweis vor der Verjährung (Z-12): je Person und
+ * Urlaubsjahr, von der App erteilt oder nachgetragen. Der Nachweis des
+ * Betriebs; ohne rechtzeitigen Hinweis verjährt der Urlaub nicht.
+ */
+export interface UrlaubHinweis {
+  id: string;
+  companyId: string;
+  userId: string;
+  /** Aus welchem Urlaubsjahr die Tage stammen. */
+  urlaubsjahr: number;
+  /** `jahr-2027`: zu Beginn des Urlaubsjahres 2027; `vorlauf`: vor dem Verjährungstag; `ausserhalb`: nachgetragen. */
+  anlass: string;
+  /** Was der Hinweis nannte. */
+  tage: number;
+  /** Was davon noch offen ist — jede Nacht nachgeführt. */
+  offen: number;
+  /** Der letzte Tag, an dem der Urlaub noch genommen werden kann. */
+  verjaehrtAm: string;
+  erteiltAm: string;
+  /** War er beim Erteilen früh genug? Steht fest, auch wenn der Betrieb den Vorlauf später ändert. */
+  rechtzeitig: boolean;
+  gelesenAm?: number | null;
+  vermerk?: string | null;
+  erteiltVonUid?: string | null;
+  erteiltVonName?: string | null;
+  entferntAm?: number | null;
+  entferntVonUid?: string | null;
+  entferntVonName?: string | null;
+  entferntGrund?: string | null;
+  am?: number;
 }
 
 /**

@@ -12,6 +12,7 @@
  * zwei Stellen. Stünde die Formel zweimal, rundete sie nach der ersten
  * Änderung an einer Stelle anders als an der anderen.
  */
+import { anspruchszeitraum, ersterTag, urlaubsjahrVon, type Jahresbeginn } from './urlaubsjahr';
 
 /** Kalendertage von `von` bis ausschließlich `bis` (ISO-Daten, ohne Zeitzone). */
 export function tageZwischen(von: string, bis: string): number {
@@ -23,12 +24,6 @@ export function tageZwischen(von: string, bis: string): number {
 export function aliquot(jahresanspruch: number, tage: number, jahresTage: number): number {
   if (jahresTage <= 0) return 0;
   return Math.round(((jahresanspruch * tage) / jahresTage) * 100) / 100;
-}
-
-/** Das Urlaubsjahr eines Datums, benannt nach dem Kalenderjahr seines Beginns. */
-function urlaubsjahrVon(iso: string, beginn: string): number {
-  const jahr = Number(iso.slice(0, 4));
-  return iso.slice(5, 10) >= beginn ? jahr : jahr - 1;
 }
 
 /** Ein ISO-Datum plus `n` Tage. */
@@ -55,23 +50,24 @@ export interface KuerzungsTeil {
  *
  * @param von erster Tag (einschließlich)
  * @param bis letzter Tag (einschließlich)
- * @param beginn 'MM-DD', an dem das Urlaubsjahr beginnt
+ * @param beginn wann das Urlaubsjahr beginnt — für alle oder je Person
  */
 export function kuerzungsVorschlag(
   jahresanspruch: number,
   von: string,
   bis: string,
-  beginn = '01-01',
+  beginn: Jahresbeginn = '01-01',
 ): KuerzungsTeil[] {
   if (bis < von) return [];
   const teile: KuerzungsTeil[] = [];
   let ab = von;
   while (ab <= bis) {
     const jahr = urlaubsjahrVon(ab, beginn);
-    const naechster = `${jahr + 1}-${beginn}`;
+    const naechster = ersterTag(jahr + 1, beginn);
     const ende = plusTage(bis, 1) < naechster ? plusTage(bis, 1) : naechster;
     const kalendertage = tageZwischen(ab, ende);
-    const jahresTage = tageZwischen(`${jahr}-${beginn}`, naechster);
+    const zeitraum = anspruchszeitraum(ab, beginn);
+    const jahresTage = tageZwischen(zeitraum.von, zeitraum.bis);
     teile.push({ urlaubsjahr: jahr, kalendertage, jahresTage, tage: aliquot(jahresanspruch, kalendertage, jahresTage) });
     ab = ende;
   }
@@ -107,8 +103,8 @@ const halbe = (n: number) => Math.round(n * 2) / 2;
 export function umrechnungsVorschlag(e: {
   /** Ab wann die neuen Arbeitstage gelten. */
   ab: string;
-  /** 'MM-DD' — wann das Urlaubsjahr beginnt. */
-  beginn: string;
+  /** Wann das Urlaubsjahr beginnt — für alle oder je Person. */
+  beginn: Jahresbeginn;
   tageAlt: number;
   tageNeu: number;
   /** Urlaubstage pro Jahr im Urlaubsjahr des Stichtags, mit den alten Arbeitstagen. */
@@ -120,12 +116,11 @@ export function umrechnungsVorschlag(e: {
 }): UmrechnungsVorschlag | null {
   if (e.tageAlt === e.tageNeu || e.tageAlt <= 0 || e.tageNeu <= 0) return null;
   const jahr = urlaubsjahrVon(e.ab, e.beginn);
-  const beginn = `${jahr}-${e.beginn}`;
-  const naechster = `${jahr + 1}-${e.beginn}`;
+  const { von: beginn, bis: naechster } = anspruchszeitraum(e.ab, e.beginn);
   const verhaeltnis = e.tageNeu / e.tageAlt;
   const neu = Math.round(e.jahresanspruch * verhaeltnis);
   // Beginnen die neuen Arbeitstage mit dem Urlaubsjahr, trägt schon sein Jahresanspruch den Unterschied.
-  const vonBeginnAn = e.ab === beginn;
+  const vonBeginnAn = e.ab === ersterTag(jahr, e.beginn);
   const anpassungen = e.offen
     .filter((g) => g.jahr < jahr || !vonBeginnAn)
     .map((g) => ({
