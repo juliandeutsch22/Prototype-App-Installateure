@@ -38,7 +38,7 @@ import {
 } from '@/lib/db/zahlungen';
 import { imArbeitsstand, istUeberfaellig, mahnbar, offenerRuecklass, rechnungenWort, tageUeberfaellig, zahlstand, zahlstandWort } from './zahlstand';
 import {
-  faelligZuStellen, haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag, ruecklassGrundlage, ruecklassGrundlageText,
+  faelligGestellte, faelligZuStellen, haftruecklassBisVorschlag, RUECKLASS_NAME, ruecklassArtFuer, ruecklassBetrag, ruecklassGrundlage, ruecklassGrundlageText,
   ruecklassVorgabe, type RuecklassBasis,
 } from './ruecklass';
 import type { RuecklassFaellig } from './RuecklassFaelligDialog';
@@ -447,12 +447,14 @@ export default function InvoicesView() {
   /** Rechnungskorrektur ausstellen oder aufheben (G-10). */
   const [korrektur, setKorrektur] = useState<KorrekturFall | null>(null);
   const [stornoFolge, setStornoFolge] = useState<
-    { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>> } | { fuer: string; fehler: true } | null
+    { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>>; gestellt: WithId<Invoice>[] } | { fuer: string; fehler: true } | null
   >(null);
   useEffect(() => {
     // Die Korrektur stellt dieselbe Frage (G-10): was die Schlussrechnung abzieht, wird dort korrigiert.
-    const betroffen = toCancel ?? (korrektur?.art === 'ausstellen' ? korrektur.inv : null);
-    if (!betroffen || !user || (betroffen.art !== 'anzahlung' && betroffen.art !== 'teil')) {
+    const betroffen = toCancel ?? (korrektur?.art === 'ausstellen' && korrektur.inv.art !== 'schluss' ? korrektur.inv : null)
+      // Beim Neuausstellen nur die Schlussrechnung: an ihr hängen die fällig gestellten Deckungsrücklässe (G-3).
+      ?? (ersetzenFrage?.art === 'schluss' ? ersetzenFrage : null);
+    if (!betroffen || !user || !(['anzahlung', 'teil', 'schluss'] as unknown[]).includes(betroffen.art)) {
       setStornoFolge(null);
       return;
     }
@@ -460,14 +462,14 @@ export default function InvoicesView() {
     const fuer = betroffen.id;
     setStornoFolge(null);
     listInvoicesForProject(user.companyId, betroffen.projectNumber)
-      .then((r) => { if (!weg) setStornoFolge({ fuer, folge: schlussNachStorno(betroffen, r) }); })
+      .then((r) => { if (!weg) setStornoFolge({ fuer, folge: schlussNachStorno(betroffen, r), gestellt: betroffen.art === 'schluss' ? faelligGestellte(r) : [] }); })
       .catch(() => { if (!weg) setStornoFolge({ fuer, fehler: true }); });
     return () => { weg = true; };
-  }, [toCancel, korrektur, user]);
+  }, [toCancel, korrektur, ersetzenFrage, user]);
   /** Eine Schlussrechnung zieht die Rechnung ab — dann gibt es keinen Storno. */
   const stornoAbgezogen = !!toCancel && stornoFolge?.fuer === toCancel.id && 'folge' in stornoFolge && !!stornoFolge.folge?.abgezogen;
-  /** Die Rechnungen der Baustelle sind noch unterwegs (nur Anzahlung und Teilrechnung werden geprüft). */
-  const stornoPrueftNoch = !!toCancel && (toCancel.art === 'anzahlung' || toCancel.art === 'teil') && stornoFolge?.fuer !== toCancel.id;
+  /** Die Rechnungen der Baustelle sind noch unterwegs (eine Einzelrechnung wird nicht geprüft). */
+  const stornoPrueftNoch = !!toCancel && (toCancel.art === 'anzahlung' || toCancel.art === 'teil' || toCancel.art === 'schluss') && stornoFolge?.fuer !== toCancel.id;
   /*
     DER FILTER STEHT IN DER ADRESSE (Linie „Lot“, Regel 5) — so lässt sich
     eine Ansicht als Lesezeichen ablegen, und die Startseite verlinkt ihre

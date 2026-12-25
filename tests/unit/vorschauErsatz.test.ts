@@ -160,6 +160,8 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
   it('Mahnkosten, Rückgaben, ältere Nummern und Übergaben haben ihre Form (als NOOP stürzte das Rechnungsfenster ab)', () => {
     for (const m of ['invoices', 'pg/invoices']) for (const f of ['mahnkostenOffen', 'rueckgabenNachRechnung', 'rechnungsnummernVorZeitraum'])
       expect(modul(m), `${m}: ${f}`).toContain(`export const ${f} = () => A([]);`);
+    // G-10: die Korrekturen einer Rechnung sind keine Rechnungen (`*`).
+    for (const m of ['invoices', 'pg/invoices']) expect(modul(m)).toContain('export const listRechnungskorrekturen = () => A([]);');
     for (const m of ['exportUebergaben', 'pg/exportUebergaben']) {
       expect(modul(m)).toContain('export const exportStandLaden = () => A({ uebergaben: [], nachtraege: [] });');
       expect(modul(m)).toContain('export const zahlungsstapelMitTag = () => A(null);');

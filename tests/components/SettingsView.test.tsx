@@ -263,6 +263,38 @@ describe('Rechnungsvorgaben an einem Ort (Paket 2)', () => {
   });
 });
 
+/*
+  G-3: ein Rücklass über 20 % wurde beim Tippen still zu „leer“ — gespeichert
+  war die Vorgabe, nicht die getippte Zahl. Gegenprobe: vorher ohne Meldung.
+*/
+describe('Prozentsätze außerhalb des Möglichen (G-3)', () => {
+  it.each([['Haftrücklass (%)', '25', /„25“ geht hier nicht — möglich ist mehr als 0 bis 20/], ['Skonto (%)', '100', /mehr als 0 bis 99,99/]])(
+    '%s: %s wird gemeldet und nicht still verworfen', async (name, wert, satz) => {
+      const nutzer = userEvent.setup();
+      zeige('rechnung');
+      await nutzer.type(await screen.findByLabelText(name), wert);
+      await nutzer.tab();
+      expect(await screen.findByText(satz)).toBeInTheDocument();
+      expect(screen.getByLabelText(name)).toHaveValue(wert);
+      await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
+      expect(await screen.findByText(new RegExp(`^${name.replace(/[()]/g, '\\$&')}: .*geht hier nicht`))).toBeInTheDocument();
+      expect(updateCompany).not.toHaveBeenCalled();
+    });
+
+  it('bleibt gleich: 20 geht, leer gilt die Vorgabe', async () => {
+    const nutzer = userEvent.setup();
+    zeige('rechnung');
+    await nutzer.type(await screen.findByLabelText('Haftrücklass (%)'), '20');
+    await nutzer.type(screen.getByLabelText('Deckungsrücklass (%)'), '4');
+    await nutzer.clear(screen.getByLabelText('Deckungsrücklass (%)'));
+    await nutzer.click(screen.getByRole('button', { name: 'Rechnungsvorgaben speichern' }));
+    await waitFor(() => expect(updateCompany).toHaveBeenCalled());
+    const rates = (updateCompany.mock.calls[0][1] as { rates: Record<string, unknown> }).rates;
+    expect(rates.ruecklassHaft).toBe(20);
+    expect(rates.ruecklassDeckung).toBeUndefined();
+  });
+});
+
 describe('Anzahlungen und Teilrechnungen', () => {
   it('sind ab Werk aus — der Haken ist leer', async () => {
     /*

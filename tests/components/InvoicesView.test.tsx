@@ -5976,6 +5976,57 @@ describe('Runde 6, Paket 2', () => {
       expect(within(dialog).getByLabelText(/^Grund/)).toBeInTheDocument();
     });
 
+    /*
+      G-3: mit der Schlussrechnung fällig gestellte Deckungsrücklässe blieben
+      nach ihrem Storno fällig und wurden gemahnt, ohne dass es jemand sah.
+    */
+    const deckung = (rest: Partial<Invoice>) => inv('t', 'RE-2026-1509', {
+      art: 'teil', totalBrutto: 1200, paymentStatus: 'Teilbezahlt', bezahltBetrag: 1140,
+      ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+      ruecklassFaelligGestellt: '2026-09-15', ...rest,
+    });
+    it('Storno der Schlussrechnung nennt die fällig gestellten Deckungsrücklässe und ändert sie nicht selbst (G-3)', async () => {
+      vi.mocked(ruecklassFaelligStellen).mockClear();
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({}), { ...deckung({ ruecklassFaelligGestellt: null }), id: 't2', invoiceNumber: 'RE-2026-1507' }];
+      zeige();
+      const dialog = await stornoOeffnen('RE-2026-1510');
+      expect(await within(dialog).findByText(
+        /Fällig gestellt ist der Deckungsrücklass von RE-2026-1509 \(€\s60,00, fällig 15\.09\.2026\)\. .*„Fälligkeit des Deckungsrücklasses ändern“/)).toBeInTheDocument();
+      await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Falsche Menge');
+      await userEvent.click(handlung({ name: 'Stornieren' }, dialog));
+      await waitFor(() => expect(cancelInvoice).toHaveBeenCalledWith(expect.objectContaining({ id: 's' }), 'Falsche Menge'));
+      expect(ruecklassFaelligStellen).not.toHaveBeenCalled();
+    });
+
+    it('beim Neuausstellen bleiben sie fällig — die neue Schlussrechnung tritt an ihre Stelle (G-3)', async () => {
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({})];
+      zeige();
+      const fenster = await rechnungOeffnen('RE-2026-1510');
+      await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' }, fenster)));
+      const dialog = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+      expect(await within(dialog).findByText(/^Bleibt fällig, .*RE-2026-1509 \(€\s60,00, fällig 15\.09\.2026\)/)).toBeInTheDocument();
+    });
+
+    it('Gleichbleiben: ohne fällig gestellten Rücklass sagt der Storno der Schlussrechnung nichts dazu; lässt es sich nicht prüfen, sagt er das', async () => {
+      const s = inv('s', 'RE-2026-1510', { art: 'schluss', invoiceDate: '2026-08-28' });
+      rechnungen = [s];
+      derBaustelle = [s, deckung({ ruecklassFaelligGestellt: null })];
+      const { unmount } = zeige();
+      let dialog = await stornoOeffnen('RE-2026-1510');
+      await waitFor(() => expect(handlung({ name: 'Stornieren' }, dialog)).toBeEnabled());
+      expect(within(dialog).queryByText(/Deckungsrückl/)).toBeNull();
+      unmount();
+      baustellenAbfrageWirft = true;
+      zeige();
+      dialog = await stornoOeffnen('RE-2026-1510');
+      expect(await within(dialog).findByText(/Deckungsrücklässe fällig gestellt sind, ließ sich nicht prüfen/)).toBeInTheDocument();
+      expect(handlung({ name: 'Stornieren' }, dialog)).toBeEnabled();
+    });
+
     it('Gleichbleiben: ohne Schlussrechnung keine Warnung, die Rechnung gibt ihre Belege frei', async () => {
       const teil = inv('t', 'RE-2026-1509', { art: 'teil', linkedEntries: ['z1'], linkedWorkSheets: ['s1'] });
       rechnungen = [teil];
@@ -6979,6 +7030,43 @@ describe('Stornieren und neu ausstellen (V6/F4)', () => {
     await screen.findByText('Ersetzt RE-2026-0040.');
     await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
     await userEvent.click(await waitFor(() => handlung({ name: 'Auf RE-2026-1099 umbuchen' })));
+    await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
+  });
+
+  /*
+    G-3: die Frage nach den Deckungsrücklässen geht direkt nach dem Ausstellen
+    auf. Was die Seite daneben meldet — PDF nachholen, Guthaben umbuchen —,
+    muss danach noch dastehen und gehen.
+  */
+  it('Frage nach den Deckungsrücklässen, PDF und Umbuchung stehen einander nicht im Weg (G-3)', async () => {
+    umbuchen.mockClear();
+    authWert.company.rechnungsarten = true;
+    const alt = { ...ALT, art: 'schluss', bezahltBetrag: 300 } as Invoice & { id: string };
+    rechnungen = [alt];
+    derBaustelle = [alt, {
+      ...ALT, id: 't', invoiceNumber: 'RE-2026-0039', art: 'teil', linkedEntries: ['z9'], linkedWorkSheets: [], linkedWartungen: [],
+      totalNetto: 1000, totalVat: 200, totalBrutto: 1200, paymentStatus: 'Teilbezahlt', bezahltBetrag: 1140,
+      ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 60, ruecklassBis: '2027-06-30',
+    } as Invoice & { id: string }];
+    // Das Fälligkeitsdatum nennt die Datenbank mit.
+    ersetze.mockResolvedValueOnce({ id: 'neu', invoiceNumber: 'RE-2026-1099', invoiceDate: '2026-09-01', dueDate: '2026-09-15' } as never);
+    pdfAusgabe.mockImplementationOnce(() => { throw new Error('PDF kaputt'); });
+    zeige();
+    await rechnungOeffnen('RE-2026-0040');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' })));
+    const frage = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+    await userEvent.type(within(frage).getByLabelText(/Grund/), 'Preis');
+    await userEvent.click(handlung({ name: 'Neue Rechnung vorbereiten' }, frage));
+    await screen.findByText('Ersetzt RE-2026-0040.');
+    await userEvent.click(await waitFor(() => handlung({ name: /Rechnung erstellen/ })));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Deckungsrücklässe fällig stellen?' });
+    expect(screen.getByText(/RE-2026-1099 erstellt — RE-2026-0040 ist storniert/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Deckungsrücklässe/ })).toBeNull());
+    await userEvent.click(handlung({ name: 'PDF erneut laden' }));
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalledTimes(2));
+    await userEvent.click(handlung({ name: 'Auf RE-2026-1099 umbuchen' }));
     await waitFor(() => expect(umbuchen).toHaveBeenCalledWith('alt1', 'neu', 300, expect.any(String)));
   });
 
@@ -8090,7 +8178,7 @@ describe('Rechnungskorrektur (G-10)', () => {
     const dialog = await oeffnen();
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Was wird gemindert/), within(dialog).getByRole('option', { name: /^Thermostatventil/ }));
     // 100 € − 10 % der Position − 10 % der Rechnung.
-    expect(within(dialog).getByLabelText(/^Minderung je Einheit/)).toHaveValue('81,00');
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('81,00');
     await setzen(within(dialog).getByLabelText(/^Menge/), '2');
     const wirkung = within(dialog).getByLabelText('Wirkung der Korrektur');
     expect(wirkung).toHaveTextContent(/Minderung€\s194,40davon USt €\s32,40/);
@@ -8109,10 +8197,10 @@ describe('Rechnungskorrektur (G-10)', () => {
 
   it('nicht mehr, als verrechnet ist; ein Nachlass braucht seine Bezeichnung', async () => {
     const dialog = await oeffnen();
-    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '900,01');
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '900,01');
     expect(await within(dialog).findByText(/Verrechnet sind noch €\s900,00 netto/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
-    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '50');
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '50');
     await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte angeben, was gemindert wird');
@@ -8123,7 +8211,7 @@ describe('Rechnungskorrektur (G-10)', () => {
     korrekturAusstellen.mockResolvedValueOnce({ id: 'k1', nummer: 'RE-2026-0100', grund: 'früher', netto: -30, vat: -6, brutto: -36 });
     const dialog = await oeffnen();
     await userEvent.type(within(dialog).getByLabelText(/^Bezeichnung/), 'Nachlass');
-    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '50');
+    await setzen(within(dialog).getByLabelText(/^Einzelpreis/), '50');
     await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Die vorige Eingabe ist doch angekommen: RE-2026-0100 über €\s36,00/);
@@ -8177,7 +8265,7 @@ describe('Rechnungskorrektur (G-10)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
     expect(within(dialog).getByLabelText(/^Bezeichnung/)).toHaveValue('Rückgabe Thermostatventil');
     expect(within(dialog).getByLabelText(/^Menge/)).toHaveValue('2');
-    expect(within(dialog).getByLabelText(/^Minderung je Einheit/)).toHaveValue('81,00');
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('81,00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
     await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({ grund: 'Rückgabe von Material', retouren: ['o1'] })));
   });

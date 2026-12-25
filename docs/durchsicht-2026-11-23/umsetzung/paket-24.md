@@ -299,6 +299,12 @@ Formen jetzt fest, ohne die Einträge ist sie rot.
   vorn, nur offen, nicht nach einer Bankgarantie, alle oder keinen, nicht im Supporteinblick.
 - Geräte mit alter Fassung dürfen 30 Tage ab der Auslieferung ohne Grundlage ausstellen, danach heißt es „App neu laden“.
 
+- Wird die Schlussrechnung storniert, nennt die Rückfrage die fällig gestellten Deckungsrücklässe mit Nummer, Betrag
+  und Tag: sie bleiben fällig, bis jemand sie an der Teilrechnung zurücknimmt. Beim Neuausstellen bleiben sie fällig,
+  weil die neue Schlussrechnung an ihre Stelle tritt; auch das steht dort. Umgeschrieben wird nichts von selbst.
+- Ein Prozentsatz außerhalb des Möglichen (Rücklass über 20, Skonto ab 100) steht als Fehler am Feld und lässt sich
+  nicht speichern. Vorher wurde er still zu „leer“, und es galt die Vorgabe.
+
 **Benannte Grenze.** Schon ausgestellte Schlussrechnungen bleiben, wie sie sind (Altdaten).
 
 | Prüfung | Ergebnis | Gegenprobe |
@@ -306,6 +312,9 @@ Formen jetzt fest, ohne die Einträge ist sie rot.
 | `ruecklass` (Einheit) | 21 grün | 3 rot (Bemessung ohne die Teilrechnungen; `mahnbarAb` ohne den fällig gestellten Tag) |
 | `ruecklass`, `rechnungsvorgaben` (Probecontainer) | 18 und 9 grün | 4 rot (mit den Funktionen von vorher) |
 | `InvoicesView` (Grundlage, Angebot nach der Schlussrechnung, Fälligstellen und Zurücknehmen, nicht bei Haft und Bankgarantie) | grün, 5 neu | 2 rot (Teilrechnungen nicht übergeben) |
+| `InvoicesView`: Storno und Neuausstellen einer Schlussrechnung mit fällig gestelltem Rücklass | 3 grün | 3 rot |
+| `InvoicesView`: Frage nach den Deckungsrücklässen neben PDF-Fehler und Umbuchungsangebot | grün | — (war schon richtig, jetzt festgehalten) |
+| `SettingsView`: 25 % Rücklass, 100 % Skonto; 20 % und leer bleiben gleich | 3 grün | 2 rot |
 
 ## G-10 Teil 2 mit K-10 — die Rechnungskorrektur
 

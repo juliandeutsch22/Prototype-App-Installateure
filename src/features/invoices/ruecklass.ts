@@ -105,6 +105,17 @@ export function haftruecklassBisVorschlag(leistungsende: string): string {
 }
 
 /**
+ * Welche Deckungsrücklässe der Baustelle fällig gestellt und noch offen sind
+ * (G-3). Wird die Schlussrechnung storniert, ist nicht mehr abgerechnet — der
+ * Dialog nennt sie, damit das Büro sie zurücknimmt, wo der Kunde sie wieder
+ * einbehalten darf. Von selbst ändert sich nichts.
+ */
+export function faelligGestellte<T extends Invoice>(rechnungen: T[]): T[] {
+  return rechnungen.filter((t) => t.ruecklassArt === 'deckung' && !!t.ruecklassFaelligGestellt && !t.ruecklassGarantieAm
+    && t.paymentStatus !== 'Storniert' && offenerRuecklass(t) > 0);
+}
+
+/**
  * Welche Deckungsrücklässe die Schlussrechnung fällig macht (G-3): offen,
  * nicht schon durch Bankgarantie abgelöst und bisher erst später fällig. Was
  * laut Beleg früher fällig ist, bleibt dabei.

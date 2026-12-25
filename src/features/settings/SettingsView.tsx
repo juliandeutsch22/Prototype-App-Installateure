@@ -1516,10 +1516,9 @@ function RechnungsvorgabenFelder({
         id="r-skonto"
         label="Skonto (%)"
         placeholder="leer = keines"
+        bereich={{ ab: 0, bis: 99.99 }}
         wert={rates.skontoProzent ?? null}
-        onWert={(wert) =>
-          setRates({ ...rates, skontoProzent: wert !== null && wert > 0 && wert < 100 ? wert : undefined })
-        }
+        onWert={(wert) => setRates({ ...rates, skontoProzent: wert ?? undefined })}
       />
       <InputField
         id="r-skonto-tage"
@@ -1547,7 +1546,9 @@ function RechnungsvorgabenFelder({
             label={`${RUECKLASS_NAME[art]} (%)`}
             placeholder={`leer = ${RUECKLASS_VORGABE[art]}`}
             wert={rates[feld] ?? null}
-            onWert={(wert) => setRates({ ...rates, [feld]: wert !== null && wert > 0 && wert <= 20 ? wert : undefined })}
+            // Wer 25 tippt, soll nicht still die Vorgabe bekommen; dieselbe Grenze zieht die Datenbank.
+            bereich={{ ab: 0, bis: 20 }}
+            onWert={(wert) => setRates({ ...rates, [feld]: wert ?? undefined })}
           />
         );
       })}

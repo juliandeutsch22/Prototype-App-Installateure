@@ -6,13 +6,16 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { useToast } from '@/components/Toast';
+import { euro } from '@/lib/betrag';
+import { datumAT } from '@/lib/datum';
 import { grundAus } from '@/lib/fehlerGrund';
 import KorrekturFenster, { type KorrekturFall } from './KorrekturFenster';
+import { offenerRuecklass, ruecklassFaelligAm } from './zahlstand';
 import { stornoText, type schlussNachStorno } from './vorrechnungen';
 
 /** Was der Storno an einer Schlussrechnung der Baustelle berührt (Testbericht Runde 6, M7). */
 type StornoFolge =
-  | { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>> }
+  | { fuer: string; folge: ReturnType<typeof schlussNachStorno<WithId<Invoice>>>; /** Fällig gestellte Deckungsrücklässe, wenn die Schlussrechnung storniert wird (G-3). */ gestellt: WithId<Invoice>[] }
   | { fuer: string; fehler: true };
 
 /**
@@ -85,6 +88,16 @@ export default function StornoFenster({
   const ersatzGesperrt = korrigiert(ersetzenFrage);
   const folgeZurKorrektur = korrektur?.art === 'ausstellen' && stornoFolge?.fuer === korrektur.inv.id && 'folge' in stornoFolge
     ? stornoFolge.folge : null;
+  /*
+    MIT DER SCHLUSSRECHNUNG FÄLLIG GESTELLT (G-3): nach ihrem Storno ist nicht
+    mehr abgerechnet, die Deckungsrücklässe blieben aber fällig und wurden
+    gemahnt. Genannt werden sie vorher; zurückgenommen wird bewusst, an der
+    Teilrechnung — vielleicht folgt die neue Schlussrechnung noch heute.
+  */
+  const schlussStorno = toCancel?.art === 'schluss' ? toCancel : ersetzenFrage?.art === 'schluss' ? ersetzenFrage : null;
+  const gestellt = schlussStorno && stornoFolge?.fuer === schlussStorno.id && 'gestellt' in stornoFolge ? stornoFolge.gestellt : [];
+  const gestelltListe = gestellt.map((t) =>
+    `${t.invoiceNumber} (${euro(offenerRuecklass(t))}, fällig ${datumAT(ruecklassFaelligAm(t) ?? '')})`).join(', ');
   return (
     <>
       <KorrekturFenster
@@ -176,12 +189,23 @@ export default function StornoFenster({
             <Hinweiszeile stufe="warn">
               <p>
                 {'fehler' in stornoFolge
-                  ? 'Ob eine Schlussrechnung dieser Baustelle diese Rechnung abzieht oder berücksichtigt, ließ sich nicht prüfen. Bitte vor dem Storno die Rechnungen der Baustelle ansehen.'
+                  ? toCancel.art === 'schluss'
+                    ? 'Ob an Teilrechnungen dieser Baustelle Deckungsrücklässe fällig gestellt sind, ließ sich nicht prüfen. Bitte nach dem Storno an den Teilrechnungen nachsehen.'
+                    : 'Ob eine Schlussrechnung dieser Baustelle diese Rechnung abzieht oder berücksichtigt, ließ sich nicht prüfen. Bitte vor dem Storno die Rechnungen der Baustelle ansehen.'
                   : stornoFolge.folge?.abgezogen
                     ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} zieht ${toCancel.invoiceNumber} ab. Solange der Abzug gilt, lässt sich ${toCancel.invoiceNumber} nicht stornieren — sonst fehlte der Betrag in der Forderung. Zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren, dann diese, und die Schlussrechnung neu ausstellen.`
                     : stornoFolge.folge
                       ? `Die Schlussrechnung ${stornoFolge.folge.schluss.invoiceNumber} rechnet nur ab, was nach dieser Teilrechnung kam. Nach dem Storno sind deren Stunden und Scheine wieder offen und gehen auf eine eigene Rechnung — eine zweite Schlussrechnung gibt es nicht. Material, das hier aus dem Lager übernommen wurde, gilt durch den Zeitraum von ${stornoFolge.folge.schluss.invoiceNumber} als abgerechnet und wird nicht mehr vorgeschlagen. Soll alles auf eine Schlussrechnung, zuerst ${stornoFolge.folge.schluss.invoiceNumber} stornieren.`
                       : ''}
+              </p>
+            </Hinweiszeile>
+          </div>
+        )}
+        {toCancel && !stornoGesperrt && gestellt.length > 0 && (
+          <div className="mb-3">
+            <Hinweiszeile stufe="warn">
+              <p>
+                {`Fällig gestellt ${gestellt.length === 1 ? 'ist der Deckungsrücklass' : 'sind die Deckungsrücklässe'} von ${gestelltListe}. Nach dem Storno ist nicht mehr abgerechnet, gemahnt wird trotzdem weiter. Gilt wieder der Tag auf der Teilrechnung, dort „Fälligkeit des Deckungsrücklasses ändern“ wählen und das Datum leeren.`}
               </p>
             </Hinweiszeile>
           </div>
@@ -212,6 +236,11 @@ export default function StornoFenster({
           await ersetzenVorbereiten(alt, ersetzenGrund.trim());
         }}
       >
+        {!ersatzGesperrt && !toCancel && gestellt.length > 0 && (
+          <p className="mb-3 text-fliess text-ink-muted">
+            {`Bleibt fällig, weil die neue Schlussrechnung an ihre Stelle tritt: Deckungsrücklass von ${gestelltListe}. Ein anderer Tag lässt sich an der Teilrechnung setzen.`}
+          </p>
+        )}
         {!ersatzGesperrt && (
           <InputField id="ersetzengrund" label="Grund des Stornos (erscheint in der Liste)" required pflicht value={ersetzenGrund}
             onChange={(e) => setErsetzenGrund(e.target.value)} placeholder="z. B. Falscher Stundensatz" />

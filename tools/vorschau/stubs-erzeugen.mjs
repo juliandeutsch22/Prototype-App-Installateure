@@ -148,6 +148,8 @@ const DATEN = {
   invoices: {
     '*': 'D.rechnungen', schlussrechnungenOhneAbzug: '[]', listMahnungenZurRechnung: '[]', listMahnungenInRange: '[]',
     mahnkostenOffen: '[]', rueckgabenNachRechnung: '[]', rechnungsnummernVorZeitraum: '[]',
+    // Rechnungskorrekturen (G-10): mit `*` stünden dort Rechnungen als Korrekturen im Fenster.
+    listRechnungskorrekturen: '[]',
   },
   // Übergaben an die Kanzlei (G-9): noch keine — als NOOP stünde im Export ein Ladefehler, den es in der App nicht gibt.
   exportUebergaben: { exportStandLaden: '{ uebergaben: [], nachtraege: [] }', zahlungsstapelMitTag: 'null' },

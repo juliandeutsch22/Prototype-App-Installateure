@@ -152,7 +152,7 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
           const wo = zeilen.length > 1 ? `Position ${i + 1}: ` : '';
           if (!z.label.trim()) throw new Error(`${wo}Bitte angeben, was gemindert wird.`);
           if (qty.fehler || preis.fehler) throw new Error(`${wo}${qty.fehler ?? preis.fehler}`);
-          if (!((qty.wert ?? 0) > 0) || !((preis.wert ?? 0) > 0)) throw new Error(`${wo}Menge und Minderung müssen über null liegen.`);
+          if (!((qty.wert ?? 0) > 0) || !((preis.wert ?? 0) > 0)) throw new Error(`${wo}Menge und Einzelpreis müssen über null liegen.`);
           return { label: z.label.trim(), qty: qty.wert!, unit: z.unit.trim() || 'Pauschale', unitPrice: preis.wert! };
         });
         const neu = await rechnungskorrekturAusstellen({
@@ -213,7 +213,7 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
                 <FormGrid cols={2}>
                   <ZahlFeld id={`korrektur-menge-${i}`} label={`Menge${nr} (${z.unit})`} pflicht value={z.qty}
                     onChange={(text) => aendern(z.id, { qty: text })} />
-                  <ZahlFeld id={`korrektur-preis-${i}`} label={`Minderung je Einheit${nr} (€ netto)`} pflicht value={z.preis}
+                  <ZahlFeld id={`korrektur-preis-${i}`} label={`Einzelpreis${nr} (€ netto)`} pflicht value={z.preis}
                     onChange={(text) => aendern(z.id, { preis: text })} />
                 </FormGrid>
                 {zeilen.length > 1 && (
