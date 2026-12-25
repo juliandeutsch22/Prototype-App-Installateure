@@ -92,6 +92,7 @@ export const SPALTENTYPEN: Record<string, Record<string, Spaltenart>> = {
   lagerorte: { angelegt_am: 'zeitpunkt' },
   export_nachtraege: { erfasst_am: 'zeitpunkt' },
   export_uebergaben: { uebergeben_am: 'zeitpunkt', zurueckgenommen_am: 'zeitpunkt' },
+  rechnungskorrekturen: { erstellt_am: 'zeitpunkt' },
   rueckgaben_geklaert: { geklaert_am: 'zeitpunkt' },
   mahnungen: { angelegt_am: 'zeitpunkt', zurueckgenommen_am: 'zeitpunkt' },
   invoices: {

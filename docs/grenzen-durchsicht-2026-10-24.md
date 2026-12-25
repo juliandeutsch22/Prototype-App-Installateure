@@ -646,15 +646,11 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   mit „Kommissionsware aus dem Lager nehmen …“ herausnimmt (M6). Grund
   Altdaten: ob ein Artikel geführt werden soll, entscheidet der Betrieb, nicht
   eine Rechnung über alte Lieferungen.
-- **Eine Gutschrift an den Kunden ist in der App ein Hinweis** (M7; berichtigt
-  mit Paket 24, G-10). Von Hand lässt sich keine Position mit negativer Menge
-  oder negativem Preis eintragen; technisch gibt es negative Zeilen schon, beim
-  Abzug bezahlter Teile einer Pauschale (`pauschale.ts`). Grund fachlich und
-  rechtlich: eine ausgestellte Rechnung wird über Storno und neue Rechnung
-  berichtigt — seit V6 in einem Zug mit „Stornieren und neu ausstellen“. Seit
-  Paket 24 bleibt die Rückgabe auf der Startseite und an der Rechnung stehen,
-  bis sie richtiggestellt oder als geklärt vermerkt ist. Ein eigener Beleg
-  „Rechnungskorrektur“ (G-10, Teil 2) wartet auf die Kanzlei (K-10).
+- **Eine Gutschrift an den Kunden ist seit Paket 24 (G-10) ein eigener Beleg**,
+  die „Rechnungskorrektur“ (M7). Von Hand lässt sich weiter keine Position mit
+  negativer Menge oder negativem Preis auf eine Rechnung setzen. Grund fachlich
+  und rechtlich: gemindert wird mit Bezug auf die Rechnung, die es betrifft
+  (§ 11 und § 16 UStG).
 - **Die Höchstmenge einer Retoure kennt nur das in der App Ausgegebene** (M7);
   Ware von woanders wird ohne Baustelle erfasst, die Meldung sagt das. Grund
   fachlich: anderswo bezogene Ware ist nicht belegt.
@@ -1361,7 +1357,22 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Pauschale oder steht er mit anderem Text auf der Rechnung, erscheint die Rückgabe nicht. Grund:
   fachlich — geraten wird nicht, eine falsche Zeile schickte den Betrieb zum Kunden.
 - **Der genannte Betrag ist der der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung** (G-10).
-  Grund: fachlich — was der Kunde bekommt, vereinbart der Betrieb; die Zeile sagt, worum es geht.
+  Grund: fachlich — was der Kunde bekommt, vereinbart der Betrieb; die Zeile sagt, worum es geht. Die
+  Rechnungskorrektur zieht den Nachlass in ihrem Vorschlag ab.
+
+### Paket 24, Rechnungskorrektur (25.12.2026)
+
+- **Mehr als verrechnet ist eine neue Rechnung, keine Korrektur** (G-10, K-10). Grund: fachlich — eine
+  zusätzliche Leistung hat ihren eigenen Leistungszeitraum und ihr eigenes Zahlungsziel.
+- **Eine Anzahlungs- oder Teilrechnung, die eine Schlussrechnung schon abzieht, wird an der
+  Schlussrechnung korrigiert.** Grund: fachlich — ihr Betrag steht als Abzug auf einem ausgestellten Beleg.
+- **Eine Rechnung mit Korrektur lässt sich erst nach deren Aufhebung stornieren.** Grund: rechtlich — die
+  Stornorechnung hebt die ganze Rechnung auf, die Minderung stünde sonst auf zwei Belegen.
+- **Ob e-Rechnung.gv.at die Korrektur annimmt, ist nicht erprobt.** Grund: liegt bei jemand anderem — das
+  angepasste Schema und die Prüfregeln des Bundes liegen beim BRZ. Die Datei ist nach dem Schema
+  ebInterface 6.1 gültig und folgt den Angaben des Bundes zu Gutschriften: `CreditMemo` mit positiven
+  Beträgen, ohne Zahlungsangabe, mit Verweis auf die Rechnung. Diese Angaben stammen aus Suchergebnissen;
+  die Seiten selbst waren von hier nicht erreichbar.
 
 ### Mit P-9 entfallen (24.12.2026)
 

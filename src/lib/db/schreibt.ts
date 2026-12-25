@@ -94,6 +94,8 @@ const TABELLEN: Record<string, string> = {
   rechnung_ersetzen: beleg,
   rechnung_stornieren: beleg,
   rechnung_storno_aufheben: beleg,
+  rechnungskorrektur_aufheben: 'invoices',
+  rechnungskorrektur_ausstellen: 'invoices',
   retoure_anlegen: ware,
   retoure_annehmen: ware,
   ruestliste_speichern: 'einsatz_material material_orders',

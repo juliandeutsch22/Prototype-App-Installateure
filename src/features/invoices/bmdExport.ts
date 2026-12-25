@@ -1,6 +1,7 @@
 import { stornoNummerImExport, stornoTagImExport } from './exportUebergabe';
 import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang, Zahlungsweg } from '@/types';
 import { cent } from '@/lib/betrag';
+import { korrekturenImZeitraum } from './buchhaltungExport';
 import { csvZelle as cell } from '@/lib/csvZelle';
 
 /**
@@ -278,9 +279,12 @@ export function buildBmdCsv(
 
   const anzahlungskonto = anzahlungskontoWahl(konten, vermisst);
 
+  const korrekturen = korrekturenImZeitraum(invoices, von, bis);
+  const mitKorrektur = new Set(korrekturen.map(({ i }) => i));
   const alleImZeitraum = invoices
     .filter((i) => {
       if (i.invoiceDate >= von && i.invoiceDate <= bis) return true;
+      if (mitKorrektur.has(i)) return true;
       // Runde 3, M7: dasselbe Belegdatum wie Liste, PDF, Archiv und Ausgangsbuch.
       const t = stornoTagImExport(i, schonUebergeben);
       return t != null && t >= von && t <= bis;
@@ -402,6 +406,26 @@ export function buildBmdCsv(
     }
 
     /*
+      DIE RECHNUNGSKORREKTUR (G-10): wie die Rechnung, mit vertauschten Konten
+      und demselben Steuercode, an ihrem eigenen Tag — so berichtigt BMD die
+      Umsatzsteuer in dem Monat, in dem sich das Entgelt geändert hat (§ 16
+      Abs 1 UStG). Ihre Aufhebung bucht wieder wie die Rechnung.
+    */
+    for (const k of korrekturen.filter((x) => x.i === i).map((x) => x.k)) {
+      if (!debitoren || !habenKonto) continue;
+      const mindert = k.brutto < 0;
+      zeilen.push({
+        soll: mindert ? habenKonto.konto : debitoren.konto,
+        haben: mindert ? debitoren.konto : habenKonto.konto,
+        belegdatum: datum(k.datum),
+        belegnummer: k.nummer,
+        buchungstext: `${mindert ? 'Rechnungskorrektur' : 'Aufhebung Rechnungskorrektur'} ${k.nummer} zu ${i.invoiceNumber} — ${k.grund}`,
+        betrag: Math.abs(k.brutto),
+        steuercode: habenKonto.steuercode ?? '',
+      });
+    }
+
+    /*
       Die Stornobuchung ist die ursprüngliche mit vertauschten Konten, am
       Belegtag des Stornos (`stornoBelegTag`, Runde 3 M7). Ein negativer Betrag auf der ursprünglichen Seite wäre
       dasselbe Ergebnis — aber keine Buchhaltung kennzeichnet einen Storno so,
@@ -462,7 +486,8 @@ export function buildBmdCsv(
   // Kundennummer, sonst das Sammelkonto der Debitoren (Runde 3, M5).
   const nummer = new Map(imZeitraum.map((i) => [i.invoiceNumber, debitorVon?.(i)?.trim() || '']));
   for (const z of zeilen) {
-    const r = imZeitraum.find((i) => i.invoiceNumber === z.belegnummer || i.stornoNummer === z.belegnummer);
+    const r = imZeitraum.find((i) => i.invoiceNumber === z.belegnummer || i.stornoNummer === z.belegnummer
+      || i.korrekturen?.some((k) => k.nummer === z.belegnummer));
     z.debitor = (r ? nummer.get(r.invoiceNumber) : '') || debitoren?.konto || '';
   }
 
@@ -523,6 +548,9 @@ const GELDKONTO: Record<Zahlungsweg, { zweck: Kontozweck; fehlt: string }> = {
  *   entsteht mit der Zahlung. Rückzahlung umgekehrt. Bei einer Umbuchung steht
  *   ihr Anzahlungskonto an der Stelle der Debitoren.
  *
+ * - Rechnungskorrektur (G-10): keine Zeile. Sie ist ein Beleg, kein Geld,
+ *   und steht im Rechnungsstapel.
+ *
  * Wie beim Rechnungsstapel: fehlt ein Konto, entsteht keine Datei — auch das
  * Geldkonto einer Zahlungsart, die im Zeitraum vorkommt. Die Bank springt
  * nicht ein: genau das war der Fehler (G-4).
@@ -571,6 +599,8 @@ export function buildBmdZahlungenCsv(
 
   const zeilen: BmdZeile[] = [];
   for (const z of imZeitraum) {
+    // Kein Geld: die Rechnungskorrektur bucht mit ihrem Beleg im Rechnungsstapel (G-10).
+    if (z.art === 'Rechnungskorrektur') continue;
     const r = nachId.get(z.invoiceId);
     if (!r) {
       vermisst('Eine Zahlung gehört zu einer Rechnung, die nicht geladen werden konnte — bitte erneut laden.');

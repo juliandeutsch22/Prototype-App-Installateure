@@ -385,6 +385,7 @@ const ZUORDNUNG: Record<string, Schicksal> = {
   rueckgaben_geklaert: { auf: 'Geklärte Rückgaben nach der Rechnung' },
   export_nachtraege: { auf: 'Übergaben an die Kanzlei und Nachträge' },
   mahnungen_ausgestellt: { auf: 'Mahnungen' },
+  rechnungskorrekturen_ausgestellt: { auf: 'Rechnungskorrekturen' },
   mahnungen_zurueckgenommen: { auf: 'Mahnungen' },
   betriebsurlaube_angelegt: VERMERK,
   einkaufsposten_angelegt: VERMERK,

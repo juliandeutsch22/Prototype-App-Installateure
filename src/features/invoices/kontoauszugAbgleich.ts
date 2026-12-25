@@ -38,7 +38,7 @@ import type { BankBuchung } from './kontoauszugLesen';
 export type AbgleichRechnung = Pick<Invoice,
   | 'invoiceNumber' | 'customerName' | 'invoiceDate' | 'totalBrutto' | 'bezahltBetrag'
   | 'paymentStatus' | 'skontoProzent' | 'skontoBis' | 'skontoBetrag' | 'ruecklassBetrag' | 'mahnkostenBetrag'
-  | 'mahnstufe' | 'mahnspesen' | 'stornoNummer'> & {
+  | 'mahnstufe' | 'mahnspesen' | 'stornoNummer' | 'korrekturBrutto'> & {
   id: string;
   /** Was die letzte Mahnung an Spesen und Zinsen fordert (`letzteMahnforderung`) — 0 ohne Mahnung. */
   mahnforderung?: number;

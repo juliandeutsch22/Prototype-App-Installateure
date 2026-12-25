@@ -378,7 +378,8 @@ describe('Die Rechnung muss aufgehen', () => {
 
   it('weist eine Schlussrechnung ab, die ins Minus liefe', async () => {
     /*
-      Das ist eine Gutschrift, und die gibt es hier noch nicht: Zahlungsstand,
+      Zu viel angezahlt mindert man mit einer Rechnungskorrektur an der
+      Anzahlung (G-10), nicht mit einer negativen Rechnung: Zahlungsstand,
       offene Posten und Mahnlauf rechnen alle mit einer Forderung, die man
       begleichen kann. Auf null gekappt verschwände der Betrag, den der
       Betrieb dem Kunden zurückschuldet — lautlos und zu seinen Gunsten.
@@ -394,7 +395,7 @@ describe('Die Rechnung muss aufgehen', () => {
         gesamtNetto: 800, gesamtVat: 160, gesamtBrutto: 960,
         positions: [{ label: 'Leistung', qty: 1, unit: 'Pauschale', unitPrice: 800, netto: 800 }],
       }),
-    ).rejects.toThrow(/Gutschrift/);
+    ).rejects.toThrow(/übersteigen die Gesamtleistung.*Rechnungskorrektur mindern/);
   });
 });
 

@@ -104,6 +104,10 @@ export function mahnungInhalt(o: MahnungOptionen): MahnungInhalt {
     ['Ursprüngliches Zahlungsziel', fmtDatum(o.invoice.dueDate)],
     ['Rechnungsbetrag', `${euroBetrag(o.invoice.totalBrutto)} €`],
   ];
+  // Mit ihrer Nummer (G-10): der Kunde hat den Beleg und rechnet damit nach.
+  if ((o.invoice.korrekturBrutto ?? 0) > 0) {
+    zeilen.push([`Rechnungskorrektur ${o.invoice.korrekturNummern ?? ''}`.trim(), `- ${euroBetrag(o.invoice.korrekturBrutto!)} €`]);
+  }
   /*
     TEILZAHLUNGEN GEHÖREN AUF DIE MAHNUNG, und zwar als eigene Zeile.
 

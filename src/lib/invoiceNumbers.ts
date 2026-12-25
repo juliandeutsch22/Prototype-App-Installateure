@@ -11,8 +11,11 @@ import { belegNummer, hoechsteLfdImJahr, lfdNummerVon, nummernTeile, PRAEFIX_VOR
  * lassen will). Getrennt vom Datenbankzugriff ist sie ohne Emulator prüfbar.
  */
 
-/** Was eine Rechnung zum Kreis beiträgt: ihre Nummer, dazu die ihrer Stornorechnung. */
-type MitKreis = Pick<Invoice, 'invoiceNumber'> & Partial<Pick<Invoice, 'stornoNummer'>>;
+/** Was eine Rechnung zum Kreis beiträgt: ihre Nummer, dazu die ihrer Stornorechnung und ihrer Korrekturen (G-10). */
+type MitKreis = Pick<Invoice, 'invoiceNumber'> & Partial<Pick<Invoice, 'stornoNummer' | 'korrekturNummern'>>;
+
+/** Die Nummern der Rechnungskorrekturen einer Rechnung. */
+const korrekturNummern = (i: MitKreis): string[] => (i.korrekturNummern ? i.korrekturNummern.split(', ') : []);
 
 /**
  * Alle Nummern des Kreises. Eine Stornorechnung (B7) zieht ihre Nummer aus
@@ -21,7 +24,7 @@ type MitKreis = Pick<Invoice, 'invoiceNumber'> & Partial<Pick<Invoice, 'stornoNu
  * die schon vergeben ist.
  */
 export function kreisNummern(existing: MitKreis[]): string[] {
-  return existing.flatMap((i) => (i.stornoNummer ? [i.invoiceNumber, i.stornoNummer] : [i.invoiceNumber]));
+  return existing.flatMap((i) => [i.invoiceNumber, ...(i.stornoNummer ? [i.stornoNummer] : []), ...korrekturNummern(i)]);
 }
 
 /** Höchste bereits vergebene laufende Nummer, 0 wenn noch keine existiert. */
@@ -112,7 +115,8 @@ export function isInvoiceNumberTaken(
   const n = number.trim().toLowerCase();
   return existing.some(
     (i) =>
-      (i.invoiceNumber?.toLowerCase() === n || i.stornoNummer?.toLowerCase() === n) &&
+      (i.invoiceNumber?.toLowerCase() === n || i.stornoNummer?.toLowerCase() === n
+        || korrekturNummern(i).some((k) => k.toLowerCase() === n)) &&
       (i as { id?: string }).id !== exceptId,
   );
 }

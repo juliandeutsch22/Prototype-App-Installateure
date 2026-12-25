@@ -61,8 +61,14 @@ export function abziehbar<T extends Invoice>(alle: T[], projectNumber: string): 
       (i.linkedEntries?.length ?? 0) === 0 &&
       (i.linkedOrders?.length ?? 0) === 0 &&
       (i.linkedRuestPositionen?.length ?? 0) === 0 &&
-      (i.linkedWorkSheets?.length ?? 0) === 0,
+      (i.linkedWorkSheets?.length ?? 0) === 0 &&
+      !ganzKorrigiert(i),
   );
+}
+
+/** Von dieser Rechnung ist nach ihren Korrekturen nichts übrig — auch nichts, was abzuziehen wäre (G-10). */
+function ganzKorrigiert(i: Pick<Invoice, 'totalBrutto' | 'korrekturBrutto'>): boolean {
+  return (i.korrekturBrutto ?? 0) > 0 && cent(i.korrekturBrutto!) === cent(i.totalBrutto);
 }
 
 /**
@@ -148,15 +154,20 @@ function gleicherSatz(a: number, b: number): boolean {
  *
  * KOPIE, KEIN VERWEIS: der Abzug muss auch dann noch so dastehen, wie der
  * Kunde ihn bekommen hat, wenn die abgezogene Rechnung später storniert wird.
+ *
+ * GEMINDERT UM IHRE KORREKTUREN (G-10): von einer Anzahlung über 3.000 €, die
+ * um 1.000 € berichtigt ist, sind 2.000 € verrechnet — mehr abzuziehen,
+ * schenkte dem Kunden den berichtigten Teil ein zweites Mal. Ebenso prüft
+ * `app.vorrechnungen_pruefen`.
  */
 export function alsVorrechnung(inv: Invoice): Vorrechnung {
   return {
     invoiceId: inv.id,
     invoiceNumber: inv.invoiceNumber,
     invoiceDate: inv.invoiceDate,
-    netto: inv.totalNetto,
-    vat: inv.totalVat,
-    brutto: inv.totalBrutto,
+    netto: cent(inv.totalNetto - (inv.korrekturNetto ?? 0)),
+    vat: cent(inv.totalVat - (inv.korrekturVat ?? 0)),
+    brutto: cent(inv.totalBrutto - (inv.korrekturBrutto ?? 0)),
   };
 }
 
@@ -186,8 +197,8 @@ export interface MitAbzug {
   /**
    * Gesetzt, wenn die Abzüge die Gesamtleistung übersteigen.
    *
-   * Das wäre eine Gutschrift; der Weg der App ist, eine abgezogene Rechnung
-   * niedriger neu auszustellen (G-10). Eine negative Rechnung gibt es nicht: Zahlungsstand,
+   * Dann ist zu viel angezahlt verrechnet; der Weg ist, eine Anzahlung vorher
+   * mit einer Rechnungskorrektur zu mindern (G-10). Eine negative Rechnung gibt es nicht: Zahlungsstand,
    * offene Posten und Mahnlauf rechnen alle mit einer Forderung, die man
    * begleichen kann. Der Fall wird deshalb BENANNT und nicht auf null gekappt
    * — gekappt verschwände der Betrag, den der Betrieb zurückschuldet.

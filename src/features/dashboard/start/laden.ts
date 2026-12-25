@@ -614,7 +614,7 @@ export async function buchhaltung(
       out.rueckgaben = rueckgaben;
       const nachId = new Map(rechnungen.map((r) => [r.id, r]));
       // Zahlungen auf eine stornierte Rechnung sind Guthaben, keine beglichene Forderung (M13).
-      const zaehlt = zahlungen.filter((z) => z.art !== 'Skonto' && nachId.get(z.invoiceId)?.paymentStatus !== 'Storniert');
+      const zaehlt = zahlungen.filter((z) => z.art !== 'Skonto' && z.art !== 'Rechnungskorrektur' && nachId.get(z.invoiceId)?.paymentStatus !== 'Storniert');
       out.bezahltImMonat = {
         summe: cent(zaehlt.reduce((s, z) => s + (Number(z.betrag) || 0), 0)),
         anzahl: new Set(zaehlt.map((z) => z.invoiceId)).size,

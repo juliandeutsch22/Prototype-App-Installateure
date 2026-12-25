@@ -1,12 +1,13 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { cancelInvoice, reactivateInvoice } from '@/lib/db/invoices';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice } from '@/types';
+import type { Company, Invoice } from '@/types';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { InputField } from '@/components/Field';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
+import KorrekturFenster, { type KorrekturFall } from './KorrekturFenster';
 import { stornoText, type schlussNachStorno } from './vorrechnungen';
 
 /** Was der Storno an einer Schlussrechnung der Baustelle berührt (Testbericht Runde 6, M7). */
@@ -15,8 +16,8 @@ type StornoFolge =
   | { fuer: string; fehler: true };
 
 /**
- * Die vier Rückfragen rund um den Storno — aufheben, Stornorechnung
- * ausstellen, stornieren, stornieren und neu ausstellen —, aus der
+ * Die Rückfragen rund um den Storno — aufheben, Stornorechnung ausstellen,
+ * stornieren, stornieren und neu ausstellen — und die Rechnungskorrektur, aus der
  * Rechnungsansicht herausgelöst (Durchsicht 23.11.2026, L-12). Nur die
  * Darstellung: der Zustand bleibt in `InvoicesView`, weil das Ersetzen das
  * Formular „Neue Rechnung“ füllt und der Storno die offenen Stunden neu lädt.
@@ -40,6 +41,11 @@ export default function StornoFenster({
   ersetzenGrund,
   setErsetzenGrund,
   ersetzenVorbereiten,
+  korrektur,
+  setKorrektur,
+  company,
+  betriebsSatz,
+  praefix,
 }: {
   aufheben: WithId<Invoice> | null;
   setAufheben: (inv: null) => void;
@@ -59,10 +65,38 @@ export default function StornoFenster({
   ersetzenGrund: string;
   setErsetzenGrund: (grund: string) => void;
   ersetzenVorbereiten: (alt: WithId<Invoice>, grund: string) => Promise<void>;
+  /** Rechnungskorrektur ausstellen oder aufheben (G-10) — die dritte Art, einen Beleg zu berichtigen, darum hier. */
+  korrektur: KorrekturFall | null;
+  setKorrektur: (fall: null) => void;
+  company: Company | null;
+  betriebsSatz: number;
+  praefix: string;
 }) {
   const toast = useToast();
+  /*
+    ERST DIE KORREKTUR AUFHEBEN (G-10): der Storno bucht die ganze Rechnung
+    zurück; mit der Korrektur daneben wäre die Minderung zweimal abgezogen.
+    Die Datenbank weist es ebenso ab (`app.skonto_vor_storno`).
+  */
+  const korrigiert = (inv: Invoice | null) => (inv && (inv.korrekturBrutto ?? 0) > 0
+    ? `Zu ${inv.invoiceNumber} gibt es eine Rechnungskorrektur (${inv.korrekturNummern ?? ''}). Sie zuerst an der Rechnung aufheben, dann stornieren — sonst wäre die Minderung zweimal gebucht.`
+    : null);
+  const stornoGesperrt = korrigiert(toCancel);
+  const ersatzGesperrt = korrigiert(ersetzenFrage);
+  const folgeZurKorrektur = korrektur?.art === 'ausstellen' && stornoFolge?.fuer === korrektur.inv.id && 'folge' in stornoFolge
+    ? stornoFolge.folge : null;
   return (
     <>
+      <KorrekturFenster
+        fall={korrektur}
+        company={company}
+        betriebsSatz={betriebsSatz}
+        praefix={praefix}
+        abgezogenVon={folgeZurKorrektur?.abgezogen ? folgeZurKorrektur.schluss.invoiceNumber : null}
+        prueftNoch={korrektur?.art === 'ausstellen' && (korrektur.inv.art === 'anzahlung' || korrektur.inv.art === 'teil') && stornoFolge?.fuer !== korrektur.inv.id}
+        onClose={() => setKorrektur(null)}
+      />
+
       <ConfirmDialog
         open={!!aufheben}
         title="Storno aufheben?"
@@ -107,8 +141,8 @@ export default function StornoFenster({
 
       <ConfirmDialog
         open={!!toCancel}
-        title={stornoAbgezogen ? 'Stornieren nicht möglich' : 'Rechnung stornieren?'}
-        message={toCancel && !stornoAbgezogen ? stornoText(toCancel) : ''}
+        title={stornoAbgezogen || stornoGesperrt ? 'Stornieren nicht möglich' : 'Rechnung stornieren?'}
+        message={stornoGesperrt ?? (toCancel && !stornoAbgezogen ? stornoText(toCancel) : '')}
         confirmLabel="Stornieren"
         /*
           GESPERRT, SOLANGE EINE SCHLUSSRECHNUNG SIE ABZIEHT (Testbericht
@@ -116,7 +150,7 @@ export default function StornoFenster({
           Bis die Rechnungen der Baustelle da sind, ebenso — sonst ginge der
           Klick schneller als die Prüfung.
         */
-        gesperrt={stornoAbgezogen || stornoPrueftNoch}
+        gesperrt={stornoAbgezogen || stornoPrueftNoch || !!stornoGesperrt}
         onCancel={() => setToCancel(null)}
         onConfirm={async () => {
           if (toCancel) {
@@ -137,7 +171,7 @@ export default function StornoFenster({
           setToCancel(null);
         }}
       >
-        {toCancel && stornoFolge?.fuer === toCancel.id && ('fehler' in stornoFolge || stornoFolge.folge) && (
+        {toCancel && !stornoGesperrt && stornoFolge?.fuer === toCancel.id && ('fehler' in stornoFolge || stornoFolge.folge) && (
           <div className="mb-3">
             <Hinweiszeile stufe="warn">
               <p>
@@ -152,7 +186,7 @@ export default function StornoFenster({
             </Hinweiszeile>
           </div>
         )}
-        {!stornoAbgezogen && (
+        {!stornoAbgezogen && !stornoGesperrt && (
           <InputField id="cancelnote" label="Grund (erscheint in der Liste)" required pflicht value={cancelNote}
             onChange={(e) => setCancelNote(e.target.value)} placeholder="z. B. Falscher Kunde" />
         )}
@@ -161,9 +195,10 @@ export default function StornoFenster({
       <ConfirmDialog
         open={!!ersetzenFrage}
         title="Stornieren und neu ausstellen?"
-        message={ersetzenFrage
+        gesperrt={!!ersatzGesperrt}
+        message={ersatzGesperrt ?? (ersetzenFrage
           ? `Die neue Rechnung kommt mit allem aus ${ersetzenFrage.invoiceNumber} vorbelegt — Positionen, Rabatt, Zeitraum und Konditionen lassen sich davor ändern. ${ersetzenFrage.invoiceNumber} wird erst storniert, wenn die neue ausgestellt wird.`
-          : ''}
+          : '')}
         confirmLabel="Neue Rechnung vorbereiten"
         onCancel={() => setErsetzenFrage(null)}
         onConfirm={async () => {
@@ -177,8 +212,10 @@ export default function StornoFenster({
           await ersetzenVorbereiten(alt, ersetzenGrund.trim());
         }}
       >
-        <InputField id="ersetzengrund" label="Grund des Stornos (erscheint in der Liste)" required pflicht value={ersetzenGrund}
-          onChange={(e) => setErsetzenGrund(e.target.value)} placeholder="z. B. Falscher Stundensatz" />
+        {!ersatzGesperrt && (
+          <InputField id="ersetzengrund" label="Grund des Stornos (erscheint in der Liste)" required pflicht value={ersetzenGrund}
+            onChange={(e) => setErsetzenGrund(e.target.value)} placeholder="z. B. Falscher Stundensatz" />
+        )}
       </ConfirmDialog>
     </>
   );

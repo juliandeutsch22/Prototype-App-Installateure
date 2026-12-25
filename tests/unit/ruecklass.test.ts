@@ -78,6 +78,10 @@ describe('Betrag und Vorschläge', () => {
     expect(ruecklassGrundlage({ art: 'einzel', basis: 'brutto', summen, teile })).toBe(20000);
     expect(ruecklassGrundlage({ art: 'teil', basis: 'brutto', summen, teile })).toBe(20000);
     expect(ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile: [] })).toBe(20000);
+    // G-10: eine um 12.000 € berichtigte Teilrechnung zählt nur mehr mit dem Rest — brutto wie netto.
+    const berichtigt = [{ ...teile[0], korrekturNetto: 10000, korrekturBrutto: 12000 }, ...teile.slice(1)];
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile: berichtigt })).toBe(brutto - 12000);
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'netto', summen, teile: berichtigt })).toBe(73333.34);
   });
 
   it('der Beleg nennt die Grundlage nur, wo sie nicht sein Rechnungsbetrag ist — alte Belege bleiben, wie sie sind', () => {

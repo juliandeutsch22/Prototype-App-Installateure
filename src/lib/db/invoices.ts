@@ -8,7 +8,7 @@
  * mit `reactivateInvoice` wieder aufheben. Beide Datenquellen sagen dasselbe
  * — `allow delete: if false` in den Regeln, keine Löschrichtlinie im Schema.
  */
-import type { Invoice, Mahnung, MahnungInhalt, RechnungsKopf } from '@/types';
+import type { Invoice, Mahnung, MahnungInhalt, RechnungsKopf, Rechnungskorrektur } from '@/types';
 import type { WithId } from './core';
 import * as pg from './pg/invoices';
 import type { SchlussOhneAbzug } from './pg/invoices';
@@ -173,6 +173,22 @@ export function reactivateInvoice(inv: WithId<Invoice>): Promise<void> {
 
 export function stornorechnungAusstellen(inv: WithId<Invoice>, praefix: string): Promise<string> {
   return pg.stornorechnungAusstellen(inv, praefix);
+}
+
+export function listRechnungskorrekturen(companyId: string, invoiceId: string): Promise<WithId<Rechnungskorrektur>[]> {
+  return pg.listRechnungskorrekturen(companyId, invoiceId);
+}
+
+export function rechnungskorrekturAusstellen(
+  o: Parameters<typeof pg.rechnungskorrekturAusstellen>[0],
+): Promise<Rechnungskorrektur> {
+  return pg.rechnungskorrekturAusstellen(o);
+}
+
+export function rechnungskorrekturAufheben(
+  o: Parameters<typeof pg.rechnungskorrekturAufheben>[0],
+): Promise<Rechnungskorrektur> {
+  return pg.rechnungskorrekturAufheben(o);
 }
 
 export type { SchlussOhneAbzug } from './pg/invoices';

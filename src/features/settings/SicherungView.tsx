@@ -70,7 +70,7 @@ export default function SicherungView() {
   const [archivWahl, setArchivWahl] = useState('alle');
   const [archivStand, setArchivStand] = useState<{ fertig: number; gesamt: number } | null>(null);
   const [archivErgebnis, setArchivErgebnis] = useState<{
-    rechnungen: number; stornos: number; angebote: number; scheine: number; mahnungen: number; hinweise: number;
+    rechnungen: number; stornos: number; korrekturen: number; angebote: number; scheine: number; mahnungen: number; hinweise: number;
   } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laufStand, setLaufStand] = useState(0);
@@ -187,7 +187,7 @@ export default function SicherungView() {
       a.click();
       URL.revokeObjectURL(url);
       setArchivErgebnis({
-        rechnungen: e.rechnungen, stornos: e.stornos, angebote: e.angebote, scheine: e.scheine,
+        rechnungen: e.rechnungen, stornos: e.stornos, korrekturen: e.korrekturen, angebote: e.angebote, scheine: e.scheine,
         mahnungen: e.mahnungen, hinweise: e.hinweise.length,
       });
     } catch (e) {
@@ -330,6 +330,7 @@ export default function SicherungView() {
           <p className="mt-3 text-fliess text-ink">
             Im Archiv: {archivErgebnis.rechnungen} {archivErgebnis.rechnungen === 1 ? 'Rechnung' : 'Rechnungen'},{' '}
             {archivErgebnis.stornos} {archivErgebnis.stornos === 1 ? 'Stornorechnung' : 'Stornorechnungen'},{' '}
+            {archivErgebnis.korrekturen > 0 && `${archivErgebnis.korrekturen} ${archivErgebnis.korrekturen === 1 ? 'Rechnungskorrektur' : 'Rechnungskorrekturen'}, `}
             {archivErgebnis.angebote} {archivErgebnis.angebote === 1 ? 'Angebot' : 'Angebote'},{' '}
             {archivErgebnis.scheine} {archivErgebnis.scheine === 1 ? 'Handwerksschein' : 'Handwerksscheine'},{' '}
             {archivErgebnis.mahnungen} {archivErgebnis.mahnungen === 1 ? 'Mahnung' : 'Mahnungen'}

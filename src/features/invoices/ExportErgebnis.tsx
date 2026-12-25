@@ -91,7 +91,7 @@ export default function ExportErgebnis({
     : null;
   /** Die Dateien, die es für diesen Zeitraum gibt — nur sie lassen sich übergeben. */
   const vorhanden: ExportArt[] = [
-    ...(e.anzahl > 0 || e.gegenbuchungen > 0 ? ['ausgangsbuch' as const] : []),
+    ...(e.anzahl > 0 || e.gegenbuchungen > 0 || e.korrekturen > 0 ? ['ausgangsbuch' as const] : []),
     ...(b && b.fehlend.length === 0 && b.zeilen.length > 0 ? ['buchungen' as const] : []),
     ...(zs && zs.fehlend.length === 0 && zs.zeilen.length > 0 ? ['zahlungen' as const] : []),
   ];
@@ -132,6 +132,12 @@ export default function ExportErgebnis({
             <p>{`Storniert wurde in dieser Zeit ${e.gegenbuchungen === 1 ? 'eine frühere Rechnung' : `${e.gegenbuchungen} frühere Rechnungen`} — ${e.gegenbuchungen === 1 ? 'sie steht' : 'sie stehen'} als Gegenzeile im Ausgangsbuch.`}</p>
           )}
         </div>
+      )}
+      {/* In den Summen darüber mitgezählt (G-10) — ohne den Satz ginge der Vergleich mit den Rechnungen nicht auf. */}
+      {e.korrekturen > 0 && (
+        <p className="mt-1 text-meta text-ink-muted">
+          {`${e.korrekturen === 1 ? 'Eine Rechnungskorrektur' : `${e.korrekturen} Rechnungskorrekturen`} dieser Zeit ${e.korrekturen === 1 ? 'steht' : 'stehen'} mit eigener Nummer in Ausgangsbuch und Buchungsstapel und ${e.korrekturen === 1 ? 'ist' : 'sind'} in Netto und Brutto berücksichtigt.`}
+        </p>
       )}
       {/*
         Eine Luecke im Nummernkreis ist bei jeder Pruefung ein Befund:
@@ -218,7 +224,7 @@ export default function ExportErgebnis({
           name="Rechnungsausgangsbuch"
           datei={invoiceCsvFilename(exportVon, exportBis)}
           zusatz={schonDort('ausgangsbuch')}
-          gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0}
+          gesperrt={e.anzahl === 0 && e.gegenbuchungen === 0 && e.korrekturen === 0}
           onLaden={() => laden('ausgangsbuch', e.csv, invoiceCsvFilename(exportVon, exportBis), 'Rechnungsausgangsbuch erzeugt')}
         />
         {/*
@@ -244,7 +250,7 @@ export default function ExportErgebnis({
                 einliest. Anzahlungen gehen auf das Konto der erhaltenen Anzahlungen ihrer
                 Steuerbehandlung — ab {datumAT(ANZAHLUNG_BUCHT_MIT_ZAHLUNG_AB)} erst mit ihrer Zahlung, im
                 Zahlungsstapel — und werden mit der Schlussrechnung in den Erlös umgebucht; ein Storno kommt
-                als Gegenbuchung am Stornotag. <strong>Der erste Stapel gehört vor dem
+                als Gegenbuchung am Stornotag, eine Rechnungskorrektur an ihrem Tag. <strong>Der erste Stapel gehört vor dem
                 Import von deiner Kanzlei geprüft</strong> — die Konten stehen in den
                 Einstellungen und stammen von dort, nicht aus dieser App.
               </InfoHint>

@@ -167,7 +167,7 @@ export default function ZahlungFenster({
   */
   const skontoGebucht = cent((zahlungen ?? []).reduce((summe, z) => summe + (z.art === 'Skonto' ? z.betrag : 0), 0));
   const skontoTrotzRueckbuchung = skontoGebucht > 0 && (istRueckbuchung || (!!zahlungsStand && zahlstand(zahlungsStand).rest > 0
-    && (zahlungen ?? []).some((z) => z.betrag < 0 && !z.umbuchung && z.art !== 'Mahnkosten')));
+    && (zahlungen ?? []).some((z) => z.betrag < 0 && !z.umbuchung && z.art !== 'Mahnkosten' && z.art !== 'Rechnungskorrektur')));
   return (
     <>
       {/*
@@ -496,7 +496,7 @@ export default function ZahlungFenster({
               {zahlungen.map((z) => (
                 <ListRow
                   key={z.id}
-                  title={<span>{z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
+                  title={<span>{z.art === 'Rechnungskorrektur' ? `${z.betrag < 0 ? 'Aufgehobene Minderung' : 'Minderung'} ${euro(Math.abs(z.betrag))}` : z.betrag < 0 ? `Rückzahlung ${euro(-z.betrag)}` : euro(z.betrag)}</span>}
                   subtitle={
                     <Angaben teile={[
                       datumAT(z.datum),
@@ -564,7 +564,7 @@ export default function ZahlungFenster({
                         Abbrechen
                       </Button>
                     </>
-                  ) : (
+                  ) : z.art === 'Rechnungskorrektur' ? null : (
                     <LoeschenKnopf label={`Zahlung vom ${datumAT(z.datum)} löschen`} onClick={() => setZLoeschen(z.id)} />
                   )}
                 </ListRow>

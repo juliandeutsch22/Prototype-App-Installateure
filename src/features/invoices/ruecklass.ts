@@ -55,19 +55,20 @@ export function ruecklassVorgabe(
  * WOVON DER RÜCKLASS BEMESSEN IST (G-3). Diese Rechnung vor ihren Abzügen —
  * und beim Haftrücklass der Schlussrechnung dazu, was die Teilrechnungen schon
  * verrechnet haben: 80.000 € in Teilrechnungen und 20.000 € zum Schluss sind
- * 100.000 € Leistung, nicht 20.000. Dieselbe Summe rechnet die Datenbank
- * (`rechnung_anlegen`).
+ * 100.000 € Leistung, nicht 20.000. Was eine Rechnungskorrektur an einer
+ * Teilrechnung gemindert hat, ist nicht verrechnet und zählt nicht (G-10).
+ * Dieselbe Summe rechnet die Datenbank (`app.ruecklass_teile`).
  */
 export function ruecklassGrundlage(o: {
   art: RechnungsArt;
   basis: RuecklassBasis;
   summen: Pick<Invoice, 'gesamtNetto' | 'gesamtBrutto'>;
-  teile: Pick<Invoice, 'totalNetto' | 'totalBrutto' | 'gesamtNetto' | 'gesamtBrutto'>[];
+  teile: Pick<Invoice, 'totalNetto' | 'totalBrutto' | 'gesamtNetto' | 'gesamtBrutto' | 'korrekturNetto' | 'korrekturBrutto'>[];
 }): number {
   const wert = (netto?: number | null, brutto?: number | null) => (o.basis === 'netto' ? netto : brutto) ?? 0;
   const dazu = o.art === 'schluss' ? o.teile : [];
   return cent(dazu.reduce(
-    (s, t) => s + wert(t.gesamtNetto ?? t.totalNetto, t.gesamtBrutto ?? t.totalBrutto),
+    (s, t) => s + wert(t.gesamtNetto ?? t.totalNetto, t.gesamtBrutto ?? t.totalBrutto) - wert(t.korrekturNetto, t.korrekturBrutto),
     wert(o.summen.gesamtNetto, o.summen.gesamtBrutto),
   ));
 }

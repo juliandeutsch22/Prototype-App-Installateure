@@ -9,7 +9,7 @@ import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
 import { belegFirma } from '@/lib/db/aussteller';
 import { grundAus } from '@/lib/fehlerGrund';
 import type { WithId } from '@/lib/db/core';
-import type { Company, Customer, Invoice } from '@/types';
+import type { Company, Customer, Invoice, Rechnungskorrektur } from '@/types';
 import { ebiDateiname, ebInterfaceXml, ebiPruefen, type EbiEmpfaengerArt } from './ebinterface';
 import Schalter from '@/components/Schalter';
 
@@ -46,6 +46,8 @@ function dateiSpeichern(inhalt: string, name: string) {
 export default function EbInterfaceDialog({
   inv,
   storno = false,
+  korrektur = null,
+  aufgehoben = null,
   company,
   darfKundenPflegen,
   onClose,
@@ -53,6 +55,9 @@ export default function EbInterfaceDialog({
   inv: WithId<Invoice> | null;
   /** Die Stornorechnung statt der Rechnung. */
   storno?: boolean;
+  /** Eine Rechnungskorrektur zu dieser Rechnung — und die, die sie aufhebt (G-10). */
+  korrektur?: Rechnungskorrektur | null;
+  aufgehoben?: Rechnungskorrektur | null;
   company: Company | null;
   darfKundenPflegen: boolean;
   onClose: () => void;
@@ -76,7 +81,7 @@ export default function EbInterfaceDialog({
     setFirmaFehler(null);
     if (!inv || !company) return;
     let aktiv = true;
-    belegFirma(company, storno ? inv.stornoAusstellerStand : inv.ausstellerStand)
+    belegFirma(company, korrektur ? korrektur.ausstellerStand : storno ? inv.stornoAusstellerStand : inv.ausstellerStand)
       .then((f) => {
         if (aktiv) setFirma(f);
       })
@@ -86,7 +91,7 @@ export default function EbInterfaceDialog({
     return () => {
       aktiv = false;
     };
-  }, [inv, company, storno]);
+  }, [inv, company, storno, korrektur]);
 
   useEffect(() => {
     if (!inv || !company) return;
@@ -115,22 +120,22 @@ export default function EbInterfaceDialog({
   const optionen = useMemo(
     () => (inv && firma
       ? {
-          company: firma, invoice: inv, storno, empfaengerArt: art,
+          company: firma, invoice: inv, storno, korrektur, aufgehoben, empfaengerArt: art,
           auftragsreferenz: referenz, bestellposition: position, lieferantennummer: lieferant,
           kunde,
         }
       : null),
-    [inv, firma, storno, art, referenz, position, lieferant, kunde],
+    [inv, firma, storno, korrektur, aufgehoben, art, referenz, position, lieferant, kunde],
   );
   const pruefung = useMemo(() => (optionen ? ebiPruefen(optionen) : { fehler: [], hinweise: [] }), [optionen]);
   const zehnstellig = /^\d{10}$/.test(referenz.trim());
   const neueNummer = !!kunde && lieferant.trim() !== (kunde.lieferantennummer ?? '').trim();
-  const nummer = inv ? (storno ? inv.stornoNummer ?? inv.invoiceNumber : inv.invoiceNumber) : '';
+  const nummer = korrektur ? korrektur.nummer : inv ? (storno ? inv.stornoNummer ?? inv.invoiceNumber : inv.invoiceNumber) : '';
 
   return (
     <ConfirmDialog
       open={!!inv}
-      title={`E-Rechnung — ${storno ? 'Stornorechnung ' : ''}${nummer}`}
+      title={`E-Rechnung — ${korrektur ? 'Rechnungskorrektur ' : storno ? 'Stornorechnung ' : ''}${nummer}`}
       confirmLabel="Datei laden"
       confirmTone="primary"
       onCancel={onClose}

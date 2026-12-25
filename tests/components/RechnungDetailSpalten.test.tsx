@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render as rendern, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ToastProvider } from '@/components/Toast';
 import RechnungDetail from '@/features/invoices/RechnungDetail';
 import type { Invoice } from '@/types';
 
@@ -12,7 +13,7 @@ vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u', role: 
 vi.mock('@/lib/db/projects', () => ({ listProjectsByNumbers: (c: string, n: string[]) => baustellen(c, n) }));
 vi.mock('@/lib/db/customers', () => ({ kundenNachNamen: (c: string, n: string[]) => kunden(c, n) }));
 
-const render = (ui: ReactElement, pfad = '/invoices') => rendern(<MemoryRouter initialEntries={[pfad]}>{ui}</MemoryRouter>);
+const render = (ui: ReactElement, pfad = '/invoices') => rendern(<ToastProvider><MemoryRouter initialEntries={[pfad]}>{ui}</MemoryRouter></ToastProvider>);
 beforeEach(() => {
   rolle = 'Geschäftsführung';
   baustellen.mockReset().mockResolvedValue([]);

@@ -167,6 +167,19 @@ describe('Suchen oder springen', () => {
     expect(screen.getByTestId('ort')).toHaveTextContent('/invoices');
   });
 
+  it('findet die Rechnung über die Nummer ihrer Korrektur und nennt sie (G-10)', async () => {
+    nutzer = { ...nutzer, role: 'Buchhaltung' };
+    rechnungsSuche.mockResolvedValue([{
+      id: 'r9', invoiceNumber: 'RE-2026-0042', customerName: 'Familie Huber', projectNumber: '2026-014', invoiceDate: '2026-10-02',
+      korrekturNummern: 'RE-2026-0051, RE-2026-0060',
+    }]);
+    zeige();
+    await userEvent.type(screen.getByRole('combobox'), '0060');
+    const treffer = await screen.findByRole('option', { name: /RE-2026-0042/ });
+    expect(treffer).toHaveTextContent(/Rechnungskorrektur.*RE-2026-0060/);
+    expect(treffer).not.toHaveTextContent('RE-2026-0051');
+  });
+
   it('die Projektleitung mit „Rechnungen lesen“ landet in ihrer Liste, gefiltert auf die Nummer', async () => {
     nutzer = { ...nutzer, role: 'Projektleiter', rechnungenLesen: true } as AppUser;
     rechnungsSuche.mockResolvedValue([

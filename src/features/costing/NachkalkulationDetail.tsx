@@ -108,6 +108,7 @@ export default function NachkalkulationDetail({
                 k.erloesQuelle === 'Rechnungen'
                   ? (k.rechnungen === 1 ? 'aus 1 Rechnung, netto' : `aus ${k.rechnungen} Rechnungen, netto`)
                     + (k.skontoNetto > 0 ? `, ohne gewährten Skonto (${euro(k.skontoNetto)})` : '')
+                    + (k.korrekturNetto > 0 ? `, nach Rechnungskorrekturen (${euro(k.korrekturNetto)})` : '')
                   : k.erloesQuelle === 'Angebot'
                     ? 'aus dem angenommenen Angebot, netto — noch nicht verrechnet'
                     : 'kein Erlös hinterlegt — weder Rechnung noch angenommenes Angebot'

@@ -287,3 +287,36 @@ Supporteinblick nicht; `schema.test.ts` meldete es. Er steht jetzt in `202612270
 | `ruecklass` (Einheit) | 21 grün | 3 rot (Bemessung ohne die Teilrechnungen; `mahnbarAb` ohne den fällig gestellten Tag) |
 | `ruecklass`, `rechnungsvorgaben` (Probecontainer) | 18 und 9 grün | 4 rot (mit den Funktionen von vorher) |
 | `InvoicesView` (Grundlage, Angebot nach der Schlussrechnung, Fälligstellen und Zurücknehmen, nicht bei Haft und Bankgarantie) | grün, 5 neu | 2 rot (Teilrechnungen nicht übergeben) |
+
+## G-10 Teil 2 mit K-10 — die Rechnungskorrektur
+
+**Gebaut** (`20261227120000_rechnungskorrektur.sql`).
+
+- Eigener Beleg mit Nummer aus dem Rechnungskreis, Tag der Ausstellung, Bezug auf die Rechnung, Positionen und deren
+  Steuersatz. Ausgestellt aus dem Fenster der Rechnung oder aus einer Rückgabe nach der Rechnung, die damit geklärt ist.
+  Aufgehoben wird mit einem zweiten Beleg; gelöscht oder geändert wird nichts.
+- Die Rechnung bleibt eingefroren. `zahlstand_setzen` führt die Minderung neben den Zahlungen; „bezahlt“, offener
+  Betrag, Mahnlauf, Verzugszinsen, Skonto, Rücklass, Kontoauszug, Startseite und Baustellenakte rechnen mit dem, was
+  noch geschuldet ist. War die Rechnung bezahlt, entsteht ein Guthaben, das sich zurückzahlen oder umbuchen lässt.
+- Der Haftrücklass der Schlussrechnung rechnet eine geminderte Teilrechnung gemindert (`app.ruecklass_teile`,
+  `ruecklassGrundlage`); „noch offen“ beim Fälligstellen ist, was nach der Korrektur geschuldet ist.
+- Eine Schlussrechnung zieht eine geminderte Anzahlung nur gemindert ab. Die Meldung „Abzüge übersteigen die
+  Gesamtleistung“ führt jetzt über die Korrektur statt über Storno und Neuausstellung.
+- PDF, ebInterface (`CreditMemo`, bei Aufhebung mit `CancelledOriginalDocument`), Rechnungsausgangsbuch, Buchungsstapel
+  (am Tag der Korrektur, mit dem Steuercode der Rechnung), Belegarchiv, Lückenprüfung, Suche, Nachkalkulation,
+  Datenauskunft und Löschung einer Person. Im Zahlungsstapel steht sie nicht: sie ist kein Geld. Übergabegedächtnis
+  (G-9): vermerkt werden nur abgelaufene Zeiträume, eine Korrektur trägt immer den heutigen Tag — in einen übergebenen
+  Zeitraum kann keine fallen.
+- Ausstellen und Aufheben: Buchhaltung und Leitung, nicht im Supporteinblick.
+
+**Benannte Grenzen** (Grenzen-Dokument): Mehrbetrag ist eine neue Rechnung (fachlich); eine schon abgezogene Anzahlung
+wird an der Schlussrechnung korrigiert (fachlich); Storno erst nach dem Aufheben (rechtlich); ob e-Rechnung.gv.at die
+Datei annimmt, ist nicht erprobt (liegt beim BRZ; die Seiten waren von hier nicht erreichbar).
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `rechnungskorrektur` (Einheit: Zahlstand, Skonto, Mahnung, Abzug, Erlös, beide Exporte, Schema 6.1, PDF, Archiv) | 21 grün | 11 rot (jede Stelle ohne die Korrektur) |
+| `ruecklass` (Einheit, Probecontainer): Grundlage und offener Rücklass nach einer Korrektur, App und Datenbank gleich | 21 und 19 grün | je 1 rot (Teilrechnung ungemindert) |
+| `rechnungskorrektur` (Probecontainer) | 18 grün | 5 rot (Folgeregeln von vorher) |
+| `InvoicesView`, `BaustellenakteView`, `Suchfenster` | grün, 12 neu | 6 rot (Sperre im Einblick, Storno-Sperre, Akte, Suche) |
+| Menge: 60.000 Rechnungen, 20.000 Korrekturen | Monat 6 ms, eine Rechnung 7 ms, Projektleitung 16 ms, Suche 52 ms | — |

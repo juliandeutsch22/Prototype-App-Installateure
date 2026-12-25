@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { rueckgabenNachRechnung, type RueckgabeNachRechnung } from '@/lib/db/invoices';
+import { listRechnungskorrekturen, rueckgabenNachRechnung, type RueckgabeNachRechnung } from '@/lib/db/invoices';
+import { useToast } from '@/components/Toast';
+import { grundAus } from '@/lib/fehlerGrund';
+import { korrekturPdfLaden } from './belegeLaden';
 import { canInvoice } from '@/lib/permissions';
 import { canAccess } from '@/app/navigation';
 import { kundenNachNamen } from '@/lib/db/customers';
@@ -14,7 +17,7 @@ import { aktionenNachRang } from './aktionenNachRang';
 import { euro, euroBetrag } from '@/lib/betrag';
 import { datumAT, datumAusMs } from '@/lib/datum';
 import { menge, prozent } from '@/lib/menge';
-import type { Invoice, Mahnung } from '@/types';
+import type { Invoice, Mahnung, Rechnungskorrektur } from '@/types';
 import { zahlstand, zahlstandWort } from './zahlstand';
 import { ruecklassGrundlageText } from './ruecklass';
 import { todayStr } from '@/lib/time';
@@ -141,7 +144,8 @@ function useAktenZiele(inv: Invoice | null) {
  * damit die Rechnungsseite und beide Akten dasselbe zeigen. Gefragt wird nur,
  * wer Rechnungen schreibt — die Projektleitung wiese die Datenbank ab.
  */
-function useRueckgaben(id: string | undefined) {
+/* `korrekturen`: eine neue Korrektur klärt Rückgaben, ihre Aufhebung öffnet sie wieder. */
+function useRueckgaben(id: string | undefined, korrekturen: string | null | undefined) {
   const { user, einblick } = useAuth();
   const [stand, setStand] = useState<{ fuer: string; liste: RueckgabeNachRechnung[] } | null>(null);
   const darf = !!einblick || (!!user && canInvoice(user.role));
@@ -153,8 +157,39 @@ function useRueckgaben(id: string | undefined) {
       // Ohne die Liste bleibt die Rechnung lesbar; offene Rückgaben stehen auch auf der Startseite.
       .catch(() => { if (!weg) setStand(null); });
     return () => { weg = true; };
-  }, [id, darf]);
+  }, [id, darf, korrekturen]);
   return darf && stand && stand.fuer === id ? stand.liste : [];
+}
+
+/**
+ * DIE RECHNUNGSKORREKTUREN ZU DIESER RECHNUNG (G-10) — hier geladen wie die
+ * Rückgaben, damit Rechnungsseite und Akten dieselben Belege zeigen. Gefragt
+ * wird nur, wo die Rechnung welche nennt; eine neue Nummer lädt neu.
+ */
+function useKorrekturen(inv: Invoice | null) {
+  const [stand, setStand] = useState<{ fuer: string; liste: Rechnungskorrektur[] | 'fehler' } | null>(null);
+  const [anlauf, setAnlauf] = useState(0);
+  const companyId = inv?.companyId;
+  const id = inv?.id;
+  const nummern = inv?.korrekturNummern ?? '';
+  const fuer = `${id}|${nummern}`;
+  useEffect(() => {
+    if (!companyId || !id || !nummern) return;
+    let weg = false;
+    listRechnungskorrekturen(companyId, id)
+      .then((liste) => { if (!weg) setStand({ fuer: `${id}|${nummern}`, liste }); })
+      .catch(() => { if (!weg) setStand({ fuer: `${id}|${nummern}`, liste: 'fehler' }); });
+    return () => { weg = true; };
+  }, [companyId, id, nummern, anlauf]);
+  return { korrekturen: nummern && stand?.fuer === fuer ? stand.liste : [], erneut: () => setAnlauf((n) => n + 1) };
+}
+
+/** Was sich an einer Rechnungskorrektur tun lässt — fehlt, wo die Rechnung nur gelesen wird. */
+export interface KorrekturWege {
+  eRechnung: (k: Rechnungskorrektur, aufgehoben?: Rechnungskorrektur) => void;
+  aufheben?: (k: Rechnungskorrektur) => void;
+  /** Eine Korrektur über diese offenen Rückgaben ausstellen. */
+  rueckgaben?: (rs: RueckgabeNachRechnung[]) => void;
 }
 
 export default function RechnungDetail({
@@ -165,6 +200,7 @@ export default function RechnungDetail({
   onMahnungLaden,
   mahnkostenOffen = 0,
   onRueckgabe,
+  onKorrektur,
   verlauf,
   belegLaedt = false,
   belegFehler = false,
@@ -189,6 +225,7 @@ export default function RechnungDetail({
   mahnkostenOffen?: number;
   /** Eine Rückgabe klären oder wieder öffnen — fehlt, wo die Rechnung nur gelesen wird (Akte, Supporteinblick). */
   onRueckgabe?: (r: RueckgabeNachRechnung) => void;
+  onKorrektur?: KorrekturWege;
   /**
    * Der Änderungsverlauf der Rechnung samt Zahlungen und Mahnungen (M01b),
    * zugeklappt am Ende. Von außen, weil nur der Aufrufer weiß, ob die Rolle
@@ -197,7 +234,10 @@ export default function RechnungDetail({
   verlauf?: React.ReactNode;
 }) {
   const { kundeZiel, baustelleZiel } = useAktenZiele(inv);
-  const rueckgaben = useRueckgaben(inv?.id);
+  const rueckgaben = useRueckgaben(inv?.id, inv?.korrekturNummern);
+  const { korrekturen, erneut: korrekturenErneut } = useKorrekturen(inv);
+  const { company } = useAuth();
+  const toast = useToast();
   if (!inv) return null;
   const stand = zahlstand(inv);
   const name = `${ARTNAME[inv.art ?? 'einzel'] ?? 'Rechnung'} ${inv.invoiceNumber}`;
@@ -406,9 +446,10 @@ export default function RechnungDetail({
           Storno bleibt nichts zu sagen — dann auch keine leere Überschrift.
         */}
         {(stand.bezahlt > 0 || stand.guthaben > 0 || (inv.mahnkostenBetrag ?? 0) > 0 || !!inv.mahnstufe
-          || inv.cancellationNote || inv.stornoNummer) && <section className="rechnung-lesegruppe" aria-label="Zahlstand">
+          || inv.cancellationNote || inv.stornoNummer || (inv.korrekturBrutto ?? 0) > 0) && <section className="rechnung-lesegruppe" aria-label="Zahlstand">
           <h3 className="rechnung-lesetitel">Zahlstand</h3>
           <dl className="divide-y divide-line">
+            {zeile('Gemindert', (inv.korrekturBrutto ?? 0) > 0 ? `−${euro(inv.korrekturBrutto!)}` : null, true)}
             {zeile('Bezahlt', stand.bezahlt > 0 ? euro(stand.bezahlt) : null, true)}
             {zeile('Guthaben des Kunden', stand.guthaben > 0 ? euro(stand.guthaben) : null, true)}
             {/* Begleichen die Mahnung, nicht die Rechnung (09.11.2026) — darum neben „Bezahlt“, nicht darin. */}
@@ -425,6 +466,61 @@ export default function RechnungDetail({
             {zeile('Stornorechnung', inv.stornoNummer, true)}
           </dl>
         </section>}
+
+        {/* Jede Korrektur ist ein eigener Beleg — auch die aufgehobene bleibt stehen (G-10). */}
+        {inv.korrekturNummern && (
+          <section className="rechnung-lesegruppe" aria-label="Rechnungskorrekturen">
+            <h3 className="rechnung-lesetitel">Rechnungskorrekturen</h3>
+            {korrekturen === 'fehler' ? (
+              <p className="text-meta text-ink-muted">
+                {inv.korrekturNummern}: Die Belege konnten nicht geladen werden.{' '}
+                <button type="button" className="link inline-flex min-h-touch items-center" onClick={korrekturenErneut}>Erneut versuchen</button>
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {korrekturen.map((k) => {
+                  const aufgehoben = k.hebtAuf ? korrekturen.find((x) => x.id === k.hebtAuf) : undefined;
+                  const durch = korrekturen.find((x) => x.hebtAuf === k.id);
+                  return (
+                    <li key={k.id}>
+                      <div className="rechnung-detail-zeile">
+                        <span className="text-ink">
+                          {k.nummer} vom {datumAT(k.datum)}
+                          <span className="block text-meta text-ink-muted">
+                            {aufgehoben ? `hebt ${aufgehoben.nummer} auf: ` : ''}{k.grund}
+                          </span>
+                          {durch && <span className="block text-meta text-ink-muted">Aufgehoben am {datumAT(durch.datum)} mit {durch.nummer}</span>}
+                        </span>
+                        <span className="rechnung-detail-betrag">{k.brutto < 0 ? `−${euro(-k.brutto)}` : `+${euro(k.brutto)}`}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-4">
+                        {company && (
+                          <button type="button" className="link inline-flex min-h-touch items-center text-meta" aria-label={`${k.nummer} als PDF laden`}
+                            onClick={() => void korrekturPdfLaden(company, inv, k, aufgehoben)
+                              .catch((err: unknown) => toast.error(grundAus(err, 'Das PDF konnte nicht erzeugt werden.')))}>
+                            PDF laden
+                          </button>
+                        )}
+                        {onKorrektur && (
+                          <button type="button" className="link inline-flex min-h-touch items-center text-meta" aria-label={`${k.nummer} als E-Rechnung`}
+                            onClick={() => onKorrektur.eRechnung(k, aufgehoben)}>
+                            E-Rechnung …
+                          </button>
+                        )}
+                        {onKorrektur?.aufheben && !k.hebtAuf && !durch && (
+                          <button type="button" className="link inline-flex min-h-touch items-center text-meta" aria-label={`${k.nummer} aufheben`}
+                            onClick={() => onKorrektur.aufheben?.(k)}>
+                            Aufheben …
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
 
         {/*
           JEDE MAHNUNG ERNEUT LADEN — die ganze Zeile ist der Knopf. Mahnungen
@@ -468,8 +564,14 @@ export default function RechnungDetail({
             <h3 className="rechnung-lesetitel">Rückgaben nach der Rechnung</h3>
             {onRueckgabe && rueckgaben.some((r) => !r.geklaertAm) && (
               <p className="text-meta text-ink-muted">
-                Verrechnet, aber zurück im Lager: „Stornieren und neu ausstellen“ oder vermerken, wie es geklärt ist.
+                Verrechnet, aber zurück im Lager: mit einer Rechnungskorrektur mindern oder vermerken, wie es geklärt ist.
               </p>
+            )}
+            {onKorrektur?.rueckgaben && rueckgaben.some((r) => !r.geklaertAm) && (
+              <button type="button" className="link inline-flex min-h-touch items-center text-meta"
+                onClick={() => onKorrektur.rueckgaben?.(rueckgaben.filter((r) => !r.geklaertAm))}>
+                Rechnungskorrektur ausstellen …
+              </button>
             )}
             <ul className="divide-y divide-line">
               {rueckgaben.map((r) => (
@@ -486,7 +588,9 @@ export default function RechnungDetail({
                     </span>
                     {r.netto != null && <span className="rechnung-detail-betrag">{euro(r.netto)} netto</span>}
                   </div>
-                  {onRueckgabe && (
+                  {/* Mit einer Korrektur geklärt: wieder offen wird sie nur mit deren Aufhebung. */}
+                  {onRueckgabe && !(r.geklaertAm && /^Rechnungskorrektur (\S+)$/.test(r.vermerk ?? '')
+                    && (inv.korrekturNummern ?? '').includes(r.vermerk!.split(' ')[1])) && (
                     <button type="button" className="link inline-flex min-h-touch items-center text-meta" onClick={() => onRueckgabe(r)}>
                       {r.geklaertAm ? 'Wieder öffnen …' : 'Als geklärt vermerken …'}
                     </button>

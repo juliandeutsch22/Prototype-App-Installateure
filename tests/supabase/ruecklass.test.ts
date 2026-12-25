@@ -10,6 +10,8 @@ import * as rechnungen from '@/lib/db/pg/invoices';
 import { rechnungAnlegen } from './rechnungFuerPruefung';
 import { createZahlung } from '@/lib/db/pg/zahlungen';
 import { clientEinreichen } from '@/lib/db/pg/kern';
+import { ruecklassGrundlage } from '@/features/invoices/ruecklass';
+import { offenerRuecklass } from '@shared/forderungen';
 
 const BETRIEB = 'ruecklass-a';
 let buch: Konto;
@@ -213,6 +215,36 @@ describe('Haftrücklass von der ganzen Leistung (G-3)', () => {
   it('vom Netto bemessen, wenn der Vertrag es so sagt', async () => {
     await teilMitBeleg('B-G3-N');
     await expect(schluss('B-G3-N', { ruecklassGrundlage: 50000, ruecklassBasis: 'netto', ruecklassBetrag: 2500 })).resolves.toBeTruthy();
+  });
+
+  /*
+    G-10: eine Rechnungskorrektur mindert, was verrechnet ist — die Grundlage
+    ebenso, und „noch offen“ beim Fälligstellen. App und Datenbank rechnen
+    dieselbe Zahl (`ruecklassGrundlage`, `offenerRuecklass`).
+  */
+  it('eine berichtigte Teilrechnung zählt nur mit dem, was von ihr übrig ist', async () => {
+    const id = await teilMitBeleg('B-G3-K', { ruecklassArt: 'deckung', ruecklassProzent: 5, ruecklassBetrag: 2400, ruecklassBis: '2027-06-30' });
+    const mindern = (netto: number) => rechnungen.rechnungskorrekturAusstellen({
+      rechnungId: id, grund: 'Nachlass', praefix: 'RE', versuch: crypto.randomUUID(),
+      positionen: [{ label: 'Nachlass', qty: 1, unit: 'Pauschale', unitPrice: netto }],
+    });
+    await mindern(10000);
+    const [teil] = (await rechnungen.listInvoicesByIds(BETRIEB, [id]));
+    const summen = { gesamtNetto: 10000, gesamtBrutto: 12000 };
+    const brutto = ruecklassGrundlage({ art: 'schluss', basis: 'brutto', summen, teile: [teil] });
+    expect(brutto).toBe(48000);
+    expect(ruecklassGrundlage({ art: 'schluss', basis: 'netto', summen, teile: [teil] })).toBe(40000);
+    await expect(schluss('B-G3-K', { ruecklassGrundlage: 60000, ruecklassBetrag: 3000 })).rejects.toThrow(/ganzen Leistung/);
+    await expect(schluss('B-G3-K', { ruecklassGrundlage: brutto, ruecklassBetrag: 2400 })).resolves.toBeTruthy();
+
+    // 36.000 € sind noch geschuldet; bezahlt bis auf 100 € ist genau das der offene Rücklass …
+    await createZahlung(BETRIEB, { invoiceId: id, datum: '2026-09-01', betrag: 35900, art: 'Überweisung' });
+    expect(offenerRuecklass((await rechnungen.listInvoicesByIds(BETRIEB, [id]))[0])).toBe(100);
+    await expect(rechnungen.ruecklassFaelligStellen([id], '2026-09-30')).resolves.toBeUndefined();
+    // … und ohne Rest ist nichts mehr fällig zu stellen, obwohl nur 36.000 von 48.000 € geflossen sind.
+    await createZahlung(BETRIEB, { invoiceId: id, datum: '2026-09-02', betrag: 100, art: 'Überweisung' });
+    expect(offenerRuecklass((await rechnungen.listInvoicesByIds(BETRIEB, [id]))[0])).toBe(0);
+    await expect(rechnungen.ruecklassFaelligStellen([id], '2026-10-01')).rejects.toThrow(/kein Rücklass mehr offen/);
   });
 
   it('eine ältere Fassung ohne Grundlage geht bis zum Stichtag durch, danach nicht; ohne Teilrechnungen immer', async () => {

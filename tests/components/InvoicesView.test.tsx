@@ -127,6 +127,13 @@ const offeneMahnkosten = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async ()
 const zuruecknehmen = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 /** Rückgaben auf schon verrechnete Ware (G-10) — im Normalfall keine. */
 const rueckgabenZu = vi.fn<(id?: string) => Promise<unknown[]>>(async () => []);
+const korrekturenZu = vi.fn(async (id: string): Promise<unknown[]> => { void id; return []; });
+/** Rechnet wie `rechnungskorrektur_ausstellen` — die Datenbank setzt Beträge und Nummer. */
+const korrekturAusstellen = vi.fn(async (o: Record<string, unknown>) => {
+  const netto = (o.positionen as { qty: number; unitPrice: number }[]).reduce((s, p) => s + p.qty * p.unitPrice, 0);
+  return { id: 'k1', nummer: 'RE-2026-0100', grund: o.grund, netto: -netto, vat: -netto * 0.2, brutto: -netto * 1.2 } as Record<string, unknown>;
+});
+const korrekturAufheben = vi.fn(async (o: Record<string, unknown>) => { void o; return { id: 'k2', nummer: 'RE-2026-0101' }; });
 const rueckgabeKlaeren = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const rueckgabeOeffnen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const verzichten = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
@@ -308,6 +315,9 @@ vi.mock('@/lib/db/invoices', async () => {
     rueckgabenNachRechnung: (id?: string) => rueckgabenZu(id),
     rueckgabeKlaeren: (...a: unknown[]) => rueckgabeKlaeren(...a),
     rueckgabeWiederOeffnen: (id: string) => rueckgabeOeffnen(id),
+    listRechnungskorrekturen: (_c: string, id: string) => korrekturenZu(id),
+    rechnungskorrekturAusstellen: (o: Record<string, unknown>) => korrekturAusstellen(o),
+    rechnungskorrekturAufheben: (o: Record<string, unknown>) => korrekturAufheben(o),
     mahnkostenVerzichten: (...a: unknown[]) => verzichten(...a),
     mahnkostenVerzichtAufheben: (...a: unknown[]) => verzichtAufheben(...a),
     zahlstandNeuRechnen: (id: string) => zahlstandNeu(id),
@@ -4053,7 +4063,7 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
 
   it('lässt keine Rechnung anlegen, die ins Minus liefe', async () => {
     /*
-      Das wäre eine Gutschrift: Zahlungsstand, offene Posten und Mahnlauf
+      Das wäre eine negative Rechnung: Zahlungsstand, offene Posten und Mahnlauf
       rechnen alle mit einer Forderung, die man begleichen kann. Auf null
       gekappt verschwände der Betrag, den der Betrieb zurückschuldet.
     */
@@ -4066,16 +4076,17 @@ describe('Anzahlung, Teilrechnung, Schlussrechnung', () => {
     expect((bestaetigen as HTMLButtonElement).disabled).toBe(true);
 
     /*
-      DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24). Gegenprobe: vorher
-      stand hier nur, dass es nicht geht — ohne Schritte und ohne Sprung.
+      DER WEG STATT „KANN DIE APP NICHT“ (G-10, Paket 24), seit es sie gibt
+      über die Rechnungskorrektur. Gegenprobe: vorher führten vier Schritte
+      über Storno und Neuausstellung.
     */
-    expect(meldung).toHaveTextContent('Zuerst eine abgezogene Rechnung niedriger neu ausstellen');
+    expect(meldung).toHaveTextContent('Zuerst eine abgezogene Rechnung mit einer Rechnungskorrektur mindern');
     expect(screen.queryByText(/kann diese App noch nicht/)).toBeNull();
     await userEvent.click(within(meldung).getByRole('button', { name: 'Anzeigen' }));
     const schritte = within(meldung).getAllByRole('listitem').map((l) => l.textContent);
-    expect(schritte).toHaveLength(4);
-    expect(schritte[0]).toContain('Stornieren und neu ausstellen');
-    expect(schritte[2]).toContain('Guthaben zurückzahlen');
+    expect(schritte).toHaveLength(3);
+    expect(schritte[0]).toContain('Rechnungskorrektur ausstellen');
+    expect(schritte[1]).toContain('Guthaben daran zurückzahlen');
     // Der Sprung öffnet die Anzahlungsrechnung — die begonnene Schlussrechnung bleibt darunter stehen.
     await userEvent.click(screen.getByRole('button', { name: 'RE-2026-1001 öffnen' }));
     const fenster = await screen.findByRole('dialog', { name: /RE-2026-1001/ });
@@ -8032,6 +8043,189 @@ describe('Rückgabe nach der Rechnung (G-10)', () => {
     } finally {
       (authWert.user as { role: string }).role = 'Buchhaltung';
     }
+  });
+});
+
+/*
+  RECHNUNGSKORREKTUR (Paket 24, G-10 Teil 2 mit K-10).
+  Gegenprobe: ohne die Änderung gibt es weder den Menüpunkt noch den Abschnitt.
+*/
+describe('Rechnungskorrektur (G-10)', () => {
+  const rechnung = {
+    id: 'r9', companyId: 'perl', invoiceNumber: 'RE-2026-0099', projectNumber: '2026-042', customerName: 'Familie Huber',
+    invoiceDate: '2026-07-01', dueDate: '2026-07-15', vatRate: 0.2, paymentStatus: 'Offen',
+    positions: [
+      { art: 'titel', label: 'Bad', qty: 0, unit: '', unitPrice: 0, netto: 0 },
+      { label: 'Thermostatventil', qty: 5, unit: 'Stk', unitPrice: 100, netto: 450, rabattProzent: 10 },
+      { label: 'Montage', qty: 11, unit: 'Std', unitPrice: 50, netto: 550 },
+    ],
+    subtotalNetto: 1000, discount: { mode: 'percent', value: 10 }, discountAmount: 100, totalNetto: 900, totalVat: 180, totalBrutto: 1080,
+  } as unknown as Invoice & { id: string };
+  const beleg = {
+    id: 'k1', companyId: 'perl', invoiceId: 'r9', nummer: 'RE-2026-0100', datum: '2026-08-20', grund: 'Zwei Ventile zurück',
+    positionen: [{ label: 'Thermostatventil', qty: -2, unit: 'Stk', unitPrice: 81, netto: -162 }],
+    vatRate: 0.2, netto: -162, vat: -32.4, brutto: -194.4, erstelltAm: Date.UTC(2026, 7, 20, 10),
+  };
+  const gemindert = {
+    ...rechnung, korrekturNetto: 162, korrekturVat: 32.4, korrekturBrutto: 194.4, korrekturNummern: 'RE-2026-0100', bezahltBetrag: 194.4,
+  } as unknown as Invoice & { id: string };
+  beforeEach(() => {
+    rechnungen = [rechnung];
+    korrekturenZu.mockReset().mockResolvedValue([]);
+    korrekturAusstellen.mockClear();
+    korrekturAufheben.mockClear();
+    rueckgabenZu.mockReset().mockResolvedValue([]);
+  });
+  afterEach(() => { rueckgabenZu.mockReset().mockResolvedValue([]); korrekturenZu.mockReset().mockResolvedValue([]); });
+
+  const oeffnen = async () => {
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Rechnungskorrektur ausstellen …' })));
+    return screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
+  };
+  const setzen = async (feld: HTMLElement, wert: string) => { await userEvent.clear(feld); await userEvent.type(feld, wert); };
+
+  it('eine Position der Rechnung mindern: Preis nach Positions- und Rechnungsrabatt, mit Wirkung vor dem Ausstellen', async () => {
+    const dialog = await oeffnen();
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Was wird gemindert/), within(dialog).getByRole('option', { name: /^Thermostatventil/ }));
+    // 100 € − 10 % der Position − 10 % der Rechnung.
+    expect(within(dialog).getByLabelText(/^Minderung je Einheit/)).toHaveValue('81,00');
+    await setzen(within(dialog).getByLabelText(/^Menge/), '2');
+    const wirkung = within(dialog).getByLabelText('Wirkung der Korrektur');
+    expect(wirkung).toHaveTextContent(/Minderung€\s194,40davon USt €\s32,40/);
+    expect(wirkung).toHaveTextContent(/Danach offen€\s885,60/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte einen Grund angeben');
+    expect(korrekturAusstellen).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Zwei Ventile zurück');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({
+      rechnungId: 'r9', grund: 'Zwei Ventile zurück', retouren: [], versuch: expect.any(String),
+      positionen: [{ label: 'Thermostatventil', qty: 2, unit: 'Stk', unitPrice: 81 }],
+    })));
+    expect(await screen.findByText('Rechnungskorrektur RE-2026-0100 ausgestellt')).toBeInTheDocument();
+  });
+
+  it('nicht mehr, als verrechnet ist; ein Nachlass braucht seine Bezeichnung', async () => {
+    const dialog = await oeffnen();
+    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '900,01');
+    expect(await within(dialog).findByText(/Verrechnet sind noch €\s900,00 netto/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
+    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '50');
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte angeben, was gemindert wird');
+    expect(korrekturAusstellen).not.toHaveBeenCalled();
+  });
+
+  it('kam die vorige Eingabe doch an, steht das da statt einer Erfolgsmeldung', async () => {
+    korrekturAusstellen.mockResolvedValueOnce({ id: 'k1', nummer: 'RE-2026-0100', grund: 'früher', netto: -30, vat: -6, brutto: -36 });
+    const dialog = await oeffnen();
+    await userEvent.type(within(dialog).getByLabelText(/^Bezeichnung/), 'Nachlass');
+    await setzen(within(dialog).getByLabelText(/^Minderung je Einheit/), '50');
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Die vorige Eingabe ist doch angekommen: RE-2026-0100 über €\s36,00/);
+  });
+
+  it('steht an der Rechnung mit Nummer, Grund und Betrag; gemindert ist nicht bezahlt', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0099');
+    const teil = await within(fenster).findByRole('region', { name: 'Rechnungskorrekturen' });
+    await waitFor(() => expect(teil).toHaveTextContent(/RE-2026-0100 vom 20\.08\.2026/));
+    expect(teil).toHaveTextContent('Zwei Ventile zurück');
+    expect(teil).toHaveTextContent(/−€\s194,40/);
+    expect(within(teil).getByRole('button', { name: 'RE-2026-0100 als PDF laden' })).toBeInTheDocument();
+    expect(within(teil).getByRole('button', { name: 'RE-2026-0100 als E-Rechnung' })).toBeInTheDocument();
+    expect(fenster).toHaveTextContent(/Gemindert\s*−€\s194,40/);
+    expect(fenster).toHaveTextContent(/€\s885,60/);
+    expect(fenster).not.toHaveTextContent(/Bezahlt\s*€\s194,40/);
+  });
+
+  it('aufheben: mit Grund und eigenem Beleg; eine aufgehobene lässt sich nicht noch einmal aufheben', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    zeige();
+    await userEvent.click(await within(await rechnungOeffnen('RE-2026-0099')).findByRole('button', { name: 'RE-2026-0100 aufheben' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur aufheben?' });
+    expect(dialog).toHaveTextContent(/steigt damit wieder um €\s194,40/);
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'doch eingebaut');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufheben' }));
+    await waitFor(() => expect(korrekturAufheben).toHaveBeenCalledWith(expect.objectContaining({ korrekturId: 'k1', grund: 'doch eingebaut' })));
+    cleanup();
+    korrekturenZu.mockResolvedValue([beleg, { ...beleg, id: 'k2', nummer: 'RE-2026-0101', datum: '2026-08-21', hebtAuf: 'k1', grund: 'doch eingebaut', netto: 162, vat: 32.4, brutto: 194.4 }]);
+    rechnungen = [{ ...gemindert, korrekturNetto: 0, korrekturVat: 0, korrekturBrutto: 0, bezahltBetrag: 0, korrekturNummern: 'RE-2026-0100, RE-2026-0101' }];
+    zeige();
+    const teil = await within(await rechnungOeffnen('RE-2026-0099')).findByRole('region', { name: 'Rechnungskorrekturen' });
+    await waitFor(() => expect(teil).toHaveTextContent('Aufgehoben am 21.08.2026 mit RE-2026-0101'));
+    expect(teil).toHaveTextContent('hebt RE-2026-0100 auf');
+    expect(within(teil).queryByRole('button', { name: /aufheben$/ })).toBeNull();
+  });
+
+  it('eine offene Rückgabe führt mit Menge und Preis in die Korrektur und ist damit geklärt', async () => {
+    rueckgabenZu.mockResolvedValue([{
+      id: 'o1', rechnungId: 'r9', rechnungNummer: 'RE-2026-0099', kunde: 'Familie Huber', artikel: 'Thermostatventil', einheit: 'Stk',
+      // Der Betrag der Rechnungszeile, ohne den Nachlass auf die ganze Rechnung.
+      menge: 2, netto: 180, am: Date.UTC(2026, 7, 21, 10),
+    }]);
+    zeige();
+    const teil = await within(await rechnungOeffnen('RE-2026-0099')).findByRole('region', { name: 'Rückgaben nach der Rechnung' });
+    await userEvent.click(within(teil).getByRole('button', { name: 'Rechnungskorrektur ausstellen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
+    expect(within(dialog).getByLabelText(/^Bezeichnung/)).toHaveValue('Rückgabe Thermostatventil');
+    expect(within(dialog).getByLabelText(/^Menge/)).toHaveValue('2');
+    expect(within(dialog).getByLabelText(/^Minderung je Einheit/)).toHaveValue('81,00');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({ grund: 'Rückgabe von Material', retouren: ['o1'] })));
+  });
+
+  it('stornieren und neu ausstellen erst nach dem Aufheben der Korrektur', async () => {
+    rechnungen = [gemindert];
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Stornieren nicht möglich' });
+    expect(dialog).toHaveTextContent('Sie zuerst an der Rechnung aufheben');
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+  });
+
+  it('die Anzahlung, die eine Schlussrechnung abzieht, wird dort korrigiert', async () => {
+    rechnungen = [{ ...rechnung, art: 'anzahlung' }, {
+      ...rechnung, id: 'r10', invoiceNumber: 'RE-2026-0110', art: 'schluss',
+      vorrechnungen: [{ invoiceId: 'r9', invoiceNumber: 'RE-2026-0099', invoiceDate: '2026-07-01', netto: 900, vat: 180, brutto: 1080 }],
+    } as unknown as Invoice & { id: string }];
+    listInvoicesForProject.mockImplementationOnce(async () => rechnungen as never);
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Rechnungskorrektur ausstellen …' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Korrektur hier nicht möglich' });
+    expect(dialog).toHaveTextContent('gehört deshalb auf eine Korrektur zu RE-2026-0110');
+    expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
+  });
+
+  it('im Supporteinblick sichtbar, aber ohne Ausstellen und Aufheben', async () => {
+    rechnungen = [gemindert];
+    korrekturenZu.mockResolvedValue([beleg]);
+    Object.assign(authWert, { einblick: { stufe: 'lesen' } });
+    try {
+      zeige();
+      const fenster = await rechnungOeffnen('RE-2026-0099');
+      const teil = await within(fenster).findByRole('region', { name: 'Rechnungskorrekturen' });
+      await waitFor(() => expect(teil).toHaveTextContent('RE-2026-0100'));
+      expect(within(teil).queryByRole('button', { name: /aufheben$/ })).toBeNull();
+      expect(screen.queryByText('Rechnungskorrektur ausstellen …')).toBeNull();
+    } finally { delete (authWert as { einblick?: unknown }).einblick; }
+  });
+
+  it('gleich bleibt: ohne Korrektur kein Abschnitt, keine Zeile „Gemindert“ und keine Abfrage', async () => {
+    zeige();
+    const fenster = await rechnungOeffnen('RE-2026-0099');
+    expect(within(fenster).queryByRole('region', { name: 'Rechnungskorrekturen' })).toBeNull();
+    expect(fenster).not.toHaveTextContent('Gemindert');
+    expect(korrekturenZu).not.toHaveBeenCalled();
   });
 });
 

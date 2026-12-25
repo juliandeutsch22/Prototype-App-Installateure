@@ -30,6 +30,8 @@ export interface Invoice {
   ruecklassFaelligGestellt?: string | null;
   paymentStatus: 'Offen' | 'Überfällig' | 'Teilbezahlt' | 'Bezahlt' | 'Überzahlt' | 'Storniert';
   bezahltBetrag?: number;
+  /** Was Rechnungskorrekturen gemindert haben, positiv (G-10). */
+  korrekturBrutto?: number;
   mahnstufe?: number;
   gemahntAm?: string;
   mahnfrist?: string;
@@ -118,7 +120,7 @@ const runde = cent;
  * still aus dem System — der Kunde erinnert sich, der Betrieb nicht.
  */
 export interface Zahlstand {
-  /** Summe aller Eingänge, wie sie die Datenbank geführt hat. */
+  /** Summe aller Eingänge, wie sie die Datenbank geführt hat — ohne Rechnungskorrekturen: gemindert ist nicht bezahlt. */
   bezahlt: number;
   /** Was der Kunde noch schuldet. Nie negativ. */
   rest: number;
@@ -126,16 +128,23 @@ export interface Zahlstand {
   guthaben: number;
 }
 
-type Rechnung = Pick<Invoice, 'totalBrutto' | 'bezahltBetrag' | 'paymentStatus'>;
+type Rechnung = Pick<Invoice, 'totalBrutto' | 'bezahltBetrag' | 'paymentStatus' | 'korrekturBrutto'>;
 
 export function zahlstand(inv: Rechnung): Zahlstand {
-  const bezahlt = runde(inv.bezahltBetrag ?? 0);
+  /*
+    DIE RECHNUNGSKORREKTUR MINDERT DIE FORDERUNG (G-10). Die Datenbank führt
+    sie als Zeile unter den Eingängen, damit offene Posten und Mahnlauf ohne
+    weiteres Zutun stimmen; hier geht sie von beiden Seiten weg. Rest und
+    Guthaben bleiben gleich, „bezahlt“ ist wieder nur, was bezahlt wurde.
+  */
+  const korrektur = inv.korrekturBrutto ?? 0;
+  const bezahlt = runde((inv.bezahltBetrag ?? 0) - korrektur);
   /*
     Eine stornierte Rechnung fordert nichts mehr. Das ist keine Anzeigefrage:
     stünde sie mit ihrem Bruttobetrag in den offenen Posten, mahnte der Lauf
     eine Forderung an, die der Betrieb selbst zurückgenommen hat.
   */
-  const forderung = inv.paymentStatus === 'Storniert' ? 0 : runde(inv.totalBrutto ?? 0);
+  const forderung = inv.paymentStatus === 'Storniert' ? 0 : runde((inv.totalBrutto ?? 0) - korrektur);
   return {
     bezahlt,
     rest: runde(Math.max(forderung - bezahlt, 0)),
