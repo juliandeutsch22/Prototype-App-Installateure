@@ -32,7 +32,7 @@ beforeAll(async () => {
   if (error) throw error;
   artikel.push(...(data as { id: string; name: string }[]).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })).map((m) => m.id));
   const zeile = (k: Konto, i: number, mehr: Record<string, unknown>) => ({
-    company_id: B, user_id: k.uid, user_name: 'Max', material_id: artikel[i], material_name: `Artikel ${i}`, quantity: i + 1,
+    id: crypto.randomUUID(), company_id: B, user_id: k.uid, user_name: 'Max', material_id: artikel[i], material_name: `Artikel ${i}`, quantity: i + 1,
     status: 'Offen', transaction_type: 'order', project_number: null, ...mehr,
   });
   const vor = (stunden: number) => new Date(jetzt - stunden * STUNDE).toISOString();
