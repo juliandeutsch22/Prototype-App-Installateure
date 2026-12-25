@@ -91,9 +91,11 @@ export default function NotzugangZweiFaktor({ kennung, name }: { kennung: string
             onChange={(e) => setBestaetigt(e.target.checked)}
           />
           {fehler && <ErrorState message={fehler} />}
-          <Button type="submit" loading={laeuft} disabled={!uid || !grund.trim() || !rueckruf.trim() || !bestaetigt}>
-            Zweiten Faktor zurücksetzen
-          </Button>
+          <div className="fuss-aktionen">
+            <Button type="submit" loading={laeuft} disabled={!uid || !grund.trim() || !rueckruf.trim() || !bestaetigt}>
+              Zweiten Faktor zurücksetzen
+            </Button>
+          </div>
         </form>
       )}
     </div>

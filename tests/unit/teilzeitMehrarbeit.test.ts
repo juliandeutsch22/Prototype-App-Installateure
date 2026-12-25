@@ -140,7 +140,7 @@ describe('Lohn-CSV', () => {
 
   it('die Mehrarbeit steht ganz hinten und beim einzelnen Mitarbeiter, nicht bei den 50 %', async () => {
     const { buildMonthCsv, buildUserCsv } = await import('@/features/accounting/export');
-    const { calcMonthStats } = await import('@/lib/time');
+    const { calcMonthStats } = await import('@/lib/monatsauswertung');
     const mia = person(20);
     const stats = calcMonthStats(mia, monat, monat, 2026, 5, true);
     const zeilen = buildMonthCsv([{ user: mia, monthEntries: monat, stats }], 2026, 5, true, lohn).split('\n');
@@ -154,7 +154,7 @@ describe('Lohn-CSV', () => {
 
   it('Gegenprobe: bei Vollzeit steht die Spalte mit null und beim Mitarbeiter keine Zeile', async () => {
     const { buildMonthCsv, buildUserCsv } = await import('@/features/accounting/export');
-    const { calcMonthStats } = await import('@/lib/time');
+    const { calcMonthStats } = await import('@/lib/monatsauswertung');
     const max = person(38.5);
     const stats = calcMonthStats(max, monat, monat, 2026, 5, true);
     const zeilen = buildMonthCsv([{ user: max, monthEntries: monat, stats }], 2026, 5, true, lohn).split('\n');

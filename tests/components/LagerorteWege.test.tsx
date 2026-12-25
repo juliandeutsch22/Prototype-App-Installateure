@@ -29,6 +29,8 @@ let fahrzeuge: Fahrzeug[] = [];
 let amOrt: Lagerbestand[] = [];
 
 const umlagern = vi.fn();
+const KENNZEICHEN = [{ kennzeichen: 'WZ-4711B', buchungen: 12, zuletzt: '2026-11-03' }];
+let ausBuchungen = KENNZEICHEN;
 const fahrzeugSpeichern = vi.fn(async () => 'neu');
 vi.mock('@/lib/db/lagerorte', () => ({
   listLagerorte: async () => orte,
@@ -38,7 +40,7 @@ vi.mock('@/lib/db/lagerorte', () => ({
   umlagern: (...a: unknown[]) => umlagern(...a),
   fahrzeugSpeichern: (...a: unknown[]) => fahrzeugSpeichern(...(a as [])),
   bestueckungLage: vi.fn(), bestueckungSetzen: vi.fn(), bestueckungUebernehmen: vi.fn(),
-  kennzeichenAusBuchungen: async () => [{ kennzeichen: 'WZ-4711B', buchungen: 12, zuletzt: '2026-11-03' }],
+  kennzeichenAusBuchungen: async () => ausBuchungen,
 }));
 vi.mock('@/lib/db/materials', () => ({
   katalogNachIds: async () => [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 20 }],
@@ -259,6 +261,17 @@ describe('Fahrzeuge (Einstellungen)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(fahrzeugSpeichern).toHaveBeenCalledTimes(1));
     expect((fahrzeugSpeichern.mock.calls[0] as unknown[])[0]).not.toHaveProperty('weitereFahrer');
+  });
+
+  // D3-T21. Gegenprobe: davor stand das Blatt da und sagte „Kein Kennzeichen aus Buchungen …“.
+  it('das Blatt „Kennzeichen aus Buchungen“ steht nur mit Inhalt da', async () => {
+    ausBuchungen = [];
+    rolle = 'Verwaltung';
+    mit(<FahrzeugeView />);
+    expect(await screen.findByText('W-123A')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Kennzeichen aus Buchungen' })).toBeNull();
+    expect(screen.queryByText(/Kein Kennzeichen aus Buchungen/)).toBeNull();
+    ausBuchungen = KENNZEICHEN;
   });
 
   it('das Rücklagern durch den Fahrer erlaubt nur die Geschäftsführung', async () => {

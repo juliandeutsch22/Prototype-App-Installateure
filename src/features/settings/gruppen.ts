@@ -1,9 +1,9 @@
 /**
  * DIE GRUPPEN DER EINSTELLUNGEN — in der Reihenfolge, in der jemand sie
  * braucht; je Spalte der Übersicht (ab Schreibtisch zwei) die Gruppen
- * darin. Eine Quelle für die Übersicht und für die Reiter der Unterseiten:
- * dort stehen nur „Übersicht“ und die Seiten derselben Gruppe. Alle
- * fünfzehn brauchten am Schreibtisch zwei gleich laute Zeilen.
+ * darin. Eine Quelle für die Übersicht, für die Reiter der Unterseiten (am
+ * Handy und Tablet: „Übersicht“ und die Seiten derselben Gruppe) und für die
+ * Liste neben dem Inhalt (ab Schreibtisch: alle, nach Gruppen).
  */
 export const EINSTELLUNGS_GRUPPEN: { titel: string; pfade: string[] }[][] = [
   [

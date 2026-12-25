@@ -50,12 +50,16 @@
     liegt; rollt sie seitlich, rollt er mit. Alter und neuer Reiter zeigen
     so lange keine eigene Kante — es gibt genau einen Strich, und der fährt.
   */
-  .reiterleiste, .segment, .akten-bereiche, [role="tablist"] { position: relative; }
-  [data-unterlinie-weg] { border-bottom-color: transparent !important; transition: none !important; }
+  .reiterleiste, .segment, .tagwahl, .akten-bereiche, [role="tablist"] { position: relative; }
+  /* Nur die Kante wechselt hart (der Strich deckt sie); das Wort färbt sich weich um, während er fährt. */
+  [data-unterlinie-weg] { border-bottom-color: transparent !important; transition-property: color, opacity !important; }
   /* Im Segment gleitet statt des Strichs die Fläche der Auswahl; sie liegt unter den Wörtern. */
   .segment > .segment-gleiter { inset: auto; z-index: 0; pointer-events: none; transform-origin: left; }
   .segment:has(> .segment-gleiter) > button { z-index: 1; }
   .segment > [data-unterlinie-weg]::before { visibility: hidden; }
+  /* Die Tage im Wochenplan (Handy) sind Felder ohne Luft: hier gleitet die ganze Fläche samt ihrem Strich, die Felder sind so lange durchsichtig. */
+  .tagwahl > .tagwahl-gleiter { position: absolute; z-index: 0; pointer-events: none; transform-origin: left; background: var(--auswahl); box-shadow: inset 0 -2px 0 var(--petrol); }
+  .tagwahl:has(> .tagwahl-gleiter) > button { z-index: 1; background: none; box-shadow: none; }
 
   /*
     E95 — DIE AUSWAHLFLÄCHE DER UNTEREN LEISTE GLEITET (`lib/untenGleiten.ts`).
@@ -92,21 +96,11 @@
     Leiste verborgen ist); dann ist sie ohne Weg verschwunden.
   */
   /*
-    B9 — DIE HAUPTAKTION KOMMT ALS KREIS IN DEN DAUMENBEREICH (`useEinziehen`),
-    sobald ihr Platz im Seitenkopf weggerollt ist. Nur am Handy und nur, wo
-    dort noch nichts steht (Timer, Korb; D2). Knopf und Plus wechseln
-    gemeinsam die Lage und federn als eine Form herein; ihr Platz im Kopf
-    bleibt stehen, damit die Seite nicht springt. Der Schatten hängt am
-    Knopf: Schwebendes hebt sich vom Inhalt ab, das Plus oben nicht.
+    B9 — DIE HAUPTAKTION FEDERT MIT DER SEITE HEREIN (`.daumen`, lot.css):
+    Knopf und Zeichen als eine Form, einmal je Seite. Nur `transform` und
+    Deckkraft; bedienbar ist sie vom ersten Bild an.
   */
   @keyframes daumen-herein { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-  @media (max-width: 759px) {
-    .huelle:not(:has(.timer-leiste-telefon .timer-leiste, .korb)) .daumen[data-eingezogen] > * {
-      position: fixed; inset: auto 1rem var(--reiter-hoehe, 0px) auto; margin-bottom: 0.5rem; z-index: 20; width: 3rem; height: 3rem;
-      animation: daumen-herein var(--motion-einziehen) var(--ease-response);
-    }
-    .huelle:not(:has(.timer-leiste-telefon .timer-leiste, .korb)) .daumen[data-eingezogen] > :not(.daumen-symbol) { border-radius: 999px; box-shadow: var(--shadow-insel); }
-  }
 
   /*
     B12 — WÄHREND DIE SEITE GLEITET (Layout, Liste → Akte) ist `.inhalt`
@@ -121,7 +115,7 @@
   */
   .hauptflaeche:has(.inhalt[data-seitenwechsel]) { overflow-x: clip; }
   @media (max-width: 759px) {
-    .inhalt[data-seitenwechsel] .daumen[data-eingezogen] > * { opacity: 0 !important; animation: none !important; }
+    .inhalt[data-seitenwechsel] .daumen[data-symbol] { opacity: 0; animation: none; }
   }
 
   /* B8 — das Abbild des Platzhalters steht still: kein zweites Warten, kein Puls. */
@@ -134,8 +128,8 @@
       transform: translateY(120%);
       opacity: 0;
       visibility: hidden;
-      /* Lesezeit 1,2 s, dann der Weg (220 ms); unsichtbar erst danach (1,42 s). */
-      transition: transform var(--motion-overlay) var(--ease-response) 1.2s, opacity var(--motion-overlay) var(--ease-response) 1.2s, visibility 0s linear 1.42s;
+      /* Lesezeit 1,2 s, dann der Weg (340 ms); unsichtbar erst danach (1,54 s). */
+      transition: transform var(--motion-overlay) var(--ease-response) 1.2s, opacity var(--motion-overlay) var(--ease-response) 1.2s, visibility 0s linear 1.54s;
     }
   }
 }

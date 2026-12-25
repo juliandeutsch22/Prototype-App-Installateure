@@ -41,6 +41,8 @@ export function feldfehler(e: Element): string[] {
   const typ = wert(e, 'type');
   if (/checkbox|radio|file|date|time|month|color|hidden|range|password/.test(typ)) return [];
   const beschriftung = wert(e, 'label') || wert(e, 'aria-label') || wert(e, 'placeholder');
+  /* Die Einheit steht seit D3-C12 im Feld statt in Klammern hinter dem Namen — sie sagt weiter, ob es ganze Zahlen sind. */
+  const einheit = wert(e, 'einheit');
   const modus = wert(e, 'inputMode');
   const art = tastatur(e);
   const aus: string[] = [];
@@ -52,7 +54,7 @@ export function feldfehler(e: Element): string[] {
   if (/E-Mail/.test(beschriftung) && typ !== 'email' && modus !== 'email') aus.push('E-Mail ohne `type="email"`');
   if (/Minus|:Min\)/.test(beschriftung) && (/numeric|decimal/.test(modus) || art === 'ganz' || art === 'komma')) {
     aus.push('braucht Minus oder Doppelpunkt — beides fehlt der Zifferntastatur des iPhones');
-  } else if ((modus === 'numeric' || art === 'ganz') && !GANZ.test(beschriftung)) {
+  } else if ((modus === 'numeric' || art === 'ganz') && !GANZ.test(einheit ? `${beschriftung} (${einheit})` : beschriftung)) {
     aus.push('nur Ziffern: ist das sicher eine ganze Zahl? Sonst `komma`');
   }
   return aus;
@@ -98,6 +100,7 @@ describe('Tastaturen der Felder (D1-A22)', () => {
     expect(fehler('<InputField id="x" label="Angerechnet (Std:Min)" inputMode="numeric" />')).toBe(1);
     // „numeric“ hat am iPhone kein Komma: nie an einem Feld mit Nachkommastellen.
     expect(fehler('<InputField id="x" label="Menge" tastatur="ganz" />')).toBe(1);
+    expect(fehler('<InputField id="x" label="Vollzeit je Woche" einheit="Std." tastatur="ganz" />')).toBe(1);
   });
 
   it('Gegenprobe: richtig beschriebene Felder bleiben still', () => {
@@ -105,6 +108,7 @@ describe('Tastaturen der Felder (D1-A22)', () => {
     still('<InputField id="x" label="Pause (Min.)" type="number" min={0} tastatur="ganz" />');
     still('<InputField id="x" label="Material" type="search" tastatur="suche" />');
     still('<input aria-label="Suchen oder springen" {...TASTATUR.suche} enterKeyHint="go" />');
+    still('<InputField id="x" label="Frist" einheit="Tage" inputMode="numeric" />');
     still('<InputField id="x" label="Menge" inputMode="decimal" />');
     still('<InputField id="x" label="E-Mail" type="email" />');
     still('<InputField id="x" label="Notiz" />');

@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Client } from 'pg';
 import { admin, API, ANON, betriebAnlegen, konto, type Konto } from './helfer';
+import { functionRufen } from './laufzeit';
 
 const DB = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const BETRIEB = 'k8-grosse-zeile';
@@ -65,7 +66,7 @@ describe('Seiten der Ausleitung', () => {
   }, 120_000);
 
   it('die Function sichert den Betrieb vollständig', async () => {
-    const r = await fetch(`${API}/functions/v1/daten-ausleitung`, {
+    const r = await functionRufen(`${API}/functions/v1/daten-ausleitung`, {
       method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${chef.token}` },
     });
     const daten = await r.json();

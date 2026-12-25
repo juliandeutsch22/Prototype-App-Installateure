@@ -185,7 +185,7 @@ function Gruppe({
   const sichtbar = alle ? zeilen : zeilen.slice(0, GRUPPE_HOECHSTENS);
   return (
     <section aria-label={titel ?? 'Personen'}>
-      {/* Die Anzahl im Achskreis vor dem Titel (Planlinie B5) statt „Vollständig · 3“. */}
+      {/* Die Anzahl leise hinter dem Titel, wie in jeder Gruppe. */}
       {titel && <Abschnitt titel={titel} anzahl={anzahl} />}
       {sichtbar.map((z) =>
         imSupport ? (

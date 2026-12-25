@@ -146,8 +146,7 @@ export default function HeuteLeitung({
                 {weg && (
                   <h3 className="start-abschnitt">
                     {/* Personen, wie im Kopf der Karte — hier stand die Zahl der Baustellen, und „4“ oben widersprach „2“ darunter. */}
-                    <span className="achskreis">{plan.length}</span> <span>Im Einsatz</span>
-                    <span className="abschnitt-linie" aria-hidden="true" />
+                    <span className="gruppe-zahl">{plan.length}</span> <span>Im Einsatz</span>
                   </h3>
                 )}
                 <ul>

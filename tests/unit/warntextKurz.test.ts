@@ -97,6 +97,9 @@ const woerter = (s: string) => (s.match(/[\p{L}\p{N}][\p{L}\p{N}.,:/–-]*/gu) ?
 /** Attribute, deren Text nicht offen auf der Seite steht: Hilfe, „Anzeigen“, Rückfrage. */
 const NICHT_OFFEN = new Set(['hint', 'hilfe', 'einzelheiten', 'message']);
 
+/** Bausteine, deren Satz im Attribut `text` steht. */
+const SATZ_ALS_TEXT = new Set(['Auskunft', 'AnmeldeHuelle']);
+
 /** Läuft im Satz mit — ihr Text gehört zum Absatz. Andere Elemente stehen für sich und werden für sich gemessen. */
 const IM_SATZ = new Set(['span', 'b', 'strong', 'em', 'small', 'time', 'i', 'a', 'Link']);
 
@@ -146,6 +149,10 @@ export function langeTexte(datei: string, quelltext?: string): string[] {
   if (IM_FENSTER[datei]) return [];
   const gemeldet = new Set<ts.Node>();
   return elemente(datei, quelltext).flatMap((e) => {
+    // Tafel und Anmeldung bekommen ihren Satz als `text` — er steht genauso offen da wie ein Absatz (Paket 20).
+    const satz = SATZ_ALS_TEXT.has(tagName(e)) ? attribut(e, 'text') : null;
+    const alsText = satz && satz !== true ? festerText(satz, true).replace(/\s+/g, ' ').trim() : '';
+    if (woerter(alsText) > WOERTER) return [alsText.slice(0, 48).trim()];
     if (!ts.isJsxElement(e)) return [];
     const zeile = tagName(e) === 'Hinweiszeile';
     if (!zeile && !eigenerText(e)) return [];
@@ -210,7 +217,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Wiederherstellungscodes — nur jetzt zu sehen. Oh', 'bleibt: schützt vor dem Aussperren, die Codes erscheinen nie wieder'],
   ],
   'src/features/auth/ZweiFaktorSeite.tsx': [
-    ['Weder Telefon noch Code? Die Geschäftsführung od', 'bleibt: der einzige Ausweg, wenn beides fehlt; dort gibt es keine Hilfe'],
+    ['Die Geschäftsführung oder Administration deines', 'bleibt, zugeklappt unter „Weder Telefon noch Code?“ (D4-T18): der einzige Ausweg, wenn beides fehlt; dort gibt es keine Hilfe'],
   ],
   'src/features/invoices/InvoicesView.tsx': [
     ['Auf … sind … schon bezahlt. Nach dem Storno ist', 'bleibt: trägt die Entscheidung, ob das Guthaben umgebucht wird'],
@@ -238,7 +245,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Diesen Link an den Administrator weitergeben — e', 'bleibt: der Link steht nur jetzt da'],
   ],
   'src/features/plattform/Rechtstexte.tsx': [
-    ['Ändern und speichern, so oft es nötig ist. Den E', 'Paket 20: Erklärung neben dem Entwurf'],
     ['Die Geschäftsführung und die Administration jede', 'bleibt: sagt vor dem Veröffentlichen, wen der Text erreicht (Art. 28 DSGVO)'],
   ],
   'src/features/quotes/QuotesView.tsx': [
@@ -253,10 +259,6 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   ],
   'src/features/settings/LaufStatus.tsx': [
     ['Der Stand liegt im selben Projekt wie die Daten.', 'bleibt: nennt die Grenze der Sicherung'],
-  ],
-  'src/features/settings/SettingsView.tsx': [
-    ['Noch nicht hinterlegt. Solange beide Felder leer', 'Paket 20: Erklärung der Kostensätze'],
-    ['Mahnspesen gelten je Kundenart; Skonto steht mit', 'Paket 20: Erklärung'],
   ],
   'src/features/settings/SupportzugangView.tsx': [
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
@@ -273,8 +275,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
     ['Mindestens ein Bild liegt nicht mehr dort, wo de', 'bleibt: der Beleg ist nicht mehr vollständig belegbar; steht nur im Fehlerfall'],
   ],
   'src/lib/module.ts': [
-    ['Private Gespräche zu zweit oder in einer kleinen', 'Paket 20: Beschreibung in der Modulliste; der Hinweis auf §§ 96, 96a ArbVG bleibt'],
-    ['Häuser und Anlagen mit Wohnungen bzw. Einheiten', 'Paket 20: Beschreibung in der Modulliste'],
+    ['Private Gespräche zu zweit oder in einer kleinen', 'bleibt: sagt, dass auch die Geschäftsführung nicht mitliest, und trägt den Hinweis auf §§ 96, 96a ArbVG — beides gehört zur Entscheidung am Schalter'],
   ],
 };
 
@@ -328,6 +329,8 @@ describe('Textregel 3 · lange Texte stehen nicht offen auf der Seite', () => {
     expect(langeTexte('leer.tsx', `export const X = () => <EmptyState>${lang}</EmptyState>;`)).toHaveLength(1);
     expect(langeTexte('zeile.tsx', `export const X = () => <Hinweiszeile><p>${lang}</p></Hinweiszeile>;`)).toHaveLength(1);
     expect(langeTexte('zweig.tsx', `export const X = () => <p>{a ? '${lang}' : 'kurz'}</p>;`)).toHaveLength(1);
+    // Der Satz einer Tafel steht im Attribut — und trotzdem offen da.
+    expect(langeTexte('tafel.tsx', `export const X = () => <Auskunft titel="A" text="${lang}" wege={null} />;`)).toHaveLength(1);
     // Zwei kurze Sätze in eigenen Zeilen sind kein langer Text.
     expect(langeTexte('zwei.tsx', `export const X = () => <div><p>${lang.slice(0, 90)}</p><p>${lang.slice(90)}</p></div>;`)).toEqual([]);
   });

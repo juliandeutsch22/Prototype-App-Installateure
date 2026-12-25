@@ -23,7 +23,7 @@ export default function RuestlisteWahl({
 }) {
   return (
     <fieldset className="space-y-2">
-      <legend className="text-meta text-ink">
+      <legend className="feld-legende">
         <strong>Rüstliste auflösen?</strong> Nach dem Entfernen ist an diesem Tag niemand mehr auf dieser Baustelle
         eingeteilt.
       </legend>

@@ -112,7 +112,7 @@ type Eintrag = { id: string; eigene: boolean; von: string; zeit: string } & (
  * ohne Blase im Text, nur die eigenen rechts in einer kompakten warmen
  * Blase. Nachrichten derselben Person dicht hintereinander bilden eine
  * Gruppe; über ihr steht ein Kopf — bei den anderen Absenderzeichen, Name
- * und Uhrzeit (IBM Plex Mono), bei den eigenen nur die Uhrzeit. Der Tag
+ * und Uhrzeit, bei den eigenen nur die Uhrzeit. Der Tag
  * steht als leise Zeile über dem ersten Beitrag des Tages. Für die
  * Vorlesehilfe steht vor jeder Nachricht der Absender, auch „Du“; der Kopf
  * ist für sie verborgen (die Nachricht nennt Absender und Zeit selbst).

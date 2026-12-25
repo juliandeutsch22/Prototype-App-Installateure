@@ -10,8 +10,9 @@ gilt V11. Der Entwurf liegt als Bilder in `entwurf/` — Orientierung, keine
 ## Leitidee
 
 Senklot sieht aus wie der Plan eines Handwerkers, nicht wie eine
-Büro-Software von der Stange: ein leises Raster, Achskreise mit Zahlen, dünne
-Maßlinien, Mono für Gemessenes und das Senkblei, das zeigt, wo man steht.
+Büro-Software von der Stange: ein leises Raster, dünne Maßlinien,
+gleich breite Ziffern und das Senkblei, das zeigt, wo man steht. Alles andere
+ist ruhig: Rang entsteht aus Schrift, Größe und Ton, nicht aus Zeichen (E103).
 Ruhig und schmal, nicht bunt und nicht klobig: Farbe trägt Bedeutung, keine
 Dekoration.
 
@@ -56,7 +57,8 @@ Fußinsel, „Mehr“, Reiter und Ortszeile lesen daraus. Rollen und abgeschalte
 Module wirken wie bisher; hat eine Rolle in einem Bereich nur eine Seite,
 heißt der Bereich wie sie, und es gibt keine Reiter.
 
-- **Schreibtisch und Tablet:** dunkle Leiste, je Bereich eine Zeile mit
+- **Schreibtisch und Tablet:** dunkle Leiste in Petrol, das Lot darin weiß,
+  je Bereich eine Zeile mit
   Zeichen und Zahl dessen, was wartet; unten die Person (öffnet das Profil:
   Darstellung, Problem melden, Rechtstexte, Abmelden).
 - **Handy:** Fußinsel mit höchstens fünf Punkten. Monteurinnen und Monteure
@@ -66,18 +68,21 @@ heißt der Bereich wie sie, und es gibt keine Reiter.
 
 ## 3 · Der Seitenkopf
 
-Von oben: Ortszeile in Versalien (der Bereich; auf „Heute“ das Datum, in der
+Von oben: Ortszeile, 13 px und leise (der Bereich; auf „Heute“ das Datum, in der
 Planung die Kalenderwoche), Titel in Source Serif 4, rechts die eine
 Hauptaktion. Dann die Reiter des Bereichs, dann der Stand (Plankopf). Eine
 Beschreibung der Seite steht nie offen da, sie ist „Hilfe zu dieser Seite“.
 
-- **Handy:** Hilfe, ⋯ und Plus stehen in der Zeile der Ortsangabe, der Titel
-  darunter hat die ganze Breite. Legt die Hauptaktion etwas an, ist sie ein
-  **Plus** von 44 px; ihr Name bleibt der volle Text. Rollt der Kopf weg,
-  kommt derselbe Knopf als **Kreis im Daumenbereich** wieder. Über einer Seite,
-  die gerade erst aufgeht, schwebt nichts. Eine Aktion ohne Zeichen
-  („Wareneingang“) und jede Aktion einer Akte steht mit ihrem Wort unter dem
-  Titel (`PageHeader`, `useEinziehen`).
+- **Handy:** Hilfe und ⋯ stehen in der Zeile der Ortsangabe, der Titel
+  darunter hat die ganze Breite. Legt die Hauptaktion etwas an, ist sie **ein
+  runder Knopf mit Plus unten rechts** (48 px, `.daumen`), auf jeder Seite an
+  derselben Stelle, vom ersten Bild an; ihr Name bleibt der volle Text. Im Kopf
+  steht kein zweites Plus (25.12.2026, E102). Läuft der Arbeitstag, steht der
+  Kreis über dessen Leiste. Eine Aktion ohne Zeichen („Wareneingang“) und jede
+  Aktion einer Akte steht mit ihrem Wort unter dem Titel (`PageHeader`,
+  `aktionSymbol`).
+- **Jedes Plus, das allein steht, ist rund** — schwebend, in der Mitte der
+  Fußinsel und im Kopf eines Blatts (`NeuKnopf`).
 - **Akten unter 1.200 px:** der Rückweg und die Werkzeuge teilen sich die erste
   Zeile, der Titel hat darunter die ganze Breite.
 - **Gefüllt ist je Ansicht höchstens ein Knopf.** Das Plus im Kopf einer Karte
@@ -89,11 +94,29 @@ Auswahl als ruhige Fläche darin. Zwei gleich aussehende Leisten untereinander
 gibt es nicht. Eine Zahl am Reiter sagt, was dort auf jemanden wartet, nie wie
 viel es insgesamt gibt.
 
+## 3a · Die Rangfolge der Überschriften (E102, ruhiger seit E103)
+
+Jede Stufe unterscheidet sich durch Schrift, Größe **und** Ton — ohne Kreis,
+ohne Linie, ohne Versalien. Die Werte
+stehen als Tokens in `src/index.css`, jede Stufe in einer Regel.
+
+| Stufe | Schrift | Merkmal | Baustein |
+|---|---|---|---|
+| **Seite** | 28 px, ab dem Tablet 30 | Source Serif 4 | `PageHeader` |
+| **Blatt**, Fenster | 22 px | Source Serif 4, Zahl leise dahinter | `Card`, `StartKarte`, `.fenster-titel` |
+| **Neben**, Randspalte, halbes Blatt | 17 px | Source Serif 4 | `--titel-neben` |
+| **Gruppe** | 15 px, 500 | gedämpft, Zahl leise dahinter | `Abschnitt`, Gruppen der Pläne |
+| **Teil** | 15 px, 500 | Tinte | `.teil-titel` |
+
+- **Keine Versalien, keine Sperrung** — auch nicht in Spaltenköpfen und über
+  Werten (`planlinieStil.test.ts`).
+- Keine Überschrift ist kleiner als der Text, der auf sie folgt.
+- Wächter: `tests/links/rangfolge.spec.ts` misst jede Seite, auch künftige.
+
 ## 4 · Die Zeichen des Plans
 
 | Zeichen | Heißt | Baustein |
 |---|---|---|
-| **Achskreis** mit Zahl, Titel in Versalien, Linie bis zum Rand | „so viele sind es“ — Kopf eines Blatts oder Abschnitts | `Card` (`anzahl`), `Abschnitt` |
 | **Senkblei** | „hier stehst du“ — Bereich, Schritt, Tag, Stand | `--blei-form`, `Weg`, `Messlatte lot`, `LotVerlauf` |
 | **Weg** | Angebot, Baustelle, Rechnung, Bezahlt | `Weg` (`components/Lotwege.tsx`) |
 | **Messlatte** | Menge gegen Grenze, ohne Beschriftung, in Zeilen und Karten | `Messlatte` |
@@ -103,12 +126,10 @@ viel es insgesamt gibt.
 
 - Höchstens **ein** Senkblei je Aussage und Ansicht; ein Schmucklot gibt es
   nicht.
-- Ein Blatt, das selbst in Abschnitte gegliedert ist, trägt einen Titel statt
-  eines zweiten Achskopfs (`Card gliedert`); seine Zahl steht ruhig neben dem
-  Titel. Ebenso ein Blatt, dessen Titel
-  ein Name ist: Kundschaft und Betriebe stehen nicht in Versalien.
 - Eine Zahl im Titel ist `anzahl`, nie Text in Klammern (`cardAnzahl.test.ts`).
-- Plex Mono nur für Beträge, Zeiten, Mengen, Nummern.
+- Zahlen stehen in DM Sans mit gleich breiten Ziffern (`--schrift-zahl`). Plex
+  Mono nur für Zeichenfolgen, die man Zeichen für Zeichen liest: Prüfsumme,
+  Code, Startpasswort, Link (`font-mono`).
 - Kein Zeichen trägt eine Aussage allein: der Stand steht immer als Text
   daneben oder, wo kein Platz ist, im Namen für die Vorlesehilfe.
 

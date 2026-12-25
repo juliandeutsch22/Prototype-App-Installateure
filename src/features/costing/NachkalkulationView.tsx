@@ -302,7 +302,7 @@ export default function NachkalkulationView() {
 
           {/* Bündig: Baustellen als Zeilen von Kante zu Kante, darunter die
               Einschränkung als Zeile (Designlinie „Fassung 3"). */}
-          <Card title="Ergebnis je Baustelle" buendig gliedert>
+          <Card title="Ergebnis je Baustelle" buendig>
             {ergebnisse === null ? (
               <div className="p-4">
                 {/* Nicht gerechnet ist nicht „lädt noch“: ohne Ergebnis steht der Fehler, kein Platzhalter. */}

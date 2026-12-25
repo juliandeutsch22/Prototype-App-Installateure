@@ -145,8 +145,6 @@ export default function MyProjectsView() {
             <Card
               key={p.id}
               title={baustellenTitel(p)}
-              // Ein Name ist ein Titel, keine Abschnittszeile: in Versalien las sich „WOHNUNGSEIGENTÜMERGEMEINSCHAFT …“ schwer (V11).
-              gliedert
               buendig
             >
               <div className="plan-block">
@@ -231,7 +229,7 @@ export default function MyProjectsView() {
 
               {plaene.zustand === 'bereit' && planeVon(plaene, p.id).length > 0 && (
                 <div className="mb-vorort">
-                  <p className="section-label">Pläne und Dokumente</p>
+                  <p className="teil-titel">Pläne und Dokumente</p>
                   <PlaeneListe dokumente={planeVon(plaene, p.id)} />
                 </div>
               )}

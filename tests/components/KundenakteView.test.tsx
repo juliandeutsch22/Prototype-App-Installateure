@@ -321,7 +321,7 @@ describe('V11: „Offen“ zuoberst in der Übersicht', () => {
     zeige();
     const offen = await karte();
     await waitFor(() => expect(nummern(offen)).toEqual(['RE-alt', 'RE-laeuft', 'AN-versendet', 'AN-entwurf']));
-    expect(offen.querySelector('h2')).toHaveTextContent('Offen (4)');
+    expect(within(offen).getByRole('heading', { level: 2, name: /^Offen \(4\)/ })).toBeInTheDocument();
     // Die Summe aus dem Rest, nicht aus dem Rechnungsbetrag.
     expect(offen).toHaveTextContent(/€\s1.600,00 offen, davon €\s400,00 überfällig/);
     expect(within(offen).getByRole('button', { name: /RE-alt/ })).toHaveTextContent(/Rest von €\s600,00/);

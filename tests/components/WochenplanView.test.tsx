@@ -1960,7 +1960,7 @@ describe('Einsatzplanung — Planlinie', () => {
     expect(lotAn()[0]).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('die Einstufung als Achse: die Zahl im Achskreis, im Raster wie am Handy', async () => {
+  it('die Einstufung: die Zahl der Gruppe, im Raster wie am Handy', async () => {
     leute = [
       mk('u1', 'Max Mustermann'),
       { ...mk('u2', 'Erna Beispiel'), einstufung: 'helfer' } as AppUser,
@@ -1968,8 +1968,8 @@ describe('Einsatzplanung — Planlinie', () => {
     ];
     zeige();
     await screen.findByRole('row', { name: /Max Mustermann/ });
-    expect(tabelle().getByRole('button', { name: 'Helfer · 2' }).querySelector('.achskreis')).toHaveTextContent('2');
-    expect(tabelle().getByRole('button', { name: 'Facharbeiter · 1' }).querySelector('.achskreis')).toHaveTextContent('1');
+    expect(tabelle().getByRole('button', { name: 'Helfer · 2' }).querySelector('.gruppe-zahl')).toHaveTextContent('2');
+    expect(tabelle().getByRole('button', { name: 'Facharbeiter · 1' }).querySelector('.gruppe-zahl')).toHaveTextContent('1');
     const achsen = [...screen.getByRole('region', { name: 'Wochenplan als Liste' }).querySelectorAll('.tl-achse')];
     expect(achsen.map((a) => a.textContent)).toEqual(['1 Facharbeiter', '2 Helfer']);
   });

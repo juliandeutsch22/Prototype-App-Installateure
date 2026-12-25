@@ -42,7 +42,6 @@ import { datenSparen, imLeerlauf, vorladen } from '@/lib/ansichten';
 import { taktHalten } from '@/lib/takt';
 import { seitenwechselRuhe } from '@/lib/seitenRuhe';
 import { seitenRichtung } from '@/lib/seitenrichtung';
-import { DAUER, EASE } from '@/lib/bewegung';
 import ZiehenZumAktualisieren from '@/components/ZiehenZumAktualisieren';
 import { beiAktualisieren } from '@/lib/aktualisieren';
 import { abfrageSpeicher } from '@/lib/zwischenspeicher';
@@ -98,7 +97,7 @@ function ZeilenHinweis(
  * eine Zahl, heißt sie wie dort („offener Urlaubsantrag“) — sonst weiß, wer
  * sie vorgelesen bekommt, nicht, was offen ist.
  */
-function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten?: OffenePosten; auf?: 'hell' | 'dunkel' }) {
+function BereichZahl({ bereich, posten, auf }: { bereich: BereichEintrag; posten?: OffenePosten; auf?: 'insel' | 'leiste' }) {
   const mit = bereich.items.filter((i) => i.hinweis);
   if (!mit.length) return null;
   const n = hinweisSumme(mit, posten);
@@ -186,6 +185,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     (`lib/bewegungenHalten.ts`). Nach dem ersten Bild nachgeladen — vorher
     braucht sie niemand, und vor dem ersten Bild zählt jedes KB (L11).
   */
+  const wechselZeigen = useRef<typeof import('@/lib/seitenwechsel').seitenwechselZeigen>();
   useEffect(() => {
     const main = inhalt.current;
     if (!main) return undefined;
@@ -194,6 +194,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     void import('@/lib/bewegungenHalten')
       .then((m) => {
         if (vorbei) return;
+        wechselZeigen.current = m.seitenwechselZeigen;
         const inhaltAb = m.bewegungenHalten(main);
         // E95: die Auswahlfläche der unteren Leiste gleitet zum neuen Punkt.
         const leisteAb = m.untenGleitenHalten(reiterleiste.current);
@@ -362,12 +363,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [angemeldet]);
 
   /*
-    DIE NEUE SEITE BLENDET EIN (Analyse 10.10.2026): 160 ms nur über die
-    Deckkraft, ohne Bewegung. Am bestehenden Inhalt abgespielt, nicht über
-    einen neuen `key` — der baute die Seite neu auf und nähme einer Ansicht,
-    die selbst den Pfad wechselt (Angebot nach dem Speichern), ihren Zustand.
-    Vor dem Zeichnen gestartet, sonst stünde die Seite einen Augenblick voll
-    da. Bei „Bewegung reduzieren“ gar nicht.
+    DIE NEUE SEITE KOMMT WEICH (`lib/seitenwechsel.ts`): quer blendet ein, was
+    wechselt; Liste → Akte schiebt von rechts. Vor dem Zeichnen gestartet,
+    sonst stünde die Seite einen Augenblick voll da. Der Weg liegt im
+    nachgeladenen Teil — bis er da ist, wechselt die Seite ohne ihn.
   */
   const seite = useRef<HTMLDivElement>(null);
   const vorigerPfad = useRef(ort.pathname);
@@ -377,39 +376,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     vorigerPfad.current = ort.pathname;
     // Die neue Seite baut ihre Listen auf — das ist kein „diese Zeile ging“.
     seitenwechselRuhe();
-    const el = seite.current;
-    if (!el || typeof el.animate !== 'function') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    /*
-      LISTE → AKTE VON RECHTS, ZURÜCK VON LINKS (B12, 15.11.2026). Die Akte
-      schiebt sich ein Stück von rechts herein, die Liste kommt beim
-      Zurückgehen von links — die Akte geht gedanklich nach rechts hinaus,
-      wie am iPhone. Ein Stück (3 rem) und mit Einblenden, nicht über die
-      ganze Breite: die alte Seite ist schon weg (kein Abbild — das verlöre
-      Eingaben auf der neuen Seite während der Bewegung, s. Bericht), und
-      eine ganze Breite vor leerem Grund sähe aus wie ein Ladefehler.
-      Alles andere blendet nur ein, wie bisher.
-
-      Solange die Seite gleitet, ist `.inhalt` Bezugsrahmen für alles Feste
-      darin (transform); die schwebende Hauptaktion stünde dann am Ende der
-      Seite statt am Daumen. Sie blendet deshalb erst danach ein
-      (`data-seitenwechsel`, lot-bewegung.css).
-    */
-    const richtung = seitenRichtung(von, ort.pathname, navigationsArt === 'REPLACE');
-    // Dieselbe Seite, nur auf ihren Reiter weitergeleitet: die Bewegung des ersten Schritts läuft weiter.
-    if (richtung === 'weiter') return;
-    if (richtung === 'quer') {
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
-      return;
-    }
-    el.setAttribute('data-seitenwechsel', '');
-    const fahrt = el.animate(
-      [{ opacity: 0, transform: `translateX(${richtung === 'tiefer' ? '' : '-'}3rem)` }, { opacity: 1, transform: 'none' }],
-      { duration: DAUER.fenster, easing: EASE },
-    );
-    const fertig = () => el.removeAttribute('data-seitenwechsel');
-    fahrt.onfinish = fertig;
-    fahrt.oncancel = fertig;
+    if (seite.current) wechselZeigen.current?.(seite.current, von, seitenRichtung(von, ort.pathname, navigationsArt === 'REPLACE'));
   }, [ort.pathname, navigationsArt]);
 
   /*
@@ -501,7 +468,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <NaviSymbol pfad={zeichen.zeichen ?? zeichen.path} ersatz={zeichen.icon} size={18} />
         <span className="navi-text-lang">{b.label}</span>
         <span className="navi-text-kurz" aria-hidden="true">{b.short}</span>
-        <span className="navi-zahl"><BereichZahl bereich={b} posten={posten} auf="dunkel" /></span>
+        <span className="navi-zahl"><BereichZahl bereich={b} posten={posten} auf="leiste" /></span>
       </Link>
     );
   };

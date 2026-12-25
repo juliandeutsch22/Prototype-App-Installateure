@@ -152,9 +152,18 @@ export const bestellungen = alsLeer([
 ]);
 
 export const materialien = alsLeer([
-  { id: 'm1', companyId: 'perl', name: 'Kupferrohr 22 mm, Stange 5 m, hart', category: 'Rohrleitungen', stock: 4, articleNumber: 'CU-22-5H', unit: 'Stk', verkaufspreis: 38.9, einkaufspreis: 24.1 },
+  { id: 'm1', companyId: 'perl', name: 'Kupferrohr 22 mm, Stange 5 m, hart', category: 'Rohrleitungen', stock: 4, mindestmenge: 10, articleNumber: 'CU-22-5H', unit: 'Stk', verkaufspreis: 38.9, einkaufspreis: 24.1 },
   { id: 'm2', companyId: 'perl', name: 'Thermostatventil Heimeier Eclipse DN15', category: 'Armaturen', stock: 120, articleNumber: 'HEI-ECL-15', unit: 'Stk', verkaufspreis: 42.5, einkaufspreis: 27.8 },
   { id: 'm3', companyId: 'perl', name: 'Dichtungsmaterial Sortiment', category: 'Kleinmaterial', stock: 0, articleNumber: 'DICHT-SORT', unit: 'Pkg', verkaufspreis: 12.4, einkaufspreis: 6.2 },
+]);
+
+/** Das Bewegungsprotokoll eines Artikels im Lagerfenster — mit Eingang, Entnahme und Rückgabe (25.12.2026). */
+export const lagerbewegungen = alsLeer([
+  { id: 'lb5', companyId: 'perl', materialId: 'm1', art: 'entnahme', menge: -6, bestandNachher: 4, bezug: 'Baustelle B-2026-0147', grund: 'Rüstliste, eingeladen', erfasstVonName: 'Max Mustermann', createdAt: Date.now() - 86400000 },
+  { id: 'lb4', companyId: 'perl', materialId: 'm1', art: 'eingang', menge: 8, bestandNachher: 10, lieferant: 'Holter', lieferschein: 'LS-48213', erfasstVonName: 'Michaela Wagner', createdAt: Date.now() - 3 * 86400000 },
+  { id: 'lb3', companyId: 'perl', materialId: 'm1', art: 'inventur', menge: -1, bestandNachher: 2, grund: 'Monatszählung', erfasstVonName: 'Franz Hinterleitner', createdAt: Date.now() - 9 * 86400000 },
+  { id: 'lb2', companyId: 'perl', materialId: 'm1', art: 'retoure', menge: 1, bestandNachher: 3, bezug: 'Baustelle B-2026-0148', erfasstVonName: 'Anton Berger-Steinmetz', createdAt: Date.now() - 12 * 86400000 },
+  { id: 'lb1', companyId: 'perl', materialId: 'm1', art: 'anfangsbestand', menge: 2, bestandNachher: 2, erfasstVonName: 'Michaela Wagner', createdAt: Date.now() - 40 * 86400000 },
 ]);
 
 export const rechnungen = alsLeer(mit([
@@ -248,6 +257,19 @@ export const ruestlisten = alsLeer([
     ],
     geladen: { p1: { von: 'Max Mustermann', am: Date.now() - 3600000 } },
   },
+]);
+
+/** Der vereinbarte Umfang (A-10), wie ihn die Datenbank herausgibt: ohne Preise. */
+export const leistungsumfang = alsLeer([
+  { projekt: 'p1', angebot: 'q0', nummer: 'A-2026-0061', nachtrag: false, positionen: [
+    { art: 'titel' as const, label: 'Heizraum', menge: 0, einheit: '', arbeitszeit: false },
+    { art: 'position' as const, label: 'Heizkreisverteiler 6-fach mit Pumpengruppen liefern und montieren', menge: 1, einheit: 'Stk', arbeitszeit: false },
+    { art: 'position' as const, label: 'Kupferrohr 22 mm samt Dämmung', menge: 48, einheit: 'm', arbeitszeit: false },
+    { art: 'position' as const, label: 'Montagearbeiten', menge: 160, einheit: 'h', arbeitszeit: true },
+  ] },
+  { projekt: 'p1', angebot: 'q9', nummer: 'A-2026-0079', nachtrag: true, positionen: [
+    { art: 'position' as const, label: 'Hydraulischer Abgleich', menge: 1, einheit: 'pausch', arbeitszeit: false },
+  ] },
 ]);
 
 export const angebote = alsLeer(mit([

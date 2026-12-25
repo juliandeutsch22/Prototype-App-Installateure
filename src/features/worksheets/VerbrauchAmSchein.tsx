@@ -83,7 +83,7 @@ export default function VerbrauchAmSchein({ scheinId, onGeaendert }: {
     return (
       <section aria-label="Vom Lager abgebucht" className="space-y-2">
         <p className="flex flex-wrap items-center gap-1">
-          <span className="section-label">{nichts ? 'Nichts vom Lager abgebucht' : 'Vom Lager abgebucht'}</span>
+          <span className="teil-titel">{nichts ? 'Nichts vom Lager abgebucht' : 'Vom Lager abgebucht'}</span>
           {!nichts && stand.gesperrt && <InfoHint about="Buchung am Schein">Die Buchung lässt sich nicht zurücknehmen. {stand.gesperrt}.</InfoHint>}
         </p>
         {!nichts && (
@@ -154,7 +154,7 @@ export default function VerbrauchAmSchein({ scheinId, onGeaendert }: {
   return (
     <section aria-label="Verbrauch vom Lager abbuchen" className="space-y-3">
       <p className="flex flex-wrap items-center gap-1">
-        <span className="section-label">Nicht über eine Anforderung gekommen</span>
+        <span className="teil-titel">Nicht über eine Anforderung gekommen</span>
         <InfoHint about="Verbrauch am Schein">
           Der Schein trägt mehr, als für diese Baustelle ausgegeben wurde (abgeholt, eingeladen, minus
           Zurückgegebenes und was andere Scheine schon tragen). Kam es aus dem Fahrzeug oder ohne

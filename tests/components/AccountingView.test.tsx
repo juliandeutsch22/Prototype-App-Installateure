@@ -129,7 +129,7 @@ vi.mock('@/lib/db/timeEntries', () => ({
   }),
   // Die Summen, wie `baustellen_stunden` sie aus denselben Buchungen bildet.
   stundenDerBaustellen: vi.fn(async () => {
-    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/time')>('@/lib/time');
+    const { groupProjectHours } = await vi.importActual<typeof import('@/lib/monatsauswertung')>('@/lib/monatsauswertung');
     return groupProjectHours(buchungen).map((g) => ({
       projectNumber: g.projectNumber, art: 'fach', minuten: g.fachMin, userId: null, userName: '', zuletzt: '',
     }));
@@ -1148,7 +1148,7 @@ describe('Mitarbeiterübersicht: der Monat als Streifen (Runde 4, Auftrag 3.3)',
     zeichneSeite();
     await personKnopf('Neu Eingestellt');
     const gruppen = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    // Die Anzahl steht im Achskreis vor dem Titel (Planlinie B5).
+    // Die Anzahl steht als Zahl der Gruppe.
     expect(gruppen).toEqual(['2 Mit Tagen ohne Buchung', '1 Vollständig']);
     const namen = Array.from(document.querySelectorAll('.ue-name')).map((n) => n.textContent);
     expect(namen).toEqual(['Bert Dritter', 'Anna Zweite', 'Neu Eingestellt']);

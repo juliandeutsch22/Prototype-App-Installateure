@@ -58,10 +58,9 @@ describe('Braucht dich heute (V11)', () => {
   it('liegt nur für die Woche etwas an, steht es offen da, und der Titel verspricht kein „heute“', () => {
     zeige([WOCHE]);
     expect(screen.getByRole('heading', { level: 2, name: 'Braucht dich diese Woche (4)' })).toBeInTheDocument();
-    // Sichtbar steht die Zahl im Achskreis wie auf jeder Seite, nicht noch einmal in Klammern.
+    // Sichtbar steht die Zahl leise neben dem Titel wie auf jeder Seite, nicht noch einmal in Klammern.
     const kopf = screen.getByRole('heading', { level: 2 });
-    expect(kopf.querySelector('.achskreis')).toHaveTextContent(/^4$/);
-    expect(kopf.querySelector('.abschnitt-linie')).not.toBeNull();
+    expect(kopf.querySelector('.karte-anzahl')).toHaveTextContent(/^4$/);
     expect(screen.getByText('Budget')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /warten/ })).toBeNull();
     // Der Rest klappt wie bisher auf.

@@ -9,9 +9,71 @@
     .konto-gruppen .wahl-gruppe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
+  /*
+    DIE LISTE NEBEN DEM INHALT (D4-I2, ab Schreibtisch): neun Zellen breit und
+    eine Zelle Luft, damit der Inhalt auf dem Raster weiterläuft. Sie bleibt
+    beim Rollen stehen und rollt selbst, wenn das Fenster niedriger ist.
+  */
+  .bereich-rahmen { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .bereich-liste { position: sticky; top: 24px; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+  .bereich-liste .section-label { padding: 0.25rem 0.75rem; }
+  .bereich-eintrag { display: flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 0.75rem; border-radius: var(--radius-sm); font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text); }
+  .bereich-eintrag:hover { background: var(--surface-2); }
+  .bereich-eintrag:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .bereich-eintrag[aria-current='page'] { background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); font-weight: var(--gewicht-titel); color: var(--accent-deep); }
+  /* Neben der Liste reicht der Platz erst später für zwei Spalten. */
+  @media (min-width: 1200px) and (max-width: 1439px) { .bereich-rahmen .konto-gruppen { grid-template-columns: minmax(0, 1fr); } }
+  /* In der halben Breite daneben stehen Hell, Dunkel und System untereinander: zu dritt nebeneinander brachen ihre Sätze mitten im Wort. */
+  @media (min-width: 1440px) { .bereich-rahmen .konto-gruppen .wahl-gruppe { grid-template-columns: minmax(0, 1fr); } }
+  /* „Prüfen, ob Meldungen ankommen“ schließt das Blatt ab: der Abstand darunter ist der des Blatts. */
+  .konto-gruppen .weiteres { margin: 1rem 0 0; }
+
+  /* Kopf und Fuß eines Belegs unter den Feldern (D4-I4): ein Stück Papier, so breit wie das Formular. */
+  .beleg-vorschau { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 1.5rem; }
+  .beleg-papier { padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--groesse-begleit); line-height: 1.25rem; overflow-wrap: anywhere; }
+  .beleg-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid; }
+  .beleg-name { font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: var(--gewicht-titel); }
+  .beleg-logo { flex: none; max-width: 40%; height: 3rem; object-fit: contain; }
+  .beleg-fuss { display: grid; gap: 0.5rem 1rem; padding-top: 0.75rem; border-top: 1px solid; }
+  @media (min-width: 760px) { .beleg-fuss { grid-template-columns: 5fr 6fr 5fr; } }
+  /* Die Farbe steht im Feld, neben ihrem Wert (D4-T15). */
+  .farb-feld { position: relative; }
+  .farb-feld input { padding-right: 3rem; }
+  .farb-probe { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 1.5rem; height: 1.5rem; border: 1px solid var(--border-strong); border-radius: 50%; pointer-events: none; }
+
+  /*
+    Mahnspesen (D3-P12): Stufe × Kundenart. Am Handy steht je Kundenart eine
+    Gruppe (Stufe links, Feld rechts), ab 760 px beide nebeneinander — dann
+    genügen die Zeilennamen einmal. Das Etikett jedes Felds ist nur für die
+    Vorlesehilfe da.
+  */
+  .mahn-raster { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: 0.5rem 1rem; align-items: start; }
+  .mahn-titel, .mahn-kopf { grid-column: 1 / -1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
+  .mahn-kopf { color: var(--text-muted); }
+  .mahn-kopf[data-spalte='2'] { margin-top: 0.75rem; }
+  .mahn-stufe { font-size: var(--groesse-inhalt); line-height: 1.5rem; padding-block: 0.75rem; }
+  .mahn-feld span:has(> label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (min-width: 760px) {
+    .mahn-raster { grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr); }
+    .mahn-raster > * { grid-row: 1; }
+    .mahn-raster > .mahn-titel { grid-column: 1; }
+    .mahn-raster > [data-zeile='1'] { grid-row: 2; }
+    .mahn-raster > [data-zeile='2'] { grid-row: 3; }
+    .mahn-raster > [data-zeile='3'] { grid-row: 4; }
+    .mahn-raster > .mahn-stufe { grid-column: 1; }
+    .mahn-raster > .mahn-stufe[data-spalte='2'] { display: none; }
+    .mahn-raster > :is(.mahn-kopf, .mahn-feld)[data-spalte='1'] { grid-column: 2; }
+    .mahn-raster > :is(.mahn-kopf, .mahn-feld)[data-spalte='2'] { grid-column: 3; }
+    .mahn-kopf[data-spalte='2'] { margin-top: 0; }
+  }
+
+  /* Module: die Teile stehen eine Zelle weiter innen, ihre Linien ebenso (D4-I8). */
+  .zeile-teile { margin-left: 12px; border-top: 1px solid var(--border); }
+  @media (min-width: 760px) { .zeile-teile { margin-left: 24px; } }
+
   /* ── Nachrichten ──────────────────────────────────────────────────────── */
-  /* Ungelesenes fällt zuerst auf: kräftiger Kreis, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
-  .postfach-zahl .achskreis { border-width: 1.5px; font-weight: var(--gewicht-zahl); color: var(--accent-deep); }
+  /* Ungelesenes fällt zuerst auf: die gefüllte Marke wie an der Fußinsel, wo die übrigen Zeilen rechts nichts oder ein Wort tragen. */
+  .postfach-zahl > .postfach-neu { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem; border-radius: var(--radius-pill); background: var(--petrol-tief); color: var(--auf-petrol); font-size: var(--groesse-klein); line-height: 1; font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; }
   /* Der Tageswechsel auf einer Linie über die ganze Breite — im langen Verlauf beim Blättern sofort zu sehen. */
   .verlauf .verlauf-tag { align-self: stretch; align-items: center; gap: 0.75rem; }
   .verlauf .verlauf-tag::before, .verlauf .verlauf-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }
@@ -22,10 +84,30 @@
   .anmelde-buehne .anmelde-buehne-satz { max-width: none; margin-top: 0; }
   .anmelde-buehne .anmelde-buehne-fuss { margin-top: 0.25rem; font-size: var(--groesse-inhalt); }
   @media (min-width: 1200px) { .anmelde-spalte { background: var(--bg); } }
-  /* Eine Seite vor der App, schmal und mittig: die linke Kante in ganzen Zellen wie `.recht-inhalt`. */
-  .konto-tor { max-width: 36rem; margin-inline: auto; margin-left: max(0px, round(down, (100% - 36rem) / 2, 24px)); padding-bottom: 3rem; }
-  /* 22 Zellen Inhalt neben dem breiteren Polster des Schreibtischs. */
-  @media (min-width: 1200px) { .konto-tor { max-width: 38rem; margin-left: max(0px, round(down, (100% - 38rem) / 2, 24px)); } }
+  /*
+    EINE GESTALT FÜR DEN WEG IN DIE APP (D4-B12). Der Hauptknopf nimmt in der
+    schmalen Karte die ganze Breite — am Telefon trifft ihn der Daumen ohne
+    Zielen; die Linie darüber gehört zu Blättern und Fenstern, nicht hierher.
+    Darunter der Nebenweg („Passwort vergessen?“) auf jeder Seite gleich.
+  */
+  .anmelde-karte .fuss-aktionen { flex-direction: column; margin-top: 1rem; padding-top: 0; border-top: 0; }
+  .anmelde-karte .weiteres { margin: 0.5rem 0 0; }
+  /* Zwei Felder nebeneinander sind hier zu schmal für ein Passwort mit „Anzeigen“. */
+  .anmelde-karte .formular > .grid { grid-template-columns: minmax(0, 1fr); }
+  .anmelde-nebenweg { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.75rem; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; text-wrap: balance; }
+  .anmelde-nebenweg:hover { color: var(--accent-deep); }
+  .anmelde-ausgang { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 0.375rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
+
+  /* ── Auskunft: kein Zugriff, ausgeschaltet, unbekannte Adresse, Fehlertafel (V-7, D4-A3, D4-C13) ── */
+  /*
+    Ein Blatt mittig im Inhalt, die linke Kante in ganzen Zellen (wie `.recht-inhalt`).
+    20 Zellen: der längste Satz bleibt lesbar kurz, zwei Knöpfe stehen auch am Handy nebeneinander.
+  */
+  .auskunft { max-width: 30rem; margin-inline: auto; margin-left: max(0px, round(down, (100% - 30rem) / 2, 24px)); }
+  .auskunft-blatt { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem; }
+  .auskunft-text { font-size: var(--groesse-inhalt); line-height: 1.375rem; color: var(--text); overflow-wrap: anywhere; }
+  .auskunft-wege { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding-top: 0.75rem; }
+  .auskunft-neben { flex: 1 1 100%; }
 
   /* ── Annahme-Link: Summe und nächster Schritt ─────────────────────────── */
   .annahme-kopf { display: flex; flex-direction: column; gap: 1.5rem; padding-top: 1.5rem; }

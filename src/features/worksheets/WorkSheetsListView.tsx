@@ -494,10 +494,13 @@ export default function WorkSheetsListView() {
   }
 
   /*
-    DIE LISTE WARTET BEIM ERSTEN ÖFFNEN AUF DIE PRÜFUNG darüber: kam deren
-    Ergebnis später, schob es die ganze Liste nach unten (gemessen 0,5 —
-    fünfmal Googles Grenze). Nur beim ersten Mal: „Weitere Scheine laden“
-    lässt die Karte stehen.
+    BEIM ERSTEN ÖFFNEN KOMMT ALLES AUF EINMAL: der Stand im Kopf, die Prüfung
+    und die Liste, wenn beide Antworten da sind. Kam die Prüfung später, schob
+    sie die Liste nach unten. Und stand sie schon mit einem Platzhalter da,
+    rutschte die Seite in die Gegenrichtung, sobald die Scheine zuerst
+    eintrafen und es noch keinen gab (25.12.2026, je nach Reihenfolge der
+    Antworten). Nur beim ersten Mal: „Weitere Scheine laden“ und das
+    Aktualisieren lassen beides stehen.
   */
   const [erstePruefungDa, setErstePruefungDa] = useState(false);
   const pruefungBereit = ohneBuchungDB !== null && (!loading || erstePruefungDa);
@@ -505,6 +508,8 @@ export default function WorkSheetsListView() {
     if (pruefungBereit) setErstePruefungDa(true);
   }, [pruefungBereit]);
   const listeZeigen = !darfZeitenSehen || pruefungBereit || erstePruefungDa;
+  // Ohne Prüfung (Modul Zeit aus) hängt der Stand nur an den Scheinen selbst.
+  const standZeigen = darfZeitenSehen ? listeZeigen : !loading;
 
   const pruefungFehler = ohneBuchungDB === 'fehler';
   const ohneBuchung = ohneBuchungDB && ohneBuchungDB !== 'fehler' ? ohneBuchungDB : null;
@@ -1153,7 +1158,7 @@ export default function WorkSheetsListView() {
           schreibt, sah hier „Entwürfe 1“ und gleich darunter den Abschnitt
           „Entwürfe“ mit derselben Zahl.
         */
-        stand={!loading && scheine.length > 0 && (verrechnungSehen || darfZeitenSehen) ? (
+        stand={standZeigen && scheine.length > 0 && (verrechnungSehen || darfZeitenSehen) ? (
           <MetricRow label="Stand der Handwerksscheine">
             <Metric label="Entwürfe" value={entwuerfe.length} hint="noch nicht unterschrieben" />
             {unverrechnetStand && (
@@ -1177,7 +1182,7 @@ export default function WorkSheetsListView() {
         ) : undefined}
       />
 
-      {ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
+      {listeZeigen && ohneBuchungOben && !nurOhneBuchung && !nurVerbrauch && ohneBuchungKarte}
 
       {/*
         NUR DIE PRÜFUNG (P-9): von der Startseite her steht sie allein da. Die

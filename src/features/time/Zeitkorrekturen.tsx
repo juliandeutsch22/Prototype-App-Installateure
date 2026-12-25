@@ -123,7 +123,8 @@ export default function Zeitkorrekturen() {
     catch (e) { setFehler(grundAus(e, 'Der Antrag konnte nicht entschieden werden.')); throw e; } finally { setSpeichert(false); }
   }
   return <Card title={an ? 'Korrekturanträge' : 'Korrekturanträge · Archiv'} hint="Deine bisher erlaubten Korrekturen bleiben direkt möglich. Gesperrte Buchungen prüft das Büro. Verrechnete Zeiten können erst nach dem bestehenden Rechnungs-Korrekturablauf geändert werden; Abwesenheiten werden am ursprünglichen Antrag berichtigt. Erst eine tatsächliche Änderung erlaubt die Entscheidung „umgesetzt“.">
-    {an && <Schalter id="korrekturen-erledigte" label="Auch entschiedene Anträge zeigen" an={auchErledigte} onChange={(wert) => setAuchErledigte(wert)} />}
+    {/* So breit wie ein Formular (D4-B14): sonst stand der Schalter 700 px neben seinem Etikett. */}
+    {an && <div className="formular"><Schalter id="korrekturen-erledigte" label="Auch entschiedene Anträge zeigen" an={auchErledigte} onChange={(wert) => setAuchErledigte(wert)} /></div>}
     {(fehler || linkFehler) && <p role="alert" className="text-meta text-danger">{fehler ?? linkFehler}</p>}
     {!antraege.length && <p className="mt-3 text-fliess text-ink-muted">Keine offenen Korrekturanträge.</p>}
     <List>{antraege.map((a) => <ListRow key={a.id} title={`${datumAT(a.datum)} · ${String(a.vorher.user_name ?? '')}`} subtitle={<Angaben teile={[ARTNAME[a.art ?? 'aendern'], a.wunsch, STANDNAME[a.stand]]} />} onOeffnen={() => setAuswahl(a)} ausgewaehlt={auswahl?.id === a.id} pfeil />)}</List>

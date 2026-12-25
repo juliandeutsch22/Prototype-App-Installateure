@@ -75,8 +75,12 @@ export default function MusterPlanlinie() {
         ]} />
       </Card>
 
-      <Card title="V11 · Kopf eines gegliederten Blatts" anzahl={3} gliedert>
-        <p>Ein Blatt mit eigenen Abschnitten, oder eines, das den Namen einer Person oder eines Betriebs trägt, behält den schlichten Titel.</p>
+      <Card title="Rangfolge · Blatt" anzahl={3} buendig hint="Seite 28/30 px in Source Serif, Blatt 22 px in Source Serif, Gruppe 15 px gedämpft, Teil 15 px. Jede Stufe hat eine Größe und ein Merkmal, das nur ihr gehört.">
+        <Abschnitt titel="Gruppe" anzahl={2} />
+        <div className="px-4 pb-4 pt-2">
+          <h3 className="teil-titel">Teil</h3>
+          <p>Der Text darunter.</p>
+        </div>
       </Card>
 
       <Card title="Planlinie · B2 Maßlinie und B2a Saldolinie">
@@ -124,7 +128,7 @@ export default function MusterPlanlinie() {
         </p>
       </Card>
 
-      <Card title="Planlinie · B5 Achskreis und B6 Stückliste" buendig>
+      <Card title="Planlinie · B5 Gruppe und B6 Stückliste" buendig>
         <Abschnitt titel="Dringend" anzahl={2} />
         <Abschnitt titel="Diese Woche" anzahl={6} />
         <Abschnitt titel="Fassung A · ersetzt" anzahl="A" />
@@ -143,7 +147,7 @@ export default function MusterPlanlinie() {
       <Card title="Planlinie · B7 Eckmarken und B8 Hinweislinie">
         <div className="grid gap-6 md:grid-cols-2">
           <Eckmarken>
-            <p className="text-xs uppercase tracking-widest text-ink-muted">Kunde und Ort</p>
+            <p className="text-xs text-ink-muted">Kunde und Ort</p>
             <p className="mt-2">Workflow Haustechnik GmbH</p>
             <p className="text-meta text-ink-muted">Bürgergasse 7, 8200 Gleisdorf</p>
           </Eckmarken>

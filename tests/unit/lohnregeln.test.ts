@@ -150,7 +150,7 @@ describe('Überstunden in der Lohn-CSV', () => {
 
   it('stehen nur beim Modell „Tagesgrenze“ da — hinten angehängt', async () => {
     const { buildMonthCsv } = await import('@/features/accounting/export');
-    const { calcMonthStats } = await import('@/lib/time');
+    const { calcMonthStats } = await import('@/lib/monatsauswertung');
     const stats = calcMonthStats(mitarbeiter, [langerTag], [langerTag], 2026, 5, true);
     const zeilen = [{ user: mitarbeiter, monthEntries: [langerTag], stats }];
 

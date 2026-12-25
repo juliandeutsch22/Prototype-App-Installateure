@@ -16,7 +16,6 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
-import Angaben from '@/components/Angaben';
 import Card from '@/components/Card';
 import BottomSheet from '@/components/BottomSheet';
 import PageHeader from '@/components/PageHeader';
@@ -79,7 +78,17 @@ const datumKurz = (iso: string) => new Date(iso).toLocaleDateString('de-AT', { d
 const zeitKurz = (iso: string) =>
   new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+const ORT = 'Globaler Administrator';
+
 const LEER: NeuerBetrieb = { name: '', companyId: '', adminEmail: '', adminName: '', anmeldung: 'email', adminBenutzername: '', testbetrieb: false };
+
+/** Die Pflichtfelder in der Reihenfolge der Maske — das erste offene bekommt den Fehler und den Fokus. */
+const FELDER = ['name', 'companyId', 'adminName', 'adminBenutzername', 'adminEmail'] as const;
+type Eingabefeld = (typeof FELDER)[number];
+const FELD_ID: Record<Eingabefeld, string> = {
+  name: 'b-name', companyId: 'b-kennung', adminName: 'b-adminname', adminBenutzername: 'b-adminname-login', adminEmail: 'b-adminmail',
+};
+const BRAUCHBAR: NeuerBetrieb = { ...LEER, name: 'Betrieb', companyId: 'betrieb', adminName: 'Name', adminEmail: 'name@betrieb.at', adminBenutzername: 'vor.nach' };
 
 interface Angelegt {
   companyId: string;
@@ -232,13 +241,29 @@ export default function PlattformView() {
     Browser ist eine Bequemlichkeit und keine Grenze.
   */
   const eingabeFehler = betriebFehler(form);
+  /*
+    DER FEHLER STEHT AM FELD (D4-C8), und zwar erst nach dem Drücken: vorher
+    war der Knopf gesperrt, und ein Satz darüber sagte „Alle Felder ausfüllen“,
+    ohne zu zeigen, welches. Geprüft wird jedes Feld mit derselben Regel wie das
+    Ganze — die übrigen Angaben stehen dafür auf brauchbaren Werten.
+  */
+  const [fehlerFeld, setFehlerFeld] = useState<Eingabefeld | null>(null);
+  const feldFehler = (feld: Eingabefeld) => betriebFehler({ ...BRAUCHBAR, anmeldung: form.anmeldung, [feld]: form[feld] });
+  const amFeld = (feld: Eingabefeld) => {
+    const text = fehlerFeld === feld ? feldFehler(feld) : null;
+    return { fehlertext: text, angaben: text ? { 'aria-invalid': true, 'aria-describedby': `${FELD_ID[feld]}-fehler` } as const : {} };
+  };
 
   async function anlegen(e: FormEvent) {
     e.preventDefault();
     if (eingabeFehler) {
-      setFehler(eingabeFehler);
+      const feld = FELDER.find((x) => (x !== 'adminEmail' || form.anmeldung !== 'benutzername') && (x !== 'adminBenutzername' || form.anmeldung === 'benutzername') && feldFehler(x));
+      setFehler(feld ? null : eingabeFehler);
+      setFehlerFeld(feld ?? null);
+      if (feld) document.getElementById(FELD_ID[feld])?.focus();
       return;
     }
+    setFehlerFeld(null);
     setFehler(null);
     setLaeuft(true);
     try {
@@ -305,7 +330,7 @@ export default function PlattformView() {
   return (
     <PlattformHuelle bereich={bereich} onBereich={setBereich} email={plattformEmail ?? ''} onAbmelden={() => void signOut()} unten={verwaltungsfenster}>
           <Bereich offen={bereich === 'betriebe'}>
-            <PageHeader ort="Globaler Administrator" title={betriebSeite === 'neu' ? 'Betrieb anlegen' : betriebSeite === 'angelegt' ? 'Betrieb angelegt' : betriebSeite === 'geloescht' ? 'Löschprotokoll' : 'Betriebe'}
+            <PageHeader ort={betriebSeite === 'liste' ? ORT : <Dachzeile text="Zu den Betrieben" onClick={() => setBetriebSeite('liste')} />} title={betriebSeite === 'neu' ? 'Betrieb anlegen' : betriebSeite === 'angelegt' ? 'Betrieb angelegt' : betriebSeite === 'geloescht' ? 'Löschprotokoll' : 'Betriebe'}
               subtitle={betriebSeite === 'liste' ? 'Einrichten und verwalten – ohne Einblick in Betriebsinhalte.' : betriebSeite === 'neu' ? 'Betrieb und ersten Administrator gemeinsam einrichten.' : betriebSeite === 'geloescht' ? 'Gelöschte Betriebe und dauerhaft gesperrte Kennungen.' : <>Den ersten Zugang jetzt an den Administrator weitergeben.</>}
               hilfe="Dieses Konto gehört zu keinem Betrieb und sieht in keinen hinein. Betriebsinhalte bleiben nur über eine gültige Supportfreigabe oder einen protokollierten Notzugang erreichbar."
               action={betriebSeite === 'liste' ? <Button onClick={() => setBetriebSeite('neu')}>Betrieb anlegen</Button> : undefined} />
@@ -315,7 +340,7 @@ export default function PlattformView() {
                 <div>
                   <Card className="plattform-betriebsliste" title="Betriebe" anzahl={betriebe ? sichtbar.length : null}
                     action={betriebe && sichtbar.length !== betriebe.length && <span className="text-meta text-ink-muted">von {betriebe.length}</span>}
-                    hint="Name, Kennung und die Konten der Leitung — ohne Einblick in Inhalte. Hat keine Leitung eine E-Mail, gibt es für den Betrieb kein „Passwort vergessen“; dann hilft im Ernstfall nur der Notzugang." buendig>
+                    hint="Name und Kennung — ohne Einblick in Inhalte. Darunter steht nur, was abweicht; Anlegedatum und Konten der Leitung zeigt „Verwalten“. Hat keine Leitung eine E-Mail, gibt es für den Betrieb kein „Passwort vergessen“; dann hilft im Ernstfall nur der Notzugang." buendig>
                     {/* Suche und Filter im Blatt, wie über jeder Liste der App (Listenleiste). */}
                     <Listenleiste
                       reiter={
@@ -333,19 +358,14 @@ export default function PlattformView() {
                         {sichtbar.slice(0, anzahl).map((b) => (
                           <ListRow key={b.kennung} onOeffnen={() => setVerwaltet(b.kennung)}
                             title={<span>{b.name} <span className="plattform-kennung">({b.kennung})</span></span>}
-                            subtitle={<>
-                              <Angaben teile={[
-                                `angelegt am ${datumKurz(b.angelegtAm)}`,
-                                `${b.leitungskonten} ${b.leitungskonten === 1 ? 'Leitungskonto' : 'Leitungskonten'}${b.leitungskonten > 0 ? `, ${b.leitungMitMail} mit E-Mail` : ''}`,
-                              ]} />
-                              <span className="plattform-zustaende">
+                            // Nur, was abweicht (D4-T17): Anlegedatum und Konten der Leitung stehen im Fenster.
+                            subtitle={<span className="plattform-zustaende">
                                 {b.testbetrieb && <Marke>Testbetrieb</Marke>}
                                 {b.deaktiviertAm && <Warnung>deaktiviert</Warnung>}
                                 {b.loeschungGeplantFuer && <Warnung>Löschung ab {zeitKurz(b.loeschungGeplantFuer)}</Warnung>}
-                                {!b.deaktiviertAm && b.leitungMitMail === 0 && <Warnung>keine Leitung mit E-Mail</Warnung>}
+                                {!b.deaktiviertAm && b.leitungMitMail === 0 && <Warnung>{b.leitungskonten === 0 ? 'kein Leitungskonto' : 'keine Leitung mit E-Mail'}</Warnung>}
                                 {b.notzugangBis && <Warnung>Notzugang bis {zeitKurz(b.notzugangBis)}</Warnung>}
-                              </span>
-                            </>}>
+                            </span>}>
                             <Button className="plattform-verwalten max-md:border-transparent max-md:bg-transparent" variant="ghost" groesse="klein" aria-expanded={verwaltet === b.kennung} onClick={() => setVerwaltet(b.kennung)} aria-label={`${b.name} verwalten`}><span className="plattform-verwalten-text">Verwalten</span><span className="plattform-zeilenpfeil" aria-hidden="true">›</span></Button>
                             <Button className="plattform-notzugang" variant="secondary" groesse="klein" onClick={() => notzugangWaehlen(b.kennung)} aria-label={`${b.name} für den Notzugang wählen`}>Notzugang</Button>
                           </ListRow>
@@ -377,7 +397,6 @@ export default function PlattformView() {
               </div>
             </div>
             <div hidden={betriebSeite !== 'neu'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
               <div className="plattform-spalten">
                 <div>
       <Card
@@ -397,36 +416,41 @@ export default function PlattformView() {
         }
       >
         {/* Formular der Linie: höchstens 560 px (Regel 9). */}
-        <form onSubmit={anlegen} className="formular space-y-4">
+        <form onSubmit={anlegen} noValidate className="formular space-y-4">
           <FormGrid cols={1}>
-            <InputField
-              id="b-name"
-              label="Name des Betriebs"
-              placeholder="Name des Betriebs"
-              value={form.name}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  name: e.target.value,
-                  // Vorschlag aus dem Namen, solange niemand die Kennung selbst getippt hat (G21).
-                  companyId: kennungVonHand ? form.companyId : kennungVorschlag(e.target.value),
-                })
-              }
-              required
-              pflicht
-            />
-            <InputField
-              id="b-kennung"
-              label="Kennung"
-              placeholder="z. B. mustermann"
-              value={form.companyId}
-              onChange={(e) => {
-                setKennungVonHand(e.target.value !== '');
-                setForm({ ...form, companyId: e.target.value });
-              }}
-              required
-              pflicht
-            />
+            <div className="flex flex-col gap-1.5">
+              <InputField
+                id="b-name"
+                label="Name des Betriebs"
+                value={form.name}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    name: e.target.value,
+                    // Vorschlag aus dem Namen, solange niemand die Kennung selbst getippt hat (G21).
+                    companyId: kennungVonHand ? form.companyId : kennungVorschlag(e.target.value),
+                  })
+                }
+                pflicht
+                {...amFeld('name').angaben}
+              />
+              <Feldmeldung id="b-name" text={amFeld('name').fehlertext} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <InputField
+                id="b-kennung"
+                label="Kennung"
+                placeholder="z. B. mustermann"
+                value={form.companyId}
+                onChange={(e) => {
+                  setKennungVonHand(e.target.value !== '');
+                  setForm({ ...form, companyId: e.target.value });
+                }}
+                pflicht
+                {...amFeld('companyId').angaben}
+              />
+              <Feldmeldung id="b-kennung" text={amFeld('companyId').fehlertext} />
+            </div>
           <Schalter
             id="b-testbetrieb"
             label="Testbetrieb (lässt sich später ohne Übergabe und ohne Frist löschen)"
@@ -434,15 +458,18 @@ export default function PlattformView() {
             onChange={(wert) => setForm({ ...form, testbetrieb: wert })}
           />
 <h3 className="plattform-formulartitel">Erster Zugang</h3>
-            <InputField
-              id="b-adminname"
-              label="Erster Administrator"
-              placeholder="Vor- und Nachname"
-              value={form.adminName}
-              onChange={(e) => setForm({ ...form, adminName: e.target.value })}
-              required
-              pflicht
-            />
+            <div className="flex flex-col gap-1.5">
+              <InputField
+                id="b-adminname"
+                label="Erster Administrator"
+                placeholder="Vor- und Nachname"
+                value={form.adminName}
+                onChange={(e) => setForm({ ...form, adminName: e.target.value })}
+                pflicht
+                {...amFeld('adminName').angaben}
+              />
+              <Feldmeldung id="b-adminname" text={amFeld('adminName').fehlertext} />
+            </div>
             <SelectField
               id="b-anmeldung"
               label="Anmeldung mit"
@@ -453,27 +480,33 @@ export default function PlattformView() {
               <option value="benutzername">Benutzername</option>
             </SelectField>
             {form.anmeldung === 'benutzername' ? (
-              <InputField
-                id="b-adminname-login"
-                label="Benutzername"
-                placeholder="z. B. petra.perl"
-                autoComplete="off"
-                value={form.adminBenutzername ?? ''}
-                onChange={(e) => setForm({ ...form, adminBenutzername: e.target.value })}
-                required
-                pflicht
-              />
+              <div className="flex flex-col gap-1.5">
+                <InputField
+                  id="b-adminname-login"
+                  label="Benutzername"
+                  placeholder="z. B. petra.perl"
+                  autoComplete="off"
+                  value={form.adminBenutzername ?? ''}
+                  onChange={(e) => setForm({ ...form, adminBenutzername: e.target.value })}
+                  pflicht
+                  {...amFeld('adminBenutzername').angaben}
+                />
+                <Feldmeldung id="b-adminname-login" text={amFeld('adminBenutzername').fehlertext} />
+              </div>
             ) : (
-              <InputField
-                id="b-adminmail"
-                label="Dessen E-Mail"
-                type="email"
-                placeholder="name@betrieb.at"
-                value={form.adminEmail}
-                onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
-                required
-                pflicht
-              />
+              <div className="flex flex-col gap-1.5">
+                <InputField
+                  id="b-adminmail"
+                  label="Dessen E-Mail"
+                  type="email"
+                  placeholder="name@betrieb.at"
+                  value={form.adminEmail}
+                  onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
+                  pflicht
+                  {...amFeld('adminEmail').angaben}
+                />
+                <Feldmeldung id="b-adminmail" text={amFeld('adminEmail').fehlertext} />
+              </div>
             )}
           </FormGrid>
 
@@ -486,27 +519,11 @@ export default function PlattformView() {
 
           {fehler && <ErrorState message={fehler} />}
 
-          {/*
-            Der Grund für die gesperrte Schaltfläche steht daneben, nicht
-            erst nach dem Drücken. Ein Knopf, der nicht geht und nicht sagt
-            warum, ist die unangenehmste Form einer Fehlermeldung.
-          */}
-          {/*
-            Vor der ersten Eingabe kein Fehler, sondern die Anleitung: „Der
-            Betrieb braucht einen Namen." über einer leeren Maske las sich
-            wie eine Rüge für etwas, das noch niemand versucht hat (D19).
-          */}
-          {eingabeFehler && !fehler && (
-            <p className="text-meta text-ink-muted">
-              {[form.name, form.companyId, form.adminName, form.adminEmail, form.adminBenutzername].some((v) => String(v ?? '').trim() !== '')
-                ? eingabeFehler
-                : 'Alle Felder ausfüllen — dann lässt sich der Betrieb anlegen.'}
-            </p>
-          )}
-
-          <Button type="submit" variant="primary" loading={laeuft} disabled={!!eingabeFehler}>
-            Betrieb anlegen
-          </Button>
+          <div className="fuss-aktionen">
+            <Button type="submit" variant="primary" loading={laeuft}>
+              Betrieb anlegen
+            </Button>
+          </div>
         </form>
       </Card>
                 </div>
@@ -514,7 +531,6 @@ export default function PlattformView() {
               </div>
             </div>
             <div hidden={betriebSeite !== 'angelegt'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
 {angelegt.length > 0 && (
       <Card title="In dieser Sitzung angelegt" anzahl={angelegt.length}>
           {/*
@@ -567,10 +583,9 @@ export default function PlattformView() {
           </ul>
         </Card>
 )}
-              <Button onClick={() => setBetriebSeite('neu')}>Weiteren Betrieb anlegen</Button>
+              <div className="fuss-aktionen fuss-ohne-linie"><Button onClick={() => setBetriebSeite('neu')}>Weiteren Betrieb anlegen</Button></div>
             </div>
             <div hidden={betriebSeite !== 'geloescht'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
               <Card title="Gelöschte Betriebe" hint="Das Löschprotokoll enthält keine Inhalte. Diese Kennungen werden nie wieder vergeben. „Anmeldekonten offen“ heißt: der Anmeldedienst hat beim Löschen nicht für jedes Konto geantwortet. Diese Konten sind gesperrt und gehören zu keinem Betrieb; „Entfernen fortsetzen“ holt den Rest nach." buendig>
                 {kontenLauf.fehler && <ErrorState message={kontenLauf.fehler} />}
                 {kontenLauf.meldung && <p className="px-4 py-3 text-fliess text-ink" role="status">{kontenLauf.meldung}</p>}
@@ -591,7 +606,7 @@ export default function PlattformView() {
             </div>
           </Bereich>
           <Bereich offen={bereich === 'support'}>
-            <PageHeader ort="Globaler Administrator" title={supportSeite === 'notzugang' ? 'Notzugang öffnen' : supportSeite === 'passwort' ? 'Passwort neu setzen' : supportSeite === 'zweiter-faktor' ? 'Zwei-Faktor zurücksetzen' : 'Supportzugänge'}
+            <PageHeader ort={supportSeite === 'liste' ? ORT : <Dachzeile text="Zu den Supportzugängen" onClick={() => setSupportSeite('liste')} />} title={supportSeite === 'notzugang' ? 'Notzugang öffnen' : supportSeite === 'passwort' ? 'Passwort neu setzen' : supportSeite === 'zweiter-faktor' ? 'Zwei-Faktor zurücksetzen' : 'Supportzugänge'}
               subtitle="Nur ausdrücklich freigegebene oder protokollierte Zugänge."
               hilfe="Ansehen ist lesend; Mitarbeiten erlaubt die ausdrücklich freigegebenen Änderungen. Notzugänge sind lesend, höchstens 24 Stunden gültig, im Betrieb sichtbar und protokolliert."
               // Die Hauptaktion gefüllt wie in jedem Seitenkopf (E72, 09.11.2026: stand hier als einzige gerahmt).
@@ -643,7 +658,6 @@ export default function PlattformView() {
               </div><aside className="plattform-kontext" aria-label="Berechtigungen"><h2>Berechtigung ist sichtbar</h2><h3>Ansehen</h3><p>Lesender Einblick in die freigegebenen Bereiche.</p><h3>Mitarbeiten</h3><p>Änderungen nur im ausdrücklich freigegebenen Umfang.</p><h3>Notzugang</h3><p>Lesend, höchstens 24 Stunden. Wiederherstellung separat.</p></aside></div>
             </div>
             <div hidden={supportSeite !== 'notzugang'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setSupportSeite('liste')}>Zu den Supportzugängen</Button>
               <div className="plattform-spalten"><div>
       <Card
         title="Notzugang"
@@ -709,28 +723,28 @@ export default function PlattformView() {
             pflicht
           />
           {notFehler && <ErrorState message={notFehler} />}
-          <Button
-            type="submit"
-            loading={notLaeuft}
-            disabled={notForm.companyId.trim() === '' || notForm.grund.trim() === ''}
-          >
-            Notzugang öffnen
-          </Button>
+          <div className="fuss-aktionen">
+            <Button
+              type="submit"
+              loading={notLaeuft}
+              disabled={notForm.companyId.trim() === '' || notForm.grund.trim() === ''}
+            >
+              Notzugang öffnen
+            </Button>
+          </div>
         </form>
       </Card>
               </div><aside className="plattform-kontext" aria-label="Notzugang"><h2>{betriebZu(notForm.companyId)?.name ?? 'Notzugang'}</h2><p>Lesender Zugang, sichtbar und protokolliert. Der Betrieb kann ihn jederzeit beenden.</p><p>Passwort und zweiten Faktor erst über einen aktiven Notzugang wiederherstellen.</p></aside></div>
             </div>
             <div hidden={supportSeite !== 'passwort'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setSupportSeite('liste')}>Zu den Supportzugängen</Button>
               {passwortFuer && offen.some((f) => f.company_id === passwortFuer && f.notzugang) && <NotzugangPasswort key={passwortFuer} kennung={passwortFuer} name={betriebZu(passwortFuer)?.name ?? passwortFuer} />}
             </div>
             <div hidden={supportSeite !== 'zweiter-faktor'} className="plattform-teilseite space-y-6">
-              <Button variant="ghost" onClick={() => setSupportSeite('liste')}>Zu den Supportzugängen</Button>
               {zweiterFaktorFuer && offen.some((f) => f.company_id === zweiterFaktorFuer && f.notzugang) && <NotzugangZweiFaktor key={zweiterFaktorFuer} kennung={zweiterFaktorFuer} name={betriebZu(zweiterFaktorFuer)?.name ?? zweiterFaktorFuer} />}
             </div>
           </Bereich>
           <Bereich offen={bereich === 'fehler'}>
-            <PageHeader ort="Globaler Administrator" title="Fehlerprotokoll" subtitle="Meldungen und technische Vorfälle der letzten 14 Tage." hilfe="Nur ausdrücklich an den Support gesendete Meldungen. Technische Vorfälle werden nach Art und Meldung gruppiert; der bestehende Zeitraum von 14 Tagen bleibt erhalten."
+            <PageHeader ort={ORT} title="Fehlerprotokoll" subtitle="Meldungen und technische Vorfälle der letzten 14 Tage." hilfe="Nur ausdrücklich an den Support gesendete Meldungen. Technische Vorfälle werden nach Art und Meldung gruppiert; der bestehende Zeitraum von 14 Tagen bleibt erhalten."
               action={<Button variant="secondary" onClick={() => void fehlerLaden()}>Neu laden</Button>} />
       <section aria-label="Fehler aus den Betrieben" className="space-y-6">
         {fehlerFehler && <ErrorState message={fehlerFehler} onRetry={() => void fehlerLaden()} />}
@@ -739,7 +753,7 @@ export default function PlattformView() {
       </section>
           </Bereich>
           <Bereich offen={bereich === 'basiszins'}>
-            <PageHeader ort="Globaler Administrator" title="Basiszinssatz" subtitle="Zentral je Halbjahr – für alle Betriebe." />
+            <PageHeader ort={ORT} title="Basiszinssatz" subtitle="Zentral je Halbjahr – für alle Betriebe." />
             <div className="plattform-spalten"><div><BasiszinsZentral /></div><aside className="plattform-kontext"><h2>Vorrang des zentralen Satzes</h2><h3>Zentral hinterlegt</h3><p>Gilt für dieses Halbjahr in allen Betrieben.</p><h3>Zentral nicht hinterlegt</h3><p>Der Eintrag des jeweiligen Betriebs bleibt der Rückfall.</p></aside></div>
           </Bereich>
           {/* Impressum, Datenschutzerklärung und Betreiberangaben (E45) — gelten für alle Betriebe und jeden Besucher. */}
@@ -747,11 +761,21 @@ export default function PlattformView() {
             <Rechtstexte />
           </Bereich>
           <Bereich offen={bereich === 'konto'}>
-            <PageHeader ort="Globaler Administrator" title="Mein Konto" subtitle="Passwort und Zwei-Faktor-Anmeldung des Plattformkontos." />
+            <PageHeader ort={ORT} title="Mein Konto" subtitle="Passwort und Zwei-Faktor-Anmeldung des Plattformkontos." />
             <div className="plattform-spalten"><div><PasswortAendern /><ZweiFaktorKarte /><Card title="Darstellung"><DarstellungsSchalter darstellung={darstellung} onChange={setDarstellung} /></Card><Card title="Sitzung"><div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => void signOut()}>Abmelden</Button><Button variant="ghost" onClick={() => void signOut(true)}>Auf allen Geräten abmelden</Button></div></Card></div><aside className="plattform-kontext"><h2>Plattformkonto</h2><h3>Rolle</h3><p>Globaler Administrator</p><h3>Betriebszuordnung</h3><p>Keine</p><h3>Zwei-Faktor-Anmeldung</h3><p>Verpflichtend</p></aside></div>
           </Bereich>
     </PlattformHuelle>
   );
+}
+
+/** Der Rückweg steht als Zeile über dem Titel wie in jeder Akte (D4-B9); hier ein Knopf, weil die Teilseite keine eigene Adresse hat. */
+function Dachzeile({ text, onClick }: { text: string; onClick: () => void }) {
+  return <button type="button" className="seitenkopf-zurueck" onClick={onClick}><span aria-hidden="true">← </span>{text}</button>;
+}
+
+/** Die Meldung unter dem Feld, das sie meint. */
+function Feldmeldung({ id, text }: { id: string; text: string | null }) {
+  return text ? <p id={`${id}-fehler`} role="alert" className="text-meta text-danger">{text}</p> : null;
 }
 
 function Bereich({ offen, children }: { offen: boolean; children: ReactNode }) {

@@ -64,7 +64,10 @@ test('Zeitfelder: anlegen, buchen, im Büro sehen und exportieren, ändern im Ve
   await page.getByLabel('Einheit (optional)').fill('km');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText('„Kilometer“ gespeichert — Fassung 2')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Auswahl · Pflicht beim Buchen · Anwesend · alle Rollen')).toBeVisible();
+  // Vier Angaben, je Zeile ein Punkt (Punktregel, Paket 20).
+  const kostenstelleZeile = page.getByRole('listitem').filter({ hasText: 'Kostenstelle' });
+  await expect(kostenstelleZeile.getByText('Auswahl · Pflicht beim Buchen')).toBeVisible();
+  await expect(kostenstelleZeile.getByText('Anwesend · alle Rollen')).toBeVisible();
   await keineFehlermeldung(page);
 
   // 2. Der Monteur bucht mit Werten — ohne Kostenstelle geht es nicht.

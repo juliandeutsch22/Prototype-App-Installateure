@@ -173,6 +173,8 @@ const MENGE_BLEIBT: Bleibt = {
 
 /** Das Zeichen hinter der Zahl: „32,00 €“, `{betrag} €`. „78,00 €/h“ bleibt — dort ist es Teil der Einheit. */
 const EURO_DAHINTER = /[\d…]\)? €(?!\/)|^€(?!\s*[\d…−/-])/;
+/** Die Einheit im Eingabefeld (`einheit="€"`, D3-C12) beschriftet das Feld wie vorher „Stufe 1 (€)“ — sie ist kein Betrag im Text. */
+const istEinheit = (n: ts.Node): boolean => ts.isJsxAttribute(n) ? n.name.getText() === 'einheit' : ts.isStringLiteral(n) && !!n.parent && istEinheit(n.parent);
 /** Eine Menge mit Malzeichen statt Einheit: „×12“, „40 × Rohr“, „2× Dichtung“. */
 const MAL = /×/;
 
@@ -219,7 +221,7 @@ describe('Betrag und Menge im Text', () => {
   const alle = () => ANSICHTEN().flatMap((d) => texte(d));
 
   it('das Eurozeichen steht vor der Zahl', () => {
-    const funde = alle().filter((t) => EURO_DAHINTER.test(t.text)).map((t) => ({ datei: t.datei, ort: stelle(t) }));
+    const funde = alle().filter((t) => EURO_DAHINTER.test(t.text) && !istEinheit(t.knoten)).map((t) => ({ datei: t.datei, ort: stelle(t) }));
     expect(abweichungen(funde, EURO_HEUTE, EURO_BLEIBT)).toEqual([]);
   }, 60_000);
 
@@ -231,5 +233,8 @@ describe('Betrag und Menge im Text', () => {
   it('Gegenprobe: „32,00 €“ fällt auf, „€ 32,00“ und „78,00 €/h“ nicht', () => {
     for (const t of ['Pauschale 40 €', 'höchstens … € je Rechnung']) expect(EURO_DAHINTER.test(t), t).toBe(true);
     for (const t of ['€ 32,00', '… €/h', 'Betrag (€)', '78,00 €/h']) expect(EURO_DAHINTER.test(t), t).toBe(false);
+    const einheiten = (q: string) => texte('neu.tsx', q).filter((t) => t.text.trim() === '€').map((t) => istEinheit(t.knoten));
+    expect(einheiten('export const X = () => <Feld label="Betrag" einheit="€" />;')).toEqual([true]);
+    expect(einheiten('export const X = () => <p>{b}€</p>;')).toEqual([false]);
   });
 });

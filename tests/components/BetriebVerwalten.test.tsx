@@ -49,10 +49,39 @@ describe('Betrieb verwalten', () => {
     expect(screen.queryByRole('button', { name: 'Übergabe erstellen' })).not.toBeInTheDocument();
 
     await nutzer.type(screen.getByLabelText(/Grund/), 'Kündigung zum 31.10.');
+    // D4-T17: die Folgen stehen in der Rückfrage, nicht als Absatz im Fenster — und erst sie sperrt.
+    expect(screen.queryByText(/Push und Nachtlauf ruhen/)).not.toBeInTheDocument();
     await nutzer.click(knopf);
+    const frage = await screen.findByRole('dialog', { name: 'Senklot Testbetrieb GmbH deaktivieren?' });
+    expect(within(frage).getByText(/Alle Konten sind sofort gesperrt.*Push und Nachtlauf ruhen.*Jederzeit rückgängig/)).toBeInTheDocument();
+    expect(db.betriebDeaktivieren).not.toHaveBeenCalled();
+    await nutzer.click(within(frage).getByRole('button', { name: 'Betrieb deaktivieren' }));
     expect(db.betriebDeaktivieren).toHaveBeenCalledWith('senklot-test', 'Kündigung zum 31.10.');
     expect(geaendert).toHaveBeenCalled();
     expect(await screen.findByText(/Alle Konten sind gesperrt/)).toBeInTheDocument();
+  });
+
+  it('„Abbrechen“ in der Rückfrage lässt den Betrieb aktiv und den Grund stehen', async () => {
+    const nutzer = userEvent.setup();
+    zeige({});
+    await nutzer.type(screen.getByLabelText(/Grund/), 'Kündigung');
+    await nutzer.click(screen.getByRole('button', { name: 'Deaktivieren' }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    expect(db.betriebDeaktivieren).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Grund/)).toHaveValue('Kündigung');
+  });
+
+  // D4-B8: ein Fuß nach der Regel, ohne eine Aktion zu verlegen (E-B20).
+  it('der Fuß: das Seltene zuerst, „Deaktivieren“ als Knopf rechts, kein ⋯', () => {
+    zeige({});
+    const fuss = screen.getByRole('button', { name: 'Deaktivieren' }).closest('.fensteraktionen') as HTMLElement;
+    expect(within(fuss).getAllByRole('button').map((b) => b.textContent)).toEqual(['Als Testbetrieb kennzeichnen', 'Deaktivieren']);
+  });
+
+  it('nennt im Fenster, was die Zeile der Liste nicht mehr sagt', () => {
+    zeige({ leitungskonten: 2, leitungMitMail: 1 });
+    expect(screen.getByText(/angelegt am 01\.09\.2026/)).toBeInTheDocument();
+    expect(screen.getByText(/2 Leitungskonten, 1 mit E-Mail/)).toBeInTheDocument();
   });
 
   it('deaktiviert ohne Übergabe: Löschung planen ist gesperrt und sagt warum', async () => {
@@ -107,7 +136,7 @@ describe('Betrieb verwalten', () => {
   it('mit Übergabe: planen mit Frist (vorgeschlagen 30 Tage)', async () => {
     const nutzer = userEvent.setup();
     zeige({ deaktiviertAm: '2026-10-01T08:00:00Z', exportAm: '2026-10-01T09:00:00Z' });
-    expect(screen.getByLabelText('Frist (Tage)')).toHaveValue(30);
+    expect(screen.getByLabelText('Frist')).toHaveValue(30);
     await nutzer.type(screen.getByLabelText(/Grund/), 'Antrag vom 01.10.');
     await nutzer.click(screen.getByRole('button', { name: 'Löschung planen' }));
     expect(db.loeschungPlanen).toHaveBeenCalledWith('senklot-test', 'Antrag vom 01.10.', 30);
@@ -115,7 +144,7 @@ describe('Betrieb verwalten', () => {
 
   it('ein Testbetrieb: ohne Übergabe, Frist ab 0 Tagen', () => {
     zeige({ deaktiviertAm: '2026-10-01T08:00:00Z', testbetrieb: true });
-    expect(screen.getByLabelText('Frist (Tage)')).toHaveValue(0);
+    expect(screen.getByLabelText('Frist')).toHaveValue(0);
     expect(screen.queryByText(/Vorher braucht der Betrieb seine Übergabe/)).not.toBeInTheDocument();
   });
 
@@ -184,6 +213,7 @@ describe('Betrieb verwalten', () => {
     zeige({});
     await nutzer.type(screen.getByLabelText(/Grund/), 'x');
     await nutzer.click(screen.getByRole('button', { name: 'Deaktivieren' }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Betrieb deaktivieren' }));
     expect(await screen.findByText('Das darf nur die Plattform')).toBeInTheDocument();
   });
 });

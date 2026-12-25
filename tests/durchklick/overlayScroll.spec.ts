@@ -41,9 +41,8 @@ test('im Blatt wischen scrollt das Blatt, nicht die Seite dahinter', async ({ pa
   const seite = () => page.evaluate(() => Math.round(window.scrollY));
 
   /*
-    Die Seite steht bei 300 px: die schwebende Hauptaktion ist zum Kreis
-    rechts eingezogen (B9), und nur der Kreis nimmt Tipps an — dort tippt
-    man, nicht in die Mitte der früheren Beschriftung.
+    Die Hauptaktion schwebt am Handy als runder Knopf (E102): getippt wird
+    auf seine Mitte.
   */
   const neu = page.getByRole('button', { name: 'Neuer Kunde' }).last();
   const knopf = (await neu.boundingBox())!;

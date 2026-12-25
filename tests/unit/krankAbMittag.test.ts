@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buchungKonflikt, tageMitEchterDoppelung } from '@/lib/tagesbuchungen';
-import { calcMonthStats, calcOverallSaldo, todayStr } from '@/lib/time';
+import { calcOverallSaldo, todayStr } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { tagesgutschriftMin } from '@shared/arbeitszeit';
 import { summeDerTage, tagesauswertung } from '@/features/accounting/tagesauswertung';
 import { grenzfaelle } from '@/features/accounting/arbeitszeitGrenzen';

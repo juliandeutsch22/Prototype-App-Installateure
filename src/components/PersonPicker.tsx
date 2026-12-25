@@ -108,7 +108,7 @@ export default function PersonPicker({
 
   return (
     <fieldset>
-      <legend className="flex flex-wrap items-center gap-2 text-meta font-normal text-ink">
+      <legend className="feld-legende flex flex-wrap items-center gap-2">
         {legend}
         {selected.length > 0 && <Marke>{selected.length} ausgewählt</Marke>}
       </legend>

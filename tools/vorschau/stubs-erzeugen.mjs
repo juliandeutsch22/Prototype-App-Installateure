@@ -83,8 +83,7 @@ const DATEN = {
     brach das Lager beim Tippen ab (`treffer.keys`, 09.11.2026).
   */
   // Lagerbewegungen sind keine Artikel: mit `*` stand „undefined NaN Stk“ im Artikelfenster (13.11.2026).
-  // `alleLagerbewegungen` (M-12, CSV des Protokolls) ist eine Liste — als NOOP brach der Download ab (29.11.2026).
-  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: '[]', alleLagerbewegungen: '[]', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
+  materials: { '*': 'D.materialien', nummernTreffer: 'new Map()', listLagerbewegungen: 'D.lagerbewegungen', alleLagerbewegungen: 'D.lagerbewegungen', katalogNachIds: 'D.materialien', katalogNachNamen: 'D.materialien' },
   // Kennzeichen-Vorschläge der Fahrzeuge: eine Liste; als NOOP brach /settings/fahrzeuge ab (13.11.2026).
   lagerorte: {
     kennzeichenAusBuchungen: '[]',
@@ -196,7 +195,11 @@ const DATEN = {
   */
   scheinKlaerfach: { offeneKlaerfaelle: '[]', eigenerKlaerfall: 'null' },
   // Annahme per Link (K-4): die Rücktrittsfristen einer Baustelle sind eine Liste, der Kopf der AGB-Datei ist leer.
-  angebotLinks: { baustelleRuecktrittsfrist: '[]', annahmeAgbKopf: 'null' },
+  angebotLinks: {
+    baustelleRuecktrittsfrist: '[]', annahmeAgbKopf: 'null',
+    // „Angebote nachfassen“ (A-16): das versendete Beispielangebot, abgelaufen — als NOOP fehlte das Thema auf der Startseite.
+    angeboteOffenStand: "{ abgelaufen: { anzahl: 1, zeilen: D.angebote.slice(0, 1).map((q) => ({ id: q.id, nummer: q.quoteNumber, kunde: q.customerName, seit: q.validUntil })) }, bald: { anzahl: 0, zeilen: [] }, entwurf: { anzahl: 0, zeilen: [] } }",
+  },
   // Runde 4: Termine im Wochenplan, Monat und Tag planen.
   termine: { listTermineImZeitraum: 'D.termine', listTermineDerBaustelle: 'D.termine', listTermineDesKunden: 'D.termine' },
   // Die Einsätze einer Baustelle sind geteilt (V10, 13.11.2026): als NOOP stürzte die Baustellenakte ab.
@@ -333,7 +336,13 @@ const FEST = {
     "    aktiv: alle.filter((p) => p.status === 'Aktiv').length, ende: 0, gesamt: alle.length, neuesteNummern: alle.map((p) => p.projectNumber) });\n" +
     '};\n' +
     'export const baustellenBudgetLage = () => A({ ueber: 0, nah: 0, nummern: [] });\n' +
-    'export const baustellenBeobachten = () => () => {};\n',
+    'export const baustellenBeobachten = () => () => {};\n' +
+    /*
+      Der vereinbarte Umfang (A-10), nur für die gefragten Baustellen: mit `*`
+      kamen Baustellen statt Angeboten zurück, und Handwerksschein und „Meine
+      Baustellen“ stürzten ab („reading 'filter'“, 25.12.2026).
+    */
+    'export const listLeistungsumfang = (ids: string[]) => A(D.leistungsumfang.filter((u) => ids.includes(u.projekt)));\n',
   /* Die offenen Forderungen der Startseite (Edge Function seit 15.11.2026): dieselbe Regel über die Beispielrechnungen. */
   forderungen:
     "import { forderungsStand } from '@shared/forderungen';\n" +

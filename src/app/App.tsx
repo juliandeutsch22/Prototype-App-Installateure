@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import MarkenBand from '@/components/MarkenBand';
 import EinblickProtokoll from '@/components/EinblickProtokoll';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
@@ -40,9 +39,10 @@ import { ANNAHME_PFAD } from '@/features/quotes/annahmePfad';
   vorher wurde sie doch nachgeladen, ein zusätzlicher Weg durchs Netz vor
   dem ersten Bild für jeden, der nicht angemeldet ist).
 */
+import AnmeldeHuelle from '@/features/auth/AnmeldeHuelle';
 import LoginPage from '@/features/auth/LoginPage';
 import { ansicht, nebenbei, vollstaendig } from '@/lib/ansichten';
-import { inDerselbenGruppe } from '@/features/settings/gruppen';
+import { EINSTELLUNGS_GRUPPEN, inDerselbenGruppe } from '@/features/settings/gruppen';
 // Ausserhalb der Anmeldung: das Impressum muss jeder lesen können, auch ohne Konto.
 const ImpressumView = lazy(() => import('@/features/recht/ImpressumView'));
 const DatenschutzView = lazy(() => import('@/features/recht/DatenschutzView'));
@@ -67,6 +67,7 @@ const PlattformView = lazy(() => import('@/features/plattform/PlattformView'));
 */
 const SicherungErinnerung = lazy(() => nebenbei(() => import('@/components/SicherungErinnerung')));
 const MusterView = lazy(() => import('@/features/muster/MusterView'));
+const UnbekannteSeite = lazy(() => vollstaendig(import('./UnbekannteSeite')));
 const DashboardView = ansicht('/', () => import('@/features/dashboard/DashboardView'));
 const TimeView = ansicht('/time', () => import('@/features/time/TimeView'));
 const OrderView = ansicht('/material', () => import('@/features/orders/OrderView'));
@@ -154,8 +155,8 @@ function AppInhalt() {
     DIE PLATTFORMSEITE HAT IHRE EIGENE ADRESSE (Testbericht 30.09.2026, G21).
     Sie wird ohne Routen gezeigt; die Adresse blieb deshalb nach dem Anmelden
     auf /login und nach „Einblick beenden“ auf der letzten Unterseite des
-    Betriebs stehen. Läuft ein Einblick, führt die Sammelroute von
-    /plattform ohnehin auf die Startseite.
+    Betriebs stehen. Läuft ein Einblick, führt eine eigene Route von
+    /plattform auf die Startseite.
   */
   useEffect(() => {
     if (!loading && plattformAdmin && !einblick && ort.pathname !== '/plattform' && ort.pathname !== '/_muster'
@@ -221,10 +222,7 @@ function AppInhalt() {
       <ErrorBoundary ohneMelden>
         {/* Auch beim Warten ein Ausgang: der Knopf der Seite selbst kommt erst mit ihr. */}
         <Suspense fallback={(
-          <div className="p-6">
-            <LoadingState label="Wird geladen …" />
-            <button type="button" className="link inline-flex min-h-touch items-center text-meta" onClick={() => void signOut()}>Abmelden</button>
-          </div>
+          <AnmeldeHuelle titel="Zwei-Faktor-Anmeldung" onAbmelden={() => void signOut()}><LoadingState label="Wird geladen …" /></AnmeldeHuelle>
         )}>
           <ZweiFaktorTor
             bedarf={zweiterFaktor}
@@ -240,17 +238,23 @@ function AppInhalt() {
 
   if (passwortFaellig) {
     return (
-      // Derselbe Rahmen wie die Zwei-Faktor-Seite davor: Raster und Blatt gehören zur App (V11).
-      <div className="hauptflaeche recht-flaeche"><main className="inhalt konto-tor"><div className="space-y-6">
-        <MarkenBand />
-        <header className="space-y-1">
-          <h1 className="font-titel text-2xl font-normal text-ink-deep">Willkommen</h1>
-          <p className="text-meta text-ink-muted">
-            {passwortFaellig === 'start'
-              ? 'Du bist mit einem Startpasswort angemeldet. Vergib zuerst ein eigenes — danach geht es weiter.'
-              : 'Vergib zuerst ein Passwort. Danach geht es weiter.'}
-          </p>
-        </header>
+      // Derselbe Rahmen wie Anmeldung und zweiter Faktor davor (D4-B12).
+      <AnmeldeHuelle
+        titel="Willkommen"
+        text={passwortFaellig === 'start'
+          ? 'Du bist mit einem Startpasswort angemeldet. Vergib zuerst ein eigenes — danach geht es weiter.'
+          : 'Vergib zuerst ein Passwort. Danach geht es weiter.'}
+        /*
+          EIN AUSGANG. Wer auf einem gemeinsamen Gerät mit dem falschen Konto
+          hereinkommt — der Kollege hatte sich nicht abgemeldet, oder der Link
+          war für jemand anderen —, stand hier fest: nur das Passwortformular,
+          kein Weg hinaus (Prüflauf L3). Abmelden verlangt kein Passwort.
+        */
+        abmeldenFrage="Nicht dein Konto?"
+        onAbmelden={() => {
+          void signOut().finally(() => setPasswortFaellig(false));
+        }}
+      >
         <ErrorBoundary ohneMelden>
           <Suspense fallback={<LoadingState label="Wird geladen …" />}>
             <PasswortAendern
@@ -261,25 +265,7 @@ function AppInhalt() {
             />
           </Suspense>
         </ErrorBoundary>
-        {/*
-          EIN AUSGANG. Wer auf einem gemeinsamen Gerät mit dem falschen Konto
-          hereinkommt — der Kollege hatte sich nicht abgemeldet, oder der Link
-          war für jemand anderen —, stand hier fest: nur das Passwortformular,
-          kein Weg hinaus (Prüflauf L3). Abmelden verlangt kein Passwort.
-        */}
-        <div className="text-meta text-ink-muted">
-          <p>Nicht dein Konto?</p>
-          <button
-            type="button"
-            className="link inline-flex min-h-touch items-center"
-            onClick={() => {
-              void signOut().finally(() => setPasswortFaellig(false));
-            }}
-          >
-            Abmelden
-          </button>
-        </div>
-      </div></main></div>
+      </AnmeldeHuelle>
     );
   }
 
@@ -622,6 +608,7 @@ function AppRoutes() {
             <Unterreiter
               basis="/settings"
               nachbarn={inDerselbenGruppe}
+              gruppen={EINSTELLUNGS_GRUPPEN.flat()}
               elemente={{
                 uebersicht: <EinstellungenUebersicht />,
                 meldungen: <NotificationSettings />,
@@ -680,7 +667,10 @@ function AppRoutes() {
       <Route path="/notifications" element={<Navigate to="/settings/meldungen" replace />} />
       <Route path="/modules" element={<Navigate to="/settings/module" replace />} />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Gleich, wie der Betrieb hereinkam: im Einblick steht die Adresse der Plattform noch da, ein Zeiger auf die Hülle ebenso. */}
+      <Route path="/plattform" element={<Navigate to="/" replace />} />
+      <Route path="/index.html" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<UnbekannteSeite />} />
     </Routes>
   );
 }

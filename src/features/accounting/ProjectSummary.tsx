@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
-  groupProjectHours,
   calcBudgetState,
   normProjectNumber,
   calcWorkMin,
   fmtMin,
   fmtDauer,
 } from '@/lib/time';
+import { groupProjectHours } from '@/lib/monatsauswertung';
 import { tagKurz } from '@/lib/datum';
 import type { Project, TimeEntry } from '@/types';
 import { budgetArt } from '@/lib/einstufung';

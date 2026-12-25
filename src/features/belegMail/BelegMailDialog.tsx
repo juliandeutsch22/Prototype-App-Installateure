@@ -227,7 +227,7 @@ export default function BelegMailDialog({
 
         {frueher.length > 0 && (
           <div>
-            <p className="section-label">Bisher per Mail</p>
+            <p className="teil-titel">Bisher per Mail</p>
             <ul className="mt-1 space-y-1 text-meta text-ink-muted">
               {frueher.slice(0, 5).map((v) => (
                 <li key={v.id}>

@@ -241,7 +241,7 @@ export default function RechnungDetail({
   if (!inv) return null;
   const stand = zahlstand(inv);
   const name = `${ARTNAME[inv.art ?? 'einzel'] ?? 'Rechnung'} ${inv.invoiceNumber}`;
-  /** `gemessen`: Betrag, Datum oder Nummer — in Plex Mono, tabellarisch (V10). Sätze bleiben in der Textschrift. */
+  /** `gemessen`: Betrag, Datum oder Nummer — mit gleich breiten Ziffern (V10). */
   const zeile = (wort: string, wert: React.ReactNode, gemessen = false) =>
     wert ? (
       <div className="rechnung-detail-zeile">

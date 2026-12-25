@@ -53,6 +53,7 @@ export default function MonatsabschlussEinstellung() {
           id="zeitMonatsabschluss"
           label="Monate abschließen — danach Änderungen nur über einen Korrekturantrag"
           an={an}
+          gespeichert={gespeichert}
           onChange={(wert) => setAn(wert)}
         />
         {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}

@@ -1,9 +1,11 @@
-import { useEffect, useState, type InputHTMLAttributes } from 'react';
+import { useEffect, useState, type ComponentProps, type InputHTMLAttributes } from 'react';
 import { InputField } from './Field';
 import { leseZahl, zahlAlsText, type ZahlBereich } from '@/lib/zahl';
 import { TASTATUR, type Tastatur } from '@/lib/tastatur';
 
 type Basis = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'inputMode'>;
+/** Die Beigaben des Felds: Einheit und Zusatz (`InputField`). */
+type Beigaben = Pick<ComponentProps<typeof InputField>, 'einheit' | 'hint'>;
 
 /*
   MIT MINUS EINE ANDERE TASTATUR (Durchsicht 23.11.2026, D1-A22): die
@@ -35,7 +37,7 @@ export default function ZahlFeld({
   tastatur,
   bereich,
   ...rest
-}: Basis & {
+}: Basis & Beigaben & {
   id: string;
   label: string;
   value: string | number;
@@ -180,7 +182,7 @@ export function ZahlWertFeld({
   leerAls = null,
   bereich,
   ...rest
-}: Basis & {
+}: Basis & Beigaben & {
   id: string;
   label: string;
   wert: number | null | undefined;

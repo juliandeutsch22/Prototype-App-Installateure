@@ -383,7 +383,7 @@ export default function Einkaufsliste({
           const h = g.supplierId ? nachId.get(g.supplierId) : undefined;
           const titel = g.supplierId ? h?.name ?? 'Unbekannter Großhändler' : 'Ohne Großhändler';
           return (
-            <Card key={g.supplierId ?? 'ohne'} title={titel} gliedert>
+            <Card key={g.supplierId ?? 'ohne'} title={titel}>
               {h?.customerNumber && (
                 <p className="mb-2 text-meta text-ink-muted">Kundennummer {h.customerNumber}</p>
               )}

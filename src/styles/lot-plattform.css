@@ -37,8 +37,8 @@
   */
   /* V10 (13.11.2026): ruhig wie die Kontextspalte der Akten — eine feine Linie statt Eckmarken. */
   .plattform-kontext { min-width: 0; padding: 0.75rem 0 1rem 1.375rem; border-left: 1px solid var(--border); background: transparent; }
-  .plattform-kontext h2 { margin-top: 0.5rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
-  .plattform-kontext h3 { margin-top: 1rem; font-size: var(--groesse-begleit); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .plattform-kontext h2 { margin-top: 0.5rem; font-size: var(--titel-neben); line-height: 1.25rem; font-family: var(--schrift-titel); font-weight: 400; color: var(--ink-deep); }
+  .plattform-kontext h3 { margin-top: 1rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .plattform-kontext p { margin-top: 0.25rem; font-size: var(--groesse-inhalt); line-height: 1.25rem; color: var(--text-muted); }
   /* Knöpfe der Kontextspalte sind Zweitknöpfe wie überall (09.11.2026: ohne Polster lag der Text am Rahmen). */
   .plattform-kontext button { margin-top: 0.5rem; }
@@ -107,7 +107,7 @@
   .mehr-punkt-aktiv { background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); }
   .mehr-punkt-aktiv::before, .mehr-punkt-aktiv + *::before { display: none; }
   /* Der Name des Bereichs über seinen Seiten; eine einzelne Seite danach steht mit Abstand für sich. */
-  .mehr-gruppe { position: relative; margin: 0.75rem 0 0; padding: 0.75rem 0.75rem 0.25rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .mehr-gruppe { position: relative; margin: 0.75rem 0 0; padding: 0.75rem 0.75rem 0.25rem; font-size: var(--groesse-klein); line-height: 1rem; color: var(--text-muted); }
   .mehr-gruppe + *::before { display: none; }
   .mehr-liste > [data-absatz] { margin-top: 0.75rem; }
   .mehr-pfeil { flex: none; color: var(--text-muted); }
@@ -121,7 +121,7 @@
   .such-treffer, .such-treffer-an { margin-inline: 0.5rem; padding-inline: 12px; border-radius: var(--radius-sm); min-height: 3rem; }
   .such-treffer-an { background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); color: var(--text); }
   .such-treffer-an .such-nummer { color: var(--accent-deep); }
-  .such-nummer { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; font-size: var(--groesse-begleit); }
+  .such-nummer { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; font-size: var(--groesse-begleit); }
   .such-gruppe { padding-inline: 1.25rem; }
 
   /* Das Warnzeichen einer Fehlermeldung steht dicht am Satz, nicht im Abstand zur Aktion. */

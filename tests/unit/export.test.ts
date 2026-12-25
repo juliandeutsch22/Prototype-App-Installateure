@@ -10,7 +10,7 @@ import {
   entriesInRange,
   type UserWithEntries,
 } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const user = (over: Partial<AppUser> = {}): AppUser =>

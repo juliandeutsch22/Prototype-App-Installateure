@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calcMonthStats, urlaubsStand, vorzeichenTage, type UrlaubsPosten } from '@/lib/time';
+import { urlaubsStand, vorzeichenTage, type UrlaubsPosten } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { resturlaubAus } from '@/features/dashboard/start/eigeneKonten';
 import type { AppUser, Vacation } from '@/types';
 

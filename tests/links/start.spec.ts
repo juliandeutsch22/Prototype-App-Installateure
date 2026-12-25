@@ -35,19 +35,34 @@ test('bleibt gleich: ab dem Tablet trägt jede Aufgabe den Strich', async ({ pag
   expect(await aufgaben(page)).toEqual(['2px 16px 28px 500', '2px 16px 28px 500']);
 });
 
-test('jede Karte beginnt mit Achskreis, Titel und Linie auf einer Höhe (V11, vorher: Zahl in Klammern, E-F1)', async ({ page }) => {
-  await oeffnen(page, 390, 'Mitarbeiter');
-  const koepfe = await page.locator('.start-karte h2:has(.achskreis)').evaluateAll((alle) => alle.map((h) => {
-    const mitte = (e: Element) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-    const [kreis, titel, linie] = ['.achskreis', '.karte-achse-titel', '.abschnitt-linie'].map((k) => h.querySelector(k)!);
-    return { schrift: getComputedStyle(h).textTransform, titel: Math.abs(mitte(kreis) - mitte(titel)), linie: Math.abs(mitte(kreis) - mitte(linie)) };
-  }));
-  expect(koepfe.length).toBeGreaterThan(1);
-  for (const k of koepfe) {
-    expect(k.schrift).toBe('uppercase');
-    expect(k.titel).toBeLessThanOrEqual(1.5);
-    expect(k.linie).toBeLessThanOrEqual(1.5);
-  }
+/*
+  Gegenprobe: mit V11 trugen Karte und Gruppe dieselbe Zeile (12 px, Versalien,
+  Kreis, Linie) — der Kartentitel war nicht größer als sein Abschnitt (rot).
+*/
+test('Seite, Karte, Gruppe: jede Stufe ist deutlich, die Gruppe leise, ihre Zahl steht hinter dem Namen', async ({ page }) => {
+  await oeffnen(page, 390, 'Administrator');
+  const m = await page.evaluate(() => {
+    const px = (w: string) => { const e = document.querySelector(w)!; return parseFloat(getComputedStyle(e).fontSize); };
+    const stil = (w: string) => getComputedStyle(document.querySelector(w)!);
+    return {
+      stufen: [px('.seitenkopf h1'), px('.start-karte .titel-karte'), px('.start-abschnitt'), px('.start-abschnitt + ul li')],
+      zahlAmTitel: document.querySelectorAll('.titel-karte .gruppe-zahl').length,
+      versal: [...document.querySelectorAll('.titel-karte, .start-abschnitt')].filter((e) => getComputedStyle(e).textTransform !== 'none').length,
+      schrift: [stil('.start-karte .titel-karte').fontFamily.includes('Serif'), stil('.start-abschnitt').fontFamily.includes('Serif')],
+      ton: [stil('.start-karte .titel-karte').color, stil('.start-abschnitt').color],
+      dahinter: [...document.querySelectorAll('.start-abschnitt')].map((h) => {
+        const z = h.querySelector('.gruppe-zahl')!; const n = [...h.children].find((e) => e !== z)!;
+        return z.getBoundingClientRect().left - n.getBoundingClientRect().right;
+      }),
+    };
+  });
+  expect(m.stufen).toEqual([28, 22, 15, 15]);
+  expect(m.zahlAmTitel).toBe(0);
+  expect(m.versal).toBe(0);
+  expect(m.schrift).toEqual([true, false]);
+  expect(m.ton[0]).not.toBe(m.ton[1]);
+  expect(m.dahinter.length).toBeGreaterThan(1);
+  for (const abstand of m.dahinter) { expect(abstand).toBeGreaterThanOrEqual(4); expect(abstand).toBeLessThanOrEqual(10); }
 });
 
 test('„und N weitere“: der Verweis trägt das „›“, der Knopf zum Aufklappen kein Zeichen (D1-A15)', async ({ page }) => {

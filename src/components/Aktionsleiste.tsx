@@ -25,6 +25,7 @@ export default function Aktionsleiste({
   linksSymbol = false,
   erstNachDemRollen = false,
   ruht = false,
+  steht = false,
   hinweis,
 }: {
   summe?: { name: ReactNode; wert: ReactNode };
@@ -62,6 +63,8 @@ export default function Aktionsleiste({
    * Setzen erst nach der Antwort des Servers — nie als Vermutung.
    */
   ruht?: boolean;
+  /** Klebt nicht, sondern steht an ihrem Platz: ein anderes Blatt wurde zuletzt geändert (`Speicherleiste`, D4-B1). */
+  steht?: boolean;
   /** Eine Zeile über den Knöpfen: was dem gesperrten Hauptknopf noch fehlt (D1-C4). */
   hinweis?: ReactNode;
 }) {
@@ -103,7 +106,7 @@ export default function Aktionsleiste({
   }, [wartet]);
 
   return (
-    <div ref={leiste} className={frei ? 'aktionsleiste aktionsleiste-frei' : 'aktionsleiste'} data-ruht={ruht ? '' : undefined}>
+    <div ref={leiste} className={frei || steht ? 'aktionsleiste aktionsleiste-frei' : 'aktionsleiste'} data-ruht={ruht ? '' : undefined}>
       {summe && (
         <p className="aktionsleiste-summe">
           <span>{summe.name}</span>

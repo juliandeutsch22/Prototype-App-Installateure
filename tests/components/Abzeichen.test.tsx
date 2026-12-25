@@ -182,7 +182,7 @@ describe('Der Zähler — die Zahl am Menüpunkt', () => {
     // Eine gemeinsame Fassung müsste auf einem der beiden Träger falsch
     // aussehen — dieselbe Teilung wie bei den Menüzeilen selbst.
     const { container } = render(
-      <Zaehler anzahl={3} was="offene Urlaubsanträge" auf="dunkel" />,
+      <Zaehler anzahl={3} was="offene Urlaubsanträge" auf="leiste" />,
     );
     const klassen = [...(container.firstElementChild as HTMLElement).classList];
 

@@ -27,6 +27,7 @@ import { Client } from 'pg';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { admin, API, ANON, SERVICE, betriebAnlegen, konto, buchung, type Konto } from './helfer';
+import { functionRufen } from './laufzeit';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
 const lauf = promisify(execFile);
@@ -301,7 +302,7 @@ describe('Aus der Sicherung wird wieder ein Betrieb', () => {
       ohne `pfad`, weil er nicht EINEN Stand schreibt. Genau darüber bin ich
       beim ersten Lauf gestolpert.
     */
-    const antwort = await fetch(`${API}/functions/v1/daten-ausleitung`, {
+    const antwort = await functionRufen(`${API}/functions/v1/daten-ausleitung`, {
       method: 'POST',
       headers: { apikey: ANON, Authorization: `Bearer ${chef.token}` },
     });

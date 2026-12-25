@@ -365,6 +365,8 @@ export default function StockView() {
    * (Kennung des Ortes → Menge). Inventur und Umlagern öffnen erst mit dieser
    * Zahl: sie fragen nach ihr bzw. schicken sie als erwarteten Stand mit.
    */
+  /** Kamen die Mengen der weiteren Orte nicht, wartet der Verlauf nicht länger auf sie. */
+  const [orteFehlen, setOrteFehlen] = useState(false);
   const [artikelOrte, setArtikelOrte] = useState<{ id: string; menge: Map<string, number> } | null>(null);
   /** Der Artikel im Seitenfenster — die Kennung, damit Bestand und Zahlen live mitgehen. */
   const [artikelId, setArtikelId] = useState<string | null>(null);
@@ -412,13 +414,14 @@ export default function StockView() {
   useEffect(() => {
     if (!user || !lo.an || !fokus) return;
     let weg = false;
+    setOrteFehlen(false);
     Promise.resolve()
       .then(() => bestandDesArtikels(user.companyId, fokus))
       .then((b) => {
         if (weg) return;
         setArtikelOrte({ id: fokus, menge: new Map(b.map((z) => [z.lagerortId, Number(z.menge)])) });
       })
-      .catch(() => undefined);
+      .catch(() => { if (!weg) setOrteFehlen(true); });
     return () => { weg = true; };
   }, [user, lo.an, fokus, ortStand]);
   const ortMengen = (id: string): Map<string, number> | null =>
@@ -912,33 +915,29 @@ export default function StockView() {
         label="Artikel"
         auchBreit
         titel={artikel?.name ?? 'Artikel'}
+        unterzeile={artikel ? artikelAngaben(artikel) : undefined}
       >
         {artikel && (
           <div className="space-y-5">
-            {(artikel.category || artikel.articleNumber) && (
-              <p className="text-meta text-ink-muted">
-                {artikelAngaben(artikel)}
-              </p>
-            )}
             <dl className="fenster-zahlen">
               <div className="fenster-zahl">
-                <dt>im Lager</dt>
+                <dt>Im Lager</dt>
                 <dd>{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
               </div>
               <div className="fenster-zahl">
-                <dt>reserviert</dt>
-                <dd>{fmtMenge(artikel.reserved)}</dd>
+                <dt>Reserviert</dt>
+                <dd>{fmtMenge(artikel.reserved)} {artikel.unit ?? 'Stk'}</dd>
                 {artikel.geplant ? (
                   <p className="fenster-zahl-zusatz">davon {fmtMenge(artikel.geplant)} auf Rüstlisten</p>
                 ) : null}
               </div>
               <div className="fenster-zahl">
-                <dt>frei</dt>
-                <dd className={artikel.free < 0 ? 'text-danger' : undefined}>{fmtMenge(artikel.free)}</dd>
+                <dt>Frei</dt>
+                <dd className={artikel.free < 0 ? 'text-danger' : undefined}>{fmtMenge(artikel.free)} {artikel.unit ?? 'Stk'}</dd>
               </div>
               <div className="fenster-zahl">
                 <dt>Mindestmenge</dt>
-                <dd>{artikel.mindestmenge != null ? fmtMenge(artikel.mindestmenge) : '—'}</dd>
+                <dd>{artikel.mindestmenge != null ? `${fmtMenge(artikel.mindestmenge)} ${artikel.unit ?? 'Stk'}` : '—'}</dd>
                 {artikel.mindestmenge == null && (
                   <p className="fenster-zahl-zusatz">
                     {grenze === null ? 'ohne Mindestmenge keine Warnung' : `knapp ab höchstens ${fmtMenge(grenze)} frei`}
@@ -946,31 +945,6 @@ export default function StockView() {
                 )}
               </div>
             </dl>
-
-            {/*
-              BESTAND JE ORT (M04a): das Hauptlager mit den Zahlen oben, dazu
-              jeder weitere Ort, an dem etwas liegt. Nur mit der Fähigkeit.
-            */}
-            {lo.an && weitere.length > 0 && (
-              <div>
-                <h3 className="section-label mb-1">Bestand je Ort</h3>
-                <dl className="divide-y divide-line border-y border-line">
-                  <div className="flex min-h-touch items-center justify-between gap-3 py-2">
-                    <dt>{ortNameVon(lo.orte, HAUPTLAGER)}</dt>
-                    <dd className="zeile-wert">{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
-                  </div>
-                  {ortReihenfolge(lo.orte)
-                    .filter((o) => o.art !== 'haupt' && (ortMengen(artikel.id)?.get(o.id) ?? 0) > 0)
-                    .map((o) => (
-                      <div key={o.id} className="flex min-h-touch items-center justify-between gap-3 py-2">
-                        <dt>{ortNameVon(lo.orte, o.id)}{o.aktiv ? '' : ' (stillgelegt)'}</dt>
-                        <dd className="zeile-wert">{fmtMenge(ortMengen(artikel.id)?.get(o.id) ?? 0)} {artikel.unit ?? 'Stk'}</dd>
-                      </div>
-                    ))}
-                </dl>
-                {ortMengen(artikel.id) === null && <p className="pt-1 text-fliess text-ink-muted">Wird geladen …</p>}
-              </div>
-            )}
 
             {/* U4: „Wareneingang“ gefüllt, „Inventur“ daneben, das Seltene im ⋯. */}
             <Fensteraktionen
@@ -991,10 +965,38 @@ export default function StockView() {
               ]}
             />
 
-            <div>
-              <h3 className="section-label mb-3">Bewegungen</h3>
-              <Bewegungsverlauf artikel={artikel} stand={bewegungStand} orte={lo.an ? lo.orte : []} />
-            </div>
+            {/*
+              BESTAND JE ORT (M04a): das Hauptlager mit den Zahlen oben, dazu
+              jeder weitere Ort, an dem etwas liegt. Nur mit der Fähigkeit. Er
+              steht unter den Knöpfen und kommt mit den Bewegungen in einem
+              Zug: so rückt nichts, wonach der Finger schon greift.
+            */}
+            <Bewegungsverlauf
+              artikel={artikel}
+              stand={bewegungStand}
+              orte={lo.an ? lo.orte : []}
+              wartet={ortMengen(artikel.id) === null && !orteFehlen}
+              davor={lo.an && weitere.length > 0 && (
+                <div>
+                  <h3 className="section-label mb-1">Bestand je Ort</h3>
+                  <dl className="divide-y divide-line border-y border-line">
+                    <div className="flex min-h-touch items-center justify-between gap-3 py-2">
+                      <dt>{ortNameVon(lo.orte, HAUPTLAGER)}</dt>
+                      <dd className="zeile-wert">{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
+                    </div>
+                    {ortReihenfolge(lo.orte)
+                      .filter((o) => o.art !== 'haupt' && (ortMengen(artikel.id)?.get(o.id) ?? 0) > 0)
+                      .map((o) => (
+                        <div key={o.id} className="flex min-h-touch items-center justify-between gap-3 py-2">
+                          <dt>{ortNameVon(lo.orte, o.id)}{o.aktiv ? '' : ' (stillgelegt)'}</dt>
+                          <dd className="zeile-wert">{fmtMenge(ortMengen(artikel.id)?.get(o.id) ?? 0)} {artikel.unit ?? 'Stk'}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {orteFehlen && <p className="pt-1 text-fliess text-ink-muted">Der Bestand an den weiteren Orten konnte nicht geladen werden.</p>}
+                </div>
+              )}
+            />
           </div>
         )}
       </BottomSheet>

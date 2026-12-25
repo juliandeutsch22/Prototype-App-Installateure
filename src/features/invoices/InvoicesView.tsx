@@ -5050,7 +5050,7 @@ export default function InvoicesView() {
           */}
           {zahlungsAngaben && (
             <section className="rechnung-abschnitt rechnung-zahlung mt-4" aria-label="Zahlung">
-              <span className="section-label">Zahlung</span>
+              <span className="teil-titel">Zahlung</span>
               <dl className="divide-y divide-line text-fliess">
                 <div className="rechnung-detail-zeile">
                   <dt className="shrink-0 text-ink-muted">Zahlungsziel</dt>
@@ -5118,7 +5118,7 @@ export default function InvoicesView() {
           {wartungVorschlaege.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <div className="mb-2">
-                <span className="section-label">Aus der Wartung</span>
+                <span className="teil-titel">Aus der Wartung</span>
               </div>
               <List>
                 {wartungVorschlaege.map((v) => (
@@ -5217,7 +5217,7 @@ export default function InvoicesView() {
           {vorschlaege.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <div className="mb-2">
-                <span className="section-label">Ausgegeben, nicht auf einem Schein</span>
+                <span className="teil-titel">Ausgegeben, nicht auf einem Schein</span>
               </div>
               <List>
                 {vorschlaege.map((v) => {
@@ -5303,7 +5303,7 @@ export default function InvoicesView() {
           {zieheAb && (
             <div className="mt-4 border-t border-line pt-4">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="section-label">Bereits verrechnet — abziehen</span>
+                <span className="teil-titel">Bereits verrechnet — abziehen</span>
                 <InfoHint about="der Abzug der Vorrechnungen">
                   Eine Anzahlung ist samt ihrer Umsatzsteuer schon in Rechnung gestellt. Steht sie
                   hier nicht mit Abzug, weist der Betrieb dieselbe Steuer zweimal aus und schuldet
@@ -5553,7 +5553,7 @@ export default function InvoicesView() {
               {/* Rabatt auf das Netto, nicht auf das Brutto: die Umsatzsteuer
                   bemisst sich am tatsaechlich vereinbarten Entgelt. */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="section-label">Rabatt</span>
+                <span className="teil-titel">Rabatt</span>
                 <InfoHint about="der Rabatt">
                   Der Rabatt geht auf das NETTO, nicht auf das Brutto — die Umsatzsteuer bemisst
                   sich am tatsächlich vereinbarten Entgelt. Die Bezeichnung steht auf der
@@ -5854,8 +5854,6 @@ export default function InvoicesView() {
         id="rechnungsliste"
         // Im Arbeitsstand sagen Reiter und Gruppen darunter dasselbe wie der Kopf — er bleibt für die Vorlesehilfe.
         className={filter === 'offen' && !sicht ? 'rechnungsliste rechnungsliste-ohne-kopf' : 'rechnungsliste'}
-        // Die Gruppen darunter tragen den Achskopf; das Blatt einen Titel.
-        gliedert
         {...listenKopf(sicht ? SICHT_TITEL[sicht] : LISTEN_TITEL[filter] ?? `Rechnungen: ${filter}`, liste)}
         /*
           DER TEXT SAGT, WAS GILT (Prüflauf 25.09.2026, P2-20). Hier stand,

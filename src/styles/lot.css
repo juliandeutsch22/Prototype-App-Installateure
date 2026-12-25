@@ -20,25 +20,33 @@
   @media (min-width: 760px) { .inhalt { margin-left: var(--takt-versatz, 0); padding: 1.25rem 1.5rem; } }
   @media (min-width: 1200px) { .inhalt { padding: 1.5rem 2.5rem; } }
 
-  /* ── Hauptaktion des Seitenkopfs am Handy (V11) ───────────────────────── */
+  /* ── Hauptaktion des Seitenkopfs am Handy ─────────────────────────────── */
   /*
-    Neues ist ein Plus rechts im Seitenkopf, 44 × 44 px: der Name der Schaltfläche
-    bleibt der volle Text, zu sehen ist das Zeichen. Rollt der Kopf weg,
-    schwebt derselbe Knopf im Daumenbereich (`lot-bewegung.css`). Eine Aktion
-    mit Wort steht in ihrer Breite unter dem Titel, kein Balken.
+    EIN PLUS, EINE FORM, EIN ORT (Rückmeldung des Auftraggebers, 25.12.2026).
+    Seit V11 stand Neues als eckiges Plus oben im Kopf und kam nach dem
+    Wegrollen als Kreis unten wieder: zwei Formen an zwei Orten für denselben
+    Knopf. Jetzt schwebt am Handy von Anfang an der Kreis im Daumenbereich,
+    und der Kopf gehört Hilfe und ⋯. Der Name der Schaltfläche bleibt der
+    volle Text, zu sehen ist das Zeichen.
+
+    `--reiter-hoehe` zählt eine laufende Arbeitszeit über der Fußinsel mit —
+    der Kreis steht dann darüber, statt zu verschwinden. Eine Aktion mit Wort
+    steht in ihrer Breite unter dem Titel, kein Balken.
   */
   .daumen { display: contents; }
   .daumen-symbol { display: none; }
   .seitenkopf-aktion { display: flex; align-items: center; min-height: 4.5rem; }
   @media (max-width: 759px) {
-    .daumen[data-symbol] { display: block; position: relative; flex: none; width: 2.75rem; height: 2.75rem; }
-    .daumen[data-symbol] > :not(.daumen-symbol) { width: 100%; height: 100%; min-height: 0; padding: 0; overflow: hidden; white-space: nowrap; color: transparent; }
+    .daumen[data-symbol] {
+      display: block; position: fixed; inset: auto 1rem var(--reiter-hoehe, 0px) auto; margin-bottom: 0.5rem; z-index: 20; width: 3rem; height: 3rem;
+      border-radius: 999px; box-shadow: var(--shadow-insel);
+      animation: daumen-herein var(--motion-einziehen) var(--ease-response) backwards;
+    }
+    .daumen[data-symbol] > :not(.daumen-symbol) { width: 100%; height: 100%; min-height: 0; padding: 0; border-radius: 999px; overflow: hidden; white-space: nowrap; color: transparent; }
     .daumen-symbol { display: grid; place-items: center; position: absolute; inset: 0; color: var(--auf-petrol); pointer-events: none; }
     .daumen[data-ruhig] > .daumen-symbol { color: var(--accent-deep); }
     /* Platz am SEITENENDE für den schwebenden Kreis: der letzte Inhalt rollt über ihn hinaus. */
     .inhalt:has(.daumen[data-symbol]) { padding-bottom: 5.5rem; }
-    /* NIE MEHR ALS EINE LEISTE ÜBER DER NAVIGATION (D2, E86): läuft der Arbeitstag oder liegt etwas im Korb, schwebt der Knopf nicht. */
-    .huelle:has(.timer-leiste-telefon .timer-leiste, .korb) .inhalt:has(.daumen[data-symbol]) { padding-bottom: 0; }
   }
 
   /*
@@ -53,7 +61,7 @@
     .seitenkopf:not([data-akte], .gespraech-kopf *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-zeile { display: contents; }
     /* Enger gesperrt: „Donnerstag, 24. Dezember · KW 52“ steht neben Hilfe und ⋯ in einer Zeile; bricht ein langer Zeitraum doch, stehen beide Zeilen dicht. */
-    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; line-height: 1rem; letter-spacing: 0.06em; margin-block: -0.5rem; min-height: 1.5rem; align-content: center; }
+    .seitenkopf:not([data-akte], .gespraech-kopf *) > .seitenkopf-ort { grid-area: 1 / 1; line-height: 1rem; margin-block: -0.5rem; min-height: 1.5rem; align-content: center; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) .seitenkopf-rechts { grid-area: 1 / 2; margin-block: -0.75rem; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) .plankopf-titel { grid-area: 2 / 1 / auto / -1; }
     .seitenkopf:not([data-akte], .gespraech-kopf *) > :is(.seitenkopf-meta, .seitenkopf-aktion) { grid-column: 1 / -1; }
@@ -139,11 +147,27 @@
   .symbol-kontur:active:not(:disabled)::before { background: var(--auswahl); z-index: -1; }
   .symbol-kontur { isolation: isolate; }
   .symbol-kontur:disabled { background: none; color: var(--text-muted); }
-  .fenster-titel { font-size: 1.125rem; line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+  .fenster-titel { font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: 400; color: var(--ink-deep); }
   .fenster-inhalt { min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; max-height: 70vh; padding-top: 1rem; }
   @media (min-width: 760px) { .fenster-inhalt { flex: 1; max-height: none; padding: 1.25rem; } }
   .fenster-griff { padding: 0.75rem 1rem 0.25rem; cursor: grab; touch-action: none; }
   @media (min-width: 760px) { .fenster-griff { display: none; } }
+  /* Zwei Zeilen teilen sich den Titel: „Kupferrohr 22 mm, Stange 5“ / „m, hart“ trennte die Zahl von ihrer Einheit. */
+  .fenster-titel { text-wrap: balance; }
+  /* Mit Begleitzeile gehört das ✕ zur ersten Zeile des Titels, nicht zur Mitte des Kopfs. */
+  .fenster-kopf:has(.fenster-unterzeile) { align-items: flex-start; }
+  .fenster-kopf:has(.fenster-unterzeile) > .fenster-schliessen { margin-block: -0.75rem; }
+  .fenster-unterzeile { margin-top: 0.125rem; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
+  @media (max-width: 759px) {
+    /* Lädt darin eine Liste, steht das Blatt von Anfang an in voller Höhe (`useBlattHoehe.ts`): es wächst nicht nach. */
+    .blatt[data-hoch] { height: 88vh; }
+    .fenster[data-hoch] { height: 88vh; }
+    .fenster-breit[data-hoch] { height: 88vh; }
+    [data-hoch] > .fenster-inhalt { flex: 1; max-height: none; }
+    [data-hoch] > .blatt-inhalt { flex: 1; max-height: none; }
+    /* Grund unter der Unterkante: wird das Blatt niedriger, sinkt es an seinen Platz — darunter sähe man sonst die Seite. */
+    .lot-overlay > [data-lot-inhalt]:not(.dialog)::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 60vh; background: var(--surface); }
+  }
   /* Eine hohe Rückfrage (offene Tastatur am Handy) rollt in sich, nicht die Seite dahinter. */
   .dialog { width: 100%; max-width: 26rem; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 
@@ -345,7 +369,25 @@
   /* V10 (13.11.2026): auch am Handy Nebenhandlung links, Hauptaktion kompakt
      rechts — nicht mehr gestapelt in voller Breite (R7). Passen beide nicht
      in eine Zeile, rückt die Hauptaktion rechtsbündig darunter. */
+  /*
+    BEIGABE IM FELD (D3-C12, D4-C7): die Einheit hinter der Zahl, „Anzeigen“
+    am Passwort. Sie liegt über dem rechten Rand des Felds, das
+    Polster hält den Wert frei — schmaler bei einem einzelnen Zeichen („€“, „%“).
+  */
+  .feld-beigabe { position: relative; display: flex; }
+  .feld-beigabe > input { flex: 1 1 auto; width: 100%; }
+  .feld-einheit > input { padding-right: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .feld-einheit[data-kurz] > input { padding-right: 2rem; }
+  /* Die Pfeile eines Zahlenfelds stünden zwischen Zahl und Einheit. */
+  .feld-einheit > input[type='number'] { appearance: textfield; }
+  .feld-einheit > input[type='number']::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  .feld-einheit[data-lang] > input { padding-right: 5rem; }
+  .feld-einheit > span { position: absolute; inset-block: 0; right: 0.75rem; display: flex; align-items: center; font-size: var(--groesse-inhalt); color: var(--text-muted); pointer-events: none; }
+  .feld-passwort > input { padding-right: 6rem; }
+  .feld-passwort > button { position: absolute; inset-block: 0; right: 0; min-width: 2.75rem; padding-inline: 0.75rem; font-size: var(--groesse-begleit); color: var(--accent-deep); }
   .fuss-aktionen { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+  /* Ein einzelner Schritt ohne Formular darüber (Datei herunterladen): rechts wie jeder Abschluss, aber ohne Linie — sie trennte nichts. */
+  .fuss-ohne-linie { padding-top: 0; border-top: 0; }
   /* Fensteraktionen (U4): das ⋯ mit dem Seltenen und Unumkehrbaren ganz links, die Knöpfe rechts. */
   .fensteraktionen-mehr { display: inline-flex; margin-right: auto; }
   /* In einem Fuß, der schon Linie und Abstand trägt (Person im Monat, Tag im Monat), keine zweite Linie. */
@@ -380,7 +422,7 @@
   .schalter-beschreibung { font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); }
   .schalter { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 3.5rem; min-height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
   .schalter:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
-  .schalter-schiene { position: relative; display: block; width: 3rem; height: 1.75rem; border: 1px solid var(--text-muted); border-radius: var(--radius-pill); background: var(--surface-3); transition: background-color var(--motion-state, 160ms) var(--ease-response, ease), border-color var(--motion-state, 160ms) var(--ease-response, ease); }
+  .schalter-schiene { position: relative; display: block; width: 3rem; height: 1.75rem; border: 1px solid var(--text-muted); border-radius: var(--radius-pill); background: var(--surface-3); transition: scale var(--motion-state) var(--ease-response), background-color var(--motion-state, 160ms) var(--ease-response, ease), border-color var(--motion-state, 160ms) var(--ease-response, ease); }
   .schalter-griff { position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--text-muted); color: var(--brand); transition: transform var(--motion-state, 160ms) var(--ease-response, ease); }
   .schalter[aria-checked='true'] .schalter-schiene { border-color: var(--brand); background: var(--brand); }
   .schalter[aria-checked='true'] .schalter-griff { transform: translateX(1.25rem); background: var(--brand-fg); }
@@ -391,6 +433,9 @@
   .schalter-zeile[data-gesperrt] .schalter-text { cursor: not-allowed; }
   .schalter-zeile[data-gesperrt] .schalter-name { color: var(--text-muted); }
   .schalter-allein { min-height: 0; padding: 0; flex: none; }
+  /* „noch nicht gespeichert“ (D4-B1) steht in einer eigenen Zeile darunter: der Griff bleibt unter dem Finger, wo er war. */
+  .schalter-zeile[data-offen] { flex-wrap: wrap; row-gap: 0; }
+  .schalter-offen { flex: 0 0 100%; font-size: var(--groesse-begleit); line-height: 1.25rem; color: var(--text-muted); animation: lot-einblenden var(--motion-state) var(--ease-response); }
 
   /* ── Musterseite ─────────────────────────────────────────────────────── */
   .muster-farbe { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-size: var(--groesse-begleit); }
@@ -428,10 +473,10 @@
   .navi-letzte { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 0.75rem; }
 
   .navi-betrieb { display: none; }
-  @media (min-width: 1200px) { .navi-betrieb { display: block; margin: 0 0.625rem 0.75rem; color: #ffffff; } }
+  @media (min-width: 1200px) { .navi-betrieb { display: block; margin: 0 0.625rem 0.75rem; color: var(--navi-stark); } }
 
   .navi-suche { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; margin: 0 0 0.75rem; padding: 0 0.625rem; border: 0; border-radius: var(--radius); background: var(--navi-tief); color: var(--navi-text); font-size: var(--groesse-klein); cursor: pointer; text-align: left; }
-  .navi-suche:hover { color: #ffffff; }
+  .navi-suche:hover { color: var(--navi-stark); }
   @media (min-width: 1200px) { .navi-suche { justify-content: space-between; font-size: var(--groesse-inhalt); } }
   .navi-taste { display: none; }
   @media (min-width: 1200px) { .navi-taste { display: inline; font-size: var(--groesse-klein); border: 1px solid var(--navi-linie); border-radius: var(--radius-zeichen); padding: 0 0.375rem; } }
@@ -456,8 +501,8 @@
     .navi-punkt, .navi-punkt-aktiv { padding-left: 0.125rem; padding-right: 0.125rem; }
     .navi-punkt-aktiv .navi-text-kurz { font-weight: 400; }
   }
-  .navi-punkt:hover { color: #ffffff; }
-  .navi-punkt-aktiv { background: var(--navi-tief); color: #ffffff; font-weight: var(--gewicht-titel); }
+  .navi-punkt:hover { color: var(--navi-stark); }
+  .navi-punkt-aktiv { background: var(--navi-tief); color: var(--navi-stark); font-weight: var(--gewicht-titel); }
   @media (min-width: 1200px) {
     .navi-punkt, .navi-punkt-aktiv { flex-direction: row; gap: 0.75rem; padding: 0.5625rem 0.625rem; font-size: var(--groesse-inhalt); line-height: 1.375rem; text-align: left; }
   }
@@ -489,7 +534,7 @@
   .navi-fuss { flex: none; margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--navi-linie); display: flex; flex-direction: column; gap: 2px; }
   .navi-person { display: none; }
   @media (min-width: 1200px) { .navi-person { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.625rem; min-width: 0; } }
-  .navi-person-name { font-size: 0.875rem; font-weight: var(--gewicht-titel); color: #ffffff; }
+  .navi-person-name { font-size: 0.875rem; font-weight: var(--gewicht-titel); color: var(--navi-stark); }
   .navi-person-rolle { font-size: var(--groesse-klein); color: var(--navi-text); }
   .navi-profil { display: flex; justify-content: center; padding: 0.5rem 0; border: 0; background: none; cursor: pointer; }
   @media (min-width: 1200px) { .navi-profil { display: none; } }
@@ -563,7 +608,7 @@
   /*
     DER GROSSE TITEL SCHRUMPFT IN DIE INSEL (D1-I3, Durchsicht 23.11.2026):
     er kommt in seiner Größe über dem Inhalt (28 px = 1,75-mal 16) von unten
-    und wird klein — 160 ms, nur `transform` und Deckkraft. Rollt er zurück,
+    und wird klein — 240 ms, nur `transform` und Deckkraft. Rollt er zurück,
     blendet der Betrieb ein (`data-war-titel`: nicht beim Laden der Seite).
     Der Rahmen schneidet ab: groß ragte ein langer Titel über Suche und Kürzel.
   */
@@ -633,8 +678,8 @@
   @media (min-width: 760px) { .neue-fassung { left: auto; right: 1rem; bottom: 1rem; max-width: 24rem; border-color: var(--border); border-radius: var(--radius-lg); } }
 
   /* ── Blatt „Mehr“ und Profil ─────────────────────────────────────────── */
-  /* Gruppenköpfe wie in der Seitenleiste (E72): Versalien, gesperrt, mit Linie — dieselbe Ordnung auf jedem Gerät. */
-  .mehr-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.75rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
+  /* Gruppenköpfe wie in der Seitenleiste (E72): klein, leise, mit Linie — dieselbe Ordnung auf jedem Gerät. */
+  .mehr-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.75rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; font-weight: 400; color: var(--text-muted); }
   .mehr-gruppe::after { content: ''; flex: 1; height: 1px; background: var(--border); }
   .mehr-punkt, .mehr-punkt-aktiv { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0.5rem 0.75rem; border-radius: var(--radius); color: var(--text); text-decoration: none; background: none; border: 0; width: 100%; text-align: left; font-size: var(--groesse-inhalt); cursor: pointer; }
   .mehr-punkt:hover { background: var(--hover-flaeche); }
@@ -650,7 +695,7 @@
   */
   .suchfenster { position: absolute; top: 12vh; left: 1rem; right: 1rem; margin: 0 auto; width: auto; max-width: 35rem; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; }
   @media (max-width: 759px) {
-    .suchfenster { top: max(0.5rem, var(--sicher-oben)); left: 0.5rem; right: 0.5rem; max-width: none; display: flex; flex-direction: column; max-height: max(12rem, var(--sicht-hoehe, 100dvh) - var(--sicher-oben) - 1rem); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); animation: such-ein 160ms ease-out; }
+    .suchfenster { top: max(0.5rem, var(--sicher-oben)); left: 0.5rem; right: 0.5rem; max-width: none; display: flex; flex-direction: column; max-height: max(12rem, var(--sicht-hoehe, 100dvh) - var(--sicher-oben) - 1rem); border: 1px solid var(--insel-kontur); border-radius: var(--radius-xl); }
   }
   @keyframes such-ein { from { opacity: 0; transform: translateY(-0.5rem); } }
   @media (prefers-reduced-motion: reduce) { .suchfenster { animation: none; } }

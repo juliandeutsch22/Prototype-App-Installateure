@@ -1,8 +1,16 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import {
-  arbeitszeitAm, calcMonthStats, calcOverallSaldo, localDateStr, pflichtTage, tagessollStunden, todayStr,
-  urlaubsStand, urlaubsTage, type UrlaubsPosten,
+  arbeitszeitAm,
+  calcOverallSaldo,
+  localDateStr,
+  pflichtTage,
+  tagessollStunden,
+  todayStr,
+  urlaubsStand,
+  urlaubsTage,
+  type UrlaubsPosten,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
 import { zeitkontoBestand, type BestandPerson } from '../fixtures/zeitkontoBestand';
 import type { AppUser, ArbeitszeitAbschnitt, TimeEntry } from '@/types';

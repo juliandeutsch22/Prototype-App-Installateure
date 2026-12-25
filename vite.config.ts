@@ -493,12 +493,14 @@ export function leistungPruefen(m: LeistungsMessung, budget: Leistungsbudget, ba
  */
 function leistungswaechter(): Plugin {
   let melden: (text: string) => void = () => undefined;
+  let ohneAdresse = false;
   return {
     name: 'leistungswaechter',
     apply: 'build',
     configResolved(config) {
       // `this.info` blendet Vite aus; die Zeile soll im Bauprotokoll stehen.
       melden = (text) => config.logger.info(text);
+      ohneAdresse = !config.env?.VITE_SUPABASE_URL;
     },
     // Nach Vites eigener Nacharbeit (Ladehilfe, Liste der Abhängigkeiten): gemessen wird, was ausgeliefert wird.
     generateBundle: { order: 'post', handler(_optionen, bundle) {
@@ -555,6 +557,14 @@ function leistungswaechter(): Plugin {
           `Einstieg ${m.einstiegKB} KB, ${m.bausteine} Bausteine, ${m.importierenEinstieg} binden den Einstieg ein; ` +
           `schwerste Ansichten: ${schwerste}`,
       );
+      /*
+        OHNE ZUGANGSADRESSE MISST DER BAU ZU WENIG (25.12.2026): der Bau streicht
+        dann, was hinter ihr liegt. Örtlich war Paket 21 so im Budget, in der CI
+        darüber. Ausgeliefert wird immer mit Adresse.
+      */
+      if (ohneAdresse) {
+        melden('Leistung: ohne VITE_SUPABASE_URL gebaut — gemessen wird rund 1 KB weniger, als ausgeliefert wird.');
+      }
       if (fehler.length) {
         this.error(`Leistungsbudget überschritten (leistungsbudget.json):\n  - ${fehler.join('\n  - ')}`);
       }
@@ -676,7 +686,7 @@ export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefi
     an der Zwei-Faktor-Seite; seit die erst bei Bedarf kommt (24.12.2026),
     holte ihn sonst jede Ansicht als eigene Datei nach.
   */
-  if (/\/src\/(components\/(PageHeader\.tsx|useEinziehen\.ts)|lib\/wortfugen\.ts)$/.test(id)) return 'gemeinsam';
+  if (/\/src\/(components\/(PageHeader\.tsx|aktionSymbol\.ts)|lib\/wortfugen\.ts)$/.test(id)) return 'gemeinsam';
   if (vomEinsteigErreichbar(id, meta)) return 'gemeinsam';
   /*
     KLEINTEILE, DIE FAST JEDE ANSICHT BRAUCHT (V11): Zeile, Symbolknopf,

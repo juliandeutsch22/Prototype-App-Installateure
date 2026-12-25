@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { calcMonthStats, reichtUeberJahr, uebertragsRegel, urlaubsStand, VERJAEHRUNG_JAHRE,
-  type UebertragRegel, type UrlaubsPosten,
+import {
+  reichtUeberJahr,
+  uebertragsRegel,
+  urlaubsStand,
+  VERJAEHRUNG_JAHRE,
+  type UebertragRegel,
+  type UrlaubsPosten,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { antragNachUrlaubsjahr, erinnerungstag } from '@/lib/urlaubsregeln';
 import { resturlaubAus } from '@/features/dashboard/start/eigeneKonten';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';

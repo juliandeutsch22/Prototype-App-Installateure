@@ -750,7 +750,7 @@ export default function OrderView() {
         {/* Erst mit dem Katalog — sonst schob der Katalog die Zeile beim Eintreffen nach unten. */}
         {!loading && (
         <div className="blatt-einzug border-t border-line pb-6 pt-4">
-          <p className="section-label">Nicht im Katalog?</p>
+          <p className="teil-titel">Nicht im Katalog?</p>
           {/* AM HANDY DIE BEZEICHNUNG IN EIGENER ZEILE (D1-A9): neben Menge und
               Einheit blieben ihr 79 bis 94 px, nach elf Zeichen war der Name
               nicht mehr zu lesen. Der Kreis bleibt in der Reihe mit Menge und

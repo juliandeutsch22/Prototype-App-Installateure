@@ -1233,7 +1233,7 @@ export default function EinsatzFormular({
             Verrechnungssatz. */}
         {!staffGeladen ? (
           <fieldset>
-            <legend className="mb-2 text-meta font-semibold">Mitarbeiter</legend>
+            <legend className="feld-legende mb-2">Mitarbeiter</legend>
             <SkeletonList rows={4} />
           </fieldset>
         ) : (
