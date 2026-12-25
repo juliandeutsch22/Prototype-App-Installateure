@@ -74,6 +74,7 @@ let gleichnamige: { id: string; companyId: string; name: string; address?: strin
 const searchCustomers = vi.fn<(c: string, b: string, m?: number) => Promise<typeof gleichnamige>>(async () => gleichnamige);
 vi.mock('@/lib/db/customers', () => ({
   listCustomersByIds: vi.fn(async () => []),
+  kundenNachNamen: vi.fn(async () => []),
   searchCustomers: (c: string, b: string, m?: number) => searchCustomers(c, b, m),
 }));
 

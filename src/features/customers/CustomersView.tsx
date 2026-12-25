@@ -419,7 +419,8 @@ export default function CustomersView() {
             return;
           }
         }
-        await createCustomer(user.companyId, form, kennung.current);
+        // Ohne Leerzeichen am Rand, wie beim Umbenennen — sonst findet ihn die Frage nach Gleichnamigen nicht (A-15).
+        await createCustomer(user.companyId, { ...form, name: form.name.trim() }, kennung.current);
         toast.success('Kunde angelegt');
       }
       setForm(LEER);
