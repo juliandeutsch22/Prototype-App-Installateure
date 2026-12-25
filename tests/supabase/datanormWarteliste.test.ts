@@ -69,6 +69,13 @@ async function uebernehmen(id: string, menge: number | null) {
 beforeAll(async () => {
   await db.connect();
   await db.query('begin');
+  /*
+    KEIN AUTOVACUUM WÄHREND DER PRÜFUNG: es räumt dieselbe Warteliste auf, und
+    kam es zwischen die beiden Blöcke, stand dort 0 (25.12.2026, nachgestellt
+    mit `vacuum` aus einer zweiten Verbindung). Die Sperre hält nur Vacuum und
+    Umbauten ab, Lesen und Schreiben der anderen Prüfungen nicht.
+  */
+  await db.query('lock table public.materials in share update exclusive mode');
   await db.query('set local session_replication_role = replica');
   await db.query(`insert into public.companies (id, name) values ($1, 'DW')`, [B]);
   await db.query(`insert into auth.users (id, instance_id, aud, role, email)
