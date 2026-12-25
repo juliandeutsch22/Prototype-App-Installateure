@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/components/Toast';
-import { abweichungText, VerkaufspreiseFenster, VerkaufspreiseHinweis } from '@/features/materials/VerkaufspreiseNachziehen';
+import { abweichungText } from '@/features/materials/verkaufspreisText';
+import { VerkaufspreiseFenster, VerkaufspreiseHinweis } from '@/features/materials/VerkaufspreiseNachziehen';
 
 /** M-5 (Durchsicht 23.11.2026): Verkaufspreise folgen dem Einkauf auf Vorschlag — nie von selbst. */
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { verkaufspreiseAbweichend, verkaufspreiseNachziehen, type PreisAbweichungen } from '@/lib/db/materials';
 import { euroPreis } from '@/lib/betrag';
-import { prozent } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
 import Angaben, { Nummer } from '@/components/Angaben';
 import BottomSheet from '@/components/BottomSheet';
@@ -12,6 +11,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { abweichungText, mitVorzeichen } from './verkaufspreisText';
 
 /**
  * VERKAUFSPREISE FOLGEN DEM EINKAUF — AUF VORSCHLAG (M-5, Durchsicht
@@ -27,19 +27,6 @@ import { useToast } from '@/components/Toast';
  */
 
 const JE_SEITE = 20;
-
-const mitVorzeichen = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${prozent(Math.abs(n), 1)}`;
-
-/** „12 kalkulierte Verkaufspreise passen nicht mehr zum Einkauf (−10 % bis +20 %).“ */
-export function abweichungText(a: Pick<PreisAbweichungen, 'gesamt' | 'vonProzent' | 'bisProzent'>): string {
-  if (a.gesamt === 0) return 'Alle kalkulierten Verkaufspreise passen zu Einkauf und Aufschlag.';
-  const spanne = a.vonProzent == null || a.bisProzent == null ? ''
-    : a.vonProzent === a.bisProzent ? ` (${mitVorzeichen(a.vonProzent)})`
-      : ` (${mitVorzeichen(a.vonProzent)} bis ${mitVorzeichen(a.bisProzent)})`;
-  return a.gesamt === 1
-    ? `1 kalkulierter Verkaufspreis passt nicht mehr zum Einkauf${spanne}.`
-    : `${a.gesamt} kalkulierte Verkaufspreise passen nicht mehr zum Einkauf${spanne}.`;
-}
 
 const gesetztText = (n: number) => (n === 1 ? '1 Verkaufspreis nachgezogen' : `${n} Verkaufspreise nachgezogen`);
 
